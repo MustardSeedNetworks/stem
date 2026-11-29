@@ -3,7 +3,7 @@ module github.com/MustardSeedNetworks/stem
 go 1.27.4
 
 require (
-	github.com/MustardSeedNetworks/foundation v0.17.0
+	github.com/MustardSeedNetworks/foundation v0.24.0
 	github.com/go-playground/validator/v10 v10.30.6
 	github.com/go-webauthn/webauthn v0.18.2
 	github.com/golang-jwt/jwt/v5 v5.3.1
@@ -81,7 +81,6 @@ require (
 	github.com/sigstore/sigstore v1.11.1 // indirect
 	github.com/sigstore/sigstore-go v1.4.0 // indirect
 	github.com/sigstore/timestamp-authority/v2 v2.2.0 // indirect
-	github.com/test-go/testify v1.1.4 // indirect
 	github.com/theupdateframework/go-tuf/v2 v2.4.2 // indirect
 	github.com/tinylib/msgp v1.6.4 // indirect
 	github.com/transparency-dev/formats v0.1.1 // indirect

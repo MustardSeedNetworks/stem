@@ -71,9 +71,8 @@ func (m *Manager) commit(change func(*credstore.Account) error) error {
 }
 
 // apply replaces the working copy with a committed account. A TOTP secret that
-// is staged but not yet verified is not part of the account and survives, so a
-// passkey sign-in during enrolment does not discard it; an enabled secret the
-// store no longer holds is dropped.
+// is staged but not yet verified lives in the authenticator, not the account,
+// so a passkey sign-in during enrolment does not discard it.
 func (m *Manager) apply(acct credstore.Account) {
 	creds := make([]webauthn.Credential, len(acct.Passkeys))
 	for i, p := range acct.Passkeys {
@@ -85,20 +84,15 @@ func (m *Manager) apply(acct credstore.Account) {
 	m.passwordHash = []byte(acct.PasswordHash)
 	m.passkeyHandle = bytes.Clone(acct.UserHandle)
 	m.passkeys = creds
-	switch {
-	case acct.TOTPSecret != "":
-		m.totp = totpState{secret: acct.TOTPSecret, enabled: true}
-	case m.totp.enabled:
-		m.totp = totpState{secret: "", enabled: false}
-	}
+	m.totpEnabled = acct.TOTPSecret != ""
 }
 
 // ReplaceCredential stores a new password hash for the administrator, which is
 // how setup claims the daemon and how recovery takes it back. Recovery passes
 // recovery=true, and the TOTP secret and every passkey go in the same write:
 // whoever holds the recovery token has the filesystem, and the second factors
-// were enrolled by someone who may no longer hold them. A pending enrolment is
-// dropped too. The failed-login count is cleared.
+// were enrolled by someone who may no longer hold them. The failed-login count
+// is cleared.
 func (m *Manager) ReplaceCredential(passwordHash string, recovery bool) error {
 	username := m.GetUsername()
 	err := m.commit(func(a *credstore.Account) error {
@@ -111,19 +105,14 @@ func (m *Manager) ReplaceCredential(passwordHash string, recovery bool) error {
 	if err != nil {
 		return err
 	}
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if recovery {
-		m.totp = totpState{secret: "", enabled: false}
-	}
-	m.lock = lockout{failures: 0, until: time.Time{}, inflight: m.lock.inflight}
+	m.guard.Reset()
 	return nil
 }
 
 // recordPasskey adds a credential or replaces the one with the same ID: a
 // sign-in returns the record with its updated counter and flags.
 func (m *Manager) recordPasskey(credential webauthn.Credential) error {
-	now := m.now().UTC()
+	now := time.Now().UTC()
 	return m.commit(func(a *credstore.Account) error {
 		i := slices.IndexFunc(a.Passkeys, func(p credstore.Passkey) bool {
 			return bytes.Equal(p.Credential.ID, credential.ID)

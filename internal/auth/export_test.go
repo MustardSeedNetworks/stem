@@ -2,41 +2,17 @@
 
 package auth
 
-import "time"
+import (
+	"time"
 
-// export_test.go exposes unexported HIBP test seams to the external
-// `auth_test` package so hibp_test.go can run with the testpackage
-// linter convention. These exports are only compiled into test
-// binaries (the `_test.go` suffix ensures the symbols never leak into
-// production builds).
+	"github.com/MustardSeedNetworks/foundation/pkg/lockout"
+)
 
-// SetHibpEndpointForTest overrides the in-package hibpEndpoint variable
-// so tests can redirect the HIBP API URL at an httptest.Server. It
-// returns the previous value so the caller can restore it on cleanup.
-// The write is serialised through hibpMu so parallel hibp_test.go
-// cases (t.Parallel + withTestEndpoint) clear the race detector.
-func SetHibpEndpointForTest(url string) string {
-	hibpMu.Lock()
-	defer hibpMu.Unlock()
-	prev := hibpEndpoint
-	hibpEndpoint = url
-	return prev
-}
-
-// SetHibpLoggerForTest overrides the in-package hibpLogger variable so
-// tests can capture soft-failure log calls. It returns the previous
-// logger so the caller can restore it on cleanup. Serialised through
-// hibpMu for the same reason as SetHibpEndpointForTest.
-func SetHibpLoggerForTest(fn func(string, error)) func(string, error) {
-	hibpMu.Lock()
-	defer hibpMu.Unlock()
-	prev := hibpLogger
-	hibpLogger = fn
-	return prev
-}
+// export_test.go exposes unexported seams to the external `auth_test`
+// package. The `_test.go` suffix keeps them out of production builds.
 
 // HibpPrefixLen re-exports hibpPrefixLen for tests that need to slice
-// SHA-1 hex strings the same way CheckPasswordBreached does.
+// SHA-1 hex strings the same way HIBPChecker.Count does.
 const HibpPrefixLen = hibpPrefixLen
 
 // HibpUserAgent re-exports hibpUserAgent for tests that assert the
@@ -50,20 +26,21 @@ func ExportGenerateTokenWithType(m *Manager, username, tokenType string) (string
 	return m.generateTokenWithType(username, tokenType, m.sessionTimeout)
 }
 
-// SetClockForTest replaces the manager's clock so lockout expiry can be
+// SetLockoutForTest replaces the login guard with one built from stem's
+// policy after tune has adjusted it, so a test can inject a clock or a
+// password check, or shorten the wait for a hashing slot.
+func SetLockoutForTest(m *Manager, tune func(*lockout.Config)) {
+	cfg := lockoutConfig()
+	tune(&cfg)
+	guard, err := lockout.New(cfg)
+	if err != nil {
+		panic(err)
+	}
+	m.guard = guard
+}
+
+// SetClockForTest replaces the login guard's clock so lockout expiry can be
 // exercised without waiting.
 func SetClockForTest(m *Manager, now func() time.Time) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	m.now = now
+	SetLockoutForTest(m, func(c *lockout.Config) { c.Now = now })
 }
-
-// SetVerifyForTest replaces the password check so tests can count calls.
-func SetVerifyForTest(m *Manager, verify func(hash, plaintext string) (bool, error)) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	m.verify = verify
-}
-
-// SetVerifyWaitForTest shortens how long a request waits for a global slot.
-func SetVerifyWaitForTest(m *Manager, wait time.Duration) { m.gate.wait = wait }

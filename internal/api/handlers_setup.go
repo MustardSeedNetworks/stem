@@ -7,14 +7,9 @@ import (
 	"strings"
 
 	"github.com/MustardSeedNetworks/foundation/pkg/password"
+	"github.com/MustardSeedNetworks/foundation/pkg/setupcode"
 
-	"github.com/MustardSeedNetworks/stem/internal/auth"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
-)
-
-const (
-	// suggestedPasswordLength is the length of auto-generated passwords.
-	suggestedPasswordLength = 24
 )
 
 // SetupStatusResponse is the response from the setup status endpoint.
@@ -48,7 +43,7 @@ func (s *Server) handleSetupStatus(w http.ResponseWriter, r *http.Request) {
 		SetupTokenFile:    "",
 	}
 	if resp.NeedsSetup {
-		if suggestedPassword, err := auth.GenerateSecurePassword(suggestedPasswordLength); err == nil {
+		if suggestedPassword, err := setupcode.GeneratePassword(); err == nil {
 			resp.SuggestedPassword = suggestedPassword
 		}
 		resp.SetupTokenFile = s.setupTokenManager.FilePath()

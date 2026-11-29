@@ -11,6 +11,8 @@ import (
 	"syscall"
 	"testing"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/lockout"
+
 	"github.com/MustardSeedNetworks/stem/internal/auth"
 	"github.com/MustardSeedNetworks/stem/internal/services/orchestrator/dataplane"
 )
@@ -202,7 +204,7 @@ func TestMapAuthError(t *testing.T) {
 	}{
 		{
 			name:         "invalid credentials",
-			err:          auth.ErrInvalidCredentials,
+			err:          lockout.ErrInvalidCredentials,
 			expectedCode: ErrCodeAuthFailed,
 			expectedHTTP: http.StatusUnauthorized,
 		},

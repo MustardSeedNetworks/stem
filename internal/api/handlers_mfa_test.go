@@ -149,7 +149,9 @@ func TestLogin_MFARequiredAfterEnrollment(t *testing.T) {
 	var setupResp map[string]string
 	_ = json.Unmarshal(setupW.Body.Bytes(), &setupResp)
 
-	code, err := totp.GenerateCode(setupResp["secret"], time.Now().UTC())
+	// Enrol with the previous step's code: a code is good once, so the
+	// current one must still be unspent for the login below.
+	code, err := totp.GenerateCode(setupResp["secret"], time.Now().Add(-30*time.Second).UTC())
 	if err != nil {
 		t.Fatalf("generate code: %v", err)
 	}

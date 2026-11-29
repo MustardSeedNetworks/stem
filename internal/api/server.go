@@ -88,9 +88,11 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/authlog"
 	"github.com/MustardSeedNetworks/foundation/pkg/csrf"
 	"github.com/MustardSeedNetworks/foundation/pkg/httpserver"
 	"github.com/MustardSeedNetworks/foundation/pkg/instance"
+	"github.com/MustardSeedNetworks/foundation/pkg/lockout"
 	"github.com/MustardSeedNetworks/foundation/pkg/passkey"
 
 	"github.com/MustardSeedNetworks/stem/internal/api/cors"
@@ -263,13 +265,6 @@ func NewServer(listen ListenAddr) (*Server, error) {
 	} else {
 		logging.Warn("No suitable interface found for auto-selection", "error", ifaceErr)
 	}
-
-	// Hook the auth package's HIBP soft-failure logger into our slog
-	// instance. Done before NewManager so any early breach checks (e.g.
-	// a credential rotation during boot) have a logger configured.
-	auth.SetHIBPLogger(func(msg string, hibpErr error) {
-		logging.Warn(msg, "error", hibpErr, "event", "auth.hibp.soft_failure")
-	})
 
 	authMgr, err := newAuthManager(getDataDir())
 	if err != nil {
@@ -450,7 +445,7 @@ func extractBearerToken(header string) (string, error) {
 }
 
 func (s *Server) writeAuthError(w http.ResponseWriter, err error) {
-	if errors.Is(err, auth.ErrTooManyAttempts) {
+	if errors.Is(err, lockout.ErrBusy) {
 		w.Header().Set("Retry-After", "1")
 	}
 	WriteAuthError(w, err)
@@ -458,7 +453,7 @@ func (s *Server) writeAuthError(w http.ResponseWriter, err error) {
 
 // auditAuthFailure logs authentication failures with appropriate event types.
 func (s *Server) auditAuthFailure(r *http.Request, err error) {
-	logging.AuditAuthForbidden(r.Context(), r, logging.AuthReasonCredentials, "")
+	logging.AuditAuthForbidden(r.Context(), r, authlog.ReasonCredentials, "")
 	switch {
 	case errors.Is(err, auth.ErrTokenExpired):
 		logging.AuditTokenExpired(r.Context(), r, "")

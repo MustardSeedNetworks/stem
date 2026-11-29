@@ -15,14 +15,14 @@ import (
 	"time"
 
 	"github.com/MustardSeedNetworks/foundation/pkg/credstore"
+	"github.com/MustardSeedNetworks/foundation/pkg/lockout"
 	"github.com/MustardSeedNetworks/foundation/pkg/password"
+	"github.com/MustardSeedNetworks/foundation/pkg/totp"
 	"github.com/go-webauthn/webauthn/webauthn"
 	"github.com/golang-jwt/jwt/v5"
 )
 
 var (
-	// ErrInvalidCredentials indicates the username or password was wrong.
-	ErrInvalidCredentials = errors.New("invalid credentials")
 	// ErrInvalidToken signals the JWT could not be parsed.
 	ErrInvalidToken = errors.New("invalid token")
 	// ErrTokenExpired indicates the token expired.
@@ -93,30 +93,23 @@ type Manager struct {
 	issuer         string
 	blacklist      *TokenBlacklist
 	randReader     io.Reader
-	// totp holds the optional second-factor configuration; see
-	// totp_state.go. passkeyHandle is the account's opaque WebAuthn user
-	// handle, and passkeys its complete credential records. store holds all
-	// of it durably (store.go); these fields are the working copy.
-	totp          totpState
+	// passkeyHandle is the account's opaque WebAuthn user handle, passkeys
+	// its complete credential records, and totpEnabled whether a TOTP secret
+	// is stored. store holds them and the password hash durably (store.go);
+	// these fields are the working copy.
 	passkeyHandle []byte
 	passkeys      []webauthn.Credential
+	totpEnabled   bool
 	store         *credstore.Store
 	// commitMu orders changes to the store and the refresh of the working
 	// copy that follows each one.
 	commitMu sync.Mutex
-	// lock is the failed-login count and lock for the one account; now is
-	// its clock, replaceable so tests need not wait out a lockout.
-	lock lockout
-	now  func() time.Time
-	// verify checks a password against a stored hash; a field so tests can
-	// observe that every login attempt pays for a hash.
-	verify func(hash, plaintext string) (bool, error)
-	// gate bounds concurrent password hashes; see verifyGate.
-	gate verifyGate
-	// dummyHash is a valid hash of a throwaway password. A refused attempt for
-	// the real account verifies against it, so a locked account costs what an
-	// unknown username or a wrong password costs.
-	dummyHash func() string
+	// totp enrols and checks the second factor against the store, through
+	// the Manager so the working copy follows every change (totp.go).
+	totp *totp.Authenticator
+	// guard is the account lockout and the cap on concurrent password
+	// hashes, in front of every password and second-factor check.
+	guard *lockout.Guard
 }
 
 // NewManager creates an auth manager for a credential given in plain text,
@@ -157,7 +150,12 @@ func NewManagerFromHash(
 		sessionTimeout = AccessTokenDuration
 	}
 
-	return &Manager{
+	guard, err := lockout.New(lockoutConfig())
+	if err != nil {
+		return nil, fmt.Errorf("login guard: %w", err)
+	}
+
+	m := &Manager{
 		mu:             sync.RWMutex{},
 		jwtSecret:      []byte(secret),
 		sessionTimeout: sessionTimeout,
@@ -166,20 +164,16 @@ func NewManagerFromHash(
 		issuer:         defaultIssuer,
 		blacklist:      NewTokenBlacklist(),
 		randReader:     rand.Reader,
-		totp:           totpState{secret: "", enabled: false},
 		passkeyHandle:  newPasskeyHandle(),
 		passkeys:       nil,
+		totpEnabled:    false,
 		store:          nil,
 		commitMu:       sync.Mutex{},
-		lock:           lockout{failures: 0, until: time.Time{}},
-		now:            time.Now,
-		verify:         password.Verify,
-		gate:           newVerifyGate(),
-		dummyHash: sync.OnceValue(func() string {
-			hash, _ := password.Hash("not-a-credential-" + defaultIssuer)
-			return hash
-		}),
-	}, nil
+		totp:           nil,
+		guard:          guard,
+	}
+	m.totp = totp.New(managerStore{m}, DefaultTOTPIssuer, nil)
+	return m, nil
 }
 
 // Stop stops the manager's background goroutines.
@@ -190,51 +184,31 @@ func (m *Manager) Stop() {
 	}
 }
 
-// Authenticate validates credentials and emits a signed JWT token.
-func (m *Manager) Authenticate(username, plaintext string) (string, error) {
-	if err := m.checkPassword(username, plaintext); err != nil {
+// Authenticate validates credentials and emits a signed JWT token. client
+// identifies the caller the way the per-address rate limiter does.
+func (m *Manager) Authenticate(ctx context.Context, client, username, plaintext string) (string, error) {
+	if err := m.checkPassword(ctx, client, username, plaintext); err != nil {
 		return "", err
 	}
 	return m.generateToken(username)
 }
 
-// checkPassword is the one password check behind every login path. A locked
-// account is refused before any hash work; a wrong password for the real
-// account counts toward the lock, while a wrong username does not, so
-// invented names can neither lock the administrator out nor grow state. An
-// unclaimed daemon has nothing to guess, so it never locks.
-func (m *Manager) checkPassword(username, plaintext string) error {
+// checkPassword is the one password check behind every login path. It returns
+// nil for a match, or one of lockout.ErrBusy, lockout.ErrLocked and
+// lockout.ErrInvalidCredentials; see [lockout.Guard.CheckPassword].
+func (m *Manager) checkPassword(ctx context.Context, client, username, plaintext string) error {
 	m.mu.RLock()
 	storedUsername := m.username
 	storedHash := string(m.passwordHash)
-	verify := m.verify
 	m.mu.RUnlock()
 
-	usernameMatch := subtle.ConstantTimeCompare(
+	isAccount := subtle.ConstantTimeCompare(
 		[]byte(strings.ToLower(username)),
 		[]byte(strings.ToLower(storedUsername)),
 	) == 1
-
-	// Only the real, claimed account takes a lockout slot. Any other name
-	// would let a flood of invented usernames fill the in-flight cap and lock
-	// the administrator out; it is still hashed in full, so the response time
-	// does not say which names exist.
-	counted := usernameMatch && storedHash != ""
-	release := func(bool) {}
-	if counted {
-		var ok bool
-		if release, ok = m.TryBeginLoginAttempt(); !ok {
-			_, _ = verify(m.dummyHash(), plaintext)
-			return ErrAccountLocked
-		}
+	if err := m.guard.CheckPassword(ctx, client, isAccount, storedHash, plaintext); err != nil {
+		return fmt.Errorf("check password: %w", err)
 	}
-
-	matched, err := verify(storedHash, plaintext)
-	if err != nil || !usernameMatch || !matched {
-		release(false)
-		return ErrInvalidCredentials
-	}
-	release(true)
 	return nil
 }
 
@@ -384,8 +358,11 @@ func (m *Manager) RefreshAccessToken(ctx context.Context, refreshToken string) (
 // It does not clear the failed-login count: when a second factor follows, the
 // login is not complete yet, and clearing here would let a caller who knows the
 // password guess codes without limit.
-func (m *Manager) AuthenticateWithRefresh(username, plaintext string) (string, string, error) {
-	if err := m.checkPassword(username, plaintext); err != nil {
+func (m *Manager) AuthenticateWithRefresh(
+	ctx context.Context,
+	client, username, plaintext string,
+) (string, string, error) {
+	if err := m.checkPassword(ctx, client, username, plaintext); err != nil {
 		return "", "", err
 	}
 

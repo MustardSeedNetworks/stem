@@ -11,6 +11,8 @@ import (
 
 	"github.com/golang-jwt/jwt/v5"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/lockout"
+
 	"github.com/MustardSeedNetworks/stem/internal/auth"
 )
 
@@ -130,7 +132,7 @@ func TestAuthenticate_ValidCredentials(t *testing.T) {
 	t.Parallel()
 	mgr := mustNewManager(t, "test-secret", auth.AccessTokenDuration, "admin", "admin")
 
-	token, err := mgr.Authenticate("admin", "admin")
+	token, err := mgr.Authenticate(context.Background(), "192.0.2.1", "admin", "admin")
 	if err != nil {
 		t.Errorf("Authenticate() unexpected error: %v", err)
 	}
@@ -143,7 +145,7 @@ func TestAuthenticate_CaseInsensitiveUsername(t *testing.T) {
 	t.Parallel()
 	mgr := mustNewManager(t, "test-secret", auth.AccessTokenDuration, "admin", "admin")
 
-	token, err := mgr.Authenticate("ADMIN", "admin")
+	token, err := mgr.Authenticate(context.Background(), "192.0.2.1", "ADMIN", "admin")
 	if err != nil {
 		t.Errorf("Authenticate() unexpected error: %v", err)
 	}
@@ -156,9 +158,9 @@ func TestAuthenticate_WrongUsername(t *testing.T) {
 	t.Parallel()
 	mgr := mustNewManager(t, "test-secret", auth.AccessTokenDuration, "admin", "admin")
 
-	token, err := mgr.Authenticate("wronguser", "admin")
-	if !errors.Is(err, auth.ErrInvalidCredentials) {
-		t.Errorf("Authenticate() error = %v, want %v", err, auth.ErrInvalidCredentials)
+	token, err := mgr.Authenticate(context.Background(), "192.0.2.1", "wronguser", "admin")
+	if !errors.Is(err, lockout.ErrInvalidCredentials) {
+		t.Errorf("Authenticate() error = %v, want %v", err, lockout.ErrInvalidCredentials)
 	}
 	if token != "" {
 		t.Error("Authenticate() returned token on error")
@@ -169,9 +171,9 @@ func TestAuthenticate_WrongPassword(t *testing.T) {
 	t.Parallel()
 	mgr := mustNewManager(t, "test-secret", auth.AccessTokenDuration, "admin", "admin")
 
-	token, err := mgr.Authenticate("admin", "wrongpass")
-	if !errors.Is(err, auth.ErrInvalidCredentials) {
-		t.Errorf("Authenticate() error = %v, want %v", err, auth.ErrInvalidCredentials)
+	token, err := mgr.Authenticate(context.Background(), "192.0.2.1", "admin", "wrongpass")
+	if !errors.Is(err, lockout.ErrInvalidCredentials) {
+		t.Errorf("Authenticate() error = %v, want %v", err, lockout.ErrInvalidCredentials)
 	}
 	if token != "" {
 		t.Error("Authenticate() returned token on error")
@@ -182,9 +184,9 @@ func TestAuthenticate_EmptyUsername(t *testing.T) {
 	t.Parallel()
 	mgr := mustNewManager(t, "test-secret", auth.AccessTokenDuration, "admin", "admin")
 
-	token, err := mgr.Authenticate("", "admin")
-	if !errors.Is(err, auth.ErrInvalidCredentials) {
-		t.Errorf("Authenticate() error = %v, want %v", err, auth.ErrInvalidCredentials)
+	token, err := mgr.Authenticate(context.Background(), "192.0.2.1", "", "admin")
+	if !errors.Is(err, lockout.ErrInvalidCredentials) {
+		t.Errorf("Authenticate() error = %v, want %v", err, lockout.ErrInvalidCredentials)
 	}
 	if token != "" {
 		t.Error("Authenticate() returned token on error")
@@ -195,9 +197,9 @@ func TestAuthenticate_EmptyPassword(t *testing.T) {
 	t.Parallel()
 	mgr := mustNewManager(t, "test-secret", auth.AccessTokenDuration, "admin", "admin")
 
-	token, err := mgr.Authenticate("admin", "")
-	if !errors.Is(err, auth.ErrInvalidCredentials) {
-		t.Errorf("Authenticate() error = %v, want %v", err, auth.ErrInvalidCredentials)
+	token, err := mgr.Authenticate(context.Background(), "192.0.2.1", "admin", "")
+	if !errors.Is(err, lockout.ErrInvalidCredentials) {
+		t.Errorf("Authenticate() error = %v, want %v", err, lockout.ErrInvalidCredentials)
 	}
 	if token != "" {
 		t.Error("Authenticate() returned token on error")
@@ -208,9 +210,9 @@ func TestAuthenticate_PasswordCaseSensitive(t *testing.T) {
 	t.Parallel()
 	mgr := mustNewManager(t, "test-secret", auth.AccessTokenDuration, "admin", "admin")
 
-	token, err := mgr.Authenticate("admin", "ADMIN")
-	if !errors.Is(err, auth.ErrInvalidCredentials) {
-		t.Errorf("Authenticate() error = %v, want %v", err, auth.ErrInvalidCredentials)
+	token, err := mgr.Authenticate(context.Background(), "192.0.2.1", "admin", "ADMIN")
+	if !errors.Is(err, lockout.ErrInvalidCredentials) {
+		t.Errorf("Authenticate() error = %v, want %v", err, lockout.ErrInvalidCredentials)
 	}
 	if token != "" {
 		t.Error("Authenticate() returned token on error")
@@ -221,7 +223,7 @@ func TestAuthenticate_CustomCredentials(t *testing.T) {
 	t.Parallel()
 	mgr := mustNewManager(t, "test-secret", auth.AccessTokenDuration, "testuser", "testpassword123")
 
-	token, err := mgr.Authenticate("testuser", "testpassword123")
+	token, err := mgr.Authenticate(context.Background(), "192.0.2.1", "testuser", "testpassword123")
 	if err != nil {
 		t.Errorf("Authenticate() unexpected error: %v", err)
 	}
@@ -235,7 +237,7 @@ func TestValidateToken_ValidToken(t *testing.T) {
 	ctx := context.Background()
 	mgr := mustNewManager(t, "test-secret", auth.AccessTokenDuration, "admin", "admin")
 
-	token, err := mgr.Authenticate("admin", "admin")
+	token, err := mgr.Authenticate(context.Background(), "192.0.2.1", "admin", "admin")
 	if err != nil {
 		t.Fatalf("Authenticate() failed: %v", err)
 	}
@@ -264,7 +266,7 @@ func TestValidateToken_ExpiredToken(t *testing.T) {
 	ctx := context.Background()
 	mgr := mustNewManager(t, "test-secret", 1*time.Millisecond, "admin", "admin")
 
-	token, err := mgr.Authenticate("admin", "admin")
+	token, err := mgr.Authenticate(context.Background(), "192.0.2.1", "admin", "admin")
 	if err != nil {
 		t.Fatalf("Authenticate() failed: %v", err)
 	}
@@ -304,7 +306,7 @@ func TestValidateToken_TamperedToken(t *testing.T) {
 	ctx := context.Background()
 	mgr := mustNewManager(t, "test-secret", auth.AccessTokenDuration, "admin", "admin")
 
-	token, err := mgr.Authenticate("admin", "admin")
+	token, err := mgr.Authenticate(context.Background(), "192.0.2.1", "admin", "admin")
 	if err != nil {
 		t.Fatalf("Authenticate() failed: %v", err)
 	}
@@ -341,7 +343,7 @@ func TestValidateToken_WrongSecret(t *testing.T) {
 	mgr1 := mustNewManager(t, "secret-one", auth.AccessTokenDuration, "admin", "admin")
 	mgr2 := mustNewManager(t, "secret-two", auth.AccessTokenDuration, "admin", "admin")
 
-	token, err := mgr1.Authenticate("admin", "admin")
+	token, err := mgr1.Authenticate(context.Background(), "192.0.2.1", "admin", "admin")
 	if err != nil {
 		t.Fatalf("Authenticate() failed: %v", err)
 	}
@@ -480,7 +482,7 @@ func TestAuthenticateConcurrency(t *testing.T) {
 
 	for range numGoroutines {
 		go func() {
-			token, err := mgr.Authenticate("admin", "admin")
+			token, err := mgr.Authenticate(context.Background(), "192.0.2.1", "admin", "admin")
 			if err != nil {
 				errChan <- err
 				return
@@ -568,7 +570,7 @@ func getTestClaims(t *testing.T) *auth.Claims {
 	ctx := context.Background()
 	mgr := mustNewManager(t, "test-secret", 10*time.Minute, "testuser", "testpass")
 
-	token, err := mgr.Authenticate("testuser", "testpass")
+	token, err := mgr.Authenticate(context.Background(), "192.0.2.1", "testuser", "testpass")
 	if err != nil {
 		t.Fatalf("Authenticate() failed: %v", err)
 	}
@@ -578,16 +580,6 @@ func getTestClaims(t *testing.T) *auth.Claims {
 		t.Fatalf("ValidateToken() failed: %v", err)
 	}
 	return claims
-}
-
-func TestErrInvalidCredentials(t *testing.T) {
-	t.Parallel()
-	if auth.ErrInvalidCredentials == nil {
-		t.Error("ErrInvalidCredentials is nil")
-	}
-	if !strings.Contains(auth.ErrInvalidCredentials.Error(), "invalid") {
-		t.Error("ErrInvalidCredentials should contain 'invalid'")
-	}
 }
 
 func TestErrInvalidToken(t *testing.T) {
@@ -635,7 +627,7 @@ func TestRevokeToken_ValidToken(t *testing.T) {
 	ctx := context.Background()
 	mgr := mustNewManager(t, "test-secret", auth.AccessTokenDuration, "admin", "admin")
 
-	token, err := mgr.Authenticate("admin", "admin")
+	token, err := mgr.Authenticate(context.Background(), "192.0.2.1", "admin", "admin")
 	if err != nil {
 		t.Fatalf("Authenticate() failed: %v", err)
 	}
@@ -689,7 +681,7 @@ func TestRevokeToken_WithExpiresAt(t *testing.T) {
 	ctx := context.Background()
 	mgr := mustNewManager(t, "test-secret", auth.AccessTokenDuration, "admin", "admin")
 
-	token, err := mgr.Authenticate("admin", "admin")
+	token, err := mgr.Authenticate(context.Background(), "192.0.2.1", "admin", "admin")
 	if err != nil {
 		t.Fatalf("Authenticate() failed: %v", err)
 	}
@@ -719,7 +711,7 @@ func TestRevokeToken_MultipleTimes(t *testing.T) {
 	ctx := context.Background()
 	mgr := mustNewManager(t, "test-secret", auth.AccessTokenDuration, "admin", "admin")
 
-	token, err := mgr.Authenticate("admin", "admin")
+	token, err := mgr.Authenticate(context.Background(), "192.0.2.1", "admin", "admin")
 	if err != nil {
 		t.Fatalf("Authenticate() failed: %v", err)
 	}
@@ -779,7 +771,7 @@ func TestGenerateRefreshToken_HasLongerDuration(t *testing.T) {
 	ctx := context.Background()
 	mgr := mustNewManager(t, "test-secret", auth.AccessTokenDuration, "admin", "admin")
 
-	accessToken, err := mgr.Authenticate("admin", "admin")
+	accessToken, err := mgr.Authenticate(context.Background(), "192.0.2.1", "admin", "admin")
 	if err != nil {
 		t.Fatalf("Authenticate() failed: %v", err)
 	}
@@ -905,7 +897,7 @@ func TestRefreshAccessToken_WithAccessToken(t *testing.T) {
 	ctx := context.Background()
 	mgr := mustNewManager(t, "test-secret", auth.AccessTokenDuration, "admin", "admin")
 
-	accessToken, err := mgr.Authenticate("admin", "admin")
+	accessToken, err := mgr.Authenticate(context.Background(), "192.0.2.1", "admin", "admin")
 	if err != nil {
 		t.Fatalf("Authenticate() failed: %v", err)
 	}
@@ -1002,7 +994,7 @@ func TestRefreshAccessToken_PreservesUsername(t *testing.T) {
 	mgr := mustNewManager(t, "test-secret", auth.AccessTokenDuration, "testuser", "testpass")
 
 	// Authenticate to get access token.
-	accessToken, err := mgr.Authenticate("testuser", "testpass")
+	accessToken, err := mgr.Authenticate(context.Background(), "192.0.2.1", "testuser", "testpass")
 	if err != nil {
 		t.Fatalf("Authenticate() failed: %v", err)
 	}
@@ -1043,7 +1035,7 @@ func TestAuthenticateWithRefresh_ValidCredentials(t *testing.T) {
 	t.Parallel()
 	mgr := mustNewManager(t, "test-secret", auth.AccessTokenDuration, "admin", "admin")
 
-	accessToken, refreshToken, err := mgr.AuthenticateWithRefresh("admin", "admin")
+	accessToken, refreshToken, err := mgr.AuthenticateWithRefresh(context.Background(), "192.0.2.1", "admin", "admin")
 	if err != nil {
 		t.Fatalf("AuthenticateWithRefresh() failed: %v", err)
 	}
@@ -1066,7 +1058,7 @@ func TestAuthenticateWithRefresh_TokenTypes(t *testing.T) {
 	ctx := context.Background()
 	mgr := mustNewManager(t, "test-secret", auth.AccessTokenDuration, "admin", "admin")
 
-	accessToken, refreshToken, err := mgr.AuthenticateWithRefresh("admin", "admin")
+	accessToken, refreshToken, err := mgr.AuthenticateWithRefresh(context.Background(), "192.0.2.1", "admin", "admin")
 	if err != nil {
 		t.Fatalf("AuthenticateWithRefresh() failed: %v", err)
 	}
@@ -1094,9 +1086,14 @@ func TestAuthenticateWithRefresh_WrongUsername(t *testing.T) {
 	t.Parallel()
 	mgr := mustNewManager(t, "test-secret", auth.AccessTokenDuration, "admin", "admin")
 
-	accessToken, refreshToken, err := mgr.AuthenticateWithRefresh("wronguser", "admin")
-	if !errors.Is(err, auth.ErrInvalidCredentials) {
-		t.Errorf("AuthenticateWithRefresh() error = %v, want %v", err, auth.ErrInvalidCredentials)
+	accessToken, refreshToken, err := mgr.AuthenticateWithRefresh(
+		context.Background(),
+		"192.0.2.1",
+		"wronguser",
+		"admin",
+	)
+	if !errors.Is(err, lockout.ErrInvalidCredentials) {
+		t.Errorf("AuthenticateWithRefresh() error = %v, want %v", err, lockout.ErrInvalidCredentials)
 	}
 
 	if accessToken != "" {
@@ -1112,9 +1109,14 @@ func TestAuthenticateWithRefresh_WrongPassword(t *testing.T) {
 	t.Parallel()
 	mgr := mustNewManager(t, "test-secret", auth.AccessTokenDuration, "admin", "admin")
 
-	accessToken, refreshToken, err := mgr.AuthenticateWithRefresh("admin", "wrongpass")
-	if !errors.Is(err, auth.ErrInvalidCredentials) {
-		t.Errorf("AuthenticateWithRefresh() error = %v, want %v", err, auth.ErrInvalidCredentials)
+	accessToken, refreshToken, err := mgr.AuthenticateWithRefresh(
+		context.Background(),
+		"192.0.2.1",
+		"admin",
+		"wrongpass",
+	)
+	if !errors.Is(err, lockout.ErrInvalidCredentials) {
+		t.Errorf("AuthenticateWithRefresh() error = %v, want %v", err, lockout.ErrInvalidCredentials)
 	}
 
 	if accessToken != "" {
@@ -1130,9 +1132,9 @@ func TestAuthenticateWithRefresh_EmptyUsername(t *testing.T) {
 	t.Parallel()
 	mgr := mustNewManager(t, "test-secret", auth.AccessTokenDuration, "admin", "admin")
 
-	accessToken, refreshToken, err := mgr.AuthenticateWithRefresh("", "admin")
-	if !errors.Is(err, auth.ErrInvalidCredentials) {
-		t.Errorf("AuthenticateWithRefresh() error = %v, want %v", err, auth.ErrInvalidCredentials)
+	accessToken, refreshToken, err := mgr.AuthenticateWithRefresh(context.Background(), "192.0.2.1", "", "admin")
+	if !errors.Is(err, lockout.ErrInvalidCredentials) {
+		t.Errorf("AuthenticateWithRefresh() error = %v, want %v", err, lockout.ErrInvalidCredentials)
 	}
 
 	if accessToken != "" {
@@ -1148,9 +1150,9 @@ func TestAuthenticateWithRefresh_EmptyPassword(t *testing.T) {
 	t.Parallel()
 	mgr := mustNewManager(t, "test-secret", auth.AccessTokenDuration, "admin", "admin")
 
-	accessToken, refreshToken, err := mgr.AuthenticateWithRefresh("admin", "")
-	if !errors.Is(err, auth.ErrInvalidCredentials) {
-		t.Errorf("AuthenticateWithRefresh() error = %v, want %v", err, auth.ErrInvalidCredentials)
+	accessToken, refreshToken, err := mgr.AuthenticateWithRefresh(context.Background(), "192.0.2.1", "admin", "")
+	if !errors.Is(err, lockout.ErrInvalidCredentials) {
+		t.Errorf("AuthenticateWithRefresh() error = %v, want %v", err, lockout.ErrInvalidCredentials)
 	}
 
 	if accessToken != "" {
@@ -1166,7 +1168,7 @@ func TestAuthenticateWithRefresh_CaseInsensitiveUsername(t *testing.T) {
 	t.Parallel()
 	mgr := mustNewManager(t, "test-secret", auth.AccessTokenDuration, "admin", "admin")
 
-	accessToken, refreshToken, err := mgr.AuthenticateWithRefresh("ADMIN", "admin")
+	accessToken, refreshToken, err := mgr.AuthenticateWithRefresh(context.Background(), "192.0.2.1", "ADMIN", "admin")
 	if err != nil {
 		t.Fatalf("AuthenticateWithRefresh() failed: %v", err)
 	}
@@ -1184,9 +1186,9 @@ func TestAuthenticateWithRefresh_PasswordCaseSensitive(t *testing.T) {
 	t.Parallel()
 	mgr := mustNewManager(t, "test-secret", auth.AccessTokenDuration, "admin", "admin")
 
-	accessToken, refreshToken, err := mgr.AuthenticateWithRefresh("admin", "ADMIN")
-	if !errors.Is(err, auth.ErrInvalidCredentials) {
-		t.Errorf("AuthenticateWithRefresh() error = %v, want %v", err, auth.ErrInvalidCredentials)
+	accessToken, refreshToken, err := mgr.AuthenticateWithRefresh(context.Background(), "192.0.2.1", "admin", "ADMIN")
+	if !errors.Is(err, lockout.ErrInvalidCredentials) {
+		t.Errorf("AuthenticateWithRefresh() error = %v, want %v", err, lockout.ErrInvalidCredentials)
 	}
 
 	if accessToken != "" {
@@ -1203,7 +1205,7 @@ func TestAuthenticateWithRefresh_RefreshTokenCanBeUsed(t *testing.T) {
 	ctx := context.Background()
 	mgr := mustNewManager(t, "test-secret", auth.AccessTokenDuration, "admin", "admin")
 
-	_, refreshToken, err := mgr.AuthenticateWithRefresh("admin", "admin")
+	_, refreshToken, err := mgr.AuthenticateWithRefresh(context.Background(), "192.0.2.1", "admin", "admin")
 	if err != nil {
 		t.Fatalf("AuthenticateWithRefresh() failed: %v", err)
 	}
@@ -1231,7 +1233,12 @@ func TestAuthenticateWithRefresh_Concurrency(t *testing.T) {
 
 	for range numGoroutines {
 		go func() {
-			accessToken, refreshToken, err := mgr.AuthenticateWithRefresh("admin", "admin")
+			accessToken, refreshToken, err := mgr.AuthenticateWithRefresh(
+				context.Background(),
+				"192.0.2.1",
+				"admin",
+				"admin",
+			)
 			if err != nil {
 				errChan <- err
 				return
@@ -1560,7 +1567,7 @@ func TestFullAuthenticationFlow(t *testing.T) {
 	mgr := mustNewManager(t, "test-secret", auth.AccessTokenDuration, "admin", "admin")
 
 	// Step 1: Authenticate and get both tokens.
-	accessToken, refreshToken, err := mgr.AuthenticateWithRefresh("admin", "admin")
+	accessToken, refreshToken, err := mgr.AuthenticateWithRefresh(context.Background(), "192.0.2.1", "admin", "admin")
 	if err != nil {
 		t.Fatalf("AuthenticateWithRefresh() failed: %v", err)
 	}
@@ -1611,7 +1618,7 @@ func TestLogoutFlow(t *testing.T) {
 	mgr := mustNewManager(t, "test-secret", auth.AccessTokenDuration, "admin", "admin")
 
 	// Login.
-	accessToken, refreshToken, err := mgr.AuthenticateWithRefresh("admin", "admin")
+	accessToken, refreshToken, err := mgr.AuthenticateWithRefresh(context.Background(), "192.0.2.1", "admin", "admin")
 	if err != nil {
 		t.Fatalf("AuthenticateWithRefresh() failed: %v", err)
 	}
@@ -1682,7 +1689,7 @@ func TestValidateToken_ExpiredByOneSecond(t *testing.T) {
 	ctx := context.Background()
 	mgr := mustNewManager(t, "test-secret", 1*time.Millisecond, "admin", "admin")
 
-	token, err := mgr.Authenticate("admin", "admin")
+	token, err := mgr.Authenticate(context.Background(), "192.0.2.1", "admin", "admin")
 	if err != nil {
 		t.Fatalf("Authenticate() failed: %v", err)
 	}
@@ -1704,7 +1711,7 @@ func TestTokenClaimsID_Unique(t *testing.T) {
 	// Generate multiple tokens and verify they have unique IDs.
 	tokens := make([]string, 10)
 	for i := range 10 {
-		token, err := mgr.Authenticate("admin", "admin")
+		token, err := mgr.Authenticate(context.Background(), "192.0.2.1", "admin", "admin")
 		if err != nil {
 			t.Fatalf("Authenticate() failed: %v", err)
 		}
@@ -1734,7 +1741,7 @@ func TestRevokeToken_ClaimsWithNilExpiresAt(t *testing.T) {
 	mgr := mustNewManager(t, "test-secret", auth.AccessTokenDuration, "admin", "admin")
 
 	// Create a token and get claims.
-	token, err := mgr.Authenticate("admin", "admin")
+	token, err := mgr.Authenticate(context.Background(), "192.0.2.1", "admin", "admin")
 	if err != nil {
 		t.Fatalf("Authenticate() failed: %v", err)
 	}
@@ -1846,7 +1853,12 @@ func TestAuthenticateWithRefresh_CustomCredentials(t *testing.T) {
 	ctx := context.Background()
 	mgr := mustNewManager(t, "test-secret", auth.AccessTokenDuration, "customuser", "custompassword123!")
 
-	accessToken, refreshToken, err := mgr.AuthenticateWithRefresh("customuser", "custompassword123!")
+	accessToken, refreshToken, err := mgr.AuthenticateWithRefresh(
+		context.Background(),
+		"192.0.2.1",
+		"customuser",
+		"custompassword123!",
+	)
 	if err != nil {
 		t.Fatalf("AuthenticateWithRefresh() failed: %v", err)
 	}
@@ -1936,7 +1948,7 @@ func TestMultipleSequentialAuthentications(t *testing.T) {
 	// Perform multiple sequential authentications.
 	tokens := make([]string, 5)
 	for i := range 5 {
-		token, err := mgr.Authenticate("admin", "admin")
+		token, err := mgr.Authenticate(context.Background(), "192.0.2.1", "admin", "admin")
 		if err != nil {
 			t.Fatalf("Authenticate() attempt %d failed: %v", i, err)
 		}
@@ -1958,7 +1970,7 @@ func TestRevokeAndReAuthenticate(t *testing.T) {
 	mgr := mustNewManager(t, "test-secret", auth.AccessTokenDuration, "admin", "admin")
 
 	// Authenticate.
-	token1, err := mgr.Authenticate("admin", "admin")
+	token1, err := mgr.Authenticate(context.Background(), "192.0.2.1", "admin", "admin")
 	if err != nil {
 		t.Fatalf("Authenticate() failed: %v", err)
 	}
@@ -1978,7 +1990,7 @@ func TestRevokeAndReAuthenticate(t *testing.T) {
 	}
 
 	// Re-authenticate.
-	token2, err := mgr.Authenticate("admin", "admin")
+	token2, err := mgr.Authenticate(context.Background(), "192.0.2.1", "admin", "admin")
 	if err != nil {
 		t.Fatalf("Authenticate() after revoke failed: %v", err)
 	}
@@ -2142,7 +2154,12 @@ func TestAuthenticateWithRefresh_MixedCaseUsername(t *testing.T) {
 	mgr := mustNewManager(t, "test-secret", auth.AccessTokenDuration, "TestUser", "password")
 
 	// Mixed case authentication should work (case-insensitive username).
-	accessToken, refreshToken, err := mgr.AuthenticateWithRefresh("testuser", "password")
+	accessToken, refreshToken, err := mgr.AuthenticateWithRefresh(
+		context.Background(),
+		"192.0.2.1",
+		"testuser",
+		"password",
+	)
 	if err != nil {
 		t.Fatalf("AuthenticateWithRefresh() failed: %v", err)
 	}
@@ -2193,7 +2210,7 @@ func TestRevokeToken_TokenWithEmptyID_DoesNotAffectOthers(t *testing.T) {
 	mgr := mustNewManager(t, "test-secret", auth.AccessTokenDuration, "admin", "admin")
 
 	// Create a valid token.
-	validToken, err := mgr.Authenticate("admin", "admin")
+	validToken, err := mgr.Authenticate(context.Background(), "192.0.2.1", "admin", "admin")
 	if err != nil {
 		t.Fatalf("Authenticate() failed: %v", err)
 	}
@@ -2230,14 +2247,14 @@ func TestNewManager_PasswordHashStored(t *testing.T) {
 	mgr := mustNewManager(t, "test-secret", auth.AccessTokenDuration, "user", "mypassword123")
 
 	// Should authenticate with correct password.
-	_, err := mgr.Authenticate("user", "mypassword123")
+	_, err := mgr.Authenticate(context.Background(), "192.0.2.1", "user", "mypassword123")
 	if err != nil {
 		t.Errorf("Authentication with correct password failed: %v", err)
 	}
 
 	// Should fail with wrong password.
-	_, err = mgr.Authenticate("user", "wrongpassword")
-	if !errors.Is(err, auth.ErrInvalidCredentials) {
+	_, err = mgr.Authenticate(context.Background(), "192.0.2.1", "user", "wrongpassword")
+	if !errors.Is(err, lockout.ErrInvalidCredentials) {
 		t.Errorf("Expected ErrInvalidCredentials, got: %v", err)
 	}
 }

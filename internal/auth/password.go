@@ -3,65 +3,30 @@
 package auth
 
 import (
-	"crypto/rand"
-	"encoding/base64"
-	"errors"
+	"context"
 	"fmt"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/password"
+	"github.com/MustardSeedNetworks/foundation/pkg/passwordpolicy"
 )
 
-// Password validation constants.
-const (
-	// MinPasswordLength is the minimum required password length.
-	MinPasswordLength = 12
-	// GeneratedPasswordLength is the length for auto-generated passwords.
-	GeneratedPasswordLength = 24
-)
-
-// Password validation errors.
-var (
-	// ErrPasswordTooShort indicates the password doesn't meet minimum length.
-	ErrPasswordTooShort = errors.New("password must be at least 12 characters")
-	// ErrPasswordTooLong indicates the password exceeds what
-	// [password.Hash] accepts.
-	ErrPasswordTooLong = errors.New("password must be at most 1024 bytes")
-)
-
-// GenerateSecurePassword creates a cryptographically random password.
-// The password is base64-encoded for easy copying and includes special characters.
-func GenerateSecurePassword(length int) (string, error) {
-	if length <= 0 {
-		length = GeneratedPasswordLength
+// CheckNewPassword applies the fleet password policy (foundation's
+// passwordpolicy) to a password about to be stored for username. Stem's part
+// is the context: the words an attacker would try first, and the breach
+// lookup, which is passed only when the operator opted in with
+// STEM_ENABLE_HIBP=1, so by default the check makes no network request.
+func CheckNewPassword(ctx context.Context, candidate, username string) (passwordpolicy.Result, error) {
+	policy := passwordpolicy.Context{
+		UserInputs: []string{username, "stem", "thestem"},
+		Breach:     nil,
 	}
-
-	// Generate random bytes (more than needed due to base64 expansion).
-	bytes := make([]byte, length)
-	_, err := rand.Read(bytes)
+	if HIBPEnabled() {
+		policy.Breach = NewHIBPChecker()
+	}
+	res, err := passwordpolicy.Check(ctx, candidate, policy)
 	if err != nil {
-		return "", fmt.Errorf("failed to generate password: %w", err)
+		return res, fmt.Errorf("password policy: %w", err)
 	}
-
-	// Encode to base64 and trim to requested length.
-	generated := base64.URLEncoding.EncodeToString(bytes)
-	if len(generated) > length {
-		generated = generated[:length]
-	}
-
-	return generated, nil
-}
-
-// ValidatePasswordStrength checks if a password meets security requirements.
-// This is the cheap length-only check; the zxcvbn-backed strength meter
-// lives in [EvaluatePasswordStrength].
-func ValidatePasswordStrength(plaintext string) error {
-	if len(plaintext) < MinPasswordLength {
-		return ErrPasswordTooShort
-	}
-	if len(plaintext) > password.MaxBytes {
-		return ErrPasswordTooLong
-	}
-	return nil
+	return res, nil
 }
 
 // GetPasswordHash returns the current password hash (for config saving).

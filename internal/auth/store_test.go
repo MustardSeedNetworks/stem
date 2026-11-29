@@ -4,6 +4,7 @@ package auth_test
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"path/filepath"
 	"testing"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/MustardSeedNetworks/foundation/pkg/credstore"
 	"github.com/MustardSeedNetworks/foundation/pkg/password"
+	fdntotp "github.com/MustardSeedNetworks/foundation/pkg/totp"
 
 	"github.com/MustardSeedNetworks/stem/internal/auth"
 )
@@ -71,19 +73,16 @@ func savePasskey(t *testing.T, mgr *auth.Manager, credential webauthn.Credential
 
 func enrolTOTP(t *testing.T, mgr *auth.Manager) string {
 	t.Helper()
-	setup, err := auth.GenerateTOTPSecret("admin", auth.DefaultTOTPIssuer)
+	enrolment, err := mgr.BeginTOTPEnrolment()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = mgr.SetTOTPSecret(setup.Secret); err != nil {
-		t.Fatal(err)
-	}
-	code, err := totp.GenerateCode(setup.Secret, time.Now().UTC())
+	code, err := totp.GenerateCode(enrolment.Secret, time.Now().UTC())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = mgr.VerifyAndEnableTOTP(code); err != nil {
-		t.Fatalf("VerifyAndEnableTOTP: %v", err)
+	if err = mgr.ConfirmTOTPEnrolment(code); err != nil {
+		t.Fatalf("ConfirmTOTPEnrolment: %v", err)
 	}
 	return code
 }
@@ -105,7 +104,7 @@ func TestStore_TOTPAndPasskeysSurviveARestart(t *testing.T) {
 	if got := restarted.GetUsername(); got != "operator" {
 		t.Errorf("username after restart = %q, want operator", got)
 	}
-	if _, err := restarted.Authenticate("operator", storeTestPassword); err != nil {
+	if _, err := restarted.Authenticate(context.Background(), "192.0.2.1", "operator", storeTestPassword); err != nil {
 		t.Errorf("password login after restart: %v", err)
 	}
 	if !restarted.TOTPEnabled() {
@@ -134,8 +133,8 @@ func TestStore_RecoveryClearsTheSecondFactors(t *testing.T) {
 	mgr := newStoreManager(t, dir, "admin", storeTestPassword)
 	enrolTOTP(t, mgr)
 	savePasskey(t, mgr, webauthn.Credential{ID: []byte{1}, PublicKey: []byte{9}})
-	if err := mgr.SetTOTPSecret("STAGED"); err == nil {
-		t.Fatal("staging over an enabled factor must be refused")
+	if _, err := mgr.BeginTOTPEnrolment(); !errors.Is(err, fdntotp.ErrAlreadyEnrolled) {
+		t.Fatalf("enrolling over an enabled factor = %v, want ErrAlreadyEnrolled", err)
 	}
 
 	recoveredHash, err := password.Hash("RecoveredPassw0rd!456")
@@ -151,10 +150,15 @@ func TestStore_RecoveryClearsTheSecondFactors(t *testing.T) {
 			t.Errorf("%s: second factors survive recovery (totp %v, passkeys %d)",
 				name, m.TOTPEnabled(), m.WebAuthnCredentialCount())
 		}
-		if _, authErr := m.Authenticate("admin", "RecoveredPassw0rd!456"); authErr != nil {
+		if _, authErr := m.Authenticate(
+			context.Background(),
+			"192.0.2.1",
+			"admin",
+			"RecoveredPassw0rd!456",
+		); authErr != nil {
 			t.Errorf("%s: the recovered password does not log in: %v", name, authErr)
 		}
-		if _, authErr := m.Authenticate("admin", storeTestPassword); authErr == nil {
+		if _, authErr := m.Authenticate(context.Background(), "192.0.2.1", "admin", storeTestPassword); authErr == nil {
 			t.Errorf("%s: the old password still logs in", name)
 		}
 	}
@@ -184,19 +188,25 @@ func TestStore_AStagedSecretIsNotPersisted(t *testing.T) {
 	t.Parallel()
 	dir := filepath.Join(t.TempDir(), "auth")
 	mgr := newStoreManager(t, dir, "admin", storeTestPassword)
-	if err := mgr.SetTOTPSecret("JBSWY3DPEHPK3PXP"); err != nil {
+	enrolment, err := mgr.BeginTOTPEnrolment()
+	if err != nil {
 		t.Fatal(err)
 	}
 	// A passkey saved mid-enrolment refreshes the working copy from the store;
 	// the staged secret must survive that, or the operator's code fails.
 	savePasskey(t, mgr, webauthn.Credential{ID: []byte{1}, PublicKey: []byte{9}})
-	if secret, ok := mgr.GetTOTPSecret(); !ok || secret != "JBSWY3DPEHPK3PXP" {
-		t.Errorf("staged secret after a passkey save = %q, %v", secret, ok)
-	}
 
 	restarted := reopenManager(t, dir)
-	if _, ok := restarted.GetTOTPSecret(); ok || restarted.TOTPEnabled() {
+	if restarted.TOTPEnabled() {
 		t.Error("an unverified secret reached the store")
+	}
+
+	code, err := totp.GenerateCode(enrolment.Secret, time.Now().UTC())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = mgr.ConfirmTOTPEnrolment(code); err != nil {
+		t.Errorf("the staged secret did not survive a passkey save: %v", err)
 	}
 }
 
@@ -241,19 +251,8 @@ func TestStore_SetupClaimsAnUnclaimedDaemonAcrossARestart(t *testing.T) {
 func TestStore_ManagerWithoutAStoreRefusesToChangeTheAccount(t *testing.T) {
 	t.Parallel()
 	mgr := mustNewMemoryManager(t)
-	setup, err := auth.GenerateTOTPSecret("admin", auth.DefaultTOTPIssuer)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err = mgr.SetTOTPSecret(setup.Secret); err != nil {
-		t.Fatal(err)
-	}
-	code, err := totp.GenerateCode(setup.Secret, time.Now().UTC())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err = mgr.VerifyAndEnableTOTP(code); !errors.Is(err, auth.ErrNoCredentialStore) {
-		t.Fatalf("VerifyAndEnableTOTP = %v, want ErrNoCredentialStore", err)
+	if _, err := mgr.BeginTOTPEnrolment(); !errors.Is(err, auth.ErrNoCredentialStore) {
+		t.Fatalf("BeginTOTPEnrolment = %v, want ErrNoCredentialStore", err)
 	}
 	if mgr.TOTPEnabled() {
 		t.Error("TOTP is on although it could not be stored")

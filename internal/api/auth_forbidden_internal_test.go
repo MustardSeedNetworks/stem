@@ -5,6 +5,7 @@ package api
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -13,6 +14,8 @@ import (
 	"time"
 
 	"github.com/pquerna/otp/totp"
+
+	"github.com/MustardSeedNetworks/foundation/pkg/lockout"
 
 	"github.com/MustardSeedNetworks/stem/internal/auth"
 )
@@ -174,18 +177,15 @@ func TestLoginLockoutCountsWrongTOTPCodes(t *testing.T) {
 	t.Setenv("STEM_AUTH_PASSWORD", lockoutTestPassword)
 	s := newTestServer(t)
 
-	setup, err := auth.GenerateTOTPSecret("admin", auth.DefaultTOTPIssuer)
+	setup, err := s.authManager.BeginTOTPEnrolment()
 	if err != nil {
-		t.Fatal(err)
-	}
-	if err = s.authManager.SetTOTPSecret(setup.Secret); err != nil {
 		t.Fatal(err)
 	}
 	code, err := totp.GenerateCode(setup.Secret, time.Now().UTC())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = s.authManager.VerifyAndEnableTOTP(code); err != nil {
+	if err = s.authManager.ConfirmTOTPEnrolment(code); err != nil {
 		t.Fatal(err)
 	}
 
@@ -216,7 +216,8 @@ func TestLoginLockoutCountsWrongTOTPCodes(t *testing.T) {
 			t.Fatalf("spent mfa token accepted: status %d", aw.Code)
 		}
 	}
-	if !s.authManager.LoginLocked() {
+	if release, ok := s.authManager.BeginLoginAttempt(); ok {
+		release(true)
 		t.Fatal("repeated wrong TOTP codes did not lock the account")
 	}
 }
@@ -251,38 +252,15 @@ func TestLoginAnswersAreIdenticalForLockedUnknownAndWrong(t *testing.T) {
 	}
 }
 
-// TestVerifyGateAnswersTheSameForRealAndInventedUsernames: the gate runs
-// before the username is examined, so a flooded client is refused identically
-// whatever name it submits.
-func TestVerifyGateAnswersTheSameForRealAndInventedUsernames(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "admin")
-	t.Setenv("STEM_AUTH_PASSWORD", lockoutTestPassword)
-	s := newTestServer(t)
-
-	// httptest requests come from 192.0.2.1; hold that client's whole share.
-	for range auth.MaxVerifiesPerClient {
-		release, err := s.authManager.AcquireVerify(t.Context(), "192.0.2.1")
-		if err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(release)
-	}
-	answer := func(username string) *httptest.ResponseRecorder {
-		req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/login",
-			strings.NewReader(`{"username":"`+username+`","password":"`+lockoutTestPassword+`"}`))
-		req.Header.Set("Content-Type", "application/json")
-		w := httptest.NewRecorder()
-		s.loginWithMFAGate(w, req)
-		return w
-	}
-	known, bogus := answer("admin"), answer("nobody")
-	for name, w := range map[string]*httptest.ResponseRecorder{"real": known, "bogus": bogus} {
-		if w.Code != http.StatusTooManyRequests || w.Header().Get("Retry-After") == "" {
-			t.Errorf("%s: status %d Retry-After %q, want 429 with Retry-After",
-				name, w.Code, w.Header().Get("Retry-After"))
-		}
-	}
-	if known.Body.String() != bogus.Body.String() {
-		t.Errorf("real answer %q differs from invented %q", known.Body.String(), bogus.Body.String())
+// TestBusyLoginIsTooManyRequests: when the login guard has no hashing slot
+// free, the client is told to come back, with Retry-After; the guard applies
+// that cap before it looks at the username (foundation pkg/lockout).
+func TestBusyLoginIsTooManyRequests(t *testing.T) {
+	t.Parallel()
+	s := &Server{}
+	w := httptest.NewRecorder()
+	s.writeAuthError(w, fmt.Errorf("check password: %w", lockout.ErrBusy))
+	if w.Code != http.StatusTooManyRequests || w.Header().Get("Retry-After") == "" {
+		t.Errorf("status %d Retry-After %q, want 429 with Retry-After", w.Code, w.Header().Get("Retry-After"))
 	}
 }
