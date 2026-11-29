@@ -3,6 +3,8 @@
 package auth
 
 import (
+	"context"
+	"fmt"
 	"time"
 
 	"github.com/MustardSeedNetworks/foundation/pkg/lockout"
@@ -49,6 +51,16 @@ func lockoutConfig() lockout.Config {
 // password check does not cover. See [lockout.Guard.BeginAttempt].
 func (m *Manager) BeginLoginAttempt() (func(success bool), bool) {
 	return m.guard.BeginAttempt()
+}
+
+// HashGuarded runs fn, which derives a password hash outside a login (setup,
+// recovery), under the login's per-client and global hashing caps. It returns
+// lockout.ErrBusy, without calling fn, when no slot is free.
+func (m *Manager) HashGuarded(ctx context.Context, client string, fn func() error) error {
+	if err := m.guard.Hash(ctx, client, fn); err != nil {
+		return fmt.Errorf("hash password: %w", err)
+	}
+	return nil
 }
 
 // ResetLoginFailures clears the failure count and any lock. A completed login

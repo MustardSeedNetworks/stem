@@ -25,8 +25,7 @@ import (
 func licenseStartupEnv(t *testing.T) {
 	t.Helper()
 	t.Setenv("STEM_DATA_DIR", t.TempDir())
-	t.Setenv("STEM_AUTH_USERNAME", "licensetest")
-	t.Setenv("STEM_AUTH_PASSWORD", "licensepass123")
+	SeedAdminForTest(t, "licensetest", "licensepass123")
 
 	home := t.TempDir()
 	t.Setenv("HOME", home)

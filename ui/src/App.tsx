@@ -15,6 +15,7 @@ import { BrowserRouter } from 'react-router';
 import { AppShell } from './AppShell';
 import { AuthGate } from './components/auth/AuthGate';
 import { ToastProvider } from './components/ui/Toast';
+import { useToast } from './components/ui/useToast';
 import { AppContext, type AppContextValue } from './contexts/AppContext';
 import { LicenseProvider } from './contexts/LicenseContext';
 import { RoleProvider } from './contexts/RoleContext';
@@ -98,6 +99,17 @@ function AppContent(): ReactElement {
   // Test/interface/stats orchestration (queries, connection, start/stop).
   const exec = useTestExecution();
   useActionToasts(exec.testStartError, exec.stopOutcome);
+
+  // A sign-out the daemon could not confirm leaves the operator signed in;
+  // say so rather than leave them believing the session is over.
+  const logoutError = useAuthStore((state) => state.logoutError);
+  const { addToast } = useToast();
+  useEffect(() => {
+    if (logoutError) {
+      addToast(logoutError, 'error');
+      useAuthStore.getState().clearLogoutError();
+    }
+  }, [logoutError, addToast]);
 
   // Logout: the store calls the server, clears the auth flag, and
   // cancel-then-clears the React Query cache (connected follows isAuthenticated).

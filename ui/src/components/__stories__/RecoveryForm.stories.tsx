@@ -16,6 +16,6 @@ export const Default: Story = {
     onRecoveryComplete: () => {},
     onBackToLogin: () => {},
     remainingTime: 600,
-    tokenFilePath: '/var/lib/stem/.recovery-token',
+    tokenFilePath: '/var/lib/stem/recovery/recovery-token',
   },
 };

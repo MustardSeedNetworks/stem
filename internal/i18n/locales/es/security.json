@@ -50,6 +50,7 @@
     "verifying": "Verificando...",
     "signInButton": "Iniciar sesión",
     "signingIn": "Iniciando sesión...",
-    "sessionExpired": "Su sesión expiró, inicie sesión de nuevo"
+    "sessionExpired": "Su sesión expiró, inicie sesión de nuevo",
+    "logoutFailed": "No se pudo confirmar el cierre de sesión con Stem, así que esta sesión puede seguir activa. Inténtelo de nuevo."
   }
 }

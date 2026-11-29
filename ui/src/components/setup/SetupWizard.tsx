@@ -121,7 +121,7 @@ export function SetupWizard({
           error?: string;
           message?: string;
         }>);
-        setSubmitError(data.error ?? data.message ?? t('errors.setupFailed'));
+        setSubmitError(data.message ?? data.error ?? t('errors.setupFailed'));
         return;
       }
       // Persist the chosen role to RoleContext + localStorage.
@@ -148,9 +148,11 @@ export function SetupWizard({
       )
     : undefined;
 
+  // The overlay scrolls when the form is taller than the window, and centres
+  // with my-auto rather than align-items, which would clip the top.
   return (
-    <div className="fixed inset-0 z-50 flex-center bg-scrim/60 backdrop-blur-sm pad">
-      <div className="w-full max-w-md">
+    <div className="fixed inset-0 z-50 flex justify-center overflow-y-auto bg-scrim/60 backdrop-blur-sm pad">
+      <div className="w-full max-w-md my-auto">
         {/* Header */}
         <div className="text-center mb-section">
           <div className="w-16 h-16 mx-auto mb-content flex-center rounded-2xl bg-brand-primary text-on-brand">
@@ -312,6 +314,7 @@ export function SetupWizard({
                   <div className="relative">
                     <Input
                       {...control}
+                      data-testid="setup-password"
                       type={showPassword ? 'text' : 'password'}
                       className="pr-10"
                       placeholder={t('password.placeholder')}
@@ -350,6 +353,7 @@ export function SetupWizard({
                 {(control) => (
                   <Input
                     {...control}
+                    data-testid="setup-confirm-password"
                     type={showPassword ? 'text' : 'password'}
                     placeholder={t('password.confirm.placeholder')}
                     {...register('confirmPassword')}
@@ -380,7 +384,12 @@ export function SetupWizard({
           ) : null}
 
           {/* Submit button */}
-          <Button type="submit" disabled={isSubmitting} className="w-full">
+          <Button
+            type="submit"
+            data-testid="setup-submit"
+            disabled={isSubmitting}
+            className="w-full"
+          >
             {isSubmitting ? t('buttons.settingUp') : t('buttons.completeSetup')}
           </Button>
         </form>

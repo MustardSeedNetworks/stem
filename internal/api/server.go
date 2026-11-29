@@ -94,6 +94,9 @@ import (
 	"github.com/MustardSeedNetworks/foundation/pkg/instance"
 	"github.com/MustardSeedNetworks/foundation/pkg/lockout"
 	"github.com/MustardSeedNetworks/foundation/pkg/passkey"
+	"github.com/MustardSeedNetworks/foundation/pkg/password"
+	"github.com/MustardSeedNetworks/foundation/pkg/recovery"
+	"github.com/MustardSeedNetworks/foundation/pkg/setupcode"
 
 	"github.com/MustardSeedNetworks/stem/internal/api/cors"
 	"github.com/MustardSeedNetworks/stem/internal/api/ratelimit"
@@ -133,52 +136,52 @@ var staticFiles embed.FS
 
 // Server represents the web server.
 type Server struct {
-	handler              http.Handler     // every route through the Registrar, inside the global headers (setupRoutes)
-	sseBroadcaster       *sse.Broadcaster // Fan-out for /api/v1/events subscribers; nil when SSE not available.
-	httpServer           *http.Server
-	stats                *Stats
-	statsMu              sync.RWMutex
-	testRunMu            sync.Mutex
-	reflectorMu          sync.Mutex
-	testStatus           string
-	testRunID            uint64
-	activeTestExec       testExecutor
-	currentTest          string
-	currentRunID         string    // ID naming the run in flight, for runs with no plan (#1193)
-	runStartedAt         time.Time // When the run in flight began; the daemon's own clock (#1333)
-	testResult           *TestResultResponse
-	testError            string // classified cause of the failed run, reported on /api/v1/stats
-	runPlan              *runPlan
-	startTime            time.Time
-	selectedIface        string
-	mode                 string // "reflector" or "test_master"
-	reflectorConfig      ReflectorConfig
-	reflectorExec        *reflector.Executor // Active reflector executor (nil when not in reflector mode)
-	reflectorRelease     func()              // Releases the running reflector's run-lock hold; nil when none is held
-	licenseManager       *license.Manager
-	authManager          *auth.Manager
-	currentModule        string
-	authLimiter          *ratelimit.RateLimiter     // Rate limiter for auth endpoints (5/min)
-	auditor              *logging.Auditor           // Owns the failed-login tracker and its cleanup loop
-	apiLimiter           *ratelimit.RateLimiter     // Rate limiter for standard API endpoints (100/min)
-	listenConfig         httpserver.Config          // the one HTTPS listener: port fallback, TLS, same-port redirect
-	cookieConfig         auth.CookieConfig          // Cookie configuration for secure auth
-	corsAllowPrivate     bool                       // STEM_CORS_ALLOW_PRIVATE: reflect RFC1918 cross-origins (default off)
-	trustedProxies       []netip.Prefix             // STEM_TRUSTED_PROXIES: hops whose X-Forwarded-For may key security counters (default none)
-	csrfManager          *csrf.Manager              // per-session CSRF tokens, enforced per route by the Registrar
-	passkeys             *passkey.Service           // nil when the WebAuthn origin is not a valid relying party
-	passkeyCeremonies    *passkey.Store             // pending passkey ceremonies, each bound to its browser
-	setupTokenManager    *auth.SetupTokenManager    // Setup token manager for first-time setup security
-	setupMu              sync.Mutex                 // Serializes first-run setup so only one claim wins
-	recoveryTokenManager *auth.RecoveryTokenManager // Recovery token manager for password recovery
-	dataDir              string                     // Application data directory for recovery files
-	instanceLock         *instance.Lock             // Single-instance lock on dataDir, held for the lifetime of Run (#1336)
-	runGuard             *update.RunGuard           // Run lock on dataDir, held while a run is active so `stem update` waits (ADR-0012)
-	updateSettingsMu     sync.Mutex                 // Serializes Settings writes of the automatic update opt-in, which share one temp file
-	publishedURL         atomic.Pointer[string]     // base URL this daemon published for the local CLI (#1166), nil when none
-	runInstanceID        string                     // per-daemon segment of every run ID (#1166)
-	tlsFingerprint       tlsutil.FingerprintCache   // Cached SHA-256 fingerprint of the active TLS cert (exposed via /__version)
-	background           *BackgroundComponents      // Run-scoped long-lived goroutines (reflector-stats SSE publisher); ordered Start/Stop (background.go)
+	handler           http.Handler     // every route through the Registrar, inside the global headers (setupRoutes)
+	sseBroadcaster    *sse.Broadcaster // Fan-out for /api/v1/events subscribers; nil when SSE not available.
+	httpServer        *http.Server
+	stats             *Stats
+	statsMu           sync.RWMutex
+	testRunMu         sync.Mutex
+	reflectorMu       sync.Mutex
+	testStatus        string
+	testRunID         uint64
+	activeTestExec    testExecutor
+	currentTest       string
+	currentRunID      string    // ID naming the run in flight, for runs with no plan (#1193)
+	runStartedAt      time.Time // When the run in flight began; the daemon's own clock (#1333)
+	testResult        *TestResultResponse
+	testError         string // classified cause of the failed run, reported on /api/v1/stats
+	runPlan           *runPlan
+	startTime         time.Time
+	selectedIface     string
+	mode              string // "reflector" or "test_master"
+	reflectorConfig   ReflectorConfig
+	reflectorExec     *reflector.Executor // Active reflector executor (nil when not in reflector mode)
+	reflectorRelease  func()              // Releases the running reflector's run-lock hold; nil when none is held
+	licenseManager    *license.Manager
+	authManager       *auth.Manager
+	currentModule     string
+	authLimiter       *ratelimit.RateLimiter       // Rate limiter for auth endpoints (5/min)
+	auditor           *logging.Auditor             // Owns the failed-login tracker and its cleanup loop
+	apiLimiter        *ratelimit.RateLimiter       // Rate limiter for standard API endpoints (100/min)
+	listenConfig      httpserver.Config            // the one HTTPS listener: port fallback, TLS, same-port redirect
+	cookieConfig      auth.CookieConfig            // Cookie configuration for secure auth
+	corsAllowPrivate  bool                         // STEM_CORS_ALLOW_PRIVATE: reflect RFC1918 cross-origins (default off)
+	trustedProxies    []netip.Prefix               // STEM_TRUSTED_PROXIES: hops whose X-Forwarded-For may key security counters (default none)
+	csrfManager       *csrf.Manager                // per-session CSRF tokens, enforced per route by the Registrar
+	passkeys          *passkey.Service             // nil when the WebAuthn origin is not a valid relying party
+	passkeyCeremonies *passkey.Store               // pending passkey ceremonies, each bound to its browser
+	setupCodes        *setupcode.Manager           // one-time first-run setup code under <dataDir>/setup
+	recovery          *recovery.Manager            // password recovery trigger and token under <dataDir>/recovery
+	hashPassword      func(string) (string, error) // password.Hash; a field so tests can count hashes
+	dataDir           string                       // Application data directory
+	instanceLock      *instance.Lock               // Single-instance lock on dataDir, held from NewServer to Shutdown (#1336)
+	runGuard          *update.RunGuard             // Run lock on dataDir, held while a run is active so `stem update` waits (ADR-0012)
+	updateSettingsMu  sync.Mutex                   // Serializes Settings writes of the automatic update opt-in, which share one temp file
+	publishedURL      atomic.Pointer[string]       // base URL this daemon published for the local CLI (#1166), nil when none
+	runInstanceID     string                       // per-daemon segment of every run ID (#1166)
+	tlsFingerprint    tlsutil.FingerprintCache     // Cached SHA-256 fingerprint of the active TLS cert (exposed via /__version)
+	background        *BackgroundComponents        // Run-scoped long-lived goroutines (reflector-stats SSE publisher); ordered Start/Stop (background.go)
 
 	// executorResolver maps a module name to a factory producing a
 	// testExecutor. If nil, defaultExecutorFactory is used. Tests inject
@@ -199,8 +202,6 @@ var (
 	errInvalidAuthHeader = errors.New("invalid authorization header")
 )
 
-// NewServer creates a new web server.
-// Returns an error if required credentials are not configured via environment variables.
 // getDataDir returns the application data directory.
 // Uses STEM_DATA_DIR environment variable, defaults to current directory.
 func getDataDir() string {
@@ -238,9 +239,10 @@ type ListenAddr struct {
 
 // NewServer builds a Server that will listen on listen: it loads the license manager,
 // auto-selects a network interface, and resolves the administrator
-// credential (see newAuthManager), returning an error when the credential
-// store is damaged or the environment names only half a credential. The
-// returned Server has not started listening yet; call Run to bind the TLS
+// credential (see newAuthManager). It takes the single-instance lock on the
+// data directory first, and returns an error when another daemon holds it or
+// the credential store is damaged. The returned Server holds the lock until
+// Shutdown and has not started listening yet; call Run to bind the TLS
 // listener and serve.
 func NewServer(listen ListenAddr) (*Server, error) {
 	// Initialize license manager. A state Stem cannot use is reported once
@@ -266,12 +268,75 @@ func NewServer(listen ListenAddr) (*Server, error) {
 		logging.Warn("No suitable interface found for auto-selection", "error", ifaceErr)
 	}
 
-	authMgr, err := newAuthManager(getDataDir())
+	trustedProxies, err := trustedProxiesFromEnv()
 	if err != nil {
-		return nil, fmt.Errorf("authentication setup failed: %w", err)
+		return nil, err
 	}
 
-	trustedProxies, err := trustedProxiesFromEnv()
+	// One daemon per data directory (#1336), and the lock comes before
+	// anything under it is touched: the port is not the guard, since the
+	// +1..+9 fallback lets a second `stem web` bind a neighbour, and opening
+	// the setup-code directory removes a code file a live daemon left there.
+	dataDir := getDataDir()
+	lock, err := instance.Acquire(dataDir)
+	if err != nil {
+		return nil, err
+	}
+	s, err := newLockedServer(listen, dataDir, licMgr, defaultIface, trustedProxies)
+	if err != nil {
+		_ = lock.Release()
+		return nil, err
+	}
+	s.instanceLock = lock
+	return s, nil
+}
+
+// credentials is the administrator account and its one-time-code flows.
+type credentials struct {
+	manager    *auth.Manager
+	setupCodes *setupcode.Manager
+	recovery   *recovery.Manager
+}
+
+// openCredentials opens the credential store and the setup-code and recovery
+// directories under dataDir, each its own private directory (auth.Paths).
+func openCredentials(dataDir string) (credentials, error) {
+	paths, err := auth.PathsFor(dataDir)
+	if err != nil {
+		return credentials{}, err
+	}
+	trust, err := auth.Trust()
+	if err != nil {
+		return credentials{}, err
+	}
+	store, err := auth.OpenStore(paths, trust)
+	if err != nil {
+		return credentials{}, fmt.Errorf("authentication setup failed: %w", err)
+	}
+	manager, err := newAuthManager(dataDir, paths, store)
+	if err != nil {
+		return credentials{}, fmt.Errorf("authentication setup failed: %w", err)
+	}
+	setupCodes, err := setupcode.New(paths.Setup, setupcode.DefaultTTL, setupcode.Options{Trust: trust, FileName: ""})
+	if err != nil {
+		return credentials{}, fmt.Errorf("prepare the setup code directory: %w", err)
+	}
+	recoveryMgr, err := recovery.New(paths.Recovery, recovery.DefaultTTL, recovery.Options{Trust: trust})
+	if err != nil {
+		return credentials{}, fmt.Errorf("prepare the recovery directory: %w", err)
+	}
+	return credentials{manager: manager, setupCodes: setupCodes, recovery: recoveryMgr}, nil
+}
+
+// newLockedServer builds the Server once the instance lock on dataDir is held.
+func newLockedServer(
+	listen ListenAddr,
+	dataDir string,
+	licMgr *license.Manager,
+	defaultIface string,
+	trustedProxies []netip.Prefix,
+) (*Server, error) {
+	creds, err := openCredentials(dataDir)
 	if err != nil {
 		return nil, err
 	}
@@ -310,7 +375,7 @@ func NewServer(listen ListenAddr) (*Server, error) {
 		PortFilter:      DefaultPortFilter,
 	}
 	s.licenseManager = licMgr
-	s.authManager = authMgr
+	s.authManager = creds.manager
 	s.currentModule = ""
 	s.trustedProxies = trustedProxies
 	s.authLimiter = ratelimit.NewAuthRateLimiter(trustedProxies)
@@ -321,16 +386,19 @@ func NewServer(listen ListenAddr) (*Server, error) {
 	}
 	s.csrfManager = csrf.NewManager()
 	s.initPasskeys(listen.Port)
-	s.dataDir = getDataDir()
+	s.dataDir = dataDir
 	s.runGuard = update.NewRunGuard(s.dataDir)
-	s.setupTokenManager = auth.NewSetupTokenManager(s.dataDir)
-	s.recoveryTokenManager = auth.NewRecoveryTokenManager(s.dataDir)
+	s.setupCodes = creds.setupCodes
+	s.recovery = creds.recovery
+	s.hashPassword = password.Hash
 
 	if stateErr := s.initStateFromDataDir(); stateErr != nil {
 		return nil, stateErr
 	}
 	if s.needsInitialSetup() {
-		s.issueSetupToken()
+		// Without the file setup cannot complete, but the rest of the daemon
+		// runs, and setup/status tries again.
+		_, _ = s.setupCode()
 	}
 	s.setupRoutes()
 	return s, nil
@@ -541,16 +609,12 @@ func (s *Server) Run() error {
 // port+1..+9 instead of refusing to start (see #69), and a plaintext request
 // on it is answered with a 308 to https.
 func (s *Server) RunContext(parent context.Context) error {
-	// One daemon per data directory (#1336). The port is not the guard: the
-	// +1..+9 fallback below means a second `stem web` does not collide, it
-	// binds a neighbour and then shares this directory's state and
-	// descriptor with the first. The lock is taken before the bind because
-	// a refused start must not have touched anything.
-	lock, lockErr := instance.Acquire(s.dataDir)
-	if lockErr != nil {
-		return lockErr
+	// NewServer took the instance lock; a server already shut down has
+	// handed it back and cannot run again.
+	lock := s.instanceLock
+	if lock == nil {
+		return instance.ErrReleased
 	}
-	s.instanceLock = lock
 
 	// Bind first so the actual bound port is known before we announce it.
 	ln, listenErr := httpserver.Listen(context.Background(), s.listenConfig)

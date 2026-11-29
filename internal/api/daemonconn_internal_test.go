@@ -20,8 +20,7 @@ const testDaemonURL = "https://localhost:8444"
 func TestPublishConnectionIsAcceptedByAuth(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("STEM_DATA_DIR", dir)
-	t.Setenv("STEM_AUTH_USERNAME", "clitokentest")
-	t.Setenv("STEM_AUTH_PASSWORD", "clitokenpass123")
+	SeedAdminForTest(t, "clitokentest", "clitokenpass123")
 	s := newTestServer(t)
 	s.dataDir = dir
 
@@ -46,8 +45,7 @@ func TestPublishConnectionIsAcceptedByAuth(t *testing.T) {
 func TestShutdownWithdrawsConnection(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("STEM_DATA_DIR", dir)
-	t.Setenv("STEM_AUTH_USERNAME", "clitokentest")
-	t.Setenv("STEM_AUTH_PASSWORD", "clitokenpass123")
+	SeedAdminForTest(t, "clitokentest", "clitokenpass123")
 	s := newTestServer(t)
 	s.dataDir = dir
 
@@ -68,8 +66,7 @@ func TestShutdownWithdrawsConnection(t *testing.T) {
 func TestShutdownLeavesForeignConnection(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("STEM_DATA_DIR", dir)
-	t.Setenv("STEM_AUTH_USERNAME", "clitokentest")
-	t.Setenv("STEM_AUTH_PASSWORD", "clitokenpass123")
+	SeedAdminForTest(t, "clitokentest", "clitokenpass123")
 	foreign := daemonconn.Descriptor{URL: testDaemonURL, Token: "another-daemons-token"}
 	if err := daemonconn.Publish(dir, foreign); err != nil {
 		t.Fatalf("Publish: %v", err)
@@ -95,8 +92,7 @@ func TestShutdownLeavesForeignConnection(t *testing.T) {
 func TestPublishConnectionRotatesTheToken(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("STEM_DATA_DIR", dir)
-	t.Setenv("STEM_AUTH_USERNAME", "clitokentest")
-	t.Setenv("STEM_AUTH_PASSWORD", "clitokenpass123")
+	SeedAdminForTest(t, "clitokentest", "clitokenpass123")
 	s := newTestServer(t)
 	s.dataDir = dir
 

@@ -17,9 +17,15 @@ import type { Page } from '@playwright/test';
  * Standardized across the seed/stem/niac trio (see seed#1054).
  */
 
+/**
+ * The suite daemon is claimed before it starts with `stem setup
+ * --password-stdin`, using a password generated for the run
+ * (scripts/e2e-daemon.sh, the E2E job in ci.yml), which reaches the suite as
+ * E2E_ADMIN_PASSWORD. Nothing in the tree is a usable credential.
+ */
 export const TEST_CREDENTIALS = {
   username: 'admin',
-  password: 'admin',
+  password: process.env.E2E_ADMIN_PASSWORD ?? '',
 } as const;
 
 /** Path (relative to ui/) where global-setup persists the storage state. */

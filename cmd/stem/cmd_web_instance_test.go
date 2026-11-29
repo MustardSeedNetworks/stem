@@ -86,8 +86,6 @@ func webDaemonEnv(t *testing.T, dataDir string, args ...string) []string {
 		reexecEnv+"="+strings.Join(args, " "),
 		"STEM_DATA_DIR="+dataDir,
 		"HOME="+t.TempDir(),
-		"STEM_AUTH_USERNAME=instanceuser",
-		"STEM_AUTH_PASSWORD=instancepass123",
 	)
 }
 

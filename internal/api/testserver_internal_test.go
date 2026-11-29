@@ -3,8 +3,15 @@
 package api
 
 import (
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/credstore"
+	"github.com/MustardSeedNetworks/foundation/pkg/password"
+
+	"github.com/MustardSeedNetworks/stem/internal/auth"
 	"github.com/MustardSeedNetworks/stem/internal/license"
 )
 
@@ -13,7 +20,7 @@ import (
 // shut down to prevent goroutine leaks.
 func newTestServer(t testing.TB) *Server {
 	t.Helper()
-	t.Setenv("STEM_DATA_DIR", t.TempDir())
+	testDataDir(t)
 	s, err := NewServer(ListenAddr{Port: 8444})
 	if err != nil {
 		t.Fatalf("NewServer() error: %v", err)
@@ -34,4 +41,51 @@ func newTestServer(t testing.TB) *Server {
 	// dataplane gate has its own tests.
 	s.UseDataplaneAvailabilityForTest(func() (bool, string) { return true, "" })
 	return s
+}
+
+// testDataDir gives the test its own data directory, unless it has already
+// chosen one, and returns it.
+func testDataDir(t testing.TB) string {
+	t.Helper()
+	dir := os.Getenv("STEM_DATA_DIR")
+	if dir == "" || strings.HasPrefix(filepath.Base(dir), testMainDataDirPrefix) {
+		dir = t.TempDir()
+		t.Setenv("STEM_DATA_DIR", dir)
+	}
+	return dir
+}
+
+// UnclaimedDataDirForTest gives the test a fresh, unclaimed data directory.
+func UnclaimedDataDirForTest(t testing.TB) string {
+	t.Helper()
+	return testDataDir(t)
+}
+
+// SeedAdminForTest claims the test's data directory (see testDataDir) for
+// username, as `stem setup` would, without the password policy: tests use
+// short passwords for speed. A server built afterwards loads the account.
+func SeedAdminForTest(t testing.TB, username, plaintext string) {
+	t.Helper()
+	paths, err := auth.PathsFor(testDataDir(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	trust, err := auth.Trust()
+	if err != nil {
+		t.Fatal(err)
+	}
+	store, err := auth.OpenStore(paths, trust)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hash, err := password.Hash(plaintext)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = store.Update(func(a *credstore.Account) error {
+		a.Username, a.PasswordHash = username, hash
+		return nil
+	}); err != nil {
+		t.Fatalf("seed the administrator: %v", err)
+	}
 }

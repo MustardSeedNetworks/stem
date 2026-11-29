@@ -15,8 +15,7 @@ import (
 func setupHealthTestServer(t testing.TB) *api.Server {
 	t.Helper()
 	t.Setenv("STEM_DATA_DIR", t.TempDir())
-	t.Setenv("STEM_AUTH_USERNAME", "healthtest")
-	t.Setenv("STEM_AUTH_PASSWORD", "healthpass123")
+	api.SeedAdminForTest(t, "healthtest", "healthpass123")
 
 	s, err := api.NewServer(api.ListenAddr{Port: 8444})
 	if err != nil {
@@ -265,8 +264,7 @@ func TestHealthEndpointsNoAuth(t *testing.T) {
 
 // BenchmarkHandleHealthLive benchmarks the liveness endpoint.
 func BenchmarkHandleHealthLive(b *testing.B) {
-	b.Setenv("STEM_AUTH_USERNAME", "benchuser")
-	b.Setenv("STEM_AUTH_PASSWORD", "benchpass123")
+	api.SeedAdminForTest(b, "benchuser", "benchpass123")
 
 	s, err := api.NewServer(api.ListenAddr{Port: 8444})
 	if err != nil {
@@ -283,8 +281,7 @@ func BenchmarkHandleHealthLive(b *testing.B) {
 
 // BenchmarkHandleHealthReady benchmarks the readiness endpoint.
 func BenchmarkHandleHealthReady(b *testing.B) {
-	b.Setenv("STEM_AUTH_USERNAME", "benchuser")
-	b.Setenv("STEM_AUTH_PASSWORD", "benchpass123")
+	api.SeedAdminForTest(b, "benchuser", "benchpass123")
 
 	s, err := api.NewServer(api.ListenAddr{Port: 8444})
 	if err != nil {

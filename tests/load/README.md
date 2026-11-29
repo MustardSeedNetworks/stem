@@ -23,11 +23,11 @@ docker pull grafana/k6
 
 ### Running Server
 
-Ensure The Stem server is running with authentication configured:
+Set up the administrator, then start the server:
 
 ```bash
-export STEM_AUTH_USERNAME=admin
-export STEM_AUTH_PASSWORD=your-secure-password
+export STEM_DATA_DIR=$(mktemp -d)
+printf '%s\n' 'your-secure-passphrase' | stem setup --password-stdin
 export STEM_JWT_SECRET=your-jwt-secret
 stem web -p 8080
 ```
@@ -199,8 +199,8 @@ jobs:
 
       - name: Start server
         run: |
-          export STEM_AUTH_USERNAME=admin
-          export STEM_AUTH_PASSWORD=testpass123
+          export STEM_DATA_DIR=$(mktemp -d)
+          printf '%s\n' 'load-test-passphrase-41' | ./bin/stem-linux-amd64 setup --password-stdin
           export STEM_JWT_SECRET=testsecret123
           ./bin/stem-linux-amd64 web -p 8080 &
           sleep 5

@@ -1968,8 +1968,8 @@ func TestErrMissingCredentials(t *testing.T) {
 	if auth.ErrMissingCredentials == nil {
 		t.Error("ErrMissingCredentials is nil")
 	}
-	if !strings.Contains(auth.ErrMissingCredentials.Error(), "credentials") {
-		t.Error("ErrMissingCredentials should contain 'credentials'")
+	if !strings.Contains(auth.ErrMissingCredentials.Error(), "required") {
+		t.Error("ErrMissingCredentials should name what is missing")
 	}
 }
 

@@ -75,7 +75,7 @@ describe('AuthGate — which surface is shown', () => {
         needsSetup: true,
         username: 'admin',
         suggestedPassword: 'generated',
-        setupTokenFile: '/var/lib/stem/.setup-token',
+        setupTokenFile: '/var/lib/stem/setup/setup-code',
       },
     });
     render(<AuthGate />);

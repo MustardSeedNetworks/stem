@@ -20,8 +20,7 @@ import (
 func setupModeTestServer(t *testing.T) *api.Server {
 	t.Helper()
 	t.Setenv("STEM_DATA_DIR", t.TempDir())
-	t.Setenv("STEM_AUTH_USERNAME", testUsername)
-	t.Setenv("STEM_AUTH_PASSWORD", testPassword)
+	api.SeedAdminForTest(t, testUsername, testPassword)
 
 	s, err := api.NewServer(api.ListenAddr{Port: 8444})
 	if err != nil {

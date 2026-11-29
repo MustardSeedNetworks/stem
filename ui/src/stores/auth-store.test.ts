@@ -65,6 +65,7 @@ beforeEach(() => {
     isAuthenticated: false,
     loginLoading: false,
     loginError: null,
+    logoutError: null,
     mfaPending: null,
     setupStatus: null,
     setupChecked: false,
@@ -206,11 +207,83 @@ describe('auth-store: logout', () => {
   });
 });
 
+describe('auth-store: logout with an expired access token', () => {
+  // Each scenario is the sequence of logout/refresh answers the daemon gives.
+  it.each([
+    {
+      name: 'refreshes, signs out again and tears down',
+      answers: { logout: [401, 200], refresh: 200 },
+      signedOut: true,
+    },
+    {
+      name: 'tears down when the refresh token is refused too: no live session is left',
+      answers: { logout: [401], refresh: 401 },
+      signedOut: true,
+    },
+    {
+      name: 'stays signed in and warns when the daemon errors',
+      answers: { logout: [500], refresh: 200 },
+      signedOut: false,
+    },
+  ])('$name', async ({ answers, signedOut }) => {
+    useAuthStore.setState({ isAuthenticated: true });
+    const logouts = [...answers.logout];
+    const fetchSpy = mockFetchWithCsrf((url) => {
+      if (url.includes('/auth/refresh')) {
+        return new Response(null, { status: answers.refresh });
+      }
+      return new Response(null, { status: logouts.shift() ?? 500 });
+    });
+
+    await useAuthStore.getState().logout();
+
+    expect(useAuthStore.getState().isAuthenticated).toBe(!signedOut);
+    expect(useAuthStore.getState().logoutError !== null).toBe(!signedOut);
+    const refreshed = fetchSpy.mock.calls.some((c) => String(c[0]).includes('/auth/refresh'));
+    expect(refreshed).toBe(answers.logout[0] === 401);
+  });
+
+  it('refreshes when the CSRF-token fetch itself is refused, then signs out', async () => {
+    useAuthStore.setState({ isAuthenticated: true });
+    let refreshed = false;
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+      const url = String(input);
+      if (url.includes('/auth/csrf-token')) {
+        return Promise.resolve(
+          refreshed ? jsonResponse({ token: 'csrf-token-2' }) : new Response(null, { status: 401 }),
+        );
+      }
+      if (url.includes('/auth/refresh')) {
+        refreshed = true;
+        return Promise.resolve(new Response(null, { status: 200 }));
+      }
+      return Promise.resolve(new Response(null, { status: refreshed ? 200 : 401 }));
+    });
+
+    await useAuthStore.getState().logout();
+
+    expect(useAuthStore.getState().isAuthenticated).toBe(false);
+    expect(useAuthStore.getState().logoutError).toBeNull();
+    const logouts = fetchSpy.mock.calls.filter((c) => String(c[0]).includes('/auth/logout'));
+    expect(logouts).toHaveLength(1);
+  });
+
+  it('stays signed in and warns when the daemon cannot be reached', async () => {
+    useAuthStore.setState({ isAuthenticated: true });
+    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('network down'));
+
+    await useAuthStore.getState().logout();
+
+    expect(useAuthStore.getState().isAuthenticated).toBe(true);
+    expect(useAuthStore.getState().logoutError).not.toBeNull();
+  });
+});
+
 describe('auth-store: teardown purges the query cache', () => {
   it('logout cancels queries then clears + drops the flag', async () => {
     useAuthStore.setState({ isAuthenticated: true });
     window.localStorage.setItem(AUTH_FLAG_KEY, 'true');
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 204 }));
+    mockFetchWithCsrf(() => new Response(null, { status: 204 }));
     await useAuthStore.getState().logout();
     expect(useAuthStore.getState().isAuthenticated).toBe(false);
     expect(window.localStorage.getItem(AUTH_FLAG_KEY)).toBeNull();

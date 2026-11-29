@@ -132,8 +132,7 @@ func lockoutLogin(s *Server, password string) *httptest.ResponseRecorder {
 // directly, so the per-address limiter in front of it does not stand in for
 // the lockout: this is the distributed guess the lockout exists to stop.
 func TestLoginLockoutRefusesCorrectPasswordAndLogsLocked(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "admin")
-	t.Setenv("STEM_AUTH_PASSWORD", lockoutTestPassword)
+	SeedAdminForTest(t, "admin", lockoutTestPassword)
 	s := newTestServer(t)
 	records := captureLogs(t)
 
@@ -173,8 +172,7 @@ func TestLoginLockoutRefusesCorrectPasswordAndLogsLocked(t *testing.T) {
 // TestLoginLockoutCountsWrongTOTPCodes: a caller who knows the password must
 // not be able to guess second-factor codes without limit.
 func TestLoginLockoutCountsWrongTOTPCodes(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "admin")
-	t.Setenv("STEM_AUTH_PASSWORD", lockoutTestPassword)
+	SeedAdminForTest(t, "admin", lockoutTestPassword)
 	s := newTestServer(t)
 
 	setup, err := s.authManager.BeginTOTPEnrolment()
@@ -225,8 +223,7 @@ func TestLoginLockoutCountsWrongTOTPCodes(t *testing.T) {
 // TestLoginAnswersAreIdenticalForLockedUnknownAndWrong: nothing in the
 // response may say which of the three happened; only the server log does.
 func TestLoginAnswersAreIdenticalForLockedUnknownAndWrong(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "admin")
-	t.Setenv("STEM_AUTH_PASSWORD", lockoutTestPassword)
+	SeedAdminForTest(t, "admin", lockoutTestPassword)
 	s := newTestServer(t)
 
 	login := func(username, password string) *httptest.ResponseRecorder {
@@ -269,8 +266,7 @@ func TestBusyLoginIsTooManyRequests(t *testing.T) {
 // the username field, so a username that does not name the account must not
 // reach the log in any record. The real account's name may.
 func TestFailedLoginNeverLogsAnUnknownUsername(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "admin")
-	t.Setenv("STEM_AUTH_PASSWORD", lockoutTestPassword)
+	SeedAdminForTest(t, "admin", lockoutTestPassword)
 	s := newTestServer(t)
 	records := captureLogs(t)
 

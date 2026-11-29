@@ -194,8 +194,7 @@ func TestRunningReflectorHasNoCompletion(t *testing.T) {
 // requires; the package's other suites set them per test the same way.
 func newTimingTestServer(t *testing.T) *Server {
 	t.Helper()
-	t.Setenv("STEM_AUTH_USERNAME", "runtiminguser")
-	t.Setenv("STEM_AUTH_PASSWORD", "runtimingpass123")
+	SeedAdminForTest(t, "runtiminguser", "runtimingpass123")
 	return newTestServer(t)
 }
 

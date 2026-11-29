@@ -323,26 +323,6 @@ func GetEnvironmentVariables() []ConfigOption {
 	// Add additional environment-only variables
 	envVars = append(envVars, []ConfigOption{
 		{
-			Name:       "Auth Username",
-			Path:       "",
-			Type:       TypeString,
-			Default:    "admin",
-			EnvVar:     "STEM_AUTH_USERNAME",
-			TechDesc:   "Web UI username instead of first-run setup; set both or neither. A stored one wins.",
-			LaymanDesc: "Login username for the web interface. Optional: the setup page sets one.",
-			Example:    "STEM_AUTH_USERNAME=operator",
-		},
-		{
-			Name:       "Auth Password",
-			Path:       "",
-			Type:       TypeString,
-			Default:    "",
-			EnvVar:     "STEM_AUTH_PASSWORD",
-			TechDesc:   "Web UI password instead of first-run setup. Never store in config file.",
-			LaymanDesc: "Login password for the web interface. Optional: the setup page sets one.",
-			Example:    "STEM_AUTH_PASSWORD=SecureP@ssw0rd!",
-		},
-		{
 			Name:       "Trusted Proxies",
 			Path:       "",
 			Type:       TypeString,

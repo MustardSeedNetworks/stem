@@ -67,21 +67,20 @@ type settingsFile struct {
 // secretFiles are read only so their contents can be scrubbed out of the log by
 // value. They are never written to the bundle.
 func secretFiles() []string {
-	return []string{".config/stem/.license", ".setup-token", ".recovery-token"}
+	return []string{".config/stem/.license", "setup/setup-code", "recovery/recovery-token"}
 }
 
 // inventoryNames are listed in the manifest by name and size.
 func inventoryNames() []string {
 	return []string{
-		".config/stem/.license", ".daemon.json", ".setup-token", ".recovery", ".recovery-token",
+		".config/stem/.license", ".daemon.json", "setup/setup-code", "recovery/recover", "recovery/recovery-token",
 		"auth/credentials.sealed", "auth/credential.key", "reflector.json", "update.json",
 	}
 }
 
 // safeEnvironment names the variables whose values are shown. Every other
 // STEM_ variable is listed as set, and its value is scrubbed from the log:
-// the JWT secret, the bootstrap credential and the licence key are all
-// environment variables.
+// the JWT secret and the licence key are environment variables.
 func safeEnvironment() []string {
 	return []string{"STEM_DATA_DIR", "STEM_LOG_FORMAT", "STEM_LOG_LEVEL", "STEM_TLS_CERT", "STEM_TLS_KEY"}
 }

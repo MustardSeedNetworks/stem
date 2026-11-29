@@ -50,6 +50,7 @@
     "verifying": "Verifying...",
     "signInButton": "Sign In",
     "signingIn": "Signing in...",
-    "sessionExpired": "Your session expired, sign in again"
+    "sessionExpired": "Your session expired, sign in again",
+    "logoutFailed": "Sign-out could not be confirmed with Stem, so this session may still be active. Try again."
   }
 }

@@ -22,8 +22,7 @@ import (
 // whole process down with it and every other in-flight run with it. The
 // supervisor has to turn that panic into a failed run the operator can read.
 func TestDataplanePanicFailsTheRunAndLeavesTheDaemonUp(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "panicrunuser")
-	t.Setenv("STEM_AUTH_PASSWORD", "panicrunpass123")
+	SeedAdminForTest(t, "panicrunuser", "panicrunpass123")
 	s := newTestServer(t)
 
 	plan, err := newRunPlan("", TestStartRequest{
@@ -109,8 +108,7 @@ func errorLines(output string) []string {
 // A panic must not leave the run slot held: the operator has to be able to
 // start the next run without restarting the daemon.
 func TestDataplanePanicReleasesTheRunSlot(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "panicslotuser")
-	t.Setenv("STEM_AUTH_PASSWORD", "panicslotpass123")
+	SeedAdminForTest(t, "panicslotuser", "panicslotpass123")
 	s := newTestServer(t)
 
 	request := TestStartRequest{

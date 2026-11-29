@@ -47,14 +47,14 @@ TEST_PID=""
 # Capability flags (detected at runtime)
 REFLECTOR_AVAILABLE=false
 
-# Auth credentials and TLS config for WebUI smoke tests
-export STEM_AUTH_USERNAME="smoketest"
+# Administrator for the WebUI smoke tests, created with `stem setup` in a data
+# directory of the run's own before the first `stem web`.
+SMOKE_USERNAME="smoketest"
 # gitleaks:allow — the right-hand side is a dynamic `openssl rand` call,
-# not a literal password. Push-event scans only diff the latest commit
-# and don't trip on this; workflow_dispatch scans the full history and
-# the hardcoded-password rule false-positives on the variable name.
-: "${STEM_AUTH_PASSWORD:=$(openssl rand -base64 18)}" # gitleaks:allow
-export STEM_AUTH_PASSWORD
+# not a literal password.
+SMOKE_PASSWORD="$(openssl rand -base64 18)" # gitleaks:allow
+STEM_DATA_DIR="$(mktemp -d -t stem-smoke-data.XXXXXX)"
+export STEM_DATA_DIR
 export STEM_TLS_ENABLED=false
 
 # Timing
@@ -101,6 +101,7 @@ cleanup() {
     if [[ -f "$STEM_COOKIE_JAR" ]]; then
         rm -f "$STEM_COOKIE_JAR"
     fi
+    rm -rf "$STEM_DATA_DIR"
     if [[ -f /tmp/stem_login.json ]]; then
         rm -f /tmp/stem_login.json
     fi
@@ -436,6 +437,7 @@ test_webui() {
     log_section "WEBUI TESTS"
 
     log_header "WebUI Startup"
+    printf '%s\n' "$SMOKE_PASSWORD" | ${STEM_BIN} setup --username "$SMOKE_USERNAME" --password-stdin >/dev/null
     ${STEM_BIN} web -p ${WEB_PORT} >/dev/null 2>&1 &
     WEB_PID=$!
     sleep 3
@@ -502,7 +504,7 @@ test_webui() {
 
     log_header "Authenticated Endpoints"
     local login_payload
-    login_payload=$(printf '{"username":"%s","password":"%s"}' "$STEM_AUTH_USERNAME" "$STEM_AUTH_PASSWORD")
+    login_payload=$(printf '{"username":"%s","password":"%s"}' "$SMOKE_USERNAME" "$SMOKE_PASSWORD")
     local login_status
     login_status=$(curl -s -c "$STEM_COOKIE_JAR" -o /tmp/stem_login.json -w "%{http_code}" \
         -H "Content-Type: application/json" \

@@ -9,13 +9,16 @@ import { TEST_CREDENTIALS } from './auth.ts';
  * its own Playwright and runs this file under plain `node` — hence the
  * explicit `.ts` import above).
  *
- * stem takes its credentials from STEM_AUTH_USERNAME / STEM_AUTH_PASSWORD at
- * startup (scripts/e2e-daemon.sh), so there is no setup wizard to complete
- * first. The login goes through the context's own request client so the
+ * The daemon is claimed with `stem setup --password-stdin` before it starts
+ * (scripts/e2e-daemon.sh), so there is no setup wizard to complete first;
+ * e2e/first-run-setup.spec.ts covers the wizard on a daemon of its own. The login goes through the context's own request client so the
  * Secure session cookies land in the jar the page then uses, and the state is
  * persisted once, after the SPA has mounted signed in.
  */
 export async function signInAndPersist(context: BrowserContext, outPath: string): Promise<void> {
+  if (TEST_CREDENTIALS.password === '') {
+    throw new Error('sign-in: E2E_ADMIN_PASSWORD is not set; start the daemon with scripts/e2e-daemon.sh');
+  }
   const loginResponse = await context.request.post('/api/v1/auth/login', {
     headers: { 'Content-Type': 'application/json' },
     data: {

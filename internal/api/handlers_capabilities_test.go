@@ -17,8 +17,7 @@ import (
 func setupCapabilitiesTestServer(t testing.TB) *api.Server {
 	t.Helper()
 	t.Setenv("STEM_DATA_DIR", t.TempDir())
-	t.Setenv("STEM_AUTH_USERNAME", "capstest")
-	t.Setenv("STEM_AUTH_PASSWORD", "capspass123")
+	api.SeedAdminForTest(t, "capstest", "capspass123")
 
 	s, err := api.NewServer(api.ListenAddr{Port: 8444})
 	if err != nil {

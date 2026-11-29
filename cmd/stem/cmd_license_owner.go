@@ -26,8 +26,8 @@ const (
 )
 
 var (
-	errLicenseWriteOwner = errors.New(
-		"run as root or as the stem user: the license belongs to the account that runs the service",
+	errDataDirOwner = errors.New(
+		"run as root or as the stem user: the data directory belongs to the account that runs the service",
 	)
 	errLicenseLinked = errors.New("is a symbolic link or not a regular file, refusing to write through it")
 )
@@ -47,22 +47,31 @@ func decideLicenseWrite(euid, dirOwner int) licenseWriteAction {
 	return writeRefused
 }
 
-// prepareLicenseWrite is called before the CLI writes the license itself. It
-// refuses a caller who could not leave a readable file, becomes the directory's
-// owner when that caller is root, and refuses a link or irregular file at the
-// license path.
-func prepareLicenseWrite(path, dataDir string) error {
+// actAsDataDirOwner is called before the CLI writes into the packaged data
+// directory itself, with no daemon running. It refuses a caller who could not
+// leave files the service can read, and becomes the directory's owner when that
+// caller is root, for the rest of the process.
+func actAsDataDirOwner(dataDir string) error {
 	ids, known := licenseOwnership(dataDir)
-	if known {
-		switch decideLicenseWrite(ids.euid, ids.uid) {
-		case writeRefused:
-			return fmt.Errorf("%w (%s is owned by user id %d)", errLicenseWriteOwner, dataDir, ids.uid)
-		case writeAsOwner:
-			if err := becomeUser(ids.uid, ids.gid); err != nil {
-				return err
-			}
-		case writeAsIs:
-		}
+	if !known {
+		return nil
+	}
+	switch decideLicenseWrite(ids.euid, ids.uid) {
+	case writeRefused:
+		return fmt.Errorf("%w (%s is owned by user id %d)", errDataDirOwner, dataDir, ids.uid)
+	case writeAsOwner:
+		return becomeUser(ids.uid, ids.gid)
+	case writeAsIs:
+	}
+	return nil
+}
+
+// prepareLicenseWrite is called before the CLI writes the license itself: it
+// takes on the data directory's owner (actAsDataDirOwner) and refuses a link or
+// irregular file at the license path.
+func prepareLicenseWrite(path, dataDir string) error {
+	if err := actAsDataDirOwner(dataDir); err != nil {
+		return err
 	}
 	info, err := os.Lstat(path)
 	if os.IsNotExist(err) {

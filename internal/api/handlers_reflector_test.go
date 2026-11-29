@@ -16,8 +16,7 @@ import (
 func setupReflectorTestServer(t testing.TB) *api.Server {
 	t.Helper()
 	t.Setenv("STEM_DATA_DIR", t.TempDir())
-	t.Setenv("STEM_AUTH_USERNAME", "reflectortest")
-	t.Setenv("STEM_AUTH_PASSWORD", "reflectorpass123")
+	api.SeedAdminForTest(t, "reflectortest", "reflectorpass123")
 
 	s, err := api.NewServer(api.ListenAddr{Port: 8444})
 	if err != nil {
@@ -297,8 +296,7 @@ func TestReflectorEndpointsRequireAuth(t *testing.T) {
 
 // BenchmarkHandleReflectorStats benchmarks the reflector stats endpoint.
 func BenchmarkHandleReflectorStats(b *testing.B) {
-	b.Setenv("STEM_AUTH_USERNAME", "benchuser")
-	b.Setenv("STEM_AUTH_PASSWORD", "benchpass123")
+	api.SeedAdminForTest(b, "benchuser", "benchpass123")
 
 	s, err := api.NewServer(api.ListenAddr{Port: 8444})
 	if err != nil {
@@ -315,8 +313,7 @@ func BenchmarkHandleReflectorStats(b *testing.B) {
 
 // BenchmarkHandleReflectorConfig benchmarks the reflector config endpoint.
 func BenchmarkHandleReflectorConfig(b *testing.B) {
-	b.Setenv("STEM_AUTH_USERNAME", "benchuser")
-	b.Setenv("STEM_AUTH_PASSWORD", "benchpass123")
+	api.SeedAdminForTest(b, "benchuser", "benchpass123")
 
 	s, err := api.NewServer(api.ListenAddr{Port: 8444})
 	if err != nil {

@@ -10,9 +10,9 @@
 #   Linux: `sudo setcap` once on the binary, then run as user (no sudo)
 #   macOS: `sudo` the binary (macOS userspace has no fcaps for raw sockets)
 #
-# Stem also needs STEM_AUTH_USERNAME / STEM_AUTH_PASSWORD env vars; for dev
-# they default to admin/admin if unset. NEVER ship that in production —
-# this default only applies under `make dev-*`.
+# A fresh data directory (the working directory, unless STEM_DATA_DIR says
+# otherwise) starts unclaimed: set it up with the code in setup/setup-code, or
+# run `./bin/stem setup --generate-password` before the daemon starts.
 # =============================================================================
 
 .PHONY: dev-run dev-start dev-stop dev-status dev-restart
@@ -21,8 +21,6 @@ DEV_BINARY ?= ./bin/stem
 DEV_ARGS   ?= web -p 8081
 DEV_PID    ?= /tmp/stem.pid
 DEV_LOG    ?= /tmp/stem.log
-DEV_AUTH_USER ?= admin
-DEV_AUTH_PASS ?= admin
 
 DEV_UNAME := $(shell uname -s)
 
@@ -32,14 +30,14 @@ ifeq ($(DEV_UNAME),Linux)
 		printf "$(BOLD)Setting capabilities on $(DEV_BINARY) (one-time per build)...$(RESET)\n"; \
 		sudo setcap cap_net_raw,cap_net_admin,cap_net_bind_service+ep $(DEV_BINARY) || { \
 			printf "$(YELLOW)setcap unavailable — falling back to sudo$(RESET)\n"; \
-			exec sudo STEM_AUTH_USERNAME=$(DEV_AUTH_USER) STEM_AUTH_PASSWORD=$(DEV_AUTH_PASS) $(DEV_BINARY) $(DEV_ARGS); \
+			exec sudo $(DEV_BINARY) $(DEV_ARGS); \
 		}; \
 	fi
 	@printf "$(GREEN)→ $(DEV_BINARY) $(DEV_ARGS)$(RESET)\n"
-	@STEM_AUTH_USERNAME=$(DEV_AUTH_USER) STEM_AUTH_PASSWORD=$(DEV_AUTH_PASS) $(DEV_BINARY) $(DEV_ARGS)
+	@$(DEV_BINARY) $(DEV_ARGS)
 else
 	@printf "$(BOLD)Running via sudo (macOS has no userspace fcaps for raw sockets)$(RESET)\n"
-	@sudo STEM_AUTH_USERNAME=$(DEV_AUTH_USER) STEM_AUTH_PASSWORD=$(DEV_AUTH_PASS) $(DEV_BINARY) $(DEV_ARGS)
+	@sudo $(DEV_BINARY) $(DEV_ARGS)
 endif
 
 dev-start: build ## Background variant; PID -> $(DEV_PID), logs -> $(DEV_LOG)
@@ -47,15 +45,15 @@ ifeq ($(DEV_UNAME),Linux)
 	@if ! getcap $(DEV_BINARY) 2>/dev/null | grep -q cap_net_raw; then \
 		sudo setcap cap_net_raw,cap_net_admin,cap_net_bind_service+ep $(DEV_BINARY); \
 	fi
-	@STEM_AUTH_USERNAME=$(DEV_AUTH_USER) STEM_AUTH_PASSWORD=$(DEV_AUTH_PASS) \
+	@\
 		nohup $(DEV_BINARY) $(DEV_ARGS) > $(DEV_LOG) 2>&1 & echo $$! > $(DEV_PID)
 else
-	@nohup sudo STEM_AUTH_USERNAME=$(DEV_AUTH_USER) STEM_AUTH_PASSWORD=$(DEV_AUTH_PASS) \
+	@nohup sudo \
 		$(DEV_BINARY) $(DEV_ARGS) > $(DEV_LOG) 2>&1 & echo $$! > $(DEV_PID)
 endif
 	@sleep 2
 	@printf "$(GREEN)✓ started (PID $$(cat $(DEV_PID))). log: $(DEV_LOG)$(RESET)\n"
-	@printf "  Web UI: https://localhost:8081 (user: $(DEV_AUTH_USER), pass: $(DEV_AUTH_PASS))\n"
+	@printf "  Web UI: https://localhost:8081 (first run: the setup code is in setup/setup-code)\n"
 
 dev-stop: ## Stop a backgrounded dev-start
 	@if [ -f $(DEV_PID) ] && ps -p $$(cat $(DEV_PID)) > /dev/null 2>&1; then \

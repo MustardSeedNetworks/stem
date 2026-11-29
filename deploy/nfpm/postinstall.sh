@@ -44,10 +44,9 @@ fi
 if [ ! -f "$CONFIG_DIR/environment" ]; then
     cat > "$CONFIG_DIR/environment" <<'EOF'
 # Stem environment variables
-# Credentials are optional: with neither set, open https://<host>:8444 and set
-# the administrator password in first-run setup. Set both or neither.
-# STEM_AUTH_USERNAME=<your-admin-username>
-# STEM_AUTH_PASSWORD=<choose-a-strong-unique-password>
+# The administrator account is not set here: open https://<host>:8444 and use
+# the setup code in /var/lib/stem/setup/setup-code, or stop the service and run
+# `sudo stem setup --generate-password`.
 # STEM_JWT_SECRET=generate-a-secure-random-string
 # STEM_LICENSE_KEY=your-license-key
 EOF
@@ -133,9 +132,7 @@ if [ "$running" = no ]; then
 The service could not start. The reason is in the log:
   journalctl -u stem -n 20 --no-pager
 
-Credentials in /etc/stem/environment are optional; if set, set both
-STEM_AUTH_USERNAME and STEM_AUTH_PASSWORD, or neither. Fix what the log names,
-then:
+Settings are in /etc/stem/environment. Fix what the log names, then:
   sudo systemctl restart stem
   systemctl status stem
 
@@ -143,9 +140,11 @@ EOF
 else
     echo "Web interface: https://localhost:8444 (self-signed certificate)"
     if [ "$fresh_install" = yes ]; then
-        echo '  First visit: paste the setup token from'
-        echo '    sudo cat /var/lib/stem/.setup-token'
+        echo '  First visit: paste the setup code from'
+        echo '    sudo cat /var/lib/stem/setup/setup-code'
         echo '  then set the administrator password (user "admin").'
+        echo '  Headless: sudo systemctl stop stem && sudo stem setup --generate-password'
+        echo '            && sudo systemctl start stem'
     fi
     echo "  Trust the cert: sudo stem install-ca"
     echo ""
@@ -158,6 +157,14 @@ else
         echo "  sudo stem update --automatic on"
         echo ""
     fi
+fi
+
+# The service no longer reads a password from the environment, so one left
+# there is only a plaintext secret on disk.
+if grep -q '^[[:space:]]*STEM_AUTH_PASSWORD=' "$CONFIG_DIR/environment" 2>/dev/null; then
+    echo "Note: STEM_AUTH_USERNAME and STEM_AUTH_PASSWORD are no longer read."
+    echo "  Remove them from $CONFIG_DIR/environment; it holds the password in plain text."
+    echo ""
 fi
 
 cat <<'EOF'

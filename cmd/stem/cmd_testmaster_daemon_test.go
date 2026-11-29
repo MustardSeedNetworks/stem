@@ -45,8 +45,7 @@ func realDaemonClient(t *testing.T, exec api.TestExecutor) (*daemonclient.Client
 	const username, password = "cli-test", "cli-test-password-1412"
 	dir := t.TempDir()
 	t.Setenv("STEM_DATA_DIR", dir)
-	t.Setenv("STEM_AUTH_USERNAME", username)
-	t.Setenv("STEM_AUTH_PASSWORD", password)
+	seedAdmin(t, dir, username, password)
 
 	ifaces, err := netif.DetectInterfaces()
 	if err != nil || len(ifaces) == 0 {
