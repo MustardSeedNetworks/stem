@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.38.1](https://github.com/MustardSeedNetworks/stem/compare/v0.38.0...v0.38.1) (2026-11-29)
+
+
+### Bug Fixes
+
+* **deps:** update module modernc.org/sqlite to v1.63.0 ([#2173](https://github.com/MustardSeedNetworks/stem/issues/2173)) ([d347bd1](https://github.com/MustardSeedNetworks/stem/commit/d347bd16b2262a8c8c58cd49c1998ebbd4ab514d))
+
+
+### Miscellaneous
+
+* **deps:** update dependency lint-staged to v17.6.2 ([#2172](https://github.com/MustardSeedNetworks/stem/issues/2172)) ([d61c508](https://github.com/MustardSeedNetworks/stem/commit/d61c508d02878875a42aa8a07c420748624b4006))
+
 ## [0.38.0](https://github.com/MustardSeedNetworks/stem/compare/v0.37.4...v0.38.0) (2026-11-29)
 
 
