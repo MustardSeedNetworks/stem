@@ -387,7 +387,14 @@ func (s *Server) loginWithMFAGate(w http.ResponseWriter, r *http.Request) {
 // auditLoginRefusal records a refused password login. A locked account is a
 // distinct auth.forbidden reason so a SIEM rule can tell a lockout from a
 // wrong password; the client sees the same answer for both.
+//
+// The submitted username is recorded only when it names the account: an
+// operator who typed the password into the username field must not find it
+// in the log.
 func (s *Server) auditLoginRefusal(r *http.Request, username string, err error) {
+	if !s.authManager.IsAccount(username) {
+		username = ""
+	}
 	if errors.Is(err, lockout.ErrLocked) {
 		logging.AuditAuthForbidden(r.Context(), r, authlog.ReasonLocked, username)
 		return

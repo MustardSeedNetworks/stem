@@ -264,3 +264,35 @@ func TestBusyLoginIsTooManyRequests(t *testing.T) {
 		t.Errorf("status %d Retry-After %q, want 429 with Retry-After", w.Code, w.Header().Get("Retry-After"))
 	}
 }
+
+// TestFailedLoginNeverLogsAnUnknownUsername: people type their password into
+// the username field, so a username that does not name the account must not
+// reach the log in any record. The real account's name may.
+func TestFailedLoginNeverLogsAnUnknownUsername(t *testing.T) {
+	t.Setenv("STEM_AUTH_USERNAME", "admin")
+	t.Setenv("STEM_AUTH_PASSWORD", lockoutTestPassword)
+	s := newTestServer(t)
+	records := captureLogs(t)
+
+	const typedPassword = "Sentinel-Password-In-Username-Field-31"
+	for _, username := range []string{typedPassword, "admin"} {
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/login",
+			strings.NewReader(`{"username":"`+username+`","password":"definitely-the-wrong-password"}`))
+		req.Header.Set("Content-Type", "application/json")
+		s.loginWithMFAGate(httptest.NewRecorder(), req)
+	}
+
+	sawAccount := false
+	for _, rec := range records() {
+		line := fmt.Sprint(rec)
+		if strings.Contains(line, typedPassword) {
+			t.Errorf("an unknown username was logged: %s", line)
+		}
+		if rec["event"] == "auth.forbidden" && rec["username"] == "admin" {
+			sawAccount = true
+		}
+	}
+	if !sawAccount {
+		t.Error("a failed login for the real account was not logged with its username")
+	}
+}

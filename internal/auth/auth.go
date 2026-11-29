@@ -204,18 +204,23 @@ func (m *Manager) Authenticate(ctx context.Context, client, username, plaintext 
 // lockout.ErrInvalidCredentials; see [lockout.Guard.CheckPassword].
 func (m *Manager) checkPassword(ctx context.Context, client, username, plaintext string) error {
 	m.mu.RLock()
-	storedUsername := m.username
 	storedHash := string(m.passwordHash)
 	m.mu.RUnlock()
 
-	isAccount := subtle.ConstantTimeCompare(
-		[]byte(strings.ToLower(username)),
-		[]byte(strings.ToLower(storedUsername)),
-	) == 1
-	if err := m.guard.CheckPassword(ctx, client, isAccount, storedHash, plaintext); err != nil {
+	if err := m.guard.CheckPassword(ctx, client, m.IsAccount(username), storedHash, plaintext); err != nil {
 		return fmt.Errorf("check password: %w", err)
 	}
 	return nil
+}
+
+// IsAccount reports, in constant time and ignoring case, whether username
+// names the administrator account. A submitted username that does not is
+// never logged: people type their password into the username field.
+func (m *Manager) IsAccount(username string) bool {
+	m.mu.RLock()
+	stored := m.username
+	m.mu.RUnlock()
+	return subtle.ConstantTimeCompare([]byte(strings.ToLower(username)), []byte(strings.ToLower(stored))) == 1
 }
 
 // ValidateToken parses and validates a JWT token.
