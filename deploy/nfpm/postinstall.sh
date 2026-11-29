@@ -132,7 +132,7 @@ if [ "$running" = no ]; then
 The service could not start. The reason is in the log:
   journalctl -u stem -n 20 --no-pager
 
-Fix what the log names, then:
+Settings are in /etc/stem/environment. Fix what the log names, then:
   sudo systemctl restart stem
   systemctl status stem
 
