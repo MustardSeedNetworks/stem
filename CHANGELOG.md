@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.38.0](https://github.com/MustardSeedNetworks/stem/compare/v0.37.4...v0.38.0) (2026-11-29)
+
+
+### ⚠ BREAKING CHANGES
+
+* **auth:** STEM_AUTH_USERNAME and STEM_AUTH_PASSWORD are no longer read. An install whose account is already in the credential store is unaffected; one without comes up unclaimed and is set up in the browser with the setup code or with `stem setup`.
+
+### Features
+
+* **auth:** setup code and stem setup replace the environment password ([#2170](https://github.com/MustardSeedNetworks/stem/issues/2170)) ([3b29097](https://github.com/MustardSeedNetworks/stem/commit/3b290976f7f42adef7a36f3687cc6e87ff67051e)), closes [#2169](https://github.com/MustardSeedNetworks/stem/issues/2169)
+
+
+### Bug Fixes
+
+* **auth:** adopt foundation lockout, totp, policy and authlog ([#2168](https://github.com/MustardSeedNetworks/stem/issues/2168)) ([7d7c060](https://github.com/MustardSeedNetworks/stem/commit/7d7c060b517a23d55fd047f16b1909fa64796263)), closes [#2167](https://github.com/MustardSeedNetworks/stem/issues/2167)
+
 ## [0.37.4](https://github.com/MustardSeedNetworks/stem/compare/v0.37.3...v0.37.4) (2026-11-28)
 
 
