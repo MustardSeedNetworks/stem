@@ -7,6 +7,8 @@ import (
 	"io/fs"
 	"net/http"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/lockout"
+
 	"github.com/MustardSeedNetworks/stem/internal/auth"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 	"github.com/MustardSeedNetworks/stem/internal/services/orchestrator/dataplane"
@@ -240,14 +242,14 @@ func InternalError(cause error) *Error {
 // This centralizes the mapping of authentication errors to HTTP responses.
 func MapAuthError(err error) *Error {
 	switch {
-	case errors.Is(err, auth.ErrInvalidCredentials), errors.Is(err, auth.ErrAccountLocked):
+	case errors.Is(err, lockout.ErrInvalidCredentials), errors.Is(err, lockout.ErrLocked):
 		return &Error{
 			HTTPStatus:  http.StatusUnauthorized,
 			Code:        ErrCodeAuthFailed,
 			Message:     "Invalid username or password",
 			InternalErr: err,
 		}
-	case errors.Is(err, auth.ErrTooManyAttempts):
+	case errors.Is(err, lockout.ErrBusy):
 		return &Error{
 			HTTPStatus:  http.StatusTooManyRequests,
 			Code:        ErrCodeRateLimited,

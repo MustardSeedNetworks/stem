@@ -4,6 +4,7 @@ package api
 
 import (
 	"bytes"
+	"context"
 	"crypto/tls"
 	"errors"
 	"net/http"
@@ -12,6 +13,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/MustardSeedNetworks/foundation/pkg/lockout"
 
 	"github.com/MustardSeedNetworks/stem/internal/api/ratelimit"
 	"github.com/MustardSeedNetworks/stem/internal/auth"
@@ -65,7 +68,7 @@ func setupClaimsTestServer(t *testing.T) *Server {
 // TestExtractClaims_ValidToken tests extractClaims with a valid token.
 func TestExtractClaims_ValidToken(t *testing.T) {
 	s := setupClaimsTestServer(t)
-	token, _, authErr := s.authManager.AuthenticateWithRefresh("claimstest",
+	token, _, authErr := s.authManager.AuthenticateWithRefresh(context.Background(), "192.0.2.1", "claimstest",
 		"claimspass123",
 	)
 	if authErr != nil {
@@ -122,7 +125,7 @@ func TestExtractClaims_InvalidHeaders(t *testing.T) {
 // Note: The cookie-first auth no longer handles extra spaces around "Bearer".
 func TestExtractClaims_StandardBearerFormat(t *testing.T) {
 	s := setupClaimsTestServer(t)
-	token, _, authErr := s.authManager.AuthenticateWithRefresh("claimstest",
+	token, _, authErr := s.authManager.AuthenticateWithRefresh(context.Background(), "192.0.2.1", "claimstest",
 		"claimspass123",
 	)
 	if authErr != nil {
@@ -196,7 +199,7 @@ func TestAuditAuthFailure(t *testing.T) {
 		req.RemoteAddr = "192.168.1.6:12345"
 
 		// Should not panic.
-		s.auditAuthFailure(req, auth.ErrInvalidCredentials)
+		s.auditAuthFailure(req, lockout.ErrInvalidCredentials)
 	})
 }
 
@@ -2053,7 +2056,7 @@ func TestHandleAuthCSRFCoverageFull(t *testing.T) {
 
 	t.Run("get csrf token with auth", func(t *testing.T) {
 		// Get a valid auth token first.
-		token, _, authErr := s.authManager.AuthenticateWithRefresh("csrffulluser",
+		token, _, authErr := s.authManager.AuthenticateWithRefresh(context.Background(), "192.0.2.1", "csrffulluser",
 			"csrffullpass123",
 		)
 		if authErr != nil {
@@ -2574,7 +2577,10 @@ func TestHandleAuthRefreshWithCookie(t *testing.T) {
 	s := newTestServer(t)
 
 	// Get a valid refresh token.
-	_, refreshToken, authErr := s.authManager.AuthenticateWithRefresh("refreshcookieuser",
+	_, refreshToken, authErr := s.authManager.AuthenticateWithRefresh(
+		context.Background(),
+		"192.0.2.1",
+		"refreshcookieuser",
 		"refreshcookiepass123",
 	)
 	if authErr != nil {
@@ -2845,7 +2851,7 @@ func TestHandleAuthCSRFWithValidSession(t *testing.T) {
 	s := newTestServer(t)
 
 	// Get a valid token first.
-	token, _, authErr := s.authManager.AuthenticateWithRefresh("csrfsessionuser",
+	token, _, authErr := s.authManager.AuthenticateWithRefresh(context.Background(), "192.0.2.1", "csrfsessionuser",
 		"csrfsessionpass123",
 	)
 	if authErr != nil {

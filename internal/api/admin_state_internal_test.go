@@ -4,6 +4,7 @@ package api
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -17,6 +18,7 @@ import (
 	"github.com/pquerna/otp/totp"
 
 	"github.com/MustardSeedNetworks/stem/internal/auth"
+	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
 	"github.com/MustardSeedNetworks/stem/internal/support"
 )
 
@@ -36,18 +38,15 @@ func adminStateEnv(t *testing.T) string {
 
 func enrolFactors(t *testing.T, m *auth.Manager) string {
 	t.Helper()
-	setup, err := auth.GenerateTOTPSecret("operator", auth.DefaultTOTPIssuer)
+	enrolment, err := m.BeginTOTPEnrolment()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = m.SetTOTPSecret(setup.Secret); err != nil {
-		t.Fatal(err)
-	}
-	code, err := totp.GenerateCode(setup.Secret, time.Now().UTC())
+	code, err := totp.GenerateCode(enrolment.Secret, time.Now().UTC())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = m.VerifyAndEnableTOTP(code); err != nil {
+	if err = m.ConfirmTOTPEnrolment(code); err != nil {
 		t.Fatal(err)
 	}
 	if err = m.SavePasskey(webauthn.Credential{ID: []byte{1}, PublicKey: []byte{9}}); err != nil {
@@ -76,7 +75,7 @@ func TestEnvironmentSeedsTheStoreOnce(t *testing.T) {
 	}
 	t.Cleanup(second.Stop)
 
-	if _, err = second.Authenticate("operator", adminStatePassword); err != nil {
+	if _, err = second.Authenticate(context.Background(), "192.0.2.1", "operator", adminStatePassword); err != nil {
 		t.Errorf("seeded password after restart: %v", err)
 	}
 	if !second.TOTPEnabled() || second.VerifyTOTPCode(code) != nil {
@@ -154,7 +153,7 @@ func TestBackupAndRestoreCarryTheCredentialStore(t *testing.T) {
 		t.Fatalf("newAuthManager over a restored directory: %v", err)
 	}
 	t.Cleanup(restored.Stop)
-	if _, err = restored.Authenticate("operator", adminStatePassword); err != nil {
+	if _, err = restored.Authenticate(context.Background(), "192.0.2.1", "operator", adminStatePassword); err != nil {
 		t.Errorf("password login after restore: %v", err)
 	}
 	if restored.VerifyTOTPCode(code) != nil || !restored.HasWebAuthnCredentials() {
@@ -212,7 +211,50 @@ func TestRecoveryClearsSecondFactorsAcrossARestart(t *testing.T) {
 	if restarted.TOTPEnabled() || restarted.HasWebAuthnCredentials() {
 		t.Error("second factors came back after a restart")
 	}
-	if _, err = restarted.Authenticate("operator", adminStateRecovered); err != nil {
+	if _, err = restarted.Authenticate(context.Background(), "192.0.2.1", "operator", adminStateRecovered); err != nil {
 		t.Errorf("recovered password after restart: %v", err)
+	}
+}
+
+// TestClaimRepublishesTheCLICredential: the CLI credential an unclaimed daemon
+// publishes carries the unclaimed epoch, which setup moves on. Setup must
+// publish a fresh one, or `stem test` and `stem reflect` are refused until the
+// next refresh.
+func TestClaimRepublishesTheCLICredential(t *testing.T) {
+	dataDir := t.TempDir()
+	t.Setenv("STEM_DATA_DIR", dataDir)
+	t.Setenv("STEM_AUTH_USERNAME", "")
+	t.Setenv("STEM_AUTH_PASSWORD", "")
+	s, err := NewServer(ListenAddr{Port: 8444})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = s.Shutdown() })
+	if err = s.publishConnection("https://127.0.0.1:8444"); err != nil {
+		t.Fatal(err)
+	}
+
+	code, err := os.ReadFile(s.setupTokenManager.FilePath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, err := json.Marshal(SetupCompleteRequest{
+		Password: adminStateRecovered, SetupToken: strings.TrimSpace(string(code)),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := httptest.NewRecorder()
+	s.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/api/v1/setup/complete", strings.NewReader(string(body))))
+	if w.Code != http.StatusOK {
+		t.Fatalf("setup = %d: %s", w.Code, w.Body.String())
+	}
+
+	descriptor, err := daemonconn.Read(dataDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.authManager.ValidateToken(context.Background(), descriptor.Token); err != nil {
+		t.Errorf("the published CLI credential is refused after setup: %v", err)
 	}
 }

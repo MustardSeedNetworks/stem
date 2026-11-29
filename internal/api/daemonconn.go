@@ -43,6 +43,19 @@ func (s *Server) publishConnection(baseURL string) error {
 	return nil
 }
 
+// republishConnection replaces a published CLI credential after a change that
+// ended it (the account epoch moved on at setup or recovery). Without one
+// published, there is nothing to replace.
+func (s *Server) republishConnection() {
+	baseURL := s.publishedURL.Load()
+	if baseURL == nil {
+		return
+	}
+	if err := s.publishConnection(*baseURL); err != nil {
+		logging.Error("failed to republish the CLI credential", "error", err)
+	}
+}
+
 // withdrawConnection removes a descriptor this daemon published. One
 // published by something else is left alone: the test suite and a running
 // daemon can share a data directory, and deleting a live daemon's credential

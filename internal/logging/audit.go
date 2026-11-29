@@ -11,6 +11,8 @@ import (
 	"net/netip"
 	"sync"
 	"time"
+
+	"github.com/MustardSeedNetworks/foundation/pkg/authlog"
 )
 
 // SecurityEventType represents the type of security event being logged.
@@ -360,7 +362,7 @@ func (a *Auditor) LoginSuccess(ctx context.Context, r *http.Request, userID, use
 // LoginFailure logs a failed login attempt.
 // Returns true if the failure triggered a suspicious activity alert.
 func (a *Auditor) LoginFailure(ctx context.Context, r *http.Request, username, reason string) bool {
-	AuditAuthForbidden(ctx, r, AuthReasonCredentials, username)
+	AuditAuthForbidden(ctx, r, authlog.ReasonCredentials, username)
 
 	// Two different addresses on purpose. The logged one is what the client
 	// claimed, which is useful behind a proxy and must never be trusted; the
@@ -391,34 +393,13 @@ func (a *Auditor) LoginFailure(ctx context.Context, r *http.Request, username, r
 	return a.tracker.RecordFailedAttempt(ctx, r, trackerKey, username)
 }
 
-// AuthReasonCredentials is the auth.forbidden reason for a request refused
-// because it carried no valid credentials: a failed login or a missing,
-// malformed, expired or revoked token. seed uses reason=role and niac
-// reason=scope on the same event for authorization shortfalls; stem has a
-// single administrator, so credentials are the only thing it can refuse.
-const AuthReasonCredentials = "credentials"
-
-// AuthReasonLocked is the auth.forbidden reason for a password login refused
-// because repeated failures locked the account. The client is told what it is
-// told for a wrong password; only the audit trail distinguishes the two.
-const AuthReasonLocked = "locked"
-
-// AuditAuthForbidden emits the fleet-wide event=auth.forbidden record that
-// seed, niac and trellis share, so one SIEM rule matches a denial in any
-// product. The keys mirror seed's: client_ip, path and method, plus username
-// when the caller named one.
-func AuditAuthForbidden(ctx context.Context, r *http.Request, reason, username string) {
-	attrs := []any{
-		"event", "auth.forbidden",
-		"reason", reason,
-		"client_ip", GetClientIP(r),
-		"path", r.URL.Path,
-		"method", r.Method,
-	}
-	if username != "" {
-		attrs = append(attrs, "username", username)
-	}
-	FromContext(ctx).WarnContext(ctx, "Forbidden: request denied", attrs...)
+// AuditAuthForbidden emits the fleet-wide event=auth.forbidden record through
+// foundation's authlog, so one SIEM rule matches a denial in any product. The
+// address logged is the one the client claimed, as stem's other audit records
+// log it; decisions key on SecurityClientIP instead. Stem has a single
+// administrator, so the reasons it can give are credentials and locked.
+func AuditAuthForbidden(ctx context.Context, r *http.Request, reason authlog.Reason, username string) {
+	authlog.Forbidden(ctx, FromContext(ctx), r, reason, GetClientIP(r), username)
 }
 
 // AuditTokenInvalid logs a token validation failure.

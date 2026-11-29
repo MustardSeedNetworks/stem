@@ -2,186 +2,239 @@
 
 package auth
 
-// TOTP (RFC 6238) enrollment and verification helpers. Wave 3 (#85)
-// introduces a second factor for the existing single-user auth surface:
-// after a successful password check, if TOTP is enrolled, the login flow
-// issues a short-lived `mfa_pending` JWT and requires a second POST to
-// /api/v1/auth/login/totp with a valid 6-digit code.
-//
-// The package is intentionally narrow — only the operations the HTTP
-// layer needs (generate, verify, provisioning URI, QR PNG). Storage of
-// the secret + the `enabled` flag is the auth manager's responsibility
-// (see totp_state.go).
+// The second factor. foundation's pkg/totp enrols and verifies the TOTP
+// secret against the credential store and refuses a code that was already
+// used; this file binds it to the Manager, renders the enrolment QR code the
+// UI shows, and issues the short-lived token that carries a login from the
+// password step to the code step.
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"image/png"
-	"strings"
 	"time"
 
+	"github.com/golang-jwt/jwt/v5"
 	"github.com/pquerna/otp"
-	"github.com/pquerna/otp/totp"
+
+	"github.com/MustardSeedNetworks/foundation/pkg/credstore"
+	"github.com/MustardSeedNetworks/foundation/pkg/totp"
 )
 
-// TOTP issuer + key parameters. The issuer is what authenticator apps
-// display alongside the account name; "Stem" mirrors the brand used in
-// the rest of the UI.
-const (
-	// DefaultTOTPIssuer is the issuer displayed by authenticator apps.
-	DefaultTOTPIssuer = "Stem"
+// DefaultTOTPIssuer is the issuer authenticator apps display.
+const DefaultTOTPIssuer = "Stem"
 
-	// totpDigits is the number of digits in a TOTP code. RFC 6238 §5.3
-	// recommends six; we pin to that for compatibility with every
-	// mainstream authenticator.
-	totpDigits = otp.DigitsSix
+// totpQRSize is the side length in pixels of the rendered QR PNG, the
+// smallest that scans reliably on retina displays.
+const totpQRSize = 256
 
-	// totpPeriodSeconds is the time-step window in seconds. RFC 6238
-	// §5.2 mandates 30s as the default.
-	totpPeriodSeconds = 30
-
-	// totpAlgorithm is the HMAC primitive. SHA1 is the RFC-mandated
-	// default and the only algorithm Google Authenticator and most
-	// hardware tokens support.
-	totpAlgorithm = otp.AlgorithmSHA1
-
-	// totpQRSize is the side length in pixels of the rendered QR PNG.
-	// 256 is the smallest size that scans reliably on retina displays.
-	totpQRSize = 256
-
-	// totpSkewPeriods is the ± period tolerance accepted by VerifyTOTP.
-	// Allowing ±1 period (i.e. ±30s) absorbs clock drift between the
-	// authenticator device and the server while still keeping the
-	// effective code lifetime under two minutes.
-	totpSkewPeriods = 1
-
-	// totpCodeLength is the expected length of a TOTP code string
-	// (six digits). VerifyTOTP rejects anything else up front to keep
-	// the constant-time path purely numeric.
-	totpCodeLength = 6
-)
-
-// TOTP-related errors.
 var (
-	// ErrTOTPInvalidCode indicates the supplied code did not match.
-	ErrTOTPInvalidCode = errors.New("invalid TOTP code")
-	// ErrTOTPEmptyCode indicates the caller supplied an empty code.
-	ErrTOTPEmptyCode = errors.New("TOTP code is required")
-	// ErrTOTPEmptySecret indicates the caller supplied an empty secret.
-	ErrTOTPEmptySecret = errors.New("TOTP secret is required")
-	// ErrTOTPInvalidAccount indicates the account name was empty.
-	ErrTOTPInvalidAccount = errors.New("TOTP account name is required")
+	// ErrMFATokenInvalid indicates the `mfa_token` presented to the
+	// TOTP login finisher was not a valid pending-MFA JWT.
+	ErrMFATokenInvalid = errors.New("invalid MFA token")
+	// ErrMFATokenExpired indicates the pending-MFA JWT exceeded its
+	// short TTL.
+	ErrMFATokenExpired = errors.New("MFA token expired")
 )
 
-// TOTPSetup bundles the artefacts a UI needs to enrol a new TOTP
-// secret: the base32 secret (for manual entry), the otpauth:// URI
-// (the canonical provisioning format), and a PNG QR code rendering of
-// the URI.
-type TOTPSetup struct {
-	// Secret is the base32-encoded TOTP shared secret.
-	Secret string
-	// ProvisioningURI is the otpauth://totp/... URL embedded in the QR
-	// code. UI can render this manually if the QR cannot be displayed.
-	ProvisioningURI string
-	// QRCodePNG is a PNG-encoded QR rendering of ProvisioningURI.
-	// Callers MUST base64-encode this for transport in JSON.
+// MFAPendingTokenDuration is the lifetime of the short-lived JWT
+// issued when a password check succeeds but a second factor is still
+// required. Five minutes is enough for a user to fish their phone out
+// of their pocket and short enough that a stolen token is useless in
+// practice.
+const MFAPendingTokenDuration = 5 * time.Minute
+
+// mfaPendingClaimKey is the custom claim name on the pending-MFA JWT.
+const mfaPendingClaimKey = "mfa_pending"
+
+// managerStore is the credential store as pkg/totp sees it. Writes go through
+// [Manager.commit], so the working copy follows every change the
+// authenticator makes.
+type managerStore struct{ m *Manager }
+
+func (s managerStore) Account() (credstore.Account, error) {
+	if s.m.store == nil {
+		return credstore.Account{}, ErrNoCredentialStore
+	}
+	acct, err := s.m.store.Account()
+	if err != nil {
+		return credstore.Account{}, fmt.Errorf("read the administrator account: %w", err)
+	}
+	return acct, nil
+}
+
+func (s managerStore) Update(fn func(*credstore.Account) error) error {
+	return s.m.commit(fn)
+}
+
+// TOTPEnrolment is what the UI shows while a secret is being enrolled.
+type TOTPEnrolment struct {
+	totp.Enrolment
+
+	// QRCodePNG renders Enrolment.URI.
 	QRCodePNG []byte
 }
 
-// GenerateTOTPSecret mints a fresh TOTP secret for accountName and
-// returns the bundle required to display a setup screen. The secret is
-// random, base32-encoded, and ready to be persisted via
-// Manager.SetTOTPSecret once the caller has verified the user can
-// produce a valid code (see Manager.EnableTOTP).
-//
-// The issuer parameter is what authenticator apps show next to the
-// account; pass [DefaultTOTPIssuer] to use the canonical "Stem" label.
-func GenerateTOTPSecret(accountName, issuer string) (*TOTPSetup, error) {
-	if strings.TrimSpace(accountName) == "" {
-		return nil, ErrTOTPInvalidAccount
-	}
-	if strings.TrimSpace(issuer) == "" {
-		issuer = DefaultTOTPIssuer
-	}
-
-	key, err := totp.Generate(totp.GenerateOpts{
-		Issuer:      issuer,
-		AccountName: accountName,
-		Period:      totpPeriodSeconds,
-		Digits:      totpDigits,
-		Algorithm:   totpAlgorithm,
-	})
+// BeginTOTPEnrolment stages a new secret in memory. Nothing is stored until
+// [Manager.ConfirmTOTPEnrolment] sees a valid code from it, and an enabled
+// factor cannot be replaced this way (totp.ErrAlreadyEnrolled).
+func (m *Manager) BeginTOTPEnrolment() (TOTPEnrolment, error) {
+	enrolment, err := m.authenticator().BeginEnrolment()
 	if err != nil {
-		return nil, fmt.Errorf("generate totp secret: %w", err)
+		return TOTPEnrolment{}, fmt.Errorf("begin TOTP enrolment: %w", err)
 	}
-
+	key, err := otp.NewKeyFromURL(enrolment.URI)
+	if err != nil {
+		return TOTPEnrolment{}, fmt.Errorf("parse the provisioning URI: %w", err)
+	}
 	img, err := key.Image(totpQRSize, totpQRSize)
 	if err != nil {
-		return nil, fmt.Errorf("render totp qr: %w", err)
+		return TOTPEnrolment{}, fmt.Errorf("render the TOTP QR code: %w", err)
 	}
-
 	var buf bytes.Buffer
-	if encErr := png.Encode(&buf, img); encErr != nil {
-		return nil, fmt.Errorf("encode totp qr png: %w", encErr)
+	if err = png.Encode(&buf, img); err != nil {
+		return TOTPEnrolment{}, fmt.Errorf("encode the TOTP QR code: %w", err)
 	}
-
-	return &TOTPSetup{
-		Secret:          key.Secret(),
-		ProvisioningURI: key.URL(),
-		QRCodePNG:       buf.Bytes(),
-	}, nil
+	return TOTPEnrolment{Enrolment: enrolment, QRCodePNG: buf.Bytes()}, nil
 }
 
-// VerifyTOTP checks `code` against `secret` with ±1 period skew. The
-// constant-time semantics live in the underlying library (it hashes
-// candidate codes and compares the resulting HMAC slices with
-// crypto/subtle), so callers do not need an extra timing guard.
-//
-// The early length-prefix rejection here is intentionally NOT
-// constant-time — a malformed code (length != 6 or non-digits) carries
-// no secret-derived material, so timing-leaking the rejection does
-// not help an attacker.
-//
-// Returns (true, nil) on a valid code, (false, ErrTOTPInvalidCode) on a
-// wrong code, and a non-nil non-sentinel error only for malformed input
-// the caller should treat as a 400 (empty secret, etc.).
-func VerifyTOTP(secret, code string) (bool, error) {
-	if strings.TrimSpace(secret) == "" {
-		return false, ErrTOTPEmptySecret
+// ConfirmTOTPEnrolment stores the staged secret if code is valid for it.
+func (m *Manager) ConfirmTOTPEnrolment(code string) error {
+	if err := m.authenticator().ConfirmEnrolment(code); err != nil {
+		return fmt.Errorf("confirm TOTP enrolment: %w", err)
 	}
-	code = strings.TrimSpace(code)
-	if code == "" {
-		return false, ErrTOTPEmptyCode
+	return nil
+}
+
+// TOTPEnabled reports whether the account has a verified TOTP secret. The
+// login flow consults it after a successful password check.
+func (m *Manager) TOTPEnabled() bool {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return m.totpEnabled
+}
+
+// VerifyTOTPCode checks a code against the stored secret. A code from a step
+// already accepted is refused, so a code cannot be replayed.
+func (m *Manager) VerifyTOTPCode(code string) error {
+	if err := m.authenticator().Verify(code); err != nil {
+		return fmt.Errorf("verify TOTP code: %w", err)
 	}
-	// Reject obviously malformed codes early — anything other than six
-	// ASCII digits cannot be a TOTP code, so we do not waste a hash on
-	// it. The length check is a fast rejection that does not leak
-	// timing about the secret; only the underlying HMAC compare needs
-	// to be constant-time, and the library handles that.
-	if len(code) != totpCodeLength {
-		return false, ErrTOTPInvalidCode
+	return nil
+}
+
+// DisableTOTP removes the stored secret. Step-up checks (password and current
+// code) happen in the HTTP layer first. The factor stays on if the store
+// refuses the change.
+func (m *Manager) DisableTOTP() error {
+	if err := m.authenticator().Disable(); err != nil {
+		return fmt.Errorf("disable TOTP: %w", err)
 	}
-	for _, c := range code {
-		if c < '0' || c > '9' {
-			return false, ErrTOTPInvalidCode
-		}
+	return nil
+}
+
+// GenerateMFAPendingToken issues a short-lived JWT signalling that a
+// password check succeeded but a second factor is still required. The
+// token's `mfa_pending` custom claim is set to true and its TTL is
+// [MFAPendingTokenDuration]. The token has a distinct TokenType so it
+// cannot be accepted by ValidateToken-paths that expect a full access
+// token.
+func (m *Manager) GenerateMFAPendingToken(username string) (string, error) {
+	m.mu.RLock()
+	secret := m.jwtSecret
+	issuer := m.issuer
+	epoch := m.epoch
+	m.mu.RUnlock()
+
+	now := time.Now()
+	tokenID, err := m.generateTokenID()
+	if err != nil {
+		return "", err
 	}
 
-	ok, err := totp.ValidateCustom(code, secret, time.Now().UTC(), totp.ValidateOpts{
-		Period:    totpPeriodSeconds,
-		Skew:      totpSkewPeriods,
-		Digits:    totpDigits,
-		Algorithm: totpAlgorithm,
+	claims := jwt.MapClaims{
+		"sub":              username,
+		"username":         username,
+		"token_type":       "mfa_pending",
+		"iss":              issuer,
+		"iat":              now.Unix(),
+		"nbf":              now.Unix(),
+		"exp":              now.Add(MFAPendingTokenDuration).Unix(),
+		"jti":              tokenID,
+		"epoch":            epoch,
+		mfaPendingClaimKey: true,
+	}
+
+	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
+	signed, err := token.SignedString(secret)
+	if err != nil {
+		return "", fmt.Errorf("sign mfa pending token: %w", err)
+	}
+	return signed, nil
+}
+
+// ValidateMFAPendingToken parses an mfa_token returned by the login
+// endpoint and returns the username it was minted for. Returns
+// ErrMFATokenExpired / ErrMFATokenInvalid for the expected failure
+// modes. A token revoked by [Manager.RevokeMFAPendingToken] is invalid.
+func (m *Manager) ValidateMFAPendingToken(_ context.Context, tokenString string) (string, error) {
+	username, _, _, err := m.parseMFAPendingToken(tokenString)
+	return username, err
+}
+
+// RevokeMFAPendingToken spends an mfa_token. The login handler calls it after
+// a wrong code, so one password check buys one guess, not a window of guesses.
+func (m *Manager) RevokeMFAPendingToken(tokenString string) {
+	if _, id, expires, err := m.parseMFAPendingToken(tokenString); err == nil {
+		m.blacklist.Add(id, expires)
+	}
+}
+
+func (m *Manager) parseMFAPendingToken(tokenString string) (string, string, time.Time, error) {
+	m.mu.RLock()
+	secret := m.jwtSecret
+	epoch := m.epoch
+	m.mu.RUnlock()
+
+	token, err := jwt.Parse(tokenString, func(token *jwt.Token) (any, error) {
+		if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
+			return nil, ErrMFATokenInvalid
+		}
+		return secret, nil
 	})
 	if err != nil {
-		// ValidateCustom returns errors only for malformed secrets
-		// (bad base32) — surface as ErrTOTPInvalidCode so callers
-		// treat it as a normal verification failure.
-		return false, fmt.Errorf("%w: %w", ErrTOTPInvalidCode, err)
+		if errors.Is(err, jwt.ErrTokenExpired) {
+			return "", "", time.Time{}, ErrMFATokenExpired
+		}
+		return "", "", time.Time{}, ErrMFATokenInvalid
 	}
-	if !ok {
-		return false, ErrTOTPInvalidCode
+	claims, ok := token.Claims.(jwt.MapClaims)
+	if !token.Valid || !ok {
+		return "", "", time.Time{}, ErrMFATokenInvalid
 	}
-	return true, nil
+	pending, _ := claims[mfaPendingClaimKey].(bool)
+	username, _ := claims["username"].(string)
+	// JSON numbers decode as float64; an epoch is small enough to be exact.
+	if tokenEpoch, isNumber := claims["epoch"].(float64); !isNumber || uint64(tokenEpoch) != epoch {
+		return "", "", time.Time{}, ErrMFATokenInvalid
+	}
+	id, _ := claims["jti"].(string)
+	exp, expErr := claims.GetExpirationTime()
+	if !pending || username == "" || id == "" || expErr != nil || exp == nil {
+		return "", "", time.Time{}, ErrMFATokenInvalid
+	}
+	if m.blacklist.IsBlacklisted(id) {
+		return "", "", time.Time{}, ErrMFATokenInvalid
+	}
+	return username, id, exp.Time, nil
+}
+
+// IssueAccessToken is the public access-token issuer used by the
+// TOTP login finisher after a successful second-factor verification.
+// It mirrors the Authenticate happy path (generateToken) without
+// repeating the password check.
+func (m *Manager) IssueAccessToken(username string) (string, error) {
+	return m.generateToken(username)
 }

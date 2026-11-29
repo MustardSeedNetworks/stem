@@ -4,8 +4,12 @@ package api
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
+
+	fdnpassword "github.com/MustardSeedNetworks/foundation/pkg/password"
+	"github.com/MustardSeedNetworks/foundation/pkg/passwordpolicy"
 
 	"github.com/MustardSeedNetworks/stem/internal/auth"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
@@ -22,88 +26,46 @@ func detectHashAlgorithm(hash string) string {
 	return "none"
 }
 
-// validatePasswordOrReject runs the layered password-policy check used
-// by both the initial-setup and recovery endpoints:
+// validatePasswordOrReject applies the password policy
+// ([auth.CheckNewPassword]: length, a zxcvbn score floor and, only when the
+// operator set STEM_ENABLE_HIBP=1, the HIBP breach corpus) for the setup and
+// recovery endpoints.
 //
-//  1. Length bounds ([auth.ValidatePasswordStrength])
-//  2. zxcvbn score floor ([auth.EvaluatePasswordStrength], min score 3)
-//  3. HIBP breach corpus ([auth.CheckPasswordBreached])
-//
-// On rejection it writes an HTTP 400 with a short operator-friendly
-// message, emits an audit log, and returns false. The caller must stop
-// processing.
-//
-// HIBP is opt-in: it runs only when STEM_ENABLE_HIBP=1. Network
-// errors against the HIBP API are non-blocking (see CheckPasswordBreached).
+// On rejection it writes an HTTP 400 with a short operator-friendly message,
+// emits an audit log, and returns false. The caller must stop processing. A
+// breach lookup that could not answer never rejects; it is logged.
 func validatePasswordOrReject(
 	w http.ResponseWriter,
 	r *http.Request,
 	password, username, prevAlgorithm string,
 ) bool {
-	// Layer 1: length / cheap validation.
-	if err := auth.ValidatePasswordStrength(password); err != nil {
-		rejectReason := "too_short"
-		if errors.Is(err, auth.ErrPasswordTooLong) {
-			rejectReason = "too_long"
-		}
-		logging.AuditPasswordChange(r.Context(), r, username,
-			logging.PasswordChangeRejected, rejectReason, prevAlgorithm, err.Error())
-		http.Error(w, err.Error(), http.StatusBadRequest)
-		return false
+	res, err := auth.CheckNewPassword(r.Context(), password, username)
+	if res.BreachErr != nil {
+		logging.Warn("HIBP lookup failed; the password was not checked against the breach corpus",
+			"error", res.BreachErr, "event", "auth.hibp.soft_failure")
 	}
-
-	// Layer 2: zxcvbn strength meter.
-	strength := auth.EvaluatePasswordStrength(password, []string{username, "stem", "thestem"})
-	if !strength.Acceptable() {
-		msg := strength.Warning
-		if len(strength.Suggestions) > 0 {
-			msg = strength.Warning + " " + strength.Suggestions[0]
-		}
-		if msg == "" {
-			msg = "Password is too weak."
-		}
-		logging.AuditPasswordChange(r.Context(), r, username,
-			logging.PasswordChangeRejected, "weak_score", prevAlgorithm, msg)
-		http.Error(w, msg, http.StatusBadRequest)
-		return false
+	if err == nil {
+		return true
 	}
-
-	// Layer 3: HIBP breach corpus.
-	breached, count, err := auth.CheckPasswordBreached(r.Context(), password)
-	if err != nil {
-		// Internal failure (not a network soft-fail). Log + continue —
-		// fail-open here mirrors the air-gapped contract.
-		logging.Warn("HIBP check internal failure (continuing)", "error", err,
-			"event", "auth.hibp.internal_error")
-	}
-	if breached {
-		msg := formatBreachedMessage(count)
-		logging.AuditPasswordChange(r.Context(), r, username,
-			logging.PasswordChangeRejected, "breached", prevAlgorithm, msg)
-		http.Error(w, msg, http.StatusBadRequest)
-		return false
-	}
-
-	return true
+	reason, msg := passwordRejection(err)
+	logging.AuditPasswordChange(r.Context(), r, username,
+		logging.PasswordChangeRejected, reason, prevAlgorithm, msg)
+	http.Error(w, msg, http.StatusBadRequest)
+	return false
 }
 
-// formatBreachedMessage returns an operator-friendly rejection message
-// noting how many breaches contain this password.
-func formatBreachedMessage(count int) string {
-	if count <= 0 {
-		return "This password has been found in known data breaches. " +
-			"Choose a different password."
+// passwordRejection is the audit reason and the operator message for a
+// password the policy refused.
+func passwordRejection(err error) (string, string) {
+	switch {
+	case errors.Is(err, passwordpolicy.ErrTooShort):
+		return "too_short", fmt.Sprintf("Password must be at least %d characters.", passwordpolicy.MinLength)
+	case errors.Is(err, passwordpolicy.ErrTooLong):
+		return "too_long", fmt.Sprintf("Password must be at most %d bytes.", fdnpassword.MaxBytes)
+	case errors.Is(err, passwordpolicy.ErrBreached):
+		return "breached", "This password has appeared in known data breaches. Choose a different password."
+	default:
+		return "weak_score", "This password is too easy to guess. Use a longer passphrase of several " +
+			"unrelated words, and avoid the username and the product name."
 	}
-	return formatBreachedWithCount(count)
-}
-
-// formatBreachedWithCount is split out so tests can pin the exact
-// wording independent of plural handling logic.
-func formatBreachedWithCount(count int) string {
-	noun := "breach"
-	if count != 1 {
-		noun = "breaches"
-	}
-	return "This password has appeared in known data " + noun +
-		". Choose a different password."
 }

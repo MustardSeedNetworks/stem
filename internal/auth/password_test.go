@@ -3,121 +3,17 @@
 package auth_test
 
 import (
+	"context"
 	"errors"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/lockout"
 	"github.com/MustardSeedNetworks/foundation/pkg/password"
 
 	"github.com/MustardSeedNetworks/stem/internal/auth"
 )
-
-func TestGenerateSecurePassword(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		name           string
-		length         int
-		expectedLength int
-	}{
-		{
-			name:           "default length",
-			length:         0,
-			expectedLength: auth.GeneratedPasswordLength,
-		},
-		{
-			name:           "custom length",
-			length:         16,
-			expectedLength: 16,
-		},
-		{
-			name:           "negative length uses default",
-			length:         -1,
-			expectedLength: auth.GeneratedPasswordLength,
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			password, err := auth.GenerateSecurePassword(tt.length)
-			if err != nil {
-				t.Fatalf("GenerateSecurePassword(%d) error = %v", tt.length, err)
-			}
-			if len(password) != tt.expectedLength {
-				t.Errorf("GenerateSecurePassword(%d) length = %d, want %d", tt.length, len(password), tt.expectedLength)
-			}
-		})
-	}
-}
-
-func TestGenerateSecurePassword_Unique(t *testing.T) {
-	t.Parallel()
-
-	passwords := make(map[string]bool)
-	for range 100 {
-		password, err := auth.GenerateSecurePassword(24)
-		if err != nil {
-			t.Fatalf("GenerateSecurePassword failed: %v", err)
-		}
-		if passwords[password] {
-			t.Error("GenerateSecurePassword produced duplicate password")
-		}
-		passwords[password] = true
-	}
-}
-
-func TestValidatePasswordStrength(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		name     string
-		password string
-		wantErr  bool
-	}{
-		{
-			name:     "valid password",
-			password: "securePassword123!",
-			wantErr:  false,
-		},
-		{
-			name:     "exactly minimum length",
-			password: "123456789012",
-			wantErr:  false,
-		},
-		{
-			name:     "too short",
-			password: "12345678901",
-			wantErr:  true,
-		},
-		{
-			name:     "empty password",
-			password: "",
-			wantErr:  true,
-		},
-		{
-			name:     "at the foundation input bound",
-			password: strings.Repeat("a", password.MaxBytes),
-			wantErr:  false,
-		},
-		{
-			name:     "over the foundation input bound",
-			password: strings.Repeat("a", password.MaxBytes+1),
-			wantErr:  true,
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			err := auth.ValidatePasswordStrength(tt.password)
-			if (err != nil) != tt.wantErr {
-				t.Errorf("ValidatePasswordStrength(%q) error = %v, wantErr %v", tt.password, err, tt.wantErr)
-			}
-		})
-	}
-}
 
 // TestAuthenticate_FoundationPassword pins login to the foundation
 // Argon2id record: the right password authenticates, and a wrong,
@@ -144,24 +40,24 @@ func TestAuthenticate_FoundationPassword(t *testing.T) {
 		wantErr error
 	}{
 		{name: "right password", hash: record, guess: plaintext},
-		{name: "wrong password", hash: record, guess: "Wrong-Horse-Battery-9", wantErr: auth.ErrInvalidCredentials},
+		{name: "wrong password", hash: record, guess: "Wrong-Horse-Battery-9", wantErr: lockout.ErrInvalidCredentials},
 		{
 			name:    "oversize password",
 			hash:    record,
 			guess:   strings.Repeat("a", password.MaxBytes+1),
-			wantErr: auth.ErrInvalidCredentials,
+			wantErr: lockout.ErrInvalidCredentials,
 		},
 		{
 			name:    "bcrypt record",
 			hash:    "$2a$10$N9qo8uLOickgx2ZMRZoMy.MN4fJR7M/Cq5sRmz8R0KfRqDzzXcC9a",
 			guess:   plaintext,
-			wantErr: auth.ErrInvalidCredentials,
+			wantErr: lockout.ErrInvalidCredentials,
 		},
 		{
 			name:    "weaker argon2id parameters",
 			hash:    strings.Replace(record, params, "m=8192,t=1,p=1", 1),
 			guess:   plaintext,
-			wantErr: auth.ErrInvalidCredentials,
+			wantErr: lockout.ErrInvalidCredentials,
 		},
 	}
 	for _, tt := range tests {
@@ -173,7 +69,7 @@ func TestAuthenticate_FoundationPassword(t *testing.T) {
 			}
 			t.Cleanup(mgr.Stop)
 
-			_, authErr := mgr.Authenticate("operator", tt.guess)
+			_, authErr := mgr.Authenticate(context.Background(), "192.0.2.1", "operator", tt.guess)
 			if !errors.Is(authErr, tt.wantErr) {
 				t.Fatalf("Authenticate() error = %v, want %v", authErr, tt.wantErr)
 			}
@@ -229,7 +125,15 @@ func TestFirstRun_UnclaimedDaemonRejectsAllPasswords(t *testing.T) {
 	t.Cleanup(mgr.Stop)
 
 	for _, guess := range []string{"", "admin", "password", "changeme", "default", "stem"} {
-		if _, authErr := mgr.Authenticate("admin", guess); !errors.Is(authErr, auth.ErrInvalidCredentials) {
+		if _, authErr := mgr.Authenticate(
+			context.Background(),
+			"192.0.2.1",
+			"admin",
+			guess,
+		); !errors.Is(
+			authErr,
+			lockout.ErrInvalidCredentials,
+		) {
 			t.Errorf("unclaimed daemon authenticated password %q (err=%v): usable default leaked", guess, authErr)
 		}
 	}

@@ -12,6 +12,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/MustardSeedNetworks/foundation/pkg/authlog"
 )
 
 // testLogHandler captures log output for testing.
@@ -712,12 +714,13 @@ func TestAuditorStopIsIdempotent(t *testing.T) {
 func TestAuditAuthForbidden(t *testing.T) {
 	tests := []struct {
 		name     string
-		reason   string
+		reason   authlog.Reason
 		username string
 		wantUser bool
 	}{
-		{name: "credentials without a username", reason: AuthReasonCredentials},
-		{name: "credentials with a username", reason: AuthReasonCredentials, username: "operator", wantUser: true},
+		{name: "credentials without a username", reason: authlog.ReasonCredentials},
+		{name: "credentials with a username", reason: authlog.ReasonCredentials, username: "operator", wantUser: true},
+		{name: "locked", reason: authlog.ReasonLocked, username: "operator", wantUser: true},
 	}
 
 	for _, tc := range tests {
@@ -734,7 +737,7 @@ func TestAuditAuthForbidden(t *testing.T) {
 			}
 			want := map[string]string{
 				"event":     "auth.forbidden",
-				"reason":    tc.reason,
+				"reason":    string(tc.reason),
 				"client_ip": GetClientIP(req),
 				"path":      "/api/v1/mode",
 				"method":    http.MethodPost,

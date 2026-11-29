@@ -22,6 +22,10 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/authlog"
+	"github.com/MustardSeedNetworks/foundation/pkg/lockout"
+	"github.com/MustardSeedNetworks/foundation/pkg/totp"
+
 	"github.com/MustardSeedNetworks/stem/internal/auth"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 )
@@ -97,23 +101,17 @@ func (s *Server) handleTOTPSetup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	setup, err := auth.GenerateTOTPSecret(username, auth.DefaultTOTPIssuer)
+	enrolment, err := s.authManager.BeginTOTPEnrolment()
 	if err != nil {
-		logging.Error("Failed to generate TOTP secret", "error", err)
-		WriteError(w, ErrInternalError)
-		return
-	}
-
-	if stageErr := s.authManager.SetTOTPSecret(setup.Secret); stageErr != nil {
-		s.writeMFAError(w, stageErr)
+		s.writeMFAError(w, err)
 		return
 	}
 	logging.AuditMFASetup(r.Context(), r, username, logging.MFAFactorTOTP)
 
 	writeJSON(w, totpSetupResponse{
-		Secret:          setup.Secret,
-		ProvisioningURI: setup.ProvisioningURI,
-		QRCodePNGBase64: base64.StdEncoding.EncodeToString(setup.QRCodePNG),
+		Secret:          enrolment.Secret,
+		ProvisioningURI: enrolment.URI,
+		QRCodePNGBase64: base64.StdEncoding.EncodeToString(enrolment.QRCodePNG),
 	})
 }
 
@@ -131,7 +129,7 @@ func (s *Server) handleTOTPVerify(w http.ResponseWriter, r *http.Request) {
 	}
 
 	username := s.authManager.GetUsername()
-	err := s.authManager.VerifyAndEnableTOTP(req.Code)
+	err := s.authManager.ConfirmTOTPEnrolment(req.Code)
 	if err != nil {
 		logging.AuditMFAAttempt(r.Context(), r, username, logging.MFAFactorTOTP,
 			logging.MFAResultFailure, err.Error())
@@ -162,14 +160,9 @@ func (s *Server) handleTOTPDisable(w http.ResponseWriter, r *http.Request) {
 
 	username := s.authManager.GetUsername()
 
-	// Step-up #1: password, behind the same hashing gate as login.
-	releaseVerify, gateErr := s.authManager.AcquireVerify(r.Context(), logging.SecurityClientIP(r, s.trustedProxies))
-	if gateErr != nil {
-		s.writeAuthError(w, gateErr)
-		return
-	}
-	_, passwordErr := s.authManager.Authenticate(username, req.Password)
-	releaseVerify()
+	// Step-up #1: password, through the same guard as login.
+	_, passwordErr := s.authManager.Authenticate(r.Context(), logging.SecurityClientIP(r, s.trustedProxies),
+		username, req.Password)
 	if passwordErr != nil {
 		logging.AuditMFAAttempt(r.Context(), r, username, logging.MFAFactorTOTP,
 			logging.MFAResultFailure, "password rejected")
@@ -227,15 +220,16 @@ func (s *Server) handleLoginTOTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	release, allowed := s.authManager.TryBeginLoginAttempt()
+	release, allowed := s.authManager.BeginLoginAttempt()
 	if !allowed {
-		logging.AuditAuthForbidden(r.Context(), r, logging.AuthReasonLocked, username)
-		s.writeAuthError(w, auth.ErrAccountLocked)
+		logging.AuditAuthForbidden(r.Context(), r, authlog.ReasonLocked, username)
+		s.writeAuthError(w, lockout.ErrLocked)
 		return
 	}
 	if codeErr := s.authManager.VerifyTOTPCode(req.Code); codeErr != nil {
-		// Only a wrong code is a failed guess; a malformed request is not.
-		wrongCode := errors.Is(codeErr, auth.ErrTOTPInvalidCode)
+		// A wrong, malformed or reused code is a failed guess; an account
+		// with no factor to check is not.
+		wrongCode := errors.Is(codeErr, totp.ErrInvalidCode)
 		release(!wrongCode)
 		if wrongCode {
 			s.authManager.RevokeMFAPendingToken(req.MFAToken)
@@ -297,12 +291,11 @@ func (s *Server) handleMFAStatus(w http.ResponseWriter, r *http.Request) {
 // HTTP responses.
 func (s *Server) writeMFAError(w http.ResponseWriter, err error) {
 	switch {
-	case errors.Is(err, auth.ErrTOTPInvalidCode),
-		errors.Is(err, auth.ErrTOTPEmptyCode),
-		errors.Is(err, auth.ErrTOTPEmptySecret),
-		errors.Is(err, auth.ErrTOTPNotEnabled):
+	case errors.Is(err, totp.ErrInvalidCode),
+		errors.Is(err, totp.ErrNotEnrolled),
+		errors.Is(err, totp.ErrNoEnrolment):
 		WriteInvalidRequest(w, "Invalid or missing MFA code")
-	case errors.Is(err, auth.ErrTOTPAlreadyEnabled):
+	case errors.Is(err, totp.ErrAlreadyEnrolled):
 		WriteError(w, ConflictError("TOTP is already enabled"))
 	case errors.Is(err, auth.ErrMFATokenInvalid),
 		errors.Is(err, auth.ErrMFATokenExpired):
@@ -345,16 +338,11 @@ func (s *Server) loginWithMFAGate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Step 1: verify the password, behind the hashing gate. The gate runs
-	// before the username is examined, so its answer is the same for any name.
-	releaseVerify, err := s.authManager.AcquireVerify(r.Context(), logging.SecurityClientIP(r, s.trustedProxies))
-	if err != nil {
-		s.auditLoginRefusal(r, req.Username, err)
-		s.writeAuthError(w, err)
-		return
-	}
-	accessToken, refreshToken, err := s.authManager.AuthenticateWithRefresh(req.Username, req.Password)
-	releaseVerify()
+	// Step 1: verify the password, behind the login guard. Its hashing cap
+	// runs before the username is examined, so its answer is the same for any
+	// name.
+	accessToken, refreshToken, err := s.authManager.AuthenticateWithRefresh(r.Context(),
+		logging.SecurityClientIP(r, s.trustedProxies), req.Username, req.Password)
 	if err != nil {
 		s.auditLoginRefusal(r, req.Username, err)
 		s.writeAuthError(w, err)
@@ -399,12 +387,19 @@ func (s *Server) loginWithMFAGate(w http.ResponseWriter, r *http.Request) {
 // auditLoginRefusal records a refused password login. A locked account is a
 // distinct auth.forbidden reason so a SIEM rule can tell a lockout from a
 // wrong password; the client sees the same answer for both.
+//
+// The submitted username is recorded only when it names the account: an
+// operator who typed the password into the username field must not find it
+// in the log.
 func (s *Server) auditLoginRefusal(r *http.Request, username string, err error) {
-	if errors.Is(err, auth.ErrAccountLocked) {
-		logging.AuditAuthForbidden(r.Context(), r, logging.AuthReasonLocked, username)
+	if !s.authManager.IsAccount(username) {
+		username = ""
+	}
+	if errors.Is(err, lockout.ErrLocked) {
+		logging.AuditAuthForbidden(r.Context(), r, authlog.ReasonLocked, username)
 		return
 	}
-	if errors.Is(err, auth.ErrTooManyAttempts) {
+	if errors.Is(err, lockout.ErrBusy) {
 		logging.Warn("login refused: too many concurrent attempts", "event", "auth.busy")
 		return
 	}
