@@ -74,35 +74,20 @@ func OpenStore(paths Paths, trust securedir.Options) (*credstore.Store, error) {
 // `stem setup`. The running daemon claims through [Manager.Claim] instead, so
 // its working copy follows.
 func Claim(ctx context.Context, store *credstore.Store, username, plaintext string) error {
-	hash, err := PrepareClaim(ctx, username, plaintext, password.Hash)
-	if err != nil {
+	if username == "" {
+		return errors.New("a username is required")
+	}
+	if _, err := CheckNewPassword(ctx, plaintext, username); err != nil {
 		return err
+	}
+	hash, err := password.Hash(plaintext)
+	if err != nil {
+		return fmt.Errorf("%w: %w", ErrPasswordHashFailed, err)
 	}
 	if err = store.Update(claimChange(username, hash)); err != nil {
 		return fmt.Errorf("store the administrator account: %w", err)
 	}
 	return nil
-}
-
-// PrepareClaim applies the password policy to plaintext and, only if it
-// passes, hashes it with hash. The policy runs first so a rejected password
-// never costs an Argon2id derivation.
-func PrepareClaim(
-	ctx context.Context,
-	username, plaintext string,
-	hash func(string) (string, error),
-) (string, error) {
-	if username == "" {
-		return "", errors.New("a username is required")
-	}
-	if _, err := CheckNewPassword(ctx, plaintext, username); err != nil {
-		return "", err
-	}
-	hashed, err := hash(plaintext)
-	if err != nil {
-		return "", fmt.Errorf("%w: %w", ErrPasswordHashFailed, err)
-	}
-	return hashed, nil
 }
 
 // claimChange is the claim itself: it refuses a claimed account rather than

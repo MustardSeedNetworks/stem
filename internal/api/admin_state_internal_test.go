@@ -22,6 +22,7 @@ import (
 	"github.com/MustardSeedNetworks/foundation/pkg/recovery"
 
 	"github.com/MustardSeedNetworks/stem/internal/auth"
+	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
 	"github.com/MustardSeedNetworks/stem/internal/support"
 )
 
@@ -268,8 +269,9 @@ func TestRecoveryClearsSecondFactorsAndSessions(t *testing.T) {
 	}
 }
 
-// What a recovery request costs and burns: no hash without an open window, a
-// rejected password leaves the token usable, and a wrong token is refused.
+// What a recovery request costs and burns: a missing or wrong token is
+// refused before the policy and the hash run, and a rejected password leaves
+// the token usable.
 func TestRecoveryRefusals(t *testing.T) {
 	adminStateEnv(t)
 	s, err := NewServer(ListenAddr{Port: 8444})
@@ -278,42 +280,65 @@ func TestRecoveryRefusals(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = s.Shutdown() })
 	hashes := countHashes(s)
+	post := func(token, plaintext string) int {
+		return serveOn(s, http.MethodPost, "/api/v1/recovery/complete", recoveryBody(t, token, plaintext)).Code
+	}
 
-	if w := serveOn(
-		s,
-		http.MethodPost,
-		"/api/v1/recovery/complete",
-		recoveryBody(t, "guess", adminStateRecovered),
-	); w.Code != http.StatusUnauthorized {
-		t.Errorf("no recovery window: status %d, want 401", w.Code)
+	if code := post("guess", adminStateRecovered); code != http.StatusUnauthorized {
+		t.Errorf("no recovery window: status %d, want 401", code)
+	}
+	token := openRecoveryWindow(t, s)
+	if code := post("wrong-token", adminStateRecovered); code != http.StatusUnauthorized {
+		t.Errorf("wrong token: status %d, want 401", code)
 	}
 	if n := hashes.Load(); n != 0 {
-		t.Errorf("a request with no recovery window open ran %d hashes", n)
+		t.Errorf("a missing or wrong recovery token ran %d password hashes", n)
+	}
+	if code := post(token, "short"); code != http.StatusBadRequest {
+		t.Errorf("weak password: status %d, want 400", code)
+	}
+	if n := hashes.Load(); n != 0 {
+		t.Errorf("a password the policy rejects was hashed %d times", n)
+	}
+	if code := post(token, adminStateRecovered); code != http.StatusOK {
+		t.Errorf("the token did not survive a rejected password and a wrong guess: %d", code)
+	}
+}
+
+// TestClaimRepublishesTheCLICredential: the CLI credential an unclaimed daemon
+// publishes carries the unclaimed epoch, which setup moves on. Setup must
+// publish a fresh one, or `stem test` and `stem reflect` are refused until the
+// next refresh.
+func TestClaimRepublishesTheCLICredential(t *testing.T) {
+	dataDir := t.TempDir()
+	t.Setenv("STEM_DATA_DIR", dataDir)
+	s, err := NewServer(ListenAddr{Port: 8444})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = s.Shutdown() })
+	if err = s.publishConnection("https://127.0.0.1:8444"); err != nil {
+		t.Fatal(err)
 	}
 
-	token := openRecoveryWindow(t, s)
-	if w := serveOn(
-		s,
-		http.MethodPost,
-		"/api/v1/recovery/complete",
-		recoveryBody(t, token, "short"),
-	); w.Code != http.StatusBadRequest {
-		t.Errorf("weak password: status %d, want 400", w.Code)
+	issued, ok := s.setupCodes.Outstanding()
+	if !ok {
+		t.Fatal("no setup code")
 	}
-	if w := serveOn(
-		s,
-		http.MethodPost,
-		"/api/v1/recovery/complete",
-		recoveryBody(t, "wrong-token", adminStateRecovered),
-	); w.Code != http.StatusUnauthorized {
-		t.Errorf("wrong token: status %d, want 401", w.Code)
+	code, err := os.ReadFile(issued.Path)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if w := serveOn(
-		s,
-		http.MethodPost,
-		"/api/v1/recovery/complete",
-		recoveryBody(t, token, adminStateRecovered),
-	); w.Code != http.StatusOK {
-		t.Errorf("the token did not survive a rejected password and a wrong guess: %d %s", w.Code, w.Body.String())
+	body, _ := json.Marshal(SetupCompleteRequest{Password: adminStateRecovered, SetupToken: string(code)})
+	if w := serveOn(s, http.MethodPost, "/api/v1/setup/complete", string(body)); w.Code != http.StatusOK {
+		t.Fatalf("setup = %d: %s", w.Code, w.Body.String())
+	}
+
+	descriptor, err := daemonconn.Read(dataDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.authManager.ValidateToken(context.Background(), descriptor.Token); err != nil {
+		t.Errorf("the published CLI credential is refused after setup: %v", err)
 	}
 }

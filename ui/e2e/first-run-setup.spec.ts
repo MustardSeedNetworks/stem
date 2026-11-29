@@ -37,9 +37,13 @@ test.describe('First-run setup', () => {
     if (needsSetup) {
       const code = readFileSync(join(firstRunDataDir, 'setup', 'setup-code'), 'utf8').trim();
       await page.goto('/');
-      await page.getByTestId('setup-token').fill(code);
       await page.getByTestId('setup-password').fill(FIRST_RUN_PASSWORD);
       await page.getByTestId('setup-confirm-password').fill(FIRST_RUN_PASSWORD);
+      // A mistyped code is refused with a message the operator can act on.
+      await page.getByTestId('setup-token').fill('not-the-code');
+      await page.getByTestId('setup-submit').click();
+      await expect(page.getByRole('alert')).toContainText('setup code');
+      await page.getByTestId('setup-token').fill(code);
       await page.getByTestId('setup-submit').click();
       await expect(rail(page, 'rail-sign-out')).toBeVisible();
       await rail(page, 'rail-sign-out').click();

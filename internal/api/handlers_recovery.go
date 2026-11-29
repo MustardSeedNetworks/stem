@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net/http"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/MustardSeedNetworks/foundation/pkg/authlog"
@@ -70,13 +71,10 @@ func (s *Server) handleRecoveryStatus(w http.ResponseWriter, r *http.Request) {
 
 // handleRecoveryComplete resets a forgotten password with the token the
 // operator read from the recovery directory, and clears every second factor
-// in the same write.
-//
-// foundation's recovery takes the password already hashed, so the hash
-// cannot wait for the token check. Two things bound what an unauthenticated
-// caller can make the daemon hash: nothing is hashed unless an operator has
-// opened a recovery window on the host, and recovery hashes one password at a
-// time, refusing the rest with 429.
+// and every session in the same write. The token is checked first, in constant
+// time: the password policy and the hash run only once it has matched, so a
+// caller without it never reaches either, and a rejected password leaves the
+// token valid.
 func (s *Server) handleRecoveryComplete(w http.ResponseWriter, r *http.Request) {
 	clientIP := logging.SecurityClientIP(r, s.trustedProxies)
 
@@ -93,41 +91,14 @@ func (s *Server) handleRecoveryComplete(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	if _, ok := s.recovery.Outstanding(); !ok {
-		s.refuseRecoveryToken(w, r, clientIP)
-		return
-	}
-
 	username := s.authManager.GetUsername()
 	prevAlgorithm := detectHashAlgorithm(s.authManager.GetPasswordHash())
-	// The policy runs before the token is spent, so a rejected password can be
-	// retried with the same token.
-	if !validatePasswordOrReject(w, r, req.Password, username, prevAlgorithm) {
-		logging.Warn("Recovery failed - password rejected", "client_ip", clientIP,
-			"event", "auth.recovery.weak_password")
-		return
-	}
-
-	select {
-	case s.recoveryHashSlot <- struct{}{}:
-		defer func() { <-s.recoveryHashSlot }()
-	default:
-		w.Header().Set("Retry-After", "1")
-		WriteError(w, &Error{
-			HTTPStatus: http.StatusTooManyRequests, Code: ErrCodeRateLimited,
-			Message: "Too many requests", InternalErr: nil,
-		})
-		return
-	}
-	hash, err := s.hashPassword(req.Password)
-	if err != nil {
-		logging.Error("Failed to hash password during recovery", "error", err)
-		WriteError(w, ErrInternalError)
-		return
-	}
-
-	err = s.recovery.Recover(r.Context(), req.Token, hash, func(_ context.Context, passwordHash string) error {
-		return s.authManager.ReplaceCredential(passwordHash, true)
+	err := s.recovery.Recover(r.Context(), strings.TrimSpace(req.Token), func(context.Context) error {
+		hash, prepErr := s.preparePassword(r, username, req.Password)
+		if prepErr != nil {
+			return prepErr
+		}
+		return s.authManager.ReplaceCredential(hash, true)
 	})
 	switch {
 	case err == nil, errors.Is(err, recovery.ErrLeftover):
@@ -136,7 +107,12 @@ func (s *Server) handleRecoveryComplete(w http.ResponseWriter, r *http.Request) 
 		}
 	case errors.Is(err, recovery.ErrMismatch), errors.Is(err, recovery.ErrNoToken),
 		errors.Is(err, recovery.ErrExpired):
-		s.refuseRecoveryToken(w, r, clientIP)
+		logging.Warn("Recovery failed - invalid or expired token", "client_ip", clientIP,
+			"event", "auth.recovery.invalid_token")
+		logging.AuditAuthForbidden(r.Context(), r, authlog.ReasonCredentials, "")
+		WriteError(w, NewError(http.StatusUnauthorized, ErrCodeAuthFailed, "Invalid or expired recovery token."))
+		return
+	case s.writePasswordStepError(w, r, username, err):
 		return
 	default:
 		logging.Error("Failed to store the recovered password", "error", err)
@@ -152,7 +128,7 @@ func (s *Server) handleRecoveryComplete(w http.ResponseWriter, r *http.Request) 
 	// A ceremony begun before the reset must not complete after it.
 	s.passkeyCeremonies.Clear()
 	// Recovery moved the account epoch on, which ended every token issued
-	// before it, the published CLI credential included; publish a new one.
+	// before it, the published CLI credential included.
 	s.republishConnection()
 
 	logging.Info("Password recovery completed successfully", "client_ip", clientIP,
@@ -163,13 +139,6 @@ func (s *Server) handleRecoveryComplete(w http.ResponseWriter, r *http.Request) 
 		Message: "Password has been reset. Any authenticator app and passkeys were removed; enrol them again after " +
 			"signing in. All existing sessions have been invalidated.",
 	})
-}
-
-func (s *Server) refuseRecoveryToken(w http.ResponseWriter, r *http.Request, clientIP string) {
-	logging.Warn("Recovery failed - invalid or expired token", "client_ip", clientIP,
-		"event", "auth.recovery.invalid_token")
-	logging.AuditAuthForbidden(r.Context(), r, authlog.ReasonCredentials, "")
-	http.Error(w, "Invalid or expired recovery token", http.StatusUnauthorized)
 }
 
 // handleRecoveryInstructions returns instructions for password recovery.

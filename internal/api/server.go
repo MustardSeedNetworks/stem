@@ -173,7 +173,6 @@ type Server struct {
 	passkeyCeremonies *passkey.Store               // pending passkey ceremonies, each bound to its browser
 	setupCodes        *setupcode.Manager           // one-time first-run setup code under <dataDir>/setup
 	recovery          *recovery.Manager            // password recovery trigger and token under <dataDir>/recovery
-	recoveryHashSlot  chan struct{}                // recovery hashes one password at a time (handleRecoveryComplete)
 	hashPassword      func(string) (string, error) // password.Hash; a field so tests can count hashes
 	dataDir           string                       // Application data directory
 	instanceLock      *instance.Lock               // Single-instance lock on dataDir, held from NewServer to Shutdown (#1336)
@@ -391,7 +390,6 @@ func newLockedServer(
 	s.runGuard = update.NewRunGuard(s.dataDir)
 	s.setupCodes = creds.setupCodes
 	s.recovery = creds.recovery
-	s.recoveryHashSlot = make(chan struct{}, 1)
 	s.hashPassword = password.Hash
 
 	if stateErr := s.initStateFromDataDir(); stateErr != nil {

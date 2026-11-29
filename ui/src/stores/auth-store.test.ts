@@ -243,6 +243,31 @@ describe('auth-store: logout with an expired access token', () => {
     expect(refreshed).toBe(answers.logout[0] === 401);
   });
 
+  it('refreshes when the CSRF-token fetch itself is refused, then signs out', async () => {
+    useAuthStore.setState({ isAuthenticated: true });
+    let refreshed = false;
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+      const url = String(input);
+      if (url.includes('/auth/csrf-token')) {
+        return Promise.resolve(
+          refreshed ? jsonResponse({ token: 'csrf-token-2' }) : new Response(null, { status: 401 }),
+        );
+      }
+      if (url.includes('/auth/refresh')) {
+        refreshed = true;
+        return Promise.resolve(new Response(null, { status: 200 }));
+      }
+      return Promise.resolve(new Response(null, { status: refreshed ? 200 : 401 }));
+    });
+
+    await useAuthStore.getState().logout();
+
+    expect(useAuthStore.getState().isAuthenticated).toBe(false);
+    expect(useAuthStore.getState().logoutError).toBeNull();
+    const logouts = fetchSpy.mock.calls.filter((c) => String(c[0]).includes('/auth/logout'));
+    expect(logouts).toHaveLength(1);
+  });
+
   it('stays signed in and warns when the daemon cannot be reached', async () => {
     useAuthStore.setState({ isAuthenticated: true });
     vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('network down'));

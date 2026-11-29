@@ -121,7 +121,7 @@ export function SetupWizard({
           error?: string;
           message?: string;
         }>);
-        setSubmitError(data.error ?? data.message ?? t('errors.setupFailed'));
+        setSubmitError(data.message ?? data.error ?? t('errors.setupFailed'));
         return;
       }
       // Persist the chosen role to RoleContext + localStorage.

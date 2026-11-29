@@ -88,7 +88,7 @@ func (s *Server) handleSetupComplete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !s.needsInitialSetup() {
-		http.Error(w, "Setup has already been completed", http.StatusForbidden)
+		writeSetupForbidden(w, "Setup has already been completed.")
 		return
 	}
 
@@ -98,8 +98,8 @@ func (s *Server) handleSetupComplete(w http.ResponseWriter, r *http.Request) {
 	}
 
 	username := s.authManager.GetUsername()
-	err := s.setupCodes.Redeem(r.Context(), strings.TrimSpace(req.SetupToken), func(ctx context.Context) error {
-		hash, prepErr := auth.PrepareClaim(ctx, username, req.Password, s.hashPassword)
+	err := s.setupCodes.Redeem(r.Context(), strings.TrimSpace(req.SetupToken), func(context.Context) error {
+		hash, prepErr := s.preparePassword(r, username, req.Password)
 		if prepErr != nil {
 			return prepErr
 		}
@@ -118,15 +118,11 @@ func (s *Server) handleSetupComplete(w http.ResponseWriter, r *http.Request) {
 		s.writeSetupCodeError(w, "The setup code has expired; a new one has been written.")
 		return
 	case errors.Is(err, auth.ErrAlreadyClaimed):
-		http.Error(w, "Setup has already been completed", http.StatusForbidden)
+		writeSetupForbidden(w, "Setup has already been completed.")
+		return
+	case s.writePasswordStepError(w, r, username, err):
 		return
 	default:
-		if reason, msg, rejected := passwordRejection(err); rejected {
-			logging.AuditPasswordChange(r.Context(), r, username,
-				logging.PasswordChangeRejected, reason, "none", msg)
-			http.Error(w, msg, http.StatusBadRequest)
-			return
-		}
 		logging.Error("Failed to store the administrator credential", "error", err)
 		logging.AuditPasswordChange(r.Context(), r, username,
 			logging.PasswordChangeRejected, "store_failed", "none", err.Error())
@@ -134,6 +130,9 @@ func (s *Server) handleSetupComplete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.removeLegacyCredential()
+	// The claim moved the account epoch on, which ended the CLI credential
+	// published while the daemon was unclaimed.
+	s.republishConnection()
 
 	logging.Info("Initial setup completed - admin password configured",
 		"event", "auth.setup.complete", "username", username)
@@ -152,7 +151,13 @@ func (s *Server) writeSetupCodeError(w http.ResponseWriter, msg string) {
 	if issued, err := s.setupCode(); err == nil {
 		msg += " Copy the code from " + issued.Path + " and try again."
 	}
-	http.Error(w, msg, http.StatusForbidden)
+	writeSetupForbidden(w, msg)
+}
+
+// writeSetupForbidden refuses a setup request with a JSON body the setup page
+// can show.
+func writeSetupForbidden(w http.ResponseWriter, msg string) {
+	WriteError(w, NewError(http.StatusForbidden, ErrCodePermissionDenied, msg))
 }
 
 // needsInitialSetup reports whether the daemon is still unclaimed: no

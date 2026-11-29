@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/lockout"
 	fdnpassword "github.com/MustardSeedNetworks/foundation/pkg/password"
 	"github.com/MustardSeedNetworks/foundation/pkg/passwordpolicy"
 
@@ -26,34 +27,44 @@ func detectHashAlgorithm(hash string) string {
 	return "none"
 }
 
-// validatePasswordOrReject applies the password policy
-// ([auth.CheckNewPassword]: length, a zxcvbn score floor and, only when the
-// operator set STEM_ENABLE_HIBP=1, the HIBP breach corpus) for the setup and
-// recovery endpoints.
-//
-// On rejection it writes an HTTP 400 with a short operator-friendly message,
-// emits an audit log, and returns false. The caller must stop processing. A
-// breach lookup that could not answer never rejects; it is logged.
-func validatePasswordOrReject(
-	w http.ResponseWriter,
-	r *http.Request,
-	password, username, prevAlgorithm string,
-) bool {
-	res, err := auth.CheckNewPassword(r.Context(), password, username)
+// preparePassword applies the password policy ([auth.CheckNewPassword]:
+// length, a zxcvbn score floor and, only with STEM_ENABLE_HIBP=1, the HIBP
+// breach corpus) and, only if it passes, hashes the password under the login's
+// hashing caps. Setup and recovery call it once their one-time code has
+// matched, so a caller without the code never reaches either. A breach lookup
+// that could not answer never rejects; it is logged.
+func (s *Server) preparePassword(r *http.Request, username, plaintext string) (string, error) {
+	res, err := auth.CheckNewPassword(r.Context(), plaintext, username)
 	if res.BreachErr != nil {
 		logging.Warn("HIBP lookup failed; the password was not checked against the breach corpus",
 			"error", res.BreachErr, "event", "auth.hibp.soft_failure")
 	}
-	if err == nil {
+	if err != nil {
+		return "", err
+	}
+	var hash string
+	err = s.authManager.HashGuarded(r.Context(), logging.SecurityClientIP(r, s.trustedProxies), func() error {
+		var hashErr error
+		hash, hashErr = s.hashPassword(plaintext)
+		return hashErr
+	})
+	return hash, err
+}
+
+// writePasswordStepError answers a setup or recovery request whose password
+// step failed: a policy rejection is a 400 the operator can act on, a full
+// hashing slot is a 429, anything else is internal. It reports whether err was
+// one of those, so the caller can fall through for its own errors.
+func (s *Server) writePasswordStepError(w http.ResponseWriter, r *http.Request, username string, err error) bool {
+	if reason, msg, rejected := passwordRejection(err); rejected {
+		logging.AuditPasswordChange(r.Context(), r, username, logging.PasswordChangeRejected, reason, "none", msg)
+		WriteInvalidRequest(w, msg)
 		return true
 	}
-	reason, msg, rejected := passwordRejection(err)
-	if !rejected {
-		reason, msg = "policy_failed", "The password could not be checked."
+	if errors.Is(err, lockout.ErrBusy) {
+		s.writeAuthError(w, err)
+		return true
 	}
-	logging.AuditPasswordChange(r.Context(), r, username,
-		logging.PasswordChangeRejected, reason, prevAlgorithm, msg)
-	http.Error(w, msg, http.StatusBadRequest)
 	return false
 }
 
