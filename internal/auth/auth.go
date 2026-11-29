@@ -70,6 +70,10 @@ type Claims struct {
 
 	Username  string `json:"username"`
 	TokenType string `json:"token_type"`
+	// Epoch is the credential store's account epoch when the token was
+	// issued. Recovery bumps the stored epoch, so every token issued before
+	// it is refused, across restarts too.
+	Epoch uint64 `json:"epoch"`
 }
 
 // Token kinds. Each has its own lifetime and its own valid use, and
@@ -100,6 +104,7 @@ type Manager struct {
 	passkeyHandle []byte
 	passkeys      []webauthn.Credential
 	totpEnabled   bool
+	epoch         uint64
 	store         *credstore.Store
 	// commitMu orders changes to the store and the refresh of the working
 	// copy that follows each one.
@@ -167,6 +172,7 @@ func NewManagerFromHash(
 		passkeyHandle:  newPasskeyHandle(),
 		passkeys:       nil,
 		totpEnabled:    false,
+		epoch:          0,
 		store:          nil,
 		commitMu:       sync.Mutex{},
 		totp:           nil,
@@ -242,7 +248,7 @@ func (m *Manager) validateTokenOfType(
 		if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
 			return nil, ErrInvalidToken
 		}
-		return m.jwtSecret, nil
+		return m.signingKey(), nil
 	})
 	if err != nil {
 		if errors.Is(err, jwt.ErrTokenExpired) {
@@ -255,8 +261,12 @@ func (m *Manager) validateTokenOfType(
 		return nil, ErrInvalidToken
 	}
 
-	// Check if token has been revoked.
+	// Check if token has been revoked, one at a time by logout or all at
+	// once by a recovery that moved the account epoch on.
 	if claims.ID != "" && m.blacklist.IsBlacklisted(claims.ID) {
+		return nil, ErrTokenRevoked
+	}
+	if claims.Epoch != m.currentEpoch() {
 		return nil, ErrTokenRevoked
 	}
 
@@ -283,6 +293,7 @@ func (m *Manager) generateTokenWithType(username, tokenType string, duration tim
 	claims := &Claims{
 		Username:  username,
 		TokenType: tokenType,
+		Epoch:     m.currentEpoch(),
 		Audience:  jwt.ClaimStrings(nil),
 		ExpiresAt: jwt.NewNumericDate(now.Add(duration)),
 		IssuedAt:  jwt.NewNumericDate(now),
@@ -293,7 +304,7 @@ func (m *Manager) generateTokenWithType(username, tokenType string, duration tim
 	}
 
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
-	signed, err := token.SignedString(m.jwtSecret)
+	signed, err := token.SignedString(m.signingKey())
 	if err != nil {
 		return "", fmt.Errorf("sign token: %w", err)
 	}
@@ -308,6 +319,26 @@ func (m *Manager) generateTokenID() (string, error) {
 		return "", fmt.Errorf("read random bytes: %w", err)
 	}
 	return base64.RawURLEncoding.EncodeToString(bytes), nil
+}
+
+func (m *Manager) signingKey() []byte {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return m.jwtSecret
+}
+
+func (m *Manager) currentEpoch() uint64 {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return m.epoch
+}
+
+// authenticator returns the TOTP authenticator. Recovery replaces it, so it
+// is read under the lock.
+func (m *Manager) authenticator() *totp.Authenticator {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return m.totp
 }
 
 // SessionDuration returns the configured token lifetime.

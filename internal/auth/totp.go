@@ -81,7 +81,7 @@ type TOTPEnrolment struct {
 // [Manager.ConfirmTOTPEnrolment] sees a valid code from it, and an enabled
 // factor cannot be replaced this way (totp.ErrAlreadyEnrolled).
 func (m *Manager) BeginTOTPEnrolment() (TOTPEnrolment, error) {
-	enrolment, err := m.totp.BeginEnrolment()
+	enrolment, err := m.authenticator().BeginEnrolment()
 	if err != nil {
 		return TOTPEnrolment{}, fmt.Errorf("begin TOTP enrolment: %w", err)
 	}
@@ -102,7 +102,7 @@ func (m *Manager) BeginTOTPEnrolment() (TOTPEnrolment, error) {
 
 // ConfirmTOTPEnrolment stores the staged secret if code is valid for it.
 func (m *Manager) ConfirmTOTPEnrolment(code string) error {
-	if err := m.totp.ConfirmEnrolment(code); err != nil {
+	if err := m.authenticator().ConfirmEnrolment(code); err != nil {
 		return fmt.Errorf("confirm TOTP enrolment: %w", err)
 	}
 	return nil
@@ -119,7 +119,7 @@ func (m *Manager) TOTPEnabled() bool {
 // VerifyTOTPCode checks a code against the stored secret. A code from a step
 // already accepted is refused, so a code cannot be replayed.
 func (m *Manager) VerifyTOTPCode(code string) error {
-	if err := m.totp.Verify(code); err != nil {
+	if err := m.authenticator().Verify(code); err != nil {
 		return fmt.Errorf("verify TOTP code: %w", err)
 	}
 	return nil
@@ -129,7 +129,7 @@ func (m *Manager) VerifyTOTPCode(code string) error {
 // code) happen in the HTTP layer first. The factor stays on if the store
 // refuses the change.
 func (m *Manager) DisableTOTP() error {
-	if err := m.totp.Disable(); err != nil {
+	if err := m.authenticator().Disable(); err != nil {
 		return fmt.Errorf("disable TOTP: %w", err)
 	}
 	return nil
@@ -145,6 +145,7 @@ func (m *Manager) GenerateMFAPendingToken(username string) (string, error) {
 	m.mu.RLock()
 	secret := m.jwtSecret
 	issuer := m.issuer
+	epoch := m.epoch
 	m.mu.RUnlock()
 
 	now := time.Now()
@@ -162,6 +163,7 @@ func (m *Manager) GenerateMFAPendingToken(username string) (string, error) {
 		"nbf":              now.Unix(),
 		"exp":              now.Add(MFAPendingTokenDuration).Unix(),
 		"jti":              tokenID,
+		"epoch":            epoch,
 		mfaPendingClaimKey: true,
 	}
 
@@ -193,6 +195,7 @@ func (m *Manager) RevokeMFAPendingToken(tokenString string) {
 func (m *Manager) parseMFAPendingToken(tokenString string) (string, string, time.Time, error) {
 	m.mu.RLock()
 	secret := m.jwtSecret
+	epoch := m.epoch
 	m.mu.RUnlock()
 
 	token, err := jwt.Parse(tokenString, func(token *jwt.Token) (any, error) {
@@ -213,6 +216,10 @@ func (m *Manager) parseMFAPendingToken(tokenString string) (string, string, time
 	}
 	pending, _ := claims[mfaPendingClaimKey].(bool)
 	username, _ := claims["username"].(string)
+	// JSON numbers decode as float64; an epoch is small enough to be exact.
+	if tokenEpoch, isNumber := claims["epoch"].(float64); !isNumber || uint64(tokenEpoch) != epoch {
+		return "", "", time.Time{}, ErrMFATokenInvalid
+	}
 	id, _ := claims["jti"].(string)
 	exp, expErr := claims.GetExpirationTime()
 	if !pending || username == "" || id == "" || expErr != nil || exp == nil {

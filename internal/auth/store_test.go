@@ -268,3 +268,93 @@ func mustNewMemoryManager(t *testing.T) *auth.Manager {
 	t.Cleanup(mgr.Stop)
 	return mgr
 }
+
+// TestStore_RecoveryEndsEverythingIssuedBefore: whoever held a session or had
+// begun enrolling a second factor before recovery must not keep it. The epoch
+// check is durable, so a daemon restarted with the same signing secret
+// (STEM_JWT_SECRET) refuses the old tokens too.
+func TestStore_RecoveryEndsEverythingIssuedBefore(t *testing.T) {
+	t.Parallel()
+	const secret = "recovery-test-secret-at-least-32-bytes"
+	dir := filepath.Join(t.TempDir(), "auth")
+	mgr, err := auth.NewManagerFromStore(secret, time.Hour, openStore(t, dir), "admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(mgr.Stop)
+	hash, err := password.Hash(storeTestPassword)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = mgr.ReplaceCredential(hash, false); err != nil {
+		t.Fatal(err)
+	}
+
+	access, refresh, err := mgr.AuthenticateWithRefresh(t.Context(), "192.0.2.1", "admin", storeTestPassword)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cli, err := mgr.GenerateCLIToken()
+	if err != nil {
+		t.Fatal(err)
+	}
+	pending, err := mgr.GenerateMFAPendingToken("admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	staged, err := mgr.BeginTOTPEnrolment()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	recovered, err := password.Hash("RecoveredPassw0rd!456")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = mgr.ReplaceCredential(recovered, true); err != nil {
+		t.Fatal(err)
+	}
+
+	restarted, err := auth.NewManagerFromStore(secret, time.Hour, openStore(t, dir), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(restarted.Stop)
+	before := issuedTokens{access: access, refresh: refresh, cli: cli, pending: pending}
+	for name, m := range map[string]*auth.Manager{"in memory": mgr, "after a restart": restarted} {
+		assertTokensRefused(t, name, m, before)
+	}
+
+	code, err := totp.GenerateCode(staged.Secret, time.Now().UTC())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = mgr.ConfirmTOTPEnrolment(code); !errors.Is(err, fdntotp.ErrNoEnrolment) {
+		t.Errorf("enrolment staged before recovery confirmed after it: %v, want ErrNoEnrolment", err)
+	}
+
+	fresh, err := mgr.Authenticate(t.Context(), "192.0.2.1", "admin", "RecoveredPassw0rd!456")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = restarted.ValidateToken(t.Context(), fresh); err != nil {
+		t.Errorf("a token issued after recovery is refused: %v", err)
+	}
+}
+
+type issuedTokens struct{ access, refresh, cli, pending string }
+
+func assertTokensRefused(t *testing.T, name string, m *auth.Manager, tokens issuedTokens) {
+	t.Helper()
+	for kind, token := range map[string]string{"access": tokens.access, "cli": tokens.cli} {
+		if _, err := m.ValidateToken(t.Context(), token); !errors.Is(err, auth.ErrTokenRevoked) {
+			t.Errorf("%s: pre-recovery %s token = %v, want ErrTokenRevoked", name, kind, err)
+		}
+	}
+	if _, err := m.ValidateRefreshToken(t.Context(), tokens.refresh); !errors.Is(err, auth.ErrTokenRevoked) {
+		t.Errorf("%s: pre-recovery refresh token = %v, want ErrTokenRevoked", name, err)
+	}
+	if _, err := m.ValidateMFAPendingToken(t.Context(), tokens.pending); !errors.Is(err, auth.ErrMFATokenInvalid) {
+		t.Errorf("%s: pre-recovery mfa token = %v, want ErrMFATokenInvalid", name, err)
+	}
+}

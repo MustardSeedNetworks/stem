@@ -5,6 +5,7 @@ package auth_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -480,9 +481,11 @@ func TestAuthenticateConcurrency(t *testing.T) {
 	const numGoroutines = auth.MaxFailedLogins
 	errChan := make(chan error, numGoroutines)
 
-	for range numGoroutines {
+	// One client per goroutine: a single client may hold only
+	// MaxVerifiesPerClient hashes at once.
+	for i := range numGoroutines {
 		go func() {
-			token, err := mgr.Authenticate(context.Background(), "192.0.2.1", "admin", "admin")
+			token, err := mgr.Authenticate(context.Background(), fmt.Sprintf("192.0.2.%d", i+1), "admin", "admin")
 			if err != nil {
 				errChan <- err
 				return
@@ -1231,11 +1234,13 @@ func TestAuthenticateWithRefresh_Concurrency(t *testing.T) {
 	const numGoroutines = auth.MaxFailedLogins
 	errChan := make(chan error, numGoroutines)
 
-	for range numGoroutines {
+	// One client per goroutine: a single client may hold only
+	// MaxVerifiesPerClient hashes at once.
+	for i := range numGoroutines {
 		go func() {
 			accessToken, refreshToken, err := mgr.AuthenticateWithRefresh(
 				context.Background(),
-				"192.0.2.1",
+				fmt.Sprintf("192.0.2.%d", i+1),
 				"admin",
 				"admin",
 			)

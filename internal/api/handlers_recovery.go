@@ -150,6 +150,13 @@ func (s *Server) handleRecoveryComplete(w http.ResponseWriter, r *http.Request) 
 	s.recoveryTokenManager.Cleanup()
 	// A ceremony begun before the reset must not complete after it.
 	s.passkeyCeremonies.Clear()
+	// Recovery moved the account epoch on, which ended every token issued
+	// before it, the published CLI credential included; publish a new one.
+	if baseURL := s.publishedURL.Load(); baseURL != nil {
+		if pubErr := s.publishConnection(*baseURL); pubErr != nil {
+			logging.Error("failed to republish the CLI credential after recovery", "error", pubErr)
+		}
+	}
 
 	// Security audit log.
 	logging.Info("Password recovery completed successfully",
