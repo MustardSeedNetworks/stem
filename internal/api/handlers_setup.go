@@ -127,6 +127,9 @@ func (s *Server) handleSetupComplete(w http.ResponseWriter, r *http.Request) {
 	if consumeErr := s.setupTokenManager.Consume(); consumeErr != nil {
 		logging.Warn("Failed to remove the setup token file", "error", consumeErr)
 	}
+	// The claim moved the account epoch on, which ended the CLI credential
+	// published while the daemon was unclaimed.
+	s.republishConnection()
 
 	// Log successful setup.
 	logging.Info("Initial setup completed - admin password configured",
