@@ -244,8 +244,8 @@ func migrationSessions() migrationDef {
 
 // migrationDropUsers removes the users table created by migration 2.
 //
-// stem is single-principal: credentials come from STEM_AUTH_USERNAME /
-// STEM_AUTH_PASSWORD, and the role-aware UserStore that was the table's only
+// stem is single-principal: its one account lives in the credential store
+// (internal/auth), and the role-aware UserStore that was the table's only
 // reader was deleted in #344 as dead code. Nothing has read or written this
 // table since; `FROM/INTO/UPDATE users` has no match in the tree.
 //

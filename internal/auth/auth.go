@@ -35,11 +35,8 @@ var (
 	// access token offered for exchange. The kinds have deliberately
 	// different lifetimes; accepting one for the other collapses that.
 	ErrWrongTokenType = errors.New("token is not valid for this use")
-	// ErrMissingCredentials indicates a credential given with one half missing.
-	ErrMissingCredentials = errors.New(
-		"incomplete credentials: set both STEM_AUTH_USERNAME and STEM_AUTH_PASSWORD, " +
-			"or neither to set the password through first-run setup in the web UI",
-	)
+	// ErrMissingCredentials indicates a username or password that is empty.
+	ErrMissingCredentials = errors.New("both a username and a password are required")
 	// ErrPasswordHashFailed indicates the password hash routine failed.
 	ErrPasswordHashFailed = errors.New("failed to hash password")
 	// ErrSecretGenerationFailed indicates random bytes could not be generated.
@@ -117,9 +114,9 @@ type Manager struct {
 	guard *lockout.Guard
 }
 
-// NewManager creates an auth manager for a credential given in plain text,
-// as STEM_AUTH_USERNAME / STEM_AUTH_PASSWORD supply it.
-// Returns ErrMissingCredentials if username or password is empty.
+// NewManager creates an auth manager, with no credential store, for a
+// credential given in plain text. Returns ErrMissingCredentials if username
+// or password is empty.
 func NewManager(jwtSecret string, sessionTimeout time.Duration, username, plaintext string) (*Manager, error) {
 	// Require explicit credentials - no defaults allowed.
 	if username == "" || plaintext == "" {

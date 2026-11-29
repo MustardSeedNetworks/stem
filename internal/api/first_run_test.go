@@ -4,7 +4,6 @@ package api_test
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -21,14 +20,11 @@ import (
 // firstRunPassword clears the layered password policy (length, zxcvbn).
 const firstRunPassword = "kettle-orbit-granite-velvet-42"
 
-// unconfiguredEnv is a fresh install (#1282): no STEM_AUTH_* in the
-// environment, nothing in the data directory.
+// unconfiguredEnv is a fresh install (#1282): nothing in the data directory.
 func unconfiguredEnv(t *testing.T) string {
 	t.Helper()
 	dataDir := t.TempDir()
 	t.Setenv("STEM_DATA_DIR", dataDir)
-	t.Setenv("STEM_AUTH_USERNAME", "")
-	t.Setenv("STEM_AUTH_PASSWORD", "")
 	return dataDir
 }
 
@@ -127,7 +123,7 @@ func TestFirstRunSetupSurvivesRestart(t *testing.T) {
 	if code := loginStatus(first, auth.FirstRunUsername, firstRunPassword); code != http.StatusOK {
 		t.Fatalf("login after setup = %d, want 200", code)
 	}
-	if _, statErr := os.Stat(filepath.Join(dataDir, ".setup-token")); !os.IsNotExist(statErr) {
+	if _, statErr := os.Stat(filepath.Join(dataDir, "setup", "setup-code")); !os.IsNotExist(statErr) {
 		t.Errorf("setup token file after setup: stat err = %v, want not-exist", statErr)
 	}
 	_ = first.Shutdown()
@@ -159,7 +155,13 @@ func TestSetupTokenNeverServed(t *testing.T) {
 	dataDir := unconfiguredEnv(t)
 	s := newFirstRunServer(t)
 
-	tokenFile := filepath.Join(dataDir, ".setup-token")
+	// The setup code's directory is canonicalised, so compare against the
+	// resolved data directory (macOS's /var is a link to /private/var).
+	resolved, err := filepath.EvalSymlinks(dataDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tokenFile := filepath.Join(resolved, "setup", "setup-code")
 	info, err := os.Stat(tokenFile)
 	if err != nil {
 		t.Fatalf("a fresh install wrote no setup token file: %v", err)
@@ -218,13 +220,13 @@ func TestRecoveredPasswordSurvivesRestart(t *testing.T) {
 	first := newFirstRunServer(t)
 	completeSetup(t, first)
 
-	if err := os.WriteFile(filepath.Join(dataDir, ".recovery"), nil, 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dataDir, "recovery", "recover"), nil, 0o600); err != nil {
 		t.Fatalf("create recovery trigger: %v", err)
 	}
 	if w := serve(first, http.MethodGet, "/api/v1/recovery/status", ""); w.Code != http.StatusOK {
 		t.Fatalf("recovery status = %d: %s", w.Code, w.Body.String())
 	}
-	token, err := os.ReadFile(filepath.Join(dataDir, ".recovery-token"))
+	token, err := os.ReadFile(filepath.Join(dataDir, "recovery", "recovery-token"))
 	if err != nil {
 		t.Fatalf("read recovery token: %v", err)
 	}
@@ -284,33 +286,20 @@ func TestCredentialSourceRefusals(t *testing.T) {
 			t.Fatal("NewServer() over a store with no key succeeded; want a refusal, not first-run setup")
 		}
 	})
-
-	t.Run("half-set environment", func(t *testing.T) {
-		unconfiguredEnv(t)
-		t.Setenv("STEM_AUTH_USERNAME", "operator")
-		_, err := api.NewServer(api.ListenAddr{Port: 8444})
-		if !errors.Is(err, auth.ErrMissingCredentials) {
-			t.Fatalf("NewServer() with only STEM_AUTH_USERNAME = %v, want ErrMissingCredentials", err)
-		}
-	})
 }
 
-// TestStoredCredentialWinsOverEnvironment: once an operator has claimed or
-// reset the credential in the store, a stale environment cannot silently
-// revert it.
-func TestStoredCredentialWinsOverEnvironment(t *testing.T) {
+// TestEnvironmentCredentialsAreNotRead: the environment-password bootstrap is
+// gone. A fresh install with STEM_AUTH_USERNAME / STEM_AUTH_PASSWORD set still
+// comes up unclaimed, and those credentials do not log in.
+func TestEnvironmentCredentialsAreNotRead(t *testing.T) {
 	unconfiguredEnv(t)
-	first := newFirstRunServer(t)
-	completeSetup(t, first)
-	_ = first.Shutdown()
-
 	t.Setenv("STEM_AUTH_USERNAME", "envuser")
 	t.Setenv("STEM_AUTH_PASSWORD", "envpass-"+firstRunPassword)
-	restarted := newFirstRunServer(t)
-	if code := loginStatus(restarted, auth.FirstRunUsername, firstRunPassword); code != http.StatusOK {
-		t.Fatalf("stored credential with env also set = %d, want 200", code)
+	s := newFirstRunServer(t)
+	if !setupStatus(t, s).NeedsSetup {
+		t.Fatal("a fresh install was claimed from the environment")
 	}
-	if code := loginStatus(restarted, "envuser", "envpass-"+firstRunPassword); code != http.StatusUnauthorized {
-		t.Fatalf("env credential with a store present = %d, want 401", code)
+	if code := loginStatus(s, "envuser", "envpass-"+firstRunPassword); code != http.StatusUnauthorized {
+		t.Fatalf("environment credential login = %d, want 401", code)
 	}
 }

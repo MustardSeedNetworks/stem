@@ -59,8 +59,7 @@ func (e *blockingCancelableExecutor) Close() {
 // setupClaimsTestServer creates a server for claims tests.
 func setupClaimsTestServer(t *testing.T) *Server {
 	t.Helper()
-	t.Setenv("STEM_AUTH_USERNAME", "claimstest")
-	t.Setenv("STEM_AUTH_PASSWORD", "claimspass123")
+	SeedAdminForTest(t, "claimstest", "claimspass123")
 
 	return newTestServer(t)
 }
@@ -146,8 +145,7 @@ func TestExtractClaims_StandardBearerFormat(t *testing.T) {
 
 // TestAuditAuthFailure tests the auditAuthFailure method.
 func TestAuditAuthFailure(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "audituser")
-	t.Setenv("STEM_AUTH_PASSWORD", "auditpass123")
+	SeedAdminForTest(t, "audituser", "auditpass123")
 
 	s := newTestServer(t)
 
@@ -672,29 +670,6 @@ func TestApiVersionMiddleware(t *testing.T) {
 	})
 }
 
-// TestNewServer_PartialCredentials tests NewServer with partial credentials.
-func TestNewServer_PartialCredentials(t *testing.T) {
-	t.Run("username only", func(t *testing.T) {
-		t.Setenv("STEM_AUTH_USERNAME", "user")
-		t.Setenv("STEM_AUTH_PASSWORD", "")
-
-		_, err := NewServer(ListenAddr{Port: 8444})
-		if err == nil {
-			t.Error("NewServer() should return error with username only")
-		}
-	})
-
-	t.Run("password only", func(t *testing.T) {
-		t.Setenv("STEM_AUTH_USERNAME", "")
-		t.Setenv("STEM_AUTH_PASSWORD", "pass123")
-
-		_, err := NewServer(ListenAddr{Port: 8444})
-		if err == nil {
-			t.Error("NewServer() should return error with password only")
-		}
-	})
-}
-
 // TestStatusResponse tests the StatusResponse struct.
 func TestStatusResponse(t *testing.T) {
 	resp := StatusResponse{Status: "ok"}
@@ -932,8 +907,7 @@ func TestSecurityHeadersMiddleware_AllHeaders(t *testing.T) {
 
 // TestUpdateStats tests the UpdateStats function.
 func TestUpdateStats(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "statsuser")
-	t.Setenv("STEM_AUTH_PASSWORD", "statspass123")
+	SeedAdminForTest(t, "statsuser", "statspass123")
 
 	s := newTestServer(t)
 
@@ -960,8 +934,7 @@ func TestUpdateStats(t *testing.T) {
 
 // TestUpdateStatsReplaces tests that UpdateStats replaces values (not accumulates).
 func TestUpdateStatsReplaces(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "statsuser2")
-	t.Setenv("STEM_AUTH_PASSWORD", "statspass123")
+	SeedAdminForTest(t, "statsuser2", "statspass123")
 
 	s := newTestServer(t)
 
@@ -1003,8 +976,7 @@ func TestWriteJSONEncodingError(t *testing.T) {
 
 // TestBuildFallbackReflectorStats tests the buildFallbackReflectorStats function.
 func TestBuildFallbackReflectorStats(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "reflectuser")
-	t.Setenv("STEM_AUTH_PASSWORD", "reflectpass123")
+	SeedAdminForTest(t, "reflectuser", "reflectpass123")
 
 	s := newTestServer(t)
 
@@ -1041,8 +1013,7 @@ func TestBuildFallbackReflectorStats(t *testing.T) {
 
 // TestBuildFallbackReflectorStatsZeroElapsed tests with zero elapsed time.
 func TestBuildFallbackReflectorStatsZeroElapsed(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "reflectuser2")
-	t.Setenv("STEM_AUTH_PASSWORD", "reflectpass123")
+	SeedAdminForTest(t, "reflectuser2", "reflectpass123")
 
 	s := newTestServer(t)
 
@@ -1060,8 +1031,7 @@ func TestBuildFallbackReflectorStatsZeroElapsed(t *testing.T) {
 
 // TestServerShutdown tests the Shutdown function.
 func TestServerShutdown(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "shutdownuser")
-	t.Setenv("STEM_AUTH_PASSWORD", "shutdownpass123")
+	SeedAdminForTest(t, "shutdownuser", "shutdownpass123")
 
 	s := newTestServer(t)
 
@@ -1078,8 +1048,7 @@ func TestServerShutdown(t *testing.T) {
 // administrator credential.
 func TestNeedsInitialSetup(t *testing.T) {
 	t.Run("credential from environment", func(t *testing.T) {
-		t.Setenv("STEM_AUTH_USERNAME", "setupuser")
-		t.Setenv("STEM_AUTH_PASSWORD", "setuppass123")
+		SeedAdminForTest(t, "setupuser", "setuppass123")
 
 		if newTestServer(t).needsInitialSetup() {
 			t.Error("needsInitialSetup() = true with a configured credential")
@@ -1087,8 +1056,7 @@ func TestNeedsInitialSetup(t *testing.T) {
 	})
 
 	t.Run("unclaimed", func(t *testing.T) {
-		t.Setenv("STEM_AUTH_USERNAME", "")
-		t.Setenv("STEM_AUTH_PASSWORD", "")
+		UnclaimedDataDirForTest(t)
 
 		if !newTestServer(t).needsInitialSetup() {
 			t.Error("needsInitialSetup() = false with no credential anywhere")
@@ -1098,8 +1066,7 @@ func TestNeedsInitialSetup(t *testing.T) {
 
 // TestResolveTestInterface tests the resolveTestInterface function.
 func TestResolveTestInterface(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "resolveifaceuser")
-	t.Setenv("STEM_AUTH_PASSWORD", "resolveifacepass123")
+	SeedAdminForTest(t, "resolveifaceuser", "resolveifacepass123")
 
 	s := newTestServer(t)
 
@@ -1143,8 +1110,7 @@ func TestResolveTestInterface(t *testing.T) {
 
 // TestBeginTestRun tests the beginTestRun function.
 func TestBeginTestRun(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "begintestuser")
-	t.Setenv("STEM_AUTH_PASSWORD", "begintestpass123")
+	SeedAdminForTest(t, "begintestuser", "begintestpass123")
 
 	s := newTestServer(t)
 
@@ -1200,8 +1166,7 @@ func TestBeginTestRun(t *testing.T) {
 }
 
 func TestStopCancelsActiveExecutorWithoutStatusOverwrite(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "canceltestuser")
-	t.Setenv("STEM_AUTH_PASSWORD", "canceltestpass123")
+	SeedAdminForTest(t, "canceltestuser", "canceltestpass123")
 	s := newTestServer(t)
 	exec := &blockingCancelableExecutor{
 		cancelled: make(chan struct{}),
@@ -1246,8 +1211,7 @@ func TestStopCancelsActiveExecutorWithoutStatusOverwrite(t *testing.T) {
 
 // TestValidateReflectorProfile tests the validateReflectorProfile function.
 func TestValidateReflectorProfile(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "validateprofileuser")
-	t.Setenv("STEM_AUTH_PASSWORD", "validateprofilepass123")
+	SeedAdminForTest(t, "validateprofileuser", "validateprofilepass123")
 
 	s := newTestServer(t)
 
@@ -1284,8 +1248,7 @@ func assertBuildConfigChanges(t *testing.T, s *Server, cfg *ReflectorConfig, exp
 
 // TestBuildReflectorConfigUpdate tests the buildReflectorConfigUpdate function.
 func TestBuildReflectorConfigUpdate(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "buildconfiguser")
-	t.Setenv("STEM_AUTH_PASSWORD", "buildconfigpass123")
+	SeedAdminForTest(t, "buildconfiguser", "buildconfigpass123")
 
 	s := newTestServer(t)
 
@@ -1383,8 +1346,7 @@ func testBuildReflectorMultipleChanges(t *testing.T, s *Server) {
 
 // TestApplyReflectorDataplaneUpdate tests the applyReflectorDataplaneUpdate function.
 func TestApplyReflectorDataplaneUpdate(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "applydpuser")
-	t.Setenv("STEM_AUTH_PASSWORD", "applydppass123")
+	SeedAdminForTest(t, "applydpuser", "applydppass123")
 
 	s := newTestServer(t)
 
@@ -1411,8 +1373,7 @@ func TestApplyReflectorDataplaneUpdate(t *testing.T) {
 
 // TestRespondTestExecutionError tests the respondTestExecutionError function.
 func TestRespondTestExecutionError(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "responderruser")
-	t.Setenv("STEM_AUTH_PASSWORD", "responderrpass123")
+	SeedAdminForTest(t, "responderruser", "responderrpass123")
 
 	s := newTestServer(t)
 
@@ -1453,8 +1414,7 @@ func TestGetDataDir(t *testing.T) {
 
 // TestResolveTestModule tests the resolveTestModule function.
 func TestResolveTestModule(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "resolvemoduser")
-	t.Setenv("STEM_AUTH_PASSWORD", "resolvemodpass123")
+	SeedAdminForTest(t, "resolvemoduser", "resolvemodpass123")
 
 	s := newTestServer(t)
 
@@ -1491,8 +1451,7 @@ func TestResolveTestModule(t *testing.T) {
 
 // TestHandleTestStopVariousStates tests handleTestStop with various states.
 func TestHandleTestStopVariousStates(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "stopstatesuser")
-	t.Setenv("STEM_AUTH_PASSWORD", "stopstatespass123")
+	SeedAdminForTest(t, "stopstatesuser", "stopstatespass123")
 
 	s := newTestServer(t)
 
@@ -1578,8 +1537,7 @@ func TestHandleTestStopVariousStates(t *testing.T) {
 
 // TestHandleTestResultWithResult tests handleTestResult when result exists.
 func TestHandleTestResultWithResult(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "resultuser")
-	t.Setenv("STEM_AUTH_PASSWORD", "resultpass123")
+	SeedAdminForTest(t, "resultuser", "resultpass123")
 
 	s := newTestServer(t)
 
@@ -1617,8 +1575,7 @@ func TestHandleTestResultWithResult(t *testing.T) {
 
 // TestHandleAuthCSRFCoverage tests handleAuthCSRF to improve coverage.
 func TestHandleAuthCSRFCoverage(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "csrfuser")
-	t.Setenv("STEM_AUTH_PASSWORD", "csrfpass123")
+	SeedAdminForTest(t, "csrfuser", "csrfpass123")
 
 	s := newTestServer(t)
 
@@ -1636,8 +1593,7 @@ func TestHandleAuthCSRFCoverage(t *testing.T) {
 
 // TestHandleHealthReadyCoverage tests handleHealthReady for more coverage.
 func TestHandleHealthReadyCoverage(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "readyuser")
-	t.Setenv("STEM_AUTH_PASSWORD", "readypass123")
+	SeedAdminForTest(t, "readyuser", "readypass123")
 
 	s := newTestServer(t)
 
@@ -1655,8 +1611,7 @@ func TestHandleHealthReadyCoverage(t *testing.T) {
 
 // TestHandleStatsCoverage tests handleStats for more coverage.
 func TestHandleStatsCoverage(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "statsuser")
-	t.Setenv("STEM_AUTH_PASSWORD", "statspass123")
+	SeedAdminForTest(t, "statsuser", "statspass123")
 
 	s := newTestServer(t)
 
@@ -1697,8 +1652,7 @@ func TestHandleStatsCoverage(t *testing.T) {
 
 // TestHandleLicenseCoverage tests handleLicense for more coverage.
 func TestHandleLicenseCoverage(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "licenseuser")
-	t.Setenv("STEM_AUTH_PASSWORD", "licensepass123")
+	SeedAdminForTest(t, "licenseuser", "licensepass123")
 
 	s := newTestServer(t)
 
@@ -1716,8 +1670,7 @@ func TestHandleLicenseCoverage(t *testing.T) {
 
 // TestHandleInterfacesCoverage tests handleInterfaces for more coverage.
 func TestHandleInterfacesCoverage(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "ifaceuser")
-	t.Setenv("STEM_AUTH_PASSWORD", "ifacepass123")
+	SeedAdminForTest(t, "ifaceuser", "ifacepass123")
 
 	s := newTestServer(t)
 
@@ -1749,8 +1702,7 @@ func TestValidateInterfaceExistsFunc(t *testing.T) {
 
 // TestHandleRecoveryStatusCoverage tests handleRecoveryStatus for more coverage.
 func TestHandleRecoveryStatusCoverage(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "recstatususer")
-	t.Setenv("STEM_AUTH_PASSWORD", "recstatuspass123")
+	SeedAdminForTest(t, "recstatususer", "recstatuspass123")
 
 	s := newTestServer(t)
 
@@ -1768,8 +1720,7 @@ func TestHandleRecoveryStatusCoverage(t *testing.T) {
 
 // TestHandleSetupStatusCoverage tests handleSetupStatus for more coverage.
 func TestHandleSetupStatusCoverage(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "setupstatususer")
-	t.Setenv("STEM_AUTH_PASSWORD", "setupstatuspass123")
+	SeedAdminForTest(t, "setupstatususer", "setupstatuspass123")
 
 	s := newTestServer(t)
 
@@ -1787,8 +1738,7 @@ func TestHandleSetupStatusCoverage(t *testing.T) {
 
 // TestHandleRecoveryCompleteCoverage tests handleRecoveryComplete for more coverage.
 func TestHandleRecoveryCompleteCoverage(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "recompleteuser")
-	t.Setenv("STEM_AUTH_PASSWORD", "recompletepass123")
+	SeedAdminForTest(t, "recompleteuser", "recompletepass123")
 
 	s := newTestServer(t)
 
@@ -1821,8 +1771,7 @@ func TestHandleRecoveryCompleteCoverage(t *testing.T) {
 
 // TestHandleSetupCompleteCoverage tests handleSetupComplete for more coverage.
 func TestHandleSetupCompleteCoverage(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "setcompleteuser")
-	t.Setenv("STEM_AUTH_PASSWORD", "setcompletepass123")
+	SeedAdminForTest(t, "setcompleteuser", "setcompletepass123")
 
 	s := newTestServer(t)
 
@@ -1855,8 +1804,7 @@ func TestHandleSetupCompleteCoverage(t *testing.T) {
 
 // TestHandleLicenseFullCoverage tests handleLicense for full coverage.
 func TestHandleLicenseFullCoverage(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "licfulluser")
-	t.Setenv("STEM_AUTH_PASSWORD", "licfullpass123")
+	SeedAdminForTest(t, "licfulluser", "licfullpass123")
 
 	s := newTestServer(t)
 
@@ -1903,8 +1851,7 @@ func TestHandleLicenseFullCoverage(t *testing.T) {
 
 // TestHandleLicenseActivateCoverage tests handleLicenseActivate for coverage.
 func TestHandleLicenseActivateCoverage(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "licactuser")
-	t.Setenv("STEM_AUTH_PASSWORD", "licactpass123")
+	SeedAdminForTest(t, "licactuser", "licactpass123")
 
 	s := newTestServer(t)
 
@@ -1982,8 +1929,7 @@ func TestHandleLicenseActivateCoverage(t *testing.T) {
 
 // TestHandleLicenseTrialCoverage tests handleLicenseTrial for coverage.
 func TestHandleLicenseTrialCoverage(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "lictrialuser")
-	t.Setenv("STEM_AUTH_PASSWORD", "lictrialpass123")
+	SeedAdminForTest(t, "lictrialuser", "lictrialpass123")
 
 	s := newTestServer(t)
 
@@ -2049,8 +1995,7 @@ func TestHandleLicenseTrialCoverage(t *testing.T) {
 
 // TestHandleAuthCSRFCoverageFull tests handleAuthCSRF for full coverage.
 func TestHandleAuthCSRFCoverageFull(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "csrffulluser")
-	t.Setenv("STEM_AUTH_PASSWORD", "csrffullpass123")
+	SeedAdminForTest(t, "csrffulluser", "csrffullpass123")
 
 	s := newTestServer(t)
 
@@ -2092,41 +2037,9 @@ func TestHandleAuthCSRFCoverageFull(t *testing.T) {
 	})
 }
 
-// TestHandleRecoveryStatusCoverageFull tests handleRecoveryStatus for full coverage.
-func TestHandleRecoveryStatusCoverageFull(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "recstatusfulluser")
-	t.Setenv("STEM_AUTH_PASSWORD", "recstatusfullpass123")
-
-	s := newTestServer(t)
-
-	t.Run("recovery status without manager", func(t *testing.T) {
-		// Save and clear the recovery manager.
-		origManager := s.recoveryTokenManager
-		s.recoveryTokenManager = nil
-
-		req := httptest.NewRequest(http.MethodGet, "/api/v1/recovery/status", nil)
-		w := httptest.NewRecorder()
-
-		s.handleRecoveryStatus(w, req)
-
-		if w.Code != http.StatusOK {
-			t.Errorf("Expected status 200, got %d", w.Code)
-		}
-
-		body := w.Body.String()
-		if !containsStr(body, "false") {
-			t.Error("Expected response to contain 'false'")
-		}
-
-		// Restore.
-		s.recoveryTokenManager = origManager
-	})
-}
-
 // TestExecuteReflectorCoverage tests executeReflector for coverage.
 func TestExecuteReflectorCoverage(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "execrefluser")
-	t.Setenv("STEM_AUTH_PASSWORD", "execreflpass123")
+	SeedAdminForTest(t, "execrefluser", "execreflpass123")
 
 	s := newTestServer(t)
 
@@ -2142,8 +2055,7 @@ func TestExecuteReflectorCoverage(t *testing.T) {
 
 // TestHandleReflectorStatsCoverage tests handleReflectorStats for coverage.
 func TestHandleReflectorStatsCoverage(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "reflstatusr")
-	t.Setenv("STEM_AUTH_PASSWORD", "reflstatspass123")
+	SeedAdminForTest(t, "reflstatusr", "reflstatspass123")
 
 	s := newTestServer(t)
 
@@ -2177,8 +2089,7 @@ func TestHandleReflectorStatsCoverage(t *testing.T) {
 
 // TestHandleReflectorConfigCoverage tests handleReflectorConfig for coverage.
 func TestHandleReflectorConfigCoverage(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "reflcfguser")
-	t.Setenv("STEM_AUTH_PASSWORD", "reflcfgpass123")
+	SeedAdminForTest(t, "reflcfguser", "reflcfgpass123")
 
 	s := newTestServer(t)
 
@@ -2231,8 +2142,7 @@ func TestHandleReflectorConfigCoverage(t *testing.T) {
 
 // TestHandleModuleByNameCoverage tests handleModuleByName for coverage.
 func TestHandleModuleByNameCoverage(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "modbyuser")
-	t.Setenv("STEM_AUTH_PASSWORD", "modbypass123")
+	SeedAdminForTest(t, "modbyuser", "modbypass123")
 
 	s := newTestServer(t)
 
@@ -2272,8 +2182,7 @@ func TestHandleModuleByNameCoverage(t *testing.T) {
 
 // TestHandleModeCoverage tests handleMode for coverage.
 func TestHandleModeCoverage(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "modeuser")
-	t.Setenv("STEM_AUTH_PASSWORD", "modepass123")
+	SeedAdminForTest(t, "modeuser", "modepass123")
 
 	s := newTestServer(t)
 
@@ -2350,8 +2259,7 @@ func TestHandleModeCoverage(t *testing.T) {
 
 // TestHandleSettingsCoverage tests handleSettings for coverage.
 func TestHandleSettingsCoverage(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "settingsuser")
-	t.Setenv("STEM_AUTH_PASSWORD", "settingspass123")
+	SeedAdminForTest(t, "settingsuser", "settingspass123")
 
 	s := newTestServer(t)
 
@@ -2416,8 +2324,7 @@ func TestHandleSettingsCoverage(t *testing.T) {
 
 // TestHandleHealthReadyWithDependencies tests handleHealthReady checking dependencies.
 func TestHandleHealthReadyWithDependencies(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "readydepsuser")
-	t.Setenv("STEM_AUTH_PASSWORD", "readydepspass123")
+	SeedAdminForTest(t, "readydepsuser", "readydepspass123")
 
 	s := newTestServer(t)
 
@@ -2460,8 +2367,7 @@ func TestHandleHealthReadyWithDependencies(t *testing.T) {
 
 // TestHandleRecoveryCompleteValidation tests handleRecoveryComplete validation paths.
 func TestHandleRecoveryCompleteValidation(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "recvaluser")
-	t.Setenv("STEM_AUTH_PASSWORD", "recvalpass123")
+	SeedAdminForTest(t, "recvaluser", "recvalpass123")
 
 	s := newTestServer(t)
 
@@ -2492,8 +2398,7 @@ func TestHandleRecoveryCompleteValidation(t *testing.T) {
 
 // TestHandleSetupCompleteValidation tests handleSetupComplete validation paths.
 func TestHandleSetupCompleteValidation(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "")
-	t.Setenv("STEM_AUTH_PASSWORD", "")
+	UnclaimedDataDirForTest(t)
 
 	s := newTestServer(t)
 
@@ -2523,8 +2428,7 @@ func TestHandleSetupCompleteValidation(t *testing.T) {
 
 // TestHandleTestStartWithTestRunning tests handleTestStart when test already running.
 func TestHandleTestStartWithTestRunning(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "testrunuser")
-	t.Setenv("STEM_AUTH_PASSWORD", "testrunpass123")
+	SeedAdminForTest(t, "testrunuser", "testrunpass123")
 
 	s := newTestServer(t)
 
@@ -2548,8 +2452,7 @@ func TestHandleTestStartWithTestRunning(t *testing.T) {
 
 // TestHandleInterfacesSuccess tests handleInterfaces success path.
 func TestHandleInterfacesSuccess(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "ifacessuccuser")
-	t.Setenv("STEM_AUTH_PASSWORD", "ifacessuccpass123")
+	SeedAdminForTest(t, "ifacessuccuser", "ifacessuccpass123")
 
 	s := newTestServer(t)
 
@@ -2571,8 +2474,7 @@ func TestHandleInterfacesSuccess(t *testing.T) {
 
 // TestHandleAuthRefreshWithCookie tests handleAuthRefresh with refresh token cookie.
 func TestHandleAuthRefreshWithCookie(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "refreshcookieuser")
-	t.Setenv("STEM_AUTH_PASSWORD", "refreshcookiepass123")
+	SeedAdminForTest(t, "refreshcookieuser", "refreshcookiepass123")
 
 	s := newTestServer(t)
 
@@ -2633,8 +2535,7 @@ func TestRateLimiterGetLimiter(t *testing.T) {
 
 // TestReflectorStatsResponse tests reflector stats response structure.
 func TestReflectorStatsResponse(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "reflectstatsuser2")
-	t.Setenv("STEM_AUTH_PASSWORD", "reflectstatspass123")
+	SeedAdminForTest(t, "reflectstatsuser2", "reflectstatspass123")
 
 	s := newTestServer(t)
 
@@ -2670,8 +2571,7 @@ func TestReflectorStatsResponse(t *testing.T) {
 
 // TestBuildReflectorConfigUpdateWithExecutor tests buildReflectorConfigUpdate with executor.
 func TestBuildReflectorConfigUpdateWithExecutor(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "buildcfgexecuser")
-	t.Setenv("STEM_AUTH_PASSWORD", "buildcfgexecpass123")
+	SeedAdminForTest(t, "buildcfgexecuser", "buildcfgexecpass123")
 
 	s := newTestServer(t)
 
@@ -2700,8 +2600,7 @@ func TestBuildReflectorConfigUpdateWithExecutor(t *testing.T) {
 
 // TestHandleLicenseTrialGetStatus tests handleLicenseTrial GET for trial status.
 func TestHandleLicenseTrialGetStatus(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "trialstatususer")
-	t.Setenv("STEM_AUTH_PASSWORD", "trialstatuspass123")
+	SeedAdminForTest(t, "trialstatususer", "trialstatuspass123")
 
 	s := newTestServer(t)
 
@@ -2722,8 +2621,7 @@ func TestHandleLicenseTrialGetStatus(t *testing.T) {
 
 // TestHandleLicenseTrialStartTrial tests handleLicenseTrial POST for starting trial.
 func TestHandleLicenseTrialStartTrial(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "trialstartuser")
-	t.Setenv("STEM_AUTH_PASSWORD", "trialstartpass123")
+	SeedAdminForTest(t, "trialstartuser", "trialstartpass123")
 
 	s := newTestServer(t)
 
@@ -2740,8 +2638,7 @@ func TestHandleLicenseTrialStartTrial(t *testing.T) {
 
 // TestHandleLicenseTrialWithoutManager tests handleLicenseTrial without license manager.
 func TestHandleLicenseTrialWithoutManager(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "trialnomgruser")
-	t.Setenv("STEM_AUTH_PASSWORD", "trialnomgrpass123")
+	SeedAdminForTest(t, "trialnomgruser", "trialnomgrpass123")
 
 	s := newTestServer(t)
 
@@ -2770,8 +2667,7 @@ func TestHandleLicenseTrialWithoutManager(t *testing.T) {
 
 // TestHandleLicenseActivateWithoutManager tests handleLicenseActivate without manager.
 func TestHandleLicenseActivateWithoutManager(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "activatenomgruser")
-	t.Setenv("STEM_AUTH_PASSWORD", "activatenomgrpass123")
+	SeedAdminForTest(t, "activatenomgruser", "activatenomgrpass123")
 
 	s := newTestServer(t)
 
@@ -2801,8 +2697,7 @@ func TestHandleLicenseActivateWithoutManager(t *testing.T) {
 
 // TestHandleLicenseActivateWithKey tests handleLicenseActivate with valid license key.
 func TestHandleLicenseActivateWithKey(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "activatekeyuser")
-	t.Setenv("STEM_AUTH_PASSWORD", "activatekeypass123")
+	SeedAdminForTest(t, "activatekeyuser", "activatekeypass123")
 
 	s := newTestServer(t)
 
@@ -2820,8 +2715,7 @@ func TestHandleLicenseActivateWithKey(t *testing.T) {
 
 // TestHandleLicenseStates tests handleLicense with different license states.
 func TestHandleLicenseStates(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "licensestatesuser")
-	t.Setenv("STEM_AUTH_PASSWORD", "licensestatespass123")
+	SeedAdminForTest(t, "licensestatesuser", "licensestatespass123")
 
 	s := newTestServer(t)
 
@@ -2845,8 +2739,7 @@ func TestHandleLicenseStates(t *testing.T) {
 
 // TestHandleAuthCSRFWithValidSession tests handleAuthCSRF with valid session.
 func TestHandleAuthCSRFWithValidSession(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "csrfsessionuser")
-	t.Setenv("STEM_AUTH_PASSWORD", "csrfsessionpass123")
+	SeedAdminForTest(t, "csrfsessionuser", "csrfsessionpass123")
 
 	s := newTestServer(t)
 
@@ -2878,42 +2771,9 @@ func TestHandleAuthCSRFWithValidSession(t *testing.T) {
 	}
 }
 
-// TestHandleRecoveryStatusWithoutManager tests handleRecoveryStatus without manager.
-func TestHandleRecoveryStatusWithoutManager(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "recstatnomgruser")
-	t.Setenv("STEM_AUTH_PASSWORD", "recstatnomgrpass123")
-
-	s := newTestServer(t)
-
-	// Clear recovery manager.
-	origManager := s.recoveryTokenManager
-	s.recoveryTokenManager = nil
-
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/recovery/status", nil)
-	w := httptest.NewRecorder()
-
-	s.handleRecoveryStatus(w, req)
-
-	if w.Code != http.StatusOK {
-		t.Errorf("Expected status 200, got %d", w.Code)
-	}
-
-	body := w.Body.String()
-	if !containsStr(body, "active") {
-		t.Error("Expected response to contain 'active'")
-	}
-	if !containsStr(body, "false") {
-		t.Error("Expected active to be false without manager")
-	}
-
-	// Restore.
-	s.recoveryTokenManager = origManager
-}
-
 // TestHandleRecoveryInstructionsWithManager tests handleRecoveryInstructions with manager.
 func TestHandleRecoveryInstructionsWithManager(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "recinstruser")
-	t.Setenv("STEM_AUTH_PASSWORD", "recinstrpass123")
+	SeedAdminForTest(t, "recinstruser", "recinstrpass123")
 
 	s := newTestServer(t)
 
@@ -2937,8 +2797,7 @@ func TestHandleRecoveryInstructionsWithManager(t *testing.T) {
 
 // TestHandleTestStopWithReflector tests handleTestStop when reflector is running.
 func TestHandleTestStopWithReflector(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "stopreflectuser")
-	t.Setenv("STEM_AUTH_PASSWORD", "stopreflectpass123")
+	SeedAdminForTest(t, "stopreflectuser", "stopreflectpass123")
 
 	s := newTestServer(t)
 
@@ -2970,8 +2829,7 @@ func TestHandleTestStopWithReflector(t *testing.T) {
 
 // TestHandleTestResultDifferentStates tests handleTestResult with different states.
 func TestHandleTestResultDifferentStates(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "teststatesuser")
-	t.Setenv("STEM_AUTH_PASSWORD", "teststatespass123")
+	SeedAdminForTest(t, "teststatesuser", "teststatespass123")
 
 	s := newTestServer(t)
 
@@ -3009,8 +2867,7 @@ func TestHandleTestResultDifferentStates(t *testing.T) {
 
 // TestHandleRecoveryCompleteWeakPassword tests handleRecoveryComplete with weak password.
 func TestHandleRecoveryCompleteWeakPassword(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "recweakuser")
-	t.Setenv("STEM_AUTH_PASSWORD", "recweakpass123")
+	SeedAdminForTest(t, "recweakuser", "recweakpass123")
 
 	s := newTestServer(t)
 
@@ -3030,8 +2887,7 @@ func TestHandleRecoveryCompleteWeakPassword(t *testing.T) {
 
 // TestHandleReflectorStatsWithNoExecutor tests handleReflectorStats when executor is nil.
 func TestHandleReflectorStatsWithNoExecutor(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "reflstats2user")
-	t.Setenv("STEM_AUTH_PASSWORD", "reflstats2pass123")
+	SeedAdminForTest(t, "reflstats2user", "reflstats2pass123")
 
 	s := newTestServer(t)
 
@@ -3058,8 +2914,7 @@ func TestHandleReflectorStatsWithNoExecutor(t *testing.T) {
 
 // TestBuildReflectorConfigUpdateVariations tests buildReflectorConfigUpdate variations.
 func TestBuildReflectorConfigUpdateVariations(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "buildcfguser")
-	t.Setenv("STEM_AUTH_PASSWORD", "buildcfgpass123")
+	SeedAdminForTest(t, "buildcfguser", "buildcfgpass123")
 
 	s := newTestServer(t)
 
@@ -3103,8 +2958,7 @@ func TestBuildReflectorConfigUpdateVariations(t *testing.T) {
 
 // TestApplyReflectorDataplaneUpdateVariations tests applyReflectorDataplaneUpdate variations.
 func TestApplyReflectorDataplaneUpdateVariations(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "applydpuser")
-	t.Setenv("STEM_AUTH_PASSWORD", "applydppass123")
+	SeedAdminForTest(t, "applydpuser", "applydppass123")
 
 	t.Run("apply with nil update", func(t *testing.T) {
 		s := newTestServer(t)
@@ -3139,8 +2993,7 @@ func TestApplyReflectorDataplaneUpdateVariations(t *testing.T) {
 // type on a real interface starts the C dataplane, which is an integration
 // concern and not what this asserts.
 func TestTestTypeVocabularyResolves(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "startwithifaceuser")
-	t.Setenv("STEM_AUTH_PASSWORD", "startwithifacepass123")
+	SeedAdminForTest(t, "startwithifaceuser", "startwithifacepass123")
 
 	s := newTestServer(t)
 
@@ -3163,8 +3016,7 @@ func TestTestTypeVocabularyResolves(t *testing.T) {
 
 // TestHandleLicenseVariations tests handleLicense variations.
 func TestHandleLicenseVariations(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "licvaruser")
-	t.Setenv("STEM_AUTH_PASSWORD", "licvarpass123")
+	SeedAdminForTest(t, "licvaruser", "licvarpass123")
 
 	t.Run("get license with manager", func(t *testing.T) {
 		s := newTestServer(t)
@@ -3202,8 +3054,7 @@ func TestHandleLicenseVariations(t *testing.T) {
 
 // TestHandleLicenseActivateVariations tests handleLicenseActivate variations.
 func TestHandleLicenseActivateVariations(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "licactuser")
-	t.Setenv("STEM_AUTH_PASSWORD", "licactpass123")
+	SeedAdminForTest(t, "licactuser", "licactpass123")
 
 	t.Run("activate without license manager", func(t *testing.T) {
 		s := newTestServer(t)
@@ -3251,8 +3102,7 @@ func TestHandleLicenseActivateVariations(t *testing.T) {
 
 // TestHandleLicenseTrialVariations tests handleLicenseTrial variations.
 func TestHandleLicenseTrialVariations(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "lictrialvaruser")
-	t.Setenv("STEM_AUTH_PASSWORD", "lictrialvarpass123")
+	SeedAdminForTest(t, "lictrialvaruser", "lictrialvarpass123")
 
 	t.Run("trial without license manager", func(t *testing.T) {
 		s := newTestServer(t)
@@ -3285,8 +3135,7 @@ func TestHandleLicenseTrialVariations(t *testing.T) {
 
 // TestExecuteReflectorVariations tests executeReflector variations.
 func TestExecuteReflectorVariations(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "execreflvaruser")
-	t.Setenv("STEM_AUTH_PASSWORD", "execreflvarpass123")
+	SeedAdminForTest(t, "execreflvaruser", "execreflvarpass123")
 
 	t.Run("execute with nonexistent interface", func(t *testing.T) {
 		s := newTestServer(t)
@@ -3342,8 +3191,7 @@ func TestValidateInterfaceExistsVariations(t *testing.T) {
 
 // TestValidateInterfaceForTestVariations tests validateInterfaceForTest variations.
 func TestValidateInterfaceForTestVariations(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "validifaceuser")
-	t.Setenv("STEM_AUTH_PASSWORD", "validifacepass123")
+	SeedAdminForTest(t, "validifaceuser", "validifacepass123")
 
 	t.Run("invalid interface", func(t *testing.T) {
 		s := newTestServer(t)
@@ -3374,8 +3222,7 @@ func TestValidateInterfaceForTestVariations(t *testing.T) {
 
 // TestResolveTestModuleVariations tests resolveTestModule variations.
 func TestResolveTestModuleVariations(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "resolvemoduser")
-	t.Setenv("STEM_AUTH_PASSWORD", "resolvemodpass123")
+	SeedAdminForTest(t, "resolvemoduser", "resolvemodpass123")
 
 	s := newTestServer(t)
 
@@ -3409,8 +3256,7 @@ func TestResolveTestModuleVariations(t *testing.T) {
 
 // TestResolveTestInterfaceVariations tests resolveTestInterface variations.
 func TestResolveTestInterfaceVariations(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "resolveifaceuser")
-	t.Setenv("STEM_AUTH_PASSWORD", "resolveifacepass123")
+	SeedAdminForTest(t, "resolveifaceuser", "resolveifacepass123")
 
 	t.Run("with requested interface", func(t *testing.T) {
 		s := newTestServer(t)
@@ -3458,8 +3304,7 @@ func TestResolveTestInterfaceVariations(t *testing.T) {
 
 // TestBeginTestRunVariations tests beginTestRun variations.
 func TestBeginTestRunVariations(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "begintestuser")
-	t.Setenv("STEM_AUTH_PASSWORD", "begintestpass123")
+	SeedAdminForTest(t, "begintestuser", "begintestpass123")
 
 	t.Run("already running", func(t *testing.T) {
 		s := newTestServer(t)
@@ -3508,8 +3353,7 @@ func TestBeginTestRunVariations(t *testing.T) {
 
 // TestHandleLicenseVariousStates tests handleLicense with various license states.
 func TestHandleLicenseVariousStates(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "licstatesuser")
-	t.Setenv("STEM_AUTH_PASSWORD", "licstatespass123")
+	SeedAdminForTest(t, "licstatesuser", "licstatespass123")
 
 	t.Run("nil license manager", func(t *testing.T) {
 		s := newTestServer(t)
@@ -3547,8 +3391,7 @@ func TestHandleLicenseVariousStates(t *testing.T) {
 
 // TestHandleInterfacesMethodNotAllowed tests handleInterfaces with wrong method.
 func TestHandleInterfacesMethodNotAllowed(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "ifacemethoduser")
-	t.Setenv("STEM_AUTH_PASSWORD", "ifacemethodpass123")
+	SeedAdminForTest(t, "ifacemethoduser", "ifacemethodpass123")
 
 	s := newTestServer(t)
 
@@ -3564,8 +3407,7 @@ func TestHandleInterfacesMethodNotAllowed(t *testing.T) {
 
 // TestHandleRecoveryStatusMethodNotAllowed tests handleRecoveryStatus with wrong method.
 func TestHandleRecoveryStatusMethodNotAllowed(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "recstatmethoduser")
-	t.Setenv("STEM_AUTH_PASSWORD", "recstatmethodpass123")
+	SeedAdminForTest(t, "recstatmethoduser", "recstatmethodpass123")
 
 	s := newTestServer(t)
 
@@ -3581,8 +3423,7 @@ func TestHandleRecoveryStatusMethodNotAllowed(t *testing.T) {
 
 // TestHandleRecoveryCompleteMethodNotAllowed tests handleRecoveryComplete with wrong method.
 func TestHandleRecoveryCompleteMethodNotAllowed(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "reccompmethoduser")
-	t.Setenv("STEM_AUTH_PASSWORD", "reccompmethodpass123")
+	SeedAdminForTest(t, "reccompmethoduser", "reccompmethodpass123")
 
 	s := newTestServer(t)
 
@@ -3598,8 +3439,7 @@ func TestHandleRecoveryCompleteMethodNotAllowed(t *testing.T) {
 
 // TestHandleRecoveryInstructionsMethodNotAllowed tests handleRecoveryInstructions with wrong method.
 func TestHandleRecoveryInstructionsMethodNotAllowed(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "recinstmethoduser")
-	t.Setenv("STEM_AUTH_PASSWORD", "recinstmethodpass123")
+	SeedAdminForTest(t, "recinstmethoduser", "recinstmethodpass123")
 
 	s := newTestServer(t)
 
@@ -3613,30 +3453,9 @@ func TestHandleRecoveryInstructionsMethodNotAllowed(t *testing.T) {
 	}
 }
 
-// TestHandleRecoveryCompleteWithoutManager tests handleRecoveryComplete when manager is nil.
-func TestHandleRecoveryCompleteWithoutManager(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "reccompnomgruser")
-	t.Setenv("STEM_AUTH_PASSWORD", "reccompnomgrpass123")
-
-	s := newTestServer(t)
-
-	s.recoveryTokenManager = nil
-
-	body := bytes.NewBufferString(`{"token":"test-token","password":"ValidPass123!"}`)
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/recovery/complete", body)
-	w := httptest.NewRecorder()
-
-	s.handleRecoveryComplete(w, req)
-
-	if w.Code != http.StatusServiceUnavailable {
-		t.Errorf("Expected status 503, got %d", w.Code)
-	}
-}
-
 // TestHandleSetupStatusMethodNotAllowed tests handleSetupStatus with wrong method.
 func TestHandleSetupStatusMethodNotAllowed(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "setupstatmethoduser")
-	t.Setenv("STEM_AUTH_PASSWORD", "setupstatmethodpass123")
+	SeedAdminForTest(t, "setupstatmethoduser", "setupstatmethodpass123")
 
 	s := newTestServer(t)
 
@@ -3652,8 +3471,7 @@ func TestHandleSetupStatusMethodNotAllowed(t *testing.T) {
 
 // TestHandleSetupCompleteMethodNotAllowed tests handleSetupComplete with wrong method.
 func TestHandleSetupCompleteMethodNotAllowed(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "setupcompmethoduser")
-	t.Setenv("STEM_AUTH_PASSWORD", "setupcompmethodpass123")
+	SeedAdminForTest(t, "setupcompmethoduser", "setupcompmethodpass123")
 
 	s := newTestServer(t)
 
@@ -3672,8 +3490,7 @@ func TestHandleSetupCompleteMethodNotAllowed(t *testing.T) {
 // /api/v1/auth/login route has pointed at loginWithMFAGate since MFA landed,
 // so this asserted 405 against a handler that could not receive a request.
 func TestHandleAuthLoginMethodNotAllowed(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "loginmethoduser")
-	t.Setenv("STEM_AUTH_PASSWORD", "loginmethodpass123")
+	SeedAdminForTest(t, "loginmethoduser", "loginmethodpass123")
 
 	s := newTestServer(t)
 
@@ -3689,8 +3506,7 @@ func TestHandleAuthLoginMethodNotAllowed(t *testing.T) {
 
 // TestHandleAuthLogoutMethodNotAllowed tests handleAuthLogout with wrong method.
 func TestHandleAuthLogoutMethodNotAllowed(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "logoutmethoduser")
-	t.Setenv("STEM_AUTH_PASSWORD", "logoutmethodpass123")
+	SeedAdminForTest(t, "logoutmethoduser", "logoutmethodpass123")
 
 	s := newTestServer(t)
 
@@ -3706,8 +3522,7 @@ func TestHandleAuthLogoutMethodNotAllowed(t *testing.T) {
 
 // TestHandleAuthRefreshMethodNotAllowed tests handleAuthRefresh with wrong method.
 func TestHandleAuthRefreshMethodNotAllowed(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "refreshmethoduser")
-	t.Setenv("STEM_AUTH_PASSWORD", "refreshmethodpass123")
+	SeedAdminForTest(t, "refreshmethoduser", "refreshmethodpass123")
 
 	s := newTestServer(t)
 
@@ -3723,8 +3538,7 @@ func TestHandleAuthRefreshMethodNotAllowed(t *testing.T) {
 
 // TestHandleAuthCSRFMethodNotAllowed tests handleAuthCSRF with wrong method.
 func TestHandleAuthCSRFMethodNotAllowed(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "csrfmethoduser")
-	t.Setenv("STEM_AUTH_PASSWORD", "csrfmethodpass123")
+	SeedAdminForTest(t, "csrfmethoduser", "csrfmethodpass123")
 
 	s := newTestServer(t)
 
@@ -3740,8 +3554,7 @@ func TestHandleAuthCSRFMethodNotAllowed(t *testing.T) {
 
 // TestHandleAuthCSRFNoSession tests handleAuthCSRF without session.
 func TestHandleAuthCSRFNoSession(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "csrfnosessuser")
-	t.Setenv("STEM_AUTH_PASSWORD", "csrfnosesspass123")
+	SeedAdminForTest(t, "csrfnosessuser", "csrfnosesspass123")
 
 	s := newTestServer(t)
 
@@ -3757,8 +3570,7 @@ func TestHandleAuthCSRFNoSession(t *testing.T) {
 
 // TestHandleTestStopMethodNotAllowed tests handleTestStop with wrong method.
 func TestHandleTestStopMethodNotAllowed(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "stopmethoduser")
-	t.Setenv("STEM_AUTH_PASSWORD", "stopmethodpass123")
+	SeedAdminForTest(t, "stopmethoduser", "stopmethodpass123")
 
 	s := newTestServer(t)
 
@@ -3774,8 +3586,7 @@ func TestHandleTestStopMethodNotAllowed(t *testing.T) {
 
 // TestHandleTestResultMethodNotAllowed tests handleTestResult with wrong method.
 func TestHandleTestResultMethodNotAllowed(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "resultmethoduser")
-	t.Setenv("STEM_AUTH_PASSWORD", "resultmethodpass123")
+	SeedAdminForTest(t, "resultmethoduser", "resultmethodpass123")
 
 	s := newTestServer(t)
 
@@ -3791,8 +3602,7 @@ func TestHandleTestResultMethodNotAllowed(t *testing.T) {
 
 // TestHandleTestStartMethodNotAllowed tests handleTestStart with wrong method.
 func TestHandleTestStartMethodNotAllowed(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "startmethoduser")
-	t.Setenv("STEM_AUTH_PASSWORD", "startmethodpass123")
+	SeedAdminForTest(t, "startmethoduser", "startmethodpass123")
 
 	s := newTestServer(t)
 
@@ -3808,8 +3618,7 @@ func TestHandleTestStartMethodNotAllowed(t *testing.T) {
 
 // TestHandleReflectorConfigUpdateSuccess tests successful config updates.
 func TestHandleReflectorConfigUpdateSuccess(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "reflconfsucc")
-	t.Setenv("STEM_AUTH_PASSWORD", "reflconfsucc123")
+	SeedAdminForTest(t, "reflconfsucc", "reflconfsucc123")
 
 	s := newTestServer(t)
 
@@ -3876,8 +3685,7 @@ func TestHandleReflectorConfigUpdateSuccess(t *testing.T) {
 
 // TestBuildReflectorConfigUpdateWithPortFilter tests config with port filter.
 func TestBuildReflectorConfigUpdateWithPortFilter(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "portfilteruser")
-	t.Setenv("STEM_AUTH_PASSWORD", "portfilterpass123")
+	SeedAdminForTest(t, "portfilteruser", "portfilterpass123")
 
 	s := newTestServer(t)
 
@@ -3941,8 +3749,7 @@ func TestReflectorStartConfigCustomProfileOverrides(t *testing.T) {
 
 // TestHandleLicenseAllBranches tests all branches of handleLicense.
 func TestHandleLicenseAllBranches(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "licbranchuser")
-	t.Setenv("STEM_AUTH_PASSWORD", "licbranchpass123")
+	SeedAdminForTest(t, "licbranchuser", "licbranchpass123")
 
 	t.Run("get with manager", func(t *testing.T) {
 		s := newTestServer(t)
@@ -3988,8 +3795,7 @@ func TestHandleLicenseAllBranches(t *testing.T) {
 
 // TestHandleInterfacesAllBranches tests all branches of handleInterfaces.
 func TestHandleInterfacesAllBranches(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "ifacebranchuser")
-	t.Setenv("STEM_AUTH_PASSWORD", "ifacebranchpass123")
+	SeedAdminForTest(t, "ifacebranchuser", "ifacebranchpass123")
 
 	s := newTestServer(t)
 
@@ -4029,8 +3835,7 @@ func TestHandleInterfacesAllBranches(t *testing.T) {
 
 // TestHandleAuthCSRFAllBranches tests all branches of handleAuthCSRF.
 func TestHandleAuthCSRFAllBranches(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "csrfbranchuser")
-	t.Setenv("STEM_AUTH_PASSWORD", "csrfbranchpass123")
+	SeedAdminForTest(t, "csrfbranchuser", "csrfbranchpass123")
 
 	s := newTestServer(t)
 
@@ -4059,8 +3864,7 @@ func TestHandleAuthCSRFAllBranches(t *testing.T) {
 
 // TestHandleRecoveryInstructionsAllBranches tests all branches of handleRecoveryInstructions.
 func TestHandleRecoveryInstructionsAllBranches(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "recinstrbranchuser")
-	t.Setenv("STEM_AUTH_PASSWORD", "recinstrbranchpass123")
+	SeedAdminForTest(t, "recinstrbranchuser", "recinstrbranchpass123")
 
 	s := newTestServer(t)
 

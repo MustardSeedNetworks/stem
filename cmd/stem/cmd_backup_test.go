@@ -27,7 +27,7 @@ func stateDir(t *testing.T) string {
 		"auth/credentials.sealed": `{"username":"admin","passwordHash":"hash"}`,
 		"certs/server.crt":        "CERT",
 		"certs/server.key":        "KEY",
-		".setup-token":            "never archived",
+		"setup/setup-code":        "never archived",
 	} {
 		path := filepath.Join(dir, filepath.FromSlash(name))
 		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {

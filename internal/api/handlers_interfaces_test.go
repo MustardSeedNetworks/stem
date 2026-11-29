@@ -15,8 +15,7 @@ import (
 func setupInterfacesTestServer(t testing.TB) *api.Server {
 	t.Helper()
 	t.Setenv("STEM_DATA_DIR", t.TempDir())
-	t.Setenv("STEM_AUTH_USERNAME", testUsername)
-	t.Setenv("STEM_AUTH_PASSWORD", testPassword)
+	api.SeedAdminForTest(t, testUsername, testPassword)
 
 	s, err := api.NewServer(api.ListenAddr{Port: 8444})
 	if err != nil {
@@ -115,8 +114,7 @@ func TestHandleInterfaces_ResponseStructure(t *testing.T) {
 
 // BenchmarkHandleInterfaces benchmarks the interfaces endpoint.
 func BenchmarkHandleInterfaces(b *testing.B) {
-	b.Setenv("STEM_AUTH_USERNAME", testUsername)
-	b.Setenv("STEM_AUTH_PASSWORD", testPassword)
+	api.SeedAdminForTest(b, testUsername, testPassword)
 
 	s, err := api.NewServer(api.ListenAddr{Port: 8444})
 	if err != nil {

@@ -11,14 +11,17 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/go-webauthn/webauthn/webauthn"
 	"github.com/pquerna/otp/totp"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/password"
+	"github.com/MustardSeedNetworks/foundation/pkg/recovery"
+
 	"github.com/MustardSeedNetworks/stem/internal/auth"
-	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
 	"github.com/MustardSeedNetworks/stem/internal/support"
 )
 
@@ -31,9 +34,32 @@ func adminStateEnv(t *testing.T) string {
 	t.Helper()
 	dataDir := t.TempDir()
 	t.Setenv("STEM_DATA_DIR", dataDir)
-	t.Setenv("STEM_AUTH_USERNAME", "operator")
-	t.Setenv("STEM_AUTH_PASSWORD", adminStatePassword)
+	SeedAdminForTest(t, "operator", adminStatePassword)
 	return dataDir
+}
+
+// openAuthManager is a daemon start without the rest of the daemon: the
+// manager over the credential store in dataDir.
+func openAuthManager(t *testing.T, dataDir string) *auth.Manager {
+	t.Helper()
+	paths, err := auth.PathsFor(dataDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	trust, err := auth.Trust()
+	if err != nil {
+		t.Fatal(err)
+	}
+	store, err := auth.OpenStore(paths, trust)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := newAuthManager(dataDir, paths, store)
+	if err != nil {
+		t.Fatalf("newAuthManager: %v", err)
+	}
+	t.Cleanup(m.Stop)
+	return m
 }
 
 func enrolFactors(t *testing.T, m *auth.Manager) string {
@@ -55,60 +81,48 @@ func enrolFactors(t *testing.T, m *auth.Manager) string {
 	return code
 }
 
-// The environment is a one-time seed: the account it creates is the store's,
-// so the second factors enrolled on it survive a restart, and a changed or
-// removed environment neither reverts nor loses it.
-func TestEnvironmentSeedsTheStoreOnce(t *testing.T) {
+func serveOn(s *Server, method, path, body string) *httptest.ResponseRecorder {
+	w := httptest.NewRecorder()
+	s.ServeHTTP(w, httptest.NewRequest(method, path, strings.NewReader(body)))
+	return w
+}
+
+// countHashes makes the server count the passwords it hashes.
+func countHashes(s *Server) *atomic.Int32 {
+	var n atomic.Int32
+	s.hashPassword = func(plaintext string) (string, error) {
+		n.Add(1)
+		return password.Hash(plaintext)
+	}
+	return &n
+}
+
+// The account and the second factors enrolled on it survive a restart.
+func TestStoredAccountSurvivesARestart(t *testing.T) {
 	dataDir := adminStateEnv(t)
-	first, err := newAuthManager(dataDir)
-	if err != nil {
-		t.Fatalf("newAuthManager: %v", err)
-	}
-	t.Cleanup(first.Stop)
-	code := enrolFactors(t, first)
+	code := enrolFactors(t, openAuthManager(t, dataDir))
 
-	t.Setenv("STEM_AUTH_USERNAME", "")
-	t.Setenv("STEM_AUTH_PASSWORD", "")
-	second, err := newAuthManager(dataDir)
-	if err != nil {
-		t.Fatalf("newAuthManager after a restart: %v", err)
-	}
-	t.Cleanup(second.Stop)
-
-	if _, err = second.Authenticate(context.Background(), "192.0.2.1", "operator", adminStatePassword); err != nil {
-		t.Errorf("seeded password after restart: %v", err)
+	second := openAuthManager(t, dataDir)
+	if _, err := second.Authenticate(context.Background(), "192.0.2.1", "operator", adminStatePassword); err != nil {
+		t.Errorf("password after restart: %v", err)
 	}
 	if !second.TOTPEnabled() || second.VerifyTOTPCode(code) != nil {
-		t.Error("the TOTP secret enrolled on an environment-seeded account was lost on restart")
+		t.Error("the TOTP secret was lost on restart")
 	}
 	if !second.HasWebAuthnCredentials() {
-		t.Error("the passkey enrolled on an environment-seeded account was lost on restart")
+		t.Error("the passkey was lost on restart")
 	}
 }
 
-// An old credentials.json carries no second factor and is not read. On the
-// release before the store it was the authority and the environment only a
-// fallback, so a password set through setup must not be reverted by a stale
-// STEM_AUTH_PASSWORD: the install starts unclaimed whether or not the
-// environment is set, and the file goes once the store holds an account.
+// An old credentials.json carries no second factor and is not read: the
+// install starts unclaimed, and the file goes once setup claims it.
 func TestLegacyCredentialFileIsNotReadAndIsRemovedOnClaim(t *testing.T) {
-	dataDir := adminStateEnv(t)
+	dataDir := t.TempDir()
+	t.Setenv("STEM_DATA_DIR", dataDir)
 	legacy := filepath.Join(dataDir, legacyCredentialFile)
 	hash := "$argon2id$v=19$m=8192,t=1,p=1$YWJjZGVmZ2hpamtsbW5vcA$aGFzaC1zdHViLWZvci10ZXN0aW5nLW9ubHkAAAAAAA"
 	if err := os.WriteFile(legacy, []byte(`{"username":"admin","passwordHash":"`+hash+`"}`), 0o600); err != nil {
 		t.Fatal(err)
-	}
-
-	m, err := newAuthManager(dataDir)
-	if err != nil {
-		t.Fatalf("newAuthManager: %v", err)
-	}
-	t.Cleanup(m.Stop)
-	if m.GetPasswordHash() != "" {
-		t.Fatal("an install with an old credentials.json was claimed from the file or from a stale environment")
-	}
-	if _, statErr := os.Stat(legacy); statErr != nil {
-		t.Fatalf("the old file went before the store held an account: %v", statErr)
 	}
 
 	s, err := NewServer(ListenAddr{Port: 8444})
@@ -116,11 +130,48 @@ func TestLegacyCredentialFileIsNotReadAndIsRemovedOnClaim(t *testing.T) {
 		t.Fatalf("NewServer: %v", err)
 	}
 	t.Cleanup(func() { _ = s.Shutdown() })
-	if err = s.saveCredential(hash, false); err != nil {
-		t.Fatalf("saveCredential: %v", err)
+	if !s.needsInitialSetup() {
+		t.Fatal("an install with an old credentials.json was claimed from the file")
+	}
+	issued, ok := s.setupCodes.Outstanding()
+	if !ok {
+		t.Fatal("an unclaimed daemon issued no setup code")
+	}
+	code, err := os.ReadFile(issued.Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, err := json.Marshal(SetupCompleteRequest{Password: adminStateRecovered, SetupToken: string(code)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w := serveOn(s, http.MethodPost, "/api/v1/setup/complete", string(body)); w.Code != http.StatusOK {
+		t.Fatalf("setup = %d: %s", w.Code, w.Body.String())
 	}
 	if _, statErr := os.Stat(legacy); !os.IsNotExist(statErr) {
 		t.Errorf("the old credentials.json survives once the store holds an account: %v", statErr)
+	}
+}
+
+// A wrong or absent setup code is refused before the password policy and the
+// hash run, so an unauthenticated caller cannot make the daemon hash.
+func TestSetupCodeIsCheckedBeforeTheHash(t *testing.T) {
+	t.Setenv("STEM_DATA_DIR", t.TempDir())
+	s, err := NewServer(ListenAddr{Port: 8444})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = s.Shutdown() })
+	hashes := countHashes(s)
+
+	for _, code := range []string{"", "not-the-code"} {
+		body, _ := json.Marshal(SetupCompleteRequest{Password: adminStateRecovered, SetupToken: code})
+		if w := serveOn(s, http.MethodPost, "/api/v1/setup/complete", string(body)); w.Code != http.StatusForbidden {
+			t.Errorf("code %q: status %d, want 403", code, w.Code)
+		}
+	}
+	if n := hashes.Load(); n != 0 {
+		t.Errorf("a refused setup code ran %d password hashes", n)
 	}
 }
 
@@ -129,31 +180,19 @@ func TestLegacyCredentialFileIsNotReadAndIsRemovedOnClaim(t *testing.T) {
 // restored directory passes the private-directory check.
 func TestBackupAndRestoreCarryTheCredentialStore(t *testing.T) {
 	source := adminStateEnv(t)
-	first, err := newAuthManager(source)
-	if err != nil {
-		t.Fatalf("newAuthManager: %v", err)
-	}
-	t.Cleanup(first.Stop)
-	code := enrolFactors(t, first)
+	code := enrolFactors(t, openAuthManager(t, source))
 
 	var archive bytes.Buffer
-	if err = support.Backup(source, &archive); err != nil {
+	if err := support.Backup(source, &archive); err != nil {
 		t.Fatalf("Backup: %v", err)
 	}
 	target := t.TempDir()
-	if _, err = support.Restore(&archive, target, time.Now()); err != nil {
+	if _, err := support.Restore(&archive, target, time.Now()); err != nil {
 		t.Fatalf("Restore: %v", err)
 	}
 
-	t.Setenv("STEM_DATA_DIR", target)
-	t.Setenv("STEM_AUTH_USERNAME", "")
-	t.Setenv("STEM_AUTH_PASSWORD", "")
-	restored, err := newAuthManager(target)
-	if err != nil {
-		t.Fatalf("newAuthManager over a restored directory: %v", err)
-	}
-	t.Cleanup(restored.Stop)
-	if _, err = restored.Authenticate(context.Background(), "192.0.2.1", "operator", adminStatePassword); err != nil {
+	restored := openAuthManager(t, target)
+	if _, err := restored.Authenticate(context.Background(), "192.0.2.1", "operator", adminStatePassword); err != nil {
 		t.Errorf("password login after restore: %v", err)
 	}
 	if restored.VerifyTOTPCode(code) != nil || !restored.HasWebAuthnCredentials() {
@@ -161,9 +200,36 @@ func TestBackupAndRestoreCarryTheCredentialStore(t *testing.T) {
 	}
 }
 
+// openRecoveryWindow does what the operator does on the host: create the
+// trigger, load the login page, read the token.
+func openRecoveryWindow(t *testing.T, s *Server) string {
+	t.Helper()
+	if err := os.WriteFile(s.recovery.TriggerPath(), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if w := serveOn(s, http.MethodGet, "/api/v1/recovery/status", ""); w.Code != http.StatusOK {
+		t.Fatalf("recovery status = %d: %s", w.Code, w.Body.String())
+	}
+	token, err := os.ReadFile(filepath.Join(filepath.Dir(s.recovery.TriggerPath()), recovery.TokenName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return strings.TrimSpace(string(token))
+}
+
+func recoveryBody(t *testing.T, token, plaintext string) string {
+	t.Helper()
+	body, err := json.Marshal(RecoveryCompleteRequest{Token: token, Password: plaintext})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(body)
+}
+
 // Recovery is the owner's decision of 2026-11-28: the new password and the
-// loss of both second factors land together, and stay lost after a restart.
-func TestRecoveryClearsSecondFactorsAcrossARestart(t *testing.T) {
+// loss of both second factors land together and stay lost after a restart,
+// and every session issued before it ends.
+func TestRecoveryClearsSecondFactorsAndSessions(t *testing.T) {
 	dataDir := adminStateEnv(t)
 	s, err := NewServer(ListenAddr{Port: 8444})
 	if err != nil {
@@ -171,43 +237,29 @@ func TestRecoveryClearsSecondFactorsAcrossARestart(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = s.Shutdown() })
 	enrolFactors(t, s.authManager)
+	before, err := s.authManager.GenerateRefreshToken("operator")
+	if err != nil {
+		t.Fatal(err)
+	}
 
-	if err = os.WriteFile(filepath.Join(dataDir, ".recovery"), nil, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	serve := func(method, path, body string) *httptest.ResponseRecorder {
-		w := httptest.NewRecorder()
-		s.ServeHTTP(w, httptest.NewRequest(method, path, strings.NewReader(body)))
-		return w
-	}
-	if w := serve(http.MethodGet, "/api/v1/recovery/status", ""); w.Code != http.StatusOK {
-		t.Fatalf("recovery status = %d: %s", w.Code, w.Body.String())
-	}
-	token, err := os.ReadFile(filepath.Join(dataDir, ".recovery-token"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	body, err := json.Marshal(
-		RecoveryCompleteRequest{Token: strings.TrimSpace(string(token)), Password: adminStateRecovered},
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if w := serve(http.MethodPost, "/api/v1/recovery/complete", string(body)); w.Code != http.StatusOK {
+	token := openRecoveryWindow(t, s)
+	if w := serveOn(
+		s,
+		http.MethodPost,
+		"/api/v1/recovery/complete",
+		recoveryBody(t, token, adminStateRecovered),
+	); w.Code != http.StatusOK {
 		t.Fatalf("recovery complete = %d: %s", w.Code, w.Body.String())
 	}
 	if s.authManager.TOTPEnabled() || s.authManager.HasWebAuthnCredentials() {
 		t.Error("second factors survive recovery in the running daemon")
 	}
+	if _, err = s.authManager.ValidateRefreshToken(context.Background(), before); err == nil {
+		t.Error("a refresh token issued before recovery still works")
+	}
 	_ = s.Shutdown()
 
-	t.Setenv("STEM_AUTH_USERNAME", "")
-	t.Setenv("STEM_AUTH_PASSWORD", "")
-	restarted, err := newAuthManager(dataDir)
-	if err != nil {
-		t.Fatalf("newAuthManager after recovery: %v", err)
-	}
-	t.Cleanup(restarted.Stop)
+	restarted := openAuthManager(t, dataDir)
 	if restarted.TOTPEnabled() || restarted.HasWebAuthnCredentials() {
 		t.Error("second factors came back after a restart")
 	}
@@ -216,45 +268,52 @@ func TestRecoveryClearsSecondFactorsAcrossARestart(t *testing.T) {
 	}
 }
 
-// TestClaimRepublishesTheCLICredential: the CLI credential an unclaimed daemon
-// publishes carries the unclaimed epoch, which setup moves on. Setup must
-// publish a fresh one, or `stem test` and `stem reflect` are refused until the
-// next refresh.
-func TestClaimRepublishesTheCLICredential(t *testing.T) {
-	dataDir := t.TempDir()
-	t.Setenv("STEM_DATA_DIR", dataDir)
-	t.Setenv("STEM_AUTH_USERNAME", "")
-	t.Setenv("STEM_AUTH_PASSWORD", "")
+// What a recovery request costs and burns: no hash without an open window, a
+// rejected password leaves the token usable, and a wrong token is refused.
+func TestRecoveryRefusals(t *testing.T) {
+	adminStateEnv(t)
 	s, err := NewServer(ListenAddr{Port: 8444})
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = s.Shutdown() })
-	if err = s.publishConnection("https://127.0.0.1:8444"); err != nil {
-		t.Fatal(err)
+	hashes := countHashes(s)
+
+	if w := serveOn(
+		s,
+		http.MethodPost,
+		"/api/v1/recovery/complete",
+		recoveryBody(t, "guess", adminStateRecovered),
+	); w.Code != http.StatusUnauthorized {
+		t.Errorf("no recovery window: status %d, want 401", w.Code)
+	}
+	if n := hashes.Load(); n != 0 {
+		t.Errorf("a request with no recovery window open ran %d hashes", n)
 	}
 
-	code, err := os.ReadFile(s.setupTokenManager.FilePath())
-	if err != nil {
-		t.Fatal(err)
+	token := openRecoveryWindow(t, s)
+	if w := serveOn(
+		s,
+		http.MethodPost,
+		"/api/v1/recovery/complete",
+		recoveryBody(t, token, "short"),
+	); w.Code != http.StatusBadRequest {
+		t.Errorf("weak password: status %d, want 400", w.Code)
 	}
-	body, err := json.Marshal(SetupCompleteRequest{
-		Password: adminStateRecovered, SetupToken: strings.TrimSpace(string(code)),
-	})
-	if err != nil {
-		t.Fatal(err)
+	if w := serveOn(
+		s,
+		http.MethodPost,
+		"/api/v1/recovery/complete",
+		recoveryBody(t, "wrong-token", adminStateRecovered),
+	); w.Code != http.StatusUnauthorized {
+		t.Errorf("wrong token: status %d, want 401", w.Code)
 	}
-	w := httptest.NewRecorder()
-	s.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/api/v1/setup/complete", strings.NewReader(string(body))))
-	if w.Code != http.StatusOK {
-		t.Fatalf("setup = %d: %s", w.Code, w.Body.String())
-	}
-
-	descriptor, err := daemonconn.Read(dataDir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err = s.authManager.ValidateToken(context.Background(), descriptor.Token); err != nil {
-		t.Errorf("the published CLI credential is refused after setup: %v", err)
+	if w := serveOn(
+		s,
+		http.MethodPost,
+		"/api/v1/recovery/complete",
+		recoveryBody(t, token, adminStateRecovered),
+	); w.Code != http.StatusOK {
+		t.Errorf("the token did not survive a rejected password and a wrong guess: %d %s", w.Code, w.Body.String())
 	}
 }

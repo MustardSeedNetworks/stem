@@ -91,17 +91,20 @@ describe('recovery instructions', () => {
     fetchMock.mockImplementationOnce(() =>
       Promise.resolve(
         jsonResponse({
-          triggerFile: '/var/lib/stem/.recovery',
-          tokenFile: '/var/lib/stem/.recovery-token',
+          triggerFile: '/var/lib/stem/recovery/recover',
+          tokenFile: '/var/lib/stem/recovery/recovery-token',
           expiryTime: '15m',
-          steps: ['touch /var/lib/stem/.recovery', 'read /var/lib/stem/.recovery-token'],
+          steps: [
+            'touch /var/lib/stem/recovery/recover',
+            'read /var/lib/stem/recovery/recovery-token',
+          ],
         }),
       ),
     );
 
     renderForm();
 
-    expect(await screen.findByText('touch /var/lib/stem/.recovery')).toBeInTheDocument();
+    expect(await screen.findByText('touch /var/lib/stem/recovery/recover')).toBeInTheDocument();
   });
 
   it('survives a 200 whose body is not the expected shape', async () => {
@@ -121,12 +124,12 @@ describe('recovery instructions', () => {
     // them is displayed here, so a change to one of them must not take the
     // instructions away from a locked-out operator.
     fetchMock.mockImplementationOnce(() =>
-      Promise.resolve(jsonResponse({ steps: ['touch /var/lib/stem/.recovery'] })),
+      Promise.resolve(jsonResponse({ steps: ['touch /var/lib/stem/recovery/recover'] })),
     );
 
     renderForm();
 
-    expect(await screen.findByText('touch /var/lib/stem/.recovery')).toBeInTheDocument();
+    expect(await screen.findByText('touch /var/lib/stem/recovery/recover')).toBeInTheDocument();
   });
 
   it('renders the form anyway when instructions cannot be fetched', async () => {

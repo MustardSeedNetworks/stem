@@ -29,14 +29,17 @@ repo_dir=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 run_dir=$(mktemp -d "${TMPDIR:-/tmp}/stem-e2e.XXXXXX")
 server_log=${E2E_SERVER_LOG:-$run_dir/server.log}
 server_pid=
+firstrun_pid=
 exit_status=0
 
 cleanup() {
   exit_status=$?
-  if [ -n "$server_pid" ] && kill -0 "$server_pid" 2>/dev/null; then
-    kill "$server_pid" 2>/dev/null || true
-    wait "$server_pid" 2>/dev/null || true
-  fi
+  for pid in $server_pid $firstrun_pid; do
+    if kill -0 "$pid" 2>/dev/null; then
+      kill "$pid" 2>/dev/null || true
+      wait "$pid" 2>/dev/null || true
+    fi
+  done
   if [ "$exit_status" -ne 0 ] && [ -f "$server_log" ]; then
     printf '\nStem E2E server log:\n' >&2
     tail -200 "$server_log" >&2
@@ -61,9 +64,19 @@ if [ ! -x ./bin/stem ]; then
   exit 1
 fi
 
-port=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1]); s.close()')
+free_port() {
+  python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1]); s.close()'
+}
+port=$(free_port)
 "$repo_dir/scripts/e2e-daemon.sh" "$run_dir" "$port" >"$server_log" 2>&1 &
 server_pid=$!
+
+# e2e/first-run-setup.spec.ts claims a daemon of its own through the wizard.
+# --port is exact, so it fails rather than walking into the suite daemon's range.
+firstrun_dir="$run_dir/firstrun"
+firstrun_port=$(free_port)
+"$repo_dir/scripts/e2e-daemon.sh" "$firstrun_dir" "$firstrun_port" unclaimed >"$run_dir/firstrun.log" 2>&1 &
+firstrun_pid=$!
 
 base_url=
 attempt=0
@@ -104,7 +117,23 @@ if [ "$plain_reply" != "308 $base_url/__version" ]; then
   exit 1
 fi
 
+attempt=0
+until curl -skf "https://127.0.0.1:$firstrun_port/__version" >/dev/null 2>&1; do
+  if ! kill -0 "$firstrun_pid" 2>/dev/null || [ "$attempt" -ge 120 ]; then
+    printf '%s\n' 'The first-run daemon did not become ready' >&2
+    tail -50 "$run_dir/firstrun.log" >&2
+    exit 1
+  fi
+  attempt=$((attempt + 1))
+  sleep 0.25
+done
+
+E2E_ADMIN_PASSWORD=$(cat "$run_dir/admin-password")
+export E2E_ADMIN_PASSWORD
+
 cd "$repo_dir/ui"
+E2E_FIRSTRUN_URL="https://localhost:$firstrun_port" \
+E2E_FIRSTRUN_DATA_DIR="$firstrun_dir" \
 E2E_BASE_URL="$base_url" \
 PLAYWRIGHT_IGNORE_HTTPS_ERRORS=true \
   node --disable-warning=DEP0205 ./node_modules/playwright/cli.js test "$@"

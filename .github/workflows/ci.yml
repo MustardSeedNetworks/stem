@@ -1762,8 +1762,6 @@ jobs:
         # Same overrides as the previous inline step. Raised, not disabled:
         # the override cannot go below the compiled-in default, so the
         # middleware stays wired. One daemon per shard, one runner IP.
-        export STEM_AUTH_USERNAME=admin
-        export STEM_AUTH_PASSWORD=admin
         export STEM_API_RATE_LIMIT=5000
         export STEM_AUTH_RATE_LIMIT=200
         # foundation 0.15 resolves a relative certs dir and checks every
@@ -1777,11 +1775,21 @@ jobs:
         # working directory.
         STEM_DATA_DIR=$(mktemp -d /tmp/stem-data.XXXXXX)
         export STEM_DATA_DIR
+        # Claimed headless with a password generated for the run; test-command
+        # is a separate step, so it reads the password back from the file.
+        (umask 077 && head -c 18 /dev/urandom | base64 > /tmp/stem-e2e-admin-password)
+        ./bin/stem setup --password-stdin < /tmp/stem-e2e-admin-password
         nohup ./bin/stem web -p 8444 > server.log 2>&1 &
+        # A second daemon, left unclaimed, for e2e/first-run-setup.spec.ts.
+        # Its directory is fixed because test-command runs as a separate step.
+        mkdir -m 0700 /tmp/stem-firstrun
+        STEM_DATA_DIR=/tmp/stem-firstrun STEM_TLS_CERTS_DIR=/tmp/stem-firstrun/certs \
+          nohup ./bin/stem web -p 8454 > firstrun.log 2>&1 &
         echo "Waiting for server to start..."
         i=1
         while [ "$i" -le 30 ]; do
-          if curl -skf https://localhost:8444/health/ready 2>/dev/null; then
+          if curl -skf https://localhost:8444/health/ready 2>/dev/null &&
+            curl -skf https://localhost:8454/__version 2>/dev/null; then
             echo "Server ready after $i attempts"
             exit 0
           fi
@@ -1794,10 +1802,10 @@ jobs:
           i=$((i + 1))
         done
         echo "Server failed to start after 30 attempts"
-        cat server.log
+        cat server.log firstrun.log
         exit 1
-      test-command: cd ui && E2E_BASE_URL=https://localhost:8444 PLAYWRIGHT_IGNORE_HTTPS_ERRORS=true npx playwright test --project="$BROWSER" --grep-invert @smoke --shard="$SHARD/$SHARD_COUNT"
-      smoke-command: cd ui && E2E_BASE_URL=https://localhost:8444 PLAYWRIGHT_IGNORE_HTTPS_ERRORS=true npx playwright test --grep @smoke
+      test-command: cd ui && E2E_ADMIN_PASSWORD="$(cat /tmp/stem-e2e-admin-password)" E2E_FIRSTRUN_URL=https://localhost:8454 E2E_FIRSTRUN_DATA_DIR=/tmp/stem-firstrun E2E_BASE_URL=https://localhost:8444 PLAYWRIGHT_IGNORE_HTTPS_ERRORS=true npx playwright test --project="$BROWSER" --grep-invert @smoke --shard="$SHARD/$SHARD_COUNT"
+      smoke-command: cd ui && E2E_ADMIN_PASSWORD="$(cat /tmp/stem-e2e-admin-password)" E2E_BASE_URL=https://localhost:8444 PLAYWRIGHT_IGNORE_HTTPS_ERRORS=true npx playwright test --grep @smoke
 
 
   # Phone width (owner 2026-09-15: everything works at 390x844). The fleet's one
@@ -1819,7 +1827,7 @@ jobs:
       base-url: https://localhost:8444
       prepare-command: ./scripts/build-backend-e2e.sh
       start-command: ./scripts/e2e-daemon.sh "$RUNNER_TEMP/stem-phone-width" 8444
-      setup-command: node ui/e2e/phone-width-sign-in.ts
+      setup-command: E2E_ADMIN_PASSWORD="$(cat "$RUNNER_TEMP/stem-phone-width/admin-password")" node ui/e2e/phone-width-sign-in.ts
       storage-state: phone-width-state.json
       routes: '["/reflector", "/tests/benchmark", "/tests/servicetest", "/tests/trafficgen", "/tests/measure", "/tests/certify", "/history", "/account/security"]'
       rail-testid: desktop-sidebar

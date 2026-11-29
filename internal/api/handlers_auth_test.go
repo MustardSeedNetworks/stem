@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/MustardSeedNetworks/stem/internal/api"
+	"github.com/MustardSeedNetworks/stem/internal/auth"
 )
 
 // Auth test constants.
@@ -23,8 +24,7 @@ const (
 func setupAuthTestServer(t testing.TB) *api.Server {
 	t.Helper()
 	t.Setenv("STEM_DATA_DIR", t.TempDir())
-	t.Setenv("STEM_AUTH_USERNAME", authTestUsername)
-	t.Setenv("STEM_AUTH_PASSWORD", authTestPassword)
+	api.SeedAdminForTest(t, authTestUsername, authTestPassword)
 
 	s, err := api.NewServer(api.ListenAddr{Port: 8444})
 	if err != nil {
@@ -589,8 +589,7 @@ func TestAuthRoutesRegistered(t *testing.T) {
 
 // BenchmarkHandleAuthCSRF benchmarks the CSRF token endpoint.
 func BenchmarkHandleAuthCSRF(b *testing.B) {
-	b.Setenv("STEM_AUTH_USERNAME", "benchuser")
-	b.Setenv("STEM_AUTH_PASSWORD", "benchpass123")
+	api.SeedAdminForTest(b, "benchuser", "benchpass123")
 
 	s, err := api.NewServer(api.ListenAddr{Port: 8444})
 	if err != nil {
@@ -615,5 +614,39 @@ func BenchmarkHandleAuthCSRF(b *testing.B) {
 		req.Header.Set("Authorization", "Bearer "+token)
 		w := httptest.NewRecorder()
 		s.ServeHTTP(w, req)
+	}
+}
+
+// TestLogoutRevokesTheRefreshToken: signing out must end the session even
+// when the access token has already expired and only the refresh cookie is
+// left. Afterwards that refresh token mints nothing.
+func TestLogoutRevokesTheRefreshToken(t *testing.T) {
+	s := setupAuthTestServer(t)
+	_, refresh := getAuthToken(t, s)
+	refreshCookie := &http.Cookie{Name: auth.CookieNameRefresh, Value: refresh}
+
+	logout := httptest.NewRequest(http.MethodPost, "/api/v1/auth/logout", nil)
+	logout.AddCookie(refreshCookie)
+	lw := httptest.NewRecorder()
+	s.ServeHTTP(lw, logout)
+	if lw.Code != http.StatusOK {
+		t.Fatalf("logout with only a refresh cookie = %d: %s", lw.Code, lw.Body.String())
+	}
+	cleared := map[string]bool{}
+	for _, c := range lw.Result().Cookies() {
+		if c.MaxAge < 0 {
+			cleared[c.Name] = true
+		}
+	}
+	if !cleared[auth.CookieNameAccess] || !cleared[auth.CookieNameRefresh] {
+		t.Errorf("logout did not expire both cookies: %v", cleared)
+	}
+
+	again := httptest.NewRequest(http.MethodPost, "/api/v1/auth/refresh", nil)
+	again.AddCookie(refreshCookie)
+	rw := httptest.NewRecorder()
+	s.ServeHTTP(rw, again)
+	if rw.Code != http.StatusUnauthorized {
+		t.Errorf("refresh after logout = %d, want 401: the refresh token outlived the sign-out", rw.Code)
 	}
 }

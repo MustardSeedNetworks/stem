@@ -15,8 +15,7 @@ import (
 func setupModulesTestServer(t testing.TB) *api.Server {
 	t.Helper()
 	t.Setenv("STEM_DATA_DIR", t.TempDir())
-	t.Setenv("STEM_AUTH_USERNAME", "modulestest")
-	t.Setenv("STEM_AUTH_PASSWORD", "modulespass123")
+	api.SeedAdminForTest(t, "modulestest", "modulespass123")
 
 	s, err := api.NewServer(api.ListenAddr{Port: 8444})
 	if err != nil {
@@ -274,8 +273,7 @@ func TestHandleModulesNoAuth(t *testing.T) {
 
 // BenchmarkHandleModules benchmarks the modules list endpoint.
 func BenchmarkHandleModules(b *testing.B) {
-	b.Setenv("STEM_AUTH_USERNAME", "benchuser")
-	b.Setenv("STEM_AUTH_PASSWORD", "benchpass123")
+	api.SeedAdminForTest(b, "benchuser", "benchpass123")
 
 	s, err := api.NewServer(api.ListenAddr{Port: 8444})
 	if err != nil {
@@ -292,8 +290,7 @@ func BenchmarkHandleModules(b *testing.B) {
 
 // BenchmarkHandleModuleByName benchmarks the module by name endpoint.
 func BenchmarkHandleModuleByName(b *testing.B) {
-	b.Setenv("STEM_AUTH_USERNAME", "benchuser")
-	b.Setenv("STEM_AUTH_PASSWORD", "benchpass123")
+	api.SeedAdminForTest(b, "benchuser", "benchpass123")
 
 	s, err := api.NewServer(api.ListenAddr{Port: 8444})
 	if err != nil {

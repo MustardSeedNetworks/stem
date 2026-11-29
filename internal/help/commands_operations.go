@@ -278,3 +278,65 @@ Restored files take the data directory's owner and are readable by it alone.`,
 		SeeAlso: []string{"backup"},
 	}
 }
+
+// SetupCommand documents the setup subcommand.
+func SetupCommand() CommandHelp {
+	return CommandHelp{
+		Name:    "setup",
+		Summary: "Create the administrator account without the browser",
+		Description: `The setup command creates the administrator account for a headless or
+scripted install. --generate-password prints a random password once;
+--password-stdin reads the first line of standard input. The password must pass
+the same policy as the setup page. The data directory is STEM_DATA_DIR, else the
+packaged location.
+
+Stop the service first: the command refuses while the daemon holds the data
+directory. Run it as root or as the service account. A daemon that is already
+set up is refused; reset a forgotten password with recovery from the sign-in
+page. Without this command, an unclaimed daemon is set up in the browser with
+the one-time code it writes to <data directory>/setup/setup-code.`,
+		Usage: "stem setup [--username NAME] (--generate-password | --password-stdin)",
+		Flags: []FlagHelp{
+			{
+				Short:      "",
+				Long:       "--generate-password",
+				Type:       TypeBoolean,
+				Default:    "false",
+				Required:   false,
+				TechDesc:   "Generate a random 24-character password and print it once",
+				LaymanDesc: "Make up a strong password and show it once",
+			},
+			{
+				Short:      "",
+				Long:       "--password-stdin",
+				Type:       TypeBoolean,
+				Default:    "false",
+				Required:   false,
+				TechDesc:   "Read the password from the first line of standard input",
+				LaymanDesc: "Use the password piped in, for scripts",
+			},
+			{
+				Short:      "",
+				Long:       "--username",
+				Type:       TypeString,
+				Default:    "admin",
+				Required:   false,
+				TechDesc:   "Administrator username",
+				LaymanDesc: "The name to sign in with",
+			},
+		},
+		Examples: []Example{
+			{
+				Desc:    "Set up a packaged install and print a generated password",
+				Command: "sudo systemctl stop stem && sudo stem setup --generate-password && sudo systemctl start stem",
+				Output:  "Administrator \"admin\" created. Password (shown once, store it now):",
+			},
+			{
+				Desc:    "Set up from a password file a provisioning tool wrote",
+				Command: "sudo stem setup --password-stdin < /root/stem-admin-password",
+				Output:  "Administrator \"admin\" created.",
+			},
+		},
+		SeeAlso: []string{"web", "backup"},
+	}
+}

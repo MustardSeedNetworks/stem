@@ -47,7 +47,10 @@ func validatePasswordOrReject(
 	if err == nil {
 		return true
 	}
-	reason, msg := passwordRejection(err)
+	reason, msg, rejected := passwordRejection(err)
+	if !rejected {
+		reason, msg = "policy_failed", "The password could not be checked."
+	}
 	logging.AuditPasswordChange(r.Context(), r, username,
 		logging.PasswordChangeRejected, reason, prevAlgorithm, msg)
 	http.Error(w, msg, http.StatusBadRequest)
@@ -55,17 +58,20 @@ func validatePasswordOrReject(
 }
 
 // passwordRejection is the audit reason and the operator message for a
-// password the policy refused.
-func passwordRejection(err error) (string, string) {
+// password the policy refused; rejected is false for any other error.
+func passwordRejection(err error) (string, string, bool) {
+	if _, ok := errors.AsType[*passwordpolicy.Rejection](err); !ok {
+		return "", "", false
+	}
 	switch {
 	case errors.Is(err, passwordpolicy.ErrTooShort):
-		return "too_short", fmt.Sprintf("Password must be at least %d characters.", passwordpolicy.MinLength)
+		return "too_short", fmt.Sprintf("Password must be at least %d characters.", passwordpolicy.MinLength), true
 	case errors.Is(err, passwordpolicy.ErrTooLong):
-		return "too_long", fmt.Sprintf("Password must be at most %d bytes.", fdnpassword.MaxBytes)
+		return "too_long", fmt.Sprintf("Password must be at most %d bytes.", fdnpassword.MaxBytes), true
 	case errors.Is(err, passwordpolicy.ErrBreached):
-		return "breached", "This password has appeared in known data breaches. Choose a different password."
+		return "breached", "This password has appeared in known data breaches. Choose a different password.", true
 	default:
 		return "weak_score", "This password is too easy to guess. Use a longer passphrase of several " +
-			"unrelated words, and avoid the username and the product name."
+			"unrelated words, and avoid the username and the product name.", true
 	}
 }

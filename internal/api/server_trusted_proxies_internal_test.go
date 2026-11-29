@@ -23,8 +23,7 @@ import (
 func trustedProxyEnv(t *testing.T, list string) {
 	t.Helper()
 	t.Setenv("STEM_DATA_DIR", t.TempDir())
-	t.Setenv("STEM_AUTH_USERNAME", "proxytest")
-	t.Setenv("STEM_AUTH_PASSWORD", "proxypass123")
+	SeedAdminForTest(t, "proxytest", "proxypass123")
 	t.Setenv(logging.TrustedProxiesEnv, list)
 }
 

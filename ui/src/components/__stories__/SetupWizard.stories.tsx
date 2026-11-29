@@ -64,7 +64,7 @@ export const CustomPasswordMode: Story = {
       return true;
     },
     username: 'admin',
-    setupTokenFile: '/var/lib/stem/.setup-token',
+    setupTokenFile: '/var/lib/stem/setup/setup-code',
   },
 };
 
@@ -81,7 +81,7 @@ export const WithSuggestedPassword: Story = {
     },
     username: 'admin',
     suggestedPassword: 'Xk9mP#2vL@q7Tn4w',
-    setupTokenFile: '/var/lib/stem/.setup-token',
+    setupTokenFile: '/var/lib/stem/setup/setup-code',
   },
 };
 
@@ -99,7 +99,7 @@ export const SubmittingSetup: Story = {
       });
     },
     username: 'admin',
-    setupTokenFile: '/var/lib/stem/.setup-token',
+    setupTokenFile: '/var/lib/stem/setup/setup-code',
   },
   parameters: {
     docs: {
@@ -119,7 +119,7 @@ export const NetworkError: Story = {
     onComplete: noop,
     onLogin: (): Promise<never> => Promise.reject(new Error('Network error')),
     username: 'admin',
-    setupTokenFile: '/var/lib/stem/.setup-token',
+    setupTokenFile: '/var/lib/stem/setup/setup-code',
   },
   parameters: {
     docs: {
@@ -139,7 +139,7 @@ export const SetupCompleteLoginFailed: Story = {
     onComplete: noop,
     onLogin: async () => false,
     username: 'admin',
-    setupTokenFile: '/var/lib/stem/.setup-token',
+    setupTokenFile: '/var/lib/stem/setup/setup-code',
   },
   parameters: {
     docs: {
@@ -160,7 +160,7 @@ export const MobileViewport: Story = {
     onLogin: async () => true,
     username: 'admin',
     suggestedPassword: 'Xk9mP#2vL@q7Tn4w',
-    setupTokenFile: '/var/lib/stem/.setup-token',
+    setupTokenFile: '/var/lib/stem/setup/setup-code',
   },
   parameters: {
     viewport: {
@@ -179,7 +179,7 @@ export const TabletViewport: Story = {
     onLogin: async () => true,
     username: 'admin',
     suggestedPassword: 'Xk9mP#2vL@q7Tn4w',
-    setupTokenFile: '/var/lib/stem/.setup-token',
+    setupTokenFile: '/var/lib/stem/setup/setup-code',
   },
   parameters: {
     viewport: {
@@ -235,7 +235,7 @@ export const InteractiveSetupFlow: Story = {
         }}
         username="admin"
         suggestedPassword="Xk9mP#2vL@q7Tn4w"
-        setupTokenFile="/var/lib/stem/.setup-token"
+        setupTokenFile="/var/lib/stem/setup/setup-code"
       />
     );
   },

@@ -118,6 +118,17 @@ func (m *Manager) ReplaceCredential(passwordHash string, recovery bool) error {
 	return nil
 }
 
+// Claim stores the administrator account on an unclaimed daemon: the write
+// behind first-run setup. A claimed daemon is refused with ErrAlreadyClaimed,
+// so of two racing setups only one wins. The failed-login count is cleared.
+func (m *Manager) Claim(username, passwordHash string) error {
+	if err := m.commit(claimChange(username, passwordHash)); err != nil {
+		return err
+	}
+	m.guard.Reset()
+	return nil
+}
+
 // recordPasskey adds a credential or replaces the one with the same ID: a
 // sign-in returns the record with its updated counter and flags.
 func (m *Manager) recordPasskey(credential webauthn.Credential) error {

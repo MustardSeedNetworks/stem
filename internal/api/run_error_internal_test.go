@@ -94,8 +94,7 @@ func TestClassifyRunCauseNeverEchoesItsInput(t *testing.T) {
 // respondTestExecutionError is the synchronous failure site — the one a
 // reflector start reaches, which is the surface the UI headline belongs to.
 func TestRespondTestExecutionErrorRecordsTheCause(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "causeuser")
-	t.Setenv("STEM_AUTH_PASSWORD", "causepass123456")
+	SeedAdminForTest(t, "causeuser", "causepass123456")
 	s := newTestServer(t)
 	s.respondTestExecutionError(
 		httptest.NewRecorder(),
@@ -140,8 +139,7 @@ func TestAutostartReflectorRecordsTheCause(t *testing.T) {
 // bookkeeping that WAS covered lived in the module-executor path deleted
 // in #1332, which no production caller reached.
 func TestPlanStepFailureRecordsTheCause(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "runmodcauseuser")
-	t.Setenv("STEM_AUTH_PASSWORD", "runmodcausepass123")
+	SeedAdminForTest(t, "runmodcauseuser", "runmodcausepass123")
 	s := newTestServer(t)
 
 	plan, err := newRunPlan("", TestStartRequest{

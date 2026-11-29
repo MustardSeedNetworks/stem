@@ -15,8 +15,7 @@ import (
 // via /__capabilities and records each route's policy correctly — the registry
 // is the single source of truth for route policy (#398 regression class).
 func TestRoutePolicyManifest(t *testing.T) {
-	t.Setenv("STEM_AUTH_USERNAME", "manifesttest")
-	t.Setenv("STEM_AUTH_PASSWORD", "manifestpass123")
+	api.SeedAdminForTest(t, "manifesttest", "manifestpass123")
 
 	s, err := api.NewServer(api.ListenAddr{Port: 8444})
 	if err != nil {

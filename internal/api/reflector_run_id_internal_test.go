@@ -9,8 +9,7 @@ import (
 func newRunIDStatsServer(t *testing.T) *Server {
 	t.Helper()
 	t.Setenv("STEM_DATA_DIR", t.TempDir())
-	t.Setenv("STEM_AUTH_USERNAME", "runidstats")
-	t.Setenv("STEM_AUTH_PASSWORD", "runidstats123")
+	SeedAdminForTest(t, "runidstats", "runidstats123")
 	s, err := NewServer(ListenAddr{Port: 8444})
 	if err != nil {
 		t.Fatalf("NewServer: %v", err)

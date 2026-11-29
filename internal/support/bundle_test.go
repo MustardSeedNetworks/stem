@@ -48,12 +48,12 @@ func bundleDataDir(t *testing.T) string {
 			"certs",
 			"server.crt",
 		) + `"}`,
-		".config/stem/.license": s["licence file"] + "\n",
-		".setup-token":          s["first-run token"],
-		".recovery-token":       s["recovery token"],
-		"certs/server.crt":      "-----BEGIN CERTIFICATE-----\nPUBLIC\n-----END CERTIFICATE-----\n",
-		"certs/server.key":      "-----BEGIN PRIVATE KEY-----\n" + s["private key"] + "\n-----END PRIVATE KEY-----\n",
-		"stem.db":               "a file that is not on the allow-list",
+		".config/stem/.license":   s["licence file"] + "\n",
+		"setup/setup-code":        s["first-run token"],
+		"recovery/recovery-token": s["recovery token"],
+		"certs/server.crt":        "-----BEGIN CERTIFICATE-----\nPUBLIC\n-----END CERTIFICATE-----\n",
+		"certs/server.key":        "-----BEGIN PRIVATE KEY-----\n" + s["private key"] + "\n-----END PRIVATE KEY-----\n",
+		"stem.db":                 "a file that is not on the allow-list",
 	})
 	return dir
 }
@@ -176,7 +176,7 @@ func TestBundleManifestInventoriesWithoutReading(t *testing.T) {
 	for _, entry := range summary.StateFiles {
 		inventoried = append(inventoried, entry.Name)
 	}
-	if !strings.Contains(strings.Join(inventoried, ","), ".setup-token") {
+	if !strings.Contains(strings.Join(inventoried, ","), "setup/setup-code") {
 		t.Errorf("the inventory does not list the first-run token by name: %v", inventoried)
 	}
 	if summary.Version["version"] == "" {

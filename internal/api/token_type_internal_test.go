@@ -13,8 +13,7 @@ import (
 // request. This pins the edge, since that is what an attacker reaches.
 func TestRequireAuthRejectsARefreshToken(t *testing.T) {
 	t.Setenv("STEM_DATA_DIR", t.TempDir())
-	t.Setenv("STEM_AUTH_USERNAME", "tokentypetest")
-	t.Setenv("STEM_AUTH_PASSWORD", "tokentypepass123")
+	SeedAdminForTest(t, "tokentypetest", "tokentypepass123")
 	s, err := NewServer(ListenAddr{Port: 8444})
 	if err != nil {
 		t.Fatalf("NewServer: %v", err)

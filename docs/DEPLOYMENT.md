@@ -109,27 +109,51 @@ sudo cp bin/stem /usr/local/bin/
 
 ### First-Run Setup
 
-A fresh install needs no credentials. The service starts unclaimed and writes
-a one-time setup token to `.setup-token` in its data directory (mode 0600,
+A fresh install has no credentials, and nothing sets them from the
+environment. The service starts unclaimed and writes a one-time setup code to
+`setup/setup-code` in its data directory (mode 0600 in a 0700 directory,
 readable only by the service user); the startup log names the file. Open
-`https://<host>:8444`: the setup page asks for that token, then for the
-password of the administrator account `admin`. Read the token on the host, for
-example `sudo cat /var/lib/stem/.setup-token`. Until setup completes every
-login is refused. The account is kept in an encrypted credential store, the
-`auth/` directory of the data directory (`credentials.sealed` and the key that
-opens it, `credential.key`, both mode 0600 on Linux and macOS): the Argon2id
-password hash, and any TOTP secret and passkeys enrolled later, so they survive
-restarts and upgrades. The token file is deleted. A restart before setup
-completes issues a new token. A password reset through password recovery is
-stored the same way, and it also removes the TOTP secret and every passkey: the
-operator signs in with the new password and enrols them again.
+`https://<host>:8444`: the setup page asks for that code, then for the password
+of the administrator account `admin`. Read the code on the host, for example
+`sudo cat /var/lib/stem/setup/setup-code`. A code works once and for 15
+minutes; reloading the setup page after that writes a new one. Until setup
+completes every login is refused. The account is kept in an encrypted
+credential store, the `auth/` directory of the data directory
+(`credentials.sealed` and the key that opens it, `credential.key`, both mode
+0600 on Linux and macOS): the Argon2id password hash, and any TOTP secret and
+passkeys enrolled later, so they survive restarts and upgrades.
 
-A `credentials.json` left by an earlier release is not read, and
-`STEM_AUTH_USERNAME` and `STEM_AUTH_PASSWORD` are ignored while it exists, since
-on that release the file outranked them. Such an install comes up unclaimed and
-is set up again through the web UI; the file held only the password hash, never a
-second factor, and is removed once the account is stored. To create the account
-from the environment instead, delete the file before starting.
+For a headless or scripted install, set the account up from the command line
+instead, with the service stopped:
+
+```bash
+sudo systemctl stop stem
+sudo stem setup --generate-password      # prints a random password once
+# or: sudo stem setup --password-stdin < /root/stem-admin-password
+sudo systemctl start stem
+```
+
+`stem setup` takes the lock the daemon holds, so it refuses while the service
+runs; run as root, it writes as the account that owns the data directory, so
+the service can read the store. `--username NAME` picks a name other than
+`admin`. The password must pass the same policy as the setup page. A daemon
+that is already set up is refused: reset a forgotten password with recovery.
+
+Password recovery replaces the password and removes the TOTP secret and every
+passkey in one write, and ends every session: the operator signs in with the
+new password and enrols the factors again. Create the trigger file
+`recovery/recover` in the data directory (`sudo touch
+/var/lib/stem/recovery/recover`), load the sign-in page, read the token from
+`recovery/recovery-token`, and enter it with the new password within 15
+minutes.
+
+**Upgrading from a release that read `STEM_AUTH_USERNAME` and
+`STEM_AUTH_PASSWORD`:** those variables are no longer read; remove them from
+`/etc/stem/environment`. An install whose account was created from them still
+has it in the credential store and is unaffected. An install that never had a
+stored account comes up unclaimed: set it up in the browser or with
+`stem setup`. A `credentials.json` left by an older release is not read either;
+it is removed once the account is stored.
 
 | Platform | Data directory |
 | ---------- | ------------- |
@@ -155,8 +179,6 @@ deliberately, stop it, delete the `auth/` directory and start it again. Back up
 
 | Variable | Description | Default |
 | ---------- | ------------- | --------- |
-| `STEM_AUTH_USERNAME` | WebUI username, instead of first-run setup; set both or neither. Used once: it creates the account in the credential store, and the store wins afterwards | unset |
-| `STEM_AUTH_PASSWORD` | WebUI password, instead of first-run setup; set both or neither. Used once, like the username | unset |
 | `STEM_JWT_SECRET` | JWT signing secret (256-bit) | Auto-generated if not set |
 | `STEM_ENABLE_HIBP` | Set to `1` to check new passwords against the Have I Been Pwned breach corpus at setup and recovery. Sends the first five characters of the password's SHA-1 to `api.pwnedpasswords.com`; the password never leaves the host. Off by default, so an air-gapped install never calls out. An unreachable service never blocks a password change | unset (offline) |
 | `STEM_LOG_LEVEL` | Log level (debug, info, warn, error) | `info` |
@@ -195,32 +217,12 @@ entry is whatever the client chose to send. List only the addresses your own
 proxies connect from: `0.0.0.0/0` and `::/0` are refused at startup, since
 trusting every peer lets any client set its own rate-limit key.
 
-### Setting Credentials From the Environment
-
-For unattended or scripted installs that must not wait on the setup page. A
-password stored through setup or recovery takes precedence over these.
-
-```bash
-# Generate a secure password
-openssl rand -base64 32
-
-# Generate JWT secret
-openssl rand -base64 32
-
-# Set environment variables
-export STEM_AUTH_USERNAME="admin"
-export STEM_AUTH_PASSWORD="$(openssl rand -base64 32)"
-export STEM_JWT_SECRET="$(openssl rand -base64 32)"
-```
-
 ### Persistent Configuration
 
 The packages create `/etc/stem/environment` and the shipped unit reads it.
 Set the variables there:
 
 ```bash
-STEM_AUTH_USERNAME=admin
-STEM_AUTH_PASSWORD=your-secure-password
 STEM_JWT_SECRET=your-256-bit-secret
 STEM_LOG_LEVEL=info
 STEM_LOG_FORMAT=json
@@ -705,9 +707,11 @@ sudo kill -9 <PID>
 
 #### Authentication Failed
 
-1. Verify environment variables are set
-2. Check credentials match
-3. Clear browser localStorage and retry
+1. A daemon that was never set up refuses every login: complete setup with the
+   setup code, or run `stem setup`
+2. Five wrong passwords lock sign-in for 15 minutes (see Login lockout)
+3. A forgotten password is reset with password recovery
+4. Clear browser localStorage and retry
 
 ### Debug Mode
 

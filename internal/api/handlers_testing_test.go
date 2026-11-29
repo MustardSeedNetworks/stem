@@ -61,8 +61,7 @@ const (
 func setupTestingTestServer(t testing.TB) *api.Server {
 	t.Helper()
 	t.Setenv("STEM_DATA_DIR", t.TempDir())
-	t.Setenv("STEM_AUTH_USERNAME", testingTestUsername)
-	t.Setenv("STEM_AUTH_PASSWORD", testingTestPassword)
+	api.SeedAdminForTest(t, testingTestUsername, testingTestPassword)
 
 	s, err := api.NewServer(api.ListenAddr{Port: 8444})
 	if err != nil {
@@ -500,8 +499,7 @@ func TestTestEndpointsRoutes(t *testing.T) {
 
 // BenchmarkHandleTestResult benchmarks the test result endpoint.
 func BenchmarkHandleTestResult(b *testing.B) {
-	b.Setenv("STEM_AUTH_USERNAME", "benchuser")
-	b.Setenv("STEM_AUTH_PASSWORD", "benchpass123")
+	api.SeedAdminForTest(b, "benchuser", "benchpass123")
 
 	s, err := api.NewServer(api.ListenAddr{Port: 8444})
 	if err != nil {

@@ -41,11 +41,11 @@ func managedFiles() map[string]string {
 // leftAlone is in the data directory and in no backup.
 func leftAlone() map[string]string {
 	return map[string]string{
-		instance.LockFileName: "",
-		"run.lock":            "",
-		".setup-token":        "setup",
-		".recovery-token":     "recovery",
-		"logs/stem.log":       "log line",
+		instance.LockFileName:     "",
+		"run.lock":                "",
+		"setup/setup-code":        "setup",
+		"recovery/recovery-token": "recovery",
+		"logs/stem.log":           "log line",
 	}
 }
 
@@ -172,7 +172,7 @@ func TestRestoreRoundTrip(t *testing.T) {
 	writeTree(t, dir, map[string]string{
 		"auth/credentials.sealed": `{"username":"changed"}`,
 		"certs/stale.crt":         "STALE",
-		".setup-token":            "must survive",
+		"setup/setup-code":        "must survive",
 		"logs/stem.log":           "must survive",
 	})
 	if err := os.Remove(filepath.Join(dir, "reflector.json")); err != nil {
@@ -193,7 +193,7 @@ func TestRestoreRoundTrip(t *testing.T) {
 	if _, stale := got["certs/stale.crt"]; stale {
 		t.Error("a certificate the backup does not carry survived the restore")
 	}
-	if got[".setup-token"] != "must survive" || got["logs/stem.log"] != "must survive" {
+	if got["setup/setup-code"] != "must survive" || got["logs/stem.log"] != "must survive" {
 		t.Error("a file outside the managed state was touched")
 	}
 	for name := range got {
@@ -351,8 +351,8 @@ func TestRestoreRefusesAnUnsafeArchiveAndChangesNothing(t *testing.T) {
 		{"symlink", archiveOf(t, good, tarEntry{name: "certs/link", typeflag: tar.TypeSymlink}), true},
 		{"hard link", archiveOf(t, good, tarEntry{name: "certs/link", typeflag: tar.TypeLink}), true},
 		{"device", archiveOf(t, good, tarEntry{name: "certs/dev", typeflag: tar.TypeChar}), true},
-		{"first-run token", archiveOf(t, good, tarEntry{name: ".setup-token", body: "x"}), true},
-		{"recovery token", archiveOf(t, good, tarEntry{name: ".recovery-token", body: "x"}), true},
+		{"first-run token", archiveOf(t, good, tarEntry{name: "setup/setup-code", body: "x"}), true},
+		{"recovery token", archiveOf(t, good, tarEntry{name: "recovery/recovery-token", body: "x"}), true},
 		{"run lock", archiveOf(t, good, tarEntry{name: "run.lock", body: "x"}), true},
 		{"instance lock", archiveOf(t, good, tarEntry{name: instance.LockFileName, body: "x"}), true},
 		{"an unmanaged directory", archiveOf(t, good, tarEntry{name: "logs/", typeflag: tar.TypeDir}), true},

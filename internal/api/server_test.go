@@ -34,8 +34,7 @@ const (
 // setupTestServer creates a server with test credentials configured.
 func setupTestServer(t testing.TB) *api.Server {
 	t.Helper()
-	t.Setenv("STEM_AUTH_USERNAME", testUsername)
-	t.Setenv("STEM_AUTH_PASSWORD", testPassword)
+	api.SeedAdminForTest(t, testUsername, testPassword)
 
 	s, err := api.NewServer(api.ListenAddr{Port: 8444})
 	if err != nil {

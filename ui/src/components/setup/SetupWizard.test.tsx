@@ -41,7 +41,7 @@ function renderWizard(props: Partial<Parameters<typeof SetupWizard>[0]> = {}) {
     <SetupWizard
       onComplete={onComplete}
       onLogin={onLogin}
-      setupTokenFile="/var/lib/stem/.setup-token"
+      setupTokenFile="/var/lib/stem/setup/setup-code"
       {...props}
     />,
   );
@@ -83,7 +83,7 @@ describe('SetupWizard — completing setup', () => {
   it('names the host file the setup token is in', () => {
     renderWizard();
 
-    expect(screen.getByText(/\/var\/lib\/stem\/\.setup-token/)).toBeInTheDocument();
+    expect(screen.getByText(/\/var\/lib\/stem\/setup\/setup-code/)).toBeInTheDocument();
   });
 
   it('posts the password with the setup token the operator pasted', async () => {

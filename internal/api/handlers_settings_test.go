@@ -18,8 +18,7 @@ import (
 func setupSettingsTestServer(t testing.TB) *api.Server {
 	t.Helper()
 	t.Setenv("STEM_DATA_DIR", t.TempDir())
-	t.Setenv("STEM_AUTH_USERNAME", "settingstest")
-	t.Setenv("STEM_AUTH_PASSWORD", "settingspass123")
+	api.SeedAdminForTest(t, "settingstest", "settingspass123")
 
 	s, err := api.NewServer(api.ListenAddr{Port: 8444})
 	if err != nil {

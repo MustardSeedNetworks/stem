@@ -23,6 +23,7 @@ func GetAllCommands() map[string]CommandHelp {
 		"support-bundle": SupportBundleCommand(),
 		"backup":         BackupCommand(),
 		"restore":        RestoreCommand(),
+		"setup":          SetupCommand(),
 		"service":        ServiceCommand(),
 	}
 }

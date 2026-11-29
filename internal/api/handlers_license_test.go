@@ -20,8 +20,7 @@ func setupLicenseTestServer(t testing.TB) *api.Server {
 	// whoever runs them.
 	licenseHome(t)
 	t.Setenv("STEM_DATA_DIR", t.TempDir())
-	t.Setenv("STEM_AUTH_USERNAME", "licensetest")
-	t.Setenv("STEM_AUTH_PASSWORD", "licensepass123")
+	api.SeedAdminForTest(t, "licensetest", "licensepass123")
 
 	s, err := api.NewServer(api.ListenAddr{Port: 8444})
 	if err != nil {

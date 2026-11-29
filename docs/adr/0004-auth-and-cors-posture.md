@@ -1,6 +1,9 @@
 # ADR 0004: Single-admin auth model + CORS posture
 
-**Status:** Accepted (2026-06-07)
+**Status:** Accepted (2026-06-07). Amended 2026-11-28: the one account is no
+longer provisioned from `STEM_AUTH_USERNAME` / `STEM_AUTH_PASSWORD`. It is set up
+in the browser with a one-time setup code, or headless with `stem setup`
+(foundation ADR 0005). The single-admin decision below is unchanged.
 
 ## Context
 

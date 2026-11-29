@@ -12,8 +12,7 @@ import (
 func newStoppedResultServer(t *testing.T) *Server {
 	t.Helper()
 	t.Setenv("STEM_DATA_DIR", t.TempDir())
-	t.Setenv("STEM_AUTH_USERNAME", "stoppedresult")
-	t.Setenv("STEM_AUTH_PASSWORD", "stoppedresult123")
+	SeedAdminForTest(t, "stoppedresult", "stoppedresult123")
 	s, err := NewServer(ListenAddr{Port: 8444})
 	if err != nil {
 		t.Fatalf("NewServer: %v", err)

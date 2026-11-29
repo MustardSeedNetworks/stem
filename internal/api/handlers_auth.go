@@ -29,28 +29,41 @@ func sessionIDFromJWT(token string) string {
 	return csrf.SessionKey(token)
 }
 
-// handleAuthLogout revokes the current access token and clears auth cookies.
+// handleAuthLogout ends the session: it revokes the access token and the
+// refresh token, whichever of them the request carries valid, and expires both
+// cookies either way. An access token that has already expired must not leave
+// the refresh token alive: that token would keep minting access tokens after
+// the operator was told they had signed out.
 func (s *Server) handleAuthLogout(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		WriteMethodNotAllowed(w)
 		return
 	}
 
-	// Get the token from cookies or Authorization header.
-	claims, err := s.extractClaims(r)
-	if err != nil {
-		s.writeAuthError(w, err)
-		return
-	}
-
-	// Revoke the token.
-	s.authManager.RevokeToken(claims)
-
-	// Clear auth cookies.
 	auth.ClearAuthCookies(w, s.cookieConfig)
 
-	// Audit log the logout.
-	logging.AuditLogout(r.Context(), r, claims.Username)
+	accessClaims, accessErr := s.extractClaims(r)
+	if accessErr == nil {
+		s.authManager.RevokeToken(accessClaims)
+	}
+	var refreshClaims *auth.Claims
+	if token, err := auth.GetRefreshTokenFromCookie(r); err == nil && token != "" {
+		if claims, validErr := s.authManager.ValidateRefreshToken(r.Context(), token); validErr == nil {
+			refreshClaims = claims
+			s.authManager.RevokeToken(claims)
+		}
+	}
+
+	switch {
+	case accessClaims != nil:
+		logging.AuditLogout(r.Context(), r, accessClaims.Username)
+	case refreshClaims != nil:
+		logging.AuditLogout(r.Context(), r, refreshClaims.Username)
+	default:
+		// Nothing live to end; the cookies are expired all the same.
+		s.writeAuthError(w, accessErr)
+		return
+	}
 
 	writeJSON(w, map[string]any{
 		"success": true,

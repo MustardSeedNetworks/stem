@@ -195,6 +195,8 @@ func dispatchOperations(cmd string, args []string) bool {
 		exitOnError(backupCmd(args, os.Stdout, os.Stderr))
 	case restoreCommandName:
 		exitOnError(restoreCmd(args, os.Stdout, os.Stderr))
+	case setupCommandName:
+		exitOnError(setupCmd(args, os.Stdin, os.Stdout, os.Stderr))
 	default:
 		return false
 	}
@@ -253,6 +255,7 @@ COMMANDS:
     reflect      Start packet reflector (Reflector tier)
     test         Run network tests (Professional tier)
     web          Start WebUI server
+    setup        Create the administrator account without the browser
     license      Manage license activation
     help         Get help on commands, tests, and concepts
     tutorial     Step-by-step learning guides
@@ -311,6 +314,7 @@ OPERATIONS OPTIONS:
     support-bundle  [-o FILE] [--log FILE] [--lines N]
     backup          [-o FILE]
     restore         <archive>
+    setup           [--username NAME] (--generate-password | --password-stdin)
 
 EXIT STATUS:
     0  success (for status: the daemon is running and ready)

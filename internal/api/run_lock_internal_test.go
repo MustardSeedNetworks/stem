@@ -20,8 +20,7 @@ import (
 // the daemon's data directory standing in for `stem update`.
 func newRunLockServer(t *testing.T) (*Server, *update.RunGuard) {
 	t.Helper()
-	t.Setenv("STEM_AUTH_USERNAME", "runlockuser")
-	t.Setenv("STEM_AUTH_PASSWORD", "runlockpass123")
+	SeedAdminForTest(t, "runlockuser", "runlockpass123")
 	s := newTestServer(t)
 	return s, update.NewRunGuard(s.dataDir)
 }

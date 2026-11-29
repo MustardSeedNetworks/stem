@@ -23,8 +23,7 @@ const (
 func setupRecoveryTestServer(t testing.TB) *api.Server {
 	t.Helper()
 	t.Setenv("STEM_DATA_DIR", t.TempDir())
-	t.Setenv("STEM_AUTH_USERNAME", recoveryTestUsername)
-	t.Setenv("STEM_AUTH_PASSWORD", recoveryTestPassword)
+	api.SeedAdminForTest(t, recoveryTestUsername, recoveryTestPassword)
 
 	s, err := api.NewServer(api.ListenAddr{Port: 8444})
 	if err != nil {
@@ -335,8 +334,7 @@ func TestRecoveryRoutesRegistered(t *testing.T) {
 
 // BenchmarkHandleRecoveryStatus benchmarks the recovery status endpoint.
 func BenchmarkHandleRecoveryStatus(b *testing.B) {
-	b.Setenv("STEM_AUTH_USERNAME", "benchuser")
-	b.Setenv("STEM_AUTH_PASSWORD", "benchpass123")
+	api.SeedAdminForTest(b, "benchuser", "benchpass123")
 
 	s, err := api.NewServer(api.ListenAddr{Port: 8444})
 	if err != nil {
@@ -353,8 +351,7 @@ func BenchmarkHandleRecoveryStatus(b *testing.B) {
 
 // BenchmarkHandleRecoveryInstructions benchmarks the recovery instructions endpoint.
 func BenchmarkHandleRecoveryInstructions(b *testing.B) {
-	b.Setenv("STEM_AUTH_USERNAME", "benchuser")
-	b.Setenv("STEM_AUTH_PASSWORD", "benchpass123")
+	api.SeedAdminForTest(b, "benchuser", "benchpass123")
 
 	s, err := api.NewServer(api.ListenAddr{Port: 8444})
 	if err != nil {

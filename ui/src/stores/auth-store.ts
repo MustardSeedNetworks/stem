@@ -114,6 +114,44 @@ function refreshAccessToken(): Promise<boolean> {
   return refreshPromise;
 }
 
+type ServerLogout = 'ended' | 'dead' | 'unknown';
+
+/**
+ * Ends the server session. 'ended': the daemon revoked it. 'dead': the daemon
+ * says there is no live session to end (the refresh token is refused too).
+ * 'unknown': the daemon could not be reached or refused for another reason, so
+ * the session may still be live. A 401 means the access token has expired:
+ * refresh once and sign out again.
+ */
+async function endServerSession(): Promise<ServerLogout> {
+  const logout = (): Promise<Response> => fetchWithCsrf('/api/v1/auth/logout', { method: 'POST' });
+  try {
+    const first = await logout();
+    if (first.ok) {
+      return 'ended';
+    }
+    if (first.status !== 401) {
+      return 'unknown';
+    }
+    const refreshed = await fetch('/api/v1/auth/refresh', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({}),
+    });
+    if (refreshed.status === 401) {
+      return 'dead';
+    }
+    if (!refreshed.ok) {
+      return 'unknown';
+    }
+    invalidateCsrfToken();
+    return (await logout()).ok ? 'ended' : 'unknown';
+  } catch {
+    return 'unknown';
+  }
+}
+
 /** Cancel in-flight queries, then clear the cache (order matters — see header). */
 async function purgeQueryCache(): Promise<void> {
   const queryClient = getQueryClient();
@@ -125,6 +163,8 @@ interface AuthState {
   isAuthenticated: boolean;
   loginLoading: boolean;
   loginError: string | null;
+  /** Set when sign-out could not be confirmed with the daemon. */
+  logoutError: string | null;
   mfaPending: { mfaToken: string; factor: string } | null;
   setupStatus: SetupStatus | null;
   setupChecked: boolean;
@@ -146,8 +186,14 @@ interface AuthActions {
    * Returns true on success. Does not surface loginError/loginLoading.
    */
   performLogin: (username: string, password: string) => Promise<boolean>;
-  /** Explicit user logout: server cookie clear + local teardown. */
+  /**
+   * Explicit user logout. The local session is torn down only once the daemon
+   * has ended it, or says it was already over; otherwise logoutError is set and
+   * the operator stays signed in, since showing signed-out over a live session
+   * would be a lie.
+   */
   logout: () => Promise<void>;
+  clearLogoutError: () => void;
   /** Tear down the session locally (called by authFetch on 401/invalid 403). */
   expireSession: (message?: string) => void;
   setLoginError: (message: string | null) => void;
@@ -177,6 +223,7 @@ export const useAuthStore = create<AuthStore>()(
       isAuthenticated: readAuthFlag(),
       loginLoading: false,
       loginError: null,
+      logoutError: null,
       mfaPending: null,
       setupStatus: null,
       setupChecked: false,
@@ -313,17 +360,17 @@ export const useAuthStore = create<AuthStore>()(
       },
 
       logout: async (): Promise<void> => {
-        try {
-          // Logout is state-changing and not on the CSRF exempt list (#87
-          // removed it): sent bare, the daemon answers 403 and the *server*
-          // session outlives the sign-out, however convincing the local
-          // teardown below looks.
-          await fetchWithCsrf('/api/v1/auth/logout', { method: 'POST' });
-        } catch {
-          // Proceed with local teardown regardless — the user is logging out.
+        // Logout is state-changing and CSRF-checked (#87): endServerSession
+        // sends it through fetchWithCsrf.
+        if ((await endServerSession()) === 'unknown') {
+          set({ logoutError: i18n.t('security:login.logoutFailed') }, false, 'logout/unconfirmed');
+          return;
         }
+        set({ logoutError: null }, false, 'logout/ok');
         tearDownSession(set, null);
       },
+
+      clearLogoutError: () => set({ logoutError: null }, false, 'clearLogoutError'),
 
       expireSession: (message = i18n.t('security:login.sessionExpired')): void => {
         tearDownSession(set, message);

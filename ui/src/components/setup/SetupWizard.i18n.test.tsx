@@ -18,7 +18,7 @@ function renderWizard() {
         onComplete={() => {}}
         onLogin={async () => true}
         suggestedPassword="Correct-Horse-Battery-9"
-        setupTokenFile="/var/lib/stem/.setup-token"
+        setupTokenFile="/var/lib/stem/setup/setup-code"
       />
     </RoleProvider>,
   );

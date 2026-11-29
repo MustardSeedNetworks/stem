@@ -40,6 +40,6 @@ pgrep -f "$INSTALL_DIR/stem web" >/dev/null \
     || die "service loaded but is not running; see $INSTALL_DIR/logs/stem.error.log"
 
 echo "Stem $("$INSTALL_DIR/stem" version 2>/dev/null || echo unknown) is running."
-echo "Open https://localhost:8444 and finish first-run setup with the token in"
-echo "$INSTALL_DIR/.setup-token (sudo cat it)."
+echo "Open https://localhost:8444 and finish first-run setup with the code in"
+echo "$INSTALL_DIR/setup/setup-code (sudo cat it), or stop the daemon and run: sudo $INSTALL_DIR/stem setup --generate-password"
 echo "Logs: $INSTALL_DIR/logs/"

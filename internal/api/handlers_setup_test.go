@@ -23,8 +23,7 @@ const (
 func setupSetupTestServer(t testing.TB) *api.Server {
 	t.Helper()
 	t.Setenv("STEM_DATA_DIR", t.TempDir())
-	t.Setenv("STEM_AUTH_USERNAME", setupTestUsername)
-	t.Setenv("STEM_AUTH_PASSWORD", setupTestPassword)
+	api.SeedAdminForTest(t, setupTestUsername, setupTestPassword)
 
 	s, err := api.NewServer(api.ListenAddr{Port: 8444})
 	if err != nil {
@@ -40,11 +39,9 @@ func setupServerClaimed(t testing.TB, claimed bool) *api.Server {
 	t.Helper()
 	t.Setenv("STEM_DATA_DIR", t.TempDir())
 	if claimed {
-		t.Setenv("STEM_AUTH_USERNAME", setupTestUsername)
-		t.Setenv("STEM_AUTH_PASSWORD", setupTestPassword)
+		api.SeedAdminForTest(t, setupTestUsername, setupTestPassword)
 	} else {
-		t.Setenv("STEM_AUTH_USERNAME", "")
-		t.Setenv("STEM_AUTH_PASSWORD", "")
+		api.UnclaimedDataDirForTest(t)
 	}
 
 	s, err := api.NewServer(api.ListenAddr{Port: 8444})
@@ -340,8 +337,7 @@ func TestSetupCompleteAlreadyDone(t *testing.T) {
 
 // BenchmarkHandleSetupStatus benchmarks the setup status endpoint.
 func BenchmarkHandleSetupStatus(b *testing.B) {
-	b.Setenv("STEM_AUTH_USERNAME", "benchuser")
-	b.Setenv("STEM_AUTH_PASSWORD", "benchpass123")
+	api.SeedAdminForTest(b, "benchuser", "benchpass123")
 
 	s, err := api.NewServer(api.ListenAddr{Port: 8444})
 	if err != nil {

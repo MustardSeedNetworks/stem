@@ -3,12 +3,16 @@
 package api
 
 import (
+	"context"
+	"errors"
 	"net/http"
 	"strings"
+	"time"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/password"
+	"github.com/MustardSeedNetworks/foundation/pkg/authlog"
 	"github.com/MustardSeedNetworks/foundation/pkg/setupcode"
 
+	"github.com/MustardSeedNetworks/stem/internal/auth"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 )
 
@@ -17,8 +21,8 @@ type SetupStatusResponse struct {
 	NeedsSetup        bool   `json:"needsSetup"`
 	Username          string `json:"username,omitempty"`
 	SuggestedPassword string `json:"suggestedPassword,omitempty"`
-	// SetupTokenFile is where the operator reads the token setup/complete
-	// requires. The token itself is never returned here.
+	// SetupTokenFile is where the operator reads the one-time setup code
+	// setup/complete requires. The code itself is never returned here.
 	SetupTokenFile string `json:"setupTokenFile,omitempty"`
 }
 
@@ -29,7 +33,9 @@ type SetupCompleteRequest struct {
 }
 
 // handleSetupStatus reports whether initial setup is required and, while it
-// is, where the operator finds the setup token.
+// is, where the operator finds the setup code. A code lives fifteen minutes,
+// and a daemon can sit unclaimed for longer, so asking again is what renews
+// it; an outstanding code is never replaced.
 func (s *Server) handleSetupStatus(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		WriteMethodNotAllowed(w)
@@ -46,97 +52,93 @@ func (s *Server) handleSetupStatus(w http.ResponseWriter, r *http.Request) {
 		if suggestedPassword, err := setupcode.GeneratePassword(); err == nil {
 			resp.SuggestedPassword = suggestedPassword
 		}
-		resp.SetupTokenFile = s.setupTokenManager.FilePath()
+		if issued, err := s.setupCode(); err == nil {
+			resp.SetupTokenFile = issued.Path
+		}
 	}
 
 	writeJSON(w, resp)
 }
 
-// issueSetupToken writes the token for this setup window and logs where the
-// operator finds it. Without the file setup cannot complete, so a failure is
-// logged rather than ending startup: the rest of the daemon runs.
-func (s *Server) issueSetupToken() {
-	if err := s.setupTokenManager.Issue(); err != nil {
-		logging.Error("Failed to write the setup token; setup cannot complete",
-			"event", "auth.setup.token_failed", "path", s.setupTokenManager.FilePath(), "error", err)
-		return
+// setupCode returns the outstanding setup code, writing a new one when there
+// is none, and logs where the operator finds a new one.
+func (s *Server) setupCode() (setupcode.Issued, error) {
+	if issued, ok := s.setupCodes.Outstanding(); ok {
+		return issued, nil
 	}
-	logging.Info("Setup pending: enter the setup token from this file in the setup wizard",
-		"event", "auth.setup.token_issued", "path", s.setupTokenManager.FilePath())
+	issued, err := s.setupCodes.Issue()
+	if err != nil {
+		logging.Error("Failed to write the setup code; setup cannot complete",
+			"event", "auth.setup.token_failed", "error", err)
+		return setupcode.Issued{}, err
+	}
+	logging.Info("Setup pending: enter the setup code from this file in the setup wizard",
+		"event", "auth.setup.token_issued", "path", issued.Path,
+		"expires", issued.ExpiresAt.UTC().Format(time.RFC3339))
+	return issued, nil
 }
 
-// handleSetupComplete completes initial setup by setting admin password.
-// The setup token proves the caller can read the host's data directory, so
-// neither a network peer nor a cross-site form can claim the daemon.
+// handleSetupComplete claims an unclaimed daemon. The setup code proves the
+// caller can read the host's data directory, so neither a network peer nor a
+// cross-site form can claim it. The code is checked first, in constant time:
+// a wrong or absent code never reaches the password policy or the hash.
 func (s *Server) handleSetupComplete(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		WriteMethodNotAllowed(w)
 		return
 	}
-
-	// One claim at a time: a second request racing the first must see the
-	// credential the first one stored, not an unclaimed daemon.
-	s.setupMu.Lock()
-	defer s.setupMu.Unlock()
-
 	if !s.needsInitialSetup() {
 		http.Error(w, "Setup has already been completed", http.StatusForbidden)
 		return
 	}
 
-	// Decode request.
 	var req SetupCompleteRequest
 	if !decodeJSONStrict(w, r, &req, maxRequestBodySize) {
 		return
 	}
 
-	// Validate setup token.
-	if !s.setupTokenManager.Validate(strings.TrimSpace(req.SetupToken)) {
-		logging.Warn("Invalid setup token provided", "event", "auth.setup.invalid_token")
-		http.Error(w, "Invalid setup token. Copy it from "+s.setupTokenManager.FilePath()+" and try again.",
-			http.StatusForbidden)
-		return
-	}
-
 	username := s.authManager.GetUsername()
-	prevAlgorithm := detectHashAlgorithm(s.authManager.GetPasswordHash())
-
-	// Validate password strength.
-	if !validatePasswordOrReject(w, r, req.Password, username, prevAlgorithm) {
+	err := s.setupCodes.Redeem(r.Context(), strings.TrimSpace(req.SetupToken), func(ctx context.Context) error {
+		hash, prepErr := auth.PrepareClaim(ctx, username, req.Password, s.hashPassword)
+		if prepErr != nil {
+			return prepErr
+		}
+		return s.authManager.Claim(username, hash)
+	})
+	switch {
+	case err == nil, errors.Is(err, setupcode.ErrLeftover):
+		if err != nil {
+			logging.Warn("Setup completed but the setup code file was not removed", "error", err)
+		}
+	case errors.Is(err, setupcode.ErrMismatch), errors.Is(err, setupcode.ErrNoCode):
+		logging.AuditAuthForbidden(r.Context(), r, authlog.ReasonCredentials, "")
+		s.writeSetupCodeError(w, "Invalid setup code.")
 		return
-	}
-
-	// Hash the new password.
-	hash, err := password.Hash(req.Password)
-	if err != nil {
-		logging.Error("Failed to hash password", "error", err)
+	case errors.Is(err, setupcode.ErrExpired):
+		s.writeSetupCodeError(w, "The setup code has expired; a new one has been written.")
+		return
+	case errors.Is(err, auth.ErrAlreadyClaimed):
+		http.Error(w, "Setup has already been completed", http.StatusForbidden)
+		return
+	default:
+		if reason, msg, rejected := passwordRejection(err); rejected {
+			logging.AuditPasswordChange(r.Context(), r, username,
+				logging.PasswordChangeRejected, reason, "none", msg)
+			http.Error(w, msg, http.StatusBadRequest)
+			return
+		}
+		logging.Error("Failed to store the administrator credential", "error", err)
 		logging.AuditPasswordChange(r.Context(), r, username,
-			logging.PasswordChangeRejected, "hash_failed", prevAlgorithm, err.Error())
+			logging.PasswordChangeRejected, "store_failed", "none", err.Error())
 		WriteError(w, ErrInternalError)
 		return
 	}
+	s.removeLegacyCredential()
 
-	if saveErr := s.saveCredential(hash, false); saveErr != nil {
-		logging.Error("Failed to store the administrator credential", "error", saveErr)
-		logging.AuditPasswordChange(r.Context(), r, username,
-			logging.PasswordChangeRejected, "store_failed", prevAlgorithm, saveErr.Error())
-		WriteError(w, ErrInternalError)
-		return
-	}
-
-	if consumeErr := s.setupTokenManager.Consume(); consumeErr != nil {
-		logging.Warn("Failed to remove the setup token file", "error", consumeErr)
-	}
-	// The claim moved the account epoch on, which ended the CLI credential
-	// published while the daemon was unclaimed.
-	s.republishConnection()
-
-	// Log successful setup.
 	logging.Info("Initial setup completed - admin password configured",
-		"event", "auth.setup.complete",
-		"username", username)
+		"event", "auth.setup.complete", "username", username)
 	logging.AuditPasswordChange(r.Context(), r, username,
-		logging.PasswordChangeSuccess, "", prevAlgorithm, "initial setup")
+		logging.PasswordChangeSuccess, "", "none", "initial setup")
 
 	writeJSON(w, map[string]string{
 		"status":  "success",
@@ -144,8 +146,17 @@ func (s *Server) handleSetupComplete(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// writeSetupCodeError refuses a setup request whose code did not work and
+// names the file to read a code from, issuing a new code when none is left.
+func (s *Server) writeSetupCodeError(w http.ResponseWriter, msg string) {
+	if issued, err := s.setupCode(); err == nil {
+		msg += " Copy the code from " + issued.Path + " and try again."
+	}
+	http.Error(w, msg, http.StatusForbidden)
+}
+
 // needsInitialSetup reports whether the daemon is still unclaimed: no
-// administrator password has been stored or configured.
+// administrator password has been stored.
 func (s *Server) needsInitialSetup() bool {
 	return s.authManager.GetPasswordHash() == ""
 }
