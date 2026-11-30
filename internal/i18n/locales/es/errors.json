@@ -62,5 +62,12 @@
     "invalidRequestBody": "Cuerpo de solicitud invalido",
     "notFound": "No encontrado",
     "internalError": "Error interno del servidor"
+  },
+  "client": {
+    "timeout": {
+      "message": "El servidor no respondió a tiempo.",
+      "hint": "Compruebe que el servicio está en ejecución y es accesible, y vuelva a intentarlo."
+    },
+    "dismiss": "Descartar"
   }
 }
