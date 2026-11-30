@@ -12,7 +12,7 @@ import (
 // handleHealth returns server health status.
 func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
-		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		writeMethodNotAllowed(w, r)
 		return
 	}
 
@@ -29,7 +29,7 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 // handleStats returns current runtime statistics.
 func (s *Server) handleStats(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
-		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		writeMethodNotAllowed(w, r)
 		return
 	}
 
@@ -49,7 +49,8 @@ func (s *Server) snapshotStats() Stats {
 	stats := *s.stats
 	stats.Uptime = int64(time.Since(s.startTime).Seconds())
 	stats.TestStatus = s.testStatus
-	stats.ErrorMessage = s.testError
+	stats.ErrorMessage = s.testError.Message
+	stats.ErrorHint = s.testError.Hint
 	if s.currentTest != "" {
 		currentTest := s.currentTest
 		stats.CurrentTest = &currentTest
@@ -64,7 +65,7 @@ func (s *Server) snapshotStats() Stats {
 // Returns 200 OK if the server process is running.
 func (s *Server) handleHealthLive(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
-		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		writeMethodNotAllowed(w, r)
 		return
 	}
 
@@ -78,7 +79,7 @@ func (s *Server) handleHealthLive(w http.ResponseWriter, r *http.Request) {
 // Checks: authentication system, license manager.
 func (s *Server) handleHealthReady(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
-		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		writeMethodNotAllowed(w, r)
 		return
 	}
 

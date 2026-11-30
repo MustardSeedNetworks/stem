@@ -6,13 +6,12 @@ import (
 	"encoding/json"
 	"fmt"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 	"github.com/invopop/jsonschema"
-
-	"github.com/MustardSeedNetworks/stem/internal/api"
 )
 
-// errorSchema renders api.HTTPErrorResponse — the envelope every WriteError
-// call and every Registrar refusal produces — as an OpenAPI schema object,
+// errorSchema renders apierr.Body — the fleet error shape (ADR-0006) every
+// handler failure and every Registrar refusal produces — as an OpenAPI schema object,
 // reflected from the Go type so the document cannot describe fields the daemon
 // does not send.
 func errorSchema() (map[string]any, error) {
@@ -21,7 +20,7 @@ func errorSchema() (map[string]any, error) {
 		DoNotReference:            true,
 		AllowAdditionalProperties: true,
 	}
-	schema := reflector.Reflect(&api.HTTPErrorResponse{})
+	schema := reflector.Reflect(&apierr.Body{})
 
 	// Round-trip through JSON so the result is plain maps: OpenAPI 3.0 shares
 	// JSON Schema's object vocabulary, and yaml.Marshal needs a value it can

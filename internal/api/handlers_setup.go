@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 	"github.com/MustardSeedNetworks/foundation/pkg/authlog"
 	"github.com/MustardSeedNetworks/foundation/pkg/setupcode"
 
@@ -38,7 +39,7 @@ type SetupCompleteRequest struct {
 // it; an outstanding code is never replaced.
 func (s *Server) handleSetupStatus(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
-		WriteMethodNotAllowed(w)
+		writeMethodNotAllowed(w, r)
 		return
 	}
 
@@ -84,11 +85,11 @@ func (s *Server) setupCode() (setupcode.Issued, error) {
 // a wrong or absent code never reaches the password policy or the hash.
 func (s *Server) handleSetupComplete(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
-		WriteMethodNotAllowed(w)
+		writeMethodNotAllowed(w, r)
 		return
 	}
 	if !s.needsInitialSetup() {
-		writeSetupForbidden(w, "Setup has already been completed.")
+		writeError(w, r, errSetupDone)
 		return
 	}
 
@@ -112,21 +113,20 @@ func (s *Server) handleSetupComplete(w http.ResponseWriter, r *http.Request) {
 		}
 	case errors.Is(err, setupcode.ErrMismatch), errors.Is(err, setupcode.ErrNoCode):
 		logging.AuditAuthForbidden(r.Context(), r, authlog.ReasonCredentials, "")
-		s.writeSetupCodeError(w, "Invalid setup code.")
+		s.writeSetupCodeError(w, r, "The setup code is not correct.")
 		return
 	case errors.Is(err, setupcode.ErrExpired):
-		s.writeSetupCodeError(w, "The setup code has expired; a new one has been written.")
+		s.writeSetupCodeError(w, r, "The setup code has expired; a new one has been written.")
 		return
 	case errors.Is(err, auth.ErrAlreadyClaimed):
-		writeSetupForbidden(w, "Setup has already been completed.")
+		writeError(w, r, errSetupDone)
 		return
 	case s.writePasswordStepError(w, r, username, err):
 		return
 	default:
-		logging.Error("Failed to store the administrator credential", "error", err)
 		logging.AuditPasswordChange(r.Context(), r, username,
 			logging.PasswordChangeRejected, "store_failed", "none", err.Error())
-		WriteError(w, ErrInternalError)
+		writeError(w, r, storageError(err, "The administrator account"))
 		return
 	}
 	s.removeLegacyCredential()
@@ -145,19 +145,19 @@ func (s *Server) handleSetupComplete(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// errSetupDone refuses a second claim of a daemon that already has its
+// administrator.
+var errSetupDone = apierr.New(apierr.Conflict, "Setup has already been completed.",
+	"Sign in with the administrator account. If the password is lost, choose Reset password on the sign-in page.")
+
 // writeSetupCodeError refuses a setup request whose code did not work and
 // names the file to read a code from, issuing a new code when none is left.
-func (s *Server) writeSetupCodeError(w http.ResponseWriter, msg string) {
+func (s *Server) writeSetupCodeError(w http.ResponseWriter, r *http.Request, msg string) {
+	hint := "Read the setup code on the daemon's host, then try again."
 	if issued, err := s.setupCode(); err == nil {
-		msg += " Copy the code from " + issued.Path + " and try again."
+		hint = "Copy the code from " + issued.Path + " on the daemon's host (`sudo cat " + issued.Path + "`), then try again."
 	}
-	writeSetupForbidden(w, msg)
-}
-
-// writeSetupForbidden refuses a setup request with a JSON body the setup page
-// can show.
-func writeSetupForbidden(w http.ResponseWriter, msg string) {
-	WriteError(w, NewError(http.StatusForbidden, ErrCodePermissionDenied, msg))
+	writeError(w, r, apierr.New(apierr.PermissionDenied, msg, hint).WithField("setupToken"))
 }
 
 // needsInitialSetup reports whether the daemon is still unclaimed: no

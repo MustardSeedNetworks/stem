@@ -10,6 +10,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 	fndlicense "github.com/MustardSeedNetworks/foundation/pkg/license"
 
 	"github.com/MustardSeedNetworks/stem/internal/api"
@@ -90,8 +91,7 @@ func licenseCmd(args []string) error {
 	deactivate := fs.Bool("deactivate", false, "Remove license")
 
 	if err := fs.Parse(args); err != nil {
-		_, _ = fmt.Fprintf(os.Stderr, "Error: %v\n", err)
-		return err
+		return reportFailure(err)
 	}
 	flags := licenseCmdFlags{activate: *activate, trial: *trial, deactivate: *deactivate}
 
@@ -116,33 +116,28 @@ func licenseViaDaemon(ctx context.Context, client *daemonclient.Client, flags li
 	case flags.activate != "":
 		result, err := client.ActivateLicense(ctx, flags.activate)
 		if err != nil {
-			return reportDaemonError(err)
+			return reportFailure(err)
 		}
 		return reportActivation(result)
 
 	case flags.trial:
 		result, err := client.StartTrial(ctx)
 		if err != nil {
-			return reportDaemonError(err)
+			return reportFailure(err)
 		}
 		return reportActivation(result)
 
 	case flags.deactivate:
-		result, err := client.DeactivateLicense(ctx)
-		if err != nil {
-			return reportDaemonError(err)
+		if err := client.DeactivateLicense(ctx); err != nil {
+			return reportFailure(err)
 		}
-		if !result.Success {
-			_, _ = fmt.Fprintf(os.Stdout, "Error: %s\n", result.Message)
-			return errors.New(result.Message)
-		}
-		_, _ = fmt.Fprintln(os.Stdout, result.Message)
+		_, _ = fmt.Fprintln(os.Stdout, "License deactivated")
 		return nil
 
 	default:
 		status, err := client.License(ctx)
 		if err != nil {
-			return reportDaemonError(err)
+			return reportFailure(err)
 		}
 		displayLicenseStatus(status)
 		return nil
@@ -162,22 +157,28 @@ func licenseOffline(flags licenseCmdFlags) error {
 		// link planted in the directory can reach nothing the service account
 		// could not already; a planted link at the license path is refused.
 		if err := prepareLicenseWrite(license.DefaultLicensePath(), daemonconn.ServiceDataDir()); err != nil {
-			_, _ = fmt.Fprintf(os.Stdout, "Error: %v\n", err)
-			return withExitCode(exitError, err)
+			return reportFailure(apierr.Wrap(err, apierr.PermissionDenied,
+				fmt.Sprintf("The license file cannot be written safely: %v.", err),
+				"Run it as root (`sudo stem license ...`), or start the stem service and run it again so the daemon writes the file."))
 		}
 	}
 
 	mgr, err := license.Load()
 	if err != nil {
-		_, _ = fmt.Fprintf(os.Stdout, "Error: Failed to initialize license manager: %v\n", err)
-		return err
+		return reportFailure(apierr.Wrap(err, apierr.Unavailable,
+			fmt.Sprintf("Licensing cannot start on this host: %v.", err),
+			"Check that the data directory "+daemonconn.ServiceDataDir()+
+				" exists and this account can read it; if it does, run `stem support-bundle` and report it."))
 	}
 	if loadStatus := mgr.LoadStatus(); !loadStatus.Usable() {
 		// The operator asked about licensing, so say what is on disk. The
 		// subcommands still run: --activate and --trial are how a damaged
 		// file is replaced.
-		_, _ = fmt.Fprintf(os.Stdout, "Warning: license file %s is %s; this host is entitled to Free features only\n",
+		_, _ = fmt.Fprintf(os.Stderr, "Warning: license file %s is %s; this host is entitled to Free features only\n",
 			license.DefaultLicensePath(), loadStatus)
+		if reject, ok := errors.AsType[*fndlicense.RejectError](mgr.LoadError()); ok {
+			_, _ = fmt.Fprintf(os.Stderr, "%s\nNext step: %s\n", reject.Message, reject.Hint())
+		}
 	}
 
 	if !writes {
@@ -196,8 +197,9 @@ func licenseWrite(mgr *license.Manager, flags licenseCmdFlags) error {
 		return reportActivation(*mgr.StartTrial())
 	default:
 		if deactErr := mgr.Deactivate(); deactErr != nil {
-			_, _ = fmt.Fprintf(os.Stdout, "Error: Failed to deactivate: %v\n", deactErr)
-			return deactErr
+			return reportFailure(apierr.Wrap(deactErr, apierr.Internal,
+				fmt.Sprintf("The license could not be removed: %v.", deactErr),
+				"Check that "+license.DefaultLicensePath()+" is writable by this account, or run it as root."))
 		}
 		_, _ = fmt.Fprintln(os.Stdout, "License deactivated successfully")
 		return nil
@@ -209,8 +211,11 @@ func licenseWrite(mgr *license.Manager, flags licenseCmdFlags) error {
 // CLI's manager that would have to honour the key.
 func reportActivation(result fndlicense.ActivationResult) error {
 	if !result.Success {
-		_, _ = fmt.Fprintf(os.Stdout, "Error: %s\n", result.Message)
-		return errors.New(result.Message)
+		hint := result.Hint
+		if hint == "" {
+			hint = "Activate a Pro key with `stem license --activate <KEY>`."
+		}
+		return reportFailure(apierr.New(apierr.InvalidInput, result.Message, hint))
 	}
 	_, _ = fmt.Fprintf(os.Stdout, "Success: %s\n", result.Message)
 	if result.Tier != 0 {
@@ -226,27 +231,26 @@ func reportActivation(result fndlicense.ActivationResult) error {
 // is an error rather than a fallback: the daemon is running, so a local write
 // would be exactly the race #1335 removes.
 func reportUnusableDaemon(err error) error {
-	_, _ = fmt.Fprintf(os.Stdout, "Error: %v\n", err)
+	var next string
 	switch {
 	case errors.Is(err, daemonconn.ErrUnreadable):
-		_, _ = fmt.Fprintln(os.Stdout,
-			"The daemon's credential is readable only by the account it runs as. "+
-				"Run this as root (sudo stem license ...) or as the stem user.")
+		next = "The daemon's credential is readable only by the account it runs as. " +
+			"Run this as root (`sudo stem license ...`) or as the stem user."
 	case errors.Is(err, daemonconn.ErrPermissions):
-		_, _ = fmt.Fprintln(os.Stdout,
-			"Another account can read the daemon's credential, so it will not be used. "+
-				"Restore it with 'chmod 600' and restart the daemon to reissue the token.")
+		next = "Another account can read the daemon's credential, so it will not be used. " +
+			"Restore it with `chmod 600` and restart the daemon to reissue the token."
 	default:
-		_, _ = fmt.Fprintf(os.Stdout,
-			"A Stem daemon published a descriptor that cannot be used. Looked in: %s\n",
-			strings.Join(daemonconn.SearchDirs(), ", "))
+		next = "A stem daemon published a descriptor that cannot be used; restart the service. Looked in: " +
+			strings.Join(daemonconn.SearchDirs(), ", ")
 	}
+	_, _ = fmt.Fprintf(os.Stderr, "Error: %v\nNext step: %s\n", err, next)
 	return err
 }
 
-// reportDaemonError explains a daemon that answered with a refusal. The
-// licence stays whatever the daemon says it is.
-func reportDaemonError(err error) error {
-	_, _ = fmt.Fprintf(os.Stdout, "Error: %v\n", err)
+// reportFailure prints a failed command to stderr: what happened and, for an
+// *apierr.Error, the next step on its own line. The daemon's refusals arrive
+// as *apierr.Error, so its message and hint are printed as it wrote them.
+func reportFailure(err error) error {
+	_, _ = fmt.Fprintf(os.Stderr, "Error: %v\n", err)
 	return err
 }

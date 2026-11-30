@@ -7,13 +7,14 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 	"github.com/MustardSeedNetworks/stem/internal/services"
 )
 
 // handleModules returns the list of all modules.
 func (s *Server) handleModules(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
-		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		writeMethodNotAllowed(w, r)
 		return
 	}
 
@@ -28,7 +29,7 @@ func (s *Server) handleModules(w http.ResponseWriter, r *http.Request) {
 // Supports: GET /api/v1/modules/{name} and GET /api/v1/modules/{name}/tests.
 func (s *Server) handleModuleByName(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
-		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		writeMethodNotAllowed(w, r)
 		return
 	}
 
@@ -37,7 +38,8 @@ func (s *Server) handleModuleByName(w http.ResponseWriter, r *http.Request) {
 	parts := strings.Split(path, "/")
 
 	if len(parts) == 0 || parts[0] == "" {
-		http.Error(w, "Module name required", http.StatusBadRequest)
+		writeError(w, r, apierr.New(apierr.NotFound, "No module was named in the path.",
+			"Request /api/v1/modules/<name>; /api/v1/modules lists the names."))
 		return
 	}
 
@@ -45,7 +47,8 @@ func (s *Server) handleModuleByName(w http.ResponseWriter, r *http.Request) {
 	module := services.GetModule(moduleName)
 
 	if module == nil {
-		http.Error(w, fmt.Sprintf("Module not found: %s", moduleName), http.StatusNotFound)
+		writeError(w, r, apierr.New(apierr.NotFound, fmt.Sprintf("There is no module named %q.", moduleName),
+			"Request /api/v1/modules for the module names."))
 		return
 	}
 

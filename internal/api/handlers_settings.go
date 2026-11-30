@@ -33,7 +33,7 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 
 		if update.Interface != "" {
 			// Validate that the interface exists.
-			if !validateInterfaceExists(w, update.Interface) {
+			if !validateInterfaceExists(w, r, update.Interface) {
 				return
 			}
 
@@ -46,7 +46,7 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, StatusResponse{Status: "updated"})
 
 	default:
-		WriteMethodNotAllowed(w)
+		writeMethodNotAllowed(w, r)
 	}
 }
 
@@ -87,7 +87,7 @@ func (s *Server) handleMode(w http.ResponseWriter, r *http.Request) {
 		s.handleModeUpdate(w, r)
 
 	default:
-		WriteMethodNotAllowed(w)
+		writeMethodNotAllowed(w, r)
 	}
 }
 
@@ -102,14 +102,14 @@ func (s *Server) handleModeUpdate(w http.ResponseWriter, r *http.Request) {
 	// The accepted values live on the DTO as `oneof=reflector test_master`.
 	// They used to be repeated here as an if, which is how the tag and the
 	// check get to disagree.
-	if !validateStruct(w, &req) {
+	if !validateStruct(w, r, &req) {
 		logging.Warn("mode update failed: invalid mode", "mode", req.Mode)
 		return
 	}
 
 	// Only the reflector role needs the dataplane to be adopted; the daemon
 	// boots as test_master and must be able to return to it anywhere.
-	if req.Mode == modeReflector && s.refuseWithoutDataplane(w, "mode update") {
+	if req.Mode == modeReflector && s.refuseWithoutDataplane(w, r, "mode update") {
 		return
 	}
 	s.testRunMu.Lock()
@@ -207,11 +207,10 @@ func (s *Server) teardownForModeSwitch() {
 }
 
 // validateInterfaceExists checks if an interface exists and returns false if not (writing error to response).
-func validateInterfaceExists(w http.ResponseWriter, ifaceName string) bool {
+func validateInterfaceExists(w http.ResponseWriter, r *http.Request, ifaceName string) bool {
 	ifaces, detectErr := netif.DetectInterfaces()
 	if detectErr != nil {
-		logging.Error("failed to detect interfaces for validation", "error", detectErr)
-		WriteInternalError(w, detectErr)
+		writeError(w, r, mapStartError(detectErr))
 		return false
 	}
 
@@ -221,6 +220,6 @@ func validateInterfaceExists(w http.ResponseWriter, ifaceName string) bool {
 		}
 	}
 
-	WriteInvalidRequest(w, "Specified network interface not found")
+	writeError(w, r, interfaceMissing(ifaceName))
 	return false
 }

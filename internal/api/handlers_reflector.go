@@ -3,12 +3,12 @@
 package api
 
 import (
-	"errors"
 	"fmt"
 	"math"
 	"net/http"
 	"time"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 	reflectorConfig "github.com/MustardSeedNetworks/stem/internal/reflector/config"
 	reflectorDP "github.com/MustardSeedNetworks/stem/internal/reflector/dataplane"
@@ -33,7 +33,7 @@ func (s *Server) handleReflectorConfig(w http.ResponseWriter, r *http.Request) {
 	case http.MethodPost:
 		s.handleReflectorConfigUpdate(w, r)
 	default:
-		WriteMethodNotAllowed(w)
+		writeMethodNotAllowed(w, r)
 	}
 }
 
@@ -49,46 +49,53 @@ func (s *Server) handleReflectorConfigUpdate(w http.ResponseWriter, r *http.Requ
 	exec := s.reflectorExec
 	s.statsMu.RUnlock()
 	if exec != nil && exec.IsRunning() {
-		WriteConflict(w, "Stop the reflector before changing its configuration")
+		writeError(w, r, apierr.New(apierr.Conflict,
+			"The reflector is running, and its configuration cannot change while it runs.",
+			"Stop the reflector, save the configuration, then start it again."))
 		return
 	}
 
 	err := s.validateReflectorProfile(cfg.Profile)
 	if err != nil {
-		logging.Warn("reflector config update failed: invalid profile", "profile", cfg.Profile)
-		WriteInvalidRequest(w, "Invalid reflector profile")
+		writeError(w, r, apierr.Wrap(err, apierr.InvalidInput,
+			fmt.Sprintf("Reflector profile %q is not one stem knows.", cfg.Profile),
+			"Choose netally, msn, all or custom.").WithField("profile"))
 		return
 	}
 
-	changes, dpUpdate, err := s.buildReflectorConfigUpdate(&cfg)
-	if err != nil {
-		logging.Warn("reflector config update failed", "error", err)
-		WriteInvalidRequest(w, "Invalid configuration values")
+	changes, dpUpdate, invalid := s.buildReflectorConfigUpdate(&cfg)
+	if invalid != nil {
+		writeError(w, r, invalid)
 		return
 	}
-	if s.refuseWithoutDataplane(w, "reflector config update") {
+	if s.refuseWithoutDataplane(w, r, "reflector config update") {
 		return
 	}
 
 	err = s.applyReflectorDataplaneUpdate(dpUpdate, changes)
 	if err != nil {
-		logging.Error("failed to update reflector dataplane config", "error", err)
-		WriteInternalError(w, err)
+		writeError(w, r, mapStartError(err))
 		return
 	}
 	s.commitReflectorConfigUpdate(&cfg)
 
 	// Remember it across restarts: the daemon owns the reflector now, so
 	// losing this on reboot is what used to need a hand-written unit.
+	// A failed write is not a failed update: the running reflector has the
+	// new settings. The operator is told it will not survive a restart.
+	response := StatusResponse{Status: "updated"}
 	if persistErr := s.persistReflectorState(); persistErr != nil {
-		logging.Error("failed to persist reflector config", "error", persistErr)
+		logging.Error("failed to persist reflector config",
+			"event", "reflector.persist.failed", "error", persistErr)
+		response.Warning = "The configuration is in effect but was not saved, so a restart will lose it. " +
+			"Check that the service's data directory is writable (`stem logs` has the cause), then save again."
 	}
 
 	if len(changes) > 0 {
 		logging.Info("reflector config updated", "changes", changes)
 	}
 
-	writeJSON(w, StatusResponse{Status: "updated"})
+	writeJSON(w, response)
 }
 
 // validateReflectorProfile validates the reflector profile value.
@@ -108,29 +115,38 @@ func (s *Server) validateReflectorProfile(profile string) error {
 	return nil
 }
 
-// buildReflectorConfigUpdate builds the config update and returns changes list.
-func (s *Server) buildReflectorConfigUpdate(cfg *ReflectorConfig) ([]string, *reflectorDP.ConfigUpdate, error) {
+// buildReflectorConfigUpdate builds the config update and returns changes
+// list, or the field at fault and its accepted values.
+func (s *Server) buildReflectorConfigUpdate(cfg *ReflectorConfig) ([]string, *reflectorDP.ConfigUpdate, *apierr.Error) {
 	var changes []string
 	var safePort uint16
 	if cfg.PortFilter > 0 {
 		var ok bool
 		safePort, ok = safeIntToUint16(cfg.PortFilter)
 		if !ok {
-			return nil, nil, fmt.Errorf("port %d out of valid range (0-%d)", cfg.PortFilter, math.MaxUint16)
+			return nil, nil, apierr.Invalid("portFilter",
+				fmt.Sprintf("Port %d is outside the UDP port range.", cfg.PortFilter),
+				fmt.Sprintf("Enter a port from 1 to %d, or 0 for the profile's default.", math.MaxUint16))
 		}
 	}
 	if cfg.SignatureFilter != nil {
 		if len(cfg.SignatureFilter) != 1 {
-			return nil, nil, errors.New("exactly one signature filter is required")
+			return nil, nil, apierr.Invalid("signatureFilter",
+				fmt.Sprintf("%d signature filters were given; the reflector takes exactly one.", len(cfg.SignatureFilter)),
+				"Send a single signature filter.")
 		}
 		if err := reflectorConfig.ValidateSignatureFilter(cfg.SignatureFilter[0]); err != nil {
-			return nil, nil, err
+			return nil, nil, apierr.Wrap(err, apierr.InvalidInput,
+				fmt.Sprintf("Signature filter %q is not one stem knows.", cfg.SignatureFilter[0]),
+				"Choose all, ito, probeot, dataot, latency, rfc2544, y1564, custom or msn.").WithField("signatureFilter")
 		}
 	}
 	if cfg.OUIFilter != "" {
 		candidate := reflectorConfig.Config{Filtering: reflectorConfig.FilterConfig{OUI: cfg.OUIFilter}}
 		if _, err := candidate.ParseOUI(); err != nil {
-			return nil, nil, err
+			return nil, nil, apierr.Wrap(err, apierr.InvalidInput,
+				fmt.Sprintf("OUI filter %q is not a vendor prefix.", cfg.OUIFilter),
+				"Enter three bytes in hex, such as 00:C0:17.").WithField("ouiFilter")
 		}
 	}
 
@@ -224,7 +240,7 @@ func (s *Server) applyReflectorDataplaneUpdate(dpUpdate *reflectorDP.ConfigUpdat
 // handleReflectorStats returns reflector-specific statistics.
 func (s *Server) handleReflectorStats(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
-		WriteMethodNotAllowed(w)
+		writeMethodNotAllowed(w, r)
 		return
 	}
 

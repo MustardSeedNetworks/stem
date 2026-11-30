@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"strings"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 	"github.com/go-playground/validator/v10"
 )
 
@@ -42,16 +43,19 @@ func jsonFieldName(field reflect.StructField) string {
 //
 // Stem doesn't carry a localizer, so the failure message is English
 // only — matching the rest of the API.
-func validateStruct(w http.ResponseWriter, dto any) bool {
+func validateStruct(w http.ResponseWriter, r *http.Request, dto any) bool {
 	err := dtoValidator.Struct(dto)
 	if err == nil {
 		return true
 	}
 	if verrs, ok := errors.AsType[validator.ValidationErrors](err); ok {
-		WriteInvalidRequest(w, formatValidationErrors(verrs))
+		e := apierr.New(apierr.InvalidInput, formatValidationErrors(verrs)+".",
+			"Correct the named fields, then retry.")
+		writeError(w, r, e.WithField(verrs[0].Field()))
 		return false
 	}
-	WriteInvalidRequest(w, "validation failed: "+err.Error())
+	// Only a programming error (a non-struct DTO) reaches here; it is ours.
+	writeError(w, r, err)
 	return false
 }
 
@@ -71,7 +75,7 @@ func formatValidationErrors(verrs validator.ValidationErrors) string {
 		}
 		parts = append(parts, fmt.Sprintf("%s: %s", ns, describeValidationTag(fe)))
 	}
-	return "validation failed: " + strings.Join(parts, "; ")
+	return "The request is not valid: " + strings.Join(parts, "; ")
 }
 
 // describeValidationTag renders a failing rule as something an operator can

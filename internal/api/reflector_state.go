@@ -174,7 +174,7 @@ func (s *Server) startAutostartReflector(cfg ReflectorConfig, release func()) {
 	if execErr := s.executeReflector(cfg.Interface, cfg.Profile, release); execErr != nil {
 		s.statsMu.Lock()
 		s.testStatus = statusError
-		s.testError = classifyRunCause(execErr.Error())
+		s.testError = classifyRunFailure(execErr)
 		s.currentTest = ""
 		s.currentRunID = ""
 		s.statsMu.Unlock()

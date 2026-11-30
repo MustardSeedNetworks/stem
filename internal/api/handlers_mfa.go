@@ -22,6 +22,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 	"github.com/MustardSeedNetworks/foundation/pkg/authlog"
 	"github.com/MustardSeedNetworks/foundation/pkg/lockout"
 	"github.com/MustardSeedNetworks/foundation/pkg/totp"
@@ -91,19 +92,21 @@ type mfaStatusResponse struct {
 // the user can produce a valid code.
 func (s *Server) handleTOTPSetup(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
-		WriteMethodNotAllowed(w)
+		writeMethodNotAllowed(w, r)
 		return
 	}
 
 	username := s.authManager.GetUsername()
 	if username == "" {
-		WriteError(w, ErrInternalError)
+		writeError(w, r, apierr.New(apierr.Precondition,
+			"No administrator account exists yet, so there is nothing to enrol.",
+			"Finish first-run setup, sign in, then set up the authenticator."))
 		return
 	}
 
 	enrolment, err := s.authManager.BeginTOTPEnrolment()
 	if err != nil {
-		s.writeMFAError(w, err)
+		writeError(w, r, mapMFAError(err))
 		return
 	}
 	logging.AuditMFASetup(r.Context(), r, username, logging.MFAFactorTOTP)
@@ -119,7 +122,7 @@ func (s *Server) handleTOTPSetup(w http.ResponseWriter, r *http.Request) {
 // code against the staged secret; on success, MFA is enabled.
 func (s *Server) handleTOTPVerify(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
-		WriteMethodNotAllowed(w)
+		writeMethodNotAllowed(w, r)
 		return
 	}
 
@@ -133,7 +136,7 @@ func (s *Server) handleTOTPVerify(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		logging.AuditMFAAttempt(r.Context(), r, username, logging.MFAFactorTOTP,
 			logging.MFAResultFailure, err.Error())
-		s.writeMFAError(w, err)
+		writeError(w, r, mapMFAError(err))
 		return
 	}
 	logging.AuditMFAAttempt(r.Context(), r, username, logging.MFAFactorTOTP,
@@ -149,7 +152,7 @@ func (s *Server) handleTOTPVerify(w http.ResponseWriter, r *http.Request) {
 // verification reuses the existing Authenticate flow.
 func (s *Server) handleTOTPDisable(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
-		WriteMethodNotAllowed(w)
+		writeMethodNotAllowed(w, r)
 		return
 	}
 
@@ -166,7 +169,7 @@ func (s *Server) handleTOTPDisable(w http.ResponseWriter, r *http.Request) {
 	if passwordErr != nil {
 		logging.AuditMFAAttempt(r.Context(), r, username, logging.MFAFactorTOTP,
 			logging.MFAResultFailure, "password rejected")
-		s.writeAuthError(w, passwordErr)
+		writeError(w, r, mapAuthError(passwordErr))
 		return
 	}
 
@@ -174,14 +177,14 @@ func (s *Server) handleTOTPDisable(w http.ResponseWriter, r *http.Request) {
 	if codeErr := s.authManager.VerifyTOTPCode(req.Code); codeErr != nil {
 		logging.AuditMFAAttempt(r.Context(), r, username, logging.MFAFactorTOTP,
 			logging.MFAResultFailure, "totp rejected")
-		s.writeMFAError(w, codeErr)
+		writeError(w, r, mapMFAError(codeErr))
 		return
 	}
 
 	if disableErr := s.authManager.DisableTOTP(); disableErr != nil {
 		logging.AuditMFAAttempt(r.Context(), r, username, logging.MFAFactorTOTP,
 			logging.MFAResultFailure, "store refused the change")
-		s.writeMFAError(w, disableErr)
+		writeError(w, r, mapMFAError(disableErr))
 		return
 	}
 	logging.AuditMFADisable(r.Context(), r, username, logging.MFAFactorTOTP)
@@ -203,7 +206,7 @@ func (s *Server) handleTOTPDisable(w http.ResponseWriter, r *http.Request) {
 // rate limiter applied at registration time still caps brute-force.
 func (s *Server) handleLoginTOTP(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
-		WriteMethodNotAllowed(w)
+		writeMethodNotAllowed(w, r)
 		return
 	}
 
@@ -216,14 +219,14 @@ func (s *Server) handleLoginTOTP(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		logging.AuditMFAAttempt(r.Context(), r, "", logging.MFAFactorTOTP,
 			logging.MFAResultFailure, "invalid mfa_token")
-		s.writeMFAError(w, err)
+		writeError(w, r, mapMFAError(err))
 		return
 	}
 
 	release, allowed := s.authManager.BeginLoginAttempt()
 	if !allowed {
 		logging.AuditAuthForbidden(r.Context(), r, authlog.ReasonLocked, username)
-		s.writeAuthError(w, lockout.ErrLocked)
+		writeError(w, r, mapAuthError(lockout.ErrLocked))
 		return
 	}
 	if codeErr := s.authManager.VerifyTOTPCode(req.Code); codeErr != nil {
@@ -236,7 +239,7 @@ func (s *Server) handleLoginTOTP(w http.ResponseWriter, r *http.Request) {
 		}
 		logging.AuditMFAAttempt(r.Context(), r, username, logging.MFAFactorTOTP,
 			logging.MFAResultFailure, "wrong code")
-		s.writeMFAError(w, codeErr)
+		writeError(w, r, mapMFAError(codeErr))
 		return
 	}
 	release(true)
@@ -244,12 +247,12 @@ func (s *Server) handleLoginTOTP(w http.ResponseWriter, r *http.Request) {
 
 	accessToken, err := s.authManager.IssueAccessToken(username)
 	if err != nil {
-		WriteError(w, ErrInternalError)
+		writeError(w, r, err)
 		return
 	}
 	refreshToken, err := s.authManager.GenerateRefreshToken(username)
 	if err != nil {
-		WriteError(w, ErrInternalError)
+		writeError(w, r, err)
 		return
 	}
 	sessionDuration := s.authManager.SessionDuration()
@@ -277,7 +280,7 @@ func (s *Server) handleLoginTOTP(w http.ResponseWriter, r *http.Request) {
 // show.
 func (s *Server) handleMFAStatus(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
-		WriteMethodNotAllowed(w)
+		writeMethodNotAllowed(w, r)
 		return
 	}
 	writeJSON(w, mfaStatusResponse{
@@ -287,32 +290,32 @@ func (s *Server) handleMFAStatus(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// writeMFAError translates auth-package MFA errors into appropriate
-// HTTP responses.
-func (s *Server) writeMFAError(w http.ResponseWriter, err error) {
+// mapMFAError is what the operator is shown for a failed second factor.
+func mapMFAError(err error) error {
 	switch {
-	case errors.Is(err, totp.ErrInvalidCode),
-		errors.Is(err, totp.ErrNotEnrolled),
-		errors.Is(err, totp.ErrNoEnrolment):
-		WriteInvalidRequest(w, "Invalid or missing MFA code")
+	case errors.Is(err, totp.ErrInvalidCode):
+		return apierr.Wrap(err, apierr.InvalidInput, "The authenticator code is not correct.",
+			"Enter the current 6-digit code from your authenticator app; check that the device's clock is right.").WithField("code")
+	case errors.Is(err, totp.ErrNotEnrolled), errors.Is(err, totp.ErrNoEnrolment):
+		return apierr.Wrap(err, apierr.Precondition, "No authenticator setup is in progress.",
+			"Start the authenticator setup again from Settings, then enter the code it shows.")
 	case errors.Is(err, totp.ErrAlreadyEnrolled):
-		WriteError(w, ConflictError("TOTP is already enabled"))
-	case errors.Is(err, auth.ErrMFATokenInvalid),
-		errors.Is(err, auth.ErrMFATokenExpired):
-		WriteAuthError(w, err)
+		return apierr.Wrap(err, apierr.Conflict, "An authenticator is already set up.",
+			"Turn the current authenticator off in Settings first if you want to replace it.")
+	case errors.Is(err, auth.ErrMFATokenExpired):
+		return apierr.Wrap(err, apierr.Unauthenticated, "The sign-in took too long and expired.",
+			"Sign in with your password again, then enter the code.")
+	case errors.Is(err, auth.ErrMFATokenInvalid):
+		return apierr.Wrap(err, apierr.Unauthenticated, "This sign-in is no longer valid.",
+			"Sign in with your password again, then enter the code.")
 	case errors.Is(err, auth.ErrWebAuthnNoCredentials):
-		WriteInvalidRequest(w, "WebAuthn ceremony invalid")
+		return apierr.Wrap(err, apierr.Precondition, "No passkey is registered for this account.",
+			"Sign in with your password, then register a passkey in Settings.")
 	case errors.Is(err, auth.ErrWebAuthnNotConfigured):
-		logging.Warn("MFA error", "error", err)
-		WriteError(w, &Error{
-			HTTPStatus: http.StatusServiceUnavailable,
-			Code:       ErrCodeServiceUnavailable,
-			Message:    "WebAuthn not configured",
-		})
-	default:
-		logging.Error("MFA error", "error", err)
-		WriteError(w, ErrInternalError)
+		return apierr.Wrap(err, apierr.Unavailable, "Passkeys are not available on this daemon.",
+			"Open the UI through the host name the daemon's certificate names, over HTTPS, then retry.")
 	}
+	return err
 }
 
 // loginWithMFAGate is the MFA-aware shim called from setupRoutes for
@@ -322,7 +325,7 @@ func (s *Server) writeMFAError(w http.ResponseWriter, err error) {
 // minting the full token pair.
 func (s *Server) loginWithMFAGate(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
-		WriteMethodNotAllowed(w)
+		writeMethodNotAllowed(w, r)
 		return
 	}
 
@@ -335,7 +338,7 @@ func (s *Server) loginWithMFAGate(w http.ResponseWriter, r *http.Request) {
 	// an audit event and a failed-login attempt — so an unauthenticated
 	// caller could fill the suspicious-activity tracker with requests that
 	// were never credentials.
-	if !validateStruct(w, &req) {
+	if !validateStruct(w, r, &req) {
 		return
 	}
 
@@ -346,7 +349,7 @@ func (s *Server) loginWithMFAGate(w http.ResponseWriter, r *http.Request) {
 		logging.SecurityClientIP(r, s.trustedProxies), req.Username, req.Password)
 	if err != nil {
 		s.auditLoginRefusal(r, req.Username, err)
-		s.writeAuthError(w, err)
+		writeError(w, r, mapAuthError(err))
 		return
 	}
 
@@ -356,7 +359,7 @@ func (s *Server) loginWithMFAGate(w http.ResponseWriter, r *http.Request) {
 	if s.authManager.TOTPEnabled() {
 		mfaToken, mfaErr := s.authManager.GenerateMFAPendingToken(req.Username)
 		if mfaErr != nil {
-			WriteError(w, ErrInternalError)
+			writeError(w, r, mfaErr)
 			return
 		}
 		logging.AuditMFAAttempt(r.Context(), r, req.Username, logging.MFAFactorTOTP,

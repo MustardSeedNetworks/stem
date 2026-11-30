@@ -3,8 +3,12 @@
 package api
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
+
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+	fndlicense "github.com/MustardSeedNetworks/foundation/pkg/license"
 
 	"github.com/MustardSeedNetworks/stem/internal/license"
 )
@@ -42,9 +46,12 @@ func LicenseStatusOf(mgr *license.Manager) LicenseStatus {
 		}
 	default:
 		activated := mgr.IsActivated()
-		message := "License expired or invalid"
+		message, hint := "The saved license is not in force.", activateHint
+		if reject, ok := errors.AsType[*fndlicense.RejectError](mgr.LoadError()); ok {
+			message, hint = reject.Message, reject.Hint()
+		}
 		if activated {
-			message = fmt.Sprintf("Licensed: %s", license.Tier(state.Tier))
+			message, hint = fmt.Sprintf("Licensed: %s", license.Tier(state.Tier)), ""
 		}
 		return LicenseStatus{
 			Activated:  activated,
@@ -56,6 +63,7 @@ func LicenseStatusOf(mgr *license.Manager) LicenseStatus {
 			LicenseKey: license.FormatKey(state.LicenseKey),
 			ExpiresAt:  state.ExpiresAt,
 			Message:    message,
+			Hint:       hint,
 		}
 	}
 }
@@ -69,40 +77,53 @@ func (s *Server) handleLicense(w http.ResponseWriter, r *http.Request) {
 	case http.MethodGet:
 		writeJSON(w, LicenseStatusOf(s.licenseManager))
 	case http.MethodDelete:
-		s.deactivateLicense(w)
+		s.deactivateLicense(w, r)
 	default:
-		WriteMethodNotAllowed(w)
+		writeMethodNotAllowed(w, r)
 	}
 }
 
+// activateHint is the way to a paid entitlement, for any refusal whose own
+// reason has no better advice.
+const activateHint = "Activate a Pro key in Settings > License, or with `stem license --activate <KEY>`."
+
+// errLicensingUnavailable answers a licence request on a daemon whose licence
+// manager could not be built: the host's device fingerprint could not be read
+// at start-up, so there is nothing to bind a key to.
+var errLicensingUnavailable = apierr.New(apierr.Unavailable,
+	"Licensing is not available: the daemon could not read this host's device fingerprint at start-up.",
+	"Check the service log (`stem logs`) for the licensing start-up error, fix it, then restart the service.")
+
+// activationRefused is a refused activation or trial as the operator sees
+// it: a rejected key carries its typed reason's message and next step.
+func activationRefused(result *fndlicense.ActivationResult) error {
+	if result.Reason != "" {
+		return apierr.New(apierr.InvalidInput, result.Message, result.Hint).WithField("licenseKey")
+	}
+	return apierr.New(apierr.Precondition, result.Message, activateHint)
+}
+
 // deactivateLicense removes the activation the daemon is holding.
-func (s *Server) deactivateLicense(w http.ResponseWriter) {
+func (s *Server) deactivateLicense(w http.ResponseWriter, r *http.Request) {
 	if s.licenseManager == nil {
-		writeJSON(w, ErrorResponse{Success: false, Message: "License manager not initialized"})
+		writeError(w, r, errLicensingUnavailable)
 		return
 	}
 	if err := s.licenseManager.Deactivate(); err != nil {
-		writeJSON(w, ErrorResponse{
-			Success: false,
-			Message: fmt.Sprintf("Failed to deactivate: %v", err),
-		})
+		writeError(w, r, storageError(err, "The license removal"))
 		return
 	}
-	writeJSON(w, ErrorResponse{Success: true, Message: "License deactivated"})
+	writeJSON(w, StatusResponse{Status: "deactivated"})
 }
 
 // handleLicenseActivate activates a license key.
 func (s *Server) handleLicenseActivate(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
-		WriteMethodNotAllowed(w)
+		writeMethodNotAllowed(w, r)
 		return
 	}
-
 	if s.licenseManager == nil {
-		writeJSON(w, ErrorResponse{
-			Success: false,
-			Message: "License manager not initialized",
-		})
+		writeError(w, r, errLicensingUnavailable)
 		return
 	}
 
@@ -110,32 +131,29 @@ func (s *Server) handleLicenseActivate(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSONStrict(w, r, &req, maxRequestBodySize) {
 		return
 	}
-
 	if req.LicenseKey == "" {
-		writeJSON(w, ErrorResponse{
-			Success: false,
-			Message: "License key is required",
-		})
+		writeError(w, r, apierr.Invalid("licenseKey", "No license key was entered.",
+			"Paste the whole key, which starts with MSN1., then activate."))
 		return
 	}
 
 	result := s.licenseManager.Activate(req.LicenseKey)
+	if !result.Success {
+		writeError(w, r, activationRefused(result))
+		return
+	}
 	writeJSON(w, result)
 }
 
 // handleLicenseTrial starts or checks trial status.
 func (s *Server) handleLicenseTrial(w http.ResponseWriter, r *http.Request) {
 	if s.licenseManager == nil {
-		writeJSON(w, ErrorResponse{
-			Success: false,
-			Message: "License manager not initialized",
-		})
+		writeError(w, r, errLicensingUnavailable)
 		return
 	}
 
 	switch r.Method {
 	case http.MethodGet:
-		// Check trial status.
 		if s.licenseManager.IsTrialValid() {
 			writeJSON(w, TrialStatusResponse{
 				Active:        true,
@@ -146,11 +164,14 @@ func (s *Server) handleLicenseTrial(w http.ResponseWriter, r *http.Request) {
 		}
 
 	case http.MethodPost:
-		// Start trial.
 		result := s.licenseManager.StartTrial()
+		if !result.Success {
+			writeError(w, r, activationRefused(result))
+			return
+		}
 		writeJSON(w, result)
 
 	default:
-		WriteMethodNotAllowed(w)
+		writeMethodNotAllowed(w, r)
 	}
 }
