@@ -3,29 +3,31 @@
  *
  * Configuration panel for Stem: the shared RightDrawer with SettingsTabs.
  *
- * The drawer holds app-global concerns, one tab each:
- *   - General: theme, language, automatic updates (ADR-0012)
- *   - License: license management
+ * The drawer holds app-wide concerns, one tab each, in the fleet order:
+ *   - General: theme and language
+ *   - License & updates: license management and automatic updates (ADR-0012)
+ *   - Account: two-factor authentication and passkeys
+ *   - Daemon: the build the daemon runs and its uptime
  *
  * Tests are configured and run on their own module pages, not here. Role
- * selection lives in the header RoleChip, interface selection in the
- * HeaderInterfaceSelector.
+ * selection lives in the rail footer's product slot.
  */
 
-import { Cog, KeyRound } from 'lucide-react';
+import { Cog, KeyRound, Server, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RightDrawer } from '../shared/RightDrawer';
 import { SettingsTabs } from '../shared/SettingsTabs';
+import { AccountSection } from './account/AccountSection';
 import { LicenseSection } from './LicenseSection';
-import { AppearanceSection, LanguageSection, UpdateSection } from './settings';
+import { AppearanceSection, DaemonSection, LanguageSection, UpdateSection } from './settings';
 
 interface SettingsDrawerProps {
   isOpen: boolean;
   onClose: () => void;
 }
 
-type TabId = 'general' | 'license';
+type TabId = 'general' | 'license' | 'account' | 'daemon';
 
 export function SettingsDrawer({ isOpen, onClose }: SettingsDrawerProps): React.ReactElement {
   const { t } = useTranslation(['common', 'settings']);
@@ -34,6 +36,12 @@ export function SettingsDrawer({ isOpen, onClose }: SettingsDrawerProps): React.
   const tabs = [
     { id: 'general', label: t('settings:tabs.general'), icon: <Cog className="h-4 w-4" /> },
     { id: 'license', label: t('settings:tabs.license'), icon: <KeyRound className="h-4 w-4" /> },
+    {
+      id: 'account',
+      label: t('settings:tabs.account'),
+      icon: <ShieldCheck className="h-4 w-4" />,
+    },
+    { id: 'daemon', label: t('settings:tabs.daemon'), icon: <Server className="h-4 w-4" /> },
   ];
 
   return (
@@ -55,11 +63,19 @@ export function SettingsDrawer({ isOpen, onClose }: SettingsDrawerProps): React.
             <>
               <AppearanceSection />
               <LanguageSection />
+            </>
+          ) : null}
+
+          {tab === 'license' ? (
+            <>
+              <LicenseSection />
               <UpdateSection />
             </>
           ) : null}
 
-          {tab === 'license' ? <LicenseSection /> : null}
+          {tab === 'account' ? <AccountSection /> : null}
+
+          {tab === 'daemon' ? <DaemonSection /> : null}
         </div>
       </SettingsTabs>
     </RightDrawer>

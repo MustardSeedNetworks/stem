@@ -1,18 +1,11 @@
 {
-  "accountSecurity": {
-    "description": "Manage two-factor authentication and passkeys.",
-    "eyebrow": "Account",
-    "label": "Security"
-  },
   "benchmark": {
     "description": "RFC 2544 throughput, latency, frame-loss, and back-to-back measurements.",
-    "eyebrow": "Test module",
-    "label": "Benchmark"
+    "label": "Throughput (RFC 2544)"
   },
   "certify": {
     "description": "RFC 2889 forwarding, RFC 6349 TCP throughput, and TSN time-sensitive networking certification.",
-    "eyebrow": "Test module",
-    "label": "Certify"
+    "label": "Compliance (RFC 2889 / 6349 / TSN)"
   },
   "history": {
     "clear": "Clear history",
@@ -26,7 +19,7 @@
     "failed": "Failed",
     "filterAll": "All",
     "filterFailed": "Failed",
-    "label": "History",
+    "label": "Results",
     "metrics": "Metrics",
     "noVerdict": "No verdict recorded",
     "passed": "Passed",
@@ -37,7 +30,6 @@
     "scope_other": "Kept in this browser only · {{count}} of {{max}} runs",
     "exportCsv": "Export CSV",
     "exportJson": "Export JSON",
-    "eyebrow": "Results",
     "confirmDeleteTitle": "Delete this run?",
     "confirmDeleteMessage": "The run is removed from this browser. This cannot be undone.",
     "confirmClearTitle": "Clear all history?",
@@ -53,22 +45,18 @@
   },
   "measure": {
     "description": "Y.1731 OAM delay / loss / synthetic loss measurement.",
-    "eyebrow": "Test module",
-    "label": "Measure"
+    "label": "OAM (Y.1731)"
   },
   "reflector": {
     "description": "Loopback reflector — bounces frames back to the test master for end-to-end measurement.",
-    "eyebrow": "Test module",
     "label": "Reflector"
   },
   "serviceTest": {
     "description": "Y.1564 / MEF service activation and performance verification.",
-    "eyebrow": "Test module",
-    "label": "ServiceTest"
+    "label": "Service activation (Y.1564)"
   },
   "trafficGen": {
     "description": "Custom traffic generation — shape streams, drive load, and validate paths.",
-    "eyebrow": "Test module",
-    "label": "TrafficGen"
+    "label": "Traffic generator"
   }
 }

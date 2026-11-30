@@ -14,6 +14,7 @@ import { History } from 'lucide-react';
 import { type JSX, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useTableLabels } from '../hooks/useTableLabels';
+import { useModuleLabel } from '../lib/useModuleLabel';
 import { Alert } from '../shared/Alert';
 import { Button } from '../shared/Button';
 import { Card } from '../shared/Card';
@@ -67,6 +68,7 @@ function formatWhen(iso?: string): string {
 export function HistoryPage(): JSX.Element {
   const { t } = useTranslation('pages');
   const { t: tCommon } = useTranslation('common');
+  const moduleLabel = useModuleLabel();
   const results = useHistoryStore((s) => s.results);
   const remove = useHistoryStore((s) => s.remove);
   const clear = useHistoryStore((s) => s.clear);
@@ -97,8 +99,8 @@ export function HistoryPage(): JSX.Element {
     {
       key: 'module',
       header: t('history.colModule'),
-      cell: (r) => r.module,
-      sortValue: (r) => r.module,
+      cell: (r) => moduleLabel(r.module),
+      sortValue: (r) => moduleLabel(r.module),
     },
     {
       key: 'completedAt',
@@ -204,7 +206,8 @@ export function HistoryPage(): JSX.Element {
           data-testid="history-detail"
         >
           <p className="mb-3 text-sm text-text-muted">
-            {t('history.selectedRun')} · {selected.module} · {formatWhen(selected.completedAt)}
+            {t('history.selectedRun')} · {moduleLabel(selected.module)} ·{' '}
+            {formatWhen(selected.completedAt)}
           </p>
           {selected.error ? (
             <Alert tone="error" title={t('history.error')} className="mb-3">

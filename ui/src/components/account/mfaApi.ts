@@ -13,7 +13,7 @@
  * session exists, so it is CSRF-exempt and `authFetch` would reject it.
  */
 
-import { authFetch } from '../../../stores/auth-store';
+import { authFetch } from '../../stores/auth-store';
 
 const API_BASE = '/api/v1';
 
@@ -39,25 +39,10 @@ export interface TotpSetupResponse {
   qrCodePngBase64: string;
 }
 
-export interface MFARequiredResponse {
-  mfaRequired: true;
-  mfaToken: string;
-  factor: string;
-}
-
 export interface AuthLoginResponse {
   token: string;
   refreshToken?: string;
   expiresAt: number;
-}
-
-export type LoginResponse = MFARequiredResponse | AuthLoginResponse;
-
-/**
- * Type-guard: did the login endpoint return an MFA challenge?
- */
-export function isMFARequired(value: LoginResponse): value is MFARequiredResponse {
-  return (value as MFARequiredResponse).mfaRequired === true;
 }
 
 // authFetch returns the Response rather than throwing on a non-2xx, so

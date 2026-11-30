@@ -37,7 +37,7 @@ test.describe('License panel', () => {
     );
     await page.goto('/');
     await rail(page, 'rail-settings').click();
-    await openSettingsTab(page, 'License');
+    await openSettingsTab(page, 'License & updates');
 
     const response = await status;
     expect(response.status()).toBe(200);
@@ -61,14 +61,14 @@ test.describe('License panel', () => {
     // The first open loads the drawer's code at full speed; the second, with
     // the clock held, is the one under test.
     await rail(page, 'rail-settings').click();
-    await openSettingsTab(page, 'License');
+    await openSettingsTab(page, 'License & updates');
     await expect(drawer.getByText('Not Activated')).toBeVisible();
     await drawer.getByTestId('settings-drawer-close').click();
     await expect(drawer).toBeHidden();
 
     await page.clock.pauseAt(new Date(Date.now() + 60_000));
     await rail(page, 'rail-settings').click();
-    await openSettingsTab(page, 'License');
+    await openSettingsTab(page, 'License & updates');
     await expect(drawer.getByText('Not Activated')).toBeVisible();
 
     const field = drawer.getByPlaceholder('MSN1.<payload>.<signature>');
@@ -82,7 +82,7 @@ test.describe('License panel', () => {
   test('an activation attempt reaches the daemon with CSRF and is answered', async ({ page }) => {
     await page.goto('/');
     await rail(page, 'rail-settings').click();
-    await openSettingsTab(page, 'License');
+    await openSettingsTab(page, 'License & updates');
     const drawer = page.getByTestId('settings-drawer');
     await expect(drawer.getByText('Not Activated')).toBeVisible();
 

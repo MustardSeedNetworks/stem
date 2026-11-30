@@ -95,7 +95,7 @@ test.describe('history records a finished run', () => {
     expect(result.completedAt).toBeTruthy();
     expect(result.duration).toBeGreaterThanOrEqual(0);
 
-    await page.goto('/history');
+    await page.goto('/results');
     const row = page.getByTestId('history-table').getByRole('row', { name: /reflect/ });
     await expect(row).toBeVisible({ timeout: 10000 });
 

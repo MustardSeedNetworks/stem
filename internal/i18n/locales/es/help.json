@@ -363,42 +363,42 @@
         "laymanDef": "Proporción de tramas transmitidas que no llegan al destino."
       },
       "benchmark": {
-        "term": "Benchmark",
+        "term": "Throughput (RFC 2544)",
         "fullName": "Pruebas comparativas de equipos",
         "category": "Stem",
         "techDef": "Mide rendimiento (throughput), latencia (latency), pérdida y ráfagas en una red de prueba aislada.",
         "laymanDef": "Mide rendimiento (throughput), latencia (latency), pérdida y ráfagas en una red de prueba aislada."
       },
       "servicetest": {
-        "term": "ServiceTest",
+        "term": "Activación de servicio (Y.1564)",
         "fullName": "Activación de servicios Ethernet",
         "category": "Stem",
         "techDef": "Comprueba la configuración y el rendimiento sostenido frente a los criterios de aceptación acordados.",
         "laymanDef": "Comprueba la configuración y el rendimiento sostenido frente a los criterios de aceptación acordados."
       },
       "trafficgen": {
-        "term": "TrafficGen",
+        "term": "Generador de tráfico",
         "fullName": "Generación controlada de tráfico",
         "category": "Stem",
         "techDef": "Genera tráfico con la tasa, el tamaño de trama y la duración seleccionados.",
         "laymanDef": "Genera tráfico con la tasa, el tamaño de trama y la duración seleccionados."
       },
       "measure": {
-        "term": "Measure",
+        "term": "OAM (Y.1731)",
         "fullName": "Medición de servicios Ethernet",
         "category": "Stem",
         "techDef": "Usa OAM Y.1731 para comprobar retardo, pérdida y conectividad.",
         "laymanDef": "Usa OAM Y.1731 para comprobar retardo, pérdida y conectividad."
       },
       "certify": {
-        "term": "Certify",
+        "term": "Conformidad (RFC 2889 / 6349 / TSN)",
         "fullName": "Validación de conmutadores, TCP y TSN",
         "category": "Stem",
         "techDef": "Ejecuta pruebas de conmutadores, TCP y TSN frente a umbrales configurados. El nombre del módulo no implica certificación de terceros.",
         "laymanDef": "Ejecuta pruebas de conmutadores, TCP y TSN frente a umbrales configurados. El nombre del módulo no implica certificación de terceros."
       },
       "history": {
-        "term": "Historial",
+        "term": "Resultados",
         "fullName": "Resultados guardados",
         "category": "Stem",
         "techDef": "Revisa las mediciones de ejecuciones terminadas. Selecciona una ejecución para ver su resultado o eliminar una entrada innecesaria.",

@@ -363,42 +363,42 @@
         "laymanDef": "Packets that got lost along the way."
       },
       "benchmark": {
-        "term": "Benchmark",
+        "term": "Throughput (RFC 2544)",
         "fullName": "Equipment benchmarking",
         "category": "Stem",
         "techDef": "Evaluate equipment throughput, latency, loss and burst handling on an isolated test network.",
         "laymanDef": "Evaluate equipment throughput, latency, loss and burst handling on an isolated test network."
       },
       "servicetest": {
-        "term": "ServiceTest",
+        "term": "Service activation (Y.1564)",
         "fullName": "Ethernet service activation",
         "category": "Stem",
         "techDef": "Check service configuration and sustained performance against the agreed acceptance criteria.",
         "laymanDef": "Check service configuration and sustained performance against the agreed acceptance criteria."
       },
       "trafficgen": {
-        "term": "TrafficGen",
+        "term": "Traffic generator",
         "fullName": "Controlled traffic generation",
         "category": "Stem",
         "techDef": "Generate a defined traffic pattern with the selected rate, frame size and duration.",
         "laymanDef": "Generate a defined traffic pattern with the selected rate, frame size and duration."
       },
       "measure": {
-        "term": "Measure",
+        "term": "OAM (Y.1731)",
         "fullName": "Ethernet service measurement",
         "category": "Stem",
         "techDef": "Use Y.1731 OAM measurements to check service delay, loss and connectivity.",
         "laymanDef": "Use Y.1731 OAM measurements to check service delay, loss and connectivity."
       },
       "certify": {
-        "term": "Certify",
+        "term": "Compliance (RFC 2889 / 6349 / TSN)",
         "fullName": "Switch, TCP and TSN validation",
         "category": "Stem",
         "techDef": "Run switch, TCP and TSN tests against configured thresholds. The module name does not imply third-party certification.",
         "laymanDef": "Run switch, TCP and TSN tests against configured thresholds. The module name does not imply third-party certification."
       },
       "history": {
-        "term": "History",
+        "term": "Results",
         "fullName": "Saved test results",
         "category": "Stem",
         "techDef": "Review completed runs and their measurements. Select a run to inspect its result or remove an unneeded entry.",

@@ -20,6 +20,7 @@ import { ReflectorSection } from '../components/settings/ReflectorSection';
 import { useAppContext } from '../contexts/AppContext';
 import { useRole } from '../contexts/RoleContext';
 import { useCapabilities } from '../hooks/useCapabilities';
+import { formatUptime } from '../lib/formatUptime';
 import { Alert } from '../shared/Alert';
 import { Button } from '../shared/Button';
 import { Card } from '../shared/Card';
@@ -40,13 +41,6 @@ function formatNumber(num: number): string {
     return `${(num / 1e3).toFixed(2)}K`;
   }
   return num.toString();
-}
-
-function formatUptime(seconds: number): string {
-  const h = Math.floor(seconds / 3600);
-  const m = Math.floor((seconds % 3600) / 60);
-  const s = seconds % 60;
-  return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
 }
 
 interface StatsCardProps {

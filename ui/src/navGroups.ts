@@ -1,57 +1,60 @@
 /**
  * Sidebar navigation for Stem.
  *
- * Reflector and History are top-level items (no group header). Tests
- * remain grouped under a single 'Tests' header (one entry per module).
- * The previous singleton 'Mode' group was removed in #66; the role
- * selector now lives in the header RoleChip.
+ * The rail follows the stem's role, because a stem runs in one role at a
+ * time and the other role's pages have nothing for it to do:
+ *   - Reflector: the Reflector page, then Results.
+ *   - Test Master: the Tests group (one entry per module), then Results
+ *     directly under it. The Reflector page is a control surface for the
+ *     Reflector role only, so a Test Master's rail leaves it out.
+ * Both routes stay reachable by URL; each page's RoleGuard offers the switch.
+ * The role selector lives in the rail footer's product slot.
  *
  * Item labels resolve from the same pages.{i18nKey}.label keys the page
- * registry uses, so the rail and the page header cannot disagree and a
- * translator sees one canonical label per route. Most stem modules are
- * glossary terms and read the same in every locale (Reflector, Benchmark,
- * ServiceTest, TrafficGen, Measure, Certify); History and Security are
- * ordinary words and do translate — which is why they were the two the
- * rail used to get wrong.
+ * registry uses, and the group label from the same common.sections.* key the
+ * page kicker uses, so the rail and the page header cannot disagree.
  */
-import {
-  Award,
-  BarChart3,
-  History,
-  Repeat,
-  Settings2,
-  ShieldCheck,
-  Waves,
-  Zap,
-} from 'lucide-react';
+import { Award, BarChart3, History, Repeat, Settings2, Waves, Zap } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { useRole } from './contexts/RoleContext';
 import type { SidebarNavGroup } from './ui/Sidebar';
 
 export function useNavGroups(): SidebarNavGroup[] {
   const { t } = useTranslation('pages');
   const { t: tCommon } = useTranslation('common');
+  const { role } = useRole();
+  const results: SidebarNavGroup = {
+    label: '',
+    items: [{ path: '/results', label: t('history.label'), icon: History }],
+  };
+  if (role === 'reflector') {
+    return [
+      {
+        label: '',
+        items: [{ path: '/reflector', label: t('reflector.label'), icon: Repeat }],
+      },
+      results,
+    ];
+  }
   return [
     {
-      label: '',
-      items: [{ path: '/reflector', label: t('reflector.label'), icon: Repeat }],
-    },
-    {
-      label: tCommon('sections.modules'),
+      label: tCommon('sections.tests'),
       items: [
-        { path: '/tests/benchmark', label: t('benchmark.label'), icon: BarChart3 },
-        { path: '/tests/servicetest', label: t('serviceTest.label'), icon: Settings2 },
+        {
+          path: '/tests/benchmark',
+          label: t('benchmark.label'),
+          icon: BarChart3,
+        },
+        {
+          path: '/tests/servicetest',
+          label: t('serviceTest.label'),
+          icon: Settings2,
+        },
         { path: '/tests/trafficgen', label: t('trafficGen.label'), icon: Zap },
         { path: '/tests/measure', label: t('measure.label'), icon: Waves },
         { path: '/tests/certify', label: t('certify.label'), icon: Award },
       ],
     },
-    {
-      label: '',
-      items: [{ path: '/history', label: t('history.label'), icon: History }],
-    },
-    {
-      label: tCommon('sections.account'),
-      items: [{ path: '/account/security', label: t('accountSecurity.label'), icon: ShieldCheck }],
-    },
+    results,
   ];
 }

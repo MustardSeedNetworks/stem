@@ -4,8 +4,8 @@ import { skipSetupWizard } from './helpers/auth';
 /**
  * Module Pages Tests
  *
- * Validates that each test-module page (Benchmark, ServiceTest, TrafficGen,
- * Measure, Certify) listed in the Stem module architecture renders with its
+ * Validates that each test-module page (Throughput, Service activation,
+ * Traffic generator, OAM, Compliance) listed in the Stem module architecture renders with its
  * module name. After the #66 redesign these moved from "dashboard cards" to
  * dedicated routes under /tests/*; the sidebar has Test group nav links
  * pointing at each.
@@ -25,16 +25,16 @@ import { skipSetupWizard } from './helpers/auth';
  * whose name contains the rail button's whole name.
  *
  * Now: the page title's own test id, and the exact expected string. The route
- * slug is not the title (`servicetest` -> "ServiceTest", `trafficgen` ->
- * "TrafficGen"), so the mapping is spelled out rather than derived — deriving
+ * slug is not the title (`servicetest` -> "Service activation (Y.1564)",
+ * `measure` -> "OAM (Y.1731)"), so the mapping is spelled out rather than derived — deriving
  * it is what pushed the old version toward a case-insensitive regex.
  */
 const MODULE_PAGES = [
-  { slug: 'benchmark', title: 'Benchmark' },
-  { slug: 'servicetest', title: 'ServiceTest' },
-  { slug: 'trafficgen', title: 'TrafficGen' },
-  { slug: 'measure', title: 'Measure' },
-  { slug: 'certify', title: 'Certify' },
+  { slug: 'benchmark', title: 'Throughput (RFC 2544)' },
+  { slug: 'servicetest', title: 'Service activation (Y.1564)' },
+  { slug: 'trafficgen', title: 'Traffic generator' },
+  { slug: 'measure', title: 'OAM (Y.1731)' },
+  { slug: 'certify', title: 'Compliance (RFC 2889 / 6349 / TSN)' },
 ] as const;
 
 test.describe('Module Cards', () => {

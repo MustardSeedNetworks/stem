@@ -517,9 +517,18 @@
       }
     }
   },
+  "daemon": {
+    "title": "Daemon",
+    "version": "Versión",
+    "commit": "Commit",
+    "buildTime": "Compilado",
+    "uptime": "Tiempo activo"
+  },
   "tabs": {
     "label": "Secciones de configuración",
     "general": "General",
-    "license": "Licencia"
+    "license": "Licencia y actualizaciones",
+    "account": "Cuenta",
+    "daemon": "Daemon"
   }
 }

@@ -2,17 +2,17 @@ import { expect, test } from '@playwright/test';
 import { skipSetupWizard } from './helpers/auth';
 
 /**
- * History Page (/history) E2E
+ * Results Page (/results) E2E
  *
  * Covers the test result history surface:
  * - Page renders with the proper heading
  * - Either a result snapshot or an "open the history drawer" hint is visible
  */
 
-test.describe('History Page', () => {
+test.describe('Results Page', () => {
   test.beforeEach(async ({ page }) => {
     await skipSetupWizard(page);
-    await page.goto('/history');
+    await page.goto('/results');
     await expect(page.getByTestId('page-header-title')).toBeVisible({
       timeout: 10000,
     });
@@ -24,17 +24,17 @@ test.describe('History Page', () => {
     await expect(page.getByTestId('page-header-title')).toBeVisible();
   });
 
-  test('should land on the /history route', async ({ page }) => {
-    await expect(page).toHaveURL(/\/history$/);
+  test('should land on the /results route', async ({ page }) => {
+    await expect(page).toHaveURL(/\/results$/);
   });
 
   test('should render either a result snapshot or an empty hint', async ({ page }) => {
     // The body always renders SOMETHING under the page header — either
     // the latest test result card OR the sidebar-drawer pointer text.
     // The simplest stable assertion is that the page-header is mounted
-    // and the page is at /history (asserted in beforeEach + the
+    // and the page is at /results (asserted in beforeEach + the
     // route test above) — re-checking the header here matches what
-    // this test is really after: "the History page renders without
+    // this test is really after: "the Results page renders without
     // crashing for both empty and populated states."
     await expect(page.getByTestId('page-header-title')).toBeVisible();
   });

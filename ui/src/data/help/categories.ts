@@ -99,7 +99,7 @@ isolation, and scheduled latency meet industrial automation requirements.`,
   },
   trafficgen: {
     id: 'trafficgen',
-    name: 'TrafficGen',
+    name: 'Traffic generator',
     fullName: 'Custom Traffic Generation',
     summary: 'Generate custom traffic patterns for specialized testing scenarios.',
     description: `Traffic generation tools for creating custom test patterns.

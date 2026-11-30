@@ -29,13 +29,16 @@ the same install.
 
 ### Test modules
 
-| Module | Standard | Test Types |
-| --- | --- | --- |
-| **Benchmark** | RFC 2544 | throughput, latency, frame loss, back-to-back |
-| **ServiceTest** | ITU-T Y.1564, MEF 48/49 | config + performance test, full service test |
-| **TrafficGen** | custom | scriptable stream generation |
-| **Measure** | ITU-T Y.1731 | delay, loss, synthetic loss measurement, loopback (OAM) |
-| **Certify** | RFC 2889 / RFC 6349 / IEEE 802.1Qbv | LAN switch certification, TCP throughput, TSN gate-timing |
+Each module is a page under **Tests** in the web UI, where its tests are
+picked, configured and run. The module id is what the CLI and API use.
+
+| Module (web UI) | Module id | Standard | Test Types |
+| --- | --- | --- | --- |
+| **Throughput (RFC 2544)** | `benchmark` | RFC 2544 | throughput, latency, frame loss, back-to-back |
+| **Service activation (Y.1564)** | `servicetest` | ITU-T Y.1564, MEF 48/49 | config + performance test, full service test |
+| **Traffic generator** | `trafficgen` | custom | scriptable stream generation |
+| **OAM (Y.1731)** | `measure` | ITU-T Y.1731 | delay, loss, synthetic loss measurement, loopback (OAM) |
+| **Compliance (RFC 2889 / 6349 / TSN)** | `certify` | RFC 2889 / RFC 6349 / IEEE 802.1Qbv | LAN switch certification, TCP throughput, TSN gate-timing |
 
 ### Interfaces
 
@@ -167,7 +170,7 @@ offline — there is no phone-home — and bound to three devices by default via
 hardware fingerprint. The binary embeds only the public key, so a Stem build
 cannot mint a license.
 
-Start a trial from the web UI (Settings → License → Start Trial), or:
+Start a trial from the web UI (Settings → License & updates → Start Trial), or:
 
 ```bash
 stem license --trial

@@ -1829,7 +1829,7 @@ jobs:
       start-command: ./scripts/e2e-daemon.sh "$RUNNER_TEMP/stem-phone-width" 8444
       setup-command: E2E_ADMIN_PASSWORD="$(cat "$RUNNER_TEMP/stem-phone-width/admin-password")" node ui/e2e/phone-width-sign-in.ts
       storage-state: phone-width-state.json
-      routes: '["/reflector", "/tests/benchmark", "/tests/servicetest", "/tests/trafficgen", "/tests/measure", "/tests/certify", "/history", "/account/security"]'
+      routes: '["/reflector", "/tests/benchmark", "/tests/servicetest", "/tests/trafficgen", "/tests/measure", "/tests/certify", "/results"]'
       rail-testid: desktop-sidebar
       primary-action-testid: start-test-button
 

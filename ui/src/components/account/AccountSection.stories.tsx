@@ -1,19 +1,19 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, spyOn, userEvent, within } from 'storybook/test';
+import { AccountSection } from './AccountSection';
 import { mfaApi } from './mfaApi';
-import { SecurityPage } from './SecurityPage';
 import { TotpSetupModal } from './TotpSetupModal';
 
 // Storybook has no daemon, so the page's status fetch is answered here. Each
 // play function waits for the loaded card before the a11y check runs, or axe
 // would only ever see the loading line.
-const meta: Meta<typeof SecurityPage> = {
-  title: 'Pages/Account/Security',
-  component: SecurityPage,
+const meta: Meta<typeof AccountSection> = {
+  title: 'Settings/AccountSection',
+  component: AccountSection,
 };
 
 export default meta;
-type Story = StoryObj<typeof SecurityPage>;
+type Story = StoryObj<typeof AccountSection>;
 
 export const TotpDisabled: Story = {
   beforeEach: () => {

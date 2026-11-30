@@ -41,7 +41,7 @@ test.describe('History export', () => {
     await page.addInitScript((runs) => {
       window.localStorage.setItem('stem-result-history', JSON.stringify(runs));
     }, stored);
-    await page.goto('/history');
+    await page.goto('/results');
     await expect(
       page.getByTestId('history-table').getByRole('row', { name: /Y\.1564/ }),
     ).toBeVisible();

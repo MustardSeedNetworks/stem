@@ -171,11 +171,7 @@
     "notifications": "Notificaciones"
   },
   "sections": {
-    "modules": "Módulos de Prueba",
-    "configuration": "Configuración",
-    "results": "Resultados",
-    "system": "Sistema",
-    "account": "Cuenta"
+    "tests": "Pruebas"
   },
   "prompts": {
     "continue": "Presione Enter para continuar...",
@@ -301,23 +297,23 @@
       "actions": "Inicie una prueba de 14 días con <code>stem license trial</code> o active una clave Professional con <code2>stem license activate -k &lt;KEY&gt;</code2>.",
       "modules": {
         "benchmark": {
-          "name": "Benchmark",
+          "name": "Throughput (RFC 2544)",
           "pitch": "Throughput, latency, pérdida de tramas y back-to-back según RFC 2544, ejecutados contra un reflector e informados por tamaño de trama."
         },
         "serviceTest": {
-          "name": "ServiceTest",
+          "name": "Activación de servicio (Y.1564)",
           "pitch": "Activación de servicio Y.1564 y las pruebas de servicio MEF: ejecuciones de configuración y rendimiento que demuestran que un circuito cumple el CIR, el EIR y el retardo con los que se vendió."
         },
         "trafficGen": {
-          "name": "TrafficGen",
+          "name": "Generador de tráfico",
           "pitch": "Flujos de tráfico personalizados con el tamaño de trama, la tasa y el patrón que elija, para cargar una ruta que las suites estándar no describen."
         },
         "measure": {
-          "name": "Measure",
+          "name": "OAM (Y.1731)",
           "pitch": "Supervisión del rendimiento según Y.1731: retardo de trama, pérdida de trama, medición sintética de pérdida y bucle invertido contra un MEP par."
         },
         "certify": {
-          "name": "Certify",
+          "name": "Conformidad (RFC 2889 / 6349 / TSN)",
           "pitch": "Reenvío, almacenamiento en caché, aprendizaje y congestión de conmutadores según RFC 2889; throughput TCP según RFC 6349; y temporización, aislamiento y latency TSN."
         }
       }

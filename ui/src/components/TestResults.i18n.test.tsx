@@ -29,7 +29,8 @@ describe('TestResults — real locale copy', () => {
       />,
     );
 
-    expect(screen.getByText('Módulo: benchmark')).toBeInTheDocument();
+    // The daemon's module id reads as the rail names the module.
+    expect(screen.getByText('Módulo: Throughput (RFC 2544)')).toBeInTheDocument();
     expect(screen.queryByText(/Module:/)).toBeNull();
   });
 

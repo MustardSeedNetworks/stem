@@ -473,7 +473,7 @@ installs a newer version. `--source` takes `github` (the default), an
 releases out as `<base>/vX.Y.Z/<asset>`.
 
 Automatic updates are **off** until an operator turns them on, under
-**Settings → Updates** in the web UI or from the CLI:
+**Settings → License & updates** in the web UI or from the CLI:
 
 ```bash
 sudo stem update --automatic on                              # daily, from GitHub

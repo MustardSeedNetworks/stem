@@ -9,11 +9,11 @@
 
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { registerPasskey } from '../../../lib/webauthn-register';
+import { registerPasskey } from '../../lib/webauthn-register';
+import { AccountSection } from './AccountSection';
 import { MFAError, type MFAStatusResponse, mfaApi } from './mfaApi';
-import { SecurityPage } from './SecurityPage';
 
-vi.mock('../../../lib/webauthn-register', () => ({
+vi.mock('../../lib/webauthn-register', () => ({
   registerPasskey: vi.fn(),
 }));
 
@@ -42,7 +42,7 @@ function status(over: Partial<MFAStatusResponse> = {}): MFAStatusResponse {
 
 async function renderLoaded(initial: MFAStatusResponse = status()) {
   vi.mocked(mfaApi.status).mockResolvedValue(initial);
-  render(<SecurityPage />);
+  render(<AccountSection />);
   await screen.findByRole('heading', { name: 'Two-factor authentication' });
 }
 
@@ -58,10 +58,10 @@ beforeEach(() => {
   vi.mocked(registerPasskey).mockReset();
 });
 
-describe('SecurityPage status', () => {
+describe('AccountSection status', () => {
   it('shows loading until the status answers', async () => {
     vi.mocked(mfaApi.status).mockReturnValue(new Promise(() => undefined));
-    render(<SecurityPage />);
+    render(<AccountSection />);
 
     expect(screen.getByText('Loading...')).toBeInTheDocument();
   });
@@ -83,7 +83,7 @@ describe('SecurityPage status', () => {
 
   it('renders a status failure as an alert', async () => {
     vi.mocked(mfaApi.status).mockRejectedValue(new MFAError(500, 'status store offline'));
-    render(<SecurityPage />);
+    render(<AccountSection />);
 
     expect(await screen.findByRole('alert')).toHaveTextContent('status store offline');
     expect(screen.getByTestId('passkey-count')).toHaveTextContent('Registered passkeys: 0');

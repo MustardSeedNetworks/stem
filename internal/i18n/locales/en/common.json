@@ -171,11 +171,7 @@
     "notifications": "Notifications"
   },
   "sections": {
-    "modules": "Test Modules",
-    "configuration": "Configuration",
-    "results": "Results",
-    "system": "System",
-    "account": "Account"
+    "tests": "Tests"
   },
   "prompts": {
     "continue": "Press Enter to continue...",
@@ -301,23 +297,23 @@
       "actions": "Start a 14-day trial with <code>stem license trial</code>, or activate a Professional key with <code2>stem license activate -k &lt;KEY&gt;</code2>.",
       "modules": {
         "benchmark": {
-          "name": "Benchmark",
+          "name": "Throughput (RFC 2544)",
           "pitch": "RFC 2544 throughput, latency, frame loss and back-to-back, run against a reflector and reported per frame size."
         },
         "serviceTest": {
-          "name": "ServiceTest",
+          "name": "Service activation (Y.1564)",
           "pitch": "Y.1564 service activation and the MEF service tests: configuration and performance runs that prove a circuit meets the CIR, EIR and delay it was sold with."
         },
         "trafficGen": {
-          "name": "TrafficGen",
+          "name": "Traffic generator",
           "pitch": "Custom traffic streams with the frame size, rate and pattern you choose, for loading a path the standard suites do not describe."
         },
         "measure": {
-          "name": "Measure",
+          "name": "OAM (Y.1731)",
           "pitch": "Y.1731 performance monitoring: frame delay, frame loss, synthetic loss measurement and loopback against a peer MEP."
         },
         "certify": {
-          "name": "Certify",
+          "name": "Compliance (RFC 2889 / 6349 / TSN)",
           "pitch": "RFC 2889 switch forwarding, caching, learning and congestion; RFC 6349 TCP throughput; and TSN timing, isolation and latency."
         }
       }

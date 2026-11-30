@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { loginViaUI } from './helpers/auth';
 import { rail } from './helpers/rail';
+import { openSettingsTab } from './helpers/settings';
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
@@ -30,13 +31,16 @@ test.describe('Passkeys', () => {
     await page.setExtraHTTPHeaders({ 'X-Forwarded-For': '198.51.100.82' });
     await addVirtualAuthenticator(page);
     await loginViaUI(page);
-    await page.goto('/account/security');
+    // Two-factor and passkeys live on the Settings drawer's Account tab.
+    await rail(page, 'rail-settings').click();
+    await openSettingsTab(page, 'Account');
     const count = page.getByTestId('passkey-count');
     const initialCount = await readPasskeyCount(count);
     await page.getByRole('button', { name: 'Add a passkey' }).click();
     await expect(page.getByText('Passkey registered.')).toBeVisible();
     await expect(count).toHaveText(`Registered passkeys: ${initialCount + 1}`);
 
+    await page.getByTestId('settings-drawer-close').click();
     await rail(page, 'rail-sign-out').click();
     await page.getByTestId('passkey-login').click();
     await expect(rail(page, 'rail-sign-out')).toBeVisible();

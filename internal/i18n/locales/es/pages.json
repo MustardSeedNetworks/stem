@@ -1,22 +1,15 @@
 {
-  "accountSecurity": {
-    "description": "Administre la autenticación de dos factores y las llaves de acceso.",
-    "eyebrow": "Cuenta",
-    "label": "Seguridad"
-  },
   "benchmark": {
     "description": "Mediciones RFC 2544 de throughput, latency, pérdida de tramas y ráfagas consecutivas.",
-    "eyebrow": "Módulo de prueba",
-    "label": "Benchmark"
+    "label": "Throughput (RFC 2544)"
   },
   "certify": {
     "description": "Certificación de reenvío RFC 2889, throughput TCP RFC 6349 y redes sensibles al tiempo TSN.",
-    "eyebrow": "Módulo de prueba",
-    "label": "Certify"
+    "label": "Conformidad (RFC 2889 / 6349 / TSN)"
   },
   "history": {
     "description": "Ejecuciones completadas, guardadas solo en este navegador. Otro navegador empieza vacío.",
-    "label": "Historial",
+    "label": "Resultados",
     "clear": "Borrar historial",
     "filterAll": "Todas",
     "filterFailed": "Fallidas",
@@ -37,7 +30,6 @@
     "scope_other": "Guardado solo en este navegador · {{count}} de {{max}} ejecuciones",
     "exportCsv": "Exportar CSV",
     "exportJson": "Exportar JSON",
-    "eyebrow": "Resultados",
     "confirmDeleteTitle": "¿Eliminar esta ejecución?",
     "confirmDeleteMessage": "La ejecución se elimina de este navegador. No se puede deshacer.",
     "confirmClearTitle": "¿Borrar todo el historial?",
@@ -53,22 +45,18 @@
   },
   "measure": {
     "description": "Medición Y.1731 OAM de retardo / pérdida / pérdida sintética.",
-    "eyebrow": "Módulo de prueba",
-    "label": "Measure"
+    "label": "OAM (Y.1731)"
   },
   "reflector": {
     "description": "Reflector de bucle: devuelve las tramas al test master para la medición de extremo a extremo.",
-    "eyebrow": "Módulo de prueba",
     "label": "Reflector"
   },
   "serviceTest": {
     "description": "Activación de servicio y verificación de rendimiento Y.1564 / MEF.",
-    "eyebrow": "Módulo de prueba",
-    "label": "ServiceTest"
+    "label": "Activación de servicio (Y.1564)"
   },
   "trafficGen": {
     "description": "Generación de tráfico personalizado: modele flujos, aplique carga y valide rutas.",
-    "eyebrow": "Módulo de prueba",
-    "label": "TrafficGen"
+    "label": "Generador de tráfico"
   }
 }

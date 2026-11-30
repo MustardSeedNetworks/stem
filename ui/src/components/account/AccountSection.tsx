@@ -1,40 +1,30 @@
 /**
- * Account Security page.
+ * Account tab of the Settings drawer.
  *
- * Wave 3 (#85) introduces MFA + WebAuthn. This page is the user-
- * facing surface for enrolling / disabling the second factor and for
- * adding passkeys. Kept intentionally compact — the dominant UX is the
- * login flow, not this configuration page.
+ * Wave 3 (#85) introduces MFA + WebAuthn. This is the user-facing surface
+ * for enrolling / disabling the second factor and for adding passkeys. It was
+ * a page of its own under an Account rail group with one item; it is account
+ * configuration, so it lives in Settings. Kept intentionally compact — the
+ * dominant UX is the login flow. The status loads each time the tab opens.
  */
 
 import { valibotResolver } from '@hookform/resolvers/valibot';
 import { type ReactElement, useCallback, useEffect, useState } from 'react';
 import { type SubmitHandler, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { registerPasskey } from '../../../lib/webauthn-register';
-import { TotpDisableSchema } from '../../../schemas/auth';
-import { Alert } from '../../../shared/Alert';
-import { Button } from '../../../shared/Button';
-import { Card } from '../../../shared/Card';
-import { FormField } from '../../../shared/FormField';
-import { Input } from '../../../shared/Input';
-import { Modal } from '../../../shared/Modal';
-import { StatusPill } from '../../../shared/StatusPill';
-import { RefreshAction } from '../../../ui/PageActions';
-import {
-  isMFARequired as _isMFARequired,
-  type MFAStatusResponse,
-  mfaApi,
-  type TotpSetupResponse,
-} from './mfaApi';
+import { registerPasskey } from '../../lib/webauthn-register';
+import { TotpDisableSchema } from '../../schemas/auth';
+import { Alert } from '../../shared/Alert';
+import { Button } from '../../shared/Button';
+import { Card } from '../../shared/Card';
+import { FormField } from '../../shared/FormField';
+import { Input } from '../../shared/Input';
+import { Modal } from '../../shared/Modal';
+import { StatusPill } from '../../shared/StatusPill';
+import { type MFAStatusResponse, mfaApi, type TotpSetupResponse } from './mfaApi';
 import { TotpSetupModal } from './TotpSetupModal';
 
-// Keep the unused export sentry happy so tree-shakers don't drop the
-// helper. The login form (App.tsx) is the actual consumer; importing
-// it from a typed location keeps the surface discoverable.
-export { _isMFARequired as isMFARequired };
-
-export function SecurityPage(): ReactElement {
+export function AccountSection(): ReactElement {
   const { t } = useTranslation(['security', 'common']);
   const [status, setStatus] = useState<MFAStatusResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -102,8 +92,7 @@ export function SecurityPage(): ReactElement {
   }
 
   return (
-    <section className="stack-xl">
-      <RefreshAction onRefresh={() => void refresh()} />
+    <section className="stack-lg" data-testid="account-section">
       {error ? <Alert tone="error">{error}</Alert> : null}
 
       <Card
