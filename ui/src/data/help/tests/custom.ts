@@ -10,7 +10,7 @@ export const customTests: Record<string, TestHelp> = {
     id: 'custom_stream',
     name: 'Custom Traffic Stream',
     standard: 'N/A',
-    category: 'TrafficGen',
+    category: 'Traffic generator',
     summary: 'Generate custom traffic patterns for specialized testing.',
     techDesc: `Custom traffic generation allows creation of arbitrary traffic patterns
 including burst mode, specific MAC addresses, VLAN tagging, and controlled rates.

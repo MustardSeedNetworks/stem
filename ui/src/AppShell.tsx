@@ -24,9 +24,10 @@ import { matchPath, Navigate, Route, Routes, useLocation } from 'react-router';
 import { useRoleSwitch } from './components/RoleSwitch';
 import { TestResults } from './components/TestResults';
 import { TestRunControls } from './components/TestRunControls';
+import { useRole } from './contexts/RoleContext';
 import { useConnectionStatus } from './hooks/useConnectionStatus';
 import { useNavGroups } from './navGroups';
-import { type PageConfig, usePages } from './pageRegistry';
+import { landingPath, type PageConfig, usePages } from './pageRegistry';
 import { documentTitle } from './shared/documentTitle';
 import type { RailStatus } from './shared/RailFooter';
 import { useRecordTestResult } from './stores/history-store';
@@ -72,6 +73,7 @@ export function AppShell({
   useRecordTestResult(testResult, testStatus);
   const navGroups = useNavGroups();
   const roleSwitch = useRoleSwitch();
+  const { role } = useRole();
   const connection = useConnectionStatus();
   const pages = usePages();
   const location = useLocation();
@@ -137,7 +139,7 @@ export function AppShell({
         <DaemonUnreachableBanner status={connection} />
         <Suspense fallback={<PageLoader />}>
           <Routes>
-            <Route path="/" element={<Navigate to="/reflector" replace={true} />} />
+            <Route path="/" element={<Navigate to={landingPath(role)} replace={true} />} />
             {pages.map((page) => (
               <Route
                 key={page.path}
@@ -204,7 +206,7 @@ function PageWithHeader({
     <PageActionsSlotContext.Provider value={actionsSlot}>
       <section className="stack-xl">
         <RoutedPageHeader
-          kicker={page.eyebrow}
+          kicker={page.kicker}
           title={page.label}
           section={page.section}
           subtitle={page.description}

@@ -55,7 +55,7 @@ though slot fills differ:
 - **Logout** — lives inside the profile dropdown menu (when a product
   has profiles); otherwise can live in sidebar footer or a user menu.
 - **Refresh** — page-specific action; mount on the relevant page.
-- **History** — sidebar nav item (or page-level drawer trigger);
+- **Results** — sidebar nav item (or page-level drawer trigger);
   not a header concern.
 - **Marketing taglines / company name** — header is for app chrome only.
 

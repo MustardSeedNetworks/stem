@@ -1,6 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 import { skipSetupWizard } from './helpers/auth';
 import { rail } from './helpers/rail';
+import { useRole } from './helpers/role';
 
 /**
  * Responsive Design Tests
@@ -139,6 +140,8 @@ test.describe('Mobile navigation', () => {
 
   test.beforeEach(async ({ page }) => {
     await skipSetupWizard(page);
+    // The module links are the Test Master's rail; a Reflector's has none.
+    await useRole(page, 'test_master');
     await page.goto('/');
     // Wait for the shell to finish hydrating before interacting. On webkit the
     // toggle was still being detached and re-attached when a tap landed
@@ -162,7 +165,7 @@ test.describe('Mobile navigation', () => {
     await toggle.tap();
 
     await expect(drawer).toBeInViewport();
-    await expect(drawer.getByRole('button', { name: 'Benchmark', exact: true })).toBeVisible();
+    await expect(drawer.getByTestId('nav-tests-benchmark')).toBeVisible();
   });
 
   test('the closed drawer is hidden, not parked off-screen', async ({ page }) => {
@@ -183,10 +186,10 @@ test.describe('Mobile navigation', () => {
     await page.getByTestId('mobile-nav-toggle').tap();
 
     const drawer = page.getByTestId('mobile-sidebar');
-    await drawer.getByRole('button', { name: 'Benchmark', exact: true }).tap();
+    await drawer.getByTestId('nav-tests-benchmark').tap();
 
     await expect(page).toHaveURL(/\/tests\/benchmark$/);
-    await expect(page.getByTestId('page-header-title')).toHaveText('Benchmark');
+    await expect(page.getByTestId('page-header-title')).toHaveText('Throughput (RFC 2544)');
   });
 
   test('the toggle is labelled for its current state, in the active locale', async ({ page }) => {

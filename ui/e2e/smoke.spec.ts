@@ -59,9 +59,9 @@ test.describe('smoke @ authenticated', { tag: '@smoke' }, () => {
     await expect(page.getByTestId('help-drawer')).toBeHidden();
   });
 
-  test('history page loads @smoke', async ({ page }) => {
-    await page.goto('/history');
-    await expect(page.getByTestId('page-header-title')).toHaveText('History', {
+  test('results page loads @smoke', async ({ page }) => {
+    await page.goto('/results');
+    await expect(page.getByTestId('page-header-title')).toHaveText('Results', {
       timeout: 10000,
     });
   });

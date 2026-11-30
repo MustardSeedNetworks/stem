@@ -150,8 +150,8 @@ function SidebarBody({
   onLogout,
 }: SidebarBodyProps) {
   const { t } = useTranslation();
-  // group.label is either a plain display string ("Account") or an
-  // i18n key ("common:sections.modules"). t() returns the translation
+  // group.label is either a plain display string ("Tests") or an
+  // i18n key ("common:sections.tests"). t() returns the translation
   // if the key resolves; otherwise the defaultValue (label itself).
   const translateLabel = (label: string): string =>
     label ? t(label, { defaultValue: label }) : '';

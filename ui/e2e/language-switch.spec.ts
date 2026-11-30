@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { useRole } from './helpers/role';
 
 /**
  * Language switching E2E
@@ -27,6 +28,9 @@ const LOCAL_STORAGE_KEY = 'stem-language';
 
 test.describe('Language switching', () => {
   test.beforeEach(async ({ page }) => {
+    // The markers are the Tests group header, which only a Test Master's rail
+    // carries.
+    await useRole(page, 'test_master');
     // Start from a clean storage state so default-detection is
     // exercised on every test (rather than carried-over preferences
     // from another spec file in the same run).
@@ -41,15 +45,17 @@ test.describe('Language switching', () => {
     const htmlLang = await page.locator('html').getAttribute('lang');
     expect(htmlLang).toBe('en');
 
-    // EN marker: "Test Modules" comes from common.sections.modules in
-    // en/common.json. Stable across UI shells.
+    // EN marker: "Tests" comes from common.sections.tests in en/common.json.
+    // Stable across UI shells.
     //
     // The canonical Sidebar renders the same body in both a mobile aside
     // (`lg:hidden`) and a desktop aside (`hidden lg:flex`), so this text exists
     // twice at every viewport. Scoped to the desktop aside's test id rather
     // than picked by index: `.last()` said "whichever comes second in the DOM",
     // which is only the desktop copy by accident of ordering (#941).
-    await expect(page.getByTestId('desktop-sidebar').getByText(/Test Modules/i)).toBeVisible();
+    await expect(
+      page.getByTestId('desktop-sidebar').getByText('Tests', { exact: true }),
+    ).toBeVisible();
   });
 
   test('flips to Spanish when localStorage is set to es', async ({ page }) => {
@@ -69,16 +75,13 @@ test.describe('Language switching', () => {
     // <html lang> must reflect active locale for accessibility tools.
     await expect.poll(async () => page.locator('html').getAttribute('lang')).toBe('es');
 
-    // ES marker: common.sections.modules -> "Módulos de Prueba" per
-    // es/common.json. Module names (Reflector, Benchmark, etc.) stay
-    // English per the glossary, so they're not viable markers.
+    // ES marker: common.sections.tests -> "Pruebas" per es/common.json.
     // Scoped to the desktop aside for the same reason as the English case.
     //
-    // Exact, not /M[oó]dulos/i. That character class accepted the string with
-    // or without its accent, and the catalog had it without -- so the spec
-    // passed while the comment above it described a value that did not exist.
+    // Exact, not a loose pattern: a character class once accepted a string
+    // with or without its accent while the catalog had it without.
     await expect(
-      page.getByTestId('desktop-sidebar').getByText('Módulos de Prueba', { exact: true }),
+      page.getByTestId('desktop-sidebar').getByText('Pruebas', { exact: true }),
     ).toBeVisible();
   });
 

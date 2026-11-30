@@ -6,6 +6,7 @@
  */
 
 export { AppearanceSection } from './AppearanceSection';
+export { DaemonSection } from './DaemonSection';
 export { LanguageSection } from './LanguageSection';
 
 // Section Components

@@ -13,24 +13,23 @@ import { skipSetupWizard } from './helpers/auth';
 /** Every `pageRegistry` route, with the tab title it must carry. */
 const TITLES: Record<string, string> = {
   '/reflector': 'Reflector · Stem',
-  '/tests/benchmark': 'Benchmark · Stem',
-  '/tests/servicetest': 'ServiceTest · Stem',
-  '/tests/trafficgen': 'TrafficGen · Stem',
-  '/tests/measure': 'Measure · Stem',
-  '/tests/certify': 'Certify · Stem',
-  '/history': 'History · Stem',
-  '/account/security': 'Security · Stem',
+  '/tests/benchmark': 'Throughput (RFC 2544) · Stem',
+  '/tests/servicetest': 'Service activation (Y.1564) · Stem',
+  '/tests/trafficgen': 'Traffic generator · Stem',
+  '/tests/measure': 'OAM (Y.1731) · Stem',
+  '/tests/certify': 'Compliance (RFC 2889 / 6349 / TSN) · Stem',
+  '/results': 'Results · Stem',
 };
 
-const EYEBROWS: Record<string, string> = {
-  '/reflector': 'Test module',
-  '/tests/benchmark': 'Test module',
-  '/tests/servicetest': 'Test module',
-  '/tests/trafficgen': 'Test module',
-  '/tests/measure': 'Test module',
-  '/tests/certify': 'Test module',
-  '/history': 'Results',
-  '/account/security': 'Account',
+/** The kicker is the page's rail group, or the product name for a page with none. */
+const KICKERS: Record<string, string> = {
+  '/reflector': 'Stem',
+  '/tests/benchmark': 'Tests',
+  '/tests/servicetest': 'Tests',
+  '/tests/trafficgen': 'Tests',
+  '/tests/measure': 'Tests',
+  '/tests/certify': 'Tests',
+  '/results': 'Stem',
 };
 
 test.describe('each route names itself', () => {
@@ -44,7 +43,7 @@ test.describe('each route names itself', () => {
       await expect(page.getByTestId('page-header-title')).toBeVisible({ timeout: 20000 });
       await expect(page).toHaveTitle(title);
 
-      await expect(page.getByTestId('page-header-eyebrow')).toHaveText(EYEBROWS[route] ?? '');
+      await expect(page.getByTestId('page-header-eyebrow')).toHaveText(KICKERS[route] ?? '');
       // The title is the nav label, and the trail names the page it ends on.
       await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toContainText(
         await page.getByTestId('page-header-title').innerText(),
@@ -56,7 +55,7 @@ test.describe('each route names itself', () => {
     await page.goto('/reflector', { waitUntil: 'domcontentloaded' });
     await expect(page).toHaveTitle(TITLES['/reflector']);
 
-    await page.getByTestId('desktop-sidebar').getByRole('button', { name: 'History' }).click();
-    await expect(page).toHaveTitle(TITLES['/history']);
+    await page.getByTestId('desktop-sidebar').getByTestId('nav-results').click();
+    await expect(page).toHaveTitle(TITLES['/results']);
   });
 });

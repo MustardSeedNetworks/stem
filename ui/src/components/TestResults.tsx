@@ -11,6 +11,7 @@
 
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useModuleLabel } from '../lib/useModuleLabel';
 import { Alert } from '../shared/Alert';
 import { Card } from '../shared/Card';
 import { StatusPill, type StatusTone } from '../shared/StatusPill';
@@ -77,6 +78,7 @@ const STEP_TONES: Record<string, StatusTone> = {
 
 export function TestResults({ testStatus, result }: TestResultsProps): ReactElement | null {
   const { t } = useTranslation('common');
+  const moduleLabel = useModuleLabel();
   if (!result) {
     // A run that has begun but has no result yet: what is happening, in one
     // sentence. Idle has nothing to say, so it renders nothing.
@@ -114,7 +116,7 @@ export function TestResults({ testStatus, result }: TestResultsProps): ReactElem
     >
       <p className="text-base font-semibold text-text-primary">{result.testType}</p>
       <p className="text-sm text-text-muted">
-        {t('results.moduleName', { module: result.module })}
+        {t('results.moduleName', { module: moduleLabel(result.module) })}
       </p>
 
       <HostLimitedWarning data={result.data} className="mt-3" />

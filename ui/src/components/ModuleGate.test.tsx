@@ -58,7 +58,7 @@ describe('ModuleGate', () => {
     renderGate();
 
     await waitFor(() => expect(screen.getByTestId('module-gate-pitch')).toBeVisible());
-    expect(screen.getByText('Benchmark is a Professional module')).toBeVisible();
+    expect(screen.getByText('Throughput (RFC 2544) is a Professional module')).toBeVisible();
     expect(screen.getByText(/RFC 2544 throughput, latency, frame loss/)).toBeVisible();
     // The form is the preview: still rendered, still readable, just inert.
     const form = screen.getByText('frame size').parentElement;
@@ -110,9 +110,9 @@ describe('ModuleGate', () => {
     renderGate();
 
     await waitFor(() =>
-      expect(screen.getByText('Benchmark es un módulo Professional')).toBeVisible(),
+      expect(screen.getByText('Throughput (RFC 2544) es un módulo Professional')).toBeVisible(),
     );
-    expect(screen.queryByText('Benchmark is a Professional module')).toBeNull();
+    expect(screen.queryByText('Throughput (RFC 2544) is a Professional module')).toBeNull();
     // No reset here: beforeEach owns the language, and switching it back while
     // the gate is still mounted re-renders it outside act().
   });

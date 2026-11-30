@@ -1,0 +1,38 @@
+/**
+ * DaemonSection — the Settings tab that says which daemon this UI is talking
+ * to: the build it runs (/__version) and how long it has been up (the stats
+ * poll the shell already makes). Read-only; the daemon is configured on the
+ * command line, not here.
+ */
+import type { ReactElement } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useAppContext } from '../../contexts/AppContext';
+import { useBuildVersion } from '../../hooks/useBuildVersion';
+import { formatUptime } from '../../lib/formatUptime';
+import { Card } from '../../shared/Card';
+
+export function DaemonSection(): ReactElement {
+  const { t } = useTranslation('settings');
+  const build = useBuildVersion();
+  const { stats } = useAppContext();
+  const facts = [
+    { id: 'version', label: t('daemon.version'), value: build.version },
+    { id: 'commit', label: t('daemon.commit'), value: build.commit },
+    { id: 'build-time', label: t('daemon.buildTime'), value: build.buildTime },
+    { id: 'uptime', label: t('daemon.uptime'), value: formatUptime(stats.uptime) },
+  ];
+  return (
+    <Card title={t('daemon.title')} data-testid="settings-daemon">
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+        {facts.map((fact) => (
+          <div key={fact.id} className="contents">
+            <dt className="text-text-muted">{fact.label}</dt>
+            <dd className="figure text-text-primary" data-testid={`daemon-${fact.id}`}>
+              {fact.value}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </Card>
+  );
+}

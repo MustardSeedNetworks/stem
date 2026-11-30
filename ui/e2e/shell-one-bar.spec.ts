@@ -29,11 +29,10 @@ const ROUTES = [
   '/tests/trafficgen',
   '/tests/measure',
   '/tests/certify',
-  '/history',
-  '/account/security',
+  '/results',
 ];
 
-/** The five pages that run a test, and the three that do not. */
+/** The five pages that run a test, and the two that do not. */
 const TEST_ROUTES = [
   '/tests/benchmark',
   '/tests/servicetest',
@@ -41,7 +40,7 @@ const TEST_ROUTES = [
   '/tests/measure',
   '/tests/certify',
 ];
-const NON_TEST_ROUTES = ['/reflector', '/history', '/account/security'];
+const NON_TEST_ROUTES = ['/reflector', '/results'];
 
 /**
  * Both rails are in the DOM at once — the phone drawer and the `hidden lg:flex`

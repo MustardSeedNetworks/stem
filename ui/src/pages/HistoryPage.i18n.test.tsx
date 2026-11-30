@@ -31,7 +31,7 @@ const oneRun = [
 /** The page heading comes from the route table, not from HistoryPage. */
 function historyPage(): { label: string; description: string } {
   const { result } = renderHook(() => usePages());
-  const page = result.current.find((p) => p.path === '/history');
+  const page = result.current.find((p) => p.path === '/results');
   return { label: page?.label ?? '', description: page?.description ?? '' };
 }
 
@@ -48,14 +48,14 @@ describe('HistoryPage — discloses that history is per-browser and capped', () 
   it('titles the page with its nav label and says in the subtitle that results stay in the browser (en)', async () => {
     await i18n.changeLanguage('en');
 
-    expect(historyPage().label).toBe('History');
+    expect(historyPage().label).toBe('Results');
     expect(historyPage().description).toContain('this browser only');
   });
 
   it('titles the page with its nav label and says in the subtitle that results stay in the browser (es)', async () => {
     await i18n.changeLanguage('es');
 
-    expect(historyPage().label).toBe('Historial');
+    expect(historyPage().label).toBe('Resultados');
     expect(historyPage().description).toContain('solo en este navegador');
   });
 

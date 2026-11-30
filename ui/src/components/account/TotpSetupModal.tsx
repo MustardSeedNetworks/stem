@@ -14,12 +14,12 @@ import type { ReactElement } from 'react';
 import { useState } from 'react';
 import { type SubmitHandler, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { TotpSetupVerifySchema } from '../../../schemas/auth';
-import { Alert } from '../../../shared/Alert';
-import { Button } from '../../../shared/Button';
-import { FormField } from '../../../shared/FormField';
-import { Input } from '../../../shared/Input';
-import { Modal } from '../../../shared/Modal';
+import { TotpSetupVerifySchema } from '../../schemas/auth';
+import { Alert } from '../../shared/Alert';
+import { Button } from '../../shared/Button';
+import { FormField } from '../../shared/FormField';
+import { Input } from '../../shared/Input';
+import { Modal } from '../../shared/Modal';
 import { mfaApi, type TotpSetupResponse } from './mfaApi';
 
 interface Props {

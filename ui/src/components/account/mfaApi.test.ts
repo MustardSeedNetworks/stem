@@ -2,12 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // authFetch expires the session through the query client on a dead session,
 // and jsdom has no real one.
-vi.mock('../../../lib/queryClient', () => ({
+vi.mock('../../lib/queryClient', () => ({
   getQueryClient: () => ({ cancelQueries: vi.fn().mockResolvedValue(undefined), clear: vi.fn() }),
 }));
 
-import { invalidateCsrfToken } from '../../../lib/csrf';
-import { useAuthStore } from '../../../stores/auth-store';
+import { invalidateCsrfToken } from '../../lib/csrf';
+import { useAuthStore } from '../../stores/auth-store';
 import { MFAError, mfaApi } from './mfaApi';
 
 /**

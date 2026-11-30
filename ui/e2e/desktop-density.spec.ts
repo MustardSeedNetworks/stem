@@ -37,8 +37,7 @@ const ROUTES = [
   '/tests/trafficgen',
   '/tests/measure',
   '/tests/certify',
-  '/history',
-  '/account/security',
+  '/results',
 ] as const;
 
 /**

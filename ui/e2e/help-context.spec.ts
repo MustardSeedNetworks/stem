@@ -11,11 +11,10 @@ const routes = [
   { path: '/tests/trafficgen', topic: 'Custom Traffic Stream' },
   { path: '/tests/measure', topic: 'Frame Delay Measurement' },
   { path: '/tests/certify', topic: 'TSN Full Validation Suite' },
-  { path: '/history', topic: 'History', spanish: 'Historial' },
-  { path: '/account/security', topic: 'Security', spanish: 'Seguridad' },
+  { path: '/results', topic: 'Results', spanish: 'Resultados' },
 ];
 
-// One test per route, as in shell-one-bar.spec.ts: eight routes in one test
+// One test per route, as in shell-one-bar.spec.ts: seven routes in one test
 // ran past the 30 s budget on WebKit under load, and a failure did not say
 // which route broke (#1440).
 for (const language of ['en', 'es']) {
@@ -108,10 +107,7 @@ test('help follows trailing-slash routes and stays closed after browser history 
   await page.getByTestId('page-header-help-button').click();
   await expect(page.getByTestId('help-drawer')).toContainText('Throughput Test');
   await page.getByTestId('help-drawer').getByRole('searchbox').press('Escape');
-  await page
-    .getByTestId('desktop-sidebar')
-    .getByRole('button', { name: 'Measure', exact: true })
-    .click();
+  await page.getByTestId('desktop-sidebar').getByTestId('nav-tests-measure').click();
   await page.getByTestId('page-header-help-button').click();
   await expect(page.getByTestId('help-drawer')).toContainText('Frame Delay Measurement');
   await page.goBack();
@@ -146,19 +142,18 @@ test('a help click batched with a navigation opens help for the destination', as
     await route.continue();
   });
   await page.evaluate(() => {
-    const sidebar = document.querySelector('[data-testid="desktop-sidebar"]');
-    const measure = [...(sidebar?.querySelectorAll('button') ?? [])].find(
-      (button) => button.textContent?.trim() === 'Measure',
+    const measure = document.querySelector<HTMLElement>(
+      '[data-testid="desktop-sidebar"] [data-testid="nav-tests-measure"]',
     );
     if (!measure) {
-      throw new Error('Measure nav button not found');
+      throw new Error('OAM nav button not found');
     }
     measure.click();
     document.querySelector<HTMLElement>('[data-testid="page-header-help-button"]')?.click();
   });
   await expect(page).toHaveURL(/\/tests\/measure$/);
-  // Still on the Benchmark page as far as React is concerned: the drawer
-  // belongs to Measure, so it waits rather than opening over the page the
+  // Still on the Throughput page as far as React is concerned: the drawer
+  // belongs to OAM, so it waits rather than opening over the page the
   // user is leaving with that page's help in it.
   await expect(page.getByTestId('help-drawer')).toBeHidden();
   await expect(page.getByTestId('help-drawer')).toContainText('Frame Delay Measurement');

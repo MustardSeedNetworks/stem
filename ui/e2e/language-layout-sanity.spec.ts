@@ -64,10 +64,10 @@ test.describe('Language layout sanity', () => {
       });
 
       test("section headings don't get clipped", async ({ page }) => {
-        // Section headings include "Test Modules" → "Módulos de
-        // Prueba" (~50% wider), "Configuration" → "Configuración",
-        // "Results" → "Resultados". These chrome elements are high-
-        // risk because they're sized for EN word count.
+        // Headings include "Results" → "Resultados" and the module
+        // titles, e.g. "Traffic generator" → "Generador de tráfico".
+        // These chrome elements are high-risk because they're sized
+        // for EN word count.
         await noClippedText(page, 'h1, h2, h3');
       });
     });

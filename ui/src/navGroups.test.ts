@@ -1,25 +1,96 @@
 /**
- * navGroups <-> pageRegistry parity guard.
+ * The rail per role, and its parity with the page registry.
+ *
+ * A stem runs in one role at a time, and the rail offers only that role's
+ * pages: a Reflector stem has no test to run, and a Test Master has no
+ * reflector to drive. Between the two rails every routable page is offered,
+ * and no rail entry points at a route that does not exist.
  */
 
 import { renderHook } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { StemRole } from './contexts/RoleContext';
+import i18n from './i18n';
 import { useNavGroups } from './navGroups';
-import { usePages } from './pageRegistry';
+import { landingPath, usePages } from './pageRegistry';
 
-describe('navGroups <-> pageRegistry parity', () => {
+const role = vi.hoisted(() => ({ current: 'test_master' as StemRole }));
+
+vi.mock('./contexts/RoleContext', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./contexts/RoleContext')>()),
+  useRole: () => ({ role: role.current }),
+}));
+
+function railFor(next: StemRole): { label: string; paths: string[] }[] {
+  role.current = next;
+  return renderHook(() => useNavGroups()).result.current.map((group) => ({
+    label: group.label,
+    paths: group.items.map((item) => item.path),
+  }));
+}
+
+afterEach(async () => {
+  role.current = 'test_master';
+  await i18n.changeLanguage('en');
+});
+
+describe('the rail per role', () => {
+  it('gives a Test Master the Tests group, then Results directly under it', () => {
+    expect(railFor('test_master')).toEqual([
+      {
+        label: 'Tests',
+        paths: [
+          '/tests/benchmark',
+          '/tests/servicetest',
+          '/tests/trafficgen',
+          '/tests/measure',
+          '/tests/certify',
+        ],
+      },
+      { label: '', paths: ['/results'] },
+    ]);
+  });
+
+  it('gives a Reflector the Reflector page and Results, and no Tests group', () => {
+    expect(railFor('reflector')).toEqual([
+      { label: '', paths: ['/reflector'] },
+      { label: '', paths: ['/results'] },
+    ]);
+  });
+
+  it('labels the Tests group in Spanish', async () => {
+    await i18n.changeLanguage('es');
+    expect(railFor('test_master')[0]?.label).toBe('Pruebas');
+  });
+
+  it.each(['reflector', 'test_master'] as const)(
+    'lands a %s on the first page its rail offers',
+    (next) => {
+      expect(landingPath(next)).toBe(railFor(next)[0]?.paths[0]);
+    },
+  );
+});
+
+describe('rail <-> page registry parity', () => {
   const pages = renderHook(() => usePages()).result.current;
-  const navGroups = renderHook(() => useNavGroups()).result.current;
-
-  const navPaths = new Set(navGroups.flatMap((group) => group.items.map((item) => item.path)));
   const routePaths = new Set(pages.map((page) => page.path));
 
-  it('exposes every routable page in the sidebar', () => {
-    const missing = pages.map((page) => page.path).filter((path) => !navPaths.has(path));
-    expect(missing, `pages missing from navGroups: ${missing.join(', ')}`).toEqual([]);
+  it('offers every routable page in one role or the other', () => {
+    const offered = new Set([
+      ...railFor('reflector').flatMap((group) => group.paths),
+      ...railFor('test_master').flatMap((group) => group.paths),
+    ]);
+    const missing = [...routePaths].filter((path) => !offered.has(path));
+    expect(missing, `pages in neither rail: ${missing.join(', ')}`).toEqual([]);
   });
-  it('has no sidebar entries pointing at a non-existent route', () => {
-    const orphaned = [...navPaths].filter((path) => !routePaths.has(path));
-    expect(orphaned, `navGroups entries without a page: ${orphaned.join(', ')}`).toEqual([]);
-  });
+
+  it.each(['reflector', 'test_master'] as const)(
+    'points every %s rail entry at a route that exists',
+    (next) => {
+      const orphaned = railFor(next)
+        .flatMap((group) => group.paths)
+        .filter((path) => !routePaths.has(path));
+      expect(orphaned).toEqual([]);
+    },
+  );
 });

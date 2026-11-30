@@ -1,15 +1,55 @@
 /**
  * Guards the registry's locale contract: every route resolves real copy
- * in both locales, and every page wears a kicker.
+ * in both locales, and every page wears its rail group as its kicker.
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { cleanup, renderHook } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MODULE_FEATURES } from './constants/moduleFeatures';
+import type { StemRole } from './contexts/RoleContext';
 import i18n from './i18n';
 import { useNavGroups } from './navGroups';
 import { usePages } from './pageRegistry';
+
+const role = vi.hoisted(() => ({ current: 'test_master' as StemRole }));
+
+vi.mock('./contexts/RoleContext', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./contexts/RoleContext')>()),
+  useRole: () => ({ role: role.current }),
+}));
+
+/** Both roles' rails together: every page sits in one of them. */
+function railLabels(): Map<string, string> {
+  const labels = new Map<string, string>();
+  for (const next of ['reflector', 'test_master'] as const) {
+    role.current = next;
+    for (const group of renderHook(() => useNavGroups()).result.current) {
+      for (const item of group.items) {
+        labels.set(item.path, item.label);
+      }
+    }
+  }
+  role.current = 'test_master';
+  return labels;
+}
+
+/** The rail group each page sits under, by path; absent means no group. */
+function railGroups(): Map<string, string> {
+  const groups = new Map<string, string>();
+  for (const next of ['reflector', 'test_master'] as const) {
+    role.current = next;
+    for (const group of renderHook(() => useNavGroups()).result.current) {
+      for (const item of group.items) {
+        if (group.label) {
+          groups.set(item.path, group.label);
+        }
+      }
+    }
+  }
+  role.current = 'test_master';
+  return groups;
+}
 
 describe('page registry translations', () => {
   afterEach(async () => {
@@ -24,33 +64,30 @@ describe('page registry translations', () => {
     for (const page of result.current) {
       // An unresolved key falls back to the key itself, e.g. "reflector.title".
       expect(page.label, `${page.path} label`).not.toContain('.label');
-      expect(page.eyebrow, `${page.path} eyebrow`).not.toContain('.eyebrow');
       expect(page.description, `${page.path} description`).not.toContain('.description');
     }
     unmount();
   });
 
-  const modulePaths = ['/reflector', ...Object.keys(MODULE_FEATURES)];
-
-  it.each([
-    ['en', 'Test module', 'Results', 'Account'],
-    ['es', 'Módulo de prueba', 'Resultados', 'Cuenta'],
-  ])(
-    'gives every page a kicker in %s: the module label on test pages, its own on the rest',
-    async (language, moduleKicker, historyKicker, accountKicker) => {
+  it.each(['en', 'es'])(
+    'gives every page its rail group as its kicker in %s, and the product name without one',
+    async (language) => {
       await i18n.changeLanguage(language);
+      const groups = railGroups();
       const { result } = renderHook(() => usePages());
 
       for (const page of result.current) {
-        const expected = modulePaths.includes(page.path)
-          ? moduleKicker
-          : page.path === '/history'
-            ? historyKicker
-            : accountKicker;
-        expect(page.eyebrow, `${page.path} eyebrow`).toBe(expected);
+        expect(page.kicker, `${page.path} kicker`).toBe(groups.get(page.path) ?? 'Stem');
       }
     },
   );
+
+  it('puts every test module under the Tests group', () => {
+    const groups = railGroups();
+    for (const path of Object.keys(MODULE_FEATURES)) {
+      expect(groups.get(path), path).toBe('Tests');
+    }
+  });
 });
 
 describe('rail <-> header label agreement', () => {
@@ -64,30 +101,41 @@ describe('rail <-> header label agreement', () => {
     async (language) => {
       await i18n.changeLanguage(language);
       const pages = renderHook(() => usePages()).result.current;
-      const rail = renderHook(() => useNavGroups()).result.current;
-
-      const railLabel = new Map(
-        rail.flatMap((group) => group.items.map((item) => [item.path, item.label] as const)),
-      );
+      const railLabel = railLabels();
       for (const page of pages) {
         expect(railLabel.get(page.path), `${page.path} rail label`).toBe(page.label);
       }
     },
   );
 
-  it('translates the rail entries that are ordinary words, not glossary terms', async () => {
-    await i18n.changeLanguage('es');
-    const rail = renderHook(() => useNavGroups()).result.current;
-    const byPath = new Map(
-      rail.flatMap((group) => group.items.map((item) => [item.path, item.label] as const)),
-    );
-
-    // History and Security are ordinary words and translate; the module names
-    // are glossary terms and must read the same in every locale.
-    expect(byPath.get('/history')).toBe('Historial');
-    expect(byPath.get('/account/security')).toBe('Seguridad');
-    expect(byPath.get('/reflector')).toBe('Reflector');
-    expect(byPath.get('/tests/benchmark')).toBe('Benchmark');
+  it.each([
+    [
+      'en',
+      {
+        '/reflector': 'Reflector',
+        '/tests/benchmark': 'Throughput (RFC 2544)',
+        '/tests/servicetest': 'Service activation (Y.1564)',
+        '/tests/trafficgen': 'Traffic generator',
+        '/tests/measure': 'OAM (Y.1731)',
+        '/tests/certify': 'Compliance (RFC 2889 / 6349 / TSN)',
+        '/results': 'Results',
+      },
+    ],
+    [
+      'es',
+      {
+        '/reflector': 'Reflector',
+        '/tests/benchmark': 'Throughput (RFC 2544)',
+        '/tests/servicetest': 'Activación de servicio (Y.1564)',
+        '/tests/trafficgen': 'Generador de tráfico',
+        '/tests/measure': 'OAM (Y.1731)',
+        '/tests/certify': 'Conformidad (RFC 2889 / 6349 / TSN)',
+        '/results': 'Resultados',
+      },
+    ],
+  ])('names each page as the owner approved in %s', async (language, want) => {
+    await i18n.changeLanguage(language);
+    expect(Object.fromEntries(railLabels())).toEqual(want);
   });
 });
 
@@ -124,8 +172,7 @@ describe('usePages — lazy routes', () => {
     '/tests/trafficgen': () => import('./pages/TrafficGenPage'),
     '/tests/measure': () => import('./pages/MeasurePage'),
     '/tests/certify': () => import('./pages/CertifyPage'),
-    '/history': () => import('./pages/HistoryPage'),
-    '/account/security': () => import('./pages/account/security/SecurityPage'),
+    '/results': () => import('./pages/HistoryPage'),
   };
   const exportNames: Record<string, string> = {
     '/tests/benchmark': 'BenchmarkPage',
@@ -133,8 +180,7 @@ describe('usePages — lazy routes', () => {
     '/tests/trafficgen': 'TrafficGenPage',
     '/tests/measure': 'MeasurePage',
     '/tests/certify': 'CertifyPage',
-    '/history': 'HistoryPage',
-    '/account/security': 'SecurityPage',
+    '/results': 'HistoryPage',
   };
 
   it('covers every non-eager route', () => {

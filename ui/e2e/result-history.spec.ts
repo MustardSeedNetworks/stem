@@ -15,17 +15,17 @@ import { skipSetupWizard } from './helpers/auth';
 test.describe('Result History', () => {
   test.beforeEach(async ({ page }) => {
     await skipSetupWizard(page);
-    await page.goto('/history');
+    await page.goto('/results');
     await expect(page.getByTestId('page-header-title')).toBeVisible({ timeout: 10000 });
   });
 
   test('is reachable from the sidebar', async ({ page }) => {
     await page.goto('/');
     // Rail items are buttons that navigate, not anchors.
-    await page.getByRole('button', { name: 'History', exact: true }).first().click();
+    await page.getByTestId('desktop-sidebar').getByTestId('nav-results').click();
 
-    await expect(page).toHaveURL(/\/history$/);
-    await expect(page.getByTestId('page-header-title')).toHaveText('History');
+    await expect(page).toHaveURL(/\/results$/);
+    await expect(page.getByTestId('page-header-title')).toHaveText('Results');
   });
 
   test('says so plainly when no run has been recorded', async ({ page }) => {

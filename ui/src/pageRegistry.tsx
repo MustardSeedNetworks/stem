@@ -1,8 +1,10 @@
 /**
  * Page registry — declarative route table for Stem.
  *
- * Reflector is the default landing route. Heavy test config forms are
- * lazy-loaded so the initial chunk only carries the reflector view.
+ * The landing route follows the role (landingPath): a Reflector stem lands
+ * on the Reflector page, a Test Master on the first test page. Heavy test
+ * config forms are lazy-loaded so the initial chunk only carries the
+ * reflector view.
  *
  * The header a page wears is rendered centrally by AppShell from this
  * table, not by the page itself — one edit per route, and page bodies
@@ -12,9 +14,10 @@
 import { type ComponentType, lazy } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { HelpTab } from './components/HelpDrawer';
-// Eager — default landing.
+import type { StemRole } from './contexts/RoleContext';
 import type { GlossaryId, TestHelpId } from './data/help/types';
 import type { TestGroup } from './lib/testGroups';
+// Eager — the Reflector role's landing page.
 import { ReflectorPage } from './pages/ReflectorPage';
 
 const BenchmarkPage = lazy(() =>
@@ -35,24 +38,25 @@ const CertifyPage = lazy(() =>
 const HistoryPage = lazy(() =>
   import('./pages/HistoryPage').then((m) => ({ default: m.HistoryPage })),
 );
-const SecurityPage = lazy(() =>
-  import('./pages/account/security/SecurityPage').then((m) => ({ default: m.SecurityPage })),
-);
 
 /**
  * PageConfig is one entry in the route table, resolved at render time
- * via usePages() — label/description/eyebrow are translations of
- * the corresponding pages.{i18nKey}.* keys.
+ * via usePages() — label and description are translations of the
+ * corresponding pages.{i18nKey}.* keys.
  */
 export interface PageConfig {
   path: string;
   help: { initialTab: HelpTab; initialTestId?: TestHelpId; initialGlossaryId?: GlossaryId };
   /** The nav label, and the page title: the same string the user clicked. */
   label: string;
-  /** Kicker above the title naming the product domain. */
-  eyebrow: string;
-  /** The nav group the page sits under, when it has one: the middle breadcrumb. */
-  section?: 'modules' | 'account';
+  /**
+   * Kicker above the title: the rail group the page sits under, or the
+   * product name for a page with no group. Derived, never its own copy, so
+   * the kicker and the rail cannot disagree.
+   */
+  kicker: string;
+  /** The rail group the page sits under, when it has one: the middle breadcrumb. */
+  section?: 'tests';
   description: string;
   component: ComponentType;
   /**
@@ -64,7 +68,7 @@ export interface PageConfig {
 
 /**
  * PageI18nKey is the closed set of pages.* namespaces that carry a
- * matching {label,eyebrow,description} triple. Kept strict so adding a
+ * matching {label,description} pair. Kept strict so adding a
  * new route forces a corresponding locale entry.
  */
 type PageI18nKey =
@@ -74,12 +78,11 @@ type PageI18nKey =
   | 'trafficGen'
   | 'measure'
   | 'certify'
-  | 'history'
-  | 'accountSecurity';
+  | 'history';
 
 /**
  * PageDef is the static, language-agnostic definition. The matching
- * translation lives at pages.{i18nKey}.{label,eyebrow,description} in
+ * translation lives at pages.{i18nKey}.{label,description} in
  * internal/i18n/locales/{en,es}/pages.json.
  */
 interface PageDef {
@@ -100,7 +103,7 @@ const staticPages: PageDef[] = [
   },
   {
     path: '/tests/benchmark',
-    section: 'modules',
+    section: 'tests',
     help: { initialTab: 'tests', initialTestId: 'rfc2544_throughput' },
     i18nKey: 'benchmark',
     component: BenchmarkPage,
@@ -108,7 +111,7 @@ const staticPages: PageDef[] = [
   },
   {
     path: '/tests/servicetest',
-    section: 'modules',
+    section: 'tests',
     help: { initialTab: 'tests', initialTestId: 'y1564_config' },
     i18nKey: 'serviceTest',
     component: ServiceTestPage,
@@ -116,7 +119,7 @@ const staticPages: PageDef[] = [
   },
   {
     path: '/tests/trafficgen',
-    section: 'modules',
+    section: 'tests',
     help: { initialTab: 'tests', initialTestId: 'custom_stream' },
     i18nKey: 'trafficGen',
     component: TrafficGenPage,
@@ -124,7 +127,7 @@ const staticPages: PageDef[] = [
   },
   {
     path: '/tests/measure',
-    section: 'modules',
+    section: 'tests',
     help: { initialTab: 'tests', initialTestId: 'y1731_delay' },
     i18nKey: 'measure',
     component: MeasurePage,
@@ -132,42 +135,41 @@ const staticPages: PageDef[] = [
   },
   {
     path: '/tests/certify',
-    section: 'modules',
+    section: 'tests',
     help: { initialTab: 'tests', initialTestId: 'tsn' },
     i18nKey: 'certify',
     component: CertifyPage,
     testGroups: ['rfc2889', 'rfc6349', 'tsn'],
   },
   {
-    path: '/history',
+    path: '/results',
     help: { initialTab: 'glossary', initialGlossaryId: 'history' },
     i18nKey: 'history',
     component: HistoryPage,
   },
-  {
-    path: '/account/security',
-    section: 'account',
-    help: { initialTab: 'glossary', initialGlossaryId: 'security' },
-    i18nKey: 'accountSecurity',
-    component: SecurityPage,
-  },
 ];
 
 /**
- * usePages returns the route table with label/description/eyebrow
+ * usePages returns the route table with label, kicker and description
  * resolved against the active locale. A hook rather than a const so
  * react-i18next's languageChanged event re-renders consumers.
  */
 export function usePages(): PageConfig[] {
   const { t } = useTranslation('pages');
+  const { t: tCommon } = useTranslation('common');
   return staticPages.map((p) => ({
     path: p.path,
     help: p.help,
     label: t(`${p.i18nKey}.label`),
-    eyebrow: t(`${p.i18nKey}.eyebrow`),
+    kicker: p.section ? tCommon(`sections.${p.section}`) : tCommon('app.title'),
     section: p.section,
     description: t(`${p.i18nKey}.description`),
     component: p.component,
     testGroups: p.testGroups,
   }));
+}
+
+/** Where `/` sends a stem in this role: the first page its rail offers. */
+export function landingPath(role: StemRole): string {
+  return role === 'reflector' ? '/reflector' : '/tests/benchmark';
 }
