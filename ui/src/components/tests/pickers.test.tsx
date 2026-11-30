@@ -170,22 +170,23 @@ describe.each(cases)('$name picker', ({ Harness, picker, form, ids }) => {
   });
 });
 
+function MEFHarness(): ReactElement {
+  const [selectedTests, setSelectedTests] = useState<string[]>([]);
+  return (
+    <MEFSection
+      selectedTests={selectedTests}
+      onToggleTest={(id): void =>
+        setSelectedTests((prev) =>
+          prev.includes(id) ? prev.filter((t) => t !== id) : [...prev, id],
+        )
+      }
+    />
+  );
+}
+
 describe('MEF picker', () => {
   it('offers the three MEF tests and counts the ticked ones', () => {
-    function Harness(): ReactElement {
-      const [selectedTests, setSelectedTests] = useState<string[]>([]);
-      return (
-        <MEFSection
-          selectedTests={selectedTests}
-          onToggleTest={(id): void =>
-            setSelectedTests((prev) =>
-              prev.includes(id) ? prev.filter((t) => t !== id) : [...prev, id],
-            )
-          }
-        />
-      );
-    }
-    render(<Harness />);
+    render(<MEFHarness />);
     const picker = screen.getByTestId('test-picker-mef');
     expect(picker).toHaveTextContent('0/3');
     tick('mef_config');
