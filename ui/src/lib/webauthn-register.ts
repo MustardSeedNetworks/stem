@@ -13,10 +13,13 @@
  */
 import { authFetch } from '../stores/auth-store';
 import {
+  cancelledFailure,
+  ceremony,
   decodeCreationOptions,
   isPasskeySupported,
   postPasskeyJSON,
   serializeRegistrationCredential,
+  unsupportedFailure,
 } from './webauthn';
 import type { RegistrationResponse, WireCreationOptions } from './webauthn-wire';
 
@@ -32,14 +35,14 @@ const registrationAPI: RegistrationAPI = {
 
 export async function registerPasskey(api: RegistrationAPI = registrationAPI): Promise<void> {
   if (!isPasskeySupported()) {
-    throw new Error('This browser cannot create a passkey.');
+    throw unsupportedFailure('create');
   }
   const options = await api.begin();
-  const credential = await navigator.credentials.create({
-    publicKey: decodeCreationOptions(options),
-  });
+  const credential = await ceremony(() =>
+    navigator.credentials.create({ publicKey: decodeCreationOptions(options) }),
+  );
   if (!(credential instanceof PublicKeyCredential)) {
-    throw new Error('Passkey registration was cancelled.');
+    throw cancelledFailure('registration');
   }
   await api.finish(serializeRegistrationCredential(credential));
 }

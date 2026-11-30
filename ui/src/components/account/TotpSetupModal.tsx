@@ -11,15 +11,16 @@
 
 import { valibotResolver } from '@hookform/resolvers/valibot';
 import type { ReactElement } from 'react';
-import { useState } from 'react';
 import { type SubmitHandler, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
+import { toActionError } from '../../lib/apiError';
 import { TotpSetupVerifySchema } from '../../schemas/auth';
-import { Alert } from '../../shared/Alert';
 import { Button } from '../../shared/Button';
 import { FormField } from '../../shared/FormField';
 import { Input } from '../../shared/Input';
 import { Modal } from '../../shared/Modal';
+import { useActionError } from '../../shared/useActionError';
+import { ActionErrorNotice } from '../ActionErrorNotice';
 import { mfaApi, type TotpSetupResponse } from './mfaApi';
 
 interface Props {
@@ -35,11 +36,10 @@ interface TotpVerifyForm {
 export function TotpSetupModal({ setup, onComplete, onCancel }: Props): ReactElement {
   const { t } = useTranslation('security');
   const { t: tCommon } = useTranslation('common');
-  const [submitError, setSubmitError] = useState<string | null>(null);
-
   const {
     register,
     handleSubmit,
+    watch,
     formState: { errors, isSubmitting },
   } = useForm<TotpVerifyForm>({
     resolver: valibotResolver(TotpSetupVerifySchema),
@@ -47,13 +47,16 @@ export function TotpSetupModal({ setup, onComplete, onCancel }: Props): ReactEle
     mode: 'onBlur',
   });
 
+  // A wrong code stays beside the field until it is edited.
+  const { error: submitError, setError: setSubmitError, clear } = useActionError([watch('code')]);
+
   const onSubmit: SubmitHandler<TotpVerifyForm> = async ({ code }) => {
-    setSubmitError(null);
+    clear();
     try {
       await mfaApi.totpVerify(code);
       await onComplete();
     } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : 'Verification failed');
+      setSubmitError(toActionError(err));
     }
   };
 
@@ -108,7 +111,7 @@ export function TotpSetupModal({ setup, onComplete, onCancel }: Props): ReactEle
             />
           )}
         </FormField>
-        {submitError ? <Alert tone="error">{submitError}</Alert> : null}
+        <ActionErrorNotice error={submitError} data-testid="totp-setup-error" />
       </form>
     </Modal>
   );

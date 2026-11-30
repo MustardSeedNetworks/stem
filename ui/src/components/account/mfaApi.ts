@@ -13,19 +13,10 @@
  * session exists, so it is CSRF-exempt and `authFetch` would reject it.
  */
 
+import { throwIfFailed } from '../../lib/apiError';
 import { authFetch } from '../../stores/auth-store';
 
 const API_BASE = '/api/v1';
-
-export class MFAError extends Error {
-  public readonly status: number;
-
-  constructor(status: number, message: string) {
-    super(message);
-    this.name = 'MFAError';
-    this.status = status;
-  }
-}
 
 export interface MFAStatusResponse {
   totpEnabled: boolean;
@@ -45,9 +36,9 @@ export interface AuthLoginResponse {
   expiresAt: number;
 }
 
-// authFetch returns the Response rather than throwing on a non-2xx, so
-// MFAError's status mapping stays here where the MFA surface's error semantics
-// live. It does throw when the session is gone (401 after a failed refresh,
+// authFetch returns the Response rather than throwing on a non-2xx, so the
+// failure is read here (an ApiFailure with the daemon's reason and next step).
+// It does throw when the session is gone (401 after a failed refresh,
 // or a CSRF 403 that a fresh token could not clear) — that is a dead session,
 // not an MFA outcome, and it belongs to the auth store.
 async function request<T>(path: string, body?: unknown): Promise<T> {
@@ -60,10 +51,7 @@ async function request<T>(path: string, body?: unknown): Promise<T> {
           body: JSON.stringify(body),
         };
   const response = await authFetch(`${API_BASE}${path}`, init);
-  if (!response.ok) {
-    const text = await response.text();
-    throw new MFAError(response.status, text || `HTTP ${response.status}`);
-  }
+  await throwIfFailed(response);
   return (await response.json()) as T;
 }
 
@@ -92,10 +80,7 @@ export const mfaApi = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ mfaToken, code }),
     }).then(async (response) => {
-      if (!response.ok) {
-        const text = await response.text();
-        throw new MFAError(response.status, text || `HTTP ${response.status}`);
-      }
+      await throwIfFailed(response);
       return (await response.json()) as AuthLoginResponse;
     });
   },
