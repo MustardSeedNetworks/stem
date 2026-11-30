@@ -12,15 +12,17 @@ import { valibotResolver } from '@hookform/resolvers/valibot';
 import { type ReactElement, useCallback, useEffect, useState } from 'react';
 import { type SubmitHandler, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
+import { type ApiError, toActionError } from '../../lib/apiError';
 import { registerPasskey } from '../../lib/webauthn-register';
 import { TotpDisableSchema } from '../../schemas/auth';
-import { Alert } from '../../shared/Alert';
 import { Button } from '../../shared/Button';
 import { Card } from '../../shared/Card';
 import { FormField } from '../../shared/FormField';
 import { Input } from '../../shared/Input';
 import { Modal } from '../../shared/Modal';
 import { StatusPill } from '../../shared/StatusPill';
+import { useActionError } from '../../shared/useActionError';
+import { ActionErrorNotice } from '../ActionErrorNotice';
 import { type MFAStatusResponse, mfaApi, type TotpSetupResponse } from './mfaApi';
 import { TotpSetupModal } from './TotpSetupModal';
 
@@ -28,7 +30,7 @@ export function AccountSection(): ReactElement {
   const { t } = useTranslation(['security', 'common']);
   const [status, setStatus] = useState<MFAStatusResponse | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<ApiError | null>(null);
   const [setupOpen, setSetupOpen] = useState(false);
   const [setupData, setSetupData] = useState<TotpSetupResponse | null>(null);
   const [passkeyBusy, setPasskeyBusy] = useState(false);
@@ -40,17 +42,14 @@ export function AccountSection(): ReactElement {
       setStatus(s);
       setError(null);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Failed to load status';
-      setError(msg);
+      setError(toActionError(err));
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    refresh().catch(() => {
-      // refresh sets its own error state.
-    });
+    refresh().catch((err: unknown) => setError(toActionError(err)));
   }, [refresh]);
 
   const handleEnableTOTP = useCallback(async (): Promise<void> => {
@@ -60,8 +59,7 @@ export function AccountSection(): ReactElement {
       setSetupData(data);
       setSetupOpen(true);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Failed to begin TOTP setup';
-      setError(msg);
+      setError(toActionError(err));
     }
   }, []);
 
@@ -80,8 +78,7 @@ export function AccountSection(): ReactElement {
       setPasskeyMsg(t('passkeys.successMessage'));
       await refresh();
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Passkey registration failed';
-      setError(msg);
+      setError(toActionError(err));
     } finally {
       setPasskeyBusy(false);
     }
@@ -93,7 +90,7 @@ export function AccountSection(): ReactElement {
 
   return (
     <section className="stack-lg" data-testid="account-section">
-      {error ? <Alert tone="error">{error}</Alert> : null}
+      <ActionErrorNotice error={error} data-testid="account-error" />
 
       <Card
         title={t('mfa.heading')}
@@ -157,12 +154,11 @@ function DisableTotpButton({ onDisabled }: DisableTotpButtonProps): ReactElement
   const { t } = useTranslation('security');
   const { t: tCommon } = useTranslation('common');
   const [open, setOpen] = useState(false);
-  const [submitError, setSubmitError] = useState<string | null>(null);
-
   const {
     register,
     handleSubmit,
     reset,
+    watch,
     formState: { errors, isSubmitting },
   } = useForm<TotpDisableForm>({
     resolver: valibotResolver(TotpDisableSchema),
@@ -170,15 +166,22 @@ function DisableTotpButton({ onDisabled }: DisableTotpButtonProps): ReactElement
     mode: 'onBlur',
   });
 
+  // A refused disable stays in the dialog until the password or code is edited.
+  const {
+    error: submitError,
+    setError: setSubmitError,
+    clear,
+  } = useActionError(watch(['password', 'code']));
+
   const onSubmit: SubmitHandler<TotpDisableForm> = async ({ password, code }) => {
-    setSubmitError(null);
+    clear();
     try {
       await mfaApi.totpDisable(password, code);
       setOpen(false);
       reset();
       await onDisabled();
     } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : 'Failed to disable TOTP');
+      setSubmitError(toActionError(err));
     }
   };
 
@@ -233,7 +236,7 @@ function DisableTotpButton({ onDisabled }: DisableTotpButtonProps): ReactElement
               />
             )}
           </FormField>
-          {submitError ? <Alert tone="error">{submitError}</Alert> : null}
+          <ActionErrorNotice error={submitError} data-testid="totp-disable-error" />
         </form>
       </Modal>
     </>
