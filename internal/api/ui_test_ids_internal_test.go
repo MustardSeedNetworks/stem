@@ -9,12 +9,13 @@ import (
 	"testing"
 )
 
-// uiTestSectionsDir holds the web UI's test-selection sections, each of which
-// lists the test ids it offers in a testKeyMap.
-const uiTestSectionsDir = "../../ui/src/components/settings/tests"
+// uiTestSectionsDir holds the web UI's per-standard test pickers (rendered on
+// the module pages), each of which lists the test ids it offers in a
+// testKeyMap.
+const uiTestSectionsDir = "../../ui/src/components/tests"
 
-// uiOfferedTestIDs returns every test id a test-selection section offers, by
-// the file that offers it.
+// uiOfferedTestIDs returns every test id a test picker offers, by the file
+// that offers it.
 func uiOfferedTestIDs(t *testing.T) map[string]string {
 	t.Helper()
 

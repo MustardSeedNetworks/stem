@@ -27,8 +27,8 @@ bash "$route_pkg_dir/check-route-policy.sh" internal/api
 #
 # Comment lines are skipped so prose about the historical paths stays legible,
 # and so are test files: they assert against the production code this gate
-# already covers (ModuleSelector.test.tsx pins that the unversioned path is NOT
-# requested, which has to name it).
+# already covers (a test that pins an unversioned path is NOT requested has to
+# name it).
 UI_SRC="ui/src"
 
 ui_calls=$(grep -rnE "['\"\`]/api/(v[^1]|[^v])" "$UI_SRC" \

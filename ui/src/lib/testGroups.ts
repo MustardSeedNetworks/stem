@@ -23,7 +23,8 @@ const belongsTo: Record<TestGroup, (id: string) => boolean> = {
   y1731: (id) => id.startsWith('y1731'),
   rfc2889: (id) => id.startsWith('rfc2889'),
   rfc6349: (id) => id.startsWith('rfc6349'),
-  tsn: (id) => id.startsWith('tsn_'),
+  // `tsn` alone is the full suite, beside the `tsn_*` single tests.
+  tsn: (id) => id === 'tsn' || id.startsWith('tsn_'),
 };
 
 export function hasGroupTests(group: TestGroup, selectedTests: readonly string[]): boolean {

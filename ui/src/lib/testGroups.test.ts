@@ -28,6 +28,10 @@ describe('testsInGroups', () => {
     expect(testsInGroups(groups, selection)).toEqual(want);
   });
 
+  it('counts the TSN full suite as TSN', () => {
+    expect(testsInGroups(['tsn'], ['tsn', 'rfc2544_throughput'])).toEqual(['tsn']);
+  });
+
   it('returns nothing when none of the groups is selected', () => {
     expect(testsInGroups(['y1731'], ['rfc2544_throughput'])).toEqual([]);
   });
