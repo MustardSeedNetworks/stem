@@ -51,6 +51,12 @@
     "signInButton": "Sign In",
     "signingIn": "Signing in...",
     "sessionExpired": "Your session expired, sign in again",
-    "logoutFailed": "Sign-out could not be confirmed with Stem, so this session may still be active. Try again."
+    "logoutFailed": "Sign-out could not be confirmed with Stem, so this session may still be active. Try again.",
+    "noMfaChallenge": "No verification is in progress.",
+    "noMfaChallengeHint": "Sign in with your username and password again.",
+    "logoutFailedHint": "Your session may still be active. Try again, or close the browser tab and check the service log.",
+    "unreadableReply": "The server answered, but not with a valid sign-in reply ({{what}}).",
+    "unreadableReplyHint": "Check that this address reaches the stem service and not a proxy, then try again.",
+    "passwordReset": "Password has been reset. Please sign in with your new password."
   }
 }

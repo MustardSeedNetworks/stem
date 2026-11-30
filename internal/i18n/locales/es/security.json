@@ -51,6 +51,12 @@
     "signInButton": "Iniciar sesión",
     "signingIn": "Iniciando sesión...",
     "sessionExpired": "Su sesión expiró, inicie sesión de nuevo",
-    "logoutFailed": "No se pudo confirmar el cierre de sesión con Stem, así que esta sesión puede seguir activa. Inténtelo de nuevo."
+    "logoutFailed": "No se pudo confirmar el cierre de sesión con Stem, así que esta sesión puede seguir activa. Inténtelo de nuevo.",
+    "noMfaChallenge": "No hay ninguna verificación en curso.",
+    "noMfaChallengeHint": "Vuelva a iniciar sesión con su usuario y contraseña.",
+    "logoutFailedHint": "Es posible que su sesión siga activa. Inténtelo de nuevo o cierre la pestaña y revise el registro del servicio.",
+    "unreadableReply": "El servidor respondió, pero no con una respuesta de inicio de sesión válida ({{what}}).",
+    "unreadableReplyHint": "Compruebe que esta dirección llega al servicio stem y no a un proxy, y vuelva a intentarlo.",
+    "passwordReset": "La contraseña se ha restablecido. Inicie sesión con su nueva contraseña."
   }
 }

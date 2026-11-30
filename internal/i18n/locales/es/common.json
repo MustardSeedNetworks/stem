@@ -237,7 +237,8 @@
       "dismiss": "Descartar",
       "unsupported": "El modo Reflector no es compatible con esta plataforma.",
       "network": "No se pudo conectar con el backend del stem.",
-      "unexpectedResponse": "respuesta inesperada del servidor"
+      "unexpectedResponse": "respuesta inesperada del servidor",
+      "unexpectedResponseHint": "Recargue la página e inténtelo de nuevo. Si continúa, es posible que el servicio stem y esta página sean de versiones distintas."
     }
   },
   "plurals": {

@@ -24,13 +24,13 @@ import { useTranslation } from 'react-i18next';
 import { useAppContext } from '../contexts/AppContext';
 import { useRole } from '../contexts/RoleContext';
 import { type TestGroup, testsInGroups } from '../lib/testGroups';
-import { Alert } from '../shared/Alert';
 import { Button } from '../shared/Button';
 import { FormField } from '../shared/FormField';
 import { Input } from '../shared/Input';
 import { Select } from '../shared/Select';
 import { StatusPill } from '../shared/StatusPill';
 import { RefreshAction } from '../ui/PageActions';
+import { ActionErrorNotice } from './ActionErrorNotice';
 import { StopOutcomeMessage } from './StopOutcomeMessage';
 import { TestProgressBar } from './TestProgressBar';
 
@@ -163,8 +163,8 @@ export function TestRunControls({ groups }: TestRunControlsProps): ReactElement 
         <StopOutcomeMessage outcome={stopOutcome} />
 
         {testStartError ? (
-          <div data-testid="test-start-error">
-            <Alert tone="error">{testStartError}</Alert>
+          <div className="w-full basis-full" data-testid="test-start-error">
+            <ActionErrorNotice error={testStartError} />
           </div>
         ) : null}
 

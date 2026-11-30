@@ -9,10 +9,11 @@
  * @copyright 2025 Mustard Seed Networks. All rights reserved.
  * @license Proprietary
  */
-import { AlertTriangle, Square } from 'lucide-react';
+import { Square } from 'lucide-react';
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { StopOutcome } from '../stores/test-store';
+import { ActionErrorNotice } from './ActionErrorNotice';
 
 interface StopOutcomeMessageProps {
   outcome: StopOutcome;
@@ -39,17 +40,14 @@ export function StopOutcomeMessage({ outcome }: StopOutcomeMessageProps): ReactE
     );
   }
 
-  // stopRejected carries the daemon's own sentence; stopFailed carries ours,
-  // because in that branch the request never got an answer.
+  // stopRejected carries the daemon's own reason and next step; stopFailed
+  // says the request never got an answer. Either way it is shown beside the
+  // control until the next attempt, on a row of its own.
   return (
-    <div
-      className="text-sm text-status-error flex items-center gap-compact"
-      role="alert"
-      aria-live="assertive"
+    <ActionErrorNotice
+      error={outcome.error}
+      className="w-full basis-full"
       data-testid="test-stop-message"
-    >
-      <AlertTriangle className="w-4 h-4" aria-hidden="true" />
-      {outcome.message}
-    </div>
+    />
   );
 }

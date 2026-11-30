@@ -16,9 +16,16 @@
 
 import type { AuthLoginResponse } from './generated/auth-login-response';
 import type { InterfaceInfo } from './generated/interface-info';
-import type { RunPlanStep, Stats, TestResultResponse } from './generated/stats';
+import type { Stats as GeneratedStats, RunPlanStep, TestResultResponse } from './generated/stats';
 
-export type { AuthLoginResponse, InterfaceInfo, RunPlanStep, Stats, TestResultResponse };
+/**
+ * The daemon's stats, plus the next step for a failed run. `errorHint` is sent
+ * beside `errorMessage` once D-STEM-82 lands; it joins the generated type with
+ * the Go field, and this intersection goes then.
+ */
+export type Stats = GeneratedStats & { errorHint?: string };
+
+export type { AuthLoginResponse, InterfaceInfo, RunPlanStep, TestResultResponse };
 
 /** Test status values, narrowed by the enum tag on the Go field. */
 export type TestStatus = Stats['testStatus'];

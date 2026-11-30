@@ -11,7 +11,6 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useTranslation } from 'react-i18next';
 import type { RFC2544Config } from '../components/RFC2544ConfigForm';
 import type { RFC2889Config } from '../components/RFC2889ConfigForm';
 import type { RFC6349Config } from '../components/RFC6349ConfigForm';
@@ -21,6 +20,7 @@ import type { TSNConfig } from '../components/TSNConfigForm';
 import type { Y1564Config } from '../components/Y1564ConfigForm';
 import type { Y1731Config } from '../components/Y1731ConfigForm';
 import { useRole } from '../contexts/RoleContext';
+import { type ApiError, failureFromResponse, toActionError } from '../lib/apiError';
 import { authFetch, useAuthStore } from '../stores/auth-store';
 import { type StopOutcome, useTestStore } from '../stores/test-store';
 import {
@@ -91,6 +91,7 @@ function mapStatsPayload(payload: Partial<Stats>): Stats {
     testStatus: normalizeTestStatus(payload.testStatus),
     currentTest: payload.currentTest ?? null,
     errorMessage: payload.errorMessage,
+    errorHint: payload.errorHint,
     suiteId: payload.suiteId ?? '',
     steps: payload.steps ?? [],
     currentStep: Number(payload.currentStep ?? 0),
@@ -132,48 +133,6 @@ export async function resolveTestResult(
   return result;
 }
 
-/** The daemon's error envelope, as `internal/api/errors.go` writes it. */
-interface ApiErrorBody {
-  error?: string;
-  code?: string;
-  message?: string;
-  requiredFeature?: string;
-}
-
-/**
- * Why a request was refused, in the shape the render path needs.
- *
- * The 402 entitlement answer is not a generic failure: it carries the feature
- * the licence is missing, so the operator is told what to buy rather than that
- * something went wrong (#1070). The server's own `upgradeMessage` is CLI prose
- * and is deliberately not rendered — the message is built from the translation
- * catalog at the call site. Its `currentTier` is not rendered either: a fresh
- * install reports "Invalid" (license.TierInvalid), which is a state name, not
- * a tier an operator has heard of (#1095).
- */
-export type RequestFailure =
-  | { kind: 'message'; message?: string }
-  | { kind: 'featureGate'; feature?: string };
-
-/**
- * Classify a refused request from its body.
- *
- * The daemon's envelope (`HTTPErrorResponse`) carries the error *type* in
- * `error` ("Bad Request") and the sentence written for the operator in
- * `message`, so `message` is what gets rendered when it is present.
- */
-export async function classifyFailure(response: Response): Promise<RequestFailure> {
-  try {
-    const body = await (response.json() as Promise<ApiErrorBody>);
-    if (response.status === 402 && body?.code === 'TIER_TOO_LOW') {
-      return { kind: 'featureGate', feature: body.requiredFeature };
-    }
-    return { kind: 'message', message: body?.message ?? body?.error };
-  } catch {
-    return { kind: 'message' };
-  }
-}
-
 /**
  * Resolve a stop response into the outcome the UI renders.
  *
@@ -181,18 +140,11 @@ export async function classifyFailure(response: Response): Promise<RequestFailur
  * not an error: it is reported to the operator, not logged and dropped
  * (#1080).
  */
-export async function resolveStopOutcome(
-  response: Response,
-  fallbackMessage: string,
-): Promise<StopOutcome> {
+export async function resolveStopOutcome(response: Response): Promise<StopOutcome> {
   if (response.ok) {
     return { kind: 'stopped' };
   }
-  const failure = await classifyFailure(response);
-  return {
-    kind: 'stopRejected',
-    message: failure.kind === 'message' ? (failure.message ?? fallbackMessage) : fallbackMessage,
-  };
+  return { kind: 'stopRejected', error: await failureFromResponse(response) };
 }
 
 /**
@@ -252,7 +204,7 @@ export interface UseTestExecution {
   testProgress: ReturnType<typeof useTestProgress>;
   isStartingTest: boolean;
   stopOutcome: StopOutcome;
-  testStartError: string | null;
+  testStartError: ApiError | null;
   /**
    * Start a run of exactly `testTypes`. Every caller names what it runs: a
    * module page its own ticked tests, the Reflector page `['reflect']`.
@@ -268,7 +220,6 @@ export interface UseTestExecution {
  * returned object (and threaded into AppContext by the caller).
  */
 export function useTestExecution(): UseTestExecution {
-  const { t } = useTranslation(['common', 'errors']);
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   // Stem instance role drives the legacy `mode` state. RoleContext
   // persists the choice to localStorage and is mutated by the header
@@ -452,21 +403,14 @@ export function useTestExecution(): UseTestExecution {
           }),
         });
 
-        // Check for validation errors in response
         if (!response.ok) {
-          const failure = await classifyFailure(response);
-          setTestStartError(
-            failure.kind === 'featureGate'
-              ? t('errors:test.featureGate', { feature: failure.feature })
-              : (failure.message ?? t('errors:test.failedToStart')),
-          );
+          setTestStartError(await failureFromResponse(response));
           return;
         }
 
         // Status updates will come from polling - don't update optimistically
       } catch (error) {
-        const message = error instanceof Error ? error.message : t('errors:test.failedToStart');
-        setTestStartError(message);
+        setTestStartError(toActionError(error));
       } finally {
         setIsStartingTest(false);
       }
@@ -477,7 +421,6 @@ export function useTestExecution(): UseTestExecution {
       peerPort,
       reflectorProfile,
       isAuthenticated,
-      t,
       rfc2544Config,
       rfc2889Config,
       rfc6349Config,
@@ -499,16 +442,40 @@ export function useTestExecution(): UseTestExecution {
     setStopOutcome({ kind: 'stopping' });
     try {
       const response = await authFetch('/api/v1/test/stop', { method: 'POST' });
-      setStopOutcome(await resolveStopOutcome(response, t('errors:test.failedToStop')));
+      setStopOutcome(await resolveStopOutcome(response));
     } catch (error) {
       // The request never reached the daemon; a refusal is not this branch.
       logError(error, {
         component: 'App',
         action: 'handleStopTest',
       });
-      setStopOutcome({ kind: 'stopFailed', message: t('errors:test.failedToStop') });
+      setStopOutcome({ kind: 'stopFailed', error: toActionError(error) });
     }
-  }, [isAuthenticated, t, setStopOutcome]);
+  }, [isAuthenticated, setStopOutcome]);
+
+  // A failed start stays beside the control until the operator changes what
+  // they asked it to run, so these setters also drop it.
+  const chooseInterface = useCallback(
+    (name: string): void => {
+      setSelectedInterface(name);
+      setTestStartError(null);
+    },
+    [setTestStartError],
+  );
+  const choosePeer = useCallback(
+    (next: string): void => {
+      setPeer(next);
+      setTestStartError(null);
+    },
+    [setTestStartError],
+  );
+  const choosePeerPort = useCallback(
+    (next: number): void => {
+      setPeerPort(next);
+      setTestStartError(null);
+    },
+    [setTestStartError],
+  );
 
   // Signing out (store flips isAuthenticated false on logout/expiry) drops the
   // connection indicator; the interfaces query owns the reconnect (→ true) side.
@@ -530,7 +497,7 @@ export function useTestExecution(): UseTestExecution {
   // A genuine load failure drops the connection; an auth lapse does not (the
   // auth flow owns that transition), matching the previous fetch's behavior.
   useEffect(() => {
-    if (interfacesError && interfacesError.message !== 'Unauthorized') {
+    if (interfacesError && toActionError(interfacesError).code !== 'unauthenticated') {
       setConnected(false);
     }
   }, [interfacesError]);
@@ -548,11 +515,11 @@ export function useTestExecution(): UseTestExecution {
     connected,
     interfaces,
     selectedInterface,
-    setSelectedInterface,
+    setSelectedInterface: chooseInterface,
     peer,
-    setPeer,
+    setPeer: choosePeer,
     peerPort,
-    setPeerPort,
+    setPeerPort: choosePeerPort,
     stats,
     testResult,
     testProgress,
@@ -562,8 +529,12 @@ export function useTestExecution(): UseTestExecution {
     handleStartTest,
     handleStopTest,
     refetchInterfaces: () => {
-      refetchInterfaces().catch(() => {
+      refetchInterfaces().catch((error: unknown) => {
         // Connection state is reconciled by the interface effects.
+        logWarn('Interface refresh failed', {
+          component: 'useTestExecution',
+          additionalData: { error: toActionError(error).message },
+        });
       });
     },
   };
