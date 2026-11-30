@@ -3,6 +3,7 @@
 package api
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"time"
@@ -23,14 +24,14 @@ import (
 // EventSource API on the browser handles reconnection automatically.
 func (s *Server) handleSSEEvents(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
-		WriteMethodNotAllowed(w)
+		writeMethodNotAllowed(w, r)
 		return
 	}
 
 	// SSE requires a flusher so we can stream frames as they arrive.
 	flusher, ok := w.(http.Flusher)
 	if !ok {
-		http.Error(w, "Streaming not supported", http.StatusInternalServerError)
+		writeError(w, r, errors.New("response writer does not support streaming"))
 		return
 	}
 

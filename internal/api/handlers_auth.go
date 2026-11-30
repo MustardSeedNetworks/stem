@@ -36,7 +36,7 @@ func sessionIDFromJWT(token string) string {
 // the operator was told they had signed out.
 func (s *Server) handleAuthLogout(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
-		WriteMethodNotAllowed(w)
+		writeMethodNotAllowed(w, r)
 		return
 	}
 
@@ -61,7 +61,7 @@ func (s *Server) handleAuthLogout(w http.ResponseWriter, r *http.Request) {
 		logging.AuditLogout(r.Context(), r, refreshClaims.Username)
 	default:
 		// Nothing live to end; the cookies are expired all the same.
-		s.writeAuthError(w, accessErr)
+		writeError(w, r, mapAuthError(accessErr))
 		return
 	}
 
@@ -86,21 +86,20 @@ func (s *Server) handleAuthLogout(w http.ResponseWriter, r *http.Request) {
 //	/api/v1/auth/csrf path for backwards compatibility).
 func (s *Server) handleAuthCSRF(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
-		WriteMethodNotAllowed(w)
+		writeMethodNotAllowed(w, r)
 		return
 	}
 
 	// Get session ID from the access token.
 	sessionID := auth.GetSessionIDFromRequest(r)
 	if sessionID == "" {
-		WriteAuthError(w, errMissingAuthToken)
+		writeError(w, r, mapAuthError(errMissingAuthToken))
 		return
 	}
 
 	token, err := s.csrfManager.GetOrCreate(sessionID)
 	if err != nil {
-		logging.Error("Failed to generate CSRF token", "error", err)
-		WriteError(w, ErrInternalError)
+		writeError(w, r, err)
 		return
 	}
 
@@ -113,7 +112,7 @@ func (s *Server) handleAuthCSRF(w http.ResponseWriter, r *http.Request) {
 // Supports both cookie-based and request body refresh tokens.
 func (s *Server) handleAuthRefresh(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
-		WriteMethodNotAllowed(w)
+		writeMethodNotAllowed(w, r)
 		return
 	}
 
@@ -130,7 +129,7 @@ func (s *Server) handleAuthRefresh(w http.ResponseWriter, r *http.Request) {
 		if !decodeJSONStrict(w, r, &req, maxRequestBodySize) {
 			return // Error already written.
 		}
-		if !validateStruct(w, &req) {
+		if !validateStruct(w, r, &req) {
 			return
 		}
 		refreshToken = req.RefreshToken
@@ -140,7 +139,7 @@ func (s *Server) handleAuthRefresh(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		// Audit log the token refresh failure.
 		logging.AuditTokenInvalid(r.Context(), r, "refresh token: "+err.Error())
-		s.writeAuthError(w, err)
+		writeError(w, r, mapAuthError(err))
 		return
 	}
 

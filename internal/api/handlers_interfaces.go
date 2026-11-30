@@ -11,13 +11,13 @@ import (
 // handleInterfaces returns the list of network interfaces.
 func (s *Server) handleInterfaces(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
-		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		writeMethodNotAllowed(w, r)
 		return
 	}
 
 	ifaces, err := netif.DetectInterfaces()
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		writeError(w, r, mapStartError(err))
 		return
 	}
 

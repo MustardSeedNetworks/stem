@@ -88,11 +88,11 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 	"github.com/MustardSeedNetworks/foundation/pkg/authlog"
 	"github.com/MustardSeedNetworks/foundation/pkg/csrf"
 	"github.com/MustardSeedNetworks/foundation/pkg/httpserver"
 	"github.com/MustardSeedNetworks/foundation/pkg/instance"
-	"github.com/MustardSeedNetworks/foundation/pkg/lockout"
 	"github.com/MustardSeedNetworks/foundation/pkg/passkey"
 	"github.com/MustardSeedNetworks/foundation/pkg/password"
 	"github.com/MustardSeedNetworks/foundation/pkg/recovery"
@@ -150,7 +150,7 @@ type Server struct {
 	currentRunID      string    // ID naming the run in flight, for runs with no plan (#1193)
 	runStartedAt      time.Time // When the run in flight began; the daemon's own clock (#1333)
 	testResult        *TestResultResponse
-	testError         string // classified cause of the failed run, reported on /api/v1/stats
+	testError         runFailure // classified cause of the failed run, reported on /api/v1/stats
 	runPlan           *runPlan
 	startTime         time.Time
 	selectedIface     string
@@ -361,7 +361,7 @@ func newLockedServer(
 		CurrentTest:     nil,
 	}
 	s.testStatus = statusIdle
-	s.testError = ""
+	s.testError = runFailure{}
 	s.currentTest = ""
 	s.currentRunID = ""
 	s.testResult = nil
@@ -456,7 +456,7 @@ func (s *Server) authMiddleware(next http.Handler) http.Handler {
 		if authErr != nil {
 			// Audit log the authentication failure.
 			s.auditAuthFailure(r, authErr)
-			s.writeAuthError(w, authErr)
+			writeError(w, r, mapAuthError(authErr))
 			return
 		}
 		next.ServeHTTP(w, r)
@@ -510,13 +510,6 @@ func extractBearerToken(header string) (string, error) {
 	return parts[1], nil
 }
 
-func (s *Server) writeAuthError(w http.ResponseWriter, err error) {
-	if errors.Is(err, lockout.ErrBusy) {
-		w.Header().Set("Retry-After", "1")
-	}
-	WriteAuthError(w, err)
-}
-
 // auditAuthFailure logs authentication failures with appropriate event types.
 func (s *Server) auditAuthFailure(r *http.Request, err error) {
 	logging.AuditAuthForbidden(r.Context(), r, authlog.ReasonCredentials, "")
@@ -559,7 +552,9 @@ func (s *Server) corsMiddleware(next http.Handler) http.Handler {
 		allowed := cors.IsLocalhostOrigin(origin) || cors.IsSameOrigin(origin, r.Host) ||
 			(s.corsAllowPrivate && cors.IsRFC1918Origin(origin))
 		if !allowed {
-			http.Error(w, "CORS: origin not allowed", http.StatusForbidden)
+			writeError(w, r, apierr.New(apierr.PermissionDenied,
+				fmt.Sprintf("Requests from %s are not allowed.", origin),
+				"Open the UI at the daemon's own address; to allow private-network pages, start the daemon with STEM_CORS_ALLOW_PRIVATE=1."))
 			return
 		}
 

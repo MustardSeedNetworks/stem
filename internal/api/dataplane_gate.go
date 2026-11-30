@@ -27,20 +27,18 @@ func (s *Server) dataplaneAvailable() (bool, string) {
 	return defaultDataplaneAvailability()
 }
 
-// refuseWithoutDataplane writes a 403 carrying the capability's reason and
+// refuseWithoutDataplane writes a 422 carrying the capability's reason and
 // returns true when this binary has no dataplane. Requests that can only end
 // in a dataplane failure are refused before they change any state, so a
 // refused reflector start saves no configuration and no autostart.
-func (s *Server) refuseWithoutDataplane(w http.ResponseWriter, action string) bool {
+func (s *Server) refuseWithoutDataplane(w http.ResponseWriter, r *http.Request, action string) bool {
 	available, reason := s.dataplaneAvailable()
 	if available {
 		return false
 	}
 	logging.Warn(action+" rejected: dataplane unavailable", "reason", reason)
-	WriteError(w, &Error{
-		HTTPStatus: http.StatusForbidden,
-		Code:       ErrCodePermissionDenied,
-		Message:    reason,
-	})
+	refusal := *errNoDataplane
+	refusal.Message = reason
+	writeError(w, r, &refusal)
 	return true
 }
