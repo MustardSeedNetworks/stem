@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.39.0](https://github.com/MustardSeedNetworks/stem/compare/v0.38.2...v0.39.0) (2026-11-30)
+
+
+### Features
+
+* **ui:** configure and run each test on its module page ([#2179](https://github.com/MustardSeedNetworks/stem/issues/2179)) ([4f3b8e8](https://github.com/MustardSeedNetworks/stem/commit/4f3b8e81d72191fff757d1d616c2184523617a0f))
+
+
+### Bug Fixes
+
+* **deps:** update dependency lucide-react to v1.78.0 ([#2180](https://github.com/MustardSeedNetworks/stem/issues/2180)) ([970ef82](https://github.com/MustardSeedNetworks/stem/commit/970ef8294cddd01f896e6c7305d0e831867f4dec))
+
 ## [0.38.2](https://github.com/MustardSeedNetworks/stem/compare/v0.38.1...v0.38.2) (2026-11-29)
 
 
