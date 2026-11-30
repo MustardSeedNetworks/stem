@@ -24,6 +24,7 @@ import { defaultTrafficGenConfig, type TrafficGenConfig } from '../components/Tr
 import { defaultTSNConfig, type TSNConfig } from '../components/TSNConfigForm';
 import { defaultY1564Config, type Y1564Config } from '../components/Y1564ConfigForm';
 import { defaultY1731Config, type Y1731Config } from '../components/Y1731ConfigForm';
+import type { ApiError } from '../lib/apiError';
 
 /**
  * What happened to the last stop request.
@@ -36,8 +37,8 @@ export type StopOutcome =
   | { kind: 'idle' }
   | { kind: 'stopping' }
   | { kind: 'stopped' }
-  | { kind: 'stopRejected'; message: string }
-  | { kind: 'stopFailed'; message: string };
+  | { kind: 'stopRejected'; error: ApiError }
+  | { kind: 'stopFailed'; error: ApiError };
 
 /** React-useState-style update: a value or an updater function. */
 type SetState<T> = T | ((prev: T) => T);
@@ -51,7 +52,7 @@ interface TestState {
   reflectorProfile: ReflectorProfile;
   isStartingTest: boolean;
   stopOutcome: StopOutcome;
-  testStartError: string | null;
+  testStartError: ApiError | null;
   rfc2544Config: RFC2544Config;
   rfc2889Config: RFC2889Config;
   rfc6349Config: RFC6349Config;
@@ -68,7 +69,7 @@ interface TestActions {
   setReflectorProfile: (update: SetState<ReflectorProfile>) => void;
   setIsStartingTest: (update: SetState<boolean>) => void;
   setStopOutcome: (update: SetState<StopOutcome>) => void;
-  setTestStartError: (update: SetState<string | null>) => void;
+  setTestStartError: (update: SetState<ApiError | null>) => void;
   setRFC2544Config: (update: SetState<RFC2544Config>) => void;
   setRFC2889Config: (update: SetState<RFC2889Config>) => void;
   setRFC6349Config: (update: SetState<RFC6349Config>) => void;

@@ -134,6 +134,14 @@
       }
     },
     {
+      "includes": ["src/shared/useActionError.test.tsx"],
+      "linter": {
+        "rules": {
+          "nursery": { "useAwaitThenable": "off" }
+        }
+      }
+    },
+    {
       "includes": ["**/e2e/**/*.ts", "**/e2e/**/*.spec.ts"],
       "linter": {
         "rules": {

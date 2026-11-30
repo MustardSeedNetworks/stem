@@ -13,9 +13,10 @@ import { Repeat, Target } from 'lucide-react';
 import { type ReactElement, useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type StemRole, useRole } from '../contexts/RoleContext';
-import { Alert } from '../shared/Alert';
+import { Button } from '../shared/Button';
 import { ConfirmDialog } from '../shared/ConfirmDialog';
 import type { RailProductSlotProps } from '../shared/RailProductSlot';
+import { ActionErrorNotice } from './ActionErrorNotice';
 
 export function useRoleSwitch(): { productSlot: RailProductSlotProps; overlay: ReactElement } {
   const { t } = useTranslation();
@@ -63,17 +64,12 @@ export function useRoleSwitch(): { productSlot: RailProductSlotProps; overlay: R
     overlay: (
       <>
         {roleSwitchError !== null ? (
-          <div data-testid="role-switch-error" className="mb-4">
-            <Alert
-              tone="error"
-              title={t('role.switchError.label')}
-              onDismiss={clearRoleSwitchError}
-              dismissLabel={t('role.switchError.dismiss')}
-            >
-              {roleSwitchError.kind === 'failed'
-                ? roleSwitchError.detail
-                : t('role.switchError.unexpectedResponse')}
-            </Alert>
+          <div data-testid="role-switch-error" className="mb-4 stack-sm">
+            <p className="text-sm font-medium text-text-primary">{t('role.switchError.label')}</p>
+            <ActionErrorNotice error={roleSwitchError} />
+            <Button variant="secondary" size="sm" onClick={clearRoleSwitchError}>
+              {t('role.switchError.dismiss')}
+            </Button>
           </div>
         ) : null}
         <ConfirmDialog

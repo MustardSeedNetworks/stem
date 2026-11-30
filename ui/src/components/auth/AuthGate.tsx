@@ -19,8 +19,9 @@ import { LoginSchema, MfaVerifySchema } from '../../schemas/auth';
 import { Button } from '../../shared/Button';
 import { FormField } from '../../shared/FormField';
 import { Input } from '../../shared/Input';
-import { useAuthStore } from '../../stores/auth-store';
+import { type PerformLoginResult, useAuthStore } from '../../stores/auth-store';
 import { ProductMark } from '../../ui/ProductMark';
+import { ActionErrorNotice } from '../ActionErrorNotice';
 import { RecoveryForm } from '../recovery/RecoveryForm';
 import { SetupWizard } from '../setup/SetupWizard';
 
@@ -33,6 +34,7 @@ export function AuthGate(): ReactElement {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const loginLoading = useAuthStore((s) => s.loginLoading);
   const loginError = useAuthStore((s) => s.loginError);
+  const loginNotice = useAuthStore((s) => s.loginNotice);
   const mfaPending = useAuthStore((s) => s.mfaPending);
   const setupStatus = useAuthStore((s) => s.setupStatus);
   const setupChecked = useAuthStore((s) => s.setupChecked);
@@ -58,6 +60,17 @@ export function AuthGate(): ReactElement {
     autoFocus: true,
     restoreFocus: false, // No element to restore to after login
   });
+
+  // A failed sign-in stays on screen until the operator edits what failed.
+  useEffect(() => {
+    const clear = (): void => useAuthStore.getState().clearLoginError();
+    const subscriptions = [loginForm.watch(clear), mfaForm.watch(clear)];
+    return () => {
+      for (const subscription of subscriptions) {
+        subscription.unsubscribe();
+      }
+    };
+  }, [loginForm, mfaForm]);
 
   // Check setup + recovery status on mount (store action; before auth check).
   useEffect(() => {
@@ -90,7 +103,7 @@ export function AuthGate(): ReactElement {
 
   // Silent login used by the setup wizard once it provisions an admin.
   const handleSetupLogin = useCallback(
-    (username: string, password: string): Promise<boolean> =>
+    (username: string, password: string): Promise<PerformLoginResult> =>
       useAuthStore.getState().performLogin(username, password),
     [],
   );
@@ -101,11 +114,11 @@ export function AuthGate(): ReactElement {
   }, []);
 
   const handleRecoveryComplete = useCallback(() => {
-    const { setRecoveryStatus, setShowRecoveryForm, setLoginError } = useAuthStore.getState();
+    const { setRecoveryStatus, setShowRecoveryForm, setLoginNotice } = useAuthStore.getState();
     setRecoveryStatus(null);
     setShowRecoveryForm(false);
-    setLoginError('Password has been reset. Please sign in with your new password.');
-  }, []);
+    setLoginNotice(t('security:login.passwordReset'));
+  }, [t]);
 
   const handleBackToLogin = useCallback(() => {
     useAuthStore.getState().setShowRecoveryForm(false);
@@ -187,11 +200,12 @@ export function AuthGate(): ReactElement {
                     />
                   )}
                 </FormField>
-                {loginError ? (
-                  <p role="alert" aria-live="assertive" className="text-xs text-status-error">
-                    {loginError}
+                {loginNotice && !loginError ? (
+                  <p role="status" data-testid="login-notice" className="text-xs text-text-muted">
+                    {loginNotice}
                   </p>
                 ) : null}
+                <ActionErrorNotice error={loginError} data-testid="login-error" />
                 <Button type="submit" className="w-full" disabled={loginLoading}>
                   {loginLoading ? t('security:login.verifying') : t('security:login.submitButton')}
                 </Button>
@@ -238,11 +252,12 @@ export function AuthGate(): ReactElement {
                     />
                   )}
                 </FormField>
-                {loginError ? (
-                  <p role="alert" aria-live="assertive" className="text-xs text-status-error">
-                    {loginError}
+                {loginNotice && !loginError ? (
+                  <p role="status" data-testid="login-notice" className="text-xs text-text-muted">
+                    {loginNotice}
                   </p>
                 ) : null}
+                <ActionErrorNotice error={loginError} data-testid="login-error" />
                 <Button
                   type="submit"
                   data-testid="login-submit"

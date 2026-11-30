@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isStemRole, parseApiErrorBody, parseModeUpdateResponse } from './role';
+import { isStemRole, parseModeUpdateResponse } from './role';
 
 describe('parseModeUpdateResponse', () => {
   it('accepts a valid response', () => {
@@ -47,29 +47,6 @@ describe('parseModeUpdateResponse', () => {
       previous: 'reflector',
     });
     expect(result.ok).toBe(true);
-  });
-});
-
-describe('parseApiErrorBody', () => {
-  it('returns parsed body when fields are valid', () => {
-    expect(parseApiErrorBody({ message: 'something broke' })).toEqual({
-      message: 'something broke',
-    });
-    expect(parseApiErrorBody({ error: 'fallback msg' })).toEqual({
-      error: 'fallback msg',
-    });
-    expect(parseApiErrorBody({})).toEqual({});
-  });
-
-  it('returns null for non-objects', () => {
-    expect(parseApiErrorBody(null)).toBeNull();
-    expect(parseApiErrorBody('oops')).toBeNull();
-    expect(parseApiErrorBody(42)).toBeNull();
-  });
-
-  it('returns null when fields are wrong type', () => {
-    expect(parseApiErrorBody({ message: 42 })).toBeNull();
-    expect(parseApiErrorBody({ error: true })).toBeNull();
   });
 });
 

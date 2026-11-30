@@ -19,20 +19,30 @@
  *   cross-session data.
  * - 401 → refresh+retry once; only a failed refresh or a retry that is *still*
  *   401 expires the session (a retried 5xx/4xx is returned to the caller).
- * - 403 → if the body is `{code:"PERMISSION_DENIED"}` it's an authorization
- *   denial for a still-valid session (returned to the caller); any other 403
- *   (CSRF-invalid / unknown, which the server sends as plain text) is treated
- *   as session-invalid and expires the session.
+ * - 403 never signs the operator out: a dead session is a 401. A mutating 403
+ *   is most often a stale CSRF token (the daemon rotates it on login), so the
+ *   token is dropped and the request retried once with a fresh one; whatever
+ *   the retry returns goes to the caller. A read's 403 is returned as it is.
+ *   Either way the caller shows why (see lib/apiError.ts).
  */
 
 import { create } from 'zustand';
 import { devtools } from 'zustand/middleware';
 import i18n from '../i18n';
+import {
+  type ApiError,
+  type ApiFailure,
+  clientFailure,
+  deadlineFailure,
+  failureFromResponse,
+  toActionError,
+} from '../lib/apiError';
 import { fetchWithCsrf, getCsrfToken, invalidateCsrfToken } from '../lib/csrf';
 import { getQueryClient } from '../lib/queryClient';
 import { loginWithPasskey } from '../lib/webauthn';
 import { isValidAuthResponse } from '../types/api';
 import { deadlineExpired, requestDeadline } from '../utils/http';
+import { logWarn } from '../utils/logger';
 
 const AUTH_FLAG_KEY = 'stem-authenticated';
 
@@ -56,7 +66,7 @@ export interface RecoveryStatus {
 export type LoginResult =
   | { status: 'ok' }
   | { status: 'mfa'; mfaToken: string; factor: string }
-  | { status: 'error'; message: string };
+  | { status: 'error'; error: ApiError };
 
 function readAuthFlag(): boolean {
   return typeof window !== 'undefined' && window.localStorage.getItem(AUTH_FLAG_KEY) === 'true';
@@ -104,7 +114,11 @@ function refreshAccessToken(): Promise<boolean> {
           refreshGeneration += 1;
         }
         return response.ok;
-      } catch {
+      } catch (error) {
+        logWarn('Session refresh did not reach the daemon', {
+          component: 'auth-store',
+          additionalData: { error: error instanceof Error ? error.message : 'request failed' },
+        });
         return false;
       }
     })().finally(() => {
@@ -130,7 +144,11 @@ async function endServerSession(): Promise<ServerLogout> {
   const attempt = async (): Promise<number> => {
     try {
       return (await fetchWithCsrf('/api/v1/auth/logout', { method: 'POST' })).status;
-    } catch {
+    } catch (error) {
+      logWarn('Sign-out did not reach the daemon', {
+        component: 'auth-store',
+        additionalData: { error: error instanceof Error ? error.message : 'request failed' },
+      });
       return 0;
     }
   };
@@ -149,7 +167,11 @@ async function endServerSession(): Promise<ServerLogout> {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({}),
     });
-  } catch {
+  } catch (error) {
+    logWarn('Session refresh before sign-out did not reach the daemon', {
+      component: 'auth-store',
+      additionalData: { error: error instanceof Error ? error.message : 'request failed' },
+    });
     return 'unknown';
   }
   if (refreshed.status === 401) {
@@ -173,9 +195,12 @@ async function purgeQueryCache(): Promise<void> {
 interface AuthState {
   isAuthenticated: boolean;
   loginLoading: boolean;
-  loginError: string | null;
+  /** Why the last sign-in attempt failed. */
+  loginError: ApiError | null;
+  /** Information for the sign-in screen that is not a failure: session ended, password reset. */
+  loginNotice: string | null;
   /** Set when sign-out could not be confirmed with the daemon. */
-  logoutError: string | null;
+  logoutError: ApiError | null;
   mfaPending: { mfaToken: string; factor: string } | null;
   setupStatus: SetupStatus | null;
   setupChecked: boolean;
@@ -194,9 +219,9 @@ interface AuthActions {
   cancelMfa: () => void;
   /**
    * Silent login used by the setup wizard once it has provisioned an admin.
-   * Returns true on success. Does not surface loginError/loginLoading.
+   * Does not surface loginError/loginLoading; the caller shows the failure.
    */
-  performLogin: (username: string, password: string) => Promise<boolean>;
+  performLogin: (username: string, password: string) => Promise<PerformLoginResult>;
   /**
    * Explicit user logout. The local session is torn down only once the daemon
    * has ended it, or says it was already over; otherwise logoutError is set and
@@ -205,9 +230,11 @@ interface AuthActions {
    */
   logout: () => Promise<void>;
   clearLogoutError: () => void;
-  /** Tear down the session locally (called by authFetch on 401/invalid 403). */
+  /** Tear down the session locally (called by authFetch on a dead session). */
   expireSession: (message?: string) => void;
-  setLoginError: (message: string | null) => void;
+  setLoginNotice: (message: string | null) => void;
+  /** Drop the last sign-in failure once the operator edits what failed. */
+  clearLoginError: () => void;
   setSetupStatus: (status: SetupStatus | null) => void;
   setRecoveryStatus: (status: RecoveryStatus | null) => void;
   setShowRecoveryForm: (show: boolean) => void;
@@ -215,7 +242,18 @@ interface AuthActions {
   checkStatuses: () => Promise<void>;
 }
 
+export type PerformLoginResult = { ok: true } | { ok: false; error: ApiError };
+
 export type AuthStore = AuthState & AuthActions;
+
+/** A 200 whose body is not the sign-in reply: the daemon answered, but not with a session. */
+function unreadableReply(what: string): ApiError {
+  return {
+    code: 'internal',
+    message: i18n.t('security:login.unreadableReply', { what }),
+    hint: i18n.t('security:login.unreadableReplyHint'),
+  };
+}
 
 /** Local teardown shared by logout + expireSession. */
 function tearDownSession(set: (partial: Partial<AuthState>) => void, message: string | null): void {
@@ -223,7 +261,7 @@ function tearDownSession(set: (partial: Partial<AuthState>) => void, message: st
   // The daemon mints a fresh token per session; keeping the old one would send
   // a stale header on the next sign-in's first mutating request.
   invalidateCsrfToken();
-  set({ isAuthenticated: false, mfaPending: null, loginError: message });
+  set({ isAuthenticated: false, mfaPending: null, loginError: null, loginNotice: message });
   // Cancel-then-clear so a late in-flight request can't repopulate the cache.
   void purgeQueryCache();
 }
@@ -234,6 +272,7 @@ export const useAuthStore = create<AuthStore>()(
       isAuthenticated: readAuthFlag(),
       loginLoading: false,
       loginError: null,
+      loginNotice: null,
       logoutError: null,
       mfaPending: null,
       setupStatus: null,
@@ -254,9 +293,9 @@ export const useAuthStore = create<AuthStore>()(
             signal: deadline,
           });
           if (!response.ok) {
-            const message = (await response.text()) || 'Authentication failed';
-            set({ loginError: message }, false, 'login/error');
-            return { status: 'error', message };
+            const error = await failureFromResponse(response);
+            set({ loginError: error }, false, 'login/error');
+            return { status: 'error', error };
           }
           const data = (await response.json()) as unknown;
           if (
@@ -269,18 +308,17 @@ export const useAuthStore = create<AuthStore>()(
             return { status: 'mfa', mfaToken: mfa.mfaToken, factor: mfa.factor };
           }
           if (!isValidAuthResponse(data)) {
-            set({ loginError: 'Authentication failed' }, false, 'login/invalid');
-            return { status: 'error', message: 'Authentication failed' };
+            const error = unreadableReply('Authentication failed');
+            set({ loginError: error }, false, 'login/invalid');
+            return { status: 'error', error };
           }
           writeAuthFlag(true);
           set({ isAuthenticated: true, loginError: null }, false, 'login/ok');
           return { status: 'ok' };
-        } catch {
-          const message = deadlineExpired(deadline)
-            ? 'The authentication server did not respond. Check the connection and try again.'
-            : 'Unable to reach authentication server.';
-          set({ loginError: message }, false, 'login/network-error');
-          return { status: 'error', message };
+        } catch (thrown) {
+          const error = deadlineExpired(deadline) ? deadlineFailure().error : toActionError(thrown);
+          set({ loginError: error }, false, 'login/network-error');
+          return { status: 'error', error };
         } finally {
           set({ loginLoading: false }, false, 'login/done');
         }
@@ -289,7 +327,14 @@ export const useAuthStore = create<AuthStore>()(
       verifyMfa: async (code): Promise<LoginResult> => {
         const pending = get().mfaPending;
         if (!pending) {
-          return { status: 'error', message: 'No MFA challenge in progress.' };
+          return {
+            status: 'error',
+            error: {
+              code: 'precondition',
+              message: i18n.t('security:login.noMfaChallenge'),
+              hint: i18n.t('security:login.noMfaChallengeHint'),
+            },
+          };
         }
         set({ loginLoading: true, loginError: null }, false, 'verifyMfa/start');
         const deadline = requestDeadline();
@@ -302,24 +347,23 @@ export const useAuthStore = create<AuthStore>()(
             signal: deadline,
           });
           if (!response.ok) {
-            const message = (await response.text()) || 'Verification failed';
-            set({ loginError: message }, false, 'verifyMfa/error');
-            return { status: 'error', message };
+            const error = await failureFromResponse(response);
+            set({ loginError: error }, false, 'verifyMfa/error');
+            return { status: 'error', error };
           }
           const data = (await response.json()) as unknown;
           if (!isValidAuthResponse(data)) {
-            set({ loginError: 'Verification failed' }, false, 'verifyMfa/invalid');
-            return { status: 'error', message: 'Verification failed' };
+            const error = unreadableReply('Verification failed');
+            set({ loginError: error }, false, 'verifyMfa/invalid');
+            return { status: 'error', error };
           }
           writeAuthFlag(true);
           set({ isAuthenticated: true, mfaPending: null, loginError: null }, false, 'verifyMfa/ok');
           return { status: 'ok' };
-        } catch {
-          const message = deadlineExpired(deadline)
-            ? 'The verification endpoint did not respond. Check the connection and try again.'
-            : 'Unable to reach verification endpoint.';
-          set({ loginError: message }, false, 'verifyMfa/network-error');
-          return { status: 'error', message };
+        } catch (thrown) {
+          const error = deadlineExpired(deadline) ? deadlineFailure().error : toActionError(thrown);
+          set({ loginError: error }, false, 'verifyMfa/network-error');
+          return { status: 'error', error };
         } finally {
           set({ loginLoading: false }, false, 'verifyMfa/done');
         }
@@ -330,22 +374,29 @@ export const useAuthStore = create<AuthStore>()(
         try {
           const data = await loginWithPasskey();
           if (!isValidAuthResponse(data)) {
-            set({ loginError: 'Passkey sign-in failed' }, false, 'passkeyLogin/invalid');
-            return { status: 'error', message: 'Passkey sign-in failed' };
+            const error = unreadableReply('Passkey sign-in failed');
+            set({ loginError: error }, false, 'passkeyLogin/invalid');
+            return { status: 'error', error };
           }
           writeAuthFlag(true);
           set({ isAuthenticated: true, loginError: null }, false, 'passkeyLogin/ok');
           return { status: 'ok' };
-        } catch (error) {
-          const message = error instanceof Error ? error.message : 'Passkey sign-in failed';
-          set({ loginError: message }, false, 'passkeyLogin/error');
-          return { status: 'error', message };
+        } catch (thrown) {
+          const error = toActionError(thrown);
+          set({ loginError: error }, false, 'passkeyLogin/error');
+          return { status: 'error', error };
         } finally {
           set({ loginLoading: false }, false, 'passkeyLogin/done');
         }
       },
 
-      performLogin: async (username, password): Promise<boolean> => {
+      performLogin: async (username, password): Promise<PerformLoginResult> => {
+        // The failure goes to the sign-in screen's error, which the setup wizard
+        // hands over to; the caller does not have to show it.
+        const fail = (error: ApiError): PerformLoginResult => {
+          set({ loginError: error }, false, 'performLogin/error');
+          return { ok: false, error };
+        };
         const deadline = requestDeadline();
         try {
           const response = await fetch('/api/v1/auth/login', {
@@ -356,17 +407,17 @@ export const useAuthStore = create<AuthStore>()(
             signal: deadline,
           });
           if (!response.ok) {
-            return false;
+            return fail(await failureFromResponse(response));
           }
           const data = (await response.json()) as unknown;
           if (!isValidAuthResponse(data)) {
-            return false;
+            return fail(unreadableReply('Authentication failed'));
           }
           writeAuthFlag(true);
           set({ isAuthenticated: true, loginError: null }, false, 'performLogin/ok');
-          return true;
-        } catch {
-          return false;
+          return { ok: true };
+        } catch (thrown) {
+          return fail(deadlineExpired(deadline) ? deadlineFailure().error : toActionError(thrown));
         }
       },
 
@@ -374,7 +425,17 @@ export const useAuthStore = create<AuthStore>()(
         // Logout is state-changing and CSRF-checked (#87): endServerSession
         // sends it through fetchWithCsrf.
         if ((await endServerSession()) === 'unknown') {
-          set({ logoutError: i18n.t('security:login.logoutFailed') }, false, 'logout/unconfirmed');
+          set(
+            {
+              logoutError: {
+                code: 'unavailable',
+                message: i18n.t('security:login.logoutFailed'),
+                hint: i18n.t('security:login.logoutFailedHint'),
+              },
+            },
+            false,
+            'logout/unconfirmed',
+          );
           return;
         }
         set({ logoutError: null }, false, 'logout/ok');
@@ -389,7 +450,8 @@ export const useAuthStore = create<AuthStore>()(
 
       cancelMfa: () => set({ mfaPending: null, loginError: null }, false, 'cancelMfa'),
 
-      setLoginError: (message) => set({ loginError: message }, false, 'setLoginError'),
+      clearLoginError: () => set({ loginError: null }, false, 'clearLoginError'),
+      setLoginNotice: (message) => set({ loginNotice: message }, false, 'setLoginNotice'),
       setSetupStatus: (status) => set({ setupStatus: status }, false, 'setSetupStatus'),
       setRecoveryStatus: (status) => set({ recoveryStatus: status }, false, 'setRecoveryStatus'),
       setShowRecoveryForm: (show) => set({ showRecoveryForm: show }, false, 'setShowRecoveryForm'),
@@ -427,6 +489,11 @@ export const useAuthStore = create<AuthStore>()(
   ),
 );
 
+/** The failure authFetch throws when there is no live session; the sign-in screen takes over. */
+function sessionFailure(message: string): ApiFailure {
+  return clientFailure('unauthenticated', message, i18n.t('errors:auth.sessionExpired'));
+}
+
 /** Methods the CSRF middleware lets through unvalidated (internal/auth/csrf.go). */
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS', 'TRACE']);
 
@@ -441,7 +508,7 @@ const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS', 'TRACE']);
 export async function authFetch(input: RequestInfo, init: RequestInit = {}): Promise<Response> {
   const { isAuthenticated, expireSession } = useAuthStore.getState();
   if (!isAuthenticated) {
-    throw new Error('Not authenticated');
+    throw sessionFailure('Not authenticated');
   }
 
   const headers = new Headers(init.headers ?? {});
@@ -475,34 +542,19 @@ export async function authFetch(input: RequestInfo, init: RequestInit = {}): Pro
       }
     }
     expireSession();
-    throw new Error('Unauthorized');
+    throw sessionFailure('Unauthorized');
   }
 
   if (response.status === 403) {
-    // A still-valid session that simply lacks permission must NOT be logged
-    // out. The server sends authorization denials as JSON {code:"PERMISSION_
-    // DENIED"}; CSRF/unknown 403s arrive as plain text and are session-invalid.
-    let code: string | undefined;
-    try {
-      code = ((await response.clone().json()) as { code?: string }).code;
-    } catch {
-      // Non-JSON body (e.g. CSRF plain-text rejection) — treat as invalid.
-    }
-    if (code === 'PERMISSION_DENIED') {
-      return response;
-    }
+    // Never a sign-out: a dead session is a 401, handled above. A write's 403 is
+    // usually a CSRF token minted before a re-login, so one retry with a fresh
+    // token separates "your session rotated" from "you may not do this", and
+    // whatever the retry returns is the caller's to show. A read has no token
+    // to refresh and is returned as it is.
     if (mutating) {
-      // The daemon rotates the CSRF token on login, so a token minted before a
-      // re-login is stale. One retry with a fresh token is the difference
-      // between "your session rotated" and "the button signed you out".
       invalidateCsrfToken();
-      const retry = await send();
-      if (retry.status !== 403) {
-        return retry;
-      }
+      return send();
     }
-    expireSession('Access forbidden. Please sign in again.');
-    throw new Error('Forbidden');
   }
 
   return response;

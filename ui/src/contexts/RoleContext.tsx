@@ -33,11 +33,13 @@ import {
   DEFAULT_ROLE,
   isStemRole,
   type ModeUpdateResponse,
-  parseApiErrorBody,
   parseModeUpdateResponse,
   type StemRole,
 } from '@/schemas/role';
+import i18n from '../i18n';
+import { type ApiError, failureFromResponse, toActionError } from '../lib/apiError';
 import { authFetch } from '../stores/auth-store';
+import { logWarn } from '../utils/logger';
 
 export type { DEFAULT_ROLE, ModeUpdateResponse, StemRole };
 
@@ -52,22 +54,6 @@ function readPersistedRole(): StemRole {
   return isStemRole(raw) ? raw : DEFAULT_ROLE;
 }
 
-async function extractErrorMessage(response: Response, fallback: string): Promise<string> {
-  try {
-    const body: unknown = await response.json();
-    const parsed = parseApiErrorBody(body);
-    if (parsed?.message) {
-      return parsed.message;
-    }
-    if (parsed?.error) {
-      return parsed.error;
-    }
-  } catch {
-    // Body was not JSON — fall through to the fallback.
-  }
-  return fallback;
-}
-
 /**
  * Result of a single mode-switch attempt. The provider translates this
  * back into context state (`role`, `roleSwitchError`).
@@ -78,15 +64,26 @@ type SwitchResult =
   | { kind: 'cancelled' };
 
 /**
- * Why the last switch failed. The chip already labels it "Role switch
- * failed:", so `detail` is only the cause: the daemon's own message, the
- * HTTP status, or the transport error. A 200 whose body is not a mode
- * reply has no cause text of its own and is rendered from the locale.
+ * Why the last switch failed: the daemon's reason and next step, or the
+ * transport failure. A 200 whose body is not a mode reply has no reason of its
+ * own and is described from the locale.
  */
-export type RoleSwitchError = { kind: 'failed'; detail: string } | { kind: 'unexpectedResponse' };
+export type RoleSwitchError = ApiError;
 
-function failed(detail: string): SwitchResult {
-  return { kind: 'error', error: { kind: 'failed', detail } };
+function failed(error: ApiError): SwitchResult {
+  return { kind: 'error', error };
+}
+
+async function readJson(response: Response): Promise<unknown> {
+  try {
+    return await response.json();
+  } catch (error) {
+    logWarn('The mode reply was not JSON', {
+      component: 'RoleContext',
+      additionalData: { error: error instanceof Error ? error.message : 'parse failed' },
+    });
+    return undefined;
+  }
 }
 
 async function requestModeSwitch(next: StemRole): Promise<SwitchResult> {
@@ -107,23 +104,20 @@ async function requestModeSwitch(next: StemRole): Promise<SwitchResult> {
       body: JSON.stringify({ mode: next }),
     });
   } catch (err: unknown) {
-    return failed(err instanceof Error ? err.message : String(err));
+    return failed(toActionError(err));
   }
 
   if (!response.ok) {
-    return failed(await extractErrorMessage(response, `HTTP ${response.status}`));
+    return failed(await failureFromResponse(response));
   }
 
-  let body: unknown;
-  try {
-    body = await response.json();
-  } catch (err: unknown) {
-    return failed(err instanceof Error ? err.message : String(err));
-  }
-
-  const parsed = parseModeUpdateResponse(body);
+  const parsed = parseModeUpdateResponse(await readJson(response));
   if (!parsed.ok) {
-    return { kind: 'error', error: { kind: 'unexpectedResponse' } };
+    return failed({
+      code: 'internal',
+      message: i18n.t('common:role.switchError.unexpectedResponse'),
+      hint: i18n.t('common:role.switchError.unexpectedResponseHint'),
+    });
   }
 
   // Trust the server's echoed mode rather than our local request —
@@ -190,7 +184,7 @@ export function RoleProvider({ children }: RoleProviderProps) {
           applySwitchResult(result, token);
         })
         .catch((err: unknown) => {
-          applySwitchResult(failed(err instanceof Error ? err.message : String(err)), token);
+          applySwitchResult(failed(toActionError(err)), token);
         });
     },
     [applySwitchResult],

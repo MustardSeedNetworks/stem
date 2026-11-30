@@ -237,7 +237,8 @@
       "dismiss": "Dismiss",
       "unsupported": "Reflector mode is not supported on this platform.",
       "network": "Could not reach the stem backend.",
-      "unexpectedResponse": "unexpected server response"
+      "unexpectedResponse": "unexpected server response",
+      "unexpectedResponseHint": "Reload the page and try again. If it keeps happening, the stem service and this page may be different versions."
     }
   },
   "plurals": {
