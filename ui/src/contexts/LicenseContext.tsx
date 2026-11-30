@@ -16,6 +16,7 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from 'react';
 import { authFetch } from '../stores/auth-store';
 import type { LicenseStatus } from '../types/generated/license-status';
+import { logWarn } from '../utils/logger';
 
 export const LICENSE_ENDPOINT = '/api/v1/license';
 
@@ -40,10 +41,15 @@ export function LicenseProvider({ children }: { children: ReactNode }): React.Re
       if (response.ok) {
         setStatus((await response.json()) as LicenseStatus);
       }
-    } catch {
+    } catch (error) {
       // An unreachable daemon is not an entitlement: leave the last known
       // status alone and let the gate treat unknown as ungated, so a network
-      // blip cannot put a paying operator behind a pitch.
+      // blip cannot put a paying operator behind a pitch. The License
+      // settings section shows the reason when the operator opens it.
+      logWarn('License status unavailable', {
+        component: 'LicenseContext',
+        additionalData: { error: error instanceof Error ? error.message : 'request failed' },
+      });
     } finally {
       setLoading(false);
     }

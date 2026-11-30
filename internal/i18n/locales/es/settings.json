@@ -56,7 +56,9 @@
     },
     "trialActive": "Prueba activa",
     "trialTooltip": "Habilite todas las funciones con licencia durante {{days}} días sin clave de licencia; la prueba solo puede iniciarse una vez por dispositivo",
-    "type": "Tipo de Licencia"
+    "type": "Tipo de Licencia",
+    "unreadable": "El servidor respondió, pero no con información de licencia.",
+    "unreadableHint": "Compruebe que esta dirección llega al servicio stem y no a un proxy, y vuelva a abrir Ajustes."
   },
   "update": {
     "automatic": "Actualizaciones automáticas",

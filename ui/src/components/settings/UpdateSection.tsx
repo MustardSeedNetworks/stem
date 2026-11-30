@@ -9,11 +9,13 @@
 import type { ReactElement } from 'react';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { type ApiError, failureFromResponse, toActionError } from '../../lib/apiError';
 import { Card } from '../../shared/Card';
 import { Toggle } from '../../shared/Toggle';
+import { useActionError } from '../../shared/useActionError';
 import { authFetch } from '../../stores/auth-store';
 import type { UpdateSettings } from '../../types/generated/update-settings';
-import { useToast } from '../ui/useToast';
+import { ActionErrorNotice } from '../ActionErrorNotice';
 
 export const UPDATE_SETTINGS_ENDPOINT = '/api/v1/update/settings';
 
@@ -21,31 +23,35 @@ export function UpdateSection(): ReactElement {
   const { t } = useTranslation(['common', 'settings', 'errors']);
   const [settings, setSettings] = useState<UpdateSettings | null>(null);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const { addToast } = useToast();
+  const [loadError, setLoadError] = useState<ApiError | null>(null);
+  // A failed save stays beside the toggle until the toggle is changed again.
+  const {
+    error: saveError,
+    setError: setSaveError,
+    clear: clearSaveError,
+  } = useActionError([settings?.automatic]);
 
   const load = useCallback(async (): Promise<void> => {
     try {
       const response = await authFetch(UPDATE_SETTINGS_ENDPOINT);
       if (!response.ok) {
-        setError(t('settings:update.loadFailed'));
+        setLoadError(await failureFromResponse(response));
         return;
       }
       setSettings((await response.json()) as UpdateSettings);
-    } catch {
-      setError(t('errors:network.connectionFailed'));
+      setLoadError(null);
+    } catch (thrown) {
+      setLoadError(toActionError(thrown));
     }
-  }, [t]);
+  }, []);
 
   useEffect(() => {
-    load().catch(() => {
-      // load reports its own failures.
-    });
+    load().catch((thrown: unknown) => setLoadError(toActionError(thrown)));
   }, [load]);
 
   const save = async (automatic: boolean): Promise<void> => {
     setSaving(true);
-    setError(null);
+    clearSaveError();
     try {
       const response = await authFetch(UPDATE_SETTINGS_ENDPOINT, {
         method: 'POST',
@@ -54,12 +60,10 @@ export function UpdateSection(): ReactElement {
       if (response.ok) {
         setSettings((await response.json()) as UpdateSettings);
       } else {
-        setError(t('settings:update.saveFailed'));
-        addToast(t('settings:update.saveFailed'), 'error');
+        setSaveError(await failureFromResponse(response));
       }
-    } catch {
-      setError(t('errors:network.connectionFailed'));
-      addToast(t('errors:network.connectionFailed'), 'error');
+    } catch (thrown) {
+      setSaveError(toActionError(thrown));
     } finally {
       setSaving(false);
     }
@@ -76,9 +80,7 @@ export function UpdateSection(): ReactElement {
               checked={settings.automatic}
               disabled={saving}
               onChange={(checked): void => {
-                save(checked).catch(() => {
-                  // save reports its own failures.
-                });
+                save(checked).catch((thrown: unknown) => setSaveError(toActionError(thrown)));
               }}
             />
             <div className="flex justify-between text-sm">
@@ -89,16 +91,11 @@ export function UpdateSection(): ReactElement {
             </div>
           </>
         ) : (
-          !error && <div className="text-sm text-text-muted">{t('settings:update.loading')}</div>
+          !loadError && (
+            <div className="text-sm text-text-muted">{t('settings:update.loading')}</div>
+          )
         )}
-        {error ? (
-          <div
-            role="alert"
-            className="text-sm text-status-error-strong bg-status-error/10 pad-xs rounded"
-          >
-            {error}
-          </div>
-        ) : null}
+        <ActionErrorNotice error={saveError ?? loadError} data-testid="settings-update-error" />
       </div>
     </Card>
   );

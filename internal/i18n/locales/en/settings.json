@@ -56,7 +56,9 @@
     },
     "trialActive": "Trial Active",
     "trialTooltip": "Enable all licensed features for {{days}} days without a license key; trial can only be started once per device",
-    "type": "License Type"
+    "type": "License Type",
+    "unreadable": "The server answered, but not with license information.",
+    "unreadableHint": "Check that this address reaches the stem service and not a proxy, then reopen Settings."
   },
   "update": {
     "automatic": "Automatic updates",

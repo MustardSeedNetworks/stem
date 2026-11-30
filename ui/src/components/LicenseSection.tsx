@@ -12,6 +12,8 @@ import type { ReactElement } from 'react';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LICENSE_ENDPOINT } from '../contexts/LicenseContext';
+import { type ApiError, failureFromResponse, toActionError } from '../lib/apiError';
+import type { ActionErrorValue } from '../shared/ActionError';
 import { Alert } from '../shared/Alert';
 import { Button } from '../shared/Button';
 import { Card } from '../shared/Card';
@@ -19,8 +21,11 @@ import { CategoryChip } from '../shared/CategoryChip';
 import { FormField } from '../shared/FormField';
 import { Input } from '../shared/Input';
 import { StatusPill } from '../shared/StatusPill';
+import { useActionError } from '../shared/useActionError';
 import { authFetch } from '../stores/auth-store';
 import type { LicenseStatus } from '../types/generated/license-status';
+import { logWarn } from '../utils/logger';
+import { ActionErrorNotice } from './ActionErrorNotice';
 
 /**
  * The wire type, generated from the Go DTO rather than re-typed here: the
@@ -33,27 +38,40 @@ type LicenseInfo = LicenseStatus;
     number lives in one place rather than in three locale strings. */
 const TRIAL_DAYS = 14;
 
+type ActivationResult = { ok: true; message: string } | { ok: false; error: ApiError };
+
 /**
- * Reads an activation/trial reply, whichever shape the daemon sent.
+ * Reads an activation/trial reply into success or a reason.
  *
- * A success carries foundation's ActivationResult (`success`, `message`); a
- * rejection carries HTTPErrorResponse (`error`, `code`, `message`) or
- * ErrorResponse (`success:false`, `message`). All three name the reason in
- * `message`, so the operator sees it instead of the blanket "connection
- * failed" every failure used to collapse into. A body that is not JSON at all
- * (the SPA's index.html, a proxy's error page) has no message to show and
- * falls back to the caller's copy.
+ * A refusal is a non-2xx with the daemon's failure body (`field: licenseKey`
+ * when the key itself is at fault). The daemon this UI shipped against answered
+ * a refused key 200 with `{success: false, message}` instead (removed by
+ * D-STEM-82), so a 2xx that does not say `success: true` is a refusal too,
+ * whatever its message: that is the one case where a 200 is a failure.
  */
-async function readActivation(response: Response): Promise<{ success: boolean; message: string }> {
+async function readActivation(
+  response: Response,
+  fallbackMessage: string,
+): Promise<ActivationResult> {
+  if (!response.ok) {
+    return { ok: false, error: await failureFromResponse(response) };
+  }
   let body: { success?: boolean; message?: string } = {};
   try {
     body = (await response.json()) as typeof body;
-  } catch {
-    // Non-JSON body — leave the caller's fallback message in place.
+  } catch (error) {
+    // The SPA's index.html or a proxy page: nothing to read, so the caller's copy stands.
+    logWarn('The license reply was not JSON', {
+      component: 'LicenseSection',
+      additionalData: { error: error instanceof Error ? error.message : 'parse failed' },
+    });
+  }
+  if (body.success === true) {
+    return { ok: true, message: body.message ?? '' };
   }
   return {
-    success: response.ok && body.success === true,
-    message: body.message ?? '',
+    ok: false,
+    error: { code: 'invalid_input', message: body.message || fallbackMessage, field: 'licenseKey' },
   };
 }
 
@@ -216,19 +234,20 @@ function ActivationForm({
   );
 }
 
-interface MessageDisplayProps {
-  error: string | null;
+function MessageDisplay({
+  error,
+  success,
+}: {
+  error: ActionErrorValue | null;
   success: string | null;
-}
-
-function MessageDisplay({ error, success }: MessageDisplayProps): ReactElement | null {
+}): ReactElement | null {
   if (!(error || success)) {
     return null;
   }
 
   return (
     <>
-      {error ? <Alert tone="error">{error}</Alert> : null}
+      <ActionErrorNotice error={error} />
       {success ? <Alert tone="success">{success}</Alert> : null}
     </>
   );
@@ -239,90 +258,86 @@ export function LicenseSection(): ReactElement {
   const [licenseInfo, setLicenseInfo] = useState<LicenseInfo | null>(null);
   const [licenseKey, setLicenseKey] = useState('');
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<ApiError | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  // A refused key or trial stays until the key is edited.
+  const { error, setError, clear } = useActionError([licenseKey]);
 
   const fetchLicenseStatus = useCallback(async (): Promise<void> => {
     try {
       const response = await authFetch(LICENSE_ENDPOINT);
       // An HTML body means the request reached the SPA handler rather than the
-      // API, which is a 200 and would otherwise parse-error into the silent
-      // catch below — the way the unversioned path hid for so long.
+      // API: a 200 that is not the license, so it is reported, not parsed.
       const contentType = response.headers.get('content-type') ?? '';
-      if (response.ok && contentType.includes('application/json')) {
-        const data = await (response.json() as Promise<LicenseInfo>);
-        setLicenseInfo(data);
+      if (!response.ok) {
+        setLoadError(await failureFromResponse(response));
+        return;
       }
-    } catch {
-      // Network error - silently ignore on status check
+      if (!contentType.includes('application/json')) {
+        setLoadError({
+          code: 'internal',
+          message: t('settings:license.unreadable'),
+          hint: t('settings:license.unreadableHint'),
+        });
+        return;
+      }
+      setLicenseInfo(await (response.json() as Promise<LicenseInfo>));
+      setLoadError(null);
+    } catch (thrown) {
+      setLoadError(toActionError(thrown));
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
-    fetchLicenseStatus().catch(() => {
-      // Handle error silently
-    });
+    fetchLicenseStatus().catch((thrown: unknown) => setLoadError(toActionError(thrown)));
   }, [fetchLicenseStatus]);
 
-  const handleActivate = async (): Promise<void> => {
-    if (!licenseKey.trim()) {
-      setError(t('errors:license.keyRequired'));
-      return;
-    }
-
+  const submit = async (
+    request: () => Promise<Response>,
+    fallbackMessage: string,
+    afterSuccess: () => void,
+  ): Promise<void> => {
     setLoading(true);
-    setError(null);
+    clear();
     setSuccess(null);
-
     try {
-      const response = await authFetch(`${LICENSE_ENDPOINT}/activate`, {
-        method: 'POST',
-        body: JSON.stringify({ licenseKey }),
-      });
-
-      const data = await readActivation(response);
-
-      if (data.success) {
-        setSuccess(data.message);
-        setLicenseKey('');
-        fetchLicenseStatus().catch(() => {
-          // Handle error silently
-        });
+      const result = await readActivation(await request(), fallbackMessage);
+      if (result.ok) {
+        setSuccess(result.message);
+        afterSuccess();
+        await fetchLicenseStatus();
       } else {
-        setError(data.message || t('errors:license.activationFailed'));
+        setError(result.error);
       }
-    } catch {
-      setError(t('errors:network.connectionFailed'));
+    } catch (thrown) {
+      setError(toActionError(thrown));
     } finally {
       setLoading(false);
     }
   };
 
-  const handleStartTrial = async (): Promise<void> => {
-    setLoading(true);
-    setError(null);
-    setSuccess(null);
-
-    try {
-      const response = await authFetch(`${LICENSE_ENDPOINT}/trial`, {
-        method: 'POST',
-      });
-
-      const data = await readActivation(response);
-
-      if (data.success) {
-        setSuccess(data.message);
-        fetchLicenseStatus().catch(() => {
-          // Handle error silently
-        });
-      } else {
-        setError(data.message || t('errors:license.trialStartFailed'));
-      }
-    } catch {
-      setError(t('errors:network.connectionFailed'));
-    } finally {
-      setLoading(false);
+  const handleActivate = async (): Promise<void> => {
+    if (!licenseKey.trim()) {
+      setError({ code: 'invalid_input', message: t('errors:license.keyRequired') });
+      return;
     }
+    await submit(
+      () =>
+        authFetch(`${LICENSE_ENDPOINT}/activate`, {
+          method: 'POST',
+          body: JSON.stringify({ licenseKey }),
+        }),
+      t('errors:license.activationFailed'),
+      () => setLicenseKey(''),
+    );
+  };
+
+  const handleStartTrial = async (): Promise<void> => {
+    await submit(
+      () => authFetch(`${LICENSE_ENDPOINT}/trial`, { method: 'POST' }),
+      t('errors:license.trialStartFailed'),
+      () => undefined,
+    );
   };
 
   const showActivationForm = !licenseInfo?.activated || licenseInfo?.isTrialMode;
@@ -337,6 +352,8 @@ export function LicenseSection(): ReactElement {
             <LicenseDetails licenseInfo={licenseInfo} />
             <LicenseFeatures licenseInfo={licenseInfo} />
           </div>
+        ) : loadError ? (
+          <ActionErrorNotice error={loadError} data-testid="license-load-error" />
         ) : (
           <div className="text-sm text-text-muted">{t('settings:license.loading')}</div>
         )}
