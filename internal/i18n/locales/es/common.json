@@ -344,5 +344,11 @@
     "nextPage": "Página siguiente",
     "loading": "Cargando",
     "pageStatus": "Página {{page}} de {{pageCount}} ({{total}} filas)"
+  },
+  "actionError": {
+    "nextStep": "Siguiente paso",
+    "requestId": "ID de solicitud",
+    "copy": "Copiar",
+    "copied": "Copiado"
   }
 }
