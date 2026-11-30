@@ -63,7 +63,7 @@ stem/
 │   │   └── orchestrator/           # test execution engine
 │   │       ├── dataplane/          # Go bindings to the C dataplane (cgo on Linux)
 │   │       └── config/            # test config
-│   ├── netif/  metrics/  logging/  version/  truststore/  oauth/  backup/  …
+│   ├── netif/  metrics/  logging/  version/  oauth/  backup/  …
 │   └── web/                        # embedded UI build output (web/dist; no Go source)
 ├── src/                            # C source (C23): dataplane/ + reflector/
 ├── include/                        # C headers

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -104,10 +105,12 @@ func startWebDaemon(t *testing.T, dataDir string, args ...string) *exec.Cmd {
 	t.Helper()
 	cmd := exec.Command(testBinary(t))
 	cmd.Env = webDaemonEnv(t, dataDir, args...)
-	// The daemon writes its self-signed certificate relative to its working
-	// directory, so it gets one of its own rather than leaving a certs/ tree
-	// in the package source.
+	// The daemon writes its self-signed certificate into a directory of its
+	// own, named explicitly so a host with the service installed cannot hand
+	// it the real certificate, and so no certs/ tree lands in the package
+	// source.
 	cmd.Dir = t.TempDir()
+	cmd.Env = append(cmd.Env, "STEM_TLS_CERTS_DIR="+filepath.Join(cmd.Dir, "certs"))
 	if err := cmd.Start(); err != nil {
 		t.Fatalf("start the first daemon: %v", err)
 	}

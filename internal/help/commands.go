@@ -688,8 +688,12 @@ func InstallCACommand() CommandHelp {
 the operating system's trust store so browsers stop showing the "not secure"
 warning when visiting the stem WebUI over HTTPS.
 
-stem generates its self-signed root on first launch (at certs/server.crt).
-Run stem at least once before install-ca so the certificate file exists.
+install-ca trusts the certificate the daemon serves, found the way the daemon
+finds it: STEM_TLS_CERTS_DIR, else the installed service's certs directory
+(/usr/local/stem/certs on macOS, /var/lib/stem/certs on Linux,
+%ProgramData%\stem\certs on Windows). It never reads the working directory,
+so it behaves the same from any directory. Start the service once before
+install-ca so the certificate exists.
 
 Supported platforms:
   macOS    System Keychain (requires sudo)
@@ -706,9 +710,9 @@ The two values must match.`,
 				Short:      "",
 				Long:       "--cert",
 				Type:       TypeString,
-				Default:    "certs/server.crt",
+				Default:    "",
 				Required:   false,
-				TechDesc:   "Path to the PEM-encoded certificate to install",
+				TechDesc:   "Path to the PEM-encoded certificate to install (default: the installed service's certificate)",
 				LaymanDesc: "Which certificate file to install (default is stem's)",
 			},
 			{

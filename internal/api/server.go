@@ -381,9 +381,7 @@ func newLockedServer(
 	s.authLimiter = ratelimit.NewAuthRateLimiter(trustedProxies)
 	s.auditor = logging.NewAuditor(trustedProxies)
 	s.apiLimiter = ratelimit.NewAPIRateLimiter(trustedProxies)
-	if listenErr := s.initTransport(listen); listenErr != nil {
-		return nil, listenErr
-	}
+	s.initTransport(listen)
 	s.csrfManager = csrf.NewManager()
 	s.initPasskeys(listen.Port)
 	s.dataDir = dataDir

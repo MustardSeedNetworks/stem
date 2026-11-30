@@ -166,7 +166,7 @@ jobs:
   # ============================================================================
   # One caller. The Linux job is the product gate: dataplane build, the drift
   # and policy scripts, golangci-lint, tests, and the coverage floor. macOS
-  # builds and vets the tree and race-tests internal/truststore. Windows
+  # builds and vets the tree and race-tests the install-ca command. Windows
   # builds with CGO_ENABLED=0 and tests the two packages that have Windows
   # files. Both native jobs stay off pull_request (skip-native-on-pull-request
   # defaults true): macOS runners are 10x the minutes, and the merge queue
@@ -201,9 +201,8 @@ jobs:
       native-fetch-depth: 1
       timeout-minutes: 20
       vet-command: "true"
-      darwin-test-command: go test -race ./internal/truststore/...
+      darwin-test-command: go test -race ./cmd/stem/ -run InstallCA
       windows-test-command: |
-        go test ./internal/truststore/ -run 'ValidateCertFile' -v
         go test ./internal/auth -run 'TestStore_'
         go test ./cmd/stem -run 'TestWindowsService|TestServiceCmd' -v
         go test ./internal/update -run 'TestWindowsService' -v
