@@ -55,6 +55,10 @@ SMOKE_USERNAME="smoketest"
 SMOKE_PASSWORD="$(openssl rand -base64 18)" # gitleaks:allow
 STEM_DATA_DIR="$(mktemp -d -t stem-smoke-data.XXXXXX)"
 export STEM_DATA_DIR
+# A certificate directory of the run's own, so a host with the service
+# installed does not serve (and the smoke run does not trust) its certificate.
+STEM_TLS_CERTS_DIR="${STEM_DATA_DIR}/certs"
+export STEM_TLS_CERTS_DIR
 export STEM_TLS_ENABLED=false
 
 # Timing

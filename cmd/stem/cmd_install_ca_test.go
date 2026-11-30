@@ -3,10 +3,10 @@
 package main
 
 import (
+	"bytes"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
-	"crypto/sha256"
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/pem"
@@ -15,11 +15,13 @@ import (
 	"math/big"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/MustardSeedNetworks/stem/internal/truststore"
+	"github.com/MustardSeedNetworks/foundation/pkg/httpserver"
+	"github.com/MustardSeedNetworks/foundation/pkg/truststore"
 )
 
 // writeSelfSignedCert writes a PEM certificate of the shape `stem web`
@@ -63,7 +65,7 @@ func TestParseInstallCAFlags(t *testing.T) {
 		{
 			name: "defaults",
 			args: nil,
-			want: installCAFlags{certPath: defaultCertPath},
+			want: installCAFlags{},
 		},
 		{
 			name: "explicit cert path",
@@ -73,12 +75,12 @@ func TestParseInstallCAFlags(t *testing.T) {
 		{
 			name: "uninstall",
 			args: []string{"--uninstall"},
-			want: installCAFlags{certPath: defaultCertPath, uninstall: true},
+			want: installCAFlags{uninstall: true},
 		},
 		{
 			name: "print fingerprint",
 			args: []string{"--print-fingerprint"},
-			want: installCAFlags{certPath: defaultCertPath, printFingerprint: true},
+			want: installCAFlags{printFingerprint: true},
 		},
 		{
 			name: "all three together",
@@ -115,145 +117,167 @@ func TestParseInstallCAFlagsHelpIsNotAnError(t *testing.T) {
 	}
 }
 
-func TestResolveCertPath(t *testing.T) {
-	dir := t.TempDir()
-	path, _ := writeSelfSignedCert(t, dir)
-
-	abs, err := resolveCertPath(path)
-	if err != nil {
-		t.Fatalf("resolveCertPath(%q) error: %v", path, err)
+// privateCertDir is a certificate directory that passes the owner and mode
+// check install-ca applies to a certificate it merely discovered.
+func privateCertDir(t *testing.T) string {
+	t.Helper()
+	dir := filepath.Join(t.TempDir(), "certs")
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		t.Fatalf("create certificate directory: %v", err)
 	}
-	if !filepath.IsAbs(abs) {
-		t.Errorf("resolveCertPath returned %q, which is not absolute", abs)
-	}
+	return dir
 }
 
-func TestResolveCertPathRejectsEmpty(t *testing.T) {
-	if _, err := resolveCertPath(""); err == nil {
-		t.Error("resolveCertPath(\"\") = nil error, want a refusal")
-	}
+// printFingerprint runs install-ca --print-fingerprint, the read-only path
+// that stops before the trust store (which needs root), with extra args.
+func printFingerprint(t *testing.T, locator httpserver.Locator, extra ...string) (string, string, error) {
+	t.Helper()
+	var stdout, stderr bytes.Buffer
+	err := runInstallCA(append([]string{"--print-fingerprint"}, extra...), locator, &stdout, &stderr)
+	return stdout.String(), stderr.String(), err
 }
 
-// TestResolveCertPathMissingFileTellsTheOperatorWhatToRun: the file is absent
-// on every host that has not started the web UI yet, so this is the common
-// case and the message has to name the fix.
-func TestResolveCertPathMissingFileTellsTheOperatorWhatToRun(t *testing.T) {
-	missing := filepath.Join(t.TempDir(), "server.crt")
+func TestInstallCAFindsTheCertificate(t *testing.T) {
+	installed := privateCertDir(t)
+	_, installedDER := writeSelfSignedCert(t, installed)
+	envDir := privateCertDir(t)
+	_, envDER := writeSelfSignedCert(t, envDir)
+	explicit := t.TempDir()
+	explicitPath, explicitDER := writeSelfSignedCert(t, explicit)
 
-	_, err := resolveCertPath(missing)
-	if err == nil {
-		t.Fatal("resolveCertPath on a missing file = nil error")
+	// A certificate planted where root happens to be standing must never be
+	// reachable, whichever rule is in play.
+	planted := t.TempDir()
+	if err := os.Mkdir(filepath.Join(planted, "certs"), 0o700); err != nil {
+		t.Fatal(err)
 	}
-	if !strings.Contains(err.Error(), missing) {
-		t.Errorf("error %q does not name the path it looked at", err)
-	}
-	if !strings.Contains(err.Error(), "stem web") {
-		t.Errorf("error %q does not tell the operator to run 'stem web'", err)
-	}
-}
+	writeSelfSignedCert(t, filepath.Join(planted, "certs"))
+	t.Chdir(planted)
 
-// TestCertFingerprintMatchesTheCertificateDER pins the value the operator is
-// told to compare against /__version's tlsFingerprint.
-func TestCertFingerprintMatchesTheCertificateDER(t *testing.T) {
-	path, der := writeSelfSignedCert(t, t.TempDir())
-
-	got, err := certFingerprint(path)
-	if err != nil {
-		t.Fatalf("certFingerprint: %v", err)
-	}
-
-	sum := sha256.Sum256(der)
-	if want := formatColonHex(sum[:]); got != want {
-		t.Errorf("certFingerprint = %q, want %q", got, want)
-	}
-}
-
-func TestCertFingerprintRejectsNonCertificates(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "server.crt")
-	if err := os.WriteFile(path, []byte("not a certificate"), 0o600); err != nil {
-		t.Fatalf("write: %v", err)
-	}
-
-	if _, err := certFingerprint(path); !errors.Is(err, truststore.ErrInvalidCertificate) {
-		t.Errorf("certFingerprint on junk = %v, want ErrInvalidCertificate", err)
-	}
-}
-
-func TestFormatColonHex(t *testing.T) {
 	tests := []struct {
-		name string
-		in   []byte
-		want string
+		name    string
+		locator httpserver.Locator
+		args    []string
+		wantDER []byte
 	}{
-		{"single byte", []byte{0x0a}, "0A"},
-		{"two bytes", []byte{0x00, 0xff}, "00:FF"},
-		{"nibble order", []byte{0xab, 0xcd}, "AB:CD"},
-		{"four bytes", []byte{0xde, 0xad, 0xbe, 0xef}, "DE:AD:BE:EF"},
+		{
+			name:    "installed service directory from an unrelated cwd",
+			locator: httpserver.Locator{Candidates: []string{installed}},
+			wantDER: installedDER,
+		},
+		{
+			name: "STEM_TLS_CERTS_DIR is honoured over the installed directory",
+			locator: httpserver.Locator{
+				EnvVar:     "STEM_TLS_CERTS_DIR",
+				Candidates: []string{installed},
+				Getenv:     func(string) string { return envDir },
+			},
+			wantDER: envDER,
+		},
+		{
+			name: "explicit --cert is honoured over everything",
+			locator: httpserver.Locator{
+				EnvVar:     "STEM_TLS_CERTS_DIR",
+				Candidates: []string{installed},
+				Getenv:     func(string) string { return envDir },
+			},
+			args:    []string{"--cert", explicitPath},
+			wantDER: explicitDER,
+		},
 	}
-
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := formatColonHex(tt.in); got != tt.want {
-				t.Errorf("formatColonHex(%x) = %q, want %q", tt.in, got, tt.want)
+			stdout, stderr, err := printFingerprint(t, tt.locator, tt.args...)
+			if err != nil {
+				t.Fatalf("install-ca: %v\nstderr: %s", err, stderr)
+			}
+			if want := truststore.Fingerprint(mustParse(t, tt.wantDER)); !strings.Contains(stdout, want) {
+				t.Errorf("stdout %q does not carry the fingerprint %s of the expected certificate", stdout, want)
 			}
 		})
 	}
 }
 
-// TestFormatColonHexLengthForASHA256 is the shape the operator compares by
-// eye: 32 uppercase pairs, 31 separators.
-func TestFormatColonHexLengthForASHA256(t *testing.T) {
-	sum := sha256.Sum256([]byte("stem"))
-
-	got := formatColonHex(sum[:])
-	if want := 32*2 + 31; len(got) != want {
-		t.Errorf("formatColonHex(sha256) length = %d, want %d", len(got), want)
-	}
-	if strings.Count(got, ":") != 31 {
-		t.Errorf("formatColonHex(sha256) = %q, want 31 colons", got)
-	}
-}
-
-// TestInstallCACmdPrintFingerprintDoesNotTouchTheTrustStore: --print-fingerprint
-// is documented as the read-only verification path, so it must return before
-// truststore.Install is reached (which would need root).
-func TestInstallCACmdPrintFingerprintDoesNotTouchTheTrustStore(t *testing.T) {
-	path, der := writeSelfSignedCert(t, t.TempDir())
-
-	var err error
-	out := captureStdout(t, func() {
-		err = installCACmd([]string{"--cert", path, "--print-fingerprint"})
-	})
+func mustParse(t *testing.T, der []byte) *x509.Certificate {
+	t.Helper()
+	cert, err := x509.ParseCertificate(der)
 	if err != nil {
-		t.Fatalf("installCACmd --print-fingerprint: %v", err)
+		t.Fatalf("parse certificate: %v", err)
 	}
+	return cert
+}
 
-	sum := sha256.Sum256(der)
-	if want := formatColonHex(sum[:]) + "\n"; out != want {
-		t.Errorf("installCACmd printed %q, want exactly %q", out, want)
+func TestInstallCAIgnoresTheWorkingDirectory(t *testing.T) {
+	planted := t.TempDir()
+	if err := os.Mkdir(filepath.Join(planted, "certs"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	writeSelfSignedCert(t, filepath.Join(planted, "certs"))
+	t.Chdir(planted)
+
+	missing := filepath.Join(t.TempDir(), "certs")
+	locator := httpserver.Locator{
+		EnvVar:     "STEM_TLS_CERTS_DIR",
+		Candidates: []string{missing},
+		Getenv:     func(string) string { return "" },
+	}
+	stdout, stderr, err := printFingerprint(t, locator)
+	if err == nil {
+		t.Fatalf("install-ca trusted the working directory's certificate: %q", stdout)
+	}
+	for _, want := range []string{
+		filepath.Join(missing, "server.crt"), "stem web", "--cert",
+	} {
+		if !strings.Contains(stderr, want) {
+			t.Errorf("stderr does not mention %q:\n%s", want, stderr)
+		}
+	}
+	if strings.Contains(stderr, planted) {
+		t.Errorf("stderr names the working directory %s, which must not be searched:\n%s", planted, stderr)
+	}
+	if stdout != "" {
+		t.Errorf("stdout = %q, want nothing", stdout)
 	}
 }
 
-func TestInstallCACmdReportsAMissingCertificate(t *testing.T) {
-	missing := filepath.Join(t.TempDir(), "server.crt")
+func TestInstallCAUnreadableCertificateNamesThePath(t *testing.T) {
+	if os.Geteuid() == 0 || runtime.GOOS == "windows" {
+		t.Skip("file modes do not stop root or Windows from reading")
+	}
+	dir := privateCertDir(t)
+	path, _ := writeSelfSignedCert(t, dir)
+	if err := os.Chmod(path, 0); err != nil {
+		t.Fatal(err)
+	}
+	locator := httpserver.Locator{Candidates: []string{dir}}
 
-	if err := installCACmd([]string{"--cert", missing, "--print-fingerprint"}); err == nil {
-		t.Error("installCACmd on a missing certificate = nil error")
+	_, stderr, err := printFingerprint(t, locator)
+	if err == nil {
+		t.Fatal("install-ca succeeded on an unreadable certificate")
+	}
+	if !strings.Contains(stderr, path) {
+		t.Errorf("stderr does not name %s:\n%s", path, stderr)
 	}
 }
 
-func TestPrintResult(t *testing.T) {
-	out := captureStdout(t, func() {
-		printResult(truststore.Result{
-			Stores:  []string{"System Keychain"},
-			Skipped: []string{"Firefox NSS"},
-		})
-	})
-
-	if !strings.Contains(out, "modified: System Keychain") {
-		t.Errorf("printResult output %q omits the modified store", out)
+func TestInstallCAHelpIsNotAnError(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	if err := runInstallCA([]string{"-h"}, httpserver.Locator{}, &stdout, &stderr); err != nil {
+		t.Errorf("install-ca -h = %v, want nil", err)
 	}
-	if !strings.Contains(out, "skipped:  Firefox NSS") {
-		t.Errorf("printResult output %q omits the skipped store", out)
+}
+
+func TestInstallCAMissingEnvDirectoryIsNamed(t *testing.T) {
+	missing := filepath.Join(t.TempDir(), "certs")
+	locator := httpserver.Locator{
+		EnvVar: "STEM_TLS_CERTS_DIR",
+		Getenv: func(string) string { return missing },
+	}
+	_, stderr, err := printFingerprint(t, locator)
+	if err == nil {
+		t.Fatal("install-ca succeeded with STEM_TLS_CERTS_DIR naming an empty directory")
+	}
+	if want := filepath.Join(missing, "server.crt"); !strings.Contains(stderr, want) {
+		t.Errorf("stderr does not name %q:\n%s", want, stderr)
 	}
 }

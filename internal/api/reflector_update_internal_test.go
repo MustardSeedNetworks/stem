@@ -126,3 +126,22 @@ func TestPublishedDescriptorCarriesAnAbsoluteCertificatePath(t *testing.T) {
 		t.Errorf("published caFile = %q, want an absolute path a client can open from any directory", descriptor.CAFile)
 	}
 }
+
+// /__version fingerprints activeCertPath, and install-ca trusts what the
+// Locator finds. They must be the same file, so the daemon and the CLI cannot
+// disagree about which certificate is "the certificate".
+func TestActiveCertPathIsTheFileTheLocatorResolves(t *testing.T) {
+	certDir := filepath.Join(t.TempDir(), "certs")
+	t.Setenv("STEM_TLS_CERTS_DIR", certDir)
+	t.Setenv("STEM_TLS_CERT", "")
+	t.Setenv("STEM_TLS_KEY", "")
+	s := newReflectorUpdateServer(t)
+
+	want := CertLocator().Resolve().CertPath
+	if got := s.activeCertPath(); got != want {
+		t.Errorf("activeCertPath() = %q, want the Locator's %q", got, want)
+	}
+	if want != filepath.Join(certDir, "server.crt") {
+		t.Errorf("Locator resolved %q, want STEM_TLS_CERTS_DIR's server.crt", want)
+	}
+}
