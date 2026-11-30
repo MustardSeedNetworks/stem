@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.40.1](https://github.com/MustardSeedNetworks/stem/compare/v0.40.0...v0.40.1) (2026-11-30)
+
+
+### Bug Fixes
+
+* **install-ca:** find the installed certificate from any directory ([#2185](https://github.com/MustardSeedNetworks/stem/issues/2185)) ([6f2f5bf](https://github.com/MustardSeedNetworks/stem/commit/6f2f5bf56dcbcfe98943c9592445789bc5b7d08b)), closes [#2184](https://github.com/MustardSeedNetworks/stem/issues/2184)
+
 ## [0.40.0](https://github.com/MustardSeedNetworks/stem/compare/v0.39.0...v0.40.0) (2026-11-30)
 
 
