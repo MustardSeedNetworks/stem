@@ -1,11 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { defaultRFC6349Config, type RFC6349Config } from '../RFC6349ConfigForm';
-import { RFC6349Section } from '../settings/tests/RFC6349Section';
+import { RFC6349Section } from '../tests/RFC6349Section';
 import { selectedRFC6349Tests } from './storyData';
 
 const meta: Meta<typeof RFC6349Section> = {
-  title: 'Settings/Tests/RFC6349Section',
+  title: 'Tests/RFC6349Section',
   component: RFC6349Section,
   tags: ['autodocs'],
 };

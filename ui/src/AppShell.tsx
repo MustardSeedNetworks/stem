@@ -3,7 +3,7 @@
  * @description Sidebar layout + routed pages + the pinned TestResults card, plus
  *              the Settings / Help / History drawers. The shell is the rail and
  *              the page header; nothing sits above the page (UI-STEM-9). Reads drawer state from the
- *              shell-store and test config from the test-store directly. Mounted
+ *              shell-store. Mounted
  *              only once signed in. Extracted from App.tsx during the W5.5
  *              providers+routing decomposition.
  * @copyright 2025 Mustard Seed Networks. All rights reserved.
@@ -31,7 +31,6 @@ import { documentTitle } from './shared/documentTitle';
 import type { RailStatus } from './shared/RailFooter';
 import { useRecordTestResult } from './stores/history-store';
 import { useShellStore } from './stores/shell-store';
-import { useTestStore } from './stores/test-store';
 import type { Stats, TestResult } from './types/api';
 import { DaemonUnreachableBanner } from './ui/DaemonUnreachableBanner';
 import { NotFoundPanel } from './ui/NotFoundPanel';
@@ -121,25 +120,6 @@ export function AppShell({
     }
   }, [helpOpen]);
 
-  const {
-    selectedTests,
-    setSelectedTests,
-    rfc2544Config,
-    setRFC2544Config,
-    rfc2889Config,
-    setRFC2889Config,
-    rfc6349Config,
-    setRFC6349Config,
-    y1564Config,
-    setY1564Config,
-    y1731Config,
-    setY1731Config,
-    tsnConfig,
-    setTSNConfig,
-    trafficGenConfig,
-    setTrafficGenConfig,
-  } = useTestStore();
-
   return (
     <>
       <SidebarLayout
@@ -176,26 +156,7 @@ export function AppShell({
 
       {settingsLoaded ? (
         <Suspense fallback={null}>
-          <SettingsDrawer
-            isOpen={settingsOpen}
-            onClose={() => setSettingsOpen(false)}
-            selectedTests={selectedTests}
-            setSelectedTests={setSelectedTests}
-            rfc2544Config={rfc2544Config}
-            setRFC2544Config={setRFC2544Config}
-            rfc2889Config={rfc2889Config}
-            setRFC2889Config={setRFC2889Config}
-            rfc6349Config={rfc6349Config}
-            setRFC6349Config={setRFC6349Config}
-            y1564Config={y1564Config}
-            setY1564Config={setY1564Config}
-            y1731Config={y1731Config}
-            setY1731Config={setY1731Config}
-            tsnConfig={tsnConfig}
-            setTSNConfig={setTSNConfig}
-            trafficGenConfig={trafficGenConfig}
-            setTrafficGenConfig={setTrafficGenConfig}
-          />
+          <SettingsDrawer isOpen={settingsOpen} onClose={() => setSettingsOpen(false)} />
         </Suspense>
       ) : null}
 
@@ -250,9 +211,9 @@ function PageWithHeader({
           actions={<span ref={setActionsSlot} className="contents" />}
           onHelp={openHelp}
         />
-        {page.runControls ? <TestRunControls /> : null}
+        {page.testGroups ? <TestRunControls groups={page.testGroups} /> : null}
         {children}
-        {page.runControls ? <TestResults testStatus={testStatus} result={testResult} /> : null}
+        {page.testGroups ? <TestResults testStatus={testStatus} result={testResult} /> : null}
       </section>
     </PageActionsSlotContext.Provider>
   );

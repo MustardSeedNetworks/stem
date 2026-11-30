@@ -556,9 +556,6 @@
       }
     },
     "showPassword": "Mostrar la contraseña para comprobar lo escrito",
-    "hidePassword": "Ocultar los caracteres de la contraseña",
-    "runTest": "Ejecutar la prueba {{test}}",
-    "selectAll": "Seleccionar todas las pruebas de {{name}}",
-    "clearAll": "Borrar las selecciones de pruebas de {{name}}"
+    "hidePassword": "Ocultar los caracteres de la contraseña"
   }
 }

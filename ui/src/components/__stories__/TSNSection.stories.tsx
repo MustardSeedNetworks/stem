@@ -1,11 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
-import { TSNSection } from '../settings/tests/TSNSection';
 import { defaultTSNConfig, type TSNConfig } from '../TSNConfigForm';
+import { TSNSection } from '../tests/TSNSection';
 import { selectedTSNTests } from './storyData';
 
 const meta: Meta<typeof TSNSection> = {
-  title: 'Settings/Tests/TSNSection',
+  title: 'Tests/TSNSection',
   component: TSNSection,
   tags: ['autodocs'],
 };

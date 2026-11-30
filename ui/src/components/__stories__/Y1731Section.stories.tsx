@@ -1,11 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
-import { Y1731Section } from '../settings/tests/Y1731Section';
+import { Y1731Section } from '../tests/Y1731Section';
 import { defaultY1731Config, type Y1731Config } from '../Y1731ConfigForm';
 import { selectedY1731Tests } from './storyData';
 
 const meta: Meta<typeof Y1731Section> = {
-  title: 'Settings/Tests/Y1731Section',
+  title: 'Tests/Y1731Section',
   component: Y1731Section,
   tags: ['autodocs'],
 };

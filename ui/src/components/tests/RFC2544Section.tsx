@@ -1,38 +1,40 @@
 /**
- * TSNSection Component
+ * RFC2544Section Component
  *
- * IEEE 802.1Qbv Time-Sensitive Networking tests.
- * Includes: Gate Timing, Traffic Isolation, Scheduled Latency, Full Suite.
+ * RFC 2544 network benchmarking test selection and configuration.
+ * Includes: Throughput, Latency, Frame Loss, Back-to-Back, System Recovery, Reset.
  */
 
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { CollapsibleSection } from '../../../shared/CollapsibleSection';
-import { type TSNConfig, TSNConfigForm } from '../../TSNConfigForm';
-import { TestCheckbox } from '../TestCheckbox';
-import type { TestDefinition, TestSectionProps } from '../types';
+import { Card } from '../../shared/Card';
+import { type RFC2544Config, RFC2544ConfigForm } from '../RFC2544ConfigForm';
+import { TestCheckbox } from './TestCheckbox';
+import type { TestDefinition, TestSectionProps } from './types';
 
-interface TSNSectionProps extends TestSectionProps {
-  config: TSNConfig;
-  onConfigChange: (config: TSNConfig) => void;
+interface RFC2544SectionProps extends TestSectionProps {
+  config: RFC2544Config;
+  onConfigChange: (config: RFC2544Config) => void;
 }
 
 /** Test ID to translation key mapping - keys match backend test identifiers */
 const testKeyMap: Map<string, string> = new Map([
-  ['tsn_timing', 'timing'],
-  ['tsn_isolation', 'isolation'],
-  ['tsn_latency', 'latency'],
-  ['tsn', 'full'],
+  ['rfc2544_throughput', 'throughput'],
+  ['rfc2544_latency', 'latency'],
+  ['rfc2544_frame_loss', 'frameLoss'],
+  ['rfc2544_back_to_back', 'backToBack'],
+  ['rfc2544_system_recovery', 'systemRecovery'],
+  ['rfc2544_reset', 'reset'],
 ]);
 
 const testIds: string[] = [...testKeyMap.keys()];
 
-export function TSNSection({
+export function RFC2544Section({
   selectedTests,
   onToggleTest,
   config,
   onConfigChange,
-}: TSNSectionProps): React.JSX.Element {
+}: RFC2544SectionProps): React.JSX.Element {
   const { t } = useTranslation('settings');
 
   const tests: TestDefinition[] = useMemo(
@@ -41,23 +43,27 @@ export function TSNSection({
         const key = testKeyMap.get(id);
         return {
           id,
-          name: t(`tests.tsn.${key}.name` as never),
-          desc: t(`tests.tsn.${key}.desc` as never),
-          tooltip: t(`tests.tsn.${key}.tooltip` as never),
+          name: t(`tests.rfc2544.${key}.name` as never),
+          desc: t(`tests.rfc2544.${key}.desc` as never),
+          tooltip: t(`tests.rfc2544.${key}.tooltip` as never),
         };
       }),
     [t],
   );
 
   const selectedCount = useMemo(
-    () => selectedTests.filter((test) => test.startsWith('tsn')).length,
+    () => selectedTests.filter((test) => test.startsWith('rfc2544')).length,
     [selectedTests],
   );
 
   const hasSelectedTests = selectedCount > 0;
 
   return (
-    <CollapsibleSection title={`${t('tests.tsn.title')} (${selectedCount}/4)`}>
+    <Card
+      title={t('tests.rfc2544.title')}
+      headerAction={<span className="figure text-sm text-text-muted">{selectedCount}/6</span>}
+      data-testid="test-picker-rfc2544"
+    >
       <div className="stack-lg">
         {/* Test Selection */}
         <div className="stack-sm">
@@ -74,8 +80,7 @@ export function TSNSection({
         {/* Configuration Form */}
         {hasSelectedTests && (
           <div className="border-t border-surface-border pt-section">
-            <TSNConfigForm
-              testId="tsn-config-form-drawer"
+            <RFC2544ConfigForm
               config={config}
               setConfig={onConfigChange}
               selectedTests={selectedTests}
@@ -83,8 +88,8 @@ export function TSNSection({
           </div>
         )}
       </div>
-    </CollapsibleSection>
+    </Card>
   );
 }
 
-export default TSNSection;
+export default RFC2544Section;

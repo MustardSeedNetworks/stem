@@ -1,11 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { defaultRFC2544Config, type RFC2544Config } from '../RFC2544ConfigForm';
-import { RFC2544Section } from '../settings/tests/RFC2544Section';
+import { RFC2544Section } from '../tests/RFC2544Section';
 import { selectedRFC2544Tests } from './storyData';
 
 const meta: Meta<typeof RFC2544Section> = {
-  title: 'Settings/Tests/RFC2544Section',
+  title: 'Tests/RFC2544Section',
   component: RFC2544Section,
   tags: ['autodocs'],
 };

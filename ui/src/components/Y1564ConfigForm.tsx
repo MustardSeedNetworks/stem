@@ -67,15 +67,12 @@ interface Y1564ConfigFormProps {
   config: Y1564Config;
   setConfig: (config: Y1564Config) => void;
   selectedTests: string[];
-  /** Overrides the root test id: the drawer and the page can both render this form at once. */
-  testId?: string;
 }
 
 export function Y1564ConfigForm({
   config,
   setConfig,
   selectedTests,
-  testId = 'y1564-config-form',
 }: Y1564ConfigFormProps): ReactElement | null {
   const hasY1564Tests = hasGroupTests('y1564', selectedTests);
 
@@ -143,7 +140,7 @@ export function Y1564ConfigForm({
     : undefined;
 
   return (
-    <div data-testid={testId}>
+    <div data-testid="y1564-config-form">
       <div className="stack-lg">
         <FormSection title={t('testConfig.y1564.bandwidth.title')}>
           {/* CIR */}

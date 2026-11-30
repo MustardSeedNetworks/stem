@@ -285,10 +285,8 @@
       "statusLabel": "Status:"
     }
   },
-  "moduleEmptyState": {
-    "title": "No {{module}} tests selected",
-    "body": "Pick the tests this module should run in Settings, and their configuration appears here.",
-    "openSettings": "Open Settings"
+  "runControls": {
+    "noneSelected": "Tick a test above to run it."
   },
   "progress": {
     "elapsed": "Elapsed: {{time}}",

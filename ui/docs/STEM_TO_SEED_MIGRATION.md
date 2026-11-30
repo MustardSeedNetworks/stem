@@ -51,7 +51,7 @@ reusable UI patterns, not test-specific configurations.
 
 ### Collapsible Section Groups
 
-**Stem**: `src/components/settings/tests/*.tsx`
+**Stem**: `src/components/tests/*.tsx`
 
 - Category-based settings organization
 - Translation key structure for i18n

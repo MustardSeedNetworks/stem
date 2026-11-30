@@ -19,18 +19,13 @@ import { PRO_FEATURES, stubLicence } from './helpers/license';
 import { useRole } from './helpers/role';
 
 /**
- * The module routes the licence prices, and what each pitch must name.
- *
- * `configured` is whether the suite's default selection includes one of that
- * module's tests, which decides what the page body is: RFC 2544 is selected by
- * default, so Benchmark shows its form and the gate shows it as an inert
- * preview. Certify has nothing selected, so its body is the empty state, which
- * stays live under the pitch — its Settings link is how an operator would
- * configure the module in the first place.
+ * The module routes the licence prices, and what each pitch must name. Every
+ * module page's body is its test pickers (and a form once a test is ticked),
+ * so on Free each one is an inert preview under the pitch.
  */
 const GATED_MODULES = [
-  { path: '/tests/benchmark', pitch: 'Benchmark is a Professional module', configured: true },
-  { path: '/tests/certify', pitch: 'Certify is a Professional module', configured: false },
+  { path: '/tests/benchmark', pitch: 'Benchmark is a Professional module' },
+  { path: '/tests/certify', pitch: 'Certify is a Professional module' },
 ] as const;
 
 test.describe('a Pro module on Free', () => {
@@ -39,7 +34,7 @@ test.describe('a Pro module on Free', () => {
     await useRole(page, 'test_master');
   });
 
-  for (const { path, pitch, configured } of GATED_MODULES) {
+  for (const { path, pitch } of GATED_MODULES) {
     test(`${path} pitches the module before the run`, async ({ page }) => {
       // No stub: the suite's own unlicensed daemon answers.
       await page.goto(path, { waitUntil: 'domcontentloaded' });
@@ -48,21 +43,14 @@ test.describe('a Pro module on Free', () => {
       await expect(page.getByTestId('module-gate-pitch')).toContainText(pitch, { timeout: 10000 });
       await expect(page.getByText('stem license trial')).toBeVisible();
 
+      // The pickers are still there — they are what an operator reads to
+      // decide whether to buy the module — and they are not empty.
       const preview = page.locator('[data-testid="module-gate"] [inert]');
-      if (configured) {
-        // The form is still there — it is what an operator reads to decide
-        // whether to buy the module — and it is not empty.
-        await expect(preview).toBeVisible();
-        expect((await preview.innerText()).trim().length).toBeGreaterThan(0);
-      } else {
-        // No form to preview: the body is the empty state, and it stays live.
-        await expect(preview).toHaveCount(0);
-        await expect(page.getByTestId('module-empty-state-open-settings')).toBeEnabled();
-      }
+      await expect(preview).toBeVisible();
+      await expect(preview).toHaveText(/\S/);
     });
 
     test(`${path} leaves the form unfillable but in the accessibility tree`, async ({ page }) => {
-      test.skip(!configured, 'no test of this module is selected, so it has no form to preview');
       await page.goto(path, { waitUntil: 'domcontentloaded' });
       await expect(page.getByTestId('module-gate')).toBeVisible({ timeout: 20000 });
 
@@ -91,17 +79,6 @@ test.describe('a Pro module on Free', () => {
       await expect(page.getByTestId('module-gate')).toHaveCount(0);
     });
   }
-
-  test('the pitch does not strand an operator who has configured nothing', async ({ page }) => {
-    // Certify's body on Free is the empty state, whose Settings link is how an
-    // operator selects a test at all. Gating the whole page body would make it
-    // inert and leave them with a pitch and no way to act on it.
-    await page.goto('/tests/certify', { waitUntil: 'domcontentloaded' });
-    await expect(page.getByTestId('module-gate-pitch')).toBeVisible({ timeout: 20000 });
-
-    await page.getByTestId('module-empty-state-open-settings').click();
-    await expect(page.getByTestId('settings-drawer')).toBeVisible({ timeout: 10000 });
-  });
 
   test('the run-time 402 is still the backstop', async ({ page }) => {
     // The UI gate explains; the server decides. Start stays live on Free — a

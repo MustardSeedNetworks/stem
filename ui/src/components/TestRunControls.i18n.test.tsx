@@ -10,6 +10,7 @@
  * strings in both locales.
  */
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppContext, type AppContextValue } from '../contexts/AppContext';
 import i18n from '../i18n';
@@ -36,6 +37,7 @@ const context = {
   isStartingTest: false,
   stopOutcome: { kind: 'idle' } as StopOutcome,
   testStartError: null,
+  selectedTests: ['rfc2544_throughput'],
   onStartTest: (): void => undefined,
   onStopTest: (): void => undefined,
   testProgress: {
@@ -46,10 +48,13 @@ const context = {
   },
 } as unknown as AppContextValue;
 
-const renderControls = (overrides: Partial<AppContextValue> = {}): void => {
+const renderControls = (
+  overrides: Partial<AppContextValue> = {},
+  groups: Parameters<typeof TestRunControls>[0]['groups'] = ['rfc2544'],
+): void => {
   render(
     <AppContext.Provider value={{ ...context, ...overrides }}>
-      <TestRunControls />
+      <TestRunControls groups={groups} />
     </AppContext.Provider>,
   );
 };
@@ -99,5 +104,41 @@ describe('TestRunControls — renders real locale copy', () => {
     // underneath would say it a second time.
     expect(screen.queryByTestId('test-run-controls')).not.toBeInTheDocument();
     role.current = 'test_master';
+  });
+});
+
+describe('TestRunControls — Start runs this page’s tests only', () => {
+  const ready = { selectedInterface: 'eth0', peer: '10.0.0.2' };
+
+  it('starts the ticked tests in its own groups and none from other pages', async () => {
+    const onStartTest = vi.fn();
+    renderControls(
+      {
+        ...ready,
+        onStartTest,
+        selectedTests: ['rfc2544_throughput', 'y1564_config', 'tsn_gate', 'rfc2889_forwarding'],
+      },
+      ['rfc2889', 'rfc6349', 'tsn'],
+    );
+
+    await userEvent.click(screen.getByTestId('start-test-button'));
+
+    expect(onStartTest).toHaveBeenCalledWith(['tsn_gate', 'rfc2889_forwarding']);
+  });
+
+  it('blocks Start and says why when nothing of its own is ticked', () => {
+    renderControls({ ...ready, selectedTests: ['rfc2544_throughput'] }, ['y1731']);
+
+    expect(screen.getByTestId('start-test-button')).toBeDisabled();
+    expect(screen.getByTestId('run-none-selected')).toHaveTextContent(
+      'Tick a test above to run it.',
+    );
+  });
+
+  it('offers Start without the hint once one of its tests is ticked', () => {
+    renderControls({ ...ready, selectedTests: ['y1731_delay'] }, ['y1731']);
+
+    expect(screen.getByTestId('start-test-button')).toBeEnabled();
+    expect(screen.queryByTestId('run-none-selected')).toBeNull();
   });
 });

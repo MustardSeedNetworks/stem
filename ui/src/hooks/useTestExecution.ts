@@ -254,12 +254,10 @@ export interface UseTestExecution {
   stopOutcome: StopOutcome;
   testStartError: string | null;
   /**
-   * Start a run. `testTypes` names what to run; omitting it runs the
-   * operator's current selection. The Reflector page passes `['reflect']`
-   * explicitly — its Start control means "reflect", not "run whatever the
-   * Tests page has selected".
+   * Start a run of exactly `testTypes`. Every caller names what it runs: a
+   * module page its own ticked tests, the Reflector page `['reflect']`.
    */
-  handleStartTest: (testTypes?: readonly string[]) => Promise<void>;
+  handleStartTest: (testTypes: readonly string[]) => Promise<void>;
   handleStopTest: () => Promise<void>;
   refetchInterfaces: () => void;
 }
@@ -277,11 +275,8 @@ export function useTestExecution(): UseTestExecution {
   // RoleChip and per-page RoleGuard.
   const { role: mode } = useRole();
   // Test-execution config + run state lives in the test-store. Its setters are
-  // useState-compatible (accept a value or an updater), so every call site
-  // below — config forms and the selected-tests toggles — is unchanged.
+  // useState-compatible (accept a value or an updater).
   const {
-    selectedTests,
-    setSelectedTests,
     reflectorProfile,
     isStartingTest,
     setIsStartingTest,
@@ -421,7 +416,7 @@ export function useTestExecution(): UseTestExecution {
   const testProgress = useTestProgress(stats);
 
   const handleStartTest = useCallback(
-    async (testTypes?: readonly string[]): Promise<void> => {
+    async (testTypes: readonly string[]): Promise<void> => {
       if (!isAuthenticated) {
         return;
       }
@@ -439,7 +434,7 @@ export function useTestExecution(): UseTestExecution {
           tsn: tsnConfig,
           trafficGen: trafficGenConfig,
         };
-        const tests = (testTypes ?? selectedTests).map((testType) => ({
+        const tests = testTypes.map((testType) => ({
           testType,
           config: buildTestConfig(testType, configs),
         }));
@@ -487,7 +482,6 @@ export function useTestExecution(): UseTestExecution {
       rfc2889Config,
       rfc6349Config,
       selectedInterface,
-      selectedTests,
       trafficGenConfig,
       tsnConfig,
       y1564Config,
@@ -515,27 +509,6 @@ export function useTestExecution(): UseTestExecution {
       setStopOutcome({ kind: 'stopFailed', message: t('errors:test.failedToStop') });
     }
   }, [isAuthenticated, t, setStopOutcome]);
-
-  // Handle mode changes - update selected tests accordingly
-  useEffect(() => {
-    if (mode === 'reflector') {
-      // In reflector mode, always use 'reflect' test type
-      setSelectedTests(['reflect']);
-    } else if (mode === 'test_master') {
-      // When switching back to test_master, restore default tests if empty
-      setSelectedTests((prev) => {
-        if (prev.length === 0 || (prev.length === 1 && prev[0] === 'reflect')) {
-          return [
-            'rfc2544_throughput',
-            'rfc2544_latency',
-            'rfc2544_frame_loss',
-            'rfc2544_back_to_back',
-          ];
-        }
-        return prev;
-      });
-    }
-  }, [mode, setSelectedTests]);
 
   // Signing out (store flips isAuthenticated false on logout/expiry) drops the
   // connection indicator; the interfaces query owns the reconnect (→ true) side.

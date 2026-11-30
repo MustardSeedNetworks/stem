@@ -69,3 +69,19 @@ describe('useTestStore setters', () => {
     expect(useTestStore.getState()[field]).toEqual(next);
   });
 });
+
+describe('useTestStore.toggleTest', () => {
+  beforeEach(() => {
+    useTestStore.setState(useTestStore.getInitialState());
+  });
+
+  it('appends a test that is not selected and removes one that is', () => {
+    useTestStore.setState({ selectedTests: ['rfc2544_throughput'] });
+
+    useTestStore.getState().toggleTest('y1731_delay');
+    expect(useTestStore.getState().selectedTests).toEqual(['rfc2544_throughput', 'y1731_delay']);
+
+    useTestStore.getState().toggleTest('rfc2544_throughput');
+    expect(useTestStore.getState().selectedTests).toEqual(['y1731_delay']);
+  });
+});

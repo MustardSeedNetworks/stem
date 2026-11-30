@@ -2,7 +2,7 @@
  * TestCheckbox Component
  *
  * Reusable checkbox for test selection, with the test's help beside it.
- * Used across all test section components.
+ * Used by every standard's picker on the module pages.
  */
 
 import { useTranslation } from 'react-i18next';
@@ -22,6 +22,7 @@ export function TestCheckbox({ test, checked, onChange }: TestCheckboxProps): Re
     <div className="flex items-start gap-1 rounded-lg p-2 hover:bg-surface-hover">
       <Checkbox
         className="min-w-0 flex-1"
+        data-testid={`test-checkbox-${test.id}`}
         checked={checked}
         onChange={onChange}
         label={test.name}

@@ -67,15 +67,12 @@ interface RFC2889ConfigFormProps {
   config: RFC2889Config;
   setConfig: (config: RFC2889Config) => void;
   selectedTests: string[];
-  /** Overrides the root test id: the drawer and the page can both render this form at once. */
-  testId?: string;
 }
 
 export function RFC2889ConfigForm({
   config,
   setConfig,
   selectedTests,
-  testId = 'rfc2889-config-form',
 }: RFC2889ConfigFormProps): ReactElement | null {
   const hasRFC2889Tests = hasGroupTests('rfc2889', selectedTests);
 
@@ -109,7 +106,7 @@ export function RFC2889ConfigForm({
   const hasCongestion = selectedTests.includes('rfc2889_congestion');
 
   return (
-    <div data-testid={testId}>
+    <div data-testid="rfc2889-config-form">
       <div className="stack-lg">
         <FormSection title={t('testConfig.rfc2889.params.title')}>
           <div className="grid grid-cols-2 gap-default">

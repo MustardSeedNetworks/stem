@@ -6,10 +6,10 @@
 
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { CollapsibleSection } from '../../../shared/CollapsibleSection';
-import { type TrafficGenConfig, TrafficGenConfigForm } from '../../TrafficGenConfigForm';
-import { TestCheckbox } from '../TestCheckbox';
-import type { TestDefinition, TestSectionProps } from '../types';
+import { Card } from '../../shared/Card';
+import { type TrafficGenConfig, TrafficGenConfigForm } from '../TrafficGenConfigForm';
+import { TestCheckbox } from './TestCheckbox';
+import type { TestDefinition, TestSectionProps } from './types';
 
 interface TrafficGenSectionProps extends TestSectionProps {
   config: TrafficGenConfig;
@@ -46,7 +46,7 @@ export function TrafficGenSection({
   const hasSelectedTests = selectedTests.includes('custom_stream');
 
   return (
-    <CollapsibleSection title={t('tests.trafficgen.title')}>
+    <Card title={t('tests.trafficgen.title')} data-testid="test-picker-trafficgen">
       <div className="stack-lg">
         {/* Test Selection */}
         <div className="stack-sm">
@@ -64,7 +64,6 @@ export function TrafficGenSection({
         {hasSelectedTests && (
           <div className="border-t border-surface-border pt-section">
             <TrafficGenConfigForm
-              testId="trafficgen-config-form-drawer"
               config={config}
               setConfig={onConfigChange}
               selectedTests={selectedTests}
@@ -72,7 +71,7 @@ export function TrafficGenSection({
           </div>
         )}
       </div>
-    </CollapsibleSection>
+    </Card>
   );
 }
 

@@ -63,6 +63,8 @@ interface TestState {
 
 interface TestActions {
   setSelectedTests: (update: SetState<string[]>) => void;
+  /** Ticks a test, or unticks it when it is already selected. */
+  toggleTest: (testId: string) => void;
   setReflectorProfile: (update: SetState<ReflectorProfile>) => void;
   setIsStartingTest: (update: SetState<boolean>) => void;
   setStopOutcome: (update: SetState<StopOutcome>) => void;
@@ -100,6 +102,16 @@ export const useTestStore = create<TestStore>()(
       trafficGenConfig: defaultTrafficGenConfig,
       setSelectedTests: (u) =>
         set((s) => ({ selectedTests: resolve(u, s.selectedTests) }), false, 'setSelectedTests'),
+      toggleTest: (testId) =>
+        set(
+          (s) => ({
+            selectedTests: s.selectedTests.includes(testId)
+              ? s.selectedTests.filter((id) => id !== testId)
+              : [...s.selectedTests, testId],
+          }),
+          false,
+          'toggleTest',
+        ),
       setReflectorProfile: (u) =>
         set(
           (s) => ({ reflectorProfile: resolve(u, s.reflectorProfile) }),

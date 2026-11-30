@@ -48,15 +48,12 @@ interface TrafficGenConfigFormProps {
   config: TrafficGenConfig;
   setConfig: (config: TrafficGenConfig) => void;
   selectedTests: string[];
-  /** Overrides the root test id: the drawer and the page can both render this form at once. */
-  testId?: string;
 }
 
 export function TrafficGenConfigForm({
   config,
   setConfig,
   selectedTests,
-  testId = 'trafficgen-config-form',
 }: TrafficGenConfigFormProps): ReactElement | null {
   const hasTrafficGenTests = hasGroupTests('trafficgen', selectedTests);
 
@@ -91,7 +88,7 @@ export function TrafficGenConfigForm({
   };
 
   return (
-    <div data-testid={testId}>
+    <div data-testid="trafficgen-config-form">
       <div className="stack-lg">
         <FormSection title={t('testConfig.trafficgen.traffic.title')}>
           <div className="grid grid-cols-2 gap-default">

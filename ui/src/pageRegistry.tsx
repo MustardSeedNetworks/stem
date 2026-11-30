@@ -14,6 +14,7 @@ import { useTranslation } from 'react-i18next';
 import type { HelpTab } from './components/HelpDrawer';
 // Eager — default landing.
 import type { GlossaryId, TestHelpId } from './data/help/types';
+import type { TestGroup } from './lib/testGroups';
 import { ReflectorPage } from './pages/ReflectorPage';
 
 const BenchmarkPage = lazy(() =>
@@ -54,8 +55,11 @@ export interface PageConfig {
   section?: 'modules' | 'account';
   description: string;
   component: ComponentType;
-  /** Page runs a test, so it carries the run controls under its header. */
-  runControls?: boolean;
+  /**
+   * The standards a test page configures and runs. Present means the page
+   * carries the run controls under its header, and Start runs only these.
+   */
+  testGroups?: readonly TestGroup[];
 }
 
 /**
@@ -84,7 +88,7 @@ interface PageDef {
   i18nKey: PageI18nKey;
   section?: PageConfig['section'];
   component: ComponentType;
-  runControls?: boolean;
+  testGroups?: PageConfig['testGroups'];
 }
 
 const staticPages: PageDef[] = [
@@ -100,7 +104,7 @@ const staticPages: PageDef[] = [
     help: { initialTab: 'tests', initialTestId: 'rfc2544_throughput' },
     i18nKey: 'benchmark',
     component: BenchmarkPage,
-    runControls: true,
+    testGroups: ['rfc2544'],
   },
   {
     path: '/tests/servicetest',
@@ -108,7 +112,7 @@ const staticPages: PageDef[] = [
     help: { initialTab: 'tests', initialTestId: 'y1564_config' },
     i18nKey: 'serviceTest',
     component: ServiceTestPage,
-    runControls: true,
+    testGroups: ['y1564'],
   },
   {
     path: '/tests/trafficgen',
@@ -116,7 +120,7 @@ const staticPages: PageDef[] = [
     help: { initialTab: 'tests', initialTestId: 'custom_stream' },
     i18nKey: 'trafficGen',
     component: TrafficGenPage,
-    runControls: true,
+    testGroups: ['trafficgen'],
   },
   {
     path: '/tests/measure',
@@ -124,7 +128,7 @@ const staticPages: PageDef[] = [
     help: { initialTab: 'tests', initialTestId: 'y1731_delay' },
     i18nKey: 'measure',
     component: MeasurePage,
-    runControls: true,
+    testGroups: ['y1731'],
   },
   {
     path: '/tests/certify',
@@ -132,7 +136,7 @@ const staticPages: PageDef[] = [
     help: { initialTab: 'tests', initialTestId: 'tsn' },
     i18nKey: 'certify',
     component: CertifyPage,
-    runControls: true,
+    testGroups: ['rfc2889', 'rfc6349', 'tsn'],
   },
   {
     path: '/history',
@@ -164,6 +168,6 @@ export function usePages(): PageConfig[] {
     section: p.section,
     description: t(`${p.i18nKey}.description`),
     component: p.component,
-    runControls: p.runControls,
+    testGroups: p.testGroups,
   }));
 }

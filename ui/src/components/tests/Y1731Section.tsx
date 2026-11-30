@@ -7,10 +7,10 @@
 
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { CollapsibleSection } from '../../../shared/CollapsibleSection';
-import { type Y1731Config, Y1731ConfigForm } from '../../Y1731ConfigForm';
-import { TestCheckbox } from '../TestCheckbox';
-import type { TestDefinition, TestSectionProps } from '../types';
+import { Card } from '../../shared/Card';
+import { type Y1731Config, Y1731ConfigForm } from '../Y1731ConfigForm';
+import { TestCheckbox } from './TestCheckbox';
+import type { TestDefinition, TestSectionProps } from './types';
 
 interface Y1731SectionProps extends TestSectionProps {
   config: Y1731Config;
@@ -57,7 +57,11 @@ export function Y1731Section({
   const hasSelectedTests = selectedCount > 0;
 
   return (
-    <CollapsibleSection title={`${t('tests.y1731.title')} (${selectedCount}/4)`}>
+    <Card
+      title={t('tests.y1731.title')}
+      headerAction={<span className="figure text-sm text-text-muted">{selectedCount}/4</span>}
+      data-testid="test-picker-y1731"
+    >
       <div className="stack-lg">
         {/* Test Selection */}
         <div className="stack-sm">
@@ -75,7 +79,6 @@ export function Y1731Section({
         {hasSelectedTests && (
           <div className="border-t border-surface-border pt-section">
             <Y1731ConfigForm
-              testId="y1731-config-form-drawer"
               config={config}
               setConfig={onConfigChange}
               selectedTests={selectedTests}
@@ -83,7 +86,7 @@ export function Y1731Section({
           </div>
         )}
       </div>
-    </CollapsibleSection>
+    </Card>
   );
 }
 

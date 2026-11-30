@@ -9,8 +9,10 @@
  * and Security pages carried a Start button that had nothing to do with them.
  *
  * This renders directly under the page header of the five test pages, from
- * `runControls` in the page registry. The Reflector page keeps its own Start /
- * Stop: it runs `reflect`, not the Tests page's selection.
+ * `testGroups` in the page registry. Start runs only the ticked tests in this
+ * page's groups: the selection is one list across the pages, and Run on one
+ * page must not also start what is ticked on another. The Reflector page keeps
+ * its own Start / Stop: it runs `reflect`.
  *
  * The control ids are the ones the E2E suite has always used — the controls
  * moved, they were not replaced.
@@ -21,6 +23,7 @@ import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAppContext } from '../contexts/AppContext';
 import { useRole } from '../contexts/RoleContext';
+import { type TestGroup, testsInGroups } from '../lib/testGroups';
 import { Alert } from '../shared/Alert';
 import { Button } from '../shared/Button';
 import { FormField } from '../shared/FormField';
@@ -31,7 +34,12 @@ import { RefreshAction } from '../ui/PageActions';
 import { StopOutcomeMessage } from './StopOutcomeMessage';
 import { TestProgressBar } from './TestProgressBar';
 
-export function TestRunControls(): ReactElement | null {
+interface TestRunControlsProps {
+  /** The standards this page owns; Start runs the selected tests in them. */
+  groups: readonly TestGroup[];
+}
+
+export function TestRunControls({ groups }: TestRunControlsProps): ReactElement | null {
   const { t } = useTranslation('common');
   const { role } = useRole();
   const {
@@ -50,6 +58,7 @@ export function TestRunControls(): ReactElement | null {
     onStopTest,
     testProgress,
     onRefresh,
+    selectedTests,
   } = useAppContext();
 
   // A Reflector-role stem runs nothing from a test page — RoleGuard already
@@ -61,8 +70,14 @@ export function TestRunControls(): ReactElement | null {
   const isStopping = stopOutcome.kind === 'stopping';
   const isRunning = stats.testStatus === 'running' || stats.testStatus === 'starting';
 
+  const tests = testsInGroups(groups, selectedTests);
   const startBlocked =
-    !selectedInterface || !peer.trim() || peerPort < 1 || peerPort > 65535 || isStartingTest;
+    tests.length === 0 ||
+    !selectedInterface ||
+    !peer.trim() ||
+    peerPort < 1 ||
+    peerPort > 65535 ||
+    isStartingTest;
 
   return (
     <div className="stack-sm mb-content" data-testid="test-run-controls">
@@ -130,7 +145,7 @@ export function TestRunControls(): ReactElement | null {
           <Button
             data-testid="start-test-button"
             variant="primary"
-            onClick={onStartTest}
+            onClick={(): void => onStartTest(tests)}
             disabled={startBlocked}
             loading={isStartingTest}
             icon={<Play className="h-4 w-4" aria-hidden="true" />}
@@ -138,6 +153,12 @@ export function TestRunControls(): ReactElement | null {
             {isStartingTest ? t('status.starting') : t('buttons.runTest')}
           </Button>
         )}
+
+        {!isRunning && tests.length === 0 ? (
+          <p className="text-sm text-text-muted" data-testid="run-none-selected">
+            {t('runControls.noneSelected')}
+          </p>
+        ) : null}
 
         <StopOutcomeMessage outcome={stopOutcome} />
 
