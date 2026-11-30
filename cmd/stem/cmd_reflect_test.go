@@ -88,7 +88,7 @@ func TestRequireReflectInterface(t *testing.T) {
 	}
 
 	var err error
-	out := captureStdout(t, func() { err = requireReflectInterface("", fs) })
+	out := captureStderr(t, func() { err = requireReflectInterface("", fs) })
 	if err == nil {
 		t.Fatal("requireReflectInterface(\"\") = nil error")
 	}

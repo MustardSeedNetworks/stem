@@ -7,14 +7,20 @@ components:
             properties:
                 code:
                     type: string
-                error:
+                field:
+                    type: string
+                hint:
                     type: string
                 message:
                     type: string
+                requestId:
+                    type: string
+                retryAfter:
+                    type: integer
             required:
-                - error
                 - code
                 - message
+                - requestId
             type: object
     securitySchemes:
         BearerAuth:

@@ -4,6 +4,8 @@ package api
 
 import (
 	"errors"
+	"fmt"
+	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -12,82 +14,84 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/services/orchestrator/dataplane"
 )
 
-func TestClassifyRunCause(t *testing.T) {
+func TestClassifyRunFailure(t *testing.T) {
 	tests := []struct {
-		name  string
-		cause string
-		want  string
+		name     string
+		err      error
+		wantMsg  string // a substring of the message
+		wantHint string // a substring of the hint
 	}{
-		{"bind conflict", "bind /var/run/stem.sock: address already in use", causeInterfaceBusy},
-		{"busy device", "pcap open eth0: device or resource busy", causeInterfaceBusy},
-		{"raw socket denied", "open /dev/bpf0: operation not permitted", causeNotPermitted},
-		{"capability denied", "socket(AF_PACKET): permission denied", causeNotPermitted},
-		{"interface gone", "send on eth3: no such device", causeInterfaceMissing},
-		{"address gone", "cannot assign requested address", causeInterfaceMissing},
-		{"peer silent", "dial 10.44.40.23:862: i/o timeout", causeUnreachable},
-		{"peer refusing", "connection refused", causeUnreachable},
+		{"bind conflict", errors.New("bind eth0: address already in use"), "already in use", ""},
+		{"busy device", errors.New("pcap open eth0: device or resource busy"), "already in use", ""},
+		{"raw socket denied", errors.New("socket(AF_PACKET): operation not permitted"), "privilege", ""},
+		{"interface gone", errors.New("send on eth3: no such device"), "does not exist", ""},
+		{"peer silent", errors.New("dial 10.44.40.23:862: i/o timeout"), "did not answer", ""},
+		{"peer refusing", errors.New("connection refused"), "refused", ""},
 		{
 			"throughput search with nothing reflected",
-			"benchmark test rfc2544_throughput failed: throughput test " +
-				dataplane.ErrNoFramesReturned.Error(),
-			causeUnreachable,
+			fmt.Errorf("benchmark test rfc2544_throughput failed: throughput test %w", dataplane.ErrNoFramesReturned),
+			failureNoReturn.Message, "reflector",
 		},
 		{
-			"back-to-back with nothing reflected",
-			"benchmark test rfc2544_back_to_back failed: back-to-back test " +
-				dataplane.ErrNoFramesReturned.Error(),
-			causeUnreachable,
+			"nothing reflected, wrapped as text by a module",
+			errors.New("back-to-back test " + dataplane.ErrNoFramesReturned.Error()),
+			failureNoReturn.Message, "reflector",
 		},
 		{
 			"throughput search lossy at every rate",
-			"benchmark test rfc2544_throughput failed: " + dataplane.ErrThroughputNoPassingRate.Error(),
-			causeCriteriaNotMet,
+			errors.New("benchmark test rfc2544_throughput failed: " + dataplane.ErrThroughputNoPassingRate.Error()),
+			failureCriteriaNotMet.Message, "criterion",
 		},
-		{"unrecognised", "unexpected EOF while reading frame 9", causeGeneric},
-		{"no cause at all", "", causeGeneric},
+		{"nothing transmitted", dataplane.ErrY1564NothingTransmitted, failureNothingSent.Message, "MTU"},
+		{"unrecognised", errors.New("unexpected EOF while reading frame 9"), failureGeneric.Message, "stem logs"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := classifyRunCause(tc.cause); got != tc.want {
-				t.Errorf("classifyRunCause(%q) = %q, want %q", tc.cause, got, tc.want)
+			got := classifyRunFailure(tc.err)
+			if !strings.Contains(got.Message, tc.wantMsg) {
+				t.Errorf("message = %q, want it to contain %q", got.Message, tc.wantMsg)
+			}
+			if got.Hint == "" {
+				t.Errorf("hint is empty for %q: every failure names a next step", tc.err)
+			}
+			if !strings.Contains(got.Hint, tc.wantHint) {
+				t.Errorf("hint = %q, want it to contain %q", got.Hint, tc.wantHint)
 			}
 		})
 	}
 }
 
-func TestClassifyResultCause(t *testing.T) {
+func TestClassifyResultFailure(t *testing.T) {
 	tests := []struct {
 		name    string
 		failure string
-		want    string
+		want    runFailure
 	}{
-		{"criteria missed", "the service did not meet its acceptance criteria", causeCriteriaNotMet},
-		{"nothing transmitted", dataplane.ErrY1564NothingTransmitted.Error(), causeNothingSent},
+		{"criteria missed", "the service did not meet its acceptance criteria", failureCriteriaNotMet},
+		{"nothing transmitted", dataplane.ErrY1564NothingTransmitted.Error(), failureNothingSent},
 		{
 			"nothing transmitted at one frame size",
 			"frame size 1518: " + dataplane.ErrY1564NothingTransmitted.Error(),
-			causeNothingSent,
+			failureNothingSent,
 		},
-		{"no failure text", "", causeCriteriaNotMet},
+		{"no failure text", "", failureCriteriaNotMet},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := classifyResultCause(tc.failure); got != tc.want {
-				t.Errorf("classifyResultCause(%q) = %q, want %q", tc.failure, got, tc.want)
+			if got := classifyResultFailure(tc.failure); got != tc.want {
+				t.Errorf("classifyResultFailure(%q) = %+v, want %+v", tc.failure, got, tc.want)
 			}
 		})
 	}
 }
 
-// Whatever the cause text carries, the classification must not repeat it: the
-// raw error names interfaces, socket paths and peer addresses.
-func TestClassifyRunCauseNeverEchoesItsInput(t *testing.T) {
-	secrets := []string{"/var/run/stem.sock", "10.44.40.23", "eth3", "/dev/bpf0"}
-	for _, secret := range secrets {
-		got := classifyRunCause("failed on " + secret + ": address already in use")
-		if strings.Contains(got, secret) {
-			t.Errorf("classifyRunCause echoed %q in %q", secret, got)
-		}
+// An error nothing recognises is not echoed: its text can name sockets and
+// internals, and the daemon log is where it belongs.
+func TestClassifyRunFailureNeverEchoesUnrecognisedText(t *testing.T) {
+	secret := "/var/run/stem-internal.sock state 0x7f"
+	got := classifyRunFailure(errors.New("unexpected " + secret))
+	if strings.Contains(got.Message+got.Hint, secret) {
+		t.Errorf("classifyRunFailure echoed %q in %+v", secret, got)
 	}
 }
 
@@ -98,12 +102,14 @@ func TestRespondTestExecutionErrorRecordsTheCause(t *testing.T) {
 	s := newTestServer(t)
 	s.respondTestExecutionError(
 		httptest.NewRecorder(),
-		errors.New("open /dev/bpf0: operation not permitted"),
+		httptest.NewRequest(http.MethodPost, "/api/v1/test/start", nil),
+		errors.New("socket(AF_PACKET): operation not permitted"),
 		"reflector",
 		testTypeReflect,
 	)
-	if got := s.snapshotStats().ErrorMessage; got != causeNotPermitted {
-		t.Errorf("stats.errorMessage = %q, want %q", got, causeNotPermitted)
+	stats := s.snapshotStats()
+	if !strings.Contains(stats.ErrorMessage, "privilege") || stats.ErrorHint == "" {
+		t.Errorf("stats error = %q / %q, want the privilege cause and a next step", stats.ErrorMessage, stats.ErrorHint)
 	}
 }
 
@@ -125,11 +131,8 @@ func TestAutostartReflectorRecordsTheCause(t *testing.T) {
 	if s.testStatus != statusError {
 		t.Skipf("autostart reached %q on this host; the failure path is what this test covers", s.testStatus)
 	}
-	if s.testError == "" {
-		t.Error("testError is empty after a failed autostart")
-	}
-	if strings.Contains(s.testError, "stem-nonexistent-if0") {
-		t.Errorf("testError = %q names the raw interface", s.testError)
+	if s.testError.Message == "" || s.testError.Hint == "" {
+		t.Errorf("testError = %+v after a failed autostart, want a cause and a next step", s.testError)
 	}
 }
 
@@ -166,8 +169,8 @@ func TestPlanStepFailureRecordsTheCause(t *testing.T) {
 	if status != statusError {
 		t.Errorf("testStatus = %q, want %q", status, statusError)
 	}
-	if cause != causeInterfaceBusy {
-		t.Errorf("testError = %q, want %q", cause, causeInterfaceBusy)
+	if !strings.Contains(cause.Message, "already in use") || cause.Hint == "" {
+		t.Errorf("testError = %+v, want the address-in-use cause and a next step", cause)
 	}
 	if stepStatus != stepFailed {
 		t.Errorf("step status = %q, want %q", stepStatus, stepFailed)

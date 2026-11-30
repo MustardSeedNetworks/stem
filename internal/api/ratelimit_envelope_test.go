@@ -6,9 +6,10 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
-	"github.com/MustardSeedNetworks/stem/internal/api"
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 	"github.com/MustardSeedNetworks/stem/internal/api/ratelimit"
 )
 
@@ -37,14 +38,14 @@ func TestRateLimitedRequestAnswersInTheErrorEnvelope(t *testing.T) {
 	if got := w.Header().Get("Retry-After"); got != "60" {
 		t.Errorf("Retry-After = %q, want 60", got)
 	}
-	if got := w.Header().Get("Content-Type"); got != "application/json" {
+	if got := w.Header().Get("Content-Type"); !strings.HasPrefix(got, "application/json") {
 		t.Errorf("Content-Type = %q, want application/json", got)
 	}
-	var body api.HTTPErrorResponse
+	var body apierr.Body
 	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
-		t.Fatalf("body %q is not the error envelope: %v", w.Body.String(), err)
+		t.Fatalf("body %q is not the fleet error shape: %v", w.Body.String(), err)
 	}
-	if body.Error != "Too Many Requests" || body.Code != api.ErrCodeRateLimited {
-		t.Errorf("envelope = %+v, want error %q code %s", body, "Too Many Requests", api.ErrCodeRateLimited)
+	if body.Code != apierr.RateLimited || body.RetryAfter != 60 || body.Hint == "" || body.RequestID == "" {
+		t.Errorf("body = %+v, want rate_limited with retryAfter 60, a hint and a request ID", body)
 	}
 }

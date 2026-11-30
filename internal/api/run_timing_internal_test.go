@@ -159,8 +159,7 @@ func driveUnstartableExecutor(t *testing.T, s *Server) {
 	if _, err := s.beginTestRun(testTypeReflect, moduleReflector); err != nil {
 		t.Fatalf("beginTestRun: %v", err)
 	}
-	s.respondTestExecutionError(
-		httptest.NewRecorder(),
+	s.respondTestExecutionError(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/", nil),
 		errStubDataplane,
 		moduleReflector,
 		testTypeReflect,

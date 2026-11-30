@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -119,9 +120,9 @@ func TestHandleTestStop(t *testing.T) {
 		s.ServeHTTP(w, req)
 
 		// Should return error when no test is running.
-		if w.Code != http.StatusBadRequest {
+		if w.Code != http.StatusConflict {
 			t.Errorf(
-				"Expected status 400 when no test running, got %d: %s",
+				"Expected status 409 when no test running, got %d: %s",
 				w.Code,
 				w.Body.String(),
 			)
@@ -289,9 +290,9 @@ func TestHandleTestStartWithInterface(t *testing.T) {
 		s.ServeHTTP(w, req)
 
 		// Should fail because interface doesn't exist.
-		if w.Code != http.StatusBadRequest {
+		if w.Code != http.StatusNotFound {
 			t.Errorf(
-				"Expected status 400 for nonexistent interface, got %d: %s",
+				"Expected status 404 for nonexistent interface, got %d: %s",
 				w.Code,
 				w.Body.String(),
 			)
@@ -435,8 +436,8 @@ func TestHandleTestStartOptionalParameters(t *testing.T) {
 		var resp map[string]any
 		_ = json.Unmarshal(w.Body.Bytes(), &resp)
 		msg, _ := resp["message"].(string)
-		if msg != "Invalid JSON in request body" {
-			t.Fatalf("expected invalid JSON error, got %q", msg)
+		if !strings.Contains(msg, "does not accept") {
+			t.Fatalf("expected the unaccepted field to be named, got %q", msg)
 		}
 	})
 
@@ -463,8 +464,8 @@ func TestHandleTestStartOptionalParameters(t *testing.T) {
 		var resp map[string]any
 		_ = json.Unmarshal(w.Body.Bytes(), &resp)
 		msg, _ := resp["message"].(string)
-		if msg != "Invalid JSON in request body" {
-			t.Fatalf("expected invalid JSON error, got %q", msg)
+		if !strings.Contains(msg, "does not accept") {
+			t.Fatalf("expected the unaccepted field to be named, got %q", msg)
 		}
 	})
 }

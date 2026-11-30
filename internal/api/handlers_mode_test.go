@@ -121,8 +121,8 @@ func TestHandleMode_PostUnsupportedPlatformReturns403(t *testing.T) {
 	w := httptest.NewRecorder()
 	s.ServeHTTP(w, req)
 
-	if w.Code != http.StatusForbidden {
-		t.Fatalf("expected 403, got %d body=%q", w.Code, w.Body.String())
+	if w.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("expected 422, got %d body=%q", w.Code, w.Body.String())
 	}
 	if !strings.Contains(w.Body.String(), "CGO + Linux required") {
 		t.Errorf("expected reason in response body, got %q", w.Body.String())

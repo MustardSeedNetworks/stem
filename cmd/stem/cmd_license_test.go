@@ -84,7 +84,7 @@ func TestLicenseCmdWarnsOnAnUnusableFile(t *testing.T) {
 		t.Fatalf("chmod: %v", chmodErr)
 	}
 
-	out := captureStdout(t, func() {
+	out := captureStderr(t, func() {
 		if cmdErr := licenseCmd([]string{"--status"}); cmdErr != nil {
 			t.Errorf("licenseCmd --status: %v", cmdErr)
 		}
