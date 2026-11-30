@@ -233,13 +233,18 @@ export function RecoveryForm({
         setSubmitError(await failureFromResponse(response));
         return;
       }
-      const data = (await response.json()) as { success?: boolean; message?: string };
+      // A 200 that is not `success: true` is a refusal (removed by D-STEM-82).
+      const data = (await response.json()) as {
+        success?: boolean;
+        message?: string;
+        error?: string;
+      };
       if (data.success === true) {
         onRecoveryComplete();
       } else {
         setSubmitError({
           code: 'invalid_input',
-          message: data.message || t('errors.recoveryFailed'),
+          message: data.message || data.error || t('errors.recoveryFailed'),
         });
       }
     } catch (thrown) {

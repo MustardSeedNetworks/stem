@@ -9,9 +9,19 @@
 
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiFailure } from '../../lib/apiError';
 import { registerPasskey } from '../../lib/webauthn-register';
 import { AccountSection } from './AccountSection';
-import { MFAError, type MFAStatusResponse, mfaApi } from './mfaApi';
+import { type MFAStatusResponse, mfaApi } from './mfaApi';
+
+function failure(message: string): ApiFailure {
+  return new ApiFailure({
+    code: 'invalid_input',
+    message,
+    hint: 'Check the value and try again.',
+    requestId: 'req-acct-1',
+  });
+}
 
 vi.mock('../../lib/webauthn-register', () => ({
   registerPasskey: vi.fn(),
@@ -82,10 +92,12 @@ describe('AccountSection status', () => {
   });
 
   it('renders a status failure as an alert', async () => {
-    vi.mocked(mfaApi.status).mockRejectedValue(new MFAError(500, 'status store offline'));
+    vi.mocked(mfaApi.status).mockRejectedValue(failure('status store offline'));
     render(<AccountSection />);
 
     expect(await screen.findByRole('alert')).toHaveTextContent('status store offline');
+    expect(screen.getByTestId('action-error-hint')).toHaveTextContent('Check the value');
+    expect(screen.getByTestId('action-error-request-id')).toHaveTextContent('req-acct-1');
     expect(screen.getByTestId('passkey-count')).toHaveTextContent('Registered passkeys: 0');
   });
 });
@@ -129,7 +141,7 @@ describe('enrolling TOTP', () => {
 
   it('keeps the modal open and shows a refused code', async () => {
     vi.mocked(mfaApi.totpSetup).mockResolvedValue(SETUP);
-    vi.mocked(mfaApi.totpVerify).mockRejectedValue(new MFAError(401, 'invalid code'));
+    vi.mocked(mfaApi.totpVerify).mockRejectedValue(failure('invalid code'));
     await renderLoaded();
 
     fireEvent.click(screen.getByRole('button', { name: 'Enable authenticator app' }));
@@ -153,7 +165,7 @@ describe('enrolling TOTP', () => {
   });
 
   it('renders a refused setup request', async () => {
-    vi.mocked(mfaApi.totpSetup).mockRejectedValue(new MFAError(409, 'already enrolled'));
+    vi.mocked(mfaApi.totpSetup).mockRejectedValue(failure('already enrolled'));
     await renderLoaded();
 
     fireEvent.click(screen.getByRole('button', { name: 'Enable authenticator app' }));
@@ -195,7 +207,7 @@ describe('disabling TOTP', () => {
   });
 
   it('shows a refused disable and stays open', async () => {
-    vi.mocked(mfaApi.totpDisable).mockRejectedValue(new MFAError(403, 'wrong password'));
+    vi.mocked(mfaApi.totpDisable).mockRejectedValue(failure('wrong password'));
     const dialog = await openDisable();
 
     enterCode('Current password', 'nope');
@@ -237,7 +249,7 @@ describe('adding a passkey', () => {
   });
 
   it('renders a failed registration and re-enables the button', async () => {
-    vi.mocked(registerPasskey).mockRejectedValue(new Error('The operation was aborted'));
+    vi.mocked(registerPasskey).mockRejectedValue(failure('The operation was aborted'));
     await renderLoaded();
 
     fireEvent.click(screen.getByRole('button', { name: 'Add a passkey' }));

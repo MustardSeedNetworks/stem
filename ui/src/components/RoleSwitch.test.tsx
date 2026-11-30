@@ -117,20 +117,27 @@ describe('useRoleSwitch', () => {
 
   it('surfaces a rejected switch as an alert', () => {
     renderSwitch({
-      roleSwitchError: { kind: 'failed', detail: 'reflector dataplane unavailable' },
+      roleSwitchError: {
+        code: 'precondition',
+        message: 'reflector dataplane unavailable',
+        hint: 'Run stem on Linux with the dataplane installed.',
+        requestId: 'req-role-1',
+      },
     });
 
     const error = screen.getByTestId('role-switch-error');
     expect(within(error).getByRole('alert')).toBeInTheDocument();
-    // The alert title supplies "Role switch failed:"; the cause must not
-    // carry it again.
     expect(error).toHaveTextContent(/Role switch failed:\s*reflector dataplane unavailable/);
+    expect(within(error).getByTestId('action-error-hint')).toHaveTextContent('dataplane installed');
+    expect(within(error).getByTestId('action-error-request-id')).toHaveTextContent('req-role-1');
   });
 
   it('names an unreadable reply from the locale, in Spanish too', async () => {
     await i18n.changeLanguage('es');
     try {
-      renderSwitch({ roleSwitchError: { kind: 'unexpectedResponse' } });
+      renderSwitch({
+        roleSwitchError: { code: 'internal', message: 'respuesta inesperada del servidor' },
+      });
 
       expect(screen.getByTestId('role-switch-error')).toHaveTextContent(
         /Fallo el cambio de rol:\s*respuesta inesperada del servidor/,
@@ -143,7 +150,7 @@ describe('useRoleSwitch', () => {
 
   it('lets the operator dismiss the error', async () => {
     const { clearRoleSwitchError } = renderSwitch({
-      roleSwitchError: { kind: 'failed', detail: 'nope' },
+      roleSwitchError: { code: 'internal', message: 'nope' },
     });
 
     await userEvent.click(

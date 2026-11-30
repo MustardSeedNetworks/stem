@@ -229,6 +229,54 @@ describe('handleStartTest', () => {
     expect(result.current.isStartingTest).toBe(false);
   });
 
+  it('shows the licence refusal of the new daemon (422) with its next step and request id', async () => {
+    routes['/api/v1/test/start'] = () =>
+      json(422, {
+        code: 'precondition',
+        message: 'rfc2544 needs Stem Pro.',
+        hint: 'Run `stem license --trial`.',
+        requestId: 'req-gate-1',
+      });
+    const { result } = await mountConnected();
+
+    await settle(() => result.current.handleStartTest(['rfc2544_throughput']));
+
+    expect(result.current.testStartError).toMatchObject({
+      code: 'precondition',
+      message: 'rfc2544 needs Stem Pro.',
+      hint: 'Run `stem license --trial`.',
+      requestId: 'req-gate-1',
+    });
+  });
+
+  it('keeps the upgrade instruction of the older 402 gate as the hint', async () => {
+    routes['/api/v1/test/start'] = () =>
+      json(402, {
+        error: 'Feature requires a higher tier',
+        code: 'TIER_TOO_LOW',
+        requiredFeature: 'rfc2889',
+        upgradeMessage: 'Start a 14-day Pro trial with `stem license --trial`.',
+      });
+    const { result } = await mountConnected();
+
+    await settle(() => result.current.handleStartTest(['rfc2889_congestion']));
+
+    expect(result.current.testStartError?.hint).toBe(
+      'Start a 14-day Pro trial with `stem license --trial`.',
+    );
+  });
+
+  it('drops a failed start when the operator changes the interface', async () => {
+    routes['/api/v1/test/start'] = () => json(400, { message: 'Interface eth1 is down' });
+    const { result } = await mountConnected();
+    await settle(() => result.current.handleStartTest(['rfc2544_throughput']));
+    expect(result.current.testStartError).not.toBeNull();
+
+    act(() => result.current.setSelectedInterface('eth2'));
+
+    expect(result.current.testStartError).toBeNull();
+  });
+
   it('shows the daemon’s sentence for a refused start', async () => {
     routes['/api/v1/test/start'] = () =>
       json(400, { error: 'Bad Request', message: 'Interface eth1 is down' });
