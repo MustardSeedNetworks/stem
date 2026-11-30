@@ -5,6 +5,7 @@ package api
 import (
 	"net/http"
 
+	"github.com/MustardSeedNetworks/stem/internal/logging"
 	"github.com/MustardSeedNetworks/stem/internal/netif"
 )
 
@@ -17,6 +18,7 @@ func (s *Server) handleInterfaces(w http.ResponseWriter, r *http.Request) {
 
 	ifaces, err := netif.DetectInterfaces()
 	if err != nil {
+		logging.Error("interface detection failed", "error", err)
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}

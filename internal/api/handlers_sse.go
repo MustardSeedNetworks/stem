@@ -30,6 +30,7 @@ func (s *Server) handleSSEEvents(w http.ResponseWriter, r *http.Request) {
 	// SSE requires a flusher so we can stream frames as they arrive.
 	flusher, ok := w.(http.Flusher)
 	if !ok {
+		logging.Error("event stream unavailable: response writer cannot flush", "writer", fmt.Sprintf("%T", w))
 		http.Error(w, "Streaming not supported", http.StatusInternalServerError)
 		return
 	}

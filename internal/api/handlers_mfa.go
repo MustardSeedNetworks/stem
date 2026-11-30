@@ -303,6 +303,7 @@ func (s *Server) writeMFAError(w http.ResponseWriter, err error) {
 	case errors.Is(err, auth.ErrWebAuthnNoCredentials):
 		WriteInvalidRequest(w, "WebAuthn ceremony invalid")
 	case errors.Is(err, auth.ErrWebAuthnNotConfigured):
+		logging.Warn("MFA error", "error", err)
 		WriteError(w, &Error{
 			HTTPStatus: http.StatusServiceUnavailable,
 			Code:       ErrCodeServiceUnavailable,
