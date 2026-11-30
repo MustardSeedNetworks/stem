@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.41.0](https://github.com/MustardSeedNetworks/stem/compare/v0.40.1...v0.41.0) (2026-11-30)
+
+
+### Features
+
+* **installer:** offer to trust stem's certificate during install ([#2190](https://github.com/MustardSeedNetworks/stem/issues/2190)) ([0620ac9](https://github.com/MustardSeedNetworks/stem/commit/0620ac9d029dd3dac2aabbb86cf44c2ef16de7bf))
+
+
+### Miscellaneous
+
+* **deps:** lock file maintenance ([#2186](https://github.com/MustardSeedNetworks/stem/issues/2186)) ([004bc73](https://github.com/MustardSeedNetworks/stem/commit/004bc73c0813af383c9b20abd05355ae860f9c6b))
+
 ## [0.40.1](https://github.com/MustardSeedNetworks/stem/compare/v0.40.0...v0.40.1) (2026-11-30)
 
 
