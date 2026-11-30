@@ -53,23 +53,59 @@ describe('StopOutcomeMessage', () => {
   // The daemon's sentence, not ours: "No test is currently running" is the
   // whole point of the row, and paraphrasing it in the client would put the
   // UI's guess in front of the server's answer.
-  it('renders the daemon refusal verbatim, as an alert', () => {
+  it('renders the daemon refusal with its next step and request id, as an alert', () => {
     render(
       <StopOutcomeMessage
-        outcome={{ kind: 'stopRejected', message: 'No test is currently running' }}
+        outcome={{
+          kind: 'stopRejected',
+          error: {
+            code: 'precondition',
+            message: 'No test is currently running',
+            hint: 'Start a test first.',
+            requestId: 'req-stop-1',
+          },
+        }}
       />,
     );
 
     const message = screen.getByTestId('test-stop-message');
     expect(message).toHaveTextContent('No test is currently running');
     expect(message).toHaveAttribute('role', 'alert');
+    expect(screen.getByTestId('action-error-hint')).toHaveTextContent('Start a test first.');
+    expect(screen.getByTestId('action-error-request-id')).toHaveTextContent('req-stop-1');
   });
 
   it('renders a transport failure as an alert too', () => {
-    render(<StopOutcomeMessage outcome={{ kind: 'stopFailed', message: 'Failed to stop test' }} />);
+    render(
+      <StopOutcomeMessage
+        outcome={{
+          kind: 'stopFailed',
+          error: {
+            code: 'network',
+            message: 'Could not reach the server.',
+            hint: 'Check that the service is running and reachable, then retry.',
+          },
+        }}
+      />,
+    );
 
     const message = screen.getByTestId('test-stop-message');
-    expect(message).toHaveTextContent('Failed to stop test');
+    expect(message).toHaveTextContent('Could not reach the server.');
     expect(message).toHaveAttribute('role', 'alert');
+  });
+
+  it('labels the next step in Spanish', async () => {
+    await i18n.changeLanguage('es');
+    render(
+      <StopOutcomeMessage
+        outcome={{
+          kind: 'stopRejected',
+          error: { code: 'conflict', message: 'x', hint: 'y', requestId: 'r' },
+        }}
+      />,
+    );
+
+    expect(screen.getByTestId('test-stop-message')).toHaveTextContent('Siguiente paso');
+    expect(screen.getByTestId('test-stop-message')).toHaveTextContent('ID de solicitud');
   });
 });

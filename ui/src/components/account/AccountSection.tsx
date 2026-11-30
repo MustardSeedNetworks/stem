@@ -90,7 +90,7 @@ export function AccountSection(): ReactElement {
 
   return (
     <section className="stack-lg" data-testid="account-section">
-      <ActionErrorNotice error={error} data-testid="account-error" />
+      <ActionErrorNotice error={error} wrapperTestId="account-error" />
 
       <Card
         title={t('mfa.heading')}
@@ -236,7 +236,7 @@ function DisableTotpButton({ onDisabled }: DisableTotpButtonProps): ReactElement
               />
             )}
           </FormField>
-          <ActionErrorNotice error={submitError} data-testid="totp-disable-error" />
+          <ActionErrorNotice error={submitError} wrapperTestId="totp-disable-error" />
         </form>
       </Modal>
     </>

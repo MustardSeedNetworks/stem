@@ -201,11 +201,11 @@ export function AuthGate(): ReactElement {
                   )}
                 </FormField>
                 {loginNotice && !loginError ? (
-                  <p role="status" data-testid="login-notice" className="text-xs text-text-muted">
+                  <p role="alert" data-testid="login-notice" className="text-xs text-text-muted">
                     {loginNotice}
                   </p>
                 ) : null}
-                <ActionErrorNotice error={loginError} data-testid="login-error" />
+                <ActionErrorNotice error={loginError} wrapperTestId="login-error" />
                 <Button type="submit" className="w-full" disabled={loginLoading}>
                   {loginLoading ? t('security:login.verifying') : t('security:login.submitButton')}
                 </Button>
@@ -253,11 +253,11 @@ export function AuthGate(): ReactElement {
                   )}
                 </FormField>
                 {loginNotice && !loginError ? (
-                  <p role="status" data-testid="login-notice" className="text-xs text-text-muted">
+                  <p role="alert" data-testid="login-notice" className="text-xs text-text-muted">
                     {loginNotice}
                   </p>
                 ) : null}
-                <ActionErrorNotice error={loginError} data-testid="login-error" />
+                <ActionErrorNotice error={loginError} wrapperTestId="login-error" />
                 <Button
                   type="submit"
                   data-testid="login-submit"

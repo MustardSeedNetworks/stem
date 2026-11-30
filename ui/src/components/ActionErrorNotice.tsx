@@ -11,19 +11,22 @@ import { ActionError, type ActionErrorValue } from '../shared/ActionError';
 interface ActionErrorNoticeProps {
   error: ActionErrorValue | null;
   className?: string;
+  /** Test id of an element around the error, for a page that has to find this action's error. */
+  wrapperTestId?: string;
   'data-testid'?: string;
 }
 
 export function ActionErrorNotice({
   error,
   className,
+  wrapperTestId,
   'data-testid': testId,
 }: ActionErrorNoticeProps): ReactElement | null {
   const { t } = useTranslation('common');
   if (error === null) {
     return null;
   }
-  return (
+  const notice = (
     <ActionError
       error={error}
       hintLabel={t('actionError.nextStep')}
@@ -34,4 +37,5 @@ export function ActionErrorNotice({
       {...(testId === undefined ? {} : { 'data-testid': testId })}
     />
   );
+  return wrapperTestId === undefined ? notice : <div data-testid={wrapperTestId}>{notice}</div>;
 }
