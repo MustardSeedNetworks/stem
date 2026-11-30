@@ -1,10 +1,12 @@
-import { renderHook } from '@testing-library/react';
+import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import i18n from '../i18n';
 import { useModuleLabel } from './useModuleLabel';
 
 describe('useModuleLabel', () => {
   afterEach(async () => {
+    // Unmount first: resetting the locale under a mounted hook re-renders it outside act().
+    cleanup();
     await i18n.changeLanguage('en');
   });
 
@@ -23,8 +25,8 @@ describe('useModuleLabel', () => {
   });
 
   it('follows the locale', async () => {
-    await i18n.changeLanguage('es');
     const { result } = renderHook(() => useModuleLabel());
+    await act(() => i18n.changeLanguage('es'));
     expect(result.current('trafficgen')).toBe('Generador de tráfico');
   });
 });

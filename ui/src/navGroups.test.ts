@@ -72,7 +72,11 @@ describe('the rail per role', () => {
 });
 
 describe('rail <-> page registry parity', () => {
-  const pages = renderHook(() => usePages()).result.current;
+  const { result, unmount } = renderHook(() => usePages());
+  const pages = result.current;
+  // Unmounted straight away: a hook left mounted re-renders on every later
+  // locale reset, outside act().
+  unmount();
   const routePaths = new Set(pages.map((page) => page.path));
 
   it('offers every routable page in one role or the other', () => {
