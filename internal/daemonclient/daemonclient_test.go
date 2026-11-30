@@ -24,6 +24,7 @@ import (
 	"time"
 
 	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+
 	"github.com/MustardSeedNetworks/stem/internal/api"
 	"github.com/MustardSeedNetworks/stem/internal/daemonclient"
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn"

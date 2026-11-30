@@ -17,6 +17,7 @@ import (
 	"syscall"
 
 	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+
 	"github.com/MustardSeedNetworks/stem/internal/api"
 	"github.com/MustardSeedNetworks/stem/internal/daemonclient"
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
@@ -50,7 +51,11 @@ type testCmdFlags struct {
 func validateTestTypesList(tests []string) bool {
 	for _, t := range tests {
 		if mod := services.GetModuleForTest(t); mod == nil {
-			_, _ = fmt.Fprintf(os.Stderr, "Error: unknown test type %q\nNext step: run `stem list-tests` for the test types, then pass one with -t\n", t)
+			_, _ = fmt.Fprintf(
+				os.Stderr,
+				"Error: unknown test type %q\nNext step: run `stem list-tests` for the test types, then pass one with -t\n",
+				t,
+			)
 			return false
 		}
 	}
@@ -294,7 +299,11 @@ func testCmd(args []string) error {
 	}
 
 	if flags.iface == "" {
-		return reportFailure(errors.New("--interface is required\nNext step: name the interface to test from, for example `stem test -i eth0 -t rfc2544_throughput`"))
+		return reportFailure(
+			errors.New(
+				"--interface is required\nNext step: name the interface to test from, for example `stem test -i eth0 -t rfc2544_throughput`",
+			),
+		)
 	}
 
 	seconds, durErr := validateDuration(flags.duration)
@@ -312,7 +321,11 @@ func testCmd(args []string) error {
 
 	frameSizeList := parseFrameSizes(flags.frameSizes)
 	if len(frameSizeList) == 0 {
-		return reportFailure(errors.New("no valid frame sizes were given\nNext step: pass a comma-separated list of frame sizes in bytes, for example `--frame-sizes 64,512,1518`"))
+		return reportFailure(
+			errors.New(
+				"no valid frame sizes were given\nNext step: pass a comma-separated list of frame sizes in bytes, for example `--frame-sizes 64,512,1518`",
+			),
+		)
 	}
 
 	// Entitlement is the daemon's answer, not the CLI's. Checking a licence

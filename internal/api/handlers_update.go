@@ -7,6 +7,7 @@ import (
 
 	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 	"github.com/MustardSeedNetworks/foundation/pkg/apierr/classify"
+
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 	"github.com/MustardSeedNetworks/stem/internal/update"
 )
@@ -61,8 +62,12 @@ func updateSettingsUnreadable(err error) error {
 	if e := classify.Cause(err); e != nil {
 		return e
 	}
-	return apierr.Wrap(err, apierr.Internal, "The update settings could not be read.",
-		"Check the service log (`stem logs`) for the file and the cause; deleting a damaged settings file restores the default (automatic updates off).")
+	return apierr.Wrap(
+		err,
+		apierr.Internal,
+		"The update settings could not be read.",
+		"Check the service log (`stem logs`) for the file and the cause; deleting a damaged settings file restores the default (automatic updates off).",
+	)
 }
 
 func updateSettingsOf(settings update.Settings) UpdateSettings {

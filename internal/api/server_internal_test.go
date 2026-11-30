@@ -3197,7 +3197,11 @@ func TestValidateInterfaceForTestVariations(t *testing.T) {
 		s := newTestServer(t)
 
 		w := httptest.NewRecorder()
-		result := s.validateInterfaceForTest(w, httptest.NewRequest(http.MethodPost, "/", nil), "nonexistent_test_iface_999")
+		result := s.validateInterfaceForTest(
+			w,
+			httptest.NewRequest(http.MethodPost, "/", nil),
+			"nonexistent_test_iface_999",
+		)
 		if result {
 			t.Error("Expected false for nonexistent interface")
 		}

@@ -176,7 +176,9 @@ func parseReflectFlags(args []string) (*reflectCmdArgs, *flag.FlagSet, error) {
 
 func requireReflectInterface(iface string, fs *flag.FlagSet) error {
 	if iface == "" {
-		err := errors.New("--interface is required\nNext step: name the interface to reflect on, for example `stem reflect -i eth0`")
+		err := errors.New(
+			"--interface is required\nNext step: name the interface to reflect on, for example `stem reflect -i eth0`",
+		)
 		_, _ = fmt.Fprintf(os.Stderr, "Error: %v\n", err)
 		fs.Usage()
 		return err

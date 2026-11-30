@@ -19,43 +19,61 @@ type runFailure struct {
 	Hint    string
 }
 
-// Stem's own run outcomes. The operating-system causes (privilege, a missing
-// interface, an address in use, an unreachable peer) are foundation classify's;
-// these are the ones only stem knows.
-var (
-	// failureGeneric is a run that failed for a reason nothing recognised.
-	failureGeneric = runFailure{
+// runOutcome is one of stem's own run outcomes. The operating-system causes
+// (privilege, a missing interface, an address in use, an unreachable peer) are
+// foundation classify's; these are the ones only stem knows.
+type runOutcome int
+
+const (
+	// outcomeGeneric is a run that failed for a reason nothing recognised.
+	outcomeGeneric runOutcome = iota
+	// outcomeInternalFault is the run that never produced a measurement
+	// because the daemon itself faulted: a supervised panic in the dataplane
+	// (#1336). Distinct from outcomeGeneric, which points at the network.
+	outcomeInternalFault
+	// outcomeCriteriaNotMet is a run that measured and missed its acceptance
+	// criteria (#1463): nothing faulted, and the step's own result says which
+	// criterion failed.
+	outcomeCriteriaNotMet
+	// outcomeNothingSent is a step that put no frame on the wire, so it
+	// measured nothing (#1482). A frame larger than the interface MTU is the
+	// usual reason.
+	outcomeNothingSent
+	// outcomeNoReturn is a peer that sent nothing back.
+	outcomeNoReturn
+)
+
+// failure is what the operator is told about the outcome.
+func (o runOutcome) failure() runFailure {
+	switch o {
+	case outcomeInternalFault:
+		return runFailure{
+			Message: "The run stopped on an internal fault in stem.",
+			Hint:    "Retry once. If it fails again, run `stem support-bundle` and report it.",
+		}
+	case outcomeCriteriaNotMet:
+		return runFailure{
+			Message: "The test ran and did not meet its acceptance criteria.",
+			Hint:    "Open the step results to see which criterion failed, then adjust the load or the criteria.",
+		}
+	case outcomeNothingSent:
+		return runFailure{
+			Message: "The test transmitted no frames.",
+			Hint:    "Check the frame sizes against the interface MTU, then run again.",
+		}
+	case outcomeNoReturn:
+		return runFailure{
+			Message: "The peer returned no frames.",
+			Hint: "Check that the peer is running a reflector on the same profile and port, " +
+				"and that the path between them carries the traffic.",
+		}
+	case outcomeGeneric:
+	}
+	return runFailure{
 		Message: "The test failed.",
 		Hint:    "Check the step results, and the daemon log (`stem logs`) for the cause.",
 	}
-	// failureInternalFault is the run that never produced a measurement
-	// because the daemon itself faulted: a supervised panic in the dataplane
-	// (#1336). Distinct from failureGeneric, which points at the network.
-	failureInternalFault = runFailure{
-		Message: "The run stopped on an internal fault in stem.",
-		Hint:    "Retry once. If it fails again, run `stem support-bundle` and report it.",
-	}
-	// failureCriteriaNotMet is a run that measured and missed its acceptance
-	// criteria (#1463): nothing faulted, and the step's own result says which
-	// criterion failed.
-	failureCriteriaNotMet = runFailure{
-		Message: "The test ran and did not meet its acceptance criteria.",
-		Hint:    "Open the step results to see which criterion failed, then adjust the load or the criteria.",
-	}
-	// failureNothingSent is a step that put no frame on the wire, so it
-	// measured nothing (#1482). A frame larger than the interface MTU is the
-	// usual reason.
-	failureNothingSent = runFailure{
-		Message: "The test transmitted no frames.",
-		Hint:    "Check the frame sizes against the interface MTU, then run again.",
-	}
-	// failureNoReturn is a peer that sent nothing back.
-	failureNoReturn = runFailure{
-		Message: "The peer returned no frames.",
-		Hint: "Check that the peer is running a reflector on the same profile and port, " +
-			"and that the path between them carries the traffic.",
-	}
-)
+}
 
 // classifyRunFailure maps a failed run's error onto stem's own outcomes, then
 // the operating system's, falling back to the generic failure rather than
@@ -65,16 +83,16 @@ var (
 func classifyRunFailure(err error) runFailure {
 	switch {
 	case matches(err, dataplane.ErrNoFramesReturned):
-		return failureNoReturn
+		return outcomeNoReturn.failure()
 	case matches(err, dataplane.ErrThroughputNoPassingRate):
-		return failureCriteriaNotMet
+		return outcomeCriteriaNotMet.failure()
 	case matches(err, dataplane.ErrY1564NothingTransmitted):
-		return failureNothingSent
+		return outcomeNothingSent.failure()
 	}
 	if e := classify.Cause(err); e != nil {
 		return runFailure{Message: e.Message, Hint: e.Hint}
 	}
-	return failureGeneric
+	return outcomeGeneric.failure()
 }
 
 func matches(err, target error) bool {
@@ -85,7 +103,7 @@ func matches(err, target error) bool {
 // an unsuccessful result, from the result's own failure text.
 func classifyResultFailure(failure string) runFailure {
 	if strings.Contains(failure, dataplane.ErrY1564NothingTransmitted.Error()) {
-		return failureNothingSent
+		return outcomeNothingSent.failure()
 	}
-	return failureCriteriaNotMet
+	return outcomeCriteriaNotMet.failure()
 }

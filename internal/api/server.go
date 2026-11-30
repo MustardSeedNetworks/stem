@@ -552,9 +552,11 @@ func (s *Server) corsMiddleware(next http.Handler) http.Handler {
 		allowed := cors.IsLocalhostOrigin(origin) || cors.IsSameOrigin(origin, r.Host) ||
 			(s.corsAllowPrivate && cors.IsRFC1918Origin(origin))
 		if !allowed {
-			writeError(w, r, apierr.New(apierr.PermissionDenied,
+			writeError(w, r, apierr.New(
+				apierr.PermissionDenied,
 				fmt.Sprintf("Requests from %s are not allowed.", origin),
-				"Open the UI at the daemon's own address; to allow private-network pages, start the daemon with STEM_CORS_ALLOW_PRIVATE=1."))
+				"Open the UI at the daemon's own address; to allow private-network pages, start the daemon with STEM_CORS_ALLOW_PRIVATE=1.",
+			))
 			return
 		}
 

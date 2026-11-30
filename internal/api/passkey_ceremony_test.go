@@ -203,7 +203,11 @@ func TestPasskeySignInRejectsForeignCeremonyAndHandle(t *testing.T) {
 
 func TestPasskeySignInNeedsAnEnrolledPasskey(t *testing.T) {
 	f := newPasskeyFixture(t)
-	requireStatus(t, f.post(t, "/api/v1/auth/webauthn/login/begin", []byte(`{}`), false, nil), http.StatusUnprocessableEntity)
+	requireStatus(
+		t,
+		f.post(t, "/api/v1/auth/webauthn/login/begin", []byte(`{}`), false, nil),
+		http.StatusUnprocessableEntity,
+	)
 }
 
 func TestPasskeyRoutesDisabledWithoutRelyingParty(t *testing.T) {

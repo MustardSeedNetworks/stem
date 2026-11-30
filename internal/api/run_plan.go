@@ -123,7 +123,7 @@ func (s *Server) runPlanFailed(runID uint64) {
 		s.runPlan.Steps[later].Status = stepSkipped
 	}
 	s.testStatus = statusError
-	s.testError = failureInternalFault
+	s.testError = outcomeInternalFault.failure()
 	s.currentTest = ""
 	s.currentRunID = ""
 	s.currentModule = ""
@@ -328,7 +328,7 @@ func (s *Server) finishPlanStep(
 			s.testError = classifyRunFailure(err)
 		case result == nil:
 			logCause = "test returned no result"
-			s.testError = failureGeneric
+			s.testError = outcomeGeneric.failure()
 		default:
 			logCause = "test returned an unsuccessful result: " + result.Error
 			step.Error = result.Error
