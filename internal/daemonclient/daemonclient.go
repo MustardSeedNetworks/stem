@@ -375,9 +375,11 @@ func (c *Client) fetchCSRF(ctx context.Context) error {
 func errorForStatus(status int, body []byte) error {
 	var wire apierr.Body
 	if json.Unmarshal(body, &wire) != nil || !wire.Code.Valid() || wire.Message == "" {
-		e := apierr.New(apierr.Unavailable,
+		e := apierr.New(
+			apierr.Unavailable,
 			fmt.Sprintf("The daemon answered HTTP %d without an explanation.", status),
-			"Check the daemon log with `stem logs`, and that this CLI and the daemon are the same version (`stem version`).")
+			"Check the daemon log with `stem logs`, and that this CLI and the daemon are the same version (`stem version`).",
+		)
 		if text := strings.TrimSpace(string(body)); text != "" {
 			e = e.WithCause(errors.New(text))
 		}

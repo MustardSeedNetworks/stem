@@ -63,7 +63,13 @@ func TestMapAuthError(t *testing.T) {
 		{"wrong password", lockout.ErrInvalidCredentials, apierr.Unauthenticated, "not accepted", false},
 		// A lockout answers exactly like a wrong password: only the real
 		// account can lock, so a distinct answer would confirm the name.
-		{"locked out", fmt.Errorf("check password: %w", lockout.ErrLocked), apierr.Unauthenticated, "not accepted", false},
+		{
+			"locked out",
+			fmt.Errorf("check password: %w", lockout.ErrLocked),
+			apierr.Unauthenticated,
+			"not accepted",
+			false,
+		},
 		{"hashing slots busy", lockout.ErrBusy, apierr.RateLimited, "at once", true},
 		{"expired session", auth.ErrTokenExpired, apierr.Unauthenticated, "expired", false},
 		{"revoked session", auth.ErrTokenRevoked, apierr.Unauthenticated, "signed out", false},
@@ -211,7 +217,10 @@ func TestActivationRefusedCarriesTheTypedReason(t *testing.T) {
 func TestStorageError(t *testing.T) {
 	t.Parallel()
 
-	denied := storageError(&fs.PathError{Op: "open", Path: "/var/lib/stem/update.json", Err: syscall.EACCES}, "The setting")
+	denied := storageError(
+		&fs.PathError{Op: "open", Path: "/var/lib/stem/update.json", Err: syscall.EACCES},
+		"The setting",
+	)
 	if e, ok := apierr.As(denied); !ok || e.Code != apierr.PermissionDenied ||
 		!strings.Contains(e.Message, "/var/lib/stem/update.json") {
 		t.Errorf("permission failure = %+v, want permission_denied naming the path", e)
@@ -236,7 +245,12 @@ func TestReflectorConfigRefusalNamesTheFieldAndRange(t *testing.T) {
 		wantHint  string
 	}{
 		{"port out of range", ReflectorConfig{PortFilter: 70000}, "portFilter", "1 to 65535"},
-		{"two signature filters", ReflectorConfig{SignatureFilter: []string{"all", "msn"}}, "signatureFilter", "single"},
+		{
+			"two signature filters",
+			ReflectorConfig{SignatureFilter: []string{"all", "msn"}},
+			"signatureFilter",
+			"single",
+		},
 		{"unknown signature filter", ReflectorConfig{SignatureFilter: []string{"bogus"}}, "signatureFilter", "rfc2544"},
 		{"malformed OUI", ReflectorConfig{OUIFilter: "00:c0:1g"}, "ouiFilter", "00:C0:17"},
 	}
@@ -250,7 +264,12 @@ func TestReflectorConfigRefusalNamesTheFieldAndRange(t *testing.T) {
 			}
 			if invalid.Code != apierr.InvalidInput || invalid.Field != tt.wantField ||
 				!strings.Contains(invalid.Hint, tt.wantHint) {
-				t.Errorf("refusal = %+v, want invalid_input on %s with a hint naming %q", invalid, tt.wantField, tt.wantHint)
+				t.Errorf(
+					"refusal = %+v, want invalid_input on %s with a hint naming %q",
+					invalid,
+					tt.wantField,
+					tt.wantHint,
+				)
 			}
 		})
 	}

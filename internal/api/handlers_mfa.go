@@ -294,8 +294,12 @@ func (s *Server) handleMFAStatus(w http.ResponseWriter, r *http.Request) {
 func mapMFAError(err error) error {
 	switch {
 	case errors.Is(err, totp.ErrInvalidCode):
-		return apierr.Wrap(err, apierr.InvalidInput, "The authenticator code is not correct.",
-			"Enter the current 6-digit code from your authenticator app; check that the device's clock is right.").WithField("code")
+		return apierr.Wrap(
+			err,
+			apierr.InvalidInput,
+			"The authenticator code is not correct.",
+			"Enter the current 6-digit code from your authenticator app; check that the device's clock is right.",
+		).WithField("code")
 	case errors.Is(err, totp.ErrNotEnrolled), errors.Is(err, totp.ErrNoEnrolment):
 		return apierr.Wrap(err, apierr.Precondition, "No authenticator setup is in progress.",
 			"Start the authenticator setup again from Settings, then enter the code it shows.")

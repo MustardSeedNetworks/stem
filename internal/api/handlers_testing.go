@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 	"github.com/MustardSeedNetworks/stem/internal/netif"
 	"github.com/MustardSeedNetworks/stem/internal/services"
@@ -34,9 +35,12 @@ func (s *Server) handleTestStart(w http.ResponseWriter, r *http.Request) {
 	if planErr != nil {
 		// newRunPlan's own text names the step at fault ("unknown test
 		// type: x", "select at least one test").
-		writeError(w, r, apierr.Wrap(planErr, apierr.InvalidInput,
+		writeError(w, r, apierr.Wrap(
+			planErr,
+			apierr.InvalidInput,
 			"The run cannot be planned: "+planErr.Error()+".",
-			"Choose one or more tests from the list (`stem list-tests` prints them), then start again.").WithField("tests"))
+			"Choose one or more tests from the list (`stem list-tests` prints them), then start again.",
+		).WithField("tests"))
 		return
 	}
 
@@ -46,9 +50,15 @@ func (s *Server) handleTestStart(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if frameErr := validateFrameSizes(step); frameErr != nil {
-			writeError(w, r, apierr.Wrap(frameErr, apierr.InvalidInput,
+			writeError(w, r, apierr.Wrap(
+				frameErr,
+				apierr.InvalidInput,
 				"The "+frameErr.Error()+".",
-				fmt.Sprintf("Set the frame size to at least %d bytes, or 0 for the test's default.", MinExtendedFrameSize)).WithField("frameSize"))
+				fmt.Sprintf(
+					"Set the frame size to at least %d bytes, or 0 for the test's default.",
+					MinExtendedFrameSize,
+				),
+			).WithField("frameSize"))
 			return
 		}
 	}

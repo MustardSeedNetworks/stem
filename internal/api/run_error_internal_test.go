@@ -30,20 +30,25 @@ func TestClassifyRunFailure(t *testing.T) {
 		{
 			"throughput search with nothing reflected",
 			fmt.Errorf("benchmark test rfc2544_throughput failed: throughput test %w", dataplane.ErrNoFramesReturned),
-			failureNoReturn.Message, "reflector",
+			outcomeNoReturn.failure().Message, "reflector",
 		},
 		{
 			"nothing reflected, wrapped as text by a module",
 			errors.New("back-to-back test " + dataplane.ErrNoFramesReturned.Error()),
-			failureNoReturn.Message, "reflector",
+			outcomeNoReturn.failure().Message, "reflector",
 		},
 		{
 			"throughput search lossy at every rate",
 			errors.New("benchmark test rfc2544_throughput failed: " + dataplane.ErrThroughputNoPassingRate.Error()),
-			failureCriteriaNotMet.Message, "criterion",
+			outcomeCriteriaNotMet.failure().Message, "criterion",
 		},
-		{"nothing transmitted", dataplane.ErrY1564NothingTransmitted, failureNothingSent.Message, "MTU"},
-		{"unrecognised", errors.New("unexpected EOF while reading frame 9"), failureGeneric.Message, "stem logs"},
+		{"nothing transmitted", dataplane.ErrY1564NothingTransmitted, outcomeNothingSent.failure().Message, "MTU"},
+		{
+			"unrecognised",
+			errors.New("unexpected EOF while reading frame 9"),
+			outcomeGeneric.failure().Message,
+			"stem logs",
+		},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -67,14 +72,14 @@ func TestClassifyResultFailure(t *testing.T) {
 		failure string
 		want    runFailure
 	}{
-		{"criteria missed", "the service did not meet its acceptance criteria", failureCriteriaNotMet},
-		{"nothing transmitted", dataplane.ErrY1564NothingTransmitted.Error(), failureNothingSent},
+		{"criteria missed", "the service did not meet its acceptance criteria", outcomeCriteriaNotMet.failure()},
+		{"nothing transmitted", dataplane.ErrY1564NothingTransmitted.Error(), outcomeNothingSent.failure()},
 		{
 			"nothing transmitted at one frame size",
 			"frame size 1518: " + dataplane.ErrY1564NothingTransmitted.Error(),
-			failureNothingSent,
+			outcomeNothingSent.failure(),
 		},
-		{"no failure text", "", failureCriteriaNotMet},
+		{"no failure text", "", outcomeCriteriaNotMet.failure()},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

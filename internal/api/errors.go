@@ -120,13 +120,19 @@ func storageError(err error, what string) error {
 	if e := classify.Cause(err); e != nil {
 		return e
 	}
-	return apierr.Wrap(err, apierr.Internal, what+" could not be saved.",
-		"Check that the service's data directory is writable, and the service log (`stem logs`) for the cause, then retry.")
+	return apierr.Wrap(
+		err,
+		apierr.Internal,
+		what+" could not be saved.",
+		"Check that the service's data directory is writable, and the service log (`stem logs`) for the cause, then retry.",
+	)
 }
 
 // interfaceMissing refuses an interface name this host does not have.
 func interfaceMissing(name string) *apierr.Error {
-	return apierr.New(apierr.InterfaceNotFound,
+	return apierr.New(
+		apierr.InterfaceNotFound,
 		fmt.Sprintf("Interface %s does not exist on this host.", name),
-		"Choose an interface from the current list (reload the page to refresh it), then try again.").WithField("interface")
+		"Choose an interface from the current list (reload the page to refresh it), then try again.",
+	).WithField("interface")
 }

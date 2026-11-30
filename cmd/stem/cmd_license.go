@@ -157,9 +157,12 @@ func licenseOffline(flags licenseCmdFlags) error {
 		// link planted in the directory can reach nothing the service account
 		// could not already; a planted link at the license path is refused.
 		if err := prepareLicenseWrite(license.DefaultLicensePath(), daemonconn.ServiceDataDir()); err != nil {
-			return reportFailure(apierr.Wrap(err, apierr.PermissionDenied,
+			return reportFailure(apierr.Wrap(
+				err,
+				apierr.PermissionDenied,
 				fmt.Sprintf("The license file cannot be written safely: %v.", err),
-				"Run it as root (`sudo stem license ...`), or start the stem service and run it again so the daemon writes the file."))
+				"Run it as root (`sudo stem license ...`), or start the stem service and run it again so the daemon writes the file.",
+			))
 		}
 	}
 

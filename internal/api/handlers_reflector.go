@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 	reflectorConfig "github.com/MustardSeedNetworks/stem/internal/reflector/config"
 	reflectorDP "github.com/MustardSeedNetworks/stem/internal/reflector/dataplane"
@@ -131,14 +132,22 @@ func (s *Server) buildReflectorConfigUpdate(cfg *ReflectorConfig) ([]string, *re
 	}
 	if cfg.SignatureFilter != nil {
 		if len(cfg.SignatureFilter) != 1 {
-			return nil, nil, apierr.Invalid("signatureFilter",
-				fmt.Sprintf("%d signature filters were given; the reflector takes exactly one.", len(cfg.SignatureFilter)),
-				"Send a single signature filter.")
+			return nil, nil, apierr.Invalid(
+				"signatureFilter",
+				fmt.Sprintf(
+					"%d signature filters were given; the reflector takes exactly one.",
+					len(cfg.SignatureFilter),
+				),
+				"Send a single signature filter.",
+			)
 		}
 		if err := reflectorConfig.ValidateSignatureFilter(cfg.SignatureFilter[0]); err != nil {
-			return nil, nil, apierr.Wrap(err, apierr.InvalidInput,
+			return nil, nil, apierr.Wrap(
+				err,
+				apierr.InvalidInput,
 				fmt.Sprintf("Signature filter %q is not one stem knows.", cfg.SignatureFilter[0]),
-				"Choose all, ito, probeot, dataot, latency, rfc2544, y1564, custom or msn.").WithField("signatureFilter")
+				"Choose all, ito, probeot, dataot, latency, rfc2544, y1564, custom or msn.",
+			).WithField("signatureFilter")
 		}
 	}
 	if cfg.OUIFilter != "" {
