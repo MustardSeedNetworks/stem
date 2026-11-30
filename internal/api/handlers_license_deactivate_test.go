@@ -72,11 +72,11 @@ func TestLicenseChangesAreVisibleWithoutARestart(t *testing.T) {
 	if dw.Code != http.StatusOK {
 		t.Fatalf("DELETE /api/v1/license = %d: %s", dw.Code, dw.Body.String())
 	}
-	var removed api.ErrorResponse
+	var removed api.StatusResponse
 	if err := json.Unmarshal(dw.Body.Bytes(), &removed); err != nil {
 		t.Fatalf("decode deactivation: %v", err)
 	}
-	if !removed.Success {
+	if removed.Status != "deactivated" {
 		t.Fatalf("deactivation reported %+v", removed)
 	}
 

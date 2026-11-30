@@ -5,6 +5,7 @@ package api_test
 import (
 	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 )
 
@@ -37,7 +38,7 @@ func TestCustomStreamRefusesSettingsTheGeneratorCannotApply(t *testing.T) {
 			w := startTestRaw(t, s, getTestingAuthToken(t, s), body)
 
 			// The strict decoder refuses the field before any other check runs.
-			if w.Code != http.StatusBadRequest || responseMessage(t, w) != "Invalid JSON in request body" {
+			if w.Code != http.StatusBadRequest || !strings.Contains(responseMessage(t, w), "does not accept: "+tc.field) {
 				t.Fatalf("status = %d, want the strict decoder's 400: %s", w.Code, w.Body.String())
 			}
 		})

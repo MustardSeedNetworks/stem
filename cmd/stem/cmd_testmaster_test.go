@@ -163,7 +163,7 @@ func TestValidateTestTypesList(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var got bool
-			out := captureStdout(t, func() { got = validateTestTypesList(tt.tests) })
+			out := captureStderr(t, func() { got = validateTestTypesList(tt.tests) })
 			if got != tt.want {
 				t.Errorf("validateTestTypesList(%v) = %v, want %v", tt.tests, got, tt.want)
 			}
@@ -200,7 +200,7 @@ func TestPrintTestConfigurationEchoesWhatWillRun(t *testing.T) {
 // so the CLI refuses before it tries.
 func TestTestCmdRequiresAnInterface(t *testing.T) {
 	var err error
-	out := captureStdout(t, func() { err = testCmd([]string{"-t", "rfc2544_throughput"}) })
+	out := captureStderr(t, func() { err = testCmd([]string{"-t", "rfc2544_throughput"}) })
 
 	if err == nil {
 		t.Fatal("testCmd without --interface = nil error")
@@ -214,12 +214,12 @@ func TestTestCmdRequiresAnInterface(t *testing.T) {
 // first, so this case never needs a real NIC.
 func TestTestCmdRefusesUnknownTestTypes(t *testing.T) {
 	var err error
-	out := captureStdout(t, func() { err = testCmd([]string{"-i", "eth0", "-t", "nonsense"}) })
+	out := captureStderr(t, func() { err = testCmd([]string{"-i", "eth0", "-t", "nonsense"}) })
 
 	if err == nil {
 		t.Fatal("testCmd with an unknown test type = nil error")
 	}
-	if !strings.Contains(out, "Unknown test type 'nonsense'") {
+	if !strings.Contains(out, `unknown test type "nonsense"`) || !strings.Contains(out, "Next step:") {
 		t.Errorf("testCmd printed %q, which does not name the rejected type", out)
 	}
 }

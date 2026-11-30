@@ -203,7 +203,7 @@ func TestHandleSetupComplete(t *testing.T) {
 		req := httptest.NewRequest(http.MethodPost, "/api/v1/setup/complete", body)
 		w := httptest.NewRecorder()
 		s.ServeHTTP(w, req)
-		assertStatusCode(t, w, http.StatusForbidden)
+		assertStatusCode(t, w, http.StatusConflict)
 	})
 
 	t.Run("PUT method not allowed", func(t *testing.T) {
@@ -332,7 +332,7 @@ func TestSetupCompleteAlreadyDone(t *testing.T) {
 
 	s.ServeHTTP(w, req)
 
-	assertStatusCode(t, w, http.StatusForbidden)
+	assertStatusCode(t, w, http.StatusConflict)
 }
 
 // BenchmarkHandleSetupStatus benchmarks the setup status endpoint.

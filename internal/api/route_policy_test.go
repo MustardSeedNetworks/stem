@@ -9,8 +9,10 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strings"
 	"testing"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 	"github.com/MustardSeedNetworks/stem/internal/api"
 )
 
@@ -149,17 +151,16 @@ func TestCookieSessionMutationNeedsItsCSRFToken(t *testing.T) {
 	if refused.Code != http.StatusForbidden {
 		t.Fatalf("cookie session POST without a token: status %d, want 403: %s", refused.Code, refused.Body)
 	}
-	var envelope struct {
-		Code string `json:"code"`
-	}
-	if err := json.Unmarshal(refused.Body.Bytes(), &envelope); err != nil || envelope.Code != "CSRF_TOKEN_MISSING" {
-		t.Errorf("refusal body %s, want stem's envelope with code CSRF_TOKEN_MISSING", refused.Body)
+	var envelope apierr.Body
+	if err := json.Unmarshal(refused.Body.Bytes(), &envelope); err != nil ||
+		envelope.Code != apierr.PermissionDenied || !strings.Contains(envelope.Message, "CSRF") {
+		t.Errorf("refusal body %s, want the fleet shape naming the missing CSRF token", refused.Body)
 	}
 
 	// The handler answers for itself once CSRF passes: an unknown interface is
-	// its 400, not the CSRF layer's 403.
-	if admitted := mutate(tok.Token); admitted.Code != http.StatusBadRequest {
-		t.Errorf("cookie session POST with its token: status %d, want the handler's 400: %s",
+	// its 404, not the CSRF layer's 403.
+	if admitted := mutate(tok.Token); admitted.Code != http.StatusNotFound {
+		t.Errorf("cookie session POST with its token: status %d, want the handler's 404: %s",
 			admitted.Code, admitted.Body)
 	}
 }

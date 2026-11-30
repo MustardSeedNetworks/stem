@@ -6,672 +6,252 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"syscall"
 	"testing"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+	fndlicense "github.com/MustardSeedNetworks/foundation/pkg/license"
 	"github.com/MustardSeedNetworks/foundation/pkg/lockout"
+	"github.com/MustardSeedNetworks/foundation/pkg/totp"
 
 	"github.com/MustardSeedNetworks/stem/internal/auth"
 	"github.com/MustardSeedNetworks/stem/internal/services/orchestrator/dataplane"
+	"github.com/MustardSeedNetworks/stem/internal/update"
 )
 
-func TestError_Error(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		name     string
-		apiErr   *Error
-		expected string
-	}{
-		{
-			name: "with internal error",
-			apiErr: &Error{
-				HTTPStatus:  http.StatusBadRequest,
-				Code:        ErrCodeInvalidRequest,
-				Message:     "User message",
-				InternalErr: errors.New("internal details"),
-			},
-			expected: "internal details",
-		},
-		{
-			name: "without internal error",
-			apiErr: &Error{
-				HTTPStatus:  http.StatusBadRequest,
-				Code:        ErrCodeInvalidRequest,
-				Message:     "User message",
-				InternalErr: nil,
-			},
-			expected: "User message",
-		},
+// decodeFailureBody reads the fleet error body a handler wrote.
+func decodeFailureBody(t *testing.T, rec *httptest.ResponseRecorder) apierr.Body {
+	t.Helper()
+	var body apierr.Body
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("response is not the fleet error shape: %v; body %q", err, rec.Body.String())
 	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			got := tt.apiErr.Error()
-			if got != tt.expected {
-				t.Errorf("Error() = %q, want %q", got, tt.expected)
-			}
-		})
-	}
+	return body
 }
 
-func TestError_Unwrap(t *testing.T) {
-	t.Parallel()
-
-	innerErr := errors.New("inner error")
-	apiErr := &Error{
-		HTTPStatus:  http.StatusInternalServerError,
-		Code:        ErrCodeInternalError,
-		Message:     "An error occurred",
-		InternalErr: innerErr,
+// requireActionable is the owner rule (2026-11-30) as an assertion: a failure
+// carries a closed-set code, a message, a next step and a request ID.
+func requireActionable(t *testing.T, rec *httptest.ResponseRecorder, wantStatus int, wantCode apierr.Code) apierr.Body {
+	t.Helper()
+	if rec.Code != wantStatus {
+		t.Errorf("status = %d, want %d; body %q", rec.Code, wantStatus, rec.Body.String())
 	}
-
-	unwrapped := apiErr.Unwrap()
-	if !errors.Is(unwrapped, innerErr) {
-		t.Errorf("Unwrap() = %v, want %v", unwrapped, innerErr)
+	body := decodeFailureBody(t, rec)
+	if body.Code != wantCode {
+		t.Errorf("code = %q, want %q", body.Code, wantCode)
 	}
-
-	// Test errors.Is support.
-	if !errors.Is(apiErr, innerErr) {
-		t.Error("errors.Is should return true for wrapped error")
+	if body.Message == "" || body.Hint == "" || body.RequestID == "" {
+		t.Errorf("body = %+v, want a message, a hint and a request ID", body)
 	}
-}
-
-func TestError_ToResponse(t *testing.T) {
-	t.Parallel()
-
-	apiErr := &Error{
-		HTTPStatus:  http.StatusUnauthorized,
-		Code:        ErrCodeAuthFailed,
-		Message:     "Authentication failed",
-		InternalErr: errors.New("secret internal details"),
-	}
-
-	resp := apiErr.ToResponse()
-
-	if resp.Error != "Unauthorized" {
-		t.Errorf("Error = %q, want %q", resp.Error, "Unauthorized")
-	}
-	if resp.Code != ErrCodeAuthFailed {
-		t.Errorf("Code = %q, want %q", resp.Code, ErrCodeAuthFailed)
-	}
-	if resp.Message != "Authentication failed" {
-		t.Errorf("Message = %q, want %q", resp.Message, "Authentication failed")
-	}
-}
-
-func TestNewError(t *testing.T) {
-	t.Parallel()
-
-	apiErr := NewError(http.StatusNotFound, ErrCodeNotFound, "Resource not found")
-
-	if apiErr.HTTPStatus != http.StatusNotFound {
-		t.Errorf("HTTPStatus = %d, want %d", apiErr.HTTPStatus, http.StatusNotFound)
-	}
-	if apiErr.Code != ErrCodeNotFound {
-		t.Errorf("Code = %q, want %q", apiErr.Code, ErrCodeNotFound)
-	}
-	if apiErr.Message != "Resource not found" {
-		t.Errorf("Message = %q, want %q", apiErr.Message, "Resource not found")
-	}
-	if apiErr.InternalErr != nil {
-		t.Error("InternalErr should be nil")
-	}
-}
-
-func TestNewErrorWithCause(t *testing.T) {
-	t.Parallel()
-
-	cause := errors.New("database connection failed")
-	apiErr := NewErrorWithCause(
-		http.StatusInternalServerError,
-		ErrCodeInternalError,
-		"An error occurred",
-		cause,
-	)
-
-	if !errors.Is(apiErr.InternalErr, cause) {
-		t.Error("InternalErr should match cause")
-	}
-	if !errors.Is(apiErr, cause) {
-		t.Error("errors.Is should return true for cause")
-	}
-}
-
-func TestErrorHelpers(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		name         string
-		createErr    func() *Error
-		expectedCode ErrorCode
-		expectedHTTP int
-	}{
-		{
-			name:         "InvalidRequestError",
-			createErr:    func() *Error { return InvalidRequestError("bad input") },
-			expectedCode: ErrCodeInvalidRequest,
-			expectedHTTP: http.StatusBadRequest,
-		},
-		{
-			name:         "NotFoundError",
-			createErr:    func() *Error { return NotFoundError("item not found") },
-			expectedCode: ErrCodeNotFound,
-			expectedHTTP: http.StatusNotFound,
-		},
-		{
-			name:         "ConflictError",
-			createErr:    func() *Error { return ConflictError("already exists") },
-			expectedCode: ErrCodeConflict,
-			expectedHTTP: http.StatusConflict,
-		},
-		{
-			name: "InternalError",
-			createErr: func() *Error {
-				return InternalError(errors.New("db error"))
-			},
-			expectedCode: ErrCodeInternalError,
-			expectedHTTP: http.StatusInternalServerError,
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			apiErr := tt.createErr()
-
-			if apiErr.Code != tt.expectedCode {
-				t.Errorf("Code = %q, want %q", apiErr.Code, tt.expectedCode)
-			}
-			if apiErr.HTTPStatus != tt.expectedHTTP {
-				t.Errorf("HTTPStatus = %d, want %d", apiErr.HTTPStatus, tt.expectedHTTP)
-			}
-		})
-	}
+	return body
 }
 
 func TestMapAuthError(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
-		name         string
-		err          error
-		expectedCode ErrorCode
-		expectedHTTP int
+		name           string
+		err            error
+		wantCode       apierr.Code
+		wantInMessage  string
+		wantRetryAfter bool
 	}{
-		{
-			name:         "invalid credentials",
-			err:          lockout.ErrInvalidCredentials,
-			expectedCode: ErrCodeAuthFailed,
-			expectedHTTP: http.StatusUnauthorized,
-		},
-		{
-			name:         "invalid token",
-			err:          auth.ErrInvalidToken,
-			expectedCode: ErrCodeAuthFailed,
-			expectedHTTP: http.StatusUnauthorized,
-		},
-		{
-			name:         "token expired",
-			err:          auth.ErrTokenExpired,
-			expectedCode: ErrCodeAuthExpired,
-			expectedHTTP: http.StatusUnauthorized,
-		},
-		{
-			name:         "token revoked",
-			err:          auth.ErrTokenRevoked,
-			expectedCode: ErrCodeAuthFailed,
-			expectedHTTP: http.StatusUnauthorized,
-		},
-		{
-			name:         "missing auth token",
-			err:          errMissingAuthToken,
-			expectedCode: ErrCodeAuthFailed,
-			expectedHTTP: http.StatusUnauthorized,
-		},
-		{
-			name:         "invalid auth header",
-			err:          errInvalidAuthHeader,
-			expectedCode: ErrCodeAuthFailed,
-			expectedHTTP: http.StatusUnauthorized,
-		},
-		{
-			name:         "unknown auth error",
-			err:          errors.New("some unknown error"),
-			expectedCode: ErrCodeAuthFailed,
-			expectedHTTP: http.StatusUnauthorized,
-		},
+		{"wrong password", lockout.ErrInvalidCredentials, apierr.Unauthenticated, "not accepted", false},
+		// A lockout answers exactly like a wrong password: only the real
+		// account can lock, so a distinct answer would confirm the name.
+		{"locked out", fmt.Errorf("check password: %w", lockout.ErrLocked), apierr.Unauthenticated, "not accepted", false},
+		{"hashing slots busy", lockout.ErrBusy, apierr.RateLimited, "at once", true},
+		{"expired session", auth.ErrTokenExpired, apierr.Unauthenticated, "expired", false},
+		{"revoked session", auth.ErrTokenRevoked, apierr.Unauthenticated, "signed out", false},
+		{"no session", errMissingAuthToken, apierr.Unauthenticated, "no session", false},
+		{"malformed header", errInvalidAuthHeader, apierr.Unauthenticated, "Bearer", false},
+		{"invalid token", auth.ErrInvalidToken, apierr.Unauthenticated, "not valid", false},
+		{"anything else", errors.New("boom"), apierr.Unauthenticated, "not valid", false},
 	}
-
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			apiErr := MapAuthError(tt.err)
-
-			if apiErr.Code != tt.expectedCode {
-				t.Errorf("Code = %q, want %q", apiErr.Code, tt.expectedCode)
+			got := mapAuthError(tt.err)
+			if got.Code != tt.wantCode {
+				t.Errorf("code = %q, want %q", got.Code, tt.wantCode)
 			}
-			if apiErr.HTTPStatus != tt.expectedHTTP {
-				t.Errorf("HTTPStatus = %d, want %d", apiErr.HTTPStatus, tt.expectedHTTP)
+			if !strings.Contains(got.Message, tt.wantInMessage) {
+				t.Errorf("message = %q, want it to contain %q", got.Message, tt.wantInMessage)
 			}
-			// Verify internal error is preserved.
-			if !errors.Is(apiErr, tt.err) {
-				t.Error("Internal error should be preserved")
+			if got.Hint == "" {
+				t.Error("hint is empty")
+			}
+			if (got.RetryAfter > 0) != tt.wantRetryAfter {
+				t.Errorf("retryAfter = %v, want set=%v", got.RetryAfter, tt.wantRetryAfter)
+			}
+			if !errors.Is(got, tt.err) {
+				t.Error("the cause is not kept for the log")
 			}
 		})
 	}
 }
 
-func TestMapTestError(t *testing.T) {
+// The sign-in refusal names the lockout rule, so an operator who is locked
+// out learns why without the response saying that they are.
+func TestSignInRefusalNamesTheLockoutRule(t *testing.T) {
+	t.Parallel()
+	rec := httptest.NewRecorder()
+	writeError(rec, httptest.NewRequest(http.MethodPost, "/api/v1/auth/login", nil), mapAuthError(lockout.ErrLocked))
+
+	body := requireActionable(t, rec, http.StatusUnauthorized, apierr.Unauthenticated)
+	if body.RetryAfter != 0 || rec.Header().Get("Retry-After") != "" {
+		t.Errorf("a lockout carries retry advice (%d, %q), which marks the account as real",
+			body.RetryAfter, rec.Header().Get("Retry-After"))
+	}
+	if !strings.Contains(body.Hint, "15 minutes") {
+		t.Errorf("hint = %q, want the lockout rule", body.Hint)
+	}
+}
+
+func TestMapStartError(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
-		name         string
-		err          error
-		expectedCode ErrorCode
-		expectedHTTP int
+		name     string
+		err      error
+		wantCode apierr.Code
 	}{
-		{
-			name:         "test already running",
-			err:          errTestAlreadyRunning,
-			expectedCode: ErrCodeConflict,
-			expectedHTTP: http.StatusConflict,
-		},
-		{
-			name:         "not supported",
-			err:          dataplane.ErrNotSupported,
-			expectedCode: ErrCodeServiceUnavailable,
-			expectedHTTP: http.StatusServiceUnavailable,
-		},
-		{
-			// A reflector start without CAP_NET_RAW (stem#1231): the cause
-			// reaches the operator instead of a bare 500.
-			name:         "raw socket permission denied",
-			err:          fmt.Errorf("start reflector: failed to start reflector: %w", syscall.EPERM),
-			expectedCode: ErrCodeServiceUnavailable,
-			expectedHTTP: http.StatusServiceUnavailable,
-		},
-		{
-			name:         "unknown test error",
-			err:          errors.New("some test error"),
-			expectedCode: ErrCodeInternalError,
-			expectedHTTP: http.StatusInternalServerError,
-		},
+		{"run in progress", errTestAlreadyRunning, apierr.SessionConflict},
+		{"update installing", update.ErrRunLockHeld, apierr.Conflict},
+		{"no dataplane", dataplane.ErrNotSupported, apierr.Precondition},
+		// A reflector start without CAP_NET_RAW (stem#1231): the cause and
+		// the setcap command reach the operator instead of a bare 500.
+		{"raw socket denied", fmt.Errorf("start reflector: %w", syscall.EPERM), apierr.PermissionDenied},
+		{"interface missing", errors.New("open eth9: no such device"), apierr.InterfaceNotFound},
+		{"address in use", errors.New("bind: address already in use"), apierr.AddressConflict},
 	}
-
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			apiErr := MapTestError(tt.err)
-
-			if apiErr.Code != tt.expectedCode {
-				t.Errorf("Code = %q, want %q", apiErr.Code, tt.expectedCode)
+			e, ok := apierr.As(mapStartError(tt.err))
+			if !ok {
+				t.Fatalf("mapStartError(%v) is not an *apierr.Error", tt.err)
 			}
-			if apiErr.HTTPStatus != tt.expectedHTTP {
-				t.Errorf("HTTPStatus = %d, want %d", apiErr.HTTPStatus, tt.expectedHTTP)
+			if e.Code != tt.wantCode {
+				t.Errorf("code = %q, want %q", e.Code, tt.wantCode)
+			}
+			if e.Message == "" || e.Hint == "" {
+				t.Errorf("error = %+v, want a message and a next step", e)
 			}
 		})
 	}
 }
 
-func TestWriteError(t *testing.T) {
+// An unrecognised start failure is the only internal fault, and its raw text
+// never reaches the client: it is in the log under the request ID instead.
+func TestUnrecognisedStartFailureIsInternalAndNotEchoed(t *testing.T) {
 	t.Parallel()
-
-	apiErr := &Error{
-		HTTPStatus:  http.StatusBadRequest,
-		Code:        ErrCodeInvalidRequest,
-		Message:     "Invalid input",
-		InternalErr: errors.New("internal details that should not be exposed"),
-	}
-
+	secret := "dataplane ring 0x7fff at /run/stem/ring"
 	rec := httptest.NewRecorder()
-	WriteError(rec, apiErr)
+	writeError(rec, httptest.NewRequest(http.MethodPost, "/api/v1/test/start", nil),
+		mapStartError(errors.New(secret)))
 
-	// Check status code.
-	if rec.Code != http.StatusBadRequest {
-		t.Errorf("Status = %d, want %d", rec.Code, http.StatusBadRequest)
+	body := requireActionable(t, rec, http.StatusInternalServerError, apierr.Internal)
+	if strings.Contains(rec.Body.String(), secret) {
+		t.Errorf("body echoes the raw error: %s", rec.Body.String())
 	}
-
-	// Check content type.
-	contentType := rec.Header().Get("Content-Type")
-	if contentType != "application/json" {
-		t.Errorf("Content-Type = %q, want %q", contentType, "application/json")
-	}
-
-	// Check response body.
-	var resp HTTPErrorResponse
-	err := json.Unmarshal(rec.Body.Bytes(), &resp)
-	if err != nil {
-		t.Fatalf("Failed to unmarshal response: %v", err)
-	}
-
-	if resp.Error != "Bad Request" {
-		t.Errorf("Error = %q, want %q", resp.Error, "Bad Request")
-	}
-	if resp.Code != ErrCodeInvalidRequest {
-		t.Errorf("Code = %q, want %q", resp.Code, ErrCodeInvalidRequest)
-	}
-	if resp.Message != "Invalid input" {
-		t.Errorf("Message = %q, want %q", resp.Message, "Invalid input")
-	}
-
-	// Verify internal error is NOT exposed in response.
-	body := rec.Body.String()
-	if contains := "internal details"; containsString(body, contains) {
-		t.Error("Response should not contain internal error details")
+	if !strings.Contains(body.Hint, body.RequestID) {
+		t.Errorf("hint = %q, want it to name request ID %q", body.Hint, body.RequestID)
 	}
 }
 
-func TestHandleError(t *testing.T) {
-	t.Parallel()
-
-	t.Run("with Error", func(t *testing.T) {
-		t.Parallel()
-		apiErr := NotFoundError("item not found")
-		rec := httptest.NewRecorder()
-		HandleError(rec, apiErr)
-
-		if rec.Code != http.StatusNotFound {
-			t.Errorf("Status = %d, want %d", rec.Code, http.StatusNotFound)
-		}
-	})
-
-	t.Run("with generic error", func(t *testing.T) {
-		t.Parallel()
-		genericErr := errors.New("some internal error")
-		rec := httptest.NewRecorder()
-		HandleError(rec, genericErr)
-
-		// Should be wrapped as internal error.
-		if rec.Code != http.StatusInternalServerError {
-			t.Errorf("Status = %d, want %d", rec.Code, http.StatusInternalServerError)
-		}
-
-		var resp HTTPErrorResponse
-		err := json.Unmarshal(rec.Body.Bytes(), &resp)
-		if err != nil {
-			t.Fatalf("Failed to unmarshal response: %v", err)
-		}
-
-		if resp.Code != ErrCodeInternalError {
-			t.Errorf("Code = %q, want %q", resp.Code, ErrCodeInternalError)
-		}
-		// Verify error details are not leaked.
-		if resp.Message == "some internal error" {
-			t.Error("Internal error message should not be exposed")
-		}
-	})
-}
-
-func TestWriteMethodNotAllowed(t *testing.T) {
-	t.Parallel()
-
-	rec := httptest.NewRecorder()
-	WriteMethodNotAllowed(rec)
-
-	if rec.Code != http.StatusMethodNotAllowed {
-		t.Errorf("Status = %d, want %d", rec.Code, http.StatusMethodNotAllowed)
-	}
-
-	var resp HTTPErrorResponse
-	err := json.Unmarshal(rec.Body.Bytes(), &resp)
-	if err != nil {
-		t.Fatalf("Failed to unmarshal response: %v", err)
-	}
-
-	if resp.Code != ErrCodeMethodNotAllowed {
-		t.Errorf("Code = %q, want %q", resp.Code, ErrCodeMethodNotAllowed)
-	}
-}
-
-func TestWriteNotFound(t *testing.T) {
-	t.Parallel()
-
-	rec := httptest.NewRecorder()
-	WriteNotFound(rec, "User not found")
-
-	if rec.Code != http.StatusNotFound {
-		t.Errorf("Status = %d, want %d", rec.Code, http.StatusNotFound)
-	}
-
-	var resp HTTPErrorResponse
-	err := json.Unmarshal(rec.Body.Bytes(), &resp)
-	if err != nil {
-		t.Fatalf("Failed to unmarshal response: %v", err)
-	}
-
-	if resp.Message != "User not found" {
-		t.Errorf("Message = %q, want %q", resp.Message, "User not found")
-	}
-}
-
-func TestWriteInvalidRequest(t *testing.T) {
-	t.Parallel()
-
-	rec := httptest.NewRecorder()
-	WriteInvalidRequest(rec, "Invalid email format")
-
-	if rec.Code != http.StatusBadRequest {
-		t.Errorf("Status = %d, want %d", rec.Code, http.StatusBadRequest)
-	}
-
-	var resp HTTPErrorResponse
-	err := json.Unmarshal(rec.Body.Bytes(), &resp)
-	if err != nil {
-		t.Fatalf("Failed to unmarshal response: %v", err)
-	}
-
-	if resp.Message != "Invalid email format" {
-		t.Errorf("Message = %q, want %q", resp.Message, "Invalid email format")
-	}
-}
-
-func TestWriteConflict(t *testing.T) {
-	t.Parallel()
-
-	rec := httptest.NewRecorder()
-	WriteConflict(rec, "Resource already exists")
-
-	if rec.Code != http.StatusConflict {
-		t.Errorf("Status = %d, want %d", rec.Code, http.StatusConflict)
-	}
-
-	var resp HTTPErrorResponse
-	err := json.Unmarshal(rec.Body.Bytes(), &resp)
-	if err != nil {
-		t.Fatalf("Failed to unmarshal response: %v", err)
-	}
-
-	if resp.Message != "Resource already exists" {
-		t.Errorf("Message = %q, want %q", resp.Message, "Resource already exists")
-	}
-}
-
-func TestWriteInternalError(t *testing.T) {
-	t.Parallel()
-
-	rec := httptest.NewRecorder()
-	WriteInternalError(rec, errors.New("database connection failed"))
-
-	if rec.Code != http.StatusInternalServerError {
-		t.Errorf("Status = %d, want %d", rec.Code, http.StatusInternalServerError)
-	}
-
-	var resp HTTPErrorResponse
-	err := json.Unmarshal(rec.Body.Bytes(), &resp)
-	if err != nil {
-		t.Fatalf("Failed to unmarshal response: %v", err)
-	}
-
-	// Verify error details are not leaked.
-	if resp.Message == "database connection failed" {
-		t.Error("Internal error message should not be exposed")
-	}
-	if resp.Message != "An internal error occurred" {
-		t.Errorf("Message = %q, want %q", resp.Message, "An internal error occurred")
-	}
-}
-
-func TestWriteAuthError(t *testing.T) {
-	t.Parallel()
-
-	rec := httptest.NewRecorder()
-	WriteAuthError(rec, auth.ErrTokenExpired)
-
-	if rec.Code != http.StatusUnauthorized {
-		t.Errorf("Status = %d, want %d", rec.Code, http.StatusUnauthorized)
-	}
-
-	var resp HTTPErrorResponse
-	err := json.Unmarshal(rec.Body.Bytes(), &resp)
-	if err != nil {
-		t.Fatalf("Failed to unmarshal response: %v", err)
-	}
-
-	if resp.Code != ErrCodeAuthExpired {
-		t.Errorf("Code = %q, want %q", resp.Code, ErrCodeAuthExpired)
-	}
-}
-
-func TestPredefinedErrors(t *testing.T) {
+func TestMapMFAError(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
-		name         string
-		apiErr       *Error
-		expectedCode ErrorCode
-		expectedHTTP int
+		name     string
+		err      error
+		wantCode apierr.Code
 	}{
-		{
-			name:         "ErrAuthFailed",
-			apiErr:       ErrAuthFailed,
-			expectedCode: ErrCodeAuthFailed,
-			expectedHTTP: http.StatusUnauthorized,
-		},
-		{
-			name:         "ErrAuthExpired",
-			apiErr:       ErrAuthExpired,
-			expectedCode: ErrCodeAuthExpired,
-			expectedHTTP: http.StatusUnauthorized,
-		},
-		{
-			name:         "ErrPermissionDenied",
-			apiErr:       ErrPermissionDenied,
-			expectedCode: ErrCodePermissionDenied,
-			expectedHTTP: http.StatusForbidden,
-		},
-		{
-			name:         "ErrMethodNotAllowed",
-			apiErr:       ErrMethodNotAllowed,
-			expectedCode: ErrCodeMethodNotAllowed,
-			expectedHTTP: http.StatusMethodNotAllowed,
-		},
-		{
-			name:         "ErrInvalidJSON",
-			apiErr:       ErrInvalidJSON,
-			expectedCode: ErrCodeInvalidRequest,
-			expectedHTTP: http.StatusBadRequest,
-		},
-		{
-			name:         "ErrRequestTooLarge",
-			apiErr:       ErrRequestTooLarge,
-			expectedCode: ErrCodeInvalidRequest,
-			expectedHTTP: http.StatusRequestEntityTooLarge,
-		},
-		{
-			name:         "ErrNotFound",
-			apiErr:       ErrNotFound,
-			expectedCode: ErrCodeNotFound,
-			expectedHTTP: http.StatusNotFound,
-		},
-		{
-			name:         "ErrConflict",
-			apiErr:       ErrConflict,
-			expectedCode: ErrCodeConflict,
-			expectedHTTP: http.StatusConflict,
-		},
-		{
-			name:         "ErrRateLimited",
-			apiErr:       ErrRateLimited,
-			expectedCode: ErrCodeRateLimited,
-			expectedHTTP: http.StatusTooManyRequests,
-		},
-		{
-			name:         "ErrInternalError",
-			apiErr:       ErrInternalError,
-			expectedCode: ErrCodeInternalError,
-			expectedHTTP: http.StatusInternalServerError,
-		},
-		{
-			name:         "ErrServiceUnavailable",
-			apiErr:       ErrServiceUnavailable,
-			expectedCode: ErrCodeServiceUnavailable,
-			expectedHTTP: http.StatusServiceUnavailable,
-		},
+		{"wrong code", totp.ErrInvalidCode, apierr.InvalidInput},
+		{"no enrolment", totp.ErrNoEnrolment, apierr.Precondition},
+		{"already enrolled", totp.ErrAlreadyEnrolled, apierr.Conflict},
+		{"mfa token expired", auth.ErrMFATokenExpired, apierr.Unauthenticated},
+		{"mfa token invalid", auth.ErrMFATokenInvalid, apierr.Unauthenticated},
+		{"no passkeys", auth.ErrWebAuthnNoCredentials, apierr.Precondition},
+		{"passkeys off", auth.ErrWebAuthnNotConfigured, apierr.Unavailable},
 	}
-
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			if tt.apiErr.Code != tt.expectedCode {
-				t.Errorf("Code = %q, want %q", tt.apiErr.Code, tt.expectedCode)
-			}
-			if tt.apiErr.HTTPStatus != tt.expectedHTTP {
-				t.Errorf("HTTPStatus = %d, want %d", tt.apiErr.HTTPStatus, tt.expectedHTTP)
+			e, ok := apierr.As(mapMFAError(tt.err))
+			if !ok || e.Code != tt.wantCode || e.Hint == "" {
+				t.Errorf("mapMFAError(%v) = %+v, want code %q with a hint", tt.err, e, tt.wantCode)
 			}
 		})
 	}
 }
 
-func TestErrorSanitization(t *testing.T) {
+func TestActivationRefusedCarriesTheTypedReason(t *testing.T) {
 	t.Parallel()
 
-	// Test that internal details are never exposed in responses.
-	sensitiveErrors := []error{
-		errors.New("SELECT id, name, email FROM users WHERE id = 1"),
-		errors.New("connection refused: 10.0.0.1:5432"),
-		errors.New("file not found: /etc/passwd"),
-		errors.New("panic: runtime error: invalid memory address"),
+	rejected := &fndlicense.ActivationResult{
+		Message: "This key is for another product.",
+		Reason:  fndlicense.ReasonWrongProduct,
+		Hint:    fndlicense.ReasonWrongProduct.Hint(),
 	}
+	rec := httptest.NewRecorder()
+	writeError(rec, httptest.NewRequest(http.MethodPost, "/api/v1/license/activate", nil), activationRefused(rejected))
 
-	for _, sensitiveErr := range sensitiveErrors {
-		rec := httptest.NewRecorder()
-		WriteInternalError(rec, sensitiveErr)
-
-		body := rec.Body.String()
-
-		// Verify none of the sensitive content appears in response.
-		if containsString(body, sensitiveErr.Error()) {
-			t.Errorf("Response leaked sensitive error: %s", sensitiveErr.Error())
-		}
-
-		// Verify we get a generic message.
-		var resp HTTPErrorResponse
-		err := json.Unmarshal(rec.Body.Bytes(), &resp)
-		if err != nil {
-			t.Fatalf("Failed to unmarshal response: %v", err)
-		}
-
-		if resp.Message != "An internal error occurred" {
-			t.Errorf("Message = %q, want generic message", resp.Message)
-		}
+	body := requireActionable(t, rec, http.StatusBadRequest, apierr.InvalidInput)
+	if body.Message != rejected.Message || body.Hint != rejected.Hint || body.Field != "licenseKey" {
+		t.Errorf("body = %+v, want the licence reason's message and hint on licenseKey", body)
 	}
 }
 
-// containsString checks if a string contains a substring.
-func containsString(s, substr string) bool {
-	return len(s) >= len(substr) && (s == substr || len(substr) == 0 ||
-		(len(s) > 0 && len(substr) > 0 && findSubstring(s, substr)))
+func TestStorageError(t *testing.T) {
+	t.Parallel()
+
+	denied := storageError(&fs.PathError{Op: "open", Path: "/var/lib/stem/update.json", Err: syscall.EACCES}, "The setting")
+	if e, ok := apierr.As(denied); !ok || e.Code != apierr.PermissionDenied ||
+		!strings.Contains(e.Message, "/var/lib/stem/update.json") {
+		t.Errorf("permission failure = %+v, want permission_denied naming the path", e)
+	}
+
+	other := storageError(errors.New("disk exploded"), "The setting")
+	if e, ok := apierr.As(other); !ok || e.Code != apierr.Internal || !strings.Contains(e.Message, "The setting") {
+		t.Errorf("unrecognised failure = %+v, want an internal fault naming what was not saved", e)
+	}
 }
 
-func findSubstring(s, substr string) bool {
-	for i := 0; i <= len(s)-len(substr); i++ {
-		if s[i:i+len(substr)] == substr {
-			return true
-		}
+// A refused reflector configuration names the field at fault and what it
+// accepts, rather than "Invalid configuration values".
+func TestReflectorConfigRefusalNamesTheFieldAndRange(t *testing.T) {
+	t.Parallel()
+	s := &Server{}
+
+	tests := []struct {
+		name      string
+		cfg       ReflectorConfig
+		wantField string
+		wantHint  string
+	}{
+		{"port out of range", ReflectorConfig{PortFilter: 70000}, "portFilter", "1 to 65535"},
+		{"two signature filters", ReflectorConfig{SignatureFilter: []string{"all", "msn"}}, "signatureFilter", "single"},
+		{"unknown signature filter", ReflectorConfig{SignatureFilter: []string{"bogus"}}, "signatureFilter", "rfc2544"},
+		{"malformed OUI", ReflectorConfig{OUIFilter: "00:c0:1g"}, "ouiFilter", "00:C0:17"},
 	}
-	return false
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			cfg := tt.cfg
+			_, _, invalid := s.buildReflectorConfigUpdate(&cfg)
+			if invalid == nil {
+				t.Fatal("configuration accepted")
+			}
+			if invalid.Code != apierr.InvalidInput || invalid.Field != tt.wantField ||
+				!strings.Contains(invalid.Hint, tt.wantHint) {
+				t.Errorf("refusal = %+v, want invalid_input on %s with a hint naming %q", invalid, tt.wantField, tt.wantHint)
+			}
+		})
+	}
 }

@@ -12,7 +12,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/api"
 )
 
-const unknownTestTypeMessage = "Unknown or unsupported test type"
+const unknownTestTypeMessage = "The run cannot be planned: unknown test type: throughput."
 
 // startTestRaw posts a request body verbatim.
 func startTestRaw(t *testing.T, s *api.Server, token, body string) *httptest.ResponseRecorder {

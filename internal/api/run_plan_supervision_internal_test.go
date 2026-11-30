@@ -59,8 +59,8 @@ func TestDataplanePanicFailsTheRunAndLeavesTheDaemonUp(t *testing.T) {
 	if stepStatus != stepFailed {
 		t.Errorf("step status = %q, want %q", stepStatus, stepFailed)
 	}
-	if cause != causeInternalFault {
-		t.Errorf("testError = %q, want %q", cause, causeInternalFault)
+	if cause != failureInternalFault {
+		t.Errorf("testError = %+v, want %+v", cause, failureInternalFault)
 	}
 
 	// One fault, one line: the supervisor's, carrying the run it belongs to.

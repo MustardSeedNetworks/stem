@@ -118,8 +118,8 @@ func TestHandleSettings_PostInvalidInterface(t *testing.T) {
 
 	s.ServeHTTP(w, req)
 
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("Expected status 400 for invalid interface, got %d", w.Code)
+	if w.Code != http.StatusNotFound {
+		t.Errorf("Expected status 404 for invalid interface, got %d", w.Code)
 	}
 }
 

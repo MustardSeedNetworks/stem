@@ -146,8 +146,8 @@ func TestLoginLockoutRefusesCorrectPasswordAndLogsLocked(t *testing.T) {
 	if locked.Code != http.StatusUnauthorized {
 		t.Fatalf("correct password while locked: status = %d, want 401", locked.Code)
 	}
-	if locked.Body.String() != wrong.Body.String() {
-		t.Errorf("locked answer %q differs from wrong-password answer %q", locked.Body.String(), wrong.Body.String())
+	if got, want := sameAnswer(t, locked), sameAnswer(t, wrong); got != want {
+		t.Errorf("locked answer %s differs from wrong-password answer %s", got, want)
 	}
 
 	var sawLocked bool
@@ -242,9 +242,8 @@ func TestLoginAnswersAreIdenticalForLockedUnknownAndWrong(t *testing.T) {
 	locked := login("admin", lockoutTestPassword)
 
 	for name, w := range map[string]*httptest.ResponseRecorder{"unknown": unknown, "locked": locked} {
-		if w.Code != wrong.Code || w.Body.String() != wrong.Body.String() {
-			t.Errorf("%s answer (%d %q) differs from wrong password (%d %q)",
-				name, w.Code, w.Body.String(), wrong.Code, wrong.Body.String())
+		if got, want := sameAnswer(t, w), sameAnswer(t, wrong); got != want {
+			t.Errorf("%s answer %s differs from wrong password %s", name, got, want)
 		}
 	}
 }
@@ -254,9 +253,9 @@ func TestLoginAnswersAreIdenticalForLockedUnknownAndWrong(t *testing.T) {
 // that cap before it looks at the username (foundation pkg/lockout).
 func TestBusyLoginIsTooManyRequests(t *testing.T) {
 	t.Parallel()
-	s := &Server{}
 	w := httptest.NewRecorder()
-	s.writeAuthError(w, fmt.Errorf("check password: %w", lockout.ErrBusy))
+	writeError(w, httptest.NewRequest(http.MethodPost, "/api/v1/auth/login", nil),
+		mapAuthError(fmt.Errorf("check password: %w", lockout.ErrBusy)))
 	if w.Code != http.StatusTooManyRequests || w.Header().Get("Retry-After") == "" {
 		t.Errorf("status %d Retry-After %q, want 429 with Retry-After", w.Code, w.Header().Get("Retry-After"))
 	}
@@ -291,4 +290,17 @@ func TestFailedLoginNeverLogsAnUnknownUsername(t *testing.T) {
 	if !sawAccount {
 		t.Error("a failed login for the real account was not logged with its username")
 	}
+}
+
+// sameAnswer is a login response with its per-request ID blanked: two refusals
+// must be byte-identical apart from that, Retry-After included.
+func sameAnswer(t *testing.T, w *httptest.ResponseRecorder) string {
+	t.Helper()
+	body := decodeFailureBody(t, w)
+	body.RequestID = ""
+	raw, err := json.Marshal(body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return fmt.Sprintf("%d %s retry-after=%q", w.Code, raw, w.Header().Get("Retry-After"))
 }
