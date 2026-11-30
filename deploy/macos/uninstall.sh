@@ -22,6 +22,14 @@ esac
 [[ "$(uname)" == "Darwin" ]] || die "this script is for macOS"
 [[ $EUID -eq 0 ]] || die "run as root: sudo $0"
 
+# Remove the certificate trust while the binary that knows how still exists.
+# Nothing trusted is not an error worth stopping for, but whatever it says is
+# shown.
+if [[ -x "$INSTALL_DIR/stem" ]]; then
+    "$INSTALL_DIR/stem" install-ca --uninstall \
+        || echo "warning: could not remove Stem's certificate from the trust store (shown above); if it was trusted, run: sudo $INSTALL_DIR/stem install-ca --uninstall" >&2
+fi
+
 launchctl bootout system/com.stem 2>/dev/null || true
 launchctl bootout system/com.stem.update 2>/dev/null || true
 pkill -f "$INSTALL_DIR/stem web" 2>/dev/null || true

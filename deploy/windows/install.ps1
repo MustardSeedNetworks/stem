@@ -9,6 +9,10 @@
 # Keep this file ASCII: Windows PowerShell 5.1 reads a BOM-less script as the
 # ANSI code page and mangles anything else.
 
+# -NoTrustCertificate skips the offer to trust Stem's certificate, which is
+# otherwise asked in an interactive session and taken as yes when unattended.
+param([switch]$NoTrustCertificate)
+
 $ErrorActionPreference = "Stop"
 
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -244,6 +248,22 @@ if (-not $Listening) {
     exit 1
 }
 
+# Offered last, once the port is bound: the certificate is written before that.
+# Failing to trust never fails the install.
+$TrustReason = "Lets your browser open Stem without a security warning"
+$Trust = -not $NoTrustCertificate
+if ($Trust -and [Environment]::UserInteractive -and -not [Console]::IsInputRedirected) {
+    $Answer = Read-Host "Trust Stem's certificate? $TrustReason [Y/n]"
+    $Trust = $Answer -notmatch "^\s*n"
+}
+if ($Trust) {
+    Write-Host "  Trusting Stem's certificate ($TrustReason)..."
+    & $InstalledBinary install-ca
+    if ($LASTEXITCODE -ne 0) {
+        Write-Warning "Could not trust Stem's certificate (see above). To try again from an elevated prompt: stem install-ca"
+    }
+}
+
 Write-Host ""
 Write-Host "Installation complete!" -ForegroundColor Green
 Write-Host "  Web UI:  https://localhost:$Port"
@@ -254,3 +274,4 @@ Write-Host "Commands:"
 Write-Host "  stem service status  - Check service status"
 Write-Host "  stem service stop    - Stop service"
 Write-Host "  stem service start   - Start service"
+Write-Host "  stem install-ca      - Trust Stem's certificate ($TrustReason)"
