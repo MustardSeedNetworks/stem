@@ -8,9 +8,9 @@
 
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { CollapsibleSection } from '../../../shared/CollapsibleSection';
-import { TestCheckbox } from '../TestCheckbox';
-import type { TestDefinition, TestSectionProps } from '../types';
+import { Card } from '../../shared/Card';
+import { TestCheckbox } from './TestCheckbox';
+import type { TestDefinition, TestSectionProps } from './types';
 
 /** Test ID to translation key mapping - keys match backend test identifiers */
 const testKeyMap: Map<string, string> = new Map([
@@ -44,7 +44,11 @@ export function MEFSection({ selectedTests, onToggleTest }: TestSectionProps): R
   );
 
   return (
-    <CollapsibleSection title={`${t('tests.mef.title')} (${selectedCount}/3)`}>
+    <Card
+      title={t('tests.mef.title')}
+      headerAction={<span className="figure text-sm text-text-muted">{selectedCount}/3</span>}
+      data-testid="test-picker-mef"
+    >
       <div className="stack-sm">
         {tests.map((test) => (
           <TestCheckbox
@@ -56,7 +60,7 @@ export function MEFSection({ selectedTests, onToggleTest }: TestSectionProps): R
         ))}
       </div>
       {/* Note: MEF uses same config as Y.1564 for service parameters */}
-    </CollapsibleSection>
+    </Card>
   );
 }
 

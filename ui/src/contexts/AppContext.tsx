@@ -36,8 +36,9 @@ export interface AppContextValue {
   trafficGenConfig: TrafficGenConfig;
   setTrafficGenConfig: Dispatch<SetStateAction<TrafficGenConfig>>;
 
-  // Test selection state
+  // Test selection state: one list across every module page.
   selectedTests: string[];
+  toggleTest: (testId: string) => void;
 
   // Test result for History page
   testResult: TestResult | null;
@@ -64,7 +65,8 @@ export interface AppContextValue {
   setPeer: (peer: string) => void;
   peerPort: number;
   setPeerPort: (port: number) => void;
-  onStartTest: () => void;
+  /** Starts these tests: the selection the page's Run owns, never the whole list. */
+  onStartTest: (tests: readonly string[]) => void;
   onStopTest: () => void;
   isStartingTest: boolean;
   stopOutcome: StopOutcome;

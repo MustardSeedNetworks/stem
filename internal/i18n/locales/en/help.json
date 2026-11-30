@@ -556,9 +556,6 @@
       }
     },
     "showPassword": "Show the password to verify what you typed",
-    "hidePassword": "Hide the password characters",
-    "runTest": "Run {{test}} test",
-    "selectAll": "Select every test in {{name}}",
-    "clearAll": "Clear test selections in {{name}}"
+    "hidePassword": "Hide the password characters"
   }
 }

@@ -1,10 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
-import { MEFSection } from '../settings/tests/MEFSection';
+import { MEFSection } from '../tests/MEFSection';
 import { selectedMEFTests } from './storyData';
 
 const meta: Meta<typeof MEFSection> = {
-  title: 'Settings/Tests/MEFSection',
+  title: 'Tests/MEFSection',
   component: MEFSection,
   tags: ['autodocs'],
 };

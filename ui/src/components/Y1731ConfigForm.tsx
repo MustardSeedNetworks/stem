@@ -71,15 +71,12 @@ interface Y1731ConfigFormProps {
   config: Y1731Config;
   setConfig: (config: Y1731Config) => void;
   selectedTests: string[];
-  /** Overrides the root test id: the drawer and the page can both render this form at once. */
-  testId?: string;
 }
 
 export function Y1731ConfigForm({
   config,
   setConfig,
   selectedTests,
-  testId = 'y1731-config-form',
 }: Y1731ConfigFormProps): ReactElement | null {
   const hasY1731Tests = hasGroupTests('y1731', selectedTests);
 
@@ -117,7 +114,7 @@ export function Y1731ConfigForm({
   const hasLoopback = selectedTests.includes('y1731_loopback');
 
   return (
-    <div data-testid={testId}>
+    <div data-testid="y1731-config-form">
       <div className="stack-lg">
         <FormSection title={t('testConfig.y1731.mep.title')}>
           <div className="grid grid-cols-3 gap-default">

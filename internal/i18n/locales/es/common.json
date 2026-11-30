@@ -285,10 +285,8 @@
       "statusLabel": "Estado:"
     }
   },
-  "moduleEmptyState": {
-    "title": "No hay pruebas de {{module}} seleccionadas",
-    "body": "Elija en Configuración las pruebas que debe ejecutar este módulo y su configuración aparecerá aquí.",
-    "openSettings": "Abrir Configuración"
+  "runControls": {
+    "noneSelected": "Marque una prueba arriba para ejecutarla."
   },
   "progress": {
     "elapsed": "Transcurrido: {{time}}",

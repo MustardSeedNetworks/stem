@@ -70,6 +70,7 @@ function NavItemButton({ item, active, collapsed, onNavigate }: NavItemButtonPro
   const button = (
     <button
       type="button"
+      data-testid={`nav${item.path.replaceAll('/', '-')}`}
       onClick={() => onNavigate(item.path)}
       onMouseEnter={() => prefetchRoute(item.path)}
       aria-current={active ? 'page' : undefined}

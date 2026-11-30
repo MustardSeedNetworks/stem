@@ -1,32 +1,24 @@
-import { useTranslation } from 'react-i18next';
-import { ModuleEmptyState } from '../components/ModuleEmptyState';
 import { ModuleGate } from '../components/ModuleGate';
 import { RoleGuard } from '../components/RoleGuard';
-import { Y1564ConfigForm } from '../components/Y1564ConfigForm';
+import { MEFSection, Y1564Section } from '../components/tests';
 import { useAppContext } from '../contexts/AppContext';
-import { hasAnyGroupTests, type TestGroup } from '../lib/testGroups';
-import { Card } from '../shared/Card';
 
-const groups: TestGroup[] = ['y1564'];
-
+// MEF runs on the Y.1564 service parameters, so its picker sits under the
+// Y.1564 form rather than carrying a form of its own.
 export function ServiceTestPage() {
-  const { t } = useTranslation('settings');
-  const { y1564Config, setY1564Config, selectedTests } = useAppContext();
-  const configured = hasAnyGroupTests(groups, selectedTests);
+  const { y1564Config, setY1564Config, selectedTests, toggleTest } = useAppContext();
   return (
     <RoleGuard requires="test_master" moduleName="ServiceTest">
-      <ModuleGate path="/tests/servicetest" preview={configured}>
-        {configured ? (
-          <Card title={t('testConfig.y1564.title')}>
-            <Y1564ConfigForm
-              config={y1564Config}
-              setConfig={setY1564Config}
-              selectedTests={selectedTests}
-            />
-          </Card>
-        ) : (
-          <ModuleEmptyState moduleName="ServiceTest" />
-        )}
+      <ModuleGate path="/tests/servicetest">
+        <div className="stack-lg">
+          <Y1564Section
+            selectedTests={selectedTests}
+            onToggleTest={toggleTest}
+            config={y1564Config}
+            onConfigChange={setY1564Config}
+          />
+          <MEFSection selectedTests={selectedTests} onToggleTest={toggleTest} />
+        </div>
       </ModuleGate>
     </RoleGuard>
   );

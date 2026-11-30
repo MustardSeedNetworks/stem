@@ -1,25 +1,21 @@
 import { expect, test } from '@playwright/test';
 import { skipSetupWizard } from './helpers/auth';
-import { rail } from './helpers/rail';
+import { PRO_FEATURES, stubLicence } from './helpers/license';
 import { useRole } from './helpers/role';
-import { expandTestSection, openSettingsTab, testCheckbox } from './helpers/settings';
+import { testCheckbox } from './helpers/settings';
 
 /**
- * RFC 2544 sub-test selection, through the settings drawer.
+ * RFC 2544 sub-test selection, on the Benchmark page that runs them.
  *
  * #637 covered the run journey — role, interface, start, assert the request
  * body — but stopped before the operator's actual first step: choosing which
  * sub-tests to run. `RFC2544ConfigForm` returns null unless a `rfc2544_*` test
  * is selected, so that choice controls whether the form exists at all.
  *
- * It was left out because the drawer opens on the `standard` view, where each
- * standard's tests sit inside a `CollapsibleSection` that starts collapsed,
- * and the section's disclosure control had no test id — the only way in was to
- * match its header by accessible name, which is the substring trap #663 is
- * about. The control now carries `${testId}-toggle`, so the section can be
- * driven directly.
- *
  * The default selection is the four `rfc2544_*` entries in `test-store.ts`.
+ * The licence read is stubbed Professional so the picker is live rather than
+ * the Free preview; the run request is intercepted, so the daemon's licence
+ * never decides anything here.
  */
 
 const START_ENDPOINT = '**/api/v1/test/start';
@@ -72,17 +68,11 @@ test.describe('RFC 2544 sub-test selection', () => {
         body: JSON.stringify([STUB_INTERFACE]),
       });
     });
+    await stubLicence(page, PRO_FEATURES);
     await useRole(page, 'test_master');
     await page.goto('/tests/benchmark');
     await expect(page.getByTestId('rfc2544-config-form')).toBeVisible({ timeout: 10000 });
-
-    await rail(page, 'rail-settings').click();
-    await expect(page.getByTestId('settings-drawer')).toBeVisible();
-    await openSettingsTab(page, 'Tests');
-    await expandTestSection(page, /RFC 2544/);
-    // The section's own checkboxes are the proof it expanded — asserting on
-    // the toggle's aria-expanded would pass on an empty section.
-    await expect(testCheckbox(page, 'rfc2544_throughput')).toBeVisible();
+    await expect(testCheckbox(page, 'rfc2544_throughput')).toBeChecked();
   });
 
   test('unchecking every rfc2544 test removes the config form, and re-checking one brings it back', async ({
@@ -120,10 +110,6 @@ test.describe('RFC 2544 sub-test selection', () => {
       });
     });
 
-    await page.getByTestId('settings-drawer-close').focus();
-    await page.keyboard.press('Escape');
-    await expect(page.getByTestId('settings-drawer')).toBeHidden();
-
     const iface = page.getByTestId('interface-select');
     await expect(iface.locator(`option[value="${STUB_INTERFACE.name}"]`)).toHaveCount(1);
     await iface.selectOption(STUB_INTERFACE.name);
@@ -146,10 +132,7 @@ test.describe('RFC 2544 sub-test selection', () => {
     expect(body.interface).toBe(STUB_INTERFACE.name);
     expect(body.peer).toBe('192.0.2.20');
     expect(body.peerPort).toBe(3842);
-    const rfc2544 = (body.tests ?? [])
-      .map((step) => step.testType)
-      .filter((id) => id.startsWith('rfc2544'));
-    expect(rfc2544).toEqual(['rfc2544_latency']);
+    expect((body.tests ?? []).map((step) => step.testType)).toEqual(['rfc2544_latency']);
     expect(body.tests?.[0]?.config).toBeTruthy();
   });
 });

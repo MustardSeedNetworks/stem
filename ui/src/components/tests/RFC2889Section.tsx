@@ -1,37 +1,39 @@
 /**
- * Y1564Section Component
+ * RFC2889Section Component
  *
- * ITU-T Y.1564 / EtherSAM service activation testing.
- * Includes: Configuration Test, Performance Test, Full Test.
+ * RFC 2889 LAN switch benchmarking tests.
+ * Includes: Forwarding Rate, Address Caching, Learning, Broadcast, Congestion Control.
  */
 
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { CollapsibleSection } from '../../../shared/CollapsibleSection';
-import { type Y1564Config, Y1564ConfigForm } from '../../Y1564ConfigForm';
-import { TestCheckbox } from '../TestCheckbox';
-import type { TestDefinition, TestSectionProps } from '../types';
+import { Card } from '../../shared/Card';
+import { type RFC2889Config, RFC2889ConfigForm } from '../RFC2889ConfigForm';
+import { TestCheckbox } from './TestCheckbox';
+import type { TestDefinition, TestSectionProps } from './types';
 
-interface Y1564SectionProps extends TestSectionProps {
-  config: Y1564Config;
-  onConfigChange: (config: Y1564Config) => void;
+interface RFC2889SectionProps extends TestSectionProps {
+  config: RFC2889Config;
+  onConfigChange: (config: RFC2889Config) => void;
 }
 
 /** Test ID to translation key mapping - keys match backend test identifiers */
 const testKeyMap: Map<string, string> = new Map([
-  ['y1564_config', 'config'],
-  ['y1564_perf', 'performance'],
-  ['y1564', 'full'],
+  ['rfc2889_forwarding', 'forwarding'],
+  ['rfc2889_caching', 'caching'],
+  ['rfc2889_learning', 'learning'],
+  ['rfc2889_broadcast', 'broadcast'],
+  ['rfc2889_congestion', 'congestion'],
 ]);
 
 const testIds: string[] = [...testKeyMap.keys()];
 
-export function Y1564Section({
+export function RFC2889Section({
   selectedTests,
   onToggleTest,
   config,
   onConfigChange,
-}: Y1564SectionProps): React.JSX.Element {
+}: RFC2889SectionProps): React.JSX.Element {
   const { t } = useTranslation('settings');
 
   const tests: TestDefinition[] = useMemo(
@@ -40,23 +42,27 @@ export function Y1564Section({
         const key = testKeyMap.get(id);
         return {
           id,
-          name: t(`tests.y1564.${key}.name` as never),
-          desc: t(`tests.y1564.${key}.desc` as never),
-          tooltip: t(`tests.y1564.${key}.tooltip` as never),
+          name: t(`tests.rfc2889.${key}.name` as never),
+          desc: t(`tests.rfc2889.${key}.desc` as never),
+          tooltip: t(`tests.rfc2889.${key}.tooltip` as never),
         };
       }),
     [t],
   );
 
   const selectedCount = useMemo(
-    () => selectedTests.filter((test) => test.startsWith('y1564')).length,
+    () => selectedTests.filter((test) => test.startsWith('rfc2889')).length,
     [selectedTests],
   );
 
   const hasSelectedTests = selectedCount > 0;
 
   return (
-    <CollapsibleSection title={`${t('tests.y1564.title')} (${selectedCount}/3)`}>
+    <Card
+      title={t('tests.rfc2889.title')}
+      headerAction={<span className="figure text-sm text-text-muted">{selectedCount}/5</span>}
+      data-testid="test-picker-rfc2889"
+    >
       <div className="stack-lg">
         {/* Test Selection */}
         <div className="stack-sm">
@@ -73,8 +79,7 @@ export function Y1564Section({
         {/* Configuration Form */}
         {hasSelectedTests && (
           <div className="border-t border-surface-border pt-section">
-            <Y1564ConfigForm
-              testId="y1564-config-form-drawer"
+            <RFC2889ConfigForm
               config={config}
               setConfig={onConfigChange}
               selectedTests={selectedTests}
@@ -82,8 +87,8 @@ export function Y1564Section({
           </div>
         )}
       </div>
-    </CollapsibleSection>
+    </Card>
   );
 }
 
-export default Y1564Section;
+export default RFC2889Section;

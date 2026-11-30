@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test';
 import { skipSetupWizard } from './helpers/auth';
-import { rail } from './helpers/rail';
+import { PRO_FEATURES, stubLicence } from './helpers/license';
 import { useRole } from './helpers/role';
-import { expandTestSection, openSettingsTab, testCheckbox } from './helpers/settings';
+import { testCheckbox } from './helpers/settings';
 
 /**
  * MEF Full Test reaches the daemon as a test it knows (#1708).
@@ -16,7 +16,8 @@ import { expandTestSection, openSettingsTab, testCheckbox } from './helpers/sett
  * The E2E daemon is deliberately unlicensed and MEF is Pro, so a known test
  * type is refused by the licence gate (402, naming `mef`). An unknown one is
  * refused earlier, as a 400. The licence refusal is the proof the daemon
- * recognised the test.
+ * recognised the test. The licence *read* is stubbed Professional so the page's
+ * picker is live; the daemon's own answer is still the unlicensed one.
  */
 
 const START_ENDPOINT = '**/api/v1/test/start';
@@ -39,13 +40,6 @@ const STUB_INTERFACE = {
   usable: true,
 };
 
-const DEFAULT_SELECTION = [
-  'rfc2544_throughput',
-  'rfc2544_latency',
-  'rfc2544_frame_loss',
-  'rfc2544_back_to_back',
-] as const;
-
 test('MEF Full Test starts a run the daemon recognises', async ({ page }) => {
   await skipSetupWizard(page);
   await page.route(INTERFACES_ENDPOINT, async (route) => {
@@ -55,26 +49,14 @@ test('MEF Full Test starts a run the daemon recognises', async ({ page }) => {
       body: JSON.stringify([STUB_INTERFACE]),
     });
   });
+  await stubLicence(page, PRO_FEATURES);
   await useRole(page, 'test_master');
   await page.goto('/tests/servicetest');
   await expect(page.getByTestId('page-header-title')).toBeVisible({ timeout: 10000 });
 
-  await rail(page, 'rail-settings').click();
-  await expect(page.getByTestId('settings-drawer')).toBeVisible();
-
-  await openSettingsTab(page, 'Tests');
-
-  // Only MEF Full Test, so the daemon's answer is about it alone.
-  await expandTestSection(page, /RFC 2544/);
-  for (const id of DEFAULT_SELECTION) {
-    await testCheckbox(page, id).uncheck();
-  }
-  await expandTestSection(page, /MEF/);
+  // The RFC 2544 defaults stay ticked on the Benchmark page; this page's Run
+  // starts only what is ticked here.
   await testCheckbox(page, 'mef').check();
-
-  await page.getByTestId('settings-drawer-close').focus();
-  await page.keyboard.press('Escape');
-  await expect(page.getByTestId('settings-drawer')).toBeHidden();
 
   const iface = page.getByTestId('interface-select');
   await expect(iface.locator(`option[value="${STUB_INTERFACE.name}"]`)).toHaveCount(1);

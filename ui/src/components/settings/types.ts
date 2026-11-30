@@ -23,24 +23,6 @@ export type OperatingMode = 'reflector' | 'test_master';
 export type ReflectorProfile = 'netally' | 'msn' | 'all' | 'custom';
 
 /**
- * Test definition for rendering test checkboxes.
- */
-export interface TestDefinition {
-  id: string;
-  name: string;
-  desc: string;
-  tooltip: string;
-}
-
-/**
- * Common props for test section components.
- */
-export interface TestSectionProps {
-  selectedTests: string[];
-  onToggleTest: (testId: string) => void;
-}
-
-/**
  * Shared settings section props.
  */
 export interface SettingsSectionProps {

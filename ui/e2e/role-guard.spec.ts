@@ -12,16 +12,12 @@ import { useRole } from './helpers/role';
  * banner appears and `rfc2544-config-form` does not.
  *
  * The attribution was wrong. RoleGuard does render its children; the child
- * removes itself. `useTestExecution` carries an effect on `mode`
- * (`useTestExecution.ts:383`) that replaces the whole selection with
- * `['reflect']` in reflector mode, and `RFC2544ConfigForm` returns null unless
- * something `rfc2544*` is selected. Measured in-page with the branch
- * instrumented: reflector renders RoleGuard's children, and the child returns
- * null with `selectedTests === ["reflect"]`.
- *
- * So both the behaviour and the documented intent were right, and the issue
- * asked for this to be settled before a test locked in either answer. These
- * assert the answer that is true.
+ * removed itself, because an effect in `useTestExecution` replaced the whole
+ * selection with `['reflect']` in reflector mode and `RFC2544ConfigForm`
+ * returns null unless something `rfc2544*` is selected. That effect is gone
+ * (stem#2177): every run now names its own tests, so the selection no longer
+ * needs to change with the role and survives a role switch. The children
+ * therefore render visibly under the banner, which is what these assert.
  */
 
 test.describe('RoleGuard mismatch branch', () => {
@@ -36,22 +32,18 @@ test.describe('RoleGuard mismatch branch', () => {
     await expect(page.getByTestId('role-guard-banner')).toBeVisible();
 
     // The guarded subtree is present: the banner's switch action is a sibling
-    // of the children, so its presence alone proves nothing. What proves the
-    // children rendered is that the page is not empty beneath the banner —
-    // BenchmarkPage's only child is the config form, which self-nulls, so
-    // assert on the page structure rather than on that one component.
-    await expect(page.getByTestId('page-header-title')).toHaveText('Benchmark');
+    // of the children, so its presence alone proves nothing. The page's picker
+    // and the form for its default selection are the children.
+    await expect(page.getByTestId('test-picker-rfc2544')).toBeVisible();
+    await expect(page.getByTestId('rfc2544-config-form')).toBeVisible();
   });
 
-  test('offers the switch action, and taking it reveals the config form', async ({ page }) => {
+  test('offers the switch action, and taking it clears the banner', async ({ page }) => {
     await useRole(page, 'reflector');
     await page.goto('/tests/benchmark');
 
     await expect(page.getByTestId('role-guard-banner')).toBeVisible();
-    await expect(page.getByTestId('rfc2544-config-form')).toHaveCount(0);
 
-    // Switching role is what restores the selection, and with it the form.
-    // This is the behaviour #638 could not explain, asserted end to end.
     await page.getByTestId('role-guard-banner').getByRole('button').click();
     await page.getByTestId('confirm-dialog').getByRole('button', { name: 'Switch role' }).click();
 

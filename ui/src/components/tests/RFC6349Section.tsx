@@ -1,39 +1,36 @@
 /**
- * RFC2889Section Component
+ * RFC6349Section Component
  *
- * RFC 2889 LAN switch benchmarking tests.
- * Includes: Forwarding Rate, Address Caching, Learning, Broadcast, Congestion Control.
+ * RFC 6349 TCP throughput methodology tests.
+ * Includes: TCP Throughput (BDP analysis), Path Analysis.
  */
 
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { CollapsibleSection } from '../../../shared/CollapsibleSection';
-import { type RFC2889Config, RFC2889ConfigForm } from '../../RFC2889ConfigForm';
-import { TestCheckbox } from '../TestCheckbox';
-import type { TestDefinition, TestSectionProps } from '../types';
+import { Card } from '../../shared/Card';
+import { type RFC6349Config, RFC6349ConfigForm } from '../RFC6349ConfigForm';
+import { TestCheckbox } from './TestCheckbox';
+import type { TestDefinition, TestSectionProps } from './types';
 
-interface RFC2889SectionProps extends TestSectionProps {
-  config: RFC2889Config;
-  onConfigChange: (config: RFC2889Config) => void;
+interface RFC6349SectionProps extends TestSectionProps {
+  config: RFC6349Config;
+  onConfigChange: (config: RFC6349Config) => void;
 }
 
 /** Test ID to translation key mapping - keys match backend test identifiers */
 const testKeyMap: Map<string, string> = new Map([
-  ['rfc2889_forwarding', 'forwarding'],
-  ['rfc2889_caching', 'caching'],
-  ['rfc2889_learning', 'learning'],
-  ['rfc2889_broadcast', 'broadcast'],
-  ['rfc2889_congestion', 'congestion'],
+  ['rfc6349_throughput', 'capacity'],
+  ['rfc6349_path', 'path'],
 ]);
 
 const testIds: string[] = [...testKeyMap.keys()];
 
-export function RFC2889Section({
+export function RFC6349Section({
   selectedTests,
   onToggleTest,
   config,
   onConfigChange,
-}: RFC2889SectionProps): React.JSX.Element {
+}: RFC6349SectionProps): React.JSX.Element {
   const { t } = useTranslation('settings');
 
   const tests: TestDefinition[] = useMemo(
@@ -42,23 +39,27 @@ export function RFC2889Section({
         const key = testKeyMap.get(id);
         return {
           id,
-          name: t(`tests.rfc2889.${key}.name` as never),
-          desc: t(`tests.rfc2889.${key}.desc` as never),
-          tooltip: t(`tests.rfc2889.${key}.tooltip` as never),
+          name: t(`tests.rfc6349.${key}.name` as never),
+          desc: t(`tests.rfc6349.${key}.desc` as never),
+          tooltip: t(`tests.rfc6349.${key}.tooltip` as never),
         };
       }),
     [t],
   );
 
   const selectedCount = useMemo(
-    () => selectedTests.filter((test) => test.startsWith('rfc2889')).length,
+    () => selectedTests.filter((test) => test.startsWith('rfc6349')).length,
     [selectedTests],
   );
 
   const hasSelectedTests = selectedCount > 0;
 
   return (
-    <CollapsibleSection title={`${t('tests.rfc2889.title')} (${selectedCount}/5)`}>
+    <Card
+      title={t('tests.rfc6349.title')}
+      headerAction={<span className="figure text-sm text-text-muted">{selectedCount}/2</span>}
+      data-testid="test-picker-rfc6349"
+    >
       <div className="stack-lg">
         {/* Test Selection */}
         <div className="stack-sm">
@@ -75,8 +76,7 @@ export function RFC2889Section({
         {/* Configuration Form */}
         {hasSelectedTests && (
           <div className="border-t border-surface-border pt-section">
-            <RFC2889ConfigForm
-              testId="rfc2889-config-form-drawer"
+            <RFC6349ConfigForm
               config={config}
               setConfig={onConfigChange}
               selectedTests={selectedTests}
@@ -84,8 +84,8 @@ export function RFC2889Section({
           </div>
         )}
       </div>
-    </CollapsibleSection>
+    </Card>
   );
 }
 
-export default RFC2889Section;
+export default RFC6349Section;

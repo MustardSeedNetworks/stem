@@ -1,11 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { defaultRFC2889Config, type RFC2889Config } from '../RFC2889ConfigForm';
-import { RFC2889Section } from '../settings/tests/RFC2889Section';
+import { RFC2889Section } from '../tests/RFC2889Section';
 import { selectedRFC2889Tests } from './storyData';
 
 const meta: Meta<typeof RFC2889Section> = {
-  title: 'Settings/Tests/RFC2889Section',
+  title: 'Tests/RFC2889Section',
   component: RFC2889Section,
   tags: ['autodocs'],
 };

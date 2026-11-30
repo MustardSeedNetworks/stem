@@ -99,9 +99,6 @@
     "untagged": "Solo Sin Etiqueta",
     "untaggedDesc": "Solo reflejar trafico sin etiqueta"
   },
-  "viewBy": "Ver por",
-  "viewStandard": "Estandar",
-  "viewModule": "Modulo",
   "tests": {
     "rfc2544": {
       "title": "Pruebas RFC 2544",
@@ -324,11 +321,9 @@
         "backToBack": "Back-to-Back",
         "systemRecovery": "Recuperación del sistema",
         "reset": "Reinicio"
-      },
-      "title": "Configuración RFC 2544"
+      }
     },
     "y1564": {
-      "title": "Configuración Y.1564 / MEF",
       "bandwidth": {
         "title": "Parámetros de ancho de banda",
         "cir": "CIR (Mbps)",
@@ -357,7 +352,6 @@
       }
     },
     "trafficgen": {
-      "title": "Configuración del generador de tráfico",
       "traffic": {
         "title": "Parámetros de tráfico",
         "frameSize": "Tamaño de trama",
@@ -378,7 +372,6 @@
       }
     },
     "y1731": {
-      "title": "Configuración OAM Y.1731",
       "mep": {
         "title": "Configuración de MEP/MEG",
         "mepId": "MEP ID",
@@ -444,7 +437,6 @@
       }
     },
     "rfc6349": {
-      "title": "Configuración RFC 6349",
       "network": {
         "title": "Parámetros de red",
         "targetRate": "Tasa objetivo (Mbps)",
@@ -522,14 +514,12 @@
         "scheduling": "Planificación: ciclo {{cycle}} | TC {{trafficClass}}",
         "schedulingPreemption": "Planificación: ciclo {{cycle}} | TC {{trafficClass}} | preempción activada",
         "duration": "Duración: {{duration}} s + {{warmup}} s de calentamiento"
-      },
-      "title": "Configuración TSN"
+      }
     }
   },
   "tabs": {
     "label": "Secciones de configuración",
     "general": "General",
-    "license": "Licencia",
-    "tests": "Pruebas"
+    "license": "Licencia"
   }
 }

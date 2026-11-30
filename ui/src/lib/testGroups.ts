@@ -3,8 +3,8 @@
  *
  * Each ConfigForm used to carry its own prefix test inline, so a page had no
  * way to ask "is anything of mine selected?" without repeating the form's
- * private rule. The pages need that answer to decide between the form and an
- * empty state (#1257), so the rule lives here once and the forms read it too.
+ * private rule. The rule lives here once: the forms read it, and a module
+ * page's Run reads it to start only the tests that page owns.
  */
 
 export type TestGroup =
@@ -35,4 +35,16 @@ export function hasAnyGroupTests(
   selectedTests: readonly string[],
 ): boolean {
   return groups.some((group) => hasGroupTests(group, selectedTests));
+}
+
+/**
+ * The selected tests a module page runs: the ones in its own groups, in
+ * selection order. The selection is one list across every page, so Run on one
+ * page must not also start what is ticked on another.
+ */
+export function testsInGroups(
+  groups: readonly TestGroup[],
+  selectedTests: readonly string[],
+): string[] {
+  return selectedTests.filter((id) => groups.some((group) => belongsTo[group](id)));
 }

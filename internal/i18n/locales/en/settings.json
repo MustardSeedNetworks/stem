@@ -99,9 +99,6 @@
     "untagged": "Untagged Only",
     "untaggedDesc": "Only reflect untagged traffic"
   },
-  "viewBy": "View by",
-  "viewStandard": "Standard",
-  "viewModule": "Module",
   "tests": {
     "rfc2544": {
       "title": "RFC 2544 Tests",
@@ -324,11 +321,9 @@
         "backToBack": "Back-to-Back",
         "systemRecovery": "System Recovery",
         "reset": "Reset"
-      },
-      "title": "RFC 2544 Configuration"
+      }
     },
     "y1564": {
-      "title": "Y.1564 / MEF Configuration",
       "bandwidth": {
         "title": "Bandwidth Parameters",
         "cir": "CIR (Mbps)",
@@ -357,7 +352,6 @@
       }
     },
     "trafficgen": {
-      "title": "Traffic Generator Configuration",
       "traffic": {
         "title": "Traffic Parameters",
         "frameSize": "Frame Size",
@@ -378,7 +372,6 @@
       }
     },
     "y1731": {
-      "title": "Y.1731 OAM Configuration",
       "mep": {
         "title": "MEP/MEG Configuration",
         "mepId": "MEP ID",
@@ -444,7 +437,6 @@
       }
     },
     "rfc6349": {
-      "title": "RFC 6349 Configuration",
       "network": {
         "title": "Network Parameters",
         "targetRate": "Target Rate (Mbps)",
@@ -522,14 +514,12 @@
         "scheduling": "Scheduling: Cycle {{cycle}} | TC {{trafficClass}}",
         "schedulingPreemption": "Scheduling: Cycle {{cycle}} | TC {{trafficClass}} | Preemption enabled",
         "duration": "Duration: {{duration}}s + {{warmup}}s warmup"
-      },
-      "title": "TSN Configuration"
+      }
     }
   },
   "tabs": {
     "label": "Settings sections",
     "general": "General",
-    "license": "License",
-    "tests": "Tests"
+    "license": "License"
   }
 }

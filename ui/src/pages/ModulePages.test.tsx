@@ -1,12 +1,7 @@
 /**
- * Every module page must say something useful on a first visit.
- *
- * `selectedTests` defaults to the four RFC 2544 ids, so ServiceTest,
- * TrafficGen, Measure and Certify open with every ConfigForm returning null
- * and the operator facing a title and nothing else (#1257). These assert the
- * page body, not the header AppShell renders for it: with no test of that
- * module selected the page must offer an empty state that opens Settings, and
- * with one selected it must render the form instead.
+ * Each module page is where its tests are picked and configured: the picker
+ * and, once a test is ticked, its form. There is no other place to do it, so a
+ * page that rendered only a title would leave the module unusable.
  */
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -21,7 +16,6 @@ import { defaultY1731Config } from '../components/Y1731ConfigForm';
 import type { AppContextValue } from '../contexts/AppContext';
 import { LicenseProvider } from '../contexts/LicenseContext';
 import type { RoleContextValue } from '../contexts/RoleContext';
-import { useShellStore } from '../stores/shell-store';
 import { BenchmarkPage } from './BenchmarkPage';
 import { CertifyPage } from './CertifyPage';
 import { MeasurePage } from './MeasurePage';
@@ -38,11 +32,8 @@ vi.mock('../contexts/AppContext', async (importOriginal) => ({
   useAppContext: () => appContext.current,
 }));
 
-// The pages gate their form on the licence now, so they need the provider.
-// Its fetch never settles here, which is the "status unknown" branch: the
-// module renders exactly as it did before the gate, so these keep asserting
-// the empty state and the form rather than the pitch. A settling fetch would
-// also update the provider after the assertions, outside act().
+// The licence fetch never settles: the "status unknown" branch renders the
+// module as-is, which is what these assert.
 vi.mock('../stores/auth-store', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../stores/auth-store')>()),
   authFetch: () => new Promise<Response>(() => undefined),
@@ -53,7 +44,7 @@ vi.mock('../contexts/RoleContext', async (importOriginal) => ({
   useRole: () => roleContext.current,
 }));
 
-function setContext(selectedTests: string[]): void {
+function setContext(selectedTests: string[], toggleTest = vi.fn()): void {
   appContext.current = {
     rfc2544Config: defaultRFC2544Config,
     setRFC2544Config: () => {},
@@ -70,11 +61,9 @@ function setContext(selectedTests: string[]): void {
     trafficGenConfig: defaultTrafficGenConfig,
     setTrafficGenConfig: () => {},
     selectedTests,
+    toggleTest,
   } as unknown as AppContextValue;
-  roleContext.current = {
-    role: 'test_master',
-    setRole: () => {},
-  } as unknown as RoleContextValue;
+  roleContext.current = { role: 'test_master', setRole: () => {} } as unknown as RoleContextValue;
 }
 
 function renderPage(Page: () => React.ReactElement): void {
@@ -85,36 +74,68 @@ function renderPage(Page: () => React.ReactElement): void {
   );
 }
 
-afterEach(() => {
-  cleanup();
-  useShellStore.getState().setSettingsOpen(false);
-});
+afterEach(cleanup);
 
 const pages = [
-  { name: 'Benchmark', Page: BenchmarkPage, selected: 'rfc2544_throughput' },
-  { name: 'ServiceTest', Page: ServiceTestPage, selected: 'y1564' },
-  { name: 'TrafficGen', Page: TrafficGenPage, selected: 'custom_stream' },
-  { name: 'Measure', Page: MeasurePage, selected: 'y1731_delay' },
-  { name: 'Certify', Page: CertifyPage, selected: 'rfc2889_forwarding' },
+  {
+    name: 'Benchmark',
+    Page: BenchmarkPage,
+    pickers: ['rfc2544'],
+    selected: 'rfc2544_throughput',
+    form: 'rfc2544-config-form',
+  },
+  {
+    name: 'ServiceTest',
+    Page: ServiceTestPage,
+    pickers: ['y1564', 'mef'],
+    selected: 'y1564_config',
+    form: 'y1564-config-form',
+  },
+  {
+    name: 'TrafficGen',
+    Page: TrafficGenPage,
+    pickers: ['trafficgen'],
+    selected: 'custom_stream',
+    form: 'trafficgen-config-form',
+  },
+  {
+    name: 'Measure',
+    Page: MeasurePage,
+    pickers: ['y1731'],
+    selected: 'y1731_delay',
+    form: 'y1731-config-form',
+  },
+  {
+    name: 'Certify',
+    Page: CertifyPage,
+    pickers: ['rfc2889', 'rfc6349', 'tsn'],
+    selected: 'rfc2889_forwarding',
+    form: 'rfc2889-config-form',
+  },
 ] as const;
 
-describe.each(pages)('$name page with nothing of its own selected', ({ Page, selected }) => {
-  it('renders an empty state instead of an empty body', () => {
+describe.each(pages)('$name page', ({ Page, pickers, selected, form }) => {
+  it('offers its own test pickers with nothing of its own selected', () => {
     setContext(['reflect']);
     renderPage(Page);
-    expect(screen.getByTestId('module-empty-state')).toBeInTheDocument();
+    for (const picker of pickers) {
+      expect(screen.getByTestId(`test-picker-${picker}`)).toBeInTheDocument();
+    }
+    expect(screen.queryByTestId(form)).toBeNull();
   });
 
-  it('offers an action that opens Settings', async () => {
-    setContext(['reflect']);
-    renderPage(Page);
-    await userEvent.click(screen.getByTestId('module-empty-state-open-settings'));
-    expect(useShellStore.getState().settingsOpen).toBe(true);
-  });
-
-  it('renders the form, and no empty state, once one of its tests is selected', () => {
+  it('shows the form once one of its tests is selected', () => {
     setContext([selected]);
     renderPage(Page);
-    expect(screen.queryByTestId('module-empty-state')).toBeNull();
+    expect(screen.getByTestId(form)).toBeInTheDocument();
+  });
+
+  it('ticks a test through the shared selection', async () => {
+    const toggleTest = vi.fn();
+    setContext([], toggleTest);
+    renderPage(Page);
+    const picker = screen.getByTestId(`test-picker-${pickers[0]}`);
+    await userEvent.click(picker.querySelector('input[type="checkbox"]') as HTMLInputElement);
+    expect(toggleTest).toHaveBeenCalledTimes(1);
   });
 });

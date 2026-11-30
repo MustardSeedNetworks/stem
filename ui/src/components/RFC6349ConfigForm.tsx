@@ -71,15 +71,12 @@ interface RFC6349ConfigFormProps {
   config: RFC6349Config;
   setConfig: (config: RFC6349Config) => void;
   selectedTests: string[];
-  /** Overrides the root test id: the drawer and the page can both render this form at once. */
-  testId?: string;
 }
 
 export function RFC6349ConfigForm({
   config,
   setConfig,
   selectedTests,
-  testId = 'rfc6349-config-form',
 }: RFC6349ConfigFormProps): ReactElement | null {
   const hasRFC6349Tests = hasGroupTests('rfc6349', selectedTests);
 
@@ -125,7 +122,7 @@ export function RFC6349ConfigForm({
     : undefined;
 
   return (
-    <div data-testid={testId}>
+    <div data-testid="rfc6349-config-form">
       <div className="stack-lg">
         <FormSection title={t('testConfig.rfc6349.network.title')}>
           <div className="grid grid-cols-3 gap-default">

@@ -359,15 +359,12 @@ interface TSNConfigFormProps {
   config: TSNConfig;
   setConfig: (config: TSNConfig) => void;
   selectedTests: string[];
-  /** Overrides the root test id: the drawer and the page can both render this form at once. */
-  testId?: string;
 }
 
 export function TSNConfigForm({
   config,
   setConfig,
   selectedTests,
-  testId = 'tsn-config-form',
 }: TSNConfigFormProps): ReactElement | null {
   const hasTSNTests = hasGroupTests('tsn', selectedTests);
 
@@ -396,7 +393,7 @@ export function TSNConfigForm({
     : undefined;
 
   return (
-    <div data-testid={testId}>
+    <div data-testid="tsn-config-form">
       <FormProvider {...form}>
         <div className="stack-lg">
           <TestParametersSection />

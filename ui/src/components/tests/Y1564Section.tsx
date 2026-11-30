@@ -1,36 +1,37 @@
 /**
- * RFC6349Section Component
+ * Y1564Section Component
  *
- * RFC 6349 TCP throughput methodology tests.
- * Includes: TCP Throughput (BDP analysis), Path Analysis.
+ * ITU-T Y.1564 / EtherSAM service activation testing.
+ * Includes: Configuration Test, Performance Test, Full Test.
  */
 
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { CollapsibleSection } from '../../../shared/CollapsibleSection';
-import { type RFC6349Config, RFC6349ConfigForm } from '../../RFC6349ConfigForm';
-import { TestCheckbox } from '../TestCheckbox';
-import type { TestDefinition, TestSectionProps } from '../types';
+import { Card } from '../../shared/Card';
+import { type Y1564Config, Y1564ConfigForm } from '../Y1564ConfigForm';
+import { TestCheckbox } from './TestCheckbox';
+import type { TestDefinition, TestSectionProps } from './types';
 
-interface RFC6349SectionProps extends TestSectionProps {
-  config: RFC6349Config;
-  onConfigChange: (config: RFC6349Config) => void;
+interface Y1564SectionProps extends TestSectionProps {
+  config: Y1564Config;
+  onConfigChange: (config: Y1564Config) => void;
 }
 
 /** Test ID to translation key mapping - keys match backend test identifiers */
 const testKeyMap: Map<string, string> = new Map([
-  ['rfc6349_throughput', 'capacity'],
-  ['rfc6349_path', 'path'],
+  ['y1564_config', 'config'],
+  ['y1564_perf', 'performance'],
+  ['y1564', 'full'],
 ]);
 
 const testIds: string[] = [...testKeyMap.keys()];
 
-export function RFC6349Section({
+export function Y1564Section({
   selectedTests,
   onToggleTest,
   config,
   onConfigChange,
-}: RFC6349SectionProps): React.JSX.Element {
+}: Y1564SectionProps): React.JSX.Element {
   const { t } = useTranslation('settings');
 
   const tests: TestDefinition[] = useMemo(
@@ -39,23 +40,27 @@ export function RFC6349Section({
         const key = testKeyMap.get(id);
         return {
           id,
-          name: t(`tests.rfc6349.${key}.name` as never),
-          desc: t(`tests.rfc6349.${key}.desc` as never),
-          tooltip: t(`tests.rfc6349.${key}.tooltip` as never),
+          name: t(`tests.y1564.${key}.name` as never),
+          desc: t(`tests.y1564.${key}.desc` as never),
+          tooltip: t(`tests.y1564.${key}.tooltip` as never),
         };
       }),
     [t],
   );
 
   const selectedCount = useMemo(
-    () => selectedTests.filter((test) => test.startsWith('rfc6349')).length,
+    () => selectedTests.filter((test) => test.startsWith('y1564')).length,
     [selectedTests],
   );
 
   const hasSelectedTests = selectedCount > 0;
 
   return (
-    <CollapsibleSection title={`${t('tests.rfc6349.title')} (${selectedCount}/2)`}>
+    <Card
+      title={t('tests.y1564.title')}
+      headerAction={<span className="figure text-sm text-text-muted">{selectedCount}/3</span>}
+      data-testid="test-picker-y1564"
+    >
       <div className="stack-lg">
         {/* Test Selection */}
         <div className="stack-sm">
@@ -72,8 +77,7 @@ export function RFC6349Section({
         {/* Configuration Form */}
         {hasSelectedTests && (
           <div className="border-t border-surface-border pt-section">
-            <RFC6349ConfigForm
-              testId="rfc6349-config-form-drawer"
+            <Y1564ConfigForm
               config={config}
               setConfig={onConfigChange}
               selectedTests={selectedTests}
@@ -81,8 +85,8 @@ export function RFC6349Section({
           </div>
         )}
       </div>
-    </CollapsibleSection>
+    </Card>
   );
 }
 
-export default RFC6349Section;
+export default Y1564Section;

@@ -13,7 +13,7 @@
 
 # --- stem ---
 
-# settings.tests.* — TestsTab in SettingsDrawer renders 27 tests by
+# settings.tests.* — each module page's test pickers render their tests by
 # iterating over the test catalog and looking up
 # t(`settings:tests.${test.id}.title`) etc. The catalog lives in
 # src/data/test-catalog.ts and drives the dynamic lookup.

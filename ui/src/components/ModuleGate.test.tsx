@@ -37,13 +37,10 @@ function answerWith(features: string[]): void {
   } as unknown as Response);
 }
 
-function renderGate(
-  path: '/tests/benchmark' | '/tests/certify' = '/tests/benchmark',
-  preview = true,
-): void {
+function renderGate(path: '/tests/benchmark' | '/tests/certify' = '/tests/benchmark'): void {
   render(
     <LicenseProvider>
-      <ModuleGate path={path} preview={preview}>
+      <ModuleGate path={path}>
         <button type="button">frame size</button>
       </ModuleGate>
     </LicenseProvider>,
@@ -69,19 +66,6 @@ describe('ModuleGate', () => {
     // Not aria-hidden — an operator decides whether to buy it by reading it.
     expect(form).not.toHaveAttribute('aria-hidden');
     expect(form).toHaveAttribute('aria-describedby', 'module-gate-pitch-benchmark');
-  });
-
-  it('leaves children the operator still needs live under the pitch', async () => {
-    // preview={false} is the empty state: its Settings link is how an operator
-    // configures an interface at all, so an inert page body would strand them.
-    answerWith([]);
-    renderGate('/tests/benchmark', false);
-
-    await waitFor(() => expect(screen.getByTestId('module-gate-pitch')).toBeVisible());
-    const button = screen.getByText('frame size');
-    expect(button.closest('[inert]')).toBeNull();
-    button.focus();
-    expect(document.activeElement).toBe(button);
   });
 
   it('renders the form alone once the licence grants the module', async () => {

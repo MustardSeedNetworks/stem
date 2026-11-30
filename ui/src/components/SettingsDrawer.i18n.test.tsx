@@ -3,59 +3,32 @@
  *
  * #759: wrecking every EN locale file failed only 19 of 206 tests. The drawer
  * is the product's main configuration surface and had no copy assertions, so
- * its title, view-mode switch and close control could all regress silently.
+ * its title, tabs and close control could all regress silently. Tests are
+ * configured on their module pages, so a Tests tab here is a regression too.
  */
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ROLE_STORAGE_KEY, RoleProvider } from '../contexts/RoleContext';
 import i18n from '../i18n';
-import {
-  defaultMEFConfig,
-  defaultRFC2544Config,
-  defaultRFC2889Config,
-  defaultRFC6349Config,
-  defaultTSNConfig,
-  defaultY1564Config,
-  defaultY1731Config,
-} from '../types/settings';
 import { SettingsDrawer } from './SettingsDrawer';
-import { defaultTrafficGenConfig } from './TrafficGenConfigForm';
 import { ToastProvider } from './ui/Toast';
 
 function renderDrawer() {
   return render(
     <RoleProvider>
       <ToastProvider>
-        <SettingsDrawer
-          isOpen={true}
-          onClose={() => {}}
-          selectedTests={[]}
-          setSelectedTests={() => {}}
-          rfc2544Config={defaultRFC2544Config}
-          setRFC2544Config={() => {}}
-          rfc2889Config={defaultRFC2889Config}
-          setRFC2889Config={() => {}}
-          rfc6349Config={defaultRFC6349Config}
-          setRFC6349Config={() => {}}
-          y1564Config={defaultY1564Config}
-          setY1564Config={() => {}}
-          y1731Config={defaultY1731Config}
-          setY1731Config={() => {}}
-          tsnConfig={defaultTSNConfig}
-          setTSNConfig={() => {}}
-          trafficGenConfig={defaultTrafficGenConfig}
-          setTrafficGenConfig={() => {}}
-          mefConfig={defaultMEFConfig}
-          setMEFConfig={() => {}}
-        />
+        <SettingsDrawer isOpen={true} onClose={() => {}} />
       </ToastProvider>
     </RoleProvider>,
   );
 }
 
+function tabNames(): string[] {
+  return screen.getAllByRole('tab').map((tab) => tab.textContent ?? '');
+}
+
 beforeEach(() => {
-  // The view-mode switch only renders for test_master (SettingsDrawer:154),
-  // and RoleProvider seeds its role from localStorage.
+  // A Test Master is the role that used to get the extra Tests tab.
   window.localStorage.setItem(ROLE_STORAGE_KEY, 'test_master');
   // LicenseSection renders inside the drawer and probes /api/license on mount.
   vi.spyOn(globalThis, 'fetch').mockImplementation((async () => ({
@@ -72,18 +45,14 @@ afterEach(async () => {
 });
 
 describe('SettingsDrawer — real locale copy', () => {
-  it('renders the English title, tabs and view switch', async () => {
+  it('renders the English title and exactly the app-wide tabs', async () => {
     await i18n.changeLanguage('en');
     renderDrawer();
 
     await waitFor(() => {
       expect(screen.getAllByText('Settings').length).toBeGreaterThan(0);
     });
-    for (const tab of ['General', 'License', 'Tests']) {
-      expect(screen.getByRole('tab', { name: tab })).toBeInTheDocument();
-    }
-    fireEvent.click(screen.getByRole('tab', { name: 'Tests' }));
-    expect(screen.getByRole('radio', { name: 'Module' })).toBeInTheDocument();
+    expect(tabNames()).toEqual(['General', 'License']);
   });
 
   it('renders Spanish under es, with no English left behind', async () => {
@@ -93,12 +62,7 @@ describe('SettingsDrawer — real locale copy', () => {
     await waitFor(() => {
       expect(screen.getAllByText('Configuración').length).toBeGreaterThan(0);
     });
-    for (const tab of ['General', 'Licencia', 'Pruebas']) {
-      expect(screen.getByRole('tab', { name: tab })).toBeInTheDocument();
-    }
-    fireEvent.click(screen.getByRole('tab', { name: 'Pruebas' }));
-    expect(screen.queryByRole('radio', { name: 'Module' })).toBeNull();
-    expect(screen.getByRole('radio', { name: 'Modulo' })).toBeInTheDocument();
+    expect(tabNames()).toEqual(['General', 'Licencia']);
   });
 
   it('localizes the close control for screen readers', async () => {

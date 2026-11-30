@@ -175,44 +175,17 @@ describe('interfaces and connection', () => {
   });
 });
 
-describe('role drives the selected tests', () => {
-  it('runs only the reflector in reflector mode', () => {
-    role = 'reflector';
-    mount();
-
-    expect(useTestStore.getState().selectedTests).toEqual(['reflect']);
-  });
-
-  it('restores the RFC 2544 defaults when leaving reflector mode', () => {
-    useTestStore.setState({ selectedTests: ['reflect'] });
-    mount();
-
-    expect(useTestStore.getState().selectedTests).toEqual([
-      'rfc2544_throughput',
-      'rfc2544_latency',
-      'rfc2544_frame_loss',
-      'rfc2544_back_to_back',
-    ]);
-  });
-
-  it('keeps a real test-master selection', () => {
-    useTestStore.setState({ selectedTests: ['y1564_config'] });
-    mount();
-
-    expect(useTestStore.getState().selectedTests).toEqual(['y1564_config']);
-  });
-});
-
 describe('handleStartTest', () => {
-  it('posts the selection with each step’s config block and the trimmed peer', async () => {
-    useTestStore.setState({ selectedTests: ['rfc2544_throughput', 'custom_stream', 'unknown'] });
+  it('posts the named tests with each step’s config block and the trimmed peer', async () => {
     const { result } = await mountConnected();
     act(() => {
       result.current.setPeer('  10.0.0.9 ');
       result.current.setPeerPort(4000);
     });
 
-    await settle(() => result.current.handleStartTest());
+    await settle(() =>
+      result.current.handleStartTest(['rfc2544_throughput', 'custom_stream', 'unknown']),
+    );
 
     const { rfc2544Config, trafficGenConfig } = useTestStore.getState();
     expect(postedBody('/api/v1/test/start')).toEqual({
@@ -250,7 +223,7 @@ describe('handleStartTest', () => {
       json(402, { code: 'TIER_TOO_LOW', requiredFeature: 'rfc2889' });
     const { result } = await mountConnected();
 
-    await settle(() => result.current.handleStartTest());
+    await settle(() => result.current.handleStartTest(['rfc2544_throughput']));
 
     expect(result.current.testStartError).toContain('rfc2889');
     expect(result.current.isStartingTest).toBe(false);
@@ -261,7 +234,7 @@ describe('handleStartTest', () => {
       json(400, { error: 'Bad Request', message: 'Interface eth1 is down' });
     const { result } = await mountConnected();
 
-    await settle(() => result.current.handleStartTest());
+    await settle(() => result.current.handleStartTest(['rfc2544_throughput']));
 
     expect(result.current.testStartError).toBe('Interface eth1 is down');
   });
@@ -270,7 +243,7 @@ describe('handleStartTest', () => {
     routes['/api/v1/test/start'] = () => new Response('', { status: 500 });
     const { result } = await mountConnected();
 
-    await settle(() => result.current.handleStartTest());
+    await settle(() => result.current.handleStartTest(['rfc2544_throughput']));
 
     expect(result.current.testStartError).toBeTruthy();
     expect(result.current.testStartError).not.toContain('500');
@@ -282,7 +255,7 @@ describe('handleStartTest', () => {
     };
     const { result } = await mountConnected();
 
-    await settle(() => result.current.handleStartTest());
+    await settle(() => result.current.handleStartTest(['rfc2544_throughput']));
 
     expect(result.current.testStartError).toBe('network down');
     expect(result.current.isStartingTest).toBe(false);
@@ -295,7 +268,7 @@ describe('handleStartTest', () => {
     });
     const { result } = await mountConnected();
 
-    await settle(() => result.current.handleStartTest());
+    await settle(() => result.current.handleStartTest(['rfc2544_throughput']));
 
     expect(result.current.stopOutcome).toEqual({ kind: 'idle' });
     expect(result.current.testStartError).toBeNull();
@@ -305,7 +278,7 @@ describe('handleStartTest', () => {
     const { result } = await mountConnected();
     act(() => useAuthStore.setState({ isAuthenticated: false }));
 
-    await settle(() => result.current.handleStartTest());
+    await settle(() => result.current.handleStartTest(['rfc2544_throughput']));
     await settle(() => result.current.handleStopTest());
 
     expect(fetched('/api/v1/test/start')).toEqual([]);

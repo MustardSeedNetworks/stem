@@ -11,9 +11,9 @@
  * only its interaction and its tab stops. `aria-describedby` ties it to the
  * pitch that explains why it cannot be filled in.
  *
- * The gate wraps the form, not the page: the role banner's switch action, the
- * empty state's Settings link and the Start control are all things an operator
- * on Free must still be able to use, and an inert page body would kill them.
+ * The gate wraps the pickers and forms, not the page: the role banner's switch
+ * action and the Start control are things an operator on Free must still be
+ * able to use, and an inert page body would kill them.
  *
  * The run-time 402 stays exactly where it was. This is the explanation the
  * operator was missing, not a replacement for the server's answer — the UI
@@ -29,17 +29,10 @@ import { Alert } from '../shared/Alert';
 
 interface ModuleGateProps {
   path: GatedModulePath;
-  /**
-   * Whether these children are the module's form, and so a picture. False
-   * means they are something the operator still needs to act on — the empty
-   * state's Settings link is how they configure an interface in the first
-   * place — so the pitch appears above them and they stay live.
-   */
-  preview?: boolean;
   children: ReactNode;
 }
 
-export function ModuleGate({ path, preview = true, children }: ModuleGateProps): ReactElement {
+export function ModuleGate({ path, children }: ModuleGateProps): ReactElement {
   const { hasFeature, loading, status } = useLicense();
   const { t } = useTranslation('common');
   const { features, i18nKey } = MODULE_FEATURES[path];
@@ -77,13 +70,9 @@ export function ModuleGate({ path, preview = true, children }: ModuleGateProps):
         </Alert>
       </div>
 
-      {preview ? (
-        <div inert={true} aria-describedby={pitchId} className="opacity-60">
-          {children}
-        </div>
-      ) : (
-        children
-      )}
+      <div inert={true} aria-describedby={pitchId} className="opacity-60">
+        {children}
+      </div>
     </div>
   );
 }

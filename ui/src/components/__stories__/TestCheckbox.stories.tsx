@@ -1,10 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
-import { TestCheckbox } from '../settings/TestCheckbox';
-import type { TestDefinition } from '../settings/types';
+import { TestCheckbox } from '../tests/TestCheckbox';
+import type { TestDefinition } from '../tests/types';
 
 const meta: Meta<typeof TestCheckbox> = {
-  title: 'Settings/TestCheckbox',
+  title: 'Tests/TestCheckbox',
   component: TestCheckbox,
   tags: ['autodocs'],
 };

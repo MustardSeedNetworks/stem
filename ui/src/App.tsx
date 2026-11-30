@@ -35,7 +35,7 @@ const CommandPalette = lazy(() =>
   })),
 );
 
-/** What the Reflector page's Start control runs, whatever the Tests page holds. */
+/** What the Reflector page's Start control runs, whatever the module pages hold. */
 const REFLECT_ONLY = ['reflect'] as const;
 
 function AppContent(): ReactElement {
@@ -92,6 +92,7 @@ function AppContent(): ReactElement {
     trafficGenConfig,
     setTrafficGenConfig,
     selectedTests,
+    toggleTest,
     reflectorProfile,
     setReflectorProfile,
   } = useTestStore();
@@ -133,6 +134,7 @@ function AppContent(): ReactElement {
     trafficGenConfig,
     setTrafficGenConfig,
     selectedTests,
+    toggleTest,
     testResult: exec.testResult,
     interfaces: exec.interfaces,
     selectedInterface: exec.selectedInterface,
@@ -142,7 +144,7 @@ function AppContent(): ReactElement {
     setReflectorProfile,
     onStartReflector: () => {
       // The Reflector page's Start control means "reflect". Without naming it,
-      // the request carried the Tests page's selection instead — a Free daemon
+      // the request carried the test selection instead — a Free daemon
       // answered 402 for rfc2544 and the reflector never started.
       exec.handleStartTest(REFLECT_ONLY).catch(() => {
         // Errors surface via testStartError state.
@@ -165,8 +167,8 @@ function AppContent(): ReactElement {
     stopOutcome: exec.stopOutcome,
     testStartError: exec.testStartError,
     testProgress: exec.testProgress,
-    onStartTest: () => {
-      exec.handleStartTest().catch(() => {
+    onStartTest: (tests) => {
+      exec.handleStartTest(tests).catch(() => {
         // Errors surface via testStartError state.
       });
     },

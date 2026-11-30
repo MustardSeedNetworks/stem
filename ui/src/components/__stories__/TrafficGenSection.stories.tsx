@@ -1,11 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
-import { TrafficGenSection } from '../settings/tests/TrafficGenSection';
 import { defaultTrafficGenConfig, type TrafficGenConfig } from '../TrafficGenConfigForm';
+import { TrafficGenSection } from '../tests/TrafficGenSection';
 import { selectedTrafficGenTests } from './storyData';
 
 const meta: Meta<typeof TrafficGenSection> = {
-  title: 'Settings/Tests/TrafficGenSection',
+  title: 'Tests/TrafficGenSection',
   component: TrafficGenSection,
   tags: ['autodocs'],
 };

@@ -10,25 +10,11 @@ export { LanguageSection } from './LanguageSection';
 
 // Section Components
 export { ReflectorSection } from './ReflectorSection';
-export { TestCheckbox } from './TestCheckbox';
-// Test Sections
-export {
-  MEFSection,
-  RFC2544Section,
-  RFC2889Section,
-  RFC6349Section,
-  TrafficGenSection,
-  TSNSection,
-  Y1564Section,
-  Y1731Section,
-} from './tests';
 // Types
 export type {
   InterfaceInfo,
   OperatingMode,
   ReflectorProfile,
   SettingsSectionProps,
-  TestDefinition,
-  TestSectionProps,
 } from './types';
 export { UpdateSection } from './UpdateSection';
