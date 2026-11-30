@@ -95,20 +95,28 @@ describe('UpdateSection', () => {
   });
 
   it('keeps the saved state and says so when the daemon refuses', async () => {
-    respondWith(() => jsonResponse({ error: 'Internal Server Error' }, 500));
-    render(
-      <ToastProvider>
-        <UpdateSection />
-      </ToastProvider>,
+    respondWith(() =>
+      jsonResponse(
+        {
+          code: 'unavailable',
+          message: 'The update setting could not be saved.',
+          hint: 'Check that the data directory is writable, then try again.',
+          requestId: 'req-upd-1',
+        },
+        503,
+      ),
     );
+    render(<UpdateSection />);
     const toggle = await screen.findByRole('switch', { name: 'Automatic updates' });
 
     await userEvent.click(toggle);
 
-    expect(await screen.findByTestId('toast')).toHaveTextContent(
-      'Could not save the automatic update setting.',
+    expect(await screen.findByTestId('action-error')).toHaveTextContent(
+      'The update setting could not be saved.',
     );
-    expect(screen.getAllByRole('alert')).toHaveLength(2);
+    expect(screen.getByTestId('action-error-hint')).toHaveTextContent('data directory');
+    expect(screen.getByTestId('action-error-request-id')).toHaveTextContent('req-upd-1');
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
     expect(toggle).toHaveAttribute('aria-checked', 'false');
   });
 });

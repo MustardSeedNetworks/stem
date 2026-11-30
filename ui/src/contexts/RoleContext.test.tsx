@@ -244,7 +244,7 @@ describe('switching fails', () => {
         status: 409,
         headers: { 'Content-Type': 'application/json' },
       }),
-      { kind: 'failed', detail: 'reflector is busy' },
+      { code: 'conflict', message: 'reflector is busy' },
     ],
     [
       'a JSON error body with only error',
@@ -252,12 +252,12 @@ describe('switching fails', () => {
         status: 409,
         headers: { 'Content-Type': 'application/json' },
       }),
-      { kind: 'failed', detail: 'mode locked' },
+      { code: 'conflict', message: 'mode locked' },
     ],
     [
       'a non-JSON error body',
       new Response('gateway down', { status: 502 }),
-      { kind: 'failed', detail: 'HTTP 502' },
+      { code: 'unreachable', message: 'gateway down' },
     ],
   ])('surfaces %s', async (_label, response, expected) => {
     respondWith(response);
@@ -265,7 +265,7 @@ describe('switching fails', () => {
 
     act(() => result.current.setRole('test_master'));
 
-    await waitFor(() => expect(result.current.roleSwitchError).toEqual(expected));
+    await waitFor(() => expect(result.current.roleSwitchError).toMatchObject(expected));
   });
 
   it('leaves the role unchanged when the switch is refused', async () => {
@@ -282,15 +282,16 @@ describe('switching fails', () => {
   });
 
   it('surfaces a network failure', async () => {
-    fetchMock.mockRejectedValue(new Error('connection refused'));
+    fetchMock.mockRejectedValue(new TypeError('connection refused'));
     const { result } = renderRole();
 
     act(() => result.current.setRole('test_master'));
 
     await waitFor(() =>
-      expect(result.current.roleSwitchError).toEqual({
-        kind: 'failed',
-        detail: 'connection refused',
+      expect(result.current.roleSwitchError).toMatchObject({
+        code: 'network',
+        message: 'Could not reach the server.',
+        hint: expect.any(String),
       }),
     );
     expect(result.current.role).toBe('reflector');
@@ -309,7 +310,10 @@ describe('switching fails', () => {
     act(() => result.current.setRole('test_master'));
 
     await waitFor(() =>
-      expect(result.current.roleSwitchError).toEqual({ kind: 'unexpectedResponse' }),
+      expect(result.current.roleSwitchError).toMatchObject({
+        message: 'unexpected server response',
+        hint: expect.any(String),
+      }),
     );
     expect(result.current.role).toBe('reflector');
   });
@@ -476,7 +480,10 @@ describe('switching on an expired access token', () => {
     act(() => result.current.setRole('test_master'));
 
     await waitFor(() =>
-      expect(result.current.roleSwitchError).toEqual({ kind: 'failed', detail: 'Unauthorized' }),
+      expect(result.current.roleSwitchError).toMatchObject({
+        code: 'unauthenticated',
+        message: 'Unauthorized',
+      }),
     );
     expect(result.current.role).toBe('reflector');
     expect(useAuthStore.getState().isAuthenticated).toBe(false);
@@ -490,9 +497,9 @@ describe('switching on an expired access token', () => {
     act(() => result.current.setRole('test_master'));
 
     await waitFor(() =>
-      expect(result.current.roleSwitchError).toEqual({
-        kind: 'failed',
-        detail: 'Not authenticated',
+      expect(result.current.roleSwitchError).toMatchObject({
+        code: 'unauthenticated',
+        message: 'Not authenticated',
       }),
     );
     expect(fetchMock.mock.calls.map(([url]) => url)).not.toContain(ROLE_ENDPOINT);

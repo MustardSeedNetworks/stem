@@ -26,7 +26,7 @@ const GOOD_PASSWORD = 'correct-horse-battery';
 
 function renderWizard(props: Partial<Parameters<typeof SetupWizard>[0]> = {}) {
   const onComplete = vi.fn();
-  const onLogin = vi.fn().mockResolvedValue(true);
+  const onLogin = vi.fn().mockResolvedValue({ ok: true });
   const setRole = vi.fn();
 
   roleContext.current = {
@@ -125,12 +125,19 @@ describe('SetupWizard — completing setup', () => {
   });
 
   it('still leaves the wizard when setup succeeded but the auto-login did not', async () => {
-    const { onComplete } = renderWizard({ onLogin: vi.fn().mockResolvedValue(false) });
+    const { onComplete } = renderWizard({
+      onLogin: vi.fn().mockResolvedValue({
+        ok: false,
+        error: { code: 'unauthenticated', message: 'login failed' },
+      }),
+    });
     await fillPassword();
     await submit();
 
+    // The reason is kept by the auth store and shown on the sign-in screen the
+    // wizard hands over to.
     await waitFor(() => {
-      expect(screen.getByRole('alert')).toHaveTextContent(/login failed/i);
+      expect(onComplete).toHaveBeenCalledTimes(1);
     });
     // The password is already set — trapping the operator here would leave
     // them with no way in at all.
@@ -188,18 +195,30 @@ describe('SetupWizard — validation and errors', () => {
   it("shows the server's own reason for rejecting the setup", async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn().mockResolvedValue({
-        ok: false,
-        json: async () => ({ error: 'setup token already used' }),
-      }),
+      vi.fn().mockImplementation(() =>
+        Promise.resolve(
+          new Response(
+            JSON.stringify({
+              code: 'invalid_input',
+              message: 'setup token already used',
+              hint: 'Read the new code from the file named on this page.',
+              field: 'setupToken',
+              requestId: 'req-setup-1',
+            }),
+            { status: 400, headers: { 'Content-Type': 'application/json' } },
+          ),
+        ),
+      ),
     );
     renderWizard();
     await fillPassword();
     await submit();
 
     await waitFor(() => {
-      expect(screen.getByRole('alert')).toHaveTextContent('setup token already used');
+      expect(screen.getByTestId('action-error')).toHaveTextContent('setup token already used');
     });
+    expect(screen.getByTestId('action-error-hint')).toHaveTextContent('Read the new code');
+    expect(screen.getByTestId('action-error-request-id')).toHaveTextContent('req-setup-1');
   });
 
   it('gives the setup request a deadline', async () => {
@@ -235,7 +254,7 @@ describe('SetupWizard — validation and errors', () => {
     await submit();
 
     await waitFor(() => {
-      expect(screen.getByRole('alert')).toHaveTextContent(/did not respond/i);
+      expect(screen.getByTestId('action-error')).toHaveTextContent(/did not answer in time/i);
     });
     expect(screen.getByRole('button', { name: /complete setup/i })).toBeEnabled();
   });
@@ -247,7 +266,7 @@ describe('SetupWizard — validation and errors', () => {
     await submit();
 
     await waitFor(() => {
-      expect(screen.getByRole('alert')).toHaveTextContent(/unable to reach server/i);
+      expect(screen.getByTestId('action-error')).toHaveTextContent(/could not reach the server/i);
     });
   });
 });
