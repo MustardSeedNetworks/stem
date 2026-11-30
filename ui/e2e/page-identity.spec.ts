@@ -21,15 +21,15 @@ const TITLES: Record<string, string> = {
   '/results': 'Results · Stem',
 };
 
-/** The kicker is the page's rail group, or the product name for a page with none. */
+/** The kicker is the page's rail group, and empty for a page with none. */
 const KICKERS: Record<string, string> = {
-  '/reflector': 'Stem',
+  '/reflector': '',
   '/tests/benchmark': 'Tests',
   '/tests/servicetest': 'Tests',
   '/tests/trafficgen': 'Tests',
   '/tests/measure': 'Tests',
   '/tests/certify': 'Tests',
-  '/results': 'Stem',
+  '/results': '',
 };
 
 test.describe('each route names itself', () => {

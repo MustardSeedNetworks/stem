@@ -50,9 +50,9 @@ export interface PageConfig {
   /** The nav label, and the page title: the same string the user clicked. */
   label: string;
   /**
-   * Kicker above the title: the rail group the page sits under, or the
-   * product name for a page with no group. Derived, never its own copy, so
-   * the kicker and the rail cannot disagree.
+   * Kicker above the title: the rail group the page sits under, empty for a
+   * page with no group. Derived, never its own copy, so the kicker and the
+   * rail cannot disagree.
    */
   kicker: string;
   /** The rail group the page sits under, when it has one: the middle breadcrumb. */
@@ -161,7 +161,7 @@ export function usePages(): PageConfig[] {
     path: p.path,
     help: p.help,
     label: t(`${p.i18nKey}.label`),
-    kicker: p.section ? tCommon(`sections.${p.section}`) : tCommon('app.title'),
+    kicker: p.section ? tCommon(`sections.${p.section}`) : '',
     section: p.section,
     description: t(`${p.i18nKey}.description`),
     component: p.component,

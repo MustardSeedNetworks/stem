@@ -123,16 +123,6 @@ settings:reflector.
 settings:sections.
 settings:testing.
 
-# modules.* — Module metadata (Reflector/Benchmark/ServiceTest/
-# TrafficGen/Measure/Certify) consumed by ModuleCard via
-# t(`modules:${module.id}.${field}`).
-modules:reflector.
-modules:benchmark.
-modules:servicetest.
-modules:trafficgen.
-modules:measure.
-modules:certify.
-
 # recovery.* — Account recovery flow reads field labels and step copy
 # via t(`recovery:${step}.${field}`).
 recovery:steps.

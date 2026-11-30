@@ -19,7 +19,6 @@ describe('i18n configuration', () => {
     expect([...namespaces]).toEqual([
       'common',
       'errors',
-      'modules',
       'recovery',
       'security',
       'settings',

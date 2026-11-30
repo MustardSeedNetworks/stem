@@ -20,7 +20,6 @@ import type enCli from '@locales/en/cli.json';
 import type enCommon from '@locales/en/common.json';
 import type enErrors from '@locales/en/errors.json';
 import type enHelp from '@locales/en/help.json';
-import type enModules from '@locales/en/modules.json';
 import type enPages from '@locales/en/pages.json';
 import type enParams from '@locales/en/params.json';
 import type enRecovery from '@locales/en/recovery.json';
@@ -33,7 +32,6 @@ import type enSetup from '@locales/en/setup.json';
  */
 export type CommonTranslations = typeof enCommon;
 export type ErrorsTranslations = typeof enErrors;
-export type ModulesTranslations = typeof enModules;
 export type RecoveryTranslations = typeof enRecovery;
 export type SecurityTranslations = typeof enSecurity;
 export type SettingsTranslations = typeof enSettings;
@@ -49,7 +47,6 @@ export type PagesTranslations = typeof enPages;
 export interface Translations {
   common: CommonTranslations;
   errors: ErrorsTranslations;
-  modules: ModulesTranslations;
   recovery: RecoveryTranslations;
   security: SecurityTranslations;
   settings: SettingsTranslations;

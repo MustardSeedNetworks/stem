@@ -70,14 +70,14 @@ describe('page registry translations', () => {
   });
 
   it.each(['en', 'es'])(
-    'gives every page its rail group as its kicker in %s, and the product name without one',
+    'gives every page its rail group as its kicker in %s, and none without one',
     async (language) => {
       await i18n.changeLanguage(language);
       const groups = railGroups();
       const { result } = renderHook(() => usePages());
 
       for (const page of result.current) {
-        expect(page.kicker, `${page.path} kicker`).toBe(groups.get(page.path) ?? 'Stem');
+        expect(page.kicker, `${page.path} kicker`).toBe(groups.get(page.path) ?? '');
       }
     },
   );
