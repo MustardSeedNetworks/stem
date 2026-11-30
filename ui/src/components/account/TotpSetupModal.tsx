@@ -111,7 +111,7 @@ export function TotpSetupModal({ setup, onComplete, onCancel }: Props): ReactEle
             />
           )}
         </FormField>
-        <ActionErrorNotice error={submitError} data-testid="totp-setup-error" />
+        <ActionErrorNotice error={submitError} wrapperTestId="totp-setup-error" />
       </form>
     </Modal>
   );

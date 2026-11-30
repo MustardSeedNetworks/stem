@@ -172,13 +172,31 @@ describe('AuthGate — login', () => {
     expect(login).not.toHaveBeenCalled();
   });
 
-  it('announces a login failure to assistive technology', () => {
-    setState({ loginError: 'Authentication failed' });
+  it('shows why sign-in failed with the next step and a request id, announced as an alert', () => {
+    setState({
+      loginError: {
+        code: 'unauthenticated',
+        message: 'The username or password is wrong.',
+        hint: 'Check both, or ask an administrator to reset the password.',
+        requestId: 'req-login-1',
+      },
+    });
     render(<AuthGate />);
 
-    const alert = screen.getByRole('alert');
-    expect(alert).toHaveTextContent('Authentication failed');
-    expect(alert).toHaveAttribute('aria-live', 'assertive');
+    const alert = screen.getByTestId('action-error');
+    expect(alert).toHaveAttribute('role', 'alert');
+    expect(alert).toHaveTextContent('The username or password is wrong.');
+    expect(screen.getByTestId('action-error-hint')).toHaveTextContent('Check both');
+    expect(screen.getByTestId('action-error-request-id')).toHaveTextContent('req-login-1');
+  });
+
+  it('keeps the failure on screen until the username is edited', async () => {
+    setState({ loginError: { code: 'unauthenticated', message: 'Wrong password.' } });
+    render(<AuthGate />);
+
+    expect(screen.getByTestId('action-error')).toBeInTheDocument();
+    await userEvent.type(screen.getByTestId('login-username'), 'a');
+    await waitFor(() => expect(screen.queryByTestId('action-error')).toBeNull());
   });
 
   it('disables submit while a login is in flight', () => {

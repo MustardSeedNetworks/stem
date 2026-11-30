@@ -75,6 +75,6 @@ describe('getCsrfToken', () => {
         headers: { 'Content-Type': 'application/json' },
       }),
     );
-    await expect(getCsrfToken()).rejects.toThrow('carried no token');
+    await expect(getCsrfToken()).rejects.toThrow('without a security token');
   });
 });

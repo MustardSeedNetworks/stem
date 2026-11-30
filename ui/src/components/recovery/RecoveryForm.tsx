@@ -352,7 +352,7 @@ export function RecoveryForm({
           />
 
           {/* Submit error (network / server) */}
-          <ActionErrorNotice error={submitError} data-testid="recovery-error" />
+          <ActionErrorNotice error={submitError} wrapperTestId="recovery-error" />
 
           {/* Submit button */}
           <button

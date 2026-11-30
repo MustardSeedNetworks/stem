@@ -388,7 +388,11 @@ export function SetupWizard({
           ) : null}
 
           {/* Submit error (network / server) */}
-          <ActionErrorNotice error={submitError} className="mb-content" data-testid="setup-error" />
+          <ActionErrorNotice
+            error={submitError}
+            className="mb-content"
+            wrapperTestId="setup-error"
+          />
 
           {/* Submit button */}
           <Button

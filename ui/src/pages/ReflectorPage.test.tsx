@@ -204,10 +204,20 @@ describe('ReflectorPage — run state', () => {
   });
 
   it('announces a failed start to assistive technology', () => {
-    renderPage({ reflectorStartError: 'permission denied opening eth0' });
+    renderPage({
+      reflectorStartError: {
+        code: 'interface_not_approved',
+        message: 'permission denied opening eth0',
+        hint: 'Run `sudo stem attachment-policy add eth0`.',
+        requestId: 'req-refl-1',
+      },
+    });
 
-    const alert = screen.getByRole('alert');
+    const alert = screen.getByTestId('action-error');
+    expect(alert).toHaveAttribute('role', 'alert');
     expect(alert).toHaveTextContent('permission denied opening eth0');
+    expect(screen.getByTestId('action-error-hint')).toHaveTextContent('attachment-policy');
+    expect(screen.getByTestId('action-error-request-id')).toHaveTextContent('req-refl-1');
   });
 });
 

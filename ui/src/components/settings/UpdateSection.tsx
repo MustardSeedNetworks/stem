@@ -95,7 +95,7 @@ export function UpdateSection(): ReactElement {
             <div className="text-sm text-text-muted">{t('settings:update.loading')}</div>
           )
         )}
-        <ActionErrorNotice error={saveError ?? loadError} data-testid="settings-update-error" />
+        <ActionErrorNotice error={saveError ?? loadError} wrapperTestId="settings-update-error" />
       </div>
     </Card>
   );

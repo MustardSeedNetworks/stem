@@ -225,7 +225,7 @@ describe('handleStartTest', () => {
 
     await settle(() => result.current.handleStartTest(['rfc2544_throughput']));
 
-    expect(result.current.testStartError).toContain('rfc2889');
+    expect(result.current.testStartError?.message).toContain('rfc2889');
     expect(result.current.isStartingTest).toBe(false);
   });
 
@@ -236,7 +236,7 @@ describe('handleStartTest', () => {
 
     await settle(() => result.current.handleStartTest(['rfc2544_throughput']));
 
-    expect(result.current.testStartError).toBe('Interface eth1 is down');
+    expect(result.current.testStartError).toMatchObject({ message: 'Interface eth1 is down' });
   });
 
   it('falls back to the catalog message when the refusal has no body', async () => {
@@ -245,19 +245,22 @@ describe('handleStartTest', () => {
 
     await settle(() => result.current.handleStartTest(['rfc2544_throughput']));
 
-    expect(result.current.testStartError).toBeTruthy();
-    expect(result.current.testStartError).not.toContain('500');
+    expect(result.current.testStartError?.message).toBeTruthy();
+    expect(result.current.testStartError?.hint).toBeTruthy();
   });
 
   it('reports a start that never reached the daemon', async () => {
     routes['/api/v1/test/start'] = () => {
-      throw new Error('network down');
+      throw new TypeError('network down');
     };
     const { result } = await mountConnected();
 
     await settle(() => result.current.handleStartTest(['rfc2544_throughput']));
 
-    expect(result.current.testStartError).toBe('network down');
+    expect(result.current.testStartError).toMatchObject({
+      code: 'network',
+      message: 'Could not reach the server.',
+    });
     expect(result.current.isStartingTest).toBe(false);
   });
 
@@ -303,9 +306,9 @@ describe('handleStopTest', () => {
 
     await settle(() => result.current.handleStopTest());
 
-    expect(result.current.stopOutcome).toEqual({
+    expect(result.current.stopOutcome).toMatchObject({
       kind: 'stopRejected',
-      message: 'No test is currently running',
+      error: { message: 'No test is currently running' },
     });
   });
 

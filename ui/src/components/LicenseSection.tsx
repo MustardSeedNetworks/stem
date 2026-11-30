@@ -353,7 +353,7 @@ export function LicenseSection(): ReactElement {
             <LicenseFeatures licenseInfo={licenseInfo} />
           </div>
         ) : loadError ? (
-          <ActionErrorNotice error={loadError} data-testid="license-load-error" />
+          <ActionErrorNotice error={loadError} wrapperTestId="license-load-error" />
         ) : (
           <div className="text-sm text-text-muted">{t('settings:license.loading')}</div>
         )}
