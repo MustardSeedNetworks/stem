@@ -361,7 +361,13 @@ Check the download against the release's `checksums.txt` and `.cosign.bundle` fi
 over an existing install stops the daemon, replaces the binary and plists,
 and starts it again; `stem.yaml` (a default is written only if there is none),
 `auth/`, `certs/`, `data/` and `.daemon.json` are never touched.
-Remove Stem with `uninstall.sh` from the tarball.
+The installer's "Trust Stem's certificate" choice is ticked by default ("Lets
+your browser open Stem without a security warning"); it runs
+`stem install-ca` once the service has written its certificate, and a failure
+there never fails the install. Remove Stem with `uninstall.sh` from the
+tarball; it also removes that trust. On Linux the `.deb` and `.rpm` print
+`sudo stem install-ca` and do not run it; removing the package runs
+`stem install-ca --uninstall`.
 
 The `darwin-arm64` tarball is the alternative. It holds the `stem` binary,
 `stem.yaml`, the plists under `launchd/` and three scripts, run as root from
@@ -436,6 +442,11 @@ The same data directory holds the license for the service and for
 
 `stem service install` also refuses to register a `stem.exe` outside
 `C:\Program Files\Stem`, because a SYSTEM service runs whatever its path names.
+
+install.ps1 offers to trust Stem's certificate ("Lets your browser open Stem
+without a security warning"), taken as yes when unattended; pass
+`-NoTrustCertificate` to skip it. uninstall.ps1 removes that trust and the
+service.
 
 Run install.ps1 again from a newer zip to upgrade: it stops the service,
 replaces the binary and points the service at it, and keeps the contents of

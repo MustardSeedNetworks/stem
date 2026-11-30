@@ -17,6 +17,14 @@ case "${1:-}" in
     *) exit 0 ;;
 esac
 
+# Take the certificate out of the trust store while the binary that knows how
+# still exists. Nothing trusted is not an error worth stopping the removal for,
+# but whatever it says is shown.
+if [ -x /usr/bin/stem ]; then
+    /usr/bin/stem install-ca --uninstall || \
+        echo "warning: could not remove Stem's certificate from the trust store (shown above); if it was trusted, run: sudo stem install-ca --uninstall"
+fi
+
 if command -v systemctl >/dev/null 2>&1; then
     systemctl disable --now stem-update.timer >/dev/null 2>&1 || true
     if systemctl is-active --quiet stem.service 2>/dev/null; then

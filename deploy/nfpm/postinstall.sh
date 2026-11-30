@@ -146,7 +146,9 @@ else
         echo '  Headless: sudo systemctl stop stem && sudo stem setup --generate-password'
         echo '            && sudo systemctl start stem'
     fi
-    echo "  Trust the cert: sudo stem install-ca"
+    echo ""
+    echo "Lets your browser open Stem without a security warning:"
+    echo "  sudo stem install-ca"
     echo ""
     if [ "$automatic_updates" = on ]; then
         echo "Automatic updates are on: new releases install daily."

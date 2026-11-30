@@ -134,6 +134,16 @@ pkgbuild \
     --install-location "/" \
     "$BUILD_DIR/stem-component.pkg"
 
+# The "Trust Stem's certificate" choice: no payload, only the script that runs
+# `stem install-ca`. Like the choice below it sits after the component in
+# distribution.xml, so the binary is in place and the service has been started.
+pkgbuild \
+    --nopayload \
+    --identifier "$PKG_ID.trust.pkg" \
+    --version "$VERSION" \
+    --scripts "$SCRIPT_DIR/trust-scripts" \
+    "$BUILD_DIR/stem-trust.pkg"
+
 # The "Automatic updates" choice: no payload, only the script that turns the
 # opt-in on. It sits after the component in distribution.xml, so the binary is
 # in place when it runs.
