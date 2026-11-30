@@ -31,6 +31,7 @@
  */
 
 import { useCallback, useSyncExternalStore } from 'react';
+import { logWarn } from '../utils/logger';
 
 /** Theme mode options */
 export type Theme = 'light' | 'dark' | 'system';
@@ -82,8 +83,12 @@ function readStoredTheme(): Theme {
     if (stored === 'light' || stored === 'dark' || stored === 'system') {
       return stored;
     }
-  } catch {
-    // localStorage may be unavailable
+  } catch (error) {
+    // localStorage may be unavailable; the system theme applies.
+    logWarn('Stored theme unreadable', {
+      component: 'useTheme',
+      additionalData: { error: error instanceof Error ? error.message : 'storage failed' },
+    });
   }
   return 'system';
 }
@@ -125,8 +130,12 @@ function setStoredTheme(next: Theme): void {
   current = next;
   try {
     window.localStorage.setItem(STORAGE_KEY, next);
-  } catch {
-    // Ignore storage failures
+  } catch (error) {
+    // The theme still applies this session; it will not be remembered.
+    logWarn('Theme could not be saved', {
+      component: 'useTheme',
+      additionalData: { error: error instanceof Error ? error.message : 'storage failed' },
+    });
   }
   applyTheme(next);
   emit();

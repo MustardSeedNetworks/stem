@@ -16,6 +16,7 @@ import { Alert } from '../shared/Alert';
 import { Card } from '../shared/Card';
 import { StatusPill, type StatusTone } from '../shared/StatusPill';
 import type { Stats, TestResult } from '../types/api';
+import { ActionErrorNotice } from './ActionErrorNotice';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
@@ -64,6 +65,8 @@ function HostLimitedWarning({
 export interface TestResultsProps {
   testStatus: Stats['testStatus'];
   result: TestResult | null;
+  /** The next step for a failed run, from the daemon's stats. */
+  errorHint?: string | undefined;
 }
 
 const STEP_TONES: Record<string, StatusTone> = {
@@ -76,7 +79,11 @@ const STEP_TONES: Record<string, StatusTone> = {
   cancelled: 'warning',
 };
 
-export function TestResults({ testStatus, result }: TestResultsProps): ReactElement | null {
+export function TestResults({
+  testStatus,
+  result,
+  errorHint,
+}: TestResultsProps): ReactElement | null {
   const { t } = useTranslation('common');
   const moduleLabel = useModuleLabel();
   if (!result) {
@@ -92,7 +99,14 @@ export function TestResults({ testStatus, result }: TestResultsProps): ReactElem
       case 'stopped':
         return <Alert tone="warning">{t('results.placeholder.stopped')}</Alert>;
       case 'error':
-        return <Alert tone="error">{t('results.placeholder.error')}</Alert>;
+        return (
+          <ActionErrorNotice
+            error={{
+              message: t('results.placeholder.error'),
+              ...(errorHint ? { hint: errorHint } : {}),
+            }}
+          />
+        );
       default:
         return null;
     }
@@ -122,9 +136,10 @@ export function TestResults({ testStatus, result }: TestResultsProps): ReactElem
       <HostLimitedWarning data={result.data} className="mt-3" />
 
       {result.error ? (
-        <Alert tone="error" className="mt-3">
-          {result.error}
-        </Alert>
+        <ActionErrorNotice
+          className="mt-3"
+          error={{ message: result.error, ...(errorHint ? { hint: errorHint } : {}) }}
+        />
       ) : null}
 
       {result.steps && result.steps.length > 0 ? (

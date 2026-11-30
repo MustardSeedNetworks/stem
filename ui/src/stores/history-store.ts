@@ -14,6 +14,7 @@ import { useEffect } from 'react';
 import { create } from 'zustand';
 import { devtools } from 'zustand/middleware';
 import type { Stats, TestResult } from '../types/api';
+import { logWarn } from '../utils/logger';
 
 /** Test result record stored in history. */
 export interface HistoricalResult {
@@ -50,8 +51,12 @@ function load(): HistoricalResult[] {
     }
     const parsed = JSON.parse(stored) as HistoricalResult[];
     return Array.isArray(parsed) ? parsed : [];
-  } catch {
+  } catch (error) {
     // A corrupt entry must not take the app down; an empty history is recoverable.
+    logWarn('Stored run history unreadable; starting empty', {
+      component: 'history-store',
+      additionalData: { error: error instanceof Error ? error.message : 'storage failed' },
+    });
     return [];
   }
 }
@@ -62,8 +67,12 @@ function save(results: HistoricalResult[]): void {
   }
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(results.slice(0, HISTORY_MAX_ITEMS)));
-  } catch {
+  } catch (error) {
     // Storage full or blocked — the in-memory history still works this session.
+    logWarn('Run history could not be saved', {
+      component: 'history-store',
+      additionalData: { error: error instanceof Error ? error.message : 'storage failed' },
+    });
   }
 }
 
