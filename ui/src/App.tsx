@@ -185,6 +185,7 @@ function AppContent(): ReactElement {
             version={buildVersion.version}
             testResult={exec.testResult}
             testStatus={exec.stats.testStatus}
+            errorHint={exec.stats.errorHint}
             status={{
               state: exec.connected ? 'connected' : 'disconnected',
               label: exec.connected ? t('status.connected') : t('status.disconnected'),

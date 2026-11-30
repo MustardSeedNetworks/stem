@@ -1,3 +1,5 @@
+import { logWarn } from './logger';
+
 /**
  * Route prefetch — hover-triggered API data warm-up.
  *
@@ -30,8 +32,15 @@ export function prefetchRoute(path: string): void {
 
   const run = (): void => {
     for (const fn of fetchers) {
-      fn().catch(() => {
-        // Silently ignore prefetch failures
+      fn().catch((error: unknown) => {
+        // A prefetch is an optimisation: the page fetches again when opened.
+        logWarn('Route prefetch failed', {
+          component: 'prefetch',
+          additionalData: {
+            path,
+            error: error instanceof Error ? error.message : 'request failed',
+          },
+        });
       });
     }
   };

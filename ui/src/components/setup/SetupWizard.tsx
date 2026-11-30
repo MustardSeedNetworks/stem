@@ -20,6 +20,7 @@ import { RadioGroup } from '../../shared/RadioGroup';
 import { useActionError } from '../../shared/useActionError';
 import type { PerformLoginResult } from '../../stores/auth-store';
 import { deadlineExpired, requestDeadline } from '../../utils/http';
+import { logWarn } from '../../utils/logger';
 import { ActionErrorNotice } from '../ActionErrorNotice';
 
 /** Minimum password length (matches backend validation) */
@@ -108,11 +109,19 @@ export function SetupWizard({
 
   const handleCopyPassword = (): void => {
     if (suggestedPassword) {
-      navigator.clipboard.writeText(suggestedPassword).catch(() => {
-        // Clipboard API failed silently
-      });
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      navigator.clipboard.writeText(suggestedPassword).then(
+        () => {
+          setCopied(true);
+          setTimeout(() => setCopied(false), 2000);
+        },
+        (error: unknown) => {
+          // The password is on screen and can be selected by hand.
+          logWarn('Copying the suggested password was refused', {
+            component: 'SetupWizard',
+            additionalData: { error: error instanceof Error ? error.message : 'clipboard refused' },
+          });
+        },
+      );
     }
   };
 

@@ -114,7 +114,10 @@ export async function failureFromResponse(response: Response): Promise<ApiError>
   } catch (error) {
     logWarn('A failure response body could not be read', {
       component: 'apiError',
-      additionalData: { status: response.status, error: String(error) },
+      additionalData: {
+        status: response.status,
+        error: error instanceof Error ? error.message : 'read failed',
+      },
     });
   }
   const body = parseJsonObject(text);

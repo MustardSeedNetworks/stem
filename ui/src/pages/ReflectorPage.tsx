@@ -250,9 +250,11 @@ export function ReflectorPage(): ReactElement {
 
   const rollupBody = !reflectorSupported
     ? platformReason || unsupportedTooltip
-    : reflectorRunning
-      ? undefined
-      : t('reflector.idleBody');
+    : stats.testStatus === 'error' && stats.errorHint
+      ? stats.errorHint
+      : reflectorRunning
+        ? undefined
+        : t('reflector.idleBody');
 
   const handleSwitchToTestMaster = (): void => {
     setRole('test_master');
