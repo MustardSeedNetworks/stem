@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.41.6](https://github.com/MustardSeedNetworks/stem/compare/v0.41.5...v0.41.6) (2026-12-02)
+
+
+### Bug Fixes
+
+* **deps:** update dependency lucide-react to v1.80.0 ([#2206](https://github.com/MustardSeedNetworks/stem/issues/2206)) ([6b3f02a](https://github.com/MustardSeedNetworks/stem/commit/6b3f02a0c57b9c51c2f3858ab582ff30dc520889))
+
+
+### Miscellaneous
+
+* **deps:** update storybook monorepo to v10.6.9 ([#2207](https://github.com/MustardSeedNetworks/stem/issues/2207)) ([7b5097b](https://github.com/MustardSeedNetworks/stem/commit/7b5097bb5649d106edb470406bb7b9dd58d3dc7f))
+
 ## [0.41.5](https://github.com/MustardSeedNetworks/stem/compare/v0.41.4...v0.41.5) (2026-12-02)
 
 
