@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.41.3](https://github.com/MustardSeedNetworks/stem/compare/v0.41.2...v0.41.3) (2026-12-02)
+
+
+### Bug Fixes
+
+* **deps:** update dependency react-router to v8.5.3 ([#2198](https://github.com/MustardSeedNetworks/stem/issues/2198)) ([441b023](https://github.com/MustardSeedNetworks/stem/commit/441b023548e0b2894b3d0d5ec734c215d03f24d2))
+
+
+### Miscellaneous
+
+* **deps:** update dependency rollup-plugin-visualizer to v7.3.0 ([#2199](https://github.com/MustardSeedNetworks/stem/issues/2199)) ([0974978](https://github.com/MustardSeedNetworks/stem/commit/09749784ac591d83f31cce2df43b703530574d24))
+
 ## [0.41.2](https://github.com/MustardSeedNetworks/stem/compare/v0.41.1...v0.41.2) (2026-12-02)
 
 
