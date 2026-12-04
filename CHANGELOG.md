@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.41.9](https://github.com/MustardSeedNetworks/stem/compare/v0.41.8...v0.41.9) (2026-12-04)
+
+
+### Bug Fixes
+
+* **deps:** update dependency immer to v11.2.13 ([#2214](https://github.com/MustardSeedNetworks/stem/issues/2214)) ([acde6b2](https://github.com/MustardSeedNetworks/stem/commit/acde6b252bef7abf082991280e7788acee3c879c))
+* **deps:** update dependency lucide-react to v1.82.0 ([#2217](https://github.com/MustardSeedNetworks/stem/issues/2217)) ([09f646b](https://github.com/MustardSeedNetworks/stem/commit/09f646bde4e9718a944c4e94fa0042de0a069d92))
+
 ## [0.41.8](https://github.com/MustardSeedNetworks/stem/compare/v0.41.7...v0.41.8) (2026-12-03)
 
 
