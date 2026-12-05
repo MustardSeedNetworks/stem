@@ -1,6 +1,6 @@
 {
   "name": "stem-ui",
-  "version": "0.41.11",
+  "version": "0.41.12",
   "private": true,
   "type": "module",
   "description": "The Stem WebUI - Network Performance Testing - Mustard Seed Networks",
@@ -42,7 +42,7 @@
     "i18next": "26.7.2",
     "i18next-browser-languagedetector": "8.3.1",
     "immer": "11.2.13",
-    "lucide-react": "1.83.0",
+    "lucide-react": "1.82.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-hook-form": "7.92.0",
