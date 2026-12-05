@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.41.10](https://github.com/MustardSeedNetworks/stem/compare/v0.41.9...v0.41.10) (2026-12-05)
+
+
+### Miscellaneous
+
+* **deps:** update dependency @babel/core to v8.1.4 ([#2220](https://github.com/MustardSeedNetworks/stem/issues/2220)) ([d75bfab](https://github.com/MustardSeedNetworks/stem/commit/d75bfabc3ba6f024d54fcc6bb9451dcf9070456b))
+* **deps:** update dependency @rolldown/plugin-babel to v0.3.2 ([#2221](https://github.com/MustardSeedNetworks/stem/issues/2221)) ([8f15e4d](https://github.com/MustardSeedNetworks/stem/commit/8f15e4d87c3fa5a783034d3506e446a6cc590b4f))
+* **deps:** update dependency postcss to v8.5.34 ([#2218](https://github.com/MustardSeedNetworks/stem/issues/2218)) ([5f6322c](https://github.com/MustardSeedNetworks/stem/commit/5f6322c84b319eb77b68d1e9f088dfd5687791ec))
+
 ## [0.41.9](https://github.com/MustardSeedNetworks/stem/compare/v0.41.8...v0.41.9) (2026-12-04)
 
 
