@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.41.11](https://github.com/MustardSeedNetworks/stem/compare/v0.41.10...v0.41.11) (2026-12-05)
+
+
+### Miscellaneous
+
+* **deps:** update dependency lint-staged to v17.6.3 ([#2223](https://github.com/MustardSeedNetworks/stem/issues/2223)) ([9bc1740](https://github.com/MustardSeedNetworks/stem/commit/9bc174079193432a4552dd0135c1b8471eee30c7))
+* **deps:** update dependency undici to v8.14.0 ([#2222](https://github.com/MustardSeedNetworks/stem/issues/2222)) ([ef3827b](https://github.com/MustardSeedNetworks/stem/commit/ef3827baa8686d6364acea0ce99500cb2a9075de))
+
 ## [0.41.10](https://github.com/MustardSeedNetworks/stem/compare/v0.41.9...v0.41.10) (2026-12-05)
 
 
