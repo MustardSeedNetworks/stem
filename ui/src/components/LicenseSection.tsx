@@ -61,7 +61,7 @@ async function readActivation(
     body = (await response.json()) as typeof body;
   } catch (error) {
     // The SPA's index.html or a proxy page: nothing to read, so the caller's copy stands.
-    logWarn('The license reply was not JSON', {
+    logWarn('license-reply-not-json', {
       component: 'LicenseSection',
       additionalData: { error: error instanceof Error ? error.message : 'parse failed' },
     });

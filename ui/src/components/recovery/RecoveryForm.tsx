@@ -189,7 +189,7 @@ export function RecoveryForm({
         }
       } catch (error) {
         // Instructions are optional: the form works without the panel.
-        logWarn('Recovery instructions unavailable', {
+        logWarn('recovery-instructions-unavailable', {
           component: 'RecoveryForm',
           additionalData: { error: error instanceof Error ? error.message : 'request failed' },
         });

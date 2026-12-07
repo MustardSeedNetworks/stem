@@ -78,7 +78,7 @@ async function readJson(response: Response): Promise<unknown> {
   try {
     return await response.json();
   } catch (error) {
-    logWarn('The mode reply was not JSON', {
+    logWarn('mode-reply-not-json', {
       component: 'RoleContext',
       additionalData: { error: error instanceof Error ? error.message : 'parse failed' },
     });

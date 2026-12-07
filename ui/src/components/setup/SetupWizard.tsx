@@ -116,7 +116,7 @@ export function SetupWizard({
         },
         (error: unknown) => {
           // The password is on screen and can be selected by hand.
-          logWarn('Copying the suggested password was refused', {
+          logWarn('setup-password-copy-refused', {
             component: 'SetupWizard',
             additionalData: { error: error instanceof Error ? error.message : 'clipboard refused' },
           });

@@ -46,7 +46,7 @@ export function LicenseProvider({ children }: { children: ReactNode }): React.Re
       // status alone and let the gate treat unknown as ungated, so a network
       // blip cannot put a paying operator behind a pitch. The License
       // settings section shows the reason when the operator opens it.
-      logWarn('License status unavailable', {
+      logWarn('license-status-unavailable', {
         component: 'LicenseContext',
         additionalData: { error: error instanceof Error ? error.message : 'request failed' },
       });

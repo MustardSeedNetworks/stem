@@ -67,7 +67,6 @@
     "timeout": {
       "message": "The server did not answer in time.",
       "hint": "Check that the service is running and reachable, then try again."
-    },
-    "dismiss": "Dismiss"
+    }
   }
 }
