@@ -89,12 +89,12 @@ Flags:`)
 
 // installCACmd is the entry point for the `stem install-ca` subcommand.
 func installCACmd(args []string) error {
-	return runInstallCA(args, api.CertLocator(), os.Stdout, os.Stderr)
+	return runInstallCA(args, api.CertLocator(), hostTrustStore(), os.Stdout, os.Stderr)
 }
 
 // runInstallCA runs install-ca against locator, the same one the daemon
 // chooses its certificate directory from. An explicit --cert overrides it.
-func runInstallCA(args []string, locator httpserver.Locator, stdout, stderr io.Writer) error {
+func runInstallCA(args []string, locator httpserver.Locator, store trustStore, stdout, stderr io.Writer) error {
 	flags, err := parseInstallCAFlags(args)
 	if err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -108,6 +108,7 @@ func runInstallCA(args []string, locator httpserver.Locator, stdout, stderr io.W
 		Locator:   locator,
 		StartHint: "stem web",
 		Port:      stemWebPort,
+		Cert:      api.CertOptions(),
 	}
 
 	ctx, cancel := context.WithTimeout(
@@ -118,9 +119,9 @@ func runInstallCA(args []string, locator httpserver.Locator, stdout, stderr io.W
 	case flags.printFingerprint:
 		err = truststore.PrintFingerprint(stdout, opts)
 	case flags.uninstall:
-		err = truststore.UninstallCA(ctx, stdout, opts)
+		err = store.uninstallRecorded(ctx, stdout, opts)
 	default:
-		err = truststore.InstallCA(ctx, stdout, opts)
+		err = store.trustRecorded(ctx, stdout, opts)
 	}
 	if err != nil {
 		_, _ = fmt.Fprintln(stderr, err)

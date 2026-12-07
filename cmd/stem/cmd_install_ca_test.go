@@ -133,7 +133,7 @@ func privateCertDir(t *testing.T) string {
 func printFingerprint(t *testing.T, locator httpserver.Locator, extra ...string) (string, string, error) {
 	t.Helper()
 	var stdout, stderr bytes.Buffer
-	err := runInstallCA(append([]string{"--print-fingerprint"}, extra...), locator, &stdout, &stderr)
+	err := runInstallCA(append([]string{"--print-fingerprint"}, extra...), locator, hostTrustStore(), &stdout, &stderr)
 	return stdout.String(), stderr.String(), err
 }
 
@@ -262,7 +262,7 @@ func TestInstallCAUnreadableCertificateNamesThePath(t *testing.T) {
 
 func TestInstallCAHelpIsNotAnError(t *testing.T) {
 	var stdout, stderr bytes.Buffer
-	if err := runInstallCA([]string{"-h"}, httpserver.Locator{}, &stdout, &stderr); err != nil {
+	if err := runInstallCA([]string{"-h"}, httpserver.Locator{}, hostTrustStore(), &stdout, &stderr); err != nil {
 		t.Errorf("install-ca -h = %v, want nil", err)
 	}
 }
