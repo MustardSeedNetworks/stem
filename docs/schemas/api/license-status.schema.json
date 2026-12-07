@@ -41,6 +41,9 @@
         },
         "message": {
           "type": "string"
+        },
+        "hint": {
+          "type": "string"
         }
       },
       "additionalProperties": false,

@@ -3,14 +3,10 @@
  *
  * The daemon answers a failure with `{code, message, hint, field?, requestId,
  * retryAfter?}` (foundation ADR 0006), and foundation's auth-ui turns that into
- * an `ApiError`. This daemon has not finished moving to that body, so a failed
- * response is read here rather than passed to auth-ui directly:
- *
- * - the older envelope `{error, code, message}` is handled by auth-ui itself;
- * - a plain-text body (sign-in, MFA and the CSRF middleware wrote them) becomes
- *   the message, so the sentence the operator used to see is not replaced by
- *   "The server answered 401 without details";
- * - the 402 feature gate is mapped by `legacyFeatureGate` below.
+ * an `ApiError`. A failed response is read here rather than passed to auth-ui
+ * directly so that a plain-text body (a proxy, or anything else in front of
+ * the daemon) becomes the message instead of "The server answered 502 without
+ * details".
  *
  * `ApiFailure` is how a helper throws an `ApiError`: `toApiError` would reduce a
  * plain `Error` to "Something went wrong in the interface", which is the
@@ -80,32 +76,6 @@ function parseJsonObject(text: string): Record<string, unknown> | undefined {
   }
 }
 
-function stringField(body: Record<string, unknown>, key: string): string | undefined {
-  const value = body[key];
-  return typeof value === 'string' && value !== '' ? value : undefined;
-}
-
-/**
- * The 402 an unlicensed daemon answers a gated action with:
- * `{error, code: "TIER_TOO_LOW", requiredFeature, upgradeMessage}`. The message
- * names the feature and the tier from the translation catalog (the daemon's
- * `error` is the fixed sentence "Feature requires a higher tier"); the hint is
- * the daemon's own upgrade instruction. D-STEM-82 answers 422 with a
- * precondition body that carries both, and this goes with it.
- */
-function legacyFeatureGate(status: number, body: Record<string, unknown>): ApiError | undefined {
-  if (status !== 402 || body.code !== 'TIER_TOO_LOW') {
-    return undefined;
-  }
-  const hint = stringField(body, 'upgradeMessage');
-  return {
-    code: 'precondition',
-    message: i18n.t('errors:test.featureGate', { feature: stringField(body, 'requiredFeature') }),
-    status,
-    ...(hint === undefined ? {} : { hint }),
-  };
-}
-
 /** Reads a failed response into an `ApiError`. Consumes the body. */
 export async function failureFromResponse(response: Response): Promise<ApiError> {
   let text = '';
@@ -122,10 +92,7 @@ export async function failureFromResponse(response: Response): Promise<ApiError>
   }
   const body = parseJsonObject(text);
   if (body !== undefined) {
-    return (
-      legacyFeatureGate(response.status, body) ??
-      apiErrorFromBody(response.status, body, response.headers, response.statusText)
-    );
+    return apiErrorFromBody(response.status, body, response.headers, response.statusText);
   }
   const plain = text.trim();
   const usable = plain !== '' && plain.length <= MAX_TEXT_MESSAGE && !plain.startsWith('<');
