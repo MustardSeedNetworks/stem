@@ -4,6 +4,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -12,6 +13,7 @@ import (
 	"encoding/pem"
 	"errors"
 	"flag"
+	"io"
 	"math/big"
 	"os"
 	"path/filepath"
@@ -133,7 +135,7 @@ func privateCertDir(t *testing.T) string {
 func printFingerprint(t *testing.T, locator httpserver.Locator, extra ...string) (string, string, error) {
 	t.Helper()
 	var stdout, stderr bytes.Buffer
-	err := runInstallCA(append([]string{"--print-fingerprint"}, extra...), locator, &stdout, &stderr)
+	err := runInstallCA(append([]string{"--print-fingerprint"}, extra...), locator, hostTrustStore(), &stdout, &stderr)
 	return stdout.String(), stderr.String(), err
 }
 
@@ -262,7 +264,7 @@ func TestInstallCAUnreadableCertificateNamesThePath(t *testing.T) {
 
 func TestInstallCAHelpIsNotAnError(t *testing.T) {
 	var stdout, stderr bytes.Buffer
-	if err := runInstallCA([]string{"-h"}, httpserver.Locator{}, &stdout, &stderr); err != nil {
+	if err := runInstallCA([]string{"-h"}, httpserver.Locator{}, hostTrustStore(), &stdout, &stderr); err != nil {
 		t.Errorf("install-ca -h = %v, want nil", err)
 	}
 }
@@ -280,4 +282,94 @@ func TestInstallCAMissingEnvDirectoryIsNamed(t *testing.T) {
 	if want := filepath.Join(missing, "server.crt"); !strings.Contains(stderr, want) {
 		t.Errorf("stderr does not name %q:\n%s", want, stderr)
 	}
+}
+
+// fakeTrustStore records which certificate bytes each call named.
+type fakeTrustStore struct {
+	installed, removed [][]byte
+}
+
+func (f *fakeTrustStore) store(t *testing.T) trustStore {
+	t.Helper()
+	read := func(opts truststore.CAOptions) []byte {
+		data, err := os.ReadFile(opts.Locator.CertFile)
+		if err != nil {
+			t.Fatalf("trust store call named %q: %v", opts.Locator.CertFile, err)
+		}
+		return data
+	}
+	return trustStore{
+		install: func(_ context.Context, _ io.Writer, opts truststore.CAOptions) error {
+			f.installed = append(f.installed, read(opts))
+			return nil
+		},
+		uninstall: func(_ context.Context, _ io.Writer, opts truststore.CAOptions) error {
+			f.removed = append(f.removed, read(opts))
+			return nil
+		},
+	}
+}
+
+// The trust store holds the bytes that were trusted, and the daemon replaces
+// its pair (expiry, the v0.29.2 name-constrained regeneration). Removal and a
+// re-trust must name what was trusted, not what is served now.
+func TestInstallCARemovesWhatItTrusted(t *testing.T) {
+	uninstall := []string{"--uninstall"}
+	tests := []struct {
+		name        string
+		replace     bool // the daemon replaces its pair between the two runs
+		second      []string
+		wantRemoved int  // certificates removed by the second run
+		wantRecord  bool // a record remains after the second run
+	}{
+		{"uninstall after the pair was replaced removes the trusted one", true, uninstall, 1, false},
+		{"uninstall of an unchanged pair removes it", false, uninstall, 1, false},
+		{"re-trust after the pair was replaced removes the old one first", true, nil, 1, true},
+		{"re-trust of an unchanged pair removes nothing", false, nil, 0, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			dir := t.TempDir()
+			first, fake := trustTwice(t, dir, tt.replace, tt.second)
+			if len(fake.removed) != tt.wantRemoved {
+				t.Fatalf("removed %d certificates, want %d", len(fake.removed), tt.wantRemoved)
+			}
+			for _, removed := range fake.removed {
+				if !bytes.Equal(removed, first) {
+					t.Error("removed a certificate other than the one trusted first")
+				}
+			}
+			_, statErr := os.Stat(filepath.Join(dir, trustedRecordName))
+			if (statErr == nil) != tt.wantRecord {
+				t.Errorf("record present = %v, want %v", statErr == nil, tt.wantRecord)
+			}
+		})
+	}
+}
+
+// trustTwice trusts the certificate in dir, optionally replaces the pair, then
+// runs install-ca again with second. It returns the first certificate's bytes
+// and what the second run did to the trust store.
+func trustTwice(t *testing.T, dir string, replace bool, second []string) ([]byte, *fakeTrustStore) {
+	t.Helper()
+	certPath, _ := writeSelfSignedCert(t, dir)
+	first, err := os.ReadFile(certPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fake := &fakeTrustStore{}
+	run := func(args ...string) {
+		var stdout, stderr bytes.Buffer
+		all := append([]string{"--cert", certPath}, args...)
+		if runErr := runInstallCA(all, httpserver.Locator{}, fake.store(t), &stdout, &stderr); runErr != nil {
+			t.Fatalf("install-ca %v: %v\n%s", args, runErr, stderr.String())
+		}
+	}
+	run()
+	if replace {
+		writeSelfSignedCert(t, dir)
+	}
+	fake.removed = nil
+	run(second...)
+	return first, fake
 }
