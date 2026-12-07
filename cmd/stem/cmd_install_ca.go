@@ -89,12 +89,12 @@ Flags:`)
 
 // installCACmd is the entry point for the `stem install-ca` subcommand.
 func installCACmd(args []string) error {
-	return runInstallCA(args, api.CertLocator(), hostTrustStore(), os.Stdout, os.Stderr)
+	return runInstallCA(args, api.CertLocator(), os.Stdout, os.Stderr)
 }
 
 // runInstallCA runs install-ca against locator, the same one the daemon
 // chooses its certificate directory from. An explicit --cert overrides it.
-func runInstallCA(args []string, locator httpserver.Locator, store trustStore, stdout, stderr io.Writer) error {
+func runInstallCA(args []string, locator httpserver.Locator, stdout, stderr io.Writer) error {
 	flags, err := parseInstallCAFlags(args)
 	if err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -103,13 +103,7 @@ func runInstallCA(args []string, locator httpserver.Locator, store trustStore, s
 		return err
 	}
 	locator.CertFile = flags.certPath
-	opts := truststore.CAOptions{
-		Product:   "stem",
-		Locator:   locator,
-		StartHint: "stem web",
-		Port:      stemWebPort,
-		Cert:      api.CertOptions(),
-	}
+	opts := caOptions(locator)
 
 	ctx, cancel := context.WithTimeout(
 		context.Background(), installCATimeoutSeconds*time.Second)
@@ -119,12 +113,31 @@ func runInstallCA(args []string, locator httpserver.Locator, store trustStore, s
 	case flags.printFingerprint:
 		err = truststore.PrintFingerprint(stdout, opts)
 	case flags.uninstall:
-		err = store.uninstallRecorded(ctx, stdout, opts)
+		err = truststore.UninstallCA(ctx, stdout, opts)
 	default:
-		err = store.trustRecorded(ctx, stdout, opts)
+		err = truststore.InstallCA(ctx, stdout, opts)
 	}
 	if err != nil {
 		_, _ = fmt.Fprintln(stderr, err)
 	}
 	return err
+}
+
+// caOptions is everything stem tells install-ca. Cert is the listener's own
+// options, so only exactly the certificate stem generates for this host is
+// trusted. Record keeps root's copy of what was trusted in a root-only
+// directory, so uninstall and a re-trust after the daemon replaced its pair
+// remove that root, never a file the service can write. On Windows the record
+// is not under %ProgramData%\stem, which the service account can modify.
+func caOptions(locator httpserver.Locator) truststore.CAOptions {
+	return truststore.CAOptions{
+		Product:   "stem",
+		Locator:   locator,
+		StartHint: "stem web",
+		Port:      stemWebPort,
+		Cert:      api.CertOptions(),
+		Record: truststore.Record{Dir: truststore.RecordDir(httpserver.ServiceDirNames{
+			Darwin: "Stem", Linux: "stem", Windows: `Mustard Seed Networks\Stem`,
+		})},
+	}
 }
