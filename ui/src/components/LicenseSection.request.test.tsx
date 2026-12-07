@@ -231,4 +231,35 @@ describe('LicenseSection — requests the daemon actually serves', () => {
     expect(await screen.findByTestId('action-error')).toHaveTextContent('already used');
     expect(screen.getByTestId('action-error-hint')).toHaveTextContent('Activate a license key');
   });
+
+  it('says why the license status could not be read', async () => {
+    fetchMock.mockImplementation(async (url: string) =>
+      url === CSRF_ENDPOINT
+        ? jsonResponse({ token: CSRF_TOKEN })
+        : jsonResponse(
+            {
+              code: 'internal',
+              message: 'The license store is unreadable.',
+              hint: 'See `stem logs`.',
+            },
+            500,
+          ),
+    );
+    render(<LicenseSection />);
+
+    expect(await screen.findByTestId('license-load-error')).toHaveTextContent(
+      'The license store is unreadable.',
+    );
+  });
+
+  it('does not read an HTML page as license information', async () => {
+    fetchMock.mockImplementation(
+      async () => new Response('<html></html>', { headers: { 'Content-Type': 'text/html' } }),
+    );
+    render(<LicenseSection />);
+
+    expect(await screen.findByTestId('license-load-error')).toHaveTextContent(
+      'not with license information',
+    );
+  });
 });

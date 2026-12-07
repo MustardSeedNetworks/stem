@@ -119,4 +119,34 @@ describe('UpdateSection', () => {
     expect(screen.getAllByRole('alert')).toHaveLength(1);
     expect(toggle).toHaveAttribute('aria-checked', 'false');
   });
+
+  it('says why the setting could not be loaded, with the next step and request id', async () => {
+    fetchMock.mockImplementation(async () =>
+      jsonResponse(
+        {
+          code: 'unavailable',
+          message: 'The update setting could not be read.',
+          hint: 'Check the service log.',
+          requestId: 'req-load-1',
+        },
+        503,
+      ),
+    );
+    render(<UpdateSection />);
+
+    expect(await screen.findByTestId('action-error')).toHaveTextContent(
+      'The update setting could not be read.',
+    );
+    expect(screen.getByTestId('action-error-hint')).toHaveTextContent('service log');
+    expect(screen.getByTestId('action-error-request-id')).toHaveTextContent('req-load-1');
+  });
+
+  it('says the service is unreachable when the request never arrives', async () => {
+    fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
+    render(<UpdateSection />);
+
+    expect(await screen.findByTestId('action-error')).toHaveTextContent(
+      'Could not reach the server.',
+    );
+  });
 });
