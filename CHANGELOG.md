@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.42.0](https://github.com/MustardSeedNetworks/stem/compare/v0.41.14...v0.42.0) (2026-12-07)
+
+
+### Features
+
+* **ui:** show every failed action's reason and next step ([#2237](https://github.com/MustardSeedNetworks/stem/issues/2237)) ([3a372ec](https://github.com/MustardSeedNetworks/stem/commit/3a372ec0edcf42c34ae2e46d52a81ef7986d13f8))
+
+
+### Bug Fixes
+
+* **ci:** run the merge-queue ejection guard on merge_group ([#2243](https://github.com/MustardSeedNetworks/stem/issues/2243)) ([5d28bdf](https://github.com/MustardSeedNetworks/stem/commit/5d28bdf9f81f765942f1f2d7f69cb468d8a72496)), closes [#2238](https://github.com/MustardSeedNetworks/stem/issues/2238)
+
 ## [0.41.14](https://github.com/MustardSeedNetworks/stem/compare/v0.41.13...v0.41.14) (2026-12-07)
 
 
