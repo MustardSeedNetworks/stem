@@ -57,6 +57,8 @@ function mockFetchWithCsrf(handler: (url: string) => Response): ReturnType<typeo
 }
 
 beforeEach(() => {
+  // The failure paths under test log a diagnostic (utils/logger); the suite fails on unexpected console output.
+  vi.spyOn(console, 'warn').mockImplementation(() => undefined);
   window.localStorage.clear();
   invalidateCsrfToken();
   cancelQueries.mockClear();

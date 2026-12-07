@@ -74,6 +74,8 @@ function mockEndpoints(complete?: () => Response): void {
 }
 
 beforeEach(() => {
+  // The failure paths under test log a diagnostic (utils/logger); the suite fails on unexpected console output.
+  vi.spyOn(console, 'warn').mockImplementation(() => undefined);
   onRecoveryComplete = vi.fn();
   onBackToLogin = vi.fn();
   fetchMock = vi.fn();

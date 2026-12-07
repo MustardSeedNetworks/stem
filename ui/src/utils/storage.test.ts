@@ -3,6 +3,7 @@ import { safeGetItem, safeSetItem } from './storage';
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   localStorage.clear();
 });
 
@@ -22,7 +23,9 @@ describe('safeGetItem and safeSetItem', () => {
         throw new DOMException('blocked', 'SecurityError');
       },
     });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     expect(safeGetItem('k')).toBeNull();
+    expect(warn).toHaveBeenCalledTimes(1);
   });
 
   it('reports a refused write as false instead of throwing', () => {
@@ -31,6 +34,8 @@ describe('safeGetItem and safeSetItem', () => {
         throw new DOMException('full', 'QuotaExceededError');
       },
     });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     expect(safeSetItem('k', 'v')).toBe(false);
+    expect(warn).toHaveBeenCalledTimes(1);
   });
 });
