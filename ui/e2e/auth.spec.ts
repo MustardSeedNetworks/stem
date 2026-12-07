@@ -56,10 +56,17 @@ test.describe('Authentication', () => {
     await page.getByTestId('login-username').fill('invalid');
     await page.getByTestId('login-password').fill('wrongpassword');
     await page.getByTestId('login-submit').click();
-    // role=alert is i18n-stable; the login error surface emits it
-    // natively. Previous /invalid|error|failed/i regex would miss
-    // under es locale ("invalido", "fallido", etc.).
-    await expect(page.getByRole('alert')).toBeVisible();
+    // The daemon's own refusal, rendered by ActionError: what happened, the
+    // next step (which names the lockout rule without saying whether this
+    // account is locked) and the request ID of the log line.
+    const error = page.getByTestId('login-error');
+    await expect(error.getByTestId('action-error')).toContainText(
+      'The username or password was not accepted.',
+    );
+    await expect(error.getByTestId('action-error-hint')).toContainText(
+      'sign-in pauses for 15 minutes',
+    );
+    await expect(error.getByTestId('action-error-request-id')).not.toBeEmpty();
   });
 
   test('should login with valid credentials', async () => {

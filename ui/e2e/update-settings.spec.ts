@@ -57,3 +57,55 @@ test.describe('Automatic update toggle', () => {
     await expect(toggle).toHaveAttribute('aria-checked', 'false');
   });
 });
+
+/**
+ * A failed save says why and what to do, beside the switch, and the switch
+ * does not claim a state the daemon did not keep.
+ *
+ * The daemon cannot be made to fail this write from a browser (its data
+ * directory is private to the run), so the POST is answered with the body the
+ * daemon writes for an unwritable settings file: storageError's permission
+ * refusal through apierr.Write (internal/api/errors.go). The GET is the real
+ * daemon's, so the switch starts from what the daemon actually holds.
+ */
+test.describe('Automatic update toggle, failed save', () => {
+  test.beforeEach(async ({ page }) => {
+    await skipSetupWizard(page);
+  });
+
+  test('shows the reason, the next step and the request ID', async ({ page }) => {
+    const refusal = {
+      code: 'permission_denied',
+      message: 'The service cannot access /var/lib/stem/update-settings.json: permission denied.',
+      hint: 'Give the service account write access to it; check with `ls -l /var/lib/stem/update-settings.json`.',
+      requestId: 'E2EUPDATESAVE01',
+    };
+    await page.route('**/api/v1/update/settings', async (route) => {
+      if (route.request().method() !== 'POST') {
+        await route.fallback();
+        return;
+      }
+      await route.fulfill({
+        status: 403,
+        contentType: 'application/json; charset=utf-8',
+        headers: { 'X-Request-ID': refusal.requestId },
+        body: JSON.stringify(refusal),
+      });
+    });
+
+    await page.goto('/');
+    await rail(page, 'rail-settings').click();
+    await openSettingsTab(page, 'License & updates');
+    const section = page.getByTestId('settings-update-section');
+    const toggle = section.getByRole('switch', { name: 'Automatic updates' });
+    await expect(toggle).toHaveAttribute('aria-checked', 'false');
+
+    await toggle.click();
+
+    const error = page.getByTestId('settings-update-error');
+    await expect(error.getByTestId('action-error')).toContainText(refusal.message);
+    await expect(error.getByTestId('action-error-hint')).toContainText('write access');
+    await expect(error.getByTestId('action-error-request-id')).toContainText(refusal.requestId);
+    await expect(toggle).toHaveAttribute('aria-checked', 'false');
+  });
+});

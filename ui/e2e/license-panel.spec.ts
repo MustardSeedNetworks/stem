@@ -94,18 +94,26 @@ test.describe('License panel', () => {
     await drawer.getByRole('button', { name: 'Activate License', exact: true }).click();
 
     const response = await activate;
-    // 403 is the CSRF rejection, 404/HTML the SPA fallback. A 200 means the
-    // handler itself answered — with a rejection of this unsigned key, which
-    // is the correct answer and the one the operator must see.
-    expect(response.status()).toBe(200);
+    // 403 is the CSRF rejection, 404/HTML the SPA fallback. The handler's own
+    // refusal of this unsigned key is a 400 carrying foundation's typed
+    // licence reason and its next step (ADR-0006).
+    expect(response.status()).toBe(400);
     expect(response.request().headers()['x-csrf-token'] ?? '').not.toBe('');
 
-    const body = (await response.json()) as { success: boolean; message: string };
-    expect(body.success).toBe(false);
-    expect(body.message).not.toBe('');
+    const body = (await response.json()) as {
+      code: string;
+      message: string;
+      hint: string;
+      field: string;
+    };
+    expect(body.code).toBe('invalid_input');
+    expect(body.field).toBe('licenseKey');
+    expect(body.hint).not.toBe('');
 
-    // The daemon's verdict, not the blanket network message.
-    await expect(drawer.getByText('Connection failed')).toBeHidden();
-    await expect(drawer.getByText(body.message, { exact: false })).toBeVisible();
+    // The daemon's verdict and next step, not the blanket network message.
+    const error = drawer.getByTestId('action-error');
+    await expect(error).toContainText(body.message);
+    await expect(error.getByTestId('action-error-hint')).toContainText(body.hint);
+    await expect(error.getByTestId('action-error-request-id')).not.toBeEmpty();
   });
 });
