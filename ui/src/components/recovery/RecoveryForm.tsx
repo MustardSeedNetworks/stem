@@ -1,6 +1,10 @@
+import { failureFromResponse, toActionError } from '../../lib/apiError';
 import { FormField } from '../../shared/FormField';
 import { Input } from '../../shared/Input';
 import { Tooltip } from '../../shared/Tooltip';
+import { useActionError } from '../../shared/useActionError';
+import { logError, logWarn } from '../../utils/logger';
+import { ActionErrorNotice } from '../ActionErrorNotice';
 /**
  * @fileoverview Password Recovery Form Component
  * @description Allows admin to recover password using filesystem-based token.
@@ -151,19 +155,26 @@ export function RecoveryForm({
   const { t } = useTranslation('recovery');
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [submitError, setSubmitError] = useState<string | null>(null);
   const [remainingTime, setRemainingTime] = useState(initialRemainingTime);
   const [instructions, setInstructions] = useState<RecoveryInstructions | null>(null);
 
   const {
     register,
     handleSubmit,
+    watch,
     formState: { errors, isSubmitting },
   } = useForm<RecoveryFormFields>({
     resolver: valibotResolver(RecoveryCompleteSchema),
     defaultValues: { token: '', password: '', confirmPassword: '' },
     mode: 'onBlur',
   });
+
+  // A refused recovery stays on screen until the token or password is edited.
+  const {
+    error: submitError,
+    setError: setSubmitError,
+    clear: clearSubmitError,
+  } = useActionError(watch(['token', 'password', 'confirmPassword']));
 
   // Fetch recovery instructions on mount
   useEffect(() => {
@@ -176,13 +187,15 @@ export function RecoveryForm({
           // treated the same as an unavailable endpoint -- no panel.
           setInstructions(parseRecoveryInstructions(await response.json()));
         }
-      } catch {
-        // Instructions are optional, don't error
+      } catch (error) {
+        // Instructions are optional: the form works without the panel.
+        logWarn('recovery-instructions-unavailable', {
+          component: 'RecoveryForm',
+          additionalData: { error: error instanceof Error ? error.message : 'request failed' },
+        });
       }
     };
-    fetchInstructions().catch(() => {
-      // Already handled silently inside
-    });
+    fetchInstructions().catch((error: unknown) => logError(error, { component: 'RecoveryForm' }));
   }, []);
 
   // Countdown timer for token expiry
@@ -209,25 +222,33 @@ export function RecoveryForm({
   };
 
   const onSubmit: SubmitHandler<RecoveryFormFields> = async ({ token, password }) => {
-    setSubmitError(null);
+    clearSubmitError();
     try {
       const response = await fetch('/api/v1/recovery/complete', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ token: token.trim(), password }),
       });
-      const data = await (response.json() as Promise<{
+      if (!response.ok) {
+        setSubmitError(await failureFromResponse(response));
+        return;
+      }
+      // A 200 that is not `success: true` is a refusal (removed by D-STEM-82).
+      const data = (await response.json()) as {
         success?: boolean;
         message?: string;
         error?: string;
-      }>);
-      if (response.ok && data.success === true) {
+      };
+      if (data.success === true) {
         onRecoveryComplete();
       } else {
-        setSubmitError(data.message ?? data.error ?? t('errors.recoveryFailed'));
+        setSubmitError({
+          code: 'invalid_input',
+          message: data.message || data.error || t('errors.recoveryFailed'),
+        });
       }
-    } catch {
-      setSubmitError(t('errors.networkError'));
+    } catch (thrown) {
+      setSubmitError(toActionError(thrown));
     }
   };
 
@@ -336,11 +357,7 @@ export function RecoveryForm({
           />
 
           {/* Submit error (network / server) */}
-          {submitError !== null && (
-            <div role="alert" aria-live="assertive" className={cn(alert.base, alert.variant.error)}>
-              {submitError}
-            </div>
-          )}
+          <ActionErrorNotice error={submitError} wrapperTestId="recovery-error" />
 
           {/* Submit button */}
           <button

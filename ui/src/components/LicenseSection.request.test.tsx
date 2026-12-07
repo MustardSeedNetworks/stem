@@ -160,4 +160,106 @@ describe('LicenseSection — requests the daemon actually serves', () => {
       expect(screen.getByText('Invalid license key format')).toBeInTheDocument();
     });
   });
+
+  // The daemon this UI shipped against answered a refused key 200 with
+  // {success:false, message}; the next answers 400 with the failure body.
+  // Both must show the reason; the new one also shows the next step and id.
+  it('shows a refusal answered 200 with success:false (older daemon) as a failure', async () => {
+    respondWith(jsonResponse({ success: false, message: 'License key is expired' }));
+    render(<LicenseSection />);
+    await screen.findByPlaceholderText('MSN1.<payload>.<signature>');
+
+    await typeKeyAndActivate();
+
+    expect(await screen.findByTestId('action-error')).toHaveTextContent('License key is expired');
+    expect(screen.queryByText('Licensed: Professional')).toBeNull();
+  });
+
+  it('shows the message, next step and request id of a 400 failure body', async () => {
+    respondWith(
+      jsonResponse(
+        {
+          code: 'invalid_input',
+          message: 'That license key is not valid.',
+          hint: 'Copy the whole key from the purchase email, including the MSN1 prefix.',
+          field: 'licenseKey',
+          requestId: 'req-lic-1',
+        },
+        400,
+      ),
+    );
+    render(<LicenseSection />);
+    await screen.findByPlaceholderText('MSN1.<payload>.<signature>');
+
+    await typeKeyAndActivate();
+
+    expect(await screen.findByTestId('action-error')).toHaveTextContent(
+      'That license key is not valid.',
+    );
+    expect(screen.getByTestId('action-error-hint')).toHaveTextContent('purchase email');
+    expect(screen.getByTestId('action-error-request-id')).toHaveTextContent('req-lic-1');
+  });
+
+  it('keeps the refusal until the key is edited', async () => {
+    respondWith(jsonResponse({ success: false, message: 'License key is expired' }));
+    render(<LicenseSection />);
+    await screen.findByPlaceholderText('MSN1.<payload>.<signature>');
+    await typeKeyAndActivate();
+    expect(await screen.findByTestId('action-error')).toBeInTheDocument();
+
+    await userEvent.type(screen.getByPlaceholderText('MSN1.<payload>.<signature>'), 'x');
+
+    await waitFor(() => expect(screen.queryByTestId('action-error')).toBeNull());
+  });
+
+  it('shows why a trial could not start', async () => {
+    respondWith(
+      jsonResponse(
+        {
+          code: 'conflict',
+          message: 'A trial was already used on this device.',
+          hint: 'Activate a license key instead.',
+        },
+        409,
+      ),
+    );
+    render(<LicenseSection />);
+    const trial = await screen.findByRole('button', { name: /14-day/i });
+
+    await userEvent.click(trial);
+
+    expect(await screen.findByTestId('action-error')).toHaveTextContent('already used');
+    expect(screen.getByTestId('action-error-hint')).toHaveTextContent('Activate a license key');
+  });
+
+  it('says why the license status could not be read', async () => {
+    fetchMock.mockImplementation(async (url: string) =>
+      url === CSRF_ENDPOINT
+        ? jsonResponse({ token: CSRF_TOKEN })
+        : jsonResponse(
+            {
+              code: 'internal',
+              message: 'The license store is unreadable.',
+              hint: 'See `stem logs`.',
+            },
+            500,
+          ),
+    );
+    render(<LicenseSection />);
+
+    expect(await screen.findByTestId('license-load-error')).toHaveTextContent(
+      'The license store is unreadable.',
+    );
+  });
+
+  it('does not read an HTML page as license information', async () => {
+    fetchMock.mockImplementation(
+      async () => new Response('<html></html>', { headers: { 'Content-Type': 'text/html' } }),
+    );
+    render(<LicenseSection />);
+
+    expect(await screen.findByTestId('license-load-error')).toHaveTextContent(
+      'not with license information',
+    );
+  });
 });

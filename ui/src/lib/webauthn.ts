@@ -1,4 +1,5 @@
 import { deadlineExpired, requestDeadline } from '../utils/http';
+import { type ApiFailure, clientFailure, deadlineFailure, throwIfFailed } from './apiError';
 import type {
   AuthenticationResponse,
   PasskeyAuthResponse,
@@ -28,6 +29,38 @@ function base64UrlToBuffer(value: string): ArrayBuffer {
 function bufferToBase64Url(buffer: ArrayBuffer): string {
   const binary = String.fromCharCode(...new Uint8Array(buffer));
   return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+export function unsupportedFailure(verb: 'use' | 'create'): ApiFailure {
+  return clientFailure(
+    'precondition',
+    `This browser cannot ${verb} a passkey.`,
+    'Use a current browser over https, or sign in with your password.',
+  );
+}
+
+export function cancelledFailure(what: 'sign-in' | 'registration'): ApiFailure {
+  return clientFailure(
+    'aborted',
+    `Passkey ${what} was cancelled.`,
+    'Start again and approve the prompt on your device.',
+  );
+}
+
+/** The browser refuses a ceremony the user dismisses with NotAllowedError; that is a cancel, not a bug. */
+export async function ceremony<T>(run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'NotAllowedError') {
+      throw clientFailure(
+        'aborted',
+        'The passkey prompt was dismissed or timed out.',
+        'Start again and approve the prompt on your device.',
+      );
+    }
+    throw error;
+  }
 }
 
 export function isPasskeySupported(): boolean {
@@ -123,7 +156,7 @@ async function sendJSON(path: string, body: unknown, request: PasskeyTransport):
     });
   } catch (error) {
     if (deadlineExpired(deadline)) {
-      throw new Error('The passkey endpoint did not respond. Check the connection and try again.');
+      throw deadlineFailure();
     }
     throw error;
   }
@@ -135,22 +168,20 @@ export async function postPasskeyJSON<T>(
   request: PasskeyTransport,
 ): Promise<T> {
   const response = await sendJSON(path, body, request);
-  if (!response.ok) {
-    throw new Error((await response.text()) || `Passkey request failed (HTTP ${response.status})`);
-  }
+  await throwIfFailed(response);
   return (await response.json()) as T;
 }
 
 export async function loginWithPasskey(): Promise<PasskeyAuthResponse> {
   if (!isPasskeySupported()) {
-    throw new Error('This browser cannot use a passkey.');
+    throw unsupportedFailure('use');
   }
   const options = await postPasskeyJSON<WireRequestOptions>('/login/begin', {}, fetch);
-  const credential = await navigator.credentials.get({
-    publicKey: decodeRequestOptions(options),
-  });
+  const credential = await ceremony(() =>
+    navigator.credentials.get({ publicKey: decodeRequestOptions(options) }),
+  );
   if (!(credential instanceof PublicKeyCredential)) {
-    throw new Error('Passkey sign-in was cancelled.');
+    throw cancelledFailure('sign-in');
   }
   return postPasskeyJSON<PasskeyAuthResponse>(
     '/login/finish',

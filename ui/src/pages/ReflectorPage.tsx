@@ -13,6 +13,7 @@
 import { Activity, Clock, Gauge, Play, Square } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ActionErrorNotice } from '../components/ActionErrorNotice';
 import { HeaderInterfaceSelector } from '../components/HeaderInterfaceSelector';
 import { RoleGuard } from '../components/RoleGuard';
 import { StopOutcomeMessage } from '../components/StopOutcomeMessage';
@@ -249,9 +250,11 @@ export function ReflectorPage(): ReactElement {
 
   const rollupBody = !reflectorSupported
     ? platformReason || unsupportedTooltip
-    : reflectorRunning
-      ? undefined
-      : t('reflector.idleBody');
+    : stats.testStatus === 'error' && stats.errorHint
+      ? stats.errorHint
+      : reflectorRunning
+        ? undefined
+        : t('reflector.idleBody');
 
   const handleSwitchToTestMaster = (): void => {
     setRole('test_master');
@@ -317,7 +320,11 @@ export function ReflectorPage(): ReactElement {
 
           <StopOutcomeMessage outcome={reflectorStopOutcome} />
 
-          {reflectorStartError ? <Alert tone="error">{reflectorStartError}</Alert> : null}
+          {reflectorStartError ? (
+            <div className="w-full basis-full" data-testid="reflector-start-error">
+              <ActionErrorNotice error={reflectorStartError} />
+            </div>
+          ) : null}
 
           <div
             className="flex items-center gap-default ml-auto"

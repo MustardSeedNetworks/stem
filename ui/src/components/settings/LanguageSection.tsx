@@ -10,6 +10,7 @@ import { languages } from '../../i18n';
 import { Card } from '../../shared/Card';
 import { FormField } from '../../shared/FormField';
 import { Select } from '../../shared/Select';
+import { logError } from '../../utils/logger';
 
 export function LanguageSection(): ReactElement {
   const { t, i18n } = useTranslation('common');
@@ -21,8 +22,8 @@ export function LanguageSection(): ReactElement {
             {...control}
             value={i18n.resolvedLanguage ?? i18n.language}
             onValueChange={(code): void => {
-              i18n.changeLanguage(code).catch(() => {
-                // Language change failure is handled gracefully by i18next
+              i18n.changeLanguage(code).catch((error: unknown) => {
+                logError(error, { component: 'LanguageSection', action: 'changeLanguage' });
               });
             }}
             options={languages.map((lang) => ({ value: lang.code, label: lang.nativeLabel }))}

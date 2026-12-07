@@ -74,6 +74,8 @@ function mockEndpoints(complete?: () => Response): void {
 }
 
 beforeEach(() => {
+  // The failure paths under test log a diagnostic (utils/logger); the suite fails on unexpected console output.
+  vi.spyOn(console, 'warn').mockImplementation(() => undefined);
   onRecoveryComplete = vi.fn();
   onBackToLogin = vi.fn();
   fetchMock = vi.fn();
@@ -196,6 +198,20 @@ describe('a response that is not a success', () => {
       'Recovery failed',
     ],
     ['401 with a message', () => jsonResponse({ message: 'token expired' }, 401), 'token expired'],
+    [
+      '400 with the new failure body',
+      () =>
+        jsonResponse(
+          {
+            code: 'invalid_input',
+            message: 'That recovery token is not valid.',
+            hint: 'Read it again from the file named above.',
+            requestId: 'req-rec-1',
+          },
+          400,
+        ),
+      'That recovery token is not valid.',
+    ],
   ])('%s shows the error and does not complete recovery', async (_label, complete, expected) => {
     const user = userEvent.setup();
     mockEndpoints(complete);
@@ -213,7 +229,7 @@ describe('a response that is not a success', () => {
     const user = userEvent.setup();
     fetchMock.mockImplementation((url: string) =>
       url === '/api/v1/recovery/complete'
-        ? Promise.reject(new Error('connection refused'))
+        ? Promise.reject(new TypeError('connection refused'))
         : Promise.resolve(noInstructions()),
     );
     renderForm();
@@ -221,9 +237,8 @@ describe('a response that is not a success', () => {
     await fillValid(user);
     await user.click(screen.getByRole('button', { name: 'Reset Password' }));
 
-    expect(
-      await screen.findByText('Unable to reach server. Please try again.'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Could not reach the server.')).toBeInTheDocument();
+    expect(screen.getByTestId('action-error-hint')).toBeInTheDocument();
     expect(onRecoveryComplete).not.toHaveBeenCalled();
   });
 });

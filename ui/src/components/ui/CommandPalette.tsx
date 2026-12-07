@@ -12,6 +12,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import type { SidebarNavGroup } from '../../ui/Sidebar';
+import { logError } from '../../utils/logger';
 
 export interface CommandPaletteAction {
   id: string;
@@ -106,7 +107,9 @@ export function CommandPalette({
                       handleSelect(() => {
                         const result = navigate(item.path) as void | Promise<void>;
                         if (result instanceof Promise) {
-                          result.catch(() => undefined);
+                          result.catch((error: unknown) =>
+                            logError(error, { component: 'CommandPalette', action: 'navigate' }),
+                          );
                         }
                       })
                     }

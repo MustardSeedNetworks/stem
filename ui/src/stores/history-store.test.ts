@@ -34,6 +34,8 @@ function stored(): HistoricalResult[] {
 beforeEach(() => {
   window.localStorage.clear();
   vi.restoreAllMocks();
+  // The failure paths under test log a diagnostic (utils/logger); the suite fails on unexpected console output.
+  vi.spyOn(console, 'warn').mockImplementation(() => undefined);
   useHistoryStore.setState({ results: [], lastRecorded: null });
 });
 

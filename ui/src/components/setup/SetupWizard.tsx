@@ -11,12 +11,17 @@ import { useEffect, useState } from 'react';
 import { type SubmitHandler, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { type StemRole, useRole } from '../../contexts/RoleContext';
+import { deadlineFailure, failureFromResponse, toActionError } from '../../lib/apiError';
 import { SetupWizardSchema } from '../../schemas/auth';
 import { Button } from '../../shared/Button';
 import { FormField } from '../../shared/FormField';
 import { Input } from '../../shared/Input';
 import { RadioGroup } from '../../shared/RadioGroup';
+import { useActionError } from '../../shared/useActionError';
+import type { PerformLoginResult } from '../../stores/auth-store';
 import { deadlineExpired, requestDeadline } from '../../utils/http';
+import { logWarn } from '../../utils/logger';
+import { ActionErrorNotice } from '../ActionErrorNotice';
 
 /** Minimum password length (matches backend validation) */
 const MIN_PASSWORD_LENGTH = 12;
@@ -32,7 +37,7 @@ interface SetupWizardProps {
   /** Callback invoked when setup is complete and user is logged in */
   onComplete: () => void;
   /** Function to attempt login after password is set */
-  onLogin: (username: string, password: string) => Promise<boolean>;
+  onLogin: (username: string, password: string) => Promise<PerformLoginResult>;
   /** Optional pre-generated password suggestion */
   suggestedPassword?: string;
   /** Username from setup status */
@@ -59,19 +64,26 @@ export function SetupWizard({
   const [selectedRole, setSelectedRole] = useState<StemRole>(currentRole);
   const [passwordMode, setPasswordMode] = useState<'generated' | 'custom'>('custom');
   const [showPassword, setShowPassword] = useState(false);
-  const [submitError, setSubmitError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
   const {
     register,
     handleSubmit,
     setValue,
+    watch,
     formState: { errors, isSubmitting },
   } = useForm<SetupFormFields>({
     resolver: valibotResolver(SetupWizardSchema),
     defaultValues: { setupToken: '', password: '', confirmPassword: '' },
     mode: 'onBlur',
   });
+
+  // A failed submit stays on screen until the operator edits what they sent.
+  const {
+    error: submitError,
+    setError: setSubmitError,
+    clear: clearSubmitError,
+  } = useActionError(watch(['setupToken', 'password', 'confirmPassword']));
 
   // Update password fields when switching to generated mode
   useEffect(() => {
@@ -92,21 +104,29 @@ export function SetupWizard({
       setValue('confirmPassword', '', { shouldValidate: false });
       setShowPassword(false);
     }
-    setSubmitError(null);
+    clearSubmitError();
   };
 
   const handleCopyPassword = (): void => {
     if (suggestedPassword) {
-      navigator.clipboard.writeText(suggestedPassword).catch(() => {
-        // Clipboard API failed silently
-      });
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      navigator.clipboard.writeText(suggestedPassword).then(
+        () => {
+          setCopied(true);
+          setTimeout(() => setCopied(false), 2000);
+        },
+        (error: unknown) => {
+          // The password is on screen and can be selected by hand.
+          logWarn('setup-password-copy-refused', {
+            component: 'SetupWizard',
+            additionalData: { error: error instanceof Error ? error.message : 'clipboard refused' },
+          });
+        },
+      );
     }
   };
 
   const onSubmit: SubmitHandler<SetupFormFields> = async ({ setupToken, password }) => {
-    setSubmitError(null);
+    clearSubmitError();
     // Declared outside the try so the catch can read it.
     const deadline = requestDeadline();
     try {
@@ -117,25 +137,19 @@ export function SetupWizard({
         signal: deadline,
       });
       if (!response.ok) {
-        const data = await (response.json() as Promise<{
-          error?: string;
-          message?: string;
-        }>);
-        setSubmitError(data.message ?? data.error ?? t('errors.setupFailed'));
+        setSubmitError(await failureFromResponse(response));
         return;
       }
       // Persist the chosen role to RoleContext + localStorage.
       setRole(selectedRole);
       // Automatically log in with the new password.
-      const loginSuccess = await onLogin(username, password);
-      if (!loginSuccess) {
-        setSubmitError(t('errors.loginFailed'));
-        onComplete();
-        return;
-      }
+      // A failed sign-in is shown on the sign-in screen the wizard hands over
+      // to (the store keeps the reason), so the operator is not left here with
+      // a setup that already succeeded.
+      await onLogin(username, password);
       onComplete();
-    } catch {
-      setSubmitError(deadlineExpired(deadline) ? t('errors.timeout') : t('errors.networkError'));
+    } catch (thrown) {
+      setSubmitError(deadlineExpired(deadline) ? deadlineFailure().error : toActionError(thrown));
     }
   };
 
@@ -374,14 +388,11 @@ export function SetupWizard({
           ) : null}
 
           {/* Submit error (network / server) */}
-          {submitError !== null ? (
-            <div
-              role="alert"
-              className="mb-content pad-sm rounded-xl bg-status-error/10 border border-status-error/20 text-sm text-status-error-strong"
-            >
-              {submitError}
-            </div>
-          ) : null}
+          <ActionErrorNotice
+            error={submitError}
+            className="mb-content"
+            wrapperTestId="setup-error"
+          />
 
           {/* Submit button */}
           <Button

@@ -49,6 +49,8 @@ function renderGate(path: '/tests/benchmark' | '/tests/certify' = '/tests/benchm
 
 describe('ModuleGate', () => {
   beforeEach(async () => {
+    // The failure paths under test log a diagnostic (utils/logger); the suite fails on unexpected console output.
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     mockFetch.mockReset();
     await i18n.changeLanguage('en');
   });

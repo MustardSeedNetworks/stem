@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiFailure } from '../../lib/apiError';
 
 // authFetch expires the session through the query client on a dead session,
 // and jsdom has no real one.
@@ -8,7 +9,7 @@ vi.mock('../../lib/queryClient', () => ({
 
 import { invalidateCsrfToken } from '../../lib/csrf';
 import { useAuthStore } from '../../stores/auth-store';
-import { MFAError, mfaApi } from './mfaApi';
+import { mfaApi } from './mfaApi';
 
 /**
  * These are the tests mfaApi never had.
@@ -100,12 +101,9 @@ describe('mfaApi CSRF handling', () => {
     expect(new Headers(init.headers).get('X-Csrf-Token')).toBe('token-2');
   });
 
-  it('expires the session on a persistent plain-text 403 rather than retrying forever', async () => {
-    // A 403 the daemon sends as plain text is a CSRF/unknown rejection, and one
-    // that survives a fresh token means the session is gone. That is the whole
-    // product's rule (auth-store header), not an MFA-local one — before #1253
-    // this surface answered it with MFAError and left the operator signed in
-    // with a session the daemon had already stopped honouring.
+  it('reports a 403 that survives a fresh token as a failure, and keeps the session', async () => {
+    // A 403 is never a sign-out (a dead session is a 401): one retry with a
+    // fresh token, then the refusal goes to the caller to show.
     let verifyAttempts = 0;
     vi.stubGlobal(
       'fetch',
@@ -118,28 +116,35 @@ describe('mfaApi CSRF handling', () => {
       }),
     );
 
-    await expect(mfaApi.totpVerify('123456')).rejects.toThrow('Forbidden');
+    await expect(mfaApi.totpVerify('123456')).rejects.toMatchObject({
+      error: { code: 'permission_denied', message: 'forbidden', status: 403 },
+    });
     expect(verifyAttempts, 'one retry, then report it').toBe(2);
-    expect(useAuthStore.getState().isAuthenticated).toBe(false);
+    expect(useAuthStore.getState().isAuthenticated).toBe(true);
   });
 
-  it('reports a permission denial as MFAError and keeps the session', async () => {
+  it('reports a permission denial with its reason and keeps the session', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async (input: string | URL | Request) => {
         if (String(input) === CSRF_ENDPOINT) {
           return jsonResponse({ token: 'token-1' });
         }
-        return jsonResponse({ code: 'PERMISSION_DENIED', message: 'nope' }, 403);
+        return jsonResponse(
+          { code: 'permission_denied', message: 'nope', hint: 'Ask an administrator.' },
+          403,
+        );
       }),
     );
 
-    await expect(mfaApi.totpVerify('123456')).rejects.toBeInstanceOf(MFAError);
-    await expect(mfaApi.totpVerify('123456')).rejects.toMatchObject({ status: 403 });
+    await expect(mfaApi.totpVerify('123456')).rejects.toBeInstanceOf(ApiFailure);
+    await expect(mfaApi.totpVerify('123456')).rejects.toMatchObject({
+      error: { code: 'permission_denied', message: 'nope', hint: 'Ask an administrator.' },
+    });
     expect(useAuthStore.getState().isAuthenticated).toBe(true);
   });
 
-  it('maps a non-403 failure to MFAError with the response status', async () => {
+  it('maps a non-403 failure to an ApiFailure carrying the daemon text', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async (input: string | URL | Request) => {
@@ -151,9 +156,8 @@ describe('mfaApi CSRF handling', () => {
     );
 
     await expect(mfaApi.totpVerify('123456')).rejects.toMatchObject({
-      name: 'MFAError',
-      status: 400,
-      message: 'code already used',
+      name: 'ApiFailure',
+      error: { status: 400, message: 'code already used' },
     });
   });
 

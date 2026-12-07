@@ -62,5 +62,11 @@
     "invalidRequestBody": "Invalid request body",
     "notFound": "Not found",
     "internalError": "Internal server error"
+  },
+  "client": {
+    "timeout": {
+      "message": "The server did not answer in time.",
+      "hint": "Check that the service is running and reachable, then try again."
+    }
   }
 }

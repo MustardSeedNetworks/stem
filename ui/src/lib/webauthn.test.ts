@@ -1,10 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  cancelledFailure,
+  ceremony,
   decodeCreationOptions,
   decodeRequestOptions,
   loginWithPasskey,
   serializeAuthenticationCredential,
   serializeRegistrationCredential,
+  unsupportedFailure,
 } from './webauthn';
 
 const challenge = 'AQID';
@@ -141,5 +144,32 @@ describe('passkey sign-in', () => {
         userHandle: null,
       },
     });
+  });
+});
+
+describe('passkey client failures', () => {
+  it('names an unsupported browser with a next step', () => {
+    const failure = unsupportedFailure('create');
+    expect(failure.error).toMatchObject({
+      code: 'precondition',
+      message: 'This browser cannot create a passkey.',
+    });
+    expect(failure.error.hint).toBeTruthy();
+  });
+
+  it('names a cancelled sign-in as a cancel with a next step', () => {
+    expect(cancelledFailure('sign-in').error).toMatchObject({
+      code: 'aborted',
+      message: 'Passkey sign-in was cancelled.',
+    });
+  });
+
+  it('turns a dismissed prompt (NotAllowedError) into a cancel, and passes other errors through', async () => {
+    await expect(
+      ceremony(() => Promise.reject(new DOMException('no', 'NotAllowedError'))),
+    ).rejects.toMatchObject({ error: { code: 'aborted' } });
+    const other = new Error('boom');
+    await expect(ceremony(() => Promise.reject(other))).rejects.toBe(other);
+    await expect(ceremony(() => Promise.resolve(7))).resolves.toBe(7);
   });
 });

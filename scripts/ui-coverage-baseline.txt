@@ -21,5 +21,5 @@
 # metric      floor   target
 statements    86.5    88
 branches      76.5    80
-functions     89.0    92
+functions     90.0    92
 lines         94.0    88

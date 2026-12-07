@@ -13,21 +13,22 @@ import { lazy, type ReactElement, Suspense, useCallback, useEffect, useState } f
 import { useTranslation } from 'react-i18next';
 import { BrowserRouter } from 'react-router';
 import { AppShell } from './AppShell';
+import { ActionErrorNotice } from './components/ActionErrorNotice';
 import { AuthGate } from './components/auth/AuthGate';
 import { ToastProvider } from './components/ui/Toast';
-import { useToast } from './components/ui/useToast';
 import { AppContext, type AppContextValue } from './contexts/AppContext';
 import { LicenseProvider } from './contexts/LicenseContext';
 import { RoleProvider } from './contexts/RoleContext';
-import { useActionToasts } from './hooks/useActionToasts';
 import { useBuildVersion } from './hooks/useBuildVersion';
 import { useTestExecution } from './hooks/useTestExecution';
 import { useTheme } from './hooks/useTheme';
 import { useNavGroups } from './navGroups';
+import { Button } from './shared/Button';
 import { useAuthStore } from './stores/auth-store';
 import { useShellStore } from './stores/shell-store';
 import { useTestStore } from './stores/test-store';
 import { useOpenHelp } from './useOpenHelp';
+import { logError } from './utils/logger';
 
 const CommandPalette = lazy(() =>
   import('./components/ui/CommandPalette').then(({ CommandPalette: component }) => ({
@@ -37,6 +38,11 @@ const CommandPalette = lazy(() =>
 
 /** What the Reflector page's Start control runs, whatever the module pages hold. */
 const REFLECT_ONLY = ['reflect'] as const;
+
+/** The start and stop handlers report their own failures; this is for one that escapes them. */
+function reportUnexpected(action: string): (error: unknown) => void {
+  return (error) => logError(error, { component: 'App', action });
+}
 
 function AppContent(): ReactElement {
   const { t } = useTranslation('common');
@@ -99,18 +105,11 @@ function AppContent(): ReactElement {
 
   // Test/interface/stats orchestration (queries, connection, start/stop).
   const exec = useTestExecution();
-  useActionToasts(exec.testStartError, exec.stopOutcome);
 
   // A sign-out the daemon could not confirm leaves the operator signed in;
-  // say so rather than leave them believing the session is over.
+  // say so, beside the app until dismissed, rather than leave them believing
+  // the session is over.
   const logoutError = useAuthStore((state) => state.logoutError);
-  const { addToast } = useToast();
-  useEffect(() => {
-    if (logoutError) {
-      addToast(logoutError, 'error');
-      useAuthStore.getState().clearLogoutError();
-    }
-  }, [logoutError, addToast]);
 
   // Logout: the store calls the server, clears the auth flag, and
   // cancel-then-clears the React Query cache (connected follows isAuthenticated).
@@ -146,14 +145,10 @@ function AppContent(): ReactElement {
       // The Reflector page's Start control means "reflect". Without naming it,
       // the request carried the test selection instead — a Free daemon
       // answered 402 for rfc2544 and the reflector never started.
-      exec.handleStartTest(REFLECT_ONLY).catch(() => {
-        // Errors surface via testStartError state.
-      });
+      exec.handleStartTest(REFLECT_ONLY).catch(reportUnexpected('start'));
     },
     onStopReflector: () => {
-      exec.handleStopTest().catch(() => {
-        // Outcomes surface via stopOutcome state.
-      });
+      exec.handleStopTest().catch(reportUnexpected('stop'));
     },
     onRefresh: exec.refetchInterfaces,
     isStartingReflector: exec.isStartingTest,
@@ -168,14 +163,10 @@ function AppContent(): ReactElement {
     testStartError: exec.testStartError,
     testProgress: exec.testProgress,
     onStartTest: (tests) => {
-      exec.handleStartTest(tests).catch(() => {
-        // Errors surface via testStartError state.
-      });
+      exec.handleStartTest(tests).catch(reportUnexpected('start'));
     },
     onStopTest: () => {
-      exec.handleStopTest().catch(() => {
-        // Outcomes surface via stopOutcome state.
-      });
+      exec.handleStopTest().catch(reportUnexpected('stop'));
     },
   };
 
@@ -194,6 +185,7 @@ function AppContent(): ReactElement {
             version={buildVersion.version}
             testResult={exec.testResult}
             testStatus={exec.stats.testStatus}
+            errorHint={exec.stats.errorHint}
             status={{
               state: exec.connected ? 'connected' : 'disconnected',
               label: exec.connected ? t('status.connected') : t('status.disconnected'),
@@ -206,6 +198,23 @@ function AppContent(): ReactElement {
         ) : (
           <div className="min-h-screen bg-gradient-to-br from-surface-base via-surface-raised to-surface-deep" />
         )}
+
+        {logoutError ? (
+          <div
+            className="fixed inset-x-4 bottom-4 z-40 mx-auto max-w-md"
+            data-testid="logout-error"
+          >
+            <ActionErrorNotice error={logoutError} />
+            <Button
+              variant="secondary"
+              size="sm"
+              className="mt-2"
+              onClick={() => useAuthStore.getState().clearLogoutError()}
+            >
+              {t('buttons.close')}
+            </Button>
+          </div>
+        ) : null}
 
         {/* Setup / recovery / login overlays — self-contained on the auth-store. */}
         <AuthGate />

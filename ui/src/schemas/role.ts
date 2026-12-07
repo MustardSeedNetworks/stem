@@ -44,19 +44,6 @@ export const ModeUpdateResponseSchema = v.object({
 export type ModeUpdateResponse = v.InferOutput<typeof ModeUpdateResponseSchema>;
 
 /**
- * ApiErrorBody — generic 4xx/5xx envelope (HTTPErrorResponse in
- * internal/api/errors.go). Both fields are optional because some
- * fallback paths only set one or the other; the consumer picks
- * whichever is non-empty.
- */
-export const ApiErrorBodySchema = v.object({
-  message: v.optional(v.string()),
-  error: v.optional(v.string()),
-});
-
-export type ApiErrorBody = v.InferOutput<typeof ApiErrorBodySchema>;
-
-/**
  * parseModeUpdateResponse — runs the schema check on an unknown value
  * (typically `await response.json()`). Returns `{ok: true, value}` on
  * success or `{ok: false}` so the caller can surface a generic
@@ -67,16 +54,6 @@ export function parseModeUpdateResponse(
 ): { ok: true; value: ModeUpdateResponse } | { ok: false } {
   const result = v.safeParse(ModeUpdateResponseSchema, body);
   return result.success ? { ok: true, value: result.output } : { ok: false };
-}
-
-/**
- * parseApiErrorBody — runs the schema check on a value expected to be
- * an HTTPErrorResponse. Returns the parsed object on success, or null
- * on failure so the caller can fall back to a generic message.
- */
-export function parseApiErrorBody(body: unknown): ApiErrorBody | null {
-  const result = v.safeParse(ApiErrorBodySchema, body);
-  return result.success ? result.output : null;
 }
 
 /**

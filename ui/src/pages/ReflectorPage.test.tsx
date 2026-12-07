@@ -170,6 +170,18 @@ describe('ReflectorPage — run state', () => {
     expect(screen.queryByText('Reflector is idle')).toBeNull();
   });
 
+  it('shows the next step under the failed run headline', () => {
+    renderPage({
+      stats: {
+        testStatus: 'error',
+        errorMessage: 'The interface is not approved for packet capture.',
+        errorHint: 'Run `sudo stem attachment-policy add eth0`.',
+      },
+    });
+
+    expect(screen.getByText(/attachment-policy add eth0/)).toBeInTheDocument();
+  });
+
   it('falls back to a generic headline when an errored run recorded no message', () => {
     renderPage({ stats: { testStatus: 'error' } });
 
@@ -204,10 +216,20 @@ describe('ReflectorPage — run state', () => {
   });
 
   it('announces a failed start to assistive technology', () => {
-    renderPage({ reflectorStartError: 'permission denied opening eth0' });
+    renderPage({
+      reflectorStartError: {
+        code: 'interface_not_approved',
+        message: 'permission denied opening eth0',
+        hint: 'Run `sudo stem attachment-policy add eth0`.',
+        requestId: 'req-refl-1',
+      },
+    });
 
-    const alert = screen.getByRole('alert');
+    const alert = screen.getByTestId('action-error');
+    expect(alert).toHaveAttribute('role', 'alert');
     expect(alert).toHaveTextContent('permission denied opening eth0');
+    expect(screen.getByTestId('action-error-hint')).toHaveTextContent('attachment-policy');
+    expect(screen.getByTestId('action-error-request-id')).toHaveTextContent('req-refl-1');
   });
 });
 

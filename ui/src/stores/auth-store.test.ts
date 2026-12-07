@@ -6,6 +6,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { clientFailure } from '../lib/apiError';
 
 const cancelQueries = vi.fn().mockResolvedValue(undefined);
 const clear = vi.fn();
@@ -56,6 +57,8 @@ function mockFetchWithCsrf(handler: (url: string) => Response): ReturnType<typeo
 }
 
 beforeEach(() => {
+  // The failure paths under test log a diagnostic (utils/logger); the suite fails on unexpected console output.
+  vi.spyOn(console, 'warn').mockImplementation(() => undefined);
   window.localStorage.clear();
   invalidateCsrfToken();
   cancelQueries.mockClear();
@@ -100,8 +103,11 @@ describe('auth-store: login / MFA', () => {
   it('surfaces the server message on login failure', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(textResponse('bad creds', 401));
     const result = await useAuthStore.getState().login('admin', 'pw');
-    expect(result).toEqual({ status: 'error', message: 'bad creds' });
-    expect(useAuthStore.getState().loginError).toBe('bad creds');
+    expect(result).toMatchObject({
+      status: 'error',
+      error: { code: 'unauthenticated', message: 'bad creds' },
+    });
+    expect(useAuthStore.getState().loginError).toMatchObject({ message: 'bad creds' });
   });
 
   it('verifyMfa authenticates and clears the pending challenge', async () => {
@@ -139,14 +145,14 @@ describe('auth-store: login / MFA', () => {
 
     const result = await useAuthStore.getState().login('admin', 'pw');
 
-    expect(result).toEqual({
+    expect(result).toMatchObject({
       status: 'error',
-      message: 'The authentication server did not respond. Check the connection and try again.',
+      error: { code: 'unreachable', message: 'The server did not answer in time.' },
     });
     // Without a deadline this never settles: loginLoading stays true and the
     // form stays disabled with no error and no retry.
     expect(useAuthStore.getState().loginLoading).toBe(false);
-    expect(useAuthStore.getState().loginError).toMatch(/did not respond/);
+    expect(useAuthStore.getState().loginError?.message).toMatch(/did not answer/);
   });
 
   it('still reports an unreachable server distinctly', async () => {
@@ -154,16 +160,16 @@ describe('auth-store: login / MFA', () => {
 
     const result = await useAuthStore.getState().login('admin', 'pw');
 
-    expect(result).toEqual({
+    expect(result).toMatchObject({
       status: 'error',
-      message: 'Unable to reach authentication server.',
+      error: { code: 'network', message: 'Could not reach the server.' },
     });
   });
 
   it('cancelMfa drops the pending challenge and clears the error', () => {
     useAuthStore.setState({
       mfaPending: { mfaToken: 'tok', factor: 'totp' },
-      loginError: 'previous error',
+      loginError: { code: 'unauthenticated', message: 'previous error' },
     });
     useAuthStore.getState().cancelMfa();
     expect(useAuthStore.getState().mfaPending).toBeNull();
@@ -181,13 +187,18 @@ describe('auth-store: login / MFA', () => {
   });
 
   it('surfaces a rejected passkey ceremony', async () => {
-    passkeyLoginMock.mockRejectedValue(new Error('Passkey sign-in was cancelled.'));
+    passkeyLoginMock.mockRejectedValue(
+      clientFailure('aborted', 'Passkey sign-in was cancelled.', 'Start again.'),
+    );
 
     const result = await useAuthStore.getState().passkeyLogin();
 
-    expect(result).toEqual({ status: 'error', message: 'Passkey sign-in was cancelled.' });
+    expect(result).toMatchObject({
+      status: 'error',
+      error: { message: 'Passkey sign-in was cancelled.', hint: 'Start again.' },
+    });
     expect(useAuthStore.getState().isAuthenticated).toBe(false);
-    expect(useAuthStore.getState().loginError).toBe('Passkey sign-in was cancelled.');
+    expect(useAuthStore.getState().loginError?.message).toBe('Passkey sign-in was cancelled.');
   });
 });
 
@@ -296,7 +307,7 @@ describe('auth-store: teardown purges the query cache', () => {
     useAuthStore.setState({ isAuthenticated: true });
     useAuthStore.getState().expireSession('Session expired. Please sign in again.');
     expect(useAuthStore.getState().isAuthenticated).toBe(false);
-    expect(useAuthStore.getState().loginError).toBe('Session expired. Please sign in again.');
+    expect(useAuthStore.getState().loginNotice).toBe('Session expired. Please sign in again.');
     await Promise.resolve();
     expect(cancelQueries).toHaveBeenCalled();
     expect(clear).toHaveBeenCalled();
@@ -337,7 +348,7 @@ describe('authFetch', () => {
       .mockResolvedValueOnce(new Response(null, { status: 401 })) // initial
       .mockResolvedValueOnce(new Response(null, { status: 401 })); // refresh fails
     await expect(authFetch('/api/v1/stats')).rejects.toThrow('Unauthorized');
-    expect(useAuthStore.getState().loginError).toBe('Su sesión expiró, inicie sesión de nuevo');
+    expect(useAuthStore.getState().loginNotice).toBe('Su sesión expiró, inicie sesión de nuevo');
     await i18n.changeLanguage('en');
   });
 
@@ -456,13 +467,46 @@ describe('authFetch', () => {
     expect(useAuthStore.getState().isAuthenticated).toBe(true);
   });
 
-  it('403 plain-text (CSRF/unknown) → expires session and throws Forbidden', async () => {
+  it('a mutating 403 that survives the fresh-token retry is returned, and never signs out', async () => {
     useAuthStore.setState({ isAuthenticated: true });
     mockFetchWithCsrf(() => textResponse('Invalid CSRF token', 403));
-    await expect(authFetch('/api/v1/alerts', { method: 'PUT', body: '{}' })).rejects.toThrow(
-      'Forbidden',
-    );
-    expect(useAuthStore.getState().isAuthenticated).toBe(false);
+    const res = await authFetch('/api/v1/alerts', { method: 'PUT', body: '{}' });
+    expect(res.status).toBe(403);
+    expect(useAuthStore.getState().isAuthenticated).toBe(true);
+  });
+
+  it('a mutating 403 from a stale CSRF token is retried once with a fresh one and the retry is returned', async () => {
+    useAuthStore.setState({ isAuthenticated: true });
+    let tokens = 0;
+    const sent: string[] = [];
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      if (String(input).includes('/auth/csrf-token')) {
+        tokens += 1;
+        return Promise.resolve(jsonResponse({ token: `csrf-${tokens}` }));
+      }
+      const token = new Headers(init?.headers ?? {}).get('X-Csrf-Token') ?? '';
+      sent.push(token);
+      return Promise.resolve(
+        token === 'csrf-1' ? textResponse('Invalid CSRF token', 403) : jsonResponse({ ok: true }),
+      );
+    });
+    const res = await authFetch('/api/v1/alerts', { method: 'PUT', body: '{}' });
+    expect(res.status).toBe(200);
+    expect(sent).toEqual(['csrf-1', 'csrf-2']);
+    expect(useAuthStore.getState().isAuthenticated).toBe(true);
+  });
+
+  it('a 403 on a read is returned as it is, without a retry or a sign-out', async () => {
+    useAuthStore.setState({ isAuthenticated: true });
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(
+        jsonResponse({ code: 'permission_denied', message: 'No.', hint: 'Ask an admin.' }, 403),
+      );
+    const res = await authFetch('/api/v1/config');
+    expect(res.status).toBe(403);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(useAuthStore.getState().isAuthenticated).toBe(true);
   });
 
   it('a retried request that returns 5xx is returned to the caller (not an auth failure)', async () => {

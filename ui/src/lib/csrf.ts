@@ -30,6 +30,8 @@
  * which is what the CSRF middleware's exempt list expects.
  */
 
+import { ApiFailure, clientFailure, failureFromResponse } from './apiError';
+
 const CSRF_ENDPOINT = '/api/v1/auth/csrf-token';
 
 let cached: string | null = null;
@@ -53,11 +55,15 @@ async function fetchCsrfToken(): Promise<string> {
   const startedAt = generation;
   const response = await fetch(CSRF_ENDPOINT, { credentials: 'include' });
   if (!response.ok) {
-    throw new Error(`Failed to fetch CSRF token: HTTP ${response.status}`);
+    throw new ApiFailure(await failureFromResponse(response));
   }
   const body = (await response.json()) as { token?: unknown };
   if (typeof body.token !== 'string' || body.token === '') {
-    throw new Error('CSRF token response carried no token');
+    throw clientFailure(
+      'internal',
+      'The server answered without a security token for this session.',
+      'Reload the page and sign in again. If it keeps happening, check the service log.',
+    );
   }
   if (generation === startedAt) {
     cached = body.token;

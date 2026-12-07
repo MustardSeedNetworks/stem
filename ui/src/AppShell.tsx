@@ -53,6 +53,8 @@ const SettingsDrawer = lazy(() =>
 export interface AppShellProps {
   version?: string;
   testResult: TestResult | null;
+  /** The next step for a failed run (stats.errorHint). */
+  errorHint?: string | undefined;
   testStatus: Stats['testStatus'];
   status: RailStatus;
   isDark: boolean;
@@ -63,6 +65,7 @@ export interface AppShellProps {
 export function AppShell({
   version,
   testResult,
+  errorHint,
   testStatus,
   status,
   isDark,
@@ -145,7 +148,12 @@ export function AppShell({
                 key={page.path}
                 path={page.path}
                 element={
-                  <PageWithHeader page={page} testStatus={testStatus} testResult={testResult}>
+                  <PageWithHeader
+                    page={page}
+                    testStatus={testStatus}
+                    testResult={testResult}
+                    errorHint={errorHint}
+                  >
                     <page.component />
                   </PageWithHeader>
                 }
@@ -186,11 +194,13 @@ function PageWithHeader({
   page,
   testStatus,
   testResult,
+  errorHint,
   children,
 }: {
   page: PageConfig;
   testStatus: Stats['testStatus'];
   testResult: TestResult | null;
+  errorHint: string | undefined;
   children: ReactNode;
 }) {
   const openHelp = useOpenHelp();
@@ -215,7 +225,9 @@ function PageWithHeader({
         />
         {page.testGroups ? <TestRunControls groups={page.testGroups} /> : null}
         {children}
-        {page.testGroups ? <TestResults testStatus={testStatus} result={testResult} /> : null}
+        {page.testGroups ? (
+          <TestResults testStatus={testStatus} result={testResult} errorHint={errorHint} />
+        ) : null}
       </section>
     </PageActionsSlotContext.Provider>
   );

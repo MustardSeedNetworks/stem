@@ -1,6 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
+import type { PerformLoginResult } from '../../stores/auth-store';
 import { SetupWizard } from '../setup/SetupWizard';
+
+const OK: PerformLoginResult = { ok: true };
 
 /**
  * SetupWizard guides users through initial system setup.
@@ -61,7 +64,7 @@ export const CustomPasswordMode: Story = {
     onComplete: noop,
     onLogin: async (_username: string, _password: string) => {
       await new Promise((resolve) => setTimeout(resolve, 500));
-      return true;
+      return OK;
     },
     username: 'admin',
     setupTokenFile: '/var/lib/stem/setup/setup-code',
@@ -77,7 +80,7 @@ export const WithSuggestedPassword: Story = {
     onComplete: noop,
     onLogin: async (_username: string, _password: string) => {
       await new Promise((resolve) => setTimeout(resolve, 500));
-      return true;
+      return OK;
     },
     username: 'admin',
     suggestedPassword: 'Xk9mP#2vL@q7Tn4w',
@@ -92,10 +95,10 @@ export const WithSuggestedPassword: Story = {
 export const SubmittingSetup: Story = {
   args: {
     onComplete: noop,
-    onLogin: (): Promise<boolean> => {
+    onLogin: (): Promise<PerformLoginResult> => {
       // Simulate slow API
       return new Promise((resolve) => {
-        setTimeout(() => resolve(true), 3000);
+        setTimeout(() => resolve(OK), 3000);
       });
     },
     username: 'admin',
@@ -137,7 +140,10 @@ export const NetworkError: Story = {
 export const SetupCompleteLoginFailed: Story = {
   args: {
     onComplete: noop,
-    onLogin: async () => false,
+    onLogin: async (): Promise<PerformLoginResult> => ({
+      ok: false,
+      error: { code: 'unauthenticated', message: 'Invalid credentials' },
+    }),
     username: 'admin',
     setupTokenFile: '/var/lib/stem/setup/setup-code',
   },
@@ -157,7 +163,7 @@ export const SetupCompleteLoginFailed: Story = {
 export const MobileViewport: Story = {
   args: {
     onComplete: noop,
-    onLogin: async () => true,
+    onLogin: async () => OK,
     username: 'admin',
     suggestedPassword: 'Xk9mP#2vL@q7Tn4w',
     setupTokenFile: '/var/lib/stem/setup/setup-code',
@@ -176,7 +182,7 @@ export const MobileViewport: Story = {
 export const TabletViewport: Story = {
   args: {
     onComplete: noop,
-    onLogin: async () => true,
+    onLogin: async () => OK,
     username: 'admin',
     suggestedPassword: 'Xk9mP#2vL@q7Tn4w',
     setupTokenFile: '/var/lib/stem/setup/setup-code',
@@ -228,10 +234,10 @@ export const InteractiveSetupFlow: Story = {
     return (
       <SetupWizard
         onComplete={() => setSetupComplete(true)}
-        onLogin={async (_username: string, _password: string): Promise<boolean> => {
+        onLogin={async (_username: string, _password: string): Promise<PerformLoginResult> => {
           // Simulate API delay
           await new Promise((resolve) => setTimeout(resolve, 1000));
-          return true;
+          return OK;
         }}
         username="admin"
         suggestedPassword="Xk9mP#2vL@q7Tn4w"
