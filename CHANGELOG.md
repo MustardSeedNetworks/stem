@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.41.14](https://github.com/MustardSeedNetworks/stem/compare/v0.41.13...v0.41.14) (2026-12-07)
+
+
+### Bug Fixes
+
+* **deps:** update dependency immer to v11.2.14 ([#2231](https://github.com/MustardSeedNetworks/stem/issues/2231)) ([b02eb62](https://github.com/MustardSeedNetworks/stem/commit/b02eb62007fb46f3deb726ffb52fc0edef78b4f7))
+
+
+### Miscellaneous
+
+* **deps:** update node.js to v26.14.0 ([#2233](https://github.com/MustardSeedNetworks/stem/issues/2233)) ([b24d841](https://github.com/MustardSeedNetworks/stem/commit/b24d841def4fcfae15808787107a6063295d538d))
+
 ## [0.41.13](https://github.com/MustardSeedNetworks/stem/compare/v0.41.12...v0.41.13) (2026-12-06)
 
 
