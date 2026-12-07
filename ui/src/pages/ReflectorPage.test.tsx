@@ -170,6 +170,18 @@ describe('ReflectorPage — run state', () => {
     expect(screen.queryByText('Reflector is idle')).toBeNull();
   });
 
+  it('shows the next step under the failed run headline', () => {
+    renderPage({
+      stats: {
+        testStatus: 'error',
+        errorMessage: 'The interface is not approved for packet capture.',
+        errorHint: 'Run `sudo stem attachment-policy add eth0`.',
+      },
+    });
+
+    expect(screen.getByText(/attachment-policy add eth0/)).toBeInTheDocument();
+  });
+
   it('falls back to a generic headline when an errored run recorded no message', () => {
     renderPage({ stats: { testStatus: 'error' } });
 

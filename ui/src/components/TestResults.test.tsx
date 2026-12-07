@@ -28,6 +28,23 @@ function result(overrides: Partial<TestResult> = {}): TestResult {
 describe('TestResults', () => {
   afterEach(cleanup);
 
+  it("shows the failed run's next step under its message, with the message as the headline", () => {
+    render(
+      <TestResults
+        testStatus="error"
+        errorHint="Run `sudo stem attachment-policy add eth0`."
+        result={result({
+          status: 'error',
+          success: false,
+          error: 'Interface eth0 is not approved.',
+        })}
+      />,
+    );
+
+    expect(screen.getByTestId('action-error')).toHaveTextContent('Interface eth0 is not approved.');
+    expect(screen.getByTestId('action-error-hint')).toHaveTextContent('attachment-policy add eth0');
+  });
+
   it('renders a result the daemon could not return, with its status', () => {
     render(
       <TestResults
