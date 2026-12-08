@@ -65,8 +65,7 @@ test.describe('Automatic update toggle', () => {
  * The daemon cannot be made to fail this write from a browser (its data
  * directory is private to the run), so the POST is answered with the body the
  * daemon writes for an unwritable settings file: storageError's permission
- * refusal through apierr.Write (internal/api/errors.go). The GET is the real
- * daemon's, so the switch starts from what the daemon actually holds.
+ * refusal through apierr.Write (internal/api/errors.go).
  */
 test.describe('Automatic update toggle, failed save', () => {
   test.beforeEach(async ({ page }) => {
@@ -80,9 +79,16 @@ test.describe('Automatic update toggle, failed save', () => {
       hint: 'Give the service account write access to it; check with `ls -l /var/lib/stem/update-settings.json`.',
       requestId: 'E2EUPDATESAVE01',
     };
+    // The other spec in this file flips the real switch on the shared daemon,
+    // so the GET is pinned too: this test starts from "off" whatever that one
+    // is doing.
     await page.route('**/api/v1/update/settings', async (route) => {
       if (route.request().method() !== 'POST') {
-        await route.fallback();
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ automatic: false, source: 'github' }),
+        });
         return;
       }
       await route.fulfill({

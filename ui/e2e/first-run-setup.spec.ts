@@ -62,8 +62,12 @@ test.describe('First-run setup', () => {
     const response = await page.request.post('/api/v1/setup/complete', {
       data: { setupToken: 'not-the-code', password: FIRST_RUN_PASSWORD },
     });
-    // 403 while unclaimed (wrong code), 403 once claimed (already set up):
-    // a guessed code never claims it either way.
-    expect(response.status()).toBe(403);
+    // 403 permission_denied while unclaimed (wrong code), 409 conflict once
+    // claimed (already set up): a guessed code never claims it either way, and
+    // each says what to do next.
+    const body = (await response.json()) as { code: string; hint: string };
+    const expected: Record<number, string> = { 403: 'permission_denied', 409: 'conflict' };
+    expect(expected[response.status()], `status ${response.status()}`).toBe(body.code);
+    expect(body.hint).not.toBe('');
   });
 });
