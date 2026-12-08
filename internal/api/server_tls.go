@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
-	"strings"
 
 	"github.com/MustardSeedNetworks/foundation/pkg/httpserver"
 
@@ -72,14 +71,13 @@ func (s *Server) activeCertPath() string {
 	return filepath.Join(s.listenConfig.CertDir, httpserver.DefaultCertFileName)
 }
 
-// tlsFingerprintForResponse returns the cached fingerprint (computing it on
-// first call). Errors are swallowed and reported as an empty string so
-// /__version always returns a stable shape even if the cert is missing or
-// unreadable; an empty value is a signal to the operator to investigate.
+// tlsFingerprintForResponse is the active certificate's fingerprint, or empty
+// when it is missing or unreadable, so /__version keeps one shape and an empty
+// value tells the operator to investigate.
 func (s *Server) tlsFingerprintForResponse() string {
 	fp, err := s.tlsFingerprint.Get(s.activeCertPath())
 	if err != nil {
 		return ""
 	}
-	return strings.TrimSpace(fp)
+	return fp
 }
