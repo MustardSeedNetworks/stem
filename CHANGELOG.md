@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.42.3](https://github.com/MustardSeedNetworks/stem/compare/v0.42.2...v0.42.3) (2026-12-08)
+
+
+### Code Refactoring
+
+* **api:** serve /__version through foundation buildinfo and fingerprint via httpserver ([#2250](https://github.com/MustardSeedNetworks/stem/issues/2250)) ([447fd3d](https://github.com/MustardSeedNetworks/stem/commit/447fd3d54f7df74a85f5f6d30302599a70501e3f)), closes [#2249](https://github.com/MustardSeedNetworks/stem/issues/2249)
+
+
+### Miscellaneous
+
+* **deps:** go mod tidy after the foundation bump ([#2253](https://github.com/MustardSeedNetworks/stem/issues/2253)) ([da7c118](https://github.com/MustardSeedNetworks/stem/commit/da7c118c93ed625ab6aa42d02318b460db6cceda)), closes [#2252](https://github.com/MustardSeedNetworks/stem/issues/2252)
+
 ## [0.42.2](https://github.com/MustardSeedNetworks/stem/compare/v0.42.1...v0.42.2) (2026-12-08)
 
 
