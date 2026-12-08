@@ -27,6 +27,7 @@ export interface Stats {
   elapsedSeconds?: number;
   estimatedRemainingSeconds: number | null;
   errorMessage?: string;
+  errorHint?: string;
 }
 export interface RunPlanStep {
   testType: string;

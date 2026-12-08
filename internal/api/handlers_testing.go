@@ -8,10 +8,11 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 	"github.com/MustardSeedNetworks/stem/internal/netif"
 	"github.com/MustardSeedNetworks/stem/internal/services"
-	"github.com/MustardSeedNetworks/stem/internal/update"
 )
 
 var errTestAlreadyRunning = errors.New("test already running")
@@ -19,7 +20,7 @@ var errTestAlreadyRunning = errors.New("test already running")
 // handleTestStart starts a test run via the module system.
 func (s *Server) handleTestStart(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
-		WriteMethodNotAllowed(w)
+		writeMethodNotAllowed(w, r)
 		return
 	}
 	s.testRunMu.Lock()
@@ -32,56 +33,71 @@ func (s *Server) handleTestStart(w http.ResponseWriter, r *http.Request) {
 
 	plan, planErr := newRunPlan("", req)
 	if planErr != nil {
-		WriteInvalidRequest(w, "Unknown or unsupported test type")
+		// newRunPlan's own text names the step at fault ("unknown test
+		// type: x", "select at least one test").
+		writeError(w, r, apierr.Wrap(
+			planErr,
+			apierr.InvalidInput,
+			"The run cannot be planned: "+planErr.Error()+".",
+			"Choose one or more tests from the list (`stem list-tests` prints them), then start again.",
+		).WithField("tests"))
 		return
 	}
 
 	for _, step := range plan.Steps {
 		if feature, gated := featureForTestType(step.TestType); gated && !s.hasFeature(feature) {
-			s.sendFeatureGate(w, feature)
+			s.sendFeatureGate(w, r, feature)
 			return
 		}
 		if frameErr := validateFrameSizes(step); frameErr != nil {
-			WriteInvalidRequest(w, frameErr.Error())
+			writeError(w, r, apierr.Wrap(
+				frameErr,
+				apierr.InvalidInput,
+				"The "+frameErr.Error()+".",
+				fmt.Sprintf(
+					"Set the frame size to at least %d bytes, or 0 for the test's default.",
+					MinExtendedFrameSize,
+				),
+			).WithField("frameSize"))
 			return
 		}
 	}
 
 	iface, ifaceErr := s.resolveTestInterface(req.Interface)
 	if ifaceErr != nil {
-		WriteInvalidRequest(w, "No network interface specified")
+		writeError(w, r, apierr.Invalid("interface",
+			"No network interface is selected for this run.",
+			"Choose the interface to test from in the run form, or pass `-i <interface>` to `stem test`."))
 		return
 	}
 
 	// Re-validate interface exists before starting test (#42).
-	if !s.validateInterfaceForTest(w, iface) {
+	if !s.validateInterfaceForTest(w, r, iface) {
 		return
 	}
-	if s.refuseWithoutDataplane(w, "test start") {
+	if s.refuseWithoutDataplane(w, r, "test start") {
 		return
 	}
 
 	if len(plan.Steps) == 1 && plan.Steps[0].Module == moduleReflector {
-		s.startReflectorRequest(w, req, iface, plan.Steps[0])
+		s.startReflectorRequest(w, r, req, iface, plan.Steps[0])
 		return
 	}
 	if plan.Peer == "" {
-		WriteInvalidRequest(w, "A peer is required for test traffic")
+		writeError(w, r, apierr.Invalid("peer",
+			"No peer is set: test traffic needs a reflector to send to.",
+			"Enter the peer's IP address (a host running `stem reflect` or the Reflector page), then start again."))
 		return
 	}
 
-	release, ok := s.acquireRunLock(w)
+	release, ok := s.acquireRunLock(w, r)
 	if !ok {
 		return
 	}
 	runID, beginErr := s.beginRunPlan(plan)
 	if beginErr != nil {
 		release()
-		if errors.Is(beginErr, errTestAlreadyRunning) {
-			WriteConflict(w, "A test is already running")
-			return
-		}
-		WriteInternalError(w, beginErr)
+		writeError(w, r, mapStartError(beginErr))
 		return
 	}
 
@@ -101,28 +117,25 @@ func (s *Server) handleTestStart(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) startReflectorRequest(
 	w http.ResponseWriter,
+	r *http.Request,
 	req TestStartRequest,
 	iface string,
 	step RunPlanStep,
 ) {
-	release, ok := s.acquireRunLock(w)
+	release, ok := s.acquireRunLock(w, r)
 	if !ok {
 		return
 	}
 	runID, err := s.beginTestRun(step.TestType, step.Module)
 	if err != nil {
 		release()
-		if errors.Is(err, errTestAlreadyRunning) {
-			WriteConflict(w, "A test is already running")
-			return
-		}
-		WriteInternalError(w, err)
+		writeError(w, r, mapStartError(err))
 		return
 	}
 	// The only module that reaches this path is the reflector: a plan of one
 	// step whose module is the reflector, checked by the caller.
 	if execErr := s.executeReflector(iface, req.Profile, release); execErr != nil {
-		s.respondTestExecutionError(w, execErr, step.Module, step.TestType)
+		s.respondTestExecutionError(w, r, execErr, step.Module, step.TestType)
 		return
 	}
 	writeJSON(w, TestStartResponse{Status: "started", SuiteID: runID})
@@ -131,14 +144,10 @@ func (s *Server) startReflectorRequest(
 // acquireRunLock takes a hold on the run lock for a run about to start. The
 // only other holder is `stem update`, so a refusal means an update is
 // installing and the run would measure a binary that is being replaced.
-func (s *Server) acquireRunLock(w http.ResponseWriter) (func(), bool) {
+func (s *Server) acquireRunLock(w http.ResponseWriter, r *http.Request) (func(), bool) {
 	release, err := s.runGuard.Acquire()
-	switch {
-	case errors.Is(err, update.ErrRunLockHeld):
-		WriteConflict(w, "An update is being installed")
-		return nil, false
-	case err != nil:
-		WriteInternalError(w, err)
+	if err != nil {
+		writeError(w, r, mapStartError(err))
 		return nil, false
 	}
 	return release, true
@@ -147,7 +156,7 @@ func (s *Server) acquireRunLock(w http.ResponseWriter) (func(), bool) {
 // handleTestStop stops the current test or reflector.
 func (s *Server) handleTestStop(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
-		WriteMethodNotAllowed(w)
+		writeMethodNotAllowed(w, r)
 		return
 	}
 	s.testRunMu.Lock()
@@ -175,7 +184,9 @@ func (s *Server) handleTestStop(w http.ResponseWriter, r *http.Request) {
 	// Check if a test is running.
 	if s.testStatus != statusRunning && s.testStatus != statusStarting {
 		s.statsMu.Unlock()
-		WriteInvalidRequest(w, "No test is currently running")
+		writeError(w, r, apierr.New(apierr.Conflict,
+			"No test or reflector is running, so there is nothing to stop.",
+			"Refresh the page to see the current run state."))
 		return
 	}
 
@@ -225,7 +236,7 @@ func (s *Server) markStoppedLocked() {
 // handleTestResult returns the result of the last completed test.
 func (s *Server) handleTestResult(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
-		WriteMethodNotAllowed(w)
+		writeMethodNotAllowed(w, r)
 		return
 	}
 
@@ -279,11 +290,10 @@ func (s *Server) resolveTestInterface(requested string) (string, error) {
 }
 
 // validateInterfaceForTest re-validates the interface exists before starting a test.
-func (s *Server) validateInterfaceForTest(w http.ResponseWriter, ifaceName string) bool {
+func (s *Server) validateInterfaceForTest(w http.ResponseWriter, r *http.Request, ifaceName string) bool {
 	ifaces, err := netif.DetectInterfaces()
 	if err != nil {
-		logging.Error("failed to detect interfaces for test validation", "error", err)
-		WriteInternalError(w, err)
+		writeError(w, r, mapStartError(err))
 		return false
 	}
 
@@ -293,7 +303,7 @@ func (s *Server) validateInterfaceForTest(w http.ResponseWriter, ifaceName strin
 		}
 	}
 
-	WriteInvalidRequest(w, "Specified network interface no longer exists")
+	writeError(w, r, interfaceMissing(ifaceName))
 	return false
 }
 
@@ -307,7 +317,7 @@ func (s *Server) beginTestRun(testType, module string) (string, error) {
 		return "", errTestAlreadyRunning
 	}
 	s.testStatus = statusStarting
-	s.testError = ""
+	s.testError = runFailure{}
 	s.runStartedAt = time.Now()
 	s.currentTest = testType
 	s.currentModule = module
@@ -324,7 +334,7 @@ func (s *Server) beginRunPlan(plan *runPlan) (uint64, error) {
 		return 0, errTestAlreadyRunning
 	}
 	s.testStatus = statusStarting
-	s.testError = ""
+	s.testError = runFailure{}
 	s.runStartedAt = time.Now()
 	plan.ID = s.newRunIDLocked()
 	s.runPlan = plan
@@ -336,12 +346,13 @@ func (s *Server) beginRunPlan(plan *runPlan) (uint64, error) {
 
 func (s *Server) respondTestExecutionError(
 	w http.ResponseWriter,
+	r *http.Request,
 	execErr error,
 	module, testType string,
 ) {
 	s.statsMu.Lock()
 	s.testStatus = statusError
-	s.testError = classifyRunCause(execErr.Error())
+	s.testError = classifyRunFailure(execErr)
 	// Store a sanitized error message for internal state - don't leak details.
 	s.testResult = &TestResultResponse{
 		Status:   statusError,
@@ -355,12 +366,6 @@ func (s *Server) respondTestExecutionError(
 	s.stampRunRecordLocked(s.testResult)
 	s.statsMu.Unlock()
 
-	// Use the centralized error mapping for test errors.
-	apiErr := MapTestError(execErr)
-	logging.Error("Test execution failed",
-		"testType", testType,
-		"module", module,
-		"error", execErr,
-	)
-	WriteError(w, apiErr)
+	logging.Warn("Test execution failed", "testType", testType, "module", module)
+	writeError(w, r, mapStartError(execErr))
 }

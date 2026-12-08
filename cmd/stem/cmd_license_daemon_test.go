@@ -147,7 +147,7 @@ func TestLicenseActivateSendsTheKeyToTheDaemon(t *testing.T) {
 	licenseHome(t)
 	daemon := publishFakeLicenseDaemon(t)
 
-	out := captureStdout(t, func() {
+	out := captureStderr(t, func() {
 		err := licenseCmd([]string{"--activate", "MSN1.payload.signature"})
 		if err == nil {
 			t.Error("licenseCmd --activate: want the daemon's refusal, got nil")

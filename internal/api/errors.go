@@ -2,401 +2,137 @@
 
 package api
 
+// errors.go is stem's policy over foundation's one error shape (pkg/apierr,
+// ADR-0006): every failure an operator sees says what happened, why, and the
+// next step, and carries the request ID of the log line that holds the cause.
+// apierr.Write is the only place a failure is logged and written.
+
 import (
 	"errors"
-	"io/fs"
+	"fmt"
 	"net/http"
+	"time"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr/classify"
 	"github.com/MustardSeedNetworks/foundation/pkg/lockout"
 
 	"github.com/MustardSeedNetworks/stem/internal/auth"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 	"github.com/MustardSeedNetworks/stem/internal/services/orchestrator/dataplane"
+	"github.com/MustardSeedNetworks/stem/internal/update"
 )
 
-// ErrorCode represents a machine-readable error identifier.
-// Clients can use these codes to programmatically handle specific error conditions.
-type ErrorCode string
-
-// Standard error codes for API responses.
-const (
-	// ErrCodeAuthFailed indicates authentication failed.
-	ErrCodeAuthFailed ErrorCode = "AUTH_FAILED"
-	// ErrCodeAuthExpired indicates the authentication token has expired.
-	ErrCodeAuthExpired ErrorCode = "AUTH_EXPIRED"
-	// ErrCodePermissionDenied indicates the user lacks required permissions.
-	ErrCodePermissionDenied ErrorCode = "PERMISSION_DENIED"
-
-	// ErrCodeInvalidRequest indicates the request was invalid.
-	ErrCodeInvalidRequest ErrorCode = "INVALID_REQUEST"
-	// ErrCodeNotFound indicates the requested resource was not found.
-	ErrCodeNotFound ErrorCode = "NOT_FOUND"
-	// ErrCodeMethodNotAllowed indicates the HTTP method is not allowed.
-	ErrCodeMethodNotAllowed ErrorCode = "METHOD_NOT_ALLOWED"
-	// ErrCodeConflict indicates a resource conflict.
-	ErrCodeConflict ErrorCode = "CONFLICT"
-
-	// ErrCodeRateLimited indicates the rate limit was exceeded.
-	ErrCodeRateLimited ErrorCode = "RATE_LIMITED"
-
-	// ErrCodeInternalError indicates an internal server error.
-	ErrCodeInternalError ErrorCode = "INTERNAL_ERROR"
-	// ErrCodeServiceUnavailable indicates the service is temporarily unavailable.
-	ErrCodeServiceUnavailable ErrorCode = "SERVICE_UNAVAILABLE"
-)
-
-// HTTPErrorResponse represents a standardized error response for the API.
-// All error responses from the API follow this format to ensure consistency.
-type HTTPErrorResponse struct {
-	// Error is a short, human-readable error type (e.g., "Unauthorized", "Bad Request").
-	Error string `json:"error"`
-	// Code is a machine-readable error code for client-side handling.
-	Code ErrorCode `json:"code"`
-	// Message is a human-readable description of the error.
-	// This message is sanitized and safe to display to end users.
-	Message string `json:"message"`
+// writeError logs err's cause under the request ID and writes the fleet error
+// body. An err that is not an *apierr.Error is an internal fault: the client
+// gets a generic message and the request ID, never the raw text.
+func writeError(w http.ResponseWriter, r *http.Request, err error) {
+	apierr.Write(w, r, logging.Get(), err)
 }
 
-// Error represents an error with associated HTTP status and error code.
-// It implements the error interface and can be used throughout the application.
-type Error struct {
-	// HTTPStatus is the HTTP status code to return.
-	HTTPStatus int
-	// Code is the machine-readable error code.
-	Code ErrorCode
-	// Message is the user-facing error message.
-	Message string
-	// InternalErr is the underlying error (not exposed to clients).
-	InternalErr error
+// writeMethodNotAllowed refuses a method the handler does not serve, with the
+// 405 status the registrar's own method gate uses.
+func writeMethodNotAllowed(w http.ResponseWriter, r *http.Request) {
+	apierr.ErrorFunc(logging.Get())(w, r, http.StatusMethodNotAllowed, "method_not_allowed",
+		"This endpoint does not accept "+r.Method+" requests.")
 }
 
-// NewError creates a new Error with the given parameters.
-func NewError(status int, code ErrorCode, message string) *Error {
-	return &Error{
-		HTTPStatus:  status,
-		Code:        code,
-		Message:     message,
-		InternalErr: nil,
-	}
-}
+const signInAgain = "Sign in again, then retry."
 
-// NewErrorWithCause creates a new Error that wraps an underlying error.
-// The internal error is logged but not exposed to clients.
-func NewErrorWithCause(status int, code ErrorCode, message string, cause error) *Error {
-	return &Error{
-		HTTPStatus:  status,
-		Code:        code,
-		Message:     message,
-		InternalErr: cause,
-	}
-}
-
-// Error implements the error interface.
-func (e *Error) Error() string {
-	if e.InternalErr != nil {
-		return e.InternalErr.Error()
-	}
-	return e.Message
-}
-
-// Unwrap returns the underlying error for [errors.Is]/As support.
-func (e *Error) Unwrap() error {
-	return e.InternalErr
-}
-
-// ToResponse converts the Error to an HTTPErrorResponse suitable for JSON encoding.
-func (e *Error) ToResponse() HTTPErrorResponse {
-	return HTTPErrorResponse{
-		Error:   http.StatusText(e.HTTPStatus),
-		Code:    e.Code,
-		Message: e.Message,
-	}
-}
-
-// Predefined API errors for common cases.
 var (
-	// ErrAuthFailed is returned when authentication fails.
-	ErrAuthFailed = &Error{
-		HTTPStatus:  http.StatusUnauthorized,
-		Code:        ErrCodeAuthFailed,
-		Message:     "Authentication failed",
-		InternalErr: nil,
-	}
-
-	// ErrAuthExpired is returned when the authentication token has expired.
-	ErrAuthExpired = &Error{
-		HTTPStatus:  http.StatusUnauthorized,
-		Code:        ErrCodeAuthExpired,
-		Message:     "Authentication token has expired",
-		InternalErr: nil,
-	}
-
-	// ErrAuthRevoked is returned when the authentication token has been revoked.
-	ErrAuthRevoked = &Error{
-		HTTPStatus:  http.StatusUnauthorized,
-		Code:        ErrCodeAuthFailed,
-		Message:     "Authentication token has been revoked",
-		InternalErr: nil,
-	}
-
-	// ErrPermissionDenied is returned when the user lacks required permissions.
-	ErrPermissionDenied = &Error{
-		HTTPStatus:  http.StatusForbidden,
-		Code:        ErrCodePermissionDenied,
-		Message:     "Insufficient permissions",
-		InternalErr: nil,
-	}
-
-	// ErrMethodNotAllowed is returned when the HTTP method is not allowed.
-	ErrMethodNotAllowed = &Error{
-		HTTPStatus:  http.StatusMethodNotAllowed,
-		Code:        ErrCodeMethodNotAllowed,
-		Message:     "Method not allowed",
-		InternalErr: nil,
-	}
-
-	// ErrInvalidJSON is returned when the request body contains invalid JSON.
-	ErrInvalidJSON = &Error{
-		HTTPStatus:  http.StatusBadRequest,
-		Code:        ErrCodeInvalidRequest,
-		Message:     "Invalid JSON in request body",
-		InternalErr: nil,
-	}
-
-	// ErrRequestTooLarge is returned when the request body is too large.
-	ErrRequestTooLarge = &Error{
-		HTTPStatus:  http.StatusRequestEntityTooLarge,
-		Code:        ErrCodeInvalidRequest,
-		Message:     "Request body too large",
-		InternalErr: nil,
-	}
-
-	// ErrNotFound is returned when a resource is not found.
-	ErrNotFound = &Error{
-		HTTPStatus:  http.StatusNotFound,
-		Code:        ErrCodeNotFound,
-		Message:     "Resource not found",
-		InternalErr: nil,
-	}
-
-	// ErrConflict is returned when there is a resource conflict.
-	ErrConflict = &Error{
-		HTTPStatus:  http.StatusConflict,
-		Code:        ErrCodeConflict,
-		Message:     "Resource conflict",
-		InternalErr: nil,
-	}
-
-	// ErrRateLimited is returned when the rate limit is exceeded.
-	ErrRateLimited = &Error{
-		HTTPStatus:  http.StatusTooManyRequests,
-		Code:        ErrCodeRateLimited,
-		Message:     "Too many requests",
-		InternalErr: nil,
-	}
-
-	// ErrInternalError is returned when an internal server error occurs.
-	ErrInternalError = &Error{
-		HTTPStatus:  http.StatusInternalServerError,
-		Code:        ErrCodeInternalError,
-		Message:     "An internal error occurred",
-		InternalErr: nil,
-	}
-
-	// ErrServiceUnavailable is returned when the service is temporarily unavailable.
-	ErrServiceUnavailable = &Error{
-		HTTPStatus:  http.StatusServiceUnavailable,
-		Code:        ErrCodeServiceUnavailable,
-		Message:     "Service temporarily unavailable",
-		InternalErr: nil,
-	}
+	errRunInProgress = apierr.New(apierr.SessionConflict,
+		"A test or the reflector is already running.",
+		"Stop the current run on the Tests page, or wait for it to finish, then start again.")
+	errUpdateInstalling = apierr.New(apierr.Conflict,
+		"An update is being installed, so no run can start.",
+		"Wait for the update to finish and the service to restart, then start the run again.")
+	errNoDataplane = apierr.New(apierr.Precondition,
+		"This build of stem cannot transmit test traffic.",
+		"Install the Linux native build (stem-linux-native) on a Linux host to run tests.")
+	errMissingCredential = apierr.New(apierr.Unauthenticated,
+		"The request carried no session.", signInAgain)
+	// errSignInRefused answers a wrong username, a wrong password and a
+	// locked account alike. Only the real account can lock (foundation
+	// lockout), so a distinct lockout answer would tell a caller the name they
+	// guessed exists; the hint carries the lockout rule instead, and the log
+	// and auth.forbidden audit keep which it was.
+	errSignInRefused = apierr.New(apierr.Unauthenticated,
+		"The username or password was not accepted.",
+		fmt.Sprintf("Check the username and password. After %d failed attempts sign-in pauses for %d minutes; "+
+			"if the password is lost, choose Reset password on the sign-in page.",
+			auth.MaxFailedLogins, int(auth.LockoutDuration/time.Minute)))
+	// errCeremonyExpired is a passkey response with no ceremony waiting for
+	// it: the ceremony timed out, or the page was reloaded part way.
+	errCeremonyExpired = apierr.New(apierr.InvalidInput,
+		"The passkey request expired or was already used.",
+		"Start again: the browser has to begin a new passkey request.")
 )
 
-// InvalidRequestError creates a bad request error with a custom message.
-func InvalidRequestError(message string) *Error {
-	return NewError(http.StatusBadRequest, ErrCodeInvalidRequest, message)
-}
-
-// NotFoundError creates a not found error with a custom message.
-func NotFoundError(message string) *Error {
-	return NewError(http.StatusNotFound, ErrCodeNotFound, message)
-}
-
-// ConflictError creates a conflict error with a custom message.
-func ConflictError(message string) *Error {
-	return NewError(http.StatusConflict, ErrCodeConflict, message)
-}
-
-// InternalError creates an internal error that wraps the underlying cause.
-// The cause is logged but a generic message is returned to clients.
-func InternalError(cause error) *Error {
-	return &Error{
-		HTTPStatus:  http.StatusInternalServerError,
-		Code:        ErrCodeInternalError,
-		Message:     "An internal error occurred",
-		InternalErr: cause,
-	}
-}
-
-// MapAuthError converts an auth package error to an appropriate Error.
-// This centralizes the mapping of authentication errors to HTTP responses.
-func MapAuthError(err error) *Error {
+// mapAuthError turns an authentication failure into what the operator is
+// shown.
+func mapAuthError(err error) *apierr.Error {
 	switch {
 	case errors.Is(err, lockout.ErrInvalidCredentials), errors.Is(err, lockout.ErrLocked):
-		return &Error{
-			HTTPStatus:  http.StatusUnauthorized,
-			Code:        ErrCodeAuthFailed,
-			Message:     "Invalid username or password",
-			InternalErr: err,
-		}
+		return errSignInRefused.WithCause(err)
 	case errors.Is(err, lockout.ErrBusy):
-		return &Error{
-			HTTPStatus:  http.StatusTooManyRequests,
-			Code:        ErrCodeRateLimited,
-			Message:     "Too many requests",
-			InternalErr: err,
-		}
-	case errors.Is(err, auth.ErrInvalidToken):
-		return &Error{
-			HTTPStatus:  http.StatusUnauthorized,
-			Code:        ErrCodeAuthFailed,
-			Message:     "Invalid authentication token",
-			InternalErr: err,
-		}
+		return apierr.Wrap(err, apierr.RateLimited,
+			"Too many sign-in attempts are being checked at once.",
+			"Wait a second, then sign in again.",
+		).WithRetryAfter(time.Second)
 	case errors.Is(err, auth.ErrTokenExpired):
-		return &Error{
-			HTTPStatus:  http.StatusUnauthorized,
-			Code:        ErrCodeAuthExpired,
-			Message:     "Authentication token has expired",
-			InternalErr: err,
-		}
+		return apierr.Wrap(err, apierr.Unauthenticated, "Your session has expired.", signInAgain)
 	case errors.Is(err, auth.ErrTokenRevoked):
-		return &Error{
-			HTTPStatus:  http.StatusUnauthorized,
-			Code:        ErrCodeAuthFailed,
-			Message:     "Authentication token has been revoked",
-			InternalErr: err,
-		}
+		return apierr.Wrap(err, apierr.Unauthenticated, "Your session was signed out.", signInAgain)
 	case errors.Is(err, errMissingAuthToken):
-		return &Error{
-			HTTPStatus:  http.StatusUnauthorized,
-			Code:        ErrCodeAuthFailed,
-			Message:     "Missing authentication token",
-			InternalErr: err,
-		}
+		return errMissingCredential.WithCause(err)
 	case errors.Is(err, errInvalidAuthHeader):
-		return &Error{
-			HTTPStatus:  http.StatusUnauthorized,
-			Code:        ErrCodeAuthFailed,
-			Message:     "Invalid authorization header format",
-			InternalErr: err,
-		}
+		return apierr.Wrap(err, apierr.Unauthenticated,
+			"The Authorization header is not in the form \"Bearer <token>\".",
+			"Send the token as `Authorization: Bearer <token>`.")
 	default:
-		// Generic auth error - don't leak internal details.
-		return &Error{
-			HTTPStatus:  http.StatusUnauthorized,
-			Code:        ErrCodeAuthFailed,
-			Message:     "Authentication failed",
-			InternalErr: err,
-		}
+		// auth.ErrInvalidToken and anything else the token check returns.
+		return apierr.Wrap(err, apierr.Unauthenticated, "Your session is not valid.", signInAgain)
 	}
 }
 
-// MapTestError converts a test execution error to an appropriate Error.
-// This centralizes the mapping of test-related errors to HTTP responses.
-func MapTestError(err error) *Error {
+// mapStartError turns a failure to start a test or the reflector into what
+// the operator is shown: stem's own conditions first, then the operating
+// system's (foundation classify), and only an unrecognised fault is internal.
+func mapStartError(err error) error {
 	switch {
 	case errors.Is(err, errTestAlreadyRunning):
-		return &Error{
-			HTTPStatus:  http.StatusConflict,
-			Code:        ErrCodeConflict,
-			Message:     "A test is already running",
-			InternalErr: err,
-		}
+		return errRunInProgress.WithCause(err)
+	case errors.Is(err, update.ErrRunLockHeld):
+		return errUpdateInstalling.WithCause(err)
 	case errors.Is(err, dataplane.ErrNotSupported):
-		return &Error{
-			HTTPStatus:  http.StatusServiceUnavailable,
-			Code:        ErrCodeServiceUnavailable,
-			Message:     "Test execution requires Linux with CGO support",
-			InternalErr: err,
-		}
-	case errors.Is(err, fs.ErrPermission):
-		return &Error{
-			HTTPStatus:  http.StatusServiceUnavailable,
-			Code:        ErrCodeServiceUnavailable,
-			Message:     "Raw socket access denied: the daemon needs CAP_NET_RAW",
-			InternalErr: err,
-		}
-	default:
-		// Generic test error - don't leak internal details.
-		return &Error{
-			HTTPStatus:  http.StatusInternalServerError,
-			Code:        ErrCodeInternalError,
-			Message:     "Failed to execute test",
-			InternalErr: err,
-		}
+		return errNoDataplane.WithCause(err)
 	}
-}
-
-// WriteError writes an Error to the response as JSON.
-// It logs internal errors for debugging while returning sanitized messages to clients.
-func WriteError(w http.ResponseWriter, apiErr *Error) {
-	// Log internal error details for debugging (not exposed to client).
-	if apiErr.InternalErr != nil {
-		logging.Error("API error",
-			"status", apiErr.HTTPStatus,
-			"code", apiErr.Code,
-			"message", apiErr.Message,
-			"internal_error", apiErr.InternalErr,
-		)
+	if e := classify.Cause(err); e != nil {
+		return e
 	}
-
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(apiErr.HTTPStatus)
-	writeJSON(w, apiErr.ToResponse())
+	return err
 }
 
-// HandleError is a convenience function that writes an error response.
-// It attempts to convert the error to an Error; if not possible,
-// it treats it as an internal error.
-func HandleError(w http.ResponseWriter, err error) {
-	if apiErr, ok := errors.AsType[*Error](err); ok {
-		WriteError(w, apiErr)
-		return
+// storageError is a failure to persist something the operator asked to save:
+// the operating system's cause when foundation recognises it (permission, a
+// read-only file system), else an internal fault that says what was lost.
+func storageError(err error, what string) error {
+	if e := classify.Cause(err); e != nil {
+		return e
 	}
-
-	// Wrap unknown errors as internal errors.
-	WriteError(w, InternalError(err))
+	return apierr.Wrap(
+		err,
+		apierr.Internal,
+		what+" could not be saved.",
+		"Check that the service's data directory is writable, and the service log (`stem logs`) for the cause, then retry.",
+	)
 }
 
-// WriteMethodNotAllowed writes a 405 Method Not Allowed response.
-func WriteMethodNotAllowed(w http.ResponseWriter) {
-	WriteError(w, ErrMethodNotAllowed)
-}
-
-// WriteNotFound writes a 404 Not Found response with a custom message.
-func WriteNotFound(w http.ResponseWriter, message string) {
-	WriteError(w, NotFoundError(message))
-}
-
-// WriteInvalidRequest writes a 400 Bad Request response with a custom message.
-func WriteInvalidRequest(w http.ResponseWriter, message string) {
-	WriteError(w, InvalidRequestError(message))
-}
-
-// WriteConflict writes a 409 Conflict response with a custom message.
-func WriteConflict(w http.ResponseWriter, message string) {
-	WriteError(w, ConflictError(message))
-}
-
-// WriteInternalError writes a 500 Internal Server Error response.
-// The actual error is logged but not exposed to the client.
-func WriteInternalError(w http.ResponseWriter, cause error) {
-	WriteError(w, InternalError(cause))
-}
-
-// WriteAuthError writes an authentication error response.
-// It maps the auth error to the appropriate API error.
-func WriteAuthError(w http.ResponseWriter, err error) {
-	WriteError(w, MapAuthError(err))
+// interfaceMissing refuses an interface name this host does not have.
+func interfaceMissing(name string) *apierr.Error {
+	return apierr.New(
+		apierr.InterfaceNotFound,
+		fmt.Sprintf("Interface %s does not exist on this host.", name),
+		"Choose an interface from the current list (reload the page to refresh it), then try again.",
+	).WithField("interface")
 }

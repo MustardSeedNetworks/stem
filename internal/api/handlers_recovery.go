@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 	"github.com/MustardSeedNetworks/foundation/pkg/authlog"
 	"github.com/MustardSeedNetworks/foundation/pkg/recovery"
 
@@ -48,7 +49,7 @@ type RecoveryInstructionsResponse struct {
 // the operator created is noticed and turned into a token.
 func (s *Server) handleRecoveryStatus(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
-		WriteMethodNotAllowed(w)
+		writeMethodNotAllowed(w, r)
 		return
 	}
 
@@ -79,7 +80,7 @@ func (s *Server) handleRecoveryComplete(w http.ResponseWriter, r *http.Request) 
 	clientIP := logging.SecurityClientIP(r, s.trustedProxies)
 
 	if r.Method != http.MethodPost {
-		WriteMethodNotAllowed(w)
+		writeMethodNotAllowed(w, r)
 		return
 	}
 
@@ -87,7 +88,7 @@ func (s *Server) handleRecoveryComplete(w http.ResponseWriter, r *http.Request) 
 	if !decodeJSONStrict(w, r, &req, maxRequestBodySize) {
 		return
 	}
-	if !validateStruct(w, &req) {
+	if !validateStruct(w, r, &req) {
 		return
 	}
 
@@ -110,15 +111,19 @@ func (s *Server) handleRecoveryComplete(w http.ResponseWriter, r *http.Request) 
 		logging.Warn("Recovery failed - invalid or expired token", "client_ip", clientIP,
 			"event", "auth.recovery.invalid_token")
 		logging.AuditAuthForbidden(r.Context(), r, authlog.ReasonCredentials, "")
-		WriteError(w, NewError(http.StatusUnauthorized, ErrCodeAuthFailed, "Invalid or expired recovery token."))
+		writeError(w, r, apierr.Wrap(
+			err,
+			apierr.Unauthenticated,
+			"The recovery token is wrong or has expired.",
+			"Copy the token again from the token file on the host; if it has expired, create the trigger file again for a new one.",
+		).WithField("token"))
 		return
 	case s.writePasswordStepError(w, r, username, err):
 		return
 	default:
-		logging.Error("Failed to store the recovered password", "error", err)
 		logging.AuditPasswordChange(r.Context(), r, username,
 			logging.PasswordChangeRejected, "store_failed", prevAlgorithm, err.Error())
-		WriteError(w, ErrInternalError)
+		writeError(w, r, storageError(err, "The new password"))
 		return
 	}
 	s.removeLegacyCredential()
@@ -145,7 +150,7 @@ func (s *Server) handleRecoveryComplete(w http.ResponseWriter, r *http.Request) 
 // This is a public endpoint that provides information without exposing secrets.
 func (s *Server) handleRecoveryInstructions(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
-		WriteMethodNotAllowed(w)
+		writeMethodNotAllowed(w, r)
 		return
 	}
 

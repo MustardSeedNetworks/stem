@@ -41,38 +41,24 @@ const TRIAL_DAYS = 14;
 type ActivationResult = { ok: true; message: string } | { ok: false; error: ApiError };
 
 /**
- * Reads an activation/trial reply into success or a reason.
- *
- * A refusal is a non-2xx with the daemon's failure body (`field: licenseKey`
- * when the key itself is at fault). The daemon this UI shipped against answered
- * a refused key 200 with `{success: false, message}` instead (removed by
- * D-STEM-82), so a 2xx that does not say `success: true` is a refusal too,
- * whatever its message: that is the one case where a 200 is a failure.
+ * Reads an activation/trial reply into success or a reason. A refusal is a
+ * non-2xx with the daemon's failure body (`field: licenseKey` when the key
+ * itself is at fault, with the typed licence reason's message and next step).
  */
-async function readActivation(
-  response: Response,
-  fallbackMessage: string,
-): Promise<ActivationResult> {
+async function readActivation(response: Response): Promise<ActivationResult> {
   if (!response.ok) {
     return { ok: false, error: await failureFromResponse(response) };
   }
-  let body: { success?: boolean; message?: string } = {};
+  let body: { message?: string } = {};
   try {
     body = (await response.json()) as typeof body;
   } catch (error) {
-    // The SPA's index.html or a proxy page: nothing to read, so the caller's copy stands.
     logWarn('license-reply-not-json', {
       component: 'LicenseSection',
       additionalData: { error: error instanceof Error ? error.message : 'parse failed' },
     });
   }
-  if (body.success === true) {
-    return { ok: true, message: body.message ?? '' };
-  }
-  return {
-    ok: false,
-    error: { code: 'invalid_input', message: body.message || fallbackMessage, field: 'licenseKey' },
-  };
+  return { ok: true, message: body.message ?? '' };
 }
 
 function tierName(tier: number, t: TFunction<['common', 'settings', 'errors']>): string {
@@ -294,14 +280,13 @@ export function LicenseSection(): ReactElement {
 
   const submit = async (
     request: () => Promise<Response>,
-    fallbackMessage: string,
     afterSuccess: () => void,
   ): Promise<void> => {
     setLoading(true);
     clear();
     setSuccess(null);
     try {
-      const result = await readActivation(await request(), fallbackMessage);
+      const result = await readActivation(await request());
       if (result.ok) {
         setSuccess(result.message);
         afterSuccess();
@@ -327,7 +312,6 @@ export function LicenseSection(): ReactElement {
           method: 'POST',
           body: JSON.stringify({ licenseKey }),
         }),
-      t('errors:license.activationFailed'),
       () => setLicenseKey(''),
     );
   };
@@ -335,7 +319,6 @@ export function LicenseSection(): ReactElement {
   const handleStartTrial = async (): Promise<void> => {
     await submit(
       () => authFetch(`${LICENSE_ENDPOINT}/trial`, { method: 'POST' }),
-      t('errors:license.trialStartFailed'),
       () => undefined,
     );
   };

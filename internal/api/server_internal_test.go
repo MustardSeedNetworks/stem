@@ -1380,7 +1380,7 @@ func TestRespondTestExecutionError(t *testing.T) {
 	w := httptest.NewRecorder()
 	testErr := errTestAlreadyRunning
 
-	s.respondTestExecutionError(w, testErr, "benchmark", "throughput")
+	s.respondTestExecutionError(w, httptest.NewRequest(http.MethodPost, "/", nil), testErr, "benchmark", "throughput")
 
 	// Should set error state.
 	s.statsMu.RLock()
@@ -1518,8 +1518,8 @@ func TestHandleTestStopVariousStates(t *testing.T) {
 
 		s.handleTestStop(w, req)
 
-		if w.Code != http.StatusBadRequest {
-			t.Errorf("Expected status 400 when no test running, got %d", w.Code)
+		if w.Code != http.StatusConflict {
+			t.Errorf("Expected status 409 when no test running, got %d", w.Code)
 		}
 	})
 
@@ -1690,12 +1690,12 @@ func TestHandleInterfacesCoverage(t *testing.T) {
 func TestValidateInterfaceExistsFunc(t *testing.T) {
 	t.Run("nonexistent interface", func(t *testing.T) {
 		w := httptest.NewRecorder()
-		exists := validateInterfaceExists(w, "nonexistent_iface_xyz123")
+		exists := validateInterfaceExists(w, httptest.NewRequest(http.MethodPost, "/", nil), "nonexistent_iface_xyz123")
 		if exists {
 			t.Error("Expected false for nonexistent interface")
 		}
-		if w.Code != http.StatusBadRequest {
-			t.Errorf("Expected status 400, got %d", w.Code)
+		if w.Code != http.StatusNotFound {
+			t.Errorf("Expected status 404, got %d", w.Code)
 		}
 	})
 }
@@ -1796,8 +1796,8 @@ func TestHandleSetupCompleteCoverage(t *testing.T) {
 
 		s.handleSetupComplete(w, req)
 
-		if w.Code != http.StatusForbidden {
-			t.Errorf("Expected status 403 when setup not needed, got %d", w.Code)
+		if w.Code != http.StatusConflict {
+			t.Errorf("Expected status 409 when setup not needed, got %d", w.Code)
 		}
 	})
 }
@@ -1879,13 +1879,13 @@ func TestHandleLicenseActivateCoverage(t *testing.T) {
 
 		s.handleLicenseActivate(w, req)
 
-		if w.Code != http.StatusOK {
-			t.Errorf("Expected status 200, got %d", w.Code)
+		if w.Code != http.StatusServiceUnavailable {
+			t.Errorf("Expected status 503, got %d", w.Code)
 		}
 
 		body := w.Body.String()
-		if !containsStr(body, "not initialized") {
-			t.Error("Expected response to contain 'not initialized'")
+		if !containsStr(body, "Licensing is not available") {
+			t.Error("Expected response to contain 'Licensing is not available'")
 		}
 
 		s.licenseManager = origManager
@@ -1901,13 +1901,13 @@ func TestHandleLicenseActivateCoverage(t *testing.T) {
 
 		s.handleLicenseActivate(w, req)
 
-		if w.Code != http.StatusOK {
-			t.Errorf("Expected status 200, got %d", w.Code)
+		if w.Code != http.StatusBadRequest {
+			t.Errorf("Expected status 400, got %d", w.Code)
 		}
 
 		body := w.Body.String()
-		if !containsStr(body, "required") {
-			t.Error("Expected response to contain 'required'")
+		if !containsStr(body, "No license key") {
+			t.Error("Expected response to contain 'No license key'")
 		}
 	})
 
@@ -1953,13 +1953,13 @@ func TestHandleLicenseTrialCoverage(t *testing.T) {
 
 		s.handleLicenseTrial(w, req)
 
-		if w.Code != http.StatusOK {
-			t.Errorf("Expected status 200, got %d", w.Code)
+		if w.Code != http.StatusServiceUnavailable {
+			t.Errorf("Expected status 503, got %d", w.Code)
 		}
 
 		body := w.Body.String()
-		if !containsStr(body, "not initialized") {
-			t.Error("Expected response to contain 'not initialized'")
+		if !containsStr(body, "Licensing is not available") {
+			t.Error("Expected response to contain 'Licensing is not available'")
 		}
 
 		s.licenseManager = origManager
@@ -2292,8 +2292,8 @@ func TestHandleSettingsCoverage(t *testing.T) {
 
 		s.handleSettings(w, req)
 
-		if w.Code != http.StatusBadRequest {
-			t.Errorf("Expected status 400, got %d", w.Code)
+		if w.Code != http.StatusNotFound {
+			t.Errorf("Expected status 404, got %d", w.Code)
 		}
 	})
 
@@ -2651,13 +2651,13 @@ func TestHandleLicenseTrialWithoutManager(t *testing.T) {
 
 	s.handleLicenseTrial(w, req)
 
-	// Should return OK with error message.
-	if w.Code != http.StatusOK {
-		t.Errorf("Expected status 200, got %d", w.Code)
+	// A daemon without licensing says so, with the way to fix it.
+	if w.Code != http.StatusServiceUnavailable {
+		t.Errorf("Expected status 503, got %d", w.Code)
 	}
 
 	body := w.Body.String()
-	if !containsStr(body, "not initialized") {
+	if !containsStr(body, "Licensing is not available") {
 		t.Error("Expected response to indicate manager not initialized")
 	}
 
@@ -2681,13 +2681,13 @@ func TestHandleLicenseActivateWithoutManager(t *testing.T) {
 
 	s.handleLicenseActivate(w, req)
 
-	// Should return OK with error message.
-	if w.Code != http.StatusOK {
-		t.Errorf("Expected status 200, got %d", w.Code)
+	// A daemon without licensing says so, with the way to fix it.
+	if w.Code != http.StatusServiceUnavailable {
+		t.Errorf("Expected status 503, got %d", w.Code)
 	}
 
 	responseBody := w.Body.String()
-	if !containsStr(responseBody, "not initialized") {
+	if !containsStr(responseBody, "Licensing is not available") {
 		t.Error("Expected response to indicate manager not initialized")
 	}
 
@@ -2707,9 +2707,9 @@ func TestHandleLicenseActivateWithKey(t *testing.T) {
 
 	s.handleLicenseActivate(w, req)
 
-	// Should return response (success or failure based on key validity).
-	if w.Code != http.StatusOK {
-		t.Errorf("Expected status 200, got %d: %s", w.Code, w.Body.String())
+	// A key that is not one is refused with its typed reason.
+	if w.Code != http.StatusBadRequest {
+		t.Errorf("Expected status 400, got %d: %s", w.Code, w.Body.String())
 	}
 }
 
@@ -3165,12 +3165,12 @@ func TestExecuteReflectorVariations(t *testing.T) {
 func TestValidateInterfaceExistsVariations(t *testing.T) {
 	t.Run("interface not found", func(t *testing.T) {
 		w := httptest.NewRecorder()
-		result := validateInterfaceExists(w, "nonexistent_iface_xyz123")
+		result := validateInterfaceExists(w, httptest.NewRequest(http.MethodPost, "/", nil), "nonexistent_iface_xyz123")
 		if result {
 			t.Error("Expected false for nonexistent interface")
 		}
-		if w.Code != http.StatusBadRequest {
-			t.Errorf("Expected status 400 for invalid interface, got %d", w.Code)
+		if w.Code != http.StatusNotFound {
+			t.Errorf("Expected status 404 for invalid interface, got %d", w.Code)
 		}
 	})
 
@@ -3182,7 +3182,7 @@ func TestValidateInterfaceExistsVariations(t *testing.T) {
 		}
 
 		w := httptest.NewRecorder()
-		result := validateInterfaceExists(w, ifaces[0].Name)
+		result := validateInterfaceExists(w, httptest.NewRequest(http.MethodPost, "/", nil), ifaces[0].Name)
 		if !result {
 			t.Error("Expected true for valid interface")
 		}
@@ -3197,7 +3197,11 @@ func TestValidateInterfaceForTestVariations(t *testing.T) {
 		s := newTestServer(t)
 
 		w := httptest.NewRecorder()
-		result := s.validateInterfaceForTest(w, "nonexistent_test_iface_999")
+		result := s.validateInterfaceForTest(
+			w,
+			httptest.NewRequest(http.MethodPost, "/", nil),
+			"nonexistent_test_iface_999",
+		)
 		if result {
 			t.Error("Expected false for nonexistent interface")
 		}
@@ -3213,7 +3217,7 @@ func TestValidateInterfaceForTestVariations(t *testing.T) {
 		}
 
 		w := httptest.NewRecorder()
-		result := s.validateInterfaceForTest(w, ifaces[0].Name)
+		result := s.validateInterfaceForTest(w, httptest.NewRequest(http.MethodPost, "/", nil), ifaces[0].Name)
 		if !result {
 			t.Error("Expected true for valid interface")
 		}

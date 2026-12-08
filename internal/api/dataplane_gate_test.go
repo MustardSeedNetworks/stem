@@ -48,8 +48,8 @@ func TestDataplaneGate_RefusesRequestsThatNeedTheDataplane(t *testing.T) {
 			w := httptest.NewRecorder()
 			s.ServeHTTP(w, req)
 
-			if w.Code != http.StatusForbidden {
-				t.Fatalf("status = %d, want 403; body=%q", w.Code, w.Body.String())
+			if w.Code != http.StatusUnprocessableEntity {
+				t.Fatalf("status = %d, want 422; body=%q", w.Code, w.Body.String())
 			}
 			if !strings.Contains(w.Body.String(), noDataplaneReason) {
 				t.Errorf("body = %q, want the capability reason %q", w.Body.String(), noDataplaneReason)

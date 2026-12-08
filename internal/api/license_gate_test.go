@@ -11,6 +11,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+
 	"github.com/MustardSeedNetworks/stem/internal/api"
 	"github.com/MustardSeedNetworks/stem/internal/license"
 )
@@ -60,7 +62,7 @@ func startTest(t *testing.T, s *api.Server, token, testType string) *httptest.Re
 // an unlicensed deployment cannot run a paid standard through the API. The
 // interface is deliberately bogus — the gate must answer before anything is
 // resolved, so a 400 here would mean the run got past the gate.
-func TestUnlicensedTestStartIsPaymentRequired(t *testing.T) {
+func TestUnlicensedTestStartIsRefusedWithTheWayToUnlockIt(t *testing.T) {
 	s := setupTestingTestServer(t)
 	s.UseLicenseForTest(unlicensed(t))
 	token := getTestingAuthToken(t, s)
@@ -77,25 +79,22 @@ func TestUnlicensedTestStartIsPaymentRequired(t *testing.T) {
 	} {
 		t.Run(testType, func(t *testing.T) {
 			w := startTest(t, s, token, testType)
-			if w.Code != http.StatusPaymentRequired {
-				t.Fatalf("status = %d, want 402: %s", w.Code, w.Body.String())
+			if w.Code != http.StatusUnprocessableEntity {
+				t.Fatalf("status = %d, want 422: %s", w.Code, w.Body.String())
 			}
 
-			var resp api.FeatureGateResponse
+			var resp apierr.Body
 			if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
-				t.Fatalf("decode 402 body: %v", err)
+				t.Fatalf("decode 422 body: %v", err)
 			}
-			if resp.RequiredFeature != feature {
-				t.Errorf("requiredFeature = %q, want %q", resp.RequiredFeature, feature)
+			if resp.Code != apierr.Precondition {
+				t.Errorf("code = %q, want %q", resp.Code, apierr.Precondition)
 			}
-			if resp.Code != "TIER_TOO_LOW" {
-				t.Errorf("code = %q, want TIER_TOO_LOW", resp.Code)
+			if !strings.Contains(resp.Message, "The "+feature+" test needs a Pro license") {
+				t.Errorf("message = %q, want it to name feature %q", resp.Message, feature)
 			}
-			if resp.CurrentTier != license.TierReflector.String() {
-				t.Errorf("currentTier = %q, want %q", resp.CurrentTier, license.TierReflector.String())
-			}
-			if !strings.Contains(resp.UpgradeMessage, "stem license --trial") {
-				t.Errorf("upgradeMessage = %q, want trial instructions for a fresh install", resp.UpgradeMessage)
+			if !strings.Contains(resp.Hint, "stem license --trial") {
+				t.Errorf("hint = %q, want trial instructions for a fresh install", resp.Hint)
 			}
 		})
 	}
@@ -109,8 +108,8 @@ func TestTrialTestStartPassesTheGate(t *testing.T) {
 	s.UseLicenseForTest(proLicense(t))
 
 	w := startTest(t, s, getTestingAuthToken(t, s), "rfc2544_throughput")
-	if w.Code != http.StatusBadRequest {
-		t.Fatalf("status = %d, want 400 (bogus interface, gate passed): %s", w.Code, w.Body.String())
+	if w.Code != http.StatusNotFound {
+		t.Fatalf("status = %d, want 404 (bogus interface, gate passed): %s", w.Code, w.Body.String())
 	}
 }
 
@@ -126,8 +125,8 @@ func TestUnlicensedTestStopIsNotGated(t *testing.T) {
 	w := httptest.NewRecorder()
 	s.ServeHTTP(w, req)
 
-	if w.Code == http.StatusPaymentRequired {
-		t.Error("test/stop answered 402; stopping a run is not a paid capability")
+	if w.Code == http.StatusUnprocessableEntity {
+		t.Error("test/stop answered 422; stopping a run is not a paid capability")
 	}
 }
 
@@ -140,15 +139,15 @@ func TestUnwiredLicenseDeniesPaidStandards(t *testing.T) {
 	s.UseLicenseForTest(nil)
 
 	w := startTest(t, s, getTestingAuthToken(t, s), "rfc2544_throughput")
-	if w.Code != http.StatusPaymentRequired {
-		t.Fatalf("status = %d, want 402: %s", w.Code, w.Body.String())
+	if w.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("status = %d, want 422: %s", w.Code, w.Body.String())
 	}
 
-	var resp api.FeatureGateResponse
+	var resp apierr.Body
 	if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
-		t.Fatalf("decode 402 body: %v", err)
+		t.Fatalf("decode 422 body: %v", err)
 	}
-	if strings.Contains(resp.UpgradeMessage, "stem license --trial") {
-		t.Errorf("upgradeMessage = %q, must not offer a trial when license state is unavailable", resp.UpgradeMessage)
+	if strings.Contains(resp.Hint, "stem license --trial") {
+		t.Errorf("hint = %q, must not offer a trial when license state is unavailable", resp.Hint)
 	}
 }

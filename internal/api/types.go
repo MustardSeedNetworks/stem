@@ -45,6 +45,9 @@ const (
 // StatusResponse for simple status messages.
 type StatusResponse struct {
 	Status string `json:"status"`
+	// Warning is a part of the action that did not take, such as a saved
+	// setting that will not survive a restart. Empty when all of it took.
+	Warning string `json:"warning,omitempty"`
 }
 
 // ModeResponse for mode queries.
@@ -105,12 +108,6 @@ type HealthResponse struct {
 type TrialStatusResponse struct {
 	Active        bool `json:"active"`
 	DaysRemaining int  `json:"daysRemaining,omitempty"`
-}
-
-// ErrorResponse for error messages.
-type ErrorResponse struct {
-	Success bool   `json:"success"`
-	Message string `json:"message"`
 }
 
 // TestStartRequest starts an ordered run plan.
@@ -353,9 +350,11 @@ type Stats struct {
 	Phase                     string        `json:"phase,omitempty"`
 	ElapsedSeconds            int64         `json:"elapsedSeconds,omitempty"`
 	EstimatedRemainingSeconds *int64        `json:"estimatedRemainingSeconds"`
-	// Classified cause of a failed run — the UI headline (#1251). Empty unless
-	// TestStatus is "error", and never the raw error: see classifyRunCause.
+	// Classified cause of a failed run — the UI headline (#1251) — and the
+	// operator's next step. Empty unless TestStatus is "error", and never the
+	// raw error: see classifyRunFailure.
 	ErrorMessage string `json:"errorMessage,omitempty"`
+	ErrorHint    string `json:"errorHint,omitempty"`
 }
 
 // RunPlanStep is the observable state of one ordered run-plan step.
@@ -385,6 +384,9 @@ type LicenseStatus struct {
 	// an unlicensed host, where DaysRemaining is the number that matters.
 	ExpiresAt time.Time `json:"expiresAt,omitzero"`
 	Message   string    `json:"message,omitempty"`
+	// Hint is the next step when the saved license is not in force: the
+	// typed reason's own advice (an expired key, a key for another device).
+	Hint string `json:"hint,omitempty"`
 }
 
 // LicenseActivateRequest for license activation.

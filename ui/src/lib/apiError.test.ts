@@ -49,24 +49,7 @@ describe('failureFromResponse', () => {
     expect(error.code).toBe('invalid_input');
   });
 
-  it('maps the 402 feature gate: feature in the message, upgrade instruction as the hint', async () => {
-    const error = await failureFromResponse(
-      reply(
-        402,
-        JSON.stringify({
-          error: 'Feature requires a higher tier',
-          code: 'TIER_TOO_LOW',
-          requiredFeature: 'rfc2544',
-          upgradeMessage: 'Start a 14-day Pro trial with `stem license --trial`.',
-        }),
-      ),
-    );
-    expect(error.code).toBe('precondition');
-    expect(error.message).toContain('rfc2544');
-    expect(error.hint).toBe('Start a 14-day Pro trial with `stem license --trial`.');
-  });
-
-  it('needs no special case for the 422 precondition the new daemon sends', async () => {
+  it('reads the 422 precondition of the licence gate', async () => {
     const error = await failureFromResponse(
       reply(
         422,

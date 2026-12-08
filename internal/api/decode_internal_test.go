@@ -69,8 +69,8 @@ func TestDecodeJSONStrict_RejectsOversizedBody(t *testing.T) {
 	if decodeJSONStrict(w, r, &dst, 50) {
 		t.Fatal("expected failure for oversized body")
 	}
-	if w.Code != http.StatusRequestEntityTooLarge {
-		t.Errorf("expected 413, got %d", w.Code)
+	if w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), "50-byte limit") {
+		t.Errorf("got %d %s, want 400 naming the limit", w.Code, w.Body.String())
 	}
 }
 

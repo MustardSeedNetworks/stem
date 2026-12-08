@@ -7,15 +7,16 @@ package api
 // and the shared Registrar composes each one's policy — limiter,
 // auth, method gate, CSRF, body cap — in its one canonical order, wrapped in
 // request ID, access log and panic recovery. This file supplies only what the
-// order does not decide: stem's error envelope, its auth middleware, its CSRF
+// order does not decide: the fleet error shape (apierr), its auth middleware, its CSRF
 // session key and its two limiters. Hand-wrapping routes is how
 // POST /api/v1/reflector/config once shipped unauthenticated (#398);
 // scripts/check-route-policy.sh keeps every route on the Registrar.
 
 import (
 	"net/http"
-	"strings"
+	"time"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 	"github.com/MustardSeedNetworks/foundation/pkg/csrf"
 	"github.com/MustardSeedNetworks/foundation/pkg/httpserver/route"
 
@@ -35,7 +36,7 @@ const (
 // they are set.
 func (s *Server) newRegistrar() *route.Registrar {
 	return route.New(route.Config{
-		Error:        registrarError,
+		Error:        apierr.ErrorFunc(logging.Get()),
 		MaxBodyBytes: maxRequestBodySize,
 		Logger:       logging.Get(),
 		Auth:         s.authMiddleware,
@@ -48,10 +49,17 @@ func (s *Server) newRegistrar() *route.Registrar {
 	})
 }
 
-// rateLimited renders a limiter's refusal in stem's JSON envelope.
-func rateLimited(w http.ResponseWriter, _ *http.Request) {
-	WriteError(w, ErrRateLimited)
+// rateLimited refuses a request over its route's limiter, with retry advice.
+func rateLimited(w http.ResponseWriter, r *http.Request) {
+	writeError(w, r, errTooManyRequests)
 }
+
+// errTooManyRequests is a limiter's refusal. Both limiters refill within a
+// minute, so that is the honest advice.
+var errTooManyRequests = apierr.New(apierr.RateLimited,
+	"Too many requests from this address in the last minute.",
+	"Wait a minute, then retry.",
+).WithRetryAfter(time.Minute)
 
 // csrfSessionKey keys CSRF tokens by the session the auth layer reads — the
 // access-token cookie first, then a bearer header — which is the key
@@ -60,25 +68,6 @@ func rateLimited(w http.ResponseWriter, _ *http.Request) {
 func csrfSessionKey(r *http.Request) (string, bool) {
 	key := auth.GetSessionIDFromRequest(r)
 	return key, key != ""
-}
-
-// registrarError renders the Registrar's own refusals (405, CSRF, a recovered
-// panic) in stem's JSON envelope.
-func registrarError(w http.ResponseWriter, _ *http.Request, status int, code, message string) {
-	WriteError(w, NewError(status, registrarErrorCode(code), message))
-}
-
-// registrarErrorCode maps a Registrar code onto stem's vocabulary. The three
-// CSRF causes keep their distinct codes, uppercased.
-func registrarErrorCode(code string) ErrorCode {
-	switch code {
-	case "method_not_allowed":
-		return ErrCodeMethodNotAllowed
-	case "internal_server_error", "csrf_unavailable":
-		return ErrCodeInternalError
-	default:
-		return ErrorCode(strings.ToUpper(code))
-	}
 }
 
 // RouteManifest returns every route the registry declares, in registration

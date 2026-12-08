@@ -10,26 +10,15 @@ package api
 // catalog in internal/license.
 
 import (
+	"fmt"
 	"net/http"
 	"slices"
+
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 
 	"github.com/MustardSeedNetworks/stem/internal/license"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 )
-
-// errCodeTierTooLow is the error code a client keys off to render an upgrade
-// hint rather than a generic failure.
-const errCodeTierTooLow = "TIER_TOO_LOW"
-
-// FeatureGateResponse is the 402 body returned when a request asks for a
-// capability the active license does not cover.
-type FeatureGateResponse struct {
-	Error           string `json:"error"`
-	Code            string `json:"code"`
-	RequiredFeature string `json:"requiredFeature"`
-	CurrentTier     string `json:"currentTier"`
-	UpgradeMessage  string `json:"upgradeMessage"`
-}
 
 // hasFeature reports whether the active license covers feature.
 //
@@ -44,32 +33,25 @@ func (s *Server) hasFeature(feature string) bool {
 	return s.licenseManager.HasFeature(feature)
 }
 
-// sendFeatureGate writes the 402 an unlicensed capability answers with, and
-// logs the denial under a single event so an operator can see which feature a
-// deployment is being asked for.
-func (s *Server) sendFeatureGate(w http.ResponseWriter, feature string) {
-	tierName := license.EffectiveTier(s.licenseManager).String()
-	upgradeMessage := "Activate a Pro key with `stem license --activate <KEY>`."
-	if trialAvailable(s.licenseManager) {
-		upgradeMessage = "Start a 14-day Pro trial with `stem license --trial` " +
-			"or activate a Pro key with `stem license --activate <KEY>`."
-	}
-
+// sendFeatureGate refuses a request for a capability the active licence does
+// not cover, naming the feature and the command that unlocks it, and logs the
+// denial under one event so an operator can see which feature a deployment is
+// being asked for. It is precondition (422): the request is well formed and
+// the host is not yet entitled to it.
+func (s *Server) sendFeatureGate(w http.ResponseWriter, r *http.Request, feature string) {
 	logging.Warn("feature gate denied request",
 		"event", "license.forbidden",
 		"feature", feature,
-		"tier", tierName,
+		"tier", license.EffectiveTier(s.licenseManager).String(),
 	)
-
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusPaymentRequired)
-	writeJSON(w, FeatureGateResponse{
-		Error:           "Feature requires a higher tier",
-		Code:            errCodeTierTooLow,
-		RequiredFeature: feature,
-		CurrentTier:     tierName,
-		UpgradeMessage:  upgradeMessage,
-	})
+	hint := "Activate a Pro key in Settings > License, or with `stem license --activate <KEY>`."
+	if trialAvailable(s.licenseManager) {
+		hint = "Start a 14-day Pro trial in Settings > License or with `stem license --trial`, " +
+			"or activate a Pro key with `stem license --activate <KEY>`."
+	}
+	writeError(w, r, apierr.New(apierr.Precondition,
+		fmt.Sprintf("The %s test needs a Pro license, and this install does not have one.", feature),
+		hint).WithField("tests"))
 }
 
 func trialAvailable(manager *license.Manager) bool {

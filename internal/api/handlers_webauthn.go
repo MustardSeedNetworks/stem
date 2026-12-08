@@ -18,6 +18,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 	"github.com/MustardSeedNetworks/foundation/pkg/passkey"
 
 	"github.com/MustardSeedNetworks/stem/internal/auth"
@@ -121,11 +122,11 @@ func (s *Server) takePasskeyCeremony(
 // handleWebAuthnRegisterBegin issues a creation challenge.
 func (s *Server) handleWebAuthnRegisterBegin(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
-		WriteMethodNotAllowed(w)
+		writeMethodNotAllowed(w, r)
 		return
 	}
 	if s.passkeys == nil {
-		s.writeMFAError(w, auth.ErrWebAuthnNotConfigured)
+		writeError(w, r, mapMFAError(auth.ErrWebAuthnNotConfigured))
 		return
 	}
 	account := s.authManager.PasskeyAccount()
@@ -136,7 +137,7 @@ func (s *Server) handleWebAuthnRegisterBegin(w http.ResponseWriter, r *http.Requ
 	if err != nil {
 		logging.AuditWebAuthnRegister(r.Context(), r, account.WebAuthnName(),
 			logging.MFAResultFailure, err.Error())
-		s.writeMFAError(w, err)
+		writeError(w, r, mapMFAError(err))
 		return
 	}
 	writeJSON(w, options)
@@ -146,11 +147,11 @@ func (s *Server) handleWebAuthnRegisterBegin(w http.ResponseWriter, r *http.Requ
 // the credential on success.
 func (s *Server) handleWebAuthnRegisterFinish(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
-		WriteMethodNotAllowed(w)
+		writeMethodNotAllowed(w, r)
 		return
 	}
 	if s.passkeys == nil {
-		s.writeMFAError(w, auth.ErrWebAuthnNotConfigured)
+		writeError(w, r, mapMFAError(auth.ErrWebAuthnNotConfigured))
 		return
 	}
 	account := s.authManager.PasskeyAccount()
@@ -159,7 +160,7 @@ func (s *Server) handleWebAuthnRegisterFinish(w http.ResponseWriter, r *http.Req
 	if !ok {
 		logging.AuditWebAuthnRegister(r.Context(), r, username,
 			logging.MFAResultFailure, "no matching ceremony")
-		WriteInvalidRequest(w, "WebAuthn ceremony invalid")
+		writeError(w, r, errCeremonyExpired)
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, maxRequestBodySize)
@@ -167,13 +168,15 @@ func (s *Server) handleWebAuthnRegisterFinish(w http.ResponseWriter, r *http.Req
 	if err != nil {
 		logging.AuditWebAuthnRegister(r.Context(), r, username,
 			logging.MFAResultFailure, err.Error())
-		WriteInvalidRequest(w, "Invalid WebAuthn registration response")
+		writeError(w, r, apierr.Wrap(err, apierr.InvalidInput,
+			"The browser's passkey response could not be verified.",
+			"Try registering the passkey again; if it keeps failing, use another authenticator or browser."))
 		return
 	}
 	if saveErr := s.authManager.SavePasskey(*credential); saveErr != nil {
 		logging.AuditWebAuthnRegister(r.Context(), r, username,
 			logging.MFAResultFailure, "store refused the passkey")
-		s.writeMFAError(w, saveErr)
+		writeError(w, r, mapMFAError(saveErr))
 		return
 	}
 	logging.AuditWebAuthnRegister(r.Context(), r, username,
@@ -187,18 +190,18 @@ func (s *Server) handleWebAuthnRegisterFinish(w http.ResponseWriter, r *http.Req
 // handleWebAuthnLoginBegin issues a username-free assertion challenge.
 func (s *Server) handleWebAuthnLoginBegin(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
-		WriteMethodNotAllowed(w)
+		writeMethodNotAllowed(w, r)
 		return
 	}
 	if s.passkeys == nil {
-		s.writeMFAError(w, auth.ErrWebAuthnNotConfigured)
+		writeError(w, r, mapMFAError(auth.ErrWebAuthnNotConfigured))
 		return
 	}
 	username := s.authManager.GetUsername()
 	if !s.authManager.HasWebAuthnCredentials() {
 		logging.AuditWebAuthnLogin(r.Context(), r, username,
 			logging.MFAResultFailure, auth.ErrWebAuthnNoCredentials.Error())
-		s.writeMFAError(w, auth.ErrWebAuthnNoCredentials)
+		writeError(w, r, mapMFAError(auth.ErrWebAuthnNoCredentials))
 		return
 	}
 	options, session, err := s.passkeys.BeginLogin()
@@ -208,7 +211,7 @@ func (s *Server) handleWebAuthnLoginBegin(w http.ResponseWriter, r *http.Request
 	if err != nil {
 		logging.AuditWebAuthnLogin(r.Context(), r, username,
 			logging.MFAResultFailure, err.Error())
-		s.writeMFAError(w, err)
+		writeError(w, r, mapMFAError(err))
 		return
 	}
 	writeJSON(w, options)
@@ -220,11 +223,11 @@ func (s *Server) handleWebAuthnLoginBegin(w http.ResponseWriter, r *http.Request
 // path.
 func (s *Server) handleWebAuthnLoginFinish(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
-		WriteMethodNotAllowed(w)
+		writeMethodNotAllowed(w, r)
 		return
 	}
 	if s.passkeys == nil {
-		s.writeMFAError(w, auth.ErrWebAuthnNotConfigured)
+		writeError(w, r, mapMFAError(auth.ErrWebAuthnNotConfigured))
 		return
 	}
 	username := s.authManager.GetUsername()
@@ -232,7 +235,7 @@ func (s *Server) handleWebAuthnLoginFinish(w http.ResponseWriter, r *http.Reques
 	if !ok {
 		logging.AuditWebAuthnLogin(r.Context(), r, username,
 			logging.MFAResultFailure, "no matching ceremony")
-		WriteInvalidRequest(w, "WebAuthn ceremony invalid")
+		writeError(w, r, errCeremonyExpired)
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, maxRequestBodySize)
@@ -240,7 +243,9 @@ func (s *Server) handleWebAuthnLoginFinish(w http.ResponseWriter, r *http.Reques
 	if err != nil {
 		logging.AuditWebAuthnLogin(r.Context(), r, username,
 			logging.MFAResultFailure, err.Error())
-		WriteError(w, ErrAuthFailed)
+		writeError(w, r, apierr.Wrap(err, apierr.Unauthenticated,
+			"The passkey could not be verified.",
+			"Try again with a passkey registered for this daemon, or sign in with your password."))
 		return
 	}
 	// The updated counter must be durable before a session is issued: a
@@ -249,18 +254,18 @@ func (s *Server) handleWebAuthnLoginFinish(w http.ResponseWriter, r *http.Reques
 	if saveErr := s.authManager.SavePasskey(*credential); saveErr != nil {
 		logging.AuditWebAuthnLogin(r.Context(), r, username,
 			logging.MFAResultFailure, "store refused the passkey counter")
-		s.writeMFAError(w, saveErr)
+		writeError(w, r, mapMFAError(saveErr))
 		return
 	}
 
 	accessToken, err := s.authManager.IssueAccessToken(username)
 	if err != nil {
-		WriteError(w, ErrInternalError)
+		writeError(w, r, err)
 		return
 	}
 	refreshToken, err := s.authManager.GenerateRefreshToken(username)
 	if err != nil {
-		WriteError(w, ErrInternalError)
+		writeError(w, r, err)
 		return
 	}
 	sessionDuration := s.authManager.SessionDuration()

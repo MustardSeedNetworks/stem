@@ -218,18 +218,7 @@ describe('handleStartTest', () => {
     });
   });
 
-  it('names the missing feature when the licence refuses the run', async () => {
-    routes['/api/v1/test/start'] = () =>
-      json(402, { code: 'TIER_TOO_LOW', requiredFeature: 'rfc2889' });
-    const { result } = await mountConnected();
-
-    await settle(() => result.current.handleStartTest(['rfc2544_throughput']));
-
-    expect(result.current.testStartError?.message).toContain('rfc2889');
-    expect(result.current.isStartingTest).toBe(false);
-  });
-
-  it('shows the licence refusal of the new daemon (422) with its next step and request id', async () => {
+  it('shows the licence refusal (422) with its next step and request id', async () => {
     routes['/api/v1/test/start'] = () =>
       json(422, {
         code: 'precondition',
@@ -247,23 +236,6 @@ describe('handleStartTest', () => {
       hint: 'Run `stem license --trial`.',
       requestId: 'req-gate-1',
     });
-  });
-
-  it('keeps the upgrade instruction of the older 402 gate as the hint', async () => {
-    routes['/api/v1/test/start'] = () =>
-      json(402, {
-        error: 'Feature requires a higher tier',
-        code: 'TIER_TOO_LOW',
-        requiredFeature: 'rfc2889',
-        upgradeMessage: 'Start a 14-day Pro trial with `stem license --trial`.',
-      });
-    const { result } = await mountConnected();
-
-    await settle(() => result.current.handleStartTest(['rfc2889_congestion']));
-
-    expect(result.current.testStartError?.hint).toBe(
-      'Start a 14-day Pro trial with `stem license --trial`.',
-    );
   });
 
   it('drops a failed start when the operator changes the interface', async () => {

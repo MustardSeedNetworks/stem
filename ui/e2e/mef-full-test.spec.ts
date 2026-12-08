@@ -14,7 +14,7 @@ import { testCheckbox } from './helpers/settings';
  * drives the operator's path against the real daemon.
  *
  * The E2E daemon is deliberately unlicensed and MEF is Pro, so a known test
- * type is refused by the licence gate (402, naming `mef`). An unknown one is
+ * type is refused by the licence gate (422, naming `mef`). An unknown one is
  * refused earlier, as a 400. The licence refusal is the proof the daemon
  * recognised the test. The licence *read* is stubbed Professional so the page's
  * picker is live; the daemon's own answer is still the unlicensed one.
@@ -72,6 +72,9 @@ test('MEF Full Test starts a run the daemon recognises', async ({ page }) => {
   const sent = response.request().postDataJSON() as { tests?: Array<{ testType: string }> };
   expect((sent.tests ?? []).map((step) => step.testType)).toEqual(['mef']);
 
-  expect(response.status()).toBe(402);
-  expect(await response.json()).toMatchObject({ requiredFeature: 'mef' });
+  expect(response.status()).toBe(422);
+  const body = (await response.json()) as { code: string; message: string; hint: string };
+  expect(body.code).toBe('precondition');
+  expect(body.message).toContain('The mef test needs a Pro license');
+  expect(body.hint).toContain('stem license');
 });

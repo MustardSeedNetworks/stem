@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 )
 
 // TestSPAFallback: an asset is served as itself, and any other path — a
@@ -55,20 +57,16 @@ func TestSPAFallback(t *testing.T) {
 	}
 }
 
-// TestRegistrarErrorCode: the Registrar's refusals land in stem's code
-// vocabulary, and each CSRF cause keeps a code of its own.
-func TestRegistrarErrorCode(t *testing.T) {
-	tests := map[string]ErrorCode{
-		"method_not_allowed":    ErrCodeMethodNotAllowed,
-		"internal_server_error": ErrCodeInternalError,
-		"csrf_unavailable":      ErrCodeInternalError,
-		"csrf_token_missing":    "CSRF_TOKEN_MISSING",
-		"csrf_token_expired":    "CSRF_TOKEN_EXPIRED",
-		"csrf_token_invalid":    "CSRF_TOKEN_INVALID",
-	}
-	for code, want := range tests {
-		if got := registrarErrorCode(code); got != want {
-			t.Errorf("registrarErrorCode(%q) = %q, want %q", code, got, want)
-		}
+// TestRegistrarRefusalsUseTheFleetShape: the Registrar's own refusals (here
+// its method gate) are written by apierr.ErrorFunc, keeping their status.
+func TestRegistrarRefusalsUseTheFleetShape(t *testing.T) {
+	SeedAdminForTest(t, "routeuser", "routepass123456")
+	s := newTestServer(t)
+	w := httptest.NewRecorder()
+	s.ServeHTTP(w, httptest.NewRequest(http.MethodPut, "/api/v1/auth/login", nil))
+
+	body := decodeFailureBody(t, w)
+	if w.Code != http.StatusMethodNotAllowed || body.Code != apierr.InvalidInput || body.RequestID == "" {
+		t.Errorf("status %d body %+v, want 405 invalid_input with a request ID", w.Code, body)
 	}
 }

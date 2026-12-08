@@ -28,6 +28,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 	fndlicense "github.com/MustardSeedNetworks/foundation/pkg/license"
 
 	"github.com/MustardSeedNetworks/stem/internal/api"
@@ -57,29 +58,9 @@ const (
 	pathBuildVersion    = "/__version"
 )
 
-// ErrRunInProgress reports that the daemon is already running something.
-// Interface ownership is the daemon's to arbitrate, and it refuses a second
-// concurrent run rather than letting two dataplanes fight over one NIC.
-var ErrRunInProgress = errors.New("the daemon is already running a test")
-
-// errUnauthorized marks the daemon refusing the credential. Internal: the
-// caller-facing message is built in errorForStatus.
+// errUnauthorized marks the daemon refusing the credential, so do can reload
+// the descriptor and retry once. The operator sees the daemon's own message.
 var errUnauthorized = errors.New("unauthorized")
-
-// FeatureGateError reports a run the licence does not cover. It names the
-// feature so the CLI can tell the operator what to buy rather than printing
-// a bare 402.
-type FeatureGateError struct {
-	Feature string
-	Message string
-}
-
-func (e *FeatureGateError) Error() string {
-	if e.Message != "" {
-		return fmt.Sprintf("%s requires a Professional licence: %s", e.Feature, e.Message)
-	}
-	return fmt.Sprintf("%s requires a Professional licence", e.Feature)
-}
 
 // Client is an authenticated connection to one daemon.
 type Client struct {
@@ -206,8 +187,14 @@ func (c *Client) StartReflector(ctx context.Context, iface, profile string, port
 // ConfigureReflector applies the reflector settings an operator asked for
 // before it starts. The daemon refuses a change while the reflector is
 // running, so this is a pre-start step.
-func (c *Client) ConfigureReflector(ctx context.Context, cfg api.ReflectorConfig) error {
-	return c.do(ctx, http.MethodPost, pathReflectorConfig, cfg, nil)
+// The returned warning is a part of the change that did not take (the
+// daemon applied it but could not save it), empty when all of it took.
+func (c *Client) ConfigureReflector(ctx context.Context, cfg api.ReflectorConfig) (string, error) {
+	var response api.StatusResponse
+	if err := c.do(ctx, http.MethodPost, pathReflectorConfig, cfg, &response); err != nil {
+		return "", err
+	}
+	return response.Warning, nil
 }
 
 // ReflectorStats reports the reflector'"'"'s counters.
@@ -281,12 +268,8 @@ func (c *Client) StartTrial(ctx context.Context) (fndlicense.ActivationResult, e
 }
 
 // DeactivateLicense removes the activation the daemon holds.
-func (c *Client) DeactivateLicense(ctx context.Context) (api.ErrorResponse, error) {
-	var result api.ErrorResponse
-	if err := c.do(ctx, http.MethodDelete, pathLicense, nil, &result); err != nil {
-		return api.ErrorResponse{}, err
-	}
-	return result, nil
+func (c *Client) DeactivateLicense(ctx context.Context) error {
+	return c.do(ctx, http.MethodDelete, pathLicense, nil, nil)
 }
 
 // Stop cancels the running test or reflector.
@@ -385,45 +368,27 @@ func (c *Client) fetchCSRF(ctx context.Context) error {
 	return nil
 }
 
-// errorForStatus turns the daemon's refusal into something the CLI can act
-// on, so an operator sees why a run did not start rather than a status code.
-// It decodes the daemon's own wire types: a hand-copied envelope once
-// disagreed with them and silently dropped every reason (#1235).
+// errorForStatus returns the daemon's refusal as the *apierr.Error it wrote,
+// so the CLI prints the daemon's message and next step rather than a status
+// code. A body that is not the fleet shape (a proxy, a daemon from another
+// build) still names the status and where to look.
 func errorForStatus(status int, body []byte) error {
-	if status == http.StatusPaymentRequired {
-		var gate api.FeatureGateResponse
-		_ = json.Unmarshal(body, &gate)
-		return &FeatureGateError{Feature: gate.RequiredFeature, Message: gate.UpgradeMessage}
-	}
-
-	reason := daemonReason(body)
-	switch status {
-	case http.StatusConflict:
-		return fmt.Errorf("%w: %s", ErrRunInProgress, reason)
-	case http.StatusUnauthorized:
-		return fmt.Errorf("%w: the daemon rejected this credential (%d): %s", errUnauthorized, status, reason)
-	case http.StatusForbidden:
-		// A 403 is a refusal of this request, not of the credential: a scope
-		// denial, a CSRF failure, or a platform with no dataplane (#1657).
-		return fmt.Errorf("the daemon refused this request (%d): %s", status, reason)
-	default:
-		if reason != "" {
-			return fmt.Errorf("daemon returned %d: %s", status, reason)
+	var wire apierr.Body
+	if json.Unmarshal(body, &wire) != nil || !wire.Code.Valid() || wire.Message == "" {
+		e := apierr.New(
+			apierr.Unavailable,
+			fmt.Sprintf("The daemon answered HTTP %d without an explanation.", status),
+			"Check the daemon log with `stem logs`, and that this CLI and the daemon are the same version (`stem version`).",
+		)
+		if text := strings.TrimSpace(string(body)); text != "" {
+			e = e.WithCause(errors.New(text))
 		}
-		return fmt.Errorf("daemon returned %d", status)
+		return e
 	}
-}
-
-// daemonReason extracts the daemon's sentence from an error body: the JSON
-// envelope its handlers write, or the plain text [http.Error] writes (the CSRF
-// middleware refuses that way).
-func daemonReason(body []byte) string {
-	var envelope api.HTTPErrorResponse
-	if json.Unmarshal(body, &envelope) != nil {
-		return strings.TrimSpace(string(body))
+	e := apierr.New(wire.Code, wire.Message, wire.Hint).WithField(wire.Field).
+		WithRetryAfter(time.Duration(wire.RetryAfter) * time.Second)
+	if status == http.StatusUnauthorized {
+		e = e.WithCause(errUnauthorized)
 	}
-	if envelope.Message != "" {
-		return envelope.Message
-	}
-	return envelope.Error
+	return e
 }

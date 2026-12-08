@@ -16,6 +16,8 @@ import (
 	"strings"
 	"syscall"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+
 	"github.com/MustardSeedNetworks/stem/internal/api"
 	"github.com/MustardSeedNetworks/stem/internal/daemonclient"
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
@@ -49,8 +51,11 @@ type testCmdFlags struct {
 func validateTestTypesList(tests []string) bool {
 	for _, t := range tests {
 		if mod := services.GetModuleForTest(t); mod == nil {
-			_, _ = fmt.Fprintf(os.Stdout, "Error: Unknown test type '%s'\n", t)
-			_, _ = fmt.Fprintln(os.Stdout, "Run 'stem list-tests' to see available tests")
+			_, _ = fmt.Fprintf(
+				os.Stderr,
+				"Error: unknown test type %q\nNext step: run `stem list-tests` for the test types, then pass one with -t\n",
+				t,
+			)
 			return false
 		}
 	}
@@ -254,22 +259,19 @@ func validateDuration(duration int) (uint32, error) {
 // dataplane would be the second orchestration path #1166 removes, and it
 // would fight the daemon for the interface.
 func reportNoDaemon(err error) error {
-	_, _ = fmt.Fprintf(os.Stdout, "Error: %v\n", err)
+	var next string
 	switch {
 	case errors.Is(err, daemonconn.ErrUnreadable):
-		_, _ = fmt.Fprintln(os.Stdout,
-			"The daemon's credential is readable only by the account it runs as. "+
-				"Run this as root (sudo stem test ...) or as the stem user.")
+		next = "The daemon's credential is readable only by the account it runs as. " +
+			"Run this as root (`sudo stem ...`) or as the stem user."
 	case errors.Is(err, daemonconn.ErrPermissions):
-		_, _ = fmt.Fprintln(os.Stdout,
-			"Another account can read the daemon's credential, so it will not be used. "+
-				"Restore it with 'chmod 600' and restart the daemon to reissue the token.")
+		next = "Another account can read the daemon's credential, so it will not be used. " +
+			"Restore it with `chmod 600` and restart the daemon to reissue the token."
 	default:
-		_, _ = fmt.Fprintln(os.Stdout,
-			"Tests run in the Stem daemon. Start it with "+daemonStartHint(runtime.GOOS)+
-				" and try again.")
-		_, _ = fmt.Fprintf(os.Stdout, "Looked in: %s\n", strings.Join(daemonconn.SearchDirs(), ", "))
+		next = "Tests run in the stem daemon. Start it with " + daemonStartHint(runtime.GOOS) +
+			" and try again. Looked in: " + strings.Join(daemonconn.SearchDirs(), ", ")
 	}
+	_, _ = fmt.Fprintf(os.Stderr, "Error: %v\nNext step: %s\n", err, next)
 	return err
 }
 
@@ -293,19 +295,20 @@ func testCmd(args []string) error {
 		if errors.Is(err, flag.ErrHelp) {
 			return nil
 		}
-		_, _ = fmt.Fprintf(os.Stderr, "Error: %v\n", err)
-		return err
+		return reportFailure(err)
 	}
 
 	if flags.iface == "" {
-		_, _ = fmt.Fprintln(os.Stdout, "Error: --interface is required")
-		return errors.New("missing interface")
+		return reportFailure(
+			errors.New(
+				"--interface is required\nNext step: name the interface to test from, for example `stem test -i eth0 -t rfc2544_throughput`",
+			),
+		)
 	}
 
 	seconds, durErr := validateDuration(flags.duration)
 	if durErr != nil {
-		_, _ = fmt.Fprintf(os.Stdout, "Error: %v\n", durErr)
-		return durErr
+		return reportFailure(fmt.Errorf("%w\nNext step: pass a duration in seconds within that range with -d", durErr))
 	}
 
 	tests := strings.Split(flags.testTypes, ",")
@@ -318,8 +321,11 @@ func testCmd(args []string) error {
 
 	frameSizeList := parseFrameSizes(flags.frameSizes)
 	if len(frameSizeList) == 0 {
-		_, _ = fmt.Fprintln(os.Stdout, "Error: No valid frame sizes specified")
-		return errors.New("no valid frame sizes")
+		return reportFailure(
+			errors.New(
+				"no valid frame sizes were given\nNext step: pass a comma-separated list of frame sizes in bytes, for example `--frame-sizes 64,512,1518`",
+			),
+		)
 	}
 
 	// Entitlement is the daemon's answer, not the CLI's. Checking a licence
@@ -347,23 +353,34 @@ func testCmd(args []string) error {
 
 	runID, startErr := client.Start(ctx, buildStartRequest(flags, tests, frameSizeList, seconds))
 	if startErr != nil {
-		_, _ = fmt.Fprintf(info, "Error: %v\n", startErr)
-		return startErr
+		return reportFailure(startErr)
 	}
 	_, _ = fmt.Fprintf(info, "Run %s started\n", runID)
 
 	status, watchErr := watchRun(ctx, client, runID, info)
 	if watchErr != nil {
-		_, _ = fmt.Fprintf(info, "\nError: %v\n", watchErr)
-		return watchErr
+		return reportFailure(watchErr)
 	}
 
 	result, resultErr := client.Result(ctx)
 	if resultErr != nil {
-		_, _ = fmt.Fprintf(info, "\nError: %v\n", resultErr)
-		return resultErr
+		return reportFailure(resultErr)
 	}
 	return reportRunOutcome(status, result, flags)
+}
+
+// runOutcomeError is a run that did not complete, with the daemon's
+// classified cause and next step when it gave one.
+func runOutcomeError(status api.Stats, result api.TestResultResponse) error {
+	switch {
+	case status.ErrorMessage != "":
+		return apierr.New(apierr.Precondition,
+			fmt.Sprintf("Run %s failed: %s", status.SuiteID, status.ErrorMessage), status.ErrorHint)
+	case result.Error != "":
+		return fmt.Errorf("run %s: %s", status.SuiteID, result.Error)
+	default:
+		return fmt.Errorf("run %s ended %s", status.SuiteID, status.TestStatus)
+	}
 }
 
 // reportRunOutcome prints the daemon's result in the requested format and
@@ -390,10 +407,7 @@ func reportRunOutcome(status api.Stats, result api.TestResultResponse, flags *te
 	}
 
 	if status.TestStatus != "completed" || !result.Success {
-		if result.Error != "" {
-			return fmt.Errorf("run %s: %s", status.SuiteID, result.Error)
-		}
-		return fmt.Errorf("run %s ended %s", status.SuiteID, status.TestStatus)
+		return reportFailure(runOutcomeError(status, result))
 	}
 	return nil
 }

@@ -20,4 +20,5 @@ export interface LicenseStatus {
   licenseKey?: string;
   expiresAt?: string;
   message?: string;
+  hint?: string;
 }

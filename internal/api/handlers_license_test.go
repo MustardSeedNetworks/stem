@@ -9,6 +9,8 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+
 	"github.com/MustardSeedNetworks/stem/internal/api"
 )
 
@@ -150,19 +152,16 @@ func TestHandleLicenseActivate_EmptyKey(t *testing.T) {
 
 	s.ServeHTTP(w, req)
 
-	if w.Code != http.StatusOK {
-		t.Fatalf("Expected status 200, got %d: %s", w.Code, w.Body.String())
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("Expected status 400, got %d: %s", w.Code, w.Body.String())
 	}
 
-	var resp map[string]any
-	err := json.Unmarshal(w.Body.Bytes(), &resp)
-	if err != nil {
+	var resp apierr.Body
+	if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
 		t.Fatalf("Failed to decode response: %v", err)
 	}
-
-	// Should indicate failure.
-	if resp["success"] == true {
-		t.Error("Expected success=false for empty license key")
+	if resp.Code != apierr.InvalidInput || resp.Field != "licenseKey" || resp.Hint == "" {
+		t.Errorf("response = %+v, want invalid_input on licenseKey with a next step", resp)
 	}
 }
 
@@ -178,19 +177,16 @@ func TestHandleLicenseActivate_InvalidKey(t *testing.T) {
 
 	s.ServeHTTP(w, req)
 
-	if w.Code != http.StatusOK {
-		t.Fatalf("Expected status 200, got %d: %s", w.Code, w.Body.String())
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("Expected status 400, got %d: %s", w.Code, w.Body.String())
 	}
 
-	var resp map[string]any
-	err := json.Unmarshal(w.Body.Bytes(), &resp)
-	if err != nil {
+	var resp apierr.Body
+	if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
 		t.Fatalf("Failed to decode response: %v", err)
 	}
-
-	// Should indicate failure.
-	if resp["success"] == true {
-		t.Error("Expected success=false for invalid license key")
+	if resp.Code != apierr.InvalidInput || resp.Field != "licenseKey" || resp.Hint == "" {
+		t.Errorf("response = %+v, want invalid_input on licenseKey with a next step", resp)
 	}
 }
 

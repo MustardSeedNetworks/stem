@@ -12,6 +12,7 @@ import (
 	"encoding/pem"
 	"errors"
 	"io"
+	"log/slog"
 	"math/big"
 	"net/http"
 	"net/http/httptest"
@@ -21,6 +22,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 
 	"github.com/MustardSeedNetworks/stem/internal/api"
 	"github.com/MustardSeedNetworks/stem/internal/daemonclient"
@@ -158,89 +161,62 @@ func TestStartReturnsTheDaemonsRunID(t *testing.T) {
 	}
 }
 
-// A tier refusal is the operator's answer, not a generic failure: the CLI
-// has to be able to name the feature the daemon refused.
-func TestStartSurfacesTheFeatureGate(t *testing.T) {
-	dir, _ := newDaemon(t, func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusPaymentRequired)
-		writeJSON(t, w, api.FeatureGateResponse{
-			Error:           "Feature requires a higher tier",
-			Code:            "TIER_TOO_LOW",
-			RequiredFeature: "rfc2544",
-			CurrentTier:     "Reflector",
-			UpgradeMessage:  "Activate a Pro key with `stem license --activate <KEY>`.",
+// writeFailure is the daemon's own error writer, so these tests cannot agree
+// with a shape the daemon never sends.
+func writeFailure(w http.ResponseWriter, r *http.Request, err error) {
+	apierr.Write(w, r, slog.New(slog.DiscardHandler), err)
+}
+
+// The daemon says what happened and what to do next; the CLI must print both,
+// not a bare status code (#1235, ADR-0006).
+func TestStartSurfacesTheDaemonsMessageAndNextStep(t *testing.T) {
+	tests := []struct {
+		name    string
+		failure *apierr.Error
+	}{
+		{"licence gate", apierr.New(apierr.Precondition,
+			"The rfc2544 test needs a Pro license, and this install does not have one.",
+			"Activate a Pro key with `stem license --activate <KEY>`.")},
+		{"run in progress", apierr.New(apierr.SessionConflict,
+			"A test or the reflector is already running.", "Stop the current run, then start again.")},
+		{"no peer", apierr.Invalid("peer", "No peer is set.", "Enter the peer's IP address.")},
+		// A host with no dataplane is a refusal of the request, not of the
+		// credential (#1657).
+		{"no dataplane", apierr.New(apierr.Precondition, "CGO + Linux required", "Install the Linux native build.")},
+		{"rate limited", apierr.New(apierr.RateLimited, "Too many requests.", "Wait a minute, then retry.").
+			WithRetryAfter(time.Minute)},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			dir, _ := newDaemon(t, func(w http.ResponseWriter, r *http.Request) {
+				writeFailure(w, r, tt.failure)
+			})
+			c, err := daemonclient.Open(dir)
+			if err != nil {
+				t.Fatalf("Open: %v", err)
+			}
+			_, startErr := c.Start(context.Background(), api.TestStartRequest{
+				Interface: "eth0",
+				Tests:     []api.TestStepRequest{{TestType: "rfc2544_throughput"}},
+			})
+			got, ok := apierr.As(startErr)
+			if !ok {
+				t.Fatalf("err = %v, want the daemon's *apierr.Error", startErr)
+			}
+			if got.Code != tt.failure.Code || got.Message != tt.failure.Message || got.Hint != tt.failure.Hint {
+				t.Errorf("err = %+v, want %+v", got, tt.failure)
+			}
+			if text := startErr.Error(); !strings.Contains(text, "Next step: "+tt.failure.Hint) ||
+				strings.Contains(text, "credential") {
+				t.Errorf("printed %q, want the message and the next step", text)
+			}
 		})
-	})
-
-	c, err := daemonclient.Open(dir)
-	if err != nil {
-		t.Fatalf("Open: %v", err)
-	}
-	_, startErr := c.Start(context.Background(), api.TestStartRequest{
-		Interface: "eth0",
-		Tests:     []api.TestStepRequest{{TestType: "rfc2544_throughput"}},
-	})
-
-	var gate *daemonclient.FeatureGateError
-	if !errors.As(startErr, &gate) {
-		t.Fatalf("err = %v, want a FeatureGateError", startErr)
-	}
-	if gate.Feature != "rfc2544" {
-		t.Errorf("feature = %q, want %q", gate.Feature, "rfc2544")
-	}
-	if !strings.Contains(gate.Error(), "stem license --activate") {
-		t.Errorf("err = %q, want the daemon's upgrade instruction", gate.Error())
 	}
 }
 
-// Another client already owns the interface. The CLI must say so rather
-// than report a nondescript failure or, worse, appear to have started.
-func TestStartSurfacesAConflict(t *testing.T) {
-	dir, _ := newDaemon(t, func(w http.ResponseWriter, _ *http.Request) {
-		api.WriteConflict(w, "A test is already running")
-	})
-
-	c, err := daemonclient.Open(dir)
-	if err != nil {
-		t.Fatalf("Open: %v", err)
-	}
-	_, startErr := c.Start(context.Background(), api.TestStartRequest{
-		Interface: "eth0",
-		Tests:     []api.TestStepRequest{{TestType: "rfc2544_throughput"}},
-	})
-	if !errors.Is(startErr, daemonclient.ErrRunInProgress) {
-		t.Errorf("err = %v, want ErrRunInProgress", startErr)
-	}
-	if !strings.Contains(startErr.Error(), "A test is already running") {
-		t.Errorf("err = %q, want the daemon's own reason", startErr)
-	}
-}
-
-// The daemon says exactly why it refused a run; the operator has to see that
-// sentence, not a bare status code (#1235). The fixture is the writer the
-// daemon's handlers use, so the test cannot agree with a shape the daemon
-// never sends.
-func TestStartSurfacesTheDaemonsReason(t *testing.T) {
-	dir, _ := newDaemon(t, func(w http.ResponseWriter, _ *http.Request) {
-		api.WriteInvalidRequest(w, "A peer is required for test traffic")
-	})
-
-	c, err := daemonclient.Open(dir)
-	if err != nil {
-		t.Fatalf("Open: %v", err)
-	}
-	_, startErr := c.Start(context.Background(), api.TestStartRequest{
-		Interface: "eth0",
-		Tests:     []api.TestStepRequest{{TestType: "rfc2544_throughput"}},
-	})
-	if startErr == nil || !strings.Contains(startErr.Error(), "A peer is required for test traffic") {
-		t.Errorf("err = %v, want the daemon's reason", startErr)
-	}
-}
-
-// The CSRF middleware refuses with [http.Error], a plain-text body. Its reason
-// is as much the operator's answer as a JSON one.
-func TestStopSurfacesAPlainTextRefusal(t *testing.T) {
+// A body that is not the fleet shape (a proxy, a daemon from another build)
+// still names the status and where to look.
+func TestStopSurfacesAnUnexplainedRefusal(t *testing.T) {
 	dir, _ := newDaemon(t, func(w http.ResponseWriter, _ *http.Request) {
 		http.Error(w, "Invalid CSRF token", http.StatusForbidden)
 	})
@@ -250,57 +226,9 @@ func TestStopSurfacesAPlainTextRefusal(t *testing.T) {
 		t.Fatalf("Open: %v", err)
 	}
 	stopErr := c.Stop(context.Background())
-	if stopErr == nil || !strings.Contains(stopErr.Error(), "Invalid CSRF token") {
-		t.Errorf("err = %v, want the daemon's reason", stopErr)
-	}
-}
-
-// A host with no dataplane refuses a run with 403 and the platform's reason
-// (#1650). The credential is fine, and the operator must not be told it was
-// rejected (#1657).
-func TestStartReportsAPlatformRefusalAsARefusedRequest(t *testing.T) {
-	dir, _ := newDaemon(t, func(w http.ResponseWriter, _ *http.Request) {
-		api.WriteError(w, &api.Error{
-			HTTPStatus: http.StatusForbidden,
-			Code:       api.ErrCodePermissionDenied,
-			Message:    "CGO + Linux required",
-		})
-	})
-
-	c, err := daemonclient.Open(dir)
-	if err != nil {
-		t.Fatalf("Open: %v", err)
-	}
-	_, startErr := c.Start(context.Background(), api.TestStartRequest{
-		Interface: "eth0",
-		Tests:     []api.TestStepRequest{{TestType: "rfc2544_throughput"}},
-	})
-	if startErr == nil {
-		t.Fatal("Start succeeded, want the daemon's refusal")
-	}
-	if got := startErr.Error(); !strings.Contains(got, "CGO + Linux required") || strings.Contains(got, "credential") {
-		t.Errorf("err = %q, want the platform reason and no credential wording", got)
-	}
-}
-
-// A spent rate-limit budget is refused in the error envelope (#1438); the
-// operator sees the status and its sentence, not raw JSON.
-func TestStartSurfacesARateLimit(t *testing.T) {
-	dir, _ := newDaemon(t, func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Retry-After", "60")
-		api.WriteError(w, api.ErrRateLimited)
-	})
-
-	c, err := daemonclient.Open(dir)
-	if err != nil {
-		t.Fatalf("Open: %v", err)
-	}
-	_, startErr := c.Start(context.Background(), api.TestStartRequest{
-		Interface: "eth0",
-		Tests:     []api.TestStepRequest{{TestType: "rfc2544_throughput"}},
-	})
-	if startErr == nil || startErr.Error() != "daemon returned 429: "+api.ErrRateLimited.Message {
-		t.Errorf("err = %v, want the 429 and the daemon's reason", startErr)
+	if stopErr == nil || !strings.Contains(stopErr.Error(), "HTTP 403") ||
+		!strings.Contains(stopErr.Error(), "stem logs") {
+		t.Errorf("err = %v, want the status and the next step", stopErr)
 	}
 }
 
@@ -554,7 +482,7 @@ func TestConfigureReflectorSendsTheFilters(t *testing.T) {
 		t.Fatalf("Open: %v", err)
 	}
 	want := api.ReflectorConfig{Profile: "netally", OUIFilter: "00:c0:17", PortFilter: 3842}
-	if cfgErr := c.ConfigureReflector(context.Background(), want); cfgErr != nil {
+	if _, cfgErr := c.ConfigureReflector(context.Background(), want); cfgErr != nil {
 		t.Fatalf("ConfigureReflector: %v", cfgErr)
 	}
 
@@ -590,7 +518,7 @@ func TestClientReloadsTheDescriptorAfterA401(t *testing.T) {
 		want := accepted
 		mu.Unlock()
 		if r.Header.Get("Authorization") != "Bearer "+want {
-			api.WriteError(w, api.ErrAuthExpired)
+			writeFailure(w, r, apierr.New(apierr.Unauthenticated, "Your session has expired.", "Sign in again."))
 			return
 		}
 		writeJSON(t, w, map[string]any{"suiteId": "stem-abc-1", "testStatus": "running"})
@@ -645,7 +573,7 @@ func TestClientSurfacesA401TheReloadCannotFix(t *testing.T) {
 			writeJSON(t, w, map[string]string{"token": "csrf-value"})
 			return
 		}
-		api.WriteError(w, api.ErrAuthFailed)
+		writeFailure(w, r, apierr.New(apierr.Unauthenticated, "Your session is not valid.", "Sign in again."))
 	}))
 	t.Cleanup(srv.Close)
 
@@ -682,7 +610,7 @@ func TestClientRetriesOnceThenSurfacesTheRefusal(t *testing.T) {
 			writeJSON(t, w, map[string]string{"token": "csrf-value"})
 			return
 		}
-		api.WriteError(w, api.ErrAuthFailed)
+		writeFailure(w, r, apierr.New(apierr.Unauthenticated, "Your session is not valid.", "Sign in again."))
 	}))
 	t.Cleanup(srv.Close)
 
@@ -727,7 +655,7 @@ func TestRemoteClientDoesNotReload(t *testing.T) {
 			writeJSON(t, w, map[string]string{"token": "csrf-value"})
 			return
 		}
-		api.WriteError(w, api.ErrAuthFailed)
+		writeFailure(w, r, apierr.New(apierr.Unauthenticated, "Your session is not valid.", "Sign in again."))
 	}))
 	t.Cleanup(srv.Close)
 
@@ -782,7 +710,7 @@ func TestClientRefreshesCSRFAfterRotation(t *testing.T) {
 		want := accepted
 		mu.Unlock()
 		if bearer != want {
-			api.WriteError(w, api.ErrAuthExpired)
+			writeFailure(w, r, apierr.New(apierr.Unauthenticated, "Your session has expired.", "Sign in again."))
 			return
 		}
 		// The CSRF token must be the one issued for THIS bearer.

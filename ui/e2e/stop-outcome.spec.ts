@@ -8,7 +8,7 @@ import { useRole } from './helpers/role';
  * `handleStopTest` used to ignore `response.ok` and log any failure as
  * "non-critical", so a stop the daemon refused looked exactly like a stop it
  * performed: the spinner ended and nothing was said. The daemon answers
- * `400 INVALID_REQUEST` with "No test is currently running", and that sentence
+ * `409 conflict` with "No test or reflector is running...", and that sentence
  * has to reach the operator.
  *
  * **The stop request is real.** What is frozen is the *precondition*: only
@@ -66,7 +66,10 @@ test.describe('stop outcome', () => {
     await expect(message).toBeVisible({ timeout: 10000 });
     // The daemon's text, not a client paraphrase and not the envelope's error
     // *type* ("Bad Request"), which is what the shared classifier used to read.
-    await expect(message).toHaveText(/No test is currently running/);
+    await expect(message).toContainText(
+      'No test or reflector is running, so there is nothing to stop.',
+    );
+    await expect(message.getByTestId('action-error-hint')).toContainText('Refresh the page');
     await expect(message).not.toHaveText(/Bad Request/);
 
     // A refusal is announced, not merely displayed.

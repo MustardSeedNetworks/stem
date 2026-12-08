@@ -193,8 +193,12 @@ func TestStatsCarriesTheFailureCauseForARunPlan(t *testing.T) {
 	}
 
 	stats := awaitStatsStatus(t, s, token, "error")
-	if !strings.Contains(stats.ErrorMessage, "not available") {
-		t.Errorf("errorMessage = %q, want the missing-interface cause", stats.ErrorMessage)
+	if !strings.Contains(stats.ErrorMessage, "does not exist") || stats.ErrorHint == "" {
+		t.Errorf(
+			"errorMessage = %q / hint %q, want the missing-interface cause and a next step",
+			stats.ErrorMessage,
+			stats.ErrorHint,
+		)
 	}
 	if strings.Contains(stats.ErrorMessage, "eth3") {
 		t.Errorf("errorMessage = %q leaks the raw error's device name", stats.ErrorMessage)

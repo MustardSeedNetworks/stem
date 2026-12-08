@@ -11,7 +11,6 @@
  * hardcoded-text detector cannot see — it reads JSX text nodes, not arguments.
  */
 import { render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../i18n';
 import { invalidateCsrfToken } from '../lib/csrf';
@@ -113,31 +112,5 @@ describe('LicenseSection — real locale copy', () => {
     expect(screen.getByText('Expira')).toBeInTheDocument();
     expect(screen.queryByText('Licensed')).toBeNull();
     expect(screen.queryByText('Expires')).toBeNull();
-  });
-
-  it('localizes the activation failure, which is a string literal not JSX', async () => {
-    await i18n.changeLanguage('es');
-    render(<LicenseSection />);
-
-    await waitFor(() => {
-      expect(screen.getAllByText('Activar Licencia').length).toBeGreaterThan(0);
-    });
-
-    // The activate button is disabled until a key is present, so the failure
-    // path is only reachable with one typed in.
-    await userEvent.type(
-      screen.getByPlaceholderText('MSN1.<payload>.<signature>'),
-      'MSN1.eyJ2IjoxfQ.c2ln',
-    );
-    stubLicense({ success: false, message: '' });
-    const buttons = screen.getAllByRole('button', { name: /Activar Licencia/ });
-    const activate = buttons[buttons.length - 1];
-    if (activate) {
-      await userEvent.click(activate);
-    }
-
-    await waitFor(() => {
-      expect(screen.getByText('Error en la activacion de licencia')).toBeInTheDocument();
-    });
   });
 });

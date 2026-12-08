@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 	"github.com/MustardSeedNetworks/foundation/pkg/lockout"
 	fdnpassword "github.com/MustardSeedNetworks/foundation/pkg/password"
 	"github.com/MustardSeedNetworks/foundation/pkg/passwordpolicy"
@@ -58,11 +59,12 @@ func (s *Server) preparePassword(r *http.Request, username, plaintext string) (s
 func (s *Server) writePasswordStepError(w http.ResponseWriter, r *http.Request, username string, err error) bool {
 	if reason, msg, rejected := passwordRejection(err); rejected {
 		logging.AuditPasswordChange(r.Context(), r, username, logging.PasswordChangeRejected, reason, "none", msg)
-		WriteInvalidRequest(w, msg)
+		writeError(w, r, apierr.Wrap(err, apierr.InvalidInput, msg,
+			"Choose a password that meets the rule, then submit again.").WithField("password"))
 		return true
 	}
 	if errors.Is(err, lockout.ErrBusy) {
-		s.writeAuthError(w, err)
+		writeError(w, r, mapAuthError(err))
 		return true
 	}
 	return false

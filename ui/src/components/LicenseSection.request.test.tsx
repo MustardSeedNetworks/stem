@@ -161,20 +161,6 @@ describe('LicenseSection — requests the daemon actually serves', () => {
     });
   });
 
-  // The daemon this UI shipped against answered a refused key 200 with
-  // {success:false, message}; the next answers 400 with the failure body.
-  // Both must show the reason; the new one also shows the next step and id.
-  it('shows a refusal answered 200 with success:false (older daemon) as a failure', async () => {
-    respondWith(jsonResponse({ success: false, message: 'License key is expired' }));
-    render(<LicenseSection />);
-    await screen.findByPlaceholderText('MSN1.<payload>.<signature>');
-
-    await typeKeyAndActivate();
-
-    expect(await screen.findByTestId('action-error')).toHaveTextContent('License key is expired');
-    expect(screen.queryByText('Licensed: Professional')).toBeNull();
-  });
-
   it('shows the message, next step and request id of a 400 failure body', async () => {
     respondWith(
       jsonResponse(
@@ -201,7 +187,17 @@ describe('LicenseSection — requests the daemon actually serves', () => {
   });
 
   it('keeps the refusal until the key is edited', async () => {
-    respondWith(jsonResponse({ success: false, message: 'License key is expired' }));
+    respondWith(
+      jsonResponse(
+        {
+          code: 'invalid_input',
+          message: 'This license has expired.',
+          field: 'licenseKey',
+          requestId: 'r',
+        },
+        400,
+      ),
+    );
     render(<LicenseSection />);
     await screen.findByPlaceholderText('MSN1.<payload>.<signature>');
     await typeKeyAndActivate();

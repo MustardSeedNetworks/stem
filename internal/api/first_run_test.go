@@ -143,8 +143,8 @@ func TestFirstRunSetupSurvivesRestart(t *testing.T) {
 	if err != nil {
 		t.Fatalf("encode setup request: %v", err)
 	}
-	if w := serve(restarted, http.MethodPost, "/api/v1/setup/complete", string(body)); w.Code != http.StatusForbidden {
-		t.Fatalf("second setup after restart = %d, want 403", w.Code)
+	if w := serve(restarted, http.MethodPost, "/api/v1/setup/complete", string(body)); w.Code != http.StatusConflict {
+		t.Fatalf("second setup after restart = %d, want 409", w.Code)
 	}
 }
 

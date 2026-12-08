@@ -240,6 +240,9 @@
         },
         "errorMessage": {
           "type": "string"
+        },
+        "errorHint": {
+          "type": "string"
         }
       },
       "additionalProperties": false,

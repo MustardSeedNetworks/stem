@@ -5,7 +5,11 @@ package api
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
+	"strings"
+
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 )
@@ -14,8 +18,8 @@ import (
 // [http.MaxBytesReader] to cap memory, DisallowUnknownFields to reject typoed
 // keys, and rejects trailing data after the JSON object.
 //
-// On any decode failure it writes a structured error response (413 for
-// oversized bodies, 400 for everything else) and returns false; the caller
+// On any decode failure it writes a structured error response (400, naming
+// the limit for an oversized body) and returns false; the caller
 // should return immediately. On success it returns true and dst is
 // populated.
 //
@@ -50,13 +54,15 @@ func decodeJSONStrictWith(
 		if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
 			attrs := append([]any{"max_size", maxSize}, extraAttrs...)
 			logger.WarnContext(r.Context(), "Request body too large", attrs...)
-			WriteError(w, ErrRequestTooLarge)
+			writeError(w, r, apierr.New(apierr.InvalidInput,
+				fmt.Sprintf("The request body is larger than the %d-byte limit.", maxSize),
+				"Send a smaller request body."))
 			return false
 		}
 		attrs := append([]any{"error", err}, extraAttrs...)
 		logger.WarnContext(r.Context(), "Invalid request body", attrs...)
 		// Don't leak json parser internals to clients.
-		WriteInvalidRequest(w, "Invalid JSON in request body")
+		writeError(w, r, decodeFailure(err))
 		return false
 	}
 
@@ -64,9 +70,26 @@ func decodeJSONStrictWith(
 	// concatenated payloads, trailing garbage, etc.
 	if decoder.More() {
 		logger.WarnContext(r.Context(), "Unexpected trailing data after JSON object", extraAttrs...)
-		WriteInvalidRequest(w, "Unexpected trailing data after JSON object")
+		writeError(w, r, apierr.New(apierr.InvalidInput,
+			"The request body has trailing data after its JSON object.",
+			"Send exactly one JSON object."))
 		return false
 	}
 
 	return true
+}
+
+// decodeFailure names what was wrong with a body that did not decode: a field
+// the endpoint does not take (often a renamed one), or JSON that does not
+// parse. The parser's own text names internals, so it goes only to the log.
+func decodeFailure(err error) *apierr.Error {
+	if field, ok := strings.CutPrefix(err.Error(), "json: unknown field "); ok {
+		field = strings.Trim(field, `"`)
+		return apierr.Wrap(err, apierr.InvalidInput,
+			fmt.Sprintf("The request has a field this endpoint does not accept: %s.", field),
+			"Remove it; the API reference (docs/openapi.yaml) lists the fields each endpoint takes.").WithField(field)
+	}
+	return apierr.Wrap(err, apierr.InvalidInput,
+		"The request body is not valid JSON for this endpoint.",
+		"Send one JSON object with only the fields this endpoint documents.")
 }

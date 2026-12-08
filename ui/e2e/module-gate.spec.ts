@@ -3,7 +3,7 @@
  * (UI-STEM-15, stem#1283).
  *
  * A Free stem could configure a whole RFC 2544 run and only learn the module
- * was not included when Start came back 402. The module now renders its pitch
+ * was not included when Start came back refused. The module now renders its pitch
  * above the form, and the form below it is the preview: real, readable, inert.
  *
  * The suite's daemon runs unlicensed and its activation state is the run
@@ -80,10 +80,10 @@ test.describe('a Pro module on Free', () => {
     });
   }
 
-  test('the run-time 402 is still the backstop', async ({ page }) => {
+  test('the daemon refusal is the backstop, with its reason and next step', async ({ page }) => {
     // The UI gate explains; the server decides. Start stays live on Free — a
     // stale or unreachable licence read must never block a paying operator —
-    // and the daemon's own 402 is what stops the run.
+    // and the daemon's own refusal (422 precondition, ADR-0006) stops the run.
     await page.goto('/tests/benchmark', { waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('module-gate')).toBeVisible({ timeout: 20000 });
 
@@ -95,10 +95,19 @@ test.describe('a Pro module on Free', () => {
 
     const start = page.getByTestId('start-test-button');
     await expect(start).toBeEnabled();
+    const refused = page.waitForResponse((response) =>
+      response.url().endsWith('/api/v1/test/start'),
+    );
     await start.click();
+    expect((await refused).status()).toBe(422);
 
-    // The unlicensed daemon answers 402 and the page says so, exactly as it
-    // did before this row — the pitch is an addition, not a replacement.
-    await expect(page.getByTestId('test-start-error')).toBeVisible({ timeout: 10000 });
+    // What happened, why and the command that unlocks it, beside Start and
+    // persistent, with the request ID of the daemon's log line.
+    const error = page.getByTestId('test-start-error');
+    await expect(error.getByTestId('action-error')).toContainText('needs a Pro license', {
+      timeout: 10000,
+    });
+    await expect(error.getByTestId('action-error-hint')).toContainText('stem license --trial');
+    await expect(error.getByTestId('action-error-request-id')).not.toBeEmpty();
   });
 });

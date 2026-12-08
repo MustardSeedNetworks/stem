@@ -87,8 +87,7 @@ func printReflectorTotals(stats api.ReflectorStats) {
 func reflectCmd(args []string) error {
 	parsed, fs, parseErr := parseReflectFlags(args)
 	if parseErr != nil {
-		_, _ = fmt.Fprintf(os.Stderr, "Error: %v\n", parseErr)
-		return parseErr
+		return reportFailure(parseErr)
 	}
 
 	if err := requireReflectInterface(parsed.iface, fs); err != nil {
@@ -124,15 +123,17 @@ func runReflector(ctx context.Context, client *daemonclient.Client, parsed *refl
 		Interface:  parsed.iface,
 		Autostart:  parsed.atBoot,
 	}
-	if cfgErr := client.ConfigureReflector(ctx, cfg); cfgErr != nil {
-		_, _ = fmt.Fprintf(os.Stdout, "Error: %v\n", cfgErr)
-		return cfgErr
+	warning, cfgErr := client.ConfigureReflector(ctx, cfg)
+	if cfgErr != nil {
+		return reportFailure(cfgErr)
+	}
+	if warning != "" {
+		_, _ = fmt.Fprintf(os.Stderr, "Warning: %s\n", warning)
 	}
 
 	runID, startErr := client.StartReflector(ctx, parsed.iface, parsed.profile, port)
 	if startErr != nil {
-		_, _ = fmt.Fprintf(os.Stdout, "Error: %v\n", startErr)
-		return startErr
+		return reportFailure(startErr)
 	}
 
 	_, _ = fmt.Fprintf(os.Stdout, "Run %s started on UDP %d. Press Ctrl+C to stop.\n", runID, port)
@@ -175,9 +176,12 @@ func parseReflectFlags(args []string) (*reflectCmdArgs, *flag.FlagSet, error) {
 
 func requireReflectInterface(iface string, fs *flag.FlagSet) error {
 	if iface == "" {
-		_, _ = fmt.Fprintln(os.Stdout, "Error: --interface is required")
+		err := errors.New(
+			"--interface is required\nNext step: name the interface to reflect on, for example `stem reflect -i eth0`",
+		)
+		_, _ = fmt.Fprintf(os.Stderr, "Error: %v\n", err)
 		fs.Usage()
-		return errors.New("missing interface")
+		return err
 	}
 	return nil
 }
