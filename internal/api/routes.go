@@ -24,7 +24,7 @@ func (s *Server) routes(reg *route.Registrar) []route.Route {
 	return slices.Concat(
 		[]route.Route{
 			// Infrastructure: unversioned deployment and audit introspection.
-			{Path: "/__version", Handler: s.handleBuildVersion, Methods: get},
+			{Path: "/__version", Handler: s.buildVersionHandler().ServeHTTP, Methods: get},
 			{Path: "/health/live", Handler: s.handleHealthLive, Methods: get},
 			{Path: "/health/ready", Handler: s.handleHealthReady, Methods: get},
 			{Path: "/__capabilities", Handler: reg.ServeManifest, Methods: get},

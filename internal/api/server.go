@@ -101,7 +101,6 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/api/cors"
 	"github.com/MustardSeedNetworks/stem/internal/api/ratelimit"
 	"github.com/MustardSeedNetworks/stem/internal/api/sse"
-	"github.com/MustardSeedNetworks/stem/internal/api/tlsutil"
 	"github.com/MustardSeedNetworks/stem/internal/auth"
 	"github.com/MustardSeedNetworks/stem/internal/license"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
@@ -180,7 +179,7 @@ type Server struct {
 	updateSettingsMu  sync.Mutex                   // Serializes Settings writes of the automatic update opt-in, which share one temp file
 	publishedURL      atomic.Pointer[string]       // base URL this daemon published for the local CLI (#1166), nil when none
 	runInstanceID     string                       // per-daemon segment of every run ID (#1166)
-	tlsFingerprint    tlsutil.FingerprintCache     // Cached SHA-256 fingerprint of the active TLS cert (exposed via /__version)
+	tlsFingerprint    httpserver.FingerprintCache  // Cached SHA-256 fingerprint of the active TLS cert (exposed via /__version)
 	background        *BackgroundComponents        // Run-scoped long-lived goroutines (reflector-stats SSE publisher); ordered Start/Stop (background.go)
 
 	// executorResolver maps a module name to a factory producing a
