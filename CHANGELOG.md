@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.42.4](https://github.com/MustardSeedNetworks/stem/compare/v0.42.3...v0.42.4) (2026-12-08)
+
+
+### Bug Fixes
+
+* **api:** write every failure through foundation apierr with its reason and next step ([#2242](https://github.com/MustardSeedNetworks/stem/issues/2242)) ([7370d91](https://github.com/MustardSeedNetworks/stem/commit/7370d913722a3304cead86ed3e84fb5d465e0324))
+
+
+### Miscellaneous
+
+* **ui:** drop dead useAwaitThenable override for useActionError test ([#2256](https://github.com/MustardSeedNetworks/stem/issues/2256)) ([bb8bce1](https://github.com/MustardSeedNetworks/stem/commit/bb8bce116122fde8c8b3e61ca58e0f4f49ffd325))
+
 ## [0.42.3](https://github.com/MustardSeedNetworks/stem/compare/v0.42.2...v0.42.3) (2026-12-08)
 
 
