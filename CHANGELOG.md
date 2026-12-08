@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.42.1](https://github.com/MustardSeedNetworks/stem/compare/v0.42.0...v0.42.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* **deps:** update dependency tailwind-merge to v3.7.2 ([#2246](https://github.com/MustardSeedNetworks/stem/issues/2246)) ([cb12a33](https://github.com/MustardSeedNetworks/stem/commit/cb12a33eda1960bcab92ae06283ddc733b3d53e0))
+* **deps:** update frontend toolchain ([#2063](https://github.com/MustardSeedNetworks/stem/issues/2063)) ([c4320b8](https://github.com/MustardSeedNetworks/stem/commit/c4320b89045fd02a8d9232c0f4827e762d97a75f))
+* **deps:** update go dependencies ([#2247](https://github.com/MustardSeedNetworks/stem/issues/2247)) ([ed29c3d](https://github.com/MustardSeedNetworks/stem/commit/ed29c3d778ae52576e936579ed4b1c99f2920d20))
+
 ## [0.42.0](https://github.com/MustardSeedNetworks/stem/compare/v0.41.14...v0.42.0) (2026-12-07)
 
 
