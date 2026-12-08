@@ -7,6 +7,17 @@ components:
             properties:
                 code:
                     type: string
+                details:
+                    items:
+                        properties:
+                            field:
+                                type: string
+                            reason:
+                                type: string
+                        required:
+                            - reason
+                        type: object
+                    type: array
                 field:
                     type: string
                 hint:
