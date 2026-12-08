@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.42.2](https://github.com/MustardSeedNetworks/stem/compare/v0.42.1...v0.42.2) (2026-12-08)
+
+
+### Bug Fixes
+
+* **deps:** update dependency lucide-react to v1.85.0 ([#2230](https://github.com/MustardSeedNetworks/stem/issues/2230)) ([ec7bb80](https://github.com/MustardSeedNetworks/stem/commit/ec7bb80fa6606b9e63d580f235593de809b50b06))
+* **install-ca:** remove the root that was trusted, and trust only stem's own certificate ([#2244](https://github.com/MustardSeedNetworks/stem/issues/2244)) ([a888741](https://github.com/MustardSeedNetworks/stem/commit/a888741ae2ecdbff125a217a7d3efa8fb0e6cfc5))
+
+
+### Documentation
+
+* add make pr-check for the pr-body pre-check ([#2101](https://github.com/MustardSeedNetworks/stem/issues/2101)) ([af1d0b8](https://github.com/MustardSeedNetworks/stem/commit/af1d0b8668b41b89987d24cc77e986ea844f7b1b))
+
 ## [0.42.1](https://github.com/MustardSeedNetworks/stem/compare/v0.42.0...v0.42.1) (2026-12-08)
 
 
