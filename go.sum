@@ -32,8 +32,8 @@ github.com/Azure/azure-sdk-for-go/sdk/security/keyvault/internal v1.2.0 h1:nCYfg
 github.com/Azure/azure-sdk-for-go/sdk/security/keyvault/internal v1.2.0/go.mod h1:ucUjca2JtSZboY8IoUqyQyuuXvwbMBVwFOm0vdQPNhA=
 github.com/AzureAD/microsoft-authentication-library-for-go v1.10.1 h1:0O6j18nQDoIff6/mtosT5LNU2WehEwp+LqfX6699oqY=
 github.com/AzureAD/microsoft-authentication-library-for-go v1.10.1/go.mod h1:xdYAf5bjkOpsd3auA8riiJW4vneBubt9caavL7626jQ=
-github.com/MustardSeedNetworks/foundation v0.29.2 h1:Obr9pkJIbA8HXhsxRYnUP5554OuoDJr2hAlRsDExJ/Q=
-github.com/MustardSeedNetworks/foundation v0.29.2/go.mod h1:8bax29f2FTzoRIvcTmv9gtgNeDzb0fUoaEn4sIt7ip4=
+github.com/MustardSeedNetworks/foundation v0.32.0 h1:2c5H1hObw9b/QnZXI178UPgrzjJ4G5s54hGfUm/+uko=
+github.com/MustardSeedNetworks/foundation v0.32.0/go.mod h1:8bax29f2FTzoRIvcTmv9gtgNeDzb0fUoaEn4sIt7ip4=
 github.com/ProtonMail/go-crypto v1.5.2 h1:cucYnvqcY7UOXVD//mSyjeaPY0SSN3v5cDkYPxumINk=
 github.com/ProtonMail/go-crypto v1.5.2/go.mod h1:/RaSu30DaKO4RY+XdV/ACcCcZkGr7AhUIduq5sjzzCo=
 github.com/asaskevich/govalidator v0.0.0-20230301143203-a9d515a09cc2 h1:DklsrG3dyBCFEj5IhUbnKptjxatkF07cF2ak3yi77so=

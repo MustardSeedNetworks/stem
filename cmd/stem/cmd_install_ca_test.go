@@ -22,6 +22,8 @@ import (
 
 	"github.com/MustardSeedNetworks/foundation/pkg/httpserver"
 	"github.com/MustardSeedNetworks/foundation/pkg/truststore"
+
+	"github.com/MustardSeedNetworks/stem/internal/api"
 )
 
 // writeSelfSignedCert writes a PEM certificate of the shape `stem web`
@@ -280,4 +282,31 @@ func TestInstallCAMissingEnvDirectoryIsNamed(t *testing.T) {
 	if want := filepath.Join(missing, "server.crt"); !strings.Contains(stderr, want) {
 		t.Errorf("stderr does not name %q:\n%s", want, stderr)
 	}
+}
+
+// install-ca trusts only stem's own certificate and keeps root's record of it
+// where the service cannot write: the two settings that make foundation's
+// InstallCA and UninstallCA remove what was trusted (foundation v0.32.0).
+func TestInstallCAOptionsRecordAndConstrainTheTrust(t *testing.T) {
+	opts := caOptions(httpserver.Locator{})
+	if opts.Cert.CommonName != api.CertOptions().CommonName {
+		t.Errorf("Cert = %+v, want the listener's options", opts.Cert)
+	}
+	if opts.Record.Dir == "" {
+		t.Fatal("no trust record directory on this platform")
+	}
+	if within(opts.Record.Dir, httpserver.ServiceCertDirs(httpserver.ServiceDirNames{
+		Darwin: "stem", Linux: "stem", Windows: "stem",
+	})...) {
+		t.Errorf("record %s sits under the service-writable certificate directory", opts.Record.Dir)
+	}
+}
+
+func within(path string, dirs ...string) bool {
+	for _, dir := range dirs {
+		if rel, err := filepath.Rel(filepath.Dir(dir), path); err == nil && !strings.HasPrefix(rel, "..") {
+			return true
+		}
+	}
+	return false
 }

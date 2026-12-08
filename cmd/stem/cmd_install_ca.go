@@ -103,12 +103,7 @@ func runInstallCA(args []string, locator httpserver.Locator, stdout, stderr io.W
 		return err
 	}
 	locator.CertFile = flags.certPath
-	opts := truststore.CAOptions{
-		Product:   "stem",
-		Locator:   locator,
-		StartHint: "stem web",
-		Port:      stemWebPort,
-	}
+	opts := caOptions(locator)
 
 	ctx, cancel := context.WithTimeout(
 		context.Background(), installCATimeoutSeconds*time.Second)
@@ -126,4 +121,23 @@ func runInstallCA(args []string, locator httpserver.Locator, stdout, stderr io.W
 		_, _ = fmt.Fprintln(stderr, err)
 	}
 	return err
+}
+
+// caOptions is everything stem tells install-ca. Cert is the listener's own
+// options, so only exactly the certificate stem generates for this host is
+// trusted. Record keeps root's copy of what was trusted in a root-only
+// directory, so uninstall and a re-trust after the daemon replaced its pair
+// remove that root, never a file the service can write. On Windows the record
+// is not under %ProgramData%\stem, which the service account can modify.
+func caOptions(locator httpserver.Locator) truststore.CAOptions {
+	return truststore.CAOptions{
+		Product:   "stem",
+		Locator:   locator,
+		StartHint: "stem web",
+		Port:      stemWebPort,
+		Cert:      api.CertOptions(),
+		Record: truststore.Record{Dir: truststore.RecordDir(httpserver.ServiceDirNames{
+			Darwin: "Stem", Linux: "stem", Windows: `Mustard Seed Networks\Stem`,
+		})},
+	}
 }
