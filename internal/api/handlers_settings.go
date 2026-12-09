@@ -5,6 +5,8 @@ package api
 import (
 	"net/http"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+
 	"github.com/MustardSeedNetworks/stem/internal/api/sse"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 	"github.com/MustardSeedNetworks/stem/internal/netif"
@@ -19,7 +21,7 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 		iface := s.selectedIface
 		s.statsMu.RUnlock()
 
-		writeJSON(w, SettingsResponse{
+		apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, SettingsResponse{
 			Mode:      mode,
 			Interface: iface,
 			Theme:     "system",
@@ -43,7 +45,7 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 			logging.Info("interface selected", "interface", update.Interface)
 		}
 
-		writeJSON(w, StatusResponse{Status: "updated"})
+		apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, StatusResponse{Status: "updated"})
 
 	default:
 		writeMethodNotAllowed(w, r)
@@ -81,7 +83,7 @@ func (s *Server) handleMode(w http.ResponseWriter, r *http.Request) {
 		s.statsMu.RLock()
 		mode := s.mode
 		s.statsMu.RUnlock()
-		writeJSON(w, ModeResponse{Mode: mode})
+		apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, ModeResponse{Mode: mode})
 
 	case http.MethodPost:
 		s.handleModeUpdate(w, r)
@@ -132,7 +134,7 @@ func (s *Server) handleModeUpdate(w http.ResponseWriter, r *http.Request) {
 		// Broadcast even on "unchanged" so a browser tab that missed
 		// the original change still gets a confirmation frame.
 		s.sseBroadcaster.Publish(sse.Frame{Type: "mode_changed", Payload: resp})
-		writeJSON(w, resp)
+		apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, resp)
 		return
 	}
 
@@ -161,7 +163,7 @@ func (s *Server) handleModeUpdate(w http.ResponseWriter, r *http.Request) {
 	// Push to every connected SSE subscriber so other browser tabs /
 	// CLI watchers see the mode change in real time (#296).
 	s.sseBroadcaster.Publish(sse.Frame{Type: "mode_changed", Payload: resp})
-	writeJSON(w, resp)
+	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, resp)
 }
 
 // teardownForModeSwitch stops the running reflector (if any) and

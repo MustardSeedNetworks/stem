@@ -58,7 +58,7 @@ func (s *Server) handleSetupStatus(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	writeJSON(w, resp)
+	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, resp)
 }
 
 // setupCode returns the outstanding setup code, writing a new one when there
@@ -139,7 +139,7 @@ func (s *Server) handleSetupComplete(w http.ResponseWriter, r *http.Request) {
 	logging.AuditPasswordChange(r.Context(), r, username,
 		logging.PasswordChangeSuccess, "", "none", "initial setup")
 
-	writeJSON(w, map[string]string{
+	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, map[string]string{
 		"status":  "success",
 		"message": "Setup completed successfully",
 	})

@@ -11,6 +11,7 @@ import (
 	fndlicense "github.com/MustardSeedNetworks/foundation/pkg/license"
 
 	"github.com/MustardSeedNetworks/stem/internal/license"
+	"github.com/MustardSeedNetworks/stem/internal/logging"
 )
 
 // LicenseStatusOf renders a manager's entitlement state in the one shape
@@ -75,7 +76,7 @@ func LicenseStatusOf(mgr *license.Manager) LicenseStatus {
 func (s *Server) handleLicense(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodGet:
-		writeJSON(w, LicenseStatusOf(s.licenseManager))
+		apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, LicenseStatusOf(s.licenseManager))
 	case http.MethodDelete:
 		s.deactivateLicense(w, r)
 	default:
@@ -113,7 +114,7 @@ func (s *Server) deactivateLicense(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, storageError(err, "The license removal"))
 		return
 	}
-	writeJSON(w, StatusResponse{Status: "deactivated"})
+	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, StatusResponse{Status: "deactivated"})
 }
 
 // handleLicenseActivate activates a license key.
@@ -142,7 +143,7 @@ func (s *Server) handleLicenseActivate(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, activationRefused(result))
 		return
 	}
-	writeJSON(w, result)
+	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, result)
 }
 
 // handleLicenseTrial starts or checks trial status.
@@ -155,12 +156,12 @@ func (s *Server) handleLicenseTrial(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodGet:
 		if s.licenseManager.IsTrialValid() {
-			writeJSON(w, TrialStatusResponse{
+			apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, TrialStatusResponse{
 				Active:        true,
 				DaysRemaining: s.licenseManager.TrialDaysRemaining(),
 			})
 		} else {
-			writeJSON(w, TrialStatusResponse{Active: false, DaysRemaining: 0})
+			apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, TrialStatusResponse{Active: false, DaysRemaining: 0})
 		}
 
 	case http.MethodPost:
@@ -169,7 +170,7 @@ func (s *Server) handleLicenseTrial(w http.ResponseWriter, r *http.Request) {
 			writeError(w, r, activationRefused(result))
 			return
 		}
-		writeJSON(w, result)
+		apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, result)
 
 	default:
 		writeMethodNotAllowed(w, r)

@@ -183,7 +183,7 @@ func TestHandleInterfaces(t *testing.T) {
 	}
 
 	contentType := w.Header().Get("Content-Type")
-	if contentType != "application/json" {
+	if !strings.HasPrefix(contentType, "application/json") {
 		t.Errorf("Expected Content-Type 'application/json', got '%s'", contentType)
 	}
 

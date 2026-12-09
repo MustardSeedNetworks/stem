@@ -2,7 +2,13 @@
 
 package api
 
-import "net/http"
+import (
+	"net/http"
+
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+
+	"github.com/MustardSeedNetworks/stem/internal/logging"
+)
 
 // CapabilityInfo describes whether a single stem capability is
 // available on this binary. When Supported is false, Reason carries a
@@ -42,5 +48,5 @@ func (s *Server) handleCapabilities(w http.ResponseWriter, r *http.Request) {
 	if !available {
 		info.Reason = reason
 	}
-	writeJSON(w, CapabilitiesResponse{Reflector: info, TestMaster: info})
+	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, CapabilitiesResponse{Reflector: info, TestMaster: info})
 }

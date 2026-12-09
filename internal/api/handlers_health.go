@@ -6,6 +6,9 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+
+	"github.com/MustardSeedNetworks/stem/internal/logging"
 	"github.com/MustardSeedNetworks/stem/internal/version"
 )
 
@@ -16,7 +19,7 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	writeJSON(w, HealthResponse{
+	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, HealthResponse{
 		Status:  "healthy",
 		Version: version.GetVersion(),
 		Commit:  version.GetCommit(),
@@ -33,7 +36,7 @@ func (s *Server) handleStats(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	writeJSON(w, s.snapshotStats())
+	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, s.snapshotStats())
 }
 
 // snapshotStats builds the runtime view /api/v1/stats reports.
@@ -69,7 +72,7 @@ func (s *Server) handleHealthLive(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	writeJSON(w, LivenessResponse{
+	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, LivenessResponse{
 		Status: "ok",
 	})
 }
@@ -118,7 +121,7 @@ func (s *Server) handleHealthReady(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(httpStatus)
-	writeJSON(w, ReadinessResponse{
+	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, ReadinessResponse{
 		Status: status,
 		Checks: checks,
 	})

@@ -435,59 +435,6 @@ func TestCorsMiddleware_RFC1918BypassBlocked(t *testing.T) {
 	}
 }
 
-// TestWriteJSON tests the writeJSON function.
-func TestWriteJSON(t *testing.T) {
-	t.Run("successful JSON encoding", func(t *testing.T) {
-		w := httptest.NewRecorder()
-
-		data := map[string]string{"key": "value"}
-		writeJSON(w, data)
-
-		if w.Header().Get("Content-Type") != "application/json" {
-			t.Errorf(
-				"Expected Content-Type 'application/json', got '%s'",
-				w.Header().Get("Content-Type"),
-			)
-		}
-
-		expected := `{"key":"value"}` + "\n"
-		if w.Body.String() != expected {
-			t.Errorf("Expected body '%s', got '%s'", expected, w.Body.String())
-		}
-	})
-
-	t.Run("JSON encoding with struct", func(t *testing.T) {
-		w := httptest.NewRecorder()
-
-		data := StatusResponse{Status: "ok"}
-		writeJSON(w, data)
-
-		if w.Header().Get("Content-Type") != "application/json" {
-			t.Errorf(
-				"Expected Content-Type 'application/json', got '%s'",
-				w.Header().Get("Content-Type"),
-			)
-		}
-
-		expected := `{"status":"ok"}` + "\n"
-		if w.Body.String() != expected {
-			t.Errorf("Expected body '%s', got '%s'", expected, w.Body.String())
-		}
-	})
-
-	t.Run("JSON encoding with nil", func(t *testing.T) {
-		w := httptest.NewRecorder()
-
-		writeJSON(w, nil)
-
-		// nil should encode as "null".
-		expected := "null\n"
-		if w.Body.String() != expected {
-			t.Errorf("Expected body '%s', got '%s'", expected, w.Body.String())
-		}
-	})
-}
-
 // TestSafeIntToUint16 tests the safeIntToUint16 function.
 func TestSafeIntToUint16(t *testing.T) {
 	tests := []struct {
@@ -957,20 +904,6 @@ func TestUpdateStatsReplaces(t *testing.T) {
 	}
 	if s.stats.CurrentMbps != 2.5 {
 		t.Errorf("Expected CurrentMbps 2.5, got %f", s.stats.CurrentMbps)
-	}
-}
-
-// TestWriteJSONEncodingError tests writeJSON with unencodable data.
-func TestWriteJSONEncodingError(t *testing.T) {
-	w := httptest.NewRecorder()
-
-	// Create an unencodable type (channel).
-	unencodable := make(chan int)
-	writeJSON(w, unencodable)
-
-	// Should return error status.
-	if w.Code != http.StatusInternalServerError {
-		t.Errorf("Expected status 500 for unencodable data, got %d", w.Code)
 	}
 }
 

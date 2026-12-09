@@ -140,7 +140,7 @@ func (s *Server) handleWebAuthnRegisterBegin(w http.ResponseWriter, r *http.Requ
 		writeError(w, r, mapMFAError(err))
 		return
 	}
-	writeJSON(w, options)
+	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, options)
 }
 
 // handleWebAuthnRegisterFinish validates the attestation and stores
@@ -181,7 +181,7 @@ func (s *Server) handleWebAuthnRegisterFinish(w http.ResponseWriter, r *http.Req
 	}
 	logging.AuditWebAuthnRegister(r.Context(), r, username,
 		logging.MFAResultSuccess, "registered")
-	writeJSON(w, map[string]any{
+	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, map[string]any{
 		jsonFieldSuccess: true,
 		"credentialId":   base64.RawURLEncoding.EncodeToString(credential.ID),
 	})
@@ -214,7 +214,7 @@ func (s *Server) handleWebAuthnLoginBegin(w http.ResponseWriter, r *http.Request
 		writeError(w, r, mapMFAError(err))
 		return
 	}
-	writeJSON(w, options)
+	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, options)
 }
 
 // handleWebAuthnLoginFinish validates an assertion. On success, the
@@ -278,7 +278,7 @@ func (s *Server) handleWebAuthnLoginFinish(w http.ResponseWriter, r *http.Reques
 	logging.AuditWebAuthnLogin(r.Context(), r, username, logging.MFAResultSuccess, "login completed")
 	s.auditor.LoginSuccess(r.Context(), r, username, username)
 
-	writeJSON(w, AuthLoginResponse{
+	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, AuthLoginResponse{
 		Token:        accessToken,
 		RefreshToken: refreshToken,
 		ExpiresAt:    time.Now().Add(sessionDuration).Unix(),

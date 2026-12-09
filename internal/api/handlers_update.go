@@ -24,7 +24,7 @@ func (s *Server) handleUpdateSettings(w http.ResponseWriter, r *http.Request) {
 			writeError(w, r, updateSettingsUnreadable(err))
 			return
 		}
-		writeJSON(w, updateSettingsOf(settings))
+		apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, updateSettingsOf(settings))
 
 	case http.MethodPost:
 		var req UpdateSettingsRequest
@@ -50,7 +50,7 @@ func (s *Server) handleUpdateSettings(w http.ResponseWriter, r *http.Request) {
 			"source", settings.SourceSpec(),
 			"caller_ip", logging.GetClientIP(r),
 		)
-		writeJSON(w, updateSettingsOf(settings))
+		apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, updateSettingsOf(settings))
 
 	default:
 		writeMethodNotAllowed(w, r)

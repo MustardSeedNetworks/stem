@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 	"github.com/MustardSeedNetworks/foundation/pkg/csrf"
 
 	"github.com/MustardSeedNetworks/stem/internal/auth"
@@ -65,7 +66,7 @@ func (s *Server) handleAuthLogout(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	writeJSON(w, map[string]any{
+	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, map[string]any{
 		"success": true,
 		"message": "Logged out successfully",
 	})
@@ -103,7 +104,7 @@ func (s *Server) handleAuthCSRF(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	writeJSON(w, map[string]string{
+	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, map[string]string{
 		"token": token,
 	})
 }
@@ -150,7 +151,7 @@ func (s *Server) handleAuthRefresh(w http.ResponseWriter, r *http.Request) {
 	// Audit log the successful token refresh.
 	logging.AuditTokenRefresh(r.Context(), r, "")
 
-	writeJSON(w, AuthLoginResponse{
+	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, AuthLoginResponse{
 		Token:        accessToken,
 		RefreshToken: "",
 		ExpiresAt:    time.Now().Add(sessionDuration).Unix(),

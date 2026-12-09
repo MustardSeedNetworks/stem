@@ -5,6 +5,9 @@ package api
 import (
 	"net/http"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+
+	"github.com/MustardSeedNetworks/stem/internal/logging"
 	"github.com/MustardSeedNetworks/stem/internal/netif"
 )
 
@@ -21,5 +24,5 @@ func (s *Server) handleInterfaces(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	writeJSON(w, ifaces)
+	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, ifaces)
 }
