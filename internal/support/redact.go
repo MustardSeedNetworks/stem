@@ -8,71 +8,33 @@ import (
 	"net/url"
 	"regexp"
 	"slices"
-	"strings"
 
-	"github.com/MustardSeedNetworks/stem/internal/logging"
+	"github.com/MustardSeedNetworks/foundation/pkg/redact"
 )
 
-// Placeholder replaces every credential a bundle would otherwise carry. It is a
-// fixed string rather than a length-preserving mask, so a reader sees at a
-// glance that a value was removed and learns nothing about its length.
-const Placeholder = logging.RedactedPlaceholder
-
-// minSecretLen is the shortest known secret scrubbed by value. Replacing a
-// one- or two-character value would shred unrelated text; the patterns still
-// catch it when it is labelled.
-const minSecretLen = 4
-
-var (
-	// sensitiveKey names a JSON field whose value is a credential.
-	sensitiveKey = regexp.MustCompile(
-		`(?i)pass(word|wd|phrase)?|hash|token|secret|key|license|credential|salt|jwt|auth|webhook|receiver|hook`,
-	)
-
-	// jsonCredential catches `"password":"x"` in a JSON log line, which the
-	// logging package's key=value patterns do not.
-	jsonCredential = regexp.MustCompile(
-		`(?i)("[A-Za-z0-9_.-]*(?:pass(?:word|wd|phrase)?|hash|token|secret|key|license|credential|jwt|webhook|receiver)` +
-			`[A-Za-z0-9_.-]*"\s*:\s*)"[^"]*"`,
-	)
-
-	// credentialAssignment catches `token=x`, `license_key: x`, `smtp_password=x`
-	// and `x-api-key: x`. There is no leading boundary: the prefix is part of
-	// the key's name and is kept, and a boundary would stop `db2_password`.
-	credentialAssignment = regexp.MustCompile(
-		`(?i)([A-Za-z0-9_-]*(?:token|password|passphrase|secret|api[_-]?key|jwt|license[_-]?key|hash|` +
-			`webhook[_-]?url|receiver[_-]?url))(\s*[:=]\s*)"?[^"\s,}]+"?`,
-	)
-
-	// licenseKey is the shape of an activation key: MSN1.<payload>.<signature>.
-	licenseKey = regexp.MustCompile(`MSN1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+`)
-
-	// passwordHash is the PHC string an argon2 or bcrypt hash is stored as.
-	passwordHash = regexp.MustCompile(`\$(?:argon2(?:id|i|d)|2[abxy])\$[^\s"']+`)
-
-	// privateKey is a whole PEM private key block, whatever its algorithm.
-	privateKey = regexp.MustCompile(`(?s)-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----`)
-
-	// urlUserinfo is the user:password part of a URL.
-	urlUserinfo = regexp.MustCompile(`(://)[^/\s:@"]+:[^/\s@"]+@`)
+// sensitiveKey names a JSON field of a bundled configuration whose value is a
+// credential or must not leave the host: stem's policy on top of the shared
+// redactor's credential vocabulary.
+var sensitiveKey = regexp.MustCompile(
+	`(?i)pass(word|wd|phrase)?|hash|token|secret|key|license|credential|salt|jwt|auth|webhook|receiver|hook`,
 )
 
-// ScrubText removes credentials from free text: the known values first, because
-// they are exact and a secret that looks like a word is removed by value rather
-// than by pattern, then everything still shaped like one.
+// bundleRedactor is the shared redactor plus the names stem's bundle
+// scrubber removed beyond the shared vocabulary: password hashes and salts,
+// licence keys, alert receivers and webhooks, any "pass" or "key" name, and
+// what stem's logger also named (auth, client_id).
+func bundleRedactor() *redact.Redactor {
+	return redact.New(redact.Options{Names: []string{
+		"pass", "hash", "salt", "key", "license", "receiver", "hook", "auth", "client_id",
+	}})
+}
+
+// ScrubText removes credentials from free text: the known values first, in
+// every form text quotes them, because they are exact and a secret that looks
+// like a word is removed by value rather than by pattern, then everything
+// still shaped like one.
 func ScrubText(text string, secrets []string) string {
-	for _, secret := range secrets {
-		if len(secret) >= minSecretLen {
-			text = strings.ReplaceAll(text, secret, Placeholder)
-		}
-	}
-	text = privateKey.ReplaceAllString(text, Placeholder)
-	text = licenseKey.ReplaceAllString(text, Placeholder)
-	text = passwordHash.ReplaceAllString(text, Placeholder)
-	text = urlUserinfo.ReplaceAllString(text, "${1}"+Placeholder+"@")
-	text = jsonCredential.ReplaceAllString(text, `$1"`+Placeholder+`"`)
-	text = credentialAssignment.ReplaceAllString(text, "$1$2"+Placeholder)
-	return logging.RedactString(text)
+	return bundleRedactor().String(redact.Values(text, secrets))
 }
 
 // RedactJSON returns data with its credentials replaced by the placeholder,
@@ -116,7 +78,7 @@ func redactValue(value any, key string, everyString bool, removed *[]string) any
 		}
 		if everyString || sensitiveKey.MatchString(key) {
 			*removed = append(*removed, typed)
-			return Placeholder
+			return redact.Placeholder
 		}
 		return stripURLCredentials(typed, removed)
 	default:

@@ -33,6 +33,8 @@ import (
 	"gopkg.in/natefinch/lumberjack.v2"
 
 	"github.com/MustardSeedNetworks/foundation/pkg/httpserver/route"
+	"github.com/MustardSeedNetworks/foundation/pkg/logsetup"
+	"github.com/MustardSeedNetworks/foundation/pkg/redact"
 )
 
 // Config contains logging configuration options.
@@ -67,11 +69,6 @@ const (
 	FormatText = "text"
 	FormatJSON = "json"
 )
-
-// FieldPassword is the canonical field-name token used by RedactingHandler
-// to identify password-bearing log keys. Hoisted as a const so the redactor
-// + handler + tests stay in sync.
-const FieldPassword = "password" // gitleaks:allow — field NAME, not a credential value
 
 // DefaultConfig returns sensible defaults for logging.
 func DefaultConfig() *Config {
@@ -114,22 +111,6 @@ const (
 	FieldDurationMS = "duration_ms"
 )
 
-// parseLevel converts a string level to [slog.Level].
-func parseLevel(level string) slog.Level {
-	switch strings.ToLower(level) {
-	case LevelDebug:
-		return slog.LevelDebug
-	case LevelInfo:
-		return slog.LevelInfo
-	case LevelWarn, "warning":
-		return slog.LevelWarn
-	case LevelError:
-		return slog.LevelError
-	default:
-		return slog.LevelInfo
-	}
-}
-
 // jsonReplaceAttr returns a ReplaceAttr function for JSON log formatting.
 // It customizes field names: time->timestamp, msg->message, and lowercases level values.
 func jsonReplaceAttr(isJSON bool) func([]string, slog.Attr) slog.Attr {
@@ -156,29 +137,37 @@ func jsonReplaceAttr(isJSON bool) func([]string, slog.Attr) slog.Attr {
 	}
 }
 
-func configureDefaultLogger(cfg *Config, output io.Writer) {
-	isJSON := strings.EqualFold(cfg.Format, FormatJSON)
+// newRedactor is the shared redactor plus the names stem's own copy redacted
+// beyond the shared vocabulary, so the move to foundation redacts no less:
+// "auth" anywhere in a name, client_id, and any field whose name contains
+// "key" inside a logged map or struct.
+func newRedactor() *redact.Redactor {
+	return redact.New(redact.Options{
+		Names:         []string{"auth", "client_id"},
+		ValueKeyNames: []string{"key"},
+	})
+}
+
+func configureDefaultLogger(cfg *Config, output io.Writer) error {
+	level, err := logsetup.ParseLevel(cfg.Level)
+	if err != nil {
+		return err
+	}
+	format, err := logsetup.ParseFormat(cfg.Format)
+	if err != nil {
+		return err
+	}
 	opts := &slog.HandlerOptions{
-		Level:       parseLevel(cfg.Level),
+		Level:       level,
 		AddSource:   cfg.AddSource,
-		ReplaceAttr: jsonReplaceAttr(isJSON),
+		ReplaceAttr: jsonReplaceAttr(format == logsetup.JSON),
 	}
-
-	var baseHandler slog.Handler
-	if isJSON {
-		baseHandler = slog.NewJSONHandler(output, opts)
-	} else {
-		baseHandler = slog.NewTextHandler(output, opts)
-	}
-
-	redactingHandler := NewRedactingHandler(baseHandler)
-
-	logger := slog.New(redactingHandler)
+	logger := slog.New(newRedactor().NewHandler(logsetup.Encoder(output, format, opts)))
 	if cfg.Component != "" {
 		logger = logger.With(FieldComponent, cfg.Component)
 	}
-
 	slog.SetDefault(logger)
+	return nil
 }
 
 // Init initializes the global structured logger with the given configuration.
@@ -236,9 +225,7 @@ func Init(cfg *Config) error {
 		output = io.MultiWriter(writers...)
 	}
 
-	configureDefaultLogger(cfg, output)
-
-	return nil
+	return configureDefaultLogger(cfg, output)
 }
 
 // Get returns the global logger instance.
@@ -254,9 +241,7 @@ func InitWithWriter(cfg *Config, w io.Writer) error {
 		cfg = DefaultConfig()
 	}
 
-	configureDefaultLogger(cfg, w)
-
-	return nil
+	return configureDefaultLogger(cfg, w)
 }
 
 // Reset resets the global logger to the default slog instance. Used for testing.

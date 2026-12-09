@@ -116,8 +116,10 @@ func main() {
 		Component:  "stem",
 	})
 	if err != nil {
-		_, _ = fmt.Fprintf(os.Stderr, "Warning: logging initialization failed: %v\n", err)
-		// Continue with default logging.
+		// Running on without the configured logger would log unredacted.
+		_, _ = fmt.Fprintf(os.Stderr,
+			"Error: start logging: %v. Check STEM_LOG_LEVEL and STEM_LOG_FORMAT.\n", err)
+		os.Exit(exitError)
 	}
 
 	if len(os.Args) < minArgsCount {
