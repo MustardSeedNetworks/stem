@@ -30,7 +30,7 @@ func (s *Server) handleReflectorConfig(w http.ResponseWriter, r *http.Request) {
 		s.statsMu.RLock()
 		cfg := s.reflectorConfig
 		s.statsMu.RUnlock()
-		writeJSON(w, cfg)
+		apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, cfg)
 	case http.MethodPost:
 		s.handleReflectorConfigUpdate(w, r)
 	default:
@@ -96,7 +96,7 @@ func (s *Server) handleReflectorConfigUpdate(w http.ResponseWriter, r *http.Requ
 		logging.Info("reflector config updated", "changes", changes)
 	}
 
-	writeJSON(w, response)
+	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, response)
 }
 
 // validateReflectorProfile validates the reflector profile value.
@@ -260,12 +260,12 @@ func (s *Server) handleReflectorStats(w http.ResponseWriter, r *http.Request) {
 
 	// If we have an active reflector executor, get stats from it.
 	if exec != nil {
-		writeJSON(w, s.buildActiveReflectorStats(exec, elapsed))
+		apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, s.buildActiveReflectorStats(exec, elapsed))
 		return
 	}
 
 	// Fallback: return stats from internal counters (for non-CGO builds or when reflector not active).
-	writeJSON(w, s.buildFallbackReflectorStats(elapsed))
+	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, s.buildFallbackReflectorStats(elapsed))
 }
 
 // buildActiveReflectorStats builds stats from the active reflector executor.

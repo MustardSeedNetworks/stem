@@ -108,7 +108,7 @@ func (s *Server) handleTestStart(w http.ResponseWriter, r *http.Request) {
 	)
 	s.startRunPlan(runID, iface, plan.ID, release)
 
-	writeJSON(w, TestStartResponse{
+	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, TestStartResponse{
 		Status:  "started",
 		SuiteID: plan.ID,
 		Message: "Run plan started",
@@ -138,7 +138,7 @@ func (s *Server) startReflectorRequest(
 		s.respondTestExecutionError(w, r, execErr, step.Module, step.TestType)
 		return
 	}
-	writeJSON(w, TestStartResponse{Status: "started", SuiteID: runID})
+	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, TestStartResponse{Status: "started", SuiteID: runID})
 }
 
 // acquireRunLock takes a hold on the run lock for a run about to start. The
@@ -177,7 +177,7 @@ func (s *Server) handleTestStop(w http.ResponseWriter, r *http.Request) {
 		s.takeReflectorReleaseLocked()()
 		s.statsMu.Unlock()
 		logging.Info("Reflector stopped via API")
-		writeJSON(w, StatusResponse{Status: statusStopped})
+		apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, StatusResponse{Status: statusStopped})
 		return
 	}
 
@@ -204,7 +204,7 @@ func (s *Server) handleTestStop(w http.ResponseWriter, r *http.Request) {
 	}
 
 	logging.Info("Test cancelled", "testType", testType)
-	writeJSON(w, StatusResponse{Status: statusStopped})
+	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, StatusResponse{Status: statusStopped})
 }
 
 // markStoppedLocked records a run that was stopped rather than finished,
@@ -247,12 +247,12 @@ func (s *Server) handleTestResult(w http.ResponseWriter, r *http.Request) {
 	s.statsMu.RUnlock()
 
 	if result != nil {
-		writeJSON(w, result)
+		apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, result)
 		return
 	}
 
 	// No result available, return current status.
-	writeJSON(w, TestResultResponse{
+	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, TestResultResponse{
 		Status:   status,
 		TestType: currentTest,
 		Module:   "",

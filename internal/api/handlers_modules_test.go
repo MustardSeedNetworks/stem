@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/MustardSeedNetworks/stem/internal/api"
@@ -215,7 +216,7 @@ func TestHandleModules_ContentType(t *testing.T) {
 
 			if w.Code == http.StatusOK {
 				contentType := w.Header().Get("Content-Type")
-				if contentType != "application/json" {
+				if !strings.HasPrefix(contentType, "application/json") {
 					t.Errorf("Expected Content-Type 'application/json', got '%s'", contentType)
 				}
 			}

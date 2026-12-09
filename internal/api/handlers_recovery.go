@@ -67,7 +67,7 @@ func (s *Server) handleRecoveryStatus(w http.ResponseWriter, r *http.Request) {
 		resp.RemainingTime = int(time.Until(issued.ExpiresAt).Seconds())
 		resp.Instructions = "Enter the recovery token from " + issued.Path
 	}
-	writeJSON(w, resp)
+	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, resp)
 }
 
 // handleRecoveryComplete resets a forgotten password with the token the
@@ -139,7 +139,7 @@ func (s *Server) handleRecoveryComplete(w http.ResponseWriter, r *http.Request) 
 	logging.Info("Password recovery completed successfully", "client_ip", clientIP,
 		"event", "auth.recovery.success")
 
-	writeJSON(w, RecoveryCompleteResponse{
+	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, RecoveryCompleteResponse{
 		Success: true,
 		Message: "Password has been reset. Any authenticator app and passkeys were removed; enrol them again after " +
 			"signing in. All existing sessions have been invalidated.",
@@ -157,7 +157,7 @@ func (s *Server) handleRecoveryInstructions(w http.ResponseWriter, r *http.Reque
 	trigger := s.recovery.TriggerPath()
 	tokenFile := filepath.Join(filepath.Dir(trigger), recovery.TokenName)
 	expiry := recovery.DefaultTTL.String()
-	writeJSON(w, RecoveryInstructionsResponse{
+	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, RecoveryInstructionsResponse{
 		TriggerFile: trigger,
 		TokenFile:   tokenFile,
 		ExpiryTime:  expiry,

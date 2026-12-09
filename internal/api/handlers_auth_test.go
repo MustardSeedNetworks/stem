@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/MustardSeedNetworks/stem/internal/api"
@@ -435,7 +436,7 @@ func TestHandleAuthCSRF(t *testing.T) {
 		s.ServeHTTP(w, req)
 
 		contentType := w.Header().Get("Content-Type")
-		if contentType != "application/json" {
+		if !strings.HasPrefix(contentType, "application/json") {
 			t.Errorf("Expected Content-Type 'application/json', got '%s'", contentType)
 		}
 	})

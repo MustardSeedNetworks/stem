@@ -111,7 +111,7 @@ func (s *Server) handleTOTPSetup(w http.ResponseWriter, r *http.Request) {
 	}
 	logging.AuditMFASetup(r.Context(), r, username, logging.MFAFactorTOTP)
 
-	writeJSON(w, totpSetupResponse{
+	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, totpSetupResponse{
 		Secret:          enrolment.Secret,
 		ProvisioningURI: enrolment.URI,
 		QRCodePNGBase64: base64.StdEncoding.EncodeToString(enrolment.QRCodePNG),
@@ -141,7 +141,7 @@ func (s *Server) handleTOTPVerify(w http.ResponseWriter, r *http.Request) {
 	}
 	logging.AuditMFAAttempt(r.Context(), r, username, logging.MFAFactorTOTP,
 		logging.MFAResultSuccess, "enrolled")
-	writeJSON(w, map[string]any{
+	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, map[string]any{
 		jsonFieldSuccess: true,
 		"totpEnabled":    true,
 	})
@@ -189,7 +189,7 @@ func (s *Server) handleTOTPDisable(w http.ResponseWriter, r *http.Request) {
 	}
 	logging.AuditMFADisable(r.Context(), r, username, logging.MFAFactorTOTP)
 
-	writeJSON(w, map[string]any{
+	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, map[string]any{
 		jsonFieldSuccess: true,
 		"totpEnabled":    false,
 	})
@@ -268,7 +268,7 @@ func (s *Server) handleLoginTOTP(w http.ResponseWriter, r *http.Request) {
 		logging.MFAResultSuccess, "login completed")
 	s.auditor.LoginSuccess(r.Context(), r, username, username)
 
-	writeJSON(w, AuthLoginResponse{
+	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, AuthLoginResponse{
 		Token:        accessToken,
 		RefreshToken: refreshToken,
 		ExpiresAt:    time.Now().Add(sessionDuration).Unix(),
@@ -283,7 +283,7 @@ func (s *Server) handleMFAStatus(w http.ResponseWriter, r *http.Request) {
 		writeMethodNotAllowed(w, r)
 		return
 	}
-	writeJSON(w, mfaStatusResponse{
+	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, mfaStatusResponse{
 		TOTPEnabled:             s.authManager.TOTPEnabled(),
 		WebAuthnRegistered:      s.authManager.HasWebAuthnCredentials(),
 		WebAuthnCredentialCount: s.authManager.WebAuthnCredentialCount(),
@@ -368,7 +368,7 @@ func (s *Server) loginWithMFAGate(w http.ResponseWriter, r *http.Request) {
 		}
 		logging.AuditMFAAttempt(r.Context(), r, req.Username, logging.MFAFactorTOTP,
 			logging.MFAResultSuccess, "password verified, mfa pending")
-		writeJSON(w, mfaRequiredResponse{
+		apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, mfaRequiredResponse{
 			MFARequired: true,
 			MFAToken:    mfaToken,
 			Factor:      string(logging.MFAFactorTOTP),
@@ -385,7 +385,7 @@ func (s *Server) loginWithMFAGate(w http.ResponseWriter, r *http.Request) {
 		s.csrfManager.Revoke(newSessionID)
 	}
 	s.auditor.LoginSuccess(r.Context(), r, req.Username, req.Username)
-	writeJSON(w, AuthLoginResponse{
+	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, AuthLoginResponse{
 		Token:        accessToken,
 		RefreshToken: refreshToken,
 		ExpiresAt:    time.Now().Add(sessionDuration).Unix(),

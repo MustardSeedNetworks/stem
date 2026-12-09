@@ -9,6 +9,7 @@ import (
 
 	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 
+	"github.com/MustardSeedNetworks/stem/internal/logging"
 	"github.com/MustardSeedNetworks/stem/internal/services"
 )
 
@@ -20,7 +21,7 @@ func (s *Server) handleModules(w http.ResponseWriter, r *http.Request) {
 	}
 
 	moduleInfos := services.GetAllModuleInfos()
-	writeJSON(w, map[string]any{
+	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, map[string]any{
 		"modules": moduleInfos,
 		"count":   len(moduleInfos),
 	})
@@ -56,7 +57,7 @@ func (s *Server) handleModuleByName(w http.ResponseWriter, r *http.Request) {
 	// Check for /tests subpath.
 	if len(parts) > 1 && parts[1] == "tests" {
 		// Return just the test types for this module.
-		writeJSON(w, map[string]any{
+		apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, map[string]any{
 			"module": moduleName,
 			"tests":  module.TestTypes(),
 			"count":  len(module.TestTypes()),
@@ -65,5 +66,5 @@ func (s *Server) handleModuleByName(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Return full module info.
-	writeJSON(w, services.ToInfo(module))
+	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, services.ToInfo(module))
 }

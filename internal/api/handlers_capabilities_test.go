@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/MustardSeedNetworks/stem/internal/api"
@@ -56,7 +57,7 @@ func TestHandleCapabilities_ReportsTheDataplaneForBothRoles(t *testing.T) {
 			if w.Code != http.StatusOK {
 				t.Fatalf("expected status 200, got %d body=%q", w.Code, w.Body.String())
 			}
-			if got := w.Header().Get("Content-Type"); got != "application/json" {
+			if got := w.Header().Get("Content-Type"); !strings.HasPrefix(got, "application/json") {
 				t.Errorf("expected Content-Type application/json, got %q", got)
 			}
 			var resp api.CapabilitiesResponse
