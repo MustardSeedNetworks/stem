@@ -1,3 +1,4 @@
+import { readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { type BrowserContext, test as base } from '@playwright/test';
 
@@ -12,8 +13,10 @@ import { signInAndPersist } from './helpers/sign-in';
  * the first test to refresh (an access token lives 15 minutes) rotated the
  * shared refresh token, and the next context to refresh presented the old one
  * and signed the suite out. A worker runs one test at a time, so its session is
- * refreshed by one context at a time, and the state each test leaves behind,
- * rotated tokens included, is what the next test in that worker starts from.
+ * refreshed by one context at a time, and the session cookies each test leaves
+ * behind, rotated tokens included, are what the next test in that worker starts
+ * from. Nothing else carries over: local storage and any other cookie stay as
+ * the sign-in left them, so a test cannot leak a role or a route into the next.
  *
  * Specs that override storageState (an unauthenticated context) are left alone.
  */
@@ -23,9 +26,24 @@ function isSuiteSession(storageState: unknown): boolean {
   return typeof storageState === 'string' && resolve(storageState) === SIGNED_IN;
 }
 
-async function hasSession(context: BrowserContext): Promise<boolean> {
-  const cookies = await context.cookies();
-  return cookies.some((c) => c.name === 'stem_refresh' && c.value !== '');
+const SESSION_COOKIES = new Set(['stem_access', 'stem_refresh']);
+
+type StoredState = Awaited<ReturnType<BrowserContext['storageState']>>;
+
+/**
+ * Write the context's session cookies into the worker's state file, leaving the
+ * rest of the file as the sign-in wrote it. Reports false when the test ended
+ * the session, so the caller signs in again.
+ */
+async function carrySession(context: BrowserContext, path: string): Promise<boolean> {
+  const live = (await context.cookies()).filter((c) => SESSION_COOKIES.has(c.name));
+  if (!live.some((c) => c.name === 'stem_refresh' && c.value !== '')) {
+    return false;
+  }
+  const state = JSON.parse(await readFile(path, 'utf8')) as StoredState;
+  state.cookies = [...state.cookies.filter((c) => !SESSION_COOKIES.has(c.name)), ...live];
+  await writeFile(path, JSON.stringify(state, null, 2));
+  return true;
 }
 
 export const test = base.extend<object, { workerSession: string }>({
@@ -57,8 +75,7 @@ export const test = base.extend<object, { workerSession: string }>({
       return;
     }
     // Carry the session forward, or sign in again when the test ended it.
-    if (await hasSession(context)) {
-      await context.storageState({ path: workerSession });
+    if (await carrySession(context, workerSession)) {
       return;
     }
     const fresh = await browser.newContext({ baseURL, ignoreHTTPSErrors });
