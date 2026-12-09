@@ -229,3 +229,24 @@ func TestReadReportsAnUnreadableDescriptor(t *testing.T) {
 		t.Error("an unreadable descriptor must not read as a missing one")
 	}
 }
+
+// An unclaimed daemon publishes its URL with no token, and says so: the flag
+// is what separates it from a half-written file, and it never carries a token.
+func TestSetupPendingDescriptor(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	pending := daemonconn.Descriptor{URL: "https://127.0.0.1:8444", SetupPending: true}
+	if err := daemonconn.Publish(dir, pending); err != nil {
+		t.Fatalf("Publish(setup pending) = %v", err)
+	}
+	got, err := daemonconn.Read(dir)
+	if err != nil || got != pending {
+		t.Fatalf("Read = %+v, %v; want %+v", got, err, pending)
+	}
+
+	pending.Token = "sentinel-token"
+	if err = daemonconn.Publish(t.TempDir(), pending); err == nil {
+		t.Error("Publish(setup pending with a token) = nil error, want a rejection")
+	}
+}

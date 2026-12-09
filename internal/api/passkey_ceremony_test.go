@@ -152,9 +152,9 @@ func TestPasskeyRegisterThenSignIn(t *testing.T) {
 	if err := json.Unmarshal(w.Body.Bytes(), &login); err != nil {
 		t.Fatal(err)
 	}
-	claims, err := f.server.AuthManagerForTest().ValidateToken(t.Context(), login.Token)
+	claims, err := f.server.SessionsForTest().Authenticate(login.Token)
 	if err != nil {
-		t.Fatalf("ValidateToken() error = %v", err)
+		t.Fatalf("Authenticate() error = %v", err)
 	}
 	if claims.Username != authTestUsername {
 		t.Errorf("token username = %q, want %q", claims.Username, authTestUsername)

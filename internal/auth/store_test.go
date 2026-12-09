@@ -14,7 +14,9 @@ import (
 	"github.com/pquerna/otp/totp"
 
 	"github.com/MustardSeedNetworks/foundation/pkg/credstore"
+	"github.com/MustardSeedNetworks/foundation/pkg/csrf"
 	"github.com/MustardSeedNetworks/foundation/pkg/password"
+	"github.com/MustardSeedNetworks/foundation/pkg/session"
 	fdntotp "github.com/MustardSeedNetworks/foundation/pkg/totp"
 
 	"github.com/MustardSeedNetworks/stem/internal/auth"
@@ -38,22 +40,20 @@ func openStore(t *testing.T, dir string) *credstore.Store {
 // reopenManager is a restart: a new manager over whatever the directory holds.
 func reopenManager(t *testing.T, dir string) *auth.Manager {
 	t.Helper()
-	mgr, err := auth.NewManagerFromStore("", time.Hour, openStore(t, dir), auth.FirstRunUsername)
+	mgr, err := auth.NewManagerFromStore(openStore(t, dir), auth.FirstRunUsername)
 	if err != nil {
 		t.Fatalf("NewManagerFromStore: %v", err)
 	}
-	t.Cleanup(mgr.Stop)
 	return mgr
 }
 
 // newStoreManager builds a claimed manager over a credential store in dir.
 func newStoreManager(t *testing.T, dir, username, plaintext string) *auth.Manager {
 	t.Helper()
-	mgr, err := auth.NewManagerFromStore("", time.Hour, openStore(t, dir), username)
+	mgr, err := auth.NewManagerFromStore(openStore(t, dir), username)
 	if err != nil {
 		t.Fatalf("NewManagerFromStore: %v", err)
 	}
-	t.Cleanup(mgr.Stop)
 	hash, err := password.Hash(plaintext)
 	if err != nil {
 		t.Fatalf("hash: %v", err)
@@ -104,7 +104,7 @@ func TestStore_TOTPAndPasskeysSurviveARestart(t *testing.T) {
 	if got := restarted.GetUsername(); got != "operator" {
 		t.Errorf("username after restart = %q, want operator", got)
 	}
-	if _, err := restarted.Authenticate(context.Background(), "192.0.2.1", "operator", storeTestPassword); err != nil {
+	if err := restarted.CheckPassword(context.Background(), "192.0.2.1", "operator", storeTestPassword); err != nil {
 		t.Errorf("password login after restart: %v", err)
 	}
 	if !restarted.TOTPEnabled() {
@@ -150,7 +150,7 @@ func TestStore_RecoveryClearsTheSecondFactors(t *testing.T) {
 			t.Errorf("%s: second factors survive recovery (totp %v, passkeys %d)",
 				name, m.TOTPEnabled(), m.WebAuthnCredentialCount())
 		}
-		if _, authErr := m.Authenticate(
+		if authErr := m.CheckPassword(
 			context.Background(),
 			"192.0.2.1",
 			"admin",
@@ -158,7 +158,7 @@ func TestStore_RecoveryClearsTheSecondFactors(t *testing.T) {
 		); authErr != nil {
 			t.Errorf("%s: the recovered password does not log in: %v", name, authErr)
 		}
-		if _, authErr := m.Authenticate(context.Background(), "192.0.2.1", "admin", storeTestPassword); authErr == nil {
+		if authErr := m.CheckPassword(context.Background(), "192.0.2.1", "admin", storeTestPassword); authErr == nil {
 			t.Errorf("%s: the old password still logs in", name)
 		}
 	}
@@ -226,11 +226,10 @@ func TestStore_DisablingTOTPIsDurable(t *testing.T) {
 func TestStore_SetupClaimsAnUnclaimedDaemonAcrossARestart(t *testing.T) {
 	t.Parallel()
 	dir := filepath.Join(t.TempDir(), "auth")
-	mgr, err := auth.NewManagerFromStore("", time.Hour, openStore(t, dir), auth.FirstRunUsername)
+	mgr, err := auth.NewManagerFromStore(openStore(t, dir), auth.FirstRunUsername)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(mgr.Stop)
 	if mgr.GetPasswordHash() != "" {
 		t.Fatal("a fresh store must be unclaimed")
 	}
@@ -261,27 +260,24 @@ func TestStore_ManagerWithoutAStoreRefusesToChangeTheAccount(t *testing.T) {
 
 func mustNewMemoryManager(t *testing.T) *auth.Manager {
 	t.Helper()
-	mgr, err := auth.NewManager("", time.Hour, "admin", storeTestPassword)
+	mgr, err := auth.NewManager("admin", storeTestPassword)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(mgr.Stop)
 	return mgr
 }
 
-// TestStore_RecoveryEndsEverythingIssuedBefore: whoever held a session or had
-// begun enrolling a second factor before recovery must not keep it. The epoch
-// check is durable, so a daemon restarted with the same signing secret
-// (STEM_JWT_SECRET) refuses the old tokens too.
+// TestStore_RecoveryEndsEverythingIssuedBefore: whoever held a session, the
+// CLI credential or a pending sign-in, or had begun enrolling a second factor
+// before recovery must not keep it. Sessions are bound to the account epoch,
+// which recovery moves on durably.
 func TestStore_RecoveryEndsEverythingIssuedBefore(t *testing.T) {
 	t.Parallel()
-	const secret = "recovery-test-secret-at-least-32-bytes"
 	dir := filepath.Join(t.TempDir(), "auth")
-	mgr, err := auth.NewManagerFromStore(secret, time.Hour, openStore(t, dir), "admin")
+	mgr, err := auth.NewManagerFromStore(openStore(t, dir), "admin")
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(mgr.Stop)
 	hash, err := password.Hash(storeTestPassword)
 	if err != nil {
 		t.Fatal(err)
@@ -289,16 +285,17 @@ func TestStore_RecoveryEndsEverythingIssuedBefore(t *testing.T) {
 	if err = mgr.ReplaceCredential(hash, false); err != nil {
 		t.Fatal(err)
 	}
+	sessions := newSessions(t, mgr)
 
-	access, refresh, err := mgr.AuthenticateWithRefresh(t.Context(), "192.0.2.1", "admin", storeTestPassword)
+	browser, err := sessions.Start("admin")
 	if err != nil {
 		t.Fatal(err)
 	}
-	cli, err := mgr.GenerateCLIToken()
+	cli, err := sessions.IssueLocal("admin")
 	if err != nil {
 		t.Fatal(err)
 	}
-	pending, err := mgr.GenerateMFAPendingToken("admin")
+	pending, err := sessions.BeginSecondFactor("admin")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -306,6 +303,7 @@ func TestStore_RecoveryEndsEverythingIssuedBefore(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	before := mgr.Epoch()
 
 	recovered, err := password.Hash("RecoveredPassw0rd!456")
 	if err != nil {
@@ -315,14 +313,14 @@ func TestStore_RecoveryEndsEverythingIssuedBefore(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	restarted, err := auth.NewManagerFromStore(secret, time.Hour, openStore(t, dir), "")
+	assertEnded(t, sessions, browser, cli, pending)
+
+	restarted, err := auth.NewManagerFromStore(openStore(t, dir), "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(restarted.Stop)
-	before := issuedTokens{access: access, refresh: refresh, cli: cli, pending: pending}
-	for name, m := range map[string]*auth.Manager{"in memory": mgr, "after a restart": restarted} {
-		assertTokensRefused(t, name, m, before)
+	if got := restarted.Epoch(); got <= before || got != mgr.Epoch() {
+		t.Errorf("epoch after recovery = %d (in memory %d), want a durable value above %d", got, mgr.Epoch(), before)
 	}
 
 	code, err := totp.GenerateCode(staged.Secret, time.Now().UTC())
@@ -333,28 +331,49 @@ func TestStore_RecoveryEndsEverythingIssuedBefore(t *testing.T) {
 		t.Errorf("enrolment staged before recovery confirmed after it: %v, want ErrNoEnrolment", err)
 	}
 
-	fresh, err := mgr.Authenticate(t.Context(), "192.0.2.1", "admin", "RecoveredPassw0rd!456")
+	fresh, err := sessions.Start("admin")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = restarted.ValidateToken(t.Context(), fresh); err != nil {
-		t.Errorf("a token issued after recovery is refused: %v", err)
+	if _, err = sessions.Authenticate(fresh.Access); err != nil {
+		t.Errorf("a session opened after recovery is refused: %v", err)
 	}
 }
 
-type issuedTokens struct{ access, refresh, cli, pending string }
-
-func assertTokensRefused(t *testing.T, name string, m *auth.Manager, tokens issuedTokens) {
+// assertEnded checks that nothing issued before a recovery is still honoured.
+func assertEnded(t *testing.T, sessions *session.Manager, browser session.Tokens, cli session.Local,
+	pending session.Pending,
+) {
 	t.Helper()
-	for kind, token := range map[string]string{"access": tokens.access, "cli": tokens.cli} {
-		if _, err := m.ValidateToken(t.Context(), token); !errors.Is(err, auth.ErrTokenRevoked) {
-			t.Errorf("%s: pre-recovery %s token = %v, want ErrTokenRevoked", name, kind, err)
+	for kind, token := range map[string]string{"access": browser.Access, "cli": cli.Token} {
+		if _, err := sessions.Authenticate(token); !errors.Is(err, session.ErrInvalidToken) {
+			t.Errorf("pre-recovery %s token = %v, want ErrInvalidToken", kind, err)
 		}
 	}
-	if _, err := m.ValidateRefreshToken(t.Context(), tokens.refresh); !errors.Is(err, auth.ErrTokenRevoked) {
-		t.Errorf("%s: pre-recovery refresh token = %v, want ErrTokenRevoked", name, err)
+	if _, err := sessions.Refresh(browser.Refresh); !errors.Is(err, session.ErrInvalidToken) {
+		t.Errorf("pre-recovery refresh token = %v, want ErrInvalidToken", err)
 	}
-	if _, err := m.ValidateMFAPendingToken(t.Context(), tokens.pending); !errors.Is(err, auth.ErrMFATokenInvalid) {
-		t.Errorf("%s: pre-recovery mfa token = %v, want ErrMFATokenInvalid", name, err)
+	if _, err := sessions.FinishSecondFactor(pending.Token, func(string) error { return nil }); !errors.Is(
+		err, session.ErrInvalidToken) {
+		t.Errorf("pre-recovery pending sign-in = %v, want ErrInvalidToken", err)
 	}
+}
+
+// newSessions is the daemon's session manager over mgr's account epoch.
+func newSessions(t *testing.T, mgr *auth.Manager) *session.Manager {
+	t.Helper()
+	csrfMgr := csrf.NewManager()
+	t.Cleanup(csrfMgr.Stop)
+	key, err := session.NewKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	sessions, err := session.New(session.Config{
+		Key: key, Issuer: "stem", CookiePrefix: "stem", Lifetime: 12 * time.Hour,
+		Epoch: mgr.Epoch, CSRF: csrfMgr,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return sessions
 }

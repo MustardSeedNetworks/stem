@@ -175,11 +175,22 @@ lost its key is a start failure, not a return to setup. To reclaim the daemon
 deliberately, stop it, delete the `auth/` directory and start it again. Back up
 `auth/` together: the sealed file is unreadable without `credential.key`.
 
+### Sessions
+
+A browser sign-in lasts at most 12 hours; the access token inside it is
+renewed every 15 minutes. Sessions live in the daemon's memory, so restarting
+or upgrading the service signs everyone out, and recovery signs everyone out
+at once. `STEM_JWT_SECRET` has been removed: the signing key is generated at
+every start. A daemon that still finds `STEM_JWT_SECRET` in its environment
+refuses to start and says so; delete the line from `/etc/stem/environment`
+and start the service again. `stem test` and `stem reflect` on the daemon's
+host keep working through restarts: the daemon publishes a new local
+credential each time it starts.
+
 ### Environment Variables
 
 | Variable | Description | Default |
 | ---------- | ------------- | --------- |
-| `STEM_JWT_SECRET` | JWT signing secret (256-bit) | Auto-generated if not set |
 | `STEM_ENABLE_HIBP` | Set to `1` to check new passwords against the Have I Been Pwned breach corpus at setup and recovery. Sends the first five characters of the password's SHA-1 to `api.pwnedpasswords.com`; the password never leaves the host. Off by default, so an air-gapped install never calls out. An unreachable service never blocks a password change | unset (offline) |
 | `STEM_LOG_LEVEL` | Log level (debug, info, warn, error) | `info` |
 | `STEM_LOG_FORMAT` | Log format (json, text) | `json` |
@@ -223,7 +234,6 @@ The packages create `/etc/stem/environment` and the shipped unit reads it.
 Set the variables there:
 
 ```bash
-STEM_JWT_SECRET=your-256-bit-secret
 STEM_LOG_LEVEL=info
 STEM_LOG_FORMAT=json
 ```
@@ -681,7 +691,7 @@ Security events include:
 
 - `auth_failure` - Failed login attempts
 - `auth_success` - Successful logins
-- `token_expired` - Token expiration
+- `token_invalid` - A session token that has expired, was signed out or ended by a restart, or was never valid
 - `rate_limited` - Rate limit exceeded
 
 ---

@@ -43,11 +43,10 @@ func (c *fakeClock) Advance(d time.Duration) {
 
 func newLockoutManager(t *testing.T) (*auth.Manager, *fakeClock) {
 	t.Helper()
-	m, err := auth.NewManager("secret", time.Minute, "admin", lockoutPassword)
+	m, err := auth.NewManager("admin", lockoutPassword)
 	if err != nil {
 		t.Fatalf("NewManager: %v", err)
 	}
-	t.Cleanup(m.Stop)
 	clock := &fakeClock{now: time.Date(2026, 11, 27, 12, 0, 0, 0, time.UTC)}
 	auth.SetClockForTest(m, clock.Now)
 	return m, clock
@@ -56,7 +55,7 @@ func newLockoutManager(t *testing.T) (*auth.Manager, *fakeClock) {
 func failLogins(t *testing.T, m *auth.Manager, username string, n int) {
 	t.Helper()
 	for range n {
-		_, _, err := m.AuthenticateWithRefresh(t.Context(), lockoutClient, username, "wrong-password-entirely")
+		err := m.CheckPassword(t.Context(), lockoutClient, username, "wrong-password-entirely")
 		if !errors.Is(err, lockout.ErrInvalidCredentials) && !errors.Is(err, lockout.ErrLocked) {
 			t.Fatalf("wrong password: got %v, want ErrInvalidCredentials or ErrLocked", err)
 		}
@@ -80,26 +79,15 @@ func TestLockout_LocksAfterMaxFailuresThenRefusesCorrectPassword(t *testing.T) {
 	if locked(m) {
 		t.Fatal("locked before the failure threshold")
 	}
-	if _, _, err := m.AuthenticateWithRefresh(t.Context(), lockoutClient, "admin", lockoutPassword); err != nil {
+	if err := m.CheckPassword(t.Context(), lockoutClient, "admin", lockoutPassword); err != nil {
 		t.Fatalf("correct password before the threshold: %v", err)
 	}
 
 	failLogins(t, m, "admin", 1)
-	if _, _, err := m.AuthenticateWithRefresh(
+	if err := m.CheckPassword(
 		t.Context(), lockoutClient, "admin", lockoutPassword,
 	); !errors.Is(err, lockout.ErrLocked) {
 		t.Fatalf("correct password while locked: got %v, want ErrLocked", err)
-	}
-	if _, err := m.Authenticate(
-		t.Context(),
-		lockoutClient,
-		"admin",
-		lockoutPassword,
-	); !errors.Is(
-		err,
-		lockout.ErrLocked,
-	) {
-		t.Fatalf("Authenticate while locked: got %v, want ErrLocked", err)
 	}
 }
 
@@ -145,7 +133,7 @@ func TestLockout_WhatClearsTheLock(t *testing.T) {
 			m := newStoreManager(t, filepath.Join(t.TempDir(), "auth"), "admin", lockoutPassword)
 			failLogins(t, m, "admin", auth.MaxFailedLogins)
 			tt.clear(t, m)
-			if _, _, err := m.AuthenticateWithRefresh(
+			if err := m.CheckPassword(
 				t.Context(),
 				lockoutClient,
 				"admin",
@@ -173,10 +161,9 @@ func TestLockout_AccountsThatNeverLock(t *testing.T) {
 			var m *auth.Manager
 			if tt.hash == "" {
 				var err error
-				if m, err = auth.NewManagerFromHash("secret", time.Minute, "admin", ""); err != nil {
+				if m, err = auth.NewManagerFromHash("admin", ""); err != nil {
 					t.Fatal(err)
 				}
-				t.Cleanup(m.Stop)
 			} else {
 				m, _ = newLockoutManager(t)
 			}
@@ -198,7 +185,7 @@ func TestLockout_SecondFactorAttemptsShareTheLimit(t *testing.T) {
 		}
 		release(false)
 	}
-	if _, _, err := m.AuthenticateWithRefresh(
+	if err := m.CheckPassword(
 		t.Context(), lockoutClient, "admin", lockoutPassword,
 	); !errors.Is(err, lockout.ErrLocked) {
 		t.Fatalf("wrong codes did not lock password logins: %v", err)
@@ -223,33 +210,17 @@ func TestLockout_PerClientHashCap(t *testing.T) {
 	var wg sync.WaitGroup
 	for range auth.MaxVerifiesPerClient {
 		wg.Go(func() {
-			_, _ = m.Authenticate(context.Background(), "198.51.100.1", "nobody", "x")
+			_ = m.CheckPassword(context.Background(), "198.51.100.1", "nobody", "x")
 		})
 		<-entered
 	}
-	if _, err := m.Authenticate(t.Context(), "198.51.100.1", "nobody", "x"); !errors.Is(err, lockout.ErrBusy) {
+	if err := m.CheckPassword(t.Context(), "198.51.100.1", "nobody", "x"); !errors.Is(err, lockout.ErrBusy) {
 		t.Errorf("over the per-client cap: got %v, want ErrBusy", err)
 	}
 	wg.Go(func() {
-		_, _ = m.Authenticate(context.Background(), "198.51.100.2", "nobody", "x")
+		_ = m.CheckPassword(context.Background(), "198.51.100.2", "nobody", "x")
 	})
 	<-entered
 	close(hold)
 	wg.Wait()
-}
-
-func TestMFAPendingToken_RevokedAfterUse(t *testing.T) {
-	t.Parallel()
-	m, _ := newLockoutManager(t)
-	token, err := m.GenerateMFAPendingToken("admin")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err = m.ValidateMFAPendingToken(t.Context(), token); err != nil {
-		t.Fatalf("fresh token: %v", err)
-	}
-	m.RevokeMFAPendingToken(token)
-	if _, err = m.ValidateMFAPendingToken(t.Context(), token); !errors.Is(err, auth.ErrMFATokenInvalid) {
-		t.Fatalf("revoked token: got %v, want ErrMFATokenInvalid", err)
-	}
 }

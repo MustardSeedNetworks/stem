@@ -47,7 +47,6 @@ if [ ! -f "$CONFIG_DIR/environment" ]; then
 # The administrator account is not set here: open https://<host>:8444 and use
 # the setup code in /var/lib/stem/setup/setup-code, or stop the service and run
 # `sudo stem setup --generate-password`.
-# STEM_JWT_SECRET=generate-a-secure-random-string
 # STEM_LICENSE_KEY=your-license-key
 EOF
     chown root:stem "$CONFIG_DIR/environment"

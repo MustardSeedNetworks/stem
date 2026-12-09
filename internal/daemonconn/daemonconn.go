@@ -49,8 +49,9 @@ var (
 	// the daemon runs as its own user.
 	ErrUnreadable = errors.New("daemon descriptor is not readable by this account")
 
-	errNoToken = errors.New("daemon descriptor carries no token")
-	errBadURL  = errors.New("daemon descriptor needs an absolute https URL")
+	errNoToken       = errors.New("daemon descriptor carries no token")
+	errPendingWithID = errors.New("daemon descriptor is setup-pending but carries a token")
+	errBadURL        = errors.New("daemon descriptor needs an absolute https URL")
 )
 
 // Descriptor is how a client reaches the daemon that published it.
@@ -61,6 +62,12 @@ type Descriptor struct {
 	// Token authenticates as the daemon's own operator identity.
 	Token string `json:"token"`
 
+	// SetupPending marks a daemon with no administrator yet. It has no
+	// identity to mint a token for, so it publishes its URL with no token,
+	// and only with this flag set: a descriptor that merely lacks a token is
+	// half-written, not unclaimed.
+	SetupPending bool `json:"setupPending,omitempty"`
+
 	// CAFile is the certificate to trust when the daemon serves its
 	// self-signed default. Empty when a real certificate is configured, in
 	// which case the system roots apply.
@@ -69,7 +76,10 @@ type Descriptor struct {
 
 // validate rejects a descriptor no client could safely use.
 func (d Descriptor) validate() error {
-	if strings.TrimSpace(d.Token) == "" {
+	switch {
+	case d.SetupPending && d.Token != "":
+		return errPendingWithID
+	case !d.SetupPending && strings.TrimSpace(d.Token) == "":
 		return errNoToken
 	}
 	parsed, err := url.Parse(d.URL)

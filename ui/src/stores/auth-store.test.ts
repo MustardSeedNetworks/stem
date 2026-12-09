@@ -332,11 +332,12 @@ describe('authFetch', () => {
     expect(useAuthStore.getState().isAuthenticated).toBe(true);
   });
 
-  it('401 → refresh fails → expires session and throws Unauthorized', async () => {
+  it('401 → refresh fails → retry still 401 → expires session and throws Unauthorized', async () => {
     useAuthStore.setState({ isAuthenticated: true });
     vi.spyOn(globalThis, 'fetch')
       .mockResolvedValueOnce(new Response(null, { status: 401 })) // initial
-      .mockResolvedValueOnce(new Response(null, { status: 401 })); // refresh fails
+      .mockResolvedValueOnce(new Response(null, { status: 401 })) // refresh fails
+      .mockResolvedValueOnce(new Response(null, { status: 401 })); // retry
     await expect(authFetch('/api/v1/stats')).rejects.toThrow('Unauthorized');
     expect(useAuthStore.getState().isAuthenticated).toBe(false);
   });
@@ -346,7 +347,8 @@ describe('authFetch', () => {
     useAuthStore.setState({ isAuthenticated: true });
     vi.spyOn(globalThis, 'fetch')
       .mockResolvedValueOnce(new Response(null, { status: 401 })) // initial
-      .mockResolvedValueOnce(new Response(null, { status: 401 })); // refresh fails
+      .mockResolvedValueOnce(new Response(null, { status: 401 })) // refresh fails
+      .mockResolvedValueOnce(new Response(null, { status: 401 })); // retry
     await expect(authFetch('/api/v1/stats')).rejects.toThrow('Unauthorized');
     expect(useAuthStore.getState().loginNotice).toBe('Su sesión expiró, inicie sesión de nuevo');
     await i18n.changeLanguage('en');

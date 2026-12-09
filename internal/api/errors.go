@@ -79,10 +79,6 @@ func mapAuthError(err error) *apierr.Error {
 			"Too many sign-in attempts are being checked at once.",
 			"Wait a second, then sign in again.",
 		).WithRetryAfter(time.Second)
-	case errors.Is(err, auth.ErrTokenExpired):
-		return apierr.Wrap(err, apierr.Unauthenticated, "Your session has expired.", signInAgain)
-	case errors.Is(err, auth.ErrTokenRevoked):
-		return apierr.Wrap(err, apierr.Unauthenticated, "Your session was signed out.", signInAgain)
 	case errors.Is(err, errMissingAuthToken):
 		return errMissingCredential.WithCause(err)
 	case errors.Is(err, errInvalidAuthHeader):
@@ -90,8 +86,9 @@ func mapAuthError(err error) *apierr.Error {
 			"The Authorization header is not in the form \"Bearer <token>\".",
 			"Send the token as `Authorization: Bearer <token>`.")
 	default:
-		// auth.ErrInvalidToken and anything else the token check returns.
-		return apierr.Wrap(err, apierr.Unauthenticated, "Your session is not valid.", signInAgain)
+		// session.ErrInvalidToken: expired, signed out, ended by a restart
+		// or a password change, or never valid.
+		return apierr.Wrap(err, apierr.Unauthenticated, "Your session has ended or is not valid.", signInAgain)
 	}
 }
 

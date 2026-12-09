@@ -753,3 +753,23 @@ func TestClientRefreshesCSRFAfterRotation(t *testing.T) {
 		t.Errorf("Stop after rotation: %v", stopErr)
 	}
 }
+
+// A daemon still waiting for setup has no credential to hand out; the CLI says
+// what to do instead of presenting an empty bearer.
+func TestOpenOnASetupPendingDaemon(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	if err := daemonconn.Publish(
+		dir,
+		daemonconn.Descriptor{URL: "https://127.0.0.1:1", SetupPending: true},
+	); err != nil {
+		t.Fatal(err)
+	}
+	c, err := daemonclient.Open(dir)
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	if err = c.Stop(t.Context()); !errors.Is(err, daemonclient.ErrNotSetUp) {
+		t.Fatalf("Stop on a setup-pending daemon = %v, want ErrNotSetUp", err)
+	}
+}

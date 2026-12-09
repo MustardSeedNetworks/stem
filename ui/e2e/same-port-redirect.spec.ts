@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { test } from './fixtures';
 import { skipSetupWizard } from './helpers/auth';
 
 // An operator who types the daemon's address without https:// reaches the

@@ -12,7 +12,6 @@ import (
 	"testing"
 
 	"github.com/MustardSeedNetworks/stem/internal/api"
-	"github.com/MustardSeedNetworks/stem/internal/auth"
 )
 
 // Auth test constants.
@@ -624,7 +623,7 @@ func BenchmarkHandleAuthCSRF(b *testing.B) {
 func TestLogoutRevokesTheRefreshToken(t *testing.T) {
 	s := setupAuthTestServer(t)
 	_, refresh := getAuthToken(t, s)
-	refreshCookie := &http.Cookie{Name: auth.CookieNameRefresh, Value: refresh}
+	refreshCookie := &http.Cookie{Name: "stem_refresh", Value: refresh}
 
 	logout := httptest.NewRequest(http.MethodPost, "/api/v1/auth/logout", nil)
 	logout.AddCookie(refreshCookie)
@@ -639,7 +638,7 @@ func TestLogoutRevokesTheRefreshToken(t *testing.T) {
 			cleared[c.Name] = true
 		}
 	}
-	if !cleared[auth.CookieNameAccess] || !cleared[auth.CookieNameRefresh] {
+	if !cleared["stem_access"] || !cleared["stem_refresh"] {
 		t.Errorf("logout did not expire both cookies: %v", cleared)
 	}
 
@@ -649,5 +648,33 @@ func TestLogoutRevokesTheRefreshToken(t *testing.T) {
 	s.ServeHTTP(rw, again)
 	if rw.Code != http.StatusUnauthorized {
 		t.Errorf("refresh after logout = %d, want 401: the refresh token outlived the sign-out", rw.Code)
+	}
+}
+
+// A refresh hands back a new refresh token and the old one stops working: an
+// API client that refreshes from the body must keep the rotated token.
+func TestHandleAuthRefresh_RotatesTheRefreshToken(t *testing.T) {
+	s := setupAuthTestServer(t)
+	_, first := getAuthToken(t, s)
+
+	refresh := func(token string) (int, api.AuthLoginResponse) {
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/refresh",
+			bytes.NewBufferString(fmt.Sprintf(`{"refreshToken":%q}`, token)))
+		w := httptest.NewRecorder()
+		s.ServeHTTP(w, req)
+		var resp api.AuthLoginResponse
+		_ = json.Unmarshal(w.Body.Bytes(), &resp)
+		return w.Code, resp
+	}
+
+	code, resp := refresh(first)
+	if code != http.StatusOK || resp.RefreshToken == "" || resp.RefreshToken == first {
+		t.Fatalf("refresh = %d %+v, want 200 with a new refresh token", code, resp)
+	}
+	if code, _ = refresh(first); code != http.StatusUnauthorized {
+		t.Errorf("the rotated-away refresh token: status %d, want 401", code)
+	}
+	if code, _ = refresh(resp.RefreshToken); code != http.StatusOK {
+		t.Errorf("the rotated refresh token: status %d, want 200", code)
 	}
 }

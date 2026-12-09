@@ -10,7 +10,6 @@ import (
 
 	"github.com/MustardSeedNetworks/foundation/pkg/httpserver"
 
-	"github.com/MustardSeedNetworks/stem/internal/auth"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 )
 
@@ -43,10 +42,9 @@ func CertOptions() httpserver.CertOptions {
 }
 
 // initTransport sets where the daemon's one HTTPS listener binds, which
-// certificate it serves, and how its cookies and cross-origin policy behave.
+// certificate it serves, and and how its cross-origin policy behaves.
 func (s *Server) initTransport(listen ListenAddr) {
 	certDir := CertLocator().Resolve().Dir
-	s.cookieConfig = auth.DefaultCookieConfig()
 	s.corsAllowPrivate = corsAllowPrivateEnabled()
 	s.listenConfig = httpserver.Config{
 		Addr:     net.JoinHostPort(listen.Host, strconv.Itoa(listen.Port)),

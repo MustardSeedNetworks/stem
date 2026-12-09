@@ -14,6 +14,7 @@ package api
 
 import (
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
@@ -22,7 +23,6 @@ import (
 	fndratelimit "github.com/MustardSeedNetworks/foundation/pkg/ratelimit"
 
 	"github.com/MustardSeedNetworks/stem/internal/api/ratelimit"
-	"github.com/MustardSeedNetworks/stem/internal/auth"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 )
 
@@ -42,7 +42,7 @@ func (s *Server) newRegistrar() *route.Registrar {
 		Logger:       logging.Get(),
 		Auth:         s.authMiddleware,
 		CSRF:         s.csrfManager,
-		SessionKey:   csrfSessionKey,
+		SessionKey:   s.csrfSessionKey,
 		Limiters: map[string]route.Middleware{
 			limitAuth: s.authLimiter.Middleware(rateLimited),
 			limitAPI:  s.apiLimiter.Middleware(rateLimited),
@@ -62,13 +62,20 @@ var errTooManyRequests = apierr.New(apierr.RateLimited,
 	"Wait a moment, then retry.",
 )
 
-// csrfSessionKey keys CSRF tokens by the session the auth layer reads — the
-// access-token cookie first, then a bearer header — which is the key
-// /api/v1/auth/csrf-token mints under. A request with no session has nothing
-// ambient to forge and passes on; behind Auth it has already been refused.
-func csrfSessionKey(r *http.Request) (string, bool) {
-	key := auth.GetSessionIDFromRequest(r)
-	return key, key != ""
+// csrfSessionKey keys CSRF tokens by sha256 of the session's access token,
+// read the way the auth layer reads it (the cookie first, then a bearer), which
+// is the key /api/v1/auth/csrf-token mints under and the one pkg/session
+// retires on refresh and logout. A request with no session has nothing ambient
+// to forge and passes on; behind Auth it has already been refused. Only a
+// JWT-shaped value is a session: anything else gets no key and reaches the
+// handler, which answers 401 rather than a CSRF 403 for a token that was never
+// valid.
+func (s *Server) csrfSessionKey(r *http.Request) (string, bool) {
+	token, ok := s.sessions.AccessToken(r)
+	if !ok || !strings.Contains(token, ".") {
+		return "", false
+	}
+	return csrf.SessionKey(token), true
 }
 
 // RouteManifest returns every route the registry declares, in registration

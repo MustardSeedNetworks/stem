@@ -7,7 +7,8 @@
  * because a single shared value is exactly the defect.
  */
 
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { test } from './fixtures';
 import { skipSetupWizard } from './helpers/auth';
 
 /** Every `pageRegistry` route, with the tab title it must carry. */

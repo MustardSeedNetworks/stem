@@ -20,6 +20,7 @@ import (
 
 	"github.com/MustardSeedNetworks/foundation/pkg/password"
 	"github.com/MustardSeedNetworks/foundation/pkg/recovery"
+	"github.com/MustardSeedNetworks/foundation/pkg/session"
 
 	"github.com/MustardSeedNetworks/stem/internal/auth"
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
@@ -59,7 +60,6 @@ func openAuthManager(t *testing.T, dataDir string) *auth.Manager {
 	if err != nil {
 		t.Fatalf("newAuthManager: %v", err)
 	}
-	t.Cleanup(m.Stop)
 	return m
 }
 
@@ -104,7 +104,7 @@ func TestStoredAccountSurvivesARestart(t *testing.T) {
 	code := enrolFactors(t, openAuthManager(t, dataDir))
 
 	second := openAuthManager(t, dataDir)
-	if _, err := second.Authenticate(context.Background(), "192.0.2.1", "operator", adminStatePassword); err != nil {
+	if err := second.CheckPassword(context.Background(), "192.0.2.1", "operator", adminStatePassword); err != nil {
 		t.Errorf("password after restart: %v", err)
 	}
 	if !second.TOTPEnabled() || second.VerifyTOTPCode(code) != nil {
@@ -193,7 +193,7 @@ func TestBackupAndRestoreCarryTheCredentialStore(t *testing.T) {
 	}
 
 	restored := openAuthManager(t, target)
-	if _, err := restored.Authenticate(context.Background(), "192.0.2.1", "operator", adminStatePassword); err != nil {
+	if err := restored.CheckPassword(context.Background(), "192.0.2.1", "operator", adminStatePassword); err != nil {
 		t.Errorf("password login after restore: %v", err)
 	}
 	if restored.VerifyTOTPCode(code) != nil || !restored.HasWebAuthnCredentials() {
@@ -238,7 +238,11 @@ func TestRecoveryClearsSecondFactorsAndSessions(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = s.Shutdown() })
 	enrolFactors(t, s.authManager)
-	before, err := s.authManager.GenerateRefreshToken("operator")
+	before, err := s.sessions.Start("operator")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cli, err := s.sessions.IssueLocal("operator")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -255,16 +259,22 @@ func TestRecoveryClearsSecondFactorsAndSessions(t *testing.T) {
 	if s.authManager.TOTPEnabled() || s.authManager.HasWebAuthnCredentials() {
 		t.Error("second factors survive recovery in the running daemon")
 	}
-	if _, err = s.authManager.ValidateRefreshToken(context.Background(), before); err == nil {
+	if _, err = s.sessions.Refresh(before.Refresh); err == nil {
 		t.Error("a refresh token issued before recovery still works")
 	}
+	for kind, token := range map[string]string{"access": before.Access, "cli": cli.Token} {
+		if _, err = s.sessions.Authenticate(token); err == nil {
+			t.Errorf("a %s token issued before recovery still works", kind)
+		}
+	}
+
 	_ = s.Shutdown()
 
 	restarted := openAuthManager(t, dataDir)
 	if restarted.TOTPEnabled() || restarted.HasWebAuthnCredentials() {
 		t.Error("second factors came back after a restart")
 	}
-	if _, err = restarted.Authenticate(context.Background(), "192.0.2.1", "operator", adminStateRecovered); err != nil {
+	if err = restarted.CheckPassword(context.Background(), "192.0.2.1", "operator", adminStateRecovered); err != nil {
 		t.Errorf("recovered password after restart: %v", err)
 	}
 }
@@ -305,10 +315,10 @@ func TestRecoveryRefusals(t *testing.T) {
 	}
 }
 
-// TestClaimRepublishesTheCLICredential: the CLI credential an unclaimed daemon
-// publishes carries the unclaimed epoch, which setup moves on. Setup must
-// publish a fresh one, or `stem test` and `stem reflect` are refused until the
-// next refresh.
+// TestClaimRepublishesTheCLICredential: an unclaimed daemon has no account to
+// speak for, so it publishes its URL setup-pending with no CLI credential.
+// Setup must publish one, or `stem test` and `stem reflect` are refused until
+// the next refresh.
 func TestClaimRepublishesTheCLICredential(t *testing.T) {
 	dataDir := t.TempDir()
 	t.Setenv("STEM_DATA_DIR", dataDir)
@@ -319,6 +329,10 @@ func TestClaimRepublishesTheCLICredential(t *testing.T) {
 	t.Cleanup(func() { _ = s.Shutdown() })
 	if err = s.publishConnection("https://127.0.0.1:8444"); err != nil {
 		t.Fatal(err)
+	}
+	unclaimed, err := daemonconn.Read(dataDir)
+	if err != nil || !unclaimed.SetupPending || unclaimed.Token != "" {
+		t.Fatalf("unclaimed descriptor = %+v, %v; want setup-pending with no token", unclaimed, err)
 	}
 
 	issued, ok := s.setupCodes.Outstanding()
@@ -338,7 +352,8 @@ func TestClaimRepublishesTheCLICredential(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = s.authManager.ValidateToken(context.Background(), descriptor.Token); err != nil {
-		t.Errorf("the published CLI credential is refused after setup: %v", err)
+	claims, err := s.sessions.Authenticate(descriptor.Token)
+	if err != nil || claims.Kind != session.KindLocal || descriptor.SetupPending {
+		t.Errorf("the published CLI credential after setup = %+v, %v; want a live local credential", claims, err)
 	}
 }

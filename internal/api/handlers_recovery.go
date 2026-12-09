@@ -132,8 +132,11 @@ func (s *Server) handleRecoveryComplete(w http.ResponseWriter, r *http.Request) 
 
 	// A ceremony begun before the reset must not complete after it.
 	s.passkeyCeremonies.Clear()
-	// Recovery moved the account epoch on, which ended every token issued
-	// before it, the published CLI credential included.
+	// Recovery moved the account epoch on, which already refuses every
+	// session, pending sign-in and CLI credential issued before it; ending
+	// them here also retires their CSRF tokens. Then publish a fresh CLI
+	// credential.
+	s.sessions.RevokeAll()
 	s.republishConnection()
 
 	logging.Info("Password recovery completed successfully", "client_ip", clientIP,

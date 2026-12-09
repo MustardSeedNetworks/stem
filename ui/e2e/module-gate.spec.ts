@@ -13,7 +13,8 @@
  * type from, so a DTO change breaks the build rather than the assertion.
  */
 
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { test } from './fixtures';
 import { skipSetupWizard } from './helpers/auth';
 import { PRO_FEATURES, stubLicence } from './helpers/license';
 import { useRole } from './helpers/role';

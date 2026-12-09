@@ -16,6 +16,7 @@ import (
 	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 	fndlicense "github.com/MustardSeedNetworks/foundation/pkg/license"
 	"github.com/MustardSeedNetworks/foundation/pkg/lockout"
+	"github.com/MustardSeedNetworks/foundation/pkg/session"
 	"github.com/MustardSeedNetworks/foundation/pkg/totp"
 
 	"github.com/MustardSeedNetworks/stem/internal/auth"
@@ -71,11 +72,9 @@ func TestMapAuthError(t *testing.T) {
 			false,
 		},
 		{"hashing slots busy", lockout.ErrBusy, apierr.RateLimited, "at once", true},
-		{"expired session", auth.ErrTokenExpired, apierr.Unauthenticated, "expired", false},
-		{"revoked session", auth.ErrTokenRevoked, apierr.Unauthenticated, "signed out", false},
 		{"no session", errMissingAuthToken, apierr.Unauthenticated, "no session", false},
 		{"malformed header", errInvalidAuthHeader, apierr.Unauthenticated, "Bearer", false},
-		{"invalid token", auth.ErrInvalidToken, apierr.Unauthenticated, "not valid", false},
+		{"ended or invalid session", session.ErrInvalidToken, apierr.Unauthenticated, "has ended", false},
 		{"anything else", errors.New("boom"), apierr.Unauthenticated, "not valid", false},
 	}
 	for _, tt := range tests {
@@ -181,8 +180,7 @@ func TestMapMFAError(t *testing.T) {
 		{"wrong code", totp.ErrInvalidCode, apierr.InvalidInput},
 		{"no enrolment", totp.ErrNoEnrolment, apierr.Precondition},
 		{"already enrolled", totp.ErrAlreadyEnrolled, apierr.Conflict},
-		{"mfa token expired", auth.ErrMFATokenExpired, apierr.Unauthenticated},
-		{"mfa token invalid", auth.ErrMFATokenInvalid, apierr.Unauthenticated},
+		{"pending sign-in gone", session.ErrInvalidToken, apierr.Unauthenticated},
 		{"no passkeys", auth.ErrWebAuthnNoCredentials, apierr.Precondition},
 		{"passkeys off", auth.ErrWebAuthnNotConfigured, apierr.Unavailable},
 	}

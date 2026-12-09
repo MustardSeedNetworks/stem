@@ -332,16 +332,6 @@ func GetEnvironmentVariables() []ConfigOption {
 			LaymanDesc: "Addresses of your reverse proxies, so clients behind them are counted separately.",
 			Example:    "STEM_TRUSTED_PROXIES=10.0.0.0/24,192.168.7.5/32",
 		},
-		{
-			Name:       "JWT Secret",
-			Path:       "",
-			Type:       TypeString,
-			Default:    "",
-			EnvVar:     "STEM_JWT_SECRET",
-			TechDesc:   "Secret key for JWT token signing. Should be cryptographically random, minimum 32 characters. Auto-generated if empty.",
-			LaymanDesc: "Security key for login sessions. Auto-generated if not set.",
-			Example:    "STEM_JWT_SECRET=your-64-character-random-string-here",
-		},
 	}...)
 
 	return envVars
@@ -365,7 +355,7 @@ overridden using environment variables (useful for containers and secrets).
 
 Environment variables take precedence over config file values.
 
-Sensitive values (passwords, JWT secrets, license keys) should be stored in
+Sensitive values (passwords, license keys) should be stored in
 /etc/stem/environment, which is sourced by the systemd service.`,
 		Sections: GetAllConfigSections(),
 		EnvVars:  GetEnvironmentVariables(),

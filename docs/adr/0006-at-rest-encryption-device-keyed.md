@@ -13,7 +13,9 @@ HKDF-SHA256) mirroring seed.
 
 An audit of stem's at-rest state found:
 
-- **JWT secret** (`internal/auth`, `STEM_JWT_SECRET`): used **only** to sign and
+- **JWT secret** (`internal/auth`, `STEM_JWT_SECRET`; removed 2026-12-08 when
+  stem adopted foundation pkg/session, whose signing key is random per start
+  and never stored): used **only** to sign and
   verify JWTs inside `internal/auth`. `grep` confirms no use of `jwtSecret` /
   `JWTSecret` anywhere outside that package. When unset it is generated per
   process and is ephemeral.

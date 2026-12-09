@@ -17,8 +17,10 @@
  * - On logout/expiry we `cancelQueries()` THEN `clear()` the React Query cache,
  *   so a request in flight at logout cannot resolve afterwards and repopulate
  *   cross-session data.
- * - 401 → refresh+retry once; only a failed refresh or a retry that is *still*
- *   401 expires the session (a retried 5xx/4xx is returned to the caller).
+ * - 401 → refresh+retry once; only a retry that is *still* 401 expires the
+ *   session (a retried 5xx/4xx is returned to the caller). The retry runs even
+ *   when this tab's refresh is refused: refresh tokens rotate, and another tab
+ *   that refreshed first leaves the shared cookies holding a live session.
  * - 403 never signs the operator out: a dead session is a 401. A mutating 403
  *   is most often a stale CSRF token (the daemon rotates it on login), so the
  *   token is dropped and the request retried once with a fresh one; whatever
@@ -533,13 +535,24 @@ export async function authFetch(input: RequestInfo, init: RequestInit = {}): Pro
 
   if (response.status === 401) {
     const refreshed = refreshGeneration !== sentAt || (await refreshAccessToken());
-    if (refreshed) {
-      const retry = await send();
-      // Only a retry that is *still* 401 means the session is truly gone; any
-      // other status (incl. 5xx/4xx) is the caller's to handle.
-      if (retry.status !== 401) {
-        return retry;
-      }
+    // Each refresh token works once. When another tab refreshed first, this
+    // tab's refresh is refused although the shared cookies now hold a live
+    // session, so a refused refresh still gets one retry before signing out.
+    const retry = refreshed
+      ? await send()
+      : await send().catch((error: unknown) => {
+          // The session is gone after all (its CSRF-token fetch was refused);
+          // the sign-out below says so.
+          logWarn('Retry after a refused session refresh did not complete', {
+            component: 'auth-store',
+            additionalData: { error: error instanceof Error ? error.message : 'request failed' },
+          });
+          return null;
+        });
+    // Only a retry that is *still* 401 means the session is truly gone; any
+    // other status (incl. 5xx/4xx) is the caller's to handle.
+    if (retry && retry.status !== 401) {
+      return retry;
     }
     expireSession();
     throw sessionFailure('Unauthorized');

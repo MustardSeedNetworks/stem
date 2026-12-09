@@ -64,10 +64,9 @@ export default defineConfig({
   expect: {
     timeout: 10000,
   },
-  // Single real login at suite start; persisted to AUTH_STORAGE_STATE
-  // and replayed into every test via use.storageState below. See
-  // e2e/global-setup.ts and e2e/helpers/auth.ts. Standardized across
-  // the seed/stem/niac trio (see seed#1054).
+  // One real login at suite start, persisted to AUTH_STORAGE_STATE and named
+  // by use.storageState below; e2e/fixtures.ts swaps it for one session per
+  // worker (refresh tokens rotate). See e2e/global-setup.ts.
   globalSetup: './e2e/global-setup.ts',
   reporter: [
     ['html', { outputFolder: 'playwright-report' }],

@@ -19,13 +19,6 @@ const HibpPrefixLen = hibpPrefixLen
 // outgoing User-Agent header.
 const HibpUserAgent = hibpUserAgent
 
-// ExportGenerateTokenWithType mints a token of an arbitrary kind so tests
-// can present one this build does not recognise, which is otherwise
-// unreachable through the public API.
-func ExportGenerateTokenWithType(m *Manager, username, tokenType string) (string, error) {
-	return m.generateTokenWithType(username, tokenType, m.sessionTimeout)
-}
-
 // SetLockoutForTest replaces the login guard with one built from stem's
 // policy after tune has adjusted it, so a test can inject a clock or a
 // password check, or shorten the wait for a hashing slot.

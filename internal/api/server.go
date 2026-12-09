@@ -94,6 +94,7 @@ import (
 	"github.com/MustardSeedNetworks/foundation/pkg/password"
 	fndratelimit "github.com/MustardSeedNetworks/foundation/pkg/ratelimit"
 	"github.com/MustardSeedNetworks/foundation/pkg/recovery"
+	"github.com/MustardSeedNetworks/foundation/pkg/session"
 	"github.com/MustardSeedNetworks/foundation/pkg/setupcode"
 
 	"github.com/MustardSeedNetworks/stem/internal/api/cors"
@@ -122,10 +123,12 @@ const APIVersion = "v1"
 // APIVersionHeader is the header name for the API version.
 const APIVersionHeader = "X-Api-Version"
 
+// csrfHeaderName is the header a mutation carries its CSRF token in.
+const csrfHeaderName = "X-Csrf-Token"
+
 const (
-	defaultAuthSessionTimeout = 30 * time.Minute
-	maxRequestBodySize        = 1024 * 1024 // 1 MB max request body
-	shutdownTimeout           = 30 * time.Second
+	maxRequestBodySize = 1024 * 1024 // 1 MB max request body
+	shutdownTimeout    = 30 * time.Second
 )
 
 //go:embed ui/*
@@ -162,7 +165,7 @@ type Server struct {
 	auditor           *logging.Auditor             // Owns the failed-login tracker and its cleanup loop
 	apiLimiter        *ratelimit.RateLimiter       // Rate limiter for standard API endpoints (100/min)
 	listenConfig      httpserver.Config            // the one HTTPS listener: port fallback, TLS, same-port redirect
-	cookieConfig      auth.CookieConfig            // Cookie configuration for secure auth
+	sessions          *session.Manager             // browser sessions, the pending second-factor step and the CLI credential
 	corsAllowPrivate  bool                         // STEM_CORS_ALLOW_PRIVATE: reflect RFC1918 cross-origins (default off)
 	trustedProxies    fndratelimit.TrustedProxies  // STEM_TRUSTED_PROXIES: hops whose X-Forwarded-For may key security counters (default none)
 	csrfManager       *csrf.Manager                // per-session CSRF tokens, enforced per route by the Registrar
@@ -268,6 +271,9 @@ func NewServer(listen ListenAddr) (*Server, error) {
 	trustedProxies, err := trustedProxiesFromEnv()
 	if err != nil {
 		return nil, err
+	}
+	if secretErr := rejectRemovedJWTSecret(); secretErr != nil {
+		return nil, secretErr
 	}
 
 	// One daemon per data directory (#1336), and the lock comes before
@@ -380,6 +386,11 @@ func newLockedServer(
 	s.apiLimiter = ratelimit.NewAPIRateLimiter(trustedProxies)
 	s.initTransport(listen)
 	s.csrfManager = csrf.NewManager()
+	s.sessions, err = newSessions(creds.manager, s.csrfManager)
+	if err != nil {
+		s.csrfManager.Stop()
+		return nil, err
+	}
 	s.initPasskeys(listen.Port)
 	s.dataDir = dataDir
 	s.runGuard = update.NewRunGuard(s.dataDir)
@@ -461,36 +472,21 @@ func (s *Server) authMiddleware(next http.Handler) http.Handler {
 }
 
 func (s *Server) requireAuth(r *http.Request) error {
-	// Try cookie first (most secure), then Bearer header (API client fallback).
-	token, source := auth.GetTokenFromRequest(r)
-	if token == "" {
-		return errMissingAuthToken
-	}
-
-	_, validateErr := s.authManager.ValidateToken(r.Context(), token)
-	if validateErr != nil {
-		return fmt.Errorf("validate token: %w", validateErr)
-	}
-
-	// Log token source for security monitoring.
-	if source == "header" {
-		logging.Debug("Auth via Bearer header (API client)", "path", r.URL.Path)
-	}
-
-	return nil
+	_, err := s.extractClaims(r)
+	return err
 }
 
-// extractClaims parses and validates the JWT from the request, returning claims.
-// Tries cookie first, then Bearer header to support browser and API clients.
-func (s *Server) extractClaims(r *http.Request) (*auth.Claims, error) {
-	token, _ := auth.GetTokenFromRequest(r)
-	if token == "" {
-		return nil, errMissingAuthToken
+// extractClaims verifies the request's session: the access-token cookie
+// first, then a bearer header (the local CLI credential, or an API client
+// holding an access token).
+func (s *Server) extractClaims(r *http.Request) (session.Claims, error) {
+	token, ok := s.sessions.AccessToken(r)
+	if !ok {
+		return session.Claims{}, errMissingAuthToken
 	}
-
-	claims, validateErr := s.authManager.ValidateToken(r.Context(), token)
-	if validateErr != nil {
-		return nil, fmt.Errorf("validate token: %w", validateErr)
+	claims, err := s.sessions.Authenticate(token)
+	if err != nil {
+		return session.Claims{}, fmt.Errorf("validate token: %w", err)
 	}
 	return claims, nil
 }
@@ -511,11 +507,7 @@ func extractBearerToken(header string) (string, error) {
 func (s *Server) auditAuthFailure(r *http.Request, err error) {
 	logging.AuditAuthForbidden(r.Context(), r, authlog.ReasonCredentials, "")
 	switch {
-	case errors.Is(err, auth.ErrTokenExpired):
-		logging.AuditTokenExpired(r.Context(), r, "")
-	case errors.Is(err, auth.ErrTokenRevoked):
-		logging.AuditTokenRevoked(r.Context(), r, "")
-	case errors.Is(err, auth.ErrInvalidToken):
+	case errors.Is(err, session.ErrInvalidToken):
 		logging.AuditTokenInvalid(r.Context(), r, err.Error())
 	case errors.Is(err, errMissingAuthToken):
 		logging.AuditTokenInvalid(r.Context(), r, "missing authorization token")
@@ -560,10 +552,10 @@ func (s *Server) corsMiddleware(next http.Handler) http.Handler {
 		// Set CORS headers for allowed origins.
 		w.Header().Set("Access-Control-Allow-Origin", origin)
 		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
-		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, "+auth.CSRFHeaderName)
+		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, "+csrfHeaderName)
 		w.Header().Set("Access-Control-Allow-Credentials", "true") // Allow cookies in CORS requests
 		w.Header().Set("Access-Control-Max-Age", "3600")
-		w.Header().Set("Access-Control-Expose-Headers", APIVersionHeader+", "+auth.CSRFHeaderName)
+		w.Header().Set("Access-Control-Expose-Headers", APIVersionHeader+", "+csrfHeaderName)
 
 		// Handle preflight requests.
 		if r.Method == http.MethodOptions {
@@ -730,11 +722,6 @@ func (s *Server) Shutdown() error {
 	// Stop CSRF manager cleanup goroutine.
 	if s.csrfManager != nil {
 		s.csrfManager.Stop()
-	}
-
-	// Stop auth manager cleanup goroutine.
-	if s.authManager != nil {
-		s.authManager.Stop()
 	}
 
 	// Stop any running reflector.

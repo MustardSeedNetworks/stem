@@ -15,10 +15,10 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/auth"
 )
 
-// TestAuthenticate_FoundationPassword pins login to the foundation
+// TestCheckPassword_FoundationPassword pins login to the foundation
 // Argon2id record: the right password authenticates, and a wrong,
 // oversize or non-Argon2id credential is refused the same way.
-func TestAuthenticate_FoundationPassword(t *testing.T) {
+func TestCheckPassword_FoundationPassword(t *testing.T) {
 	t.Parallel()
 
 	const plaintext = "Correct-Horse-Battery-9"
@@ -63,15 +63,14 @@ func TestAuthenticate_FoundationPassword(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			mgr, mgrErr := auth.NewManagerFromHash("test-secret-key-minimum-32chars!", 0, "operator", tt.hash)
+			mgr, mgrErr := auth.NewManagerFromHash("operator", tt.hash)
 			if mgrErr != nil {
 				t.Fatalf("NewManagerFromHash: %v", mgrErr)
 			}
-			t.Cleanup(mgr.Stop)
 
-			_, authErr := mgr.Authenticate(context.Background(), "192.0.2.1", "operator", tt.guess)
+			authErr := mgr.CheckPassword(context.Background(), "192.0.2.1", "operator", tt.guess)
 			if !errors.Is(authErr, tt.wantErr) {
-				t.Fatalf("Authenticate() error = %v, want %v", authErr, tt.wantErr)
+				t.Fatalf("CheckPassword() error = %v, want %v", authErr, tt.wantErr)
 			}
 		})
 	}
@@ -96,12 +95,7 @@ func TestReplaceCredential(t *testing.T) {
 func TestGetUsername(t *testing.T) {
 	t.Parallel()
 
-	manager, err := auth.NewManager(
-		"test-secret-key-minimum-32chars!",
-		0,
-		"testadmin",
-		"testPassword123!",
-	)
+	manager, err := auth.NewManager("testadmin", "testPassword123!")
 	if err != nil {
 		t.Fatalf("NewManager failed: %v", err)
 	}
@@ -118,14 +112,13 @@ func TestGetUsername(t *testing.T) {
 func TestFirstRun_UnclaimedDaemonRejectsAllPasswords(t *testing.T) {
 	t.Parallel()
 
-	mgr, err := auth.NewManagerFromHash("test-secret-key-minimum-32chars!", 0, "admin", "")
+	mgr, err := auth.NewManagerFromHash("admin", "")
 	if err != nil {
 		t.Fatalf("NewManagerFromHash: %v", err)
 	}
-	t.Cleanup(mgr.Stop)
 
 	for _, guess := range []string{"", "admin", "password", "changeme", "default", "stem"} {
-		if _, authErr := mgr.Authenticate(
+		if authErr := mgr.CheckPassword(
 			context.Background(),
 			"192.0.2.1",
 			"admin",

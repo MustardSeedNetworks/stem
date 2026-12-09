@@ -11,12 +11,11 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
 /**
- * One real login at suite start; every spec shares the resulting
- * storageState (cookies + localStorage) via use.storageState in
- * playwright.config.ts. This collapses every spec's per-test login
- * down to exactly 1 real authentication for the whole run, well
- * under the per-IP login rate budget (AuthRateLimit = 5 / minute,
- * internal/api/ratelimit.go).
+ * One real login at suite start, persisted to AUTH_STORAGE_STATE, which
+ * playwright.config.ts names as every spec's storageState. It proves the
+ * credentials before any spec runs; e2e/fixtures.ts then swaps that path for
+ * a per-worker session, because refresh tokens rotate and one login shared by
+ * every context would sign the suite out at its first concurrent refresh.
  *
  * The flow itself lives in helpers/sign-in.ts, shared with the
  * phone-width gate's sign-in so the two cannot drift.

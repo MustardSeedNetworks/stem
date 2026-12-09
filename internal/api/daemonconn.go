@@ -15,26 +15,33 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/MustardSeedNetworks/stem/internal/auth"
+	"github.com/MustardSeedNetworks/foundation/pkg/session"
+
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 )
 
-// connRefreshInterval republishes well inside the token's lifetime, so a CLI
-// never reads a credential that is about to expire mid-run.
-const connRefreshInterval = auth.CLITokenLifetime / 2
+// connRefreshInterval republishes well inside the credential's lifetime, so a
+// CLI never reads one that is about to expire mid-run. pkg/session keeps the
+// one before, so a command still holding it is not cut off.
+const connRefreshInterval = session.LocalTTL / 2
 
-// publishConnection mints a fresh CLI token and publishes it alongside the
-// URL this daemon bound, replacing any descriptor it published earlier.
+// publishConnection mints a fresh CLI credential and publishes it alongside
+// the URL this daemon bound, replacing any descriptor it published earlier.
+// An unclaimed daemon has no account to speak for: it publishes its URL
+// marked setup-pending, with no token, and setup republishes with one.
 func (s *Server) publishConnection(baseURL string) error {
-	token, err := s.authManager.GenerateCLIToken()
-	if err != nil {
-		return fmt.Errorf("mint CLI token: %w", err)
-	}
 	descriptor := daemonconn.Descriptor{
-		URL:    baseURL,
-		Token:  token,
-		CAFile: s.publishedCertPath(),
+		URL:          baseURL,
+		CAFile:       s.publishedCertPath(),
+		SetupPending: s.needsInitialSetup(),
+	}
+	if !descriptor.SetupPending {
+		local, err := s.sessions.IssueLocal(s.authManager.GetUsername())
+		if err != nil {
+			return fmt.Errorf("mint the CLI credential: %w", err)
+		}
+		descriptor.Token = local.Token
 	}
 	if publishErr := daemonconn.Publish(s.dataDir, descriptor); publishErr != nil {
 		return fmt.Errorf("publish daemon descriptor: %w", publishErr)

@@ -130,8 +130,8 @@ func (s *Server) handleSetupComplete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.removeLegacyCredential()
-	// The claim moved the account epoch on, which ended the CLI credential
-	// published while the daemon was unclaimed.
+	// An unclaimed daemon publishes no CLI credential; the claim gives it an
+	// account to speak for.
 	s.republishConnection()
 
 	logging.Info("Initial setup completed - admin password configured",
