@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/MustardSeedNetworks/foundation/pkg/httpserver/route"
+	"github.com/MustardSeedNetworks/foundation/pkg/redact"
 )
 
 // TestDefaultConfig verifies default configuration values.
@@ -532,35 +533,6 @@ func TestContextExtraction(t *testing.T) {
 	}
 }
 
-// TestParseLevel verifies level parsing.
-func TestParseLevel(t *testing.T) {
-	testCases := []struct {
-		input    string
-		expected slog.Level
-	}{
-		{"debug", slog.LevelDebug},
-		{"DEBUG", slog.LevelDebug},
-		{"info", slog.LevelInfo},
-		{"INFO", slog.LevelInfo},
-		{"warn", slog.LevelWarn},
-		{"WARN", slog.LevelWarn},
-		{"warning", slog.LevelWarn},
-		{"error", slog.LevelError},
-		{"ERROR", slog.LevelError},
-		{"unknown", slog.LevelInfo}, // Default to info.
-		{"", slog.LevelInfo},        // Default to info.
-	}
-
-	for _, tc := range testCases {
-		t.Run(tc.input, func(t *testing.T) {
-			result := parseLevel(tc.input)
-			if result != tc.expected {
-				t.Errorf("parseLevel(%q) = %v, expected %v", tc.input, result, tc.expected)
-			}
-		})
-	}
-}
-
 // TestLogFormatEnvVariable verifies LOG_FORMAT environment variable.
 func TestLogFormatEnvVariable(t *testing.T) {
 	Reset()
@@ -656,87 +628,13 @@ func TestRedactionInJSONLogs(t *testing.T) {
 	}
 
 	// Password should be redacted.
-	if pwd, ok := logEntry["password"].(string); ok && pwd != RedactedPlaceholder {
+	if pwd, ok := logEntry["password"].(string); ok && pwd != redact.Placeholder {
 		t.Errorf("expected password to be redacted, got %q", pwd)
 	}
 
 	// Username should not be redacted.
 	if username, ok := logEntry["username"].(string); !ok || username != "john" {
 		t.Errorf("expected username 'john', got %v", logEntry["username"])
-	}
-}
-
-// TestRedactString verifies string redaction patterns.
-func TestRedactString(t *testing.T) {
-	testCases := []struct {
-		input    string
-		contains string
-	}{
-		{"password=secret123", RedactedPlaceholder},
-		{"token=abc123def", RedactedPlaceholder},
-		{"api_key=xyz789", RedactedPlaceholder},
-		{
-			"Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9." +
-				"eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U",
-			RedactedPlaceholder,
-		},
-		{"regular text without secrets", "regular text without secrets"},
-	}
-
-	for _, tc := range testCases {
-		t.Run(tc.input[:min(30, len(tc.input))], func(t *testing.T) {
-			result := RedactString(tc.input)
-			if !strings.Contains(result, tc.contains) {
-				t.Errorf("expected result to contain %q, got %q", tc.contains, result)
-			}
-		})
-	}
-}
-
-// TestRedactHeaders verifies header redaction.
-func TestRedactHeaders(t *testing.T) {
-	headers := http.Header{
-		"Authorization":   {"Bearer secret-token"},
-		"Content-Type":    {"application/json"},
-		"X-Api-Key":       {"secret-api-key"},
-		"X-Custom-Header": {"not-secret"},
-	}
-
-	redacted := RedactHeaders(headers)
-
-	if redacted["Authorization"] != RedactedPlaceholder {
-		t.Errorf("expected Authorization to be redacted, got %q", redacted["Authorization"])
-	}
-	if redacted["X-Api-Key"] != RedactedPlaceholder {
-		t.Errorf("expected X-Api-Key to be redacted, got %q", redacted["X-Api-Key"])
-	}
-	if redacted["Content-Type"] != "application/json" {
-		t.Errorf("expected Content-Type to be preserved, got %q", redacted["Content-Type"])
-	}
-	if redacted["X-Custom-Header"] != "not-secret" {
-		t.Errorf("expected X-Custom-Header to be preserved, got %q", redacted["X-Custom-Header"])
-	}
-}
-
-// TestRedactMap verifies map redaction.
-func TestRedactMap(t *testing.T) {
-	data := map[string]any{
-		"username": "john",
-		"password": "secret123",
-		"api_key":  "xyz789",
-		"email":    "john@example.com",
-	}
-
-	redacted := RedactMap(data)
-
-	if redacted["username"] != "john" {
-		t.Errorf("expected username to be preserved, got %v", redacted["username"])
-	}
-	if redacted["password"] != RedactedPlaceholder {
-		t.Errorf("expected password to be redacted, got %v", redacted["password"])
-	}
-	if redacted["api_key"] != RedactedPlaceholder {
-		t.Errorf("expected api_key to be redacted, got %v", redacted["api_key"])
 	}
 }
 
@@ -809,42 +707,6 @@ func TestGetClientIP(t *testing.T) {
 			}
 		})
 	}
-}
-
-// TestSafeError verifies safe error creation with redaction.
-func TestSafeError(t *testing.T) {
-	t.Run("nil error", func(t *testing.T) {
-		result := SafeError(nil, "context")
-		if result != nil {
-			t.Errorf("expected nil, got %v", result)
-		}
-	})
-
-	t.Run("error with sensitive data", func(t *testing.T) {
-		originalErr := &testError{msg: "connection failed: password=secret123"}
-		result := SafeError(originalErr, "database")
-
-		if result == nil {
-			t.Fatal("expected error, got nil")
-		}
-
-		errMsg := result.Error()
-		if strings.Contains(errMsg, "secret123") {
-			t.Errorf("expected password to be redacted, got %q", errMsg)
-		}
-		if !strings.Contains(errMsg, "database") {
-			t.Errorf("expected context 'database' in error, got %q", errMsg)
-		}
-	})
-}
-
-// testError is a simple error type for testing.
-type testError struct {
-	msg string
-}
-
-func (e *testError) Error() string {
-	return e.msg
 }
 
 // BenchmarkJSONLogging benchmarks JSON logging performance.
@@ -997,163 +859,6 @@ func TestErrorContext(t *testing.T) {
 	}
 }
 
-// TestLogf verifies the Logf function with redaction.
-func TestLogf(t *testing.T) {
-	Reset()
-	defer Reset()
-
-	var buf bytes.Buffer
-	cfg := &Config{
-		Level:      "info",
-		Format:     "json",
-		AddSource:  false,
-		File:       "",
-		MaxSize:    0,
-		MaxBackups: 0,
-		MaxAge:     0,
-		Compress:   false,
-		Component:  "",
-	}
-
-	err := InitWithWriter(cfg, &buf)
-	if err != nil {
-		t.Fatalf("InitWithWriter failed: %v", err)
-	}
-
-	Logf("User %s logged in with password=%s", "john", "secret123")
-
-	output := buf.String()
-	if strings.Contains(output, "secret123") {
-		t.Error("expected password to be redacted in Logf output")
-	}
-	if !strings.Contains(output, "REDACTED") {
-		t.Error("expected [REDACTED] in Logf output")
-	}
-}
-
-// TestLogfWithHeaders verifies Logf redacts [http.Header].
-func TestLogfWithHeaders(t *testing.T) {
-	Reset()
-	defer Reset()
-
-	var buf bytes.Buffer
-	cfg := &Config{
-		Level:      "info",
-		Format:     "json",
-		AddSource:  false,
-		File:       "",
-		MaxSize:    0,
-		MaxBackups: 0,
-		MaxAge:     0,
-		Compress:   false,
-		Component:  "",
-	}
-
-	err := InitWithWriter(cfg, &buf)
-	if err != nil {
-		t.Fatalf("InitWithWriter failed: %v", err)
-	}
-
-	headers := http.Header{
-		"Authorization": {"Bearer secret-token"},
-		"Content-Type":  {"application/json"},
-	}
-	Logf("Request headers: %v", headers)
-
-	output := buf.String()
-	if strings.Contains(output, "secret-token") {
-		t.Error("expected authorization header to be redacted")
-	}
-}
-
-// TestLogfWithMap verifies Logf redacts map[string]any.
-func TestLogfWithMap(t *testing.T) {
-	Reset()
-	defer Reset()
-
-	var buf bytes.Buffer
-	cfg := &Config{
-		Level:      "info",
-		Format:     "json",
-		AddSource:  false,
-		File:       "",
-		MaxSize:    0,
-		MaxBackups: 0,
-		MaxAge:     0,
-		Compress:   false,
-		Component:  "",
-	}
-
-	err := InitWithWriter(cfg, &buf)
-	if err != nil {
-		t.Fatalf("InitWithWriter failed: %v", err)
-	}
-
-	data := map[string]any{
-		"username": "john",
-		"password": "secret123",
-	}
-	Logf("User data: %v", data)
-
-	output := buf.String()
-	if strings.Contains(output, "secret123") {
-		t.Error("expected password to be redacted in map")
-	}
-}
-
-// TestLogRequest verifies LogRequest function.
-func TestLogRequest(t *testing.T) {
-	Reset()
-	defer Reset()
-
-	var buf bytes.Buffer
-	cfg := &Config{
-		Level:      "info",
-		Format:     "json",
-		AddSource:  false,
-		File:       "",
-		MaxSize:    0,
-		MaxBackups: 0,
-		MaxAge:     0,
-		Compress:   false,
-		Component:  "",
-	}
-
-	err := InitWithWriter(cfg, &buf)
-	if err != nil {
-		t.Fatalf("InitWithWriter failed: %v", err)
-	}
-
-	req := httptest.NewRequest(http.MethodPost, "/api/test", nil)
-	req.Header.Set("Authorization", "Bearer secret-token")
-	req.Header.Set("Content-Type", "application/json")
-	req.RemoteAddr = "192.168.1.100:12345"
-
-	LogRequest(req, "test request")
-
-	var logEntry map[string]any
-	unmarshalErr := json.Unmarshal(buf.Bytes(), &logEntry)
-	if unmarshalErr != nil {
-		t.Fatalf("failed to parse JSON log: %v", unmarshalErr)
-	}
-
-	if method, ok := logEntry["method"].(string); !ok || method != "POST" {
-		t.Errorf("expected method 'POST', got %v", logEntry["method"])
-	}
-	if path, ok := logEntry["path"].(string); !ok || path != "/api/test" {
-		t.Errorf("expected path '/api/test', got %v", logEntry["path"])
-	}
-	if clientIP, ok := logEntry["client_ip"].(string); !ok || clientIP != "192.168.1.100" {
-		t.Errorf("expected client_ip '192.168.1.100', got %v", logEntry["client_ip"])
-	}
-
-	// Headers should be redacted.
-	output := buf.String()
-	if strings.Contains(output, "secret-token") {
-		t.Error("expected Authorization header to be redacted")
-	}
-}
-
 // TestWithGroup verifies WithGroup creates proper group handler.
 func TestWithGroup(t *testing.T) {
 	Reset()
@@ -1190,228 +895,6 @@ func TestWithGroup(t *testing.T) {
 	// The group should appear as a nested object.
 	if _, ok := logEntry["request"]; !ok {
 		t.Error("expected 'request' group in log entry")
-	}
-}
-
-// TestRedactAttrWithError verifies redaction of error attributes.
-func TestRedactAttrWithError(t *testing.T) {
-	Reset()
-	defer Reset()
-
-	var buf bytes.Buffer
-	cfg := &Config{
-		Level:      "info",
-		Format:     "json",
-		AddSource:  false,
-		File:       "",
-		MaxSize:    0,
-		MaxBackups: 0,
-		MaxAge:     0,
-		Compress:   false,
-		Component:  "",
-	}
-
-	err := InitWithWriter(cfg, &buf)
-	if err != nil {
-		t.Fatalf("InitWithWriter failed: %v", err)
-	}
-
-	testErr := &testError{msg: "connection failed: password=secret123"}
-	Info("operation failed", "error", testErr)
-
-	output := buf.String()
-	if strings.Contains(output, "secret123") {
-		t.Error("expected password in error to be redacted")
-	}
-	if !strings.Contains(output, "REDACTED") {
-		t.Error("expected [REDACTED] in output")
-	}
-}
-
-// TestRedactAttrWithHTTPHeader verifies redaction of [http.Header] attributes.
-func TestRedactAttrWithHTTPHeader(t *testing.T) {
-	Reset()
-	defer Reset()
-
-	var buf bytes.Buffer
-	cfg := &Config{
-		Level:      "info",
-		Format:     "json",
-		AddSource:  false,
-		File:       "",
-		MaxSize:    0,
-		MaxBackups: 0,
-		MaxAge:     0,
-		Compress:   false,
-		Component:  "",
-	}
-
-	err := InitWithWriter(cfg, &buf)
-	if err != nil {
-		t.Fatalf("InitWithWriter failed: %v", err)
-	}
-
-	headers := http.Header{
-		"Authorization": {"Bearer my-secret-token"},
-		"Content-Type":  {"application/json"},
-	}
-	Info("request received", "headers", headers)
-
-	output := buf.String()
-	if strings.Contains(output, "my-secret-token") {
-		t.Error("expected Authorization header to be redacted")
-	}
-}
-
-// TestRedactAttrWithMapStringString verifies redaction of map[string]string.
-func TestRedactAttrWithMapStringString(t *testing.T) {
-	Reset()
-	defer Reset()
-
-	var buf bytes.Buffer
-	cfg := &Config{
-		Level:      "info",
-		Format:     "json",
-		AddSource:  false,
-		File:       "",
-		MaxSize:    0,
-		MaxBackups: 0,
-		MaxAge:     0,
-		Compress:   false,
-		Component:  "",
-	}
-
-	err := InitWithWriter(cfg, &buf)
-	if err != nil {
-		t.Fatalf("InitWithWriter failed: %v", err)
-	}
-
-	data := map[string]string{
-		"username": "john",
-		"password": "secret123",
-	}
-	Info("user data", "credentials", data)
-
-	output := buf.String()
-	if strings.Contains(output, "secret123") {
-		t.Error("expected password to be redacted in map[string]string")
-	}
-}
-
-// TestRedactAttrWithMapStringAny verifies redaction of map[string]any.
-func TestRedactAttrWithMapStringAny(t *testing.T) {
-	Reset()
-	defer Reset()
-
-	var buf bytes.Buffer
-	cfg := &Config{
-		Level:      "info",
-		Format:     "json",
-		AddSource:  false,
-		File:       "",
-		MaxSize:    0,
-		MaxBackups: 0,
-		MaxAge:     0,
-		Compress:   false,
-		Component:  "",
-	}
-
-	err := InitWithWriter(cfg, &buf)
-	if err != nil {
-		t.Fatalf("InitWithWriter failed: %v", err)
-	}
-
-	data := map[string]any{
-		"username": "john",
-		"api_key":  "secret-api-key",
-		"count":    42,
-	}
-	Info("user data", "data", data)
-
-	output := buf.String()
-	if strings.Contains(output, "secret-api-key") {
-		t.Error("expected api_key to be redacted in map[string]any")
-	}
-}
-
-// TestIsSensitiveKeySubstring verifies sensitive key detection by substring.
-func TestIsSensitiveKeySubstring(t *testing.T) {
-	testCases := []struct {
-		key      string
-		expected bool
-	}{
-		{"password", true},
-		{"user_password", true},
-		{"password_hash", true},
-		{"token", true},
-		{"auth_token", true},
-		{"api_key", true},
-		{"my_apikey_value", true},
-		{"authorization", true},
-		{"bearer_token", true},
-		{"username", false},
-		{"email", false},
-		{"count", false},
-	}
-
-	for _, tc := range testCases {
-		t.Run(tc.key, func(t *testing.T) {
-			result := isSensitiveKey(tc.key)
-			if result != tc.expected {
-				t.Errorf("isSensitiveKey(%q) = %v, expected %v", tc.key, result, tc.expected)
-			}
-		})
-	}
-}
-
-// TestToLower verifies lowercase conversion.
-func TestToLower(t *testing.T) {
-	testCases := []struct {
-		input    string
-		expected string
-	}{
-		{"PASSWORD", "password"},
-		{"Password", "password"},
-		{"password", "password"},
-		{"API_KEY", "api_key"},
-		{"User-Agent", "user-agent"},
-		{"123ABC", "123abc"},
-		{"", ""},
-	}
-
-	for _, tc := range testCases {
-		t.Run(tc.input, func(t *testing.T) {
-			result := toLower(tc.input)
-			if result != tc.expected {
-				t.Errorf("toLower(%q) = %q, expected %q", tc.input, result, tc.expected)
-			}
-		})
-	}
-}
-
-// TestContains verifies substring contains check.
-func TestContains(t *testing.T) {
-	testCases := []struct {
-		s        string
-		substr   string
-		expected bool
-	}{
-		{"password", "pass", true},
-		{"password", "word", true},
-		{"password", "password", true},
-		{"user", "password", false},
-		{"", "password", false},
-		{"password", "", true},
-		{"short", "longer", false},
-	}
-
-	for _, tc := range testCases {
-		t.Run(tc.s+"_"+tc.substr, func(t *testing.T) {
-			result := contains(tc.s, tc.substr)
-			if result != tc.expected {
-				t.Errorf("contains(%q, %q) = %v, expected %v", tc.s, tc.substr, result, tc.expected)
-			}
-		})
 	}
 }
 
@@ -1466,46 +949,18 @@ func withRequestID(parent context.Context, tb testing.TB) (context.Context, stri
 	return ctx, id
 }
 
-func TestRedactStringCardNumbers(t *testing.T) {
-	testCases := []struct {
-		name  string
-		input string
-		want  string
-	}{
-		{"visa contiguous", "card 4111111111111111 declined", "card [REDACTED] declined"},
-		{"visa spaced", "card 4111 1111 1111 1111 declined", "card [REDACTED] declined"},
-		{"mastercard dashed", "pan=5555-5555-5555-4444", "pan=[REDACTED]"},
-		{"amex 15 digits", "amex 378282246310005", "amex [REDACTED]"},
-		{"visa 13 digits", "old 4222222222222", "old [REDACTED]"},
-		{"discover 19 digits", "pan 6011000000000000001", "pan [REDACTED]"},
-		{"epoch-shaped prefix does not hide a card", "1378282246310005", "[REDACTED]"},
-		{"leading 1 and zeros do not hide a card", "1004111111111111111", "[REDACTED]"},
-		{"year prefix does not hide a card", "2026 4111 1111 1111 1111", "[REDACTED]"},
-		{"tab separated", "pan 4111\t1111\t1111\t1111 x", "pan [REDACTED] x"},
-		{"adjacent digits before", "id 94111111111111111", "id [REDACTED]"},
-		{"adjacent digits after", "id 41111111111111119", "id [REDACTED]"},
-		{"dash separated amex run", "378282246310005-7", "[REDACTED]"},
-		{"instance id luhn invalid", "stem-1764000000001-1", "stem-1764000000001-1"},
-		{"uatp 15 digits leading 1", "uatp 100000000000009", "uatp [REDACTED]"},
-		{"mir", "pan 2200000000000004", "pan [REDACTED]"},
-		{"rupay", "pan 6080000000000000", "pan [REDACTED]"},
-		{"maestro", "pan 5018000000000009", "pan [REDACTED]"},
-		{"maestro 19 digits", "pan 5018000000000000007", "pan [REDACTED]"},
-		{"implausible 13 digit value, luhn valid", "id 5000000000005", "id [REDACTED]"},
-		{"epoch seconds", "ts 1764000000", "ts 1764000000"},
-		{"unix ms timestamp, luhn valid", "ts 1764000000000 ok", "ts 1764000000000 ok"},
-		{"unix us timestamp", "ts 1764000123456100", "ts 1764000123456100"},
-		{"unix ns timestamp with a luhn-valid window", "ts 1764000000000000000", "ts [REDACTED]"},
-		{"numeric run id, luhn invalid", "run 1234567890123", "run 1234567890123"},
-		{"long numeric id, luhn invalid", "job 5000000000000100", "job 5000000000000100"},
-		{"iso timestamp", "at 2026-11-27T10:15:30.123456Z", "at 2026-11-27T10:15:30.123456Z"},
-		{"short number", "port 8443 count 4111", "port 8443 count 4111"},
-	}
-	for _, tc := range testCases {
-		t.Run(tc.name, func(t *testing.T) {
-			if got := RedactString(tc.input); got != tc.want {
-				t.Errorf("RedactString(%q) = %q, want %q", tc.input, got, tc.want)
-			}
-		})
+// TestInitRejectsUnknownLevelAndFormat: an operator's typo is refused rather
+// than read as info or text.
+func TestInitRejectsUnknownLevelAndFormat(t *testing.T) {
+	Reset()
+	defer Reset()
+
+	for _, cfg := range []*Config{
+		{Level: "verbose", Format: FormatJSON},
+		{Level: LevelInfo, Format: "xml"},
+	} {
+		if err := InitWithWriter(cfg, &bytes.Buffer{}); err == nil {
+			t.Errorf("InitWithWriter(level=%q format=%q) accepted it", cfg.Level, cfg.Format)
+		}
 	}
 }

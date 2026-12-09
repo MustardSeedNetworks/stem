@@ -26,7 +26,7 @@ func TestScrubText(t *testing.T) {
 			"hunter2-value",
 			"connect failed",
 		},
-		{"short known value is left to the patterns", "a b c", []string{"b"}, "", "a b c"},
+		{"short known value only as a whole token", "user b on bob", []string{"b"}, " b ", "bob"},
 		{"bearer header", "Authorization: Bearer abc.DEF-123_xyz", nil, "abc.DEF", "Authorization"},
 		{"JSON password", `{"level":"info","password":"s3cr3t-pw","user":"admin"}`, nil, "s3cr3t-pw", `"user":"admin"`},
 		{"JSON token", `{"api_token": "tok-12345"}`, nil, "tok-12345", ""},

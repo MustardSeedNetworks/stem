@@ -4,6 +4,7 @@ package logging
 
 import (
 	"net/http"
+	"strings"
 
 	fndratelimit "github.com/MustardSeedNetworks/foundation/pkg/ratelimit"
 )
@@ -37,4 +38,53 @@ func ParseTrustedProxies(list string) (fndratelimit.TrustedProxies, error) {
 // consumer that keys on this owns its copy; the zero value trusts no one.
 func SecurityClientIP(r *http.Request, trusted fndratelimit.TrustedProxies) string {
 	return trusted.ClientIP(r)
+}
+
+// GetClientIP extracts client IP from request for logging and display purposes.
+//
+// SECURITY WARNING:
+// This function returns UNTRUSTED IP addresses that can be spoofed by malicious clients.
+// It checks X-Forwarded-For and X-Real-IP headers which are trivially spoofed.
+//
+// TRUST MODEL:
+// - X-Forwarded-For: UNTRUSTED - Any client can set this header to any value
+// - X-Real-IP: UNTRUSTED - Any client can set this header to any value
+// - r.RemoteAddr: TRUSTED - This is the actual TCP connection source
+//
+// USE CASES:
+// - OK for logging/debugging (helps in reverse proxy scenarios)
+// - OK for display in admin dashboards
+// - NEVER use for rate limiting
+// - NEVER use for access control or security decisions
+// - NEVER use for ban lists or IP blocking.
+func GetClientIP(r *http.Request) string {
+	// Check X-Forwarded-For header (UNTRUSTED - can be spoofed by clients).
+	if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
+		parts := strings.Split(xff, ",")
+		if len(parts) > 0 {
+			clientIP := strings.TrimSpace(parts[0])
+			Get().DebugContext(r.Context(), "Request includes X-Forwarded-For header (UNTRUSTED)",
+				"xff_value", xff,
+				"parsed_ip", clientIP,
+				"remote_addr", r.RemoteAddr,
+				"security_note", "XFF can be spoofed - only use for logging, not security decisions")
+			return clientIP
+		}
+	}
+
+	// Check X-Real-IP header (UNTRUSTED - can be spoofed by clients).
+	if xri := r.Header.Get("X-Real-IP"); xri != "" {
+		Get().DebugContext(r.Context(), "Request includes X-Real-IP header (UNTRUSTED)",
+			"xri_value", xri,
+			"remote_addr", r.RemoteAddr,
+			"security_note", "X-Real-IP can be spoofed - only use for logging, not security decisions")
+		return xri
+	}
+
+	// Fall back to RemoteAddr (TRUSTED - the only reliable source)
+	addr := r.RemoteAddr
+	if idx := strings.LastIndex(addr, ":"); idx != -1 {
+		addr = addr[:idx]
+	}
+	return addr
 }
