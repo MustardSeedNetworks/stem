@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.43.4](https://github.com/MustardSeedNetworks/stem/compare/v0.43.3...v0.43.4) (2026-12-09)
+
+
+### Bug Fixes
+
+* **deps:** bump foundation to v0.42.2 (truststore untrusted-cert removal) ([#2289](https://github.com/MustardSeedNetworks/stem/issues/2289)) ([9835275](https://github.com/MustardSeedNetworks/stem/commit/98352751e47c4151fcc21adb8a1a5be16ef7367e))
+
+
+### Miscellaneous
+
+* **deps:** lock file maintenance ([#2215](https://github.com/MustardSeedNetworks/stem/issues/2215)) ([76ba675](https://github.com/MustardSeedNetworks/stem/commit/76ba675e481c941deabffce0ff9038e4e8700b18))
+* **deps:** update frontend toolchain ([#2259](https://github.com/MustardSeedNetworks/stem/issues/2259)) ([22a68a7](https://github.com/MustardSeedNetworks/stem/commit/22a68a79098a17161b0a06108758e8d2a1eebd6d))
+
 ## [0.43.3](https://github.com/MustardSeedNetworks/stem/compare/v0.43.2...v0.43.3) (2026-12-09)
 
 
