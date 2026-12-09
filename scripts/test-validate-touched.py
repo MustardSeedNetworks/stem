@@ -174,6 +174,9 @@ def check_gate_table() -> list[str]:
         failures.append(f"{missing} is in neither GATES nor NOT_INPUT_DRIVEN")
     for stale in sorted(known - scripts):
         failures.append(f"{stale} is listed but does not exist")
+    shared = labels(plan_for(["ui/tsconfig.app.json"]))
+    if "gate tsconfig-flags" not in shared:
+        failures.append("a tsconfig change must select the shared tsconfig-flags gate")
     gates = labels(plan_for(["scripts/json-casing-baseline.txt"]))
     if "gate json-casing" not in gates:
         failures.append("a gate's own baseline must select the gate")
