@@ -20,11 +20,11 @@ import (
 	"encoding/base64"
 	"errors"
 	"net/http"
-	"time"
 
 	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 	"github.com/MustardSeedNetworks/foundation/pkg/authlog"
 	"github.com/MustardSeedNetworks/foundation/pkg/lockout"
+	"github.com/MustardSeedNetworks/foundation/pkg/session"
 	"github.com/MustardSeedNetworks/foundation/pkg/totp"
 
 	"github.com/MustardSeedNetworks/stem/internal/auth"
@@ -148,8 +148,8 @@ func (s *Server) handleTOTPVerify(w http.ResponseWriter, r *http.Request) {
 }
 
 // handleTOTPDisable tears down MFA. Step-up: the caller must present
-// both the current password AND a valid TOTP code. The password
-// verification reuses the existing Authenticate flow.
+// both the current password AND a valid TOTP code. The password goes
+// through the same guard as login.
 func (s *Server) handleTOTPDisable(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		writeMethodNotAllowed(w, r)
@@ -164,7 +164,7 @@ func (s *Server) handleTOTPDisable(w http.ResponseWriter, r *http.Request) {
 	username := s.authManager.GetUsername()
 
 	// Step-up #1: password, through the same guard as login.
-	_, passwordErr := s.authManager.Authenticate(r.Context(), logging.SecurityClientIP(r, s.trustedProxies),
+	passwordErr := s.authManager.CheckPassword(r.Context(), logging.SecurityClientIP(r, s.trustedProxies),
 		username, req.Password)
 	if passwordErr != nil {
 		logging.AuditMFAAttempt(r.Context(), r, username, logging.MFAFactorTOTP,
@@ -195,13 +195,14 @@ func (s *Server) handleTOTPDisable(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// handleLoginTOTP finishes the two-step login. It validates the
-// short-lived mfa_token issued by the password-stage login, then
-// verifies the TOTP code, and on success issues full access + refresh
-// tokens.
+// handleLoginTOTP finishes the two-step login. It redeems the pending token
+// the password stage issued and checks the TOTP code inside that redemption:
+// the token is claimed before the code is checked, so concurrent requests on
+// one token get one guess between them, and it is spent whatever the code
+// was. A correct code opens the session.
 //
 // This route declares no CSRF (routes.go): the
-// mfa_token is a server-signed proof of the password stage, which is
+// mfa_token is a server-issued proof of the password stage, which is
 // equivalent to /api/v1/auth/login's "credential is the intent". The
 // rate limiter applied at registration time still caps brute-force.
 func (s *Server) handleLoginTOTP(w http.ResponseWriter, r *http.Request) {
@@ -215,64 +216,47 @@ func (s *Server) handleLoginTOTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	username, err := s.authManager.ValidateMFAPendingToken(r.Context(), req.MFAToken)
-	if err != nil {
+	var username string
+	tokens, err := s.sessions.FinishSecondFactor(req.MFAToken, func(account string) error {
+		username = account
+		release, allowed := s.authManager.BeginLoginAttempt()
+		if !allowed {
+			return lockout.ErrLocked
+		}
+		codeErr := s.authManager.VerifyTOTPCode(req.Code)
+		// A wrong, malformed or reused code is a failed guess; an account
+		// with no factor to check is not.
+		release(codeErr == nil || !errors.Is(codeErr, totp.ErrInvalidCode))
+		return codeErr
+	})
+	switch {
+	case err == nil:
+	case errors.Is(err, session.ErrInvalidToken):
 		logging.AuditMFAAttempt(r.Context(), r, "", logging.MFAFactorTOTP,
 			logging.MFAResultFailure, "invalid mfa_token")
 		writeError(w, r, mapMFAError(err))
 		return
-	}
-
-	release, allowed := s.authManager.BeginLoginAttempt()
-	if !allowed {
+	case errors.Is(err, lockout.ErrLocked):
 		logging.AuditAuthForbidden(r.Context(), r, authlog.ReasonLocked, username)
-		writeError(w, r, mapAuthError(lockout.ErrLocked))
+		writeError(w, r, mapAuthError(err))
 		return
-	}
-	if codeErr := s.authManager.VerifyTOTPCode(req.Code); codeErr != nil {
-		// A wrong, malformed or reused code is a failed guess; an account
-		// with no factor to check is not.
-		wrongCode := errors.Is(codeErr, totp.ErrInvalidCode)
-		release(!wrongCode)
-		if wrongCode {
-			s.authManager.RevokeMFAPendingToken(req.MFAToken)
-		}
+	case errors.Is(err, session.ErrNoEpoch):
+		writeError(w, r, err)
+		return
+	default:
 		logging.AuditMFAAttempt(r.Context(), r, username, logging.MFAFactorTOTP,
 			logging.MFAResultFailure, "wrong code")
-		writeError(w, r, mapMFAError(codeErr))
+		writeError(w, r, mapMFAError(err))
 		return
 	}
-	release(true)
 	s.authManager.ResetLoginFailures()
-
-	accessToken, err := s.authManager.IssueAccessToken(username)
-	if err != nil {
-		writeError(w, r, err)
-		return
-	}
-	refreshToken, err := s.authManager.GenerateRefreshToken(username)
-	if err != nil {
-		writeError(w, r, err)
-		return
-	}
-	sessionDuration := s.authManager.SessionDuration()
-	auth.SetAccessTokenCookie(w, accessToken, sessionDuration, s.cookieConfig)
-	auth.SetRefreshTokenCookie(w, refreshToken, sessionDuration*refreshMultiplier, s.cookieConfig)
-
-	// Same CSRF rotation as the regular login.
-	if newSessionID := sessionIDFromJWT(accessToken); newSessionID != "" {
-		s.csrfManager.Revoke(newSessionID)
-	}
+	s.sessions.SetCookies(w, tokens)
 
 	logging.AuditMFAAttempt(r.Context(), r, username, logging.MFAFactorTOTP,
 		logging.MFAResultSuccess, "login completed")
 	s.auditor.LoginSuccess(r.Context(), r, username, username)
 
-	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, AuthLoginResponse{
-		Token:        accessToken,
-		RefreshToken: refreshToken,
-		ExpiresAt:    time.Now().Add(sessionDuration).Unix(),
-	})
+	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, loginResponse(tokens))
 }
 
 // handleMFAStatus returns the current MFA enrolment state. The UI
@@ -306,11 +290,10 @@ func mapMFAError(err error) error {
 	case errors.Is(err, totp.ErrAlreadyEnrolled):
 		return apierr.Wrap(err, apierr.Conflict, "An authenticator is already set up.",
 			"Turn the current authenticator off in Settings first if you want to replace it.")
-	case errors.Is(err, auth.ErrMFATokenExpired):
-		return apierr.Wrap(err, apierr.Unauthenticated, "The sign-in took too long and expired.",
-			"Sign in with your password again, then enter the code.")
-	case errors.Is(err, auth.ErrMFATokenInvalid):
-		return apierr.Wrap(err, apierr.Unauthenticated, "This sign-in is no longer valid.",
+	case errors.Is(err, session.ErrInvalidToken):
+		// Expired, already used, ended by a wrong code or by recovery: the
+		// pending step cannot tell them apart once it is gone.
+		return apierr.Wrap(err, apierr.Unauthenticated, "This sign-in is no longer valid or took too long.",
 			"Sign in with your password again, then enter the code.")
 	case errors.Is(err, auth.ErrWebAuthnNoCredentials):
 		return apierr.Wrap(err, apierr.Precondition, "No passkey is registered for this account.",
@@ -349,47 +332,36 @@ func (s *Server) loginWithMFAGate(w http.ResponseWriter, r *http.Request) {
 	// Step 1: verify the password, behind the login guard. Its hashing cap
 	// runs before the username is examined, so its answer is the same for any
 	// name.
-	accessToken, refreshToken, err := s.authManager.AuthenticateWithRefresh(r.Context(),
-		logging.SecurityClientIP(r, s.trustedProxies), req.Username, req.Password)
-	if err != nil {
+	if err := s.authManager.CheckPassword(r.Context(),
+		logging.SecurityClientIP(r, s.trustedProxies), req.Username, req.Password); err != nil {
 		s.auditLoginRefusal(r, req.Username, err)
 		writeError(w, r, mapAuthError(err))
 		return
 	}
+	username := s.authManager.GetUsername()
 
-	// Step 2: if MFA is enabled, hold the full tokens back and issue
-	// a short-lived mfa_pending JWT instead. The caller must POST
-	// to /api/v1/auth/login/totp (or /webauthn) to finish.
+	// Step 2: with a second factor enrolled, no session yet: a pending token
+	// the caller redeems at /api/v1/auth/login/totp with the code.
 	if s.authManager.TOTPEnabled() {
-		mfaToken, mfaErr := s.authManager.GenerateMFAPendingToken(req.Username)
-		if mfaErr != nil {
-			writeError(w, r, mfaErr)
+		pending, err := s.sessions.BeginSecondFactor(username)
+		if err != nil {
+			writeError(w, r, err)
 			return
 		}
-		logging.AuditMFAAttempt(r.Context(), r, req.Username, logging.MFAFactorTOTP,
+		logging.AuditMFAAttempt(r.Context(), r, username, logging.MFAFactorTOTP,
 			logging.MFAResultSuccess, "password verified, mfa pending")
 		apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, mfaRequiredResponse{
 			MFARequired: true,
-			MFAToken:    mfaToken,
+			MFAToken:    pending.Token,
 			Factor:      string(logging.MFAFactorTOTP),
 		})
 		return
 	}
 
-	// No MFA enrolled — proceed as before (full token pair).
 	s.authManager.ResetLoginFailures()
-	sessionDuration := s.authManager.SessionDuration()
-	auth.SetAccessTokenCookie(w, accessToken, sessionDuration, s.cookieConfig)
-	auth.SetRefreshTokenCookie(w, refreshToken, sessionDuration*refreshMultiplier, s.cookieConfig)
-	if newSessionID := sessionIDFromJWT(accessToken); newSessionID != "" {
-		s.csrfManager.Revoke(newSessionID)
+	if s.openSession(w, r, username) {
+		s.auditor.LoginSuccess(r.Context(), r, username, username)
 	}
-	s.auditor.LoginSuccess(r.Context(), r, req.Username, req.Username)
-	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, AuthLoginResponse{
-		Token:        accessToken,
-		RefreshToken: refreshToken,
-		ExpiresAt:    time.Now().Add(sessionDuration).Unix(),
-	})
 }
 
 // auditLoginRefusal records a refused password login. A locked account is a

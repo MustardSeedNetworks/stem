@@ -238,7 +238,7 @@ type AuthLoginRequest struct {
 	Password string `json:"password" validate:"required"`
 }
 
-// AuthLoginResponse returns the issued JWT tokens.
+// AuthLoginResponse returns a session's access and refresh tokens.
 type AuthLoginResponse struct {
 	Token        string `json:"token"`
 	RefreshToken string `json:"refreshToken,omitempty"`

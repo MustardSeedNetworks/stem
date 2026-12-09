@@ -4,7 +4,6 @@ package auth_test
 
 import (
 	"bytes"
-	"context"
 	"errors"
 	"image/png"
 	"path/filepath"
@@ -129,31 +128,6 @@ func TestManagerTOTP_Disable(t *testing.T) {
 	}
 	if err := mgr.VerifyTOTPCode("123456"); !errors.Is(err, fdntotp.ErrNotEnrolled) {
 		t.Errorf("VerifyTOTPCode after disable = %v, want ErrNotEnrolled", err)
-	}
-}
-
-// TestManagerTOTP_PendingJWT_Roundtrip generates and validates an
-// MFA-pending JWT.
-func TestManagerTOTP_PendingJWT_Roundtrip(t *testing.T) {
-	t.Parallel()
-
-	mgr := mustNewManagerForTOTPTest(t)
-	token, err := mgr.GenerateMFAPendingToken("admin")
-	if err != nil {
-		t.Fatalf("GenerateMFAPendingToken() error: %v", err)
-	}
-	got, err := mgr.ValidateMFAPendingToken(context.Background(), token)
-	if err != nil {
-		t.Fatalf("ValidateMFAPendingToken() error: %v", err)
-	}
-	if got != "admin" {
-		t.Errorf("Expected username 'admin', got %q", got)
-	}
-
-	if _, garbageErr := mgr.ValidateMFAPendingToken(
-		context.Background(), "garbage",
-	); !errors.Is(garbageErr, auth.ErrMFATokenInvalid) {
-		t.Errorf("Expected ErrMFATokenInvalid, got %v", garbageErr)
 	}
 }
 

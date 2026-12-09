@@ -20,10 +20,11 @@ func TestRequireAuthRejectsARefreshToken(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = s.Shutdown() })
 
-	refresh, err := s.authManager.GenerateRefreshToken("tokentypetest")
+	tokens, err := s.sessions.Start("tokentypetest")
 	if err != nil {
-		t.Fatalf("GenerateRefreshToken: %v", err)
+		t.Fatalf("Start: %v", err)
 	}
+	refresh := tokens.Refresh
 
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/interfaces", nil)
 	req.Header.Set("Authorization", "Bearer "+refresh)
@@ -33,13 +34,26 @@ func TestRequireAuthRejectsARefreshToken(t *testing.T) {
 
 	// The credentials that should still work, so the fix is not a blanket
 	// refusal: a browser session and the local CLI.
-	cli, err := s.authManager.GenerateCLIToken()
+	cli, err := s.sessions.IssueLocal("tokentypetest")
 	if err != nil {
-		t.Fatalf("GenerateCLIToken: %v", err)
+		t.Fatalf("IssueLocal: %v", err)
 	}
-	cliReq := httptest.NewRequest(http.MethodGet, "/api/v1/interfaces", nil)
-	cliReq.Header.Set("Authorization", "Bearer "+cli)
-	if authErr := s.requireAuth(cliReq); authErr != nil {
-		t.Errorf("requireAuth rejected the CLI credential: %v", authErr)
+	pending, err := s.sessions.BeginSecondFactor("tokentypetest")
+	if err != nil {
+		t.Fatalf("BeginSecondFactor: %v", err)
+	}
+	for name, token := range map[string]string{"browser": tokens.Access, "cli": cli.Token} {
+		okReq := httptest.NewRequest(http.MethodGet, "/api/v1/interfaces", nil)
+		okReq.Header.Set("Authorization", "Bearer "+token)
+		if authErr := s.requireAuth(okReq); authErr != nil {
+			t.Errorf("requireAuth rejected the %s credential: %v", name, authErr)
+		}
+	}
+
+	// A pending second-factor token proves only the password stage.
+	pendingReq := httptest.NewRequest(http.MethodGet, "/api/v1/interfaces", nil)
+	pendingReq.Header.Set("Authorization", "Bearer "+pending.Token)
+	if authErr := s.requireAuth(pendingReq); authErr == nil {
+		t.Error("requireAuth accepted a pending second-factor token")
 	}
 }

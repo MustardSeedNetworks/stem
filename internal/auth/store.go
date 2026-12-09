@@ -30,13 +30,8 @@ var ErrNoCredentialStore = errors.New("manager has no credential store")
 // store. An account in the store is the administrator, whatever
 // unclaimedUsername says; an empty store is an unclaimed daemon, offered for
 // first-run setup under unclaimedUsername.
-func NewManagerFromStore(
-	jwtSecret string,
-	sessionTimeout time.Duration,
-	store *credstore.Store,
-	unclaimedUsername string,
-) (*Manager, error) {
-	m, err := NewManagerFromHash(jwtSecret, sessionTimeout, unclaimedUsername, "")
+func NewManagerFromStore(store *credstore.Store, unclaimedUsername string) (*Manager, error) {
+	m, err := NewManagerFromHash(unclaimedUsername, "")
 	if err != nil {
 		return nil, err
 	}
@@ -94,7 +89,8 @@ func (m *Manager) apply(acct credstore.Account) {
 // recovery=true, and the TOTP secret and every passkey go in the same write:
 // whoever holds the recovery token has the filesystem, and the second factors
 // were enrolled by someone who may no longer hold them. The store moves the
-// account epoch on, which ends every session issued before (see Claims.Epoch),
+// account epoch on, which ends every session issued before (pkg/session checks
+// it on every request),
 // and a TOTP enrolment staged before the recovery is discarded, so whoever
 // began it cannot finish it afterwards. The failed-login count is cleared.
 func (m *Manager) ReplaceCredential(passwordHash string, recovery bool) error {

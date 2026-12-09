@@ -258,29 +258,8 @@ func (s *Server) handleWebAuthnLoginFinish(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	accessToken, err := s.authManager.IssueAccessToken(username)
-	if err != nil {
-		writeError(w, r, err)
-		return
+	if s.openSession(w, r, username) {
+		logging.AuditWebAuthnLogin(r.Context(), r, username, logging.MFAResultSuccess, "login completed")
+		s.auditor.LoginSuccess(r.Context(), r, username, username)
 	}
-	refreshToken, err := s.authManager.GenerateRefreshToken(username)
-	if err != nil {
-		writeError(w, r, err)
-		return
-	}
-	sessionDuration := s.authManager.SessionDuration()
-	auth.SetAccessTokenCookie(w, accessToken, sessionDuration, s.cookieConfig)
-	auth.SetRefreshTokenCookie(w, refreshToken, sessionDuration*refreshMultiplier, s.cookieConfig)
-	if newSessionID := sessionIDFromJWT(accessToken); newSessionID != "" {
-		s.csrfManager.Revoke(newSessionID)
-	}
-
-	logging.AuditWebAuthnLogin(r.Context(), r, username, logging.MFAResultSuccess, "login completed")
-	s.auditor.LoginSuccess(r.Context(), r, username, username)
-
-	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, AuthLoginResponse{
-		Token:        accessToken,
-		RefreshToken: refreshToken,
-		ExpiresAt:    time.Now().Add(sessionDuration).Unix(),
-	})
 }

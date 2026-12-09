@@ -4,6 +4,7 @@ package api
 
 import (
 	"github.com/MustardSeedNetworks/foundation/pkg/csrf"
+	"github.com/MustardSeedNetworks/foundation/pkg/session"
 
 	"github.com/MustardSeedNetworks/stem/internal/auth"
 	"github.com/MustardSeedNetworks/stem/internal/license"
@@ -84,12 +85,16 @@ func (s *Server) AuthManagerForTest() *auth.Manager {
 	return s.authManager
 }
 
-// SessionIDFromJWTForTest is the test-side wrapper around the package-
-// private sessionIDFromJWT helper used by handleAuthLogin. Exposing it
-// here keeps the implementation private to api/ while still allowing
-// CSRF-rotation tests to compare session IDs.
+// SessionsForTest exposes the server's session manager, so a test can verify
+// a token an endpoint returned.
+func (s *Server) SessionsForTest() *session.Manager {
+	return s.sessions
+}
+
+// SessionIDFromJWTForTest is the CSRF session key for an access token, so
+// CSRF-rotation tests can compare session keys.
 func SessionIDFromJWTForTest(token string) string {
-	return sessionIDFromJWT(token)
+	return csrf.SessionKey(token)
 }
 
 // UseDataplaneAvailabilityForTest swaps the probe behind

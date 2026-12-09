@@ -4,7 +4,6 @@ package api
 
 import (
 	"bytes"
-	"context"
 	"crypto/tls"
 	"errors"
 	"net/http"
@@ -15,8 +14,8 @@ import (
 	"time"
 
 	"github.com/MustardSeedNetworks/foundation/pkg/lockout"
+	"github.com/MustardSeedNetworks/foundation/pkg/session"
 
-	"github.com/MustardSeedNetworks/stem/internal/auth"
 	"github.com/MustardSeedNetworks/stem/internal/netif"
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 )
@@ -66,12 +65,11 @@ func setupClaimsTestServer(t *testing.T) *Server {
 // TestExtractClaims_ValidToken tests extractClaims with a valid token.
 func TestExtractClaims_ValidToken(t *testing.T) {
 	s := setupClaimsTestServer(t)
-	token, _, authErr := s.authManager.AuthenticateWithRefresh(context.Background(), "192.0.2.1", "claimstest",
-		"claimspass123",
-	)
+	tokens, authErr := s.sessions.Start("claimstest")
 	if authErr != nil {
 		t.Fatalf("Failed to get token: %v", authErr)
 	}
+	token := tokens.Access
 
 	req := httptest.NewRequest(http.MethodGet, "/test", nil)
 	req.Header.Set("Authorization", "Bearer "+token)
@@ -80,10 +78,7 @@ func TestExtractClaims_ValidToken(t *testing.T) {
 	if claimsErr != nil {
 		t.Errorf("extractClaims() error = %v", claimsErr)
 	}
-	if claims == nil {
-		t.Error("extractClaims() returned nil claims")
-	}
-	if claims != nil && claims.Username != "claimstest" {
+	if claims.Username != "claimstest" {
 		t.Errorf("Expected username 'claimstest', got '%s'", claims.Username)
 	}
 }
@@ -112,8 +107,8 @@ func TestExtractClaims_InvalidHeaders(t *testing.T) {
 			if claimsErr == nil {
 				t.Errorf("extractClaims() should return error for %s", tt.name)
 			}
-			if claims != nil {
-				t.Errorf("extractClaims() should return nil claims for %s", tt.name)
+			if claims.Username != "" {
+				t.Errorf("extractClaims() should return no claims for %s", tt.name)
 			}
 		})
 	}
@@ -123,12 +118,11 @@ func TestExtractClaims_InvalidHeaders(t *testing.T) {
 // Note: The cookie-first auth no longer handles extra spaces around "Bearer".
 func TestExtractClaims_StandardBearerFormat(t *testing.T) {
 	s := setupClaimsTestServer(t)
-	token, _, authErr := s.authManager.AuthenticateWithRefresh(context.Background(), "192.0.2.1", "claimstest",
-		"claimspass123",
-	)
+	tokens, authErr := s.sessions.Start("claimstest")
 	if authErr != nil {
 		t.Fatalf("Failed to get token: %v", authErr)
 	}
+	token := tokens.Access
 
 	req := httptest.NewRequest(http.MethodGet, "/test", nil)
 	req.Header.Set("Authorization", "Bearer "+token)
@@ -137,8 +131,8 @@ func TestExtractClaims_StandardBearerFormat(t *testing.T) {
 	if claimsErr != nil {
 		t.Errorf("extractClaims() error = %v", claimsErr)
 	}
-	if claims == nil {
-		t.Error("extractClaims() returned nil claims")
+	if claims.Username == "" {
+		t.Error("extractClaims() returned no claims")
 	}
 }
 
@@ -151,28 +145,12 @@ func TestAuditAuthFailure(t *testing.T) {
 	// These tests verify that auditAuthFailure doesn't panic for various error types.
 	// The actual logging is verified by observing that no panic occurs.
 
-	t.Run("token expired error", func(_ *testing.T) {
-		req := httptest.NewRequest(http.MethodGet, "/test", nil)
-		req.RemoteAddr = "192.168.1.1:12345"
-
-		// Should not panic.
-		s.auditAuthFailure(req, auth.ErrTokenExpired)
-	})
-
-	t.Run("token revoked error", func(_ *testing.T) {
-		req := httptest.NewRequest(http.MethodGet, "/test", nil)
-		req.RemoteAddr = "192.168.1.2:12345"
-
-		// Should not panic.
-		s.auditAuthFailure(req, auth.ErrTokenRevoked)
-	})
-
 	t.Run("invalid token error", func(_ *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/test", nil)
 		req.RemoteAddr = "192.168.1.3:12345"
 
 		// Should not panic.
-		s.auditAuthFailure(req, auth.ErrInvalidToken)
+		s.auditAuthFailure(req, session.ErrInvalidToken)
 	})
 
 	t.Run("missing auth token error", func(_ *testing.T) {
@@ -1933,12 +1911,11 @@ func TestHandleAuthCSRFCoverageFull(t *testing.T) {
 
 	t.Run("get csrf token with auth", func(t *testing.T) {
 		// Get a valid auth token first.
-		token, _, authErr := s.authManager.AuthenticateWithRefresh(context.Background(), "192.0.2.1", "csrffulluser",
-			"csrffullpass123",
-		)
+		tokens, authErr := s.sessions.Start("csrffulluser")
 		if authErr != nil {
 			t.Fatalf("Failed to get auth token: %v", authErr)
 		}
+		token := tokens.Access
 
 		req := httptest.NewRequest(http.MethodGet, "/api/v1/auth/csrf", nil)
 		req.Header.Set("Authorization", "Bearer "+token)
@@ -2411,25 +2388,13 @@ func TestHandleAuthRefreshWithCookie(t *testing.T) {
 	s := newTestServer(t)
 
 	// Get a valid refresh token.
-	_, refreshToken, authErr := s.authManager.AuthenticateWithRefresh(
-		context.Background(),
-		"192.0.2.1",
-		"refreshcookieuser",
-		"refreshcookiepass123",
-	)
+	tokens, authErr := s.sessions.Start("refreshcookieuser")
 	if authErr != nil {
 		t.Fatalf("Failed to get tokens: %v", authErr)
 	}
-	if refreshToken == "" {
-		t.Skip("Refresh token not provided")
-	}
 
-	// Create request with refresh token cookie (using correct cookie name from auth package).
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/refresh", nil)
-	req.AddCookie(&http.Cookie{
-		Name:  auth.CookieNameRefresh, // "stem_refresh"
-		Value: refreshToken,
-	})
+	req.AddCookie(&http.Cookie{Name: "stem_refresh", Value: tokens.Refresh})
 	w := httptest.NewRecorder()
 
 	s.handleAuthRefresh(w, req)
@@ -2655,19 +2620,15 @@ func TestHandleAuthCSRFWithValidSession(t *testing.T) {
 	s := newTestServer(t)
 
 	// Get a valid token first.
-	token, _, authErr := s.authManager.AuthenticateWithRefresh(context.Background(), "192.0.2.1", "csrfsessionuser",
-		"csrfsessionpass123",
-	)
+	tokens, authErr := s.sessions.Start("csrfsessionuser")
 	if authErr != nil {
 		t.Fatalf("Failed to get token: %v", authErr)
 	}
+	token := tokens.Access
 
 	// Set the access token cookie to simulate browser session.
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/auth/csrf", nil)
-	req.AddCookie(&http.Cookie{
-		Name:  auth.CookieNameAccess,
-		Value: token,
-	})
+	req.AddCookie(&http.Cookie{Name: "stem_access", Value: token})
 	w := httptest.NewRecorder()
 
 	s.handleAuthCSRF(w, req)

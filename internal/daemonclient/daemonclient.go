@@ -58,6 +58,11 @@ const (
 	pathBuildVersion    = "/__version"
 )
 
+// ErrNotSetUp reports a daemon with no administrator yet. It publishes no CLI
+// credential until setup gives it an identity to speak for.
+var ErrNotSetUp = errors.New("the daemon has no administrator yet: open its web page and enter the setup " +
+	"code, or stop the service and run `stem setup --generate-password`, then retry")
+
 // errUnauthorized marks the daemon refusing the credential, so do can reload
 // the descriptor and retry once. The operator sees the daemon's own message.
 var errUnauthorized = errors.New("unauthorized")
@@ -285,6 +290,9 @@ func (c *Client) Stop(ctx context.Context) error {
 // not "you may not". Exactly one retry: a genuinely revoked credential has to
 // surface as a refusal rather than loop.
 func (c *Client) do(ctx context.Context, method, path string, body, out any) error {
+	if c.token == "" && !c.reloadToken() {
+		return ErrNotSetUp
+	}
 	err := c.attempt(ctx, method, path, body, out)
 	if !errors.Is(err, errUnauthorized) || c.reload == nil {
 		return err
@@ -302,6 +310,21 @@ func (c *Client) do(ctx context.Context, method, path string, body, out any) err
 	c.csrf = "" // the CSRF token is keyed to the old bearer
 
 	return c.attempt(ctx, method, path, body, out)
+}
+
+// reloadToken picks up a credential published since this client was opened,
+// as setup does on a daemon that had none. It reports whether the client now
+// holds one.
+func (c *Client) reloadToken() bool {
+	if c.reload == nil {
+		return false
+	}
+	descriptor, err := c.reload()
+	if err != nil || descriptor.Token == "" {
+		return false
+	}
+	c.token, c.baseURL = descriptor.Token, descriptor.URL
+	return true
 }
 
 func (c *Client) attempt(ctx context.Context, method, path string, body, out any) error {

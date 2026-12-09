@@ -30,7 +30,6 @@ const legacyCredentialFile = "credentials.json"
 // the administrator; an empty store is an unclaimed daemon, offered for setup
 // as auth.FirstRunUsername.
 func newAuthManager(dataDir string, paths auth.Paths, store *credstore.Store) (*auth.Manager, error) {
-	secret := os.Getenv("STEM_JWT_SECRET")
 	_, accountErr := store.Account()
 	switch {
 	case accountErr == nil:
@@ -47,7 +46,7 @@ func newAuthManager(dataDir string, paths auth.Paths, store *credstore.Store) (*
 	default:
 		return nil, fmt.Errorf("credential store: %w", accountErr)
 	}
-	return auth.NewManagerFromStore(secret, defaultAuthSessionTimeout, store, auth.FirstRunUsername)
+	return auth.NewManagerFromStore(store, auth.FirstRunUsername)
 }
 
 // removeLegacyCredential deletes the old credentials.json once the store holds
