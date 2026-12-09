@@ -946,7 +946,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: MustardSeedNetworks/.github/.github/actions/ui-shared-verify@aff464d169cad186ea758a58ff0facadf5c1635f # .github#330, untagged
+      - uses: MustardSeedNetworks/.github/.github/actions/ui-shared-verify@dc3b40c7d252be5a3b02479b9c4629c6fa9774fc # .github#371, untagged
 
   # Reports error handling that tells the operator nothing: empty and opaque
   # catches, String(err), toast-only failures, and Go 5xx written without a log.
