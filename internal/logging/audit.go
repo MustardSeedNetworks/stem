@@ -26,10 +26,6 @@ const (
 	EventLoginFailure SecurityEventType = "login_failure"
 	// EventTokenInvalid indicates an invalid token was presented.
 	EventTokenInvalid SecurityEventType = "token_invalid"
-	// EventTokenExpired indicates an expired token was presented.
-	EventTokenExpired SecurityEventType = "token_expired"
-	// EventTokenRevoked indicates a revoked token was used.
-	EventTokenRevoked SecurityEventType = "token_revoked"
 	// EventTokenRefresh indicates a token was refreshed.
 	EventTokenRefresh SecurityEventType = "token_refresh"
 	// EventLogout indicates a user logout.
@@ -266,7 +262,7 @@ func LogSecurityEvent(ctx context.Context, event *SecurityEvent) {
 	switch event.EventType {
 	case EventLoginSuccess, EventLogout, EventTokenRefresh:
 		logger.InfoContext(ctx, "security_audit", attrs...)
-	case EventLoginFailure, EventTokenInvalid, EventTokenExpired, EventTokenRevoked:
+	case EventLoginFailure, EventTokenInvalid:
 		logger.WarnContext(ctx, "security_audit", attrs...)
 	case EventPermissionDenied, EventRateLimited, EventSuspiciousActivity:
 		logger.WarnContext(ctx, "security_audit", attrs...)
@@ -414,48 +410,6 @@ func AuditTokenInvalid(ctx context.Context, r *http.Request, reason string) {
 		RequestID:         "",
 		Resource:          "",
 		Reason:            reason,
-		SuspiciousType:    "",
-		FailedAttempts:    0,
-		WindowDuration:    "",
-		Result:            "",
-		RejectReason:      "",
-		PreviousAlgorithm: "",
-	})
-}
-
-// AuditTokenExpired logs an expired token event.
-func AuditTokenExpired(ctx context.Context, r *http.Request, userID string) {
-	LogSecurityEvent(ctx, &SecurityEvent{
-		Timestamp:         time.Time{},
-		EventType:         EventTokenExpired,
-		UserID:            userID,
-		Username:          "",
-		IPAddress:         GetClientIP(r),
-		UserAgent:         r.UserAgent(),
-		RequestID:         "",
-		Resource:          "",
-		Reason:            "",
-		SuspiciousType:    "",
-		FailedAttempts:    0,
-		WindowDuration:    "",
-		Result:            "",
-		RejectReason:      "",
-		PreviousAlgorithm: "",
-	})
-}
-
-// AuditTokenRevoked logs a revoked token access attempt.
-func AuditTokenRevoked(ctx context.Context, r *http.Request, userID string) {
-	LogSecurityEvent(ctx, &SecurityEvent{
-		Timestamp:         time.Time{},
-		EventType:         EventTokenRevoked,
-		UserID:            userID,
-		Username:          "",
-		IPAddress:         GetClientIP(r),
-		UserAgent:         r.UserAgent(),
-		RequestID:         "",
-		Resource:          "",
-		Reason:            "",
 		SuspiciousType:    "",
 		FailedAttempts:    0,
 		WindowDuration:    "",

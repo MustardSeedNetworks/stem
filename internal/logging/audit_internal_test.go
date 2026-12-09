@@ -315,42 +315,6 @@ func TestAuditTokenInvalid(t *testing.T) {
 	}
 }
 
-func TestAuditTokenExpired(t *testing.T) {
-	handler := setupTestLogger()
-	defer handler.Reset()
-
-	req := createTestRequest(http.MethodGet, "/api/test/start")
-	ctx := context.Background()
-
-	AuditTokenExpired(ctx, req, "user-expired")
-
-	output := handler.String()
-	if !strings.Contains(output, "token_expired") {
-		t.Error("expected token_expired event type")
-	}
-	if !strings.Contains(output, "user-expired") {
-		t.Error("expected user ID in log")
-	}
-}
-
-func TestAuditTokenRevoked(t *testing.T) {
-	handler := setupTestLogger()
-	defer handler.Reset()
-
-	req := createTestRequest(http.MethodGet, "/api/test/start")
-	ctx := context.Background()
-
-	AuditTokenRevoked(ctx, req, "user-revoked")
-
-	output := handler.String()
-	if !strings.Contains(output, "token_revoked") {
-		t.Error("expected token_revoked event type")
-	}
-	if !strings.Contains(output, "user-revoked") {
-		t.Error("expected user ID in log")
-	}
-}
-
 func TestAuditTokenRefresh(t *testing.T) {
 	handler := setupTestLogger()
 	defer handler.Reset()
@@ -548,8 +512,6 @@ func TestSecurityEventTypes(t *testing.T) {
 		EventLoginSuccess,
 		EventLoginFailure,
 		EventTokenInvalid,
-		EventTokenExpired,
-		EventTokenRevoked,
 		EventTokenRefresh,
 		EventLogout,
 		EventPermissionDenied,
@@ -604,8 +566,6 @@ func TestLogSecurityEvent_LogLevels(t *testing.T) {
 		{EventTokenRefresh, "INFO"},
 		{EventLoginFailure, "WARN"},
 		{EventTokenInvalid, "WARN"},
-		{EventTokenExpired, "WARN"},
-		{EventTokenRevoked, "WARN"},
 		{EventPermissionDenied, "WARN"},
 		{EventRateLimited, "WARN"},
 		{EventSuspiciousActivity, "WARN"},

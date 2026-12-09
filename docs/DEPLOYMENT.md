@@ -691,7 +691,7 @@ Security events include:
 
 - `auth_failure` - Failed login attempts
 - `auth_success` - Successful logins
-- `token_expired` - Token expiration
+- `token_invalid` - A session token that has expired, was signed out or ended by a restart, or was never valid
 - `rate_limited` - Rate limit exceeded
 
 ---
