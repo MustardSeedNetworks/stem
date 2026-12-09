@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.43.3](https://github.com/MustardSeedNetworks/stem/compare/v0.43.2...v0.43.3) (2026-12-09)
+
+
+### Bug Fixes
+
+* **ci:** fail the release unless it builds with the go.mod Go version ([#2284](https://github.com/MustardSeedNetworks/stem/issues/2284)) ([#2285](https://github.com/MustardSeedNetworks/stem/issues/2285)) ([903c136](https://github.com/MustardSeedNetworks/stem/commit/903c136f56632347a9ba58c300e07744f208e174))
+
+
+### Miscellaneous
+
+* **deps:** update dependency @vitejs/plugin-react to v6.3.1 ([#2287](https://github.com/MustardSeedNetworks/stem/issues/2287)) ([eb79528](https://github.com/MustardSeedNetworks/stem/commit/eb795287a34c14e166ed6d9a97b2a5da6414bdbd))
+
 ## [0.43.2](https://github.com/MustardSeedNetworks/stem/compare/v0.43.1...v0.43.2) (2026-12-09)
 
 
