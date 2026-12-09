@@ -304,3 +304,37 @@ func sameAnswer(t *testing.T, w *httptest.ResponseRecorder) string {
 	}
 	return fmt.Sprintf("%d %s retry-after=%q", w.Code, raw, w.Header().Get("Retry-After"))
 }
+
+// The daemon publishes its local CLI credential for a command line that sends
+// it as a bearer. A copy planted in the session cookie is refused like any
+// bad credential, and logged as one.
+func TestLocalCredentialInTheCookieIsRefused(t *testing.T) {
+	SeedAdminForTest(t, "cookieadmin", "cookie-admin-pass-123")
+	s := newTestServer(t)
+	local, err := s.sessions.IssueLocal(s.authManager.GetUsername())
+	if err != nil {
+		t.Fatalf("IssueLocal: %v", err)
+	}
+	records := captureLogs(t)
+
+	reached := false
+	h := s.authMiddleware(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { reached = true }))
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/interfaces", nil)
+	req.AddCookie(&http.Cookie{Name: "stem_access", Value: local.Token})
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, req)
+
+	if reached || w.Code != http.StatusUnauthorized {
+		t.Fatalf("reached=%v status=%d, want a 401", reached, w.Code)
+	}
+	rec := findForbidden(records())
+	if rec == nil || rec["reason"] != "credentials" {
+		t.Fatalf("record = %v, want event=auth.forbidden reason=credentials", rec)
+	}
+
+	bearer := httptest.NewRequest(http.MethodGet, "/api/v1/interfaces", nil)
+	bearer.Header.Set("Authorization", "Bearer "+local.Token)
+	if err = s.requireAuth(bearer); err != nil {
+		t.Fatalf("the same credential as a bearer = %v, want accepted", err)
+	}
+}
