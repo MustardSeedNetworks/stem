@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.43.0](https://github.com/MustardSeedNetworks/stem/compare/v0.42.7...v0.43.0) (2026-12-09)
+
+
+### ⚠ BREAKING CHANGES
+
+* **auth:** STEM_JWT_SECRET is no longer read and its presence stops the daemon from starting; sessions end on restart and last at most 12 hours.
+
+### Features
+
+* **auth:** adopt foundation pkg/session for sessions and CLI login ([#2264](https://github.com/MustardSeedNetworks/stem/issues/2264)) ([1c09c8a](https://github.com/MustardSeedNetworks/stem/commit/1c09c8ac9b8b8cf2e56e5bca5b8f502037c14dc8)), closes [#2257](https://github.com/MustardSeedNetworks/stem/issues/2257)
+
+
+### Miscellaneous
+
+* **deps:** update actions/setup-node action to v7.2.0 ([#2275](https://github.com/MustardSeedNetworks/stem/issues/2275)) ([3bce506](https://github.com/MustardSeedNetworks/stem/commit/3bce506b8e2f1db39b2686fb6af3fa7ac130e8ca))
+
 ## [0.42.7](https://github.com/MustardSeedNetworks/stem/compare/v0.42.6...v0.42.7) (2026-12-09)
 
 
