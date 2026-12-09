@@ -8,11 +8,11 @@ package logging
 import (
 	"context"
 	"net/http"
-	"net/netip"
 	"sync"
 	"time"
 
 	"github.com/MustardSeedNetworks/foundation/pkg/authlog"
+	fndratelimit "github.com/MustardSeedNetworks/foundation/pkg/ratelimit"
 )
 
 // SecurityEventType represents the type of security event being logged.
@@ -153,13 +153,13 @@ type Auditor struct {
 
 	// trustedProxies are the hops whose forwarding headers may name the
 	// client the tracker counts against (#962). Empty means loopback only.
-	trustedProxies []netip.Prefix
+	trustedProxies fndratelimit.TrustedProxies
 }
 
 // NewAuditor returns an Auditor and starts its cleanup goroutine. Callers own
 // the result and must Stop it. trustedProxies is the operator's
 // [TrustedProxiesEnv] list; nil keeps the loopback-only default.
-func NewAuditor(trustedProxies []netip.Prefix) *Auditor {
+func NewAuditor(trustedProxies fndratelimit.TrustedProxies) *Auditor {
 	a := &Auditor{
 		tracker:        &FailedLoginTracker{attempts: make(map[string][]time.Time)},
 		done:           make(chan struct{}),

@@ -50,7 +50,7 @@ func authLimitStatus(s *Server, xff string) int {
 }
 
 func TestNewServerRejectsWildcardTrustedProxy(t *testing.T) {
-	for _, list := range []string{"0.0.0.0/0", "::/0", "10.0.0.0/24,0.0.0.0/0", "10.0.0.0"} {
+	for _, list := range []string{"0.0.0.0/0", "::/0", "10.0.0.0/24,0.0.0.0/0", "10.0.0.0/33"} {
 		trustedProxyEnv(t, list)
 
 		s, err := NewServer(ListenAddr{Port: 8444})
@@ -68,7 +68,7 @@ func TestNewServerRejectsWildcardTrustedProxy(t *testing.T) {
 
 // The list must reach the auth rate limiter, not merely be stored: behind a
 // configured proxy each client gets its own bucket, so one client cannot
-// spend another's burst (#962). AuthBurstLimit is 5, so a sixth request from
+// spend another's burst (#962). AuthRateLimit is 5, so a sixth request from
 // one client is the discriminating case.
 func TestNewServerTrustedProxiesReachTheAuthLimiter(t *testing.T) {
 	trustedProxyEnv(t, "10.0.0.0/24")
@@ -80,7 +80,7 @@ func TestNewServerTrustedProxiesReachTheAuthLimiter(t *testing.T) {
 	t.Cleanup(func() { _ = s.Shutdown() })
 
 	// One client behind the trusted proxy spends its own burst.
-	for i := range ratelimit.AuthBurstLimit {
+	for i := range ratelimit.AuthRateLimit {
 		if code := authLimitStatus(s, "198.51.100.7"); code != http.StatusOK {
 			t.Fatalf("request %d from the first client = %d, want 200", i+1, code)
 		}
@@ -107,11 +107,15 @@ func TestNewServerWithoutTrustedProxiesSharesOneBucket(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = s.Shutdown() })
 
-	if len(s.trustedProxies) != 0 {
-		t.Errorf("trustedProxies = %v, want empty", s.trustedProxies)
+	loopbackOnly, err := logging.ParseTrustedProxies("")
+	if err != nil {
+		t.Fatalf("ParseTrustedProxies() error: %v", err)
+	}
+	if s.trustedProxies.Len() != loopbackOnly.Len() {
+		t.Errorf("trusted %d proxies, want only the %d loopback entries", s.trustedProxies.Len(), loopbackOnly.Len())
 	}
 
-	for i := range ratelimit.AuthBurstLimit {
+	for i := range ratelimit.AuthRateLimit {
 		if code := authLimitStatus(s, "198.51.100.7"); code != http.StatusOK {
 			t.Fatalf("request %d = %d, want 200", i+1, code)
 		}

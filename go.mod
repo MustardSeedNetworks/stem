@@ -3,7 +3,7 @@ module github.com/MustardSeedNetworks/stem
 go 1.27.4
 
 require (
-	github.com/MustardSeedNetworks/foundation v0.38.0
+	github.com/MustardSeedNetworks/foundation v0.39.0
 	github.com/go-playground/validator/v10 v10.30.6
 	github.com/go-webauthn/webauthn v0.18.2
 	github.com/golang-jwt/jwt/v5 v5.4.0
@@ -11,7 +11,6 @@ require (
 	github.com/invopop/jsonschema v0.14.0
 	github.com/pquerna/otp v1.5.0
 	golang.org/x/sys v0.50.0
-	golang.org/x/time v0.16.0
 	gopkg.in/natefinch/lumberjack.v2 v2.2.1
 	gopkg.in/yaml.v3 v3.0.1
 	modernc.org/sqlite v1.64.0

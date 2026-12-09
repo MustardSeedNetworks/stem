@@ -82,7 +82,7 @@ func loginToken(t testing.TB, s *api.Server) string {
 // the Registrar's CSRF layer.
 //
 // Call loginToken(t, s) ONCE per test and reuse the jwt — the auth
-// rate limiter allows only AuthBurstLimit logins per window, so logging
+// rate limiter allows only AuthRateLimit logins per window, so logging
 // in per-request inside a loop would trip 429s.
 func stampAuth(t testing.TB, s *api.Server, req *http.Request, jwt string) {
 	t.Helper()

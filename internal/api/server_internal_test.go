@@ -16,7 +16,6 @@ import (
 
 	"github.com/MustardSeedNetworks/foundation/pkg/lockout"
 
-	"github.com/MustardSeedNetworks/stem/internal/api/ratelimit"
 	"github.com/MustardSeedNetworks/stem/internal/auth"
 	"github.com/MustardSeedNetworks/stem/internal/netif"
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
@@ -2443,27 +2442,6 @@ func TestHandleAuthRefreshWithCookie(t *testing.T) {
 	if !containsStr(body, "token") {
 		t.Error("Expected response to contain 'token'")
 	}
-}
-
-// TestRateLimiterGetLimiter tests GetLimiter functionality.
-func TestRateLimiterGetLimiter(t *testing.T) {
-	limiter := ratelimit.NewRateLimiter(10, 5)
-
-	// Get limiter for same IP twice.
-	l1 := limiter.GetLimiter("192.168.1.1")
-	l2 := limiter.GetLimiter("192.168.1.1")
-
-	if l1 != l2 {
-		t.Error("Expected same limiter for same IP")
-	}
-
-	// Get limiter for different IP.
-	l3 := limiter.GetLimiter("192.168.1.2")
-	if l1 == l3 {
-		t.Error("Expected different limiter for different IP")
-	}
-
-	limiter.Stop()
 }
 
 // TestReflectorStatsResponse tests reflector stats response structure.

@@ -277,7 +277,7 @@ linters:
             - pkg: github.com/spf13/cobra
               desc: "domain must not import the CLI framework — commands live in cmd/stem"
         # ratelimit is a leaf of internal/api (ADR-0003): it depends only on
-        # stdlib, golang.org/x/time/rate, and internal/logging — never on the
+        # stdlib, foundation, and internal/logging — never on the
         # api transport layer itself. This depguard rule enforces that boundary
         # so a future accidental upward import fails CI rather than silently
         # coupling the leaf back into the transport layer.
