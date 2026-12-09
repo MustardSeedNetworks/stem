@@ -200,7 +200,7 @@ the Windows `.zip` are produced only by GoReleaser in
 `macos-pkg` job from the `darwin-arm64` archive with
 `deploy/macos/build-pkg.sh`, which also builds one locally for testing.
 
-Verified versions: **Go 1.27.4**, Node.js 26.13.1 (`.nvmrc`), npm 12.2.2,
+Verified versions: **Go 1.27.5**, Node.js 26.13.1 (`.nvmrc`), npm 12.2.2,
 golangci-lint v2.15.0.
 
 ## REST API (selected)

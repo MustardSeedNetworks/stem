@@ -34,7 +34,7 @@
 | ---------- | --------- | ------- |
 | Linux | Kernel 5.4+ | Required for AF_XDP |
 | macOS | 12+ (Apple Silicon) | Runs as a launchd daemon; no dataplane |
-| Go | 1.27.4 | For building from source |
+| Go | 1.27.5 | For building from source |
 | Node.js | 26.13.1 | For building WebUI |
 
 ### Network Requirements
