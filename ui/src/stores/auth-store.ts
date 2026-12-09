@@ -538,7 +538,17 @@ export async function authFetch(input: RequestInfo, init: RequestInit = {}): Pro
     // Each refresh token works once. When another tab refreshed first, this
     // tab's refresh is refused although the shared cookies now hold a live
     // session, so a refused refresh still gets one retry before signing out.
-    const retry = refreshed ? await send() : await send().catch(() => null);
+    const retry = refreshed
+      ? await send()
+      : await send().catch((error: unknown) => {
+          // The session is gone after all (its CSRF-token fetch was refused);
+          // the sign-out below says so.
+          logWarn('Retry after a refused session refresh did not complete', {
+            component: 'auth-store',
+            additionalData: { error: error instanceof Error ? error.message : 'request failed' },
+          });
+          return null;
+        });
     // Only a retry that is *still* 401 means the session is truly gone; any
     // other status (incl. 5xx/4xx) is the caller's to handle.
     if (retry && retry.status !== 401) {
