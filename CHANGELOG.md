@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.43.1](https://github.com/MustardSeedNetworks/stem/compare/v0.43.0...v0.43.1) (2026-12-09)
+
+
+### Bug Fixes
+
+* **auth:** refuse the local CLI credential from the session cookie ([#2278](https://github.com/MustardSeedNetworks/stem/issues/2278)) ([11bf8fa](https://github.com/MustardSeedNetworks/stem/commit/11bf8fab87d529352b7ead5c501aa8ba9320b822)), closes [#2277](https://github.com/MustardSeedNetworks/stem/issues/2277)
+
+
+### Code Refactoring
+
+* **logging:** redact through foundation pkg/redact ([#2272](https://github.com/MustardSeedNetworks/stem/issues/2272)) ([3dda541](https://github.com/MustardSeedNetworks/stem/commit/3dda5410beb3f52134843c2cc05b7025472cad62)), closes [#2265](https://github.com/MustardSeedNetworks/stem/issues/2265)
+
 ## [0.43.0](https://github.com/MustardSeedNetworks/stem/compare/v0.42.7...v0.43.0) (2026-12-09)
 
 
