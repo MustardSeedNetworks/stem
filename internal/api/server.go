@@ -76,7 +76,6 @@ import (
 	"math"
 	"net"
 	"net/http"
-	"net/netip"
 	"os"
 	"os/signal"
 	"strconv"
@@ -93,6 +92,7 @@ import (
 	"github.com/MustardSeedNetworks/foundation/pkg/instance"
 	"github.com/MustardSeedNetworks/foundation/pkg/passkey"
 	"github.com/MustardSeedNetworks/foundation/pkg/password"
+	fndratelimit "github.com/MustardSeedNetworks/foundation/pkg/ratelimit"
 	"github.com/MustardSeedNetworks/foundation/pkg/recovery"
 	"github.com/MustardSeedNetworks/foundation/pkg/setupcode"
 
@@ -164,7 +164,7 @@ type Server struct {
 	listenConfig      httpserver.Config            // the one HTTPS listener: port fallback, TLS, same-port redirect
 	cookieConfig      auth.CookieConfig            // Cookie configuration for secure auth
 	corsAllowPrivate  bool                         // STEM_CORS_ALLOW_PRIVATE: reflect RFC1918 cross-origins (default off)
-	trustedProxies    []netip.Prefix               // STEM_TRUSTED_PROXIES: hops whose X-Forwarded-For may key security counters (default none)
+	trustedProxies    fndratelimit.TrustedProxies  // STEM_TRUSTED_PROXIES: hops whose X-Forwarded-For may key security counters (default none)
 	csrfManager       *csrf.Manager                // per-session CSRF tokens, enforced per route by the Registrar
 	passkeys          *passkey.Service             // nil when the WebAuthn origin is not a valid relying party
 	passkeyCeremonies *passkey.Store               // pending passkey ceremonies, each bound to its browser
@@ -331,7 +331,7 @@ func newLockedServer(
 	dataDir string,
 	licMgr *license.Manager,
 	defaultIface string,
-	trustedProxies []netip.Prefix,
+	trustedProxies fndratelimit.TrustedProxies,
 ) (*Server, error) {
 	creds, err := openCredentials(dataDir)
 	if err != nil {
@@ -722,17 +722,9 @@ func (s *Server) Shutdown() error {
 		s.instanceLock = nil
 	}
 
-	// Stop rate limiter cleanup goroutines.
-	if s.authLimiter != nil {
-		s.authLimiter.Stop()
-	}
-
 	// Stop the failed-login tracker cleanup goroutine.
 	if s.auditor != nil {
 		s.auditor.Stop()
-	}
-	if s.apiLimiter != nil {
-		s.apiLimiter.Stop()
 	}
 
 	// Stop CSRF manager cleanup goroutine.

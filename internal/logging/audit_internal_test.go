@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/MustardSeedNetworks/foundation/pkg/authlog"
+	fndratelimit "github.com/MustardSeedNetworks/foundation/pkg/ratelimit"
 )
 
 // testLogHandler captures log output for testing.
@@ -193,7 +194,7 @@ func TestLogSecurityEvent_SetsTimestamp(t *testing.T) {
 
 func TestAuditor_LoginSuccess(t *testing.T) {
 	handler := setupTestLogger()
-	auditor := NewAuditor(nil)
+	auditor := NewAuditor(fndratelimit.TrustedProxies{})
 	t.Cleanup(auditor.Stop)
 	defer handler.Reset()
 
@@ -215,7 +216,7 @@ func TestAuditor_LoginSuccess(t *testing.T) {
 }
 
 func TestAuditor_LoginSuccess_ClearsFailedAttempts(t *testing.T) {
-	auditor := NewAuditor(nil)
+	auditor := NewAuditor(fndratelimit.TrustedProxies{})
 	t.Cleanup(auditor.Stop)
 	handler := setupTestLogger()
 	defer handler.Reset()
@@ -244,7 +245,7 @@ func TestAuditor_LoginSuccess_ClearsFailedAttempts(t *testing.T) {
 
 func TestAuditor_LoginFailure(t *testing.T) {
 	handler := setupTestLogger()
-	auditor := NewAuditor(nil)
+	auditor := NewAuditor(fndratelimit.TrustedProxies{})
 	t.Cleanup(auditor.Stop)
 	defer handler.Reset()
 
@@ -270,7 +271,7 @@ func TestAuditor_LoginFailure(t *testing.T) {
 
 func TestAuditor_LoginFailure_TriggersSuspiciousActivity(t *testing.T) {
 	handler := setupTestLogger()
-	auditor := NewAuditor(nil)
+	auditor := NewAuditor(fndratelimit.TrustedProxies{})
 	t.Cleanup(auditor.Stop)
 	defer handler.Reset()
 
@@ -465,7 +466,7 @@ func TestAuditSuspiciousActivity(t *testing.T) {
 }
 
 func TestFailedLoginTracker_RecordAndCount(t *testing.T) {
-	auditor := NewAuditor(nil)
+	auditor := NewAuditor(fndratelimit.TrustedProxies{})
 	t.Cleanup(auditor.Stop)
 	tracker := auditor.Tracker()
 
@@ -489,7 +490,7 @@ func TestFailedLoginTracker_RecordAndCount(t *testing.T) {
 }
 
 func TestFailedLoginTracker_ClearAttempts(t *testing.T) {
-	auditor := NewAuditor(nil)
+	auditor := NewAuditor(fndratelimit.TrustedProxies{})
 	t.Cleanup(auditor.Stop)
 	tracker := auditor.Tracker()
 
@@ -515,7 +516,7 @@ func TestFailedLoginTracker_ClearAttempts(t *testing.T) {
 }
 
 func TestFailedLoginTracker_CleanupOldAttempts(t *testing.T) {
-	auditor := NewAuditor(nil)
+	auditor := NewAuditor(fndratelimit.TrustedProxies{})
 	t.Cleanup(auditor.Stop)
 	tracker := auditor.Tracker()
 
@@ -677,9 +678,9 @@ func TestGetClientIP_RemoteAddr(t *testing.T) {
 // used to be a package global, so every caller shared one. If a global is
 // reintroduced, the second auditor sees the first one's attempts and this fails.
 func TestNewAuditorIsolatesTrackers(t *testing.T) {
-	first := NewAuditor(nil)
+	first := NewAuditor(fndratelimit.TrustedProxies{})
 	t.Cleanup(first.Stop)
-	second := NewAuditor(nil)
+	second := NewAuditor(fndratelimit.TrustedProxies{})
 	t.Cleanup(second.Stop)
 
 	if first.Tracker() == second.Tracker() {
@@ -705,7 +706,7 @@ func TestNewAuditorIsolatesTrackers(t *testing.T) {
 func TestAuditorStopIsIdempotent(t *testing.T) {
 	t.Parallel()
 
-	auditor := NewAuditor(nil)
+	auditor := NewAuditor(fndratelimit.TrustedProxies{})
 
 	auditor.Stop()
 	auditor.Stop()

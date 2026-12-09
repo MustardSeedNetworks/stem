@@ -19,6 +19,7 @@ import (
 	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 	"github.com/MustardSeedNetworks/foundation/pkg/csrf"
 	"github.com/MustardSeedNetworks/foundation/pkg/httpserver/route"
+	fndratelimit "github.com/MustardSeedNetworks/foundation/pkg/ratelimit"
 
 	"github.com/MustardSeedNetworks/stem/internal/api/ratelimit"
 	"github.com/MustardSeedNetworks/stem/internal/auth"
@@ -50,16 +51,16 @@ func (s *Server) newRegistrar() *route.Registrar {
 }
 
 // rateLimited refuses a request over its route's limiter, with retry advice.
-func rateLimited(w http.ResponseWriter, r *http.Request) {
-	writeError(w, r, errTooManyRequests)
+func rateLimited(w http.ResponseWriter, r *http.Request, retryAfter time.Duration) {
+	writeError(w, r, errTooManyRequests.WithRetryAfter(retryAfter))
 }
 
-// errTooManyRequests is a limiter's refusal. Both limiters refill within a
-// minute, so that is the honest advice.
+// errTooManyRequests is a limiter's refusal; the retry advice is the
+// limiter's own, added per refusal.
 var errTooManyRequests = apierr.New(apierr.RateLimited,
 	"Too many requests from this address in the last minute.",
-	"Wait a minute, then retry.",
-).WithRetryAfter(time.Minute)
+	"Wait a moment, then retry.",
+)
 
 // csrfSessionKey keys CSRF tokens by the session the auth layer reads — the
 // access-token cookie first, then a bearer header — which is the key
@@ -76,12 +77,10 @@ func csrfSessionKey(r *http.Request) (string, bool) {
 // It is what cmd/stem-openapi documents.
 func RouteManifest() []route.Policy {
 	s := &Server{
-		authLimiter: ratelimit.NewAuthRateLimiter(nil),
-		apiLimiter:  ratelimit.NewAPIRateLimiter(nil),
+		authLimiter: ratelimit.NewAuthRateLimiter(fndratelimit.TrustedProxies{}),
+		apiLimiter:  ratelimit.NewAPIRateLimiter(fndratelimit.TrustedProxies{}),
 		csrfManager: csrf.NewManager(),
 	}
-	defer s.authLimiter.Stop()
-	defer s.apiLimiter.Stop()
 	defer s.csrfManager.Stop()
 	reg := s.newRegistrar()
 	reg.RegisterAll(s.routes(reg))

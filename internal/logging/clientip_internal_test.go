@@ -6,8 +6,9 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
-	"net/netip"
 	"testing"
+
+	fndratelimit "github.com/MustardSeedNetworks/foundation/pkg/ratelimit"
 )
 
 // loginRequest builds a login request from a given TCP peer, optionally
@@ -21,14 +22,15 @@ func loginRequest(remoteAddr, xff string) *http.Request {
 	return r
 }
 
-func TestSecurityClientIP(t *testing.T) {
+// The walk and header parsing are foundation's (pkg/ratelimit); what is stem's
+// is the default that a same-host reverse proxy is always trusted.
+func TestSecurityClientIPTrustsLoopbackByDefault(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
 		name       string
 		remoteAddr string
 		xff        string
-		xri        string
 		want       string
 	}{
 		{
@@ -38,52 +40,28 @@ func TestSecurityClientIP(t *testing.T) {
 			want:       "203.0.113.9",
 		},
 		{
-			name:       "public peer: X-Real-IP is ignored too",
-			remoteAddr: "203.0.113.9:44321",
-			xri:        "1.2.3.4",
-			want:       "203.0.113.9",
-		},
-		{
-			name:       "loopback peer: a local reverse proxy may convey the client",
+			name:       "IPv4 loopback proxy conveys the client",
 			remoteAddr: "127.0.0.1:8443",
 			xff:        "198.51.100.7",
 			want:       "198.51.100.7",
 		},
 		{
-			// The leftmost entry is whatever the client sent; with no
-			// trusted proxies configured, 10.0.0.2 is the only address a
-			// trusted hop actually observed.
-			name:       "loopback peer: the last untrusted entry of a chain wins",
-			remoteAddr: "127.0.0.1:8443",
-			xff:        "198.51.100.7, 10.0.0.1, 10.0.0.2",
-			want:       "10.0.0.2",
-		},
-		{
-			// The #807 spoof, reachable through a proxy that appends: the
-			// client pre-populates the header and the proxy adds the address
-			// it saw. Reading leftmost would hand the attacker the bucket key.
-			name:       "loopback peer: a client-supplied prefix cannot claim the bucket",
-			remoteAddr: "127.0.0.1:8443",
-			xff:        "1.2.3.4, 198.51.100.7",
-			want:       "198.51.100.7",
-		},
-		{
-			name:       "IPv6 loopback is loopback",
+			name:       "IPv6 loopback proxy conveys the client",
 			remoteAddr: "[::1]:8443",
 			xff:        "198.51.100.7",
 			want:       "198.51.100.7",
 		},
 		{
-			name:       "loopback peer, empty header: falls back to the peer",
+			name:       "loopback proxy: a client-supplied prefix cannot claim the bucket",
 			remoteAddr: "127.0.0.1:8443",
-			xff:        "   ",
-			want:       "127.0.0.1",
+			xff:        "1.2.3.4, 198.51.100.7",
+			want:       "198.51.100.7",
 		},
 		{
-			name:       "unparseable peer fails closed — header is not trusted",
-			remoteAddr: "not-an-address",
-			xff:        "1.2.3.4",
-			want:       "not-an-address",
+			name:       "a non-loopback private peer is not trusted",
+			remoteAddr: "10.0.0.5:8443",
+			xff:        "198.51.100.7",
+			want:       "10.0.0.5",
 		},
 	}
 
@@ -91,10 +69,7 @@ func TestSecurityClientIP(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			r := loginRequest(tt.remoteAddr, tt.xff)
-			if tt.xri != "" {
-				r.Header.Set("X-Real-IP", tt.xri)
-			}
-			if got := SecurityClientIP(r, nil); got != tt.want {
+			if got := SecurityClientIP(r, mustProxies(t, "")); got != tt.want {
 				t.Errorf("SecurityClientIP() = %q, want %q", got, tt.want)
 			}
 		})
@@ -106,7 +81,7 @@ func TestSecurityClientIP(t *testing.T) {
 // threshold could never be reached. This drives the real LoginFailure path,
 // not the tracker directly, because the bug was in the key the caller chose.
 func TestLoginFailureCountsRotatingForwardedHeadersAsOneClient(t *testing.T) {
-	auditor := NewAuditor(nil)
+	auditor := NewAuditor(fndratelimit.TrustedProxies{})
 	t.Cleanup(auditor.Stop)
 
 	ctx := context.Background()
@@ -137,7 +112,7 @@ func TestLoginFailureCountsRotatingForwardedHeadersAsOneClient(t *testing.T) {
 // The mirror of the above: LoginSuccess clears a counter, so a spoofable key
 // there lets an attacker wipe somebody else's failed-attempt record.
 func TestLoginSuccessCannotClearAnotherClientsCounter(t *testing.T) {
-	auditor := NewAuditor(nil)
+	auditor := NewAuditor(fndratelimit.TrustedProxies{})
 	t.Cleanup(auditor.Stop)
 
 	ctx := context.Background()
@@ -160,14 +135,14 @@ func TestLoginSuccessCannotClearAnotherClientsCounter(t *testing.T) {
 	}
 }
 
-// mustPrefixes parses a trusted-proxy list that the test author knows is valid.
-func mustPrefixes(t *testing.T, list string) []netip.Prefix {
+// mustProxies parses a trusted-proxy list that the test author knows is valid.
+func mustProxies(t *testing.T, list string) fndratelimit.TrustedProxies {
 	t.Helper()
-	prefixes, err := ParseTrustedProxies(list)
+	trusted, err := ParseTrustedProxies(list)
 	if err != nil {
 		t.Fatalf("ParseTrustedProxies(%q) = %v", list, err)
 	}
-	return prefixes
+	return trusted
 }
 
 // #962: behind a non-loopback reverse proxy every client arrived as the
@@ -182,12 +157,18 @@ func TestSecurityClientIPTrustedProxies(t *testing.T) {
 		trusted    string
 		remoteAddr string
 		xff        string
-		xri        string
 		want       string
 	}{
 		{
 			name:       "peer inside a trusted CIDR: the header is honoured",
 			trusted:    "10.0.0.0/24",
+			remoteAddr: "10.0.0.5:44321",
+			xff:        "198.51.100.7",
+			want:       "198.51.100.7",
+		},
+		{
+			name:       "a bare address is a single trusted host",
+			trusted:    "10.0.0.5",
 			remoteAddr: "10.0.0.5:44321",
 			xff:        "198.51.100.7",
 			want:       "198.51.100.7",
@@ -200,67 +181,11 @@ func TestSecurityClientIPTrustedProxies(t *testing.T) {
 			want:       "10.0.1.5",
 		},
 		{
-			name:       "empty list behaves exactly as before: loopback only",
-			trusted:    "",
-			remoteAddr: "10.0.0.5:44321",
-			xff:        "198.51.100.7",
-			want:       "10.0.0.5",
-		},
-		{
-			name:       "a chain of trusted hops unwinds to the client",
+			name:       "loopback stays trusted alongside the list",
 			trusted:    "10.0.0.0/24",
-			remoteAddr: "10.0.0.5:44321",
-			xff:        "198.51.100.7, 10.0.0.9, 10.0.0.7",
-			want:       "198.51.100.7",
-		},
-		{
-			name:       "an untrusted hop in the chain is as far back as it goes",
-			trusted:    "10.0.0.0/24",
-			remoteAddr: "10.0.0.5:44321",
-			xff:        "198.51.100.7, 203.0.113.9, 10.0.0.7",
-			want:       "203.0.113.9",
-		},
-		{
-			name:       "a malformed entry stops the walk instead of being read past",
-			trusted:    "10.0.0.0/24",
-			remoteAddr: "10.0.0.5:44321",
-			xff:        "198.51.100.7, not-an-address, 10.0.0.7",
-			want:       "not-an-address",
-		},
-		{
-			name:       "a dual-stack listener reports the peer as IPv4-mapped",
-			trusted:    "10.0.0.0/24",
-			remoteAddr: "[::ffff:10.0.0.5]:44321",
+			remoteAddr: "127.0.0.1:44321",
 			xff:        "198.51.100.7",
 			want:       "198.51.100.7",
-		},
-		{
-			name:       "IPv6 proxy inside a trusted CIDR",
-			trusted:    "2001:db8::/32",
-			remoteAddr: "[2001:db8::5]:44321",
-			xff:        "198.51.100.7",
-			want:       "198.51.100.7",
-		},
-		{
-			name:       "trusted peer, no X-Forwarded-For: X-Real-IP is believed",
-			trusted:    "10.0.0.0/24",
-			remoteAddr: "10.0.0.5:44321",
-			xri:        "198.51.100.7",
-			want:       "198.51.100.7",
-		},
-		{
-			name:       "untrusted peer, no X-Forwarded-For: X-Real-IP is not",
-			trusted:    "10.0.0.0/24",
-			remoteAddr: "203.0.113.9:44321",
-			xri:        "198.51.100.7",
-			want:       "203.0.113.9",
-		},
-		{
-			name:       "trusted peer, every entry a trusted hop: falls back to the peer",
-			trusted:    "10.0.0.0/24",
-			remoteAddr: "10.0.0.5:44321",
-			xff:        "10.0.0.9, 10.0.0.7",
-			want:       "10.0.0.5",
 		},
 	}
 
@@ -268,10 +193,7 @@ func TestSecurityClientIPTrustedProxies(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			r := loginRequest(tt.remoteAddr, tt.xff)
-			if tt.xri != "" {
-				r.Header.Set("X-Real-IP", tt.xri)
-			}
-			if got := SecurityClientIP(r, mustPrefixes(t, tt.trusted)); got != tt.want {
+			if got := SecurityClientIP(r, mustProxies(t, tt.trusted)); got != tt.want {
 				t.Errorf("SecurityClientIP() = %q, want %q", got, tt.want)
 			}
 		})
@@ -291,7 +213,7 @@ func TestParseTrustedProxiesRefusesWildcard(t *testing.T) {
 func TestParseTrustedProxiesRefusesMalformed(t *testing.T) {
 	t.Parallel()
 
-	for _, bad := range []string{"10.0.0.0", "10.0.0.0/33", "not-a-cidr", "10.0.0.0/24,garbage"} {
+	for _, bad := range []string{"10.0.0.0/33", "not-a-cidr", "10.0.0.0/24,garbage"} {
 		if _, err := ParseTrustedProxies(bad); err == nil {
 			t.Errorf("ParseTrustedProxies(%q) accepted a malformed list", bad)
 		}
@@ -302,30 +224,12 @@ func TestParseTrustedProxiesEmptyIsLoopbackOnly(t *testing.T) {
 	t.Parallel()
 
 	for _, empty := range []string{"", "   ", ",  ,"} {
-		got, err := ParseTrustedProxies(empty)
-		if err != nil {
-			t.Errorf("ParseTrustedProxies(%q) = %v, want no error", empty, err)
+		trusted := mustProxies(t, empty)
+		if got := SecurityClientIP(loginRequest("127.0.0.1:1", "198.51.100.7"), trusted); got != "198.51.100.7" {
+			t.Errorf("ParseTrustedProxies(%q): loopback proxy key = %q, want the forwarded client", empty, got)
 		}
-		if len(got) != 0 {
-			t.Errorf("ParseTrustedProxies(%q) = %v, want empty", empty, got)
-		}
-	}
-}
-
-func TestParseTrustedProxiesMasksHostBits(t *testing.T) {
-	t.Parallel()
-
-	got, err := ParseTrustedProxies(" 10.0.0.5/24 , 192.168.7.5/32 ")
-	if err != nil {
-		t.Fatalf("ParseTrustedProxies() = %v", err)
-	}
-	want := []string{"10.0.0.0/24", "192.168.7.5/32"}
-	if len(got) != len(want) {
-		t.Fatalf("parsed %d prefixes, want %d", len(got), len(want))
-	}
-	for i := range want {
-		if got[i].String() != want[i] {
-			t.Errorf("prefix %d = %q, want %q", i, got[i].String(), want[i])
+		if got := SecurityClientIP(loginRequest("10.0.0.5:1", "198.51.100.7"), trusted); got != "10.0.0.5" {
+			t.Errorf("ParseTrustedProxies(%q): other peer key = %q, want the peer", empty, got)
 		}
 	}
 }
@@ -333,7 +237,7 @@ func TestParseTrustedProxiesMasksHostBits(t *testing.T) {
 // The tracker is the second consumer of the trust list (#962): behind a
 // configured proxy, two clients must not share one failed-login counter.
 func TestLoginFailureSeparatesClientsBehindATrustedProxy(t *testing.T) {
-	auditor := NewAuditor(mustPrefixes(t, "10.0.0.0/24"))
+	auditor := NewAuditor(mustProxies(t, "10.0.0.0/24"))
 	t.Cleanup(auditor.Stop)
 
 	ctx := context.Background()
@@ -359,7 +263,7 @@ func TestLoginFailureSeparatesClientsBehindATrustedProxy(t *testing.T) {
 // shared bucket. The setting is additive and cannot loosen a deployment that
 // does not use it.
 func TestLoginFailureSharesOneBucketWithoutTheTrustList(t *testing.T) {
-	auditor := NewAuditor(nil)
+	auditor := NewAuditor(fndratelimit.TrustedProxies{})
 	t.Cleanup(auditor.Stop)
 
 	ctx := context.Background()
