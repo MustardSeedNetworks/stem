@@ -75,7 +75,7 @@ lint-linux-image-check:
 	   exit 1;; \
 	esac
 
-LINT_LINUX_TAG ?= 1.2.0
+LINT_LINUX_TAG ?= 1.2.1
 LINT_LINUX_CONTEXT ?= ../.github/tools/lint-linux
 
 # A host running the default `./...` lint never type-checks a windows-tagged
