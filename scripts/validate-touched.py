@@ -121,10 +121,26 @@ class Gate:
         return [test, run] if self_test.exists() else [run]
 
 
+@dataclass(frozen=True)
+class SharedGate:
+    """A check from the fleet's shared copy in MustardSeedNetworks/.github,
+    run through scripts/shared-check.sh. Its own files here are the shim, the
+    ci.yml line that pins it, and this repo's policy file for it
+    (`scripts/<name>-*`)."""
+
+    name: str
+    inputs: tuple[str, ...]
+
+    def selected(self, touched: list[str], affected: set[str]) -> bool:
+        own = ("scripts/shared-check.sh", ".github/workflows/ci.yml", f"scripts/{self.name}-*")
+        return any(matches_any(f, self.inputs + own) for f in touched)
+
+    def commands(self) -> list[list[str]]:
+        return [["./scripts/shared-check.sh", self.name]]
+
+
 GATES = (
     Gate("scripts/check-aria-label-i18n.sh", ("ui/src/*",)),
-    Gate("scripts/check-banned-vocabulary.py", ("*",)),
-    Gate("scripts/check-component-variants.py", ("ui/src/*",)),
     Gate("scripts/check-file-size.sh", ("*.go", "ui/src/*")),
     Gate("scripts/check-filename-policy.sh", ("*.go",)),
     Gate(
@@ -149,7 +165,6 @@ GATES = (
         "scripts/check-output-escaping.sh",
         ("internal/api/*", "internal/help/*", "ui/src/*"),
     ),
-    Gate("scripts/check-package-reachability.sh", ("*.go", "go.mod")),
     Gate(
         "scripts/check-release-workflow-contract.sh",
         (".github/workflows/release.yml", ".github/actions/*"),
@@ -166,7 +181,6 @@ GATES = (
         ("deploy/nfpm/*", "deploy/systemd/*"),
     ),
     Gate("scripts/check-token-discipline.sh", ("ui/src/*",)),
-    Gate("scripts/check-tsconfig-flags.py", ("ui/tsconfig*.json",)),
     Gate(
         "scripts/check-types-drift.sh",
         (
@@ -178,10 +192,16 @@ GATES = (
     ),
 )
 
+# stale-tests is not here: it is a precondition the make target runs first.
+SHARED_GATES = (
+    SharedGate("banned-vocabulary", ("*",)),
+    SharedGate("component-variants", ("ui/src/*",)),
+    SharedGate("package-reachability", ("*.go", "go.mod")),
+    SharedGate("tsconfig-flags", ("ui/tsconfig*.json",)),
+)
+
 # Gates with no file inputs to select on, and why each is not in GATES.
 NOT_INPUT_DRIVEN = {
-    # A precondition: the make target runs it before anything else.
-    "scripts/check-stale-tests.sh",
     # `make c-test` runs it, and the C step runs `make c-test`.
     "scripts/check-c-test-harness.sh",
     # Reads ui/coverage/coverage-summary.json, which only a whole-suite
@@ -414,7 +434,7 @@ def plan_gates(
     touched: list[str], scope: GoScope, pkgs: dict[str, GoPackage], plan: Plan
 ) -> None:
     affected = {pkgs[p].rel_dir for p in scope.affected}
-    for gate in GATES:
+    for gate in (*GATES, *SHARED_GATES):
         if gate.selected(touched, affected):
             for cmd in gate.commands():
                 plan.steps.append(Step(f"gate {gate.name}", cmd))

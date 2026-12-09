@@ -30,7 +30,6 @@ scripts/i18n/validate.sh | developer i18n tooling
 .gitignore | developer-tool path rules
 .markdownlint-cli2.jsonc | developer-tool path rules
 scripts/i18n/banned-vocab.txt | policy term source
-scripts/test-check-banned-vocabulary.py | checker fixture self-tests
 **/*_test.go | developer test fixtures and protocol terminology
 ui/**/*.test.ts | developer test fixtures
 ui/**/*.test.tsx | developer test fixtures

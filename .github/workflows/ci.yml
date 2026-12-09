@@ -246,21 +246,16 @@ jobs:
         ./scripts/check-route-policy.sh
         python3 scripts/test-check-module-feature-parity.py
         python3 scripts/check-module-feature-parity.py
-        python3 scripts/test-check-component-variants.py
-        python3 scripts/check-component-variants.py
         ./scripts/check-request-fields.sh
         ./scripts/check-json-casing.sh
         ./scripts/check-filename-policy.sh
         # A start limit in [Service] is silently ignored by systemd (#1249).
         ./scripts/check-service-restart-policy.sh
-        python3 scripts/check-tsconfig-flags.py
         ./scripts/test-check-file-size.sh
         ./scripts/check-file-size.sh
         # getByText cannot see an aria-label, so English there is invisible to the i18n suites (#1252).
         ./scripts/test-check-aria-label-i18n.sh
         ./scripts/check-aria-label-i18n.sh
-        python3 scripts/test-check-banned-vocabulary.py
-        python3 scripts/check-banned-vocabulary.py
       test-command: CGO_ENABLED=0 go test -v -coverprofile=coverage.out ./...
       coverage-command: |
         COVERAGE=$(go tool cover -func=coverage.out | grep total | awk '{print $3}' | sed 's/%//')
@@ -935,7 +930,7 @@ jobs:
   # reads the pinned commit instead of .github@main (a canonical change there
   # reaches this repo only when this pin moves).
   ci-conformance:
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-conformance.yml@aff464d169cad186ea758a58ff0facadf5c1635f # .github#330, untagged
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-conformance.yml@dc3b40c7d252be5a3b02479b9c4629c6fa9774fc # .github#371, untagged
     permissions:
       contents: read
       id-token: write
@@ -951,7 +946,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: MustardSeedNetworks/.github/.github/actions/ui-shared-verify@aff464d169cad186ea758a58ff0facadf5c1635f # .github#330, untagged
+      - uses: MustardSeedNetworks/.github/.github/actions/ui-shared-verify@dc3b40c7d252be5a3b02479b9c4629c6fa9774fc # .github#371, untagged
 
   # Reports error handling that tells the operator nothing: empty and opaque
   # catches, String(err), toast-only failures, and Go 5xx written without a log.
@@ -997,6 +992,16 @@ jobs:
             exit 1
           fi
           echo "No sensitive files found"
+
+      # The fleet's shared gates, one copy in .github (G-21): the vocabulary
+      # policy, variants on `@layer components` classes (Tailwind compiles
+      # `sm:` on one to nothing, .github#80) and the TypeScript strictness
+      # contract. scripts/shared-check.sh reads this pin to run the same copy
+      # locally.
+      - name: Shared repo checks
+        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@dc3b40c7d252be5a3b02479b9c4629c6fa9774fc # .github#371, untagged
+        with:
+          checks: banned-vocabulary component-variants tsconfig-flags
 
       - name: Check for unsafe logging patterns
         run: |
