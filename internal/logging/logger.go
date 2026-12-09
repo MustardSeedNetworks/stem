@@ -34,6 +34,7 @@ import (
 
 	"github.com/MustardSeedNetworks/foundation/pkg/httpserver/route"
 	"github.com/MustardSeedNetworks/foundation/pkg/logsetup"
+	"github.com/MustardSeedNetworks/foundation/pkg/redact"
 )
 
 // Config contains logging configuration options.
@@ -136,6 +137,17 @@ func jsonReplaceAttr(isJSON bool) func([]string, slog.Attr) slog.Attr {
 	}
 }
 
+// newRedactor is the shared redactor plus the names stem's own copy redacted
+// beyond the shared vocabulary, so the move to foundation redacts no less:
+// "auth" anywhere in a name, client_id, and any field whose name contains
+// "key" inside a logged map or struct.
+func newRedactor() *redact.Redactor {
+	return redact.New(redact.Options{
+		Names:         []string{"auth", "client_id"},
+		ValueKeyNames: []string{"key"},
+	})
+}
+
 func configureDefaultLogger(cfg *Config, output io.Writer) error {
 	level, err := logsetup.ParseLevel(cfg.Level)
 	if err != nil {
@@ -150,7 +162,7 @@ func configureDefaultLogger(cfg *Config, output io.Writer) error {
 		AddSource:   cfg.AddSource,
 		ReplaceAttr: jsonReplaceAttr(format == logsetup.JSON),
 	}
-	logger := slog.New(logsetup.NewHandler(output, format, opts))
+	logger := slog.New(newRedactor().NewHandler(logsetup.Encoder(output, format, opts)))
 	if cfg.Component != "" {
 		logger = logger.With(FieldComponent, cfg.Component)
 	}

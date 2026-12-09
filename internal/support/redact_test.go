@@ -72,6 +72,15 @@ func TestScrubText(t *testing.T) {
 			"",
 		},
 		{"URL userinfo", "fetching https://deploy:pa55w0rd@mirror.example/stem", nil, "pa55w0rd", "mirror.example"},
+		{"hash assignment", "stored hash=abc123def ok", nil, "abc123def", "ok"},
+		{"JSON hash", `{"password_hash": "h-1234"}`, nil, "h-1234", ""},
+		{"JSON salt", `{"salt":"s-5678","user":"u"}`, nil, "s-5678", `"user":"u"`},
+		{"receiver url", "receiver_url=https://rx.example/abc sent", nil, "rx.example/abc", "sent"},
+		{"JSON key", `{"signing_key":"k-1","name":"n"}`, nil, "k-1", `"name":"n"`},
+		{"license name", "license: LIC-77 ok", nil, "LIC-77", "ok"},
+		{"pass name", `{"smtp_pass":"p-9"}`, nil, "p-9", ""},
+		{"oauth", "callback oauth=o-11 ok", nil, "o-11", "ok"},
+		{"client id", "client_id=c-12 ok", nil, "c-12", "ok"},
 		{"plain text is untouched", "listening on https://0.0.0.0:8444", nil, "", "listening on https://0.0.0.0:8444"},
 	}
 	for _, tc := range tests {

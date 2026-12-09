@@ -964,3 +964,23 @@ func TestInitRejectsUnknownLevelAndFormat(t *testing.T) {
 		}
 	}
 }
+
+// TestRedactsWhatStemsOwnCopyDid: the cases stem's own logger redactor
+// removed before the move to foundation pkg/redact.
+func TestRedactsWhatStemsOwnCopyDid(t *testing.T) {
+	Reset()
+	defer Reset()
+
+	const removed = "removed-value"
+	var buf bytes.Buffer
+	if err := InitWithWriter(&Config{Level: LevelInfo, Format: FormatJSON}, &buf); err != nil {
+		t.Fatal(err)
+	}
+	Info("callback oauth=" + removed)
+	Info("client_id=" + removed)
+	Info("x", "author", removed, "session_id", removed, "cookie", removed)
+	Info("x", "fields", map[string]any{"key_id": removed, "oauth_provider": removed})
+	if strings.Contains(buf.String(), removed) {
+		t.Errorf("logged %s", buf.String())
+	}
+}
