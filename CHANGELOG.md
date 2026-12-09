@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.43.2](https://github.com/MustardSeedNetworks/stem/compare/v0.43.1...v0.43.2) (2026-12-09)
+
+
+### Bug Fixes
+
+* **deps:** move to Go 1.27.5 for stdlib CVE-2026-97047 / CVE-2026-97044 ([#2280](https://github.com/MustardSeedNetworks/stem/issues/2280)) ([#2281](https://github.com/MustardSeedNetworks/stem/issues/2281)) ([52f0036](https://github.com/MustardSeedNetworks/stem/commit/52f00366513c3c5044b7feb759dfb8e5b6c4a068))
+* **deps:** update dependency lucide-react to v1.86.0 ([#2282](https://github.com/MustardSeedNetworks/stem/issues/2282)) ([0812abf](https://github.com/MustardSeedNetworks/stem/commit/0812abf0ca516f8d3c895d373438e6a27bfddd99))
+
 ## [0.43.1](https://github.com/MustardSeedNetworks/stem/compare/v0.43.0...v0.43.1) (2026-12-09)
 
 
