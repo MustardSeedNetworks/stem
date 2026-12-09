@@ -94,6 +94,14 @@ assert_rejected "snapshot-predicate-drift" \
   "      - name: Run goreleaser (snapshot/dry-run)
         if: \${{ inputs.dry_run }}"
 
+# The release no longer asserts the Go version it builds with.
+assert_rejected "toolchain-assertion-removed" \
+  "        run: scripts/assert-release-go.sh dist" \
+  "        run: true"
+assert_rejected "toolchain-gate-renamed" \
+  "      - name: Assert release toolchain matches go.mod" \
+  "      - name: Toolchain"
+
 # The dispatch refusal disappears.
 assert_rejected "dispatch-refusal-removed" \
   "        if: \${{ github.event_name == 'workflow_dispatch' && !inputs.dry_run }}" \

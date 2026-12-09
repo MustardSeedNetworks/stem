@@ -291,6 +291,10 @@ jobs:
           fi
           echo "workspace clean"
 
+      - name: Assert release toolchain matches go.mod
+        shell: bash
+        run: scripts/assert-release-go.sh
+
       - name: Run goreleaser (snapshot/dry-run)
         if: ${{ github.event_name != 'push' || inputs.dry_run }}
         env:
@@ -312,6 +316,10 @@ jobs:
         # tracked, so that cannot dirty the tree. No other source is known --
         # which is why the step above asserts it rather than assuming it.
         run: goreleaser release --clean
+
+      - name: Assert release binaries were built with the go.mod toolchain
+        shell: bash
+        run: scripts/assert-release-go.sh dist
 
       - name: Capture artifact hashes for SLSA provenance
         if: ${{ github.event_name == 'push' && !inputs.dry_run }}
