@@ -1,4 +1,5 @@
-import { expect, type Locator, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
+import { test } from './fixtures';
 import { loginViaUI } from './helpers/auth';
 import { rail } from './helpers/rail';
 import { openSettingsTab } from './helpers/settings';

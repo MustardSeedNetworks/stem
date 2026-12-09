@@ -1,0 +1,71 @@
+import { resolve } from 'node:path';
+import { type BrowserContext, test as base } from '@playwright/test';
+
+import { AUTH_STORAGE_STATE } from './helpers/auth';
+import { signInAndPersist } from './helpers/sign-in';
+
+/**
+ * Each worker signs in once and carries its own session from test to test.
+ *
+ * Refresh tokens rotate: each works once, and presenting a rotated one ends the
+ * whole session. When every context started from the one global-setup login,
+ * the first test to refresh (an access token lives 15 minutes) rotated the
+ * shared refresh token, and the next context to refresh presented the old one
+ * and signed the suite out. A worker runs one test at a time, so its session is
+ * refreshed by one context at a time, and the state each test leaves behind,
+ * rotated tokens included, is what the next test in that worker starts from.
+ *
+ * Specs that override storageState (an unauthenticated context) are left alone.
+ */
+const SIGNED_IN = resolve(AUTH_STORAGE_STATE);
+
+function isSuiteSession(storageState: unknown): boolean {
+  return typeof storageState === 'string' && resolve(storageState) === SIGNED_IN;
+}
+
+async function hasSession(context: BrowserContext): Promise<boolean> {
+  const cookies = await context.cookies();
+  return cookies.some((c) => c.name === 'stem_refresh' && c.value !== '');
+}
+
+export const test = base.extend<object, { workerSession: string }>({
+  workerSession: [
+    async ({ browser }, use, workerInfo) => {
+      const path = resolve(`playwright/.auth/worker-${workerInfo.parallelIndex}.json`);
+      const { baseURL, ignoreHTTPSErrors } = workerInfo.project.use;
+      const context = await browser.newContext({ baseURL, ignoreHTTPSErrors });
+      try {
+        await signInAndPersist(context, path);
+      } finally {
+        await context.close();
+      }
+      await use(path);
+    },
+    { scope: 'worker' },
+  ],
+
+  storageState: async ({ storageState, workerSession }, use) => {
+    await use(isSuiteSession(storageState) ? workerSession : storageState);
+  },
+
+  context: async (
+    { context, storageState, workerSession, browser, baseURL, ignoreHTTPSErrors },
+    use,
+  ) => {
+    await use(context);
+    if (storageState !== workerSession) {
+      return;
+    }
+    // Carry the session forward, or sign in again when the test ended it.
+    if (await hasSession(context)) {
+      await context.storageState({ path: workerSession });
+      return;
+    }
+    const fresh = await browser.newContext({ baseURL, ignoreHTTPSErrors });
+    try {
+      await signInAndPersist(fresh, workerSession);
+    } finally {
+      await fresh.close();
+    }
+  },
+});

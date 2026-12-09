@@ -342,17 +342,6 @@ describe('authFetch', () => {
     expect(useAuthStore.getState().isAuthenticated).toBe(false);
   });
 
-  it('a refresh refused because another tab rotated the token first still retries and stays signed in', async () => {
-    useAuthStore.setState({ isAuthenticated: true });
-    vi.spyOn(globalThis, 'fetch')
-      .mockResolvedValueOnce(new Response(null, { status: 401 })) // initial, stale access cookie
-      .mockResolvedValueOnce(new Response(null, { status: 401 })) // refresh token already rotated
-      .mockResolvedValueOnce(jsonResponse({ ok: true })); // retry with the other tab's cookies
-    const res = await authFetch('/api/v1/stats');
-    expect(res.status).toBe(200);
-    expect(useAuthStore.getState().isAuthenticated).toBe(true);
-  });
-
   it('a failed refresh leaves the sign-in message in the active locale', async () => {
     await i18n.changeLanguage('es');
     useAuthStore.setState({ isAuthenticated: true });

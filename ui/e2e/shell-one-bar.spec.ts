@@ -14,7 +14,8 @@
  * `#main-content`, so scoping the count there reads exactly the rule.
  */
 
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { test } from './fixtures';
 import { skipSetupWizard } from './helpers/auth';
 import { useRole } from './helpers/role';
 
