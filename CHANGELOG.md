@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.42.5](https://github.com/MustardSeedNetworks/stem/compare/v0.42.4...v0.42.5) (2026-12-09)
+
+
+### Miscellaneous
+
+* **deps:** adopt foundation v0.38.0 and apierr.WriteJSON ([#2266](https://github.com/MustardSeedNetworks/stem/issues/2266)) ([7d0dc04](https://github.com/MustardSeedNetworks/stem/commit/7d0dc0461585b2f500e4cf1b1bd50307b52f4fc3)), closes [#2263](https://github.com/MustardSeedNetworks/stem/issues/2263)
+* **deps:** update dependency @chromatic-com/storybook to v5.6.1 ([#2258](https://github.com/MustardSeedNetworks/stem/issues/2258)) ([823292d](https://github.com/MustardSeedNetworks/stem/commit/823292da390ee2da75b78733c20a0ee9ff7ef594))
+* **deps:** update storybook monorepo to v10.6.10 ([#2260](https://github.com/MustardSeedNetworks/stem/issues/2260)) ([46f2c20](https://github.com/MustardSeedNetworks/stem/commit/46f2c20f4d95c465f2d1486bec0b5f5be7c02691))
+
 ## [0.42.4](https://github.com/MustardSeedNetworks/stem/compare/v0.42.3...v0.42.4) (2026-12-08)
 
 
