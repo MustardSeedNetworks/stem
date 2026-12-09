@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.42.7](https://github.com/MustardSeedNetworks/stem/compare/v0.42.6...v0.42.7) (2026-12-09)
+
+
+### Code Refactoring
+
+* **api:** rate limiting and client address from foundation ([#2271](https://github.com/MustardSeedNetworks/stem/issues/2271)) ([92f222f](https://github.com/MustardSeedNetworks/stem/commit/92f222fa7537db1422feb095bfdfaa8cffb86c2f))
+
 ## [0.42.6](https://github.com/MustardSeedNetworks/stem/compare/v0.42.5...v0.42.6) (2026-12-09)
 
 
