@@ -478,14 +478,14 @@ func (s *Server) requireAuth(r *http.Request) error {
 
 // extractClaims verifies the request's session: the access-token cookie
 // first, then a bearer header (the local CLI credential, or an API client
-// holding an access token).
+// holding an access token). The local CLI credential is a bearer only; a copy
+// in the cookie is refused.
 func (s *Server) extractClaims(r *http.Request) (session.Claims, error) {
-	token, ok := s.sessions.AccessToken(r)
-	if !ok {
+	claims, err := s.sessions.AuthenticateRequest(r)
+	switch {
+	case errors.Is(err, session.ErrNoToken):
 		return session.Claims{}, errMissingAuthToken
-	}
-	claims, err := s.sessions.Authenticate(token)
-	if err != nil {
+	case err != nil:
 		return session.Claims{}, fmt.Errorf("validate token: %w", err)
 	}
 	return claims, nil
