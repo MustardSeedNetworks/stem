@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.43.5](https://github.com/MustardSeedNetworks/stem/compare/v0.43.4...v0.43.5) (2026-12-11)
+
+
+### Miscellaneous
+
+* **deps:** update dependency @babel/core to v8.1.5 ([#2291](https://github.com/MustardSeedNetworks/stem/issues/2291)) ([4452f8f](https://github.com/MustardSeedNetworks/stem/commit/4452f8f9c274d5106dc22916ab19fe3806b13d5e))
+* **deps:** update module golang.org/x/net to v0.64.0 [security] ([#2296](https://github.com/MustardSeedNetworks/stem/issues/2296)) ([a63d009](https://github.com/MustardSeedNetworks/stem/commit/a63d0097cc92189b3be52c0eef0500ce2416816f))
+
 ## [0.43.4](https://github.com/MustardSeedNetworks/stem/compare/v0.43.3...v0.43.4) (2026-12-09)
 
 
