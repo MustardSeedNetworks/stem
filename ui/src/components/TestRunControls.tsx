@@ -72,15 +72,15 @@ export function TestRunControls({ groups }: TestRunControlsProps): ReactElement 
 
   const tests = testsInGroups(groups, selectedTests);
   // What keeps Run disabled once a test is ticked, so a disabled Run says why.
-  let missing: 'noInterface' | 'noPeer' | 'badPort' | null = null;
+  let blockedReason: string | null = null;
   if (!selectedInterface) {
-    missing = 'noInterface';
+    blockedReason = t('runControls.noInterface');
   } else if (!peer.trim()) {
-    missing = 'noPeer';
+    blockedReason = t('runControls.noPeer');
   } else if (peerPort < 1 || peerPort > 65535) {
-    missing = 'badPort';
+    blockedReason = t('runControls.badPort');
   }
-  const startBlocked = tests.length === 0 || missing !== null || isStartingTest;
+  const startBlocked = tests.length === 0 || blockedReason !== null || isStartingTest;
 
   return (
     <div className="stack-sm mb-content" data-testid="test-run-controls">
@@ -164,9 +164,9 @@ export function TestRunControls({ groups }: TestRunControlsProps): ReactElement 
           </p>
         ) : null}
 
-        {!isRunning && tests.length > 0 && missing !== null ? (
+        {!isRunning && tests.length > 0 && blockedReason !== null ? (
           <p className="text-sm text-text-muted" data-testid="run-blocked-reason">
-            {t(`runControls.${missing}`)}
+            {blockedReason}
           </p>
         ) : null}
 
