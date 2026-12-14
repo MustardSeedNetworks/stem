@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.43.6](https://github.com/MustardSeedNetworks/stem/compare/v0.43.5...v0.43.6) (2026-12-14)
+
+
+### Bug Fixes
+
+* **reflector:** recover from link down and interface re-create ([#2298](https://github.com/MustardSeedNetworks/stem/issues/2298)) ([249197e](https://github.com/MustardSeedNetworks/stem/commit/249197e74640028c234f24fe084cae7e5dca37be)), closes [#2297](https://github.com/MustardSeedNetworks/stem/issues/2297)
+
+
+### Tests
+
+* **e2e:** click every control on every page; a disabled Run says why ([#2301](https://github.com/MustardSeedNetworks/stem/issues/2301)) ([e8c8c51](https://github.com/MustardSeedNetworks/stem/commit/e8c8c51f9eff2679edae78588cd9507afec681e7))
+
 ## [0.43.5](https://github.com/MustardSeedNetworks/stem/compare/v0.43.4...v0.43.5) (2026-12-11)
 
 
