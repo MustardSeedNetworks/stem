@@ -356,6 +356,7 @@ export function SidebarLayout({
 
       <main
         id="main-content"
+        data-testid="page-content"
         className={`transition-all duration-300 ease-in-out pt-16 lg:pt-0 ${
           collapsed ? 'lg:pl-16' : 'lg:pl-56'
         }`}

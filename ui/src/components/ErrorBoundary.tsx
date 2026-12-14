@@ -181,7 +181,11 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
       return (
         <Translation ns="common">
           {(t: TFunction<'common'>): ReactElement => (
-            <div role="alert" className="min-h-screen flex-center bg-surface-base pad">
+            <div
+              role="alert"
+              data-testid="error-boundary-fallback"
+              className="min-h-screen flex-center bg-surface-base pad"
+            >
               <div
                 className={cn(
                   'max-w-md w-full',

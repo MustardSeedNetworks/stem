@@ -1,6 +1,7 @@
 import { expect } from '@playwright/test';
 import { test } from './fixtures';
 import { skipSetupWizard } from './helpers/auth';
+import { freezeStatusRunning } from './helpers/daemon';
 import { useRole } from './helpers/role';
 
 /**
@@ -32,17 +33,6 @@ import { useRole } from './helpers/role';
  * The transition itself is also pinned by unit tests over `resolveStopOutcome`
  * and `StopOutcomeMessage`.
  */
-
-const STATS_ENDPOINT = '**/api/v1/stats';
-
-/** Report a run in flight, leaving every other field the daemon's own. */
-async function freezeStatusRunning(page: import('@playwright/test').Page): Promise<void> {
-  await page.route(STATS_ENDPOINT, async (route) => {
-    const response = await route.fetch();
-    const body = (await response.json()) as Record<string, unknown>;
-    await route.fulfill({ response, json: { ...body, testStatus: 'running' } });
-  });
-}
 
 test.describe('stop outcome', () => {
   test.beforeEach(async ({ page }) => {
