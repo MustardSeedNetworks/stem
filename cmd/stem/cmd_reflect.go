@@ -74,6 +74,9 @@ func printReflectorProgress(stats api.ReflectorStats) {
 		stats.PacketsReceived, stats.PacketsReflected,
 		stats.BytesReceived, stats.BytesReflected,
 	)
+	if stats.InterfaceReopens > 0 {
+		_, _ = fmt.Fprintf(os.Stdout, " | interface re-created, reopened %d times", stats.InterfaceReopens)
+	}
 }
 
 func printReflectorTotals(stats api.ReflectorStats) {
@@ -82,6 +85,9 @@ func printReflectorTotals(stats api.ReflectorStats) {
 	_, _ = fmt.Fprintf(os.Stdout, "  Packets Reflected: %d\n", stats.PacketsReflected)
 	_, _ = fmt.Fprintf(os.Stdout, "  Bytes Received:    %d\n", stats.BytesReceived)
 	_, _ = fmt.Fprintf(os.Stdout, "  Bytes Reflected:   %d\n", stats.BytesReflected)
+	if stats.InterfaceReopens > 0 {
+		_, _ = fmt.Fprintf(os.Stdout, "  Interface re-created; reflector reopened %d times\n", stats.InterfaceReopens)
+	}
 }
 
 func reflectCmd(args []string) error {

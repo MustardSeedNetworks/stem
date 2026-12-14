@@ -305,13 +305,16 @@ func (c ReflectorConfig) shouldAutostart() bool {
 
 // ReflectorStats holds reflector-specific statistics.
 type ReflectorStats struct {
-	Running          bool    `json:"running"`
-	PacketsReceived  uint64  `json:"packetsReceived"`
-	PacketsReflected uint64  `json:"packetsReflected"`
-	BytesReceived    uint64  `json:"bytesReceived"`
-	BytesReflected   uint64  `json:"bytesReflected"`
-	TxErrors         uint64  `json:"txErrors"`
-	RxInvalid        uint64  `json:"rxInvalid"`
+	Running          bool   `json:"running"`
+	PacketsReceived  uint64 `json:"packetsReceived"`
+	PacketsReflected uint64 `json:"packetsReflected"`
+	BytesReceived    uint64 `json:"bytesReceived"`
+	BytesReflected   uint64 `json:"bytesReflected"`
+	TxErrors         uint64 `json:"txErrors"`
+	RxInvalid        uint64 `json:"rxInvalid"`
+	// InterfaceReopens counts how often the interface was re-created during
+	// the run and the reflector reopened on it.
+	InterfaceReopens uint64  `json:"interfaceReopens"`
 	RatePPS          float64 `json:"ratePps"`
 	RateMbps         float64 `json:"rateMbps"`
 	Signatures       struct {
