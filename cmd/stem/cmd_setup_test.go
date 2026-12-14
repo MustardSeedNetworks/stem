@@ -86,6 +86,16 @@ func TestRunSetup(t *testing.T) {
 		},
 		{name: "generated password", opts: setupOptions{username: "admin", generate: true}, wantUser: "admin"},
 		{
+			name:    "username with a space",
+			opts:    setupOptions{username: "net ops", generate: true},
+			wantErr: credstore.ErrUsername,
+		},
+		{
+			name:    "username too long",
+			opts:    setupOptions{username: strings.Repeat("a", credstore.MaxUsernameRunes+1), generate: true},
+			wantErr: credstore.ErrUsername,
+		},
+		{
 			name:    "already set up",
 			opts:    setupOptions{username: "admin", generate: true},
 			claimed: true,

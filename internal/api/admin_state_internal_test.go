@@ -142,7 +142,9 @@ func TestLegacyCredentialFileIsNotReadAndIsRemovedOnClaim(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	body, err := json.Marshal(SetupCompleteRequest{Password: adminStateRecovered, SetupToken: string(code)})
+	body, err := json.Marshal(
+		SetupCompleteRequest{Username: auth.FirstRunUsername, Password: adminStateRecovered, SetupToken: string(code)},
+	)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -166,7 +168,9 @@ func TestSetupCodeIsCheckedBeforeTheHash(t *testing.T) {
 	hashes := countHashes(s)
 
 	for _, code := range []string{"", "not-the-code"} {
-		body, _ := json.Marshal(SetupCompleteRequest{Password: adminStateRecovered, SetupToken: code})
+		body, _ := json.Marshal(
+			SetupCompleteRequest{Username: auth.FirstRunUsername, Password: adminStateRecovered, SetupToken: code},
+		)
 		if w := serveOn(s, http.MethodPost, "/api/v1/setup/complete", string(body)); w.Code != http.StatusForbidden {
 			t.Errorf("code %q: status %d, want 403", code, w.Code)
 		}
@@ -343,7 +347,9 @@ func TestClaimRepublishesTheCLICredential(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	body, _ := json.Marshal(SetupCompleteRequest{Password: adminStateRecovered, SetupToken: string(code)})
+	body, _ := json.Marshal(
+		SetupCompleteRequest{Username: auth.FirstRunUsername, Password: adminStateRecovered, SetupToken: string(code)},
+	)
 	if w := serveOn(s, http.MethodPost, "/api/v1/setup/complete", string(body)); w.Code != http.StatusOK {
 		t.Fatalf("setup = %d: %s", w.Code, w.Body.String())
 	}

@@ -11,6 +11,7 @@ import (
 
 	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 	"github.com/MustardSeedNetworks/foundation/pkg/authlog"
+	"github.com/MustardSeedNetworks/foundation/pkg/credstore"
 	"github.com/MustardSeedNetworks/foundation/pkg/setupcode"
 
 	"github.com/MustardSeedNetworks/stem/internal/auth"
@@ -19,7 +20,9 @@ import (
 
 // SetupStatusResponse is the response from the setup status endpoint.
 type SetupStatusResponse struct {
-	NeedsSetup        bool   `json:"needsSetup"`
+	NeedsSetup bool `json:"needsSetup"`
+	// Username is the wizard's default while setup is pending and the
+	// administrator's name afterwards.
 	Username          string `json:"username,omitempty"`
 	SuggestedPassword string `json:"suggestedPassword,omitempty"`
 	// SetupTokenFile is where the operator reads the one-time setup code
@@ -29,6 +32,8 @@ type SetupStatusResponse struct {
 
 // SetupCompleteRequest is the request body for completing setup.
 type SetupCompleteRequest struct {
+	// Username names the administrator; credstore.ValidateUsername is the rule.
+	Username   string `json:"username"`
 	Password   string `json:"password"`
 	SetupToken string `json:"setupToken"`
 }
@@ -79,10 +84,12 @@ func (s *Server) setupCode() (setupcode.Issued, error) {
 	return issued, nil
 }
 
-// handleSetupComplete claims an unclaimed daemon. The setup code proves the
-// caller can read the host's data directory, so neither a network peer nor a
-// cross-site form can claim it. The code is checked first, in constant time:
-// a wrong or absent code never reaches the password policy or the hash.
+// handleSetupComplete claims an unclaimed daemon for the administrator the
+// operator names. The setup code proves the caller can read the host's data
+// directory, so neither a network peer nor a cross-site form can claim it. The
+// code is checked first, in constant time: a wrong or absent code never
+// reaches the username rule, the password policy or the hash, and a refused
+// name or password leaves the code valid.
 func (s *Server) handleSetupComplete(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		writeMethodNotAllowed(w, r)
@@ -98,8 +105,11 @@ func (s *Server) handleSetupComplete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	username := s.authManager.GetUsername()
+	username := req.Username
 	err := s.setupCodes.Redeem(r.Context(), strings.TrimSpace(req.SetupToken), func(context.Context) error {
+		if nameErr := credstore.ValidateUsername(username); nameErr != nil {
+			return nameErr
+		}
 		hash, prepErr := s.preparePassword(r, username, req.Password)
 		if prepErr != nil {
 			return prepErr
@@ -121,6 +131,10 @@ func (s *Server) handleSetupComplete(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, auth.ErrAlreadyClaimed):
 		writeError(w, r, errSetupDone)
 		return
+	case errors.Is(err, credstore.ErrUsername):
+		writeError(w, r, apierr.Invalid("username", "The username is not valid.",
+			"Use 1 to 64 characters without spaces, then submit again."))
+		return
 	case s.writePasswordStepError(w, r, username, err):
 		return
 	default:
@@ -134,7 +148,7 @@ func (s *Server) handleSetupComplete(w http.ResponseWriter, r *http.Request) {
 	// account to speak for.
 	s.republishConnection()
 
-	logging.Info("Initial setup completed - admin password configured",
+	logging.Info("Initial setup completed - administrator account created",
 		"event", "auth.setup.complete", "username", username)
 	logging.AuditPasswordChange(r.Context(), r, username,
 		logging.PasswordChangeSuccess, "", "none", "initial setup")

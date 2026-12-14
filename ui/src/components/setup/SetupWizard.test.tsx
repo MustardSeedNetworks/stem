@@ -96,7 +96,11 @@ describe('SetupWizard — completing setup', () => {
         '/api/v1/setup/complete',
         expect.objectContaining({
           method: 'POST',
-          body: JSON.stringify({ password: GOOD_PASSWORD, setupToken: 'token-abc' }),
+          body: JSON.stringify({
+            username: 'admin',
+            password: GOOD_PASSWORD,
+            setupToken: 'token-abc',
+          }),
         }),
       );
     });
@@ -301,6 +305,7 @@ describe('SetupWizard — generated password', () => {
         '/api/v1/setup/complete',
         expect.objectContaining({
           body: JSON.stringify({
+            username: 'admin',
             password: 'generated-passphrase-1',
             setupToken: 'token-abc',
           }),
@@ -327,5 +332,52 @@ describe('SetupWizard — generated password', () => {
     expect(screen.getAllByRole('radio').map((el) => (el as HTMLInputElement).value)).not.toContain(
       'generated',
     );
+  });
+});
+
+describe('SetupWizard — administrator username', () => {
+  beforeEach(() => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({}) }));
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    cleanup();
+  });
+
+  it('claims the name the operator typed and signs in as it', async () => {
+    const { onLogin } = renderWizard();
+    const field = screen.getByTestId('setup-username');
+    expect(field).toHaveValue('admin');
+    await userEvent.clear(field);
+    await userEvent.type(field, 'netops');
+    await fillPassword();
+    await submit();
+
+    await waitFor(() => {
+      expect(vi.mocked(fetch)).toHaveBeenCalledWith(
+        '/api/v1/setup/complete',
+        expect.objectContaining({
+          body: JSON.stringify({
+            username: 'netops',
+            password: GOOD_PASSWORD,
+            setupToken: 'token-abc',
+          }),
+        }),
+      );
+    });
+    await waitFor(() => expect(onLogin).toHaveBeenCalledWith('netops', GOOD_PASSWORD));
+  });
+
+  it('refuses a name with a space before posting anything', async () => {
+    renderWizard();
+    const field = screen.getByTestId('setup-username');
+    await userEvent.clear(field);
+    await userEvent.type(field, 'net ops');
+    await fillPassword();
+    await submit();
+
+    expect(await screen.findByText(/cannot contain spaces/i)).toBeInTheDocument();
+    expect(vi.mocked(fetch)).not.toHaveBeenCalled();
   });
 });

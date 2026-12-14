@@ -28,6 +28,7 @@ const MIN_PASSWORD_LENGTH = 12;
 
 interface SetupFormFields {
   setupToken: string;
+  username: string;
   password: string;
   confirmPassword: string;
 }
@@ -40,7 +41,7 @@ interface SetupWizardProps {
   onLogin: (username: string, password: string) => Promise<PerformLoginResult>;
   /** Optional pre-generated password suggestion */
   suggestedPassword?: string;
-  /** Username from setup status */
+  /** The configured administrator name, offered as the default */
   username?: string;
   /** Host file the daemon wrote the one-time setup token to */
   setupTokenFile?: string;
@@ -56,7 +57,7 @@ export function SetupWizard({
   onComplete,
   onLogin,
   suggestedPassword,
-  username = 'admin',
+  username: defaultUsername = 'admin',
   setupTokenFile,
 }: SetupWizardProps): ReactElement {
   const { t } = useTranslation(['setup', 'help']);
@@ -74,7 +75,7 @@ export function SetupWizard({
     formState: { errors, isSubmitting },
   } = useForm<SetupFormFields>({
     resolver: valibotResolver(SetupWizardSchema),
-    defaultValues: { setupToken: '', password: '', confirmPassword: '' },
+    defaultValues: { setupToken: '', username: defaultUsername, password: '', confirmPassword: '' },
     mode: 'onBlur',
   });
 
@@ -83,7 +84,7 @@ export function SetupWizard({
     error: submitError,
     setError: setSubmitError,
     clear: clearSubmitError,
-  } = useActionError(watch(['setupToken', 'password', 'confirmPassword']));
+  } = useActionError(watch(['setupToken', 'username', 'password', 'confirmPassword']));
 
   // Update password fields when switching to generated mode
   useEffect(() => {
@@ -125,7 +126,7 @@ export function SetupWizard({
     }
   };
 
-  const onSubmit: SubmitHandler<SetupFormFields> = async ({ setupToken, password }) => {
+  const onSubmit: SubmitHandler<SetupFormFields> = async ({ setupToken, username, password }) => {
     clearSubmitError();
     // Declared outside the try so the catch can read it.
     const deadline = requestDeadline();
@@ -133,7 +134,7 @@ export function SetupWizard({
       const response = await fetch('/api/v1/setup/complete', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password, setupToken }),
+        body: JSON.stringify({ username, password, setupToken }),
         signal: deadline,
       });
       if (!response.ok) {
@@ -181,13 +182,23 @@ export function SetupWizard({
           onSubmit={handleSubmit(onSubmit)}
           className="rounded-3xl border border-surface-border bg-surface-raised pad-lg shadow-2xl"
         >
-          {/* Username display */}
-          <div className="mb-section pad-sm rounded-xl bg-surface-base border border-surface-border">
-            <p className="text-sm text-text-muted">
-              {t('username.label')} <strong className="text-text-primary">{username}</strong>
-            </p>
-            <p className="text-xs text-text-muted mt-tight">{t('username.description')}</p>
-          </div>
+          <FormField
+            id="setup-username"
+            label={t('username.label')}
+            error={errors.username?.message}
+            hint={t('username.description')}
+            className="mb-section"
+          >
+            {(control) => (
+              <Input
+                {...control}
+                data-testid="setup-username"
+                type="text"
+                autoComplete="username"
+                {...register('username')}
+              />
+            )}
+          </FormField>
 
           {/* Setup token: copied from the host, never sent by the server */}
           <FormField

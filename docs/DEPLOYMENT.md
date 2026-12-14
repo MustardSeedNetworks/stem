@@ -113,8 +113,9 @@ A fresh install has no credentials, and nothing sets them from the
 environment. The service starts unclaimed and writes a one-time setup code to
 `setup/setup-code` in its data directory (mode 0600 in a 0700 directory,
 readable only by the service user); the startup log names the file. Open
-`https://<host>:8444`: the setup page asks for that code, then for the password
-of the administrator account `admin`. Read the code on the host, for example
+`https://<host>:8444`: the setup page asks for that code, then for the name
+of the administrator account (`admin` unless you change it; 1 to 64
+characters, no spaces) and its password. Read the code on the host, for example
 `sudo cat /var/lib/stem/setup/setup-code`. A code works once and for 15
 minutes; reloading the setup page after that writes a new one. Until setup
 completes every login is refused. The account is kept in an encrypted
@@ -136,7 +137,7 @@ sudo systemctl start stem
 `stem setup` takes the lock the daemon holds, so it refuses while the service
 runs; run as root, it writes as the account that owns the data directory, so
 the service can read the store. `--username NAME` picks a name other than
-`admin`. The password must pass the same policy as the setup page. A daemon
+`admin`, under the same rule as the setup page. The password must pass the same policy as the setup page. A daemon
 that is already set up is refused: reset a forgotten password with recovery.
 
 Password recovery replaces the password and removes the TOTP secret and every
