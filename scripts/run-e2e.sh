@@ -81,17 +81,15 @@ firstrun_pid=$!
 base_url=
 attempt=0
 while [ "$attempt" -lt 120 ]; do
-  # Port fallback (#69) walks +1..+9 when the chosen port is taken, so scan the
-  # range rather than assuming the daemon landed on the port we picked.
-  offset=0
-  while [ "$offset" -le 9 ]; do
-    candidate_port=$((port + offset))
-    if curl -skf "https://127.0.0.1:$candidate_port/__version" >/dev/null 2>&1; then
-      base_url="https://localhost:$candidate_port"
-      break 2
-    fi
-    offset=$((offset + 1))
-  done
+  # -p is explicit, so the daemon binds exactly $port or exits; it never walks
+  # to a neighbour. Polling only $port matters: the first-run daemon's free
+  # port is often $port+1 (macOS hands out ephemeral ports in sequence), and a
+  # scan of the range used to find it first and sign the suite in to the
+  # unclaimed daemon, failing global-setup with a 401.
+  if curl -skf "https://127.0.0.1:$port/__version" >/dev/null 2>&1; then
+    base_url="https://localhost:$port"
+    break
+  fi
   if ! kill -0 "$server_pid" 2>/dev/null; then
     wait "$server_pid" || true
     printf '%s\n' 'Stem exited before becoming ready' >&2
