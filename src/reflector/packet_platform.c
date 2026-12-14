@@ -331,7 +331,20 @@ void packet_platform_cleanup(worker_ctx_t *wctx)
  */
 static __thread uint8_t simple_rx_buf[2048];
 
-static void wait_for_packet(int fd)
+/*
+ * Wait up to PACKET_IDLE_WAIT_MS for a frame. Returns the socket error it
+ * cleared, or 0.
+ *
+ * When the interface goes down the kernel unhooks the socket and leaves
+ * ENETDOWN pending on it. The ring path never calls recv(), so nothing read
+ * that error: poll() reported POLLERR at once on every call and the worker
+ * spun a whole core for as long as the link stayed down, and after it came
+ * back until a transmit happened to clear it (D-STEM-96). Reading SO_ERROR
+ * clears it, and it is also the one moment the interruption is visible, so it
+ * is reported here. The socket itself recovers: the kernel re-hooks it when
+ * the interface comes back up.
+ */
+int packet_platform_wait(int fd, const char *ifname)
 {
     struct pollfd pfd = {.fd = fd, .events = POLLIN};
     int           result;
@@ -339,6 +352,20 @@ static void wait_for_packet(int fd)
     do {
         result = poll(&pfd, 1, PACKET_IDLE_WAIT_MS);
     } while (result < 0 && errno == EINTR);
+
+    if (result <= 0 || (pfd.revents & POLLERR) == 0) {
+        return 0;
+    }
+
+    int       err = 0;
+    socklen_t len = sizeof(err);
+    if (getsockopt(fd, SOL_SOCKET, SO_ERROR, &err, &len) < 0 || err == 0) {
+        return 0;
+    }
+    reflector_log(LOG_WARN,
+                  "Receive on %s interrupted: %s; reflecting resumes when the link is back", ifname,
+                  stem_strerror(err));
+    return err;
 }
 
 /*
@@ -366,7 +393,7 @@ int packet_platform_recv_batch(worker_ctx_t *wctx, packet_t *pkts, int max_pkts)
             break;
         }
         if (num_pkts == 0) {
-            wait_for_packet(pctx->sock_fd);
+            packet_platform_wait(pctx->sock_fd, wctx->config->ifname);
         }
         return num_pkts;
     }
@@ -383,7 +410,7 @@ int packet_platform_recv_batch(worker_ctx_t *wctx, packet_t *pkts, int max_pkts)
         if ((hdr->tp_status & TP_STATUS_USER) == 0) {
             /* No more packets ready */
             if (num_pkts == 0) {
-                wait_for_packet(pctx->sock_fd);
+                packet_platform_wait(pctx->sock_fd, wctx->config->ifname);
             }
             break;
         }

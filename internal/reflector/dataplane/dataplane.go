@@ -69,14 +69,21 @@ import "C"
 import (
 	"errors"
 	"fmt"
+	"net"
 	"sync"
 	"syscall"
+	"time"
 	"unsafe"
 
+	"github.com/MustardSeedNetworks/stem/internal/logging"
 	"github.com/MustardSeedNetworks/stem/internal/reflector/config"
 )
 
 const nanosecondsPerMicrosecond = 1000
+
+// linkCheckInterval is how often a running reflector looks for its interface
+// having been re-created.
+const linkCheckInterval = time.Second
 
 // Available reports whether the CGO + Linux reflector dataplane is
 // compiled into this binary. The real (CGO + Linux) build always
@@ -92,27 +99,6 @@ func Available() bool {
 // empty string; the stub build returns "CGO + Linux required".
 func UnsupportedReason() string {
 	return ""
-}
-
-// Stats holds dataplane statistics.
-type Stats struct {
-	PacketsReceived  uint64
-	PacketsReflected uint64
-	PacketsDropped   uint64
-	BytesReceived    uint64
-	BytesReflected   uint64
-	TxErrors         uint64
-	RxInvalid        uint64
-	SigProbeOT       uint64
-	SigDataOT        uint64
-	SigLatency       uint64
-	SigRFC2544       uint64
-	SigY1564         uint64
-	SigMSN           uint64
-	LatencyMin       float64
-	LatencyAvg       float64
-	LatencyMax       float64
-	LatencyCount     uint64
 }
 
 // ConfigUpdate holds optional configuration updates.
@@ -133,6 +119,13 @@ type Dataplane struct {
 	running bool
 	closed  bool
 	mu      sync.RWMutex
+
+	// carried holds the statistics of the run's earlier sessions, before the
+	// interface was re-created under it and the reflector reopened.
+	carried Stats
+	// watchStop ends the interface watch; watchDone closes once it has.
+	watchStop chan struct{}
+	watchDone chan struct{}
 }
 
 // New creates a new dataplane instance.
@@ -250,7 +243,85 @@ func (dp *Dataplane) Start() error {
 	}
 
 	dp.running = true
+	dp.carried = Stats{}
+	dp.watchStop, dp.watchDone = make(chan struct{}), make(chan struct{})
+	go dp.watchInterface(&linkWatch{name: dp.cfg.Interface, index: int(dp.ctx.config.ifindex)},
+		dp.watchStop, dp.watchDone)
 	return nil
+}
+
+// watchInterface reopens the reflector when its interface is re-created under
+// the run (see linkWatch).
+func (dp *Dataplane) watchInterface(w *linkWatch, stop <-chan struct{}, done chan<- struct{}) {
+	defer close(done)
+	ticker := time.NewTicker(linkCheckInterval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-stop:
+			return
+		case <-ticker.C:
+		}
+		iface, err := net.InterfaceByName(w.name)
+		if !w.observe(iface, err) {
+			continue
+		}
+		if err = dp.reopen(iface, stop); err != nil {
+			logging.Error("reflector could not reopen on the re-created interface",
+				"event", "reflector.reopen_failed", "interface", w.name, "error", err)
+			return
+		}
+		w.reopened(iface.Index)
+	}
+}
+
+// reopen restarts the C reflector on iface, which replaced the interface the
+// run started on. The statistics so far are carried over.
+func (dp *Dataplane) reopen(iface *net.Interface, stop <-chan struct{}) error {
+	dp.mu.Lock()
+	defer dp.mu.Unlock()
+	select {
+	case <-stop:
+		// Stop or Close got the lock first and is waiting for this watch.
+		return nil
+	default:
+	}
+	if !dp.running || dp.closed {
+		return nil
+	}
+	if len(iface.HardwareAddr) != len(dp.ctx.config.mac) {
+		return fmt.Errorf("interface %s has no Ethernet address", iface.Name)
+	}
+
+	before := dp.readStats()
+	ctx := C.uintptr_t(uintptr(unsafe.Pointer(dp.ctx)))
+	C.stop_reflector(ctx)
+	dp.ctx.config.ifindex = C.int(iface.Index)
+	for i, b := range iface.HardwareAddr {
+		dp.ctx.config.mac[i] = C.uint8_t(b)
+	}
+	if rc := C.start_reflector(ctx); rc < 0 {
+		// Stopped, the C side reports this session's totals itself.
+		dp.running = false
+		return fmt.Errorf("start reflector: %w", syscall.Errno(-rc))
+	}
+	before.InterfaceReopens++
+	dp.carried = dp.carried.add(before)
+	return nil
+}
+
+// stopWatch ends the interface watch. The caller holds dp.mu, which the
+// watch may be waiting for, so it is released while the watch exits.
+func (dp *Dataplane) stopWatch() {
+	if dp.watchStop == nil {
+		return
+	}
+	stop, done := dp.watchStop, dp.watchDone
+	dp.watchStop, dp.watchDone = nil, nil
+	close(stop)
+	dp.mu.Unlock()
+	<-done
+	dp.mu.Lock()
 }
 
 // Stop halts packet processing.
@@ -258,6 +329,7 @@ func (dp *Dataplane) Stop() {
 	dp.mu.Lock()
 	defer dp.mu.Unlock()
 
+	dp.stopWatch()
 	if !dp.running {
 		return
 	}
@@ -270,6 +342,7 @@ func (dp *Dataplane) Stop() {
 func (dp *Dataplane) Close() {
 	dp.mu.Lock()
 	defer dp.mu.Unlock()
+	dp.stopWatch()
 	if dp.closed {
 		return
 	}
@@ -293,7 +366,11 @@ func (dp *Dataplane) GetStats() Stats {
 	if dp.closed || dp.ctx == nil {
 		return Stats{}
 	}
+	return dp.carried.add(dp.readStats())
+}
 
+// readStats reads the current session's statistics. The caller holds dp.mu.
+func (dp *Dataplane) readStats() Stats {
 	var cStats C.reflector_stats_t
 	ctx := C.uintptr_t(uintptr(unsafe.Pointer(dp.ctx)))
 	stats := C.uintptr_t(uintptr(unsafe.Pointer(&cStats)))
@@ -464,4 +541,5 @@ func (dp *Dataplane) ResetStats() {
 		return
 	}
 	C.reset_reflector_stats(C.uintptr_t(uintptr(unsafe.Pointer(dp.ctx))))
+	dp.carried = Stats{}
 }

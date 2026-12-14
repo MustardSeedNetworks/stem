@@ -12,27 +12,6 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/reflector/config"
 )
 
-// Stats holds reflector packet statistics.
-type Stats struct {
-	PacketsReceived  uint64  // Number of packets received.
-	PacketsReflected uint64  // Number of packets reflected.
-	PacketsDropped   uint64  // Packets the kernel dropped before the reflector read them.
-	BytesReceived    uint64  // Number of bytes received.
-	BytesReflected   uint64  // Number of bytes reflected.
-	TxErrors         uint64  // Number of transmit errors.
-	RxInvalid        uint64  // Number of invalid packets received.
-	SigProbeOT       uint64  // Count of PROBEOT signatures.
-	SigDataOT        uint64  // Count of DATA:OT signatures.
-	SigLatency       uint64  // Count of LATENCY signatures.
-	SigRFC2544       uint64  // Count of RFC2544 signatures.
-	SigY1564         uint64  // Count of Y.1564 signatures.
-	SigMSN           uint64  // Count of MSN signatures.
-	LatencyMin       float64 // Minimum latency in microseconds.
-	LatencyAvg       float64 // Average latency in microseconds.
-	LatencyMax       float64 // Maximum latency in microseconds.
-	LatencyCount     uint64  // Number of latency samples.
-}
-
 // ConfigUpdate holds optional configuration updates.
 // Only non-nil fields are applied when passed to UpdateConfig.
 type ConfigUpdate struct {

@@ -288,6 +288,7 @@ func (s *Server) buildActiveReflectorStats(exec *reflector.Executor, elapsed flo
 		BytesReflected:   dpStats.BytesReflected,
 		TxErrors:         dpStats.TxErrors,
 		RxInvalid:        dpStats.RxInvalid,
+		InterfaceReopens: dpStats.InterfaceReopens,
 		RatePPS:          ratePPS,
 		RateMbps:         rateMbps,
 		Signatures: struct {
