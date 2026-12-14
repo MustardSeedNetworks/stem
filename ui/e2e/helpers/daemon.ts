@@ -56,7 +56,10 @@ export async function stubInterfaces(page: Page): Promise<void> {
  */
 export async function freezeStatusRunning(page: Page, currentTest?: string): Promise<void> {
   await page.route('**/api/v1/stats', async (route) => {
-    const response = await route.fetch();
+    // Read through the context's own client, not route.fetch(): the app cancels
+    // a stats poll it no longer needs, and a route.fetch() response is disposed
+    // with the request it answers, which would throw here mid-read.
+    const response = await page.request.get(route.request().url());
     const body = (await response.json()) as Record<string, unknown>;
     await route.fulfill({
       response,

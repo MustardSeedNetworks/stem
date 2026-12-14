@@ -234,30 +234,37 @@ async function crawlPage(page: Page, path: string): Promise<string[]> {
   const pressed = new Set<string>();
   const passed = new Set<string>();
   for (let step = 0; step < CRAWL_CAP; step++) {
-    if (new URL(page.url()).pathname !== path) await page.goto(path);
     // Every page carries Refresh: once it is there, the page has rendered and
     // a read of its controls is not of a page still arriving.
     await expect(page.getByTestId('page-refresh')).toBeVisible();
     const controls = await content.locator(CONTROLS).evaluateAll(describeControls);
+    const skip = (c: Control) =>
+      NOT_CRAWLED.test(c.kind) || c.inert || c.disabled || c.download || c.external;
+    for (const c of controls) {
+      if (!pressed.has(c.kind) && skip(c)) passed.add(c.kind);
+    }
     const index = controls.findIndex((c) => !pressed.has(c.kind) && !passed.has(c.kind));
     const read = controls[index];
     if (read === undefined) return [...pressed];
-    if (
-      NOT_CRAWLED.test(read.kind) ||
-      read.inert ||
-      read.disabled ||
-      read.download ||
-      read.external
-    ) {
-      passed.add(read.kind);
-      continue;
-    }
     pressed.add(read.kind);
     await press(content.locator(CONTROLS).nth(index), read);
     // A control that says it opens a dialog must open one. The help drawer loads
     // lazily, so waiting for it also keeps the Escape below from landing first.
     if (read.opensDialog) await expect(page.getByRole('dialog')).toBeVisible();
     await expectNoBoundary(page, `${path} after "${read.kind}"`);
+    // A link is followed to a page that has finished arriving, then left with
+    // Back, which is in-app history. Reloading the page instead (page.goto)
+    // tears down whatever is in flight, a lazy route chunk or the 1 s stats
+    // poll, and WebKit reports each aborted request as an error. The router has
+    // pushed the link's address by the time the click returns; `/` then
+    // redirects to the role's landing page.
+    if (read.tag === 'a') {
+      await page.waitForURL((url) => url.pathname !== '/');
+      await expect(page.getByTestId('page-refresh')).toBeVisible();
+      if (new URL(page.url()).pathname !== path) await page.goBack();
+      await page.waitForURL((url) => url.pathname === path);
+    }
+    expect(new URL(page.url()).pathname, `"${read.kind}" left ${path}`).toBe(path);
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog'), `a dialog left open by "${read.kind}"`).toHaveCount(0);
   }
@@ -314,6 +321,10 @@ for (const state of ['idle', 'running', 'free'] as const) {
       for (const navId of RAIL_PAGES[role]) {
         const path = pathOf(navId);
         test(`every control on ${path} as ${role} works`, async ({ page }, testInfo) => {
+          // Certify offers about fifty kinds of control, and each press is read
+          // back before the next; 60 s covers it on an idle runner but not on
+          // WebKit on a loaded one.
+          test.setTimeout(120_000);
           await prepare(page, role, state);
           const watch = guard(page);
           await page.goto(path);
