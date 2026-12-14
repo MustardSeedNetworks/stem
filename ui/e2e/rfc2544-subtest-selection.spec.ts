@@ -1,6 +1,7 @@
 import { expect } from '@playwright/test';
 import { test } from './fixtures';
 import { skipSetupWizard } from './helpers/auth';
+import { STUB_INTERFACE, stubInterfaces } from './helpers/daemon';
 import { PRO_FEATURES, stubLicence } from './helpers/license';
 import { useRole } from './helpers/role';
 import { testCheckbox } from './helpers/settings';
@@ -20,37 +21,6 @@ import { testCheckbox } from './helpers/settings';
  */
 
 const START_ENDPOINT = '**/api/v1/test/start';
-const INTERFACES_ENDPOINT = '**/api/v1/interfaces';
-
-/**
- * The interface list is stubbed rather than read from the daemon.
- *
- * `/api/v1/interfaces` is behind the API rate limiter, and every worker shares
- * one client IP, so under parallelism a share of those calls come back 429 and
- * the picker renders with nothing but its placeholder. Measured on a local
- * four-worker run: **41 of 99** interface requests were rate-limited. A spec
- * that reads the live list is racing the limiter, and with `retries: 1` and a
- * flake budget of 0 in CI, losing that race once fails the build.
- *
- * Interface *discovery* is covered by rfc2544-journey.spec.ts. What this file
- * is about is which sub-tests reach the request, so the interface is a fixture
- * and the test is hermetic.
- */
-const STUB_INTERFACE = {
-  name: 'e2e0',
-  mac: '02:00:00:00:00:01',
-  speed: 10000,
-  duplex: 'full',
-  state: 'up',
-  driver: 'e2e',
-  physical: true,
-  xdp: false,
-  score: 90,
-  mtu: 1500,
-  ipv4: '192.0.2.10',
-  ipv6: '',
-  usable: true,
-};
 
 const DEFAULT_SELECTION = [
   'rfc2544_throughput',
@@ -62,13 +32,7 @@ const DEFAULT_SELECTION = [
 test.describe('RFC 2544 sub-test selection', () => {
   test.beforeEach(async ({ page }) => {
     await skipSetupWizard(page);
-    await page.route(INTERFACES_ENDPOINT, async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify([STUB_INTERFACE]),
-      });
-    });
+    await stubInterfaces(page);
     await stubLicence(page, PRO_FEATURES);
     await useRole(page, 'test_master');
     await page.goto('/tests/benchmark');

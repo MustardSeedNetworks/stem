@@ -135,10 +135,32 @@ describe('TestRunControls — Start runs this page’s tests only', () => {
     );
   });
 
-  it('offers Start without the hint once one of its tests is ticked', () => {
+  it('offers Start without a hint once one of its tests is ticked and the target is set', () => {
     renderControls({ ...ready, selectedTests: ['y1731_delay'] }, ['y1731']);
 
     expect(screen.getByTestId('start-test-button')).toBeEnabled();
     expect(screen.queryByTestId('run-none-selected')).toBeNull();
+    expect(screen.queryByTestId('run-blocked-reason')).toBeNull();
+  });
+
+  it.each([
+    [{ selectedInterface: '' }, 'Choose a network interface to run.'],
+    [{ peer: '  ' }, "Enter the reflector's host or IP to run."],
+    [{ peerPort: 0 }, 'Enter a reflector port from 1 to 65535 to run.'],
+    [{ peerPort: 65536 }, 'Enter a reflector port from 1 to 65535 to run.'],
+  ] as const)('blocks Start and names what is missing: %o', (missing, reason) => {
+    renderControls({ ...ready, selectedTests: ['y1731_delay'], ...missing }, ['y1731']);
+
+    expect(screen.getByTestId('start-test-button')).toBeDisabled();
+    expect(screen.getByTestId('run-blocked-reason')).toHaveTextContent(reason);
+  });
+
+  it('says why Start is blocked in Spanish too', async () => {
+    await i18n.changeLanguage('es');
+    renderControls({ ...ready, peer: '', selectedTests: ['y1731_delay'] }, ['y1731']);
+
+    expect(screen.getByTestId('run-blocked-reason')).toHaveTextContent(
+      'Introduzca el host o la IP del Reflector para ejecutar.',
+    );
   });
 });
