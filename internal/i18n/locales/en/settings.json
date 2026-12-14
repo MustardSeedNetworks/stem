@@ -233,7 +233,7 @@
         "tooltip": "Verify service meets MEF SLA performance objectives."
       },
       "full": {
-        "name": "Full Test",
+        "name": "MEF Full Test",
         "desc": "Complete MEF suite",
         "tooltip": "Complete MEF test including configuration and performance phases."
       }

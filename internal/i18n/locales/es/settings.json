@@ -233,7 +233,7 @@
         "tooltip": "Verificar que el servicio cumple con los objetivos de rendimiento SLA de MEF."
       },
       "full": {
-        "name": "Prueba Completa",
+        "name": "Prueba completa MEF",
         "desc": "Suite MEF completa",
         "tooltip": "Prueba MEF completa incluyendo fases de configuración y rendimiento."
       }

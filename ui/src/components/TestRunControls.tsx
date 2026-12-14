@@ -71,13 +71,16 @@ export function TestRunControls({ groups }: TestRunControlsProps): ReactElement 
   const isRunning = stats.testStatus === 'running' || stats.testStatus === 'starting';
 
   const tests = testsInGroups(groups, selectedTests);
-  const startBlocked =
-    tests.length === 0 ||
-    !selectedInterface ||
-    !peer.trim() ||
-    peerPort < 1 ||
-    peerPort > 65535 ||
-    isStartingTest;
+  // What keeps Run disabled once a test is ticked, so a disabled Run says why.
+  let missing: 'noInterface' | 'noPeer' | 'badPort' | null = null;
+  if (!selectedInterface) {
+    missing = 'noInterface';
+  } else if (!peer.trim()) {
+    missing = 'noPeer';
+  } else if (peerPort < 1 || peerPort > 65535) {
+    missing = 'badPort';
+  }
+  const startBlocked = tests.length === 0 || missing !== null || isStartingTest;
 
   return (
     <div className="stack-sm mb-content" data-testid="test-run-controls">
@@ -113,7 +116,8 @@ export function TestRunControls({ groups }: TestRunControlsProps): ReactElement 
             )}
           </FormField>
         </div>
-        <div className="w-28 max-w-full">
+        {/* Wide enough that "Reflector UDP port" (and its Spanish) stays on one line. */}
+        <div className="w-44 max-w-full">
           <FormField label={t('accessibility.peerPort')}>
             {(control) => (
               <Input
@@ -157,6 +161,12 @@ export function TestRunControls({ groups }: TestRunControlsProps): ReactElement 
         {!isRunning && tests.length === 0 ? (
           <p className="text-sm text-text-muted" data-testid="run-none-selected">
             {t('runControls.noneSelected')}
+          </p>
+        ) : null}
+
+        {!isRunning && tests.length > 0 && missing !== null ? (
+          <p className="text-sm text-text-muted" data-testid="run-blocked-reason">
+            {t(`runControls.${missing}`)}
           </p>
         ) : null}
 
