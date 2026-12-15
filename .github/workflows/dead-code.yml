@@ -59,7 +59,7 @@ jobs:
         # (niac job 95072124340, installing the same package), because apt
         # waits forever on a dead connection by default. Bound apt's own
         # network waits, then retry the transient case.
-        uses: MustardSeedNetworks/.github/.github/actions/apt-install@e139e1fd49e96723c6408bebf02df74370979084 # v1.15.1
+        uses: MustardSeedNetworks/.github/.github/actions/apt-install@93f1ca1db99dbb42a2f9eca04894db801b4fc55f # v1.16.1
         with:
           packages: libpcap-dev
 
@@ -75,7 +75,7 @@ jobs:
       # identifiers inside a package being compiled, and a package nobody
       # imports still looks used from within its own tests.
       - name: Check package reachability
-        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@e139e1fd49e96723c6408bebf02df74370979084 # v1.15.1
+        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@93f1ca1db99dbb42a2f9eca04894db801b4fc55f # v1.16.1
         with:
           checks: package-reachability
 
