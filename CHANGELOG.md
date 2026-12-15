@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.45.1](https://github.com/MustardSeedNetworks/stem/compare/v0.45.0...v0.45.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* **ci:** pass the App secrets to the merge-queue ejection guard ([#2328](https://github.com/MustardSeedNetworks/stem/issues/2328)) ([edc0389](https://github.com/MustardSeedNetworks/stem/commit/edc03893e6ef14419c0b22aef976a6f480975bb8))
+
 ## [0.45.0](https://github.com/MustardSeedNetworks/stem/compare/v0.44.0...v0.45.0) (2026-12-15)
 
 
