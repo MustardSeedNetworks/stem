@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.43.8](https://github.com/MustardSeedNetworks/stem/compare/v0.43.7...v0.43.8) (2026-12-15)
+
+
+### Miscellaneous
+
+* **deps:** update dependency js-yaml to v5.5.1 ([#2306](https://github.com/MustardSeedNetworks/stem/issues/2306)) ([052b2a9](https://github.com/MustardSeedNetworks/stem/commit/052b2a97162ccd7319f5db8670e576f6126c44dd))
+* **deps:** update dependency undici to v8.14.1 ([#2308](https://github.com/MustardSeedNetworks/stem/issues/2308)) ([e161009](https://github.com/MustardSeedNetworks/stem/commit/e1610090052462fd4134b788c7c3051748d1907a))
+
 ## [0.43.7](https://github.com/MustardSeedNetworks/stem/compare/v0.43.6...v0.43.7) (2026-12-15)
 
 
