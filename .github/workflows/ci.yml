@@ -1813,7 +1813,8 @@ jobs:
         # is a separate step, so it reads the password back from the file.
         (umask 077 && head -c 18 /dev/urandom | base64 > /tmp/stem-e2e-admin-password)
         ./bin/stem setup --password-stdin < /tmp/stem-e2e-admin-password
-        nohup ./bin/stem web -p 8444 > server.log 2>&1 &
+        ./scripts/e2e-approve-interfaces.sh "$STEM_DATA_DIR"
+        nohup ./bin/stem web -p 8444 --interface-policy-file "$STEM_DATA_DIR/interfaces" > server.log 2>&1 &
         # A second daemon, left unclaimed, for e2e/first-run-setup.spec.ts.
         # Its directory is fixed because test-command runs as a separate step.
         mkdir -m 0700 /tmp/stem-firstrun
