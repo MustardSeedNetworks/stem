@@ -108,4 +108,26 @@ describe('RestartStem', () => {
     await userEvent.setup().click(screen.getByTestId('restart-stem-open'));
     expect(screen.getByTestId('restart-stem-confirm')).toBeDisabled();
   });
+
+  it('Cancel closes the dialog and forgets the password', async () => {
+    daemon(() => jsonResponse({}));
+    const user = userEvent.setup();
+    render(<RestartStem />);
+    await user.click(screen.getByTestId('restart-stem-open'));
+    await user.type(screen.getByTestId('restart-stem-password'), 'secret');
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByTestId('restart-stem-dialog')).toBeNull());
+    await user.click(screen.getByTestId('restart-stem-open'));
+    expect(screen.getByTestId('restart-stem-password')).toHaveValue('');
+    expect(calls('/api/v1/auth/step-up')).toHaveLength(0);
+  });
+
+  it('Enter in the password field confirms', async () => {
+    daemon(() => jsonResponse({ token: 't', expiresAt: '2026-12-14T10:05:00Z' }));
+    const user = userEvent.setup();
+    render(<RestartStem />);
+    await user.click(screen.getByTestId('restart-stem-open'));
+    await user.type(screen.getByTestId('restart-stem-password'), 'secret{Enter}');
+    await waitFor(() => expect(calls('/api/v1/service/restart')).toHaveLength(1));
+  });
 });
