@@ -228,3 +228,21 @@ func TestRunsOpenOnlyApprovedInterfaces(t *testing.T) {
 		t.Fatalf("run plan step on an unapproved interface: %v, want %s", err, apierr.InterfaceNotApproved)
 	}
 }
+
+// The local CLI credential approves without a step-up, as it restarts
+// without one: reading it already takes the daemon's account or root on the
+// host (ADR-0013).
+func TestInterfaceApprovalAcceptsTheLocalCredentialWithoutStepUp(t *testing.T) {
+	s, _, name := approvalServer(t)
+	local, err := s.sessions.IssueLocal(stepUpAdmin)
+	if err != nil {
+		t.Fatalf("IssueLocal: %v", err)
+	}
+	w := post(t, s, "/api/v1/interfaces/approvals", local.Token, approvalBody(t, name), nil)
+	if w.Code != http.StatusOK {
+		t.Fatalf("approve with the local credential: %d %s", w.Code, w.Body.String())
+	}
+	if !isApproved(t, s, name) {
+		t.Fatal("the local credential's approval was not recorded")
+	}
+}

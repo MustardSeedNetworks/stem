@@ -90,9 +90,15 @@ niac-go's attachment policy was the design reference, not its grammar.
   limiter, `requireStepUp`) checks the interface exists, records it, and logs
   `event=interface.approved` with the administrator, the interface and the
   outcome (`added`, or `present` when it was already approved); a failure logs
-  `event=interface.approval_failed`. Stem has one account, the administrator,
-  so the step-up is the administrator gate: an API client is refused and the
-  local CLI credential passes, as for a restart.
+  `event=interface.approval_failed`.
+- **Who may approve.** Stem has one account, the administrator, and no
+  permission roles: reflector and test_master are the daemon's mode, not a
+  role. So "operators and viewers see it needs approval" is the label every
+  user sees, and the administrator gate is the step-up. A signed-in browser
+  session approves only with a fresh step-up token; the local CLI credential
+  passes without one, as for a restart, because reading it already takes the
+  daemon's account or root on the host; an API token is refused. The terminal
+  path is `sudo stem interface approve NAME`.
 - **Who writes the file.** The macOS (launchd, root) and Windows (SYSTEM)
   daemons write it themselves. The Linux package runs the daemon as the `stem`
   account, which cannot write a root-owned file, so it asks a root helper:
