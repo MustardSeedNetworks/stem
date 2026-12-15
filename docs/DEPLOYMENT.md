@@ -272,9 +272,10 @@ must be free: `stem web` exits rather than move to another port. Without
 
 Access at: `https://localhost:8444` (self-signed cert). To stop the browser
 warning, open Settings › Daemon › Trust this certificate (or the link under the
-sign-in form) on the computer you browse from and install the download there: a profile on macOS, a `.crt` on Windows and Linux. Nothing runs
-on the Stem host, so this works from a remote browser. `stem install-ca` is for
-this host's own system store, which `curl` and other local clients read.
+sign-in form) on the computer you browse from and install the download there: a
+profile on macOS, a `.crt` on Windows and Linux. Nothing runs on the Stem host,
+so this works from a remote browser. `stem install-ca` is for this host's own
+system store, which `curl` and other local clients read.
 
 ### Reflector Mode (CLI)
 
