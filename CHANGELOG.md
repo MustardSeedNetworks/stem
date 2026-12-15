@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.43.12](https://github.com/MustardSeedNetworks/stem/compare/v0.43.11...v0.43.12) (2026-12-15)
+
+
+### Miscellaneous
+
+* **deps:** update node.js to v26.15.0 ([#2316](https://github.com/MustardSeedNetworks/stem/issues/2316)) ([c31abf2](https://github.com/MustardSeedNetworks/stem/commit/c31abf27d3d540744e081a0529bb10f63488c411))
+
 ## [0.43.11](https://github.com/MustardSeedNetworks/stem/compare/v0.43.10...v0.43.11) (2026-12-15)
 
 
