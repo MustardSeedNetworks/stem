@@ -19,10 +19,6 @@ test.describe('Theme', () => {
     await page.goto('/');
   });
 
-  test('should have theme toggle button', async ({ page }) => {
-    await expect(rail(page, 'rail-theme')).toBeVisible();
-  });
-
   test('should toggle between dark and light mode', async ({ page }) => {
     const html = page.locator('html');
     const initialDark = await html.evaluate((el) => el.classList.contains('dark'));

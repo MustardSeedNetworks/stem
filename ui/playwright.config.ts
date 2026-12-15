@@ -48,10 +48,13 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   // retries 1 (not 2) — one retry is enough to dodge transient flakes; the
   //   second retry was costing ~30s × N flaky tests with no incremental signal.
-  // workers 2 in CI (was 1) — GH Actions runners are 4-vCPU; 1 worker wastes
-  //   75% of the box. Mirrors seed #1080 and the cross-repo perf push.
+  // workers 2, locally too. Each worker signs in at startup from the same
+  //   address, and the daemon checks at most two passwords per client at once
+  //   (internal/auth/lockout.go MaxVerifiesPerClient), refusing a third with
+  //   429. The default local count (half the cores) started four sign-ins at
+  //   once and failed the first specs of every run.
   retries: process.env.CI ? 1 : 0,
-  workers: process.env.CI ? 2 : undefined,
+  workers: 2,
   // Per test. 60s covers a cold navigation plus the spec's own waits; a test
   // that needs longer is stuck, not slow. The e2e job allows 20 minutes
   // (ci.yml, `timeout-minutes: 20`). globalTimeout fails the suite itself

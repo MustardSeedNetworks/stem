@@ -82,6 +82,18 @@ describe('page registry translations', () => {
     },
   );
 
+  it.each([
+    ['/tests/benchmark', 'Throughput (RFC 2544)'],
+    ['/tests/servicetest', 'Service activation (Y.1564)'],
+    ['/tests/trafficgen', 'Traffic generator'],
+    ['/tests/measure', 'OAM (Y.1731)'],
+    ['/tests/certify', 'Compliance (RFC 2889 / 6349 / TSN)'],
+  ])('titles %s "%s"', (path, title) => {
+    const { result } = renderHook(() => usePages());
+
+    expect(result.current.find((page) => page.path === path)?.label).toBe(title);
+  });
+
   it('puts every test module under the Tests group', () => {
     const groups = railGroups();
     for (const path of Object.keys(MODULE_FEATURES)) {
