@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.43.9](https://github.com/MustardSeedNetworks/stem/compare/v0.43.8...v0.43.9) (2026-12-15)
+
+
+### Miscellaneous
+
+* **deps:** update goreleaser/goreleaser-cross docker tag to v1.27.3-6-v2.20.5 ([#2309](https://github.com/MustardSeedNetworks/stem/issues/2309)) ([56de49b](https://github.com/MustardSeedNetworks/stem/commit/56de49b155d4116883eb14f9aab70b9f96df4527))
+
 ## [0.43.8](https://github.com/MustardSeedNetworks/stem/compare/v0.43.7...v0.43.8) (2026-12-15)
 
 
