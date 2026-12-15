@@ -84,7 +84,6 @@ stays local so it can keep `only-new-issues` on pull requests only.
 | `docs-link-check.yml` | Weekly external link check (split out of `ci.yml`) |
 | `label-sync.yml` | Sync label definitions |
 | `license-check.yml` | Verify dependency licenses |
-| `main-retry.yml` | Retry a failed main CI or CI Smoke run once (see the file header) |
 | `merge-queue-ejection.yml` | Stop a PR the merge queue keeps ejecting |
 | `pr-hygiene.yml` | PR and issue title lint, the PR body template, auto-labels (one job per rule) |
 | `release-please.yml` | Automated version management and release PRs |
