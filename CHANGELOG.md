@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.43.7](https://github.com/MustardSeedNetworks/stem/compare/v0.43.6...v0.43.7) (2026-12-15)
+
+
+### Miscellaneous
+
+* **deps:** update dependency @biomejs/biome to v2.6.10 ([#2295](https://github.com/MustardSeedNetworks/stem/issues/2295)) ([64e80d9](https://github.com/MustardSeedNetworks/stem/commit/64e80d91eeeaa56fcca49b09ec14488230a391c2))
+
 ## [0.43.6](https://github.com/MustardSeedNetworks/stem/compare/v0.43.5...v0.43.6) (2026-12-14)
 
 
