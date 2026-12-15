@@ -146,8 +146,9 @@ else
         echo '            && sudo systemctl start stem'
     fi
     echo ""
-    echo "Lets your browser open Stem without a security warning:"
-    echo "  sudo stem install-ca"
+    echo "Browser warns the connection is not private? In the web UI open"
+    echo "  Settings > Daemon > Trust this certificate (or the link under the"
+    echo "  sign-in form) on the computer you browse from, and install the download there."
     echo ""
     if [ "$automatic_updates" = on ]; then
         echo "Automatic updates are on: new releases install daily."

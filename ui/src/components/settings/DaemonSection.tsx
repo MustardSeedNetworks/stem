@@ -1,7 +1,8 @@
 /**
  * DaemonSection — the Settings tab that says which daemon this UI is talking
  * to: the build it runs (/__version) and how long it has been up (the stats
- * poll the shell already makes), and restarts it (RestartStem).
+ * poll the shell already makes), restarts it (RestartStem), and offers Trust
+ * this certificate for the browser's own computer.
  */
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -9,6 +10,7 @@ import { useAppContext } from '../../contexts/AppContext';
 import { useBuildVersion } from '../../hooks/useBuildVersion';
 import { formatUptime } from '../../lib/formatUptime';
 import { Card } from '../../shared/Card';
+import { TrustCertificate } from '../TrustCertificate';
 import { RestartStem } from './RestartStem';
 
 export function DaemonSection(): ReactElement {
@@ -22,18 +24,23 @@ export function DaemonSection(): ReactElement {
     { id: 'uptime', label: t('daemon.uptime'), value: formatUptime(stats.uptime) },
   ];
   return (
-    <Card title={t('daemon.title')} data-testid="settings-daemon">
-      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
-        {facts.map((fact) => (
-          <div key={fact.id} className="contents">
-            <dt className="text-text-muted">{fact.label}</dt>
-            <dd className="figure text-text-primary" data-testid={`daemon-${fact.id}`}>
-              {fact.value}
-            </dd>
-          </div>
-        ))}
-      </dl>
-      <RestartStem />
-    </Card>
+    <>
+      <Card title={t('daemon.title')} data-testid="settings-daemon">
+        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+          {facts.map((fact) => (
+            <div key={fact.id} className="contents">
+              <dt className="text-text-muted">{fact.label}</dt>
+              <dd className="figure text-text-primary" data-testid={`daemon-${fact.id}`}>
+                {fact.value}
+              </dd>
+            </div>
+          ))}
+        </dl>
+        <RestartStem />
+      </Card>
+      <Card title={t('trustCertificate.title')}>
+        <TrustCertificate />
+      </Card>
+    </>
   );
 }

@@ -84,7 +84,7 @@ make build
 # `stem test` are clients of it, so start it first (HTTPS by default).
 sudo ./bin/stem web -p 8444 &
 # → open https://localhost:8444 (self-signed cert)
-# → run `sudo ./bin/stem install-ca` once to trust the cert system-wide
+# → Settings › Daemon › Trust this certificate stops the browser warning
 
 # Run as a reflector on eth0
 sudo ./bin/stem reflect -i eth0

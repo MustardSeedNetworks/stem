@@ -75,8 +75,9 @@ Out of scope:
 ## Hardening notes for operators
 
 - Use valid TLS certificates in production. Self-signed certs are
-  acceptable for isolated lab networks; `./stem install-ca` trusts the
-  generated cert system-wide for dev.
+  acceptable for isolated lab networks. Settings › Daemon › Trust this
+  certificate downloads the generated certificate for the browser's own
+  computer; `stem install-ca` trusts it in the Stem host's system store.
 - Set strong API tokens via env (`STEM_API_TOKEN`) when exposing the
   web UI off-loopback. The daemon explicitly warns when bound to a
   non-loopback address without a token.
