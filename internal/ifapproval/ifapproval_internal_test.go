@@ -102,22 +102,34 @@ func TestApproveThroughTheHelper(t *testing.T) {
 				t.Fatal("the store is writable; the test needs one this process does not own")
 			}
 			got, err := store.Approve(t.Context(), "eth1")
-			switch {
-			case tc.wantErr != nil:
-				if !errors.Is(err, tc.wantErr) {
-					t.Fatalf("err = %v, want %v", err, tc.wantErr)
-				}
-			case tc.wantRefusal != "":
-				refused, ok := errors.AsType[*RefusedError](err)
-				if !ok || refused.Reply.Verdict != tc.wantRefusal {
-					t.Fatalf("err = %v, want a %s refusal", err, tc.wantRefusal)
-				}
-			default:
-				if err != nil || got != tc.wantOutcome {
-					t.Fatalf("Approve = %s, %v; want %s", got, err, tc.wantOutcome)
-				}
-			}
+			checkApproval(t, got, err, tc.wantOutcome, tc.wantErr, tc.wantRefusal)
 		})
+	}
+}
+
+func checkApproval(
+	t *testing.T,
+	got ifpolicy.Outcome,
+	err error,
+	wantOutcome ifpolicy.Outcome,
+	wantErr error,
+	wantRefusal ifpolicy.Verdict,
+) {
+	t.Helper()
+	switch {
+	case wantErr != nil:
+		if !errors.Is(err, wantErr) {
+			t.Fatalf("err = %v, want %v", err, wantErr)
+		}
+	case wantRefusal != "":
+		refused, ok := errors.AsType[*RefusedError](err)
+		if !ok || refused.Reply.Verdict != wantRefusal {
+			t.Fatalf("err = %v, want a %s refusal", err, wantRefusal)
+		}
+	default:
+		if err != nil || got != wantOutcome {
+			t.Fatalf("Approve = %s, %v; want %s", got, err, wantOutcome)
+		}
 	}
 }
 

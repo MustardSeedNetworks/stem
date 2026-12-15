@@ -142,10 +142,10 @@ func (s *Server) approvalFailure(name string, err error) error {
 			"This Stem service cannot record interface approvals itself.", hint)
 	}
 	if refused, ok := errors.AsType[*ifapproval.RefusedError](err); ok {
-		switch refused.Reply.Verdict {
-		case ifpolicy.VerdictNotFound:
+		if refused.Reply.Verdict == ifpolicy.VerdictNotFound {
 			return interfaceMissing(name).WithCause(err)
-		case ifpolicy.VerdictUntrusted:
+		}
+		if refused.Reply.Verdict == ifpolicy.VerdictUntrusted {
 			return s.approvalsUnreadable(fmt.Errorf("%w: %s", ifpolicy.ErrUntrusted, refused.Reply.Message))
 		}
 		return apierr.Wrap(err, apierr.Internal,

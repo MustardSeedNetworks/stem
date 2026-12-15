@@ -23,8 +23,11 @@ func webCmd(args []string) {
 	port := fs.Int("port", defaultWebPort, "HTTPS port (1-65535)")
 	fs.IntVar(port, "p", defaultWebPort, "HTTPS port (shorthand)")
 	host := fs.String("host", "", "Bind address (default: every address)")
-	policyFile := fs.String("interface-policy-file", "",
-		"Interface approvals file this process owns, for a daemon run by hand (default: the installed, root-owned file)")
+	policyFile := fs.String(
+		"interface-policy-file",
+		"",
+		"Interface approvals file this process owns, for a daemon run by hand (default: the installed, root-owned file)",
+	)
 
 	err := fs.Parse(args)
 	if err != nil {

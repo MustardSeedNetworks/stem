@@ -40,15 +40,15 @@ func TestInterfaceCommand(t *testing.T) {
 	}
 	for _, step := range steps {
 		var out bytes.Buffer
-		err := runInterface(store, step.args, &out)
+		runErr := runInterface(store, step.args, &out)
 		if step.wantErr != "" {
-			if err == nil || !strings.Contains(err.Error(), step.wantErr) {
-				t.Fatalf("%v: err = %v, want %q", step.args, err, step.wantErr)
+			if runErr == nil || !strings.Contains(runErr.Error(), step.wantErr) {
+				t.Fatalf("%v: err = %v, want %q", step.args, runErr, step.wantErr)
 			}
 			continue
 		}
-		if err != nil || !strings.Contains(out.String(), step.wantOut) {
-			t.Fatalf("%v: out %q, err %v; want %q", step.args, out.String(), err, step.wantOut)
+		if runErr != nil || !strings.Contains(out.String(), step.wantOut) {
+			t.Fatalf("%v: out %q, err %v; want %q", step.args, out.String(), runErr, step.wantOut)
 		}
 	}
 }
