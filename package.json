@@ -9,7 +9,6 @@
     "npm": "12.2.3"
   },
   "scripts": {
-    "prepare": "husky",
     "dev": "cd ui && npm run dev",
     "build": "cd ui && npm run build",
     "preview": "cd ui && npm run preview",
@@ -26,17 +25,7 @@
   "devDependencies": {
     "@commitlint/cli": "21.3.0",
     "@commitlint/config-conventional": "21.3.0",
-    "typescript": "7.0.2",
-    "husky": "9.1.7",
-    "lint-staged": "17.7.0"
-  },
-  "lint-staged": {
-    "*.json": "npx --prefix ui biome format --write --config-path ui --no-errors-on-unmatched"
-  },
-  "commitlint": {
-    "extends": [
-      "@commitlint/config-conventional"
-    ]
+    "typescript": "7.0.2"
   },
   "overrides": {
     "fast-uri": "4.2.4",

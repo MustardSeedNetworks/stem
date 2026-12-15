@@ -265,7 +265,6 @@ pre-commit: ## Run pre-commit hooks manually
 pre-commit-install: ## Install pre-commit hooks
 	@if command -v pre-commit > /dev/null 2>&1; then \
 		pre-commit install; \
-		pre-commit install --hook-type pre-push; \
 		echo "Pre-commit hooks installed successfully"; \
 	else \
 		echo "pre-commit not installed. Install with: pip install pre-commit"; \

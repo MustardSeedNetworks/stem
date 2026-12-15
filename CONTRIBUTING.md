@@ -168,13 +168,18 @@ cd ui && npm test
 
 Commits + PRs are gated by automation, all configured in-repo:
 
-- **Commit message format** — enforced by `commitlint.config.js`
-  (conventional commits + per-project scope list). Husky runs it on
-  every commit via `.husky/commit-msg`.
-- **Pre-commit checks** — `.pre-commit-config.yaml` runs on
-  `git commit`: secret detection (gitleaks), formatting (biome,
-  clang-format), shellcheck on `.sh` scripts, large-file checks,
-  schema validation.
+- **Git hooks** — the pre-commit framework is the only hook system
+  (`.pre-commit-config.yaml`). Install it once per clone with
+  `make pre-commit-install`.
+  - On `git commit` (seconds, staged files only): gitleaks, gofmt,
+    Biome, clang-format, actionlint and zizmor on changed workflows,
+    shellcheck, markdownlint, large-file and merge-conflict checks.
+  - On the commit message: commitlint (`commitlint.config.js`:
+    conventional commits + per-project scope list).
+  - On `git push` (one to three minutes, pushed files only): go vet,
+    `go mod tidy -diff`, golangci-lint on the changed packages,
+    clang-tidy, tsc, the Vitest specs related to the changed sources,
+    and the Playwright npm/image pin check. Full test suites run in CI.
 - **CI required checks** — `CI Complete`, `License Compliance Check`,
   and CodeQL (`Analyze (go)` + `Analyze (javascript-typescript)`)
   must pass before merge.

@@ -211,13 +211,13 @@ func (r *TestResultRepository) DeleteByRun(ctx context.Context, runID string) er
 func (r *TestResultRepository) GetAggregates(ctx context.Context, runID, metricType string) (*MetricAggregates, error) {
 	var agg MetricAggregates
 	err := r.db.QueryRow(ctx, `
-		SELECT 
+		SELECT
 			COUNT(*) as count,
 			MIN(value) as min_value,
 			MAX(value) as max_value,
 			AVG(value) as avg_value,
 			SUM(value) as sum_value
-		FROM test_results 
+		FROM test_results
 		WHERE run_id = ? AND metric_type = ?
 	`, runID, metricType).Scan(
 		&agg.Count, &agg.Min, &agg.Max, &agg.Avg, &agg.Sum,
