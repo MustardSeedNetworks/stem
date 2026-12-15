@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.44.0](https://github.com/MustardSeedNetworks/stem/compare/v0.43.15...v0.44.0) (2026-12-15)
+
+
+### Features
+
+* **auth:** password step-up for host actions; restart from Settings ([#2329](https://github.com/MustardSeedNetworks/stem/issues/2329)) ([e1b0a51](https://github.com/MustardSeedNetworks/stem/commit/e1b0a51796ac81a40a06e12ff998f77bab6c74a5))
+
+
+### Continuous Integration
+
+* **gates:** run race and E2E on PRs that touch CI, E2E or shared UI ([#2335](https://github.com/MustardSeedNetworks/stem/issues/2335)) ([a1edb93](https://github.com/MustardSeedNetworks/stem/commit/a1edb9377c2125fff15db000bf604aeb5d23026e)), closes [#2334](https://github.com/MustardSeedNetworks/stem/issues/2334)
+
 ## [0.43.15](https://github.com/MustardSeedNetworks/stem/compare/v0.43.14...v0.43.15) (2026-12-15)
 
 
