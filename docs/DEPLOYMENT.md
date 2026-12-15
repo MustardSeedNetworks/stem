@@ -12,8 +12,9 @@
 3. [Configuration](#configuration)
 4. [Running The Stem](#running-the-stem)
 5. [Production Deployment](#production-deployment)
-6. [Monitoring](#monitoring)
-7. [Troubleshooting](#troubleshooting)
+6. [Commands That Need Root](#commands-that-need-root)
+7. [Monitoring](#monitoring)
+8. [Troubleshooting](#troubleshooting)
 
 ---
 
@@ -40,7 +41,8 @@
 ### Network Requirements
 
 - Network interface with promiscuous mode support
-- Root/sudo access for packet capture
+- Raw-socket access for test traffic: the packages grant it to the `stem` service account, so the
+  service does not run as root (a source build run by hand needs root or `setcap`)
 - Firewall rules allowing UDP traffic for testing
 
 ---
@@ -628,6 +630,35 @@ server {
     }
 }
 ```
+
+---
+
+## Commands That Need Root
+
+Day-to-day work happens in the web UI: choosing and approving interfaces, running tests, the reflector, trusting the
+certificate, automatic updates and restarting the service. This table lists every command in this guide and in the
+README that needs root (or Administrator on Windows), with the web UI action that replaces it or the reason it stays a
+command.
+
+| Command | Web UI action, or why it stays a command |
+| --- | --- |
+| `sudo dpkg -i`, `sudo rpm -i`, the macOS `.pkg`, `sudo ./install.sh`, `upgrade.sh`, `uninstall.sh`, `install.ps1` | **Stays.** Installing and removing software is the host's package manager's job, and there is no Stem to open until it is installed. After that, updates come from Settings (below). |
+| `debconf-set-selections`, `sudo installer -applyChoiceChangesXML` | **Stays.** These set installer choices for scripted installs. Settings > Updates changes the same choice afterwards. |
+| Reading the setup code (`sudo cat /var/lib/stem/setup/setup-code`), `sudo stem setup` | **Stays.** Reading a root-owned file on the host is the proof that the person setting Stem up controls the host. The setup page names the file. `stem setup` is the headless alternative to that page. |
+| Recovery trigger (`sudo touch /var/lib/stem/recovery/recover`) | **Stays**, for the same reason: it is the security boundary for a forgotten password. The recovery page names the token file. |
+| `sudo stem interface approve NAME` | **UI.** Choose the interface in a test or reflector picker. An interface that needs approval asks for your password and records the approval. The command stays for scripted installs and for hosts where the approval helper is turned off. |
+| `sudo stem interface remove NAME` | **Stays for now.** Withdrawing an approval has no web UI action yet. |
+| `sudo stem reflect -i IFACE`, `sudo stem test …` | **UI.** Use the Reflector page and the test pages. The commands are for scripts on the daemon's host. They need root or the `stem` account because they read the daemon's local credential, which is mode 0600. |
+| `sudo stem reflect … --at-boot` | **UI planned** ([#2353](https://github.com/MustardSeedNetworks/stem/issues/2353)). Until then a reflector-only host records it once with this command. |
+| `sudo stem install-ca` | **UI.** Use **Settings > Daemon > Trust this certificate**, or the link under the sign-in form. It downloads the certificate for the computer you browse from. `install-ca` stays for the Stem host's own system store, which `curl` and other local clients read. The installers run it for you. |
+| `sudo stem update --automatic on/off` | **UI.** Use **Settings > Updates > Automatic updates**. |
+| `sudo stem update` (install now) | **UI planned** ([#2354](https://github.com/MustardSeedNetworks/stem/issues/2354)). Until then, turn automatic updates on, or run the command. |
+| `sudo stem update --automatic on --source DIR` | **Stays.** An offline update directory is install-time configuration for an air-gapped site. Settings shows the source. |
+| Restart: `sudo systemctl restart stem`, `launchctl kickstart -k`, `Restart-Service Stem` | **UI.** Use **Settings > Daemon > Restart Stem** ([Restarting from the web UI](#restarting-from-the-web-ui)). |
+| Start, stop, enable and status: `systemctl`, `launchctl`, `sc.exe` | **Stays.** The packages enable and start the service. A stopped daemon has no web UI to start it from, and status is for diagnosing one that does not answer. |
+| Manual source install: `sudo cp bin/stem`, `useradd`, `setcap` | **Stays.** These apply only to a hand-built install. The packages create the account and set the capabilities. |
+| `sudo ./bin/stem web` from a source checkout | **Stays (development).** A source build has no service account and no file capabilities, so it needs root to open raw sockets. Packaged installs run as the `stem` service. |
+| `sudo lsof`, `sudo kill` (Troubleshooting) | **Stays.** They diagnose another process on the host, outside Stem. |
 
 ---
 
