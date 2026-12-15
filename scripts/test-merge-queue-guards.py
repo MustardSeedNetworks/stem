@@ -79,13 +79,15 @@ if [[ "${joined}" == pr\ checks* ]]; then
   exit "${FAKE_CHECKS_EXIT:-0}"
 fi
 
+# FAKE_RELEASE_AGE is the latest release's age in seconds; "none" stands
+# for a repo with no release yet (404).
 if [[ "${joined}" == *releases/latest* ]]; then
-  emit '{"tag_name":"v0.30.0"}'
-  exit 0
-fi
-
-if [[ "${joined}" == *"/compare/"* ]]; then
-  emit '{"ahead_by":3,"commits":[{"commit":{"committer":{"date":"2026-10-01T00:00:00Z"}}}]}'
+  if [[ "${FAKE_RELEASE_AGE:-90000}" == none ]]; then
+    printf '%s\n' '{"message":"Not Found","status":"404"}'
+    exit 1
+  fi
+  emit "$(jq -cn --argjson age "${FAKE_RELEASE_AGE:-90000}" \
+    '{tag_name: "v0.30.0", published_at: (now - $age | floor | todateiso8601)}')"
   exit 0
 fi
 
@@ -210,6 +212,20 @@ class EnqueueWaitsForCIComplete(unittest.TestCase):
             )
             proc.gh_log = log.read_text(encoding="utf-8") if log.exists() else ""  # type: ignore[attr-defined]
             return proc
+
+    def test_recent_release_holds_the_release_pr(self) -> None:
+        proc = self.run_enqueue(FAKE_RELEASE_AGE="3600")
+        self.assertEqual(proc.returncode, 0, proc.stderr + proc.stdout + proc.gh_log)
+        self.assertIn("Holding: the latest release is 3600s old", proc.stdout)
+        self.assertNotIn("pr list", proc.gh_log)
+        self.assertNotIn("enqueuePullRequest", proc.gh_log)
+
+    def test_day_old_or_missing_release_enqueues(self) -> None:
+        for age in ("72000", "none"):
+            with self.subTest(age=age):
+                proc = self.run_enqueue(FAKE_RELEASE_AGE=age)
+                self.assertEqual(proc.returncode, 0, proc.stderr + proc.stdout + proc.gh_log)
+                self.assertEqual(proc.gh_log.count("jump=true"), 1)
 
     def test_missing_ci_complete_does_not_fail_the_run(self) -> None:
         proc = self.run_enqueue(FAKE_CI_CONCLUSIONS="missing", FAKE_ENQUEUE="expected")
