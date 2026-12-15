@@ -15,6 +15,7 @@ import (
 	"github.com/MustardSeedNetworks/foundation/pkg/credstore"
 	"github.com/MustardSeedNetworks/foundation/pkg/lockout"
 	"github.com/MustardSeedNetworks/foundation/pkg/password"
+	"github.com/MustardSeedNetworks/foundation/pkg/stepup"
 	"github.com/MustardSeedNetworks/foundation/pkg/totp"
 	"github.com/go-webauthn/webauthn/webauthn"
 )
@@ -55,6 +56,9 @@ type Manager struct {
 	// guard is the account lockout and the cap on concurrent password
 	// hashes, in front of every password and second-factor check.
 	guard *lockout.Guard
+	// stepUps holds the password step-up grants (stepup.go), checked
+	// through guard.
+	stepUps *stepup.Store
 }
 
 // NewManager creates an auth manager, with no credential store, for a
@@ -95,6 +99,7 @@ func NewManagerFromHash(username, passwordHash string) (*Manager, error) {
 		commitMu:      sync.Mutex{},
 		totp:          nil,
 		guard:         guard,
+		stepUps:       stepup.New(guard, nil),
 	}
 	m.totp = totp.New(managerStore{m}, DefaultTOTPIssuer, nil)
 	return m, nil

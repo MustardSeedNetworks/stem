@@ -208,6 +208,8 @@ interface AuthState {
   setupChecked: boolean;
   recoveryStatus: RecoveryStatus | null;
   showRecoveryForm: boolean;
+  /** startedAt of the daemon an administrator asked to restart; null when none is under way. */
+  restartingSince: string | null;
 }
 
 interface AuthActions {
@@ -242,6 +244,10 @@ interface AuthActions {
   setShowRecoveryForm: (show: boolean) => void;
   /** One-shot check of setup + recovery status on app load. */
   checkStatuses: () => Promise<void>;
+  /** The daemon accepted a restart: show the restart screen until it is back. */
+  beginRestart: (since: string) => void;
+  /** The restarted daemon answers: every session ended with the old one, so sign in. */
+  finishRestart: () => void;
 }
 
 export type PerformLoginResult = { ok: true } | { ok: false; error: ApiError };
@@ -281,6 +287,7 @@ export const useAuthStore = create<AuthStore>()(
       setupChecked: false,
       recoveryStatus: null,
       showRecoveryForm: false,
+      restartingSince: null,
 
       login: async (username, password): Promise<LoginResult> => {
         set({ loginLoading: true, loginError: null }, false, 'login/start');
@@ -458,6 +465,12 @@ export const useAuthStore = create<AuthStore>()(
       setRecoveryStatus: (status) => set({ recoveryStatus: status }, false, 'setRecoveryStatus'),
       setShowRecoveryForm: (show) => set({ showRecoveryForm: show }, false, 'setShowRecoveryForm'),
 
+      beginRestart: (since) => set({ restartingSince: since }, false, 'restart/begin'),
+      finishRestart: (): void => {
+        set({ restartingSince: null }, false, 'restart/finish');
+        tearDownSession(set, i18n.t('security:login.restarted'));
+      },
+
       checkStatuses: async (): Promise<void> => {
         try {
           const setupResponse = await fetch('/api/v1/setup/status', {
@@ -564,11 +577,21 @@ export async function authFetch(input: RequestInfo, init: RequestInit = {}): Pro
     // token separates "your session rotated" from "you may not do this", and
     // whatever the retry returns is the caller's to show. A read has no token
     // to refresh and is returned as it is.
-    if (mutating) {
+    // A refusal that names a field is the daemon's answer, not a stale token:
+    // a wrong step-up password, or a guarded action without its step-up.
+    // Retrying the first counts another failure toward the account lock; the
+    // second would present a token the first attempt already spent.
+    if (mutating && !(await namesField(response))) {
       invalidateCsrfToken();
       return send();
     }
   }
 
   return response;
+}
+
+/** Whether a failure body names the input it refuses. Leaves response unread. */
+async function namesField(response: Response): Promise<boolean> {
+  const failure = await failureFromResponse(response.clone());
+  return typeof failure.field === 'string' && failure.field !== '';
 }

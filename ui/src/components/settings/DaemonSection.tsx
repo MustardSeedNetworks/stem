@@ -1,8 +1,7 @@
 /**
  * DaemonSection — the Settings tab that says which daemon this UI is talking
  * to: the build it runs (/__version) and how long it has been up (the stats
- * poll the shell already makes). Read-only; the daemon is configured on the
- * command line, not here.
+ * poll the shell already makes), and restarts it (RestartStem).
  */
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -10,6 +9,7 @@ import { useAppContext } from '../../contexts/AppContext';
 import { useBuildVersion } from '../../hooks/useBuildVersion';
 import { formatUptime } from '../../lib/formatUptime';
 import { Card } from '../../shared/Card';
+import { RestartStem } from './RestartStem';
 
 export function DaemonSection(): ReactElement {
   const { t } = useTranslation('settings');
@@ -33,6 +33,7 @@ export function DaemonSection(): ReactElement {
           </div>
         ))}
       </dl>
+      <RestartStem />
     </Card>
   );
 }

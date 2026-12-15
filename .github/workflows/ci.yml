@@ -1803,11 +1803,19 @@ jobs:
         mkdir -m 0700 /tmp/stem-firstrun
         STEM_DATA_DIR=/tmp/stem-firstrun STEM_TLS_CERTS_DIR=/tmp/stem-firstrun/certs \
           nohup ./bin/stem web -p 8454 > firstrun.log 2>&1 &
+        # A third daemon, claimed with the same password, for
+        # e2e/restart-stem.spec.ts: restarting ends every session, so it must
+        # not be the suite's daemon.
+        mkdir -m 0700 /tmp/stem-restart
+        STEM_DATA_DIR=/tmp/stem-restart ./bin/stem setup --password-stdin < /tmp/stem-e2e-admin-password
+        STEM_DATA_DIR=/tmp/stem-restart STEM_TLS_CERTS_DIR=/tmp/stem-restart/certs \
+          nohup ./bin/stem web -p 8464 > restart.log 2>&1 &
         echo "Waiting for server to start..."
         i=1
         while [ "$i" -le 30 ]; do
           if curl -skf https://localhost:8444/health/ready 2>/dev/null &&
-            curl -skf https://localhost:8454/__version 2>/dev/null; then
+            curl -skf https://localhost:8454/__version 2>/dev/null &&
+            curl -skf https://localhost:8464/__version 2>/dev/null; then
             echo "Server ready after $i attempts"
             exit 0
           fi
@@ -1820,9 +1828,9 @@ jobs:
           i=$((i + 1))
         done
         echo "Server failed to start after 30 attempts"
-        cat server.log firstrun.log
+        cat server.log firstrun.log restart.log
         exit 1
-      test-command: cd ui && E2E_ADMIN_PASSWORD="$(cat /tmp/stem-e2e-admin-password)" E2E_FIRSTRUN_URL=https://localhost:8454 E2E_FIRSTRUN_DATA_DIR=/tmp/stem-firstrun E2E_BASE_URL=https://localhost:8444 PLAYWRIGHT_IGNORE_HTTPS_ERRORS=true npx playwright test --project="$BROWSER" --grep-invert @smoke --shard="$SHARD/$SHARD_COUNT"
+      test-command: cd ui && E2E_ADMIN_PASSWORD="$(cat /tmp/stem-e2e-admin-password)" E2E_RESTART_URL=https://localhost:8464 E2E_RESTART_PASSWORD="$(cat /tmp/stem-e2e-admin-password)" E2E_FIRSTRUN_URL=https://localhost:8454 E2E_FIRSTRUN_DATA_DIR=/tmp/stem-firstrun E2E_BASE_URL=https://localhost:8444 PLAYWRIGHT_IGNORE_HTTPS_ERRORS=true npx playwright test --project="$BROWSER" --grep-invert @smoke --shard="$SHARD/$SHARD_COUNT"
       smoke-command: cd ui && E2E_ADMIN_PASSWORD="$(cat /tmp/stem-e2e-admin-password)" E2E_BASE_URL=https://localhost:8444 PLAYWRIGHT_IGNORE_HTTPS_ERRORS=true npx playwright test --grep @smoke
 
 

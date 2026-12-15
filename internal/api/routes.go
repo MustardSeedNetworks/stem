@@ -129,6 +129,17 @@ func (s *Server) apiRoutes() []route.Route {
 			CSRF:    true,
 			Limiter: limitAPI,
 		},
+		// Restart (ADR-0013): changes the host, so a browser session confirms
+		// it with the password (requireStepUp); the local CLI credential
+		// passes without one.
+		{
+			Path:    "/api/v1/service/restart",
+			Handler: s.requireStepUp(s.handleServiceRestart),
+			Methods: post,
+			Auth:    true,
+			CSRF:    true,
+			Limiter: limitAPI,
+		},
 		// Modules (public catalog).
 		{Path: "/api/v1/modules", Handler: s.handleModules, Methods: get, Limiter: limitAPI},
 		{Path: "/api/v1/modules/", Handler: s.handleModuleByName, Methods: get, Limiter: limitAPI},
@@ -149,6 +160,16 @@ func (s *Server) authRoutes() []route.Route {
 		// its normal case has none, and SameSite=Strict cookies block the
 		// browser CSRF vector — accepted defense-in-depth edge, see ADR-0009.
 		{Path: "/api/v1/auth/refresh", Handler: s.handleAuthRefresh, Methods: post, CSRF: true, Limiter: limitAuth},
+		// Password step-up (ADR-0013): the password again, for one action
+		// that changes the host. Counted by the sign-in lockout.
+		{
+			Path:    "/api/v1/auth/step-up",
+			Handler: s.handleStepUp,
+			Methods: post,
+			Auth:    true,
+			CSRF:    true,
+			Limiter: limitAuth,
+		},
 		{Path: "/api/v1/auth/csrf-token", Handler: s.handleAuthCSRF, Methods: get, Auth: true, Limiter: limitAPI},
 		// MFA — TOTP management requires auth; the login finisher does not (it
 		// presents an mfa_token from the password stage as proof of intent, and

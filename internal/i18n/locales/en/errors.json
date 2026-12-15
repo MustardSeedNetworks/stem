@@ -65,5 +65,11 @@
       "message": "The server did not answer in time.",
       "hint": "Check that the service is running and reachable, then try again."
     }
+  },
+  "stepUp": {
+    "unreadable": "The server answered the password check without a confirmation.",
+    "unreadableHint": "Try again. If it keeps happening, check the service log.",
+    "noStartedAt": "Stem did not report when it started, so the restart could not be followed.",
+    "noStartedAtHint": "Reload the page and try again."
   }
 }

@@ -18,6 +18,7 @@ import (
 	"golang.org/x/sys/windows/svc/eventlog"
 	"golang.org/x/sys/windows/svc/mgr"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/reexec"
 	"github.com/MustardSeedNetworks/foundation/pkg/securedir"
 
 	"github.com/MustardSeedNetworks/stem/internal/api"
@@ -433,11 +434,26 @@ func prepareDaemon() (func(context.Context) error, error) {
 
 	// The port is explicit so a busy 8444 refuses to start instead of walking
 	// to a neighbour the firewall rule does not open.
-	srv, err := api.NewServer(api.ListenAddr{Port: defaultWebPort, Explicit: true})
+	listen := api.ListenAddr{Port: defaultWebPort, Explicit: true}
+	srv, err := api.NewServer(listen)
 	if err != nil {
 		return nil, err
 	}
-	return srv.RunContext, nil
+	// Windows cannot replace a running process, so a restart an administrator
+	// asks for runs the daemon again inside the running service
+	// (foundation pkg/reexec); the service control manager sees no stop.
+	return func(ctx context.Context) error {
+		return reexec.Run(nil, func() error {
+			if srv == nil {
+				if srv, err = api.NewServer(listen); err != nil {
+					return err
+				}
+			}
+			runErr := srv.RunContext(ctx)
+			srv = nil
+			return runErr
+		})
+	}, nil
 }
 
 // reportToEventLog writes a refusal to the Windows Application log under the

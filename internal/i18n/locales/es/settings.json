@@ -522,7 +522,19 @@
     "version": "Versión",
     "commit": "Commit",
     "buildTime": "Compilado",
-    "uptime": "Tiempo activo"
+    "uptime": "Tiempo activo",
+    "restart": "Reiniciar Stem",
+    "restartWhat": "Vuelve a iniciar el servicio de Stem en el mismo lugar. Úselo después de cambiar el archivo de configuración o de instalar una actualización.",
+    "restartTitle": "¿Reiniciar Stem?",
+    "restartWarning": "Se cierra la sesión de todas las personas conectadas a Stem, y se detiene cualquier prueba o reflector en curso. Un reflector configurado para iniciarse con el sistema vuelve solo.",
+    "restartConfirm": "Reiniciar",
+    "passwordLabel": "Su contraseña",
+    "passwordHint": "Reiniciar cambia el equipo, así que confirme con su contraseña de Stem.",
+    "restarting": "Stem se está reiniciando…",
+    "restartingDetail": "Se le pedirá que inicie sesión de nuevo cuando vuelva.",
+    "restartSlow": "Stem no ha vuelto después de dos minutos.",
+    "restartSlowHint": "Compruebe que el servicio está en ejecución y lea su registro. Siga esperando si el equipo tarda en iniciarse.",
+    "keepWaiting": "Seguir esperando"
   },
   "tabs": {
     "label": "Secciones de configuración",

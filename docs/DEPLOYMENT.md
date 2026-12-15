@@ -187,6 +187,17 @@ and start the service again. `stem test` and `stem reflect` on the daemon's
 host keep working through restarts: the daemon publishes a new local
 credential each time it starts.
 
+### Restarting from the web UI
+
+**Settings > Daemon > Restart Stem** restarts the service without a terminal.
+It asks for your password again (a password step-up, ADR-0013), stops a
+running test or reflector, signs everyone out, shuts down gracefully and
+starts the same binary again in place, so systemd and launchd see the service
+keep running (`NRestarts` stays 0) and the Windows service stays started. The
+page waits until the daemon answers again, then shows sign-in. Use it after
+editing `/etc/stem/environment` or `stem.yaml`, or after an update replaced
+the binary.
+
 ### Environment Variables
 
 | Variable | Description | Default |

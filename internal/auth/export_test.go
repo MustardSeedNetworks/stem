@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/MustardSeedNetworks/foundation/pkg/lockout"
+	"github.com/MustardSeedNetworks/foundation/pkg/stepup"
 )
 
 // export_test.go exposes unexported seams to the external `auth_test`
@@ -30,6 +31,7 @@ func SetLockoutForTest(m *Manager, tune func(*lockout.Config)) {
 		panic(err)
 	}
 	m.guard = guard
+	m.stepUps = stepup.New(guard, cfg.Now)
 }
 
 // SetClockForTest replaces the login guard's clock so lockout expiry can be

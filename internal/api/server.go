@@ -94,6 +94,7 @@ import (
 	"github.com/MustardSeedNetworks/foundation/pkg/password"
 	fndratelimit "github.com/MustardSeedNetworks/foundation/pkg/ratelimit"
 	"github.com/MustardSeedNetworks/foundation/pkg/recovery"
+	"github.com/MustardSeedNetworks/foundation/pkg/reexec"
 	"github.com/MustardSeedNetworks/foundation/pkg/session"
 	"github.com/MustardSeedNetworks/foundation/pkg/setupcode"
 
@@ -181,6 +182,7 @@ type Server struct {
 	publishedURL      atomic.Pointer[string]       // base URL this daemon published for the local CLI (#1166), nil when none
 	runInstanceID     string                       // per-daemon segment of every run ID (#1166)
 	tlsFingerprint    httpserver.FingerprintCache  // Cached SHA-256 fingerprint of the active TLS cert (exposed via /__version)
+	restartRequests   chan struct{}                // an administrator's restart (handleServiceRestart), taken by RunContext
 	background        *BackgroundComponents        // Run-scoped long-lived goroutines (reflector-stats SSE publisher); ordered Start/Stop (background.go)
 
 	// executorResolver maps a module name to a factory producing a
@@ -369,6 +371,7 @@ func newLockedServer(
 	s.currentRunID = ""
 	s.testResult = nil
 	s.startTime = time.Now()
+	s.restartRequests = make(chan struct{}, 1)
 	s.selectedIface = defaultIface
 	s.mode = modeTestMaster
 	s.reflectorConfig = ReflectorConfig{
@@ -552,7 +555,7 @@ func (s *Server) corsMiddleware(next http.Handler) http.Handler {
 		// Set CORS headers for allowed origins.
 		w.Header().Set("Access-Control-Allow-Origin", origin)
 		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
-		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, "+csrfHeaderName)
+		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, "+csrfHeaderName+", "+StepUpHeader)
 		w.Header().Set("Access-Control-Allow-Credentials", "true") // Allow cookies in CORS requests
 		w.Header().Set("Access-Control-Max-Age", "3600")
 		w.Header().Set("Access-Control-Expose-Headers", APIVersionHeader+", "+csrfHeaderName)
@@ -684,6 +687,12 @@ func (s *Server) RunContext(parent context.Context) error {
 	case <-ctx.Done():
 		logging.Info("Shutdown signal received, initiating graceful shutdown...")
 		return s.Shutdown()
+	case <-s.restartRequests:
+		logging.Info("Restarting: shutting down gracefully, then starting again", "event", "service.restarting")
+		if err := s.Shutdown(); err != nil {
+			return err
+		}
+		return reexec.ErrRestart
 	}
 }
 
