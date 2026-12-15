@@ -522,7 +522,19 @@
     "version": "Version",
     "commit": "Commit",
     "buildTime": "Built",
-    "uptime": "Uptime"
+    "uptime": "Uptime",
+    "restart": "Restart Stem",
+    "restartWhat": "Starts the Stem service again in place. Use it after changing the configuration file or installing an update.",
+    "restartTitle": "Restart Stem?",
+    "restartWarning": "Everyone signed in to Stem is signed out, and a running test or reflector stops. A reflector set to start at boot comes back on its own.",
+    "restartConfirm": "Restart",
+    "passwordLabel": "Your password",
+    "passwordHint": "Restarting changes the host, so confirm with your Stem password.",
+    "restarting": "Stem is restarting…",
+    "restartingDetail": "You will be asked to sign in again when it is back.",
+    "restartSlow": "Stem has not come back after two minutes.",
+    "restartSlowHint": "Check that the service is running and read its log. Keep waiting if the host is slow to start.",
+    "keepWaiting": "Keep waiting"
   },
   "tabs": {
     "label": "Settings sections",

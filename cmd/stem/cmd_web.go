@@ -11,6 +11,7 @@ import (
 	"strconv"
 
 	"github.com/MustardSeedNetworks/foundation/pkg/instance"
+	"github.com/MustardSeedNetworks/foundation/pkg/reexec"
 
 	"github.com/MustardSeedNetworks/stem/internal/api"
 	"github.com/MustardSeedNetworks/stem/internal/version"
@@ -47,12 +48,16 @@ func webCmd(args []string) {
 	_, _ = fmt.Fprintf(os.Stdout, "%s %s - WebUI Server\n", ProductName, version.GetVersion())
 	_, _ = fmt.Fprintf(os.Stdout, "Starting on https://%s\n", net.JoinHostPort(*host, strconv.Itoa(*port)))
 
-	srv, err := api.NewServer(listen)
-	if err != nil {
-		_, _ = fmt.Fprintf(os.Stderr, "Error: %v\n", err)
-		os.Exit(1)
-	}
-	err = srv.Run()
+	// A restart an administrator asks for (POST /api/v1/service/restart) is a
+	// graceful shutdown, then a fresh run of this binary in the same process
+	// (foundation pkg/reexec): the service manager sees no failed exit.
+	err = reexec.Run(os.Args[1:], func() error {
+		srv, newErr := api.NewServer(listen)
+		if newErr != nil {
+			return newErr
+		}
+		return srv.Run()
+	})
 	if err != nil {
 		// A refused start is not a server error: another daemon already owns
 		// this data directory, and the message already names which one.

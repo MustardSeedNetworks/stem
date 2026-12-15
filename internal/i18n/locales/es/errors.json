@@ -65,5 +65,11 @@
       "message": "El servidor no respondió a tiempo.",
       "hint": "Compruebe que el servicio está en ejecución y es accesible, y vuelva a intentarlo."
     }
+  },
+  "stepUp": {
+    "unreadable": "El servidor respondió a la comprobación de la contraseña sin una confirmación.",
+    "unreadableHint": "Inténtelo de nuevo. Si sigue ocurriendo, revise el registro del servicio.",
+    "noStartedAt": "Stem no indicó cuándo se inició, así que no se pudo seguir el reinicio.",
+    "noStartedAtHint": "Recargue la página e inténtelo de nuevo."
   }
 }

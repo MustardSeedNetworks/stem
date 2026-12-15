@@ -477,6 +477,29 @@ describe('authFetch', () => {
     expect(useAuthStore.getState().isAuthenticated).toBe(true);
   });
 
+  it.each([
+    ['a wrong step-up password', 'password'],
+    ['a missing step-up token', 'X-Stem-Step-Up'],
+  ])('a mutating 403 naming a field (%s) is returned without a retry', async (_case, field) => {
+    // A retried step-up would count a second wrong password toward the lock,
+    // and a retried guarded action would present a token already spent.
+    useAuthStore.setState({ isAuthenticated: true });
+    const sent: string[] = [];
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+      if (String(input).includes('/auth/csrf-token')) {
+        return Promise.resolve(jsonResponse({ token: 'csrf-1' }));
+      }
+      sent.push(String(input));
+      return Promise.resolve(
+        jsonResponse({ code: 'permission_denied', message: 'no', field }, 403),
+      );
+    });
+    const res = await authFetch('/api/v1/auth/step-up', { method: 'POST', body: '{}' });
+    expect(res.status).toBe(403);
+    expect(sent).toHaveLength(1);
+    expect(useAuthStore.getState().isAuthenticated).toBe(true);
+  });
+
   it('a mutating 403 from a stale CSRF token is retried once with a fresh one and the retry is returned', async () => {
     useAuthStore.setState({ isAuthenticated: true });
     let tokens = 0;

@@ -24,6 +24,7 @@ import { ProductMark } from '../../ui/ProductMark';
 import { ActionErrorNotice } from '../ActionErrorNotice';
 import { RecoveryForm } from '../recovery/RecoveryForm';
 import { SetupWizard } from '../setup/SetupWizard';
+import { RestartProgress } from './RestartProgress';
 
 export function AuthGate(): ReactElement {
   const { t } = useTranslation(['security', 'common']);
@@ -40,6 +41,7 @@ export function AuthGate(): ReactElement {
   const setupChecked = useAuthStore((s) => s.setupChecked);
   const recoveryStatus = useAuthStore((s) => s.recoveryStatus);
   const showRecoveryForm = useAuthStore((s) => s.showRecoveryForm);
+  const restartingSince = useAuthStore((s) => s.restartingSince);
   const setShowRecoveryForm = useAuthStore((s) => s.setShowRecoveryForm);
 
   // react-hook-form instances for login + MFA verify (#332).
@@ -123,6 +125,16 @@ export function AuthGate(): ReactElement {
   const handleBackToLogin = useCallback(() => {
     useAuthStore.getState().setShowRecoveryForm(false);
   }, []);
+
+  const handleRestarted = useCallback(() => {
+    useAuthStore.getState().finishRestart();
+  }, []);
+
+  // A restart an administrator asked for ends every session; until the
+  // restarted daemon answers, nothing else (sign-in included) can work.
+  if (restartingSince !== null) {
+    return <RestartProgress since={restartingSince} onBack={handleRestarted} />;
+  }
 
   return (
     <>
