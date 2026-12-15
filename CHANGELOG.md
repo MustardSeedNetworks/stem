@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.43.10](https://github.com/MustardSeedNetworks/stem/compare/v0.43.9...v0.43.10) (2026-12-15)
+
+
+### Bug Fixes
+
+* **deps:** update dependency @tanstack/react-query to v5.108.6 ([#2311](https://github.com/MustardSeedNetworks/stem/issues/2311)) ([be1714a](https://github.com/MustardSeedNetworks/stem/commit/be1714a534d445c991906bcea40ef5df8ef3b2c7))
+* **deps:** update fontsource monorepo ([#2313](https://github.com/MustardSeedNetworks/stem/issues/2313)) ([37f7830](https://github.com/MustardSeedNetworks/stem/commit/37f78309d3f418d4f5302e155c6c51ce73903c73))
+
 ## [0.43.9](https://github.com/MustardSeedNetworks/stem/compare/v0.43.8...v0.43.9) (2026-12-15)
 
 
