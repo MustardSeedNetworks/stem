@@ -75,6 +75,10 @@ func (s *Server) handleTestStart(w http.ResponseWriter, r *http.Request) {
 	if !s.validateInterfaceForTest(w, r, iface) {
 		return
 	}
+	if approvalErr := s.requireApprovedInterface(iface); approvalErr != nil {
+		writeError(w, r, approvalErr)
+		return
+	}
 	if s.refuseWithoutDataplane(w, r, "test start") {
 		return
 	}

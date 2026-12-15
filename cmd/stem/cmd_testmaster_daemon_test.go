@@ -18,6 +18,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/api"
 	"github.com/MustardSeedNetworks/stem/internal/daemonclient"
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
+	"github.com/MustardSeedNetworks/stem/internal/ifapproval"
 	"github.com/MustardSeedNetworks/stem/internal/license"
 	"github.com/MustardSeedNetworks/stem/internal/netif"
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
@@ -52,7 +53,15 @@ func realDaemonClient(t *testing.T, exec api.TestExecutor) (*daemonclient.Client
 		t.Skip("no network interface available")
 	}
 
-	s, err := api.NewServer(api.ListenAddr{Port: 8444})
+	// The CLI's run reaches the daemon's approval gate: approve the host's
+	// interfaces, as an administrator would have.
+	interfaces := ifapproval.Own(filepath.Join(t.TempDir(), ifapproval.FileName))
+	for _, iface := range ifaces {
+		if _, approveErr := interfaces.Approve(t.Context(), iface.Name); approveErr != nil {
+			t.Fatalf("approve %s: %v", iface.Name, approveErr)
+		}
+	}
+	s, err := api.NewServer(api.ListenAddr{Port: 8444}, interfaces)
 	if err != nil {
 		t.Fatalf("NewServer: %v", err)
 	}

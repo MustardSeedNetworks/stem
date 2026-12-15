@@ -1,0 +1,17 @@
+# Root helper socket for interface approvals (ADR-0013, D-STEM-95). The stem
+# service account asks it to record an administrator's approval in the
+# root-owned /etc/stem/interfaces; only root and the stem group may connect.
+[Unit]
+Description=The Stem - interface approval helper socket
+Documentation=https://github.com/MustardSeedNetworks/stem/blob/main/docs/adr/0013-password-step-up-for-host-actions.md
+
+[Socket]
+ListenStream=/run/stem-interface-approve.sock
+SocketUser=root
+SocketGroup=stem
+SocketMode=0660
+Accept=yes
+MaxConnections=4
+
+[Install]
+WantedBy=sockets.target

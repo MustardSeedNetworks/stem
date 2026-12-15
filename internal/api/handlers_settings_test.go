@@ -21,7 +21,7 @@ func setupSettingsTestServer(t testing.TB) *api.Server {
 	t.Setenv("STEM_DATA_DIR", t.TempDir())
 	api.SeedAdminForTest(t, "settingstest", "settingspass123")
 
-	s, err := api.NewServer(api.ListenAddr{Port: 8444})
+	s, err := api.NewServer(api.ListenAddr{Port: 8444}, api.InterfacesForTest(t))
 	if err != nil {
 		t.Fatalf("NewServer() error: %v", err)
 	}

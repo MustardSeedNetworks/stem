@@ -14,7 +14,7 @@ import (
 func TestRequireAuthRejectsARefreshToken(t *testing.T) {
 	t.Setenv("STEM_DATA_DIR", t.TempDir())
 	SeedAdminForTest(t, "tokentypetest", "tokentypepass123")
-	s, err := NewServer(ListenAddr{Port: 8444})
+	s, err := NewServer(ListenAddr{Port: 8444}, testInterfaces(t))
 	if err != nil {
 		t.Fatalf("NewServer: %v", err)
 	}

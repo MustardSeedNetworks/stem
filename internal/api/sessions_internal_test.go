@@ -13,7 +13,7 @@ func TestNewServerRefusesTheRemovedJWTSecret(t *testing.T) {
 	t.Setenv("STEM_DATA_DIR", t.TempDir())
 	for _, value := range []string{"a-secret-from-an-old-unit-file", ""} {
 		t.Setenv(retiredSessionEnv, value)
-		if _, err := NewServer(ListenAddr{Port: 8444}); !errors.Is(err, errJWTSecretSet) {
+		if _, err := NewServer(ListenAddr{Port: 8444}, testInterfaces(t)); !errors.Is(err, errJWTSecretSet) {
 			t.Errorf("%s=%q: NewServer() = %v, want errJWTSecretSet", retiredSessionEnv, value, err)
 		}
 	}

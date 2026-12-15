@@ -32,6 +32,7 @@ func canonicalVerbs() []string {
 		"reflect", "test", "web", "license", "list-tests",
 		"help", "tutorial", "glossary", "version", "install-ca",
 		"update", "status", "logs", "support-bundle", "backup", "restore", "setup", "service",
+		"interface",
 	}
 }
 

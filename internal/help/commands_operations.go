@@ -340,3 +340,35 @@ the one-time code it writes to <data directory>/setup/setup-code.`,
 		SeeAlso: []string{"web", "backup"},
 	}
 }
+
+// InterfaceCommand documents the interface subcommand (D-STEM-95).
+func InterfaceCommand() CommandHelp {
+	return CommandHelp{
+		Name:    "interface",
+		Summary: "List, approve or withdraw the interfaces Stem may test on",
+		Description: `Stem sends test traffic only on host interfaces an administrator approved.
+The web UI lists every interface and approves one when the administrator
+chooses it and re-enters the password; this command edits the same file for a
+host with no browser at hand. The approvals are one name per line in
+/etc/stem/interfaces (/usr/local/stem/interfaces on macOS,
+%ProgramData%\stem\interfaces on Windows), which only the administrator account
+may write, so approve and remove run with sudo or from an elevated prompt. The
+daemon reads the file before every run: a change applies at once, with no
+restart.`,
+		Usage: "stem interface (list | approve INTERFACE | remove INTERFACE)",
+		Flags: []FlagHelp{},
+		Examples: []Example{
+			{
+				Desc:    "Approve eth1 for test traffic",
+				Command: "sudo stem interface approve eth1",
+				Output:  "Approved eth1: Stem may send test traffic on it now.",
+			},
+			{
+				Desc:    "List the approved interfaces",
+				Command: "stem interface list",
+				Output:  "eth1",
+			},
+		},
+		SeeAlso: []string{"test", "reflect", "web"},
+	}
+}

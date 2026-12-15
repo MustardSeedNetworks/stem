@@ -102,6 +102,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/api/ratelimit"
 	"github.com/MustardSeedNetworks/stem/internal/api/sse"
 	"github.com/MustardSeedNetworks/stem/internal/auth"
+	"github.com/MustardSeedNetworks/stem/internal/ifapproval"
 	"github.com/MustardSeedNetworks/stem/internal/license"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 	"github.com/MustardSeedNetworks/stem/internal/netif"
@@ -155,7 +156,8 @@ type Server struct {
 	runPlan           *runPlan
 	startTime         time.Time
 	selectedIface     string
-	mode              string // "reflector" or "test_master"
+	interfaces        ifapproval.Store // interfaces an administrator approved (D-STEM-95)
+	mode              string           // "reflector" or "test_master"
 	reflectorConfig   ReflectorConfig
 	reflectorExec     *reflector.Executor // Active reflector executor (nil when not in reflector mode)
 	reflectorRelease  func()              // Releases the running reflector's run-lock hold; nil when none is held
@@ -245,8 +247,10 @@ type ListenAddr struct {
 // data directory first, and returns an error when another daemon holds it or
 // the credential store is damaged. The returned Server holds the lock until
 // Shutdown and has not started listening yet; call Run to bind the TLS
-// listener and serve.
-func NewServer(listen ListenAddr) (*Server, error) {
+// listener and serve. interfaces is where it reads and records the
+// administrator's interface approvals: ifapproval.Installed for the service,
+// ifapproval.Own for a daemon run with --interface-policy-file.
+func NewServer(listen ListenAddr, interfaces ifapproval.Store) (*Server, error) {
 	// Initialize license manager. A state Stem cannot use is reported once
 	// here rather than on every gated request; the entitlement consequence is
 	// hasFeature's, which grants only the Free features without a manager.
@@ -293,6 +297,7 @@ func NewServer(listen ListenAddr) (*Server, error) {
 		return nil, err
 	}
 	s.instanceLock = lock
+	s.interfaces = interfaces
 	return s, nil
 }
 
