@@ -44,7 +44,7 @@ func startupLog(t *testing.T) string {
 	}
 	t.Cleanup(logging.Reset)
 
-	s, err := NewServer(ListenAddr{Port: 8444})
+	s, err := NewServer(ListenAddr{Port: 8444}, testInterfaces(t))
 	if err != nil {
 		t.Fatalf("NewServer: %v", err)
 	}

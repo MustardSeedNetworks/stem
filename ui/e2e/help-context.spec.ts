@@ -135,11 +135,15 @@ test('a help click batched with a navigation opens help for the destination', as
   await useRole(page, 'test_master');
   await page.goto('/tests/benchmark/');
   await page.getByTestId('page-header-help-button').waitFor();
-  // Hold the destination's chunk back so the window between the address bar
-  // and the committed route is wide enough to assert inside, instead of being
-  // whatever the machine gives us.
+  // Hold the destination's chunk until the test has asserted inside the window
+  // between the address bar and the committed route, then release it. The
+  // window is as wide as the test needs, not whatever the machine gives us.
+  let releaseChunk: () => void = () => {};
+  const chunkReleased = new Promise<void>((resolve) => {
+    releaseChunk = resolve;
+  });
   await page.route(/MeasurePage.*\.js(\?.*)?$/, async (route) => {
-    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await chunkReleased;
     await route.continue();
   });
   await page.evaluate(() => {
@@ -157,6 +161,7 @@ test('a help click batched with a navigation opens help for the destination', as
   // belongs to OAM, so it waits rather than opening over the page the
   // user is leaving with that page's help in it.
   await expect(page.getByTestId('help-drawer')).toBeHidden();
+  releaseChunk();
   await expect(page.getByTestId('help-drawer')).toContainText('Frame Delay Measurement');
 });
 

@@ -83,6 +83,9 @@ running=no
 if command -v systemctl >/dev/null 2>&1; then
     systemctl daemon-reload || true
     systemctl enable stem.service >/dev/null 2>&1 || true
+    # The root helper that records interface approvals for the stem account
+    # (ADR-0013): socket-activated, so nothing runs until one is asked for.
+    systemctl enable --now stem-interface-approve.socket >/dev/null 2>&1 || true
     # The daily update check exits before any network call until an operator
     # turns automatic updates on, so it is always enabled: the Settings toggle
     # then needs no root.

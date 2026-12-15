@@ -21,7 +21,12 @@
     "select": "Select network interface",
     "driver": "Driver",
     "physical": "Physical",
-    "showAll": "Show all interfaces"
+    "showAll": "Show all interfaces",
+    "needsApproval": "needs administrator approval",
+    "approveTitle": "Approve {{name}} for test traffic",
+    "approveBody": "Stem sends test traffic only on interfaces an administrator approved. Approving {{name}} lets every test and the reflector use it from now on; no restart is needed.",
+    "approvePasswordHint": "Approving an interface changes what Stem may do on this host, so confirm with your Stem password.",
+    "approveConfirm": "Approve {{name}}"
   },
   "testing": {
     "defaultFrameSize": "Default Frame Size",

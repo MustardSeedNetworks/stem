@@ -80,9 +80,11 @@ describe('HistoryPage — list + detail', () => {
     expect(lines[1]).toContain('RFC 2544 throughput');
   });
 
-  it('offers no export when there is nothing to export', () => {
+  it('says plainly that no run has completed, and offers no export', () => {
     useHistoryStore.setState({ results: [] });
     render(<HistoryPage />);
+
+    expect(screen.getByText(/no test has completed yet/i)).toBeInTheDocument();
 
     expect(screen.queryByTestId('history-export-csv')).toBeNull();
     expect(screen.queryByTestId('history-export-json')).toBeNull();

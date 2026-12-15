@@ -24,6 +24,7 @@ func GetAllCommands() map[string]CommandHelp {
 		"backup":         BackupCommand(),
 		"restore":        RestoreCommand(),
 		"setup":          SetupCommand(),
+		"interface":      InterfaceCommand(),
 		"service":        ServiceCommand(),
 	}
 }
@@ -318,6 +319,16 @@ The web interface includes:
 				Required:   false,
 				TechDesc:   "IP address to bind to; 127.0.0.1 keeps the web interface off the network",
 				LaymanDesc: "Which IP address to listen on",
+			},
+			{
+				Short:    "",
+				Long:     "--interface-policy-file",
+				Type:     TypeString,
+				Default:  "the installed approvals file",
+				Required: false,
+				TechDesc: "Interface approvals file owned by this process, for a daemon run by hand; " +
+					"the installed service reads the root-owned file (`stem interface list` prints its path)",
+				LaymanDesc: "Where this daemon keeps the interfaces an administrator approved",
 			},
 		},
 		Examples: []Example{

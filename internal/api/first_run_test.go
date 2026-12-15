@@ -15,6 +15,7 @@ import (
 
 	"github.com/MustardSeedNetworks/stem/internal/api"
 	"github.com/MustardSeedNetworks/stem/internal/auth"
+	"github.com/MustardSeedNetworks/stem/internal/ifapproval"
 )
 
 // firstRunPassword clears the layered password policy (length, zxcvbn).
@@ -30,7 +31,7 @@ func unconfiguredEnv(t *testing.T) string {
 
 func newFirstRunServer(t *testing.T) *api.Server {
 	t.Helper()
-	s, err := api.NewServer(api.ListenAddr{Port: 8444})
+	s, err := api.NewServer(api.ListenAddr{Port: 8444}, ifapproval.Own(filepath.Join(t.TempDir(), ifapproval.FileName)))
 	if err != nil {
 		t.Fatalf("NewServer() on a fresh install: %v", err)
 	}
@@ -272,7 +273,10 @@ func TestCredentialSourceRefusals(t *testing.T) {
 		); err != nil {
 			t.Fatalf("write damaged store: %v", err)
 		}
-		if _, err := api.NewServer(api.ListenAddr{Port: 8444}); err == nil {
+		if _, err := api.NewServer(
+			api.ListenAddr{Port: 8444},
+			ifapproval.Own(filepath.Join(t.TempDir(), ifapproval.FileName)),
+		); err == nil {
 			t.Fatal("NewServer() over a damaged credential store succeeded; want a refusal, not first-run setup")
 		}
 	})
@@ -282,7 +286,10 @@ func TestCredentialSourceRefusals(t *testing.T) {
 		if err := os.Remove(filepath.Join(storeDir, "credential.key")); err != nil {
 			t.Fatalf("remove the key: %v", err)
 		}
-		if _, err := api.NewServer(api.ListenAddr{Port: 8444}); err == nil {
+		if _, err := api.NewServer(
+			api.ListenAddr{Port: 8444},
+			ifapproval.Own(filepath.Join(t.TempDir(), ifapproval.FileName)),
+		); err == nil {
 			t.Fatal("NewServer() over a store with no key succeeded; want a refusal, not first-run setup")
 		}
 	})

@@ -6,7 +6,7 @@
  */
 
 import i18n from 'i18next';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defaultNs, languages, namespaces } from './index';
 
 describe('i18n configuration', () => {
@@ -92,5 +92,41 @@ describe('i18n key resolution', () => {
     const es = i18n.t('common:plurals.testCount', { count: 1 });
     expect(es).not.toBe(en);
     expect(es).toMatch(/prueba/i);
+  });
+});
+
+describe('i18n boot language', () => {
+  const originalDocLang = document.documentElement.lang;
+
+  afterEach(() => {
+    localStorage.removeItem('stem-language');
+    document.documentElement.lang = originalDocLang;
+    vi.resetModules();
+  });
+
+  // A fresh module graph re-runs init, which is what a page load does.
+  async function boot() {
+    vi.resetModules();
+    const { default: booted } = await import('./index');
+    return booted;
+  }
+
+  it('starts in the language stored under stem-language', async () => {
+    localStorage.setItem('stem-language', 'es');
+
+    const booted = await boot();
+
+    expect(booted.language).toBe('es');
+    expect(document.documentElement.lang).toBe('es');
+    expect(booted.t('common:plurals.testCount', { count: 1 })).toMatch(/prueba/i);
+  });
+
+  it('starts in a supported language when nothing is stored', async () => {
+    localStorage.removeItem('stem-language');
+
+    const booted = await boot();
+
+    expect(['en', 'es']).toContain(booted.resolvedLanguage);
+    expect(document.documentElement.lang).toMatch(/^[a-z]{2}(-[A-Z]{2})?$/);
   });
 });

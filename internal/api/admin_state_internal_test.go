@@ -126,7 +126,7 @@ func TestLegacyCredentialFileIsNotReadAndIsRemovedOnClaim(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	s, err := NewServer(ListenAddr{Port: 8444})
+	s, err := NewServer(ListenAddr{Port: 8444}, testInterfaces(t))
 	if err != nil {
 		t.Fatalf("NewServer: %v", err)
 	}
@@ -158,7 +158,7 @@ func TestLegacyCredentialFileIsNotReadAndIsRemovedOnClaim(t *testing.T) {
 // hash run, so an unauthenticated caller cannot make the daemon hash.
 func TestSetupCodeIsCheckedBeforeTheHash(t *testing.T) {
 	t.Setenv("STEM_DATA_DIR", t.TempDir())
-	s, err := NewServer(ListenAddr{Port: 8444})
+	s, err := NewServer(ListenAddr{Port: 8444}, testInterfaces(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -232,7 +232,7 @@ func recoveryBody(t *testing.T, token, plaintext string) string {
 // and every session issued before it ends.
 func TestRecoveryClearsSecondFactorsAndSessions(t *testing.T) {
 	dataDir := adminStateEnv(t)
-	s, err := NewServer(ListenAddr{Port: 8444})
+	s, err := NewServer(ListenAddr{Port: 8444}, testInterfaces(t))
 	if err != nil {
 		t.Fatalf("NewServer: %v", err)
 	}
@@ -284,7 +284,7 @@ func TestRecoveryClearsSecondFactorsAndSessions(t *testing.T) {
 // the token usable.
 func TestRecoveryRefusals(t *testing.T) {
 	adminStateEnv(t)
-	s, err := NewServer(ListenAddr{Port: 8444})
+	s, err := NewServer(ListenAddr{Port: 8444}, testInterfaces(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -322,7 +322,7 @@ func TestRecoveryRefusals(t *testing.T) {
 func TestClaimRepublishesTheCLICredential(t *testing.T) {
 	dataDir := t.TempDir()
 	t.Setenv("STEM_DATA_DIR", dataDir)
-	s, err := NewServer(ListenAddr{Port: 8444})
+	s, err := NewServer(ListenAddr{Port: 8444}, testInterfaces(t))
 	if err != nil {
 		t.Fatal(err)
 	}

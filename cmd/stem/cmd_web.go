@@ -14,6 +14,7 @@ import (
 	"github.com/MustardSeedNetworks/foundation/pkg/reexec"
 
 	"github.com/MustardSeedNetworks/stem/internal/api"
+	"github.com/MustardSeedNetworks/stem/internal/ifapproval"
 	"github.com/MustardSeedNetworks/stem/internal/version"
 )
 
@@ -22,6 +23,11 @@ func webCmd(args []string) {
 	port := fs.Int("port", defaultWebPort, "HTTPS port (1-65535)")
 	fs.IntVar(port, "p", defaultWebPort, "HTTPS port (shorthand)")
 	host := fs.String("host", "", "Bind address (default: every address)")
+	policyFile := fs.String(
+		"interface-policy-file",
+		"",
+		"Interface approvals file this process owns, for a daemon run by hand (default: the installed, root-owned file)",
+	)
 
 	err := fs.Parse(args)
 	if err != nil {
@@ -52,7 +58,7 @@ func webCmd(args []string) {
 	// graceful shutdown, then a fresh run of this binary in the same process
 	// (foundation pkg/reexec): the service manager sees no failed exit.
 	err = reexec.Run(os.Args[1:], func() error {
-		srv, newErr := api.NewServer(listen)
+		srv, newErr := api.NewServer(listen, interfaceStore(*policyFile))
 		if newErr != nil {
 			return newErr
 		}
@@ -68,4 +74,17 @@ func webCmd(args []string) {
 		_, _ = fmt.Fprintf(os.Stderr, "Server error: %v\n", err)
 		os.Exit(1)
 	}
+}
+
+// interfaceStore is the installed daemon's root-owned approvals file, or the
+// file --interface-policy-file names. The flag is how a daemon run by hand
+// (the browser suites, a developer's foreground daemon) gets a file it can
+// record approvals in. It is a flag and not an environment variable on
+// purpose: a variable can be inherited from somewhere the operator never
+// looked.
+func interfaceStore(path string) ifapproval.Store {
+	if path == "" {
+		return ifapproval.Installed()
+	}
+	return ifapproval.Own(path)
 }

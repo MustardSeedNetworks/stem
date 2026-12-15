@@ -60,3 +60,30 @@ test.describe('RoleGuard mismatch branch', () => {
     await expect(page.getByTestId('rfc2544-config-form')).toBeVisible();
   });
 });
+
+// Every test module sits behind the same RoleGuard. The banner's two states
+// are asserted per module so a module dropping out of the guard fails here.
+const GUARDED_MODULES = ['benchmark', 'servicetest', 'trafficgen', 'measure', 'certify'] as const;
+
+test.describe('RoleGuard on every test module', () => {
+  test.beforeEach(async ({ page }) => {
+    await skipSetupWizard(page);
+  });
+
+  for (const module of GUARDED_MODULES) {
+    test(`${module}: no banner as test_master`, async ({ page }) => {
+      await useRole(page, 'test_master');
+      await page.goto(`/tests/${module}`);
+
+      await expect(page.getByTestId('page-header-title')).toBeVisible();
+      await expect(page.getByTestId('role-guard-banner')).toHaveCount(0);
+    });
+
+    test(`${module}: banner warns a reflector`, async ({ page }) => {
+      await useRole(page, 'reflector');
+      await page.goto(`/tests/${module}`);
+
+      await expect(page.getByTestId('role-guard-banner')).toBeVisible();
+    });
+  }
+});

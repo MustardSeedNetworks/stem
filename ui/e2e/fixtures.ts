@@ -66,6 +66,14 @@ export const test = base.extend<object, { workerSession: string }>({
     await use(isSuiteSession(storageState) ? workerSession : storageState);
   },
 
+  // A route handler that is still awaiting its own request when the test ends
+  // has that response disposed under it by teardown, and the read throws
+  // (#2338). Teardown waits for in-flight handlers, so none outlives its test.
+  page: async ({ page }, use) => {
+    await use(page);
+    await page.unrouteAll({ behavior: 'wait' });
+  },
+
   context: async (
     { context, storageState, workerSession, browser, baseURL, ignoreHTTPSErrors },
     use,

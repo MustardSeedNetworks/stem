@@ -78,6 +78,10 @@ func (s *Server) handleTestStart(w http.ResponseWriter, r *http.Request) {
 	if s.refuseWithoutDataplane(w, r, "test start") {
 		return
 	}
+	if approvalErr := s.requireApprovedInterface(iface); approvalErr != nil {
+		writeError(w, r, approvalErr)
+		return
+	}
 
 	if len(plan.Steps) == 1 && plan.Steps[0].Module == moduleReflector {
 		s.startReflectorRequest(w, r, req, iface, plan.Steps[0])
