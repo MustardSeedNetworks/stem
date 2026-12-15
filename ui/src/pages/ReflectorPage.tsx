@@ -297,6 +297,7 @@ export function ReflectorPage(): ReactElement {
             interfaces={interfaces}
             selectedInterface={selectedInterface}
             onSelectInterface={setSelectedInterface}
+            onRefresh={onRefresh}
           />
 
           {reflectorRunning ? (

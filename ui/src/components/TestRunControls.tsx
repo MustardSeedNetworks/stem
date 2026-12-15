@@ -23,6 +23,7 @@ import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAppContext } from '../contexts/AppContext';
 import { useRole } from '../contexts/RoleContext';
+import { useInterfaceChoice } from '../hooks/useInterfaceChoice';
 import { type TestGroup, testsInGroups } from '../lib/testGroups';
 import { Button } from '../shared/Button';
 import { FormField } from '../shared/FormField';
@@ -60,6 +61,7 @@ export function TestRunControls({ groups }: TestRunControlsProps): ReactElement 
     onRefresh,
     selectedTests,
   } = useAppContext();
+  const interfaceChoice = useInterfaceChoice(interfaces, setSelectedInterface, onRefresh);
 
   // A Reflector-role stem runs nothing from a test page — RoleGuard already
   // tells it so, and a disabled run row underneath would say it twice.
@@ -93,15 +95,13 @@ export function TestRunControls({ groups }: TestRunControlsProps): ReactElement 
                 {...control}
                 data-testid="interface-select"
                 value={selectedInterface}
-                onValueChange={setSelectedInterface}
+                onValueChange={interfaceChoice.choose}
                 placeholder={t('accessibility.selectInterface')}
-                options={interfaces.map((iface) => ({
-                  value: iface.name,
-                  label: `${iface.name} (${iface.speed}Mbps)`,
-                }))}
+                options={interfaceChoice.options(interfaces)}
               />
             )}
           </FormField>
+          {interfaceChoice.dialog}
         </div>
 
         <div className="w-52 max-w-full">

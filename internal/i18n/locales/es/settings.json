@@ -21,7 +21,12 @@
     "select": "Seleccionar interfaz de red",
     "driver": "Driver",
     "physical": "Fisica",
-    "showAll": "Mostrar todas las interfaces"
+    "showAll": "Mostrar todas las interfaces",
+    "needsApproval": "requiere aprobación del administrador",
+    "approveTitle": "Aprobar {{name}} para tráfico de prueba",
+    "approveBody": "Stem envía tráfico de prueba solo por interfaces que un administrador aprobó. Al aprobar {{name}}, todas las pruebas y el reflector pueden usarla desde ahora; no hace falta reiniciar.",
+    "approvePasswordHint": "Aprobar una interfaz cambia lo que Stem puede hacer en este equipo, así que confirme con su contraseña de Stem.",
+    "approveConfirm": "Aprobar {{name}}"
   },
   "testing": {
     "defaultFrameSize": "Tamano de Trama Predeterminado",

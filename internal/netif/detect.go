@@ -101,6 +101,9 @@ type InterfaceInfo struct {
 	IPv4       string `json:"ipv4"`     // Primary IPv4 address
 	IPv6       string `json:"ipv6"`     // Primary IPv6 address
 	Usable     bool   `json:"usable"`   // true if the interface is plausibly testable
+	// Approved is set by the daemon from the administrator's interface
+	// approvals (internal/ifapproval); detection leaves it false.
+	Approved bool `json:"approved"`
 }
 
 // isVirtualInterfaceName returns true when name starts with a known

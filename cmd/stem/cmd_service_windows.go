@@ -23,6 +23,7 @@ import (
 
 	"github.com/MustardSeedNetworks/stem/internal/api"
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
+	"github.com/MustardSeedNetworks/stem/internal/ifapproval"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 )
 
@@ -435,7 +436,7 @@ func prepareDaemon() (func(context.Context) error, error) {
 	// The port is explicit so a busy 8444 refuses to start instead of walking
 	// to a neighbour the firewall rule does not open.
 	listen := api.ListenAddr{Port: defaultWebPort, Explicit: true}
-	srv, err := api.NewServer(listen)
+	srv, err := api.NewServer(listen, ifapproval.Installed())
 	if err != nil {
 		return nil, err
 	}
@@ -445,7 +446,7 @@ func prepareDaemon() (func(context.Context) error, error) {
 	return func(ctx context.Context) error {
 		return reexec.Run(nil, func() error {
 			if srv == nil {
-				if srv, err = api.NewServer(listen); err != nil {
+				if srv, err = api.NewServer(listen, ifapproval.Installed()); err != nil {
 					return err
 				}
 			}

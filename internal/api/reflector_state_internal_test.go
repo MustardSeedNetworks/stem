@@ -14,7 +14,7 @@ func newReflectorStateServer(t *testing.T) (*Server, string) {
 	t.Setenv("STEM_DATA_DIR", dir)
 	t.Setenv("STEM_DATA_DIR", t.TempDir())
 	SeedAdminForTest(t, "reflectorstate", "reflectorstate123")
-	s, err := NewServer(ListenAddr{Port: 8444})
+	s, err := NewServer(ListenAddr{Port: 8444}, testInterfaces(t))
 	if err != nil {
 		t.Fatalf("NewServer: %v", err)
 	}

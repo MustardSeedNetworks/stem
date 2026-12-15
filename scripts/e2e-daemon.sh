@@ -43,7 +43,8 @@ if [ "$claim" = claimed ]; then
   (umask 077 && head -c 18 /dev/urandom | base64 >admin-password)
   "$repo_dir/bin/stem" setup --password-stdin <admin-password
 fi
+"$repo_dir/scripts/e2e-approve-interfaces.sh" "$PWD"
 STEM_API_RATE_LIMIT=5000 \
 STEM_AUTH_RATE_LIMIT=200 \
 STEM_TLS_CERTS_DIR="$PWD/certs" \
-  exec "$repo_dir/bin/stem" web -p "$port"
+  exec "$repo_dir/bin/stem" web -p "$port" --interface-policy-file "$PWD/interfaces"

@@ -58,6 +58,17 @@ func (s *Server) apiRoutes() []route.Route {
 		{Path: "/api/v1/capabilities", Handler: s.handleCapabilities, Methods: get},
 		// Interfaces — discloses the host NIC inventory (#340).
 		{Path: "/api/v1/interfaces", Handler: s.handleInterfaces, Methods: get, Auth: true, Limiter: limitAPI},
+		// Interface approval (D-STEM-95, ADR-0013): lets Stem send test
+		// traffic on a host interface, so a browser session confirms it with
+		// the password (requireStepUp).
+		{
+			Path:    "/api/v1/interfaces/approvals",
+			Handler: s.requireStepUp(s.handleInterfaceApproval),
+			Methods: post,
+			Auth:    true,
+			CSRF:    true,
+			Limiter: limitAPI,
+		},
 		// Settings + mode — POST writes config / flips the operating role.
 		{
 			Path:    "/api/v1/settings",
