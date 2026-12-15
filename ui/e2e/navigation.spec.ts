@@ -82,21 +82,8 @@ test.describe('Settings tabs', () => {
     await expect(page.getByTestId('settings-drawer')).toBeVisible();
   });
 
-  test('are General, License & updates, Account and Daemon, in that order', async ({ page }) => {
-    await expect(page.getByTestId('settings-drawer').getByRole('tab')).toHaveText([
-      'General',
-      'License & updates',
-      'Account',
-      'Daemon',
-    ]);
-  });
-
-  test('keep the update toggle with the licence', async ({ page }) => {
-    await expect(page.getByTestId('settings-update-section')).toHaveCount(0);
-    await openSettingsTab(page, 'License & updates');
-    await expect(page.getByTestId('settings-update-section')).toBeVisible();
-  });
-
+  // Tab order, labels and the update toggle's placement are asserted in
+  // SettingsDrawer.i18n.test.tsx; these two read values only the daemon has.
   test('hold two-factor and passkeys under Account', async ({ page }) => {
     await openSettingsTab(page, 'Account');
     await expect(page.getByTestId('account-section')).toBeVisible({ timeout: 10000 });
