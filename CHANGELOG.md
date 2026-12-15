@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.43.13](https://github.com/MustardSeedNetworks/stem/compare/v0.43.12...v0.43.13) (2026-12-15)
+
+
+### Bug Fixes
+
+* **deps:** update dependency lucide-react to v1.89.0 ([#2320](https://github.com/MustardSeedNetworks/stem/issues/2320)) ([aa4057e](https://github.com/MustardSeedNetworks/stem/commit/aa4057e60fefd4836962d8a0d3b2cf95279cfb11))
+* **deps:** update dependency react-hook-form to v7.93.0 ([#2321](https://github.com/MustardSeedNetworks/stem/issues/2321)) ([e33eca8](https://github.com/MustardSeedNetworks/stem/commit/e33eca8a9c7ad69922acfa95fb23b69767c6e632))
+
+
+### Miscellaneous
+
+* **deps:** update pre-commit hook koalaman/shellcheck-precommit to v0.12.0 ([#2318](https://github.com/MustardSeedNetworks/stem/issues/2318)) ([ef09478](https://github.com/MustardSeedNetworks/stem/commit/ef0947892babf54b31232b48aa8d5a20708b18ae))
+
 ## [0.43.12](https://github.com/MustardSeedNetworks/stem/compare/v0.43.11...v0.43.12) (2026-12-15)
 
 
