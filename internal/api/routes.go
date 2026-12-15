@@ -49,6 +49,9 @@ func (s *Server) apiRoutes() []route.Route {
 	return []route.Route{
 		// Health & status.
 		{Path: "/api/v1/health", Handler: s.handleHealth, Methods: get},
+		// Trust this certificate: public, like /__version, because the warning
+		// it clears comes before sign-in.
+		{Path: "/api/v1/certificate", Handler: s.handleCertificateDownload, Methods: get, Limiter: limitAPI},
 		// Telemetry (#340).
 		{Path: "/api/v1/stats", Handler: s.handleStats, Methods: get, Auth: true, Limiter: limitAPI},
 		// Platform capabilities — UI calls this pre-login to gate CGO-less builds.

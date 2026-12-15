@@ -94,6 +94,17 @@ operations:
   GET /api/v1/health:
     summary: API health
     tags: [System]
+  GET /api/v1/certificate:
+    summary: Download the certificate to trust it
+    description: >-
+      Trust this certificate. `format=macos` answers a configuration profile
+      (application/x-apple-aspen-config) that macOS installs after the person
+      approves it in System Settings; `format=crt` answers the PEM certificate
+      for Windows and Linux browsers. Public and rate limited: the certificate
+      is what the TLS handshake already sends, and the warning it clears comes
+      before sign-in. Refused (422 precondition) when the daemon serves an
+      operator's own certificate rather than the one it generated.
+    tags: [System]
   GET /api/v1/stats:
     summary: Run statistics and status
     tags: [Testing]

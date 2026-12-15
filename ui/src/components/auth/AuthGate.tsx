@@ -24,10 +24,11 @@ import { ProductMark } from '../../ui/ProductMark';
 import { ActionErrorNotice } from '../ActionErrorNotice';
 import { RecoveryForm } from '../recovery/RecoveryForm';
 import { SetupWizard } from '../setup/SetupWizard';
+import { TrustCertificate } from '../TrustCertificate';
 import { RestartProgress } from './RestartProgress';
 
 export function AuthGate(): ReactElement {
-  const { t } = useTranslation(['security', 'common']);
+  const { t } = useTranslation(['security', 'common', 'settings']);
   // Authentication state + flows live in the auth-store (tokens are in httpOnly
   // cookies, inaccessible to JS; the store mirrors a boolean flag to
   // localStorage). Render reads state via selectors; handlers call store
@@ -300,6 +301,17 @@ export function AuthGate(): ReactElement {
                 ) : null}
               </form>
             )}
+            <details
+              className="mt-4 text-xs text-text-muted"
+              data-testid="sign-in-trust-certificate"
+            >
+              <summary className="cursor-pointer hover:text-brand-primary">
+                {t('settings:trustCertificate.signInLink')}
+              </summary>
+              <div className="mt-2">
+                <TrustCertificate />
+              </div>
+            </details>
           </div>
         </div>
       ) : null}

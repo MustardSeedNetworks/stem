@@ -270,8 +270,11 @@ Without `--host` the server listens on every address. A port named with `-p`
 must be free: `stem web` exits rather than move to another port. Without
 `-p`, a busy 8444 falls back to the next free port up to 8453.
 
-Access at: `https://localhost:8444` (self-signed cert; run
-`sudo stem install-ca` once to trust it system-wide).
+Access at: `https://localhost:8444` (self-signed cert). To stop the browser
+warning, open Settings › Daemon › Trust this certificate (or the link under the sign-in form) on the computer you browse from and install the
+download there: a profile on macOS, a `.crt` on Windows and Linux. Nothing runs
+on the Stem host, so this works from a remote browser. `stem install-ca` is for
+this host's own system store, which `curl` and other local clients read.
 
 ### Reflector Mode (CLI)
 
@@ -386,9 +389,9 @@ The installer's "Trust Stem's certificate" choice is ticked by default ("Lets
 your browser open Stem without a security warning"); it runs
 `stem install-ca` once the service has written its certificate, and a failure
 there never fails the install. Remove Stem with `uninstall.sh` from the
-tarball; it also removes that trust. On Linux the `.deb` and `.rpm` print
-`sudo stem install-ca` and do not run it; removing the package runs
-`stem install-ca --uninstall`.
+tarball; it also removes that trust. On Linux the `.deb` and `.rpm` point the
+operator at Trust this certificate in the web UI and change no trust store;
+removing the package runs `stem install-ca --uninstall` in case it was used.
 
 The `darwin-arm64` tarball is the alternative. It holds the `stem` binary,
 `stem.yaml`, the plists under `launchd/` and three scripts, run as root from
