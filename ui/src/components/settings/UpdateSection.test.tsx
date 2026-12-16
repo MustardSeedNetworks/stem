@@ -227,4 +227,111 @@ describe('UpdateSection', () => {
       'Last update to 0.46.0 failed and was rolled back to 0.45.1',
     );
   });
+
+  it.each([
+    ['installed', 'Last update: 0.45.1 to 0.46.0'],
+    ['up_to_date', 'already up to date (0.45.1)'],
+    ['failed', 'Last update attempt failed'],
+    ['run_active', 'waited for a running test or reflector'],
+    ['something_new', 'something_new'],
+  ])('names the %s outcome', async (outcome, text) => {
+    daemon({
+      [UPDATE_ENDPOINT]: () =>
+        jsonResponse(
+          state({
+            lastAttempt: { at: '2026-12-16T03:10:00Z', outcome, from: '0.45.1', to: '0.46.0' },
+          }),
+        ),
+    });
+    render(<UpdateSection />);
+
+    expect(await screen.findByTestId('settings-update-last-attempt')).toHaveTextContent(text);
+  });
+
+  it('says when the source could not be reached, or that Stem is up to date', async () => {
+    const checked = (error?: string): UpdateState =>
+      state({
+        settings: { check: true, automatic: false, source: 'github' },
+        availability: {
+          checkedAt: '2026-12-16T12:00:00Z',
+          running: '0.45.1',
+          available: false,
+          ...(error ? { error } : {}),
+        },
+      });
+    daemon({ [UPDATE_ENDPOINT]: () => jsonResponse(checked('dial tcp: no route to host')) });
+    const { unmount } = render(<UpdateSection />);
+    expect(await screen.findByTestId('settings-update-availability')).toHaveTextContent(
+      'could not reach the source: dial tcp: no route to host',
+    );
+    unmount();
+
+    daemon({ [UPDATE_ENDPOINT]: () => jsonResponse(checked()) });
+    render(<UpdateSection />);
+    expect(await screen.findByText('Stem 0.45.1 is up to date.')).toBeInTheDocument();
+  });
+
+  it('cancelling Install sends nothing', async () => {
+    daemon({ [UPDATE_ENDPOINT]: () => jsonResponse(available) });
+    render(<UpdateSection />);
+
+    await userEvent.click(await screen.findByTestId('settings-update-install'));
+    await userEvent.type(screen.getByTestId('settings-update-install-password'), 'admin-pass');
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    await waitFor(() =>
+      expect(screen.queryByTestId('settings-update-install-password')).toBeNull(),
+    );
+    expect(calls('/api/v1/auth/step-up')).toHaveLength(0);
+    expect(calls(UPDATE_INSTALL_ENDPOINT)).toHaveLength(0);
+  });
+
+  it('keeps the dialog open with the reason when Install is refused', async () => {
+    daemon({
+      [UPDATE_ENDPOINT]: () => jsonResponse(available),
+      '/api/v1/auth/step-up': () =>
+        jsonResponse({ token: 'step-up-token', expiresAt: '2026-12-16T12:05:00Z' }),
+      [UPDATE_INSTALL_ENDPOINT]: () =>
+        jsonResponse(
+          {
+            code: 'conflict',
+            message: 'No newer release is available to install.',
+            hint: 'Check for updates first.',
+            requestId: 'req-inst-1',
+          },
+          409,
+        ),
+    });
+    render(<UpdateSection />);
+
+    await userEvent.click(await screen.findByTestId('settings-update-install'));
+    await userEvent.type(
+      screen.getByTestId('settings-update-install-password'),
+      'admin-pass{Enter}',
+    );
+
+    expect(await screen.findByTestId('settings-update-install-error')).toHaveTextContent(
+      'No newer release is available to install.',
+    );
+  });
+
+  it('says why the settings could not be loaded', async () => {
+    daemon({
+      [UPDATE_ENDPOINT]: () =>
+        jsonResponse(
+          {
+            code: 'internal',
+            message: 'The update settings or status could not be read.',
+            hint: 'The service log names the file.',
+            requestId: 'req-load-1',
+          },
+          500,
+        ),
+    });
+    render(<UpdateSection />);
+
+    expect(await screen.findByTestId('action-error')).toHaveTextContent(
+      'The update settings or status could not be read.',
+    );
+  });
 });
