@@ -11,6 +11,7 @@ import (
 
 	"github.com/MustardSeedNetworks/foundation/pkg/lockout"
 	"github.com/MustardSeedNetworks/foundation/pkg/password"
+	"github.com/MustardSeedNetworks/foundation/pkg/passwordpolicy"
 
 	"github.com/MustardSeedNetworks/stem/internal/auth"
 )
@@ -129,5 +130,55 @@ func TestFirstRun_UnclaimedDaemonRejectsAllPasswords(t *testing.T) {
 		) {
 			t.Errorf("unclaimed daemon authenticated password %q (err=%v): usable default leaked", guess, authErr)
 		}
+	}
+}
+
+// TestCheckNewPassword_OfflineByDefault verifies the policy makes no breach
+// lookup unless the operator opts in: unset and every value other than "1".
+// A lookup that ran would report either BreachChecked or BreachErr.
+func TestCheckNewPassword_OfflineByDefault(t *testing.T) {
+	for _, value := range []string{"", "0", "true", "yes", " 1"} {
+		t.Setenv("STEM_ENABLE_HIBP", value)
+		res, err := auth.CheckNewPassword(t.Context(), "violet-harbour-lantern-73", "admin")
+		if err != nil {
+			t.Fatalf("STEM_ENABLE_HIBP=%q: %v", value, err)
+		}
+		if res.BreachChecked || res.BreachErr != nil {
+			t.Errorf("STEM_ENABLE_HIBP=%q: a breach lookup ran", value)
+		}
+	}
+}
+
+func TestCheckNewPassword_Policy(t *testing.T) {
+	t.Setenv("STEM_ENABLE_HIBP", "")
+	tests := []struct {
+		name     string
+		password string
+		wantErr  error
+	}{
+		{name: "strong passphrase", password: "violet-harbour-lantern-73"},
+		{name: "too short", password: "Sh0rt!pw", wantErr: passwordpolicy.ErrTooShort},
+		{name: "too long", password: strings.Repeat("x", 1025), wantErr: passwordpolicy.ErrTooLong},
+		{name: "long but guessable", password: "passwordpassword", wantErr: passwordpolicy.ErrTooWeak},
+		{name: "built from the product name", password: "stemstemstem1", wantErr: passwordpolicy.ErrTooWeak},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := auth.CheckNewPassword(t.Context(), tt.password, "admin")
+			if !errors.Is(err, tt.wantErr) {
+				t.Errorf("CheckNewPassword(%q) = %v, want %v", tt.password, err, tt.wantErr)
+			}
+		})
+	}
+}
+
+func TestHIBPEnabled(t *testing.T) {
+	t.Setenv("STEM_ENABLE_HIBP", "")
+	if auth.HIBPEnabled() {
+		t.Error("HIBP must be disabled when unset")
+	}
+	t.Setenv("STEM_ENABLE_HIBP", "1")
+	if !auth.HIBPEnabled() {
+		t.Error("HIBP must be enabled by STEM_ENABLE_HIBP=1")
 	}
 }
