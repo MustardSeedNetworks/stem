@@ -6,6 +6,7 @@
  * disabled button with no error and no retry, and a role chosen here is the
  * role the box runs as until someone changes it.
  */
+import type { HostStep } from '@mustardseednetworks/auth-ui/hoststep';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -24,6 +25,12 @@ vi.mock('../../contexts/RoleContext', async (importOriginal) => ({
 
 const GOOD_PASSWORD = 'correct-horse-battery';
 
+const SETUP_CODE_STEP: HostStep = {
+  file: '/var/lib/stem/setup/setup-code',
+  command: 'sudo -u stem cat /var/lib/stem/setup/setup-code',
+  shell: 'posix',
+};
+
 function renderWizard(props: Partial<Parameters<typeof SetupWizard>[0]> = {}) {
   const onComplete = vi.fn();
   const onLogin = vi.fn().mockResolvedValue({ ok: true });
@@ -41,7 +48,7 @@ function renderWizard(props: Partial<Parameters<typeof SetupWizard>[0]> = {}) {
     <SetupWizard
       onComplete={onComplete}
       onLogin={onLogin}
-      setupTokenFile="/var/lib/stem/setup/setup-code"
+      setupCodeStep={SETUP_CODE_STEP}
       {...props}
     />,
   );
@@ -80,10 +87,12 @@ describe('SetupWizard — completing setup', () => {
     cleanup();
   });
 
-  it('names the host file the setup token is in', () => {
+  it('shows the command that prints the setup token on the host', () => {
     renderWizard();
 
-    expect(screen.getByText(/\/var\/lib\/stem\/setup\/setup-code/)).toBeInTheDocument();
+    expect(screen.getByTestId('setup-code-step-command')).toHaveTextContent(
+      SETUP_CODE_STEP.command,
+    );
   });
 
   it('posts the password with the setup token the operator pasted', async () => {

@@ -58,6 +58,7 @@
     "unreadableReply": "El servidor respondió, pero no con una respuesta de inicio de sesión válida ({{what}}).",
     "unreadableReplyHint": "Compruebe que esta dirección llega al servicio stem y no a un proxy, y vuelva a intentarlo.",
     "passwordReset": "La contraseña se ha restablecido. Inicie sesión con su nueva contraseña.",
-    "restarted": "Stem se reinició. Inicie sesión de nuevo."
+    "restarted": "Stem se reinició. Inicie sesión de nuevo.",
+    "recoveryHowTo": "Solo un administrador del equipo donde se ejecuta Stem puede restablecer la contraseña. Ejecute este comando allí y vuelva a cargar esta página."
   }
 }

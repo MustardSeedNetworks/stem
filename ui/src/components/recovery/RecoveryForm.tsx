@@ -3,8 +3,8 @@ import { FormField } from '../../shared/FormField';
 import { Input } from '../../shared/Input';
 import { Tooltip } from '../../shared/Tooltip';
 import { useActionError } from '../../shared/useActionError';
-import { logError, logWarn } from '../../utils/logger';
 import { ActionErrorNotice } from '../ActionErrorNotice';
+import { HostStepCommand } from '../auth/HostStepCommand';
 /**
  * @fileoverview Password Recovery Form Component
  * @description Allows admin to recover password using filesystem-based token.
@@ -13,6 +13,7 @@ import { ActionErrorNotice } from '../ActionErrorNotice';
  */
 
 import { valibotResolver } from '@hookform/resolvers/valibot';
+import type { HostStep } from '@mustardseednetworks/auth-ui/hoststep';
 import { ArrowLeft, Eye, EyeOff, KeyRound, Lock, Timer } from 'lucide-react';
 import type { ReactElement } from 'react';
 import { useEffect, useState } from 'react';
@@ -23,11 +24,7 @@ import {
   useForm,
 } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import {
-  parseRecoveryInstructions,
-  RecoveryCompleteSchema,
-  type RecoveryInstructions,
-} from '../../schemas/auth';
+import { RecoveryCompleteSchema } from '../../schemas/auth';
 import { alert, button, cn, icon, layout, radius, spacing, status } from '../../styles/theme';
 
 /** Props for RecoveryForm component */
@@ -38,8 +35,8 @@ interface RecoveryFormProps {
   onBackToLogin: () => void;
   /** Remaining time in seconds */
   remainingTime?: number;
-  /** File path instructions */
-  tokenFilePath?: string;
+  /** How an administrator on the host prints the recovery token */
+  tokenStep?: HostStep;
 }
 
 interface RecoveryFormFields {
@@ -109,54 +106,16 @@ function PasswordField({
   );
 }
 
-interface InstructionsPanelProps {
-  instructions: RecoveryInstructions;
-  tokenFilePath: string;
-  title: string;
-  tokenFileLabel: string;
-}
-
-function InstructionsPanel({
-  instructions,
-  tokenFilePath,
-  title,
-  tokenFileLabel,
-}: InstructionsPanelProps): ReactElement {
-  return (
-    <div
-      className={cn(
-        'bg-surface-sunken border border-surface-border',
-        radius.xl,
-        spacing.pad.default,
-        spacing.margin.bottom.content,
-      )}
-    >
-      <h3 className={cn('heading-4', spacing.margin.bottom.inline)}>{title}</h3>
-      <ol className="caption text-text-muted stack-xs list-decimal list-inside">
-        {instructions.steps.map((step) => (
-          <li key={step}>{step}</li>
-        ))}
-      </ol>
-      {tokenFilePath !== '' && (
-        <p className={cn('caption text-text-muted', spacing.margin.top.inline)}>
-          {tokenFileLabel}: <code className="code">{tokenFilePath}</code>
-        </p>
-      )}
-    </div>
-  );
-}
-
 export function RecoveryForm({
   onRecoveryComplete,
   onBackToLogin,
   remainingTime: initialRemainingTime = 0,
-  tokenFilePath = '',
+  tokenStep,
 }: RecoveryFormProps): ReactElement {
   const { t } = useTranslation('recovery');
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [remainingTime, setRemainingTime] = useState(initialRemainingTime);
-  const [instructions, setInstructions] = useState<RecoveryInstructions | null>(null);
 
   const {
     register,
@@ -175,28 +134,6 @@ export function RecoveryForm({
     setError: setSubmitError,
     clear: clearSubmitError,
   } = useActionError(watch(['token', 'password', 'confirmPassword']));
-
-  // Fetch recovery instructions on mount
-  useEffect(() => {
-    const fetchInstructions = async (): Promise<void> => {
-      try {
-        const response = await fetch('/api/v1/recovery/instructions');
-        if (response.ok) {
-          // Validated, not cast: the panel renders steps directly, so a 200
-          // whose body lacks it took the whole form down. A malformed body is
-          // treated the same as an unavailable endpoint -- no panel.
-          setInstructions(parseRecoveryInstructions(await response.json()));
-        }
-      } catch (error) {
-        // Instructions are optional: the form works without the panel.
-        logWarn('recovery-instructions-unavailable', {
-          component: 'RecoveryForm',
-          additionalData: { error: error instanceof Error ? error.message : 'request failed' },
-        });
-      }
-    };
-    fetchInstructions().catch((error: unknown) => logError(error, { component: 'RecoveryForm' }));
-  }, []);
 
   // Countdown timer for token expiry
   useEffect(() => {
@@ -291,15 +228,22 @@ export function RecoveryForm({
           </div>
         )}
 
-        {/* Instructions Panel */}
-        {instructions !== null && (
-          <InstructionsPanel
-            instructions={instructions}
-            tokenFilePath={tokenFilePath}
-            title={t('instructions.title')}
-            tokenFileLabel={t('instructions.tokenFile')}
-          />
-        )}
+        {tokenStep ? (
+          <div
+            className={cn(
+              'bg-surface-sunken border border-surface-border',
+              radius.xl,
+              spacing.pad.default,
+              spacing.margin.bottom.content,
+            )}
+          >
+            <HostStepCommand
+              step={tokenStep}
+              reason={t('token.hostStep')}
+              testId="recovery-token-step"
+            />
+          </div>
+        ) : null}
 
         {/* Form */}
         <form
