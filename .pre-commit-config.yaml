@@ -1,18 +1,29 @@
 # =============================================================================
-# Pre-commit Hooks Configuration - The Stem
+# Git hooks - The Stem
 # =============================================================================
 #
-# Run before every commit to catch issues early.
-# Install: pip install pre-commit && pre-commit install
+# The pre-commit framework is the only hook system in this repo (support plan
+# G-37). Install every stage once per clone:
 #
-# Manual run: pre-commit run --all-files
+#   make pre-commit-install
+#
+# Budget: the commit stage takes seconds and only looks at staged files. The
+# push stage takes one to three minutes and only looks at what the push
+# changes. Neither runs a full test suite: CI and the merge queue own those.
+#
+# Manual run of a stage: pre-commit run --hook-stage pre-push --all-files
 # Skip hooks: git commit --no-verify (NOT RECOMMENDED)
 #
 # =============================================================================
 
+default_install_hook_types: [pre-commit, commit-msg, pre-push]
+default_stages: [pre-commit]
+fail_fast: false
+minimum_pre_commit_version: "3.2.0"
+
 repos:
   # ===========================================================================
-  # General Checks
+  # Commit stage: staged files, seconds
   # ===========================================================================
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
@@ -29,134 +40,134 @@ repos:
         args: [--maxkb=1000]
       - id: check-merge-conflict
       - id: detect-private-key
+        # Redaction tests and the gitleaks allow-list hold fake PEM headers.
+        exclude: ^(\.gitleaks\.toml|cmd/stem/cmd_support_test\.go|internal/support/(bundle|redact)_test\.go)$
       - id: check-case-conflict
 
-  # ===========================================================================
-  # Secret Scanning
-  # ===========================================================================
   - repo: https://github.com/gitleaks/gitleaks
     rev: v8.30.1
     hooks:
       - id: gitleaks
 
-  # ===========================================================================
-  # Go Checks
-  # ===========================================================================
   - repo: https://github.com/dnephin/pre-commit-golang
     rev: v0.5.1
     hooks:
       - id: go-fmt
-      - id: go-vet
-      - id: go-mod-tidy
 
-  - repo: local
-    hooks:
-      - id: golangci-lint
-        name: golangci-lint
-        entry: golangci-lint run
-        language: system
-        types: [go]
-        pass_filenames: false
-
-      - id: go-test
-        name: go-test
-        entry: bash -c 'go test -race -short ./...'
-        language: system
-        types: [go]
-        pass_filenames: false
-
-      - id: gosec-check
-        name: gosec security scan
-        entry: bash -c 'command -v gosec > /dev/null && gosec -quiet ./... || echo "gosec not installed, skipping"'
-        language: system
-        types: [go]
-        pass_filenames: false
-
-  # ===========================================================================
-  # C/C++ Checks
-  # ===========================================================================
+  # Same major as CI's c-lint job (clang-format-18): another major reformats
+  # files CI considers clean.
   - repo: https://github.com/pre-commit/mirrors-clang-format
-    rev: v23.1.5
+    rev: v18.1.8
     hooks:
       - id: clang-format
         types_or: [c, c++]
 
-  - repo: local
+  # Same versions and flags as the workflow-lint job in ci.yml. zizmor runs
+  # offline here so the hook needs no token; CI runs its online audits.
+  - repo: https://github.com/rhysd/actionlint
+    rev: v1.7.12
     hooks:
-      - id: clang-tidy
-        name: clang-tidy
-        entry: bash -c 'command -v clang-tidy > /dev/null && clang-tidy --quiet "$@" || echo "clang-tidy not installed, skipping"'
-        language: system
-        types_or: [c, c++]
-        pass_filenames: true
+      - id: actionlint
+        args: [-ignore, SC2129]
 
-  # ===========================================================================
-  # Frontend Checks (Biome)
-  # ===========================================================================
-  - repo: local
+  - repo: https://github.com/zizmorcore/zizmor-pre-commit
+    rev: v1.30.1
     hooks:
-      - id: frontend-lint
-        name: Biome lint
-        entry: bash -c 'cd ui && npm run lint'
-        language: system
-        files: ^ui/.*\.(ts|tsx|js|jsx)$
-        pass_filenames: false
+      - id: zizmor
+        args: [--no-progress, --offline, --min-severity, high]
 
-      - id: frontend-typecheck
-        name: TypeScript check
-        entry: bash -c 'cd ui && npx tsc --noEmit'
-        language: system
-        files: ^ui/.*\.(ts|tsx)$
-        pass_filenames: false
-
-      - id: frontend-test
-        name: Frontend unit tests
-        entry: bash -c 'cd ui && npm run test'
-        language: system
-        files: ^ui/.*\.(ts|tsx|js|jsx)$
-        pass_filenames: false
-
-  # ===========================================================================
-  # Shell Script Checks
-  # ===========================================================================
-  - repo: https://github.com/koalaman/shellcheck-precommit
-    rev: v0.12.0
+  # The wheel, not koalaman/shellcheck-precommit: that hook needs Docker.
+  - repo: https://github.com/shellcheck-py/shellcheck-py
+    rev: v0.11.0.1
     hooks:
       - id: shellcheck
         # --severity=warning: catches real bugs; info-level style suggestions
-        # (SC2086 word splitting in known-safe contexts, etc.) stay advisory
-        # to avoid blocking commits on intentional patterns.
+        # stay advisory to avoid blocking commits on intentional patterns.
         args: [--severity=warning]
         files: \.(sh|bash)$
 
-  # ===========================================================================
-  # Markdown Checks
-  # ===========================================================================
-  # Same tool and version as the CI docs gate (markdownlint-cli2-action). The
-  # old markdownlint-cli hook ran a different linter with --fix, so a commit
-  # could pass locally and fail MD060 in CI.
+  # Same tool and version as the CI docs gate (markdownlint-cli2-action).
   - repo: https://github.com/DavidAnson/markdownlint-cli2
     rev: v0.24.2
     hooks:
       - id: markdownlint-cli2
 
+  - repo: local
+    hooks:
+      - id: biome-staged
+        name: Biome (staged files)
+        entry: scripts/hooks/biome-staged.sh
+        require_serial: true
+        language: system
+        files: ^ui/src/.*\.(ts|tsx|json)$
+
+      - id: commitlint
+        name: commitlint
+        entry: npx --no -- commitlint --edit
+        language: system
+        stages: [commit-msg]
+        always_run: true
+
   # ===========================================================================
-  # Build Verification
+  # Push stage: files the push changes, one to three minutes
   # ===========================================================================
   - repo: local
     hooks:
-      - id: build-check
-        name: Build verification
-        entry: bash -c 'make build'
+      - id: go-vet
+        name: go vet
+        entry: go vet ./...
         language: system
+        types: [go]
         pass_filenames: false
         stages: [pre-push]
 
-# Default stages for all hooks
-default_stages: [pre-commit]
+      - id: go-mod-tidy
+        name: go mod tidy (check)
+        entry: go mod tidy -diff
+        language: system
+        files: (\.go|^go\.(mod|sum))$
+        pass_filenames: false
+        stages: [pre-push]
 
-# Fail fast - stop on first failure
-fail_fast: false
+      # Lints only the packages the push touches and reports only issues the
+      # branch introduced.
+      - id: golangci-lint-changed
+        name: golangci-lint (changed packages)
+        entry: scripts/hooks/golangci-changed.sh
+        language: system
+        types: [go]
+        require_serial: true
+        stages: [pre-push]
 
-# Minimum pre-commit version
-minimum_pre_commit_version: "3.0.0"
+      - id: clang-tidy
+        name: clang-tidy
+        entry: bash -c 'command -v clang-tidy > /dev/null && clang-tidy --quiet "$@" || echo "clang-tidy not installed, skipping"' --
+        language: system
+        types_or: [c, c++]
+        stages: [pre-push]
+
+      - id: ui-typecheck
+        name: tsc
+        entry: npm --prefix ui run typecheck
+        language: system
+        files: ^ui/.*\.(ts|tsx)$
+        pass_filenames: false
+        stages: [pre-push]
+
+      - id: vitest-related
+        name: Vitest (related tests)
+        entry: scripts/hooks/vitest-related.sh
+        language: system
+        files: ^ui/src/.*\.(ts|tsx)$
+        require_serial: true
+        stages: [pre-push]
+
+      # The same check the quality job runs: @playwright/test and the CI
+      # Playwright image must move together.
+      - id: playwright-pin
+        name: Playwright npm/image pin
+        entry: scripts/shared-check.sh playwright-pin
+        language: system
+        files: ^(ui/package(-lock)?\.json|\.github/workflows/ci\.yml)$
+        pass_filenames: false
+        stages: [pre-push]

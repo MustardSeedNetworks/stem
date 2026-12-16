@@ -28,12 +28,12 @@ where to look.
 
 ## Additional moved content
 
-- Seed-specific AI planning, tooling, and QA notes now live in `02-The-Seed/` (files prefixed with `AI_*`).  
+- Seed-specific AI planning, tooling, and QA notes now live in `02-The-Seed/` (files prefixed with `AI_*`).
 - Internal product planning (brand, marketing, sales, support, testing, hardware plans, etc.) can be found in the
   respective directories under MustardSeedNetworks (`01-Strategy`, `04-Brand-Marketing`, `05-Engineering`, `06-Sales`,
   `07-Support-TAC`, `09-Marketing`).
 - Reference material such as API types, CI tooling analysis, and templates now live under `05-Engineering/reference/`
   and `05-Engineering/templates/`, while the technical wiki has been copied into `05-Engineering/wiki/`.
-- NetAlly AirMapper capture files moved into `02-The-Seed/NetAllyAirMapper/` for safekeeping.  
+- NetAlly AirMapper capture files moved into `02-The-Seed/NetAllyAirMapper/` for safekeeping.
 
 Always update the canonical workspace first; this repository should not reintroduce conflicting copies.

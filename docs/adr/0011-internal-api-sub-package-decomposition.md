@@ -1,6 +1,6 @@
 # ADR-0011: internal/api sub-package decomposition
 
-**Status:** Accepted  
+**Status:** Accepted
 **Date:** 2026-06-16
 
 ## Context

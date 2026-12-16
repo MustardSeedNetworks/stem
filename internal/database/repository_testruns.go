@@ -30,8 +30,8 @@ func (r *TestRunRepository) Create(ctx context.Context, run *TestRun) (string, e
 	}
 
 	_, err := r.db.Exec(ctx, `
-		INSERT INTO test_runs (id, module, test_type, status, config_json, interface_name, 
-		                       target_address, started_at, completed_at, duration_ms, 
+		INSERT INTO test_runs (id, module, test_type, status, config_json, interface_name,
+		                       target_address, started_at, completed_at, duration_ms,
 		                       error_message, metadata_json)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`,
@@ -53,7 +53,7 @@ func (r *TestRunRepository) Get(ctx context.Context, id string) (*TestRun, error
 
 	err := r.db.QueryRow(ctx, `
 		SELECT id, module, test_type, status, config_json, interface_name,
-		       target_address, started_at, completed_at, duration_ms, 
+		       target_address, started_at, completed_at, duration_ms,
 		       error_message, metadata_json
 		FROM test_runs WHERE id = ?
 	`, id).Scan(
@@ -117,7 +117,7 @@ func (r *TestRunRepository) Complete(ctx context.Context, id string, status stri
 	durationMs := now.Sub(run.StartedAt).Milliseconds()
 
 	_, err = r.db.Exec(ctx, `
-		UPDATE test_runs 
+		UPDATE test_runs
 		SET status = ?, completed_at = ?, duration_ms = ?, error_message = ?
 		WHERE id = ?
 	`, status, nowStr, durationMs, errorMsg, id)
@@ -152,7 +152,7 @@ func (r *TestRunRepository) List(ctx context.Context, opts TestRunQueryOptions) 
 func buildTestRunListQuery(opts TestRunQueryOptions) (string, []any) {
 	query := `
 		SELECT id, module, test_type, status, config_json, interface_name,
-		       target_address, started_at, completed_at, duration_ms, 
+		       target_address, started_at, completed_at, duration_ms,
 		       error_message, metadata_json
 		FROM test_runs
 		WHERE 1=1

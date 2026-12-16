@@ -22,7 +22,7 @@ func (r *AuditLogRepository) Log(ctx context.Context, entry *AuditLogEntry) (int
 	}
 
 	res, err := r.db.Exec(ctx, `
-		INSERT INTO audit_log (action, user, resource_type, resource_id, 
+		INSERT INTO audit_log (action, user, resource_type, resource_id,
 		                       old_value_json, new_value_json, ip_address, user_agent, timestamp)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`,

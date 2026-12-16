@@ -262,14 +262,22 @@ pre-commit: ## Run pre-commit hooks manually
 		exit 1; \
 	fi
 
+# A clone that once ran husky keeps core.hooksPath=.husky/_ in .git/config,
+# which silently disables every hook; drop it. pre-commit refuses to install
+# while any core.hooksPath is set (a global hooks directory, for one); that
+# directory is expected to hand off to pre-commit, so skip rather than fail.
 pre-commit-install: ## Install pre-commit hooks
-	@if command -v pre-commit > /dev/null 2>&1; then \
-		pre-commit install; \
-		pre-commit install --hook-type pre-push; \
-		echo "Pre-commit hooks installed successfully"; \
-	else \
+	@case "$$(git config --local core.hooksPath)" in \
+		.husky*) git config --local --unset core.hooksPath; echo "Removed stale core.hooksPath (.husky)";; \
+	esac
+	@if ! command -v pre-commit > /dev/null 2>&1; then \
 		echo "pre-commit not installed. Install with: pip install pre-commit"; \
 		exit 1; \
+	elif [ -n "$$(git config core.hooksPath)" ]; then \
+		echo "core.hooksPath is set ($$(git config core.hooksPath)); hooks there run pre-commit"; \
+	else \
+		pre-commit install; \
+		echo "Pre-commit hooks installed successfully"; \
 	fi
 
 # =============================================================================
