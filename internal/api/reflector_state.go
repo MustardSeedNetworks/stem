@@ -21,6 +21,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/atomicfile"
 	"github.com/MustardSeedNetworks/foundation/pkg/update"
 
 	"github.com/MustardSeedNetworks/stem/internal/logging"
@@ -51,33 +52,8 @@ func (s *Server) persistReflectorState() error {
 		return fmt.Errorf("encode reflector state: %w", err)
 	}
 
-	return writeStateFile(s.dataDir, reflectorStateFile, encoded)
-}
-
-// writeStateFile replaces name in dataDir atomically, readable only by the
-// daemon's own account: a crash mid-write leaves the previous file intact
-// rather than a truncated one.
-func writeStateFile(dataDir, name string, data []byte) error {
-	tmp, err := os.CreateTemp(dataDir, name+"-*")
-	if err != nil {
-		return fmt.Errorf("create %s: %w", name, err)
-	}
-	tmpName := tmp.Name()
-	defer func() { _ = os.Remove(tmpName) }() // no-op once the rename succeeds
-
-	if chmodErr := tmp.Chmod(stateFileMode); chmodErr != nil {
-		_ = tmp.Close()
-		return fmt.Errorf("restrict %s: %w", name, chmodErr)
-	}
-	if _, writeErr := tmp.Write(data); writeErr != nil {
-		_ = tmp.Close()
-		return fmt.Errorf("write %s: %w", name, writeErr)
-	}
-	if closeErr := tmp.Close(); closeErr != nil {
-		return fmt.Errorf("close %s: %w", name, closeErr)
-	}
-	if renameErr := os.Rename(tmpName, filepath.Join(dataDir, name)); renameErr != nil {
-		return fmt.Errorf("publish %s: %w", name, renameErr)
+	if err = atomicfile.WriteFile(reflectorStatePath(s.dataDir), encoded, stateFileMode); err != nil {
+		return fmt.Errorf("write reflector state: %w", err)
 	}
 	return nil
 }
