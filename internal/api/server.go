@@ -91,6 +91,7 @@ import (
 	"github.com/MustardSeedNetworks/foundation/pkg/authlog"
 	"github.com/MustardSeedNetworks/foundation/pkg/csrf"
 	"github.com/MustardSeedNetworks/foundation/pkg/httpserver"
+	"github.com/MustardSeedNetworks/foundation/pkg/httpserver/route"
 	"github.com/MustardSeedNetworks/foundation/pkg/instance"
 	"github.com/MustardSeedNetworks/foundation/pkg/passkey"
 	"github.com/MustardSeedNetworks/foundation/pkg/password"
@@ -102,7 +103,6 @@ import (
 
 	"github.com/MustardSeedNetworks/foundation/pkg/update"
 
-	"github.com/MustardSeedNetworks/stem/internal/api/cors"
 	"github.com/MustardSeedNetworks/stem/internal/api/ratelimit"
 	"github.com/MustardSeedNetworks/stem/internal/api/sse"
 	"github.com/MustardSeedNetworks/stem/internal/auth"
@@ -127,9 +127,6 @@ const APIVersion = "v1"
 
 // APIVersionHeader is the header name for the API version.
 const APIVersionHeader = "X-Api-Version"
-
-// csrfHeaderName is the header a mutation carries its CSRF token in.
-const csrfHeaderName = "X-Csrf-Token"
 
 const (
 	maxRequestBodySize = 1024 * 1024 // 1 MB max request body
@@ -421,7 +418,9 @@ func newLockedServer(
 		// runs, and setup/status tries again.
 		_, _ = s.setupCode()
 	}
-	s.setupRoutes()
+	if err = s.setupRoutes(); err != nil {
+		return nil, err
+	}
 	return s, nil
 }
 
@@ -441,12 +440,42 @@ func corsAllowPrivateEnabled() bool {
 	}
 }
 
+// contentSecurityPolicy admits only the daemon's own origin; the UI has no
+// inline script or style.
+const contentSecurityPolicy = "default-src 'self'; script-src 'self'; style-src 'self'; " +
+	"img-src 'self' data:; connect-src 'self'; font-src 'self'; object-src 'none'; " +
+	"base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+
 // setupRoutes registers every route on one Registrar and wraps it in the
 // headers every response carries.
-func (s *Server) setupRoutes() {
+func (s *Server) setupRoutes() error {
 	reg := s.newRegistrar()
 	reg.RegisterAll(s.routes(reg))
-	s.handler = securityHeadersMiddleware(s.corsMiddleware(apiVersionMiddleware(reg.Handler())))
+	h, err := s.wrapTransport(reg.Handler())
+	if err != nil {
+		return err
+	}
+	s.handler = h
+	return nil
+}
+
+// wrapTransport puts stem's browser policy around next: the hardening headers,
+// the cross-origin gate (private-network pages only when the operator opted
+// in) and the API version header.
+func (s *Server) wrapTransport(next http.Handler) (http.Handler, error) {
+	headers, err := route.SecurityHeaders(contentSecurityPolicy)
+	if err != nil {
+		return nil, err
+	}
+	cors, err := route.CORS{
+		Private: s.corsAllowPrivate,
+		Headers: []string{StepUpHeader},
+		Expose:  []string{APIVersionHeader, csrf.HeaderName},
+	}.Middleware(apierr.ErrorFunc(logging.Get()))
+	if err != nil {
+		return nil, err
+	}
+	return headers(cors(apiVersionMiddleware(next))), nil
 }
 
 // spaFallbackHandler returns an HTTP handler that serves static files from
@@ -531,55 +560,6 @@ func (s *Server) auditAuthFailure(r *http.Request, err error) {
 	default:
 		logging.AuditTokenInvalid(r.Context(), r, err.Error())
 	}
-}
-
-// corsMiddleware enforces CORS for API security. By default it allows only
-// localhost and same-origin requests (normal UI access is same-origin).
-// RFC1918 private-network origins are reflected ONLY when the operator opts in
-// via STEM_CORS_ALLOW_PRIVATE — otherwise pairing Allow-Credentials with a
-// reflected arbitrary LAN origin lets a hostile LAN page drive credentialed
-// cross-origin requests (a CSRF-bypass vector).
-func (s *Server) corsMiddleware(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		origin := r.Header.Get("Origin")
-
-		// Allow requests without Origin header (same-origin, curl, etc.).
-		if origin == "" {
-			next.ServeHTTP(w, r)
-			return
-		}
-
-		// Allow localhost and same-origin always; RFC1918 private-network
-		// origins only when the operator opts in (STEM_CORS_ALLOW_PRIVATE).
-		// Same-origin (browser accessing the server's own address, e.g.
-		// https://10.0.0.210:8444) is normal UI usage and always allowed.
-		allowed := cors.IsLocalhostOrigin(origin) || cors.IsSameOrigin(origin, r.Host) ||
-			(s.corsAllowPrivate && cors.IsRFC1918Origin(origin))
-		if !allowed {
-			writeError(w, r, apierr.New(
-				apierr.PermissionDenied,
-				fmt.Sprintf("Requests from %s are not allowed.", origin),
-				"Open the UI at the daemon's own address; to allow private-network pages, start the daemon with STEM_CORS_ALLOW_PRIVATE=1.",
-			))
-			return
-		}
-
-		// Set CORS headers for allowed origins.
-		w.Header().Set("Access-Control-Allow-Origin", origin)
-		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
-		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, "+csrfHeaderName+", "+StepUpHeader)
-		w.Header().Set("Access-Control-Allow-Credentials", "true") // Allow cookies in CORS requests
-		w.Header().Set("Access-Control-Max-Age", "3600")
-		w.Header().Set("Access-Control-Expose-Headers", APIVersionHeader+", "+csrfHeaderName)
-
-		// Handle preflight requests.
-		if r.Method == http.MethodOptions {
-			w.WriteHeader(http.StatusNoContent)
-			return
-		}
-
-		next.ServeHTTP(w, r)
-	})
 }
 
 // apiVersionMiddleware adds the API version header to all API responses.
