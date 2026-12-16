@@ -11,7 +11,6 @@ import (
 	"crypto/x509/pkix"
 	"encoding/pem"
 	"errors"
-	"flag"
 	"math/big"
 	"os"
 	"path/filepath"
@@ -56,67 +55,6 @@ func writeSelfSignedCert(t *testing.T, dir string) (string, []byte) {
 		t.Fatalf("write certificate: %v", writeErr)
 	}
 	return path, der
-}
-
-func TestParseInstallCAFlags(t *testing.T) {
-	tests := []struct {
-		name string
-		args []string
-		want installCAFlags
-	}{
-		{
-			name: "defaults",
-			args: nil,
-			want: installCAFlags{},
-		},
-		{
-			name: "explicit cert path",
-			args: []string{"--cert", "/tmp/other.crt"},
-			want: installCAFlags{certPath: "/tmp/other.crt"},
-		},
-		{
-			name: "uninstall",
-			args: []string{"--uninstall"},
-			want: installCAFlags{uninstall: true},
-		},
-		{
-			name: "print fingerprint",
-			args: []string{"--print-fingerprint"},
-			want: installCAFlags{printFingerprint: true},
-		},
-		{
-			name: "all three together",
-			args: []string{"--cert", "a.crt", "--uninstall", "--print-fingerprint"},
-			want: installCAFlags{certPath: "a.crt", uninstall: true, printFingerprint: true},
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got, err := parseInstallCAFlags(tt.args)
-			if err != nil {
-				t.Fatalf("parseInstallCAFlags(%v) error: %v", tt.args, err)
-			}
-			if got != tt.want {
-				t.Errorf("parseInstallCAFlags(%v) = %+v, want %+v", tt.args, got, tt.want)
-			}
-		})
-	}
-}
-
-// TestParseInstallCAFlagsRejectsUnknownFlags: install-ca parses with
-// ContinueOnError so a typo returns to the caller instead of exiting.
-func TestParseInstallCAFlagsRejectsUnknownFlags(t *testing.T) {
-	if _, err := parseInstallCAFlags([]string{"--not-a-flag"}); err == nil {
-		t.Error("parseInstallCAFlags(--not-a-flag) = nil error, want a parse error")
-	}
-}
-
-func TestParseInstallCAFlagsHelpIsNotAnError(t *testing.T) {
-	_, err := parseInstallCAFlags([]string{"-h"})
-	if !errors.Is(err, flag.ErrHelp) {
-		t.Errorf("parseInstallCAFlags(-h) error = %v, want flag.ErrHelp", err)
-	}
 }
 
 // privateCertDir is a certificate directory that passes the owner and mode
@@ -266,6 +204,19 @@ func TestInstallCAHelpIsNotAnError(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if err := runInstallCA([]string{"-h"}, httpserver.Locator{}, &stdout, &stderr); err != nil {
 		t.Errorf("install-ca -h = %v, want nil", err)
+	}
+	for _, want := range []string{"Usage: stem install-ca", "-print-fingerprint"} {
+		if !strings.Contains(stdout.String(), want) {
+			t.Errorf("help does not mention %q:\n%s", want, stdout.String())
+		}
+	}
+}
+
+func TestInstallCARejectsUnknownFlags(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	err := runInstallCA([]string{"--bogus"}, httpserver.Locator{}, &stdout, &stderr)
+	if !errors.Is(err, truststore.ErrUsage) {
+		t.Errorf("install-ca --bogus = %v, want ErrUsage", err)
 	}
 }
 
