@@ -8,6 +8,7 @@
  * daemon itself never installs.
  */
 
+import type { TFunction } from 'i18next';
 import type { ReactElement } from 'react';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -21,7 +22,7 @@ import { Modal } from '../../shared/Modal';
 import { Toggle } from '../../shared/Toggle';
 import { useActionError } from '../../shared/useActionError';
 import { authFetch } from '../../stores/auth-store';
-import type { UpdateState } from '../../types/generated/update-state';
+import type { Status, UpdateState } from '../../types/generated/update-state';
 import { ActionErrorNotice } from '../ActionErrorNotice';
 
 export const UPDATE_ENDPOINT = '/api/v1/update';
@@ -30,6 +31,30 @@ export const UPDATE_CHECK_ENDPOINT = '/api/v1/update/check';
 export const UPDATE_INSTALL_ENDPOINT = '/api/v1/update/install';
 
 type Opt = { check: boolean; automatic: boolean };
+
+// outcomeText says how the last update attempt ended. The verb writes an
+// outcome the UI does not know only if the two disagree; it is shown as is.
+function outcomeText(t: TFunction, attempt: Status): string {
+  const vars = {
+    from: attempt.from,
+    to: attempt.to ?? '',
+    at: new Date(attempt.at).toLocaleString(),
+  };
+  switch (attempt.outcome) {
+    case 'installed':
+      return t('settings:update.outcome.installed', vars);
+    case 'up_to_date':
+      return t('settings:update.outcome.up_to_date', vars);
+    case 'rolled_back':
+      return t('settings:update.outcome.rolled_back', vars);
+    case 'failed':
+      return t('settings:update.outcome.failed', vars);
+    case 'run_active':
+      return t('settings:update.outcome.run_active', vars);
+    default:
+      return attempt.outcome;
+  }
+}
 
 export function UpdateSection(): ReactElement {
   const { t } = useTranslation(['common', 'settings', 'errors']);
@@ -171,12 +196,7 @@ export function UpdateSection(): ReactElement {
             )}
             {attempt && (
               <p className="text-xs text-text-muted" data-testid="settings-update-last-attempt">
-                {t(`settings:update.outcome.${attempt.outcome}`, {
-                  defaultValue: attempt.outcome,
-                  from: attempt.from,
-                  to: attempt.to ?? '',
-                  at: new Date(attempt.at).toLocaleString(),
-                })}
+                {outcomeText(t, attempt)}
                 {attempt.error ? ` ${attempt.error}` : ''}
               </p>
             )}
