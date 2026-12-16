@@ -127,6 +127,22 @@ func TestStore_TOTPAndPasskeysSurviveARestart(t *testing.T) {
 	}
 }
 
+// Sessions are bound per account: the administrator's epoch is served for its
+// name in any case, and any other name gets 0, which no session matches.
+func TestStore_EpochIsPerAccount(t *testing.T) {
+	t.Parallel()
+	mgr := newStoreManager(t, filepath.Join(t.TempDir(), "auth"), "admin", storeTestPassword)
+	epoch := mgr.Epoch("admin")
+	if epoch == 0 {
+		t.Fatal("Epoch(admin) = 0 for a claimed account")
+	}
+	for name, want := range map[string]uint64{"Admin": epoch, "operator": 0, "": 0} {
+		if got := mgr.Epoch(name); got != want {
+			t.Errorf("Epoch(%q) = %d, want %d", name, got, want)
+		}
+	}
+}
+
 func TestStore_RecoveryClearsTheSecondFactors(t *testing.T) {
 	t.Parallel()
 	dir := filepath.Join(t.TempDir(), "auth")
@@ -303,7 +319,7 @@ func TestStore_RecoveryEndsEverythingIssuedBefore(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	before := mgr.Epoch()
+	before := mgr.Epoch("admin")
 
 	recovered, err := password.Hash("RecoveredPassw0rd!456")
 	if err != nil {
@@ -319,8 +335,9 @@ func TestStore_RecoveryEndsEverythingIssuedBefore(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := restarted.Epoch(); got <= before || got != mgr.Epoch() {
-		t.Errorf("epoch after recovery = %d (in memory %d), want a durable value above %d", got, mgr.Epoch(), before)
+	inMemory := mgr.Epoch("admin")
+	if got := restarted.Epoch("admin"); got <= before || got != inMemory {
+		t.Errorf("epoch after recovery = %d (in memory %d), want a durable value above %d", got, inMemory, before)
 	}
 
 	code, err := totp.GenerateCode(staged.Secret, time.Now().UTC())

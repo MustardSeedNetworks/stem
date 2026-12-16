@@ -133,11 +133,15 @@ func (m *Manager) IsAccount(username string) bool {
 	return subtle.ConstantTimeCompare([]byte(strings.ToLower(username)), []byte(strings.ToLower(stored))) == 1
 }
 
-// Epoch is the account epoch sessions are bound to; 0 for an unclaimed
-// daemon, which no session matches.
-func (m *Manager) Epoch() uint64 {
+// Epoch is the epoch sessions for account are bound to; 0 for an unclaimed
+// daemon or a name that is not the administrator account, which no session
+// matches.
+func (m *Manager) Epoch(account string) uint64 {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
+	if subtle.ConstantTimeCompare([]byte(strings.ToLower(account)), []byte(strings.ToLower(m.username))) != 1 {
+		return 0
+	}
 	return m.epoch
 }
 

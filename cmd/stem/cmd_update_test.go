@@ -133,11 +133,16 @@ func runScheduledCase(
 		defer holdRunLockInAnotherProcess(t, dir)()
 	}
 	err := scheduledUpdate(t.Context(), slog.New(slog.DiscardHandler), dir, "0.45.1",
-		func(string) error { installed = true; return update.ErrNotNewer })
+		func(string) error {
+			// Updater.Run takes the request once it holds the run lock.
+			installed = true
+			_, _, takeErr := update.TakeRequest(dir)
+			return errors.Join(takeErr, update.ErrNotNewer)
+		})
 	if err != nil {
 		t.Fatalf("scheduledUpdate: %v", err)
 	}
-	pending, err := update.PendingRequest(dir)
+	_, pending, err := update.PendingRequest(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -160,4 +165,20 @@ func holdRunLockInAnotherProcess(t *testing.T, dir string) func() {
 		t.Skipf("this platform's run lock is per process, not per file: %v", probeErr)
 	}
 	return release
+}
+
+// TestRunUpdaterSetupFailureTakesTheRequest: the updater takes the request
+// under the run lock; a failure before it gets there must take it too, or
+// the request would outlive the attempt that answered it.
+func TestRunUpdaterSetupFailureTakesTheRequest(t *testing.T) {
+	dir := t.TempDir()
+	if err := update.SaveRequest(dir, update.Request{By: "admin"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := runUpdater(t.Context(), slog.New(slog.DiscardHandler), dir, "0.45.1", "not a source"); err == nil {
+		t.Fatal("runUpdater with an unusable source succeeded")
+	}
+	if _, pending, err := update.PendingRequest(dir); err != nil || pending {
+		t.Fatalf("request pending = %v (err %v), want it taken", pending, err)
+	}
 }

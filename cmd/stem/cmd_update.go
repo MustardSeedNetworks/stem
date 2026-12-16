@@ -242,7 +242,7 @@ func scheduledUpdate(
 	if err != nil {
 		return err
 	}
-	pending, err := update.PendingRequest(dataDir)
+	_, pending, err := update.PendingRequest(dataDir)
 	if err != nil {
 		return err
 	}
@@ -283,8 +283,8 @@ func scheduledUpdate(
 }
 
 // runLockHeld reports whether the daemon holds the run lock, without waiting
-// and without keeping it. The probe can create the lock file as root, so it
-// is given to the data directory's owner, whom the daemon runs as.
+// and without keeping it. A lock file the probe creates as root is given to
+// the data directory's owner by the guard itself.
 func runLockHeld(dataDir string) (bool, error) {
 	release, err := update.NewRunGuard(dataDir).Acquire()
 	if errors.Is(err, update.ErrRunLockHeld) {
@@ -294,7 +294,7 @@ func runLockHeld(dataDir string) (bool, error) {
 		return false, err
 	}
 	release()
-	return false, update.ShareWithDataDir(filepath.Join(dataDir, update.RunLockName), dataDir)
+	return false, nil
 }
 
 // installUpdate runs one verified in-place update from source and records
@@ -309,32 +309,44 @@ func installUpdate(ctx context.Context, log *slog.Logger, dataDir, running, sour
 	return installed, err
 }
 
+// runUpdater runs the updater, which takes the install request once it
+// holds the run lock. A failure before that point takes the request too, so
+// a request still causes at most one attempt.
 func runUpdater(ctx context.Context, log *slog.Logger, dataDir, running, source string) (string, error) {
+	updater, err := newUpdater(ctx, log, dataDir, running, source)
+	if err != nil {
+		_, _, takeErr := update.TakeRequest(dataDir)
+		return "", errors.Join(err, takeErr)
+	}
+	return updater.Run(ctx)
+}
+
+func newUpdater(ctx context.Context, log *slog.Logger, dataDir, running, source string) (*update.Updater, error) {
 	product := updatepolicy.Product()
 	exe, err := os.Executable()
 	if err == nil {
 		exe, err = filepath.EvalSymlinks(exe)
 	}
 	if err != nil {
-		return "", fmt.Errorf("locate this binary: %w", err)
+		return nil, fmt.Errorf("locate this binary: %w", err)
 	}
 	method, err := update.Detect(ctx, update.ExecRunner, product, runtime.GOOS, exe)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	src, err := release.ParseSource(source, product.Repository, http.DefaultClient)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	verifier, err := release.NewVerifier(product.Policy())
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	health := daemonHealth(dataDir)
 	if runtime.GOOS == "windows" && !update.HasService(method) {
 		health = binaryHealth(exe)
 	}
-	updater := &update.Updater{
+	return &update.Updater{
 		Product:  product,
 		Verifier: verifier,
 		Source:   src,
@@ -344,8 +356,7 @@ func runUpdater(ctx context.Context, log *slog.Logger, dataDir, running, source 
 		GOARCH:   runtime.GOARCH,
 		Health:   health,
 		Log:      log,
-	}
-	return updater.Run(ctx)
+	}, nil
 }
 
 // daemonHealth checks the restarted service through its own API, trusting
