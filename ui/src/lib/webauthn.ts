@@ -1,17 +1,28 @@
+/**
+ * Passkey transport over auth-ui's native WebAuthn ceremonies.
+ *
+ * The daemon returns go-webauthn's `{ publicKey }` envelope with base64url
+ * fields, which is the shape `PublicKeyCredential.parse*OptionsFromJSON`
+ * reads; auth-ui runs the ceremony and returns the credential's own `toJSON()`.
+ * What stays here is stem's half: the endpoints, the request deadline and the
+ * mapping of browser refusals onto stem's `ApiFailure`.
+ */
+import { getPasskeyCredential, supportsPasskeys } from '@mustardseednetworks/auth-ui/webauthn';
 import { deadlineExpired, requestDeadline } from '../utils/http';
 import { type ApiFailure, clientFailure, deadlineFailure, throwIfFailed } from './apiError';
-import type {
-  AuthenticationResponse,
-  PasskeyAuthResponse,
-  RegistrationResponse,
-  WireCreationOptions,
-  WireCredentialDescriptor,
-  WireRequestOptions,
-} from './webauthn-wire';
-
-export type { WireCreationOptions, WireRequestOptions } from './webauthn-wire';
 
 const API_BASE = '/api/v1/auth/webauthn';
+
+/** The begin endpoints' envelope around the WebAuthn options JSON. */
+export interface PasskeyOptions<T> {
+  publicKey: T;
+}
+
+export interface PasskeyAuthResponse {
+  token: string;
+  refreshToken?: string;
+  expiresAt: number;
+}
 
 /**
  * The transport a passkey post runs on — narrow enough that both `fetch` and
@@ -20,18 +31,7 @@ const API_BASE = '/api/v1/auth/webauthn';
  */
 export type PasskeyTransport = (input: string, init: RequestInit) => Promise<Response>;
 
-function base64UrlToBuffer(value: string): ArrayBuffer {
-  const base64 = value.replace(/-/g, '+').replace(/_/g, '/');
-  const binary = atob(base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '='));
-  return Uint8Array.from(binary, (character) => character.charCodeAt(0)).buffer;
-}
-
-function bufferToBase64Url(buffer: ArrayBuffer): string {
-  const binary = String.fromCharCode(...new Uint8Array(buffer));
-  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
-
-export function unsupportedFailure(verb: 'use' | 'create'): ApiFailure {
+function unsupportedFailure(verb: 'use' | 'create'): ApiFailure {
   return clientFailure(
     'precondition',
     `This browser cannot ${verb} a passkey.`,
@@ -39,16 +39,15 @@ export function unsupportedFailure(verb: 'use' | 'create'): ApiFailure {
   );
 }
 
-export function cancelledFailure(what: 'sign-in' | 'registration'): ApiFailure {
-  return clientFailure(
-    'aborted',
-    `Passkey ${what} was cancelled.`,
-    'Start again and approve the prompt on your device.',
-  );
-}
-
-/** The browser refuses a ceremony the user dismisses with NotAllowedError; that is a cancel, not a bug. */
-export async function ceremony<T>(run: () => Promise<T>): Promise<T> {
+/**
+ * Runs one auth-ui ceremony. The browser refuses a prompt the user dismisses
+ * with NotAllowedError, and auth-ui raises the same when no credential comes
+ * back; both are a cancel, not a bug.
+ */
+export async function ceremony<T>(verb: 'use' | 'create', run: () => Promise<T>): Promise<T> {
+  if (!supportsPasskeys()) {
+    throw unsupportedFailure(verb);
+  }
   try {
     return await run();
   } catch (error) {
@@ -63,80 +62,6 @@ export async function ceremony<T>(run: () => Promise<T>): Promise<T> {
   }
 }
 
-export function isPasskeySupported(): boolean {
-  return (
-    typeof PublicKeyCredential !== 'undefined' &&
-    typeof navigator !== 'undefined' &&
-    navigator.credentials !== undefined
-  );
-}
-
-function decodeDescriptors(
-  descriptors: WireCredentialDescriptor[] | undefined,
-): PublicKeyCredentialDescriptor[] | undefined {
-  return descriptors?.map(({ id, type, transports }) => ({
-    id: base64UrlToBuffer(id),
-    type,
-    transports,
-  }));
-}
-
-export function decodeCreationOptions(
-  options: WireCreationOptions,
-): PublicKeyCredentialCreationOptions {
-  const { user, challenge, excludeCredentials, ...rest } = options.publicKey;
-  return {
-    ...rest,
-    challenge: base64UrlToBuffer(challenge),
-    user: { ...user, id: base64UrlToBuffer(user.id) },
-    excludeCredentials: decodeDescriptors(excludeCredentials),
-  };
-}
-
-export function decodeRequestOptions(
-  options: WireRequestOptions,
-): PublicKeyCredentialRequestOptions {
-  const { challenge, allowCredentials, ...rest } = options.publicKey;
-  return {
-    ...rest,
-    challenge: base64UrlToBuffer(challenge),
-    allowCredentials: decodeDescriptors(allowCredentials),
-  };
-}
-
-export function serializeRegistrationCredential(
-  credential: PublicKeyCredential,
-): RegistrationResponse {
-  const response = credential.response as AuthenticatorAttestationResponse;
-  return {
-    id: credential.id,
-    rawId: bufferToBase64Url(credential.rawId),
-    type: credential.type,
-    response: {
-      clientDataJSON: bufferToBase64Url(response.clientDataJSON),
-      attestationObject: bufferToBase64Url(response.attestationObject),
-      transports: response.getTransports(),
-    },
-  };
-}
-
-export function serializeAuthenticationCredential(
-  credential: PublicKeyCredential,
-): AuthenticationResponse {
-  const response = credential.response as AuthenticatorAssertionResponse;
-  return {
-    id: credential.id,
-    rawId: bufferToBase64Url(credential.rawId),
-    type: credential.type,
-    response: {
-      clientDataJSON: bufferToBase64Url(response.clientDataJSON),
-      authenticatorData: bufferToBase64Url(response.authenticatorData),
-      signature: bufferToBase64Url(response.signature),
-      userHandle: response.userHandle ? bufferToBase64Url(response.userHandle) : null,
-    },
-  };
-}
-
 /**
  * Posts to one passkey endpoint through `request`, which is the caller's choice
  * of transport: bare `fetch` for the pre-session sign-in endpoints here, and
@@ -144,10 +69,15 @@ export function serializeAuthenticationCredential(
  * — which is also why that flow lives in its own module, so this one need not
  * import the auth store the store itself imports.
  */
-async function sendJSON(path: string, body: unknown, request: PasskeyTransport): Promise<Response> {
+export async function postPasskeyJSON<T>(
+  path: string,
+  body: unknown,
+  request: PasskeyTransport,
+): Promise<T> {
   const deadline = requestDeadline();
+  let response: Response;
   try {
-    return await request(API_BASE + path, {
+    response = await request(API_BASE + path, {
       method: 'POST',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
@@ -160,32 +90,18 @@ async function sendJSON(path: string, body: unknown, request: PasskeyTransport):
     }
     throw error;
   }
-}
-
-export async function postPasskeyJSON<T>(
-  path: string,
-  body: unknown,
-  request: PasskeyTransport,
-): Promise<T> {
-  const response = await sendJSON(path, body, request);
   await throwIfFailed(response);
   return (await response.json()) as T;
 }
 
 export async function loginWithPasskey(): Promise<PasskeyAuthResponse> {
-  if (!isPasskeySupported()) {
-    throw unsupportedFailure('use');
-  }
-  const options = await postPasskeyJSON<WireRequestOptions>('/login/begin', {}, fetch);
-  const credential = await ceremony(() =>
-    navigator.credentials.get({ publicKey: decodeRequestOptions(options) }),
-  );
-  if (!(credential instanceof PublicKeyCredential)) {
-    throw cancelledFailure('sign-in');
-  }
-  return postPasskeyJSON<PasskeyAuthResponse>(
-    '/login/finish',
-    serializeAuthenticationCredential(credential),
-    fetch,
-  );
+  return ceremony('use', async () => {
+    const options = await postPasskeyJSON<PasskeyOptions<PublicKeyCredentialRequestOptionsJSON>>(
+      '/login/begin',
+      {},
+      fetch,
+    );
+    const credential = await getPasskeyCredential(options.publicKey);
+    return postPasskeyJSON<PasskeyAuthResponse>('/login/finish', credential, fetch);
+  });
 }
