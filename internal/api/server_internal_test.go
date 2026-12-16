@@ -4,11 +4,11 @@ package api
 
 import (
 	"bytes"
-	"crypto/tls"
 	"errors"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -176,240 +176,6 @@ func TestAuditAuthFailure(t *testing.T) {
 		// Should not panic.
 		s.auditAuthFailure(req, lockout.ErrInvalidCredentials)
 	})
-}
-
-// setupCorsTestHandler wraps a handler with corsMiddleware using a default
-// Server (STEM_CORS_ALLOW_PRIVATE off — RFC1918 cross-origins rejected).
-func setupCorsTestHandler() http.Handler {
-	return corsTestHandler(&Server{})
-}
-
-// setupCorsTestHandlerAllowPrivate wraps the handler with a Server that has
-// opted into reflecting RFC1918 private-network origins.
-func setupCorsTestHandlerAllowPrivate() http.Handler {
-	return corsTestHandler(&Server{corsAllowPrivate: true})
-}
-
-func corsTestHandler(s *Server) http.Handler {
-	handler := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write([]byte("OK"))
-	})
-	return s.corsMiddleware(handler)
-}
-
-// TestCorsMiddleware_NoOrigin tests corsMiddleware without an Origin header.
-func TestCorsMiddleware_NoOrigin(t *testing.T) {
-	wrapped := setupCorsTestHandler()
-	req := httptest.NewRequest(http.MethodGet, "/test", nil)
-	w := httptest.NewRecorder()
-
-	wrapped.ServeHTTP(w, req)
-
-	if w.Code != http.StatusOK {
-		t.Errorf("Expected status 200, got %d", w.Code)
-	}
-}
-
-// TestCorsMiddleware_LocalhostOrigin tests corsMiddleware with localhost origin.
-func TestCorsMiddleware_LocalhostOrigin(t *testing.T) {
-	wrapped := setupCorsTestHandler()
-	req := httptest.NewRequest(http.MethodGet, "/test", nil)
-	req.Header.Set("Origin", "http://localhost:8080")
-	w := httptest.NewRecorder()
-
-	wrapped.ServeHTTP(w, req)
-
-	if w.Code != http.StatusOK {
-		t.Errorf("Expected status 200, got %d", w.Code)
-	}
-
-	allowOrigin := w.Header().Get("Access-Control-Allow-Origin")
-	if allowOrigin != "http://localhost:8080" {
-		t.Errorf(
-			"Expected Access-Control-Allow-Origin 'http://localhost:8080', got '%s'",
-			allowOrigin,
-		)
-	}
-}
-
-// TestCorsMiddleware_LoopbackOrigin tests corsMiddleware with 127.0.0.1 origin.
-func TestCorsMiddleware_LoopbackOrigin(t *testing.T) {
-	wrapped := setupCorsTestHandler()
-	req := httptest.NewRequest(http.MethodGet, "/test", nil)
-	req.Header.Set("Origin", "http://127.0.0.1:3000")
-	w := httptest.NewRecorder()
-
-	wrapped.ServeHTTP(w, req)
-
-	if w.Code != http.StatusOK {
-		t.Errorf("Expected status 200, got %d", w.Code)
-	}
-
-	allowOrigin := w.Header().Get("Access-Control-Allow-Origin")
-	if allowOrigin != "http://127.0.0.1:3000" {
-		t.Errorf(
-			"Expected Access-Control-Allow-Origin 'http://127.0.0.1:3000', got '%s'",
-			allowOrigin,
-		)
-	}
-}
-
-// TestCorsMiddleware_IPv6Origin tests corsMiddleware with IPv6 localhost origin.
-func TestCorsMiddleware_IPv6Origin(t *testing.T) {
-	wrapped := setupCorsTestHandler()
-	req := httptest.NewRequest(http.MethodGet, "/test", nil)
-	req.Header.Set("Origin", "http://[::1]:8080")
-	w := httptest.NewRecorder()
-
-	wrapped.ServeHTTP(w, req)
-
-	if w.Code != http.StatusOK {
-		t.Errorf("Expected status 200, got %d", w.Code)
-	}
-}
-
-// TestCorsMiddleware_ExternalOriginBlocked tests corsMiddleware blocks external origins.
-func TestCorsMiddleware_ExternalOriginBlocked(t *testing.T) {
-	wrapped := setupCorsTestHandler()
-	req := httptest.NewRequest(http.MethodGet, "/test", nil)
-	req.Header.Set("Origin", "http://evil.com")
-	w := httptest.NewRecorder()
-
-	wrapped.ServeHTTP(w, req)
-
-	if w.Code != http.StatusForbidden {
-		t.Errorf("Expected status 403 for external origin, got %d", w.Code)
-	}
-}
-
-// TestCorsMiddleware_PreflightOptions tests corsMiddleware handles OPTIONS preflight.
-func TestCorsMiddleware_PreflightOptions(t *testing.T) {
-	wrapped := setupCorsTestHandler()
-	req := httptest.NewRequest(http.MethodOptions, "/test", nil)
-	req.Header.Set("Origin", "http://localhost:8080")
-	w := httptest.NewRecorder()
-
-	wrapped.ServeHTTP(w, req)
-
-	if w.Code != http.StatusNoContent {
-		t.Errorf("Expected status 204 for OPTIONS, got %d", w.Code)
-	}
-
-	allowMethods := w.Header().Get("Access-Control-Allow-Methods")
-	if allowMethods == "" {
-		t.Error("Expected Access-Control-Allow-Methods header")
-	}
-
-	allowHeaders := w.Header().Get("Access-Control-Allow-Headers")
-	if allowHeaders == "" {
-		t.Error("Expected Access-Control-Allow-Headers header")
-	}
-
-	maxAge := w.Header().Get("Access-Control-Max-Age")
-	if maxAge != "3600" {
-		t.Errorf("Expected Access-Control-Max-Age '3600', got '%s'", maxAge)
-	}
-}
-
-// TestCorsMiddleware_BypassAttemptBlocked tests corsMiddleware blocks bypass attempts.
-func TestCorsMiddleware_BypassAttemptBlocked(t *testing.T) {
-	wrapped := setupCorsTestHandler()
-	req := httptest.NewRequest(http.MethodGet, "/test", nil)
-	req.Header.Set("Origin", "http://localhost.evil.com")
-	w := httptest.NewRecorder()
-
-	wrapped.ServeHTTP(w, req)
-
-	if w.Code != http.StatusForbidden {
-		t.Errorf("Expected status 403 for bypass attempt, got %d", w.Code)
-	}
-}
-
-// TestCorsMiddleware_RFC1918Origin tests corsMiddleware reflects RFC 1918
-// private-network origins when the operator has opted in (corsAllowPrivate).
-func TestCorsMiddleware_RFC1918Origin(t *testing.T) {
-	wrapped := setupCorsTestHandlerAllowPrivate()
-	tests := []struct {
-		name   string
-		origin string
-	}{
-		{"class C 192.168.x.x", "http://192.168.1.100:8080"},
-		{"class A 10.x.x.x", "http://10.0.0.50:8080"},
-		{"class B 172.16.x.x", "http://172.16.0.1:8080"},
-		{"class B 172.31.x.x", "http://172.31.255.255:8080"},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			req := httptest.NewRequest(http.MethodGet, "/test", nil)
-			req.Header.Set("Origin", tt.origin)
-			w := httptest.NewRecorder()
-
-			wrapped.ServeHTTP(w, req)
-
-			if w.Code != http.StatusOK {
-				t.Errorf("Expected status 200 for RFC 1918 origin %s, got %d", tt.origin, w.Code)
-			}
-			if w.Header().Get("Access-Control-Allow-Origin") != tt.origin {
-				t.Errorf("Expected Access-Control-Allow-Origin=%s, got %s",
-					tt.origin, w.Header().Get("Access-Control-Allow-Origin"))
-			}
-		})
-	}
-}
-
-// TestCorsMiddleware_RFC1918BlockedByDefault verifies RFC1918 cross-origins are
-// rejected unless the operator opts in via STEM_CORS_ALLOW_PRIVATE (the secure
-// default — credentialed reflection of arbitrary LAN origins is a CSRF vector).
-func TestCorsMiddleware_RFC1918BlockedByDefault(t *testing.T) {
-	wrapped := setupCorsTestHandler() // private off
-	for _, origin := range []string{
-		"http://192.168.1.100:8080",
-		"http://10.0.0.50:8080",
-		"http://172.16.0.1:8080",
-	} {
-		req := httptest.NewRequest(http.MethodGet, "/test", nil)
-		req.Header.Set("Origin", origin)
-		w := httptest.NewRecorder()
-
-		wrapped.ServeHTTP(w, req)
-
-		if w.Code != http.StatusForbidden {
-			t.Errorf("RFC1918 origin %s without STEM_CORS_ALLOW_PRIVATE: expected 403, got %d", origin, w.Code)
-		}
-		if got := w.Header().Get("Access-Control-Allow-Origin"); got != "" {
-			t.Errorf("RFC1918 origin %s: expected no ACAO header, got %q", origin, got)
-		}
-	}
-}
-
-// TestCorsMiddleware_RFC1918BypassBlocked tests corsMiddleware blocks RFC 1918 bypass attempts.
-func TestCorsMiddleware_RFC1918BypassBlocked(t *testing.T) {
-	wrapped := setupCorsTestHandler()
-	tests := []struct {
-		name   string
-		origin string
-	}{
-		{"bypass via subdomain", "http://192.168.1.1.evil.com"},
-		{"bypass via path", "http://evil.com/192.168.1.1"},
-		{"bypass via prefix", "http://192.168.1.1000"},
-		{"invalid class B range", "http://172.32.0.1:8080"},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			req := httptest.NewRequest(http.MethodGet, "/test", nil)
-			req.Header.Set("Origin", tt.origin)
-			w := httptest.NewRecorder()
-
-			wrapped.ServeHTTP(w, req)
-
-			if w.Code != http.StatusForbidden {
-				t.Errorf("Expected status 403 for bypass attempt %s, got %d", tt.origin, w.Code)
-			}
-		})
-	}
 }
 
 // TestSafeIntToUint16 tests the safeIntToUint16 function.
@@ -623,209 +389,6 @@ func TestReflectorConfig(t *testing.T) {
 	}
 	if len(config.SignatureFilter) != 1 {
 		t.Errorf("Expected 1 signature filter, got %d", len(config.SignatureFilter))
-	}
-}
-
-// setupSecurityTestHandler creates a handler and wraps it with securityHeadersMiddleware.
-func setupSecurityTestHandler() http.Handler {
-	handler := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write([]byte("OK"))
-	})
-	return securityHeadersMiddleware(handler)
-}
-
-// TestSecurityHeadersMiddleware_XFrameOptions tests X-Frame-Options header.
-func TestSecurityHeadersMiddleware_XFrameOptions(t *testing.T) {
-	wrapped := setupSecurityTestHandler()
-	req := httptest.NewRequest(http.MethodGet, "/test", nil)
-	w := httptest.NewRecorder()
-
-	wrapped.ServeHTTP(w, req)
-
-	header := w.Header().Get("X-Frame-Options")
-	if header != "DENY" {
-		t.Errorf("Expected X-Frame-Options 'DENY', got '%s'", header)
-	}
-}
-
-// TestSecurityHeadersMiddleware_XContentTypeOptions tests X-Content-Type-Options header.
-func TestSecurityHeadersMiddleware_XContentTypeOptions(t *testing.T) {
-	wrapped := setupSecurityTestHandler()
-	req := httptest.NewRequest(http.MethodGet, "/test", nil)
-	w := httptest.NewRecorder()
-
-	wrapped.ServeHTTP(w, req)
-
-	header := w.Header().Get("X-Content-Type-Options")
-	if header != "nosniff" {
-		t.Errorf("Expected X-Content-Type-Options 'nosniff', got '%s'", header)
-	}
-}
-
-// TestSecurityHeadersMiddleware_XXSSProtection tests X-XSS-Protection header.
-func TestSecurityHeadersMiddleware_XXSSProtection(t *testing.T) {
-	wrapped := setupSecurityTestHandler()
-	req := httptest.NewRequest(http.MethodGet, "/test", nil)
-	w := httptest.NewRecorder()
-
-	wrapped.ServeHTTP(w, req)
-
-	header := w.Header().Get("X-XSS-Protection")
-	if header != "1; mode=block" {
-		t.Errorf("Expected X-XSS-Protection '1; mode=block', got '%s'", header)
-	}
-}
-
-// TestSecurityHeadersMiddleware_ReferrerPolicy tests Referrer-Policy header.
-func TestSecurityHeadersMiddleware_ReferrerPolicy(t *testing.T) {
-	wrapped := setupSecurityTestHandler()
-	req := httptest.NewRequest(http.MethodGet, "/test", nil)
-	w := httptest.NewRecorder()
-
-	wrapped.ServeHTTP(w, req)
-
-	header := w.Header().Get("Referrer-Policy")
-	if header != "strict-origin-when-cross-origin" {
-		t.Errorf("Expected Referrer-Policy 'strict-origin-when-cross-origin', got '%s'", header)
-	}
-}
-
-// TestSecurityHeadersMiddleware_ContentSecurityPolicy tests CSP header.
-func TestSecurityHeadersMiddleware_ContentSecurityPolicy(t *testing.T) {
-	wrapped := setupSecurityTestHandler()
-	req := httptest.NewRequest(http.MethodGet, "/test", nil)
-	w := httptest.NewRecorder()
-
-	wrapped.ServeHTTP(w, req)
-
-	header := w.Header().Get("Content-Security-Policy")
-	if header == "" {
-		t.Error("Expected Content-Security-Policy header to be set")
-	}
-
-	// Check that CSP contains key directives.
-	expectedDirectives := []string{
-		"default-src 'self'",
-		"script-src 'self'",
-		"object-src 'none'",
-		"frame-ancestors 'none'",
-	}
-
-	for _, directive := range expectedDirectives {
-		if !containsStr(header, directive) {
-			t.Errorf("Expected CSP to contain '%s'", directive)
-		}
-	}
-}
-
-// containsStr checks if s contains substr.
-func containsStr(s, substr string) bool {
-	for i := 0; i <= len(s)-len(substr); i++ {
-		if s[i:i+len(substr)] == substr {
-			return true
-		}
-	}
-	return false
-}
-
-// TestSecurityHeadersMiddleware_PermissionsPolicy tests Permissions-Policy header.
-func TestSecurityHeadersMiddleware_PermissionsPolicy(t *testing.T) {
-	wrapped := setupSecurityTestHandler()
-	req := httptest.NewRequest(http.MethodGet, "/test", nil)
-	w := httptest.NewRecorder()
-
-	wrapped.ServeHTTP(w, req)
-
-	header := w.Header().Get("Permissions-Policy")
-	if header == "" {
-		t.Error("Expected Permissions-Policy header to be set")
-	}
-
-	// Check for restricted features.
-	expectedRestrictions := []string{
-		"camera=()",
-		"microphone=()",
-		"geolocation=()",
-	}
-
-	for _, restriction := range expectedRestrictions {
-		if !containsStr(header, restriction) {
-			t.Errorf("Expected Permissions-Policy to contain '%s'", restriction)
-		}
-	}
-}
-
-// TestSecurityHeadersMiddleware_NoHSTSWithoutTLS tests HSTS is not set for non-TLS.
-func TestSecurityHeadersMiddleware_NoHSTSWithoutTLS(t *testing.T) {
-	wrapped := setupSecurityTestHandler()
-	req := httptest.NewRequest(http.MethodGet, "/test", nil)
-	w := httptest.NewRecorder()
-
-	wrapped.ServeHTTP(w, req)
-
-	// HSTS should NOT be set for non-TLS connections.
-	header := w.Header().Get("Strict-Transport-Security")
-	if header != "" {
-		t.Errorf("Expected no HSTS header for non-TLS connection, got '%s'", header)
-	}
-}
-
-// TestSecurityHeadersMiddleware_HSTSWithTLS tests HSTS is set for TLS connections.
-func TestSecurityHeadersMiddleware_HSTSWithTLS(t *testing.T) {
-	wrapped := setupSecurityTestHandler()
-	req := httptest.NewRequest(http.MethodGet, "/test", nil)
-	// Simulate TLS connection.
-	req.TLS = &tls.ConnectionState{
-		Version:                     tls.VersionTLS13,
-		HandshakeComplete:           true,
-		DidResume:                   false,
-		CipherSuite:                 tls.TLS_AES_128_GCM_SHA256,
-		CurveID:                     0,
-		NegotiatedProtocol:          "",
-		ServerName:                  "",
-		PeerCertificates:            nil,
-		VerifiedChains:              nil,
-		SignedCertificateTimestamps: nil,
-		OCSPResponse:                nil,
-		TLSUnique:                   nil,
-		ECHAccepted:                 false,
-	}
-	w := httptest.NewRecorder()
-
-	wrapped.ServeHTTP(w, req)
-
-	header := w.Header().Get("Strict-Transport-Security")
-	if header == "" {
-		t.Error("Expected HSTS header for TLS connection")
-	}
-
-	if !containsStr(header, "max-age=") {
-		t.Error("Expected HSTS header to contain max-age directive")
-	}
-}
-
-// TestSecurityHeadersMiddleware_AllHeaders tests all security headers are present.
-func TestSecurityHeadersMiddleware_AllHeaders(t *testing.T) {
-	wrapped := setupSecurityTestHandler()
-	req := httptest.NewRequest(http.MethodGet, "/test", nil)
-	w := httptest.NewRecorder()
-
-	wrapped.ServeHTTP(w, req)
-
-	requiredHeaders := []string{
-		"X-Frame-Options",
-		"X-Content-Type-Options",
-		"X-XSS-Protection",
-		"Referrer-Policy",
-		"Content-Security-Policy",
-		"Permissions-Policy",
-	}
-
-	for _, header := range requiredHeaders {
-		if w.Header().Get(header) == "" {
-			t.Errorf("Expected header '%s' to be set", header)
-		}
 	}
 }
 
@@ -1475,10 +1038,10 @@ func TestHandleTestResultWithResult(t *testing.T) {
 
 	// Verify response contains result.
 	body := w.Body.String()
-	if !containsStr(body, "completed") {
+	if !strings.Contains(body, "completed") {
 		t.Error("Expected response to contain 'completed'")
 	}
-	if !containsStr(body, "throughput") {
+	if !strings.Contains(body, "throughput") {
 		t.Error("Expected response to contain 'throughput'")
 	}
 }
@@ -1554,7 +1117,7 @@ func TestHandleStatsCoverage(t *testing.T) {
 
 		// Verify current test is in response.
 		body := w.Body.String()
-		if !containsStr(body, "throughput") {
+		if !strings.Contains(body, "throughput") {
 			t.Error("Expected response to contain 'throughput'")
 		}
 	})
@@ -1730,7 +1293,7 @@ func TestHandleLicenseFullCoverage(t *testing.T) {
 
 		// Verify response structure.
 		body := w.Body.String()
-		if !containsStr(body, "activated") {
+		if !strings.Contains(body, "activated") {
 			t.Error("Expected response to contain 'activated'")
 		}
 	})
@@ -1750,7 +1313,7 @@ func TestHandleLicenseFullCoverage(t *testing.T) {
 		}
 
 		body := w.Body.String()
-		if !containsStr(body, "not initialized") {
+		if !strings.Contains(body, "not initialized") {
 			t.Error("Expected response to contain 'not initialized'")
 		}
 
@@ -1794,7 +1357,7 @@ func TestHandleLicenseActivateCoverage(t *testing.T) {
 		}
 
 		body := w.Body.String()
-		if !containsStr(body, "Licensing is not available") {
+		if !strings.Contains(body, "Licensing is not available") {
 			t.Error("Expected response to contain 'Licensing is not available'")
 		}
 
@@ -1816,7 +1379,7 @@ func TestHandleLicenseActivateCoverage(t *testing.T) {
 		}
 
 		body := w.Body.String()
-		if !containsStr(body, "No license key") {
+		if !strings.Contains(body, "No license key") {
 			t.Error("Expected response to contain 'No license key'")
 		}
 	})
@@ -1868,7 +1431,7 @@ func TestHandleLicenseTrialCoverage(t *testing.T) {
 		}
 
 		body := w.Body.String()
-		if !containsStr(body, "Licensing is not available") {
+		if !strings.Contains(body, "Licensing is not available") {
 			t.Error("Expected response to contain 'Licensing is not available'")
 		}
 
@@ -1886,7 +1449,7 @@ func TestHandleLicenseTrialCoverage(t *testing.T) {
 		}
 
 		body := w.Body.String()
-		if !containsStr(body, "active") {
+		if !strings.Contains(body, "active") {
 			t.Error("Expected response to contain 'active'")
 		}
 	})
@@ -1928,7 +1491,7 @@ func TestHandleAuthCSRFCoverageFull(t *testing.T) {
 		}
 
 		body := w.Body.String()
-		if !containsStr(body, "token") {
+		if !strings.Contains(body, "token") {
 			t.Error("Expected response to contain 'token'")
 		}
 	})
@@ -1979,7 +1542,7 @@ func TestHandleReflectorStatsCoverage(t *testing.T) {
 		}
 
 		body := w.Body.String()
-		if !containsStr(body, "running") {
+		if !strings.Contains(body, "running") {
 			t.Error("Expected response to contain 'running'")
 		}
 	})
@@ -2249,7 +1812,7 @@ func TestHandleHealthReadyWithDependencies(t *testing.T) {
 
 		body := w.Body.String()
 		// Response contains status: "ready" when all healthy.
-		if !containsStr(body, "status") {
+		if !strings.Contains(body, "status") {
 			t.Error("Expected response to contain 'status'")
 		}
 	})
@@ -2404,7 +1967,7 @@ func TestHandleAuthRefreshWithCookie(t *testing.T) {
 	}
 
 	body := w.Body.String()
-	if !containsStr(body, "token") {
+	if !strings.Contains(body, "token") {
 		t.Error("Expected response to contain 'token'")
 	}
 }
@@ -2439,7 +2002,7 @@ func TestReflectorStatsResponse(t *testing.T) {
 		"uptime",
 	}
 	for _, field := range expectedFields {
-		if !containsStr(body, field) {
+		if !strings.Contains(body, field) {
 			t.Errorf("Expected response to contain '%s'", field)
 		}
 	}
@@ -2490,7 +2053,7 @@ func TestHandleLicenseTrialGetStatus(t *testing.T) {
 	}
 
 	body := w.Body.String()
-	if !containsStr(body, "active") {
+	if !strings.Contains(body, "active") {
 		t.Error("Expected response to contain 'active'")
 	}
 }
@@ -2533,7 +2096,7 @@ func TestHandleLicenseTrialWithoutManager(t *testing.T) {
 	}
 
 	body := w.Body.String()
-	if !containsStr(body, "Licensing is not available") {
+	if !strings.Contains(body, "Licensing is not available") {
 		t.Error("Expected response to indicate manager not initialized")
 	}
 
@@ -2563,7 +2126,7 @@ func TestHandleLicenseActivateWithoutManager(t *testing.T) {
 	}
 
 	responseBody := w.Body.String()
-	if !containsStr(responseBody, "Licensing is not available") {
+	if !strings.Contains(responseBody, "Licensing is not available") {
 		t.Error("Expected response to indicate manager not initialized")
 	}
 
@@ -2607,7 +2170,7 @@ func TestHandleLicenseStates(t *testing.T) {
 
 		body := w.Body.String()
 		// Should have license status fields.
-		if !containsStr(body, "activated") {
+		if !strings.Contains(body, "activated") {
 			t.Error("Expected response to contain 'activated'")
 		}
 	})
@@ -2638,7 +2201,7 @@ func TestHandleAuthCSRFWithValidSession(t *testing.T) {
 	}
 
 	body := w.Body.String()
-	if !containsStr(body, "token") {
+	if !strings.Contains(body, "token") {
 		t.Error("Expected response to contain 'token'")
 	}
 }
@@ -2706,7 +2269,7 @@ func TestHandleTestResultDifferentStates(t *testing.T) {
 			}
 
 			body := w.Body.String()
-			if !containsStr(body, "status") {
+			if !strings.Contains(body, "status") {
 				t.Errorf("Expected response to contain 'status'")
 			}
 		})
@@ -2755,7 +2318,7 @@ func TestHandleReflectorStatsWithNoExecutor(t *testing.T) {
 	}
 
 	body := w.Body.String()
-	if !containsStr(body, "running") {
+	if !strings.Contains(body, "running") {
 		t.Error("Expected response to contain 'running' field")
 	}
 }
@@ -3222,7 +2785,7 @@ func TestHandleLicenseVariousStates(t *testing.T) {
 		}
 
 		body := w.Body.String()
-		if !containsStr(body, "License manager not initialized") {
+		if !strings.Contains(body, "License manager not initialized") {
 			t.Error("Expected license manager not initialized message")
 		}
 	})

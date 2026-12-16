@@ -5,9 +5,26 @@ package auth
 import (
 	"context"
 	"fmt"
+	"os"
 
 	"github.com/MustardSeedNetworks/foundation/pkg/passwordpolicy"
 )
+
+const (
+	// hibpEnableEnv is the operator opt-in. The check is offline unless it
+	// is exactly "1", because the product makes no outbound call that an
+	// operator has not enabled.
+	hibpEnableEnv = "STEM_ENABLE_HIBP"
+	// hibpUserAgent identifies this client to HIBP per their TOS.
+	hibpUserAgent = "stem/security-check"
+)
+
+// HIBPEnabled reports whether the operator has opted in to HIBP breach
+// checks via [hibpEnableEnv]. Any other value, including unset, keeps the
+// check offline.
+func HIBPEnabled() bool {
+	return os.Getenv(hibpEnableEnv) == "1"
+}
 
 // CheckNewPassword applies the fleet password policy (foundation's
 // passwordpolicy) to a password about to be stored for username. Stem's part
@@ -20,7 +37,7 @@ func CheckNewPassword(ctx context.Context, candidate, username string) (password
 		Breach:     nil,
 	}
 	if HIBPEnabled() {
-		policy.Breach = NewHIBPChecker()
+		policy.Breach = passwordpolicy.NewHIBP(hibpUserAgent)
 	}
 	res, err := passwordpolicy.Check(ctx, candidate, policy)
 	if err != nil {

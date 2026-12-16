@@ -3,8 +3,6 @@
 package support
 
 import (
-	"archive/tar"
-	"compress/gzip"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -16,6 +14,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/MustardSeedNetworks/foundation/pkg/supportbundle"
 
 	"github.com/MustardSeedNetworks/stem/internal/version"
 )
@@ -106,30 +106,18 @@ type inventoryEntry struct {
 // WriteBundle collects diagnostics into a gzipped tar on w.
 //
 // Nothing reaches the archive unredacted: settings files are redacted over
-// their structure, and the log and status text are scrubbed of every
-// credential value found in the settings, the secret files and the
-// environment, plus anything still shaped like a credential. Private keys are
-// never opened.
+// their structure, and every member is scrubbed of each credential value found
+// in the settings, the secret files and the environment, plus anything still
+// shaped like a credential. Private keys are never opened.
 func WriteBundle(options BundleOptions, w io.Writer) error {
-	gz, err := gzip.NewWriterLevel(w, gzip.BestCompression)
-	if err != nil {
-		return fmt.Errorf("open gzip writer: %w", err)
+	bundle := supportbundle.NewBundle(w, bundleRedactor())
+	if err := collect(bundle, options); err != nil {
+		return err
 	}
-	tw := tar.NewWriter(gz)
-
-	if collectErr := collect(tw, options); collectErr != nil {
-		return collectErr
-	}
-	if closeErr := tw.Close(); closeErr != nil {
-		return fmt.Errorf("close tar: %w", closeErr)
-	}
-	if closeErr := gz.Close(); closeErr != nil {
-		return fmt.Errorf("close gzip: %w", closeErr)
-	}
-	return nil
+	return bundle.Close()
 }
 
-func collect(tw *tar.Writer, options BundleOptions) error {
+func collect(bundle *supportbundle.Bundle, options BundleOptions) error {
 	summary := manifest{
 		CollectedAt: options.Now.UTC().Format(time.RFC3339),
 		Version:     version.Info(),
@@ -138,14 +126,14 @@ func collect(tw *tar.Writer, options BundleOptions) error {
 		GoVersion:   runtime.Version(),
 		DataDir:     options.DataDir,
 	}
-	secrets := environmentSecrets(options.Environment)
+	bundle.Secrets(environmentSecrets(options.Environment)...)
 
 	root, err := os.OpenRoot(options.DataDir)
 	if err != nil {
 		summary.Unreadable = append(summary.Unreadable, "data directory: "+err.Error())
 	} else {
 		defer func() { _ = root.Close() }()
-		secrets = append(secrets, secretFileValues(root)...)
+		bundle.Secrets(secretFileValues(root)...)
 		summary.StateFiles = inventory(root)
 		summary.Certificates = certificateNames(root)
 
@@ -158,13 +146,12 @@ func collect(tw *tar.Writer, options BundleOptions) error {
 				summary.Unreadable = append(summary.Unreadable, file.name+": "+redactErr.Error())
 				continue
 			}
-			secrets = append(secrets, removed...)
-			if writeErr := writeFile(
-				tw,
+			bundle.Secrets(removed...)
+			if addErr := bundle.Add(
 				path.Join("state", strings.TrimPrefix(file.name, ".")),
-				redacted,
-			); writeErr != nil {
-				return writeErr
+				string(redacted),
+			); addErr != nil {
+				return addErr
 			}
 		}
 	}
@@ -173,23 +160,19 @@ func collect(tw *tar.Writer, options BundleOptions) error {
 	if err != nil {
 		return fmt.Errorf("render manifest: %w", err)
 	}
-	if writeErr := writeFile(tw, "manifest.json", append(encoded, '\n')); writeErr != nil {
-		return writeErr
+	if addErr := bundle.Add("manifest.json", string(encoded)+"\n"); addErr != nil {
+		return addErr
 	}
-	if writeErr := writeFile(tw, "environment.txt", []byte(environmentListing(options.Environment))); writeErr != nil {
-		return writeErr
+	if addErr := bundle.Add("environment.txt", environmentListing(options.Environment)); addErr != nil {
+		return addErr
 	}
 	if len(options.Status) > 0 {
-		if writeErr := writeFile(
-			tw,
-			"status.json",
-			[]byte(ScrubText(string(options.Status), secrets)),
-		); writeErr != nil {
-			return writeErr
+		if addErr := bundle.Add("status.json", string(options.Status)); addErr != nil {
+			return addErr
 		}
 	}
 	if len(options.Log) > 0 {
-		return writeFile(tw, "logs/stem.log", []byte(ScrubText(string(options.Log), secrets)))
+		return bundle.Add("logs/stem.log", string(options.Log))
 	}
 	return nil
 }
@@ -270,7 +253,7 @@ func environmentListing(environment []string) string {
 		case isSafeVariable(name):
 			fmt.Fprintf(&out, "%s=%s\n", name, ScrubText(value, nil))
 		default:
-			fmt.Fprintf(&out, "%s=(set)\n", name)
+			fmt.Fprintf(&out, "%s (set)\n", name)
 		}
 	}
 	return out.String()
@@ -278,21 +261,4 @@ func environmentListing(environment []string) string {
 
 func isSafeVariable(name string) bool {
 	return slices.Contains(safeEnvironment(), name)
-}
-
-func writeFile(tw *tar.Writer, name string, content []byte) error {
-	header := &tar.Header{
-		Name:     name,
-		Mode:     archiveFileMode,
-		Size:     int64(len(content)),
-		Typeflag: tar.TypeReg,
-		Format:   tar.FormatPAX,
-	}
-	if err := tw.WriteHeader(header); err != nil {
-		return fmt.Errorf("write header %s: %w", name, err)
-	}
-	if _, err := tw.Write(content); err != nil {
-		return fmt.Errorf("write %s: %w", name, err)
-	}
-	return nil
 }

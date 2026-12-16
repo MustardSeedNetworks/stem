@@ -12,14 +12,6 @@ import (
 // export_test.go exposes unexported seams to the external `auth_test`
 // package. The `_test.go` suffix keeps them out of production builds.
 
-// HibpPrefixLen re-exports hibpPrefixLen for tests that need to slice
-// SHA-1 hex strings the same way HIBPChecker.Count does.
-const HibpPrefixLen = hibpPrefixLen
-
-// HibpUserAgent re-exports hibpUserAgent for tests that assert the
-// outgoing User-Agent header.
-const HibpUserAgent = hibpUserAgent
-
 // SetLockoutForTest replaces the login guard with one built from stem's
 // policy after tune has adjusted it, so a test can inject a clock or a
 // password check, or shorten the wait for a hashing slot.

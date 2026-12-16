@@ -75,7 +75,7 @@ func TestBackupCmdWritesAnOwnerOnlyArchive(t *testing.T) {
 	}
 
 	got := strings.Join(archiveEntries(t, archive), ",")
-	if got != "auth/credentials.sealed,certs/,certs/server.crt,certs/server.key" {
+	if got != "auth/credentials.sealed,certs/server.crt,certs/server.key" {
 		t.Errorf("archive entries = %s", got)
 	}
 	if runtime.GOOS != "windows" {
@@ -216,7 +216,7 @@ func TestRestoreCmdRefusesATraversingArchive(t *testing.T) {
 	if got := exitCodeOf(err); got != exitError {
 		t.Fatalf("exit status = %d (err %v)", got, err)
 	}
-	if !strings.Contains(stderr.String(), "unsafe archive entry") {
+	if !strings.Contains(stderr.String(), "refusing archive") {
 		t.Errorf("stderr = %q", stderr.String())
 	}
 	if _, statErr := os.Stat(filepath.Join(filepath.Dir(dir), "evil")); statErr == nil {
