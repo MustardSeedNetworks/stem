@@ -28,7 +28,6 @@
  *   Either way the caller shows why (see lib/apiError.ts).
  */
 
-import { type HostStep, isHostStep } from '@mustardseednetworks/auth-ui/hoststep';
 import { create } from 'zustand';
 import { devtools } from 'zustand/middleware';
 import i18n from '../i18n';
@@ -46,32 +45,14 @@ import { loginWithPasskey } from '../lib/webauthn';
 import { isValidAuthResponse } from '../types/api';
 import { deadlineExpired, requestDeadline } from '../utils/http';
 import { logWarn } from '../utils/logger';
+import {
+  parseRecoveryStatus,
+  parseSetupStatus,
+  type RecoveryStatus,
+  type SetupStatus,
+} from './auth-status';
 
 const AUTH_FLAG_KEY = 'stem-authenticated';
-
-/** Server response for GET /api/v1/setup/status. */
-export interface SetupStatus {
-  needsSetup: boolean;
-  username?: string;
-  suggestedPassword?: string;
-  /** How an administrator on the host reads the setup token; the token itself is never served. */
-  setupCodeStep?: HostStep;
-}
-
-/** Server response for GET /api/v1/recovery/status. */
-export interface RecoveryStatus {
-  active: boolean;
-  remainingTime?: number;
-  /** Creates the trigger file that asks the host for a recovery token. */
-  triggerStep?: HostStep;
-  /** Prints the outstanding token, while one is. */
-  tokenStep?: HostStep;
-}
-
-/** A host step the pages can render, or none: the command is shown verbatim. */
-function hostStep(value: unknown): HostStep | undefined {
-  return isHostStep(value) ? value : undefined;
-}
 
 /** Outcome of a login / MFA-verify attempt. */
 export type LoginResult =
@@ -487,9 +468,8 @@ export const useAuthStore = create<AuthStore>()(
             credentials: 'include',
           });
           if (setupResponse.ok) {
-            const setup = (await setupResponse.json()) as SetupStatus;
             set(
-              { setupStatus: { ...setup, setupCodeStep: hostStep(setup.setupCodeStep) } },
+              { setupStatus: parseSetupStatus(await setupResponse.json()) },
               false,
               'checkStatuses/setup',
             );
@@ -499,15 +479,8 @@ export const useAuthStore = create<AuthStore>()(
             credentials: 'include',
           });
           if (recoveryResponse.ok) {
-            const recovery = (await recoveryResponse.json()) as RecoveryStatus;
             set(
-              {
-                recoveryStatus: {
-                  ...recovery,
-                  triggerStep: hostStep(recovery.triggerStep),
-                  tokenStep: hostStep(recovery.tokenStep),
-                },
-              },
+              { recoveryStatus: parseRecoveryStatus(await recoveryResponse.json()) },
               false,
               'checkStatuses/recovery',
             );
