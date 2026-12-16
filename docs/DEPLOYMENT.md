@@ -508,28 +508,42 @@ installs a newer version. `--source` takes `github` (the default), an
 `https://` mirror or an absolute directory for an air-gapped site; both lay
 releases out as `<base>/vX.Y.Z/<asset>`.
 
-Automatic updates are **off** until an operator turns them on, under
-**Settings → License & updates** in the web UI or from the CLI:
+Two opt-ins, both **off** on a new install, live under
+**Settings → License & updates → Updates**:
+
+- **Check for updates.** The service looks for a newer release every 6 hours
+  and Settings shows it, with its release notes and an **Install** button.
+  Install asks for the administrator's password, like Restart, and starts the
+  same verified update as `sudo stem update`.
+- **Install updates automatically** (needs checking on). The daily run
+  installs a newer release unattended around 03:00 local time.
+
+While both are off, Stem makes no update request at all, so an air-gapped
+install never calls out. An update never stops a test or reflector run: an
+Install pressed during a run waits and starts as soon as the run ends, and an
+automatic install waits for the next day.
+
+The same opt-ins from a script on the host:
 
 ```bash
-sudo stem update --automatic on                              # daily, from GitHub
-sudo stem update --automatic on --source /srv/stem-releases  # daily, from a directory
-sudo stem update --automatic off
+sudo stem update --check on                                  # look, and offer Install
+sudo stem update --check on --automatic on                   # also install daily
+sudo stem update --check on --source /srv/stem-releases      # from a directory
+sudo stem update --check off                                 # both off
 ```
 
 Settings shows the source but does not change it; set a mirror or directory
-with `--source` once, and the Settings switch keeps it.
+with `--source` once, and the switches keep it.
 
-A daily check runs `stem update --scheduled` around 03:00 local time. While
-automatic updates are off it stops before any network call, so an install that
-never turns them on never calls out. A check that finds a run active waits for
-the next day.
+Root-owned triggers run `stem update --scheduled`, which installs only when
+Install was pressed or automatic installs are on, and otherwise stops before
+any network call. Each attempt's outcome shows under Updates.
 
-| Install | Daily check | Its log |
-| ------- | ----------- | ------- |
-| `.deb` / `.rpm` | `stem-update.timer`, enabled by the package | `journalctl -u stem-update` |
-| macOS `.pkg` / tarball | `/Library/LaunchDaemons/com.stem.update.plist`, installed by the `.pkg` or `install.sh` | `/usr/local/stem/logs/update.log` |
-| Windows zip | register it once (below) | the task's history |
+| Install | Daily run | Install button | Its log |
+| ------- | --------- | -------------- | ------- |
+| `.deb` / `.rpm` | `stem-update.timer` | `stem-update.path`, both enabled by the package | `journalctl -u stem-update` |
+| macOS `.pkg` / tarball | `/Library/LaunchDaemons/com.stem.update.plist` | the same daemon (`WatchPaths`) | `/usr/local/stem/logs/update.log` |
+| Windows zip | register it once (below) | waits for the daily task | the task's history |
 
 On Windows, register the task once from an elevated prompt, with the path
 where `stem.exe` was unpacked:
@@ -548,9 +562,10 @@ unattended install:
 echo "stem stem/automatic-updates boolean true" | sudo debconf-set-selections
 ```
 
-A choice already saved from Settings or the CLI wins over the answer when the
-package is upgraded, and `dpkg --purge` forgets it. The `.rpm` cannot prompt,
-so it prints the command that turns automatic updates on instead.
+A yes turns on both checking and automatic installs. A choice already saved
+from Settings or the CLI wins over the answer when the package is upgraded, and
+`dpkg --purge` forgets it. The `.rpm` cannot prompt, so it points to
+Settings → Updates instead.
 
 The macOS `.pkg` offers the same choice as **Automatic updates** in Installer's
 choices pane, unselected. A scripted `sudo installer -pkg …` takes that
@@ -577,8 +592,7 @@ sudo installer -pkg stem-<version>-darwin-arm64.pkg -target / -applyChoiceChange
 ```
 
 As with the `.deb`, a choice already saved from Settings or the CLI wins.
-`install.sh` leaves automatic updates off; turn them on with
-`sudo stem update --automatic on` or from Settings.
+`install.sh` leaves both opt-ins off; turn them on under Settings → Updates.
 
 ### Create Service User
 

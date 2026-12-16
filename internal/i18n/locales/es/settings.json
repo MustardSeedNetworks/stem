@@ -66,11 +66,32 @@
     "unreadableHint": "Compruebe que esta dirección llega al servicio stem y no a un proxy, y vuelva a abrir Ajustes."
   },
   "update": {
-    "automatic": "Actualizaciones automáticas",
-    "automaticDesc": "Cada día hacia las 03:00, instala una versión más reciente cuando su firma y su procedencia sean válidas. Desactivadas hasta que las active.",
+    "automatic": "Instalar actualizaciones automáticamente",
+    "automaticDesc": "Cada día hacia las 03:00, instala una versión más reciente cuando su firma y su procedencia sean válidas. Requiere la búsqueda de actualizaciones activada.",
+    "available": "La versión {{version}} está disponible.",
+    "check": "Buscar actualizaciones",
+    "checkDesc": "Cada 6 horas, consulta al origen su versión más reciente y la muestra aquí. Desactivada hasta que la active; con ambos interruptores desactivados, Stem no hace ninguna solicitud de actualización.",
+    "checkFailed": "La última búsqueda no pudo contactar con el origen: {{error}}",
+    "checkNow": "Buscar ahora",
+    "install": "Instalar {{version}}",
+    "installConfirm": "Instalar",
+    "installing": "La instalación está comenzando; Stem se reinicia al terminar y todos vuelven a iniciar sesión.",
+    "installTitle": "Instalar la versión {{version}}",
+    "installWarning": "Stem verifica la versión, la instala y se reinicia. Se cierran todas las sesiones, y una actualización fallida vuelve a esta versión. Nunca se detiene una prueba o un reflector en curso: la instalación espera a que terminen.",
     "loading": "Cargando la configuración de actualizaciones...",
+    "notChecked": "Aún no se ha buscado.",
+    "notes": "Notas de la versión",
+    "outcome": {
+      "installed": "Última actualización: de {{from}} a {{to}}, {{at}}.",
+      "up_to_date": "Último intento de actualización: ya estaba al día ({{from}}), {{at}}.",
+      "rolled_back": "La última actualización a {{to}} falló y se volvió a {{from}}, {{at}}.",
+      "failed": "El último intento de actualización falló, {{at}}:",
+      "run_active": "El último intento de actualización esperó a una prueba o un reflector en curso, {{at}}."
+    },
     "sectionTitle": "Actualizaciones",
-    "source": "Origen"
+    "source": "Origen",
+    "upToDate": "Stem {{version}} está al día.",
+    "waitingForRun": "La instalación espera a que termine la prueba o el reflector en curso y luego comienza."
   },
   "advanced": {
     "logLevel": "Nivel de Registro",
