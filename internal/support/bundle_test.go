@@ -142,7 +142,7 @@ func TestBundleCarriesNoCredential(t *testing.T) {
 		t.Error("the log lost an ordinary line")
 	}
 	if got := files["environment.txt"]; !strings.Contains(got, "STEM_LOG_LEVEL=debug") ||
-		!strings.Contains(got, "STEM_JWT_SECRET=(set)") || strings.Contains(got, "HOME") {
+		!strings.Contains(got, "STEM_JWT_SECRET (set)") || strings.Contains(got, "HOME") {
 		t.Errorf("environment.txt = %q", got)
 	}
 }
