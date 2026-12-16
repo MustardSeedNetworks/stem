@@ -18,7 +18,7 @@ func setupHealthTestServer(t testing.TB) *api.Server {
 	t.Setenv("STEM_DATA_DIR", t.TempDir())
 	api.SeedAdminForTest(t, "healthtest", "healthpass123")
 
-	s, err := api.NewServer(api.ListenAddr{Port: 8444})
+	s, err := api.NewServer(api.ListenAddr{Port: 8444}, api.InterfacesForTest(t))
 	if err != nil {
 		t.Fatalf("NewServer() error: %v", err)
 	}
@@ -267,7 +267,7 @@ func TestHealthEndpointsNoAuth(t *testing.T) {
 func BenchmarkHandleHealthLive(b *testing.B) {
 	api.SeedAdminForTest(b, "benchuser", "benchpass123")
 
-	s, err := api.NewServer(api.ListenAddr{Port: 8444})
+	s, err := api.NewServer(api.ListenAddr{Port: 8444}, api.InterfacesForTest(b))
 	if err != nil {
 		b.Fatalf("NewServer() error: %v", err)
 	}
@@ -284,7 +284,7 @@ func BenchmarkHandleHealthLive(b *testing.B) {
 func BenchmarkHandleHealthReady(b *testing.B) {
 	api.SeedAdminForTest(b, "benchuser", "benchpass123")
 
-	s, err := api.NewServer(api.ListenAddr{Port: 8444})
+	s, err := api.NewServer(api.ListenAddr{Port: 8444}, api.InterfacesForTest(b))
 	if err != nil {
 		b.Fatalf("NewServer() error: %v", err)
 	}

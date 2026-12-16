@@ -283,7 +283,10 @@
     }
   },
   "runControls": {
-    "noneSelected": "Tick a test above to run it."
+    "noneSelected": "Tick a test above to run it.",
+    "noInterface": "Choose a network interface to run.",
+    "noPeer": "Enter the reflector's host or IP to run.",
+    "badPort": "Enter a reflector port from 1 to 65535 to run."
   },
   "progress": {
     "elapsed": "Elapsed: {{time}}",
@@ -349,6 +352,14 @@
   "actionError": {
     "nextStep": "Next step",
     "requestId": "Request ID",
+    "copy": "Copy",
+    "copied": "Copied"
+  },
+  "hostStep": {
+    "shell": {
+      "posix": "Run this in a terminal on the Stem host:",
+      "powershellAdmin": "Run this in PowerShell as administrator on the Stem host:"
+    },
     "copy": "Copy",
     "copied": "Copied"
   }

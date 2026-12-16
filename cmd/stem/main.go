@@ -199,6 +199,8 @@ func dispatchOperations(cmd string, args []string) bool {
 		exitOnError(restoreCmd(args, os.Stdout, os.Stderr))
 	case setupCommandName:
 		exitOnError(setupCmd(args, os.Stdin, os.Stdout, os.Stderr))
+	case interfaceCommandName:
+		exitOnError(interfaceCmd(args, os.Stdout, os.Stderr))
 	default:
 		return false
 	}

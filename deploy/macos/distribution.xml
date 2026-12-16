@@ -22,7 +22,7 @@
         <pkg-ref id="com.stem.trust.pkg"/>
     </choice>
     <choice id="com.stem.autoupdate" title="Automatic updates" start_selected="false"
-            description="Once a day, around 03:00, Stem checks for a newer release, verifies its signature and provenance, and installs it. It never updates while a test is running, and a failed update rolls back. Leave this off on a network without internet access. You can change it later in Settings or with &quot;stem update --automatic on|off&quot;.">
+            description="Once a day, around 03:00, Stem checks for a newer release, verifies its signature and provenance, and installs it. It never updates while a test is running, and a failed update rolls back. Leave this off on a network without internet access. You can change it later in Settings &gt; Updates.">
         <pkg-ref id="com.stem.autoupdate.pkg"/>
     </choice>
     <pkg-ref id="com.stem.pkg" version="__VERSION__" onConclusion="none">stem-component.pkg</pkg-ref>

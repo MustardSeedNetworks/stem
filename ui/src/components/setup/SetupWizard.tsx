@@ -5,6 +5,7 @@ import { Tooltip } from '../../shared/Tooltip';
  */
 
 import { valibotResolver } from '@hookform/resolvers/valibot';
+import type { HostStep } from '@mustardseednetworks/auth-ui/hoststep';
 import { Activity, Copy, Eye, EyeOff, Lock, Repeat, Target, Zap } from 'lucide-react';
 import type { ReactElement } from 'react';
 import { useEffect, useState } from 'react';
@@ -22,6 +23,7 @@ import type { PerformLoginResult } from '../../stores/auth-store';
 import { deadlineExpired, requestDeadline } from '../../utils/http';
 import { logWarn } from '../../utils/logger';
 import { ActionErrorNotice } from '../ActionErrorNotice';
+import { HostStepCommand } from '../auth/HostStepCommand';
 
 /** Minimum password length (matches backend validation) */
 const MIN_PASSWORD_LENGTH = 12;
@@ -43,8 +45,8 @@ interface SetupWizardProps {
   suggestedPassword?: string;
   /** The configured administrator name, offered as the default */
   username?: string;
-  /** Host file the daemon wrote the one-time setup token to */
-  setupTokenFile?: string;
+  /** How an administrator on the host reads the one-time setup token */
+  setupCodeStep?: HostStep;
 }
 
 /**
@@ -58,7 +60,7 @@ export function SetupWizard({
   onLogin,
   suggestedPassword,
   username: defaultUsername = 'admin',
-  setupTokenFile,
+  setupCodeStep,
 }: SetupWizardProps): ReactElement {
   const { t } = useTranslation(['setup', 'help']);
   const { role: currentRole, setRole } = useRole();
@@ -201,11 +203,19 @@ export function SetupWizard({
           </FormField>
 
           {/* Setup token: copied from the host, never sent by the server */}
+          {setupCodeStep ? (
+            <div className="mb-content">
+              <HostStepCommand
+                step={setupCodeStep}
+                reason={t('setupToken.help')}
+                testId="setup-code-step"
+              />
+            </div>
+          ) : null}
           <FormField
             id="setup-token"
             label={t('setupToken.label')}
             error={errors.setupToken?.message}
-            hint={setupTokenFile ? t('setupToken.help', { path: setupTokenFile }) : undefined}
             className="mb-section"
           >
             {(control) => (

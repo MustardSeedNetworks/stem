@@ -186,7 +186,7 @@ jobs:
       # v1.27.1-2-v2.18.2 tracks Go 1.27.1 + goreleaser v2.18.2. Pinned for
       # reproducibility; bump when newer revs land. Keep fresh so the image's
       # baked libs don't drift from upstream (seed#1577).
-      image: goreleaser/goreleaser-cross:v1.27.3-4-v2.20.3@sha256:0acd8827de9901bd99082eaa846304e74e1d3c60f05c09739feabcc8aa8fdbd8
+      image: goreleaser/goreleaser-cross:v1.27.3-6-v2.20.5@sha256:df50f4e327cc219a279ed0612f28eec1b6a477e132e93e7bccb4ced3e97c5e34
     outputs:
       # base64-encoded SHA-256 hashes of all release artifacts, formatted
       # for slsa-github-generator's base64-subjects input. Set only on a
@@ -222,7 +222,7 @@ jobs:
         # metapackages) — only the packages not already in the image are
         # installed here.
         timeout-minutes: 10
-        uses: MustardSeedNetworks/.github/.github/actions/apt-install@76eb579ee0cbdef0a2aef9d9df1ae9ca38cad6bd # v1.14.0
+        uses: MustardSeedNetworks/.github/.github/actions/apt-install@93f1ca1db99dbb42a2f9eca04894db801b4fc55f # v1.16.1
         with:
           packages: libbpf-dev libelf-dev libxdp-dev zlib1g-dev
           no-install-recommends: 'true'

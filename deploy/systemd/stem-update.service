@@ -1,12 +1,14 @@
 [Unit]
-Description=The Stem - automatic update check
+Description=The Stem - install a newer release (scheduled or requested)
 Documentation=https://github.com/MustardSeedNetworks/stem/blob/main/docs/DEPLOYMENT.md#updating
 After=network-online.target
 Wants=network-online.target
 
 # Runs as root because it replaces the installed package; the service itself
-# stays unprivileged. It exits before any network call unless an operator
-# turned automatic updates on (`stem update --automatic on`, or Settings).
+# stays unprivileged. Started daily by stem-update.timer and by
+# stem-update.path when an administrator presses Install. It exits before any
+# network call unless an install was requested or automatic installs are on
+# (Settings > Updates).
 [Service]
 Type=oneshot
 ExecStart=/usr/bin/stem update --scheduled

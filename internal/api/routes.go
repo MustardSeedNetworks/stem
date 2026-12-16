@@ -30,6 +30,7 @@ func (s *Server) routes(reg *route.Registrar) []route.Route {
 			{Path: "/__capabilities", Handler: reg.ServeManifest, Methods: get},
 		},
 		s.apiRoutes(),
+		s.updateRoutes(),
 		s.authRoutes(),
 		[]route.Route{
 			// The embedded UI, falling back to index.html so client-side
@@ -49,12 +50,26 @@ func (s *Server) apiRoutes() []route.Route {
 	return []route.Route{
 		// Health & status.
 		{Path: "/api/v1/health", Handler: s.handleHealth, Methods: get},
+		// Trust this certificate: public, like /__version, because the warning
+		// it clears comes before sign-in.
+		{Path: "/api/v1/certificate", Handler: s.handleCertificateDownload, Methods: get, Limiter: limitAPI},
 		// Telemetry (#340).
 		{Path: "/api/v1/stats", Handler: s.handleStats, Methods: get, Auth: true, Limiter: limitAPI},
 		// Platform capabilities — UI calls this pre-login to gate CGO-less builds.
 		{Path: "/api/v1/capabilities", Handler: s.handleCapabilities, Methods: get},
 		// Interfaces — discloses the host NIC inventory (#340).
 		{Path: "/api/v1/interfaces", Handler: s.handleInterfaces, Methods: get, Auth: true, Limiter: limitAPI},
+		// Interface approval (D-STEM-95, ADR-0013): lets Stem send test
+		// traffic on a host interface, so a browser session confirms it with
+		// the password (requireStepUp).
+		{
+			Path:    "/api/v1/interfaces/approvals",
+			Handler: s.requireStepUp(s.handleInterfaceApproval),
+			Methods: post,
+			Auth:    true,
+			CSRF:    true,
+			Limiter: limitAPI,
+		},
 		// Settings + mode — POST writes config / flips the operating role.
 		{
 			Path:    "/api/v1/settings",
@@ -65,15 +80,6 @@ func (s *Server) apiRoutes() []route.Route {
 			Limiter: limitAPI,
 		},
 		{Path: "/api/v1/mode", Handler: s.handleMode, Methods: getPost, Auth: true, CSRF: true, Limiter: limitAPI},
-		// Automatic update opt-in (ADR-0012): the Settings toggle.
-		{
-			Path:    "/api/v1/update/settings",
-			Handler: s.handleUpdateSettings,
-			Methods: getPost,
-			Auth:    true,
-			CSRF:    true,
-			Limiter: limitAPI,
-		},
 		// SSE stream — long-lived, unauthenticated (observational frames only).
 		// If privileged frames are ever published here, set Auth.
 		{Path: "/api/v1/events", Handler: s.handleSSEEvents, Methods: get},
@@ -129,6 +135,17 @@ func (s *Server) apiRoutes() []route.Route {
 			CSRF:    true,
 			Limiter: limitAPI,
 		},
+		// Restart (ADR-0013): changes the host, so a browser session confirms
+		// it with the password (requireStepUp); the local CLI credential
+		// passes without one.
+		{
+			Path:    "/api/v1/service/restart",
+			Handler: s.requireStepUp(s.handleServiceRestart),
+			Methods: post,
+			Auth:    true,
+			CSRF:    true,
+			Limiter: limitAPI,
+		},
 		// Modules (public catalog).
 		{Path: "/api/v1/modules", Handler: s.handleModules, Methods: get, Limiter: limitAPI},
 		{Path: "/api/v1/modules/", Handler: s.handleModuleByName, Methods: get, Limiter: limitAPI},
@@ -149,6 +166,16 @@ func (s *Server) authRoutes() []route.Route {
 		// its normal case has none, and SameSite=Strict cookies block the
 		// browser CSRF vector — accepted defense-in-depth edge, see ADR-0009.
 		{Path: "/api/v1/auth/refresh", Handler: s.handleAuthRefresh, Methods: post, CSRF: true, Limiter: limitAuth},
+		// Password step-up (ADR-0013): the password again, for one action
+		// that changes the host. Counted by the sign-in lockout.
+		{
+			Path:    "/api/v1/auth/step-up",
+			Handler: s.handleStepUp,
+			Methods: post,
+			Auth:    true,
+			CSRF:    true,
+			Limiter: limitAuth,
+		},
 		{Path: "/api/v1/auth/csrf-token", Handler: s.handleAuthCSRF, Methods: get, Auth: true, Limiter: limitAPI},
 		// MFA — TOTP management requires auth; the login finisher does not (it
 		// presents an mfa_token from the password stage as proof of intent, and
@@ -215,7 +242,6 @@ func (s *Server) authRoutes() []route.Route {
 			CSRF:    true,
 			Limiter: limitAuth,
 		},
-		{Path: "/api/v1/recovery/instructions", Handler: s.handleRecoveryInstructions, Methods: get, Limiter: limitAPI},
 	}
 }
 
@@ -227,4 +253,41 @@ func uiHandler() http.HandlerFunc {
 		return serveFallbackUIPage
 	}
 	return spaFallbackHandler(staticFS)
+}
+
+// updateRoutes is the in-place update (ADR-0012): the opt-ins, a check now,
+// and Install.
+func (s *Server) updateRoutes() []route.Route {
+	get := []string{http.MethodGet}
+	post := []string{http.MethodPost}
+	put := []string{http.MethodPut}
+	return []route.Route{
+		{Path: "/api/v1/update", Handler: s.handleUpdateState, Methods: get, Auth: true, Limiter: limitAPI},
+		{
+			Path:    "/api/v1/update/settings",
+			Handler: s.handleUpdateSettings,
+			Methods: put,
+			Auth:    true,
+			CSRF:    true,
+			Limiter: limitAPI,
+		},
+		{
+			Path:    "/api/v1/update/check",
+			Handler: s.handleUpdateCheck,
+			Methods: post,
+			Auth:    true,
+			CSRF:    true,
+			Limiter: limitAPI,
+		},
+		// Installing changes the host, so a browser session confirms it with
+		// the password (requireStepUp, ADR-0013).
+		{
+			Path:    "/api/v1/update/install",
+			Handler: s.requireStepUp(s.handleUpdateInstall),
+			Methods: post,
+			Auth:    true,
+			CSRF:    true,
+			Limiter: limitAPI,
+		},
+	}
 }

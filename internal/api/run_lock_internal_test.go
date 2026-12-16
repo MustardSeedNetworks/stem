@@ -11,8 +11,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/update"
+
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
-	"github.com/MustardSeedNetworks/stem/internal/update"
 	"github.com/MustardSeedNetworks/stem/internal/version"
 )
 

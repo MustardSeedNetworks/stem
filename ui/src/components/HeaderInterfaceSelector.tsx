@@ -7,6 +7,7 @@
  */
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useInterfaceChoice } from '../hooks/useInterfaceChoice';
 import { Checkbox } from '../shared/Checkbox';
 import { FormField } from '../shared/FormField';
 import { Select } from '../shared/Select';
@@ -16,6 +17,8 @@ interface HeaderInterfaceSelectorProps {
   interfaces: InterfaceInfo[];
   selectedInterface: string;
   onSelectInterface: (name: string) => void;
+  /** Re-reads the interface list, after an interface is approved. */
+  onRefresh: () => void;
   className?: string;
 }
 
@@ -23,10 +26,12 @@ export function HeaderInterfaceSelector({
   interfaces,
   selectedInterface,
   onSelectInterface,
+  onRefresh,
   className = '',
 }: HeaderInterfaceSelectorProps): React.ReactElement {
   const { t } = useTranslation(['common', 'settings']);
   const [showAll, setShowAll] = useState(false);
+  const interfaceChoice = useInterfaceChoice(interfaces, onSelectInterface, onRefresh);
 
   const visibleInterfaces = useMemo(() => {
     if (showAll) {
@@ -45,15 +50,13 @@ export function HeaderInterfaceSelector({
           <Select
             {...control}
             value={selectedInterface}
-            onValueChange={onSelectInterface}
+            onValueChange={interfaceChoice.choose}
             placeholder={t('settings:interface.select')}
-            options={visibleInterfaces.map((iface) => ({
-              value: iface.name,
-              label: `${iface.name} (${iface.speed}Mbps)`,
-            }))}
+            options={interfaceChoice.options(visibleInterfaces)}
           />
         )}
       </FormField>
+      {interfaceChoice.dialog}
       <Checkbox checked={showAll} onChange={setShowAll} label={t('settings:interface.showAll')} />
     </div>
   );

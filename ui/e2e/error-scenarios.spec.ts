@@ -38,19 +38,24 @@ test.describe('Error Scenarios', () => {
     await expect(page.getByTestId('page-header-title')).toBeVisible();
   });
 
-  test('eventually renders when every API call is delayed 2 seconds', async ({ page }) => {
+  test('renders the shell while every API call is still pending', async ({ page }) => {
+    // Held, not delayed: no API answer arrives until the shell has rendered,
+    // so the assertion cannot pass on a fast response.
+    let releaseApi: () => void = () => {};
+    const apiReleased = new Promise<void>((resolve) => {
+      releaseApi = resolve;
+    });
     await page.route('**/api/**', async (route) => {
       if (route.request().url().includes(SSE_PATH)) {
         return route.continue();
       }
-      await new Promise((resolve) => setTimeout(resolve, 2000));
-      route.continue();
+      await apiReleased;
+      await route.continue();
     });
 
     await page.goto('/');
-    await expect(page.getByTestId('page-header-title')).toBeVisible({
-      timeout: 15000,
-    });
+    await expect(page.getByTestId('page-header-title')).toBeVisible();
+    releaseApi();
   });
 
   test('does not crash when /api/v1/interfaces returns 500', async ({ page }) => {

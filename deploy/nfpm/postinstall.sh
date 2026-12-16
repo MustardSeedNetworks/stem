@@ -27,10 +27,10 @@ if [ "${1:-}" = configure ] && [ -e /usr/share/debconf/confmodule ]; then
     fi
     db_stop
     if [ "$answer" = true ] && [ ! -e /var/lib/stem/update.json ]; then
-        if "$BINARY" update --automatic on >/dev/null; then
+        if "$BINARY" update --check on --automatic on >/dev/null; then
             automatic_updates=on
         else
-            echo "warning: could not turn automatic updates on; run: sudo stem update --automatic on"
+            echo "warning: could not turn automatic updates on; run: sudo stem update --check on --automatic on"
         fi
     fi
 fi
@@ -83,10 +83,14 @@ running=no
 if command -v systemctl >/dev/null 2>&1; then
     systemctl daemon-reload || true
     systemctl enable stem.service >/dev/null 2>&1 || true
-    # The daily update check exits before any network call until an operator
-    # turns automatic updates on, so it is always enabled: the Settings toggle
-    # then needs no root.
+    # The root helper that records interface approvals for the stem account
+    # (ADR-0013): socket-activated, so nothing runs until one is asked for.
+    systemctl enable --now stem-interface-approve.socket >/dev/null 2>&1 || true
+    # The daily update run and the Install trigger exit before any network
+    # call until an operator turns updates on, so both are always enabled:
+    # Settings > Updates then needs no root.
     systemctl enable --now stem-update.timer >/dev/null 2>&1 || true
+    systemctl enable --now stem-update.path >/dev/null 2>&1 || true
     if systemctl is-active --quiet stem.service 2>/dev/null; then
         systemctl restart stem.service || true
     else
@@ -146,16 +150,17 @@ else
         echo '            && sudo systemctl start stem'
     fi
     echo ""
-    echo "Lets your browser open Stem without a security warning:"
-    echo "  sudo stem install-ca"
+    echo "Browser warns the connection is not private? In the web UI open"
+    echo "  Settings > Daemon > Trust this certificate (or the link under the"
+    echo "  sign-in form) on the computer you browse from, and install the download there."
     echo ""
     if [ "$automatic_updates" = on ]; then
         echo "Automatic updates are on: new releases install daily."
-        echo "  Turn them off in Settings or with: sudo stem update --automatic off"
+        echo "  Turn them off in Settings > Updates."
         echo ""
     elif [ "$fresh_install" = yes ]; then
-        echo "Automatic updates are off. To install new releases daily:"
-        echo "  sudo stem update --automatic on"
+        echo "Updates are off: Stem makes no update request. To be told about new"
+        echo "  releases, or to install them daily, open Settings > Updates."
         echo ""
     fi
 fi

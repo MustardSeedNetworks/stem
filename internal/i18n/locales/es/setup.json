@@ -10,7 +10,7 @@
   "setupToken": {
     "label": "Token de configuración",
     "placeholder": "Pegue el token de configuración",
-    "help": "Stem escribió un token de configuración de un solo uso en {{path}} en el equipo donde se ejecuta. Cópielo desde allí (por ejemplo con sudo cat) para demostrar que controla ese equipo."
+    "help": "Solo un administrador del equipo donde se ejecuta Stem puede reclamarlo. Ejecute este comando allí para mostrar el token de configuración de un solo uso y péguelo abajo."
   },
   "password": {
     "chooseMethod": "Elija el método de contraseña",

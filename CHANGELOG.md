@@ -5,6 +5,146 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.47.0](https://github.com/MustardSeedNetworks/stem/compare/v0.46.0...v0.47.0) (2026-12-16)
+
+
+### Features
+
+* **setup:** show the exact host command for setup and recovery ([#2359](https://github.com/MustardSeedNetworks/stem/issues/2359)) ([c71c4d4](https://github.com/MustardSeedNetworks/stem/commit/c71c4d40afe1e73dd4ccb514678dd9f31972999c))
+
+## [0.46.0](https://github.com/MustardSeedNetworks/stem/compare/v0.45.1...v0.46.0) (2026-12-16)
+
+
+### Features
+
+* **interfaces:** administrator approval of host interfaces from the ui ([#2350](https://github.com/MustardSeedNetworks/stem/issues/2350)) ([c4a5fa0](https://github.com/MustardSeedNetworks/stem/commit/c4a5fa08ec7e1e920a1a44944d2604e3eaf1f852))
+
+
+### Documentation
+
+* give every root command a web ui action or a reason it stays ([#2357](https://github.com/MustardSeedNetworks/stem/issues/2357)) ([fc8d960](https://github.com/MustardSeedNetworks/stem/commit/fc8d9606fb0a1560155870c92bbad9b1dac67351))
+
+
+### Tests
+
+* **e2e:** apply the CI-audit E2E triage ([#2348](https://github.com/MustardSeedNetworks/stem/issues/2348)) ([178250a](https://github.com/MustardSeedNetworks/stem/commit/178250a39e747ecdc96950f7bfe56140e74c6b95)), closes [#2338](https://github.com/MustardSeedNetworks/stem/issues/2338)
+
+
+### Continuous Integration
+
+* **checks:** run the Playwright pin check on every PR ([#2333](https://github.com/MustardSeedNetworks/stem/issues/2333)) ([7a76106](https://github.com/MustardSeedNetworks/stem/commit/7a76106e39f316c37747a1207e7f037d6af357b5)), closes [#2332](https://github.com/MustardSeedNetworks/stem/issues/2332)
+* pin every .github ref to the v1.16.1 release ([#2352](https://github.com/MustardSeedNetworks/stem/issues/2352)) ([3c8afff](https://github.com/MustardSeedNetworks/stem/commit/3c8afff4885b39b9135ac4586d7e33c970d81256))
+* **release:** release at most once a day and skip CodeQL/License on release PRs ([#2347](https://github.com/MustardSeedNetworks/stem/issues/2347)) ([29e9f2c](https://github.com/MustardSeedNetworks/stem/commit/29e9f2cc2e58026e73ab9d38c69abde8b9e53198))
+
+## [0.45.1](https://github.com/MustardSeedNetworks/stem/compare/v0.45.0...v0.45.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* **ci:** pass the App secrets to the merge-queue ejection guard ([#2328](https://github.com/MustardSeedNetworks/stem/issues/2328)) ([edc0389](https://github.com/MustardSeedNetworks/stem/commit/edc03893e6ef14419c0b22aef976a6f480975bb8))
+
+## [0.45.0](https://github.com/MustardSeedNetworks/stem/compare/v0.44.0...v0.45.0) (2026-12-15)
+
+
+### Features
+
+* **ui:** trust Stem's certificate from the browser with a download ([#2331](https://github.com/MustardSeedNetworks/stem/issues/2331)) ([80e73e8](https://github.com/MustardSeedNetworks/stem/commit/80e73e8ac747db3300c82eb7484315de09f4dc78))
+
+## [0.44.0](https://github.com/MustardSeedNetworks/stem/compare/v0.43.15...v0.44.0) (2026-12-15)
+
+
+### Features
+
+* **auth:** password step-up for host actions; restart from Settings ([#2329](https://github.com/MustardSeedNetworks/stem/issues/2329)) ([e1b0a51](https://github.com/MustardSeedNetworks/stem/commit/e1b0a51796ac81a40a06e12ff998f77bab6c74a5))
+
+
+### Continuous Integration
+
+* **gates:** run race and E2E on PRs that touch CI, E2E or shared UI ([#2335](https://github.com/MustardSeedNetworks/stem/issues/2335)) ([a1edb93](https://github.com/MustardSeedNetworks/stem/commit/a1edb9377c2125fff15db000bf604aeb5d23026e)), closes [#2334](https://github.com/MustardSeedNetworks/stem/issues/2334)
+
+## [0.43.15](https://github.com/MustardSeedNetworks/stem/compare/v0.43.14...v0.43.15) (2026-12-15)
+
+
+### Miscellaneous
+
+* **deps:** update dependency vite to v8.4.2 ([#2324](https://github.com/MustardSeedNetworks/stem/issues/2324)) ([378b620](https://github.com/MustardSeedNetworks/stem/commit/378b620a25482eed74fc543099a227db38b678a7))
+
+## [0.43.14](https://github.com/MustardSeedNetworks/stem/compare/v0.43.13...v0.43.14) (2026-12-15)
+
+
+### Bug Fixes
+
+* **deps:** update dependency valibot to v1.6.0 ([#2322](https://github.com/MustardSeedNetworks/stem/issues/2322)) ([8df3b85](https://github.com/MustardSeedNetworks/stem/commit/8df3b85ede25dc10508d38f30c1a203b41b1ca08))
+
+## [0.43.13](https://github.com/MustardSeedNetworks/stem/compare/v0.43.12...v0.43.13) (2026-12-15)
+
+
+### Bug Fixes
+
+* **deps:** update dependency lucide-react to v1.89.0 ([#2320](https://github.com/MustardSeedNetworks/stem/issues/2320)) ([aa4057e](https://github.com/MustardSeedNetworks/stem/commit/aa4057e60fefd4836962d8a0d3b2cf95279cfb11))
+* **deps:** update dependency react-hook-form to v7.93.0 ([#2321](https://github.com/MustardSeedNetworks/stem/issues/2321)) ([e33eca8](https://github.com/MustardSeedNetworks/stem/commit/e33eca8a9c7ad69922acfa95fb23b69767c6e632))
+
+
+### Miscellaneous
+
+* **deps:** update pre-commit hook koalaman/shellcheck-precommit to v0.12.0 ([#2318](https://github.com/MustardSeedNetworks/stem/issues/2318)) ([ef09478](https://github.com/MustardSeedNetworks/stem/commit/ef0947892babf54b31232b48aa8d5a20708b18ae))
+
+## [0.43.12](https://github.com/MustardSeedNetworks/stem/compare/v0.43.11...v0.43.12) (2026-12-15)
+
+
+### Miscellaneous
+
+* **deps:** update node.js to v26.15.0 ([#2316](https://github.com/MustardSeedNetworks/stem/issues/2316)) ([c31abf2](https://github.com/MustardSeedNetworks/stem/commit/c31abf27d3d540744e081a0529bb10f63488c411))
+
+## [0.43.11](https://github.com/MustardSeedNetworks/stem/compare/v0.43.10...v0.43.11) (2026-12-15)
+
+
+### Miscellaneous
+
+* **deps:** update dependency lint-staged to v17.7.0 ([#2314](https://github.com/MustardSeedNetworks/stem/issues/2314)) ([70b0e80](https://github.com/MustardSeedNetworks/stem/commit/70b0e809b4091ed190f8cc7a9866b078ed67b1ef))
+
+## [0.43.10](https://github.com/MustardSeedNetworks/stem/compare/v0.43.9...v0.43.10) (2026-12-15)
+
+
+### Bug Fixes
+
+* **deps:** update dependency @tanstack/react-query to v5.108.6 ([#2311](https://github.com/MustardSeedNetworks/stem/issues/2311)) ([be1714a](https://github.com/MustardSeedNetworks/stem/commit/be1714a534d445c991906bcea40ef5df8ef3b2c7))
+* **deps:** update fontsource monorepo ([#2313](https://github.com/MustardSeedNetworks/stem/issues/2313)) ([37f7830](https://github.com/MustardSeedNetworks/stem/commit/37f78309d3f418d4f5302e155c6c51ce73903c73))
+
+## [0.43.9](https://github.com/MustardSeedNetworks/stem/compare/v0.43.8...v0.43.9) (2026-12-15)
+
+
+### Miscellaneous
+
+* **deps:** update goreleaser/goreleaser-cross docker tag to v1.27.3-6-v2.20.5 ([#2309](https://github.com/MustardSeedNetworks/stem/issues/2309)) ([56de49b](https://github.com/MustardSeedNetworks/stem/commit/56de49b155d4116883eb14f9aab70b9f96df4527))
+
+## [0.43.8](https://github.com/MustardSeedNetworks/stem/compare/v0.43.7...v0.43.8) (2026-12-15)
+
+
+### Miscellaneous
+
+* **deps:** update dependency js-yaml to v5.5.1 ([#2306](https://github.com/MustardSeedNetworks/stem/issues/2306)) ([052b2a9](https://github.com/MustardSeedNetworks/stem/commit/052b2a97162ccd7319f5db8670e576f6126c44dd))
+* **deps:** update dependency undici to v8.14.1 ([#2308](https://github.com/MustardSeedNetworks/stem/issues/2308)) ([e161009](https://github.com/MustardSeedNetworks/stem/commit/e1610090052462fd4134b788c7c3051748d1907a))
+
+## [0.43.7](https://github.com/MustardSeedNetworks/stem/compare/v0.43.6...v0.43.7) (2026-12-15)
+
+
+### Miscellaneous
+
+* **deps:** update dependency @biomejs/biome to v2.6.10 ([#2295](https://github.com/MustardSeedNetworks/stem/issues/2295)) ([64e80d9](https://github.com/MustardSeedNetworks/stem/commit/64e80d91eeeaa56fcca49b09ec14488230a391c2))
+
+## [0.43.6](https://github.com/MustardSeedNetworks/stem/compare/v0.43.5...v0.43.6) (2026-12-14)
+
+
+### Bug Fixes
+
+* **reflector:** recover from link down and interface re-create ([#2298](https://github.com/MustardSeedNetworks/stem/issues/2298)) ([249197e](https://github.com/MustardSeedNetworks/stem/commit/249197e74640028c234f24fe084cae7e5dca37be)), closes [#2297](https://github.com/MustardSeedNetworks/stem/issues/2297)
+
+
+### Tests
+
+* **e2e:** click every control on every page; a disabled Run says why ([#2301](https://github.com/MustardSeedNetworks/stem/issues/2301)) ([e8c8c51](https://github.com/MustardSeedNetworks/stem/commit/e8c8c51f9eff2679edae78588cd9507afec681e7))
+
 ## [0.43.5](https://github.com/MustardSeedNetworks/stem/compare/v0.43.4...v0.43.5) (2026-12-11)
 
 

@@ -13,7 +13,7 @@ func newStoppedResultServer(t *testing.T) *Server {
 	t.Helper()
 	t.Setenv("STEM_DATA_DIR", t.TempDir())
 	SeedAdminForTest(t, "stoppedresult", "stoppedresult123")
-	s, err := NewServer(ListenAddr{Port: 8444})
+	s, err := NewServer(ListenAddr{Port: 8444}, testInterfaces(t))
 	if err != nil {
 		t.Fatalf("NewServer: %v", err)
 	}

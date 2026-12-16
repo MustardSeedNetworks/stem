@@ -283,7 +283,10 @@
     }
   },
   "runControls": {
-    "noneSelected": "Marque una prueba arriba para ejecutarla."
+    "noneSelected": "Marque una prueba arriba para ejecutarla.",
+    "noInterface": "Elija una interfaz de red para ejecutar.",
+    "noPeer": "Introduzca el host o la IP del Reflector para ejecutar.",
+    "badPort": "Introduzca un puerto del Reflector entre 1 y 65535 para ejecutar."
   },
   "progress": {
     "elapsed": "Transcurrido: {{time}}",
@@ -349,6 +352,14 @@
   "actionError": {
     "nextStep": "Siguiente paso",
     "requestId": "ID de solicitud",
+    "copy": "Copiar",
+    "copied": "Copiado"
+  },
+  "hostStep": {
+    "shell": {
+      "posix": "Ejecute esto en una terminal en el equipo de Stem:",
+      "powershellAdmin": "Ejecute esto en PowerShell como administrador en el equipo de Stem:"
+    },
     "copy": "Copiar",
     "copied": "Copiado"
   }

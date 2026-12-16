@@ -74,9 +74,25 @@ jobs:
       contents: read
       pull-requests: read
       id-token: write
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-changes.yml@e092081a97245d29978e229be7425179cc1dcde1 # .github#163
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-changes.yml@93f1ca1db99dbb42a2f9eca04894db801b4fc55f # v1.16.1
     with:
       filters: |
+        # Paths that run the PR-skipped jobs (race, E2E) without the full-ci
+        # label: the CI definition itself, the E2E suite, and the shared UI,
+        # shell and auth code every flow passes through. A label added after
+        # the PR opens does not trigger a run, so the path decides at open
+        # (support plan G-26).
+        full_ci:
+          - '.github/workflows/ci.yml'
+          - '.github/actions/**'
+          - 'ui/e2e/**'
+          - 'ui/playwright*.config.ts'
+          - 'ui/src/*.tsx'
+          - 'ui/src/app/**'
+          - 'ui/src/ui/**'
+          - 'ui/src/shared/**'
+          - 'ui/src/contexts/**'
+          - 'internal/auth/**'
         backend:
           - '**/*.go'
           - 'go.mod'
@@ -104,7 +120,7 @@ jobs:
         windows_install:
           - 'deploy/windows/**'
           - 'cmd/stem/cmd_service*'
-          - 'internal/update/**'
+          - 'internal/updatepolicy/**'
           - '.goreleaser.yml'
           - '.github/workflows/ci.yml'
         # Everything that implements a CI gate, not just the workflow that
@@ -188,7 +204,7 @@ jobs:
     permissions:
       contents: read
       actions: read
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-backend.yml@e092081a97245d29978e229be7425179cc1dcde1 # .github#163
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-backend.yml@93f1ca1db99dbb42a2f9eca04894db801b4fc55f # v1.16.1
     with:
       install-libpcap: false
       setup-node: true
@@ -205,7 +221,6 @@ jobs:
       windows-test-command: |
         go test ./internal/auth -run 'TestStore_'
         go test ./cmd/stem -run 'TestWindowsService|TestServiceCmd' -v
-        go test ./internal/update -run 'TestWindowsService' -v
       pre-command: |
         go mod download
         go mod verify
@@ -327,12 +342,12 @@ jobs:
   race:
     needs: [changes, build-ui]
     if: |
-      (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-ci')) &&
+      (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-ci') || fromJSON(needs.changes.outputs.filters).full_ci == 'true') &&
       (needs.changes.outputs.backend == 'true' || needs.changes.outputs.frontend == 'true' || needs.changes.outputs.c == 'true' || needs.changes.outputs.ci_infra == 'true')
     permissions:
       contents: read
       actions: read
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-race.yml@e092081a97245d29978e229be7425179cc1dcde1 # .github#163
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-race.yml@93f1ca1db99dbb42a2f9eca04894db801b4fc55f # v1.16.1
     with:
       install-libpcap: false
       ui-artifact: backend-ui-dist
@@ -377,7 +392,7 @@ jobs:
     if: needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci_infra == 'true'
     permissions:
       contents: read
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-frontend.yml@e092081a97245d29978e229be7425179cc1dcde1 # .github#163
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-frontend.yml@93f1ca1db99dbb42a2f9eca04894db801b4fc55f # v1.16.1
     with:
       timeout-minutes: 15
       extra-command: ../scripts/check-token-discipline.sh
@@ -407,7 +422,7 @@ jobs:
         # explicitly: ubuntu-latest is 26.04, which packages them but no
         # longer preinstalls them.
         timeout-minutes: 10
-        uses: MustardSeedNetworks/.github/.github/actions/apt-install@76eb579ee0cbdef0a2aef9d9df1ae9ca38cad6bd # v1.14.0
+        uses: MustardSeedNetworks/.github/.github/actions/apt-install@93f1ca1db99dbb42a2f9eca04894db801b4fc55f # v1.16.1
         with:
           # gcc-14 is required for -std=c23: gcc-13 only knows -std=c2x,
           # and rejecting that flag is what made the compile database
@@ -615,7 +630,7 @@ jobs:
         # timeout: 2 x (270 s update + 600 s install + 30 s) + 10 s wait =
         # 1810 s, so 31 minutes.
         timeout-minutes: 31
-        uses: MustardSeedNetworks/.github/.github/actions/apt-install@3abb7b919144c5a3ec2f75ac2c91670142efd93c # .github#302
+        uses: MustardSeedNetworks/.github/.github/actions/apt-install@93f1ca1db99dbb42a2f9eca04894db801b4fc55f # v1.16.1
         with:
           packages: cppcheck libbpf-dev libxdp-dev clang-18 llvm-18
           no-install-recommends: true
@@ -694,7 +709,7 @@ jobs:
     if: needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci_infra == 'true'
     permissions:
       contents: read
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-storybook.yml@e092081a97245d29978e229be7425179cc1dcde1 # .github#163
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-storybook.yml@93f1ca1db99dbb42a2f9eca04894db801b4fc55f # v1.16.1
 
 
   # ============================================================================
@@ -884,7 +899,7 @@ jobs:
   # upload-sarif can post, and that "ref not found" failure was dropping
   # groups in seed and niac-go.
   semgrep:
-    uses: MustardSeedNetworks/.github/.github/workflows/semgrep.yml@8f012be52b47d0be45104b0ed8d3eb72f20840f5 # .github#174
+    uses: MustardSeedNetworks/.github/.github/workflows/semgrep.yml@93f1ca1db99dbb42a2f9eca04894db801b4fc55f # v1.16.1
     permissions:
       contents: read
       # The shared workflow publishes the all-severity SARIF to code scanning
@@ -913,7 +928,7 @@ jobs:
   # ci-complete still needs: [dependency-review].
   dependency-review:
     if: github.event_name == 'pull_request'
-    uses: MustardSeedNetworks/.github/.github/workflows/dependency-review.yml@76eb579ee0cbdef0a2aef9d9df1ae9ca38cad6bd # v1.14.0
+    uses: MustardSeedNetworks/.github/.github/workflows/dependency-review.yml@93f1ca1db99dbb42a2f9eca04894db801b4fc55f # v1.16.1
     permissions:
       contents: read
       # Only to post the findings comment when it fails.
@@ -930,7 +945,7 @@ jobs:
   # reads the pinned commit instead of .github@main (a canonical change there
   # reaches this repo only when this pin moves).
   ci-conformance:
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-conformance.yml@dc3b40c7d252be5a3b02479b9c4629c6fa9774fc # .github#371, untagged
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-conformance.yml@93f1ca1db99dbb42a2f9eca04894db801b4fc55f # v1.16.1
     permissions:
       contents: read
       id-token: write
@@ -946,7 +961,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: MustardSeedNetworks/.github/.github/actions/ui-shared-verify@dc3b40c7d252be5a3b02479b9c4629c6fa9774fc # .github#371, untagged
+      - uses: MustardSeedNetworks/.github/.github/actions/ui-shared-verify@93f1ca1db99dbb42a2f9eca04894db801b4fc55f # v1.16.1
 
   # Reports error handling that tells the operator nothing: empty and opaque
   # catches, String(err), toast-only failures, and Go 5xx written without a log.
@@ -956,7 +971,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    uses: MustardSeedNetworks/.github/.github/workflows/actionable-errors.yml@aff464d169cad186ea758a58ff0facadf5c1635f # .github#330, untagged
+    uses: MustardSeedNetworks/.github/.github/workflows/actionable-errors.yml@93f1ca1db99dbb42a2f9eca04894db801b4fc55f # v1.16.1
     with:
       ui-dir: ui/src
       go-dir: internal
@@ -999,9 +1014,9 @@ jobs:
       # contract. scripts/shared-check.sh reads this pin to run the same copy
       # locally.
       - name: Shared repo checks
-        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@dc3b40c7d252be5a3b02479b9c4629c6fa9774fc # .github#371, untagged
+        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@93f1ca1db99dbb42a2f9eca04894db801b4fc55f # v1.16.1
         with:
-          checks: banned-vocabulary component-variants tsconfig-flags
+          checks: banned-vocabulary component-variants playwright-pin tsconfig-flags
 
       - name: Check for unsafe logging patterns
         run: |
@@ -1186,7 +1201,7 @@ jobs:
           node scripts/check-help-i18n.ts
 
       - name: Validate i18n (parity, glossary, banned vocab, etc.)
-        uses: MustardSeedNetworks/.github/.github/actions/i18n-validate@d2aa4161d10bf8cb5a9ffb0e0985224df0faa617 # .github#105 + #106, untagged
+        uses: MustardSeedNetworks/.github/.github/actions/i18n-validate@93f1ca1db99dbb42a2f9eca04894db801b4fc55f # v1.16.1
 
   # ============================================================================
   # Documentation Checks
@@ -1473,8 +1488,6 @@ jobs:
         run: |
           go test ./cmd/stem -run 'TestWindowsService|TestServiceCmd' -v
           if ($LASTEXITCODE -ne 0) { throw "windows service tests failed" }
-          go test ./internal/update -run 'TestWindowsService' -v
-          if ($LASTEXITCODE -ne 0) { throw "windows update service tests failed" }
 
       # Same ldflags contract as the Makefile (Version, Commit, BuildTime,
       # UIBuildHash) and the same UI hash: md5 of the sorted "<md5>  <path>"
@@ -1750,7 +1763,7 @@ jobs:
     needs: [changes, build-ui, backend, frontend]
     if: |
       !cancelled() &&
-      (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-ci')) &&
+      (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-ci') || fromJSON(needs.changes.outputs.filters).full_ci == 'true') &&
       (github.event_name != 'pull_request' || github.event.pull_request.draft == false) &&
       needs.build-ui.result == 'success' &&
       (needs.frontend.result == 'success' || needs.frontend.result == 'skipped') &&
@@ -1758,7 +1771,7 @@ jobs:
     permissions:
       contents: read
       actions: write
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-e2e.yml@e092081a97245d29978e229be7425179cc1dcde1 # .github#163
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-e2e.yml@93f1ca1db99dbb42a2f9eca04894db801b4fc55f # v1.16.1
     with:
       backend-result: ${{ needs.backend.result }}
       frontend-result: ${{ needs.frontend.result }}
@@ -1797,17 +1810,26 @@ jobs:
         # is a separate step, so it reads the password back from the file.
         (umask 077 && head -c 18 /dev/urandom | base64 > /tmp/stem-e2e-admin-password)
         ./bin/stem setup --password-stdin < /tmp/stem-e2e-admin-password
-        nohup ./bin/stem web -p 8444 > server.log 2>&1 &
+        ./scripts/e2e-approve-interfaces.sh "$STEM_DATA_DIR"
+        nohup ./bin/stem web -p 8444 --interface-policy-file "$STEM_DATA_DIR/interfaces" > server.log 2>&1 &
         # A second daemon, left unclaimed, for e2e/first-run-setup.spec.ts.
         # Its directory is fixed because test-command runs as a separate step.
         mkdir -m 0700 /tmp/stem-firstrun
         STEM_DATA_DIR=/tmp/stem-firstrun STEM_TLS_CERTS_DIR=/tmp/stem-firstrun/certs \
           nohup ./bin/stem web -p 8454 > firstrun.log 2>&1 &
+        # A third daemon, claimed with the same password, for
+        # e2e/restart-stem.spec.ts: restarting ends every session, so it must
+        # not be the suite's daemon.
+        mkdir -m 0700 /tmp/stem-restart
+        STEM_DATA_DIR=/tmp/stem-restart ./bin/stem setup --password-stdin < /tmp/stem-e2e-admin-password
+        STEM_DATA_DIR=/tmp/stem-restart STEM_TLS_CERTS_DIR=/tmp/stem-restart/certs \
+          nohup ./bin/stem web -p 8464 > restart.log 2>&1 &
         echo "Waiting for server to start..."
         i=1
         while [ "$i" -le 30 ]; do
           if curl -skf https://localhost:8444/health/ready 2>/dev/null &&
-            curl -skf https://localhost:8454/__version 2>/dev/null; then
+            curl -skf https://localhost:8454/__version 2>/dev/null &&
+            curl -skf https://localhost:8464/__version 2>/dev/null; then
             echo "Server ready after $i attempts"
             exit 0
           fi
@@ -1820,9 +1842,9 @@ jobs:
           i=$((i + 1))
         done
         echo "Server failed to start after 30 attempts"
-        cat server.log firstrun.log
+        cat server.log firstrun.log restart.log
         exit 1
-      test-command: cd ui && E2E_ADMIN_PASSWORD="$(cat /tmp/stem-e2e-admin-password)" E2E_FIRSTRUN_URL=https://localhost:8454 E2E_FIRSTRUN_DATA_DIR=/tmp/stem-firstrun E2E_BASE_URL=https://localhost:8444 PLAYWRIGHT_IGNORE_HTTPS_ERRORS=true npx playwright test --project="$BROWSER" --grep-invert @smoke --shard="$SHARD/$SHARD_COUNT"
+      test-command: cd ui && E2E_ADMIN_PASSWORD="$(cat /tmp/stem-e2e-admin-password)" E2E_RESTART_URL=https://localhost:8464 E2E_RESTART_PASSWORD="$(cat /tmp/stem-e2e-admin-password)" E2E_FIRSTRUN_URL=https://localhost:8454 E2E_FIRSTRUN_DATA_DIR=/tmp/stem-firstrun E2E_BASE_URL=https://localhost:8444 PLAYWRIGHT_IGNORE_HTTPS_ERRORS=true npx playwright test --project="$BROWSER" --grep-invert @smoke --shard="$SHARD/$SHARD_COUNT"
       smoke-command: cd ui && E2E_ADMIN_PASSWORD="$(cat /tmp/stem-e2e-admin-password)" E2E_BASE_URL=https://localhost:8444 PLAYWRIGHT_IGNORE_HTTPS_ERRORS=true npx playwright test --grep @smoke
 
 
@@ -1840,7 +1862,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    uses: MustardSeedNetworks/.github/.github/workflows/phone-width.yml@042e037814c114aadc2b8b2caaedfba8e0149018 # .github#88, untagged
+    uses: MustardSeedNetworks/.github/.github/workflows/phone-width.yml@93f1ca1db99dbb42a2f9eca04894db801b4fc55f # v1.16.1
     with:
       base-url: https://localhost:8444
       prepare-command: ./scripts/build-backend-e2e.sh
@@ -1890,7 +1912,7 @@ jobs:
         # rejects the -std=c23 the Makefile and this benchmark use. Same reason
         # c-lint installs it.
         timeout-minutes: 10
-        uses: MustardSeedNetworks/.github/.github/actions/apt-install@76eb579ee0cbdef0a2aef9d9df1ae9ca38cad6bd # v1.14.0
+        uses: MustardSeedNetworks/.github/.github/actions/apt-install@93f1ca1db99dbb42a2f9eca04894db801b4fc55f # v1.16.1
         with:
           packages: gcc-14
 
@@ -1951,7 +1973,7 @@ jobs:
   # severity, several of which encode deliberate decisions.
   codeql-alert-gate:
     name: CodeQL Alert Gate
-    uses: MustardSeedNetworks/.github/.github/workflows/codeql-alert-gate.yml@76eb579ee0cbdef0a2aef9d9df1ae9ca38cad6bd # v1.14.0
+    uses: MustardSeedNetworks/.github/.github/workflows/codeql-alert-gate.yml@93f1ca1db99dbb42a2f9eca04894db801b4fc55f # v1.16.1
     permissions:
       security-events: read
 

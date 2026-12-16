@@ -323,6 +323,54 @@ paths:
             summary: Refresh the access token
             tags:
                 - Authentication
+    /api/v1/auth/step-up:
+        post:
+            description: |
+                Re-checks the administrator's password for the calling browser session and returns a token for one request that changes the host, good for five minutes and spent on first use. A wrong password is 403 on the `password` field, not 401, and counts toward the sign-in lockout.
+            operationId: postApiV1AuthStepUp
+            responses:
+                "401":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Missing or invalid bearer token.
+                "403":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Missing or invalid CSRF token.
+                "405":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Method not allowed; the Allow header lists the accepted set.
+                "413":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Request body larger than 1048576 bytes.
+                "429":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Rate limit exceeded for this route class.
+                "500":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Internal error.
+            security:
+                - BearerAuth: []
+                  CsrfToken: []
+            summary: Confirm a host action with the password
+            tags:
+                - Authentication
     /api/v1/auth/totp/disable:
         post:
             operationId: postApiV1AuthTotpDisable
@@ -638,6 +686,33 @@ paths:
             summary: Platform capabilities
             tags:
                 - System
+    /api/v1/certificate:
+        get:
+            description: 'Trust this certificate. `format=macos` answers a configuration profile (application/x-apple-aspen-config) that macOS installs after the person approves it in System Settings; `format=crt` answers the PEM certificate for Windows and Linux browsers. Public and rate limited: the certificate is what the TLS handshake already sends, and the warning it clears comes before sign-in. Refused (422 precondition) when the daemon serves an operator''s own certificate rather than the one it generated.'
+            operationId: getApiV1Certificate
+            responses:
+                "405":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Method not allowed; the Allow header lists the accepted set.
+                "429":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Rate limit exceeded for this route class.
+                "500":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Internal error.
+            security: []
+            summary: Download the certificate to trust it
+            tags:
+                - System
     /api/v1/events:
         get:
             operationId: getApiV1Events
@@ -709,6 +784,49 @@ paths:
             summary: List network interfaces
             tags:
                 - System
+    /api/v1/interfaces/approvals:
+        post:
+            operationId: postApiV1InterfacesApprovals
+            responses:
+                "401":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Missing or invalid bearer token.
+                "403":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Missing or invalid CSRF token.
+                "405":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Method not allowed; the Allow header lists the accepted set.
+                "413":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Request body larger than 1048576 bytes.
+                "429":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Rate limit exceeded for this route class.
+                "500":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Internal error.
+            security:
+                - BearerAuth: []
+                  CsrfToken: []
     /api/v1/license:
         delete:
             operationId: deleteApiV1License
@@ -1080,32 +1198,6 @@ paths:
             summary: Reset the password with a recovery token
             tags:
                 - Setup
-    /api/v1/recovery/instructions:
-        get:
-            operationId: getApiV1RecoveryInstructions
-            responses:
-                "405":
-                    content:
-                        application/json:
-                            schema:
-                                $ref: '#/components/schemas/Error'
-                    description: Method not allowed; the Allow header lists the accepted set.
-                "429":
-                    content:
-                        application/json:
-                            schema:
-                                $ref: '#/components/schemas/Error'
-                    description: Rate limit exceeded for this route class.
-                "500":
-                    content:
-                        application/json:
-                            schema:
-                                $ref: '#/components/schemas/Error'
-                    description: Internal error.
-            security: []
-            summary: Password recovery instructions
-            tags:
-                - Setup
     /api/v1/recovery/status:
         get:
             operationId: getApiV1RecoveryStatus
@@ -1239,6 +1331,54 @@ paths:
             summary: Reflector counters
             tags:
                 - Reflector
+    /api/v1/service/restart:
+        post:
+            description: |
+                Answers 202 with the running daemon's startedAt, then shuts down gracefully and starts the same binary again in place, so the service manager sees no failed exit. Every session ends and a running test stops. A browser session confirms it with a password step-up in the X-Stem-Step-Up header (ADR-0013); the local CLI credential needs none, and any other caller is refused. Poll /__version until its startedAt differs.
+            operationId: postApiV1ServiceRestart
+            responses:
+                "401":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Missing or invalid bearer token.
+                "403":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Missing or invalid CSRF token.
+                "405":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Method not allowed; the Allow header lists the accepted set.
+                "413":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Request body larger than 1048576 bytes.
+                "429":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Rate limit exceeded for this route class.
+                "500":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Internal error.
+            security:
+                - BearerAuth: []
+                  CsrfToken: []
+            summary: Restart Stem
+            tags:
+                - System
     /api/v1/settings:
         get:
             operationId: getApiV1Settings
@@ -1533,11 +1673,11 @@ paths:
             summary: Stop the run in flight
             tags:
                 - Testing
-    /api/v1/update/settings:
+    /api/v1/update:
         get:
             description: |
-                Whether the daily automatic update is on (off until an operator turns it on) and the source it updates from. Only `stem update --automatic on --source ...` changes the source.
-            operationId: getApiV1UpdateSettings
+                Both opt-ins are off until an operator turns them on, and while they are off stem makes no update request. availability is null while checking is off or before the first check; lastAttempt is null until the update verb has run. runActive is a test or reflector run, which an update waits for. Only `stem update --source ...` changes the source.
+            operationId: getApiV1Update
             responses:
                 "401":
                     content:
@@ -1563,11 +1703,14 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Internal error.
-            summary: Read the automatic update opt-in
+            summary: Read the update opt-ins, the newest release and the last attempt
             tags:
                 - System
+    /api/v1/update/check:
         post:
-            operationId: postApiV1UpdateSettings
+            description: |
+                Refused with 409 while checking is off. A source that cannot be reached still answers 200, with the failure in availability.error.
+            operationId: postApiV1UpdateCheck
             responses:
                 "401":
                     content:
@@ -1608,7 +1751,103 @@ paths:
             security:
                 - BearerAuth: []
                   CsrfToken: []
-            summary: Turn the automatic update on or off
+            summary: Look for a newer release now
+            tags:
+                - System
+    /api/v1/update/install:
+        post:
+            description: |
+                Writes the install request the root-owned update trigger runs `stem update --scheduled` on, and answers 202. Refused with 409 unless checking is on and a check found a newer release. A browser session confirms it with a password step-up in the X-Stem-Step-Up header (ADR-0013). The request names no version: the update verb resolves and verifies the newest release itself. A running test or reflector run holds the install until it ends.
+            operationId: postApiV1UpdateInstall
+            responses:
+                "401":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Missing or invalid bearer token.
+                "403":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Missing or invalid CSRF token.
+                "405":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Method not allowed; the Allow header lists the accepted set.
+                "413":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Request body larger than 1048576 bytes.
+                "429":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Rate limit exceeded for this route class.
+                "500":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Internal error.
+            security:
+                - BearerAuth: []
+                  CsrfToken: []
+            summary: Install the newest release
+            tags:
+                - System
+    /api/v1/update/settings:
+        put:
+            description: |
+                Takes both check and automatic; automatic without check is refused with 400.
+            operationId: putApiV1UpdateSettings
+            responses:
+                "401":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Missing or invalid bearer token.
+                "403":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Missing or invalid CSRF token.
+                "405":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Method not allowed; the Allow header lists the accepted set.
+                "413":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Request body larger than 1048576 bytes.
+                "429":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Rate limit exceeded for this route class.
+                "500":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Internal error.
+            security:
+                - BearerAuth: []
+                  CsrfToken: []
+            summary: Turn update checking and automatic installs on or off
             tags:
                 - System
     /health/live:

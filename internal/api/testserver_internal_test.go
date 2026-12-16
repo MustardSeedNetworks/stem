@@ -12,7 +12,9 @@ import (
 	"github.com/MustardSeedNetworks/foundation/pkg/password"
 
 	"github.com/MustardSeedNetworks/stem/internal/auth"
+	"github.com/MustardSeedNetworks/stem/internal/ifapproval"
 	"github.com/MustardSeedNetworks/stem/internal/license"
+	"github.com/MustardSeedNetworks/stem/internal/netif"
 )
 
 // newTestServer creates a test server with automatic cleanup.
@@ -21,7 +23,7 @@ import (
 func newTestServer(t testing.TB) *Server {
 	t.Helper()
 	testDataDir(t)
-	s, err := NewServer(ListenAddr{Port: 8444})
+	s, err := NewServer(ListenAddr{Port: 8444}, testInterfaces(t))
 	if err != nil {
 		t.Fatalf("NewServer() error: %v", err)
 	}
@@ -88,4 +90,31 @@ func SeedAdminForTest(t testing.TB, username, plaintext string) {
 	}); err != nil {
 		t.Fatalf("seed the administrator: %v", err)
 	}
+}
+
+// testInterfaces is an approvals file the test owns, approving the names the
+// run fixtures use and every interface this host has, so a test of run
+// behaviour is not a test of the approval gate. Gate tests start from
+// noInterfacesApproved instead.
+func testInterfaces(t testing.TB) ifapproval.Store {
+	t.Helper()
+	store := noInterfacesApproved(t)
+	names := []string{"lo", "lo0", "eth0"}
+	if detected, err := netif.DetectInterfaces(); err == nil {
+		for _, iface := range detected {
+			names = append(names, iface.Name)
+		}
+	}
+	for _, name := range names {
+		if _, err := store.Approve(t.Context(), name); err != nil {
+			t.Fatalf("approve %s: %v", name, err)
+		}
+	}
+	return store
+}
+
+// noInterfacesApproved is an empty approvals file the test owns.
+func noInterfacesApproved(t testing.TB) ifapproval.Store {
+	t.Helper()
+	return ifapproval.Own(filepath.Join(t.TempDir(), ifapproval.FileName))
 }

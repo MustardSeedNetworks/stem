@@ -3,13 +3,10 @@
   "subtitle": "Restablezca su contraseña usando acceso al sistema de archivos",
   "timeRemaining": "Tiempo restante",
   "securityNote": "Los tokens de recuperación son de un solo uso y expiran después de 15 minutos.",
-  "instructions": {
-    "title": "Instrucciones de Recuperación",
-    "tokenFile": "Archivo de token"
-  },
   "token": {
     "label": "Token de Recuperación",
-    "placeholder": "Pegue el token del archivo .recovery-token"
+    "placeholder": "Pegue el token de recuperación",
+    "hostStep": "Ejecute este comando en el equipo de Stem para mostrar el token de recuperación y péguelo abajo."
   },
   "password": {
     "label": "Nueva Contraseña",

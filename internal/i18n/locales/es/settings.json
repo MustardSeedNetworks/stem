@@ -21,7 +21,12 @@
     "select": "Seleccionar interfaz de red",
     "driver": "Driver",
     "physical": "Fisica",
-    "showAll": "Mostrar todas las interfaces"
+    "showAll": "Mostrar todas las interfaces",
+    "needsApproval": "requiere aprobación del administrador",
+    "approveTitle": "Aprobar {{name}} para tráfico de prueba",
+    "approveBody": "Stem envía tráfico de prueba solo por interfaces que un administrador aprobó. Al aprobar {{name}}, todas las pruebas y el reflector pueden usarla desde ahora; no hace falta reiniciar.",
+    "approvePasswordHint": "Aprobar una interfaz cambia lo que Stem puede hacer en este equipo, así que confirme con su contraseña de Stem.",
+    "approveConfirm": "Aprobar {{name}}"
   },
   "testing": {
     "defaultFrameSize": "Tamano de Trama Predeterminado",
@@ -61,11 +66,32 @@
     "unreadableHint": "Compruebe que esta dirección llega al servicio stem y no a un proxy, y vuelva a abrir Ajustes."
   },
   "update": {
-    "automatic": "Actualizaciones automáticas",
-    "automaticDesc": "Cada día hacia las 03:00, instala una versión más reciente cuando su firma y su procedencia sean válidas. Desactivadas hasta que las active.",
+    "automatic": "Instalar actualizaciones automáticamente",
+    "automaticDesc": "Cada día hacia las 03:00, instala una versión más reciente cuando su firma y su procedencia sean válidas. Requiere la búsqueda de actualizaciones activada.",
+    "available": "La versión {{version}} está disponible.",
+    "check": "Buscar actualizaciones",
+    "checkDesc": "Cada 6 horas, consulta al origen su versión más reciente y la muestra aquí. Desactivada hasta que la active; con ambos interruptores desactivados, Stem no hace ninguna solicitud de actualización.",
+    "checkFailed": "La última búsqueda no pudo contactar con el origen: {{error}}",
+    "checkNow": "Buscar ahora",
+    "install": "Instalar {{version}}",
+    "installConfirm": "Instalar",
+    "installing": "La instalación está comenzando; Stem se reinicia al terminar y todos vuelven a iniciar sesión.",
+    "installTitle": "Instalar la versión {{version}}",
+    "installWarning": "Stem verifica la versión, la instala y se reinicia. Se cierran todas las sesiones, y una actualización fallida vuelve a esta versión. Nunca se detiene una prueba o un reflector en curso: la instalación espera a que terminen.",
     "loading": "Cargando la configuración de actualizaciones...",
+    "notChecked": "Aún no se ha buscado.",
+    "notes": "Notas de la versión",
+    "outcome": {
+      "installed": "Última actualización: de {{from}} a {{to}}, {{at}}.",
+      "up_to_date": "Último intento de actualización: ya estaba al día ({{from}}), {{at}}.",
+      "rolled_back": "La última actualización a {{to}} falló y se volvió a {{from}}, {{at}}.",
+      "failed": "El último intento de actualización falló, {{at}}:",
+      "run_active": "El último intento de actualización esperó a una prueba o un reflector en curso, {{at}}."
+    },
     "sectionTitle": "Actualizaciones",
-    "source": "Origen"
+    "source": "Origen",
+    "upToDate": "Stem {{version}} está al día.",
+    "waitingForRun": "La instalación espera a que termine la prueba o el reflector en curso y luego comienza."
   },
   "advanced": {
     "logLevel": "Nivel de Registro",
@@ -233,7 +259,7 @@
         "tooltip": "Verificar que el servicio cumple con los objetivos de rendimiento SLA de MEF."
       },
       "full": {
-        "name": "Prueba Completa",
+        "name": "Prueba completa MEF",
         "desc": "Suite MEF completa",
         "tooltip": "Prueba MEF completa incluyendo fases de configuración y rendimiento."
       }
@@ -522,7 +548,19 @@
     "version": "Versión",
     "commit": "Commit",
     "buildTime": "Compilado",
-    "uptime": "Tiempo activo"
+    "uptime": "Tiempo activo",
+    "restart": "Reiniciar Stem",
+    "restartWhat": "Vuelve a iniciar el servicio de Stem en el mismo lugar. Úselo después de cambiar el archivo de configuración o de instalar una actualización.",
+    "restartTitle": "¿Reiniciar Stem?",
+    "restartWarning": "Se cierra la sesión de todas las personas conectadas a Stem, y se detiene cualquier prueba o reflector en curso. Un reflector configurado para iniciarse con el sistema vuelve solo.",
+    "restartConfirm": "Reiniciar",
+    "passwordLabel": "Su contraseña",
+    "passwordHint": "Reiniciar cambia el equipo, así que confirme con su contraseña de Stem.",
+    "restarting": "Stem se está reiniciando…",
+    "restartingDetail": "Se le pedirá que inicie sesión de nuevo cuando vuelva.",
+    "restartSlow": "Stem no ha vuelto después de dos minutos.",
+    "restartSlowHint": "Compruebe que el servicio está en ejecución y lea su registro. Siga esperando si el equipo tarda en iniciarse.",
+    "keepWaiting": "Seguir esperando"
   },
   "tabs": {
     "label": "Secciones de configuración",
@@ -530,5 +568,15 @@
     "license": "Licencia y actualizaciones",
     "account": "Cuenta",
     "daemon": "Daemon"
+  },
+  "trustCertificate": {
+    "title": "Confiar en este certificado",
+    "what": "Instale el certificado de Stem en el equipo desde el que navega, para que el navegador deje de advertir que la conexión no es privada.",
+    "downloadMacos": "Descargar para macOS",
+    "downloadCrt": "Descargar certificado (.crt)",
+    "stepsMacos": "macOS: abra el perfil descargado, apruébelo en Ajustes del Sistema > Privacidad y seguridad > Perfiles y vuelva a cargar esta página.",
+    "stepsWindows": "Windows: abra stem.crt, elija Instalar certificado > Equipo local > Entidades de certificación raíz de confianza y vuelva a cargar esta página.",
+    "stepsLinux": "Linux: importe stem.crt como autoridad de confianza en la configuración de certificados del navegador y vuelva a cargar esta página.",
+    "signInLink": "¿El navegador advierte que la conexión no es privada? Confíe en el certificado de Stem"
   }
 }

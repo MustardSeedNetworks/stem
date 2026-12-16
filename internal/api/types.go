@@ -2,7 +2,11 @@
 
 package api
 
-import "time"
+import (
+	"time"
+
+	"github.com/MustardSeedNetworks/foundation/pkg/update"
+)
 
 // Configuration constants.
 const (
@@ -80,18 +84,33 @@ type SettingsUpdate struct {
 	Theme     string `json:"theme,omitempty"`
 }
 
-// UpdateSettings is the automatic update opt-in (ADR-0012) as Settings
-// shows it. Source is where the daily check updates from; Settings shows it
-// but only `stem update --automatic on --source ...` changes it.
+// UpdateSettings is the persisted update opt-in (ADR-0012): checking for a
+// newer release, and installing it unattended, each off until an operator
+// turns it on. Source is where releases come from; only
+// `stem update --source ...` changes it.
 type UpdateSettings struct {
+	Check     bool   `json:"check"`
 	Automatic bool   `json:"automatic"`
 	Source    string `json:"source"`
 }
 
-// UpdateSettingsRequest turns the automatic update on or off. Automatic is a
-// pointer so a body without it is refused rather than read as off.
+// UpdateSettingsRequest changes both opt-ins at once; Automatic needs Check.
+// The fields are pointers so a body missing one is refused, not read as off.
 type UpdateSettingsRequest struct {
+	Check     *bool `json:"check"     validate:"required"`
 	Automatic *bool `json:"automatic" validate:"required"`
+}
+
+// UpdateState is everything the Settings notice shows. Availability is null
+// while checking is off or before the first check; LastAttempt is null until
+// the update verb has run once. RunActive is a test or reflector run, which
+// an update waits for rather than stopping.
+type UpdateState struct {
+	Settings       UpdateSettings       `json:"settings"`
+	Availability   *update.Availability `json:"availability"   jsonschema:"nullable"`
+	LastAttempt    *update.Status       `json:"lastAttempt"    jsonschema:"nullable"`
+	RequestPending bool                 `json:"requestPending"`
+	RunActive      bool                 `json:"runActive"`
 }
 
 // HealthResponse for health checks.
@@ -305,13 +324,16 @@ func (c ReflectorConfig) shouldAutostart() bool {
 
 // ReflectorStats holds reflector-specific statistics.
 type ReflectorStats struct {
-	Running          bool    `json:"running"`
-	PacketsReceived  uint64  `json:"packetsReceived"`
-	PacketsReflected uint64  `json:"packetsReflected"`
-	BytesReceived    uint64  `json:"bytesReceived"`
-	BytesReflected   uint64  `json:"bytesReflected"`
-	TxErrors         uint64  `json:"txErrors"`
-	RxInvalid        uint64  `json:"rxInvalid"`
+	Running          bool   `json:"running"`
+	PacketsReceived  uint64 `json:"packetsReceived"`
+	PacketsReflected uint64 `json:"packetsReflected"`
+	BytesReceived    uint64 `json:"bytesReceived"`
+	BytesReflected   uint64 `json:"bytesReflected"`
+	TxErrors         uint64 `json:"txErrors"`
+	RxInvalid        uint64 `json:"rxInvalid"`
+	// InterfaceReopens counts how often the interface was re-created during
+	// the run and the reflector reopened on it.
+	InterfaceReopens uint64  `json:"interfaceReopens"`
 	RatePPS          float64 `json:"ratePps"`
 	RateMbps         float64 `json:"rateMbps"`
 	Signatures       struct {

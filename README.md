@@ -80,16 +80,18 @@ git clone https://github.com/MustardSeedNetworks/stem
 cd stem
 make build
 
-# The daemon runs every test and the reflector; `stem reflect` and
-# `stem test` are clients of it, so start it first (HTTPS by default).
+# The daemon runs every test and the reflector (HTTPS by default). A source
+# build has no service account or file capabilities, so it needs root to open
+# raw sockets; the packages run it as the `stem` service instead.
 sudo ./bin/stem web -p 8444 &
 # → open https://localhost:8444 (self-signed cert)
-# → run `sudo ./bin/stem install-ca` once to trust the cert system-wide
+# → Settings › Daemon › Trust this certificate stops the browser warning
+# → the Reflector page starts a reflector; the test pages run tests. Choosing
+#   an interface for the first time asks for your password to approve it.
 
-# Run as a reflector on eth0
+# The same from a script on this host. These are clients of the daemon and
+# read its local credential (mode 0600), so they run as root or as `stem`.
 sudo ./bin/stem reflect -i eth0
-
-# Run a throughput test against a host running `stem reflect`
 # (test type names are exact — see `stem list-tests`)
 sudo ./bin/stem test -t rfc2544_throughput -i eth0 --peer <reflector-host>
 # → the web UI shows this run, with the same run ID the CLI printed
@@ -97,6 +99,10 @@ sudo ./bin/stem test -t rfc2544_throughput -i eth0 --peer <reflector-host>
 # List every test type, grouped by module
 ./bin/stem list-tests
 ```
+
+Every command that needs root, with the web UI action that replaces it or the
+reason it stays a command, is listed in
+[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#commands-that-need-root).
 
 ## Commands
 

@@ -34,8 +34,10 @@
 //   - POST /api/v1/settings    - Update settings (validates interface exists)
 //
 // Automatic Updates (ADR-0012):
-//   - GET  /api/v1/update/settings - Get the automatic update opt-in and its source
-//   - POST /api/v1/update/settings - Turn the automatic update on or off
+//   - GET  /api/v1/update - Update opt-ins, newest release, last attempt
+//   - PUT  /api/v1/update/settings - Turn update checking and automatic installs on or off
+//   - POST /api/v1/update/check - Look for a newer release now
+//   - POST /api/v1/update/install - Install the newest release (password step-up)
 //
 // Reflector Mode:
 //   - GET  /api/v1/reflector/config - Get reflector configuration
@@ -94,18 +96,21 @@ import (
 	"github.com/MustardSeedNetworks/foundation/pkg/password"
 	fndratelimit "github.com/MustardSeedNetworks/foundation/pkg/ratelimit"
 	"github.com/MustardSeedNetworks/foundation/pkg/recovery"
+	"github.com/MustardSeedNetworks/foundation/pkg/reexec"
 	"github.com/MustardSeedNetworks/foundation/pkg/session"
 	"github.com/MustardSeedNetworks/foundation/pkg/setupcode"
+
+	"github.com/MustardSeedNetworks/foundation/pkg/update"
 
 	"github.com/MustardSeedNetworks/stem/internal/api/cors"
 	"github.com/MustardSeedNetworks/stem/internal/api/ratelimit"
 	"github.com/MustardSeedNetworks/stem/internal/api/sse"
 	"github.com/MustardSeedNetworks/stem/internal/auth"
+	"github.com/MustardSeedNetworks/stem/internal/ifapproval"
 	"github.com/MustardSeedNetworks/stem/internal/license"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 	"github.com/MustardSeedNetworks/stem/internal/netif"
 	"github.com/MustardSeedNetworks/stem/internal/services/reflector"
-	"github.com/MustardSeedNetworks/stem/internal/update"
 	"github.com/MustardSeedNetworks/stem/internal/version"
 )
 
@@ -154,7 +159,8 @@ type Server struct {
 	runPlan           *runPlan
 	startTime         time.Time
 	selectedIface     string
-	mode              string // "reflector" or "test_master"
+	interfaces        ifapproval.Store // interfaces an administrator approved (D-STEM-95)
+	mode              string           // "reflector" or "test_master"
 	reflectorConfig   ReflectorConfig
 	reflectorExec     *reflector.Executor // Active reflector executor (nil when not in reflector mode)
 	reflectorRelease  func()              // Releases the running reflector's run-lock hold; nil when none is held
@@ -177,10 +183,14 @@ type Server struct {
 	dataDir           string                       // Application data directory
 	instanceLock      *instance.Lock               // Single-instance lock on dataDir, held from NewServer to Shutdown (#1336)
 	runGuard          *update.RunGuard             // Run lock on dataDir, held while a run is active so `stem update` waits (ADR-0012)
-	updateSettingsMu  sync.Mutex                   // Serializes Settings writes of the automatic update opt-in, which share one temp file
+	runHoldsMu        sync.Mutex                   // Guards runHolds
+	runHolds          int                          // Holds on runGuard taken by holdRunLock; 0 means no run is active
+	updateMu          sync.Mutex                   // Serializes writes of the update opt-in and install request, which share temp files
+	updates           *update.Checker              // Looks for a newer release while checking is on (ADR-0012)
 	publishedURL      atomic.Pointer[string]       // base URL this daemon published for the local CLI (#1166), nil when none
 	runInstanceID     string                       // per-daemon segment of every run ID (#1166)
 	tlsFingerprint    httpserver.FingerprintCache  // Cached SHA-256 fingerprint of the active TLS cert (exposed via /__version)
+	restartRequests   chan struct{}                // an administrator's restart (handleServiceRestart), taken by RunContext
 	background        *BackgroundComponents        // Run-scoped long-lived goroutines (reflector-stats SSE publisher); ordered Start/Stop (background.go)
 
 	// executorResolver maps a module name to a factory producing a
@@ -243,8 +253,10 @@ type ListenAddr struct {
 // data directory first, and returns an error when another daemon holds it or
 // the credential store is damaged. The returned Server holds the lock until
 // Shutdown and has not started listening yet; call Run to bind the TLS
-// listener and serve.
-func NewServer(listen ListenAddr) (*Server, error) {
+// listener and serve. interfaces is where it reads and records the
+// administrator's interface approvals: ifapproval.Installed for the service,
+// ifapproval.Own for a daemon run with --interface-policy-file.
+func NewServer(listen ListenAddr, interfaces ifapproval.Store) (*Server, error) {
 	// Initialize license manager. A state Stem cannot use is reported once
 	// here rather than on every gated request; the entitlement consequence is
 	// hasFeature's, which grants only the Free features without a manager.
@@ -291,6 +303,7 @@ func NewServer(listen ListenAddr) (*Server, error) {
 		return nil, err
 	}
 	s.instanceLock = lock
+	s.interfaces = interfaces
 	return s, nil
 }
 
@@ -369,6 +382,7 @@ func newLockedServer(
 	s.currentRunID = ""
 	s.testResult = nil
 	s.startTime = time.Now()
+	s.restartRequests = make(chan struct{}, 1)
 	s.selectedIface = defaultIface
 	s.mode = modeTestMaster
 	s.reflectorConfig = ReflectorConfig{
@@ -394,6 +408,7 @@ func newLockedServer(
 	s.initPasskeys(listen.Port)
 	s.dataDir = dataDir
 	s.runGuard = update.NewRunGuard(s.dataDir)
+	s.updates = newUpdateChecker(s.dataDir)
 	s.setupCodes = creds.setupCodes
 	s.recovery = creds.recovery
 	s.hashPassword = password.Hash
@@ -552,7 +567,7 @@ func (s *Server) corsMiddleware(next http.Handler) http.Handler {
 		// Set CORS headers for allowed origins.
 		w.Header().Set("Access-Control-Allow-Origin", origin)
 		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
-		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, "+csrfHeaderName)
+		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, "+csrfHeaderName+", "+StepUpHeader)
 		w.Header().Set("Access-Control-Allow-Credentials", "true") // Allow cookies in CORS requests
 		w.Header().Set("Access-Control-Max-Age", "3600")
 		w.Header().Set("Access-Control-Expose-Headers", APIVersionHeader+", "+csrfHeaderName)
@@ -654,6 +669,7 @@ func (s *Server) RunContext(parent context.Context) error {
 	s.background = newBackgroundComponents(s)
 	s.background.Start(ctx)
 
+	go s.updates.Run(ctx)
 	s.autostartReflector(ctx)
 
 	s.httpServer = &http.Server{
@@ -684,6 +700,12 @@ func (s *Server) RunContext(parent context.Context) error {
 	case <-ctx.Done():
 		logging.Info("Shutdown signal received, initiating graceful shutdown...")
 		return s.Shutdown()
+	case <-s.restartRequests:
+		logging.Info("Restarting: shutting down gracefully, then starting again", "event", "service.restarting")
+		if err := s.Shutdown(); err != nil {
+			return err
+		}
+		return reexec.ErrRestart
 	}
 }
 

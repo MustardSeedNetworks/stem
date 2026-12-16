@@ -32,7 +32,7 @@ test.describe('RFC 2544 journey', () => {
   test.beforeEach(async ({ page }) => {
     await skipSetupWizard(page);
     // Test Master is the role that may run tests; as a reflector the module
-    // pages only warn (see benchmark-page.spec.ts).
+    // pages only warn (see role-guard.spec.ts).
     await useRole(page, 'test_master');
   });
 

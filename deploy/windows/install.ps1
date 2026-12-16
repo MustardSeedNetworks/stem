@@ -260,7 +260,7 @@ if ($Trust) {
     Write-Host "  Trusting Stem's certificate ($TrustReason)..."
     & $InstalledBinary install-ca
     if ($LASTEXITCODE -ne 0) {
-        Write-Warning "Could not trust Stem's certificate (see above). To try again from an elevated prompt: stem install-ca"
+        Write-Warning "Could not trust Stem's certificate (see above). In the web UI, Settings > Daemon > Trust this certificate downloads it; or run stem install-ca from an elevated prompt."
     }
 }
 

@@ -1,6 +1,7 @@
 import { expect } from '@playwright/test';
 import { test } from './fixtures';
 import { skipSetupWizard } from './helpers/auth';
+import { STUB_INTERFACE, stubInterfaces } from './helpers/daemon';
 import { PRO_FEATURES, stubLicence } from './helpers/license';
 import { useRole } from './helpers/role';
 import { testCheckbox } from './helpers/settings';
@@ -22,34 +23,10 @@ import { testCheckbox } from './helpers/settings';
  */
 
 const START_ENDPOINT = '**/api/v1/test/start';
-const INTERFACES_ENDPOINT = '**/api/v1/interfaces';
-
-/** Stubbed for the reason rfc2544-subtest-selection.spec.ts gives: the rate limiter. */
-const STUB_INTERFACE = {
-  name: 'e2e0',
-  mac: '02:00:00:00:00:01',
-  speed: 10000,
-  duplex: 'full',
-  state: 'up',
-  driver: 'e2e',
-  physical: true,
-  xdp: false,
-  score: 90,
-  mtu: 1500,
-  ipv4: '192.0.2.10',
-  ipv6: '',
-  usable: true,
-};
 
 test('MEF Full Test starts a run the daemon recognises', async ({ page }) => {
   await skipSetupWizard(page);
-  await page.route(INTERFACES_ENDPOINT, async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify([STUB_INTERFACE]),
-    });
-  });
+  await stubInterfaces(page);
   await stubLicence(page, PRO_FEATURES);
   await useRole(page, 'test_master');
   await page.goto('/tests/servicetest');

@@ -30,11 +30,12 @@ run_dir=$(mktemp -d "${TMPDIR:-/tmp}/stem-e2e.XXXXXX")
 server_log=${E2E_SERVER_LOG:-$run_dir/server.log}
 server_pid=
 firstrun_pid=
+restart_pid=
 exit_status=0
 
 cleanup() {
   exit_status=$?
-  for pid in $server_pid $firstrun_pid; do
+  for pid in $server_pid $firstrun_pid $restart_pid; do
     if kill -0 "$pid" 2>/dev/null; then
       kill "$pid" 2>/dev/null || true
       wait "$pid" 2>/dev/null || true
@@ -81,17 +82,15 @@ firstrun_pid=$!
 base_url=
 attempt=0
 while [ "$attempt" -lt 120 ]; do
-  # Port fallback (#69) walks +1..+9 when the chosen port is taken, so scan the
-  # range rather than assuming the daemon landed on the port we picked.
-  offset=0
-  while [ "$offset" -le 9 ]; do
-    candidate_port=$((port + offset))
-    if curl -skf "https://127.0.0.1:$candidate_port/__version" >/dev/null 2>&1; then
-      base_url="https://localhost:$candidate_port"
-      break 2
-    fi
-    offset=$((offset + 1))
-  done
+  # -p is explicit, so the daemon binds exactly $port or exits; it never walks
+  # to a neighbour. Polling only $port matters: the first-run daemon's free
+  # port is often $port+1 (macOS hands out ephemeral ports in sequence), and a
+  # scan of the range used to find it first and sign the suite in to the
+  # unclaimed daemon, failing global-setup with a 401.
+  if curl -skf "https://127.0.0.1:$port/__version" >/dev/null 2>&1; then
+    base_url="https://localhost:$port"
+    break
+  fi
   if ! kill -0 "$server_pid" 2>/dev/null; then
     wait "$server_pid" || true
     printf '%s\n' 'Stem exited before becoming ready' >&2
@@ -110,6 +109,15 @@ fi
 # enough for WebKit to send the session cookie. The port answers plaintext with
 # a 308 to https and nothing else; if it ever served content over plaintext,
 # the suite would silently return to the #959 failure mode.
+# A third daemon, claimed like the first, for e2e/restart-stem.spec.ts:
+# restarting ends every session, so it must not be the suite's daemon. It
+# starts once the suite's daemon has answered: free ports are often adjacent,
+# and the scan above would otherwise take this one for the suite's.
+restart_dir="$run_dir/restart"
+restart_port=$(free_port)
+"$repo_dir/scripts/e2e-daemon.sh" "$restart_dir" "$restart_port" >"$run_dir/restart.log" 2>&1 &
+restart_pid=$!
+
 plain_url="http://${base_url#https://}"
 plain_reply=$(curl -s --max-time 2 -o /dev/null -w '%{http_code} %{redirect_url}' "$plain_url/__version" || true)
 if [ "$plain_reply" != "308 $base_url/__version" ]; then
@@ -128,10 +136,23 @@ until curl -skf "https://127.0.0.1:$firstrun_port/__version" >/dev/null 2>&1; do
   sleep 0.25
 done
 
+attempt=0
+until curl -skf "https://127.0.0.1:$restart_port/__version" >/dev/null 2>&1; do
+  if ! kill -0 "$restart_pid" 2>/dev/null || [ "$attempt" -ge 120 ]; then
+    printf '%s\n' 'The restart daemon did not become ready' >&2
+    tail -50 "$run_dir/restart.log" >&2
+    exit 1
+  fi
+  attempt=$((attempt + 1))
+  sleep 0.25
+done
+
 E2E_ADMIN_PASSWORD=$(cat "$run_dir/admin-password")
 export E2E_ADMIN_PASSWORD
 
 cd "$repo_dir/ui"
+E2E_RESTART_URL="https://localhost:$restart_port" \
+E2E_RESTART_PASSWORD="$(cat "$restart_dir/admin-password")" \
 E2E_FIRSTRUN_URL="https://localhost:$firstrun_port" \
 E2E_FIRSTRUN_DATA_DIR="$firstrun_dir" \
 E2E_BASE_URL="$base_url" \

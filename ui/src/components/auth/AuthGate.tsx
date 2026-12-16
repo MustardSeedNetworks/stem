@@ -24,9 +24,12 @@ import { ProductMark } from '../../ui/ProductMark';
 import { ActionErrorNotice } from '../ActionErrorNotice';
 import { RecoveryForm } from '../recovery/RecoveryForm';
 import { SetupWizard } from '../setup/SetupWizard';
+import { TrustCertificate } from '../TrustCertificate';
+import { HostStepCommand } from './HostStepCommand';
+import { RestartProgress } from './RestartProgress';
 
 export function AuthGate(): ReactElement {
-  const { t } = useTranslation(['security', 'common']);
+  const { t } = useTranslation(['security', 'common', 'settings']);
   // Authentication state + flows live in the auth-store (tokens are in httpOnly
   // cookies, inaccessible to JS; the store mirrors a boolean flag to
   // localStorage). Render reads state via selectors; handlers call store
@@ -40,6 +43,7 @@ export function AuthGate(): ReactElement {
   const setupChecked = useAuthStore((s) => s.setupChecked);
   const recoveryStatus = useAuthStore((s) => s.recoveryStatus);
   const showRecoveryForm = useAuthStore((s) => s.showRecoveryForm);
+  const restartingSince = useAuthStore((s) => s.restartingSince);
   const setShowRecoveryForm = useAuthStore((s) => s.setShowRecoveryForm);
 
   // react-hook-form instances for login + MFA verify (#332).
@@ -124,6 +128,16 @@ export function AuthGate(): ReactElement {
     useAuthStore.getState().setShowRecoveryForm(false);
   }, []);
 
+  const handleRestarted = useCallback(() => {
+    useAuthStore.getState().finishRestart();
+  }, []);
+
+  // A restart an administrator asked for ends every session; until the
+  // restarted daemon answers, nothing else (sign-in included) can work.
+  if (restartingSince !== null) {
+    return <RestartProgress since={restartingSince} onBack={handleRestarted} />;
+  }
+
   return (
     <>
       {/* Setup Wizard - shown before login if initial setup required */}
@@ -133,7 +147,7 @@ export function AuthGate(): ReactElement {
           onLogin={handleSetupLogin}
           suggestedPassword={setupStatus.suggestedPassword}
           username={setupStatus.username}
-          setupTokenFile={setupStatus.setupTokenFile}
+          setupCodeStep={setupStatus.setupCodeStep}
         />
       ) : null}
 
@@ -143,7 +157,7 @@ export function AuthGate(): ReactElement {
           onRecoveryComplete={handleRecoveryComplete}
           onBackToLogin={handleBackToLogin}
           remainingTime={recoveryStatus.remainingTime}
-          tokenFilePath={recoveryStatus.instructions}
+          tokenStep={recoveryStatus.tokenStep}
         />
       ) : null}
 
@@ -276,7 +290,8 @@ export function AuthGate(): ReactElement {
                   {t('security:login.passkeyButton')}
                 </Button>
 
-                {/* Forgot Password link - only shown when recovery is available */}
+                {/* Forgot password: the form while a token is outstanding,
+                    otherwise the host command that asks for one. */}
                 {recoveryStatus?.active ? (
                   <button
                     type="button"
@@ -285,9 +300,33 @@ export function AuthGate(): ReactElement {
                   >
                     {t('security:login.forgotPassword')}
                   </button>
+                ) : recoveryStatus?.triggerStep ? (
+                  <details className="text-sm text-text-muted" data-testid="recovery-how-to">
+                    <summary className="cursor-pointer hover:text-brand-primary">
+                      {t('security:login.forgotPassword')}
+                    </summary>
+                    <div className="mt-inline">
+                      <HostStepCommand
+                        step={recoveryStatus.triggerStep}
+                        reason={t('security:login.recoveryHowTo')}
+                        testId="recovery-trigger-step"
+                      />
+                    </div>
+                  </details>
                 ) : null}
               </form>
             )}
+            <details
+              className="mt-4 text-xs text-text-muted"
+              data-testid="sign-in-trust-certificate"
+            >
+              <summary className="cursor-pointer hover:text-brand-primary">
+                {t('settings:trustCertificate.signInLink')}
+              </summary>
+              <div className="mt-2">
+                <TrustCertificate />
+              </div>
+            </details>
           </div>
         </div>
       ) : null}

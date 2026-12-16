@@ -94,6 +94,17 @@ operations:
   GET /api/v1/health:
     summary: API health
     tags: [System]
+  GET /api/v1/certificate:
+    summary: Download the certificate to trust it
+    description: >-
+      Trust this certificate. `format=macos` answers a configuration profile
+      (application/x-apple-aspen-config) that macOS installs after the person
+      approves it in System Settings; `format=crt` answers the PEM certificate
+      for Windows and Linux browsers. Public and rate limited: the certificate
+      is what the TLS handshake already sends, and the warning it clears comes
+      before sign-in. Refused (422 precondition) when the daemon serves an
+      operator's own certificate rather than the one it generated.
+    tags: [System]
   GET /api/v1/stats:
     summary: Run statistics and status
     tags: [Testing]
@@ -116,15 +127,48 @@ operations:
   POST /api/v1/mode:
     summary: Switch the operating mode
     tags: [System]
-  GET /api/v1/update/settings:
-    summary: Read the automatic update opt-in
+  GET /api/v1/update:
+    summary: Read the update opt-ins, the newest release and the last attempt
     description: >
-      Whether the daily automatic update is on (off until an operator turns
-      it on) and the source it updates from. Only `stem update --automatic on
-      --source ...` changes the source.
+      Both opt-ins are off until an operator turns them on, and while they
+      are off stem makes no update request. availability is null while
+      checking is off or before the first check; lastAttempt is null until
+      the update verb has run. runActive is a test or reflector run, which an
+      update waits for. Only `stem update --source ...` changes the source.
     tags: [System]
-  POST /api/v1/update/settings:
-    summary: Turn the automatic update on or off
+  PUT /api/v1/update/settings:
+    summary: Turn update checking and automatic installs on or off
+    description: >
+      Takes both check and automatic; automatic without check is refused
+      with 400.
+    tags: [System]
+  POST /api/v1/update/check:
+    summary: Look for a newer release now
+    description: >
+      Refused with 409 while checking is off. A source that cannot be
+      reached still answers 200, with the failure in availability.error.
+    tags: [System]
+  POST /api/v1/update/install:
+    summary: Install the newest release
+    description: >
+      Writes the install request the root-owned update trigger runs
+      `stem update --scheduled` on, and answers 202. Refused with 409 unless
+      checking is on and a check found a newer release. A browser session
+      confirms it with a password step-up in the X-Stem-Step-Up header
+      (ADR-0013). The request names no version: the update verb resolves and
+      verifies the newest release itself. A running test or reflector run
+      holds the install until it ends.
+    tags: [System]
+  POST /api/v1/service/restart:
+    summary: Restart Stem
+    description: >
+      Answers 202 with the running daemon's startedAt, then shuts down
+      gracefully and starts the same binary again in place, so the service
+      manager sees no failed exit. Every session ends and a running test
+      stops. A browser session confirms it with a password step-up in the
+      X-Stem-Step-Up header (ADR-0013); the local CLI credential needs none,
+      and any other caller is refused. Poll /__version until its startedAt
+      differs.
     tags: [System]
   GET /api/v1/events:
     summary: Server-sent event stream
@@ -146,6 +190,14 @@ operations:
     tags: [Authentication]
   POST /api/v1/auth/refresh:
     summary: Refresh the access token
+    tags: [Authentication]
+  POST /api/v1/auth/step-up:
+    summary: Confirm a host action with the password
+    description: >
+      Re-checks the administrator's password for the calling browser session
+      and returns a token for one request that changes the host, good for five
+      minutes and spent on first use. A wrong password is 403 on the
+      `password` field, not 401, and counts toward the sign-in lockout.
     tags: [Authentication]
   GET /api/v1/auth/csrf-token:
     summary: Issue a CSRF token
@@ -191,9 +243,6 @@ operations:
     tags: [Setup]
   POST /api/v1/recovery/complete:
     summary: Reset the password with a recovery token
-    tags: [Setup]
-  GET /api/v1/recovery/instructions:
-    summary: Password recovery instructions
     tags: [Setup]
   GET /api/v1/reflector/config:
     summary: Read the reflector configuration

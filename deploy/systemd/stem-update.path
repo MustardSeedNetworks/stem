@@ -1,0 +1,14 @@
+[Unit]
+Description=The Stem - install when an administrator presses Install
+Documentation=https://github.com/MustardSeedNetworks/stem/blob/main/docs/DEPLOYMENT.md#updating
+
+# The daemon writes update-request.json in its data directory when an
+# administrator presses Install in Settings > Updates, and rewrites it when the
+# last test or reflector run ends. PathChanged fires once per write; the verb
+# removes the file while it runs, which does not start it again.
+[Path]
+PathChanged=/var/lib/stem/update-request.json
+Unit=stem-update.service
+
+[Install]
+WantedBy=paths.target

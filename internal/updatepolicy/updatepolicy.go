@@ -1,0 +1,20 @@
+// SPDX-License-Identifier: BUSL-1.1
+
+// Package updatepolicy is stem's half of the in-place update (ADR-0012): the
+// names its packages, services and install paths use. The mechanism lives in
+// foundation pkg/update; the daemon's checker and the update verb both read
+// this one Product so they cannot disagree about what they update.
+package updatepolicy
+
+import "github.com/MustardSeedNetworks/foundation/pkg/update"
+
+// Product is stem's update policy.
+func Product() update.Product {
+	return update.Product{
+		Name:           "stem",
+		Repository:     "MustardSeedNetworks/stem",
+		LaunchdLabel:   "com.stem",
+		DarwinBinary:   "/usr/local/stem/stem",
+		WindowsService: "Stem",
+	}
+}
