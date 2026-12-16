@@ -166,3 +166,19 @@ func holdRunLockInAnotherProcess(t *testing.T, dir string) func() {
 	}
 	return release
 }
+
+// TestRunUpdaterSetupFailureTakesTheRequest: the updater takes the request
+// under the run lock; a failure before it gets there must take it too, or
+// the request would outlive the attempt that answered it.
+func TestRunUpdaterSetupFailureTakesTheRequest(t *testing.T) {
+	dir := t.TempDir()
+	if err := update.SaveRequest(dir, update.Request{By: "admin"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := runUpdater(t.Context(), slog.New(slog.DiscardHandler), dir, "0.45.1", "not a source"); err == nil {
+		t.Fatal("runUpdater with an unusable source succeeded")
+	}
+	if _, pending, err := update.PendingRequest(dir); err != nil || pending {
+		t.Fatalf("request pending = %v (err %v), want it taken", pending, err)
+	}
+}
