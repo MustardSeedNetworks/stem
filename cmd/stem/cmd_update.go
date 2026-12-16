@@ -242,7 +242,7 @@ func scheduledUpdate(
 	if err != nil {
 		return err
 	}
-	pending, err := update.PendingRequest(dataDir)
+	_, pending, err := update.PendingRequest(dataDir)
 	if err != nil {
 		return err
 	}

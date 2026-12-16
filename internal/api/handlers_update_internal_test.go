@@ -177,7 +177,7 @@ func TestUpdateInstallNeedsANewerReleaseAndTheStepUp(t *testing.T) {
 	if w := install(""); w.Code != http.StatusForbidden {
 		t.Fatalf("install without the step-up = %d %s, want 403", w.Code, w.Body.String())
 	}
-	if pending, _ := update.PendingRequest(s.dataDir); pending {
+	if _, pending, _ := update.PendingRequest(s.dataDir); pending {
 		t.Fatal("a refused install wrote the request")
 	}
 	got = decodeUpdateState(t, install(grantedToken(t, s, bearer)), http.StatusAccepted)

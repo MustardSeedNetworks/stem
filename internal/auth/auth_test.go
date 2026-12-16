@@ -85,7 +85,7 @@ func TestIsAccount(t *testing.T) {
 // to it; the store supplies one (store_test.go).
 func TestEpoch_ZeroWithoutAStore(t *testing.T) {
 	t.Parallel()
-	if got := mustNewManager(t, "admin", "s3cret-pass").Epoch(); got != 0 {
-		t.Fatalf("Epoch() = %d, want 0", got)
+	if got := mustNewManager(t, "admin", "s3cret-pass").Epoch("admin"); got != 0 {
+		t.Fatalf("Epoch(admin) = %d, want 0", got)
 	}
 }

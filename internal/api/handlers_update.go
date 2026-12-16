@@ -167,7 +167,7 @@ func (s *Server) updateState() (UpdateState, error) {
 	if attempted {
 		state.LastAttempt = &attempt
 	}
-	if state.RequestPending, err = update.PendingRequest(s.dataDir); err != nil {
+	if _, state.RequestPending, err = update.PendingRequest(s.dataDir); err != nil {
 		return UpdateState{}, updateFileUnreadable(err)
 	}
 	return state, nil
@@ -215,7 +215,7 @@ const reraisedBy = "stem (after the run ended)"
 func (s *Server) reraiseUpdateRequest() {
 	s.updateMu.Lock()
 	defer s.updateMu.Unlock()
-	pending, err := update.PendingRequest(s.dataDir)
+	_, pending, err := update.PendingRequest(s.dataDir)
 	if err != nil {
 		logging.Warn("read the waiting update request", "event", "update.reraise_failed", "error", err)
 		return

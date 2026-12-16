@@ -133,11 +133,16 @@ func runScheduledCase(
 		defer holdRunLockInAnotherProcess(t, dir)()
 	}
 	err := scheduledUpdate(t.Context(), slog.New(slog.DiscardHandler), dir, "0.45.1",
-		func(string) error { installed = true; return update.ErrNotNewer })
+		func(string) error {
+			// Updater.Run takes the request once it holds the run lock.
+			installed = true
+			_, _, takeErr := update.TakeRequest(dir)
+			return errors.Join(takeErr, update.ErrNotNewer)
+		})
 	if err != nil {
 		t.Fatalf("scheduledUpdate: %v", err)
 	}
-	pending, err := update.PendingRequest(dir)
+	_, pending, err := update.PendingRequest(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
