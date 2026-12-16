@@ -598,3 +598,48 @@ describe('authFetch', () => {
     expect((init.headers as Headers).has('Content-Type')).toBe(false);
   });
 });
+
+describe('auth-store: checkStatuses keeps only host steps the pages can render', () => {
+  const READ = {
+    file: '/var/lib/stem/setup/setup-code',
+    command: 'sudo -u stem cat /var/lib/stem/setup/setup-code',
+    shell: 'posix',
+  };
+  const CREATE = {
+    file: '/var/lib/stem/recovery/recover',
+    command: 'sudo -u stem touch /var/lib/stem/recovery/recover',
+    shell: 'posix',
+  };
+
+  it.each([
+    { name: 'well-formed steps', setupStep: READ, triggerStep: CREATE, keep: true },
+    {
+      name: 'an unknown shell',
+      setupStep: { ...READ, shell: 'cmd' },
+      triggerStep: { ...CREATE, shell: 'cmd' },
+      keep: false,
+    },
+    {
+      name: 'an empty command',
+      setupStep: { ...READ, command: '' },
+      triggerStep: { ...CREATE, command: '' },
+      keep: false,
+    },
+    { name: 'a bare path', setupStep: READ.file, triggerStep: CREATE.file, keep: false },
+  ])('$name', async ({ setupStep, triggerStep, keep }) => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input) =>
+      Promise.resolve(
+        String(input).includes('/setup/status')
+          ? jsonResponse({ needsSetup: true, setupCodeStep: setupStep })
+          : jsonResponse({ active: false, triggerStep }),
+      ),
+    );
+
+    await useAuthStore.getState().checkStatuses();
+
+    const { setupStatus, recoveryStatus } = useAuthStore.getState();
+    expect(setupStatus?.needsSetup).toBe(true);
+    expect(setupStatus?.setupCodeStep).toEqual(keep ? READ : undefined);
+    expect(recoveryStatus?.triggerStep).toEqual(keep ? CREATE : undefined);
+  });
+});

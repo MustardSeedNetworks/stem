@@ -2643,30 +2643,6 @@ func TestHandleAuthCSRFWithValidSession(t *testing.T) {
 	}
 }
 
-// TestHandleRecoveryInstructionsWithManager tests handleRecoveryInstructions with manager.
-func TestHandleRecoveryInstructionsWithManager(t *testing.T) {
-	SeedAdminForTest(t, "recinstruser", "recinstrpass123")
-
-	s := newTestServer(t)
-
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/recovery/instructions", nil)
-	w := httptest.NewRecorder()
-
-	s.handleRecoveryInstructions(w, req)
-
-	// Response depends on whether recovery manager is configured.
-	if w.Code != http.StatusOK && w.Code != http.StatusServiceUnavailable {
-		t.Errorf("Expected status 200 or 503, got %d", w.Code)
-	}
-
-	if w.Code == http.StatusOK {
-		body := w.Body.String()
-		if !containsStr(body, "steps") {
-			t.Error("Expected response to contain 'steps'")
-		}
-	}
-}
-
 // TestHandleTestStopWithReflector tests handleTestStop when reflector is running.
 func TestHandleTestStopWithReflector(t *testing.T) {
 	SeedAdminForTest(t, "stopreflectuser", "stopreflectpass123")
@@ -3313,22 +3289,6 @@ func TestHandleRecoveryCompleteMethodNotAllowed(t *testing.T) {
 	}
 }
 
-// TestHandleRecoveryInstructionsMethodNotAllowed tests handleRecoveryInstructions with wrong method.
-func TestHandleRecoveryInstructionsMethodNotAllowed(t *testing.T) {
-	SeedAdminForTest(t, "recinstmethoduser", "recinstmethodpass123")
-
-	s := newTestServer(t)
-
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/recovery/instructions", nil)
-	w := httptest.NewRecorder()
-
-	s.handleRecoveryInstructions(w, req)
-
-	if w.Code != http.StatusMethodNotAllowed {
-		t.Errorf("Expected status 405, got %d", w.Code)
-	}
-}
-
 // TestHandleSetupStatusMethodNotAllowed tests handleSetupStatus with wrong method.
 func TestHandleSetupStatusMethodNotAllowed(t *testing.T) {
 	SeedAdminForTest(t, "setupstatmethoduser", "setupstatmethodpass123")
@@ -3734,46 +3694,6 @@ func TestHandleAuthCSRFAllBranches(t *testing.T) {
 
 		if w.Code != http.StatusUnauthorized {
 			t.Errorf("Expected status 401, got %d", w.Code)
-		}
-	})
-}
-
-// TestHandleRecoveryInstructionsAllBranches tests all branches of handleRecoveryInstructions.
-func TestHandleRecoveryInstructionsAllBranches(t *testing.T) {
-	SeedAdminForTest(t, "recinstrbranchuser", "recinstrbranchpass123")
-
-	s := newTestServer(t)
-
-	t.Run("get instructions", func(t *testing.T) {
-		req := httptest.NewRequest(http.MethodGet, "/api/v1/recovery/instructions", nil)
-		w := httptest.NewRecorder()
-
-		s.handleRecoveryInstructions(w, req)
-
-		if w.Code != http.StatusOK {
-			t.Errorf("Expected status 200, got %d", w.Code)
-		}
-	})
-
-	t.Run("method POST not allowed", func(t *testing.T) {
-		req := httptest.NewRequest(http.MethodPost, "/api/v1/recovery/instructions", nil)
-		w := httptest.NewRecorder()
-
-		s.handleRecoveryInstructions(w, req)
-
-		if w.Code != http.StatusMethodNotAllowed {
-			t.Errorf("Expected status 405, got %d", w.Code)
-		}
-	})
-
-	t.Run("method DELETE not allowed", func(t *testing.T) {
-		req := httptest.NewRequest(http.MethodDelete, "/api/v1/recovery/instructions", nil)
-		w := httptest.NewRecorder()
-
-		s.handleRecoveryInstructions(w, req)
-
-		if w.Code != http.StatusMethodNotAllowed {
-			t.Errorf("Expected status 405, got %d", w.Code)
 		}
 	})
 }

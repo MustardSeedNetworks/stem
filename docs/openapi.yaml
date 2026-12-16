@@ -1198,32 +1198,6 @@ paths:
             summary: Reset the password with a recovery token
             tags:
                 - Setup
-    /api/v1/recovery/instructions:
-        get:
-            operationId: getApiV1RecoveryInstructions
-            responses:
-                "405":
-                    content:
-                        application/json:
-                            schema:
-                                $ref: '#/components/schemas/Error'
-                    description: Method not allowed; the Allow header lists the accepted set.
-                "429":
-                    content:
-                        application/json:
-                            schema:
-                                $ref: '#/components/schemas/Error'
-                    description: Rate limit exceeded for this route class.
-                "500":
-                    content:
-                        application/json:
-                            schema:
-                                $ref: '#/components/schemas/Error'
-                    description: Internal error.
-            security: []
-            summary: Password recovery instructions
-            tags:
-                - Setup
     /api/v1/recovery/status:
         get:
             operationId: getApiV1RecoveryStatus

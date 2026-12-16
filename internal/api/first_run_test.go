@@ -9,9 +9,12 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"strings"
 	"testing"
+
+	"github.com/MustardSeedNetworks/foundation/pkg/securedir"
 
 	"github.com/MustardSeedNetworks/stem/internal/api"
 	"github.com/MustardSeedNetworks/stem/internal/auth"
@@ -64,15 +67,28 @@ func setupStatus(t *testing.T, s *api.Server) api.SetupStatusResponse {
 	return resp
 }
 
+func recoveryStatus(t *testing.T, s *api.Server) api.RecoveryStatusResponse {
+	t.Helper()
+	w := serve(s, http.MethodGet, "/api/v1/recovery/status", "")
+	if w.Code != http.StatusOK {
+		t.Fatalf("recovery status = %d: %s", w.Code, w.Body.String())
+	}
+	var resp api.RecoveryStatusResponse
+	if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("decode recovery status: %v", err)
+	}
+	return resp
+}
+
 // readSetupToken reads the token the way an operator does: from the file
 // setup/status names.
 func readSetupToken(t *testing.T, s *api.Server) string {
 	t.Helper()
-	path := setupStatus(t, s).SetupTokenFile
-	if path == "" {
-		t.Fatal("setup status names no setup token file")
+	step := setupStatus(t, s).SetupCodeStep
+	if step == nil {
+		t.Fatal("setup status names no setup code step")
 	}
-	data, err := os.ReadFile(path)
+	data, err := os.ReadFile(step.File)
 	if err != nil {
 		t.Fatalf("read setup token: %v", err)
 	}
@@ -184,8 +200,8 @@ func TestSetupTokenNeverServed(t *testing.T) {
 		if _, ok := fields["setupToken"]; ok {
 			t.Fatalf("setup status has a setupToken field: %s", w.Body.String())
 		}
-		if fields["setupTokenFile"] != tokenFile {
-			t.Errorf("setupTokenFile = %v, want %s", fields["setupTokenFile"], tokenFile)
+		if got, want := setupStatus(t, s).SetupCodeStep, securedir.ReadStep(tokenFile); !reflect.DeepEqual(got, &want) {
+			t.Errorf("setupCodeStep = %+v, want %+v", got, want)
 		}
 	}
 
@@ -221,13 +237,24 @@ func TestRecoveredPasswordSurvivesRestart(t *testing.T) {
 	first := newFirstRunServer(t)
 	completeSetup(t, first)
 
-	if err := os.WriteFile(filepath.Join(dataDir, "recovery", "recover"), nil, 0o600); err != nil {
+	// The daemon names files under the resolved data directory (macOS's /var
+	// is a link to /private/var).
+	resolved, err := filepath.EvalSymlinks(dataDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	trigger := recoveryStatus(t, first).TriggerStep
+	if trigger == nil || *trigger != securedir.CreateStep(filepath.Join(resolved, "recovery", "recover")) {
+		t.Fatalf("triggerStep = %+v, want the create step for the recovery trigger", trigger)
+	}
+	if err = os.WriteFile(trigger.File, nil, 0o600); err != nil {
 		t.Fatalf("create recovery trigger: %v", err)
 	}
-	if w := serve(first, http.MethodGet, "/api/v1/recovery/status", ""); w.Code != http.StatusOK {
-		t.Fatalf("recovery status = %d: %s", w.Code, w.Body.String())
+	tokenStep := recoveryStatus(t, first).TokenStep
+	if tokenStep == nil || *tokenStep != securedir.ReadStep(filepath.Join(resolved, "recovery", "recovery-token")) {
+		t.Fatalf("tokenStep = %+v, want the read step for the recovery token", tokenStep)
 	}
-	token, err := os.ReadFile(filepath.Join(dataDir, "recovery", "recovery-token"))
+	token, err := os.ReadFile(tokenStep.File)
 	if err != nil {
 		t.Fatalf("read recovery token: %v", err)
 	}

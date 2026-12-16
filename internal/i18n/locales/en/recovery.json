@@ -3,13 +3,10 @@
   "subtitle": "Reset your password using filesystem access",
   "timeRemaining": "Time remaining",
   "securityNote": "Recovery tokens are single-use and expire after 15 minutes.",
-  "instructions": {
-    "title": "Recovery Instructions",
-    "tokenFile": "Token file"
-  },
   "token": {
     "label": "Recovery Token",
-    "placeholder": "Paste token from .recovery-token file"
+    "placeholder": "Paste the recovery token",
+    "hostStep": "Run this command on the Stem host to print the recovery token, then paste it below."
   },
   "password": {
     "label": "New Password",

@@ -250,7 +250,6 @@ func (s *Server) authRoutes() []route.Route {
 			CSRF:    true,
 			Limiter: limitAuth,
 		},
-		{Path: "/api/v1/recovery/instructions", Handler: s.handleRecoveryInstructions, Methods: get, Limiter: limitAPI},
 	}
 }
 

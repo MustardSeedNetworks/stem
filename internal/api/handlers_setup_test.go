@@ -303,7 +303,7 @@ func TestSetupStatusFollowsCredential(t *testing.T) {
 		if assertNeedsSetupBool(t, resp) {
 			t.Error("needsSetup = true for a daemon with a configured credential")
 		}
-		if _, leaked := resp["setupTokenFile"]; leaked {
+		if _, leaked := resp["setupCodeStep"]; leaked {
 			t.Error("a claimed daemon issued a setup token")
 		}
 	})
@@ -317,8 +317,8 @@ func TestSetupStatusFollowsCredential(t *testing.T) {
 		if _, leaked := resp["setupToken"]; leaked {
 			t.Error("setup status returned the setup token")
 		}
-		if path, _ := resp["setupTokenFile"].(string); path == "" {
-			t.Error("an unclaimed daemon named no setup token file")
+		if _, named := resp["setupCodeStep"]; !named {
+			t.Error("an unclaimed daemon named no setup code step")
 		}
 	})
 }

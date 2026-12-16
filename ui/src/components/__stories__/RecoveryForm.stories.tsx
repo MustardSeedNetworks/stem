@@ -16,6 +16,10 @@ export const Default: Story = {
     onRecoveryComplete: () => {},
     onBackToLogin: () => {},
     remainingTime: 600,
-    tokenFilePath: '/var/lib/stem/recovery/recovery-token',
+    tokenStep: {
+      file: '/var/lib/stem/recovery/recovery-token',
+      command: 'sudo -u stem cat /var/lib/stem/recovery/recovery-token',
+      shell: 'posix',
+    },
   },
 };

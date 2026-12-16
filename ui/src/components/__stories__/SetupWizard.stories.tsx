@@ -1,9 +1,17 @@
+import type { HostStep } from '@mustardseednetworks/auth-ui/hoststep';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import type { PerformLoginResult } from '../../stores/auth-store';
 import { SetupWizard } from '../setup/SetupWizard';
 
 const OK: PerformLoginResult = { ok: true };
+
+/** The step a packaged Linux daemon, running as the stem account, reports. */
+const SETUP_CODE_STEP: HostStep = {
+  file: '/var/lib/stem/setup/setup-code',
+  command: 'sudo -u stem cat /var/lib/stem/setup/setup-code',
+  shell: 'posix',
+};
 
 /**
  * SetupWizard guides users through initial system setup.
@@ -40,9 +48,9 @@ const meta: Meta<typeof SetupWizard> = {
       control: 'text',
       description: 'Pre-generated password suggestion',
     },
-    setupTokenFile: {
-      control: 'text',
-      description: 'Host file the daemon wrote the setup token to',
+    setupCodeStep: {
+      control: 'object',
+      description: 'How an administrator on the host reads the setup token',
     },
   },
 };
@@ -67,7 +75,7 @@ export const CustomPasswordMode: Story = {
       return OK;
     },
     username: 'admin',
-    setupTokenFile: '/var/lib/stem/setup/setup-code',
+    setupCodeStep: SETUP_CODE_STEP,
   },
 };
 
@@ -84,7 +92,7 @@ export const WithSuggestedPassword: Story = {
     },
     username: 'admin',
     suggestedPassword: 'Xk9mP#2vL@q7Tn4w',
-    setupTokenFile: '/var/lib/stem/setup/setup-code',
+    setupCodeStep: SETUP_CODE_STEP,
   },
 };
 
@@ -102,7 +110,7 @@ export const SubmittingSetup: Story = {
       });
     },
     username: 'admin',
-    setupTokenFile: '/var/lib/stem/setup/setup-code',
+    setupCodeStep: SETUP_CODE_STEP,
   },
   parameters: {
     docs: {
@@ -122,7 +130,7 @@ export const NetworkError: Story = {
     onComplete: noop,
     onLogin: (): Promise<never> => Promise.reject(new Error('Network error')),
     username: 'admin',
-    setupTokenFile: '/var/lib/stem/setup/setup-code',
+    setupCodeStep: SETUP_CODE_STEP,
   },
   parameters: {
     docs: {
@@ -145,7 +153,7 @@ export const SetupCompleteLoginFailed: Story = {
       error: { code: 'unauthenticated', message: 'Invalid credentials' },
     }),
     username: 'admin',
-    setupTokenFile: '/var/lib/stem/setup/setup-code',
+    setupCodeStep: SETUP_CODE_STEP,
   },
   parameters: {
     docs: {
@@ -166,7 +174,7 @@ export const MobileViewport: Story = {
     onLogin: async () => OK,
     username: 'admin',
     suggestedPassword: 'Xk9mP#2vL@q7Tn4w',
-    setupTokenFile: '/var/lib/stem/setup/setup-code',
+    setupCodeStep: SETUP_CODE_STEP,
   },
   parameters: {
     viewport: {
@@ -185,7 +193,7 @@ export const TabletViewport: Story = {
     onLogin: async () => OK,
     username: 'admin',
     suggestedPassword: 'Xk9mP#2vL@q7Tn4w',
-    setupTokenFile: '/var/lib/stem/setup/setup-code',
+    setupCodeStep: SETUP_CODE_STEP,
   },
   parameters: {
     viewport: {
@@ -241,7 +249,7 @@ export const InteractiveSetupFlow: Story = {
         }}
         username="admin"
         suggestedPassword="Xk9mP#2vL@q7Tn4w"
-        setupTokenFile="/var/lib/stem/setup/setup-code"
+        setupCodeStep={SETUP_CODE_STEP}
       />
     );
   },

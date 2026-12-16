@@ -12,6 +12,7 @@
  * `onRecoveryComplete`, because that is what lets the caller in.
  */
 
+import type { HostStep } from '@mustardseednetworks/auth-ui/hoststep';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -26,8 +27,7 @@ function jsonResponse(body: unknown, status = 200): Response {
   });
 }
 
-/** Instructions are fetched on mount; most tests do not care about them. */
-function noInstructions(): Response {
+function notFound(): Response {
   return new Response('nope', { status: 404 });
 }
 
@@ -35,12 +35,19 @@ let fetchMock: ReturnType<typeof vi.fn>;
 let onRecoveryComplete: ReturnType<typeof vi.fn>;
 let onBackToLogin: ReturnType<typeof vi.fn>;
 
-function renderForm(remainingTime = 0) {
+const TOKEN_STEP: HostStep = {
+  file: '/var/lib/stem/recovery/recovery-token',
+  command: 'sudo -u stem cat /var/lib/stem/recovery/recovery-token',
+  shell: 'posix',
+};
+
+function renderForm(remainingTime = 0, tokenStep?: HostStep) {
   return render(
     <RecoveryForm
       onRecoveryComplete={onRecoveryComplete}
       onBackToLogin={onBackToLogin}
       remainingTime={remainingTime}
+      tokenStep={tokenStep}
     />,
   );
 }
@@ -57,19 +64,10 @@ function submitCall(): { url: string; init: RequestInit } | undefined {
   return call ? { url: call[0] as string, init: call[1] as RequestInit } : undefined;
 }
 
-/**
- * Route the two endpoints separately, building a fresh Response per call.
- *
- * A single mockResolvedValue would hand the same Response object to both
- * fetches, and a Response body can only be read once — the instructions fetch
- * would consume it and the submit would then fail as a network error, which is
- * indistinguishable from the behaviour under test.
- */
+/** Answer the submit endpoint, building a fresh Response per call; anything else is a 404. */
 function mockEndpoints(complete?: () => Response): void {
   fetchMock.mockImplementation((url: string) =>
-    Promise.resolve(
-      url === '/api/v1/recovery/complete' && complete ? complete() : noInstructions(),
-    ),
+    Promise.resolve(url === '/api/v1/recovery/complete' && complete ? complete() : notFound()),
   );
 }
 
@@ -88,59 +86,22 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('recovery instructions', () => {
-  it('renders the steps the server reports', async () => {
-    fetchMock.mockImplementationOnce(() =>
-      Promise.resolve(
-        jsonResponse({
-          triggerFile: '/var/lib/stem/recovery/recover',
-          tokenFile: '/var/lib/stem/recovery/recovery-token',
-          expiryTime: '15m',
-          steps: [
-            'touch /var/lib/stem/recovery/recover',
-            'read /var/lib/stem/recovery/recovery-token',
-          ],
-        }),
-      ),
+describe('recovery token step', () => {
+  it('shows the command that prints the token on the host', () => {
+    renderForm(600, TOKEN_STEP);
+
+    expect(screen.getByTestId('recovery-token-step-command')).toHaveTextContent(TOKEN_STEP.command);
+    expect(screen.getByTestId('recovery-token-step-shell')).toHaveTextContent(
+      'Run this in a terminal on the Stem host:',
     );
-
-    renderForm();
-
-    expect(await screen.findByText('touch /var/lib/stem/recovery/recover')).toBeInTheDocument();
   });
 
-  it('survives a 200 whose body is not the expected shape', async () => {
-    // Regression: the body was cast rather than parsed, so a 200 without
-    // `steps` reached instructions.steps.map() and took the whole recovery
-    // form down -- the one way back into a locked-out account.
-    fetchMock.mockImplementationOnce(() => Promise.resolve(jsonResponse({ unexpected: true })));
-
+  it('renders the form without a step and fetches nothing on mount', () => {
     renderForm();
 
-    expect(await screen.findByLabelText('Recovery Token')).toBeInTheDocument();
-    expect(screen.queryByText('Recovery Instructions')).not.toBeInTheDocument();
-  });
-
-  it('still shows the steps when a field the panel never renders is missing', async () => {
-    // The handler also sends triggerFile, tokenFile and expiryTime. None of
-    // them is displayed here, so a change to one of them must not take the
-    // instructions away from a locked-out operator.
-    fetchMock.mockImplementationOnce(() =>
-      Promise.resolve(jsonResponse({ steps: ['touch /var/lib/stem/recovery/recover'] })),
-    );
-
-    renderForm();
-
-    expect(await screen.findByText('touch /var/lib/stem/recovery/recover')).toBeInTheDocument();
-  });
-
-  it('renders the form anyway when instructions cannot be fetched', async () => {
-    // Instructions are a convenience; losing them must not block recovery.
-    fetchMock.mockImplementationOnce(() => Promise.reject(new Error('offline')));
-
-    renderForm();
-
-    expect(await screen.findByLabelText('Recovery Token')).toBeInTheDocument();
+    expect(screen.getByLabelText('Recovery Token')).toBeInTheDocument();
+    expect(screen.queryByTestId('recovery-token-step')).not.toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
 
@@ -230,7 +191,7 @@ describe('a response that is not a success', () => {
     fetchMock.mockImplementation((url: string) =>
       url === '/api/v1/recovery/complete'
         ? Promise.reject(new TypeError('connection refused'))
-        : Promise.resolve(noInstructions()),
+        : Promise.resolve(notFound()),
     );
     renderForm();
 

@@ -222,9 +222,6 @@ operations:
   POST /api/v1/recovery/complete:
     summary: Reset the password with a recovery token
     tags: [Setup]
-  GET /api/v1/recovery/instructions:
-    summary: Password recovery instructions
-    tags: [Setup]
   GET /api/v1/reflector/config:
     summary: Read the reflector configuration
     tags: [Reflector]

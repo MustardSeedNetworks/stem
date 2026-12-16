@@ -93,11 +93,14 @@ func TestHandleRecoveryStatus(t *testing.T) {
 			t.Error("Expected 'active' to be a boolean")
 		}
 
-		// When not active, should not have instructions.
-		if !active {
-			if instructions, exists := resp["instructions"]; exists && instructions != "" {
-				t.Log("Instructions present when not active - may or may not be empty")
-			}
+		if active {
+			t.Fatal("recovery is active before any trigger file exists")
+		}
+		if _, isStep := resp["triggerStep"].(map[string]any); !isStep {
+			t.Errorf("triggerStep = %v, want the step that creates the trigger file", resp["triggerStep"])
+		}
+		if _, leaked := resp["tokenStep"]; leaked {
+			t.Error("tokenStep present while no token is outstanding")
 		}
 	})
 
@@ -200,94 +203,12 @@ func TestHandleRecoveryComplete(t *testing.T) {
 	})
 }
 
-// TestHandleRecoveryInstructions tests the GET /api/v1/recovery/instructions endpoint.
-func TestHandleRecoveryInstructions(t *testing.T) {
-	t.Run("success", func(t *testing.T) {
-		s := setupRecoveryTestServer(t)
-
-		req := httptest.NewRequest(http.MethodGet, "/api/v1/recovery/instructions", nil)
-		w := httptest.NewRecorder()
-
-		s.ServeHTTP(w, req)
-
-		if w.Code != http.StatusOK {
-			t.Errorf("Expected status 200, got %d: %s", w.Code, w.Body.String())
-		}
-
-		var resp map[string]any
-		err := json.Unmarshal(w.Body.Bytes(), &resp)
-		if err != nil {
-			t.Fatalf("Failed to decode response: %v", err)
-		}
-
-		// Should have expected fields.
-		expectedFields := []string{"triggerFile", "tokenFile", "expiryTime", "steps"}
-		for _, field := range expectedFields {
-			if _, ok := resp[field]; !ok {
-				t.Errorf("Expected field '%s' in response", field)
-			}
-		}
-	})
-
-	t.Run("method not allowed", func(t *testing.T) {
-		s := setupRecoveryTestServer(t)
-
-		req := httptest.NewRequest(http.MethodPost, "/api/v1/recovery/instructions", nil)
-		w := httptest.NewRecorder()
-
-		s.ServeHTTP(w, req)
-
-		if w.Code != http.StatusMethodNotAllowed {
-			t.Errorf("Expected status 405, got %d", w.Code)
-		}
-	})
-
-	t.Run("steps is array", func(t *testing.T) {
-		s := setupRecoveryTestServer(t)
-
-		req := httptest.NewRequest(http.MethodGet, "/api/v1/recovery/instructions", nil)
-		w := httptest.NewRecorder()
-
-		s.ServeHTTP(w, req)
-
-		var resp map[string]any
-		err := json.Unmarshal(w.Body.Bytes(), &resp)
-		if err != nil {
-			t.Fatalf("Failed to decode response: %v", err)
-		}
-
-		steps, ok := resp["steps"].([]any)
-		if !ok {
-			t.Error("Expected 'steps' to be an array")
-		}
-
-		if len(steps) == 0 {
-			t.Error("Expected at least one step in instructions")
-		}
-	})
-
-	t.Run("content type", func(t *testing.T) {
-		s := setupRecoveryTestServer(t)
-
-		req := httptest.NewRequest(http.MethodGet, "/api/v1/recovery/instructions", nil)
-		w := httptest.NewRecorder()
-
-		s.ServeHTTP(w, req)
-
-		contentType := w.Header().Get("Content-Type")
-		if !strings.HasPrefix(contentType, "application/json") {
-			t.Errorf("Expected Content-Type 'application/json', got '%s'", contentType)
-		}
-	})
-}
-
 // TestRecoveryEndpointsNoAuth tests that recovery endpoints don't require auth.
 func TestRecoveryEndpointsNoAuth(t *testing.T) {
 	s := setupRecoveryTestServer(t)
 
 	endpoints := []string{
 		"/api/v1/recovery/status",
-		"/api/v1/recovery/instructions",
 	}
 
 	for _, endpoint := range endpoints {
@@ -315,7 +236,6 @@ func TestRecoveryRoutesRegistered(t *testing.T) {
 	}{
 		{"/api/v1/recovery/status", http.MethodGet},
 		{"/api/v1/recovery/complete", http.MethodPost},
-		{"/api/v1/recovery/instructions", http.MethodGet},
 	}
 
 	for _, route := range routes {
@@ -345,23 +265,6 @@ func BenchmarkHandleRecoveryStatus(b *testing.B) {
 
 	for b.Loop() {
 		req := httptest.NewRequest(http.MethodGet, "/api/v1/recovery/status", nil)
-		w := httptest.NewRecorder()
-		s.ServeHTTP(w, req)
-	}
-}
-
-// BenchmarkHandleRecoveryInstructions benchmarks the recovery instructions endpoint.
-func BenchmarkHandleRecoveryInstructions(b *testing.B) {
-	api.SeedAdminForTest(b, "benchuser", "benchpass123")
-
-	s, err := api.NewServer(api.ListenAddr{Port: 8444}, api.InterfacesForTest(b))
-	if err != nil {
-		b.Fatalf("NewServer() error: %v", err)
-	}
-	b.Cleanup(func() { _ = s.Shutdown() })
-
-	for b.Loop() {
-		req := httptest.NewRequest(http.MethodGet, "/api/v1/recovery/instructions", nil)
 		w := httptest.NewRecorder()
 		s.ServeHTTP(w, req)
 	}
