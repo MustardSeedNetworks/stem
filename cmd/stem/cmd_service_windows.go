@@ -90,17 +90,23 @@ func notInstalledHint(err error) error {
 }
 
 // installService registers the service, or repoints an existing registration
-// at this binary, so a reinstall from a newer archive needs no uninstall.
+// at this binary, so a reinstall from a newer archive needs no uninstall. The
+// data directory comes after registration, so an install winservice refuses
+// leaves nothing behind; a registration this call created is removed again if
+// the data directory cannot be made safe.
 func installService(service winservice.Service, out io.Writer) error {
-	if err := ensureDataDir(daemonconn.ServiceDataDir()); err != nil {
-		return err
-	}
 	created, err := service.Install()
 	if errors.Is(err, winservice.ErrOutsideInstallDir) {
 		return fmt.Errorf("%w: it runs as SYSTEM; run install.ps1 from the release zip", err)
 	}
 	if err != nil {
 		return err
+	}
+	if dirErr := ensureDataDir(daemonconn.ServiceDataDir()); dirErr != nil {
+		if created {
+			return errors.Join(dirErr, service.Uninstall())
+		}
+		return dirErr
 	}
 	verb := "updated"
 	if created {
