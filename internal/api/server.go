@@ -424,15 +424,15 @@ func newLockedServer(
 	return s, nil
 }
 
-// corsAllowPrivateEnabled reports whether the operator opted into reflecting
-// RFC1918 private-network origins via STEM_CORS_ALLOW_PRIVATE. Off by default:
-// pairing Allow-Credentials with an arbitrary reflected LAN origin is a
-// cross-origin CSRF-bypass vector, so cross-origin LAN access is opt-in.
+// corsAllowPrivateEnabled reports whether the operator opted into admitting
+// loopback and private-network origins via STEM_CORS_ALLOW_PRIVATE. Off by
+// default: pairing Allow-Credentials with an arbitrary LAN or local page is a
+// cross-origin CSRF-bypass vector, so cross-origin access is opt-in.
 func corsAllowPrivateEnabled() bool {
 	switch strings.ToLower(strings.TrimSpace(os.Getenv("STEM_CORS_ALLOW_PRIVATE"))) {
 	case "1", "true", "yes", "on":
-		logging.Warn("CORS: STEM_CORS_ALLOW_PRIVATE enabled — reflecting RFC1918 " +
-			"private-network origins with credentials; any LAN origin may make " +
+		logging.Warn("CORS: STEM_CORS_ALLOW_PRIVATE enabled — admitting loopback and " +
+			"private-network origins with credentials; any local or LAN page may make " +
 			"credentialed cross-origin requests")
 		return true
 	default:
