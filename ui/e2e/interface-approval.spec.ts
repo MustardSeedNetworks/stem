@@ -41,7 +41,7 @@ test.describe('interface approval', () => {
     await page.goto('/tests/benchmark');
     const select = page.getByTestId('interface-select');
     await expect(select).toBeVisible({ timeout: 10000 });
-    expect(target, 'daemon reported no interfaces').not.toBe('');
+    await expect.poll(() => target, { message: 'daemon reported no interfaces' }).not.toBe('');
     const option = select.locator(`option[value="${target}"]`);
     await expect(option).toContainText('needs administrator approval');
 
@@ -62,6 +62,18 @@ test.describe('interface approval', () => {
     await expect(option).not.toContainText('needs administrator approval');
   });
 });
+
+interface Iface {
+  name: string;
+  approved: boolean;
+  usable?: boolean;
+}
+
+/** The names the reflector's picker offers: usable ones, or all when none is. */
+function pickable(list: Iface[]): string[] {
+  const usable = list.filter((iface) => iface.usable === true);
+  return (usable.length > 0 ? usable : list).map((iface) => iface.name);
+}
 
 /**
  * The reflector flow the owner hit on site 2 (0.47.0): nothing approved yet.
@@ -86,8 +98,8 @@ test.describe('interface approval for the reflector', () => {
     );
     await page.route('**/api/v1/interfaces', async (route) => {
       const response = await route.fetch();
-      const list = (await response.json()) as { name: string; approved: boolean }[];
-      names = list.map((iface) => iface.name);
+      const list = (await response.json()) as Iface[];
+      names = pickable(list);
       await route.fulfill({
         response,
         json: list.map((iface) => ({ ...iface, approved: approved.has(iface.name) })),
@@ -111,10 +123,7 @@ test.describe('interface approval for the reflector', () => {
       .poll(() => names.length, { message: 'daemon reported no interfaces' })
       .toBeGreaterThan(0);
     await expect(select).toHaveValue('');
-    await expect(page.getByTestId('reflector-start-button')).toHaveAttribute(
-      'aria-disabled',
-      'true',
-    );
+    await expect(page.getByTestId('reflector-start-button')).toBeDisabled();
 
     const target = names[0] ?? '';
     await select.selectOption(target);
@@ -133,11 +142,11 @@ test.describe('interface approval for the reflector', () => {
     // re-read), so the daemon's refusal is what the operator meets.
     await page.route('**/api/v1/interfaces', async (route) => {
       const response = await route.fetch();
-      const list = (await response.json()) as { name: string; approved: boolean }[];
-      names = list.map((iface) => iface.name);
+      const list = (await response.json()) as Iface[];
+      names = pickable(list);
       await route.fulfill({
         response,
-        json: list.map((iface, i) => ({ ...iface, approved: i === 0 })),
+        json: list.map((iface) => ({ ...iface, approved: iface.name === names[0] })),
       });
     });
     let starts = 0;
@@ -166,6 +175,8 @@ test.describe('interface approval for the reflector', () => {
     await expect(refusal).toBeVisible();
     await expect(refusal.getByTestId('action-error-hint')).not.toContainText('sudo');
 
+    // Approving starts nothing: the operator presses Start again.
+    const startsBeforeApproval = starts;
     await refusal.getByTestId('start-error-approve').click();
     await page.getByTestId('approve-interface-password').fill(TEST_CREDENTIALS.password);
     await page.getByTestId('approve-interface-confirm').click();
@@ -173,7 +184,7 @@ test.describe('interface approval for the reflector', () => {
 
     await expect(refusal).toBeHidden();
     expect(approved.has(target)).toBe(true);
-    expect(starts).toBe(1);
+    expect(starts).toBe(startsBeforeApproval);
   });
 
   test('Settings lists the interfaces and approves one', async ({ page }) => {
