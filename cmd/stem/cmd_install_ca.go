@@ -53,7 +53,9 @@ func parseInstallCAFlags(args []string) (installCAFlags, error) {
 
 Install stem's self-signed root certificate into the operating system's
 trust store so browsers stop showing the "not secure" warning when
-visiting the stem UI over HTTPS.
+visiting the stem UI over HTTPS. To trust it in the browser you are using,
+open Settings > Daemon > Trust this certificate instead; that needs no command.
+install-ca is for this host's own store, which curl and other local clients read.
 
 The certificate is the one the daemon serves, found the way the daemon finds
 it: STEM_TLS_CERTS_DIR, else the installed service's certs directory

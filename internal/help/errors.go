@@ -104,13 +104,14 @@ func getPermissionErrors() map[string]ErrorHelp {
 			Code:    "ERR_PERMISSION_DENIED",
 			Message: "Permission denied - root privileges required",
 			Cause:   "Network testing requires elevated privileges for raw socket access",
-			Solution: `Run with sudo:
-  sudo stem reflect -i eth0
+			Solution: `The packaged service already has raw-socket access: start the reflector
+from the Reflector page, or run a test from its page.
 
-Or configure capabilities (advanced):
+A source build run by hand needs root or file capabilities:
+  sudo stem reflect -i eth0
   sudo setcap cap_net_raw,cap_net_admin+ep /usr/local/bin/stem`,
 			Examples: []Example{
-				{Desc: "Run with sudo", Command: "sudo stem reflect -i eth0", Output: ""},
+				{Desc: "Run a source build as root", Command: "sudo stem reflect -i eth0", Output: ""},
 			},
 			RelatedCmd: "",
 		},
