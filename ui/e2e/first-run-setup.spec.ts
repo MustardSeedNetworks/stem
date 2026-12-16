@@ -8,8 +8,8 @@ import { rail } from './helpers/rail';
 
 /**
  * First-run setup on a fresh, unclaimed daemon: the operator copies the
- * one-time setup code from the host, sets the administrator password in the
- * wizard, is signed in, and can sign in again with that password.
+ * one-time setup code from the host, chooses the administrator name and
+ * password in the wizard, is signed in, and can sign in again with that password.
  *
  * It needs a daemon of its own, started unclaimed beside the suite's
  * (scripts/run-e2e.sh and the E2E job in ci.yml): E2E_FIRSTRUN_URL is where it
@@ -18,6 +18,7 @@ import { rail } from './helpers/rail';
 const firstRunURL = process.env.E2E_FIRSTRUN_URL ?? '';
 const firstRunDataDir = process.env.E2E_FIRSTRUN_DATA_DIR ?? '';
 const FIRST_RUN_PASSWORD = 'quartz-meadow-falcon-lantern-58';
+const FIRST_RUN_USERNAME = 'netops';
 
 test.use({ baseURL: firstRunURL, storageState: { cookies: [], origins: [] } });
 
@@ -38,6 +39,8 @@ test.describe('First-run setup', () => {
     if (needsSetup) {
       const code = readFileSync(join(firstRunDataDir, 'setup', 'setup-code'), 'utf8').trim();
       await page.goto('/');
+      await expect(page.getByTestId('setup-username')).toHaveValue('admin');
+      await page.getByTestId('setup-username').fill(FIRST_RUN_USERNAME);
       await page.getByTestId('setup-password').fill(FIRST_RUN_PASSWORD);
       await page.getByTestId('setup-confirm-password').fill(FIRST_RUN_PASSWORD);
       // A mistyped code is refused with a message the operator can act on.
@@ -53,7 +56,7 @@ test.describe('First-run setup', () => {
     }
 
     await expect(page.getByTestId('login-title')).toBeVisible();
-    await page.getByTestId('login-username').fill('admin');
+    await page.getByTestId('login-username').fill(FIRST_RUN_USERNAME);
     await page.getByTestId('login-password').fill(FIRST_RUN_PASSWORD);
     await page.getByTestId('login-submit').click();
     await expect(rail(page, 'rail-sign-out')).toBeVisible();
@@ -61,7 +64,11 @@ test.describe('First-run setup', () => {
 
   test('refuses a wrong setup code without claiming the daemon', async ({ page }) => {
     const response = await page.request.post('/api/v1/setup/complete', {
-      data: { setupToken: 'not-the-code', password: FIRST_RUN_PASSWORD },
+      data: {
+        username: FIRST_RUN_USERNAME,
+        setupToken: 'not-the-code',
+        password: FIRST_RUN_PASSWORD,
+      },
     });
     // 403 permission_denied while unclaimed (wrong code), 409 conflict once
     // claimed (already set up): a guessed code never claims it either way, and

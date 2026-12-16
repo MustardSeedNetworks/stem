@@ -1,11 +1,11 @@
 {
   "welcome": {
     "title": "Welcome to Stem",
-    "subtitle": "Set up your admin password to get started"
+    "subtitle": "Create your admin account to get started"
   },
   "username": {
-    "label": "Username:",
-    "description": "This is your admin username for Stem."
+    "label": "Admin username",
+    "description": "1 to 64 characters without spaces. You sign in with this name."
   },
   "setupToken": {
     "label": "Setup token",

@@ -74,8 +74,8 @@ func OpenStore(paths Paths, trust securedir.Options) (*credstore.Store, error) {
 // `stem setup`. The running daemon claims through [Manager.Claim] instead, so
 // its working copy follows.
 func Claim(ctx context.Context, store *credstore.Store, username, plaintext string) error {
-	if username == "" {
-		return errors.New("a username is required")
+	if err := credstore.ValidateUsername(username); err != nil {
+		return err
 	}
 	if _, err := CheckNewPassword(ctx, plaintext, username); err != nil {
 		return err

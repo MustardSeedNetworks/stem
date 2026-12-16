@@ -97,7 +97,9 @@ func readSetupToken(t *testing.T, s *api.Server) string {
 
 func completeSetup(t *testing.T, s *api.Server) {
 	t.Helper()
-	body, err := json.Marshal(api.SetupCompleteRequest{Password: firstRunPassword, SetupToken: readSetupToken(t, s)})
+	body, err := json.Marshal(api.SetupCompleteRequest{
+		Username: auth.FirstRunUsername, Password: firstRunPassword, SetupToken: readSetupToken(t, s),
+	})
 	if err != nil {
 		t.Fatalf("encode setup request: %v", err)
 	}
@@ -156,7 +158,9 @@ func TestFirstRunSetupSurvivesRestart(t *testing.T) {
 	if wrong != http.StatusUnauthorized {
 		t.Fatalf("wrong password after restart = %d, want 401", wrong)
 	}
-	body, err := json.Marshal(api.SetupCompleteRequest{Password: "a-second-claim-" + firstRunPassword})
+	body, err := json.Marshal(
+		api.SetupCompleteRequest{Username: auth.FirstRunUsername, Password: "a-second-claim-" + firstRunPassword},
+	)
 	if err != nil {
 		t.Fatalf("encode setup request: %v", err)
 	}
@@ -206,7 +210,9 @@ func TestSetupTokenNeverServed(t *testing.T) {
 	}
 
 	for _, guess := range []string{"", "not-the-token"} {
-		guessBody, encodeErr := json.Marshal(api.SetupCompleteRequest{Password: firstRunPassword, SetupToken: guess})
+		guessBody, encodeErr := json.Marshal(api.SetupCompleteRequest{
+			Username: auth.FirstRunUsername, Password: firstRunPassword, SetupToken: guess,
+		})
 		if encodeErr != nil {
 			t.Fatal(encodeErr)
 		}
@@ -219,7 +225,9 @@ func TestSetupTokenNeverServed(t *testing.T) {
 	}
 
 	// A password the policy rejects does not burn the token.
-	body, err := json.Marshal(api.SetupCompleteRequest{Password: "short", SetupToken: token})
+	body, err := json.Marshal(
+		api.SetupCompleteRequest{Username: auth.FirstRunUsername, Password: "short", SetupToken: token},
+	)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -335,5 +343,51 @@ func TestEnvironmentCredentialsAreNotRead(t *testing.T) {
 	}
 	if code := loginStatus(s, "envuser", "envpass-"+firstRunPassword); code != http.StatusUnauthorized {
 		t.Fatalf("environment credential login = %d, want 401", code)
+	}
+}
+
+// The operator names the administrator at setup. The chosen name signs in,
+// the default does not, and the name survives a restart. A refused name is a
+// 400 that leaves the setup code valid; it is checked after the code, so a
+// caller without the code learns nothing about it.
+func TestFirstRunSetupChoosesUsername(t *testing.T) {
+	unconfiguredEnv(t)
+	first := newFirstRunServer(t)
+	token := readSetupToken(t, first)
+
+	for _, bad := range []string{"", "net ops"} {
+		body, err := json.Marshal(
+			api.SetupCompleteRequest{Username: bad, Password: firstRunPassword, SetupToken: token},
+		)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if w := serve(first, http.MethodPost, "/api/v1/setup/complete", string(body)); w.Code != http.StatusBadRequest {
+			t.Fatalf("setup as %q = %d, want 400: %s", bad, w.Code, w.Body.String())
+		}
+	}
+
+	body, err := json.Marshal(
+		api.SetupCompleteRequest{Username: "netops", Password: firstRunPassword, SetupToken: token},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w := serve(first, http.MethodPost, "/api/v1/setup/complete", string(body)); w.Code != http.StatusOK {
+		t.Fatalf("setup as netops with the same code = %d: %s", w.Code, w.Body.String())
+	}
+	if code := loginStatus(first, "netops", firstRunPassword); code != http.StatusOK {
+		t.Fatalf("login as the chosen name = %d, want 200", code)
+	}
+	_ = first.Shutdown()
+
+	// A restarted daemon has fresh rate limits, so the default name's refusal
+	// is a 401 and not the limiter's 429.
+	restarted := newFirstRunServer(t)
+	if got := setupStatus(t, restarted).Username; got != "netops" {
+		t.Errorf("after restart: username = %q, want netops", got)
+	}
+	if code := loginStatus(restarted, auth.FirstRunUsername, firstRunPassword); code != http.StatusUnauthorized {
+		t.Fatalf("login as the default name = %d, want 401", code)
 	}
 }

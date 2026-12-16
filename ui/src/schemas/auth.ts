@@ -82,6 +82,14 @@ export const RecoveryEnterSchema = v.object({
 export const SetupWizardSchema = v.pipe(
   v.object({
     setupToken: v.pipe(v.string(), v.trim(), v.minLength(1, 'Setup token is required')),
+    // foundation credstore.ValidateUsername: 1 to 64 characters, no
+    // whitespace or control characters.
+    username: v.pipe(
+      v.string('Username is required'),
+      v.minLength(1, 'Username is required'),
+      v.check((name) => [...name].length <= 64, 'Username must be at most 64 characters'),
+      v.regex(/^[^\s\p{Cc}]+$/u, 'Username cannot contain spaces'),
+    ),
     password: v.pipe(
       v.string('Password is required'),
       v.minLength(12, 'Password must be at least 12 characters'),

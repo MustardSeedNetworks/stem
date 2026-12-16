@@ -40,7 +40,7 @@ describe('SetupWizard — real locale copy', () => {
     await waitFor(() => {
       expect(screen.getByText('Welcome to Stem')).toBeInTheDocument();
     });
-    expect(screen.getByText('Set up your admin password to get started')).toBeInTheDocument();
+    expect(screen.getByText('Create your admin account to get started')).toBeInTheDocument();
   });
 
   it('renders Spanish under es, with no English left behind', async () => {
@@ -50,10 +50,8 @@ describe('SetupWizard — real locale copy', () => {
     await waitFor(() => {
       expect(screen.getByText('Bienvenido a Stem')).toBeInTheDocument();
     });
-    expect(
-      screen.getByText('Configure su contraseña de administrador para comenzar'),
-    ).toBeInTheDocument();
-    expect(screen.queryByText('Set up your admin password to get started')).toBeNull();
+    expect(screen.getByText('Cree su cuenta de administrador para comenzar')).toBeInTheDocument();
+    expect(screen.queryByText('Create your admin account to get started')).toBeNull();
   });
 
   it('keeps the product name verbatim in both locales, per the glossary', async () => {
