@@ -29,7 +29,7 @@ import (
 
 	"github.com/MustardSeedNetworks/foundation/pkg/instance"
 
-	"github.com/MustardSeedNetworks/stem/internal/update"
+	"github.com/MustardSeedNetworks/foundation/pkg/update"
 )
 
 var (

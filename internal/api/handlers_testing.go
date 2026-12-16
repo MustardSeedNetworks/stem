@@ -149,7 +149,7 @@ func (s *Server) startReflectorRequest(
 // only other holder is `stem update`, so a refusal means an update is
 // installing and the run would measure a binary that is being replaced.
 func (s *Server) acquireRunLock(w http.ResponseWriter, r *http.Request) (func(), bool) {
-	release, err := s.runGuard.Acquire()
+	release, err := s.holdRunLock()
 	if err != nil {
 		writeError(w, r, mapStartError(err))
 		return nil, false

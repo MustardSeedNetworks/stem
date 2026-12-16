@@ -21,8 +21,9 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/update"
+
 	"github.com/MustardSeedNetworks/stem/internal/logging"
-	"github.com/MustardSeedNetworks/stem/internal/update"
 )
 
 const (
@@ -122,7 +123,7 @@ func (s *Server) autostartReflector(ctx context.Context) {
 		return
 	}
 
-	release, err := s.runGuard.Acquire()
+	release, err := s.holdRunLock()
 	switch {
 	case errors.Is(err, update.ErrRunLockHeld):
 		logging.Info("reflector autostart waits for the update being installed",
@@ -149,7 +150,7 @@ func (s *Server) autostartAfterUpdate(ctx context.Context, cfg ReflectorConfig) 
 			return
 		case <-ticker.C:
 		}
-		release, err := s.runGuard.Acquire()
+		release, err := s.holdRunLock()
 		if errors.Is(err, update.ErrRunLockHeld) {
 			continue
 		}

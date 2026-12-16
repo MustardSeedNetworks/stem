@@ -7,4 +7,4 @@ Description: Install new Stem releases automatically?
  is running, and a failed update rolls back.
  .
  Leave this off on a network without internet access. You can change it
- later in Settings or with "stem update --automatic on|off".
+ later in Settings > Updates.

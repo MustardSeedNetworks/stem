@@ -112,7 +112,7 @@ unprivileged.
 The scheduled layer, amended 2026-10-17 as built:
 
 - The opt-in is `<state dir>/update.json`, `{"automatic": false}` when the
-  file is missing. It is given the data directory's owner, so the Settings
+  file is missing (two opt-ins since the 2026-12-16 amendment below). It is given the data directory's owner, so the Settings
   toggle writes it without root, and `stem update --automatic on|off
   [--source …]` writes it from the CLI. The timer reads it inside the data
   directory only (a symlink out of it is refused), as strict JSON of at most
@@ -209,8 +209,36 @@ Verification, source resolution and the trust root go in a new
 core lives once in foundation, and each product supplies its policy. Stem's
 policy is its repository and workflow identity, its asset names and its install
 table. seed (S-U1) and niac (U1) have the same row for v1.1 and should not
-re-implement bundle verification. Stem's `internal/update` holds the install,
-rollback and lock logic, and `cmd/stem` holds the verb.
+re-implement bundle verification. The install, rollback, lock, opt-in and
+check mechanism moved to `foundation/pkg/update` (F-28, amended 2026-12-16,
+STM-24), shared with seed and niac. Stem keeps its policy: `internal/updatepolicy`
+names its packages, service and paths, `internal/api` decides what holds the
+run lock (every test and reflector run), and `cmd/stem` holds the verb and its
+health check.
+
+### Amendment 2026-12-16: a check opt-in, a notice and Install (STM-24)
+
+Owner decision §34 (2026-12-14) splits the one opt-in into two, as seed and
+niac ship it. `update.json` is `{"check": false, "automatic": false}` when
+missing; automatic needs check, and a file with automatic but not check is
+refused (no migration: pre-1.0, an old opt-in is turned on again from
+Settings). While check is off nothing makes an update request.
+
+- With check on, the daemon asks the source for its newest tag every 6 hours
+  (foundation `update.Checker`) and `GET /api/v1/update` reports it with the
+  release notes link and the last attempt's outcome (`update-status.json`,
+  written by the verb).
+- **Install** (`POST /api/v1/update/install`, CSRF, password step-up per
+  ADR-0013) writes `update-request.json`. It names no version: the verb
+  resolves and verifies the newest release itself, so the service account can
+  ask for an install but never choose what is installed.
+- `stem-update.path` (Linux) and `WatchPaths` on `com.stem.update` (macOS)
+  run `stem update --scheduled` when that file is written. Windows has no
+  path trigger: a request waits for the daily task.
+- `--scheduled` decides from the data directory alone before any network
+  call. A request while a run holds the run lock stays in place and records
+  `run_active`; the daemon rewrites the request when its last run ends, so
+  the trigger fires again then.
 
 ## Alternatives considered
 

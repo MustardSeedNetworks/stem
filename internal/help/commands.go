@@ -636,11 +636,16 @@ seconds.
 The install method follows how stem was installed (.deb, .rpm, the macOS
 package or the Windows zip). A binary run from a build tree is refused.
 
-Automatic updates are off until an operator turns them on with --automatic
-on or under Settings in the web UI. A timer runs "stem update --scheduled" daily; while automatic updates are
-off it stops before any network call, and a timer that finds a run active
-waits for the next day.`,
-		Usage: "stem update [--source SOURCE] | --automatic on|off [--source SOURCE] | --scheduled",
+Both opt-ins are off on a new install, and while both are off stem makes no
+update request at all. Settings > Updates in the web UI turns them on, and so
+do --check on (the service looks for a newer release every 6 hours and
+Settings shows it with an Install button) and --automatic on (the daily timer
+installs it unattended; it needs --check on).
+
+An update never stops a test or reflector run: an Install request waits and
+runs as soon as the last run ends, and an automatic install waits for the
+next day.`,
+		Usage: "stem update [--source SOURCE] | --check on|off [--automatic on|off] [--source SOURCE] | --scheduled",
 		Flags: []FlagHelp{
 			{
 				Short:      "",
@@ -653,12 +658,21 @@ waits for the next day.`,
 			},
 			{
 				Short:      "",
+				Long:       "--check",
+				Type:       TypeString,
+				Default:    "",
+				Required:   false,
+				TechDesc:   `Save the update-check opt-in, "on" or "off", with --source as where releases come from; off also turns automatic installs off; nothing is installed now`,
+				LaymanDesc: "Let stem look for new releases and show them in Settings",
+			},
+			{
+				Short:      "",
 				Long:       "--automatic",
 				Type:       TypeString,
 				Default:    "",
 				Required:   false,
-				TechDesc:   `Save the daily automatic update opt-in, "on" or "off", with --source as where it updates from; nothing is installed now`,
-				LaymanDesc: "Turn daily automatic updates on or off",
+				TechDesc:   `Save the automatic install opt-in, "on" or "off"; on needs --check on; nothing is installed now`,
+				LaymanDesc: "Turn daily automatic installs on or off",
 			},
 			{
 				Short:      "",
@@ -666,8 +680,8 @@ waits for the next day.`,
 				Type:       TypeBoolean,
 				Default:    ValueFalse,
 				Required:   false,
-				TechDesc:   "Run as the update timer does: exit before any network call unless automatic updates are on, then update from the saved source; a held run lock is skipped, not an error",
-				LaymanDesc: "What the daily timer runs; you do not need it by hand",
+				TechDesc:   "Run as the update triggers do: exit before any network call unless an install was requested or automatic installs are on, then update from the saved source; a held run lock keeps the request for later",
+				LaymanDesc: "What the update timer and the Install button run; you do not need it by hand",
 			},
 		},
 		Examples: []Example{
@@ -682,9 +696,9 @@ waits for the next day.`,
 				Output:  "Already up to date: no newer release is available: the source's latest is v0.28.0 and this is 0.28.0",
 			},
 			{
-				Desc:    "Turn on daily automatic updates from the published releases",
-				Command: "sudo stem update --automatic on",
-				Output:  "Automatic updates are on, daily from github.",
+				Desc:    "Look for new releases and install them daily (Settings > Updates does the same)",
+				Command: "sudo stem update --check on --automatic on",
+				Output:  "Update checking and automatic installs are on, from github.",
 			},
 		},
 	}

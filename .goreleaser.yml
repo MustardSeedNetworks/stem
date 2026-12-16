@@ -134,6 +134,8 @@ archives:
         dst: systemd/stem-update.service
       - src: deploy/systemd/stem-update.timer
         dst: systemd/stem-update.timer
+      - src: deploy/systemd/stem-update.path
+        dst: systemd/stem-update.path
 
   - id: darwin-archive
     ids: [stem-darwin]
@@ -227,6 +229,10 @@ nfpms:
           mode: 0o644
       - src: ./deploy/systemd/stem-update.timer
         dst: /usr/lib/systemd/system/stem-update.timer
+        file_info:
+          mode: 0o644
+      - src: ./deploy/systemd/stem-update.path
+        dst: /usr/lib/systemd/system/stem-update.path
         file_info:
           mode: 0o644
       - src: ./deploy/systemd/stem-interface-approve.socket
