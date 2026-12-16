@@ -31,7 +31,7 @@ import { Input } from '../shared/Input';
 import { Select } from '../shared/Select';
 import { StatusPill } from '../shared/StatusPill';
 import { RefreshAction } from '../ui/PageActions';
-import { ActionErrorNotice } from './ActionErrorNotice';
+import { StartErrorNotice } from './StartErrorNotice';
 import { StopOutcomeMessage } from './StopOutcomeMessage';
 import { TestProgressBar } from './TestProgressBar';
 
@@ -174,7 +174,14 @@ export function TestRunControls({ groups }: TestRunControlsProps): ReactElement 
 
         {testStartError ? (
           <div className="w-full basis-full" data-testid="test-start-error">
-            <ActionErrorNotice error={testStartError} />
+            <StartErrorNotice
+              error={testStartError}
+              interfaceName={selectedInterface}
+              onApproved={(name) => {
+                setSelectedInterface(name);
+                onRefresh();
+              }}
+            />
           </div>
         ) : null}
 

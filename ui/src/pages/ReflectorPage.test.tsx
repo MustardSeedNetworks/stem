@@ -14,6 +14,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AppContextValue } from '../contexts/AppContext';
 import type { RoleContextValue, StemRole } from '../contexts/RoleContext';
 import type { Capabilities } from '../hooks/useCapabilities';
+import type { ApiError } from '../lib/apiError';
+import { approveInterface } from '../lib/interfaceApproval';
 import type { StopOutcome } from '../stores/test-store';
 import type { InterfaceInfo, Stats } from '../types/api';
 import { ReflectorPage } from './ReflectorPage';
@@ -36,6 +38,10 @@ vi.mock('../contexts/RoleContext', async (importOriginal) => ({
 
 vi.mock('../hooks/useCapabilities', () => ({
   useCapabilities: () => capabilities.current,
+}));
+
+vi.mock('../lib/interfaceApproval', () => ({
+  approveInterface: vi.fn(),
 }));
 
 const eth0: InterfaceInfo = {
@@ -69,7 +75,7 @@ interface Options {
   reflectorSupported?: boolean;
   reason?: string;
   selectedInterface?: string;
-  reflectorStartError?: string | null;
+  reflectorStartError?: ApiError | null;
   isStartingReflector?: boolean;
   reflectorStopOutcome?: StopOutcome;
 }
@@ -78,6 +84,8 @@ function renderPage(options: Options = {}) {
   const setRole = vi.fn();
   const onStartReflector = vi.fn();
   const onStopReflector = vi.fn();
+  const setSelectedInterface = vi.fn();
+  const onRefresh = vi.fn();
 
   capabilities.current = {
     reflector:
@@ -98,7 +106,8 @@ function renderPage(options: Options = {}) {
   appContext.current = {
     interfaces: [eth0],
     selectedInterface: options.selectedInterface ?? 'eth0',
-    setSelectedInterface: vi.fn(),
+    setSelectedInterface,
+    onRefresh,
     stats: makeStats(options.stats),
     reflectorProfile: 'netally',
     setReflectorProfile: vi.fn(),
@@ -110,7 +119,7 @@ function renderPage(options: Options = {}) {
   } as unknown as AppContextValue;
 
   render(<ReflectorPage />);
-  return { setRole, onStartReflector, onStopReflector };
+  return { setRole, onStartReflector, onStopReflector, setSelectedInterface, onRefresh };
 }
 
 describe('ReflectorPage — platform support', () => {
@@ -236,9 +245,9 @@ describe('ReflectorPage — run state', () => {
   it('announces a failed start to assistive technology', () => {
     renderPage({
       reflectorStartError: {
-        code: 'interface_not_approved',
+        code: 'permission_denied',
         message: 'permission denied opening eth0',
-        hint: 'Run `sudo stem attachment-policy add eth0`.',
+        hint: 'Grant Stem raw socket access.',
         requestId: 'req-refl-1',
       },
     });
@@ -246,8 +255,36 @@ describe('ReflectorPage — run state', () => {
     const alert = screen.getByTestId('action-error');
     expect(alert).toHaveAttribute('role', 'alert');
     expect(alert).toHaveTextContent('permission denied opening eth0');
-    expect(screen.getByTestId('action-error-hint')).toHaveTextContent('attachment-policy');
+    expect(screen.getByTestId('action-error-hint')).toHaveTextContent('raw socket');
     expect(screen.getByTestId('action-error-request-id')).toHaveTextContent('req-refl-1');
+    expect(screen.queryByTestId('start-error-approve')).toBeNull();
+  });
+
+  it('offers approval in place when the interface is not approved, not a host command', async () => {
+    vi.mocked(approveInterface).mockResolvedValue();
+    const { setSelectedInterface, onRefresh, onStartReflector } = renderPage({
+      reflectorStartError: {
+        code: 'interface_not_approved',
+        message:
+          'Interface eth0 needs administrator approval before Stem sends test traffic on it.',
+        hint: 'Run `sudo stem interface approve eth0` on this host.',
+        requestId: 'req-refl-2',
+      },
+    });
+
+    const hint = screen.getByTestId('action-error-hint');
+    expect(hint).not.toHaveTextContent('sudo');
+    expect(hint).toHaveTextContent('password');
+
+    await userEvent.click(screen.getByTestId('start-error-approve'));
+    expect(screen.getByTestId('approve-interface-dialog')).toBeInTheDocument();
+    await userEvent.type(screen.getByTestId('approve-interface-password'), 'hunter2-admin');
+    await userEvent.click(screen.getByTestId('approve-interface-confirm'));
+
+    expect(approveInterface).toHaveBeenCalledWith('eth0', 'hunter2-admin');
+    expect(setSelectedInterface).toHaveBeenCalledWith('eth0');
+    expect(onRefresh).toHaveBeenCalledTimes(1);
+    expect(onStartReflector).not.toHaveBeenCalled();
   });
 });
 

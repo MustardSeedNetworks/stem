@@ -347,9 +347,9 @@ func InterfaceCommand() CommandHelp {
 		Name:    "interface",
 		Summary: "List, approve or withdraw the interfaces Stem may test on",
 		Description: `Stem sends test traffic only on host interfaces an administrator approved.
-The web UI lists every interface and approves one when the administrator
-chooses it and re-enters the password; this command edits the same file for a
-host with no browser at hand. The approvals are one name per line in
+The web UI (Settings > Daemon > Interfaces) lists every interface and approves
+one when the administrator chooses it and re-enters the password; this command
+edits the same file for a host with no browser at hand. The approvals are one name per line in
 /etc/stem/interfaces (/usr/local/stem/interfaces on macOS,
 %ProgramData%\stem\interfaces on Windows), which only the administrator account
 may write, so approve and remove run with sudo or from an elevated prompt. The

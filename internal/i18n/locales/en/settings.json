@@ -26,7 +26,13 @@
     "approveTitle": "Approve {{name}} for test traffic",
     "approveBody": "Stem sends test traffic only on interfaces an administrator approved. Approving {{name}} lets every test and the reflector use it from now on; no restart is needed.",
     "approvePasswordHint": "Approving an interface changes what Stem may do on this host, so confirm with your Stem password.",
-    "approveConfirm": "Approve {{name}}"
+    "approveConfirm": "Approve {{name}}",
+    "approveHint": "Approve {{name}} here with your Stem password, then start again.",
+    "approvalsTitle": "Interfaces",
+    "approvalsBody": "Stem sends test traffic only on interfaces an administrator approved. Approve one here, with your Stem password, before a test or the reflector uses it.",
+    "approved": "Approved",
+    "notApproved": "Needs approval",
+    "none": "This host reports no network interfaces."
   },
   "testing": {
     "defaultFrameSize": "Default Frame Size",

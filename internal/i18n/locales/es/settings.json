@@ -26,7 +26,13 @@
     "approveTitle": "Aprobar {{name}} para tráfico de prueba",
     "approveBody": "Stem envía tráfico de prueba solo por interfaces que un administrador aprobó. Al aprobar {{name}}, todas las pruebas y el reflector pueden usarla desde ahora; no hace falta reiniciar.",
     "approvePasswordHint": "Aprobar una interfaz cambia lo que Stem puede hacer en este equipo, así que confirme con su contraseña de Stem.",
-    "approveConfirm": "Aprobar {{name}}"
+    "approveConfirm": "Aprobar {{name}}",
+    "approveHint": "Apruebe {{name}} aquí con su contraseña de Stem y vuelva a iniciar.",
+    "approvalsTitle": "Interfaces",
+    "approvalsBody": "Stem envía tráfico de prueba solo por interfaces que un administrador aprobó. Apruebe una aquí, con su contraseña de Stem, antes de que una prueba o el reflector la use.",
+    "approved": "Aprobada",
+    "notApproved": "Requiere aprobación",
+    "none": "Este equipo no informa interfaces de red."
   },
   "testing": {
     "defaultFrameSize": "Tamano de Trama Predeterminado",

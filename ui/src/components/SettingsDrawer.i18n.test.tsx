@@ -16,7 +16,11 @@ import { initialStats } from '../types/api';
 import { SettingsDrawer } from './SettingsDrawer';
 import { ToastProvider } from './ui/Toast';
 
-const appContext = { stats: { ...initialStats, uptime: 3661 } } as unknown as AppContextValue;
+const appContext = {
+  stats: { ...initialStats, uptime: 3661 },
+  interfaces: [],
+  onRefresh: () => undefined,
+} as unknown as AppContextValue;
 
 function renderDrawer() {
   return render(
@@ -119,6 +123,7 @@ describe('SettingsDrawer — what each tab holds', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Daemon' }));
     await waitFor(() => expect(screen.getByTestId('daemon-version')).toHaveTextContent('v0.40.0'));
     expect(screen.getByTestId('daemon-commit')).toHaveTextContent('abc1234');
+    expect(screen.getByTestId('settings-interfaces')).toBeInTheDocument();
     expect(screen.getByTestId('daemon-uptime')).toHaveTextContent('01:01:01');
   });
 });

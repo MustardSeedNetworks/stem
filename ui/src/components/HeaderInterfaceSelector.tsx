@@ -53,6 +53,7 @@ export function HeaderInterfaceSelector({
             onValueChange={interfaceChoice.choose}
             placeholder={t('settings:interface.select')}
             options={interfaceChoice.options(visibleInterfaces)}
+            data-testid="header-interface-select"
           />
         )}
       </FormField>
