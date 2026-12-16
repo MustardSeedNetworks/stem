@@ -19,9 +19,10 @@ import (
 	"github.com/MustardSeedNetworks/foundation/pkg/session"
 	"github.com/MustardSeedNetworks/foundation/pkg/totp"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/update"
+
 	"github.com/MustardSeedNetworks/stem/internal/auth"
 	"github.com/MustardSeedNetworks/stem/internal/services/orchestrator/dataplane"
-	"github.com/MustardSeedNetworks/stem/internal/update"
 )
 
 // decodeFailureBody reads the fleet error body a handler wrote.

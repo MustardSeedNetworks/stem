@@ -148,11 +148,29 @@ describe('ReflectorPage — platform support', () => {
     expect(setRole).toHaveBeenCalledWith('test_master');
   });
 
+  it('names the platform limit in the banner and in the Start tooltip, which Escape dismisses', () => {
+    renderPage({ reflectorSupported: false, reason: 'CGO + Linux required' });
+
+    expect(screen.getByTestId('reflector-platform-banner')).toHaveTextContent(
+      'Reflector mode is not available on this platform.',
+    );
+    const start = screen.getByTestId('reflector-start-button');
+    const tooltip = screen.getByRole('tooltip', { hidden: true });
+    expect(tooltip).toHaveTextContent('Reflector mode is not available on this platform.');
+    fireEvent.focus(start);
+    expect(tooltip.className).not.toContain('invisible');
+    fireEvent.keyDown(start, { key: 'Escape' });
+    expect(tooltip.className).toContain('invisible');
+  });
+
   it('shows no platform banner when the reflector is supported', () => {
     renderPage();
 
     expect(screen.queryByTestId('reflector-platform-banner')).toBeNull();
-    expect(screen.getByTestId('reflector-start-button')).toBeEnabled();
+    const start = screen.getByTestId('reflector-start-button');
+    expect(start).toBeEnabled();
+    expect(start).not.toHaveAccessibleDescription(/not available on this platform/i);
+    expect(screen.queryByRole('tooltip', { hidden: true })).toBeNull();
   });
 });
 
@@ -245,6 +263,17 @@ describe('ReflectorPage — counters', () => {
     renderPage({ stats: { packetsReceived: received } });
 
     expect(screen.getByTestId('stats-packets-received')).toHaveTextContent(expected);
+  });
+
+  it('shows every counter and offers the interface picker', () => {
+    renderPage({ stats: { packetsSent: 2_500_000, currentPps: 1500, currentMbps: 12.5 } });
+
+    expect(screen.getByTestId('stats-packets-received')).toBeInTheDocument();
+    expect(screen.getByTestId('stats-packets-sent')).toHaveTextContent('2.50M');
+    expect(screen.getByTestId('stats-current-rate')).toHaveTextContent('1.50K');
+    expect(screen.getByTestId('stats-current-rate')).toHaveTextContent('12.50');
+    expect(screen.getByTestId('stats-uptime')).toBeInTheDocument();
+    expect(screen.getByRole('combobox')).toHaveValue('eth0');
   });
 
   it('renders uptime zero-padded so the column does not jitter', () => {

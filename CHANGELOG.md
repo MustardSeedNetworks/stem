@@ -5,6 +5,51 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.47.0](https://github.com/MustardSeedNetworks/stem/compare/v0.46.0...v0.47.0) (2026-12-16)
+
+
+### Features
+
+* **setup:** show the exact host command for setup and recovery ([#2359](https://github.com/MustardSeedNetworks/stem/issues/2359)) ([c71c4d4](https://github.com/MustardSeedNetworks/stem/commit/c71c4d40afe1e73dd4ccb514678dd9f31972999c))
+
+## [0.46.0](https://github.com/MustardSeedNetworks/stem/compare/v0.45.1...v0.46.0) (2026-12-16)
+
+
+### Features
+
+* **interfaces:** administrator approval of host interfaces from the ui ([#2350](https://github.com/MustardSeedNetworks/stem/issues/2350)) ([c4a5fa0](https://github.com/MustardSeedNetworks/stem/commit/c4a5fa08ec7e1e920a1a44944d2604e3eaf1f852))
+
+
+### Documentation
+
+* give every root command a web ui action or a reason it stays ([#2357](https://github.com/MustardSeedNetworks/stem/issues/2357)) ([fc8d960](https://github.com/MustardSeedNetworks/stem/commit/fc8d9606fb0a1560155870c92bbad9b1dac67351))
+
+
+### Tests
+
+* **e2e:** apply the CI-audit E2E triage ([#2348](https://github.com/MustardSeedNetworks/stem/issues/2348)) ([178250a](https://github.com/MustardSeedNetworks/stem/commit/178250a39e747ecdc96950f7bfe56140e74c6b95)), closes [#2338](https://github.com/MustardSeedNetworks/stem/issues/2338)
+
+
+### Continuous Integration
+
+* **checks:** run the Playwright pin check on every PR ([#2333](https://github.com/MustardSeedNetworks/stem/issues/2333)) ([7a76106](https://github.com/MustardSeedNetworks/stem/commit/7a76106e39f316c37747a1207e7f037d6af357b5)), closes [#2332](https://github.com/MustardSeedNetworks/stem/issues/2332)
+* pin every .github ref to the v1.16.1 release ([#2352](https://github.com/MustardSeedNetworks/stem/issues/2352)) ([3c8afff](https://github.com/MustardSeedNetworks/stem/commit/3c8afff4885b39b9135ac4586d7e33c970d81256))
+* **release:** release at most once a day and skip CodeQL/License on release PRs ([#2347](https://github.com/MustardSeedNetworks/stem/issues/2347)) ([29e9f2c](https://github.com/MustardSeedNetworks/stem/commit/29e9f2cc2e58026e73ab9d38c69abde8b9e53198))
+
+## [0.45.1](https://github.com/MustardSeedNetworks/stem/compare/v0.45.0...v0.45.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* **ci:** pass the App secrets to the merge-queue ejection guard ([#2328](https://github.com/MustardSeedNetworks/stem/issues/2328)) ([edc0389](https://github.com/MustardSeedNetworks/stem/commit/edc03893e6ef14419c0b22aef976a6f480975bb8))
+
+## [0.45.0](https://github.com/MustardSeedNetworks/stem/compare/v0.44.0...v0.45.0) (2026-12-15)
+
+
+### Features
+
+* **ui:** trust Stem's certificate from the browser with a download ([#2331](https://github.com/MustardSeedNetworks/stem/issues/2331)) ([80e73e8](https://github.com/MustardSeedNetworks/stem/commit/80e73e8ac747db3300c82eb7484315de09f4dc78))
+
 ## [0.44.0](https://github.com/MustardSeedNetworks/stem/compare/v0.43.15...v0.44.0) (2026-12-15)
 
 

@@ -13,6 +13,12 @@
         <string>update</string>
         <string>--scheduled</string>
     </array>
+    <!-- Install in Settings > Updates writes this file; the daemon rewrites
+         it when the last run ends. -->
+    <key>WatchPaths</key>
+    <array>
+        <string>/usr/local/stem/update-request.json</string>
+    </array>
     <key>StartCalendarInterval</key>
     <dict>
         <key>Hour</key>

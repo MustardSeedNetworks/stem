@@ -43,6 +43,9 @@
         },
         "usable": {
           "type": "boolean"
+        },
+        "approved": {
+          "type": "boolean"
         }
       },
       "additionalProperties": false,
@@ -60,7 +63,8 @@
         "mtu",
         "ipv4",
         "ipv6",
-        "usable"
+        "usable",
+        "approved"
       ]
     }
   },

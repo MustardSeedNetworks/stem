@@ -182,6 +182,9 @@ func (s *Server) executePlanStep(
 	if !ok {
 		return nil, fmt.Errorf("executor not implemented for module: %s", step.Module)
 	}
+	if err := s.requireApprovedInterface(iface); err != nil {
+		return nil, err
+	}
 	exec, err := factory(iface)
 	if err != nil {
 		return nil, fmt.Errorf("create %s executor: %w", step.Module, err)

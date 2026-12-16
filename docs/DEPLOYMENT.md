@@ -12,8 +12,9 @@
 3. [Configuration](#configuration)
 4. [Running The Stem](#running-the-stem)
 5. [Production Deployment](#production-deployment)
-6. [Monitoring](#monitoring)
-7. [Troubleshooting](#troubleshooting)
+6. [Commands That Need Root](#commands-that-need-root)
+7. [Monitoring](#monitoring)
+8. [Troubleshooting](#troubleshooting)
 
 ---
 
@@ -40,7 +41,8 @@
 ### Network Requirements
 
 - Network interface with promiscuous mode support
-- Root/sudo access for packet capture
+- Raw-socket access for test traffic: the packages grant it to the `stem` service account, so the
+  service does not run as root (a source build run by hand needs root or `setcap`)
 - Firewall rules allowing UDP traffic for testing
 
 ---
@@ -508,28 +510,42 @@ installs a newer version. `--source` takes `github` (the default), an
 `https://` mirror or an absolute directory for an air-gapped site; both lay
 releases out as `<base>/vX.Y.Z/<asset>`.
 
-Automatic updates are **off** until an operator turns them on, under
-**Settings → License & updates** in the web UI or from the CLI:
+Two opt-ins, both **off** on a new install, live under
+**Settings → License & updates → Updates**:
+
+- **Check for updates.** The service looks for a newer release every 6 hours
+  and Settings shows it, with its release notes and an **Install** button.
+  Install asks for the administrator's password, like Restart, and starts the
+  same verified update as `sudo stem update`.
+- **Install updates automatically** (needs checking on). The daily run
+  installs a newer release unattended around 03:00 local time.
+
+While both are off, Stem makes no update request at all, so an air-gapped
+install never calls out. An update never stops a test or reflector run: an
+Install pressed during a run waits and starts as soon as the run ends, and an
+automatic install waits for the next day.
+
+The same opt-ins from a script on the host:
 
 ```bash
-sudo stem update --automatic on                              # daily, from GitHub
-sudo stem update --automatic on --source /srv/stem-releases  # daily, from a directory
-sudo stem update --automatic off
+sudo stem update --check on                                  # look, and offer Install
+sudo stem update --check on --automatic on                   # also install daily
+sudo stem update --check on --source /srv/stem-releases      # from a directory
+sudo stem update --check off                                 # both off
 ```
 
 Settings shows the source but does not change it; set a mirror or directory
-with `--source` once, and the Settings switch keeps it.
+with `--source` once, and the switches keep it.
 
-A daily check runs `stem update --scheduled` around 03:00 local time. While
-automatic updates are off it stops before any network call, so an install that
-never turns them on never calls out. A check that finds a run active waits for
-the next day.
+Root-owned triggers run `stem update --scheduled`, which installs only when
+Install was pressed or automatic installs are on, and otherwise stops before
+any network call. Each attempt's outcome shows under Updates.
 
-| Install | Daily check | Its log |
-| ------- | ----------- | ------- |
-| `.deb` / `.rpm` | `stem-update.timer`, enabled by the package | `journalctl -u stem-update` |
-| macOS `.pkg` / tarball | `/Library/LaunchDaemons/com.stem.update.plist`, installed by the `.pkg` or `install.sh` | `/usr/local/stem/logs/update.log` |
-| Windows zip | register it once (below) | the task's history |
+| Install | Daily run | Install button | Its log |
+| ------- | --------- | -------------- | ------- |
+| `.deb` / `.rpm` | `stem-update.timer` | `stem-update.path`, both enabled by the package | `journalctl -u stem-update` |
+| macOS `.pkg` / tarball | `/Library/LaunchDaemons/com.stem.update.plist` | the same daemon (`WatchPaths`) | `/usr/local/stem/logs/update.log` |
+| Windows zip | register it once (below) | waits for the daily task | the task's history |
 
 On Windows, register the task once from an elevated prompt, with the path
 where `stem.exe` was unpacked:
@@ -548,9 +564,10 @@ unattended install:
 echo "stem stem/automatic-updates boolean true" | sudo debconf-set-selections
 ```
 
-A choice already saved from Settings or the CLI wins over the answer when the
-package is upgraded, and `dpkg --purge` forgets it. The `.rpm` cannot prompt,
-so it prints the command that turns automatic updates on instead.
+A yes turns on both checking and automatic installs. A choice already saved
+from Settings or the CLI wins over the answer when the package is upgraded, and
+`dpkg --purge` forgets it. The `.rpm` cannot prompt, so it points to
+Settings → Updates instead.
 
 The macOS `.pkg` offers the same choice as **Automatic updates** in Installer's
 choices pane, unselected. A scripted `sudo installer -pkg …` takes that
@@ -577,8 +594,7 @@ sudo installer -pkg stem-<version>-darwin-arm64.pkg -target / -applyChoiceChange
 ```
 
 As with the `.deb`, a choice already saved from Settings or the CLI wins.
-`install.sh` leaves automatic updates off; turn them on with
-`sudo stem update --automatic on` or from Settings.
+`install.sh` leaves both opt-ins off; turn them on under Settings → Updates.
 
 ### Create Service User
 
@@ -628,6 +644,35 @@ server {
     }
 }
 ```
+
+---
+
+## Commands That Need Root
+
+Day-to-day work happens in the web UI: choosing and approving interfaces, running tests, the reflector, trusting the
+certificate, automatic updates and restarting the service. This table lists every command in this guide and in the
+README that needs root (or Administrator on Windows), with the web UI action that replaces it or the reason it stays a
+command.
+
+| Command | Web UI action, or why it stays a command |
+| --- | --- |
+| `sudo dpkg -i`, `sudo rpm -i`, the macOS `.pkg`, `sudo ./install.sh`, `upgrade.sh`, `uninstall.sh`, `install.ps1` | **Stays.** Installing and removing software is the host's package manager's job, and there is no Stem to open until it is installed. After that, updates come from Settings (below). |
+| `debconf-set-selections`, `sudo installer -applyChoiceChangesXML` | **Stays.** These set installer choices for scripted installs. Settings > Updates changes the same choice afterwards. |
+| Reading the setup code (`sudo cat /var/lib/stem/setup/setup-code`), `sudo stem setup` | **Stays.** Reading a root-owned file on the host is the proof that the person setting Stem up controls the host. The setup page names the file. `stem setup` is the headless alternative to that page. |
+| Recovery trigger (`sudo touch /var/lib/stem/recovery/recover`) | **Stays**, for the same reason: it is the security boundary for a forgotten password. The recovery page names the token file. |
+| `sudo stem interface approve NAME` | **UI.** Choose the interface in a test or reflector picker. An interface that needs approval asks for your password and records the approval. The command stays for scripted installs and for hosts where the approval helper is turned off. |
+| `sudo stem interface remove NAME` | **Stays for now.** Withdrawing an approval has no web UI action yet. |
+| `sudo stem reflect -i IFACE`, `sudo stem test …` | **UI.** Use the Reflector page and the test pages. The commands are for scripts on the daemon's host. They need root or the `stem` account because they read the daemon's local credential, which is mode 0600. |
+| `sudo stem reflect … --at-boot` | **UI planned** ([#2353](https://github.com/MustardSeedNetworks/stem/issues/2353)). Until then a reflector-only host records it once with this command. |
+| `sudo stem install-ca` | **UI.** Use **Settings > Daemon > Trust this certificate**, or the link under the sign-in form. It downloads the certificate for the computer you browse from. `install-ca` stays for the Stem host's own system store, which `curl` and other local clients read. The installers run it for you. |
+| `sudo stem update --automatic on/off` | **UI.** Use **Settings > Updates > Automatic updates**. |
+| `sudo stem update` (install now) | **UI planned** ([#2354](https://github.com/MustardSeedNetworks/stem/issues/2354)). Until then, turn automatic updates on, or run the command. |
+| `sudo stem update --automatic on --source DIR` | **Stays.** An offline update directory is install-time configuration for an air-gapped site. Settings shows the source. |
+| Restart: `sudo systemctl restart stem`, `launchctl kickstart -k`, `Restart-Service Stem` | **UI.** Use **Settings > Daemon > Restart Stem** ([Restarting from the web UI](#restarting-from-the-web-ui)). |
+| Start, stop, enable and status: `systemctl`, `launchctl`, `sc.exe` | **Stays.** The packages enable and start the service. A stopped daemon has no web UI to start it from, and status is for diagnosing one that does not answer. |
+| Manual source install: `sudo cp bin/stem`, `useradd`, `setcap` | **Stays.** These apply only to a hand-built install. The packages create the account and set the capabilities. |
+| `sudo ./bin/stem web` from a source checkout | **Stays (development).** A source build has no service account and no file capabilities, so it needs root to open raw sockets. Packaged installs run as the `stem` service. |
+| `sudo lsof`, `sudo kill` (Troubleshooting) | **Stays.** They diagnose another process on the host, outside Stem. |
 
 ---
 

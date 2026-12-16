@@ -95,10 +95,11 @@ func schemaTargets() []schemaTarget {
 			title:    "LicenseStatus",
 		},
 		{
-			// The Settings toggle of the automatic update (ADR-0012).
-			value:    &api.UpdateSettings{},
-			filename: "update-settings.schema.json",
-			title:    "UpdateSettings",
+			// Settings > Updates (ADR-0012): the opt-ins, the newest release
+			// and the last attempt.
+			value:    &api.UpdateState{},
+			filename: "update-state.schema.json",
+			title:    "UpdateState",
 		},
 		{
 			value:    &api.TestResultResponse{},

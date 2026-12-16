@@ -36,6 +36,12 @@ const BASE = {
   showRecoveryForm: false,
 };
 
+const TRIGGER_STEP = {
+  file: '/var/lib/stem/recovery/recover',
+  command: 'sudo -u stem touch /var/lib/stem/recovery/recover',
+  shell: 'posix',
+} as const;
+
 function setState(overrides: Partial<typeof BASE> = {}) {
   useAuthStore.setState({ ...BASE, ...overrides });
 }
@@ -75,7 +81,11 @@ describe('AuthGate — which surface is shown', () => {
         needsSetup: true,
         username: 'admin',
         suggestedPassword: 'generated',
-        setupTokenFile: '/var/lib/stem/setup/setup-code',
+        setupCodeStep: {
+          file: '/var/lib/stem/setup/setup-code',
+          command: 'sudo -u stem cat /var/lib/stem/setup/setup-code',
+          shell: 'posix',
+        },
       },
     });
     render(<AuthGate />);
@@ -97,12 +107,30 @@ describe('AuthGate — which surface is shown', () => {
   it('shows the recovery form when it is requested and available', () => {
     setState({
       showRecoveryForm: true,
-      recoveryStatus: { active: true, remainingTime: 900, instructions: '/tmp/token' },
+      recoveryStatus: { active: true, remainingTime: 900, triggerStep: TRIGGER_STEP },
     });
     render(<AuthGate />);
 
     expect(screen.getByTestId('stub-recovery-form')).toHaveTextContent('recovery 900');
     expect(screen.queryByTestId('login-title')).toBeNull();
+  });
+
+  it('shows the host command that asks for a recovery token when none is outstanding', () => {
+    setState({ recoveryStatus: { active: false, triggerStep: TRIGGER_STEP } });
+    render(<AuthGate />);
+
+    expect(screen.getByTestId('recovery-trigger-step-command')).toHaveTextContent(
+      TRIGGER_STEP.command,
+    );
+    expect(screen.queryByRole('button', { name: 'Forgot password?' })).toBeNull();
+  });
+
+  it('offers the recovery form, not the trigger command, while a token is outstanding', () => {
+    setState({ recoveryStatus: { active: true, remainingTime: 900, triggerStep: TRIGGER_STEP } });
+    render(<AuthGate />);
+
+    expect(screen.getByRole('button', { name: 'Forgot password?' })).toBeInTheDocument();
+    expect(screen.queryByTestId('recovery-how-to')).toBeNull();
   });
 
   it('names the product above the sign-in prompt', () => {

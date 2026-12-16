@@ -1,0 +1,128 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/MustardSeedNetworks/stem/main/docs/schemas/api/update-state.schema.json",
+  "$ref": "#/$defs/UpdateState",
+  "$defs": {
+    "Availability": {
+      "properties": {
+        "checkedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "running": {
+          "type": "string"
+        },
+        "latest": {
+          "type": "string"
+        },
+        "available": {
+          "type": "boolean"
+        },
+        "notesUrl": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "checkedAt",
+        "running",
+        "available"
+      ]
+    },
+    "Status": {
+      "properties": {
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "outcome": {
+          "type": "string"
+        },
+        "from": {
+          "type": "string"
+        },
+        "to": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "at",
+        "outcome",
+        "from"
+      ]
+    },
+    "UpdateSettings": {
+      "properties": {
+        "check": {
+          "type": "boolean"
+        },
+        "automatic": {
+          "type": "boolean"
+        },
+        "source": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "check",
+        "automatic",
+        "source"
+      ]
+    },
+    "UpdateState": {
+      "properties": {
+        "settings": {
+          "$ref": "#/$defs/UpdateSettings"
+        },
+        "availability": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Availability"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "lastAttempt": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Status"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "requestPending": {
+          "type": "boolean"
+        },
+        "runActive": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "settings",
+        "availability",
+        "lastAttempt",
+        "requestPending",
+        "runActive"
+      ]
+    }
+  },
+  "title": "UpdateState",
+  "description": "UpdateState — generated from the Go struct in internal/api; refresh with `make schema` after struct changes."
+}

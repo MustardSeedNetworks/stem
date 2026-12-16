@@ -56,6 +56,9 @@ func (s *Server) startReflector(iface, profile string, release func()) error {
 	if err := s.validateReflectorProfile(profile); err != nil {
 		return err
 	}
+	if err := s.requireApprovedInterface(iface); err != nil {
+		return err
+	}
 	// Check if already running.
 	s.statsMu.Lock()
 	if s.reflectorExec != nil && s.reflectorExec.IsRunning() {

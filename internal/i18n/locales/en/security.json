@@ -58,6 +58,7 @@
     "unreadableReply": "The server answered, but not with a valid sign-in reply ({{what}}).",
     "unreadableReplyHint": "Check that this address reaches the stem service and not a proxy, then try again.",
     "passwordReset": "Password has been reset. Please sign in with your new password.",
-    "restarted": "Stem restarted. Sign in again."
+    "restarted": "Stem restarted. Sign in again.",
+    "recoveryHowTo": "Only an administrator on the machine Stem runs on can reset the password. Run this command there, then reload this page."
   }
 }

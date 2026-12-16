@@ -31,6 +31,7 @@ export const STUB_INTERFACE = {
   ipv4: '192.0.2.10',
   ipv6: '',
   usable: true,
+  approved: true,
 };
 
 /** Answer the interface list with STUB_INTERFACE. Call before page.goto. */

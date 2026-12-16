@@ -1,55 +1,62 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAuthStore } from '../stores/auth-store';
 import { registerPasskey } from './webauthn-register';
 
-const challenge = 'AQID';
+const authUI = vi.hoisted(() => ({
+  supportsPasskeys: vi.fn(() => true),
+  createPasskeyCredential: vi.fn(),
+}));
+vi.mock('@mustardseednetworks/auth-ui/webauthn', () => authUI);
+
+const creationOptions = {
+  rp: { name: 'Stem' },
+  user: { id: 'AQ', name: 'admin', displayName: 'Administrator' },
+  challenge: 'AQID',
+  pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
+};
+
+const attestation = {
+  id: 'credential',
+  rawId: 'AQ',
+  type: 'public-key',
+  clientExtensionResults: {},
+  response: { clientDataJSON: 'Ag', attestationObject: 'Aw', transports: [] },
+};
+
+beforeEach(() => {
+  authUI.supportsPasskeys.mockReturnValue(true);
+  authUI.createPasskeyCredential.mockResolvedValue(attestation);
+});
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.clearAllMocks();
   useAuthStore.setState({ isAuthenticated: false });
 });
 
 describe('passkey registration', () => {
-  it('runs the browser ceremony with decoded options and posts serialized output', async () => {
-    class MockPublicKeyCredential {}
-    const credential = Object.assign(new MockPublicKeyCredential(), {
-      id: 'credential',
-      rawId: new Uint8Array([1]).buffer,
-      type: 'public-key',
-      response: {
-        clientDataJSON: new Uint8Array([2]).buffer,
-        attestationObject: new Uint8Array([3]).buffer,
-        getTransports: () => [],
-      },
-    });
-    const create = vi.fn().mockResolvedValue(credential);
-    vi.stubGlobal('PublicKeyCredential', MockPublicKeyCredential);
-    vi.stubGlobal('navigator', { credentials: { create } });
-    const begin = vi.fn().mockResolvedValue({
-      publicKey: {
-        rp: { name: 'Stem' },
-        user: { id: 'AQ', name: 'admin', displayName: 'Administrator' },
-        challenge,
-        pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
-      },
-    });
+  it('runs the ceremony on the unwrapped options and posts its credential JSON', async () => {
+    const begin = vi.fn().mockResolvedValue({ publicKey: creationOptions });
     const finish = vi.fn().mockResolvedValue({ success: true, credentialId: 'credential' });
 
     await registerPasskey({ begin, finish });
 
-    expect(create).toHaveBeenCalledWith({
-      publicKey: expect.objectContaining({ challenge: expect.any(ArrayBuffer) }),
-    });
-    expect(finish).toHaveBeenCalledWith(
-      expect.objectContaining({
-        rawId: 'AQ',
-        response: expect.objectContaining({ clientDataJSON: 'Ag' }),
-      }),
-    );
+    expect(authUI.createPasskeyCredential).toHaveBeenCalledWith(creationOptions);
+    expect(finish).toHaveBeenCalledWith(attestation);
+  });
+
+  it('maps a dismissed prompt to a cancel and never posts finish', async () => {
+    authUI.createPasskeyCredential.mockRejectedValue(new DOMException('no', 'NotAllowedError'));
+    const finish = vi.fn();
+
+    await expect(
+      registerPasskey({ begin: vi.fn().mockResolvedValue({ publicKey: creationOptions }), finish }),
+    ).rejects.toMatchObject({ error: { code: 'aborted' } });
+    expect(finish).not.toHaveBeenCalled();
   });
 
   it('fails before contacting the daemon when WebAuthn is unavailable', async () => {
-    vi.stubGlobal('PublicKeyCredential', undefined);
+    authUI.supportsPasskeys.mockReturnValue(false);
     const begin = vi.fn();
 
     await expect(registerPasskey({ begin, finish: vi.fn() })).rejects.toThrow(
@@ -60,30 +67,12 @@ describe('passkey registration', () => {
 });
 
 describe('passkey registration over the wire', () => {
-  /** Stubs the browser side so only the two daemon calls are under test. */
-  function stubCredentialCeremony(): void {
-    class MockPublicKeyCredential {}
-    const credential = Object.assign(new MockPublicKeyCredential(), {
-      id: 'credential',
-      rawId: new Uint8Array([1]).buffer,
-      type: 'public-key',
-      response: {
-        clientDataJSON: new Uint8Array([2]).buffer,
-        attestationObject: new Uint8Array([3]).buffer,
-        getTransports: () => [] as AuthenticatorTransport[],
-      },
-    });
-    vi.stubGlobal('PublicKeyCredential', MockPublicKeyCredential);
-    vi.stubGlobal('navigator', { credentials: { create: vi.fn().mockResolvedValue(credential) } });
-  }
-
   it('refreshes and retries when the access token has expired', async () => {
     // The same defect as the role switch (#1318): enrolling a passkey posts to
     // /auth/webauthn/register/{begin,finish}, both registered `auth: true`, and
     // fetchWithCsrf has no 401 branch — so an expired access token surfaced to
     // the operator as a failed enrolment instead of refreshing and succeeding.
     useAuthStore.setState({ isAuthenticated: true });
-    stubCredentialCeremony();
     let accessTokenValid = false;
     const csrfTokens = new Map<string, string | null>();
     const fetchMock = vi.fn(async (input: RequestInfo, init: RequestInit = {}) => {
@@ -100,17 +89,7 @@ describe('passkey registration over the wire', () => {
         return new Response(null, { status: 401 });
       }
       if (url.endsWith('/register/begin')) {
-        return new Response(
-          JSON.stringify({
-            publicKey: {
-              rp: { name: 'Stem' },
-              user: { id: 'AQ', name: 'admin', displayName: 'Administrator' },
-              challenge,
-              pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
-            },
-          }),
-          { status: 200 },
-        );
+        return new Response(JSON.stringify({ publicKey: creationOptions }), { status: 200 });
       }
       return new Response(JSON.stringify({ success: true }), { status: 200 });
     });

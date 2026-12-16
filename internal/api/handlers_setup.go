@@ -11,6 +11,7 @@ import (
 
 	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 	"github.com/MustardSeedNetworks/foundation/pkg/authlog"
+	"github.com/MustardSeedNetworks/foundation/pkg/securedir"
 	"github.com/MustardSeedNetworks/foundation/pkg/setupcode"
 
 	"github.com/MustardSeedNetworks/stem/internal/auth"
@@ -22,9 +23,10 @@ type SetupStatusResponse struct {
 	NeedsSetup        bool   `json:"needsSetup"`
 	Username          string `json:"username,omitempty"`
 	SuggestedPassword string `json:"suggestedPassword,omitempty"`
-	// SetupTokenFile is where the operator reads the one-time setup code
-	// setup/complete requires. The code itself is never returned here.
-	SetupTokenFile string `json:"setupTokenFile,omitempty"`
+	// SetupCodeStep is how an administrator on the host reads the one-time
+	// setup code setup/complete requires: the file and the exact command for
+	// this host. The code itself is never returned here.
+	SetupCodeStep *securedir.HostStep `json:"setupCodeStep,omitempty"`
 }
 
 // SetupCompleteRequest is the request body for completing setup.
@@ -47,14 +49,15 @@ func (s *Server) handleSetupStatus(w http.ResponseWriter, r *http.Request) {
 		NeedsSetup:        s.needsInitialSetup(),
 		Username:          s.authManager.GetUsername(),
 		SuggestedPassword: "",
-		SetupTokenFile:    "",
+		SetupCodeStep:     nil,
 	}
 	if resp.NeedsSetup {
 		if suggestedPassword, err := setupcode.GeneratePassword(); err == nil {
 			resp.SuggestedPassword = suggestedPassword
 		}
 		if issued, err := s.setupCode(); err == nil {
-			resp.SetupTokenFile = issued.Path
+			step := securedir.ReadStep(issued.Path)
+			resp.SetupCodeStep = &step
 		}
 	}
 

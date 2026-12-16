@@ -17,10 +17,11 @@ import (
 	"github.com/MustardSeedNetworks/foundation/pkg/apierr/classify"
 	"github.com/MustardSeedNetworks/foundation/pkg/lockout"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/update"
+
 	"github.com/MustardSeedNetworks/stem/internal/auth"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 	"github.com/MustardSeedNetworks/stem/internal/services/orchestrator/dataplane"
-	"github.com/MustardSeedNetworks/stem/internal/update"
 )
 
 // writeError logs err's cause under the request ID and writes the fleet error

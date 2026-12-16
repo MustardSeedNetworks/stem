@@ -78,6 +78,10 @@ func (s *Server) handleTestStart(w http.ResponseWriter, r *http.Request) {
 	if s.refuseWithoutDataplane(w, r, "test start") {
 		return
 	}
+	if approvalErr := s.requireApprovedInterface(iface); approvalErr != nil {
+		writeError(w, r, approvalErr)
+		return
+	}
 
 	if len(plan.Steps) == 1 && plan.Steps[0].Module == moduleReflector {
 		s.startReflectorRequest(w, r, req, iface, plan.Steps[0])
@@ -145,7 +149,7 @@ func (s *Server) startReflectorRequest(
 // only other holder is `stem update`, so a refusal means an update is
 // installing and the run would measure a binary that is being replaced.
 func (s *Server) acquireRunLock(w http.ResponseWriter, r *http.Request) (func(), bool) {
-	release, err := s.runGuard.Acquire()
+	release, err := s.holdRunLock()
 	if err != nil {
 		writeError(w, r, mapStartError(err))
 		return nil, false

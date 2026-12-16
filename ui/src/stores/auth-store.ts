@@ -45,24 +45,14 @@ import { loginWithPasskey } from '../lib/webauthn';
 import { isValidAuthResponse } from '../types/api';
 import { deadlineExpired, requestDeadline } from '../utils/http';
 import { logWarn } from '../utils/logger';
+import {
+  parseRecoveryStatus,
+  parseSetupStatus,
+  type RecoveryStatus,
+  type SetupStatus,
+} from './auth-status';
 
 const AUTH_FLAG_KEY = 'stem-authenticated';
-
-/** Server response for GET /api/v1/setup/status. */
-export interface SetupStatus {
-  needsSetup: boolean;
-  username?: string;
-  suggestedPassword?: string;
-  /** Host file holding the setup token; the token itself is never served. */
-  setupTokenFile?: string;
-}
-
-/** Server response for GET /api/v1/recovery/status. */
-export interface RecoveryStatus {
-  active: boolean;
-  remainingTime?: number;
-  instructions?: string;
-}
 
 /** Outcome of a login / MFA-verify attempt. */
 export type LoginResult =
@@ -479,7 +469,7 @@ export const useAuthStore = create<AuthStore>()(
           });
           if (setupResponse.ok) {
             set(
-              { setupStatus: (await setupResponse.json()) as SetupStatus },
+              { setupStatus: parseSetupStatus(await setupResponse.json()) },
               false,
               'checkStatuses/setup',
             );
@@ -490,7 +480,7 @@ export const useAuthStore = create<AuthStore>()(
           });
           if (recoveryResponse.ok) {
             set(
-              { recoveryStatus: (await recoveryResponse.json()) as RecoveryStatus },
+              { recoveryStatus: parseRecoveryStatus(await recoveryResponse.json()) },
               false,
               'checkStatuses/recovery',
             );

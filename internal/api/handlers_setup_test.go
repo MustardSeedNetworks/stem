@@ -26,7 +26,7 @@ func setupSetupTestServer(t testing.TB) *api.Server {
 	t.Setenv("STEM_DATA_DIR", t.TempDir())
 	api.SeedAdminForTest(t, setupTestUsername, setupTestPassword)
 
-	s, err := api.NewServer(api.ListenAddr{Port: 8444})
+	s, err := api.NewServer(api.ListenAddr{Port: 8444}, api.InterfacesForTest(t))
 	if err != nil {
 		t.Fatalf("NewServer() error: %v", err)
 	}
@@ -45,7 +45,7 @@ func setupServerClaimed(t testing.TB, claimed bool) *api.Server {
 		api.UnclaimedDataDirForTest(t)
 	}
 
-	s, err := api.NewServer(api.ListenAddr{Port: 8444})
+	s, err := api.NewServer(api.ListenAddr{Port: 8444}, api.InterfacesForTest(t))
 	if err != nil {
 		t.Fatalf("NewServer() error: %v", err)
 	}
@@ -303,7 +303,7 @@ func TestSetupStatusFollowsCredential(t *testing.T) {
 		if assertNeedsSetupBool(t, resp) {
 			t.Error("needsSetup = true for a daemon with a configured credential")
 		}
-		if _, leaked := resp["setupTokenFile"]; leaked {
+		if _, leaked := resp["setupCodeStep"]; leaked {
 			t.Error("a claimed daemon issued a setup token")
 		}
 	})
@@ -317,8 +317,8 @@ func TestSetupStatusFollowsCredential(t *testing.T) {
 		if _, leaked := resp["setupToken"]; leaked {
 			t.Error("setup status returned the setup token")
 		}
-		if path, _ := resp["setupTokenFile"].(string); path == "" {
-			t.Error("an unclaimed daemon named no setup token file")
+		if _, named := resp["setupCodeStep"]; !named {
+			t.Error("an unclaimed daemon named no setup code step")
 		}
 	})
 }
@@ -340,7 +340,7 @@ func TestSetupCompleteAlreadyDone(t *testing.T) {
 func BenchmarkHandleSetupStatus(b *testing.B) {
 	api.SeedAdminForTest(b, "benchuser", "benchpass123")
 
-	s, err := api.NewServer(api.ListenAddr{Port: 8444})
+	s, err := api.NewServer(api.ListenAddr{Port: 8444}, api.InterfacesForTest(b))
 	if err != nil {
 		b.Fatalf("NewServer() error: %v", err)
 	}
