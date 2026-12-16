@@ -1,126 +1,36 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import {
-  cancelledFailure,
-  ceremony,
-  decodeCreationOptions,
-  decodeRequestOptions,
-  loginWithPasskey,
-  serializeAuthenticationCredential,
-  serializeRegistrationCredential,
-  unsupportedFailure,
-} from './webauthn';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ceremony, loginWithPasskey } from './webauthn';
 
-const challenge = 'AQID';
+const authUI = vi.hoisted(() => ({
+  supportsPasskeys: vi.fn(() => true),
+  getPasskeyCredential: vi.fn(),
+}));
+vi.mock('@mustardseednetworks/auth-ui/webauthn', () => authUI);
+
+const assertion = {
+  id: 'credential',
+  rawId: 'AQ',
+  type: 'public-key',
+  clientExtensionResults: {},
+  response: { clientDataJSON: 'Ag', authenticatorData: 'Aw', signature: 'BA' },
+};
+
+beforeEach(() => {
+  authUI.supportsPasskeys.mockReturnValue(true);
+  authUI.getPasskeyCredential.mockResolvedValue(assertion);
+});
 
 afterEach(() => {
   vi.unstubAllGlobals();
-});
-
-describe('WebAuthn wire conversion', () => {
-  it('decodes creation challenge, user id, and excluded credential ids', () => {
-    const options = decodeCreationOptions({
-      publicKey: {
-        rp: { name: 'Stem' },
-        user: { id: 'BAUG', name: 'admin', displayName: 'Administrator' },
-        challenge,
-        pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
-        excludeCredentials: [{ type: 'public-key', id: 'BwgJ' }],
-      },
-    });
-
-    expect([...new Uint8Array(options.challenge)]).toEqual([1, 2, 3]);
-    expect([...new Uint8Array(options.user.id)]).toEqual([4, 5, 6]);
-    expect([...new Uint8Array(options.excludeCredentials?.[0]?.id ?? new ArrayBuffer(0))]).toEqual([
-      7, 8, 9,
-    ]);
-  });
-
-  it('decodes assertion challenge and allowed credential ids', () => {
-    const options = decodeRequestOptions({
-      publicKey: {
-        challenge,
-        allowCredentials: [{ type: 'public-key', id: 'BAUG' }],
-      },
-    });
-
-    expect([...new Uint8Array(options.challenge)]).toEqual([1, 2, 3]);
-    expect([...new Uint8Array(options.allowCredentials?.[0]?.id ?? new ArrayBuffer(0))]).toEqual([
-      4, 5, 6,
-    ]);
-  });
-
-  it('serializes the native registration credential for the daemon', () => {
-    const credential = {
-      id: 'credential',
-      rawId: new Uint8Array([1, 2, 3]).buffer,
-      type: 'public-key',
-      response: {
-        clientDataJSON: new Uint8Array([4, 5]).buffer,
-        attestationObject: new Uint8Array([6, 7]).buffer,
-        getTransports: () => ['internal'] as AuthenticatorTransport[],
-      },
-    } as PublicKeyCredential;
-
-    expect(serializeRegistrationCredential(credential)).toEqual({
-      id: 'credential',
-      rawId: 'AQID',
-      type: 'public-key',
-      response: {
-        clientDataJSON: 'BAU',
-        attestationObject: 'Bgc',
-        transports: ['internal'],
-      },
-    });
-  });
-
-  it('serializes the native assertion credential for the daemon', () => {
-    const credential = {
-      id: 'credential',
-      rawId: new Uint8Array([1, 2, 3]).buffer,
-      type: 'public-key',
-      response: {
-        clientDataJSON: new Uint8Array([4]).buffer,
-        authenticatorData: new Uint8Array([5]).buffer,
-        signature: new Uint8Array([6]).buffer,
-        userHandle: new Uint8Array([7]).buffer,
-      },
-    } as PublicKeyCredential;
-
-    expect(serializeAuthenticationCredential(credential)).toEqual({
-      id: 'credential',
-      rawId: 'AQID',
-      type: 'public-key',
-      response: {
-        clientDataJSON: 'BA',
-        authenticatorData: 'BQ',
-        signature: 'Bg',
-        userHandle: 'Bw',
-      },
-    });
-  });
+  vi.clearAllMocks();
 });
 
 describe('passkey sign-in', () => {
-  it('runs the assertion ceremony and posts the serialized credential', async () => {
-    class MockPublicKeyCredential {}
-    const credential = Object.assign(new MockPublicKeyCredential(), {
-      id: 'credential',
-      rawId: new Uint8Array([1]).buffer,
-      type: 'public-key',
-      response: {
-        clientDataJSON: new Uint8Array([2]).buffer,
-        authenticatorData: new Uint8Array([3]).buffer,
-        signature: new Uint8Array([4]).buffer,
-        userHandle: null,
-      },
-    });
-    const get = vi.fn().mockResolvedValue(credential);
-    vi.stubGlobal('PublicKeyCredential', MockPublicKeyCredential);
-    vi.stubGlobal('navigator', { credentials: { get } });
+  it('unwraps the options envelope and posts the credential JSON', async () => {
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce(
-        new Response(JSON.stringify({ publicKey: { challenge } }), { status: 200 }),
+        new Response(JSON.stringify({ publicKey: { challenge: 'AQID' } }), { status: 200 }),
       )
       .mockResolvedValueOnce(
         new Response(JSON.stringify({ token: 'token', expiresAt: 1 }), { status: 200 }),
@@ -129,47 +39,61 @@ describe('passkey sign-in', () => {
 
     await expect(loginWithPasskey()).resolves.toEqual({ token: 'token', expiresAt: 1 });
 
-    expect(get).toHaveBeenCalledWith({
-      publicKey: expect.objectContaining({ challenge: expect.any(ArrayBuffer) }),
-    });
+    expect(authUI.getPasskeyCredential).toHaveBeenCalledWith({ challenge: 'AQID' });
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      '/api/v1/auth/webauthn/login/begin',
+      '/api/v1/auth/webauthn/login/finish',
+    ]);
     expect(fetchMock.mock.calls[0]?.[1]?.signal).toBeInstanceOf(AbortSignal);
-    expect(JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body))).toEqual({
-      id: 'credential',
-      rawId: 'AQ',
-      type: 'public-key',
-      response: {
-        clientDataJSON: 'Ag',
-        authenticatorData: 'Aw',
-        signature: 'BA',
-        userHandle: null,
-      },
+    expect(JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body))).toEqual(assertion);
+  });
+
+  it('fails before contacting the daemon when the browser has no passkey support', async () => {
+    authUI.supportsPasskeys.mockReturnValue(false);
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(loginWithPasskey()).rejects.toMatchObject({
+      error: { code: 'precondition', message: 'This browser cannot use a passkey.' },
     });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('surfaces a daemon refusal without running the ceremony', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response(JSON.stringify({ error: { code: 'unauthorized', message: 'no' } }), {
+          status: 401,
+        }),
+      ),
+    );
+
+    await expect(loginWithPasskey()).rejects.toBeDefined();
+    expect(authUI.getPasskeyCredential).not.toHaveBeenCalled();
   });
 });
 
-describe('passkey client failures', () => {
-  it('names an unsupported browser with a next step', () => {
-    const failure = unsupportedFailure('create');
-    expect(failure.error).toMatchObject({
-      code: 'precondition',
-      message: 'This browser cannot create a passkey.',
-    });
-    expect(failure.error.hint).toBeTruthy();
-  });
-
-  it('names a cancelled sign-in as a cancel with a next step', () => {
-    expect(cancelledFailure('sign-in').error).toMatchObject({
-      code: 'aborted',
-      message: 'Passkey sign-in was cancelled.',
-    });
-  });
-
+describe('passkey ceremony', () => {
   it('turns a dismissed prompt (NotAllowedError) into a cancel, and passes other errors through', async () => {
     await expect(
-      ceremony(() => Promise.reject(new DOMException('no', 'NotAllowedError'))),
+      ceremony('use', () => Promise.reject(new DOMException('no', 'NotAllowedError'))),
     ).rejects.toMatchObject({ error: { code: 'aborted' } });
     const other = new Error('boom');
-    await expect(ceremony(() => Promise.reject(other))).rejects.toBe(other);
-    await expect(ceremony(() => Promise.resolve(7))).resolves.toBe(7);
+    await expect(ceremony('use', () => Promise.reject(other))).rejects.toBe(other);
+    await expect(ceremony('use', () => Promise.resolve(7))).resolves.toBe(7);
+  });
+
+  it('names an unsupported browser with a next step', async () => {
+    authUI.supportsPasskeys.mockReturnValue(false);
+    const run = vi.fn();
+
+    const failure = await ceremony('create', run).catch((error: unknown) => error);
+
+    expect(failure).toMatchObject({
+      error: { code: 'precondition', message: 'This browser cannot create a passkey.' },
+    });
+    expect((failure as { error: { hint?: string } }).error.hint).toBeTruthy();
+    expect(run).not.toHaveBeenCalled();
   });
 });
