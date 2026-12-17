@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.49.0](https://github.com/MustardSeedNetworks/stem/compare/v0.48.0...v0.49.0) (2026-12-17)
+
+
+### Features
+
+* **deps:** adopt foundation v0.55.0; certificate covers --host ([#2373](https://github.com/MustardSeedNetworks/stem/issues/2373)) ([e106d7b](https://github.com/MustardSeedNetworks/stem/commit/e106d7bde9883c7d82aea6da3f322984232d67db)), closes [#2371](https://github.com/MustardSeedNetworks/stem/issues/2371)
+
+
+### Bug Fixes
+
+* **ui:** approve interfaces in the web UI wherever Stem refuses one ([#2367](https://github.com/MustardSeedNetworks/stem/issues/2367)) ([a231d9e](https://github.com/MustardSeedNetworks/stem/commit/a231d9edca5104be7111818c4382b06009c59e37))
+
+
+### Continuous Integration
+
+* pull goreleaser-cross from the ghcr.io mirror ([#2370](https://github.com/MustardSeedNetworks/stem/issues/2370)) ([8158c23](https://github.com/MustardSeedNetworks/stem/commit/8158c233452f68224a23bdf0a9f72a903006056c))
+
 ## [0.48.0](https://github.com/MustardSeedNetworks/stem/compare/v0.47.0...v0.48.0) (2026-12-17)
 
 
