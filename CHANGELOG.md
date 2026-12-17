@@ -5,6 +5,27 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.48.0](https://github.com/MustardSeedNetworks/stem/compare/v0.47.0...v0.48.0) (2026-12-17)
+
+
+### Features
+
+* **auth:** adopt foundation v0.53.0 per-account session epoch ([#2365](https://github.com/MustardSeedNetworks/stem/issues/2365)) ([3c24b39](https://github.com/MustardSeedNetworks/stem/commit/3c24b39001ad35f3ca10ceda22a20dc5923a448e))
+* **deps:** adopt foundation v0.54.0 shared mechanisms ([#2368](https://github.com/MustardSeedNetworks/stem/issues/2368)) ([e97fc9e](https://github.com/MustardSeedNetworks/stem/commit/e97fc9eab8a3c941ef10136fde9f3a4c4d80f826))
+* **setup:** let the operator choose the administrator username ([#2302](https://github.com/MustardSeedNetworks/stem/issues/2302)) ([bd42669](https://github.com/MustardSeedNetworks/stem/commit/bd42669356ba2904759ec45fadc419f2b44b1515))
+* **update:** adopt foundation pkg/update with a check opt-in and Install ([#2358](https://github.com/MustardSeedNetworks/stem/issues/2358)) ([316434a](https://github.com/MustardSeedNetworks/stem/commit/316434aaea845a98cb8dcb65ffed2b2ee77fc1b9))
+
+
+### Code Refactoring
+
+* **ui:** run passkey ceremonies through auth-ui webauthn ([#2363](https://github.com/MustardSeedNetworks/stem/issues/2363)) ([b8aca8c](https://github.com/MustardSeedNetworks/stem/commit/b8aca8c1fb5d56d881e60925587fc4f012357b02)), closes [#2362](https://github.com/MustardSeedNetworks/stem/issues/2362)
+
+
+### Continuous Integration
+
+* **hooks:** make pre-commit the only hook system and keep hooks fast ([#2345](https://github.com/MustardSeedNetworks/stem/issues/2345)) ([495e835](https://github.com/MustardSeedNetworks/stem/commit/495e8354fc66ee04df7a6006552148883ffe3c1f)), closes [#2339](https://github.com/MustardSeedNetworks/stem/issues/2339)
+* **main:** delete Main Retry ([#2343](https://github.com/MustardSeedNetworks/stem/issues/2343)) ([a63dab4](https://github.com/MustardSeedNetworks/stem/commit/a63dab4733882ab2e16cf86253d22a081185c5d5)), closes [#2342](https://github.com/MustardSeedNetworks/stem/issues/2342)
+
 ## [0.47.0](https://github.com/MustardSeedNetworks/stem/compare/v0.46.0...v0.47.0) (2026-12-16)
 
 
