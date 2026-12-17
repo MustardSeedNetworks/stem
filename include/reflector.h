@@ -266,7 +266,6 @@ typedef struct {
     int            frame_size;
     int            num_frames;
     int            queue_id;
-    bool           busy_poll;
     int            poll_timeout_ms;
     bool           measure_latency;
     stats_format_t stats_format;
