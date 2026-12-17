@@ -53,8 +53,8 @@ sooner and the full suite still runs once, on the exact commit that lands.
 | `ci-complete` | Aggregate gate | Local job named `CI Complete`. The required status check |
 
 `changes`, `backend`, `race`, `frontend`, `storybook`, and `e2e` call the
-reusable workflows in `MustardSeedNetworks/.github`, pinned to commit
-`e092081a97245d29978e229be7425179cc1dcde1`. Caller jobs grant the permissions
+reusable workflows in `MustardSeedNetworks/.github`, pinned to one
+release commit (the `# vX.Y.Z` comment on each `uses:` line). Caller jobs grant the permissions
 those workflows declare (`id-token: write` for path filters, `actions: read`
 to download the UI, `actions: write` for the Playwright reports). That commit
 pins `apt-install` and `flake-budget` to the called repository, so this repo
