@@ -13,9 +13,9 @@
 import { Activity, Clock, Gauge, Play, Square } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActionErrorNotice } from '../components/ActionErrorNotice';
 import { HeaderInterfaceSelector } from '../components/HeaderInterfaceSelector';
 import { RoleGuard } from '../components/RoleGuard';
+import { StartErrorNotice } from '../components/StartErrorNotice';
 import { StopOutcomeMessage } from '../components/StopOutcomeMessage';
 import { ReflectorSection } from '../components/settings/ReflectorSection';
 import { useAppContext } from '../contexts/AppContext';
@@ -323,7 +323,14 @@ export function ReflectorPage(): ReactElement {
 
           {reflectorStartError ? (
             <div className="w-full basis-full" data-testid="reflector-start-error">
-              <ActionErrorNotice error={reflectorStartError} />
+              <StartErrorNotice
+                error={reflectorStartError}
+                interfaceName={selectedInterface}
+                onApproved={(name) => {
+                  setSelectedInterface(name);
+                  onRefresh();
+                }}
+              />
             </div>
           ) : null}
 

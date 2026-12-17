@@ -255,17 +255,19 @@ export function useTestExecution(): UseTestExecution {
   const [peer, setPeer] = useState<string>('');
   const [peerPort, setPeerPort] = useState<number>(3842);
 
-  // Helper: Select best interface by score or keep current
+  // Preselect the best-scoring approved interface, keeping any choice already
+  // made. An unapproved one is never preselected: the operator has to choose
+  // it, and choosing it is what opens the approval prompt (D-STEM-95).
   const selectBestInterface = useCallback((interfaceData: InterfaceInfo[]): void => {
-    if (interfaceData.length === 0) {
+    const approved = interfaceData.filter((iface) => iface.approved);
+    if (approved.length === 0) {
       return;
     }
     setSelectedInterface((prev) => {
       if (prev) {
         return prev;
       }
-      const best = interfaceData.reduce((a, b) => (a.score > b.score ? a : b));
-      return best.name;
+      return approved.reduce((a, b) => (a.score > b.score ? a : b)).name;
     });
   }, []);
 

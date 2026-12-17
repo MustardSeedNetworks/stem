@@ -2,7 +2,8 @@
  * DaemonSection — the Settings tab that says which daemon this UI is talking
  * to: the build it runs (/__version) and how long it has been up (the stats
  * poll the shell already makes), restarts it (RestartStem), and offers Trust
- * this certificate for the browser's own computer.
+ * this certificate for the browser's own computer. Interfaces lists the host's
+ * interfaces and approves one for test traffic.
  */
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -11,6 +12,7 @@ import { useBuildVersion } from '../../hooks/useBuildVersion';
 import { formatUptime } from '../../lib/formatUptime';
 import { Card } from '../../shared/Card';
 import { TrustCertificate } from '../TrustCertificate';
+import { InterfacesSection } from './InterfacesSection';
 import { RestartStem } from './RestartStem';
 
 export function DaemonSection(): ReactElement {
@@ -38,6 +40,7 @@ export function DaemonSection(): ReactElement {
         </dl>
         <RestartStem />
       </Card>
+      <InterfacesSection />
       <Card title={t('trustCertificate.title')}>
         <TrustCertificate />
       </Card>

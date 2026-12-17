@@ -204,6 +204,20 @@ func isCode(err error, code apierr.Code) bool {
 	return errors.As(err, &e) && e.Code == code
 }
 
+// The refusal sends the operator to the web UI first; the host command is the
+// fallback for a host with no browser (msn-owner-decisions §29).
+func TestInterfaceNotApprovedLeadsWithWebUI(t *testing.T) {
+	err := interfaceNotApproved("eth0")
+	if !strings.HasPrefix(err.Hint, "An administrator approves it once in the web UI") {
+		t.Fatalf("hint = %q, want the web UI path first", err.Hint)
+	}
+	ui := strings.Index(err.Hint, "Settings > Daemon > Interfaces")
+	cli := strings.Index(err.Hint, ifapproval.Command("eth0"))
+	if ui < 0 || cli < ui {
+		t.Fatalf("hint = %q, want Settings before the command", err.Hint)
+	}
+}
+
 // The guard sits where each run opens the interface, so the reflector's
 // autostart and a run plan's later steps cannot pass it either.
 func TestRunsOpenOnlyApprovedInterfaces(t *testing.T) {

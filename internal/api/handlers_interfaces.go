@@ -109,8 +109,9 @@ func interfaceNotApproved(name string) *apierr.Error {
 	return apierr.New(
 		apierr.InterfaceNotApproved,
 		fmt.Sprintf("Interface %s needs administrator approval before Stem sends test traffic on it.", name),
-		fmt.Sprintf("An administrator approves it once: choose it in the interface list and confirm with the "+
-			"password, or run `%s` on this host.", ifapproval.Command(name)),
+		fmt.Sprintf("An administrator approves it once in the web UI: choose Approve beside this error, or open "+
+			"Settings > Daemon > Interfaces, and confirm with the password. Without the web UI, run `%s` on this host.",
+			ifapproval.Command(name)),
 	).WithField("interface")
 }
 

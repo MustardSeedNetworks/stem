@@ -43,9 +43,9 @@ function json(status: number, body: unknown): Response {
 }
 
 const IFACES = [
-  { name: 'eth0', mac: '00:00:00:00:00:01', speed: 1000, score: 10 },
-  { name: 'eth1', mac: '00:00:00:00:00:02', speed: 10000, score: 90 },
-  { name: 'eth2', mac: '00:00:00:00:00:03', speed: 100, score: 40 },
+  { name: 'eth0', mac: '00:00:00:00:00:01', speed: 1000, score: 10, approved: true },
+  { name: 'eth1', mac: '00:00:00:00:00:02', speed: 10000, score: 90, approved: true },
+  { name: 'eth2', mac: '00:00:00:00:00:03', speed: 100, score: 40, approved: true },
 ];
 
 let routes: Record<string, Route>;
@@ -137,6 +137,31 @@ describe('interfaces and connection', () => {
 
     expect(result.current.connected).toBe(true);
     expect(result.current.interfaces.map((i) => i.name)).toEqual(['eth0', 'eth1', 'eth2']);
+  });
+
+  it('preselects the best approved interface, never an unapproved one', async () => {
+    routes['/api/v1/interfaces'] = () =>
+      json(
+        200,
+        IFACES.map((iface) => ({ ...iface, approved: iface.name !== 'eth1' })),
+      );
+
+    const { result } = mount();
+
+    await waitFor(() => expect(result.current.selectedInterface).toBe('eth2'));
+  });
+
+  it('preselects nothing when no interface is approved yet', async () => {
+    routes['/api/v1/interfaces'] = () =>
+      json(
+        200,
+        IFACES.map((iface) => ({ ...iface, approved: false })),
+      );
+
+    const { result } = mount();
+
+    await waitFor(() => expect(result.current.interfaces).toHaveLength(3));
+    expect(result.current.selectedInterface).toBe('');
   });
 
   it('keeps an interface the operator already chose across a refetch', async () => {
