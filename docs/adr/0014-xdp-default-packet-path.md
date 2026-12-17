@@ -1,6 +1,6 @@
 # ADR-0014: XDP as the default packet path, a latency-first wait policy, and a reported fallback
 
-**Status:** Proposed (2026-12-17), awaiting owner approval
+**Status:** Accepted (2026-12-17, owner)
 
 ## Context
 
