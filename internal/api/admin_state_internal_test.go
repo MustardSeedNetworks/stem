@@ -21,6 +21,7 @@ import (
 	"github.com/MustardSeedNetworks/foundation/pkg/password"
 	"github.com/MustardSeedNetworks/foundation/pkg/recovery"
 	"github.com/MustardSeedNetworks/foundation/pkg/session"
+	"github.com/MustardSeedNetworks/foundation/pkg/setupcode"
 
 	"github.com/MustardSeedNetworks/stem/internal/auth"
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
@@ -143,7 +144,11 @@ func TestLegacyCredentialFileIsNotReadAndIsRemovedOnClaim(t *testing.T) {
 		t.Fatal(err)
 	}
 	body, err := json.Marshal(
-		SetupCompleteRequest{Username: auth.FirstRunUsername, Password: adminStateRecovered, SetupToken: string(code)},
+		setupcode.CompleteRequest{
+			Username: setupcode.DefaultUsername,
+			Password: adminStateRecovered,
+			Code:     string(code),
+		},
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -169,7 +174,7 @@ func TestSetupCodeIsCheckedBeforeTheHash(t *testing.T) {
 
 	for _, code := range []string{"", "not-the-code"} {
 		body, _ := json.Marshal(
-			SetupCompleteRequest{Username: auth.FirstRunUsername, Password: adminStateRecovered, SetupToken: code},
+			setupcode.CompleteRequest{Username: setupcode.DefaultUsername, Password: adminStateRecovered, Code: code},
 		)
 		if w := serveOn(s, http.MethodPost, "/api/v1/setup/complete", string(body)); w.Code != http.StatusForbidden {
 			t.Errorf("code %q: status %d, want 403", code, w.Code)
@@ -224,7 +229,7 @@ func openRecoveryWindow(t *testing.T, s *Server) string {
 
 func recoveryBody(t *testing.T, token, plaintext string) string {
 	t.Helper()
-	body, err := json.Marshal(RecoveryCompleteRequest{Token: token, Password: plaintext})
+	body, err := json.Marshal(recovery.CompleteRequest{Token: token, Password: plaintext})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -348,7 +353,11 @@ func TestClaimRepublishesTheCLICredential(t *testing.T) {
 		t.Fatal(err)
 	}
 	body, _ := json.Marshal(
-		SetupCompleteRequest{Username: auth.FirstRunUsername, Password: adminStateRecovered, SetupToken: string(code)},
+		setupcode.CompleteRequest{
+			Username: setupcode.DefaultUsername,
+			Password: adminStateRecovered,
+			Code:     string(code),
+		},
 	)
 	if w := serveOn(s, http.MethodPost, "/api/v1/setup/complete", string(body)); w.Code != http.StatusOK {
 		t.Fatalf("setup = %d: %s", w.Code, w.Body.String())

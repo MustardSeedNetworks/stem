@@ -17,7 +17,6 @@ function renderWizard() {
       <SetupWizard
         onComplete={() => {}}
         onLogin={async () => true}
-        suggestedPassword="Correct-Horse-Battery-9"
         setupCodeStep={{
           file: '/var/lib/stem/setup/setup-code',
           command: 'sudo -u stem cat /var/lib/stem/setup/setup-code',

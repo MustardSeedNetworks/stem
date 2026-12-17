@@ -33,8 +33,8 @@ interface RecoveryFormProps {
   onRecoveryComplete: () => void;
   /** Callback to return to login */
   onBackToLogin: () => void;
-  /** Remaining time in seconds */
-  remainingTime?: number;
+  /** RFC 3339 time the outstanding token stops working */
+  expiresAt?: string;
   /** How an administrator on the host prints the recovery token */
   tokenStep?: HostStep;
 }
@@ -106,16 +106,24 @@ function PasswordField({
   );
 }
 
+/** Seconds left until expiresAt, rounded up so 0 means expired; 0 when unknown. */
+function secondsUntil(expiresAt: string | undefined): number {
+  if (expiresAt === undefined) {
+    return 0;
+  }
+  return Math.max(0, Math.ceil((Date.parse(expiresAt) - Date.now()) / 1000));
+}
+
 export function RecoveryForm({
   onRecoveryComplete,
   onBackToLogin,
-  remainingTime: initialRemainingTime = 0,
+  expiresAt,
   tokenStep,
 }: RecoveryFormProps): ReactElement {
   const { t } = useTranslation('recovery');
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [remainingTime, setRemainingTime] = useState(initialRemainingTime);
+  const [remainingTime, setRemainingTime] = useState(() => secondsUntil(expiresAt));
 
   const {
     register,
@@ -135,22 +143,22 @@ export function RecoveryForm({
     clear: clearSubmitError,
   } = useActionError(watch(['token', 'password', 'confirmPassword']));
 
-  // Countdown timer for token expiry
+  // Countdown to the token's expiry, read from the clock each tick so a
+  // throttled background tab does not drift.
   useEffect(() => {
-    if (remainingTime <= 0) {
+    setRemainingTime(secondsUntil(expiresAt));
+    if (expiresAt === undefined) {
       return;
     }
     const interval = setInterval(() => {
-      setRemainingTime((prev) => {
-        if (prev <= 1) {
-          clearInterval(interval);
-          return 0;
-        }
-        return prev - 1;
-      });
+      const left = secondsUntil(expiresAt);
+      setRemainingTime(left);
+      if (left <= 0) {
+        clearInterval(interval);
+      }
     }, 1000);
     return () => clearInterval(interval);
-  }, [remainingTime]);
+  }, [expiresAt]);
 
   const formatTime = (seconds: number): string => {
     const mins = Math.floor(seconds / 60);

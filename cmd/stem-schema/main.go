@@ -39,7 +39,7 @@ type schemaTarget struct {
 
 // schemaTargets returns the DTOs we currently publish schemas for.
 //
-// Requests: the auth + license + mode + recovery DTOs — the surface that
+// Requests: the auth + license + mode DTOs — the surface that
 // carries `validate:` tags (#268). Responses: the DTOs the UI reads on
 // every poll. Those were hand-transcribed into ui/src/types/api.ts and
 // compared to nothing, which is how a TypeScript-only Stats.errorMessage
@@ -69,11 +69,6 @@ func schemaTargets() []schemaTarget {
 			value:    &api.LicenseActivateRequest{},
 			filename: "license-activate.schema.json",
 			title:    "LicenseActivateRequest",
-		},
-		{
-			value:    &api.RecoveryCompleteRequest{},
-			filename: "recovery-complete.schema.json",
-			title:    "RecoveryCompleteRequest",
 		},
 		{
 			value:    &api.AuthLoginResponse{},

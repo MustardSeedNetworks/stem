@@ -119,8 +119,12 @@ readable only by the service user); the startup log names the file. Open
 of the administrator account (`admin` unless you change it; 1 to 64
 characters, no spaces) and its password. Read the code on the host, for example
 `sudo cat /var/lib/stem/setup/setup-code`. A code works once and for 15
-minutes; reloading the setup page after that writes a new one. Until setup
-completes every login is refused. The account is kept in an encrypted
+minutes; the setup page shows the command for this host and when the code
+stops working, and reloading the page after that writes a new one. The page
+does not suggest a password: let the browser's password manager generate one,
+or use `stem setup --generate-password` below. Once setup completes, the
+unauthenticated setup status says only that setup is done, not the
+administrator's name. Until setup completes every login is refused. The account is kept in an encrypted
 credential store, the `auth/` directory of the data directory
 (`credentials.sealed` and the key that opens it, `credential.key`, both mode
 0600 on Linux and macOS): the Argon2id password hash, and any TOTP secret and

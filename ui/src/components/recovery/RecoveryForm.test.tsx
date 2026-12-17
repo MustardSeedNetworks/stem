@@ -41,12 +41,15 @@ const TOKEN_STEP: HostStep = {
   shell: 'posix',
 };
 
-function renderForm(remainingTime = 0, tokenStep?: HostStep) {
+/** Renders the form with a token expiring secondsLeft from now, if given. */
+function renderForm(secondsLeft?: number, tokenStep?: HostStep) {
+  const expiresAt =
+    secondsLeft === undefined ? undefined : new Date(Date.now() + secondsLeft * 1000).toISOString();
   return render(
     <RecoveryForm
       onRecoveryComplete={onRecoveryComplete}
       onBackToLogin={onBackToLogin}
-      remainingTime={remainingTime}
+      expiresAt={expiresAt}
       tokenStep={tokenStep}
     />,
   );

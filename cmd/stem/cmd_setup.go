@@ -24,7 +24,7 @@ const setupCommandName = "setup"
 func setupCmd(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 	fs := flag.NewFlagSet(setupCommandName, flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	username := fs.String("username", auth.FirstRunUsername, "Administrator username")
+	username := fs.String("username", setupcode.DefaultUsername, "Administrator username")
 	generate := fs.Bool("generate-password", false, "Generate a random password and print it once")
 	fromStdin := fs.Bool("password-stdin", false, "Read the password from the first line of standard input")
 	fs.Usage = func() {
