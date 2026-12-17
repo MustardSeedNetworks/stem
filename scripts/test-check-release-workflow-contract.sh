@@ -197,10 +197,10 @@ assert_rejected "workspace-assertion-removed" \
   "      - name: Formerly asserted the workspace was clean"
 
 # The builder image floats.
-builder_image=$(single_matching_line '^[[:space:]]+image: goreleaser/goreleaser-cross:')
+builder_image=$(single_matching_line '^[[:space:]]+image: ghcr.io/mustardseednetworks/goreleaser-cross:')
 assert_rejected "unpinned-builder-image" \
   "$builder_image" \
-  "      image: goreleaser/goreleaser-cross:latest"
+  "      image: ghcr.io/mustardseednetworks/goreleaser-cross:latest"
 
 # An action on the signing path floats to a tag.
 attestation_action=$(single_matching_line '^[[:space:]]+uses: actions/attest-build-provenance@')
