@@ -28,7 +28,9 @@ question:
   not have. On `lo0`, BPF read/write at RT reflected 64–1518 B with zero loss
   up to the probe's ~110–160k pps limit. At 100 Mbps the p99 was 37–38 µs.
   At default policy the p99 at 1 Mbps was 2.5–6 ms. Immediate mode is
-  required; batch writes cut CPU about 5× when reads carry several frames.
+  required, and it costs about 44 % of a core at ~110k pps. So small-frame
+  line rate is out of reach (an assumption the hardware run tests).
+  `lo0` is not Ethernet, so the Ethernet write path is still untested.
   No published macOS BPF throughput figures were found. The findings tag
   each claim as measured, primary source or assumption, and list the open
   questions only hardware can settle.
@@ -109,8 +111,14 @@ owner is getting a Thunderbolt 10GbE adapter for the Mac.
    - at 1 Mbps: IPDV above 50 µs.
 
    If any is hit, take option 5 and record the numbers here. Otherwise build
-   option 1 in the product. Loopback already passes all three at RT: 512 B at
-   100 Mbps shows 0 loss and p99 38 µs, and 1 Mbps shows IPDV 9–13 µs.
+   option 1 in the product. On loopback the absolute numbers are encouraging:
+   512 B at 100 Mbps showed 0 loss and p99 38 µs, and 1 Mbps showed IPDV
+   9–13 µs. The p99 criterion needs the Linux baseline, which only the wire
+   run gives.
+
+   **Record, don't kill, on throughput.** Write down the highest zero-loss
+   rate per frame size. A macOS reflector that is steady but cannot do
+   small-frame line rate still ships, with that limit shown in the UI.
 4. **Either way**, delete the dead `__APPLE__` scaffolding in `core.c`: the
    GCD queues, the missing `get_bpf_platform_ops()` and the unsourced banner.
    ADR-0014's "macOS (BPF) keeps its own path" is wrong today; the stem-afxdp

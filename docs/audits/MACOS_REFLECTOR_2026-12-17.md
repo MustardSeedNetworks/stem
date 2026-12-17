@@ -31,13 +31,23 @@ Every claim carries one tag:
 5. **Scheduling is the main lever.** **[M]**
    - At default policy, a BPF reflector has a millisecond tail even at 1 Mbps.
    - At Mach `THREAD_TIME_CONSTRAINT_POLICY` the tail is tens of microseconds.
-6. **Immediate mode is required; batch writes save CPU.** **[M]**
+6. **Immediate mode is required; it costs CPU at high rates.** **[M]**
    - Without `BIOCIMMEDIATE` the p50 is 1.5–6 ms.
-   - Batched writes cut CPU about 5× when a read returns several frames.
+   - With it, a read returns about one frame, so the reflector spends about
+     44 % of a core at ~110k pps.
+   - Batch writes cut CPU about 5×, but this was measured only with
+     immediate mode **off**. In the chosen config (immediate on) they made no
+     difference. **[A]** At line rate on a NIC, reads will carry several
+     frames and batching should pay off. Open question 3 tests this.
 7. **No ceiling found yet.** **[M]**
    - On loopback the reflector held ≥160k pps with 0–0.018 % loss at 5.5 %
-     CPU. The probe, not the reflector, was the limit.
-   - A real NIC is needed to find the ceiling.
+     CPU (immediate off, batch on). The probe, not the reflector, was the
+     limit.
+   - For scale, line rate is 1.49M pps at 64 B on 1 Gbps and 14.9M pps on
+     10 Gbps. **[A]** One BPF worker at ~44 % of a core per ~110k pps in
+     immediate mode will not reach small-frame line rate even at 1 Gbps.
+     Expect a macOS reflector to be latency-good at low and medium rates and
+     throughput-limited at small frames. Open question 1 measures it.
 8. **Nobody has published macOS BPF throughput figures that we could find**
    (see "Published numbers").
 
@@ -48,7 +58,7 @@ carrying IPv4/UDP on a physical NIC, at line rate?
 
 | Lever | ITO reflection | Evidence | Entitlement | Notarization / approval | Interface to Stem |
 | --- | --- | --- | --- | --- | --- |
-| BPF `/dev/bpfN` | **Yes** | **[P]** xnu `bsd/net/bpf.c`: with `BIOCSHDRCMPLT` a write goes out as given. **[M]** read, write and the ioctls below work here | None. Node permission only | None beyond the existing Developer ID `.pkg`. The daemon runs as root (**[P]** `deploy/launchd/com.stem.plist` has no `UserName`) | C backend behind `platform_ops_t` |
+| BPF `/dev/bpfN` | **Yes** | **[P]** xnu `bsd/net/bpf.c`: with `BIOCSHDRCMPLT` a write goes out as given. **[M]** read, write and the ioctls below work here, but only on `lo0` (`DLT_NULL`). Writing a full Ethernet header is not yet exercised (open question 11) | None. Node permission only | None beyond the existing Developer ID `.pkg`. The daemon runs as root (**[P]** `deploy/launchd/com.stem.plist` has no `UserName`) | C backend behind `platform_ops_t` |
 | Network.framework [`NWEthernetChannel`](https://developer.apple.com/documentation/network/nwethernetchannel) | **No** | **[P]** SDK `Network.framework/Headers/ethernet_channel.h`: the EtherType "cannot be an EtherType already handled by the system, such as IPv4" | `com.apple.developer.networking.custom-protocol` (same header and doc page) | — | — |
 | [`NEFilterPacketProvider`](https://developer.apple.com/documentation/networkextension/nefilterpacketprovider) | **No** | **[P]** SDK `NetworkExtension.framework/Headers/NEFilterPacketProvider.h`: the handler gets `const void *packetBytes` and returns Allow, Drop or Delay. There is no inject or modify call | `com.apple.developer.networking.networkextension` (packet filter, system extension) | System extension approval: System Settings → General → Login Items & Extensions on macOS 15+ ([Apple support 120363](https://support.apple.com/en-us/120363)). **[A]** Developer ID + notarization (Apple TN3134, not fetched) | XPC to a Swift app |
 | [`NEPacketTunnelProvider`](https://developer.apple.com/documentation/networkextension/nepackettunnelprovider) / [`NEAppProxyProvider`](https://developer.apple.com/documentation/networkextension/neappproxyprovider) | **No** | **[P]** SDK `NEPacketTunnelFlow.h`: it is used "to tunnel IP packets". App proxies carry TCP/UDP flows (`NEAppProxyFlow`), not frames | `com.apple.developer.networking.networkextension` | As above | — |
@@ -112,6 +122,17 @@ and this session has none. So the spike runs BPF on `lo0`.
   64/512 B and "max" are probe-limited.
 - **[A]** `lo0` has no NIC, driver or interrupt path. On a wire those add
   latency and change the ceiling.
+- **[M]** `lo0` frames carry a 4-byte address-family header, not Ethernet, so
+  the Ethernet write path (`BIOCSHDRCMPLT` with a full header) is not
+  exercised.
+- **[M]** One run per cell. The wake bench showed default-policy results vary
+  about 5× between runs, so read the default rows as an order of magnitude.
+- **[M]** The probe's sender spins at RT priority on the same cores. Above
+  1 Mbps it starves a default-priority reflector. So the default-policy rows
+  at 100 Mbps and above are a loopback artifact, not evidence about macOS
+  defaults. The 1 Mbps rows are valid.
+- **[M]** RTT uses the kernel receive stamp: 0 of 2,000 replies fell back to
+  user time in a check run.
 
 **Reflector at RT policy vs default, and a socket-echo reference (RT).**
 Config: 16 MiB buffer, immediate on, single writes. Latencies in µs.
@@ -152,13 +173,14 @@ it is left out.
 
 - At RT, BPF reflects with zero loss in every cell. Its p99 at 100 Mbps
   (37–38 µs) is close to the RT socket echo's.
-- At default policy the same code has a 2.5–6 ms p99 at 1 Mbps. It falls
-  behind and drops above ~150k pps.
+- At default policy the same code has a 2.5–6 ms p99 at 1 Mbps. The
+  default rows at higher rates are the probe-starvation artifact noted
+  above.
 - With the reflector busy, RT throttles the same-host probe: tx was
   ~110–120k pps at RT against ~150–190k at default. That is CPU sharing on
   loopback. **[A]** It will not carry over to a separate prober on a wire.
 
-**Tuning variants (all RT, 512 B).** Latencies in µs.
+**Tuning variants (all RT, 512 B; 11 of 16 runs shown, all in `variants.jsonl`).** Latencies in µs.
 
 | Buffer | Immediate | Batch write | Rate | tx pps | Loss | p50 | p99 | p99.9 | IPDV | CPU |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -180,10 +202,12 @@ it is left out.
   buffer to fill or for the 1 ms read timeout, so latency grows with buffer
   size.
 - In immediate mode a read returns about one frame, so batch writes have
-  nothing to batch. They pay off when reads return many frames: CPU went
-  from 25.7 % to 5.5 % at max.
-- So: immediate mode always, plus a batch write whenever a read returns more
-  than one frame.
+  nothing to batch: CPU is the same with and without them. They pay off
+  only when reads return many frames, which here meant immediate mode off:
+  CPU went from 25.7 % to 5.5 % at max.
+- **[A]** Proposed design: immediate mode always, plus a batch write whenever
+  a read returns more than one frame. Whether reads on a busy 10GbE NIC
+  return several frames is open question 3.
 
 ## Scheduling bench (measured)
 
@@ -253,6 +277,7 @@ prober host (dev-srv-fedora).
 | 8 | Behaviour of the in-box Thunderbolt 10GbE driver (Aquantia or Intel chipset) | [A] | Record the adapter's chipset and driver (System Information → Ethernet), then rerun 1–3 |
 | 9 | Long-run stability: sleep, App Nap, battery power state | [A] a root LaunchDaemon is not subject to App Nap | A 1-hour run on battery and on AC; latency drift |
 | 10 | NetAlly interoperability (ITO PROBEOT reflection, TOS wiggle) | [A] same C reflection code as Linux | A real NetAlly test against the Mac |
+| 11 | The Ethernet write path: a BPF write of a full Ethernet frame with `BIOCSHDRCMPLT` | [P] xnu source says yes; not exercised | A `feth` pair (needs root, no NIC) or the 10GbE adapter: reflect, then capture on the peer |
 
 ## Evidence files
 
