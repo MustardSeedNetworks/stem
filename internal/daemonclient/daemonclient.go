@@ -202,7 +202,7 @@ func (c *Client) ConfigureReflector(ctx context.Context, cfg api.ReflectorConfig
 	return response.Warning, nil
 }
 
-// ReflectorStats reports the reflector'"'"'s counters.
+// ReflectorStats reports the reflector's counters.
 func (c *Client) ReflectorStats(ctx context.Context) (api.ReflectorStats, error) {
 	var stats api.ReflectorStats
 	if err := c.do(ctx, http.MethodGet, pathReflectorStats, nil, &stats); err != nil {
@@ -212,10 +212,12 @@ func (c *Client) ReflectorStats(ctx context.Context) (api.ReflectorStats, error)
 }
 
 // Build returns the daemon's /__version fields: version, commit, buildTime,
-// uiBuildHash.
+// uiBuildHash. The route needs no credential, so it answers a daemon still
+// waiting for setup too: the update health check asks it right after a
+// restart, before anyone may have set up the install (#2376).
 func (c *Client) Build(ctx context.Context) (map[string]string, error) {
 	var build map[string]string
-	if err := c.do(ctx, http.MethodGet, pathBuildVersion, nil, &build); err != nil {
+	if err := c.attempt(ctx, http.MethodGet, pathBuildVersion, nil, &build); err != nil {
 		return nil, err
 	}
 	return build, nil
@@ -347,7 +349,9 @@ func (c *Client) attempt(ctx context.Context, method, path string, body, out any
 	if err != nil {
 		return fmt.Errorf("build request: %w", err)
 	}
-	req.Header.Set("Authorization", "Bearer "+c.token)
+	if c.token != "" {
+		req.Header.Set("Authorization", "Bearer "+c.token)
+	}
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
