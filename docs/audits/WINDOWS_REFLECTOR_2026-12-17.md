@@ -15,7 +15,7 @@ reference is NetAlly's Windows reflector, which the owner reports at about
   - macOS is in the same position. ADR-0014 §2 said "macOS (BPF) and Windows
     (Npcap) keep their own paths", and that was not true of the code.
 - So there is nothing of Stem's to tune or measure. The question is **which
-  Windows path to build first**, and ADR-0015 answers it.
+  Windows path to build first**, and ADR-0016 answers it.
 - **No measurements were run.** The benchmark host named in the brief
   (`dev-srv-windows2025`) does not answer, and the lab has no running Windows
   Server VM. Loading the reference driver also needs test signing in that VM,

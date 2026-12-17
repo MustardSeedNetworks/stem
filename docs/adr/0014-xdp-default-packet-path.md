@@ -128,7 +128,7 @@ On Linux the dataplane tries, in order, and records the first that works:
 The ladder is explicit, not left to the kernel's default. The rung reached is
 then a fact the dataplane reports, not a guess from `XDP_OPTIONS` after the
 fact. macOS and Windows have no packet path yet (the earlier text here said
-they did; see ADR-0015). When they gain one, it reports the same way. The
+they did; see ADR-0015 for macOS and ADR-0016 for Windows). When they gain one, it reports the same way. The
 pure-Go portable builds report "packet path not built in this edition".
 
 **Zero-copy vs copy.**

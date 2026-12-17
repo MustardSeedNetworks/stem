@@ -1,4 +1,4 @@
-# ADR-0015: The Windows reflector packet path
+# ADR-0016: The Windows reflector packet path
 
 **Status:** Proposed (2026-12-17)
 
@@ -33,7 +33,10 @@ other ways to get frames:
 Four facts decide the ranking (sources are in the findings):
 
 1. **Npcap's free edition may not be redistributed.** Shipping it in a product
-   needs an OEM license (enterprise tier $79,980 plus $19,980 a year).
+   needs an OEM license (enterprise tier $79,980 plus $19,980 a year). The
+   fleet already handles this for Seed and NIAC: the installer launches the
+   official Npcap installer for the user to click through, and we never
+   bundle it (owner decisions §36.3).
 2. **Windows Server 2016 and later loads no attestation-signed driver.** A
    driver of our own that runs on Server needs HLK testing and WHCP signing.
    On Windows 10/11 client, attestation signing (an EV certificate) is enough.
@@ -65,7 +68,7 @@ them all. If the far ends are mostly servers, option 2 gains weight.
 | 2 | **XDP for Windows**: a REDIRECT rule on the ITO UDP port to an AF_XDP socket; swap in user space, TX on the same socket | Kernel bypass. Should beat RIO and approach the Linux AF_XDP rung. | **Medium.** Go bindings for the XSK API (header-only ioctls), the installer adds Microsoft's NuGet runtime, and the interface-approval flow from ADR-0014 §5. | Server 2022/2025 x64 only | **Second**, only if RIO measures short on Server |
 | 2b | **XDP for Windows with an eBPF program**: match the signature, swap, and transmit in the kernel | Close to a filter driver, with no driver of ours. | **Blocked by signing.** eBPF for Windows is not production-signed, and native programs need signing. | Server 2022/2025 x64, test-signed only | **Not now.** Revisit when Microsoft production-signs eBPF for Windows. |
 | 3 | **Our own NDIS lightweight filter** (from Microsoft's public `ndislwf` sample, not the reference) | Highest ceiling: the reference's design, plus the allocation fixes its own plan names. | **High and permanent.** Kernel C that parses attacker-controlled frames at DISPATCH_LEVEL, where a bug crashes the host. EV certificate plus attestation every release for client. HLK lab plus WHCP every release for Server. An INetCfg installer. Support for a kernel component on customer machines. | Client via attestation; Server only after HLK | **Don't build now** (gates below) |
-| 4 | **Npcap** | User-mode capture and inject. Estimated below RIO for a responder, because every frame is copied through the driver's ring (not measured). | **Blocked by licence.** Free edition can't be redistributed. Asking users to install it themselves puts a third-party licence on our Free tier. | All, with Npcap installed | **Reject** |
+| 4 | **Npcap**, installed by the user through the official installer (the fleet's Seed/NIAC pattern, owner decisions §36.3: we never bundle it) | User-mode capture and inject. Estimated below RIO for a responder, because every frame is copied through the driver's ring (not measured). Unlike RIO, it can do `mac`-only mode and match the signature on any port. | **Medium.** A cgo or `wpcap.dll` binding, an extra install step on every Windows reflector host, and Npcap's own licence terms on that host. Bundling would need the paid OEM licence. | All, once Npcap is installed | **Fallback** if RIO fails the NetAlly compatibility check and the host is not Server |
 
 The brief's Npcap tuning levers were a batched send queue, a larger kernel
 buffer, immediate mode, thread priority and CPU placement. The licence rules
@@ -149,13 +152,14 @@ fails gates 1–3 today. Revisit it only if all three hold:
    - **Target:** 1 Gbps line rate at 512 and 1518 B with zero loss, and p99.9
      under 200 µs at 1 Mbps.
    - **Stretch:** within 50% of the reference at 1518 B on 10G.
-3. **Kill criteria for option 1** (stop and go to option 2):
+3. **Kill criteria for option 1** (stop, and go to option 2 on Server or
+   option 4 on client):
    - a real NetAlly tester rejects stack-built replies; or
    - option 1 misses the 1 Gbps target on a 1G link.
 4. **Option 2** goes ahead only after step 2's numbers, and only for Server.
 5. **Option 3** is out of scope until the revisit condition above is met.
 6. **Correct ADR-0014 §2.** The code has no macOS or Windows packet path.
-   macOS gets its own ADR: BPF devices, the same ranking exercise.
+   macOS is ADR-0015 (BPF, stem#2390).
 
 ## Delivery (each a reviewed PR; none starts before owner approval)
 
