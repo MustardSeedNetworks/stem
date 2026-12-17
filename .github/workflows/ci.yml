@@ -253,15 +253,13 @@ jobs:
         # Anti-regression floor. Overall coverage is ~77% since the STM-6
         # ratchet. Platform code in the Linux dataplane still pulls the
         # average down; database, auth, and api are ahead of the floor.
-        # Ratchet: 70 now, 75 next, 80 long-term. bc -l may print 1 or 1.0.
+        # Ratchet: 70 now, 75 next, 80 long-term. awk compares the decimals;
+        # the fleet CI image the job runs in has no bc.
         MIN_COVERAGE=70
-        below=$(echo "$COVERAGE < $MIN_COVERAGE" | bc -l)
-        case "$below" in
-          1*)
-            echo "ERROR: Coverage $COVERAGE% is below minimum threshold of $MIN_COVERAGE%"
-            exit 1
-            ;;
-        esac
+        if awk -v c="$COVERAGE" -v m="$MIN_COVERAGE" 'BEGIN { exit !(c < m) }'; then
+          echo "ERROR: Coverage $COVERAGE% is below minimum threshold of $MIN_COVERAGE%"
+          exit 1
+        fi
 
   # Stays in this file. ci-backend.yml's lint-windows job cannot pass
   # only-new-issues and runs on every event. This repo has pre-existing
