@@ -754,6 +754,46 @@ func TestClientRefreshesCSRFAfterRotation(t *testing.T) {
 	}
 }
 
+// /__version needs no credential, so the update health check can read it from
+// a daemon still waiting for setup, and sends no empty bearer doing so.
+func TestBuildOnASetupPendingDaemon(t *testing.T) {
+	t.Parallel()
+	rec := &recorder{}
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		rec.add(r)
+		writeJSON(t, w, map[string]string{"version": "0.49.0", "uiBuildHash": "abc"})
+	}))
+	t.Cleanup(srv.Close)
+	dir := t.TempDir()
+	caFile := filepath.Join(dir, "server.crt")
+	writePEM(t, caFile, srv.Certificate().Raw)
+	if err := daemonconn.Publish(
+		dir,
+		daemonconn.Descriptor{URL: srv.URL, SetupPending: true, CAFile: caFile},
+	); err != nil {
+		t.Fatal(err)
+	}
+
+	c, err := daemonclient.Open(dir)
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	build, err := c.Build(t.Context())
+	if err != nil {
+		t.Fatalf("Build on a setup-pending daemon: %v", err)
+	}
+	if build["version"] != "0.49.0" {
+		t.Errorf("version = %q, want 0.49.0", build["version"])
+	}
+	got := rec.last()
+	if got.URL.Path != "/__version" {
+		t.Errorf("path = %q, want /__version", got.URL.Path)
+	}
+	if auth := got.Header.Get("Authorization"); auth != "" {
+		t.Errorf("Authorization = %q, want none", auth)
+	}
+}
+
 // A daemon still waiting for setup has no credential to hand out; the CLI says
 // what to do instead of presenting an empty bearer.
 func TestOpenOnASetupPendingDaemon(t *testing.T) {
