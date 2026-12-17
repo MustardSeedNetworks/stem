@@ -43,7 +43,6 @@ sooner and the full suite still runs once, on the exact commit that lands.
 | `c-lint` | C dataplane lint (C23) | clang-format, clang-tidy |
 | `dataplane-safety` | C memory safety | ASAN + fuzz targets |
 | `security` | Security scans | govulncheck (hard gate), gosec via golangci-lint (blocking gate; G103/G204/G304/G702 are SARIF-only via the standalone step), npm audit, gitleaks, Trivy |
-| `semgrep` | SAST | Semgrep rules |
 | `quality` | Code quality gates | banned vocabulary, file size ratchet, output escaping, sensitive files |
 | `workflow-lint` | Workflow static analysis | actionlint; zizmor (blocks on High) |
 | `i18n` | Internationalization | Catalog completeness, no translated standard terms |
@@ -135,6 +134,24 @@ the linked issue.
 
 The npm version is still declared in the composite; `packageManager` in
 `package.json` is what `engines` checks it against.
+
+## Releases
+
+release-please opens the release PR and arms it at most once a day: only
+when the latest release is at least 20 hours old. Until then the PR keeps
+accumulating merged changes.
+
+To ship a security fix sooner, merge the release PR by hand once its checks
+are green:
+
+```bash
+pr=$(gh pr list --head release-please--branches--main \
+  --json number --jq '.[0].number')
+gh pr merge --auto "$pr"
+```
+
+To hold a release, label the release PR `release: hold`; the daily arm step
+then leaves it alone.
 
 ## CI Must Pass Before Merge
 

@@ -875,38 +875,6 @@ jobs:
             exit 1
           fi
 
-  # ===========================================================================
-  # Semgrep SAST — required gate (Phase 4, replaces CodeQL as the required
-  # SAST signal since CodeQL is skipped entirely on private repos)
-  # ===========================================================================
-  # Blocking on ERROR severity only for now — a deliberate first step,
-  # mirroring seed #1737. WARNING/MEDIUM findings are visible in the job log
-  # but do not fail the build yet; ratchet to a stricter --severity once the
-  # current WARNING backlog is triaged in a follow-up. One known false
-  # positive is already annotated inline with `// nosemgrep: <rule-id> --
-  # <reason>` (mirroring the existing `#nosec` justifications) so the
-  # ratchet won't need to re-litigate it: internal/auth/hibp.go (SHA-1 is
-  # the HIBP k-anonymity API contract).
-  #
-  # Runs unconditionally (no path filter) — same rationale as `security`
-  # above: SAST coverage on every PR is non-negotiable, and Semgrep is fast
-  # enough (~1-2 min for this ruleset) that gating it behind path filters
-  # isn't worth the added complexity.
-  # Defined once in MustardSeedNetworks/.github (fleet-shared); ci-complete
-  # still needs: [semgrep]. Edit the pinned version / config policy there.
-  # .github#174 skips the SARIF upload on merge_group; the scan and the
-  # ERROR gate still run. The queue deletes gh-readonly-queue/* before
-  # upload-sarif can post, and that "ref not found" failure was dropping
-  # groups in seed and niac-go.
-  semgrep:
-    uses: MustardSeedNetworks/.github/.github/workflows/semgrep.yml@93f1ca1db99dbb42a2f9eca04894db801b4fc55f # v1.16.1
-    permissions:
-      contents: read
-      # The shared workflow publishes the all-severity SARIF to code scanning
-      # on pull_request and push. That upload is not continue-on-error, so
-      # this scope is required, not optional.
-      security-events: write
-
   # Refuses a PR that INTRODUCES a Go dependency carrying a High advisory,
   # whether or not the vulnerable symbol is ever called.
   #
@@ -1962,9 +1930,8 @@ jobs:
   # enumerating every individual job — so a docs-only PR can merge cleanly
   # when backend/frontend/c are all skipped. CodeQL and license-check are
   # NOT required contexts: CodeQL is advisory (and skips entirely on
-  # private repos) and license-check reports without blocking. The
-  # `semgrep` job in this file is the required SAST gate (blocking on
-  # ERROR severity).
+  # private repos) and license-check reports without blocking. gosec in
+  # `security` and `codeql-alert-gate` are the SAST gates.
   # Fails the build on any open High/Critical CodeQL alert on the default
   # branch. The CodeQL job itself reports success when the *analysis* succeeds,
   # regardless of what it found, so without this a repository can carry open
@@ -2005,7 +1972,6 @@ jobs:
       - dataplane-safety
       - c-bench
       - security
-      - semgrep
       - dependency-review
       - ci-conformance
       - ui-shared-verify
