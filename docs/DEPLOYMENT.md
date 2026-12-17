@@ -146,6 +146,20 @@ the service can read the store. `--username NAME` picks a name other than
 `admin`, under the same rule as the setup page. The password must pass the same policy as the setup page. A daemon
 that is already set up is refused: reset a forgotten password with recovery.
 
+On Windows, run it from an elevated (Run as administrator) PowerShell:
+
+```powershell
+Stop-Service Stem
+stem setup --generate-password
+Start-Service Stem
+```
+
+The files it writes in `C:\ProgramData\stem\auth` are owned by Administrators
+and grant full control to SYSTEM and Administrators only, with inheritance
+removed and no entry for your own account, so the `LocalSystem` service accepts
+them at start. Any other data directory (`STEM_DATA_DIR` for a foreground
+`stem web`) also grants the account that runs the command.
+
 Password recovery replaces the password and removes the TOTP secret and every
 passkey in one write, and ends every session: the operator signs in with the
 new password and enrols the factors again. Create the trigger file

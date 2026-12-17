@@ -11,11 +11,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 
 	"github.com/MustardSeedNetworks/foundation/pkg/credstore"
 	"github.com/MustardSeedNetworks/foundation/pkg/password"
 	"github.com/MustardSeedNetworks/foundation/pkg/securedir"
+
+	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
 )
 
 // ErrAlreadyClaimed is returned by a claim on a daemon that already has an
@@ -49,14 +52,36 @@ func PathsFor(dataDir string) (Paths, error) {
 	}, nil
 }
 
-// Trust is the securedir trust for the identity this process runs as, shared
-// by every private directory the daemon and `stem setup` open.
-func Trust() (securedir.Options, error) {
+// Trust is the securedir trust for the private directories under dataDir,
+// shared by the daemon and `stem setup`. The installed service's data
+// directory gets the service's trust whoever writes it: on Windows that is
+// SYSTEM and Administrators alone, all the LocalSystem service accepts at
+// start, so an administrator's console must not add its own account (#2377).
+// Any other directory trusts the identity this process runs as.
+func Trust(dataDir string) (securedir.Options, error) {
+	if isServiceDataDir(dataDir, daemonconn.PackagedDataDir()) {
+		return securedir.Options{}, nil
+	}
 	trust, err := credstore.ProcessTrust()
 	if err != nil {
 		return securedir.Options{}, fmt.Errorf("resolve the process identity: %w", err)
 	}
 	return trust, nil
+}
+
+// isServiceDataDir reports whether dataDir is serviceDir. It compares the
+// directories themselves, so case, 8.3 names and links all resolve; a
+// directory that cannot be read is not the service's.
+func isServiceDataDir(dataDir, serviceDir string) bool {
+	got, err := os.Stat(dataDir)
+	if err != nil {
+		return false
+	}
+	want, err := os.Stat(serviceDir)
+	if err != nil {
+		return false
+	}
+	return os.SameFile(got, want)
 }
 
 // OpenStore opens the credential store at paths.Store. A store that exists
