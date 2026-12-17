@@ -12,33 +12,11 @@ import (
 	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 	"github.com/MustardSeedNetworks/foundation/pkg/authlog"
 	"github.com/MustardSeedNetworks/foundation/pkg/credstore"
-	"github.com/MustardSeedNetworks/foundation/pkg/securedir"
 	"github.com/MustardSeedNetworks/foundation/pkg/setupcode"
 
 	"github.com/MustardSeedNetworks/stem/internal/auth"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 )
-
-// SetupStatusResponse is the response from the setup status endpoint.
-type SetupStatusResponse struct {
-	NeedsSetup bool `json:"needsSetup"`
-	// Username is the wizard's default while setup is pending and the
-	// administrator's name afterwards.
-	Username          string `json:"username,omitempty"`
-	SuggestedPassword string `json:"suggestedPassword,omitempty"`
-	// SetupCodeStep is how an administrator on the host reads the one-time
-	// setup code setup/complete requires: the file and the exact command for
-	// this host. The code itself is never returned here.
-	SetupCodeStep *securedir.HostStep `json:"setupCodeStep,omitempty"`
-}
-
-// SetupCompleteRequest is the request body for completing setup.
-type SetupCompleteRequest struct {
-	// Username names the administrator; credstore.ValidateUsername is the rule.
-	Username   string `json:"username"`
-	Password   string `json:"password"`
-	SetupToken string `json:"setupToken"`
-}
 
 // handleSetupStatus reports whether initial setup is required and, while it
 // is, where the operator finds the setup code. A code lives fifteen minutes,
@@ -50,22 +28,18 @@ func (s *Server) handleSetupStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	resp := SetupStatusResponse{
-		NeedsSetup:        s.needsInitialSetup(),
-		Username:          s.authManager.GetUsername(),
-		SuggestedPassword: "",
-		SetupCodeStep:     nil,
-	}
-	if resp.NeedsSetup {
-		if suggestedPassword, err := setupcode.GeneratePassword(); err == nil {
-			resp.SuggestedPassword = suggestedPassword
-		}
+	// A claimed daemon answers only needsSetup: the administrator's name is
+	// not for an unauthenticated caller.
+	resp := setupcode.Status{NeedsSetup: false, DefaultUsername: "", SetupCodeStep: nil, ExpiresAt: nil}
+	if s.needsInitialSetup() {
 		if issued, err := s.setupCode(); err == nil {
-			step := securedir.ReadStep(issued.Path)
-			resp.SetupCodeStep = &step
+			resp = setupcode.PendingStatus(issued)
+		} else {
+			resp = setupcode.Status{
+				NeedsSetup: true, DefaultUsername: setupcode.DefaultUsername, SetupCodeStep: nil, ExpiresAt: nil,
+			}
 		}
 	}
-
 	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, resp)
 }
 
@@ -103,13 +77,13 @@ func (s *Server) handleSetupComplete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var req SetupCompleteRequest
+	var req setupcode.CompleteRequest
 	if !decodeJSONStrict(w, r, &req, maxRequestBodySize) {
 		return
 	}
 
 	username := req.Username
-	err := s.setupCodes.Redeem(r.Context(), strings.TrimSpace(req.SetupToken), func(context.Context) error {
+	err := s.setupCodes.Redeem(r.Context(), strings.TrimSpace(req.Code), func(context.Context) error {
 		if nameErr := credstore.ValidateUsername(username); nameErr != nil {
 			return nameErr
 		}
@@ -174,7 +148,7 @@ func (s *Server) writeSetupCodeError(w http.ResponseWriter, r *http.Request, msg
 	if issued, err := s.setupCode(); err == nil {
 		hint = "Copy the code from " + issued.Path + " on the daemon's host (`sudo cat " + issued.Path + "`), then try again."
 	}
-	writeError(w, r, apierr.New(apierr.PermissionDenied, msg, hint).WithField("setupToken"))
+	writeError(w, r, apierr.New(apierr.PermissionDenied, msg, hint).WithField("code"))
 }
 
 // needsInitialSetup reports whether the daemon is still unclaimed: no

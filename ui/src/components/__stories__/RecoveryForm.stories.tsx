@@ -15,7 +15,7 @@ export const Default: Story = {
   args: {
     onRecoveryComplete: () => {},
     onBackToLogin: () => {},
-    remainingTime: 600,
+    expiresAt: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
     tokenStep: {
       file: '/var/lib/stem/recovery/recovery-token',
       command: 'sudo -u stem cat /var/lib/stem/recovery/recovery-token',

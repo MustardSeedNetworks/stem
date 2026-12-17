@@ -7,22 +7,13 @@
     "label": "Admin username",
     "description": "1 to 64 characters without spaces. You sign in with this name."
   },
-  "setupToken": {
-    "label": "Setup token",
-    "placeholder": "Paste the setup token",
-    "help": "Only an administrator on the machine Stem runs on can claim it. Run this command there to print the one-time setup token, then paste it below."
+  "setupCode": {
+    "label": "Setup code",
+    "placeholder": "Paste the setup code",
+    "help": "Only an administrator on the machine Stem runs on can claim it. Run this command there to print the one-time setup code, then paste it below.",
+    "expires": "This code works until {{time}}. After that, reload this page and a new one is written."
   },
   "password": {
-    "chooseMethod": "Choose password method",
-    "custom": {
-      "title": "Create my own password",
-      "description": "Enter a custom password of your choice."
-    },
-    "generated": {
-      "title": "Use generated password",
-      "description": "Use a secure random password (save it somewhere safe!).",
-      "saveWarning": "Save this password securely - you won't see it again!"
-    },
     "label": "Password",
     "minLength": "Minimum {{count}} characters",
     "placeholder": "Enter password",
@@ -32,11 +23,8 @@
     }
   },
   "buttons": {
-    "copied": "Copied!",
     "settingUp": "Setting up...",
-    "completeSetup": "Complete Setup",
-    "copyTooltip": "Copy to clipboard",
-    "copyPassword": "Copy password to clipboard"
+    "completeSetup": "Complete Setup"
   },
   "role": {
     "title": "Choose this stem's role",

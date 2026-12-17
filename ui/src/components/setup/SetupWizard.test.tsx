@@ -55,12 +55,12 @@ function renderWizard(props: Partial<Parameters<typeof SetupWizard>[0]> = {}) {
   return { onComplete, onLogin, setRole };
 }
 
-async function fillToken(token = 'token-abc') {
-  await userEvent.type(screen.getByTestId('setup-token'), token);
+async function fillCode(code = 'code-abc') {
+  await userEvent.type(screen.getByTestId('setup-code'), code);
 }
 
 async function fillPassword(password = GOOD_PASSWORD) {
-  await fillToken();
+  await fillCode();
   await userEvent.type(screen.getByLabelText(/^password$/i), password);
   await userEvent.type(screen.getByLabelText(/confirm password/i), password);
 }
@@ -87,7 +87,7 @@ describe('SetupWizard — completing setup', () => {
     cleanup();
   });
 
-  it('shows the command that prints the setup token on the host', () => {
+  it('shows the command that prints the setup code on the host', () => {
     renderWizard();
 
     expect(screen.getByTestId('setup-code-step-command')).toHaveTextContent(
@@ -95,7 +95,7 @@ describe('SetupWizard — completing setup', () => {
     );
   });
 
-  it('posts the password with the setup token the operator pasted', async () => {
+  it('posts the password with the setup code the operator pasted', async () => {
     renderWizard();
     await fillPassword();
     await submit();
@@ -106,9 +106,9 @@ describe('SetupWizard — completing setup', () => {
         expect.objectContaining({
           method: 'POST',
           body: JSON.stringify({
+            code: 'code-abc',
             username: 'admin',
             password: GOOD_PASSWORD,
-            setupToken: 'token-abc',
           }),
         }),
       );
@@ -127,7 +127,7 @@ describe('SetupWizard — completing setup', () => {
   });
 
   it('logs in with the new password and hands control back', async () => {
-    const { onLogin, onComplete } = renderWizard({ username: 'operator' });
+    const { onLogin, onComplete } = renderWizard({ defaultUsername: 'operator' });
     await fillPassword();
     await submit();
 
@@ -164,7 +164,7 @@ describe('SetupWizard — validation and errors', () => {
     cleanup();
   });
 
-  it('refuses to submit without the setup token', async () => {
+  it('refuses to submit without the setup code', async () => {
     vi.stubGlobal('fetch', vi.fn());
     renderWizard();
     await userEvent.type(screen.getByLabelText(/^password$/i), GOOD_PASSWORD);
@@ -172,7 +172,7 @@ describe('SetupWizard — validation and errors', () => {
     await submit();
 
     await waitFor(() => {
-      expect(screen.getByText(/setup token is required/i)).toBeInTheDocument();
+      expect(screen.getByText(/setup code is required/i)).toBeInTheDocument();
     });
     expect(vi.mocked(fetch)).not.toHaveBeenCalled();
   });
@@ -180,7 +180,7 @@ describe('SetupWizard — validation and errors', () => {
   it('refuses mismatched passwords without calling the server', async () => {
     vi.stubGlobal('fetch', vi.fn());
     renderWizard();
-    await fillToken();
+    await fillCode();
     await userEvent.type(screen.getByLabelText(/^password$/i), GOOD_PASSWORD);
     await userEvent.type(screen.getByLabelText(/confirm password/i), 'something-else-entirely');
     await submit();
@@ -189,7 +189,7 @@ describe('SetupWizard — validation and errors', () => {
       expect(screen.getByText(/do not match/i)).toBeInTheDocument();
     });
     // Before the schema fix this submitted anyway, with a body carrying only
-    // the setup token and no password at all.
+    // the setup code and no password at all.
     expect(vi.mocked(fetch)).not.toHaveBeenCalled();
   });
 
@@ -213,9 +213,9 @@ describe('SetupWizard — validation and errors', () => {
           new Response(
             JSON.stringify({
               code: 'invalid_input',
-              message: 'setup token already used',
+              message: 'setup code already used',
               hint: 'Read the new code from the file named on this page.',
-              field: 'setupToken',
+              field: 'code',
               requestId: 'req-setup-1',
             }),
             { status: 400, headers: { 'Content-Type': 'application/json' } },
@@ -228,7 +228,7 @@ describe('SetupWizard — validation and errors', () => {
     await submit();
 
     await waitFor(() => {
-      expect(screen.getByTestId('action-error')).toHaveTextContent('setup token already used');
+      expect(screen.getByTestId('action-error')).toHaveTextContent('setup code already used');
     });
     expect(screen.getByTestId('action-error-hint')).toHaveTextContent('Read the new code');
     expect(screen.getByTestId('action-error-request-id')).toHaveTextContent('req-setup-1');
@@ -284,63 +284,35 @@ describe('SetupWizard — validation and errors', () => {
   });
 });
 
-describe('SetupWizard — generated password', () => {
+describe('SetupWizard — password and code expiry', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     cleanup();
   });
 
-  it('shows the suggested password in the clear so it can be saved', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({}) }));
-    renderWizard({ suggestedPassword: 'generated-passphrase-1' });
-
-    await userEvent.click(radio('generated'));
-
-    // A password the operator has one chance to save is useless behind dots.
-    expect(screen.getByText('generated-passphrase-1')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /copy password/i })).toBeInTheDocument();
-  });
-
-  it('submits the generated password, not an empty one', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({}) }));
-    renderWizard({ suggestedPassword: 'generated-passphrase-1' });
-
-    await fillToken();
-    await userEvent.click(radio('generated'));
-    await submit();
-
-    await waitFor(() => {
-      expect(vi.mocked(fetch)).toHaveBeenCalledWith(
-        '/api/v1/setup/complete',
-        expect.objectContaining({
-          body: JSON.stringify({
-            username: 'admin',
-            password: 'generated-passphrase-1',
-            setupToken: 'token-abc',
-          }),
-        }),
-      );
-    });
-  });
-
-  it('clears the generated value when the operator switches back to a custom one', async () => {
-    vi.stubGlobal('fetch', vi.fn());
-    renderWizard({ suggestedPassword: 'generated-passphrase-1' });
-
-    await userEvent.click(radio('generated'));
-    await userEvent.click(radio('custom'));
-
-    expect((screen.getByLabelText(/^password$/i) as HTMLInputElement).value).toBe('');
-    expect((screen.getByLabelText(/confirm password/i) as HTMLInputElement).value).toBe('');
-  });
-
-  it('offers no generated option when the server suggested nothing', () => {
+  it('asks for the password directly, leaving generation to the password manager', () => {
     vi.stubGlobal('fetch', vi.fn());
     renderWizard();
 
-    expect(screen.getAllByRole('radio').map((el) => (el as HTMLInputElement).value)).not.toContain(
-      'generated',
+    // The only radios are the role; the server no longer suggests a password.
+    expect(screen.getAllByRole('radio').map((el) => (el as HTMLInputElement).value)).toEqual([
+      'reflector',
+      'test_master',
+    ]);
+    expect(screen.getByLabelText(/^password$/i)).toHaveAttribute('autocomplete', 'new-password');
+    expect(screen.getByLabelText(/confirm password/i)).toHaveAttribute(
+      'autocomplete',
+      'new-password',
     );
+  });
+
+  it('says when the setup code stops working', () => {
+    vi.stubGlobal('fetch', vi.fn());
+    const expiresAt = '2026-12-17T18:15:00Z';
+    renderWizard({ expiresAt });
+
+    const time = new Date(expiresAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    expect(screen.getByText(new RegExp(`works until ${time}`))).toBeInTheDocument();
   });
 });
 
@@ -368,9 +340,9 @@ describe('SetupWizard — administrator username', () => {
         '/api/v1/setup/complete',
         expect.objectContaining({
           body: JSON.stringify({
+            code: 'code-abc',
             username: 'netops',
             password: GOOD_PASSWORD,
-            setupToken: 'token-abc',
           }),
         }),
       );

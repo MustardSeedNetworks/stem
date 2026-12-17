@@ -12,27 +12,9 @@ import (
 	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 	"github.com/MustardSeedNetworks/foundation/pkg/authlog"
 	"github.com/MustardSeedNetworks/foundation/pkg/recovery"
-	"github.com/MustardSeedNetworks/foundation/pkg/securedir"
 
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 )
-
-// RecoveryStatusResponse represents the recovery mode status.
-type RecoveryStatusResponse struct {
-	Active        bool `json:"active"`
-	RemainingTime int  `json:"remainingTime,omitempty"` // Seconds remaining until token expires
-	// TriggerStep creates the file that asks for a token: the file and the
-	// exact command for this host.
-	TriggerStep *securedir.HostStep `json:"triggerStep"`
-	// TokenStep prints the outstanding token, while one is.
-	TokenStep *securedir.HostStep `json:"tokenStep,omitempty"`
-}
-
-// RecoveryCompleteRequest represents a password recovery request.
-type RecoveryCompleteRequest struct {
-	Token    string `json:"token"    validate:"required"`
-	Password string `json:"password" validate:"required"`
-}
 
 // RecoveryCompleteResponse represents a recovery completion response.
 type RecoveryCompleteResponse struct {
@@ -49,21 +31,23 @@ func (s *Server) handleRecoveryStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if issued, requested, err := s.recovery.Poll(); err != nil {
+	// An unclaimed daemon has no password to recover.
+	if s.needsInitialSetup() {
+		apierr.WriteJSON(w, r, logging.Get(), http.StatusOK,
+			recovery.Status{Active: false, TriggerStep: nil, TokenStep: nil, ExpiresAt: nil})
+		return
+	}
+	// Status polls for the trigger; a token outstanding now and not before
+	// is the one this request issued. On a refused trigger it still names
+	// the trigger step, so the page can say how to ask again.
+	_, wasActive := s.recovery.Outstanding()
+	resp, err := s.recovery.Status()
+	if err != nil {
 		logging.Warn("recovery request refused", "event", "auth.recovery.trigger_refused", "error", err)
-	} else if requested {
+	} else if issued, active := s.recovery.Outstanding(); active && !wasActive {
 		logging.Info("Recovery token written; read it on this host",
 			"event", "auth.recovery.token_issued", "path", issued.Path,
 			"expires", issued.ExpiresAt.UTC().Format(time.RFC3339))
-	}
-
-	trigger := securedir.CreateStep(s.recovery.TriggerPath())
-	resp := RecoveryStatusResponse{Active: false, RemainingTime: 0, TriggerStep: &trigger, TokenStep: nil}
-	if issued, ok := s.recovery.Outstanding(); ok {
-		token := securedir.ReadStep(issued.Path)
-		resp.Active = true
-		resp.RemainingTime = int(time.Until(issued.ExpiresAt).Seconds())
-		resp.TokenStep = &token
 	}
 	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, resp)
 }
@@ -82,11 +66,8 @@ func (s *Server) handleRecoveryComplete(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	var req RecoveryCompleteRequest
+	var req recovery.CompleteRequest
 	if !decodeJSONStrict(w, r, &req, maxRequestBodySize) {
-		return
-	}
-	if !validateStruct(w, r, &req) {
 		return
 	}
 

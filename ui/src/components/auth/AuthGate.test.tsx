@@ -14,14 +14,14 @@ import { useAuthStore } from '../../stores/auth-store';
 import { AuthGate } from './AuthGate';
 
 vi.mock('../setup/SetupWizard', () => ({
-  SetupWizard: ({ username }: { username?: string }) => (
-    <div data-testid="stub-setup-wizard">setup for {username}</div>
+  SetupWizard: ({ defaultUsername }: { defaultUsername?: string }) => (
+    <div data-testid="stub-setup-wizard">setup for {defaultUsername}</div>
   ),
 }));
 
 vi.mock('../recovery/RecoveryForm', () => ({
-  RecoveryForm: ({ remainingTime }: { remainingTime?: number }) => (
-    <div data-testid="stub-recovery-form">recovery {remainingTime}</div>
+  RecoveryForm: ({ expiresAt }: { expiresAt?: string }) => (
+    <div data-testid="stub-recovery-form">recovery until {expiresAt}</div>
   ),
 }));
 
@@ -35,6 +35,8 @@ const BASE = {
   recoveryStatus: null,
   showRecoveryForm: false,
 };
+
+const EXPIRES_AT = '2026-12-17T18:15:00Z';
 
 const TRIGGER_STEP = {
   file: '/var/lib/stem/recovery/recover',
@@ -79,8 +81,8 @@ describe('AuthGate — which surface is shown', () => {
     setState({
       setupStatus: {
         needsSetup: true,
-        username: 'admin',
-        suggestedPassword: 'generated',
+        defaultUsername: 'admin',
+        expiresAt: EXPIRES_AT,
         setupCodeStep: {
           file: '/var/lib/stem/setup/setup-code',
           command: 'sudo -u stem cat /var/lib/stem/setup/setup-code',
@@ -107,11 +109,13 @@ describe('AuthGate — which surface is shown', () => {
   it('shows the recovery form when it is requested and available', () => {
     setState({
       showRecoveryForm: true,
-      recoveryStatus: { active: true, remainingTime: 900, triggerStep: TRIGGER_STEP },
+      recoveryStatus: { active: true, expiresAt: EXPIRES_AT, triggerStep: TRIGGER_STEP },
     });
     render(<AuthGate />);
 
-    expect(screen.getByTestId('stub-recovery-form')).toHaveTextContent('recovery 900');
+    expect(screen.getByTestId('stub-recovery-form')).toHaveTextContent(
+      `recovery until ${EXPIRES_AT}`,
+    );
     expect(screen.queryByTestId('login-title')).toBeNull();
   });
 
@@ -126,7 +130,9 @@ describe('AuthGate — which surface is shown', () => {
   });
 
   it('offers the recovery form, not the trigger command, while a token is outstanding', () => {
-    setState({ recoveryStatus: { active: true, remainingTime: 900, triggerStep: TRIGGER_STEP } });
+    setState({
+      recoveryStatus: { active: true, expiresAt: EXPIRES_AT, triggerStep: TRIGGER_STEP },
+    });
     render(<AuthGate />);
 
     expect(screen.getByRole('button', { name: 'Forgot password?' })).toBeInTheDocument();

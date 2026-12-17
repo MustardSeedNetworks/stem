@@ -12,12 +12,13 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/go-webauthn/webauthn/webauthn"
+
 	"github.com/MustardSeedNetworks/foundation/pkg/credstore"
 	"github.com/MustardSeedNetworks/foundation/pkg/lockout"
 	"github.com/MustardSeedNetworks/foundation/pkg/password"
 	"github.com/MustardSeedNetworks/foundation/pkg/stepup"
 	"github.com/MustardSeedNetworks/foundation/pkg/totp"
-	"github.com/go-webauthn/webauthn/webauthn"
 )
 
 var (
@@ -26,10 +27,6 @@ var (
 	// ErrPasswordHashFailed indicates the password hash routine failed.
 	ErrPasswordHashFailed = errors.New("failed to hash password")
 )
-
-// FirstRunUsername is the administrator an unconfigured daemon offers for
-// claiming through first-run setup (#1282).
-const FirstRunUsername = "admin"
 
 // Manager holds the administrator account and checks logins against it.
 type Manager struct {

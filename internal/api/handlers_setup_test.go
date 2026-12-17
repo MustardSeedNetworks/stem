@@ -191,7 +191,7 @@ func TestHandleSetupComplete(t *testing.T) {
 
 	t.Run("invalid setup token", func(t *testing.T) {
 		s := setupServerClaimed(t, false)
-		body := bytes.NewBufferString(`{"password":"SecurePassword123!","setupToken":"invalid-token"}`)
+		body := bytes.NewBufferString(`{"password":"SecurePassword123!","code":"invalid-token"}`)
 		req := httptest.NewRequest(http.MethodPost, "/api/v1/setup/complete", body)
 		w := httptest.NewRecorder()
 		s.ServeHTTP(w, req)
@@ -200,7 +200,7 @@ func TestHandleSetupComplete(t *testing.T) {
 
 	t.Run("setup already complete", func(t *testing.T) {
 		s := setupServerClaimed(t, true)
-		body := bytes.NewBufferString(`{"password":"SecurePassword123!","setupToken":"any-token"}`)
+		body := bytes.NewBufferString(`{"password":"SecurePassword123!","code":"any-token"}`)
 		req := httptest.NewRequest(http.MethodPost, "/api/v1/setup/complete", body)
 		w := httptest.NewRecorder()
 		s.ServeHTTP(w, req)
@@ -303,8 +303,8 @@ func TestSetupStatusFollowsCredential(t *testing.T) {
 		if assertNeedsSetupBool(t, resp) {
 			t.Error("needsSetup = true for a daemon with a configured credential")
 		}
-		if _, leaked := resp["setupCodeStep"]; leaked {
-			t.Error("a claimed daemon issued a setup token")
+		if len(resp) != 1 {
+			t.Errorf("claimed setup status = %v, want only needsSetup", resp)
 		}
 	})
 
@@ -314,11 +314,10 @@ func TestSetupStatusFollowsCredential(t *testing.T) {
 		if !assertNeedsSetupBool(t, resp) {
 			t.Error("needsSetup = false for a daemon with no credential")
 		}
-		if _, leaked := resp["setupToken"]; leaked {
-			t.Error("setup status returned the setup token")
-		}
-		if _, named := resp["setupCodeStep"]; !named {
-			t.Error("an unclaimed daemon named no setup code step")
+		for _, field := range []string{"setupCodeStep", "expiresAt", "defaultUsername"} {
+			if _, named := resp[field]; !named {
+				t.Errorf("an unclaimed daemon's setup status has no %s: %v", field, resp)
+			}
 		}
 	})
 }
@@ -327,7 +326,7 @@ func TestSetupStatusFollowsCredential(t *testing.T) {
 func TestSetupCompleteAlreadyDone(t *testing.T) {
 	s := setupServerClaimed(t, true)
 
-	body := bytes.NewBufferString(`{"password":"NewPassword123!","setupToken":"any-token"}`)
+	body := bytes.NewBufferString(`{"password":"NewPassword123!","code":"any-token"}`)
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/setup/complete", body)
 	w := httptest.NewRecorder()
 

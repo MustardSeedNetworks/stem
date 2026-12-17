@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import type { SetupStatus } from '@mustardseednetworks/auth-ui/firstrun';
 import { expect } from '@playwright/test';
 import { test } from './fixtures';
 
@@ -31,7 +32,12 @@ test.describe('First-run setup', () => {
   test('claims the daemon with the setup code, then signs in', async ({ page }) => {
     const status = await page.request.get('/api/v1/setup/status');
     expect(status.ok()).toBe(true);
-    const { needsSetup } = (await status.json()) as { needsSetup: boolean };
+    const body = (await status.json()) as SetupStatus;
+    const { needsSetup } = body;
+    // Claimed, the status says nothing else: not even the administrator's name.
+    if (!needsSetup) {
+      expect(body).toEqual({ needsSetup: false });
+    }
 
     // A browser project that ran earlier against the same daemon (a local run
     // drives both browsers at one daemon, a CI retry reuses it) has claimed it
@@ -44,10 +50,10 @@ test.describe('First-run setup', () => {
       await page.getByTestId('setup-password').fill(FIRST_RUN_PASSWORD);
       await page.getByTestId('setup-confirm-password').fill(FIRST_RUN_PASSWORD);
       // A mistyped code is refused with a message the operator can act on.
-      await page.getByTestId('setup-token').fill('not-the-code');
+      await page.getByTestId('setup-code').fill('not-the-code');
       await page.getByTestId('setup-submit').click();
       await expect(page.getByRole('alert')).toContainText('setup code');
-      await page.getByTestId('setup-token').fill(code);
+      await page.getByTestId('setup-code').fill(code);
       await page.getByTestId('setup-submit').click();
       await expect(rail(page, 'rail-sign-out')).toBeVisible();
       await rail(page, 'rail-sign-out').click();
@@ -65,8 +71,8 @@ test.describe('First-run setup', () => {
   test('refuses a wrong setup code without claiming the daemon', async ({ page }) => {
     const response = await page.request.post('/api/v1/setup/complete', {
       data: {
+        code: 'not-the-code',
         username: FIRST_RUN_USERNAME,
-        setupToken: 'not-the-code',
         password: FIRST_RUN_PASSWORD,
       },
     });

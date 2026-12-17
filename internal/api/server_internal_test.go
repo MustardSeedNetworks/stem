@@ -1263,7 +1263,7 @@ func TestHandleSetupCompleteCoverage(t *testing.T) {
 		req := httptest.NewRequest(
 			http.MethodPost,
 			"/api/v1/setup/complete",
-			bytes.NewBufferString(`{"password":"test","setupToken":"token"}`),
+			bytes.NewBufferString(`{"password":"test","code":"token"}`),
 		)
 		w := httptest.NewRecorder()
 
@@ -1886,7 +1886,7 @@ func TestHandleSetupCompleteValidation(t *testing.T) {
 	})
 
 	t.Run("invalid setup token", func(t *testing.T) {
-		body := bytes.NewBufferString(`{"password":"ValidPassword123!","setupToken":"invalid"}`)
+		body := bytes.NewBufferString(`{"password":"ValidPassword123!","code":"invalid"}`)
 		req := httptest.NewRequest(http.MethodPost, "/api/v1/setup/complete", body)
 		w := httptest.NewRecorder()
 

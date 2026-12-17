@@ -145,9 +145,9 @@ export function AuthGate(): ReactElement {
         <SetupWizard
           onComplete={handleSetupComplete}
           onLogin={handleSetupLogin}
-          suggestedPassword={setupStatus.suggestedPassword}
-          username={setupStatus.username}
+          defaultUsername={setupStatus.defaultUsername}
           setupCodeStep={setupStatus.setupCodeStep}
+          expiresAt={setupStatus.expiresAt}
         />
       ) : null}
 
@@ -156,7 +156,7 @@ export function AuthGate(): ReactElement {
         <RecoveryForm
           onRecoveryComplete={handleRecoveryComplete}
           onBackToLogin={handleBackToLogin}
-          remainingTime={recoveryStatus.remainingTime}
+          expiresAt={recoveryStatus.expiresAt}
           tokenStep={recoveryStatus.tokenStep}
         />
       ) : null}

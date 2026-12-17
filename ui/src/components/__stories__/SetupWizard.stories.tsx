@@ -13,17 +13,18 @@ const SETUP_CODE_STEP: HostStep = {
   shell: 'posix',
 };
 
+/** A setup code lives fifteen minutes from when the status was read. */
+const EXPIRES_AT = new Date(Date.now() + 15 * 60 * 1000).toISOString();
+
 /**
  * SetupWizard guides users through initial system setup.
  *
  * Features:
  * - Admin password creation with validation
- * - Generated password suggestion option
- * - Custom password entry mode
+ * - Setup code read on the host, with its expiry
  * - Password visibility toggle
  * - Password confirmation requirement
  * - Automatic login after setup
- * - Copy to clipboard with feedback
  * - Full i18n support (English/Spanish)
  */
 const meta: Meta<typeof SetupWizard> = {
@@ -40,17 +41,17 @@ const meta: Meta<typeof SetupWizard> = {
   },
   tags: ['autodocs'],
   argTypes: {
-    username: {
+    defaultUsername: {
       control: 'text',
-      description: 'Admin username to display',
-    },
-    suggestedPassword: {
-      control: 'text',
-      description: 'Pre-generated password suggestion',
+      description: 'Administrator name the form starts with',
     },
     setupCodeStep: {
       control: 'object',
-      description: 'How an administrator on the host reads the setup token',
+      description: 'How an administrator on the host reads the setup code',
+    },
+    expiresAt: {
+      control: 'text',
+      description: 'RFC 3339 time the setup code stops working',
     },
   },
 };
@@ -64,34 +65,17 @@ const noop = (): void => {
 };
 
 /**
- * Initial setup wizard state with custom password mode.
- * User will create their own password.
+ * Initial setup wizard state.
  */
-export const CustomPasswordMode: Story = {
+export const Default: Story = {
   args: {
     onComplete: noop,
     onLogin: async (_username: string, _password: string) => {
       await new Promise((resolve) => setTimeout(resolve, 500));
       return OK;
     },
-    username: 'admin',
-    setupCodeStep: SETUP_CODE_STEP,
-  },
-};
-
-/**
- * Setup wizard with suggested secure password option.
- * Shows generated password that user can accept or customize.
- */
-export const WithSuggestedPassword: Story = {
-  args: {
-    onComplete: noop,
-    onLogin: async (_username: string, _password: string) => {
-      await new Promise((resolve) => setTimeout(resolve, 500));
-      return OK;
-    },
-    username: 'admin',
-    suggestedPassword: 'Xk9mP#2vL@q7Tn4w',
+    defaultUsername: 'admin',
+    expiresAt: EXPIRES_AT,
     setupCodeStep: SETUP_CODE_STEP,
   },
 };
@@ -109,7 +93,8 @@ export const SubmittingSetup: Story = {
         setTimeout(() => resolve(OK), 3000);
       });
     },
-    username: 'admin',
+    defaultUsername: 'admin',
+    expiresAt: EXPIRES_AT,
     setupCodeStep: SETUP_CODE_STEP,
   },
   parameters: {
@@ -129,7 +114,8 @@ export const NetworkError: Story = {
   args: {
     onComplete: noop,
     onLogin: (): Promise<never> => Promise.reject(new Error('Network error')),
-    username: 'admin',
+    defaultUsername: 'admin',
+    expiresAt: EXPIRES_AT,
     setupCodeStep: SETUP_CODE_STEP,
   },
   parameters: {
@@ -152,7 +138,8 @@ export const SetupCompleteLoginFailed: Story = {
       ok: false,
       error: { code: 'unauthenticated', message: 'Invalid credentials' },
     }),
-    username: 'admin',
+    defaultUsername: 'admin',
+    expiresAt: EXPIRES_AT,
     setupCodeStep: SETUP_CODE_STEP,
   },
   parameters: {
@@ -172,8 +159,8 @@ export const MobileViewport: Story = {
   args: {
     onComplete: noop,
     onLogin: async () => OK,
-    username: 'admin',
-    suggestedPassword: 'Xk9mP#2vL@q7Tn4w',
+    defaultUsername: 'admin',
+    expiresAt: EXPIRES_AT,
     setupCodeStep: SETUP_CODE_STEP,
   },
   parameters: {
@@ -191,8 +178,8 @@ export const TabletViewport: Story = {
   args: {
     onComplete: noop,
     onLogin: async () => OK,
-    username: 'admin',
-    suggestedPassword: 'Xk9mP#2vL@q7Tn4w',
+    defaultUsername: 'admin',
+    expiresAt: EXPIRES_AT,
     setupCodeStep: SETUP_CODE_STEP,
   },
   parameters: {
@@ -247,8 +234,8 @@ export const InteractiveSetupFlow: Story = {
           await new Promise((resolve) => setTimeout(resolve, 1000));
           return OK;
         }}
-        username="admin"
-        suggestedPassword="Xk9mP#2vL@q7Tn4w"
+        defaultUsername="admin"
+        expiresAt={EXPIRES_AT}
         setupCodeStep={SETUP_CODE_STEP}
       />
     );

@@ -5,10 +5,11 @@ import { Tooltip } from '../../shared/Tooltip';
  */
 
 import { valibotResolver } from '@hookform/resolvers/valibot';
+import type { SetupCompleteRequest } from '@mustardseednetworks/auth-ui/firstrun';
 import type { HostStep } from '@mustardseednetworks/auth-ui/hoststep';
-import { Activity, Copy, Eye, EyeOff, Lock, Repeat, Target, Zap } from 'lucide-react';
+import { Activity, Eye, EyeOff, Repeat, Target } from 'lucide-react';
 import type { ReactElement } from 'react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { type SubmitHandler, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { type StemRole, useRole } from '../../contexts/RoleContext';
@@ -21,7 +22,6 @@ import { RadioGroup } from '../../shared/RadioGroup';
 import { useActionError } from '../../shared/useActionError';
 import type { PerformLoginResult } from '../../stores/auth-store';
 import { deadlineExpired, requestDeadline } from '../../utils/http';
-import { logWarn } from '../../utils/logger';
 import { ActionErrorNotice } from '../ActionErrorNotice';
 import { HostStepCommand } from '../auth/HostStepCommand';
 
@@ -29,7 +29,7 @@ import { HostStepCommand } from '../auth/HostStepCommand';
 const MIN_PASSWORD_LENGTH = 12;
 
 interface SetupFormFields {
-  setupToken: string;
+  code: string;
   username: string;
   password: string;
   confirmPassword: string;
@@ -41,12 +41,12 @@ interface SetupWizardProps {
   onComplete: () => void;
   /** Function to attempt login after password is set */
   onLogin: (username: string, password: string) => Promise<PerformLoginResult>;
-  /** Optional pre-generated password suggestion */
-  suggestedPassword?: string;
-  /** The configured administrator name, offered as the default */
-  username?: string;
-  /** How an administrator on the host reads the one-time setup token */
+  /** The administrator name the form starts with */
+  defaultUsername?: string;
+  /** How an administrator on the host reads the one-time setup code */
   setupCodeStep?: HostStep;
+  /** RFC 3339 time the outstanding setup code stops working */
+  expiresAt?: string;
 }
 
 /**
@@ -58,26 +58,23 @@ interface SetupWizardProps {
 export function SetupWizard({
   onComplete,
   onLogin,
-  suggestedPassword,
-  username: defaultUsername = 'admin',
+  defaultUsername = 'admin',
   setupCodeStep,
+  expiresAt,
 }: SetupWizardProps): ReactElement {
   const { t } = useTranslation(['setup', 'help']);
   const { role: currentRole, setRole } = useRole();
   const [selectedRole, setSelectedRole] = useState<StemRole>(currentRole);
-  const [passwordMode, setPasswordMode] = useState<'generated' | 'custom'>('custom');
   const [showPassword, setShowPassword] = useState(false);
-  const [copied, setCopied] = useState(false);
 
   const {
     register,
     handleSubmit,
-    setValue,
     watch,
     formState: { errors, isSubmitting },
   } = useForm<SetupFormFields>({
     resolver: valibotResolver(SetupWizardSchema),
-    defaultValues: { setupToken: '', username: defaultUsername, password: '', confirmPassword: '' },
+    defaultValues: { code: '', username: defaultUsername, password: '', confirmPassword: '' },
     mode: 'onBlur',
   });
 
@@ -86,49 +83,9 @@ export function SetupWizard({
     error: submitError,
     setError: setSubmitError,
     clear: clearSubmitError,
-  } = useActionError(watch(['setupToken', 'username', 'password', 'confirmPassword']));
+  } = useActionError(watch(['code', 'username', 'password', 'confirmPassword']));
 
-  // Update password fields when switching to generated mode
-  useEffect(() => {
-    if (passwordMode === 'generated' && suggestedPassword) {
-      setValue('password', suggestedPassword, { shouldValidate: true, shouldDirty: true });
-      setValue('confirmPassword', suggestedPassword, { shouldValidate: true, shouldDirty: true });
-    }
-  }, [passwordMode, suggestedPassword, setValue]);
-
-  const handlePasswordModeChange = (mode: 'generated' | 'custom'): void => {
-    setPasswordMode(mode);
-    if (mode === 'generated' && suggestedPassword) {
-      setValue('password', suggestedPassword, { shouldValidate: true, shouldDirty: true });
-      setValue('confirmPassword', suggestedPassword, { shouldValidate: true, shouldDirty: true });
-      setShowPassword(true);
-    } else {
-      setValue('password', '', { shouldValidate: false });
-      setValue('confirmPassword', '', { shouldValidate: false });
-      setShowPassword(false);
-    }
-    clearSubmitError();
-  };
-
-  const handleCopyPassword = (): void => {
-    if (suggestedPassword) {
-      navigator.clipboard.writeText(suggestedPassword).then(
-        () => {
-          setCopied(true);
-          setTimeout(() => setCopied(false), 2000);
-        },
-        (error: unknown) => {
-          // The password is on screen and can be selected by hand.
-          logWarn('setup-password-copy-refused', {
-            component: 'SetupWizard',
-            additionalData: { error: error instanceof Error ? error.message : 'clipboard refused' },
-          });
-        },
-      );
-    }
-  };
-
-  const onSubmit: SubmitHandler<SetupFormFields> = async ({ setupToken, username, password }) => {
+  const onSubmit: SubmitHandler<SetupFormFields> = async ({ code, username, password }) => {
     clearSubmitError();
     // Declared outside the try so the catch can read it.
     const deadline = requestDeadline();
@@ -136,7 +93,7 @@ export function SetupWizard({
       const response = await fetch('/api/v1/setup/complete', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username, password, setupToken }),
+        body: JSON.stringify({ code, username, password } satisfies SetupCompleteRequest),
         signal: deadline,
       });
       if (!response.ok) {
@@ -202,30 +159,40 @@ export function SetupWizard({
             )}
           </FormField>
 
-          {/* Setup token: copied from the host, never sent by the server */}
+          {/* Setup code: copied from the host, never sent by the server */}
           {setupCodeStep ? (
             <div className="mb-content">
               <HostStepCommand
                 step={setupCodeStep}
-                reason={t('setupToken.help')}
+                reason={t('setupCode.help')}
                 testId="setup-code-step"
               />
             </div>
           ) : null}
           <FormField
-            id="setup-token"
-            label={t('setupToken.label')}
-            error={errors.setupToken?.message}
+            id="setup-code"
+            label={t('setupCode.label')}
+            error={errors.code?.message}
+            hint={
+              expiresAt
+                ? t('setupCode.expires', {
+                    time: new Date(expiresAt).toLocaleTimeString([], {
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    }),
+                  })
+                : undefined
+            }
             className="mb-section"
           >
             {(control) => (
               <Input
                 {...control}
-                data-testid="setup-token"
+                data-testid="setup-code"
                 type="password"
                 autoComplete="off"
-                placeholder={t('setupToken.placeholder')}
-                {...register('setupToken')}
+                placeholder={t('setupCode.placeholder')}
+                {...register('code')}
               />
             )}
           </FormField>
@@ -265,138 +232,62 @@ export function SetupWizard({
             />
           </div>
 
-          {/* Password mode selection */}
-          <div className="mb-section stack">
-            <RadioGroup
-              label={t('password.chooseMethod')}
-              name="passwordMode"
-              value={passwordMode}
-              onValueChange={(value) =>
-                handlePasswordModeChange(value === 'generated' ? 'generated' : 'custom')
-              }
-              options={[
-                {
-                  value: 'custom',
-                  label: (
-                    <span className="inline-flex items-center gap-2">
-                      <Lock className="h-4 w-4" aria-hidden="true" />
-                      {t('password.custom.title')}
-                    </span>
-                  ),
-                  description: t('password.custom.description'),
-                },
-                ...(suggestedPassword
-                  ? [
-                      {
-                        value: 'generated',
-                        label: (
-                          <span className="inline-flex items-center gap-2">
-                            <Zap className="h-4 w-4" aria-hidden="true" />
-                            {t('password.generated.title')}
-                          </span>
-                        ),
-                        description: t('password.generated.description'),
-                      },
-                    ]
-                  : []),
-              ]}
-            />
-
-            {suggestedPassword && passwordMode === 'generated' ? (
-              <div className="pad-xs rounded-lg bg-surface-sunken border border-surface-border">
-                <div className="flex items-center gap-compact">
-                  <code className="flex-1 font-mono text-xs text-brand-primary select-all break-all">
-                    {suggestedPassword}
-                  </code>
-                  <Tooltip text={t('buttons.copyTooltip')}>
-                    <button
-                      type="button"
-                      onClick={handleCopyPassword}
-                      className="shrink-0 p-1.5 rounded-md text-text-muted hover:text-text-primary hover:bg-surface-base border border-surface-border"
-                      aria-label={t('buttons.copyPassword')}
-                    >
-                      <Copy className="w-3.5 h-3.5" />
-                    </button>
-                  </Tooltip>
-                </div>
-                {copied ? (
-                  <p className="text-xs text-status-success-strong mt-tight">
-                    {t('buttons.copied')}
-                  </p>
-                ) : null}
-                <p className="text-xs text-status-warning-strong mt-inline">
-                  {t('password.generated.saveWarning')}
-                </p>
+          {/* Password fields: a password manager can generate one here */}
+          <FormField
+            id="setup-password"
+            label={t('password.label')}
+            error={errors.password?.message}
+            hint={
+              errors.password ? undefined : t('password.minLength', { count: MIN_PASSWORD_LENGTH })
+            }
+            className="mb-content"
+          >
+            {(control) => (
+              <div className="relative">
+                <Input
+                  {...control}
+                  data-testid="setup-password"
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete="new-password"
+                  className="pr-10"
+                  placeholder={t('password.placeholder')}
+                  {...register('password')}
+                />
+                <Tooltip
+                  text={
+                    showPassword ? t('help:tooltips.hidePassword') : t('help:tooltips.showPassword')
+                  }
+                >
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-primary"
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  >
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </Tooltip>
               </div>
-            ) : null}
-          </div>
+            )}
+          </FormField>
 
-          {/* Custom password fields */}
-          {passwordMode === 'custom' && (
-            <>
-              <FormField
-                id="setup-password"
-                label={t('password.label')}
-                error={errors.password?.message}
-                hint={
-                  errors.password
-                    ? undefined
-                    : t('password.minLength', { count: MIN_PASSWORD_LENGTH })
-                }
-                className="mb-content"
-              >
-                {(control) => (
-                  <div className="relative">
-                    <Input
-                      {...control}
-                      data-testid="setup-password"
-                      type={showPassword ? 'text' : 'password'}
-                      className="pr-10"
-                      placeholder={t('password.placeholder')}
-                      {...register('password')}
-                    />
-                    <Tooltip
-                      text={
-                        showPassword
-                          ? t('help:tooltips.hidePassword')
-                          : t('help:tooltips.showPassword')
-                      }
-                    >
-                      <button
-                        type="button"
-                        onClick={() => setShowPassword(!showPassword)}
-                        className="absolute right-2 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-primary"
-                        aria-label={showPassword ? 'Hide password' : 'Show password'}
-                      >
-                        {showPassword ? (
-                          <EyeOff className="h-4 w-4" />
-                        ) : (
-                          <Eye className="h-4 w-4" />
-                        )}
-                      </button>
-                    </Tooltip>
-                  </div>
-                )}
-              </FormField>
-
-              <FormField
-                id="setup-confirm-password"
-                label={t('password.confirm.label')}
-                error={errors.confirmPassword?.message}
-                className="mb-section"
-              >
-                {(control) => (
-                  <Input
-                    {...control}
-                    data-testid="setup-confirm-password"
-                    type={showPassword ? 'text' : 'password'}
-                    placeholder={t('password.confirm.placeholder')}
-                    {...register('confirmPassword')}
-                  />
-                )}
-              </FormField>
-            </>
-          )}
+          <FormField
+            id="setup-confirm-password"
+            label={t('password.confirm.label')}
+            error={errors.confirmPassword?.message}
+            className="mb-section"
+          >
+            {(control) => (
+              <Input
+                {...control}
+                data-testid="setup-confirm-password"
+                type={showPassword ? 'text' : 'password'}
+                autoComplete="new-password"
+                placeholder={t('password.confirm.placeholder')}
+                {...register('confirmPassword')}
+              />
+            )}
+          </FormField>
 
           {/* Cross-field error (passwords don't match) */}
           {crossFieldError ? (

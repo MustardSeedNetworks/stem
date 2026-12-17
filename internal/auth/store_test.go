@@ -17,6 +17,7 @@ import (
 	"github.com/MustardSeedNetworks/foundation/pkg/csrf"
 	"github.com/MustardSeedNetworks/foundation/pkg/password"
 	"github.com/MustardSeedNetworks/foundation/pkg/session"
+	"github.com/MustardSeedNetworks/foundation/pkg/setupcode"
 	fdntotp "github.com/MustardSeedNetworks/foundation/pkg/totp"
 
 	"github.com/MustardSeedNetworks/stem/internal/auth"
@@ -40,7 +41,7 @@ func openStore(t *testing.T, dir string) *credstore.Store {
 // reopenManager is a restart: a new manager over whatever the directory holds.
 func reopenManager(t *testing.T, dir string) *auth.Manager {
 	t.Helper()
-	mgr, err := auth.NewManagerFromStore(openStore(t, dir), auth.FirstRunUsername)
+	mgr, err := auth.NewManagerFromStore(openStore(t, dir), setupcode.DefaultUsername)
 	if err != nil {
 		t.Fatalf("NewManagerFromStore: %v", err)
 	}
@@ -242,7 +243,7 @@ func TestStore_DisablingTOTPIsDurable(t *testing.T) {
 func TestStore_SetupClaimsAnUnclaimedDaemonAcrossARestart(t *testing.T) {
 	t.Parallel()
 	dir := filepath.Join(t.TempDir(), "auth")
-	mgr, err := auth.NewManagerFromStore(openStore(t, dir), auth.FirstRunUsername)
+	mgr, err := auth.NewManagerFromStore(openStore(t, dir), setupcode.DefaultUsername)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -257,7 +258,7 @@ func TestStore_SetupClaimsAnUnclaimedDaemonAcrossARestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	restarted := reopenManager(t, dir)
-	if restarted.GetPasswordHash() != hash || restarted.GetUsername() != auth.FirstRunUsername {
+	if restarted.GetPasswordHash() != hash || restarted.GetUsername() != setupcode.DefaultUsername {
 		t.Errorf("claim lost across a restart: user %q, hash kept %v",
 			restarted.GetUsername(), restarted.GetPasswordHash() == hash)
 	}

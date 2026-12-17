@@ -74,14 +74,14 @@ export const RecoveryEnterSchema = v.object({
 });
 
 /**
- * Setup wizard: initial-admin creation. The wizard fixes the username
- * (from setup status), so the schema validates the setup token the operator
- * copies from the host and the password they type. Password confirmation is a cross-field check;
- * the resolver surfaces it under formState.errors.root.
+ * Setup wizard: initial-admin creation (foundation setupcode.CompleteRequest).
+ * The schema validates the setup code the operator copies from the host, the
+ * administrator name and the password they type. Password confirmation is a
+ * cross-field check; the resolver surfaces it under formState.errors.root.
  */
 export const SetupWizardSchema = v.pipe(
   v.object({
-    setupToken: v.pipe(v.string(), v.trim(), v.minLength(1, 'Setup token is required')),
+    code: v.pipe(v.string(), v.trim(), v.minLength(1, 'Setup code is required')),
     // foundation credstore.ValidateUsername: 1 to 64 characters, no
     // whitespace or control characters.
     username: v.pipe(

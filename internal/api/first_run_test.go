@@ -13,12 +13,21 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/recovery"
 	"github.com/MustardSeedNetworks/foundation/pkg/securedir"
+	"github.com/MustardSeedNetworks/foundation/pkg/setupcode"
 
 	"github.com/MustardSeedNetworks/stem/internal/api"
-	"github.com/MustardSeedNetworks/stem/internal/auth"
 	"github.com/MustardSeedNetworks/stem/internal/ifapproval"
+)
+
+// The whole bodies an unauthenticated caller gets once there is nothing to
+// set up and before there is anything to recover.
+const (
+	claimedSetup      = `{"needsSetup":false}` + "\n"
+	unclaimedRecovery = `{"active":false}` + "\n"
 )
 
 // firstRunPassword clears the layered password policy (length, zxcvbn).
@@ -54,26 +63,26 @@ func loginStatus(s *api.Server, username, password string) int {
 		fmt.Sprintf(`{"username":%q,"password":%q}`, username, password)).Code
 }
 
-func setupStatus(t *testing.T, s *api.Server) api.SetupStatusResponse {
+func setupStatus(t *testing.T, s *api.Server) setupcode.Status {
 	t.Helper()
 	w := serve(s, http.MethodGet, "/api/v1/setup/status", "")
 	if w.Code != http.StatusOK {
 		t.Fatalf("setup status = %d: %s", w.Code, w.Body.String())
 	}
-	var resp api.SetupStatusResponse
+	var resp setupcode.Status
 	if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
 		t.Fatalf("decode setup status: %v", err)
 	}
 	return resp
 }
 
-func recoveryStatus(t *testing.T, s *api.Server) api.RecoveryStatusResponse {
+func recoveryStatus(t *testing.T, s *api.Server) recovery.Status {
 	t.Helper()
 	w := serve(s, http.MethodGet, "/api/v1/recovery/status", "")
 	if w.Code != http.StatusOK {
 		t.Fatalf("recovery status = %d: %s", w.Code, w.Body.String())
 	}
-	var resp api.RecoveryStatusResponse
+	var resp recovery.Status
 	if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
 		t.Fatalf("decode recovery status: %v", err)
 	}
@@ -97,8 +106,8 @@ func readSetupToken(t *testing.T, s *api.Server) string {
 
 func completeSetup(t *testing.T, s *api.Server) {
 	t.Helper()
-	body, err := json.Marshal(api.SetupCompleteRequest{
-		Username: auth.FirstRunUsername, Password: firstRunPassword, SetupToken: readSetupToken(t, s),
+	body, err := json.Marshal(setupcode.CompleteRequest{
+		Username: setupcode.DefaultUsername, Password: firstRunPassword, Code: readSetupToken(t, s),
 	})
 	if err != nil {
 		t.Fatalf("encode setup request: %v", err)
@@ -121,10 +130,17 @@ func TestFirstRunSetupSurvivesRestart(t *testing.T) {
 	if !status.NeedsSetup {
 		t.Fatal("fresh install: needsSetup = false, want true")
 	}
-	if status.Username != auth.FirstRunUsername {
-		t.Errorf("fresh install: username = %q, want %q", status.Username, auth.FirstRunUsername)
+	if status.DefaultUsername != setupcode.DefaultUsername {
+		t.Errorf("fresh install: defaultUsername = %q, want %q", status.DefaultUsername, setupcode.DefaultUsername)
 	}
-	if code := loginStatus(first, auth.FirstRunUsername, firstRunPassword); code != http.StatusUnauthorized {
+	if status.ExpiresAt == nil || !status.ExpiresAt.After(time.Now()) {
+		t.Errorf("fresh install: expiresAt = %v, want the outstanding code's expiry", status.ExpiresAt)
+	}
+	// Nothing to recover before the claim, and no step that suggests otherwise.
+	if body := serve(first, http.MethodGet, "/api/v1/recovery/status", "").Body.String(); body != unclaimedRecovery {
+		t.Errorf("unclaimed recovery status = %q, want exactly {\"active\":false}", body)
+	}
+	if code := loginStatus(first, setupcode.DefaultUsername, firstRunPassword); code != http.StatusUnauthorized {
 		t.Fatalf("login before setup = %d, want 401: an unclaimed daemon has no usable credential", code)
 	}
 
@@ -139,7 +155,7 @@ func TestFirstRunSetupSurvivesRestart(t *testing.T) {
 			t.Errorf("%s mode = %o, want 600", name, mode)
 		}
 	}
-	if code := loginStatus(first, auth.FirstRunUsername, firstRunPassword); code != http.StatusOK {
+	if code := loginStatus(first, setupcode.DefaultUsername, firstRunPassword); code != http.StatusOK {
 		t.Fatalf("login after setup = %d, want 200", code)
 	}
 	if _, statErr := os.Stat(filepath.Join(dataDir, "setup", "setup-code")); !os.IsNotExist(statErr) {
@@ -148,18 +164,20 @@ func TestFirstRunSetupSurvivesRestart(t *testing.T) {
 	_ = first.Shutdown()
 
 	restarted := newFirstRunServer(t)
-	if setupStatus(t, restarted).NeedsSetup {
-		t.Fatal("after restart: needsSetup = true, the completed setup was lost")
+	// A claimed daemon tells an unauthenticated caller nothing else, the
+	// administrator's name included.
+	if body := serve(restarted, http.MethodGet, "/api/v1/setup/status", "").Body.String(); body != claimedSetup {
+		t.Fatalf("after restart: setup status = %q, want exactly {\"needsSetup\":false}", body)
 	}
-	if code := loginStatus(restarted, auth.FirstRunUsername, firstRunPassword); code != http.StatusOK {
+	if code := loginStatus(restarted, setupcode.DefaultUsername, firstRunPassword); code != http.StatusOK {
 		t.Fatalf("login after restart = %d, want 200", code)
 	}
-	wrong := loginStatus(restarted, auth.FirstRunUsername, "wrong-"+firstRunPassword)
+	wrong := loginStatus(restarted, setupcode.DefaultUsername, "wrong-"+firstRunPassword)
 	if wrong != http.StatusUnauthorized {
 		t.Fatalf("wrong password after restart = %d, want 401", wrong)
 	}
 	body, err := json.Marshal(
-		api.SetupCompleteRequest{Username: auth.FirstRunUsername, Password: "a-second-claim-" + firstRunPassword},
+		setupcode.CompleteRequest{Username: setupcode.DefaultUsername, Password: "a-second-claim-" + firstRunPassword},
 	)
 	if err != nil {
 		t.Fatalf("encode setup request: %v", err)
@@ -210,8 +228,8 @@ func TestSetupTokenNeverServed(t *testing.T) {
 	}
 
 	for _, guess := range []string{"", "not-the-token"} {
-		guessBody, encodeErr := json.Marshal(api.SetupCompleteRequest{
-			Username: auth.FirstRunUsername, Password: firstRunPassword, SetupToken: guess,
+		guessBody, encodeErr := json.Marshal(setupcode.CompleteRequest{
+			Username: setupcode.DefaultUsername, Password: firstRunPassword, Code: guess,
 		})
 		if encodeErr != nil {
 			t.Fatal(encodeErr)
@@ -226,7 +244,7 @@ func TestSetupTokenNeverServed(t *testing.T) {
 
 	// A password the policy rejects does not burn the token.
 	body, err := json.Marshal(
-		api.SetupCompleteRequest{Username: auth.FirstRunUsername, Password: "short", SetupToken: token},
+		setupcode.CompleteRequest{Username: setupcode.DefaultUsername, Password: "short", Code: token},
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -251,14 +269,22 @@ func TestRecoveredPasswordSurvivesRestart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	trigger := recoveryStatus(t, first).TriggerStep
+	before := recoveryStatus(t, first)
+	if before.Active || before.TokenStep != nil || before.ExpiresAt != nil {
+		t.Errorf("recovery status before the trigger = %+v, want inactive with no token", before)
+	}
+	trigger := before.TriggerStep
 	if trigger == nil || *trigger != securedir.CreateStep(filepath.Join(resolved, "recovery", "recover")) {
 		t.Fatalf("triggerStep = %+v, want the create step for the recovery trigger", trigger)
 	}
 	if err = os.WriteFile(trigger.File, nil, 0o600); err != nil {
 		t.Fatalf("create recovery trigger: %v", err)
 	}
-	tokenStep := recoveryStatus(t, first).TokenStep
+	after := recoveryStatus(t, first)
+	if !after.Active || after.ExpiresAt == nil || !after.ExpiresAt.After(time.Now()) {
+		t.Errorf("recovery status after the trigger = %+v, want active with the token's expiry", after)
+	}
+	tokenStep := after.TokenStep
 	if tokenStep == nil || *tokenStep != securedir.ReadStep(filepath.Join(resolved, "recovery", "recovery-token")) {
 		t.Fatalf("tokenStep = %+v, want the read step for the recovery token", tokenStep)
 	}
@@ -267,7 +293,7 @@ func TestRecoveredPasswordSurvivesRestart(t *testing.T) {
 		t.Fatalf("read recovery token: %v", err)
 	}
 	const recovered = "lantern-quartz-meadow-falcon-77"
-	body, err := json.Marshal(api.RecoveryCompleteRequest{Token: strings.TrimSpace(string(token)), Password: recovered})
+	body, err := json.Marshal(recovery.CompleteRequest{Token: strings.TrimSpace(string(token)), Password: recovered})
 	if err != nil {
 		t.Fatalf("encode recovery request: %v", err)
 	}
@@ -277,10 +303,10 @@ func TestRecoveredPasswordSurvivesRestart(t *testing.T) {
 	_ = first.Shutdown()
 
 	restarted := newFirstRunServer(t)
-	if code := loginStatus(restarted, auth.FirstRunUsername, recovered); code != http.StatusOK {
+	if code := loginStatus(restarted, setupcode.DefaultUsername, recovered); code != http.StatusOK {
 		t.Fatalf("recovered password after restart = %d, want 200", code)
 	}
-	if code := loginStatus(restarted, auth.FirstRunUsername, firstRunPassword); code != http.StatusUnauthorized {
+	if code := loginStatus(restarted, setupcode.DefaultUsername, firstRunPassword); code != http.StatusUnauthorized {
 		t.Fatalf("forgotten password after restart = %d, want 401", code)
 	}
 }
@@ -357,7 +383,7 @@ func TestFirstRunSetupChoosesUsername(t *testing.T) {
 
 	for _, bad := range []string{"", "net ops"} {
 		body, err := json.Marshal(
-			api.SetupCompleteRequest{Username: bad, Password: firstRunPassword, SetupToken: token},
+			setupcode.CompleteRequest{Username: bad, Password: firstRunPassword, Code: token},
 		)
 		if err != nil {
 			t.Fatal(err)
@@ -368,7 +394,7 @@ func TestFirstRunSetupChoosesUsername(t *testing.T) {
 	}
 
 	body, err := json.Marshal(
-		api.SetupCompleteRequest{Username: "netops", Password: firstRunPassword, SetupToken: token},
+		setupcode.CompleteRequest{Username: "netops", Password: firstRunPassword, Code: token},
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -384,10 +410,10 @@ func TestFirstRunSetupChoosesUsername(t *testing.T) {
 	// A restarted daemon has fresh rate limits, so the default name's refusal
 	// is a 401 and not the limiter's 429.
 	restarted := newFirstRunServer(t)
-	if got := setupStatus(t, restarted).Username; got != "netops" {
-		t.Errorf("after restart: username = %q, want netops", got)
+	if code := loginStatus(restarted, "netops", firstRunPassword); code != http.StatusOK {
+		t.Fatalf("login as the chosen name after restart = %d, want 200", code)
 	}
-	if code := loginStatus(restarted, auth.FirstRunUsername, firstRunPassword); code != http.StatusUnauthorized {
+	if code := loginStatus(restarted, setupcode.DefaultUsername, firstRunPassword); code != http.StatusUnauthorized {
 		t.Fatalf("login as the default name = %d, want 401", code)
 	}
 }

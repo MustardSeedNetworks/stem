@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 
 	"github.com/MustardSeedNetworks/foundation/pkg/credstore"
+	"github.com/MustardSeedNetworks/foundation/pkg/setupcode"
 
 	"github.com/MustardSeedNetworks/stem/internal/auth"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
@@ -28,7 +29,7 @@ const legacyCredentialFile = "credentials.json"
 
 // newAuthManager opens the credential store under dataDir. An account in it is
 // the administrator; an empty store is an unclaimed daemon, offered for setup
-// as auth.FirstRunUsername.
+// as setupcode.DefaultUsername.
 func newAuthManager(dataDir string, paths auth.Paths, store *credstore.Store) (*auth.Manager, error) {
 	_, accountErr := store.Account()
 	switch {
@@ -46,7 +47,7 @@ func newAuthManager(dataDir string, paths auth.Paths, store *credstore.Store) (*
 	default:
 		return nil, fmt.Errorf("credential store: %w", accountErr)
 	}
-	return auth.NewManagerFromStore(store, auth.FirstRunUsername)
+	return auth.NewManagerFromStore(store, setupcode.DefaultUsername)
 }
 
 // removeLegacyCredential deletes the old credentials.json once the store holds

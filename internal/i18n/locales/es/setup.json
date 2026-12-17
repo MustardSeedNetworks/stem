@@ -7,22 +7,13 @@
     "label": "Usuario administrador",
     "description": "De 1 a 64 caracteres sin espacios. Iniciará sesión con este nombre."
   },
-  "setupToken": {
-    "label": "Token de configuración",
-    "placeholder": "Pegue el token de configuración",
-    "help": "Solo un administrador del equipo donde se ejecuta Stem puede reclamarlo. Ejecute este comando allí para mostrar el token de configuración de un solo uso y péguelo abajo."
+  "setupCode": {
+    "label": "Código de configuración",
+    "placeholder": "Pegue el código de configuración",
+    "help": "Solo un administrador del equipo donde se ejecuta Stem puede reclamarlo. Ejecute este comando allí para mostrar el código de configuración de un solo uso y péguelo abajo.",
+    "expires": "Este código sirve hasta las {{time}}. Después, vuelva a cargar esta página y se escribirá uno nuevo."
   },
   "password": {
-    "chooseMethod": "Elija el método de contraseña",
-    "custom": {
-      "title": "Crear mi propia contraseña",
-      "description": "Ingrese una contraseña personalizada de su elección."
-    },
-    "generated": {
-      "title": "Usar contraseña generada",
-      "description": "Use una contraseña aleatoria segura (¡guárdela en un lugar seguro!).",
-      "saveWarning": "Guarde esta contraseña de forma segura - ¡no la verá de nuevo!"
-    },
     "label": "Contraseña",
     "minLength": "Mínimo {{count}} caracteres",
     "placeholder": "Ingrese contraseña",
@@ -32,11 +23,8 @@
     }
   },
   "buttons": {
-    "copied": "¡Copiado!",
     "settingUp": "Configurando...",
-    "completeSetup": "Completar Configuración",
-    "copyTooltip": "Copiar al portapapeles",
-    "copyPassword": "Copiar contraseña al portapapeles"
+    "completeSetup": "Completar Configuración"
   },
   "role": {
     "title": "Elija el rol de este stem",
