@@ -31,13 +31,12 @@ func (s *Server) handleSetupStatus(w http.ResponseWriter, r *http.Request) {
 	// not for an unauthenticated caller.
 	resp := setupcode.Status{NeedsSetup: false, DefaultUsername: "", SetupCodeStep: nil, ExpiresAt: nil}
 	if s.needsInitialSetup() {
-		if issued, err := s.setupCode(); err == nil {
-			resp = setupcode.PendingStatus(issued)
-		} else {
-			resp = setupcode.Status{
-				NeedsSetup: true, DefaultUsername: setupcode.DefaultUsername, SetupCodeStep: nil, ExpiresAt: nil,
-			}
+		issued, err := s.setupCode()
+		if err != nil {
+			writeError(w, r, setupcode.Unavailable("stem", err))
+			return
 		}
+		resp = setupcode.PendingStatus(issued)
 	}
 	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, resp)
 }

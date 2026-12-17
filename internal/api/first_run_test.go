@@ -417,3 +417,22 @@ func TestFirstRunSetupChoosesUsername(t *testing.T) {
 		t.Fatalf("login as the default name = %d, want 401", code)
 	}
 }
+
+// A pending daemon that cannot write its setup code answers setup/status with
+// the fleet's 503, naming the log and the headless claim, rather than a status
+// with no step to follow.
+func TestSetupStatusCodeUnwritable(t *testing.T) {
+	unconfiguredEnv(t)
+	s := newFirstRunServer(t)
+	s.BreakSetupCodes(t)
+
+	w := serve(s, http.MethodGet, "/api/v1/setup/status", "")
+	if w.Code != http.StatusServiceUnavailable {
+		t.Fatalf("setup status = %d %s, want 503", w.Code, w.Body)
+	}
+	for _, want := range []string{`"code":"unavailable"`, "`stem setup --generate-password`"} {
+		if !strings.Contains(w.Body.String(), want) {
+			t.Fatalf("body = %s, want %s", w.Body, want)
+		}
+	}
+}
