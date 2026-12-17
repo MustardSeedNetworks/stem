@@ -326,14 +326,31 @@ After items 1–4:
   - A differential libFuzzer target feeding the same frame to the C
     `is_ito_packet` + `reflect_*` and to the program, requiring identical
     verdicts and bytes. It runs in the CI job that already has CAP_BPF.
-- **Lab benchmark** (`bench/`, recorded in `docs/audits/`).
-  - Measures: the findings' prober (kernel-stamped RTT, ICMP reference).
-  - Rates: 1, 10, 100 Mbps, plus throughput to first loss.
-  - Paths: AF_PACKET vs AF_XDP copy vs `XDP_TX`.
-  - Hosts: CT307 / site 2 (AF_PACKET only, before vs after the wait policy);
-    dev-srv-fedora (all three on veth, quiet and under CPU load); the MS-01 + ConnectX-4 Lx with the
-    LinkRunner at 25G when the gear is racked.
-  - One NetAlly run before and after on CT307 confirms the field result.
+- **Lab benchmark matrix** (owner 2026-12-17: "a mix bag" of rates and frame
+  sizes). It runs before and after every change in this ADR. Each PR carries
+  the full table and flags every cell that gets worse.
+  - **Rates:** 64 kbps, 1, 10, 100 and 500 Mbps, 1 Gbps, and line rate where the
+    link allows it. Measured links: site 1's pvm01 `nic0` is 1 Gbps; site 2's
+    pvm02 `enp11s0` is 10 Gbps; both have MTU 1500. On the veth-only paths, the
+    CPU is the ceiling, not a link.
+  - **Frame sizes:** the RFC 2544 set (64, 128, 256, 512, 1024, 1280, 1518), an
+    IMIX mix, and 9000-byte jumbo frames. Jumbo needs MTU 9000 on the path: the
+    host bridges and veths are a lab change (msn-lab), and the cell is
+    reported as not run until it is made.
+  - **Each cell reports:** throughput, frame loss, latency (p50, p99, p99.9)
+    and jitter (IPDV). Latency comes from kernel TX and RX timestamps, with
+    kernel ICMP on the same path as the reference.
+  - **Paths:** AF_PACKET (the fallback) and AF_XDP (and `XDP_TX` once it
+    exists).
+  - **Hosts:** both sites, before and after. dev-srv-fedora covers both paths
+    on one host, quiet and under CPU load. The MS-01 with the ConnectX-4 Lx and
+    the LinkRunner joins at 25G when the gear is racked.
+  - **Driver:** `scripts/bench-matrix.sh` drives the matrix, writes CSV and the
+    Markdown table, and diffs it against a previous run. The Python prober from
+    the findings covers rates up to about 50 Mbps. Higher rates, and small
+    frames at high rates, use Stem's own test master (RFC 2544 throughput and
+    latency) as the load. A Python sender cannot reach them.
+  - **Field check:** one NetAlly run before and one after on CT307.
 
 ## Delivery (each a reviewed PR; none starts before owner approval)
 
