@@ -1,0 +1,10 @@
+# Output-escaping allow-list for the shared repo check (MustardSeedNetworks/.github
+# scripts/repo-checks/check-output-escaping.py). Each line is `path | reason`
+# and excuses that file's value-interpolating fmt.Fprintf sites only; a raw
+# inner-HTML prop in the UI is never excusable. An entry that matches no site
+# fails the check, so remove it when the code goes.
+
+cmd/stem/cmd_testmaster.go | CLI: test banner to an io.Writer (stdout)
+cmd/stem/main.go | CLI: version and usage text to an io.Writer (stdout)
+internal/help/display.go | CLI: ANSI help pages to an io.Writer (stdout)
+internal/help/errors.go | CLI: ANSI error help to an io.Writer (stderr)
