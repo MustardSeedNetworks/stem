@@ -222,7 +222,7 @@ jobs:
         # metapackages) — only the packages not already in the image are
         # installed here.
         timeout-minutes: 10
-        uses: MustardSeedNetworks/.github/.github/actions/apt-install@16c76bcc353acd66c4db7926167cf13dd37bae4f # v1.19.0
+        uses: MustardSeedNetworks/.github/.github/actions/apt-install@930db53e51713d3ec308d2396f5a2d9675bb77b6 # v1.19.2
         with:
           packages: libbpf-dev libelf-dev libxdp-dev zlib1g-dev
           no-install-recommends: 'true'

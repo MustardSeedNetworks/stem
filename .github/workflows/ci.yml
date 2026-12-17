@@ -74,7 +74,7 @@ jobs:
       contents: read
       pull-requests: read
       id-token: write
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-changes.yml@16c76bcc353acd66c4db7926167cf13dd37bae4f # v1.19.0
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-changes.yml@930db53e51713d3ec308d2396f5a2d9675bb77b6 # v1.19.2
     with:
       filters: |
         # Paths that run the PR-skipped jobs (race, E2E) without the full-ci
@@ -204,7 +204,7 @@ jobs:
     permissions:
       contents: read
       actions: read
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-backend.yml@16c76bcc353acd66c4db7926167cf13dd37bae4f # v1.19.0
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-backend.yml@930db53e51713d3ec308d2396f5a2d9675bb77b6 # v1.19.2
     with:
       setup-node: true
       ui-artifact: backend-ui-dist
@@ -322,7 +322,7 @@ jobs:
     permissions:
       contents: read
       actions: read
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-race.yml@16c76bcc353acd66c4db7926167cf13dd37bae4f # v1.19.0
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-race.yml@930db53e51713d3ec308d2396f5a2d9675bb77b6 # v1.19.2
     with:
       ui-artifact: backend-ui-dist
       skip-network-tests: false
@@ -345,7 +345,7 @@ jobs:
     if: needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci_infra == 'true'
     permissions:
       contents: read
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-frontend.yml@16c76bcc353acd66c4db7926167cf13dd37bae4f # v1.19.0
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-frontend.yml@930db53e51713d3ec308d2396f5a2d9675bb77b6 # v1.19.2
     with:
       timeout-minutes: 15
       extra-command: ../scripts/check-token-discipline.sh
@@ -375,7 +375,7 @@ jobs:
         # explicitly: ubuntu-latest is 26.04, which packages them but no
         # longer preinstalls them.
         timeout-minutes: 10
-        uses: MustardSeedNetworks/.github/.github/actions/apt-install@16c76bcc353acd66c4db7926167cf13dd37bae4f # v1.19.0
+        uses: MustardSeedNetworks/.github/.github/actions/apt-install@930db53e51713d3ec308d2396f5a2d9675bb77b6 # v1.19.2
         with:
           # gcc-14 is required for -std=c23: gcc-13 only knows -std=c2x,
           # and rejecting that flag is what made the compile database
@@ -583,7 +583,7 @@ jobs:
         # timeout: 2 x (270 s update + 600 s install + 30 s) + 10 s wait =
         # 1810 s, so 31 minutes.
         timeout-minutes: 31
-        uses: MustardSeedNetworks/.github/.github/actions/apt-install@16c76bcc353acd66c4db7926167cf13dd37bae4f # v1.19.0
+        uses: MustardSeedNetworks/.github/.github/actions/apt-install@930db53e51713d3ec308d2396f5a2d9675bb77b6 # v1.19.2
         with:
           packages: cppcheck libbpf-dev libxdp-dev clang-18 llvm-18
           no-install-recommends: true
@@ -662,7 +662,7 @@ jobs:
     if: needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci_infra == 'true'
     permissions:
       contents: read
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-storybook.yml@16c76bcc353acd66c4db7926167cf13dd37bae4f # v1.19.0
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-storybook.yml@930db53e51713d3ec308d2396f5a2d9675bb77b6 # v1.19.2
     with:
       playwright-image: mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5
 
@@ -851,7 +851,7 @@ jobs:
   # ci-complete still needs: [dependency-review].
   dependency-review:
     if: github.event_name == 'pull_request'
-    uses: MustardSeedNetworks/.github/.github/workflows/dependency-review.yml@16c76bcc353acd66c4db7926167cf13dd37bae4f # v1.19.0
+    uses: MustardSeedNetworks/.github/.github/workflows/dependency-review.yml@930db53e51713d3ec308d2396f5a2d9675bb77b6 # v1.19.2
     permissions:
       contents: read
       # Only to post the findings comment when it fails.
@@ -868,7 +868,7 @@ jobs:
   # reads the pinned commit instead of .github@main (a canonical change there
   # reaches this repo only when this pin moves).
   ci-conformance:
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-conformance.yml@16c76bcc353acd66c4db7926167cf13dd37bae4f # v1.19.0
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-conformance.yml@930db53e51713d3ec308d2396f5a2d9675bb77b6 # v1.19.2
     permissions:
       contents: read
       id-token: write
@@ -884,7 +884,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: MustardSeedNetworks/.github/.github/actions/ui-shared-verify@16c76bcc353acd66c4db7926167cf13dd37bae4f # v1.19.0
+      - uses: MustardSeedNetworks/.github/.github/actions/ui-shared-verify@930db53e51713d3ec308d2396f5a2d9675bb77b6 # v1.19.2
 
   # Reports error handling that tells the operator nothing: empty and opaque
   # catches, String(err), toast-only failures, and Go 5xx written without a log.
@@ -894,7 +894,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    uses: MustardSeedNetworks/.github/.github/workflows/actionable-errors.yml@16c76bcc353acd66c4db7926167cf13dd37bae4f # v1.19.0
+    uses: MustardSeedNetworks/.github/.github/workflows/actionable-errors.yml@930db53e51713d3ec308d2396f5a2d9675bb77b6 # v1.19.2
     with:
       ui-dir: ui/src
       go-dir: internal
@@ -937,7 +937,7 @@ jobs:
       # contract. scripts/shared-check.sh reads this pin to run the same copy
       # locally.
       - name: Shared repo checks
-        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@16c76bcc353acd66c4db7926167cf13dd37bae4f # v1.19.0
+        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@930db53e51713d3ec308d2396f5a2d9675bb77b6 # v1.19.2
         with:
           checks: banned-vocabulary component-variants playwright-pin tsconfig-flags
 
@@ -1124,7 +1124,7 @@ jobs:
           node scripts/check-help-i18n.ts
 
       - name: Validate i18n (parity, glossary, banned vocab, etc.)
-        uses: MustardSeedNetworks/.github/.github/actions/i18n-validate@16c76bcc353acd66c4db7926167cf13dd37bae4f # v1.19.0
+        uses: MustardSeedNetworks/.github/.github/actions/i18n-validate@930db53e51713d3ec308d2396f5a2d9675bb77b6 # v1.19.2
 
   # ============================================================================
   # Documentation Checks
@@ -1694,7 +1694,7 @@ jobs:
     permissions:
       contents: read
       actions: write
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-e2e.yml@16c76bcc353acd66c4db7926167cf13dd37bae4f # v1.19.0
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-e2e.yml@930db53e51713d3ec308d2396f5a2d9675bb77b6 # v1.19.2
     with:
       backend-result: ${{ needs.backend.result }}
       frontend-result: ${{ needs.frontend.result }}
@@ -1785,7 +1785,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    uses: MustardSeedNetworks/.github/.github/workflows/phone-width.yml@16c76bcc353acd66c4db7926167cf13dd37bae4f # v1.19.0
+    uses: MustardSeedNetworks/.github/.github/workflows/phone-width.yml@930db53e51713d3ec308d2396f5a2d9675bb77b6 # v1.19.2
     with:
       base-url: https://localhost:8444
       prepare-command: ./scripts/build-backend-e2e.sh
@@ -1835,7 +1835,7 @@ jobs:
         # rejects the -std=c23 the Makefile and this benchmark use. Same reason
         # c-lint installs it.
         timeout-minutes: 10
-        uses: MustardSeedNetworks/.github/.github/actions/apt-install@16c76bcc353acd66c4db7926167cf13dd37bae4f # v1.19.0
+        uses: MustardSeedNetworks/.github/.github/actions/apt-install@930db53e51713d3ec308d2396f5a2d9675bb77b6 # v1.19.2
         with:
           packages: gcc-14
 
@@ -1895,7 +1895,7 @@ jobs:
   # severity, several of which encode deliberate decisions.
   codeql-alert-gate:
     name: CodeQL Alert Gate
-    uses: MustardSeedNetworks/.github/.github/workflows/codeql-alert-gate.yml@16c76bcc353acd66c4db7926167cf13dd37bae4f # v1.19.0
+    uses: MustardSeedNetworks/.github/.github/workflows/codeql-alert-gate.yml@930db53e51713d3ec308d2396f5a2d9675bb77b6 # v1.19.2
     permissions:
       security-events: read
 
