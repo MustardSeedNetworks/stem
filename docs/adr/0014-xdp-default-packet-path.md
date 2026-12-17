@@ -10,13 +10,20 @@ Two things are true at once, and both are in
 **1. Jitter.** The owner sees unstable latency and jitter when a NetAlly tests
 the reflector at 1 Mbps. Measured cause, ranked:
 
-1. The AF_PACKET worker sleeps in `poll()` between frames, so every frame pays
-   a thread and core wake: ≈ 85 µs of residence and most of the jitter.
-2. Host scheduling gives the millisecond tail.
+1. The AF_PACKET worker sleeps in `poll()` between frames. On an idle host,
+   every frame then pays a thread wake plus the core's idle-state exit: about
+   85 µs of residence and most of the jitter. With C-states held off, the
+   sleep itself costs only about 8 µs. So this is the code and the host's
+   power settings interacting, not the code alone.
+2. Scheduling on shared CPUs gives the millisecond tail.
 3. Host C-states set the floor.
 
-The AF_XDP worker on the same host matches the kernel's own echo (p50 8.2 µs,
-IPDV 2.5 µs) only because it never sleeps. It costs a full core even when idle.
+A worker that never sleeps reaches the kernel's own echo on a quiet host: AF_XDP
+gets p50 8.2 µs and IPDV 2.5 µs. It costs a full core even when idle, and **under
+CPU contention spinning is worse than sleeping**: p90 2.1 ms and IPDV 309 µs,
+because CFS penalises the spinner. A blocking worker at SCHED_FIFO is the only
+measured policy that holds the tail under contention: p99 42 µs, p99.9 118 µs,
+IPDV 5.1 µs.
 
 **2. The packet path.** The owner wants XDP to be the default packet path, so
 Stem can test at 25G and 100G (CRS504, ConnectX-4 Lx, MS-01, a LinkRunner 100G).
@@ -45,23 +52,36 @@ What is missing:
 
 ## Decision
 
-### 1. One wait policy for every receive path: spin while a test runs, sleep when idle
+### 1. One wait policy for every userspace receive path: block, at real-time priority
 
-This is the fix for the reported jitter. It is independent of the packet path.
+This is the fix for the reported tail and most of the jitter. It is independent
+of the packet path.
 
-- A worker that has received a frame in the last **1 s** never blocks. It polls
-  its ring (AF_PACKET V2 status word, XSK RX ring) in a loop with a pause
-  instruction.
-- After 1 s with no frame it blocks:
+- **The worker blocks when its ring is empty:**
   - AF_PACKET in `poll()`, as today;
-  - AF_XDP in `poll()` on the XSK descriptor, with `XDP_USE_NEED_WAKEUP`.
-- The XDP worker stops spinning when idle, so it gives back the idle core it
-  burns today.
-- The cost is one core while frames arrive. Idle CPU stays at zero.
-- There is **no setting**. A reflector that sleeps mid-test is wrong, and one
-  that spins with no test is waste.
-- No SCHED_FIFO with spinning: a spinning RT thread starves its core.
-- The window applies to the reflector and to the test master's receive loop.
+  - AF_XDP in `poll()` on the XSK descriptor with `XDP_USE_NEED_WAKEUP`.
+
+  The XDP worker stops spinning, which gives back the core it burns today
+  even when idle.
+- **The worker thread runs SCHED_FIFO at priority 10.** That is high enough to
+  preempt every CFS task on its CPU and low enough to stay below kernel RT
+  threads. Blocking keeps it well inside the kernel's RT throttle (95%).
+  - The service unit grants this with `LimitRTPRIO=10`. No capability is
+    needed.
+  - Inside an LXC or incus container the host's hard limit is 0, so
+    `sched_setscheduler` fails with EPERM. The container needs `rtprio` raised
+    host-side, the way CT307 already raises `memlock`. Measured: with that
+    limit, container root sets SCHED_FIFO.
+  - When it fails, the worker runs SCHED_OTHER and the status reports
+    `realtime: false` with the reason.
+- **No spinning.** Spinning wins only on an idle host (p50 7 vs 142 µs) and
+  loses badly under load. A spinning RT thread is throttled and then stalls
+  (p99.9 2.2 ms). On an idle host, the median left over from sleeping is the
+  host's idle-state exit. That belongs to the host (below) or is removed by
+  in-kernel reflection (section 3).
+- **There is no setting.**
+- **The policy applies to the reflector and to the test master's receive
+  loop.**
 
 **Worker placement.** `get_queue_cpu_affinity` stops asking for `queue_id % nproc`:
 
@@ -74,8 +94,10 @@ This is the fix for the reported jitter. It is independent of the packet path.
 
 **Socket busy-poll.**
 
-- `SO_BUSY_POLL` stops being set on AF_PACKET: it measurably does nothing
-  there.
+- `SO_BUSY_POLL` on AF_PACKET measured no effect on the veth path (p50 146 vs
+  149 µs with `net.core.busy_poll` 0 or 50). It stays only where a physical NIC
+  shows a NAPI ID on the socket (`SO_INCOMING_NAPI_ID`), and the
+  "low latency mode" log line goes.
 - On a physical NIC with a NAPI ID, the XSK socket sets `SO_PREFER_BUSY_POLL`,
   `SO_BUSY_POLL` and `SO_BUSY_POLL_BUDGET` (kernel ≥ 5.11). The application's
   own loop then drives NAPI and the interrupt stays off while a test runs.
@@ -143,6 +165,8 @@ program's job today: everything that isn't the reflector's.
 
 - No userspace hop per frame, so there are no wakeups, no spinning core, and
   no copy.
+- On veth, check whether native `XDP_TX` needs NAPI on the peer (GRO or an XDP
+  program there) before trusting the veth benchmark for this path.
 - Reflection runs in the NAPI poll that received the frame.
 - This is the path that can reach 25G on one flow (section 6).
 - The BPF verifier proves the parser's memory safety on attacker-controlled
@@ -183,6 +207,7 @@ statistics (`GET /api/v1/reflector/stats`) and to each test run record:
   "zeroCopy": true | false,
   "inKernelReflect": true | false,
   "queues": 4,
+  "realtime": true,
   "fallbackReason": null | "<code>",
   "detail": "<one sentence>"
 }
@@ -192,7 +217,7 @@ Fallback reason codes (closed set):
 
 | Code | When | `detail` shown |
 | --- | --- | --- |
-| `unprivileged_container` | EPERM on BPF load, with CAP_BPF held but in a non-initial user namespace (`/proc/self/uid_map` is not the identity map) | "Stem runs in an unprivileged container, which cannot use XDP. Run it in a privileged container, a VM, or on the host for full speed." |
+| `unprivileged_container` | EPERM on BPF load, with CAP_BPF held but in a non-initial user namespace (`/proc/self/uid_map` is not the identity map) | "Stem runs in an unprivileged container, which cannot use XDP. Run it in a VM or on the host for full speed." |
 | `missing_capability` | EPERM in the initial namespace | "The service is missing CAP_BPF. Reinstall Stem to restore it." |
 | `kernel_too_old` | Kernel < 5.9 (BPF-link XDP attach) | "This kernel is older than 5.9 and has no XDP sockets Stem can use." |
 | `driver_rejected` | All three XDP rungs failed for another errno | "The network driver refused XDP (errno text)." |
@@ -211,7 +236,11 @@ and not configurable.
 - **Installer (§36, FR-F3 / FR-STEM).** No new capability:
   - CAP_BPF, CAP_NET_ADMIN and CAP_NET_RAW in the unit, unconditionally in XDP
     builds, as FR-STEM already states;
-  - `LimitMEMLOCK` raised in the unit to cover 16 MiB per queue.
+  - `LimitMEMLOCK` raised in the unit to cover 16 MiB per queue, and
+    `LimitRTPRIO=10` for the wait policy (section 1).
+  - In a container, the host must raise `memlock` and `rtprio` (on Proxmox,
+    `lxc.prlimit.*`). That is the host's step: Host readiness names it and
+    the product cannot do it.
   The clang-built program stays within what CAP_BPF allows without
   CAP_PERFMON. CI loads it as a non-root user with only those capabilities.
 - **Containers.** The installer cannot grant XDP inside an unprivileged
@@ -284,8 +313,8 @@ After items 1–4:
   - The Reflector page's rendering of each reason: Vitest, plus a Playwright
     case per path using `getByTestId`.
 - **C.**
-  - The wait policy (spin window, block after idle, wake on frame) against
-    `fake_platform.h`.
+  - The wait policy (block on an empty ring, wake on a frame, SCHED_FIFO
+    applied or `realtime: false` with its reason) against `fake_platform.h`.
   - The ladder's rung selection, with injected attach and bind errors.
   - Worker CPU selection from a given affinity mask.
   - `TP_STATUS_CSUMNOTREADY` checksum completion.
@@ -302,13 +331,14 @@ After items 1–4:
   - Rates: 1, 10, 100 Mbps, plus throughput to first loss.
   - Paths: AF_PACKET vs AF_XDP copy vs `XDP_TX`.
   - Hosts: CT307 / site 2 (AF_PACKET only, before vs after the wait policy);
-    dev-srv-fedora (all three on veth); the MS-01 + ConnectX-4 Lx with the
+    dev-srv-fedora (all three on veth, quiet and under CPU load); the MS-01 + ConnectX-4 Lx with the
     LinkRunner at 25G when the gear is racked.
   - One NetAlly run before and after on CT307 confirms the field result.
 
 ## Delivery (each a reviewed PR; none starts before owner approval)
 
-1. **Jitter fix.** The wait policy, worker placement, the busy-poll changes,
+1. **Jitter fix.** The blocking SCHED_FIFO wait policy, `LimitRTPRIO` in the
+   unit, worker placement, the busy-poll changes,
    truthful logs, `CSUMNOTREADY`, banner removal, and before/after numbers on
    CT307 and site 2. Both `src/reflector` and `src/dataplane`.
 2. **Reported path.** The explicit ladder, the status struct, the API field,
@@ -321,11 +351,13 @@ After items 1–4:
 
 ## Consequences
 
-- At 1 Mbps the reflector's added latency drops to the host's floor without
-  any host change. Pinning the host's power settings becomes an advisory the
-  UI explains, not a hidden requirement.
-- A reflector under test costs one core. Idle, it costs nothing, including on
-  XDP, which costs a core today.
+- The millisecond tail goes wherever real-time priority is granted. That is
+  every VM and bare-metal install, and a container whose host raises `rtprio`.
+  The low-rate median on an idle host stays the host's idle-state exit, until
+  the host's power profile changes or in-kernel reflection applies. Host
+  readiness explains both.
+- The reflector costs no CPU when idle, including on XDP, which costs a core
+  today.
 - Operators see why Stem is slower than it could be, in a sentence, in the UI.
 - Containers keep working on AF_PACKET with the same latency fix. Line rate
   needs a VM or the host, and the UI says so.
