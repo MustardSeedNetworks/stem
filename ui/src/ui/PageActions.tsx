@@ -7,11 +7,11 @@
  * appear in the header, in the page's own React tree, with its own state.
  */
 
+import { Button } from '@mustardseednetworks/ui-shared/Button';
 import { RefreshCw } from 'lucide-react';
 import { createContext, type ReactNode, useContext } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import { Button } from '../shared/Button';
 
 export const PageActionsSlotContext = createContext<HTMLElement | null>(null);
 

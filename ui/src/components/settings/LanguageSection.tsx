@@ -4,12 +4,13 @@
  * The choice persists to localStorage ('stem-language') through i18next's
  * language detector, so it survives a reload.
  */
+
+import { Card } from '@mustardseednetworks/ui-shared/Card';
+import { FormField } from '@mustardseednetworks/ui-shared/FormField';
+import { Select } from '@mustardseednetworks/ui-shared/Select';
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { languages } from '../../i18n';
-import { Card } from '../../shared/Card';
-import { FormField } from '../../shared/FormField';
-import { Select } from '../../shared/Select';
 import { logError } from '../../utils/logger';
 
 export function LanguageSection(): ReactElement {

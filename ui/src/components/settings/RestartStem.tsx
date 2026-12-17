@@ -4,14 +4,15 @@
  * out and stops a running test; once the daemon accepts, AuthGate shows the
  * restart screen until Stem is back.
  */
+
+import { Button } from '@mustardseednetworks/ui-shared/Button';
+import { FormField } from '@mustardseednetworks/ui-shared/FormField';
+import { Input } from '@mustardseednetworks/ui-shared/Input';
+import { Modal } from '@mustardseednetworks/ui-shared/Modal';
 import { type ReactElement, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type ApiError, toActionError } from '../../lib/apiError';
 import { restartStem } from '../../lib/restart';
-import { Button } from '../../shared/Button';
-import { FormField } from '../../shared/FormField';
-import { Input } from '../../shared/Input';
-import { Modal } from '../../shared/Modal';
 import { useAuthStore } from '../../stores/auth-store';
 import { ActionErrorNotice } from '../ActionErrorNotice';
 

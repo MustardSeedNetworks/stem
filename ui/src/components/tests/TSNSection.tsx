@@ -5,9 +5,9 @@
  * Includes: Gate Timing, Traffic Isolation, Scheduled Latency, Full Suite.
  */
 
+import { Card } from '@mustardseednetworks/ui-shared/Card';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Card } from '../../shared/Card';
 import { type TSNConfig, TSNConfigForm } from '../TSNConfigForm';
 import { TestCheckbox } from './TestCheckbox';
 import type { TestDefinition, TestSectionProps } from './types';

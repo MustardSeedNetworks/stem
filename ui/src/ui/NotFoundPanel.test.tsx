@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -41,5 +41,16 @@ describe('NotFoundPanel', () => {
       'href',
       '/',
     );
+  });
+
+  it('follows a language switch while open, tab title included', async () => {
+    renderAt('/nope');
+    expect(document.title).toBe('Page not found · Stem');
+
+    await act(() => i18n.changeLanguage('es'));
+
+    expect(screen.getByRole('heading', { name: 'Página no encontrada' })).toBeInTheDocument();
+    expect(screen.getByText('Stem no tiene ninguna página en esta dirección.')).toBeInTheDocument();
+    expect(document.title).toBe('Página no encontrada · Stem');
   });
 });

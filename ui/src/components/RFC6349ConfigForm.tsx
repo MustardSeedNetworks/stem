@@ -6,15 +6,15 @@
  *              schema and surfaced via the form footer.
  */
 
+import { FormField } from '@mustardseednetworks/ui-shared/FormField';
+import { FormSection } from '@mustardseednetworks/ui-shared/FormSection';
+import { Input } from '@mustardseednetworks/ui-shared/Input';
 import { AlertTriangle } from 'lucide-react';
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useConfigForm } from '../forms/useConfigForm';
 import { hasGroupTests } from '../lib/testGroups';
 import { RFC6349ConfigSchema } from '../schemas/configs';
-import { FormField } from '../shared/FormField';
-import { FormSection } from '../shared/FormSection';
-import { Input } from '../shared/Input';
 import { NumberSelectField } from './ConfigFormFields';
 import { TestSummary } from './TestSummary';
 

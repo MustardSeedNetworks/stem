@@ -3,14 +3,15 @@
  * administrator's password (D-STEM-95, ADR-0013). Opened by choosing an
  * interface the interface list marks as needing approval.
  */
+
+import { Button } from '@mustardseednetworks/ui-shared/Button';
+import { FormField } from '@mustardseednetworks/ui-shared/FormField';
+import { Input } from '@mustardseednetworks/ui-shared/Input';
+import { Modal } from '@mustardseednetworks/ui-shared/Modal';
 import { type ReactElement, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type ApiError, toActionError } from '../lib/apiError';
 import { approveInterface } from '../lib/interfaceApproval';
-import { Button } from '../shared/Button';
-import { FormField } from '../shared/FormField';
-import { Input } from '../shared/Input';
-import { Modal } from '../shared/Modal';
 import { ActionErrorNotice } from './ActionErrorNotice';
 
 interface ApproveInterfaceDialogProps {

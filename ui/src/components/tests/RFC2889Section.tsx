@@ -5,9 +5,9 @@
  * Includes: Forwarding Rate, Address Caching, Learning, Broadcast, Congestion Control.
  */
 
+import { Card } from '@mustardseednetworks/ui-shared/Card';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Card } from '../../shared/Card';
 import { type RFC2889Config, RFC2889ConfigForm } from '../RFC2889ConfigForm';
 import { TestCheckbox } from './TestCheckbox';
 import type { TestDefinition, TestSectionProps } from './types';

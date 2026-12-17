@@ -3,13 +3,14 @@
  * send test traffic on it (D-STEM-95). An administrator approves one here,
  * confirmed with the password, before any test or the reflector uses it.
  */
+
+import { Button } from '@mustardseednetworks/ui-shared/Button';
+import { Card } from '@mustardseednetworks/ui-shared/Card';
+import { StatusPill } from '@mustardseednetworks/ui-shared/StatusPill';
 import type { ReactElement } from 'react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAppContext } from '../../contexts/AppContext';
-import { Button } from '../../shared/Button';
-import { Card } from '../../shared/Card';
-import { StatusPill } from '../../shared/StatusPill';
 import { ApproveInterfaceDialog } from '../ApproveInterfaceDialog';
 
 export function InterfacesSection(): ReactElement {

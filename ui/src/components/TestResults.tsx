@@ -9,12 +9,12 @@
  * @license Proprietary
  */
 
+import { Alert } from '@mustardseednetworks/ui-shared/Alert';
+import { Card } from '@mustardseednetworks/ui-shared/Card';
+import { StatusPill, type StatusTone } from '@mustardseednetworks/ui-shared/StatusPill';
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useModuleLabel } from '../lib/useModuleLabel';
-import { Alert } from '../shared/Alert';
-import { Card } from '../shared/Card';
-import { StatusPill, type StatusTone } from '../shared/StatusPill';
 import type { Stats, TestResult } from '../types/api';
 import { ActionErrorNotice } from './ActionErrorNotice';
 

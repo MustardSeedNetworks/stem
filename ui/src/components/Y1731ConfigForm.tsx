@@ -3,15 +3,15 @@
  * @description Migrated to react-hook-form + valibot per #325.
  */
 
+import { FormField } from '@mustardseednetworks/ui-shared/FormField';
+import { FormSection } from '@mustardseednetworks/ui-shared/FormSection';
+import { Input } from '@mustardseednetworks/ui-shared/Input';
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { FrameSizeOption } from '../forms/frameSizes';
 import { useConfigForm } from '../forms/useConfigForm';
 import { hasGroupTests } from '../lib/testGroups';
 import { Y1731ConfigSchema } from '../schemas/configs';
-import { FormField } from '../shared/FormField';
-import { FormSection } from '../shared/FormSection';
-import { Input } from '../shared/Input';
 import { CheckboxField, NumberSelectField } from './ConfigFormFields';
 import { TestSummary } from './TestSummary';
 

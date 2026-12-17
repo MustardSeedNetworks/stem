@@ -5,16 +5,16 @@
  *              lives at src/schemas/configs.ts (RFC2544ConfigSchema).
  */
 
+import { Checkbox } from '@mustardseednetworks/ui-shared/Checkbox';
+import { FormField } from '@mustardseednetworks/ui-shared/FormField';
+import { FormSection } from '@mustardseednetworks/ui-shared/FormSection';
+import { Input } from '@mustardseednetworks/ui-shared/Input';
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FRAME_SIZE_OPTIONS } from '../forms/frameSizes';
 import { useConfigForm } from '../forms/useConfigForm';
 import { hasGroupTests } from '../lib/testGroups';
 import { RFC2544ConfigSchema } from '../schemas/configs';
-import { Checkbox } from '../shared/Checkbox';
-import { FormField } from '../shared/FormField';
-import { FormSection } from '../shared/FormSection';
-import { Input } from '../shared/Input';
 import { CheckboxField } from './ConfigFormFields';
 import { TestSummary } from './TestSummary';
 

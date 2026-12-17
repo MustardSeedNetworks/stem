@@ -45,7 +45,8 @@
    * toward it, so the bare hue measures under 4.5:1 as 12px text on a /20
    * wash over the sunken surface. The brand value is the same hue, darkened
    * by the smallest step to 4.6:1 there; pillText.test.ts measures every
-   * surface up to /20. The status four live in msn-shared.css. */
+   * surface up to /20. The status four live in the shared
+   * theme (@mustardseednetworks/ui-shared). */
   --color-brand-primary-strong: #11529d;
 
   --color-module-reflector: #09936c;

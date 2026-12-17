@@ -7,6 +7,9 @@
  *              through props.
  */
 
+import { FormField } from '@mustardseednetworks/ui-shared/FormField';
+import { FormSection } from '@mustardseednetworks/ui-shared/FormSection';
+import { Input } from '@mustardseednetworks/ui-shared/Input';
 import { AlertTriangle } from 'lucide-react';
 import type { ReactElement } from 'react';
 import { FormProvider, useFormContext } from 'react-hook-form';
@@ -15,9 +18,6 @@ import type { FrameSizeOption } from '../forms/frameSizes';
 import { useConfigForm } from '../forms/useConfigForm';
 import { hasGroupTests } from '../lib/testGroups';
 import { TSNConfigSchema } from '../schemas/configs';
-import { FormField } from '../shared/FormField';
-import { FormSection } from '../shared/FormSection';
-import { Input } from '../shared/Input';
 import { CheckboxField, NumberSelectField } from './ConfigFormFields';
 import { TestSummary } from './TestSummary';
 

@@ -12,6 +12,10 @@
  * same pattern — see issue #325 for the sweep.
  */
 
+import { Checkbox } from '@mustardseednetworks/ui-shared/Checkbox';
+import { FormField } from '@mustardseednetworks/ui-shared/FormField';
+import { FormSection } from '@mustardseednetworks/ui-shared/FormSection';
+import { Input } from '@mustardseednetworks/ui-shared/Input';
 import { AlertTriangle } from 'lucide-react';
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -19,10 +23,6 @@ import { EXTENDED_FRAME_SIZE_OPTIONS } from '../forms/frameSizes';
 import { useConfigForm } from '../forms/useConfigForm';
 import { hasGroupTests } from '../lib/testGroups';
 import { Y1564ConfigSchema } from '../schemas/configs';
-import { Checkbox } from '../shared/Checkbox';
-import { FormField } from '../shared/FormField';
-import { FormSection } from '../shared/FormSection';
-import { Input } from '../shared/Input';
 import { TestSummary } from './TestSummary';
 
 /** Y.1564 service configuration parameters */

@@ -19,7 +19,7 @@
 # fell ~0.9. Same tests, same assertions, honest denominator.
 #
 # metric      floor   target
-statements    86.5    88
+statements    88.5    88
 branches      76.5    80
 functions     90.0    92
-lines         94.0    88
+lines         95.5    88

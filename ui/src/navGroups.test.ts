@@ -7,7 +7,7 @@
  * and no rail entry points at a route that does not exist.
  */
 
-import { renderHook } from '@testing-library/react';
+import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { StemRole } from './contexts/RoleContext';
 import i18n from './i18n';
@@ -61,6 +61,23 @@ describe('the rail per role', () => {
   it('labels the Tests group in Spanish', async () => {
     await i18n.changeLanguage('es');
     expect(railFor('test_master')[0]?.label).toBe('Pruebas');
+  });
+
+  it('rebuilds the rail when the role switches and when the language changes', async () => {
+    const paths = (groups: ReturnType<typeof useNavGroups>): string[] =>
+      groups.flatMap((group) => group.items.map((item) => item.path));
+    const { result, rerender, unmount } = renderHook(() => useNavGroups());
+    expect(paths(result.current)).toContain('/tests/benchmark');
+
+    role.current = 'reflector';
+    rerender();
+    expect(paths(result.current)).toEqual(['/reflector', '/results']);
+
+    role.current = 'test_master';
+    rerender();
+    await act(() => i18n.changeLanguage('es'));
+    expect(result.current[0]?.label).toBe('Pruebas');
+    unmount();
   });
 
   it.each(['reflector', 'test_master'] as const)(

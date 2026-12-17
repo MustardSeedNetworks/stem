@@ -4,9 +4,10 @@
  * It takes its own full-width row: it wraps long messages and ids, so it must
  * not sit in a fixed-width flex cell.
  */
+
+import { ActionError, type ActionErrorValue } from '@mustardseednetworks/ui-shared/ActionError';
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActionError, type ActionErrorValue } from '../shared/ActionError';
 
 interface ActionErrorNoticeProps {
   error: ActionErrorValue | null;

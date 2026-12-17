@@ -6,6 +6,8 @@
  * so the two read as one family; the queue and auto-dismiss are the only new
  * behaviour. Toasts stack bottom-right and clear themselves after `duration`.
  */
+
+import { Alert } from '@mustardseednetworks/ui-shared/Alert';
 import {
   type ReactElement,
   type ReactNode,
@@ -15,7 +17,6 @@ import {
   useState,
 } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert } from '../../shared/Alert';
 import { ToastContext, type ToastType } from './toastContext';
 
 const DEFAULT_DURATION_MS = 5000;

@@ -4,8 +4,8 @@
  * `document.title` read "Stem | Mustard Seed Networks" on every route, so two
  * tabs or two bookmarks could not be told apart. Each route's label is
  * asserted in pageRegistry.test.tsx, the `<label> · Stem` format in
- * shared/documentTitle.test.ts, and the kicker and breadcrumb in their own
- * unit tests. What only the built app shows is the shell writing the title on
+ * @mustardseednetworks/ui-shared's documentTitle.test.ts, and the kicker and
+ * breadcrumb in their own unit tests. What only the built app shows is the shell writing the title on
  * every navigation, so the tab changes when the route does.
  */
 import { expect } from '@playwright/test';

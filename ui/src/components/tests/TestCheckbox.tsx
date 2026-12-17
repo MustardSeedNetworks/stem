@@ -5,9 +5,9 @@
  * Used by every standard's picker on the module pages.
  */
 
+import { Checkbox } from '@mustardseednetworks/ui-shared/Checkbox';
+import { HelpIcon } from '@mustardseednetworks/ui-shared/HelpIcon';
 import { useTranslation } from 'react-i18next';
-import { Checkbox } from '../../shared/Checkbox';
-import { HelpIcon } from '../../shared/HelpIcon';
 import type { TestDefinition } from './types';
 
 interface TestCheckboxProps {

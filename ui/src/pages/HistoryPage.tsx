@@ -10,19 +10,19 @@
  * it, which is also what the shell convention says (History is a nav item).
  */
 
+import { Alert } from '@mustardseednetworks/ui-shared/Alert';
+import { Button } from '@mustardseednetworks/ui-shared/Button';
+import { Card } from '@mustardseednetworks/ui-shared/Card';
+import { ConfirmDialog } from '@mustardseednetworks/ui-shared/ConfirmDialog';
+import { DataTable, type DataTableColumn } from '@mustardseednetworks/ui-shared/DataTable';
+import { EmptyState } from '@mustardseednetworks/ui-shared/EmptyState';
+import { SegmentedControl } from '@mustardseednetworks/ui-shared/SegmentedControl';
+import { StatusPill, type StatusTone } from '@mustardseednetworks/ui-shared/StatusPill';
 import { History } from 'lucide-react';
 import { type JSX, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useTableLabels } from '../hooks/useTableLabels';
 import { useModuleLabel } from '../lib/useModuleLabel';
-import { Alert } from '../shared/Alert';
-import { Button } from '../shared/Button';
-import { Card } from '../shared/Card';
-import { ConfirmDialog } from '../shared/ConfirmDialog';
-import { DataTable, type DataTableColumn } from '../shared/DataTable';
-import { EmptyState } from '../shared/EmptyState';
-import { SegmentedControl } from '../shared/SegmentedControl';
-import { StatusPill, type StatusTone } from '../shared/StatusPill';
 import {
   downloadFile,
   exportFileName,

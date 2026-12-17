@@ -10,6 +10,10 @@
  * via callback props so the actual drawer components stay mounted at
  * AppShell level alongside the existing test/state plumbing.
  */
+
+import { RailFooter, type RailStatus } from '@mustardseednetworks/ui-shared/RailFooter';
+import type { RailProductSlotProps } from '@mustardseednetworks/ui-shared/RailProductSlot';
+import { Tooltip } from '@mustardseednetworks/ui-shared/Tooltip';
 import { type LucideIcon, Menu, X } from 'lucide-react';
 import { createElement, type ReactNode, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -17,9 +21,6 @@ import { useLocation, useNavigate } from 'react-router';
 import msnLogo from '../assets/msn-logo.svg';
 import { iconSizes } from '../constants/sizes';
 import { accessibleNameIncluding } from '../lib/accessibleName';
-import { RailFooter, type RailStatus } from '../shared/RailFooter';
-import type { RailProductSlotProps } from '../shared/RailProductSlot';
-import { Tooltip } from '../shared/Tooltip';
 import { prefetchRoute } from '../utils/prefetch';
 import { safeGetItem, safeSetItem } from '../utils/storage';
 import { SidebarHeader } from './SidebarChrome';

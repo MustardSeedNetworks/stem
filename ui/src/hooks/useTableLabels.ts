@@ -1,5 +1,5 @@
+import type { DataTableLabels } from '@mustardseednetworks/ui-shared/DataTable';
 import { useTranslation } from 'react-i18next';
-import type { DataTableLabels } from '../shared/DataTable';
 
 /**
  * The DataTable's translated chrome (pager, select-all, loading), so a page

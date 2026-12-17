@@ -9,6 +9,7 @@
  * @license Proprietary
  */
 
+import { Button } from '@mustardseednetworks/ui-shared/Button';
 import { lazy, type ReactElement, Suspense, useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BrowserRouter } from 'react-router';
@@ -23,7 +24,6 @@ import { useBuildVersion } from './hooks/useBuildVersion';
 import { useTestExecution } from './hooks/useTestExecution';
 import { useTheme } from './hooks/useTheme';
 import { useNavGroups } from './navGroups';
-import { Button } from './shared/Button';
 import { useAuthStore } from './stores/auth-store';
 import { useShellStore } from './stores/shell-store';
 import { useTestStore } from './stores/test-store';

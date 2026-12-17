@@ -1,4 +1,4 @@
-import { Tooltip } from '../shared/Tooltip';
+import { Tooltip } from '@mustardseednetworks/ui-shared/Tooltip';
 
 /**
  * @fileoverview Stem - License Section Component
@@ -6,6 +6,15 @@ import { Tooltip } from '../shared/Tooltip';
  *              Supports full license activation and 14-day trial mode.
  */
 
+import type { ActionErrorValue } from '@mustardseednetworks/ui-shared/ActionError';
+import { Alert } from '@mustardseednetworks/ui-shared/Alert';
+import { Button } from '@mustardseednetworks/ui-shared/Button';
+import { Card } from '@mustardseednetworks/ui-shared/Card';
+import { CategoryChip } from '@mustardseednetworks/ui-shared/CategoryChip';
+import { FormField } from '@mustardseednetworks/ui-shared/FormField';
+import { Input } from '@mustardseednetworks/ui-shared/Input';
+import { StatusPill } from '@mustardseednetworks/ui-shared/StatusPill';
+import { useActionError } from '@mustardseednetworks/ui-shared/useActionError';
 import type { TFunction } from 'i18next';
 import { Clock, Shield } from 'lucide-react';
 import type { ReactElement } from 'react';
@@ -13,15 +22,6 @@ import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LICENSE_ENDPOINT } from '../contexts/LicenseContext';
 import { type ApiError, failureFromResponse, toActionError } from '../lib/apiError';
-import type { ActionErrorValue } from '../shared/ActionError';
-import { Alert } from '../shared/Alert';
-import { Button } from '../shared/Button';
-import { Card } from '../shared/Card';
-import { CategoryChip } from '../shared/CategoryChip';
-import { FormField } from '../shared/FormField';
-import { Input } from '../shared/Input';
-import { StatusPill } from '../shared/StatusPill';
-import { useActionError } from '../shared/useActionError';
 import { authFetch } from '../stores/auth-store';
 import type { LicenseStatus } from '../types/generated/license-status';
 import { logWarn } from '../utils/logger';

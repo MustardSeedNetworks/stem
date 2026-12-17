@@ -5,10 +5,11 @@
  * here with the password rather than on the host. Approving does not start
  * anything: the operator presses Start again.
  */
+
+import { Button } from '@mustardseednetworks/ui-shared/Button';
 import { type ReactElement, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ApiError } from '../lib/apiError';
-import { Button } from '../shared/Button';
 import { ActionErrorNotice } from './ActionErrorNotice';
 import { ApproveInterfaceDialog } from './ApproveInterfaceDialog';
 

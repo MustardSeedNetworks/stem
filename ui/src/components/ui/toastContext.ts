@@ -2,8 +2,9 @@
  * Toast context — kept apart from Toast.tsx so the provider file exports only
  * components (react-refresh).
  */
+
+import type { AlertTone } from '@mustardseednetworks/ui-shared/Alert';
 import { type Context, createContext } from 'react';
-import type { AlertTone } from '../../shared/Alert';
 
 export type ToastType = AlertTone;
 

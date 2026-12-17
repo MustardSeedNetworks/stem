@@ -7,11 +7,12 @@
  * inline action to switch roles. Clicking the action pops the same
  * ConfirmDialog used by the header RoleChip.
  */
+
+import { ConfirmDialog } from '@mustardseednetworks/ui-shared/ConfirmDialog';
 import { AlertTriangle } from 'lucide-react';
 import { type ReactNode, useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type StemRole, useRole } from '../contexts/RoleContext';
-import { ConfirmDialog } from '../shared/ConfirmDialog';
 
 interface RoleGuardProps {
   requires: StemRole;

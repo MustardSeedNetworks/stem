@@ -6,13 +6,14 @@
  * with `Controller`. Everything visible (label, hint, error, width cap) is the
  * shared FormField and the shared control; nothing here draws anything.
  */
+
+import { Checkbox } from '@mustardseednetworks/ui-shared/Checkbox';
+import { FormField } from '@mustardseednetworks/ui-shared/FormField';
+import { HelpIcon } from '@mustardseednetworks/ui-shared/HelpIcon';
+import { Select } from '@mustardseednetworks/ui-shared/Select';
 import type { ReactElement } from 'react';
 import { type Control, Controller, type FieldPath, type FieldValues } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { Checkbox } from '../shared/Checkbox';
-import { FormField } from '../shared/FormField';
-import { HelpIcon } from '../shared/HelpIcon';
-import { Select } from '../shared/Select';
 
 interface NumberSelectFieldProps<T extends FieldValues> {
   control: Control<T>;

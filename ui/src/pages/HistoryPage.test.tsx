@@ -90,3 +90,134 @@ describe('HistoryPage — list + detail', () => {
     expect(screen.queryByTestId('history-export-json')).toBeNull();
   });
 });
+
+describe('HistoryPage — failed runs, durations and removal', () => {
+  const failed = {
+    id: 'failed',
+    testType: 'Y.1731 delay',
+    module: 'oam',
+    status: 'failed',
+    success: false,
+    error: 'peer MEP did not answer',
+    startedAt: '2026-08-17T09:00:00Z',
+    completedAt: '2026-08-17T09:02:05Z',
+    duration: 125_000,
+  };
+
+  beforeEach(() => {
+    window.localStorage.clear();
+    useHistoryStore.setState({ results: [...runs, failed], lastRecorded: null });
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+  });
+
+  const table = (): HTMLElement => screen.getByTestId('history-table');
+  const detail = (): HTMLElement => screen.getByTestId('history-detail');
+  const field = (label: string): string | null | undefined =>
+    within(detail()).getByText(label).nextElementSibling?.textContent;
+
+  it('filters to failed runs and shows the failure in the detail card', async () => {
+    render(<HistoryPage />);
+
+    await userEvent.click(screen.getByRole('radio', { name: /failed \(1\)/i }));
+
+    expect(within(table()).getAllByRole('row')).toHaveLength(2);
+    expect(within(detail()).getByRole('heading', { name: 'Y.1731 delay' })).toBeVisible();
+    expect(within(detail()).getByText('peer MEP did not answer')).toBeVisible();
+    expect(field('Status')).toBe('failed');
+  });
+
+  it.each([
+    [undefined, '—'],
+    [850, '850ms'],
+    [12_340, '12.3s'],
+    [125_000, '2m 5s'],
+  ])('shows a duration of %s ms as %s', (duration, shown) => {
+    useHistoryStore.setState({ results: [{ ...failed, duration }] });
+    render(<HistoryPage />);
+    expect(field('Duration')).toBe(shown);
+  });
+
+  it('shows a dash for a run with no recorded status or times', () => {
+    useHistoryStore.setState({
+      results: [{ id: 'bare', testType: 'Bare run', module: 'benchmark', status: '' }],
+    });
+    render(<HistoryPage />);
+    expect(field('Status')).toBe('—');
+    expect(field('Started')).toBe('—');
+    expect(field('Completed')).toBe('—');
+  });
+
+  it('deletes only the selected run after confirmation', async () => {
+    render(<HistoryPage />);
+    await userEvent.click(within(table()).getByRole('row', { name: /Y\.1731 delay/ }));
+
+    await userEvent.click(screen.getByTestId('history-delete-run'));
+    expect(screen.getByRole('dialog', { name: 'Delete this run?' })).toBeVisible();
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete run' }),
+    );
+
+    expect(useHistoryStore.getState().results.map((r) => r.id)).toEqual(['passed', 'no-verdict']);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('keeps every run when the delete is cancelled', async () => {
+    render(<HistoryPage />);
+    await userEvent.click(screen.getByTestId('history-delete-run'));
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }),
+    );
+
+    expect(useHistoryStore.getState().results).toHaveLength(3);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('clears the whole history after confirmation', async () => {
+    render(<HistoryPage />);
+    await userEvent.click(screen.getByTestId('history-clear'));
+    expect(screen.getByRole('dialog', { name: 'Clear all history?' })).toBeVisible();
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Clear history' }),
+    );
+
+    expect(useHistoryStore.getState().results).toEqual([]);
+    expect(screen.getByText(/no test has completed yet/i)).toBeInTheDocument();
+  });
+
+  it('exports every run as JSON', async () => {
+    const blobs: Blob[] = [];
+    vi.spyOn(URL, 'createObjectURL').mockImplementation((blob) => {
+      blobs.push(blob as Blob);
+      return 'blob:history';
+    });
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+    const click = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => undefined);
+    render(<HistoryPage />);
+
+    await userEvent.click(screen.getByTestId('history-export-json'));
+
+    expect((click.mock.contexts[0] as HTMLAnchorElement).download).toMatch(
+      /^stem-history-\d{8}-\d{6}\.json$/,
+    );
+    const exported = JSON.parse(await (blobs[0] as Blob).text()) as unknown;
+    expect(JSON.stringify(exported)).toContain('peer MEP did not answer');
+  });
+
+  it('sorts by test name and by verdict when a column header is chosen', async () => {
+    render(<HistoryPage />);
+    const firstCell = (): string | null | undefined =>
+      within(table()).getAllByRole('row')[1]?.querySelector('td')?.textContent;
+
+    await userEvent.click(within(table()).getByRole('button', { name: /^Test/ }));
+    expect(firstCell()).toBe('RFC 2544 throughput');
+
+    await userEvent.click(within(table()).getByRole('button', { name: /^Verdict/ }));
+    expect(firstCell()).toBe('Y.1731 delay');
+  });
+});

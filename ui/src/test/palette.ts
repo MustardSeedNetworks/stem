@@ -1,15 +1,21 @@
 /**
  * palette.ts — read the theme's colour tokens and measure them.
  *
- * The token values live in three CSS files; the tests that hold them to a
+ * The token values live in three CSS files (the shared theme ships in
+ * @mustardseednetworks/ui-shared); the tests that hold them to a
  * contrast or separation bar read those files directly rather than restating
  * the hex values, so a token edit is measured the moment it lands.
  */
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const src = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+
+const sharedTheme = createRequire(import.meta.url).resolve(
+  '@mustardseednetworks/ui-shared/theme.css',
+);
 
 export const SURFACES = ['base', 'raised', 'hover', 'sunken', 'deep'] as const;
 
@@ -35,8 +41,8 @@ function blocks(css: string, selector: string): string[] {
 
 /** Every `--color-*` hex token in effect in `mode`, keyed without the prefix. */
 export function palette(mode: Mode): Map<string, string> {
-  const css = ['theme/msn-shared.css', 'theme/product-stem.css', 'index.css'].map((file) =>
-    readFileSync(join(src, file), 'utf8'),
+  const css = [sharedTheme, join(src, 'theme/product-stem.css'), join(src, 'index.css')].map(
+    (file) => readFileSync(file, 'utf8'),
   );
   // Every :root first, then every .dark, as the cascade applies them.
   const selectors = mode === 'light' ? [':root'] : [':root', '.dark'];

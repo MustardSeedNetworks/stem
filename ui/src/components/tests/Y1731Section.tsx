@@ -5,9 +5,9 @@
  * Includes: Delay (DMM/DMR), Loss (LMM/LMR), Synthetic Loss, Loopback.
  */
 
+import { Card } from '@mustardseednetworks/ui-shared/Card';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Card } from '../../shared/Card';
 import { type Y1731Config, Y1731ConfigForm } from '../Y1731ConfigForm';
 import { TestCheckbox } from './TestCheckbox';
 import type { TestDefinition, TestSectionProps } from './types';
