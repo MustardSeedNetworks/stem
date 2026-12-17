@@ -8,7 +8,7 @@
  * through:
  * - Zero-copy UMEM shared with kernel
  * - Batched packet processing
- * - Busy-polling mode
+ * - Blocks while idle, at real-time priority (ADR-0014)
  * - Per-queue AF_XDP sockets
  */
 
@@ -32,6 +32,9 @@
 #include "stem_errno.h"
 #include "stem_xdp_caps.h"
 #include "stem_xsk_prog.h"
+
+/* How long an idle worker blocks before it rechecks whether it should stop. */
+#define XDP_IDLE_WAIT_MS 100
 
 /* Platform-specific context for AF_XDP */
 struct platform_ctx {
@@ -398,7 +401,13 @@ int xdp_platform_recv_batch(worker_ctx_t *wctx, packet_t *pkts, int max_pkts)
     /* Receive packets from RX ring */
     rcvd = xsk_ring_cons__peek(&pctx->xsk_info.rx, max_pkts, &idx_rx);
     if (rcvd == 0) {
+        /* Block rather than spin. A spinning worker held a whole core even
+         * with no test running, and under CPU load it measured worse than a
+         * blocked real-time worker (ADR-0014). Outstanding transmits are
+         * flushed first so the last frames of a burst are not held back. */
         xdp_flush_tx(pctx);
+        struct pollfd pfd = {.fd = xsk_socket__fd(pctx->xsk_info.xsk), .events = POLLIN};
+        poll(&pfd, 1, XDP_IDLE_WAIT_MS);
         return 0;
     }
 
@@ -412,7 +421,8 @@ int xdp_platform_recv_batch(worker_ctx_t *wctx, packet_t *pkts, int max_pkts)
         pkts[i].data = xsk_umem__get_data(pctx->xsk_info.umem.buffer, addr);
 
         /* Only timestamp if latency measurement is enabled (avoid hot-path syscall overhead) */
-        pkts[i].timestamp = wctx->config->measure_latency ? get_timestamp_ns() : 0;
+        pkts[i].timestamp    = wctx->config->measure_latency ? get_timestamp_ns() : 0;
+        pkts[i].csum_partial = false;
     }
 
     /* Release RX descriptors */

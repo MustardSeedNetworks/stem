@@ -33,7 +33,11 @@ ProtectKernelModules=true
 ProtectControlGroups=true
 RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK AF_PACKET AF_XDP
 RestrictNamespaces=true
-RestrictRealtime=true
+# The reflector's workers run at SCHED_FIFO 10 so a test frame is answered the
+# moment it arrives instead of after other work on its CPU (ADR-0014). They
+# block when idle; LimitRTPRIO caps what any thread may ask for.
+RestrictRealtime=false
+LimitRTPRIO=10
 RestrictSUIDSGID=true
 LockPersonality=true
 MemoryDenyWriteExecute=true

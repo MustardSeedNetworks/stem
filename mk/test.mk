@@ -165,6 +165,8 @@ ifeq ($(UNAME),Linux)
 	$(CC) $(CFLAGS) -o bin/test_packet_platform_wait tests/c/test_packet_platform_wait.c \
 		src/reflector/packet_platform.c src/reflector/util.c $(C_LDFLAGS)
 	$(CC) $(CFLAGS) -o bin/test_xdp_caps tests/c/test_xdp_caps.c $(C_LDFLAGS)
+	$(CC) $(CFLAGS) -o bin/test_reflector_worker tests/c/test_reflector_worker.c \
+		src/reflector/netally.c src/reflector/packet.c src/reflector/util.c $(C_LDFLAGS)
 	@echo "Running C tests..."
 	./bin/test_pacing
 	./bin/test_protocols
@@ -187,6 +189,7 @@ ifeq ($(UNAME),Linux)
 	./bin/test_packet_platform_init
 	./bin/test_packet_platform_wait
 	./bin/test_xdp_caps
+	./bin/test_reflector_worker
 else ifeq ($(UNAME),Darwin)
 	@echo "Building C tests (common code only, macOS)..."
 	mkdir -p bin
@@ -243,6 +246,9 @@ ifeq ($(UNAME),Linux)
 	$(CC) $(C_SAN_CFLAGS) -o bin/test_packet_platform_wait_asan \
 		tests/c/test_packet_platform_wait.c src/reflector/packet_platform.c \
 		src/reflector/util.c -pthread -lm
+	$(CC) $(C_SAN_CFLAGS) -o bin/test_reflector_worker_asan \
+		tests/c/test_reflector_worker.c src/reflector/netally.c src/reflector/packet.c \
+		src/reflector/util.c -pthread -lm
 endif
 	@echo "Running packet-parser tests (ASAN)..."
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_packet_parse_asan
@@ -256,6 +262,7 @@ ifeq ($(UNAME),Linux)
 	# context it allocated, and a leak is the other way to get that wrong.
 	ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_packet_platform_init_asan
 	ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_packet_platform_wait_asan
+	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_reflector_worker_asan
 endif
 
 c-fuzz: ## Fuzz the dataplane packet parser under libFuzzer+ASAN (FUZZ_SECONDS=60)

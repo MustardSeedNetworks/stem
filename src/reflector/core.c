@@ -126,16 +126,30 @@ static void *worker_thread(void *arg)
     int           num_tx;
     stats_batch_t stats_batch = {0};
 
-    /* Set CPU affinity if specified */
-    if (wctx->cpu_id >= 0) {
 #ifdef __linux__
+    if (wctx->cpu_id >= 0) {
         cpu_set_t cpuset;
         CPU_ZERO(&cpuset);
         CPU_SET(wctx->cpu_id, &cpuset);
-        pthread_setaffinity_np(pthread_self(), sizeof(cpuset), &cpuset);
-#endif
-        reflector_log(LOG_DEBUG, "Worker %d pinned to CPU %d", wctx->worker_id, wctx->cpu_id);
+        int pin_rc = pthread_setaffinity_np(pthread_self(), sizeof(cpuset), &cpuset);
+        if (pin_rc == 0) {
+            reflector_log(LOG_INFO, "Worker %d pinned to CPU %d", wctx->worker_id, wctx->cpu_id);
+        } else {
+            reflector_log(LOG_WARN, "Worker %d could not be pinned to CPU %d: %s", wctx->worker_id,
+                          wctx->cpu_id, stem_strerror(pin_rc));
+        }
     }
+    int rt_rc = worker_set_realtime();
+    if (rt_rc == 0) {
+        reflector_log(LOG_INFO, "Worker %d runs at real-time priority %d", wctx->worker_id,
+                      WORKER_RT_PRIORITY);
+    } else {
+        reflector_log(LOG_WARN,
+                      "Worker %d runs at normal priority, so replies can wait behind other "
+                      "work on its CPU: real-time priority was refused (%s)",
+                      wctx->worker_id, stem_strerror(rt_rc));
+    }
+#endif
 
     reflector_log(LOG_INFO, "Worker %d started (queue %d)", wctx->worker_id, wctx->queue_id);
 
@@ -195,6 +209,9 @@ static void *worker_thread(void *arg)
                     reflect_packet_with_mode(pkts_rx[i].data, pkts_rx[i].len,
                                              wctx->config->reflect_mode,
                                              wctx->config->software_checksum);
+                }
+                if (pkts_rx[i].csum_partial) {
+                    complete_udp_checksum(pkts_rx[i].data, pkts_rx[i].len);
                 }
 
                 /* Accumulate latency stats in local batch if enabled */
@@ -423,13 +440,11 @@ int reflector_start(reflector_ctx_t *rctx)
         atomic_init(&wctx->running, true);
         wctx->worker_id = i;
         wctx->queue_id  = i;
-        /* Use explicit CPU affinity if configured, otherwise auto-detect from IRQ */
-        wctx->cpu_id  = (rctx->config.cpu_affinity >= 0)
-                            ? rctx->config.cpu_affinity
-                            : get_queue_cpu_affinity(rctx->config.ifname, i);
-        wctx->config  = &rctx->config;
-        wctx->running = true;
-        int mutex_rc  = pthread_mutex_init(&wctx->stats_mutex, NULL);
+        wctx->cpu_id    = (rctx->config.cpu_affinity >= 0) ? rctx->config.cpu_affinity
+                                                           : select_worker_cpu(i, rctx->num_workers);
+        wctx->config    = &rctx->config;
+        wctx->running   = true;
+        int mutex_rc    = pthread_mutex_init(&wctx->stats_mutex, NULL);
         if (mutex_rc != 0) {
             reflector_log(LOG_ERROR, "Failed to initialize stats mutex for worker %d", i);
             reflector_stop(rctx);
@@ -443,92 +458,9 @@ int reflector_start(reflector_ctx_t *rctx)
 #if defined(__linux__) && HAVE_AF_XDP
             /* Try AF_PACKET fallback on Linux if AF_XDP fails */
             if (platform_ops == get_xdp_platform_ops()) {
-                reflector_log(
-                    LOG_ERROR,
-                    "═══════════════════════════════════════════════════════════════════════");
-                reflector_log(
-                    LOG_ERROR,
-                    "║  🚨 AF_XDP INITIALIZATION FAILED - FALLING BACK TO AF_PACKET 🚨     ║");
-                reflector_log(
-                    LOG_ERROR,
-                    "═══════════════════════════════════════════════════════════════════════");
-                reflector_log(LOG_ERROR, "AF_XDP on %s failed: %s", rctx->config.ifname,
-                              stem_strerror(-init_rc));
-                reflector_log(LOG_WARN, "");
-                reflector_log(
-                    LOG_WARN,
-                    "╔════════════════════════════════════════════════════════════════════╗");
-                reflector_log(
-                    LOG_WARN,
-                    "║              ⚠️  CRITICAL PERFORMANCE DEGRADATION  ⚠️               ║");
-                reflector_log(
-                    LOG_WARN,
-                    "╠════════════════════════════════════════════════════════════════════╣");
-                reflector_log(
-                    LOG_WARN,
-                    "║ AF_XDP initialization failed - falling back to AF_PACKET           ║");
-                reflector_log(
-                    LOG_WARN,
-                    "║                                                                    ║");
-                reflector_log(
-                    LOG_WARN,
-                    "║ PERFORMANCE IMPACT: 10-100x SLOWER than AF_XDP                     ║");
-                reflector_log(
-                    LOG_WARN,
-                    "║                                                                    ║");
-                reflector_log(
-                    LOG_WARN,
-                    "║ AF_PACKET Performance: ~50-100 Mbps max                            ║");
-                reflector_log(
-                    LOG_WARN,
-                    "║ AF_XDP Performance:    ~10 Gbps (100x faster)                      ║");
-                reflector_log(
-                    LOG_WARN,
-                    "║                                                                    ║");
-                reflector_log(
-                    LOG_WARN,
-                    "║ Common causes:                                                     ║");
-                reflector_log(
-                    LOG_WARN,
-                    "║   • NIC driver doesn't support XDP (check ROADMAP.md)              ║");
-                reflector_log(
-                    LOG_WARN,
-                    "║   • Kernel too old (<5.9 required)                                 ║");
-                reflector_log(
-                    LOG_WARN,
-                    "║   • Missing CAP_BPF, CAP_NET_ADMIN or CAP_NET_RAW                  ║");
-                reflector_log(
-                    LOG_WARN,
-                    "║   • Network interface in use by other process                      ║");
-                reflector_log(
-                    LOG_WARN,
-                    "║                                                                    ║");
-                reflector_log(
-                    LOG_WARN,
-                    "║ Recommended actions:                                               ║");
                 reflector_log(LOG_WARN,
-                              "║   1. Check NIC compatibility: ethtool -i %s                   ║",
-                              rctx->config.ifname);
-                reflector_log(
-                    LOG_WARN,
-                    "║   2. Check kernel: uname -r (need ≥5.4)                            ║");
-                reflector_log(
-                    LOG_WARN,
-                    "║   3. Use Intel/Mellanox NIC for best AF_XDP support               ║");
-                reflector_log(
-                    LOG_WARN,
-                    "║   4. See docs/PERFORMANCE.md for details                           ║");
-                reflector_log(
-                    LOG_WARN,
-                    "║                                                                    ║");
-                reflector_log(
-                    LOG_WARN,
-                    "║ Continuing with AF_PACKET (reduced performance)...                 ║");
-                reflector_log(
-                    LOG_WARN,
-                    "╚════════════════════════════════════════════════════════════════════╝");
-                reflector_log(LOG_WARN, "");
-
+                              "AF_XDP is unavailable on %s (%s); reflecting with AF_PACKET",
+                              rctx->config.ifname, stem_strerror(-init_rc));
                 platform_ops = get_packet_platform_ops();
                 init_rc      = platform_ops->init(rctx, wctx);
                 if (init_rc < 0) {
