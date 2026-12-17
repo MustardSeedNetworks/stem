@@ -5,9 +5,9 @@
  * Includes: Configuration Test, Performance Test, Full Test.
  */
 
+import { Card } from '@mustardseednetworks/ui-shared/Card';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Card } from '../../shared/Card';
 import { type Y1564Config, Y1564ConfigForm } from '../Y1564ConfigForm';
 import { TestCheckbox } from './TestCheckbox';
 import type { TestDefinition, TestSectionProps } from './types';

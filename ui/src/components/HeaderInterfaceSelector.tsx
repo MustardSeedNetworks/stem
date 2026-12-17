@@ -5,12 +5,13 @@
  * /api/v1/interfaces). A small "Show all interfaces" toggle below
  * lets power users see virtual / down / unaddressed interfaces too.
  */
+
+import { Checkbox } from '@mustardseednetworks/ui-shared/Checkbox';
+import { FormField } from '@mustardseednetworks/ui-shared/FormField';
+import { Select } from '@mustardseednetworks/ui-shared/Select';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useInterfaceChoice } from '../hooks/useInterfaceChoice';
-import { Checkbox } from '../shared/Checkbox';
-import { FormField } from '../shared/FormField';
-import { Select } from '../shared/Select';
 import type { InterfaceInfo } from '../types/api';
 
 interface HeaderInterfaceSelectorProps {

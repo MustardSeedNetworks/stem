@@ -1,4 +1,3 @@
-import { Tooltip } from '../../shared/Tooltip';
 /**
  * CopyCommandButton
  *
@@ -8,6 +7,7 @@ import { Tooltip } from '../../shared/Tooltip';
  * (tooltip + aria-label) are localized.
  */
 
+import { Tooltip } from '@mustardseednetworks/ui-shared/Tooltip';
 import { Check, Copy } from 'lucide-react';
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';

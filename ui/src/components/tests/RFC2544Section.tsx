@@ -5,9 +5,9 @@
  * Includes: Throughput, Latency, Frame Loss, Back-to-Back, System Recovery, Reset.
  */
 
+import { Card } from '@mustardseednetworks/ui-shared/Card';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Card } from '../../shared/Card';
 import { type RFC2544Config, RFC2544ConfigForm } from '../RFC2544ConfigForm';
 import { TestCheckbox } from './TestCheckbox';
 import type { TestDefinition, TestSectionProps } from './types';

@@ -10,16 +10,16 @@
  */
 
 import { valibotResolver } from '@hookform/resolvers/valibot';
+import { Button } from '@mustardseednetworks/ui-shared/Button';
+import { FormField } from '@mustardseednetworks/ui-shared/FormField';
+import { Input } from '@mustardseednetworks/ui-shared/Input';
+import { Modal } from '@mustardseednetworks/ui-shared/Modal';
+import { useActionError } from '@mustardseednetworks/ui-shared/useActionError';
 import type { ReactElement } from 'react';
 import { type SubmitHandler, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { toActionError } from '../../lib/apiError';
 import { TotpSetupVerifySchema } from '../../schemas/auth';
-import { Button } from '../../shared/Button';
-import { FormField } from '../../shared/FormField';
-import { Input } from '../../shared/Input';
-import { Modal } from '../../shared/Modal';
-import { useActionError } from '../../shared/useActionError';
 import { ActionErrorNotice } from '../ActionErrorNotice';
 import { mfaApi, type TotpSetupResponse } from './mfaApi';
 

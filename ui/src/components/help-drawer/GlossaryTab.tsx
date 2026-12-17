@@ -7,10 +7,10 @@
  * data-driven.
  */
 
+import { CollapsibleSection } from '@mustardseednetworks/ui-shared/CollapsibleSection';
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { GlossaryEntry } from '../../data/help/types';
-import { CollapsibleSection } from '../../shared/CollapsibleSection';
 import { cn, layout, radius, spacing } from '../../styles/theme';
 
 interface GlossaryTabProps {

@@ -1,10 +1,10 @@
 /** Displays progress reported by the server-owned run plan. */
 
+import { Card } from '@mustardseednetworks/ui-shared/Card';
 import type { TFunction } from 'i18next';
 import { Clock, Loader2 } from 'lucide-react';
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Card } from '../shared/Card';
 import type { RunPlanStep, Stats } from '../types/api';
 
 export interface TestProgress {

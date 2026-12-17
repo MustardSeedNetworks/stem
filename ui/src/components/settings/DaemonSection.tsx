@@ -5,12 +5,13 @@
  * this certificate for the browser's own computer. Interfaces lists the host's
  * interfaces and approves one for test traffic.
  */
+
+import { Card } from '@mustardseednetworks/ui-shared/Card';
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAppContext } from '../../contexts/AppContext';
 import { useBuildVersion } from '../../hooks/useBuildVersion';
 import { formatUptime } from '../../lib/formatUptime';
-import { Card } from '../../shared/Card';
 import { TrustCertificate } from '../TrustCertificate';
 import { InterfacesSection } from './InterfacesSection';
 import { RestartStem } from './RestartStem';

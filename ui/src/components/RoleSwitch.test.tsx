@@ -6,12 +6,13 @@
  * switch is in flight, is expensive. The guards around that are what these
  * assert, along with the failure surface when the backend refuses.
  */
+
+import { RailProductSlot } from '@mustardseednetworks/ui-shared/RailProductSlot';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { RoleContextValue } from '../contexts/RoleContext';
 import i18n from '../i18n';
-import { RailProductSlot } from '../shared/RailProductSlot';
 import { useRoleSwitch } from './RoleSwitch';
 
 const { roleContext } = vi.hoisted(() => ({

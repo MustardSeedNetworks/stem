@@ -21,11 +21,11 @@
  * authoritative.
  */
 
+import { Alert } from '@mustardseednetworks/ui-shared/Alert';
 import type { ReactElement, ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { type GatedModulePath, MODULE_FEATURES } from '../constants/moduleFeatures';
 import { useLicense } from '../contexts/LicenseContext';
-import { Alert } from '../shared/Alert';
 
 interface ModuleGateProps {
   path: GatedModulePath;

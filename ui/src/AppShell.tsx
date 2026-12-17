@@ -10,6 +10,8 @@
  * @license Proprietary
  */
 
+import { documentTitle } from '@mustardseednetworks/ui-shared/documentTitle';
+import type { RailStatus } from '@mustardseednetworks/ui-shared/RailFooter';
 import {
   lazy,
   type ReactElement,
@@ -28,8 +30,6 @@ import { useRole } from './contexts/RoleContext';
 import { useConnectionStatus } from './hooks/useConnectionStatus';
 import { useNavGroups } from './navGroups';
 import { landingPath, type PageConfig, usePages } from './pageRegistry';
-import { documentTitle } from './shared/documentTitle';
-import type { RailStatus } from './shared/RailFooter';
 import { useRecordTestResult } from './stores/history-store';
 import { useShellStore } from './stores/shell-store';
 import type { Stats, TestResult } from './types/api';

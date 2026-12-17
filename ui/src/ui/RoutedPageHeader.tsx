@@ -3,12 +3,16 @@
  * help drawer. Every routed page, and the not-found page, opens with this: the
  * trail is the product, the nav group (when the page has one) and the page.
  */
+
+import type {
+  BreadcrumbItem,
+  BreadcrumbLinkProps,
+} from '@mustardseednetworks/ui-shared/Breadcrumbs';
+import { PageHeader } from '@mustardseednetworks/ui-shared/PageHeader';
 import type { ReactElement, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import type { PageConfig } from '../pageRegistry';
-import type { BreadcrumbItem, BreadcrumbLinkProps } from '../shared/Breadcrumbs';
-import { PageHeader } from '../shared/PageHeader';
 
 function renderLink({ href, className, children }: BreadcrumbLinkProps): ReactNode {
   return (

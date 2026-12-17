@@ -5,9 +5,9 @@
  * Allows selection of signature types to reflect.
  */
 
+import { Card } from '@mustardseednetworks/ui-shared/Card';
+import { RadioGroup } from '@mustardseednetworks/ui-shared/RadioGroup';
 import { useTranslation } from 'react-i18next';
-import { Card } from '../../shared/Card';
-import { RadioGroup } from '../../shared/RadioGroup';
 import type { ReflectorProfile, SettingsSectionProps } from './types';
 
 interface ReflectorSectionProps extends SettingsSectionProps {

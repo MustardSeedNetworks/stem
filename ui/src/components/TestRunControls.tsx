@@ -18,6 +18,11 @@
  * moved, they were not replaced.
  */
 
+import { Button } from '@mustardseednetworks/ui-shared/Button';
+import { FormField } from '@mustardseednetworks/ui-shared/FormField';
+import { Input } from '@mustardseednetworks/ui-shared/Input';
+import { Select } from '@mustardseednetworks/ui-shared/Select';
+import { StatusPill } from '@mustardseednetworks/ui-shared/StatusPill';
 import { Play, Square } from 'lucide-react';
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -25,11 +30,6 @@ import { useAppContext } from '../contexts/AppContext';
 import { useRole } from '../contexts/RoleContext';
 import { useInterfaceChoice } from '../hooks/useInterfaceChoice';
 import { type TestGroup, testsInGroups } from '../lib/testGroups';
-import { Button } from '../shared/Button';
-import { FormField } from '../shared/FormField';
-import { Input } from '../shared/Input';
-import { Select } from '../shared/Select';
-import { StatusPill } from '../shared/StatusPill';
 import { RefreshAction } from '../ui/PageActions';
 import { StartErrorNotice } from './StartErrorNotice';
 import { StopOutcomeMessage } from './StopOutcomeMessage';

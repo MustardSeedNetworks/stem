@@ -10,6 +10,12 @@
  * Wraps everything in a RoleGuard so a Test-Master stem prompts the
  * operator to switch roles before using the reflector.
  */
+
+import { Alert } from '@mustardseednetworks/ui-shared/Alert';
+import { Button } from '@mustardseednetworks/ui-shared/Button';
+import { Card } from '@mustardseednetworks/ui-shared/Card';
+import { StatusPill } from '@mustardseednetworks/ui-shared/StatusPill';
+import { Tooltip } from '@mustardseednetworks/ui-shared/Tooltip';
 import { Activity, Clock, Gauge, Play, Square } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -22,11 +28,6 @@ import { useAppContext } from '../contexts/AppContext';
 import { useRole } from '../contexts/RoleContext';
 import { useCapabilities } from '../hooks/useCapabilities';
 import { formatUptime } from '../lib/formatUptime';
-import { Alert } from '../shared/Alert';
-import { Button } from '../shared/Button';
-import { Card } from '../shared/Card';
-import { StatusPill } from '../shared/StatusPill';
-import { Tooltip } from '../shared/Tooltip';
 import type { InterfaceInfo, Stats } from '../types/api';
 import { RefreshAction } from '../ui/PageActions';
 import { type RollupState, StatusRollup } from '../ui/StatusRollup';

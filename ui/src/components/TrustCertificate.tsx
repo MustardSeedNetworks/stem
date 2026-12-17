@@ -3,10 +3,11 @@
  * browser runs on, which installs it with the person approving there. Nothing
  * runs on the Stem host, so it works from any browser, before or after sign-in.
  */
+
+import { Button } from '@mustardseednetworks/ui-shared/Button';
 import { type ReactElement, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type ApiError, throwIfFailed, toActionError } from '../lib/apiError';
-import { Button } from '../shared/Button';
 import { ActionErrorNotice } from './ActionErrorNotice';
 
 type Format = 'macos' | 'crt';

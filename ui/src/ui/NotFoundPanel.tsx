@@ -1,9 +1,9 @@
+import { documentTitle } from '@mustardseednetworks/ui-shared/documentTitle';
+import { EmptyState } from '@mustardseednetworks/ui-shared/EmptyState';
 import { Compass } from 'lucide-react';
 import { type ReactElement, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import { documentTitle } from '../shared/documentTitle';
-import { EmptyState } from '../shared/EmptyState';
 import { RoutedPageHeader } from './RoutedPageHeader';
 
 /**

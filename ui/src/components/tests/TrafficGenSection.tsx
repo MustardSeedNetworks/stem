@@ -4,9 +4,9 @@
  * Custom traffic generation: one Custom Stream test, configured below.
  */
 
+import { Card } from '@mustardseednetworks/ui-shared/Card';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Card } from '../../shared/Card';
 import { type TrafficGenConfig, TrafficGenConfigForm } from '../TrafficGenConfigForm';
 import { TestCheckbox } from './TestCheckbox';
 import type { TestDefinition, TestSectionProps } from './types';

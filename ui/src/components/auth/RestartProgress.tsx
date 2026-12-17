@@ -5,10 +5,10 @@
  * waiting.
  */
 import { waitForRestart } from '@mustardseednetworks/auth-ui/restart';
+import { Button } from '@mustardseednetworks/ui-shared/Button';
 import { type ReactElement, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { probeVersion } from '../../lib/restart';
-import { Button } from '../../shared/Button';
 import { ActionErrorNotice } from '../ActionErrorNotice';
 
 /** After this long without the restarted daemon, the operator is told what to check. */

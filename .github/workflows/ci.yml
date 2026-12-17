@@ -90,7 +90,6 @@ jobs:
           - 'ui/src/*.tsx'
           - 'ui/src/app/**'
           - 'ui/src/ui/**'
-          - 'ui/src/shared/**'
           - 'ui/src/contexts/**'
           - 'internal/auth/**'
         backend:
@@ -869,19 +868,6 @@ jobs:
     permissions:
       contents: read
       id-token: write
-
-  # The shared theme and page components under ui/src/shared/ are byte-identical
-  # copies of the canonical set. ci-conformance checks the components; this runs
-  # the full check, theme included, so a drifted copy fails with its own name.
-  ui-shared-verify:
-    name: Shared UI Copies
-    runs-on: ubuntu-latest
-    timeout-minutes: 3
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: MustardSeedNetworks/.github/.github/actions/ui-shared-verify@930db53e51713d3ec308d2396f5a2d9675bb77b6 # v1.19.2
 
   # Reports error handling that tells the operator nothing: empty and opaque
   # catches, String(err), toast-only failures, and Go 5xx written without a log.
@@ -1927,7 +1913,6 @@ jobs:
       - security
       - dependency-review
       - ci-conformance
-      - ui-shared-verify
       - actionable-errors
       - quality
       - release-notes

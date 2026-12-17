@@ -8,18 +8,18 @@
  * daemon itself never installs.
  */
 
+import { Button } from '@mustardseednetworks/ui-shared/Button';
+import { Card } from '@mustardseednetworks/ui-shared/Card';
+import { FormField } from '@mustardseednetworks/ui-shared/FormField';
+import { Input } from '@mustardseednetworks/ui-shared/Input';
+import { Modal } from '@mustardseednetworks/ui-shared/Modal';
+import { Toggle } from '@mustardseednetworks/ui-shared/Toggle';
+import { useActionError } from '@mustardseednetworks/ui-shared/useActionError';
 import type { ReactElement } from 'react';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type ApiError, failureFromResponse, toActionError } from '../../lib/apiError';
 import { stepUpHeaders } from '../../lib/stepUp';
-import { Button } from '../../shared/Button';
-import { Card } from '../../shared/Card';
-import { FormField } from '../../shared/FormField';
-import { Input } from '../../shared/Input';
-import { Modal } from '../../shared/Modal';
-import { Toggle } from '../../shared/Toggle';
-import { useActionError } from '../../shared/useActionError';
 import { authFetch } from '../../stores/auth-store';
 import type { Status, UpdateState } from '../../types/generated/update-state';
 import { ActionErrorNotice } from '../ActionErrorNotice';

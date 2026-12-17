@@ -9,13 +9,14 @@
  * accepts the change. If the POST fails, the overlay shows an Alert with a
  * dismiss control. Translation keys live under role.switchError.*.
  */
+
+import { Button } from '@mustardseednetworks/ui-shared/Button';
+import { ConfirmDialog } from '@mustardseednetworks/ui-shared/ConfirmDialog';
+import type { RailProductSlotProps } from '@mustardseednetworks/ui-shared/RailProductSlot';
 import { Repeat, Target } from 'lucide-react';
 import { type ReactElement, useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type StemRole, useRole } from '../contexts/RoleContext';
-import { Button } from '../shared/Button';
-import { ConfirmDialog } from '../shared/ConfirmDialog';
-import type { RailProductSlotProps } from '../shared/RailProductSlot';
 import { ActionErrorNotice } from './ActionErrorNotice';
 
 export function useRoleSwitch(): { productSlot: RailProductSlotProps; overlay: ReactElement } {

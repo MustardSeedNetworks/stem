@@ -17,7 +17,9 @@ import { TEST_CREDENTIALS } from './auth.ts';
  */
 export async function signInAndPersist(context: BrowserContext, outPath: string): Promise<void> {
   if (TEST_CREDENTIALS.password === '') {
-    throw new Error('sign-in: E2E_ADMIN_PASSWORD is not set; start the daemon with scripts/e2e-daemon.sh');
+    throw new Error(
+      'sign-in: E2E_ADMIN_PASSWORD is not set; start the daemon with scripts/e2e-daemon.sh',
+    );
   }
   const loginResponse = await context.request.post('/api/v1/auth/login', {
     headers: { 'Content-Type': 'application/json' },

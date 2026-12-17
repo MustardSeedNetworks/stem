@@ -4,11 +4,12 @@
  * Three choices: follow the OS (the default), light, dark. The rail's quick
  * toggle writes the same store, so the two always agree.
  */
+
+import { Card } from '@mustardseednetworks/ui-shared/Card';
+import { SegmentedControl } from '@mustardseednetworks/ui-shared/SegmentedControl';
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type Theme, useTheme } from '../../hooks/useTheme';
-import { Card } from '../../shared/Card';
-import { SegmentedControl } from '../../shared/SegmentedControl';
 
 export function AppearanceSection(): ReactElement {
   const { t } = useTranslation('settings');

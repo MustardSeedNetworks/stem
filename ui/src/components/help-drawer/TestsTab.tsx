@@ -6,12 +6,12 @@
  * while the per-category names/summaries remain data-driven.
  */
 
+import { CollapsibleSection } from '@mustardseednetworks/ui-shared/CollapsibleSection';
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { categories } from '../../data/help/categories';
 import { getTestsByCategory } from '../../data/help/tests';
 import type { TestHelp } from '../../data/help/types';
-import { CollapsibleSection } from '../../shared/CollapsibleSection';
 import { TestCard } from './TestCard';
 
 interface TestsTabProps {

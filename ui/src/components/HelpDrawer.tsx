@@ -12,6 +12,11 @@
  *              tutorials remain English.
  */
 
+import { RightDrawer } from '@mustardseednetworks/ui-shared/RightDrawer';
+import { SearchInput } from '@mustardseednetworks/ui-shared/SearchInput';
+import { SegmentedControl } from '@mustardseednetworks/ui-shared/SegmentedControl';
+import { SettingsTabs } from '@mustardseednetworks/ui-shared/SettingsTabs';
+import { Tooltip } from '@mustardseednetworks/ui-shared/Tooltip';
 import { Book, BookOpen, GraduationCap } from 'lucide-react';
 import type { ReactElement } from 'react';
 import { useEffect, useRef, useState } from 'react';
@@ -20,11 +25,6 @@ import { getGlossary } from '../data/help/glossary';
 import { searchTests, tests } from '../data/help/tests';
 import type { GlossaryId, TestHelp, TestHelpId, Tutorial } from '../data/help/types';
 import { useBuildVersion } from '../hooks/useBuildVersion';
-import { RightDrawer } from '../shared/RightDrawer';
-import { SearchInput } from '../shared/SearchInput';
-import { SegmentedControl } from '../shared/SegmentedControl';
-import { SettingsTabs } from '../shared/SettingsTabs';
-import { Tooltip } from '../shared/Tooltip';
 import { GlossaryTab } from './help-drawer/GlossaryTab';
 import { TestDetailView } from './help-drawer/TestDetailView';
 import { TestsTab } from './help-drawer/TestsTab';

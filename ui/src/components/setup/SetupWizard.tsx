@@ -1,4 +1,4 @@
-import { Tooltip } from '../../shared/Tooltip';
+import { Tooltip } from '@mustardseednetworks/ui-shared/Tooltip';
 /**
  * @fileoverview Initial Setup Wizard Component
  * @description Guides users through the first-time setup process for Stem application.
@@ -7,6 +7,11 @@ import { Tooltip } from '../../shared/Tooltip';
 import { valibotResolver } from '@hookform/resolvers/valibot';
 import type { SetupCompleteRequest } from '@mustardseednetworks/auth-ui/firstrun';
 import type { HostStep } from '@mustardseednetworks/auth-ui/hoststep';
+import { Button } from '@mustardseednetworks/ui-shared/Button';
+import { FormField } from '@mustardseednetworks/ui-shared/FormField';
+import { Input } from '@mustardseednetworks/ui-shared/Input';
+import { RadioGroup } from '@mustardseednetworks/ui-shared/RadioGroup';
+import { useActionError } from '@mustardseednetworks/ui-shared/useActionError';
 import { Activity, Eye, EyeOff, Repeat, Target } from 'lucide-react';
 import type { ReactElement } from 'react';
 import { useState } from 'react';
@@ -15,11 +20,6 @@ import { useTranslation } from 'react-i18next';
 import { type StemRole, useRole } from '../../contexts/RoleContext';
 import { deadlineFailure, failureFromResponse, toActionError } from '../../lib/apiError';
 import { SetupWizardSchema } from '../../schemas/auth';
-import { Button } from '../../shared/Button';
-import { FormField } from '../../shared/FormField';
-import { Input } from '../../shared/Input';
-import { RadioGroup } from '../../shared/RadioGroup';
-import { useActionError } from '../../shared/useActionError';
 import type { PerformLoginResult } from '../../stores/auth-store';
 import { deadlineExpired, requestDeadline } from '../../utils/http';
 import { ActionErrorNotice } from '../ActionErrorNotice';
