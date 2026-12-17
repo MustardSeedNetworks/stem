@@ -35,7 +35,7 @@ The api transport layer wires leaves at construction time; no leaf knows about
 | Rate limiter | `internal/api/ratelimit` | #451 |
 | SSE broadcaster | `internal/api/sse` | #452 |
 | TLS utilities | `internal/api/tlsutil` | #453 |
-| CORS origin classification | `internal/api/cors` | this ADR |
+| CORS origin classification | `internal/api/cors` | this ADR; removed with foundation v0.54.0 (`route.CORS`) |
 
 ### SSE slice (this ADR)
 
@@ -91,6 +91,10 @@ The HTTP middleware that consumes the classifiers (`corsMiddleware`), the opt-in
 env read (`corsAllowPrivateEnabled`, which logs the credentialed-LAN-origin
 warning), and the response-header wiring stay in `internal/api`.
 
+Superseded by foundation v0.54.0: `route.CORS` classifies origins, so the
+package and its `api-cors-isolated` depguard rule are deleted. Only the opt-in
+env read stays in `internal/api`.
+
 ### Future slices (candidates)
 
 | Concern          | Notes                                                                                                                                      |
@@ -100,7 +104,7 @@ warning), and the response-header wiring stay in `internal/api`.
 ## Consequences
 
 - The leaf boundary is statically enforced by depguard (`api-sse-isolated`,
-  `api-ratelimit-isolated`, `api-tlsutil-isolated`, `api-cors-isolated` rules in
+  `api-ratelimit-isolated`, `api-tlsutil-isolated` rules in
   `.golangci.yml`).
 - `go vet` + `golangci-lint` catch upward imports at CI time.
 - `internal/api` package size decreases incrementally with each slice.

@@ -85,6 +85,10 @@ export default defineConfig(({ mode }) => {
           target: 'https://localhost:8444',
           changeOrigin: true,
           secure: false,
+          // changeOrigin rewrites Host but not Origin, and the daemon refuses
+          // a cross-origin page unless STEM_CORS_ALLOW_PRIVATE is set; present
+          // the dev page as the daemon's own origin.
+          headers: { origin: 'https://localhost:8444' },
         },
         // `/__version` is not under /api, so it was not proxied and the dev
         // server answered it with the SPA shell. useBuildVersion logged

@@ -15,6 +15,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/csrf"
 	"github.com/MustardSeedNetworks/foundation/pkg/release"
 	"github.com/MustardSeedNetworks/foundation/pkg/update"
 )
@@ -63,7 +64,7 @@ func send(
 		if err != nil {
 			t.Fatalf("CSRF token: %v", err)
 		}
-		req.Header.Set(csrfHeaderName, token)
+		req.Header.Set(csrf.HeaderName, token)
 	}
 	for k, v := range headers {
 		req.Header.Set(k, v)

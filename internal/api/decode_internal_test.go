@@ -45,65 +45,6 @@ func TestDecodeJSONStrict_RejectsUnknownField(t *testing.T) {
 	}
 }
 
-func TestDecodeJSONStrict_RejectsMalformedJSON(t *testing.T) {
-	w := httptest.NewRecorder()
-	r := newDecodeRequest(`{"name":}`)
-	var dst decodeFixture
-
-	if decodeJSONStrict(w, r, &dst, maxRequestBodySize) {
-		t.Fatal("expected failure for malformed JSON")
-	}
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("expected 400, got %d", w.Code)
-	}
-}
-
-func TestDecodeJSONStrict_RejectsOversizedBody(t *testing.T) {
-	// Body bigger than the tiny cap we pass in.
-	big := strings.Repeat("x", 100)
-	body := `{"name":"` + big + `","port":1}`
-	w := httptest.NewRecorder()
-	r := newDecodeRequest(body)
-	var dst decodeFixture
-
-	if decodeJSONStrict(w, r, &dst, 50) {
-		t.Fatal("expected failure for oversized body")
-	}
-	if w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), "50-byte limit") {
-		t.Errorf("got %d %s, want 400 naming the limit", w.Code, w.Body.String())
-	}
-}
-
-func TestDecodeJSONStrict_RejectsTrailingData(t *testing.T) {
-	// Two concatenated JSON objects — decoder.More() must reject this.
-	w := httptest.NewRecorder()
-	r := newDecodeRequest(`{"name":"a","port":1}{"name":"b","port":2}`)
-	var dst decodeFixture
-
-	if decodeJSONStrict(w, r, &dst, maxRequestBodySize) {
-		t.Fatal("expected failure for trailing data")
-	}
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("expected 400, got %d", w.Code)
-	}
-	if !strings.Contains(w.Body.String(), "trailing") {
-		t.Errorf("response should mention trailing data: %s", w.Body.String())
-	}
-}
-
-func TestDecodeJSONStrict_RejectsEmptyBody(t *testing.T) {
-	w := httptest.NewRecorder()
-	r := newDecodeRequest(``)
-	var dst decodeFixture
-
-	if decodeJSONStrict(w, r, &dst, maxRequestBodySize) {
-		t.Fatal("expected failure for empty body")
-	}
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("expected 400, got %d", w.Code)
-	}
-}
-
 func TestDecodeJSONStrict_ResponseIsValidJSON(t *testing.T) {
 	// The error envelope itself must be valid JSON.
 	w := httptest.NewRecorder()

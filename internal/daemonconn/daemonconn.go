@@ -21,6 +21,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+
+	"github.com/MustardSeedNetworks/foundation/pkg/atomicfile"
 )
 
 const (
@@ -106,28 +108,8 @@ func Publish(dataDir string, d Descriptor) error {
 		return fmt.Errorf("encode daemon descriptor: %w", err)
 	}
 
-	tmp, err := os.CreateTemp(dataDir, fileName+"-*")
-	if err != nil {
-		return fmt.Errorf("create daemon descriptor: %w", err)
-	}
-	tmpName := tmp.Name()
-	defer func() { _ = os.Remove(tmpName) }() // no-op once the rename succeeds
-
-	// CreateTemp is already 0600, but the mode is the whole security
-	// control here, so it is asserted rather than assumed.
-	if chmodErr := tmp.Chmod(fileMode); chmodErr != nil {
-		_ = tmp.Close()
-		return fmt.Errorf("restrict daemon descriptor: %w", chmodErr)
-	}
-	if _, writeErr := tmp.Write(encoded); writeErr != nil {
-		_ = tmp.Close()
-		return fmt.Errorf("write daemon descriptor: %w", writeErr)
-	}
-	if closeErr := tmp.Close(); closeErr != nil {
-		return fmt.Errorf("close daemon descriptor: %w", closeErr)
-	}
-	if renameErr := os.Rename(tmpName, Path(dataDir)); renameErr != nil {
-		return fmt.Errorf("publish daemon descriptor: %w", renameErr)
+	if writeErr := atomicfile.WriteFile(Path(dataDir), encoded, fileMode); writeErr != nil {
+		return fmt.Errorf("publish daemon descriptor: %w", writeErr)
 	}
 	return nil
 }

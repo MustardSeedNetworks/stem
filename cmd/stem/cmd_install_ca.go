@@ -4,8 +4,6 @@ package main
 
 import (
 	"context"
-	"errors"
-	"flag"
 	"fmt"
 	"io"
 	"os"
@@ -32,24 +30,8 @@ const (
 	stemWebPort = 8444
 )
 
-// installCAFlags holds the parsed command-line flags for install-ca.
-type installCAFlags struct {
-	certPath         string
-	uninstall        bool
-	printFingerprint bool
-}
-
-// parseInstallCAFlags extracts the install-ca command flags.
-func parseInstallCAFlags(args []string) (installCAFlags, error) {
-	fs := flag.NewFlagSet(installCACommandName, flag.ContinueOnError)
-	certPath := fs.String("cert", "",
-		"Path to the PEM-encoded certificate to install (default: the installed service's certificate)")
-	uninstall := fs.Bool("uninstall", false,
-		"Remove stem's certificate from the OS trust store")
-	printFingerprint := fs.Bool("print-fingerprint", false,
-		"Print the SHA-256 fingerprint of the certificate and exit without modifying the trust store")
-	fs.Usage = func() {
-		_, _ = fmt.Fprintln(os.Stderr, `Usage: stem install-ca [flags]
+// installCAUsage is the help printed before the flag list.
+const installCAUsage = `Usage: stem install-ca [flags]
 
 Install stem's self-signed root certificate into the operating system's
 trust store so browsers stop showing the "not secure" warning when
@@ -76,18 +58,8 @@ Verification:
   curl -k https://localhost:8444/__version | jq -r .tlsFingerprint
 The two values must match.
 
-Flags:`)
-		fs.PrintDefaults()
-	}
-	if err := fs.Parse(args); err != nil {
-		return installCAFlags{}, err
-	}
-	return installCAFlags{
-		certPath:         *certPath,
-		uninstall:        *uninstall,
-		printFingerprint: *printFingerprint,
-	}, nil
-}
+Flags:
+`
 
 // installCACmd is the entry point for the `stem install-ca` subcommand.
 func installCACmd(args []string) error {
@@ -97,28 +69,19 @@ func installCACmd(args []string) error {
 // runInstallCA runs install-ca against locator, the same one the daemon
 // chooses its certificate directory from. An explicit --cert overrides it.
 func runInstallCA(args []string, locator httpserver.Locator, stdout, stderr io.Writer) error {
-	flags, err := parseInstallCAFlags(args)
-	if err != nil {
-		if errors.Is(err, flag.ErrHelp) {
-			return nil
-		}
-		return err
-	}
-	locator.CertFile = flags.certPath
-	opts := caOptions(locator)
-
 	ctx, cancel := context.WithTimeout(
 		context.Background(), installCATimeoutSeconds*time.Second)
 	defer cancel()
 
-	switch {
-	case flags.printFingerprint:
-		err = truststore.PrintFingerprint(stdout, opts)
-	case flags.uninstall:
-		err = truststore.UninstallCA(ctx, stdout, opts)
-	default:
-		err = truststore.InstallCA(ctx, stdout, opts)
+	cli := truststore.CLI{
+		Program: "stem",
+		Usage:   installCAUsage,
+		Options: func(certFile string) (truststore.CAOptions, error) {
+			locator.CertFile = certFile
+			return caOptions(locator), nil
+		},
 	}
+	err := cli.Run(ctx, stdout, args)
 	if err != nil {
 		_, _ = fmt.Fprintln(stderr, err)
 	}

@@ -11,6 +11,7 @@ import (
 
 	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 	"github.com/MustardSeedNetworks/foundation/pkg/buildinfo"
+	"github.com/MustardSeedNetworks/foundation/pkg/csrf"
 	"github.com/MustardSeedNetworks/foundation/pkg/session"
 )
 
@@ -48,7 +49,7 @@ func post(
 		if err != nil {
 			t.Fatalf("CSRF token: %v", err)
 		}
-		req.Header.Set(csrfHeaderName, token)
+		req.Header.Set(csrf.HeaderName, token)
 	}
 	for k, v := range headers {
 		req.Header.Set(k, v)
@@ -210,17 +211,6 @@ func TestVersionReportsStartedAt(t *testing.T) {
 	}
 	if got, want := doc[buildinfo.StartedAtKey], buildinfo.StartedAt(s.startTime); got != want {
 		t.Fatalf("startedAt = %q, want %q", got, want)
-	}
-}
-
-func TestCORSAllowsTheStepUpHeader(t *testing.T) {
-	s := newTestServer(t)
-	req := httptest.NewRequest(http.MethodOptions, "/api/v1/service/restart", nil)
-	req.Header.Set("Origin", "https://localhost:8444")
-	w := httptest.NewRecorder()
-	s.ServeHTTP(w, req)
-	if !strings.Contains(w.Header().Get("Access-Control-Allow-Headers"), StepUpHeader) {
-		t.Fatalf("Allow-Headers = %q, want %s", w.Header().Get("Access-Control-Allow-Headers"), StepUpHeader)
 	}
 }
 

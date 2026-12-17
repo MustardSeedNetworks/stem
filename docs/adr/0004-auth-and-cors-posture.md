@@ -26,10 +26,13 @@ unauthenticated, and CORS reflected any RFC1918 origin with credentials.
   `/api/v1/reflector/{config,stats}` endpoints are now authenticated (#398).
 - **CSRF** is enforced globally via a per-session `CSRFManager`; **auth endpoints
   are rate-limited** (`authLimiter`, 5/min).
-- **CORS is secure by default**: only localhost and same-origin are allowed
-  (normal UI access is same-origin). Reflecting RFC1918 private-network origins
-  with credentials — a cross-origin CSRF-bypass vector on a hostile LAN — is
-  **opt-in** via `STEM_CORS_ALLOW_PRIVATE` (logs a warning when enabled).
+- **CORS is secure by default**: only same-origin is allowed (normal UI access
+  is same-origin). Reflecting loopback and private-network origins with
+  credentials — a cross-origin CSRF-bypass vector on a hostile LAN — is
+  **opt-in** via `STEM_CORS_ALLOW_PRIVATE` (logs a warning when enabled). Since
+  foundation v0.54.0 the gate and the hardening headers are foundation's
+  `route.CORS` and `route.SecurityHeaders`; stem supplies only the CSP and the
+  opt-in.
 
 ## Consequences
 
