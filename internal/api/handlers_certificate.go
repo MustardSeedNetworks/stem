@@ -19,7 +19,8 @@ import (
 // like /__version: the certificate is what every TLS handshake already sends,
 // and the warning it clears comes before anyone signs in.
 func (s *Server) handleCertificateDownload(w http.ResponseWriter, r *http.Request) {
-	download, err := truststore.NewDownload(s.activeCertPath(), CertOptions(), r.URL.Query().Get("format"), "Stem")
+	download, err := truststore.NewDownload(
+		s.activeCertPath(), s.listenConfig.Cert, r.URL.Query().Get("format"), "Stem")
 	switch {
 	case errors.Is(err, truststore.ErrDownloadFormat):
 		writeError(w, r, apierr.Wrap(err, apierr.InvalidInput, "Choose which download you want.",
