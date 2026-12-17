@@ -1,4 +1,3 @@
-import { Tooltip } from '@mustardseednetworks/ui-shared/Tooltip';
 /**
  * @fileoverview Initial Setup Wizard Component
  * @description Guides users through the first-time setup process for Stem application.
@@ -11,6 +10,7 @@ import { Button } from '@mustardseednetworks/ui-shared/Button';
 import { FormField } from '@mustardseednetworks/ui-shared/FormField';
 import { Input } from '@mustardseednetworks/ui-shared/Input';
 import { RadioGroup } from '@mustardseednetworks/ui-shared/RadioGroup';
+import { Tooltip } from '@mustardseednetworks/ui-shared/Tooltip';
 import { useActionError } from '@mustardseednetworks/ui-shared/useActionError';
 import { Activity, Eye, EyeOff, Repeat, Target } from 'lucide-react';
 import type { ReactElement } from 'react';
