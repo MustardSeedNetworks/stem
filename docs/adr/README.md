@@ -20,6 +20,7 @@ survives the people and the diffs. Format mirrors the sibling repos (seed/niac).
 | [0012](0012-in-place-update.md) | In-place update: verification, install and rollback | Proposed |
 | [0013](0013-password-step-up-for-host-actions.md) | Password step-up for actions that change the host | Accepted |
 | [0014](0014-xdp-default-packet-path.md) | XDP as the default packet path, a latency-first wait policy, and a reported fallback | Accepted |
+| [0015](0015-macos-bpf-reflector.md) | A macOS reflector on BPF with Mach real-time workers; no Apple framework layer | Proposed |
 | [0016](0016-windows-reflector-packet-path.md) | The Windows reflector packet path | Accepted |
 
 Status values: Proposed · Accepted · Amended · Superseded.
