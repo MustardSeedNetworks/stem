@@ -351,6 +351,25 @@ After items 1–4:
     frames at high rates, use Stem's own test master (RFC 2544 throughput and
     latency) as the load. A Python sender cannot reach them.
   - **Field check:** one NetAlly run before and one after on CT307.
+  - **Stem to Stem** (owner 2026-12-17). A Stem Pro test master runs RFC 2544,
+    Y.1564 and Y.1731 against the Stem reflector at the same rates and frame
+    sizes.
+    - **Pairs:** same site, and site 1 to site 2 across the WireGuard tunnel.
+      The cross-site pair is reported separately because it includes the WAN.
+    - **Paths:** each end on AF_XDP and on AF_PACKET (four combinations).
+    - **Generator as error source.** The master's own pacing, timestamps and
+      sleeps add jitter. Two runs separate the master's share from the
+      reflector's:
+      - the master's reported latency against the kernel-stamped prober on the
+        same path;
+      - a master loopback with no reflector.
+      Section 1's wait policy applies to the master's receive loop in PR 1.
+      Its timestamping (section 7) is fixed in its own change.
+    - **Agreement with NetAlly.** On the same path, Stem's master results
+      should match a NetAlly's to within the master's measured share. Any
+      difference larger than that is flagged.
+    - **Prerequisite:** a same-site pair over one Proxmox bridge needs PR 1's
+      `CSUMNOTREADY` fix. Without it, every reply is dropped as a bad checksum.
 
 ## Delivery (each a reviewed PR; none starts before owner approval)
 
