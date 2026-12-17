@@ -11,10 +11,14 @@ import (
 	"crypto/x509/pkix"
 	"encoding/pem"
 	"errors"
+	"io"
+	"log/slog"
 	"math/big"
+	"net"
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -239,8 +243,8 @@ func TestInstallCAMissingEnvDirectoryIsNamed(t *testing.T) {
 // where the service cannot write: the two settings that make foundation's
 // InstallCA and UninstallCA remove what was trusted (foundation v0.32.0).
 func TestInstallCAOptionsRecordAndConstrainTheTrust(t *testing.T) {
-	opts := caOptions(httpserver.Locator{})
-	if opts.Cert.CommonName != api.CertOptions().CommonName {
+	opts := caOptions(httpserver.Locator{}, "")
+	if opts.Cert.CommonName != api.CertOptions("").CommonName {
 		t.Errorf("Cert = %+v, want the listener's options", opts.Cert)
 	}
 	if opts.Record.Dir == "" {
@@ -250,6 +254,93 @@ func TestInstallCAOptionsRecordAndConstrainTheTrust(t *testing.T) {
 		Darwin: "stem", Linux: "stem", Windows: "stem",
 	})...) {
 		t.Errorf("record %s sits under the service-writable certificate directory", opts.Record.Dir)
+	}
+}
+
+// A daemon run with --host <addr> generates a certificate that names addr;
+// install-ca given the same --host trusts exactly that certificate, and
+// without it (or with another address) refuses it, as foundation's
+// CheckTrustAnchor gate does before touching the trust store.
+func TestInstallCAHostMatchesTheDaemonCertificate(t *testing.T) {
+	const host = "192.0.2.10"
+	cert := daemonCertificate(t, host)
+	if !slices.ContainsFunc(cert.IPAddresses, net.ParseIP(host).Equal) {
+		t.Fatalf("certificate IP SANs %v do not name %s", cert.IPAddresses, host)
+	}
+
+	tests := []struct {
+		name  string
+		args  []string
+		trust bool
+	}{
+		{"same --host", []string{"--host", host}, true},
+		{"no --host", nil, false},
+		{"unspecified --host", []string{"--host", "0.0.0.0"}, false},
+		{"another --host", []string{"--host", "192.0.2.20"}, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			opts := installCAOptions(t, tt.args)
+			err := httpserver.CheckTrustAnchor(cert, opts.Cert)
+			if tt.trust && err != nil {
+				t.Errorf("CheckTrustAnchor = %v, want the daemon's certificate trusted", err)
+			}
+			if !tt.trust && !errors.Is(err, httpserver.ErrNotTrustable) {
+				t.Errorf("CheckTrustAnchor = %v, want ErrNotTrustable", err)
+			}
+		})
+	}
+}
+
+// daemonCertificate is the certificate the daemon bound to host generates.
+func daemonCertificate(t *testing.T, host string) *x509.Certificate {
+	t.Helper()
+	dir := t.TempDir()
+	certPath := filepath.Join(dir, httpserver.DefaultCertFileName)
+	if _, err := httpserver.EnsureCertificate(slog.New(slog.DiscardHandler), certPath,
+		filepath.Join(dir, "server.key"), api.CertOptions(host)); err != nil {
+		t.Fatalf("EnsureCertificate: %v", err)
+	}
+	pemBytes, err := os.ReadFile(certPath)
+	if err != nil {
+		t.Fatalf("read certificate: %v", err)
+	}
+	block, _ := pem.Decode(pemBytes)
+	cert, err := x509.ParseCertificate(block.Bytes)
+	if err != nil {
+		t.Fatalf("parse certificate: %v", err)
+	}
+	return cert
+}
+
+// installCAOptions parses args as install-ca does and returns the options it
+// hands foundation.
+func installCAOptions(t *testing.T, args []string) truststore.CAOptions {
+	t.Helper()
+	f, host, err := parseInstallCA(args, io.Discard)
+	if err != nil || f == nil {
+		t.Fatalf("parse %v: flags %v, err %v", args, f, err)
+	}
+	return caOptions(httpserver.Locator{}, host)
+}
+
+// --host 127.0.0.1, the bind DEPLOYMENT.md documents, adds nothing beyond
+// the loopback addresses every certificate names, so install-ca needs no
+// --host for it.
+func TestInstallCALoopbackHostNeedsNoFlag(t *testing.T) {
+	cert := daemonCertificate(t, "127.0.0.1")
+	if err := httpserver.CheckTrustAnchor(cert, installCAOptions(t, nil).Cert); err != nil {
+		t.Errorf("CheckTrustAnchor = %v, want a loopback-bound daemon's certificate trusted without --host", err)
+	}
+}
+
+func TestInstallCAHelpNamesHost(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	if err := runInstallCA([]string{"-h"}, httpserver.Locator{}, &stdout, &stderr); err != nil {
+		t.Fatalf("install-ca -h = %v, want nil", err)
+	}
+	if !strings.Contains(stdout.String(), "-host") {
+		t.Errorf("help does not list --host:\n%s", stdout.String())
 	}
 }
 

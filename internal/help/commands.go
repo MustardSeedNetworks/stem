@@ -317,7 +317,7 @@ The web interface includes:
 				Type:       TypeString,
 				Default:    "every address",
 				Required:   false,
-				TechDesc:   "IP address to bind to; 127.0.0.1 keeps the web interface off the network",
+				TechDesc:   "IP address to bind to; 127.0.0.1 keeps the web interface off the network. A specific IP is added to the self-signed certificate",
 				LaymanDesc: "Which IP address to listen on",
 			},
 			{
@@ -721,7 +721,9 @@ finds it: STEM_TLS_CERTS_DIR, else the installed service's certs directory
 (/usr/local/stem/certs on macOS, /var/lib/stem/certs on Linux,
 %ProgramData%\stem\certs on Windows). It never reads the working directory,
 so it behaves the same from any directory. Start the service once before
-install-ca so the certificate exists.
+install-ca so the certificate exists. When the daemon runs with
+--host <address>, give install-ca the same --host: the certificate names that
+address, and install-ca trusts only the certificate generated for it.
 
 Supported platforms:
   macOS    System Keychain (requires sudo)
@@ -760,6 +762,15 @@ The two values must match.`,
 				Required:   false,
 				TechDesc:   "Print the SHA-256 fingerprint of the cert and exit without modifying the trust store",
 				LaymanDesc: "Just show the certificate's fingerprint for verification",
+			},
+			{
+				Short:      "",
+				Long:       "--host",
+				Type:       TypeString,
+				Default:    "every address",
+				Required:   false,
+				TechDesc:   "The address the daemon binds with stem web --host; a specific IP is named in its certificate",
+				LaymanDesc: "The address stem web listens on, if you set one",
 			},
 		},
 		Examples: []Example{

@@ -15,10 +15,10 @@ import (
 	"github.com/MustardSeedNetworks/foundation/pkg/httpserver"
 )
 
-// certificateServer is a server whose listener would serve a certificate
-// generated with opts: stem's own CertOptions, or an operator's certificate
-// (STEM_TLS_CERT/KEY) when operator is set.
-func certificateServer(t *testing.T, opts httpserver.CertOptions, operator bool) *Server {
+// certificateServer is a server bound to host whose listener would serve a
+// certificate generated with opts: stem's own CertOptions, or an operator's
+// certificate (STEM_TLS_CERT/KEY) when operator is set.
+func certificateServer(t *testing.T, host string, opts httpserver.CertOptions, operator bool) *Server {
 	t.Helper()
 	dir := t.TempDir()
 	certPath := filepath.Join(dir, httpserver.DefaultCertFileName)
@@ -34,7 +34,9 @@ func certificateServer(t *testing.T, opts httpserver.CertOptions, operator bool)
 		t.Setenv("STEM_TLS_CERT", "")
 		t.Setenv("STEM_TLS_KEY", "")
 	}
-	return newTestServer(t)
+	s := newTestServer(t)
+	s.initTransport(ListenAddr{Host: host, Port: 8444})
+	return s
 }
 
 func getCertificate(s *Server, query string) *httptest.ResponseRecorder {
@@ -45,7 +47,7 @@ func getCertificate(s *Server, query string) *httptest.ResponseRecorder {
 }
 
 func TestCertificateDownload(t *testing.T) {
-	s := certificateServer(t, CertOptions(), false)
+	s := certificateServer(t, "", CertOptions(""), false)
 	tests := []struct {
 		query, contentType, fileName, body string
 	}{
@@ -75,6 +77,23 @@ func TestCertificateDownload(t *testing.T) {
 	}
 }
 
+// A daemon run with --host <addr> publishes https://<addr>:<port>, so its
+// certificate names that address and the download hands it out. A certificate
+// for some other address is not the one this listener generates.
+func TestCertificateDownloadFollowsTheBindAddress(t *testing.T) {
+	const host = "192.0.2.10"
+	t.Run("its own address", func(t *testing.T) {
+		rec := getCertificate(certificateServer(t, host, CertOptions(host), false), "?format=crt")
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status = %d, want 200; body %s", rec.Code, rec.Body)
+		}
+	})
+	t.Run("another address", func(t *testing.T) {
+		rec := getCertificate(certificateServer(t, host, CertOptions("192.0.2.20"), false), "?format=crt")
+		requireActionable(t, rec, http.StatusUnprocessableEntity, apierr.Precondition)
+	})
+}
+
 func TestCertificateDownloadRefuses(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -90,11 +109,11 @@ func TestCertificateDownloadRefuses(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			opts := CertOptions()
+			opts := CertOptions("")
 			if tt.operator {
 				opts = httpserver.CertOptions{CommonName: "Operator CA-issued", DNSNames: []string{"stem.example.com"}}
 			}
-			rec := getCertificate(certificateServer(t, opts, tt.operator), tt.query)
+			rec := getCertificate(certificateServer(t, "", opts, tt.operator), tt.query)
 			if body := requireActionable(t, rec, tt.status, tt.code); body.Field != tt.field {
 				t.Errorf("field = %q, want %q", body.Field, tt.field)
 			}
@@ -105,7 +124,7 @@ func TestCertificateDownloadRefuses(t *testing.T) {
 // The download is public like /__version (the certificate is what every TLS
 // handshake already sends) and rate limited like every metered route.
 func TestCertificateRoutePolicy(t *testing.T) {
-	s := certificateServer(t, CertOptions(), false)
+	s := certificateServer(t, "", CertOptions(""), false)
 	rec := httptest.NewRecorder()
 	s.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/__capabilities", nil))
 	var views []struct {

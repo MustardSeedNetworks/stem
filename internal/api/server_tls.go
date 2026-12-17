@@ -30,19 +30,26 @@ func CertLocator() httpserver.Locator {
 	}
 }
 
-// CertOptions is how the daemon generates its self-signed certificate.
-// install-ca trusts only exactly the certificate these options produce
-// (foundation httpserver.CheckTrustAnchor), so the listener and the CLI share
-// them.
-func CertOptions() httpserver.CertOptions {
-	return httpserver.CertOptions{
+// CertOptions is how the daemon bound to host generates its self-signed
+// certificate. install-ca trusts only exactly the certificate these options
+// produce (foundation httpserver.CheckTrustAnchor), so the listener and the
+// CLI share them and must be given the same host. A host that is one specific
+// IP address is the address the daemon publishes, so the certificate names it
+// too; an empty, unspecified or named host binds no single address and adds
+// nothing beyond loopback.
+func CertOptions(host string) httpserver.CertOptions {
+	opts := httpserver.CertOptions{
 		CommonName: "The Stem Self-Signed",
 		DNSNames:   []string{"localhost", "stem.local"},
 	}
+	if ip := net.ParseIP(host); ip != nil && !ip.IsUnspecified() {
+		opts.IPAddresses = []net.IP{ip}
+	}
+	return opts
 }
 
 // initTransport sets where the daemon's one HTTPS listener binds, which
-// certificate it serves, and and how its cross-origin policy behaves.
+// certificate it serves, and how its cross-origin policy behaves.
 func (s *Server) initTransport(listen ListenAddr) {
 	certDir := CertLocator().Resolve().Dir
 	s.corsAllowPrivate = corsAllowPrivateEnabled()
@@ -52,7 +59,7 @@ func (s *Server) initTransport(listen ListenAddr) {
 		CertFile: os.Getenv("STEM_TLS_CERT"),
 		KeyFile:  os.Getenv("STEM_TLS_KEY"),
 		CertDir:  certDir,
-		Cert:     CertOptions(),
+		Cert:     CertOptions(listen.Host),
 		Logger:   logging.Get(),
 	}
 }

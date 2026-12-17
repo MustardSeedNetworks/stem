@@ -269,7 +269,11 @@ stem web -p 9443
 stem web --host 127.0.0.1
 ```
 
-Without `--host` the server listens on every address. A port named with `-p`
+Without `--host` the server listens on every address. With `--host` set to one
+IP address, the self-signed certificate names that address as well as
+loopback, so `https://<address>:8444` matches it; a new address replaces the
+certificate, so its fingerprint changes and a browser or store that trusted the
+old one must trust the new one. Give `stem install-ca` the same `--host`. A port named with `-p`
 must be free: `stem web` exits rather than move to another port. Without
 `-p`, a busy 8444 falls back to the next free port up to 8453.
 
