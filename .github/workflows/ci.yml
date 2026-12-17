@@ -232,7 +232,6 @@ jobs:
         ./scripts/check-schema-drift.sh
         ./scripts/check-types-drift.sh
         ./scripts/check-openapi-drift.sh
-        ./scripts/check-output-escaping.sh
         ./scripts/check-route-policy.sh
         python3 scripts/test-check-module-feature-parity.py
         python3 scripts/check-module-feature-parity.py
@@ -931,13 +930,14 @@ jobs:
 
       # The fleet's shared gates, one copy in .github (G-21): the vocabulary
       # policy, variants on `@layer components` classes (Tailwind compiles
-      # `sm:` on one to nothing, .github#80) and the TypeScript strictness
-      # contract. scripts/shared-check.sh reads this pin to run the same copy
-      # locally.
+      # `sm:` on one to nothing, .github#80), output escaping (G-42; this
+      # repo's audited sites are in scripts/output-escaping-allowlist.txt) and
+      # the TypeScript strictness contract. scripts/shared-check.sh reads this
+      # pin to run the same copy locally.
       - name: Shared repo checks
         uses: MustardSeedNetworks/.github/.github/actions/repo-checks@930db53e51713d3ec308d2396f5a2d9675bb77b6 # v1.19.2
         with:
-          checks: banned-vocabulary component-variants playwright-pin tsconfig-flags
+          checks: banned-vocabulary component-variants output-escaping playwright-pin tsconfig-flags
 
       - name: Check for unsafe logging patterns
         run: |

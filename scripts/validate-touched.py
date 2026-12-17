@@ -162,10 +162,6 @@ GATES = (
         generator="cmd/stem-openapi",
     ),
     Gate(
-        "scripts/check-output-escaping.sh",
-        ("internal/api/*", "internal/help/*", "ui/src/*"),
-    ),
-    Gate(
         "scripts/check-release-workflow-contract.sh",
         (".github/workflows/release.yml", ".github/actions/*"),
     ),
@@ -196,6 +192,7 @@ GATES = (
 SHARED_GATES = (
     SharedGate("banned-vocabulary", ("*",)),
     SharedGate("component-variants", ("ui/src/*",)),
+    SharedGate("output-escaping", ("*.go", "ui/src/*")),
     SharedGate("package-reachability", ("*.go", "go.mod")),
     SharedGate("tsconfig-flags", ("ui/tsconfig*.json",)),
 )
