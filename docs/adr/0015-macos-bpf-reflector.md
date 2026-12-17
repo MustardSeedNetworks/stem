@@ -13,8 +13,8 @@ question:
 
 - **There is no macOS reflector today.** The darwin build is pure Go with a
   stub dataplane (stem#1650). The `__APPLE__` branches in
-  `src/reflector/core.c` call a `get_bpf_platform_ops()` that has never
-  existed, and log an unsourced "10-50 Mbps" limit. So this decision is
+  `src/reflector/core.c` call a `get_bpf_platform_ops()` that no commit in
+  this repository has ever defined, and log an unsourced "10-50 Mbps" limit. So this decision is
   whether to **build** a macOS path, not how to tune one.
 - **Only BPF can reflect an ITO frame.** `NWEthernetChannel` refuses
   IPv4. `NEFilterPacketProvider` can only allow, drop or delay. DriverKit
@@ -22,14 +22,14 @@ question:
   vendor. None of them can carry the frame, so Swift has no part in the
   packet path.
 - **Mach time-constraint scheduling is the lever that matters.** On an M2 a
-  blocked worker wakes with p99 18–33 µs, against 0.6–3.6 ms at default
-  policy. QoS classes do not help.
+  blocked worker wakes with p99 19–27 µs, against 0.67–6.5 ms at default
+  policy (three runs). QoS classes do not help.
 
 ## Options, ranked by gain for cost
 
 | # | Option | Gain | Cost | Verdict |
 | --- | --- | --- | --- | --- |
-| 1 | **BPF C backend + Mach RT workers.** A `bpf_platform.c` behind the existing `platform_ops_t` seam. The workers are pthreads blocking in `kevent()` at `THREAD_TIME_CONSTRAINT_POLICY`. It uses a 16 MiB `BIOCSBLEN`, `BIOCIMMEDIATE` and `BIOCSHDRCMPLT`, and `BIOCSSEESENT=0` to skip its own transmits. Batched reads; batched writes via `BIOCSBATCHWRITE` only when the private ioctl is accepted. | The only working path; measured scheduling gain is ~100× on p99 | About 1–1.5 weeks: one backend file (~450 lines, like `packet_platform.c`); replace the GCD worker scaffolding in `core.c`; Apple branches in `util.c`; darwin moves from `CGO_ENABLED=0` to a cgo build on the existing `macos-latest` release job; a macOS CI job for the C build and unit tests | **Build, if the gates below pass** |
+| 1 | **BPF C backend + Mach RT workers.** A `bpf_platform.c` behind the existing `platform_ops_t` seam. The workers are pthreads blocking in `kevent()` at `THREAD_TIME_CONSTRAINT_POLICY`. It uses a 16 MiB `BIOCSBLEN`, `BIOCIMMEDIATE` and `BIOCSHDRCMPLT`, and `BIOCSSEESENT=0` to skip its own transmits. Batched reads; batched writes via `BIOCSBATCHWRITE` only when the private ioctl is accepted. | The only working path. Measured scheduling gain: p99 from milliseconds to ~20–30 µs | About 1–1.5 weeks: one backend file (~450 lines, like `packet_platform.c`; the rest of the C reflector already compiles on macOS); replace the GCD worker scaffolding in `core.c`; Apple branches in `util.c`; darwin moves from `CGO_ENABLED=0` to a cgo build on the existing `macos-latest` release job; a macOS CI job for the C build and unit tests | **Build, if the gates below pass** |
 | 2 | Pure-Go BPF backend (`x/sys/unix` ioctls) | Keeps the darwin build cgo-free | Cannot set Mach thread policy without cgo. The GC adds tail. It also duplicates the C reflection logic (`netally.c`, signature filters) in Go | Reject: loses the main lever and forks the parser |
 | 3 | Swift helper over XPC (Network.framework or NetworkExtension) | None: neither can carry IPv4 at L2 | System extension, entitlements, an operator approval step, an XPC contract | Reject |
 | 4 | DriverKit dext | Possibly a lower-overhead path on one NIC model | Vendor entitlement Apple grants on request; a driver per chipset; replaces Apple's driver | Reject |
@@ -64,9 +64,9 @@ no private-ioctl dependency, reflector only (no test master on macOS).
    Linux test master.
 2. **Willingness to pay vs cost to serve.** No revenue attaches. The cost is
    bounded at ~1.5 weeks plus a CI leg.
-3. **Differentiation.** NetAlly's own reflector and the Linux options do not
-   run natively on a Mac. A signed, notarized `.pkg` that reflects ITO on a
-   Mac is a real, narrow difference.
+3. **Differentiation.** Stem's Linux reflector does not run on a Mac. Whether
+   NetAlly offers a Mac-native reflector is unverified. A signed, notarized
+   `.pkg` that reflects ITO on a Mac is at best a narrow difference.
 4. **Distribution.** The macOS `.pkg` already ships (Developer ID signed,
    notarized, stapled).
 5. **Kill criteria.** Stated below.
@@ -93,8 +93,9 @@ spike. No market rationale is to be backfilled later.
    GCD queues, the missing `get_bpf_platform_ops()` and the unsourced banner.
    Correct ADR-0014's "macOS (BPF) keeps its own path". Under option 1 that
    sentence becomes true; under option 5 it says there is no macOS path.
-4. **Operator experience.** No new approval step. The daemon already installs
-   as a root LaunchDaemon from the `.pkg`, which can open `/dev/bpf*`. The
+4. **Operator experience.** No new approval step. The `.pkg` already installs
+   `com.stem` as a system LaunchDaemon with no `UserName`, so it runs as root
+   and can open `/dev/bpf*`. The
    interface is chosen in the web UI like on Linux. The dataplane reports
    "macOS BPF" as its path, in the same way ADR-0014 reports the rung reached.
 
