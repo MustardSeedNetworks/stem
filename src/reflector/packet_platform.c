@@ -9,7 +9,6 @@
  * - PACKET_FANOUT (multi-queue distribution)
  * - PACKET_QDISC_BYPASS (bypass qdisc layer)
  * - TPACKET_V2 (frame-level ring buffers)
- * - SO_BUSY_POLL (low latency polling)
  *
  * Expected performance: 100-200 Mbps (vs 50-100 Mbps without optimizations)
  * Still far below AF_XDP (10 Gbps), but maximum possible for AF_PACKET.
@@ -278,14 +277,6 @@ int packet_platform_init(const reflector_ctx_t *rctx, worker_ctx_t *wctx)
         }
     }
 
-    /* Enable SO_BUSY_POLL for lower latency (50 microseconds) */
-    int busy_poll = 50;
-    if (setsockopt(pctx->sock_fd, SOL_SOCKET, SO_BUSY_POLL, &busy_poll, sizeof(busy_poll)) < 0) {
-        reflector_log(LOG_WARN, "Failed to enable busy polling: %s", stem_strerror(errno));
-    } else {
-        reflector_log(LOG_INFO, "SO_BUSY_POLL enabled (low latency mode)");
-    }
-
     /* Increase socket buffer sizes */
     int bufsize = 4 * 1024 * 1024; /* 4MB */
     setsockopt(pctx->sock_fd, SOL_SOCKET, SO_RCVBUF, &bufsize, sizeof(bufsize));
@@ -295,7 +286,6 @@ int packet_platform_init(const reflector_ctx_t *rctx, worker_ctx_t *wctx)
     reflector_log(LOG_INFO, "  - PACKET_MMAP: zero-copy ring buffers");
     reflector_log(LOG_INFO, "  - TPACKET_V2: frame-level");
     reflector_log(LOG_INFO, "  - PACKET_QDISC_BYPASS: fast TX path");
-    reflector_log(LOG_INFO, "  - SO_BUSY_POLL: reduced latency");
 
     return 0;
 }
@@ -384,10 +374,11 @@ int packet_platform_recv_batch(worker_ctx_t *wctx, packet_t *pkts, int max_pkts)
             if (len <= 0) {
                 break;
             }
-            pkts[num_pkts].data      = simple_rx_buf;
-            pkts[num_pkts].len       = (uint32_t)len;
-            pkts[num_pkts].addr      = 0;
-            pkts[num_pkts].timestamp = wctx->config->measure_latency ? get_timestamp_ns() : 0;
+            pkts[num_pkts].data         = simple_rx_buf;
+            pkts[num_pkts].len          = (uint32_t)len;
+            pkts[num_pkts].addr         = 0;
+            pkts[num_pkts].timestamp    = wctx->config->measure_latency ? get_timestamp_ns() : 0;
+            pkts[num_pkts].csum_partial = false;
             num_pkts++;
             /* In simple mode, process one at a time since we use single buffer */
             break;
@@ -421,7 +412,8 @@ int packet_platform_recv_batch(worker_ctx_t *wctx, packet_t *pkts, int max_pkts)
         pkts[num_pkts].addr = pctx->rx_frame_idx; /* Store frame index for release */
 
         /* Only timestamp if latency measurement is enabled (avoid hot-path syscall overhead) */
-        pkts[num_pkts].timestamp = wctx->config->measure_latency ? get_timestamp_ns() : 0;
+        pkts[num_pkts].timestamp    = wctx->config->measure_latency ? get_timestamp_ns() : 0;
+        pkts[num_pkts].csum_partial = (hdr->tp_status & TP_STATUS_CSUMNOTREADY) != 0;
 
         num_pkts++;
         pctx->rx_frame_idx = (pctx->rx_frame_idx + 1) % pctx->rx_frame_num;

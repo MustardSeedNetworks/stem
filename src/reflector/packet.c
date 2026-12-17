@@ -1296,3 +1296,32 @@ bool is_ito_packet_extended(const uint8_t *data, uint32_t len, const reflector_c
 
     return false;
 }
+
+/*
+ * Write the full UDP checksum of an IPv4 frame whose checksum the kernel left
+ * partial. A sender on the same host hands its frame over with only the
+ * pseudo-header sum filled in (CHECKSUM_PARTIAL) and the NIC is expected to
+ * finish it; a veth has no NIC, so the reflector must, or the receiver drops
+ * every reply as corrupt. Frames that are not complete IPv4 UDP are left
+ * alone.
+ */
+void complete_udp_checksum(uint8_t *data, uint32_t len)
+{
+    if (len < ETH_HDR_LEN + IP_HDR_MIN_LEN + UDP_HDR_LEN ||
+        ((data[ETH_TYPE_OFFSET] << 8) | data[ETH_TYPE_OFFSET + 1]) != ETH_P_IP) {
+        return;
+    }
+    uint8_t *iph = data + ETH_HDR_LEN;
+    uint32_t ihl = (uint32_t)(iph[IP_VER_IHL_OFFSET] & 0x0F) * 4;
+    if ((iph[IP_VER_IHL_OFFSET] >> 4) != 4 || ihl < IP_HDR_MIN_LEN ||
+        iph[IP_PROTO_OFFSET] != IPPROTO_UDP || len < ETH_HDR_LEN + ihl + UDP_HDR_LEN) {
+        return;
+    }
+    uint8_t *udph    = iph + ihl;
+    uint32_t udp_len = ((uint32_t)udph[4] << 8) | udph[5];
+    if (udp_len < UDP_HDR_LEN || udp_len > len - ETH_HDR_LEN - ihl) {
+        return;
+    }
+    uint16_t checksum = calculate_udp_checksum(iph, udph, udp_len);
+    memcpy(udph + 6, &checksum, sizeof(checksum));
+}

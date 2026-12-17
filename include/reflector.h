@@ -61,6 +61,7 @@
 #define MAX_IFNAME_LEN      16
 #define MAX_WORKERS         16
 #define BATCH_SIZE          64
+#define WORKER_RT_PRIORITY  10 /* SCHED_FIFO priority of a worker (unit: LimitRTPRIO) */
 #define STATS_FLUSH_BATCHES 8
 #define FRAME_SIZE          4096
 #define NUM_FRAMES          4096
@@ -265,7 +266,6 @@ typedef struct {
     int            frame_size;
     int            num_frames;
     int            queue_id;
-    bool           busy_poll;
     int            poll_timeout_ms;
     bool           measure_latency;
     stats_format_t stats_format;
@@ -294,6 +294,10 @@ typedef struct {
     uint32_t len;
     uint64_t addr;
     uint64_t timestamp;
+    /* The kernel left the UDP checksum partial (a same-host sender's
+     * CHECKSUM_PARTIAL frame, TP_STATUS_CSUMNOTREADY): the reflector must
+     * complete it before transmitting, or the receiver drops the reply. */
+    bool csum_partial;
 } packet_t;
 
 /* Platform-specific context */
@@ -365,8 +369,13 @@ int      get_nic_vendor(const char *ifname, uint16_t *vendor_id, uint16_t *devic
 int      get_nic_speed(const char *ifname);
 void     print_af_packet_warning(const char *ifname);
 void     print_recommended_nics(void);
-int      get_queue_cpu_affinity(const char *ifname, int queue_id);
+int      select_worker_cpu(int worker_id, int num_workers);
+int      worker_set_realtime(void);
 uint64_t get_timestamp_ns(void);
+#ifdef __linux__
+#include <sched.h>
+int pick_worker_cpu(const cpu_set_t *allowed, int worker_id, int num_workers);
+#endif
 
 bool is_ito_packet(const uint8_t *data, uint32_t len, const reflector_config_t *config);
 bool is_ito_packet_extended(const uint8_t *data, uint32_t len, const reflector_config_t *config,
@@ -377,6 +386,7 @@ void           reflect_packet_with_checksum(uint8_t *data, uint32_t len, bool so
 void           reflect_packet_with_mode(uint8_t *data, uint32_t len, reflect_mode_t mode,
                                         bool software_checksum);
 void           reflect_netally_packet(uint8_t *data, uint32_t len, reflect_mode_t mode);
+void           complete_udp_checksum(uint8_t *data, uint32_t len);
 void reflect_packet_ipv6(uint8_t *data, uint32_t len, reflect_mode_t mode, bool software_checksum);
 bool is_vlan_tagged(const uint8_t *data, uint32_t len, uint16_t *inner_ethertype,
                     uint32_t *vlan_offset);

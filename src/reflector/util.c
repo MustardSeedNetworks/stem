@@ -18,6 +18,8 @@
 #include <sys/socket.h>
 
 #include <net/if.h>
+#include <pthread.h>
+#include <sched.h>
 #include <unistd.h>
 
 /* Safe string copy macro - uses strlcpy on macOS, manual null termination elsewhere */
@@ -219,27 +221,74 @@ int get_num_rx_queues(const char *ifname)
 #endif
 }
 
+#ifdef __linux__
 /*
- * Get CPU affinity for a specific queue
- * Returns -1 if unable to determine
+ * Choose the CPU for one worker from the CPUs this thread may run on, or -1
+ * to leave placement to the scheduler.
  *
- * On Linux, this reads /proc/irq/<irq>/smp_affinity to find which CPU
- * handles the IRQ for this queue. This is a best-effort heuristic.
+ * A single worker is not pinned: pinning it to one CPU stops the scheduler
+ * moving it off a busy one, and the old `queue_id % nproc` rule always asked
+ * for CPU 0, the CPU most hosts load with interrupts and housekeeping. Several
+ * workers each get a distinct allowed CPU, CPU 0 last.
  */
-int get_queue_cpu_affinity(const char *ifname, int queue_id)
+int pick_worker_cpu(const cpu_set_t *allowed, int worker_id, int num_workers)
+{
+    if (num_workers <= 1 || worker_id < 0) {
+        return -1;
+    }
+    int cpus[CPU_SETSIZE];
+    int count = 0;
+    for (int cpu = 1; cpu < CPU_SETSIZE; cpu++) {
+        if (CPU_ISSET(cpu, allowed)) {
+            cpus[count++] = cpu;
+        }
+    }
+    if (CPU_ISSET(0, allowed)) {
+        cpus[count++] = 0;
+    }
+    if (count == 0) {
+        return -1;
+    }
+    return cpus[worker_id % count];
+}
+#endif
+
+int select_worker_cpu(int worker_id, int num_workers)
 {
 #ifdef __linux__
-    /*
-     * Use simple round-robin CPU assignment for queue affinity.
-     * For production use with IRQ affinity tuning, parse /proc/irq
-     * or use ethtool --show-rxfh-indir to get actual queue-to-CPU mapping.
-     */
-    (void)ifname;
-    return queue_id % sysconf(_SC_NPROCESSORS_ONLN);
+    cpu_set_t allowed;
+    CPU_ZERO(&allowed);
+    if (sched_getaffinity(0, sizeof(allowed), &allowed) != 0) {
+        return -1;
+    }
+    return pick_worker_cpu(&allowed, worker_id, num_workers);
 #else
-    (void)ifname;
-    (void)queue_id;
+    (void)worker_id;
+    (void)num_workers;
     return -1;
+#endif
+}
+
+/*
+ * Run the calling worker at SCHED_FIFO. Returns 0 or the errno.
+ *
+ * The worker blocks while its ring is empty. At SCHED_OTHER a frame then
+ * waits for its thread to win the CPU back from whatever else runs there,
+ * which put millisecond spikes into the latency a tester measured through the
+ * reflector; a blocked real-time thread runs the moment its frame arrives.
+ * Spinning instead was measured worse under load (ADR-0014). Priority 10 is
+ * above every normal task and below the kernel's own real-time threads, and
+ * a thread that blocks stays far inside the kernel's real-time throttle. The
+ * service grants it with LimitRTPRIO; a container also needs its host to
+ * allow it, and without that the worker keeps running at normal priority.
+ */
+int worker_set_realtime(void)
+{
+#ifdef __linux__
+    struct sched_param param = {.sched_priority = WORKER_RT_PRIORITY};
+    return pthread_setschedparam(pthread_self(), SCHED_FIFO, &param);
+#else
+    return ENOTSUP;
 #endif
 }
 
