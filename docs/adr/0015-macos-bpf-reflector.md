@@ -1,6 +1,6 @@
 # ADR-0015: A macOS reflector on BPF with Mach real-time workers; no Apple framework layer
 
-**Status:** Proposed (2026-12-17)
+**Status:** Proposed (2026-12-17; on hold for hardware)
 
 ## Context
 
@@ -24,6 +24,14 @@ question:
 - **Mach time-constraint scheduling is the lever that matters.** On an M2 a
   blocked worker wakes with p99 19–27 µs, against 0.67–6.5 ms at default
   policy (three runs). QoS classes do not help.
+- **A loopback BPF spike works.** `feth` needs root, which this session did
+  not have. On `lo0`, BPF read/write at RT reflected 64–1518 B with zero loss
+  up to the probe's ~110–160k pps limit. At 100 Mbps the p99 was 37–38 µs.
+  At default policy the p99 at 1 Mbps was 2.5–6 ms. Immediate mode is
+  required; batch writes cut CPU about 5× when reads carry several frames.
+  No published macOS BPF throughput figures were found. The findings tag
+  each claim as measured, primary source or assumption, and list the open
+  questions only hardware can settle.
 
 ## Options, ranked by gain for cost
 
@@ -77,27 +85,46 @@ spike. No market rationale is to be backfilled later.
 
 ## Decision (proposed)
 
-1. **Spike first, outside the product (2–3 days).** A standalone C BPF
-   reflector with Mach RT workers, on the Mac with a wired adapter, measured
-   with the Linux ITO prober across the full matrix: 1 Mbps, 100 Mbps,
-   1 Gbps and max; 64, 512 and 1518 B; p50/p99/p99.9, IPDV, loss and CPU.
-   Measure a Linux-to-Linux baseline on the same switch.
-2. **Kill or ship.** Kill criteria, at 512 B on a wired adapter:
+**Hold (owner, 2026-12-17).** Nothing is built until the hardware exists. The
+owner is getting a Thunderbolt 10GbE adapter for the Mac.
+
+1. **Prerequisite: hardware.** The Thunderbolt 10GbE adapter is on the Mac,
+   on the same L2 as a Linux prober host (dev-srv-fedora). Connecting it is
+   the owner's step. No CLI is needed from the operator.
+2. **Step 1 after approval: the BPF spike plus measurement (2–3 days, outside
+   the product).** Bring the loopback spike in the findings onto the wire.
+   - The reflector uses immediate mode always, a batch write when a read
+     returns more than one frame, and Mach RT workers blocking on the fd.
+   - Measure it with the Linux ITO prober across the full matrix: 1 Mbps,
+     100 Mbps, 1 Gbps, 10 Gbps and max; 64, 512 and 1518 B; p50/p99/p99.9,
+     IPDV, loss and CPU.
+   - Measure a Linux-to-Linux baseline on the same switch, and an ICMP echo
+     to the Mac as the stack reference.
+   - The same run settles the open questions in the findings: ceiling,
+     driver latency, batch write on a real driver, MAC privacy, RT demotion,
+     offloads, ICMP, chipset, long-run stability.
+3. **Kill or ship.** Kill criteria, at 512 B on the wired adapter:
    - at 100 Mbps: loss above 0.01 %, or p99 more than 200 µs above the Linux
      baseline;
    - at 1 Mbps: IPDV above 50 µs.
 
    If any is hit, take option 5 and record the numbers here. Otherwise build
-   option 1 in the product.
-3. **Either way**, delete the dead `__APPLE__` scaffolding in `core.c`: the
+   option 1 in the product. Loopback already passes all three at RT: 512 B at
+   100 Mbps shows 0 loss and p99 38 µs, and 1 Mbps shows IPDV 9–13 µs.
+4. **Either way**, delete the dead `__APPLE__` scaffolding in `core.c`: the
    GCD queues, the missing `get_bpf_platform_ops()` and the unsourced banner.
-   Correct ADR-0014's "macOS (BPF) keeps its own path". Under option 1 that
-   sentence becomes true; under option 5 it says there is no macOS path.
-4. **Operator experience.** No new approval step. The `.pkg` already installs
-   `com.stem` as a system LaunchDaemon with no `UserName`, so it runs as root
-   and can open `/dev/bpf*`. The
-   interface is chosen in the web UI like on Linux. The dataplane reports
-   "macOS BPF" as its path, in the same way ADR-0014 reports the rung reached.
+   ADR-0014's "macOS (BPF) keeps its own path" is wrong today; the stem-afxdp
+   work corrects that line. Under option 1 the sentence becomes true; under
+   option 5 there is no macOS path.
+5. **Operator experience.** No new approval step.
+   - The `.pkg` already installs `com.stem` as a system LaunchDaemon with no
+     `UserName`, so it runs as root and can open `/dev/bpf*`.
+   - The interface is chosen in the web UI, as on Linux.
+   - The dataplane reports "macOS BPF" as its path, in the same way ADR-0014
+     reports the rung reached.
+6. **Private ioctls are optional.** `BIOCSBATCHWRITE`, `BIOCSWRITEMAX` and
+   `BIOCSDIRECTION` are not in the public SDK. The backend probes for them at
+   start and falls back to single writes and `BIOCSSEESENT=0`.
 
 ## Consequences
 
