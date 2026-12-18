@@ -143,6 +143,6 @@ owner is getting a Thunderbolt 10GbE adapter for the Mac.
 - macOS reflection stays a functional endpoint, not a precision one: there is
   no core isolation, and the max stays in milliseconds under load. The UI says
   so beside the path name.
-- Windows (Npcap) is being evaluated in a parallel session. It should land
-  behind the same `platform_ops_t` seam, so that each platform is one backend
-  file.
+- Windows is decided in [ADR-0016](0016-windows-reflector-packet-path.md).
+  If it needs a C backend (its Npcap rung), that backend lands behind the same
+  `platform_ops_t` seam, so each platform is one backend file.
