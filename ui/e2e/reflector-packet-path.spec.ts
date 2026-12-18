@@ -2,7 +2,9 @@ import { expect, type Page } from '@playwright/test';
 import { test } from './fixtures';
 import { skipSetupWizard } from './helpers/auth';
 import { STUB_INTERFACE, stubInterfaces } from './helpers/daemon';
+import { rail } from './helpers/rail';
 import { useRole } from './helpers/role';
+import { openSettingsTab } from './helpers/settings';
 
 /**
  * The Reflector page names the packet path a running reflector reached and,
@@ -74,6 +76,29 @@ test.describe('reflector packet path', () => {
 
     await expect(page.getByTestId('packet-path')).toContainText('XDP (native, zero-copy)');
     await expect(page.getByTestId('packet-path-reason')).toHaveCount(0);
+  });
+
+  test('shows the path under the reflector’s interface in Settings', async ({ page }) => {
+    await reportPacketPath(page, {
+      path: 'af_packet',
+      xdpAttach: null,
+      zeroCopy: false,
+      inKernelReflect: false,
+      queues: 1,
+      realtime: true,
+      fallbackReason: 'unprivileged_container',
+      detail: '',
+    });
+    await openReflector(page);
+    await rail(page, 'rail-settings').click();
+    await openSettingsTab(page, 'Daemon');
+
+    const row = page.getByTestId(`settings-interface-${STUB_INTERFACE.name}`);
+    await expect(row.getByTestId('packet-path')).toContainText('AF_PACKET');
+    await expect(row.getByTestId('packet-path-reason')).toHaveAttribute(
+      'data-reason',
+      'unprivileged_container',
+    );
   });
 
   for (const [reason, text] of Object.entries(reasons) as [Reason, string][]) {
