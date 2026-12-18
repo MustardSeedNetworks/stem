@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/MustardSeedNetworks/stem/internal/packetpath"
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 	"github.com/MustardSeedNetworks/stem/internal/services/orchestrator/dataplane"
 )
@@ -411,4 +412,12 @@ func (e *Executor) safeDuration(duration int, fallback uint32) uint32 {
 		return fallback
 	}
 	return converted
+}
+
+// PacketPath reports the packet path the test master's last run reached.
+func (e *Executor) PacketPath() (packetpath.PacketPath, bool) {
+	if e.dp == nil {
+		return packetpath.PacketPath{}, false
+	}
+	return e.dp.PacketPath()
 }

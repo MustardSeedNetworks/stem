@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/MustardSeedNetworks/stem/internal/packetpath"
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 	"github.com/MustardSeedNetworks/stem/internal/services/orchestrator/dataplane"
 )
@@ -241,4 +242,12 @@ func (e *Executor) getRecoveryParams(cfg *modtypes.TestConfig) (float64, uint32)
 	throughputPct := modtypes.GetFloat64Param(cfg.Params, "throughput_pct", defaultThroughputPct)
 	overloadSec := modtypes.GetUint32Param(cfg.Params, "overload_sec", defaultOverloadSec)
 	return throughputPct, overloadSec
+}
+
+// PacketPath reports the packet path the test master's last run reached.
+func (e *Executor) PacketPath() (packetpath.PacketPath, bool) {
+	if e.ctx == nil {
+		return packetpath.PacketPath{}, false
+	}
+	return e.ctx.PacketPath()
 }

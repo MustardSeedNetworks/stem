@@ -7,6 +7,11 @@
  * only with CAP_SYS_ADMIN; holding the descriptors from the load needs no
  * lookup, so CAP_BPF, CAP_NET_ADMIN and CAP_NET_RAW are enough (stem#1747).
  *
+ * The attach mode is chosen explicitly, not left to the kernel: native
+ * (driver) XDP first, then generic, and the one reached is recorded (ADR-0014
+ * §2). Zero-copy or copy is the bind's own choice, made once: a second bind on
+ * the same queue would fail EBUSY while the kernel frees the first (stem#1532).
+ *
  * The program is built from instructions rather than a compiled object, so
  * nothing has to be found on disk at run time. Its only pointer comparison is
  * the packet bounds check, the one kind the verifier allows without
@@ -28,17 +33,30 @@
 #include <stdint.h>
 
 #include <arpa/inet.h>
+#include <errno.h>
 #include <linux/bpf.h>
+#include <linux/if_link.h>
 
 #include <bpf/bpf.h>
 #include <unistd.h>
 
+#include "stem_packet_path.h"
+
 typedef struct {
-    int map_fd;  /* XSKMAP: receive queue -> AF_XDP socket */
-    int link_fd; /* holds the attachment; closing it detaches */
+    int               map_fd;  /* XSKMAP: receive queue -> AF_XDP socket */
+    int               link_fd; /* holds the attachment; closing it detaches */
+    stem_xdp_attach_t attach;
 } stem_xsk_prog_t;
 
-#define STEM_XSK_PROG_NONE ((stem_xsk_prog_t){.map_fd = -1, .link_fd = -1})
+#define STEM_XSK_PROG_NONE \
+    ((stem_xsk_prog_t){.map_fd = -1, .link_fd = -1, .attach = STEM_XDP_ATTACH_NONE})
+
+/* Whether an attach refusal means another program holds the interface, which
+ * no other attach mode gets past. */
+static inline bool stem_xdp_attach_busy(int err)
+{
+    return err == EBUSY || err == EEXIST;
+}
 
 #define STEM_XSK_LDX(size, dst, src, offset) \
     {.code = BPF_LDX | BPF_MEM | (size), .dst_reg = (dst), .src_reg = (src), .off = (offset)}
@@ -47,16 +65,17 @@ typedef struct {
 
 /* Load the redirect program for `queues` receive queues and attach it to
  * `ifindex`, redirecting the test frames addressed to `udp_port`, which must
- * not be 0. On failure nothing stays attached and the negated errno is
- * returned (libbpf returns it). */
+ * not be 0. On failure nothing stays attached, the negated errno is returned
+ * (libbpf returns it) and `fail` names the step. */
 static inline int stem_xsk_prog_attach(stem_xsk_prog_t *prog, int ifindex, uint32_t queues,
-                                       uint16_t udp_port)
+                                       uint16_t udp_port, stem_xdp_failure_t *fail)
 {
     *prog = STEM_XSK_PROG_NONE;
 
     int map_fd = bpf_map_create(BPF_MAP_TYPE_XSKMAP, "stem_xsks", sizeof(uint32_t),
                                 sizeof(uint32_t), queues, NULL);
     if (map_fd < 0) {
+        *fail = (stem_xdp_failure_t){.stage = STEM_XDP_STAGE_LOAD, .err = -map_fd};
         return map_fd;
     }
 
@@ -100,20 +119,39 @@ static inline int stem_xsk_prog_attach(stem_xsk_prog_t *prog, int ifindex, uint3
                                 sizeof(insns) / sizeof(insns[0]), NULL);
     if (prog_fd < 0) {
         close(map_fd);
+        *fail = (stem_xdp_failure_t){.stage = STEM_XDP_STAGE_LOAD, .err = -prog_fd};
         return prog_fd;
     }
 
-    /* No mode flag: the kernel attaches in driver mode where the driver has
-     * XDP and generic mode where it does not. */
-    int link_fd = bpf_link_create(prog_fd, ifindex, BPF_XDP, NULL);
+    static const struct {
+        uint32_t          flags;
+        stem_xdp_attach_t attach;
+    } rungs[] = {
+        {XDP_FLAGS_DRV_MODE, STEM_XDP_ATTACH_NATIVE},
+        {XDP_FLAGS_SKB_MODE, STEM_XDP_ATTACH_GENERIC},
+    };
+    int link_fd = -EINVAL;
+    for (size_t i = 0; i < sizeof(rungs) / sizeof(rungs[0]); i++) {
+        LIBBPF_OPTS(bpf_link_create_opts, opts, .flags = rungs[i].flags);
+        link_fd = bpf_link_create(prog_fd, ifindex, BPF_XDP, &opts);
+        if (link_fd >= 0) {
+            prog->attach = rungs[i].attach;
+            break;
+        }
+        if (stem_xdp_attach_busy(-link_fd)) {
+            break;
+        }
+    }
     close(prog_fd);
     if (link_fd < 0) {
         close(map_fd);
+        *fail = (stem_xdp_failure_t){.stage = STEM_XDP_STAGE_ATTACH, .err = -link_fd};
         return link_fd;
     }
 
     prog->map_fd  = map_fd;
     prog->link_fd = link_fd;
+    *fail         = (stem_xdp_failure_t){.stage = STEM_XDP_STAGE_NONE, .err = 0};
     return 0;
 }
 

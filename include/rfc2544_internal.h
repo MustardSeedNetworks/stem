@@ -14,6 +14,7 @@
 
 #include "platform_config.h"
 #include "rfc2544.h"
+#include "stem_packet_path.h"
 
 /* How long a trial keeps collecting replies after it stops sending */
 #define STRAGGLER_WAIT_NS (100ULL * 1000000ULL)
@@ -49,6 +50,7 @@ struct rfc2544_ctx {
     const platform_ops_t *platform;
     worker_ctx_t         *workers;
     int                   num_workers;
+    stem_packet_path_t    packet_path; /* set by rfc2544_prepare_platform */
 
     /* Interface info */
     char     interface[64];
@@ -196,5 +198,8 @@ const platform_ops_t *rfc2544_fallback_platform(const platform_ops_t *tried);
  * @return 0 on success, negative errno when no platform could be initialized
  */
 int rfc2544_prepare_platform(rfc2544_ctx_t *ctx);
+
+/* The packet path the last rfc2544_prepare_platform reached (ADR-0014 §4). */
+void rfc2544_get_packet_path(const rfc2544_ctx_t *ctx, stem_packet_path_t *path);
 
 #endif /* RFC2544_INTERNAL_H */

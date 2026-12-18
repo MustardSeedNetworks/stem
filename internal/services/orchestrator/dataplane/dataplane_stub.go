@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/MustardSeedNetworks/stem/internal/packetpath"
 	"github.com/MustardSeedNetworks/stem/internal/platform"
 )
 
@@ -688,6 +689,11 @@ func NewContext(_ string) (*Context, error) {
 // All test execution methods will still return ErrNotSupported.
 func NewTestContext() *Context {
 	return &Context{}
+}
+
+// PacketPath reports that this edition has no packet path (stub).
+func (c *Context) PacketPath() (packetpath.PacketPath, bool) {
+	return packetpath.NotBuilt(), true
 }
 
 // New creates a new test context with the given configuration (stub).
