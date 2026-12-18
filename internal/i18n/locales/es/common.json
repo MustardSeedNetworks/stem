@@ -307,7 +307,7 @@
     },
     "hostReadiness": {
       "title": "Preparación del equipo",
-      "ready": "Nada en este equipo limita la latencia.",
+      "ready": "Nada en este equipo limita la latency.",
       "item": {
         "power_saving": "Ahorro de energía de la CPU",
         "realtime_refused": "Prioridad en tiempo real denegada",
