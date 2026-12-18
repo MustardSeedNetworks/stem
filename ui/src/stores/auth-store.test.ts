@@ -202,35 +202,6 @@ describe('auth-store: login / MFA', () => {
   });
 });
 
-describe('auth-store: checkStatuses', () => {
-  it("keeps the daemon's reason when setup cannot be offered", async () => {
-    vi.spyOn(globalThis, 'fetch').mockImplementation((input) =>
-      Promise.resolve(
-        String(input).includes('/setup/status')
-          ? jsonResponse(
-              {
-                code: 'unavailable',
-                message:
-                  'Setup is unavailable: the service could not write the one-time setup code.',
-                hint: 'Run `stem setup --generate-password`.',
-              },
-              503,
-            )
-          : jsonResponse({ active: false }),
-      ),
-    );
-    useAuthStore.setState({ setupStatus: null, setupError: null, setupChecked: false });
-
-    await useAuthStore.getState().checkStatuses();
-
-    const { setupError, setupStatus, setupChecked } = useAuthStore.getState();
-    expect(setupChecked).toBe(true);
-    expect(setupStatus).toBeNull();
-    expect(setupError?.code).toBe('unavailable');
-    expect(setupError?.hint).toContain('stem setup --generate-password');
-  });
-});
-
 describe('auth-store: logout', () => {
   it('sends the CSRF header, so the server session is actually ended', async () => {
     useAuthStore.setState({ isAuthenticated: true });

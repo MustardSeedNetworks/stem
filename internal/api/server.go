@@ -423,8 +423,7 @@ func newLockedServer(
 		s.csrfManager.Stop()
 		return nil, err
 	}
-	s.setupCodes = creds.setupCodes
-	s.setupCodesErr = creds.setupCodesErr
+	s.setupCodes, s.setupCodesErr = creds.setupCodes, creds.setupCodesErr
 	s.recovery = creds.recovery
 	s.hashPassword = password.Hash
 
