@@ -37,7 +37,9 @@ STEM_DATA_DIR, else the packaged location.
 
 Stop the service first: the command takes the lock the daemon holds and refuses
 while it is held. Run as root or as the service account; root takes on the
-data directory's owner, so the service can read what is written. A daemon that
+data directory's owner, so the service can read what is written. On Windows,
+run it from an elevated prompt: the service's data directory gets SYSTEM and
+Administrators only, never your own account. A daemon that
 is already set up is refused: reset a forgotten password with recovery from the
 sign-in page.
 
@@ -121,7 +123,7 @@ func claimDataDir(ctx context.Context, dataDir, username, plaintext string) erro
 	if err != nil {
 		return err
 	}
-	trust, err := auth.Trust()
+	trust, err := auth.Trust(dataDir)
 	if err != nil {
 		return err
 	}

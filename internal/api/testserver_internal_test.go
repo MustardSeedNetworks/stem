@@ -68,11 +68,12 @@ func UnclaimedDataDirForTest(t testing.TB) string {
 // short passwords for speed. A server built afterwards loads the account.
 func SeedAdminForTest(t testing.TB, username, plaintext string) {
 	t.Helper()
-	paths, err := auth.PathsFor(testDataDir(t))
+	dataDir := testDataDir(t)
+	paths, err := auth.PathsFor(dataDir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	trust, err := auth.Trust()
+	trust, err := auth.Trust(dataDir)
 	if err != nil {
 		t.Fatal(err)
 	}
