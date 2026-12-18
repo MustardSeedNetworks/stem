@@ -1,7 +1,10 @@
 # ADR-0016: The Windows reflector packet path
 
-**Status:** Proposed (2026-12-17). On hold until hardware exists (owner,
-2026-12-17).
+**Status:** Accepted (2026-12-18, owner). Implementation is on hold until
+hardware exists (owner, 2026-12-17). The owner approved it as: driver-free RIO
+reflector first (about 1 Gbps), user-installed Npcap as the fallback, no driver
+of our own, and no Npcap OEM licence. The reference reflector is clean-room
+only: its techniques may inform Stem, and none of its code may be copied.
 
 **The trade-off up front:** the owner asked for the fastest reflector Windows
 allows, against a reference of about 8.5 Gbps. This ADR recommends **not**
@@ -135,7 +138,7 @@ hardware tests in findings Q2 and Q3 will check.
   - a named customer needs line rate on a Windows far end;
   - the owner declares it a deliberate non-market build, with a time budget.
 
-## Decision (proposed)
+## Decision
 
 0. **Accept the trade-off.** Windows gets a driver-free reflector, expected to
    fall well short of the reference at small frames. Line rate stays on the
