@@ -301,7 +301,7 @@ func TestLicenseDescriptorUnreadableIsAnError(t *testing.T) {
 // TestDisplayLicenseStatusForAnExpiredKey: an activation that has lapsed must
 // still name the key and the date the operator renews against. Reporting it
 // as "Not Activated" would hide the key and offer a trial the daemon refuses
-// on an expired paid activation (foundation D-FDN-2).
+// on an expired paid activation (roots D-FDN-2).
 func TestDisplayLicenseStatusForAnExpiredKey(t *testing.T) {
 	expired := time.Date(2026, 1, 31, 0, 0, 0, 0, time.UTC)
 

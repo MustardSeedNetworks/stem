@@ -13,9 +13,9 @@ import (
 	"fmt"
 	"path/filepath"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/credstore"
-	"github.com/MustardSeedNetworks/foundation/pkg/password"
-	"github.com/MustardSeedNetworks/foundation/pkg/securedir"
+	"github.com/MustardSeedNetworks/roots/pkg/credstore"
+	"github.com/MustardSeedNetworks/roots/pkg/password"
+	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 )
 
 // ErrAlreadyClaimed is returned by a claim on a daemon that already has an
@@ -23,14 +23,14 @@ import (
 var ErrAlreadyClaimed = errors.New("the administrator account is already set up")
 
 // Paths is the layout under the data directory. Each directory belongs to one
-// foundation package alone, because securedir judges everything inside a
+// roots package alone, because securedir judges everything inside a
 // directory it checks.
 type Paths struct {
-	// Store holds the sealed account (foundation credstore).
+	// Store holds the sealed account (roots credstore).
 	Store string
-	// Setup holds the first-run setup code (foundation setupcode).
+	// Setup holds the first-run setup code (roots setupcode).
 	Setup string
-	// Recovery holds the recovery trigger and token (foundation recovery).
+	// Recovery holds the recovery trigger and token (roots recovery).
 	Recovery string
 }
 

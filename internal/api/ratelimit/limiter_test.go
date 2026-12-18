@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 
 // Black-box tests for stem's rate-limit policy: the auth and API limits and
-// the refusal path. The bucket mechanism is tested in foundation. White-box
+// the refusal path. The bucket mechanism is tested in roots. White-box
 // tests (env overrides, trust list) live in limiter_internal_test.go.
 package ratelimit_test
 
@@ -12,7 +12,7 @@ import (
 	"testing/synctest"
 	"time"
 
-	fndratelimit "github.com/MustardSeedNetworks/foundation/pkg/ratelimit"
+	fndratelimit "github.com/MustardSeedNetworks/roots/pkg/ratelimit"
 
 	"github.com/MustardSeedNetworks/stem/internal/api/ratelimit"
 )

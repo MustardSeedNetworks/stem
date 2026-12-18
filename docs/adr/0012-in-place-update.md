@@ -93,7 +93,7 @@ scheduled layer in slice 2.
   kept under their release names. For a directory, "latest" is the highest
   semver subdirectory. HTTPS has no portable directory listing, so a mirror
   names its newest tag in a `<base>/latest` file instead (amended 2026-10-17,
-  as built in `foundation/pkg/release` v0.10.0).
+  as built in `roots/pkg/release` v0.10.0).
 
 Verification does not depend on the source. A mirror can withhold a release,
 but it cannot alter one.
@@ -205,12 +205,12 @@ side of an update distinguishable.
 ### Where the code lives
 
 Verification, source resolution and the trust root go in a new
-`foundation/pkg/release`. That is the same split as `pkg/license`: the security
-core lives once in foundation, and each product supplies its policy. Stem's
+`roots/pkg/release`. That is the same split as `pkg/license`: the security
+core lives once in roots, and each product supplies its policy. Stem's
 policy is its repository and workflow identity, its asset names and its install
 table. seed (S-U1) and niac (U1) have the same row for v1.1 and should not
 re-implement bundle verification. The install, rollback, lock, opt-in and
-check mechanism moved to `foundation/pkg/update` (F-28, amended 2026-12-16,
+check mechanism moved to `roots/pkg/update` (F-28, amended 2026-12-16,
 STM-24), shared with seed and niac. Stem keeps its policy: `internal/updatepolicy`
 names its packages, service and paths, `internal/api` decides what holds the
 run lock (every test and reflector run), and `cmd/stem` holds the verb and its
@@ -225,7 +225,7 @@ refused (no migration: pre-1.0, an old opt-in is turned on again from
 Settings). While check is off nothing makes an update request.
 
 - With check on, the daemon asks the source for its newest tag every 6 hours
-  (foundation `update.Checker`) and `GET /api/v1/update` reports it with the
+  (roots `update.Checker`) and `GET /api/v1/update` reports it with the
   release notes link and the last attempt's outcome (`update-status.json`,
   written by the verb).
 - **Install** (`POST /api/v1/update/install`, CSRF, password step-up per

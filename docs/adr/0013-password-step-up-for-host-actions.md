@@ -14,7 +14,7 @@ the service or, once interface approval lands, send test traffic on a new
 network.
 
 NIAC decided the same question first (niac-go ADR 0010). The mechanism moved
-to foundation as `pkg/stepup` (F-24, v0.44.0); this records stem's policy.
+to roots as `pkg/stepup` (F-24, v0.44.0); this records stem's policy.
 
 ## Decision
 
@@ -71,7 +71,7 @@ Stem sends test traffic only on host interfaces an administrator approved
 only the operator can write: `/etc/stem/interfaces` on Linux,
 `/usr/local/stem/interfaces` on macOS and `%ProgramData%\stem\interfaces` on
 Windows. The mechanism (trust, locking, the root helper's protocol) is
-foundation's `pkg/ifpolicy` (F-29, v0.51.0) with its `Names` grammar; the
+roots' `pkg/ifpolicy` (F-29, v0.51.0) with its `Names` grammar; the
 path, socket, service account and copy are stem's (`internal/ifapproval`).
 niac-go's attachment policy was the design reference, not its grammar.
 

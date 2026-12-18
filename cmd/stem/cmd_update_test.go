@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/update"
+	"github.com/MustardSeedNetworks/roots/pkg/update"
 )
 
 // Flag combinations the verb refuses before it looks at privilege, the

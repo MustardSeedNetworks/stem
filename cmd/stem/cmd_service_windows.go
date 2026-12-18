@@ -15,9 +15,9 @@ import (
 
 	"golang.org/x/sys/windows"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/reexec"
-	"github.com/MustardSeedNetworks/foundation/pkg/securedir"
-	"github.com/MustardSeedNetworks/foundation/pkg/winservice"
+	"github.com/MustardSeedNetworks/roots/pkg/reexec"
+	"github.com/MustardSeedNetworks/roots/pkg/securedir"
+	"github.com/MustardSeedNetworks/roots/pkg/winservice"
 
 	"github.com/MustardSeedNetworks/stem/internal/api"
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
@@ -167,7 +167,7 @@ func runAsService(service winservice.Service) error {
 	return err
 }
 
-// dataDirOptions is what foundation's securedir needs to judge the data
+// dataDirOptions is what roots' securedir needs to judge the data
 // directory: SYSTEM, Administrators and TrustedInstaller only, no extras.
 func dataDirOptions() securedir.Options { return securedir.Options{} }
 
@@ -252,7 +252,7 @@ func prepareDaemon() (func(context.Context) error, error) {
 	}
 	// Windows cannot replace a running process, so a restart an administrator
 	// asks for runs the daemon again inside the running service
-	// (foundation pkg/reexec); the service control manager sees no stop.
+	// (roots pkg/reexec); the service control manager sees no stop.
 	return func(ctx context.Context) error {
 		return reexec.Run(nil, func() error {
 			if srv == nil {

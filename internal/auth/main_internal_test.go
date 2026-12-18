@@ -6,7 +6,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/password"
+	"github.com/MustardSeedNetworks/roots/pkg/password"
 )
 
 // TestMain lowers the Argon2id cost for the whole package: the full 64 MiB

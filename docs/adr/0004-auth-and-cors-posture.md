@@ -3,7 +3,7 @@
 **Status:** Accepted (2026-06-07). Amended 2026-11-28: the one account is no
 longer provisioned from `STEM_AUTH_USERNAME` / `STEM_AUTH_PASSWORD`. It is set up
 in the browser with a one-time setup code, or headless with `stem setup`
-(foundation ADR 0005). The single-admin decision below is unchanged.
+(roots ADR 0005). The single-admin decision below is unchanged.
 
 ## Context
 
@@ -30,7 +30,7 @@ unauthenticated, and CORS reflected any RFC1918 origin with credentials.
   is same-origin). Reflecting loopback and private-network origins with
   credentials — a cross-origin CSRF-bypass vector on a hostile LAN — is
   **opt-in** via `STEM_CORS_ALLOW_PRIVATE` (logs a warning when enabled). Since
-  foundation v0.54.0 the gate and the hardening headers are foundation's
+  roots v0.54.0 the gate and the hardening headers are roots'
   `route.CORS` and `route.SecurityHeaders`; stem supplies only the CSP and the
   opt-in.
 

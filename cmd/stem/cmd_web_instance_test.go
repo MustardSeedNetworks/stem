@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/instance"
-	"github.com/MustardSeedNetworks/foundation/pkg/password"
+	"github.com/MustardSeedNetworks/roots/pkg/instance"
+	"github.com/MustardSeedNetworks/roots/pkg/password"
 )
 
 // reexecEnv makes the test binary run webCmd, with the space-separated

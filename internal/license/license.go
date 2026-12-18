@@ -2,9 +2,9 @@
 
 package license
 
-import fnd "github.com/MustardSeedNetworks/foundation/pkg/license"
+import fnd "github.com/MustardSeedNetworks/roots/pkg/license"
 
-// The manager, activation state and parsed-license types are the foundation
+// The manager, activation state and parsed-license types are the roots
 // core's, aliased so Stem callers keep referring to them as license.Manager
 // etc. Their Tier fields are plain ints on the wire; convert with license.Tier
 // when a Stem tier name or comparison is needed (see Tier.String).

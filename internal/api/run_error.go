@@ -6,7 +6,7 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/apierr/classify"
+	"github.com/MustardSeedNetworks/roots/pkg/apierr/classify"
 
 	"github.com/MustardSeedNetworks/stem/internal/services/orchestrator/dataplane"
 )
@@ -21,7 +21,7 @@ type runFailure struct {
 
 // runOutcome is one of stem's own run outcomes. The operating-system causes
 // (privilege, a missing interface, an address in use, an unreachable peer) are
-// foundation classify's; these are the ones only stem knows.
+// roots classify's; these are the ones only stem knows.
 type runOutcome int
 
 const (

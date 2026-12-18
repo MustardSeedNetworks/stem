@@ -22,7 +22,7 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/atomicfile"
+	"github.com/MustardSeedNetworks/roots/pkg/atomicfile"
 )
 
 const (

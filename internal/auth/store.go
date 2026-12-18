@@ -3,7 +3,7 @@
 package auth
 
 // The administrator account outlives the process. The Manager keeps a working
-// copy of it for the login path, and every change goes to foundation's
+// copy of it for the login path, and every change goes to roots'
 // credstore first: a password, a TOTP secret or a passkey that reached only
 // memory would be gone at the next restart or upgrade, which is the defect
 // this store exists to close. The copy is replaced by what the store
@@ -18,8 +18,8 @@ import (
 
 	"github.com/go-webauthn/webauthn/webauthn"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/credstore"
-	"github.com/MustardSeedNetworks/foundation/pkg/totp"
+	"github.com/MustardSeedNetworks/roots/pkg/credstore"
+	"github.com/MustardSeedNetworks/roots/pkg/totp"
 )
 
 // ErrNoCredentialStore is returned by a change to the account on a Manager

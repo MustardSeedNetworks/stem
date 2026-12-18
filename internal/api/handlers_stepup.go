@@ -5,7 +5,7 @@ package api
 // Password step-up for actions that change the host (ADR-0013). A browser
 // session sends the administrator's password to POST /api/v1/auth/step-up and
 // puts the token it gets back in StepUpHeader on the one guarded request it
-// confirms. requireStepUp guards those routes; the mechanism is foundation's
+// confirms. requireStepUp guards those routes; the mechanism is roots'
 // pkg/stepup.
 
 import (
@@ -14,10 +14,10 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
-	"github.com/MustardSeedNetworks/foundation/pkg/authlog"
-	"github.com/MustardSeedNetworks/foundation/pkg/lockout"
-	"github.com/MustardSeedNetworks/foundation/pkg/stepup"
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+	"github.com/MustardSeedNetworks/roots/pkg/authlog"
+	"github.com/MustardSeedNetworks/roots/pkg/lockout"
+	"github.com/MustardSeedNetworks/roots/pkg/stepup"
 
 	"github.com/MustardSeedNetworks/stem/internal/auth"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
@@ -98,7 +98,7 @@ func (s *Server) handleStepUp(w http.ResponseWriter, r *http.Request) {
 }
 
 // requireStepUp guards a handler whose mutating methods change the host
-// (foundation stepup.Store.Require). Safe methods pass. A browser session must
+// (roots stepup.Store.Require). Safe methods pass. A browser session must
 // present a token minted for it, spent whether or not the action succeeds; the
 // local CLI credential passes without one; anything else is refused.
 func (s *Server) requireStepUp(next http.HandlerFunc) http.HandlerFunc {

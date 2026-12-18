@@ -62,13 +62,13 @@ does not re-flag them as gaps.
 - ADR-0001 (capability registry), ADR-0004 (auth + CORS posture)
 - Cross-repo security-invariant audit, 2026-06-11
 
-### Amendment 2026-09-14 — the CSRF manager moved to `foundation` (2026-07-10)
+### Amendment 2026-09-14 — the CSRF manager moved to `roots` (2026-07-10)
 
 The accepted edges are unchanged: `/auth/refresh` and `/license/trial` still
 skip the token check when the request carries no session, and `SameSite=Strict`
 is still what protects them. What moved is the manager: token storage,
 generation, validation and expiry, keyed by `sha256(bearer)`, live in
-`github.com/MustardSeedNetworks/foundation/pkg/csrf`, imported by
+`github.com/MustardSeedNetworks/roots/pkg/csrf`, imported by
 `internal/auth/csrf.go`. The exempt list and the response format stay local.
 
 ### Amendment 2026-09-17 — the trial exemption is withdrawn (#1317)
@@ -92,7 +92,7 @@ Three things this ADR relied on turned out not to hold:
   state in which the trial button is reachable. The exemption cost the UI
   nothing to give up.
 - **"No persistent escalation" was wrong.** `StartTrial` writes entitlement
-  state, and foundation D-FDN-2 showed it would overwrite an expired _paid_
+  state, and roots D-FDN-2 showed it would overwrite an expired _paid_
   activation. An unauthenticated caller could therefore change what the product
   is licensed to do.
 
@@ -108,7 +108,7 @@ previously asserted the opposite, `TestHandleLicenseNoAuth`, is gone.
 ### Amendment 2026-09-25 — CSRF is declared per route (STM-FDN-1, #1337)
 
 There is no global `CSRFMiddleware` and no exempt list any more. Each route in
-`internal/api/routes.go` declares `CSRF`, and foundation's route `Registrar`
+`internal/api/routes.go` declares `CSRF`, and roots' route `Registrar`
 applies `csrf.ProtectKeyed` to it, keyed by the same `GetSessionIDFromRequest`.
 `TestCSRFRoutePolicy` reads the served `/__capabilities` manifest and fails if
 any route taking a state-changing method omits it, except the four pre-session

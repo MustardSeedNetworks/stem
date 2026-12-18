@@ -5,7 +5,7 @@ package api
 import (
 	"time"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/update"
+	"github.com/MustardSeedNetworks/roots/pkg/update"
 )
 
 // Configuration constants.

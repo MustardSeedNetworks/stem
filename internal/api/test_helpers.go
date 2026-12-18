@@ -3,8 +3,8 @@
 package api
 
 import (
-	"github.com/MustardSeedNetworks/foundation/pkg/csrf"
-	"github.com/MustardSeedNetworks/foundation/pkg/session"
+	"github.com/MustardSeedNetworks/roots/pkg/csrf"
+	"github.com/MustardSeedNetworks/roots/pkg/session"
 
 	"github.com/MustardSeedNetworks/stem/internal/auth"
 	"github.com/MustardSeedNetworks/stem/internal/license"

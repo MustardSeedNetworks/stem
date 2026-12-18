@@ -7,7 +7,7 @@ import (
 	"os"
 	"strings"
 
-	fndratelimit "github.com/MustardSeedNetworks/foundation/pkg/ratelimit"
+	fndratelimit "github.com/MustardSeedNetworks/roots/pkg/ratelimit"
 
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 )

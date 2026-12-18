@@ -3,7 +3,7 @@
 package api
 
 // The administrator account outlives the process (#1282): the password hash,
-// the TOTP secret, the passkeys and their user handle live in foundation's
+// the TOTP secret, the passkeys and their user handle live in roots'
 // credstore, an encrypted file under <datadir>/auth. Nothing configures it
 // from the environment. A fresh install comes up unclaimed and is claimed
 // either in the browser, with the one-time setup code the daemon writes to
@@ -15,8 +15,8 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/credstore"
-	"github.com/MustardSeedNetworks/foundation/pkg/setupcode"
+	"github.com/MustardSeedNetworks/roots/pkg/credstore"
+	"github.com/MustardSeedNetworks/roots/pkg/setupcode"
 
 	"github.com/MustardSeedNetworks/stem/internal/auth"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
@@ -24,7 +24,7 @@ import (
 
 // legacyCredentialFile held only a username and a password hash, and never a
 // second factor. It is not read: an install that has one comes up unclaimed
-// and is set up again (foundation ADR 0005).
+// and is set up again (roots ADR 0005).
 const legacyCredentialFile = "credentials.json"
 
 // newAuthManager opens the credential store under dataDir. An account in it is

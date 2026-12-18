@@ -17,8 +17,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/instance"
-	"github.com/MustardSeedNetworks/foundation/pkg/supportbundle"
+	"github.com/MustardSeedNetworks/roots/pkg/instance"
+	"github.com/MustardSeedNetworks/roots/pkg/supportbundle"
 
 	"github.com/MustardSeedNetworks/stem/internal/support"
 )

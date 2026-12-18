@@ -14,7 +14,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/instance"
+	"github.com/MustardSeedNetworks/roots/pkg/instance"
 )
 
 // stateDir is a data directory holding the state a backup carries and some it

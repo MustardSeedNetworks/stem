@@ -35,10 +35,10 @@ func licenseOwnership(dataDir string) (dataDirIDs, bool) {
 // first, then the group, then the user, since the user change takes the right
 // to make the others away. It is irreversible, which is the point: the license
 // write that follows runs with the service account's authority only, so
-// foundation's path-based write cannot be turned against a file the service
+// roots' path-based write cannot be turned against a file the service
 // account does not own. The CLI exits after the write.
 //
-// foundation's license manager reads, writes and removes its file by path and
+// roots' license manager reads, writes and removes its file by path and
 // takes no caller-supplied store, so it cannot write through securedir; this is
 // stem's side of that gap.
 func becomeUser(uid, gid int) error {

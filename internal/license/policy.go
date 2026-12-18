@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: BUSL-1.1
 
 // Package license is Stem's thin product layer over the fleet-shared
-// github.com/MustardSeedNetworks/foundation/pkg/license core. The generic
+// github.com/MustardSeedNetworks/roots/pkg/license core. The generic
 // signing format, device fingerprint, activation state machine and encrypted
-// on-disk state all live in foundation; this package supplies only Stem's
+// on-disk state all live in roots; this package supplies only Stem's
 // product policy (tier vocabulary, product codes, feature catalog, trial terms)
 // and re-exports the manager surface its callers use. See ADR-0007.
 package license
 
-import fnd "github.com/MustardSeedNetworks/foundation/pkg/license"
+import fnd "github.com/MustardSeedNetworks/roots/pkg/license"
 
 // Stem licenses are Ed25519-signed tokens verified offline against an embedded
 // public key (the matching private key lives only in the keygen tool). Product
@@ -121,7 +121,7 @@ func ProFeatures() []string {
 // product code expected for that tier. Only Reflector/Professional carry a
 // token; every other tier (including the retired tier 3 and the unlicensed
 // tier 0) is rejected so a signed token can only grant what this
-// build knows about. Passed to foundation as ProductPolicy.FeaturesForTier.
+// build knows about. Passed to roots as ProductPolicy.FeaturesForTier.
 func featuresForTier(wireTier int) ([]string, string, bool) {
 	switch Tier(wireTier) {
 	case TierReflector:
@@ -135,7 +135,7 @@ func featuresForTier(wireTier int) ([]string, string, bool) {
 	}
 }
 
-// Policy is Stem's product configuration for the foundation license core.
+// Policy is Stem's product configuration for the roots license core.
 func Policy() fnd.ProductPolicy {
 	return fnd.ProductPolicy{
 		ProductName:       productName,

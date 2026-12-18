@@ -74,7 +74,7 @@ export const RecoveryEnterSchema = v.object({
 });
 
 /**
- * Setup wizard: initial-admin creation (foundation setupcode.CompleteRequest).
+ * Setup wizard: initial-admin creation (roots setupcode.CompleteRequest).
  * The schema validates the setup code the operator copies from the host, the
  * administrator name and the password they type. Password confirmation is a
  * cross-field check; the resolver surfaces it under formState.errors.root.
@@ -82,7 +82,7 @@ export const RecoveryEnterSchema = v.object({
 export const SetupWizardSchema = v.pipe(
   v.object({
     code: v.pipe(v.string(), v.trim(), v.minLength(1, 'Setup code is required')),
-    // foundation credstore.ValidateUsername: 1 to 64 characters, no
+    // roots credstore.ValidateUsername: 1 to 64 characters, no
     // whitespace or control characters.
     username: v.pipe(
       v.string('Username is required'),

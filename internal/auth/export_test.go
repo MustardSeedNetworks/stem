@@ -5,8 +5,8 @@ package auth
 import (
 	"time"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/lockout"
-	"github.com/MustardSeedNetworks/foundation/pkg/stepup"
+	"github.com/MustardSeedNetworks/roots/pkg/lockout"
+	"github.com/MustardSeedNetworks/roots/pkg/stepup"
 )
 
 // export_test.go exposes unexported seams to the external `auth_test`

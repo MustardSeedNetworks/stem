@@ -8,10 +8,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/csrf"
+	"github.com/MustardSeedNetworks/roots/pkg/csrf"
 )
 
-// TestWrapTransport covers stem's policy over foundation's middleware: its
+// TestWrapTransport covers stem's policy over roots' middleware: its
 // CSP, the step-up header a preflight admits, the headers a page may read, and
 // private-network pages gated on STEM_CORS_ALLOW_PRIVATE.
 func TestWrapTransport(t *testing.T) {

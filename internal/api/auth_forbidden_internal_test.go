@@ -15,7 +15,7 @@ import (
 
 	"github.com/pquerna/otp/totp"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/lockout"
+	"github.com/MustardSeedNetworks/roots/pkg/lockout"
 
 	"github.com/MustardSeedNetworks/stem/internal/auth"
 )
@@ -250,7 +250,7 @@ func TestLoginAnswersAreIdenticalForLockedUnknownAndWrong(t *testing.T) {
 
 // TestBusyLoginIsTooManyRequests: when the login guard has no hashing slot
 // free, the client is told to come back, with Retry-After; the guard applies
-// that cap before it looks at the username (foundation pkg/lockout).
+// that cap before it looks at the username (roots pkg/lockout).
 func TestBusyLoginIsTooManyRequests(t *testing.T) {
 	t.Parallel()
 	w := httptest.NewRecorder()

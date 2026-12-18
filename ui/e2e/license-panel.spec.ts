@@ -96,7 +96,7 @@ test.describe('License panel', () => {
 
     const response = await activate;
     // 403 is the CSRF rejection, 404/HTML the SPA fallback. The handler's own
-    // refusal of this unsigned key is a 400 carrying foundation's typed
+    // refusal of this unsigned key is a 400 carrying roots' typed
     // licence reason and its next step (ADR-0006).
     expect(response.status()).toBe(400);
     expect(response.request().headers()['x-csrf-token'] ?? '').not.toBe('');

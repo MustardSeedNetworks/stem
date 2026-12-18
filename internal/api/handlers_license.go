@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"net/http"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
-	fndlicense "github.com/MustardSeedNetworks/foundation/pkg/license"
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+	fndlicense "github.com/MustardSeedNetworks/roots/pkg/license"
 
 	"github.com/MustardSeedNetworks/stem/internal/license"
 	"github.com/MustardSeedNetworks/stem/internal/logging"

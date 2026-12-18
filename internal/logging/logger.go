@@ -32,9 +32,9 @@ import (
 
 	"gopkg.in/natefinch/lumberjack.v2"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/httpserver/route"
-	"github.com/MustardSeedNetworks/foundation/pkg/logsetup"
-	"github.com/MustardSeedNetworks/foundation/pkg/redact"
+	"github.com/MustardSeedNetworks/roots/pkg/httpserver/route"
+	"github.com/MustardSeedNetworks/roots/pkg/logsetup"
+	"github.com/MustardSeedNetworks/roots/pkg/redact"
 )
 
 // Config contains logging configuration options.
@@ -138,7 +138,7 @@ func jsonReplaceAttr(isJSON bool) func([]string, slog.Attr) slog.Attr {
 }
 
 // newRedactor is the shared redactor plus the names stem's own copy redacted
-// beyond the shared vocabulary, so the move to foundation redacts no less:
+// beyond the shared vocabulary, so the move to roots redacts no less:
 // "auth" anywhere in a name, client_id, and any field whose name contains
 // "key" inside a logged map or struct.
 func newRedactor() *redact.Redactor {

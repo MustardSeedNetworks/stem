@@ -16,7 +16,7 @@ import (
 // The Enterprise vector (code 3001 / tier 3) is retired and MUST be rejected.
 // If the production key rotates, regenerate these vectors and the embedded key
 // together. Generic crypto properties (forgery, tampering, wrong-product,
-// expiry, bad input) are covered in foundation's pkg/license tests; this file
+// expiry, bad input) are covered in roots' pkg/license tests; this file
 // only exercises Stem's product-specific wiring.
 const (
 	prodStemReflectorVector    = "MSN1.eyJ2IjoxLCJwcm9kdWN0Ijoic3RlbSIsImNvZGUiOiIxMDAxIiwic2VyaWFsIjoiMTIzNDU2NyIsInRpZXIiOjEsIm1heERldmljZXMiOjMsImlhdCI6MTc4MDg3NjgwMH0.5SV0MhUNd9_em5B1_noWxJUbZpWjtbgf91BnTqi3uK2GBqeDiy0xdYWR3fDTq1HRRKa1TfDx6MNhufpjIbzhBg"

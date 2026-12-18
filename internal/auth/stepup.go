@@ -4,7 +4,7 @@ package auth
 
 // Step-up: a signed-in administrator re-enters the password before an action
 // that changes the host rather than stem's own configuration (ADR-0013). The
-// mechanism is foundation's pkg/stepup; this binds it to the account's
+// mechanism is roots' pkg/stepup; this binds it to the account's
 // password and the login guard, so a wrong password counts toward the same
 // lock as a failed sign-in.
 
@@ -13,8 +13,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/session"
-	"github.com/MustardSeedNetworks/foundation/pkg/stepup"
+	"github.com/MustardSeedNetworks/roots/pkg/session"
+	"github.com/MustardSeedNetworks/roots/pkg/stepup"
 )
 
 // StepUp checks plaintext against the administrator's password for the

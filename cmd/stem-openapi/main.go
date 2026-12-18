@@ -10,7 +10,7 @@
 //
 // The registry supplies every path, its methods and its policy — auth, CSRF,
 // rate limiting and the body cap. Prose and bodies come from the source file.
-// The document itself is rendered by foundation's shared emitter; this command
+// The document itself is rendered by roots' shared emitter; this command
 // supplies only what is stem's: the registry, the source, the error envelope
 // and the header.
 package main
@@ -21,8 +21,8 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/httpserver/route"
-	"github.com/MustardSeedNetworks/foundation/pkg/httpserver/route/openapi"
+	"github.com/MustardSeedNetworks/roots/pkg/httpserver/route"
+	"github.com/MustardSeedNetworks/roots/pkg/httpserver/route/openapi"
 
 	"github.com/MustardSeedNetworks/stem/internal/api"
 )

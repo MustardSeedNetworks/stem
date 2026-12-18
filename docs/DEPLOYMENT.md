@@ -464,7 +464,7 @@ removed and full control for SYSTEM and Administrators only, lets everything
 inside inherit that, and reads the result back, failing unless it holds.
 
 The service never repairs anything. At every start it resolves the data
-directory and checks it with foundation's `securedir`: it refuses to start if
+directory and checks it with roots' `securedir`: it refuses to start if
 the directory is missing, a link or junction, owned by anyone but SYSTEM,
 Administrators or TrustedInstaller, if its parent lets another account delete
 or replace it, or if anything under it, at any depth, is a link, has an

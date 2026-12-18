@@ -1,6 +1,6 @@
 /**
  * Restarting Stem (Settings > Daemon). The daemon answers with its startedAt,
- * shuts down gracefully and starts again in place (foundation pkg/reexec),
+ * shuts down gracefully and starts again in place (roots pkg/reexec),
  * which ends every session. The app then shows the restart screen until
  * /__version answers with a different startedAt, and asks for sign-in.
  */

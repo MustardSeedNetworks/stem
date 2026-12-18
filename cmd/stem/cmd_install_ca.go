@@ -11,8 +11,8 @@ import (
 	"os"
 	"time"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/httpserver"
-	"github.com/MustardSeedNetworks/foundation/pkg/truststore"
+	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
+	"github.com/MustardSeedNetworks/roots/pkg/truststore"
 
 	"github.com/MustardSeedNetworks/stem/internal/api"
 )
@@ -102,7 +102,7 @@ func parseAndRunInstallCA(args []string, locator httpserver.Locator, stdout io.W
 	return cli.Exec(ctx, stdout, *f)
 }
 
-// parseInstallCA parses foundation's install-ca flags plus stem's --host. -h
+// parseInstallCA parses roots' install-ca flags plus stem's --host. -h
 // writes the help to stdout and returns no flags and no error.
 func parseInstallCA(args []string, stdout io.Writer) (*truststore.Flags, string, error) {
 	fs := flag.NewFlagSet("stem "+installCACommandName, flag.ContinueOnError)

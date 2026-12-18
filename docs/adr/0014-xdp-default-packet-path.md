@@ -247,7 +247,7 @@ and not configurable.
   container. The Host readiness step reports it as `unprivileged_container`
   with the sentence above. Kernel 6.9 BPF tokens could let a host delegate BPF
   to a container; Proxmox and incus don't set that up, so it is out of scope.
-- **Interface approval (foundation `pkg/ifpolicy`, D-STEM-95).**
+- **Interface approval (roots `pkg/ifpolicy`, D-STEM-95).**
   - XDP attaches only to an approved interface.
   - The approval prompt names the effect: "Stem will attach a packet filter to
     this interface; test frames on UDP `<port>` are answered by Stem and not

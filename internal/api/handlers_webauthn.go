@@ -3,7 +3,7 @@
 package api
 
 // Passkey endpoints: enrolment for the signed-in operator and passwordless
-// sign-in. foundation/pkg/passkey owns the ceremonies and the fleet's
+// sign-in. roots/pkg/passkey owns the ceremonies and the fleet's
 // verification policy (discoverable credentials, user verification,
 // single-use browser-bound challenges); this file owns stem's routes, the
 // cookie that binds a ceremony to its browser, and the relying-party origin.
@@ -18,8 +18,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
-	"github.com/MustardSeedNetworks/foundation/pkg/passkey"
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+	"github.com/MustardSeedNetworks/roots/pkg/passkey"
 
 	"github.com/MustardSeedNetworks/stem/internal/auth"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
@@ -30,13 +30,13 @@ import (
 // Unset, the origin is https://localhost on the port actually bound.
 const WebAuthnOriginEnv = "STEM_WEBAUTHN_ORIGIN"
 
-// passkeyCeremonyTTL matches foundation's ceremony timeout: the cookie lives
+// passkeyCeremonyTTL matches roots' ceremony timeout: the cookie lives
 // no longer than the challenge it names.
 const passkeyCeremonyTTL = 5 * time.Minute
 
 // initPasskeys builds the relying party for the port the listener serves on,
 // with a fresh ceremony store: a session is valid only with the service that
-// issued it. A configured origin that foundation refuses disables passkeys
+// issued it. A configured origin that roots refuses disables passkeys
 // rather than falling back to another origin.
 func (s *Server) initPasskeys(port int) {
 	origin := os.Getenv(WebAuthnOriginEnv)

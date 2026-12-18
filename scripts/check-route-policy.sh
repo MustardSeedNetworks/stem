@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
 # check-route-policy.sh — capability-registry enforcement gate.
 #
-# Server side: every route goes through foundation's route.Registrar, which
+# Server side: every route goes through roots' route.Registrar, which
 # composes each route's policy (rate limit, auth, method gate, CSRF, body cap)
 # in one canonical order. Hand-wrapping a route on a mux of our own is how a
 # mutating route silently ships without authentication — the regression that
 # left POST /api/v1/reflector/config open (fixed in #398). The rule is
-# foundation's, run from the pinned module copy so the gate and the registrar
+# roots', run from the pinned module copy so the gate and the registrar
 # it enforces move on one version.
 #
 # Run locally: scripts/check-route-policy.sh
 set -euo pipefail
 
-route_pkg_dir=$(go list -f '{{.Dir}}' github.com/MustardSeedNetworks/foundation/pkg/httpserver/route)
+route_pkg_dir=$(go list -f '{{.Dir}}' github.com/MustardSeedNetworks/roots/pkg/httpserver/route)
 bash "$route_pkg_dir/check-route-policy.sh" internal/api
 
 # --- Browser side: every API call carries the /v1 prefix ---------------------

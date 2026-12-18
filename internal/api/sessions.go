@@ -2,7 +2,7 @@
 
 package api
 
-// Sessions are foundation pkg/session's: a 15-minute access token and a
+// Sessions are roots pkg/session's: a 15-minute access token and a
 // rotating refresh token in HttpOnly cookies, bound to the account epoch,
 // held in memory so a restart ends every one (owner decision 2026-12-08,
 // msn-owner-decisions §26). The signing key is random per start for the
@@ -14,8 +14,8 @@ import (
 	"os"
 	"time"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/csrf"
-	"github.com/MustardSeedNetworks/foundation/pkg/session"
+	"github.com/MustardSeedNetworks/roots/pkg/csrf"
+	"github.com/MustardSeedNetworks/roots/pkg/session"
 
 	"github.com/MustardSeedNetworks/stem/internal/auth"
 )

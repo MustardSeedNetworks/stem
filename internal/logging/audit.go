@@ -11,8 +11,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/authlog"
-	fndratelimit "github.com/MustardSeedNetworks/foundation/pkg/ratelimit"
+	"github.com/MustardSeedNetworks/roots/pkg/authlog"
+	fndratelimit "github.com/MustardSeedNetworks/roots/pkg/ratelimit"
 )
 
 // SecurityEventType represents the type of security event being logged.
@@ -390,7 +390,7 @@ func (a *Auditor) LoginFailure(ctx context.Context, r *http.Request, username, r
 }
 
 // AuditAuthForbidden emits the fleet-wide event=auth.forbidden record through
-// foundation's authlog, so one SIEM rule matches a denial in any product. The
+// roots' authlog, so one SIEM rule matches a denial in any product. The
 // address logged is the one the client claimed, as stem's other audit records
 // log it; decisions key on SecurityClientIP instead. Stem has a single
 // administrator, so the reasons it can give are credentials and locked.

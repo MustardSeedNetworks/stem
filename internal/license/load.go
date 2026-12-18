@@ -5,7 +5,7 @@ package license
 import (
 	"path/filepath"
 
-	fnd "github.com/MustardSeedNetworks/foundation/pkg/license"
+	fnd "github.com/MustardSeedNetworks/roots/pkg/license"
 
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
 )

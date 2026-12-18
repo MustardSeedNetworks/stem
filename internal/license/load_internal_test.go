@@ -15,14 +15,14 @@ import (
 	"testing"
 	"time"
 
-	fnd "github.com/MustardSeedNetworks/foundation/pkg/license"
+	fnd "github.com/MustardSeedNetworks/roots/pkg/license"
 
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
 )
 
-// stateKeyFor derives the key foundation encrypts activation state with:
+// stateKeyFor derives the key roots encrypts activation state with:
 // sha256(device fingerprint hash + product salt). Both halves are Stem's, so a
-// test can rewrite a state file foundation wrote without a seam foundation
+// test can rewrite a state file roots wrote without a seam roots
 // does not offer.
 func stateKeyFor(t *testing.T, mgr *Manager) []byte {
 	t.Helper()

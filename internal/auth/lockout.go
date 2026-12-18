@@ -7,10 +7,10 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/lockout"
+	"github.com/MustardSeedNetworks/roots/pkg/lockout"
 )
 
-// Stem's login limits. The mechanism is foundation's pkg/lockout; the numbers
+// Stem's login limits. The mechanism is roots' pkg/lockout; the numbers
 // are stem's policy and match seed's: five consecutive failures lock the
 // account for fifteen minutes. The per-client token bucket in
 // internal/api/ratelimit still applies in front of this; the lockout is what

@@ -14,7 +14,7 @@ HKDF-SHA256) mirroring seed.
 An audit of stem's at-rest state found:
 
 - **JWT secret** (`internal/auth`, `STEM_JWT_SECRET`; removed 2026-12-08 when
-  stem adopted foundation pkg/session, whose signing key is random per start
+  stem adopted roots pkg/session, whose signing key is random per start
   and never stored): used **only** to sign and
   verify JWTs inside `internal/auth`. `grep` confirms no use of `jwtSecret` /
   `JWTSecret` anywhere outside that package. When unset it is generated per
@@ -61,13 +61,13 @@ ADR is amended.
 - seed ADR-0015 (DEK separation); the DEK-parity item in the stem/niac
   remediation plan.
 
-### Amendment 2026-09-14 — mechanism now lives in `foundation`
+### Amendment 2026-09-14 — mechanism now lives in `roots`
 
 The decision stands: the activation state is the only at-rest secret and it is
 keyed from the device fingerprint, so no separate DEK exists and the JWT
 secret is not involved. What moved is the code. Since the 2026-07-10 shared
 security core, `deriveKey`, the AES-GCM activation file and the fingerprint
-live in `github.com/MustardSeedNetworks/foundation/pkg/license`
+live in `github.com/MustardSeedNetworks/roots/pkg/license`
 (`activation.go`); stem's `internal/license/policy.go` supplies only the
 product policy (`EncryptionSalt`, product code, tiers). The file paths cited
 above no longer exist in this repo.
@@ -76,7 +76,7 @@ above no longer exist in this repo.
 
 The clause above anticipated this: stem now persists a secret that must survive
 a hardware change, the TOTP secret, along with the passkeys and the password
-hash. They live in foundation's `pkg/credstore` (foundation ADR 0005), sealed
+hash. They live in roots' `pkg/credstore` (roots ADR 0005), sealed
 with AES-256-GCM under a CSPRNG key of its own in `<datadir>/auth/credential.key`
 (0600, or the securedir descriptor on Windows). That key is neither derived from
 the device fingerprint nor shared with the JWT secret, so ADR-0015's DEK/JWT

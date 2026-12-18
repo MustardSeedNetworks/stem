@@ -35,7 +35,7 @@ The api transport layer wires leaves at construction time; no leaf knows about
 | Rate limiter | `internal/api/ratelimit` | #451 |
 | SSE broadcaster | `internal/api/sse` | #452 |
 | TLS utilities | `internal/api/tlsutil` | #453 |
-| CORS origin classification | `internal/api/cors` | this ADR; removed with foundation v0.54.0 (`route.CORS`) |
+| CORS origin classification | `internal/api/cors` | this ADR; removed with roots v0.54.0 (`route.CORS`) |
 
 ### SSE slice (this ADR)
 
@@ -52,7 +52,7 @@ dependency in the other direction.
 ### TLS slice (this ADR)
 
 > **Amended by STM-FDN-1 (stem#1337).** The listener, TLS configuration,
-> self-signed certificate and port fallback are now foundation's
+> self-signed certificate and port fallback are now roots'
 > `pkg/httpserver`, and the never-enabled ACME path was deleted with them.
 > `tlsutil` keeps only the `FingerprintCache`; `activeCertPath` mirrors
 > `httpserver`'s certificate choice. The paragraphs below record the slice as
@@ -91,7 +91,7 @@ The HTTP middleware that consumes the classifiers (`corsMiddleware`), the opt-in
 env read (`corsAllowPrivateEnabled`, which logs the credentialed-LAN-origin
 warning), and the response-header wiring stay in `internal/api`.
 
-Superseded by foundation v0.54.0: `route.CORS` classifies origins, so the
+Superseded by roots v0.54.0: `route.CORS` classifies origins, so the
 package and its `api-cors-isolated` depguard rule are deleted. Only the opt-in
 env read stays in `internal/api`.
 
