@@ -195,6 +195,8 @@ interface AuthState {
   logoutError: ApiError | null;
   mfaPending: { mfaToken: string; factor: string } | null;
   setupStatus: SetupStatus | null;
+  /** Why pending setup cannot be offered: setup/status answered 503. */
+  setupError: ApiError | null;
   setupChecked: boolean;
   recoveryStatus: RecoveryStatus | null;
   showRecoveryForm: boolean;
@@ -274,6 +276,7 @@ export const useAuthStore = create<AuthStore>()(
       logoutError: null,
       mfaPending: null,
       setupStatus: null,
+      setupError: null,
       setupChecked: false,
       recoveryStatus: null,
       showRecoveryForm: false,
@@ -469,9 +472,18 @@ export const useAuthStore = create<AuthStore>()(
           });
           if (setupResponse.ok) {
             set(
-              { setupStatus: parseSetupStatus(await setupResponse.json()) },
+              { setupStatus: parseSetupStatus(await setupResponse.json()), setupError: null },
               false,
               'checkStatuses/setup',
+            );
+          } else if (setupResponse.status === 503) {
+            // Setup is pending but the daemon could not write the setup code.
+            // Its answer names the log and the headless claim; a sign-in form
+            // would ask for an account that does not exist yet.
+            set(
+              { setupError: await failureFromResponse(setupResponse) },
+              false,
+              'checkStatuses/setupUnavailable',
             );
           }
           const recoveryResponse = await fetch('/api/v1/recovery/status', {
