@@ -682,8 +682,8 @@ int rfc2544_prepare_platform(rfc2544_ctx_t *ctx)
         }
         rfc2544_log(LOG_INFO, "%s is unavailable on %s (%s: %s); continuing with %s",
                     platform->name, ctx->config.interface,
-                    stem_xdp_stage_name(ctx->packet_path.xdp_failure.stage),
-                    stem_strerror(-ret), fallback->name);
+                    stem_xdp_stage_name(ctx->packet_path.xdp_failure.stage), stem_strerror(-ret),
+                    fallback->name);
         ret = init_workers(ctx, fallback);
     }
     if (ret == 0) {
