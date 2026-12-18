@@ -12,10 +12,13 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAppContext } from '../../contexts/AppContext';
 import { ApproveInterfaceDialog } from '../ApproveInterfaceDialog';
+import { PacketPathLine } from '../PacketPathLine';
 
 export function InterfacesSection(): ReactElement {
   const { t } = useTranslation('settings');
-  const { interfaces, onRefresh } = useAppContext();
+  const { interfaces, onRefresh, selectedInterface, stats } = useAppContext();
+  // The daemon reports a packet path only while the reflector runs.
+  const reflectorPath = stats.reflectorPacketPath;
   const [pending, setPending] = useState<string | null>(null);
 
   return (
@@ -28,7 +31,7 @@ export function InterfacesSection(): ReactElement {
           {interfaces.map((iface) => (
             <li
               key={iface.name}
-              className="flex items-center gap-default py-2"
+              className="flex flex-wrap items-center gap-default py-2"
               data-testid={`settings-interface-${iface.name}`}
             >
               <span className="figure font-medium text-text-primary">{iface.name}</span>
@@ -49,6 +52,11 @@ export function InterfacesSection(): ReactElement {
                   </>
                 )}
               </span>
+              {reflectorPath && iface.name === selectedInterface ? (
+                <div className="basis-full">
+                  <PacketPathLine path={reflectorPath} />
+                </div>
+              ) : null}
             </li>
           ))}
         </ul>

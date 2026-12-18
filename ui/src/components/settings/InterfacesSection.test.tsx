@@ -8,7 +8,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AppContextValue } from '../../contexts/AppContext';
 import { approveInterface } from '../../lib/interfaceApproval';
-import type { InterfaceInfo } from '../../types/api';
+import { type InterfaceInfo, initialStats, type PacketPath } from '../../types/api';
 import { InterfacesSection } from './InterfacesSection';
 
 const { appContext } = vi.hoisted(() => ({
@@ -30,9 +30,17 @@ function iface(name: string, approved: boolean): InterfaceInfo {
 
 let onRefresh: ReturnType<typeof vi.fn>;
 
-function renderSection(interfaces: InterfaceInfo[]): void {
+function renderSection(
+  interfaces: InterfaceInfo[],
+  reflector: { on: string; path: PacketPath } | null = null,
+): void {
   onRefresh = vi.fn();
-  appContext.current = { interfaces, onRefresh } as unknown as AppContextValue;
+  appContext.current = {
+    interfaces,
+    onRefresh,
+    selectedInterface: reflector?.on ?? '',
+    stats: { ...initialStats, reflectorPacketPath: reflector?.path },
+  } as unknown as AppContextValue;
   render(<InterfacesSection />);
 }
 
@@ -78,5 +86,26 @@ describe('InterfacesSection', () => {
     renderSection([]);
 
     expect(screen.getByTestId('settings-interfaces')).toHaveTextContent('no network interfaces');
+  });
+
+  it("shows the running reflector's packet path under its interface only", () => {
+    renderSection([iface('eth0', true), iface('eth1', true)], {
+      on: 'eth1',
+      path: {
+        path: 'af_packet',
+        xdpAttach: null,
+        zeroCopy: false,
+        inKernelReflect: false,
+        queues: 1,
+        realtime: true,
+        fallbackReason: 'unprivileged_container',
+        detail: '',
+      },
+    });
+
+    const row = screen.getByTestId('settings-interface-eth1');
+    expect(row).toHaveTextContent('AF_PACKET');
+    expect(row).toHaveTextContent('unprivileged container');
+    expect(screen.getByTestId('settings-interface-eth0')).not.toHaveTextContent('AF_PACKET');
   });
 });
