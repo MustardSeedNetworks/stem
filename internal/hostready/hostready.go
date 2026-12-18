@@ -69,6 +69,11 @@ type Host struct {
 	Memlock uint64
 	// MemlockUnlimited is set when RLIMIT_MEMLOCK is RLIM_INFINITY.
 	MemlockUnlimited bool
+	// SysNice and IPCLock are the effective CAP_SYS_NICE and CAP_IPC_LOCK,
+	// which lift the real-time priority and memory-lock limits as the
+	// kernel's own checks do.
+	SysNice bool
+	IPCLock bool
 	// CoalesceRxUs is each interface's rx-usecs.
 	CoalesceRxUs map[string]int
 	// Linux is false where none of this applies.
@@ -96,10 +101,10 @@ func Evaluate(h Host) Report {
 				"Run it in a VM or on the host for full speed.",
 		})
 	}
-	if h.RTPrio < workerRealtimePriority {
+	if !h.SysNice && h.RTPrio < workerRealtimePriority {
 		items = append(items, Item{ID: RealtimePriorityRefused, Detail: realtimeDetail(h.InitialUserNS)})
 	}
-	if !h.MemlockUnlimited && h.Memlock < umemBytesPerQueue {
+	if !h.IPCLock && !h.MemlockUnlimited && h.Memlock < umemBytesPerQueue {
 		items = append(items, Item{ID: MemlockLow, Detail: memlockDetail(h.InitialUserNS)})
 	}
 	for _, name := range slices.Sorted(maps.Keys(h.CoalesceRxUs)) {

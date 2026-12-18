@@ -58,6 +58,18 @@ func TestEvaluate(t *testing.T) {
 			0,
 		},
 		{
+			"CAP_SYS_NICE lifts the rtprio limit", func(h *hostready.Host) { h.RTPrio, h.SysNice = 0, true },
+			nil,
+			0,
+		},
+		{
+			"CAP_IPC_LOCK lifts the memlock limit", func(h *hostready.Host) {
+				h.MemlockUnlimited, h.Memlock, h.IPCLock = false, 64<<10, true
+			},
+			nil,
+			0,
+		},
+		{
 			"interrupt coalescing", func(h *hostready.Host) { h.CoalesceRxUs["eth1"] = 112 },
 			[]hostready.ItemID{hostready.InterruptCoalescing},
 			112,

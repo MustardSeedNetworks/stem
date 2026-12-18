@@ -35,6 +35,10 @@ func Check(interfaces []string) Report {
 		h.Memlock = lim.Cur
 		h.MemlockUnlimited = lim.Cur == unix.RLIM_INFINITY
 	}
+	if eff, ok := effectiveCaps(); ok {
+		h.SysNice = eff&(1<<unix.CAP_SYS_NICE) != 0
+		h.IPCLock = eff&(1<<unix.CAP_IPC_LOCK) != 0
+	}
 	for _, name := range interfaces {
 		if us, ok := rxCoalesceUs(name); ok {
 			h.CoalesceRxUs[name] = us
@@ -49,6 +53,22 @@ func readTrimmed(path string) string {
 		return ""
 	}
 	return strings.TrimSpace(string(data))
+}
+
+// effectiveCaps is this process's effective capability set, from the
+// CapEff line of /proc/self/status.
+func effectiveCaps() (uint64, bool) {
+	data, err := os.ReadFile("/proc/self/status")
+	if err != nil {
+		return 0, false
+	}
+	for line := range strings.Lines(string(data)) {
+		if hex, found := strings.CutPrefix(line, "CapEff:"); found {
+			eff, parseErr := strconv.ParseUint(strings.TrimSpace(hex), 16, 64)
+			return eff, parseErr == nil
+		}
+	}
+	return 0, false
 }
 
 // deepestIdleExitUs is the largest exit latency among the enabled idle
