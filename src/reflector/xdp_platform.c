@@ -78,7 +78,6 @@ static int configure_umem(struct platform_ctx *pctx, void *buffer, uint64_t size
                                &pctx->xsk_info.umem.cq, &cfg);
 
     if (ret) {
-        reflector_log(LOG_ERROR, "Failed to create UMEM: %s", stem_strerror(-ret));
         return ret;
     }
 
@@ -109,29 +108,6 @@ static void populate_fill_queue(struct platform_ctx *pctx, uint32_t num)
 }
 
 /*
- * Name the mode the kernel attached the interface's XDP program in.
- */
-static const char *xdp_attach_mode(int ifindex)
-{
-    LIBBPF_OPTS(bpf_xdp_query_opts, opts);
-    if (bpf_xdp_query(ifindex, 0, &opts) != 0) {
-        return "unknown";
-    }
-    switch (opts.attach_mode) {
-    case XDP_ATTACHED_DRV:
-        return "driver";
-    case XDP_ATTACHED_SKB:
-        return "SKB";
-    case XDP_ATTACHED_HW:
-        return "offload";
-    case XDP_ATTACHED_MULTI:
-        return "multiple";
-    default:
-        return "unknown";
-    }
-}
-
-/*
  * Initialize AF_XDP socket
  */
 static int init_xsk(const reflector_ctx_t *rctx, worker_ctx_t *wctx)
@@ -143,20 +119,21 @@ static int init_xsk(const reflector_ctx_t *rctx, worker_ctx_t *wctx)
     const stem_xsk_prog_t *prog = &pctx->xsk_prog;
     if (wctx->queue_id == 0) {
         ret = stem_xsk_prog_attach(&pctx->xsk_prog, cfg->ifindex, (uint32_t)rctx->num_workers,
-                                   cfg->ito_port);
+                                   cfg->ito_port, &wctx->xdp_failure);
         if (ret) {
-            reflector_log(LOG_ERROR, "Failed to attach the XDP program to %s: %s", cfg->ifname,
-                          stem_strerror(-ret));
             return ret;
         }
     } else {
         prog = &rctx->platform_contexts[0]->xsk_prog;
     }
 
+    wctx->xdp_attach = prog->attach;
+
     /* Neither XDP_ZEROCOPY nor XDP_COPY: the kernel binds zero-copy where the
-     * driver supports it and copy mode where it does not. Demanding zero-copy
-     * failed the bind on every copy-mode driver, and retrying in copy mode
-     * would rebind a queue the kernel has not released yet (stem#1532). */
+     * driver supports it and copy mode where it does not, and XDP_OPTIONS
+     * says which. Demanding zero-copy failed the bind on every copy-mode
+     * driver, and retrying in copy mode would rebind a queue the kernel has
+     * not released yet (stem#1532). */
     struct xsk_socket_config xsk_cfg = {.rx_size      = NUM_FRAMES / 2,
                                         .tx_size      = NUM_FRAMES / 2,
                                         .libxdp_flags = XSK_LIBXDP_FLAGS__INHIBIT_PROG_LOAD,
@@ -168,15 +145,14 @@ static int init_xsk(const reflector_ctx_t *rctx, worker_ctx_t *wctx)
                              &xsk_cfg);
 
     if (ret) {
-        reflector_log(LOG_ERROR, "Failed to create XSK socket: %s", stem_strerror(-ret));
+        wctx->xdp_failure = (stem_xdp_failure_t){.stage = STEM_XDP_STAGE_BIND, .err = -ret};
         stem_xsk_prog_detach(&pctx->xsk_prog);
         return ret;
     }
 
     ret = stem_xsk_prog_add(prog, (uint32_t)wctx->queue_id, xsk_socket__fd(pctx->xsk_info.xsk));
     if (ret) {
-        reflector_log(LOG_ERROR, "Failed to add queue %d's socket to the XDP map: %s",
-                      wctx->queue_id, stem_strerror(-ret));
+        wctx->xdp_failure = (stem_xdp_failure_t){.stage = STEM_XDP_STAGE_BIND, .err = -ret};
         xsk_socket__delete(pctx->xsk_info.xsk);
         pctx->xsk_info.xsk = NULL;
         stem_xsk_prog_detach(&pctx->xsk_prog);
@@ -185,12 +161,12 @@ static int init_xsk(const reflector_ctx_t *rctx, worker_ctx_t *wctx)
 
     struct xdp_options opts     = {0};
     socklen_t          opts_len = sizeof(opts);
-    if (getsockopt(xsk_socket__fd(pctx->xsk_info.xsk), SOL_XDP, XDP_OPTIONS, &opts, &opts_len) ==
-        0) {
-        reflector_log(LOG_INFO, "AF_XDP queue %d bound in %s mode, XDP program attached in %s mode",
-                      wctx->queue_id, (opts.flags & XDP_OPTIONS_ZEROCOPY) ? "zero-copy" : "copy",
-                      xdp_attach_mode(cfg->ifindex));
-    }
+    wctx->zero_copy = getsockopt(xsk_socket__fd(pctx->xsk_info.xsk), SOL_XDP, XDP_OPTIONS, &opts,
+                                 &opts_len) == 0 &&
+                      (opts.flags & XDP_OPTIONS_ZEROCOPY);
+    reflector_log(LOG_INFO, "AF_XDP queue %d bound in %s mode, XDP program attached in %s mode",
+                  wctx->queue_id, wctx->zero_copy ? "zero-copy" : "copy",
+                  wctx->xdp_attach == STEM_XDP_ATTACH_NATIVE ? "native" : "generic");
 
     return 0;
 }
@@ -200,13 +176,18 @@ static int init_xsk(const reflector_ctx_t *rctx, worker_ctx_t *wctx)
  */
 int xdp_platform_init(const reflector_ctx_t *rctx, worker_ctx_t *wctx)
 {
-    int caps = stem_xdp_caps_check();
-    if (caps < 0) {
-        reflector_log(LOG_ERROR, "%s: %s", STEM_XDP_CAPS_NEEDED, stem_strerror(-caps));
-        return caps;
+    const reflector_config_t *cfg = wctx->config;
+
+    /* The memory-lock limit is per user, so queue 0 checks every queue's UMEM. */
+    if (wctx->queue_id == 0) {
+        uint64_t umem_total =
+            (uint64_t)rctx->num_workers * (uint64_t)cfg->num_frames * (uint64_t)cfg->frame_size;
+        int ret = stem_xdp_precheck(umem_total, &wctx->xdp_failure);
+        if (ret < 0) {
+            return ret;
+        }
     }
 
-    const reflector_config_t *cfg = wctx->config;
     /* The XDP program redirects only frames to the reflector's port; with any
      * port it would take the host's DNS and DHCP too (stem#1767). */
     if (cfg->ito_port == 0) {
@@ -253,11 +234,11 @@ int xdp_platform_init(const reflector_ctx_t *rctx, worker_ctx_t *wctx)
     }
 
     if (umem_buffer == MAP_FAILED) {
-        int saved_errno = errno;
-        reflector_log(LOG_ERROR, "Failed to allocate UMEM: %s", stem_strerror(saved_errno));
+        int saved_errno   = errno ? errno : ENOMEM;
+        wctx->xdp_failure = (stem_xdp_failure_t){.stage = STEM_XDP_STAGE_UMEM, .err = saved_errno};
         free(pctx);
         wctx->pctx = NULL; /* Prevent use-after-free */
-        return saved_errno ? -saved_errno : -ENOMEM;
+        return -saved_errno;
     }
 
     reflector_log(LOG_INFO, "Allocated UMEM: %lu MB (%u frames of %u bytes)",
@@ -266,6 +247,7 @@ int xdp_platform_init(const reflector_ctx_t *rctx, worker_ctx_t *wctx)
     /* Configure UMEM */
     int ret = configure_umem(pctx, umem_buffer, umem_size);
     if (ret) {
+        wctx->xdp_failure = (stem_xdp_failure_t){.stage = STEM_XDP_STAGE_UMEM, .err = -ret};
         munmap(umem_buffer, umem_size);
         free(pctx);
         wctx->pctx = NULL; /* Prevent use-after-free */

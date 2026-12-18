@@ -60,6 +60,11 @@ func (s *Server) snapshotStats() Stats {
 	}
 	stats.SuiteID = s.currentRunID
 	s.runPlan.describe(&stats)
+	if s.reflectorExec != nil {
+		if path, ok := s.reflectorExec.PacketPath(); ok {
+			stats.ReflectorPacketPath = &path
+		}
+	}
 
 	return stats
 }

@@ -34,11 +34,6 @@ reflector:
     # Enable destination MAC filtering
     filter_mac: false
 
-# Platform settings
-platform:
-  # Use AF_XDP (default on Linux, faster than AF_PACKET)
-  use_af_xdp: true
-
 # Statistics settings
 stats:
   # Output format: text, json, csv

@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"github.com/MustardSeedNetworks/foundation/pkg/update"
+
+	"github.com/MustardSeedNetworks/stem/internal/packetpath"
 )
 
 // Configuration constants.
@@ -290,6 +292,9 @@ type TestResultResponse struct {
 	// StemVersion and StemCommit name the build that produced the result.
 	StemVersion string `json:"stemVersion,omitempty"`
 	StemCommit  string `json:"stemCommit,omitempty"`
+	// PacketPath is the packet path the test master measured on (ADR-0014
+	// §4), recorded on each step's result.
+	PacketPath *packetpath.PacketPath `json:"packetPath,omitempty"`
 }
 
 // ModeRequest for mode POST requests. Valid values are mirrored from
@@ -351,6 +356,9 @@ type ReflectorStats struct {
 		Count uint64  `json:"count"`
 	} `json:"latency"`
 	Uptime float64 `json:"uptime"`
+	// PacketPath is the path the reflector reached (ADR-0014 §4); absent
+	// while no reflector runs.
+	PacketPath *packetpath.PacketPath `json:"packetPath,omitempty"`
 }
 
 // Stats holds runtime statistics.
@@ -377,6 +385,9 @@ type Stats struct {
 	// raw error: see classifyRunFailure.
 	ErrorMessage string `json:"errorMessage,omitempty"`
 	ErrorHint    string `json:"errorHint,omitempty"`
+	// ReflectorPacketPath is the running reflector's packet path, absent
+	// while no reflector runs. The Reflector page reads it from here.
+	ReflectorPacketPath *packetpath.PacketPath `json:"reflectorPacketPath,omitempty"`
 }
 
 // RunPlanStep is the observable state of one ordered run-plan step.

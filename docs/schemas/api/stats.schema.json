@@ -3,6 +3,78 @@
   "$id": "https://raw.githubusercontent.com/MustardSeedNetworks/stem/main/docs/schemas/api/stats.schema.json",
   "$ref": "#/$defs/Stats",
   "$defs": {
+    "PacketPath": {
+      "properties": {
+        "path": {
+          "type": "string",
+          "enum": [
+            "xdp",
+            "af_packet",
+            "none"
+          ]
+        },
+        "xdpAttach": {
+          "oneOf": [
+            {
+              "type": "string",
+              "enum": [
+                "native",
+                "generic"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "zeroCopy": {
+          "type": "boolean"
+        },
+        "inKernelReflect": {
+          "type": "boolean"
+        },
+        "queues": {
+          "type": "integer"
+        },
+        "realtime": {
+          "type": "boolean"
+        },
+        "fallbackReason": {
+          "oneOf": [
+            {
+              "type": "string",
+              "enum": [
+                "unprivileged_container",
+                "missing_capability",
+                "kernel_too_old",
+                "driver_rejected",
+                "interface_busy",
+                "memlock_limit",
+                "not_built"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "detail": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "path",
+        "xdpAttach",
+        "zeroCopy",
+        "inKernelReflect",
+        "queues",
+        "realtime",
+        "fallbackReason",
+        "detail"
+      ]
+    },
     "RFC2544TestConfig": {
       "properties": {
         "duration": {
@@ -243,6 +315,9 @@
         },
         "errorHint": {
           "type": "string"
+        },
+        "reflectorPacketPath": {
+          "$ref": "#/$defs/PacketPath"
         }
       },
       "additionalProperties": false,
@@ -393,6 +468,9 @@
         },
         "stemCommit": {
           "type": "string"
+        },
+        "packetPath": {
+          "$ref": "#/$defs/PacketPath"
         }
       },
       "additionalProperties": false,

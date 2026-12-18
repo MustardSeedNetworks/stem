@@ -2,7 +2,10 @@
 
 package measure
 
-import "github.com/MustardSeedNetworks/stem/internal/services/orchestrator/dataplane"
+import (
+	"github.com/MustardSeedNetworks/stem/internal/packetpath"
+	"github.com/MustardSeedNetworks/stem/internal/services/orchestrator/dataplane"
+)
 
 // Y1731Dataplane is the narrow interface the Measure executor depends on.
 //
@@ -22,5 +25,6 @@ type Y1731Dataplane interface {
 	RunY1731LossTest(cfg *dataplane.Y1731Config) (*dataplane.Y1731LossResult, error)
 	RunY1731SyntheticLossTest(cfg *dataplane.Y1731Config) (*dataplane.Y1731LossResult, error)
 	RunY1731LoopbackTest(cfg *dataplane.Y1731Config) (*dataplane.Y1731LoopbackResult, error)
+	PacketPath() (packetpath.PacketPath, bool)
 	Close()
 }

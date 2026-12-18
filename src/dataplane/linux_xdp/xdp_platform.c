@@ -202,14 +202,15 @@ static int fill_queue(platform_ctx_t *pctx, queue_socket_t *qs, uint32_t frames)
     return 0;
 }
 
+/* Record the XDP step that failed for the run's packet path. */
+static int xdp_fail(rfc2544_ctx_t *ctx, stem_xdp_stage_t stage, int ret)
+{
+    ctx->packet_path.xdp_failure = (stem_xdp_failure_t){.stage = stage, .err = -ret};
+    return ret;
+}
+
 static int xdp_init(rfc2544_ctx_t *ctx, worker_ctx_t *wctx)
 {
-    int caps = stem_xdp_caps_check();
-    if (caps < 0) {
-        fprintf(stderr, "[xdp] %s: %s\n", STEM_XDP_CAPS_NEEDED, stem_strerror(-caps));
-        return caps;
-    }
-
     /* The XDP program redirects only the replies to the test's source port;
      * with any port it would take the host's ARP, SSH and DHCP for as long as
      * the platform stays up (stem#1767). */
@@ -255,24 +256,31 @@ static int xdp_init(rfc2544_ctx_t *ctx, worker_ctx_t *wctx)
     }
     pctx->num_queues = num_queues;
 
-    /* Increase RLIMIT_MEMLOCK for UMEM */
-    struct rlimit rlim = {RLIM_INFINITY, RLIM_INFINITY};
-    if (setrlimit(RLIMIT_MEMLOCK, &rlim)) {
-        fprintf(stderr, "[xdp] Warning: Failed to increase RLIMIT_MEMLOCK\n");
+    /* Raise RLIMIT_MEMLOCK as far as the hard limit allows; the precheck
+     * reports what is still short. */
+    struct rlimit rlim;
+    if (getrlimit(RLIMIT_MEMLOCK, &rlim) == 0 && rlim.rlim_cur != rlim.rlim_max) {
+        rlim.rlim_cur = rlim.rlim_max;
+        (void)setrlimit(RLIMIT_MEMLOCK, &rlim);
     }
 
     uint32_t total_frames = NUM_FRAMES * (uint32_t)num_queues;
     pctx->umem_size       = (size_t)total_frames * FRAME_SIZE;
-    void *area            = mmap(NULL, pctx->umem_size, PROT_READ | PROT_WRITE,
-                                 MAP_PRIVATE | MAP_ANONYMOUS | MAP_HUGETLB, -1, 0);
+
+    ret = stem_xdp_precheck(pctx->umem_size, &ctx->packet_path.xdp_failure);
+    if (ret < 0) {
+        xdp_cleanup(wctx);
+        return ret;
+    }
+    void *area = mmap(NULL, pctx->umem_size, PROT_READ | PROT_WRITE,
+                      MAP_PRIVATE | MAP_ANONYMOUS | MAP_HUGETLB, -1, 0);
     if (area == MAP_FAILED) {
         /* Fall back to regular pages */
         area =
             mmap(NULL, pctx->umem_size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
         if (area == MAP_FAILED) {
-            fprintf(stderr, "[xdp] Failed to allocate UMEM\n");
             xdp_cleanup(wctx);
-            return -ENOMEM;
+            return xdp_fail(ctx, STEM_XDP_STAGE_UMEM, -ENOMEM);
         }
     }
     pctx->umem_area = area;
@@ -294,20 +302,17 @@ static int xdp_init(rfc2544_ctx_t *ctx, worker_ctx_t *wctx)
     ret = xsk_umem__create(&pctx->umem, pctx->umem_area, pctx->umem_size,
                            &pctx->queues[0].fill_ring, &pctx->queues[0].comp_ring, &umem_cfg);
     if (ret) {
-        fprintf(stderr, "[xdp] Failed to create UMEM: %s\n", stem_strerror(-ret));
         pctx->umem = NULL;
         xdp_cleanup(wctx);
-        return ret;
+        return xdp_fail(ctx, STEM_XDP_STAGE_UMEM, ret);
     }
 
     /* Without a program nothing reaches an RX ring (stem#1328). Ours is
      * attached before any socket binds, and each socket joins its map under
      * its queue, so every queue's replies reach the socket bound to it. */
     ret = stem_xsk_prog_attach(&pctx->xsk_prog, pctx->if_index, (uint32_t)num_queues,
-                               ctx->source_port);
+                               ctx->source_port, &ctx->packet_path.xdp_failure);
     if (ret) {
-        fprintf(stderr, "[xdp] Failed to attach the XDP program to %s: %s\n", ctx->config.interface,
-                stem_strerror(-ret));
         xdp_cleanup(wctx);
         return ret;
     }
@@ -330,20 +335,16 @@ static int xdp_init(rfc2544_ctx_t *ctx, worker_ctx_t *wctx)
                                             &qs->comp_ring, &xsk_cfg);
         }
         if (ret) {
-            fprintf(stderr, "[xdp] Failed to create XDP socket on %s queue %d: %s\n",
-                    ctx->config.interface, q, stem_strerror(-ret));
             qs->xsk = NULL;
             xdp_cleanup(wctx);
-            return ret;
+            return xdp_fail(ctx, STEM_XDP_STAGE_BIND, ret);
         }
         qs->fd = xsk_socket__fd(qs->xsk);
 
         ret = stem_xsk_prog_add(&pctx->xsk_prog, (uint32_t)q, qs->fd);
         if (ret) {
-            fprintf(stderr, "[xdp] Failed to add queue %d's socket to the XDP map: %s\n", q,
-                    stem_strerror(-ret));
             xdp_cleanup(wctx);
-            return ret;
+            return xdp_fail(ctx, STEM_XDP_STAGE_BIND, ret);
         }
 
         ret = fill_queue(pctx, qs, NUM_FRAMES / 2);
@@ -368,8 +369,19 @@ static int xdp_init(rfc2544_ctx_t *ctx, worker_ctx_t *wctx)
         close(sock);
     }
 
-    fprintf(stderr, "[xdp] Initialized on %s, %d receive queue(s)\n", ctx->config.interface,
-            num_queues);
+    /* Every queue shares one UMEM and one bind mode, so queue 0 speaks for all. */
+    struct xdp_options opts     = {0};
+    socklen_t          opts_len = sizeof(opts);
+    bool zero_copy = getsockopt(pctx->queues[0].fd, SOL_XDP, XDP_OPTIONS, &opts, &opts_len) == 0 &&
+                     (opts.flags & XDP_OPTIONS_ZEROCOPY);
+    ctx->packet_path.xdp_attach = pctx->xsk_prog.attach;
+    ctx->packet_path.zero_copy  = zero_copy;
+    ctx->packet_path.queues     = num_queues;
+
+    fprintf(stderr, "[xdp] Initialized on %s, %d receive queue(s), %s attach, %s mode\n",
+            ctx->config.interface, num_queues,
+            pctx->xsk_prog.attach == STEM_XDP_ATTACH_NATIVE ? "native" : "generic",
+            zero_copy ? "zero-copy" : "copy");
 
     return 0;
 }

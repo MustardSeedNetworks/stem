@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/MustardSeedNetworks/stem/internal/api"
+	"github.com/MustardSeedNetworks/stem/internal/packetpath"
 	"github.com/MustardSeedNetworks/stem/internal/services/orchestrator/dataplane"
 	"github.com/MustardSeedNetworks/stem/internal/services/servicetest"
 )
@@ -24,6 +25,9 @@ type mefRecorder struct {
 
 func (*mefRecorder) Configure(*dataplane.Config) error { return nil }
 func (*mefRecorder) Close()                            {}
+func (*mefRecorder) PacketPath() (packetpath.PacketPath, bool) {
+	return packetpath.PacketPath{}, false
+}
 
 func (r *mefRecorder) record(cfg *dataplane.MEFConfig) {
 	r.mu.Lock()

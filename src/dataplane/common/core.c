@@ -669,22 +669,44 @@ int rfc2544_prepare_platform(rfc2544_ctx_t *ctx)
         return -ENOTSUP;
     }
 
+    ctx->packet_path = (stem_packet_path_t){.path = STEM_PATH_NONE};
+#if PLATFORM_LINUX && !HAVE_AF_XDP
+    ctx->packet_path.xdp_failure =
+        (stem_xdp_failure_t){.stage = STEM_XDP_STAGE_NOT_BUILT, .err = EOPNOTSUPP};
+#endif
     int ret = init_workers(ctx, platform);
     if (ret < 0) {
         const platform_ops_t *fallback = rfc2544_fallback_platform(platform);
         if (!fallback) {
             return ret;
         }
-        rfc2544_log(LOG_WARN,
-                    "%s initialization failed (%s); continuing with %s (reduced performance)",
-                    platform->name, stem_strerror(-ret), fallback->name);
+        rfc2544_log(LOG_INFO, "%s is unavailable on %s (%s: %s); continuing with %s",
+                    platform->name, ctx->config.interface,
+                    stem_xdp_stage_name(ctx->packet_path.xdp_failure.stage), stem_strerror(-ret),
+                    fallback->name);
         ret = init_workers(ctx, fallback);
     }
     if (ret == 0) {
+#if HAVE_AF_XDP
+        bool xdp = ctx->platform == get_dataplane_xdp_platform_ops();
+#else
+        bool xdp = false;
+#endif
+        ctx->packet_path.path = xdp ? STEM_PATH_XDP : STEM_PATH_AF_PACKET;
+        if (!xdp) {
+            ctx->packet_path.xdp_attach = STEM_XDP_ATTACH_NONE;
+            ctx->packet_path.zero_copy  = false;
+            ctx->packet_path.queues     = ctx->num_workers;
+        }
         rfc2544_log(LOG_INFO, "Platform: %s", ctx->platform->name);
     }
 
     return ret;
+}
+
+void rfc2544_get_packet_path(const rfc2544_ctx_t *ctx, stem_packet_path_t *path)
+{
+    *path = ctx->packet_path;
 }
 
 int rfc2544_run(rfc2544_ctx_t *ctx)

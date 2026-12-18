@@ -5,6 +5,7 @@ package measure_test
 import (
 	"sync/atomic"
 
+	"github.com/MustardSeedNetworks/stem/internal/packetpath"
 	"github.com/MustardSeedNetworks/stem/internal/services/measure"
 	"github.com/MustardSeedNetworks/stem/internal/services/orchestrator/dataplane"
 )
@@ -124,6 +125,10 @@ func (m *mockY1731Dataplane) RunY1731LoopbackTest(
 		return nil, m.loopbackErr
 	}
 	return m.loopbackResult, nil
+}
+
+func (m *mockY1731Dataplane) PacketPath() (packetpath.PacketPath, bool) {
+	return packetpath.PacketPath{}, false
 }
 
 func (m *mockY1731Dataplane) Close() {

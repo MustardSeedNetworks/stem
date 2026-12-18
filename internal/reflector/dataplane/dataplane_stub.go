@@ -9,6 +9,7 @@ package dataplane
 import (
 	"errors"
 
+	"github.com/MustardSeedNetworks/stem/internal/packetpath"
 	"github.com/MustardSeedNetworks/stem/internal/reflector/config"
 )
 
@@ -68,6 +69,11 @@ func (dp *Dataplane) Stop() {}
 
 // Close releases dataplane resources (stub).
 func (dp *Dataplane) Close() {}
+
+// PacketPath reports that this edition has no packet path (stub).
+func (dp *Dataplane) PacketPath() (packetpath.PacketPath, bool) {
+	return packetpath.NotBuilt(), true
+}
 
 // GetStats returns current statistics (stub).
 func (dp *Dataplane) GetStats() Stats {

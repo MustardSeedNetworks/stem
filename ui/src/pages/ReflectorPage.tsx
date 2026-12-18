@@ -20,6 +20,8 @@ import { Activity, Clock, Gauge, Play, Square } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { HeaderInterfaceSelector } from '../components/HeaderInterfaceSelector';
+import { HostReadinessCard } from '../components/HostReadinessCard';
+import { PacketPathLine } from '../components/PacketPathLine';
 import { RoleGuard } from '../components/RoleGuard';
 import { StartErrorNotice } from '../components/StartErrorNotice';
 import { StopOutcomeMessage } from '../components/StopOutcomeMessage';
@@ -28,7 +30,7 @@ import { useAppContext } from '../contexts/AppContext';
 import { useRole } from '../contexts/RoleContext';
 import { useCapabilities } from '../hooks/useCapabilities';
 import { formatUptime } from '../lib/formatUptime';
-import type { InterfaceInfo, Stats } from '../types/api';
+import type { InterfaceInfo, PacketPath, Stats } from '../types/api';
 import { RefreshAction } from '../ui/PageActions';
 import { type RollupState, StatusRollup } from '../ui/StatusRollup';
 
@@ -68,9 +70,11 @@ function StatsCard({ icon, title, value, subvalue, testId }: StatsCardProps): Re
 
 interface InterfaceDetailsProps {
   iface: InterfaceInfo;
+  /** The running reflector's packet path; the daemon sends none while it is stopped. */
+  packetPath: PacketPath | undefined;
 }
 
-function InterfaceDetails({ iface }: InterfaceDetailsProps): ReactElement {
+function InterfaceDetails({ iface, packetPath }: InterfaceDetailsProps): ReactElement {
   const { t } = useTranslation('common');
   const facts: { label: string; value: ReactNode; mono?: boolean }[] = [
     { label: t('labels.name'), value: iface.name },
@@ -94,6 +98,11 @@ function InterfaceDetails({ iface }: InterfaceDetailsProps): ReactElement {
           </div>
         ))}
       </dl>
+      {packetPath ? (
+        <div className="mt-4">
+          <PacketPathLine path={packetPath} />
+        </div>
+      ) : null}
     </Card>
   );
 }
@@ -377,7 +386,11 @@ export function ReflectorPage(): ReactElement {
         </div>
 
         {/* Interface details */}
-        {selectedIface ? <InterfaceDetails iface={selectedIface} /> : null}
+        {selectedIface ? (
+          <InterfaceDetails iface={selectedIface} packetPath={stats.reflectorPacketPath} />
+        ) : null}
+
+        <HostReadinessCard />
 
         {/* Reflector profile picker (moved out of Settings drawer) */}
         <ReflectorSection profile={reflectorProfile} onProfileChange={setReflectorProfile} />

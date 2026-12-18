@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/MustardSeedNetworks/stem/main/docs/schemas/api/host-readiness.schema.json",
+  "$ref": "#/$defs/Report",
+  "$defs": {
+    "Item": {
+      "properties": {
+        "id": {
+          "type": "string",
+          "enum": [
+            "power_saving",
+            "realtime_refused",
+            "memlock_low",
+            "unprivileged_container",
+            "interrupt_coalescing"
+          ]
+        },
+        "interface": {
+          "type": "string"
+        },
+        "microseconds": {
+          "type": "integer"
+        },
+        "detail": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "id",
+        "detail"
+      ]
+    },
+    "Report": {
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/Item"
+          },
+          "type": "array"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "items"
+      ]
+    }
+  },
+  "title": "HostReadiness",
+  "description": "HostReadiness — generated from the Go struct in internal/api; refresh with `make schema` after struct changes."
+}

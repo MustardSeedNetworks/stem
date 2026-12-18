@@ -1,0 +1,191 @@
+// Package packetpath turns what a dataplane reached on the ADR-0014 ladder
+// into the status an operator sees: the path, the XDP attach mode, and when
+// XDP was not reached, a reason from a closed set and one sentence.
+//
+// The C dataplanes report facts (include/stem_packet_path.h): the XDP step
+// that failed and its errno. One errno means different things at different
+// steps, so the reason is decided here, where it can be tested as a table.
+package packetpath
+
+import (
+	"fmt"
+	"os"
+	"strings"
+	"syscall"
+)
+
+// Path is the packet path a dataplane runs on.
+type Path string
+
+// Paths, as reported in the status.
+const (
+	PathXDP      Path = "xdp"
+	PathAFPacket Path = "af_packet"
+	PathNone     Path = "none"
+)
+
+// Attach is the mode the XDP program attached in.
+type Attach string
+
+// Attach modes, in the order the ladder tries them.
+const (
+	AttachNative  Attach = "native"
+	AttachGeneric Attach = "generic"
+)
+
+// Reason is why XDP is not the packet path.
+type Reason string
+
+// The closed set of fallback reasons (ADR-0014 §4).
+const (
+	ReasonUnprivilegedContainer Reason = "unprivileged_container"
+	ReasonMissingCapability     Reason = "missing_capability"
+	ReasonKernelTooOld          Reason = "kernel_too_old"
+	ReasonDriverRejected        Reason = "driver_rejected"
+	ReasonInterfaceBusy         Reason = "interface_busy"
+	ReasonMemlockLimit          Reason = "memlock_limit"
+	ReasonNotBuilt              Reason = "not_built"
+)
+
+// Stage is the XDP step that failed; the values mirror stem_xdp_stage_t.
+type Stage int
+
+// XDP steps, as include/stem_packet_path.h numbers them.
+const (
+	StageNone Stage = iota
+	StageNotBuilt
+	StageKernel
+	StageCaps
+	StageUMEM
+	StageLoad
+	StageAttach
+	StageBind
+)
+
+// Facts is what a dataplane recorded when it started.
+type Facts struct {
+	Path            Path
+	Attach          Attach // empty unless Path is PathXDP
+	ZeroCopy        bool
+	Queues          int
+	RealtimeWorkers int
+	FailedStage     Stage
+	FailedErrno     syscall.Errno
+}
+
+// PacketPath is the packetPath object of the reflector statistics and of a test
+// run record.
+type PacketPath struct {
+	Path            Path    `json:"path"            jsonschema:"enum=xdp,enum=af_packet,enum=none"`
+	XDPAttach       *Attach `json:"xdpAttach"       jsonschema:"nullable,enum=native,enum=generic"`
+	ZeroCopy        bool    `json:"zeroCopy"`
+	InKernelReflect bool    `json:"inKernelReflect"`
+	Queues          int     `json:"queues"`
+	Realtime        bool    `json:"realtime"`
+	FallbackReason  *Reason `json:"fallbackReason"  jsonschema:"nullable,enum=unprivileged_container,enum=missing_capability,enum=kernel_too_old,enum=driver_rejected,enum=interface_busy,enum=memlock_limit,enum=not_built"`
+	Detail          string  `json:"detail"`
+}
+
+// NotBuilt is the status of an edition with no packet path compiled in.
+func NotBuilt() PacketPath {
+	return withReason(PacketPath{Path: PathNone}, ReasonNotBuilt, 0)
+}
+
+// FromFacts builds the status from a dataplane's facts. initialUserNS says
+// whether the process runs in the initial user namespace: an EPERM there is a
+// missing capability, and elsewhere a container no capability can fix.
+func FromFacts(f Facts, initialUserNS bool) PacketPath {
+	s := PacketPath{
+		Path:     f.Path,
+		ZeroCopy: f.Path == PathXDP && f.ZeroCopy,
+		Queues:   f.Queues,
+		Realtime: f.Queues > 0 && f.RealtimeWorkers >= f.Queues,
+	}
+	if f.Path == PathXDP {
+		attach := f.Attach
+		s.XDPAttach = &attach
+		s.Detail = xdpDetail(attach, s.ZeroCopy, f.Queues)
+		return s
+	}
+	if f.FailedStage == StageNone {
+		return s
+	}
+	return withReason(s, reasonFor(f.FailedStage, f.FailedErrno, initialUserNS), f.FailedErrno)
+}
+
+func reasonFor(stage Stage, errno syscall.Errno, initialUserNS bool) Reason {
+	denied := errno == syscall.EPERM || errno == syscall.EACCES
+	switch {
+	case stage == StageNotBuilt:
+		return ReasonNotBuilt
+	case stage == StageKernel:
+		return ReasonKernelTooOld
+	case stage == StageCaps, denied && (stage == StageLoad || stage == StageAttach):
+		if initialUserNS {
+			return ReasonMissingCapability
+		}
+		return ReasonUnprivilegedContainer
+	case stage == StageUMEM && (errno == syscall.ENOBUFS || errno == syscall.ENOMEM || denied):
+		return ReasonMemlockLimit
+	case (stage == StageAttach || stage == StageBind) &&
+		(errno == syscall.EBUSY || errno == syscall.EEXIST):
+		return ReasonInterfaceBusy
+	default:
+		return ReasonDriverRejected
+	}
+}
+
+func withReason(s PacketPath, r Reason, errno syscall.Errno) PacketPath {
+	s.FallbackReason = &r
+	s.Detail = reasonDetail(r, errno)
+	return s
+}
+
+func reasonDetail(r Reason, errno syscall.Errno) string {
+	switch r {
+	case ReasonUnprivilegedContainer:
+		return "Stem runs in an unprivileged container, which cannot use XDP. Run it in a VM or on the host for full speed."
+	case ReasonMissingCapability:
+		return "The service is missing CAP_BPF. Reinstall Stem to restore it."
+	case ReasonKernelTooOld:
+		return "This kernel is older than 5.9 and has no XDP sockets Stem can use."
+	case ReasonInterfaceBusy:
+		return "Another program already uses XDP on this interface."
+	case ReasonMemlockLimit:
+		return "The memory-lock limit is too low for the receive buffers."
+	case ReasonNotBuilt:
+		return "This edition has no XDP packet path."
+	case ReasonDriverRejected:
+		return fmt.Sprintf("The network driver refused XDP (%s).", errno.Error())
+	}
+	return ""
+}
+
+func xdpDetail(attach Attach, zeroCopy bool, queues int) string {
+	mode := "copy"
+	if zeroCopy {
+		mode = "zero-copy"
+	}
+	unit := "queues"
+	if queues == 1 {
+		unit = "queue"
+	}
+	return fmt.Sprintf("XDP, %s attach, %s, %d receive %s.", attach, mode, queues, unit)
+}
+
+// InitialUserNamespace reports whether this process runs in the initial user
+// namespace, whose uid_map is the identity over the whole range. An
+// unreadable map is taken as the initial namespace: the capability is then
+// the cause an operator can act on.
+func InitialUserNamespace() bool {
+	data, err := os.ReadFile("/proc/self/uid_map")
+	if err != nil {
+		return true
+	}
+	return isIdentityUIDMap(string(data))
+}
+
+func isIdentityUIDMap(uidMap string) bool {
+	fields := strings.Fields(uidMap)
+	return len(fields) == 3 && fields[0] == "0" && fields[1] == "0" && fields[2] == "4294967295"
+}

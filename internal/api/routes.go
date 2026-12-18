@@ -57,6 +57,8 @@ func (s *Server) apiRoutes() []route.Route {
 		{Path: "/api/v1/stats", Handler: s.handleStats, Methods: get, Auth: true, Limiter: limitAPI},
 		// Platform capabilities — UI calls this pre-login to gate CGO-less builds.
 		{Path: "/api/v1/capabilities", Handler: s.handleCapabilities, Methods: get},
+		// Host readiness (ADR-0014): what about the host limits latency.
+		{Path: "/api/v1/host/readiness", Handler: s.handleHostReadiness, Methods: get, Auth: true, Limiter: limitAPI},
 		// Interfaces — discloses the host NIC inventory (#340).
 		{Path: "/api/v1/interfaces", Handler: s.handleInterfaces, Methods: get, Auth: true, Limiter: limitAPI},
 		// Interface approval (D-STEM-95, ADR-0013): lets Stem send test

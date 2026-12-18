@@ -11,6 +11,7 @@ import (
 	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 
 	"github.com/MustardSeedNetworks/stem/internal/logging"
+	"github.com/MustardSeedNetworks/stem/internal/packetpath"
 	reflectorConfig "github.com/MustardSeedNetworks/stem/internal/reflector/config"
 	reflectorDP "github.com/MustardSeedNetworks/stem/internal/reflector/dataplane"
 	"github.com/MustardSeedNetworks/stem/internal/services/reflector"
@@ -317,8 +318,17 @@ func (s *Server) buildActiveReflectorStats(exec *reflector.Executor, elapsed flo
 			MaxUs: dpStats.LatencyMax,
 			Count: dpStats.LatencyCount,
 		},
-		Uptime: elapsed,
+		Uptime:     elapsed,
+		PacketPath: reflectorPacketPath(exec),
 	}
+}
+
+func reflectorPacketPath(exec *reflector.Executor) *packetpath.PacketPath {
+	path, ok := exec.PacketPath()
+	if !ok {
+		return nil
+	}
+	return &path
 }
 
 // buildFallbackReflectorStats builds stats from internal counters when executor is unavailable.
@@ -369,6 +379,17 @@ func (s *Server) buildFallbackReflectorStats(elapsed float64) ReflectorStats {
 			MaxUs: 0,
 			Count: 0,
 		},
-		Uptime: elapsed,
+		Uptime:     elapsed,
+		PacketPath: notBuiltPacketPath(),
 	}
+}
+
+// notBuiltPacketPath is the status of an edition with no reflector dataplane;
+// a build that has one reports its path only while it runs.
+func notBuiltPacketPath() *packetpath.PacketPath {
+	if reflectorDP.Available() {
+		return nil
+	}
+	path := packetpath.NotBuilt()
+	return &path
 }
