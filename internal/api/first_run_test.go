@@ -436,3 +436,25 @@ func TestSetupStatusCodeUnwritable(t *testing.T) {
 		}
 	}
 }
+
+// A setup code directory that cannot be prepared does not stop the daemon:
+// it starts, and setup/status and setup/complete answer the fleet's 503.
+func TestSetupDirUnusableStillStarts(t *testing.T) {
+	dataDir := unconfiguredEnv(t)
+	// A file where the private directory belongs is refused by securedir.
+	if err := os.WriteFile(filepath.Join(dataDir, "setup"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s := newFirstRunServer(t)
+
+	for _, req := range []struct{ method, path, body string }{
+		{http.MethodGet, "/api/v1/setup/status", ""},
+		{http.MethodPost, "/api/v1/setup/complete", `{"code":"x","username":"admin","password":"` + firstRunPassword + `"}`},
+	} {
+		w := serve(s, req.method, req.path, req.body)
+		if w.Code != http.StatusServiceUnavailable ||
+			!strings.Contains(w.Body.String(), "`stem setup --generate-password`") {
+			t.Fatalf("%s %s = %d %s, want the 503 that names `stem setup`", req.method, req.path, w.Code, w.Body)
+		}
+	}
+}

@@ -44,6 +44,9 @@ func (s *Server) handleSetupStatus(w http.ResponseWriter, r *http.Request) {
 // setupCode returns the outstanding setup code, writing a new one when there
 // is none, and logs where the operator finds a new one.
 func (s *Server) setupCode() (setupcode.Issued, error) {
+	if s.setupCodes == nil {
+		return setupcode.Issued{}, s.setupCodesErr
+	}
 	if issued, ok := s.setupCodes.Outstanding(); ok {
 		return issued, nil
 	}
@@ -77,6 +80,10 @@ func (s *Server) handleSetupComplete(w http.ResponseWriter, r *http.Request) {
 
 	var req setupcode.CompleteRequest
 	if !decodeJSONStrict(w, r, &req, maxRequestBodySize) {
+		return
+	}
+	if s.setupCodes == nil {
+		writeError(w, r, setupcode.Unavailable("stem", s.setupCodesErr))
 		return
 	}
 
