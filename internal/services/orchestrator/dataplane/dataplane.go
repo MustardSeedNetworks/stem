@@ -34,6 +34,8 @@ import (
 	"fmt"
 	"sync"
 	"unsafe"
+
+	"github.com/MustardSeedNetworks/stem/internal/packetpath"
 )
 
 const (
@@ -52,6 +54,8 @@ type Context struct {
 	stats     Stats
 	config    Config
 	frameSize uint32
+	// initialUserNS is read once: a process never changes user namespace.
+	initialUserNS bool
 }
 
 // NewContext creates a new RFC2544 test context.
@@ -64,7 +68,7 @@ func NewContext(iface string) (*Context, error) {
 		return nil, fmt.Errorf("init failed: %d", result.status)
 	}
 
-	return &Context{ctx: result.ctx}, nil
+	return &Context{ctx: result.ctx, initialUserNS: packetpath.InitialUserNamespace()}, nil
 }
 
 // Configure applies test configuration.
@@ -149,6 +153,23 @@ func (c *Context) State() TestState {
 		return StateIdle
 	}
 	return TestState(C.rfc2544_get_state(c.ctx))
+}
+
+// PacketPath reports the packet path the test master's last run reached, and
+// false before any run has prepared one.
+func (c *Context) PacketPath() (packetpath.PacketPath, bool) {
+	c.ctxMu.RLock()
+	defer c.ctxMu.RUnlock()
+	if c.ctx == nil {
+		return packetpath.PacketPath{}, false
+	}
+	var cPath C.stem_packet_path_t
+	C.rfc2544_get_packet_path(c.ctx, &cPath)
+	facts := packetpath.FactsFromC(unsafe.Pointer(&cPath))
+	if facts.Path == packetpath.PathNone {
+		return packetpath.PacketPath{}, false
+	}
+	return packetpath.FromFacts(facts, c.initialUserNS), true
 }
 
 // Close cleans up resources.

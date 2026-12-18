@@ -5,6 +5,7 @@ package measure
 import (
 	"fmt"
 
+	"github.com/MustardSeedNetworks/stem/internal/packetpath"
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 	"github.com/MustardSeedNetworks/stem/internal/services/orchestrator/dataplane"
 )
@@ -159,4 +160,12 @@ func buildY1731Config(cfg *modtypes.TestConfig) *dataplane.Y1731Config {
 	}
 
 	return config
+}
+
+// PacketPath reports the packet path the test master's last run reached.
+func (e *Executor) PacketPath() (packetpath.PacketPath, bool) {
+	if e.dp == nil {
+		return packetpath.PacketPath{}, false
+	}
+	return e.dp.PacketPath()
 }

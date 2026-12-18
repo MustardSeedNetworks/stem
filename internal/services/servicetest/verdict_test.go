@@ -5,6 +5,7 @@ package servicetest_test
 import (
 	"testing"
 
+	"github.com/MustardSeedNetworks/stem/internal/packetpath"
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 	"github.com/MustardSeedNetworks/stem/internal/services/orchestrator/dataplane"
 	"github.com/MustardSeedNetworks/stem/internal/services/servicetest"
@@ -56,6 +57,9 @@ func (d *verdictDataplane) RunMEFFullTest(
 
 func (d *verdictDataplane) Cancel() {}
 func (d *verdictDataplane) Close()  {}
+func (d *verdictDataplane) PacketPath() (packetpath.PacketPath, bool) {
+	return packetpath.PacketPath{}, false
+}
 
 // A service that misses its acceptance criteria is a failed test with its
 // measurements attached, never a pass (#1463).

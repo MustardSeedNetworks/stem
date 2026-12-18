@@ -22,8 +22,7 @@ static reflector_config_t make_config(
     uint16_t ito_port,
     int filter_oui,
     uint8_t oui0, uint8_t oui1, uint8_t oui2,
-    int reflect_mode,
-    int use_af_xdp
+    int reflect_mode
 ) {
     reflector_config_t config = {0};
     config.ito_port = ito_port;
@@ -32,7 +31,6 @@ static reflector_config_t make_config(
     config.oui[1] = oui1;
     config.oui[2] = oui2;
     config.reflect_mode = (reflect_mode_t)reflect_mode;
-    config.use_af_xdp = use_af_xdp ? true : false;
     return config;
 }
 
@@ -60,6 +58,10 @@ static int update_reflector_filter(uintptr_t ctx, uint16_t port, sig_filter_t fi
     return reflector_update_filter((reflector_ctx_t *)ctx, port, filter);
 }
 
+static void get_packet_path(uintptr_t ctx, stem_packet_path_t *path) {
+    reflector_get_packet_path((reflector_ctx_t *)ctx, path);
+}
+
 static void reset_reflector_stats(uintptr_t ctx) {
     reflector_reset_stats((reflector_ctx_t *)ctx);
 }
@@ -76,6 +78,7 @@ import (
 	"unsafe"
 
 	"github.com/MustardSeedNetworks/stem/internal/logging"
+	"github.com/MustardSeedNetworks/stem/internal/packetpath"
 	"github.com/MustardSeedNetworks/stem/internal/reflector/config"
 )
 
@@ -123,6 +126,8 @@ type Dataplane struct {
 	// carried holds the statistics of the run's earlier sessions, before the
 	// interface was re-created under it and the reflector reopened.
 	carried Stats
+	// initialUserNS is read once: a process never changes user namespace.
+	initialUserNS bool
 	// watchStop ends the interface watch; watchDone closes once it has.
 	watchStop chan struct{}
 	watchDone chan struct{}
@@ -131,8 +136,9 @@ type Dataplane struct {
 // New creates a new dataplane instance.
 func New(cfg *config.Config) (*Dataplane, error) {
 	dp := &Dataplane{
-		ctx: (*C.reflector_ctx_t)(C.calloc(1, C.size_t(C.sizeof_reflector_ctx_t))),
-		cfg: cfg,
+		ctx:           (*C.reflector_ctx_t)(C.calloc(1, C.size_t(C.sizeof_reflector_ctx_t))),
+		cfg:           cfg,
+		initialUserNS: packetpath.InitialUserNamespace(),
 	}
 	if dp.ctx == nil {
 		return nil, errors.New("failed to allocate reflector context")
@@ -159,18 +165,12 @@ func New(cfg *config.Config) (*Dataplane, error) {
 		filterOUI = 1
 	}
 
-	useAFXDP := 0
-	if cfg.Platform.UseAFXDP {
-		useAFXDP = 1
-	}
-
 	cConfig := C.make_config(
 		ifname,
 		C.uint16_t(cfg.Filtering.Port),
 		C.int(filterOUI),
 		C.uint8_t(oui[0]), C.uint8_t(oui[1]), C.uint8_t(oui[2]),
 		C.int(cfg.ReflectModeInt()),
-		C.int(useAFXDP),
 	)
 
 	// Initialize reflector
@@ -189,7 +189,7 @@ func New(cfg *config.Config) (*Dataplane, error) {
 	dp.ctx.config.filter_dst_mac = C.bool(cfg.Filtering.FilterMAC)
 	dp.ctx.config.reflect_mode = cConfig.reflect_mode
 	dp.ctx.config.sig_filter = C.sig_filter_t(sigFilter)
-	dp.ctx.config.use_af_xdp = cConfig.use_af_xdp
+	dp.ctx.config.force_packet = C.bool(cfg.ForceAFPacket)
 
 	return dp, nil
 }
@@ -395,6 +395,20 @@ func (dp *Dataplane) readStats() Stats {
 		LatencyMax:       float64(cStats.latency.max_ns) / nanosecondsPerMicrosecond,
 		LatencyCount:     uint64(cStats.latency.count),
 	}
+}
+
+// PacketPath reports the packet path the running reflector reached, and false
+// when it is not running.
+func (dp *Dataplane) PacketPath() (packetpath.PacketPath, bool) {
+	dp.mu.RLock()
+	defer dp.mu.RUnlock()
+	if dp.closed || dp.ctx == nil || !dp.running {
+		return packetpath.PacketPath{}, false
+	}
+	var cPath C.stem_packet_path_t
+	C.get_packet_path(C.uintptr_t(uintptr(unsafe.Pointer(dp.ctx))), &cPath)
+	facts := packetpath.FactsFromC(unsafe.Pointer(&cPath))
+	return packetpath.FromFacts(facts, dp.initialUserNS), true
 }
 
 // IsRunning returns whether the dataplane is active.

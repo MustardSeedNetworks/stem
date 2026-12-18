@@ -1,0 +1,83 @@
+/*
+ * The packet path a dataplane reached, as facts (ADR-0014 §2 and §4).
+ *
+ * The C side records what happened: the path, the XDP attach mode, and when
+ * XDP failed, the step that failed and its errno. One errno means different
+ * things at different steps (EPERM from the capability check is a missing
+ * capability; EPERM from the map create in a user namespace is a container),
+ * so the Go layer maps step plus errno to the operator's fallback reason.
+ *
+ * Portable: no Linux headers, so every build and the cgo bindings include it.
+ */
+
+#ifndef STEM_PACKET_PATH_H
+#define STEM_PACKET_PATH_H
+
+#include <stdbool.h>
+
+typedef enum {
+    STEM_PATH_NONE      = 0,
+    STEM_PATH_XDP       = 1,
+    STEM_PATH_AF_PACKET = 2,
+} stem_path_t;
+
+typedef enum {
+    STEM_XDP_ATTACH_NONE    = 0,
+    STEM_XDP_ATTACH_NATIVE  = 1, /* XDP_FLAGS_DRV_MODE */
+    STEM_XDP_ATTACH_GENERIC = 2, /* XDP_FLAGS_SKB_MODE */
+} stem_xdp_attach_t;
+
+typedef enum {
+    STEM_XDP_STAGE_NONE      = 0,
+    STEM_XDP_STAGE_NOT_BUILT = 1, /* built without AF_XDP */
+    STEM_XDP_STAGE_KERNEL    = 2, /* older than 5.9: no BPF-link XDP attach */
+    STEM_XDP_STAGE_CAPS      = 3, /* CAP_BPF, CAP_NET_ADMIN or CAP_NET_RAW missing */
+    STEM_XDP_STAGE_UMEM      = 4, /* UMEM registration, charged to RLIMIT_MEMLOCK */
+    STEM_XDP_STAGE_LOAD      = 5, /* XSKMAP create or program load */
+    STEM_XDP_STAGE_ATTACH    = 6, /* both native and generic attach refused */
+    STEM_XDP_STAGE_BIND      = 7, /* AF_XDP socket create or bind */
+} stem_xdp_stage_t;
+
+/* For the one log line a fallback writes; the operator's wording is the Go
+ * layer's fallback reason. */
+static inline const char *stem_xdp_stage_name(stem_xdp_stage_t stage)
+{
+    switch (stage) {
+    case STEM_XDP_STAGE_NOT_BUILT:
+        return "not built";
+    case STEM_XDP_STAGE_KERNEL:
+        return "kernel";
+    case STEM_XDP_STAGE_CAPS:
+        return "capabilities";
+    case STEM_XDP_STAGE_UMEM:
+        return "UMEM";
+    case STEM_XDP_STAGE_LOAD:
+        return "program load";
+    case STEM_XDP_STAGE_ATTACH:
+        return "attach";
+    case STEM_XDP_STAGE_BIND:
+        return "socket bind";
+    case STEM_XDP_STAGE_NONE:
+        break;
+    }
+    return "none";
+}
+
+/* The XDP step that failed and its errno (positive). */
+typedef struct {
+    stem_xdp_stage_t stage;
+    int              err;
+} stem_xdp_failure_t;
+
+typedef struct {
+    stem_path_t       path;
+    stem_xdp_attach_t xdp_attach;
+    bool              zero_copy;
+    int               queues;
+    /* Workers running SCHED_FIFO, out of `queues`. */
+    int realtime_workers;
+    /* Why XDP is not the path; stage NONE when it is. */
+    stem_xdp_failure_t xdp_failure;
+} stem_packet_path_t;
+
+#endif /* STEM_PACKET_PATH_H */

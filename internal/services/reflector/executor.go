@@ -5,6 +5,7 @@ package reflector
 import (
 	"fmt"
 
+	"github.com/MustardSeedNetworks/stem/internal/packetpath"
 	reflectorConfig "github.com/MustardSeedNetworks/stem/internal/reflector/config"
 	reflectorDP "github.com/MustardSeedNetworks/stem/internal/reflector/dataplane"
 )
@@ -45,8 +46,7 @@ func NewExecutor(iface string) (*Executor, error) {
 		Reflection: reflectorConfig.ReflectConfig{
 			Mode: "all",
 		},
-		Platform: reflectorConfig.PlatformConfig{UseAFXDP: true},
-		Stats:    reflectorConfig.StatsConfig{Format: "", Interval: 0},
+		Stats: reflectorConfig.StatsConfig{Format: "", Interval: 0},
 	}
 
 	dp, err := reflectorDP.New(cfg)
@@ -139,6 +139,15 @@ func (e *Executor) GetStats() reflectorDP.Stats {
 		return e.dp.GetStats()
 	}
 	return reflectorDP.Stats{}
+}
+
+// PacketPath returns the running reflector's packet path, and false when it is
+// not running.
+func (e *Executor) PacketPath() (packetpath.PacketPath, bool) {
+	if e.dp != nil {
+		return e.dp.PacketPath()
+	}
+	return packetpath.PacketPath{}, false
 }
 
 // IsRunning returns true if the reflector is currently running.

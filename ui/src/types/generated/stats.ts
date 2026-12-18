@@ -28,6 +28,7 @@ export interface Stats {
   estimatedRemainingSeconds: number | null;
   errorMessage?: string;
   errorHint?: string;
+  reflectorPacketPath?: PacketPath;
 }
 export interface RunPlanStep {
   testType: string;
@@ -136,4 +137,25 @@ export interface TestResultResponse {
   duration?: number;
   stemVersion?: string;
   stemCommit?: string;
+  packetPath?: PacketPath;
+}
+export interface PacketPath {
+  path: 'xdp' | 'af_packet' | 'none';
+  xdpAttach: ('native' | 'generic') | null;
+  zeroCopy: boolean;
+  inKernelReflect: boolean;
+  queues: number;
+  realtime: boolean;
+  fallbackReason:
+    | (
+        | 'unprivileged_container'
+        | 'missing_capability'
+        | 'kernel_too_old'
+        | 'driver_rejected'
+        | 'interface_busy'
+        | 'memlock_limit'
+        | 'not_built'
+      )
+    | null;
+  detail: string;
 }

@@ -65,7 +65,7 @@ func startReflector(t *testing.T, afxdp bool) *reflectordp.Dataplane {
 		SignatureFilter: "all",
 		Filtering:       config.FilterConfig{Port: reflectorPort},
 		Reflection:      config.ReflectConfig{Mode: "all"},
-		Platform:        config.PlatformConfig{UseAFXDP: afxdp},
+		ForceAFPacket:   !afxdp,
 	})
 	if err != nil {
 		t.Fatalf("reflector: %v", err)

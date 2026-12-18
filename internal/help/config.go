@@ -32,7 +32,6 @@ func GetAllConfigSections() []ConfigSection {
 		serverConfig(),
 		interfaceConfig(),
 		reflectorConfig(),
-		platformConfig(),
 		statsConfig(),
 		loggingConfig(),
 		licenseConfig(),
@@ -195,25 +194,6 @@ func reflectorConfig() ConfigSection {
 				TechDesc:   "Enable destination MAC filtering. Only reflects packets destined for specific MAC addresses.",
 				LaymanDesc: "Only respond to packets sent to specific addresses. Usually disabled.",
 				Example:    "filter_mac: true",
-			},
-		},
-	}
-}
-
-func platformConfig() ConfigSection {
-	return ConfigSection{
-		Name:        "platform",
-		Description: "Low-level packet processing platform settings (advanced)",
-		Options: []ConfigOption{
-			{
-				Name:       "use_af_xdp",
-				Path:       "platform.use_af_xdp",
-				Type:       TypeBoolean,
-				Default:    "true",
-				EnvVar:     "STEM_USE_AF_XDP",
-				TechDesc:   "Use AF_XDP sockets for high-performance packet I/O. Faster than AF_PACKET. Requires Linux 5.0+.",
-				LaymanDesc: "Use faster packet processing on Linux. Recommended to leave enabled.",
-				Example:    "use_af_xdp: true",
 			},
 		},
 	}
