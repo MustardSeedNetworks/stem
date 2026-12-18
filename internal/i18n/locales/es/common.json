@@ -304,6 +304,17 @@
         "memlock_limit": "El límite de memoria bloqueada es demasiado bajo para los búferes de recepción.",
         "not_built": "Esta edición no tiene ruta de paquetes XDP."
       }
+    },
+    "hostReadiness": {
+      "title": "Preparación del equipo",
+      "ready": "Nada en este equipo limita la latencia.",
+      "item": {
+        "power_saving": "Ahorro de energía de la CPU",
+        "realtime_refused": "Prioridad en tiempo real denegada",
+        "memlock_low": "Límite de memoria bloqueada demasiado bajo",
+        "unprivileged_container": "Contenedor sin privilegios",
+        "interrupt_coalescing": "Agrupación de interrupciones"
+      }
     }
   },
   "runControls": {

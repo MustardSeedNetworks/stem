@@ -15,11 +15,14 @@
  */
 
 import type { AuthLoginResponse } from './generated/auth-login-response';
+import type { HostReadiness, Item as HostReadinessItem } from './generated/host-readiness';
 import type { InterfaceInfo } from './generated/interface-info';
 import type { PacketPath, RunPlanStep, Stats, TestResultResponse } from './generated/stats';
 
 export type {
   AuthLoginResponse,
+  HostReadiness,
+  HostReadinessItem,
   InterfaceInfo,
   PacketPath,
   RunPlanStep,
