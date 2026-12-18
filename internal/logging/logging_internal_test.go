@@ -14,8 +14,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/httpserver/route"
-	"github.com/MustardSeedNetworks/foundation/pkg/redact"
+	"github.com/MustardSeedNetworks/roots/pkg/httpserver/route"
+	"github.com/MustardSeedNetworks/roots/pkg/redact"
 )
 
 // TestDefaultConfig verifies default configuration values.
@@ -966,7 +966,7 @@ func TestInitRejectsUnknownLevelAndFormat(t *testing.T) {
 }
 
 // TestRedactsWhatStemsOwnCopyDid: the cases stem's own logger redactor
-// removed before the move to foundation pkg/redact.
+// removed before the move to roots pkg/redact.
 func TestRedactsWhatStemsOwnCopyDid(t *testing.T) {
 	Reset()
 	defer Reset()

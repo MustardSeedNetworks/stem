@@ -21,11 +21,11 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
-	"github.com/MustardSeedNetworks/foundation/pkg/authlog"
-	"github.com/MustardSeedNetworks/foundation/pkg/lockout"
-	"github.com/MustardSeedNetworks/foundation/pkg/session"
-	"github.com/MustardSeedNetworks/foundation/pkg/totp"
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+	"github.com/MustardSeedNetworks/roots/pkg/authlog"
+	"github.com/MustardSeedNetworks/roots/pkg/lockout"
+	"github.com/MustardSeedNetworks/roots/pkg/session"
+	"github.com/MustardSeedNetworks/roots/pkg/totp"
 
 	"github.com/MustardSeedNetworks/stem/internal/auth"
 	"github.com/MustardSeedNetworks/stem/internal/logging"

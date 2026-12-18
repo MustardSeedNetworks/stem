@@ -2,11 +2,11 @@
 
 // Package updatepolicy is stem's half of the in-place update (ADR-0012): the
 // names its packages, services and install paths use. The mechanism lives in
-// foundation pkg/update; the daemon's checker and the update verb both read
+// roots pkg/update; the daemon's checker and the update verb both read
 // this one Product so they cannot disagree about what they update.
 package updatepolicy
 
-import "github.com/MustardSeedNetworks/foundation/pkg/update"
+import "github.com/MustardSeedNetworks/roots/pkg/update"
 
 // Product is stem's update policy.
 func Product() update.Product {

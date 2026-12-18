@@ -16,9 +16,9 @@ genuinely differs (nav items, brand tokens, product content).
 
 The page components (`PageHeader`, `RightDrawer`, `SettingsTabs`, `DataTable`,
 `Card`, forms, ...) and the shared theme tokens are not copied: they come from
-the `@mustardseednetworks/ui-shared` package (foundation `ui/shared`), imported
+the `@mustardseednetworks/ui-shared` package (roots `ui/shared`), imported
 as `@mustardseednetworks/ui-shared/<Name>` and `.../theme.css`. Change them in
-foundation and bump the pin in `ui/package.json`.
+roots and bump the pin in `ui/package.json`.
 
 ## Files NOT shared
 

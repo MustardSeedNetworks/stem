@@ -23,8 +23,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/httpserver"
-	"github.com/MustardSeedNetworks/foundation/pkg/truststore"
+	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
+	"github.com/MustardSeedNetworks/roots/pkg/truststore"
 
 	"github.com/MustardSeedNetworks/stem/internal/api"
 )
@@ -240,8 +240,8 @@ func TestInstallCAMissingEnvDirectoryIsNamed(t *testing.T) {
 }
 
 // install-ca trusts only stem's own certificate and keeps root's record of it
-// where the service cannot write: the two settings that make foundation's
-// InstallCA and UninstallCA remove what was trusted (foundation v0.32.0).
+// where the service cannot write: the two settings that make roots'
+// InstallCA and UninstallCA remove what was trusted (roots v0.32.0).
 func TestInstallCAOptionsRecordAndConstrainTheTrust(t *testing.T) {
 	opts := caOptions(httpserver.Locator{}, "")
 	if opts.Cert.CommonName != api.CertOptions("").CommonName {
@@ -259,7 +259,7 @@ func TestInstallCAOptionsRecordAndConstrainTheTrust(t *testing.T) {
 
 // A daemon run with --host <addr> generates a certificate that names addr;
 // install-ca given the same --host trusts exactly that certificate, and
-// without it (or with another address) refuses it, as foundation's
+// without it (or with another address) refuses it, as roots'
 // CheckTrustAnchor gate does before touching the trust store.
 func TestInstallCAHostMatchesTheDaemonCertificate(t *testing.T) {
 	const host = "192.0.2.10"
@@ -314,7 +314,7 @@ func daemonCertificate(t *testing.T, host string) *x509.Certificate {
 }
 
 // installCAOptions parses args as install-ca does and returns the options it
-// hands foundation.
+// hands roots.
 func installCAOptions(t *testing.T, args []string) truststore.CAOptions {
 	t.Helper()
 	f, host, err := parseInstallCA(args, io.Discard)

@@ -13,12 +13,12 @@ import (
 
 	"github.com/pquerna/otp/totp"
 
-	fdntotp "github.com/MustardSeedNetworks/foundation/pkg/totp"
+	fdntotp "github.com/MustardSeedNetworks/roots/pkg/totp"
 
 	"github.com/MustardSeedNetworks/stem/internal/auth"
 )
 
-// TestManagerTOTP_Enrolment covers what stem adds over foundation's
+// TestManagerTOTP_Enrolment covers what stem adds over roots'
 // authenticator: a QR code the UI can show, the stem issuer and account in the
 // provisioning URI, and a working copy that follows the store.
 func TestManagerTOTP_Enrolment(t *testing.T) {
@@ -103,7 +103,7 @@ func TestManagerTOTP_Verify(t *testing.T) {
 }
 
 // TestManagerTOTP_CodeIsSingleUse is the replay defence stem gained with
-// foundation's authenticator: the code that confirmed enrolment, or that
+// roots' authenticator: the code that confirmed enrolment, or that
 // finished a login, cannot be presented again.
 func TestManagerTOTP_CodeIsSingleUse(t *testing.T) {
 	t.Parallel()

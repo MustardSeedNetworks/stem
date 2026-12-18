@@ -9,7 +9,7 @@ import (
 	"regexp"
 	"slices"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/redact"
+	"github.com/MustardSeedNetworks/roots/pkg/redact"
 )
 
 // sensitiveKey names a JSON field of a bundled configuration whose value is a

@@ -9,17 +9,17 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/lockout"
-	"github.com/MustardSeedNetworks/foundation/pkg/password"
-	"github.com/MustardSeedNetworks/foundation/pkg/passwordpolicy"
+	"github.com/MustardSeedNetworks/roots/pkg/lockout"
+	"github.com/MustardSeedNetworks/roots/pkg/password"
+	"github.com/MustardSeedNetworks/roots/pkg/passwordpolicy"
 
 	"github.com/MustardSeedNetworks/stem/internal/auth"
 )
 
-// TestCheckPassword_FoundationPassword pins login to the foundation
+// TestCheckPassword_RootsPassword pins login to the roots
 // Argon2id record: the right password authenticates, and a wrong,
 // oversize or non-Argon2id credential is refused the same way.
-func TestCheckPassword_FoundationPassword(t *testing.T) {
+func TestCheckPassword_RootsPassword(t *testing.T) {
 	t.Parallel()
 
 	const plaintext = "Correct-Horse-Battery-9"
@@ -27,7 +27,7 @@ func TestCheckPassword_FoundationPassword(t *testing.T) {
 	if err != nil {
 		t.Fatalf("password.Hash: %v", err)
 	}
-	// TestMain runs the package at foundation's test cost, so the record carries
+	// TestMain runs the package at roots' test cost, so the record carries
 	// the test profile; any other work factor must still be refused below.
 	if !strings.HasPrefix(record, "$argon2id$v=19$") {
 		t.Fatalf("record %q is not an Argon2id PHC record", record)

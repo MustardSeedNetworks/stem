@@ -15,9 +15,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/recovery"
-	"github.com/MustardSeedNetworks/foundation/pkg/securedir"
-	"github.com/MustardSeedNetworks/foundation/pkg/setupcode"
+	"github.com/MustardSeedNetworks/roots/pkg/recovery"
+	"github.com/MustardSeedNetworks/roots/pkg/securedir"
+	"github.com/MustardSeedNetworks/roots/pkg/setupcode"
 
 	"github.com/MustardSeedNetworks/stem/internal/api"
 	"github.com/MustardSeedNetworks/stem/internal/ifapproval"

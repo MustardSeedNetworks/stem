@@ -18,10 +18,10 @@ import (
 	"github.com/go-webauthn/webauthn/webauthn"
 	"github.com/pquerna/otp/totp"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/password"
-	"github.com/MustardSeedNetworks/foundation/pkg/recovery"
-	"github.com/MustardSeedNetworks/foundation/pkg/session"
-	"github.com/MustardSeedNetworks/foundation/pkg/setupcode"
+	"github.com/MustardSeedNetworks/roots/pkg/password"
+	"github.com/MustardSeedNetworks/roots/pkg/recovery"
+	"github.com/MustardSeedNetworks/roots/pkg/session"
+	"github.com/MustardSeedNetworks/roots/pkg/setupcode"
 
 	"github.com/MustardSeedNetworks/stem/internal/auth"
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn"

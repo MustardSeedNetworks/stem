@@ -2,10 +2,10 @@
 
 package auth
 
-// The second factor. foundation's pkg/totp enrols and verifies the TOTP
+// The second factor. roots' pkg/totp enrols and verifies the TOTP
 // secret against the credential store and refuses a code that was already
 // used; this file binds it to the Manager and renders the enrolment QR code the
-// UI shows. The step between the password and the code is foundation
+// UI shows. The step between the password and the code is roots
 // pkg/session's pending second-factor token.
 
 import (
@@ -15,8 +15,8 @@ import (
 
 	"github.com/pquerna/otp"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/credstore"
-	"github.com/MustardSeedNetworks/foundation/pkg/totp"
+	"github.com/MustardSeedNetworks/roots/pkg/credstore"
+	"github.com/MustardSeedNetworks/roots/pkg/totp"
 )
 
 // DefaultTOTPIssuer is the issuer authenticator apps display.

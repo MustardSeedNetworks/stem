@@ -2,7 +2,7 @@
 
 package api
 
-// errors.go is stem's policy over foundation's one error shape (pkg/apierr,
+// errors.go is stem's policy over roots' one error shape (pkg/apierr,
 // ADR-0006): every failure an operator sees says what happened, why, and the
 // next step, and carries the request ID of the log line that holds the cause.
 // apierr.Write is the only place a failure is logged and written.
@@ -13,11 +13,11 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
-	"github.com/MustardSeedNetworks/foundation/pkg/apierr/classify"
-	"github.com/MustardSeedNetworks/foundation/pkg/lockout"
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+	"github.com/MustardSeedNetworks/roots/pkg/apierr/classify"
+	"github.com/MustardSeedNetworks/roots/pkg/lockout"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/update"
+	"github.com/MustardSeedNetworks/roots/pkg/update"
 
 	"github.com/MustardSeedNetworks/stem/internal/auth"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
@@ -53,7 +53,7 @@ var (
 	errMissingCredential = apierr.New(apierr.Unauthenticated,
 		"The request carried no session.", signInAgain)
 	// errSignInRefused answers a wrong username, a wrong password and a
-	// locked account alike. Only the real account can lock (foundation
+	// locked account alike. Only the real account can lock (roots
 	// lockout), so a distinct lockout answer would tell a caller the name they
 	// guessed exists; the hint carries the lockout rule instead, and the log
 	// and auth.forbidden audit keep which it was.
@@ -95,7 +95,7 @@ func mapAuthError(err error) *apierr.Error {
 
 // mapStartError turns a failure to start a test or the reflector into what
 // the operator is shown: stem's own conditions first, then the operating
-// system's (foundation classify), and only an unrecognised fault is internal.
+// system's (roots classify), and only an unrecognised fault is internal.
 func mapStartError(err error) error {
 	switch {
 	case errors.Is(err, errTestAlreadyRunning):
@@ -112,7 +112,7 @@ func mapStartError(err error) error {
 }
 
 // storageError is a failure to persist something the operator asked to save:
-// the operating system's cause when foundation recognises it (permission, a
+// the operating system's cause when roots recognises it (permission, a
 // read-only file system), else an internal fault that says what was lost.
 func storageError(err error, what string) error {
 	if e := classify.Cause(err); e != nil {

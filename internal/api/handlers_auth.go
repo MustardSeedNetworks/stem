@@ -5,8 +5,8 @@ package api
 import (
 	"net/http"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
-	"github.com/MustardSeedNetworks/foundation/pkg/session"
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+	"github.com/MustardSeedNetworks/roots/pkg/session"
 
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 )

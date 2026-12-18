@@ -1,6 +1,6 @@
 // Package auth is stem's administrator account: the password, the second
 // factors and the login guard in front of them. Sessions, cookies and the
-// local CLI credential are foundation pkg/session's; this package says who
+// local CLI credential are roots pkg/session's; this package says who
 // may open one.
 package auth
 
@@ -14,11 +14,11 @@ import (
 
 	"github.com/go-webauthn/webauthn/webauthn"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/credstore"
-	"github.com/MustardSeedNetworks/foundation/pkg/lockout"
-	"github.com/MustardSeedNetworks/foundation/pkg/password"
-	"github.com/MustardSeedNetworks/foundation/pkg/stepup"
-	"github.com/MustardSeedNetworks/foundation/pkg/totp"
+	"github.com/MustardSeedNetworks/roots/pkg/credstore"
+	"github.com/MustardSeedNetworks/roots/pkg/lockout"
+	"github.com/MustardSeedNetworks/roots/pkg/password"
+	"github.com/MustardSeedNetworks/roots/pkg/stepup"
+	"github.com/MustardSeedNetworks/roots/pkg/totp"
 )
 
 var (

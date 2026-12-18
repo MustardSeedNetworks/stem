@@ -10,8 +10,8 @@ import (
 	"io"
 	"os"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/instance"
-	"github.com/MustardSeedNetworks/foundation/pkg/setupcode"
+	"github.com/MustardSeedNetworks/roots/pkg/instance"
+	"github.com/MustardSeedNetworks/roots/pkg/setupcode"
 
 	"github.com/MustardSeedNetworks/stem/internal/auth"
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn"

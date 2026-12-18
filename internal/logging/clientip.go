@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"strings"
 
-	fndratelimit "github.com/MustardSeedNetworks/foundation/pkg/ratelimit"
+	fndratelimit "github.com/MustardSeedNetworks/roots/pkg/ratelimit"
 )
 
 // TrustedProxiesEnv names the environment variable carrying the trusted-proxy
@@ -16,7 +16,7 @@ import (
 const TrustedProxiesEnv = "STEM_TRUSTED_PROXIES"
 
 // loopbackProxies is stem's policy that a same-host reverse proxy is always
-// trusted. Foundation trusts nothing implicitly, so stem lists it itself.
+// trusted. Roots trusts nothing implicitly, so stem lists it itself.
 const loopbackProxies = "127.0.0.0/8,::1"
 
 // ParseTrustedProxies parses the operator's trusted-proxy list and adds

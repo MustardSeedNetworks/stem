@@ -8,7 +8,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	fndratelimit "github.com/MustardSeedNetworks/foundation/pkg/ratelimit"
+	fndratelimit "github.com/MustardSeedNetworks/roots/pkg/ratelimit"
 )
 
 // loginRequest builds a login request from a given TCP peer, optionally
@@ -22,7 +22,7 @@ func loginRequest(remoteAddr, xff string) *http.Request {
 	return r
 }
 
-// The walk and header parsing are foundation's (pkg/ratelimit); what is stem's
+// The walk and header parsing are roots' (pkg/ratelimit); what is stem's
 // is the default that a same-host reverse proxy is always trusted.
 func TestSecurityClientIPTrustsLoopbackByDefault(t *testing.T) {
 	t.Parallel()

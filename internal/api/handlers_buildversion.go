@@ -3,7 +3,7 @@ package api
 import (
 	"net/http"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/buildinfo"
+	"github.com/MustardSeedNetworks/roots/pkg/buildinfo"
 
 	"github.com/MustardSeedNetworks/stem/internal/version"
 )

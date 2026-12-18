@@ -10,8 +10,8 @@ import (
 	"os"
 	"strings"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
-	fndlicense "github.com/MustardSeedNetworks/foundation/pkg/license"
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+	fndlicense "github.com/MustardSeedNetworks/roots/pkg/license"
 
 	"github.com/MustardSeedNetworks/stem/internal/api"
 	"github.com/MustardSeedNetworks/stem/internal/daemonclient"

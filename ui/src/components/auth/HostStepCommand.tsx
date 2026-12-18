@@ -4,7 +4,7 @@
  *              creating the recovery trigger).
  * @description Shows why the step happens on the host, where to run it and the
  *              exact command, selectable and with a Copy button. The command
- *              and its shell come from the daemon (foundation securedir), never
+ *              and its shell come from the daemon (roots securedir), never
  *              from the browser's platform: a Windows laptop administering a
  *              Linux host still needs a terminal there.
  */

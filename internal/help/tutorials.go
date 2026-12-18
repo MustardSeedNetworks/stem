@@ -194,7 +194,7 @@ func rfc2544TutorialIntroSteps() []TutorialStep {
 		{
 			Title: "What is RFC 2544?",
 			Content: `RFC 2544 "Benchmarking Methodology for Network Interconnect Devices"
-	is the foundation of network performance testing. Published in 1999, it defines
+	is the roots of network performance testing. Published in 1999, it defines
 	standardized tests that allow fair comparison between network equipment.
 
 	The standard defines 6 tests:

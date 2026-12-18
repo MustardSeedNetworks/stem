@@ -13,13 +13,13 @@ import (
 	"syscall"
 	"testing"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
-	fndlicense "github.com/MustardSeedNetworks/foundation/pkg/license"
-	"github.com/MustardSeedNetworks/foundation/pkg/lockout"
-	"github.com/MustardSeedNetworks/foundation/pkg/session"
-	"github.com/MustardSeedNetworks/foundation/pkg/totp"
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+	fndlicense "github.com/MustardSeedNetworks/roots/pkg/license"
+	"github.com/MustardSeedNetworks/roots/pkg/lockout"
+	"github.com/MustardSeedNetworks/roots/pkg/session"
+	"github.com/MustardSeedNetworks/roots/pkg/totp"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/update"
+	"github.com/MustardSeedNetworks/roots/pkg/update"
 
 	"github.com/MustardSeedNetworks/stem/internal/auth"
 	"github.com/MustardSeedNetworks/stem/internal/services/orchestrator/dataplane"

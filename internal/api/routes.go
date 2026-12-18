@@ -7,7 +7,7 @@ import (
 	"net/http"
 	"slices"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/httpserver/route"
+	"github.com/MustardSeedNetworks/roots/pkg/httpserver/route"
 
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 )

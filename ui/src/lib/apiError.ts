@@ -2,7 +2,7 @@
  * One failure shape for every request the interface makes.
  *
  * The daemon answers a failure with `{code, message, hint, field?, requestId,
- * retryAfter?}` (foundation ADR 0006), and foundation's auth-ui turns that into
+ * retryAfter?}` (roots ADR 0006), and roots' auth-ui turns that into
  * an `ApiError`. A failed response is read here rather than passed to auth-ui
  * directly so that a plain-text body (a proxy, or anything else in front of
  * the daemon) becomes the message instead of "The server answered 502 without

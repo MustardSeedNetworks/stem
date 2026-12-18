@@ -10,8 +10,8 @@ import (
 	"os"
 	"strconv"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/instance"
-	"github.com/MustardSeedNetworks/foundation/pkg/reexec"
+	"github.com/MustardSeedNetworks/roots/pkg/instance"
+	"github.com/MustardSeedNetworks/roots/pkg/reexec"
 
 	"github.com/MustardSeedNetworks/stem/internal/api"
 	"github.com/MustardSeedNetworks/stem/internal/ifapproval"
@@ -56,7 +56,7 @@ func webCmd(args []string) {
 
 	// A restart an administrator asks for (POST /api/v1/service/restart) is a
 	// graceful shutdown, then a fresh run of this binary in the same process
-	// (foundation pkg/reexec): the service manager sees no failed exit.
+	// (roots pkg/reexec): the service manager sees no failed exit.
 	err = reexec.Run(os.Args[1:], func() error {
 		srv, newErr := api.NewServer(listen, interfaceStore(*policyFile))
 		if newErr != nil {

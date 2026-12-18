@@ -3,7 +3,7 @@
 package auth_test
 
 // The lockout mechanism (slot accounting, the hashing gate, the dummy hash)
-// is foundation's and tested there. These tests pin stem's wiring: its
+// is roots' and tested there. These tests pin stem's wiring: its
 // limits, which account counts, and the login paths that pass through it.
 
 import (
@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/lockout"
+	"github.com/MustardSeedNetworks/roots/pkg/lockout"
 
 	"github.com/MustardSeedNetworks/stem/internal/auth"
 )

@@ -84,7 +84,7 @@ enforcement. `trafficgen` was added: `custom_stream` existed and ran unlicensed.
 ## 5. Validation is local
 
 Keys are validated **offline**, against a device fingerprint, using the shared
-crypto in [`foundation/pkg/license`](https://github.com/MustardSeedNetworks/foundation).
+crypto in [`roots/pkg/license`](https://github.com/MustardSeedNetworks/roots).
 Stem does not contact a licence server, at startup or ever — a requirement, not
 a preference: air-gapped industrial and government deployments are a target.
 
@@ -133,8 +133,8 @@ substitute value: a Linux host or container image with no valid
 `/etc/machine-id` runs Free. A licence activated by a Stem built before this
 identity existed reads back as `malformed`; activate the key again.
 
-The trial is still resettable by deleting the file: foundation keeps no record
-of a spent trial outside it. That is a foundation limitation, tracked
+The trial is still resettable by deleting the file: roots keeps no record
+of a spent trial outside it. That is a roots limitation, tracked
 separately.
 
 ## 7. Open questions

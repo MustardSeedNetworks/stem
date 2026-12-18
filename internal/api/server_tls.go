@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"strconv"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/httpserver"
+	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
 
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 )
@@ -32,7 +32,7 @@ func CertLocator() httpserver.Locator {
 
 // CertOptions is how the daemon bound to host generates its self-signed
 // certificate. install-ca trusts only exactly the certificate these options
-// produce (foundation httpserver.CheckTrustAnchor), so the listener and the
+// produce (roots httpserver.CheckTrustAnchor), so the listener and the
 // CLI share them and must be given the same host. A host that is one specific
 // IP address is the address the daemon publishes, so the certificate names it
 // too; an empty, unspecified or named host binds no single address and adds

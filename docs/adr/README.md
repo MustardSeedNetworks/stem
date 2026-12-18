@@ -26,7 +26,7 @@ survives the people and the diffs. Format mirrors the sibling repos (seed/niac).
 Status values: Proposed · Accepted · Amended · Superseded.
 
 Fleet decisions recorded outside this repository: the API style. Seed, stem and
-niac serve REST/JSON over foundation's shared route registrar, and trellis
+niac serve REST/JSON over roots' shared route registrar, and trellis
 serves Connect-RPC over its proto contract
 (`msn-docs-internal/05-Engineering/API_STYLES.md`, owner decision 10,
 2026-09-17; revisit at trellis v1).

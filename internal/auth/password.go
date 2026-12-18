@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/passwordpolicy"
+	"github.com/MustardSeedNetworks/roots/pkg/passwordpolicy"
 )
 
 const (
@@ -26,7 +26,7 @@ func HIBPEnabled() bool {
 	return os.Getenv(hibpEnableEnv) == "1"
 }
 
-// CheckNewPassword applies the fleet password policy (foundation's
+// CheckNewPassword applies the fleet password policy (roots'
 // passwordpolicy) to a password about to be stored for username. Stem's part
 // is the context: the words an attacker would try first, and the breach
 // lookup, which is passed only when the operator opted in with

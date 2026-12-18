@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/authlog"
-	fndratelimit "github.com/MustardSeedNetworks/foundation/pkg/ratelimit"
+	"github.com/MustardSeedNetworks/roots/pkg/authlog"
+	fndratelimit "github.com/MustardSeedNetworks/roots/pkg/ratelimit"
 )
 
 // testLogHandler captures log output for testing.

@@ -3,8 +3,8 @@
 // Package ratelimit is stem's rate-limit policy: how fast the auth and API
 // routes may be hit, the operator's raise-only overrides, and what a refusal
 // logs and audits. The bucket mechanism and the client-address extraction are
-// foundation's pkg/ratelimit (ADR 0007). It is a leaf of internal/api
-// (ADR-0003): it depends only on the standard library, foundation, and
+// roots' pkg/ratelimit (ADR 0007). It is a leaf of internal/api
+// (ADR-0003): it depends only on the standard library, roots, and
 // internal/logging, never on the api package itself, so the boundary is
 // enforced by depguard.
 package ratelimit
@@ -16,7 +16,7 @@ import (
 	"strings"
 	"time"
 
-	fndratelimit "github.com/MustardSeedNetworks/foundation/pkg/ratelimit"
+	fndratelimit "github.com/MustardSeedNetworks/roots/pkg/ratelimit"
 
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 )

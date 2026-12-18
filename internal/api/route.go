@@ -3,7 +3,7 @@
 package api
 
 // route.go wires stem's policy into the fleet's capability registry
-// (foundation pkg/httpserver/route). Routes are declared as data in routes.go
+// (roots pkg/httpserver/route). Routes are declared as data in routes.go
 // and the shared Registrar composes each one's policy — limiter,
 // auth, method gate, CSRF, body cap — in its one canonical order, wrapped in
 // request ID, access log and panic recovery. This file supplies only what the
@@ -17,10 +17,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
-	"github.com/MustardSeedNetworks/foundation/pkg/csrf"
-	"github.com/MustardSeedNetworks/foundation/pkg/httpserver/route"
-	fndratelimit "github.com/MustardSeedNetworks/foundation/pkg/ratelimit"
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+	"github.com/MustardSeedNetworks/roots/pkg/csrf"
+	"github.com/MustardSeedNetworks/roots/pkg/httpserver/route"
+	fndratelimit "github.com/MustardSeedNetworks/roots/pkg/ratelimit"
 
 	"github.com/MustardSeedNetworks/stem/internal/api/ratelimit"
 	"github.com/MustardSeedNetworks/stem/internal/logging"

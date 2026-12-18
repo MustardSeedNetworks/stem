@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	fndratelimit "github.com/MustardSeedNetworks/foundation/pkg/ratelimit"
+	fndratelimit "github.com/MustardSeedNetworks/roots/pkg/ratelimit"
 )
 
 // TestAPIRateLimitFromEnv locks the override's one-directional contract: it may
@@ -123,7 +123,7 @@ func TestNewAPIRateLimiterHonoursOverride(t *testing.T) {
 	}
 }
 
-// The bucket key is derived by foundation's TrustedProxies, which is tested
+// The bucket key is derived by roots' TrustedProxies, which is tested
 // there. What is exercised here is that the limiter keys on the configured
 // trust list: two clients behind a trusted proxy get separate buckets, and a
 // client behind an untrusted peer does not escape the peer's bucket.

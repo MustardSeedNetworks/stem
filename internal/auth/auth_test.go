@@ -7,7 +7,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/lockout"
+	"github.com/MustardSeedNetworks/roots/pkg/lockout"
 
 	"github.com/MustardSeedNetworks/stem/internal/auth"
 )

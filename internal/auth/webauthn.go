@@ -2,7 +2,7 @@
 
 package auth
 
-// Passkeys for the single account. foundation/pkg/passkey owns the
+// Passkeys for the single account. roots/pkg/passkey owns the
 // ceremonies and the fleet's verification policy; the Manager owns the
 // account's opaque user handle and its complete credential records, which
 // the credential store keeps across restarts.

@@ -4,7 +4,7 @@
 // Stem may send test traffic on (D-STEM-95, ADR-0013). The approvals are one
 // interface name per line in a file only the operator can write; the daemon
 // reads it whenever it decides, so an approval applies without a restart. The
-// mechanism (trust, locking, the root helper's protocol) is foundation's
+// mechanism (trust, locking, the root helper's protocol) is roots'
 // pkg/ifpolicy; the path, socket, service account and copy are Stem's.
 package ifapproval
 
@@ -17,7 +17,7 @@ import (
 	"runtime"
 	"slices"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/ifpolicy"
+	"github.com/MustardSeedNetworks/roots/pkg/ifpolicy"
 )
 
 // FileName is the approvals file's name in the operator's configuration

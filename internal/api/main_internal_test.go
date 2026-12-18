@@ -6,7 +6,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/password"
+	"github.com/MustardSeedNetworks/roots/pkg/password"
 )
 
 // TestMain gives the package an isolated data directory. STEM_DATA_DIR

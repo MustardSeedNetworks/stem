@@ -20,7 +20,7 @@ import (
 )
 
 // TestWebListenerServesTLSAndRedirectsPlaintext drives the listener a real
-// `stem web` binds (foundation pkg/httpserver, STM-FDN-1): one port that
+// `stem web` binds (roots pkg/httpserver, STM-FDN-1): one port that
 // speaks TLS 1.3 with the certificate it generated, answers a plaintext
 // request with a 308 to the same address over https and nothing else (#1296),
 // and reports that certificate's fingerprint on /__version.
