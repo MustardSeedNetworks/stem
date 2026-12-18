@@ -304,6 +304,17 @@
         "memlock_limit": "The memory-lock limit is too low for the receive buffers.",
         "not_built": "This edition has no XDP packet path."
       }
+    },
+    "hostReadiness": {
+      "title": "Host readiness",
+      "ready": "Nothing on this host limits latency.",
+      "item": {
+        "power_saving": "CPU power saving",
+        "realtime_refused": "Real-time priority refused",
+        "memlock_low": "Memory-lock limit too low",
+        "unprivileged_container": "Unprivileged container",
+        "interrupt_coalescing": "Interrupt coalescing"
+      }
     }
   },
   "runControls": {

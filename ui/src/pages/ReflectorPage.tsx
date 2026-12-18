@@ -20,6 +20,7 @@ import { Activity, Clock, Gauge, Play, Square } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { HeaderInterfaceSelector } from '../components/HeaderInterfaceSelector';
+import { HostReadinessCard } from '../components/HostReadinessCard';
 import { PacketPathLine } from '../components/PacketPathLine';
 import { RoleGuard } from '../components/RoleGuard';
 import { StartErrorNotice } from '../components/StartErrorNotice';
@@ -388,6 +389,8 @@ export function ReflectorPage(): ReactElement {
         {selectedIface ? (
           <InterfaceDetails iface={selectedIface} packetPath={stats.reflectorPacketPath} />
         ) : null}
+
+        <HostReadinessCard />
 
         {/* Reflector profile picker (moved out of Settings drawer) */}
         <ReflectorSection profile={reflectorProfile} onProfileChange={setReflectorProfile} />
