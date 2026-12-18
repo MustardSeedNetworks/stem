@@ -5,6 +5,44 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.50.0](https://github.com/MustardSeedNetworks/stem/compare/v0.49.0...v0.50.0) (2026-12-18)
+
+
+### Features
+
+* **setup:** serve the shared first-run and recovery contract ([#2382](https://github.com/MustardSeedNetworks/stem/issues/2382)) ([bec49bb](https://github.com/MustardSeedNetworks/stem/commit/bec49bba4e1100386061ff1b47756998e2604540))
+
+
+### Bug Fixes
+
+* **reflector:** block at real-time priority, place workers sanely, complete partial checksums ([#2387](https://github.com/MustardSeedNetworks/stem/issues/2387)) ([1898684](https://github.com/MustardSeedNetworks/stem/commit/1898684c667b7755bf135f28f3c60d203c147879))
+* **update:** health-check a daemon whose setup is not finished ([#2378](https://github.com/MustardSeedNetworks/stem/issues/2378)) ([dc38afc](https://github.com/MustardSeedNetworks/stem/commit/dc38afc48e3cb6ec59a44dddfc55c027146878de)), closes [#2376](https://github.com/MustardSeedNetworks/stem/issues/2376)
+
+
+### Code Refactoring
+
+* **ui:** import shared components from the foundation package ([#2394](https://github.com/MustardSeedNetworks/stem/issues/2394)) ([efc0bb2](https://github.com/MustardSeedNetworks/stem/commit/efc0bb2f52b72300a47a8126656d048b34445ebc))
+
+
+### Documentation
+
+* **adr:** macOS reflector on BPF with Mach real-time workers (ADR-0015, proposed) ([#2390](https://github.com/MustardSeedNetworks/stem/issues/2390)) ([c854b77](https://github.com/MustardSeedNetworks/stem/commit/c854b77f26be3e8838dbb601d8ca309b383a0900))
+* **adr:** reflector jitter findings and ADR-0014 XDP packet path ([#2380](https://github.com/MustardSeedNetworks/stem/issues/2380)) ([77af440](https://github.com/MustardSeedNetworks/stem/commit/77af440f656a21834d442b158da2ec9976228979))
+* **adr:** the Windows reflector packet path (ADR-0016, proposed) ([#2391](https://github.com/MustardSeedNetworks/stem/issues/2391)) ([27ef152](https://github.com/MustardSeedNetworks/stem/commit/27ef152c4d709ffee3a592cdacc869b687fe3f87))
+
+
+### Continuous Integration
+
+* drop Semgrep and document the same-day release override ([#2375](https://github.com/MustardSeedNetworks/stem/issues/2375)) ([44f3fe0](https://github.com/MustardSeedNetworks/stem/commit/44f3fe08fbd8800ec544782847152c037a7bdec6)), closes [#2374](https://github.com/MustardSeedNetworks/stem/issues/2374)
+* pin every .github ref to the v1.19.2 release ([#2384](https://github.com/MustardSeedNetworks/stem/issues/2384)) ([79db24c](https://github.com/MustardSeedNetworks/stem/commit/79db24cd484de109855a76d278e0feb31f704b42))
+* run the output-escaping gate from the shared repo checks ([#2389](https://github.com/MustardSeedNetworks/stem/issues/2389)) ([1606d7e](https://github.com/MustardSeedNetworks/stem/commit/1606d7ed06a6922137ae4309c2d581b459be42f3))
+
+
+### Miscellaneous
+
+* **deps:** lock file maintenance ([#2293](https://github.com/MustardSeedNetworks/stem/issues/2293)) ([6bf1529](https://github.com/MustardSeedNetworks/stem/commit/6bf15291b9ee970f3080c576859c14d6ae0a5255))
+* **deps:** update mustardseednetworks/.github action to v1.19.4 ([#2395](https://github.com/MustardSeedNetworks/stem/issues/2395)) ([ab97ff9](https://github.com/MustardSeedNetworks/stem/commit/ab97ff932a1c55240d25f02a3b1ec51c4291083e))
+
 ## [0.49.0](https://github.com/MustardSeedNetworks/stem/compare/v0.48.0...v0.49.0) (2026-12-17)
 
 
