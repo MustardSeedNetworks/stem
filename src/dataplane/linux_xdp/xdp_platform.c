@@ -211,7 +211,6 @@ static int xdp_fail(rfc2544_ctx_t *ctx, stem_xdp_stage_t stage, int ret)
 
 static int xdp_init(rfc2544_ctx_t *ctx, worker_ctx_t *wctx)
 {
-
     /* The XDP program redirects only the replies to the test's source port;
      * with any port it would take the host's ARP, SSH and DHCP for as long as
      * the platform stays up (stem#1767). */
@@ -273,8 +272,8 @@ static int xdp_init(rfc2544_ctx_t *ctx, worker_ctx_t *wctx)
         xdp_cleanup(wctx);
         return ret;
     }
-    void *area            = mmap(NULL, pctx->umem_size, PROT_READ | PROT_WRITE,
-                                 MAP_PRIVATE | MAP_ANONYMOUS | MAP_HUGETLB, -1, 0);
+    void *area = mmap(NULL, pctx->umem_size, PROT_READ | PROT_WRITE,
+                      MAP_PRIVATE | MAP_ANONYMOUS | MAP_HUGETLB, -1, 0);
     if (area == MAP_FAILED) {
         /* Fall back to regular pages */
         area =

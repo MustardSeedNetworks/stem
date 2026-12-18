@@ -180,8 +180,8 @@ int xdp_platform_init(const reflector_ctx_t *rctx, worker_ctx_t *wctx)
 
     /* The memory-lock limit is per user, so queue 0 checks every queue's UMEM. */
     if (wctx->queue_id == 0) {
-        uint64_t umem_total = (uint64_t)rctx->num_workers * (uint64_t)cfg->num_frames *
-                              (uint64_t)cfg->frame_size;
+        uint64_t umem_total =
+            (uint64_t)rctx->num_workers * (uint64_t)cfg->num_frames * (uint64_t)cfg->frame_size;
         int ret = stem_xdp_precheck(umem_total, &wctx->xdp_failure);
         if (ret < 0) {
             return ret;
@@ -234,7 +234,7 @@ int xdp_platform_init(const reflector_ctx_t *rctx, worker_ctx_t *wctx)
     }
 
     if (umem_buffer == MAP_FAILED) {
-        int saved_errno = errno ? errno : ENOMEM;
+        int saved_errno   = errno ? errno : ENOMEM;
         wctx->xdp_failure = (stem_xdp_failure_t){.stage = STEM_XDP_STAGE_UMEM, .err = saved_errno};
         free(pctx);
         wctx->pctx = NULL; /* Prevent use-after-free */

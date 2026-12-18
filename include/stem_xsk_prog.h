@@ -29,11 +29,11 @@
 #ifndef STEM_XSK_PROG_H
 #define STEM_XSK_PROG_H
 
+#include <errno.h>
 #include <stddef.h>
 #include <stdint.h>
 
 #include <arpa/inet.h>
-#include <errno.h>
 #include <linux/bpf.h>
 #include <linux/if_link.h>
 
@@ -132,8 +132,8 @@ static inline int stem_xsk_prog_attach(stem_xsk_prog_t *prog, int ifindex, uint3
     };
     int link_fd = -EINVAL;
     for (size_t i = 0; i < sizeof(rungs) / sizeof(rungs[0]); i++) {
-        LIBBPF_OPTS(bpf_link_create_opts, opts, .flags = rungs[i].flags);
-        link_fd = bpf_link_create(prog_fd, ifindex, BPF_XDP, &opts);
+        struct bpf_link_create_opts opts = {.sz = sizeof(opts), .flags = rungs[i].flags};
+        link_fd                          = bpf_link_create(prog_fd, ifindex, BPF_XDP, &opts);
         if (link_fd >= 0) {
             prog->attach = rungs[i].attach;
             break;
