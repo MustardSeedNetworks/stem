@@ -102,13 +102,18 @@ of the packet path.
   `SO_BUSY_POLL` and `SO_BUSY_POLL_BUDGET` (kernel ≥ 5.11). The application's
   own loop then drives NAPI and the interrupt stays off while a test runs.
 
-**Host power is not the product's to change.** The setup wizard's Host
-readiness step reports when the host limits latency. It reads, without
-changing anything:
+**Host power is not the product's to change.** Host readiness reports when
+the host limits latency. It is a card on the Reflector page, served by the
+authenticated `GET /api/v1/host/readiness`, not a setup-wizard step: the
+readings disclose host details, and the setup payload is served before
+sign-in. It reads, without changing anything:
 
 - the cpufreq governor;
 - the deepest enabled C-state's exit latency;
-- whether this is a container.
+- whether this is an unprivileged container;
+- whether the service may take real-time priority (`RLIMIT_RTPRIO`) and lock
+  the XDP buffers (`RLIMIT_MEMLOCK`);
+- the interrupt coalescing (rx-usecs) of each approved interface.
 
 It shows one sentence, for example: "This host's CPU power saving adds about
 50 µs to every reply. For latency tests, set the host to its performance
@@ -116,7 +121,12 @@ profile." No command is shown (§29/§36).
 
 ### 2. XDP is the default path, chosen by a fixed ladder
 
-On Linux the dataplane tries, in order, and records the first that works:
+On Linux the dataplane tries, in order, and records the first that works.
+The attach is the explicit part: native, then generic, stopping when the
+interface is busy. Zero-copy versus copy is the kernel's choice on a single
+bind with no mode flag, because rebinding a queue after a failed zero-copy
+bind fails with EBUSY (stem#1532); the dataplane reads the result back with
+`XDP_OPTIONS`.
 
 | Rung | Attach | Socket bind | When it applies |
 | --- | --- | --- | --- |
@@ -125,11 +135,11 @@ On Linux the dataplane tries, in order, and records the first that works:
 | 3 | Generic XDP (`XDP_FLAGS_SKB_MODE`) | `XDP_COPY` | The driver has no XDP: USB Ethernet, tg3, many laptop NICs |
 | 4 | AF_PACKET, TPACKET_V2 | — | XDP is unavailable (reasons below) |
 
-The ladder is explicit, not left to the kernel's default. The rung reached is
-then a fact the dataplane reports, not a guess from `XDP_OPTIONS` after the
-fact. macOS and Windows have no packet path yet (the earlier text here said
-they did; see ADR-0015 for macOS and ADR-0016 for Windows). When they gain one, it reports the same way. The
-pure-Go portable builds report "packet path not built in this edition".
+The attach mode is explicit, not left to the kernel's default, so the rung
+reached is a fact the dataplane reports. The macOS and Windows builds are
+CGO_ENABLED=0 and have no reflector dataplane today (stem#1650): they, and
+every other pure-Go build, report `not_built`. Their packet paths are
+ADR-0015 (macOS, BPF) and ADR-0016 (Windows).
 
 **Zero-copy vs copy.**
 

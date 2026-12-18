@@ -33,7 +33,7 @@
 
 | Software | Version | Notes |
 | ---------- | --------- | ------- |
-| Linux | Kernel 5.4+ | Required for AF_XDP |
+| Linux | Kernel 5.9+ | Required for the XDP packet path; older kernels reflect with AF_PACKET |
 | macOS | 12+ (Apple Silicon) | Runs as a launchd daemon; no dataplane |
 | Go | 1.27.5 | For building from source |
 | Node.js | 26.13.1 | For building WebUI |

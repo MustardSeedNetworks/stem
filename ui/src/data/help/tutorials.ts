@@ -21,7 +21,7 @@ export const tutorials: Record<string, Tutorial> = {
 - Root/sudo access for raw socket operations`,
         command: 'uname -r',
         expected: '5.x.x or higher',
-        tip: 'Kernel 5.x enables AF_XDP for high-performance testing',
+        tip: 'Linux 5.9 or later lets the reflector use XDP, its fastest packet path',
       },
       {
         title: 'Find Your Network Interfaces',
@@ -36,7 +36,7 @@ export const tutorials: Record<string, Tutorial> = {
           'On the far-end device (or a second port), start the reflector. This will echo back all received test traffic.',
         command: 'sudo stem reflect -i eth1',
         expected: 'Reflector started on eth1',
-        tip: 'The reflector can run in AF_XDP mode for 10+ Mpps performance',
+        tip: 'The Reflector page shows the packet path it reached and, if it is not XDP, why',
       },
       {
         title: 'Run Your First Test',
@@ -61,10 +61,10 @@ export const tutorials: Record<string, Tutorial> = {
     steps: [
       {
         title: 'Understanding Packet Reflection',
-        content: `Packet reflection returns received frames back to the sender, enabling round-trip measurements. The reflector can operate in several modes:
+        content: `Packet reflection returns received frames back to the sender, enabling round-trip measurements. The reflector picks its packet path itself:
 
-- AF_PACKET: Standard Linux sockets (1-2 Mpps)
-- AF_XDP: Fast kernel bypass (5-10 Mpps)`,
+- XDP: the fastest path, used whenever the host allows it
+- AF_PACKET: standard Linux sockets, used when XDP is unavailable`,
       },
       {
         title: 'Basic Reflector Setup',
@@ -73,12 +73,11 @@ export const tutorials: Record<string, Tutorial> = {
         expected: 'Reflector running on eth0',
       },
       {
-        title: 'High-Performance Mode',
+        title: 'Check the Packet Path',
         content:
-          'For maximum performance, use AF_XDP mode. This requires a modern kernel with XDP support.',
-        command: 'sudo stem reflect -i eth0 --mode af_xdp',
-        expected: 'AF_XDP reflector running',
-        tip: 'Check kernel version with "uname -r" - need 5.x or later',
+          'While the reflector runs, the Reflector page shows its packet path. XDP is the fastest; when the reflector falls back to AF_PACKET, the page says why, and the Host readiness card lists what on this host adds latency.',
+        expected: 'Packet path: XDP',
+        tip: 'Settings > Interfaces shows the same packet path under the reflector’s interface',
       },
       {
         title: 'Profile-Based Reflection',
@@ -221,19 +220,16 @@ The test has two phases:
       {
         title: 'Poor Performance',
         content: `If throughput is lower than expected:
-1. Check link speed: ethtool eth0
-2. Check for errors: ip -s link show eth0
-3. Try AF_XDP mode for better performance`,
-        command: 'ethtool eth0 | grep Speed',
-        expected: 'Expected link speed',
+1. Check the link speed in Settings > Interfaces
+2. Check the packet path on the Reflector page: AF_PACKET is slower than XDP
+3. Check the Host readiness card on the Reflector page`,
+        expected: 'Expected link speed and packet path XDP',
       },
       {
-        title: 'AF_XDP Not Working',
+        title: 'Reflector Not Using XDP',
         content:
-          'AF_XDP requires kernel 5.x+ and driver support. Fall back to AF_PACKET if needed.',
-        command: 'uname -r',
-        expected: '5.x.x or later',
-        tip: 'Use --mode af_packet as fallback',
+          'The reflector falls back to AF_PACKET by itself when XDP is unavailable, and the Reflector page names the reason: an unprivileged container, a missing capability, a kernel older than 5.9, a driver that refused XDP, an interface already using XDP, or a memory-lock limit that is too low.',
+        tip: 'Hover the reason on the Reflector page for the full explanation',
       },
     ],
   },
