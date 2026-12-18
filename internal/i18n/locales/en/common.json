@@ -280,6 +280,30 @@
       "currentRate": "Current Rate",
       "uptime": "Uptime",
       "statusLabel": "Status:"
+    },
+    "packetPath": {
+      "label": "Packet path",
+      "path": {
+        "xdp": "XDP",
+        "af_packet": "AF_PACKET",
+        "none": "None"
+      },
+      "attach": {
+        "native": "native",
+        "generic": "generic"
+      },
+      "zeroCopy": "zero-copy",
+      "copy": "copy",
+      "normalPriority": "Replies run at normal priority: this host did not grant real-time priority, so they can wait behind other work.",
+      "reason": {
+        "unprivileged_container": "Stem runs in an unprivileged container, which cannot use XDP. Run it in a VM or on the host for full speed.",
+        "missing_capability": "The service is missing CAP_BPF. Reinstall Stem to restore it.",
+        "kernel_too_old": "This kernel is older than 5.9 and has no XDP sockets Stem can use.",
+        "driver_rejected": "The network driver refused XDP.",
+        "interface_busy": "Another program already uses XDP on this interface.",
+        "memlock_limit": "The memory-lock limit is too low for the receive buffers.",
+        "not_built": "This edition has no XDP packet path."
+      }
     }
   },
   "runControls": {

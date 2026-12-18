@@ -16,9 +16,16 @@
 
 import type { AuthLoginResponse } from './generated/auth-login-response';
 import type { InterfaceInfo } from './generated/interface-info';
-import type { RunPlanStep, Stats, TestResultResponse } from './generated/stats';
+import type { PacketPath, RunPlanStep, Stats, TestResultResponse } from './generated/stats';
 
-export type { AuthLoginResponse, InterfaceInfo, RunPlanStep, Stats, TestResultResponse };
+export type {
+  AuthLoginResponse,
+  InterfaceInfo,
+  PacketPath,
+  RunPlanStep,
+  Stats,
+  TestResultResponse,
+};
 
 /** Test status values, narrowed by the enum tag on the Go field. */
 export type TestStatus = Stats['testStatus'];
