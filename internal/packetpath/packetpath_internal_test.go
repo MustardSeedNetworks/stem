@@ -23,7 +23,12 @@ func TestFromFactsMapsEachFailedStepToItsReason(t *testing.T) {
 		{"program load EACCES in a container", StageLoad, syscall.EACCES, false, ReasonUnprivilegedContainer},
 		{"program load rejected otherwise", StageLoad, syscall.EINVAL, true, ReasonDriverRejected},
 		{"memlock precheck", StageUMEM, syscall.ENOBUFS, true, ReasonMemlockLimit},
-		{"UMEM out of memory", StageUMEM, syscall.ENOMEM, false, ReasonMemlockLimit},
+		{"UMEM out of memory", StageUMEM, syscall.ENOMEM, true, ReasonMemlockLimit},
+		// pvm02's stem-reflector: the memory-lock precheck fails first, but
+		// raising the limit would only reach the BPF load the kernel refuses.
+		{"memlock short in a container", StageUMEM, syscall.ENOBUFS, false, ReasonUnprivilegedContainer},
+		{"busy interface in a container", StageAttach, syscall.EBUSY, false, ReasonUnprivilegedContainer},
+		{"kernel too old in a container", StageKernel, syscall.ENOSYS, false, ReasonKernelTooOld},
 		{"UMEM other error", StageUMEM, syscall.EINVAL, true, ReasonDriverRejected},
 		{"attach held by another program", StageAttach, syscall.EBUSY, true, ReasonInterfaceBusy},
 		{"attach EEXIST", StageAttach, syscall.EEXIST, true, ReasonInterfaceBusy},

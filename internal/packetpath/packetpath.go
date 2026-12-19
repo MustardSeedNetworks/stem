@@ -120,11 +120,14 @@ func reasonFor(stage Stage, errno syscall.Errno, initialUserNS bool) Reason {
 		return ReasonNotBuilt
 	case stage == StageKernel:
 		return ReasonKernelTooOld
-	case stage == StageCaps, denied && (stage == StageLoad || stage == StageAttach):
-		if initialUserNS {
-			return ReasonMissingCapability
-		}
+	// The kernel refuses BPF outside the initial user namespace whatever
+	// else is fixed, so a container's memory-lock or capability failure is
+	// not the reason to show: it would send the operator after the wrong
+	// limit.
+	case !initialUserNS:
 		return ReasonUnprivilegedContainer
+	case stage == StageCaps, denied && (stage == StageLoad || stage == StageAttach):
+		return ReasonMissingCapability
 	case stage == StageUMEM && (errno == syscall.ENOBUFS || errno == syscall.ENOMEM || denied):
 		return ReasonMemlockLimit
 	case (stage == StageAttach || stage == StageBind) &&
