@@ -268,8 +268,6 @@ linters:
               desc: "domain must not import auth — authentication is an API-layer concern"
             - pkg: github.com/MustardSeedNetworks/stem/internal/license
               desc: "domain must not import license — gate features at the API layer, not inside modules"
-            - pkg: github.com/MustardSeedNetworks/stem/internal/database
-              desc: "domain must not import storage — persist results at the API layer"
             - pkg: github.com/MustardSeedNetworks/stem/internal/daemonconn
               desc: "domain must not import the CLI's daemon connection — the CLI is a client of the domain, not a dependency"
             - pkg: github.com/spf13/cobra

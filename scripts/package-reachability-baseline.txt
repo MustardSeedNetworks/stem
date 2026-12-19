@@ -1,5 +1,4 @@
 
-internal/database                    # unwired — nothing imports it
 internal/services/orchestrator/config # unwired — nothing imports it
 
 # Deleted by #798; the entries stay until that lands, since the gate only
