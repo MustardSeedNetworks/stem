@@ -119,7 +119,8 @@ validate_action_pins() {
 # the toolchain switch, so the version is gated before goreleaser runs and the
 # binaries are checked after it.
 require "- name: Assert release toolchain matches go.mod"
-require "run: scripts/assert-release-go.sh dist"
+require "checks: release-go"
+require "args: dist"
 
 # Publishing is reserved for pushed tags: only a push can satisfy the verify-tag
 # assertion that the commit passed CI Complete, and a v* tag can be created on

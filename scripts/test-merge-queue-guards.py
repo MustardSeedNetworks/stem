@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Guards for two merge-queue races.
+"""Guards for the merge-queue races.
 
 release-please's enqueue step used to trust `gh pr checks --required`. That
 command exits 0 when every required check that has *reported* passed, so it
@@ -11,6 +11,9 @@ upload-sarif on a merge_group run targets the temporary
 `gh-readonly-queue/*` ref. The queue deletes that ref when the group merges
 or is ejected, and the upload fails with "ref not found" after the scan
 itself succeeded.
+
+The release PR must enter the queue at the front: queued at the back, every
+PR ahead of it ejected it again on each regeneration (seed#3484, G-18).
 """
 
 from __future__ import annotations
@@ -353,6 +356,30 @@ class SarifUploadSkipsMergeGroup(unittest.TestCase):
         self.assertGreaterEqual(len(uploads), 2)
         for block in uploads:
             self.assertIn("github.event_name != 'merge_group'", block)
+
+
+class ReleasePrEnqueue(unittest.TestCase):
+    """The guard ejects a release PR whose merge group holds a commit its entry
+    omits; it stays live only if nothing can queue ahead of the release PR.
+    Auto-merge enqueued it at the back, and PRs ahead of it ejected it on
+    every regeneration (seed#3484, G-18)."""
+
+
+    def setUp(self) -> None:
+        text = RELEASE_PLEASE.read_text(encoding="utf-8")
+        start = text.index("- name: Enqueue the release PR at the front of the merge queue")
+        end = text.find("\n      - name:", start + 1)
+        self.text = text
+        self.step = text[start : end if end != -1 else len(text)]
+
+    def test_release_pr_jumps_to_the_front_of_the_queue(self) -> None:
+        self.assertIn("enqueuePullRequest(input: {pullRequestId: $id, jump: $jump})", self.step)
+        self.assertIn("-F jump=true", self.step)
+        self.assertNotIn("gh pr merge", self.step)
+
+    def test_release_pr_ci_triggers_the_enqueue(self) -> None:
+        self.assertIn("branches: [main, release-please--branches--main]", self.text)
+        self.assertIn("gh pr checks", self.step)
 
 
 if __name__ == "__main__":

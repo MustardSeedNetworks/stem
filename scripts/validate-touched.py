@@ -177,15 +177,6 @@ GATES = (
         ("deploy/nfpm/*", "deploy/systemd/*"),
     ),
     Gate("scripts/check-token-discipline.sh", ("ui/src/*",)),
-    Gate(
-        "scripts/check-types-drift.sh",
-        (
-            "docs/schemas/api/*",
-            "ui/scripts/gen-types.mjs",
-            "ui/src/types/generated/*",
-            "ui/package-lock.json",
-        ),
-    ),
 )
 
 # stale-tests is not here: it is a precondition the make target runs first.
@@ -195,6 +186,10 @@ SHARED_GATES = (
     SharedGate("output-escaping", ("*.go", "ui/src/*")),
     SharedGate("package-reachability", ("*.go", "go.mod")),
     SharedGate("tsconfig-flags", ("ui/tsconfig*.json",)),
+    SharedGate(
+        "types-drift",
+        ("docs/schemas/api/*", "ui/scripts/gen-types.mjs", "ui/src/types/generated/*", "ui/package-lock.json"),
+    ),
 )
 
 # Gates with no file inputs to select on, and why each is not in GATES.
@@ -204,9 +199,6 @@ NOT_INPUT_DRIVEN = {
     # Reads ui/coverage/coverage-summary.json, which only a whole-suite
     # coverage run (`npm run test:coverage`) writes.
     "scripts/check-ui-coverage.sh",
-    # Compares the changelog against the commits since the last tag, so its
-    # input is git history; the Release Notes CI job runs it on every PR.
-    "scripts/check-release-notes.py",
 }
 
 

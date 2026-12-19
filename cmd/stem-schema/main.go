@@ -45,7 +45,7 @@ type schemaTarget struct {
 // every poll. Those were hand-transcribed into ui/src/types/api.ts and
 // compared to nothing, which is how a TypeScript-only Stats.errorMessage
 // survived (#1251); generating them is what makes a Go field added
-// without its TS counterpart fail check-types-drift.sh.
+// without its TS counterpart fail the types-drift check.
 //
 // Function rather than package-level var to keep gochecknoglobals
 // happy and to make the list lazily constructed.
