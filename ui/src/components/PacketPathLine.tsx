@@ -19,7 +19,7 @@ function pathLabel(path: PacketPath, t: TFunction<'common'>): string {
     return t(`reflector.packetPath.path.${path.path}`);
   }
   const attach = t(`reflector.packetPath.attach.${path.xdpAttach ?? 'generic'}`);
-  const mode = t(path.zeroCopy ? 'reflector.packetPath.zeroCopy' : 'reflector.packetPath.copy');
+  const mode = path.zeroCopy ? t('reflector.packetPath.zeroCopy') : t('reflector.packetPath.copy');
   return `${t('reflector.packetPath.path.xdp')} (${attach}, ${mode})`;
 }
 
