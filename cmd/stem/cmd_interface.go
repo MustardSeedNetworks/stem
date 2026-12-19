@@ -83,7 +83,7 @@ func runInterface(store ifapproval.Store, args []string, stdout io.Writer) error
 }
 
 func listApprovals(store ifapproval.Store, stdout io.Writer) error {
-	names, err := store.Approved()
+	names, err := store.Load()
 	if err != nil {
 		return err
 	}

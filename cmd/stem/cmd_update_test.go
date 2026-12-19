@@ -83,6 +83,7 @@ func TestScheduledUpdateInstallsOnlyWhatIsDue(t *testing.T) {
 		settings    update.Settings
 		request     bool
 		holdRun     bool
+		unclaimed   bool
 		wantInstall bool
 		wantPending bool
 		wantOutcome update.Outcome
@@ -92,13 +93,15 @@ func TestScheduledUpdateInstallsOnlyWhatIsDue(t *testing.T) {
 		{name: "check on, nothing requested", settings: update.Settings{Check: true}},
 		{name: "requested", settings: update.Settings{Check: true}, request: true, wantInstall: true},
 		{name: "automatic", settings: update.Settings{Check: true, Automatic: true}, wantInstall: true},
+		{name: "automatic before setup", settings: update.Settings{Check: true, Automatic: true}, unclaimed: true},
+		{name: "request dropped before setup", settings: update.Settings{Check: true}, request: true, unclaimed: true},
 		{
 			name: "a run holds the lock", settings: update.Settings{Check: true}, request: true, holdRun: true,
 			wantPending: true, wantOutcome: update.OutcomeRunActive,
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			installed, pending, status := runScheduledCase(t, tc.settings, tc.request, tc.holdRun)
+			installed, pending, status := runScheduledCase(t, tc.settings, tc.request, tc.holdRun, !tc.unclaimed)
 			if installed != tc.wantInstall {
 				t.Fatalf("installed = %v, want %v", installed, tc.wantInstall)
 			}
@@ -116,7 +119,7 @@ func TestScheduledUpdateInstallsOnlyWhatIsDue(t *testing.T) {
 // settings and, when asked, a request and a held run lock. It reports whether
 // the install ran, whether a request is left, and the recorded outcome.
 func runScheduledCase(
-	t *testing.T, settings update.Settings, request, holdRun bool,
+	t *testing.T, settings update.Settings, request, holdRun, claimed bool,
 ) (bool, bool, update.Status) {
 	t.Helper()
 	installed := false
@@ -133,6 +136,7 @@ func runScheduledCase(
 		defer holdRunLockInAnotherProcess(t, dir)()
 	}
 	err := scheduledUpdate(t.Context(), slog.New(slog.DiscardHandler), dir, "0.45.1",
+		func() (bool, error) { return claimed, nil },
 		func(string) error {
 			// Updater.Run takes the request once it holds the run lock.
 			installed = true

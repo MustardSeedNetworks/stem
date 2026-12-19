@@ -99,7 +99,7 @@ func TestRunSetup(t *testing.T) {
 			name:    "already set up",
 			opts:    setupOptions{username: "admin", generate: true},
 			claimed: true,
-			wantErr: auth.ErrAlreadyClaimed,
+			wantErr: credstore.ErrClaimed,
 		},
 	}
 	for _, tt := range tests {

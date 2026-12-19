@@ -165,7 +165,7 @@ func TestTestStartRefusesAnUnapprovedInterface(t *testing.T) {
 func TestApprovalFailureNamesTheNextStep(t *testing.T) {
 	s := newTestServer(t)
 	refused := func(verdict ifpolicy.Verdict) error {
-		return &ifapproval.RefusedError{Reply: ifpolicy.Reply{Verdict: verdict, Message: "said no"}}
+		return &ifpolicy.RefusedError{Reply: ifpolicy.Reply{Verdict: verdict, Message: "said no"}}
 	}
 	tests := []struct {
 		name     string
@@ -173,9 +173,9 @@ func TestApprovalFailureNamesTheNextStep(t *testing.T) {
 		wantCode apierr.Code
 		wantHint string
 	}{
-		{"no helper", ifapproval.ErrNeedsOperator, apierr.PermissionDenied, ifapproval.Command("eth1")},
+		{"no helper", ifpolicy.ErrNeedsOperator, apierr.PermissionDenied, ifapproval.Command("eth1")},
 		{
-			"helper unavailable", fmt.Errorf("%w: %w", ifapproval.ErrNeedsOperator, ifpolicy.ErrUnavailable),
+			"helper unavailable", fmt.Errorf("%w: %w", ifpolicy.ErrNeedsOperator, ifpolicy.ErrUnavailable),
 			apierr.PermissionDenied, ifapproval.Command("eth1"),
 		},
 		{"helper: no such interface", refused(ifpolicy.VerdictNotFound), apierr.InterfaceNotFound, ""},

@@ -24,14 +24,15 @@ import (
 // trigger hands to `stem update --scheduled`.
 
 // newUpdateChecker is the daemon's look for a newer release, over the data
-// directory the update verb reads. It makes no request while checking is off.
-func newUpdateChecker(dataDir string) *update.Checker {
-	return &update.Checker{
-		Product: updatepolicy.Product(),
-		DataDir: dataDir,
-		Running: version.GetVersion(),
-		Log:     logging.Get(),
+// directory the update verb reads. It makes no request while checking is off
+// or before setupComplete reports the administrator set up.
+func newUpdateChecker(dataDir string, setupComplete func() (bool, error)) (*update.Checker, error) {
+	checker, err := update.NewChecker(updatepolicy.Product(), dataDir, version.GetVersion(), setupComplete)
+	if err != nil {
+		return nil, fmt.Errorf("update checker: %w", err)
 	}
+	checker.Log = logging.Get()
+	return checker, nil
 }
 
 // handleUpdateState answers what the Settings notice shows.

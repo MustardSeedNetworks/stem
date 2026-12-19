@@ -35,7 +35,7 @@ func detectHashAlgorithm(hash string) string {
 // matched, so a caller without the code never reaches either. A breach lookup
 // that could not answer never rejects; it is logged.
 func (s *Server) preparePassword(r *http.Request, username, plaintext string) (string, error) {
-	res, err := auth.CheckNewPassword(r.Context(), plaintext, username)
+	res, err := auth.CheckNewPassword(r.Context(), plaintext, username, s.authManager.Claimed)
 	if res.BreachErr != nil {
 		logging.Warn("HIBP lookup failed; the password was not checked against the breach corpus",
 			"error", res.BreachErr, "event", "auth.hibp.soft_failure")

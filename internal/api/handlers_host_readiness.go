@@ -21,7 +21,7 @@ func (s *Server) handleHostReadiness(w http.ResponseWriter, r *http.Request) {
 		writeMethodNotAllowed(w, r)
 		return
 	}
-	approved, err := s.interfaces.Approved()
+	approved, err := s.interfaces.Load()
 	if err != nil {
 		writeError(w, r, s.approvalsUnreadable(err))
 		return

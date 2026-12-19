@@ -17,10 +17,12 @@ import (
 	"strings"
 	"time"
 
+	"github.com/MustardSeedNetworks/roots/pkg/credstore"
 	"github.com/MustardSeedNetworks/roots/pkg/release"
 
 	"github.com/MustardSeedNetworks/roots/pkg/update"
 
+	"github.com/MustardSeedNetworks/stem/internal/auth"
 	"github.com/MustardSeedNetworks/stem/internal/daemonclient"
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
 	"github.com/MustardSeedNetworks/stem/internal/updatepolicy"
@@ -125,10 +127,17 @@ func runUpdateCommand(out io.Writer, opts updateOptions, set map[string]bool, re
 	case settingsFlags:
 		return changeUpdateSettings(out, log, dataDir, opts, set)
 	case opts.scheduled:
-		return scheduledUpdate(ctx, log, dataDir, version.GetVersion(), func(source string) error {
-			_, err := installUpdate(ctx, log, dataDir, version.GetVersion(), source)
-			return err
-		})
+		return scheduledUpdate(
+			ctx,
+			log,
+			dataDir,
+			version.GetVersion(),
+			setupComplete(dataDir),
+			func(source string) error {
+				_, err := installUpdate(ctx, log, dataDir, version.GetVersion(), source)
+				return err
+			},
+		)
 	}
 	source := opts.source
 	if source == "" {
@@ -236,7 +245,8 @@ func describeUpdateSettings(settings update.Settings) string {
 // request made while a run is active is left in place: the daemon raises it
 // again when the last run ends, so it installs then.
 func scheduledUpdate(
-	ctx context.Context, log *slog.Logger, dataDir, running string, install func(source string) error,
+	ctx context.Context, log *slog.Logger, dataDir, running string,
+	setupComplete func() (bool, error), install func(source string) error,
 ) error {
 	settings, err := update.LoadSettings(dataDir)
 	if err != nil {
@@ -249,7 +259,7 @@ func scheduledUpdate(
 	if due := settings.Automatic || (pending && settings.CallsOut()); !due {
 		// Nothing is due. Due drops a request left after checking was
 		// turned off, so it cannot install later.
-		_, _, dropped, dueErr := update.Due(dataDir)
+		_, _, dropped, dueErr := update.Due(dataDir, setupComplete)
 		if dropped {
 			log.InfoContext(ctx, "an install request was dropped: checking for updates is off",
 				"event", "update.skipped", "reason", "off")
@@ -265,7 +275,7 @@ func scheduledUpdate(
 			"event", "update.skipped", "reason", "run_active")
 		return update.SaveStatus(dataDir, update.StatusFor(time.Now(), running, "", update.ErrRunActive))
 	}
-	trigger, settings, _, err := update.Due(dataDir)
+	trigger, settings, _, err := update.Due(dataDir, setupComplete)
 	if err != nil || trigger == update.TriggerNone {
 		return err
 	}
@@ -309,6 +319,24 @@ func installUpdate(ctx context.Context, log *slog.Logger, dataDir, running, sour
 	return installed, err
 }
 
+// setupComplete is the update gate's setup predicate for the verb, which runs
+// as root beside the daemon: it reads the credential store under dataDir on
+// every call, so it sees a claim the daemon made after the verb started, and
+// never creates the store.
+func setupComplete(dataDir string) func() (bool, error) {
+	return func() (bool, error) {
+		paths, err := auth.PathsFor(dataDir)
+		if err != nil {
+			return false, err
+		}
+		trust, err := auth.Trust()
+		if err != nil {
+			return false, err
+		}
+		return credstore.ClaimedAt(paths.Store, credstore.Options{Trust: trust})
+	}
+}
+
 // runUpdater runs the updater, which takes the install request once it
 // holds the run lock. A failure before that point takes the request too, so
 // a request still causes at most one attempt.
@@ -334,7 +362,11 @@ func newUpdater(ctx context.Context, log *slog.Logger, dataDir, running, source 
 	if err != nil {
 		return nil, err
 	}
-	src, err := release.ParseSource(source, product.Repository, http.DefaultClient)
+	gate, err := update.CalloutGate(dataDir, setupComplete(dataDir))
+	if err != nil {
+		return nil, err
+	}
+	src, err := release.ParseSource(source, product.Repository, &http.Client{Transport: gate.Transport(nil)})
 	if err != nil {
 		return nil, err
 	}

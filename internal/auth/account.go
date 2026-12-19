@@ -9,7 +9,6 @@ package auth
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"path/filepath"
 
@@ -17,10 +16,6 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/password"
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 )
-
-// ErrAlreadyClaimed is returned by a claim on a daemon that already has an
-// administrator. Recovery, not setup, replaces a forgotten password.
-var ErrAlreadyClaimed = errors.New("the administrator account is already set up")
 
 // Paths is the layout under the data directory. Each directory belongs to one
 // roots package alone, because securedir judges everything inside a
@@ -77,27 +72,15 @@ func Claim(ctx context.Context, store *credstore.Store, username, plaintext stri
 	if err := credstore.ValidateUsername(username); err != nil {
 		return err
 	}
-	if _, err := CheckNewPassword(ctx, plaintext, username); err != nil {
+	if _, err := CheckNewPassword(ctx, plaintext, username, store.Claimed); err != nil {
 		return err
 	}
 	hash, err := password.Hash(plaintext)
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrPasswordHashFailed, err)
 	}
-	if err = store.Update(claimChange(username, hash)); err != nil {
+	if err = store.Claim(username, hash); err != nil {
 		return fmt.Errorf("store the administrator account: %w", err)
 	}
 	return nil
-}
-
-// claimChange is the claim itself: it refuses a claimed account rather than
-// replacing it.
-func claimChange(username, passwordHash string) func(*credstore.Account) error {
-	return func(a *credstore.Account) error {
-		if a.PasswordHash != "" {
-			return ErrAlreadyClaimed
-		}
-		a.Username, a.PasswordHash = username, passwordHash
-		return nil
-	}
 }

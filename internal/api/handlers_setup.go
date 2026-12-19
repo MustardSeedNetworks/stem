@@ -14,7 +14,6 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/credstore"
 	"github.com/MustardSeedNetworks/roots/pkg/setupcode"
 
-	"github.com/MustardSeedNetworks/stem/internal/auth"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 )
 
@@ -105,7 +104,7 @@ func (s *Server) handleSetupComplete(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, setupcode.ErrExpired):
 		s.writeSetupCodeError(w, r, "The setup code has expired; a new one has been written.")
 		return
-	case errors.Is(err, auth.ErrAlreadyClaimed):
+	case errors.Is(err, credstore.ErrClaimed):
 		writeError(w, r, errSetupDone)
 		return
 	case errors.Is(err, credstore.ErrUsername):
