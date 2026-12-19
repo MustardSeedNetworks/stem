@@ -143,7 +143,7 @@ jobs:
       - name: Set up Node.js
         # The Node/npm pin lives in the composite action, same as ci.yml, so
         # the release path cannot drift from what CI tested against.
-        uses: ./.github/actions/setup-node
+        uses: MustardSeedNetworks/.github/.github/actions/setup-node@4f238e92acb99cd36a35254fe299ba7bdae45d28 # v1.19.7
         with:
           # No npm cache on the release path. This job's output is published
           # and attested, so a poisoned cache entry restored from a branch
@@ -222,7 +222,7 @@ jobs:
         # metapackages) — only the packages not already in the image are
         # installed here.
         timeout-minutes: 10
-        uses: MustardSeedNetworks/.github/.github/actions/apt-install@4c1fa78cdf9e3003d5fef9a85e60f20e73b0e06c # v1.19.5
+        uses: MustardSeedNetworks/.github/.github/actions/apt-install@4f238e92acb99cd36a35254fe299ba7bdae45d28 # v1.19.7
         with:
           packages: libbpf-dev libelf-dev libxdp-dev zlib1g-dev
           no-install-recommends: 'true'
@@ -292,8 +292,9 @@ jobs:
           echo "workspace clean"
 
       - name: Assert release toolchain matches go.mod
-        shell: bash
-        run: scripts/assert-release-go.sh
+        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@4f238e92acb99cd36a35254fe299ba7bdae45d28 # v1.19.7
+        with:
+          checks: release-go
 
       - name: Run goreleaser (snapshot/dry-run)
         if: ${{ github.event_name != 'push' || inputs.dry_run }}
@@ -318,8 +319,10 @@ jobs:
         run: goreleaser release --clean
 
       - name: Assert release binaries were built with the go.mod toolchain
-        shell: bash
-        run: scripts/assert-release-go.sh dist
+        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@4f238e92acb99cd36a35254fe299ba7bdae45d28 # v1.19.7
+        with:
+          checks: release-go
+          args: dist
 
       - name: Capture artifact hashes for SLSA provenance
         if: ${{ github.event_name == 'push' && !inputs.dry_run }}

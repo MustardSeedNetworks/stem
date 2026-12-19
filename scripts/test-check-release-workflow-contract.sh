@@ -96,8 +96,8 @@ assert_rejected "snapshot-predicate-drift" \
 
 # The release no longer asserts the Go version it builds with.
 assert_rejected "toolchain-assertion-removed" \
-  "        run: scripts/assert-release-go.sh dist" \
-  "        run: true"
+  "          args: dist" \
+  "          args: ''"
 assert_rejected "toolchain-gate-renamed" \
   "      - name: Assert release toolchain matches go.mod" \
   "      - name: Toolchain"

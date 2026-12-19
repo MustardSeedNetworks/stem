@@ -19,7 +19,7 @@
 # after the arm step ran still rides into the tag: the queue builds the
 # release PR on top of it, and the queued PR's branch is locked, so
 # release-please cannot regenerate it (stem#1197). CI's `Release Notes` job
-# (scripts/check-release-notes.py --pending) closes that window on the
+# (the shared release-notes repo check) closes that window on the
 # merge-queue tree: a release PR that omits a commit it would ship is ejected,
 # and release-please regenerates it on a later tick.
 #
