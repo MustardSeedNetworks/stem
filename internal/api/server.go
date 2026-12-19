@@ -405,7 +405,11 @@ func newLockedServer(
 	s.initPasskeys(listen.Port)
 	s.dataDir = dataDir
 	s.runGuard = update.NewRunGuard(s.dataDir)
-	s.updates = newUpdateChecker(s.dataDir)
+	s.updates, err = newUpdateChecker(s.dataDir, creds.manager.Claimed)
+	if err != nil {
+		s.csrfManager.Stop()
+		return nil, err
+	}
 	s.setupCodes = creds.setupCodes
 	s.recovery = creds.recovery
 	s.hashPassword = password.Hash

@@ -22,15 +22,11 @@ package logging
 
 import (
 	"context"
-	"fmt"
 	"io"
 	"log/slog"
 	"os"
-	"path/filepath"
 	"strings"
 	"time"
-
-	"gopkg.in/natefinch/lumberjack.v2"
 
 	"github.com/MustardSeedNetworks/roots/pkg/httpserver/route"
 	"github.com/MustardSeedNetworks/roots/pkg/logsetup"
@@ -55,8 +51,6 @@ const (
 	defaultMaxSizeMB  = 100 // Default max MB per log file before rotation.
 	defaultMaxBackups = 5   // Default number of old files to keep.
 	defaultMaxAgeDays = 30  // Default days to keep old files.
-
-	logDirMode os.FileMode = 0o700
 )
 
 // Log level + format string constants. Match slog's standard naming and
@@ -194,25 +188,17 @@ func Init(cfg *Config) error {
 	var writers []io.Writer
 	writers = append(writers, os.Stdout)
 
-	// Add file writer with rotation if configured
-	// Log rotation policy:
-	// - Rotates when file reaches MaxSize MB
-	// - Keeps up to MaxBackups old log files
-	// - Deletes files older than MaxAge days
-	// - Compresses rotated files if Compress is true
+	// The log holds addresses and request detail: logsetup creates the file
+	// owner-only, and its directory when missing.
 	if cfg.File != "" {
-		// lumberjack creates a missing directory world-readable; the log holds
-		// addresses and request detail, so the directory is made first, private.
-		if err := os.MkdirAll(filepath.Dir(cfg.File), logDirMode); err != nil {
-			return fmt.Errorf("create log directory: %w", err)
-		}
-		fileWriter := &lumberjack.Logger{
-			Filename:   cfg.File,
-			MaxSize:    cfg.MaxSize,    // MB per log file before rotation.
-			MaxBackups: cfg.MaxBackups, // Number of old files to keep.
-			MaxAge:     cfg.MaxAge,     // Days to keep old files.
-			Compress:   cfg.Compress,   // Compress rotated files.
-			LocalTime:  false,          // Use UTC for log rotation timestamps.
+		fileWriter, err := logsetup.RotatingFile(cfg.File, logsetup.Rotation{
+			MaxSizeMB:  cfg.MaxSize,
+			MaxBackups: cfg.MaxBackups,
+			MaxAgeDays: cfg.MaxAge,
+			Compress:   cfg.Compress,
+		})
+		if err != nil {
+			return err
 		}
 		writers = append(writers, fileWriter)
 	}

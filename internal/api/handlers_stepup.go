@@ -80,8 +80,8 @@ func (s *Server) handleStepUp(w http.ResponseWriter, r *http.Request) {
 	token, expires, err := s.authManager.StepUp(r.Context(), client, claims, req.Password)
 	switch {
 	case err == nil:
-		logging.Info("Password re-entered to confirm an action that changes the host",
-			"event", "auth.step_up", "user", claims.Username, "client_ip", client)
+		authlog.Succeeded(r.Context(), logging.FromContext(r.Context()), r, authlog.EventStepUp,
+			client, claims.Username)
 		apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, StepUpResponse{Token: token, ExpiresAt: expires})
 	case errors.Is(err, stepup.ErrBrowserOnly):
 		logging.AuditAuthForbidden(r.Context(), r, authlog.ReasonScope, claims.Username)

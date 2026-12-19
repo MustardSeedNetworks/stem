@@ -30,14 +30,22 @@ func HIBPEnabled() bool {
 // passwordpolicy) to a password about to be stored for username. Stem's part
 // is the context: the words an attacker would try first, and the breach
 // lookup, which is passed only when the operator opted in with
-// STEM_ENABLE_HIBP=1, so by default the check makes no network request.
-func CheckNewPassword(ctx context.Context, candidate, username string) (passwordpolicy.Result, error) {
+// STEM_ENABLE_HIBP=1, so by default the check makes no network request. Even
+// then the lookup waits for setupComplete: the first administrator password
+// gets the local checks only, since nothing calls out before setup.
+func CheckNewPassword(
+	ctx context.Context, candidate, username string, setupComplete func() (bool, error),
+) (passwordpolicy.Result, error) {
 	policy := passwordpolicy.Context{
 		UserInputs: []string{username, "stem", "thestem"},
 		Breach:     nil,
 	}
 	if HIBPEnabled() {
-		policy.Breach = passwordpolicy.NewHIBP(hibpUserAgent)
+		hibp, err := passwordpolicy.NewHIBP(hibpUserAgent, setupComplete)
+		if err != nil {
+			return passwordpolicy.Result{}, fmt.Errorf("password policy: %w", err)
+		}
+		policy.Breach = hibp
 	}
 	res, err := passwordpolicy.Check(ctx, candidate, policy)
 	if err != nil {

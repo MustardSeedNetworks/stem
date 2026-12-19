@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/MustardSeedNetworks/roots/pkg/callout"
 	"github.com/MustardSeedNetworks/roots/pkg/lockout"
 	"github.com/MustardSeedNetworks/roots/pkg/password"
 	"github.com/MustardSeedNetworks/roots/pkg/passwordpolicy"
@@ -139,13 +140,31 @@ func TestFirstRun_UnclaimedDaemonRejectsAllPasswords(t *testing.T) {
 func TestCheckNewPassword_OfflineByDefault(t *testing.T) {
 	for _, value := range []string{"", "0", "true", "yes", " 1"} {
 		t.Setenv("STEM_ENABLE_HIBP", value)
-		res, err := auth.CheckNewPassword(t.Context(), "violet-harbour-lantern-73", "admin")
+		res, err := auth.CheckNewPassword(t.Context(), "violet-harbour-lantern-73", "admin", claimed)
 		if err != nil {
 			t.Fatalf("STEM_ENABLE_HIBP=%q: %v", value, err)
 		}
 		if res.BreachChecked || res.BreachErr != nil {
 			t.Errorf("STEM_ENABLE_HIBP=%q: a breach lookup ran", value)
 		}
+	}
+}
+
+func claimed() (bool, error) { return true, nil }
+
+// TestCheckNewPassword_NoLookupBeforeSetup: with the operator's opt-in, the
+// first administrator password still gets the local checks only. The lookup
+// reports setup pending and makes no connection.
+func TestCheckNewPassword_NoLookupBeforeSetup(t *testing.T) {
+	t.Setenv("STEM_ENABLE_HIBP", "1")
+	res, err := auth.CheckNewPassword(t.Context(), "violet-harbour-lantern-73", "admin",
+		func() (bool, error) { return false, nil })
+	if err != nil {
+		t.Fatalf("CheckNewPassword before setup: %v", err)
+	}
+	if res.BreachChecked || !errors.Is(res.BreachErr, callout.ErrSetupPending) {
+		t.Fatalf("breach lookup before setup: checked=%v err=%v; want not checked, setup pending",
+			res.BreachChecked, res.BreachErr)
 	}
 }
 
@@ -164,7 +183,7 @@ func TestCheckNewPassword_Policy(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			_, err := auth.CheckNewPassword(t.Context(), tt.password, "admin")
+			_, err := auth.CheckNewPassword(t.Context(), tt.password, "admin", claimed)
 			if !errors.Is(err, tt.wantErr) {
 				t.Errorf("CheckNewPassword(%q) = %v, want %v", tt.password, err, tt.wantErr)
 			}

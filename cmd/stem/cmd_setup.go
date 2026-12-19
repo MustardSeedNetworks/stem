@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 
+	"github.com/MustardSeedNetworks/roots/pkg/credstore"
 	"github.com/MustardSeedNetworks/roots/pkg/instance"
 	"github.com/MustardSeedNetworks/roots/pkg/setupcode"
 
@@ -130,8 +131,9 @@ func claimDataDir(ctx context.Context, dataDir, username, plaintext string) erro
 		return err
 	}
 	if err = auth.Claim(ctx, store, username, plaintext); err != nil {
-		if errors.Is(err, auth.ErrAlreadyClaimed) {
-			return fmt.Errorf("%w; reset a forgotten password with recovery from the sign-in page", err)
+		if errors.Is(err, credstore.ErrClaimed) {
+			return fmt.Errorf("the administrator account is already set up; "+
+				"reset a forgotten password with recovery from the sign-in page: %w", err)
 		}
 		return err
 	}

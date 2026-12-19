@@ -9,9 +9,6 @@
 package ifapproval
 
 import (
-	"context"
-	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -34,29 +31,22 @@ const SocketPath = "/run/stem-interface-approve.sock"
 // SocketUnit is the systemd socket that starts the root helper.
 const SocketUnit = "stem-interface-approve.socket"
 
-// ErrNeedsOperator means this daemon cannot record an approval: it does not
-// own the approvals file and no root helper answered. Command is what the
-// operator runs instead.
-var ErrNeedsOperator = errors.New("this daemon cannot record interface approvals")
-
-// RefusedError is the root helper's refusal of one approval.
-type RefusedError struct {
-	Reply ifpolicy.Reply
-}
-
-func (e *RefusedError) Error() string {
-	return fmt.Sprintf("interface approval helper refused (%s): %s", e.Reply.Verdict, e.Reply.Message)
-}
-
-// sender records one request through the root helper.
-type sender func(context.Context, ifpolicy.Request[string]) (ifpolicy.Reply, error)
-
-// Store is where a daemon reads approvals and records new ones.
+// Store is where a daemon reads approvals and records new ones: Approve
+// records directly when this process may write the file, otherwise through
+// the root helper; ifpolicy.ErrNeedsOperator means neither is possible and
+// the caller shows Command(name).
 type Store struct {
-	file ifpolicy.File[string]
-	// helper records for a daemon that cannot write file: the root helper
-	// on the Linux package; nil elsewhere.
-	helper sender
+	ifpolicy.Store[string]
+}
+
+// Product is Stem's approvals file and root helper.
+func Product() ifpolicy.Product[string] {
+	return ifpolicy.Product[string]{
+		Codec:          ifpolicy.Names{},
+		Path:           DefaultPath(),
+		SocketPath:     SocketPath,
+		ServiceAccount: ServiceAccount,
+	}
 }
 
 // DefaultPath is the installed approvals file: beside the service's
@@ -79,73 +69,21 @@ func DefaultPath() string {
 
 // Installed is the installed daemon's store: the root-owned file at
 // DefaultPath and, on Linux, the root helper's socket.
-func Installed() Store {
-	return Store{
-		file:   newFile(DefaultPath(), ifpolicy.OperatorTrust()),
-		helper: platformHelper(),
-	}
-}
+func Installed() Store { return Store{Product().Installed()} }
 
 // Own is a file this process owns, for a daemon run by hand (`stem web
 // --interface-policy-file`), the browser suites and tests. Whoever writes the
 // daemon's command line already decides what it may do.
-func Own(path string) Store {
-	return Store{file: newFile(path, ifpolicy.ProcessTrust())}
-}
+func Own(path string) Store { return Store{Product().Own(path)} }
 
-func newFile(path string, trust ifpolicy.Trust) ifpolicy.File[string] {
-	return ifpolicy.File[string]{Path: path, Trust: trust, Codec: ifpolicy.Names{}}
-}
-
-// Path is the approvals file.
-func (s Store) Path() string { return s.file.Path }
-
-// Approved reads the approved interface names. A file that does not exist
+// IsApproved reports whether name is approved now. A file that does not exist
 // approves nothing.
-func (s Store) Approved() ([]string, error) {
-	return s.file.Load()
-}
-
-// IsApproved reports whether name is approved now.
 func (s Store) IsApproved(name string) (bool, error) {
-	names, err := s.Approved()
+	names, err := s.Load()
 	if err != nil {
 		return false, err
 	}
 	return slices.Contains(names, name), nil
-}
-
-// Approve records name: directly when this process may write the file,
-// otherwise through the root helper. ErrNeedsOperator means neither is
-// possible; the caller shows Command(name).
-func (s Store) Approve(ctx context.Context, name string) (ifpolicy.Outcome, error) {
-	if s.Writable() {
-		return s.file.Add(name)
-	}
-	if s.helper == nil {
-		return "", ErrNeedsOperator
-	}
-	reply, err := s.helper(ctx, ifpolicy.Request[string]{Verb: ifpolicy.VerbAdd, Entry: name})
-	if errors.Is(err, ifpolicy.ErrUnavailable) {
-		return "", fmt.Errorf("%w: %w", ErrNeedsOperator, err)
-	}
-	if err != nil {
-		return "", err
-	}
-	if !reply.Done() {
-		return "", &RefusedError{Reply: reply}
-	}
-	return ifpolicy.Outcome(reply.Verdict), nil
-}
-
-// Writable reports whether this process may edit the file itself: root (or
-// the Windows administrator) for the installed file.
-func (s Store) Writable() bool { return ifpolicy.CanWrite(s.file.Trust) }
-
-// Remove withdraws an approval; it wraps ifpolicy.ErrAbsent when name was
-// not approved. Only a process that may write the file removes.
-func (s Store) Remove(name string) (ifpolicy.Outcome, error) {
-	return s.file.Remove(name)
 }
 
 // Command is the terminal command that approves name on this host.

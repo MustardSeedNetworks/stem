@@ -44,7 +44,7 @@ func (s *Server) handleInterfaces(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, mapStartError(err))
 		return
 	}
-	approved, err := s.interfaces.Approved()
+	approved, err := s.interfaces.Load()
 	if err != nil {
 		writeError(w, r, s.approvalsUnreadable(err))
 		return
@@ -133,7 +133,7 @@ func (s *Server) approvalsUnreadable(err error) *apierr.Error {
 // approvalFailure turns a failed approval into the next step: the exact
 // command when this daemon cannot record approvals itself.
 func (s *Server) approvalFailure(name string, err error) error {
-	if errors.Is(err, ifapproval.ErrNeedsOperator) {
+	if errors.Is(err, ifpolicy.ErrNeedsOperator) {
 		hint := fmt.Sprintf("Run `%s` on this host, then choose the interface again.", ifapproval.Command(name))
 		if helper := ifapproval.HelperHint(); helper != "" {
 			hint = fmt.Sprintf("Run `%s` on this host, or turn the approval helper on with `%s`, "+
@@ -142,7 +142,7 @@ func (s *Server) approvalFailure(name string, err error) error {
 		return apierr.Wrap(err, apierr.PermissionDenied,
 			"This Stem service cannot record interface approvals itself.", hint)
 	}
-	if refused, ok := errors.AsType[*ifapproval.RefusedError](err); ok {
+	if refused, ok := errors.AsType[*ifpolicy.RefusedError](err); ok {
 		if refused.Reply.Verdict == ifpolicy.VerdictNotFound {
 			return interfaceMissing(name).WithCause(err)
 		}

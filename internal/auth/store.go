@@ -46,16 +46,35 @@ func NewManagerFromStore(store *credstore.Store, unclaimedUsername string) (*Man
 	return m, nil
 }
 
+// Claimed reports whether first-run setup is complete: the store holds the
+// administrator. A Manager without a store is never claimed.
+func (m *Manager) Claimed() (bool, error) {
+	if m.store == nil {
+		return false, ErrNoCredentialStore
+	}
+	claimed, err := m.store.Claimed()
+	if err != nil {
+		return false, fmt.Errorf("read the credential store: %w", err)
+	}
+	return claimed, nil
+}
+
 // commit applies change to the stored account and then refreshes the working
 // copy from the committed result. commitMu keeps two changes from refreshing
 // the copy out of order.
 func (m *Manager) commit(change func(*credstore.Account) error) error {
+	return m.commitWith(func(s *credstore.Store) error { return s.Update(change) })
+}
+
+// commitWith is commit for one of the store's own writes (Claim,
+// ResetPassword).
+func (m *Manager) commitWith(write func(*credstore.Store) error) error {
 	if m.store == nil {
 		return ErrNoCredentialStore
 	}
 	m.commitMu.Lock()
 	defer m.commitMu.Unlock()
-	if err := m.store.Update(change); err != nil {
+	if err := write(m.store); err != nil {
 		return fmt.Errorf("store the administrator account: %w", err)
 	}
 	acct, err := m.store.Account()
@@ -94,14 +113,16 @@ func (m *Manager) apply(acct credstore.Account) {
 // and a TOTP enrolment staged before the recovery is discarded, so whoever
 // began it cannot finish it afterwards. The failed-login count is cleared.
 func (m *Manager) ReplaceCredential(passwordHash string, recovery bool) error {
-	username := m.GetUsername()
-	err := m.commit(func(a *credstore.Account) error {
-		a.Username, a.PasswordHash = username, passwordHash
-		if recovery {
-			a.TOTPSecret, a.Passkeys = "", nil
-		}
-		return nil
-	})
+	var err error
+	if recovery {
+		err = m.commitWith(func(s *credstore.Store) error { return s.ResetPassword(passwordHash) })
+	} else {
+		username := m.GetUsername()
+		err = m.commit(func(a *credstore.Account) error {
+			a.Username, a.PasswordHash = username, passwordHash
+			return nil
+		})
+	}
 	if err != nil {
 		return err
 	}
@@ -115,10 +136,10 @@ func (m *Manager) ReplaceCredential(passwordHash string, recovery bool) error {
 }
 
 // Claim stores the administrator account on an unclaimed daemon: the write
-// behind first-run setup. A claimed daemon is refused with ErrAlreadyClaimed,
+// behind first-run setup. A claimed daemon is refused with credstore.ErrClaimed,
 // so of two racing setups only one wins. The failed-login count is cleared.
 func (m *Manager) Claim(username, passwordHash string) error {
-	if err := m.commit(claimChange(username, passwordHash)); err != nil {
+	if err := m.commitWith(func(s *credstore.Store) error { return s.Claim(username, passwordHash) }); err != nil {
 		return err
 	}
 	m.guard.Reset()

@@ -18,6 +18,8 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/csrf"
 	"github.com/MustardSeedNetworks/roots/pkg/release"
 	"github.com/MustardSeedNetworks/roots/pkg/update"
+
+	"github.com/MustardSeedNetworks/stem/internal/updatepolicy"
 )
 
 // fakeReleases is a release source that counts every request, so a test can
@@ -43,7 +45,11 @@ func updateServer(t *testing.T) (*Server, string, *fakeReleases) {
 	t.Helper()
 	s, bearer := stepUpServer(t)
 	src := &fakeReleases{latest: "v9.0.0"}
-	s.updates.Running = "0.45.1"
+	checker, err := update.NewChecker(updatepolicy.Product(), s.dataDir, "0.45.1", s.authManager.Claimed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.updates = checker
 	s.updates.NewSource = func(string, string, *http.Client) (release.Source, error) { return src, nil }
 	return s, bearer, src
 }
@@ -239,4 +245,23 @@ func readRequest(t *testing.T, dataDir string) (update.Request, bool) {
 		t.Fatal(err)
 	}
 	return req, true
+}
+
+// TestUpdateCheckerWaitsForSetup: an unclaimed daemon asks no release source,
+// even with checking on (FR-F1: nothing calls out before setup completes).
+func TestUpdateCheckerWaitsForSetup(t *testing.T) {
+	dir := t.TempDir()
+	if err := update.SaveSettings(dir, update.Settings{Check: true}); err != nil {
+		t.Fatal(err)
+	}
+	checker, err := newUpdateChecker(dir, func() (bool, error) { return false, nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := &fakeReleases{latest: "v9.0.0"}
+	checker.NewSource = func(string, string, *http.Client) (release.Source, error) { return src, nil }
+	_, _ = checker.Check(t.Context())
+	if n := src.requests.Load(); n != 0 {
+		t.Fatalf("unclaimed daemon made %d release requests", n)
+	}
 }
