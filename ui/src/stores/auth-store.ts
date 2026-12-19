@@ -253,8 +253,14 @@ function unreadableReply(what: string): ApiError {
   };
 }
 
+// Bumped by every teardown. A poll in flight across a restart can be answered
+// 401 only after the restart screen signed the operator out; a 401 for an
+// ended session must not end a later one or replace why the old one ended.
+let sessionEpoch = 0;
+
 /** Local teardown shared by logout + expireSession. */
 function tearDownSession(set: (partial: Partial<AuthState>) => void, message: string | null): void {
+  sessionEpoch += 1;
   writeAuthFlag(false);
   // The daemon mints a fresh token per session; keeping the old one would send
   // a stale header on the next sign-in's first mutating request.
@@ -534,9 +540,13 @@ export async function authFetch(input: RequestInfo, init: RequestInit = {}): Pro
   };
 
   const sentAt = refreshGeneration;
+  const sentIn = sessionEpoch;
   const response = await send();
 
   if (response.status === 401) {
+    if (sessionEpoch !== sentIn) {
+      throw sessionFailure('Unauthorized');
+    }
     const refreshed = refreshGeneration !== sentAt || (await refreshAccessToken());
     // Each refresh token works once. When another tab refreshed first, this
     // tab's refresh is refused although the shared cookies now hold a live
@@ -557,7 +567,9 @@ export async function authFetch(input: RequestInfo, init: RequestInit = {}): Pro
     if (retry && retry.status !== 401) {
       return retry;
     }
-    expireSession();
+    if (sessionEpoch === sentIn) {
+      expireSession();
+    }
     throw sessionFailure('Unauthorized');
   }
 
