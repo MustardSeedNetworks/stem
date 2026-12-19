@@ -11,6 +11,7 @@
  * AppShell level alongside the existing test/state plumbing.
  */
 
+import { accessibleNameIncluding } from '@mustardseednetworks/ui-shared/accessibleName';
 import { RailFooter, type RailStatus } from '@mustardseednetworks/ui-shared/RailFooter';
 import type { RailProductSlotProps } from '@mustardseednetworks/ui-shared/RailProductSlot';
 import { Tooltip } from '@mustardseednetworks/ui-shared/Tooltip';
@@ -20,7 +21,6 @@ import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router';
 import msnLogo from '../assets/msn-logo.svg';
 import { iconSizes } from '../constants/sizes';
-import { accessibleNameIncluding } from '../lib/accessibleName';
 import { prefetchRoute } from '../utils/prefetch';
 import { safeGetItem, safeSetItem } from '../utils/storage';
 import { SidebarHeader } from './SidebarChrome';

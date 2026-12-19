@@ -5,7 +5,8 @@
  * An entry that runs but leaves the dialog open, or closes without running,
  * looks fine in a screenshot, so these click each kind and check both halves.
  */
-import { cleanup, render, screen } from '@testing-library/react';
+import { expectNoAxeViolations } from '@mustardseednetworks/ui-shared/test/a11y';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Gauge } from 'lucide-react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
@@ -42,7 +43,9 @@ describe('CommandPalette', () => {
 
     await userEvent.click(screen.getByRole('option', { name: /RFC 2544/ }));
 
-    expect(screen.getByTestId('location')).toHaveTextContent('/benchmark');
+    // The palette navigates a microtask after the select, so a navigation that
+    // rejects can be reported rather than thrown.
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/benchmark'));
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
@@ -89,5 +92,22 @@ describe('CommandPalette', () => {
 
     expect(onOpenChange).toHaveBeenCalledWith(false);
     expect(perform).not.toHaveBeenCalled();
+  });
+
+  it('leaves Cmd+K to App, which mounts the palette on first use', async () => {
+    const { onOpenChange } = renderPalette();
+
+    await userEvent.keyboard('{Meta>}k{/Meta}');
+
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
+  it('passes axe while open', async () => {
+    renderPalette({ onOpenSettings: vi.fn(), onOpenHelp: vi.fn(), onToggleTheme: vi.fn() });
+
+    // Scoped to the dialog: outside it are only Radix's focus-guard sentinels
+    // (aria-hidden, tabindex 0), whose aria-hidden-focus axe cannot decide
+    // under jsdom because the guards redirect focus at run time.
+    await expectNoAxeViolations(screen.getByRole('dialog'));
   });
 });

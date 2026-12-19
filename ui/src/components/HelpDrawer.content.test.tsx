@@ -6,7 +6,7 @@ import i18n from '../i18n';
 import { usePages } from '../pageRegistry';
 import { HelpDrawer } from './HelpDrawer';
 
-vi.mock('../hooks/useBuildVersion', () => ({
+vi.mock('@mustardseednetworks/ui-shared/useBuildVersion', () => ({
   useBuildVersion: () => ({
     version: 'v0.24.120',
     commit: 'test',

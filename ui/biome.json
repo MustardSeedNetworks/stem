@@ -24,7 +24,7 @@
       "!**/*.d.ts",
       "!**/*.min.js",
       "!**/*.generated.*",
-      "!**/src/types/generated/**"
+      "!**/src/types/generated"
     ],
     "maxSize": 1048576
   },

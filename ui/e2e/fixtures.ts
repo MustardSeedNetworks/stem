@@ -1,9 +1,8 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
+import { AUTH_STORAGE_STATE } from '@mustardseednetworks/ui-shared/e2e/auth';
 import { type BrowserContext, test as base } from '@playwright/test';
-
-import { AUTH_STORAGE_STATE } from './helpers/auth';
-import { signInAndPersist } from './helpers/sign-in';
+import { signIn } from './helpers/sign-in';
 
 /**
  * Each worker signs in once and carries its own session from test to test.
@@ -53,7 +52,8 @@ export const test = base.extend<object, { workerSession: string }>({
       const { baseURL, ignoreHTTPSErrors } = workerInfo.project.use;
       const context = await browser.newContext({ baseURL, ignoreHTTPSErrors });
       try {
-        await signInAndPersist(context, path);
+        await signIn(context);
+        await context.storageState({ path });
       } finally {
         await context.close();
       }
@@ -88,7 +88,8 @@ export const test = base.extend<object, { workerSession: string }>({
     }
     const fresh = await browser.newContext({ baseURL, ignoreHTTPSErrors });
     try {
-      await signInAndPersist(fresh, workerSession);
+      await signIn(fresh);
+      await fresh.storageState({ path: workerSession });
     } finally {
       await fresh.close();
     }

@@ -11,7 +11,9 @@
  */
 
 import { documentTitle } from '@mustardseednetworks/ui-shared/documentTitle';
+import { PageLoader } from '@mustardseednetworks/ui-shared/PageLoader';
 import type { RailStatus } from '@mustardseednetworks/ui-shared/RailFooter';
+import { useConnectionStatus } from '@mustardseednetworks/ui-shared/useConnectionStatus';
 import {
   lazy,
   type ReactElement,
@@ -27,7 +29,6 @@ import { useRoleSwitch } from './components/RoleSwitch';
 import { TestResults } from './components/TestResults';
 import { TestRunControls } from './components/TestRunControls';
 import { useRole } from './contexts/RoleContext';
-import { useConnectionStatus } from './hooks/useConnectionStatus';
 import { useNavGroups } from './navGroups';
 import { landingPath, type PageConfig, usePages } from './pageRegistry';
 import { useRecordTestResult } from './stores/history-store';
@@ -36,7 +37,6 @@ import type { Stats, TestResult } from './types/api';
 import { DaemonUnreachableBanner } from './ui/DaemonUnreachableBanner';
 import { NotFoundPanel } from './ui/NotFoundPanel';
 import { PageActionsSlotContext } from './ui/PageActions';
-import { PageLoader } from './ui/PageLoader';
 import { RoutedPageHeader } from './ui/RoutedPageHeader';
 import { SidebarLayout } from './ui/Sidebar';
 import { routeForPathname, useOpenHelp } from './useOpenHelp';
@@ -76,8 +76,9 @@ export function AppShell({
   useRecordTestResult(testResult, testStatus);
   const navGroups = useNavGroups();
   const roleSwitch = useRoleSwitch();
+  const { t } = useTranslation('common');
   const { role } = useRole();
-  const connection = useConnectionStatus();
+  const { status: connection } = useConnectionStatus();
   const pages = usePages();
   const location = useLocation();
   const routePath = pages.find((page) => matchPath(page.path, location.pathname))?.path;
@@ -140,7 +141,7 @@ export function AppShell({
       >
         {roleSwitch.overlay}
         <DaemonUnreachableBanner status={connection} />
-        <Suspense fallback={<PageLoader />}>
+        <Suspense fallback={<PageLoader label={t('status.loading')} />}>
           <Routes>
             <Route path="/" element={<Navigate to={landingPath(role)} replace={true} />} />
             {pages.map((page) => (

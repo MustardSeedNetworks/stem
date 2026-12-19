@@ -7,10 +7,10 @@
  */
 
 import { Card } from '@mustardseednetworks/ui-shared/Card';
+import { useBuildVersion } from '@mustardseednetworks/ui-shared/useBuildVersion';
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAppContext } from '../../contexts/AppContext';
-import { useBuildVersion } from '../../hooks/useBuildVersion';
 import { formatUptime } from '../../lib/formatUptime';
 import { TrustCertificate } from '../TrustCertificate';
 import { InterfacesSection } from './InterfacesSection';

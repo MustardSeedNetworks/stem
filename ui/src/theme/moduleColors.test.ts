@@ -15,8 +15,9 @@
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { contrast, linear, rgb, SURFACES } from '@mustardseednetworks/ui-shared/test/palette';
 import { describe, expect, it } from 'vitest';
-import { contrast, linear, palette, rgb, SURFACES, src } from '../test/palette';
+import { palette, src } from '../test/palette';
 
 const MODULES = ['reflector', 'benchmark', 'servicetest', 'trafficgen', 'measure', 'certify'];
 

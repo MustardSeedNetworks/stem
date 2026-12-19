@@ -10,7 +10,8 @@
  */
 
 import { Button } from '@mustardseednetworks/ui-shared/Button';
-import { lazy, type ReactElement, Suspense, useCallback, useEffect, useState } from 'react';
+import { useBuildVersion } from '@mustardseednetworks/ui-shared/useBuildVersion';
+import { lazy, type ReactElement, Suspense, useCallback, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BrowserRouter } from 'react-router';
 import { AppShell } from './AppShell';
@@ -20,7 +21,6 @@ import { ToastProvider } from './components/ui/Toast';
 import { AppContext, type AppContextValue } from './contexts/AppContext';
 import { LicenseProvider } from './contexts/LicenseContext';
 import { RoleProvider } from './contexts/RoleContext';
-import { useBuildVersion } from './hooks/useBuildVersion';
 import { useTestExecution } from './hooks/useTestExecution';
 import { useTheme } from './hooks/useTheme';
 import { useNavGroups } from './navGroups';
@@ -53,7 +53,6 @@ function AppContent(): ReactElement {
 
   // Command-palette open state + the drawer openers it shares with the shell.
   const paletteOpen = useShellStore((s) => s.paletteOpen);
-  const [paletteLoaded, setPaletteLoaded] = useState(paletteOpen);
   const setPaletteOpen = useShellStore((s) => s.setPaletteOpen);
   const setSettingsOpen = useShellStore((s) => s.setSettingsOpen);
   const openHelp = useOpenHelp();
@@ -73,12 +72,6 @@ function AppContent(): ReactElement {
     document.addEventListener('keydown', openCommandPalette);
     return () => document.removeEventListener('keydown', openCommandPalette);
   }, [isAuthenticated, paletteOpen, setPaletteOpen]);
-
-  useEffect(() => {
-    if (paletteOpen) {
-      setPaletteLoaded(true);
-    }
-  }, [paletteOpen]);
 
   // Test config lives in the test-store; the routed pages read it via
   // AppContext. The shell drawers read the same store directly.
@@ -219,12 +212,14 @@ function AppContent(): ReactElement {
         {/* Setup / recovery / login overlays — self-contained on the auth-store. */}
         <AuthGate />
 
-        {/* Command palette (⌘K / Ctrl+K) — authenticated feature only */}
-        {isAuthenticated && paletteLoaded ? (
+        {/* Command palette (⌘K / Ctrl+K) — authenticated feature only. Mounted
+            only while open: the shortcut above closes it by flipping the store,
+            not through the palette, so unmounting is what clears the query. */}
+        {isAuthenticated && paletteOpen ? (
           <Suspense fallback={null}>
             <CommandPalette
               groups={navGroups}
-              open={paletteOpen}
+              open={true}
               onOpenChange={setPaletteOpen}
               onOpenSettings={() => setSettingsOpen(true)}
               onOpenHelp={openHelp}

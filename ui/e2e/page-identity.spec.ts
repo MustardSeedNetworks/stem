@@ -8,9 +8,10 @@
  * breadcrumb in their own unit tests. What only the built app shows is the shell writing the title on
  * every navigation, so the tab changes when the route does.
  */
+
+import { skipSetupWizard } from '@mustardseednetworks/ui-shared/e2e/auth';
 import { expect } from '@playwright/test';
 import { test } from './fixtures';
-import { skipSetupWizard } from './helpers/auth';
 import { useRole } from './helpers/role';
 
 test('the tab title follows client-side navigation', async ({ page }) => {

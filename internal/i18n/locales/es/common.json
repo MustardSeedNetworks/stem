@@ -198,10 +198,7 @@
   "errorBoundary": {
     "title": "Algo salio mal",
     "defaultMessage": "Ocurrio un error inesperado",
-    "errorDetails": "Detalles del Error",
-    "tryAgain": "Reintentar",
-    "reload": "Recargar Página",
-    "persistMessage": "Si este problema persiste, contacte a soporte."
+    "reload": "Recargar Página"
   },
   "role": {
     "label": "Rol del Stem",
@@ -360,7 +357,8 @@
   },
   "commandPalette": {
     "label": "Paleta de comandos",
-    "actions": "Acciones"
+    "actions": "Acciones",
+    "escape": "esc"
   },
   "connection": {
     "unreachable": "No se puede conectar con el daemon de Stem, reintentando"
@@ -369,6 +367,7 @@
     "kicker": "Error 404",
     "title": "Página no encontrada",
     "body": "{{product}} no tiene ninguna página en esta dirección.",
+    "hint": "Compruebe la dirección o vuelva a la página de inicio.",
     "home": "Volver al inicio de {{product}}"
   },
   "language": {

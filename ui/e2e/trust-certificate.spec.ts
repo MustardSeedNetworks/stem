@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
+import { skipSetupWizard } from '@mustardseednetworks/ui-shared/e2e/auth';
 import { test as base, expect, request as playwrightRequest } from '@playwright/test';
 import { test } from './fixtures';
-import { skipSetupWizard } from './helpers/auth';
 import { rail } from './helpers/rail';
 import { openSettingsTab } from './helpers/settings';
 

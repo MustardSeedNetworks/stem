@@ -1,6 +1,5 @@
+import { AUTH_STORAGE_STATE } from '@mustardseednetworks/ui-shared/e2e/auth';
 import { defineConfig, devices } from '@playwright/test';
-
-import { AUTH_STORAGE_STATE } from './e2e/helpers/auth';
 
 /**
  * The suite needs a running stem daemon, not the Vite dev server, so there is

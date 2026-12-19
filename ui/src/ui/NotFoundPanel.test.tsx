@@ -1,3 +1,4 @@
+import { expectNoAxeViolations } from '@mustardseednetworks/ui-shared/test/a11y';
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
@@ -28,6 +29,11 @@ describe('NotFoundPanel', () => {
     expect(screen.getByRole('heading', { name: 'Page not found' })).toBeInTheDocument();
     expect(screen.getByText('Stem has no page at this address.')).toBeInTheDocument();
     expect(document.title).toBe('Page not found · Stem');
+
+    expect(screen.getByRole('region', { name: 'Stem has no page at this address.' })).toBe(
+      screen.getByTestId('not-found'),
+    );
+    await expectNoAxeViolations(screen.getByTestId('not-found'));
 
     await user.click(screen.getByRole('link', { name: 'Back to Stem home' }));
     expect(screen.getByText('home page')).toBeInTheDocument();

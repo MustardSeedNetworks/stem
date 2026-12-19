@@ -1,25 +1,14 @@
+import { setSystemColorScheme } from '@mustardseednetworks/ui-shared/test/browserStubs';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { initThemeFromStorage } from '../../hooks/useTheme';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { AppearanceSection } from './AppearanceSection';
 
 beforeEach(() => {
-  window.localStorage.clear();
-  vi.stubGlobal(
-    'matchMedia',
-    vi.fn((query: string) => ({
-      matches: false,
-      media: query,
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-    })),
-  );
-  initThemeFromStorage();
+  setSystemColorScheme('light');
 });
 
 afterEach(() => {
   cleanup();
-  vi.unstubAllGlobals();
   document.documentElement.classList.remove('dark');
 });
 
