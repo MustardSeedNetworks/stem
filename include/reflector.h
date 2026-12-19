@@ -21,6 +21,7 @@
 #endif
 
 /* Test master signatures and version information */
+#include "stem_packet_path.h"
 #include "stem_signatures.h"
 #include "version_generated.h"
 
@@ -273,8 +274,7 @@ typedef struct {
     int            cpu_affinity;
     bool           use_huge_pages;
     bool           software_checksum;
-
-    bool use_af_xdp;
+    bool           force_packet; /* skip XDP: two dataplanes on one veth pair in tests */
 
     uint16_t ito_port;
     bool     filter_oui;
@@ -315,6 +315,13 @@ typedef struct {
     bool                stats_mutex_initialized;
     bool                thread_started;
     atomic_bool         running;
+    /* Set by the platform's init: the XDP attach mode and bind reached, or
+     * the XDP step that failed. */
+    stem_xdp_attach_t  xdp_attach;
+    bool               zero_copy;
+    stem_xdp_failure_t xdp_failure;
+    /* The worker's SCHED_FIFO result: 0, its errno, or -1 before it runs. */
+    atomic_int realtime_rc;
 } worker_ctx_t;
 
 /* Reflector context */
@@ -328,9 +335,10 @@ typedef struct {
 #else
     pthread_t *worker_tids;
 #endif
-    reflector_stats_t global_stats;
-    atomic_bool       running;
-    int               num_workers;
+    reflector_stats_t  global_stats;
+    atomic_bool        running;
+    int                num_workers;
+    stem_packet_path_t packet_path;
 } reflector_ctx_t;
 
 /* Platform abstraction interface */
@@ -359,6 +367,8 @@ int  reflector_set_config(reflector_ctx_t *rctx, const reflector_config_t *confi
 int  reflector_update_filter(reflector_ctx_t *rctx, uint16_t port, sig_filter_t signature_filter);
 void reflector_get_config(const reflector_ctx_t *rctx, reflector_config_t *config);
 void reflector_get_stats(const reflector_ctx_t *rctx, reflector_stats_t *stats);
+/* The packet path reached by the last start (ADR-0014 §4). */
+void reflector_get_packet_path(const reflector_ctx_t *rctx, stem_packet_path_t *path);
 void reflector_reset_stats(reflector_ctx_t *rctx);
 
 int      get_interface_index(const char *ifname);

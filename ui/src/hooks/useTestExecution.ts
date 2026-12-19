@@ -100,6 +100,7 @@ function mapStatsPayload(payload: Partial<Stats>): Stats {
     phase: payload.phase ?? '',
     elapsedSeconds: Number(payload.elapsedSeconds ?? 0),
     estimatedRemainingSeconds: payload.estimatedRemainingSeconds ?? null,
+    reflectorPacketPath: payload.reflectorPacketPath,
   };
 }
 

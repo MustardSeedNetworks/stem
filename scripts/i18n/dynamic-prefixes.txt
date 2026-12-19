@@ -189,3 +189,15 @@ help:glossary.entries.
 # analyzer sees t(expr); scripts/check-module-feature-parity.py holds that map
 # to the server's own price list, so an orphan entry is not silent.
 common:license.gated.modules.
+
+# common.reflector.packetPath.{path,attach,reason}.* — PacketPathLine looks
+# up the label for the path, attach mode and fallback reason the daemon
+# sends: t(`reflector.packetPath.reason.${reason}`) and the like. The
+# daemon's closed enums (internal/packetpath) drive the lookup.
+common:reflector.packetPath.path.
+common:reflector.packetPath.attach.
+common:reflector.packetPath.reason.
+
+# common.reflector.hostReadiness.item.* — HostReadinessCard looks up each
+# item's title by the id the daemon sends (internal/hostready ItemID).
+common:reflector.hostReadiness.item.

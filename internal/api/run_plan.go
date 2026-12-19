@@ -12,6 +12,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/supervise"
 
 	"github.com/MustardSeedNetworks/stem/internal/logging"
+	"github.com/MustardSeedNetworks/stem/internal/packetpath"
 	"github.com/MustardSeedNetworks/stem/internal/services"
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 )
@@ -206,9 +207,29 @@ func (s *Server) executePlanStep(
 		if result == nil {
 			return nil, execErr
 		}
-		return stepResponse(step, result.Success, result.Error, result.Data), execErr
+		return withPacketPath(exec, stepResponse(step, result.Success, result.Error, result.Data)), execErr
 	}
-	return s.executeEachFrameSize(runID, exec, plan, iface, step, sizes)
+	response, execErr := s.executeEachFrameSize(runID, exec, plan, iface, step, sizes)
+	return withPacketPath(exec, response), execErr
+}
+
+// packetPathReporter is a test master executor that can say which packet path
+// its runs took (ADR-0014 §4).
+type packetPathReporter interface {
+	PacketPath() (packetpath.PacketPath, bool)
+}
+
+// withPacketPath records in a step's result the packet path its executor ran
+// on, when the executor knows it.
+func withPacketPath(exec testExecutor, response *TestResultResponse) *TestResultResponse {
+	reporter, ok := exec.(packetPathReporter)
+	if response == nil || !ok {
+		return response
+	}
+	if path, known := reporter.PacketPath(); known {
+		response.PacketPath = &path
+	}
+	return response
 }
 
 // frameSizeResult is one frame size's measurement within a step that measures

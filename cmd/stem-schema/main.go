@@ -25,6 +25,7 @@ import (
 	"github.com/invopop/jsonschema"
 
 	"github.com/MustardSeedNetworks/stem/internal/api"
+	"github.com/MustardSeedNetworks/stem/internal/hostready"
 	"github.com/MustardSeedNetworks/stem/internal/netif"
 )
 
@@ -100,6 +101,13 @@ func schemaTargets() []schemaTarget {
 			value:    &api.TestResultResponse{},
 			filename: "test-result.schema.json",
 			title:    "TestResultResponse",
+		},
+		{
+			// The Reflector page's Host readiness card (ADR-0014): the
+			// handler writes hostready's report straight to the wire.
+			value:    &hostready.Report{},
+			filename: "host-readiness.schema.json",
+			title:    "HostReadiness",
 		},
 		{
 			// The /api/v1/interfaces handler writes netif's type straight

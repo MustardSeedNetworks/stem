@@ -14,6 +14,7 @@ import (
 
 	"github.com/MustardSeedNetworks/stem/internal/api"
 	"github.com/MustardSeedNetworks/stem/internal/netif"
+	"github.com/MustardSeedNetworks/stem/internal/packetpath"
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 	"github.com/MustardSeedNetworks/stem/internal/services/orchestrator/dataplane"
 	"github.com/MustardSeedNetworks/stem/internal/services/servicetest"
@@ -47,6 +48,9 @@ type failedServiceDataplane struct {
 
 func (failedServiceDataplane) Configure(*dataplane.Config) error { return nil }
 func (failedServiceDataplane) Close()                            {}
+func (failedServiceDataplane) PacketPath() (packetpath.PacketPath, bool) {
+	return packetpath.PacketPath{}, false
+}
 
 func (d failedServiceDataplane) RunY1564ConfigTest(*dataplane.Y1564Service) (*dataplane.Y1564ConfigResult, error) {
 	result := &dataplane.Y1564ConfigResult{ServiceID: 1, ServicePass: false}

@@ -35,15 +35,19 @@ const (
 
 // Config holds all reflector configuration.
 type Config struct {
-	Interface       string         `yaml:"interface"`
-	Verbose         bool           `yaml:"verbose"`
-	SignatureFilter string         `yaml:"signature_filter"` // all, ito, rfc2544, y1564, msn, custom
-	WebUI           WebUIConfig    `yaml:"web_ui"`
-	TUI             TUIConfig      `yaml:"tui"`
-	Filtering       FilterConfig   `yaml:"filtering"`
-	Reflection      ReflectConfig  `yaml:"reflection"`
-	Platform        PlatformConfig `yaml:"platform"`
-	Stats           StatsConfig    `yaml:"stats"`
+	Interface       string        `yaml:"interface"`
+	Verbose         bool          `yaml:"verbose"`
+	SignatureFilter string        `yaml:"signature_filter"` // all, ito, rfc2544, y1564, msn, custom
+	WebUI           WebUIConfig   `yaml:"web_ui"`
+	TUI             TUIConfig     `yaml:"tui"`
+	Filtering       FilterConfig  `yaml:"filtering"`
+	Reflection      ReflectConfig `yaml:"reflection"`
+	Stats           StatsConfig   `yaml:"stats"`
+
+	// ForceAFPacket skips XDP. The packet path is not configurable
+	// (ADR-0014); this lets a test run a reflector and a test master on the
+	// two ends of one veth pair.
+	ForceAFPacket bool `yaml:"-"`
 }
 
 // WebUIConfig holds web UI settings.
@@ -68,11 +72,6 @@ type FilterConfig struct {
 // ReflectConfig holds reflection mode settings.
 type ReflectConfig struct {
 	Mode string `yaml:"mode"` // mac, mac-ip, or all
-}
-
-// PlatformConfig holds platform-specific settings.
-type PlatformConfig struct {
-	UseAFXDP bool `yaml:"use_af_xdp"` // Use AF_XDP (default on Linux)
 }
 
 // StatsConfig holds statistics settings.
@@ -102,7 +101,6 @@ func LoadFile(path string) (*Config, error) {
 		TUI:             TUIConfig{Enabled: false},
 		Filtering:       FilterConfig{Port: 0, FilterOUI: false, OUI: "", FilterMAC: false},
 		Reflection:      ReflectConfig{Mode: ""},
-		Platform:        PlatformConfig{UseAFXDP: true},
 		Stats:           StatsConfig{Format: "", Interval: 0},
 	}
 	unmarshalErr := yaml.Unmarshal(data, cfg)

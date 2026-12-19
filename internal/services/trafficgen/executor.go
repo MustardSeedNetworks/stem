@@ -5,6 +5,7 @@ package trafficgen
 import (
 	"fmt"
 
+	"github.com/MustardSeedNetworks/stem/internal/packetpath"
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 	"github.com/MustardSeedNetworks/stem/internal/services/orchestrator/dataplane"
 )
@@ -111,4 +112,12 @@ func buildTrafficGenConfig(cfg *modtypes.TestConfig) *dataplane.TrafficGenConfig
 	}
 
 	return config
+}
+
+// PacketPath reports the packet path the test master's last run reached.
+func (e *Executor) PacketPath() (packetpath.PacketPath, bool) {
+	if e.ctx == nil {
+		return packetpath.PacketPath{}, false
+	}
+	return e.ctx.PacketPath()
 }

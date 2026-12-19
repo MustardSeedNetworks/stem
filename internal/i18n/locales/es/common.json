@@ -280,6 +280,41 @@
       "currentRate": "Tasa Actual",
       "uptime": "Tiempo Activo",
       "statusLabel": "Estado:"
+    },
+    "packetPath": {
+      "label": "Ruta de paquetes",
+      "path": {
+        "xdp": "XDP",
+        "af_packet": "AF_PACKET",
+        "none": "Ninguna"
+      },
+      "attach": {
+        "native": "nativo",
+        "generic": "genérico"
+      },
+      "zeroCopy": "copia cero",
+      "copy": "copia",
+      "normalPriority": "Las respuestas se ejecutan con prioridad normal: este host no concedió prioridad de tiempo real, así que pueden esperar detrás de otro trabajo.",
+      "reason": {
+        "unprivileged_container": "Stem se ejecuta en un contenedor sin privilegios, que no puede usar XDP. Ejecútelo en una VM o en el host para obtener la máxima velocidad.",
+        "missing_capability": "Al servicio le falta CAP_BPF. Reinstale Stem para restaurarlo.",
+        "kernel_too_old": "Este kernel es anterior a la 5.9 y no tiene sockets XDP que Stem pueda usar.",
+        "driver_rejected": "El controlador de red rechazó XDP.",
+        "interface_busy": "Otro programa ya usa XDP en esta interfaz.",
+        "memlock_limit": "El límite de memoria bloqueada es demasiado bajo para los búferes de recepción.",
+        "not_built": "Esta edición no tiene ruta de paquetes XDP."
+      }
+    },
+    "hostReadiness": {
+      "title": "Preparación del equipo",
+      "ready": "Nada en este equipo limita la latency.",
+      "item": {
+        "power_saving": "Ahorro de energía de la CPU",
+        "realtime_refused": "Prioridad en tiempo real denegada",
+        "memlock_low": "Límite de memoria bloqueada demasiado bajo",
+        "unprivileged_container": "Contenedor sin privilegios",
+        "interrupt_coalescing": "Agrupación de interrupciones"
+      }
     }
   },
   "runControls": {

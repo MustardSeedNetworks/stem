@@ -140,6 +140,7 @@ static void *worker_thread(void *arg)
         }
     }
     int rt_rc = worker_set_realtime();
+    atomic_store(&wctx->realtime_rc, rt_rc);
     if (rt_rc == 0) {
         reflector_log(LOG_INFO, "Worker %d runs at real-time priority %d", wctx->worker_id,
                       WORKER_RT_PRIORITY);
@@ -302,7 +303,6 @@ int reflector_init(reflector_ctx_t *rctx, const char *ifname)
     rctx->config.cpu_affinity      = -1;    /* Auto: use IRQ affinity */
     rctx->config.use_huge_pages    = false; /* Disabled by default */
     rctx->config.software_checksum = false; /* Use NIC offload by default */
-    rctx->config.use_af_xdp        = true;
 
     /* ITO packet filtering defaults */
     rctx->config.ito_port     = ITO_UDP_PORT; /* Default: port 3842 */
@@ -390,22 +390,79 @@ int reflector_init(reflector_ctx_t *rctx, const char *ifname)
     return 0;
 }
 
+/* Initialize every worker's platform with `ops`. On failure the workers
+ * already initialized are cleaned up, so another platform starts from none. */
+static int init_worker_platforms(reflector_ctx_t *rctx, const platform_ops_t *ops)
+{
+    for (int i = 0; i < rctx->num_workers; i++) {
+        int rc = ops->init(rctx, &rctx->workers[i]);
+        if (rc < 0) {
+            for (int j = i - 1; j >= 0; j--) {
+                ops->cleanup(&rctx->workers[j]);
+                rctx->platform_contexts[j] = NULL;
+            }
+            return rc;
+        }
+        rctx->platform_contexts[i] = rctx->workers[i].pctx;
+    }
+    return 0;
+}
+
+#ifdef __linux__
+/* ADR-0014 §2: XDP on every queue, or AF_PACKET on every queue, never a mix.
+ * The rung reached and, on a fallback, the XDP step that failed are recorded
+ * for the status (reflector_get_packet_path). */
+static int start_packet_path(reflector_ctx_t *rctx)
+{
+    stem_packet_path_t *path = &rctx->packet_path;
+    *path = (stem_packet_path_t){.path = STEM_PATH_NONE, .queues = rctx->num_workers};
+
+#if HAVE_AF_XDP
+    int rc = rctx->config.force_packet ? -ECANCELED
+                                       : init_worker_platforms(rctx, get_xdp_platform_ops());
+    if (rc == 0) {
+        platform_ops     = get_xdp_platform_ops();
+        path->path       = STEM_PATH_XDP;
+        path->xdp_attach = rctx->workers[0].xdp_attach;
+        path->zero_copy  = true;
+        for (int i = 0; i < rctx->num_workers; i++) {
+            path->zero_copy = path->zero_copy && rctx->workers[i].zero_copy;
+        }
+        return 0;
+    }
+    for (int i = 0; i < rctx->num_workers; i++) {
+        if (rctx->workers[i].xdp_failure.stage != STEM_XDP_STAGE_NONE) {
+            path->xdp_failure = rctx->workers[i].xdp_failure;
+            break;
+        }
+    }
+#else
+    path->xdp_failure = (stem_xdp_failure_t){.stage = STEM_XDP_STAGE_NOT_BUILT, .err = EOPNOTSUPP};
+#endif
+    if (!rctx->config.force_packet) {
+        reflector_log(LOG_INFO, "XDP is unavailable on %s (%s: %s); reflecting with AF_PACKET",
+                      rctx->config.ifname, stem_xdp_stage_name(path->xdp_failure.stage),
+                      stem_strerror(path->xdp_failure.err));
+    }
+
+    int packet_rc = init_worker_platforms(rctx, get_packet_platform_ops());
+    if (packet_rc == 0) {
+        platform_ops = get_packet_platform_ops();
+        path->path   = STEM_PATH_AF_PACKET;
+    }
+    return packet_rc;
+}
+#else
+static int start_packet_path(reflector_ctx_t *rctx)
+{
+    rctx->packet_path = (stem_packet_path_t){.path = STEM_PATH_NONE, .queues = rctx->num_workers};
+    return init_worker_platforms(rctx, platform_ops);
+}
+#endif
+
 /* Start reflector workers */
 int reflector_start(reflector_ctx_t *rctx)
 {
-#ifdef __linux__
-    if (rctx->config.use_af_xdp) {
-#if HAVE_AF_XDP
-        platform_ops = get_xdp_platform_ops();
-#else
-        platform_ops = get_packet_platform_ops();
-        reflector_log(LOG_WARN, "AF_XDP was requested but is unavailable; using AF_PACKET");
-#endif
-    } else {
-        platform_ops = get_packet_platform_ops();
-    }
-#endif
-
     rctx->num_workers       = rctx->config.num_workers;
     rctx->workers           = calloc((size_t)rctx->num_workers, sizeof(worker_ctx_t));
     rctx->platform_contexts = calloc((size_t)rctx->num_workers, sizeof(platform_ctx_t *));
@@ -451,40 +508,17 @@ int reflector_start(reflector_ctx_t *rctx)
             return -mutex_rc;
         }
         wctx->stats_mutex_initialized = true;
-
-        /* Initialize platform */
-        int init_rc = platform_ops->init(rctx, wctx);
-        if (init_rc < 0) {
-#if defined(__linux__) && HAVE_AF_XDP
-            /* Try AF_PACKET fallback on Linux if AF_XDP fails */
-            if (platform_ops == get_xdp_platform_ops()) {
-                reflector_log(LOG_WARN,
-                              "AF_XDP is unavailable on %s (%s); reflecting with AF_PACKET",
-                              rctx->config.ifname, stem_strerror(-init_rc));
-                platform_ops = get_packet_platform_ops();
-                init_rc      = platform_ops->init(rctx, wctx);
-                if (init_rc < 0) {
-                    reflector_log(LOG_ERROR, "Failed to initialize AF_PACKET for worker %d", i);
-                    reflector_stop(rctx);
-                    return init_rc;
-                }
-            } else {
-                reflector_log(LOG_ERROR, "Failed to initialize platform for worker %d", i);
-                reflector_stop(rctx);
-                return init_rc;
-            }
-#else
-            reflector_log(LOG_ERROR, "Failed to initialize platform for worker %d", i);
-            reflector_stop(rctx);
-            return init_rc;
-#endif
-        }
-
-        rctx->platform_contexts[i] = wctx->pctx;
+        atomic_init(&wctx->realtime_rc, -1);
     }
-#ifdef __linux__
+
+    int init_rc = start_packet_path(rctx);
+    if (init_rc < 0) {
+        reflector_log(LOG_ERROR, "Failed to initialize the packet path on %s: %s",
+                      rctx->config.ifname, stem_strerror(-init_rc));
+        reflector_stop(rctx);
+        return init_rc;
+    }
     reflector_log(LOG_INFO, "Platform: %s", platform_ops->name);
-#endif
 
     /* No privilege drop here: the reflector runs inside the long-lived daemon,
      * and a setuid() changes every thread's credentials, so the next reflector
@@ -606,6 +640,20 @@ void reflector_cleanup(reflector_ctx_t *rctx)
 {
     if (rctx->running) {
         reflector_stop(rctx);
+    }
+}
+
+void reflector_get_packet_path(const reflector_ctx_t *rctx, stem_packet_path_t *path)
+{
+    *path                  = rctx->packet_path;
+    path->realtime_workers = 0;
+    if (!rctx->workers) {
+        return;
+    }
+    for (int i = 0; i < rctx->num_workers; i++) {
+        if (atomic_load(&rctx->workers[i].realtime_rc) == 0) {
+            path->realtime_workers++;
+        }
     }
 }
 

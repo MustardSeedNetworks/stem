@@ -2,7 +2,10 @@
 
 package servicetest
 
-import "github.com/MustardSeedNetworks/stem/internal/services/orchestrator/dataplane"
+import (
+	"github.com/MustardSeedNetworks/stem/internal/packetpath"
+	"github.com/MustardSeedNetworks/stem/internal/services/orchestrator/dataplane"
+)
 
 // ServiceDataplane is the narrow interface the ServiceTest executor depends
 // on: the Y.1564 and MEF runners plus the context lifecycle. The concrete
@@ -16,5 +19,6 @@ type ServiceDataplane interface {
 	RunMEFPerfTest(cfg *dataplane.MEFConfig) (*dataplane.MEFPerfResult, error)
 	RunMEFFullTest(cfg *dataplane.MEFConfig) (*dataplane.MEFConfigResult, *dataplane.MEFPerfResult, error)
 	Cancel()
+	PacketPath() (packetpath.PacketPath, bool)
 	Close()
 }

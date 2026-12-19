@@ -90,6 +90,42 @@ TEST(refuses_unprivileged)
     ASSERT_EQ(-EPERM, stem_xdp_caps_check());
 }
 
+/* Kernel 5.9 added BPF-link XDP attach, which the dataplane needs. An
+ * unparsable release is let through: the attach itself then reports. */
+TEST(kernel_release_gate)
+{
+    ASSERT_TRUE(!stem_kernel_release_has_xdp_link("5.4.0-150-generic"));
+    ASSERT_TRUE(!stem_kernel_release_has_xdp_link("5.8.18"));
+    ASSERT_TRUE(stem_kernel_release_has_xdp_link("5.9.0"));
+    ASSERT_TRUE(stem_kernel_release_has_xdp_link("5.15.0-91-generic"));
+    ASSERT_TRUE(stem_kernel_release_has_xdp_link("6.17.0-1-pve"));
+    ASSERT_TRUE(!stem_kernel_release_has_xdp_link("4.19.0"));
+    ASSERT_TRUE(stem_kernel_release_has_xdp_link("unknown"));
+}
+
+/* The UMEM is charged against RLIMIT_MEMLOCK unless CAP_IPC_LOCK lifts it. */
+TEST(memlock_gate)
+{
+    const uint64_t umem      = UINT64_C(64) << 20;
+    struct rlimit  low       = {.rlim_cur = 8 << 20, .rlim_max = 8 << 20};
+    struct rlimit  exact     = {.rlim_cur = 64 << 20, .rlim_max = 64 << 20};
+    struct rlimit  unlimited = {.rlim_cur = RLIM_INFINITY, .rlim_max = RLIM_INFINITY};
+    ASSERT_TRUE(!stem_memlock_fits(&low, false, umem));
+    ASSERT_TRUE(stem_memlock_fits(&low, true, umem));
+    ASSERT_TRUE(stem_memlock_fits(&exact, false, umem));
+    ASSERT_TRUE(stem_memlock_fits(&unlimited, false, umem));
+}
+
+/* Without capabilities the precheck stops at the capability step, so the
+ * Go side can tell a missing capability from a memory-lock limit. */
+TEST(precheck_names_the_capability_step)
+{
+    stem_xdp_failure_t fail = {.stage = STEM_XDP_STAGE_NONE, .err = 0};
+    ASSERT_EQ(-EPERM, stem_xdp_precheck(UINT64_C(16) << 20, &fail));
+    ASSERT_EQ(STEM_XDP_STAGE_CAPS, fail.stage);
+    ASSERT_EQ(EPERM, fail.err);
+}
+
 int main(void)
 {
     TEST_SUITE("AF_XDP capability check");
@@ -97,6 +133,8 @@ int main(void)
         printf("capget: %s\n", stem_strerror(errno));
         return EXIT_FAILURE;
     }
+    RUN_TEST(kernel_release_gate);
+    RUN_TEST(memlock_gate);
     bool privileged = stem_cap_effective(original, CAP_SYS_ADMIN) &&
                       stem_cap_effective(original, CAP_BPF) &&
                       stem_cap_effective(original, CAP_PERFMON);
@@ -109,6 +147,7 @@ int main(void)
     } else {
         printf("not root: checking the unprivileged refusal only\n");
         RUN_TEST(refuses_unprivileged);
+        RUN_TEST(precheck_names_the_capability_step);
     }
     TEST_SUMMARY();
     return TEST_EXIT_STATUS();
