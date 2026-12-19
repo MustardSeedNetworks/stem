@@ -250,7 +250,7 @@ jobs:
         echo "Current coverage: $COVERAGE%"
         # Anti-regression floor. Overall coverage is ~77% since the STM-6
         # ratchet. Platform code in the Linux dataplane still pulls the
-        # average down; database, auth, and api are ahead of the floor.
+        # average down; auth and api are ahead of the floor.
         # Ratchet: 70 now, 75 next, 80 long-term. awk compares the decimals;
         # the fleet CI image the job runs in has no bc.
         MIN_COVERAGE=70

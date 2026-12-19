@@ -8,9 +8,9 @@ package api
 // `stem reflect` systemd unit used to encode.
 //
 // This is a file in the data directory, next to the licence and the daemon
-// descriptor, rather than a row in internal/database: no daemon code opens
-// the database today, and adding SQLite to startup for one small record
-// would buy a migration path and a new failure mode for nothing.
+// descriptor, rather than a database row: the daemon has no database, and
+// adding SQLite to startup for one small record would buy a migration path
+// and a new failure mode for nothing.
 
 import (
 	"context"
