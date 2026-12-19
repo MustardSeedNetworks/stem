@@ -1,6 +1,6 @@
+import { AUTH_STORAGE_STATE } from '@mustardseednetworks/ui-shared/e2e/auth';
 import { expect } from '@playwright/test';
 import { test } from './fixtures';
-import { AUTH_STORAGE_STATE } from './helpers/auth';
 import { rail } from './helpers/rail';
 
 const VERSION_KEYS = ['version', 'commit', 'buildTime', 'uiBuildHash'] as const;

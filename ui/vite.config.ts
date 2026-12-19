@@ -66,14 +66,7 @@ export default defineConfig(({ mode }) => {
       },
       // Force a single copy of these so duplicate transitive versions don't
       // bloat the bundle or break React's single-instance invariants.
-      dedupe: [
-        'react',
-        'react-dom',
-        'react-router',
-        'lucide-react',
-        'i18next',
-        'react-i18next',
-      ],
+      dedupe: ['react', 'react-dom', 'react-router', 'lucide-react', 'i18next', 'react-i18next'],
     },
     server: {
       port: 3000,

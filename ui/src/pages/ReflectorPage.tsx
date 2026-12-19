@@ -15,6 +15,7 @@ import { Alert } from '@mustardseednetworks/ui-shared/Alert';
 import { Button } from '@mustardseednetworks/ui-shared/Button';
 import { Card } from '@mustardseednetworks/ui-shared/Card';
 import { StatusPill } from '@mustardseednetworks/ui-shared/StatusPill';
+import { type RollupState, StatusRollup } from '@mustardseednetworks/ui-shared/StatusRollup';
 import { Tooltip } from '@mustardseednetworks/ui-shared/Tooltip';
 import { Activity, Clock, Gauge, Play, Square } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
@@ -32,7 +33,6 @@ import { useCapabilities } from '../hooks/useCapabilities';
 import { formatUptime } from '../lib/formatUptime';
 import type { InterfaceInfo, PacketPath, Stats } from '../types/api';
 import { RefreshAction } from '../ui/PageActions';
-import { type RollupState, StatusRollup } from '../ui/StatusRollup';
 
 function formatNumber(num: number): string {
   if (num >= 1e9) {
@@ -278,6 +278,13 @@ export function ReflectorPage(): ReactElement {
         in a row do not answer it. */}
       <StatusRollup
         state={rollupState}
+        stateLabels={{
+          ok: t('statusRollup.allClear'),
+          idle: t('statusRollup.idle'),
+          warn: t('statusRollup.degraded'),
+          crit: t('statusRollup.critical'),
+          unknown: t('statusRollup.noData'),
+        }}
         headline={rollupHeadline}
         body={rollupBody}
         figures={[

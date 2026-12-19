@@ -1,6 +1,6 @@
+import { skipSetupWizard } from '@mustardseednetworks/ui-shared/e2e/auth';
 import { expect, type Page } from '@playwright/test';
 import { test } from './fixtures';
-import { skipSetupWizard } from './helpers/auth';
 import { STUB_INTERFACE, stubInterfaces } from './helpers/daemon';
 import { PRO_FEATURES, stubLicence } from './helpers/license';
 import { useRole } from './helpers/role';

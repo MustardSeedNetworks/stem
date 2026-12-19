@@ -1,6 +1,6 @@
+import { skipSetupWizard } from '@mustardseednetworks/ui-shared/e2e/auth';
 import { expect } from '@playwright/test';
 import { test } from './fixtures';
-import { skipSetupWizard } from './helpers/auth';
 
 // An operator who types the daemon's address without https:// reaches the
 // same port over plaintext. The listener answers that with a 308 to the https

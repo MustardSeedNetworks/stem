@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
+import { skipSetupWizard } from '@mustardseednetworks/ui-shared/e2e/auth';
 import { expect } from '@playwright/test';
 import { test } from './fixtures';
-import { skipSetupWizard } from './helpers/auth';
 
 /**
  * History export (#1262, plan row UI-STEM-6).

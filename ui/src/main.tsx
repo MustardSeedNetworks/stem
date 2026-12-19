@@ -11,7 +11,7 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { initThemeFromStorage } from './hooks/useTheme';
+import { themeStore } from './hooks/useTheme';
 import { getQueryClient } from './lib/queryClient';
 import './index.css';
 
@@ -19,7 +19,7 @@ import './index.css';
 import './i18n';
 
 // Apply stored theme before first paint to avoid light/dark flash.
-initThemeFromStorage();
+themeStore.applyStoredTheme();
 
 const rootElement: HTMLElement | null = document.getElementById('root');
 

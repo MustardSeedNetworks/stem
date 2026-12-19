@@ -1,8 +1,8 @@
+import type { ConnectionState } from '@mustardseednetworks/ui-shared/useConnectionStatus';
 import { WifiOff } from 'lucide-react';
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { iconSizes } from '../constants/sizes';
-import type { ConnectionState } from '../hooks/useConnectionStatus';
 
 /**
  * Banner shown while the daemon does not answer. It renders nothing in any

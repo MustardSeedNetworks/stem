@@ -42,10 +42,8 @@ beforeEach(() => {
   // A Test Master is the role that used to get the extra Tests tab.
   window.localStorage.setItem(ROLE_STORAGE_KEY, 'test_master');
   // LicenseSection probes /api/license on mount; DaemonSection reads /__version.
-  vi.spyOn(globalThis, 'fetch').mockImplementation((async (input: RequestInfo | URL) => ({
-    ok: true,
-    status: 200,
-    json: async () =>
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input: RequestInfo | URL) =>
+    Response.json(
       String(input).endsWith('/__version')
         ? {
             version: 'v0.40.0',
@@ -54,7 +52,8 @@ beforeEach(() => {
             uiBuildHash: 'h',
           }
         : { activated: false, tier: 'free', deviceId: 'dev-1', features: [] },
-  })) as unknown as typeof fetch);
+    ),
+  );
 });
 
 afterEach(async () => {

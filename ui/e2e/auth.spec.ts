@@ -1,6 +1,7 @@
+import { skipSetupWizard } from '@mustardseednetworks/ui-shared/e2e/auth';
 import { expect, type Page } from '@playwright/test';
 import { test } from './fixtures';
-import { skipSetupWizard, TEST_CREDENTIALS } from './helpers/auth';
+import { TEST_CREDENTIALS } from './helpers/auth';
 import { rail } from './helpers/rail';
 
 // Opt out of the suite-wide authenticated storageState (from

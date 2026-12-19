@@ -123,8 +123,8 @@ function renderPage(options: Options = {}) {
     reflectorStartError: options.reflectorStartError ?? null,
   } as unknown as AppContextValue;
 
-  render(<ReflectorPage />);
-  return { setRole, onStartReflector, onStopReflector, setSelectedInterface, onRefresh };
+  const { rerender } = render(<ReflectorPage />);
+  return { setRole, onStartReflector, onStopReflector, setSelectedInterface, onRefresh, rerender };
 }
 
 describe('ReflectorPage — platform support', () => {
@@ -224,6 +224,31 @@ describe('ReflectorPage — run state', () => {
     renderPage({ stats: { testStatus: 'running' }, selectedInterface: 'eth0' });
 
     expect(screen.getByText('Reflecting on eth0')).toBeInTheDocument();
+  });
+
+  it('carries the rollup and counters through a run as the stats arrive', () => {
+    const { rerender } = renderPage();
+    const rollup = screen.getByTestId('status-rollup');
+    expect(rollup).toHaveAttribute('data-state', 'idle');
+    expect(rollup).toHaveTextContent('Idle');
+
+    const live = (stats: Partial<Stats>): void => {
+      appContext.current = { ...appContext.current, stats: makeStats(stats) };
+      rerender(<ReflectorPage />);
+    };
+
+    live({ testStatus: 'running', packetsReceived: 1200, packetsSent: 1100, currentPps: 400 });
+    expect(rollup).toHaveAttribute('data-state', 'ok');
+    expect(rollup).toHaveTextContent('All clear');
+    expect(screen.getByTestId('stats-packets-received')).toHaveTextContent('1.20K');
+
+    live({ testStatus: 'cancelled', packetsReceived: 1200 });
+    expect(rollup).toHaveAttribute('data-state', 'warn');
+    expect(rollup).toHaveTextContent('Degraded');
+
+    live({ testStatus: 'error', packetsReceived: 1200 });
+    expect(rollup).toHaveAttribute('data-state', 'crit');
+    expect(rollup).toHaveTextContent('Critical');
   });
 
   it('distinguishes a cancelled run from an idle one', () => {

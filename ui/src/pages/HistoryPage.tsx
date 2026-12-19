@@ -18,10 +18,10 @@ import { DataTable, type DataTableColumn } from '@mustardseednetworks/ui-shared/
 import { EmptyState } from '@mustardseednetworks/ui-shared/EmptyState';
 import { SegmentedControl } from '@mustardseednetworks/ui-shared/SegmentedControl';
 import { StatusPill, type StatusTone } from '@mustardseednetworks/ui-shared/StatusPill';
+import { useTableLabels } from '@mustardseednetworks/ui-shared/useTableLabels';
 import { History } from 'lucide-react';
 import { type JSX, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useTableLabels } from '../hooks/useTableLabels';
 import { useModuleLabel } from '../lib/useModuleLabel';
 import {
   downloadFile,
@@ -76,7 +76,9 @@ export function HistoryPage(): JSX.Element {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [facet, setFacet] = useState<Facet>('all');
   const [confirm, setConfirm] = useState<'delete' | 'clear' | null>(null);
-  const tableLabels = useTableLabels<HistoricalResult>((row) => row.testType);
+  const tableLabels = useTableLabels<HistoricalResult>({
+    selectRow: (row) => tCommon('table.selectRow', { name: row.testType }),
+  });
 
   const failedCount = results.filter((r) => r.success === false).length;
   const shown = facet === 'failed' ? results.filter((r) => r.success === false) : results;

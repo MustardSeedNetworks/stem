@@ -198,10 +198,7 @@
   "errorBoundary": {
     "title": "Something went wrong",
     "defaultMessage": "An unexpected error occurred",
-    "errorDetails": "Error Details",
-    "tryAgain": "Try again",
-    "reload": "Reload Page",
-    "persistMessage": "If this problem persists, please contact support."
+    "reload": "Reload Page"
   },
   "role": {
     "label": "Stem role",
@@ -360,7 +357,8 @@
   },
   "commandPalette": {
     "label": "Command palette",
-    "actions": "Actions"
+    "actions": "Actions",
+    "escape": "esc"
   },
   "connection": {
     "unreachable": "Can't reach Stem daemon, retrying"
@@ -369,6 +367,7 @@
     "kicker": "Error 404",
     "title": "Page not found",
     "body": "{{product}} has no page at this address.",
+    "hint": "Check the address, or go back to the home page.",
     "home": "Back to {{product}} home"
   },
   "language": {

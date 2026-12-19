@@ -61,7 +61,7 @@ function isCapabilities(value: unknown): value is Capabilities {
  * loading state — the banner only appears once the server has
  * explicitly returned `supported: false`.
  *
- * Mirrors the surface of {@link import('./useBuildVersion').useBuildVersion}.
+ * Mirrors the surface of the shared `useBuildVersion`.
  */
 export function useCapabilities(): Capabilities {
   const [data, setData] = useState<Capabilities>(FALLBACK);

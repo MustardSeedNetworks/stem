@@ -1,195 +1,50 @@
 /**
- * CommandPalette — keyboard-first command/navigation palette (cmdk).
- *
- * The application shell owns the Cmd+K / Ctrl+K shortcut.
- * Populates with:
- *   - All sidebar nav entries (jump to page)
- *   - Common actions (Open Settings, Open Help, Toggle Theme)
+ * stem's command palette: the shared cmdk palette (ui-shared CommandPalette)
+ * with stem's router, labels and logger. App owns Cmd+K / Ctrl+K, because it
+ * opens a palette that is not mounted until first use, so the palette's own
+ * binding is off.
  */
-import { Command } from 'cmdk';
-import { HelpCircle, Moon, Search, Settings as SettingsIcon, Sun } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import {
+  CommandPalette as SharedCommandPalette,
+  type CommandPaletteProps as SharedCommandPaletteProps,
+} from '@mustardseednetworks/ui-shared/CommandPalette';
+import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
-import type { SidebarNavGroup } from '../../ui/Sidebar';
 import { logError } from '../../utils/logger';
 
-export interface CommandPaletteAction {
-  id: string;
-  label: string;
-  hint?: string;
-  icon?: typeof SettingsIcon;
-  perform: () => void;
-}
+export type CommandPaletteProps = Omit<
+  SharedCommandPaletteProps,
+  'labels' | 'navigate' | 'onNavigateError' | 'bindShortcut'
+>;
 
-export interface CommandPaletteProps {
-  groups: SidebarNavGroup[];
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  extraActions?: CommandPaletteAction[];
-  onOpenSettings?: () => void;
-  onOpenHelp?: () => void;
-  onToggleTheme?: () => void;
-  isDark?: boolean;
-}
-
-export function CommandPalette({
-  groups,
-  open,
-  onOpenChange,
-  extraActions = [],
-  onOpenSettings,
-  onOpenHelp,
-  onToggleTheme,
-  isDark,
-}: CommandPaletteProps) {
+export function CommandPalette(props: CommandPaletteProps): ReactElement {
   const { t } = useTranslation('common');
   const navigate = useNavigate();
-  const [value, setValue] = useState('');
-
-  useEffect(() => {
-    if (!open) {
-      setValue('');
-    }
-  }, [open]);
-
-  const handleSelect = (perform: () => void): void => {
-    perform();
-    onOpenChange(false);
-  };
-
   return (
-    <Command.Dialog
-      open={open}
-      onOpenChange={onOpenChange}
-      label={t('commandPalette.label')}
-      className="fixed inset-0 z-overlay flex items-start justify-center pt-[10vh]"
-      shouldFilter={true}
-    >
-      <button
-        type="button"
-        className="absolute inset-0 bg-scrim/70 backdrop-blur-sm"
-        onClick={() => onOpenChange(false)}
-        aria-label={t('accessibility.closeCommandPalette')}
-      />
-      <div className="relative mx-4 w-full max-w-xl rounded-2xl border border-surface-border bg-bg-surface/95 shadow-2xl">
-        <div className="flex items-center gap-compact border-b border-surface-border px-4 py-row-lg">
-          <Search className="h-4 w-4 text-text-muted" aria-hidden="true" />
-          <Command.Input
-            autoFocus={true}
-            value={value}
-            onValueChange={setValue}
-            placeholder={t('prompts.commandSearch')}
-            className="flex-1 bg-transparent text-sm text-text-primary placeholder:text-text-muted focus:outline-none"
-          />
-          <kbd className="hidden sm:inline-flex items-center rounded border border-surface-border px-1.5 py-0.5 text-[11px] text-text-muted">
-            esc
-          </kbd>
-        </div>
-        <Command.List className="max-h-[60vh] overflow-y-auto px-cell py-row text-sm">
-          <Command.Empty className="px-3 py-6 text-center text-text-muted">
-            {t('labels.noResults')}
-          </Command.Empty>
-
-          {groups.map((group) => (
-            <Command.Group
-              key={group.label}
-              heading={group.label}
-              className="px-1 py-compact text-xs uppercase tracking-wider text-text-muted"
-            >
-              {group.items.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <Command.Item
-                    key={item.path}
-                    value={`${group.label} ${item.label} ${item.path}`}
-                    onSelect={() =>
-                      handleSelect(() => {
-                        const result = navigate(item.path) as void | Promise<void>;
-                        if (result instanceof Promise) {
-                          result.catch((error: unknown) =>
-                            logError(error, { component: 'CommandPalette', action: 'navigate' }),
-                          );
-                        }
-                      })
-                    }
-                    className="flex cursor-pointer items-center gap-default rounded-md px-3 py-row text-text-primary aria-selected:bg-surface-hover"
-                  >
-                    <Icon className="h-4 w-4 text-text-muted" aria-hidden="true" />
-                    <span className="flex-1">{item.label}</span>
-                    <span className="text-xs text-text-muted">{item.path}</span>
-                  </Command.Item>
-                );
-              })}
-            </Command.Group>
-          ))}
-
-          <Command.Group
-            heading={t('commandPalette.actions')}
-            className="px-1 py-compact text-xs uppercase tracking-wider text-text-muted"
-          >
-            {onOpenSettings ? (
-              <Command.Item
-                value="open settings"
-                onSelect={() => handleSelect(onOpenSettings)}
-                className="flex cursor-pointer items-center gap-default rounded-md px-3 py-row text-text-primary aria-selected:bg-surface-hover"
-              >
-                <SettingsIcon className="h-4 w-4 text-text-muted" aria-hidden="true" />
-                <span>{t('accessibility.openSettings')}</span>
-              </Command.Item>
-            ) : null}
-            {onOpenHelp ? (
-              <Command.Item
-                value="open help"
-                onSelect={() => handleSelect(onOpenHelp)}
-                className="flex cursor-pointer items-center gap-default rounded-md px-3 py-row text-text-primary aria-selected:bg-surface-hover"
-              >
-                <HelpCircle className="h-4 w-4 text-text-muted" aria-hidden="true" />
-                <span>{t('accessibility.openHelp')}</span>
-              </Command.Item>
-            ) : null}
-            {onToggleTheme ? (
-              <Command.Item
-                value="toggle theme dark light mode"
-                onSelect={() => handleSelect(onToggleTheme)}
-                className="flex cursor-pointer items-center gap-default rounded-md px-3 py-row text-text-primary aria-selected:bg-surface-hover"
-              >
-                {isDark ? (
-                  <Sun className="h-4 w-4 text-text-muted" aria-hidden="true" />
-                ) : (
-                  <Moon className="h-4 w-4 text-text-muted" aria-hidden="true" />
-                )}
-                <span>
-                  {isDark
-                    ? t('accessibility.switchToLightMode')
-                    : t('accessibility.switchToDarkMode')}
-                </span>
-              </Command.Item>
-            ) : null}
-            {extraActions.map((action) => {
-              const Icon = action.icon;
-              return (
-                <Command.Item
-                  key={action.id}
-                  value={`${action.label} ${action.hint ?? ''}`}
-                  onSelect={() => handleSelect(action.perform)}
-                  className="flex cursor-pointer items-center gap-default rounded-md px-3 py-row text-text-primary aria-selected:bg-surface-hover"
-                >
-                  {Icon ? (
-                    <Icon className="h-4 w-4 text-text-muted" aria-hidden="true" />
-                  ) : (
-                    <span className="h-4 w-4" />
-                  )}
-                  <span className="flex-1">{action.label}</span>
-                  {action.hint ? (
-                    <span className="text-xs text-text-muted">{action.hint}</span>
-                  ) : null}
-                </Command.Item>
-              );
-            })}
-          </Command.Group>
-        </Command.List>
-      </div>
-    </Command.Dialog>
+    <SharedCommandPalette
+      {...props}
+      bindShortcut={false}
+      navigate={navigate}
+      onNavigateError={(error, path) =>
+        logError(error, {
+          component: 'CommandPalette',
+          action: 'navigate',
+          additionalData: { path },
+        })
+      }
+      labels={{
+        dialog: t('commandPalette.label'),
+        close: t('accessibility.closeCommandPalette'),
+        placeholder: t('prompts.commandSearch'),
+        escape: t('commandPalette.escape'),
+        empty: t('labels.noResults'),
+        actions: t('commandPalette.actions'),
+        openSettings: t('accessibility.openSettings'),
+        openHelp: t('accessibility.openHelp'),
+        switchToLight: t('accessibility.switchToLightMode'),
+        switchToDark: t('accessibility.switchToDarkMode'),
+      }}
+    />
   );
 }

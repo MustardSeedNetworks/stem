@@ -7,9 +7,10 @@
 
 import { Card } from '@mustardseednetworks/ui-shared/Card';
 import { SegmentedControl } from '@mustardseednetworks/ui-shared/SegmentedControl';
+import type { Theme } from '@mustardseednetworks/ui-shared/themeStore';
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
-import { type Theme, useTheme } from '../../hooks/useTheme';
+import { useTheme } from '../../hooks/useTheme';
 
 export function AppearanceSection(): ReactElement {
   const { t } = useTranslation('settings');

@@ -1,10 +1,9 @@
 import { mkdir } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { AUTH_STORAGE_STATE } from '@mustardseednetworks/ui-shared/e2e/auth';
 import { chromium, type FullConfig } from '@playwright/test';
-
-import { AUTH_STORAGE_STATE } from './helpers/auth';
-import { signInAndPersist } from './helpers/sign-in';
+import { signIn } from './helpers/sign-in';
 
 // ESM equivalent of __dirname (Playwright runs this as ESM).
 const __filename = fileURLToPath(import.meta.url);
@@ -40,7 +39,8 @@ async function globalSetup(config: FullConfig): Promise<void> {
   try {
     const context = await browser.newContext({ baseURL, ignoreHTTPSErrors: true });
     try {
-      await signInAndPersist(context, outPath);
+      await signIn(context);
+      await context.storageState({ path: outPath });
     } finally {
       await context.close();
     }

@@ -4,7 +4,7 @@ import { tests } from '../data/help/tests';
 import { tutorials } from '../data/help/tutorials';
 import { HelpDrawer } from './HelpDrawer';
 
-vi.mock('../hooks/useBuildVersion', () => ({
+vi.mock('@mustardseednetworks/ui-shared/useBuildVersion', () => ({
   useBuildVersion: () => ({
     version: 'v0.24.120',
     commit: 'test',
