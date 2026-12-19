@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.50.1](https://github.com/MustardSeedNetworks/stem/compare/v0.50.0...v0.50.1) (2026-12-19)
+
+
+### Bug Fixes
+
+* **deps:** update dependency i18next to v27 ([#2070](https://github.com/MustardSeedNetworks/stem/issues/2070)) ([e648113](https://github.com/MustardSeedNetworks/stem/commit/e648113ef440f0648ffcac9fd596e0d7f4476eee))
+
+
+### Code Refactoring
+
+* import roots instead of foundation ([#2399](https://github.com/MustardSeedNetworks/stem/issues/2399)) ([8bd1258](https://github.com/MustardSeedNetworks/stem/commit/8bd12582bd578851d0b73f8a8bd2386d6ab04c66)), closes [#2398](https://github.com/MustardSeedNetworks/stem/issues/2398)
+
 ## [0.50.0](https://github.com/MustardSeedNetworks/stem/compare/v0.49.0...v0.50.0) (2026-12-18)
 
 
