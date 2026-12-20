@@ -11,6 +11,7 @@
  * AppShell level alongside the existing test/state plumbing.
  */
 
+import { SIBLINGS_PATH } from '@mustardseednetworks/ui-shared/AppSwitcher';
 import { accessibleNameIncluding } from '@mustardseednetworks/ui-shared/accessibleName';
 import { RailFooter, type RailStatus } from '@mustardseednetworks/ui-shared/RailFooter';
 import type { RailProductSlotProps } from '@mustardseednetworks/ui-shared/RailProductSlot';
@@ -21,6 +22,7 @@ import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router';
 import msnLogo from '../assets/msn-logo.svg';
 import { iconSizes } from '../constants/sizes';
+import { authFetch } from '../stores/auth-store';
 import { prefetchRoute } from '../utils/prefetch';
 import { safeGetItem, safeSetItem } from '../utils/storage';
 import { SidebarHeader } from './SidebarChrome';
@@ -53,6 +55,12 @@ interface SidebarLayoutProps {
 }
 
 const STORAGE_KEY = 'stem-sidebar-collapsed';
+
+// Module-level so the switcher's effect keeps one identity across renders.
+async function loadSiblings(): Promise<unknown> {
+  const response = await authFetch(SIBLINGS_PATH);
+  return response.json();
+}
 
 interface NavItemButtonProps {
   item: SidebarNavItem;
@@ -187,6 +195,7 @@ function SidebarBody({
         variant={variant}
         {...(status ? { status } : {})}
         {...(productSlot ? { productSlot } : {})}
+        apps={{ label: t('labels.apps'), load: loadSiblings }}
         help={{ label: t('labels.help'), onClick: onOpenHelp }}
         settings={{ label: t('labels.settings'), onClick: onOpenSettings }}
         theme={{

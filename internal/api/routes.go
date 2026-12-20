@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"slices"
 
+	"github.com/MustardSeedNetworks/roots/pkg/fleet"
 	"github.com/MustardSeedNetworks/roots/pkg/httpserver/route"
 
 	"github.com/MustardSeedNetworks/stem/internal/logging"
@@ -148,6 +149,8 @@ func (s *Server) apiRoutes() []route.Route {
 			CSRF:    true,
 			Limiter: limitAPI,
 		},
+		// Sibling Mustard Seed apps on this host, for the header switcher.
+		{Path: fleet.SiblingsPath, Handler: s.fleet.Handler().ServeHTTP, Methods: get, Auth: true, Limiter: limitAPI},
 		// Modules (public catalog).
 		{Path: "/api/v1/modules", Handler: s.handleModules, Methods: get, Limiter: limitAPI},
 		{Path: "/api/v1/modules/", Handler: s.handleModuleByName, Methods: get, Limiter: limitAPI},

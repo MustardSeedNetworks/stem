@@ -5,6 +5,42 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.51.0](https://github.com/MustardSeedNetworks/stem/compare/v0.50.1...v0.51.0) (2026-12-20)
+
+
+### Features
+
+* adopt the shared roots mechanisms and the setup gate ([#2409](https://github.com/MustardSeedNetworks/stem/issues/2409)) ([d226eef](https://github.com/MustardSeedNetworks/stem/commit/d226eef98e267dfce71574917ded3be7edbbd3cd))
+* list sibling Mustard Seed apps in the rail (SW-STEM) ([#2422](https://github.com/MustardSeedNetworks/stem/issues/2422)) ([150b728](https://github.com/MustardSeedNetworks/stem/commit/150b728d9309ccec300bc1e4e87e15bfb03fa31c))
+* **reflector:** report the packet path and the XDP fallback reason ([#2397](https://github.com/MustardSeedNetworks/stem/issues/2397)) ([e0013a0](https://github.com/MustardSeedNetworks/stem/commit/e0013a0c7468a61651c3d11d09a22e7c1d2c02e6))
+* **ui:** adopt the ui-shared shell kit (F-63, F-65, F-69, F-70) ([#2408](https://github.com/MustardSeedNetworks/stem/issues/2408)) ([08f653a](https://github.com/MustardSeedNetworks/stem/commit/08f653a544c35055f60deb47f53d72d84b8d7ab9))
+
+
+### Bug Fixes
+
+* **deps:** update dependency react-i18next to v18 ([#2071](https://github.com/MustardSeedNetworks/stem/issues/2071)) ([175ef1f](https://github.com/MustardSeedNetworks/stem/commit/175ef1f7333c6bf193eb5dbf85d194091460e668))
+* **reflector:** reflect jumbo frames on every packet path (D-STEM-106) ([#2415](https://github.com/MustardSeedNetworks/stem/issues/2415)) ([cd6be6c](https://github.com/MustardSeedNetworks/stem/commit/cd6be6c679ce3d6f445de3296037ccef8d91fabc))
+
+
+### Tests
+
+* **ratelimit:** drive the bucket tests on the synctest clock ([#2412](https://github.com/MustardSeedNetworks/stem/issues/2412)) ([fed2dac](https://github.com/MustardSeedNetworks/stem/commit/fed2dac807f11627e96f248ecaa22444f957436e)), closes [#2411](https://github.com/MustardSeedNetworks/stem/issues/2411)
+
+
+### Continuous Integration
+
+* adopt .github v1.19.9 and drop the common:table. allowlist ([#2414](https://github.com/MustardSeedNetworks/stem/issues/2414)) ([1c0efc1](https://github.com/MustardSeedNetworks/stem/commit/1c0efc192315c898a0b10b3d3703cceb780c9ba3))
+* adopt shared setup composites and repo-check tools ([#2405](https://github.com/MustardSeedNetworks/stem/issues/2405)) ([6c46774](https://github.com/MustardSeedNetworks/stem/commit/6c46774b9d1be4289bfdb8dc7262ce80bd6c2249))
+* cancel PR runs only on push and warm main's caches ([#2418](https://github.com/MustardSeedNetworks/stem/issues/2418)) ([1a2efb1](https://github.com/MustardSeedNetworks/stem/commit/1a2efb160b2fec6cd4431e837aefafd8fef808ea))
+* pin .github v1.19.8 ([#2410](https://github.com/MustardSeedNetworks/stem/issues/2410)) ([2f48fd7](https://github.com/MustardSeedNetworks/stem/commit/2f48fd7998941b2eef36c9299c7a6ac3b7bcea82))
+
+
+### Miscellaneous
+
+* delete dead backup/database code; fix restart E2E session race ([#2401](https://github.com/MustardSeedNetworks/stem/issues/2401)) ([ead186f](https://github.com/MustardSeedNetworks/stem/commit/ead186f3f4ca3ddf60eba570c1f3cabc77984bbd))
+* **deps:** update mustardseednetworks/.github action to v1.19.11 ([#2403](https://github.com/MustardSeedNetworks/stem/issues/2403)) ([e09c14c](https://github.com/MustardSeedNetworks/stem/commit/e09c14c92193c4c28c1923d4bcb20d14ef0470b8))
+* **deps:** update mustardseednetworks/.github action to v1.20.0 ([#2420](https://github.com/MustardSeedNetworks/stem/issues/2420)) ([eeb76d5](https://github.com/MustardSeedNetworks/stem/commit/eeb76d508ef46c0f6c0db162e9704a366bd331b7))
+
 ## [0.50.1](https://github.com/MustardSeedNetworks/stem/compare/v0.50.0...v0.50.1) (2026-12-19)
 
 
