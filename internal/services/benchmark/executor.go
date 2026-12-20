@@ -92,6 +92,9 @@ func (e *Executor) Execute(testType string, cfg *modtypes.TestConfig) (*modtypes
 	if cfg == nil {
 		return nil, modtypes.ErrInvalidConfig
 	}
+	if cfg.FrameMix != nil && !modtypes.SupportsFrameMix(testType) {
+		return nil, fmt.Errorf("%w: %s cannot run IMIX", modtypes.ErrInvalidFrameMix, testType)
+	}
 
 	// Create result struct early to ensure it's populated even on error.
 	result := &modtypes.Result{
@@ -117,6 +120,9 @@ func (e *Executor) Execute(testType string, cfg *modtypes.TestConfig) (*modtypes
 	if cfg.FrameSize > 0 {
 		e.ctx.SetFrameSize(cfg.FrameSize)
 	}
+	// One executor runs every size of a step, so a fixed-size run must clear
+	// the mix an IMIX run left behind.
+	e.ctx.SetFrameMix(cfg.FrameMix)
 
 	var data any
 	var runErr error

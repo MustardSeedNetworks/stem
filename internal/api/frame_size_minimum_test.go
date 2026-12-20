@@ -105,3 +105,22 @@ func headerConstant(t *testing.T, header, name string) int {
 	}
 	return value
 }
+
+// Simple IMIX cannot be a Y.1564 EMIX: its 64-byte frames cannot carry the
+// Y.1564 payload. The 400 says so and names the minimum.
+func TestEMIXRejectsSimpleIMIX(t *testing.T) {
+	s := setupTestingTestServer(t)
+	s.UseLicenseForTest(proLicense(t))
+
+	body := `{"interface":"lo","peer":"192.0.2.1","tests":[{"testType":"y1564",` +
+		`"config":{"y1564":{"emix":[{"size":64,"weight":7},{"size":570,"weight":4},{"size":1518,"weight":1}]}}}]}`
+	w := startTestRaw(t, s, getTestingAuthToken(t, s), body)
+
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want 400: %s", w.Code, w.Body.String())
+	}
+	msg := responseMessage(t, w)
+	if !strings.Contains(msg, "Simple IMIX") || !strings.Contains(msg, strconv.Itoa(api.MinExtendedFrameSize)) {
+		t.Errorf("message = %q, want it to name Simple IMIX and the %d-byte minimum", msg, api.MinExtendedFrameSize)
+	}
+}

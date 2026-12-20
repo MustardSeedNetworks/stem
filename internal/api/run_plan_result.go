@@ -21,7 +21,7 @@ func estimateStepSeconds(step RunPlanStep) *int64 {
 		return nil
 	}
 	config := step.Config.RFC2544
-	runs := max(1, len(stepFrameSizes(step)))
+	runs := max(1, len(stepFrameRuns(step)))
 	seconds := int64((config.Duration + config.Warmup) * config.Trials * runs)
 	return &seconds
 }

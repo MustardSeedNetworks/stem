@@ -2,7 +2,11 @@
 
 package dataplane
 
-import "errors"
+import (
+	"errors"
+
+	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
+)
 
 // New creates a new RFC2544 context with configuration.
 func New(cfg Config) (*Context, error) {
@@ -29,6 +33,14 @@ func (c *Context) SetFrameSize(frameSize uint32) {
 	c.frameSize = frameSize
 }
 
+// SetFrameMix replaces the frame size with a mixed-size stream (IMIX) for the
+// throughput and latency tests; nil restores the fixed size.
+func (c *Context) SetFrameMix(mix []modtypes.FrameMixEntry) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.frameMix = mix
+}
+
 // RunThroughputTest runs a throughput test and returns a CLI-friendly result.
 func (c *Context) RunThroughputTest() (*ThroughputResultCLI, error) {
 	results, err := c.runThroughputTestInternal(c.frameSize)
@@ -46,6 +58,7 @@ func (c *Context) RunThroughputTest() (*ThroughputResultCLI, error) {
 
 	return &ThroughputResultCLI{
 		FrameSize:        r.FrameSize,
+		AvgFrameSize:     r.AvgFrameSize,
 		MaxRatePct:       r.MaxRatePct,
 		MaxRateMbps:      r.MaxRateMbps,
 		MaxRatePPS:       r.MaxRatePps,

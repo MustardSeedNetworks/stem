@@ -46,8 +46,10 @@ type TestConfig struct {
 	Peer      string
 	PeerPort  uint16
 	FrameSize uint32
-	Duration  int
-	Params    map[string]any
+	// FrameMix, when set, replaces FrameSize with one mixed-size stream.
+	FrameMix []FrameMixEntry
+	Duration int
+	Params   map[string]any
 }
 
 // Parameter extraction helpers for safe type conversion.
