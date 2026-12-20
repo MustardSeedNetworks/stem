@@ -143,7 +143,7 @@ jobs:
       - name: Set up Node.js
         # The Node/npm pin lives in the composite action, same as ci.yml, so
         # the release path cannot drift from what CI tested against.
-        uses: MustardSeedNetworks/.github/.github/actions/setup-node@71dab7d5ffe7b0008ea5b944b7f54579bd146b1e # v1.19.11
+        uses: MustardSeedNetworks/.github/.github/actions/setup-node@cdf41927adf1a004feb2065c545a476d8ec55277 # v1.20.0
         with:
           # No npm cache on the release path. This job's output is published
           # and attested, so a poisoned cache entry restored from a branch
@@ -222,7 +222,7 @@ jobs:
         # metapackages) — only the packages not already in the image are
         # installed here.
         timeout-minutes: 10
-        uses: MustardSeedNetworks/.github/.github/actions/apt-install@71dab7d5ffe7b0008ea5b944b7f54579bd146b1e # v1.19.11
+        uses: MustardSeedNetworks/.github/.github/actions/apt-install@cdf41927adf1a004feb2065c545a476d8ec55277 # v1.20.0
         with:
           packages: libbpf-dev libelf-dev libxdp-dev zlib1g-dev
           no-install-recommends: 'true'
@@ -292,7 +292,7 @@ jobs:
           echo "workspace clean"
 
       - name: Assert release toolchain matches go.mod
-        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@71dab7d5ffe7b0008ea5b944b7f54579bd146b1e # v1.19.11
+        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@cdf41927adf1a004feb2065c545a476d8ec55277 # v1.20.0
         with:
           checks: release-go
 
@@ -319,7 +319,7 @@ jobs:
         run: goreleaser release --clean
 
       - name: Assert release binaries were built with the go.mod toolchain
-        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@71dab7d5ffe7b0008ea5b944b7f54579bd146b1e # v1.19.11
+        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@cdf41927adf1a004feb2065c545a476d8ec55277 # v1.20.0
         with:
           checks: release-go
           args: dist
