@@ -9,14 +9,16 @@
  * same `internal/i18n/locales` JSON the browser loads, and assert the visible
  * strings in both locales.
  */
-import { render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppContext, type AppContextValue } from '../contexts/AppContext';
 import i18n from '../i18n';
 import type { StopOutcome } from '../stores/test-store';
 import { initialStats } from '../types/api';
+import { defaultRFC2544Config } from './RFC2544ConfigForm';
 import { TestRunControls } from './TestRunControls';
+import { defaultY1564Config } from './Y1564ConfigForm';
 
 const role = { current: 'test_master' };
 
@@ -38,6 +40,8 @@ const context = {
   stopOutcome: { kind: 'idle' } as StopOutcome,
   testStartError: null,
   selectedTests: ['rfc2544_throughput'],
+  rfc2544Config: defaultRFC2544Config,
+  y1564Config: defaultY1564Config,
   onStartTest: (): void => undefined,
   onStopTest: (): void => undefined,
   testProgress: {
@@ -153,6 +157,30 @@ describe('TestRunControls — Start runs this page’s tests only', () => {
 
     expect(screen.getByTestId('start-test-button')).toBeDisabled();
     expect(screen.getByTestId('run-blocked-reason')).toHaveTextContent(reason);
+  });
+
+  it('runs an IMIX alone on throughput but not on frame loss, which needs a fixed size', () => {
+    const rfc2544Config = {
+      ...defaultRFC2544Config,
+      frameSizes: [],
+      imix: [
+        { size: 64, weight: 7 },
+        { size: 1518, weight: 1 },
+      ],
+    };
+    renderControls({ ...ready, rfc2544Config, selectedTests: ['rfc2544_throughput'] });
+    expect(screen.getByTestId('start-test-button')).toBeEnabled();
+    cleanup();
+
+    renderControls({
+      ...ready,
+      rfc2544Config,
+      selectedTests: ['rfc2544_throughput', 'rfc2544_frame_loss'],
+    });
+    expect(screen.getByTestId('start-test-button')).toBeDisabled();
+    expect(screen.getByTestId('run-blocked-reason')).toHaveTextContent(
+      'Tick a frame size to run: only RFC 2544 throughput and latency and the Y.1564 tests can run on a mix alone.',
+    );
   });
 
   it('says why Start is blocked in Spanish too', async () => {

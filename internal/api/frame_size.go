@@ -2,7 +2,11 @@
 
 package api
 
-import "fmt"
+import (
+	"fmt"
+
+	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
+)
 
 // MinExtendedFrameSize is the smallest frame the extended payload formats
 // (TSN, TrafficGen, Y.1564 and Y.1731) can carry. They use a 24-byte payload where the
@@ -41,6 +45,39 @@ func validateFrameSizes(step RunPlanStep) error {
 			if err := checkFrameSize("Y.1564", size); err != nil {
 				return err
 			}
+		}
+	}
+	return validateFrameMixes(step)
+}
+
+// validateFrameMixes checks the IMIX and EMIX streams a step carries, for
+// the test types that run one. A mix on any other test would be ignored, so
+// it is refused rather than measured as something else.
+func validateFrameMixes(step RunPlanStep) error {
+	if rfc := step.Config.RFC2544; rfc != nil && rfc.Imix != nil {
+		if !modtypes.SupportsFrameMix(step.TestType) {
+			return fmt.Errorf("%s cannot run IMIX: it runs with rfc2544_throughput and rfc2544_latency",
+				step.TestType)
+		}
+		if err := modtypes.ValidateFrameMix(rfc.Imix, modtypes.MinFrameMixSize); err != nil {
+			return fmt.Errorf("IMIX: %w", err)
+		}
+	}
+	if y1564 := step.Config.Y1564; y1564 != nil && y1564.Emix != nil {
+		if !modtypes.SupportsFrameMix(step.TestType) {
+			return fmt.Errorf("%s cannot run EMIX: it runs with the Y.1564 tests", step.TestType)
+		}
+		// Y.1564 frames carry the extended payload, which a 64-byte frame
+		// cannot hold, so Simple IMIX is not an EMIX here.
+		for _, entry := range y1564.Emix {
+			if entry.Size < MinExtendedFrameSize {
+				return fmt.Errorf("EMIX frame size %d is below the %d-byte minimum of the Y.1564 "+
+					"payload; Simple IMIX's 64-byte frames cannot be used, so give sizes of %d or more",
+					entry.Size, MinExtendedFrameSize, MinExtendedFrameSize)
+			}
+		}
+		if err := modtypes.ValidateFrameMix(y1564.Emix, MinExtendedFrameSize); err != nil {
+			return fmt.Errorf("EMIX: %w", err)
 		}
 	}
 	return nil

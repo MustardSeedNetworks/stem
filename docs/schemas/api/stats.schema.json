@@ -3,6 +3,22 @@
   "$id": "https://raw.githubusercontent.com/MustardSeedNetworks/stem/main/docs/schemas/api/stats.schema.json",
   "$ref": "#/$defs/Stats",
   "$defs": {
+    "FrameMixEntry": {
+      "properties": {
+        "size": {
+          "type": "integer"
+        },
+        "weight": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "size",
+        "weight"
+      ]
+    },
     "PacketPath": {
       "properties": {
         "path": {
@@ -84,6 +100,12 @@
         "frameSizes": {
           "items": {
             "type": "integer"
+          },
+          "type": "array"
+        },
+        "imix": {
+          "items": {
+            "$ref": "#/$defs/FrameMixEntry"
           },
           "type": "array"
         },
@@ -525,6 +547,12 @@
         "frameSizes": {
           "items": {
             "type": "integer"
+          },
+          "type": "array"
+        },
+        "emix": {
+          "items": {
+            "$ref": "#/$defs/FrameMixEntry"
           },
           "type": "array"
         },

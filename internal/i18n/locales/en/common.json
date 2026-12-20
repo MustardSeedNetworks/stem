@@ -321,7 +321,8 @@
     "noneSelected": "Tick a test above to run it.",
     "noInterface": "Choose a network interface to run.",
     "noPeer": "Enter the reflector's host or IP to run.",
-    "badPort": "Enter a reflector port from 1 to 65535 to run."
+    "badPort": "Enter a reflector port from 1 to 65535 to run.",
+    "noFrameSize": "Tick a frame size to run: only RFC 2544 throughput and latency and the Y.1564 tests can run on a mix alone."
   },
   "progress": {
     "elapsed": "Elapsed: {{time}}",

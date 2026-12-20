@@ -127,6 +127,25 @@ func rfc2544ThroughputParameters() []Parameter {
 			LaymanDesc: "How much packet loss is acceptable - usually zero for this test",
 			Example:    "0.001",
 		},
+		imixParameter(),
+	}
+}
+
+// imixParameter is the RFC 2544 throughput and latency tests' mixed-size
+// stream.
+func imixParameter() Parameter {
+	return Parameter{
+		Name:     "IMIX",
+		Setting:  SettingRFC2544IMIX,
+		Flag:     FlagIMIX,
+		Type:     "SIZE:WEIGHT pairs, or simple",
+		Default:  "none",
+		Required: false,
+		TechDesc: "One stream of interleaved frame sizes in a fixed ratio, measured after the " +
+			"fixed sizes as one row labelled IMIX with its mean frame size. Simple IMIX is " +
+			"64:7, 570:4, 1518:1 (mean 353.83 bytes); up to 16 sizes of 64 to 9216 bytes",
+		LaymanDesc: "Real traffic mixes small and large packets; this sends that blend at once",
+		Example:    "64:7,570:4,1518:1",
 	}
 }
 
@@ -171,6 +190,11 @@ func rfc2544ThroughputExamples() []Example {
 			Desc:    "High-precision test",
 			Command: "stem test -i eth0 --peer 192.0.2.10 -t rfc2544_throughput --resolution 0.01 --duration 120",
 			Output:  "Results accurate to 0.01%",
+		},
+		{
+			Desc:    "Fixed sizes, then a Simple IMIX stream reported as one more row",
+			Command: "stem test -i eth0 --peer 192.0.2.10 -t rfc2544_throughput --frame-sizes 64,1518 --imix simple",
+			Output:  "IMIX  avg 353.83 bytes",
 		},
 	}
 }
@@ -306,6 +330,7 @@ func rfc2544LatencyParameters() []Parameter {
 			LaymanDesc: "How long to collect measurements - longer is more accurate",
 			Example:    ExampleDuration,
 		},
+		imixParameter(),
 	}
 }
 

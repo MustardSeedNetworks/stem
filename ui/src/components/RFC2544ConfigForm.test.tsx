@@ -13,8 +13,9 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import i18n from 'i18next';
+import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { defaultRFC2544Config, RFC2544ConfigForm } from './RFC2544ConfigForm';
+import { defaultRFC2544Config, type RFC2544Config, RFC2544ConfigForm } from './RFC2544ConfigForm';
 
 const ALL_TESTS = ['rfc2544_throughput', 'rfc2544_frame_loss'];
 
@@ -90,5 +91,48 @@ describe('RFC2544ConfigForm — store sync', () => {
         expect.objectContaining({ frameSizes: [64, 128, 256, 512, 1024, 1280] }),
       ),
     );
+  });
+});
+
+function StatefulForm({ onConfig }: { onConfig: (c: RFC2544Config) => void }) {
+  const [config, setConfig] = useState(defaultRFC2544Config);
+  return (
+    <RFC2544ConfigForm
+      config={config}
+      setConfig={(next) => {
+        setConfig(next);
+        onConfig(next);
+      }}
+      selectedTests={['rfc2544_throughput']}
+    />
+  );
+}
+
+/* The React Compiler memoizes a render-time watch(), so a frame-size box kept
+   its first tick while the config dropped the size underneath it. */
+describe('RFC2544ConfigForm — frame sizes and IMIX', () => {
+  it('redraws a frame-size box when it is unticked', async () => {
+    render(<StatefulForm onConfig={() => {}} />);
+
+    await userEvent.click(screen.getByTestId('rfc2544-frame-size-64'));
+
+    await waitFor(() => expect(screen.getByTestId('rfc2544-frame-size-64')).not.toBeChecked());
+  });
+
+  it('runs the IMIX alone once every fixed size is unticked', async () => {
+    const onConfig = vi.fn();
+    render(<StatefulForm onConfig={onConfig} />);
+
+    await userEvent.click(screen.getByTestId('imix-toggle'));
+    for (const size of defaultRFC2544Config.frameSizes) {
+      await userEvent.click(screen.getByTestId(`rfc2544-frame-size-${size}`));
+    }
+
+    await waitFor(() =>
+      expect(onConfig).toHaveBeenLastCalledWith(
+        expect.objectContaining({ frameSizes: [], imix: expect.any(Array) }),
+      ),
+    );
+    expect(screen.queryByText(/^Frame sizes:/)).not.toBeInTheDocument();
   });
 });

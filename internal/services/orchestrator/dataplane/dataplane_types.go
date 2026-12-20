@@ -8,7 +8,11 @@ package dataplane
 */
 import "C"
 
-import "time"
+import (
+	"time"
+
+	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
+)
 
 // TestType mirrors C test_type_t.
 type TestType int
@@ -57,7 +61,8 @@ type LatencyStats struct {
 // the generator put on the wire; OfferedRatePct is the rate the search settled
 // on (#1233).
 type ThroughputResult struct {
-	FrameSize        uint32
+	FrameSize        uint32  // 0 for a mixed-size stream
+	AvgFrameSize     float64 // FrameSize, or the mix's mean frame size
 	MaxRatePct       float64
 	MaxRateMbps      float64
 	MaxRatePps       float64
@@ -130,6 +135,7 @@ type Y1564Service struct {
 	ServiceName string
 	SLA         Y1564SLA
 	FrameSize   uint32
+	Emix        []modtypes.FrameMixEntry // a mixed-size stream instead of FrameSize
 	CoS         uint8
 	Enabled     bool
 }
@@ -601,7 +607,8 @@ type Stats struct {
 
 // ThroughputResultCLI wraps the throughput test result for CLI.
 type ThroughputResultCLI struct {
-	FrameSize        uint32
+	FrameSize        uint32  // 0 for a mixed-size stream
+	AvgFrameSize     float64 // FrameSize, or the mix's mean frame size
 	MaxRatePct       float64
 	MaxRateMbps      float64
 	MaxRatePPS       float64
@@ -612,7 +619,8 @@ type ThroughputResultCLI struct {
 
 // LatencyResultCLI wraps the latency test result for CLI.
 type LatencyResultCLI struct {
-	FrameSize uint32
+	FrameSize    uint32  // 0 for a mixed-size stream
+	AvgFrameSize float64 // FrameSize, or the mix's mean frame size
 	// LoadPct is the load level as a percentage of the measured throughput.
 	LoadPct float64
 	// OfferedRatePct is the rate actually offered, as a percentage of line rate.

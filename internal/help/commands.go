@@ -172,6 +172,15 @@ func testCommandBasicFlags() []FlagHelp {
 			LaymanDesc: "Packet sizes to use for testing",
 		},
 		{
+			Long:     FlagIMIX,
+			Type:     TypeString,
+			Default:  "none",
+			Required: false,
+			TechDesc: "Mixed-size stream measured after the frame sizes: none, simple (64:7,570:4,1518:1) " +
+				"or SIZE:WEIGHT,...; RFC 2544 IMIX, or Y.1564 EMIX with every size 70 or more",
+			LaymanDesc: "A realistic blend of small and large packets, sent together in one stream",
+		},
+		{
 			Short:      "-d",
 			Long:       FlagDuration,
 			Type:       TypeInteger,

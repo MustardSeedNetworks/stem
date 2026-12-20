@@ -109,7 +109,7 @@ typedef struct pacing_ctx  pacing_ctx_t;
 typedef struct trial_timer trial_timer_t;
 typedef struct seq_tracker seq_tracker_t;
 
-pacing_ctx_t *pacing_create(uint64_t line_rate_bps, uint32_t frame_size, double rate_pct);
+pacing_ctx_t *pacing_create(uint64_t line_rate_bps, double frame_size, double rate_pct);
 void          pacing_set_rate(pacing_ctx_t *ctx, double rate_pct);
 void          pacing_set_batch_size(pacing_ctx_t *ctx, uint32_t batch_size);
 void          pacing_set_busy_wait(pacing_ctx_t *ctx, bool enable);
@@ -960,6 +960,44 @@ static void drain_stragglers(rfc2544_ctx_t *ctx, worker_ctx_t *wctx, packet_t *r
     }
 }
 
+/* One RFC 2544 template per entry of a mix: the IP and UDP lengths and the
+ * IP checksum differ with the size, so frames cannot share a buffer. */
+typedef struct {
+    uint8_t           *buffers[IMIX_MAX_ENTRIES];
+    rfc2544_payload_t *payloads[IMIX_MAX_ENTRIES];
+} mix_templates_t;
+
+static void free_mix_templates(mix_templates_t *t)
+{
+    for (uint32_t i = 0; i < IMIX_MAX_ENTRIES; i++) {
+        free(t->buffers[i]);
+    }
+}
+
+static int build_mix_templates(const rfc2544_ctx_t *ctx, const imix_config_t *mix,
+                               mix_templates_t *t)
+{
+    memset(t, 0, sizeof(*t));
+    for (uint32_t i = 0; i < mix->entry_count; i++) {
+        /* The NIC appends the FCS, so the userspace buffer is four bytes
+         * shorter than the RFC frame size used for pacing and results. */
+        const uint32_t packet_size = mix->entries[i].frame_size - RFC2544_FCS_SIZE;
+        t->buffers[i]              = malloc(packet_size);
+        if (!t->buffers[i]) {
+            free_mix_templates(t);
+            return -ENOMEM;
+        }
+        t->payloads[i] = rfc2544_create_packet_template(
+            t->buffers[i], packet_size, ctx->local_mac, ctx->remote_mac, ctx->local_ip,
+            ctx->remote_ip, ctx->source_port, ctx->remote_port, 0);
+        if (!t->payloads[i]) {
+            free_mix_templates(t);
+            return -EINVAL;
+        }
+    }
+    return 0;
+}
+
 /**
  * Run a single trial at the specified rate
  *
@@ -974,7 +1012,14 @@ static void drain_stragglers(rfc2544_ctx_t *ctx, worker_ctx_t *wctx, packet_t *r
 int run_trial(rfc2544_ctx_t *ctx, uint32_t frame_size, double rate_pct, uint32_t duration_sec,
               uint32_t warmup_sec, trial_result_t *result)
 {
-    if (!ctx || !result || frame_size < RFC2544_MIN_FRAME_SIZE) {
+    const imix_config_t fixed = {.entry_count = 1, .entries = {{frame_size, 1}}};
+    return run_trial_mix(ctx, &fixed, rate_pct, duration_sec, warmup_sec, result);
+}
+
+int run_trial_mix(rfc2544_ctx_t *ctx, const imix_config_t *mix, double rate_pct,
+                  uint32_t duration_sec, uint32_t warmup_sec, trial_result_t *result)
+{
+    if (!ctx || !result || imix_validate(mix, RFC2544_MIN_FRAME_SIZE) < 0) {
         return -EINVAL;
     }
 
@@ -987,28 +1032,18 @@ int run_trial(rfc2544_ctx_t *ctx, uint32_t frame_size, double rate_pct, uint32_t
 
     worker_ctx_t *wctx = &ctx->workers[0];
 
-    const uint32_t packet_size = frame_size - RFC2544_FCS_SIZE;
-
-    /* The NIC appends the FCS, so the userspace buffer is four bytes shorter
-     * than the RFC frame size used for pacing and results. */
-    uint8_t *pkt_buffer = malloc(packet_size);
-    if (!pkt_buffer) {
-        return -ENOMEM;
+    mix_templates_t templates;
+    int             template_ret = build_mix_templates(ctx, mix, &templates);
+    if (template_ret < 0) {
+        return template_ret;
     }
 
-    rfc2544_payload_t *payload = rfc2544_create_packet_template(
-        pkt_buffer, packet_size, ctx->local_mac, ctx->remote_mac, ctx->local_ip, ctx->remote_ip,
-        ctx->source_port, ctx->remote_port, 0);
-
-    if (!payload) {
-        free(pkt_buffer);
-        return -EINVAL;
-    }
-
-    /* Create pacing context */
-    pacing_ctx_t *pacer = pacing_create(ctx->line_rate, frame_size, rate_pct);
+    /* Pacing and the expected frame count use the mix's mean frame size, so
+     * the stream offers rate_pct of the line counting every frame's preamble
+     * and gap. */
+    pacing_ctx_t *pacer = pacing_create(ctx->line_rate, imix_mean_frame_size(mix), rate_pct);
     if (!pacer) {
-        free(pkt_buffer);
+        free_mix_templates(&templates);
         return -ENOMEM;
     }
 
@@ -1016,13 +1051,13 @@ int run_trial(rfc2544_ctx_t *ctx, uint32_t frame_size, double rate_pct, uint32_t
     trial_timer_t *timer = trial_timer_create(duration_sec, warmup_sec);
     if (!timer) {
         pacing_destroy(pacer);
-        free(pkt_buffer);
+        free_mix_templates(&templates);
         return -ENOMEM;
     }
 
     /* Create sequence tracker (use uint64_t to avoid overflow at high rates) */
     uint64_t expected_packets =
-        (uint64_t)(calc_max_pps(ctx->line_rate, frame_size) * rate_pct / 100.0 * duration_sec);
+        (uint64_t)(imix_max_pps(ctx->line_rate, mix) * rate_pct / 100.0 * duration_sec);
     /* Cap tracker capacity to uint32_t max (4B packets is sufficient for any test) */
     uint32_t tracker_capacity =
         (expected_packets + 1000 > UINT32_MAX) ? UINT32_MAX : (uint32_t)(expected_packets + 1000);
@@ -1030,14 +1065,12 @@ int run_trial(rfc2544_ctx_t *ctx, uint32_t frame_size, double rate_pct, uint32_t
     if (!tracker) {
         trial_timer_destroy(timer);
         pacing_destroy(pacer);
-        free(pkt_buffer);
+        free_mix_templates(&templates);
         return -ENOMEM;
     }
 
-    /* Prepare TX packet */
-    packet_t tx_pkt;
-    tx_pkt.data = pkt_buffer;
-    tx_pkt.len  = packet_size;
+    imix_schedule_t schedule;
+    imix_schedule_init(&schedule, mix);
 
     /* RX buffer */
     packet_t rx_pkts[64];
@@ -1073,18 +1106,27 @@ int run_trial(rfc2544_ctx_t *ctx, uint32_t frame_size, double rate_pct, uint32_t
         /* Check if we've exited warmup */
         if (!in_measurement && !trial_timer_in_warmup(timer)) {
             in_measurement = true;
-            /* Reset counters at start of measurement */
+            /* Reset counters and the schedule at the start of measurement, so
+             * the measured frames start a fresh cycle of the mix. */
             seq_num      = 0;
             packets_sent = 0;
             bytes_sent   = 0;
+            imix_schedule_init(&schedule, mix);
             pacing_reset(pacer);
         }
 
+        const uint32_t entry      = imix_schedule_next(&schedule);
+        const uint32_t frame_size = mix->entries[entry].frame_size;
+
         /* TX: Send packet at paced rate */
         uint64_t tx_ts = pacing_wait(pacer);
-        rfc2544_stamp_packet(payload, seq_num, tx_ts);
-        tx_pkt.timestamp = tx_ts;
-        tx_pkt.seq_num   = seq_num;
+        rfc2544_stamp_packet(templates.payloads[entry], seq_num, tx_ts);
+        packet_t tx_pkt = {
+            .data      = templates.buffers[entry],
+            .len       = frame_size - RFC2544_FCS_SIZE,
+            .timestamp = tx_ts,
+            .seq_num   = seq_num,
+        };
 
         int sent = ctx->platform->send_batch(wctx, &tx_pkt, 1);
         if (sent > 0 && in_measurement) {
@@ -1142,7 +1184,7 @@ int run_trial(rfc2544_ctx_t *ctx, uint32_t frame_size, double rate_pct, uint32_t
     rfc2544_seq_tracker_destroy(tracker);
     trial_timer_destroy(timer);
     pacing_destroy(pacer);
-    free(pkt_buffer);
+    free_mix_templates(&templates);
 
     return 0;
 }
@@ -1466,17 +1508,12 @@ int run_probe_trial(rfc2544_ctx_t *ctx, uint32_t frame_size, uint32_t count, uin
  * Throughput Test (Section 26.1)
  * ============================================================================ */
 
-int rfc2544_throughput_test(rfc2544_ctx_t *ctx, uint32_t frame_size, throughput_result_t *result,
-                            uint32_t *result_count)
+/* The binary search of Section 26.1 over one stream, fixed-size or mixed. */
+static int throughput_search(rfc2544_ctx_t *ctx, const imix_config_t *mix,
+                             throughput_result_t *result)
 {
-    if (!ctx || !result) {
-        return -EINVAL;
-    }
-
-    rfc2544_log(LOG_INFO, "Throughput test: frame_size=%u", frame_size);
-
     /* Calculate max theoretical PPS */
-    uint64_t max_pps = rfc2544_calc_pps(ctx->line_rate, frame_size);
+    uint64_t max_pps = imix_max_pps(ctx->line_rate, mix);
     rfc2544_log(LOG_DEBUG, "Max theoretical rate: %lu pps", max_pps);
 
     /* Binary search for max throughput with 0% loss */
@@ -1501,8 +1538,8 @@ int rfc2544_throughput_test(rfc2544_ctx_t *ctx, uint32_t frame_size, throughput_
 
         /* Run trial at current rate */
         trial_result_t trial;
-        int ret = run_trial(ctx, frame_size, current_rate, ctx->config.trial_duration_sec,
-                            ctx->config.warmup_sec, &trial);
+        int            ret = run_trial_mix(ctx, mix, current_rate, ctx->config.trial_duration_sec,
+                                           ctx->config.warmup_sec, &trial);
 
         if (ret < 0) {
             rfc2544_log(LOG_ERROR, "Trial failed: %d", ret);
@@ -1558,7 +1595,8 @@ int rfc2544_throughput_test(rfc2544_ctx_t *ctx, uint32_t frame_size, throughput_
 
     /* Store result. The reported rate is the best trial's own achieved figure;
      * deriving it from best_rate reported the offered load as measured. */
-    result->frame_size        = frame_size;
+    result->frame_size        = mix->entry_count == 1 ? mix->entries[0].frame_size : 0;
+    result->avg_frame_size    = imix_mean_frame_size(mix);
     result->max_rate_pps      = best_achieved_pps;
     result->max_rate_mbps     = best_achieved_mbps;
     result->max_rate_pct      = (max_pps > 0) ? (best_achieved_pps / (double)max_pps * 100.0) : 0.0;
@@ -1573,16 +1611,73 @@ int rfc2544_throughput_test(rfc2544_ctx_t *ctx, uint32_t frame_size, throughput_
                 result->max_rate_pct, result->max_rate_mbps, result->max_rate_pps,
                 result->offered_rate_pct, generator_limited ? " [generator limited]" : "");
 
-    if (result_count) {
-        *result_count = 1;
+    return 0;
+}
+
+int rfc2544_throughput_test(rfc2544_ctx_t *ctx, uint32_t frame_size, throughput_result_t *result,
+                            uint32_t *result_count)
+{
+    if (!ctx || !result) {
+        return -EINVAL;
     }
 
-    return 0;
+    rfc2544_log(LOG_INFO, "Throughput test: frame_size=%u", frame_size);
+
+    const imix_config_t fixed = {.entry_count = 1, .entries = {{frame_size, 1}}};
+    int                 ret   = throughput_search(ctx, &fixed, result);
+    if (ret == 0 && result_count) {
+        *result_count = 1;
+    }
+    return ret;
+}
+
+int rfc2544_imix_throughput_test(rfc2544_ctx_t *ctx, const imix_config_t *mix,
+                                 throughput_result_t *result)
+{
+    if (!ctx || !result || imix_validate(mix, RFC2544_MIN_FRAME_SIZE) < 0) {
+        return -EINVAL;
+    }
+
+    rfc2544_log(LOG_INFO, "Throughput test: IMIX of %u sizes, mean %.2f bytes", mix->entry_count,
+                imix_mean_frame_size(mix));
+
+    return throughput_search(ctx, mix, result);
 }
 
 /* ============================================================================
  * Latency Test (Section 26.2)
  * ============================================================================ */
+
+/* One latency trial (Section 26.2) over one stream, fixed-size or mixed. */
+static int latency_trial(rfc2544_ctx_t *ctx, const imix_config_t *mix, double load_pct,
+                         latency_result_t *result)
+{
+    /* Enable latency measurement for this trial */
+    bool orig_measure           = ctx->config.measure_latency;
+    ctx->config.measure_latency = true;
+
+    /* Run trial at specified load */
+    trial_result_t trial;
+    int            ret = run_trial_mix(ctx, mix, load_pct, ctx->config.trial_duration_sec,
+                                       ctx->config.warmup_sec, &trial);
+
+    ctx->config.measure_latency = orig_measure;
+
+    if (ret < 0) {
+        rfc2544_log(LOG_ERROR, "Latency trial failed: %d", ret);
+        return ret;
+    }
+
+    result->frame_size       = mix->entry_count == 1 ? mix->entries[0].frame_size : 0;
+    result->offered_rate_pct = load_pct;
+    result->latency          = trial.latency;
+
+    rfc2544_log(LOG_INFO, "Latency result: min=%.1f us, avg=%.1f us, max=%.1f us",
+                result->latency.min_ns / 1000.0, result->latency.avg_ns / 1000.0,
+                result->latency.max_ns / 1000.0);
+
+    return 0;
+}
 
 int rfc2544_latency_test(rfc2544_ctx_t *ctx, uint32_t frame_size, double load_pct,
                          latency_result_t *result)
@@ -1593,31 +1688,21 @@ int rfc2544_latency_test(rfc2544_ctx_t *ctx, uint32_t frame_size, double load_pc
 
     rfc2544_log(LOG_INFO, "Latency test: frame_size=%u, load=%.1f%%", frame_size, load_pct);
 
-    /* Enable latency measurement for this trial */
-    bool orig_measure           = ctx->config.measure_latency;
-    ctx->config.measure_latency = true;
+    const imix_config_t fixed = {.entry_count = 1, .entries = {{frame_size, 1}}};
+    return latency_trial(ctx, &fixed, load_pct, result);
+}
 
-    /* Run trial at specified load */
-    trial_result_t trial;
-    int            ret = run_trial(ctx, frame_size, load_pct, ctx->config.trial_duration_sec,
-                                   ctx->config.warmup_sec, &trial);
-
-    ctx->config.measure_latency = orig_measure;
-
-    if (ret < 0) {
-        rfc2544_log(LOG_ERROR, "Latency trial failed: %d", ret);
-        return ret;
+int rfc2544_imix_latency_test(rfc2544_ctx_t *ctx, const imix_config_t *mix, double load_pct,
+                              latency_result_t *result)
+{
+    if (!ctx || !result || imix_validate(mix, RFC2544_MIN_FRAME_SIZE) < 0) {
+        return -EINVAL;
     }
 
-    result->frame_size       = frame_size;
-    result->offered_rate_pct = load_pct;
-    result->latency          = trial.latency;
+    rfc2544_log(LOG_INFO, "Latency test: IMIX of %u sizes, load=%.1f%%", mix->entry_count,
+                load_pct);
 
-    rfc2544_log(LOG_INFO, "Latency result: min=%.1f us, avg=%.1f us, max=%.1f us",
-                result->latency.min_ns / 1000.0, result->latency.avg_ns / 1000.0,
-                result->latency.max_ns / 1000.0);
-
-    return 0;
+    return latency_trial(ctx, mix, load_pct, result);
 }
 
 /* ============================================================================

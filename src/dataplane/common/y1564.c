@@ -74,7 +74,7 @@ typedef struct pacing_ctx  pacing_ctx_t;
 typedef struct trial_timer trial_timer_t;
 typedef struct seq_tracker seq_tracker_t;
 
-pacing_ctx_t *pacing_create(uint64_t line_rate_bps, uint32_t frame_size, double rate_pct);
+pacing_ctx_t *pacing_create(uint64_t line_rate_bps, double frame_size, double rate_pct);
 void          pacing_set_rate(pacing_ctx_t *ctx, double rate_pct);
 uint64_t      pacing_wait(pacing_ctx_t *ctx);
 bool          pacing_due(const pacing_ctx_t *ctx);
@@ -129,15 +129,63 @@ static uint64_t __attribute__((unused)) rate_to_pps(double rate_mbps, uint32_t f
 }
 
 /**
- * Calculate achieved rate in Mbps from packet count
+ * Calculate achieved rate in Mbps from the bytes sent
  */
-static double calc_rate_mbps(uint64_t packets, uint32_t frame_size, double elapsed_sec)
+static double calc_rate_mbps(uint64_t bytes, double elapsed_sec)
 {
     if (elapsed_sec <= 0) {
         return 0.0;
     }
-    uint64_t bytes = packets * frame_size;
     return (bytes * 8.0) / (elapsed_sec * 1e6);
+}
+
+/* One Y.1564 template per entry of the service's stream: the IP and UDP
+ * lengths and the IP checksum differ with the size. */
+typedef struct {
+    uint8_t         *buffers[IMIX_MAX_ENTRIES];
+    y1564_payload_t *payloads[IMIX_MAX_ENTRIES];
+} y1564_templates_t;
+
+static void free_y1564_templates(y1564_templates_t *t)
+{
+    for (uint32_t i = 0; i < IMIX_MAX_ENTRIES; i++) {
+        free(t->buffers[i]);
+    }
+}
+
+static int build_y1564_templates(const rfc2544_ctx_t *ctx, const y1564_service_t *service,
+                                 const imix_config_t *mix, y1564_templates_t *t)
+{
+    uint8_t  src_mac[6];
+    uint8_t  dst_mac[6];
+    uint32_t src_ip;
+    uint32_t dst_ip;
+    uint16_t source_port;
+    uint16_t remote_port;
+    rfc2544_get_macs(ctx, src_mac, dst_mac);
+    rfc2544_get_ips(ctx, &src_ip, &dst_ip);
+    rfc2544_get_ports(ctx, &source_port, &remote_port);
+
+    memset(t, 0, sizeof(*t));
+    for (uint32_t i = 0; i < mix->entry_count; i++) {
+        /* The NIC appends the FCS, so the buffer is four bytes shorter than
+         * the frame size used for pacing and results. */
+        const uint32_t packet_size = mix->entries[i].frame_size - RFC2544_FCS_SIZE;
+        t->buffers[i]              = malloc(packet_size);
+        if (!t->buffers[i]) {
+            free_y1564_templates(t);
+            return -ENOMEM;
+        }
+        /* Service DSCP marking */
+        t->payloads[i] = y1564_create_packet_template(t->buffers[i], packet_size, src_mac, dst_mac,
+                                                      src_ip, dst_ip, source_port, remote_port,
+                                                      service->service_id, service->cos);
+        if (!t->payloads[i]) {
+            free_y1564_templates(t);
+            return -EINVAL;
+        }
+    }
+    return 0;
 }
 
 /* FDV quantile, in thousandths: the 99.9th percentile. */
@@ -373,8 +421,7 @@ static int y1564_run_step(rfc2544_ctx_t *ctx, const y1564_service_t *service, do
         return -EINVAL;
     }
 
-    uint64_t line_rate  = rfc2544_get_line_rate_ctx(ctx);
-    uint32_t frame_size = service->frame_size;
+    uint64_t line_rate = rfc2544_get_line_rate_ctx(ctx);
 
     /* Validate line_rate to prevent division by zero */
     if (line_rate == 0) {
@@ -382,32 +429,19 @@ static int y1564_run_step(rfc2544_ctx_t *ctx, const y1564_service_t *service, do
         return -EINVAL;
     }
 
-    /* The NIC appends the FCS, so the buffer is four bytes shorter than the
-     * frame size used for pacing and results. */
-    const uint32_t packet_size = frame_size - RFC2544_FCS_SIZE;
-    uint8_t       *pkt_buffer  = malloc(packet_size);
-    if (!pkt_buffer) {
-        return -ENOMEM;
+    /* A fixed frame size is the one-entry case of an EMIX stream. */
+    const imix_config_t  fixed = {.entry_count = 1, .entries = {{service->frame_size, 1}}};
+    const imix_config_t *mix   = service->emix.entry_count > 0 ? &service->emix : &fixed;
+    if (imix_validate(mix, EXTENDED_MIN_FRAME_SIZE) < 0) {
+        y1564_log(LOG_ERROR, "Service %u: frame sizes must be %d to %d bytes", service->service_id,
+                  EXTENDED_MIN_FRAME_SIZE, IMIX_MAX_FRAME_SIZE);
+        return -EINVAL;
     }
 
-    /* Get MAC and IP addresses */
-    uint8_t  src_mac[6];
-    uint8_t  dst_mac[6];
-    uint32_t src_ip;
-    uint32_t dst_ip;
-    uint16_t source_port;
-    uint16_t remote_port;
-    rfc2544_get_macs(ctx, src_mac, dst_mac);
-    rfc2544_get_ips(ctx, &src_ip, &dst_ip);
-    rfc2544_get_ports(ctx, &source_port, &remote_port);
-
-    /* Create Y.1564 packet with service DSCP marking */
-    y1564_payload_t *payload =
-        y1564_create_packet_template(pkt_buffer, packet_size, src_mac, dst_mac, src_ip, dst_ip,
-                                     source_port, remote_port, service->service_id, service->cos);
-    if (!payload) {
-        free(pkt_buffer);
-        return -EINVAL;
+    y1564_templates_t templates;
+    int               template_ret = build_y1564_templates(ctx, service, mix, &templates);
+    if (template_ret < 0) {
+        return template_ret;
     }
 
     /* Calculate target rate as percentage of line rate */
@@ -417,9 +451,9 @@ static int y1564_run_step(rfc2544_ctx_t *ctx, const y1564_service_t *service, do
     }
 
     /* Create pacing context */
-    pacing_ctx_t *pacer = pacing_create(line_rate, frame_size, rate_pct);
+    pacing_ctx_t *pacer = pacing_create(line_rate, imix_mean_frame_size(mix), rate_pct);
     if (!pacer) {
-        free(pkt_buffer);
+        free_y1564_templates(&templates);
         return -ENOMEM;
     }
 
@@ -427,7 +461,7 @@ static int y1564_run_step(rfc2544_ctx_t *ctx, const y1564_service_t *service, do
     trial_timer_t *timer = trial_timer_create(duration_sec, warmup_sec);
     if (!timer) {
         pacing_destroy(pacer);
-        free(pkt_buffer);
+        free_y1564_templates(&templates);
         return -ENOMEM;
     }
 
@@ -437,15 +471,13 @@ static int y1564_run_step(rfc2544_ctx_t *ctx, const y1564_service_t *service, do
     if (!latency_samples) {
         trial_timer_destroy(timer);
         pacing_destroy(pacer);
-        free(pkt_buffer);
+        free_y1564_templates(&templates);
         return -ENOMEM;
     }
     uint32_t latency_count = 0;
 
-    /* Prepare TX packet */
-    packet_t tx_pkt;
-    tx_pkt.data = pkt_buffer;
-    tx_pkt.len  = packet_size;
+    imix_schedule_t schedule;
+    imix_schedule_init(&schedule, mix);
 
     /* RX buffer */
     packet_t rx_pkts[64];
@@ -454,6 +486,7 @@ static int y1564_run_step(rfc2544_ctx_t *ctx, const y1564_service_t *service, do
     /* Start trial */
     uint32_t seq_num           = 0;
     uint64_t frames_tx         = 0;
+    uint64_t bytes_tx          = 0;
     uint64_t frames_rx         = 0;
     uint64_t warmup_last_tx_ns = 0;
     uint64_t last_poll_ns      = 0;
@@ -472,17 +505,26 @@ static int y1564_run_step(rfc2544_ctx_t *ctx, const y1564_service_t *service, do
             in_measurement = true;
             seq_num        = 0;
             frames_tx      = 0;
+            bytes_tx       = 0;
             frames_rx      = 0;
             latency_count  = 0;
             last_poll_ns   = 0;
+            imix_schedule_init(&schedule, mix);
             pacing_reset(pacer);
         }
 
+        const uint32_t entry      = imix_schedule_next(&schedule);
+        const uint32_t frame_size = mix->entries[entry].frame_size;
+
         /* TX: Send packet at paced rate */
         uint64_t tx_ts = pacing_wait(pacer);
-        y1564_stamp_packet(payload, seq_num, tx_ts);
-        tx_pkt.timestamp = tx_ts;
-        tx_pkt.seq_num   = seq_num;
+        y1564_stamp_packet(templates.payloads[entry], seq_num, tx_ts);
+        packet_t tx_pkt = {
+            .data      = templates.buffers[entry],
+            .len       = frame_size - RFC2544_FCS_SIZE,
+            .timestamp = tx_ts,
+            .seq_num   = seq_num,
+        };
         if (!in_measurement) {
             warmup_last_tx_ns = tx_ts;
         }
@@ -490,6 +532,7 @@ static int y1564_run_step(rfc2544_ctx_t *ctx, const y1564_service_t *service, do
         int sent = platform->send_batch(wctx, &tx_pkt, 1);
         if (sent > 0 && in_measurement) {
             frames_tx++;
+            bytes_tx += frame_size;
             seq_num++;
             pacing_record_tx(pacer, 1, frame_size);
         }
@@ -520,7 +563,7 @@ static int y1564_run_step(rfc2544_ctx_t *ctx, const y1564_service_t *service, do
     result->frames_tx         = frames_tx;
     result->frames_rx         = frames_rx;
     result->elapsed_sec       = elapsed;
-    result->achieved_mbps     = calc_rate_mbps(frames_tx, frame_size, elapsed);
+    result->achieved_mbps     = calc_rate_mbps(bytes_tx, elapsed);
     result->host_stall_max_ms = (double)stall_max_ns / 1e6;
 
     if (frames_tx > 0) {
@@ -543,7 +586,7 @@ static int y1564_run_step(rfc2544_ctx_t *ctx, const y1564_service_t *service, do
     free(latency_samples);
     trial_timer_destroy(timer);
     pacing_destroy(pacer);
-    free(pkt_buffer);
+    free_y1564_templates(&templates);
 
     return 0;
 }

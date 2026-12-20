@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/MustardSeedNetworks/stem/internal/help"
+	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 )
 
 // helpSetting is one Parameters row of the CLI or web UI help.
@@ -85,17 +86,19 @@ func setNonZero(t *testing.T, v reflect.Value) {
 		*p = "x"
 	case *[]uint32:
 		*p = []uint32{64}
+	case *[]modtypes.FrameMixEntry:
+		*p = []modtypes.FrameMixEntry{{Size: 128, Weight: 1}}
 	default:
 		t.Fatalf("a config field of type %s is not covered", v.Type())
 	}
 }
 
 // stepReads is what a run plan step hands its module: the module config, and
-// the frame sizes the run plan measures one by one.
+// the frame sizes and mix the run plan measures one by one.
 func stepReads(testType string, cfg *TestConfig) any {
 	return []any{
 		convertToModuleConfig("eth0", testType, cfg),
-		stepFrameSizes(RunPlanStep{TestType: testType, Config: cfg}),
+		stepFrameRuns(RunPlanStep{TestType: testType, Config: cfg}),
 	}
 }
 

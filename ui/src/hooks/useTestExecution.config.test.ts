@@ -17,6 +17,7 @@ import { defaultTrafficGenConfig } from '../components/TrafficGenConfigForm';
 import { defaultTSNConfig } from '../components/TSNConfigForm';
 import { defaultY1564Config } from '../components/Y1564ConfigForm';
 import { defaultY1731Config } from '../components/Y1731ConfigForm';
+import { SIMPLE_IMIX } from '../forms/frameMix';
 import { buildTestConfig } from './useTestExecution';
 
 const configs = {
@@ -43,7 +44,7 @@ describe('buildTestConfig', () => {
 
     expect(built).toBeDefined();
     expect(Object.keys(built ?? {})).toEqual([expectedKey]);
-    expect((built as Record<string, unknown>)[expectedKey]).toBe(
+    expect((built as Record<string, unknown>)[expectedKey]).toEqual(
       configs[expectedKey as keyof typeof configs],
     );
   });
@@ -52,7 +53,7 @@ describe('buildTestConfig', () => {
     const built = buildTestConfig(testType, configs);
 
     expect(Object.keys(built ?? {})).toEqual(['y1564']);
-    expect((built as Record<string, unknown>).y1564).toBe(configs.y1564);
+    expect((built as Record<string, unknown>).y1564).toEqual(configs.y1564);
   });
 
   it('sends custom_stream under trafficGen rather than by prefix', () => {
@@ -65,6 +66,33 @@ describe('buildTestConfig', () => {
   it('sends no config for a type it does not recognise', () => {
     expect(buildTestConfig('reflect', configs)).toBeUndefined();
     expect(buildTestConfig('', configs)).toBeUndefined();
+  });
+
+  // The daemon refuses a mix on a test that cannot measure one, so selecting
+  // IMIX must not fail the back-to-back step beside the throughput step.
+  it.each([
+    ['rfc2544_throughput', true],
+    ['rfc2544_latency', true],
+    ['rfc2544_frame_loss', false],
+    ['rfc2544_back_to_back', false],
+  ])('sends IMIX to %s: %s', (testType, carries) => {
+    const withMix = { ...configs, rfc2544: { ...defaultRFC2544Config, imix: [...SIMPLE_IMIX] } };
+    const block = buildTestConfig(testType, withMix)?.rfc2544 as Record<string, unknown>;
+
+    expect('imix' in block).toBe(carries);
+    expect(block.frameSizes).toEqual(defaultRFC2544Config.frameSizes);
+  });
+
+  it.each([
+    ['y1564', true],
+    ['y1564_perf', true],
+    ['mef_config', false],
+  ])('sends EMIX to %s: %s', (testType, carries) => {
+    const emix = [{ size: 128, weight: 3 }];
+    const withMix = { ...configs, y1564: { ...defaultY1564Config, emix } };
+    const block = buildTestConfig(testType, withMix)?.y1564 as Record<string, unknown>;
+
+    expect(block.emix).toEqual(carries ? emix : undefined);
   });
 
   // A prefix match must not be so loose that one standard claims another's

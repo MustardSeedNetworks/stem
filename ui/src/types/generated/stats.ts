@@ -50,12 +50,17 @@ export interface TestConfig {
 export interface RFC2544TestConfig {
   duration: number;
   frameSizes: number[];
+  imix?: FrameMixEntry[];
   resolution: number;
   maxLoss: number;
   warmup: number;
   trials: number;
   stepSize: number;
   bidirectional: boolean;
+}
+export interface FrameMixEntry {
+  size: number;
+  weight: number;
 }
 export interface RFC2889TestConfig {
   frameSize: number;
@@ -82,6 +87,7 @@ export interface Y1564TestConfig {
   cbs: number;
   ebs: number;
   frameSizes: number[];
+  emix?: FrameMixEntry[];
   configStepDuration: number;
   perfTestDuration: number;
   flrThreshold: number;

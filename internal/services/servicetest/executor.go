@@ -84,6 +84,9 @@ func (e *Executor) Execute(testType string, cfg *modtypes.TestConfig) (*modtypes
 	if cfg == nil {
 		return nil, modtypes.ErrInvalidConfig
 	}
+	if cfg.FrameMix != nil && !modtypes.SupportsFrameMix(testType) {
+		return nil, fmt.Errorf("%w: %s cannot run EMIX", modtypes.ErrInvalidFrameMix, testType)
+	}
 
 	if e.dp == nil {
 		return nil, fmt.Errorf("%w: executor has no dataplane", modtypes.ErrInvalidConfig)
@@ -288,6 +291,7 @@ func (e *Executor) buildY1564Service(cfg *modtypes.TestConfig) *dataplane.Y1564S
 	if cfg.FrameSize > 0 {
 		service.FrameSize = cfg.FrameSize
 	}
+	service.Emix = cfg.FrameMix
 
 	// Extract SLA and service parameters from config.
 	e.extractY1564Params(cfg, service)

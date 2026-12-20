@@ -132,6 +132,7 @@ ifeq ($(UNAME),Linux)
 	$(CC) $(CFLAGS) -o bin/test_packet_parse tests/c/test_packet_parse.c src/dataplane/common/packet.c $(C_LDFLAGS)
 	$(CC) $(CFLAGS) -o bin/test_latency_percentiles tests/c/test_latency_percentiles.c \
 		src/dataplane/common/latency.c $(C_LDFLAGS)
+	$(CC) $(CFLAGS) -o bin/test_imix_schedule tests/c/test_imix_schedule.c $(C_IMIX_SRCS) $(C_LDFLAGS)
 	$(CC) $(CFLAGS) -o bin/test_netally_reflector tests/c/test_netally_reflector.c \
 		src/reflector/netally.c src/reflector/packet.c src/reflector/util.c $(C_LDFLAGS)
 	$(CC) $(CFLAGS) -o bin/test_latency_lifecycle tests/c/test_latency_lifecycle.c \
@@ -164,6 +165,8 @@ ifeq ($(UNAME),Linux)
 		$(C_TEST_DATAPLANE_SRCS) $(C_LDFLAGS) -lxdp -lbpf
 	$(CC) $(CFLAGS) -o bin/test_xdp_platform_init tests/c/test_xdp_platform_init.c \
 		$(C_TEST_DATAPLANE_SRCS) $(C_LDFLAGS) -lxdp -lbpf
+	$(CC) $(CFLAGS) -o bin/test_imix_trial tests/c/test_imix_trial.c \
+		$(C_TEST_DATAPLANE_SRCS) $(C_LDFLAGS) -lxdp -lbpf
 	$(CC) $(CFLAGS) -Itests/c -o bin/test_packet_platform_init \
 		tests/c/test_packet_platform_init.c src/reflector/packet_platform.c \
 		src/reflector/util.c $(C_PLATFORM_INIT_WRAPS) $(C_LDFLAGS)
@@ -177,6 +180,7 @@ ifeq ($(UNAME),Linux)
 	./bin/test_protocols
 	./bin/test_packet_parse
 	./bin/test_latency_percentiles
+	./bin/test_imix_schedule
 	./bin/test_netally_reflector
 	./bin/test_latency_lifecycle
 	./bin/test_platform_fallback
@@ -193,6 +197,7 @@ ifeq ($(UNAME),Linux)
 	./bin/test_back_to_back_returned
 	./bin/test_wire_frame_size
 	./bin/test_xdp_platform_init
+	./bin/test_imix_trial
 	./bin/test_packet_platform_init
 	./bin/test_packet_platform_wait
 	./bin/test_xdp_caps
@@ -204,12 +209,14 @@ else ifeq ($(UNAME),Darwin)
 	$(CC) $(CFLAGS) -o bin/test_packet_parse tests/c/test_packet_parse.c src/dataplane/common/packet.c $(C_LDFLAGS)
 	$(CC) $(CFLAGS) -o bin/test_latency_percentiles tests/c/test_latency_percentiles.c \
 		src/dataplane/common/latency.c $(C_LDFLAGS)
+	$(CC) $(CFLAGS) -o bin/test_imix_schedule tests/c/test_imix_schedule.c $(C_IMIX_SRCS) $(C_LDFLAGS)
 	$(CC) $(CFLAGS) -o bin/test_netally_reflector tests/c/test_netally_reflector.c \
 		src/reflector/netally.c src/reflector/packet.c src/reflector/util.c $(C_LDFLAGS)
 	@echo "Running C tests..."
 	./bin/test_pacing
 	./bin/test_packet_parse
 	./bin/test_latency_percentiles
+	./bin/test_imix_schedule
 	./bin/test_netally_reflector
 	@echo "Note: Protocol tests require Linux networking APIs"
 else
@@ -240,6 +247,8 @@ c-test-asan: ## Build + run the dataplane parser tests under AddressSanitizer/UB
 		tests/c/test_packet_parse.c src/dataplane/common/packet.c -pthread -lm
 	$(CC) $(C_SAN_CFLAGS) -o bin/test_latency_percentiles_asan \
 		tests/c/test_latency_percentiles.c src/dataplane/common/latency.c -pthread -lm
+	$(CC) $(C_SAN_CFLAGS) -o bin/test_imix_schedule_asan \
+		tests/c/test_imix_schedule.c $(C_IMIX_SRCS) -pthread -lm
 	$(CC) $(C_SAN_CFLAGS) -o bin/test_netally_reflector_asan \
 		tests/c/test_netally_reflector.c src/reflector/netally.c src/reflector/packet.c \
 		src/reflector/util.c -pthread -lm
@@ -254,6 +263,8 @@ ifeq ($(UNAME),Linux)
 		tests/c/test_wire_frame_size.c $(C_TEST_DATAPLANE_SRCS) -pthread -lm -lxdp -lbpf
 	$(CC) $(C_SAN_CFLAGS) -o bin/test_xdp_platform_init_asan \
 		tests/c/test_xdp_platform_init.c $(C_TEST_DATAPLANE_SRCS) -pthread -lm -lxdp -lbpf
+	$(CC) $(C_SAN_CFLAGS) -o bin/test_imix_trial_asan \
+		tests/c/test_imix_trial.c $(C_TEST_DATAPLANE_SRCS) -pthread -lm -lxdp -lbpf
 	$(CC) $(C_SAN_CFLAGS) -Itests/c -o bin/test_packet_platform_init_asan \
 		tests/c/test_packet_platform_init.c src/reflector/packet_platform.c \
 		src/reflector/util.c $(C_PLATFORM_INIT_WRAPS) -pthread -lm
@@ -267,6 +278,7 @@ endif
 	@echo "Running packet-parser tests (ASAN)..."
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_packet_parse_asan
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_latency_percentiles_asan
+	ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_imix_schedule_asan
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_netally_reflector_asan
 ifeq ($(UNAME),Linux)
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_latency_lifecycle_asan
@@ -274,6 +286,7 @@ ifeq ($(UNAME),Linux)
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_rfc2544_warmup_stragglers_asan
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_wire_frame_size_asan
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_xdp_platform_init_asan
+	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_imix_trial_asan
 	# Leak detection on: this test exists because a failure exit mishandled the
 	# context it allocated, and a leak is the other way to get that wrong.
 	ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_packet_platform_init_asan
