@@ -499,7 +499,8 @@ stem service start
 stem service uninstall     # removes the service; the data directory stays
 ```
 
-The service restarts a daemon that fails twice, ten seconds apart, and then
+The service restarts a daemon that fails twice (ten seconds apart as the MSI
+registers it, five as `stem service install` does), and then
 stays failed, so a refused start (the data directory unusable, port 8444 in
 use) shows up in `stem service status` and `logs\stem.log` instead of
 respinning. The service binds 8444 only and never falls back to a neighbouring
