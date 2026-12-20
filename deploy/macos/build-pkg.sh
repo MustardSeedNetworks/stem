@@ -154,6 +154,16 @@ pkgbuild \
     --scripts "$SCRIPT_DIR/autoupdate-scripts" \
     "$BUILD_DIR/stem-autoupdate.pkg"
 
+# The hidden "Open the setup page" choice, always installed and last: no
+# payload, only the script that opens the first-run page in the console user's
+# browser once the service runs and its certificate is trusted.
+pkgbuild \
+    --nopayload \
+    --identifier "$PKG_ID.open-setup.pkg" \
+    --version "$VERSION" \
+    --scripts "$SCRIPT_DIR/open-scripts" \
+    "$BUILD_DIR/stem-open-setup.pkg"
+
 # Create distribution.xml with version substituted
 sed "s/__VERSION__/$VERSION/g" "$SCRIPT_DIR/distribution.xml" > "$BUILD_DIR/distribution.xml"
 

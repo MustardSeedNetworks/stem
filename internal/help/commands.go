@@ -772,6 +772,15 @@ The two values must match.`,
 				TechDesc:   "The address the daemon binds with stem web --host; a specific IP is named in its certificate",
 				LaymanDesc: "The address stem web listens on, if you set one",
 			},
+			{
+				Short:      "",
+				Long:       "--wait",
+				Type:       TypeDuration,
+				Default:    "0s",
+				Required:   false,
+				TechDesc:   "How long to wait for the service to write its certificate before trusting it, for an installer that has just started it",
+				LaymanDesc: "Give a service that has just started time to make its certificate",
+			},
 		},
 		Examples: []Example{
 			{
@@ -803,8 +812,9 @@ func ServiceCommand() CommandHelp {
 service. The service runs the web daemon (stem web) on port 8444 at boot and
 keeps its state under %ProgramData%\stem. Run it from an elevated prompt.
 
-The release zip's install.ps1 does the whole install: it copies stem.exe to
-Program Files, registers the service, opens the firewall and starts it.
+The MSI does the whole install: it puts stem.exe in Program Files, registers
+the service, creates the private data directory, opens the firewall to domain
+and private networks, starts the service and trusts its certificate.
 
 Actions:
   install    register the service, or update an existing registration

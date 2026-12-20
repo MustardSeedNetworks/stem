@@ -23,6 +23,9 @@ const setupCommandName = "setup"
 // setupCmd creates the administrator account without the browser, for a
 // headless or scripted install.
 func setupCmd(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
+	if len(args) > 0 && (args[0] == setupLinkVerb || args[0] == setupResetVerb) {
+		return setupInstallerCmd(args[0], daemonconn.ServiceDataDir(), args[1:], stdout, stderr)
+	}
 	fs := flag.NewFlagSet(setupCommandName, flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	username := fs.String("username", setupcode.DefaultUsername, "Administrator username")
@@ -30,6 +33,8 @@ func setupCmd(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 	fromStdin := fs.Bool("password-stdin", false, "Read the password from the first line of standard input")
 	fs.Usage = func() {
 		_, _ = fmt.Fprintln(stderr, `Usage: stem setup [--username NAME] (--generate-password | --password-stdin)
+       stem setup link [--open] [--wait DURATION] [--host HOST] [--port PORT]
+       stem setup reset
 
 Create the administrator account without the browser, for a headless or
 scripted install. A generated password is printed once; reading from
@@ -41,6 +46,17 @@ while it is held. Run as root or as the service account; root takes on the
 data directory's owner, so the service can read what is written. A daemon that
 is already set up is refused: reset a forgotten password with recovery from the
 sign-in page.
+
+stem setup link prints the first-run link, https://localhost:8444/setup#code=...,
+for the installed service, reading its one-time setup code so the operator never
+has to; with --open it shows the page in the browser of the user at the console
+and prints no code. --wait gives a service that has just started time to write
+its code. stem setup reset removes the service's setup-code directory so the
+service recreates it under its own account when it next starts; the packages run
+it with the service stopped. Both run as root, or from an elevated prompt on
+Windows. setup link exits 3 when the administrator account already exists, 4
+when there is no current code (the service is not running or its code expired)
+and 5 when nobody is signed in at the console.
 
 Flags:`)
 		fs.PrintDefaults()

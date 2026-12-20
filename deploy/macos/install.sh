@@ -32,6 +32,9 @@ install -m 644 -o root -g wheel "$SCRIPT_DIR/launchd/com.stem.plist" "$DAEMON_PL
 # runs `stem update --check on --automatic on`.
 install -m 644 -o root -g wheel "$SCRIPT_DIR/launchd/com.stem.update.plist" "$UPDATE_PLIST"
 
+# The service creates its setup-code directory afresh, locked down as it
+# requires, even after an earlier manual run left one behind.
+"$INSTALL_DIR/stem" setup reset >/dev/null || true
 launchctl bootstrap system "$DAEMON_PLIST"
 launchctl bootstrap system "$UPDATE_PLIST"
 
@@ -40,6 +43,14 @@ pgrep -f "$INSTALL_DIR/stem web" >/dev/null \
     || die "service loaded but is not running; see $INSTALL_DIR/logs/stem.error.log"
 
 echo "Stem $("$INSTALL_DIR/stem" version 2>/dev/null || echo unknown) is running."
-echo "Open https://localhost:8444 and finish first-run setup with the code in"
-echo "$INSTALL_DIR/setup/setup-code (sudo cat it), or stop the daemon and run: sudo $INSTALL_DIR/stem setup --generate-password"
+link_status=0
+link=$("$INSTALL_DIR/stem" setup link --wait 30s 2>/dev/null) || link_status=$?
+case "$link_status" in
+    0)
+        echo "Finish setup in your browser (the link works once, for 15 minutes):"
+        echo "  $link"
+        ;;
+    3) echo "Sign in at https://localhost:8444" ;;
+    *) echo "Open https://localhost:8444; the setup page explains how to finish setup." ;;
+esac
 echo "Logs: $INSTALL_DIR/logs/"

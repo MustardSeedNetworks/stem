@@ -1,0 +1,16 @@
+#!/bin/bash
+#
+# Post-install script for the hidden "Open the setup page" choice of The Stem
+# macOS .pkg
+#
+# Always installed, and last in distribution.xml: it runs after the trust
+# choice, so the first-run page opens, code filled in, in the browser of the
+# user at the console without a certificate warning. A command-line install
+# (installer -pkg, MDM) opens nothing, and neither does a host that is already
+# set up. It never fails the install.
+#
+
+if [[ -z "${COMMAND_LINE_INSTALL:-}" ]]; then
+    /usr/local/stem/stem setup link --open --wait 60s || true
+fi
+exit 0

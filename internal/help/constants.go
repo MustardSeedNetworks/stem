@@ -43,6 +43,7 @@ const (
 	TypeInteger        = "integer"
 	TypeIntegerSeconds = "integer (seconds)"
 	TypeBoolean        = "boolean"
+	TypeDuration       = "duration"
 	ValueFalse         = "false"
 	ValueAuto          = "auto"
 	ValueAll           = "all"

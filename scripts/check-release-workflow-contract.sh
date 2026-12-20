@@ -149,9 +149,9 @@ require "deploy/macos/build-pkg.sh"
 require "stem-*-darwin-arm64.tar.gz"
 require_step_condition "Install Syft and Cosign" \
   "if: \${{ github.event_name == 'push' && !inputs.dry_run }}"
-require_step_condition "SBOM, sign, and publish the .pkg" \
+require_step_condition "SBOM, sign, and publish the .pkg and the .msi" \
   "if: \${{ github.event_name == 'push' && !inputs.dry_run }}"
-require_step_condition "Capture provenance subjects including the .pkg" \
+require_step_condition "Capture provenance subjects including the .pkg and the .msi" \
   "if: \${{ github.event_name == 'push' && !inputs.dry_run }}"
 require_step_condition "Upload dry-run .pkg for inspection" \
   "if: \${{ github.event_name != 'push' || inputs.dry_run }}"
@@ -187,7 +187,7 @@ require "security delete-keychain"
 if ! awk '
   /- name: Notarize and staple the .pkg/ { notarize = NR }
   /- name: Install Syft and Cosign$/ { tools = NR }
-  /- name: SBOM, sign, and publish the .pkg/ { publish = NR }
+  /- name: SBOM, sign, and publish the .pkg and the .msi/ { publish = NR }
   END { exit !(notarize && tools && publish && notarize < tools && notarize < publish) }
 ' "$workflow"; then
   echo "release workflow contract: notarize and staple must run before the SBOM and cosign steps" >&2
@@ -246,17 +246,15 @@ for setting in 'draft: true' 'use_existing_draft: true'; do
     exit 1
   fi
 done
-# The Windows zip is the only Windows artifact, and it is the installer's only
-# delivery: without install.ps1 in it there is no way to register the service.
-if ! awk '
-  /^  - id: windows-archive$/ { in_archive = 1; next }
-  in_archive && /^  - id:/ { exit }
-  in_archive && /^[a-z]/ { exit }
-  in_archive && /^      - src: deploy\/windows\/install\.ps1$/ { src = 1; next }
-  in_archive && src && /^        dst: install\.ps1$/ { dst = 1 }
-  END { exit !(src && dst) }
-' "$goreleaser_config"; then
-  echo "release workflow contract: the windows-archive must ship deploy/windows/install.ps1 as install.ps1 ($goreleaser_config)" >&2
+# The MSI is the Windows installer (FR-F3): the release builds it from the
+# zip's stem.exe and publishes it with an SBOM, a signature, a checksum and a
+# provenance subject, like every other artifact. The zip carries no installer
+# script any more.
+require "uses: MustardSeedNetworks/.github/.github/actions/windows-msi@"
+require 'for artifact in "${PKG}" "${MSI}"; do'
+require 'shasum -a 256 "dist/${PKG}" "dist/${MSI}"'
+if grep -Fq 'install.ps1' "$goreleaser_config"; then
+  echo "release workflow contract: the Windows zip must not ship install.ps1; the MSI installs Stem ($goreleaser_config)" >&2
   exit 1
 fi
 require "gh release edit \"\$TARGET_TAG\" --draft=false"

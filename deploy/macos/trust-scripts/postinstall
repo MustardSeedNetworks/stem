@@ -13,7 +13,6 @@
 INSTALL_DIR="/usr/local/stem"
 STEM="$INSTALL_DIR/stem"
 MANUAL="open Settings > Daemon > Trust this certificate in the web UI"
-WAIT_SECONDS=30
 
 log() {
     /usr/bin/logger -t "stem-installer" "$1"
@@ -21,20 +20,8 @@ log() {
 }
 
 # The first start writes the certificate before it binds the port; an upgrade
-# finds the existing one at once. Reading the fingerprint is how install-ca
-# itself locates the file, and it changes nothing.
-waited=0
-until "$STEM" install-ca --print-fingerprint >/dev/null 2>&1; do
-    if [[ "$waited" -ge "$WAIT_SECONDS" ]]; then
-        log "Warning: Stem's certificate does not exist yet, so it was not trusted"
-        log "Start the service once, then $MANUAL"
-        exit 0
-    fi
-    sleep 1
-    waited=$((waited + 1))
-done
-
-if "$STEM" install-ca; then
+# finds the existing one at once.
+if "$STEM" install-ca --wait 60s; then
     log "Stem's certificate is trusted"
 else
     log "Warning: could not trust Stem's certificate; $MANUAL"

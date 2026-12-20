@@ -115,16 +115,16 @@ assert_rejected "provenance-condition-loosened" \
 # The .pkg is signed and published on a pushed release only; a dispatch must
 # not upload it to a release.
 assert_rejected "pkg-publish-without-event-check" \
-  "      - name: SBOM, sign, and publish the .pkg
+  "      - name: SBOM, sign, and publish the .pkg and the .msi
         if: \${{ github.event_name == 'push' && !inputs.dry_run }}" \
-  "      - name: SBOM, sign, and publish the .pkg
+  "      - name: SBOM, sign, and publish the .pkg and the .msi
         if: \${{ !inputs.dry_run }}"
 
 # The .pkg's provenance subjects are computed on a release only.
 assert_rejected "pkg-subjects-without-event-check" \
-  "      - name: Capture provenance subjects including the .pkg
+  "      - name: Capture provenance subjects including the .pkg and the .msi
         if: \${{ github.event_name == 'push' && !inputs.dry_run }}" \
-  "      - name: Capture provenance subjects including the .pkg
+  "      - name: Capture provenance subjects including the .pkg and the .msi
         if: \${{ !inputs.dry_run }}"
 
 # Provenance stops waiting for the .pkg, so it would ship unattested.
@@ -182,8 +182,8 @@ assert_rejected \
   $'      - name: Remove the signing keychain\n        if: ${{ env.SIGN == \'true\' }}'
 assert_rejected \
   "pkg-notarized-after-publish" \
-  "      - name: Capture provenance subjects including the .pkg" \
-  $'      - name: Notarize and staple the .pkg\n        run: true\n\n      - name: Capture provenance subjects including the .pkg'
+  "      - name: Capture provenance subjects including the .pkg and the .msi" \
+  $'      - name: Notarize and staple the .pkg\n        run: true\n\n      - name: Capture provenance subjects including the .pkg and the .msi'
 
 # --skip=validate returns to the publish path.
 assert_rejected "publish-skips-validation" \
@@ -272,13 +272,27 @@ assert_config_rejected "goreleaser-publishes" GORELEASER_CONFIG_PATH \
   '  draft: true' \
   '  draft: false'
 
-# The Windows zip stops carrying the installer, so nothing can register the service.
-assert_config_rejected "windows-archive-without-installer" GORELEASER_CONFIG_PATH \
+# The Windows zip goes back to shipping an installer script beside the MSI.
+assert_config_rejected "windows-archive-ships-install-ps1" GORELEASER_CONFIG_PATH \
   .goreleaser.yml \
-  '      - src: deploy/windows/install.ps1
+  '      - src: deploy/config/stem.yaml
+        dst: stem.yaml
+      # The installer' \
+  '      - src: deploy/config/stem.yaml
+        dst: stem.yaml
+      - src: deploy/windows/install.ps1
         dst: install.ps1
-' \
-  ''
+      # The installer'
+
+# The MSI is built but never gets its SBOM, signature and checksum.
+assert_rejected "msi-not-signed" \
+  'for artifact in "${PKG}" "${MSI}"; do' \
+  'for artifact in "${PKG}"; do'
+
+# The MSI is published without a provenance subject.
+assert_rejected "msi-without-provenance" \
+  'shasum -a 256 "dist/${PKG}" "dist/${MSI}"' \
+  'shasum -a 256 "dist/${PKG}"'
 
 # And the guard must still accept the real workflow — a checker that rejects
 # everything would pass every case above.

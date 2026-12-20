@@ -294,8 +294,16 @@ Stop the service first: the command refuses while the daemon holds the data
 directory. Run it as root or as the service account. A daemon that is already
 set up is refused; reset a forgotten password with recovery from the sign-in
 page. Without this command, an unclaimed daemon is set up in the browser with
-the one-time code it writes to <data directory>/setup/setup-code.`,
-		Usage: "stem setup [--username NAME] (--generate-password | --password-stdin)",
+the one-time code it writes to <data directory>/setup/setup-code.
+
+The packages run two more verbs as root (an elevated prompt on Windows).
+stem setup link [--open] [--wait DURATION] prints the first-run link, the
+setup page with that code filled in, so nobody has to read the file; --open
+shows it in the browser of the user at the console instead. It exits 3 once the
+administrator account exists and 4 when the service has no current code.
+stem setup reset removes the setup-code directory so the service recreates it
+under its own account when it next starts.`,
+		Usage: "stem setup [--username NAME] (--generate-password | --password-stdin) | setup link [--open] [--wait DURATION] | setup reset",
 		Flags: []FlagHelp{
 			{
 				Short:      "",
@@ -330,6 +338,11 @@ the one-time code it writes to <data directory>/setup/setup-code.`,
 				Desc:    "Set up a packaged install and print a generated password",
 				Command: "sudo systemctl stop stem && sudo stem setup --generate-password && sudo systemctl start stem",
 				Output:  "Administrator \"admin\" created. Password (shown once, store it now):",
+			},
+			{
+				Desc:    "Print the first-run link for the installed service",
+				Command: "sudo stem setup link --wait 30s",
+				Output:  "https://localhost:8444/setup#code=...",
 			},
 			{
 				Desc:    "Set up from a password file a provisioning tool wrote",
