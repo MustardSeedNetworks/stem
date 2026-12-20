@@ -160,6 +160,8 @@ ifeq ($(UNAME),Linux)
 		$(C_TEST_DATAPLANE_SRCS) $(C_LDFLAGS) -lxdp -lbpf
 	$(CC) $(CFLAGS) -o bin/test_wire_frame_size tests/c/test_wire_frame_size.c \
 		$(C_TEST_DATAPLANE_SRCS) $(C_LDFLAGS) -lxdp -lbpf
+	$(CC) $(CFLAGS) -o bin/test_xdp_platform_init tests/c/test_xdp_platform_init.c \
+		$(C_TEST_DATAPLANE_SRCS) $(C_LDFLAGS) -lxdp -lbpf
 	$(CC) $(CFLAGS) -Itests/c -o bin/test_packet_platform_init \
 		tests/c/test_packet_platform_init.c src/reflector/packet_platform.c \
 		src/reflector/util.c $(C_PLATFORM_INIT_WRAPS) $(C_LDFLAGS)
@@ -187,6 +189,7 @@ ifeq ($(UNAME),Linux)
 	./bin/test_rfc2544_warmup_stragglers
 	./bin/test_back_to_back_returned
 	./bin/test_wire_frame_size
+	./bin/test_xdp_platform_init
 	./bin/test_packet_platform_init
 	./bin/test_packet_platform_wait
 	./bin/test_xdp_caps
@@ -241,6 +244,8 @@ ifeq ($(UNAME),Linux)
 		tests/c/test_rfc2544_warmup_stragglers.c $(C_TEST_DATAPLANE_SRCS) -pthread -lm -lxdp -lbpf
 	$(CC) $(C_SAN_CFLAGS) -o bin/test_wire_frame_size_asan \
 		tests/c/test_wire_frame_size.c $(C_TEST_DATAPLANE_SRCS) -pthread -lm -lxdp -lbpf
+	$(CC) $(C_SAN_CFLAGS) -o bin/test_xdp_platform_init_asan \
+		tests/c/test_xdp_platform_init.c $(C_TEST_DATAPLANE_SRCS) -pthread -lm -lxdp -lbpf
 	$(CC) $(C_SAN_CFLAGS) -Itests/c -o bin/test_packet_platform_init_asan \
 		tests/c/test_packet_platform_init.c src/reflector/packet_platform.c \
 		src/reflector/util.c $(C_PLATFORM_INIT_WRAPS) -pthread -lm
@@ -259,6 +264,7 @@ ifeq ($(UNAME),Linux)
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_y1564_fdv_outlier_asan
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_rfc2544_warmup_stragglers_asan
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_wire_frame_size_asan
+	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_xdp_platform_init_asan
 	# Leak detection on: this test exists because a failure exit mishandled the
 	# context it allocated, and a leak is the other way to get that wrong.
 	ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_packet_platform_init_asan

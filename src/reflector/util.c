@@ -34,12 +34,10 @@
 #endif
 
 #ifdef __linux__
-#include <linux/bpf.h>
 #include <linux/ethtool.h>
-#include <linux/if_ether.h>
 #include <linux/sockios.h>
 
-#define XDP_VLAN_HLEN 4
+#include "stem_xdp_caps.h"
 #endif
 
 #ifdef __APPLE__
@@ -173,25 +171,6 @@ int get_interface_mac(const char *ifname, uint8_t mac[6])
     return 0;
 }
 
-#ifdef __linux__
-/*
- * The interface MTU, which sizes the receive buffers: a frame larger than its
- * buffer is truncated or dropped, never reflected (D-STEM-106).
- */
-int get_interface_mtu(const char *ifname)
-{
-    int fd = socket(AF_INET, SOCK_DGRAM, 0);
-    if (fd < 0) {
-        return -errno;
-    }
-    struct ifreq ifr = {0};
-    SAFE_STRNCPY(ifr.ifr_name, ifname, IFNAMSIZ);
-    int rc = ioctl(fd, SIOCGIFMTU, &ifr) < 0 ? -errno : ifr.ifr_mtu;
-    close(fd);
-    return rc;
-}
-#endif
-
 /*
  * Get number of RX queues for interface
  * Returns 1 if unable to determine (fallback)
@@ -267,22 +246,18 @@ bool interface_is_veth(const char *ifname)
 
 /*
  * Whether the interface's largest frame fits one XDP frame, for both XDP
- * rungs. The kernel caps a UMEM frame at one page and reserves
- * XDP_PACKET_HEADROOM in it, so AF_XDP drops a larger packet before it reaches
- * the socket; the in-kernel program declares no multi-buffer support and sums
- * no longer a checksum span than one such frame holds. Jumbo frames take
- * AF_PACKET, whose ring is sized from the MTU (D-STEM-106). The MAC header
- * allows two VLAN tags.
+ * rungs: AF_XDP drops a larger packet before it reaches the socket, and the
+ * in-kernel program declares no multi-buffer support and sums no longer a
+ * checksum span than one such frame holds. Jumbo frames take AF_PACKET, whose
+ * ring is sized from the MTU (D-STEM-106).
  */
 int xdp_check_mtu(const reflector_config_t *cfg, stem_xdp_failure_t *fail)
 {
-    uint32_t room = (uint32_t)cfg->frame_size - XDP_PACKET_HEADROOM;
-    uint32_t need = ETH_HLEN + 2 * XDP_VLAN_HLEN + (uint32_t)cfg->mtu;
-    if (need <= room) {
+    if (stem_xdp_mtu_fits((uint32_t)cfg->frame_size, cfg->mtu)) {
         return 0;
     }
-    reflector_log(LOG_INFO, "MTU %d of %s exceeds the %u bytes an XDP frame holds", cfg->mtu,
-                  cfg->ifname, room);
+    reflector_log(LOG_INFO, "MTU %d of %s does not fit a %d-byte XDP frame", cfg->mtu, cfg->ifname,
+                  cfg->frame_size);
     *fail = (stem_xdp_failure_t){.stage = STEM_XDP_STAGE_MTU, .err = EMSGSIZE};
     return -EMSGSIZE;
 }

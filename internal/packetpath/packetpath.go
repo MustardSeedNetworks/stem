@@ -171,7 +171,7 @@ func reasonDetail(r Reason, errno syscall.Errno) string {
 	case ReasonNotBuilt:
 		return "This edition has no XDP packet path."
 	case ReasonJumboMTU:
-		return "The interface MTU is larger than an XDP frame holds, so Stem reflects with AF_PACKET to keep jumbo frames."
+		return "The interface MTU is larger than an XDP frame holds, so Stem uses AF_PACKET to keep jumbo frames."
 	case ReasonDriverRejected:
 		return fmt.Sprintf("The network driver refused XDP (%s).", errno.Error())
 	}

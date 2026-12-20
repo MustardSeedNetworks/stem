@@ -16,7 +16,9 @@
 #include <stdint.h>
 #include <stdio.h>
 
+#include <linux/bpf.h>
 #include <linux/capability.h>
+#include <linux/if_ether.h>
 #include <sys/resource.h>
 #include <sys/syscall.h>
 #include <sys/utsname.h>
@@ -66,6 +68,17 @@ static inline bool stem_kernel_release_has_xdp_link(const char *release)
 static inline bool stem_memlock_fits(const struct rlimit *lim, bool ipc_lock, uint64_t umem_bytes)
 {
     return ipc_lock || lim->rlim_cur == RLIM_INFINITY || (uint64_t)lim->rlim_cur >= umem_bytes;
+}
+
+#define STEM_XDP_VLAN_HLEN 4
+
+/* Whether a packet at `mtu` fits one UMEM frame of `frame_size` bytes. The
+ * kernel caps a UMEM frame at one page and reserves XDP_PACKET_HEADROOM in it,
+ * so a larger packet is dropped before it reaches the socket and cannot be
+ * copied into a frame to send. The MAC header allows two VLAN tags. */
+static inline bool stem_xdp_mtu_fits(uint32_t frame_size, int mtu)
+{
+    return ETH_HLEN + 2 * STEM_XDP_VLAN_HLEN + (uint32_t)mtu <= frame_size - XDP_PACKET_HEADROOM;
 }
 
 /* Everything that can be known about XDP before anything is loaded: the

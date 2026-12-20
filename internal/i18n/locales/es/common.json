@@ -302,7 +302,7 @@
         "interface_busy": "Otro programa ya usa XDP en esta interfaz.",
         "memlock_limit": "El límite de memoria bloqueada es demasiado bajo para los búferes de recepción.",
         "not_built": "Esta edición no tiene ruta de paquetes XDP.",
-        "jumbo_mtu": "El MTU de la interfaz es mayor de lo que cabe en una trama XDP, así que Stem refleja con AF_PACKET para conservar las tramas jumbo."
+        "jumbo_mtu": "El MTU de la interfaz es mayor de lo que cabe en una trama XDP, así que Stem usa AF_PACKET para conservar las tramas jumbo."
       }
     },
     "hostReadiness": {

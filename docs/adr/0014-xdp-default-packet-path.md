@@ -280,7 +280,7 @@ Fallback reason codes (closed set):
 | `interface_busy` | Another XDP program is attached (EBUSY/EEXIST) | "Another program already uses XDP on this interface." |
 | `memlock_limit` | UMEM allocation hits RLIMIT_MEMLOCK | "The memory-lock limit is too low for the receive buffers." |
 | `not_built` | Portable (pure Go) build | "This edition has no XDP packet path." |
-| `jumbo_mtu` | The interface MTU, plus a MAC header with two VLAN tags, exceeds what one UMEM frame holds (one page less `XDP_PACKET_HEADROOM`, 3840 bytes on 4 KiB pages); added 2026-12-19, D-STEM-106 | "The interface MTU is larger than an XDP frame holds, so Stem reflects with AF_PACKET to keep jumbo frames." |
+| `jumbo_mtu` | The interface MTU, plus a MAC header with two VLAN tags, exceeds what one UMEM frame holds (one page less `XDP_PACKET_HEADROOM`, 3840 bytes on 4 KiB pages); added 2026-12-19, D-STEM-106; the test master since D-STEM-108 | "The interface MTU is larger than an XDP frame holds, so Stem uses AF_PACKET to keep jumbo frames." |
 
 **Amendment 2026-12-19 (D-STEM-106).** The kernel refuses a UMEM chunk
 larger than a page (measured on Fedora 7.3: 8192 and 16384 both `EINVAL`,
@@ -290,6 +290,15 @@ answered nothing at MTU 9000. On such a link the ladder now stops before the
 program load with `jumbo_mtu` and runs AF_PACKET, whose ring frames are sized
 from the MTU read at each start. Multi-buffer AF_XDP (`XDP_USE_SG`, a
 frags-aware program, kernel 6.6+) would keep XDP there; it is not built.
+
+**Amendment 2026-12-20 (D-STEM-108).** The test master had the same limit,
+and worse: a 9000-byte frame was copied into a 4096-byte UMEM frame, so a
+jumbo trial over XDP counted frames sent that never left. Its XDP init now
+applies the same MTU check after the privilege precheck and falls back to
+AF_PACKET with `jumbo_mtu`; AF_PACKET's 64 KiB receive buffer already held a
+jumbo frame. A frame longer than a UMEM frame that still reaches XDP (a frame
+size above the MTU) is counted as a send error, as AF_PACKET's `sendto`
+refuses it.
 
 The Reflector page and Settings > Interfaces show `path`, the attach mode and
 `detail`, at the size of the existing XDP-support line. The fallback is
