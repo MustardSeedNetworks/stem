@@ -342,7 +342,6 @@ uint64_t get_timestamp_ns(void);
 #ifdef __linux__
 #include <sched.h>
 int  pick_worker_cpu(const cpu_set_t *allowed, int worker_id, int num_workers);
-int  get_interface_mtu(const char *ifname);
 bool interface_is_veth(const char *ifname);
 int  xdp_check_mtu(const reflector_config_t *cfg, stem_xdp_failure_t *fail);
 #endif

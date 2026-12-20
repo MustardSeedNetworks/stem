@@ -18,6 +18,7 @@ import (
 
 	"golang.org/x/sys/unix"
 
+	"github.com/MustardSeedNetworks/stem/internal/packetpath"
 	"github.com/MustardSeedNetworks/stem/internal/reflector/config"
 	reflectordp "github.com/MustardSeedNetworks/stem/internal/reflector/dataplane"
 )
@@ -114,9 +115,9 @@ func newLinkMaster(t *testing.T) *Context {
 	return master
 }
 
-// runTrial runs one RFC 2544 trial at rate and returns the frames it sent and
-// received back.
-func runTrial(t *testing.T, master *Context, rate float64) (uint64, uint64) {
+// runTrial runs one RFC 2544 trial of frameSize-byte frames at rate and
+// returns the frames it sent and received back.
+func runTrial(t *testing.T, master *Context, frameSize uint32, rate float64) (uint64, uint64) {
 	t.Helper()
 	cfg := PeerConfig(vethMaster, reflectorIP, reflectorPort)
 	cfg.InitialRatePct = rate
@@ -125,7 +126,7 @@ func runTrial(t *testing.T, master *Context, rate float64) (uint64, uint64) {
 	if err := master.Configure(&cfg); err != nil {
 		t.Fatalf("configure test master: %v", err)
 	}
-	results, err := master.runThroughputTestInternal(512)
+	results, err := master.runThroughputTestInternal(frameSize)
 	if err != nil || len(results) != 1 {
 		t.Fatalf("trial: %v (%d results)", err, len(results))
 	}
@@ -137,19 +138,19 @@ func runTrial(t *testing.T, master *Context, rate float64) (uint64, uint64) {
 	return sent, recv
 }
 
-// trialsAccountForEveryFrame runs one RFC 2544 trial at each rate, stops the
-// reflector and returns its statistics. Every frame the test master sent must
-// have been recognised by the reflector or dropped by its kernel socket, and
-// every frame the reflector sent back must have arrived. A loss tolerance
-// fails on a busy host, where the reflector's receive ring overflows; the
-// reflector's drop count explains that loss exactly (stem#1725).
+// trialsAccountForEveryFrame runs one RFC 2544 trial of frameSize-byte frames
+// at each rate, stops the reflector and returns its statistics. Every frame the
+// test master sent must have been recognised by the reflector or dropped by its
+// kernel socket, and every frame the reflector sent back must have arrived. A
+// loss tolerance fails on a busy host, where the reflector's receive ring
+// overflows; the reflector's drop count explains that loss exactly (stem#1725).
 func trialsAccountForEveryFrame(
-	t *testing.T, master *Context, reflector *reflectordp.Dataplane, rates ...float64,
+	t *testing.T, master *Context, reflector *reflectordp.Dataplane, frameSize uint32, rates ...float64,
 ) reflectordp.Stats {
 	t.Helper()
 	var sent, recv uint64
 	for _, rate := range rates {
-		trialSent, trialRecv := runTrial(t, master, rate)
+		trialSent, trialRecv := runTrial(t, master, frameSize, rate)
 		sent += trialSent
 		recv += trialRecv
 	}
@@ -196,7 +197,7 @@ func requireRoot(t *testing.T) {
 func TestAFXDPTrialReceivesFromReflectingPeer(t *testing.T) {
 	requireRoot(t)
 	master, reflector := newReflectedLink(t, 1, false)
-	trialsAccountForEveryFrame(t, master, reflector, 1, 50)
+	trialsAccountForEveryFrame(t, master, reflector, 512, 1, 50)
 
 	// The trials prove nothing about AF_XDP if the test master fell back to
 	// AF_PACKET; an attached program is what the AF_XDP path adds.
@@ -206,6 +207,72 @@ func TestAFXDPTrialReceivesFromReflectingPeer(t *testing.T) {
 	master.Close()
 	if xdpAttached(t, vethMaster) {
 		t.Error("XDP program still attached after the test master closed")
+	}
+}
+
+// RFC 2544 sends 9000-byte frames and a UMEM frame is one page, so the test
+// master could neither send nor receive one over AF_XDP (D-STEM-108). At a
+// jumbo MTU it refuses XDP before loading anything and measures over AF_PACKET,
+// and says why. The reflector does the same (D-STEM-106), on either path it is
+// asked for.
+func TestJumboTrialFallsBackToAFPacket(t *testing.T) {
+	requireRoot(t)
+	for _, reflectorAFXDP := range []bool{false, true} {
+		t.Run("reflectorAFXDP="+strconv.FormatBool(reflectorAFXDP), func(t *testing.T) {
+			addVethPair(t, 1)
+			for _, iface := range []string{vethMaster, vethReflector} {
+				ip(t, "link", "set", iface, "mtu", "9000")
+			}
+			reflector := startReflector(t, reflectorAFXDP)
+			reflectorPath, _ := reflector.PacketPath()
+			master := newLinkMaster(t)
+			trialsAccountForEveryFrame(t, master, reflector, 9000, 1, 50)
+
+			masterPath, _ := master.PacketPath()
+			requireJumboFallback(t, "test master", masterPath, vethMaster)
+			if reflectorAFXDP {
+				requireJumboFallback(t, "reflector", reflectorPath, vethReflector)
+			}
+		})
+	}
+}
+
+// requireJumboFallback fails unless a dataplane asked for XDP on iface ran
+// AF_PACKET because of the MTU and left no XDP program behind.
+func requireJumboFallback(t *testing.T, name string, path packetpath.PacketPath, iface string) {
+	t.Helper()
+	if path.Path != packetpath.PathAFPacket {
+		t.Errorf("%s packet path %+v, want AF_PACKET", name, path)
+	}
+	if path.FallbackReason == nil || *path.FallbackReason != packetpath.ReasonJumboMTU {
+		t.Errorf("%s fallback reason %v, want %s", name, path.FallbackReason, packetpath.ReasonJumboMTU)
+	}
+	if xdpAttached(t, iface) {
+		t.Errorf("an XDP program is on %s after the %s refused XDP", iface, name)
+	}
+}
+
+// A frame longer than a UMEM frame was copied past it, so a 9000-byte trial on
+// a standard-MTU link over AF_XDP wrote into the next frames, or past the UMEM,
+// and counted frames sent that never left (D-STEM-108). It is a send error
+// instead, as it is over AF_PACKET.
+func TestAFXDPSendsNothingLongerThanItsFrame(t *testing.T) {
+	requireRoot(t)
+	master, _ := newReflectedLink(t, 1, false)
+	runTrial(t, master, 512, 1)
+	if path, _ := master.PacketPath(); path.Path != packetpath.PathXDP {
+		t.Fatalf("packet path %+v, want XDP", path)
+	}
+
+	results, err := master.runThroughputTestInternal(9000)
+	if err != nil {
+		t.Logf("9000-byte trial: %v", err)
+	}
+	for _, r := range results {
+		if r.FramesTested != 0 || r.FramesReceived != 0 {
+			t.Errorf("9000-byte trial over a 4096-byte UMEM frame sent %d and received %d",
+				r.FramesTested, r.FramesReceived)
+		}
 	}
 }
 
@@ -244,7 +311,7 @@ func TestAFXDPReceivesOnEveryQueue(t *testing.T) {
 			// An AF_PACKET reflector, so XPS picks its transmit queue.
 			master, reflector := newReflectedLink(t, queues, false)
 			reflectInto(t, queues-1, queues)
-			trialsAccountForEveryFrame(t, master, reflector, 1, 50)
+			trialsAccountForEveryFrame(t, master, reflector, 512, 1, 50)
 			if !xdpAttached(t, vethMaster) {
 				t.Error("no XDP program on the test master's interface: the trials did not run over AF_XDP")
 			}
@@ -269,7 +336,7 @@ func TestReflectorAFXDPRunsInCopyMode(t *testing.T) {
 	// A received frame the reflector does not recognise was overwritten in a
 	// UMEM frame handed to the kernel twice, and a reflected frame that never
 	// arrives was left in its TX ring (stem#1711).
-	st := trialsAccountForEveryFrame(t, master, reflector, 1, 50)
+	st := trialsAccountForEveryFrame(t, master, reflector, 512, 1, 50)
 	// Each trial primes the test master's neighbour entry with one UDP
 	// datagram, the only frame on the link that is not a test frame.
 	const trials = 2
@@ -458,7 +525,7 @@ func TestHostTrafficPassesAFXDPTestMaster(t *testing.T) {
 	}
 
 	master := newLinkMaster(t)
-	runTrial(t, master, 1)
+	runTrial(t, master, 512, 1)
 	if !xdpAttached(t, vethMaster) {
 		t.Fatal("no XDP program on the test master's interface: it fell back to AF_PACKET")
 	}

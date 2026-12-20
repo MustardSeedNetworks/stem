@@ -18,6 +18,7 @@
 #include "platform_config.h"
 #include "reflector.h"
 #include "stem_errno.h"
+#include "stem_netif.h"
 #if HAVE_AF_XDP
 #include "stem_xdp_caps.h"
 #include "stem_xdp_reflect.h"
@@ -464,7 +465,7 @@ static int start_packet_path(reflector_ctx_t *rctx)
 
     /* Read at each start: the receive buffers are sized for the MTU the link
      * has now, which may have changed since the reflector was created. */
-    int mtu = get_interface_mtu(rctx->config.ifname);
+    int mtu = stem_interface_mtu(rctx->config.ifname);
     if (mtu < 0) {
         reflector_log(LOG_WARN, "Failed to read the MTU of %s (%s); sizing for 1500",
                       rctx->config.ifname, stem_strerror(-mtu));
