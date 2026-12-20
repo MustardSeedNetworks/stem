@@ -140,22 +140,6 @@ static double calc_rate_mbps(uint64_t packets, uint32_t frame_size, double elaps
     return (bytes * 8.0) / (elapsed_sec * 1e6);
 }
 
-/**
- * Compare latencies for qsort
- */
-static int compare_latency(const void *a, const void *b)
-{
-    uint64_t la = *(const uint64_t *)a;
-    uint64_t lb = *(const uint64_t *)b;
-    if (la < lb) {
-        return -1;
-    }
-    if (la > lb) {
-        return 1;
-    }
-    return 0;
-}
-
 /* FDV quantile, in thousandths: the 99.9th percentile. */
 #define FDV_QUANTILE_PERMILLE 999
 
@@ -184,7 +168,7 @@ static void calc_latency_stats(const uint64_t *samples, uint32_t count, double *
         return;
     }
     memcpy(sorted, samples, count * sizeof(uint64_t));
-    qsort(sorted, count, sizeof(uint64_t), compare_latency);
+    qsort(sorted, count, sizeof(uint64_t), rfc2544_compare_u64);
 
     /* Calculate stats */
     uint64_t sum = 0;
@@ -200,8 +184,7 @@ static void calc_latency_stats(const uint64_t *samples, uint32_t count, double *
      * 2-point FDV, MEF 10.3 Frame Delay Range), not max - min: one late frame
      * must not set a service's verdict (#1681). Nearest-rank 99.9th
      * percentile; below 1000 samples that is the maximum. */
-    uint32_t rank = (uint32_t)(((uint64_t)count * FDV_QUANTILE_PERMILLE + 999) / 1000);
-    *fdv_ms       = (sorted[rank - 1] - sorted[0]) / 1e6;
+    *fdv_ms = (rfc2544_nearest_rank(sorted, count, FDV_QUANTILE_PERMILLE) - sorted[0]) / 1e6;
 
     free(sorted);
 }

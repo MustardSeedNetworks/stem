@@ -130,6 +130,8 @@ ifeq ($(UNAME),Linux)
 	$(CC) $(CFLAGS) -o bin/test_pacing tests/c/test_pacing.c $(C_PACING_SRCS) $(C_LDFLAGS)
 	$(CC) $(CFLAGS) -o bin/test_protocols tests/c/test_protocols.c $(C_PROTO_SRCS) $(C_LDFLAGS)
 	$(CC) $(CFLAGS) -o bin/test_packet_parse tests/c/test_packet_parse.c src/dataplane/common/packet.c $(C_LDFLAGS)
+	$(CC) $(CFLAGS) -o bin/test_latency_percentiles tests/c/test_latency_percentiles.c \
+		src/dataplane/common/latency.c $(C_LDFLAGS)
 	$(CC) $(CFLAGS) -o bin/test_netally_reflector tests/c/test_netally_reflector.c \
 		src/reflector/netally.c src/reflector/packet.c src/reflector/util.c $(C_LDFLAGS)
 	$(CC) $(CFLAGS) -o bin/test_latency_lifecycle tests/c/test_latency_lifecycle.c \
@@ -174,6 +176,7 @@ ifeq ($(UNAME),Linux)
 	./bin/test_pacing
 	./bin/test_protocols
 	./bin/test_packet_parse
+	./bin/test_latency_percentiles
 	./bin/test_netally_reflector
 	./bin/test_latency_lifecycle
 	./bin/test_platform_fallback
@@ -199,11 +202,14 @@ else ifeq ($(UNAME),Darwin)
 	mkdir -p bin
 	$(CC) $(CFLAGS) -o bin/test_pacing tests/c/test_pacing.c $(C_PACING_SRCS) $(C_LDFLAGS)
 	$(CC) $(CFLAGS) -o bin/test_packet_parse tests/c/test_packet_parse.c src/dataplane/common/packet.c $(C_LDFLAGS)
+	$(CC) $(CFLAGS) -o bin/test_latency_percentiles tests/c/test_latency_percentiles.c \
+		src/dataplane/common/latency.c $(C_LDFLAGS)
 	$(CC) $(CFLAGS) -o bin/test_netally_reflector tests/c/test_netally_reflector.c \
 		src/reflector/netally.c src/reflector/packet.c src/reflector/util.c $(C_LDFLAGS)
 	@echo "Running C tests..."
 	./bin/test_pacing
 	./bin/test_packet_parse
+	./bin/test_latency_percentiles
 	./bin/test_netally_reflector
 	@echo "Note: Protocol tests require Linux networking APIs"
 else
@@ -232,6 +238,8 @@ c-test-asan: ## Build + run the dataplane parser tests under AddressSanitizer/UB
 	mkdir -p bin
 	$(CC) $(C_SAN_CFLAGS) -o bin/test_packet_parse_asan \
 		tests/c/test_packet_parse.c src/dataplane/common/packet.c -pthread -lm
+	$(CC) $(C_SAN_CFLAGS) -o bin/test_latency_percentiles_asan \
+		tests/c/test_latency_percentiles.c src/dataplane/common/latency.c -pthread -lm
 	$(CC) $(C_SAN_CFLAGS) -o bin/test_netally_reflector_asan \
 		tests/c/test_netally_reflector.c src/reflector/netally.c src/reflector/packet.c \
 		src/reflector/util.c -pthread -lm
@@ -258,6 +266,7 @@ ifeq ($(UNAME),Linux)
 endif
 	@echo "Running packet-parser tests (ASAN)..."
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_packet_parse_asan
+	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_latency_percentiles_asan
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_netally_reflector_asan
 ifeq ($(UNAME),Linux)
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_latency_lifecycle_asan

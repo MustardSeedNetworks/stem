@@ -274,6 +274,7 @@ func newLatencyStats(l C.latency_stats_t) LatencyStats {
 		P50Ns:    float64(l.p50_ns),
 		P95Ns:    float64(l.p95_ns),
 		P99Ns:    float64(l.p99_ns),
+		P999Ns:   float64(l.p999_ns),
 	}
 }
 

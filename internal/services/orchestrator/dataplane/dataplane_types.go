@@ -50,6 +50,7 @@ type LatencyStats struct {
 	P50Ns    float64
 	P95Ns    float64
 	P99Ns    float64
+	P999Ns   float64
 }
 
 // ThroughputResult from binary search test. MaxRate* are measurements of what

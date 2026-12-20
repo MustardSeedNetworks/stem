@@ -52,6 +52,7 @@ type LatencyStats struct {
 	P50Ns    float64
 	P95Ns    float64
 	P99Ns    float64
+	P999Ns   float64
 }
 
 // ThroughputResult holds RFC 2544 throughput test results. MaxRate* are

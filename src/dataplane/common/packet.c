@@ -546,61 +546,6 @@ void rfc2544_seq_tracker_destroy(seq_tracker_t *tracker)
 }
 
 /* ============================================================================
- * Latency Statistics
- * ============================================================================ */
-
-/**
- * Calculate latency statistics from samples
- *
- * @param samples Array of latency samples (nanoseconds)
- * @param count Number of samples
- * @param stats Output statistics
- */
-void rfc2544_calc_latency_stats(const uint64_t *samples, uint32_t count, latency_stats_t *stats)
-{
-    if (!samples || count == 0 || !stats) {
-        if (stats) {
-            memset(stats, 0, sizeof(*stats));
-        }
-        return;
-    }
-
-    /* Find min, max, sum */
-    uint64_t min_ns = UINT64_MAX;
-    uint64_t max_ns = 0;
-    uint64_t sum_ns = 0;
-
-    for (uint32_t i = 0; i < count; i++) {
-        if (samples[i] < min_ns) {
-            min_ns = samples[i];
-        }
-        if (samples[i] > max_ns) {
-            max_ns = samples[i];
-        }
-        sum_ns += samples[i];
-    }
-
-    stats->count  = count;
-    stats->min_ns = (double)min_ns;
-    stats->max_ns = (double)max_ns;
-    stats->avg_ns = (double)sum_ns / count;
-
-    /* Calculate jitter (mean absolute deviation) */
-    double jitter_sum = 0;
-    for (uint32_t i = 0; i < count; i++) {
-        double diff = (double)samples[i] - stats->avg_ns;
-        jitter_sum += (diff > 0) ? diff : -diff;
-    }
-    stats->jitter_ns = jitter_sum / count;
-
-    /* Calculate percentiles (requires sorting - simplified version) */
-    /* For accurate percentiles, would need to sort samples */
-    stats->p50_ns = stats->avg_ns; /* Approximation */
-    stats->p95_ns = stats->avg_ns + 2 * stats->jitter_ns;
-    stats->p99_ns = stats->max_ns;
-}
-
-/* ============================================================================
  * ITU-T Y.1564 Packet Generation
  * ============================================================================
  *

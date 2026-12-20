@@ -365,12 +365,12 @@ int tsn_scheduled_latency_test(rfc2544_ctx_t *ctx, const tsn_config_t *config,
         return ret;
     }
 
-    result->samples        = (uint32_t)trial.packets_recv;
+    result->samples        = (uint32_t)trial.latency.count;
     result->latency_min_ns = trial.latency.min_ns;
     result->latency_avg_ns = trial.latency.avg_ns;
     result->latency_max_ns = trial.latency.max_ns;
     result->latency_99_ns  = trial.latency.p99_ns;
-    result->latency_999_ns = trial.latency.p99_ns * 1.1; /* Approximate 99.9th */
+    result->latency_999_ns = trial.latency.p999_ns;
     result->jitter_ns      = trial.latency.jitter_ns;
 
     /* Check against thresholds */
