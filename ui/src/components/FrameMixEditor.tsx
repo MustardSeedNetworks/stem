@@ -15,6 +15,7 @@ import { useTranslation } from 'react-i18next';
 import {
   DEFAULT_EMIX,
   type FrameMixEntry,
+  type FrameMixError,
   frameMixError,
   frameMixMean,
   MAX_FRAME_MIX_ENTRIES,
@@ -43,7 +44,19 @@ export function FrameMixEditor({ kind, value, onChange }: FrameMixEditorProps): 
   const { t } = useTranslation('settings');
   const minSize = kind === 'emix' ? MIN_EXTENDED_FRAME_SIZE : MIN_FRAME_MIX_SIZE;
   const preset = kind === 'emix' ? DEFAULT_EMIX : SIMPLE_IMIX;
-  const error = value ? frameMixError(value, minSize) : undefined;
+  const mixError = value ? frameMixError(value, minSize) : undefined;
+  // Literal keys, so the locale gate can see every one this editor uses.
+  const copy =
+    kind === 'emix'
+      ? { toggle: t('testConfig.frameMix.emixToggle'), hint: t('testConfig.frameMix.emixHint') }
+      : { toggle: t('testConfig.frameMix.imixToggle'), hint: t('testConfig.frameMix.imixHint') };
+  const errorText: Record<FrameMixError, string> = {
+    count: t('testConfig.frameMix.errors.count'),
+    size: t('testConfig.frameMix.errors.size'),
+    emixSize: t('testConfig.frameMix.errors.emixSize'),
+    weight: t('testConfig.frameMix.errors.weight'),
+    duplicate: t('testConfig.frameMix.errors.duplicate'),
+  };
 
   const update = (index: number, field: keyof FrameMixEntry, raw: string): void => {
     if (!value) return;
@@ -61,15 +74,15 @@ export function FrameMixEditor({ kind, value, onChange }: FrameMixEditorProps): 
         data-testid={`${kind}-toggle`}
         checked={value !== undefined}
         onChange={(on) => onChange(on ? [...preset] : undefined)}
-        label={t(`testConfig.frameMix.${kind}Toggle`)}
-        description={t(`testConfig.frameMix.${kind}Hint`)}
+        label={copy.toggle}
+        description={copy.hint}
       />
       {value ? (
         <FormField
           group
           size="lg"
           label={kind.toUpperCase()}
-          error={error ? t(`testConfig.frameMix.errors.${error}`) : undefined}
+          error={mixError ? errorText[mixError] : undefined}
         >
           <div className="stack-sm">
             {kind === 'imix' ? (
