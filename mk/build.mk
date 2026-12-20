@@ -83,6 +83,30 @@ C_XDP_SRCS    := $(wildcard src/dataplane/linux_xdp/*.c)
 # come out identical, and the cached test binary would keep the old C.
 CGO_DATAPLANE_PKGS := internal/reflector/dataplane internal/services/orchestrator/dataplane
 
+# The in-kernel reflection program (ADR-0014 §3). src/reflector/xdp_reflect.c
+# embeds the object, so it is built before the library. clang's BPF target
+# does not search the multiarch include directory where Debian and Ubuntu keep
+# <asm/types.h>, so it is named when it exists. libbpf's headers use GNU
+# asm, hence gnu23.
+BPF_CLANG ?= $(firstword $(shell command -v clang clang-18 2>/dev/null))
+BPF_CFLAGS := -std=gnu23 -O2 -g -Wall -Wextra -Werror -target bpf -Iinclude \
+	$(addprefix -I,$(wildcard /usr/include/$(shell uname -m)-linux-gnu))
+BPF_OBJ := build/stem_xdp_reflect.bpf.o
+BPF_DEPS := src/bpf/stem_xdp_reflect.bpf.c include/stem_xdp_reflect.h \
+	include/stem_reflect_defs.h include/stem_signatures.h
+
+.PHONY: bpf
+bpf: $(BPF_OBJ) ## Build the in-kernel XDP reflection program
+
+$(BPF_OBJ): $(BPF_DEPS)
+	@test -n "$(BPF_CLANG)" || { echo "clang is required to build $@"; exit 1; }
+	mkdir -p build
+	$(BPF_CLANG) $(BPF_CFLAGS) -c $< -o $@
+
+ifeq ($(UNAME),Linux)
+dataplane: $(BPF_OBJ)
+endif
+
 # Build C dataplane library (default: AF_PACKET on Linux, common libs on macOS)
 dataplane: ## Build C dataplane (Linux: AF_PACKET, macOS: common libs only)
 ifeq ($(UNAME),Linux)

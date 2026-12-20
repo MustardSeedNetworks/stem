@@ -242,6 +242,28 @@ int get_num_rx_queues(const char *ifname)
 
 #ifdef __linux__
 /*
+ * Whether the interface is a veth. A frame a veth sends with native XDP_TX is
+ * dropped unless its peer runs NAPI (GRO on, or an XDP program of its own),
+ * which nothing on this end can see or change; generic XDP_TX goes through
+ * the peer's normal receive path and always arrives.
+ */
+bool interface_is_veth(const char *ifname)
+{
+    int fd = socket(AF_INET, SOCK_DGRAM, 0);
+    if (fd < 0) {
+        return false;
+    }
+    struct ethtool_drvinfo info = {.cmd = ETHTOOL_GDRVINFO};
+    struct ifreq           ifr  = {.ifr_data = (char *)&info};
+    SAFE_STRNCPY(ifr.ifr_name, ifname, IFNAMSIZ);
+    bool veth = ioctl(fd, SIOCETHTOOL, &ifr) == 0 && strcmp(info.driver, "veth") == 0;
+    close(fd);
+    return veth;
+}
+#endif
+
+#ifdef __linux__
+/*
  * Choose the CPU for one worker from the CPUs this thread may run on, or -1
  * to leave placement to the scheduler.
  *

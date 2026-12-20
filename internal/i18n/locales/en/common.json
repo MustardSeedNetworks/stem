@@ -291,6 +291,7 @@
       },
       "zeroCopy": "zero-copy",
       "copy": "copy",
+      "inKernel": "answered in the kernel",
       "normalPriority": "Replies run at normal priority: this host did not grant real-time priority, so they can wait behind other work.",
       "reason": {
         "unprivileged_container": "Stem runs in an unprivileged container, which cannot use XDP. Run it in a VM or on the host for full speed.",

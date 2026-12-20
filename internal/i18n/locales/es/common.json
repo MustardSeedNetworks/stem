@@ -291,6 +291,7 @@
       },
       "zeroCopy": "copia cero",
       "copy": "copia",
+      "inKernel": "respondido en el kernel",
       "normalPriority": "Las respuestas se ejecutan con prioridad normal: este host no concedió prioridad de tiempo real, así que pueden esperar detrás de otro trabajo.",
       "reason": {
         "unprivileged_container": "Stem se ejecuta en un contenedor sin privilegios, que no puede usar XDP. Ejecútelo en una VM o en el host para obtener la máxima velocidad.",

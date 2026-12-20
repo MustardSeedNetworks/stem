@@ -19,6 +19,7 @@ func FactsFromC(p unsafe.Pointer) Facts {
 	c := (*C.stem_packet_path_t)(p)
 	f := Facts{
 		ZeroCopy:        bool(c.zero_copy),
+		InKernelReflect: bool(c.in_kernel_reflect),
 		Queues:          int(c.queues),
 		RealtimeWorkers: int(c.realtime_workers),
 		FailedStage:     Stage(c.xdp_failure.stage),

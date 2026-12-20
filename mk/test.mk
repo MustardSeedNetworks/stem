@@ -14,6 +14,7 @@
 
 .PHONY: test test-all test-backend test-backend-quiet test-frontend test-frontend-quiet \
         test-coverage test-coverage-html c-test c-test-asan c-fuzz c-fuzz-reflector c-bench \
+        c-test-xdp c-fuzz-xdp \
         c-bench-compare smoke-test \
         test-e2e test-e2e-ui test-e2e-install check-stale-tests validate-touched
 
@@ -285,6 +286,31 @@ c-fuzz-reflector: ## Fuzz the reflector frame path under libFuzzer+ASAN (FUZZ_SE
 		src/reflector/packet.c src/reflector/netally.c src/reflector/util.c
 	@echo "Fuzzing reflector frame path for $(FUZZ_SECONDS)s..."
 	ASAN_OPTIONS=detect_leaks=0 ./bin/fuzz_reflector -max_total_time=$(FUZZ_SECONDS) -print_final_stats=1
+
+# The in-kernel reflection program against the userspace worker (ADR-0014
+# Tests). Both need CAP_BPF and CAP_NET_ADMIN to load the program: c-test-xdp
+# skips without them unless STEM_REQUIRE_BPF=1, and c-fuzz-xdp fails.
+# XDP_RUN prefixes the run, for example with setpriv granting only those
+# capabilities, which is how CI proves the program loads without root.
+C_XDP_REFLECT_SRCS := src/reflector/xdp_reflect.c src/reflector/packet.c src/reflector/netally.c \
+	src/reflector/util.c
+XDP_RUN ?=
+
+c-test-xdp: $(BPF_OBJ) ## Run the XDP program's BPF_PROG_TEST_RUN tables and differential sweep
+	mkdir -p bin
+	$(CC) $(C_SAN_CFLAGS) -Itests/c -o bin/test_xdp_reflect tests/c/test_xdp_reflect.c \
+		$(C_XDP_REFLECT_SRCS) -pthread -lm -lbpf
+	ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 $(XDP_RUN) ./bin/test_xdp_reflect \
+		$(if $(STEM_REQUIRE_BPF),--require-bpf)
+
+c-fuzz-xdp: $(BPF_OBJ) ## Differential fuzz: XDP program vs userspace reflector (FUZZ_SECONDS=60)
+	@command -v $(FUZZ_CC) >/dev/null 2>&1 || { echo "$(FUZZ_CC) (clang) required for libFuzzer"; exit 1; }
+	mkdir -p bin
+	$(FUZZ_CC) -D_GNU_SOURCE -std=c23 -g -O1 -fno-omit-frame-pointer \
+		-fsanitize=fuzzer,address,undefined -Iinclude -Itests/c \
+		-o bin/fuzz_xdp_reflect tests/c/fuzz_xdp_reflect.c $(C_XDP_REFLECT_SRCS) -pthread -lm -lbpf
+	ASAN_OPTIONS=detect_leaks=0 $(XDP_RUN) ./bin/fuzz_xdp_reflect \
+		-max_total_time=$(FUZZ_SECONDS) -print_final_stats=1
 
 # =============================================================================
 # C Performance Gate
