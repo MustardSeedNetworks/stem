@@ -3,6 +3,10 @@
 // Black-box tests for stem's rate-limit policy: the auth and API limits and
 // the refusal path. The bucket mechanism is tested in roots. White-box
 // tests (env overrides, trust list) live in limiter_internal_test.go.
+//
+// Every test that drains a bucket runs in a synctest bubble: roots' limiter
+// reads [time.Now], and on the wall clock a loaded machine can earn a token back
+// before the request meant to be refused.
 package ratelimit_test
 
 import (
@@ -40,34 +44,38 @@ func wrap(rl *ratelimit.RateLimiter, f *refusals) http.Handler {
 }
 
 func TestAuthRateLimiterRefusesTheSixthRequest(t *testing.T) {
-	var f refusals
-	h := wrap(ratelimit.NewAuthRateLimiter(fndratelimit.TrustedProxies{}), &f)
+	synctest.Test(t, func(t *testing.T) {
+		var f refusals
+		h := wrap(ratelimit.NewAuthRateLimiter(fndratelimit.TrustedProxies{}), &f)
 
-	for i := range ratelimit.AuthRateLimit {
-		if code := do(h, "10.0.0.100:1"); code != http.StatusOK {
-			t.Fatalf("auth request %d = %d, want 200 within the burst", i+1, code)
+		for i := range ratelimit.AuthRateLimit {
+			if code := do(h, "10.0.0.100:1"); code != http.StatusOK {
+				t.Fatalf("auth request %d = %d, want 200 within the burst", i+1, code)
+			}
 		}
-	}
-	if code := do(h, "10.0.0.100:1"); code != http.StatusTooManyRequests {
-		t.Errorf("request past the burst = %d, want 429", code)
-	}
-	if code := do(h, "10.0.0.101:1"); code != http.StatusOK {
-		t.Errorf("a different address = %d, want its own bucket", code)
-	}
+		if code := do(h, "10.0.0.100:1"); code != http.StatusTooManyRequests {
+			t.Errorf("request past the burst = %d, want 429", code)
+		}
+		if code := do(h, "10.0.0.101:1"); code != http.StatusOK {
+			t.Errorf("a different address = %d, want its own bucket", code)
+		}
+	})
 }
 
 func TestAPIRateLimiterRefusesTheNextRequestPastTheBurst(t *testing.T) {
-	var f refusals
-	h := wrap(ratelimit.NewAPIRateLimiter(fndratelimit.TrustedProxies{}), &f)
+	synctest.Test(t, func(t *testing.T) {
+		var f refusals
+		h := wrap(ratelimit.NewAPIRateLimiter(fndratelimit.TrustedProxies{}), &f)
 
-	for i := range ratelimit.APIRateLimit {
-		if code := do(h, "10.0.0.200:1"); code != http.StatusOK {
-			t.Fatalf("API request %d = %d, want 200 within the burst", i+1, code)
+		for i := range ratelimit.APIRateLimit {
+			if code := do(h, "10.0.0.200:1"); code != http.StatusOK {
+				t.Fatalf("API request %d = %d, want 200 within the burst", i+1, code)
+			}
 		}
-	}
-	if code := do(h, "10.0.0.200:1"); code != http.StatusTooManyRequests {
-		t.Errorf("request past the burst = %d, want 429", code)
-	}
+		if code := do(h, "10.0.0.200:1"); code != http.StatusTooManyRequests {
+			t.Errorf("request past the burst = %d, want 429", code)
+		}
+	})
 }
 
 // The refusal carries how long until the next request would be allowed, so
