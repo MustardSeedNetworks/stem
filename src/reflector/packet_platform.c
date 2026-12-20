@@ -35,11 +35,14 @@
 #include "reflector.h"
 #include "stem_errno.h"
 
-/* Ring buffer configuration - tuned for performance */
-#define PACKET_RING_FRAMES  4096
+/* Ring geometry. A standard-MTU link gets 4096 frames of 2048 bytes in 32
+ * blocks of 256 KiB. A larger MTU gets larger frames in the same 8 MiB, so the
+ * ring holds the same time at line rate: a jumbo frame takes six times as long
+ * on the wire as a standard one. */
 #define PACKET_FRAME_SIZE   2048
-#define PACKET_BLOCK_SIZE   (PACKET_FRAME_SIZE * 128) /* 128 frames per block */
-#define PACKET_BLOCK_NR     (PACKET_RING_FRAMES / 128)
+#define PACKET_BLOCK_SIZE   (256 * 1024)
+#define PACKET_BLOCK_NR     32
+#define PACKET_VLAN_HLEN    4
 #define PACKET_IDLE_WAIT_MS 100
 
 /* Platform-specific context for optimized AF_PACKET */
@@ -55,8 +58,12 @@ struct platform_ctx {
     unsigned int rx_frame_num;
     unsigned int rx_frame_idx;
 
-    /* Frame size */
+    /* Ring geometry: frames do not cross a block boundary. */
     uint32_t frame_size;
+    uint32_t frames_per_block;
+
+    /* Frames larger than a ring frame, which arrive truncated. */
+    uint64_t truncated;
 };
 
 void packet_platform_cleanup(worker_ctx_t *wctx);
@@ -127,26 +134,48 @@ int packet_platform_set_guard_port(worker_ctx_t *wctx, uint16_t port)
  * reflected frame waited for that timer and the delay a test master measured
  * through this reflector carried it (#1681).
  */
-static int setup_rx_ring(struct platform_ctx *pctx)
+static int setup_rx_ring(struct platform_ctx *pctx, int mtu)
 {
     int version = TPACKET_V2;
     if (setsockopt(pctx->sock_fd, SOL_PACKET, PACKET_VERSION, &version, sizeof(version)) < 0) {
         return -1;
     }
 
+    /* tpacket_rcv puts the network header at
+     * TPACKET_ALIGN(TPACKET2_HDRLEN + max(MAC header, 16)), and the frame must
+     * hold it plus the whole packet, or the kernel truncates the copy. The MAC
+     * header allows two VLAN tags in band. */
+    uint32_t need = TPACKET_ALIGN(TPACKET2_HDRLEN + ETH_HLEN + 2 * PACKET_VLAN_HLEN) +
+                    (uint32_t)(mtu > 0 ? mtu : ETH_DATA_LEN);
+    uint32_t frame_size = TPACKET_ALIGN(need);
+    if (frame_size < PACKET_FRAME_SIZE) {
+        frame_size = PACKET_FRAME_SIZE;
+    }
+    /* The largest Linux MTU (loopback's 65536) still fits three frames a block. */
+    uint32_t frames_per_block = PACKET_BLOCK_SIZE / frame_size;
+
     struct tpacket_req req = {
         .tp_block_size = PACKET_BLOCK_SIZE,
-        .tp_frame_size = PACKET_FRAME_SIZE,
+        .tp_frame_size = frame_size,
         .tp_block_nr   = PACKET_BLOCK_NR,
-        .tp_frame_nr   = PACKET_RING_FRAMES,
+        .tp_frame_nr   = frames_per_block * PACKET_BLOCK_NR,
     };
     if (setsockopt(pctx->sock_fd, SOL_PACKET, PACKET_RX_RING, &req, sizeof(req)) < 0) {
         return -1;
     }
 
-    pctx->rx_ring_size = (size_t)req.tp_block_size * req.tp_block_nr;
-    pctx->rx_frame_num = req.tp_frame_nr;
+    pctx->frame_size       = frame_size;
+    pctx->frames_per_block = frames_per_block;
+    pctx->rx_ring_size     = (size_t)req.tp_block_size * req.tp_block_nr;
+    pctx->rx_frame_num     = req.tp_frame_nr;
     return 0;
+}
+
+static struct tpacket2_hdr *rx_frame(const struct platform_ctx *pctx, uint32_t idx)
+{
+    size_t offset = (size_t)(idx / pctx->frames_per_block) * PACKET_BLOCK_SIZE +
+                    (size_t)(idx % pctx->frames_per_block) * pctx->frame_size;
+    return (struct tpacket2_hdr *)((uint8_t *)pctx->rx_ring + offset);
 }
 
 /*
@@ -176,7 +205,6 @@ int packet_platform_init(const reflector_ctx_t *rctx, worker_ctx_t *wctx)
      * reflector_stop's cleanup loop freed a second time (double free,
      * SIGABRT) whenever a worker failed to initialise. */
     wctx->pctx         = pctx;
-    pctx->frame_size   = PACKET_FRAME_SIZE;
     pctx->udp_guard_fd = -1;
 
     /* Create AF_PACKET socket */
@@ -193,7 +221,7 @@ int packet_platform_init(const reflector_ctx_t *rctx, worker_ctx_t *wctx)
         return packet_platform_init_fail(wctx, err);
     }
 
-    if (setup_rx_ring(pctx) < 0) {
+    if (setup_rx_ring(pctx, wctx->config->mtu) < 0) {
         int err = errno;
         reflector_log(LOG_ERROR, "Failed to setup TPACKET_V2: %s", stem_strerror(err));
         return packet_platform_init_fail(wctx, err);
@@ -222,8 +250,10 @@ int packet_platform_init(const reflector_ctx_t *rctx, worker_ctx_t *wctx)
     if (!use_simple_mode) {
         pctx->rx_frame_idx = 0;
 
-        reflector_log(LOG_INFO, "Allocated PACKET_MMAP RX ring: %zu MB; TX: batched direct send",
-                      pctx->rx_ring_size / (1024 * 1024));
+        reflector_log(LOG_INFO,
+                      "Allocated PACKET_MMAP RX ring: %zu MB, %u frames of %u bytes; TX: batched "
+                      "direct send",
+                      pctx->rx_ring_size / (1024 * 1024), pctx->rx_frame_num, pctx->frame_size);
     }
 
     /* Bind to interface */
@@ -317,9 +347,10 @@ void packet_platform_cleanup(worker_ctx_t *wctx)
 }
 
 /*
- * Simple receive buffer for non-ring mode
+ * Receive buffer for non-ring mode. It holds a 9216-byte jumbo frame, the
+ * largest MTU common NICs take.
  */
-static __thread uint8_t simple_rx_buf[2048];
+static __thread uint8_t simple_rx_buf[16384];
 
 /*
  * Wait up to PACKET_IDLE_WAIT_MS for a frame. Returns the socket error it
@@ -370,9 +401,16 @@ int packet_platform_recv_batch(worker_ctx_t *wctx, packet_t *pkts, int max_pkts)
     /* Simple mode: use basic recv() */
     if (!pctx->rx_ring) {
         for (int i = 0; i < max_pkts; i++) {
-            ssize_t len = recv(pctx->sock_fd, simple_rx_buf, sizeof(simple_rx_buf), MSG_DONTWAIT);
+            /* MSG_TRUNC returns the packet's real length, so a larger one is
+             * seen and dropped rather than reflected cut short. */
+            ssize_t len =
+                recv(pctx->sock_fd, simple_rx_buf, sizeof(simple_rx_buf), MSG_DONTWAIT | MSG_TRUNC);
             if (len <= 0) {
                 break;
+            }
+            if (unlikely((size_t)len > sizeof(simple_rx_buf))) {
+                pctx->truncated++;
+                continue;
             }
             pkts[num_pkts].data         = simple_rx_buf;
             pkts[num_pkts].len          = (uint32_t)len;
@@ -389,13 +427,9 @@ int packet_platform_recv_batch(worker_ctx_t *wctx, packet_t *pkts, int max_pkts)
         return num_pkts;
     }
 
-    for (int i = 0; i < max_pkts; i++) {
-        /* Bounds check to prevent overflow */
-        if (pctx->rx_frame_idx >= pctx->rx_frame_num) {
-            pctx->rx_frame_idx = 0; /* Wrap around */
-        }
-        size_t               offset = (size_t)pctx->rx_frame_idx * pctx->frame_size;
-        struct tpacket2_hdr *hdr    = (struct tpacket2_hdr *)((uint8_t *)pctx->rx_ring + offset);
+    /* Bounded by the ring so a run of truncated frames cannot spin here. */
+    for (unsigned int seen = 0; num_pkts < max_pkts && seen < pctx->rx_frame_num; seen++) {
+        struct tpacket2_hdr *hdr = rx_frame(pctx, pctx->rx_frame_idx);
 
         /* Check if frame is ready (kernel filled it) */
         if ((hdr->tp_status & TP_STATUS_USER) == 0) {
@@ -404,6 +438,16 @@ int packet_platform_recv_batch(worker_ctx_t *wctx, packet_t *pkts, int max_pkts)
                 packet_platform_wait(pctx->sock_fd, wctx->config->ifname);
             }
             break;
+        }
+
+        /* A packet larger than the ring frame (the MTU grew after the start)
+         * arrives cut short; reflecting the stub would send a malformed reply,
+         * so it is counted as a drop instead. */
+        if (unlikely(hdr->tp_snaplen < hdr->tp_len)) {
+            pctx->truncated++;
+            hdr->tp_status     = TP_STATUS_KERNEL;
+            pctx->rx_frame_idx = (pctx->rx_frame_idx + 1) % pctx->rx_frame_num;
+            continue;
         }
 
         /* Point directly at packet data in ring (zero-copy) */
@@ -461,7 +505,7 @@ int packet_platform_send_batch(worker_ctx_t *wctx, packet_t *pkts, int num_pkts)
  */
 void packet_platform_release_batch(worker_ctx_t *wctx, const packet_t *pkts, int num_pkts)
 {
-    struct platform_ctx *pctx = wctx->pctx;
+    const struct platform_ctx *pctx = wctx->pctx;
 
     /* Simple mode: nothing to release */
     if (!pctx->rx_ring) {
@@ -474,24 +518,27 @@ void packet_platform_release_batch(worker_ctx_t *wctx, const packet_t *pkts, int
     }
 
     for (int i = 0; i < num_pkts; i++) {
-        uint32_t             frame_idx = pkts[i].addr; /* We stored frame index in addr */
-        struct tpacket2_hdr *hdr =
-            (struct tpacket2_hdr *)((uint8_t *)pctx->rx_ring + (frame_idx * pctx->frame_size));
+        struct tpacket2_hdr *hdr = rx_frame(pctx, (uint32_t)pkts[i].addr);
 
         /* Return frame to kernel */
         hdr->tp_status = TP_STATUS_KERNEL;
     }
 }
 
-/* The kernel zeroes the socket's counters on every read. */
+/* The kernel zeroes the socket's counters on every read; truncated frames
+ * were dropped here rather than in the kernel, and are reported once too. */
 static uint64_t packet_platform_take_kernel_drops(const worker_ctx_t *wctx)
 {
+    struct platform_ctx *pctx      = wctx->pctx;
+    uint64_t             truncated = pctx->truncated;
+    pctx->truncated                = 0;
+
     struct tpacket_stats st  = {0};
     socklen_t            len = sizeof(st);
-    if (getsockopt(wctx->pctx->sock_fd, SOL_PACKET, PACKET_STATISTICS, &st, &len) < 0) {
-        return 0;
+    if (getsockopt(pctx->sock_fd, SOL_PACKET, PACKET_STATISTICS, &st, &len) < 0) {
+        return truncated;
     }
-    return st.tp_drops;
+    return truncated + st.tp_drops;
 }
 
 /* Platform operations structure */

@@ -18,6 +18,7 @@ const reasons: Record<Reason, string> = {
   interface_busy: 'already uses XDP',
   memlock_limit: 'memory-lock limit',
   not_built: 'no XDP packet path',
+  jumbo_mtu: 'keep jumbo frames',
 };
 
 function fallback(reason: Reason): PacketPath {

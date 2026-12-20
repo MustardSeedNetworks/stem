@@ -417,6 +417,16 @@ static int start_packet_path(reflector_ctx_t *rctx)
     stem_packet_path_t *path = &rctx->packet_path;
     *path = (stem_packet_path_t){.path = STEM_PATH_NONE, .queues = rctx->num_workers};
 
+    /* Read at each start: the receive buffers are sized for the MTU the link
+     * has now, which may have changed since the reflector was created. */
+    int mtu = get_interface_mtu(rctx->config.ifname);
+    if (mtu < 0) {
+        reflector_log(LOG_WARN, "Failed to read the MTU of %s (%s); sizing for 1500",
+                      rctx->config.ifname, stem_strerror(-mtu));
+        mtu = 0;
+    }
+    rctx->config.mtu = mtu;
+
 #if HAVE_AF_XDP
     int rc = rctx->config.force_packet ? -ECANCELED
                                        : init_worker_platforms(rctx, get_xdp_platform_ops());

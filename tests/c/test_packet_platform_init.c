@@ -57,6 +57,9 @@ static fail_point_t g_fail = FAIL_NONE;
 static int g_versions[4];
 static int g_version_count;
 
+/* The last RX ring the init path asked for. */
+static struct tpacket_req g_ring;
+
 int __real_socket(int domain, int type, int protocol);
 int __real_setsockopt(int fd, int level, int optname, const void *val, socklen_t len);
 int __real_bind(int fd, const struct sockaddr *addr, socklen_t len);
@@ -88,6 +91,9 @@ int __wrap_setsockopt(int fd, int level, int optname, const void *val, socklen_t
         if (optname == PACKET_RX_RING && g_fail == FAIL_TPACKET_RING) {
             errno = EINVAL;
             return -1;
+        }
+        if (optname == PACKET_RX_RING) {
+            g_ring = *(const struct tpacket_req *)val;
         }
         if (optname == PACKET_VERSION && g_version_count < 4) {
             g_versions[g_version_count++] = *(const int *)val;
@@ -136,6 +142,7 @@ static void fixture_reset(void)
     memset(&g_rctx, 0, sizeof(g_rctx));
     memset(&g_wctx, 0, sizeof(g_wctx));
     g_version_count = 0;
+    memset(&g_ring, 0, sizeof(g_ring));
 
     snprintf(g_config.ifname, sizeof(g_config.ifname), "lo");
     g_config.ifindex    = 1;
@@ -279,6 +286,47 @@ TEST(rx_ring_publishes_each_frame_as_it_lands)
     ASSERT_EQ(TPACKET_V2, g_versions[0]);
 }
 
+/*
+ * The kernel truncates a packet longer than its ring frame, and the reflector
+ * then had nothing whole to reflect: a 9000-byte MTU link got no replies at all
+ * (D-STEM-106). The frame holds the TPACKET2 header, the MAC header with two
+ * VLAN tags and the MTU; whole frames fill each page-aligned block, and the
+ * kernel requires tp_frame_nr to equal frames per block times blocks.
+ */
+static void assert_ring_holds_mtu(int mtu, uint32_t want_frame)
+{
+    fixture_reset();
+    g_rctx.config.mtu = mtu;
+
+    int rc = packet_platform_init(&g_rctx, &g_wctx);
+    packet_platform_cleanup(&g_wctx);
+
+    printf("  MTU %d\n", mtu);
+    ASSERT_EQ(0, rc);
+    ASSERT_EQ(want_frame, g_ring.tp_frame_size);
+    ASSERT_TRUE(g_ring.tp_frame_size >=
+                TPACKET_ALIGN(TPACKET2_HDRLEN + 14 + 8) + (uint32_t)(mtu > 0 ? mtu : 1500));
+    ASSERT_EQ(0u, g_ring.tp_frame_size % TPACKET_ALIGNMENT);
+    ASSERT_EQ(0u, g_ring.tp_block_size % 4096);
+    ASSERT_TRUE(g_ring.tp_block_size >= g_ring.tp_frame_size);
+    ASSERT_EQ((g_ring.tp_block_size / g_ring.tp_frame_size) * g_ring.tp_block_nr,
+              g_ring.tp_frame_nr);
+}
+
+TEST(rx_ring_frames_hold_the_interface_mtu)
+{
+    /* A standard MTU keeps the ring the D-STEM-103 lab runs measured. */
+    assert_ring_holds_mtu(0, 2048);
+    assert_ring_holds_mtu(1500, 2048);
+    ASSERT_EQ(4096u, g_ring.tp_frame_nr);
+    ASSERT_EQ(262144u, g_ring.tp_block_size);
+
+    assert_ring_holds_mtu(9000, 9088);
+    assert_ring_holds_mtu(9216, 9296);
+    /* Loopback, the largest MTU Linux allows. */
+    assert_ring_holds_mtu(65536, 65616);
+}
+
 int main(void)
 {
     TEST_SUITE("AF_PACKET worker init (stem#1228)");
@@ -287,6 +335,7 @@ int main(void)
     RUN_TEST(missing_guard_port_is_a_clean_failure);
     RUN_TEST(successful_init_publishes_a_context_that_cleanup_releases);
     RUN_TEST(rx_ring_publishes_each_frame_as_it_lands);
+    RUN_TEST(rx_ring_frames_hold_the_interface_mtu);
     TEST_SUMMARY();
     return TEST_EXIT_STATUS();
 }
