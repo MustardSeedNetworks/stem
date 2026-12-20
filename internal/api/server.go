@@ -143,7 +143,7 @@ var staticFiles embed.FS
 type Server struct {
 	handler           http.Handler     // every route through the Registrar, inside the global headers (setupRoutes)
 	sseBroadcaster    *sse.Broadcaster // Fan-out for /api/v1/events subscribers; nil when SSE not available.
-	httpServer        *http.Server
+	serving           *httpserver.Serving
 	stats             *Stats
 	statsMu           sync.RWMutex
 	testRunMu         sync.Mutex
@@ -673,7 +673,7 @@ func (s *Server) RunContext(parent context.Context) error {
 	go s.updates.Run(ctx)
 	s.autostartReflector(ctx)
 
-	s.httpServer = &http.Server{
+	httpServer := &http.Server{
 		Addr:              addr,
 		Handler:           s.handler,
 		ReadHeaderTimeout: HTTPReadHeaderTimeout,
@@ -684,20 +684,15 @@ func (s *Server) RunContext(parent context.Context) error {
 
 	logging.Info("Starting HTTPS server", "addr", addr, "cert_file", s.activeCertPath())
 
-	// ln already speaks TLS, so Serve rather than ServeTLS.
-	errChan := make(chan error, 1)
-	go func() {
-		serveErr := s.httpServer.Serve(ln)
-		if serveErr != nil && !errors.Is(serveErr, http.ErrServerClosed) {
-			errChan <- fmt.Errorf("server failed: %w", serveErr)
-		}
-		close(errChan)
-	}()
+	s.serving = httpserver.Start(httpServer, ln)
 
 	// Wait for shutdown signal or server error.
 	select {
-	case err := <-errChan:
-		return err
+	case err := <-s.serving.Err():
+		if err != nil {
+			return fmt.Errorf("server failed: %w", err)
+		}
+		return nil
 	case <-ctx.Done():
 		logging.Info("Shutdown signal received, initiating graceful shutdown...")
 		return s.Shutdown()
@@ -765,9 +760,9 @@ func (s *Server) Shutdown() error {
 	s.statsMu.Unlock()
 
 	// Shutdown HTTP server with timeout for draining connections.
-	if s.httpServer != nil {
+	if s.serving != nil {
 		logging.Info("Shutting down HTTP server...")
-		shutdownErr := s.httpServer.Shutdown(ctx)
+		shutdownErr := s.serving.Drain(ctx)
 		if shutdownErr != nil {
 			logging.Error("HTTP server shutdown error", "error", shutdownErr)
 			return fmt.Errorf("shutdown failed: %w", shutdownErr)
