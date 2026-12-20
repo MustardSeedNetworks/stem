@@ -39,6 +39,11 @@ __asm__(".pushsection .rodata\n"
 extern const unsigned char stem_xdp_reflect_obj[];
 extern const uint64_t      stem_xdp_reflect_obj_size;
 
+/* xdp_check_mtu keeps every frame the program sees inside one XDP frame, so
+ * a checksum span it cannot sum never reaches it on a frame it should answer. */
+static_assert(FRAME_SIZE - XDP_PACKET_HEADROOM <= STEM_XDP_REFLECT_MAX_CSUM_LEN,
+              "an XDP frame must fit the program's checksum span");
+
 struct stem_xdp_reflect {
     struct bpf_object *obj;
     int                prog_fd;

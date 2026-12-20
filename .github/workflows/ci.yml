@@ -429,6 +429,10 @@ jobs:
           CC: gcc-14
         run: |
           set -euo pipefail
+          # The BPF object first, so bear records only the host compiles:
+          # clang-tidy gives headers the nearest entry's flags, and a
+          # -target bpf entry breaks every one of them (make bpf-tidy below).
+          make bpf
           bear -- make dataplane
           entries=$(jq 'length' compile_commands.json)
           echo "compile_commands.json entries: ${entries}"
@@ -471,10 +475,9 @@ jobs:
               --extra-arg=-std=c23 \
               --extra-arg=-Iinclude \
               --warnings-as-errors='*'
-          # The BPF program takes its flags from the compile database alone:
-          # libbpf's headers use GNU asm, so -std=c23 would break the parse.
-          find src/bpf -name '*.c' -print0 | \
-            xargs -0 clang-tidy --config-file=.clang-tidy --warnings-as-errors='*'
+          # The BPF program, with the flags it is built with: libbpf's
+          # headers use GNU asm, so -std=c23 would break the parse.
+          make bpf-tidy
 
       # Two real fixes here, and one deliberate non-fix.
       #

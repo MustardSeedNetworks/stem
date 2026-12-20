@@ -421,7 +421,10 @@ static int start_in_kernel(reflector_ctx_t *rctx)
     }
 
     stem_xdp_failure_t fail;
-    int                rc = stem_xdp_precheck(0, &fail);
+    int                rc = xdp_check_mtu(c, &fail);
+    if (rc == 0) {
+        rc = stem_xdp_precheck(0, &fail);
+    }
     if (rc == 0) {
         rc = stem_xdp_reflect_load(&rctx->xdp_reflect, c, &fail);
     }

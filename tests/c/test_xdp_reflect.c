@@ -152,6 +152,26 @@ static bool reflected_ok(const frame_t *in, const frame_t *out, reflect_mode_t m
     return ok && udp_sum(out) == 0xffff;
 }
 
+/* Neither XDP rung takes a link whose frames outgrow one XDP frame: AF_XDP
+ * would drop them unseen, and the program would drop a long NetAlly frame
+ * that AF_PACKET answers (D-STEM-106). Needs no CAP_BPF. */
+TEST(jumbo_mtu_takes_neither_xdp_rung)
+{
+    static const struct {
+        int  mtu;
+        bool fits;
+    } cases[]            = {{0, true}, {1500, true}, {3818, true}, {3819, false}, {9000, false}};
+    reflector_config_t c = base_config();
+    c.frame_size         = FRAME_SIZE;
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        c.mtu                   = cases[i].mtu;
+        stem_xdp_failure_t fail = {.stage = STEM_XDP_STAGE_NONE};
+        int                rc   = xdp_check_mtu(&c, &fail);
+        ASSERT_EQ(cases[i].fits ? 0 : -EMSGSIZE, rc);
+        ASSERT_EQ(cases[i].fits ? STEM_XDP_STAGE_NONE : STEM_XDP_STAGE_MTU, fail.stage);
+    }
+}
+
 TEST(each_signature_is_reflected_and_counted)
 {
     static const struct {
@@ -452,6 +472,8 @@ int main(int argc, char **argv)
 {
     TEST_SUITE("In-kernel XDP reflection (BPF_PROG_TEST_RUN)");
 
+    RUN_TEST(jumbo_mtu_takes_neither_xdp_rung);
+
     reflector_config_t c = base_config();
     stem_xdp_failure_t fail;
     int                rc = stem_xdp_reflect_load(&prog, &c, &fail);
@@ -461,7 +483,8 @@ int main(int argc, char **argv)
             return EXIT_FAILURE;
         }
         printf("SKIP: loading needs CAP_BPF and CAP_NET_ADMIN\n");
-        return EXIT_SUCCESS;
+        TEST_SUMMARY();
+        return TEST_EXIT_STATUS();
     }
     if (rc != 0) {
         printf("FAIL: the program did not load: errno %d\n", -rc);

@@ -344,6 +344,7 @@ uint64_t get_timestamp_ns(void);
 int  pick_worker_cpu(const cpu_set_t *allowed, int worker_id, int num_workers);
 int  get_interface_mtu(const char *ifname);
 bool interface_is_veth(const char *ifname);
+int  xdp_check_mtu(const reflector_config_t *cfg, stem_xdp_failure_t *fail);
 #endif
 
 bool is_ito_packet(const uint8_t *data, uint32_t len, const reflector_config_t *config);

@@ -91,17 +91,24 @@ CGO_DATAPLANE_PKGS := internal/reflector/dataplane internal/services/orchestrato
 BPF_CLANG ?= $(firstword $(shell command -v clang clang-18 2>/dev/null))
 BPF_CFLAGS := -std=gnu23 -O2 -g -Wall -Wextra -Werror -target bpf -Iinclude \
 	$(addprefix -I,$(wildcard /usr/include/$(shell uname -m)-linux-gnu))
+BPF_SRC := src/bpf/stem_xdp_reflect.bpf.c
 BPF_OBJ := build/stem_xdp_reflect.bpf.o
-BPF_DEPS := src/bpf/stem_xdp_reflect.bpf.c include/stem_xdp_reflect.h \
-	include/stem_reflect_defs.h include/stem_signatures.h
+BPF_DEPS := $(BPF_SRC) include/stem_xdp_reflect.h include/stem_reflect_defs.h \
+	include/stem_signatures.h
 
-.PHONY: bpf
+.PHONY: bpf bpf-tidy
 bpf: $(BPF_OBJ) ## Build the in-kernel XDP reflection program
+
+# Linted with the flags it is built with. It stays out of the compile
+# database (CI builds it before bear runs) because clang-tidy borrows the
+# nearest entry's flags for headers and tests, and -target bpf breaks them.
+bpf-tidy: ## clang-tidy the in-kernel XDP reflection program
+	clang-tidy --config-file=.clang-tidy --warnings-as-errors='*' $(BPF_SRC) -- $(BPF_CFLAGS)
 
 $(BPF_OBJ): $(BPF_DEPS)
 	@test -n "$(BPF_CLANG)" || { echo "clang is required to build $@"; exit 1; }
 	mkdir -p build
-	$(BPF_CLANG) $(BPF_CFLAGS) -c $< -o $@
+	$(BPF_CLANG) $(BPF_CFLAGS) -c $(BPF_SRC) -o $@
 
 ifeq ($(UNAME),Linux)
 dataplane: $(BPF_OBJ)
