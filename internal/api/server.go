@@ -90,6 +90,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 	"github.com/MustardSeedNetworks/roots/pkg/authlog"
 	"github.com/MustardSeedNetworks/roots/pkg/csrf"
+	"github.com/MustardSeedNetworks/roots/pkg/fleet"
 	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
 	"github.com/MustardSeedNetworks/roots/pkg/httpserver/route"
 	"github.com/MustardSeedNetworks/roots/pkg/instance"
@@ -177,6 +178,7 @@ type Server struct {
 	setupCodes        *setupcode.Manager           // one-time first-run setup code under <dataDir>/setup
 	recovery          *recovery.Manager            // password recovery trigger and token under <dataDir>/recovery
 	hashPassword      func(string) (string, error) // password.Hash; a field so tests can count hashes
+	fleet             *fleet.Directory             // Sibling-product discovery behind the header switcher
 	dataDir           string                       // Application data directory
 	instanceLock      *instance.Lock               // Single-instance lock on dataDir, held from NewServer to Shutdown (#1336)
 	runGuard          *update.RunGuard             // Run lock on dataDir, held while a run is active so `stem update` waits (ADR-0012)
@@ -396,6 +398,10 @@ func newLockedServer(
 	s.auditor = logging.NewAuditor(trustedProxies)
 	s.apiLimiter = ratelimit.NewAPIRateLimiter(trustedProxies)
 	s.initTransport(listen)
+	s.fleet, err = fleet.NewDirectory(fleet.Stem)
+	if err != nil {
+		return nil, err
+	}
 	s.csrfManager = csrf.NewManager()
 	s.sessions, err = newSessions(creds.manager, s.csrfManager)
 	if err != nil {
