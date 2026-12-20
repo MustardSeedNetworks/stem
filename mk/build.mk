@@ -87,8 +87,9 @@ CGO_DATAPLANE_PKGS := internal/reflector/dataplane internal/services/orchestrato
 # embeds the object, so it is built before the library. clang's BPF target
 # does not search the multiarch include directory where Debian and Ubuntu keep
 # <asm/types.h>, so it is named when it exists. libbpf's headers use GNU
-# asm, hence gnu23.
-BPF_CLANG ?= $(firstword $(shell command -v clang clang-18 2>/dev/null))
+# asm, hence gnu23. Each name is probed on its own: dash, Debian's /bin/sh,
+# answers `command -v` for its first argument only.
+BPF_CLANG ?= $(firstword $(foreach c,clang clang-18,$(shell command -v $(c) 2>/dev/null)))
 BPF_CFLAGS := -std=gnu23 -O2 -g -Wall -Wextra -Werror -target bpf -Iinclude \
 	$(addprefix -I,$(wildcard /usr/include/$(shell uname -m)-linux-gnu))
 BPF_SRC := src/bpf/stem_xdp_reflect.bpf.c
