@@ -89,8 +89,11 @@ func (c *Context) RunLatencyTest(loadLevels []float64) ([]LatencyResultCLI, erro
 		if trialErr != nil {
 			continue
 		}
+		// The throughput run says what was sent: the fixed size, or 0 and
+		// the mean when the stream is a mix.
 		results = append(results, LatencyResultCLI{
-			FrameSize:      c.frameSize,
+			FrameSize:      throughput[0].FrameSize,
+			AvgFrameSize:   throughput[0].AvgFrameSize,
 			LoadPct:        load,
 			OfferedRatePct: rates[i],
 			Latency:        result.Latency,

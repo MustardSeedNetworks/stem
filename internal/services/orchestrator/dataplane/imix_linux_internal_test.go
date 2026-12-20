@@ -153,6 +153,10 @@ func TestIMIXLossAndLatencyAreMeasured(t *testing.T) {
 	if got.Count == 0 || got.AvgNs <= 0 {
 		t.Error("no latency sample came back from the IMIX stream")
 	}
+	if latency[0].FrameSize != 0 || math.Abs(latency[0].AvgFrameSize-4246.0/12) > 1e-9 {
+		t.Errorf("IMIX latency row reports frame size %d, mean %.4f; want 0 and 353.8333",
+			latency[0].FrameSize, latency[0].AvgFrameSize)
+	}
 }
 
 // A Y.1564 service can be an EMIX stream; its frames all carry the 70-byte

@@ -618,7 +618,8 @@ type ThroughputResultCLI struct {
 
 // LatencyResultCLI holds latency test results for CLI output.
 type LatencyResultCLI struct {
-	FrameSize uint32
+	FrameSize    uint32  // 0 for a mixed-size stream
+	AvgFrameSize float64 // FrameSize, or the mix's mean frame size
 	// LoadPct is the load level as a percentage of the measured throughput.
 	LoadPct float64
 	// OfferedRatePct is the rate actually offered, as a percentage of line rate.
