@@ -171,7 +171,7 @@ static int setup_rx_ring(struct platform_ctx *pctx, int mtu)
     return 0;
 }
 
-static struct tpacket2_hdr *rx_frame(const struct platform_ctx *pctx, uint32_t idx)
+static struct tpacket2_hdr *rx_frame(struct platform_ctx *pctx, uint32_t idx)
 {
     size_t offset = (size_t)(idx / pctx->frames_per_block) * PACKET_BLOCK_SIZE +
                     (size_t)(idx % pctx->frames_per_block) * pctx->frame_size;
@@ -505,7 +505,7 @@ int packet_platform_send_batch(worker_ctx_t *wctx, packet_t *pkts, int num_pkts)
  */
 void packet_platform_release_batch(worker_ctx_t *wctx, const packet_t *pkts, int num_pkts)
 {
-    const struct platform_ctx *pctx = wctx->pctx;
+    struct platform_ctx *pctx = wctx->pctx;
 
     /* Simple mode: nothing to release */
     if (!pctx->rx_ring) {
