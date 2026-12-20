@@ -100,7 +100,7 @@ Defaults that matter, all visible in the run banner before traffic starts:
 | `--peer` | none (required) | reflector host name or IPv4 address |
 | `--peer-port` | 3842 | reflector UDP port |
 | `--duration` / `-d` | 60 | seconds per trial |
-| `--frame-sizes` | `64,128,256,512,1024,1280,1518` | RFC 2544's frame-size ladder |
+| `--frame-sizes` | `64,128,256,512,1024,1280,1518` | RFC 2544's frame-size ladder; Y.1564 uses its own default size unless you pass this (minimum 70 bytes) |
 | `--resolution` | 0.1 | binary-search resolution, % of line rate |
 | `--max-loss` | 0.0 | loss ratio a rate must stay under to pass |
 | `--warmup` | 2 | seconds discarded before measuring |

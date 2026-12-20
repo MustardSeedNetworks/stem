@@ -287,7 +287,7 @@ TEST OPTIONS:
     --peer-port        Reflector UDP port (default: 3842)
     -t, --type         Test type (see 'stem list-tests' for all options)
     -d, --duration     Test duration in seconds (default: 60)
-    --frame-sizes      Comma-separated frame sizes (default: 64,128,256,512,1024,1280,1518)
+    --frame-sizes      Comma-separated frame sizes (default: 64,128,256,512,1024,1280,1518; Y.1564 uses its own unless given)
     --resolution       Binary search resolution % (default: 0.1)
     --max-loss         Maximum acceptable loss % (default: 0.0)
     --warmup           Warmup period in seconds (default: 2)
