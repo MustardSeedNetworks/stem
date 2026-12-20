@@ -36,6 +36,9 @@ func TestFromFactsMapsEachFailedStepToItsReason(t *testing.T) {
 		{"attach denied in a container", StageAttach, syscall.EPERM, false, ReasonUnprivilegedContainer},
 		{"bind busy", StageBind, syscall.EBUSY, true, ReasonInterfaceBusy},
 		{"bind refused by the driver", StageBind, syscall.EINVAL, true, ReasonDriverRejected},
+		{"jumbo MTU on the host", StageMTU, syscall.EMSGSIZE, true, ReasonJumboMTU},
+		// A container cannot use XDP at any MTU, so that is the reason to show.
+		{"jumbo MTU in a container", StageMTU, syscall.EMSGSIZE, false, ReasonUnprivilegedContainer},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -58,6 +61,7 @@ func TestEveryReasonHasASentence(t *testing.T) {
 	reasons := []Reason{
 		ReasonUnprivilegedContainer, ReasonMissingCapability, ReasonKernelTooOld,
 		ReasonDriverRejected, ReasonInterfaceBusy, ReasonMemlockLimit, ReasonNotBuilt,
+		ReasonJumboMTU,
 	}
 	for _, r := range reasons {
 		if reasonDetail(r, syscall.EINVAL) == "" {

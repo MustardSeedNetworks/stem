@@ -50,7 +50,8 @@
                 "driver_rejected",
                 "interface_busy",
                 "memlock_limit",
-                "not_built"
+                "not_built",
+                "jumbo_mtu"
               ]
             },
             {

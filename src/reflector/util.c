@@ -169,6 +169,25 @@ int get_interface_mac(const char *ifname, uint8_t mac[6])
     return 0;
 }
 
+#ifdef __linux__
+/*
+ * The interface MTU, which sizes the receive buffers: a frame larger than its
+ * buffer is truncated or dropped, never reflected (D-STEM-106).
+ */
+int get_interface_mtu(const char *ifname)
+{
+    int fd = socket(AF_INET, SOCK_DGRAM, 0);
+    if (fd < 0) {
+        return -errno;
+    }
+    struct ifreq ifr = {0};
+    SAFE_STRNCPY(ifr.ifr_name, ifname, IFNAMSIZ);
+    int rc = ioctl(fd, SIOCGIFMTU, &ifr) < 0 ? -errno : ifr.ifr_mtu;
+    close(fd);
+    return rc;
+}
+#endif
+
 /*
  * Get number of RX queues for interface
  * Returns 1 if unable to determine (fallback)

@@ -45,6 +45,7 @@ const (
 	ReasonInterfaceBusy         Reason = "interface_busy"
 	ReasonMemlockLimit          Reason = "memlock_limit"
 	ReasonNotBuilt              Reason = "not_built"
+	ReasonJumboMTU              Reason = "jumbo_mtu"
 )
 
 // Stage is the XDP step that failed; the values mirror stem_xdp_stage_t.
@@ -60,6 +61,7 @@ const (
 	StageLoad
 	StageAttach
 	StageBind
+	StageMTU
 )
 
 // Facts is what a dataplane recorded when it started.
@@ -82,7 +84,7 @@ type PacketPath struct {
 	InKernelReflect bool    `json:"inKernelReflect"`
 	Queues          int     `json:"queues"`
 	Realtime        bool    `json:"realtime"`
-	FallbackReason  *Reason `json:"fallbackReason"  jsonschema:"nullable,enum=unprivileged_container,enum=missing_capability,enum=kernel_too_old,enum=driver_rejected,enum=interface_busy,enum=memlock_limit,enum=not_built"`
+	FallbackReason  *Reason `json:"fallbackReason"  jsonschema:"nullable,enum=unprivileged_container,enum=missing_capability,enum=kernel_too_old,enum=driver_rejected,enum=interface_busy,enum=memlock_limit,enum=not_built,enum=jumbo_mtu"`
 	Detail          string  `json:"detail"`
 }
 
@@ -126,6 +128,8 @@ func reasonFor(stage Stage, errno syscall.Errno, initialUserNS bool) Reason {
 	// limit.
 	case !initialUserNS:
 		return ReasonUnprivilegedContainer
+	case stage == StageMTU:
+		return ReasonJumboMTU
 	case stage == StageCaps, denied && (stage == StageLoad || stage == StageAttach):
 		return ReasonMissingCapability
 	case stage == StageUMEM && (errno == syscall.ENOBUFS || errno == syscall.ENOMEM || denied):
@@ -158,6 +162,8 @@ func reasonDetail(r Reason, errno syscall.Errno) string {
 		return "The memory-lock limit is too low for the receive buffers."
 	case ReasonNotBuilt:
 		return "This edition has no XDP packet path."
+	case ReasonJumboMTU:
+		return "The interface MTU is larger than an XDP frame holds, so Stem reflects with AF_PACKET to keep jumbo frames."
 	case ReasonDriverRejected:
 		return fmt.Sprintf("The network driver refused XDP (%s).", errno.Error())
 	}

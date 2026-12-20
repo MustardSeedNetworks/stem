@@ -155,6 +155,7 @@ export interface PacketPath {
         | 'interface_busy'
         | 'memlock_limit'
         | 'not_built'
+        | 'jumbo_mtu'
       )
     | null;
   detail: string;

@@ -299,7 +299,8 @@
         "driver_rejected": "The network driver refused XDP.",
         "interface_busy": "Another program already uses XDP on this interface.",
         "memlock_limit": "The memory-lock limit is too low for the receive buffers.",
-        "not_built": "This edition has no XDP packet path."
+        "not_built": "This edition has no XDP packet path.",
+        "jumbo_mtu": "The interface MTU is larger than an XDP frame holds, so Stem reflects with AF_PACKET to keep jumbo frames."
       }
     },
     "hostReadiness": {

@@ -234,6 +234,16 @@ Fallback reason codes (closed set):
 | `interface_busy` | Another XDP program is attached (EBUSY/EEXIST) | "Another program already uses XDP on this interface." |
 | `memlock_limit` | UMEM allocation hits RLIMIT_MEMLOCK | "The memory-lock limit is too low for the receive buffers." |
 | `not_built` | Portable (pure Go) build | "This edition has no XDP packet path." |
+| `jumbo_mtu` | The interface MTU, plus a MAC header with two VLAN tags, exceeds what one UMEM frame holds (one page less `XDP_PACKET_HEADROOM`, 3840 bytes on 4 KiB pages); added 2026-12-19, D-STEM-106 | "The interface MTU is larger than an XDP frame holds, so Stem reflects with AF_PACKET to keep jumbo frames." |
+
+**Amendment 2026-12-19 (D-STEM-106).** The kernel refuses a UMEM chunk
+larger than a page (measured on Fedora 7.3: 8192 and 16384 both `EINVAL`,
+aligned and unaligned, without huge pages), so single-buffer AF_XDP cannot
+receive a jumbo frame: it was dropped before the socket and the reflector
+answered nothing at MTU 9000. On such a link the ladder now stops before the
+program load with `jumbo_mtu` and runs AF_PACKET, whose ring frames are sized
+from the MTU read at each start. Multi-buffer AF_XDP (`XDP_USE_SG`, a
+frags-aware program, kernel 6.6+) would keep XDP there; it is not built.
 
 The Reflector page and Settings > Interfaces show `path`, the attach mode and
 `detail`, at the size of the existing XDP-support line. The fallback is
