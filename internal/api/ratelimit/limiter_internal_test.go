@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"strconv"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	fndratelimit "github.com/MustardSeedNetworks/roots/pkg/ratelimit"
@@ -94,33 +95,39 @@ func okHandler(limiter *RateLimiter) http.Handler {
 // constructed limiter's burst, not merely the helper.
 func TestNewAuthRateLimiterHonoursOverride(t *testing.T) {
 	t.Setenv(AuthRateLimitEnv, strconv.Itoa(AuthRateLimit*4))
-	h := okHandler(NewAuthRateLimiter(fndratelimit.TrustedProxies{}))
+	synctest.Test(t, func(t *testing.T) {
+		h := okHandler(NewAuthRateLimiter(fndratelimit.TrustedProxies{}))
 
-	for i := range AuthRateLimit * 4 {
-		if !served(h, "10.0.0.202:1") {
-			t.Fatalf("request %d denied; raised burst should allow %d", i+1, AuthRateLimit*4)
+		for i := range AuthRateLimit * 4 {
+			if !served(h, "10.0.0.202:1") {
+				t.Fatalf("request %d denied; raised burst should allow %d", i+1, AuthRateLimit*4)
+			}
 		}
-	}
-	if served(h, "10.0.0.202:1") {
-		t.Error("request beyond the raised burst should be denied; the limiter must stay on")
-	}
+		if served(h, "10.0.0.202:1") {
+			t.Error("request beyond the raised burst should be denied; the limiter must stay on")
+		}
+	})
 }
 
 // TestNewAPIRateLimiterHonoursOverride is the same proof for the API limiter:
 // the regression it guards is a bucket that still runs dry at the default
-// after the env is set.
+// after the env is set. At 400 per minute a token refills every 150ms, so on
+// the wall clock a loaded machine could earn one back mid-loop; the synctest
+// bubble's clock stands still unless the test advances it.
 func TestNewAPIRateLimiterHonoursOverride(t *testing.T) {
 	t.Setenv(APIRateLimitEnv, strconv.Itoa(APIRateLimit*4))
-	h := okHandler(NewAPIRateLimiter(fndratelimit.TrustedProxies{}))
+	synctest.Test(t, func(t *testing.T) {
+		h := okHandler(NewAPIRateLimiter(fndratelimit.TrustedProxies{}))
 
-	for i := range APIRateLimit * 4 {
-		if !served(h, "10.0.0.201:1") {
-			t.Fatalf("request %d denied; the raised burst should allow %d", i+1, APIRateLimit*4)
+		for i := range APIRateLimit * 4 {
+			if !served(h, "10.0.0.201:1") {
+				t.Fatalf("request %d denied; the raised burst should allow %d", i+1, APIRateLimit*4)
+			}
 		}
-	}
-	if served(h, "10.0.0.201:1") {
-		t.Error("request beyond the raised burst should be denied; the limiter must stay on")
-	}
+		if served(h, "10.0.0.201:1") {
+			t.Error("request beyond the raised burst should be denied; the limiter must stay on")
+		}
+	})
 }
 
 // The bucket key is derived by roots' TrustedProxies, which is tested
@@ -132,35 +139,37 @@ func TestAuthRateLimiterHonoursTrustedProxies(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ParseTrustedProxies() = %v", err)
 	}
-	h := okHandler(NewAuthRateLimiter(trusted))
+	synctest.Test(t, func(t *testing.T) {
+		h := okHandler(NewAuthRateLimiter(trusted))
 
-	forwarded := func(remoteAddr, xff string) bool {
-		r := httptest.NewRequest(http.MethodGet, "/test", nil)
-		r.RemoteAddr = remoteAddr
-		r.Header.Set("X-Forwarded-For", xff)
-		w := httptest.NewRecorder()
-		h.ServeHTTP(w, r)
-		return w.Code == http.StatusOK
-	}
-
-	for range AuthRateLimit {
-		if !forwarded("10.0.0.5:1", "198.51.100.7") {
-			t.Fatal("client behind the trusted proxy was refused within its burst")
+		forwarded := func(remoteAddr, xff string) bool {
+			r := httptest.NewRequest(http.MethodGet, "/test", nil)
+			r.RemoteAddr = remoteAddr
+			r.Header.Set("X-Forwarded-For", xff)
+			w := httptest.NewRecorder()
+			h.ServeHTTP(w, r)
+			return w.Code == http.StatusOK
 		}
-	}
-	if forwarded("10.0.0.5:1", "198.51.100.7") {
-		t.Error("client behind the trusted proxy exceeded its burst")
-	}
-	if !forwarded("10.0.0.5:1", "198.51.100.8") {
-		t.Error("a second client behind the trusted proxy shared the first's bucket")
-	}
 
-	for i := range AuthRateLimit {
-		if !forwarded("203.0.113.9:1", "198.51.100."+strconv.Itoa(i)) {
-			t.Fatalf("request %d from the untrusted peer was refused within its burst", i+1)
+		for range AuthRateLimit {
+			if !forwarded("10.0.0.5:1", "198.51.100.7") {
+				t.Fatal("client behind the trusted proxy was refused within its burst")
+			}
 		}
-	}
-	if forwarded("203.0.113.9:1", "198.51.100.99") {
-		t.Error("an untrusted peer escaped its bucket by varying X-Forwarded-For")
-	}
+		if forwarded("10.0.0.5:1", "198.51.100.7") {
+			t.Error("client behind the trusted proxy exceeded its burst")
+		}
+		if !forwarded("10.0.0.5:1", "198.51.100.8") {
+			t.Error("a second client behind the trusted proxy shared the first's bucket")
+		}
+
+		for i := range AuthRateLimit {
+			if !forwarded("203.0.113.9:1", "198.51.100."+strconv.Itoa(i)) {
+				t.Fatalf("request %d from the untrusted peer was refused within its burst", i+1)
+			}
+		}
+		if forwarded("203.0.113.9:1", "198.51.100.99") {
+			t.Error("an untrusted peer escaped its bucket by varying X-Forwarded-For")
+		}
+	})
 }
