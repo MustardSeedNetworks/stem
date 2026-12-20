@@ -12,7 +12,6 @@ import (
 	"os/exec"
 	"runtime"
 	"strconv"
-	"strings"
 	"testing"
 	"time"
 
@@ -345,41 +344,16 @@ func TestReflectorAFXDPRunsInCopyMode(t *testing.T) {
 	}
 }
 
-// xdpRedirected returns how many frames iface's XDP program has redirected
-// into an AF_XDP socket on one receive queue.
-func xdpRedirected(t *testing.T, iface string, queue int) uint64 {
-	t.Helper()
-	out, err := exec.Command("ethtool", "-S", iface).CombinedOutput()
-	if err != nil {
-		t.Fatalf("ethtool -S %s: %v\n%s", iface, err, out)
-	}
-	name := "rx_queue_" + strconv.Itoa(queue) + "_xdp_redirect:"
-	for line := range strings.Lines(string(out)) {
-		if value, ok := strings.CutPrefix(strings.TrimSpace(line), name); ok {
-			n, parseErr := strconv.ParseUint(strings.TrimSpace(value), 10, 64)
-			if parseErr != nil {
-				t.Fatalf("parse %s %q: %v", name, value, parseErr)
-			}
-			return n
-		}
-	}
-	t.Fatalf("ethtool -S %s has no %s", iface, name)
-	return 0
-}
-
-// The reflector's first worker attaches the XDP program and every other
-// worker's socket joins its map under its own queue. The program passes a
-// queue's frames to the stack when its socket is missing from the map, so
-// every queue must redirect what arrives on it (stem#1747). Counted per queue
-// at the veth, which the reflector's own counters are not.
-func TestReflectorAFXDPReceivesOnEveryQueue(t *testing.T) {
+// Every receive queue's frames must be answered (stem#1747: the AF_XDP rung's
+// program passed a queue's frames to the stack when that queue's socket was
+// missing from its map). The reflector now answers in the kernel with XDP_TX,
+// which a veth attaches in generic mode and so counts in no per-queue veth
+// statistic; the reflector's own count is read after each queue's burst.
+func TestReflectorAnswersOnEveryQueue(t *testing.T) {
 	requireRoot(t)
-	if _, err := exec.LookPath("ethtool"); err != nil {
-		t.Skip("needs ethtool to read the veth's per-queue XDP counters")
-	}
 	const queues = 4
 	addVethPair(t, queues)
-	startReflector(t, true)
+	reflector := startReflector(t, true)
 	ip(t, "neigh", "replace", reflectorIP, "lladdr", reflectorMAC, "dev", vethMaster, "nud", "permanent")
 	if !xdpAttached(t, vethReflector) {
 		t.Fatal("no XDP program on the reflector's interface: it fell back to AF_PACKET")
@@ -396,15 +370,23 @@ func TestReflectorAFXDPReceivesOnEveryQueue(t *testing.T) {
 		if err != nil {
 			t.Fatalf("dial reflector: %v", err)
 		}
-		before := xdpRedirected(t, vethReflector, q)
+		before := reflector.GetStats().PacketsReflected
 		for range frames {
 			if _, err = conn.Write(payload); err != nil {
 				t.Fatalf("send on queue %d: %v", q, err)
 			}
 		}
 		_ = conn.Close()
-		if got := xdpRedirected(t, vethReflector, q) - before; got < frames {
-			t.Errorf("queue %d redirected %d of %d frames to the reflector", q, got, frames)
+		// The counter is the program's, read from a map the softirq updates
+		// after the send returns.
+		deadline := time.Now().Add(2 * time.Second)
+		got := reflector.GetStats().PacketsReflected - before
+		for got < frames && time.Now().Before(deadline) {
+			time.Sleep(10 * time.Millisecond)
+			got = reflector.GetStats().PacketsReflected - before
+		}
+		if got < frames {
+			t.Errorf("queue %d: the reflector answered %d of %d frames", q, got, frames)
 		}
 	}
 }
