@@ -50,7 +50,14 @@ concurrency:
   #
   # Superseded PR runs are still waste and still get cancelled.
   group: ${{ github.workflow }}-${{ github.ref }}${{ github.ref == 'refs/heads/main' && format('-{0}', github.sha) || '' }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  #
+  # On a PR only a push (`synchronize`) cancels, because only a push makes the
+  # running commit stale. `opened` and `reopened` carry the same commit: the
+  # full-ci close/reopen started a reopened run in the same second as the
+  # delayed opened run, one cancelled the other, and the cancelled
+  # `CI Complete` on the head commit kept the PR out of the merge queue until
+  # someone reran it (support plan G-60). Those runs now queue and both finish.
+  cancel-in-progress: ${{ (github.event_name == 'pull_request' && github.event.action == 'synchronize') || (github.event_name != 'pull_request' && github.ref != 'refs/heads/main') }}
 
 # Least-privilege default: every job gets read-only contents unless it
 # specifically needs more (granted at the job level below). None of these
