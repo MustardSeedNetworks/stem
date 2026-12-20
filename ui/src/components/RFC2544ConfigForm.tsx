@@ -10,12 +10,15 @@ import { FormField } from '@mustardseednetworks/ui-shared/FormField';
 import { FormSection } from '@mustardseednetworks/ui-shared/FormSection';
 import { Input } from '@mustardseednetworks/ui-shared/Input';
 import type { ReactElement } from 'react';
+import { Controller, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
+import { type FrameMixEntry, frameMixMean } from '../forms/frameMix';
 import { FRAME_SIZE_OPTIONS } from '../forms/frameSizes';
 import { useConfigForm } from '../forms/useConfigForm';
 import { hasGroupTests } from '../lib/testGroups';
 import { RFC2544ConfigSchema } from '../schemas/configs';
 import { CheckboxField } from './ConfigFormFields';
+import { FrameMixEditor, formatFrameMix } from './FrameMixEditor';
 import { TestSummary } from './TestSummary';
 
 /** RFC 2544 test configuration parameters */
@@ -24,6 +27,8 @@ export interface RFC2544Config {
   duration: number;
   /** Frame sizes to test (bytes) */
   frameSizes: number[];
+  /** IMIX stream measured after the sizes by throughput and latency; undefined for none */
+  imix?: FrameMixEntry[];
   /** Resolution for binary search (percentage) */
   resolution: number;
   /** Maximum acceptable frame loss (percentage) */
@@ -77,6 +82,10 @@ export function RFC2544ConfigForm({
     formState: { errors },
   } = form;
 
+  // The editor writes through a Controller, which a render-time watch() does
+  // not see; useWatch re-renders the summary when the mix changes.
+  const imix = useWatch({ control, name: 'imix' });
+
   if (!hasRFC2544Tests) {
     return null;
   }
@@ -113,6 +122,9 @@ export function RFC2544ConfigForm({
   const hasLatency = selectedTests.includes('rfc2544_latency');
   const hasFrameLoss = selectedTests.includes('rfc2544_frame_loss');
   const hasBackToBack = selectedTests.includes('rfc2544_back_to_back');
+  const mixRuns = imix
+    ? selectedTests.filter((id) => id === 'rfc2544_throughput' || id === 'rfc2544_latency').length
+    : 0;
 
   return (
     <div data-testid="rfc2544-config-form" className="stack-lg">
@@ -243,6 +255,16 @@ export function RFC2544ConfigForm({
         </div>
       </FormField>
 
+      {hasThroughput || hasLatency ? (
+        <Controller
+          control={control}
+          name="imix"
+          render={({ field }) => (
+            <FrameMixEditor kind="imix" value={field.value} onChange={field.onChange} />
+          )}
+        />
+      ) : null}
+
       <FormSection title={t('testConfig.rfc2544.advanced.title')}>
         <CheckboxField
           control={control}
@@ -269,6 +291,14 @@ export function RFC2544ConfigForm({
             .join(', ')}
         </div>
         <div>{t('testConfig.common.frameSizesSummary', { sizes: frameSizes.join(', ') })}</div>
+        {imix && mixRuns > 0 ? (
+          <div data-testid="imix-summary">
+            {t('testConfig.frameMix.summary', {
+              mix: formatFrameMix(imix),
+              mean: frameMixMean(imix).toFixed(2),
+            })}
+          </div>
+        ) : null}
         <div>
           {warmup > 0
             ? t('testConfig.rfc2544.summary.durationWithWarmup', { duration, trials, warmup })
@@ -283,8 +313,8 @@ export function RFC2544ConfigForm({
             minutes: Math.ceil(
               ((duration + warmup) *
                 trials *
-                frameSizes.length *
-                selectedTests.filter((id) => id.startsWith('rfc2544')).length) /
+                (frameSizes.length * selectedTests.filter((id) => id.startsWith('rfc2544')).length +
+                  mixRuns)) /
                 60,
             ),
           })}

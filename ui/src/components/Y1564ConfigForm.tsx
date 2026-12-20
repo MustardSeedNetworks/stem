@@ -18,11 +18,14 @@ import { FormSection } from '@mustardseednetworks/ui-shared/FormSection';
 import { Input } from '@mustardseednetworks/ui-shared/Input';
 import { AlertTriangle } from 'lucide-react';
 import type { ReactElement } from 'react';
+import { Controller, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
+import { type FrameMixEntry, frameMixMean } from '../forms/frameMix';
 import { EXTENDED_FRAME_SIZE_OPTIONS } from '../forms/frameSizes';
 import { useConfigForm } from '../forms/useConfigForm';
 import { hasGroupTests } from '../lib/testGroups';
 import { Y1564ConfigSchema } from '../schemas/configs';
+import { FrameMixEditor, formatFrameMix } from './FrameMixEditor';
 import { TestSummary } from './TestSummary';
 
 /** Y.1564 service configuration parameters */
@@ -37,6 +40,8 @@ export interface Y1564Config {
   ebs: number;
   /** Frame sizes to test */
   frameSizes: number[];
+  /** EMIX service stream measured after the sizes, every size >= 70; undefined for none */
+  emix?: FrameMixEntry[];
   /** Configuration test step duration in seconds */
   configStepDuration: number;
   /** Performance test duration in seconds */
@@ -84,10 +89,15 @@ export function Y1564ConfigForm({
 
   const {
     register,
+    control,
     watch,
     setValue,
     formState: { errors },
   } = form;
+
+  // The editor writes through a Controller, which a render-time watch() does
+  // not see; useWatch re-renders the summary when the mix changes.
+  const emix = useWatch({ control, name: 'emix' });
 
   if (!hasY1564Tests) {
     return null;
@@ -277,6 +287,14 @@ export function Y1564ConfigForm({
           </div>
         </FormField>
 
+        <Controller
+          control={control}
+          name="emix"
+          render={({ field }) => (
+            <FrameMixEditor kind="emix" value={field.value} onChange={field.onChange} />
+          )}
+        />
+
         <FormSection title={t('testConfig.y1564.duration.title')}>
           {isConfigTest || isFullTest ? (
             <>
@@ -296,7 +314,7 @@ export function Y1564ConfigForm({
               </FormField>
               <div className="text-xs text-text-muted mt-tight">
                 {t('testConfig.y1564.duration.configTotal', {
-                  seconds: configStepDuration * 4 * frameSizes.length,
+                  seconds: configStepDuration * 4 * (frameSizes.length + (emix ? 1 : 0)),
                 })}
               </div>
             </>
@@ -342,6 +360,14 @@ export function Y1564ConfigForm({
               : t('testConfig.y1564.summary.service', { cir })}
           </div>
           <div>{t('testConfig.common.frameSizesSummary', { sizes: frameSizes.join(', ') })}</div>
+          {emix ? (
+            <div data-testid="emix-summary">
+              {t('testConfig.frameMix.summary', {
+                mix: formatFrameMix(emix),
+                mean: frameMixMean(emix).toFixed(2),
+              })}
+            </div>
+          ) : null}
           <div>
             {t('testConfig.y1564.summary.sla', {
               flr: flrThreshold,

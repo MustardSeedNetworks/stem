@@ -64,6 +64,16 @@ you're getting what you paid for at different load levels.`,
         laymanDesc: 'Different packet sizes to validate service with',
       },
       {
+        name: 'EMIX',
+        setting: 'y1564.emix',
+        type: 'list of frame size and weight',
+        defaultValue: 'none',
+        required: false,
+        techDesc:
+          'One service stream of interleaved frame sizes in a fixed ratio, measured after the fixed sizes as one row labelled EMIX. Every size must be at least 70 bytes, the Y.1564 payload minimum, so Simple IMIX is refused.',
+        laymanDesc: 'Tests the service with a realistic blend of packet sizes at once',
+      },
+      {
         name: 'Step Duration',
         setting: 'y1564.configStepDuration',
         type: 'integer (seconds)',

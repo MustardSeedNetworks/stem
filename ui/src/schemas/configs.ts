@@ -18,6 +18,8 @@
  * IEEE 802.1Q).
  */
 import * as v from 'valibot';
+import { frameMixError } from '../forms/frameMix';
+import { MIN_EXTENDED_FRAME_SIZE } from '../forms/frameSizes';
 
 // =============================================================================
 // Reusable field schemas
@@ -39,6 +41,18 @@ const FrameSizeSchema = v.pipe(
   v.maxValue(9000, 'Frame size must be at most 9000 bytes'),
 );
 
+/**
+ * A mixed-size stream (IMIX/EMIX). The editor shows why a mix is refused; this
+ * keeps a refused one out of the run config.
+ */
+const frameMixSchema = (minSize: number) =>
+  v.optional(
+    v.pipe(
+      v.array(v.object({ size: v.number(), weight: v.number() })),
+      v.check((mix) => frameMixError(mix, minSize) === undefined, 'The mix is not valid'),
+    ),
+  );
+
 // =============================================================================
 // RFC 2544 — throughput, latency, frame-loss, back-to-back
 // =============================================================================
@@ -50,6 +64,7 @@ export const RFC2544ConfigSchema = v.object({
     v.maxValue(3600, 'Duration must be at most 3600 seconds'),
   ),
   frameSizes: v.pipe(v.array(FrameSizeSchema), v.minLength(1, 'Select at least one frame size')),
+  imix: frameMixSchema(64),
   resolution: v.pipe(
     v.number(),
     v.minValue(0.01, 'Resolution must be at least 0.01%'),
@@ -238,6 +253,7 @@ export const Y1564ConfigSchema = v.pipe(
       v.maxValue(1024, 'EBS must be at most 1024 KB'),
     ),
     frameSizes: v.pipe(v.array(FrameSizeSchema), v.minLength(1, 'Select at least one frame size')),
+    emix: frameMixSchema(MIN_EXTENDED_FRAME_SIZE),
     configStepDuration: v.pipe(v.number(), v.minValue(1), v.maxValue(300)),
     perfTestDuration: v.pipe(
       v.number(),
