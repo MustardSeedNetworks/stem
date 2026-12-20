@@ -551,7 +551,7 @@ After a successful update the verb keeps the previous release and a copy of
 the state from before it, beside the data directory (`/var/lib/.stem-rollback`
 on Linux; budget about the data directory's size plus two release packages).
 Settings then offers **Roll back to** the previous version, with the password.
-A rollback restores that release *and that state*: everything saved since the
+A rollback restores that release _and that state_: everything saved since the
 update (results, users, passwords) is discarded, except the update mode. An
 automatic run does not reinstall a release that was rolled back; Install does.
 Windows keeps no rollback point yet.

@@ -15,6 +15,7 @@ import * as v from 'valibot';
 import { ROLE_ENDPOINT, type StemRole, useRole } from '../../contexts/RoleContext';
 import { StemRoleSchema } from '../../schemas/role';
 import { authFetch } from '../../stores/auth-store';
+import { logWarn } from '../../utils/logger';
 import { ActionErrorNotice } from '../ActionErrorNotice';
 
 interface RoleStepProps {
@@ -40,7 +41,12 @@ export function RoleStep({ next }: RoleStepProps): ReactElement {
         const reply = v.safeParse(v.object({ mode: StemRoleSchema }), body);
         if (current && reply.success) setSelected(reply.output.mode);
       })
-      .catch(() => undefined);
+      .catch((error: unknown) => {
+        logWarn('setup-role-read-failed', {
+          component: 'RoleStep',
+          additionalData: { error: error instanceof Error ? error.message : 'request failed' },
+        });
+      });
     return () => {
       current = false;
     };
