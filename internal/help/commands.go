@@ -772,6 +772,15 @@ The two values must match.`,
 				TechDesc:   "The address the daemon binds with stem web --host; a specific IP is named in its certificate",
 				LaymanDesc: "The address stem web listens on, if you set one",
 			},
+			{
+				Short:      "",
+				Long:       "--wait",
+				Type:       TypeString,
+				Default:    "0s",
+				Required:   false,
+				TechDesc:   "How long to wait for the service to write its certificate before trusting it",
+				LaymanDesc: "How long to wait for stem to create its certificate first",
+			},
 		},
 		Examples: []Example{
 			{
