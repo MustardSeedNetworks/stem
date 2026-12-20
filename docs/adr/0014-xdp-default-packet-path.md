@@ -233,8 +233,14 @@ Where the build differs from section 3 above, this is what shipped:
   bytes each way, dropped, one per signature). The verifier refuses a
   per-path offset into one struct value without `CAP_PERFMON`, which the
   service is not granted.
-- **Kernel.** The program reads the frame length with `bpf_xdp_get_buff_len`
-  (5.18). An older kernel fails the load, and the reflector uses AF_XDP.
+- **Kernel.** The program reads the frame length with `bpf_xdp_get_buff_len`,
+  so it needs 5.18; it is verified on 7.3 and on the CI runner's kernel. An
+  older kernel fails the load, and the reflector uses AF_XDP.
+- **MTU.** The in-kernel rung applies AF_XDP's MTU check (D-STEM-106,
+  `xdp_check_mtu`) before it loads: a link whose largest frame outgrows one
+  XDP frame takes AF_PACKET and reports `jumbo_mtu`. The program declares no
+  multi-buffer support, and that bound also keeps every frame inside its
+  checksum span.
 - **veth.** Native `XDP_TX` on veth drops every reply unless the peer has
   NAPI (GRO or its own XDP program): 0 of 200 replies with a bare peer, 200
   of 200 with peer GRO on. The reflector therefore attaches generic on veth.
