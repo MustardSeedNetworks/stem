@@ -308,7 +308,6 @@ func (c *Context) runThroughputTestInternal(frameSize uint32) ([]ThroughputResul
 			FramesTested:     uint64(results[i].frames_tested),
 			FramesReceived:   uint64(results[i].frames_received),
 			Iterations:       uint32(results[i].iterations),
-			Latency:          newLatencyStats(results[i].latency),
 		}
 	}
 

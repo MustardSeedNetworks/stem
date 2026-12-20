@@ -68,7 +68,6 @@ type ThroughputResult struct {
 	FramesTested     uint64
 	FramesReceived   uint64
 	Iterations       uint32
-	Latency          LatencyStats
 }
 
 // FrameLossPoint holds a single data point from frame loss rate testing.
@@ -610,7 +609,6 @@ type ThroughputResultCLI struct {
 	OfferedRatePct   float64
 	GeneratorLimited bool
 	Iterations       uint32
-	Latency          LatencyStats
 }
 
 // LatencyResultCLI holds latency test results for CLI output.
