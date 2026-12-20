@@ -29,7 +29,7 @@ struct pacing_ctx {
     uint64_t line_rate_bps; /* Original line rate (for rate changes) */
     uint64_t target_pps;    /* Target packets per second */
     uint64_t target_bps;    /* Target bits per second */
-    uint32_t frame_size;    /* Frame size for rate calculation */
+    double   frame_size;    /* Frame size, or a mix's mean, for rate calculation */
 
     /* Timing */
     uint64_t interval_ns; /* Nanoseconds between packets */
@@ -102,11 +102,11 @@ static inline void sleep_wait_until(uint64_t target_ns)
  * Create pacing context
  *
  * @param line_rate_bps Line rate in bits per second
- * @param frame_size Frame size in bytes
+ * @param frame_size Frame size in bytes, or a mixed stream's mean frame size
  * @param rate_pct Target rate as percentage of line rate
  * @return Pacing context, or NULL on error
  */
-pacing_ctx_t *pacing_create(uint64_t line_rate_bps, uint32_t frame_size, double rate_pct)
+pacing_ctx_t *pacing_create(uint64_t line_rate_bps, double frame_size, double rate_pct)
 {
     pacing_ctx_t *ctx = calloc(1, sizeof(pacing_ctx_t));
     if (!ctx) {
@@ -119,12 +119,10 @@ pacing_ctx_t *pacing_create(uint64_t line_rate_bps, uint32_t frame_size, double 
     ctx->use_busy_wait = false; /* Default to sleep-based for CPU efficiency */
     ctx->batch_size    = 1;
 
-    /* Calculate wire size (frame + preamble + IFG) */
-    uint32_t wire_size = frame_size + 20; /* 8 preamble + 12 IFG */
-
-    /* Calculate target rates */
+    /* Calculate target rates; the wire carries 8 bytes of preamble and 12 of
+     * inter-frame gap with every frame */
     ctx->target_bps = (uint64_t)(line_rate_bps * rate_pct / 100.0);
-    ctx->target_pps = ctx->target_bps / (wire_size * 8);
+    ctx->target_pps = (uint64_t)((double)ctx->target_bps / ((frame_size + 20.0) * 8.0));
 
     /* Calculate inter-packet interval */
     if (ctx->target_pps > 0) {
@@ -152,11 +150,9 @@ void pacing_set_rate(pacing_ctx_t *ctx, double rate_pct)
         return;
     }
 
-    uint32_t wire_size = ctx->frame_size + 20;
-
     /* Recalculate target rates from stored line rate */
     ctx->target_bps = (uint64_t)(ctx->line_rate_bps * rate_pct / 100.0);
-    ctx->target_pps = ctx->target_bps / (wire_size * 8);
+    ctx->target_pps = (uint64_t)((double)ctx->target_bps / ((ctx->frame_size + 20.0) * 8.0));
 
     if (ctx->target_pps > 0) {
         ctx->interval_ns = NS_PER_SEC / ctx->target_pps;
