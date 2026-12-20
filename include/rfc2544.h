@@ -138,9 +138,10 @@ typedef struct {
     double   max_ns;    /* Maximum latency in nanoseconds */
     double   avg_ns;    /* Average latency in nanoseconds */
     double   jitter_ns; /* Jitter (variation) in nanoseconds */
-    double   p50_ns;    /* 50th percentile */
-    double   p95_ns;    /* 95th percentile */
-    double   p99_ns;    /* 99th percentile */
+    double   p50_ns;    /* 50th percentile, nearest rank */
+    double   p95_ns;    /* 95th percentile, nearest rank */
+    double   p99_ns;    /* 99th percentile, nearest rank */
+    double   p999_ns;   /* 99.9th percentile, nearest rank */
 } latency_stats_t;
 
 /* Frame loss result for a single load level */

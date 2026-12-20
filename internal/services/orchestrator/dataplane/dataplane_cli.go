@@ -52,7 +52,6 @@ func (c *Context) RunThroughputTest() (*ThroughputResultCLI, error) {
 		OfferedRatePct:   r.OfferedRatePct,
 		GeneratorLimited: r.GeneratorLimited,
 		Iterations:       r.Iterations,
-		Latency:          r.Latency,
 	}, nil
 }
 

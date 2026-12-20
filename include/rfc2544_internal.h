@@ -97,6 +97,13 @@ void rfc2544_get_ports(const rfc2544_ctx_t *ctx, uint16_t *source_port, uint16_t
 /* Logging function (implemented in core.c) */
 void rfc2544_log(log_level_t level, const char *fmt, ...);
 
+/* Latency statistics (implemented in latency.c). Percentiles are nearest
+ * rank: the smallest sample with at least that share of samples at or below
+ * it, so every reported value is a delay some frame actually saw. */
+int      rfc2544_compare_u64(const void *a, const void *b);
+uint64_t rfc2544_nearest_rank(const uint64_t *sorted, uint32_t count, uint32_t permille);
+void     rfc2544_calc_latency_stats(uint64_t *samples, uint32_t count, latency_stats_t *stats);
+
 /* ============================================================================
  * Trial Execution (shared by all test implementations)
  * ============================================================================ */

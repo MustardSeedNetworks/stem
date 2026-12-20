@@ -50,6 +50,7 @@ type LatencyStats struct {
 	P50Ns    float64
 	P95Ns    float64
 	P99Ns    float64
+	P999Ns   float64
 }
 
 // ThroughputResult from binary search test. MaxRate* are measurements of what
@@ -65,7 +66,6 @@ type ThroughputResult struct {
 	FramesTested     uint64
 	FramesReceived   uint64
 	Iterations       uint32
-	Latency          LatencyStats
 }
 
 // FrameLossPoint for a single load level.
@@ -608,7 +608,6 @@ type ThroughputResultCLI struct {
 	OfferedRatePct   float64
 	GeneratorLimited bool
 	Iterations       uint32
-	Latency          LatencyStats
 }
 
 // LatencyResultCLI wraps the latency test result for CLI.
