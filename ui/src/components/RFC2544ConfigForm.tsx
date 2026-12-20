@@ -77,27 +77,27 @@ export function RFC2544ConfigForm({
   const {
     register,
     control,
-    watch,
     setValue,
     formState: { errors },
   } = form;
 
-  // The editor writes through a Controller, which a render-time watch() does
-  // not see; useWatch re-renders the summary when the mix changes.
+  // The React Compiler memoizes a render-time watch(), so the form would keep
+  // drawing the values it first rendered; useWatch subscribes properly.
+  const {
+    frameSizes = [],
+    duration = 0,
+    warmup = 0,
+    trials = 0,
+    resolution = 0,
+    maxLoss = 0,
+    stepSize = 0,
+    bidirectional = false,
+  } = useWatch({ control });
   const imix = useWatch({ control, name: 'imix' });
 
   if (!hasRFC2544Tests) {
     return null;
   }
-
-  const frameSizes = watch('frameSizes') ?? [];
-  const duration = watch('duration') ?? 0;
-  const warmup = watch('warmup') ?? 0;
-  const trials = watch('trials') ?? 0;
-  const resolution = watch('resolution') ?? 0;
-  const maxLoss = watch('maxLoss') ?? 0;
-  const stepSize = watch('stepSize') ?? 0;
-  const bidirectional = watch('bidirectional') ?? false;
 
   const toggleFrameSize = (size: number): void => {
     if (frameSizes.includes(size)) {
@@ -247,6 +247,7 @@ export function RFC2544ConfigForm({
           {FRAME_SIZE_OPTIONS.map((option) => (
             <Checkbox
               key={option.value}
+              data-testid={`rfc2544-frame-size-${option.value}`}
               checked={frameSizes.includes(option.value)}
               onChange={() => toggleFrameSize(option.value)}
               label={t(`testConfig.common.${option.qualifier}`, { size: option.value })}
@@ -290,7 +291,9 @@ export function RFC2544ConfigForm({
             .filter(Boolean)
             .join(', ')}
         </div>
-        <div>{t('testConfig.common.frameSizesSummary', { sizes: frameSizes.join(', ') })}</div>
+        {frameSizes.length > 0 ? (
+          <div>{t('testConfig.common.frameSizesSummary', { sizes: frameSizes.join(', ') })}</div>
+        ) : null}
         {imix && mixRuns > 0 ? (
           <div data-testid="imix-summary">
             {t('testConfig.frameMix.summary', {

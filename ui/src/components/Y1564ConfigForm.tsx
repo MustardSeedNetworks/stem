@@ -90,30 +90,27 @@ export function Y1564ConfigForm({
   const {
     register,
     control,
-    watch,
     setValue,
     formState: { errors },
   } = form;
 
-  // The editor writes through a Controller, which a render-time watch() does
-  // not see; useWatch re-renders the summary when the mix changes.
+  // The React Compiler memoizes a render-time watch(), so the form would keep
+  // drawing the values it first rendered; useWatch subscribes properly.
+  const {
+    frameSizes = [],
+    cir = 0,
+    eir = 0,
+    flrThreshold = 0,
+    fdThreshold = 0,
+    fdvThreshold = 0,
+    configStepDuration = 0,
+    perfTestDuration = 0,
+  } = useWatch({ control });
   const emix = useWatch({ control, name: 'emix' });
 
   if (!hasY1564Tests) {
     return null;
   }
-
-  // Watched values for derived displays (frame-size checkboxes,
-  // summary panel). react-hook-form's watch keeps these in sync with
-  // the form's internal state.
-  const frameSizes = watch('frameSizes') ?? [];
-  const cir = watch('cir') ?? 0;
-  const eir = watch('eir') ?? 0;
-  const flrThreshold = watch('flrThreshold') ?? 0;
-  const fdThreshold = watch('fdThreshold') ?? 0;
-  const fdvThreshold = watch('fdvThreshold') ?? 0;
-  const configStepDuration = watch('configStepDuration') ?? 0;
-  const perfTestDuration = watch('perfTestDuration') ?? 0;
 
   const toggleFrameSize = (size: number): void => {
     if (frameSizes.includes(size)) {
@@ -364,7 +361,9 @@ export function Y1564ConfigForm({
               ? t('testConfig.y1564.summary.serviceWithEir', { cir, eir })
               : t('testConfig.y1564.summary.service', { cir })}
           </div>
-          <div>{t('testConfig.common.frameSizesSummary', { sizes: frameSizes.join(', ') })}</div>
+          {frameSizes.length > 0 ? (
+            <div>{t('testConfig.common.frameSizesSummary', { sizes: frameSizes.join(', ') })}</div>
+          ) : null}
           {emix && selectedTests.some(supportsFrameMix) ? (
             <div data-testid="emix-summary">
               {t('testConfig.frameMix.summary', {

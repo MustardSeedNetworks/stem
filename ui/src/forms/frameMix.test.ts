@@ -6,6 +6,7 @@ import {
   MAX_FRAME_MIX_ENTRIES,
   SIMPLE_IMIX,
   supportsFrameMix,
+  testsWithoutFrameSize,
 } from './frameMix';
 import { MIN_EXTENDED_FRAME_SIZE } from './frameSizes';
 
@@ -51,5 +52,67 @@ describe('frameMix', () => {
     expect(supportsFrameMix('y1564_config')).toBe(true);
     expect(supportsFrameMix('rfc2544_back_to_back')).toBe(false);
     expect(supportsFrameMix('mef')).toBe(false);
+  });
+
+  const rfc = [
+    'rfc2544_throughput',
+    'rfc2544_latency',
+    'rfc2544_frame_loss',
+    'rfc2544_back_to_back',
+  ];
+  it.each([
+    ['fixed sizes run every test', rfc, [64], undefined, [], undefined, []],
+    [
+      'an IMIX alone runs throughput and latency',
+      rfc.slice(0, 2),
+      [],
+      SIMPLE_IMIX,
+      [],
+      undefined,
+      [],
+    ],
+    [
+      'an IMIX alone leaves frame loss and back-to-back without a size',
+      rfc,
+      [],
+      SIMPLE_IMIX,
+      [],
+      undefined,
+      ['rfc2544_frame_loss', 'rfc2544_back_to_back'],
+    ],
+    [
+      'no size and no mix leaves the test without one',
+      rfc.slice(0, 1),
+      [],
+      undefined,
+      [],
+      undefined,
+      ['rfc2544_throughput'],
+    ],
+    [
+      'an EMIX alone runs Y.1564 but not MEF',
+      ['y1564_config', 'mef_49'],
+      [],
+      undefined,
+      [],
+      DEFAULT_EMIX,
+      ['mef_49'],
+    ],
+    [
+      'tests that are not sweeps are never listed',
+      ['y1731_delay', 'tsn_gate'],
+      [],
+      undefined,
+      [],
+      undefined,
+      [],
+    ],
+  ] as const)('%s', (_name, selected, rfcSizes, imix, ySizes, emix, want) => {
+    expect(
+      testsWithoutFrameSize(selected, {
+        rfc2544: { frameSizes: rfcSizes, imix },
+        y1564: { frameSizes: ySizes, emix },
+      }),
+    ).toEqual(want);
   });
 });

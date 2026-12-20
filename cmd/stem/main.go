@@ -293,7 +293,8 @@ TEST OPTIONS:
     -d, --duration     Test duration in seconds (default: 60)
     --frame-sizes      Comma-separated frame sizes (default: 64,128,256,512,1024,1280,1518; Y.1564 uses its own unless given)
     --imix             Mixed-size stream after the sizes: none, simple (64:7,570:4,1518:1)
-                       or SIZE:WEIGHT,... (default: none); Y.1564 EMIX sizes are >= 70
+                       or SIZE:WEIGHT,... (default: none); Y.1564 EMIX sizes are >= 70,
+                       and Y.1564 runs only the EMIX unless --frame-sizes is given
     --resolution       Binary search resolution % (default: 0.1)
     --max-loss         Maximum acceptable loss % (default: 0.0)
     --warmup           Warmup period in seconds (default: 2)

@@ -53,46 +53,62 @@ const frameMixSchema = (minSize: number) =>
     ),
   );
 
+/**
+ * A sweep needs something to measure: a fixed size, a mix, or both. With
+ * only a mix the run is the mixed stream alone.
+ */
+const hasSizesOrMix = (frameSizes: readonly number[], mix: unknown): boolean =>
+  frameSizes.length > 0 || mix !== undefined;
+
 // =============================================================================
 // RFC 2544 — throughput, latency, frame-loss, back-to-back
 // =============================================================================
 
-export const RFC2544ConfigSchema = v.object({
-  duration: v.pipe(
-    v.number(),
-    v.minValue(1, 'Duration must be at least 1 second'),
-    v.maxValue(3600, 'Duration must be at most 3600 seconds'),
+export const RFC2544ConfigSchema = v.pipe(
+  v.object({
+    duration: v.pipe(
+      v.number(),
+      v.minValue(1, 'Duration must be at least 1 second'),
+      v.maxValue(3600, 'Duration must be at most 3600 seconds'),
+    ),
+    frameSizes: v.array(FrameSizeSchema),
+    imix: frameMixSchema(64),
+    resolution: v.pipe(
+      v.number(),
+      v.minValue(0.01, 'Resolution must be at least 0.01%'),
+      v.maxValue(10, 'Resolution must be at most 10%'),
+    ),
+    maxLoss: v.pipe(
+      v.number(),
+      v.minValue(0, 'Max loss must be 0% or more'),
+      v.maxValue(100, 'Max loss must be 100% or less'),
+    ),
+    warmup: v.pipe(
+      v.number(),
+      v.minValue(0, 'Warmup must be 0 or more seconds'),
+      v.maxValue(600, 'Warmup must be at most 600 seconds'),
+    ),
+    trials: v.pipe(
+      v.number(),
+      v.integer(),
+      v.minValue(1, 'Trials must be at least 1'),
+      v.maxValue(100, 'Trials must be at most 100'),
+    ),
+    stepSize: v.pipe(
+      v.number(),
+      v.minValue(0.1, 'Step size must be at least 0.1%'),
+      v.maxValue(50, 'Step size must be at most 50%'),
+    ),
+    bidirectional: v.boolean(),
+  }),
+  v.forward(
+    v.check(
+      (c) => hasSizesOrMix(c.frameSizes, c.imix),
+      'Select at least one frame size or set an IMIX',
+    ),
+    ['frameSizes'],
   ),
-  frameSizes: v.pipe(v.array(FrameSizeSchema), v.minLength(1, 'Select at least one frame size')),
-  imix: frameMixSchema(64),
-  resolution: v.pipe(
-    v.number(),
-    v.minValue(0.01, 'Resolution must be at least 0.01%'),
-    v.maxValue(10, 'Resolution must be at most 10%'),
-  ),
-  maxLoss: v.pipe(
-    v.number(),
-    v.minValue(0, 'Max loss must be 0% or more'),
-    v.maxValue(100, 'Max loss must be 100% or less'),
-  ),
-  warmup: v.pipe(
-    v.number(),
-    v.minValue(0, 'Warmup must be 0 or more seconds'),
-    v.maxValue(600, 'Warmup must be at most 600 seconds'),
-  ),
-  trials: v.pipe(
-    v.number(),
-    v.integer(),
-    v.minValue(1, 'Trials must be at least 1'),
-    v.maxValue(100, 'Trials must be at most 100'),
-  ),
-  stepSize: v.pipe(
-    v.number(),
-    v.minValue(0.1, 'Step size must be at least 0.1%'),
-    v.maxValue(50, 'Step size must be at most 50%'),
-  ),
-  bidirectional: v.boolean(),
-});
+);
 
 // =============================================================================
 // RFC 2889 — LAN switch benchmarking
@@ -252,7 +268,7 @@ export const Y1564ConfigSchema = v.pipe(
       v.minValue(0, 'EBS must be 0 or more'),
       v.maxValue(1024, 'EBS must be at most 1024 KB'),
     ),
-    frameSizes: v.pipe(v.array(FrameSizeSchema), v.minLength(1, 'Select at least one frame size')),
+    frameSizes: v.array(FrameSizeSchema),
     emix: frameMixSchema(MIN_EXTENDED_FRAME_SIZE),
     configStepDuration: v.pipe(v.number(), v.minValue(1), v.maxValue(300)),
     perfTestDuration: v.pipe(
@@ -267,6 +283,13 @@ export const Y1564ConfigSchema = v.pipe(
   v.check(
     (c) => c.fdvThreshold <= c.fdThreshold,
     'Frame Delay Variation threshold must be ≤ Frame Delay threshold',
+  ),
+  v.forward(
+    v.check(
+      (c) => hasSizesOrMix(c.frameSizes, c.emix),
+      'Select at least one frame size or set an EMIX',
+    ),
+    ['frameSizes'],
   ),
 );
 

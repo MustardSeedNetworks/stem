@@ -28,6 +28,7 @@ import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAppContext } from '../contexts/AppContext';
 import { useRole } from '../contexts/RoleContext';
+import { testsWithoutFrameSize } from '../forms/frameMix';
 import { useInterfaceChoice } from '../hooks/useInterfaceChoice';
 import { type TestGroup, testsInGroups } from '../lib/testGroups';
 import { RefreshAction } from '../ui/PageActions';
@@ -60,6 +61,8 @@ export function TestRunControls({ groups }: TestRunControlsProps): ReactElement 
     testProgress,
     onRefresh,
     selectedTests,
+    rfc2544Config,
+    y1564Config,
   } = useAppContext();
   const interfaceChoice = useInterfaceChoice(interfaces, setSelectedInterface, onRefresh);
 
@@ -81,6 +84,10 @@ export function TestRunControls({ groups }: TestRunControlsProps): ReactElement 
     blockedReason = t('runControls.noPeer');
   } else if (peerPort < 1 || peerPort > 65535) {
     blockedReason = t('runControls.badPort');
+  } else if (
+    testsWithoutFrameSize(tests, { rfc2544: rfc2544Config, y1564: y1564Config }).length > 0
+  ) {
+    blockedReason = t('runControls.noFrameSize');
   }
   const startBlocked = tests.length === 0 || blockedReason !== null || isStartingTest;
 

@@ -38,9 +38,18 @@ describe('Y1564ConfigSchema', () => {
     expect(r.success).toBe(false);
   });
 
-  it('rejects empty frameSizes', () => {
+  it('rejects empty frameSizes without an EMIX', () => {
     const r = v.safeParse(Y1564ConfigSchema, { ...valid, frameSizes: [] });
     expect(r.success).toBe(false);
+    expect(r.issues?.[0]?.path?.[0]?.key).toBe('frameSizes');
+  });
+
+  it('accepts an EMIX with no fixed size', () => {
+    const emix = [
+      { size: 128, weight: 7 },
+      { size: 1518, weight: 1 },
+    ];
+    expect(v.safeParse(Y1564ConfigSchema, { ...valid, frameSizes: [], emix }).success).toBe(true);
   });
 
   it('rejects FDV threshold > FD threshold (cross-field)', () => {
@@ -149,9 +158,19 @@ describe('RFC2544ConfigSchema', () => {
     expect(v.safeParse(RFC2544ConfigSchema, valid).success).toBe(true);
   });
 
-  it('rejects empty frameSizes', () => {
+  it('rejects empty frameSizes without an IMIX', () => {
     const r = v.safeParse(RFC2544ConfigSchema, { ...valid, frameSizes: [] });
     expect(r.success).toBe(false);
+    expect(r.issues?.[0]?.path?.[0]?.key).toBe('frameSizes');
+  });
+
+  it('accepts an IMIX with no fixed size', () => {
+    const imix = [
+      { size: 64, weight: 7 },
+      { size: 570, weight: 4 },
+      { size: 1518, weight: 1 },
+    ];
+    expect(v.safeParse(RFC2544ConfigSchema, { ...valid, frameSizes: [], imix }).success).toBe(true);
   });
 });
 

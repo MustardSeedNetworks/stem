@@ -69,6 +69,36 @@ func TestIMIXFlagReachesTheTestsThatMeasureIt(t *testing.T) {
 	}
 }
 
+// Y.1564 takes no frame sizes unless --frame-sizes is typed, so --imix alone
+// makes its run the EMIX stream and nothing else; with --frame-sizes the
+// sizes run first and the EMIX after them.
+func TestY1564RunsTheEMIXAloneUnlessSizesAreTyped(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		args      []string
+		wantSizes []uint32
+	}{
+		{"mix only", nil, nil},
+		{"sizes then mix", []string{"--frame-sizes", "512"}, []uint32{512}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			args := append([]string{"-i", "eth0", "--peer", "192.0.2.10", "--imix", "128:7,1518:1"}, tc.args...)
+			flags, err := parseTestFlags(args)
+			if err != nil {
+				t.Fatal(err)
+			}
+			cfg := buildStartRequest(flags, []string{"y1564"}, parseFrameSizes(flags.frameSizes), 30).
+				Tests[0].Config.Y1564
+			if !reflect.DeepEqual(cfg.FrameSizes, tc.wantSizes) {
+				t.Errorf("FrameSizes = %v, want %v", cfg.FrameSizes, tc.wantSizes)
+			}
+			if len(cfg.Emix) != 2 {
+				t.Errorf("Emix = %v, want the two-entry mix", cfg.Emix)
+			}
+		})
+	}
+}
+
 // A mix no selected test can measure would be dropped from every step; the
 // CLI says so before a run that would quietly measure fixed sizes only.
 func TestTestCmdRefusesAMixNoTestMeasures(t *testing.T) {
