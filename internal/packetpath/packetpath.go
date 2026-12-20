@@ -69,6 +69,7 @@ type Facts struct {
 	Path            Path
 	Attach          Attach // empty unless Path is PathXDP
 	ZeroCopy        bool
+	InKernelReflect bool // the XDP program answers the frames itself (XDP_TX)
 	Queues          int
 	RealtimeWorkers int
 	FailedStage     Stage
@@ -98,15 +99,22 @@ func NotBuilt() PacketPath {
 // missing capability, and elsewhere a container no capability can fix.
 func FromFacts(f Facts, initialUserNS bool) PacketPath {
 	s := PacketPath{
-		Path:     f.Path,
-		ZeroCopy: f.Path == PathXDP && f.ZeroCopy,
-		Queues:   f.Queues,
-		Realtime: f.Queues > 0 && f.RealtimeWorkers >= f.Queues,
+		Path:            f.Path,
+		ZeroCopy:        f.Path == PathXDP && f.ZeroCopy,
+		InKernelReflect: f.Path == PathXDP && f.InKernelReflect,
+		Queues:          f.Queues,
+		Realtime:        f.Queues > 0 && f.RealtimeWorkers >= f.Queues,
 	}
 	if f.Path == PathXDP {
 		attach := f.Attach
 		s.XDPAttach = &attach
 		s.Detail = xdpDetail(attach, s.ZeroCopy, f.Queues)
+		if s.InKernelReflect {
+			// The kernel answers in the poll that received the frame, ahead
+			// of every task, so no reply waits for a worker to be scheduled.
+			s.Realtime = true
+			s.Detail = inKernelDetail(attach, f.Queues)
+		}
 		return s
 	}
 	if f.FailedStage == StageNone {
@@ -175,11 +183,18 @@ func xdpDetail(attach Attach, zeroCopy bool, queues int) string {
 	if zeroCopy {
 		mode = "zero-copy"
 	}
-	unit := "queues"
-	if queues == 1 {
-		unit = "queue"
+	return fmt.Sprintf("XDP, %s attach, %s, %s.", attach, mode, receiveQueues(queues))
+}
+
+func inKernelDetail(attach Attach, queues int) string {
+	return fmt.Sprintf("XDP, %s attach, answered in the kernel, %s.", attach, receiveQueues(queues))
+}
+
+func receiveQueues(n int) string {
+	if n == 1 {
+		return "1 receive queue"
 	}
-	return fmt.Sprintf("XDP, %s attach, %s, %d receive %s.", attach, mode, queues, unit)
+	return fmt.Sprintf("%d receive queues", n)
 }
 
 // InitialUserNamespace reports whether this process runs in the initial user

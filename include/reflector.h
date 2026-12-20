@@ -22,7 +22,7 @@
 
 /* Test master signatures and version information */
 #include "stem_packet_path.h"
-#include "stem_signatures.h"
+#include "stem_reflect_defs.h"
 #include "version_generated.h"
 
 /* Compiler hints for branch prediction */
@@ -68,17 +68,6 @@
 #define NUM_FRAMES          4096
 #define UMEM_SIZE           (NUM_FRAMES * FRAME_SIZE)
 
-/* ITO packet signatures (NetAlly/Fluke/NETSCOUT) */
-#define ITO_SIG_PROBEOT "PROBEOT"
-#define ITO_SIG_DATAOT  "DATA:OT"
-#define ITO_SIG_LATENCY "LATENCY"
-#define ITO_SIG_LEN     7
-#define ITO_TOS_WIGGLE  0x01
-
-/* Mustard Seed Networks signature (sent by Seed) */
-#define CUSTOM_SIG_MSN "MSNSEED"
-#define CUSTOM_SIG_LEN 7
-
 /* Ethernet frame offsets */
 #define ETH_DST_OFFSET  0
 #define ETH_SRC_OFFSET  6
@@ -97,11 +86,7 @@
 #define UDP_DST_PORT_OFFSET 2
 #define UDP_HDR_LEN         8
 
-/* ITO packet signature offset */
-#define ITO_SIG_OFFSET 5
-
 /* Minimum packet sizes */
-#define MIN_ITO_PACKET_LEN      54
 #define MIN_ITO_PACKET_LEN_IPV6 69
 #define MIN_ITO_PACKET_LEN_VLAN 58
 
@@ -147,38 +132,6 @@
 /* Minimum software checksum packet length */
 #define MIN_CHECKSUM_PACKET_LEN 42
 // NOLINTEND(cppcoreguidelines-macro-to-enum,modernize-macro-to-enum)
-
-/* Reflection mode */
-typedef enum {
-    REFLECT_MODE_MAC    = 0,
-    REFLECT_MODE_MAC_IP = 1,
-    REFLECT_MODE_ALL    = 2
-} reflect_mode_t;
-
-/* Signature filter mode */
-typedef enum {
-    SIG_FILTER_ALL     = 0,
-    SIG_FILTER_ITO     = 1,
-    SIG_FILTER_RFC2544 = 2,
-    SIG_FILTER_Y1564   = 3,
-    SIG_FILTER_CUSTOM  = 4,
-    SIG_FILTER_MSN     = 5,
-    SIG_FILTER_PROBEOT = 6,
-    SIG_FILTER_DATAOT  = 7,
-    SIG_FILTER_LATENCY = 8
-} sig_filter_t;
-
-/* Packet signature types */
-typedef enum {
-    SIG_TYPE_PROBEOT = 0,
-    SIG_TYPE_DATAOT  = 1,
-    SIG_TYPE_LATENCY = 2,
-    SIG_TYPE_RFC2544 = 3,
-    SIG_TYPE_Y1564   = 4,
-    SIG_TYPE_MSN     = 5,
-    SIG_TYPE_UNKNOWN = 6,
-    SIG_TYPE_COUNT   = 7
-} sig_type_t;
 
 /* Legacy alias */
 typedef sig_type_t ito_sig_type_t;
@@ -340,6 +293,9 @@ typedef struct {
     atomic_bool        running;
     int                num_workers;
     stem_packet_path_t packet_path;
+    /* The in-kernel program when it answers the frames (ADR-0014 §3); the
+     * workers then run no threads. */
+    struct stem_xdp_reflect *xdp_reflect;
 } reflector_ctx_t;
 
 /* Platform abstraction interface */
@@ -385,8 +341,10 @@ int      worker_set_realtime(void);
 uint64_t get_timestamp_ns(void);
 #ifdef __linux__
 #include <sched.h>
-int pick_worker_cpu(const cpu_set_t *allowed, int worker_id, int num_workers);
-int get_interface_mtu(const char *ifname);
+int  pick_worker_cpu(const cpu_set_t *allowed, int worker_id, int num_workers);
+int  get_interface_mtu(const char *ifname);
+bool interface_is_veth(const char *ifname);
+int  xdp_check_mtu(const reflector_config_t *cfg, stem_xdp_failure_t *fail);
 #endif
 
 bool is_ito_packet(const uint8_t *data, uint32_t len, const reflector_config_t *config);
@@ -399,6 +357,8 @@ void           reflect_packet_with_mode(uint8_t *data, uint32_t len, reflect_mod
                                         bool software_checksum);
 void           reflect_netally_packet(uint8_t *data, uint32_t len, reflect_mode_t mode);
 void           complete_udp_checksum(uint8_t *data, uint32_t len);
+bool           reflect_frame(uint8_t *data, uint32_t len, const reflector_config_t *config,
+                             sig_type_t *sig_type);
 void reflect_packet_ipv6(uint8_t *data, uint32_t len, reflect_mode_t mode, bool software_checksum);
 bool is_vlan_tagged(const uint8_t *data, uint32_t len, uint16_t *inner_ethertype,
                     uint32_t *vlan_offset);

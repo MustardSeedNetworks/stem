@@ -83,6 +83,38 @@ C_XDP_SRCS    := $(wildcard src/dataplane/linux_xdp/*.c)
 # come out identical, and the cached test binary would keep the old C.
 CGO_DATAPLANE_PKGS := internal/reflector/dataplane internal/services/orchestrator/dataplane
 
+# The in-kernel reflection program (ADR-0014 §3). src/reflector/xdp_reflect.c
+# embeds the object, so it is built before the library. clang's BPF target
+# does not search the multiarch include directory where Debian and Ubuntu keep
+# <asm/types.h>, so it is named when it exists. libbpf's headers use GNU
+# asm, hence gnu23. Each name is probed on its own: dash, Debian's /bin/sh,
+# answers `command -v` for its first argument only.
+BPF_CLANG ?= $(firstword $(foreach c,clang clang-18,$(shell command -v $(c) 2>/dev/null)))
+BPF_CFLAGS := -std=gnu23 -O2 -g -Wall -Wextra -Werror -target bpf -Iinclude \
+	$(addprefix -I,$(wildcard /usr/include/$(shell uname -m)-linux-gnu))
+BPF_SRC := src/bpf/stem_xdp_reflect.bpf.c
+BPF_OBJ := build/stem_xdp_reflect.bpf.o
+BPF_DEPS := $(BPF_SRC) include/stem_xdp_reflect.h include/stem_reflect_defs.h \
+	include/stem_signatures.h
+
+.PHONY: bpf bpf-tidy
+bpf: $(BPF_OBJ) ## Build the in-kernel XDP reflection program
+
+# Linted with the flags it is built with. It stays out of the compile
+# database (CI builds it before bear runs) because clang-tidy borrows the
+# nearest entry's flags for headers and tests, and -target bpf breaks them.
+bpf-tidy: ## clang-tidy the in-kernel XDP reflection program
+	clang-tidy --config-file=.clang-tidy --warnings-as-errors='*' $(BPF_SRC) -- $(BPF_CFLAGS)
+
+$(BPF_OBJ): $(BPF_DEPS)
+	@test -n "$(BPF_CLANG)" || { echo "clang is required to build $@"; exit 1; }
+	mkdir -p build
+	$(BPF_CLANG) $(BPF_CFLAGS) -c $(BPF_SRC) -o $@
+
+ifeq ($(UNAME),Linux)
+dataplane: $(BPF_OBJ)
+endif
+
 # Build C dataplane library (default: AF_PACKET on Linux, common libs on macOS)
 dataplane: ## Build C dataplane (Linux: AF_PACKET, macOS: common libs only)
 ifeq ($(UNAME),Linux)

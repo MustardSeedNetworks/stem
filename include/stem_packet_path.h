@@ -76,7 +76,9 @@ typedef struct {
     stem_path_t       path;
     stem_xdp_attach_t xdp_attach;
     bool              zero_copy;
-    int               queues;
+    /* The XDP program answers the frames itself (XDP_TX); no AF_XDP socket. */
+    bool in_kernel_reflect;
+    int  queues;
     /* Workers running SCHED_FIFO, out of `queues`. */
     int realtime_workers;
     /* Why XDP is not the path; stage NONE when it is. */

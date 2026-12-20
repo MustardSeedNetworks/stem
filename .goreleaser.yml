@@ -41,7 +41,7 @@ project_name: stem
 before:
   hooks:
     - go mod download
-    - bash -c 'make CC=clang-18 CFLAGS="-D_GNU_SOURCE -D_DEFAULT_SOURCE -std=c23 -Wall -Wextra -Wpedantic -O3 -march=x86-64-v2 -pthread -Iinclude" dataplane'
+    - bash -c 'make CC=clang-18 BPF_CLANG=clang-18 CFLAGS="-D_GNU_SOURCE -D_DEFAULT_SOURCE -std=c23 -Wall -Wextra -Wpedantic -O3 -march=x86-64-v2 -pthread -Iinclude" dataplane'
     - bash -c 'CGO_ENABLED=1 go build -trimpath -buildvcs=false -o /tmp/stem-native-preflight ./cmd/stem && ldd /tmp/stem-native-preflight | grep -q libxdp && /tmp/stem-native-preflight version'
     # UI dist is built BEFORE goreleaser runs (in the build-ui job inside
     # release.yml) and written to internal/api/ui/. internal/api/server.go

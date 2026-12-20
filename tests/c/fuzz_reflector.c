@@ -9,10 +9,10 @@
  *
  *     make c-fuzz-reflector          # bounded run in CI / locally
  *
- * The harness is `worker_loop`'s per-frame sequence (src/reflector/core.c):
- * classify with `is_ito_packet`, take the signature type, then reflect through
- * the branch that type selects. The frame is copied into an exactly-sized heap
- * allocation, so a read or a write one byte outside the frame the classifier
+ * The harness is `worker_loop`'s per-frame answer, `reflect_frame`
+ * (src/reflector/packet.c): classify with `is_ito_packet`, take the signature
+ * type, then reflect through the branch that type selects. The frame is copied into an
+ * exactly-sized heap allocation, so a read or a write one byte outside the frame the classifier
  * accepted is an ASAN finding rather than a silent overwrite of whatever the
  * ring buffer held next.
  *
@@ -62,16 +62,8 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
     }
     memcpy(buf, frame, len);
 
-    if (is_ito_packet(buf, len, &config)) {
-        ito_sig_type_t sig_type = get_ito_signature_type(buf, len);
-
-        if (sig_type == ITO_SIG_TYPE_PROBEOT || sig_type == ITO_SIG_TYPE_DATAOT ||
-            sig_type == ITO_SIG_TYPE_LATENCY) {
-            reflect_netally_packet(buf, len, config.reflect_mode);
-        } else {
-            reflect_packet_with_mode(buf, len, config.reflect_mode, config.software_checksum);
-        }
-    }
+    sig_type_t sig_type;
+    (void)reflect_frame(buf, len, &config, &sig_type);
 
     /* The VLAN and IPv6 helpers are reached from the same frame on the
      * configurations that enable them; drive them directly too, since the
