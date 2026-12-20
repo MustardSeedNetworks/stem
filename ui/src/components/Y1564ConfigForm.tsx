@@ -20,7 +20,7 @@ import { AlertTriangle } from 'lucide-react';
 import type { ReactElement } from 'react';
 import { Controller, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { type FrameMixEntry, frameMixMean } from '../forms/frameMix';
+import { type FrameMixEntry, frameMixMean, supportsFrameMix } from '../forms/frameMix';
 import { EXTENDED_FRAME_SIZE_OPTIONS } from '../forms/frameSizes';
 import { useConfigForm } from '../forms/useConfigForm';
 import { hasGroupTests } from '../lib/testGroups';
@@ -287,13 +287,15 @@ export function Y1564ConfigForm({
           </div>
         </FormField>
 
-        <Controller
-          control={control}
-          name="emix"
-          render={({ field }) => (
-            <FrameMixEditor kind="emix" value={field.value} onChange={field.onChange} />
-          )}
-        />
+        {selectedTests.some(supportsFrameMix) ? (
+          <Controller
+            control={control}
+            name="emix"
+            render={({ field }) => (
+              <FrameMixEditor kind="emix" value={field.value} onChange={field.onChange} />
+            )}
+          />
+        ) : null}
 
         <FormSection title={t('testConfig.y1564.duration.title')}>
           {isConfigTest || isFullTest ? (
@@ -314,7 +316,10 @@ export function Y1564ConfigForm({
               </FormField>
               <div className="text-xs text-text-muted mt-tight">
                 {t('testConfig.y1564.duration.configTotal', {
-                  seconds: configStepDuration * 4 * (frameSizes.length + (emix ? 1 : 0)),
+                  seconds:
+                    configStepDuration *
+                    4 *
+                    (frameSizes.length + (emix && selectedTests.some(supportsFrameMix) ? 1 : 0)),
                 })}
               </div>
             </>
@@ -360,7 +365,7 @@ export function Y1564ConfigForm({
               : t('testConfig.y1564.summary.service', { cir })}
           </div>
           <div>{t('testConfig.common.frameSizesSummary', { sizes: frameSizes.join(', ') })}</div>
-          {emix ? (
+          {emix && selectedTests.some(supportsFrameMix) ? (
             <div data-testid="emix-summary">
               {t('testConfig.frameMix.summary', {
                 mix: formatFrameMix(emix),

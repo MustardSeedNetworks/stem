@@ -4,6 +4,7 @@ package main
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
@@ -39,23 +40,47 @@ func TestParseFrameMix(t *testing.T) {
 	}
 }
 
-// --imix sends the mix as IMIX to RFC 2544 and as EMIX to Y.1564; the daemon
-// decides whether each test can run it.
-func TestIMIXFlagReachesBothBlocks(t *testing.T) {
+// --imix sends the mix as IMIX to RFC 2544 throughput and latency and as
+// EMIX to Y.1564, and leaves it off the tests the daemon would refuse it for,
+// so a full suite with --imix still runs.
+func TestIMIXFlagReachesTheTestsThatMeasureIt(t *testing.T) {
 	flags, err := parseTestFlags([]string{"-i", "eth0", "--peer", "192.0.2.10", "--imix", "128:4,1518:1"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := []modtypes.FrameMixEntry{{Size: 128, Weight: 4}, {Size: 1518, Weight: 1}}
-	req := buildStartRequest(flags, []string{"rfc2544_throughput", "y1564"}, []uint32{64}, 30)
+	tests := []string{"rfc2544_throughput", "rfc2544_back_to_back", "y1564", "mef"}
+	req := buildStartRequest(flags, tests, []uint32{64}, 30)
 	if got := req.Tests[0].Config.RFC2544.Imix; !reflect.DeepEqual(got, want) {
-		t.Errorf("RFC 2544 IMIX = %v, want %v", got, want)
+		t.Errorf("throughput IMIX = %v, want %v", got, want)
 	}
-	if got := req.Tests[1].Config.Y1564.Emix; !reflect.DeepEqual(got, want) {
+	if got := req.Tests[1].Config.RFC2544.Imix; got != nil {
+		t.Errorf("back-to-back carried IMIX %v", got)
+	}
+	if got := req.Tests[2].Config.Y1564.Emix; !reflect.DeepEqual(got, want) {
 		t.Errorf("Y.1564 EMIX = %v, want %v", got, want)
+	}
+	if got := req.Tests[3].Config.Y1564.Emix; got != nil {
+		t.Errorf("MEF carried EMIX %v", got)
 	}
 
 	if _, err = parseTestFlags([]string{"-i", "eth0", "--imix", "lots"}); err == nil {
 		t.Error("--imix lots was accepted")
+	}
+}
+
+// A mix no selected test can measure would be dropped from every step; the
+// CLI says so before a run that would quietly measure fixed sizes only.
+func TestTestCmdRefusesAMixNoTestMeasures(t *testing.T) {
+	var err error
+	out := captureStderr(t, func() {
+		err = testCmd([]string{"-i", "eth0", "--peer", "192.0.2.10", "-t", "rfc2544_back_to_back", "--imix", "simple"})
+	})
+
+	if err == nil {
+		t.Fatal("testCmd with --imix and only back-to-back = nil error")
+	}
+	if !strings.Contains(out+err.Error(), "--imix needs a test that measures a mix") {
+		t.Errorf("testCmd said %q / %v, which does not name the problem", out, err)
 	}
 }

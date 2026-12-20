@@ -119,6 +119,13 @@ describe('EMIX editor', () => {
     expect(screen.queryByTestId('imix-simple')).not.toBeInTheDocument();
   });
 
+  it('is not offered for a MEF-only selection, which runs without it', () => {
+    render(
+      <Y1564ConfigForm config={defaultY1564Config} setConfig={vi.fn()} selectedTests={['mef']} />,
+    );
+    expect(screen.queryByTestId('emix-toggle')).not.toBeInTheDocument();
+  });
+
   it('refuses a 64-byte frame with the reason', async () => {
     renderY1564();
     await userEvent.click(screen.getByTestId('emix-toggle'));

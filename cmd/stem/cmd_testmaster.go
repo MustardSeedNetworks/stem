@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/signal"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -268,12 +269,18 @@ func buildStartRequest(
 // only when --frame-sizes was given, since its 70-byte minimum refuses the
 // ladder's 64 (D-STEM-115).
 func stepConfig(flags *testCmdFlags, testType string, frameSizes []uint32, seconds uint32) *api.TestConfig {
+	// The daemon refuses a mix on a test that cannot measure one, so the other
+	// tests of a suite run without it rather than fail the whole plan.
+	var mix []modtypes.FrameMixEntry
+	if modtypes.SupportsFrameMix(testType) {
+		mix = flags.frameMix
+	}
 	switch {
 	case api.IsRFC2544Test(testType):
 		return &api.TestConfig{RFC2544: &api.RFC2544TestConfig{
 			Duration:   flags.duration,
 			FrameSizes: frameSizes,
-			Imix:       flags.frameMix,
+			Imix:       mix,
 			Resolution: flags.resolution,
 			MaxLoss:    flags.maxLoss,
 			Warmup:     flags.warmup,
@@ -288,7 +295,7 @@ func stepConfig(flags *testCmdFlags, testType string, frameSizes []uint32, secon
 			CIR:                flags.cir,
 			EIR:                flags.eir,
 			FrameSizes:         y1564Sizes,
-			Emix:               flags.frameMix,
+			Emix:               mix,
 			FDThreshold:        flags.fdThreshold,
 			FDVThreshold:       flags.fdvThreshold,
 			FLRThreshold:       flags.flrThreshold,
@@ -379,6 +386,12 @@ func testCmd(args []string) error {
 	}
 	if !validateTestTypesList(tests) {
 		return errors.New("invalid test types")
+	}
+
+	if flags.frameMix != nil && !slices.ContainsFunc(tests, modtypes.SupportsFrameMix) {
+		return reportFailure(errors.New(
+			"--imix needs a test that measures a mix\nNext step: add rfc2544_throughput, rfc2544_latency or a y1564 test with -t, or drop --imix",
+		))
 	}
 
 	frameSizeList := parseFrameSizes(flags.frameSizes)

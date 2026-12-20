@@ -143,14 +143,15 @@ stem test -i eth0 --peer 192.0.2.10 -t y1564 --cir 100 --imix 128:4,512:2,1518:1
 - Rates use the mean frame size with each frame's 20 bytes of preamble and
   inter-frame gap. Loss counts the frames that came back, and latency is timed
   over the mixed stream.
-- RFC 2544 runs IMIX for `rfc2544_throughput` and `rfc2544_latency`; the
-  burst and sweep tests size themselves from one frame size and refuse a mix.
-  The result is one more row labelled IMIX, with frame size 0 and the mix's
-  mean in `avgFrameSize`.
+- RFC 2544 runs IMIX for `rfc2544_throughput` and `rfc2544_latency`. The
+  burst and sweep tests size themselves from one frame size, so in a suite
+  they run their fixed sizes only, and `--imix` with none of the tests that
+  measure a mix is refused. The result is one more row labelled IMIX, with
+  frame size 0 and the mix's mean in `avgFrameSize`.
 - Y.1564 calls the same thing EMIX. Every size must be at least 70 bytes, the
   smallest frame that holds Stem's Y.1564 payload, so Simple IMIX is refused
   there: give sizes of 70 or more. Stem uses the same `SIZE:WEIGHT` form for
-  both rather than the G.8261 size letters. MEF runs refuse a mix.
+  both rather than the G.8261 size letters. MEF steps run without the mix.
 
 To measure only the mix, pass an empty size list: `--frame-sizes "" --imix simple`.
 
