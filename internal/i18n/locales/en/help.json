@@ -554,8 +554,6 @@
           "taggedTitle": "Add an IEEE 802.1Q VLAN tag with the selected priority to all Y.1731 OAM frames"
         }
       }
-    },
-    "showPassword": "Show the password to verify what you typed",
-    "hidePassword": "Hide the password characters"
+    }
   }
 }

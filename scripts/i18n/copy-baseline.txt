@@ -12,6 +12,4 @@
 # Sign-in, first-run setup and account-security screens. The shared Roots
 # auth UI replaces these (UI-AUTH-STEM), so they clear when that adoption
 # deletes the private screens, not by translating them in place (#1498).
-ui/src/components/setup/SetupWizard.tsx literal Hide password
-ui/src/components/setup/SetupWizard.tsx literal Show password
 ui/src/components/account/TotpSetupModal.tsx copy-prop alt=TOTP QR code

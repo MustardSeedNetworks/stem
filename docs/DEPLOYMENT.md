@@ -126,7 +126,11 @@ or read the code on the host, for example
 minutes; the setup page shows the command for this host and when the code
 stops working, and reloading the page after that writes a new one. The page
 does not suggest a password: let the browser's password manager generate one,
-or use `stem setup --generate-password` below. Once setup completes, the
+or use `stem setup --generate-password` below. The next step asks whether Stem
+checks for updates (see Updates below); creating the account saves that
+choice and signs you in. Two optional steps follow: an authenticator app or a
+passkey as a second sign-in factor, and the role this Stem runs as (Test
+Master or Reflector; the header's role switch changes it later). Once setup completes, the
 unauthenticated setup status says only that setup is done, not the
 administrator's name. Until setup completes every login is refused. The account is kept in an encrypted
 credential store, the `auth/` directory of the data directory
@@ -525,7 +529,7 @@ installs a newer version. `--source` takes `github` (the default), an
 releases out as `<base>/vX.Y.Z/<asset>`.
 
 The update mode lives under **Settings → License & updates → Updates**. First-run
-setup asks **Automatic updates: on or off** (`stem setup --updates on|off` for a
+setup asks **Check for updates: on or off** (`stem setup --updates on|off` for a
 headless install), and Settings offers three choices:
 
 - **Check and notify** (the default, and what "on" at setup means). Once setup

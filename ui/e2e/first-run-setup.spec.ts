@@ -9,8 +9,9 @@ import { rail } from './helpers/rail';
 
 /**
  * First-run setup on a fresh, unclaimed daemon: the operator copies the
- * one-time setup code from the host, chooses the administrator name and
- * password in the wizard, is signed in, and can sign in again with that password.
+ * one-time setup code from the host, chooses the administrator name, the
+ * password and the update choice in the wizard, is signed in, picks the role,
+ * and can sign in again with that password.
  *
  * It needs a daemon of its own, started unclaimed beside the suite's
  * (scripts/run-e2e.sh and the E2E job in ci.yml): E2E_FIRSTRUN_URL is where it
@@ -48,14 +49,28 @@ test.describe('First-run setup', () => {
       await expect(page.getByTestId('setup-username')).toHaveValue('admin');
       await page.getByTestId('setup-username').fill(FIRST_RUN_USERNAME);
       await page.getByTestId('setup-password').fill(FIRST_RUN_PASSWORD);
-      await page.getByTestId('setup-confirm-password').fill(FIRST_RUN_PASSWORD);
-      // A mistyped code is refused with a message the operator can act on.
+      // A mistyped code is refused at the claim, and the wizard goes back to
+      // the code with a message the operator can act on.
       await page.getByTestId('setup-code').fill('not-the-code');
+      await page.getByTestId('setup-account-continue').click();
+      await expect(page.getByTestId('setup-updates-on')).toBeChecked();
+      await page.getByTestId('setup-updates-off').check();
       await page.getByTestId('setup-submit').click();
-      await expect(page.getByRole('alert')).toContainText('setup code');
+      await expect(page.getByTestId('setup-wizard')).toContainText('setup code');
       await page.getByTestId('setup-code').fill(code);
+      await page.getByTestId('setup-account-continue').click();
+      await expect(page.getByTestId('setup-updates-off')).toBeChecked();
       await page.getByTestId('setup-submit').click();
+
+      // Signed in: a second factor is offered, then the role.
+      await page.getByTestId('setup-secure-skip').click();
+      await page.getByTestId('setup-role-test-master').check();
+      await page.getByTestId('setup-role-finish').click();
       await expect(rail(page, 'rail-sign-out')).toBeVisible();
+
+      // The update choice the wizard claimed with is the saved mode.
+      const update = await page.request.get('/api/v1/update');
+      expect(((await update.json()) as { settings: { mode: string } }).settings.mode).toBe('off');
       await rail(page, 'rail-sign-out').click();
     } else {
       await page.goto('/');
@@ -74,6 +89,7 @@ test.describe('First-run setup', () => {
         code: 'not-the-code',
         username: FIRST_RUN_USERNAME,
         password: FIRST_RUN_PASSWORD,
+        updates: 'off',
       },
     });
     // 403 permission_denied while unclaimed (wrong code), 409 conflict once
@@ -92,7 +108,7 @@ test.describe('First-run setup', () => {
     // recovery token. The other test may claim the daemon at any moment, so
     // branch on what the page renders, not on an earlier status read.
     await page.goto('/');
-    const setupCommand = page.getByTestId('setup-code-step-command');
+    const setupCommand = page.getByTestId('setup-code-step');
     const recoveryHowTo = page.getByTestId('recovery-how-to');
     await expect(setupCommand.or(recoveryHowTo)).toBeVisible();
 

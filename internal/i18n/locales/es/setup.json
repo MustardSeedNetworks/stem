@@ -1,33 +1,78 @@
 {
   "welcome": {
     "title": "Bienvenido a Stem",
-    "subtitle": "Cree su cuenta de administrador para comenzar"
+    "subtitle": "Configure este Stem en unos pocos pasos"
   },
-  "username": {
-    "label": "Usuario administrador",
-    "description": "De 1 a 64 caracteres sin espacios. Iniciará sesión con este nombre."
+  "stepsLabel": "Progreso de la configuración",
+  "stepOf": "Paso {{step}} de {{total}}",
+  "loading": "Cargando la configuración…",
+  "continue": "Continuar",
+  "back": "Atrás",
+  "retry": "Reintentar",
+  "statusErrorTitle": "No se pudo iniciar la configuración",
+  "statusUnreadable": "El servidor respondió, pero no con un estado de configuración válido.",
+  "rateLimited": "Demasiados intentos. Espere {{count}} segundos y vuelva a intentarlo.",
+  "rateLimitedNoWait": "Demasiados intentos. Espere un minuto y vuelva a intentarlo.",
+  "account": {
+    "title": "Cuenta de administrador",
+    "intro": "Solo un administrador del equipo donde se ejecuta Stem puede reclamarlo: el código de configuración de un solo uso está en un archivo allí.",
+    "code": "Código de configuración",
+    "codeStep": {
+      "posix": "Ejecute esto en una terminal del host de Stem para mostrar el código de configuración y péguelo abajo.",
+      "powershellAdmin": "Ejecute esto en PowerShell como administrador en el host de Stem para mostrar el código de configuración y péguelo abajo."
+    },
+    "codeFromLink": "El enlace de configuración trajo el código, así que no hay nada que pegar.",
+    "expires": "Este código sirve hasta las {{time}}. Después, vuelva a cargar esta página y se escribirá uno nuevo.",
+    "username": "Usuario administrador",
+    "password": "Contraseña",
+    "passwordHint": "Al menos 12 caracteres. Un gestor de contraseñas puede generar una.",
+    "required": "Complete este campo para continuar."
   },
-  "setupCode": {
-    "label": "Código de configuración",
-    "placeholder": "Pegue el código de configuración",
-    "help": "Solo un administrador del equipo donde se ejecuta Stem puede reclamarlo. Ejecute este comando allí para mostrar el código de configuración de un solo uso y péguelo abajo.",
-    "expires": "Este código sirve hasta las {{time}}. Después, vuelva a cargar esta página y se escribirá uno nuevo."
+  "updates": {
+    "title": "Actualizaciones",
+    "label": "Buscar actualizaciones",
+    "on": "Activadas",
+    "onDescription": "Stem busca una versión más reciente cada 6 horas y la muestra, con sus notas de versión, en Configuración > Actualizaciones. Un administrador la instala.",
+    "off": "Desactivadas",
+    "offDescription": "Stem nunca busca actualizaciones. Elija esta opción en una red sin acceso a internet.",
+    "submit": "Crear cuenta"
   },
-  "password": {
-    "label": "Contraseña",
-    "minLength": "Mínimo {{count}} caracteres",
-    "placeholder": "Ingrese contraseña",
-    "confirm": {
-      "label": "Confirmar Contraseña",
-      "placeholder": "Confirme la contraseña"
-    }
+  "secure": {
+    "title": "Proteja su cuenta",
+    "intro": "Añada un segundo factor de inicio de sesión ahora, u omítalo y añádalo más tarde en Configuración > Cuenta.",
+    "totp": "Usar una app de autenticación",
+    "passkey": "Añadir una passkey",
+    "skip": "Omitir por ahora",
+    "totpSecret": "Escanee el código QR con su app de autenticación, o escriba esta clave en ella:",
+    "totpCode": "Código de 6 dígitos de la app",
+    "totpConfirm": "Confirmar",
+    "totpDone": "Su app de autenticación está configurada.",
+    "passkeyDone": "Su passkey se añadió.",
+    "passkeyUnsupported": "Este navegador no puede crear una passkey. Use un navegador actual con https, o añádala más tarde.",
+    "passkeyCancelled": "El aviso de la passkey se cerró o se agotó el tiempo. Empiece de nuevo y apruébelo en su dispositivo."
   },
-  "buttons": {
-    "settingUp": "Configurando...",
-    "completeSetup": "Completar Configuración"
+  "readiness": {
+    "title": "Preparación del host",
+    "intro": "Lo que este host aún necesita para que Stem pueda ejecutarlo todo.",
+    "allReady": "Este host está listo.",
+    "pending": "Algunos elementos siguen abiertos. Quedan en Configuración.",
+    "state": {
+      "ready": "Listo",
+      "missing": "Falta",
+      "approve": "Requiere aprobación",
+      "consent": "Requiere permiso"
+    },
+    "installer": "El instalador debería haber hecho esto:",
+    "approve": "Aprobar",
+    "approvePassword": "Contraseña",
+    "approveSubmit": "Aprobar",
+    "consentOn": "En el host {{os}}:",
+    "openSettings": "Abrir configuración",
+    "recheck": "Comprobar de nuevo"
   },
   "role": {
-    "title": "Elija el rol de este stem",
+    "title": "Rol",
+    "label": "Elija el rol de este Stem",
     "subtitle": "Cada instancia de stem se ejecuta como Reflector pasivo o como Test Master activo. Puede cambiar el rol mas tarde desde el encabezado.",
     "reflector": {
       "title": "Reflector",
@@ -36,15 +81,8 @@
     "testMaster": {
       "title": "Test Master",
       "description": "Pruebas activas — ejecuta modulos RFC 2544, Y.1564, Y.1731, MEF, TSN y generacion de trafico."
-    }
-  },
-  "errors": {
-    "loginFailed": "Configuración completa pero el inicio de sesión falló. Por favor inicie sesión manualmente.",
-    "networkError": "No se puede conectar al servidor. Por favor intente de nuevo.",
-    "passwordMismatch": "Las contraseñas no coinciden",
-    "passwordTooShort": "La contraseña debe tener al menos {{count}} caracteres",
-    "setupFailed": "La configuración falló",
-    "timeout": "El servidor no respondió. Compruebe la conexión e inténtelo de nuevo."
+    },
+    "finish": "Terminar la configuración"
   },
   "footer": {
     "copyright": "© {{year}} Mustard Seed Networks. Todos los derechos reservados."

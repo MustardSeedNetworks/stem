@@ -554,8 +554,6 @@
           "taggedTitle": "Añadir una etiqueta VLAN IEEE 802.1Q con la prioridad elegida a todas las tramas OAM Y.1731"
         }
       }
-    },
-    "showPassword": "Mostrar la contraseña para comprobar lo escrito",
-    "hidePassword": "Ocultar los caracteres de la contraseña"
+    }
   }
 }
