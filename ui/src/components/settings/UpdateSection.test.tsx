@@ -371,8 +371,10 @@ describe('UpdateSection', () => {
     });
     render(<UpdateSection />);
 
-    expect(await screen.findByTestId('settings-update-changelog')).toHaveTextContent(
-      'This source publishes no release notes.',
+    await waitFor(() =>
+      expect(screen.getByTestId('settings-update-changelog')).toHaveTextContent(
+        'This source publishes no release notes.',
+      ),
     );
   });
 
