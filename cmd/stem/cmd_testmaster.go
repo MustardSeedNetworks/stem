@@ -23,6 +23,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 	"github.com/MustardSeedNetworks/stem/internal/services"
+	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 	"github.com/MustardSeedNetworks/stem/internal/version"
 )
 
@@ -37,6 +38,7 @@ type testCmdFlags struct {
 	// frameSizesSet is true only when the operator typed --frame-sizes, so a
 	// test with its own default size is not handed the RFC 2544 ladder.
 	frameSizesSet bool
+	frameMix      []modtypes.FrameMixEntry // IMIX/EMIX run after the sizes; nil for none
 	resolution    float64
 	maxLoss       float64
 	warmup        int
@@ -107,6 +109,11 @@ func parseTestFlags(args []string) (*testCmdFlags, error) {
 	duration := fs.Int("duration", defaultTestDuration, "Test duration in seconds")
 	fs.IntVar(duration, "d", defaultTestDuration, "Test duration (shorthand)")
 	frameSizes := fs.String("frame-sizes", "64,128,256,512,1024,1280,1518", "Frame sizes")
+	imix := fs.String(
+		"imix",
+		imixNone,
+		"Mixed-size stream after the frame sizes: simple (64:7,570:4,1518:1) or SIZE:WEIGHT,... (Y.1564 EMIX sizes >= 70)",
+	)
 
 	// Advanced options.
 	resolution := fs.Float64("resolution", defaultResolution, "Binary search resolution %")
@@ -148,6 +155,11 @@ func parseTestFlags(args []string) (*testCmdFlags, error) {
 		}
 	})
 
+	frameMix, mixErr := parseFrameMix(*imix)
+	if mixErr != nil {
+		return nil, mixErr
+	}
+
 	return &testCmdFlags{
 		iface:         *iface,
 		peer:          *peer,
@@ -156,6 +168,7 @@ func parseTestFlags(args []string) (*testCmdFlags, error) {
 		duration:      *duration,
 		frameSizes:    *frameSizes,
 		frameSizesSet: frameSizesSet,
+		frameMix:      frameMix,
 		resolution:    *resolution,
 		maxLoss:       *maxLoss,
 		warmup:        *warmup,
@@ -168,6 +181,35 @@ func parseTestFlags(args []string) (*testCmdFlags, error) {
 		jsonOutput:    *jsonOutput,
 		csvOutput:     *csvOutput,
 	}, nil
+}
+
+// --imix values: no mixed-size stream, and Simple IMIX.
+const (
+	imixNone   = "none"
+	imixSimple = "simple"
+)
+
+// parseFrameMix reads --imix: none, simple, or SIZE:WEIGHT pairs separated by
+// commas. The daemon checks the sizes against each test's minimum.
+func parseFrameMix(spec string) ([]modtypes.FrameMixEntry, error) {
+	switch strings.ToLower(strings.TrimSpace(spec)) {
+	case imixNone:
+		return nil, nil
+	case imixSimple:
+		return modtypes.SimpleIMIX(), nil
+	}
+	var mix []modtypes.FrameMixEntry
+	for pair := range strings.SplitSeq(spec, ",") {
+		sizeText, weightText, ok := strings.Cut(strings.TrimSpace(pair), ":")
+		size, sizeErr := strconv.ParseUint(strings.TrimSpace(sizeText), 10, 32)
+		weight, weightErr := strconv.ParseUint(strings.TrimSpace(weightText), 10, 32)
+		if !ok || sizeErr != nil || weightErr != nil {
+			return nil, fmt.Errorf("--imix %q: %q is not SIZE:WEIGHT\n"+
+				"Next step: pass none, simple, or pairs such as --imix 64:7,570:4,1518:1", spec, pair)
+		}
+		mix = append(mix, modtypes.FrameMixEntry{Size: uint32(size), Weight: uint32(weight)})
+	}
+	return mix, nil
 }
 
 // parseFrameSizes parses comma-separated frame sizes with validation warnings.
@@ -231,6 +273,7 @@ func stepConfig(flags *testCmdFlags, testType string, frameSizes []uint32, secon
 		return &api.TestConfig{RFC2544: &api.RFC2544TestConfig{
 			Duration:   flags.duration,
 			FrameSizes: frameSizes,
+			Imix:       flags.frameMix,
 			Resolution: flags.resolution,
 			MaxLoss:    flags.maxLoss,
 			Warmup:     flags.warmup,
@@ -245,6 +288,7 @@ func stepConfig(flags *testCmdFlags, testType string, frameSizes []uint32, secon
 			CIR:                flags.cir,
 			EIR:                flags.eir,
 			FrameSizes:         y1564Sizes,
+			Emix:               flags.frameMix,
 			FDThreshold:        flags.fdThreshold,
 			FDVThreshold:       flags.fdvThreshold,
 			FLRThreshold:       flags.flrThreshold,
@@ -338,10 +382,10 @@ func testCmd(args []string) error {
 	}
 
 	frameSizeList := parseFrameSizes(flags.frameSizes)
-	if len(frameSizeList) == 0 {
+	if len(frameSizeList) == 0 && flags.frameMix == nil {
 		return reportFailure(
 			errors.New(
-				"no valid frame sizes were given\nNext step: pass a comma-separated list of frame sizes in bytes, for example `--frame-sizes 64,512,1518`",
+				"no valid frame sizes were given\nNext step: pass a comma-separated list of frame sizes in bytes, for example `--frame-sizes 64,512,1518`, or give --imix to measure only the mix",
 			),
 		)
 	}

@@ -101,6 +101,7 @@ Defaults that matter, all visible in the run banner before traffic starts:
 | `--peer-port` | 3842 | reflector UDP port |
 | `--duration` / `-d` | 60 | seconds per trial |
 | `--frame-sizes` | `64,128,256,512,1024,1280,1518` | RFC 2544's frame-size ladder; Y.1564 uses its own default size unless you pass this (minimum 70 bytes) |
+| `--imix` | `none` | a mixed-size stream measured after the sizes: `simple` or `SIZE:WEIGHT,...` |
 | `--resolution` | 0.1 | binary-search resolution, % of line rate |
 | `--max-loss` | 0.0 | loss ratio a rate must stay under to pass |
 | `--warmup` | 2 | seconds discarded before measuring |
@@ -121,6 +122,37 @@ stem test -i eth0 --peer 192.0.2.10 -t y1564 --cir 100 --eir 50
 `--cir` and `--eir` are Mbps. The pass/fail thresholds are `--fd-threshold`
 (frame delay, ms, default 10), `--fdv-threshold` (delay variation, ms,
 default 5) and `--flr-threshold` (loss ratio, %, default 0.01).
+
+### Mixed frame sizes: IMIX and EMIX
+
+Real traffic is not one frame size. `--imix` adds one more run after the
+fixed sizes, a single stream whose frames interleave several sizes in a fixed
+ratio:
+
+```bash
+stem test -i eth0 --peer 192.0.2.10 -t rfc2544_throughput --frame-sizes 64,1518 --imix simple
+stem test -i eth0 --peer 192.0.2.10 -t y1564 --cir 100 --imix 128:4,512:2,1518:1
+```
+
+- `simple` is Simple IMIX: seven 64-byte frames, four of 570 and one of 1518
+  in every twelve, a mean of 353.83 bytes. `SIZE:WEIGHT,...` gives your own
+  mix: up to 16 distinct sizes of 64 to 9216 bytes, integer weights 1 to 1000.
+- The order is fixed, not random: every run of (sum of weights) frames holds
+  each size exactly its weight times, spread through the run rather than in
+  blocks, so even a short trial keeps the ratio.
+- Rates use the mean frame size with each frame's 20 bytes of preamble and
+  inter-frame gap. Loss counts the frames that came back, and latency is timed
+  over the mixed stream.
+- RFC 2544 runs IMIX for `rfc2544_throughput` and `rfc2544_latency`; the
+  burst and sweep tests size themselves from one frame size and refuse a mix.
+  The result is one more row labelled IMIX, with frame size 0 and the mix's
+  mean in `avgFrameSize`.
+- Y.1564 calls the same thing EMIX. Every size must be at least 70 bytes, the
+  smallest frame that holds Stem's Y.1564 payload, so Simple IMIX is refused
+  there: give sizes of 70 or more. Stem uses the same `SIZE:WEIGHT` form for
+  both rather than the G.8261 size letters. MEF runs refuse a mix.
+
+To measure only the mix, pass an empty size list: `--frame-sizes "" --imix simple`.
 
 ---
 
