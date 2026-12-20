@@ -52,6 +52,7 @@ type LatencyStats struct {
 	P50Ns    float64
 	P95Ns    float64
 	P99Ns    float64
+	P999Ns   float64
 }
 
 // ThroughputResult holds RFC 2544 throughput test results. MaxRate* are
@@ -67,7 +68,6 @@ type ThroughputResult struct {
 	FramesTested     uint64
 	FramesReceived   uint64
 	Iterations       uint32
-	Latency          LatencyStats
 }
 
 // FrameLossPoint holds a single data point from frame loss rate testing.
@@ -609,7 +609,6 @@ type ThroughputResultCLI struct {
 	OfferedRatePct   float64
 	GeneratorLimited bool
 	Iterations       uint32
-	Latency          LatencyStats
 }
 
 // LatencyResultCLI holds latency test results for CLI output.

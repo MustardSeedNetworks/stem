@@ -116,6 +116,18 @@ TEST(memlock_gate)
     ASSERT_TRUE(stem_memlock_fits(&unlimited, false, umem));
 }
 
+/* A UMEM frame is one page less XDP_PACKET_HEADROOM, and the packet in it
+ * carries a MAC header with up to two VLAN tags: 4096 - 256 - 22 = 3818 is the
+ * largest MTU that fits. A jumbo MTU takes AF_PACKET (D-STEM-106, D-STEM-108). */
+TEST(mtu_gate)
+{
+    ASSERT_TRUE(stem_xdp_mtu_fits(4096, 1500));
+    ASSERT_TRUE(stem_xdp_mtu_fits(4096, 3818));
+    ASSERT_TRUE(!stem_xdp_mtu_fits(4096, 3819));
+    ASSERT_TRUE(!stem_xdp_mtu_fits(4096, 9000));
+    ASSERT_TRUE(!stem_xdp_mtu_fits(4096, 65536));
+}
+
 /* Without capabilities the precheck stops at the capability step, so the
  * Go side can tell a missing capability from a memory-lock limit. */
 TEST(precheck_names_the_capability_step)
@@ -135,6 +147,7 @@ int main(void)
     }
     RUN_TEST(kernel_release_gate);
     RUN_TEST(memlock_gate);
+    RUN_TEST(mtu_gate);
     bool privileged = stem_cap_effective(original, CAP_SYS_ADMIN) &&
                       stem_cap_effective(original, CAP_BPF) &&
                       stem_cap_effective(original, CAP_PERFMON);

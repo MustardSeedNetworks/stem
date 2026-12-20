@@ -36,6 +36,8 @@
 #ifdef __linux__
 #include <linux/ethtool.h>
 #include <linux/sockios.h>
+
+#include "stem_xdp_caps.h"
 #endif
 
 #ifdef __APPLE__
@@ -169,25 +171,6 @@ int get_interface_mac(const char *ifname, uint8_t mac[6])
     return 0;
 }
 
-#ifdef __linux__
-/*
- * The interface MTU, which sizes the receive buffers: a frame larger than its
- * buffer is truncated or dropped, never reflected (D-STEM-106).
- */
-int get_interface_mtu(const char *ifname)
-{
-    int fd = socket(AF_INET, SOCK_DGRAM, 0);
-    if (fd < 0) {
-        return -errno;
-    }
-    struct ifreq ifr = {0};
-    SAFE_STRNCPY(ifr.ifr_name, ifname, IFNAMSIZ);
-    int rc = ioctl(fd, SIOCGIFMTU, &ifr) < 0 ? -errno : ifr.ifr_mtu;
-    close(fd);
-    return rc;
-}
-#endif
-
 /*
  * Get number of RX queues for interface
  * Returns 1 if unable to determine (fallback)
@@ -239,6 +222,46 @@ int get_num_rx_queues(const char *ifname)
     return 1;
 #endif
 }
+
+#ifdef __linux__
+/*
+ * Whether the interface is a veth. A frame a veth sends with native XDP_TX is
+ * dropped unless its peer runs NAPI (GRO on, or an XDP program of its own),
+ * which nothing on this end can see or change; generic XDP_TX goes through
+ * the peer's normal receive path and always arrives.
+ */
+bool interface_is_veth(const char *ifname)
+{
+    int fd = socket(AF_INET, SOCK_DGRAM, 0);
+    if (fd < 0) {
+        return false;
+    }
+    struct ethtool_drvinfo info = {.cmd = ETHTOOL_GDRVINFO};
+    struct ifreq           ifr  = {.ifr_data = (char *)&info};
+    SAFE_STRNCPY(ifr.ifr_name, ifname, IFNAMSIZ);
+    bool veth = ioctl(fd, SIOCETHTOOL, &ifr) == 0 && strcmp(info.driver, "veth") == 0;
+    close(fd);
+    return veth;
+}
+
+/*
+ * Whether the interface's largest frame fits one XDP frame, for both XDP
+ * rungs: AF_XDP drops a larger packet before it reaches the socket, and the
+ * in-kernel program declares no multi-buffer support and sums no longer a
+ * checksum span than one such frame holds. Jumbo frames take AF_PACKET, whose
+ * ring is sized from the MTU (D-STEM-106).
+ */
+int xdp_check_mtu(const reflector_config_t *cfg, stem_xdp_failure_t *fail)
+{
+    if (stem_xdp_mtu_fits((uint32_t)cfg->frame_size, cfg->mtu)) {
+        return 0;
+    }
+    reflector_log(LOG_INFO, "MTU %d of %s does not fit a %d-byte XDP frame", cfg->mtu, cfg->ifname,
+                  cfg->frame_size);
+    *fail = (stem_xdp_failure_t){.stage = STEM_XDP_STAGE_MTU, .err = EMSGSIZE};
+    return -EMSGSIZE;
+}
+#endif
 
 #ifdef __linux__
 /*

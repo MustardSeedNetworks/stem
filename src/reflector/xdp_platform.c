@@ -17,8 +17,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include <linux/bpf.h>
-#include <linux/if_ether.h>
 #include <linux/if_link.h>
 #include <linux/if_xdp.h>
 #include <sys/mman.h>
@@ -37,7 +35,6 @@
 
 /* How long an idle worker blocks before it rechecks whether it should stop. */
 #define XDP_IDLE_WAIT_MS 100
-#define XDP_VLAN_HLEN    4
 
 /* Platform-specific context for AF_XDP */
 struct platform_ctx {
@@ -190,17 +187,9 @@ int xdp_platform_init(const reflector_ctx_t *rctx, worker_ctx_t *wctx)
             return ret;
         }
 
-        /* The kernel caps a UMEM frame at one page and reserves
-         * XDP_PACKET_HEADROOM in it, so a larger packet is dropped before it
-         * reaches the socket. Jumbo frames take AF_PACKET, whose ring is sized
-         * from the MTU (D-STEM-106). The MAC header allows two VLAN tags. */
-        uint32_t room = (uint32_t)cfg->frame_size - XDP_PACKET_HEADROOM;
-        uint32_t need = ETH_HLEN + 2 * XDP_VLAN_HLEN + (uint32_t)cfg->mtu;
-        if (need > room) {
-            reflector_log(LOG_INFO, "MTU %d of %s exceeds the %u bytes an XDP frame holds",
-                          cfg->mtu, cfg->ifname, room);
-            wctx->xdp_failure = (stem_xdp_failure_t){.stage = STEM_XDP_STAGE_MTU, .err = EMSGSIZE};
-            return -EMSGSIZE;
+        ret = xdp_check_mtu(cfg, &wctx->xdp_failure);
+        if (ret < 0) {
+            return ret;
         }
     }
 

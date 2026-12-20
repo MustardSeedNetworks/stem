@@ -58,6 +58,24 @@ describe('PacketPathLine', () => {
     expect(screen.queryByTestId('packet-path-normal-priority')).toBeNull();
   });
 
+  it('says when the kernel answers the frames itself', () => {
+    render(
+      <PacketPathLine
+        path={{
+          ...xdp,
+          zeroCopy: false,
+          inKernelReflect: true,
+          detail: 'XDP, native attach, answered in the kernel, 4 receive queues.',
+        }}
+      />,
+    );
+
+    expect(screen.getByTestId('packet-path')).toHaveTextContent(
+      'XDP (native, answered in the kernel)',
+    );
+    expect(screen.queryByTestId('packet-path-normal-priority')).toBeNull();
+  });
+
   it.each(Object.entries(reasons) as [Reason, string][])(
     'explains the %s fallback',
     (reason, text) => {

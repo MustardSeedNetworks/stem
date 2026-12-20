@@ -1298,6 +1298,29 @@ bool is_ito_packet_extended(const uint8_t *data, uint32_t len, const reflector_c
 }
 
 /*
+ * The worker's answer to one frame: classify it, and when it is reflected,
+ * rewrite it in place through the path its signature selects. NetAlly frames
+ * always get their checksums recomputed (reflect_netally_packet); the rest
+ * follow software_checksum. The in-kernel program mirrors exactly this
+ * (src/bpf/stem_xdp_reflect.bpf.c), and the differential fuzz holds it to it.
+ */
+bool reflect_frame(uint8_t *data, uint32_t len, const reflector_config_t *config,
+                   sig_type_t *sig_type)
+{
+    if (!is_ito_packet(data, len, config)) {
+        return false;
+    }
+    *sig_type = get_ito_signature_type(data, len);
+    if (*sig_type == SIG_TYPE_PROBEOT || *sig_type == SIG_TYPE_DATAOT ||
+        *sig_type == SIG_TYPE_LATENCY) {
+        reflect_netally_packet(data, len, config->reflect_mode);
+    } else {
+        reflect_packet_with_mode(data, len, config->reflect_mode, config->software_checksum);
+    }
+    return true;
+}
+
+/*
  * Write the full UDP checksum of an IPv4 frame whose checksum the kernel left
  * partial. A sender on the same host hands its frame over with only the
  * pseudo-header sum filled in (CHECKSUM_PARTIAL) and the NIC is expected to

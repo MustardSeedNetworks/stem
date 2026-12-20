@@ -228,18 +228,19 @@ func TestTestCmdRefusesUnknownTestTypes(t *testing.T) {
 // operator measured — the run plan the daemon executes comes from here.
 func TestBuildStartRequestCarriesTheFlagsItIsGiven(t *testing.T) {
 	flags := &testCmdFlags{
-		iface:        "eth3",
-		peer:         "192.0.2.10",
-		peerPort:     4842,
-		duration:     45,
-		warmup:       9,
-		resolution:   0.25,
-		maxLoss:      2.5,
-		cir:          100,
-		eir:          20,
-		fdThreshold:  3.5,
-		fdvThreshold: 1.25,
-		flrThreshold: 0.01,
+		iface:         "eth3",
+		peer:          "192.0.2.10",
+		peerPort:      4842,
+		duration:      45,
+		warmup:        9,
+		frameSizesSet: true,
+		resolution:    0.25,
+		maxLoss:       2.5,
+		cir:           100,
+		eir:           20,
+		fdThreshold:   3.5,
+		fdvThreshold:  1.25,
+		flrThreshold:  0.01,
 	}
 	req := buildStartRequest(flags, []string{"rfc2544_throughput", "y1564"}, []uint32{64, 1518}, 45)
 

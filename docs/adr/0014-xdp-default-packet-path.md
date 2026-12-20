@@ -205,6 +205,52 @@ at run time. The existing hand-assembled redirect program
 - Rust would add a second toolchain to the cgo build and buys no throughput
   here: the per-frame cost is the kernel boundary, not the language.
 
+### Amendment 2026-12-19 — in-kernel reflection as built (D-STEM-103 item 3)
+
+Where the build differs from section 3 above, this is what shipped:
+
+- **Embedding.** The object is built by `make bpf` (clang `-target bpf`) and
+  embedded with `.incbin`, then opened with `bpf_object__open_mem`. There is
+  no bpftool skeleton: bpftool is not on the CI images or the dev hosts, and
+  the loader needs only one program and two maps by name. The build gains
+  clang, not bpftool.
+- **The redirect program stays.** `stem_xsk_prog.h`'s hand-assembled
+  redirect is still what AF_XDP loads; it shares only the attach ladder
+  (`stem_xdp_link_attach`). In-kernel reflection is tried first and applies
+  when the reflector runs neither `--latency` nor a forced packet path. Any
+  load or attach failure falls through to AF_XDP, then AF_PACKET, as before.
+- **What it answers.** It mirrors the worker's live path, `is_ito_packet`:
+  IPv4 without options, UDP on the configured port, not a later fragment,
+  then the destination-MAC and OUI filters, the signature filter and the
+  reflect mode. VLAN-tagged and IPv6 frames go to the stack, as the AF_XDP
+  filter already sends them, because the worker does not answer them either.
+  A frame on the port that fails those checks is dropped, which is what the
+  AF_XDP path does to it today.
+- **Checksums** are recomputed in full, as `packet.c` does, not updated
+  incrementally. A UDP checksum span longer than the program can sum
+  (4,351 bytes) is dropped and counted, never sent with a wrong checksum.
+- **Counters** are one per-CPU array entry per counter (received, reflected,
+  bytes each way, dropped, one per signature). The verifier refuses a
+  per-path offset into one struct value without `CAP_PERFMON`, which the
+  service is not granted.
+- **Kernel.** The program reads the frame length with `bpf_xdp_get_buff_len`,
+  so it needs 5.18; it is verified on 7.3 and on the CI runner's kernel. An
+  older kernel fails the load, and the reflector uses AF_XDP.
+- **MTU.** The in-kernel rung applies AF_XDP's MTU check (D-STEM-106,
+  `xdp_check_mtu`) before it loads: a link whose largest frame outgrows one
+  XDP frame takes AF_PACKET and reports `jumbo_mtu`. The program declares no
+  multi-buffer support, and that bound also keeps every frame inside its
+  checksum span.
+- **veth.** Native `XDP_TX` on veth drops every reply unless the peer has
+  NAPI (GRO or its own XDP program): 0 of 200 replies with a bare peer, 200
+  of 200 with peer GRO on. The reflector therefore attaches generic on veth.
+  The lab numbers in the PR are native with peer GRO on, because generic
+  `XDP_TX` reuses the received skb's timestamp and reports a false RTT.
+- **Tests.** `make c-test-xdp` runs `BPF_PROG_TEST_RUN` tables and a seeded
+  differential sweep against the userspace worker; `make c-fuzz-xdp` fuzzes
+  the same comparison. CI runs both in the Dataplane Safety job as an
+  ordinary user holding only `CAP_BPF` and `CAP_NET_ADMIN`.
+
 ### 4. The dataplane reports its path and its fallback reason
 
 The C dataplane fills a status struct. The Go layer adds it to the reflector
@@ -234,7 +280,7 @@ Fallback reason codes (closed set):
 | `interface_busy` | Another XDP program is attached (EBUSY/EEXIST) | "Another program already uses XDP on this interface." |
 | `memlock_limit` | UMEM allocation hits RLIMIT_MEMLOCK | "The memory-lock limit is too low for the receive buffers." |
 | `not_built` | Portable (pure Go) build | "This edition has no XDP packet path." |
-| `jumbo_mtu` | The interface MTU, plus a MAC header with two VLAN tags, exceeds what one UMEM frame holds (one page less `XDP_PACKET_HEADROOM`, 3840 bytes on 4 KiB pages); added 2026-12-19, D-STEM-106 | "The interface MTU is larger than an XDP frame holds, so Stem reflects with AF_PACKET to keep jumbo frames." |
+| `jumbo_mtu` | The interface MTU, plus a MAC header with two VLAN tags, exceeds what one UMEM frame holds (one page less `XDP_PACKET_HEADROOM`, 3840 bytes on 4 KiB pages); added 2026-12-19, D-STEM-106; the test master since D-STEM-108 | "The interface MTU is larger than an XDP frame holds, so Stem uses AF_PACKET to keep jumbo frames." |
 
 **Amendment 2026-12-19 (D-STEM-106).** The kernel refuses a UMEM chunk
 larger than a page (measured on Fedora 7.3: 8192 and 16384 both `EINVAL`,
@@ -244,6 +290,15 @@ answered nothing at MTU 9000. On such a link the ladder now stops before the
 program load with `jumbo_mtu` and runs AF_PACKET, whose ring frames are sized
 from the MTU read at each start. Multi-buffer AF_XDP (`XDP_USE_SG`, a
 frags-aware program, kernel 6.6+) would keep XDP there; it is not built.
+
+**Amendment 2026-12-20 (D-STEM-108).** The test master had the same limit,
+and worse: a 9000-byte frame was copied into a 4096-byte UMEM frame, so a
+jumbo trial over XDP counted frames sent that never left. Its XDP init now
+applies the same MTU check after the privilege precheck and falls back to
+AF_PACKET with `jumbo_mtu`; AF_PACKET's 64 KiB receive buffer already held a
+jumbo frame. A frame longer than a UMEM frame that still reaches XDP (a frame
+size above the MTU) is counted as a send error, as AF_PACKET's `sendto`
+refuses it.
 
 The Reflector page and Settings > Interfaces show `path`, the attach mode and
 `detail`, at the size of the existing XDP-support line. The fallback is
@@ -400,8 +455,8 @@ After items 1–4:
 2. **Reported path.** The explicit ladder, the status struct, the API field,
    Reflector page and Settings > Interfaces, Host readiness items, knob
    removal, and the tutorial's CLI step replaced.
-3. **In-kernel reflection.** The BPF C program with `XDP_TX`, skeleton
-   embedding, map counters, test-run tables and differential fuzz.
+3. **In-kernel reflection.** The BPF C program with `XDP_TX`, embedded
+   object, map counters, test-run tables and differential fuzz.
 4. **25G.** The MS-01 benchmark and the throughput targets. Then
    test-master hardware timestamps (section 7) as its own row.
 
@@ -417,5 +472,5 @@ After items 1–4:
 - Operators see why Stem is slower than it could be, in a sentence, in the UI.
 - Containers keep working on AF_PACKET with the same latency fix. Line rate
   needs a VM or the host, and the UI says so.
-- The build gains clang and bpftool for the native Linux target only.
+- The build gains clang for the native Linux target only.
   Portable builds are unchanged.

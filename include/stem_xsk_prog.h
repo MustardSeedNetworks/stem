@@ -58,6 +58,35 @@ static inline bool stem_xdp_attach_busy(int err)
     return err == EBUSY || err == EEXIST;
 }
 
+/* Attach the XDP program `prog_fd` to `ifindex` with a BPF link: native mode
+ * first unless `native` is false, then generic, stopping when another program
+ * holds the interface. Returns the link descriptor, whose close detaches the
+ * program, and the mode reached; or the negated errno of the last refusal. */
+static inline int stem_xdp_link_attach(int prog_fd, int ifindex, bool native,
+                                       stem_xdp_attach_t *attach)
+{
+    static const struct {
+        uint32_t          flags;
+        stem_xdp_attach_t attach;
+    } rungs[] = {
+        {XDP_FLAGS_DRV_MODE, STEM_XDP_ATTACH_NATIVE},
+        {XDP_FLAGS_SKB_MODE, STEM_XDP_ATTACH_GENERIC},
+    };
+    int link_fd = -EINVAL;
+    for (size_t i = native ? 0 : 1; i < sizeof(rungs) / sizeof(rungs[0]); i++) {
+        struct bpf_link_create_opts opts = {.sz = sizeof(opts), .flags = rungs[i].flags};
+        link_fd                          = bpf_link_create(prog_fd, ifindex, BPF_XDP, &opts);
+        if (link_fd >= 0) {
+            *attach = rungs[i].attach;
+            return link_fd;
+        }
+        if (stem_xdp_attach_busy(-link_fd)) {
+            break;
+        }
+    }
+    return link_fd;
+}
+
 #define STEM_XSK_LDX(size, dst, src, offset) \
     {.code = BPF_LDX | BPF_MEM | (size), .dst_reg = (dst), .src_reg = (src), .off = (offset)}
 #define STEM_XSK_JNE(dst, value, to) \
@@ -123,25 +152,7 @@ static inline int stem_xsk_prog_attach(stem_xsk_prog_t *prog, int ifindex, uint3
         return prog_fd;
     }
 
-    static const struct {
-        uint32_t          flags;
-        stem_xdp_attach_t attach;
-    } rungs[] = {
-        {XDP_FLAGS_DRV_MODE, STEM_XDP_ATTACH_NATIVE},
-        {XDP_FLAGS_SKB_MODE, STEM_XDP_ATTACH_GENERIC},
-    };
-    int link_fd = -EINVAL;
-    for (size_t i = 0; i < sizeof(rungs) / sizeof(rungs[0]); i++) {
-        struct bpf_link_create_opts opts = {.sz = sizeof(opts), .flags = rungs[i].flags};
-        link_fd                          = bpf_link_create(prog_fd, ifindex, BPF_XDP, &opts);
-        if (link_fd >= 0) {
-            prog->attach = rungs[i].attach;
-            break;
-        }
-        if (stem_xdp_attach_busy(-link_fd)) {
-            break;
-        }
-    }
+    int link_fd = stem_xdp_link_attach(prog_fd, ifindex, true, &prog->attach);
     close(prog_fd);
     if (link_fd < 0) {
         close(map_fd);

@@ -18,10 +18,18 @@
 #include "platform_config.h"
 #include "reflector.h"
 #include "stem_errno.h"
+#include "stem_netif.h"
+#if HAVE_AF_XDP
+#include "stem_xdp_caps.h"
+#include "stem_xdp_reflect.h"
+#endif
 
 /* Forward declarations */
 #if HAVE_AF_XDP
 extern const platform_ops_t *get_xdp_platform_ops(void);
+
+/* No worker runs when the kernel answers the frames; only the name is used. */
+static const platform_ops_t in_kernel_ops = {.name = "Linux XDP_TX (in-kernel)"};
 #endif
 #ifdef __linux__
 extern const platform_ops_t *get_packet_platform_ops(void);
@@ -175,9 +183,9 @@ static void *worker_thread(void *arg)
                 PREFETCH_READ(pkts_rx[i + 1].data);
             }
 
-            if (is_ito_packet(pkts_rx[i].data, pkts_rx[i].len, wctx->config)) {
+            sig_type_t sig_type;
+            if (reflect_frame(pkts_rx[i].data, pkts_rx[i].len, wctx->config, &sig_type)) {
                 /* Accumulate signature stats in local batch */
-                ito_sig_type_t sig_type = get_ito_signature_type(pkts_rx[i].data, pkts_rx[i].len);
                 switch (sig_type) {
                 case ITO_SIG_TYPE_PROBEOT:
                     stats_batch.sig_probeot_count++;
@@ -202,15 +210,6 @@ static void *worker_thread(void *arg)
                     break;
                 }
 
-                if (sig_type == ITO_SIG_TYPE_PROBEOT || sig_type == ITO_SIG_TYPE_DATAOT ||
-                    sig_type == ITO_SIG_TYPE_LATENCY) {
-                    reflect_netally_packet(pkts_rx[i].data, pkts_rx[i].len,
-                                           wctx->config->reflect_mode);
-                } else {
-                    reflect_packet_with_mode(pkts_rx[i].data, pkts_rx[i].len,
-                                             wctx->config->reflect_mode,
-                                             wctx->config->software_checksum);
-                }
                 if (pkts_rx[i].csum_partial) {
                     complete_udp_checksum(pkts_rx[i].data, pkts_rx[i].len);
                 }
@@ -408,6 +407,53 @@ static int init_worker_platforms(reflector_ctx_t *rctx, const platform_ops_t *op
     return 0;
 }
 
+#if HAVE_AF_XDP
+/*
+ * ADR-0014 §3: answer in the kernel with XDP_TX. A per-frame latency
+ * measurement needs every frame in userspace, so it keeps the workers. A veth
+ * attaches generic only: its native XDP_TX frames vanish unless the peer runs
+ * NAPI, which this end cannot see. A failure leaves nothing loaded.
+ */
+static int start_in_kernel(reflector_ctx_t *rctx)
+{
+    const reflector_config_t *c = &rctx->config;
+    if (c->measure_latency || c->ito_port == 0) {
+        return -ECANCELED;
+    }
+
+    stem_xdp_failure_t fail;
+    int                rc = xdp_check_mtu(c, &fail);
+    if (rc == 0) {
+        rc = stem_xdp_precheck(0, &fail);
+    }
+    if (rc == 0) {
+        rc = stem_xdp_reflect_load(&rctx->xdp_reflect, c, &fail);
+    }
+    stem_xdp_attach_t attach = STEM_XDP_ATTACH_NONE;
+    if (rc == 0) {
+        rc = stem_xdp_reflect_attach(rctx->xdp_reflect, c->ifindex, !interface_is_veth(c->ifname),
+                                     &attach, &fail);
+        if (rc < 0) {
+            stem_xdp_reflect_close(rctx->xdp_reflect);
+            rctx->xdp_reflect = NULL;
+        }
+    }
+    if (rc < 0) {
+        reflector_log(LOG_INFO, "In-kernel reflection is unavailable on %s (%s: %s)", c->ifname,
+                      stem_xdp_stage_name(fail.stage), stem_strerror(fail.err));
+        return rc;
+    }
+
+    rctx->packet_path.path              = STEM_PATH_XDP;
+    rctx->packet_path.xdp_attach        = attach;
+    rctx->packet_path.in_kernel_reflect = true;
+    platform_ops                        = &in_kernel_ops;
+    reflector_log(LOG_INFO, "Reflecting in the kernel on %s, XDP program attached in %s mode",
+                  c->ifname, attach == STEM_XDP_ATTACH_NATIVE ? "native" : "generic");
+    return 0;
+}
+#endif
+
 #ifdef __linux__
 /* ADR-0014 §2: XDP on every queue, or AF_PACKET on every queue, never a mix.
  * The rung reached and, on a fallback, the XDP step that failed are recorded
@@ -419,7 +465,7 @@ static int start_packet_path(reflector_ctx_t *rctx)
 
     /* Read at each start: the receive buffers are sized for the MTU the link
      * has now, which may have changed since the reflector was created. */
-    int mtu = get_interface_mtu(rctx->config.ifname);
+    int mtu = stem_interface_mtu(rctx->config.ifname);
     if (mtu < 0) {
         reflector_log(LOG_WARN, "Failed to read the MTU of %s (%s); sizing for 1500",
                       rctx->config.ifname, stem_strerror(-mtu));
@@ -428,6 +474,9 @@ static int start_packet_path(reflector_ctx_t *rctx)
     rctx->config.mtu = mtu;
 
 #if HAVE_AF_XDP
+    if (!rctx->config.force_packet && start_in_kernel(rctx) == 0) {
+        return 0;
+    }
     int rc = rctx->config.force_packet ? -ECANCELED
                                        : init_worker_platforms(rctx, get_xdp_platform_ops());
     if (rc == 0) {
@@ -534,7 +583,7 @@ int reflector_start(reflector_ctx_t *rctx)
      * and a setuid() changes every thread's credentials, so the next reflector
      * or test run could not open a raw socket (stem#1231). The service manager
      * decides the daemon's user and capabilities. */
-    for (int i = 0; i < rctx->num_workers; i++) {
+    for (int i = 0; i < rctx->num_workers && !rctx->xdp_reflect; i++) {
         worker_ctx_t *wctx = &rctx->workers[i];
 
 #ifdef __APPLE__
@@ -634,6 +683,11 @@ void reflector_stop(reflector_ctx_t *rctx)
 #else
         free(rctx->worker_tids);
         rctx->worker_tids = NULL;
+#endif
+
+#if HAVE_AF_XDP
+        stem_xdp_reflect_close(rctx->xdp_reflect);
+        rctx->xdp_reflect = NULL;
 #endif
 
         free(rctx->workers);
@@ -753,6 +807,24 @@ void reflector_get_stats(const reflector_ctx_t *rctx, reflector_stats_t *stats)
         pthread_mutex_unlock(&worker->stats_mutex);
     }
 
+#if HAVE_AF_XDP
+    struct stem_xdp_reflect_stats k;
+    if (rctx->xdp_reflect && stem_xdp_reflect_read_stats(rctx->xdp_reflect, &k) == 0) {
+        stats->packets_received += k.received;
+        stats->packets_reflected += k.reflected;
+        stats->packets_dropped += k.dropped;
+        stats->bytes_received += k.bytes_received;
+        stats->bytes_reflected += k.bytes_reflected;
+        stats->sig_probeot_count += k.sig[SIG_TYPE_PROBEOT];
+        stats->sig_dataot_count += k.sig[SIG_TYPE_DATAOT];
+        stats->sig_latency_count += k.sig[SIG_TYPE_LATENCY];
+        stats->sig_rfc2544_count += k.sig[SIG_TYPE_RFC2544];
+        stats->sig_y1564_count += k.sig[SIG_TYPE_Y1564];
+        stats->sig_msn_count += k.sig[SIG_TYPE_MSN];
+        stats->sig_unknown_count += k.sig[SIG_TYPE_UNKNOWN];
+    }
+#endif
+
     /* Calculate average latency */
     if (stats->latency.count > 0) {
         stats->latency.avg_ns = (double)stats->latency.total_ns / (double)stats->latency.count;
@@ -776,6 +848,11 @@ void reflector_reset_stats(reflector_ctx_t *rctx)
             pthread_mutex_unlock(&rctx->workers[i].stats_mutex);
         }
     }
+#if HAVE_AF_XDP
+    if (rctx->xdp_reflect) {
+        (void)stem_xdp_reflect_reset_stats(rctx->xdp_reflect);
+    }
+#endif
     memset(&rctx->global_stats, 0, sizeof(reflector_stats_t));
 }
 

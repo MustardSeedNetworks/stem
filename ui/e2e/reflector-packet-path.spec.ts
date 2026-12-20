@@ -78,6 +78,25 @@ test.describe('reflector packet path', () => {
     await expect(page.getByTestId('packet-path-reason')).toHaveCount(0);
   });
 
+  test('says when the kernel answers the frames itself', async ({ page }) => {
+    await reportPacketPath(page, {
+      path: 'xdp',
+      xdpAttach: 'native',
+      zeroCopy: false,
+      inKernelReflect: true,
+      queues: 4,
+      realtime: true,
+      fallbackReason: null,
+      detail: 'XDP, native attach, answered in the kernel, 4 receive queues.',
+    });
+    await openReflector(page);
+
+    await expect(page.getByTestId('packet-path')).toContainText(
+      'XDP (native, answered in the kernel)',
+    );
+    await expect(page.getByTestId('packet-path-normal-priority')).toHaveCount(0);
+  });
+
   test('shows the path under the reflector’s interface in Settings', async ({ page }) => {
     await reportPacketPath(page, {
       path: 'af_packet',

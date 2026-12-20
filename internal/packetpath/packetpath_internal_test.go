@@ -100,6 +100,16 @@ func TestXDPStatusCarriesAttachAndNoReason(t *testing.T) {
 			Facts{Path: PathXDP, Attach: AttachNative, Queues: 1, RealtimeWorkers: 1},
 			true, "XDP, native attach, copy, 1 receive queue.",
 		},
+		{
+			"answered in the kernel: no worker, nothing waits for one",
+			Facts{Path: PathXDP, Attach: AttachNative, InKernelReflect: true, Queues: 4},
+			true, "XDP, native attach, answered in the kernel, 4 receive queues.",
+		},
+		{
+			"answered in the kernel on a veth, which attaches generic",
+			Facts{Path: PathXDP, Attach: AttachGeneric, InKernelReflect: true, Queues: 1},
+			true, "XDP, generic attach, answered in the kernel, 1 receive queue.",
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -131,6 +141,18 @@ func TestStatusJSONContract(t *testing.T) {
 			FromFacts(Facts{Path: PathXDP, Attach: AttachNative, ZeroCopy: true, Queues: 4, RealtimeWorkers: 4}, true),
 			`{"path":"xdp","xdpAttach":"native","zeroCopy":true,"inKernelReflect":false,"queues":4,` +
 				`"realtime":true,"fallbackReason":null,"detail":"XDP, native attach, zero-copy, 4 receive queues."}`,
+		},
+		{
+			"in kernel",
+			FromFacts(Facts{Path: PathXDP, Attach: AttachNative, InKernelReflect: true, Queues: 2}, true),
+			`{"path":"xdp","xdpAttach":"native","zeroCopy":false,"inKernelReflect":true,"queues":2,` +
+				`"realtime":true,"fallbackReason":null,"detail":"XDP, native attach, answered in the kernel, 2 receive queues."}`,
+		},
+		{
+			"a fallback never reports in-kernel reflection",
+			FromFacts(Facts{Path: PathAFPacket, InKernelReflect: true, Queues: 1, RealtimeWorkers: 1}, true),
+			`{"path":"af_packet","xdpAttach":null,"zeroCopy":false,"inKernelReflect":false,"queues":1,` +
+				`"realtime":true,"fallbackReason":null,"detail":""}`,
 		},
 		{
 			"not built",

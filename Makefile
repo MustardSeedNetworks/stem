@@ -168,6 +168,7 @@ C_PACING_SRCS := src/dataplane/common/pacing.c
 
 # Sources for protocol tests (with stub dependencies)
 C_PROTO_SRCS := src/dataplane/common/pacing.c \
+	src/dataplane/common/latency.c \
 	src/dataplane/common/y1564.c \
 	src/dataplane/common/y1731.c \
 	src/dataplane/common/tsn.c \

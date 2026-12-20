@@ -28,23 +28,26 @@ import (
 
 // testCmdFlags holds parsed command line flags for test command.
 type testCmdFlags struct {
-	iface        string
-	peer         string
-	peerPort     uint16
-	testTypes    string
-	duration     int
-	frameSizes   string
-	resolution   float64
-	maxLoss      float64
-	warmup       int
-	trials       int
-	cir          float64
-	eir          float64
-	fdThreshold  float64
-	fdvThreshold float64
-	flrThreshold float64
-	jsonOutput   bool
-	csvOutput    bool
+	iface      string
+	peer       string
+	peerPort   uint16
+	testTypes  string
+	duration   int
+	frameSizes string
+	// frameSizesSet is true only when the operator typed --frame-sizes, so a
+	// test with its own default size is not handed the RFC 2544 ladder.
+	frameSizesSet bool
+	resolution    float64
+	maxLoss       float64
+	warmup        int
+	trials        int
+	cir           float64
+	eir           float64
+	fdThreshold   float64
+	fdvThreshold  float64
+	flrThreshold  float64
+	jsonOutput    bool
+	csvOutput     bool
 }
 
 // validateTestTypesList validates a list of test types.
@@ -138,24 +141,32 @@ func parseTestFlags(args []string) (*testCmdFlags, error) {
 		return nil, fmt.Errorf("failed to parse test flags: %w", parseErr)
 	}
 
+	frameSizesSet := false
+	fs.Visit(func(f *flag.Flag) {
+		if f.Name == "frame-sizes" {
+			frameSizesSet = true
+		}
+	})
+
 	return &testCmdFlags{
-		iface:        *iface,
-		peer:         *peer,
-		peerPort:     peerPort,
-		testTypes:    *testTypes,
-		duration:     *duration,
-		frameSizes:   *frameSizes,
-		resolution:   *resolution,
-		maxLoss:      *maxLoss,
-		warmup:       *warmup,
-		trials:       *trials,
-		cir:          *cir,
-		eir:          *eir,
-		fdThreshold:  *fdThreshold,
-		fdvThreshold: *fdvThreshold,
-		flrThreshold: *flrThreshold,
-		jsonOutput:   *jsonOutput,
-		csvOutput:    *csvOutput,
+		iface:         *iface,
+		peer:          *peer,
+		peerPort:      peerPort,
+		testTypes:     *testTypes,
+		duration:      *duration,
+		frameSizes:    *frameSizes,
+		frameSizesSet: frameSizesSet,
+		resolution:    *resolution,
+		maxLoss:       *maxLoss,
+		warmup:        *warmup,
+		trials:        *trials,
+		cir:           *cir,
+		eir:           *eir,
+		fdThreshold:   *fdThreshold,
+		fdvThreshold:  *fdvThreshold,
+		flrThreshold:  *flrThreshold,
+		jsonOutput:    *jsonOutput,
+		csvOutput:     *csvOutput,
 	}, nil
 }
 
@@ -210,7 +221,10 @@ func buildStartRequest(
 // The daemon validates every block a step carries, so a block for another
 // standard is not inert: a Y.1564 block holding the RFC 2544 sizes refused the
 // default 64-byte throughput run (stem#1412). A test type the flags do not
-// configure gets no block, and its module applies its own defaults.
+// configure gets no block, and its module applies its own defaults. The
+// RFC 2544 ladder is only that standard's default: Y.1564 takes frame sizes
+// only when --frame-sizes was given, since its 70-byte minimum refuses the
+// ladder's 64 (D-STEM-115).
 func stepConfig(flags *testCmdFlags, testType string, frameSizes []uint32, seconds uint32) *api.TestConfig {
 	switch {
 	case api.IsRFC2544Test(testType):
@@ -223,10 +237,14 @@ func stepConfig(flags *testCmdFlags, testType string, frameSizes []uint32, secon
 			Trials:     flags.trials,
 		}}
 	case api.IsServiceActivationTest(testType):
+		var y1564Sizes []uint32
+		if flags.frameSizesSet {
+			y1564Sizes = frameSizes
+		}
 		return &api.TestConfig{Y1564: &api.Y1564TestConfig{
 			CIR:                flags.cir,
 			EIR:                flags.eir,
-			FrameSizes:         frameSizes,
+			FrameSizes:         y1564Sizes,
 			FDThreshold:        flags.fdThreshold,
 			FDVThreshold:       flags.fdvThreshold,
 			FLRThreshold:       flags.flrThreshold,

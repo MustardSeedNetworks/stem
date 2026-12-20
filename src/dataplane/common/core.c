@@ -103,7 +103,6 @@ uint32_t rfc2544_get_seq_num(const uint8_t *data, uint32_t len);
 uint32_t custom_get_seq_num(const uint8_t *data, uint32_t len, const char *signature);
 uint64_t rfc2544_get_tx_timestamp(const uint8_t *data, uint32_t len);
 uint64_t custom_get_tx_timestamp(const uint8_t *data, uint32_t len, const char *signature);
-void rfc2544_calc_latency_stats(const uint64_t *samples, uint32_t count, latency_stats_t *stats);
 
 /* Forward declarations for pacing.c */
 typedef struct pacing_ctx  pacing_ctx_t;

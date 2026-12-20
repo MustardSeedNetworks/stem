@@ -39,6 +39,7 @@
 #include <xdp/xsk.h>
 
 #include "stem_errno.h"
+#include "stem_netif.h"
 #include "stem_xdp_caps.h"
 #include "stem_xsk_prog.h"
 
@@ -272,6 +273,23 @@ static int xdp_init(rfc2544_ctx_t *ctx, worker_ctx_t *wctx)
         xdp_cleanup(wctx);
         return ret;
     }
+
+    /* RFC 2544 sends 9000-byte frames, which neither a UMEM frame's receive
+     * room nor its transmit copy holds. Jumbo trials take AF_PACKET, whose
+     * buffer holds any frame (D-STEM-108). */
+    int mtu = stem_interface_mtu(ctx->config.interface);
+    if (mtu < 0) {
+        fprintf(stderr, "[xdp] Failed to read the MTU of %s: %s\n", ctx->config.interface,
+                stem_strerror(-mtu));
+        xdp_cleanup(wctx);
+        return mtu;
+    }
+    if (!stem_xdp_mtu_fits(FRAME_SIZE, mtu)) {
+        fprintf(stderr, "[xdp] MTU %d of %s does not fit a %d-byte XDP frame\n", mtu,
+                ctx->config.interface, FRAME_SIZE);
+        xdp_cleanup(wctx);
+        return xdp_fail(ctx, STEM_XDP_STAGE_MTU, -EMSGSIZE);
+    }
     void *area = mmap(NULL, pctx->umem_size, PROT_READ | PROT_WRITE,
                       MAP_PRIVATE | MAP_ANONYMOUS | MAP_HUGETLB, -1, 0);
     if (area == MAP_FAILED) {
@@ -407,10 +425,23 @@ static int xdp_send_batch(worker_ctx_t *wctx, packet_t *pkts, int count)
         xsk_ring_cons__release(&txq->comp_ring, completed);
     }
 
+    /* A packet longer than a UMEM frame would overrun it; it is counted as a
+     * send error, as AF_PACKET's sendto refuses one longer than the MTU. */
+    uint32_t fits = 0;
+    for (int i = 0; i < count; i++) {
+        if (pkts[i].len <= FRAME_SIZE) {
+            fits++;
+        } else {
+            wctx->tx_errors++;
+        }
+    }
+    if (fits == 0) {
+        return 0;
+    }
+
     /* Reserve no more TX slots than there are free frames: a reserved slot
      * cannot be handed back, and the next submit would publish it unwritten. */
-    uint32_t want =
-        (uint32_t)count < pctx->frame_alloc.count ? (uint32_t)count : pctx->frame_alloc.count;
+    uint32_t     want = fits < pctx->frame_alloc.count ? fits : pctx->frame_alloc.count;
     uint32_t     idx_tx;
     unsigned int reserved = xsk_ring_prod__reserve(&pctx->tx_ring, want, &idx_tx);
     if (reserved == 0) {
@@ -423,21 +454,24 @@ static int xdp_send_batch(worker_ctx_t *wctx, packet_t *pkts, int count)
     }
 
     /* Copy packets to UMEM and fill TX descriptors */
-    for (unsigned int i = 0; i < reserved; i++) {
+    for (int i = 0; i < count && (unsigned int)sent < reserved; i++) {
+        if (pkts[i].len > FRAME_SIZE) {
+            continue;
+        }
         uint64_t addr = frame_alloc_get(&pctx->frame_alloc);
 
         /* Copy packet data to UMEM frame */
         uint8_t *frame = (uint8_t *)pctx->umem_area + addr;
-        memcpy(frame, pkts[sent].data, pkts[sent].len);
+        memcpy(frame, pkts[i].data, pkts[i].len);
 
         /* Fill TX descriptor */
         struct xdp_desc *desc = xsk_ring_prod__tx_desc(&pctx->tx_ring, idx_tx++);
         desc->addr            = addr;
-        desc->len             = pkts[sent].len;
+        desc->len             = pkts[i].len;
 
         sent++;
         wctx->tx_packets++;
-        wctx->tx_bytes += pkts[sent - 1].len;
+        wctx->tx_bytes += pkts[i].len;
     }
 
     xsk_ring_prod__submit(&pctx->tx_ring, sent);

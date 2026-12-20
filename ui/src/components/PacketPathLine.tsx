@@ -19,7 +19,11 @@ function pathLabel(path: PacketPath, t: TFunction<'common'>): string {
     return t(`reflector.packetPath.path.${path.path}`);
   }
   const attach = t(`reflector.packetPath.attach.${path.xdpAttach ?? 'generic'}`);
-  const mode = path.zeroCopy ? t('reflector.packetPath.zeroCopy') : t('reflector.packetPath.copy');
+  // An in-kernel reply binds no AF_XDP socket, so zero-copy or copy does not apply.
+  let mode = path.zeroCopy ? t('reflector.packetPath.zeroCopy') : t('reflector.packetPath.copy');
+  if (path.inKernelReflect) {
+    mode = t('reflector.packetPath.inKernel');
+  }
   return `${t('reflector.packetPath.path.xdp')} (${attach}, ${mode})`;
 }
 

@@ -439,6 +439,10 @@ jobs:
           CC: gcc-14
         run: |
           set -euo pipefail
+          # The BPF object first, so bear records only the host compiles:
+          # clang-tidy gives headers the nearest entry's flags, and a
+          # -target bpf entry breaks every one of them (make bpf-tidy below).
+          make bpf
           bear -- make dataplane
           entries=$(jq 'length' compile_commands.json)
           echo "compile_commands.json entries: ${entries}"
@@ -475,12 +479,15 @@ jobs:
         if: steps.check-c.outputs.has_c == 'true'
         run: |
           echo "Running clang-tidy with C23 checks..."
-          find src include tests/c bench \( -name '*.c' -o -name '*.h' \) -print0 2>/dev/null | \
+          find src include tests/c bench -path src/bpf -prune -o \( -name '*.c' -o -name '*.h' \) -print0 2>/dev/null | \
             xargs -0 clang-tidy \
               --config-file=.clang-tidy \
               --extra-arg=-std=c23 \
               --extra-arg=-Iinclude \
               --warnings-as-errors='*'
+          # The BPF program, with the flags it is built with: libbpf's
+          # headers use GNU asm, so -std=c23 would break the parse.
+          make bpf-tidy
 
       # Two real fixes here, and one deliberate non-fix.
       #
@@ -552,7 +559,23 @@ jobs:
             --error-exitcode=1 \
             --template='{file}:{line}: {severity}: {message} [{id}]' \
             -I include \
+            -i src/bpf \
             src/
+          # The BPF program's SEC() comes from libbpf's bpf_helpers.h, a
+          # system header cppcheck does not read, so it is defined away here.
+          cppcheck \
+            --std=c23 \
+            --language=c \
+            --enable=warning,style,performance,portability \
+            -D__bpf__ \
+            '-DSEC(name)=' \
+            --suppress=missingIncludeSystem \
+            --suppress=unusedFunction \
+            --inline-suppr \
+            --error-exitcode=1 \
+            --template='{file}:{line}: {severity}: {message} [{id}]' \
+            -I include \
+            src/bpf/
 
 
   # ============================================================================
@@ -569,8 +592,9 @@ jobs:
     runs-on: ubuntu-latest
     # 50: the 31 minute install step, the 8 minute runtime step, and the ~10
     # minutes of ASAN and bounded fuzz runs (25 before the install was sized
-    # to the download; the reflector frame path adds a second bounded fuzz run).
-    timeout-minutes: 50
+    # to the download; the reflector frame path adds a second bounded fuzz run,
+    # and the XDP program a third).
+    timeout-minutes: 55
     needs: changes
     if: >-
       needs.changes.outputs.c == 'true' || needs.changes.outputs.ci_infra == 'true'
@@ -650,6 +674,23 @@ jobs:
 
       - name: Fuzz the reflector frame path (blocking on crash)
         run: make c-fuzz-reflector FUZZ_CC=clang FUZZ_SECONDS=120
+
+      # The in-kernel XDP_TX program (ADR-0014 §3), run through
+      # BPF_PROG_TEST_RUN as an ordinary user holding only CAP_BPF and
+      # CAP_NET_ADMIN, which is what the stem service is granted. Root would
+      # hide a load that needs more. STEM_REQUIRE_BPF turns the test's skip
+      # into a failure, so a job that cannot load the program cannot pass.
+      - name: In-kernel XDP reflection tests (blocking)
+        run: |
+          make c-test-xdp CC=clang STEM_REQUIRE_BPF=1 \
+            XDP_RUN="sudo -E setpriv --reuid=$(id -u) --regid=$(id -g) --init-groups --inh-caps=-all,+bpf,+net_admin --ambient-caps=-all,+bpf,+net_admin"
+
+      # Differential: every frame goes through the program and the userspace
+      # worker, and any difference in verdict, bytes or length aborts.
+      - name: Fuzz the XDP program against the userspace reflector (blocking on mismatch)
+        run: |
+          make c-fuzz-xdp FUZZ_CC=clang FUZZ_SECONDS=120 \
+            XDP_RUN="sudo -E setpriv --reuid=$(id -u) --regid=$(id -g) --init-groups --inh-caps=-all,+bpf,+net_admin --ambient-caps=-all,+bpf,+net_admin"
 
   # ============================================================================
   # Storybook interaction and accessibility checks — fleet-shared ci-storybook.yml
