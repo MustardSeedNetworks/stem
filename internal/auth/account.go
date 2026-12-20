@@ -66,9 +66,11 @@ func OpenStore(paths Paths, trust securedir.Options) (*credstore.Store, error) {
 }
 
 // Claim creates the administrator account on an unclaimed store, for
-// `stem setup`. The running daemon claims through [Manager.Claim] instead, so
-// its working copy follows.
-func Claim(ctx context.Context, store *credstore.Store, username, plaintext string) error {
+// `stem setup`. beforeClaim runs once the name and password are accepted,
+// immediately before the store is claimed; an error from it claims nothing.
+// The running daemon claims through [Manager.Claim] instead, so its working
+// copy follows.
+func Claim(ctx context.Context, store *credstore.Store, username, plaintext string, beforeClaim func() error) error {
 	if err := credstore.ValidateUsername(username); err != nil {
 		return err
 	}
@@ -78,6 +80,9 @@ func Claim(ctx context.Context, store *credstore.Store, username, plaintext stri
 	hash, err := password.Hash(plaintext)
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrPasswordHashFailed, err)
+	}
+	if err = beforeClaim(); err != nil {
+		return err
 	}
 	if err = store.Claim(username, hash); err != nil {
 		return fmt.Errorf("store the administrator account: %w", err)

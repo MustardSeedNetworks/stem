@@ -1628,7 +1628,7 @@ jobs:
         # Claimed headless with a password generated for the run; test-command
         # is a separate step, so it reads the password back from the file.
         (umask 077 && head -c 18 /dev/urandom | base64 > /tmp/stem-e2e-admin-password)
-        ./bin/stem setup --password-stdin < /tmp/stem-e2e-admin-password
+        ./bin/stem setup --updates off --password-stdin < /tmp/stem-e2e-admin-password
         ./scripts/e2e-approve-interfaces.sh "$STEM_DATA_DIR"
         nohup ./bin/stem web -p 8444 --interface-policy-file "$STEM_DATA_DIR/interfaces" > server.log 2>&1 &
         # A second daemon, left unclaimed, for e2e/first-run-setup.spec.ts.
@@ -1640,7 +1640,7 @@ jobs:
         # e2e/restart-stem.spec.ts: restarting ends every session, so it must
         # not be the suite's daemon.
         mkdir -m 0700 /tmp/stem-restart
-        STEM_DATA_DIR=/tmp/stem-restart ./bin/stem setup --password-stdin < /tmp/stem-e2e-admin-password
+        STEM_DATA_DIR=/tmp/stem-restart ./bin/stem setup --updates off --password-stdin < /tmp/stem-e2e-admin-password
         STEM_DATA_DIR=/tmp/stem-restart STEM_TLS_CERTS_DIR=/tmp/stem-restart/certs \
           nohup ./bin/stem web -p 8464 > restart.log 2>&1 &
         echo "Waiting for server to start..."

@@ -29,7 +29,7 @@ chown -R root:wheel "$INSTALL_DIR"
 
 install -m 644 -o root -g wheel "$SCRIPT_DIR/launchd/com.stem.plist" "$DAEMON_PLIST"
 # The daily update check exits before any network call until an operator
-# runs `stem update --check on --automatic on`.
+# runs `stem update --mode automatic` and first-run setup is complete.
 install -m 644 -o root -g wheel "$SCRIPT_DIR/launchd/com.stem.update.plist" "$UPDATE_PLIST"
 
 # The service creates its setup-code directory afresh, locked down as it

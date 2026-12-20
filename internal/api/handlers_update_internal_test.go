@@ -14,6 +14,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/csrf"
 	"github.com/MustardSeedNetworks/roots/pkg/release"
@@ -39,19 +40,36 @@ func (f *fakeReleases) Open(context.Context, string, string) (io.ReadCloser, err
 	return nil, errors.New("the daemon never opens a release asset")
 }
 
+// fakeChangelog is a fake source that also publishes release notes, as
+// GitHub does.
+type fakeChangelog struct {
+	fakeReleases
+}
+
+func (f *fakeChangelog) NotesBetween(_ context.Context, _, to string) ([]release.Notes, error) {
+	f.requests.Add(1)
+	return []release.Notes{{Tag: to, Body: "<script>alert(1)</script> fixes", PublishedAt: time.Time{}}}, nil
+}
+
 // updateServer is a signed-in browser session on a daemon whose checker asks
 // a fake source whose newest release is v9.0.0.
 func updateServer(t *testing.T) (*Server, string, *fakeReleases) {
 	t.Helper()
-	s, bearer := stepUpServer(t)
 	src := &fakeReleases{latest: "v9.0.0"}
+	s, bearer := updateServerWith(t, src)
+	return s, bearer, src
+}
+
+func updateServerWith(t *testing.T, src release.Source) (*Server, string) {
+	t.Helper()
+	s, bearer := stepUpServer(t)
 	checker, err := update.NewChecker(updatepolicy.Product(), s.dataDir, "0.45.1", s.authManager.Claimed)
 	if err != nil {
 		t.Fatal(err)
 	}
 	s.updates = checker
 	s.updates.NewSource = func(string, string, *http.Client) (release.Source, error) { return src, nil }
-	return s, bearer, src
+	return s, bearer
 }
 
 // send serves one request as the bearer with a CSRF token for its session.
@@ -92,59 +110,141 @@ func decodeUpdateState(t *testing.T, w *httptest.ResponseRecorder, want int) Upd
 	return got
 }
 
-// TestUpdateOffMakesNoRequest is the opt-in contract (ADR-0012): a fresh
-// install reads both opt-ins off, writes nothing on a GET, refuses a check
-// and an install, and its checker never asks the release source.
-func TestUpdateOffMakesNoRequest(t *testing.T) {
-	s, bearer, src := updateServer(t)
+// TestUpdateDefaultIsCheck: a fresh install checks for updates (§36), and a
+// GET writes nothing.
+func TestUpdateDefaultIsCheck(t *testing.T) {
+	s, bearer, _ := updateServer(t)
 
 	got := decodeUpdateState(t, send(t, s, http.MethodGet, "/api/v1/update", bearer, "", nil), http.StatusOK)
-	if got.Settings != (UpdateSettings{Source: update.DefaultSource}) || got.Availability != nil ||
-		got.LastAttempt != nil || got.RequestPending || got.RunActive {
-		t.Fatalf("fresh install = %+v, want everything off", got)
+	if got.Settings.Mode == nil || *got.Settings.Mode != update.ModeCheck ||
+		got.Settings.Source != update.DefaultSource || got.Availability != nil || got.LastAttempt != nil || got.Rollback != nil ||
+		got.PendingAction != nil || got.RunActive {
+		t.Fatalf("fresh install = %+v, want check and nothing else", got)
 	}
 	if _, err := os.Stat(filepath.Join(s.dataDir, update.SettingsName)); !os.IsNotExist(err) {
-		t.Fatalf("a GET wrote the opt-in: %v", err)
+		t.Fatalf("a GET wrote the settings: %v", err)
 	}
-	if w := send(t, s, http.MethodPost, "/api/v1/update/check", bearer, "{}", nil); w.Code != http.StatusConflict {
-		t.Fatalf("check while off = %d %s, want 409", w.Code, w.Body.String())
+}
+
+// TestUpdateOffMakesNoRequest is the air-gapped contract (ADR-0012): with
+// updates off the daemon refuses a check, an install and the changelog, and
+// its checker never asks the release source.
+func TestUpdateOffMakesNoRequest(t *testing.T) {
+	s, bearer, src := updateServer(t)
+	if err := update.SaveSettings(s.dataDir, update.Settings{Mode: update.ModeOff}); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{"/api/v1/update/check", "/api/v1/update/install"} {
+		stepUp := map[string]string{StepUpHeader: grantedToken(t, s, bearer)}
+		w := send(t, s, http.MethodPost, path, bearer, "{}", stepUp)
+		if w.Code != http.StatusConflict {
+			t.Fatalf("%s while off = %d %s, want 409", path, w.Code, w.Body.String())
+		}
+	}
+	if w := send(t, s, http.MethodGet, "/api/v1/update/changelog", bearer, "", nil); w.Code != http.StatusConflict {
+		t.Fatalf("changelog while off = %d %s, want 409", w.Code, w.Body.String())
 	}
 	if _, err := s.updates.Check(t.Context()); !errors.Is(err, update.ErrCheckOff) {
 		t.Fatalf("Check while off = %v, want ErrCheckOff", err)
 	}
 	if n := src.requests.Load(); n != 0 {
-		t.Fatalf("the daemon made %d update requests with checking off", n)
+		t.Fatalf("the daemon made %d update requests with updates off", n)
+	}
+}
+
+// TestUpdateRefusedSettings: a settings file roots refuses (one written
+// before update modes, or hand-edited) leaves Settings usable. The state
+// loads with no mode, every action that would call out says the settings
+// must be chosen again, nothing calls out, and choosing a mode replaces it.
+func TestUpdateRefusedSettings(t *testing.T) {
+	for _, before := range []string{`{"check":true,"automatic":true}`, `{}`, `{"mode":"on"}`, `not json`} {
+		t.Run(before, func(t *testing.T) {
+			s, bearer, src := updateServer(t)
+			path := filepath.Join(s.dataDir, update.SettingsName)
+			if err := os.WriteFile(path, []byte(before), 0o600); err != nil {
+				t.Fatal(err)
+			}
+
+			state := decodeUpdateState(t, send(t, s, http.MethodGet, "/api/v1/update", bearer, "", nil), http.StatusOK)
+			if state.Settings.Mode != nil || state.Availability != nil {
+				t.Fatalf("state = %+v, want no mode and no availability", state)
+			}
+			stepUp := map[string]string{StepUpHeader: grantedToken(t, s, bearer)}
+			assertSettingsRefused(t, send(t, s, http.MethodPost, "/api/v1/update/check", bearer, "{}", nil), "check")
+			assertSettingsRefused(
+				t,
+				send(t, s, http.MethodGet, "/api/v1/update/changelog", bearer, "", nil),
+				"changelog",
+			)
+			assertSettingsRefused(t,
+				send(t, s, http.MethodPost, "/api/v1/update/install", bearer, "{}", stepUp), "install")
+			if _, err := s.updates.Check(t.Context()); err == nil {
+				t.Fatal("the checker ran with refused settings")
+			}
+			if n := src.requests.Load(); n != 0 {
+				t.Fatalf("the daemon made %d update requests with refused settings", n)
+			}
+
+			w := send(t, s, http.MethodPut, "/api/v1/update/settings", bearer, `{"mode":"off"}`, nil)
+			if saved := decodeUpdateState(t, w, http.StatusOK); saved.Settings.Mode == nil ||
+				*saved.Settings.Mode != update.ModeOff {
+				t.Fatalf("after choosing off: %+v", saved.Settings)
+			}
+		})
+	}
+}
+
+func assertSettingsRefused(t *testing.T, w *httptest.ResponseRecorder, what string) {
+	t.Helper()
+	if w.Code != http.StatusUnprocessableEntity || !strings.Contains(w.Body.String(), "chosen again") {
+		t.Fatalf("%s with refused settings = %d %s, want 422 asking for a mode", what, w.Code, w.Body.String())
 	}
 }
 
 func TestUpdateSettingsValidates(t *testing.T) {
 	tests := []struct {
-		name  string
-		body  string
-		want  int
-		saved update.Settings
+		name   string
+		before string // update.json as found; empty for none
+		body   string
+		want   int
+		saved  update.Settings
 	}{
+		{name: "off", body: `{"mode":"off"}`, want: http.StatusOK, saved: update.Settings{Mode: update.ModeOff}},
 		{
-			name: "check on", body: `{"check":true,"automatic":false}`, want: http.StatusOK,
-			saved: update.Settings{Check: true},
+			name: "automatic", body: `{"mode":"automatic"}`, want: http.StatusOK,
+			saved: update.Settings{Mode: update.ModeAutomatic},
 		},
 		{
-			name: "both on", body: `{"check":true,"automatic":true}`, want: http.StatusOK,
-			saved: update.Settings{Check: true, Automatic: true},
+			name: "the source is kept", before: `{"mode":"off","source":"/srv/stem-releases"}`,
+			body: `{"mode":"check"}`, want: http.StatusOK,
+			saved: update.Settings{Mode: update.ModeCheck, Source: "/srv/stem-releases"},
 		},
-		{name: "automatic without check", body: `{"check":false,"automatic":true}`, want: http.StatusBadRequest},
-		{name: "missing check", body: `{"automatic":false}`, want: http.StatusBadRequest},
 		{
-			name: "unknown field", body: `{"check":true,"automatic":false,"source":"https://evil"}`,
-			want: http.StatusBadRequest,
+			name: "a file from before modes is replaced", before: `{"check":true,"automatic":false}`,
+			body: `{"mode":"check"}`, want: http.StatusOK, saved: update.Settings{Mode: update.ModeCheck},
+		},
+		{name: "not a mode", body: `{"mode":"on"}`, want: http.StatusBadRequest, saved: update.DefaultSettings()},
+		{name: "missing mode", body: `{}`, want: http.StatusBadRequest, saved: update.DefaultSettings()},
+		{
+			name: "unknown field", body: `{"mode":"check","source":"https://evil"}`,
+			want: http.StatusBadRequest, saved: update.DefaultSettings(),
 		},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			s, bearer, _ := updateServer(t)
+			if tc.before != "" {
+				path := filepath.Join(s.dataDir, update.SettingsName)
+				if err := os.WriteFile(path, []byte(tc.before), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
 			w := send(t, s, http.MethodPut, "/api/v1/update/settings", bearer, tc.body, nil)
 			if w.Code != tc.want {
 				t.Fatalf("status %d, want %d, body %q", w.Code, tc.want, w.Body.String())
+			}
+			if tc.want != http.StatusOK {
+				return
 			}
 			saved, err := update.LoadSettings(s.dataDir)
 			if err != nil {
@@ -162,9 +262,6 @@ func TestUpdateSettingsValidates(t *testing.T) {
 // release, and only for a session that re-entered the password.
 func TestUpdateInstallNeedsANewerReleaseAndTheStepUp(t *testing.T) {
 	s, bearer, src := updateServer(t)
-	if err := update.SaveSettings(s.dataDir, update.Settings{Check: true}); err != nil {
-		t.Fatal(err)
-	}
 	install := func(stepUpToken string) *httptest.ResponseRecorder {
 		return send(t, s, http.MethodPost, "/api/v1/update/install", bearer, "{}",
 			map[string]string{StepUpHeader: stepUpToken})
@@ -188,17 +285,113 @@ func TestUpdateInstallNeedsANewerReleaseAndTheStepUp(t *testing.T) {
 		t.Fatal("a refused install wrote the request")
 	}
 	got = decodeUpdateState(t, install(grantedToken(t, s, bearer)), http.StatusAccepted)
-	if !got.RequestPending {
-		t.Fatalf("state after Install = %+v, want the request pending", got)
+	if got.PendingAction == nil || *got.PendingAction != update.ActionInstall {
+		t.Fatalf("state after Install = %+v, want the install pending", got)
 	}
 	req, found, err := update.TakeRequest(s.dataDir)
-	if err != nil || !found || req.By != stepUpAdmin {
-		t.Fatalf("request = %+v found=%v err=%v, want one by %s", req, found, err, stepUpAdmin)
+	if err != nil || !found || req.By != stepUpAdmin || req.Action != update.ActionInstall {
+		t.Fatalf("request = %+v found=%v err=%v, want an install by %s", req, found, err, stepUpAdmin)
 	}
 }
 
-// TestRunEndRaisesTheWaitingRequest: an Install pressed during a run waits
-// for it; releasing the last hold on the run lock writes the request again so
+// TestUpdateRollbackNeedsAPointAndTheStepUp: Roll back writes the request
+// only while the verb kept a rollback point, and only for a session that
+// re-entered the password. It calls out nowhere, so it works with updates
+// off.
+func TestUpdateRollbackNeedsAPointAndTheStepUp(t *testing.T) {
+	s, bearer, src := updateServer(t)
+	if err := update.SaveSettings(s.dataDir, update.Settings{Mode: update.ModeOff}); err != nil {
+		t.Fatal(err)
+	}
+	rollback := func(stepUpToken string) *httptest.ResponseRecorder {
+		return send(t, s, http.MethodPost, "/api/v1/update/rollback", bearer, "{}",
+			map[string]string{StepUpHeader: stepUpToken})
+	}
+	if w := rollback(grantedToken(t, s, bearer)); w.Code != http.StatusConflict {
+		t.Fatalf("rollback with no point = %d %s, want 409", w.Code, w.Body.String())
+	}
+
+	point := `{"version":"0.45.0","replacedBy":"0.45.1","at":"2026-12-19T10:00:00Z"}`
+	if err := os.WriteFile(filepath.Join(s.dataDir, update.RollbackName), []byte(point), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got := decodeUpdateState(t, send(t, s, http.MethodGet, "/api/v1/update", bearer, "", nil), http.StatusOK)
+	if got.Rollback == nil || got.Rollback.Version != "0.45.0" || got.Rollback.ReplacedBy != "0.45.1" {
+		t.Fatalf("rollback point = %+v, want 0.45.0 replaced by 0.45.1", got.Rollback)
+	}
+	if w := rollback(""); w.Code != http.StatusForbidden {
+		t.Fatalf("rollback without the step-up = %d %s, want 403", w.Code, w.Body.String())
+	}
+	if _, pending, _ := update.PendingRequest(s.dataDir); pending {
+		t.Fatal("a refused rollback wrote the request")
+	}
+	got = decodeUpdateState(t, rollback(grantedToken(t, s, bearer)), http.StatusAccepted)
+	if got.PendingAction == nil || *got.PendingAction != update.ActionRollback {
+		t.Fatalf("state after Roll back = %+v, want the rollback pending", got)
+	}
+	req, found, err := update.TakeRequest(s.dataDir)
+	if err != nil || !found || req.Action != update.ActionRollback || req.By != stepUpAdmin {
+		t.Fatalf("request = %+v found=%v err=%v, want a rollback by %s", req, found, err, stepUpAdmin)
+	}
+	if n := src.requests.Load(); n != 0 {
+		t.Fatalf("a rollback made %d update requests", n)
+	}
+}
+
+// TestUpdateChangelog: the notes are those of the release the last check
+// found, fetched once per target, and passed on as the source wrote them.
+func TestUpdateChangelog(t *testing.T) {
+	src := &fakeChangelog{fakeReleases{latest: "v9.0.0"}}
+	s, bearer := updateServerWith(t, src)
+	changelog := func() *httptest.ResponseRecorder {
+		return send(t, s, http.MethodGet, "/api/v1/update/changelog", bearer, "", nil)
+	}
+	if w := changelog(); w.Code != http.StatusConflict {
+		t.Fatalf("changelog before a check = %d %s, want 409", w.Code, w.Body.String())
+	}
+	send(t, s, http.MethodPost, "/api/v1/update/check", bearer, "{}", nil)
+	before := src.requests.Load()
+
+	for range 2 {
+		w := changelog()
+		got := decodeChangelog(t, w)
+		if got.Target != "9.0.0" || len(got.Notes) != 1 || got.Notes[0].Body != "<script>alert(1)</script> fixes" {
+			t.Fatalf("changelog = %+v, want the 9.0.0 notes as sent", got)
+		}
+		if strings.Contains(w.Body.String(), "<script>") {
+			t.Fatalf("the notes reached the response unescaped: %s", w.Body.String())
+		}
+	}
+	if n := src.requests.Load() - before; n != 1 {
+		t.Fatalf("two changelog views made %d requests, want 1", n)
+	}
+}
+
+// TestUpdateChangelogWithoutNotes: a source that publishes no notes (a
+// mirror or a directory) answers an empty list, not a failure.
+func TestUpdateChangelogWithoutNotes(t *testing.T) {
+	s, bearer, _ := updateServer(t)
+	send(t, s, http.MethodPost, "/api/v1/update/check", bearer, "{}", nil)
+	got := decodeChangelog(t, send(t, s, http.MethodGet, "/api/v1/update/changelog", bearer, "", nil))
+	if got.Target != "9.0.0" || got.Notes == nil || len(got.Notes) != 0 {
+		t.Fatalf("changelog = %+v, want an empty list for 9.0.0", got)
+	}
+}
+
+func decodeChangelog(t *testing.T, w *httptest.ResponseRecorder) UpdateChangelog {
+	t.Helper()
+	if w.Code != http.StatusOK {
+		t.Fatalf("changelog = %d %s, want 200", w.Code, w.Body.String())
+	}
+	var got UpdateChangelog
+	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	return got
+}
+
+// TestRunEndRaisesTheWaitingRequest: a Roll back (or Install) pressed during
+// a run waits for it; releasing the last hold on the run lock writes the request again so
 // the trigger watching the file installs it then.
 func TestRunEndRaisesTheWaitingRequest(t *testing.T) {
 	s, _, _ := updateServer(t)
@@ -213,7 +406,7 @@ func TestRunEndRaisesTheWaitingRequest(t *testing.T) {
 	if !s.runActive() {
 		t.Fatal("runActive = false with two holds out")
 	}
-	if err = update.SaveRequest(s.dataDir, update.Request{By: stepUpAdmin}); err != nil {
+	if err = update.SaveRequest(s.dataDir, update.Request{Action: update.ActionRollback, By: stepUpAdmin}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -226,8 +419,9 @@ func TestRunEndRaisesTheWaitingRequest(t *testing.T) {
 	if s.runActive() {
 		t.Fatal("runActive = true after the last hold")
 	}
-	if req, found := readRequest(t, s.dataDir); !found || req.By != reraisedBy {
-		t.Fatalf("request after the run = %+v (found %v), want raised again by %q", req, found, reraisedBy)
+	// The action is kept: a waiting rollback must not come back as an install.
+	if req, found := readRequest(t, s.dataDir); !found || req.By != reraisedBy || req.Action != update.ActionRollback {
+		t.Fatalf("request after the run = %+v (found %v), want the rollback raised again by %q", req, found, reraisedBy)
 	}
 }
 
@@ -251,7 +445,7 @@ func readRequest(t *testing.T, dataDir string) (update.Request, bool) {
 // even with checking on (FR-F1: nothing calls out before setup completes).
 func TestUpdateCheckerWaitsForSetup(t *testing.T) {
 	dir := t.TempDir()
-	if err := update.SaveSettings(dir, update.Settings{Check: true}); err != nil {
+	if err := update.SaveSettings(dir, update.Settings{Mode: update.ModeCheck}); err != nil {
 		t.Fatal(err)
 	}
 	checker, err := newUpdateChecker(dir, func() (bool, error) { return false, nil })

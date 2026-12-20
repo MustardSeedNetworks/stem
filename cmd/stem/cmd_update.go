@@ -20,6 +20,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/credstore"
 	"github.com/MustardSeedNetworks/roots/pkg/release"
 
+	"github.com/MustardSeedNetworks/roots/pkg/apierr/classify"
 	"github.com/MustardSeedNetworks/roots/pkg/update"
 
 	"github.com/MustardSeedNetworks/stem/internal/auth"
@@ -32,32 +33,34 @@ import (
 const updateCommandName = "update"
 
 // updateCmd installs the newest verified release in place, or sets the
-// update opt-ins (ADR-0012).
+// update mode (ADR-0012).
 func updateCmd(args []string) error {
 	fs := flag.NewFlagSet(updateCommandName, flag.ContinueOnError)
 	var opts updateOptions
-	fs.StringVar(&opts.check, "check", "",
-		`Turn update checking "on" or "off"; off also turns automatic installs off`)
-	fs.StringVar(&opts.automatic, "automatic", "",
-		`Turn automatic installs "on" or "off"; on needs checking on`)
+	fs.StringVar(&opts.mode, "mode", "",
+		`Set the update mode: "off", "check" (check and notify) or "automatic" (install unattended)`)
 	fs.StringVar(&opts.source, "source", "",
 		`Where releases come from: "github", an https:// mirror, or an absolute directory`)
 	fs.BoolVar(&opts.scheduled, "scheduled", false,
 		"Run as the update triggers do: install only what is due, from the saved source")
 	fs.Usage = func() {
 		_, _ = fmt.Fprintln(os.Stderr, `Usage: stem update [--source SOURCE]
-       stem update --check on|off [--automatic on|off] [--source SOURCE]
+       stem update --mode off|check|automatic [--source SOURCE]
        stem update --scheduled
 
-Install the newest stem release in place, or turn update checking and
-automatic installs on or off. Run it as root (Administrator on Windows).
-Settings > Updates does the same from the browser.
+Install the newest stem release in place, or set the update mode. Run it as
+root (Administrator on Windows). Settings > Updates does the same from the
+browser.
 
-Both opt-ins are off on a new install, and while both are off stem makes no
-update request at all. With --check on the service looks for a newer
-release every 6 hours and Settings > Updates shows it, with an Install
-button. With --automatic on, which needs --check on, the daily update timer
-installs a newer release unattended.
+Modes:
+  check      look for a newer release every 6 hours and show it, with its
+             release notes and an Install button, in Settings > Updates
+             (the default; first-run setup records on or off)
+  automatic  as check, and the daily update timer installs a newer release
+             unattended
+  off        make no update request at all: the air-gapped choice
+
+Nothing calls out before first-run setup is complete, whatever the mode.
 
 Every release is verified offline against its signature, checksum and build
 provenance before anything is touched; there is no way to skip a check. The
@@ -66,14 +69,19 @@ without the network: the state directory is copied before the install and
 restored with the previous version if the new one is not healthy within 60
 seconds. Only a newer version is ever installed.
 
-An update never stops a test or reflector run. It waits: an Install request
-stays queued and runs as soon as the last run ends, and an automatic install
-waits for the next daily run.
+After a successful update the previous release and the state from before it
+are kept as a rollback point, and Settings > Updates offers Roll back. A
+rollback restores both, so everything saved since the update is discarded,
+except the update mode. Windows keeps no rollback point yet.
+
+An update never stops a test or reflector run. It waits: an Install or Roll
+back request stays queued and runs as soon as the last run ends, and an
+automatic install waits for the next daily run.
 
 The update triggers run --scheduled (the stem-update timer and path units on
-Linux, com.stem.update on macOS, the scheduled task on Windows). It
-installs only when an administrator pressed Install or automatic installs are
-on, and otherwise exits before any network call.
+Linux, com.stem.update on macOS, the scheduled task on Windows). It acts only
+when an administrator pressed Install or Roll back, or the mode is
+automatic, and otherwise exits before any network call.
 
 Sources:
   github                  the GitHub releases of this product (default)
@@ -101,14 +109,13 @@ Flags:`)
 }
 
 type updateOptions struct {
-	check     string
-	automatic string
+	mode      string
 	source    string
 	scheduled bool
 }
 
 func runUpdateCommand(out io.Writer, opts updateOptions, set map[string]bool, rest []string) error {
-	settingsFlags := set["check"] || set["automatic"]
+	settingsFlags := set["mode"]
 	switch {
 	case len(rest) > 0:
 		return fmt.Errorf("unexpected argument %q", rest[0])
@@ -139,21 +146,36 @@ func runUpdateCommand(out io.Writer, opts updateOptions, set map[string]bool, re
 			},
 		)
 	}
+	// The settings gate every callout, a --source one too, so a file that
+	// cannot be used stops the update here with the way to fix it.
+	settings, err := update.LoadSettings(dataDir)
+	if err != nil {
+		return unusableSettings(err)
+	}
 	source := opts.source
 	if source == "" {
-		settings, err := update.LoadSettings(dataDir)
-		if err != nil {
-			return err
-		}
 		source = settings.SourceSpec()
 	}
-	installed, err := installUpdate(ctx, log, dataDir, version.GetVersion(), source)
+	return manualUpdate(out, func() (string, error) {
+		return installUpdate(ctx, log, dataDir, version.GetVersion(), source)
+	})
+}
+
+// manualUpdate runs an operator's `stem update` and says how it ended. Being
+// up to date is an answer, not an error, even while a run holds the lock: the
+// updater compares versions before it waits for the run.
+func manualUpdate(out io.Writer, install func() (string, error)) error {
+	installed, err := install()
 	switch {
 	case errors.Is(err, update.ErrNotNewer):
 		_, _ = fmt.Fprintf(out, "Already up to date: %v\n", err)
 		return nil
 	case errors.Is(err, update.ErrRunActive):
 		return errors.New("a test or reflector run is active; stop it from the web UI and run the update again")
+	case errors.Is(err, update.ErrHeld):
+		_, _ = fmt.Fprintln(out,
+			"The newest release was rolled back on this host; install it again from Settings > Updates.")
+		return nil
 	case err != nil:
 		return err
 	}
@@ -161,9 +183,8 @@ func runUpdateCommand(out io.Writer, opts updateOptions, set map[string]bool, re
 	return nil
 }
 
-// changeUpdateSettings saves the opt-ins. Automatic installs need checking
-// on; turning checking off turns them off too, so the saved pair is always
-// one the daemon and the triggers agree on.
+// changeUpdateSettings saves the update mode and source. A settings file it
+// cannot read is replaced: this is how an operator repairs one.
 func changeUpdateSettings(
 	out io.Writer, log *slog.Logger, dataDir string, opts updateOptions, set map[string]bool,
 ) error {
@@ -174,97 +195,75 @@ func changeUpdateSettings(
 			return err
 		}
 	}
+	if set["mode"] {
+		if err := (update.Settings{Mode: update.Mode(opts.mode)}).Validate(); err != nil {
+			return fmt.Errorf("--mode: %w", err)
+		}
+	}
 	previous, err := update.LoadSettings(dataDir)
 	if err != nil {
-		return err
+		if !set["mode"] {
+			return fmt.Errorf("%w; give --mode to rewrite it", err)
+		}
+		log.Warn("the unreadable update settings are replaced", "event", "update.settings_replaced", "error", err)
+		previous = update.Settings{Mode: update.ModeOff}
 	}
-	settings, err := applyUpdateFlags(previous, opts, set)
-	if err != nil {
-		return err
-	}
+	settings := applyUpdateFlags(previous, opts, set)
 	if err = update.SaveSettings(dataDir, settings); err != nil {
 		return err
 	}
 	log.Info("update settings changed", "event", "update.settings_changed", "user", "root",
-		"check", settings.Check, "automatic", settings.Automatic,
-		"previous_check", previous.Check, "previous_automatic", previous.Automatic,
-		"source", settings.SourceSpec())
+		"mode", settings.Mode, "previous_mode", previous.Mode, "source", settings.SourceSpec())
 	_, _ = fmt.Fprintln(out, describeUpdateSettings(settings))
 	return nil
 }
 
-func applyUpdateFlags(settings update.Settings, opts updateOptions, set map[string]bool) (update.Settings, error) {
-	if set["check"] {
-		on, err := parseOnOff("--check", opts.check)
-		if err != nil {
-			return settings, err
-		}
-		settings.Check = on
-		if !on {
-			settings.Automatic = false
-		}
-	}
-	if set["automatic"] {
-		on, err := parseOnOff("--automatic", opts.automatic)
-		if err != nil {
-			return settings, err
-		}
-		settings.Automatic = on
-	}
-	if settings.Automatic && !settings.Check {
-		return settings, errors.New("automatic installs need checking on: add --check on")
+func applyUpdateFlags(settings update.Settings, opts updateOptions, set map[string]bool) update.Settings {
+	if set["mode"] {
+		settings.Mode = update.Mode(opts.mode)
 	}
 	if set["source"] {
 		settings.Source = opts.source
 	}
-	return settings, nil
-}
-
-func parseOnOff(flagName, value string) (bool, error) {
-	switch value {
-	case "on":
-		return true, nil
-	case "off":
-		return false, nil
-	}
-	return false, fmt.Errorf(`%s takes "on" or "off", not %q`, flagName, value)
+	return settings
 }
 
 func describeUpdateSettings(settings update.Settings) string {
-	switch {
-	case settings.Automatic:
-		return "Update checking and automatic installs are on, from " + settings.SourceSpec() + "."
-	case settings.Check:
-		return "Update checking is on, from " + settings.SourceSpec() + "; automatic installs are off."
+	switch settings.Mode {
+	case update.ModeAutomatic:
+		return "Updates are installed automatically, from " + settings.SourceSpec() + "."
+	case update.ModeCheck:
+		return "stem checks for updates and shows them, from " + settings.SourceSpec() +
+			"; installs wait for an administrator."
+	case update.ModeOff:
 	}
-	return "Update checking and automatic installs are off: stem makes no update request."
+	return "Updates are off: stem makes no update request."
 }
 
 // scheduledUpdate is what the triggers run. It decides from the data
-// directory alone, before any network call, whether anything is due. A
-// request made while a run is active is left in place: the daemon raises it
-// again when the last run ends, so it installs then.
+// directory alone, before any network call, whether anything is due: a
+// rollback request whatever the mode, since it calls out nowhere, an install
+// request or the automatic mode only while updates are on. A request made
+// while a run is active is left in place: the daemon raises it again when
+// the last run ends, so it runs then.
 func scheduledUpdate(
 	ctx context.Context, log *slog.Logger, dataDir, running string,
 	setupComplete func() (bool, error), install func(source string) error,
 ) error {
-	settings, err := update.LoadSettings(dataDir)
-	if err != nil {
-		return err
+	trigger, settings, dropped, err := update.Due(dataDir, setupComplete)
+	if dropped {
+		log.InfoContext(ctx, "an install request was dropped: updates are off or setup is not complete",
+			"event", "update.skipped", "reason", "off")
 	}
-	_, pending, err := update.PendingRequest(dataDir)
 	if err != nil {
-		return err
-	}
-	if due := settings.Automatic || (pending && settings.CallsOut()); !due {
-		// Nothing is due. Due drops a request left after checking was
-		// turned off, so it cannot install later.
-		_, _, dropped, dueErr := update.Due(dataDir, setupComplete)
-		if dropped {
-			log.InfoContext(ctx, "an install request was dropped: checking for updates is off",
-				"event", "update.skipped", "reason", "off")
+		// Due fails closed on settings it cannot use: nothing calls out.
+		if _, loadErr := update.LoadSettings(dataDir); loadErr != nil {
+			return unusableSettings(loadErr)
 		}
-		return dueErr
+		return err
+	}
+	if trigger == update.TriggerNone {
+		return nil
 	}
 	held, err := runLockHeld(dataDir)
 	if err != nil {
@@ -275,19 +274,26 @@ func scheduledUpdate(
 			"event", "update.skipped", "reason", "run_active")
 		return update.SaveStatus(dataDir, update.StatusFor(time.Now(), running, "", update.ErrRunActive))
 	}
-	trigger, settings, _, err := update.Due(dataDir, setupComplete)
-	if err != nil || trigger == update.TriggerNone {
-		return err
-	}
 	log.InfoContext(ctx, "update due", "event", "update.due", "trigger", string(trigger))
 	err = install(settings.SourceSpec())
 	switch {
-	case errors.Is(err, update.ErrNotNewer):
+	case errors.Is(err, update.ErrNotNewer), errors.Is(err, update.ErrHeld):
 		return nil
 	case errors.Is(err, update.ErrRunActive):
 		log.InfoContext(ctx, "a run started; the update waits for it to end",
 			"event", "update.skipped", "reason", "run_active")
 		return nil
+	}
+	return err
+}
+
+// unusableSettings explains an update settings file that cannot be used.
+// One written before update modes, or edited by hand, is read but refused;
+// pre-v1 there is no migration, so the fix is to choose the mode again.
+func unusableSettings(err error) error {
+	if errors.Is(err, update.ErrMode) || classify.Cause(err) == nil {
+		return fmt.Errorf("the update settings must be chosen again, so nothing calls out: "+
+			"run `stem update --mode off|check|automatic` or choose a mode in Settings > Updates (%w)", err)
 	}
 	return err
 }
@@ -340,8 +346,8 @@ func setupComplete(dataDir string) func() (bool, error) {
 	}
 }
 
-// runUpdater runs the updater, which takes the install request once it
-// holds the run lock. A failure before that point takes the request too, so
+// runUpdater runs the updater, which takes the install or rollback request
+// once it holds the run lock. A failure before that point takes the request too, so
 // a request still causes at most one attempt.
 func runUpdater(ctx context.Context, log *slog.Logger, dataDir, running, source string) (string, error) {
 	updater, err := newUpdater(ctx, log, dataDir, running, source)

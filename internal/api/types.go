@@ -5,6 +5,7 @@ package api
 import (
 	"time"
 
+	"github.com/MustardSeedNetworks/roots/pkg/release"
 	"github.com/MustardSeedNetworks/roots/pkg/update"
 
 	"github.com/MustardSeedNetworks/stem/internal/packetpath"
@@ -86,33 +87,47 @@ type SettingsUpdate struct {
 	Theme     string `json:"theme,omitempty"`
 }
 
-// UpdateSettings is the persisted update opt-in (ADR-0012): checking for a
-// newer release, and installing it unattended, each off until an operator
-// turns it on. Source is where releases come from; only
-// `stem update --source ...` changes it.
+// UpdateSettings is the persisted update choice (ADR-0012): off, check and
+// notify, or install automatically. Checking is the default; the first-run
+// setup records the operator's on or off. Source is where releases come
+// from; only `stem update --source ...` changes it.
+//
+// Mode is null when the saved settings file was refused (written by an
+// earlier version, or edited by hand): nothing calls out until an
+// administrator chooses a mode, which replaces the file.
 type UpdateSettings struct {
-	Check     bool   `json:"check"`
-	Automatic bool   `json:"automatic"`
-	Source    string `json:"source"`
+	Mode   *update.Mode `json:"mode"   jsonschema:"nullable,enum=off,enum=check,enum=automatic"`
+	Source string       `json:"source"`
 }
 
-// UpdateSettingsRequest changes both opt-ins at once; Automatic needs Check.
-// The fields are pointers so a body missing one is refused, not read as off.
+// UpdateSettingsRequest changes the update mode.
 type UpdateSettingsRequest struct {
-	Check     *bool `json:"check"     validate:"required"`
-	Automatic *bool `json:"automatic" validate:"required"`
+	Mode update.Mode `json:"mode" validate:"required,oneof=off check automatic"`
 }
 
 // UpdateState is everything the Settings notice shows. Availability is null
-// while checking is off or before the first check; LastAttempt is null until
-// the update verb has run once. RunActive is a test or reflector run, which
-// an update waits for rather than stopping.
+// while updates are off or before the first check; LastAttempt is null until
+// the update verb has run once; Rollback is null unless the last update can
+// be rolled back (never on Windows). PendingAction is the request waiting for
+// the verb, if any. RunActive is a test or reflector run, which an update
+// waits for rather than stopping.
 type UpdateState struct {
-	Settings       UpdateSettings       `json:"settings"`
-	Availability   *update.Availability `json:"availability"   jsonschema:"nullable"`
-	LastAttempt    *update.Status       `json:"lastAttempt"    jsonschema:"nullable"`
-	RequestPending bool                 `json:"requestPending"`
-	RunActive      bool                 `json:"runActive"`
+	Settings      UpdateSettings        `json:"settings"`
+	Availability  *update.Availability  `json:"availability"  jsonschema:"nullable"`
+	LastAttempt   *update.Status        `json:"lastAttempt"   jsonschema:"nullable"`
+	Rollback      *update.RollbackPoint `json:"rollback"      jsonschema:"nullable"`
+	PendingAction *update.Action        `json:"pendingAction" jsonschema:"nullable,enum=install,enum=rollback"`
+	RunActive     bool                  `json:"runActive"`
+}
+
+// UpdateChangelog is the release notes between the running version and
+// Target, newest first. Body is the source's unsigned text: render it as
+// text. Notes is empty for a mirror or directory source, which publishes
+// none; NotesURL then links the release page when there is one.
+type UpdateChangelog struct {
+	Target   string          `json:"target"`
+	Notes    []release.Notes `json:"notes"`
+	NotesURL string          `json:"notesUrl,omitempty"`
 }
 
 // HealthResponse for health checks.

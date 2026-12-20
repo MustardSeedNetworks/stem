@@ -145,7 +145,7 @@ pkgbuild \
     "$BUILD_DIR/stem-trust.pkg"
 
 # The "Automatic updates" choice: no payload, only the script that turns the
-# opt-in on. It sits after the component in distribution.xml, so the binary is
+# automatic mode on. It sits after the component in distribution.xml, so the binary is
 # in place when it runs.
 pkgbuild \
     --nopayload \

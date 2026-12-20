@@ -27,7 +27,7 @@ if [ "${1:-}" = configure ] && [ -e /usr/share/debconf/confmodule ]; then
     fi
     db_stop
     if [ "$answer" = true ] && [ ! -e /var/lib/stem/update.json ]; then
-        if "$BINARY" update --check on --automatic on >/dev/null; then
+        if "$BINARY" update --mode automatic >/dev/null; then
             automatic_updates=on
         else
             echo "warning: could not turn automatic updates on; turn them on in Settings > Updates."

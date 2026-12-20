@@ -260,8 +260,8 @@ func uiHandler() http.HandlerFunc {
 	return spaFallbackHandler(staticFS)
 }
 
-// updateRoutes is the in-place update (ADR-0012): the opt-ins, a check now,
-// and Install.
+// updateRoutes is the in-place update (ADR-0012): the mode, a check now, the
+// changelog, Install and Roll back.
 func (s *Server) updateRoutes() []route.Route {
 	get := []string{http.MethodGet}
 	post := []string{http.MethodPost}
@@ -284,11 +284,26 @@ func (s *Server) updateRoutes() []route.Route {
 			CSRF:    true,
 			Limiter: limitAPI,
 		},
-		// Installing changes the host, so a browser session confirms it with
-		// the password (requireStepUp, ADR-0013).
+		{
+			Path:    "/api/v1/update/changelog",
+			Handler: s.handleUpdateChangelog,
+			Methods: get,
+			Auth:    true,
+			Limiter: limitAPI,
+		},
+		// Installing and rolling back change the host, so a browser session
+		// confirms them with the password (requireStepUp, ADR-0013).
 		{
 			Path:    "/api/v1/update/install",
 			Handler: s.requireStepUp(s.handleUpdateInstall),
+			Methods: post,
+			Auth:    true,
+			CSRF:    true,
+			Limiter: limitAPI,
+		},
+		{
+			Path:    "/api/v1/update/rollback",
+			Handler: s.requireStepUp(s.handleUpdateRollback),
 			Methods: post,
 			Auth:    true,
 			CSRF:    true,

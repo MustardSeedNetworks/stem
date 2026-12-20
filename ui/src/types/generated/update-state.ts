@@ -12,12 +12,12 @@ export interface UpdateState {
   settings: UpdateSettings;
   availability: Availability | null;
   lastAttempt: Status | null;
-  requestPending: boolean;
+  rollback: RollbackPoint | null;
+  pendingAction: ('install' | 'rollback') | null;
   runActive: boolean;
 }
 export interface UpdateSettings {
-  check: boolean;
-  automatic: boolean;
+  mode: ('off' | 'check' | 'automatic') | null;
   source: string;
 }
 export interface Availability {
@@ -34,4 +34,9 @@ export interface Status {
   from: string;
   to?: string;
   error?: string;
+}
+export interface RollbackPoint {
+  version: string;
+  replacedBy: string;
+  at: string;
 }

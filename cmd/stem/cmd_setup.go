@@ -13,6 +13,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/credstore"
 	"github.com/MustardSeedNetworks/roots/pkg/instance"
 	"github.com/MustardSeedNetworks/roots/pkg/setupcode"
+	"github.com/MustardSeedNetworks/roots/pkg/update"
 
 	"github.com/MustardSeedNetworks/stem/internal/auth"
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
@@ -31,15 +32,21 @@ func setupCmd(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 	username := fs.String("username", setupcode.DefaultUsername, "Administrator username")
 	generate := fs.Bool("generate-password", false, "Generate a random password and print it once")
 	fromStdin := fs.Bool("password-stdin", false, "Read the password from the first line of standard input")
+	updates := fs.String("updates", string(setupcode.UpdatesOn),
+		`Check for updates: "on" (check and notify) or "off" (never call out, for an air-gapped install)`)
 	fs.Usage = func() {
-		_, _ = fmt.Fprintln(stderr, `Usage: stem setup [--username NAME] (--generate-password | --password-stdin)
+		_, _ = fmt.Fprintln(stderr, `Usage: stem setup [--username NAME] [--updates on|off]
+                  (--generate-password | --password-stdin)
        stem setup link [--open] [--wait DURATION] [--host HOST] [--port PORT]
        stem setup reset
 
 Create the administrator account without the browser, for a headless or
 scripted install. A generated password is printed once; reading from
-standard input takes its first line as the password. The data directory is
-STEM_DATA_DIR, else the packaged location.
+standard input takes its first line as the password. --updates is the choice
+the setup page asks for: on (the default) checks for newer releases and shows
+them in Settings > Updates, off never calls out. Settings > Updates and
+stem update --mode change it later. The data directory is STEM_DATA_DIR, else
+the packaged location.
 
 Stop the service first: the command takes the lock the daemon holds and refuses
 while it is held. Run as root or as the service account; root takes on the
@@ -69,7 +76,8 @@ Flags:`)
 	}
 
 	err := runSetup(context.Background(), setupOptions{
-		username: *username, generate: *generate, fromStdin: *fromStdin, extraArgs: fs.NArg(),
+		username: *username, updates: setupcode.Updates(*updates),
+		generate: *generate, fromStdin: *fromStdin, extraArgs: fs.NArg(),
 	}, daemonconn.ServiceDataDir(), stdin, stdout)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "stem setup: %v\n", err)
@@ -79,6 +87,7 @@ Flags:`)
 
 type setupOptions struct {
 	username            string
+	updates             setupcode.Updates
 	generate, fromStdin bool
 	extraArgs           int
 }
@@ -92,6 +101,9 @@ func runSetup(ctx context.Context, opts setupOptions, dataDir string, stdin io.R
 	case opts.generate == opts.fromStdin:
 		return errSetupFlags
 	}
+	if err := opts.updates.Validate(); err != nil {
+		return fmt.Errorf("--updates: %w", err)
+	}
 
 	var plaintext string
 	var err error
@@ -104,7 +116,7 @@ func runSetup(ctx context.Context, opts setupOptions, dataDir string, stdin io.R
 		return fmt.Errorf("read the password: %w", err)
 	}
 
-	if err = claimDataDir(ctx, dataDir, opts.username, plaintext); err != nil {
+	if err = claimDataDir(ctx, dataDir, opts.username, plaintext, opts.updates); err != nil {
 		return err
 	}
 	if opts.generate {
@@ -116,9 +128,12 @@ func runSetup(ctx context.Context, opts setupOptions, dataDir string, stdin io.R
 	return nil
 }
 
-// claimDataDir claims the credential store under dataDir, holding the instance
-// lock so it cannot race a running daemon claiming it through the setup page.
-func claimDataDir(ctx context.Context, dataDir, username, plaintext string) error {
+// claimDataDir claims the credential store under dataDir with the update
+// choice, holding the instance lock so it cannot race a running daemon
+// claiming it through the setup page. The choice is saved before the claim:
+// a missing choice reads as on, so saving after would leave a moment in which
+// an Off install could call out.
+func claimDataDir(ctx context.Context, dataDir, username, plaintext string, updates setupcode.Updates) error {
 	if err := actAsDataDirOwner(dataDir); err != nil {
 		return err
 	}
@@ -146,12 +161,30 @@ func claimDataDir(ctx context.Context, dataDir, username, plaintext string) erro
 	if err != nil {
 		return err
 	}
-	if err = auth.Claim(ctx, store, username, plaintext); err != nil {
+	// An install that is already set up keeps its update choice.
+	claimed, err := store.Claimed()
+	if err != nil {
+		return err
+	}
+	if claimed {
+		return alreadySetUp(credstore.ErrClaimed)
+	}
+	saveChoice := func() error {
+		if saveErr := update.SaveSetupChoice(dataDir, updates); saveErr != nil {
+			return fmt.Errorf("save the update choice: %w", saveErr)
+		}
+		return nil
+	}
+	if err = auth.Claim(ctx, store, username, plaintext, saveChoice); err != nil {
 		if errors.Is(err, credstore.ErrClaimed) {
-			return fmt.Errorf("the administrator account is already set up; "+
-				"reset a forgotten password with recovery from the sign-in page: %w", err)
+			return alreadySetUp(err)
 		}
 		return err
 	}
 	return nil
+}
+
+func alreadySetUp(err error) error {
+	return fmt.Errorf("the administrator account is already set up; "+
+		"reset a forgotten password with recovery from the sign-in page: %w", err)
 }

@@ -34,10 +34,12 @@
 //   - POST /api/v1/settings    - Update settings (validates interface exists)
 //
 // Automatic Updates (ADR-0012):
-//   - GET  /api/v1/update - Update opt-ins, newest release, last attempt
-//   - PUT  /api/v1/update/settings - Turn update checking and automatic installs on or off
+//   - GET  /api/v1/update - Update mode, newest release, last attempt, rollback point
+//   - PUT  /api/v1/update/settings - Set the update mode: off, check, or automatic
 //   - POST /api/v1/update/check - Look for a newer release now
+//   - GET  /api/v1/update/changelog - Release notes of the newer release found
 //   - POST /api/v1/update/install - Install the newest release (password step-up)
+//   - POST /api/v1/update/rollback - Restore the release and state from before the last update (password step-up)
 //
 // Reflector Mode:
 //   - GET  /api/v1/reflector/config - Get reflector configuration
@@ -186,6 +188,8 @@ type Server struct {
 	runHolds          int                          // Holds on runGuard taken by holdRunLock; 0 means no run is active
 	updateMu          sync.Mutex                   // Serializes writes of the update opt-in and install request, which share temp files
 	updates           *update.Checker              // Looks for a newer release while checking is on (ADR-0012)
+	changelogMu       sync.Mutex                   // Serializes changelog fetches, so one target is fetched once
+	changelog         UpdateChangelog              // The last fetched changelog, kept per target (handleUpdateChangelog)
 	publishedURL      atomic.Pointer[string]       // base URL this daemon published for the local CLI (#1166), nil when none
 	runInstanceID     string                       // per-daemon segment of every run ID (#1166)
 	tlsFingerprint    httpserver.FingerprintCache  // Cached SHA-256 fingerprint of the active TLS cert (exposed via /__version)

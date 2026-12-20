@@ -636,16 +636,22 @@ seconds.
 The install method follows how stem was installed (.deb, .rpm, the macOS
 package or the Windows zip). A binary run from a build tree is refused.
 
-Both opt-ins are off on a new install, and while both are off stem makes no
-update request at all. Settings > Updates in the web UI turns them on, and so
-do --check on (the service looks for a newer release every 6 hours and
-Settings shows it with an Install button) and --automatic on (the daily timer
-installs it unattended; it needs --check on).
+The update mode is check by default: once first-run setup is complete the
+service looks for a newer release every 6 hours, and Settings > Updates shows
+it with its release notes and an Install button. First-run setup records on
+(check) or off. --mode automatic also lets the daily timer install it
+unattended; --mode off, the air-gapped choice, makes no update request at all.
+Settings > Updates changes the mode too.
 
-An update never stops a test or reflector run: an Install request waits and
-runs as soon as the last run ends, and an automatic install waits for the
-next day.`,
-		Usage: "stem update [--source SOURCE] | --check on|off [--automatic on|off] [--source SOURCE] | --scheduled",
+After a successful update the previous release and the state from before it
+are kept, and Settings > Updates offers Roll back. A rollback restores both,
+so everything saved since the update is discarded, except the update mode.
+Windows keeps no rollback point yet.
+
+An update never stops a test or reflector run: an Install or Roll back
+request waits and runs as soon as the last run ends, and an automatic install
+waits for the next day.`,
+		Usage: "stem update [--source SOURCE] | --mode off|check|automatic [--source SOURCE] | --scheduled",
 		Flags: []FlagHelp{
 			{
 				Short:      "",
@@ -658,21 +664,12 @@ next day.`,
 			},
 			{
 				Short:      "",
-				Long:       "--check",
+				Long:       "--mode",
 				Type:       TypeString,
 				Default:    "",
 				Required:   false,
-				TechDesc:   `Save the update-check opt-in, "on" or "off", with --source as where releases come from; off also turns automatic installs off; nothing is installed now`,
-				LaymanDesc: "Let stem look for new releases and show them in Settings",
-			},
-			{
-				Short:      "",
-				Long:       "--automatic",
-				Type:       TypeString,
-				Default:    "",
-				Required:   false,
-				TechDesc:   `Save the automatic install opt-in, "on" or "off"; on needs --check on; nothing is installed now`,
-				LaymanDesc: "Turn daily automatic installs on or off",
+				TechDesc:   `Save the update mode, "off", "check" or "automatic", with --source as where releases come from; nothing is installed now`,
+				LaymanDesc: "Choose whether stem looks for new releases, and whether it installs them by itself",
 			},
 			{
 				Short:      "",
@@ -680,7 +677,7 @@ next day.`,
 				Type:       TypeBoolean,
 				Default:    ValueFalse,
 				Required:   false,
-				TechDesc:   "Run as the update triggers do: exit before any network call unless an install was requested or automatic installs are on, then update from the saved source; a held run lock keeps the request for later",
+				TechDesc:   "Run as the update triggers do: exit before any network call unless an install or rollback was requested or the mode is automatic, then act on it; a held run lock keeps the request for later",
 				LaymanDesc: "What the update timer and the Install button run; you do not need it by hand",
 			},
 		},
@@ -697,8 +694,8 @@ next day.`,
 			},
 			{
 				Desc:    "Look for new releases and install them daily (Settings > Updates does the same)",
-				Command: "sudo stem update --check on --automatic on",
-				Output:  "Update checking and automatic installs are on, from github.",
+				Command: "sudo stem update --mode automatic",
+				Output:  "Updates are installed automatically, from github.",
 			},
 		},
 	}

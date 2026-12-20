@@ -6,10 +6,10 @@
 #
 #   scripts/e2e-daemon.sh RUN_DIR PORT [unclaimed]
 #
-# The daemon is claimed first with `stem setup --password-stdin`, as a
-# headless install is, with a password generated for the run and written to
-# RUN_DIR/admin-password (owner-only); the suite reads it as
-# E2E_ADMIN_PASSWORD. With "unclaimed" it is left for
+# The daemon is claimed first with `stem setup --updates off --password-stdin`,
+# as a headless install is (off, so a run never asks GitHub for releases),
+# with a password generated for the run and written to RUN_DIR/admin-password
+# (owner-only); the suite reads it as E2E_ADMIN_PASSWORD. With "unclaimed" it is left for
 # e2e/first-run-setup.spec.ts to claim through the setup wizard.
 #
 # scripts/run-e2e.sh starts it on a free port and reaps it. The phone-width job
@@ -41,7 +41,7 @@ cd "$run_dir"
 export STEM_DATA_DIR="$PWD"
 if [ "$claim" = claimed ]; then
   (umask 077 && head -c 18 /dev/urandom | base64 >admin-password)
-  "$repo_dir/bin/stem" setup --password-stdin <admin-password
+  "$repo_dir/bin/stem" setup --updates off --password-stdin <admin-password
 fi
 "$repo_dir/scripts/e2e-approve-interfaces.sh" "$PWD"
 STEM_API_RATE_LIMIT=5000 \

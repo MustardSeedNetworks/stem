@@ -318,7 +318,7 @@ OPERATIONS OPTIONS:
     support-bundle  [-o FILE] [--log FILE] [--lines N]
     backup          [-o FILE]
     restore         <archive>
-    setup           [--username NAME] (--generate-password | --password-stdin) | link | reset
+    setup           [--username NAME] [--updates on|off] (--generate-password | --password-stdin) | link | reset
 
 EXIT STATUS:
     0  success (for status: the daemon is running and ready)

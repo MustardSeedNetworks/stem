@@ -287,7 +287,9 @@ func SetupCommand() CommandHelp {
 		Description: `The setup command creates the administrator account for a headless or
 scripted install. --generate-password prints a random password once;
 --password-stdin reads the first line of standard input. The password must pass
-the same policy as the setup page. The data directory is STEM_DATA_DIR, else the
+the same policy as the setup page. --updates is the choice the setup page asks
+for: on (the default) looks for newer releases and shows them in Settings >
+Updates, off never calls out. The data directory is STEM_DATA_DIR, else the
 packaged location.
 
 Stop the service first: the command refuses while the daemon holds the data
@@ -303,7 +305,7 @@ shows it in the browser of the user at the console instead. It exits 3 once the
 administrator account exists and 4 when the service has no current code.
 stem setup reset removes the setup-code directory so the service recreates it
 under its own account when it next starts.`,
-		Usage: "stem setup [--username NAME] (--generate-password | --password-stdin) | setup link [--open] [--wait DURATION] | setup reset",
+		Usage: "stem setup [--username NAME] [--updates on|off] (--generate-password | --password-stdin) | setup link [--open] [--wait DURATION] | setup reset",
 		Flags: []FlagHelp{
 			{
 				Short:      "",
@@ -322,6 +324,15 @@ under its own account when it next starts.`,
 				Required:   false,
 				TechDesc:   "Read the password from the first line of standard input",
 				LaymanDesc: "Use the password piped in, for scripts",
+			},
+			{
+				Short:      "",
+				Long:       "--updates",
+				Type:       TypeString,
+				Default:    "on",
+				Required:   false,
+				TechDesc:   `Check for updates, "on" or "off"; saved before the account is created, so an off install never calls out`,
+				LaymanDesc: "Choose off for a site with no internet access",
 			},
 			{
 				Short:      "",
@@ -345,8 +356,8 @@ under its own account when it next starts.`,
 				Output:  "https://localhost:8444/setup#code=...",
 			},
 			{
-				Desc:    "Set up from a password file a provisioning tool wrote",
-				Command: "sudo stem setup --password-stdin < /root/stem-admin-password",
+				Desc:    "Set up an air-gapped install from a password file a provisioning tool wrote",
+				Command: "sudo stem setup --updates off --password-stdin < /root/stem-admin-password",
 				Output:  "Administrator \"admin\" created.",
 			},
 		},

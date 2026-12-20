@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/MustardSeedNetworks/stem/main/docs/schemas/api/update-changelog.schema.json",
+  "$ref": "#/$defs/UpdateChangelog",
+  "$defs": {
+    "Notes": {
+      "properties": {
+        "tag": {
+          "type": "string"
+        },
+        "body": {
+          "type": "string"
+        },
+        "publishedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "truncated": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "tag",
+        "body"
+      ]
+    },
+    "UpdateChangelog": {
+      "properties": {
+        "target": {
+          "type": "string"
+        },
+        "notes": {
+          "items": {
+            "$ref": "#/$defs/Notes"
+          },
+          "type": "array"
+        },
+        "notesUrl": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "target",
+        "notes"
+      ]
+    }
+  },
+  "title": "UpdateChangelog",
+  "description": "UpdateChangelog — generated from the Go struct in internal/api; refresh with `make schema` after struct changes."
+}

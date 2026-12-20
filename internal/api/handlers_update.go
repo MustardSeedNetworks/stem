@@ -11,6 +11,7 @@ import (
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 	"github.com/MustardSeedNetworks/roots/pkg/apierr/classify"
+	"github.com/MustardSeedNetworks/roots/pkg/release"
 	"github.com/MustardSeedNetworks/roots/pkg/update"
 
 	"github.com/MustardSeedNetworks/stem/internal/logging"
@@ -19,9 +20,9 @@ import (
 )
 
 // The in-place update surface (ADR-0012). The daemon runs unprivileged and
-// never installs: it saves the operator's two opt-ins, looks for a newer
-// release while checking is on, and writes the install request a root-owned
-// trigger hands to `stem update --scheduled`.
+// never installs: it saves the operator's update mode, looks for a newer
+// release while updates are on, shows its changelog, and writes the install
+// or rollback request a root-owned trigger hands to `stem update --scheduled`.
 
 // newUpdateChecker is the daemon's look for a newer release, over the data
 // directory the update verb reads. It makes no request while checking is off
@@ -40,28 +41,23 @@ func (s *Server) handleUpdateState(w http.ResponseWriter, r *http.Request) {
 	s.writeUpdateState(w, r, http.StatusOK)
 }
 
-// handleUpdateSettings saves both opt-ins at once. Automatic needs Check.
+// handleUpdateSettings saves the update mode. A settings file the daemon
+// cannot read is replaced rather than refused: saving is how an operator
+// repairs it, and only its source is lost.
 func (s *Server) handleUpdateSettings(w http.ResponseWriter, r *http.Request) {
 	var req UpdateSettingsRequest
 	if !decodeJSONStrict(w, r, &req, maxRequestBodySize) || !validateStruct(w, r, &req) {
-		return
-	}
-	if *req.Automatic && !*req.Check {
-		writeError(w, r, apierr.New(apierr.InvalidInput,
-			"Installing updates automatically needs checking for updates on.",
-			"Turn on checking for updates as well, or leave automatic installs off.").WithField("automatic"))
 		return
 	}
 
 	s.updateMu.Lock()
 	settings, err := update.LoadSettings(s.dataDir)
 	if err != nil {
-		s.updateMu.Unlock()
-		writeError(w, r, updateFileUnreadable(err))
-		return
+		logging.Warn("the unreadable update settings are replaced", "event", "update.settings_replaced", "error", err)
+		settings = update.Settings{Mode: update.ModeOff, Source: ""}
 	}
-	previous := settings
-	settings.Check, settings.Automatic = *req.Check, *req.Automatic
+	previous := settings.Mode
+	settings.Mode = req.Mode
 	err = update.SaveSettings(s.dataDir, settings)
 	s.updateMu.Unlock()
 	if err != nil {
@@ -71,9 +67,7 @@ func (s *Server) handleUpdateSettings(w http.ResponseWriter, r *http.Request) {
 	claims, _ := s.extractClaims(r)
 	logging.Info("update settings changed",
 		"event", "update.settings_changed", "user", claims.Username,
-		"check", settings.Check, "automatic", settings.Automatic,
-		"previous_check", previous.Check, "previous_automatic", previous.Automatic,
-		"source", settings.SourceSpec())
+		"mode", settings.Mode, "previous_mode", previous, "source", settings.SourceSpec())
 	s.writeUpdateState(w, r, http.StatusOK)
 }
 
@@ -83,10 +77,10 @@ func (s *Server) handleUpdateSettings(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleUpdateCheck(w http.ResponseWriter, r *http.Request) {
 	settings, err := update.LoadSettings(s.dataDir)
 	if err != nil {
-		writeError(w, r, updateFileUnreadable(err))
+		writeError(w, r, updateSettingsUnreadable(err))
 		return
 	}
-	if !settings.Check {
+	if !settings.CallsOut() {
 		writeError(w, r, errUpdateCheckOff)
 		return
 	}
@@ -106,23 +100,24 @@ func (s *Server) handleUpdateInstall(w http.ResponseWriter, r *http.Request) {
 	settings, err := update.LoadSettings(s.dataDir)
 	if err != nil {
 		s.updateMu.Unlock()
-		writeError(w, r, updateFileUnreadable(err))
+		writeError(w, r, updateSettingsUnreadable(err))
 		return
 	}
 	avail, checked := s.updates.Last()
 	switch {
-	case !settings.Check:
+	case !settings.CallsOut():
 		s.updateMu.Unlock()
 		writeError(w, r, errUpdateCheckOff)
 		return
 	case !checked || !avail.Available:
 		s.updateMu.Unlock()
-		writeError(w, r, apierr.New(apierr.Conflict, "No newer release is available to install.",
-			"Check for updates first; Install appears once a newer release is found."))
+		writeError(w, r, errNoNewerRelease)
 		return
 	}
 	claims, _ := s.extractClaims(r)
-	err = update.SaveRequest(s.dataDir, update.Request{RequestedAt: time.Now().UTC(), By: claims.Username})
+	err = update.SaveRequest(s.dataDir, update.Request{
+		Action: update.ActionInstall, RequestedAt: time.Now().UTC(), By: claims.Username,
+	})
 	s.updateMu.Unlock()
 	if err != nil {
 		writeError(w, r, storageError(err, "The install request"))
@@ -132,6 +127,90 @@ func (s *Server) handleUpdateInstall(w http.ResponseWriter, r *http.Request) {
 		"event", "update.requested", "user", claims.Username,
 		"running", avail.Running, "latest", avail.Latest, "run_active", s.runActive())
 	s.writeUpdateState(w, r, http.StatusAccepted)
+}
+
+// handleUpdateRollback asks the root-owned update trigger to restore the
+// release, and the state, from before the last update. The verb restores
+// only the rollback point it kept itself; the request names nothing. It
+// calls out nowhere, so it does not need updates on.
+func (s *Server) handleUpdateRollback(w http.ResponseWriter, r *http.Request) {
+	s.updateMu.Lock()
+	point, found, err := update.LoadRollbackPoint(s.dataDir)
+	if err != nil {
+		s.updateMu.Unlock()
+		writeError(w, r, updateFileUnreadable(err))
+		return
+	}
+	if !found {
+		s.updateMu.Unlock()
+		writeError(w, r, errNoRollbackPoint)
+		return
+	}
+	claims, _ := s.extractClaims(r)
+	err = update.SaveRequest(s.dataDir, update.Request{
+		Action: update.ActionRollback, RequestedAt: time.Now().UTC(), By: claims.Username,
+	})
+	s.updateMu.Unlock()
+	if err != nil {
+		writeError(w, r, storageError(err, "The rollback request"))
+		return
+	}
+	logging.Info("update rollback requested",
+		"event", "update.rollback_requested", "user", claims.Username,
+		"running", point.ReplacedBy, "restores", point.Version, "since", point.At, "run_active", s.runActive())
+	s.writeUpdateState(w, r, http.StatusAccepted)
+}
+
+// handleUpdateChangelog answers the release notes of the newer release the
+// last check found. The target is always that release, never the caller's
+// choice, and a fetched changelog is kept per target: the unauthenticated
+// GitHub API allows 60 requests an hour per address.
+func (s *Server) handleUpdateChangelog(w http.ResponseWriter, r *http.Request) {
+	settings, err := update.LoadSettings(s.dataDir)
+	if err != nil {
+		writeError(w, r, updateSettingsUnreadable(err))
+		return
+	}
+	if !settings.CallsOut() {
+		writeError(w, r, errUpdateCheckOff)
+		return
+	}
+	avail, checked := s.updates.Last()
+	if !checked || !avail.Available || avail.Latest == "" {
+		writeError(w, r, errNoNewerRelease)
+		return
+	}
+
+	s.changelogMu.Lock()
+	defer s.changelogMu.Unlock()
+	if s.changelog.Target != avail.Latest {
+		fetched, fetchErr := s.fetchChangelog(r, avail)
+		if fetchErr != nil {
+			writeError(w, r, fetchErr)
+			return
+		}
+		s.changelog = fetched
+	}
+	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, s.changelog)
+}
+
+func (s *Server) fetchChangelog(r *http.Request, avail update.Availability) (UpdateChangelog, error) {
+	changelog := UpdateChangelog{Target: avail.Latest, Notes: []release.Notes{}, NotesURL: avail.NotesURL}
+	notes, err := s.updates.Changelog(r.Context(), avail.Latest)
+	switch {
+	case err == nil:
+		changelog.Notes = notes
+	case errors.Is(err, release.ErrNoNotes):
+	case errors.Is(err, update.ErrCheckOff):
+		return UpdateChangelog{}, errUpdateCheckOff
+	case errors.Is(err, update.ErrNotNewer):
+		return UpdateChangelog{}, errNoNewerRelease
+	default:
+		return UpdateChangelog{}, apierr.Wrap(fmt.Errorf("fetch the release notes: %w", err), apierr.Unreachable,
+			"The release notes could not be fetched.",
+			"Check that this host can reach the release source, then open Settings > Updates again.")
+	}
+	return changelog, nil
 }
 
 func (s *Server) writeUpdateState(w http.ResponseWriter, r *http.Request, status int) {
@@ -145,21 +224,38 @@ func (s *Server) writeUpdateState(w http.ResponseWriter, r *http.Request, status
 
 func (s *Server) updateState() (UpdateState, error) {
 	settings, err := update.LoadSettings(s.dataDir)
-	if err != nil {
+	var mode *update.Mode
+	switch {
+	case err == nil:
+		mode = &settings.Mode
+	case settingsRefused(err):
+		// The state still loads, with no mode: the notice asks for one, and
+		// choosing it replaces the file. Nothing calls out meanwhile.
+		logging.Warn("the update settings were refused; a mode must be chosen again",
+			"event", "update.settings_refused", "error", err)
+		settings = update.DefaultSettings()
+	default:
 		return UpdateState{}, updateFileUnreadable(err)
 	}
 	state := UpdateState{
-		Settings: UpdateSettings{
-			Check:     settings.Check,
-			Automatic: settings.Automatic,
-			Source:    settings.SourceSpec(),
-		},
-		RunActive: s.runActive(),
+		Settings:      UpdateSettings{Mode: mode, Source: settings.SourceSpec()},
+		Availability:  nil,
+		LastAttempt:   nil,
+		Rollback:      nil,
+		PendingAction: nil,
+		RunActive:     s.runActive(),
 	}
-	// The checker keeps its last answer until its next round; once checking
-	// is off that answer is no longer the operator's to see.
-	if avail, ok := s.updates.Last(); ok && settings.Check {
+	// The checker keeps its last answer until its next round; once updates
+	// are off that answer is no longer the operator's to see.
+	if avail, ok := s.updates.Last(); ok && mode != nil && settings.CallsOut() {
 		state.Availability = &avail
+	}
+	point, found, err := update.LoadRollbackPoint(s.dataDir)
+	if err != nil {
+		return UpdateState{}, updateFileUnreadable(err)
+	}
+	if found {
+		state.Rollback = &point
 	}
 	attempt, attempted, err := update.LoadStatus(s.dataDir)
 	if err != nil {
@@ -168,8 +264,12 @@ func (s *Server) updateState() (UpdateState, error) {
 	if attempted {
 		state.LastAttempt = &attempt
 	}
-	if _, state.RequestPending, err = update.PendingRequest(s.dataDir); err != nil {
+	pending, found, err := update.PendingRequest(s.dataDir)
+	if err != nil {
 		return UpdateState{}, updateFileUnreadable(err)
+	}
+	if found {
+		state.PendingAction = &pending.Action
 	}
 	return state, nil
 }
@@ -206,17 +306,17 @@ func (s *Server) runActive() bool {
 	return s.runHolds > 0
 }
 
-// reraisedBy names the daemon in an install request it raises again once the
-// run that held the update back has ended.
+// reraisedBy names the daemon in a request it raises again once the run that
+// held the update back has ended.
 const reraisedBy = "stem (after the run ended)"
 
-// reraiseUpdateRequest rewrites an install request that waited for the last
-// run to end, so the root-owned trigger that watches the file runs the update
-// now. The verb leaves a request in place while a run is active.
+// reraiseUpdateRequest rewrites an install or rollback request that waited
+// for the last run to end, so the root-owned trigger that watches the file
+// runs it now. The verb leaves a request in place while a run is active.
 func (s *Server) reraiseUpdateRequest() {
 	s.updateMu.Lock()
 	defer s.updateMu.Unlock()
-	_, pending, err := update.PendingRequest(s.dataDir)
+	waiting, pending, err := update.PendingRequest(s.dataDir)
 	if err != nil {
 		logging.Warn("read the waiting update request", "event", "update.reraise_failed", "error", err)
 		return
@@ -224,16 +324,44 @@ func (s *Server) reraiseUpdateRequest() {
 	if !pending {
 		return
 	}
-	req := update.Request{RequestedAt: time.Now().UTC(), By: reraisedBy}
+	req := update.Request{Action: waiting.Action, RequestedAt: time.Now().UTC(), By: reraisedBy}
 	if err = update.SaveRequest(s.dataDir, req); err != nil {
 		logging.Warn("raise the waiting update request again", "event", "update.reraise_failed", "error", err)
 		return
 	}
-	logging.Info("the run ended; the waiting update installs now", "event", "update.requested", "user", reraisedBy)
+	logging.Info("the run ended; the waiting update request runs now",
+		"event", "update.requested", "user", reraisedBy, "action", req.Action)
 }
 
-var errUpdateCheckOff = apierr.New(apierr.Conflict, "Checking for updates is off.",
-	"Turn on checking for updates in Settings > Updates.")
+var errUpdateCheckOff = apierr.New(apierr.Conflict, "Updates are off.",
+	"Choose Check and notify, or Install automatically, in Settings > Updates.")
+
+var errNoNewerRelease = apierr.New(apierr.Conflict, "No newer release is available.",
+	"Check for updates first; Install and the release notes appear once a newer release is found.")
+
+var errNoRollbackPoint = apierr.New(apierr.Conflict, "There is no update to roll back.",
+	"Roll back is offered after an update this host installed; Windows keeps no rollback point yet.")
+
+var errUpdateSettingsRefused = apierr.New(apierr.Precondition,
+	"The update settings need to be chosen again.",
+	"The saved settings were written by an earlier version or edited by hand, so nothing calls out. "+
+		"Choose a mode in Settings > Updates, or run `stem update --mode off|check|automatic`; either replaces the file.")
+
+// settingsRefused reports whether the settings file was read but refused for
+// its content (fields from before update modes, an empty or unknown mode),
+// rather than not read at all. roots types only the mode error, so anything
+// the OS did not cause counts as the content.
+func settingsRefused(err error) bool {
+	return errors.Is(err, update.ErrMode) || classify.Cause(err) == nil
+}
+
+// updateSettingsUnreadable is an update settings file the daemon could not use.
+func updateSettingsUnreadable(err error) error {
+	if settingsRefused(err) {
+		return apierr.Wrap(err, apierr.Precondition, errUpdateSettingsRefused.Message, errUpdateSettingsRefused.Hint)
+	}
+	return updateFileUnreadable(err)
+}
 
 // updateFileUnreadable is an update file the daemon could not read.
 func updateFileUnreadable(err error) error {
@@ -244,6 +372,7 @@ func updateFileUnreadable(err error) error {
 		fmt.Errorf("read the update files: %w", err),
 		apierr.Internal,
 		"The update settings or status could not be read.",
-		"The service log names the file; deleting a damaged update.json restores the default (both opt-ins off).",
+		"The service log names the file. Choose an update mode in Settings > Updates or run "+
+			"`stem update --mode check` (or off) to rewrite update.json; deleting it restores the default, check and notify.",
 	)
 }
