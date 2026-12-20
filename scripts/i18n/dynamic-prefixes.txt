@@ -194,8 +194,3 @@ common:reflector.packetPath.reason.
 # common.reflector.hostReadiness.item.* — HostReadinessCard looks up each
 # item's title by the id the daemon sends (internal/hostready ItemID).
 common:reflector.hostReadiness.item.
-
-# common:table.* — the DataTable's fixed strings are read by ui-shared's
-# useTableLabels (node_modules, which check-keys.py does not scan); stem's
-# HistoryPage reads only table.selectRow itself.
-common:table.
