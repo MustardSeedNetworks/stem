@@ -54,11 +54,12 @@ type TOTPEnrolment struct {
 	QRCodePNG []byte
 }
 
-// BeginTOTPEnrolment stages a new secret in memory. Nothing is stored until
-// [Manager.ConfirmTOTPEnrolment] sees a valid code from it, and an enabled
-// factor cannot be replaced this way (totp.ErrAlreadyEnrolled).
-func (m *Manager) BeginTOTPEnrolment() (TOTPEnrolment, error) {
-	enrolment, err := m.authenticator().BeginEnrolment()
+// BeginTOTPEnrolment stages a new secret in memory for session. Nothing is
+// stored until [Manager.ConfirmTOTPEnrolment] from the same session sees a
+// valid code from it, and an enabled factor cannot be replaced this way
+// (totp.ErrAlreadyEnrolled).
+func (m *Manager) BeginTOTPEnrolment(session string) (TOTPEnrolment, error) {
+	enrolment, err := m.authenticator().BeginEnrolment(session)
 	if err != nil {
 		return TOTPEnrolment{}, fmt.Errorf("begin TOTP enrolment: %w", err)
 	}
@@ -77,9 +78,10 @@ func (m *Manager) BeginTOTPEnrolment() (TOTPEnrolment, error) {
 	return TOTPEnrolment{Enrolment: enrolment, QRCodePNG: buf.Bytes()}, nil
 }
 
-// ConfirmTOTPEnrolment stores the staged secret if code is valid for it.
-func (m *Manager) ConfirmTOTPEnrolment(code string) error {
-	if err := m.authenticator().ConfirmEnrolment(code); err != nil {
+// ConfirmTOTPEnrolment stores the staged secret if session began it and code
+// is valid for it.
+func (m *Manager) ConfirmTOTPEnrolment(session, code string) error {
+	if err := m.authenticator().ConfirmEnrolment(session, code); err != nil {
 		return fmt.Errorf("confirm TOTP enrolment: %w", err)
 	}
 	return nil

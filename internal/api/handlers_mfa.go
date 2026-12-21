@@ -104,7 +104,8 @@ func (s *Server) handleTOTPSetup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	enrolment, err := s.authManager.BeginTOTPEnrolment()
+	claims, _ := s.extractClaims(r)
+	enrolment, err := s.authManager.BeginTOTPEnrolment(claims.SessionID)
 	if err != nil {
 		writeError(w, r, mapMFAError(err))
 		return
@@ -132,7 +133,8 @@ func (s *Server) handleTOTPVerify(w http.ResponseWriter, r *http.Request) {
 	}
 
 	username := s.authManager.GetUsername()
-	err := s.authManager.ConfirmTOTPEnrolment(req.Code)
+	claims, _ := s.extractClaims(r)
+	err := s.authManager.ConfirmTOTPEnrolment(claims.SessionID, req.Code)
 	if err != nil {
 		logging.AuditMFAAttempt(r.Context(), r, username, logging.MFAFactorTOTP,
 			logging.MFAResultFailure, err.Error())

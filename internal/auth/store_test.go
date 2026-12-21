@@ -74,7 +74,7 @@ func savePasskey(t *testing.T, mgr *auth.Manager, credential webauthn.Credential
 
 func enrolTOTP(t *testing.T, mgr *auth.Manager) string {
 	t.Helper()
-	enrolment, err := mgr.BeginTOTPEnrolment()
+	enrolment, err := mgr.BeginTOTPEnrolment(testSession)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,7 +82,7 @@ func enrolTOTP(t *testing.T, mgr *auth.Manager) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = mgr.ConfirmTOTPEnrolment(code); err != nil {
+	if err = mgr.ConfirmTOTPEnrolment(testSession, code); err != nil {
 		t.Fatalf("ConfirmTOTPEnrolment: %v", err)
 	}
 	return code
@@ -150,7 +150,7 @@ func TestStore_RecoveryClearsTheSecondFactors(t *testing.T) {
 	mgr := newStoreManager(t, dir, "admin", storeTestPassword)
 	enrolTOTP(t, mgr)
 	savePasskey(t, mgr, webauthn.Credential{ID: []byte{1}, PublicKey: []byte{9}})
-	if _, err := mgr.BeginTOTPEnrolment(); !errors.Is(err, fdntotp.ErrAlreadyEnrolled) {
+	if _, err := mgr.BeginTOTPEnrolment(testSession); !errors.Is(err, fdntotp.ErrAlreadyEnrolled) {
 		t.Fatalf("enrolling over an enabled factor = %v, want ErrAlreadyEnrolled", err)
 	}
 
@@ -205,7 +205,7 @@ func TestStore_AStagedSecretIsNotPersisted(t *testing.T) {
 	t.Parallel()
 	dir := filepath.Join(t.TempDir(), "auth")
 	mgr := newStoreManager(t, dir, "admin", storeTestPassword)
-	enrolment, err := mgr.BeginTOTPEnrolment()
+	enrolment, err := mgr.BeginTOTPEnrolment(testSession)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -222,7 +222,7 @@ func TestStore_AStagedSecretIsNotPersisted(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = mgr.ConfirmTOTPEnrolment(code); err != nil {
+	if err = mgr.ConfirmTOTPEnrolment(testSession, code); err != nil {
 		t.Errorf("the staged secret did not survive a passkey save: %v", err)
 	}
 }
@@ -267,7 +267,7 @@ func TestStore_SetupClaimsAnUnclaimedDaemonAcrossARestart(t *testing.T) {
 func TestStore_ManagerWithoutAStoreRefusesToChangeTheAccount(t *testing.T) {
 	t.Parallel()
 	mgr := mustNewMemoryManager(t)
-	if _, err := mgr.BeginTOTPEnrolment(); !errors.Is(err, auth.ErrNoCredentialStore) {
+	if _, err := mgr.BeginTOTPEnrolment(testSession); !errors.Is(err, auth.ErrNoCredentialStore) {
 		t.Fatalf("BeginTOTPEnrolment = %v, want ErrNoCredentialStore", err)
 	}
 	if mgr.TOTPEnabled() {
@@ -316,7 +316,7 @@ func TestStore_RecoveryEndsEverythingIssuedBefore(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	staged, err := mgr.BeginTOTPEnrolment()
+	staged, err := mgr.BeginTOTPEnrolment(testSession)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -345,7 +345,7 @@ func TestStore_RecoveryEndsEverythingIssuedBefore(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = mgr.ConfirmTOTPEnrolment(code); !errors.Is(err, fdntotp.ErrNoEnrolment) {
+	if err = mgr.ConfirmTOTPEnrolment(testSession, code); !errors.Is(err, fdntotp.ErrNoEnrolment) {
 		t.Errorf("enrolment staged before recovery confirmed after it: %v, want ErrNoEnrolment", err)
 	}
 

@@ -29,7 +29,7 @@ func TestManagerTOTP_Enrolment(t *testing.T) {
 		t.Fatal("expected MFA disabled on a fresh manager")
 	}
 
-	enrolment, err := mgr.BeginTOTPEnrolment()
+	enrolment, err := mgr.BeginTOTPEnrolment(testSession)
 	if err != nil {
 		t.Fatalf("BeginTOTPEnrolment: %v", err)
 	}
@@ -49,11 +49,39 @@ func TestManagerTOTP_Enrolment(t *testing.T) {
 	if err != nil {
 		t.Fatalf("derive code: %v", err)
 	}
-	if err = mgr.ConfirmTOTPEnrolment(code); err != nil {
+	if err = mgr.ConfirmTOTPEnrolment(testSession, code); err != nil {
 		t.Fatalf("ConfirmTOTPEnrolment: %v", err)
 	}
 	if !mgr.TOTPEnabled() {
 		t.Error("confirming enrolment must enable MFA")
+	}
+}
+
+// testSession is the browser session these tests enrol from.
+const testSession = "session-a"
+
+// TestManagerTOTP_EnrolmentBoundToSession: another session cannot confirm a
+// secret it did not begin, and the refusal leaves the enrolment usable.
+func TestManagerTOTP_EnrolmentBoundToSession(t *testing.T) {
+	t.Parallel()
+
+	mgr := mustNewManagerForTOTPTest(t)
+	enrolment, err := mgr.BeginTOTPEnrolment(testSession)
+	if err != nil {
+		t.Fatalf("BeginTOTPEnrolment: %v", err)
+	}
+	code, err := totp.GenerateCode(enrolment.Secret, time.Now().UTC())
+	if err != nil {
+		t.Fatalf("derive code: %v", err)
+	}
+	if err = mgr.ConfirmTOTPEnrolment("session-b", code); !errors.Is(err, fdntotp.ErrNoEnrolment) {
+		t.Fatalf("confirm from another session = %v, want ErrNoEnrolment", err)
+	}
+	if mgr.TOTPEnabled() {
+		t.Fatal("another session's confirmation enabled MFA")
+	}
+	if err = mgr.ConfirmTOTPEnrolment(testSession, code); err != nil {
+		t.Fatalf("confirm from the enrolling session: %v", err)
 	}
 }
 
@@ -82,7 +110,7 @@ func TestManagerTOTP_Verify(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			mgr := mustNewManagerForTOTPTest(t)
-			enrolment, err := mgr.BeginTOTPEnrolment()
+			enrolment, err := mgr.BeginTOTPEnrolment(testSession)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -92,7 +120,7 @@ func TestManagerTOTP_Verify(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err = mgr.ConfirmTOTPEnrolment(code); err != nil {
+			if err = mgr.ConfirmTOTPEnrolment(testSession, code); err != nil {
 				t.Fatal(err)
 			}
 			if err = mgr.VerifyTOTPCode(tt.code(enrolment.Secret)); !errors.Is(err, tt.wantErr) {

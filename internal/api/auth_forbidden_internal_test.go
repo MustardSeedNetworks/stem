@@ -175,7 +175,7 @@ func TestLoginLockoutCountsWrongTOTPCodes(t *testing.T) {
 	SeedAdminForTest(t, "admin", lockoutTestPassword)
 	s := newTestServer(t)
 
-	setup, err := s.authManager.BeginTOTPEnrolment()
+	setup, err := s.authManager.BeginTOTPEnrolment("test-session")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -183,7 +183,7 @@ func TestLoginLockoutCountsWrongTOTPCodes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = s.authManager.ConfirmTOTPEnrolment(code); err != nil {
+	if err = s.authManager.ConfirmTOTPEnrolment("test-session", code); err != nil {
 		t.Fatal(err)
 	}
 
