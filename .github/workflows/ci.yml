@@ -548,8 +548,12 @@ jobs:
   #   - a cppcheck warning-class issue in packet.c (scoped: tree-wide style
   #     findings stay advisory in c-lint),
   #   - any crash discovered by a bounded libFuzzer run of the parser.
+  #
+  # Four legs on four runners: the checks, then one per 2-minute fuzz run. Run
+  # in series they made this the longest job in the merge queue (8.6 min,
+  # G-70); each leg pays only the ~25 s install again.
   dataplane-safety:
-    name: Dataplane Safety (ASAN + fuzz)
+    name: Dataplane Safety (${{ matrix.part }})
     runs-on: ubuntu-latest
     # 50: the 31 minute install step, the 8 minute runtime step, and the ~10
     # minutes of ASAN and bounded fuzz runs (25 before the install was sized
@@ -560,6 +564,10 @@ jobs:
     if: >-
       needs.changes.outputs.c == 'true' || needs.changes.outputs.ci_infra == 'true'
       || github.event_name == 'schedule'
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [checks, fuzz-parser, fuzz-reflector, fuzz-xdp]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -604,9 +612,11 @@ jobs:
       # first — it was broken until 2026-08-29 and made every C assertion in
       # this job unable to fail the build.
       - name: C test harness contract (blocking)
+        if: matrix.part == 'checks'
         run: make c-test-harness-contract CC=clang
 
       - name: Packet-parser tests under ASAN/UBSan (blocking)
+        if: matrix.part == 'checks'
         run: make c-test-asan CC=clang
 
       # -D__linux__ pins a single configuration. Without it cppcheck also
@@ -615,6 +625,7 @@ jobs:
       # the non-Linux stubs, which makes several real conditions look constant.
       # The gate runs on Linux, so the Linux configuration is the one it judges.
       - name: cppcheck gate on the parser and the reflector (blocking, warning-class)
+        if: matrix.part == 'checks'
         run: |
           cppcheck \
             --std=c23 --language=c \
@@ -631,9 +642,11 @@ jobs:
             src/reflector/
 
       - name: Fuzz the packet parser (blocking on crash)
+        if: matrix.part == 'fuzz-parser'
         run: make c-fuzz FUZZ_CC=clang FUZZ_SECONDS=120
 
       - name: Fuzz the reflector frame path (blocking on crash)
+        if: matrix.part == 'fuzz-reflector'
         run: make c-fuzz-reflector FUZZ_CC=clang FUZZ_SECONDS=120
 
       # The in-kernel XDP_TX program (ADR-0014 §3), run through
@@ -642,6 +655,7 @@ jobs:
       # hide a load that needs more. STEM_REQUIRE_BPF turns the test's skip
       # into a failure, so a job that cannot load the program cannot pass.
       - name: In-kernel XDP reflection tests (blocking)
+        if: matrix.part == 'checks'
         run: |
           make c-test-xdp CC=clang STEM_REQUIRE_BPF=1 \
             XDP_RUN="sudo -E setpriv --reuid=$(id -u) --regid=$(id -g) --init-groups --inh-caps=-all,+bpf,+net_admin --ambient-caps=-all,+bpf,+net_admin"
@@ -649,6 +663,7 @@ jobs:
       # Differential: every frame goes through the program and the userspace
       # worker, and any difference in verdict, bytes or length aborts.
       - name: Fuzz the XDP program against the userspace reflector (blocking on mismatch)
+        if: matrix.part == 'fuzz-xdp'
         run: |
           make c-fuzz-xdp FUZZ_CC=clang FUZZ_SECONDS=120 \
             XDP_RUN="sudo -E setpriv --reuid=$(id -u) --regid=$(id -g) --init-groups --inh-caps=-all,+bpf,+net_admin --ambient-caps=-all,+bpf,+net_admin"
@@ -1559,25 +1574,22 @@ jobs:
   #
   # Drafts skip the caller, so the check is skipped rather than a green
   # workflow whose inner jobs were skipped. !cancelled() keeps a cancelled
-  # run from launching shards. A failed or skipped backend/frontend still
-  # reaches this if; build-ui has to have succeeded because the daemon embeds
-  # that artifact.
+  # run from launching shards. build-ui has to have succeeded because the
+  # daemon embeds that artifact. E2E does not wait for backend or frontend:
+  # waiting put the 5.7-minute backend job in front of every shard (G-70), and
+  # CI Complete fails the run on either anyway.
   e2e:
-    needs: [changes, build-ui, backend, frontend]
+    needs: [changes, build-ui]
     if: |
       !cancelled() &&
       (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-ci') || fromJSON(needs.changes.outputs.filters).full_ci == 'true') &&
       (github.event_name != 'pull_request' || github.event.pull_request.draft == false) &&
-      needs.build-ui.result == 'success' &&
-      (needs.frontend.result == 'success' || needs.frontend.result == 'skipped') &&
-      (needs.backend.result == 'success' || needs.backend.result == 'skipped')
+      needs.build-ui.result == 'success'
     permissions:
       contents: read
       actions: write
     uses: MustardSeedNetworks/.github/.github/workflows/ci-e2e.yml@2065bae10967839c456f58d2ff9d47dc84fbf885 # v1.23.2
     with:
-      backend-result: ${{ needs.backend.result }}
-      frontend-result: ${{ needs.frontend.result }}
       playwright-image: mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5
       ui-artifact: backend-ui-dist
       fetch-depth: 0

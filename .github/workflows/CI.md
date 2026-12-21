@@ -41,7 +41,7 @@ sooner and the full suite still runs once, on the exact commit that lands.
 | `frontend` | React/TS checks | Shared `ci-frontend.yml`: tsc, Biome, Vitest, coverage ratchet, token discipline |
 | `storybook` | Storybook | Shared `ci-storybook.yml`: interactions, accessibility, injected-defect contract |
 | `c-lint` | C dataplane lint (C23) | clang-format, clang-tidy |
-| `dataplane-safety` | C memory safety | ASAN + fuzz targets |
+| `dataplane-safety` | C memory safety | ASAN, cppcheck and XDP tests, plus three fuzz targets, one leg each |
 | `security` | Security scans | govulncheck (hard gate), gosec via golangci-lint (blocking gate; G103/G204/G304/G702 are SARIF-only via the standalone step), npm audit, gitleaks, Trivy |
 | `quality` | Code quality gates | banned vocabulary, file size ratchet, output escaping, sensitive files |
 | `workflow-lint` | Workflow static analysis | actionlint; zizmor (blocks on High) |
@@ -49,7 +49,7 @@ sooner and the full suite still runs once, on the exact commit that lands.
 | `docs` | Documentation | Markdown lint (blocking, scoped to changed files) |
 | `build` | Build verification | Multi-arch binaries with full ldflags |
 | `darwin-compile-check` | macOS cross-compile | arm64 compile only |
-| `e2e` | Browser tests | Shared `ci-e2e.yml`: sharded chromium and webkit, plus `@smoke`, in the Playwright image |
+| `e2e` | Browser tests | Shared `ci-e2e.yml`: sharded chromium and webkit, plus `@smoke`, in the Playwright image. Needs only `build-ui`, so it runs beside `backend` |
 | `ci-complete` | Aggregate gate | Local job named `CI Complete`. The required status check |
 
 `changes`, `backend`, `race`, `frontend`, `storybook`, and `e2e` call the
