@@ -19,6 +19,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/api"
 	"github.com/MustardSeedNetworks/stem/internal/daemonclient"
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
+	"github.com/MustardSeedNetworks/stem/internal/daemonconn/daemonconntest"
 )
 
 // fakeDaemon records the sequence of calls the CLI makes, which is the only
@@ -87,7 +88,7 @@ func newFakeDaemonClient(t *testing.T) (*daemonclient.Client, *fakeDaemon) {
 	t.Cleanup(srv.Close)
 
 	dir := t.TempDir()
-	if err := daemonconn.Publish(dir, daemonconn.Descriptor{
+	if err := daemonconntest.TryPublish(dir, daemonconn.Descriptor{
 		URL: srv.URL, Token: "fake-token", TLSFingerprint: httpserver.Fingerprint(srv.Certificate().Raw),
 	}); err != nil {
 		t.Fatalf("Publish: %v", err)

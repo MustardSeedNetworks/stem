@@ -17,6 +17,7 @@ package daemonclient
 import (
 	"bytes"
 	"context"
+	"crypto/subtle"
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/json"
@@ -204,7 +205,8 @@ func pinnedTLSConfig(want string) *tls.Config {
 			if len(cs.PeerCertificates) == 0 {
 				return errNoPeerCertificate
 			}
-			if got := httpserver.Fingerprint(cs.PeerCertificates[0].Raw); got != want {
+			got := httpserver.Fingerprint(cs.PeerCertificates[0].Raw)
+			if subtle.ConstantTimeCompare([]byte(got), []byte(want)) != 1 {
 				return fmt.Errorf("%w: it serves %s, the descriptor pins %s", ErrCertificateMismatch, got, want)
 			}
 			return nil

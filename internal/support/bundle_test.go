@@ -43,11 +43,7 @@ func bundleDataDir(t *testing.T) string {
 		"auth/credential.key":     `{"version":1,"current":{"key":"` + s["private key"] + `"}}`,
 		"reflector.json":          `{"interface":"eth0","profile":"netally"}`,
 		"update.json":             `{"automatic":true,"source":"https://deploy:` + s["update source"] + `@mirror.example/stem"}`,
-		".daemon.json": `{"url":"https://127.0.0.1:8444","token":"` + s["descriptor"] + `","caFile":"` + filepath.Join(
-			dir,
-			"certs",
-			"server.crt",
-		) + `"}`,
+		"cli/daemon.json":         `{"url":"https://127.0.0.1:8444","token":"` + s["descriptor"] + `","tlsFingerprint":"AB:CD"}`,
 		".config/stem/.license":   s["licence file"] + "\n",
 		"setup/setup-code":        s["first-run token"],
 		"recovery/recovery-token": s["recovery token"],
@@ -121,7 +117,7 @@ func TestBundleCarriesNoCredential(t *testing.T) {
 
 	for _, want := range []string{
 		"manifest.json", "environment.txt", "status.json", "logs/stem.log",
-		"state/reflector.json", "state/update.json", "state/daemon.json",
+		"state/reflector.json", "state/update.json", "state/cli/daemon.json",
 	} {
 		if _, ok := files[want]; !ok {
 			t.Errorf("the bundle lacks %s; has %v", want, keys(files))

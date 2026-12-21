@@ -8,8 +8,9 @@
 // prompt for a password — or to tell where the daemon ended up. Both facts
 // live in one file: the bearer token the daemon minted for its own identity,
 // and the URL it actually bound, which port fallback (#69) makes unguessable.
-// Filesystem permissions are the grant, so the file is owner-only on write
-// and refused on read if anything has loosened it.
+// Filesystem permissions are the grant: the daemon writes the file through
+// roots securedir into a private directory of its own, and a reader refuses
+// it if anything has loosened it.
 package daemonconn
 
 import (
@@ -22,15 +23,17 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/MustardSeedNetworks/roots/pkg/atomicfile"
+	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 )
 
 const (
-	// fileName is what the daemon publishes inside its data directory.
-	fileName = ".daemon.json"
+	// RelPath is the descriptor's place under the data directory: a file in
+	// a private directory of its own, which securedir can own outright
+	// without touching the rest of the data directory.
+	RelPath = dirName + "/" + fileName
 
-	// fileMode is the only mode the descriptor is written or read at.
-	fileMode os.FileMode = 0o600
+	dirName  = "cli"
+	fileName = "daemon.json"
 
 	// forbiddenMode is the group and world half of the mode: any bit set
 	// there means another account can reach the token.
@@ -99,13 +102,15 @@ func (d Descriptor) validate() error {
 
 // Path returns the descriptor file inside dataDir.
 func Path(dataDir string) string {
-	return filepath.Join(dataDir, fileName)
+	return filepath.Join(dataDir, dirName, fileName)
 }
 
-// Publish writes the descriptor, replacing any previous one. The
-// replacement is atomic, so a client reading concurrently sees the old
-// descriptor or the new one, never a half-written file.
-func Publish(dataDir string, d Descriptor) error {
+// Publish writes the descriptor, replacing any previous one. trust is the
+// securedir trust of the daemon's identity: the directory is made private to
+// it, and the file is written owner-only and replaced atomically, so a client
+// reading concurrently sees the old descriptor or the new one, never a
+// half-written file.
+func Publish(dataDir string, d Descriptor, trust securedir.Options) error {
 	if err := d.validate(); err != nil {
 		return err
 	}
@@ -113,8 +118,19 @@ func Publish(dataDir string, d Descriptor) error {
 	if err != nil {
 		return fmt.Errorf("encode daemon descriptor: %w", err)
 	}
-
-	if writeErr := atomicfile.WriteFile(Path(dataDir), encoded, fileMode); writeErr != nil {
+	abs, err := filepath.Abs(dataDir)
+	if err != nil {
+		return fmt.Errorf("resolve the data directory %q: %w", dataDir, err)
+	}
+	// securedir follows no link it is handed, and the data directory may sit
+	// under one (macOS /var); Canonical resolves only links root owns.
+	if abs, err = securedir.Canonical(abs, trust); err != nil {
+		return fmt.Errorf("resolve the data directory %q: %w", dataDir, err)
+	}
+	if ensureErr := securedir.Ensure(filepath.Join(abs, dirName), trust); ensureErr != nil {
+		return fmt.Errorf("prepare the daemon descriptor directory: %w", ensureErr)
+	}
+	if writeErr := securedir.WriteFile(Path(abs), encoded, trust); writeErr != nil {
 		return fmt.Errorf("publish daemon descriptor: %w", writeErr)
 	}
 	return nil
@@ -127,13 +143,17 @@ func Read(dataDir string) (Descriptor, error) {
 
 	info, statErr := os.Stat(path)
 	if statErr != nil {
-		if errors.Is(statErr, os.ErrNotExist) {
+		switch {
+		case errors.Is(statErr, os.ErrNotExist):
 			return Descriptor{}, ErrNotFound
+		case errors.Is(statErr, os.ErrPermission):
+			// The private directory hides the file from other accounts.
+			return Descriptor{}, fmt.Errorf("%w: %s", ErrUnreadable, path)
 		}
 		return Descriptor{}, fmt.Errorf("stat daemon descriptor: %w", statErr)
 	}
 	// Windows carries no POSIX mode bits, so the check there would reject
-	// every file; access control is the ACL on the data directory.
+	// every file; access control is the ACL securedir put on the directory.
 	if runtime.GOOS != "windows" && info.Mode().Perm()&forbiddenMode != 0 {
 		return Descriptor{}, fmt.Errorf("%w: mode %#o", ErrPermissions, info.Mode().Perm())
 	}

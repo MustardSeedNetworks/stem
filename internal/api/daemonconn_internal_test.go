@@ -13,6 +13,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
 
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
+	"github.com/MustardSeedNetworks/stem/internal/daemonconn/daemonconntest"
 )
 
 // The published token is only worth publishing if the daemon's own auth
@@ -73,7 +74,7 @@ func TestShutdownLeavesForeignConnection(t *testing.T) {
 	t.Setenv("STEM_DATA_DIR", dir)
 	SeedAdminForTest(t, "clitokentest", "clitokenpass123")
 	foreign := daemonconn.Descriptor{URL: testDaemonURL, Token: "another-daemons-token", TLSFingerprint: "AB:CD"}
-	if err := daemonconn.Publish(dir, foreign); err != nil {
+	if err := daemonconntest.TryPublish(dir, foreign); err != nil {
 		t.Fatalf("Publish: %v", err)
 	}
 

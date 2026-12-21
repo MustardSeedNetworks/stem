@@ -29,6 +29,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/api"
 	"github.com/MustardSeedNetworks/stem/internal/daemonclient"
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
+	"github.com/MustardSeedNetworks/stem/internal/daemonconn/daemonconntest"
 )
 
 const testToken = "published-token-value"
@@ -80,7 +81,7 @@ func newDaemon(t *testing.T, handler http.HandlerFunc) (string, *recorder) {
 
 	dir := t.TempDir()
 
-	if err := daemonconn.Publish(dir, daemonconn.Descriptor{
+	if err := daemonconntest.TryPublish(dir, daemonconn.Descriptor{
 		URL:            srv.URL,
 		Token:          testToken,
 		TLSFingerprint: httpserver.Fingerprint(srv.Certificate().Raw),
@@ -309,7 +310,7 @@ func TestClientRejectsAnUntrustedCertificate(t *testing.T) {
 		t.Fatalf("Read: %v", err)
 	}
 	d.TLSFingerprint = httpserver.Fingerprint(unrelatedCertDER(t))
-	if publishErr := daemonconn.Publish(dir, d); publishErr != nil {
+	if publishErr := daemonconntest.TryPublish(dir, d); publishErr != nil {
 		t.Fatalf("Publish: %v", publishErr)
 	}
 
@@ -525,7 +526,7 @@ func TestClientReloadsTheDescriptorAfterA401(t *testing.T) {
 	dir := t.TempDir()
 	publish := func(token string) {
 		t.Helper()
-		if err := daemonconn.Publish(dir, daemonconn.Descriptor{
+		if err := daemonconntest.TryPublish(dir, daemonconn.Descriptor{
 			URL: srv.URL, Token: token, TLSFingerprint: httpserver.Fingerprint(srv.Certificate().Raw),
 		}); err != nil {
 			t.Fatalf("Publish: %v", err)
@@ -573,7 +574,7 @@ func TestClientSurfacesA401TheReloadCannotFix(t *testing.T) {
 	t.Cleanup(srv.Close)
 
 	dir := t.TempDir()
-	if err := daemonconn.Publish(dir, daemonconn.Descriptor{
+	if err := daemonconntest.TryPublish(dir, daemonconn.Descriptor{
 		URL: srv.URL, Token: "stale-token", TLSFingerprint: httpserver.Fingerprint(srv.Certificate().Raw),
 	}); err != nil {
 		t.Fatalf("Publish: %v", err)
@@ -608,7 +609,7 @@ func TestClientRetriesOnceThenSurfacesTheRefusal(t *testing.T) {
 	t.Cleanup(srv.Close)
 
 	dir := t.TempDir()
-	if err := daemonconn.Publish(dir, daemonconn.Descriptor{
+	if err := daemonconntest.TryPublish(dir, daemonconn.Descriptor{
 		URL: srv.URL, Token: "first-token", TLSFingerprint: httpserver.Fingerprint(srv.Certificate().Raw),
 	}); err != nil {
 		t.Fatalf("Publish: %v", err)
@@ -621,7 +622,7 @@ func TestClientRetriesOnceThenSurfacesTheRefusal(t *testing.T) {
 
 	// The descriptor moves, so a retry is warranted — but the daemon still
 	// refuses, and that answer has to reach the caller.
-	if rotateErr := daemonconn.Publish(dir, daemonconn.Descriptor{
+	if rotateErr := daemonconntest.TryPublish(dir, daemonconn.Descriptor{
 		URL: srv.URL, Token: "rotated-token", TLSFingerprint: httpserver.Fingerprint(srv.Certificate().Raw),
 	}); rotateErr != nil {
 		t.Fatalf("Publish: %v", rotateErr)
@@ -716,7 +717,7 @@ func TestClientRefreshesCSRFAfterRotation(t *testing.T) {
 	dir := t.TempDir()
 	publish := func(token string) {
 		t.Helper()
-		if err := daemonconn.Publish(dir, daemonconn.Descriptor{
+		if err := daemonconntest.TryPublish(dir, daemonconn.Descriptor{
 			URL: srv.URL, Token: token, TLSFingerprint: httpserver.Fingerprint(srv.Certificate().Raw),
 		}); err != nil {
 			t.Fatalf("Publish: %v", err)
@@ -754,7 +755,7 @@ func TestBuildOnASetupPendingDaemon(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 	dir := t.TempDir()
-	if err := daemonconn.Publish(
+	if err := daemonconntest.TryPublish(
 		dir,
 		daemonconn.Descriptor{
 			URL:            srv.URL,
@@ -790,7 +791,7 @@ func TestBuildOnASetupPendingDaemon(t *testing.T) {
 func TestOpenOnASetupPendingDaemon(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
-	if err := daemonconn.Publish(
+	if err := daemonconntest.TryPublish(
 		dir,
 		daemonconn.Descriptor{URL: "https://127.0.0.1:1", SetupPending: true, TLSFingerprint: "AB:CD"},
 	); err != nil {

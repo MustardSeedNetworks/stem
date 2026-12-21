@@ -32,7 +32,7 @@ func managedFiles() map[string]string {
 		"auth/credential.key":     "KEY-FILE",
 		"reflector.json":          `{"interface":"eth0"}`,
 		"update.json":             `{"automatic":false}`,
-		".daemon.json":            `{"url":"https://127.0.0.1:8444","token":"t"}`,
+		"cli/daemon.json":         `{"url":"https://127.0.0.1:8444","token":"t"}`,
 		".config/stem/.license":   "MSN1.payload.signature",
 		"certs/server.crt":        "CERT",
 		"certs/server.key":        "KEY",
@@ -119,8 +119,8 @@ func TestBackupCarriesExactlyTheManagedState(t *testing.T) {
 
 	got := entryNames(t, backupOf(t, dir))
 	want := []string{
-		".config/stem/.license", ".daemon.json", "auth/credential.key", "auth/credentials.sealed",
-		"certs/server.crt", "certs/server.key", "reflector.json", "update.json",
+		".config/stem/.license", "auth/credential.key", "auth/credentials.sealed",
+		"certs/server.crt", "certs/server.key", "cli/daemon.json", "reflector.json", "update.json",
 	}
 	if !slices.Equal(got, want) {
 		t.Fatalf("archive entries = %v, want %v", got, want)

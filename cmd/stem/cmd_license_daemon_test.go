@@ -17,6 +17,7 @@ import (
 
 	"github.com/MustardSeedNetworks/stem/internal/api"
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
+	"github.com/MustardSeedNetworks/stem/internal/daemonconn/daemonconntest"
 	"github.com/MustardSeedNetworks/stem/internal/license"
 )
 
@@ -94,7 +95,7 @@ func publishFakeLicenseDaemon(t *testing.T) *fakeLicenseDaemon {
 	t.Cleanup(srv.Close)
 
 	dir := t.TempDir()
-	if err := daemonconn.Publish(dir, daemonconn.Descriptor{
+	if err := daemonconntest.TryPublish(dir, daemonconn.Descriptor{
 		URL: srv.URL, Token: "fake-token", TLSFingerprint: httpserver.Fingerprint(srv.Certificate().Raw),
 	}); err != nil {
 		t.Fatalf("Publish: %v", err)
@@ -245,7 +246,7 @@ func TestLicenseDescriptorNotFoundWritesOffline(t *testing.T) {
 func TestLicenseDescriptorFoundButDaemonDeadIsAnError(t *testing.T) {
 	licenseHome(t)
 	dir := t.TempDir()
-	if err := daemonconn.Publish(dir, daemonconn.Descriptor{
+	if err := daemonconntest.TryPublish(dir, daemonconn.Descriptor{
 		URL: "https://127.0.0.1:9", Token: "tok", TLSFingerprint: "AB:CD",
 	}); err != nil {
 		t.Fatalf("Publish: %v", err)
@@ -272,7 +273,7 @@ func TestLicenseDescriptorUnreadableIsAnError(t *testing.T) {
 	}
 	licenseHome(t)
 	dir := t.TempDir()
-	if err := daemonconn.Publish(dir, daemonconn.Descriptor{
+	if err := daemonconntest.TryPublish(dir, daemonconn.Descriptor{
 		URL: "https://127.0.0.1:9", Token: "tok", TLSFingerprint: "AB:CD",
 	}); err != nil {
 		t.Fatalf("Publish: %v", err)

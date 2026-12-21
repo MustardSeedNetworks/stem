@@ -20,6 +20,7 @@ import (
 
 	"github.com/MustardSeedNetworks/stem/internal/daemonclient"
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
+	"github.com/MustardSeedNetworks/stem/internal/daemonconn/daemonconntest"
 )
 
 // operatorCertificate is a leaf issued by a private CA for the host's public
@@ -129,7 +130,7 @@ func TestClientAdoptsARepublishedCertificate(t *testing.T) {
 	dir := t.TempDir()
 	publish := func(cert tls.Certificate) {
 		t.Helper()
-		if err := daemonconn.Publish(dir, daemonconn.Descriptor{
+		if err := daemonconntest.TryPublish(dir, daemonconn.Descriptor{
 			URL: srv.URL, Token: testToken, TLSFingerprint: httpserver.Fingerprint(cert.Certificate[0]),
 		}); err != nil {
 			t.Fatalf("Publish: %v", err)

@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
+	"github.com/MustardSeedNetworks/stem/internal/daemonconn/daemonconntest"
 )
 
 const (
@@ -61,7 +62,7 @@ func TestSupportBundleCmd(t *testing.T) {
 	}
 	// A stale descriptor: the daemon is "not running", which is a normal
 	// thing for a bundle to record, and nothing on this host is contacted.
-	if err := daemonconn.Publish(
+	if err := daemonconntest.TryPublish(
 		dir,
 		daemonconn.Descriptor{URL: closedURL(t), Token: sentinelToken, TLSFingerprint: "AB:CD"},
 	); err != nil {

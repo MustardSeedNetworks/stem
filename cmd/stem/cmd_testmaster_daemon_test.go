@@ -18,6 +18,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/api"
 	"github.com/MustardSeedNetworks/stem/internal/daemonclient"
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
+	"github.com/MustardSeedNetworks/stem/internal/daemonconn/daemonconntest"
 	"github.com/MustardSeedNetworks/stem/internal/ifapproval"
 	"github.com/MustardSeedNetworks/stem/internal/license"
 	"github.com/MustardSeedNetworks/stem/internal/netif"
@@ -91,7 +92,7 @@ func realDaemonClient(t *testing.T, exec api.TestExecutor) (*daemonclient.Client
 
 	srv := httptest.NewTLSServer(s)
 	t.Cleanup(srv.Close)
-	if publishErr := daemonconn.Publish(dir, daemonconn.Descriptor{
+	if publishErr := daemonconntest.TryPublish(dir, daemonconn.Descriptor{
 		URL: srv.URL, Token: session.Token, TLSFingerprint: httpserver.Fingerprint(srv.Certificate().Raw),
 	}); publishErr != nil {
 		t.Fatalf("Publish: %v", publishErr)

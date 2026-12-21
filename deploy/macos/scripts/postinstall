@@ -4,7 +4,7 @@
 #
 # Installs the launchd plists and starts The Stem. The payload carries only
 # the binary and the plists, so an upgrade leaves auth/, certs/, data/ and
-# .daemon.json (all under /usr/local/stem, the daemon's working directory)
+# cli/ (all under /usr/local/stem, the daemon's working directory)
 # alone.
 #
 

@@ -18,6 +18,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
 
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
+	"github.com/MustardSeedNetworks/stem/internal/daemonconn/daemonconntest"
 )
 
 // daemonStub is a TLS server standing in for the daemon, with the certificate
@@ -102,7 +103,7 @@ func closedURL(t *testing.T) string {
 func publishDescriptor(t *testing.T, dir string, descriptor daemonconn.Descriptor) {
 	t.Helper()
 
-	if err := daemonconn.Publish(dir, descriptor); err != nil {
+	if err := daemonconntest.TryPublish(dir, descriptor); err != nil {
 		t.Fatalf("Publish: %v", err)
 	}
 	t.Setenv("STEM_DATA_DIR", dir)

@@ -27,6 +27,8 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/instance"
 	"github.com/MustardSeedNetworks/roots/pkg/supportbundle"
 	"github.com/MustardSeedNetworks/roots/pkg/update"
+
+	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
 )
 
 var (
@@ -48,7 +50,7 @@ var (
 func stateFiles() []string {
 	return []string{
 		".config/stem/.license",
-		".daemon.json",
+		daemonconn.RelPath,
 		"auth/credentials.sealed",
 		"auth/credential.key",
 		"reflector.json",

@@ -119,9 +119,9 @@ func TestRedactJSON(t *testing.T) {
 		},
 		{
 			name:    "descriptor keeps the address, loses the token",
-			input:   `{"url":"https://127.0.0.1:8444","token":"bearer-value","caFile":"/var/lib/stem/certs/server.crt"}`,
+			input:   `{"url":"https://127.0.0.1:8444","token":"bearer-value","tlsFingerprint":"AB:CD"}`,
 			leaked:  []string{"bearer-value"},
-			kept:    []string{"https://127.0.0.1:8444", "/var/lib/stem/certs/server.crt"},
+			kept:    []string{"https://127.0.0.1:8444", "AB:CD"},
 			removed: []string{"bearer-value"},
 		},
 		{

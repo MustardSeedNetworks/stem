@@ -16,6 +16,7 @@ import (
 
 	"github.com/MustardSeedNetworks/roots/pkg/session"
 
+	"github.com/MustardSeedNetworks/stem/internal/auth"
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 )
@@ -46,7 +47,11 @@ func (s *Server) publishConnection(baseURL string) error {
 		}
 		descriptor.Token = local.Token
 	}
-	if publishErr := daemonconn.Publish(s.dataDir, descriptor); publishErr != nil {
+	trust, err := auth.Trust()
+	if err != nil {
+		return err
+	}
+	if publishErr := daemonconn.Publish(s.dataDir, descriptor, trust); publishErr != nil {
 		return fmt.Errorf("publish daemon descriptor: %w", publishErr)
 	}
 	s.publishedURL.Store(&baseURL)
