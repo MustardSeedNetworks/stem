@@ -10,13 +10,8 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"io"
-	"os"
-	"path/filepath"
 	"regexp"
 	"strings"
-
-	"gopkg.in/yaml.v3"
 )
 
 // Filter and mode constants.
@@ -78,69 +73,6 @@ type ReflectConfig struct {
 type StatsConfig struct {
 	Format   string `yaml:"format"`   // text, json, csv
 	Interval int    `yaml:"interval"` // seconds
-}
-
-// LoadFile loads configuration from a YAML file.
-func LoadFile(path string) (*Config, error) {
-	f, err := os.Open(filepath.Clean(path))
-	if err != nil {
-		return nil, fmt.Errorf("failed to open config file: %w", err)
-	}
-	defer func() { _ = f.Close() }()
-
-	data, err := io.ReadAll(f)
-	if err != nil {
-		return nil, fmt.Errorf("failed to read config file: %w", err)
-	}
-
-	cfg := &Config{
-		Interface:       "",
-		Verbose:         false,
-		SignatureFilter: "",
-		WebUI:           WebUIConfig{Enabled: false, Port: 0},
-		TUI:             TUIConfig{Enabled: false},
-		Filtering:       FilterConfig{Port: 0, FilterOUI: false, OUI: "", FilterMAC: false},
-		Reflection:      ReflectConfig{Mode: ""},
-		Stats:           StatsConfig{Format: "", Interval: 0},
-	}
-	unmarshalErr := yaml.Unmarshal(data, cfg)
-	if unmarshalErr != nil {
-		return nil, fmt.Errorf("failed to parse config file: %w", unmarshalErr)
-	}
-
-	// Apply defaults.
-	cfg.applyDefaults()
-
-	return cfg, nil
-}
-
-// applyDefaults sets default values for unspecified fields.
-func (c *Config) applyDefaults() {
-	if c.WebUI.Port == 0 {
-		c.WebUI.Port = 8444
-	}
-	if c.SignatureFilter == "" {
-		c.SignatureFilter = filterAll
-	}
-	if c.Filtering.Port == 0 {
-		c.Filtering.Port = 3842
-	}
-	if c.Filtering.OUI == "" {
-		c.Filtering.OUI = "00:c0:17"
-	}
-	if c.Reflection.Mode == "" {
-		c.Reflection.Mode = filterAll
-	}
-	if c.Stats.Format == "" {
-		c.Stats.Format = "text"
-	}
-	if c.Stats.Interval == 0 {
-		c.Stats.Interval = 10
-	}
-	// TUI enabled by default.
-	if !c.TUI.Enabled && c.Interface != "" {
-		c.TUI.Enabled = true
-	}
 }
 
 // Validate checks the configuration for errors.
