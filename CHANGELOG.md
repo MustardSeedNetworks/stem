@@ -5,6 +5,40 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.52.0](https://github.com/MustardSeedNetworks/stem/compare/v0.51.0...v0.52.0) (2026-12-21)
+
+
+### Features
+
+* real IMIX and EMIX across dataplane, API, CLI and UI (D-STEM-109) ([#2432](https://github.com/MustardSeedNetworks/stem/issues/2432)) ([5dd47d2](https://github.com/MustardSeedNetworks/stem/commit/5dd47d2c5ed970bcf48913d9b1bcefe3d5760e8f))
+* **reflector:** answer reflector frames in the kernel with XDP_TX ([#2419](https://github.com/MustardSeedNetworks/stem/issues/2419)) ([1239d60](https://github.com/MustardSeedNetworks/stem/commit/1239d60e0c5bd6e5bf28cd7ced842956c861081d))
+
+
+### Bug Fixes
+
+* **api:** write the /health/ready header once ([#2435](https://github.com/MustardSeedNetworks/stem/issues/2435)) ([ae32eed](https://github.com/MustardSeedNetworks/stem/commit/ae32eed4817536dc2c853a32939256e92e8fd6d3))
+* **cli:** keep RFC 2544 frame sizes out of Y.1564 (D-STEM-115) ([#2425](https://github.com/MustardSeedNetworks/stem/issues/2425)) ([f9dcb99](https://github.com/MustardSeedNetworks/stem/commit/f9dcb998dfe354316cfe53480bc23c06b590a557))
+* **dataplane:** jumbo frames on the test master's XDP path (D-STEM-108) ([#2428](https://github.com/MustardSeedNetworks/stem/issues/2428)) ([42cd944](https://github.com/MustardSeedNetworks/stem/commit/42cd9442074c0cd4314972fd801bea935693f810))
+* **dataplane:** real latency percentiles from the samples (D-STEM-113) ([#2430](https://github.com/MustardSeedNetworks/stem/issues/2430)) ([d0a5a3c](https://github.com/MustardSeedNetworks/stem/commit/d0a5a3ce304e9b32b3cae52389af5f39b12427d3))
+* **deps:** update frontend dependencies ([#2446](https://github.com/MustardSeedNetworks/stem/issues/2446)) ([84d0524](https://github.com/MustardSeedNetworks/stem/commit/84d05248eb2f5bd2dfe158cbb32694d62d51cbf2))
+
+
+### Continuous Integration
+
+* scan for secrets with the fleet's reusable gitleaks workflow ([#2439](https://github.com/MustardSeedNetworks/stem/issues/2439)) ([734b179](https://github.com/MustardSeedNetworks/stem/commit/734b179c34093aacbe42ba3e6783a9f94842b2ec))
+
+
+### Miscellaneous
+
+* **deps:** lock file maintenance ([#2454](https://github.com/MustardSeedNetworks/stem/issues/2454)) ([8bf1fd8](https://github.com/MustardSeedNetworks/stem/commit/8bf1fd8f0ea2c2b689fd25669ec4960e28f9781d))
+* **deps:** update dependency zizmor to v1.33.1 ([#2447](https://github.com/MustardSeedNetworks/stem/issues/2447)) ([f569cca](https://github.com/MustardSeedNetworks/stem/commit/f569ccaeb61db91e662c5ffd3f44139680647a25))
+* **deps:** update github actions ([#2445](https://github.com/MustardSeedNetworks/stem/issues/2445)) ([84f73c8](https://github.com/MustardSeedNetworks/stem/commit/84f73c8a76b0da5aae48e8bc2b81c4ed1371a427))
+* **deps:** update golangci-lint to v2.16.0 ([#2448](https://github.com/MustardSeedNetworks/stem/issues/2448)) ([224f786](https://github.com/MustardSeedNetworks/stem/commit/224f786b5c3a69bfa3377b4efd464041b84a5c06))
+* **deps:** update module github.com/golangci/golangci-lint/v2/cmd/golangci-lint to v2.16.0 ([#2449](https://github.com/MustardSeedNetworks/stem/issues/2449)) ([33450f1](https://github.com/MustardSeedNetworks/stem/commit/33450f15ff618f05f875c6564c13b6da5b24ff82))
+* **deps:** update mustardseednetworks/.github action to v1.21.0 ([#2433](https://github.com/MustardSeedNetworks/stem/issues/2433)) ([34e6b24](https://github.com/MustardSeedNetworks/stem/commit/34e6b249375b448435a812bcb85274188d4d0f96))
+* **deps:** update mustardseednetworks/.github action to v1.22.0 ([#2442](https://github.com/MustardSeedNetworks/stem/issues/2442)) ([cc5716f](https://github.com/MustardSeedNetworks/stem/commit/cc5716f4b8101629e027d92ddedfbe852e073517))
+* **deps:** update pre-commit hook zizmorcore/zizmor-pre-commit to v1.33.1 ([#2451](https://github.com/MustardSeedNetworks/stem/issues/2451)) ([ef7c9f8](https://github.com/MustardSeedNetworks/stem/commit/ef7c9f8de8097b8bd2eb43f13efe2725f6f90fcb))
+
 ## [0.51.0](https://github.com/MustardSeedNetworks/stem/compare/v0.50.1...v0.51.0) (2026-12-20)
 
 
