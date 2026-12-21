@@ -46,8 +46,8 @@ import { isValidAuthResponse } from '../types/api';
 import { deadlineExpired, requestDeadline } from '../utils/http';
 import { logWarn } from '../utils/logger';
 import {
+  fetchSetupStatus,
   parseRecoveryStatus,
-  parseSetupStatus,
   type RecoveryStatus,
   type SetupStatus,
 } from './auth-status';
@@ -472,24 +472,12 @@ export const useAuthStore = create<AuthStore>()(
 
       checkStatuses: async (): Promise<void> => {
         try {
-          const setupResponse = await fetch('/api/v1/setup/status', {
-            method: 'GET',
-            credentials: 'include',
-          });
-          if (setupResponse.ok) {
+          const setup = await fetchSetupStatus();
+          if (setup) {
             set(
-              { setupStatus: parseSetupStatus(await setupResponse.json()), setupError: null },
+              { setupStatus: setup.status, setupError: setup.error },
               false,
               'checkStatuses/setup',
-            );
-          } else if (setupResponse.status === 503) {
-            // Setup is pending but the daemon could not write the setup code.
-            // Its answer names the log and the headless claim; a sign-in form
-            // would ask for an account that does not exist yet.
-            set(
-              { setupError: await failureFromResponse(setupResponse) },
-              false,
-              'checkStatuses/setupUnavailable',
             );
           }
           const recoveryResponse = await fetch('/api/v1/recovery/status', {
