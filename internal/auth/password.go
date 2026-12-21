@@ -7,7 +7,10 @@ import (
 	"fmt"
 	"os"
 
+	"github.com/MustardSeedNetworks/roots/pkg/credstore"
+	"github.com/MustardSeedNetworks/roots/pkg/passwordchange"
 	"github.com/MustardSeedNetworks/roots/pkg/passwordpolicy"
+	"github.com/MustardSeedNetworks/roots/pkg/session"
 )
 
 const (
@@ -26,6 +29,10 @@ func HIBPEnabled() bool {
 	return os.Getenv(hibpEnableEnv) == "1"
 }
 
+// productWords are the words, besides the username, that a Stem password must
+// not be built from.
+func productWords() []string { return []string{"stem", "thestem"} }
+
 // CheckNewPassword applies the fleet password policy (roots'
 // passwordpolicy) to a password about to be stored for username. Stem's part
 // is the context: the words an attacker would try first, and the breach
@@ -37,7 +44,7 @@ func CheckNewPassword(
 	ctx context.Context, candidate, username string, setupComplete func() (bool, error),
 ) (passwordpolicy.Result, error) {
 	policy := passwordpolicy.Context{
-		UserInputs: []string{username, "stem", "thestem"},
+		UserInputs: append([]string{username}, productWords()...),
 		Breach:     nil,
 	}
 	if HIBPEnabled() {
@@ -67,3 +74,42 @@ func (m *Manager) GetUsername() string {
 	defer m.mu.RUnlock()
 	return m.username
 }
+
+// ChangePassword replaces the signed-in administrator's password (roots
+// passwordchange): the current password is checked through the sign-in guard,
+// the new one through the fleet policy, every session ends and c's browser
+// gets a new one, which the caller sets as its cookies. The breach lookup
+// joins the policy only when the operator opted in with STEM_ENABLE_HIBP=1.
+func (m *Manager) ChangePassword(
+	ctx context.Context, client string, sessions *session.Manager, c session.Claims, current, next string,
+) (session.Tokens, error) {
+	changer := &passwordchange.Changer{
+		Guard:      m.guard,
+		Store:      accountStore{m},
+		Sessions:   sessions,
+		UserInputs: productWords(),
+		Breach:     nil,
+	}
+	if HIBPEnabled() {
+		hibp, err := passwordpolicy.NewHIBP(hibpUserAgent, m.Claimed)
+		if err != nil {
+			return session.Tokens{}, fmt.Errorf("password policy: %w", err)
+		}
+		changer.Breach = hibp
+	}
+	return changer.Change(ctx, client, c, current, next)
+}
+
+// accountStore is the account as passwordchange sees it. Writes go through
+// commit, so the working copy (and the epoch sessions are checked against)
+// holds the new password before the caller's new session is opened.
+type accountStore struct{ m *Manager }
+
+func (a accountStore) Account() (credstore.Account, error) {
+	if a.m.store == nil {
+		return credstore.Account{}, ErrNoCredentialStore
+	}
+	return a.m.store.Account()
+}
+
+func (a accountStore) Update(fn func(*credstore.Account) error) error { return a.m.commit(fn) }

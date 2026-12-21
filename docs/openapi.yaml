@@ -302,6 +302,54 @@ paths:
             summary: Second-factor status
             tags:
                 - Authentication
+    /api/v1/auth/password:
+        post:
+            description: |
+                Replaces the signed-in administrator's password. The body is `currentPassword` and `newPassword`. A wrong current password is 403 on the `password` field and counts toward the sign-in lockout; a new password the policy refuses, or the current one again, is 400 on `newPassword`. Every other session ends and the caller's browser gets a new one in the response cookies (`signedIn: true`). `signedIn: false` means the password changed but no new session opened: the cookies are cleared and the operator signs in again.
+            operationId: postApiV1AuthPassword
+            responses:
+                "401":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Missing or invalid bearer token.
+                "403":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Missing or invalid CSRF token.
+                "405":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Method not allowed; the Allow header lists the accepted set.
+                "413":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Request body larger than 1048576 bytes.
+                "429":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Rate limit exceeded for this route class.
+                "500":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Internal error.
+            security:
+                - BearerAuth: []
+                  CsrfToken: []
+            summary: Change the password
+            tags:
+                - Authentication
     /api/v1/auth/refresh:
         post:
             operationId: postApiV1AuthRefresh

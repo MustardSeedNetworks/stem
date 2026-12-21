@@ -181,6 +181,16 @@ func (s *Server) authRoutes() []route.Route {
 			CSRF:    true,
 			Limiter: limitAuth,
 		},
+		// Password change: the current password is the proof, checked by the
+		// sign-in guard, so a wrong one counts toward the lock.
+		{
+			Path:    "/api/v1/auth/password",
+			Handler: s.handleChangePassword,
+			Methods: post,
+			Auth:    true,
+			CSRF:    true,
+			Limiter: limitAuth,
+		},
 		{Path: "/api/v1/auth/csrf-token", Handler: s.handleAuthCSRF, Methods: get, Auth: true, Limiter: limitAPI},
 		// MFA — TOTP management requires auth; the login finisher does not (it
 		// presents an mfa_token from the password stage as proof of intent, and
