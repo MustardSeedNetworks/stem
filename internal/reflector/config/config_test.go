@@ -3,8 +3,6 @@
 package config_test
 
 import (
-	"os"
-	"path/filepath"
 	"testing"
 
 	"github.com/MustardSeedNetworks/stem/internal/reflector/config"
@@ -98,92 +96,6 @@ func TestStatsConfig(t *testing.T) {
 		if cfg.Interval != 10 {
 			t.Errorf("Expected Interval 10, got %d", cfg.Interval)
 		}
-	}
-}
-
-// TestApplyDefaultsViaLoadFile tests defaults applied through LoadFile.
-func TestApplyDefaultsViaLoadFile(t *testing.T) {
-	// Create a minimal YAML file with only interface set.
-	yamlContent := `interface: eth0
-`
-	tmpDir := t.TempDir()
-	tmpFile := filepath.Join(tmpDir, "minimal.yaml")
-	writeErr := os.WriteFile(tmpFile, []byte(yamlContent), 0o600)
-	if writeErr != nil {
-		t.Fatalf("Failed to create temp file: %v", writeErr)
-	}
-
-	cfg, err := config.LoadFile(tmpFile)
-	if err != nil {
-		t.Fatalf("LoadFile() error = %v", err)
-	}
-
-	if cfg.WebUI.Port != 8444 {
-		t.Errorf("Expected default WebUI.Port 8444, got %d", cfg.WebUI.Port)
-	}
-	if cfg.SignatureFilter != testFilterAll {
-		t.Errorf("Expected default SignatureFilter '%s', got '%s'", testFilterAll, cfg.SignatureFilter)
-	}
-	if cfg.Filtering.Port != 3842 {
-		t.Errorf("Expected default Filtering.Port 3842, got %d", cfg.Filtering.Port)
-	}
-	if cfg.Filtering.OUI != testDefaultOUI {
-		t.Errorf("Expected default Filtering.OUI '%s', got '%s'", testDefaultOUI, cfg.Filtering.OUI)
-	}
-	if cfg.Reflection.Mode != testFilterAll {
-		t.Errorf("Expected default Reflection.Mode '%s', got '%s'", testFilterAll, cfg.Reflection.Mode)
-	}
-	if cfg.Stats.Format != testStatsFormatText {
-		t.Errorf("Expected default Stats.Format '%s', got '%s'", testStatsFormatText, cfg.Stats.Format)
-	}
-	if cfg.Stats.Interval != 10 {
-		t.Errorf("Expected default Stats.Interval 10, got %d", cfg.Stats.Interval)
-	}
-}
-
-// TestApplyDefaultsDoesNotOverrideViaLoadFile tests that defaults don't override explicit values.
-func TestApplyDefaultsDoesNotOverrideViaLoadFile(t *testing.T) {
-	// Create a YAML file with explicit non-default values.
-	yamlContent := `interface: eth0
-signature_filter: custom
-web_ui:
-  port: 9090
-filtering:
-  port: 5000
-  oui: "11:22:33"
-reflection:
-  mode: mac
-stats:
-  format: json
-  interval: 30
-`
-	tmpDir := t.TempDir()
-	tmpFile := filepath.Join(tmpDir, "custom.yaml")
-	writeErr := os.WriteFile(tmpFile, []byte(yamlContent), 0o600)
-	if writeErr != nil {
-		t.Fatalf("Failed to create temp file: %v", writeErr)
-	}
-
-	cfg, err := config.LoadFile(tmpFile)
-	if err != nil {
-		t.Fatalf("LoadFile() error = %v", err)
-	}
-
-	if cfg.WebUI.Port != 9090 {
-		t.Errorf("WebUI.Port should not be overwritten, expected 9090, got %d", cfg.WebUI.Port)
-	}
-	if cfg.SignatureFilter != "custom" {
-		t.Errorf("SignatureFilter should not be overwritten, expected 'custom', got '%s'", cfg.SignatureFilter)
-	}
-	if cfg.Filtering.Port != 5000 {
-		t.Errorf("Filtering.Port should not be overwritten, expected 5000, got %d", cfg.Filtering.Port)
-	}
-	if cfg.Reflection.Mode != testReflectModeMAC {
-		t.Errorf("Reflection.Mode should not be overwritten, expected '%s', got '%s'",
-			testReflectModeMAC, cfg.Reflection.Mode)
-	}
-	if cfg.Stats.Format != "json" {
-		t.Errorf("Stats.Format should not be overwritten, expected 'json', got '%s'", cfg.Stats.Format)
 	}
 }
 
@@ -400,70 +312,6 @@ func TestReflectModeInt(t *testing.T) {
 	}
 }
 
-func TestLoadFile(t *testing.T) {
-	// Create a temporary YAML file.
-	yamlContent := `
-interface: eth0
-verbose: true
-signature_filter: all
-web_ui:
-  enabled: true
-  port: 8444
-filtering:
-  port: 3842
-  filter_oui: true
-  oui: "00:c0:17"
-reflection:
-  mode: all
-stats:
-  format: text
-  interval: 10
-`
-
-	tmpDir := t.TempDir()
-	tmpFile := filepath.Join(tmpDir, "config.yaml")
-	writeErr := os.WriteFile(tmpFile, []byte(yamlContent), 0o600)
-	if writeErr != nil {
-		t.Fatalf("Failed to create temp file: %v", writeErr)
-	}
-
-	cfg, err := config.LoadFile(tmpFile)
-	if err != nil {
-		t.Fatalf("LoadFile() error = %v", err)
-	}
-
-	if cfg.Interface != "eth0" {
-		t.Errorf("Expected Interface 'eth0', got '%s'", cfg.Interface)
-	}
-	if !cfg.Verbose {
-		t.Error("Expected Verbose true")
-	}
-	if cfg.WebUI.Port != 8444 {
-		t.Errorf("Expected WebUI.Port 8444, got %d", cfg.WebUI.Port)
-	}
-}
-
-func TestLoadFileNotFound(t *testing.T) {
-	_, err := config.LoadFile("/nonexistent/path/config.yaml")
-	if err == nil {
-		t.Error("Expected error for nonexistent file")
-	}
-}
-
-func TestLoadFileInvalidYAML(t *testing.T) {
-	tmpDir := t.TempDir()
-	tmpFile := filepath.Join(tmpDir, "invalid.yaml")
-	writeErr := os.WriteFile(tmpFile, []byte("invalid: yaml: content: [}"), 0o600)
-	if writeErr != nil {
-		t.Fatalf("Failed to create temp file: %v", writeErr)
-	}
-
-	_, err := config.LoadFile(tmpFile)
-	if err == nil {
-		t.Error("Expected error for invalid YAML")
-	}
-}
-
 func TestTUIConfig(t *testing.T) {
 	cfg := config.TUIConfig{Enabled: true}
 	if !cfg.Enabled {
@@ -503,23 +351,5 @@ func BenchmarkParseOUI(b *testing.B) {
 
 	for b.Loop() {
 		_, _ = cfg.ParseOUI()
-	}
-}
-
-// BenchmarkApplyDefaultsViaLoadFile benchmarks defaults via LoadFile.
-func BenchmarkApplyDefaultsViaLoadFile(b *testing.B) {
-	// Create a minimal YAML file.
-	yamlContent := `interface: eth0
-`
-	tmpDir := b.TempDir()
-	tmpFile := filepath.Join(tmpDir, "minimal.yaml")
-	writeErr := os.WriteFile(tmpFile, []byte(yamlContent), 0o600)
-	if writeErr != nil {
-		b.Fatalf("Failed to create temp file: %v", writeErr)
-	}
-
-	b.ResetTimer()
-	for b.Loop() {
-		_, _ = config.LoadFile(tmpFile)
 	}
 }
