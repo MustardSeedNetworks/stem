@@ -11,10 +11,9 @@ package api
 import (
 	"crypto/rand"
 	"encoding/base64"
+	"fmt"
 	"net/http"
-	"net/url"
 	"os"
-	"strconv"
 	"strings"
 	"time"
 
@@ -25,32 +24,40 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 )
 
-// WebAuthnOriginEnv names the canonical HTTPS origin operators browse to,
-// such as https://stem.example.com:8444. Its host is the relying-party ID.
-// Unset, the origin is https://localhost on the port actually bound.
-const WebAuthnOriginEnv = "STEM_WEBAUTHN_ORIGIN"
+// PublicOriginEnv names the HTTPS origin operators browse to, such as
+// https://stem.example.com:8444: the host its certificate names. Passkeys
+// are bound to it. Unset, it is https://localhost on the port actually bound.
+const PublicOriginEnv = "STEM_PUBLIC_ORIGIN"
+
+// publicOriginFromEnv reads PublicOriginEnv and refuses one roots would not
+// accept as a relying party (not a canonical HTTPS origin, or an IP host), so
+// a bad value stops the daemon at start rather than disabling passkeys later.
+func publicOriginFromEnv() (string, error) {
+	origin := strings.TrimSpace(os.Getenv(PublicOriginEnv))
+	if origin == "" {
+		return "", nil
+	}
+	if _, err := passkey.New(passkey.ConfigFor(origin, 0, passkeyDisplayName)); err != nil {
+		return "", fmt.Errorf("%s %q: %w", PublicOriginEnv, origin, err)
+	}
+	return origin, nil
+}
+
+const passkeyDisplayName = "Stem"
 
 // passkeyCeremonyTTL matches roots' ceremony timeout: the cookie lives
 // no longer than the challenge it names.
 const passkeyCeremonyTTL = 5 * time.Minute
 
-// initPasskeys builds the relying party for the port the listener serves on,
-// with a fresh ceremony store: a session is valid only with the service that
-// issued it. A configured origin that roots refuses disables passkeys
-// rather than falling back to another origin.
+// initPasskeys builds the relying party for the public origin, or for
+// localhost on the port the listener serves on, with a fresh ceremony store:
+// a session is valid only with the service that issued it.
 func (s *Server) initPasskeys(port int) {
-	origin := os.Getenv(WebAuthnOriginEnv)
-	if origin == "" {
-		origin = "https://localhost:" + strconv.Itoa(port)
-	}
-	var rpID string
-	if parsed, err := url.Parse(origin); err == nil {
-		rpID = parsed.Hostname()
-	}
-	service, err := passkey.New(passkey.Config{RPID: rpID, Origin: origin, DisplayName: "Stem"})
+	cfg := passkey.ConfigFor(s.publicOrigin, port, passkeyDisplayName)
+	service, err := passkey.New(cfg)
 	if err != nil {
-		logging.Warn("Passkeys disabled: the WebAuthn origin is not a valid relying party",
-			"origin", origin, "error", err.Error())
+		logging.Warn("Passkeys disabled: the origin is not a valid relying party",
+			"origin", cfg.Origin, "error", err.Error())
 	}
 	s.passkeys = service
 	s.passkeyCeremonies = passkey.NewStore()
