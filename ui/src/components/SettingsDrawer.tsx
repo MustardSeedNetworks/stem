@@ -18,7 +18,7 @@ import { SettingsTabs } from '@mustardseednetworks/ui-shared/SettingsTabs';
 import { Cog, KeyRound, Server, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AccountSection } from './account/AccountSection';
+import { AccountTab } from './account/AccountTab';
 import { LicenseSection } from './LicenseSection';
 import { AppearanceSection, DaemonSection, LanguageSection, UpdateSection } from './settings';
 
@@ -73,7 +73,7 @@ export function SettingsDrawer({ isOpen, onClose }: SettingsDrawerProps): React.
             </>
           ) : null}
 
-          {tab === 'account' ? <AccountSection /> : null}
+          {tab === 'account' ? <AccountTab /> : null}
 
           {tab === 'daemon' ? <DaemonSection /> : null}
         </div>

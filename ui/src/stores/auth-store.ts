@@ -41,24 +41,11 @@ import {
 } from '../lib/apiError';
 import { fetchWithCsrf, getCsrfToken, invalidateCsrfToken } from '../lib/csrf';
 import { getQueryClient } from '../lib/queryClient';
-import { loginWithPasskey } from '../lib/webauthn';
 import { isValidAuthResponse } from '../types/api';
 import { deadlineExpired, requestDeadline } from '../utils/http';
 import { logWarn } from '../utils/logger';
-import {
-  fetchSetupStatus,
-  parseRecoveryStatus,
-  type RecoveryStatus,
-  type SetupStatus,
-} from './auth-status';
 
 const AUTH_FLAG_KEY = 'stem-authenticated';
-
-/** Outcome of a login / MFA-verify attempt. */
-export type LoginResult =
-  | { status: 'ok' }
-  | { status: 'mfa'; mfaToken: string; factor: string }
-  | { status: 'error'; error: ApiError };
 
 function readAuthFlag(): boolean {
   return typeof window !== 'undefined' && window.localStorage.getItem(AUTH_FLAG_KEY) === 'true';
@@ -186,36 +173,22 @@ async function purgeQueryCache(): Promise<void> {
 
 interface AuthState {
   isAuthenticated: boolean;
-  loginLoading: boolean;
-  /** Why the last sign-in attempt failed. */
-  loginError: ApiError | null;
   /** Information for the sign-in screen that is not a failure: session ended, password reset. */
   loginNotice: string | null;
   /** Set when sign-out could not be confirmed with the daemon. */
   logoutError: ApiError | null;
-  mfaPending: { mfaToken: string; factor: string } | null;
-  setupStatus: SetupStatus | null;
   /** Why pending setup cannot be offered: setup/status answered 503. */
   setupError: ApiError | null;
-  setupChecked: boolean;
-  recoveryStatus: RecoveryStatus | null;
-  showRecoveryForm: boolean;
   /** startedAt of the daemon an administrator asked to restart; null when none is under way. */
   restartingSince: string | null;
 }
 
 interface AuthActions {
-  /** Username/password login. Resolves to ok | mfa-required | error. */
-  login: (username: string, password: string) => Promise<LoginResult>;
-  /** Complete an MFA challenge with a TOTP code. */
-  verifyMfa: (code: string) => Promise<LoginResult>;
-  /** Sign in with an enrolled passkey. */
-  passkeyLogin: () => Promise<LoginResult>;
-  /** Abandon an in-progress MFA challenge ("Use different account"). */
-  cancelMfa: () => void;
+  /** The gate found a live session: the app may call authFetch. */
+  markSignedIn: () => void;
   /**
    * Silent login used by the setup wizard once it has provisioned an admin.
-   * Does not surface loginError/loginLoading; the caller shows the failure.
+   * The caller shows the failure.
    */
   performLogin: (username: string, password: string) => Promise<PerformLoginResult>;
   /**
@@ -229,13 +202,7 @@ interface AuthActions {
   /** Tear down the session locally (called by authFetch on a dead session). */
   expireSession: (message?: string) => void;
   setLoginNotice: (message: string | null) => void;
-  /** Drop the last sign-in failure once the operator edits what failed. */
-  clearLoginError: () => void;
-  setSetupStatus: (status: SetupStatus | null) => void;
-  setRecoveryStatus: (status: RecoveryStatus | null) => void;
-  setShowRecoveryForm: (show: boolean) => void;
-  /** One-shot check of setup + recovery status on app load. */
-  checkStatuses: () => Promise<void>;
+  setSetupError: (error: ApiError | null) => void;
   /** The daemon accepted a restart: show the restart screen until it is back. */
   beginRestart: (since: string) => void;
   /** The restarted daemon answers: every session ended with the old one, so sign in. */
@@ -267,144 +234,27 @@ function tearDownSession(set: (partial: Partial<AuthState>) => void, message: st
   // The daemon mints a fresh token per session; keeping the old one would send
   // a stale header on the next sign-in's first mutating request.
   invalidateCsrfToken();
-  set({ isAuthenticated: false, mfaPending: null, loginError: null, loginNotice: message });
+  set({ isAuthenticated: false, loginNotice: message });
   // Cancel-then-clear so a late in-flight request can't repopulate the cache.
   void purgeQueryCache();
 }
 
 export const useAuthStore = create<AuthStore>()(
   devtools(
-    (set, get) => ({
+    (set) => ({
       isAuthenticated: readAuthFlag(),
-      loginLoading: false,
-      loginError: null,
       loginNotice: null,
       logoutError: null,
-      mfaPending: null,
-      setupStatus: null,
       setupError: null,
-      setupChecked: false,
-      recoveryStatus: null,
-      showRecoveryForm: false,
       restartingSince: null,
 
-      login: async (username, password): Promise<LoginResult> => {
-        set({ loginLoading: true, loginError: null }, false, 'login/start');
-        // Declared outside the try so the catch can consult it.
-        const deadline = requestDeadline();
-        try {
-          const response = await fetch('/api/v1/auth/login', {
-            method: 'POST',
-            credentials: 'include',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ username, password }),
-            signal: deadline,
-          });
-          if (!response.ok) {
-            const error = await failureFromResponse(response);
-            set({ loginError: error }, false, 'login/error');
-            return { status: 'error', error };
-          }
-          const data = (await response.json()) as unknown;
-          if (
-            typeof data === 'object' &&
-            data !== null &&
-            (data as { mfaRequired?: unknown }).mfaRequired === true
-          ) {
-            const mfa = data as { mfaToken: string; factor: string };
-            set({ mfaPending: { mfaToken: mfa.mfaToken, factor: mfa.factor } }, false, 'login/mfa');
-            return { status: 'mfa', mfaToken: mfa.mfaToken, factor: mfa.factor };
-          }
-          if (!isValidAuthResponse(data)) {
-            const error = unreadableReply('Authentication failed');
-            set({ loginError: error }, false, 'login/invalid');
-            return { status: 'error', error };
-          }
-          writeAuthFlag(true);
-          set({ isAuthenticated: true, loginError: null }, false, 'login/ok');
-          return { status: 'ok' };
-        } catch (thrown) {
-          const error = deadlineExpired(deadline) ? deadlineFailure().error : toActionError(thrown);
-          set({ loginError: error }, false, 'login/network-error');
-          return { status: 'error', error };
-        } finally {
-          set({ loginLoading: false }, false, 'login/done');
-        }
-      },
-
-      verifyMfa: async (code): Promise<LoginResult> => {
-        const pending = get().mfaPending;
-        if (!pending) {
-          return {
-            status: 'error',
-            error: {
-              code: 'precondition',
-              message: i18n.t('security:login.noMfaChallenge'),
-              hint: i18n.t('security:login.noMfaChallengeHint'),
-            },
-          };
-        }
-        set({ loginLoading: true, loginError: null }, false, 'verifyMfa/start');
-        const deadline = requestDeadline();
-        try {
-          const response = await fetch('/api/v1/auth/login/totp', {
-            method: 'POST',
-            credentials: 'include',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ mfaToken: pending.mfaToken, code }),
-            signal: deadline,
-          });
-          if (!response.ok) {
-            const error = await failureFromResponse(response);
-            set({ loginError: error }, false, 'verifyMfa/error');
-            return { status: 'error', error };
-          }
-          const data = (await response.json()) as unknown;
-          if (!isValidAuthResponse(data)) {
-            const error = unreadableReply('Verification failed');
-            set({ loginError: error }, false, 'verifyMfa/invalid');
-            return { status: 'error', error };
-          }
-          writeAuthFlag(true);
-          set({ isAuthenticated: true, mfaPending: null, loginError: null }, false, 'verifyMfa/ok');
-          return { status: 'ok' };
-        } catch (thrown) {
-          const error = deadlineExpired(deadline) ? deadlineFailure().error : toActionError(thrown);
-          set({ loginError: error }, false, 'verifyMfa/network-error');
-          return { status: 'error', error };
-        } finally {
-          set({ loginLoading: false }, false, 'verifyMfa/done');
-        }
-      },
-
-      passkeyLogin: async (): Promise<LoginResult> => {
-        set({ loginLoading: true, loginError: null }, false, 'passkeyLogin/start');
-        try {
-          const data = await loginWithPasskey();
-          if (!isValidAuthResponse(data)) {
-            const error = unreadableReply('Passkey sign-in failed');
-            set({ loginError: error }, false, 'passkeyLogin/invalid');
-            return { status: 'error', error };
-          }
-          writeAuthFlag(true);
-          set({ isAuthenticated: true, loginError: null }, false, 'passkeyLogin/ok');
-          return { status: 'ok' };
-        } catch (thrown) {
-          const error = toActionError(thrown);
-          set({ loginError: error }, false, 'passkeyLogin/error');
-          return { status: 'error', error };
-        } finally {
-          set({ loginLoading: false }, false, 'passkeyLogin/done');
-        }
+      markSignedIn: (): void => {
+        writeAuthFlag(true);
+        set({ isAuthenticated: true, loginNotice: null }, false, 'markSignedIn');
       },
 
       performLogin: async (username, password): Promise<PerformLoginResult> => {
-        // The failure goes to the sign-in screen's error, which the setup wizard
-        // hands over to; the caller does not have to show it.
-        const fail = (error: ApiError): PerformLoginResult => {
-          set({ loginError: error }, false, 'performLogin/error');
-          return { ok: false, error };
-        };
+        const fail = (error: ApiError): PerformLoginResult => ({ ok: false, error });
         const deadline = requestDeadline();
         try {
           const response = await fetch('/api/v1/auth/login', {
@@ -422,7 +272,7 @@ export const useAuthStore = create<AuthStore>()(
             return fail(unreadableReply('Authentication failed'));
           }
           writeAuthFlag(true);
-          set({ isAuthenticated: true, loginError: null }, false, 'performLogin/ok');
+          set({ isAuthenticated: true }, false, 'performLogin/ok');
           return { ok: true };
         } catch (thrown) {
           return fail(deadlineExpired(deadline) ? deadlineFailure().error : toActionError(thrown));
@@ -456,49 +306,39 @@ export const useAuthStore = create<AuthStore>()(
         tearDownSession(set, message);
       },
 
-      cancelMfa: () => set({ mfaPending: null, loginError: null }, false, 'cancelMfa'),
-
-      clearLoginError: () => set({ loginError: null }, false, 'clearLoginError'),
       setLoginNotice: (message) => set({ loginNotice: message }, false, 'setLoginNotice'),
-      setSetupStatus: (status) => set({ setupStatus: status }, false, 'setSetupStatus'),
-      setRecoveryStatus: (status) => set({ recoveryStatus: status }, false, 'setRecoveryStatus'),
-      setShowRecoveryForm: (show) => set({ showRecoveryForm: show }, false, 'setShowRecoveryForm'),
+      setSetupError: (error) => set({ setupError: error }, false, 'setSetupError'),
 
       beginRestart: (since) => set({ restartingSince: since }, false, 'restart/begin'),
       finishRestart: (): void => {
         set({ restartingSince: null }, false, 'restart/finish');
         tearDownSession(set, i18n.t('security:login.restarted'));
       },
-
-      checkStatuses: async (): Promise<void> => {
-        try {
-          const setup = await fetchSetupStatus();
-          if (setup) {
-            set(
-              { setupStatus: setup.status, setupError: setup.error },
-              false,
-              'checkStatuses/setup',
-            );
-          }
-          const recoveryResponse = await fetch('/api/v1/recovery/status', {
-            method: 'GET',
-            credentials: 'include',
-          });
-          if (recoveryResponse.ok) {
-            set(
-              { recoveryStatus: parseRecoveryStatus(await recoveryResponse.json()) },
-              false,
-              'checkStatuses/recovery',
-            );
-          }
-        } finally {
-          set({ setupChecked: true }, false, 'checkStatuses/done');
-        }
-      },
     }),
     { name: 'auth-store' },
   ),
 );
+
+/**
+ * The auth gate's session probe: true when the cookies hold a live session.
+ * A lapsed access token is refreshed once first, so a reload after it expired
+ * keeps the operator signed in. Rejects only when the daemon cannot answer.
+ */
+export async function probeSession(signal: AbortSignal): Promise<boolean> {
+  const read = (): Promise<Response> =>
+    fetch('/api/v1/auth/mfa/status', { method: 'GET', credentials: 'include', signal });
+  let response = await read();
+  if (response.status === 401 && (await refreshAccessToken())) {
+    response = await read();
+  }
+  if (response.status === 401) {
+    return false;
+  }
+  if (!response.ok) {
+    throw await failureFromResponse(response);
+  }
+  return true;
+}
 
 /** The failure authFetch throws when there is no live session; the sign-in screen takes over. */
 function sessionFailure(message: string): ApiFailure {

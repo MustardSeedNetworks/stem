@@ -27,5 +27,53 @@
     "passwordMismatch": "Las contraseñas no coinciden",
     "recoveryFailed": "La recuperación falló",
     "networkError": "No se puede conectar al servidor. Por favor intente de nuevo."
+  },
+  "file": {
+    "title": "Restablecer su contraseña",
+    "intro": "Restablecerla requiere dos pasos en el equipo donde se ejecuta Stem. La recuperación cierra todas las sesiones y quita las apps de autenticación y las passkeys.",
+    "triggerStep": {
+      "posix": "Ejecute esto en una terminal del host de Stem para solicitar un token de recuperación.",
+      "powershellAdmin": "Ejecute esto en PowerShell como administrador en el host de Stem para solicitar un token de recuperación."
+    },
+    "tokenStep": {
+      "posix": "Luego ejecute esto en la misma terminal para mostrar el token de recuperación y péguelo abajo.",
+      "powershellAdmin": "Luego ejecute esto en la misma ventana de PowerShell para mostrar el token de recuperación y péguelo abajo."
+    },
+    "copy": "Copiar",
+    "copied": "Copiado",
+    "expires": "El token deja de servir a las {{time}}.",
+    "token": "Token de recuperación",
+    "password": "Contraseña nueva",
+    "passwordHint": "Al menos 12 caracteres. Un gestor de contraseñas puede generar una.",
+    "submit": "Restablecer contraseña",
+    "required": "Complete este campo para continuar.",
+    "tokenInvalid": "El token es incorrecto, ya se usó o venció. Solicite uno nuevo en el host.",
+    "done": "Contraseña guardada. Se cerraron todas las sesiones.",
+    "signIn": "Iniciar sesión",
+    "cancel": "Volver al inicio de sesión",
+    "usePasskey": "Usar una passkey",
+    "statusFailed": "Stem no pudo leer el estado de la recuperación. Se reintentará.",
+    "rateLimited_one": "Demasiados intentos. Inténtelo de nuevo en {{count}} segundo.",
+    "rateLimited_other": "Demasiados intentos. Inténtelo de nuevo en {{count}} segundos.",
+    "rateLimitedNoWait": "Demasiados intentos. Espere un momento y vuelva a intentarlo."
+  },
+  "passkey": {
+    "title": "Restablecer su contraseña con una passkey",
+    "intro": "Elija una passkey registrada en su cuenta y luego defina una contraseña nueva. Después se cierran todas las sesiones.",
+    "start": "Usar mi passkey",
+    "cancel": "Volver al inicio de sesión",
+    "password": "Contraseña nueva",
+    "passwordHint": "Al menos 12 caracteres. Un gestor de contraseñas puede generar una.",
+    "submit": "Restablecer contraseña",
+    "required": "Complete este campo para continuar.",
+    "done": "Contraseña guardada. Se cerraron todas las sesiones.",
+    "signIn": "Iniciar sesión",
+    "noPasskey": "Ninguna cuenta aquí tiene esa passkey. Pida ayuda a un administrador o use el archivo de recuperación en el host de Stem.",
+    "cancelled": "El aviso de la passkey se cerró antes de elegir una. Inténtelo de nuevo o use el archivo de recuperación en el host de Stem.",
+    "unsupported": "Este navegador no admite passkeys. Use el archivo de recuperación en el host de Stem.",
+    "grantExpired": "La comprobación de la passkey venció antes de guardar la contraseña. Use su passkey de nuevo.",
+    "rateLimited_one": "Demasiados intentos. Inténtelo de nuevo en {{count}} segundo.",
+    "rateLimited_other": "Demasiados intentos. Inténtelo de nuevo en {{count}} segundos.",
+    "rateLimitedNoWait": "Demasiados intentos. Espere un momento y vuelva a intentarlo."
   }
 }

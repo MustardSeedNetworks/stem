@@ -27,5 +27,53 @@
     "passwordMismatch": "Passwords do not match",
     "recoveryFailed": "Recovery failed",
     "networkError": "Unable to reach server. Please try again."
+  },
+  "file": {
+    "title": "Reset your password",
+    "intro": "Resetting needs two steps on the machine Stem runs on. Recovery signs out every session and removes authenticator apps and passkeys.",
+    "triggerStep": {
+      "posix": "Run this in a terminal on the Stem host to request a recovery token.",
+      "powershellAdmin": "Run this in PowerShell as administrator on the Stem host to request a recovery token."
+    },
+    "tokenStep": {
+      "posix": "Then run this in the same terminal to print the recovery token, and paste it below.",
+      "powershellAdmin": "Then run this in the same PowerShell window to print the recovery token, and paste it below."
+    },
+    "copy": "Copy",
+    "copied": "Copied",
+    "expires": "The token stops working at {{time}}.",
+    "token": "Recovery token",
+    "password": "New password",
+    "passwordHint": "At least 12 characters. A password manager can generate one.",
+    "submit": "Reset password",
+    "required": "Fill this in to continue.",
+    "tokenInvalid": "That token is wrong, already used or expired. Request a new one on the host.",
+    "done": "Password saved. Every session was signed out.",
+    "signIn": "Sign in",
+    "cancel": "Back to sign in",
+    "usePasskey": "Use a passkey instead",
+    "statusFailed": "Stem could not read the recovery status. Trying again.",
+    "rateLimited_one": "Too many attempts. Try again in {{count}} second.",
+    "rateLimited_other": "Too many attempts. Try again in {{count}} seconds.",
+    "rateLimitedNoWait": "Too many attempts. Wait a moment and try again."
+  },
+  "passkey": {
+    "title": "Reset your password with a passkey",
+    "intro": "Choose a passkey registered on your account, then set a new password. Every session is signed out afterwards.",
+    "start": "Use my passkey",
+    "cancel": "Back to sign in",
+    "password": "New password",
+    "passwordHint": "At least 12 characters. A password manager can generate one.",
+    "submit": "Reset password",
+    "required": "Fill this in to continue.",
+    "done": "Password saved. Every session was signed out.",
+    "signIn": "Sign in",
+    "noPasskey": "No account here has that passkey. Ask an administrator, or use the recovery file on the Stem host.",
+    "cancelled": "The passkey prompt closed before a passkey was chosen. Try again, or use the recovery file on the Stem host.",
+    "unsupported": "This browser cannot use passkeys. Use the recovery file on the Stem host instead.",
+    "grantExpired": "The passkey check expired before the password was saved. Use your passkey again.",
+    "rateLimited_one": "Too many attempts. Try again in {{count}} second.",
+    "rateLimited_other": "Too many attempts. Try again in {{count}} seconds.",
+    "rateLimitedNoWait": "Too many attempts. Wait a moment and try again."
   }
 }

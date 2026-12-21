@@ -26,7 +26,9 @@
     "username": "Administrator username",
     "password": "Password",
     "passwordHint": "At least 12 characters. A password manager can generate one.",
-    "required": "Fill this in to continue."
+    "required": "Fill this in to continue.",
+    "copy": "Copy",
+    "copied": "Copied"
   },
   "updates": {
     "title": "Updates",
@@ -49,7 +51,8 @@
     "totpDone": "Your authenticator app is set up.",
     "passkeyDone": "Your passkey is added.",
     "passkeyUnsupported": "This browser cannot create a passkey. Use a current browser over https, or add one later.",
-    "passkeyCancelled": "The passkey prompt was dismissed or timed out. Start again and approve it on your device."
+    "passkeyCancelled": "The passkey prompt was dismissed or timed out. Start again and approve it on your device.",
+    "passkeyRecovers": "This passkey can also reset your password if you forget it."
   },
   "readiness": {
     "title": "Host readiness",

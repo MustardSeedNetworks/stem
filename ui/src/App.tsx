@@ -3,8 +3,8 @@
  * @description Composition root: wires the providers (Role, License,
  *              Router, AppContext), assembles the AppContext surface the routed
  *              pages read, and switches between the authenticated AppShell and
- *              the unauthenticated AuthGate overlays. The orchestration logic
- *              lives in useTestExecution; the UI lives in AppShell / AuthGate.
+ *              the signed-out screens (SignInGate). The orchestration logic
+ *              lives in useTestExecution; the UI lives in AppShell / SignInGate.
  * @copyright 2025 Mustard Seed Networks. All rights reserved.
  * @license Proprietary
  */
@@ -16,7 +16,7 @@ import { useTranslation } from 'react-i18next';
 import { BrowserRouter } from 'react-router';
 import { AppShell } from './AppShell';
 import { ActionErrorNotice } from './components/ActionErrorNotice';
-import { AuthGate } from './components/auth/AuthGate';
+import { SignInGate } from './components/auth/SignInGate';
 import { ToastProvider } from './components/ui/Toast';
 import { AppContext, type AppContextValue } from './contexts/AppContext';
 import { LicenseProvider } from './contexts/LicenseContext';
@@ -209,9 +209,6 @@ function AppContent(): ReactElement {
           </div>
         ) : null}
 
-        {/* Setup / recovery / login overlays — self-contained on the auth-store. */}
-        <AuthGate />
-
         {/* Command palette (⌘K / Ctrl+K) — authenticated feature only. Mounted
             only while open: the shortcut above closes it by flipping the store,
             not through the palette, so unmounting is what clears the query. */}
@@ -239,7 +236,9 @@ function App(): ReactElement {
     <RoleProvider>
       <LicenseProvider>
         <ToastProvider>
-          <AppContent />
+          <SignInGate>
+            <AppContent />
+          </SignInGate>
         </ToastProvider>
       </LicenseProvider>
     </RoleProvider>
