@@ -1,6 +1,6 @@
-import { expect, type Locator, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { test } from './fixtures';
-import { loginViaUI } from './helpers/auth';
+import { loginViaUI, TEST_CREDENTIALS } from './helpers/auth';
 import { rail } from './helpers/rail';
 import { openSettingsTab } from './helpers/settings';
 
@@ -21,11 +21,6 @@ async function addVirtualAuthenticator(page: Page): Promise<void> {
   });
 }
 
-async function readPasskeyCount(count: Locator): Promise<number> {
-  await expect(count).toHaveText(/Registered passkeys: \d+/);
-  return Number((await count.textContent())?.match(/\d+/)?.[0]);
-}
-
 test.describe('Passkeys', () => {
   test('enrolls and signs in with a virtual authenticator', async ({ browserName, page }) => {
     test.skip(browserName !== 'chromium', 'CDP virtual authenticators are Chromium-only');
@@ -35,11 +30,16 @@ test.describe('Passkeys', () => {
     // Two-factor and passkeys live on the Settings drawer's Account tab.
     await rail(page, 'rail-settings').click();
     await openSettingsTab(page, 'Account');
-    const count = page.getByTestId('passkey-count');
-    const initialCount = await readPasskeyCount(count);
-    await page.getByRole('button', { name: 'Add a passkey' }).click();
-    await expect(page.getByText('Passkey registered.')).toBeVisible();
-    await expect(count).toHaveText(`Registered passkeys: ${initialCount + 1}`);
+    const rows = page.getByTestId('passkey-list').locator('li[data-testid^="passkey-row-"]');
+    const initialCount = await rows.count();
+    // Adding a factor asks the password again (step-up).
+    await page.getByTestId('passkey-add').click();
+    await page.getByTestId('passkey-name').fill('E2E key');
+    await page.getByTestId('account-current-password').fill(TEST_CREDENTIALS.password);
+    await page.getByTestId('account-confirm').click();
+    await expect(page.getByTestId('account-success')).toHaveText('Passkey added.');
+    await expect(rows).toHaveCount(initialCount + 1);
+    await expect(page.getByTestId('passkey-list')).toContainText('E2E key');
 
     await page.getByTestId('settings-drawer-close').click();
     await rail(page, 'rail-sign-out').click();

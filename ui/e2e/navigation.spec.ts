@@ -87,7 +87,8 @@ test.describe('Settings tabs', () => {
   test('hold two-factor and passkeys under Account', async ({ page }) => {
     await openSettingsTab(page, 'Account');
     await expect(page.getByTestId('account-section')).toBeVisible({ timeout: 10000 });
-    await expect(page.getByTestId('passkey-count')).toBeVisible();
+    await expect(page.getByTestId('passkey-list')).toBeVisible();
+    await expect(page.getByTestId('totp-status')).toBeVisible();
   });
 
   test('name the daemon build under Daemon', async ({ page }) => {

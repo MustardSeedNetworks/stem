@@ -57,18 +57,33 @@ test.describe('Authentication', () => {
     await page.goto('/');
     await page.getByTestId('login-username').fill('invalid');
     await page.getByTestId('login-password').fill('wrongpassword');
+    // SignIn shows one sentence for every refusal; the request ID of the log
+    // line travels in the response body, where support reads it.
+    const refusal = page.waitForResponse(
+      (r) => r.url().endsWith('/api/v1/auth/login') && r.request().method() === 'POST',
+    );
     await page.getByTestId('login-submit').click();
-    // The daemon's own refusal, rendered by ActionError: what happened, the
-    // next step (which names the lockout rule without saying whether this
-    // account is locked) and the request ID of the log line.
-    const error = page.getByTestId('login-error');
-    await expect(error.getByTestId('action-error')).toContainText(
-      'The username or password was not accepted.',
+    const response = await refusal;
+    expect(response.status()).toBe(401);
+    const body = (await response.json()) as { code?: string; requestId?: string };
+    expect(body.code).toBe('unauthenticated');
+    expect(body.requestId).toMatch(/\S/);
+    await expect(page.getByTestId('login-error')).toHaveText(
+      'The username or password is wrong. Repeated failures lock sign-in for a while.',
     );
-    await expect(error.getByTestId('action-error-hint')).toContainText(
-      'sign-in pauses for 15 minutes',
-    );
-    await expect(error.getByTestId('action-error-request-id')).not.toBeEmpty();
+  });
+
+  test('carries the request ID on a refused second-factor step', async () => {
+    // A daemon refusal outside the password check: an mfa token the daemon
+    // never issued. Its body names the log line's request ID, as every
+    // apierr refusal does.
+    const response = await page.request.post('/api/v1/auth/login/totp', {
+      data: { mfaToken: 'not-issued', code: '000000' },
+    });
+    expect(response.status()).toBe(401);
+    const body = (await response.json()) as { code?: string; requestId?: string };
+    expect(body.code).toBe('unauthenticated');
+    expect(body.requestId).toMatch(/\S/);
   });
 
   test('should login with valid credentials', async () => {

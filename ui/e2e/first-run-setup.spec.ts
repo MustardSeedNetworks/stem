@@ -104,20 +104,21 @@ test.describe('First-run setup', () => {
   test('shows the host command for the setup code or the recovery trigger', async ({ page }) => {
     // The daemon reports the command for its own platform and account; the
     // browser's platform plays no part. Unclaimed, the wizard shows how to
-    // read the setup code; claimed, the sign-in page shows how to ask for a
-    // recovery token. The other test may claim the daemon at any moment, so
-    // branch on what the page renders, not on an earlier status read.
+    // read the setup code; claimed, "Forgot password?" leads to the recovery
+    // page, which shows how to ask for a recovery token. The other test may
+    // claim the daemon at any moment, so branch on what the page renders, not
+    // on an earlier status read.
     await page.goto('/');
     const setupCommand = page.getByTestId('setup-code-step');
-    const recoveryHowTo = page.getByTestId('recovery-how-to');
-    await expect(setupCommand.or(recoveryHowTo)).toBeVisible();
+    const forgot = page.getByTestId('login-forgot-password');
+    await expect(setupCommand.or(forgot)).toBeVisible();
 
     if (await setupCommand.isVisible()) {
       await expect(setupCommand).toContainText('cat ');
       await expect(setupCommand).toContainText('setup/setup-code');
     } else {
-      await recoveryHowTo.locator('summary').click();
-      const command = page.getByTestId('recovery-trigger-step-command');
+      await forgot.click();
+      const command = page.getByTestId('recovery-trigger-step');
       await expect(command).toContainText('touch ');
       await expect(command).toContainText('recovery/recover');
     }
