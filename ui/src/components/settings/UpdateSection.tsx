@@ -1,48 +1,56 @@
 /**
  * UpdateSection Component
  *
- * Settings > Updates (ADR-0012): two opt-ins, both off until an operator
- * turns them on. With checking on, the daemon looks for a newer release and
- * this card shows it with an Install button; Install asks for the password
- * (ADR-0013) and hands the install to the root-owned update trigger. The
- * daemon itself never installs.
+ * Settings > Updates (ADR-0012): the update mode, Off, Check and notify (the
+ * default) or Install automatically. While updates are on, the daemon looks
+ * for a newer release and this card shows it with its release notes and an
+ * Install button. After an update, Roll back restores the previous release
+ * and its data. Both ask for the password (ADR-0013) and hand the work to the
+ * root-owned update trigger. The daemon itself never installs.
  */
 
+import { Alert } from '@mustardseednetworks/ui-shared/Alert';
 import { Button } from '@mustardseednetworks/ui-shared/Button';
 import { Card } from '@mustardseednetworks/ui-shared/Card';
-import { FormField } from '@mustardseednetworks/ui-shared/FormField';
-import { Input } from '@mustardseednetworks/ui-shared/Input';
-import { Modal } from '@mustardseednetworks/ui-shared/Modal';
-import { Toggle } from '@mustardseednetworks/ui-shared/Toggle';
+import { RadioGroup } from '@mustardseednetworks/ui-shared/RadioGroup';
 import { useActionError } from '@mustardseednetworks/ui-shared/useActionError';
 import type { ReactElement } from 'react';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type ApiError, failureFromResponse, toActionError } from '../../lib/apiError';
-import { stepUpHeaders } from '../../lib/stepUp';
 import { authFetch } from '../../stores/auth-store';
-import type { Status, UpdateState } from '../../types/generated/update-state';
+import type { Status, UpdateSettings, UpdateState } from '../../types/generated/update-state';
 import { ActionErrorNotice } from '../ActionErrorNotice';
+import { UpdateChangelog } from './UpdateChangelog';
+import { UpdateStepUpDialog } from './UpdateStepUpDialog';
 
 export const UPDATE_ENDPOINT = '/api/v1/update';
 export const UPDATE_SETTINGS_ENDPOINT = '/api/v1/update/settings';
 export const UPDATE_CHECK_ENDPOINT = '/api/v1/update/check';
 export const UPDATE_INSTALL_ENDPOINT = '/api/v1/update/install';
+export const UPDATE_ROLLBACK_ENDPOINT = '/api/v1/update/rollback';
 
-type Opt = { check: boolean; automatic: boolean };
+type Mode = NonNullable<UpdateSettings['mode']>;
+type Dialog = 'install' | 'rollback' | null;
+
+const modes: readonly Mode[] = ['off', 'check', 'automatic'];
+
+function isMode(value: string): value is Mode {
+  return (modes as readonly string[]).includes(value);
+}
 
 export function UpdateSection(): ReactElement {
   const { t } = useTranslation(['common', 'settings', 'errors']);
   const [state, setState] = useState<UpdateState | null>(null);
   const [busy, setBusy] = useState(false);
   const [loadError, setLoadError] = useState<ApiError | null>(null);
-  const [installOpen, setInstallOpen] = useState(false);
-  // A failed action stays beside the card until the opt-ins change again.
+  const [dialog, setDialog] = useState<Dialog>(null);
+  // A failed action stays beside the card until the mode changes again.
   const {
     error: actionError,
     setError: setActionError,
     clear: clearActionError,
-  } = useActionError([state?.settings.check, state?.settings.automatic]);
+  } = useActionError([state?.settings.mode]);
 
   const load = useCallback(async (): Promise<void> => {
     try {
@@ -63,27 +71,21 @@ export function UpdateSection(): ReactElement {
   }, [load]);
 
   // send runs one update action and shows the state the daemon answers with.
-  const send = async (url: string, init: RequestInit): Promise<boolean> => {
+  const send = async (url: string, init: RequestInit): Promise<void> => {
     setBusy(true);
     clearActionError();
     try {
       const response = await authFetch(url, init);
       if (!response.ok) {
         setActionError(await failureFromResponse(response));
-        return false;
+        return;
       }
       setState((await response.json()) as UpdateState);
-      return true;
     } catch (thrown) {
       setActionError(toActionError(thrown));
-      return false;
     } finally {
       setBusy(false);
     }
-  };
-
-  const save = (opt: Opt): void => {
-    void send(UPDATE_SETTINGS_ENDPOINT, { method: 'PUT', body: JSON.stringify(opt) });
   };
 
   // outcomeText says how the last update attempt ended. The verb writes an
@@ -105,35 +107,83 @@ export function UpdateSection(): ReactElement {
         return t('settings:update.outcome.failed', vars);
       case 'run_active':
         return t('settings:update.outcome.run_active', vars);
+      case 'reverted':
+        return t('settings:update.outcome.reverted', vars);
+      case 'held':
+        return t('settings:update.outcome.held', vars);
       default:
         return attempt.outcome;
     }
   };
 
+  const pendingText = (current: UpdateState): string => {
+    if (current.pendingAction === 'rollback') {
+      return current.runActive
+        ? t('settings:update.rollbackWaitingForRun')
+        : t('settings:update.rollingBack');
+    }
+    return current.runActive ? t('settings:update.waitingForRun') : t('settings:update.installing');
+  };
+
+  const modeOptions = [
+    {
+      value: 'off',
+      label: t('settings:update.mode.off'),
+      description: t('settings:update.mode.offDesc'),
+      'data-testid': 'settings-update-mode-off',
+    },
+    {
+      value: 'check',
+      label: t('settings:update.mode.check'),
+      description: t('settings:update.mode.checkDesc'),
+      'data-testid': 'settings-update-mode-check',
+    },
+    {
+      value: 'automatic',
+      label: t('settings:update.mode.automatic'),
+      description: t('settings:update.mode.automaticDesc'),
+      'data-testid': 'settings-update-mode-automatic',
+    },
+  ];
+
   const settings = state?.settings;
   const availability = state?.availability ?? null;
   const attempt = state?.lastAttempt ?? null;
+  const rollback = state?.rollback ?? null;
+  const pending = state?.pendingAction ?? null;
+  const done = (next: UpdateState): void => {
+    setState(next);
+    setDialog(null);
+  };
 
   return (
     <Card title={t('settings:update.sectionTitle')}>
       <div className="stack" data-testid="settings-update-section">
         {state && settings ? (
           <>
-            <Toggle
-              label={t('settings:update.check')}
-              description={t('settings:update.checkDesc')}
-              checked={settings.check}
+            {settings.mode === null && (
+              <Alert
+                tone="warning"
+                title={t('settings:update.chooseAgain')}
+                data-testid="settings-update-choose-again"
+              >
+                <p>{t('settings:update.chooseAgainDesc')}</p>
+              </Alert>
+            )}
+            <RadioGroup
+              label={t('settings:update.mode.label')}
+              name="updateMode"
+              value={settings.mode ?? ''}
               disabled={busy}
-              onChange={(check): void => save({ check, automatic: check && settings.automatic })}
-              data-testid="settings-update-check"
-            />
-            <Toggle
-              label={t('settings:update.automatic')}
-              description={t('settings:update.automaticDesc')}
-              checked={settings.automatic}
-              disabled={busy || !settings.check}
-              onChange={(automatic): void => save({ check: settings.check, automatic })}
-              data-testid="settings-update-automatic"
+              onValueChange={(value) => {
+                if (isMode(value) && value !== settings.mode) {
+                  void send(UPDATE_SETTINGS_ENDPOINT, {
+                    method: 'PUT',
+                    body: JSON.stringify({ mode: value }),
+                  });
+                }
+              }}
+              options={modeOptions}
             />
             <div className="flex justify-between text-sm">
               <span className="text-text-muted">{t('settings:update.source')}</span>
@@ -141,7 +191,7 @@ export function UpdateSection(): ReactElement {
                 {settings.source}
               </span>
             </div>
-            {settings.check && (
+            {settings.mode !== null && settings.mode !== 'off' && (
               <div className="stack-sm" data-testid="settings-update-availability">
                 <p className="text-sm">
                   {availability === null
@@ -152,6 +202,9 @@ export function UpdateSection(): ReactElement {
                         ? t('settings:update.available', { version: availability.latest })
                         : t('settings:update.upToDate', { version: availability.running })}
                 </p>
+                {availability?.available && availability.latest ? (
+                  <UpdateChangelog target={availability.latest} />
+                ) : null}
                 {availability?.available && availability.notesUrl && (
                   <a
                     href={availability.notesUrl}
@@ -163,13 +216,6 @@ export function UpdateSection(): ReactElement {
                     {t('settings:update.notes')}
                   </a>
                 )}
-                {state.requestPending && (
-                  <p className="text-sm text-text-muted" data-testid="settings-update-pending">
-                    {state.runActive
-                      ? t('settings:update.waitingForRun')
-                      : t('settings:update.installing')}
-                  </p>
-                )}
                 <div className="flex gap-2">
                   <Button
                     variant="secondary"
@@ -180,17 +226,35 @@ export function UpdateSection(): ReactElement {
                   >
                     {t('settings:update.checkNow')}
                   </Button>
-                  {availability?.available && !state.requestPending && (
+                  {availability?.available && pending === null && (
                     <Button
                       size="sm"
                       disabled={busy}
-                      onClick={() => setInstallOpen(true)}
+                      onClick={() => setDialog('install')}
                       data-testid="settings-update-install"
                     >
                       {t('settings:update.install', { version: availability.latest })}
                     </Button>
                   )}
                 </div>
+              </div>
+            )}
+            {pending !== null && (
+              <p className="text-sm text-text-muted" data-testid="settings-update-pending">
+                {pendingText(state)}
+              </p>
+            )}
+            {rollback && pending === null && (
+              <div>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => setDialog('rollback')}
+                  data-testid="settings-update-rollback"
+                >
+                  {t('settings:update.rollback', { version: rollback.version })}
+                </Button>
               </div>
             )}
             {attempt && (
@@ -208,117 +272,32 @@ export function UpdateSection(): ReactElement {
         <ActionErrorNotice error={actionError ?? loadError} wrapperTestId="settings-update-error" />
       </div>
       {availability?.available && (
-        <InstallDialog
-          open={installOpen}
-          version={availability.latest ?? ''}
-          onClose={() => setInstallOpen(false)}
-          onInstalled={(next) => {
-            setState(next);
-            setInstallOpen(false);
-          }}
+        <UpdateStepUpDialog
+          open={dialog === 'install'}
+          endpoint={UPDATE_INSTALL_ENDPOINT}
+          title={t('settings:update.installTitle', { version: availability.latest ?? '' })}
+          warning={t('settings:update.installWarning')}
+          confirmLabel={t('settings:update.installConfirm')}
+          testId="settings-update-install"
+          onClose={() => setDialog(null)}
+          onDone={done}
+        />
+      )}
+      {rollback && (
+        <UpdateStepUpDialog
+          open={dialog === 'rollback'}
+          endpoint={UPDATE_ROLLBACK_ENDPOINT}
+          title={t('settings:update.rollbackTitle', { version: rollback.version })}
+          warning={t('settings:update.rollbackWarning', {
+            version: rollback.version,
+            at: new Date(rollback.at).toLocaleString(),
+          })}
+          confirmLabel={t('settings:update.rollbackConfirm')}
+          testId="settings-update-rollback"
+          onClose={() => setDialog(null)}
+          onDone={done}
         />
       )}
     </Card>
-  );
-}
-
-type InstallDialogProps = {
-  open: boolean;
-  version: string;
-  onClose: () => void;
-  onInstalled: (state: UpdateState) => void;
-};
-
-// InstallDialog confirms Install with the administrator's password: the
-// install replaces stem on the host, like Restart (ADR-0013).
-function InstallDialog({ open, version, onClose, onInstalled }: InstallDialogProps): ReactElement {
-  const { t } = useTranslation(['settings', 'common']);
-  const [password, setPassword] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<ApiError | null>(null);
-
-  const close = (): void => {
-    setPassword('');
-    setError(null);
-    onClose();
-  };
-  const confirm = async (): Promise<void> => {
-    if (password === '' || busy) return;
-    const entered = password;
-    setPassword('');
-    setBusy(true);
-    setError(null);
-    try {
-      const headers = await stepUpHeaders(entered);
-      const response = await authFetch(UPDATE_INSTALL_ENDPOINT, {
-        method: 'POST',
-        body: '{}',
-        headers,
-      });
-      if (!response.ok) {
-        setError(await failureFromResponse(response));
-        return;
-      }
-      onInstalled((await response.json()) as UpdateState);
-    } catch (thrown) {
-      setError(toActionError(thrown));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <Modal
-      open={open}
-      onClose={close}
-      title={t('settings:update.installTitle', { version })}
-      closeLabel={t('common:buttons.close')}
-      busy={busy}
-      closeOnBackdrop={false}
-      data-testid="settings-update-install-dialog"
-      footer={
-        <>
-          <Button onClick={close} disabled={busy} data-autofocus="">
-            {t('common:buttons.cancel')}
-          </Button>
-          <Button
-            onClick={() => void confirm()}
-            loading={busy}
-            disabled={password === ''}
-            data-testid="settings-update-install-confirm"
-          >
-            {t('settings:update.installConfirm')}
-          </Button>
-        </>
-      }
-    >
-      <form
-        className="stack"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void confirm();
-        }}
-      >
-        <p>{t('settings:update.installWarning')}</p>
-        <FormField
-          id="settings-update-install-password"
-          label={t('settings:daemon.passwordLabel')}
-          hint={t('settings:daemon.passwordHint')}
-        >
-          {(control) => (
-            <Input
-              {...control}
-              type="password"
-              autoComplete="current-password"
-              value={password}
-              disabled={busy}
-              onChange={(event) => setPassword(event.target.value)}
-              data-testid="settings-update-install-password"
-            />
-          )}
-        </FormField>
-        <ActionErrorNotice error={error} wrapperTestId="settings-update-install-error" />
-      </form>
-    </Modal>
   );
 }

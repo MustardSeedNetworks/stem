@@ -1,6 +1,6 @@
 /**
  * @fileoverview AuthGate — unauthenticated overlays (setup / recovery / login).
- * @description Renders the first-run SetupWizard, the password RecoveryForm, and
+ * @description Renders first-run setup (the shared wizard), the password RecoveryForm, and
  *              the login + MFA modal. Self-contained on the auth-store: it owns
  *              the login/MFA forms, the focus trap, and the on-mount status
  *              check. Renders nothing once authenticated. Extracted from App.tsx
@@ -23,7 +23,7 @@ import { type PerformLoginResult, useAuthStore } from '../../stores/auth-store';
 import { ProductMark } from '../../ui/ProductMark';
 import { ActionErrorNotice } from '../ActionErrorNotice';
 import { RecoveryForm } from '../recovery/RecoveryForm';
-import { SetupWizard } from '../setup/SetupWizard';
+import { FirstRunSetup } from '../setup/FirstRunSetup';
 import { TrustCertificate } from '../TrustCertificate';
 import { HostStepCommand } from './HostStepCommand';
 import { RestartProgress } from './RestartProgress';
@@ -113,8 +113,10 @@ export function AuthGate(): ReactElement {
     [],
   );
 
-  // Setup/recovery completion + back-to-login dispatch to the auth-store.
-  const handleSetupComplete = useCallback(() => {
+  // The wizard stays up, signed in, until it reports done: only then does
+  // setup stop deciding what is shown (the app, or sign-in when the claim
+  // left no session).
+  const handleSetupDone = useCallback(() => {
     useAuthStore.getState().setSetupStatus(null);
   }, []);
 
@@ -143,13 +145,7 @@ export function AuthGate(): ReactElement {
     <>
       {/* Setup Wizard - shown before login if initial setup required */}
       {setupChecked && setupStatus?.needsSetup ? (
-        <SetupWizard
-          onComplete={handleSetupComplete}
-          onLogin={handleSetupLogin}
-          defaultUsername={setupStatus.defaultUsername}
-          setupCodeStep={setupStatus.setupCodeStep}
-          expiresAt={setupStatus.expiresAt}
-        />
+        <FirstRunSetup signIn={handleSetupLogin} onDone={handleSetupDone} />
       ) : null}
 
       {/* Setup is pending but the daemon could not write the setup code:

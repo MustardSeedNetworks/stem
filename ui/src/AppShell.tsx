@@ -144,6 +144,8 @@ export function AppShell({
         <Suspense fallback={<PageLoader label={t('status.loading')} />}>
           <Routes>
             <Route path="/" element={<Navigate to={landingPath(role)} replace={true} />} />
+            {/* The first-run link opens /setup; once signed in, it is the start page. */}
+            <Route path="/setup" element={<Navigate to={landingPath(role)} replace={true} />} />
             {pages.map((page) => (
               <Route
                 key={page.path}

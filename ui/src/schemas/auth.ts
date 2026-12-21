@@ -74,40 +74,6 @@ export const RecoveryEnterSchema = v.object({
 });
 
 /**
- * Setup wizard: initial-admin creation (roots setupcode.CompleteRequest).
- * The schema validates the setup code the operator copies from the host, the
- * administrator name and the password they type. Password confirmation is a
- * cross-field check; the resolver surfaces it under formState.errors.root.
- */
-export const SetupWizardSchema = v.pipe(
-  v.object({
-    code: v.pipe(v.string(), v.trim(), v.minLength(1, 'Setup code is required')),
-    // roots credstore.ValidateUsername: 1 to 64 characters, no
-    // whitespace or control characters.
-    username: v.pipe(
-      v.string('Username is required'),
-      v.minLength(1, 'Username is required'),
-      v.check((name) => [...name].length <= 64, 'Username must be at most 64 characters'),
-      v.regex(/^[^\s\p{Cc}]+$/u, 'Username cannot contain spaces'),
-    ),
-    password: v.pipe(
-      v.string('Password is required'),
-      v.minLength(12, 'Password must be at least 12 characters'),
-      v.maxLength(512, 'Password is too long'),
-    ),
-    confirmPassword: v.string(),
-  }),
-  // Forwarded onto confirmPassword deliberately. A bare v.check() produces an
-  // issue with no path, and the react-hook-form resolver cannot attach a
-  // path-less issue to a field: the form did not block, submitted with no
-  // values at all, and the message could never render anywhere.
-  v.forward(
-    v.check((c) => c.password === c.confirmPassword, 'Passwords do not match'),
-    ['confirmPassword'],
-  ),
-);
-
-/**
  * Recovery completion: filesystem-token-based password reset. The
  * operator writes the token to a file on the server, the user pastes
  * the token here, then enters and confirms a new password.

@@ -91,11 +91,17 @@ func schemaTargets() []schemaTarget {
 			title:    "LicenseStatus",
 		},
 		{
-			// Settings > Updates (ADR-0012): the opt-ins, the newest release
-			// and the last attempt.
+			// Settings > Updates (ADR-0012): the mode, the newest release,
+			// the last attempt and the rollback point.
 			value:    &api.UpdateState{},
 			filename: "update-state.schema.json",
 			title:    "UpdateState",
+		},
+		{
+			// Settings > Updates: the release notes up to the newer release.
+			value:    &api.UpdateChangelog{},
+			filename: "update-changelog.schema.json",
+			title:    "UpdateChangelog",
 		},
 		{
 			value:    &api.TestResultResponse{},

@@ -145,7 +145,7 @@ pkgbuild \
     "$BUILD_DIR/stem-trust.pkg"
 
 # The "Automatic updates" choice: no payload, only the script that turns the
-# opt-in on. It sits after the component in distribution.xml, so the binary is
+# automatic mode on. It sits after the component in distribution.xml, so the binary is
 # in place when it runs.
 pkgbuild \
     --nopayload \
@@ -153,6 +153,16 @@ pkgbuild \
     --version "$VERSION" \
     --scripts "$SCRIPT_DIR/autoupdate-scripts" \
     "$BUILD_DIR/stem-autoupdate.pkg"
+
+# The hidden "Open the setup page" choice, always installed and last: no
+# payload, only the script that opens the first-run page in the console user's
+# browser once the service runs and its certificate is trusted.
+pkgbuild \
+    --nopayload \
+    --identifier "$PKG_ID.open-setup.pkg" \
+    --version "$VERSION" \
+    --scripts "$SCRIPT_DIR/open-scripts" \
+    "$BUILD_DIR/stem-open-setup.pkg"
 
 # Create distribution.xml with version substituted
 sed "s/__VERSION__/$VERSION/g" "$SCRIPT_DIR/distribution.xml" > "$BUILD_DIR/distribution.xml"

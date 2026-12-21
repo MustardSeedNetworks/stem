@@ -49,8 +49,8 @@ picked, configured and run. The module id is what the CLI and API use.
 
 ## Install
 
-Releases publish a macOS `.pkg`, `.deb` and `.rpm` packages, Linux and macOS
-tarballs and Windows zips at
+Releases publish a macOS `.pkg`, a Windows `.msi`, `.deb` and `.rpm` packages,
+Linux and macOS tarballs and Windows zips at
 <https://github.com/MustardSeedNetworks/stem/releases>.
 
 macOS is **Apple silicon only** (arm64); there is no Intel build. Download
@@ -66,10 +66,11 @@ The `darwin-arm64` tarball is the alternative: unpack it (it has no top-level
 directory) and run `sudo ./install.sh`, `./upgrade.sh` or `./uninstall.sh`. See
 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
-On Windows, unzip the release `.zip` and run its `install.ps1` from an elevated
-PowerShell: it installs Stem to `C:\Program Files\Stem`, registers the `Stem`
-service, opens port 8444 and starts it. Running it again from a newer zip
-upgrades in place and keeps the data in `C:\ProgramData\stem`. See
+On Windows (x64), run the release `.msi`: it installs Stem to
+`C:\Program Files\Stem`, registers and starts the `Stem` service, opens port
+8444 to domain and private networks, trusts Stem's certificate and opens the
+setup page. Installing a newer `.msi` upgrades in place and keeps the data in
+`C:\ProgramData\stem`. See
 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#windows-service).
 
 ## Quick Start

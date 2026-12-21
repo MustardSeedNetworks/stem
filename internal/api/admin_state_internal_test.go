@@ -145,6 +145,7 @@ func TestLegacyCredentialFileIsNotReadAndIsRemovedOnClaim(t *testing.T) {
 	}
 	body, err := json.Marshal(
 		setupcode.CompleteRequest{
+			Updates:  setupcode.UpdatesOff,
 			Username: setupcode.DefaultUsername,
 			Password: adminStateRecovered,
 			Code:     string(code),
@@ -173,9 +174,10 @@ func TestSetupCodeIsCheckedBeforeTheHash(t *testing.T) {
 	hashes := countHashes(s)
 
 	for _, code := range []string{"", "not-the-code"} {
-		body, _ := json.Marshal(
-			setupcode.CompleteRequest{Username: setupcode.DefaultUsername, Password: adminStateRecovered, Code: code},
-		)
+		body, _ := json.Marshal(setupcode.CompleteRequest{
+			Updates:  setupcode.UpdatesOff,
+			Username: setupcode.DefaultUsername, Password: adminStateRecovered, Code: code,
+		})
 		if w := serveOn(s, http.MethodPost, "/api/v1/setup/complete", string(body)); w.Code != http.StatusForbidden {
 			t.Errorf("code %q: status %d, want 403", code, w.Code)
 		}
@@ -354,6 +356,7 @@ func TestClaimRepublishesTheCLICredential(t *testing.T) {
 	}
 	body, _ := json.Marshal(
 		setupcode.CompleteRequest{
+			Updates:  setupcode.UpdatesOff,
 			Username: setupcode.DefaultUsername,
 			Password: adminStateRecovered,
 			Code:     string(code),

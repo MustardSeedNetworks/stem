@@ -18,6 +18,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/recovery"
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 	"github.com/MustardSeedNetworks/roots/pkg/setupcode"
+	"github.com/MustardSeedNetworks/roots/pkg/update"
 
 	"github.com/MustardSeedNetworks/stem/internal/api"
 	"github.com/MustardSeedNetworks/stem/internal/ifapproval"
@@ -107,6 +108,7 @@ func readSetupToken(t *testing.T, s *api.Server) string {
 func completeSetup(t *testing.T, s *api.Server) {
 	t.Helper()
 	body, err := json.Marshal(setupcode.CompleteRequest{
+		Updates:  setupcode.UpdatesOff,
 		Username: setupcode.DefaultUsername, Password: firstRunPassword, Code: readSetupToken(t, s),
 	})
 	if err != nil {
@@ -176,9 +178,10 @@ func TestFirstRunSetupSurvivesRestart(t *testing.T) {
 	if wrong != http.StatusUnauthorized {
 		t.Fatalf("wrong password after restart = %d, want 401", wrong)
 	}
-	body, err := json.Marshal(
-		setupcode.CompleteRequest{Username: setupcode.DefaultUsername, Password: "a-second-claim-" + firstRunPassword},
-	)
+	body, err := json.Marshal(setupcode.CompleteRequest{
+		Updates:  setupcode.UpdatesOff,
+		Username: setupcode.DefaultUsername, Password: "a-second-claim-" + firstRunPassword,
+	})
 	if err != nil {
 		t.Fatalf("encode setup request: %v", err)
 	}
@@ -229,6 +232,7 @@ func TestSetupTokenNeverServed(t *testing.T) {
 
 	for _, guess := range []string{"", "not-the-token"} {
 		guessBody, encodeErr := json.Marshal(setupcode.CompleteRequest{
+			Updates:  setupcode.UpdatesOff,
 			Username: setupcode.DefaultUsername, Password: firstRunPassword, Code: guess,
 		})
 		if encodeErr != nil {
@@ -243,9 +247,10 @@ func TestSetupTokenNeverServed(t *testing.T) {
 	}
 
 	// A password the policy rejects does not burn the token.
-	body, err := json.Marshal(
-		setupcode.CompleteRequest{Username: setupcode.DefaultUsername, Password: "short", Code: token},
-	)
+	body, err := json.Marshal(setupcode.CompleteRequest{
+		Updates:  setupcode.UpdatesOff,
+		Username: setupcode.DefaultUsername, Password: "short", Code: token,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -372,6 +377,68 @@ func TestEnvironmentCredentialsAreNotRead(t *testing.T) {
 	}
 }
 
+// The operator chooses updates at setup (§36), and the choice is saved with
+// the claim: on is check and notify, off never calls out. A missing or
+// unknown choice is a 400 on the updates field that leaves the code valid.
+func TestFirstRunSetupSavesTheUpdateChoice(t *testing.T) {
+	for _, tc := range []struct {
+		choice setupcode.Updates
+		want   update.Mode
+	}{
+		{choice: setupcode.UpdatesOn, want: update.ModeCheck},
+		{choice: setupcode.UpdatesOff, want: update.ModeOff},
+	} {
+		t.Run(string(tc.choice), func(t *testing.T) {
+			dataDir := unconfiguredEnv(t)
+			s := newFirstRunServer(t)
+			t.Cleanup(func() { _ = s.Shutdown() })
+			if got := setupStatus(t, s).DefaultUpdates; got != setupcode.UpdatesOn {
+				t.Fatalf("defaultUpdates = %q, want on", got)
+			}
+			token := readSetupToken(t, s)
+
+			assertUpdatesChoiceRefused(t, s, dataDir, token)
+
+			w := serve(s, http.MethodPost, "/api/v1/setup/complete", setupBody(t, tc.choice, token))
+			if w.Code != http.StatusOK {
+				t.Fatalf("setup with the same code = %d: %s", w.Code, w.Body.String())
+			}
+			settings, err := update.LoadSettings(dataDir)
+			if err != nil || settings.Mode != tc.want {
+				t.Fatalf("saved mode = %q (%v), want %q", settings.Mode, err, tc.want)
+			}
+		})
+	}
+}
+
+// assertUpdatesChoiceRefused: a missing or unknown update choice is a 400 on
+// the updates field that writes no settings and leaves the code valid.
+func assertUpdatesChoiceRefused(t *testing.T, s *api.Server, dataDir, token string) {
+	t.Helper()
+	for _, bad := range []setupcode.Updates{"", "automatic"} {
+		w := serve(s, http.MethodPost, "/api/v1/setup/complete", setupBody(t, bad, token))
+		if w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), `"field":"updates"`) {
+			t.Fatalf("updates %q = %d %s, want 400 on updates", bad, w.Code, w.Body.String())
+		}
+	}
+	if _, err := os.Stat(filepath.Join(dataDir, update.SettingsName)); !os.IsNotExist(err) {
+		t.Fatalf("a refused choice wrote the settings: %v", err)
+	}
+}
+
+// setupBody is a setup request for the default administrator with the update
+// choice and code given.
+func setupBody(t *testing.T, updates setupcode.Updates, code string) string {
+	t.Helper()
+	body, err := json.Marshal(setupcode.CompleteRequest{
+		Updates: updates, Username: setupcode.DefaultUsername, Password: firstRunPassword, Code: code,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(body)
+}
+
 // The operator names the administrator at setup. The chosen name signs in,
 // the default does not, and the name survives a restart. A refused name is a
 // 400 that leaves the setup code valid; it is checked after the code, so a
@@ -382,9 +449,10 @@ func TestFirstRunSetupChoosesUsername(t *testing.T) {
 	token := readSetupToken(t, first)
 
 	for _, bad := range []string{"", "net ops"} {
-		body, err := json.Marshal(
-			setupcode.CompleteRequest{Username: bad, Password: firstRunPassword, Code: token},
-		)
+		body, err := json.Marshal(setupcode.CompleteRequest{
+			Updates:  setupcode.UpdatesOff,
+			Username: bad, Password: firstRunPassword, Code: token,
+		})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -393,9 +461,10 @@ func TestFirstRunSetupChoosesUsername(t *testing.T) {
 		}
 	}
 
-	body, err := json.Marshal(
-		setupcode.CompleteRequest{Username: "netops", Password: firstRunPassword, Code: token},
-	)
+	body, err := json.Marshal(setupcode.CompleteRequest{
+		Updates:  setupcode.UpdatesOff,
+		Username: "netops", Password: firstRunPassword, Code: token,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -40,7 +40,16 @@
 #   too, which is how the whole chain is proven without cutting a tag.
 #   After stapling it adds the .pkg's SBOM and cosign bundle, appends it to
 #   checksums.txt, re-signs the final manifest, and adds it to the provenance
-#   subjects.
+#   subjects. It does the same for the Windows .msi.
+#
+# Windows .msi:
+#   WiX runs on Windows, so the windows-msi job builds the installer on a
+#   Windows runner from goreleaser's windows amd64 archive, with the fleet WiX
+#   source (MustardSeedNetworks/.github windows-msi, FR-F3). x64 only: the
+#   fleet source builds an x64 package, so arm64 Windows ships the zip alone.
+#   It is unsigned until a code-signing certificate exists (owner item).
+#   macos-pkg, which already rewrites and re-signs checksums.txt, SBOMs,
+#   cosign-signs and publishes it with the .pkg, so one job owns the manifest.
 #
 # Inputs: only the typed `dry_run` boolean - no untrusted event fields
 # are interpolated into shell commands.
@@ -351,12 +360,80 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+      - name: Hand the windows amd64 archive to windows-msi
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-msi-inputs
+          path: dist/stem-*-windows-amd64.zip
+          if-no-files-found: error
+          retention-days: 1
+
       - name: Upload dry-run artifact bundle for inspection
         if: ${{ github.event_name != 'push' || inputs.dry_run }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: goreleaser-dryrun-${{ github.run_id }}
           path: dist/
+          retention-days: 14
+
+  # =========================================================================
+  # Windows .msi - built from goreleaser's windows amd64 archive, so the
+  # installer carries the same stem.exe the zip does. macos-pkg publishes it.
+  # =========================================================================
+  windows-msi:
+    name: Windows .msi
+    needs: [goreleaser]
+    runs-on: windows-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Download the windows amd64 archive
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows-msi-inputs
+          path: ${{ runner.temp }}/windows-msi-inputs/
+
+      - name: Unpack stem.exe
+        id: exe
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $zips = @(Get-ChildItem (Join-Path $env:RUNNER_TEMP 'windows-msi-inputs') -Filter 'stem-*-windows-amd64.zip')
+          if ($zips.Count -ne 1) { throw "expected one windows amd64 archive, found $($zips.Count)" }
+          $version = $zips[0].BaseName -replace '^stem-', '' -replace '-windows-amd64$', ''
+          $unpacked = Join-Path $env:RUNNER_TEMP 'windows'
+          Expand-Archive -LiteralPath $zips[0].FullName -DestinationPath $unpacked
+          "exe=$(Join-Path $unpacked 'stem.exe')" >> $env:GITHUB_OUTPUT
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "msi=stem-$version-windows-amd64.msi" >> $env:GITHUB_OUTPUT
+
+      # The inputs match ci.yml's Windows installer job, which proves them.
+      - name: Build the MSI
+        uses: MustardSeedNetworks/.github/.github/actions/windows-msi@7249cc2aa15449e03df9b5ec203d1d63d5afdc5c # v1.22.0
+        with:
+          product-name: Stem
+          version: ${{ steps.exe.outputs.version }}
+          upgrade-code: 99B66717-EB8F-47E6-A974-F3F57F1FE4F5
+          binary: ${{ steps.exe.outputs.exe }}
+          binary-name: stem.exe
+          install-dir-name: Stem
+          data-dir-name: stem
+          service-name: Stem
+          service-display-name: The Stem
+          service-description: Network performance testing daemon by Mustard Seed Networks
+          port: '8444'
+          npcap: 'false'
+          update-task-name: Stem Update
+          update-task-args: update --scheduled
+          output: ${{ steps.exe.outputs.msi }}
+
+      - name: Hand the MSI to macos-pkg
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-msi
+          path: ${{ steps.exe.outputs.msi }}
+          if-no-files-found: error
           retention-days: 14
 
   # =========================================================================
@@ -369,15 +446,15 @@ jobs:
   # =========================================================================
   macos-pkg:
     name: macOS .pkg
-    needs: [goreleaser]
+    needs: [goreleaser, windows-msi]
     runs-on: macos-latest
     timeout-minutes: 20
     permissions:
       contents: write
       id-token: write # cosign keyless OIDC
     outputs:
-      # base64 of the provenance subjects: goreleaser's plus the .pkg. Set
-      # only on a real release.
+      # base64 of the provenance subjects: goreleaser's plus the .pkg and the
+      # .msi. Set only on a real release.
       hashes: ${{ steps.hashes.outputs.hashes }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -520,6 +597,13 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: Download the MSI
+        if: ${{ github.event_name == 'push' && !inputs.dry_run }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows-msi
+          path: ${{ runner.temp }}/windows-msi/
+
       - name: Install Syft and Cosign
         if: ${{ github.event_name == 'push' && !inputs.dry_run }}
         # Same versions as the goreleaser job, darwin arm64 builds, each
@@ -544,7 +628,7 @@ jobs:
           chmod 0755 "${bin}/syft" "${bin}/cosign"
           echo "${bin}" >> "$GITHUB_PATH"
 
-      - name: SBOM, sign, and publish the .pkg
+      - name: SBOM, sign, and publish the .pkg and the .msi
         if: ${{ github.event_name == 'push' && !inputs.dry_run }}
         shell: bash
         env:
@@ -552,21 +636,32 @@ jobs:
           REF_NAME: ${{ github.ref_name }}
         run: |
           set -euo pipefail
+          msis=("${RUNNER_TEMP}"/windows-msi/stem-*-windows-amd64.msi)
+          if [ "${#msis[@]}" -ne 1 ]; then
+            echo "::error::expected one MSI from windows-msi, found ${#msis[@]}"
+            exit 1
+          fi
+          MSI="$(basename "${msis[0]}")"
+          echo "MSI=${MSI}" >> "$GITHUB_ENV"
+          cp "${msis[0]}" "dist/${MSI}"
           cd dist
           cp "${RUNNER_TEMP}/macos-pkg-inputs/checksums.txt" checksums.txt
-          SYFT_FILE_METADATA_CATALOGER_ENABLED=true \
-            syft "${PKG}" --output "spdx-json=${PKG}.sbom.json"
-          cosign sign-blob --yes --bundle "${PKG}.cosign.bundle" "${PKG}"
-          cosign sign-blob --yes --bundle "${PKG}.sbom.json.cosign.bundle" "${PKG}.sbom.json"
-          shasum -a 256 "${PKG}" "${PKG}.sbom.json" >> checksums.txt
-          # goreleaser signed its manifest before the .pkg existed; replace
-          # that bundle with one over the final checksums.txt.
+          assets=()
+          for artifact in "${PKG}" "${MSI}"; do
+            SYFT_FILE_METADATA_CATALOGER_ENABLED=true \
+              syft "${artifact}" --output "spdx-json=${artifact}.sbom.json"
+            cosign sign-blob --yes --bundle "${artifact}.cosign.bundle" "${artifact}"
+            cosign sign-blob --yes --bundle "${artifact}.sbom.json.cosign.bundle" "${artifact}.sbom.json"
+            shasum -a 256 "${artifact}" "${artifact}.sbom.json" >> checksums.txt
+            assets+=("${artifact}" "${artifact}.sbom.json" "${artifact}.cosign.bundle" "${artifact}.sbom.json.cosign.bundle")
+          done
+          # goreleaser signed its manifest before the .pkg and the .msi
+          # existed; replace that bundle with one over the final checksums.txt.
           cosign sign-blob --yes --bundle checksums.txt.cosign.bundle checksums.txt
           gh release upload "${REF_NAME}" --clobber --repo "${GITHUB_REPOSITORY}" \
-            checksums.txt checksums.txt.cosign.bundle \
-            "${PKG}" "${PKG}.sbom.json" "${PKG}.cosign.bundle" "${PKG}.sbom.json.cosign.bundle"
+            checksums.txt checksums.txt.cosign.bundle "${assets[@]}"
 
-      - name: Capture provenance subjects including the .pkg
+      - name: Capture provenance subjects including the .pkg and the .msi
         if: ${{ github.event_name == 'push' && !inputs.dry_run }}
         id: hashes
         shell: bash
@@ -574,12 +669,13 @@ jobs:
           GORELEASER_HASHES: ${{ needs.goreleaser.outputs.hashes }}
         run: |
           # goreleaser's subjects (archives and Linux packages) plus the
-          # .pkg, in the "<sha256>  <filename>" subject-checksums format.
+          # .pkg and the .msi, in the "<sha256>  <filename>" subject-checksums
+          # format.
           set -euo pipefail
           {
             printf '%s' "${GORELEASER_HASHES}" | base64 --decode
             echo
-            shasum -a 256 "dist/${PKG}" | sed 's|  dist/|  |'
+            shasum -a 256 "dist/${PKG}" "dist/${MSI}" | sed 's|  dist/|  |'
           } | sed '/^$/d' > subjects.txt
           echo "hashes=$(base64 < subjects.txt | tr -d '\n')" >> "$GITHUB_OUTPUT"
 

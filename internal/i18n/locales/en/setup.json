@@ -1,34 +1,79 @@
 {
   "welcome": {
     "title": "Welcome to Stem",
-    "subtitle": "Create your admin account to get started"
+    "subtitle": "Set up this Stem in a few steps"
   },
-  "username": {
-    "label": "Admin username",
-    "description": "1 to 64 characters without spaces. You sign in with this name."
+  "stepsLabel": "Setup progress",
+  "stepOf": "Step {{step}} of {{total}}",
+  "loading": "Loading setup…",
+  "continue": "Continue",
+  "back": "Back",
+  "retry": "Try again",
+  "statusErrorTitle": "Setup could not start",
+  "statusUnreadable": "The server answered, but not with a valid setup status.",
+  "rateLimited": "Too many attempts. Wait {{count}} seconds, then try again.",
+  "rateLimitedNoWait": "Too many attempts. Wait a minute, then try again.",
+  "account": {
+    "title": "Administrator account",
+    "intro": "Only an administrator on the machine Stem runs on can claim it: the one-time setup code is in a file there.",
+    "code": "Setup code",
+    "codeStep": {
+      "posix": "Run this in a terminal on the Stem host to print the setup code, then paste it below.",
+      "powershellAdmin": "Run this in PowerShell as administrator on the Stem host to print the setup code, then paste it below."
+    },
+    "codeFromLink": "The setup link carried the setup code, so there is nothing to paste.",
+    "expires": "This code works until {{time}}. After that, reload this page and a new one is written.",
+    "username": "Administrator username",
+    "password": "Password",
+    "passwordHint": "At least 12 characters. A password manager can generate one.",
+    "required": "Fill this in to continue."
   },
-  "setupCode": {
-    "label": "Setup code",
-    "placeholder": "Paste the setup code",
-    "help": "Only an administrator on the machine Stem runs on can claim it. Run this command there to print the one-time setup code, then paste it below.",
-    "expires": "This code works until {{time}}. After that, reload this page and a new one is written."
+  "updates": {
+    "title": "Updates",
+    "label": "Check for updates",
+    "on": "On",
+    "onDescription": "Stem looks for a newer release every 6 hours and shows it, with its release notes, under Settings > Updates. An administrator installs it.",
+    "off": "Off",
+    "offDescription": "Stem never looks for updates. Choose this on a network without internet access.",
+    "submit": "Create account"
   },
-  "password": {
-    "label": "Password",
-    "minLength": "Minimum {{count}} characters",
-    "placeholder": "Enter password",
-    "confirm": {
-      "label": "Confirm Password",
-      "placeholder": "Confirm password"
-    }
+  "secure": {
+    "title": "Secure your account",
+    "intro": "Add a second sign-in factor now, or skip and add one later under Settings > Account.",
+    "totp": "Use an authenticator app",
+    "passkey": "Add a passkey",
+    "skip": "Skip for now",
+    "totpSecret": "Scan the QR code with your authenticator app, or type this key into it:",
+    "totpCode": "6-digit code from the app",
+    "totpConfirm": "Confirm",
+    "totpDone": "Your authenticator app is set up.",
+    "passkeyDone": "Your passkey is added.",
+    "passkeyUnsupported": "This browser cannot create a passkey. Use a current browser over https, or add one later.",
+    "passkeyCancelled": "The passkey prompt was dismissed or timed out. Start again and approve it on your device."
   },
-  "buttons": {
-    "settingUp": "Setting up...",
-    "completeSetup": "Complete Setup"
+  "readiness": {
+    "title": "Host readiness",
+    "intro": "What this host still needs before Stem can run everything.",
+    "allReady": "This host is ready.",
+    "pending": "Some items are still open. They stay in Settings.",
+    "state": {
+      "ready": "Ready",
+      "missing": "Missing",
+      "approve": "Needs approval",
+      "consent": "Needs permission"
+    },
+    "installer": "The installer should have done this:",
+    "approve": "Approve",
+    "approvePassword": "Password",
+    "approveSubmit": "Approve",
+    "consentOn": "On the {{os}} host:",
+    "openSettings": "Open settings",
+    "recheck": "Check again"
   },
   "role": {
-    "title": "Choose this stem's role",
-    "subtitle": "Each stem instance runs as either a passive Reflector or an active Test Master. You can switch roles later from the header.",
+    "title": "Role",
+    "label": "Choose this Stem's role",
+    "subtitle": "Each Stem runs as either a passive Reflector or an active Test Master. You can switch roles later from the header.",
     "reflector": {
       "title": "Reflector",
       "description": "Passive loopback — bounces frames back to a Test Master for end-to-end measurement."
@@ -36,15 +81,8 @@
     "testMaster": {
       "title": "Test Master",
       "description": "Active testing — runs RFC 2544, Y.1564, Y.1731, MEF, TSN, and traffic-generation modules."
-    }
-  },
-  "errors": {
-    "loginFailed": "Setup complete but login failed. Please sign in manually.",
-    "networkError": "Unable to reach server. Please try again.",
-    "passwordMismatch": "Passwords do not match",
-    "passwordTooShort": "Password must be at least {{count}} characters",
-    "setupFailed": "Setup failed",
-    "timeout": "The server did not respond. Check the connection and try again."
+    },
+    "finish": "Finish setup"
   },
   "footer": {
     "copyright": "© {{year}} Mustard Seed Networks. All rights reserved."

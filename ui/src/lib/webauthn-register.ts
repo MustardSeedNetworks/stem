@@ -20,7 +20,8 @@ interface RegistrationAPI {
   finish: (credential: RegistrationResponseJSON) => Promise<unknown>;
 }
 
-const registrationAPI: RegistrationAPI = {
+/** The enrolment endpoints, for a caller that runs the ceremony itself (the setup wizard). */
+export const registrationAPI: RegistrationAPI = {
   begin: () => postPasskeyJSON('/register/begin', {}, authFetch),
   finish: (credential) => postPasskeyJSON('/register/finish', credential, authFetch),
 };

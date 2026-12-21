@@ -128,36 +128,69 @@ operations:
     summary: Switch the operating mode
     tags: [System]
   GET /api/v1/update:
-    summary: Read the update opt-ins, the newest release and the last attempt
+    summary: Read the update mode, the newest release, the last attempt and the rollback point
     description: >
-      Both opt-ins are off until an operator turns them on, and while they
-      are off stem makes no update request. availability is null while
-      checking is off or before the first check; lastAttempt is null until
-      the update verb has run. runActive is a test or reflector run, which an
-      update waits for. Only `stem update --source ...` changes the source.
+      The mode is check (look and notify) until an operator chooses off or
+      automatic; first-run setup records on (check) or off. Nothing calls out
+      before setup is complete, or while the mode is off. availability is null
+      while updates are off or before the first check; lastAttempt is null
+      until the update verb has run; rollback is null unless the last update
+      can be rolled back (never on Windows); pendingAction is the install or
+      rollback request waiting for the update verb, or null. runActive is a
+      test or reflector run, which an update waits for. settings.mode is null
+      when the saved settings file was refused (written before update modes,
+      or edited by hand): nothing calls out until a mode is chosen, which
+      replaces the file. Only `stem update --source ...` changes the source.
     tags: [System]
   PUT /api/v1/update/settings:
-    summary: Turn update checking and automatic installs on or off
+    summary: Set the update mode
     description: >
-      Takes both check and automatic; automatic without check is refused
-      with 400.
+      Takes mode, one of off, check and automatic; anything else is refused
+      with 400. A settings file the daemon cannot read is replaced.
     tags: [System]
   POST /api/v1/update/check:
     summary: Look for a newer release now
     description: >
-      Refused with 409 while checking is off. A source that cannot be
-      reached still answers 200, with the failure in availability.error.
+      Refused with 409 while updates are off, and with 422 while the saved
+      settings were refused and a mode must be chosen again. A source that
+      cannot be reached still answers 200, with the failure in
+      availability.error.
+    tags: [System]
+  GET /api/v1/update/changelog:
+    summary: Read the release notes up to the newer release found
+    description: >
+      The notes of every release newer than the running one, up to the
+      release the last check found, newest first. The target is always that
+      release. Fetched once per target and kept. A mirror or directory source
+      publishes no notes: notes is empty and notesUrl links the release page
+      when there is one. Body is the source's unsigned text; show it as text,
+      never as HTML. Refused with 409 while updates are off or before a check
+      found a newer release, and with 422 while a mode must be chosen again.
     tags: [System]
   POST /api/v1/update/install:
     summary: Install the newest release
     description: >
       Writes the install request the root-owned update trigger runs
       `stem update --scheduled` on, and answers 202. Refused with 409 unless
-      checking is on and a check found a newer release. A browser session
+      updates are on and a check found a newer release, and with 422 while a
+      mode must be chosen again. A browser session
       confirms it with a password step-up in the X-Stem-Step-Up header
       (ADR-0013). The request names no version: the update verb resolves and
       verifies the newest release itself. A running test or reflector run
       holds the install until it ends.
+    tags: [System]
+  POST /api/v1/update/rollback:
+    summary: Roll back the last update
+    description: >
+      Writes the rollback request the root-owned update trigger runs
+      `stem update --scheduled` on, and answers 202. The verb restores the
+      release, and the state, from before the last update: everything saved
+      since then (results, users, passwords) is discarded, except the update
+      mode. Refused with 409 when there is no rollback point (always on
+      Windows). Works with updates off, since it makes no network request. A
+      browser session confirms it with a password step-up in the
+      X-Stem-Step-Up header (ADR-0013). A running test or reflector run holds
+      the rollback until it ends.
     tags: [System]
   POST /api/v1/service/restart:
     summary: Restart Stem
@@ -247,6 +280,12 @@ operations:
     tags: [Setup]
   POST /api/v1/setup/complete:
     summary: Complete first-run setup
+    description: >
+      Claims the daemon with the one-time setup code, the administrator's
+      name and password, and the update choice, updates "on" (check and
+      notify) or "off" (never call out). The choice is saved before the
+      claim. A missing or unknown choice is refused with 400 on the updates
+      field and leaves the code valid.
     tags: [Setup]
   GET /api/v1/recovery/status:
     summary: Password recovery status

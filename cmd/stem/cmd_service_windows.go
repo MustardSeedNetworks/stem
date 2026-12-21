@@ -97,7 +97,7 @@ func notInstalledHint(err error) error {
 func installService(service winservice.Service, out io.Writer) error {
 	created, err := service.Install()
 	if errors.Is(err, winservice.ErrOutsideInstallDir) {
-		return fmt.Errorf("%w: it runs as SYSTEM; run install.ps1 from the release zip", err)
+		return fmt.Errorf("%w: it runs as SYSTEM; install Stem with the MSI", err)
 	}
 	if err != nil {
 		return err
@@ -173,8 +173,8 @@ func dataDirOptions() securedir.Options { return securedir.Options{} }
 
 // ensureDataDir is `stem service install`'s half, run elevated. A missing
 // directory is created by securedir.Ensure with a protected descriptor. An
-// existing one is left alone: install.ps1 judged it (and refuses a hostile
-// one), and the service verifies it at every start. It is not verified here
+// existing one is left alone: the MSI gave it its protected descriptor, and
+// the service verifies it at every start. It is not verified here
 // because the daemon's private key is readable by SYSTEM alone, so an
 // Administrators token cannot open it to check, and securedir fails closed on
 // what it cannot read.
@@ -212,7 +212,7 @@ func prepareDaemon() (func(context.Context) error, error) {
 	}
 	if err = securedir.Verify(dir, dataDirOptions()); err != nil {
 		return nil, fmt.Errorf(
-			"data directory %s is not private (%w); inspect it, then run install.ps1 as Administrator",
+			"data directory %s is not private (%w); inspect it, then reinstall Stem with the MSI",
 			dir,
 			err,
 		)

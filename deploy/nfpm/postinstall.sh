@@ -27,10 +27,10 @@ if [ "${1:-}" = configure ] && [ -e /usr/share/debconf/confmodule ]; then
     fi
     db_stop
     if [ "$answer" = true ] && [ ! -e /var/lib/stem/update.json ]; then
-        if "$BINARY" update --check on --automatic on >/dev/null; then
+        if "$BINARY" update --mode automatic >/dev/null; then
             automatic_updates=on
         else
-            echo "warning: could not turn automatic updates on; run: sudo stem update --check on --automatic on"
+            echo "warning: could not turn automatic updates on; turn them on in Settings > Updates."
         fi
     fi
 fi
@@ -44,9 +44,8 @@ fi
 if [ ! -f "$CONFIG_DIR/environment" ]; then
     cat > "$CONFIG_DIR/environment" <<'EOF'
 # Stem environment variables
-# The administrator account is not set here: open https://<host>:8444 and use
-# the setup code in /var/lib/stem/setup/setup-code, or stop the service and run
-# `sudo stem setup --generate-password`.
+# The administrator account is not set here: as root, `stem setup link` prints
+# the first-run link, or stop the service and run `stem setup --generate-password`.
 # STEM_LICENSE_KEY=your-license-key
 EOF
     chown root:stem "$CONFIG_DIR/environment"
@@ -92,10 +91,13 @@ if command -v systemctl >/dev/null 2>&1; then
     systemctl enable --now stem-update.timer >/dev/null 2>&1 || true
     systemctl enable --now stem-update.path >/dev/null 2>&1 || true
     if systemctl is-active --quiet stem.service 2>/dev/null; then
-        systemctl restart stem.service || true
-    else
-        systemctl start stem.service || true
+        systemctl stop stem.service || true
     fi
+    # The service creates its setup-code directory afresh, under its own
+    # account, when it starts: this repairs one an earlier manual run left
+    # with the wrong owner.
+    "$BINARY" setup reset >/dev/null || true
+    systemctl start stem.service || true
 
     # `systemctl start` returns as soon as a Type=simple process forks, so an
     # immediate is-active reads `active` for the moment before an unconfigured
@@ -135,20 +137,31 @@ if [ "$running" = no ]; then
 The service could not start. The reason is in the log:
   journalctl -u stem -n 20 --no-pager
 
-Settings are in /etc/stem/environment. Fix what the log names, then:
-  sudo systemctl restart stem
-  systemctl status stem
+Settings are in /etc/stem/environment. Fix what the log names, then restart
+the stem service.
 
 EOF
 else
-    echo "Web interface: https://localhost:8444 (self-signed certificate)"
-    if [ "$fresh_install" = yes ]; then
-        echo '  First visit: paste the setup code from'
-        echo '    sudo cat /var/lib/stem/setup/setup-code'
-        echo '  then set the administrator password (user "admin").'
-        echo '  Headless: sudo systemctl stop stem && sudo stem setup --generate-password'
-        echo '            && sudo systemctl start stem'
+    # The first-run link carries the one-time setup code, which only root and
+    # the stem account can read, so the operator never has to. Once the account
+    # exists there is nothing to set up: point at the sign-in page instead.
+    link_status=1
+    if [ "$running" = yes ]; then
+        link_status=0
+        link=$("$BINARY" setup link --wait 30s 2>/dev/null) || link_status=$?
     fi
+    case "$link_status" in
+        0)
+            echo "Finish setup in your browser (the link works once, for 15 minutes):"
+            echo "  $link"
+            echo "From another computer, use this host's name or address in place of localhost."
+            ;;
+        3) echo "Sign in at https://localhost:8444" ;;
+        *)
+            echo "Web interface: https://localhost:8444 (self-signed certificate)"
+            echo "The setup page explains how to finish setup once the stem service is running."
+            ;;
+    esac
     echo ""
     echo "Browser warns the connection is not private? In the web UI open"
     echo "  Settings > Daemon > Trust this certificate (or the link under the"

@@ -51,7 +51,7 @@
 
 ### Option 1: Signed package from a GitHub release
 
-Every tag publishes a macOS .pkg, .deb, .rpm, Linux/macOS tarballs and Windows zips to
+Every tag publishes a macOS .pkg, a Windows .msi, .deb, .rpm, Linux/macOS tarballs and Windows zips to
 [the releases page](https://github.com/MustardSeedNetworks/stem/releases),
 each with a cosign bundle, an SBOM and a SLSA provenance attestation. Asset
 names carry the version, so pin one rather than using `latest/download`.
@@ -117,12 +117,20 @@ environment. The service starts unclaimed and writes a one-time setup code to
 readable only by the service user); the startup log names the file. Open
 `https://<host>:8444`: the setup page asks for that code, then for the name
 of the administrator account (`admin` unless you change it; 1 to 64
-characters, no spaces) and its password. Read the code on the host, for example
+characters, no spaces) and its password. The installers fill the code in for
+you: the `.deb` and `.rpm` print the setup link, code included, and the macOS
+`.pkg` and the Windows `.msi` open it in the browser of the user at the console.
+Later, `sudo stem setup link` prints it again (exit 3 once the account exists),
+or read the code on the host, for example
 `sudo cat /var/lib/stem/setup/setup-code`. A code works once and for 15
 minutes; the setup page shows the command for this host and when the code
 stops working, and reloading the page after that writes a new one. The page
 does not suggest a password: let the browser's password manager generate one,
-or use `stem setup --generate-password` below. Once setup completes, the
+or use `stem setup --generate-password` below. The next step asks whether Stem
+checks for updates (see Updates below); creating the account saves that
+choice and signs you in. Two optional steps follow: an authenticator app or a
+passkey as a second sign-in factor, and the role this Stem runs as (Test
+Master or Reflector; the header's role switch changes it later). Once setup completes, the
 unauthenticated setup status says only that setup is done, not the
 administrator's name. Until setup completes every login is refused. The account is kept in an encrypted
 credential store, the `auth/` directory of the data directory
@@ -143,7 +151,9 @@ sudo systemctl start stem
 `stem setup` takes the lock the daemon holds, so it refuses while the service
 runs; run as root, it writes as the account that owns the data directory, so
 the service can read the store. `--username NAME` picks a name other than
-`admin`, under the same rule as the setup page. The password must pass the same policy as the setup page. A daemon
+`admin`, under the same rule as the setup page. `--updates off` is the setup
+page's air-gapped choice: the install never looks for updates (the default,
+`on`, checks and notifies). The password must pass the same policy as the setup page. A daemon
 that is already set up is refused: reset a forgotten password with recovery.
 
 Password recovery replaces the password and removes the TOTP secret and every
@@ -166,7 +176,7 @@ it is removed once the account is stored.
 | ---------- | ------------- |
 | Linux `.deb` / `.rpm` | `/var/lib/stem` |
 | macOS `.pkg` / tarball (`install.sh`) | `/usr/local/stem` |
-| Windows zip (`install.ps1`) | `C:\ProgramData\stem` |
+| Windows `.msi` | `C:\ProgramData\stem` |
 
 The license state (`.license`) lives in the same directory, so the daemon and
 `stem license` agree on it; `STEM_DATA_DIR` moves both. With no daemon running,
@@ -431,37 +441,44 @@ Logs are in `/usr/local/stem/logs/stem.log`, which stem writes and rotates itsel
 
 ### Windows Service
 
-The Windows `.zip` (`stem-<version>-windows-amd64.zip` or `-arm64`) holds
-`stem.exe`, `stem.yaml` and `install.ps1`. Unzip it, then run the script from
-an elevated PowerShell in the unpacked directory:
+Windows x64 installs from `stem-<version>-windows-amd64.msi`. Double-click it,
+or install it unattended from an elevated prompt:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\install.ps1
+msiexec /i stem-<version>-windows-amd64.msi /qn
 ```
 
-The script refuses to run without Administrator rights, and:
+The MSI:
 
-- copies `stem.exe` to `C:\Program Files\Stem` and adds that directory to the
+- puts `stem.exe` in `C:\Program Files\Stem` and adds that directory to the
   system `PATH`;
-- registers the `Stem` service (display name "The Stem", automatic delayed
-  start), which runs `stem web` on port 8444 as `LocalSystem`;
-- adds a Windows Firewall rule named "Stem Web UI" for inbound TCP 8444 if one
-  does not exist;
-- starts the service and waits until port 8444 accepts connections, so a
-  daemon that refuses to start fails the install instead of printing success.
+- registers the `Stem` service (display name "The Stem"), which runs
+  `stem service run` on port 8444 as `LocalSystem` and restarts on failure;
+- creates `C:\ProgramData\stem` owned by Administrators, inheritance removed,
+  full control for SYSTEM and Administrators only;
+- adds a Windows Firewall rule, "Stem web interface", for inbound TCP 8444 on
+  domain and private networks, never public ones (`FIREWALL=0` skips it);
+- runs `stem setup reset` before the service starts, then `stem install-ca
+  --wait 60s` once it has (`TRUSTCERT=0` skips the trust);
+- registers the daily `Stem Update` task, which runs `stem update --scheduled`
+  as SYSTEM and makes no network call until updates are turned on in Settings;
+- on an interactive fresh install, opens the setup page, code filled in, in
+  the browser of the user at the console (`stem setup link --open`). A silent
+  `/qn` install opens nothing; run `stem setup link` from an elevated prompt for
+  the link.
+
+Uninstalling it (Apps > Installed apps, or `msiexec /x`) removes the
+certificate trust, the task, the firewall rule, the service and the program,
+and keeps `C:\ProgramData\stem`; `msiexec /x ... PURGE=1` removes that too.
+Installing a newer `.msi` upgrades in place and keeps the data. The MSI is not
+yet code-signed, so SmartScreen warns before it runs. Windows arm64 ships only
+the `.zip`, which holds `stem.exe` and a sample `stem.yaml` and does not
+install the service.
 
 State lives in `C:\ProgramData\stem`: `auth\`, `certs\`, the license
 state (`.license`), the data files and `logs\stem.log`. The service runs as
 `LocalSystem` and reads this directory, so whoever can write it can run code as
-SYSTEM. The script therefore fails closed and never tries to repair a tree it
-cannot trust. It refuses, untouched and listing the offending paths, a
-directory that is or contains a symbolic link or junction, anything under it
-owned by an account other than SYSTEM, Administrators or TrustedInstaller, an
-access entry of its own for any other account, or a directory DACL that lets
-another account write, delete or change permissions. Otherwise it creates the
-directory with, or replaces its access with, owner Administrators, inheritance
-removed and full control for SYSTEM and Administrators only, lets everything
-inside inherit that, and reads the result back, failing unless it holds.
+SYSTEM.
 
 The service never repairs anything. At every start it resolves the data
 directory and checks it with roots' `securedir`: it refuses to start if
@@ -469,24 +486,15 @@ the directory is missing, a link or junction, owned by anyone but SYSTEM,
 Administrators or TrustedInstaller, if its parent lets another account delete
 or replace it, or if anything under it, at any depth, is a link, has an
 untrusted owner, or grants another account write, delete or permission-change
-access. The repair is install.ps1. `stem service install` creates a missing
-directory with the same protected access and leaves an existing one to
-install.ps1 and the start-time check.
+access. Inspect such a directory and reinstall Stem. `stem service install`
+creates a missing directory with the same protected access and leaves an
+existing one to the start-time check.
 
 The same data directory holds the license for the service and for
 `stem license` from a console.
 
 `stem service install` also refuses to register a `stem.exe` outside
 `C:\Program Files\Stem`, because a SYSTEM service runs whatever its path names.
-
-install.ps1 offers to trust Stem's certificate ("Lets your browser open Stem
-without a security warning"), taken as yes when unattended; pass
-`-NoTrustCertificate` to skip it. uninstall.ps1 removes that trust and the
-service.
-
-Run install.ps1 again from a newer zip to upgrade: it stops the service,
-replaces the binary and points the service at it, and keeps the contents of
-`C:\ProgramData\stem`. `stem.yaml` is copied there only when it is missing.
 
 Manage the service from an elevated prompt:
 
@@ -497,7 +505,8 @@ stem service start
 stem service uninstall     # removes the service; the data directory stays
 ```
 
-The service restarts a daemon that fails twice, five seconds apart, and then
+The service restarts a daemon that fails twice (ten seconds apart as the MSI
+registers it, five as `stem service install` does), and then
 stays failed, so a refused start (the data directory unusable, port 8444 in
 use) shows up in `stem service status` and `logs\stem.log` instead of
 respinning. The service binds 8444 only and never falls back to a neighbouring
@@ -519,50 +528,56 @@ installs a newer version. `--source` takes `github` (the default), an
 `https://` mirror or an absolute directory for an air-gapped site; both lay
 releases out as `<base>/vX.Y.Z/<asset>`.
 
-Two opt-ins, both **off** on a new install, live under
-**Settings → License & updates → Updates**:
+The update mode lives under **Settings → License & updates → Updates**. First-run
+setup asks **Check for updates: on or off** (`stem setup --updates on|off` for a
+headless install), and Settings offers three choices:
 
-- **Check for updates.** The service looks for a newer release every 6 hours
-  and Settings shows it, with its release notes and an **Install** button.
-  Install asks for the administrator's password, like Restart, and starts the
-  same verified update as `sudo stem update`.
-- **Install updates automatically** (needs checking on). The daily run
-  installs a newer release unattended around 03:00 local time.
+- **Check and notify** (the default, and what "on" at setup means). Once setup
+  is complete the service looks for a newer release every 6 hours and Settings
+  shows it, with its release notes and an **Install** button. Install asks for
+  the administrator's password, like Restart, and starts the same verified
+  update as `sudo stem update`.
+- **Install automatically.** As above, and the daily run installs a newer
+  release unattended around 03:00 local time.
+- **Off** (what "off" at setup means). Stem makes no update request at all, so
+  an air-gapped install never calls out.
 
-While both are off, Stem makes no update request at all, so an air-gapped
-install never calls out. An update never stops a test or reflector run: an
-Install pressed during a run waits and starts as soon as the run ends, and an
-automatic install waits for the next day.
+Nothing calls out before first-run setup is complete, whatever the mode. An
+update never stops a test or reflector run: an Install pressed during a run
+waits and starts as soon as the run ends, and an automatic install waits for
+the next day.
 
-The same opt-ins from a script on the host:
+After a successful update the verb keeps the previous release and a copy of
+the state from before it, beside the data directory (`/var/lib/.stem-rollback`
+on Linux; budget about the data directory's size plus two release packages).
+Settings then offers **Roll back to** the previous version, with the password.
+A rollback restores that release _and that state_: everything saved since the
+update (results, users, passwords) is discarded, except the update mode. An
+automatic run does not reinstall a release that was rolled back; Install does.
+Windows keeps no rollback point yet.
+
+The same mode from a script on the host:
 
 ```bash
-sudo stem update --check on                                  # look, and offer Install
-sudo stem update --check on --automatic on                   # also install daily
-sudo stem update --check on --source /srv/stem-releases      # from a directory
-sudo stem update --check off                                 # both off
+sudo stem update --mode check                                # look, and offer Install
+sudo stem update --mode automatic                            # also install daily
+sudo stem update --mode check --source /srv/stem-releases    # from a directory
+sudo stem update --mode off                                  # never call out
 ```
 
 Settings shows the source but does not change it; set a mirror or directory
-with `--source` once, and the switches keep it.
+with `--source` once, and the mode keeps it. A mirror or directory publishes no
+release notes, so Settings links the release page instead, or shows none.
 
-Root-owned triggers run `stem update --scheduled`, which installs only when
-Install was pressed or automatic installs are on, and otherwise stops before
+Root-owned triggers run `stem update --scheduled`, which acts only when Install
+or Roll back was pressed or the mode is automatic, and otherwise stops before
 any network call. Each attempt's outcome shows under Updates.
 
 | Install | Daily run | Install button | Its log |
 | ------- | --------- | -------------- | ------- |
 | `.deb` / `.rpm` | `stem-update.timer` | `stem-update.path`, both enabled by the package | `journalctl -u stem-update` |
 | macOS `.pkg` / tarball | `/Library/LaunchDaemons/com.stem.update.plist` | the same daemon (`WatchPaths`) | `/usr/local/stem/logs/update.log` |
-| Windows zip | register it once (below) | waits for the daily task | the task's history |
-
-On Windows, register the task once from an elevated prompt, with the path
-where `stem.exe` was unpacked:
-
-```powershell
-schtasks /Create /TN "Stem update" /SC DAILY /ST 03:00 /RU SYSTEM `
-  /TR "\"C:\Program Files\Stem\stem.exe\" update --scheduled"
-```
+| Windows `.msi` | the `Stem Update` task, registered by the MSI | waits for the daily task | the task's history |
 
 The `.deb` asks once at install whether to turn automatic updates on, and the
 answer defaults to no. A noninteractive install (`DEBIAN_FRONTEND=noninteractive`,
@@ -573,7 +588,7 @@ unattended install:
 echo "stem stem/automatic-updates boolean true" | sudo debconf-set-selections
 ```
 
-A yes turns on both checking and automatic installs. A choice already saved
+A yes saves the automatic mode. A choice already saved
 from Settings or the CLI wins over the answer when the package is upgraded, and
 `dpkg --purge` forgets it. The `.rpm` cannot prompt, so it points to
 Settings → Updates instead.
@@ -603,7 +618,7 @@ sudo installer -pkg stem-<version>-darwin-arm64.pkg -target / -applyChoiceChange
 ```
 
 As with the `.deb`, a choice already saved from Settings or the CLI wins.
-`install.sh` leaves both opt-ins off; turn them on under Settings → Updates.
+`install.sh` leaves the mode to first-run setup.
 
 ### Create Service User
 
@@ -665,7 +680,7 @@ command.
 
 | Command | Web UI action, or why it stays a command |
 | --- | --- |
-| `sudo dpkg -i`, `sudo rpm -i`, the macOS `.pkg`, `sudo ./install.sh`, `upgrade.sh`, `uninstall.sh`, `install.ps1` | **Stays.** Installing and removing software is the host's package manager's job, and there is no Stem to open until it is installed. After that, updates come from Settings (below). |
+| `sudo dpkg -i`, `sudo rpm -i`, the macOS `.pkg`, `sudo ./install.sh`, `upgrade.sh`, `uninstall.sh`, the Windows `.msi` | **Stays.** Installing and removing software is the host's package manager's job, and there is no Stem to open until it is installed. After that, updates come from Settings (below). |
 | `debconf-set-selections`, `sudo installer -applyChoiceChangesXML` | **Stays.** These set installer choices for scripted installs. Settings > Updates changes the same choice afterwards. |
 | Reading the setup code (`sudo cat /var/lib/stem/setup/setup-code`), `sudo stem setup` | **Stays.** Reading a root-owned file on the host is the proof that the person setting Stem up controls the host. The setup page names the file. `stem setup` is the headless alternative to that page. |
 | Recovery trigger (`sudo touch /var/lib/stem/recovery/recover`) | **Stays**, for the same reason: it is the security boundary for a forgotten password. The recovery page names the token file. |
@@ -674,9 +689,9 @@ command.
 | `sudo stem reflect -i IFACE`, `sudo stem test …` | **UI.** Use the Reflector page and the test pages. The commands are for scripts on the daemon's host. They need root or the `stem` account because they read the daemon's local credential, which is mode 0600. |
 | `sudo stem reflect … --at-boot` | **UI planned** ([#2353](https://github.com/MustardSeedNetworks/stem/issues/2353)). Until then a reflector-only host records it once with this command. |
 | `sudo stem install-ca` | **UI.** Use **Settings > Daemon > Trust this certificate**, or the link under the sign-in form. It downloads the certificate for the computer you browse from. `install-ca` stays for the Stem host's own system store, which `curl` and other local clients read. The installers run it for you. |
-| `sudo stem update --automatic on/off` | **UI.** Use **Settings > Updates > Automatic updates**. |
-| `sudo stem update` (install now) | **UI planned** ([#2354](https://github.com/MustardSeedNetworks/stem/issues/2354)). Until then, turn automatic updates on, or run the command. |
-| `sudo stem update --automatic on --source DIR` | **Stays.** An offline update directory is install-time configuration for an air-gapped site. Settings shows the source. |
+| `sudo stem update --mode off/check/automatic` | **UI.** Use **Settings > Updates**. |
+| `sudo stem update` (install now) | **UI.** Use **Install** under **Settings > Updates**, which also shows the release notes and offers **Roll back** after an update. |
+| `sudo stem update --mode check --source DIR` | **Stays.** An offline update directory is install-time configuration for an air-gapped site. Settings shows the source. |
 | Restart: `sudo systemctl restart stem`, `launchctl kickstart -k`, `Restart-Service Stem` | **UI.** Use **Settings > Daemon > Restart Stem** ([Restarting from the web UI](#restarting-from-the-web-ui)). |
 | Start, stop, enable and status: `systemctl`, `launchctl`, `sc.exe` | **Stays.** The packages enable and start the service. A stopped daemon has no web UI to start it from, and status is for diagnosing one that does not answer. |
 | Manual source install: `sudo cp bin/stem`, `useradd`, `setcap` | **Stays.** These apply only to a hand-built install. The packages create the account and set the capabilities. |

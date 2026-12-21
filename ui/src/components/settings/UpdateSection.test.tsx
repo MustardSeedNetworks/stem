@@ -1,8 +1,8 @@
 /**
  * UpdateSection.test.tsx — Settings > Updates speaks the daemon's contract
- * (ADR-0012): GET on open, PUT both opt-ins with the CSRF header, the notice
- * and Install only while checking is on, and Install trades the password for
- * a step-up token (ADR-0013).
+ * (ADR-0012): GET on open, PUT the mode with the CSRF header, the notice, the
+ * release notes and Install only while updates are on, and Install and Roll
+ * back trade the password for a step-up token (ADR-0013).
  */
 
 import { render, screen, waitFor } from '@testing-library/react';
@@ -13,10 +13,12 @@ import { invalidateCsrfToken } from '../../lib/csrf';
 import { STEP_UP_HEADER } from '../../lib/stepUp';
 import { useAuthStore } from '../../stores/auth-store';
 import type { UpdateState } from '../../types/generated/update-state';
+import { UPDATE_CHANGELOG_ENDPOINT } from './UpdateChangelog';
 import {
   UPDATE_CHECK_ENDPOINT,
   UPDATE_ENDPOINT,
   UPDATE_INSTALL_ENDPOINT,
+  UPDATE_ROLLBACK_ENDPOINT,
   UPDATE_SETTINGS_ENDPOINT,
   UpdateSection,
 } from './UpdateSection';
@@ -33,17 +35,18 @@ function jsonResponse(body: unknown, status = 200): Response {
 
 function state(overrides: Partial<UpdateState> = {}): UpdateState {
   return {
-    settings: { check: false, automatic: false, source: '/srv/stem-mirror' },
+    settings: { mode: 'off', source: '/srv/stem-mirror' },
     availability: null,
     lastAttempt: null,
-    requestPending: false,
+    rollback: null,
+    pendingAction: null,
     runActive: false,
     ...overrides,
   };
 }
 
 const available: UpdateState = state({
-  settings: { check: true, automatic: false, source: 'github' },
+  settings: { mode: 'check', source: 'github' },
   availability: {
     checkedAt: '2026-12-16T12:00:00Z',
     running: '0.45.1',
@@ -52,6 +55,14 @@ const available: UpdateState = state({
     notesUrl: 'https://github.com/MustardSeedNetworks/stem/releases/tag/v0.46.0',
   },
 });
+
+const changelog = (): Response =>
+  jsonResponse({
+    target: '0.46.0',
+    notes: [
+      { tag: 'v0.46.0', body: '<b>Faster</b> RFC 2544 runs', publishedAt: '2026-12-15T00:00:00Z' },
+    ],
+  });
 
 type Handler = (init: RequestInit | undefined) => Response;
 let fetchMock: ReturnType<typeof vi.fn>;
@@ -90,67 +101,52 @@ afterEach(() => {
 });
 
 describe('UpdateSection', () => {
-  it('starts with both opt-ins off, no notice and the saved source', async () => {
+  it('starts with updates off, no notice and the saved source', async () => {
     daemon({ [UPDATE_ENDPOINT]: () => jsonResponse(state()) });
     render(<UpdateSection />);
 
-    const check = await screen.findByRole('switch', { name: 'Check for updates' });
-    expect(check).toHaveAttribute('aria-checked', 'false');
-    expect(screen.getByRole('switch', { name: 'Install updates automatically' })).toBeDisabled();
+    expect(await screen.findByRole('radio', { name: /^Off/ })).toBeChecked();
     expect(screen.getByTestId('settings-update-source')).toHaveTextContent('/srv/stem-mirror');
     expect(screen.queryByTestId('settings-update-availability')).toBeNull();
+    expect(screen.queryByTestId('settings-update-rollback')).toBeNull();
   });
 
-  it('turns checking on with PUT {check, automatic} and the CSRF header', async () => {
+  it.each([
+    ['check', /^Check and notify/],
+    ['automatic', /^Install automatically/],
+  ] as const)('saves the %s mode with PUT {mode} and the CSRF header', async (mode, name) => {
     daemon({
       [UPDATE_ENDPOINT]: () => jsonResponse(state()),
       [UPDATE_SETTINGS_ENDPOINT]: () =>
-        jsonResponse(state({ settings: { check: true, automatic: false, source: 'github' } })),
+        jsonResponse(state({ settings: { mode, source: 'github' } })),
     });
     render(<UpdateSection />);
 
-    await userEvent.click(await screen.findByRole('switch', { name: 'Check for updates' }));
+    await userEvent.click(await screen.findByRole('radio', { name }));
 
-    await waitFor(() => {
-      expect(screen.getByRole('switch', { name: 'Check for updates' })).toHaveAttribute(
-        'aria-checked',
-        'true',
-      );
-    });
+    await waitFor(() => expect(screen.getByRole('radio', { name })).toBeChecked());
     const [init] = calls(UPDATE_SETTINGS_ENDPOINT);
     expect(init?.method).toBe('PUT');
     expect(new Headers(init?.headers).get('X-Csrf-Token')).toBe(CSRF_TOKEN);
-    expect(JSON.parse(String(init?.body))).toEqual({ check: true, automatic: false });
+    expect(JSON.parse(String(init?.body))).toEqual({ mode });
     expect(screen.getByTestId('settings-update-availability')).toHaveTextContent(
       'Not checked yet.',
     );
   });
 
-  it('turning checking off turns automatic installs off too', async () => {
-    daemon({
-      [UPDATE_ENDPOINT]: () =>
-        jsonResponse(state({ settings: { check: true, automatic: true, source: 'github' } })),
-      [UPDATE_SETTINGS_ENDPOINT]: () => jsonResponse(state()),
-    });
-    render(<UpdateSection />);
-
-    await userEvent.click(await screen.findByRole('switch', { name: 'Check for updates' }));
-
-    await waitFor(() => expect(calls(UPDATE_SETTINGS_ENDPOINT)).toHaveLength(1));
-    expect(JSON.parse(String(calls(UPDATE_SETTINGS_ENDPOINT)[0]?.body))).toEqual({
-      check: false,
-      automatic: false,
-    });
-  });
-
   it('shows a newer release with its notes, and Check now asks the daemon', async () => {
     daemon({
       [UPDATE_ENDPOINT]: () => jsonResponse(available),
+      [UPDATE_CHANGELOG_ENDPOINT]: changelog,
       [UPDATE_CHECK_ENDPOINT]: () => jsonResponse(available),
     });
     render(<UpdateSection />);
 
     expect(await screen.findByText('Version 0.46.0 is available.')).toBeInTheDocument();
+    // The notes are the source's text: markup in them is shown, not rendered.
+    expect(await screen.findByTestId('settings-update-changelog-release')).toHaveTextContent(
+      'v0.46.0<b>Faster</b> RFC 2544 runs',
+    );
     expect(screen.getByTestId('settings-update-notes')).toHaveAttribute(
       'href',
       'https://github.com/MustardSeedNetworks/stem/releases/tag/v0.46.0',
@@ -164,8 +160,9 @@ describe('UpdateSection', () => {
       [UPDATE_ENDPOINT]: () => jsonResponse(available),
       '/api/v1/auth/step-up': () =>
         jsonResponse({ token: 'step-up-token', expiresAt: '2026-12-16T12:05:00Z' }),
+      [UPDATE_CHANGELOG_ENDPOINT]: changelog,
       [UPDATE_INSTALL_ENDPOINT]: () =>
-        jsonResponse({ ...available, requestPending: true, runActive: true }, 202),
+        jsonResponse({ ...available, pendingAction: 'install', runActive: true }, 202),
     });
     render(<UpdateSection />);
 
@@ -196,15 +193,15 @@ describe('UpdateSection', () => {
         ),
     });
     render(<UpdateSection />);
-    const toggle = await screen.findByRole('switch', { name: 'Check for updates' });
+    const check = await screen.findByRole('radio', { name: /^Check and notify/ });
 
-    await userEvent.click(toggle);
+    await userEvent.click(check);
 
     expect(await screen.findByTestId('action-error')).toHaveTextContent(
       'The update settings could not be saved.',
     );
     expect(screen.getByTestId('action-error-request-id')).toHaveTextContent('req-upd-1');
-    expect(toggle).toHaveAttribute('aria-checked', 'false');
+    expect(screen.getByRole('radio', { name: /^Off/ })).toBeChecked();
   });
 
   it('shows how the last attempt ended', async () => {
@@ -233,6 +230,8 @@ describe('UpdateSection', () => {
     ['up_to_date', 'already up to date (0.45.1)'],
     ['failed', 'Last update attempt failed'],
     ['run_active', 'waited for a running test or reflector'],
+    ['reverted', 'Rolled back from 0.45.1 to 0.46.0'],
+    ['held', 'skipped the release that was rolled back'],
     ['something_new', 'something_new'],
   ])('names the %s outcome', async (outcome, text) => {
     daemon({
@@ -251,7 +250,7 @@ describe('UpdateSection', () => {
   it('says when the source could not be reached, or that Stem is up to date', async () => {
     const checked = (error?: string): UpdateState =>
       state({
-        settings: { check: true, automatic: false, source: 'github' },
+        settings: { mode: 'check', source: 'github' },
         availability: {
           checkedAt: '2026-12-16T12:00:00Z',
           running: '0.45.1',
@@ -272,7 +271,10 @@ describe('UpdateSection', () => {
   });
 
   it('cancelling Install sends nothing', async () => {
-    daemon({ [UPDATE_ENDPOINT]: () => jsonResponse(available) });
+    daemon({
+      [UPDATE_ENDPOINT]: () => jsonResponse(available),
+      [UPDATE_CHANGELOG_ENDPOINT]: changelog,
+    });
     render(<UpdateSection />);
 
     await userEvent.click(await screen.findByTestId('settings-update-install'));
@@ -289,6 +291,7 @@ describe('UpdateSection', () => {
   it('keeps the dialog open with the reason when Install is refused', async () => {
     daemon({
       [UPDATE_ENDPOINT]: () => jsonResponse(available),
+      [UPDATE_CHANGELOG_ENDPOINT]: changelog,
       '/api/v1/auth/step-up': () =>
         jsonResponse({ token: 'step-up-token', expiresAt: '2026-12-16T12:05:00Z' }),
       [UPDATE_INSTALL_ENDPOINT]: () =>
@@ -313,6 +316,87 @@ describe('UpdateSection', () => {
     expect(await screen.findByTestId('settings-update-install-error')).toHaveTextContent(
       'No newer release is available to install.',
     );
+  });
+
+  it('Roll back warns what is discarded and sends the step-up token', async () => {
+    const updated = state({
+      rollback: { version: '0.45.1', replacedBy: '0.46.0', at: '2026-12-16T03:10:00Z' },
+    });
+    daemon({
+      [UPDATE_ENDPOINT]: () => jsonResponse(updated),
+      '/api/v1/auth/step-up': () =>
+        jsonResponse({ token: 'step-up-token', expiresAt: '2026-12-16T12:05:00Z' }),
+      [UPDATE_ROLLBACK_ENDPOINT]: () =>
+        jsonResponse({ ...updated, pendingAction: 'rollback' }, 202),
+    });
+    render(<UpdateSection />);
+
+    await userEvent.click(await screen.findByTestId('settings-update-rollback'));
+    expect(screen.getByTestId('settings-update-rollback-dialog')).toHaveTextContent(
+      'Everything saved since then is discarded',
+    );
+    await userEvent.type(
+      screen.getByTestId('settings-update-rollback-password'),
+      'admin-pass{Enter}',
+    );
+
+    expect(await screen.findByTestId('settings-update-pending')).toHaveTextContent(
+      'The rollback is starting',
+    );
+    const [init] = calls(UPDATE_ROLLBACK_ENDPOINT);
+    expect(new Headers(init?.headers).get(STEP_UP_HEADER)).toBe('step-up-token');
+    expect(screen.queryByTestId('settings-update-rollback')).toBeNull();
+  });
+
+  it('says why the release notes could not be fetched', async () => {
+    daemon({
+      [UPDATE_ENDPOINT]: () => jsonResponse(available),
+      [UPDATE_CHANGELOG_ENDPOINT]: () =>
+        jsonResponse(
+          { code: 'unreachable', message: 'The update source could not be reached.' },
+          502,
+        ),
+    });
+    render(<UpdateSection />);
+
+    expect(await screen.findByTestId('settings-update-changelog-error')).toHaveTextContent(
+      'The update source could not be reached.',
+    );
+  });
+
+  it('says when the source publishes no release notes', async () => {
+    daemon({
+      [UPDATE_ENDPOINT]: () => jsonResponse(available),
+      [UPDATE_CHANGELOG_ENDPOINT]: () => jsonResponse({ target: '0.46.0', notes: [] }),
+    });
+    render(<UpdateSection />);
+
+    await waitFor(() =>
+      expect(screen.getByTestId('settings-update-changelog')).toHaveTextContent(
+        'This source publishes no release notes.',
+      ),
+    );
+  });
+
+  it('asks for a mode again when the saved settings were refused, and saving one replaces them', async () => {
+    daemon({
+      [UPDATE_ENDPOINT]: () => jsonResponse(state({ settings: { mode: null, source: 'github' } })),
+      [UPDATE_SETTINGS_ENDPOINT]: () =>
+        jsonResponse(state({ settings: { mode: 'off', source: 'github' } })),
+    });
+    render(<UpdateSection />);
+
+    expect(await screen.findByTestId('settings-update-choose-again')).toHaveTextContent(
+      'The update settings need to be chosen again.',
+    );
+    for (const radio of screen.getAllByRole('radio')) expect(radio).not.toBeChecked();
+    expect(screen.queryByTestId('settings-update-availability')).toBeNull();
+
+    await userEvent.click(screen.getByRole('radio', { name: /^Off/ }));
+
+    await waitFor(() => expect(screen.getByRole('radio', { name: /^Off/ })).toBeChecked());
+    expect(JSON.parse(String(calls(UPDATE_SETTINGS_ENDPOINT)[0]?.body))).toEqual({ mode: 'off' });
+    expect(screen.queryByTestId('settings-update-choose-again')).toBeNull();
   });
 
   it('says why the settings could not be loaded', async () => {

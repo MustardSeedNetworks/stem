@@ -5,6 +5,7 @@ package api
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 	"time"
@@ -13,6 +14,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/authlog"
 	"github.com/MustardSeedNetworks/roots/pkg/credstore"
 	"github.com/MustardSeedNetworks/roots/pkg/setupcode"
+	"github.com/MustardSeedNetworks/roots/pkg/update"
 
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 )
@@ -29,7 +31,9 @@ func (s *Server) handleSetupStatus(w http.ResponseWriter, r *http.Request) {
 
 	// A claimed daemon answers only needsSetup: the administrator's name is
 	// not for an unauthenticated caller.
-	resp := setupcode.Status{NeedsSetup: false, DefaultUsername: "", SetupCodeStep: nil, ExpiresAt: nil}
+	resp := setupcode.Status{
+		NeedsSetup: false, DefaultUsername: "", SetupCodeStep: nil, ExpiresAt: nil, DefaultUpdates: "",
+	}
 	if s.needsInitialSetup() {
 		issued, err := s.setupCode()
 		if err != nil {
@@ -63,11 +67,14 @@ func (s *Server) setupCode() (setupcode.Issued, error) {
 }
 
 // handleSetupComplete claims an unclaimed daemon for the administrator the
-// operator names. The setup code proves the caller can read the host's data
-// directory, so neither a network peer nor a cross-site form can claim it. The
-// code is checked first, in constant time: a wrong or absent code never
-// reaches the username rule, the password policy or the hash, and a refused
-// name or password leaves the code valid.
+// operator names, with the operator's update choice. The setup code proves
+// the caller can read the host's data directory, so neither a network peer
+// nor a cross-site form can claim it. The code is checked first, in constant
+// time: a wrong or absent code never reaches the update choice, the username
+// rule, the password policy or the hash, and a refused choice, name or
+// password leaves the code valid. The update choice is saved before the
+// claim: a missing choice reads as on, so saving after the claim would leave
+// a moment in which an Off install could call out.
 func (s *Server) handleSetupComplete(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		writeMethodNotAllowed(w, r)
@@ -89,12 +96,20 @@ func (s *Server) handleSetupComplete(w http.ResponseWriter, r *http.Request) {
 
 	username := req.Username
 	err := s.setupCodes.Redeem(r.Context(), strings.TrimSpace(req.Code), func(context.Context) error {
+		if updatesErr := req.Updates.Validate(); updatesErr != nil {
+			return updatesErr
+		}
 		if nameErr := credstore.ValidateUsername(username); nameErr != nil {
 			return nameErr
 		}
 		hash, prepErr := s.preparePassword(r, username, req.Password)
 		if prepErr != nil {
 			return prepErr
+		}
+		s.updateMu.Lock()
+		defer s.updateMu.Unlock()
+		if saveErr := update.SaveSetupChoice(s.dataDir, req.Updates); saveErr != nil {
+			return fmt.Errorf("save the update choice: %w", saveErr)
 		}
 		return s.authManager.Claim(username, hash)
 	})
@@ -112,6 +127,10 @@ func (s *Server) handleSetupComplete(w http.ResponseWriter, r *http.Request) {
 		return
 	case errors.Is(err, credstore.ErrClaimed):
 		writeError(w, r, errSetupDone)
+		return
+	case errors.Is(err, setupcode.ErrUpdates):
+		writeError(w, r, apierr.Invalid("updates", "Choose whether stem checks for updates.",
+			`Send "on" or "off" as updates, then submit again.`))
 		return
 	case errors.Is(err, credstore.ErrUsername):
 		writeError(w, r, apierr.Invalid("username", "The username is not valid.",
@@ -131,7 +150,7 @@ func (s *Server) handleSetupComplete(w http.ResponseWriter, r *http.Request) {
 	s.republishConnection()
 
 	logging.Info("Initial setup completed - administrator account created",
-		"event", "auth.setup.complete", "username", username)
+		"event", "auth.setup.complete", "username", username, "updates", req.Updates)
 	logging.AuditPasswordChange(r.Context(), r, username,
 		logging.PasswordChangeSuccess, "", "none", "initial setup")
 

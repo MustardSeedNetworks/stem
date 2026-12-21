@@ -5,6 +5,8 @@ package main
 import (
 	"bytes"
 	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -12,6 +14,8 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/instance"
 	"github.com/MustardSeedNetworks/roots/pkg/password"
 	"github.com/MustardSeedNetworks/roots/pkg/passwordpolicy"
+	"github.com/MustardSeedNetworks/roots/pkg/setupcode"
+	"github.com/MustardSeedNetworks/roots/pkg/update"
 
 	"github.com/MustardSeedNetworks/stem/internal/auth"
 )
@@ -61,45 +65,67 @@ func TestRunSetup(t *testing.T) {
 		wantErr  error
 		wantUser string
 	}{
-		{name: "neither flag", opts: setupOptions{username: "admin"}, wantErr: errSetupFlags},
+		{
+			name:    "neither flag",
+			opts:    setupOptions{updates: setupcode.UpdatesOn, username: "admin"},
+			wantErr: errSetupFlags,
+		},
 		{
 			name:    "both flags",
-			opts:    setupOptions{username: "admin", generate: true, fromStdin: true},
+			opts:    setupOptions{updates: setupcode.UpdatesOn, username: "admin", generate: true, fromStdin: true},
 			wantErr: errSetupFlags,
 		},
 		{
 			name:    "weak password on stdin",
-			opts:    setupOptions{username: "admin", fromStdin: true},
+			opts:    setupOptions{updates: setupcode.UpdatesOn, username: "admin", fromStdin: true},
 			stdin:   "password1\n",
 			wantErr: passwordpolicy.ErrTooShort,
 		},
 		{
 			name:    "empty stdin",
-			opts:    setupOptions{username: "admin", fromStdin: true},
+			opts:    setupOptions{updates: setupcode.UpdatesOn, username: "admin", fromStdin: true},
 			wantErr: errors.New("any"),
 		},
 		{
 			name:     "password on stdin",
-			opts:     setupOptions{username: "operator", fromStdin: true},
+			opts:     setupOptions{updates: setupcode.UpdatesOn, username: "operator", fromStdin: true},
 			stdin:    setupTestPassword + "\n",
 			wantUser: "operator",
 		},
-		{name: "generated password", opts: setupOptions{username: "admin", generate: true}, wantUser: "admin"},
+		{
+			name:     "generated password",
+			opts:     setupOptions{updates: setupcode.UpdatesOn, username: "admin", generate: true},
+			wantUser: "admin",
+		},
 		{
 			name:    "username with a space",
-			opts:    setupOptions{username: "net ops", generate: true},
+			opts:    setupOptions{updates: setupcode.UpdatesOn, username: "net ops", generate: true},
 			wantErr: credstore.ErrUsername,
 		},
 		{
-			name:    "username too long",
-			opts:    setupOptions{username: strings.Repeat("a", credstore.MaxUsernameRunes+1), generate: true},
+			name: "username too long",
+			opts: setupOptions{
+				updates:  setupcode.UpdatesOn,
+				username: strings.Repeat("a", credstore.MaxUsernameRunes+1),
+				generate: true,
+			},
 			wantErr: credstore.ErrUsername,
 		},
 		{
-			name:    "already set up",
-			opts:    setupOptions{username: "admin", generate: true},
+			name:    "already set up keeps its update choice",
+			opts:    setupOptions{updates: setupcode.UpdatesOff, username: "admin", generate: true},
 			claimed: true,
 			wantErr: credstore.ErrClaimed,
+		},
+		{
+			name:     "updates off",
+			opts:     setupOptions{updates: setupcode.UpdatesOff, username: "admin", generate: true},
+			wantUser: "admin",
+		},
+		{
+			name:    "updates neither on nor off",
+			opts:    setupOptions{updates: "automatic", username: "admin", generate: true},
+			wantErr: setupcode.ErrUpdates,
 		},
 	}
 	for _, tt := range tests {
@@ -119,11 +145,35 @@ func TestRunSetup(t *testing.T) {
 			case tt.wantErr != nil && tt.wantErr.Error() != "any" && !errors.Is(err, tt.wantErr):
 				t.Fatalf("runSetup = %v, want %v", err, tt.wantErr)
 			case tt.wantErr != nil:
+				assertNoUpdateChoice(t, dataDir)
 				return
 			}
 
 			assertClaimed(t, dataDir, tt.wantUser, tt.opts, stdout.String())
+			assertUpdateChoice(t, dataDir, tt.opts.updates)
 		})
+	}
+}
+
+// assertNoUpdateChoice checks that a refused setup left the update choice as
+// it was: unset.
+func assertNoUpdateChoice(t *testing.T, dataDir string) {
+	t.Helper()
+	if _, err := os.Stat(filepath.Join(dataDir, update.SettingsName)); !os.IsNotExist(err) {
+		t.Fatalf("a refused setup wrote the update choice: %v", err)
+	}
+}
+
+// assertUpdateChoice checks that setup saved the update mode the choice
+// stands for.
+func assertUpdateChoice(t *testing.T, dataDir string, choice setupcode.Updates) {
+	t.Helper()
+	want := update.ModeCheck
+	if choice == setupcode.UpdatesOff {
+		want = update.ModeOff
+	}
+	if settings, err := update.LoadSettings(dataDir); err != nil || settings.Mode != want {
+		t.Fatalf("saved update mode = %q (%v), want %q", settings.Mode, err, want)
 	}
 }
 
@@ -161,8 +211,13 @@ func TestRunSetup_RefusesWhileTheDaemonHoldsTheDataDirectory(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = lock.Release() })
 
-	err = runSetup(t.Context(), setupOptions{username: "admin", generate: true}, dataDir, strings.NewReader(""),
-		&bytes.Buffer{})
+	err = runSetup(
+		t.Context(),
+		setupOptions{updates: setupcode.UpdatesOn, username: "admin", generate: true},
+		dataDir,
+		strings.NewReader(""),
+		&bytes.Buffer{},
+	)
 	if _, held := errors.AsType[*instance.HeldError](err); !held {
 		t.Fatalf("runSetup = %v, want a HeldError", err)
 	}

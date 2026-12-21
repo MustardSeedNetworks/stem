@@ -240,6 +240,46 @@ Settings). While check is off nothing makes an update request.
   `run_active`; the daemon rewrites the request when its last run ends, so
   the trigger fires again then.
 
+### Amendment 2026-12-20: update modes, changelog and operator rollback (FR-F4)
+
+Owner decision §36 (2026-12-19) makes updates on by default and adds the
+release notes and an operator rollback, from roots v0.64.0 (`pkg/update`,
+FR-F4). It supersedes the two opt-ins of the 2026-12-16 amendment.
+
+- `update.json` is `{"mode": "off" | "check" | "automatic", "source": …}`. A
+  missing file is **check** (look and notify, install on request). A file
+  with the old `check`/`automatic` keys is refused, which fails closed: the
+  install calls out nowhere until an operator saves a mode, which rewrites it
+  (pre-1.0, no migration). `PUT /api/v1/update/settings` takes `{"mode": …}`;
+  `stem update --mode off|check|automatic` replaces `--check` and
+  `--automatic`.
+- **First-run setup records the choice.** `POST /api/v1/setup/complete`
+  requires `updates: "on" | "off"`, and `stem setup` takes
+  `--updates on|off` (default on). On is check, off is off. The choice is
+  saved before the install is claimed, so an Off install never has a moment
+  in which the missing file reads as check. Nothing calls out before setup is
+  complete, whatever the mode (FR-F1's callout gate).
+- **Changelog.** `GET /api/v1/update/changelog` returns the notes of every
+  release newer than the running one, up to the release the last check found,
+  newest first. The target is that release, never the caller's choice. The
+  daemon fetches it once per target, because the unauthenticated GitHub API
+  allows 60 requests an hour per address. A mirror or directory publishes no
+  notes, and the list is empty. The notes are unsigned text and the UI shows
+  them as text, never as HTML.
+- **Rollback.** After a successful update the verb keeps the previous
+  release's verified artifacts and the state copy from before the update in
+  `.stem-rollback/` beside the data directory (0700, root-owned), and writes
+  `update-rollback.json` for the daemon. `POST /api/v1/update/rollback`
+  (CSRF, password step-up per ADR-0013) writes a rollback request; the verb
+  verifies both kept artifacts again, offline, and restores that release with
+  that state, so everything saved since the update is discarded except the
+  update mode. Settings says so before it asks for the password. The verb
+  handles a rollback request before any gate or Off check, because it makes
+  no network request. An automatic run does not reinstall the release that
+  was rolled back; an Install request does. Windows keeps no rollback point
+  yet (roots#524), and Settings offers none there. This deliberately
+  replaces step 8 of the sequence above, which removed the rollback artifact.
+
 ## Alternatives considered
 
 - **Shell out to `cosign`.** Rejected. Customer hosts do not have it, and it
@@ -260,9 +300,9 @@ Settings). While check is off nothing makes an update request.
   binary alone is 27 MB. govulncheck reported no reachable vulnerability in the
   probe. This is the largest single dependency addition stem would make, and it
   is the main thing for the owner to accept or reject.
-- **Hard Rule 3 still holds.** An install makes no update callout until an
-  operator runs `stem update` or turns the schedule on. Slice 2 proves that with
-  a network-blocked install that makes zero outbound attempts.
+- **Hard Rule 3, as amended by §36.** No install makes an update callout
+  before first-run setup completes, and an install set to off never makes one.
+  Updates are on by default after setup (the 2026-12-20 amendment).
 - **Doc change before release.** `NIAC_V1_SUPPORT_AND_COMMERCIAL.md` §3.2 has to
   be reworded before a release ships the verb (support row D-DOC-3).
 - **Sigstore rotation.** A stem built before a Sigstore key rotation needs one

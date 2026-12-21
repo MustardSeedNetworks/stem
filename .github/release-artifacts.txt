@@ -10,6 +10,7 @@ stem-{version}-darwin-arm64.pkg
 stem-{version}-linux-amd64.tar.gz
 stem-{version}-linux-arm64.tar.gz
 stem-{version}-windows-amd64.zip
+stem-{version}-windows-amd64.msi
 stem-{version}-windows-arm64.zip
 stem_{version}_amd64.deb
 stem_{version}_arm64.deb

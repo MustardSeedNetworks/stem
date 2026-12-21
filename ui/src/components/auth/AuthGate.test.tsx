@@ -13,10 +13,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAuthStore } from '../../stores/auth-store';
 import { AuthGate } from './AuthGate';
 
-vi.mock('../setup/SetupWizard', () => ({
-  SetupWizard: ({ defaultUsername }: { defaultUsername?: string }) => (
-    <div data-testid="stub-setup-wizard">setup for {defaultUsername}</div>
-  ),
+vi.mock('../setup/FirstRunSetup', () => ({
+  FirstRunSetup: () => <div data-testid="stub-setup-wizard">first-run setup</div>,
 }));
 
 vi.mock('../recovery/RecoveryForm', () => ({
@@ -110,7 +108,7 @@ describe('AuthGate — which surface is shown', () => {
     });
     render(<AuthGate />);
 
-    expect(screen.getByTestId('stub-setup-wizard')).toHaveTextContent('setup for admin');
+    expect(screen.getByTestId('stub-setup-wizard')).toHaveTextContent('first-run setup');
     expect(screen.queryByTestId('login-title')).toBeNull();
   });
 

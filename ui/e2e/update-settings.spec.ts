@@ -7,17 +7,18 @@ import { openSettingsTab } from './helpers/settings';
 
 /**
  * Settings > Updates — against the real daemon, nothing stubbed (STM-21
- * acceptance: the opt-in round-trips). A fresh daemon reads both opt-ins off;
- * turning checking on survives a reload, which only the file the daemon wrote
- * can explain; the test turns it off again so the shared daemon is left as it
- * was found. Nothing presses Check now, so the run makes no update request.
+ * acceptance: the mode round-trips). The suite's daemon was set up with
+ * updates off; choosing Check and notify survives a reload, which only the
+ * file the daemon wrote can explain; the test chooses Off again so the shared
+ * daemon is left as it was found. Nothing presses Check now, so the run makes
+ * no update request.
  *
- * One daemon, and so one opt-in file, serves both browser projects in
- * parallel: two copies of this test would flip each other's switch. It runs
- * in Chromium only; the switch's rendering is covered by UpdateSection.test.
+ * One daemon, and so one settings file, serves both browser projects in
+ * parallel: two copies of this test would change each other's mode. It runs
+ * in Chromium only; the choice's rendering is covered by UpdateSection.test.
  */
 
-test.describe('Update checking toggle', () => {
+test.describe('Update mode', () => {
   test.skip(
     ({ browserName }) => browserName !== 'chromium',
     'the opt-in is one file on the shared daemon',
@@ -32,21 +33,21 @@ test.describe('Update checking toggle', () => {
     await rail(page, 'rail-settings').click();
     await openSettingsTab(page, 'License & updates');
     const section = page.getByTestId('settings-update-section');
-    const toggle = section.getByRole('switch', { name: 'Check for updates' });
+    const off = section.getByTestId('settings-update-mode-off');
+    const check = section.getByTestId('settings-update-mode-check');
 
-    await expect(toggle).toHaveAttribute('aria-checked', 'false');
-    await expect(
-      section.getByRole('switch', { name: 'Install updates automatically' }),
-    ).toBeDisabled();
+    await expect(off).toBeChecked();
     await expect(section.getByTestId('settings-update-source')).toHaveText('github');
 
     const saved = page.waitForResponse(
       (response) =>
         response.url().endsWith('/api/v1/update/settings') && response.request().method() === 'PUT',
     );
-    await toggle.click();
+    // The choice is the daemon's: it moves when the PUT is answered, so the
+    // radio is clicked rather than checked.
+    await check.click();
     expect((await saved).status()).toBe(200);
-    await expect(toggle).toHaveAttribute('aria-checked', 'true');
+    await expect(check).toBeChecked();
     await expect(section.getByTestId('settings-update-availability')).toContainText(
       'Not checked yet.',
     );
@@ -54,19 +55,19 @@ test.describe('Update checking toggle', () => {
     await page.reload();
     await rail(page, 'rail-settings').click();
     await openSettingsTab(page, 'License & updates');
-    await expect(toggle).toHaveAttribute('aria-checked', 'true');
+    await expect(check).toBeChecked();
 
-    await toggle.click();
-    await expect(toggle).toHaveAttribute('aria-checked', 'false');
+    await off.click();
+    await expect(off).toBeChecked();
     await page.reload();
     await rail(page, 'rail-settings').click();
     await openSettingsTab(page, 'License & updates');
-    await expect(toggle).toHaveAttribute('aria-checked', 'false');
+    await expect(off).toBeChecked();
   });
 });
 
 /**
- * A failed save says why and what to do, beside the switch, and the switch
+ * A failed save says why and what to do, beside the choice, and the choice
  * does not claim a state the daemon did not keep.
  *
  * The daemon cannot be made to fail this write from a browser (its data
@@ -75,14 +76,15 @@ test.describe('Update checking toggle', () => {
  * refusal through apierr.Write (internal/api/errors.go).
  */
 const offState = {
-  settings: { check: false, automatic: false, source: 'github' },
+  settings: { mode: 'off', source: 'github' },
   availability: null,
   lastAttempt: null,
-  requestPending: false,
+  rollback: null,
+  pendingAction: null,
   runActive: false,
 };
 
-test.describe('Update checking toggle, failed save', () => {
+test.describe('Update mode, failed save', () => {
   test.beforeEach(async ({ page }) => {
     await skipSetupWizard(page);
   });
@@ -94,7 +96,7 @@ test.describe('Update checking toggle, failed save', () => {
       hint: 'Give the service account write access to it; check with `ls -l /var/lib/stem/update.json`.',
       requestId: 'E2EUPDATESAVE01',
     };
-    // The other spec in this file flips the real switch on the shared daemon,
+    // The other spec in this file changes the real mode on the shared daemon,
     // so the GET is pinned too: this test starts from "off" whatever that one
     // is doing.
     await page.route('**/api/v1/update', async (route) => {
@@ -117,22 +119,22 @@ test.describe('Update checking toggle, failed save', () => {
     await rail(page, 'rail-settings').click();
     await openSettingsTab(page, 'License & updates');
     const section = page.getByTestId('settings-update-section');
-    const toggle = section.getByRole('switch', { name: 'Check for updates' });
-    await expect(toggle).toHaveAttribute('aria-checked', 'false');
+    await expect(section.getByTestId('settings-update-mode-off')).toBeChecked();
 
-    await toggle.click();
+    await section.getByTestId('settings-update-mode-check').click();
 
     const error = page.getByTestId('settings-update-error');
     await expect(error.getByTestId('action-error')).toContainText(refusal.message);
     await expect(error.getByTestId('action-error-hint')).toContainText('write access');
     await expect(error.getByTestId('action-error-request-id')).toContainText(refusal.requestId);
-    await expect(toggle).toHaveAttribute('aria-checked', 'false');
+    await expect(section.getByTestId('settings-update-mode-off')).toBeChecked();
   });
 });
 
 /**
- * Install: a newer release found by a check shows its version with an
- * Install button; Install asks for the password and sends the step-up token.
+ * Install: a newer release found by a check shows its version, its release
+ * notes as text and an Install button; Install asks for the password and
+ * sends the step-up token.
  * The daemon cannot be made to find a release from a browser, so the update
  * routes are answered with what it writes; the step-up is the real daemon's.
  */
@@ -144,7 +146,7 @@ test.describe('Install a newer release', () => {
   test('confirms with the password and shows the waiting install', async ({ page }) => {
     const available = {
       ...offState,
-      settings: { check: true, automatic: false, source: 'github' },
+      settings: { mode: 'check', source: 'github' },
       availability: {
         checkedAt: '2026-12-16T12:00:00Z',
         running: '0.45.1',
@@ -161,12 +163,28 @@ test.describe('Install a newer release', () => {
         body: JSON.stringify(available),
       });
     });
+    await page.route('**/api/v1/update/changelog', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          target: '0.46.0',
+          notes: [
+            {
+              tag: 'v0.46.0',
+              body: '<img src=x onerror=alert(1)> Faster RFC 2544 runs',
+              publishedAt: '2026-12-15T00:00:00Z',
+            },
+          ],
+        }),
+      });
+    });
     await page.route('**/api/v1/update/install', async (route) => {
       stepUpToken = route.request().headers()['x-stem-step-up'] ?? null;
       await route.fulfill({
         status: 202,
         contentType: 'application/json',
-        body: JSON.stringify({ ...available, requestPending: true }),
+        body: JSON.stringify({ ...available, pendingAction: 'install' }),
       });
     });
 
@@ -175,6 +193,10 @@ test.describe('Install a newer release', () => {
     await openSettingsTab(page, 'License & updates');
     const section = page.getByTestId('settings-update-section');
     await expect(section).toContainText('Version 0.46.0 is available.');
+    // The notes are the source's unsigned text: markup is shown, never run.
+    const notes = section.getByTestId('settings-update-changelog-release');
+    await expect(notes).toContainText('<img src=x onerror=alert(1)> Faster RFC 2544 runs');
+    await expect(notes.locator('img')).toHaveCount(0);
 
     await section.getByTestId('settings-update-install').click();
     await page.getByTestId('settings-update-install-password').fill(TEST_CREDENTIALS.password);
@@ -182,6 +204,58 @@ test.describe('Install a newer release', () => {
 
     await expect(section.getByTestId('settings-update-pending')).toContainText(
       'The install is starting',
+    );
+    expect(stepUpToken).not.toBeNull();
+  });
+});
+
+/**
+ * Roll back: after an update, Roll back names the release it returns to,
+ * warns that everything saved since the update is discarded, and sends the
+ * step-up token. The rollback point exists only after a real update, so the
+ * update routes are answered with what the daemon writes.
+ */
+test.describe('Roll back an update', () => {
+  test.beforeEach(async ({ page }) => {
+    await skipSetupWizard(page);
+  });
+
+  test('warns, confirms with the password and shows the waiting rollback', async ({ page }) => {
+    const updated = {
+      ...offState,
+      rollback: { version: '0.45.1', replacedBy: '0.46.0', at: '2026-12-16T03:10:00Z' },
+    };
+    let stepUpToken: string | null = null;
+    await page.route('**/api/v1/update', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(updated),
+      });
+    });
+    await page.route('**/api/v1/update/rollback', async (route) => {
+      stepUpToken = route.request().headers()['x-stem-step-up'] ?? null;
+      await route.fulfill({
+        status: 202,
+        contentType: 'application/json',
+        body: JSON.stringify({ ...updated, pendingAction: 'rollback' }),
+      });
+    });
+
+    await page.goto('/');
+    await rail(page, 'rail-settings').click();
+    await openSettingsTab(page, 'License & updates');
+    const section = page.getByTestId('settings-update-section');
+
+    await section.getByTestId('settings-update-rollback').click();
+    await expect(page.getByTestId('settings-update-rollback-dialog')).toContainText(
+      'Everything saved since then is discarded',
+    );
+    await page.getByTestId('settings-update-rollback-password').fill(TEST_CREDENTIALS.password);
+    await page.getByTestId('settings-update-rollback-confirm').click();
+
+    await expect(section.getByTestId('settings-update-pending')).toContainText(
+      'The rollback is starting',
     );
     expect(stepUpToken).not.toBeNull();
   });

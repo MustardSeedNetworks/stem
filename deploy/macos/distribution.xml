@@ -13,6 +13,7 @@
         <line choice="com.stem.pkg"/>
         <line choice="com.stem.trust"/>
         <line choice="com.stem.autoupdate"/>
+        <line choice="com.stem.open-setup"/>
     </choices-outline>
     <choice id="com.stem.pkg" title="The Stem" enabled="false">
         <pkg-ref id="com.stem.pkg"/>
@@ -25,7 +26,14 @@
             description="Once a day, around 03:00, Stem checks for a newer release, verifies its signature and provenance, and installs it. It never updates while a test is running, and a failed update rolls back. Leave this off on a network without internet access. You can change it later in Settings &gt; Updates.">
         <pkg-ref id="com.stem.autoupdate.pkg"/>
     </choice>
+    <!-- Opens the first-run page in the console user's browser; skipped by a
+         command-line install. -->
+    <choice id="com.stem.open-setup" title="Open the setup page" visible="false"
+            start_selected="true" enabled="false">
+        <pkg-ref id="com.stem.open-setup.pkg"/>
+    </choice>
     <pkg-ref id="com.stem.pkg" version="__VERSION__" onConclusion="none">stem-component.pkg</pkg-ref>
     <pkg-ref id="com.stem.trust.pkg" version="__VERSION__" onConclusion="none">stem-trust.pkg</pkg-ref>
     <pkg-ref id="com.stem.autoupdate.pkg" version="__VERSION__" onConclusion="none">stem-autoupdate.pkg</pkg-ref>
+    <pkg-ref id="com.stem.open-setup.pkg" version="__VERSION__" onConclusion="none">stem-open-setup.pkg</pkg-ref>
 </installer-gui-script>
