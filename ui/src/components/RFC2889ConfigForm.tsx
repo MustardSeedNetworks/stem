@@ -90,13 +90,10 @@ export function RFC2889ConfigForm({
 
   // The React Compiler memoizes a render-time watch(), so the form would keep
   // drawing the values it first rendered; useWatch subscribes properly.
-  const {
-    frameSize = 0,
-    duration = 0,
-    warmup = 0,
-    portCount = 0,
-    pattern = 0,
-  } = useWatch({ control });
+  const { frameSize, duration, warmup, portCount, pattern } = {
+    ...defaultRFC2889Config,
+    ...useWatch({ control }),
+  };
   const { t } = useTranslation(['settings', 'help']);
 
   if (!hasRFC2889Tests) {

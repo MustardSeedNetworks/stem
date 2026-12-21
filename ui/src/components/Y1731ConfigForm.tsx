@@ -95,17 +95,17 @@ export function Y1731ConfigForm({
   // The React Compiler memoizes a render-time watch(), so the form would keep
   // drawing the values it first rendered; useWatch subscribes properly.
   const {
-    mepId = 0,
-    megLevel = 0,
-    megId = '',
-    ccmInterval = 0,
-    priority = 0,
-    priorityTagged = false,
-    frameSize = 0,
-    intervalMs = 0,
-    count = 0,
-    duration = 0,
-  } = useWatch({ control });
+    mepId,
+    megLevel,
+    megId,
+    ccmInterval,
+    priority,
+    priorityTagged,
+    frameSize,
+    intervalMs,
+    count,
+    duration,
+  } = { ...defaultY1731Config, ...useWatch({ control }) };
   const { t } = useTranslation(['settings', 'help']);
 
   if (!hasY1731Tests) {

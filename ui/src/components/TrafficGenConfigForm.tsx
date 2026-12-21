@@ -72,7 +72,10 @@ export function TrafficGenConfigForm({
 
   // The React Compiler memoizes a render-time watch(), so the form would keep
   // drawing the values it first rendered; useWatch subscribes properly.
-  const { frameSize = 0, ratePct = 0, duration = 0, warmup = 0 } = useWatch({ control });
+  const { frameSize, ratePct, duration, warmup } = {
+    ...defaultTrafficGenConfig,
+    ...useWatch({ control }),
+  };
   const { t } = useTranslation(['settings', 'help']);
 
   if (!hasTrafficGenTests) {

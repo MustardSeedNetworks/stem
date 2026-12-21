@@ -94,15 +94,10 @@ export function RFC6349ConfigForm({
 
   // The React Compiler memoizes a render-time watch(), so the form would keep
   // drawing the values it first rendered; useWatch subscribes properly.
-  const {
-    targetRateMbps = 0,
-    minRTTMs = 0,
-    maxRTTMs = 0,
-    rwndSize = 0,
-    duration = 0,
-    parallelStreams = 0,
-    mode = 0,
-  } = useWatch({ control });
+  const { targetRateMbps, minRTTMs, maxRTTMs, rwndSize, duration, parallelStreams, mode } = {
+    ...defaultRFC6349Config,
+    ...useWatch({ control }),
+  };
   const { t } = useTranslation(['settings', 'help']);
 
   if (!hasRFC6349Tests) {
