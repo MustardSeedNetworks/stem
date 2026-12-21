@@ -29,6 +29,7 @@ const BASE = {
   loginError: null,
   mfaPending: null,
   setupStatus: null,
+  setupError: null,
   setupChecked: true,
   recoveryStatus: null,
   showRecoveryForm: false,
@@ -71,6 +72,23 @@ describe('AuthGate — which surface is shown', () => {
     setState({ setupChecked: false });
     render(<AuthGate />);
 
+    expect(screen.queryByTestId('login-title')).toBeNull();
+    expect(screen.queryByTestId('stub-setup-wizard')).toBeNull();
+  });
+
+  it("shows the daemon's reason, not the login modal, when setup cannot be offered", () => {
+    setState({
+      setupError: {
+        code: 'unavailable',
+        message: 'Setup is unavailable: the service could not write the one-time setup code.',
+        hint: 'Run `stem setup --generate-password`.',
+      },
+    });
+    render(<AuthGate />);
+
+    expect(screen.getByTestId('setup-unavailable')).toHaveTextContent(
+      'could not write the one-time setup code',
+    );
     expect(screen.queryByTestId('login-title')).toBeNull();
     expect(screen.queryByTestId('stub-setup-wizard')).toBeNull();
   });

@@ -41,6 +41,7 @@ export function AuthGate(): ReactElement {
   const mfaPending = useAuthStore((s) => s.mfaPending);
   const setupStatus = useAuthStore((s) => s.setupStatus);
   const setupChecked = useAuthStore((s) => s.setupChecked);
+  const setupError = useAuthStore((s) => s.setupError);
   const recoveryStatus = useAuthStore((s) => s.recoveryStatus);
   const showRecoveryForm = useAuthStore((s) => s.showRecoveryForm);
   const restartingSince = useAuthStore((s) => s.restartingSince);
@@ -147,6 +148,24 @@ export function AuthGate(): ReactElement {
         <FirstRunSetup signIn={handleSetupLogin} onDone={handleSetupDone} />
       ) : null}
 
+      {/* Setup is pending but the daemon could not write the setup code:
+          its own message and hint say what to do on the host. */}
+      {setupChecked && setupError ? (
+        <div className="fixed inset-0 z-50 flex-center bg-scrim/60 backdrop-blur-sm">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="setup-unavailable-title"
+            className="w-full max-w-md rounded-3xl border border-surface-border bg-surface-raised pad-lg shadow-2xl"
+          >
+            <h2 id="setup-unavailable-title" className="mb-4 heading-3 text-text-primary">
+              {t('common:app.title')}
+            </h2>
+            <ActionErrorNotice error={setupError} wrapperTestId="setup-unavailable" />
+          </div>
+        </div>
+      ) : null}
+
       {/* Recovery Form - shown when user clicks "Forgot Password" and recovery is available */}
       {showRecoveryForm && recoveryStatus?.active ? (
         <RecoveryForm
@@ -164,6 +183,7 @@ export function AuthGate(): ReactElement {
           operator got an empty page with no way back to the login form. */}
       {!isAuthenticated &&
       setupChecked &&
+      !setupError &&
       !setupStatus?.needsSetup &&
       !(showRecoveryForm && recoveryStatus?.active) ? (
         <div className="fixed inset-0 z-50 flex-center bg-scrim/60 backdrop-blur-sm">
