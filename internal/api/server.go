@@ -176,6 +176,7 @@ type Server struct {
 	passkeys          *passkey.Service             // nil when the WebAuthn origin is not a valid relying party
 	passkeyCeremonies *passkey.Store               // pending passkey ceremonies, each bound to its browser
 	setupCodes        *setupcode.Manager           // one-time first-run setup code under <dataDir>/setup
+	setupCodesErr     error                        // why setupCodes is nil
 	recovery          *recovery.Manager            // password recovery trigger and token under <dataDir>/recovery
 	hashPassword      func(string) (string, error) // password.Hash; a field so tests can count hashes
 	fleet             *fleet.Directory             // Sibling-product discovery behind the header switcher
@@ -310,7 +311,10 @@ func NewServer(listen ListenAddr, interfaces ifapproval.Store) (*Server, error) 
 type credentials struct {
 	manager    *auth.Manager
 	setupCodes *setupcode.Manager
-	recovery   *recovery.Manager
+	// setupCodesErr is why setupCodes is nil: the setup code directory could
+	// not be prepared. The daemon still starts and setup/status answers 503.
+	setupCodesErr error
+	recovery      *recovery.Manager
 }
 
 // openCredentials opens the credential store and the setup-code and recovery
@@ -332,15 +336,18 @@ func openCredentials(dataDir string) (credentials, error) {
 	if err != nil {
 		return credentials{}, fmt.Errorf("authentication setup failed: %w", err)
 	}
-	setupCodes, err := setupcode.New(paths.Setup, setupcode.DefaultTTL, setupcode.Options{Trust: trust, FileName: ""})
-	if err != nil {
-		return credentials{}, fmt.Errorf("prepare the setup code directory: %w", err)
-	}
 	recoveryMgr, err := recovery.New(paths.Recovery, recovery.DefaultTTL, recovery.Options{Trust: trust})
 	if err != nil {
 		return credentials{}, fmt.Errorf("prepare the recovery directory: %w", err)
 	}
-	return credentials{manager: manager, setupCodes: setupCodes, recovery: recoveryMgr}, nil
+	creds := credentials{manager: manager, recovery: recoveryMgr}
+	creds.setupCodes, creds.setupCodesErr = setupcode.New(paths.Setup, setupcode.DefaultTTL,
+		setupcode.Options{Trust: trust, FileName: ""})
+	if creds.setupCodesErr != nil {
+		logging.Error("Failed to prepare the setup code directory; setup cannot complete",
+			"event", "auth.setup.token_failed", "error", creds.setupCodesErr)
+	}
+	return creds, nil
 }
 
 // newLockedServer builds the Server once the instance lock on dataDir is held.
@@ -416,7 +423,7 @@ func newLockedServer(
 		s.csrfManager.Stop()
 		return nil, err
 	}
-	s.setupCodes = creds.setupCodes
+	s.setupCodes, s.setupCodesErr = creds.setupCodes, creds.setupCodesErr
 	s.recovery = creds.recovery
 	s.hashPassword = password.Hash
 

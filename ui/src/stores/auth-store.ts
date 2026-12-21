@@ -46,8 +46,8 @@ import { isValidAuthResponse } from '../types/api';
 import { deadlineExpired, requestDeadline } from '../utils/http';
 import { logWarn } from '../utils/logger';
 import {
+  fetchSetupStatus,
   parseRecoveryStatus,
-  parseSetupStatus,
   type RecoveryStatus,
   type SetupStatus,
 } from './auth-status';
@@ -195,6 +195,8 @@ interface AuthState {
   logoutError: ApiError | null;
   mfaPending: { mfaToken: string; factor: string } | null;
   setupStatus: SetupStatus | null;
+  /** Why pending setup cannot be offered: setup/status answered 503. */
+  setupError: ApiError | null;
   setupChecked: boolean;
   recoveryStatus: RecoveryStatus | null;
   showRecoveryForm: boolean;
@@ -280,6 +282,7 @@ export const useAuthStore = create<AuthStore>()(
       logoutError: null,
       mfaPending: null,
       setupStatus: null,
+      setupError: null,
       setupChecked: false,
       recoveryStatus: null,
       showRecoveryForm: false,
@@ -469,13 +472,10 @@ export const useAuthStore = create<AuthStore>()(
 
       checkStatuses: async (): Promise<void> => {
         try {
-          const setupResponse = await fetch('/api/v1/setup/status', {
-            method: 'GET',
-            credentials: 'include',
-          });
-          if (setupResponse.ok) {
+          const setup = await fetchSetupStatus();
+          if (setup) {
             set(
-              { setupStatus: parseSetupStatus(await setupResponse.json()) },
+              { setupStatus: setup.status, setupError: setup.error },
               false,
               'checkStatuses/setup',
             );
