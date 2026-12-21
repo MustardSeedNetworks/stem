@@ -7,8 +7,13 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import i18n from 'i18next';
+import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { defaultTrafficGenConfig, TrafficGenConfigForm } from './TrafficGenConfigForm';
+import {
+  defaultTrafficGenConfig,
+  type TrafficGenConfig,
+  TrafficGenConfigForm,
+} from './TrafficGenConfigForm';
 
 function renderForm(overrides: Partial<typeof defaultTrafficGenConfig> = {}) {
   return render(
@@ -82,6 +87,38 @@ describe('TrafficGenConfigForm — store sync', () => {
 
     await waitFor(() =>
       expect(setConfig).toHaveBeenLastCalledWith(expect.objectContaining({ ratePct: 25 })),
+    );
+  });
+});
+
+function StatefulTrafficGenForm() {
+  const [config, setConfig] = useState<TrafficGenConfig>(defaultTrafficGenConfig);
+  return (
+    <TrafficGenConfigForm config={config} setConfig={setConfig} selectedTests={['custom_stream']} />
+  );
+}
+
+/* The React Compiler memoizes a render-time watch(), so the summary kept the
+   duration it first drew while the config changed underneath it (D-STEM-117). */
+describe('TrafficGenConfigForm — summary follows the form', () => {
+  it('redraws the duration a changed field sets', async () => {
+    render(<StatefulTrafficGenForm />);
+
+    const duration = screen.getByLabelText(
+      i18n.t('settings:testConfig.trafficgen.traffic.duration'),
+    );
+    await userEvent.clear(duration);
+    await userEvent.type(duration, '45');
+
+    await waitFor(() =>
+      expect(
+        screen.getByText(
+          i18n.t('settings:testConfig.trafficgen.summary.duration', {
+            duration: 45,
+            warmup: defaultTrafficGenConfig.warmup,
+          }),
+        ),
+      ).toBeInTheDocument(),
     );
   });
 });
