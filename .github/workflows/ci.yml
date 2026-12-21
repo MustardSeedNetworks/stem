@@ -1473,7 +1473,7 @@ jobs:
 
       # The inputs match release.yml's windows-msi job.
       - name: Build the MSI
-        uses: MustardSeedNetworks/.github/.github/actions/windows-msi@68586147295bbdb3a4b3358d2dda77df0e74f319 # v1.21.0
+        uses: MustardSeedNetworks/.github/.github/actions/windows-msi@7249cc2aa15449e03df9b5ec203d1d63d5afdc5c # v1.22.0
         with:
           product-name: Stem
           version: ${{ env.EXPECTED_VERSION }}
@@ -1492,7 +1492,7 @@ jobs:
           output: stem-windows-amd64.msi
 
       - name: Install, check, uninstall
-        uses: MustardSeedNetworks/.github/.github/actions/windows-msi-smoke@68586147295bbdb3a4b3358d2dda77df0e74f319 # v1.21.0
+        uses: MustardSeedNetworks/.github/.github/actions/windows-msi-smoke@7249cc2aa15449e03df9b5ec203d1d63d5afdc5c # v1.22.0
         with:
           msi: stem-windows-amd64.msi
           product-name: Stem
