@@ -94,7 +94,8 @@ security-secrets: ## Scan for secrets in codebase
 	$(call timer-start,security-secrets)
 	@if command -v gitleaks >/dev/null 2>&1; then \
 		if [ -f .gitleaks.toml ]; then \
-			gitleaks detect --source . --config .gitleaks.toml --verbose; \
+			gitleaks detect --source . --config .gitleaks.toml --verbose && \
+			./scripts/tests/gitleaks-config-test.sh; \
 		else \
 			gitleaks detect --source . --verbose; \
 		fi; \

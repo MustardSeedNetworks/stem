@@ -1793,6 +1793,8 @@ jobs:
     permissions:
       contents: read
     uses: MustardSeedNetworks/.github/.github/workflows/gitleaks.yml@bf1952610a78603b7618d3b009e8e52d25da2aef # v1.28.0
+    with:
+      config-test: scripts/tests/gitleaks-config-test.sh
 
   # A release PR queued behind a releasable commit would merge with a stale
   # changelog (roots v0.65.3 shipped F-96 without one). merge_group only;
