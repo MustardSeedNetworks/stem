@@ -3,10 +3,12 @@
 package license
 
 import (
+	"fmt"
 	"path/filepath"
 
 	fnd "github.com/MustardSeedNetworks/roots/pkg/license"
 
+	"github.com/MustardSeedNetworks/stem/internal/auth"
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
 )
 
@@ -24,7 +26,15 @@ func Load() (*Manager, error) {
 // LoadFromDir is Load rooted at configDir. Tests use it to keep activation
 // state in a temp directory instead of the developer's real data directory.
 func LoadFromDir(configDir string) (*Manager, error) {
-	return fnd.NewManagerWithDir(fnd.NewProductionVerifier(Policy()), Policy(), configDir)
+	abs, err := filepath.Abs(configDir)
+	if err != nil {
+		return nil, fmt.Errorf("resolve the license directory %q: %w", configDir, err)
+	}
+	trust, err := auth.Trust()
+	if err != nil {
+		return nil, err
+	}
+	return fnd.NewManagerWithDir(fnd.NewProductionVerifier(Policy()), Policy(), abs, trust)
 }
 
 // DefaultLicensePath returns the file Stem reads activation state from, so a

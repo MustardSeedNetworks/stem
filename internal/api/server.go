@@ -167,37 +167,38 @@ type Server struct {
 	licenseManager    *license.Manager
 	authManager       *auth.Manager
 	currentModule     string
-	authLimiter       *ratelimit.RateLimiter       // Rate limiter for auth endpoints (5/min)
-	auditor           *logging.Auditor             // Owns the failed-login tracker and its cleanup loop
-	apiLimiter        *ratelimit.RateLimiter       // Rate limiter for standard API endpoints (100/min)
-	listenConfig      httpserver.Config            // the one HTTPS listener: port fallback, TLS, same-port redirect
-	sessions          *session.Manager             // browser sessions, the pending second-factor step and the CLI credential
-	publicOrigin      string                       // STEM_PUBLIC_ORIGIN; empty means https://localhost:<port>
-	corsAllowPrivate  bool                         // STEM_CORS_ALLOW_PRIVATE: reflect RFC1918 cross-origins (default off)
-	trustedProxies    fndratelimit.TrustedProxies  // STEM_TRUSTED_PROXIES: hops whose X-Forwarded-For may key security counters (default none)
-	csrfManager       *csrf.Manager                // per-session CSRF tokens, enforced per route by the Registrar
-	passkeys          *passkey.Service             // nil when the WebAuthn origin is not a valid relying party
-	passkeyCeremonies *passkey.Store               // pending passkey ceremonies, each bound to its browser
-	setupCodes        *setupcode.Manager           // one-time first-run setup code under <dataDir>/setup
-	setupCodesErr     error                        // why setupCodes is nil
-	recovery          *recovery.Manager            // password recovery trigger and token under <dataDir>/recovery
-	passkeyGrants     *recovery.Grants             // passkey recovery proofs, each spendable once from its browser
-	hashPassword      func(string) (string, error) // password.Hash; a field so tests can count hashes
-	fleet             *fleet.Directory             // Sibling-product discovery behind the header switcher
-	dataDir           string                       // Application data directory
-	instanceLock      *instance.Lock               // Single-instance lock on dataDir, held from NewServer to Shutdown (#1336)
-	runGuard          *update.RunGuard             // Run lock on dataDir, held while a run is active so `stem update` waits (ADR-0012)
-	runHoldsMu        sync.Mutex                   // Guards runHolds
-	runHolds          int                          // Holds on runGuard taken by holdRunLock; 0 means no run is active
-	updateMu          sync.Mutex                   // Serializes writes of the update opt-in and install request, which share temp files
-	updates           *update.Checker              // Looks for a newer release while checking is on (ADR-0012)
-	changelogMu       sync.Mutex                   // Serializes changelog fetches, so one target is fetched once
-	changelog         UpdateChangelog              // The last fetched changelog, kept per target (handleUpdateChangelog)
-	publishedURL      atomic.Pointer[string]       // base URL this daemon published for the local CLI (#1166), nil when none
-	runInstanceID     string                       // per-daemon segment of every run ID (#1166)
-	tlsFingerprint    httpserver.FingerprintCache  // Cached SHA-256 fingerprint of the active TLS cert (exposed via /__version)
-	restartRequests   chan struct{}                // an administrator's restart (handleServiceRestart), taken by RunContext
-	background        *BackgroundComponents        // Run-scoped long-lived goroutines (reflector-stats SSE publisher); ordered Start/Stop (background.go)
+	authLimiter       *ratelimit.RateLimiter              // Rate limiter for auth endpoints (5/min)
+	auditor           *logging.Auditor                    // Owns the failed-login tracker and its cleanup loop
+	apiLimiter        *ratelimit.RateLimiter              // Rate limiter for standard API endpoints (100/min)
+	listenConfig      httpserver.Config                   // the one HTTPS listener: port fallback, TLS, same-port redirect
+	sessions          *session.Manager                    // browser sessions, the pending second-factor step and the CLI credential
+	publicOrigin      string                              // STEM_PUBLIC_ORIGIN; empty means https://localhost:<port>
+	corsAllowPrivate  bool                                // STEM_CORS_ALLOW_PRIVATE: reflect RFC1918 cross-origins (default off)
+	trustedProxies    fndratelimit.TrustedProxies         // STEM_TRUSTED_PROXIES: hops whose X-Forwarded-For may key security counters (default none)
+	csrfManager       *csrf.Manager                       // per-session CSRF tokens, enforced per route by the Registrar
+	passkeys          *passkey.Service                    // nil when the WebAuthn origin is not a valid relying party
+	passkeyCeremonies *passkey.Store                      // pending passkey ceremonies, each bound to its browser
+	setupCodes        *setupcode.Manager                  // one-time first-run setup code under <dataDir>/setup
+	setupCodesErr     error                               // why setupCodes is nil
+	recovery          *recovery.Manager                   // password recovery trigger and token under <dataDir>/recovery
+	passkeyGrants     *recovery.Grants                    // passkey recovery proofs, each spendable once from its browser
+	hashPassword      func(string) (string, error)        // password.Hash; a field so tests can count hashes
+	fleet             *fleet.Directory                    // Sibling-product discovery behind the header switcher
+	dataDir           string                              // Application data directory
+	instanceLock      *instance.Lock                      // Single-instance lock on dataDir, held from NewServer to Shutdown (#1336)
+	runGuard          *update.RunGuard                    // Run lock on dataDir, held while a run is active so `stem update` waits (ADR-0012)
+	runHoldsMu        sync.Mutex                          // Guards runHolds
+	runHolds          int                                 // Holds on runGuard taken by holdRunLock; 0 means no run is active
+	updateMu          sync.Mutex                          // Serializes writes of the update opt-in and install request, which share temp files
+	updates           *update.Checker                     // Looks for a newer release while checking is on (ADR-0012)
+	changelogMu       sync.Mutex                          // Serializes changelog fetches, so one target is fetched once
+	changelog         UpdateChangelog                     // The last fetched changelog, kept per target (handleUpdateChangelog)
+	publishedURL      atomic.Pointer[string]              // base URL this daemon published for the local CLI (#1166), nil when none
+	runInstanceID     string                              // per-daemon segment of every run ID (#1166)
+	listener          atomic.Pointer[httpserver.Listener] // the bound HTTPS listener, nil until RunContext binds; serves (and fingerprints) the certificate in force now
+	publishedPin      atomic.Pointer[string]              // fingerprint in the descriptor last published, so a reloaded certificate is republished
+	restartRequests   chan struct{}                       // an administrator's restart (handleServiceRestart), taken by RunContext
+	background        *BackgroundComponents               // Run-scoped long-lived goroutines (reflector-stats SSE publisher); ordered Start/Stop (background.go)
 
 	// executorResolver maps a module name to a factory producing a
 	// testExecutor. If nil, defaultExecutorFactory is used. Tests inject
@@ -633,6 +634,7 @@ func (s *Server) RunContext(parent context.Context) error {
 		_ = ln.Close()
 		return fmt.Errorf("HTTPS listener bound a non-TCP address %s", ln.Addr())
 	}
+	s.listener.Store(ln)
 	actualPort := tcpAddr.Port
 	addr := tcpAddr.String()
 	// The descriptor and the log name an address a local client can reach:
@@ -678,6 +680,7 @@ func (s *Server) RunContext(parent context.Context) error {
 	s.background.Start(ctx)
 
 	go s.updates.Run(ctx)
+	go s.reloadCertificateOnHangup(ctx, ln)
 	s.autostartReflector(ctx)
 
 	httpServer := &http.Server{

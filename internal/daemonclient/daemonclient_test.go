@@ -319,8 +319,8 @@ func TestClientRejectsAnUntrustedCertificate(t *testing.T) {
 		t.Fatalf("Open: %v", err)
 	}
 	_, statusErr := c.Status(context.Background())
-	if !errors.Is(statusErr, daemonclient.ErrCertificateMismatch) {
-		t.Errorf("err = %v, want %v", statusErr, daemonclient.ErrCertificateMismatch)
+	if !errors.Is(statusErr, httpserver.ErrPinMismatch) {
+		t.Errorf("err = %v, want %v", statusErr, httpserver.ErrPinMismatch)
 	}
 }
 

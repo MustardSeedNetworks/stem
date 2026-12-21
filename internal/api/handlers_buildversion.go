@@ -19,7 +19,7 @@ func (s *Server) buildVersionHandler() http.Handler {
 	return buildinfo.Handler(version.Build, func() map[string]string {
 		return map[string]string{
 			"releaseTrain":   version.GetReleaseTrain(),
-			"tlsFingerprint": s.tlsFingerprintForResponse(),
+			"tlsFingerprint": s.servedFingerprint(),
 			// A restarted daemon answers with a different startedAt
 			// (handleServiceRestart).
 			buildinfo.StartedAtKey: buildinfo.StartedAt(s.startTime),

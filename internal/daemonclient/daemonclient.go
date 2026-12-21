@@ -17,7 +17,6 @@ package daemonclient
 import (
 	"bytes"
 	"context"
-	"crypto/subtle"
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/json"
@@ -64,13 +63,6 @@ const (
 // credential until setup gives it an identity to speak for.
 var ErrNotSetUp = errors.New("the daemon has no administrator yet: open its web page and enter the setup " +
 	"code, or stop the service and run `stem setup --generate-password`, then retry")
-
-// ErrCertificateMismatch reports a daemon serving a certificate other than
-// the one its descriptor pins: another process on the port, or a daemon
-// whose certificate changed after it published.
-var ErrCertificateMismatch = errors.New("the daemon's certificate does not match its descriptor")
-
-var errNoPeerCertificate = errors.New("the daemon presented no certificate")
 
 // errUnauthorized marks the daemon refusing the credential, so do can reload
 // the descriptor and retry once. The operator sees the daemon's own message.
@@ -174,7 +166,7 @@ func LocalTarget(d daemonconn.Descriptor) Target {
 // accept anything on the port, which is precisely what either check prevents.
 func clientTLSConfig(target Target) (*tls.Config, error) {
 	if target.Fingerprint != "" {
-		return pinnedTLSConfig(target.Fingerprint), nil
+		return httpserver.PinnedClientConfig(target.Fingerprint), nil
 	}
 	cfg := &tls.Config{MinVersion: tls.VersionTLS12}
 	if target.CAFile == "" {
@@ -190,28 +182,6 @@ func clientTLSConfig(target Target) (*tls.Config, error) {
 	}
 	cfg.RootCAs = pool
 	return cfg, nil
-}
-
-// pinnedTLSConfig accepts exactly the leaf whose fingerprint is want. The
-// standard chain and hostname checks are replaced, not dropped:
-// VerifyConnection runs on every handshake, resumed ones included, and
-// refuses any other certificate.
-func pinnedTLSConfig(want string) *tls.Config {
-	return &tls.Config{
-		MinVersion: tls.VersionTLS12,
-		// #nosec G402 -- VerifyConnection pins the leaf fingerprint below.
-		InsecureSkipVerify: true,
-		VerifyConnection: func(cs tls.ConnectionState) error {
-			if len(cs.PeerCertificates) == 0 {
-				return errNoPeerCertificate
-			}
-			got := httpserver.Fingerprint(cs.PeerCertificates[0].Raw)
-			if subtle.ConstantTimeCompare([]byte(got), []byte(want)) != 1 {
-				return fmt.Errorf("%w: it serves %s, the descriptor pins %s", ErrCertificateMismatch, got, want)
-			}
-			return nil
-		},
-	}
 }
 
 // Start submits a run plan and returns the run ID the daemon issued — the
@@ -346,7 +316,7 @@ func (c *Client) do(ctx context.Context, method, path string, body, out any) err
 		return ErrNotSetUp
 	}
 	err := c.attempt(ctx, method, path, body, out)
-	if (!errors.Is(err, errUnauthorized) && !errors.Is(err, ErrCertificateMismatch)) || c.reload == nil {
+	if (!errors.Is(err, errUnauthorized) && !errors.Is(err, httpserver.ErrPinMismatch)) || c.reload == nil {
 		return err
 	}
 
@@ -381,7 +351,7 @@ func (c *Client) reloadToken() bool {
 func (c *Client) adopt(d daemonconn.Descriptor) {
 	if d.TLSFingerprint != c.pin {
 		c.http.CloseIdleConnections()
-		c.http.Transport = &http.Transport{TLSClientConfig: pinnedTLSConfig(d.TLSFingerprint)}
+		c.http.Transport = &http.Transport{TLSClientConfig: httpserver.PinnedClientConfig(d.TLSFingerprint)}
 		c.pin = d.TLSFingerprint
 	}
 	c.token, c.baseURL = d.Token, d.URL

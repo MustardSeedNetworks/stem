@@ -11,6 +11,7 @@ package api
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -26,14 +27,19 @@ import (
 // one before, so a command still holding it is not cut off.
 const connRefreshInterval = session.LocalTTL / 2
 
+// certificateCheckInterval is how soon a certificate the listener reloaded
+// from disk reaches the descriptor. Until it does, the CLI's pin refuses the
+// daemon, so this stays close to the listener's own two-second file poll.
+const certificateCheckInterval = 5 * time.Second
+
 // publishConnection mints a fresh CLI credential and publishes it alongside
 // the URL this daemon bound, replacing any descriptor it published earlier.
 // An unclaimed daemon has no account to speak for: it publishes its URL
 // marked setup-pending, with no token, and setup republishes with one.
 func (s *Server) publishConnection(baseURL string) error {
-	fingerprint, err := s.tlsFingerprint.Get(s.activeCertPath())
-	if err != nil {
-		return fmt.Errorf("fingerprint the served certificate: %w", err)
+	fingerprint := s.servedFingerprint()
+	if fingerprint == "" {
+		return errors.New("no certificate is being served to pin")
 	}
 	descriptor := daemonconn.Descriptor{
 		URL:            baseURL,
@@ -55,7 +61,18 @@ func (s *Server) publishConnection(baseURL string) error {
 		return fmt.Errorf("publish daemon descriptor: %w", publishErr)
 	}
 	s.publishedURL.Store(&baseURL)
+	s.publishedPin.Store(&fingerprint)
 	return nil
+}
+
+// republishOnCertificateChange republishes when the listener now serves a
+// certificate other than the one the descriptor pins.
+func (s *Server) republishOnCertificateChange() {
+	pinned := s.publishedPin.Load()
+	if pinned == nil || *pinned == s.servedFingerprint() {
+		return
+	}
+	s.republishConnection()
 }
 
 // republishConnection replaces a published CLI credential after a change that
@@ -86,15 +103,20 @@ func (s *Server) withdrawConnection() {
 	s.publishedURL.Store(nil)
 }
 
-// runConnectionRefresher rotates the published token until ctx is cancelled.
+// runConnectionRefresher rotates the published token, and republishes after a
+// certificate reload, until ctx is cancelled.
 func (s *Server) runConnectionRefresher(ctx context.Context) {
 	ticker := time.NewTicker(connRefreshInterval)
 	defer ticker.Stop()
+	certificates := time.NewTicker(certificateCheckInterval)
+	defer certificates.Stop()
 
 	for {
 		select {
 		case <-ctx.Done():
 			return
+		case <-certificates.C:
+			s.republishOnCertificateChange()
 		case <-ticker.C:
 			baseURL := s.publishedURL.Load()
 			if baseURL == nil {

@@ -3,6 +3,7 @@
 package api
 
 import (
+	"crypto/tls"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -142,4 +143,88 @@ func serveTestCertificate(t *testing.T, s *Server) {
 		t.Fatalf("EnsureCertificate: %v", err)
 	}
 	s.listenConfig.CertFile, s.listenConfig.KeyFile, s.listenConfig.CertDir = "", "", dir
+	bindTestListener(t, s)
+}
+
+// bindTestListener binds s's listener configuration on a loopback port, as
+// RunContext does, so the server has a served certificate to publish.
+func bindTestListener(t *testing.T, s *Server) *httpserver.Listener {
+	t.Helper()
+	cfg := s.listenConfig
+	cfg.Addr, cfg.Explicit = "127.0.0.1:0", true
+	ln, err := httpserver.Listen(t.Context(), cfg)
+	if err != nil {
+		t.Fatalf("Listen: %v", err)
+	}
+	t.Cleanup(func() { _ = ln.Close() })
+	s.listener.Store(ln)
+	return ln
+}
+
+// A renewed certificate is served to the next handshake without a restart,
+// and the descriptor follows it, or every CLI command would be refused by
+// its own pin until the daemon restarted (STEM-CERT-RELOAD).
+func TestReloadedCertificateIsServedAndRepublished(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("STEM_DATA_DIR", dir)
+	SeedAdminForTest(t, "certreload", "certreload123")
+	s := newTestServer(t)
+	s.dataDir = dir
+
+	certDir := t.TempDir()
+	certPath := filepath.Join(certDir, "operator.crt")
+	keyPath := filepath.Join(certDir, "operator.key")
+	issue := func(name string) string {
+		t.Helper()
+		staging := t.TempDir()
+		pair, err := httpserver.EnsureCertificate(nil,
+			filepath.Join(staging, httpserver.DefaultCertFileName),
+			filepath.Join(staging, httpserver.DefaultKeyFileName),
+			httpserver.CertOptions{CommonName: name, DNSNames: []string{name}})
+		if err != nil {
+			t.Fatalf("EnsureCertificate: %v", err)
+		}
+		for src, dst := range map[string]string{
+			filepath.Join(staging, httpserver.DefaultCertFileName): certPath,
+			filepath.Join(staging, httpserver.DefaultKeyFileName):  keyPath,
+		} {
+			data, readErr := os.ReadFile(src)
+			if readErr != nil {
+				t.Fatal(readErr)
+			}
+			if writeErr := os.WriteFile(dst, data, 0o600); writeErr != nil {
+				t.Fatal(writeErr)
+			}
+		}
+		return httpserver.Fingerprint(pair.Certificate[0])
+	}
+	first := issue("stem-a.msn.lab")
+	s.listenConfig.CertFile, s.listenConfig.KeyFile, s.listenConfig.CertDir = certPath, keyPath, t.TempDir()
+	ln := bindTestListener(t, s)
+	go func() { _ = http.Serve(ln, http.NotFoundHandler()) }()
+
+	if err := s.publishConnection(testDaemonURL); err != nil {
+		t.Fatalf("publishConnection: %v", err)
+	}
+	renewed := issue("stem-b.msn.lab")
+	if err := ln.Reload(); err != nil {
+		t.Fatalf("Reload: %v", err)
+	}
+	s.republishOnCertificateChange()
+
+	descriptor, err := daemonconn.Read(dir)
+	if err != nil {
+		t.Fatalf("Read: %v", err)
+	}
+	if descriptor.TLSFingerprint != renewed || renewed == first {
+		t.Errorf("descriptor pins %q, want the renewed %q (first %q)", descriptor.TLSFingerprint, renewed, first)
+	}
+	if got := s.servedFingerprint(); got != renewed {
+		t.Errorf("servedFingerprint = %q, want %q", got, renewed)
+	}
+	conn, err := tls.Dial("tcp", ln.Addr().String(), httpserver.PinnedClientConfig(renewed))
+	if err != nil {
+		t.Fatalf("a new handshake does not get the renewed certificate: %v", err)
+	}
+	_ = conn.Close()
 }

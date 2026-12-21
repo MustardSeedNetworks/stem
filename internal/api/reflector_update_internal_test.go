@@ -3,7 +3,9 @@
 package api
 
 import (
+	"crypto/tls"
 	"errors"
+	"net/http"
 	"os"
 	"path/filepath"
 	"testing"
@@ -96,19 +98,20 @@ func TestPublishedDescriptorPinsTheServedCertificate(t *testing.T) {
 			s.dataDir = dir
 
 			certDir := t.TempDir()
-			certPath := filepath.Join(certDir, httpserver.DefaultCertFileName)
-			keyPath := filepath.Join(certDir, httpserver.DefaultKeyFileName)
-			served, err := httpserver.EnsureCertificate(nil, certPath, keyPath, httpserver.CertOptions{
-				CommonName: "stem-reflector.msn.lab",
-				DNSNames:   []string{"stem-reflector.msn.lab"},
-			})
-			if err != nil {
-				t.Fatalf("EnsureCertificate: %v", err)
-			}
 			s.listenConfig.CertFile, s.listenConfig.KeyFile, s.listenConfig.CertDir = "", "", certDir
 			if tc.operator {
+				certPath := filepath.Join(certDir, "operator.crt")
+				keyPath := filepath.Join(certDir, "operator.key")
+				if _, err = httpserver.EnsureCertificate(nil, certPath, keyPath, httpserver.CertOptions{
+					CommonName: "stem-reflector.msn.lab",
+					DNSNames:   []string{"stem-reflector.msn.lab"},
+				}); err != nil {
+					t.Fatalf("EnsureCertificate: %v", err)
+				}
 				s.listenConfig.CertFile, s.listenConfig.KeyFile, s.listenConfig.CertDir = certPath, keyPath, t.TempDir()
 			}
+			ln := bindTestListener(t, s)
+			go func() { _ = http.Serve(ln, http.NotFoundHandler()) }()
 
 			if publishErr := s.publishConnection("https://localhost:8444"); publishErr != nil {
 				t.Fatalf("publishConnection: %v", publishErr)
@@ -117,20 +120,20 @@ func TestPublishedDescriptorPinsTheServedCertificate(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Read: %v", err)
 			}
-			if want := httpserver.Fingerprint(served.Certificate[0]); descriptor.TLSFingerprint != want {
-				t.Errorf("published tlsFingerprint = %q, want the served leaf's %q", descriptor.TLSFingerprint, want)
+			conn, err := tls.Dial("tcp", ln.Addr().String(), httpserver.PinnedClientConfig(descriptor.TLSFingerprint))
+			if err != nil {
+				t.Fatalf("a client pinning the descriptor cannot reach the listener: %v", err)
 			}
+			_ = conn.Close()
 		})
 	}
 }
 
-// A daemon whose certificate cannot be read has nothing a client could pin,
-// so it publishes nothing rather than a descriptor no CLI can use.
+// A daemon serving no certificate yet has nothing a client could pin, so it
+// publishes nothing rather than a descriptor no CLI can use.
 func TestPublishRefusesWithoutAServedCertificate(t *testing.T) {
 	s := newReflectorUpdateServer(t)
 	s.dataDir = t.TempDir()
-	s.listenConfig.CertFile, s.listenConfig.KeyFile = "", ""
-	s.listenConfig.CertDir = t.TempDir()
 
 	if err := s.publishConnection("https://localhost:8444"); err == nil {
 		t.Fatal("publishConnection succeeded with no certificate to fingerprint")
@@ -140,7 +143,7 @@ func TestPublishRefusesWithoutAServedCertificate(t *testing.T) {
 	}
 }
 
-// /__version fingerprints activeCertPath, and install-ca trusts what the
+// The certificate download serves activeCertPath, and install-ca trusts what the
 // Locator finds. They must be the same file, so the daemon and the CLI cannot
 // disagree about which certificate is "the certificate".
 func TestActiveCertPathIsTheFileTheLocatorResolves(t *testing.T) {
