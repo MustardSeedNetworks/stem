@@ -35,12 +35,6 @@ if [ "${1:-}" = configure ] && [ -e /usr/share/debconf/confmodule ]; then
     fi
 fi
 
-if [ ! -f "$CONFIG_DIR/config.yaml" ] && [ -f /usr/share/stem/config.yaml ]; then
-    cp /usr/share/stem/config.yaml "$CONFIG_DIR/config.yaml"
-    chown root:stem "$CONFIG_DIR/config.yaml"
-    chmod 640 "$CONFIG_DIR/config.yaml"
-fi
-
 if [ ! -f "$CONFIG_DIR/environment" ]; then
     cat > "$CONFIG_DIR/environment" <<'EOF'
 # Stem environment variables

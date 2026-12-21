@@ -80,7 +80,6 @@ log_step "1/6 Preparing build directory..."
 rm -rf "$BUILD_DIR"
 mkdir -p "$BUILD_DIR/payload$INSTALL_LOCATION"
 mkdir -p "$BUILD_DIR/payload$INSTALL_LOCATION/launchd"
-mkdir -p "$BUILD_DIR/payload$INSTALL_LOCATION/configs"
 mkdir -p "$BUILD_DIR/scripts"
 mkdir -p "$BUILD_DIR/resources"
 
@@ -103,10 +102,6 @@ if security find-identity -v -p codesigning | grep -q "$SIGN_IDENTITY"; then
 else
     log_warn "No '$SIGN_IDENTITY' identity: shipping an unsigned daemon; this package cannot be notarized."
 fi
-
-# The default config is a template; postinstall copies it to stem.yaml only
-# when the operator has none, so an upgrade never replaces their file.
-cp "$REPO_ROOT/deploy/config/stem.yaml" "$BUILD_DIR/payload$INSTALL_LOCATION/configs/"
 
 # Copy launchd plist
 log_step "3/6 Copying launchd configuration..."

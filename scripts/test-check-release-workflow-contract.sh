@@ -275,14 +275,9 @@ assert_config_rejected "goreleaser-publishes" GORELEASER_CONFIG_PATH \
 # The Windows zip goes back to shipping an installer script beside the MSI.
 assert_config_rejected "windows-archive-ships-install-ps1" GORELEASER_CONFIG_PATH \
   .goreleaser.yml \
-  '      - src: deploy/config/stem.yaml
-        dst: stem.yaml
-      # The installer' \
-  '      - src: deploy/config/stem.yaml
-        dst: stem.yaml
-      - src: deploy/windows/install.ps1
-        dst: install.ps1
-      # The installer'
+  '      - none*' \
+  '      - src: deploy/windows/install.ps1
+        dst: install.ps1'
 
 # The MSI is built but never gets its SBOM, signature and checksum.
 assert_rejected "msi-not-signed" \

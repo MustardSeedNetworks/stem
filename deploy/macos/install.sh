@@ -22,9 +22,6 @@ die() { echo "error: $*" >&2; exit 1; }
 
 mkdir -p "$INSTALL_DIR/logs"
 install -m 755 "$BINARY" "$INSTALL_DIR/stem"
-# A config left behind by an earlier install or uninstall is the operator's.
-[[ -e "$INSTALL_DIR/stem.yaml" || ! -f "$SCRIPT_DIR/stem.yaml" ]] \
-    || install -m 644 "$SCRIPT_DIR/stem.yaml" "$INSTALL_DIR/stem.yaml"
 chown -R root:wheel "$INSTALL_DIR"
 
 install -m 644 -o root -g wheel "$SCRIPT_DIR/launchd/com.stem.plist" "$DAEMON_PLIST"

@@ -3,9 +3,9 @@
 # Post-install script for The Stem macOS .pkg
 #
 # Installs the launchd plists and starts The Stem. The payload carries only
-# the binary, the plists and a default config template, so an upgrade leaves
-# stem.yaml, auth/, certs/, data/ and .daemon.json (all under
-# /usr/local/stem, the daemon's working directory) alone.
+# the binary and the plists, so an upgrade leaves auth/, certs/, data/ and
+# .daemon.json (all under /usr/local/stem, the daemon's working directory)
+# alone.
 #
 
 set -e
@@ -23,11 +23,6 @@ log "Starting post-install for The Stem..."
 
 mkdir -p "$INSTALL_DIR/logs"
 chmod 700 "$INSTALL_DIR/logs"
-
-# A config left by an earlier install is the operator's.
-if [[ ! -e "$INSTALL_DIR/stem.yaml" ]]; then
-    install -m 644 "$INSTALL_DIR/configs/stem.yaml" "$INSTALL_DIR/stem.yaml"
-fi
 
 chmod 755 "$INSTALL_DIR/stem"
 chown -R root:wheel "$INSTALL_DIR"

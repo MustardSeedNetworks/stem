@@ -30,49 +30,49 @@ const (
 
 // Config holds all reflector configuration.
 type Config struct {
-	Interface       string        `yaml:"interface"`
-	Verbose         bool          `yaml:"verbose"`
-	SignatureFilter string        `yaml:"signature_filter"` // all, ito, rfc2544, y1564, msn, custom
-	WebUI           WebUIConfig   `yaml:"web_ui"`
-	TUI             TUIConfig     `yaml:"tui"`
-	Filtering       FilterConfig  `yaml:"filtering"`
-	Reflection      ReflectConfig `yaml:"reflection"`
-	Stats           StatsConfig   `yaml:"stats"`
+	Interface       string
+	Verbose         bool
+	SignatureFilter string // all, ito, rfc2544, y1564, msn, custom
+	WebUI           WebUIConfig
+	TUI             TUIConfig
+	Filtering       FilterConfig
+	Reflection      ReflectConfig
+	Stats           StatsConfig
 
 	// ForceAFPacket skips XDP. The packet path is not configurable
 	// (ADR-0014); this lets a test run a reflector and a test master on the
 	// two ends of one veth pair.
-	ForceAFPacket bool `yaml:"-"`
+	ForceAFPacket bool
 }
 
 // WebUIConfig holds web UI settings.
 type WebUIConfig struct {
-	Enabled bool `yaml:"enabled"`
-	Port    int  `yaml:"port"`
+	Enabled bool
+	Port    int
 }
 
 // TUIConfig holds TUI settings.
 type TUIConfig struct {
-	Enabled bool `yaml:"enabled"`
+	Enabled bool
 }
 
 // FilterConfig holds packet filtering settings.
 type FilterConfig struct {
-	Port      uint16 `yaml:"port"`       // ITO UDP port (0 = any)
-	FilterOUI bool   `yaml:"filter_oui"` // Enable OUI filtering
-	OUI       string `yaml:"oui"`        // Source OUI (XX:XX:XX)
-	FilterMAC bool   `yaml:"filter_mac"` // Enable destination MAC filtering
+	Port      uint16 // ITO UDP port (0 = any)
+	FilterOUI bool   // Enable OUI filtering
+	OUI       string // Source OUI (XX:XX:XX)
+	FilterMAC bool   // Enable destination MAC filtering
 }
 
 // ReflectConfig holds reflection mode settings.
 type ReflectConfig struct {
-	Mode string `yaml:"mode"` // mac, mac-ip, or all
+	Mode string // mac, mac-ip, or all
 }
 
 // StatsConfig holds statistics settings.
 type StatsConfig struct {
-	Format   string `yaml:"format"`   // text, json, csv
-	Interval int    `yaml:"interval"` // seconds
+	Format   string // text, json, csv
+	Interval int    // seconds
 }
 
 // Validate checks the configuration for errors.
