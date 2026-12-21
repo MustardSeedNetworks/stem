@@ -250,7 +250,11 @@ func printVersion(w io.Writer) {
 func printUsage(w io.Writer) {
 	_, _ = fmt.Fprintf(w, `%s %s
 %s - Network Performance Testing`, ProductName, version.GetVersion(), Company)
-	_, _ = fmt.Fprint(w, `
+	_, _ = fmt.Fprint(w, usageText)
+}
+
+// usageText is everything `stem --help` prints after its banner.
+const usageText = `
 
 USAGE:
     stem <command> [options]
@@ -288,6 +292,9 @@ TEST OPTIONS:
     -t, --type         Test type (see 'stem list-tests' for all options)
     -d, --duration     Test duration in seconds (default: 60)
     --frame-sizes      Comma-separated frame sizes (default: 64,128,256,512,1024,1280,1518; Y.1564 uses its own unless given)
+    --imix             Mixed-size stream after the sizes: none, simple (64:7,570:4,1518:1)
+                       or SIZE:WEIGHT,... (default: none); Y.1564 EMIX sizes are >= 70,
+                       and Y.1564 runs only the EMIX unless --frame-sizes is given
     --resolution       Binary search resolution % (default: 0.1)
     --max-loss         Maximum acceptable loss % (default: 0.0)
     --warmup           Warmup period in seconds (default: 2)
@@ -338,6 +345,9 @@ EXAMPLES:
     # Y.1564 service test
     stem test -i eth0 --peer 192.0.2.10 -t y1564 --cir 100 --eir 50
 
+    # RFC 2544 throughput at 64 and 1518 bytes, then Simple IMIX
+    stem test -i eth0 --peer 192.0.2.10 -t rfc2544_throughput --frame-sizes 64,1518 --imix simple
+
     # Start WebUI (HTTPS by default on :8444)
     stem web -p 8444
 
@@ -347,5 +357,4 @@ EXAMPLES:
     stem license --activate MSN1.<payload>.<signature>
 
 For more information: https://mustardseednetworks.com
-`)
-}
+`

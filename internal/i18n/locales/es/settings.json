@@ -566,6 +566,29 @@
         "schedulingPreemption": "Planificación: ciclo {{cycle}} | TC {{trafficClass}} | preempción activada",
         "duration": "Duración: {{duration}} s + {{warmup}} s de calentamiento"
       }
+    },
+    "frameMix": {
+      "imixToggle": "Medir también un flujo IMIX",
+      "emixToggle": "Medir también un flujo EMIX",
+      "imixHint": "Un flujo de tamaños de trama mezclados en una proporción fija, medido después de los tamaños anteriores como una fila más. Solo throughput y latency.",
+      "emixHint": "Un flujo de servicio de tamaños de trama mezclados en una proporción fija, medido después de los tamaños anteriores. Cada tamaño debe ser de al menos 70 bytes.",
+      "simple": "Simple IMIX (64:7, 570:4, 1518:1)",
+      "size": "Tamaño (B)",
+      "weight": "Peso",
+      "sizeAria": "Tamaño de trama de la entrada {{n}} de la mezcla",
+      "weightAria": "Peso de la entrada {{n}} de la mezcla",
+      "remove": "Quitar",
+      "removeAria": "Quitar la entrada {{n}} de la mezcla",
+      "add": "Añadir tamaño",
+      "mean": "Tamaño medio de trama: {{mean}} bytes",
+      "summary": "Mezcla: {{mix}} (media {{mean}} bytes)",
+      "errors": {
+        "count": "Indique de 1 a 16 tamaños de trama.",
+        "size": "Los tamaños de trama deben ser de 64 a 9216 bytes.",
+        "emixSize": "Los tamaños EMIX deben ser de al menos 70 bytes, el mínimo de la carga útil de Y.1564; no se pueden usar las tramas de 64 bytes de Simple IMIX.",
+        "weight": "Los pesos deben ser números enteros de 1 a 1000.",
+        "duplicate": "Cada tamaño de trama puede aparecer una sola vez."
+      }
     }
   },
   "daemon": {

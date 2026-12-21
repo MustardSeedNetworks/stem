@@ -162,7 +162,8 @@ typedef struct {
  * comparable.
  */
 typedef struct {
-    uint32_t        frame_size;        /* Frame size tested */
+    uint32_t        frame_size;        /* Frame size tested, 0 for a mix */
+    double          avg_frame_size;    /* Mean frame size; frame_size unless a mix */
     double          max_rate_pct;      /* Measured throughput as % of line rate */
     double          max_rate_mbps;     /* Measured throughput in Mbps */
     double          max_rate_pps;      /* Measured throughput in packets/sec */
@@ -211,6 +212,34 @@ typedef struct {
 } reset_result_t;
 
 /* ============================================================================
+ * Mixed-Size Streams (RFC 2544 IMIX, Y.1564 EMIX)
+ * ============================================================================
+ *
+ * A mix is a list of frame sizes with integer weights: Simple IMIX is
+ * 64:7, 570:4, 1518:1. A trial sends one stream whose sizes follow the mix's
+ * schedule (see imix.c), so the device under test sees the sizes interleaved,
+ * not one fixed-size test after another.
+ */
+
+// NOLINTBEGIN(cppcoreguidelines-macro-to-enum,modernize-macro-to-enum)
+#define IMIX_MAX_ENTRIES    16
+#define IMIX_MAX_WEIGHT     1000
+#define IMIX_MAX_FRAME_SIZE 9216
+// NOLINTEND(cppcoreguidelines-macro-to-enum,modernize-macro-to-enum)
+
+/* One frame size of a mix and its share of the frames */
+typedef struct {
+    uint32_t frame_size; /* Frame size in bytes, FCS included */
+    uint32_t weight;     /* Frames of this size per cycle of the schedule */
+} imix_entry_t;
+
+/* A mix; entry_count 0 means a fixed-size stream */
+typedef struct {
+    uint32_t     entry_count;
+    imix_entry_t entries[IMIX_MAX_ENTRIES];
+} imix_config_t;
+
+/* ============================================================================
  * ITU-T Y.1564 (EtherSAM) Types
  * ============================================================================
  *
@@ -240,12 +269,13 @@ typedef struct {
 
 /* Y.1564 Service Configuration */
 typedef struct {
-    uint32_t    service_id;       /* Service identifier (1-8) */
-    char        service_name[32]; /* Human-readable name */
-    y1564_sla_t sla;              /* SLA parameters */
-    uint32_t    frame_size;       /* Test frame size */
-    uint8_t     cos;              /* Class of Service (DSCP value) */
-    bool        enabled;          /* Service enabled for test */
+    uint32_t      service_id;       /* Service identifier (1-8) */
+    char          service_name[32]; /* Human-readable name */
+    y1564_sla_t   sla;              /* SLA parameters */
+    uint32_t      frame_size;       /* Test frame size, unless emix has entries */
+    imix_config_t emix;             /* Mixed-size (EMIX) stream; entry_count 0 = fixed */
+    uint8_t       cos;              /* Class of Service (DSCP value) */
+    bool          enabled;          /* Service enabled for test */
 } y1564_service_t;
 
 /* Y.1564 Step Result (one step of Config test) */
@@ -308,54 +338,6 @@ typedef struct {
     bool            run_config_test;   /* Run configuration test */
     bool            run_perf_test;     /* Run performance test */
 } y1564_config_t;
-
-/* ============================================================================
- * IMIX (Internet Mix) Types
- * ============================================================================
- *
- * IMIX profiles simulate realistic Internet traffic patterns using weighted
- * distributions of frame sizes instead of fixed sizes.
- */
-
-/* IMIX profile types */
-typedef enum {
-    IMIX_NONE   = 0, /* Use fixed frame sizes */
-    IMIX_SIMPLE = 1, /* 7:4:1 ratio of 64:570:1518 bytes */
-    IMIX_CISCO  = 2, /* Cisco standard: 7x64, 4x594, 1x1518 */
-    IMIX_TOLLY  = 3, /* Tolly Group profile */
-    IMIX_IPSEC  = 4, /* IPSec-heavy traffic profile */
-    IMIX_CUSTOM = 5  /* User-defined distribution */
-} imix_profile_t;
-
-/* IMIX frame distribution entry */
-typedef struct {
-    uint32_t frame_size; /* Frame size in bytes */
-    double   weight;     /* Weight (percentage or ratio) */
-} imix_entry_t;
-
-// NOLINTNEXTLINE(cppcoreguidelines-macro-to-enum,modernize-macro-to-enum)
-#define IMIX_MAX_ENTRIES 16
-
-/* IMIX configuration */
-typedef struct {
-    imix_profile_t profile;                   /* Profile type */
-    uint32_t       entry_count;               /* Number of entries in custom profile */
-    imix_entry_t   entries[IMIX_MAX_ENTRIES]; /* Custom frame size distribution */
-} imix_config_t;
-
-/* IMIX result (aggregate of all frame sizes) */
-typedef struct {
-    double   avg_frame_size;  /* Weighted average frame size */
-    double   throughput_mbps; /* Achieved throughput */
-    double   frame_rate_fps;  /* Achieved frame rate */
-    uint64_t total_frames_tx; /* Total frames transmitted */
-    uint64_t total_frames_rx; /* Total frames received */
-    double   loss_pct;        /* Overall frame loss */
-    double   latency_avg_ms;  /* Average latency */
-    double   latency_min_ms;  /* Minimum latency */
-    double   latency_max_ms;  /* Maximum latency */
-    double   jitter_ms;       /* Jitter (FDV) */
-} imix_result_t;
 
 /* ============================================================================
  * Bidirectional Testing Types
@@ -477,9 +459,6 @@ typedef struct {
 
     /* Platform selection */
     bool force_packet; /* Force AF_PACKET (for veth/testing) */
-
-    /* IMIX configuration */
-    imix_config_t imix; /* IMIX traffic profile */
 
     /* Bidirectional testing */
     bidir_mode_t bidir_mode;       /* Bidirectional test mode */
@@ -695,32 +674,56 @@ void y1564_print_results(const y1564_config_result_t *config_results,
                          stats_format_t format);
 
 /* ============================================================================
- * IMIX Test Functions
+ * Mixed-Size Stream Functions
  * ============================================================================ */
 
 /**
- * Get predefined IMIX profile configuration
- * @param profile Profile type (IMIX_SIMPLE, IMIX_CISCO, etc.)
- * @param config Configuration to populate
+ * Check a mix: 1..IMIX_MAX_ENTRIES distinct sizes in
+ * min_frame_size..IMIX_MAX_FRAME_SIZE, each weighted 1..IMIX_MAX_WEIGHT.
+ * @param mix Mix to check
+ * @param min_frame_size Smallest frame the payload format fits
+ * @return 0 when valid, -EINVAL otherwise
  */
-void imix_get_profile(imix_profile_t profile, imix_config_t *config);
+int imix_validate(const imix_config_t *mix, uint32_t min_frame_size);
 
 /**
- * Run IMIX throughput test
+ * Weighted mean frame size of a mix, FCS included
+ * @param mix Mix
+ * @return Mean frame size in bytes, 0 for an empty mix
+ */
+double imix_mean_frame_size(const imix_config_t *mix);
+
+/**
+ * Frames per second a mixed stream reaches at line rate, counting each
+ * frame's 20 bytes of preamble and inter-frame gap
+ * @param line_rate_bps Line rate in bits per second
+ * @param mix Mix
+ * @return Frames per second, rounded down
+ */
+uint64_t imix_max_pps(uint64_t line_rate_bps, const imix_config_t *mix);
+
+/**
+ * RFC 2544 throughput (Section 26.1) over a mixed-size stream: the same
+ * binary search, one result row whose frame_size is 0 and avg_frame_size the
+ * mix's mean
  * @param ctx Test context
- * @param imix_config IMIX profile configuration
+ * @param mix Mix, validated against RFC2544_MIN_FRAME_SIZE
  * @param result Result structure (caller allocates)
  * @return 0 on success, negative on error
  */
-int rfc2544_imix_throughput(rfc2544_ctx_t *ctx, const imix_config_t *imix_config,
-                            imix_result_t *result);
+int rfc2544_imix_throughput_test(rfc2544_ctx_t *ctx, const imix_config_t *mix,
+                                 throughput_result_t *result);
 
 /**
- * Calculate weighted average frame size for IMIX profile
- * @param config IMIX configuration
- * @return Weighted average frame size in bytes
+ * RFC 2544 latency (Section 26.2) over a mixed-size stream
+ * @param ctx Test context
+ * @param mix Mix, validated against RFC2544_MIN_FRAME_SIZE
+ * @param load_pct Offered load as % of line rate
+ * @param result Result structure (caller allocates); frame_size is 0
+ * @return 0 on success, negative on error
  */
-double imix_avg_frame_size(const imix_config_t *config);
+int rfc2544_imix_latency_test(rfc2544_ctx_t *ctx, const imix_config_t *mix, double load_pct,
+                              latency_result_t *result);
 
 /* ============================================================================
  * Bidirectional Test Functions

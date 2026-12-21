@@ -100,4 +100,98 @@ test.describe('RFC 2544 sub-test selection', () => {
     expect((body.tests ?? []).map((step) => step.testType)).toEqual(['rfc2544_latency']);
     expect(body.tests?.[0]?.config).toBeTruthy();
   });
+
+  // The daemon refuses IMIX on a test that cannot measure it, so the mix must
+  // reach throughput and latency and stay off the burst and sweep tests the
+  // same selection runs beside them.
+  test('an IMIX stream reaches throughput and latency and no other step', async ({ page }) => {
+    let startBody: unknown = null;
+    await page.route(START_ENDPOINT, async (route) => {
+      startBody = route.request().postDataJSON();
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ status: 'started' }),
+      });
+    });
+
+    await page.getByTestId('imix-toggle').check();
+    await expect(page.getByTestId('imix-mean')).toContainText('353.83');
+    await expect(page.getByTestId('imix-summary')).toContainText('64:7, 570:4, 1518:1');
+
+    await page.getByTestId('interface-select').selectOption(STUB_INTERFACE.name);
+    await page.getByTestId('peer-input').fill('192.0.2.20');
+    await page.getByTestId('start-test-button').click();
+    await expect
+      .poll(() => startBody, { timeout: 10000, message: 'no start request was sent' })
+      .not.toBeNull();
+
+    const steps =
+      (
+        startBody as {
+          tests?: Array<{ testType: string; config?: { rfc2544?: { imix?: unknown } } }>;
+        }
+      ).tests ?? [];
+    const carriers = steps
+      .filter((step) => step.config?.rfc2544?.imix !== undefined)
+      .map((step) => step.testType);
+    expect(carriers).toEqual(['rfc2544_throughput', 'rfc2544_latency']);
+    for (const step of steps.filter((s) => carriers.includes(s.testType))) {
+      expect(step.config?.rfc2544?.imix).toEqual([
+        { size: 64, weight: 7 },
+        { size: 570, weight: 4 },
+        { size: 1518, weight: 1 },
+      ]);
+    }
+    expect(steps.map((step) => step.testType)).toEqual([...DEFAULT_SELECTION]);
+  });
+
+  // With an IMIX set, no fixed size is needed: throughput and latency run the
+  // mix alone. Frame loss cannot take a mix, so ticking it keeps Run off until
+  // a fixed size is back.
+  test('runs the IMIX alone once every fixed size is unticked', async ({ page }) => {
+    let startBody: unknown = null;
+    await page.route(START_ENDPOINT, async (route) => {
+      startBody = route.request().postDataJSON();
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ status: 'started' }),
+      });
+    });
+
+    await testCheckbox(page, 'rfc2544_back_to_back').uncheck();
+    await page.getByTestId('imix-toggle').check();
+    for (const size of [64, 128, 256, 512, 1024, 1280, 1518]) {
+      await page.getByTestId(`rfc2544-frame-size-${size}`).uncheck();
+    }
+    await page.getByTestId('interface-select').selectOption(STUB_INTERFACE.name);
+    await page.getByTestId('peer-input').fill('192.0.2.20');
+
+    const start = page.getByTestId('start-test-button');
+    await expect(start).toBeDisabled();
+    await expect(page.getByTestId('run-blocked-reason')).toContainText('Tick a frame size to run');
+
+    await testCheckbox(page, 'rfc2544_frame_loss').uncheck();
+    await expect(start).toBeEnabled();
+    await start.click();
+    await expect
+      .poll(() => startBody, { timeout: 10000, message: 'no start request was sent' })
+      .not.toBeNull();
+
+    const steps =
+      (
+        startBody as {
+          tests?: Array<{
+            testType: string;
+            config?: { rfc2544?: { frameSizes?: number[]; imix?: unknown } };
+          }>;
+        }
+      ).tests ?? [];
+    expect(steps.map((step) => step.testType)).toEqual(['rfc2544_throughput', 'rfc2544_latency']);
+    for (const step of steps) {
+      expect(step.config?.rfc2544?.frameSizes).toEqual([]);
+      expect(step.config?.rfc2544?.imix).toHaveLength(3);
+    }
+  });
 });

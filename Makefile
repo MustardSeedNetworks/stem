@@ -165,9 +165,12 @@ C_TEST_BINS := $(patsubst tests/c/%.c,bin/test_%,$(C_TEST_SRCS))
 
 # Sources for pacing unit tests (minimal dependencies)
 C_PACING_SRCS := src/dataplane/common/pacing.c
+# The mixed-size schedule touches no socket; pacing.c supplies calc_max_pps.
+C_IMIX_SRCS := src/dataplane/common/imix.c src/dataplane/common/pacing.c
 
 # Sources for protocol tests (with stub dependencies)
 C_PROTO_SRCS := src/dataplane/common/pacing.c \
+	src/dataplane/common/imix.c \
 	src/dataplane/common/latency.c \
 	src/dataplane/common/y1564.c \
 	src/dataplane/common/y1731.c \

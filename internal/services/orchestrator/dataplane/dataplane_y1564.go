@@ -14,14 +14,12 @@ package dataplane
 #include "rfc2544.h"
 */
 import "C"
+
 import "fmt"
 
-// RunY1564ConfigTest executes ITU-T Y.1564 Service Configuration Test.
-func (c *Context) RunY1564ConfigTest(service *Y1564Service) (*Y1564ConfigResult, error) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-
-	// Convert Go service to C service
+// cY1564Service converts a service for the dataplane. Both Y.1564 tests send
+// the same service, so they share one conversion.
+func cY1564Service(service *Y1564Service) (C.y1564_service_t, error) {
 	var cService C.y1564_service_t
 	cService.service_id = C.uint32_t(service.ServiceID)
 	cService.sla.cir_mbps = C.double(service.SLA.CIRMbps)
@@ -34,6 +32,13 @@ func (c *Context) RunY1564ConfigTest(service *Y1564Service) (*Y1564ConfigResult,
 	cService.frame_size = C.uint32_t(service.FrameSize)
 	cService.cos = C.uint8_t(service.CoS)
 	cService.enabled = C.bool(service.Enabled)
+	if service.Emix != nil {
+		emix, err := cFrameMix(service.Emix, C.EXTENDED_MIN_FRAME_SIZE)
+		if err != nil {
+			return cService, err
+		}
+		cService.emix = emix
+	}
 
 	// Copy service name (ensure null-termination)
 	nameBytes := []byte(service.ServiceName)
@@ -41,6 +46,18 @@ func (c *Context) RunY1564ConfigTest(service *Y1564Service) (*Y1564ConfigResult,
 		cService.service_name[i] = C.char(nameBytes[i])
 	}
 	cService.service_name[31] = 0 // Ensure null-termination
+	return cService, nil
+}
+
+// RunY1564ConfigTest executes ITU-T Y.1564 Service Configuration Test.
+func (c *Context) RunY1564ConfigTest(service *Y1564Service) (*Y1564ConfigResult, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	cService, err := cY1564Service(service)
+	if err != nil {
+		return nil, err
+	}
 
 	var cResult C.y1564_config_result_t
 	ret := C.y1564_config_test(c.ctx, &cService, &cResult)
@@ -83,26 +100,10 @@ func (c *Context) RunY1564PerfTest(service *Y1564Service, durationSec uint32) (*
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	// Convert Go service to C service
-	var cService C.y1564_service_t
-	cService.service_id = C.uint32_t(service.ServiceID)
-	cService.sla.cir_mbps = C.double(service.SLA.CIRMbps)
-	cService.sla.eir_mbps = C.double(service.SLA.EIRMbps)
-	cService.sla.cbs_bytes = C.uint32_t(service.SLA.CBSBytes)
-	cService.sla.ebs_bytes = C.uint32_t(service.SLA.EBSBytes)
-	cService.sla.fd_threshold_ms = C.double(service.SLA.FDThresholdMs)
-	cService.sla.fdv_threshold_ms = C.double(service.SLA.FDVThresholdMs)
-	cService.sla.flr_threshold_pct = C.double(service.SLA.FLRThresholdPct)
-	cService.frame_size = C.uint32_t(service.FrameSize)
-	cService.cos = C.uint8_t(service.CoS)
-	cService.enabled = C.bool(service.Enabled)
-
-	// Copy service name (ensure null-termination)
-	nameBytes := []byte(service.ServiceName)
-	for i := 0; i < len(nameBytes) && i < 31; i++ {
-		cService.service_name[i] = C.char(nameBytes[i])
+	cService, err := cY1564Service(service)
+	if err != nil {
+		return nil, err
 	}
-	cService.service_name[31] = 0 // Ensure null-termination
 
 	var cResult C.y1564_perf_result_t
 	ret := C.y1564_perf_test(c.ctx, &cService, C.uint32_t(durationSec), &cResult)

@@ -18,11 +18,14 @@ import { FormSection } from '@mustardseednetworks/ui-shared/FormSection';
 import { Input } from '@mustardseednetworks/ui-shared/Input';
 import { AlertTriangle } from 'lucide-react';
 import type { ReactElement } from 'react';
+import { Controller, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
+import { type FrameMixEntry, frameMixMean, supportsFrameMix } from '../forms/frameMix';
 import { EXTENDED_FRAME_SIZE_OPTIONS } from '../forms/frameSizes';
 import { useConfigForm } from '../forms/useConfigForm';
 import { hasGroupTests } from '../lib/testGroups';
 import { Y1564ConfigSchema } from '../schemas/configs';
+import { FrameMixEditor, formatFrameMix } from './FrameMixEditor';
 import { TestSummary } from './TestSummary';
 
 /** Y.1564 service configuration parameters */
@@ -37,6 +40,8 @@ export interface Y1564Config {
   ebs: number;
   /** Frame sizes to test */
   frameSizes: number[];
+  /** EMIX service stream measured after the sizes, every size >= 70; undefined for none */
+  emix?: FrameMixEntry[];
   /** Configuration test step duration in seconds */
   configStepDuration: number;
   /** Performance test duration in seconds */
@@ -84,26 +89,28 @@ export function Y1564ConfigForm({
 
   const {
     register,
-    watch,
+    control,
     setValue,
     formState: { errors },
   } = form;
 
+  // The React Compiler memoizes a render-time watch(), so the form would keep
+  // drawing the values it first rendered; useWatch subscribes properly.
+  const {
+    frameSizes = [],
+    cir = 0,
+    eir = 0,
+    flrThreshold = 0,
+    fdThreshold = 0,
+    fdvThreshold = 0,
+    configStepDuration = 0,
+    perfTestDuration = 0,
+  } = useWatch({ control });
+  const emix = useWatch({ control, name: 'emix' });
+
   if (!hasY1564Tests) {
     return null;
   }
-
-  // Watched values for derived displays (frame-size checkboxes,
-  // summary panel). react-hook-form's watch keeps these in sync with
-  // the form's internal state.
-  const frameSizes = watch('frameSizes') ?? [];
-  const cir = watch('cir') ?? 0;
-  const eir = watch('eir') ?? 0;
-  const flrThreshold = watch('flrThreshold') ?? 0;
-  const fdThreshold = watch('fdThreshold') ?? 0;
-  const fdvThreshold = watch('fdvThreshold') ?? 0;
-  const configStepDuration = watch('configStepDuration') ?? 0;
-  const perfTestDuration = watch('perfTestDuration') ?? 0;
 
   const toggleFrameSize = (size: number): void => {
     if (frameSizes.includes(size)) {
@@ -277,6 +284,16 @@ export function Y1564ConfigForm({
           </div>
         </FormField>
 
+        {selectedTests.some(supportsFrameMix) ? (
+          <Controller
+            control={control}
+            name="emix"
+            render={({ field }) => (
+              <FrameMixEditor kind="emix" value={field.value} onChange={field.onChange} />
+            )}
+          />
+        ) : null}
+
         <FormSection title={t('testConfig.y1564.duration.title')}>
           {isConfigTest || isFullTest ? (
             <>
@@ -296,7 +313,10 @@ export function Y1564ConfigForm({
               </FormField>
               <div className="text-xs text-text-muted mt-tight">
                 {t('testConfig.y1564.duration.configTotal', {
-                  seconds: configStepDuration * 4 * frameSizes.length,
+                  seconds:
+                    configStepDuration *
+                    4 *
+                    (frameSizes.length + (emix && selectedTests.some(supportsFrameMix) ? 1 : 0)),
                 })}
               </div>
             </>
@@ -341,7 +361,17 @@ export function Y1564ConfigForm({
               ? t('testConfig.y1564.summary.serviceWithEir', { cir, eir })
               : t('testConfig.y1564.summary.service', { cir })}
           </div>
-          <div>{t('testConfig.common.frameSizesSummary', { sizes: frameSizes.join(', ') })}</div>
+          {frameSizes.length > 0 ? (
+            <div>{t('testConfig.common.frameSizesSummary', { sizes: frameSizes.join(', ') })}</div>
+          ) : null}
+          {emix && selectedTests.some(supportsFrameMix) ? (
+            <div data-testid="emix-summary">
+              {t('testConfig.frameMix.summary', {
+                mix: formatFrameMix(emix),
+                mean: frameMixMean(emix).toFixed(2),
+              })}
+            </div>
+          ) : null}
           <div>
             {t('testConfig.y1564.summary.sla', {
               flr: flrThreshold,

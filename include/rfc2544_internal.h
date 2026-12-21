@@ -168,6 +168,31 @@ int run_trial_custom(rfc2544_ctx_t *ctx, uint32_t frame_size, double rate_pct,
 int run_probe_trial(rfc2544_ctx_t *ctx, uint32_t frame_size, uint32_t count, uint32_t interval_ms,
                     const char *signature, uint32_t stream_id, trial_result_t *result);
 
+/* The position in a mix's schedule (imix.c). Each call to imix_schedule_next
+ * returns the index of the entry the next frame takes. */
+typedef struct {
+    const imix_config_t *mix;
+    int64_t              current[IMIX_MAX_ENTRIES];
+    int64_t              total_weight;
+} imix_schedule_t;
+
+void     imix_schedule_init(imix_schedule_t *sched, const imix_config_t *mix);
+uint32_t imix_schedule_next(imix_schedule_t *sched);
+
+/**
+ * Run a single trial of a mixed-size stream; run_trial is the one-entry case
+ *
+ * @param ctx Test context
+ * @param mix Mix the stream follows
+ * @param rate_pct Target rate as percentage of line rate
+ * @param duration_sec Trial duration in seconds
+ * @param warmup_sec Warmup period in seconds
+ * @param result Output trial result
+ * @return 0 on success, negative on error
+ */
+int run_trial_mix(rfc2544_ctx_t *ctx, const imix_config_t *mix, double rate_pct,
+                  uint32_t duration_sec, uint32_t warmup_sec, trial_result_t *result);
+
 /* Calculate max PPS for given line rate and frame size */
 uint64_t calc_max_pps(uint64_t line_rate_bps, uint32_t frame_size);
 

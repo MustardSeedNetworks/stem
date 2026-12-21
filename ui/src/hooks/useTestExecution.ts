@@ -20,6 +20,7 @@ import type { TSNConfig } from '../components/TSNConfigForm';
 import type { Y1564Config } from '../components/Y1564ConfigForm';
 import type { Y1731Config } from '../components/Y1731ConfigForm';
 import { useRole } from '../contexts/RoleContext';
+import { supportsFrameMix } from '../forms/frameMix';
 import { type ApiError, failureFromResponse, toActionError } from '../lib/apiError';
 import { authFetch, useAuthStore } from '../stores/auth-store';
 import { type StopOutcome, useTestStore } from '../stores/test-store';
@@ -167,13 +168,18 @@ export function buildTestConfig(
     trafficGen: TrafficGenConfig;
   },
 ): Record<string, unknown> | undefined {
+  // The daemon refuses a mix on a test that cannot measure one, so the other
+  // tests in the same group go without it.
+  const mix = supportsFrameMix(testType);
+  const { imix, ...rfc2544 } = configs.rfc2544;
+  const { emix, ...y1564 } = configs.y1564;
   const prefixToConfig: Record<string, Record<string, unknown>> = {
-    rfc2544: { rfc2544: configs.rfc2544 },
+    rfc2544: { rfc2544: mix && imix ? { ...rfc2544, imix } : rfc2544 },
     rfc2889: { rfc2889: configs.rfc2889 },
     rfc6349: { rfc6349: configs.rfc6349 },
-    y1564: { y1564: configs.y1564 },
+    y1564: { y1564: mix && emix ? { ...y1564, emix } : y1564 },
     // MEF 48/49 service activation is configured by the Y.1564 form.
-    mef: { y1564: configs.y1564 },
+    mef: { y1564 },
     y1731: { y1731: configs.y1731 },
     tsn: { tsn: configs.tsn },
   };

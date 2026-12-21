@@ -24,8 +24,11 @@ const (
 const (
 	FlagDuration             = "--duration"
 	FlagFrameSizes           = "--frame-sizes"
+	FlagIMIX                 = "--imix"
 	FlagCIR                  = "--cir"
 	SettingRFC2544FrameSizes = "rfc2544.frameSizes"
+	SettingRFC2544IMIX       = "rfc2544.imix"
+	SettingY1564EMIX         = "y1564.emix"
 	SettingRFC2544Duration   = "rfc2544.duration"
 	SettingY1564CIR          = "y1564.cir"
 	SettingY1564PerfDuration = "y1564.perfTestDuration"

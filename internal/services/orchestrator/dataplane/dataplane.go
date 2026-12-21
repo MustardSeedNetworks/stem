@@ -36,6 +36,7 @@ import (
 	"unsafe"
 
 	"github.com/MustardSeedNetworks/stem/internal/packetpath"
+	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 )
 
 const (
@@ -54,6 +55,7 @@ type Context struct {
 	stats     Stats
 	config    Config
 	frameSize uint32
+	frameMix  []modtypes.FrameMixEntry
 	// initialUserNS is read once: a process never changes user namespace.
 	initialUserNS bool
 }
@@ -278,6 +280,21 @@ func newLatencyStats(l C.latency_stats_t) LatencyStats {
 	}
 }
 
+// cFrameMix copies a mix into the fixed array the dataplane reads, after
+// checking it fits: the C side would refuse it, but only as a bare -EINVAL.
+func cFrameMix(mix []modtypes.FrameMixEntry, minSize uint32) (C.imix_config_t, error) {
+	var cMix C.imix_config_t
+	if err := modtypes.ValidateFrameMix(mix, minSize); err != nil {
+		return cMix, err
+	}
+	cMix.entry_count = C.uint32_t(len(mix))
+	for i, entry := range mix {
+		cMix.entries[i].frame_size = C.uint32_t(entry.Size)
+		cMix.entries[i].weight = C.uint32_t(entry.Weight)
+	}
+	return cMix, nil
+}
+
 // Internal wrappers for the existing methods.
 func (c *Context) runThroughputTestInternal(frameSize uint32) ([]ThroughputResult, error) {
 	c.mu.Lock()
@@ -287,7 +304,17 @@ func (c *Context) runThroughputTestInternal(frameSize uint32) ([]ThroughputResul
 	results := make([]C.throughput_result_t, maxResults)
 	var count C.uint32_t
 
-	ret := C.rfc2544_throughput_test(c.ctx, C.uint32_t(frameSize), &results[0], &count)
+	var ret C.int
+	if c.frameMix != nil {
+		cMix, err := cFrameMix(c.frameMix, modtypes.MinFrameMixSize)
+		if err != nil {
+			return nil, err
+		}
+		ret = C.rfc2544_imix_throughput_test(c.ctx, &cMix, &results[0])
+		count = 1
+	} else {
+		ret = C.rfc2544_throughput_test(c.ctx, C.uint32_t(frameSize), &results[0], &count)
+	}
 	if ret < 0 {
 		return nil, fmt.Errorf("throughput test failed: %d", ret)
 	}
@@ -300,6 +327,7 @@ func (c *Context) runThroughputTestInternal(frameSize uint32) ([]ThroughputResul
 	for i := range int(count) {
 		goResults[i] = ThroughputResult{
 			FrameSize:        uint32(results[i].frame_size),
+			AvgFrameSize:     float64(results[i].avg_frame_size),
 			MaxRatePct:       float64(results[i].max_rate_pct),
 			MaxRateMbps:      float64(results[i].max_rate_mbps),
 			MaxRatePps:       float64(results[i].max_rate_pps),
@@ -319,7 +347,16 @@ func (c *Context) runLatencyTestInternal(frameSize uint32, loadPct float64) (*La
 	defer c.mu.Unlock()
 
 	var result C.latency_result_t
-	ret := C.rfc2544_latency_test(c.ctx, C.uint32_t(frameSize), C.double(loadPct), &result)
+	var ret C.int
+	if c.frameMix != nil {
+		cMix, err := cFrameMix(c.frameMix, modtypes.MinFrameMixSize)
+		if err != nil {
+			return nil, err
+		}
+		ret = C.rfc2544_imix_latency_test(c.ctx, &cMix, C.double(loadPct), &result)
+	} else {
+		ret = C.rfc2544_latency_test(c.ctx, C.uint32_t(frameSize), C.double(loadPct), &result)
+	}
 	if ret < 0 {
 		return nil, fmt.Errorf("latency test failed: %d", ret)
 	}

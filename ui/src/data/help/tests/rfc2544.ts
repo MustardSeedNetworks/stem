@@ -35,6 +35,16 @@ the sweet spot.`,
           'Different packet sizes to try - small packets stress the network differently than large ones',
       },
       {
+        name: 'IMIX',
+        setting: 'rfc2544.imix',
+        type: 'list of frame size and weight',
+        defaultValue: 'none',
+        required: false,
+        techDesc:
+          'One stream of interleaved frame sizes in a fixed ratio, measured after the fixed sizes as one row labelled IMIX with its mean frame size. Simple IMIX is 64:7, 570:4, 1518:1 (mean 353.83 bytes).',
+        laymanDesc: 'Real traffic mixes small and large packets; this sends that blend at once',
+      },
+      {
         name: 'Duration',
         setting: 'rfc2544.duration',
         type: 'integer (seconds)',

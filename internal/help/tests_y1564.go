@@ -81,6 +81,23 @@ func y1564ConfigDetails() testHelpDetails {
 	}
 }
 
+// emixParameter is a Y.1564 service's mixed-size stream.
+func emixParameter() Parameter {
+	return Parameter{
+		Name:     "EMIX",
+		Setting:  SettingY1564EMIX,
+		Flag:     FlagIMIX,
+		Type:     "SIZE:WEIGHT pairs",
+		Default:  "none",
+		Required: false,
+		TechDesc: "One service stream of interleaved frame sizes in a fixed ratio, measured " +
+			"after the fixed sizes as one row labelled EMIX. Every size must be at least 70 " +
+			"bytes, the Y.1564 payload's minimum, so Simple IMIX's 64-byte frames are refused",
+		LaymanDesc: "Tests the service with a realistic blend of packet sizes at once",
+		Example:    "128:4,512:2,1518:1",
+	}
+}
+
 func y1564ConfigParameters() []Parameter {
 	return []Parameter{
 		{
@@ -149,6 +166,7 @@ func y1564ConfigParameters() []Parameter {
 			LaymanDesc: "How long to test at each speed level",
 			Example:    "120",
 		},
+		emixParameter(),
 	}
 }
 
@@ -326,6 +344,7 @@ func y1564PerformanceParameters() []Parameter {
 			LaymanDesc: "How long to run the test",
 			Example:    ExampleDuration,
 		},
+		emixParameter(),
 	}
 }
 

@@ -201,15 +201,15 @@ func (s *Server) executePlanStep(
 	s.activeTestExec = exec
 	s.statsMu.Unlock()
 
-	sizes := stepFrameSizes(step)
-	if len(sizes) == 0 {
-		result, execErr := exec.Execute(step.TestType, plan.moduleConfig(iface, step, 0))
+	runs := stepFrameRuns(step)
+	if len(runs) == 0 {
+		result, execErr := exec.Execute(step.TestType, plan.moduleConfig(iface, step, frameRun{}))
 		if result == nil {
 			return nil, execErr
 		}
 		return withPacketPath(exec, stepResponse(step, result.Success, result.Error, result.Data)), execErr
 	}
-	response, execErr := s.executeEachFrameSize(runID, exec, plan, iface, step, sizes)
+	response, execErr := s.executeEachFrameSize(runID, exec, plan, iface, step, runs)
 	return withPacketPath(exec, response), execErr
 }
 
@@ -233,12 +233,30 @@ func withPacketPath(exec testExecutor, response *TestResultResponse) *TestResult
 }
 
 // frameSizeResult is one frame size's measurement within a step that measures
-// several.
+// several. A mixed-size stream's row has FrameSize 0, Mix "IMIX" or "EMIX",
+// and its mean frame size.
 type frameSizeResult struct {
-	FrameSize uint32 `json:"frameSize"`
-	Success   bool   `json:"success"`
-	Error     string `json:"error,omitempty"`
-	Data      any    `json:"data"`
+	FrameSize    uint32  `json:"frameSize"`
+	Mix          string  `json:"mix,omitempty"`
+	AvgFrameSize float64 `json:"avgFrameSize,omitempty"`
+	Success      bool    `json:"success"`
+	Error        string  `json:"error,omitempty"`
+	Data         any     `json:"data"`
+}
+
+// frameRun is one execution of a step: a fixed frame size, or a mix.
+type frameRun struct {
+	size  uint32
+	mix   []modtypes.FrameMixEntry
+	label string // "IMIX" or "EMIX" for a mix
+}
+
+// name is how an error message refers to the run.
+func (r frameRun) name() string {
+	if r.mix != nil {
+		return r.label
+	}
+	return fmt.Sprintf("frame size %d", r.size)
 }
 
 // executeEachFrameSize runs the step once per selected size, because the
@@ -251,12 +269,12 @@ func (s *Server) executeEachFrameSize(
 	plan *runPlan,
 	iface string,
 	step RunPlanStep,
-	sizes []uint32,
+	runs []frameRun,
 ) (*TestResultResponse, error) {
-	measured := make([]frameSizeResult, 0, len(sizes))
+	measured := make([]frameSizeResult, 0, len(runs))
 	success := true
 	firstError := ""
-	for _, size := range sizes {
+	for _, run := range runs {
 		s.statsMu.RLock()
 		cancelled := s.testRunID != runID
 		s.statsMu.RUnlock()
@@ -264,16 +282,21 @@ func (s *Server) executeEachFrameSize(
 			return nil, errors.New("run plan cancelled")
 		}
 
-		result, execErr := exec.Execute(step.TestType, plan.moduleConfig(iface, step, size))
+		result, execErr := exec.Execute(step.TestType, plan.moduleConfig(iface, step, run))
 		if result != nil {
-			measured = append(measured, frameSizeResult{
-				FrameSize: size,
+			row := frameSizeResult{
+				FrameSize: run.size,
 				Success:   result.Success,
 				Error:     result.Error,
 				Data:      result.Data,
-			})
+			}
+			if run.mix != nil {
+				row.Mix = run.label
+				row.AvgFrameSize = modtypes.FrameMixMean(run.mix)
+			}
+			measured = append(measured, row)
 			if !result.Success && firstError == "" {
-				firstError = fmt.Sprintf("frame size %d: %s", size, result.Error)
+				firstError = fmt.Sprintf("%s: %s", run.name(), result.Error)
 			}
 			success = success && result.Success
 		}
@@ -316,15 +339,47 @@ func stepFrameSizes(step RunPlanStep) []uint32 {
 	}
 }
 
-// moduleConfig builds the module's config for one execution. A frameSize of 0
-// leaves the step's own single size, or the module default.
-func (p *runPlan) moduleConfig(iface string, step RunPlanStep, frameSize uint32) *modtypes.TestConfig {
+// stepFrameMix is the mixed-size stream a step measures after its fixed
+// sizes, and the row label it is reported under; nil when it has none.
+func stepFrameMix(step RunPlanStep) ([]modtypes.FrameMixEntry, string) {
+	if step.Config == nil {
+		return nil, ""
+	}
+	switch {
+	case IsRFC2544Test(step.TestType) && step.Config.RFC2544 != nil:
+		return step.Config.RFC2544.Imix, "IMIX"
+	case IsServiceActivationTest(step.TestType) && step.Config.Y1564 != nil:
+		return step.Config.Y1564.Emix, "EMIX"
+	default:
+		return nil, ""
+	}
+}
+
+// stepFrameRuns is every execution a step makes: one per selected size, then
+// the mix, if any. Empty means one run at the step's single size.
+func stepFrameRuns(step RunPlanStep) []frameRun {
+	sizes := stepFrameSizes(step)
+	runs := make([]frameRun, 0, len(sizes)+1)
+	for _, size := range sizes {
+		runs = append(runs, frameRun{size: size})
+	}
+	if mix, label := stepFrameMix(step); mix != nil {
+		runs = append(runs, frameRun{mix: mix, label: label})
+	}
+	return runs
+}
+
+// moduleConfig builds the module's config for one execution. A run with
+// neither a size nor a mix leaves the step's own single size, or the module
+// default.
+func (p *runPlan) moduleConfig(iface string, step RunPlanStep, run frameRun) *modtypes.TestConfig {
 	cfg := convertToModuleConfig(iface, step.TestType, step.Config)
 	cfg.Peer = p.Peer
 	cfg.PeerPort = p.PeerPort
-	if frameSize > 0 {
-		cfg.FrameSize = frameSize
+	if run.size > 0 {
+		cfg.FrameSize = run.size
 	}
+	cfg.FrameMix = run.mix
 	return cfg
 }
 

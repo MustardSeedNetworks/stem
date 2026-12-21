@@ -9,6 +9,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/update"
 
 	"github.com/MustardSeedNetworks/stem/internal/packetpath"
+	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 )
 
 // Configuration constants.
@@ -174,14 +175,17 @@ type TestConfig struct {
 
 // RFC2544TestConfig matches frontend RFC2544Config.
 type RFC2544TestConfig struct {
-	Duration      int      `json:"duration"`      // seconds
-	FrameSizes    []uint32 `json:"frameSizes"`    // frame sizes to test
-	Resolution    float64  `json:"resolution"`    // binary search resolution %
-	MaxLoss       float64  `json:"maxLoss"`       // max acceptable loss %
-	Warmup        int      `json:"warmup"`        // warmup seconds
-	Trials        int      `json:"trials"`        // trials per test point
-	StepSize      float64  `json:"stepSize"`      // frame loss step size %
-	Bidirectional bool     `json:"bidirectional"` // bidirectional testing
+	Duration   int      `json:"duration"`   // seconds
+	FrameSizes []uint32 `json:"frameSizes"` // frame sizes to test
+	// Imix adds one mixed-size stream, measured after FrameSizes as a row
+	// labelled IMIX (rfc2544_throughput and rfc2544_latency only).
+	Imix          []modtypes.FrameMixEntry `json:"imix,omitempty"`
+	Resolution    float64                  `json:"resolution"`    // binary search resolution %
+	MaxLoss       float64                  `json:"maxLoss"`       // max acceptable loss %
+	Warmup        int                      `json:"warmup"`        // warmup seconds
+	Trials        int                      `json:"trials"`        // trials per test point
+	StepSize      float64                  `json:"stepSize"`      // frame loss step size %
+	Bidirectional bool                     `json:"bidirectional"` // bidirectional testing
 }
 
 // RFC2889TestConfig matches frontend RFC2889Config.
@@ -209,16 +213,19 @@ type RFC6349TestConfig struct {
 
 // Y1564TestConfig matches frontend Y1564Config.
 type Y1564TestConfig struct {
-	CIR                float64  `json:"cir"` // Committed Information Rate Mbps
-	EIR                float64  `json:"eir"` // Excess Information Rate Mbps
-	CBS                uint32   `json:"cbs"` // Committed Burst Size KB
-	EBS                uint32   `json:"ebs"` // Excess Burst Size KB
-	FrameSizes         []uint32 `json:"frameSizes"`
-	ConfigStepDuration uint32   `json:"configStepDuration"` // seconds
-	PerfTestDuration   uint32   `json:"perfTestDuration"`   // seconds
-	FLRThreshold       float64  `json:"flrThreshold"`       // Frame Loss Ratio %
-	FDThreshold        float64  `json:"fdThreshold"`        // Frame Delay ms
-	FDVThreshold       float64  `json:"fdvThreshold"`       // Frame Delay Variation ms
+	CIR        float64  `json:"cir"` // Committed Information Rate Mbps
+	EIR        float64  `json:"eir"` // Excess Information Rate Mbps
+	CBS        uint32   `json:"cbs"` // Committed Burst Size KB
+	EBS        uint32   `json:"ebs"` // Excess Burst Size KB
+	FrameSizes []uint32 `json:"frameSizes"`
+	// Emix adds one mixed-size service stream, measured after FrameSizes as a
+	// row labelled EMIX. Every size must be at least 70 bytes.
+	Emix               []modtypes.FrameMixEntry `json:"emix,omitempty"`
+	ConfigStepDuration uint32                   `json:"configStepDuration"` // seconds
+	PerfTestDuration   uint32                   `json:"perfTestDuration"`   // seconds
+	FLRThreshold       float64                  `json:"flrThreshold"`       // Frame Loss Ratio %
+	FDThreshold        float64                  `json:"fdThreshold"`        // Frame Delay ms
+	FDVThreshold       float64                  `json:"fdvThreshold"`       // Frame Delay Variation ms
 }
 
 // Y1731TestConfig matches frontend Y1731Config.

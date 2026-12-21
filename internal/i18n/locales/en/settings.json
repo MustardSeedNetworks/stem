@@ -566,6 +566,29 @@
         "schedulingPreemption": "Scheduling: Cycle {{cycle}} | TC {{trafficClass}} | Preemption enabled",
         "duration": "Duration: {{duration}}s + {{warmup}}s warmup"
       }
+    },
+    "frameMix": {
+      "imixToggle": "Also measure an IMIX stream",
+      "emixToggle": "Also measure an EMIX stream",
+      "imixHint": "One stream of mixed frame sizes in a fixed ratio, measured after the sizes above as one more row. Throughput and latency only.",
+      "emixHint": "One service stream of mixed frame sizes in a fixed ratio, measured after the sizes above. Every size must be at least 70 bytes.",
+      "simple": "Simple IMIX (64:7, 570:4, 1518:1)",
+      "size": "Size (B)",
+      "weight": "Weight",
+      "sizeAria": "Frame size of mix entry {{n}}",
+      "weightAria": "Weight of mix entry {{n}}",
+      "remove": "Remove",
+      "removeAria": "Remove mix entry {{n}}",
+      "add": "Add size",
+      "mean": "Mean frame size: {{mean}} bytes",
+      "summary": "Mix: {{mix}} (mean {{mean}} bytes)",
+      "errors": {
+        "count": "Give 1 to 16 frame sizes.",
+        "size": "Frame sizes must be 64 to 9216 bytes.",
+        "emixSize": "EMIX sizes must be at least 70 bytes, the Y.1564 payload's minimum; Simple IMIX's 64-byte frames cannot be used.",
+        "weight": "Weights must be whole numbers from 1 to 1000.",
+        "duplicate": "Each frame size can appear once."
+      }
     }
   },
   "daemon": {
