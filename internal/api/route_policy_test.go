@@ -74,6 +74,9 @@ func TestCSRFRoutePolicy(t *testing.T) {
 		"/api/v1/auth/login/totp",
 		"/api/v1/auth/webauthn/login/begin",
 		"/api/v1/auth/webauthn/login/finish",
+		"/api/v1/recovery/passkey/begin",
+		"/api/v1/recovery/passkey/finish",
+		"/api/v1/recovery/passkey/complete",
 	}
 
 	seen := map[string]bool{}

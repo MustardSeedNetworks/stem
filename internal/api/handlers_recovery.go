@@ -109,8 +109,10 @@ func (s *Server) handleRecoveryComplete(w http.ResponseWriter, r *http.Request) 
 	logging.AuditPasswordChange(r.Context(), r, username,
 		logging.PasswordChangeSuccess, "", prevAlgorithm, "recovery")
 
-	// A ceremony begun before the reset must not complete after it.
+	// A ceremony begun, or a passkey proof earned, before the reset must not
+	// complete after it.
 	s.passkeyCeremonies.Clear()
+	s.passkeyGrants.Clear()
 	// Recovery moved the account epoch on, which already refuses every
 	// session, pending sign-in and CLI credential issued before it; ending
 	// them here also retires their CSRF tokens. Then publish a fresh CLI

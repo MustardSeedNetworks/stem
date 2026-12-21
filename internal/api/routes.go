@@ -257,6 +257,28 @@ func (s *Server) authRoutes() []route.Route {
 			CSRF:    true,
 			Limiter: limitAuth,
 		},
+		// Passkey recovery (pre-session, no auth). Like passkey sign-in it
+		// takes no CSRF token: "Forgot password" runs from a browser whose
+		// leftover session would otherwise draw a 403. The assertion, then the
+		// grant with its browser-bound cookie, is the proof of intent.
+		{
+			Path:    "/api/v1/recovery/passkey/begin",
+			Handler: s.handleRecoveryPasskeyBegin,
+			Methods: post,
+			Limiter: limitAuth,
+		},
+		{
+			Path:    "/api/v1/recovery/passkey/finish",
+			Handler: s.handleRecoveryPasskeyFinish,
+			Methods: post,
+			Limiter: limitAuth,
+		},
+		{
+			Path:    "/api/v1/recovery/passkey/complete",
+			Handler: s.handleRecoveryPasskeyComplete,
+			Methods: post,
+			Limiter: limitAuth,
+		},
 	}
 }
 
