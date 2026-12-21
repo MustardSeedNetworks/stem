@@ -67,8 +67,9 @@ func provePasskey(t *testing.T, f *passkeyFixture, a *softAuthenticator) (recove
 		t.Fatalf("grant = %+v, want a token and an expiry", grant)
 	}
 	held := lastCookie(t, w, recoveryCookieName)
-	if held.Path != recoveryCookiePath || held.MaxAge <= 0 || !held.HttpOnly || !held.Secure {
-		t.Errorf("grant cookie = %+v, want a live HttpOnly, Secure cookie on %s", held, recoveryCookiePath)
+	if held.Path != recoveryCookiePath || held.MaxAge <= 0 || !held.HttpOnly || !held.Secure ||
+		held.SameSite != http.SameSiteStrictMode {
+		t.Errorf("grant cookie = %+v, want a live HttpOnly, Secure, SameSite=Strict cookie on %s", held, recoveryCookiePath)
 	}
 	return grant, held
 }

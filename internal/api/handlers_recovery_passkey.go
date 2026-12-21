@@ -5,12 +5,14 @@ package api
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 	"github.com/MustardSeedNetworks/roots/pkg/authlog"
+	"github.com/MustardSeedNetworks/roots/pkg/lockout"
 	"github.com/MustardSeedNetworks/roots/pkg/passkey"
 	"github.com/MustardSeedNetworks/roots/pkg/recovery"
 
@@ -24,6 +26,14 @@ import (
 // password. The ceremony cookie is scoped to /api/v1/recovery/passkey/, and
 // finish leaves its browser secret in it, so the grant can be spent only from
 // the browser that proved the passkey.
+
+// errRecoveryPasskeyRefused answers a failed proof and a locked account alike,
+// as sign-in does, so the answer does not say which.
+var errRecoveryPasskeyRefused = apierr.New(apierr.Unauthenticated,
+	"The passkey could not be verified.",
+	fmt.Sprintf("Use a passkey registered for this daemon. After %d failed attempts recovery pauses for %d minutes; "+
+		"without a passkey, reset the password with the recovery file.",
+		auth.MaxFailedLogins, int(auth.LockoutDuration/time.Minute)))
 
 // handleRecoveryPasskeyBegin issues a discoverable assertion challenge.
 func (s *Server) handleRecoveryPasskeyBegin(w http.ResponseWriter, r *http.Request) {
@@ -51,7 +61,8 @@ func (s *Server) handleRecoveryPasskeyBegin(w http.ResponseWriter, r *http.Reque
 }
 
 // handleRecoveryPasskeyFinish verifies the assertion and answers a grant for
-// the account the passkey belongs to. A passkey no account holds is a 401.
+// the account the passkey belongs to. A passkey no account holds is a 401, and
+// so is a locked account.
 func (s *Server) handleRecoveryPasskeyFinish(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		writeMethodNotAllowed(w, r)
@@ -67,16 +78,20 @@ func (s *Server) handleRecoveryPasskeyFinish(w http.ResponseWriter, r *http.Requ
 		writeError(w, r, errCeremonyExpired)
 		return
 	}
+	// A failed proof counts toward the sign-in lockout, and a locked account
+	// earns no grant: recovery must not be a way around the lock.
+	release, allowed := s.authManager.BeginLoginAttempt()
+	if !allowed {
+		logging.AuditAuthForbidden(r.Context(), r, authlog.ReasonLocked, "")
+		writeError(w, r, errRecoveryPasskeyRefused.WithCause(lockout.ErrLocked))
+		return
+	}
 	r.Body = http.MaxBytesReader(w, r.Body, maxRequestBodySize)
 	_, credential, err := s.passkeys.FinishLogin(s.authManager.ResolvePasskey, session, r)
+	release(err == nil)
 	if err != nil {
 		logging.AuditAuthForbidden(r.Context(), r, authlog.ReasonCredentials, "")
-		writeError(w, r, apierr.Wrap(
-			err,
-			apierr.Unauthenticated,
-			"The passkey could not be verified.",
-			"Use a passkey registered for this daemon. Without one, ask an administrator, or reset the password with the recovery file.",
-		))
+		writeError(w, r, errRecoveryPasskeyRefused.WithCause(err))
 		return
 	}
 	// As at sign-in, the updated counter is durable before the proof counts.
