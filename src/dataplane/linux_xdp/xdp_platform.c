@@ -14,6 +14,7 @@
 #if HAVE_AF_XDP
 
 #include <errno.h>
+#include <inttypes.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -63,6 +64,7 @@ typedef struct {
 typedef struct {
     uint64_t *frames;
     uint32_t  count;
+    uint32_t  low; /* fewest free since the last drop report */
 } frame_allocator_t;
 
 /* One socket per receive queue. All share the UMEM; each has its own fill and
@@ -73,6 +75,9 @@ typedef struct {
     struct xsk_ring_cons comp_ring;
     struct xsk_ring_cons rx_ring;
     int                  fd;
+
+    /* XDP_STATISTICS as last reported; the kernel's are cumulative. */
+    struct xdp_statistics reported;
 } queue_socket_t;
 
 /* Platform context */
@@ -98,8 +103,6 @@ typedef struct {
     uint64_t tx_wakeups;
     uint64_t rx_wakeups;
 
-    /* Kernel drop total already reported; XDP_STATISTICS is cumulative. */
-    uint64_t drops_reported;
 } platform_ctx_t;
 
 /* ============================================================================
@@ -118,6 +121,7 @@ static int frame_alloc_init(frame_allocator_t *alloc, uint32_t num_frames)
         alloc->frames[i] = (uint64_t)(num_frames - 1 - i) * FRAME_SIZE;
     }
     alloc->count = num_frames;
+    alloc->low   = num_frames;
 
     return 0;
 }
@@ -132,7 +136,11 @@ static void frame_alloc_cleanup(frame_allocator_t *alloc)
 /* Callers size their requests to alloc->count. */
 static uint64_t frame_alloc_get(frame_allocator_t *alloc)
 {
-    return alloc->frames[--alloc->count];
+    uint64_t frame = alloc->frames[--alloc->count];
+    if (alloc->count < alloc->low) {
+        alloc->low = alloc->count;
+    }
+    return frame;
 }
 
 static void frame_alloc_put(frame_allocator_t *alloc, uint64_t frame)
@@ -204,6 +212,41 @@ static int fill_queue(platform_ctx_t *pctx, queue_socket_t *qs, uint32_t frames)
     }
     xsk_ring_prod__submit(&qs->fill_ring, frames);
     return 0;
+}
+
+/* Tops the fill ring up to full from the free frames. It refills what is
+ * missing, not what was just received: a refill cut short while TX held every
+ * free frame would otherwise leave the ring lower for good, until it ran dry
+ * and the kernel dropped every frame (D-STEM-114). */
+static void refill_queue(platform_ctx_t *pctx, queue_socket_t *qs)
+{
+    uint32_t want = xsk_prod_nb_free(&qs->fill_ring, NUM_FRAMES / 2);
+    if (want > pctx->frame_alloc.count) {
+        want = pctx->frame_alloc.count;
+    }
+    if (want == 0) {
+        return;
+    }
+    uint32_t     idx;
+    unsigned int slots = xsk_ring_prod__reserve(&qs->fill_ring, want, &idx);
+    for (unsigned int i = 0; i < slots; i++) {
+        *xsk_ring_prod__fill_addr(&qs->fill_ring, idx++) = frame_alloc_get(&pctx->frame_alloc);
+    }
+    xsk_ring_prod__submit(&qs->fill_ring, slots);
+}
+
+/* Returns every frame the kernel has finished sending to the free frames. */
+static void reclaim_tx(platform_ctx_t *pctx)
+{
+    struct xsk_ring_cons *comp = &pctx->queues[0].comp_ring;
+    uint32_t              idx;
+    unsigned int          done;
+    while ((done = xsk_ring_cons__peek(comp, BATCH_SIZE, &idx)) > 0) {
+        for (unsigned int i = 0; i < done; i++) {
+            frame_alloc_put(&pctx->frame_alloc, *xsk_ring_cons__comp_addr(comp, idx++));
+        }
+        xsk_ring_cons__release(comp, done);
+    }
 }
 
 /* Record the XDP step that failed for the run's packet path. */
@@ -408,22 +451,44 @@ static int xdp_init(rfc2544_ctx_t *ctx, worker_ctx_t *wctx)
 }
 
 /* Frames the kernel dropped since the last call on every queue: rx_dropped
- * found the fill ring empty, rx_ring_full found the RX ring full. A kernel
- * older than 5.9 returns only the first fields, so the rest stay zero. */
+ * counts a frame it could not place, which includes the fill ring being empty
+ * (rx_fill_ring_empty_descs counts those again), rx_ring_full one that found
+ * the RX ring full. A kernel older than 5.9 returns only the first fields, so
+ * the rest stay zero. Each queue that dropped logs every counter, with the
+ * fewest free frames since the last call, so the cause is in the log. */
 static uint64_t xdp_take_kernel_drops(worker_ctx_t *wctx)
 {
     platform_ctx_t *pctx  = wctx->pctx;
     uint64_t        total = 0;
     for (int q = 0; q < pctx->num_queues; q++) {
+        queue_socket_t       *qs  = &pctx->queues[q];
         struct xdp_statistics st  = {0};
         socklen_t             len = sizeof(st);
-        if (getsockopt(pctx->queues[q].fd, SOL_XDP, XDP_STATISTICS, &st, &len) == 0) {
-            total += st.rx_dropped + st.rx_ring_full;
+        if (getsockopt(qs->fd, SOL_XDP, XDP_STATISTICS, &st, &len) != 0) {
+            continue;
         }
+        const struct xdp_statistics *old = &qs->reported;
+        uint64_t                     dropped =
+            (st.rx_dropped - old->rx_dropped) + (st.rx_ring_full - old->rx_ring_full);
+        if (dropped > 0) {
+            fprintf(stderr,
+                    "[xdp] queue %d dropped %" PRIu64 ": rx_dropped %" PRIu64
+                    ", rx_ring_full %" PRIu64 ", rx_fill_ring_empty_descs %" PRIu64
+                    ", rx_invalid_descs %" PRIu64 ", tx_invalid_descs %" PRIu64
+                    ", tx_ring_empty_descs %" PRIu64 "; fewest free frames %u of %u\n",
+                    q, dropped, (uint64_t)(st.rx_dropped - old->rx_dropped),
+                    (uint64_t)(st.rx_ring_full - old->rx_ring_full),
+                    (uint64_t)(st.rx_fill_ring_empty_descs - old->rx_fill_ring_empty_descs),
+                    (uint64_t)(st.rx_invalid_descs - old->rx_invalid_descs),
+                    (uint64_t)(st.tx_invalid_descs - old->tx_invalid_descs),
+                    (uint64_t)(st.tx_ring_empty_descs - old->tx_ring_empty_descs),
+                    pctx->frame_alloc.low, NUM_FRAMES * (uint32_t)pctx->num_queues);
+        }
+        total += dropped;
+        qs->reported = st;
     }
-    uint64_t delta       = total - pctx->drops_reported;
-    pctx->drops_reported = total;
-    return delta;
+    pctx->frame_alloc.low = pctx->frame_alloc.count;
+    return total;
 }
 
 static int xdp_send_batch(worker_ctx_t *wctx, packet_t *pkts, int count)
@@ -436,16 +501,7 @@ static int xdp_send_batch(worker_ctx_t *wctx, packet_t *pkts, int count)
     queue_socket_t *txq  = &pctx->queues[0];
     int             sent = 0;
 
-    /* Complete any pending TX */
-    uint32_t     idx_comp;
-    unsigned int completed = xsk_ring_cons__peek(&txq->comp_ring, BATCH_SIZE, &idx_comp);
-    if (completed > 0) {
-        for (unsigned int i = 0; i < completed; i++) {
-            uint64_t addr = *xsk_ring_cons__comp_addr(&txq->comp_ring, idx_comp++);
-            frame_alloc_put(&pctx->frame_alloc, addr);
-        }
-        xsk_ring_cons__release(&txq->comp_ring, completed);
-    }
+    reclaim_tx(pctx);
 
     /* A packet longer than a UMEM frame would overrun it; it is counted as a
      * send error, as AF_PACKET's sendto refuses one longer than the MTU. The
@@ -505,59 +561,45 @@ static int xdp_send_batch(worker_ctx_t *wctx, packet_t *pkts, int count)
     return sent;
 }
 
-/* Moves up to max_count frames from one queue's RX ring into pkts and refills
- * that queue's fill ring. */
+/* Copies up to max_count frames from one queue's RX ring into pkts, gives
+ * their UMEM frames straight back, and tops up that queue's fill ring. */
 static int recv_queue(worker_ctx_t *wctx, queue_socket_t *qs, packet_t *pkts, int max_count)
 {
     platform_ctx_t *pctx     = wctx->pctx;
     int             received = 0;
 
+    uint32_t     idx_rx;
+    unsigned int rcvd = xsk_ring_cons__peek(&qs->rx_ring, (uint32_t)max_count, &idx_rx);
+    if (rcvd > 0) {
+        struct timespec ts;
+        clock_gettime(CLOCK_MONOTONIC, &ts);
+        uint64_t now_ns = ts.tv_sec * 1000000000ULL + ts.tv_nsec;
+
+        for (unsigned int i = 0; i < rcvd; i++) {
+            const struct xdp_desc *desc = xsk_ring_cons__rx_desc(&qs->rx_ring, idx_rx++);
+            uint8_t               *data = malloc(desc->len);
+            if (data) {
+                memcpy(data, (uint8_t *)pctx->umem_area + desc->addr, desc->len);
+                pkts[received] = (packet_t){
+                    .data      = data,
+                    .len       = desc->len,
+                    .timestamp = now_ns,
+                };
+                received++;
+                wctx->rx_packets++;
+                wctx->rx_bytes += desc->len;
+            }
+            frame_alloc_put(&pctx->frame_alloc, desc->addr);
+        }
+        xsk_ring_cons__release(&qs->rx_ring, rcvd);
+    }
+
+    refill_queue(pctx, qs);
     if (xsk_ring_prod__needs_wakeup(&qs->fill_ring)) {
         struct pollfd fds = {.fd = qs->fd, .events = POLLIN};
         poll(&fds, 1, 0); /* Non-blocking poll */
         pctx->rx_wakeups++;
     }
-
-    uint32_t     idx_rx;
-    unsigned int rcvd = xsk_ring_cons__peek(&qs->rx_ring, (uint32_t)max_count, &idx_rx);
-    if (rcvd == 0) {
-        return 0;
-    }
-
-    struct timespec ts;
-    clock_gettime(CLOCK_MONOTONIC, &ts);
-    uint64_t now_ns = ts.tv_sec * 1000000000ULL + ts.tv_nsec;
-
-    for (unsigned int i = 0; i < rcvd; i++) {
-        const struct xdp_desc *desc  = xsk_ring_cons__rx_desc(&qs->rx_ring, idx_rx++);
-        uint8_t               *frame = (uint8_t *)pctx->umem_area + desc->addr;
-
-        pkts[received].data = malloc(desc->len);
-        if (!pkts[received].data) {
-            frame_alloc_put(&pctx->frame_alloc, desc->addr);
-            continue;
-        }
-
-        memcpy(pkts[received].data, frame, desc->len);
-        pkts[received].len           = desc->len;
-        pkts[received].timestamp     = now_ns;
-        pkts[received].platform_data = (void *)(uintptr_t)desc->addr;
-
-        received++;
-        wctx->rx_packets++;
-        wctx->rx_bytes += desc->len;
-    }
-
-    xsk_ring_cons__release(&qs->rx_ring, rcvd);
-
-    /* As for TX: reserve only slots a free frame will go into */
-    uint32_t     want = rcvd < pctx->frame_alloc.count ? rcvd : pctx->frame_alloc.count;
-    uint32_t     idx_fill;
-    unsigned int slots = xsk_ring_prod__reserve(&qs->fill_ring, want, &idx_fill);
-    for (unsigned int i = 0; i < slots; i++) {
-        *xsk_ring_prod__fill_addr(&qs->fill_ring, idx_fill++) = frame_alloc_get(&pctx->frame_alloc);
-    }
-    xsk_ring_prod__submit(&qs->fill_ring, slots);
 
     return received;
 }
@@ -570,6 +612,9 @@ static int xdp_recv_batch(worker_ctx_t *wctx, packet_t *pkts, int max_count)
 
     platform_ctx_t *pctx     = wctx->pctx;
     int             received = 0;
+
+    /* Frames TX has finished with can refill the fill rings while TX is idle */
+    reclaim_tx(pctx);
 
     /* Start each batch at the next queue so a busy one cannot starve the rest */
     int first           = pctx->next_rx_queue;
@@ -588,15 +633,9 @@ static void xdp_release_batch(worker_ctx_t *wctx, packet_t *pkts, int count)
         return;
     }
 
-    platform_ctx_t *pctx = wctx->pctx;
-
     for (int i = 0; i < count; i++) {
-        if (pkts[i].platform_data) {
-            frame_alloc_put(&pctx->frame_alloc, (uint64_t)(uintptr_t)pkts[i].platform_data);
-        }
         free(pkts[i].data);
-        pkts[i].data          = NULL;
-        pkts[i].platform_data = NULL;
+        pkts[i].data = NULL;
     }
 }
 
