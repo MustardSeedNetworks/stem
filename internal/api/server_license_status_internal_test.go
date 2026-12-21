@@ -61,7 +61,7 @@ func TestNewServerReportsAnUnusableLicenceFile(t *testing.T) {
 	}
 	licenseStartupEnv(t)
 
-	mgr, err := license.Load()
+	mgr, err := loadLicense()
 	if err != nil {
 		t.Fatalf("license.Load: %v", err)
 	}
@@ -87,7 +87,7 @@ func TestNewServerReportsAnUnusableLicenceFile(t *testing.T) {
 func TestNewServerIsSilentOnAUsableLicence(t *testing.T) {
 	licenseStartupEnv(t)
 
-	mgr, err := license.Load()
+	mgr, err := loadLicense()
 	if err != nil {
 		t.Fatalf("license.Load: %v", err)
 	}

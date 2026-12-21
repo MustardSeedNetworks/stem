@@ -17,6 +17,7 @@ import (
 
 	fnd "github.com/MustardSeedNetworks/roots/pkg/license"
 
+	"github.com/MustardSeedNetworks/stem/internal/auth"
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
 )
 
@@ -284,7 +285,11 @@ func TestLoadUsesTheDataDirectory(t *testing.T) {
 		t.Fatalf("DefaultLicensePath() = %q, want %q", got, want)
 	}
 
-	mgr, err := Load()
+	trust, err := auth.Trust()
+	if err != nil {
+		t.Fatal(err)
+	}
+	mgr, err := Load(trust)
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}

@@ -15,7 +15,7 @@ import (
 // must be told they are unlicensed and given both ways out.
 func TestDisplayLicenseStatusOnAFreshInstall(t *testing.T) {
 	licenseHome(t)
-	mgr, err := license.Load()
+	mgr, err := loadLicenseAsReader()
 	if err != nil {
 		t.Fatalf("license.Load: %v", err)
 	}
@@ -39,7 +39,7 @@ func TestDisplayLicenseStatusOnAFreshInstall(t *testing.T) {
 // number the operator acts on.
 func TestDisplayLicenseStatusInTrialMode(t *testing.T) {
 	licenseHome(t)
-	mgr, err := license.Load()
+	mgr, err := loadLicenseAsReader()
 	if err != nil {
 		t.Fatalf("license.Load: %v", err)
 	}
@@ -72,7 +72,7 @@ func TestLicenseCmdWarnsOnAnUnusableFile(t *testing.T) {
 	}
 	licenseHome(t)
 	emptyDataDir(t)
-	mgr, err := license.Load()
+	mgr, err := loadLicenseAsReader()
 	if err != nil {
 		t.Fatalf("license.Load: %v", err)
 	}

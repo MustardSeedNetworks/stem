@@ -9,7 +9,9 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"syscall"
 	"testing"
+	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
 
@@ -206,18 +208,24 @@ func TestReloadedCertificateIsServedAndRepublished(t *testing.T) {
 	if err := s.publishConnection(testDaemonURL); err != nil {
 		t.Fatalf("publishConnection: %v", err)
 	}
+	hangup := make(chan os.Signal, 1)
+	go s.reloadCertificateOnHangup(t.Context(), ln, hangup)
 	renewed := issue("stem-b.msn.lab")
-	if err := ln.Reload(); err != nil {
-		t.Fatalf("Reload: %v", err)
-	}
-	s.republishOnCertificateChange()
+	hangup <- syscall.SIGHUP
 
-	descriptor, err := daemonconn.Read(dir)
-	if err != nil {
-		t.Fatalf("Read: %v", err)
+	var descriptor daemonconn.Descriptor
+	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
+		read, err := daemonconn.Read(dir)
+		if err != nil {
+			t.Fatalf("Read: %v", err)
+		}
+		if descriptor = read; descriptor.TLSFingerprint == renewed {
+			break
+		}
 	}
 	if descriptor.TLSFingerprint != renewed || renewed == first {
-		t.Errorf("descriptor pins %q, want the renewed %q (first %q)", descriptor.TLSFingerprint, renewed, first)
+		t.Errorf("after SIGHUP the descriptor pins %q, want the renewed %q (first %q)",
+			descriptor.TLSFingerprint, renewed, first)
 	}
 	if got := s.servedFingerprint(); got != renewed {
 		t.Errorf("servedFingerprint = %q, want %q", got, renewed)

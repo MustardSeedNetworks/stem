@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 
 	fnd "github.com/MustardSeedNetworks/roots/pkg/license"
+	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 
 	"github.com/MustardSeedNetworks/stem/internal/auth"
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
@@ -19,20 +20,28 @@ import (
 // `stem license` with no daemon running write a file the service never read.
 // How the state on disk loaded is the manager's own answer: ask it for
 // LoadStatus and, when that is not Usable, LoadError for the one reason to log.
-func Load() (*Manager, error) {
-	return LoadFromDir(daemonconn.ServiceDataDir())
+//
+// trust is who may own that directory: the daemon passes its own account,
+// and a root CLI reading the service account's directory names that account
+// too (cmd/stem readerTrust), or the state would load as unreadable.
+func Load(trust securedir.Options) (*Manager, error) {
+	return loadFrom(daemonconn.ServiceDataDir(), trust)
 }
 
 // LoadFromDir is Load rooted at configDir. Tests use it to keep activation
 // state in a temp directory instead of the developer's real data directory.
 func LoadFromDir(configDir string) (*Manager, error) {
-	abs, err := filepath.Abs(configDir)
-	if err != nil {
-		return nil, fmt.Errorf("resolve the license directory %q: %w", configDir, err)
-	}
 	trust, err := auth.Trust()
 	if err != nil {
 		return nil, err
+	}
+	return loadFrom(configDir, trust)
+}
+
+func loadFrom(configDir string, trust securedir.Options) (*Manager, error) {
+	abs, err := filepath.Abs(configDir)
+	if err != nil {
+		return nil, fmt.Errorf("resolve the license directory %q: %w", configDir, err)
 	}
 	return fnd.NewManagerWithDir(fnd.NewProductionVerifier(Policy()), Policy(), abs, trust)
 }

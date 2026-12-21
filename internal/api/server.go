@@ -267,7 +267,7 @@ func NewServer(listen ListenAddr, interfaces ifapproval.Store) (*Server, error) 
 	// Initialize license manager. A state Stem cannot use is reported once
 	// here rather than on every gated request; the entitlement consequence is
 	// hasFeature's, which grants only the Free features without a manager.
-	licMgr, err := license.Load()
+	licMgr, err := loadLicense()
 	if err != nil {
 		logging.Error("license manager unavailable; entitlements limited to Free",
 			"event", "license.unusable", "error", err)
@@ -680,7 +680,10 @@ func (s *Server) RunContext(parent context.Context) error {
 	s.background.Start(ctx)
 
 	go s.updates.Run(ctx)
-	go s.reloadCertificateOnHangup(ctx, ln)
+	hangup := make(chan os.Signal, 1)
+	signal.Notify(hangup, syscall.SIGHUP)
+	defer signal.Stop(hangup)
+	go s.reloadCertificateOnHangup(ctx, ln, hangup)
 	s.autostartReflector(ctx)
 
 	httpServer := &http.Server{

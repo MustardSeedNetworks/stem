@@ -14,6 +14,7 @@ import (
 	fndlicense "github.com/MustardSeedNetworks/roots/pkg/license"
 
 	"github.com/MustardSeedNetworks/stem/internal/api"
+	"github.com/MustardSeedNetworks/stem/internal/auth"
 	"github.com/MustardSeedNetworks/stem/internal/daemonclient"
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
 	"github.com/MustardSeedNetworks/stem/internal/license"
@@ -166,7 +167,7 @@ func licenseOffline(flags licenseCmdFlags) error {
 		}
 	}
 
-	mgr, err := license.Load()
+	mgr, err := loadLicenseAsReader()
 	if err != nil {
 		return reportFailure(apierr.Wrap(err, apierr.Unavailable,
 			fmt.Sprintf("Licensing cannot start on this host: %v.", err),
@@ -256,4 +257,15 @@ func reportUnusableDaemon(err error) error {
 func reportFailure(err error) error {
 	_, _ = fmt.Fprintf(os.Stderr, "Error: %v\n", err)
 	return err
+}
+
+// loadLicenseAsReader opens the license state as the CLI: root reading a data
+// directory the service account owns trusts that account too.
+func loadLicenseAsReader() (*license.Manager, error) {
+	trust, err := auth.Trust()
+	if err != nil {
+		return nil, err
+	}
+	dir := daemonconn.ServiceDataDir()
+	return license.Load(readerTrust(dir, trust))
 }

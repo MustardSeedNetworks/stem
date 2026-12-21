@@ -6,13 +6,13 @@ import (
 	"context"
 	"net"
 	"os"
-	"os/signal"
 	"path/filepath"
 	"strconv"
-	"syscall"
 
 	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
 
+	"github.com/MustardSeedNetworks/stem/internal/auth"
+	"github.com/MustardSeedNetworks/stem/internal/license"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 )
 
@@ -95,10 +95,7 @@ func (s *Server) servedFingerprint() string {
 // republishes the descriptor at once so the CLI's pin follows. The listener
 // also picks up changed files on its own poll; the connection refresher
 // republishes after that. Windows has no SIGHUP and relies on the poll.
-func (s *Server) reloadCertificateOnHangup(ctx context.Context, ln *httpserver.Listener) {
-	hangup := make(chan os.Signal, 1)
-	signal.Notify(hangup, syscall.SIGHUP)
-	defer signal.Stop(hangup)
+func (s *Server) reloadCertificateOnHangup(ctx context.Context, ln *httpserver.Listener, hangup <-chan os.Signal) {
 	for {
 		select {
 		case <-ctx.Done():
@@ -110,4 +107,14 @@ func (s *Server) reloadCertificateOnHangup(ctx context.Context, ln *httpserver.L
 			}
 		}
 	}
+}
+
+// loadLicense opens the license state in the service data directory, owned by
+// the account the daemon runs as.
+func loadLicense() (*license.Manager, error) {
+	trust, err := auth.Trust()
+	if err != nil {
+		return nil, err
+	}
+	return license.Load(trust)
 }
