@@ -186,7 +186,12 @@ func TestPasskeyRecoveryCompleteIgnoresAndEndsSessions(t *testing.T) {
 	if !s.authManager.TOTPEnabled() || !s.authManager.HasWebAuthnCredentials() {
 		t.Error("passkey recovery dropped a second factor")
 	}
-	if err = s.authManager.CheckPassword(context.Background(), "192.0.2.1", "operator", adminStateRecovered); err != nil {
+	if err = s.authManager.CheckPassword(
+		context.Background(),
+		"192.0.2.1",
+		"operator",
+		adminStateRecovered,
+	); err != nil {
 		t.Errorf("recovered password: %v", err)
 	}
 }
