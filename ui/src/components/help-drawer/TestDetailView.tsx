@@ -188,7 +188,7 @@ export function TestDetailView({
 
       {/* See Also */}
       {test.seeAlso.length > 0 ? (
-        <div className="pt-section border-t border-surface-border">
+        <div className="pt-4 border-t border-surface-border">
           <h4 className={cn('section-title', spacing.margin.bottom.inline)}>
             {t('detail.relatedTests')}
           </h4>

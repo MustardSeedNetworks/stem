@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "@mustardseednetworks/ui-shared/theme.css";
+@import "@mustardseednetworks/ui-shared/scale.css";
 @import "./theme/product-stem.css";
 
 /* Tailwind v4 CSS-first configuration */
@@ -182,175 +183,11 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* ============================================================================
+/* ========================================================================
    COMPONENT LAYER UTILITIES
    ============================================================================ */
 
 @layer components {
-  /* ========================================================================
-     TYPOGRAPHY SCALE
-     ========================================================================
-     Based on a 1.25 (Major Third) type scale with Inter font.
-     Each heading includes responsive sizing for mobile-first design.
-
-     Usage:
-       <h1 className="heading-1">Page Title</h1>
-       <h2 className="heading-2">Section Title</h2>
-       <h2 className="section-title">CATEGORY LABEL</h2>
-       <h3 className="heading-3">Card/Modal Title</h3>
-       <p className="body">Regular paragraph</p>
-       <p className="body-small">Secondary text</p>
-       <span className="caption">Metadata</span>
-     ======================================================================== */
-
-  /* Page titles - largest, used sparingly (login, major pages).
-     Stepped down one rung (was text-2xl sm:text-3xl) in the desktop density
-     pass: a 30px extrabold title above a 14px description read as a banner
-     rather than a heading, and cost the page a line of height on every route
-     (UI-STEM-18). Weight, tracking and colour are the design language and
-     are unchanged. */
-  .heading-1 {
-    @apply text-xl sm:text-2xl font-extrabold text-text-primary leading-tight tracking-[-0.025em];
-  }
-
-  /* Section/modal titles - prominent but secondary to h1 */
-  .heading-2 {
-    @apply text-xl sm:text-2xl font-semibold text-text-primary leading-snug;
-  }
-
-  /* Card titles, subsections - most common heading */
-  .heading-3 {
-    @apply text-lg sm:text-xl font-semibold text-text-primary leading-snug;
-  }
-
-  /* Card subtitles, form section headers */
-  .heading-4 {
-    @apply text-base sm:text-lg font-medium text-text-primary leading-snug;
-  }
-
-  /* Section labels - small uppercase labels for grouping */
-  .section-title {
-    @apply text-xs font-medium uppercase tracking-wider text-text-muted;
-  }
-
-  /* Body text variants */
-  .body-large {
-    @apply text-lg text-text-primary leading-relaxed;
-  }
-
-  .body {
-    @apply text-base text-text-primary leading-relaxed;
-  }
-
-  .body-small {
-    @apply text-sm text-text-secondary leading-relaxed;
-  }
-
-  /* Smallest text - metadata, timestamps, badges */
-  .caption {
-    @apply text-xs text-text-muted leading-normal;
-  }
-
-  /* Labels for form fields and data */
-  .label {
-    @apply text-sm font-medium text-text-primary;
-  }
-
-  /* Code/monospace text */
-  .code {
-    @apply font-mono text-sm bg-surface-hover px-1.5 py-0.5 rounded;
-  }
-
-  /* ========================================================================
-     SPACING SCALE
-     ========================================================================
-     Standardized spacing utilities to ensure consistency.
-     Based on 4px grid with semantic naming.
-
-     Usage:
-       <div className="stack-sm">...</div>     // 8px vertical gap
-       <div className="stack">...</div>        // 12px vertical gap (default)
-       <div className="stack-lg">...</div>     // 16px vertical gap
-       <div className="section-gap">...</div>  // 24px between sections
-     ======================================================================== */
-
-  /* Vertical stacking (space-y equivalents with semantic names) */
-  .stack-xs {
-    @apply space-y-1; /* 4px */
-  }
-  .stack-sm {
-    @apply space-y-2; /* 8px */
-  }
-  .stack {
-    @apply space-y-3; /* 12px - default */
-  }
-  .stack-lg {
-    @apply space-y-4; /* 16px */
-  }
-  .stack-xl {
-    @apply space-y-6; /* 24px */
-  }
-
-  /* Section separators */
-  .section-gap {
-    @apply space-y-6; /* 24px between major sections */
-  }
-  .section-gap-lg {
-    @apply space-y-8; /* 32px for page-level sections */
-  }
-
-  /* Component gaps (for flex/grid) */
-  .gap-tight {
-    @apply gap-1; /* 4px */
-  }
-  .gap-compact {
-    @apply gap-2; /* 8px */
-  }
-  .gap-default {
-    @apply gap-3; /* 12px */
-  }
-  .gap-comfortable {
-    @apply gap-4; /* 16px */
-  }
-  .gap-spacious {
-    @apply gap-6; /* 24px */
-  }
-
-  /* Card/container padding. Like every class in this layer these take no
-     variants (`sm:pad-lg` compiles to nothing, which the shared component-variants check rejects),
-     so the shell pads its pages at 16px on every width. */
-  .pad-xs {
-    @apply p-2; /* 8px */
-  }
-  .pad-sm {
-    @apply p-3; /* 12px */
-  }
-  .pad {
-    @apply p-4; /* 16px - default card padding */
-  }
-  .pad-lg {
-    @apply p-6; /* 24px - modal/drawer padding */
-  }
-  .pad-xl {
-    @apply p-8; /* 32px - large sections */
-  }
-
-  /* Chip/pill padding (for tags, badges, small buttons) */
-  .chip-pad {
-    @apply px-3 py-1; /* 12px horizontal, 4px vertical */
-  }
-  .chip-pad-md {
-    @apply px-3 py-1.5; /* 12px horizontal, 6px vertical */
-  }
-  .chip-pad-lg {
-    @apply px-3 py-2; /* 12px horizontal, 8px vertical */
-  }
-
-  /* Tab button padding */
-  .tab-pad {
-    @apply py-2.5 px-3; /* Tab-style buttons */
-  }
-
   /* Inline spacing (horizontal gaps for buttons, badges, etc.) */
   .inline-gap-xs {
     @apply gap-1; /* 4px */
@@ -365,48 +202,6 @@ body {
     @apply gap-3; /* 12px */
   }
 
-  /* Layout utilities */
-  .content-max {
-    @apply max-w-7xl mx-auto px-4;
-  }
-
-  .content-grid {
-    @apply grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4;
-  }
-
-  /* Common patterns */
-  .flex-center {
-    @apply flex items-center justify-center;
-  }
-
-  .flex-between {
-    @apply flex items-center justify-between;
-  }
-
-  /* Focus states */
-  .focus-ring {
-    @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface-base;
-  }
-
-  /* ========================================================================
-     Z-INDEX SCALE
-     ========================================================================
-     Named stacking levels — use instead of arbitrary z-[..] values.
-     Tailwind's z-50 remains the modal/drawer level; these sit above it.
-     ======================================================================== */
-  .z-overlay {
-    z-index: 60; /* command palette, transient overlays above modals */
-  }
-  .z-max {
-    z-index: 100; /* skip links, always-on-top affordances */
-  }
-
-  /* Subtle top-edge highlight for active nav items (replaces a raw
-   * rgba(255,255,255,0.1) inline shadow — white at 10% via the knob token). */
-  .shadow-edge-highlight {
-    box-shadow: inset 0 1px 0 color-mix(in oklab, var(--color-knob) 10%, transparent);
-  }
-
   /* ========================================================================
      MARGIN UTILITIES
      ========================================================================
@@ -414,49 +209,18 @@ body {
      Use these instead of arbitrary mb-*, mt-* values.
      ======================================================================== */
 
-  /* Bottom margins (for content following sections/headings) */
-  .mb-section {
-    @apply mb-6; /* 24px - between major sections */
-  }
   .mb-section-lg {
     @apply mb-8; /* 32px - large section gaps */
-  }
-  .mb-heading {
-    @apply mb-3; /* 12px - after headings */
-  }
-  .mb-content {
-    @apply mb-4; /* 16px - after content blocks */
-  }
-  .mb-tight {
-    @apply mb-1; /* 4px - very tight, for labels */
   }
 
   /* Top margins (for content spacing) */
   .mt-section {
     @apply mt-8; /* 32px - before major sections */
   }
-  .mt-content {
-    @apply mt-4; /* 16px - content separation */
-  }
-  .mt-heading {
-    @apply mt-3; /* 12px - after inline elements, before headings */
-  }
-  .mt-inline {
-    @apply mt-2; /* 8px - inline content */
-  }
-  .mt-tight {
-    @apply mt-1; /* 4px - very tight, for form fields */
-  }
 
   /* Top/bottom padding for dividers/sections */
   .pt-heading {
     @apply pt-3; /* 12px - section divider top padding */
-  }
-  .pt-section {
-    @apply pt-4; /* 16px - section divider with more space */
-  }
-  .pt-tight {
-    @apply pt-1; /* 4px - minimal top padding for subtle spacing */
   }
   .pb-inline {
     @apply pb-2; /* 8px - inline bottom padding */
@@ -472,18 +236,8 @@ body {
                     as a dead region — UI-STEM-18) */
   }
 
-  /* Left margins (for indentation, icon alignment) */
-  .ml-tight {
-    @apply ml-1; /* 4px - minimal left margin */
-  }
-  .ml-inline {
-    @apply ml-2; /* 8px - inline content left margin */
-  }
   .ml-content {
     @apply ml-4; /* 16px - content indentation */
-  }
-  .ml-spacious {
-    @apply ml-6; /* 24px - large indentation (lists) */
   }
 
   /* Right padding (for inputs with icons) */
@@ -494,30 +248,6 @@ body {
     @apply pr-8; /* 32px - slightly smaller right padding */
   }
 
-  /* Compact action button padding */
-  .action-btn-pad {
-    @apply px-1; /* 4px horizontal - compact action buttons like remove/delete */
-  }
-
-  /* Micro spacing (for fine-grained adjustments) */
-  .gap-micro {
-    @apply gap-0.5; /* 2px - very tight badge/icon spacing */
-  }
-  .mt-micro {
-    @apply mt-0.5; /* 2px - minimal top margin for icon alignment */
-  }
-  .pb-micro {
-    @apply pb-0.5; /* 2px - minimal bottom padding */
-  }
-  .pb-compact {
-    @apply pb-1; /* 4px - compact bottom padding */
-  }
-  .pb-compact-md {
-    @apply pb-1.5; /* 6px - medium compact bottom padding */
-  }
-  .mt-compact-md {
-    @apply mt-1.5; /* 6px - medium compact top margin */
-  }
   .-mt-tight {
     @apply -mt-1; /* -4px - negative margin for tight visual alignment */
   }
@@ -531,33 +261,6 @@ body {
   }
   .badge-pad-xs {
     @apply px-2 py-0.5; /* 8px horizontal, 2px vertical - compact status badge */
-  }
-  .kbd-pad {
-    @apply px-1 py-0.5; /* 4px horizontal, 2px vertical - keyboard key styling */
-  }
-
-  /* Left padding for indentation */
-  .pl-indent {
-    @apply pl-5; /* 20px - nested content indentation */
-  }
-
-  /* Compact vertical padding (for list items, table cells) */
-  .py-compact {
-    @apply py-1; /* 4px - compact list item padding */
-  }
-  .py-compact-md {
-    @apply py-1.5; /* 6px - slightly larger compact padding */
-  }
-  .py-row {
-    @apply py-2; /* 8px - table cell/row padding */
-  }
-  .py-row-lg {
-    @apply py-3; /* 12px - larger row padding */
-  }
-
-  /* Compact horizontal padding (for table cells, inline elements) */
-  .px-cell {
-    @apply px-2; /* 8px - table cell horizontal padding */
   }
 
   /* Icon button padding */
@@ -576,24 +279,9 @@ body {
     @apply px-4 sm:px-6 lg:px-8; /* Responsive horizontal padding */
   }
 
-  /* Header padding (responsive) */
-  .header-padding-y {
-    @apply py-2 sm:py-3; /* Responsive header vertical padding */
-  }
-
   /* Drawer/Panel content padding */
   .drawer-content-pad {
     @apply px-4 sm:px-5 pb-10 pt-4; /* Drawer content padding with bottom for scroll */
-  }
-
-  /* Table cell padding */
-  .table-cell-empty {
-    @apply px-2 py-4; /* Empty state table cell padding */
-  }
-
-  /* Custom max-width for main container */
-  .max-w-8xl {
-    max-width: 88rem; /* 1408px */
   }
 
   /* ========================================================================
@@ -610,142 +298,6 @@ body {
   select:focus,
   textarea:focus {
     @apply outline-none border-brand-primary ring-2 ring-brand-primary/20;
-  }
-
-  /* Checkbox styling */
-  .checkbox {
-    @apply appearance-none w-4 h-4 border-2 border-surface-border rounded cursor-pointer transition-colors;
-  }
-
-  .checkbox:checked {
-    @apply bg-brand-primary border-brand-primary;
-    background-image: url("data:image/svg+xml,%3csvg viewBox='0 0 16 16' fill='white' xmlns='http://www.w3.org/2000/svg'%3e%3cpath d='M12.207 4.793a1 1 0 010 1.414l-5 5a1 1 0 01-1.414 0l-2-2a1 1 0 011.414-1.414L6.5 9.086l4.293-4.293a1 1 0 011.414 0z'/%3e%3c/svg%3e");
-    background-size: 100% 100%;
-    background-position: center;
-    background-repeat: no-repeat;
-  }
-
-  .checkbox:focus {
-    @apply outline-none ring-2 ring-brand-primary/20;
-  }
-
-  /* ========================================================================
-     DRAWER/SIDEBAR
-     ======================================================================== */
-
-  .drawer {
-    @apply fixed top-0 right-0 h-screen bg-surface-raised border-l border-surface-border shadow-lg z-50 overflow-y-auto;
-  }
-
-  .drawer-header {
-    @apply flex items-center justify-between p-4 border-b border-surface-border;
-  }
-
-  .drawer-content {
-    @apply p-4;
-  }
-
-  /* ========================================================================
-     TABLES
-     ======================================================================== */
-
-  .table {
-    @apply w-full border-collapse text-sm;
-  }
-
-  .table th {
-    @apply text-left p-3 bg-surface-base text-text-secondary font-medium border-b border-surface-border;
-  }
-
-  .table td {
-    @apply p-3 border-b border-surface-border;
-  }
-
-  .table tr:hover {
-    @apply bg-surface-hover;
-  }
-
-  /* ========================================================================
-     TABS
-     ======================================================================== */
-
-  .tabs {
-    @apply flex gap-1 border-b border-surface-border;
-  }
-
-  .tab {
-    @apply py-2 px-4 text-sm font-medium text-text-secondary border-b-2 border-transparent cursor-pointer transition-colors bg-transparent;
-    border-top: none;
-    border-left: none;
-    border-right: none;
-  }
-
-  .tab:hover {
-    @apply text-text-primary;
-  }
-
-  .tab.active {
-    @apply text-brand-primary border-brand-primary;
-  }
-
-  /* ========================================================================
-     PROGRESS BAR
-     ======================================================================== */
-
-  .progress {
-    @apply w-full h-2 bg-surface-border rounded-full overflow-hidden;
-  }
-
-  .progress-bar {
-    @apply h-full bg-brand-primary rounded-full transition-all;
-  }
-
-  .progress-bar.reflector {
-    @apply bg-module-reflector;
-  }
-
-  .progress-bar.benchmark {
-    @apply bg-module-benchmark;
-  }
-
-  .progress-bar.servicetest {
-    @apply bg-module-servicetest;
-  }
-
-  .progress-bar.trafficgen {
-    @apply bg-module-trafficgen;
-  }
-
-  .progress-bar.measure {
-    @apply bg-module-measure;
-  }
-
-  .progress-bar.certify {
-    @apply bg-module-certify;
-  }
-
-  /* ========================================================================
-     ALERTS
-     ======================================================================== */
-
-  .alert {
-    @apply p-3 rounded-md text-sm;
-  }
-
-  .alert.success {
-    @apply bg-status-success/10 border border-status-success/20 text-status-success-strong;
-  }
-
-  .alert.warning {
-    @apply bg-status-warning/10 border border-status-warning/20 text-status-warning-strong;
-  }
-
-  .alert.error {
-    @apply bg-status-error/10 border border-status-error/20 text-status-error-strong;
-  }
-
-  .alert.info {
-    @apply bg-status-info/10 border border-status-info/20 text-status-info-strong;
   }
 
   /* ========================================================================
@@ -792,65 +344,9 @@ body {
   input[type="range"]:focus::-moz-range-thumb {
     @apply ring-2 ring-brand-primary ring-offset-2 ring-offset-surface-raised;
   }
-
-  /* ========================================================================
-     COLLAPSIBLE SECTIONS
-     ======================================================================== */
-
-  .collapsible {
-    @apply border border-surface-border rounded-lg overflow-hidden;
-  }
-
-  .collapsible-header {
-    @apply flex items-center justify-between p-3 bg-surface-raised cursor-pointer transition-colors;
-  }
-
-  .collapsible-header:hover {
-    @apply bg-surface-hover;
-  }
-
-  .collapsible-content {
-    @apply p-4 bg-surface-base border-t border-surface-border;
-  }
-
-  /* ========================================================================
-     TOOLTIPS
-     ======================================================================== */
-
-  .tooltip {
-    @apply relative inline-flex;
-  }
-
-  .tooltip-content {
-    @apply absolute bottom-full left-1/2 -translate-x-1/2 px-3 py-2 bg-text-primary text-text-inverse text-xs rounded-md whitespace-nowrap z-50 opacity-0 invisible transition-all;
-  }
-
-  .tooltip:hover .tooltip-content {
-    @apply opacity-100 visible;
-  }
 }
 
 /* Toast animation */
-@keyframes slide-in {
-  from {
-    transform: translateX(100%);
-    opacity: 0;
-  }
-  to {
-    transform: translateX(0);
-    opacity: 1;
-  }
-}
-
-.animate-slide-in {
-  animation: slide-in 0.3s ease-out;
-}
-
-/* Focus visible utility */
-.focus-visible-ring:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 2px var(--color-brand-primary);
-}
 
 /* Respect reduced motion preferences */
 @media (prefers-reduced-motion: reduce) {
@@ -864,31 +360,11 @@ body {
   }
 }
 
-/* ============================================================================
+/* ========================================================================
    UTILITIES LAYER
    ============================================================================ */
 
 @layer utilities {
-  /* Scrollbar Styling */
-  .scrollbar-thin {
-    scrollbar-width: thin;
-    scrollbar-color: var(--color-surface-border) transparent;
-  }
-
-  .scrollbar-thin::-webkit-scrollbar {
-    width: 6px;
-    height: 6px;
-  }
-
-  .scrollbar-thin::-webkit-scrollbar-track {
-    background: transparent;
-  }
-
-  .scrollbar-thin::-webkit-scrollbar-thumb {
-    background-color: var(--color-surface-border);
-    border-radius: 9999px;
-  }
-
   /* Global Scrollbar */
   ::-webkit-scrollbar {
     width: 8px;
@@ -906,49 +382,6 @@ body {
 
   ::-webkit-scrollbar-thumb:hover {
     background: var(--color-text-muted);
-  }
-
-  /* Animation */
-  .animate-pulse-slow {
-    animation: pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite;
-  }
-
-  @keyframes pulse {
-    0%,
-    100% {
-      opacity: 1;
-    }
-    50% {
-      opacity: 0.5;
-    }
-  }
-
-  .animate-spin-slow {
-    animation: spin 2s linear infinite;
-  }
-
-  @keyframes spin {
-    from {
-      transform: rotate(0deg);
-    }
-    to {
-      transform: rotate(360deg);
-    }
-  }
-
-  /* Text Truncation */
-  .truncate-2 {
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-  }
-
-  .truncate-3 {
-    display: -webkit-box;
-    -webkit-line-clamp: 3;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
   }
 
   /* Shimmer Animation for Progress Bars */

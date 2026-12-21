@@ -77,7 +77,7 @@ export function Y1731Section({
 
         {/* Configuration Form */}
         {hasSelectedTests && (
-          <div className="border-t border-surface-border pt-section">
+          <div className="border-t border-surface-border pt-4">
             <Y1731ConfigForm
               config={config}
               setConfig={onConfigChange}
