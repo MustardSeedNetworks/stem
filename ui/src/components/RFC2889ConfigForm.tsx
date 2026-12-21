@@ -8,6 +8,7 @@ import { FormField } from '@mustardseednetworks/ui-shared/FormField';
 import { FormSection } from '@mustardseednetworks/ui-shared/FormSection';
 import { Input } from '@mustardseednetworks/ui-shared/Input';
 import type { ReactElement } from 'react';
+import { useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import type { FrameSizeOption } from '../forms/frameSizes';
 import { useConfigForm } from '../forms/useConfigForm';
@@ -84,20 +85,23 @@ export function RFC2889ConfigForm({
   const {
     register,
     control,
-    watch,
     formState: { errors },
   } = form;
+
+  // The React Compiler memoizes a render-time watch(), so the form would keep
+  // drawing the values it first rendered; useWatch subscribes properly.
+  const {
+    frameSize = 0,
+    duration = 0,
+    warmup = 0,
+    portCount = 0,
+    pattern = 0,
+  } = useWatch({ control });
   const { t } = useTranslation(['settings', 'help']);
 
   if (!hasRFC2889Tests) {
     return null;
   }
-
-  const frameSize = watch('frameSize') ?? 0;
-  const duration = watch('duration') ?? 0;
-  const warmup = watch('warmup') ?? 0;
-  const portCount = watch('portCount') ?? 0;
-  const pattern = watch('pattern') ?? 0;
 
   const hasForwarding = selectedTests.includes('rfc2889_forwarding');
   const hasCaching = selectedTests.includes('rfc2889_caching');

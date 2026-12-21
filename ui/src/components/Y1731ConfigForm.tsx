@@ -7,6 +7,7 @@ import { FormField } from '@mustardseednetworks/ui-shared/FormField';
 import { FormSection } from '@mustardseednetworks/ui-shared/FormSection';
 import { Input } from '@mustardseednetworks/ui-shared/Input';
 import type { ReactElement } from 'react';
+import { useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import type { FrameSizeOption } from '../forms/frameSizes';
 import { useConfigForm } from '../forms/useConfigForm';
@@ -88,25 +89,28 @@ export function Y1731ConfigForm({
   const {
     register,
     control,
-    watch,
     formState: { errors },
   } = form;
+
+  // The React Compiler memoizes a render-time watch(), so the form would keep
+  // drawing the values it first rendered; useWatch subscribes properly.
+  const {
+    mepId = 0,
+    megLevel = 0,
+    megId = '',
+    ccmInterval = 0,
+    priority = 0,
+    priorityTagged = false,
+    frameSize = 0,
+    intervalMs = 0,
+    count = 0,
+    duration = 0,
+  } = useWatch({ control });
   const { t } = useTranslation(['settings', 'help']);
 
   if (!hasY1731Tests) {
     return null;
   }
-
-  const mepId = watch('mepId') ?? 0;
-  const megLevel = watch('megLevel') ?? 0;
-  const megId = watch('megId') ?? '';
-  const ccmInterval = watch('ccmInterval') ?? 0;
-  const priority = watch('priority') ?? 0;
-  const priorityTagged = watch('priorityTagged') ?? false;
-  const frameSize = watch('frameSize') ?? 0;
-  const intervalMs = watch('intervalMs') ?? 0;
-  const count = watch('count') ?? 0;
-  const duration = watch('duration') ?? 0;
 
   const hasDelay = selectedTests.includes('y1731_delay');
   const hasLoss = selectedTests.includes('y1731_loss');

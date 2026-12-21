@@ -12,7 +12,7 @@ import { FormSection } from '@mustardseednetworks/ui-shared/FormSection';
 import { Input } from '@mustardseednetworks/ui-shared/Input';
 import { AlertTriangle } from 'lucide-react';
 import type { ReactElement } from 'react';
-import { FormProvider, useFormContext } from 'react-hook-form';
+import { FormProvider, useFormContext, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import type { FrameSizeOption } from '../forms/frameSizes';
 import { useConfigForm } from '../forms/useConfigForm';
@@ -183,11 +183,12 @@ function PTPConfigSection(): ReactElement {
   const {
     register,
     control,
-    watch,
     formState: { errors },
   } = useFormContext<TSNConfig>();
   const { t } = useTranslation(['settings', 'help']);
-  const ptpEnabled = watch('ptpEnabled');
+  // The React Compiler memoizes a render-time watch(), so the section would
+  // keep the first value it drew; useWatch subscribes properly.
+  const ptpEnabled = useWatch({ control, name: 'ptpEnabled' });
   return (
     <FormSection title={t('testConfig.tsn.ptp.title')}>
       <div className="stack-sm">
@@ -310,9 +311,9 @@ function TestSummarySection({
   hasPreemption,
   hasScheduling,
 }: TestSummarySectionProps): ReactElement {
-  const { watch } = useFormContext<TSNConfig>();
+  const { control } = useFormContext<TSNConfig>();
   const { t } = useTranslation(['settings', 'help']);
-  const v = watch();
+  const v = useWatch({ control });
   const selectedTestNames = [
     hasLatency && t('testConfig.tsn.tests.latency'),
     hasJitter && t('testConfig.tsn.tests.jitter'),

@@ -11,6 +11,7 @@ import { FormSection } from '@mustardseednetworks/ui-shared/FormSection';
 import { Input } from '@mustardseednetworks/ui-shared/Input';
 import { AlertTriangle } from 'lucide-react';
 import type { ReactElement } from 'react';
+import { useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { useConfigForm } from '../forms/useConfigForm';
 import { hasGroupTests } from '../lib/testGroups';
@@ -88,22 +89,25 @@ export function RFC6349ConfigForm({
   const {
     register,
     control,
-    watch,
     formState: { errors },
   } = form;
+
+  // The React Compiler memoizes a render-time watch(), so the form would keep
+  // drawing the values it first rendered; useWatch subscribes properly.
+  const {
+    targetRateMbps = 0,
+    minRTTMs = 0,
+    maxRTTMs = 0,
+    rwndSize = 0,
+    duration = 0,
+    parallelStreams = 0,
+    mode = 0,
+  } = useWatch({ control });
   const { t } = useTranslation(['settings', 'help']);
 
   if (!hasRFC6349Tests) {
     return null;
   }
-
-  const targetRateMbps = watch('targetRateMbps') ?? 0;
-  const minRTTMs = watch('minRTTMs') ?? 0;
-  const maxRTTMs = watch('maxRTTMs') ?? 0;
-  const rwndSize = watch('rwndSize') ?? 0;
-  const duration = watch('duration') ?? 0;
-  const parallelStreams = watch('parallelStreams') ?? 0;
-  const mode = watch('mode') ?? 0;
 
   const hasThroughput = selectedTests.includes('rfc6349_throughput');
   const hasBDP = selectedTests.includes('rfc6349_bdp');

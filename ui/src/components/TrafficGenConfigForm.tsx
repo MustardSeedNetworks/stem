@@ -9,6 +9,7 @@ import { FormField } from '@mustardseednetworks/ui-shared/FormField';
 import { FormSection } from '@mustardseednetworks/ui-shared/FormSection';
 import { Input } from '@mustardseednetworks/ui-shared/Input';
 import type { ReactElement } from 'react';
+import { useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { FRAME_SIZE_OPTIONS } from '../forms/frameSizes';
 import { useConfigForm } from '../forms/useConfigForm';
@@ -65,20 +66,18 @@ export function TrafficGenConfigForm({
   const {
     register,
     control,
-    watch,
     setValue,
     formState: { errors },
   } = form;
+
+  // The React Compiler memoizes a render-time watch(), so the form would keep
+  // drawing the values it first rendered; useWatch subscribes properly.
+  const { frameSize = 0, ratePct = 0, duration = 0, warmup = 0 } = useWatch({ control });
   const { t } = useTranslation(['settings', 'help']);
 
   if (!hasTrafficGenTests) {
     return null;
   }
-
-  const frameSize = watch('frameSize') ?? 0;
-  const ratePct = watch('ratePct') ?? 0;
-  const duration = watch('duration') ?? 0;
-  const warmup = watch('warmup') ?? 0;
 
   const calculateThroughput = (): string => {
     const lineRateMbps = 10000;
