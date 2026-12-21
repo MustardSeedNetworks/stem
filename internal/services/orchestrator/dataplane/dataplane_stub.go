@@ -567,7 +567,6 @@ type Config struct {
 	HWTimestamp    bool
 	MeasureLatency bool
 	UsePacing      bool
-	BatchSize      uint32
 	// Y1564StepDuration is each Y.1564 configuration step's duration; zero
 	// keeps the dataplane default.
 	Y1564StepDuration time.Duration
@@ -575,15 +574,12 @@ type Config struct {
 
 // PeerConfig preserves the dataplane defaults while directing traffic to a reflector.
 func PeerConfig(iface, peer string, peerPort uint16) Config {
-	const defaultBatchSize = 32
-
 	return Config{
 		Interface:   iface,
 		Peer:        peer,
 		PeerPort:    peerPort,
 		HWTimestamp: true,
 		UsePacing:   true,
-		BatchSize:   defaultBatchSize,
 	}
 }
 
@@ -696,14 +692,14 @@ func NewTestContext() *Context {
 	return &Context{}
 }
 
-// PacketPath reports that this edition has no packet path (stub).
-func (c *Context) PacketPath() (packetpath.PacketPath, bool) {
-	return packetpath.NotBuilt(), true
-}
-
 // New creates a new test context with the given configuration (stub).
 func New(_ Config) (*Context, error) {
 	return nil, ErrNotSupported
+}
+
+// PacketPath reports that this edition has no packet path (stub).
+func (c *Context) PacketPath() (packetpath.PacketPath, bool) {
+	return packetpath.NotBuilt(), true
 }
 
 // Configure applies configuration to the context (stub).

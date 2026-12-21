@@ -38,6 +38,7 @@ struct platform_ops {
     void (*release_batch)(worker_ctx_t *wctx, packet_t *pkts, int count);
     uint64_t (*get_tx_timestamp)(worker_ctx_t *wctx, packet_t *pkt);
     uint64_t (*get_rx_timestamp)(worker_ctx_t *wctx, packet_t *pkt);
+    uint64_t (*take_kernel_drops)(worker_ctx_t *wctx);
 };
 
 #define FAKE_ECHO_DEPTH 64

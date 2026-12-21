@@ -30,7 +30,6 @@ const (
 	defaultFrameLossStepPct  = 10.0
 	defaultInitialBurst      = 1000
 	defaultTrials            = 50
-	defaultBatchSize         = 32
 	defaultWebUIAddress      = ":8444"
 
 	// RFC 2889 defaults.
@@ -209,8 +208,7 @@ type Config struct {
 	// Platform.
 
 	// Rate control.
-	UsePacing bool   `yaml:"use_pacing"`
-	BatchSize uint32 `yaml:"batch_size"`
+	UsePacing bool `yaml:"use_pacing"`
 
 	// Web UI.
 	WebUI WebUIConfig `yaml:"web_ui"`
@@ -469,7 +467,6 @@ func DefaultConfig() *Config {
 		OutputFormat:   FormatText,
 		Verbose:        false,
 		UsePacing:      true,
-		BatchSize:      defaultBatchSize,
 
 		WebUI: WebUIConfig{
 			Enabled: false,

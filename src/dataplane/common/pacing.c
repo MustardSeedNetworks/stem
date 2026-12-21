@@ -36,10 +36,6 @@ struct pacing_ctx {
     uint64_t next_tx_ns;  /* Next allowed TX time */
     uint64_t start_ns;    /* Start timestamp */
 
-    /* Burst control */
-    uint32_t batch_size;        /* Packets per batch */
-    uint32_t batch_interval_ns; /* Time per batch */
-
     /* Statistics */
     uint64_t packets_sent;
     uint64_t bytes_sent;
@@ -117,7 +113,6 @@ pacing_ctx_t *pacing_create(uint64_t line_rate_bps, double frame_size, double ra
     ctx->frame_size    = frame_size;
     ctx->enabled       = true;
     ctx->use_busy_wait = false; /* Default to sleep-based for CPU efficiency */
-    ctx->batch_size    = 1;
 
     /* Calculate target rates; the wire carries 8 bytes of preamble and 12 of
      * inter-frame gap with every frame */
@@ -162,22 +157,6 @@ void pacing_set_rate(pacing_ctx_t *ctx, double rate_pct)
 }
 
 /**
- * Set batch size for bulk transmission
- *
- * @param ctx Pacing context
- * @param batch_size Number of packets per batch
- */
-void pacing_set_batch_size(pacing_ctx_t *ctx, uint32_t batch_size)
-{
-    if (!ctx || batch_size == 0) {
-        return;
-    }
-
-    ctx->batch_size        = batch_size;
-    ctx->batch_interval_ns = ctx->interval_ns * batch_size;
-}
-
-/**
  * Enable/disable busy-wait mode
  *
  * @param ctx Pacing context
@@ -204,54 +183,28 @@ bool pacing_due(const pacing_ctx_t *ctx)
 }
 
 /**
- * Wait until it's time to send the next packet
+ * Wait until a send slot has come and claim every slot that has, up to max.
+ * A generator that keeps up gets one slot a call, so its frames leave one per
+ * interval. One that falls behind gets the slots it owes, to send in one burst
+ * for one kick of the transmit ring rather than one each: a kick is a system
+ * call, and a call per frame held the AF_XDP generator near 150 kpps
+ * (D-STEM-114). Debt beyond max is forgiven rather than repaid in a longer
+ * burst.
  *
  * @param ctx Pacing context
- * @return Current timestamp in nanoseconds
+ * @param max Most slots to claim, at least 1
+ * @param now_ns Output: current timestamp in nanoseconds
+ * @return Slots claimed, from 1 to max
  */
-uint64_t pacing_wait(pacing_ctx_t *ctx)
+uint32_t pacing_wait(pacing_ctx_t *ctx, uint32_t max, uint64_t *now_ns)
 {
     if (!ctx || !ctx->enabled) {
-        return get_time_ns();
+        *now_ns = get_time_ns();
+        return max;
     }
 
-    uint64_t now = get_time_ns();
-
-    if (now < ctx->next_tx_ns) {
-        /* Need to wait */
-        ctx->pacing_delays++;
-        if (ctx->use_busy_wait) {
-            busy_wait_until(ctx->next_tx_ns);
-        } else {
-            sleep_wait_until(ctx->next_tx_ns);
-        }
-    } else if (now > ctx->next_tx_ns + ctx->interval_ns * 10) {
-        /* Fell behind by more than 10 packets - reset */
-        ctx->overruns++;
-        ctx->next_tx_ns = now;
-    }
-
-    /* Update next TX time */
-    ctx->next_tx_ns += ctx->interval_ns;
-
-    return get_time_ns();
-}
-
-/**
- * Wait until it's time to send the next batch
- *
- * @param ctx Pacing context
- * @param batch_size Number of packets in batch
- * @return Current timestamp in nanoseconds
- */
-uint64_t pacing_wait_batch(pacing_ctx_t *ctx, uint32_t batch_size)
-{
-    if (!ctx || !ctx->enabled) {
-        return get_time_ns();
-    }
-
-    uint64_t now            = get_time_ns();
-    uint64_t batch_interval = ctx->interval_ns * batch_size;
+    uint64_t now  = get_time_ns();
+    uint32_t owed = 1;
 
     if (now < ctx->next_tx_ns) {
         ctx->pacing_delays++;
@@ -260,14 +213,20 @@ uint64_t pacing_wait_batch(pacing_ctx_t *ctx, uint32_t batch_size)
         } else {
             sleep_wait_until(ctx->next_tx_ns);
         }
-    } else if (now > ctx->next_tx_ns + batch_interval * 10) {
-        ctx->overruns++;
-        ctx->next_tx_ns = now;
+    } else {
+        uint64_t due = (now - ctx->next_tx_ns) / ctx->interval_ns + 1;
+        if (due > max) {
+            ctx->overruns++;
+            ctx->next_tx_ns = now;
+            due             = max;
+        }
+        owed = (uint32_t)due;
     }
 
-    ctx->next_tx_ns += batch_interval;
+    ctx->next_tx_ns += ctx->interval_ns * owed;
 
-    return get_time_ns();
+    *now_ns = get_time_ns();
+    return owed;
 }
 
 /**

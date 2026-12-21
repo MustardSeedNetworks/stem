@@ -68,6 +68,7 @@ struct platform_ops {
     void (*release_batch)(worker_ctx_t *wctx, packet_t *pkts, int count);
     uint64_t (*get_tx_timestamp)(worker_ctx_t *wctx, packet_t *pkt);
     uint64_t (*get_rx_timestamp)(worker_ctx_t *wctx, packet_t *pkt);
+    uint64_t (*take_kernel_drops)(worker_ctx_t *wctx);
 };
 
 /* Forward declarations for packet.c */
@@ -111,11 +112,9 @@ typedef struct seq_tracker seq_tracker_t;
 
 pacing_ctx_t *pacing_create(uint64_t line_rate_bps, double frame_size, double rate_pct);
 void          pacing_set_rate(pacing_ctx_t *ctx, double rate_pct);
-void          pacing_set_batch_size(pacing_ctx_t *ctx, uint32_t batch_size);
 void          pacing_set_busy_wait(pacing_ctx_t *ctx, bool enable);
-uint64_t      pacing_wait(pacing_ctx_t *ctx);
 bool          pacing_due(const pacing_ctx_t *ctx);
-uint64_t      pacing_wait_batch(pacing_ctx_t *ctx, uint32_t batch_size);
+uint32_t      pacing_wait(pacing_ctx_t *ctx, uint32_t max, uint64_t *now_ns);
 void          pacing_record_tx(pacing_ctx_t *ctx, uint32_t packets, uint32_t bytes);
 void          pacing_get_rate(const pacing_ctx_t *ctx, double *pps, double *mbps);
 void          pacing_reset(pacing_ctx_t *ctx);
@@ -280,7 +279,6 @@ void rfc2544_default_config(rfc2544_config_t *config)
 
     /* Rate control */
     config->use_pacing = true;
-    config->batch_size = DEFAULT_BATCH_SIZE;
 
     /* Y.1564 reads its step table and step duration from here, and the daemon
      * builds every context from this function, so without it every step ran at
@@ -947,6 +945,25 @@ static void trial_receive_measured(rfc2544_ctx_t *ctx, worker_ctx_t *wctx, packe
     }
 }
 
+/* Frames the test master's own socket dropped since the last call. A trial
+ * counts them as loss like any other missing reply, so it says so when there
+ * were any (D-STEM-116). */
+static uint64_t take_kernel_drops(rfc2544_ctx_t *ctx, worker_ctx_t *wctx)
+{
+    return ctx->platform->take_kernel_drops ? ctx->platform->take_kernel_drops(wctx) : 0;
+}
+
+static void report_kernel_drops(rfc2544_ctx_t *ctx, worker_ctx_t *wctx)
+{
+    uint64_t dropped = take_kernel_drops(ctx, wctx);
+    if (dropped > 0) {
+        rfc2544_log(LOG_WARN,
+                    "The test master's receive socket dropped %lu frames; the trial counts them "
+                    "as loss",
+                    dropped);
+    }
+}
+
 /* Collects the replies still in flight when a trial stops sending, for up to
  * STRAGGLER_WAIT_NS. It polls rather than sleeps, so a late reply is timed as
  * it arrives and not at the end of a sleep (#1681). */
@@ -1069,6 +1086,20 @@ int run_trial_mix(rfc2544_ctx_t *ctx, const imix_config_t *mix, double rate_pct,
         return -ENOMEM;
     }
 
+    /* A burst carries several frames of one entry at once, each with its own
+     * sequence number and stamp, so each needs its own copy of the template. */
+    const uint32_t slot_size = IMIX_MAX_FRAME_SIZE - RFC2544_FCS_SIZE;
+    uint8_t       *slots     = malloc((size_t)TX_BURST_MAX * slot_size);
+    if (!slots) {
+        rfc2544_seq_tracker_destroy(tracker);
+        trial_timer_destroy(timer);
+        pacing_destroy(pacer);
+        free_mix_templates(&templates);
+        return -ENOMEM;
+    }
+    packet_t tx_pkts[TX_BURST_MAX];
+    uint32_t tx_sizes[TX_BURST_MAX] = {0};
+
     imix_schedule_t schedule;
     imix_schedule_init(&schedule, mix);
 
@@ -1113,30 +1144,40 @@ int run_trial_mix(rfc2544_ctx_t *ctx, const imix_config_t *mix, double rate_pct,
             bytes_sent   = 0;
             imix_schedule_init(&schedule, mix);
             pacing_reset(pacer);
+            take_kernel_drops(ctx, wctx);
         }
 
-        const uint32_t entry      = imix_schedule_next(&schedule);
-        const uint32_t frame_size = mix->entries[entry].frame_size;
+        /* TX: send every frame the pacer says is due */
+        uint64_t       tx_ts;
+        const uint32_t burst = pacing_wait(pacer, TX_BURST_MAX, &tx_ts);
+        for (uint32_t i = 0; i < burst; i++) {
+            const uint32_t entry  = imix_schedule_next(&schedule);
+            const size_t   offset = (uint8_t *)templates.payloads[entry] - templates.buffers[entry];
+            uint8_t       *slot   = slots + (size_t)i * slot_size;
+            tx_sizes[i]           = mix->entries[entry].frame_size;
+            memcpy(slot, templates.buffers[entry], tx_sizes[i] - RFC2544_FCS_SIZE);
+            rfc2544_stamp_packet((rfc2544_payload_t *)(slot + offset), seq_num + i, tx_ts);
+            tx_pkts[i] = (packet_t){
+                .data      = slot,
+                .len       = tx_sizes[i] - RFC2544_FCS_SIZE,
+                .timestamp = tx_ts,
+                .seq_num   = seq_num + i,
+            };
+        }
 
-        /* TX: Send packet at paced rate */
-        uint64_t tx_ts = pacing_wait(pacer);
-        rfc2544_stamp_packet(templates.payloads[entry], seq_num, tx_ts);
-        packet_t tx_pkt = {
-            .data      = templates.buffers[entry],
-            .len       = frame_size - RFC2544_FCS_SIZE,
-            .timestamp = tx_ts,
-            .seq_num   = seq_num,
-        };
-
-        int sent = ctx->platform->send_batch(wctx, &tx_pkt, 1);
+        int sent = ctx->platform->send_batch(wctx, tx_pkts, (int)burst);
         if (sent > 0 && in_measurement) {
             if (packets_sent == 0) {
                 rx.measured_from_ns = tx_ts;
             }
-            packets_sent++;
-            bytes_sent += frame_size;
-            seq_num++;
-            pacing_record_tx(pacer, 1, frame_size);
+            uint64_t burst_bytes = 0;
+            for (int i = 0; i < sent; i++) {
+                burst_bytes += tx_sizes[i];
+            }
+            packets_sent += (uint64_t)sent;
+            bytes_sent += burst_bytes;
+            seq_num += (uint32_t)sent;
+            pacing_record_tx(pacer, (uint32_t)sent, (uint32_t)burst_bytes);
         }
 
         /* Receive until the next send slot comes, so a reply is timed as it
@@ -1147,6 +1188,7 @@ int run_trial_mix(rfc2544_ctx_t *ctx, const imix_config_t *mix, double rate_pct,
     }
 
     drain_stragglers(ctx, wctx, rx_pkts, &rx, packets_sent);
+    report_kernel_drops(ctx, wctx);
 
     /* Calculate results */
     double elapsed       = trial_timer_elapsed(timer);
@@ -1180,6 +1222,7 @@ int run_trial_mix(rfc2544_ctx_t *ctx, const imix_config_t *mix, double rate_pct,
                 rx.packets_recv, result->loss_pct);
 
     /* Cleanup */
+    free(slots);
     free(latency_samples);
     rfc2544_seq_tracker_destroy(tracker);
     trial_timer_destroy(timer);
@@ -1264,10 +1307,17 @@ int run_trial_custom(rfc2544_ctx_t *ctx, uint32_t frame_size, double rate_pct,
         return -ENOMEM;
     }
 
-    /* Prepare TX packet */
-    packet_t tx_pkt;
-    tx_pkt.data = pkt_buffer;
-    tx_pkt.len  = packet_size;
+    /* One copy of the template per frame of a burst, as in run_trial_mix. */
+    const size_t offset = (uint8_t *)payload - pkt_buffer;
+    uint8_t     *slots  = malloc((size_t)TX_BURST_MAX * packet_size);
+    if (!slots) {
+        rfc2544_seq_tracker_destroy(tracker);
+        trial_timer_destroy(timer);
+        pacing_destroy(pacer);
+        free(pkt_buffer);
+        return -ENOMEM;
+    }
+    packet_t tx_pkts[TX_BURST_MAX];
 
     /* RX buffer */
     packet_t rx_pkts[64];
@@ -1308,23 +1358,33 @@ int run_trial_custom(rfc2544_ctx_t *ctx, uint32_t frame_size, double rate_pct,
             packets_sent   = 0;
             bytes_sent     = 0;
             pacing_reset(pacer);
+            take_kernel_drops(ctx, wctx);
         }
 
-        /* TX: Send packet at paced rate */
-        uint64_t tx_ts = pacing_wait(pacer);
-        custom_stamp_packet(payload, seq_num, tx_ts);
-        tx_pkt.timestamp = tx_ts;
-        tx_pkt.seq_num   = seq_num;
+        /* TX: send every frame the pacer says is due */
+        uint64_t       tx_ts;
+        const uint32_t burst = pacing_wait(pacer, TX_BURST_MAX, &tx_ts);
+        for (uint32_t i = 0; i < burst; i++) {
+            uint8_t *slot = slots + (size_t)i * packet_size;
+            memcpy(slot, pkt_buffer, packet_size);
+            custom_stamp_packet((custom_payload_t *)(slot + offset), seq_num + i, tx_ts);
+            tx_pkts[i] = (packet_t){
+                .data      = slot,
+                .len       = packet_size,
+                .timestamp = tx_ts,
+                .seq_num   = seq_num + i,
+            };
+        }
 
-        int sent = ctx->platform->send_batch(wctx, &tx_pkt, 1);
+        int sent = ctx->platform->send_batch(wctx, tx_pkts, (int)burst);
         if (sent > 0 && in_measurement) {
             if (packets_sent == 0) {
                 rx.measured_from_ns = tx_ts;
             }
-            packets_sent++;
-            bytes_sent += frame_size;
-            seq_num++;
-            pacing_record_tx(pacer, 1, frame_size);
+            packets_sent += (uint64_t)sent;
+            bytes_sent += (uint64_t)sent * frame_size;
+            seq_num += (uint32_t)sent;
+            pacing_record_tx(pacer, (uint32_t)sent, (uint32_t)sent * frame_size);
         }
 
         /* Receive until the next send slot comes, so a reply is timed as it
@@ -1335,6 +1395,7 @@ int run_trial_custom(rfc2544_ctx_t *ctx, uint32_t frame_size, double rate_pct,
     }
 
     drain_stragglers(ctx, wctx, rx_pkts, &rx, packets_sent);
+    report_kernel_drops(ctx, wctx);
 
     /* Calculate results */
     double elapsed       = trial_timer_elapsed(timer);
@@ -1366,6 +1427,7 @@ int run_trial_custom(rfc2544_ctx_t *ctx, uint32_t frame_size, double rate_pct,
                 rx.packets_recv, result->loss_pct);
 
     /* Cleanup */
+    free(slots);
     free(latency_samples);
     rfc2544_seq_tracker_destroy(tracker);
     trial_timer_destroy(timer);

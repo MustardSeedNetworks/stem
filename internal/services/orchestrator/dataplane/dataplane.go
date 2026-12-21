@@ -103,7 +103,6 @@ func (c *Context) Configure(cfg *Config) error {
 	ccfg.hw_timestamp = C.bool(cfg.HWTimestamp)
 	ccfg.measure_latency = C.bool(cfg.MeasureLatency)
 	ccfg.use_pacing = C.bool(cfg.UsePacing)
-	ccfg.batch_size = C.uint32_t(cfg.BatchSize)
 	if cfg.Y1564StepDuration > 0 {
 		ccfg.y1564.step_duration_sec = C.uint32_t(cfg.Y1564StepDuration.Seconds())
 	}

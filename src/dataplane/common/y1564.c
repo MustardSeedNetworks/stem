@@ -47,6 +47,7 @@ struct platform_ops {
     void (*release_batch)(worker_ctx_t *wctx, packet_t *pkts, int count);
     uint64_t (*get_tx_timestamp)(worker_ctx_t *wctx, packet_t *pkt);
     uint64_t (*get_rx_timestamp)(worker_ctx_t *wctx, packet_t *pkt);
+    uint64_t (*take_kernel_drops)(worker_ctx_t *wctx);
 };
 
 /* Y.1564 payload structure (matches packet.c) */
@@ -76,8 +77,8 @@ typedef struct seq_tracker seq_tracker_t;
 
 pacing_ctx_t *pacing_create(uint64_t line_rate_bps, double frame_size, double rate_pct);
 void          pacing_set_rate(pacing_ctx_t *ctx, double rate_pct);
-uint64_t      pacing_wait(pacing_ctx_t *ctx);
 bool          pacing_due(const pacing_ctx_t *ctx);
+uint32_t      pacing_wait(pacing_ctx_t *ctx, uint32_t max, uint64_t *now_ns);
 void          pacing_record_tx(pacing_ctx_t *ctx, uint32_t packets, uint32_t bytes);
 void          pacing_reset(pacing_ctx_t *ctx);
 void          pacing_destroy(pacing_ctx_t *ctx);
@@ -476,6 +477,19 @@ static int y1564_run_step(rfc2544_ctx_t *ctx, const y1564_service_t *service, do
     }
     uint32_t latency_count = 0;
 
+    /* One copy of a template per frame of a burst, as in run_trial_mix. */
+    const uint32_t slot_size = IMIX_MAX_FRAME_SIZE - RFC2544_FCS_SIZE;
+    uint8_t       *slots     = malloc((size_t)TX_BURST_MAX * slot_size);
+    if (!slots) {
+        free(latency_samples);
+        trial_timer_destroy(timer);
+        pacing_destroy(pacer);
+        free_y1564_templates(&templates);
+        return -ENOMEM;
+    }
+    packet_t tx_pkts[TX_BURST_MAX];
+    uint32_t tx_sizes[TX_BURST_MAX] = {0};
+
     imix_schedule_t schedule;
     imix_schedule_init(&schedule, mix);
 
@@ -511,30 +525,42 @@ static int y1564_run_step(rfc2544_ctx_t *ctx, const y1564_service_t *service, do
             last_poll_ns   = 0;
             imix_schedule_init(&schedule, mix);
             pacing_reset(pacer);
+            if (platform->take_kernel_drops) {
+                platform->take_kernel_drops(wctx);
+            }
         }
 
-        const uint32_t entry      = imix_schedule_next(&schedule);
-        const uint32_t frame_size = mix->entries[entry].frame_size;
-
-        /* TX: Send packet at paced rate */
-        uint64_t tx_ts = pacing_wait(pacer);
-        y1564_stamp_packet(templates.payloads[entry], seq_num, tx_ts);
-        packet_t tx_pkt = {
-            .data      = templates.buffers[entry],
-            .len       = frame_size - RFC2544_FCS_SIZE,
-            .timestamp = tx_ts,
-            .seq_num   = seq_num,
-        };
+        /* TX: send every frame the pacer says is due */
+        uint64_t       tx_ts;
+        const uint32_t burst = pacing_wait(pacer, TX_BURST_MAX, &tx_ts);
+        for (uint32_t i = 0; i < burst; i++) {
+            const uint32_t entry  = imix_schedule_next(&schedule);
+            const size_t   offset = (uint8_t *)templates.payloads[entry] - templates.buffers[entry];
+            uint8_t       *slot   = slots + (size_t)i * slot_size;
+            tx_sizes[i]           = mix->entries[entry].frame_size;
+            memcpy(slot, templates.buffers[entry], tx_sizes[i] - RFC2544_FCS_SIZE);
+            y1564_stamp_packet((y1564_payload_t *)(slot + offset), seq_num + i, tx_ts);
+            tx_pkts[i] = (packet_t){
+                .data      = slot,
+                .len       = tx_sizes[i] - RFC2544_FCS_SIZE,
+                .timestamp = tx_ts,
+                .seq_num   = seq_num + i,
+            };
+        }
         if (!in_measurement) {
             warmup_last_tx_ns = tx_ts;
         }
 
-        int sent = platform->send_batch(wctx, &tx_pkt, 1);
+        int sent = platform->send_batch(wctx, tx_pkts, (int)burst);
         if (sent > 0 && in_measurement) {
-            frames_tx++;
-            bytes_tx += frame_size;
-            seq_num++;
-            pacing_record_tx(pacer, 1, frame_size);
+            uint64_t burst_bytes = 0;
+            for (int i = 0; i < sent; i++) {
+                burst_bytes += tx_sizes[i];
+            }
+            frames_tx += (uint64_t)sent;
+            bytes_tx += burst_bytes;
+            seq_num += (uint32_t)sent;
+            pacing_record_tx(pacer, (uint32_t)sent, (uint32_t)burst_bytes);
         }
 
         /* Receive until the next send slot comes, so a reply is timed as it
@@ -556,6 +582,14 @@ static int y1564_run_step(rfc2544_ctx_t *ctx, const y1564_service_t *service, do
         y1564_note_poll(&last_poll_ns, &stall_max_ns);
         y1564_receive_measured(platform, wctx, rx_pkts, service->service_id, warmup_last_tx_ns,
                                &frames_rx, latency_samples, &latency_count, latency_capacity);
+    }
+    /* The test master's own socket dropping frames reads as FLR (D-STEM-116). */
+    uint64_t kernel_drops = platform->take_kernel_drops ? platform->take_kernel_drops(wctx) : 0;
+    if (kernel_drops > 0) {
+        y1564_log(LOG_WARN,
+                  "The test master's receive socket dropped %lu frames; the step counts them as "
+                  "loss",
+                  kernel_drops);
     }
 
     /* Calculate results */
@@ -583,6 +617,7 @@ static int y1564_run_step(rfc2544_ctx_t *ctx, const y1564_service_t *service, do
               frames_tx, frames_rx, result->flr_pct, result->fd_avg_ms, result->fdv_ms);
 
     /* Cleanup */
+    free(slots);
     free(latency_samples);
     trial_timer_destroy(timer);
     pacing_destroy(pacer);
