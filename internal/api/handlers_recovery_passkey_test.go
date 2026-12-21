@@ -164,6 +164,44 @@ func TestPasskeyRecoveryRefusals(t *testing.T) {
 	})
 }
 
+// A browser still holding a session, which is how a forgotten password often
+// meets the sign-in page, recovers without a CSRF token.
+func TestPasskeyRecoveryIgnoresALeftoverSession(t *testing.T) {
+	f := newPasskeyFixture(t)
+	authenticator := enrolPasskey(t, f)
+	post := func(path string, body []byte, cookie *http.Cookie) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodPost, path, bytes.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Authorization", "Bearer "+f.token)
+		if cookie != nil {
+			req.AddCookie(cookie)
+		}
+		w := httptest.NewRecorder()
+		f.server.ServeHTTP(w, req)
+		return w
+	}
+	w := post("/api/v1/recovery/passkey/begin", []byte(`{}`), nil)
+	requireStatus(t, w, http.StatusOK)
+	var assertion protocol.CredentialAssertion
+	if err := json.Unmarshal(w.Body.Bytes(), &assertion); err != nil {
+		t.Fatal(err)
+	}
+	cookie := ceremonyCookie(t, w, recoveryCookieName, recoveryCookiePath)
+	body := authenticator.assert(t, assertion.Response.Challenge.String(), authenticator.handle)
+	w = post("/api/v1/recovery/passkey/finish", body, cookie)
+	requireStatus(t, w, http.StatusOK)
+	var grant recovery.PasskeyGrant
+	if err := json.Unmarshal(w.Body.Bytes(), &grant); err != nil {
+		t.Fatal(err)
+	}
+	complete, err := json.Marshal(recovery.PasskeyCompleteRequest{Grant: grant.Grant, Password: recoveredPassword})
+	if err != nil {
+		t.Fatal(err)
+	}
+	requireStatus(t, post("/api/v1/recovery/passkey/complete", complete, lastCookie(t, w, recoveryCookieName)),
+		http.StatusOK)
+}
+
 func TestPasskeyRecoveryNeedsAnEnrolledPasskey(t *testing.T) {
 	f := newPasskeyFixture(t)
 	requireStatus(t, f.post(t, "/api/v1/recovery/passkey/begin", []byte(`{}`), false, nil),
