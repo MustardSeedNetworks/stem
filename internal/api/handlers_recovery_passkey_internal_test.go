@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/MustardSeedNetworks/roots/pkg/passkey"
+	"github.com/MustardSeedNetworks/roots/pkg/password"
 	"github.com/MustardSeedNetworks/roots/pkg/recovery"
 
 	"github.com/MustardSeedNetworks/stem/internal/api/ratelimit"
@@ -92,36 +93,69 @@ func TestPasskeyRecoveryRoutesAreAuthRateLimited(t *testing.T) {
 	}
 }
 
-// The hub's condition (a), the lockout half: a failed proof is a failed
-// sign-in, and a locked account earns no grant and is told nothing new.
-func TestPasskeyRecoveryFinishIsBehindTheLockout(t *testing.T) {
+// A failed proof is logged but, as at passkey sign-in, does not count toward
+// the sign-in lockout: anyone can send one, with no username, so counting it
+// would let a stranger keep the owner locked out of password sign-in.
+func TestPasskeyRecoveryFailedProofsDoNotLockSignIn(t *testing.T) {
 	s := passkeyRecoveryServer(t)
 	logs := captureLogs(t)
-
-	first := failPasskeyProof(t, s)
-	if first.Code != http.StatusUnauthorized {
-		t.Fatalf("failed proof = %d, want 401: %s", first.Code, first.Body.String())
+	for range auth.MaxFailedLogins + 1 {
+		if w := failPasskeyProof(t, s); w.Code != http.StatusUnauthorized {
+			t.Fatalf("failed proof = %d, want 401: %s", w.Code, w.Body.String())
+		}
 	}
 	if reason := lastForbiddenReason(logs()); reason != "credentials" {
 		t.Errorf("failed proof logged auth.forbidden reason %v, want credentials", reason)
 	}
-	for range auth.MaxFailedLogins - 1 {
-		failPasskeyProof(t, s)
+	release, ok := s.authManager.BeginLoginAttempt()
+	if !ok {
+		t.Fatal("failed passkey recovery proofs locked password sign-in")
 	}
-	if release, ok := s.authManager.BeginLoginAttempt(); ok {
-		release(true)
-		t.Fatal("repeated failed passkey proofs did not lock the account")
+	release(true)
+}
+
+// The hub's condition (a), the lockout half: complete derives the new
+// password's hash under the sign-in guard's caps, as setup and file recovery
+// do, so one client cannot hold more than its share of Argon2 derivations.
+func TestPasskeyRecoveryCompleteHashesUnderTheGuard(t *testing.T) {
+	s := passkeyRecoveryServer(t)
+	started := make(chan struct{})
+	release := make(chan struct{})
+	s.hashPassword = func(plaintext string) (string, error) {
+		started <- struct{}{}
+		<-release
+		return password.Hash(plaintext)
+	}
+	grants := make([]string, auth.MaxVerifiesPerClient+1)
+	for i := range grants {
+		grant, err := s.passkeyGrants.Issue("operator", recoveryBrowserSecret)
+		if err != nil {
+			t.Fatal(err)
+		}
+		grants[i] = grant.Grant
+	}
+	name, _ := passkeyCookieScope(passkey.Recovery)
+	browser := &http.Cookie{Name: name, Value: recoveryBrowserSecret}
+	complete := func(grant string) *httptest.ResponseRecorder {
+		body, _ := json.Marshal(recovery.PasskeyCompleteRequest{Grant: grant, Password: adminStateRecovered})
+		return postRecovery(s, "/api/v1/recovery/passkey/complete", string(body), browser)
 	}
 
-	locked := failPasskeyProof(t, s)
-	if locked.Code != http.StatusUnauthorized {
-		t.Fatalf("finish while locked = %d, want 401", locked.Code)
+	held := make(chan int, auth.MaxVerifiesPerClient)
+	for _, grant := range grants[:auth.MaxVerifiesPerClient] {
+		go func() { held <- complete(grant).Code }()
 	}
-	if !strings.Contains(locked.Body.String(), "could not be verified") {
-		t.Errorf("finish while locked answered %s, want the failed-proof answer", locked.Body.String())
+	for range auth.MaxVerifiesPerClient {
+		<-started
 	}
-	if reason := lastForbiddenReason(logs()); reason != "locked" {
-		t.Errorf("finish while locked logged auth.forbidden reason %v, want locked", reason)
+	if w := complete(grants[auth.MaxVerifiesPerClient]); w.Code != http.StatusTooManyRequests {
+		t.Errorf("complete past the per-client hashing cap = %d, want 429: %s", w.Code, w.Body.String())
+	}
+	close(release)
+	for range auth.MaxVerifiesPerClient {
+		if code := <-held; code != http.StatusOK {
+			t.Errorf("complete holding a hashing slot = %d, want 200", code)
+		}
 	}
 }
 
@@ -140,10 +174,11 @@ func TestPasskeyRecoveryUnknownGrantLogsForbidden(t *testing.T) {
 	}
 }
 
-// The hub's conditions (c) and (d): complete pays no attention to a session
-// the browser still holds, needs no CSRF token for it, and ends it along with
-// every other session. Unlike file recovery, the second factors stay.
-func TestPasskeyRecoveryCompleteIgnoresAndEndsSessions(t *testing.T) {
+// The hub's conditions (c) and (d): the recovery routes pay no attention to a
+// session the browser still holds, as cookies and as a bearer token, and need
+// no CSRF token for it; complete ends it along with every other session.
+// Unlike file recovery, the second factors stay.
+func TestPasskeyRecoveryIgnoresAndEndsALeftoverSession(t *testing.T) {
 	s := passkeyRecoveryServer(t)
 	held, err := s.sessions.Start("operator")
 	if err != nil {
@@ -155,25 +190,39 @@ func TestPasskeyRecoveryCompleteIgnoresAndEndsSessions(t *testing.T) {
 	}
 	cookieJar := httptest.NewRecorder()
 	s.sessions.SetCookies(cookieJar, held)
+	withSession := func(path, body string, cookies ...*http.Cookie) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Authorization", "Bearer "+held.Access)
+		for _, c := range append(cookieJar.Result().Cookies(), cookies...) {
+			req.AddCookie(c)
+		}
+		w := httptest.NewRecorder()
+		s.ServeHTTP(w, req)
+		return w
+	}
+
+	begin := withSession("/api/v1/recovery/passkey/begin", `{}`)
+	if begin.Code != http.StatusOK {
+		t.Fatalf("begin with a leftover session = %d: %s", begin.Code, begin.Body.String())
+	}
+	// The stand-in passkey cannot verify: a 401, where a CSRF check would 403.
+	if w := withSession("/api/v1/recovery/passkey/finish", `{}`, begin.Result().Cookies()...); w.Code !=
+		http.StatusUnauthorized {
+		t.Fatalf("finish with a leftover session = %d, want 401: %s", w.Code, w.Body.String())
+	}
 
 	grant, err := s.passkeyGrants.Issue("operator", recoveryBrowserSecret)
 	if err != nil {
 		t.Fatal(err)
 	}
 	name, _ := passkeyCookieScope(passkey.Recovery)
-	cookies := append(cookieJar.Result().Cookies(), &http.Cookie{Name: name, Value: recoveryBrowserSecret})
 	body, err := json.Marshal(recovery.PasskeyCompleteRequest{Grant: grant.Grant, Password: adminStateRecovered})
 	if err != nil {
 		t.Fatal(err)
 	}
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/recovery/passkey/complete", strings.NewReader(string(body)))
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Authorization", "Bearer "+held.Access)
-	for _, c := range cookies {
-		req.AddCookie(c)
-	}
-	w := httptest.NewRecorder()
-	s.ServeHTTP(w, req)
+	w := withSession("/api/v1/recovery/passkey/complete", string(body),
+		&http.Cookie{Name: name, Value: recoveryBrowserSecret})
 	if w.Code != http.StatusOK {
 		t.Fatalf("complete with a leftover session = %d: %s", w.Code, w.Body.String())
 	}
