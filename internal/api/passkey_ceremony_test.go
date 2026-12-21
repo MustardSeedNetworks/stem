@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/go-webauthn/webauthn/protocol"
@@ -210,11 +211,33 @@ func TestPasskeySignInNeedsAnEnrolledPasskey(t *testing.T) {
 	)
 }
 
-func TestPasskeyRoutesDisabledWithoutRelyingParty(t *testing.T) {
-	// WebAuthn refuses an IP address as a relying party.
-	t.Setenv(api.WebAuthnOriginEnv, "https://127.0.0.1:8444")
+func TestPublicOriginRefusedAtStart(t *testing.T) {
+	for _, origin := range []string{
+		"https://127.0.0.1:8444",           // WebAuthn refuses an IP address as a relying party
+		"http://stem.example.com:8444",     // not HTTPS
+		"https://stem.example.com:8444/ui", // a path is not an origin
+		"stem.example.com",
+	} {
+		t.Run(origin, func(t *testing.T) {
+			t.Setenv("STEM_DATA_DIR", t.TempDir())
+			t.Setenv(api.PublicOriginEnv, origin)
+			s, err := api.NewServer(api.ListenAddr{Port: 8444}, api.InterfacesForTest(t))
+			if err == nil {
+				_ = s.Shutdown()
+				t.Fatalf("NewServer accepted %s=%q", api.PublicOriginEnv, origin)
+			}
+			if !strings.Contains(err.Error(), api.PublicOriginEnv) {
+				t.Errorf("error %q does not name %s", err, api.PublicOriginEnv)
+			}
+		})
+	}
+}
+
+func TestPublicOriginEnablesPasskeys(t *testing.T) {
+	t.Setenv(api.PublicOriginEnv, "https://stem.example.com:8444")
 	f := newPasskeyFixture(t)
-	w := f.post(t, "/api/v1/auth/webauthn/login/begin", []byte(`{}`), false, nil)
-	requireStatus(t, w, http.StatusServiceUnavailable)
-	requireStatus(t, f.post(t, "/api/v1/auth/webauthn/register/begin", nil, true, nil), http.StatusServiceUnavailable)
+	options, _ := beginPasskeyRegistration(t, f)
+	if options.RelyingParty.ID != "stem.example.com" {
+		t.Errorf("relying party = %q, want the public origin's host", options.RelyingParty.ID)
+	}
 }

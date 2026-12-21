@@ -224,7 +224,7 @@ the binary.
 | `STEM_LOG_FORMAT` | Log format (json, text) | `json` |
 | `STEM_DATA_DIR` | Data directory path | the working directory |
 | `STEM_TRUSTED_PROXIES` | Comma-separated addresses or CIDRs whose `X-Forwarded-For` may key rate limits and failed-login counters | unset (loopback only) |
-| `STEM_WEBAUTHN_ORIGIN` | The HTTPS origin operators browse to, such as `https://stem.example.com:8444`; passkeys work only from it, and its host must be a DNS name, not an IP address | `https://localhost:<bound port>` |
+| `STEM_PUBLIC_ORIGIN` | The HTTPS origin operators browse to, such as `https://stem.example.com:8444`: the host its certificate names. Passkeys work only from it. It must be a canonical HTTPS origin whose host is a DNS name, not an IP address; Stem refuses to start otherwise | `https://localhost:<bound port>` |
 
 ### Login lockout
 

@@ -172,6 +172,7 @@ type Server struct {
 	apiLimiter        *ratelimit.RateLimiter       // Rate limiter for standard API endpoints (100/min)
 	listenConfig      httpserver.Config            // the one HTTPS listener: port fallback, TLS, same-port redirect
 	sessions          *session.Manager             // browser sessions, the pending second-factor step and the CLI credential
+	publicOrigin      string                       // STEM_PUBLIC_ORIGIN; empty means https://localhost:<port>
 	corsAllowPrivate  bool                         // STEM_CORS_ALLOW_PRIVATE: reflect RFC1918 cross-origins (default off)
 	trustedProxies    fndratelimit.TrustedProxies  // STEM_TRUSTED_PROXIES: hops whose X-Forwarded-For may key security counters (default none)
 	csrfManager       *csrf.Manager                // per-session CSRF tokens, enforced per route by the Registrar
@@ -291,6 +292,10 @@ func NewServer(listen ListenAddr, interfaces ifapproval.Store) (*Server, error) 
 	if secretErr := rejectRemovedJWTSecret(); secretErr != nil {
 		return nil, secretErr
 	}
+	publicOrigin, err := publicOriginFromEnv()
+	if err != nil {
+		return nil, err
+	}
 
 	// One daemon per data directory (#1336), and the lock comes before
 	// anything under it is touched: the port is not the guard, since the
@@ -301,7 +306,7 @@ func NewServer(listen ListenAddr, interfaces ifapproval.Store) (*Server, error) 
 	if err != nil {
 		return nil, err
 	}
-	s, err := newLockedServer(listen, dataDir, licMgr, defaultIface, trustedProxies)
+	s, err := newLockedServer(listen, dataDir, licMgr, defaultIface, trustedProxies, publicOrigin)
 	if err != nil {
 		_ = lock.Release()
 		return nil, err
@@ -361,6 +366,7 @@ func newLockedServer(
 	licMgr *license.Manager,
 	defaultIface string,
 	trustedProxies fndratelimit.TrustedProxies,
+	publicOrigin string,
 ) (*Server, error) {
 	creds, err := openCredentials(dataDir)
 	if err != nil {
@@ -372,7 +378,7 @@ func newLockedServer(
 	// plaintext request with a 308 to https on the same port and serves it
 	// nothing else (httpserver.Listen).
 
-	s := &Server{}
+	s := &Server{publicOrigin: publicOrigin}
 	s.sseBroadcaster = sse.New()
 	s.statsMu = sync.RWMutex{}
 	s.stats = &Stats{
