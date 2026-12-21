@@ -134,6 +134,11 @@ func (s *Server) handleChangePassword(w http.ResponseWriter, r *http.Request) {
 	client := logging.SecurityClientIP(r, s.trustedProxies)
 	tokens, err := s.authManager.ChangePassword(r.Context(), client, s.sessions, claims,
 		req.CurrentPassword, req.NewPassword)
+	if err == nil || errors.Is(err, passwordchange.ErrSignInAgain) {
+		// A passkey recovery proof earned before the change must not set a
+		// password over it.
+		s.passkeyGrants.Clear()
+	}
 	switch {
 	case err == nil:
 		s.sessions.SetCookies(w, tokens)

@@ -263,3 +263,19 @@ func TestFileRecoveryVoidsAPasskeyGrant(t *testing.T) {
 		t.Errorf("Redeem after file recovery = %v, want ErrNoGrant", err)
 	}
 }
+
+func TestPasswordChangeVoidsAPasskeyGrant(t *testing.T) {
+	s, caller := stepUpServer(t)
+	grant, err := s.passkeyGrants.Issue(stepUpAdmin, recoveryBrowserSecret)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w := changePassword(t, s, caller, stepUpPassword, changedPassword); w.Code != http.StatusOK {
+		t.Fatalf("change = %d: %s", w.Code, w.Body.String())
+	}
+	err = s.passkeyGrants.Redeem(context.Background(), grant.Grant, recoveryBrowserSecret,
+		func(context.Context, string) error { return nil })
+	if !errors.Is(err, recovery.ErrNoGrant) {
+		t.Errorf("Redeem after a password change = %v, want ErrNoGrant", err)
+	}
+}
