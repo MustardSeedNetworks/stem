@@ -219,7 +219,7 @@ func TestLogin_MFARequiredAfterEnrollment(t *testing.T) {
 	}
 }
 
-// TestLoginTOTP_WrongCode rejects with 400.
+// TestLoginTOTP_WrongCode rejects with 401 on field code.
 func TestLoginTOTP_WrongCode(t *testing.T) {
 	// Enrolment's step-up and both sign-ins spend the 5/min auth budget.
 	t.Setenv(ratelimit.AuthRateLimitEnv, "100")
@@ -259,8 +259,20 @@ func TestLoginTOTP_WrongCode(t *testing.T) {
 	finishReq.Header.Set("Content-Type", "application/json")
 	finishW := httptest.NewRecorder()
 	s.ServeHTTP(finishW, finishReq)
-	if finishW.Code != http.StatusBadRequest {
-		t.Errorf("expected 400 for wrong code, got %d", finishW.Code)
+	// F-102 contract: a wrong sign-in code is 401 unauthenticated on field
+	// "code", so the sign-in screen returns to the password step.
+	if finishW.Code != http.StatusUnauthorized {
+		t.Fatalf("expected 401 for wrong code, got %d: %s", finishW.Code, finishW.Body.String())
+	}
+	var refusal struct {
+		Code  string `json:"code"`
+		Field string `json:"field"`
+	}
+	if err := json.Unmarshal(finishW.Body.Bytes(), &refusal); err != nil {
+		t.Fatalf("decode refusal: %v", err)
+	}
+	if refusal.Code != "unauthenticated" || refusal.Field != "code" {
+		t.Errorf("refusal = %+v, want code unauthenticated on field code", refusal)
 	}
 }
 

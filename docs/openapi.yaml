@@ -203,6 +203,8 @@ paths:
                 - Authentication
     /api/v1/auth/login/totp:
         post:
+            description: |
+                Redeems the mfaToken from the password step with a code. The token is spent whatever the code was, so a wrong code is 401 unauthenticated on field code: sign in with the password again.
             operationId: postApiV1AuthLoginTotp
             responses:
                 "405":
