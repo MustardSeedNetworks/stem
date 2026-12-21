@@ -77,7 +77,7 @@
     "totpCode": "Authenticator code",
     "totpSubmit": "Verify",
     "totpBack": "Back to sign in",
-    "totpInvalid": "That code is wrong. Check your authenticator app and try again.",
+    "totpInvalid": "That code was wrong. Enter your password and a new code.",
     "totpExpired": "This verification expired. Sign in again.",
     "rateLimited_one": "Too many attempts. Try again in {{count}} second.",
     "rateLimited_other": "Too many attempts. Try again in {{count}} seconds.",
@@ -130,7 +130,7 @@
       "remove": "Remove authenticator app",
       "enabled": "Authenticator app turned on.",
       "removed": "Authenticator app removed.",
-      "codeWrong": "That code is wrong. Check your authenticator app and try again."
+      "codeWrong": "That code was wrong. Enter your password and a new code."
     },
     "signOut": {
       "heading": "Sign out",

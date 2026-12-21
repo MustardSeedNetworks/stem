@@ -77,7 +77,7 @@
     "totpCode": "Código de autenticación",
     "totpSubmit": "Verificar",
     "totpBack": "Volver al inicio de sesión",
-    "totpInvalid": "El código es incorrecto. Revise su app de autenticación e inténtelo de nuevo.",
+    "totpInvalid": "El código era incorrecto. Escriba su contraseña y un código nuevo.",
     "totpExpired": "Esta verificación venció. Inicie sesión de nuevo.",
     "rateLimited_one": "Demasiados intentos. Inténtelo de nuevo en {{count}} segundo.",
     "rateLimited_other": "Demasiados intentos. Inténtelo de nuevo en {{count}} segundos.",
@@ -130,7 +130,7 @@
       "remove": "Quitar la app de autenticación",
       "enabled": "App de autenticación activada.",
       "removed": "App de autenticación quitada.",
-      "codeWrong": "El código es incorrecto. Revise su app de autenticación e inténtelo de nuevo."
+      "codeWrong": "El código era incorrecto. Escriba su contraseña y un código nuevo."
     },
     "signOut": {
       "heading": "Cerrar sesión",
