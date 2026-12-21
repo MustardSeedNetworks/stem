@@ -66,7 +66,7 @@ func openAuthManager(t *testing.T, dataDir string) *auth.Manager {
 
 func enrolFactors(t *testing.T, m *auth.Manager) string {
 	t.Helper()
-	enrolment, err := m.BeginTOTPEnrolment()
+	enrolment, err := m.BeginTOTPEnrolment("test-session")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,7 +74,7 @@ func enrolFactors(t *testing.T, m *auth.Manager) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = m.ConfirmTOTPEnrolment(code); err != nil {
+	if err = m.ConfirmTOTPEnrolment("test-session", code); err != nil {
 		t.Fatal(err)
 	}
 	if err = m.SavePasskey(webauthn.Credential{ID: []byte{1}, PublicKey: []byte{9}}); err != nil {
