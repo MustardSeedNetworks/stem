@@ -124,9 +124,7 @@ func (s *Server) handleHealthReady(w http.ResponseWriter, r *http.Request) {
 		httpStatus = http.StatusServiceUnavailable
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(httpStatus)
-	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, ReadinessResponse{
+	apierr.WriteJSON(w, r, logging.Get(), httpStatus, ReadinessResponse{
 		Status: status,
 		Checks: checks,
 	})

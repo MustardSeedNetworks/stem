@@ -1837,6 +1837,68 @@ func TestHandleHealthReadyWithDependencies(t *testing.T) {
 	})
 }
 
+// headerCountingWriter counts WriteHeader calls; net/http logs "superfluous
+// response.WriteHeader" for every call after the first.
+type headerCountingWriter struct {
+	*httptest.ResponseRecorder
+
+	headerWrites int
+}
+
+func (w *headerCountingWriter) WriteHeader(status int) {
+	w.headerWrites++
+	w.ResponseRecorder.WriteHeader(status)
+}
+
+// TestHandleHealthReadyWritesHeaderOnce pins the status to the readiness
+// result and the header to a single write, in both outcomes.
+func TestHandleHealthReadyWritesHeaderOnce(t *testing.T) {
+	SeedAdminForTest(t, "readyonceuser", "readyoncepass123")
+
+	s := newTestServer(t)
+	authManager := s.authManager
+
+	tests := []struct {
+		name       string
+		withAuth   bool
+		wantStatus int
+		wantBody   string
+	}{
+		{name: "ready", withAuth: true, wantStatus: http.StatusOK, wantBody: `"status":"ready"`},
+		{
+			name:       "not ready",
+			withAuth:   false,
+			wantStatus: http.StatusServiceUnavailable,
+			wantBody:   `"status":"not_ready"`,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			s.authManager = nil
+			if tt.withAuth {
+				s.authManager = authManager
+			}
+			t.Cleanup(func() { s.authManager = authManager })
+
+			w := &headerCountingWriter{ResponseRecorder: httptest.NewRecorder()}
+			s.handleHealthReady(w, httptest.NewRequest(http.MethodGet, "/health/ready", nil))
+
+			if w.headerWrites != 1 {
+				t.Errorf("WriteHeader called %d times, want 1", w.headerWrites)
+			}
+			if w.Code != tt.wantStatus {
+				t.Errorf("status = %d, want %d", w.Code, tt.wantStatus)
+			}
+			if got := w.Header().Get("Content-Type"); !strings.HasPrefix(got, "application/json") {
+				t.Errorf("Content-Type = %q, want application/json", got)
+			}
+			if !strings.Contains(w.Body.String(), tt.wantBody) {
+				t.Errorf("body %q does not contain %s", w.Body.String(), tt.wantBody)
+			}
+		})
+	}
+}
+
 // TestHandleRecoveryCompleteValidation tests handleRecoveryComplete validation paths.
 func TestHandleRecoveryCompleteValidation(t *testing.T) {
 	SeedAdminForTest(t, "recvaluser", "recvalpass123")
