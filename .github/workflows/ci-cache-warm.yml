@@ -26,7 +26,7 @@ jobs:
   warm:
     permissions:
       contents: read
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-cache-warm.yml@5a40dc7d33b0a40a36d73e5951a67bda905c781e # v1.23.0
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-cache-warm.yml@42b723b7c985a1036c9bf8c47d80c438f2870934 # v1.23.1
     with:
       # The backend suite and the composite jobs build with cgo off.
       go-command: CGO_ENABLED=0 go build ./... && CGO_ENABLED=0 go test -count=1 -exec /bin/true ./...
