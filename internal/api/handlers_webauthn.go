@@ -65,10 +65,13 @@ func (s *Server) initPasskeys(port int) {
 
 // passkeyCookieScope returns a ceremony cookie's name and path. Each purpose
 // has its own cookie scoped to its own finish route, so it travels with no
-// other request.
+// other request. Recovery's also reaches complete, where it binds the grant.
 func passkeyCookieScope(purpose passkey.Purpose) (string, string) {
 	if purpose == passkey.Registration {
 		return "stem_passkey_register", "/api/v1/auth/webauthn/register/finish"
+	}
+	if purpose == passkey.Recovery {
+		return "stem_passkey_recovery", "/api/v1/recovery/passkey/"
 	}
 	return "stem_passkey_login", "/api/v1/auth/webauthn/login/finish"
 }

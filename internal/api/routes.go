@@ -257,6 +257,29 @@ func (s *Server) authRoutes() []route.Route {
 			CSRF:    true,
 			Limiter: limitAuth,
 		},
+		// Passkey recovery (pre-session, no auth). Like the file-trigger
+		// complete, each step is CSRF-checked whenever a session is present.
+		{
+			Path:    "/api/v1/recovery/passkey/begin",
+			Handler: s.handleRecoveryPasskeyBegin,
+			Methods: post,
+			CSRF:    true,
+			Limiter: limitAuth,
+		},
+		{
+			Path:    "/api/v1/recovery/passkey/finish",
+			Handler: s.handleRecoveryPasskeyFinish,
+			Methods: post,
+			CSRF:    true,
+			Limiter: limitAuth,
+		},
+		{
+			Path:    "/api/v1/recovery/passkey/complete",
+			Handler: s.handleRecoveryPasskeyComplete,
+			Methods: post,
+			CSRF:    true,
+			Limiter: limitAuth,
+		},
 	}
 }
 

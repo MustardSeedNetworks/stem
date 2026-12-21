@@ -181,6 +181,7 @@ type Server struct {
 	setupCodes        *setupcode.Manager           // one-time first-run setup code under <dataDir>/setup
 	setupCodesErr     error                        // why setupCodes is nil
 	recovery          *recovery.Manager            // password recovery trigger and token under <dataDir>/recovery
+	passkeyGrants     *recovery.Grants             // passkey recovery proofs, each spendable once from its browser
 	hashPassword      func(string) (string, error) // password.Hash; a field so tests can count hashes
 	fleet             *fleet.Directory             // Sibling-product discovery behind the header switcher
 	dataDir           string                       // Application data directory
@@ -378,7 +379,7 @@ func newLockedServer(
 	// plaintext request with a 308 to https on the same port and serves it
 	// nothing else (httpserver.Listen).
 
-	s := &Server{publicOrigin: publicOrigin}
+	s := &Server{publicOrigin: publicOrigin, passkeyGrants: recovery.NewGrants()}
 	s.sseBroadcaster = sse.New()
 	s.statsMu = sync.RWMutex{}
 	s.stats = &Stats{
