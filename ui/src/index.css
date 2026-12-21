@@ -248,10 +248,6 @@ body {
     @apply pr-8; /* 32px - slightly smaller right padding */
   }
 
-  .-mt-tight {
-    @apply -mt-1; /* -4px - negative margin for tight visual alignment */
-  }
-
   /* Badge/status indicator padding */
   .p-badge-xs {
     @apply p-0.5; /* 2px - extra small badge padding */
