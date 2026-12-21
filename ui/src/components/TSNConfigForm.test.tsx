@@ -6,10 +6,12 @@
  * TSN's terms are standard numbers (802.1Qbv, 802.1Qbu, IEEE 1588) and the
  * metrics the DNT list already protects, so Spanish translates around them.
  */
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import i18n from 'i18next';
+import { useState } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { defaultTSNConfig, TSNConfigForm } from './TSNConfigForm';
+import { defaultTSNConfig, type TSNConfig, TSNConfigForm } from './TSNConfigForm';
 
 function renderForm() {
   return render(
@@ -51,5 +53,33 @@ describe('TSNConfigForm — i18n', () => {
   it('uses the shared summary, so no form is left with its own copy', () => {
     renderForm();
     expect(screen.getByText('Test Summary')).toBeInTheDocument();
+  });
+});
+
+function StatefulTSNForm() {
+  const [config, setConfig] = useState<TSNConfig>(defaultTSNConfig);
+  return <TSNConfigForm config={config} setConfig={setConfig} selectedTests={['tsn_latency']} />;
+}
+
+/* The React Compiler memoizes a render-time watch(), so the summary kept the
+   duration it first drew while the config changed underneath it (D-STEM-117). */
+describe('TSNConfigForm — summary follows the form', () => {
+  it('redraws the duration a changed field sets', async () => {
+    render(<StatefulTSNForm />);
+
+    const duration = screen.getByLabelText(i18n.t('settings:testConfig.tsn.params.duration'));
+    await userEvent.clear(duration);
+    await userEvent.type(duration, '45');
+
+    await waitFor(() =>
+      expect(
+        screen.getByText(
+          i18n.t('settings:testConfig.tsn.summary.duration', {
+            duration: 45,
+            warmup: defaultTSNConfig.warmup,
+          }),
+        ),
+      ).toBeInTheDocument(),
+    );
   });
 });
