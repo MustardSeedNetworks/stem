@@ -126,8 +126,6 @@ archives:
     name_template: "stem-{{ .Version }}-{{ .Os }}-{{ .Arch }}"
     formats: [tar.gz]
     files:
-      - src: deploy/config/stem.yaml
-        dst: stem.yaml
       - src: deploy/systemd/stem.service
         dst: systemd/stem.service
       - src: deploy/systemd/stem-update.service
@@ -142,8 +140,6 @@ archives:
     name_template: "stem-{{ .Version }}-{{ .Os }}-{{ .Arch }}"
     formats: [tar.gz]
     files:
-      - src: deploy/config/stem.yaml
-        dst: stem.yaml
       # launchd plists, and the scripts that install them: the archive is
       # the only macOS artifact a release publishes.
       - src: deploy/launchd/*
@@ -159,11 +155,10 @@ archives:
     ids: [stem-windows]
     name_template: "stem-{{ .Version }}-{{ .Os }}-{{ .Arch }}"
     formats: [zip]
+    # stem.exe alone: the installer is the MSI the release's windows-msi job
+    # builds from it, and the zip is the portable copy.
     files:
-      - src: deploy/config/stem.yaml
-        dst: stem.yaml
-      # The installer is the MSI the release's windows-msi job builds from
-      # this archive's stem.exe; the zip is the portable copy.
+      - none*
 
 # Linux .deb + .rpm via nfpm (built into goreleaser). This block replaces
 # the prior .nfpm.yaml sidecar at the goreleaser cutover.
@@ -239,24 +234,12 @@ nfpms:
         dst: /usr/lib/systemd/system/stem-interface-approve@.service
         file_info:
           mode: 0o644
-      - src: ./deploy/config/stem.yaml
-        dst: /usr/share/stem/config.yaml
-        file_info:
-          mode: 0o640
-          owner: root
-          group: stem
       - dst: /etc/stem
         type: dir
         file_info:
           mode: 0o750
           owner: root
           group: stem
-      - dst: /usr/share/stem
-        type: dir
-        file_info:
-          mode: 0o755
-          owner: root
-          group: root
       - dst: /var/lib/stem
         type: dir
         file_info:

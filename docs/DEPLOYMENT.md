@@ -212,7 +212,7 @@ running test or reflector, signs everyone out, shuts down gracefully and
 starts the same binary again in place, so systemd and launchd see the service
 keep running (`NRestarts` stays 0) and the Windows service stays started. The
 page waits until the daemon answers again, then shows sign-in. Use it after
-editing `/etc/stem/environment` or `stem.yaml`, or after an update replaced
+editing `/etc/stem/environment`, or after an update replaced
 the binary.
 
 ### Environment Variables
@@ -405,8 +405,7 @@ bootstraps both. The `.pkg` is signed with a Developer ID Installer certificate,
 notarized by Apple and stapled, so a double-click install passes Gatekeeper.
 Check the download against the release's `checksums.txt` and `.cosign.bundle` first. Installing a newer `.pkg`
 over an existing install stops the daemon, replaces the binary and plists,
-and starts it again; `stem.yaml` (a default is written only if there is none),
-`auth/`, `certs/`, `data/` and `.daemon.json` are never touched.
+and starts it again; `auth/`, `certs/`, `data/` and `.daemon.json` are never touched.
 The installer's "Trust Stem's certificate" choice is ticked by default ("Lets
 your browser open Stem without a security warning"); it runs
 `stem install-ca` once the service has written its certificate, and a failure
@@ -416,13 +415,13 @@ operator at Trust this certificate in the web UI and change no trust store;
 removing the package runs `stem install-ca --uninstall` in case it was used.
 
 The `darwin-arm64` tarball is the alternative. It holds the `stem` binary,
-`stem.yaml`, the plists under `launchd/` and three scripts, run as root from
+the plists under `launchd/` and three scripts, run as root from
 the unpacked directory:
 
 | Script | Does |
 | ------ | ---- |
 | `sudo ./install.sh` | Copies the binary to `/usr/local/stem`, installs `/Library/LaunchDaemons/com.stem.plist` and `com.stem.update.plist`, and starts the daemon. Refuses if Stem is already installed. |
-| `sudo ./upgrade.sh` | Stops the daemon, saves the old binary as `stem.bak`, installs the new binary and plists, and restarts. It restores `stem.bak` if the new binary does not start. It never touches `stem.yaml`, `credentials.json`, `certs/` or `data/`. |
+| `sudo ./upgrade.sh` | Stops the daemon, saves the old binary as `stem.bak`, installs the new binary and plists, and restarts. It restores `stem.bak` if the new binary does not start. It never touches `auth/`, `certs/` or `data/`. |
 | `sudo ./uninstall.sh [--purge]` | Removes the daemon and binary and keeps configuration and data; `--purge` deletes `/usr/local/stem` entirely. |
 
 `com.stem.plist` runs `/usr/local/stem/stem web` as root and starts it at
@@ -472,7 +471,7 @@ certificate trust, the task, the firewall rule, the service and the program,
 and keeps `C:\ProgramData\stem`; `msiexec /x ... PURGE=1` removes that too.
 Installing a newer `.msi` upgrades in place and keeps the data. The MSI is not
 yet code-signed, so SmartScreen warns before it runs. Windows arm64 ships only
-the `.zip`, which holds `stem.exe` and a sample `stem.yaml` and does not
+the `.zip`, which holds `stem.exe` and does not
 install the service.
 
 State lives in `C:\ProgramData\stem`: `auth\`, `certs\`, the license

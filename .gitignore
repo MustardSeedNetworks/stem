@@ -76,9 +76,6 @@ _project_specs/
 # TypeScript
 certs/
 CLAUDE.md
-config.yaml
-configs/*.local.json
-configs/*.local.yaml
 # Core dumps are core.<pid>. A bare `core.*` also matches core.c / core.cpp,
 # which hid src/reflector/core.c and src/dataplane/common/core.c from every
 # ripgrep-based audit -- git kept them because they are tracked, so nothing
