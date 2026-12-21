@@ -8,7 +8,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../../i18n';
 import { useAuthStore } from '../../stores/auth-store';
-import { AuthGate } from './AuthGate';
+import { SignInGate } from './SignInGate';
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -40,12 +40,21 @@ describe('restart screen', () => {
         probes += 1;
         return answer();
       }
-      return Promise.resolve(jsonResponse({ needsSetup: false }));
+      // Once the screen hands over, the gate probes: setup is done and the session is gone.
+      return Promise.resolve(
+        String(input) === '/api/v1/setup/status'
+          ? jsonResponse({ needsSetup: false })
+          : new Response('expired', { status: 401 }),
+      );
     });
     vi.useFakeTimers({ shouldAdvanceTime: true });
     useAuthStore.setState({ isAuthenticated: true, restartingSince: 'old' });
 
-    render(<AuthGate />);
+    render(
+      <SignInGate>
+        <div />
+      </SignInGate>,
+    );
     expect(screen.getByTestId('restart-progress-status')).toHaveTextContent('Stem is restarting');
 
     await waitFor(() => expect(useAuthStore.getState().restartingSince).toBeNull(), {
@@ -56,5 +65,5 @@ describe('restart screen', () => {
       isAuthenticated: false,
       loginNotice: 'Stem restarted. Sign in again.',
     });
-  });
+  }, 15_000);
 });

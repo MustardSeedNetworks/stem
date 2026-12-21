@@ -12,9 +12,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppContext, type AppContextValue } from '../contexts/AppContext';
 import { ROLE_STORAGE_KEY, RoleProvider } from '../contexts/RoleContext';
 import i18n from '../i18n';
+import { useAuthStore } from '../stores/auth-store';
 import { initialStats } from '../types/api';
 import { SettingsDrawer } from './SettingsDrawer';
 import { ToastProvider } from './ui/Toast';
+
+vi.mock('@mustardseednetworks/auth-ui/signin', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@mustardseednetworks/auth-ui/signin')>()),
+  useAuthGate: () => ({ recheck: vi.fn() }),
+}));
 
 const appContext = {
   stats: { ...initialStats, uptime: 3661 },
@@ -41,6 +47,7 @@ function tabNames(): string[] {
 beforeEach(() => {
   // A Test Master is the role that used to get the extra Tests tab.
   window.localStorage.setItem(ROLE_STORAGE_KEY, 'test_master');
+  useAuthStore.setState({ isAuthenticated: true });
   // LicenseSection probes /api/license on mount; DaemonSection reads /__version.
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input: RequestInfo | URL) =>
     Response.json(
@@ -51,13 +58,18 @@ beforeEach(() => {
             buildTime: '2026-11-30T00:00:00Z',
             uiBuildHash: 'h',
           }
-        : { activated: false, tier: 'free', deviceId: 'dev-1', features: [] },
+        : String(input).endsWith('/auth/mfa/status')
+          ? { totpEnabled: false }
+          : String(input).endsWith('/auth/webauthn/credentials')
+            ? []
+            : { activated: false, tier: 'free', deviceId: 'dev-1', features: [] },
     ),
   );
 });
 
 afterEach(async () => {
   window.localStorage.removeItem(ROLE_STORAGE_KEY);
+  useAuthStore.setState({ isAuthenticated: false });
   vi.restoreAllMocks();
   await i18n.changeLanguage('en');
 });
@@ -113,6 +125,8 @@ describe('SettingsDrawer — what each tab holds', () => {
 
     fireEvent.click(screen.getByRole('tab', { name: 'Account' }));
     await waitFor(() => expect(screen.getByTestId('account-section')).toBeInTheDocument());
+    expect(await screen.findByTestId('totp-status')).toBeInTheDocument();
+    expect(await screen.findByTestId('passkey-list')).toBeInTheDocument();
   });
 
   it('names the daemon build and its uptime under Daemon', async () => {
