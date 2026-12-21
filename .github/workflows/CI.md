@@ -236,7 +236,7 @@ make test-e2e  # Playwright E2E (requires the backend running)
 ### Backend
 
 ```bash
-make lint-go           # golangci-lint v2.13.2
+make lint-go           # golangci-lint at ci.yml's golangci-lint-version
 make test-backend      # Go tests
 make test-coverage     # Coverage report
 make security-backend  # gosec (blocking via golangci-lint; G103/G204/G304/G702 SARIF-only) + govulncheck

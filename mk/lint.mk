@@ -17,10 +17,13 @@
 # (MD060 table style landed in 0.23 and the local Homebrew copy was on 0.20).
 MARKDOWNLINT_CLI2_VERSION := 0.24.2
 
-# Must match the golangci-lint pin in .github/workflows/ci.yml. The old rule
-# only installed when the binary was missing, so a stale local copy passed
-# what CI rejected (v2.13.1's embedlit rule was the last time this bit).
-GOLANGCI_LINT_VERSION := v2.16.0
+# The one golangci-lint pin is ci.yml's `golangci-lint-version:`, which
+# Renovate bumps; `make lint` reads it so a local run and CI cannot differ.
+# A second pin here drifted (v2.16.0 locally against v2.15.0 in CI).
+GOLANGCI_LINT_VERSION := $(shell sed -n 's/^ *golangci-lint-version: *//p' .github/workflows/ci.yml)
+ifneq ($(words $(GOLANGCI_LINT_VERSION)),1)
+$(error .github/workflows/ci.yml must set golangci-lint-version exactly once, got "$(GOLANGCI_LINT_VERSION)")
+endif
 
 .PHONY: lint lint-go lint-c lint-frontend lint-frontend-quiet lint-md \
         fmt fmt-go fmt-c fmt-frontend fmt-check fix fix-all
@@ -56,7 +59,7 @@ lint-linux: ## Lint cgo/linux-tagged files in a Linux container (macOS gap)
 # Build the Linux lint image. Dockerfile lives in MustardSeedNetworks/.github
 # so all four products share one definition.
 lint-linux-image: ## Build the Linux lint container image
-	@container build -t msn-lint-linux:$(LINT_LINUX_TAG) $(LINT_LINUX_CONTEXT)
+	@container build --build-arg GOLANGCI_VERSION=$(GOLANGCI_LINT_VERSION) -t msn-lint-linux:$(LINT_LINUX_TAG) $(LINT_LINUX_CONTEXT)
 	@$(MAKE) --no-print-directory lint-linux-image-check
 
 # A tag is a proxy for the toolchain inside the image, and the two drift: the
