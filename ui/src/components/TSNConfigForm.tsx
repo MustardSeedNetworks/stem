@@ -313,7 +313,7 @@ function TestSummarySection({
 }: TestSummarySectionProps): ReactElement {
   const { control } = useFormContext<TSNConfig>();
   const { t } = useTranslation(['settings', 'help']);
-  const v = useWatch({ control });
+  const v = { ...defaultTSNConfig, ...useWatch({ control }) };
   const selectedTestNames = [
     hasLatency && t('testConfig.tsn.tests.latency'),
     hasJitter && t('testConfig.tsn.tests.jitter'),
