@@ -692,14 +692,14 @@ func NewTestContext() *Context {
 	return &Context{}
 }
 
-// PacketPath reports that this edition has no packet path (stub).
-func (c *Context) PacketPath() (packetpath.PacketPath, bool) {
-	return packetpath.NotBuilt(), true
-}
-
 // New creates a new test context with the given configuration (stub).
 func New(_ Config) (*Context, error) {
 	return nil, ErrNotSupported
+}
+
+// PacketPath reports that this edition has no packet path (stub).
+func (c *Context) PacketPath() (packetpath.PacketPath, bool) {
+	return packetpath.NotBuilt(), true
 }
 
 // Configure applies configuration to the context (stub).
