@@ -12,7 +12,6 @@ package api
 import (
 	"context"
 	"fmt"
-	"path/filepath"
 	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/session"
@@ -31,15 +30,19 @@ const connRefreshInterval = session.LocalTTL / 2
 // An unclaimed daemon has no account to speak for: it publishes its URL
 // marked setup-pending, with no token, and setup republishes with one.
 func (s *Server) publishConnection(baseURL string) error {
+	fingerprint, err := s.tlsFingerprint.Get(s.activeCertPath())
+	if err != nil {
+		return fmt.Errorf("fingerprint the served certificate: %w", err)
+	}
 	descriptor := daemonconn.Descriptor{
-		URL:          baseURL,
-		CAFile:       s.publishedCertPath(),
-		SetupPending: s.needsInitialSetup(),
+		URL:            baseURL,
+		TLSFingerprint: fingerprint,
+		SetupPending:   s.needsInitialSetup(),
 	}
 	if !descriptor.SetupPending {
-		local, err := s.sessions.IssueLocal(s.authManager.GetUsername())
-		if err != nil {
-			return fmt.Errorf("mint the CLI credential: %w", err)
+		local, issueErr := s.sessions.IssueLocal(s.authManager.GetUsername())
+		if issueErr != nil {
+			return fmt.Errorf("mint the CLI credential: %w", issueErr)
 		}
 		descriptor.Token = local.Token
 	}
@@ -97,22 +100,4 @@ func (s *Server) runConnectionRefresher(ctx context.Context) {
 			}
 		}
 	}
-}
-
-// publishedCertPath is the certificate a client should trust, as an
-// absolute path. activeCertPath returns what the daemon serves, which for
-// the self-signed default is relative to the daemon's working directory —
-// unusable to a CLI invoked from anywhere else, which is every CLI.
-func (s *Server) publishedCertPath() string {
-	path := s.activeCertPath()
-	if path == "" || filepath.IsAbs(path) {
-		return path
-	}
-	absolute, err := filepath.Abs(path)
-	if err != nil {
-		logging.Warn("could not resolve the TLS certificate path for publication",
-			"path", path, "error", err)
-		return path
-	}
-	return absolute
 }

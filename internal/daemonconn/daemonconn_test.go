@@ -13,9 +13,9 @@ import (
 
 func sample() daemonconn.Descriptor {
 	return daemonconn.Descriptor{
-		URL:    "https://127.0.0.1:8444",
-		Token:  "sentinel-token",
-		CAFile: "/var/lib/stem/certs/server.crt",
+		URL:            "https://127.0.0.1:8444",
+		Token:          "sentinel-token",
+		TLSFingerprint: "AB:CD",
 	}
 }
 
@@ -102,11 +102,12 @@ func TestReadRejectsIncompleteDescriptor(t *testing.T) {
 	t.Parallel()
 
 	for name, body := range map[string]string{
-		"empty object": `{}`,
-		"no token":     `{"url":"https://127.0.0.1:8444"}`,
-		"no url":       `{"token":"sentinel-token"}`,
-		"blank token":  `{"url":"https://127.0.0.1:8444","token":"   "}`,
-		"not json":     `token=abc`,
+		"empty object":   `{}`,
+		"no token":       `{"url":"https://127.0.0.1:8444","tlsFingerprint":"AB:CD"}`,
+		"no url":         `{"token":"sentinel-token","tlsFingerprint":"AB:CD"}`,
+		"blank token":    `{"url":"https://127.0.0.1:8444","token":"   ","tlsFingerprint":"AB:CD"}`,
+		"no fingerprint": `{"url":"https://127.0.0.1:8444","token":"sentinel-token"}`,
+		"not json":       `token=abc`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -236,7 +237,7 @@ func TestSetupPendingDescriptor(t *testing.T) {
 	t.Parallel()
 
 	dir := t.TempDir()
-	pending := daemonconn.Descriptor{URL: "https://127.0.0.1:8444", SetupPending: true}
+	pending := daemonconn.Descriptor{URL: "https://127.0.0.1:8444", SetupPending: true, TLSFingerprint: "AB:CD"}
 	if err := daemonconn.Publish(dir, pending); err != nil {
 		t.Fatalf("Publish(setup pending) = %v", err)
 	}

@@ -15,14 +15,17 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
+
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
 )
 
 // daemonStub is a TLS server standing in for the daemon, with the certificate
 // file a client would be given to trust it.
 type daemonStub struct {
-	url    string
-	caFile string
+	url         string
+	caFile      string
+	fingerprint string
 }
 
 type daemonBehavior struct {
@@ -78,7 +81,7 @@ func startStubDaemon(t *testing.T, behavior daemonBehavior) daemonStub {
 	if err := os.WriteFile(caFile, encoded, 0o600); err != nil {
 		t.Fatalf("write certificate: %v", err)
 	}
-	return daemonStub{url: srv.URL, caFile: caFile}
+	return daemonStub{url: srv.URL, caFile: caFile, fingerprint: httpserver.Fingerprint(srv.Certificate().Raw)}
 }
 
 // closedURL is an address nothing listens on: a daemon that has stopped.
@@ -133,9 +136,15 @@ func statusCases(t *testing.T) []statusCase {
 
 	return []statusCase{
 		{
-			name:       "running and ready, found through the descriptor",
-			descriptor: &daemonconn.Descriptor{URL: healthy.url, Token: "token-value", CAFile: healthy.caFile},
-			wantCode:   exitOK, wantState: stateRunning, wantOut: "Status:      running",
+			name: "running and ready, found through the descriptor",
+			descriptor: &daemonconn.Descriptor{
+				URL:            healthy.url,
+				Token:          "token-value",
+				TLSFingerprint: healthy.fingerprint,
+			},
+			wantCode:  exitOK,
+			wantState: stateRunning,
+			wantOut:   "Status:      running",
 		},
 		{
 			name:     "running and ready, named with flags",
@@ -154,7 +163,7 @@ func statusCases(t *testing.T) []statusCase {
 		},
 		{
 			name:       "a stale descriptor left by a crashed daemon is not running",
-			descriptor: &daemonconn.Descriptor{URL: closed, Token: "token-value"},
+			descriptor: &daemonconn.Descriptor{URL: closed, Token: "token-value", TLSFingerprint: "AB:CD"},
 			wantCode:   statusNotRunning, wantState: stateNotRunning, wantOut: "Status: not running",
 		},
 		{
@@ -241,7 +250,7 @@ func TestStatusDescriptorThisAccountCannotUse(t *testing.T) {
 		t.Skip("Windows carries no POSIX mode bits")
 	}
 	dir := t.TempDir()
-	publishDescriptor(t, dir, daemonconn.Descriptor{URL: closedURL(t), Token: "token-value"})
+	publishDescriptor(t, dir, daemonconn.Descriptor{URL: closedURL(t), Token: "token-value", TLSFingerprint: "AB:CD"})
 	if err := os.Chmod(daemonconn.Path(dir), 0o644); err != nil {
 		t.Fatal(err)
 	}

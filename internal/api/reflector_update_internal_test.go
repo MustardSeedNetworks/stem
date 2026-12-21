@@ -3,9 +3,12 @@
 package api
 
 import (
+	"errors"
+	"os"
 	"path/filepath"
-	"strings"
 	"testing"
+
+	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
 
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
 )
@@ -67,63 +70,73 @@ func TestReflectorConfigUpdateCanDisableAutostart(t *testing.T) {
 	}
 }
 
-// The descriptor is read by a CLI running from wherever the operator
-// happens to be, so a relative certificate path — which is what the daemon
-// resolves against its own working directory — is unusable to them.
-func TestPublishedCertificatePathIsAbsolute(t *testing.T) {
-	s := newReflectorUpdateServer(t)
-	s.listenConfig.CertFile = ""
-	s.listenConfig.CertDir = "certs"
+// The descriptor pins the certificate the daemon serves. A local CLI
+// accepts exactly that leaf, so a pin of anything else, or none, would fail
+// every command's handshake. An operator certificate is the case that broke
+// on CT307: it names the host's public name, not the loopback address the
+// CLI dials, so only a pin reaches it.
+func TestPublishedDescriptorPinsTheServedCertificate(t *testing.T) {
+	cases := []struct {
+		name     string
+		operator bool
+	}{
+		{name: "self-signed default"},
+		{name: "operator certificate", operator: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			t.Setenv("STEM_DATA_DIR", dir)
+			SeedAdminForTest(t, "descriptorpin", "descriptorpin123")
+			s, err := NewServer(ListenAddr{Port: 8444}, testInterfaces(t))
+			if err != nil {
+				t.Fatalf("NewServer: %v", err)
+			}
+			t.Cleanup(func() { _ = s.Shutdown() })
+			s.dataDir = dir
 
-	got := s.publishedCertPath()
-	if got == "" {
-		t.Fatal("publishedCertPath() = \"\", want a path")
-	}
-	if !filepath.IsAbs(got) {
-		t.Errorf("publishedCertPath() = %q, want an absolute path", got)
-	}
-	if !strings.HasSuffix(got, filepath.Join("certs", "server.crt")) {
-		t.Errorf("publishedCertPath() = %q, want it to end in certs/server.crt", got)
+			certDir := t.TempDir()
+			certPath := filepath.Join(certDir, httpserver.DefaultCertFileName)
+			keyPath := filepath.Join(certDir, httpserver.DefaultKeyFileName)
+			served, err := httpserver.EnsureCertificate(nil, certPath, keyPath, httpserver.CertOptions{
+				CommonName: "stem-reflector.msn.lab",
+				DNSNames:   []string{"stem-reflector.msn.lab"},
+			})
+			if err != nil {
+				t.Fatalf("EnsureCertificate: %v", err)
+			}
+			s.listenConfig.CertFile, s.listenConfig.KeyFile, s.listenConfig.CertDir = "", "", certDir
+			if tc.operator {
+				s.listenConfig.CertFile, s.listenConfig.KeyFile, s.listenConfig.CertDir = certPath, keyPath, t.TempDir()
+			}
+
+			if publishErr := s.publishConnection("https://localhost:8444"); publishErr != nil {
+				t.Fatalf("publishConnection: %v", publishErr)
+			}
+			descriptor, err := daemonconn.Read(dir)
+			if err != nil {
+				t.Fatalf("Read: %v", err)
+			}
+			if want := httpserver.Fingerprint(served.Certificate[0]); descriptor.TLSFingerprint != want {
+				t.Errorf("published tlsFingerprint = %q, want the served leaf's %q", descriptor.TLSFingerprint, want)
+			}
+		})
 	}
 }
 
-// An already-absolute configured certificate is published unchanged.
-func TestPublishedCertificatePathKeepsAnAbsoluteSetting(t *testing.T) {
+// A daemon whose certificate cannot be read has nothing a client could pin,
+// so it publishes nothing rather than a descriptor no CLI can use.
+func TestPublishRefusesWithoutAServedCertificate(t *testing.T) {
 	s := newReflectorUpdateServer(t)
-	s.listenConfig.CertFile = "/etc/stem/tls/server.crt"
-	s.listenConfig.KeyFile = "/etc/stem/tls/server.key"
+	s.dataDir = t.TempDir()
+	s.listenConfig.CertFile, s.listenConfig.KeyFile = "", ""
+	s.listenConfig.CertDir = t.TempDir()
 
-	if got := s.publishedCertPath(); got != "/etc/stem/tls/server.crt" {
-		t.Errorf("publishedCertPath() = %q, want it unchanged", got)
+	if err := s.publishConnection("https://localhost:8444"); err == nil {
+		t.Fatal("publishConnection succeeded with no certificate to fingerprint")
 	}
-}
-
-// The path has to be absolute in the descriptor a client actually reads,
-// not merely available from a helper: this is the failure that stopped
-// `stem reflect` working from an operator's shell on CT307.
-func TestPublishedDescriptorCarriesAnAbsoluteCertificatePath(t *testing.T) {
-	dir := t.TempDir()
-	t.Setenv("STEM_DATA_DIR", dir)
-	SeedAdminForTest(t, "descriptorpath", "descriptorpath123")
-	s, err := NewServer(ListenAddr{Port: 8444}, testInterfaces(t))
-	if err != nil {
-		t.Fatalf("NewServer: %v", err)
-	}
-	t.Cleanup(func() { _ = s.Shutdown() })
-	s.dataDir = dir
-	s.listenConfig.CertFile = ""
-	s.listenConfig.CertDir = "certs"
-
-	if publishErr := s.publishConnection("https://localhost:8444"); publishErr != nil {
-		t.Fatalf("publishConnection: %v", publishErr)
-	}
-
-	descriptor, err := daemonconn.Read(dir)
-	if err != nil {
-		t.Fatalf("Read: %v", err)
-	}
-	if !filepath.IsAbs(descriptor.CAFile) {
-		t.Errorf("published caFile = %q, want an absolute path a client can open from any directory", descriptor.CAFile)
+	if _, err := os.Stat(daemonconn.Path(s.dataDir)); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("a descriptor was written: stat err = %v", err)
 	}
 }
 

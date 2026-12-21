@@ -7,7 +7,10 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"testing"
+
+	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
 
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
 )
@@ -23,6 +26,7 @@ func TestPublishConnectionIsAcceptedByAuth(t *testing.T) {
 	SeedAdminForTest(t, "clitokentest", "clitokenpass123")
 	s := newTestServer(t)
 	s.dataDir = dir
+	serveTestCertificate(t, s)
 
 	if err := s.publishConnection(testDaemonURL); err != nil {
 		t.Fatalf("publishConnection: %v", err)
@@ -48,6 +52,7 @@ func TestShutdownWithdrawsConnection(t *testing.T) {
 	SeedAdminForTest(t, "clitokentest", "clitokenpass123")
 	s := newTestServer(t)
 	s.dataDir = dir
+	serveTestCertificate(t, s)
 
 	if err := s.publishConnection(testDaemonURL); err != nil {
 		t.Fatalf("publishConnection: %v", err)
@@ -67,13 +72,14 @@ func TestShutdownLeavesForeignConnection(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("STEM_DATA_DIR", dir)
 	SeedAdminForTest(t, "clitokentest", "clitokenpass123")
-	foreign := daemonconn.Descriptor{URL: testDaemonURL, Token: "another-daemons-token"}
+	foreign := daemonconn.Descriptor{URL: testDaemonURL, Token: "another-daemons-token", TLSFingerprint: "AB:CD"}
 	if err := daemonconn.Publish(dir, foreign); err != nil {
 		t.Fatalf("Publish: %v", err)
 	}
 
 	s := newTestServer(t)
 	s.dataDir = dir
+	serveTestCertificate(t, s)
 	if err := s.Shutdown(); err != nil {
 		t.Fatalf("Shutdown: %v", err)
 	}
@@ -95,6 +101,7 @@ func TestPublishConnectionRotatesTheToken(t *testing.T) {
 	SeedAdminForTest(t, "clitokentest", "clitokenpass123")
 	s := newTestServer(t)
 	s.dataDir = dir
+	serveTestCertificate(t, s)
 
 	if err := s.publishConnection(testDaemonURL); err != nil {
 		t.Fatalf("publishConnection: %v", err)
@@ -119,4 +126,19 @@ func TestPublishConnectionRotatesTheToken(t *testing.T) {
 	if authErr := s.requireAuth(req); authErr != nil {
 		t.Errorf("requireAuth with rotated token: %v", authErr)
 	}
+}
+
+// serveTestCertificate gives s a self-signed pair of its own, as
+// httpserver.Listen would before the daemon publishes, so the published
+// fingerprint never depends on what CertLocator finds on this machine.
+func serveTestCertificate(t *testing.T, s *Server) {
+	t.Helper()
+	dir := t.TempDir()
+	if _, err := httpserver.EnsureCertificate(nil,
+		filepath.Join(dir, httpserver.DefaultCertFileName),
+		filepath.Join(dir, httpserver.DefaultKeyFileName),
+		CertOptions("")); err != nil {
+		t.Fatalf("EnsureCertificate: %v", err)
+	}
+	s.listenConfig.CertFile, s.listenConfig.KeyFile, s.listenConfig.CertDir = "", "", dir
 }

@@ -4,18 +4,15 @@ package main
 
 import (
 	"context"
-	"crypto/tls"
-	"crypto/x509"
 	"errors"
 	"net"
-	"net/http"
-	"os"
 	"os/exec"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/MustardSeedNetworks/stem/internal/daemonclient"
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
 )
 
@@ -46,21 +43,10 @@ func TestWebHostBindsOnlyThatAddress(t *testing.T) {
 	if want := "https://127.0.0.1:" + port; descriptor.URL != want {
 		t.Fatalf("descriptor URL = %q, want %q", descriptor.URL, want)
 	}
-	caPEM, err := os.ReadFile(descriptor.CAFile)
-	if err != nil {
-		t.Fatalf("read the published certificate: %v", err)
-	}
-	pool := x509.NewCertPool()
-	if !pool.AppendCertsFromPEM(caPEM) {
-		t.Fatal("the published certificate holds no PEM certificate")
-	}
-	client := &http.Client{Timeout: 5 * time.Second, Transport: &http.Transport{
-		TLSClientConfig: &tls.Config{RootCAs: pool, MinVersion: tls.VersionTLS12},
-	}}
-	resp := get(t, client, descriptor.URL+"/__version")
-	_ = resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		t.Errorf("GET %s/__version: status %d", descriptor.URL, resp.StatusCode)
+	// The published pin has to be the certificate the daemon actually serves,
+	// or every local CLI command fails its handshake.
+	if _, probeErr := daemonclient.Probe(t.Context(), daemonclient.LocalTarget(descriptor)); probeErr != nil {
+		t.Errorf("probe the daemon through its own descriptor: %v", probeErr)
 	}
 }
 

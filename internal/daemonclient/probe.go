@@ -28,7 +28,12 @@ type Target struct {
 	// URL is the daemon's base URL, scheme included.
 	URL string
 
-	// CAFile is the certificate to trust. Empty means the system roots.
+	// Fingerprint pins the daemon's leaf certificate, as a local descriptor
+	// publishes it. When set, CAFile is not consulted.
+	Fingerprint string
+
+	// CAFile is the certificate to trust for a daemon reached by name.
+	// Empty means the system roots.
 	CAFile string
 }
 
@@ -61,7 +66,7 @@ func (h Health) Healthy() bool {
 // The test is the dial operation rather than an errno, because a refused
 // connection is ECONNREFUSED on unix and WSAECONNREFUSED on Windows.
 func Probe(ctx context.Context, target Target) (Health, error) {
-	tlsConfig, err := clientTLSConfig(target.CAFile)
+	tlsConfig, err := clientTLSConfig(target)
 	if err != nil {
 		return Health{}, err
 	}

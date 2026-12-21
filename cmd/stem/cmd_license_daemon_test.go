@@ -4,16 +4,16 @@ package main
 
 import (
 	"encoding/json"
-	"encoding/pem"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
 
 	"github.com/MustardSeedNetworks/stem/internal/api"
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
@@ -94,13 +94,8 @@ func publishFakeLicenseDaemon(t *testing.T) *fakeLicenseDaemon {
 	t.Cleanup(srv.Close)
 
 	dir := t.TempDir()
-	caFile := filepath.Join(dir, "server.crt")
-	encoded := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: srv.Certificate().Raw})
-	if err := os.WriteFile(caFile, encoded, 0o600); err != nil {
-		t.Fatalf("write certificate: %v", err)
-	}
 	if err := daemonconn.Publish(dir, daemonconn.Descriptor{
-		URL: srv.URL, Token: "fake-token", CAFile: caFile,
+		URL: srv.URL, Token: "fake-token", TLSFingerprint: httpserver.Fingerprint(srv.Certificate().Raw),
 	}); err != nil {
 		t.Fatalf("Publish: %v", err)
 	}
@@ -251,7 +246,7 @@ func TestLicenseDescriptorFoundButDaemonDeadIsAnError(t *testing.T) {
 	licenseHome(t)
 	dir := t.TempDir()
 	if err := daemonconn.Publish(dir, daemonconn.Descriptor{
-		URL: "https://127.0.0.1:9", Token: "tok",
+		URL: "https://127.0.0.1:9", Token: "tok", TLSFingerprint: "AB:CD",
 	}); err != nil {
 		t.Fatalf("Publish: %v", err)
 	}
@@ -278,7 +273,7 @@ func TestLicenseDescriptorUnreadableIsAnError(t *testing.T) {
 	licenseHome(t)
 	dir := t.TempDir()
 	if err := daemonconn.Publish(dir, daemonconn.Descriptor{
-		URL: "https://127.0.0.1:9", Token: "tok",
+		URL: "https://127.0.0.1:9", Token: "tok", TLSFingerprint: "AB:CD",
 	}); err != nil {
 		t.Fatalf("Publish: %v", err)
 	}

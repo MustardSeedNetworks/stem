@@ -54,6 +54,7 @@ var (
 	errNoToken       = errors.New("daemon descriptor carries no token")
 	errPendingWithID = errors.New("daemon descriptor is setup-pending but carries a token")
 	errBadURL        = errors.New("daemon descriptor needs an absolute https URL")
+	errNoFingerprint = errors.New("daemon descriptor names no certificate fingerprint")
 )
 
 // Descriptor is how a client reaches the daemon that published it.
@@ -70,10 +71,12 @@ type Descriptor struct {
 	// half-written, not unclaimed.
 	SetupPending bool `json:"setupPending,omitempty"`
 
-	// CAFile is the certificate to trust when the daemon serves its
-	// self-signed default. Empty when a real certificate is configured, in
-	// which case the system roots apply.
-	CAFile string `json:"caFile,omitempty"`
+	// TLSFingerprint is the SHA-256 fingerprint of the leaf certificate the
+	// daemon serves, in roots httpserver.Fingerprint form. A local client
+	// pins it instead of checking a chain or a hostname: the self-signed
+	// default chains to nothing, and an operator's certificate names the
+	// host's public name, not the loopback address the client dials.
+	TLSFingerprint string `json:"tlsFingerprint"`
 }
 
 // validate rejects a descriptor no client could safely use.
@@ -83,6 +86,9 @@ func (d Descriptor) validate() error {
 		return errPendingWithID
 	case !d.SetupPending && strings.TrimSpace(d.Token) == "":
 		return errNoToken
+	}
+	if d.TLSFingerprint == "" {
+		return errNoFingerprint
 	}
 	parsed, err := url.Parse(d.URL)
 	if err != nil || parsed.Scheme != "https" || parsed.Host == "" {

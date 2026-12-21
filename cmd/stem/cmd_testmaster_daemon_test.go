@@ -6,14 +6,14 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"encoding/pem"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
 
 	"github.com/MustardSeedNetworks/stem/internal/api"
 	"github.com/MustardSeedNetworks/stem/internal/daemonclient"
@@ -91,13 +91,8 @@ func realDaemonClient(t *testing.T, exec api.TestExecutor) (*daemonclient.Client
 
 	srv := httptest.NewTLSServer(s)
 	t.Cleanup(srv.Close)
-	caFile := filepath.Join(dir, "server.crt")
-	encoded := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: srv.Certificate().Raw})
-	if writeErr := os.WriteFile(caFile, encoded, 0o600); writeErr != nil {
-		t.Fatalf("write certificate: %v", writeErr)
-	}
 	if publishErr := daemonconn.Publish(dir, daemonconn.Descriptor{
-		URL: srv.URL, Token: session.Token, CAFile: caFile,
+		URL: srv.URL, Token: session.Token, TLSFingerprint: httpserver.Fingerprint(srv.Certificate().Raw),
 	}); publishErr != nil {
 		t.Fatalf("Publish: %v", publishErr)
 	}
