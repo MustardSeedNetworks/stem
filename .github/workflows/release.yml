@@ -410,7 +410,7 @@ jobs:
 
       # The inputs match ci.yml's Windows installer job, which proves them.
       - name: Build the MSI
-        uses: MustardSeedNetworks/.github/.github/actions/windows-msi@cdf41927adf1a004feb2065c545a476d8ec55277 # v1.20.0
+        uses: MustardSeedNetworks/.github/.github/actions/windows-msi@68586147295bbdb3a4b3358d2dda77df0e74f319 # v1.21.0
         with:
           product-name: Stem
           version: ${{ steps.exe.outputs.version }}
