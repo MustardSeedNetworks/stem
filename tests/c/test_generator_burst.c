@@ -17,7 +17,7 @@ uint32_t custom_get_seq_num(const uint8_t *data, uint32_t len, const char *signa
 
 #define SIGNATURE "Y.1731 "
 
-static const char *signature; /* NULL for the RFC 2544 payload */
+static const char *signature;  /* NULL for the RFC 2544 payload */
 static int         accept_max; /* most frames a send takes, 0 for all */
 static int         largest_burst;
 static uint32_t    next_seq;
@@ -130,7 +130,7 @@ static int custom_trial_bursts(int accept)
     reset(SIGNATURE, accept);
 
     trial_result_t result;
-    int ret = run_trial_custom(ctx, FRAME_SIZE_128, 100.0, 1, 0, SIGNATURE, 1, &result);
+    int            ret = run_trial_custom(ctx, FRAME_SIZE_128, 100.0, 1, 0, SIGNATURE, 1, &result);
     rfc2544_cleanup(ctx);
     if (ret < 0) {
         return fail("run_trial_custom");

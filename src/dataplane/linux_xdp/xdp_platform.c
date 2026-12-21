@@ -618,13 +618,13 @@ static const struct {
     uint64_t (*get_rx_timestamp)(worker_ctx_t *wctx, packet_t *pkt);
     uint64_t (*take_kernel_drops)(worker_ctx_t *wctx);
 } xdp_ops = {
-    .name             = "AF_XDP",
-    .init             = xdp_init,
-    .cleanup          = xdp_cleanup,
-    .send_batch       = xdp_send_batch,
-    .recv_batch       = xdp_recv_batch,
-    .release_batch    = xdp_release_batch,
-    .get_tx_timestamp = xdp_get_timestamp,
+    .name              = "AF_XDP",
+    .init              = xdp_init,
+    .cleanup           = xdp_cleanup,
+    .send_batch        = xdp_send_batch,
+    .recv_batch        = xdp_recv_batch,
+    .release_batch     = xdp_release_batch,
+    .get_tx_timestamp  = xdp_get_timestamp,
     .get_rx_timestamp  = xdp_get_timestamp,
     .take_kernel_drops = xdp_take_kernel_drops,
 };

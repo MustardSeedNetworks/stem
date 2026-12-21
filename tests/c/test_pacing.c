@@ -9,20 +9,20 @@
 #include "test_framework.h"
 
 /* Include the functions we're testing */
+#include <time.h>
+
 #include "../../include/rfc2544.h"
 #include "../../include/rfc2544_internal.h"
-
-#include <time.h>
 
 /* Forward declarations - implemented in pacing.c */
 double calc_utilization(uint64_t achieved_pps, uint32_t frame_size, uint64_t line_rate_bps);
 
 typedef struct pacing_ctx pacing_ctx_t;
-pacing_ctx_t *pacing_create(uint64_t line_rate_bps, double frame_size, double rate_pct);
-uint32_t      pacing_wait(pacing_ctx_t *ctx, uint32_t max, uint64_t *now_ns);
-bool          pacing_due(const pacing_ctx_t *ctx);
-void          pacing_get_stats(const pacing_ctx_t *ctx, uint64_t *delays, uint64_t *overruns);
-void          pacing_destroy(pacing_ctx_t *ctx);
+pacing_ctx_t             *pacing_create(uint64_t line_rate_bps, double frame_size, double rate_pct);
+uint32_t                  pacing_wait(pacing_ctx_t *ctx, uint32_t max, uint64_t *now_ns);
+bool                      pacing_due(const pacing_ctx_t *ctx);
+void pacing_get_stats(const pacing_ctx_t *ctx, uint64_t *delays, uint64_t *overruns);
+void pacing_destroy(pacing_ctx_t *ctx);
 
 /* ============================================================================
  * calc_max_pps Tests
@@ -248,7 +248,8 @@ TEST(frame_size_minimum)
 
 static void sleep_ns(uint64_t ns)
 {
-    struct timespec ts = {.tv_sec = (time_t)(ns / 1000000000ULL), .tv_nsec = (long)(ns % 1000000000ULL)};
+    struct timespec ts = {.tv_sec  = (time_t)(ns / 1000000000ULL),
+                          .tv_nsec = (long)(ns % 1000000000ULL)};
     nanosleep(&ts, NULL);
 }
 

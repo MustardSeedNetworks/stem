@@ -433,13 +433,13 @@ static const struct {
     uint64_t (*get_rx_timestamp)(worker_ctx_t *wctx, packet_t *pkt);
     uint64_t (*take_kernel_drops)(worker_ctx_t *wctx);
 } packet_ops = {
-    .name             = "AF_PACKET",
-    .init             = packet_init,
-    .cleanup          = packet_cleanup,
-    .send_batch       = packet_send_batch,
-    .recv_batch       = packet_recv_batch,
-    .release_batch    = packet_release_batch,
-    .get_tx_timestamp = packet_get_tx_timestamp,
+    .name              = "AF_PACKET",
+    .init              = packet_init,
+    .cleanup           = packet_cleanup,
+    .send_batch        = packet_send_batch,
+    .recv_batch        = packet_recv_batch,
+    .release_batch     = packet_release_batch,
+    .get_tx_timestamp  = packet_get_tx_timestamp,
     .get_rx_timestamp  = packet_get_rx_timestamp,
     .take_kernel_drops = packet_take_kernel_drops,
 };
