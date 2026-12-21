@@ -65,10 +65,17 @@ func newStoreManager(t *testing.T, dir, username, plaintext string) *auth.Manage
 	return mgr
 }
 
-func savePasskey(t *testing.T, mgr *auth.Manager, credential webauthn.Credential) {
+func addPasskey(t *testing.T, mgr *auth.Manager, credential webauthn.Credential) {
 	t.Helper()
-	if err := mgr.SavePasskey(credential); err != nil {
-		t.Fatalf("SavePasskey: %v", err)
+	if err := mgr.AddPasskey("Key "+string(rune('0'+credential.ID[0])), credential); err != nil {
+		t.Fatalf("AddPasskey: %v", err)
+	}
+}
+
+func usePasskey(t *testing.T, mgr *auth.Manager, credential webauthn.Credential) {
+	t.Helper()
+	if err := mgr.UsePasskey(credential); err != nil {
+		t.Fatalf("UsePasskey: %v", err)
 	}
 }
 
@@ -93,9 +100,9 @@ func TestStore_TOTPAndPasskeysSurviveARestart(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "auth")
 	mgr := newStoreManager(t, dir, "operator", storeTestPassword)
 	code := enrolTOTP(t, mgr)
-	savePasskey(t, mgr, webauthn.Credential{ID: []byte{1}, PublicKey: []byte{9}})
-	savePasskey(t, mgr, webauthn.Credential{ID: []byte{2}, PublicKey: []byte{9}})
-	savePasskey(t, mgr, webauthn.Credential{
+	addPasskey(t, mgr, webauthn.Credential{ID: []byte{1}, PublicKey: []byte{9}})
+	addPasskey(t, mgr, webauthn.Credential{ID: []byte{2}, PublicKey: []byte{9}})
+	usePasskey(t, mgr, webauthn.Credential{
 		ID: []byte{1}, PublicKey: []byte{9}, Authenticator: webauthn.Authenticator{SignCount: 7},
 	})
 	handle := mgr.PasskeyAccount().WebAuthnID()
@@ -149,7 +156,7 @@ func TestStore_RecoveryClearsTheSecondFactors(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "auth")
 	mgr := newStoreManager(t, dir, "admin", storeTestPassword)
 	enrolTOTP(t, mgr)
-	savePasskey(t, mgr, webauthn.Credential{ID: []byte{1}, PublicKey: []byte{9}})
+	addPasskey(t, mgr, webauthn.Credential{ID: []byte{1}, PublicKey: []byte{9}})
 	if _, err := mgr.BeginTOTPEnrolment(testSession); !errors.Is(err, fdntotp.ErrAlreadyEnrolled) {
 		t.Fatalf("enrolling over an enabled factor = %v, want ErrAlreadyEnrolled", err)
 	}
@@ -186,7 +193,7 @@ func TestStore_SettingAPasswordKeepsTheSecondFactors(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "auth")
 	mgr := newStoreManager(t, dir, "admin", storeTestPassword)
 	enrolTOTP(t, mgr)
-	savePasskey(t, mgr, webauthn.Credential{ID: []byte{1}, PublicKey: []byte{9}})
+	addPasskey(t, mgr, webauthn.Credential{ID: []byte{1}, PublicKey: []byte{9}})
 	hash, err := password.Hash("AnotherPassw0rd!789")
 	if err != nil {
 		t.Fatal(err)
@@ -211,7 +218,7 @@ func TestStore_AStagedSecretIsNotPersisted(t *testing.T) {
 	}
 	// A passkey saved mid-enrolment refreshes the working copy from the store;
 	// the staged secret must survive that, or the operator's code fails.
-	savePasskey(t, mgr, webauthn.Credential{ID: []byte{1}, PublicKey: []byte{9}})
+	addPasskey(t, mgr, webauthn.Credential{ID: []byte{1}, PublicKey: []byte{9}})
 
 	restarted := reopenManager(t, dir)
 	if restarted.TOTPEnabled() {

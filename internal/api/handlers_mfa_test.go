@@ -13,6 +13,7 @@ import (
 	"github.com/pquerna/otp/totp"
 
 	"github.com/MustardSeedNetworks/stem/internal/api"
+	"github.com/MustardSeedNetworks/stem/internal/api/ratelimit"
 )
 
 // TestTOTPSetup_RequiresAuth asserts that POST /api/v1/auth/totp/setup
@@ -54,7 +55,7 @@ func TestTOTPSetup_Success(t *testing.T) {
 	token, _ := getAuthToken(t, s)
 
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/totp/setup", nil)
-	authorizeWithCSRF(t, s, req, token)
+	authorizeStepUp(t, s, req, token)
 	w := httptest.NewRecorder()
 	s.ServeHTTP(w, req)
 
@@ -82,7 +83,7 @@ func TestTOTPVerify_EnablesMFA(t *testing.T) {
 	token, _ := getAuthToken(t, s)
 
 	setupReq := httptest.NewRequest(http.MethodPost, "/api/v1/auth/totp/setup", nil)
-	authorizeWithCSRF(t, s, setupReq, token)
+	authorizeStepUp(t, s, setupReq, token)
 	setupW := httptest.NewRecorder()
 	s.ServeHTTP(setupW, setupReq)
 	if setupW.Code != http.StatusOK {
@@ -115,7 +116,7 @@ func TestTOTPVerify_WrongCode(t *testing.T) {
 	token, _ := getAuthToken(t, s)
 
 	setupReq := httptest.NewRequest(http.MethodPost, "/api/v1/auth/totp/setup", nil)
-	authorizeWithCSRF(t, s, setupReq, token)
+	authorizeStepUp(t, s, setupReq, token)
 	setupW := httptest.NewRecorder()
 	s.ServeHTTP(setupW, setupReq)
 	if setupW.Code != http.StatusOK {
@@ -138,12 +139,14 @@ func TestTOTPVerify_WrongCode(t *testing.T) {
 // returns mfa_required=true once TOTP is enabled, and that the
 // follow-up /api/v1/auth/login/totp endpoint completes the flow.
 func TestLogin_MFARequiredAfterEnrollment(t *testing.T) {
+	// Enrolment's step-up and both sign-ins spend the 5/min auth budget.
+	t.Setenv(ratelimit.AuthRateLimitEnv, "100")
 	s := setupAuthTestServer(t)
 	token, _ := getAuthToken(t, s)
 
 	// Enroll TOTP.
 	setupReq := httptest.NewRequest(http.MethodPost, "/api/v1/auth/totp/setup", nil)
-	authorizeWithCSRF(t, s, setupReq, token)
+	authorizeStepUp(t, s, setupReq, token)
 	setupW := httptest.NewRecorder()
 	s.ServeHTTP(setupW, setupReq)
 	var setupResp map[string]string
@@ -218,12 +221,14 @@ func TestLogin_MFARequiredAfterEnrollment(t *testing.T) {
 
 // TestLoginTOTP_WrongCode rejects with 400.
 func TestLoginTOTP_WrongCode(t *testing.T) {
+	// Enrolment's step-up and both sign-ins spend the 5/min auth budget.
+	t.Setenv(ratelimit.AuthRateLimitEnv, "100")
 	s := setupAuthTestServer(t)
 	token, _ := getAuthToken(t, s)
 
 	// Enroll TOTP.
 	setupReq := httptest.NewRequest(http.MethodPost, "/api/v1/auth/totp/setup", nil)
-	authorizeWithCSRF(t, s, setupReq, token)
+	authorizeStepUp(t, s, setupReq, token)
 	setupW := httptest.NewRecorder()
 	s.ServeHTTP(setupW, setupReq)
 	var setupResp map[string]string
@@ -322,7 +327,7 @@ func TestWebAuthn_RegisterBegin_Success(t *testing.T) {
 	token, _ := getAuthToken(t, s)
 
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/webauthn/register/begin", nil)
-	authorizeWithCSRF(t, s, req, token)
+	authorizeStepUp(t, s, req, token)
 	w := httptest.NewRecorder()
 	s.ServeHTTP(w, req)
 

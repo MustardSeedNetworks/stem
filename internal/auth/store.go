@@ -13,7 +13,6 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
-	"slices"
 	"time"
 
 	"github.com/go-webauthn/webauthn/webauthn"
@@ -146,23 +145,41 @@ func (m *Manager) Claim(username, passwordHash string) error {
 	return nil
 }
 
-// recordPasskey adds a credential or replaces the one with the same ID: a
-// sign-in returns the record with its updated counter and flags.
-func (m *Manager) recordPasskey(credential webauthn.Credential) error {
-	now := time.Now().UTC()
-	return m.commit(func(a *credstore.Account) error {
-		i := slices.IndexFunc(a.Passkeys, func(p credstore.Passkey) bool {
-			return bytes.Equal(p.Credential.ID, credential.ID)
-		})
-		if i >= 0 {
-			a.Passkeys[i].Credential = credential
-			return nil
-		}
-		a.Passkeys = append(a.Passkeys, credstore.Passkey{
-			Name:       fmt.Sprintf("Passkey %d", len(a.Passkeys)+1),
-			CreatedAt:  now,
-			Credential: credential,
-		})
-		return nil
+// AddPasskey stores a newly registered credential under name. A name the
+// store refuses (empty, control characters, too long) is credstore.ErrInvalid.
+func (m *Manager) AddPasskey(name string, credential webauthn.Credential) error {
+	return m.commitWith(func(s *credstore.Store) error {
+		_, err := s.AddPasskey(name, credential, time.Now().UTC())
+		return err
 	})
+}
+
+// UsePasskey records a sign-in with the credential: its updated counter and
+// flags, and the time it was used.
+func (m *Manager) UsePasskey(credential webauthn.Credential) error {
+	return m.commitWith(func(s *credstore.Store) error { return s.UsePasskey(credential, time.Now().UTC()) })
+}
+
+// Passkeys lists the account's passkeys for the account settings page.
+func (m *Manager) Passkeys() ([]credstore.Passkey, error) {
+	if m.store == nil {
+		return nil, ErrNoCredentialStore
+	}
+	acct, err := m.store.Account()
+	if err != nil {
+		return nil, fmt.Errorf("read the administrator account: %w", err)
+	}
+	return acct.Passkeys, nil
+}
+
+// RenamePasskey renames the passkey whose ID is id: credstore.ErrPasskeyUnknown
+// when there is none, credstore.ErrInvalid for a name it refuses.
+func (m *Manager) RenamePasskey(id, name string) error {
+	return m.commitWith(func(s *credstore.Store) error { return s.RenamePasskey(id, name) })
+}
+
+// RemovePasskey deletes the passkey whose ID is id. The last one may go: the
+// password remains a way in.
+func (m *Manager) RemovePasskey(id string) error {
+	return m.commitWith(func(s *credstore.Store) error { return s.RemovePasskey(id) })
 }

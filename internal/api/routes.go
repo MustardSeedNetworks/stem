@@ -194,10 +194,12 @@ func (s *Server) authRoutes() []route.Route {
 		{Path: "/api/v1/auth/csrf-token", Handler: s.handleAuthCSRF, Methods: get, Auth: true, Limiter: limitAPI},
 		// MFA — TOTP management requires auth; the login finisher does not (it
 		// presents an mfa_token from the password stage as proof of intent, and
-		// is pre-session in the same way login is).
+		// is pre-session in the same way login is). Beginning a factor change
+		// asks for the password again (requireStepUp); its confirm is bound to
+		// the session that began it.
 		{
 			Path:    "/api/v1/auth/totp/setup",
-			Handler: s.handleTOTPSetup,
+			Handler: s.requireStepUp(s.handleTOTPSetup),
 			Methods: post,
 			Auth:    true,
 			CSRF:    true,
@@ -225,13 +227,28 @@ func (s *Server) authRoutes() []route.Route {
 		// proves identity, and the caller has no session yet).
 		{
 			Path:    "/api/v1/auth/webauthn/register/begin",
-			Handler: s.handleWebAuthnRegisterBegin,
+			Handler: s.requireStepUp(s.handleWebAuthnRegisterBegin),
 			Methods: post, Auth: true, CSRF: true, Limiter: limitAuth,
 		},
 		{
 			Path:    "/api/v1/auth/webauthn/register/finish",
 			Handler: s.handleWebAuthnRegisterFinish,
 			Methods: post, Auth: true, CSRF: true, Limiter: limitAuth,
+		},
+		{
+			Path:    "/api/v1/auth/webauthn/credentials",
+			Handler: s.handlePasskeyList,
+			Methods: get, Auth: true, Limiter: limitAPI,
+		},
+		{
+			Path:    "/api/v1/auth/webauthn/credentials/{id}/rename",
+			Handler: s.handlePasskeyRename,
+			Methods: post, Auth: true, CSRF: true, Limiter: limitAPI,
+		},
+		{
+			Path:    "/api/v1/auth/webauthn/credentials/{id}",
+			Handler: s.requireStepUp(s.handlePasskeyRemove),
+			Methods: []string{http.MethodDelete}, Auth: true, CSRF: true, Limiter: limitAuth,
 		},
 		{
 			Path:    "/api/v1/auth/webauthn/login/begin",

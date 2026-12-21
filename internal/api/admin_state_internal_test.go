@@ -77,7 +77,7 @@ func enrolFactors(t *testing.T, m *auth.Manager) string {
 	if err = m.ConfirmTOTPEnrolment("test-session", code); err != nil {
 		t.Fatal(err)
 	}
-	if err = m.SavePasskey(webauthn.Credential{ID: []byte{1}, PublicKey: []byte{9}}); err != nil {
+	if err = m.AddPasskey("Key", webauthn.Credential{ID: []byte{1}, PublicKey: []byte{9}}); err != nil {
 		t.Fatal(err)
 	}
 	return code

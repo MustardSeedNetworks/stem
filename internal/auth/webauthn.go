@@ -80,14 +80,6 @@ func (m *Manager) ResolvePasskey(rawID, userHandle []byte) (webauthn.User, error
 	return m.passkeyAccountLocked(), nil
 }
 
-// SavePasskey stores the complete credential record, replacing the one with
-// the same ID: a sign-in returns the record with its updated counter and
-// flags. A registration the store refuses is an error, not a passkey that
-// works until the next restart.
-func (m *Manager) SavePasskey(credential webauthn.Credential) error {
-	return m.recordPasskey(credential)
-}
-
 // HasWebAuthnCredentials reports whether at least one passkey is
 // registered.
 func (m *Manager) HasWebAuthnCredentials() bool {
