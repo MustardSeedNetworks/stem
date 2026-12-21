@@ -252,7 +252,6 @@ func (e *Executor) configureContext(cfg *modtypes.TestConfig) error {
 		HWTimestamp:    false,
 		MeasureLatency: false,
 		UsePacing:      false,
-		BatchSize:      0,
 	}
 
 	if cfg.Duration > 0 {

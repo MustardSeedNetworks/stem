@@ -454,8 +454,7 @@ typedef struct {
     bool           verbose;
 
     /* Rate control */
-    bool     use_pacing; /* Enable software pacing */
-    uint32_t batch_size; /* TX batch size */
+    bool use_pacing; /* Enable software pacing */
 
     /* Platform selection */
     bool force_packet; /* Force AF_PACKET (for veth/testing) */

@@ -30,6 +30,7 @@
 #include <unistd.h>
 
 #include "stem_errno.h"
+#include "stem_netif.h"
 
 /* worker_ctx_t and rfc2544_ctx_t are defined in rfc2544_internal.h */
 
@@ -199,6 +200,22 @@ static int packet_init(rfc2544_ctx_t *ctx, worker_ctx_t *wctx)
         return -errno;
     }
 
+    /* The reflector returns a burst of up to TX_BURST_MAX frames while the
+     * trial builds the next, and the default receive buffer holds about a
+     * dozen jumbo frames: the kernel dropped the rest and the trial counted
+     * them as loss (D-STEM-116). The buffer holds four bursts of MTU-sized
+     * frames, each charged at up to twice its size by the kernel. Forcing it
+     * past net.core.rmem_max takes CAP_NET_ADMIN, which the service has. */
+    int mtu = stem_interface_mtu(ctx->config.interface);
+    if (mtu < ETH_DATA_LEN) {
+        mtu = ETH_DATA_LEN;
+    }
+    int rcvbuf = (int)(4 * TX_BURST_MAX * 2 * ((uint32_t)mtu + ETH_HLEN));
+    if (setsockopt(pctx->sock_fd, SOL_SOCKET, SO_RCVBUFFORCE, &rcvbuf, sizeof(rcvbuf)) < 0 &&
+        setsockopt(pctx->sock_fd, SOL_SOCKET, SO_RCVBUF, &rcvbuf, sizeof(rcvbuf)) < 0) {
+        fprintf(stderr, "[packet] Failed to size the receive buffer: %s\n", stem_strerror(errno));
+    }
+
     /* Get interface MAC address */
     struct ifreq ifr;
     memset(&ifr, 0, sizeof(ifr));
@@ -271,6 +288,19 @@ static void packet_cleanup(worker_ctx_t *wctx)
     wctx->pctx = NULL;
 }
 
+/* Frames the kernel dropped for want of receive buffer since the last call:
+ * PACKET_STATISTICS resets on every read. */
+static uint64_t packet_take_kernel_drops(worker_ctx_t *wctx)
+{
+    platform_ctx_t      *pctx = wctx->pctx;
+    struct tpacket_stats st   = {0};
+    socklen_t            len  = sizeof(st);
+    if (getsockopt(pctx->sock_fd, SOL_PACKET, PACKET_STATISTICS, &st, &len) < 0) {
+        return 0;
+    }
+    return st.tp_drops;
+}
+
 static int packet_send_batch(worker_ctx_t *wctx, packet_t *pkts, int count)
 {
     if (!wctx || !wctx->pctx || !pkts || count <= 0) {
@@ -280,12 +310,14 @@ static int packet_send_batch(worker_ctx_t *wctx, packet_t *pkts, int count)
     platform_ctx_t *pctx = wctx->pctx;
     int             sent = 0;
 
+    /* The caller learns only how many were sent, so the batch stops at the
+     * first refusal and what was sent is always its first frames. */
     for (int i = 0; i < count; i++) {
         ssize_t ret = sendto(pctx->sock_fd, pkts[i].data, pkts[i].len, 0,
                              (struct sockaddr *)&pctx->addr, sizeof(pctx->addr));
         if (ret < 0) {
             wctx->tx_errors++;
-            continue;
+            break;
         }
         sent++;
         wctx->tx_packets++;
@@ -399,6 +431,7 @@ static const struct {
     void (*release_batch)(worker_ctx_t *wctx, packet_t *pkts, int count);
     uint64_t (*get_tx_timestamp)(worker_ctx_t *wctx, packet_t *pkt);
     uint64_t (*get_rx_timestamp)(worker_ctx_t *wctx, packet_t *pkt);
+    uint64_t (*take_kernel_drops)(worker_ctx_t *wctx);
 } packet_ops = {
     .name             = "AF_PACKET",
     .init             = packet_init,
@@ -407,7 +440,8 @@ static const struct {
     .recv_batch       = packet_recv_batch,
     .release_batch    = packet_release_batch,
     .get_tx_timestamp = packet_get_tx_timestamp,
-    .get_rx_timestamp = packet_get_rx_timestamp,
+    .get_rx_timestamp  = packet_get_rx_timestamp,
+    .take_kernel_drops = packet_take_kernel_drops,
 };
 
 const void *get_dataplane_packet_platform_ops(void)

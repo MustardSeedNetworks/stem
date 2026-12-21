@@ -70,9 +70,8 @@
  * Constants
  * ============================================================================ */
 
-/* Default batch sizes - NOLINT: C macros are correct for compile-time constants */
+/* Default ring sizes - NOLINT: C macros are correct for compile-time constants */
 // NOLINTBEGIN(cppcoreguidelines-macro-to-enum,modernize-macro-to-enum)
-#define DEFAULT_BATCH_SIZE   64
 #define DEFAULT_RX_RING_SIZE 4096
 #define DEFAULT_TX_RING_SIZE 4096
 

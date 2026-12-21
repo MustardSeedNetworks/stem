@@ -19,6 +19,11 @@
 /* How long a trial keeps collecting replies after it stops sending */
 #define STRAGGLER_WAIT_NS (100ULL * 1000000ULL)
 
+/* Most frames a trial sends for one kick of the transmit ring when it has
+ * fallen behind its pacer. It matches the 32 frames the kernel moves per kick
+ * of an AF_XDP socket in copy mode, so one kick sends the whole burst. */
+#define TX_BURST_MAX 32U
+
 /* Forward declarations */
 typedef struct platform_ops platform_ops_t;
 

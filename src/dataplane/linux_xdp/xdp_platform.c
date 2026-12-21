@@ -97,6 +97,9 @@ typedef struct {
     /* Statistics */
     uint64_t tx_wakeups;
     uint64_t rx_wakeups;
+
+    /* Kernel drop total already reported; XDP_STATISTICS is cumulative. */
+    uint64_t drops_reported;
 } platform_ctx_t;
 
 /* ============================================================================
@@ -404,6 +407,25 @@ static int xdp_init(rfc2544_ctx_t *ctx, worker_ctx_t *wctx)
     return 0;
 }
 
+/* Frames the kernel dropped since the last call on every queue: rx_dropped
+ * found the fill ring empty, rx_ring_full found the RX ring full. A kernel
+ * older than 5.9 returns only the first fields, so the rest stay zero. */
+static uint64_t xdp_take_kernel_drops(worker_ctx_t *wctx)
+{
+    platform_ctx_t *pctx  = wctx->pctx;
+    uint64_t        total = 0;
+    for (int q = 0; q < pctx->num_queues; q++) {
+        struct xdp_statistics st  = {0};
+        socklen_t             len = sizeof(st);
+        if (getsockopt(pctx->queues[q].fd, SOL_XDP, XDP_STATISTICS, &st, &len) == 0) {
+            total += st.rx_dropped + st.rx_ring_full;
+        }
+    }
+    uint64_t delta       = total - pctx->drops_reported;
+    pctx->drops_reported = total;
+    return delta;
+}
+
 static int xdp_send_batch(worker_ctx_t *wctx, packet_t *pkts, int count)
 {
     if (!wctx || !wctx->pctx || !pkts || count <= 0) {
@@ -426,14 +448,15 @@ static int xdp_send_batch(worker_ctx_t *wctx, packet_t *pkts, int count)
     }
 
     /* A packet longer than a UMEM frame would overrun it; it is counted as a
-     * send error, as AF_PACKET's sendto refuses one longer than the MTU. */
+     * send error, as AF_PACKET's sendto refuses one longer than the MTU. The
+     * caller learns only how many were sent, so the batch stops there and
+     * what was sent is always its first frames. */
     uint32_t fits = 0;
-    for (int i = 0; i < count; i++) {
-        if (pkts[i].len <= FRAME_SIZE) {
-            fits++;
-        } else {
-            wctx->tx_errors++;
-        }
+    while ((int)fits < count && pkts[fits].len <= FRAME_SIZE) {
+        fits++;
+    }
+    if ((int)fits < count) {
+        wctx->tx_errors++;
     }
     if (fits == 0) {
         return 0;
@@ -454,10 +477,7 @@ static int xdp_send_batch(worker_ctx_t *wctx, packet_t *pkts, int count)
     }
 
     /* Copy packets to UMEM and fill TX descriptors */
-    for (int i = 0; i < count && (unsigned int)sent < reserved; i++) {
-        if (pkts[i].len > FRAME_SIZE) {
-            continue;
-        }
+    for (unsigned int i = 0; i < reserved; i++) {
         uint64_t addr = frame_alloc_get(&pctx->frame_alloc);
 
         /* Copy packet data to UMEM frame */
@@ -596,6 +616,7 @@ static const struct {
     void (*release_batch)(worker_ctx_t *wctx, packet_t *pkts, int count);
     uint64_t (*get_tx_timestamp)(worker_ctx_t *wctx, packet_t *pkt);
     uint64_t (*get_rx_timestamp)(worker_ctx_t *wctx, packet_t *pkt);
+    uint64_t (*take_kernel_drops)(worker_ctx_t *wctx);
 } xdp_ops = {
     .name             = "AF_XDP",
     .init             = xdp_init,
@@ -604,7 +625,8 @@ static const struct {
     .recv_batch       = xdp_recv_batch,
     .release_batch    = xdp_release_batch,
     .get_tx_timestamp = xdp_get_timestamp,
-    .get_rx_timestamp = xdp_get_timestamp,
+    .get_rx_timestamp  = xdp_get_timestamp,
+    .take_kernel_drops = xdp_take_kernel_drops,
 };
 
 const void *get_dataplane_xdp_platform_ops(void)

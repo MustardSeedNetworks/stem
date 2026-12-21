@@ -203,7 +203,6 @@ func buildDataplaneConfig(cfg *modtypes.TestConfig) *dataplane.Config {
 		HWTimestamp:    false,
 		MeasureLatency: false,
 		UsePacing:      false,
-		BatchSize:      0,
 	}
 
 	if cfg.Duration > 0 {
