@@ -126,6 +126,3 @@ func (dp *Dataplane) UpdateConfig(_ *ConfigUpdate) error {
 
 // ResetStats clears all statistics counters (stub).
 func (dp *Dataplane) ResetStats() {}
-
-// NewG68Proof is a deliberately misplaced constructor (G-68 proof; reverted).
-func NewG68Proof() *Dataplane { return &Dataplane{} }
