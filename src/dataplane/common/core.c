@@ -270,9 +270,6 @@ void rfc2544_default_config(rfc2544_config_t *config)
     config->initial_burst = 2;
     config->burst_trials  = 50;
 
-    /* Hardware timestamping */
-    config->hw_timestamp = true;
-
     /* Output */
     config->output_format = STATS_FORMAT_TEXT;
     config->verbose       = false;
@@ -505,7 +502,7 @@ static void cleanup_platform(rfc2544_ctx_t *ctx)
 static bool platform_inputs_changed(const rfc2544_config_t *was, const rfc2544_config_t *now)
 {
     return strncmp(was->interface, now->interface, sizeof(was->interface)) != 0 ||
-           was->force_packet != now->force_packet || was->hw_timestamp != now->hw_timestamp;
+           was->force_packet != now->force_packet;
 }
 
 int rfc2544_configure(rfc2544_ctx_t *ctx, const rfc2544_config_t *config)
