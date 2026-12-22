@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -132,6 +133,42 @@ func TestReflectorAutostartRefusals(t *testing.T) {
 			}
 			if s.reflectorConfig.Autostart || s.loadReflectorState() != nil {
 				t.Errorf("a refused choice was recorded in %s: %+v", dir, s.reflectorConfig)
+			}
+		})
+	}
+}
+
+// A run's own filters replace the saved ones for that run, and the saved
+// configuration, which is what starts at boot, stays as it was.
+func TestReflectorRunConfig(t *testing.T) {
+	saved := ReflectorConfig{
+		Profile: "custom", SignatureFilter: []string{"rfc2544"}, OUIFilter: "00:11:22", PortFilter: 9999,
+		Interface: "eth1", Autostart: true,
+	}
+	for name, tc := range map[string]struct {
+		req  TestStartRequest
+		want ReflectorConfig
+	}{
+		"saved filters": {
+			req: TestStartRequest{},
+			want: ReflectorConfig{
+				Profile: "custom", SignatureFilter: []string{"rfc2544"}, OUIFilter: "00:11:22", PortFilter: 9999,
+				Interface: "eth0", Autostart: true,
+			},
+		},
+		"its own filters": {
+			req:  TestStartRequest{Profile: "custom", Reflector: &ReflectorFilters{PortFilter: 4000}},
+			want: ReflectorConfig{Profile: "custom", PortFilter: 4000, Interface: "eth0", Autostart: true},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := newReflectorUpdateServer(t)
+			s.reflectorConfig = saved
+			if got := s.reflectorRunConfig(tc.req, "eth0"); !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("run = %+v, want %+v", got, tc.want)
+			}
+			if !reflect.DeepEqual(s.reflectorConfig, saved) {
+				t.Errorf("saved configuration became %+v", s.reflectorConfig)
 			}
 		})
 	}

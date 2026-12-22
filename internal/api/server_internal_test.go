@@ -1518,7 +1518,7 @@ func TestExecuteReflectorCoverage(t *testing.T) {
 	// Note: Actually executing reflector requires a valid interface
 	// and may have platform-specific behavior. Test the error path.
 	t.Run("execute with nonexistent interface", func(t *testing.T) {
-		execErr := s.executeReflector("nonexistent_iface_xyz123", "", func() {})
+		execErr := s.executeReflector(ReflectorConfig{Interface: "nonexistent_iface_xyz123"}, func() {})
 		if execErr == nil {
 			t.Error("Expected error for nonexistent interface")
 		}
@@ -2613,7 +2613,7 @@ func TestExecuteReflectorVariations(t *testing.T) {
 	t.Run("execute with nonexistent interface", func(t *testing.T) {
 		s := newTestServer(t)
 
-		execErr := s.executeReflector("nonexistent_iface_xyz", "", func() {})
+		execErr := s.executeReflector(ReflectorConfig{Interface: "nonexistent_iface_xyz"}, func() {})
 		if execErr == nil {
 			t.Error("Expected error for nonexistent interface")
 		}
@@ -2628,7 +2628,7 @@ func TestExecuteReflectorVariations(t *testing.T) {
 			t.Skip("No network interfaces available")
 		}
 
-		execErr := s.executeReflector(ifaces[0].Name, "", func() {})
+		execErr := s.executeReflector(ReflectorConfig{Interface: ifaces[0].Name}, func() {})
 		// May succeed or fail depending on permissions.
 		t.Logf("executeReflector error: %v", execErr)
 	})

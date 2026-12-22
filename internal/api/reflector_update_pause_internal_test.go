@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"sync"
 	"testing"
 	"time"
@@ -110,7 +111,8 @@ func TestResumeMarkerHonouredBy(t *testing.T) {
 func TestTakeResumeMarker(t *testing.T) {
 	now := time.Now().UTC()
 	honoured := resumeMarker{
-		UpdateID: "abc", From: "1.1.0", To: "1.2.0", PausedAt: now, Interface: "eth1", Profile: "netally",
+		UpdateID: "abc", From: "1.1.0", To: "1.2.0", PausedAt: now,
+		Interface: "eth1", Profile: "netally",
 	}
 	for _, tc := range []struct {
 		name   string
@@ -154,7 +156,7 @@ func TestTakeResumeMarker(t *testing.T) {
 			tc.write(t, s)
 
 			got, ok := s.takeResumeMarker("1.2.0", now)
-			if ok != tc.wantOK || (ok && got != honoured) {
+			if ok != tc.wantOK || (ok && !reflect.DeepEqual(got, honoured)) {
 				t.Fatalf("takeResumeMarker = %+v, %v; want %v", got, ok, tc.wantOK)
 			}
 			if _, err := os.Stat(filepath.Join(s.dataDir, resumeMarkerFile)); !errors.Is(err, os.ErrNotExist) {
@@ -386,9 +388,10 @@ type reflectorStart struct{ iface, profile string }
 // pauseFixture is a daemon whose checker shows v9.0.0, with updates on and a
 // fake reflector on eth1 holding the run lock alone.
 type pauseFixture struct {
-	s      *Server
-	fake   *fakeReflector
-	starts []reflectorStart
+	s       *Server
+	fake    *fakeReflector
+	starts  []reflectorStart
+	lastRun ReflectorConfig
 }
 
 // An automatic install kept during the reflector's run is dropped by the verb
@@ -435,10 +438,11 @@ func newPauseFixture(t *testing.T) *pauseFixture {
 			}
 			return nil
 		},
-		start: func(iface, profile string, release func()) error {
-			f.starts = append(f.starts, reflectorStart{iface, profile})
+		start: func(run ReflectorConfig, release func()) error {
+			f.starts = append(f.starts, reflectorStart{run.Interface, run.Profile})
+			f.lastRun = run
 			f.fake.set(true, 0)
-			f.holdAs(release, profile)
+			f.holdAs(release, run)
 			return nil
 		},
 	}
@@ -446,15 +450,15 @@ func newPauseFixture(t *testing.T) *pauseFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.holdAs(release, "netally")
+	f.holdAs(release, ReflectorConfig{Interface: "eth1", Profile: "netally"})
 	return f
 }
 
 // holdAs makes release the running reflector's hold, as startReflector does.
-func (f *pauseFixture) holdAs(release func(), profile string) {
+func (f *pauseFixture) holdAs(release func(), run ReflectorConfig) {
 	f.s.statsMu.Lock()
 	f.s.reflectorRelease = release
-	f.s.reflectorProfile = profile
+	f.s.reflectorRun = run
 	f.s.statsMu.Unlock()
 }
 
@@ -483,13 +487,14 @@ func TestPauseIdleReflectorAndResume(t *testing.T) {
 	marker, found, err := f.s.readResumeMarker()
 	want := resumeMarker{
 		UpdateID: f.s.pauser.paused.UpdateID, From: version.GetVersion(), To: "9.0.0",
-		PausedAt: start.Add(reflectorIdleWindow), Interface: "eth1", Profile: "netally",
+		PausedAt:  start.Add(reflectorIdleWindow),
+		Interface: "eth1", Profile: "netally",
 	}
 	if err != nil || !found || !marker.PausedAt.Equal(want.PausedAt) {
 		t.Fatalf("marker = %+v, %v, %v; want %+v", marker, found, err, want)
 	}
 	marker.PausedAt = want.PausedAt
-	if marker != want {
+	if !reflect.DeepEqual(marker, want) {
 		t.Fatalf("marker = %+v, want %+v", marker, want)
 	}
 	if req, pending, _ := update.PendingRequest(f.s.dataDir); !pending || req.RequestedAt.IsZero() {
@@ -595,6 +600,24 @@ func TestPauseAbandonedWhenARunStarts(t *testing.T) {
 	}
 	if _, pending, _ := update.PendingRequest(f.s.dataDir); !pending {
 		t.Fatal("the administrator's request was dropped")
+	}
+}
+
+// A one-off run's filters are saved nowhere else, so the pause has to keep
+// them, or the reflector comes back on the saved configuration's.
+func TestAPausedReflectorComesBackWithItsOwnFilters(t *testing.T) {
+	f := newPauseFixture(t)
+	run := ReflectorConfig{Interface: "eth1", Profile: "custom", OUIFilter: "00:c0:17", PortFilter: 4000}
+	f.s.reflectorRun = run
+	saveInstallRequest(t, f.s)
+	start := time.Now().Add(-reflectorIdleWindow)
+	f.tick(start)
+	f.tick(start.Add(reflectorIdleWindow))
+
+	f.s.startReflectorAtBoot(t.Context())
+
+	if len(f.starts) != 1 || !reflect.DeepEqual(f.lastRun, run) {
+		t.Fatalf("started %+v (%d starts), want %+v", f.lastRun, len(f.starts), run)
 	}
 }
 

@@ -85,8 +85,8 @@ when running tests from another location.
 				Type:       TypeBoolean,
 				Default:    ValueFalse,
 				Required:   false,
-				TechDesc:   "Ask the daemon to start this reflector again whenever it starts",
-				LaymanDesc: "Bring the reflector back automatically after a reboot",
+				TechDesc:   "Ask the daemon to start this reflector whenever it starts; --at-boot=false turns that off",
+				LaymanDesc: "Bring the reflector back after a reboot. Without the flag, the start at boot stays as it was set",
 			},
 		},
 		Examples: []Example{

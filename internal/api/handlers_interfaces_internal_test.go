@@ -231,7 +231,7 @@ func TestInterfaceNotApprovedLeadsWithWebUI(t *testing.T) {
 func TestRunsOpenOnlyApprovedInterfaces(t *testing.T) {
 	s, _, name := approvalServer(t)
 	released := false
-	err := s.executeReflector(name, "", func() { released = true })
+	err := s.executeReflector(ReflectorConfig{Interface: name}, func() { released = true })
 	if !isCode(err, apierr.InterfaceNotApproved) {
 		t.Fatalf("reflector on an unapproved interface: %v, want %s", err, apierr.InterfaceNotApproved)
 	}

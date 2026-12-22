@@ -301,7 +301,7 @@ and never a test run:
   A rollback request does not pause it.
 - Before it releases the hold, it writes a resume marker,
   `reflector-resume.json` (securedir, 0600). The marker names an update ID, the
-  from- and to-versions and the reflector's interface and profile. The
+  from- and to-versions and the reflector's interface, profile and filters. The
   daemon then stops the reflector and logs `update.reflector_paused`.
   Releasing the last hold raises the request again, so the trigger installs.
 - The daemon the install starts, or the old one that a failed install

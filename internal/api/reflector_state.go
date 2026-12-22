@@ -144,7 +144,7 @@ func (s *Server) autostartReflector(ctx context.Context) {
 	}
 
 	s.withRunLock(ctx, "reflector.autostart.failed", func(release func()) {
-		if err := s.startUnrequestedReflector(cfg.Interface, cfg.Profile, release); err != nil {
+		if err := s.startUnrequestedReflector(cfg, release); err != nil {
 			logging.Error("reflector autostart failed",
 				"event", "reflector.autostart.failed",
 				"interface", cfg.Interface, "profile", cfg.Profile, "error", err)
@@ -201,12 +201,12 @@ func (s *Server) waitForRunLock(ctx context.Context, failEvent string, start fun
 
 // startDaemonReflector starts a reflector no request asked for: at boot, or
 // after an update paused it. A failure is left in the run state for the UI.
-func (s *Server) startDaemonReflector(iface, profile string, release func()) error {
+func (s *Server) startDaemonReflector(run ReflectorConfig, release func()) error {
 	if _, err := s.beginTestRun(testTypeReflect, "reflector"); err != nil {
 		release()
 		return err
 	}
-	if err := s.executeReflector(iface, profile, release); err != nil {
+	if err := s.executeReflector(run, release); err != nil {
 		s.statsMu.Lock()
 		s.testStatus = statusError
 		s.testError = classifyRunFailure(err)

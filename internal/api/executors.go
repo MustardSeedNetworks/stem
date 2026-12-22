@@ -41,19 +41,20 @@ func (s *Server) testExecutorResolver() func(string) (executorFactory, bool) {
 // executeReflector starts the reflector mode. It takes ownership of release,
 // the run's hold on the run lock: a reflector that started keeps it until it
 // is stopped, and one that did not start drops it here.
-func (s *Server) executeReflector(iface, profile string, release func()) error {
-	if err := s.startReflector(iface, profile, release); err != nil {
+func (s *Server) executeReflector(run ReflectorConfig, release func()) error {
+	if err := s.startReflector(run, release); err != nil {
 		release()
 		return err
 	}
 	return nil
 }
 
-func (s *Server) startReflector(iface, profile string, release func()) error {
+func (s *Server) startReflector(run ReflectorConfig, release func()) error {
+	iface := run.Interface
 	s.reflectorMu.Lock()
 	defer s.reflectorMu.Unlock()
 
-	if err := s.validateReflectorProfile(profile); err != nil {
+	if err := s.validateReflectorProfile(run.Profile); err != nil {
 		return err
 	}
 	if err := s.requireApprovedInterface(iface); err != nil {
@@ -85,13 +86,9 @@ func (s *Server) startReflector(iface, profile string, release func()) error {
 		s.reflectorExec = exec
 	}
 	exec := s.reflectorExec
-	storedConfig := s.reflectorConfig
 	s.statsMu.Unlock()
 
-	if profile != "" {
-		storedConfig.Profile = profile
-	}
-	update := reflectorStartConfig(storedConfig)
+	update := reflectorStartConfig(run)
 	if err := exec.Dataplane().UpdateConfig(update); err != nil {
 		return fmt.Errorf("apply reflector config: %w", err)
 	}
@@ -107,7 +104,7 @@ func (s *Server) startReflector(iface, profile string, release func()) error {
 	// old one cannot let the lock go.
 	s.takeReflectorReleaseLocked()()
 	s.reflectorRelease = release
-	s.reflectorProfile = storedConfig.Profile
+	s.reflectorRun = run
 	s.testStatus = statusRunning
 	s.currentTest = testTypeReflect
 	s.currentModule = ""
@@ -126,29 +123,29 @@ func (s *Server) startReflector(iface, profile string, release func()) error {
 	return nil
 }
 
-func reflectorStartConfig(storedConfig ReflectorConfig) *reflectorDP.ConfigUpdate {
-	settings := reflectorConfig.SettingsForProfile(storedConfig.Profile)
+func reflectorStartConfig(run ReflectorConfig) *reflectorDP.ConfigUpdate {
+	settings := reflectorConfig.SettingsForProfile(run.Profile)
 	update := &reflectorDP.ConfigUpdate{
 		Port:            &settings.Port,
 		Mode:            &settings.Mode,
 		SignatureFilter: &settings.SignatureFilter,
 	}
-	if storedConfig.Profile != reflectorConfig.ProfileCustom {
+	if run.Profile != reflectorConfig.ProfileCustom {
 		filterOUI := false
 		update.FilterOUI = &filterOUI
 		return update
 	}
-	if port, ok := safeIntToUint16(storedConfig.PortFilter); ok && port > 0 {
+	if port, ok := safeIntToUint16(run.PortFilter); ok && port > 0 {
 		update.Port = &port
 	}
-	if len(storedConfig.SignatureFilter) == 1 {
-		filter := storedConfig.SignatureFilter[0]
+	if len(run.SignatureFilter) == 1 {
+		filter := run.SignatureFilter[0]
 		update.SignatureFilter = &filter
 	}
-	if storedConfig.OUIFilter != "" {
+	if run.OUIFilter != "" {
 		filterOUI := true
 		update.FilterOUI = &filterOUI
-		update.OUI = &storedConfig.OUIFilter
+		update.OUI = &run.OUIFilter
 	}
 	return update
 }

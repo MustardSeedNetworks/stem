@@ -113,31 +113,22 @@ func reflectCmd(args []string) error {
 	return runReflector(ctx, client, parsed)
 }
 
-// runReflector configures, starts and follows the daemon-owned reflector.
-// It is separate from reflectCmd so the sequence can be driven in a test
-// without flag parsing or a signal: configuring before starting is the whole
-// point, since the daemon refuses a configuration change while running and
-// --oui and --port would otherwise parse and do nothing.
+// runReflector settles the start at boot, then starts and follows the
+// daemon-owned reflector. It is separate from reflectCmd so the sequence can
+// be driven in a test without flag parsing or a signal: the daemon refuses a
+// configuration change while the reflector runs, so that comes first.
 func runReflector(ctx context.Context, client *daemonclient.Client, parsed *reflectCmdArgs) error {
 	printReflectorStartup(parsed)
 
 	port := getReflectorPort(parsed.profile, parsed.port)
-	cfg := api.ReflectorConfig{
-		Profile:    parsed.profile,
-		OUIFilter:  parsed.oui,
-		PortFilter: int(port),
-		Interface:  parsed.iface,
-		Autostart:  parsed.atBoot,
+	recorded, err := settleStartAtBoot(ctx, client, parsed, port)
+	if err != nil {
+		return reportFailure(err)
 	}
-	warning, cfgErr := client.ConfigureReflector(ctx, cfg)
-	if cfgErr != nil {
-		return reportFailure(cfgErr)
-	}
-	if warning != "" {
-		_, _ = fmt.Fprintf(os.Stderr, "Warning: %s\n", warning)
-	}
+	printStartAtBoot(recorded)
 
-	runID, startErr := client.StartReflector(ctx, parsed.iface, parsed.profile, port)
+	runID, startErr := client.StartReflector(ctx, parsed.iface, parsed.profile,
+		api.ReflectorFilters{OUIFilter: parsed.oui, PortFilter: int(port)})
 	if startErr != nil {
 		return reportFailure(startErr)
 	}
@@ -146,12 +137,49 @@ func runReflector(ctx context.Context, client *daemonclient.Client, parsed *refl
 	return watchReflector(ctx, client)
 }
 
+// settleStartAtBoot records or clears the start at boot when --at-boot says
+// so, and otherwise leaves it as it is: it may have been set on the Reflector
+// page (stem#2566). It returns the configuration that then applies.
+func settleStartAtBoot(
+	ctx context.Context, client *daemonclient.Client, parsed *reflectCmdArgs, port uint16,
+) (api.ReflectorConfig, error) {
+	if parsed.atBoot == nil {
+		return client.ReflectorConfig(ctx)
+	}
+	if !*parsed.atBoot {
+		return client.DisableReflectorAutostart(ctx)
+	}
+	cfg := api.ReflectorConfig{
+		Profile:    parsed.profile,
+		OUIFilter:  parsed.oui,
+		PortFilter: int(port),
+		Interface:  parsed.iface,
+		Autostart:  true,
+	}
+	warning, err := client.ConfigureReflector(ctx, cfg)
+	if err != nil {
+		return api.ReflectorConfig{}, err
+	}
+	if warning != "" {
+		_, _ = fmt.Fprintf(os.Stderr, "Warning: %s\n", warning)
+	}
+	return cfg, nil
+}
+
+func printStartAtBoot(recorded api.ReflectorConfig) {
+	if !recorded.Autostart {
+		_, _ = fmt.Fprintln(os.Stdout, "At boot:    off")
+		return
+	}
+	_, _ = fmt.Fprintf(os.Stdout, "At boot:    on, %s with profile %s\n", recorded.Interface, recorded.Profile)
+}
+
 type reflectCmdArgs struct {
 	iface   string
 	profile string
 	oui     string
 	port    uint16
-	atBoot  bool
+	atBoot  *bool // nil when the flag was not given
 }
 
 func parseReflectFlags(args []string) (*reflectCmdArgs, *flag.FlagSet, error) {
@@ -161,7 +189,8 @@ func parseReflectFlags(args []string) (*reflectCmdArgs, *flag.FlagSet, error) {
 	profile := fs.String("profile", DefaultProfile, "Preset profile")
 	port := fs.Uint("port", 0, "UDP port filter")
 	oui := fs.String("oui", "", "OUI filter")
-	atBoot := fs.Bool("at-boot", false, "Start this reflector again when the daemon starts")
+	atBoot := fs.Bool("at-boot", false,
+		"Start this reflector when the daemon starts; =false turns that off, no flag leaves it as it is")
 
 	if err := fs.Parse(args); err != nil {
 		return nil, fs, err
@@ -171,13 +200,18 @@ func parseReflectFlags(args []string) (*reflectCmdArgs, *flag.FlagSet, error) {
 		return nil, fs, fmt.Errorf("port %d out of valid range (0-%d)", *port, math.MaxUint16)
 	}
 
-	return &reflectCmdArgs{
+	parsed := &reflectCmdArgs{
 		iface:   *iface,
 		profile: *profile,
 		port:    uint16(*port),
 		oui:     *oui,
-		atBoot:  *atBoot,
-	}, fs, nil
+	}
+	fs.Visit(func(f *flag.Flag) {
+		if f.Name == "at-boot" {
+			parsed.atBoot = atBoot
+		}
+	})
+	return parsed, fs, nil
 }
 
 func requireReflectInterface(iface string, fs *flag.FlagSet) error {

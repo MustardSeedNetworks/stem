@@ -171,7 +171,7 @@ type Server struct {
 	bootMode          string
 	reflectorExec     *reflector.Executor // Active reflector executor (nil when not in reflector mode)
 	reflectorRelease  func()              // Releases the running reflector's run-lock hold; nil when none is held
-	reflectorProfile  string              // Profile the running reflector started with
+	reflectorRun      ReflectorConfig     // What the running reflector started with
 	licenseManager    *license.Manager
 	authManager       *auth.Manager
 	currentModule     string

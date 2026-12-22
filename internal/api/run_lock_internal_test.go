@@ -115,7 +115,7 @@ func TestFailedReflectorStartReleasesTheRunLock(t *testing.T) {
 		t.Fatalf("Acquire: %v", err)
 	}
 
-	if execErr := s.executeReflector("stem-nonexistent-if0", "", release); execErr == nil {
+	if execErr := s.executeReflector(ReflectorConfig{Interface: "stem-nonexistent-if0"}, release); execErr == nil {
 		t.Fatal("executeReflector on a missing interface succeeded")
 	}
 	waitForRunLock(t, updater)
