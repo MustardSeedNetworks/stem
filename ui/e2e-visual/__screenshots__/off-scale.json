@@ -1,7 +1,4 @@
 [
-  "auth-recoveryform--default: button[aria-label=\"Show password\"] is 16px",
-  "auth-recoveryform--default: button[aria-label=\"Show password\"] is 16px",
-  "auth-recoveryform--default: h1 \"Password Recovery\" is 24px/600",
   "components-helpdrawer--default: button is 109px",
   "components-helpdrawer--default: button is 91px",
   "components-helpdrawer--default: button is 91px",
