@@ -73,7 +73,6 @@ uint32_t y1564_get_service_id(const uint8_t *data, uint32_t len);
 /* Forward declarations from pacing.c */
 typedef struct pacing_ctx  pacing_ctx_t;
 typedef struct trial_timer trial_timer_t;
-typedef struct seq_tracker seq_tracker_t;
 
 pacing_ctx_t *pacing_create(uint64_t line_rate_bps, double frame_size, double rate_pct);
 void          pacing_set_rate(pacing_ctx_t *ctx, double rate_pct);
@@ -89,10 +88,6 @@ bool           trial_timer_expired(trial_timer_t *timer);
 bool           trial_timer_in_warmup(const trial_timer_t *timer);
 double         trial_timer_elapsed(const trial_timer_t *timer);
 void           trial_timer_destroy(trial_timer_t *timer);
-
-seq_tracker_t *rfc2544_seq_tracker_create(uint32_t capacity);
-void           rfc2544_seq_tracker_record(seq_tracker_t *tracker, uint32_t seq_num);
-void           rfc2544_seq_tracker_destroy(seq_tracker_t *tracker);
 
 /* External context access (defined in core.c) */
 extern const platform_ops_t *rfc2544_get_platform(const rfc2544_ctx_t *ctx);
@@ -318,8 +313,9 @@ static const char *y1564_delay_verdict(bool delay_measured, bool pass)
  */
 static void y1564_receive_measured(const platform_ops_t *platform, worker_ctx_t *wctx,
                                    packet_t *rx_pkts, uint32_t service_id,
-                                   uint64_t warmup_last_tx_ns, uint64_t *frames_rx,
-                                   uint64_t *bytes_rx, latency_recorder_t *latency)
+                                   uint64_t warmup_last_tx_ns, frames_seen_t *seen,
+                                   uint64_t *frames_rx, uint64_t *bytes_rx,
+                                   latency_recorder_t *latency)
 {
     int recv_count = platform->recv_batch(wctx, rx_pkts, 64);
     for (int i = 0; i < recv_count; i++) {
@@ -330,6 +326,10 @@ static void y1564_receive_measured(const platform_ops_t *platform, worker_ctx_t 
         }
         uint64_t tx_ts = y1564_get_tx_timestamp(data, len);
         if (tx_ts <= warmup_last_tx_ns) {
+            continue;
+        }
+        /* Once however often it comes back, as in core.c (stem#2534). */
+        if (!frames_seen_first(seen, y1564_get_seq_num(data, len))) {
             continue;
         }
         (*frames_rx)++;
@@ -435,7 +435,10 @@ static int y1564_run_step(rfc2544_ctx_t *ctx, const y1564_service_t *service, do
     /* One copy of a template per frame of a burst, as in run_trial_mix. */
     const uint32_t slot_size = IMIX_MAX_FRAME_SIZE - RFC2544_FCS_SIZE;
     uint8_t       *slots     = malloc((size_t)TX_BURST_MAX * slot_size);
-    if (!slots) {
+    frames_seen_t *seen      = frames_seen_create();
+    if (!slots || !seen) {
+        free(seen);
+        free(slots);
         free(latency);
         trial_timer_destroy(timer);
         pacing_destroy(pacer);
@@ -527,7 +530,7 @@ static int y1564_run_step(rfc2544_ctx_t *ctx, const y1564_service_t *service, do
                 y1564_note_poll(&last_poll_ns, &stall_max_ns);
             }
             y1564_receive_measured(platform, wctx, rx_pkts, service->service_id, warmup_last_tx_ns,
-                                   &frames_rx, &bytes_rx, latency);
+                                   seen, &frames_rx, &bytes_rx, latency);
         } while (!pacing_due(pacer) && !rfc2544_is_cancelled(ctx));
     }
 
@@ -542,7 +545,7 @@ static int y1564_run_step(rfc2544_ctx_t *ctx, const y1564_service_t *service, do
            get_timestamp_ns() < drain_until) {
         y1564_note_poll(&last_poll_ns, &stall_max_ns);
         y1564_receive_measured(platform, wctx, rx_pkts, service->service_id, warmup_last_tx_ns,
-                               &frames_rx, &bytes_rx, latency);
+                               seen, &frames_rx, &bytes_rx, latency);
     }
     /* The test master's own socket dropping frames reads as FLR (D-STEM-116). */
     uint64_t kernel_drops = platform->take_kernel_drops ? platform->take_kernel_drops(wctx) : 0;
@@ -590,6 +593,7 @@ static int y1564_run_step(rfc2544_ctx_t *ctx, const y1564_service_t *service, do
               frames_tx, frames_rx, result->flr_pct, result->fd_avg_ms, result->fdv_ms);
 
     /* Cleanup */
+    free(seen);
     free(slots);
     free(latency);
     trial_timer_destroy(timer);

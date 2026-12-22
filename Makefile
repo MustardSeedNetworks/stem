@@ -171,6 +171,7 @@ C_IMIX_SRCS := src/dataplane/common/imix.c src/dataplane/common/pacing.c
 # Sources for protocol tests (with stub dependencies)
 C_PROTO_SRCS := src/dataplane/common/pacing.c \
 	src/dataplane/common/imix.c \
+	src/dataplane/common/frames_seen.c \
 	src/dataplane/common/latency.c \
 	src/dataplane/common/y1564.c \
 	src/dataplane/common/y1731.c \

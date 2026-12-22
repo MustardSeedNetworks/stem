@@ -244,6 +244,15 @@ typedef struct {
 void     imix_schedule_init(imix_schedule_t *sched, const imix_config_t *mix);
 uint32_t imix_schedule_next(imix_schedule_t *sched);
 
+/* The frames of a run that have come back, so that each is counted once. */
+#define FRAMES_SEEN_WINDOW (1U << 20)
+typedef struct frames_seen frames_seen_t;
+
+frames_seen_t *frames_seen_create(void); /* free() releases it */
+
+/* Whether frame number `seq` has come back for the first time. */
+bool frames_seen_first(frames_seen_t *seen, uint32_t seq);
+
 /* How far out of order a frame may come back before it counts as lost. */
 #define OUTAGE_REORDER 1024U
 
@@ -266,7 +275,8 @@ typedef struct {
 } outage_t;
 
 void outage_init(outage_t *o);
-void outage_received(outage_t *o, uint32_t seq, uint64_t tx_ns);
+/* Returns false for a frame that has come back before, or too late to tell. */
+bool outage_received(outage_t *o, uint32_t seq, uint64_t tx_ns);
 void outage_finish(outage_t *o, uint64_t frames_sent);
 
 /* One unbroken stream, whose rate may change once without a pause. */
