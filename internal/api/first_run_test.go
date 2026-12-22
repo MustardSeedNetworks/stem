@@ -526,4 +526,13 @@ func TestSetupDirUnusableStillStarts(t *testing.T) {
 			t.Fatalf("%s %s = %d %s, want the 503 that names `stem setup`", req.method, req.path, w.Code, w.Body)
 		}
 	}
+
+	// Once the directory is repaired, the setup page's Retry works without a
+	// restart.
+	if err := os.Remove(filepath.Join(dataDir, "setup")); err != nil {
+		t.Fatal(err)
+	}
+	if w := serve(s, http.MethodGet, "/api/v1/setup/status", ""); w.Code != http.StatusOK {
+		t.Fatalf("setup status after the repair = %d %s, want 200", w.Code, w.Body)
+	}
 }

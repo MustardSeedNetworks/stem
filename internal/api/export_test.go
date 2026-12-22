@@ -4,6 +4,7 @@ package api
 
 import (
 	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/MustardSeedNetworks/roots/pkg/setupcode"
@@ -18,20 +19,20 @@ func InterfacesForTest(t testing.TB) ifapproval.Store {
 	return testInterfaces(t)
 }
 
-// BreakSetupCodes leaves s with a setup-code manager whose directory is gone,
-// so the next code it issues cannot be written.
+// BreakSetupCodes leaves s with a setup-code manager whose directory is a
+// file, so the next code it issues cannot be written.
 func (s *Server) BreakSetupCodes(t *testing.T) {
 	t.Helper()
 	trust, err := auth.Trust()
 	if err != nil {
 		t.Fatal(err)
 	}
-	dir := t.TempDir()
+	dir := filepath.Join(t.TempDir(), "setup")
 	codes, err := setupcode.New(dir, setupcode.DefaultTTL, setupcode.Options{Trust: trust, FileName: ""})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = os.RemoveAll(dir); err != nil {
+	if err = os.WriteFile(dir, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	s.setupCodes = codes

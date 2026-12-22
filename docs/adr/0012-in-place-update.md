@@ -244,6 +244,10 @@ Settings). While check is off nothing makes an update request.
   run blocks is kept the same way, as an install request by
   `stem (scheduled)`, so it runs when the run ends instead of at the next
   daily run. It never replaces an administrator's request.
+  Since roots v0.70.0 (F-107) that request says it is automatic. It honours a
+  rollback hold and is dropped once the mode is no longer automatic, and it is
+  kept only for a known newer release, which it names. The daemon raises a
+  waiting request again as it read it, changing only the time.
 
 ### Amendment 2026-12-20: update modes, changelog and operator rollback (FR-F4)
 
