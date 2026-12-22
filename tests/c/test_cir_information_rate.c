@@ -5,16 +5,17 @@
  * CIR, so they offered 77.8 % of it at 70 bytes and 98.7 % at 1518, and a
  * service that carries less than its CIR could pass with small frames. The rate
  * is checked against the frames that reached the platform, not the test's own
- * figure.
+ * figure. The clock is the test's, because a host busy enough falls short of any
+ * rate.
  */
 
 #include <errno.h>
 #include <math.h>
 
+#include "fake_clock.h"
 #include "fake_platform.h"
 
 #define CIR_MBPS 1.0
-#define TRIES    3 /* A busy host can fall short of the rate; the test says so */
 
 typedef struct {
     double   target, offered, received;
@@ -66,14 +67,8 @@ typedef int (*service_test_t)(uint32_t, double, outcome_t *);
 
 static int check(const char *name, service_test_t test, uint32_t size)
 {
-    outcome_t o   = {0};
-    int       ret = 0;
-    for (int i = 0; i < TRIES; i++) {
-        ret = test(size, CIR_MBPS, &o);
-        if (ret < 0 || !o.limited) {
-            break;
-        }
-    }
+    outcome_t    o          = {0};
+    const int    ret        = test(size, CIR_MBPS, &o);
     const double frame_mbps = (double)o.frames * size * 8 / 1e6; /* In a one-second trial */
     fprintf(stderr,
             "%-7s %4u bytes: %llu frames, %.4f Mb/s of frame bits; reports %.4f sent, %.4f "

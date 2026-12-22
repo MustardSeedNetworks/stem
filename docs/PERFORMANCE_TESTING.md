@@ -60,6 +60,13 @@ the result is inconclusive: neither a pass nor a fail. The figures are kept.
 To get a verdict, use larger frames, test over a slower port, or run Stem on a
 faster computer.
 
+A computer that is busy with other work holds Stem up for milliseconds at a time.
+Stem makes up to 10 ms of that good by sending at up to 1.25 times the rate until it
+has caught up, not in a burst, which a queue on the path could drop. A computer
+busy enough to hold it up for more than about a fifth of the run sends less than
+the rate, and the test is then inconclusive as above. Close other programs on it,
+or use a computer that does nothing else, and run the test again.
+
 ### Back-to-back, recovery and reset
 
 RFC 2544 sets no limit for these three tests, so none passes or fails. Each sends

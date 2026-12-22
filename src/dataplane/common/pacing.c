@@ -20,6 +20,25 @@
 #include "platform_config.h"
 #include "rfc2544.h"
 
+/*
+ * A generator the host held up owes the frames it did not send. Sent at once
+ * they are a burst the configured rate never had, and a queue on the path drops
+ * it: Stem lost 1.8 % at a queue where evenly paced frames lost none (#1683).
+ */
+
+/* Frames that fall due within this long may leave together. A slow stream then
+ * sends one at a time; a fast one still shares a transmit kick, a system call,
+ * between several. */
+#define BURST_NS 50000ULL
+
+/* A late pacer sends at this many times its rate until it has caught up. Beside
+ * an evenly paced stream, on a queue 9 % faster than the two, 1.25 lost next to
+ * nothing and 1.5 lost 0.4 %. */
+#define CATCH_UP_SPEED 1.25
+
+/* Lateness beyond this is not made up. */
+#define CATCH_UP_MAX_NS (10ULL * 1000000ULL)
+
 /* ============================================================================
  * Pacing Context
  * ============================================================================ */
@@ -34,7 +53,8 @@ struct pacing_ctx {
     uint64_t interval_ns;   /* Whole nanoseconds between packets */
     double   interval_frac; /* The rest of the interval, below 1 ns */
     double   frac_owed;     /* Fractions carried since the last whole nanosecond */
-    uint64_t next_tx_ns;    /* Next allowed TX time */
+    uint64_t next_tx_ns;    /* When the next frame is due */
+    uint64_t catch_up_ns;   /* A late pacer sends nothing before this; 0 when on time */
     uint64_t start_ns;      /* Start timestamp */
 
     /* Statistics */
@@ -167,6 +187,11 @@ void pacing_set_busy_wait(pacing_ctx_t *ctx, bool enable)
     }
 }
 
+static uint64_t next_send_ns(const pacing_ctx_t *ctx)
+{
+    return ctx->catch_up_ns > ctx->next_tx_ns ? ctx->catch_up_ns : ctx->next_tx_ns;
+}
+
 /**
  * Report whether the next send slot has come. A trial polls for replies until
  * it has, rather than sleeping in pacing_wait, so each reply is timestamped as
@@ -177,17 +202,23 @@ void pacing_set_busy_wait(pacing_ctx_t *ctx, bool enable)
  */
 bool pacing_due(const pacing_ctx_t *ctx)
 {
-    return !ctx || !ctx->enabled || get_time_ns() >= ctx->next_tx_ns;
+    return !ctx || !ctx->enabled || get_time_ns() >= next_send_ns(ctx);
+}
+
+/* Frames due at one per interval since from_ns, counting the one due then. */
+static uint32_t frames_due(uint64_t from_ns, uint64_t now, double interval_ns, uint32_t most)
+{
+    const double due = (double)(now - from_ns) / interval_ns + 1.0;
+    return due < (double)most ? (uint32_t)due : most;
 }
 
 /**
- * Wait until a send slot has come and claim every slot that has, up to max.
- * A generator that keeps up gets one slot a call, so its frames leave one per
- * interval. One that falls behind gets the slots it owes, to send in one burst
- * for one kick of the transmit ring rather than one each: a kick is a system
- * call, and a call per frame held the AF_XDP generator near 150 kpps
- * (D-STEM-114). Debt beyond max is forgiven rather than repaid in a longer
- * burst.
+ * Wait until a send slot has come and claim what may be sent now, up to max.
+ * On time, that is the frames due, which is one unless several fall due within
+ * BURST_NS. A pacer that is later than that makes the time up at CATCH_UP_SPEED
+ * times its rate, on a schedule of its own, so what it owes does not leave as a
+ * burst. The caller sends the slots claimed for one kick of the transmit ring: a
+ * kick each held the AF_XDP generator near 150 kpps (D-STEM-114).
  *
  * @param ctx Pacing context
  * @param max Most slots to claim, at least 1
@@ -201,35 +232,47 @@ uint32_t pacing_wait(pacing_ctx_t *ctx, uint32_t max, uint64_t *now_ns)
         return max;
     }
 
-    uint64_t now  = get_time_ns();
-    uint32_t owed = 1;
-
-    if (now < ctx->next_tx_ns) {
+    uint64_t       now  = get_time_ns();
+    const uint64_t send = next_send_ns(ctx);
+    if (now < send) {
         ctx->pacing_delays++;
         if (ctx->use_busy_wait) {
-            busy_wait_until(ctx->next_tx_ns);
+            busy_wait_until(send);
         } else {
-            sleep_wait_until(ctx->next_tx_ns);
+            sleep_wait_until(send);
         }
-    } else {
-        uint64_t due = (uint64_t)((double)(now - ctx->next_tx_ns) /
-                                  ((double)ctx->interval_ns + ctx->interval_frac)) +
-                       1;
-        if (due > max) {
-            ctx->overruns++;
-            ctx->next_tx_ns = now;
-            due             = max;
-        }
-        owed = (uint32_t)due;
+        now = get_time_ns();
     }
 
-    ctx->frac_owed += ctx->interval_frac * owed;
+    const double   interval_ns = (double)ctx->interval_ns + ctx->interval_frac;
+    const uint32_t burst       = frames_due(0, BURST_NS, interval_ns, max);
+    uint32_t       claimed;
+    if (now - ctx->next_tx_ns <= BURST_NS) {
+        claimed          = frames_due(ctx->next_tx_ns, now, interval_ns, burst);
+        ctx->catch_up_ns = 0;
+    } else {
+        if (now - ctx->next_tx_ns > CATCH_UP_MAX_NS) {
+            ctx->overruns++;
+            ctx->next_tx_ns = now - CATCH_UP_MAX_NS;
+        }
+        const double catch_up_interval_ns = interval_ns / CATCH_UP_SPEED;
+        if (now - ctx->catch_up_ns > BURST_NS) {
+            /* Newly late, or held up again while catching up. */
+            claimed          = burst;
+            ctx->catch_up_ns = now;
+        } else {
+            claimed = frames_due(ctx->catch_up_ns, now, catch_up_interval_ns, burst);
+        }
+        ctx->catch_up_ns += (uint64_t)(catch_up_interval_ns * claimed);
+    }
+
+    ctx->frac_owed += ctx->interval_frac * claimed;
     const uint64_t whole_ns = (uint64_t)ctx->frac_owed;
     ctx->frac_owed -= (double)whole_ns;
-    ctx->next_tx_ns += ctx->interval_ns * owed + whole_ns;
+    ctx->next_tx_ns += ctx->interval_ns * claimed + whole_ns;
 
-    *now_ns = get_time_ns();
-    return owed;
+    *now_ns = now;
+    return claimed;
 }
 
 /**
@@ -315,6 +358,7 @@ void pacing_reset(pacing_ctx_t *ctx)
 
     ctx->start_ns      = get_time_ns();
     ctx->next_tx_ns    = ctx->start_ns;
+    ctx->catch_up_ns   = 0;
     ctx->frac_owed     = 0;
     ctx->packets_sent  = 0;
     ctx->bytes_sent    = 0;

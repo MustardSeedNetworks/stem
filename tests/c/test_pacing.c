@@ -20,9 +20,7 @@ double calc_utilization(uint64_t achieved_pps, uint32_t frame_size, uint64_t lin
 typedef struct pacing_ctx pacing_ctx_t;
 pacing_ctx_t             *pacing_create(uint64_t line_rate_bps, double frame_size, double rate_pct);
 uint32_t                  pacing_wait(pacing_ctx_t *ctx, uint32_t max, uint64_t *now_ns);
-bool                      pacing_due(const pacing_ctx_t *ctx);
-void pacing_get_stats(const pacing_ctx_t *ctx, uint64_t *delays, uint64_t *overruns);
-void pacing_destroy(pacing_ctx_t *ctx);
+void                      pacing_destroy(pacing_ctx_t *ctx);
 
 /* ============================================================================
  * calc_max_pps Tests
@@ -246,20 +244,6 @@ TEST(frame_size_minimum)
 #define SLOT_LINE_RATE 672000ULL
 #define SLOT_NS        1000000ULL
 
-static void sleep_ns(uint64_t ns)
-{
-    struct timespec ts = {.tv_sec  = (time_t)(ns / 1000000000ULL),
-                          .tv_nsec = (long)(ns % 1000000000ULL)};
-    nanosleep(&ts, NULL);
-}
-
-static uint64_t mono_ns(void)
-{
-    struct timespec ts;
-    clock_gettime(CLOCK_MONOTONIC, &ts);
-    return (uint64_t)ts.tv_sec * 1000000000ULL + (uint64_t)ts.tv_nsec;
-}
-
 TEST(pacing_wait_on_schedule_sends_one_frame_a_slot)
 {
     pacing_ctx_t *pacer = pacing_create(SLOT_LINE_RATE, 64, 100.0);
@@ -269,25 +253,6 @@ TEST(pacing_wait_on_schedule_sends_one_frame_a_slot)
     uint64_t first = ts;
     ASSERT_EQ(1, pacing_wait(pacer, 32, &ts));
     ASSERT_GE(ts - first, SLOT_NS / 2);
-    pacing_destroy(pacer);
-}
-
-TEST(pacing_wait_claims_the_slots_a_late_generator_owes)
-{
-    pacing_ctx_t *pacer = pacing_create(SLOT_LINE_RATE, 64, 100.0);
-    ASSERT_NOT_NULL(pacer);
-    uint64_t start = mono_ns();
-    sleep_ns(5 * SLOT_NS + SLOT_NS / 2);
-    uint64_t ts;
-    uint32_t owed    = pacing_wait(pacer, 32, &ts);
-    uint64_t elapsed = ts - start;
-    /* Every slot from creation to now, and no more: the next one is ahead. */
-    ASSERT_GE(owed, 6);
-    ASSERT_LE(owed, elapsed / SLOT_NS + 2);
-    ASSERT_FALSE(pacing_due(pacer));
-    uint64_t overruns = 1;
-    pacing_get_stats(pacer, NULL, &overruns);
-    ASSERT_EQ(0, overruns);
     pacing_destroy(pacer);
 }
 
@@ -308,21 +273,6 @@ TEST(pacing_rate_is_not_rounded)
     /* Three intervals of 133.33 ms; at 7 a second they take 428.6 ms. */
     ASSERT_GE(last - first, 395000000ULL);
     ASSERT_LE(last - first, 420000000ULL);
-    pacing_destroy(pacer);
-}
-
-TEST(pacing_wait_forgives_debt_beyond_the_burst)
-{
-    pacing_ctx_t *pacer = pacing_create(SLOT_LINE_RATE, 64, 100.0);
-    ASSERT_NOT_NULL(pacer);
-    sleep_ns(50 * SLOT_NS);
-    uint64_t ts;
-    ASSERT_EQ(8, pacing_wait(pacer, 8, &ts));
-    uint64_t overruns = 0;
-    pacing_get_stats(pacer, NULL, &overruns);
-    ASSERT_EQ(1, overruns);
-    /* The 42 slots past the burst are dropped, not owed. */
-    ASSERT_FALSE(pacing_due(pacer));
     pacing_destroy(pacer);
 }
 
@@ -363,8 +313,6 @@ int main(void)
 
     TEST_SUITE("pacing_wait");
     RUN_TEST(pacing_wait_on_schedule_sends_one_frame_a_slot);
-    RUN_TEST(pacing_wait_claims_the_slots_a_late_generator_owes);
-    RUN_TEST(pacing_wait_forgives_debt_beyond_the_burst);
     RUN_TEST(pacing_rate_is_not_rounded);
 
     TEST_SUMMARY();

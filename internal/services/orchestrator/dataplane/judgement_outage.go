@@ -21,7 +21,7 @@ func (r *BackToBackResultCLI) Judge() modtypes.Judgement {
 	case r.GeneratorLimited:
 		return modtypes.Inconclusive(fmt.Sprintf(
 			"this computer sent the burst at %.1f%% of line rate, so it was not back to back and the device's "+
-				"longest burst was not found", r.LineSharePct))
+				"longest burst was not found"+adviceBusy, r.LineSharePct))
 	case r.HostDrops > 0:
 		return hostDropped(r.HostDrops)
 	case r.BurstsResent > 0:
@@ -76,7 +76,7 @@ func unmeasuredStream(
 	switch {
 	case generatorLimited:
 		return modtypes.Inconclusive(
-			"this computer could not send fast enough to find or exceed the device's throughput",
+			"this computer could not send fast enough to find or exceed the device's throughput" + adviceBusy,
 		), true
 	case throughputPct <= 0:
 		return modtypes.NotMeasured(ErrThroughputNoPassingRate.Error()), true

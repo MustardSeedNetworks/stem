@@ -31,7 +31,9 @@ const (
 	reasonNoCriteria     = "measured, with no acceptance criteria to judge it against"
 	reasonLossTooHigh    = "no trial met the acceptable loss"
 	reasonOneAddress     = "every frame carried the same MAC addresses, so the address table was not exercised"
-	reasonUnicast        = "the frames were sent to a unicast address, so broadcast forwarding was not exercised"
+	// adviceBusy ends the reason of every run this computer could not drive.
+	adviceBusy    = ". It may be too busy: close other programs or use a faster computer, then run the test again"
+	reasonUnicast = "the frames were sent to a unicast address, so broadcast forwarding was not exercised"
 )
 
 func judgeCriteria(met bool) modtypes.Judgement {
@@ -334,7 +336,7 @@ func (r *TrafficGenResult) Judge() modtypes.Judgement {
 func belowTarget(offeredMbps, targetMbps float64) modtypes.Judgement {
 	return modtypes.Inconclusive(fmt.Sprintf(
 		"this computer sent %.2f Mbps of the %.2f Mbps target; the service met its limits at that rate, "+
-			"but was not tested at its target", offeredMbps, targetMbps))
+			"but was not tested at its target"+adviceBusy, offeredMbps, targetMbps))
 }
 
 // masterLimited is a search that ended because the test master could send no
@@ -342,5 +344,5 @@ func belowTarget(offeredMbps, targetMbps float64) modtypes.Judgement {
 func masterLimited(framesPerSecond float64) modtypes.Judgement {
 	return modtypes.Inconclusive(fmt.Sprintf(
 		"this computer sent at most %.0f frames a second; the device returned all of them, "+
-			"so its own limit is at least that and was not found", framesPerSecond))
+			"so its own limit is at least that and was not found"+adviceBusy, framesPerSecond))
 }
