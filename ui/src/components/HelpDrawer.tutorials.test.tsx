@@ -42,9 +42,8 @@ describe('HelpDrawer tutorials', () => {
   it('lists every tutorial with its duration and level', () => {
     openTutorials();
     for (const tutorial of tutorialList) {
-      const card = screen.getByRole('button', {
-        name: new RegExp(tutorial.title),
-      });
+      const heading = screen.getByRole('heading', { name: tutorial.title });
+      const card = heading.closest('.panel');
       expect(card).toHaveTextContent(tutorial.duration);
       expect(card).toHaveTextContent(tutorial.level);
     }
@@ -83,7 +82,8 @@ describe('HelpDrawer tutorials', () => {
     });
 
     fireEvent.click(screen.getByRole('button', { name: 'Back to Tutorials' }));
-    expect(screen.queryByRole('heading', { name: quickstart.title, level: 3 })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Back to Tutorials' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: quickstart.steps[0].title })).toBeNull();
     expect(screen.getByRole('button', { name: new RegExp(quickstart.title) })).toBeVisible();
   });
 

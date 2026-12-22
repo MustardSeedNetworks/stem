@@ -15,7 +15,6 @@ import { twMerge } from 'tailwind-merge';
  *
  * Token modules:
  *  - themeSpacing.ts    — margin / padding / gap / stack tokens
- *  - themeTypography.ts — heading / body / size / weight / family / leading
  *  - themeComponents.ts — button, input, card, badge, alert, modal variants
  *  - themeLayout.ts     — icon, radius, border, layout patterns
  *
@@ -39,10 +38,9 @@ import { twMerge } from 'tailwind-merge';
 
 // biome-ignore lint/performance/noBarrelFile: Design system barrel is intentional for API stability across ~100+ component import sites
 export { status } from './themeColors';
-export { alert, badge, button, card, input, modal } from './themeComponents';
-export { border, icon, layout, radius } from './themeLayout';
+export { alert, button } from './themeComponents';
+export { icon, layout, radius } from './themeLayout';
 export { spacing } from './themeSpacing';
-export { typography } from './themeTypography';
 
 /**
  * Combine class names with Tailwind class conflict resolution.

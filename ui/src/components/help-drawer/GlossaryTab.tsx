@@ -11,7 +11,6 @@ import { CollapsibleSection } from '@mustardseednetworks/ui-shared/CollapsibleSe
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { GlossaryEntry } from '../../data/help/types';
-import { cn, layout, radius, spacing } from '../../styles/theme';
 
 interface GlossaryTabProps {
   searchQuery: string;
@@ -58,8 +57,8 @@ export function GlossaryTab({
         >
           <div className="stack-sm">
             {(byCategory[category] ?? []).map((entry: GlossaryEntry) => (
-              <div key={entry.term} className={cn('bg-surface-base', radius.lg, spacing.pad.sm)}>
-                <div className={layout.inline.default}>
+              <div key={entry.term} className="bg-surface-base rounded-lg pad-sm">
+                <div className="flex items-center gap-2">
                   <span className="font-medium body-small text-text-primary">{entry.term}</span>
                   <span className="caption">{entry.fullName}</span>
                 </div>
@@ -67,7 +66,7 @@ export function GlossaryTab({
                   {simpleMode ? entry.laymanDef : entry.techDef}
                 </p>
                 {entry.related.length > 0 && (
-                  <div className={cn(layout.inline.tight, 'mt-inline')}>
+                  <div className="flex items-center gap-1 mt-inline">
                     <span className="caption">{t('glossary.related')}</span>
                     {entry.related.map((r: string) => (
                       <span key={r} className="caption text-brand-primary">

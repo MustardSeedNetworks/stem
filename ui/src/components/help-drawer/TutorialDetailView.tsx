@@ -6,11 +6,11 @@
  * localized; tutorial step content remains data-driven.
  */
 
+import { Button } from '@mustardseednetworks/ui-shared/Button';
 import { ChevronRight } from 'lucide-react';
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Tutorial, TutorialStep } from '../../data/help/types';
-import { cn, icon as iconTokens, layout, radius, spacing, status } from '../../styles/theme';
 import { CopyCommandButton } from './CopyCommandButton';
 
 interface TutorialDetailViewProps {
@@ -30,23 +30,21 @@ export function TutorialDetailView({
   return (
     <div className="section-gap">
       {/* Back Button */}
-      <button
-        type="button"
+      <Button
+        variant="link"
+        size="sm"
         onClick={onBack}
-        className={cn(layout.inline.tight, 'body-small text-text-muted hover:text-text-primary')}
+        icon={<ChevronRight className="w-4 h-4 rotate-180" />}
       >
-        <ChevronRight className={cn(iconTokens.size.sm, 'rotate-180')} />
         {t('tutorials.backToTutorials')}
-      </button>
+      </Button>
 
       {/* Header */}
       <div>
         <h3 className="heading-3">{tutorial.title}</h3>
-        <div className={cn(layout.inline.default, 'mt-tight')}>
+        <div className="flex items-center gap-2 mt-tight">
           <span className="caption">{tutorial.duration}</span>
-          <span className={cn('caption px-1.5 py-0.5 bg-surface-base', radius.default)}>
-            {tutorial.level}
-          </span>
+          <span className="caption px-1.5 py-0.5 bg-surface-base rounded">{tutorial.level}</span>
         </div>
         <p className="body-small text-text-secondary mt-inline">{tutorial.description}</p>
       </div>
@@ -54,32 +52,18 @@ export function TutorialDetailView({
       {/* Steps */}
       <div className="stack-lg">
         {tutorial.steps.map((step: TutorialStep, stepIndex: number) => (
-          <div key={step.title} className={cn('bg-surface-base', radius.lg, spacing.pad.default)}>
-            <div className={cn(layout.inline.default, spacing.margin.bottom.inline)}>
-              <span
-                className={cn(
-                  'w-6 h-6 text-xs font-medium',
-                  radius.full,
-                  'bg-brand-primary text-on-brand',
-                  layout.flex.center,
-                )}
-              >
+          <div key={step.title} className="bg-surface-base rounded-lg pad">
+            <div className="flex items-center gap-2 mb-2">
+              <span className="w-6 h-6 text-xs font-medium rounded-full bg-brand-primary text-on-brand flex items-center justify-center">
                 {stepIndex + 1}
               </span>
               <h4 className="font-medium body-small text-text-primary">{step.title}</h4>
             </div>
-            <p
-              className={cn(
-                'body-small text-text-secondary whitespace-pre-line',
-                spacing.margin.bottom.heading,
-              )}
-            >
+            <p className="body-small text-text-secondary whitespace-pre-line mb-heading">
               {step.content}
             </p>
             {step.command ? (
-              <div
-                className={cn(layout.flex.between, 'bg-surface-raised pad-xs mb-2', radius.default)}
-              >
+              <div className="flex items-center justify-between bg-surface-raised pad-xs mb-2 rounded">
                 <code className="caption font-mono text-brand-primary">$ {step.command}</code>
                 <CopyCommandButton
                   command={step.command}
@@ -89,14 +73,12 @@ export function TutorialDetailView({
               </div>
             ) : null}
             {step.expected ? (
-              <div className={cn('caption bg-surface-raised pad-xs', radius.default)}>
+              <div className="caption bg-surface-raised pad-xs rounded">
                 {t('tutorials.expected', { value: step.expected })}
               </div>
             ) : null}
             {step.tip ? (
-              <div
-                className={cn(cn('mt-inline caption pad-xs', status.badge.info), radius.default)}
-              >
+              <div className="mt-inline caption pad-xs bg-status-info/10 text-status-info-strong rounded">
                 {t('tutorials.tip', { value: step.tip })}
               </div>
             ) : null}

@@ -8,8 +8,9 @@
  * ConfirmDialog used by the header RoleChip.
  */
 
+import { Alert } from '@mustardseednetworks/ui-shared/Alert';
+import { Button } from '@mustardseednetworks/ui-shared/Button';
 import { ConfirmDialog } from '@mustardseednetworks/ui-shared/ConfirmDialog';
-import { AlertTriangle } from 'lucide-react';
 import { type ReactNode, useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type StemRole, useRole } from '../contexts/RoleContext';
@@ -68,21 +69,18 @@ export function RoleGuard({ requires, moduleName, superseded, children }: RoleGu
 
   return (
     <>
-      <div
-        role="status"
+      <Alert
+        tone="warning"
+        live="polite"
         data-testid="role-guard-banner"
-        className="flex flex-wrap items-center gap-default rounded-lg border border-status-warning/30 bg-status-warning/10 px-3 py-row text-sm text-status-warning-strong"
+        action={
+          <Button variant="secondary" size="xs" onClick={handleSwitchClick}>
+            {t('role.guard.switchAction')}
+          </Button>
+        }
       >
-        <AlertTriangle className="h-4 w-4 flex-shrink-0" aria-hidden="true" />
-        <span className="flex-1 text-text-primary">{bannerMessage}</span>
-        <button
-          type="button"
-          onClick={handleSwitchClick}
-          className="inline-flex items-center gap-tight rounded-md border border-status-warning/40 bg-surface-raised px-2.5 py-compact text-xs font-medium text-text-primary hover:bg-surface-hover transition-colors"
-        >
-          {t('role.guard.switchAction')}
-        </button>
-      </div>
+        {bannerMessage}
+      </Alert>
 
       <ConfirmDialog
         open={confirmOpen}

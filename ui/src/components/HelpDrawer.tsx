@@ -12,6 +12,7 @@
  *              tutorials remain English.
  */
 
+import { Button } from '@mustardseednetworks/ui-shared/Button';
 import { RightDrawer } from '@mustardseednetworks/ui-shared/RightDrawer';
 import { SearchInput } from '@mustardseednetworks/ui-shared/SearchInput';
 import { SegmentedControl } from '@mustardseednetworks/ui-shared/SegmentedControl';
@@ -114,13 +115,9 @@ export function HelpDrawer({
             time: buildVersion.buildTime,
           })}
         >
-          <button
-            type="button"
-            className="text-xs text-text-muted"
-            data-testid="help-drawer-version"
-          >
+          <Button variant="ghost" size="xs" data-testid="help-drawer-version">
             {t('drawer.version', { version: buildVersion.version.replace(/^v/, '') })}
-          </button>
+          </Button>
         </Tooltip>
       }
     >
