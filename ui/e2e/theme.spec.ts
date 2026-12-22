@@ -1,35 +1,15 @@
 import { skipSetupWizard } from '@mustardseednetworks/ui-shared/e2e/auth';
 import { expect } from '@playwright/test';
 import { test } from './fixtures';
-import { rail } from './helpers/rail';
 
 /**
- * Theme Tests
- *
- * Tests for dark/light mode functionality.
- *
- * Uses skipSetupWizard() to skip the login modal — the theme toggle
- * lives in the authenticated app shell, not on the login page (see
- * helpers/auth.ts).
+ * What a theme looks like once the built stylesheet applies it. Toggling it
+ * from the rail is src/App.test.tsx.
  */
-
 test.describe('Theme', () => {
   test.beforeEach(async ({ page }) => {
     await skipSetupWizard(page);
     await page.goto('/');
-  });
-
-  test('should toggle between dark and light mode', async ({ page }) => {
-    const html = page.locator('html');
-    const initialDark = await html.evaluate((el) => el.classList.contains('dark'));
-
-    await rail(page, 'rail-theme').click();
-
-    await expect
-      .poll(async () => await html.evaluate((el) => el.classList.contains('dark')), {
-        timeout: 5000,
-      })
-      .not.toBe(initialDark);
   });
 
   test('applies a different background color in dark mode than in light mode', async ({ page }) => {
