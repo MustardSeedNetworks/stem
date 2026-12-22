@@ -102,12 +102,69 @@ void rfc2544_get_ports(const rfc2544_ctx_t *ctx, uint16_t *source_port, uint16_t
 /* Logging function (implemented in core.c) */
 void rfc2544_log(log_level_t level, const char *fmt, ...);
 
-/* Latency statistics (implemented in latency.c). Percentiles are nearest
- * rank: the smallest sample with at least that share of samples at or below
- * it, so every reported value is a delay some frame actually saw. */
-int      rfc2544_compare_u64(const void *a, const void *b);
-uint64_t rfc2544_nearest_rank(const uint64_t *sorted, uint32_t count, uint32_t permille);
-void     rfc2544_calc_latency_stats(uint64_t *samples, uint32_t count, latency_stats_t *stats);
+/* ============================================================================
+ * Latency recording (implemented in latency.c)
+ *
+ * Every frame of a trial is recorded in constant time and constant memory, so
+ * a trial of any length is judged on all of its frames (D-STEM-138). Minimum,
+ * maximum and mean are exact. Percentiles and jitter come from a log-linear
+ * histogram whose buckets are at most 1/LATENCY_SUB_BUCKETS of the latencies
+ * they hold. Both round up, never down.
+ * ============================================================================ */
+
+#define LATENCY_SUB_BUCKET_BITS      7
+#define LATENCY_SUB_BUCKETS          (1U << LATENCY_SUB_BUCKET_BITS)
+#define LATENCY_BUCKETS              ((64 - LATENCY_SUB_BUCKET_BITS + 1) * LATENCY_SUB_BUCKETS)
+#define LATENCY_PERCENTILE_ERROR_PCT (100.0 / LATENCY_SUB_BUCKETS)
+
+typedef struct {
+    uint64_t count;
+    uint64_t sum_ns; /* Overflows at 2^64 ns: 18 billion frames of a second each */
+} latency_bucket_t;
+
+typedef struct {
+    uint64_t         count;
+    uint64_t         untimed;
+    uint64_t         min_ns;
+    uint64_t         max_ns;
+    latency_bucket_t buckets[LATENCY_BUCKETS];
+} latency_recorder_t;
+
+/* NULL when out of memory; release with free(). */
+latency_recorder_t *latency_recorder_create(void);
+void                latency_recorder_reset(latency_recorder_t *rec);
+void                latency_recorder_stats(const latency_recorder_t *rec, latency_stats_t *stats);
+
+static inline uint32_t latency_bucket(uint64_t latency_ns)
+{
+    if (latency_ns < LATENCY_SUB_BUCKETS) {
+        return (uint32_t)latency_ns;
+    }
+    /* The latency's top LATENCY_SUB_BUCKET_BITS + 1 bits pick the bucket. */
+    const uint32_t shift = 63U - (uint32_t)__builtin_clzll(latency_ns) - LATENCY_SUB_BUCKET_BITS;
+    return shift * LATENCY_SUB_BUCKETS + (uint32_t)(latency_ns >> shift);
+}
+
+/* Record one frame that came back. Runs for every frame of a trial at line
+ * rate, so it allocates nothing and takes no lock. */
+static inline void latency_record(latency_recorder_t *rec, uint64_t tx_ns, uint64_t rx_ns)
+{
+    if (rx_ns < tx_ns) {
+        rec->untimed++;
+        return;
+    }
+    const uint64_t latency_ns = rx_ns - tx_ns;
+    rec->count++;
+    if (latency_ns < rec->min_ns) {
+        rec->min_ns = latency_ns;
+    }
+    if (latency_ns > rec->max_ns) {
+        rec->max_ns = latency_ns;
+    }
+    latency_bucket_t *bucket = &rec->buckets[latency_bucket(latency_ns)];
+    bucket->count++;
+    bucket->sum_ns += latency_ns;
+}
 
 /* ============================================================================
  * Trial Execution (shared by all test implementations)

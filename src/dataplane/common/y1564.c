@@ -188,55 +188,6 @@ static int build_y1564_templates(const rfc2544_ctx_t *ctx, const y1564_service_t
     return 0;
 }
 
-/* FDV quantile, in thousandths: the 99.9th percentile. */
-#define FDV_QUANTILE_PERMILLE 999
-
-/**
- * Calculate latency statistics from samples
- */
-static void calc_latency_stats(const uint64_t *samples, uint32_t count, double *avg_ms,
-                               double *min_ms, double *max_ms, double *fdv_ms)
-{
-    /* Sanity check: limit to 10M samples (80MB allocation) */
-    if (count == 0 || count > 10000000) {
-        *avg_ms = 0.0;
-        *min_ms = 0.0;
-        *max_ms = 0.0;
-        *fdv_ms = 0.0;
-        return;
-    }
-
-    /* Make a copy for sorting */
-    uint64_t *sorted = malloc(count * sizeof(uint64_t));
-    if (!sorted) {
-        *avg_ms = 0.0;
-        *min_ms = 0.0;
-        *max_ms = 0.0;
-        *fdv_ms = 0.0;
-        return;
-    }
-    memcpy(sorted, samples, count * sizeof(uint64_t));
-    qsort(sorted, count, sizeof(uint64_t), rfc2544_compare_u64);
-
-    /* Calculate stats */
-    uint64_t sum = 0;
-    for (uint32_t i = 0; i < count; i++) {
-        sum += sorted[i];
-    }
-
-    *avg_ms = (sum / (double)count) / 1e6;
-    *min_ms = sorted[0] / 1e6;
-    *max_ms = sorted[count - 1] / 1e6;
-
-    /* FDV is an upper quantile of delay minus the minimum (Y.1541 / Y.1563
-     * 2-point FDV, MEF 10.3 Frame Delay Range), not max - min: one late frame
-     * must not set a service's verdict (#1681). Nearest-rank 99.9th
-     * percentile; below 1000 samples that is the maximum. */
-    *fdv_ms = (rfc2544_nearest_rank(sorted, count, FDV_QUANTILE_PERMILLE) - sorted[0]) / 1e6;
-
-    free(sorted);
-}
-
 /* ============================================================================
  * Default Configuration
  * ============================================================================ */
@@ -311,6 +262,9 @@ typedef struct {
     double   fd_min_ms;
     double   fd_max_ms;
     double   fdv_ms;
+    uint64_t frames_timed;
+    uint64_t frames_untimed;
+    double   percentile_error_pct;
     double   host_stall_max_ms;
 } y1564_trial_t;
 
@@ -362,8 +316,7 @@ static const char *y1564_delay_verdict(bool delay_measured, bool pass)
 static void y1564_receive_measured(const platform_ops_t *platform, worker_ctx_t *wctx,
                                    packet_t *rx_pkts, uint32_t service_id,
                                    uint64_t warmup_last_tx_ns, uint64_t *frames_rx,
-                                   uint64_t *latency_samples, uint32_t *latency_count,
-                                   uint32_t latency_capacity)
+                                   latency_recorder_t *latency)
 {
     int recv_count = platform->recv_batch(wctx, rx_pkts, 64);
     for (int i = 0; i < recv_count; i++) {
@@ -377,9 +330,7 @@ static void y1564_receive_measured(const platform_ops_t *platform, worker_ctx_t 
             continue;
         }
         (*frames_rx)++;
-        if (*latency_count < latency_capacity) {
-            latency_samples[(*latency_count)++] = rx_pkts[i].timestamp - tx_ts;
-        }
+        latency_record(latency, tx_ts, rx_pkts[i].timestamp);
     }
     if (recv_count > 0) {
         platform->release_batch(wctx, rx_pkts, recv_count);
@@ -465,22 +416,19 @@ static int y1564_run_step(rfc2544_ctx_t *ctx, const y1564_service_t *service, do
         return -ENOMEM;
     }
 
-    /* Allocate latency sample buffer */
-    uint32_t  latency_capacity = 100000;
-    uint64_t *latency_samples  = malloc(latency_capacity * sizeof(uint64_t));
-    if (!latency_samples) {
+    latency_recorder_t *latency = latency_recorder_create();
+    if (!latency) {
         trial_timer_destroy(timer);
         pacing_destroy(pacer);
         free_y1564_templates(&templates);
         return -ENOMEM;
     }
-    uint32_t latency_count = 0;
 
     /* One copy of a template per frame of a burst, as in run_trial_mix. */
     const uint32_t slot_size = IMIX_MAX_FRAME_SIZE - RFC2544_FCS_SIZE;
     uint8_t       *slots     = malloc((size_t)TX_BURST_MAX * slot_size);
     if (!slots) {
-        free(latency_samples);
+        free(latency);
         trial_timer_destroy(timer);
         pacing_destroy(pacer);
         free_y1564_templates(&templates);
@@ -520,8 +468,8 @@ static int y1564_run_step(rfc2544_ctx_t *ctx, const y1564_service_t *service, do
             frames_tx      = 0;
             bytes_tx       = 0;
             frames_rx      = 0;
-            latency_count  = 0;
-            last_poll_ns   = 0;
+            latency_recorder_reset(latency);
+            last_poll_ns = 0;
             imix_schedule_init(&schedule, mix);
             pacing_reset(pacer);
             if (platform->take_kernel_drops) {
@@ -569,7 +517,7 @@ static int y1564_run_step(rfc2544_ctx_t *ctx, const y1564_service_t *service, do
                 y1564_note_poll(&last_poll_ns, &stall_max_ns);
             }
             y1564_receive_measured(platform, wctx, rx_pkts, service->service_id, warmup_last_tx_ns,
-                                   &frames_rx, latency_samples, &latency_count, latency_capacity);
+                                   &frames_rx, latency);
         } while (!pacing_due(pacer) && !rfc2544_is_cancelled(ctx));
     }
 
@@ -580,7 +528,7 @@ static int y1564_run_step(rfc2544_ctx_t *ctx, const y1564_service_t *service, do
            get_timestamp_ns() < drain_until) {
         y1564_note_poll(&last_poll_ns, &stall_max_ns);
         y1564_receive_measured(platform, wctx, rx_pkts, service->service_id, warmup_last_tx_ns,
-                               &frames_rx, latency_samples, &latency_count, latency_capacity);
+                               &frames_rx, latency);
     }
     /* The test master's own socket dropping frames reads as FLR (D-STEM-116). */
     uint64_t kernel_drops = platform->take_kernel_drops ? platform->take_kernel_drops(wctx) : 0;
@@ -608,16 +556,26 @@ static int y1564_run_step(rfc2544_ctx_t *ctx, const y1564_service_t *service, do
         }
     }
 
-    /* Calculate latency stats */
-    calc_latency_stats(latency_samples, latency_count, &result->fd_avg_ms, &result->fd_min_ms,
-                       &result->fd_max_ms, &result->fdv_ms);
+    latency_stats_t delay;
+    latency_recorder_stats(latency, &delay);
+    result->fd_avg_ms            = delay.avg_ns / 1e6;
+    result->fd_min_ms            = delay.min_ns / 1e6;
+    result->fd_max_ms            = delay.max_ns / 1e6;
+    result->frames_timed         = delay.count;
+    result->frames_untimed       = delay.untimed;
+    result->percentile_error_pct = delay.percentile_error_pct;
+    /* FDV is an upper quantile of delay minus the minimum (Y.1541 / Y.1563
+     * 2-point FDV, MEF 10.3 Frame Delay Range), not max - min: one late frame
+     * must not set a service's verdict (#1681). Nearest-rank 99.9th
+     * percentile; below 1000 frames that is the maximum. */
+    result->fdv_ms = (delay.p999_ns - delay.min_ns) / 1e6;
 
     y1564_log(LOG_DEBUG, "Step complete: tx=%lu, rx=%lu, FLR=%.4f%%, FD=%.2fms, FDV=%.2fms",
               frames_tx, frames_rx, result->flr_pct, result->fd_avg_ms, result->fdv_ms);
 
     /* Cleanup */
     free(slots);
-    free(latency_samples);
+    free(latency);
     trial_timer_destroy(timer);
     pacing_destroy(pacer);
     free_y1564_templates(&templates);
@@ -691,9 +649,13 @@ int y1564_config_test(rfc2544_ctx_t *ctx, const y1564_service_t *service,
             y1564_log(LOG_ERROR, "Step %d transmitted no frames (frame size %u)", step + 1,
                       service->frame_size);
         }
-        /* With no frame back, FD and FDV are zero for want of a sample (#1732). */
-        sr->delay_measured = trial.frames_rx > 0;
-        sr->flr_pass       = measured && (trial.flr_pct <= service->sla.flr_threshold_pct);
+        /* With no frame back, FD and FDV are zero for want of a sample (#1732).
+         * With a frame back that could not be timed, they do not cover the step. */
+        sr->frames_timed         = trial.frames_timed;
+        sr->frames_untimed       = trial.frames_untimed;
+        sr->percentile_error_pct = trial.percentile_error_pct;
+        sr->delay_measured       = trial.frames_timed > 0 && trial.frames_untimed == 0;
+        sr->flr_pass             = measured && (trial.flr_pct <= service->sla.flr_threshold_pct);
         sr->fd_pass      = sr->delay_measured && (trial.fd_avg_ms <= service->sla.fd_threshold_ms);
         sr->fdv_pass     = sr->delay_measured && (trial.fdv_ms <= service->sla.fdv_threshold_ms);
         sr->step_pass    = sr->flr_pass && sr->fd_pass && sr->fdv_pass;
@@ -768,8 +730,11 @@ int y1564_perf_test(rfc2544_ctx_t *ctx, const y1564_service_t *service, uint32_t
         y1564_log(LOG_ERROR, "Performance test transmitted no frames (frame size %u)",
                   service->frame_size);
     }
-    result->delay_measured = trial.frames_rx > 0;
-    result->flr_pass       = measured && (trial.flr_pct <= service->sla.flr_threshold_pct);
+    result->frames_timed         = trial.frames_timed;
+    result->frames_untimed       = trial.frames_untimed;
+    result->percentile_error_pct = trial.percentile_error_pct;
+    result->delay_measured       = trial.frames_timed > 0 && trial.frames_untimed == 0;
+    result->flr_pass             = measured && (trial.flr_pct <= service->sla.flr_threshold_pct);
     result->fd_pass  = result->delay_measured && (trial.fd_avg_ms <= service->sla.fd_threshold_ms);
     result->fdv_pass = result->delay_measured && (trial.fdv_ms <= service->sla.fdv_threshold_ms);
     result->service_pass = result->flr_pass && result->fd_pass && result->fdv_pass;

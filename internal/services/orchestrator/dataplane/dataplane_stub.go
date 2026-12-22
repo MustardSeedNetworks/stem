@@ -45,15 +45,19 @@ const (
 
 // LatencyStats holds latency measurement statistics in nanoseconds.
 type LatencyStats struct {
-	Count    uint64
+	Count    uint64 // frames timed: every frame that came back, less Untimed
+	Untimed  uint64 // frames that came back stamped before they were sent
 	MinNs    float64
 	MaxNs    float64
 	AvgNs    float64
-	JitterNs float64
+	JitterNs float64 // mean deviation from AvgNs, high by at most 0.4 % of it
 	P50Ns    float64
 	P95Ns    float64
 	P99Ns    float64
 	P999Ns   float64
+	// PercentileErrorPct is how far above the true percentile the P fields can
+	// be. They are never below it.
+	PercentileErrorPct float64
 }
 
 // ThroughputResult holds RFC 2544 throughput test results. MaxRate* are
@@ -141,23 +145,26 @@ type Y1564Service struct {
 
 // Y1564StepResult holds results for a single Y.1564 configuration test step.
 type Y1564StepResult struct {
-	Step             uint32
-	OfferedRatePct   float64
-	AchievedRateMbps float64
-	FramesTx         uint64
-	FramesRx         uint64
-	FLRPct           float64
-	FDAvgMs          float64
-	FDMinMs          float64
-	FDMaxMs          float64
-	FDVMs            float64
-	HostStallMaxMs   float64
-	HostLimited      bool
-	DelayMeasured    bool
-	FLRPass          bool
-	FDPass           bool
-	FDVPass          bool
-	StepPass         bool
+	Step               uint32
+	OfferedRatePct     float64
+	AchievedRateMbps   float64
+	FramesTx           uint64
+	FramesRx           uint64
+	FLRPct             float64
+	FDAvgMs            float64
+	FDMinMs            float64
+	FDMaxMs            float64
+	FDVMs              float64
+	FramesTimed        uint64  // frames whose delay was taken
+	FramesUntimed      uint64  // frames back whose delay could not be taken
+	PercentileErrorPct float64 // how high the percentile behind FDVMs can read
+	HostStallMaxMs     float64
+	HostLimited        bool
+	DelayMeasured      bool
+	FLRPass            bool
+	FDPass             bool
+	FDVPass            bool
+	StepPass           bool
 }
 
 // Y1564ConfigResult holds Y.1564 configuration test results.
@@ -169,22 +176,25 @@ type Y1564ConfigResult struct {
 
 // Y1564PerfResult holds Y.1564 performance test results.
 type Y1564PerfResult struct {
-	ServiceID      uint32
-	DurationSec    uint32
-	FramesTx       uint64
-	FramesRx       uint64
-	FLRPct         float64
-	FDAvgMs        float64
-	FDMinMs        float64
-	FDMaxMs        float64
-	FDVMs          float64
-	HostStallMaxMs float64
-	HostLimited    bool
-	DelayMeasured  bool
-	FLRPass        bool
-	FDPass         bool
-	FDVPass        bool
-	ServicePass    bool
+	ServiceID          uint32
+	DurationSec        uint32
+	FramesTx           uint64
+	FramesRx           uint64
+	FLRPct             float64
+	FDAvgMs            float64
+	FDMinMs            float64
+	FDMaxMs            float64
+	FDVMs              float64
+	FramesTimed        uint64  // frames whose delay was taken
+	FramesUntimed      uint64  // frames back whose delay could not be taken
+	PercentileErrorPct float64 // how high the percentile behind FDVMs can read
+	HostStallMaxMs     float64
+	HostLimited        bool
+	DelayMeasured      bool
+	FLRPass            bool
+	FDPass             bool
+	FDVPass            bool
+	ServicePass        bool
 }
 
 // RFC 2889 configuration and results
@@ -404,6 +414,8 @@ type MEFStepResult struct {
 	FDMinUs          float64
 	FDMaxUs          float64
 	FDVUs            float64
+	FramesTimed      uint64 // frames whose delay was taken
+	FramesUntimed    uint64 // frames back whose delay could not be taken
 	FLRPct           float64
 	Passed           bool
 }
@@ -429,6 +441,8 @@ type MEFPerfResult struct {
 	FDAvgUs         float64
 	FDMaxUs         float64
 	FDVUs           float64
+	FramesTimed     uint64 // frames whose delay was taken
+	FramesUntimed   uint64 // frames back whose delay could not be taken
 	FLRPct          float64
 	AvailabilityPct float64
 	FDPassed        bool
@@ -491,17 +505,19 @@ type TSNIsolationResult struct {
 // TSNLatencyResult is the per-traffic-class latency distribution measured
 // during a TSN test.
 type TSNLatencyResult struct {
-	TrafficClass  uint32
-	Samples       uint32
-	LatencyMinNs  float64
-	LatencyAvgNs  float64
-	LatencyMaxNs  float64
-	Latency99Ns   float64
-	Latency999Ns  float64
-	JitterNs      float64
-	LatencyPassed bool
-	JitterPassed  bool
-	OverallPassed bool
+	TrafficClass       uint32
+	Samples            uint64  // frames timed
+	Untimed            uint64  // frames back whose latency could not be taken
+	PercentileErrorPct float64 // how high Latency99Ns and Latency999Ns can read
+	LatencyMinNs       float64
+	LatencyAvgNs       float64
+	LatencyMaxNs       float64
+	Latency99Ns        float64
+	Latency999Ns       float64
+	JitterNs           float64
+	LatencyPassed      bool
+	JitterPassed       bool
+	OverallPassed      bool
 }
 
 // TSNPTPResult is the outcome of the 802.1AS PTP clock-synchronization

@@ -133,15 +133,17 @@ typedef enum {
 
 /* Latency statistics */
 typedef struct {
-    uint64_t count;     /* Number of measurements */
-    double   min_ns;    /* Minimum latency in nanoseconds */
-    double   max_ns;    /* Maximum latency in nanoseconds */
-    double   avg_ns;    /* Average latency in nanoseconds */
-    double   jitter_ns; /* Jitter (variation) in nanoseconds */
-    double   p50_ns;    /* 50th percentile, nearest rank */
-    double   p95_ns;    /* 95th percentile, nearest rank */
-    double   p99_ns;    /* 99th percentile, nearest rank */
-    double   p999_ns;   /* 99.9th percentile, nearest rank */
+    uint64_t count;                /* Frames timed: every frame that came back, less untimed */
+    uint64_t untimed;              /* Frames that came back stamped before they were sent */
+    double   min_ns;               /* Minimum latency in nanoseconds, exact */
+    double   max_ns;               /* Maximum latency in nanoseconds, exact */
+    double   avg_ns;               /* Average latency in nanoseconds, exact */
+    double   jitter_ns;            /* Mean deviation from the average; high by < 0.4 % of it */
+    double   p50_ns;               /* 50th percentile, nearest rank */
+    double   p95_ns;               /* 95th percentile, nearest rank */
+    double   p99_ns;               /* 99th percentile, nearest rank */
+    double   p999_ns;              /* 99.9th percentile, nearest rank */
+    double   percentile_error_pct; /* Percentiles are never low, and high by at most this */
 } latency_stats_t;
 
 /* Frame loss result for a single load level */
@@ -285,23 +287,26 @@ typedef struct {
 
 /* Y.1564 Step Result (one step of Config test) */
 typedef struct {
-    uint32_t step;               /* Step number (1-4) */
-    double   offered_rate_pct;   /* % of CIR (25, 50, 75, 100) */
-    double   achieved_rate_mbps; /* Actual rate achieved */
-    uint64_t frames_tx;          /* Frames transmitted */
-    uint64_t frames_rx;          /* Frames received */
-    double   flr_pct;            /* Frame Loss Ratio (%) */
-    double   fd_avg_ms;          /* Average Frame Delay (ms) */
-    double   fd_min_ms;          /* Minimum Frame Delay (ms) */
-    double   fd_max_ms;          /* Maximum Frame Delay (ms) */
-    double   fdv_ms;             /* Frame Delay Variation (ms) */
-    double   host_stall_max_ms;  /* Longest test-host stall between receive polls (ms) */
-    bool     host_limited;       /* A host stall alone could exceed the FD or FDV threshold */
-    bool     delay_measured;     /* A frame came back, so FD and FDV hold a sample */
-    bool     flr_pass;           /* FLR within threshold */
-    bool     fd_pass;            /* FD within threshold */
-    bool     fdv_pass;           /* FDV within threshold */
-    bool     step_pass;          /* Overall step pass/fail */
+    uint32_t step;                 /* Step number (1-4) */
+    double   offered_rate_pct;     /* % of CIR (25, 50, 75, 100) */
+    double   achieved_rate_mbps;   /* Actual rate achieved */
+    uint64_t frames_tx;            /* Frames transmitted */
+    uint64_t frames_rx;            /* Frames received */
+    double   flr_pct;              /* Frame Loss Ratio (%) */
+    double   fd_avg_ms;            /* Average Frame Delay (ms) */
+    double   fd_min_ms;            /* Minimum Frame Delay (ms) */
+    double   fd_max_ms;            /* Maximum Frame Delay (ms) */
+    double   fdv_ms;               /* Frame Delay Variation (ms) */
+    double   host_stall_max_ms;    /* Longest test-host stall between receive polls (ms) */
+    uint64_t frames_timed;         /* Frames whose delay was taken */
+    uint64_t frames_untimed;       /* Frames back whose delay could not be taken */
+    double   percentile_error_pct; /* How high the percentile behind FDV can read */
+    bool     host_limited;         /* A host stall alone could exceed the FD or FDV threshold */
+    bool     delay_measured;       /* Every frame back was timed, and there was one */
+    bool     flr_pass;             /* FLR within threshold */
+    bool     fd_pass;              /* FD within threshold */
+    bool     fdv_pass;             /* FDV within threshold */
+    bool     step_pass;            /* Overall step pass/fail */
 } y1564_step_result_t;
 
 /* Y.1564 Service Configuration Test Result */
@@ -314,23 +319,26 @@ typedef struct {
 
 /* Y.1564 Service Performance Test Result */
 typedef struct {
-    uint32_t service_id;        /* Service ID */
-    char     service_name[32];  /* Service name */
-    uint32_t duration_sec;      /* Test duration (seconds) */
-    uint64_t frames_tx;         /* Frames transmitted */
-    uint64_t frames_rx;         /* Frames received */
-    double   flr_pct;           /* Frame Loss Ratio (%) */
-    double   fd_avg_ms;         /* Average Frame Delay (ms) */
-    double   fd_min_ms;         /* Minimum Frame Delay (ms) */
-    double   fd_max_ms;         /* Maximum Frame Delay (ms) */
-    double   fdv_ms;            /* Frame Delay Variation (ms) */
-    double   host_stall_max_ms; /* Longest test-host stall between receive polls (ms) */
-    bool     host_limited;      /* A host stall alone could exceed the FD or FDV threshold */
-    bool     delay_measured;    /* A frame came back, so FD and FDV hold a sample */
-    bool     flr_pass;          /* FLR within threshold */
-    bool     fd_pass;           /* FD within threshold */
-    bool     fdv_pass;          /* FDV within threshold */
-    bool     service_pass;      /* Overall service pass/fail */
+    uint32_t service_id;           /* Service ID */
+    char     service_name[32];     /* Service name */
+    uint32_t duration_sec;         /* Test duration (seconds) */
+    uint64_t frames_tx;            /* Frames transmitted */
+    uint64_t frames_rx;            /* Frames received */
+    double   flr_pct;              /* Frame Loss Ratio (%) */
+    double   fd_avg_ms;            /* Average Frame Delay (ms) */
+    double   fd_min_ms;            /* Minimum Frame Delay (ms) */
+    double   fd_max_ms;            /* Maximum Frame Delay (ms) */
+    double   fdv_ms;               /* Frame Delay Variation (ms) */
+    double   host_stall_max_ms;    /* Longest test-host stall between receive polls (ms) */
+    uint64_t frames_timed;         /* Frames whose delay was taken */
+    uint64_t frames_untimed;       /* Frames back whose delay could not be taken */
+    double   percentile_error_pct; /* How high the percentile behind FDV can read */
+    bool     host_limited;         /* A host stall alone could exceed the FD or FDV threshold */
+    bool     delay_measured;       /* Every frame back was timed, and there was one */
+    bool     flr_pass;             /* FLR within threshold */
+    bool     fd_pass;              /* FD within threshold */
+    bool     fdv_pass;             /* FDV within threshold */
+    bool     service_pass;         /* Overall service pass/fail */
 } y1564_perf_result_t;
 
 /* Y.1564 Test Configuration */
@@ -1360,6 +1368,8 @@ typedef struct {
     double   fd_max_us;          /* Max frame delay */
     double   fdv_us;             /* Frame delay variation */
     double   flr_pct;            /* Frame loss ratio */
+    uint64_t frames_timed;       /* Frames whose delay was taken */
+    uint64_t frames_untimed;     /* Frames back whose delay could not be taken */
     bool     passed;             /* Step passed */
 } mef_step_result_t;
 
@@ -1426,10 +1436,12 @@ typedef struct {
     uint32_t throughput_kbps; /* Achieved throughput */
 
     /* Delay */
-    double fd_min_us; /* Minimum frame delay (us) */
-    double fd_avg_us; /* Average frame delay (us) */
-    double fd_max_us; /* Maximum frame delay (us) */
-    double fdv_us;    /* Frame delay variation (us) */
+    double   fd_min_us;      /* Minimum frame delay (us) */
+    double   fd_avg_us;      /* Average frame delay (us) */
+    double   fd_max_us;      /* Maximum frame delay (us) */
+    double   fdv_us;         /* Frame delay variation (us) */
+    uint64_t frames_timed;   /* Frames whose delay was taken */
+    uint64_t frames_untimed; /* Frames back whose delay could not be taken */
 
     /* Loss */
     double flr_pct; /* Frame loss ratio */
@@ -1604,17 +1616,19 @@ typedef struct {
 
 /* TSN scheduled latency result */
 typedef struct {
-    uint32_t traffic_class;  /* Traffic class tested */
-    uint32_t samples;        /* Number of samples */
-    double   latency_min_ns; /* Minimum latency */
-    double   latency_avg_ns; /* Average latency */
-    double   latency_max_ns; /* Maximum latency */
-    double   latency_99_ns;  /* 99th percentile */
-    double   latency_999_ns; /* 99.9th percentile */
-    double   jitter_ns;      /* Jitter */
-    bool     latency_passed; /* Latency passed */
-    bool     jitter_passed;  /* Jitter passed */
-    bool     overall_passed; /* Overall passed */
+    uint32_t traffic_class;        /* Traffic class tested */
+    uint64_t samples;              /* Frames timed; the latencies are 0 without any */
+    uint64_t untimed;              /* Frames back whose latency could not be taken */
+    double   percentile_error_pct; /* Percentiles are never low, and high by at most this */
+    double   latency_min_ns;       /* Minimum latency */
+    double   latency_avg_ns;       /* Average latency */
+    double   latency_max_ns;       /* Maximum latency */
+    double   latency_99_ns;        /* 99th percentile */
+    double   latency_999_ns;       /* 99.9th percentile */
+    double   jitter_ns;            /* Jitter */
+    bool     latency_passed;       /* Latency passed */
+    bool     jitter_passed;        /* Jitter passed */
+    bool     overall_passed;       /* Overall passed */
 } tsn_latency_result_t;
 
 /* TSN PTP synchronization result */
