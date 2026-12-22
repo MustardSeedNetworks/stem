@@ -78,7 +78,9 @@ It offers no way to continue with the new certificate.
 - TLS 1.3 only, on TCP port 3842 of the reflector, open only while pairing is on.
   Stem's packages open the web port in firewalld when they are installed. They do
   not open this one, because it is off by default, and the daemon has no right to
-  change the firewall. The pairing page shows the command that opens it.
+  change the firewall. The pairing page shows the command that opens it,
+  for firewalld (`firewall-cmd --add-port=3842/tcp`) and for ufw (`ufw allow
+  3842/tcp`).
 - The test master checks the pin, then sends the secret. The reflector compares it
   in constant time, behind the shared lockout guard, so guesses are counted and
   stopped as failed sign-ins are.
@@ -119,9 +121,13 @@ hold:
 - it is not itself an answer: an answer has its own signature, which no reflector
   answers.
 
-It answers once for each frame, by unicast, to the test master, within the
-session's rate. This holds on the normal and the XDP paths: the XDP program passes
-broadcast frames up, so one place decides.
+It answers once for each frame, by unicast, to the test master. The workers and
+the XDP program make this decision separately, because no worker runs when the
+XDP program does. One test and one fuzzer give both the same frames and require
+the same answers.
+
+The daemon watches the bytes sent and ends the session when they pass its agreed
+rate.
 
 ### What is recorded
 

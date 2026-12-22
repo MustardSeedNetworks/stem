@@ -240,6 +240,40 @@ static __always_inline void swap_bytes(__u8 *a, __u8 *b, int len)
     }
 }
 
+/* answer_broadcast, packet.c. The caller checked the port and the headers. */
+static __always_inline bool answer_broadcast(struct ethhdr *eth, struct iphdr *ip,
+                                             struct udphdr *udp, __u8 *data, const __u8 *end)
+{
+    __u8 *payload = data + PAYLOAD_OFF;
+    if (payload + BROADCAST_MIN_PAYLOAD > end) {
+        return false;
+    }
+#pragma unroll
+    for (int i = 0; i < ETH_ALEN; i++) {
+        if (eth->h_dest[i] != 0xff) {
+            return false;
+        }
+    }
+    const __u8 *session = payload + BROADCAST_SESSION_OFFSET;
+    __u32       number =
+        (__u32)session[0] << 24 | (__u32)session[1] << 16 | (__u32)session[2] << 8 | session[3];
+    if (!bytes_equal(eth->h_source, (const char *)cfg.broadcast_peer, ETH_ALEN) ||
+        !MATCH(payload, BROADCAST_SIGNATURE) || number != cfg.broadcast_session_id) {
+        return false;
+    }
+
+#pragma unroll
+    for (int i = 0; i < ETH_ALEN; i++) {
+        eth->h_dest[i]   = cfg.broadcast_peer[i];
+        eth->h_source[i] = cfg.mac[i];
+    }
+    swap_bytes((__u8 *)&ip->saddr, (__u8 *)&ip->daddr, sizeof(ip->saddr));
+    swap_bytes((__u8 *)&udp->source, (__u8 *)&udp->dest, sizeof(udp->source));
+    udp->check                     = 0;
+    payload[BROADCAST_KIND_OFFSET] = BROADCAST_ANSWER_SIGNATURE[BROADCAST_KIND_OFFSET];
+    return true;
+}
+
 SEC("xdp")
 int stem_xdp_reflect(struct xdp_md *ctx)
 {
@@ -270,6 +304,12 @@ int stem_xdp_reflect(struct xdp_md *ctx)
         return XDP_DROP;
     }
     if (eth->h_dest[0] & 0x01) { /* is_group_address, packet.c */
+        if (cfg.broadcast_session && answer_broadcast(eth, ip, udp, data, end)) {
+            count(STEM_XDP_SIG_FIRST + SIG_TYPE_UNKNOWN, 1);
+            count(STEM_XDP_REFLECTED, 1);
+            count(STEM_XDP_BYTES_REFLECTED, len);
+            return XDP_TX;
+        }
         return XDP_DROP;
     }
     if (cfg.filter_dst_mac && !bytes_equal(eth->h_dest, (const char *)cfg.mac, ETH_ALEN)) {

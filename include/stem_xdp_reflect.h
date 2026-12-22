@@ -28,9 +28,12 @@ struct stem_xdp_reflect_cfg {
     __u8  filter_dst_mac;
     __u8  filter_oui;
     __u8  software_checksum;
-    __u8  reflect_mode; /* reflect_mode_t */
-    __u8  sig_filter;   /* sig_filter_t */
-    __u16 port;         /* UDP destination port, host order, never 0 */
+    __u8  reflect_mode;         /* reflect_mode_t */
+    __u8  sig_filter;           /* sig_filter_t */
+    __u16 port;                 /* UDP destination port, host order, never 0 */
+    __u8  broadcast_session;    /* answer this paired session's broadcast frames */
+    __u8  broadcast_peer[6];
+    __u32 broadcast_session_id; /* host order */
 };
 
 /* The program's counters: one per-CPU array entry each, so every increment is

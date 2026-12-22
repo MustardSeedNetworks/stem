@@ -235,6 +235,11 @@ typedef struct {
     uint8_t  oui[3];
     bool     filter_dst_mac;
 
+    /* The paired session whose broadcast frames are answered (ADR-0017). */
+    bool     broadcast_session;
+    uint32_t broadcast_session_id;
+    uint8_t  broadcast_peer[6]; /* The test master's own address */
+
     reflect_mode_t reflect_mode;
     sig_filter_t   sig_filter;
 
