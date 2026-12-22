@@ -13,6 +13,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unsafe"
 
 	"golang.org/x/sys/windows"
 
@@ -78,7 +79,7 @@ func TestWindowsServiceEnsureDataDirCreatesAPrivateDirectory(t *testing.T) {
 func TestWindowsServiceAdminCommandsKeepTheServiceStartable(t *testing.T) {
 	requireElevated(t)
 	createFilesAsTheUser(t)
-	if err := ownFilesAsAdministrators(); err != nil { // as main does
+	if err := securedir.OwnFilesAsAdministrators(); err != nil { // as main does
 		t.Fatal(err)
 	}
 	programData := filepath.Join(os.Getenv("ProgramData"), "stem-test-"+filepath.Base(t.TempDir()))
@@ -151,4 +152,20 @@ func createFilesAsTheUser(t *testing.T) {
 	if err = setDefaultOwner(user.User.Sid); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// setDefaultOwner sets the owner Windows gives the files this process creates.
+func setDefaultOwner(owner *windows.SID) error {
+	var token windows.Token
+	if err := windows.OpenProcessToken(
+		windows.CurrentProcess(), windows.TOKEN_QUERY|windows.TOKEN_ADJUST_DEFAULT, &token,
+	); err != nil {
+		return err
+	}
+	defer func() { _ = token.Close() }()
+
+	info := struct{ Owner *windows.SID }{owner} // TOKEN_OWNER
+	return windows.SetTokenInformation(
+		token, windows.TokenOwner, (*byte)(unsafe.Pointer(&info)), uint32(unsafe.Sizeof(info)),
+	)
 }

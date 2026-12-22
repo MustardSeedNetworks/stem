@@ -792,7 +792,10 @@ streams, and the RFC 2889 tests other than forwarding).
 
 A backup holds credentials and the TLS private key. It is written readable by
 its owner alone and is never overwritten; keep it as you would the data
-directory itself.
+directory itself. On Windows, run both commands from an administrator's console;
+the archive opens for you, Administrators and SYSTEM. A restore brings the
+certificate back too, so browsers that trust it still do, on a rebuilt host as
+well.
 
 ### Metrics
 

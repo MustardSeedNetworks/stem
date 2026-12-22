@@ -111,7 +111,6 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/api/ratelimit"
 	"github.com/MustardSeedNetworks/stem/internal/api/sse"
 	"github.com/MustardSeedNetworks/stem/internal/auth"
-	"github.com/MustardSeedNetworks/stem/internal/datadir"
 	"github.com/MustardSeedNetworks/stem/internal/ifapproval"
 	"github.com/MustardSeedNetworks/stem/internal/license"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
@@ -319,7 +318,7 @@ func NewServer(listen ListenAddr, interfaces ifapproval.Store) (*Server, error) 
 	// +1..+9 fallback lets a second `stem web` bind a neighbour, and opening
 	// the setup-code directory removes a code file a live daemon left there.
 	dataDir := getDataDir()
-	lock, err := datadir.Acquire(dataDir)
+	lock, err := instance.Acquire(dataDir)
 	if err != nil {
 		return nil, err
 	}
