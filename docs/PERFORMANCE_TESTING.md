@@ -14,8 +14,9 @@ rather than implied.
 
 ## 1. What Stem measures
 
-Six modules, 26 test types. `stem list-tests` is the authoritative list; this
-table is the map.
+Six modules, 19 test types with the reflector. `stem list-tests` is the
+authoritative list; this table is the map. [Test methods](TEST_METHODS.md) says
+what each test sends, measures and does not claim.
 
 | Module | Standard | Test types |
 | --- | --- | --- |
