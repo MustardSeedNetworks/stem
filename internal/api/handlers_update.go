@@ -244,6 +244,7 @@ func (s *Server) updateState() (UpdateState, error) {
 		Rollback:      nil,
 		PendingAction: nil,
 		RunActive:     s.runActive(),
+		WaitingFor:    nil,
 	}
 	// The checker keeps its last answer until its next round; once updates
 	// are off that answer is no longer the operator's to see.
@@ -271,7 +272,28 @@ func (s *Server) updateState() (UpdateState, error) {
 	if found {
 		state.PendingAction = &pending.Action
 	}
+	state.WaitingFor = s.updateWait(pending, found, state.Availability)
 	return state, nil
+}
+
+// updateWait names what a pending install waits for when the reflector holds
+// it back. Only a newer release is worth waiting for: an automatic install
+// leaves a request every day even when nothing is newer.
+func (s *Server) updateWait(pending update.Request, found bool, avail *update.Availability) *UpdateWait {
+	if !found || pending.Action != update.ActionInstall || avail == nil || !avail.Available {
+		return nil
+	}
+	s.statsMu.RLock()
+	held := s.reflectorRelease != nil
+	s.statsMu.RUnlock()
+	if !held {
+		return nil
+	}
+	wait := waitReflectorInUse
+	if !s.pausesReflector {
+		wait = waitReflectorRunning
+	}
+	return &wait
 }
 
 // holdRunLock takes one hold on the run lock for a test or reflector run.

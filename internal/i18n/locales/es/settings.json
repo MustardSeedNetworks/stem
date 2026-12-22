@@ -116,6 +116,8 @@
     "sectionTitle": "Actualizaciones",
     "source": "Origen",
     "upToDate": "Stem {{version}} está al día.",
+    "waitingForReflectorIdle": "La instalación espera a que el reflector quede inactivo. Tras un minuto sin tráfico, stem detiene el reflector, instala y vuelve a iniciar el reflector con la misma configuración.",
+    "waitingForReflectorStop": "La instalación espera al reflector. En Windows se ejecuta en la siguiente actualización diaria, una vez detenido el reflector.",
     "waitingForRun": "La instalación espera a que termine la prueba o el reflector en curso y luego comienza."
   },
   "advanced": {

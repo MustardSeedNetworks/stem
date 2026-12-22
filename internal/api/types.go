@@ -119,7 +119,20 @@ type UpdateState struct {
 	Rollback      *update.RollbackPoint `json:"rollback"      jsonschema:"nullable"`
 	PendingAction *update.Action        `json:"pendingAction" jsonschema:"nullable,enum=install,enum=rollback"`
 	RunActive     bool                  `json:"runActive"`
+	// WaitingFor says why a pending install has not run: the reflector holds
+	// the run lock. reflector_in_use: it installs once the reflector has been
+	// idle for a minute. reflector_running (Windows): it installs at a daily
+	// run that finds the reflector stopped.
+	WaitingFor *UpdateWait `json:"waitingFor" jsonschema:"nullable,enum=reflector_in_use,enum=reflector_running"`
 }
+
+// UpdateWait is what a pending install waits for.
+type UpdateWait string
+
+const (
+	waitReflectorInUse   UpdateWait = "reflector_in_use"
+	waitReflectorRunning UpdateWait = "reflector_running"
+)
 
 // UpdateChangelog is the release notes between the running version and
 // Target, newest first. Body is the source's unsigned text: render it as

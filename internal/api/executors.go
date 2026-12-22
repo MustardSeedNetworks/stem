@@ -107,6 +107,7 @@ func (s *Server) startReflector(iface, profile string, release func()) error {
 	// old one cannot let the lock go.
 	s.takeReflectorReleaseLocked()()
 	s.reflectorRelease = release
+	s.reflectorProfile = storedConfig.Profile
 	s.testStatus = statusRunning
 	s.currentTest = testTypeReflect
 	s.currentModule = ""

@@ -160,6 +160,20 @@
         },
         "runActive": {
           "type": "boolean"
+        },
+        "waitingFor": {
+          "oneOf": [
+            {
+              "type": "string",
+              "enum": [
+                "reflector_in_use",
+                "reflector_running"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "additionalProperties": false,
@@ -170,7 +184,8 @@
         "lastAttempt",
         "rollback",
         "pendingAction",
-        "runActive"
+        "runActive",
+        "waitingFor"
       ]
     }
   },
