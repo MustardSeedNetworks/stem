@@ -113,9 +113,11 @@ type UpdateSettingsRequest struct {
 // the verb, if any. RunActive is a test or reflector run, which an update
 // waits for rather than stopping.
 type UpdateState struct {
-	Settings      UpdateSettings        `json:"settings"`
-	Availability  *update.Availability  `json:"availability"  jsonschema:"nullable"`
-	LastAttempt   *update.Status        `json:"lastAttempt"   jsonschema:"nullable"`
+	Settings     UpdateSettings       `json:"settings"`
+	Availability *update.Availability `json:"availability"  jsonschema:"nullable"`
+	LastAttempt  *update.Status       `json:"lastAttempt"   jsonschema:"nullable"`
+	// CutShort is an attempt that began and never ended, by a power failure say.
+	CutShort      bool                  `json:"cutShort"`
 	Rollback      *update.RollbackPoint `json:"rollback"      jsonschema:"nullable"`
 	PendingAction *update.Action        `json:"pendingAction" jsonschema:"nullable,enum=install,enum=rollback"`
 	RunActive     bool                  `json:"runActive"`

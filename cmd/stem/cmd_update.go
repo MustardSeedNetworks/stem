@@ -31,6 +31,7 @@ func updateCmd(args []string) error {
 	var (
 		mode, source string
 		scheduled    bool
+		settle       bool
 	)
 	fs.StringVar(&mode, "mode", "",
 		`Set the update mode: "off", "check" (check and notify) or "automatic" (install unattended)`)
@@ -38,10 +39,13 @@ func updateCmd(args []string) error {
 		`Where releases come from: "github", an https:// mirror, or an absolute directory`)
 	fs.BoolVar(&scheduled, "scheduled", false,
 		"Run as the update triggers do: install only what is due, from the saved source")
+	fs.BoolVar(&settle, "settle", false,
+		"Run as the boot trigger does: finish an update that was cut off, and nothing else")
 	fs.Usage = func() {
 		_, _ = fmt.Fprintln(os.Stderr, `Usage: stem update [--source SOURCE]
        stem update --mode off|check|automatic [--source SOURCE]
        stem update --scheduled
+       stem update --settle
 
 Install the newest stem release in place, or set the update mode. Run it as
 root (Administrator on Windows). Settings > Updates does the same from the
@@ -81,6 +85,13 @@ Linux, com.stem.update on macOS, the scheduled task on Windows). It acts only
 when an administrator pressed Install or Roll back, or the mode is
 automatic, and otherwise exits before any network call.
 
+A power failure can cut an update off. The boot trigger runs --settle two
+minutes after the next start (on macOS and Windows, at the start), which finishes
+the update or puts the previous version back. It installs nothing else and uses
+no network. "stem update" does the same first, by hand. --settle exits 0 when the
+host ends up on one whole version, the previous one included, and 1 when it could
+not be settled.
+
 Sources:
   github                  the GitHub releases of this product (default)
   https://mirror/stem     a mirror laid out as <base>/vX.Y.Z/<asset>, naming
@@ -112,6 +123,7 @@ Flags:`)
 			Source:    source,
 			SourceSet: set["source"],
 			Scheduled: scheduled,
+			Settle:    settle,
 		})
 	}
 	if err != nil {

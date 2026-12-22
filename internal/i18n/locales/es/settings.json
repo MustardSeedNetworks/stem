@@ -105,8 +105,11 @@
       "failed": "El último intento de actualización falló, {{at}}:",
       "run_active": "El último intento de actualización esperó a una prueba o un reflector en curso, {{at}}.",
       "reverted": "Se volvió de {{from}} a {{to}}, {{at}}.",
-      "held": "La actualización automática omitió la versión que se revirtió, {{at}}. Instálela aquí cuando la quiera."
+      "held": "La actualización automática omitió la versión que se revirtió, {{at}}. Instálela aquí cuando la quiera.",
+      "unsettled": "Una actualización a {{to}} está en curso desde {{at}}."
     },
+    "cutShort": "Una actualización quedó interrumpida",
+    "cutShortDesc": "La actualización a {{to}} no terminó. Stem la termina, o vuelve a la versión anterior, unos minutos después del próximo arranque de este equipo. Para hacerlo ahora, ejecute \"sudo stem update\" en él (en Windows, \"stem update\" como administrador).",
     "rollback": "Volver a {{version}}",
     "rollbackConfirm": "Volver",
     "rollbackTitle": "Volver a la versión {{version}}",

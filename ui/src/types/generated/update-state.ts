@@ -12,6 +12,7 @@ export interface UpdateState {
   settings: UpdateSettings;
   availability: Availability | null;
   lastAttempt: Status | null;
+  cutShort: boolean;
   rollback: RollbackPoint | null;
   pendingAction: ('install' | 'rollback') | null;
   runActive: boolean;
