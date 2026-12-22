@@ -141,7 +141,7 @@ describe('auth-store: logout with an expired access token', () => {
     },
     {
       name: 'tears down when the refresh token is refused too: no live session is left',
-      answers: { logout: [401], refresh: 401 },
+      answers: { logout: [401, 401], refresh: 401 },
       signedOut: true,
     },
     {

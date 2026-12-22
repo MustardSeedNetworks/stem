@@ -30,6 +30,7 @@ export function signInCopy(t: AuthCopyT): SignInCopy {
     passkey: t('security:signIn.passkey'),
     passkeyUnknown: t('security:signIn.passkeyUnknown'),
     passkeyCancelled: t('security:signIn.passkeyCancelled'),
+    passkeyNeedsHostName: t('security:account.passkeys.needsHostName'),
     totpTitle: t('security:signIn.totpTitle'),
     totpIntro: t('security:signIn.totpIntro'),
     totpCode: t('security:signIn.totpCode'),
@@ -98,6 +99,7 @@ export function passkeyRecoveryCopy(t: AuthCopyT): PasskeyRecoveryCopy {
     noPasskey: t('recovery:passkey.noPasskey'),
     cancelled: t('recovery:passkey.cancelled'),
     unsupported: t('recovery:passkey.unsupported'),
+    needsHostName: t('security:account.passkeys.needsHostName'),
     grantExpired: t('recovery:passkey.grantExpired'),
     rateLimited: (seconds) =>
       seconds === undefined
@@ -149,6 +151,7 @@ export function accountCopy(t: AuthCopyT): AccountCopy {
       removed: t('security:account.passkeys.removed'),
       cancelled: t('security:account.passkeys.cancelled'),
       unsupported: t('security:account.passkeys.unsupported'),
+      needsHostName: t('security:account.passkeys.needsHostName'),
     },
     totp: {
       heading: t('security:account.totp.heading'),

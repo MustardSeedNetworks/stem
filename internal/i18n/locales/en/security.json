@@ -117,7 +117,8 @@
       "renamed": "Passkey renamed.",
       "removed": "Passkey removed.",
       "cancelled": "The passkey prompt closed before a passkey was saved. Try again.",
-      "unsupported": "This browser cannot use passkeys."
+      "unsupported": "This browser cannot use passkeys.",
+      "needsHostName": "Passkeys work only when Stem is opened by its host name, not an IP address. On this computer, use localhost."
     },
     "totp": {
       "heading": "Authenticator app",

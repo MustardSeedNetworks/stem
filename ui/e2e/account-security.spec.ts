@@ -220,3 +220,61 @@ test('a reload renews an expired access token; a session that is over asks for a
   await expect(page.getByTestId('login-title')).toBeVisible();
   await expect(page.getByTestId('login-notice')).toBeVisible();
 });
+
+test('two tabs that renew one session at the same moment both stay signed in', async ({
+  page,
+  context,
+  daemon,
+}) => {
+  await signIn(page, daemon.password);
+  const tabs = [page, await context.newPage()];
+  await Promise.all(tabs.map((tab) => tab.goto('/')));
+  for (const tab of tabs) await expect(rail(tab, 'rail-sign-out')).toBeVisible();
+
+  // Neither renewal leaves until both tabs have sent one, so both carry the
+  // same refresh token and only one of them can be given a session for it.
+  const held: (() => void)[] = [];
+  await context.route('**/api/v1/auth/refresh', async (route) => {
+    await new Promise<void>((go) => {
+      held.push(go);
+      if (held.length >= tabs.length) for (const release of held) release();
+    });
+    await route.continue();
+  });
+  await context.clearCookies({ name: 'stem_access' });
+  await Promise.all(tabs.map((tab) => tab.reload()));
+  for (const tab of tabs) await expect(rail(tab, 'rail-sign-out')).toBeVisible();
+  await context.unroute('**/api/v1/auth/refresh');
+
+  // The session itself survived, not only what the tabs show.
+  await page.reload();
+  await expect(rail(page, 'rail-sign-out')).toBeVisible();
+});
+
+test('a renewal the daemon is too busy for keeps the session', async ({
+  page,
+  context,
+  daemon,
+}) => {
+  await signIn(page, daemon.password);
+  await context.route('**/api/v1/auth/refresh', (route) =>
+    route.fulfill({
+      status: 429,
+      headers: { 'Retry-After': '1' },
+      json: { code: 'rate_limited', message: 'Too many attempts from this address.' },
+    }),
+  );
+  await context.clearCookies({ name: 'stem_access' });
+
+  // The open page stays up while its polls are refused, and a reload offers
+  // Retry, not sign-in.
+  await page.waitForResponse('**/api/v1/auth/refresh');
+  await expect(rail(page, 'rail-sign-out')).toBeVisible();
+  await page.reload();
+  await expect(page.getByTestId('auth-unreachable')).toBeVisible();
+  await expect(page.getByTestId('login-title')).toHaveCount(0);
+
+  await context.unroute('**/api/v1/auth/refresh');
+  await page.getByTestId('auth-retry').click();
+  await expect(rail(page, 'rail-sign-out')).toBeVisible();
+});

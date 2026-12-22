@@ -117,7 +117,8 @@
       "renamed": "Passkey renombrada.",
       "removed": "Passkey quitada.",
       "cancelled": "El aviso de la passkey se cerró antes de guardarla. Inténtelo de nuevo.",
-      "unsupported": "Este navegador no admite passkeys."
+      "unsupported": "Este navegador no admite passkeys.",
+      "needsHostName": "Las passkeys solo funcionan si Stem se abre por su nombre de host, no por una dirección IP. En este equipo, use localhost."
     },
     "totp": {
       "heading": "App de autenticación",
