@@ -21,24 +21,24 @@ import (
 // maxTokenRequestBody caps the body that creates a token.
 const maxTokenRequestBody = 4 << 10
 
-// APITokenRequest is the body of POST /api/v1/tokens.
-type APITokenRequest struct {
+// TokenRequest is the body of POST /api/v1/tokens.
+type TokenRequest struct {
 	Name  string         `json:"name"`
 	Scope apitoken.Scope `json:"scope" jsonschema:"enum=read,enum=run"`
 	// ExpiresAt is when the token stops working; absent means never.
 	ExpiresAt time.Time `json:"expiresAt,omitzero"`
 }
 
-// APITokenCreated is the answer to a new token, and the only place the token
+// TokenCreated is the answer to a new token, and the only place the token
 // itself ever appears.
-type APITokenCreated struct {
+type TokenCreated struct {
 	apitoken.Token
 
 	Secret string `json:"secret"`
 }
 
-// APITokenList is the tokens in force, newest first.
-type APITokenList struct {
+// TokenList is the tokens in force, newest first.
+type TokenList struct {
 	Tokens []apitoken.Token `json:"tokens"`
 	// Limit is how many tokens there can be at once.
 	Limit int `json:"limit"`
@@ -95,7 +95,7 @@ func (s *Server) handleTokens(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, apiTokenError(err))
 		return
 	}
-	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, APITokenList{Tokens: tokens, Limit: apitoken.MaxTokens})
+	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, TokenList{Tokens: tokens, Limit: apitoken.MaxTokens})
 }
 
 func (s *Server) createToken(w http.ResponseWriter, r *http.Request) {
@@ -104,7 +104,7 @@ func (s *Server) createToken(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, mapAuthError(err))
 		return
 	}
-	var req APITokenRequest
+	var req TokenRequest
 	if !decodeJSONStrict(w, r, &req, maxTokenRequestBody) {
 		return
 	}
@@ -116,7 +116,7 @@ func (s *Server) createToken(w http.ResponseWriter, r *http.Request) {
 	logging.Info("API token created", "event", "auth.api_token.created",
 		"username", claims.Username, "tokenId", token.ID, "scope", string(token.Scope), "expires", token.ExpiresAt)
 	w.Header().Set("Cache-Control", "no-store")
-	apierr.WriteJSON(w, r, logging.Get(), http.StatusCreated, APITokenCreated{Token: token, Secret: secret})
+	apierr.WriteJSON(w, r, logging.Get(), http.StatusCreated, TokenCreated{Token: token, Secret: secret})
 }
 
 func (s *Server) handleTokenRevoke(w http.ResponseWriter, r *http.Request) {

@@ -15,7 +15,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/auth"
 )
 
-var start = time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)
+func startTime() time.Time { return time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC) }
 
 func open(t *testing.T, dataDir string) (*apitoken.Store, error) {
 	t.Helper()
@@ -118,6 +118,7 @@ func TestOnlyTheWholeTokenIsAccepted(t *testing.T) {
 func TestExpiry(t *testing.T) {
 	t.Parallel()
 	s := mustOpen(t, t.TempDir())
+	start := startTime()
 	now := start
 	s.SetClock(func() time.Time { return now })
 	if _, _, err := s.Create("late", apitoken.Read, start); !errors.Is(err, apitoken.ErrExpiry) {
@@ -141,6 +142,7 @@ func TestLastUseIsRecordedInSteps(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	s := mustOpen(t, dir)
+	start := startTime()
 	now := start
 	s.SetClock(func() time.Time { return now })
 	plaintext, _ := create(t, s, apitoken.Read)
@@ -218,6 +220,21 @@ func TestTheStoreIsBounded(t *testing.T) {
 	}
 }
 
+// assertUnusable checks a store whose file cannot be used: openErr is what
+// opening it said.
+func assertUnusable(t *testing.T, s *apitoken.Store, openErr error, plaintext string) {
+	t.Helper()
+	if !errors.Is(openErr, apitoken.ErrUnusable) {
+		t.Fatalf("Open = %v, want ErrUnusable", openErr)
+	}
+	if _, err := s.Authenticate(plaintext); !errors.Is(err, apitoken.ErrUnusable) {
+		t.Errorf("Authenticate = %v, want ErrUnusable", err)
+	}
+	if _, _, err := s.Create("ci", apitoken.Read, time.Time{}); !errors.Is(err, apitoken.ErrUnusable) {
+		t.Errorf("Create = %v, want ErrUnusable", err)
+	}
+}
+
 // A file this version cannot read refuses everything, is not overwritten by a
 // new token, and is replaced only when every token is revoked.
 func TestAFileItCannotUseRefusesEveryToken(t *testing.T) {
@@ -241,15 +258,7 @@ func TestAFileItCannotUseRefusesEveryToken(t *testing.T) {
 				t.Fatal(err)
 			}
 			s, err := open(t, dir)
-			if !errors.Is(err, apitoken.ErrUnusable) {
-				t.Fatalf("Open = %v, want ErrUnusable", err)
-			}
-			if _, err = s.Authenticate(plaintext); !errors.Is(err, apitoken.ErrUnusable) {
-				t.Errorf("Authenticate = %v, want ErrUnusable", err)
-			}
-			if _, _, err = s.Create("ci", apitoken.Read, time.Time{}); !errors.Is(err, apitoken.ErrUnusable) {
-				t.Errorf("Create = %v, want ErrUnusable", err)
-			}
+			assertUnusable(t, s, err, plaintext)
 			if after, _ := os.ReadFile(tokenPath(dir)); string(after) != changed {
 				t.Error("the unusable file was changed")
 			}

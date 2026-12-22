@@ -1,27 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/MustardSeedNetworks/stem/main/docs/schemas/api/api-token-list.schema.json",
-  "$ref": "#/$defs/APITokenList",
+  "$ref": "#/$defs/TokenList",
   "$defs": {
-    "APITokenList": {
-      "properties": {
-        "tokens": {
-          "items": {
-            "$ref": "#/$defs/Token"
-          },
-          "type": "array"
-        },
-        "limit": {
-          "type": "integer"
-        }
-      },
-      "additionalProperties": false,
-      "type": "object",
-      "required": [
-        "tokens",
-        "limit"
-      ]
-    },
     "Token": {
       "properties": {
         "id": {
@@ -61,6 +42,25 @@
         "scope",
         "hint",
         "createdAt"
+      ]
+    },
+    "TokenList": {
+      "properties": {
+        "tokens": {
+          "items": {
+            "$ref": "#/$defs/Token"
+          },
+          "type": "array"
+        },
+        "limit": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "tokens",
+        "limit"
       ]
     }
   },

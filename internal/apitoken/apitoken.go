@@ -73,9 +73,11 @@ var (
 	ErrNotFound = errors.New("no such API token")
 	// ErrFull refuses a token past MaxTokens.
 	ErrFull = errors.New("too many API tokens")
-	// ErrName, ErrScope and ErrExpiry refuse a request for a new token.
-	ErrName   = errors.New("API token name is empty, too long or not plain text")
-	ErrScope  = errors.New("API token scope is not read or run")
+	// ErrName refuses a name for a new token.
+	ErrName = errors.New("API token name is empty, too long or not plain text")
+	// ErrScope refuses a scope for a new token.
+	ErrScope = errors.New("API token scope is not read or run")
+	// ErrExpiry refuses an expiry for a new token.
 	ErrExpiry = errors.New("API token expiry is not in the future")
 	// ErrUnusable reports a token file this version cannot use. Every token is
 	// refused until it is dealt with.

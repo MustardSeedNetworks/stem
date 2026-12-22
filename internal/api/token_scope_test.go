@@ -44,8 +44,10 @@ func publicRoutes() []string {
 	}
 }
 
-var everyMethod = []string{
-	http.MethodGet, http.MethodHead, http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete,
+func everyMethod() []string {
+	return []string{
+		http.MethodGet, http.MethodHead, http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete,
+	}
 }
 
 // newToken creates a token directly in the server's store.
@@ -60,7 +62,9 @@ func newToken(t *testing.T, s *api.Server, scope apitoken.Scope) (string, apitok
 
 // withToken sends one request with an API token and nothing else. The context
 // ends at once for the event stream, which otherwise never does.
-func withToken(t *testing.T, s http.Handler, secret, method, path, body string, cookies ...*http.Cookie) *httptest.ResponseRecorder {
+func withToken(
+	t *testing.T, s http.Handler, secret, method, path, body string, cookies ...*http.Cookie,
+) *httptest.ResponseRecorder {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
@@ -97,52 +101,61 @@ func TestRouteTableAgainstAPITokens(t *testing.T) {
 	records := api.CaptureLogText(t)
 	s := setupAuthTestServer(t)
 	secrets := plantSecrets(t, s)
-	allowed := tokenRoutesAllowed()
 	seen := map[string]bool{}
 
 	for _, scope := range []apitoken.Scope{apitoken.Read, apitoken.Run} {
 		secret, _ := newToken(t, s, scope)
 		secrets["the "+string(scope)+" token"] = secret
 		for _, policy := range capabilities(t) {
-			for _, method := range everyMethod {
+			for _, method := range everyMethod() {
+				seen[method+" "+policy.Path] = true
 				w := withToken(t, s, secret, method, examplePath(policy.Path), "{}")
 				name := string(scope) + ": " + method + " " + policy.Path
-				for what, value := range secrets {
-					if strings.Contains(w.Body.String(), value) {
-						t.Errorf("SECURITY: %s answered with %s", name, what)
-					}
-				}
+				assertNoSecret(t, name, w.Body.String(), secrets)
 				if len(w.Result().Cookies()) != 0 {
 					t.Errorf("SECURITY: %s set a cookie for a token", name)
 				}
-				needs, open := allowed[strings.Replace(method, http.MethodHead, http.MethodGet, 1)+" "+policy.Path]
-				seen[method+" "+policy.Path] = true
-				declared := slices.Contains(policy.Methods, method)
-				switch {
-				case slices.Contains(publicRoutes(), policy.Path):
-				case declared && open && scope.Allows(needs):
-					// The handler answers for itself: a run asked for with an
-					// empty body is its 400, a stop with nothing running its 409.
-					if w.Code == http.StatusUnauthorized || w.Code == http.StatusForbidden {
-						t.Errorf("%s: status %d, want the handler's own answer: %s", name, w.Code, w.Body)
-					}
-				case w.Code == http.StatusForbidden, w.Code == http.StatusMethodNotAllowed && !declared:
-				default:
-					t.Errorf("SECURITY: %s: status %d, want it refused: %s", name, w.Code, w.Body)
+				if !slices.Contains(publicRoutes(), policy.Path) {
+					assertScope(t, name, w, scope, method+" "+policy.Path, slices.Contains(policy.Methods, method))
 				}
 			}
 		}
 	}
-	for route := range allowed {
+	for route := range tokenRoutesAllowed() {
 		if !seen[route] {
 			t.Errorf("%s is listed as open to tokens but the daemon does not serve it", route)
 		}
 	}
-	log := records()
+	assertNoSecret(t, "the log", records(), secrets)
+}
+
+func assertNoSecret(t *testing.T, where, text string, secrets map[string]string) {
+	t.Helper()
 	for what, value := range secrets {
-		if strings.Contains(log, value) {
-			t.Errorf("SECURITY: %s reached the log", what)
+		if strings.Contains(text, value) {
+			t.Errorf("SECURITY: %s holds %s", where, what)
 		}
+	}
+}
+
+// assertScope checks one answer to a token of scope against the list above.
+// declared says that the route serves that method at all.
+func assertScope(
+	t *testing.T, name string, w *httptest.ResponseRecorder, scope apitoken.Scope, route string, declared bool,
+) {
+	t.Helper()
+	needs, open := tokenRoutesAllowed()[strings.Replace(route, http.MethodHead+" ", http.MethodGet+" ", 1)]
+	refused := w.Code == http.StatusForbidden || w.Code == http.StatusUnauthorized
+	switch {
+	case declared && open && scope.Allows(needs):
+		// The handler answers for itself: a run asked for with an empty body is
+		// its 400, a stop with nothing running its 409.
+		if refused {
+			t.Errorf("%s: status %d, want the handler's own answer: %s", name, w.Code, w.Body)
+		}
+	case w.Code == http.StatusForbidden, w.Code == http.StatusMethodNotAllowed && !declared:
+	default:
+		t.Errorf("SECURITY: %s: status %d, want it refused: %s", name, w.Code, w.Body)
 	}
 }
 
@@ -322,7 +335,7 @@ func TestCreatingAnAPIToken(t *testing.T) {
 	if w.Code != http.StatusCreated || w.Header().Get("Cache-Control") != "no-store" {
 		t.Fatalf("create: status %d, headers %v: %s", w.Code, w.Header(), w.Body)
 	}
-	var created api.APITokenCreated
+	var created api.TokenCreated
 	if err := json.Unmarshal(w.Body.Bytes(), &created); err != nil {
 		t.Fatal(err)
 	}

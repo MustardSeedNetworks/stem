@@ -34,6 +34,7 @@ func (s *Server) routes(reg *route.Registrar) []route.Route {
 			{Path: "/__capabilities", Handler: reg.ServeManifest, Methods: get, Scope: ScopePublic},
 		},
 		s.apiRoutes(),
+		s.measurementRoutes(),
 		s.runRoutes(),
 		s.tokenRoutes(),
 		s.updateRoutes(),
@@ -49,8 +50,68 @@ func (s *Server) routes(reg *route.Registrar) []route.Route {
 	)
 }
 
-// apiRoutes are the product routes: status, settings, runs, the reflector,
-// licensing and the module catalogue.
+// measurementRoutes start, stop and read tests and the reflector.
+func (s *Server) measurementRoutes() []route.Route {
+	get := []string{http.MethodGet}
+	post := []string{http.MethodPost}
+	return []route.Route{
+		// Test execution.
+		{
+			Path:    "/api/v1/test/start",
+			Handler: s.handleTestStart,
+			Methods: post,
+			Auth:    true,
+			CSRF:    true,
+			Limiter: limitAPI,
+			Scope:   ScopeRun,
+		},
+		{
+			Path:    "/api/v1/test/stop",
+			Handler: s.handleTestStop,
+			Methods: post,
+			Auth:    true,
+			CSRF:    true,
+			Limiter: limitAPI,
+			Scope:   ScopeRun,
+		},
+		{
+			Path:    "/api/v1/test/result",
+			Handler: s.handleTestResult,
+			Methods: get,
+			Auth:    true,
+			Limiter: limitAPI,
+			Scope:   ScopeRead,
+		},
+		// Reflector — reconfigures/inspects the dataplane, requires auth (#398).
+		{
+			Path:    "/api/v1/reflector/config",
+			Handler: s.handleReflectorConfig,
+			Methods: []string{http.MethodGet, http.MethodPost},
+			Auth:    true,
+			CSRF:    true,
+			Limiter: limitAPI,
+		},
+		{
+			Path:    "/api/v1/reflector/autostart",
+			Handler: s.handleReflectorAutostart,
+			Methods: post,
+			Auth:    true,
+			CSRF:    true,
+			Limiter: limitAPI,
+		},
+		{
+			Path:    "/api/v1/reflector/stats",
+			Handler: s.handleReflectorStats,
+			Methods: get,
+			Auth:    true,
+			Limiter: limitAPI,
+			Scope:   ScopeRead,
+		},
+	}
+}
+
+// apiRoutes are the other product routes: status, settings, licensing and the
+// module catalogue.
 func (s *Server) apiRoutes() []route.Route {
 	get := []string{http.MethodGet}
 	post := []string{http.MethodPost}
@@ -106,58 +167,6 @@ func (s *Server) apiRoutes() []route.Route {
 		// SSE stream — long-lived, unauthenticated (observational frames only).
 		// If privileged frames are ever published here, set Auth.
 		{Path: "/api/v1/events", Handler: s.handleSSEEvents, Methods: get, Scope: ScopePublic},
-		// Test execution.
-		{
-			Path:    "/api/v1/test/start",
-			Handler: s.handleTestStart,
-			Methods: post,
-			Auth:    true,
-			CSRF:    true,
-			Limiter: limitAPI,
-			Scope:   ScopeRun,
-		},
-		{
-			Path:    "/api/v1/test/stop",
-			Handler: s.handleTestStop,
-			Methods: post,
-			Auth:    true,
-			CSRF:    true,
-			Limiter: limitAPI,
-			Scope:   ScopeRun,
-		},
-		{
-			Path:    "/api/v1/test/result",
-			Handler: s.handleTestResult,
-			Methods: get,
-			Auth:    true,
-			Limiter: limitAPI,
-			Scope:   ScopeRead,
-		},
-		// Reflector — reconfigures/inspects the dataplane, requires auth (#398).
-		{
-			Path:    "/api/v1/reflector/config",
-			Handler: s.handleReflectorConfig,
-			Methods: getPost,
-			Auth:    true,
-			CSRF:    true,
-			Limiter: limitAPI,
-		},
-		{
-			Path:    "/api/v1/reflector/autostart",
-			Handler: s.handleReflectorAutostart,
-			Methods: post,
-			Auth:    true,
-			CSRF:    true,
-			Limiter: limitAPI,
-		},
-		{
-			Path:    "/api/v1/reflector/stats",
-			Handler: s.handleReflectorStats,
-			Methods: get,
-			Auth:    true,
-			Limiter: limitAPI,
-			Scope:   ScopeRead,
-		},
 		// License — entitlement state, so every route requires a session (#1317).
 		// ADR-0009's amendment records why the trial route's pre-session
 		// exemption was withdrawn.

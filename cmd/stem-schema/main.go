@@ -131,13 +131,13 @@ func schemaTargets() []schemaTarget {
 		},
 		{
 			// Settings > Account > API tokens: the tokens in force.
-			value:    &api.APITokenList{},
+			value:    &api.TokenList{},
 			filename: "api-token-list.schema.json",
 			title:    "APITokenList",
 		},
 		{
 			// A new token, the only answer that carries one.
-			value:    &api.APITokenCreated{},
+			value:    &api.TokenCreated{},
 			filename: "api-token-created.schema.json",
 			title:    "APITokenCreated",
 		},
