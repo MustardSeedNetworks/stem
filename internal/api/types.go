@@ -307,16 +307,25 @@ type AuthRefreshRequest struct {
 }
 
 // TestResultResponse for completed test results.
+// A run of several tests names each test type and module once, comma-separated;
+// each test's own verdict, criteria and measurements are in its step.
 type TestResultResponse struct {
-	Status   string        `json:"status"`
-	TestType string        `json:"testType,omitempty"`
-	Module   string        `json:"module,omitempty"`
-	Success  bool          `json:"success,omitempty"`
-	Error    string        `json:"error,omitempty"`
-	Message  string        `json:"message,omitempty"`
-	Data     any           `json:"data,omitempty"`
-	SuiteID  string        `json:"suiteId,omitempty"`
-	Steps    []RunPlanStep `json:"steps,omitempty"`
+	Status   string `json:"status"`
+	TestType string `json:"testType,omitempty"`
+	Module   string `json:"module,omitempty"`
+	// Verdict is what the run concluded. It is absent until the run ends, and
+	// for a reflector, which concludes nothing; only "pass" is a pass.
+	Verdict modtypes.Verdict `json:"verdict,omitempty" jsonschema:"enum=pass,enum=fail,enum=inconclusive,enum=error"`
+	// Error is why the verdict is fail or error, Message why it is
+	// inconclusive.
+	Error   string `json:"error,omitempty"`
+	Message string `json:"message,omitempty"`
+	// Criteria are the limits a test was judged against, by name; absent for a
+	// test that has none.
+	Criteria modtypes.Criteria `json:"criteria,omitempty"`
+	Data     any               `json:"data,omitempty"`
+	SuiteID  string            `json:"suiteId,omitempty"`
+	Steps    []RunPlanStep     `json:"steps,omitempty"`
 	// StartedAt, CompletedAt and DurationMs are the daemon's own record of
 	// the run. CompletedAt and DurationMs appear together, once the run has
 	// ended; DurationMs is milliseconds, and a pointer because a run that
@@ -429,7 +438,7 @@ type Stats struct {
 type RunPlanStep struct {
 	TestType string              `json:"testType"`
 	Module   string              `json:"module"`
-	Status   string              `json:"status"           jsonschema:"enum=pending,enum=running,enum=passed,enum=failed,enum=skipped,enum=cancelled"`
+	Status   string              `json:"status"           jsonschema:"enum=pending,enum=running,enum=passed,enum=failed,enum=inconclusive,enum=skipped,enum=cancelled"`
 	Config   *TestConfig         `json:"config,omitempty"`
 	Error    string              `json:"error,omitempty"`
 	Result   *TestResultResponse `json:"result,omitempty"`

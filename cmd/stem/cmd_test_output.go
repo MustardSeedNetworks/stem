@@ -10,7 +10,9 @@ package main
 
 import (
 	"fmt"
+	"maps"
 	"os"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -18,16 +20,26 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/api"
 )
 
+// criteriaPrefix marks a limit the test was judged against, apart from what it
+// measured.
+const criteriaPrefix = "criteria."
+
 // renderSteps prints each step of a run plan with its own measurements. The
 // CLI always submits a run plan, whose result has no top-level data: each
 // step's measurements are under steps[].result.data (stem#1682).
 func renderSteps(steps []api.RunPlanStep) {
 	for i, step := range steps {
 		_, _ = fmt.Fprintf(os.Stdout, "\nStep %d/%d %s: %s\n", i+1, len(steps), step.TestType, step.Status)
+		if step.Result != nil && step.Result.Message != "" {
+			_, _ = fmt.Fprintf(os.Stdout, "  %-28s %s\n", "note", step.Result.Message)
+		}
 		if step.Error != "" {
 			_, _ = fmt.Fprintf(os.Stdout, "  %-28s %s\n", "error", step.Error)
 		}
 		if step.Result != nil {
+			for _, name := range slices.Sorted(maps.Keys(step.Result.Criteria)) {
+				_, _ = fmt.Fprintf(os.Stdout, "  %-28s %s\n", criteriaPrefix+name, scalar(step.Result.Criteria[name]))
+			}
 			renderResult(step.Result.Data)
 		}
 	}
@@ -35,16 +47,33 @@ func renderSteps(steps []api.RunPlanStep) {
 
 // stepRows turns a run plan's results into CSV rows, one per measurement
 // (per frame size, where the step measured several), each named by its step.
-// A measurement's nested values are flattened into columns by path, so the
-// rates and delays under each row's data are not dropped as non-scalars.
+// Every row carries its step's status and its own verdict, and a step with no
+// measurement still has a row, so a failed or skipped test is not absent from
+// the file. A measurement's nested values are flattened into columns by path,
+// so the rates and delays under each row's data are not dropped as non-scalars.
 func stepRows(steps []api.RunPlanStep) []any {
 	var rows []any
 	for _, step := range steps {
-		if step.Result == nil {
-			continue
+		var measurements []map[string]any
+		verdict := ""
+		if step.Result != nil {
+			measurements = asRows(step.Result.Data)
+			verdict = string(step.Result.Verdict)
 		}
-		for _, measurement := range asRows(step.Result.Data) {
-			row := map[string]any{"testType": step.TestType}
+		if len(measurements) == 0 {
+			measurements = []map[string]any{{}}
+		}
+		for _, measurement := range measurements {
+			row := map[string]any{"testType": step.TestType, "status": step.Status}
+			// A frame size's row says its own verdict and reason.
+			if _, ownVerdict := measurement["verdict"]; !ownVerdict {
+				row["verdict"], row["reason"] = verdict, stepReason(step)
+			}
+			if step.Result != nil {
+				for name, limit := range step.Result.Criteria {
+					row[criteriaPrefix+name] = limit
+				}
+			}
 			for _, leaf := range flatten("", measurement) {
 				row[leaf.key] = leaf.value
 			}
@@ -52,6 +81,14 @@ func stepRows(steps []api.RunPlanStep) []any {
 		}
 	}
 	return rows
+}
+
+// stepReason is why a step is not a pass, empty when it is one.
+func stepReason(step api.RunPlanStep) string {
+	if step.Error == "" && step.Result != nil {
+		return step.Result.Message
+	}
+	return step.Error
 }
 
 // renderResult prints the daemon's result as sorted key/value lines.

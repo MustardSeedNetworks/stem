@@ -746,6 +746,12 @@ stem status > /dev/null; case $? in
 esac
 ```
 
+`stem test` returns `0` only when every test in the run passed its acceptance
+criteria. `1` is a run that failed, was cancelled or did not measure. `2` is a
+run that finished without a verdict, because a test in it has no acceptance
+criteria (RFC 2544 latency and frame loss, Y.1731, RFC 6349 path, custom
+streams, and the RFC 2889 tests other than forwarding).
+
 A backup holds credentials and the TLS private key. It is written readable by
 its owner alone and is never overwritten; keep it as you would the data
 directory itself.

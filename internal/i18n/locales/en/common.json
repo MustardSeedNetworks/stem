@@ -44,6 +44,7 @@
     "stopped": "Stopped",
     "paused": "Paused",
     "passed": "Passed",
+    "inconclusive": "No verdict",
     "failed": "Failed",
     "idle": "Idle",
     "ready": "Ready",

@@ -23,7 +23,7 @@ const oneRun = [
     testType: 'RFC 2544 throughput',
     module: 'benchmark',
     status: 'completed',
-    success: true,
+    verdict: 'pass',
     completedAt: '2026-08-17T10:00:00Z',
   },
 ];

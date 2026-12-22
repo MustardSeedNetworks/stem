@@ -14,7 +14,7 @@ import (
 // size, so they refuse IMIX before touching the dataplane rather than
 // measure a fixed size under the IMIX label.
 func TestBurstTestsRefuseIMIX(t *testing.T) {
-	exec := benchmark.NewExecutorWithContext(nil)
+	exec := benchmark.NewExecutorWithDataplane(nil)
 	for _, testType := range []string{"rfc2544_back_to_back", "rfc2544_system_recovery", "rfc2544_reset", "rfc2544_frame_loss"} {
 		_, err := exec.Execute(testType, &modtypes.TestConfig{FrameMix: modtypes.SimpleIMIX()})
 		if !errors.Is(err, modtypes.ErrInvalidFrameMix) {

@@ -77,7 +77,7 @@ func (*heldExecutor) Close() {}
 
 func (e *heldExecutor) Execute(testType string, _ *modtypes.TestConfig) (*modtypes.Result, error) {
 	<-e.release
-	return &modtypes.Result{TestType: testType, Success: true}, nil
+	return &modtypes.Result{TestType: testType, Verdict: modtypes.VerdictPass}, nil
 }
 
 // A run plan holds the run lock from its start until its worker returns, and

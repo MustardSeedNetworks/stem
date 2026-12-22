@@ -11,10 +11,11 @@
 
 import { Alert } from '@mustardseednetworks/ui-shared/Alert';
 import { Card } from '@mustardseednetworks/ui-shared/Card';
-import { StatusPill, type StatusTone } from '@mustardseednetworks/ui-shared/StatusPill';
+import { StatusPill } from '@mustardseednetworks/ui-shared/StatusPill';
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useModuleLabel } from '../lib/useModuleLabel';
+import { runOutcome, stepOutcome } from '../lib/verdict';
 import type { Stats, TestResult } from '../types/api';
 import { ActionErrorNotice } from './ActionErrorNotice';
 
@@ -69,16 +70,6 @@ export interface TestResultsProps {
   errorHint?: string | undefined;
 }
 
-const STEP_TONES: Record<string, StatusTone> = {
-  completed: 'success',
-  passed: 'success',
-  failed: 'error',
-  error: 'error',
-  running: 'info',
-  stopped: 'warning',
-  cancelled: 'warning',
-};
-
 export function TestResults({
   testStatus,
   result,
@@ -112,20 +103,12 @@ export function TestResults({
     }
   }
 
-  // A run the operator stopped has no verdict: result.success is the start
-  // acknowledgement for a reflector, so reading it would print PASSED over a
-  // run that never finished (#1248).
-  const stopped = result.status === 'stopped';
-  const verdict: { tone: StatusTone; label: string } = stopped
-    ? { tone: 'warning', label: t('status.stopped') }
-    : result.success
-      ? { tone: 'success', label: t('status.passed') }
-      : { tone: 'error', label: t('status.failed') };
+  const outcome = runOutcome(t, result);
 
   return (
     <Card
       title={t('labels.testResults')}
-      headerAction={<StatusPill tone={verdict.tone} label={verdict.label} />}
+      headerAction={<StatusPill tone={outcome.tone} label={outcome.label} />}
       data-testid="test-results"
     >
       <p className="text-base font-semibold text-text-primary">{result.testType}</p>
@@ -157,12 +140,14 @@ export function TestResults({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-medium text-text-primary">{step.testType}</span>
                 <StatusPill
-                  tone={STEP_TONES[step.status] ?? 'unknown'}
-                  label={t(`status.${step.status}`, { defaultValue: step.status })}
+                  {...stepOutcome(t, { status: step.status, verdict: step.result?.verdict })}
                 />
               </div>
               {step.error ? (
                 <p className="mt-1 text-sm text-status-error-strong">{step.error}</p>
+              ) : null}
+              {step.result?.message ? (
+                <p className="mt-1 text-sm text-text-muted">{step.result.message}</p>
               ) : null}
               <HostLimitedWarning data={step.result?.data} className="mt-2" />
               {step.result?.data ? (

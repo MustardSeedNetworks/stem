@@ -30,7 +30,7 @@ func skipRealDataplaneInShort(t *testing.T) {
 
 // TestGetLoadLevels tests the getLoadLevels helper function.
 func TestGetLoadLevels(t *testing.T) {
-	exec := benchmark.NewExecutorWithContext(nil)
+	exec := benchmark.NewExecutorWithDataplane(nil)
 
 	tests := []struct {
 		name     string
@@ -103,7 +103,7 @@ func TestGetLoadLevels(t *testing.T) {
 
 // TestGetFrameLossParams tests the getFrameLossParams helper function.
 func TestGetFrameLossParams(t *testing.T) {
-	exec := benchmark.NewExecutorWithContext(nil)
+	exec := benchmark.NewExecutorWithDataplane(nil)
 
 	tests := []struct {
 		name         string
@@ -192,7 +192,7 @@ func TestGetFrameLossParams(t *testing.T) {
 
 // TestGetBackToBackParams tests the getBackToBackParams helper function.
 func TestGetBackToBackParams(t *testing.T) {
-	exec := benchmark.NewExecutorWithContext(nil)
+	exec := benchmark.NewExecutorWithDataplane(nil)
 
 	tests := []struct {
 		name           string
@@ -271,7 +271,7 @@ func TestGetBackToBackParams(t *testing.T) {
 
 // TestGetRecoveryParams tests the getRecoveryParams helper function.
 func TestGetRecoveryParams(t *testing.T) {
-	exec := benchmark.NewExecutorWithContext(nil)
+	exec := benchmark.NewExecutorWithDataplane(nil)
 
 	tests := []struct {
 		name             string
@@ -350,7 +350,7 @@ func TestGetRecoveryParams(t *testing.T) {
 
 // TestExecuteInvalidTestTypeInternal tests invalid test type handling.
 func TestExecuteInvalidTestTypeInternal(t *testing.T) {
-	exec := benchmark.NewExecutorWithContext(nil)
+	exec := benchmark.NewExecutorWithDataplane(nil)
 
 	cfg := &modtypes.TestConfig{
 		Interface: "lo",
@@ -379,7 +379,7 @@ func TestExecuteInvalidTestTypeInternal(t *testing.T) {
 
 // TestExecuteNilConfigInternal tests nil config handling.
 func TestExecuteNilConfigInternal(t *testing.T) {
-	exec := benchmark.NewExecutorWithContext(nil)
+	exec := benchmark.NewExecutorWithDataplane(nil)
 
 	validTests := []string{
 		"rfc2544_throughput",
@@ -405,7 +405,7 @@ func TestExecuteNilConfigInternal(t *testing.T) {
 
 // TestConfigureContextNilContext tests configureContext with nil context.
 func TestConfigureContextNilContext(t *testing.T) {
-	exec := benchmark.NewExecutorWithContext(nil)
+	exec := benchmark.NewExecutorWithDataplane(nil)
 
 	cfg := &modtypes.TestConfig{
 		Interface: "lo",
@@ -484,7 +484,7 @@ func TestDefaultConstants(t *testing.T) {
 
 // TestExecutorWithNilContext tests executor behavior with nil context.
 func TestExecutorWithNilContext(t *testing.T) {
-	exec := benchmark.NewExecutorWithContext(nil)
+	exec := benchmark.NewExecutorWithDataplane(nil)
 
 	// Module methods should work.
 	if exec.Name() != benchmark.ModuleName {
@@ -516,17 +516,17 @@ func verifyErrorResult(t *testing.T, result *modtypes.Result, testType string) {
 	if result.ModuleName != benchmark.ModuleName {
 		t.Errorf("Result.benchmark.ModuleName = %q, want %q", result.ModuleName, benchmark.ModuleName)
 	}
-	if result.Success {
-		t.Error("Result.Success should be false when configureContext fails")
+	if result.Verdict == modtypes.VerdictPass {
+		t.Error("the result passed though configureContext fails")
 	}
-	if result.Error == "" {
+	if result.Reason == "" {
 		t.Error("Result.Error should be populated when configureContext fails")
 	}
 }
 
 // TestExecuteConfigureContextError tests Execute when configureContext fails.
 func TestExecuteConfigureContextError(t *testing.T) {
-	exec := benchmark.NewExecutorWithContext(nil)
+	exec := benchmark.NewExecutorWithDataplane(nil)
 
 	cfg := &modtypes.TestConfig{
 		Interface: "lo",
@@ -558,7 +558,7 @@ func TestExecuteConfigureContextError(t *testing.T) {
 
 // TestConfigureContextWithDuration tests configureContext with various durations.
 func TestConfigureContextWithDuration(t *testing.T) {
-	exec := benchmark.NewExecutorWithContext(nil)
+	exec := benchmark.NewExecutorWithDataplane(nil)
 
 	tests := []struct {
 		name     string
@@ -588,7 +588,7 @@ func TestConfigureContextWithDuration(t *testing.T) {
 
 // TestConfigureContextWithWarmup tests configureContext with various warmup values.
 func TestConfigureContextWithWarmupHelper(t *testing.T) {
-	exec := benchmark.NewExecutorWithContext(nil)
+	exec := benchmark.NewExecutorWithDataplane(nil)
 
 	tests := []struct {
 		name   string
@@ -624,7 +624,7 @@ func TestExecuteWithTestContext(t *testing.T) {
 	skipRealDataplaneInShort(t)
 	// Use NewTestContext which returns a valid but non-functional context.
 	ctx := dataplane.NewTestContext()
-	exec := benchmark.NewExecutorWithContext(ctx)
+	exec := benchmark.NewExecutorWithDataplane(ctx)
 	defer exec.Close()
 
 	testCases := []struct {
@@ -705,8 +705,8 @@ func verifySuccessResult(t *testing.T, result *modtypes.Result) {
 		t.Error("Execute returned nil result without error")
 		return
 	}
-	if !result.Success {
-		t.Error("Result.Success should be true when no error")
+	if result.Verdict != modtypes.VerdictPass {
+		t.Error("no error and no pass")
 	}
 }
 
@@ -722,10 +722,10 @@ func verifyFailureResult(t *testing.T, result *modtypes.Result, testType string)
 	if result.ModuleName != benchmark.ModuleName {
 		t.Errorf("Result.benchmark.ModuleName = %q, want %q", result.ModuleName, benchmark.ModuleName)
 	}
-	if result.Success {
-		t.Error("Result.Success should be false when error")
+	if result.Verdict == modtypes.VerdictPass {
+		t.Error("the result passed though error")
 	}
-	if result.Error == "" {
+	if result.Reason == "" {
 		t.Error("Result.Error should not be empty when error")
 	}
 }
@@ -734,7 +734,7 @@ func verifyFailureResult(t *testing.T, result *modtypes.Result, testType string)
 func TestExecuteWithTestContextFrameSize(t *testing.T) {
 	skipRealDataplaneInShort(t)
 	ctx := dataplane.NewTestContext()
-	exec := benchmark.NewExecutorWithContext(ctx)
+	exec := benchmark.NewExecutorWithDataplane(ctx)
 	defer exec.Close()
 
 	frameSizes := []uint32{0, 64, 128, 256, 512, 1024, 1280, 1518, 9000}
@@ -757,7 +757,7 @@ func TestExecuteWithTestContextFrameSize(t *testing.T) {
 func TestExecuteWithTestContextDefaultBranch(t *testing.T) {
 	skipRealDataplaneInShort(t)
 	ctx := dataplane.NewTestContext()
-	exec := benchmark.NewExecutorWithContext(ctx)
+	exec := benchmark.NewExecutorWithDataplane(ctx)
 	defer exec.Close()
 
 	// This should never happen because CanRun check comes first,
@@ -781,7 +781,7 @@ func TestExecuteWithTestContextDefaultBranch(t *testing.T) {
 // TestCloseWithTestContext tests Close with a valid context.
 func TestCloseWithTestContext(_ *testing.T) {
 	ctx := dataplane.NewTestContext()
-	exec := benchmark.NewExecutorWithContext(ctx)
+	exec := benchmark.NewExecutorWithDataplane(ctx)
 
 	// Close should not panic.
 	exec.Close()
@@ -791,13 +791,13 @@ func TestCloseWithTestContext(_ *testing.T) {
 	exec.Close()
 }
 
-// TestNewExecutorWithTestContext tests NewExecutorWithContext with test context.
+// TestNewExecutorWithTestContext tests NewExecutorWithDataplane with test context.
 func TestNewExecutorWithTestContext(t *testing.T) {
 	ctx := dataplane.NewTestContext()
-	exec := benchmark.NewExecutorWithContext(ctx)
+	exec := benchmark.NewExecutorWithDataplane(ctx)
 
 	if exec == nil {
-		t.Fatal("NewExecutorWithContext returned nil")
+		t.Fatal("NewExecutorWithDataplane returned nil")
 	}
 	if exec.Name() != benchmark.ModuleName {
 		t.Errorf("Name() = %q, want %q", exec.Name(), benchmark.ModuleName)
@@ -809,7 +809,7 @@ func TestNewExecutorWithTestContext(t *testing.T) {
 // TestExecutorSupportsExecutionWithTestContext tests SupportsExecution.
 func TestExecutorSupportsExecutionWithTestContext(t *testing.T) {
 	ctx := dataplane.NewTestContext()
-	exec := benchmark.NewExecutorWithContext(ctx)
+	exec := benchmark.NewExecutorWithDataplane(ctx)
 	defer exec.Close()
 
 	if !exec.SupportsExecution() {
@@ -821,7 +821,7 @@ func TestExecutorSupportsExecutionWithTestContext(t *testing.T) {
 func TestConfigureContextWithTestContext(t *testing.T) {
 	skipRealDataplaneInShort(t)
 	ctx := dataplane.NewTestContext()
-	exec := benchmark.NewExecutorWithContext(ctx)
+	exec := benchmark.NewExecutorWithDataplane(ctx)
 	defer exec.Close()
 
 	tests := []struct {

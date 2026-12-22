@@ -10,7 +10,7 @@ const passed: HistoricalResult = {
   startedAt: '2026-08-17T09:58:00Z',
   completedAt: '2026-08-17T10:00:00Z',
   duration: 120000,
-  success: true,
+  verdict: 'pass',
   metrics: { throughput_mbps: 940, frame_size: 1518 },
 };
 
@@ -20,7 +20,7 @@ const failed: HistoricalResult = {
   module: 'servicetest',
   status: 'error',
   completedAt: '2026-08-17T11:00:00Z',
-  success: false,
+  verdict: 'fail',
   error: 'peer unreachable, "no reply"',
   metrics: { loss_pct: '-0.5', latency_us: -1 },
 };
@@ -53,6 +53,45 @@ describe('historyToCsv', () => {
     const [, row] = parse(historyToCsv([noVerdict]));
 
     expect(row.split(',')[4]).toBe('');
+  });
+
+  it.each([
+    ['pass', 'PASS'],
+    ['fail', 'FAIL'],
+    ['inconclusive', 'INCONCLUSIVE'],
+    ['error', 'ERROR'],
+  ] as const)('writes the verdict %s as %s', (verdict, cell) => {
+    const [, row] = parse(historyToCsv([{ ...passed, verdict }]));
+
+    expect(row.split(',')[4]).toBe(cell);
+  });
+
+  it('writes a row per test of a run, with its verdict, limits and measurements', () => {
+    const run: HistoricalResult = {
+      id: 'run-1',
+      testType: 'tsn_latency, y1731_loss',
+      module: 'certify, measure',
+      status: 'error',
+      verdict: 'fail',
+      steps: [
+        {
+          testType: 'tsn_latency',
+          module: 'certify',
+          status: 'failed',
+          verdict: 'fail',
+          reason: 'too slow',
+          criteria: { maxLatencyNs: 1000 },
+          metrics: { LatencyMaxNs: 2000, OverallPassed: false },
+        },
+        { testType: 'y1731_loss', module: 'measure', status: 'skipped' },
+      ],
+    };
+
+    expect(parse(historyToCsv([run]))).toEqual([
+      'id,testType,module,status,verdict,startedAt,completedAt,durationMs,error,LatencyMaxNs,OverallPassed,criteria.maxLatencyNs',
+      'run-1,tsn_latency,certify,failed,FAIL,,,,too slow,2000,false,1000',
+      'run-1,y1731_loss,measure,skipped,,,,,,,,',
+    ]);
   });
 
   it('keeps a formula-shaped string as text but a negative number as a number', () => {

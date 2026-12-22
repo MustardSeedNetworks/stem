@@ -575,11 +575,11 @@ func TestExecutorExecuteValidTestTypesWithNilDataplane(t *testing.T) {
 			if result == nil {
 				t.Fatalf("Execute(%q) should return a result describing the failure", testType)
 			}
-			if result.Success {
-				t.Errorf("Execute(%q) Success = true, want false", testType)
+			if result.Verdict == modtypes.VerdictPass {
+				t.Errorf("Execute(%q) passed without a dataplane", testType)
 			}
-			if !strings.Contains(result.Error, "dataplane") {
-				t.Errorf("Execute(%q) error = %q, want it to mention dataplane", testType, result.Error)
+			if !strings.Contains(result.Reason, "dataplane") {
+				t.Errorf("Execute(%q) error = %q, want it to mention dataplane", testType, result.Reason)
 			}
 			if result.TestType != testType {
 				t.Errorf("Result.TestType = %q, want %q", result.TestType, testType)
@@ -676,11 +676,11 @@ func TestExecutorWithConfigs(t *testing.T) {
 		if err == nil {
 			t.Fatal("Execute should return an error when dataplane is nil")
 		}
-		if result == nil || result.Success {
+		if result == nil || result.Verdict == modtypes.VerdictPass {
 			t.Fatalf("Result should report failure, got %#v", result)
 		}
-		if !strings.Contains(result.Error, "dataplane") {
-			t.Errorf("Result.Error = %q, want it to mention dataplane", result.Error)
+		if !strings.Contains(result.Reason, "dataplane") {
+			t.Errorf("Result.Error = %q, want it to mention dataplane", result.Reason)
 		}
 	})
 
@@ -704,7 +704,7 @@ func TestExecutorWithConfigs(t *testing.T) {
 		if err == nil {
 			t.Fatal("Execute should return an error when dataplane is nil")
 		}
-		if result == nil || result.Success {
+		if result == nil || result.Verdict == modtypes.VerdictPass {
 			t.Fatalf("Result should report failure, got %#v", result)
 		}
 	})

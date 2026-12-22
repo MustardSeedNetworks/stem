@@ -26,17 +26,18 @@ var (
 
 // throughputVerdict decides whether a completed search measured a throughput.
 // A zero result is worse than failing, because an operator cannot tell it from
-// a link that genuinely carries nothing. The search only moves OfferedRatePct
-// off zero at a trial that met the loss criterion, so zero after at least one
-// trial means none did.
+// a link that genuinely carries nothing. Traffic is checked before the rate: a
+// trial that sent nothing lost nothing, so it meets every loss criterion. The
+// search only moves OfferedRatePct off zero at a trial that met the criterion,
+// so zero after at least one trial means none did.
 func throughputVerdict(r ThroughputResult) error {
 	switch {
-	case r.Iterations == 0:
+	case r.Iterations == 0, r.FramesTested == 0:
 		return fmt.Errorf("throughput test %w", ErrNoTrialsRun)
-	case r.OfferedRatePct > 0:
-		return nil
 	case r.FramesReceived == 0:
 		return fmt.Errorf("throughput test %w", ErrNoFramesReturned)
+	case r.OfferedRatePct > 0:
+		return nil
 	default:
 		return ErrThroughputNoPassingRate
 	}

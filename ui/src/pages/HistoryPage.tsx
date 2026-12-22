@@ -17,34 +17,29 @@ import { ConfirmDialog } from '@mustardseednetworks/ui-shared/ConfirmDialog';
 import { DataTable, type DataTableColumn } from '@mustardseednetworks/ui-shared/DataTable';
 import { EmptyState } from '@mustardseednetworks/ui-shared/EmptyState';
 import { SegmentedControl } from '@mustardseednetworks/ui-shared/SegmentedControl';
-import { StatusPill, type StatusTone } from '@mustardseednetworks/ui-shared/StatusPill';
+import { StatusPill } from '@mustardseednetworks/ui-shared/StatusPill';
 import { useTableLabels } from '@mustardseednetworks/ui-shared/useTableLabels';
 import { History } from 'lucide-react';
 import { type JSX, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useModuleLabel } from '../lib/useModuleLabel';
+import { isFailure, runOutcome, stepOutcome } from '../lib/verdict';
 import {
   downloadFile,
   exportFileName,
   historyToCsv,
   historyToJson,
 } from '../stores/history-export';
-import { HISTORY_MAX_ITEMS, type HistoricalResult, useHistoryStore } from '../stores/history-store';
+import {
+  HISTORY_MAX_ITEMS,
+  type HistoricalResult,
+  type HistoricalStep,
+  type Metrics,
+  useHistoryStore,
+} from '../stores/history-store';
 import { RefreshAction } from '../ui/PageActions';
 
 type Facet = 'all' | 'failed';
-
-/**
- * A run that recorded no verdict is unknown, not a pass. `success` is optional
- * on the wire, and treating a missing verdict as success is how a broken run
- * comes to look like a good one.
- */
-function runTone(result: HistoricalResult): StatusTone {
-  if (result.success === undefined) {
-    return 'unknown';
-  }
-  return result.success ? 'success' : 'error';
-}
 
 function formatDuration(ms?: number): string {
   if (ms === undefined) {
@@ -80,16 +75,9 @@ export function HistoryPage(): JSX.Element {
     selectRow: (row) => tCommon('table.selectRow', { name: row.testType }),
   });
 
-  const failedCount = results.filter((r) => r.success === false).length;
-  const shown = facet === 'failed' ? results.filter((r) => r.success === false) : results;
+  const failedCount = results.filter((r) => isFailure(r.verdict)).length;
+  const shown = facet === 'failed' ? results.filter((r) => isFailure(r.verdict)) : results;
   const selected = shown.find((r) => r.id === selectedId) ?? shown[0] ?? null;
-
-  const verdictLabel = (result: HistoricalResult): string => {
-    if (result.success === undefined) {
-      return t('history.noVerdict');
-    }
-    return result.success ? t('history.passed') : t('history.failed');
-  };
 
   const columns: DataTableColumn<HistoricalResult>[] = [
     {
@@ -113,8 +101,8 @@ export function HistoryPage(): JSX.Element {
     {
       key: 'verdict',
       header: t('history.colVerdict'),
-      cell: (r) => <StatusPill tone={runTone(r)} label={verdictLabel(r)} />,
-      sortValue: (r) => verdictLabel(r),
+      cell: (r) => <StatusPill {...runOutcome(tCommon, r)} />,
+      sortValue: (r) => runOutcome(tCommon, r).label,
     },
   ];
 
@@ -204,7 +192,7 @@ export function HistoryPage(): JSX.Element {
       {selected ? (
         <Card
           title={selected.testType}
-          headerAction={<StatusPill tone={runTone(selected)} label={verdictLabel(selected)} />}
+          headerAction={<StatusPill {...runOutcome(tCommon, selected)} />}
           data-testid="history-detail"
         >
           <p className="mb-3 text-sm text-text-muted">
@@ -231,7 +219,10 @@ export function HistoryPage(): JSX.Element {
             ))}
           </dl>
 
-          <RunMetrics metrics={selected.metrics} />
+          <Measurements title={t('history.metrics')} values={selected.metrics} />
+          {selected.steps?.map((step, index) => (
+            <StepDetail key={`${step.testType}-${index}`} step={step} />
+          ))}
 
           <div className="mt-4 border-t border-hairline pt-3">
             <Button
@@ -272,20 +263,36 @@ export function HistoryPage(): JSX.Element {
   );
 }
 
-/** The run's measurements: label and value pairs. */
-function RunMetrics({
-  metrics,
-}: {
-  metrics?: Record<string, number | string>;
-}): JSX.Element | null {
+/** One test of the run: its verdict and reason, its limits, its measurements. */
+function StepDetail({ step }: { step: HistoricalStep }): JSX.Element {
   const { t } = useTranslation('pages');
-  const entries = Object.entries(metrics ?? {});
+  const { t: tCommon } = useTranslation('common');
+  const moduleLabel = useModuleLabel();
+  return (
+    <section className="mt-4 border-t border-hairline pt-3" data-testid="history-step">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="font-medium text-text-primary">
+          {step.testType}
+          <span className="ml-2 text-sm text-text-muted">{moduleLabel(step.module)}</span>
+        </h3>
+        <StatusPill {...stepOutcome(tCommon, step)} />
+      </div>
+      {step.reason ? <p className="mt-1 text-sm text-text-muted">{step.reason}</p> : null}
+      <Measurements title={t('history.criteria')} values={step.criteria} />
+      <Measurements title={t('history.metrics')} values={step.metrics} />
+    </section>
+  );
+}
+
+/** Label and value pairs under a heading; nothing without any. */
+function Measurements({ title, values }: { title: string; values?: Metrics }): JSX.Element | null {
+  const entries = Object.entries(values ?? {});
   if (entries.length === 0) {
     return null;
   }
   return (
     <div className="mt-4 border-t border-hairline pt-3">
-      <p className="kicker mb-2">{t('history.metrics')}</p>
+      <p className="kicker mb-2">{title}</p>
       <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {entries.map(([key, value]) => (
           <div key={key}>

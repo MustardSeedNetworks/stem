@@ -291,8 +291,8 @@ int rfc2889_learning_test(rfc2544_ctx_t *ctx, const rfc2889_config_t *config,
 
         result->addresses_learned += (uint32_t)trial.packets_sent;
 
-        /* Success if loss < 1% (switch keeping up with learning) */
-        bool success = (trial.loss_pct < 1.0);
+        /* Success if loss is low (switch keeping up with learning) */
+        bool success = (trial.loss_pct < RFC2889_LEARNING_MAX_LOSS_PCT);
 
         if (success) {
             best_rate = test_rate;

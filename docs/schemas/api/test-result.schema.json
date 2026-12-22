@@ -3,6 +3,12 @@
   "$id": "https://raw.githubusercontent.com/MustardSeedNetworks/stem/main/docs/schemas/api/test-result.schema.json",
   "$ref": "#/$defs/TestResultResponse",
   "$defs": {
+    "Criteria": {
+      "additionalProperties": {
+        "type": "number"
+      },
+      "type": "object"
+    },
     "FrameMixEntry": {
       "properties": {
         "size": {
@@ -232,6 +238,7 @@
             "running",
             "passed",
             "failed",
+            "inconclusive",
             "skipped",
             "cancelled"
           ]
@@ -352,14 +359,23 @@
         "module": {
           "type": "string"
         },
-        "success": {
-          "type": "boolean"
+        "verdict": {
+          "type": "string",
+          "enum": [
+            "pass",
+            "fail",
+            "inconclusive",
+            "error"
+          ]
         },
         "error": {
           "type": "string"
         },
         "message": {
           "type": "string"
+        },
+        "criteria": {
+          "$ref": "#/$defs/Criteria"
         },
         "data": true,
         "suiteId": {

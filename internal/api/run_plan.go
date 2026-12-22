@@ -3,6 +3,7 @@
 package api
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -22,12 +23,18 @@ const (
 	stepRunning = "running"
 	stepPassed  = "passed"
 	stepFailed  = "failed"
-	stepSkipped = "skipped"
+	// stepInconclusive is a step that measured and had nothing to judge the
+	// measurement against. It does not stop the plan.
+	stepInconclusive = "inconclusive"
+	stepSkipped      = "skipped"
 
 	// runPlanWorker names the supervised worker in the log line an operator
 	// reads when a run faults.
 	runPlanWorker = "run-plan"
 )
+
+// errNoResult reports an executor that returned neither a result nor an error.
+var errNoResult = errors.New("test returned no result")
 
 type runPlan struct {
 	ID              string
@@ -118,6 +125,7 @@ func (s *Server) runPlanFailed(runID uint64) {
 		step := &s.runPlan.Steps[current]
 		step.Status = stepFailed
 		step.Error = "Test execution failed"
+		step.Result = stepResponse(*step, modtypes.VerdictError, step.Error, nil)
 		s.runPlan.StepElapsedSec = int64(time.Since(s.runPlan.StepStarted).Seconds())
 	}
 	for later := current + 1; later < len(s.runPlan.Steps); later++ {
@@ -128,7 +136,7 @@ func (s *Server) runPlanFailed(runID uint64) {
 	s.currentTest = ""
 	s.currentRunID = ""
 	s.currentModule = ""
-	s.testResult = s.planResult(false, "Run plan failed")
+	s.testResult = s.planResult(modtypes.VerdictError, "Run plan failed")
 }
 
 func (s *Server) runTestPlan(runID uint64, iface string) {
@@ -207,7 +215,9 @@ func (s *Server) executePlanStep(
 		if result == nil {
 			return nil, execErr
 		}
-		return withPacketPath(exec, stepResponse(step, result.Success, result.Error, result.Data)), execErr
+		response := stepResponse(step, result.Verdict, result.Reason, result.Data)
+		response.Criteria = result.Criteria
+		return withPacketPath(exec, response), execErr
 	}
 	response, execErr := s.executeEachFrameSize(runID, exec, plan, iface, step, runs)
 	return withPacketPath(exec, response), execErr
@@ -236,12 +246,12 @@ func withPacketPath(exec testExecutor, response *TestResultResponse) *TestResult
 // several. A mixed-size stream's row has FrameSize 0, Mix "IMIX" or "EMIX",
 // and its mean frame size.
 type frameSizeResult struct {
-	FrameSize    uint32  `json:"frameSize"`
-	Mix          string  `json:"mix,omitempty"`
-	AvgFrameSize float64 `json:"avgFrameSize,omitempty"`
-	Success      bool    `json:"success"`
-	Error        string  `json:"error,omitempty"`
-	Data         any     `json:"data"`
+	FrameSize    uint32           `json:"frameSize"`
+	Mix          string           `json:"mix,omitempty"`
+	AvgFrameSize float64          `json:"avgFrameSize,omitempty"`
+	Verdict      modtypes.Verdict `json:"verdict"`
+	Reason       string           `json:"reason,omitempty"`
+	Data         any              `json:"data"`
 }
 
 // frameRun is one execution of a step: a fixed frame size, or a mix.
@@ -271,9 +281,7 @@ func (s *Server) executeEachFrameSize(
 	step RunPlanStep,
 	runs []frameRun,
 ) (*TestResultResponse, error) {
-	measured := make([]frameSizeResult, 0, len(runs))
-	success := true
-	firstError := ""
+	measured := frameSizeResults{worst: modtypes.VerdictPass}
 	for _, run := range runs {
 		s.statsMu.RLock()
 		cancelled := s.testRunID != runID
@@ -284,41 +292,85 @@ func (s *Server) executeEachFrameSize(
 
 		result, execErr := exec.Execute(step.TestType, plan.moduleConfig(iface, step, run))
 		if result != nil {
-			row := frameSizeResult{
-				FrameSize: run.size,
-				Success:   result.Success,
-				Error:     result.Error,
-				Data:      result.Data,
-			}
-			if run.mix != nil {
-				row.Mix = run.label
-				row.AvgFrameSize = modtypes.FrameMixMean(run.mix)
-			}
-			measured = append(measured, row)
-			if !result.Success && firstError == "" {
-				firstError = fmt.Sprintf("%s: %s", run.name(), result.Error)
-			}
-			success = success && result.Success
+			measured.add(run, result)
 		}
 		if execErr != nil {
-			if result == nil && len(measured) == 0 {
+			if len(measured.rows) == 0 {
 				return nil, execErr
 			}
-			return stepResponse(step, false, firstError, measured), execErr
+			return measured.response(step), execErr
 		}
 	}
-	return stepResponse(step, success, firstError, measured), nil
+	return measured.response(step), nil
 }
 
-func stepResponse(step RunPlanStep, success bool, errText string, data any) *TestResultResponse {
-	return &TestResultResponse{
+// frameSizeResults gathers a step's executions into the step's one result.
+type frameSizeResults struct {
+	rows []frameSizeResult
+	// worst is the step's verdict, and reason the reason the first execution to
+	// reach it gave.
+	worst  modtypes.Verdict
+	reason string
+	// criteria are the same for every size.
+	criteria modtypes.Criteria
+}
+
+func (r *frameSizeResults) add(run frameRun, result *modtypes.Result) {
+	row := frameSizeResult{
+		FrameSize: run.size,
+		Verdict:   modtypes.OverallVerdict(result.Verdict),
+		Reason:    result.Reason,
+		Data:      result.Data,
+	}
+	if run.mix != nil {
+		row.Mix = run.label
+		row.AvgFrameSize = modtypes.FrameMixMean(run.mix)
+	}
+	r.rows = append(r.rows, row)
+	if result.Criteria != nil {
+		r.criteria = result.Criteria
+	}
+	if overall := modtypes.OverallVerdict(r.worst, row.Verdict); overall != r.worst {
+		r.worst = overall
+		r.reason = run.name() + ": " + cmp.Or(result.Reason, "the test returned no verdict")
+	}
+}
+
+func (r *frameSizeResults) response(step RunPlanStep) *TestResultResponse {
+	response := stepResponse(step, r.worst, r.reason, r.rows)
+	response.Criteria = r.criteria
+	return response
+}
+
+func stepResponse(step RunPlanStep, verdict modtypes.Verdict, reason string, data any) *TestResultResponse {
+	if verdict == "" {
+		verdict, reason = modtypes.VerdictError, "the test returned no verdict"
+	}
+	response := &TestResultResponse{
 		Status:   statusCompleted,
 		TestType: step.TestType,
 		Module:   step.Module,
-		Success:  success,
-		Error:    errText,
+		Verdict:  verdict,
 		Data:     data,
 	}
+	if response.Verdict == modtypes.VerdictInconclusive {
+		response.Message = reason
+	} else {
+		response.Error = reason
+	}
+	return response
+}
+
+// stepStatusOf is the status of a finished step. Only an explicit pass passes.
+func stepStatusOf(verdict modtypes.Verdict) string {
+	switch verdict {
+	case modtypes.VerdictPass:
+		return stepPassed
+	case modtypes.VerdictInconclusive:
+		return stepInconclusive
+	case modtypes.VerdictFail, modtypes.VerdictError:
+	}
+	return stepFailed
 }
 
 // stepFrameSizes is the list of frame sizes a step measures, one call per
@@ -397,23 +449,28 @@ func (s *Server) finishPlanStep(
 	s.activeTestExec = nil
 	step := &s.runPlan.Steps[index]
 	s.runPlan.StepElapsedSec = int64(time.Since(s.runPlan.StepStarted).Seconds())
-	if err != nil || result == nil || !result.Success {
-		step.Status = stepFailed
+	switch {
+	case result == nil:
+		result = stepResponse(*step, modtypes.VerdictError, "Test execution failed", nil)
+		if err == nil {
+			err = errNoResult
+		}
+	case err != nil:
+		result.Verdict = modtypes.VerdictError
+	}
+	step.Status = stepStatusOf(result.Verdict)
+	step.Result = result
+	if step.Status == stepFailed {
 		var logCause string
-		switch {
-		case err != nil:
+		if err != nil {
 			logCause = err.Error()
 			step.Error = "Test execution failed"
 			s.testError = classifyRunFailure(err)
-		case result == nil:
-			logCause = "test returned no result"
-			s.testError = outcomeGeneric.failure()
-		default:
+		} else {
 			logCause = "test returned an unsuccessful result: " + result.Error
 			step.Error = result.Error
-			s.testError = classifyResultFailure(result.Error)
+			s.testError = classifyResultFailure(result.Verdict, result.Error)
 		}
-		step.Result = result
 		for later := index + 1; later < len(s.runPlan.Steps); later++ {
 			s.runPlan.Steps[later].Status = stepSkipped
 		}
@@ -421,7 +478,7 @@ func (s *Server) finishPlanStep(
 		s.currentTest = ""
 		s.currentRunID = ""
 		s.currentModule = ""
-		s.testResult = s.planResult(false, "Run plan failed")
+		s.testResult = s.planResult(result.Verdict, "Run plan failed")
 		logging.Error(
 			"Run plan step failed",
 			"suiteId",
@@ -433,10 +490,8 @@ func (s *Server) finishPlanStep(
 		)
 		return false
 	}
-	step.Status = stepPassed
-	step.Result = result
 	s.runPlan.Complete++
-	s.testResult = s.planResult(false, "Run plan in progress")
+	s.testResult = s.planResult("", "Run plan in progress")
 	return true
 }
 
@@ -454,7 +509,7 @@ func (s *Server) cancelRunPlanLocked(message string) {
 	for i := s.runPlan.Current + 1; i < len(s.runPlan.Steps); i++ {
 		s.runPlan.Steps[i].Status = stepSkipped
 	}
-	s.testResult = s.planResult(false, message)
+	s.testResult = s.planResult(modtypes.VerdictInconclusive, message)
 }
 
 func (s *Server) finishRunPlan(runID uint64) {
@@ -468,8 +523,21 @@ func (s *Server) finishRunPlan(runID uint64) {
 	s.currentRunID = ""
 	s.currentModule = ""
 	s.activeTestExec = nil
-	s.testResult = s.planResult(true, "Run plan completed")
-	logging.Info("Run plan completed", "suiteId", s.runPlan.ID, "steps", len(s.runPlan.Steps))
+	verdict := s.runPlan.verdict()
+	s.testResult = s.planResult(verdict, "Run plan completed")
+	logging.Info("Run plan completed",
+		"suiteId", s.runPlan.ID, "steps", len(s.runPlan.Steps), "verdict", verdict)
+}
+
+// verdict is the finished plan's verdict: a pass only when every step passed.
+func (p *runPlan) verdict() modtypes.Verdict {
+	verdicts := make([]modtypes.Verdict, len(p.Steps))
+	for i, step := range p.Steps {
+		if step.Result != nil {
+			verdicts[i] = step.Result.Verdict
+		}
+	}
+	return modtypes.OverallVerdict(verdicts...)
 }
 
 // describe projects the plan onto a stats snapshot. A nil receiver is the

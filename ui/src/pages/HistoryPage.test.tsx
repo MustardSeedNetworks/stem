@@ -1,5 +1,5 @@
 /**
- * The archetype's honest-state rule on stem's runs: `success` is optional on
+ * The archetype's honest-state rule on stem's runs: `verdict` is optional on
  * the wire, and a run that recorded no verdict must not be shown as a pass.
  */
 import { cleanup, render, screen, within } from '@testing-library/react';
@@ -14,7 +14,7 @@ const runs = [
     testType: 'RFC 2544 throughput',
     module: 'benchmark',
     status: 'completed',
-    success: true,
+    verdict: 'pass',
     completedAt: '2026-08-17T10:00:00Z',
     metrics: { throughput_mbps: 940 },
   },
@@ -43,7 +43,7 @@ describe('HistoryPage — list + detail', () => {
   it('says the verdict is missing for a run that recorded none, never passed', () => {
     render(<HistoryPage />);
 
-    expect(within(row(/Y\.1564 service/)).getByText('No verdict recorded')).toBeTruthy();
+    expect(within(row(/Y\.1564 service/)).getByText('No verdict')).toBeTruthy();
     expect(within(row(/Y\.1564 service/)).queryByText('Passed')).toBeNull();
   });
 
@@ -54,6 +54,43 @@ describe('HistoryPage — list + detail', () => {
 
     expect(screen.getByTestId('history-detail')).toBeTruthy();
     expect(screen.getByText('940')).toBeTruthy();
+  });
+
+  it('shows each test of the run with its verdict, limits and measurements', async () => {
+    useHistoryStore.setState({
+      results: [
+        {
+          id: 'plan',
+          testType: 'tsn_latency, y1731_loss',
+          module: 'certify, measure',
+          status: 'error',
+          verdict: 'fail',
+          completedAt: '2026-08-17T12:00:00Z',
+          steps: [
+            {
+              testType: 'tsn_latency',
+              module: 'certify',
+              status: 'failed',
+              verdict: 'fail',
+              reason: 'the service did not meet its acceptance criteria',
+              criteria: { maxLatencyNs: 1_000_000 },
+              metrics: { LatencyMaxNs: 2_194_537 },
+            },
+            { testType: 'y1731_loss', module: 'measure', status: 'skipped' },
+          ],
+        },
+      ],
+    });
+    render(<HistoryPage />);
+
+    expect(within(row(/tsn_latency, y1731_loss/)).getByText('Failed')).toBeVisible();
+    const [latency, loss] = screen.getAllByTestId('history-step');
+    expect(within(latency).getByText('Failed')).toBeVisible();
+    expect(within(latency).getByText(/did not meet its acceptance criteria/)).toBeVisible();
+    expect(within(latency).getByText('Acceptance criteria')).toBeVisible();
+    expect(within(latency).getByText('1000000')).toBeVisible();
+    expect(within(latency).getByText('2194537')).toBeVisible();
+    expect(within(loss).getByText('Skipped')).toBeVisible();
   });
 
   it('exports every stored run, not only the filtered ones, as CSV', async () => {
@@ -97,7 +134,7 @@ describe('HistoryPage — failed runs, durations and removal', () => {
     testType: 'Y.1731 delay',
     module: 'oam',
     status: 'failed',
-    success: false,
+    verdict: 'fail',
     error: 'peer MEP did not answer',
     startedAt: '2026-08-17T09:00:00Z',
     completedAt: '2026-08-17T09:02:05Z',

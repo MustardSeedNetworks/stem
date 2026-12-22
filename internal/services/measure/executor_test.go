@@ -201,8 +201,8 @@ func TestExecutorExecuteValidTestTypes(t *testing.T) {
 			if result == nil {
 				t.Fatalf("Execute(%q) returned nil result", testType)
 			}
-			if !result.Success {
-				t.Errorf("Result.Success = false, want true (error=%q)", result.Error)
+			if result.Verdict != modtypes.VerdictInconclusive {
+				t.Errorf("verdict = %q, want inconclusive: Y.1731 has no criteria", result.Verdict)
 			}
 			if result.TestType != testType {
 				t.Errorf("Result.TestType = %q, want %q", result.TestType, testType)
@@ -301,8 +301,8 @@ func TestExecutorWithY1731Params(t *testing.T) {
 			if execErr != nil {
 				t.Fatalf("Execute returned error: %v", execErr)
 			}
-			if result == nil || !result.Success {
-				t.Fatalf("Expected successful result, got %#v", result)
+			if result == nil || result.Verdict != modtypes.VerdictInconclusive {
+				t.Fatalf("Expected an inconclusive result, got %#v", result)
 			}
 			if got := mock.delayCalls.Load(); got != 1 {
 				t.Errorf("delay calls = %d, want 1", got)
@@ -395,11 +395,8 @@ func TestExecutorResultStructure(t *testing.T) {
 		if result.ModuleName != "measure" {
 			t.Errorf("Result.ModuleName = %q, want %q", result.ModuleName, "measure")
 		}
-		if !result.Success {
-			t.Errorf("Result.Success = false, want true (error=%q)", result.Error)
-		}
-		if result.Error != "" {
-			t.Errorf("Result.Error = %q, want empty", result.Error)
+		if result.Verdict != modtypes.VerdictInconclusive {
+			t.Errorf("verdict = %q, want inconclusive: Y.1731 has no criteria", result.Verdict)
 		}
 		if result.Data == nil {
 			t.Error("Result.Data should be set on success")
@@ -419,10 +416,10 @@ func TestExecutorResultStructure(t *testing.T) {
 		if result == nil {
 			t.Fatal("Execute should return a result describing the failure")
 		}
-		if result.Success {
-			t.Error("Result.Success should be false on dataplane failure")
+		if result.Verdict == modtypes.VerdictPass {
+			t.Error("a dataplane failure passed")
 		}
-		if result.Error == "" {
+		if result.Reason == "" {
 			t.Error("Result.Error should be populated on dataplane failure")
 		}
 		if !strings.Contains(execErr.Error(), "simulated dataplane failure") {

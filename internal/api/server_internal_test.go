@@ -31,7 +31,7 @@ type blockingCancelableExecutor struct {
 func (e *blockingCancelableExecutor) Execute(testType string, _ *modtypes.TestConfig) (*modtypes.Result, error) {
 	e.startOnce.Do(func() { close(e.started) })
 	<-e.cancelled
-	return &modtypes.Result{TestType: testType, Success: false}, errors.New("cancelled")
+	return &modtypes.Result{TestType: testType, Verdict: modtypes.VerdictError}, errors.New("cancelled")
 }
 
 // waitStarted blocks until the plan runner has handed this executor the run,
@@ -1020,7 +1020,7 @@ func TestHandleTestResultWithResult(t *testing.T) {
 		Status:   statusCompleted,
 		TestType: "throughput",
 		Module:   "benchmark",
-		Success:  true,
+		Verdict:  modtypes.VerdictPass,
 		Error:    "",
 		Message:  "Test completed",
 		Data:     map[string]any{"throughput": 950.5},

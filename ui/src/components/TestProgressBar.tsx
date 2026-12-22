@@ -68,6 +68,8 @@ function stepStatusLabel(t: TFunction<'common'>, status: RunPlanStep['status']):
       return t('status.passed');
     case 'failed':
       return t('status.failed');
+    case 'inconclusive':
+      return t('status.inconclusive');
     case 'skipped':
       return t('status.skipped');
     case 'cancelled':

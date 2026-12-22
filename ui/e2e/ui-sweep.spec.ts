@@ -63,7 +63,7 @@ const STORED_RUNS = [
     startedAt: '2026-08-17T09:58:00Z',
     completedAt: '2026-08-17T10:00:00Z',
     duration: 120000,
-    success: true,
+    verdict: 'pass',
     metrics: { throughput_mbps: 940 },
   },
   {
@@ -72,7 +72,7 @@ const STORED_RUNS = [
     module: 'servicetest',
     status: 'error',
     completedAt: '2026-08-17T11:00:00Z',
-    success: false,
+    verdict: 'fail',
     error: 'peer unreachable',
   },
 ];
@@ -433,7 +433,7 @@ test('Results refreshes, deletes the selected run and clears, each after its con
         module: 'measure',
         status: 'completed',
         completedAt: '2026-08-17T12:00:00Z',
-        success: true,
+        verdict: 'pass',
       },
     ] as const,
   );

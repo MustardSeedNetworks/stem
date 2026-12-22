@@ -69,22 +69,42 @@ func TestClassifyRunFailure(t *testing.T) {
 func TestClassifyResultFailure(t *testing.T) {
 	tests := []struct {
 		name    string
+		verdict modtypes.Verdict
 		failure string
 		want    runFailure
 	}{
-		{"criteria missed", "the service did not meet its acceptance criteria", outcomeCriteriaNotMet.failure()},
-		{"nothing transmitted", dataplane.ErrY1564NothingTransmitted.Error(), outcomeNothingSent.failure()},
 		{
-			"nothing transmitted at one frame size",
+			"criteria missed",
+			modtypes.VerdictFail,
+			"the service did not meet its acceptance criteria",
+			outcomeCriteriaNotMet.failure(),
+		},
+		{
+			"nothing transmitted",
+			modtypes.VerdictError,
+			dataplane.ErrY1564NothingTransmitted.Error(),
+			outcomeNothingSent.failure(),
+		},
+		{
+			"nothing transmitted at one frame size", modtypes.VerdictError,
 			"frame size 1518: " + dataplane.ErrY1564NothingTransmitted.Error(),
 			outcomeNothingSent.failure(),
 		},
-		{"no failure text", "", outcomeCriteriaNotMet.failure()},
+		{
+			"nothing came back", modtypes.VerdictError, "the test " + dataplane.ErrNoFramesReturned.Error(),
+			outcomeNoReturn.failure(),
+		},
+		{
+			"no trial ran", modtypes.VerdictError, "the test " + dataplane.ErrNoTrialsRun.Error(),
+			outcomeNothingSent.failure(),
+		},
+		{"failed with no text", modtypes.VerdictFail, "", outcomeCriteriaNotMet.failure()},
+		{"did not measure, for no known reason", modtypes.VerdictError, "", outcomeGeneric.failure()},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := classifyResultFailure(tc.failure); got != tc.want {
-				t.Errorf("classifyResultFailure(%q) = %+v, want %+v", tc.failure, got, tc.want)
+			if got := classifyResultFailure(tc.verdict, tc.failure); got != tc.want {
+				t.Errorf("classifyResultFailure(%q, %q) = %+v, want %+v", tc.verdict, tc.failure, got, tc.want)
 			}
 		})
 	}

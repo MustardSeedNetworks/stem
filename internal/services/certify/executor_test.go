@@ -10,11 +10,11 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 )
 
-// TestNewExecutorWithContextExternal verifies executor creation with an existing context.
-func TestNewExecutorWithContextExternal(t *testing.T) {
-	exec := certify.NewExecutorWithContext(nil)
+// TestNewExecutorWithDataplaneExternal verifies executor creation with an existing context.
+func TestNewExecutorWithDataplaneExternal(t *testing.T) {
+	exec := certify.NewExecutorWithDataplane(nil)
 	if exec == nil {
-		t.Fatal("NewExecutorWithContext returned nil")
+		t.Fatal("NewExecutorWithDataplane returned nil")
 	}
 
 	// Verify the executor has the correct module info.
@@ -25,7 +25,7 @@ func TestNewExecutorWithContextExternal(t *testing.T) {
 
 // TestExecutorSupportsExecutionExternal verifies the executor supports execution.
 func TestExecutorSupportsExecutionExternal(t *testing.T) {
-	exec := certify.NewExecutorWithContext(nil)
+	exec := certify.NewExecutorWithDataplane(nil)
 	if !exec.SupportsExecution() {
 		t.Error("SupportsExecution() returned false, expected true")
 	}
@@ -33,7 +33,7 @@ func TestExecutorSupportsExecutionExternal(t *testing.T) {
 
 // TestExecutorCloseExternal verifies the Close method doesn't panic.
 func TestExecutorCloseExternal(_ *testing.T) {
-	exec := certify.NewExecutorWithContext(nil)
+	exec := certify.NewExecutorWithDataplane(nil)
 	// Close should not panic with nil context.
 	exec.Close()
 
@@ -43,7 +43,7 @@ func TestExecutorCloseExternal(_ *testing.T) {
 
 // TestExecuteInvalidTestTypeExternal verifies Execute rejects unknown test types.
 func TestExecuteInvalidTestTypeExternal(t *testing.T) {
-	exec := certify.NewExecutorWithContext(nil)
+	exec := certify.NewExecutorWithDataplane(nil)
 
 	cfg := &modtypes.TestConfig{
 		Interface: "lo",
@@ -72,7 +72,7 @@ func TestExecuteInvalidTestTypeExternal(t *testing.T) {
 
 // TestExecuteNilConfigExternal verifies Execute rejects nil configuration.
 func TestExecuteNilConfigExternal(t *testing.T) {
-	exec := certify.NewExecutorWithContext(nil)
+	exec := certify.NewExecutorWithDataplane(nil)
 
 	// All valid test types should fail with nil config.
 	validTests := []string{
@@ -96,7 +96,7 @@ func TestExecuteNilConfigExternal(t *testing.T) {
 
 // TestExecutorModuleMethodsExternal tests that Module methods work through Executor.
 func TestExecutorModuleMethodsExternal(t *testing.T) {
-	exec := certify.NewExecutorWithContext(nil)
+	exec := certify.NewExecutorWithDataplane(nil)
 
 	// Name.
 	if exec.Name() != certify.ModuleName {
@@ -150,7 +150,7 @@ func TestExecutorModuleMethodsExternal(t *testing.T) {
 
 // TestExecutorDescriptionExternal verifies Description is non-empty.
 func TestExecutorDescriptionExternal(t *testing.T) {
-	exec := certify.NewExecutorWithContext(nil)
+	exec := certify.NewExecutorWithDataplane(nil)
 	desc := exec.Description()
 	if desc == "" {
 		t.Error("Description() returned empty string")
@@ -159,7 +159,7 @@ func TestExecutorDescriptionExternal(t *testing.T) {
 
 // TestExecutorTestDescriptionExternal verifies TestDescription returns correct values.
 func TestExecutorTestDescriptionExternal(t *testing.T) {
-	exec := certify.NewExecutorWithContext(nil)
+	exec := certify.NewExecutorWithDataplane(nil)
 
 	testCases := []struct {
 		testType    string

@@ -100,7 +100,6 @@ extern worker_ctx_t         *rfc2544_get_worker(rfc2544_ctx_t *ctx, int index);
 extern uint64_t              rfc2544_get_line_rate_ctx(const rfc2544_ctx_t *ctx);
 extern void rfc2544_get_macs(const rfc2544_ctx_t *ctx, uint8_t *src_mac, uint8_t *dst_mac);
 extern void rfc2544_get_ips(const rfc2544_ctx_t *ctx, uint32_t *src_ip, uint32_t *dst_ip);
-extern bool rfc2544_is_cancelled(const rfc2544_ctx_t *ctx);
 
 /* Logging (from core.c) */
 extern void rfc2544_log_internal(int level, const char *fmt, ...);

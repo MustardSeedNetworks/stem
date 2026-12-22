@@ -213,5 +213,5 @@ func (*blockingExecutor) Close() {}
 
 func (e *blockingExecutor) Execute(testType string, _ *modtypes.TestConfig) (*modtypes.Result, error) {
 	<-e.release
-	return &modtypes.Result{TestType: testType, Success: true}, nil
+	return &modtypes.Result{TestType: testType, Verdict: modtypes.VerdictPass}, nil
 }
