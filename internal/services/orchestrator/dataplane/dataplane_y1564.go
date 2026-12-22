@@ -59,7 +59,7 @@ func (c *Context) RunY1564ConfigTest(service *Y1564Service) (*Y1564ConfigResult,
 
 	var cResult C.y1564_config_result_t
 	ret := C.y1564_config_test(c.ctx, &cService, &cResult)
-	if err := c.testError("Y.1564 config test", ret); err != nil {
+	if err = c.testError("Y.1564 config test", ret); err != nil {
 		return nil, err
 	}
 
@@ -105,7 +105,7 @@ func (c *Context) RunY1564PerfTest(service *Y1564Service, durationSec uint32) (*
 
 	var cResult C.y1564_perf_result_t
 	ret := C.y1564_perf_test(c.ctx, &cService, C.uint32_t(durationSec), &cResult)
-	if err := c.testError("Y.1564 perf test", ret); err != nil {
+	if err = c.testError("Y.1564 perf test", ret); err != nil {
 		return nil, err
 	}
 
