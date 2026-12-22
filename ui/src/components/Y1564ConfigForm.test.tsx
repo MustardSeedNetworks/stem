@@ -64,6 +64,22 @@ describe('Y1564ConfigForm — durations', () => {
     expect(screen.queryAllByLabelText('Config Step Duration (s)')).toHaveLength(config ? 1 : 0);
     expect(screen.queryAllByLabelText(/Performance Duration/)).toHaveLength(perf ? 1 : 0);
   });
+
+  it.each([
+    ['y1564_config', 0, false, 60],
+    ['y1564_config', 50, false, 75],
+    ['y1564_config', 50, true, 90],
+    ['mef_config', 50, true, 60],
+  ])('%s with EIR %i and policing %s counts every step', (test, eir, policing, seconds) => {
+    render(
+      <Y1564ConfigForm
+        config={{ ...defaultY1564Config, frameSizes: [512], eir, policing }}
+        setConfig={() => {}}
+        selectedTests={[test]}
+      />,
+    );
+    expect(screen.getByText(`Total config test: ~${seconds}s`)).toBeInTheDocument();
+  });
 });
 
 /* Same defect as RFC 2544 (#1465): the checkboxes write through setValue. */

@@ -96,6 +96,8 @@ export function Y1564ConfigForm({
   const {
     frameSizes = [],
     cir = 0,
+    eir = 0,
+    policing = false,
     flrThreshold = 0,
     fdThreshold = 0,
     fdvThreshold = 0,
@@ -132,6 +134,10 @@ export function Y1564ConfigForm({
   const isConfigTest = selectedTests.some((t) => t.includes('config'));
   const isPerfTest = selectedTests.some((t) => t.includes('perf'));
   const isFullTest = selectedTests.includes('y1564') || selectedTests.includes('mef');
+  // Four at the CIR and below; the MEF tests have none above it.
+  const stepsAboveCir = selectedTests.some((t) => t === 'y1564_config' || t === 'y1564')
+    ? Number(eir > 0) + Number(policing)
+    : 0;
 
   return (
     <div data-testid="y1564-config-form">
@@ -279,7 +285,7 @@ export function Y1564ConfigForm({
                 {t('testConfig.y1564.duration.configTotal', {
                   seconds:
                     configStepDuration *
-                    4 *
+                    (4 + stepsAboveCir) *
                     (frameSizes.length + (emix && selectedTests.some(supportsFrameMix) ? 1 : 0)),
                 })}
               </div>
