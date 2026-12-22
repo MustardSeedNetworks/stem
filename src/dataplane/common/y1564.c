@@ -129,7 +129,7 @@ static uint64_t __attribute__((unused)) rate_to_pps(double rate_mbps, uint32_t f
 }
 
 /**
- * Calculate achieved rate in Mbps from the bytes sent
+ * Information rate in Mbps of a number of frame bytes, FCS included
  */
 static double calc_rate_mbps(uint64_t bytes, double elapsed_sec)
 {
@@ -256,7 +256,10 @@ typedef struct {
     uint64_t frames_tx;
     uint64_t frames_rx;
     double   elapsed_sec;
-    double   achieved_mbps;
+    double   target_mbps;
+    double   offered_mbps;
+    double   received_mbps;
+    bool     generator_limited;
     double   flr_pct;
     double   fd_avg_ms;
     double   fd_min_ms;
@@ -316,7 +319,7 @@ static const char *y1564_delay_verdict(bool delay_measured, bool pass)
 static void y1564_receive_measured(const platform_ops_t *platform, worker_ctx_t *wctx,
                                    packet_t *rx_pkts, uint32_t service_id,
                                    uint64_t warmup_last_tx_ns, uint64_t *frames_rx,
-                                   latency_recorder_t *latency)
+                                   uint64_t *bytes_rx, latency_recorder_t *latency)
 {
     int recv_count = platform->recv_batch(wctx, rx_pkts, 64);
     for (int i = 0; i < recv_count; i++) {
@@ -330,6 +333,7 @@ static void y1564_receive_measured(const platform_ops_t *platform, worker_ctx_t 
             continue;
         }
         (*frames_rx)++;
+        *bytes_rx += len + RFC2544_FCS_SIZE;
         latency_record(latency, tx_ts, rx_pkts[i].timestamp);
     }
     if (recv_count > 0) {
@@ -395,14 +399,18 @@ static int y1564_run_step(rfc2544_ctx_t *ctx, const y1564_service_t *service, do
         return template_ret;
     }
 
-    /* Calculate target rate as percentage of line rate */
-    double rate_pct = (rate_mbps * 1e6 * 100.0) / line_rate;
-    if (rate_pct > 100.0) {
-        rate_pct = 100.0;
+    /* The CIR is an information rate; what the line carries for it is more. */
+    const double mean_size = imix_mean_frame_size(mix);
+    const double rate_pct  = information_rate_load_pct(line_rate, mean_size, rate_mbps);
+    if (rate_pct > 100.0 + LOAD_EPSILON_PCT) {
+        y1564_log(LOG_ERROR, "%.2f Mbps with preamble and gap needs %.1f%% of the line", rate_mbps,
+                  rate_pct);
+        free_y1564_templates(&templates);
+        return -ERANGE;
     }
 
     /* Create pacing context */
-    pacing_ctx_t *pacer = pacing_create(line_rate, imix_mean_frame_size(mix), rate_pct);
+    pacing_ctx_t *pacer = pacing_create(line_rate, mean_size, rate_pct);
     if (!pacer) {
         free_y1564_templates(&templates);
         return -ENOMEM;
@@ -449,6 +457,7 @@ static int y1564_run_step(rfc2544_ctx_t *ctx, const y1564_service_t *service, do
     uint64_t frames_tx         = 0;
     uint64_t bytes_tx          = 0;
     uint64_t frames_rx         = 0;
+    uint64_t bytes_rx          = 0;
     uint64_t warmup_last_tx_ns = 0;
     uint64_t last_poll_ns      = 0;
     uint64_t stall_max_ns      = 0;
@@ -468,6 +477,7 @@ static int y1564_run_step(rfc2544_ctx_t *ctx, const y1564_service_t *service, do
             frames_tx      = 0;
             bytes_tx       = 0;
             frames_rx      = 0;
+            bytes_rx       = 0;
             latency_recorder_reset(latency);
             last_poll_ns = 0;
             imix_schedule_init(&schedule, mix);
@@ -517,7 +527,7 @@ static int y1564_run_step(rfc2544_ctx_t *ctx, const y1564_service_t *service, do
                 y1564_note_poll(&last_poll_ns, &stall_max_ns);
             }
             y1564_receive_measured(platform, wctx, rx_pkts, service->service_id, warmup_last_tx_ns,
-                                   &frames_rx, latency);
+                                   &frames_rx, &bytes_rx, latency);
         } while (!pacing_due(pacer) && !rfc2544_is_cancelled(ctx));
     }
 
@@ -532,7 +542,7 @@ static int y1564_run_step(rfc2544_ctx_t *ctx, const y1564_service_t *service, do
            get_timestamp_ns() < drain_until) {
         y1564_note_poll(&last_poll_ns, &stall_max_ns);
         y1564_receive_measured(platform, wctx, rx_pkts, service->service_id, warmup_last_tx_ns,
-                               &frames_rx, latency);
+                               &frames_rx, &bytes_rx, latency);
     }
     /* The test master's own socket dropping frames reads as FLR (D-STEM-116). */
     uint64_t kernel_drops = platform->take_kernel_drops ? platform->take_kernel_drops(wctx) : 0;
@@ -547,7 +557,10 @@ static int y1564_run_step(rfc2544_ctx_t *ctx, const y1564_service_t *service, do
     result->frames_tx         = frames_tx;
     result->frames_rx         = frames_rx;
     result->elapsed_sec       = elapsed;
-    result->achieved_mbps     = calc_rate_mbps(bytes_tx, elapsed);
+    result->target_mbps       = rate_mbps;
+    result->offered_mbps      = calc_rate_mbps(bytes_tx, elapsed);
+    result->received_mbps     = calc_rate_mbps(bytes_rx, elapsed);
+    result->generator_limited = information_rate_short(frames_tx, mean_size, rate_mbps, elapsed);
     result->host_stall_max_ms = (double)stall_max_ns / 1e6;
 
     if (frames_tx > 0) {
@@ -635,7 +648,10 @@ int y1564_config_test(rfc2544_ctx_t *ctx, const y1564_service_t *service,
         y1564_step_result_t *sr = &result->steps[step];
         sr->step                = step + 1;
         sr->offered_rate_pct    = step_pct;
-        sr->achieved_rate_mbps  = trial.achieved_mbps;
+        sr->target_rate_mbps    = trial.target_mbps;
+        sr->offered_rate_mbps   = trial.offered_mbps;
+        sr->received_rate_mbps  = trial.received_mbps;
+        sr->generator_limited   = trial.generator_limited;
         sr->frames_tx           = trial.frames_tx;
         sr->frames_rx           = trial.frames_rx;
         sr->flr_pct             = trial.flr_pct;
@@ -718,14 +734,18 @@ int y1564_perf_test(rfc2544_ctx_t *ctx, const y1564_service_t *service, uint32_t
     }
 
     /* Store results */
-    result->frames_tx         = trial.frames_tx;
-    result->frames_rx         = trial.frames_rx;
-    result->flr_pct           = trial.flr_pct;
-    result->fd_avg_ms         = trial.fd_avg_ms;
-    result->fd_min_ms         = trial.fd_min_ms;
-    result->fd_max_ms         = trial.fd_max_ms;
-    result->fdv_ms            = trial.fdv_ms;
-    result->host_stall_max_ms = trial.host_stall_max_ms;
+    result->target_rate_mbps   = trial.target_mbps;
+    result->offered_rate_mbps  = trial.offered_mbps;
+    result->received_rate_mbps = trial.received_mbps;
+    result->generator_limited  = trial.generator_limited;
+    result->frames_tx          = trial.frames_tx;
+    result->frames_rx          = trial.frames_rx;
+    result->flr_pct            = trial.flr_pct;
+    result->fd_avg_ms          = trial.fd_avg_ms;
+    result->fd_min_ms          = trial.fd_min_ms;
+    result->fd_max_ms          = trial.fd_max_ms;
+    result->fdv_ms             = trial.fdv_ms;
+    result->host_stall_max_ms  = trial.host_stall_max_ms;
 
     /* As in the configuration test, nothing sent is nothing measured (#1482). */
     bool measured = trial.frames_tx > 0;
@@ -861,13 +881,13 @@ void y1564_print_results(const y1564_config_result_t *config_results,
                     if (i > 0) {
                         printf(",");
                     }
-                    printf("{\"step\":%u,\"offered_rate_pct\":%.1f,\"achieved_rate_mbps\":%.2f,"
+                    printf("{\"step\":%u,\"offered_rate_pct\":%.1f,\"received_rate_mbps\":%.2f,"
                            "\"frames_tx\":%" PRIu64 ",\"frames_rx\":%" PRIu64 ",\"flr_pct\":%.4f,"
                            "\"fd_avg_ms\":%.2f,\"fd_min_ms\":%.2f,\"fd_max_ms\":%.2f,"
                            "\"fdv_ms\":%.2f,\"host_stall_max_ms\":%.2f,\"host_limited\":%s,"
                            "\"delay_measured\":%s,\"flr_pass\":%s,\"fd_pass\":%s,\"fdv_pass\":%s,"
                            "\"step_pass\":%s}",
-                           sr->step, sr->offered_rate_pct, sr->achieved_rate_mbps, sr->frames_tx,
+                           sr->step, sr->offered_rate_pct, sr->received_rate_mbps, sr->frames_tx,
                            sr->frames_rx, sr->flr_pct, sr->fd_avg_ms, sr->fd_min_ms, sr->fd_max_ms,
                            sr->fdv_ms, sr->host_stall_max_ms, sr->host_limited ? "true" : "false",
                            sr->delay_measured ? "true" : "false", sr->flr_pass ? "true" : "false",
@@ -904,14 +924,14 @@ void y1564_print_results(const y1564_config_result_t *config_results,
     /* CSV format */
     if (format == STATS_FORMAT_CSV) {
         printf(
-            "service_id,test_phase,step,offered_pct,achieved_mbps,flr_pct,fd_ms,fdv_ms,result\n");
+            "service_id,test_phase,step,offered_pct,received_mbps,flr_pct,fd_ms,fdv_ms,result\n");
         if (config_results) {
             for (uint32_t s = 0; s < service_count; s++) {
                 const y1564_config_result_t *cr = &config_results[s];
                 for (int i = 0; i < Y1564_CONFIG_STEPS; i++) {
                     const y1564_step_result_t *sr = &cr->steps[i];
                     printf("%u,config,%u,%.0f,%.2f,%.4f,%.2f,%.2f,%s\n", cr->service_id, sr->step,
-                           sr->offered_rate_pct, sr->achieved_rate_mbps, sr->flr_pct, sr->fd_avg_ms,
+                           sr->offered_rate_pct, sr->received_rate_mbps, sr->flr_pct, sr->fd_avg_ms,
                            sr->fdv_ms, sr->step_pass ? "PASS" : "FAIL");
                 }
             }
@@ -950,7 +970,7 @@ void y1564_print_results(const y1564_config_result_t *config_results,
             for (int i = 0; i < Y1564_CONFIG_STEPS; i++) {
                 const y1564_step_result_t *sr = &cr->steps[i];
                 printf("%-6u %7.0f%% %12.2f %15" PRIu64 " %11.4f%% %10.2f %10.2f %10s %8s%s\n",
-                       sr->step, sr->offered_rate_pct, sr->achieved_rate_mbps, sr->frames_tx,
+                       sr->step, sr->offered_rate_pct, sr->received_rate_mbps, sr->frames_tx,
                        sr->flr_pct, sr->fd_avg_ms, sr->fdv_ms, sr->step_pass ? "PASS" : "FAIL",
                        (sr->flr_pass && sr->fd_pass && sr->fdv_pass) ? "OK" : "FAIL",
                        sr->host_limited ? "  HOST LIMITED" : "");

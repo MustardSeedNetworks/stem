@@ -102,8 +102,9 @@ static int fail(const char *what)
     return 1;
 }
 
-/* Every size in its ratio: counts within one frame of n*w/12, nothing else. */
-static int check_ratio(const char *path)
+/* Every size in its ratio, nothing else: each stream starts the mix anew and may
+ * end part way through it, so counts are within one frame a stream of n*w/12. */
+static int check_ratio(const char *path, uint32_t streams)
 {
     const uint64_t n = sent_small + sent_medium + sent_large;
     fprintf(stderr, "%s: sent %lu small, %lu medium, %lu large, %lu other\n", path, sent_small,
@@ -111,9 +112,9 @@ static int check_ratio(const char *path)
     if (n < 120 || sent_other != 0) {
         return fail("the trial did not send a mixed stream of the three sizes");
     }
-    if (fabs((double)sent_small - n * 7.0 / 12.0) > 1.0 ||
-        fabs((double)sent_medium - n * 4.0 / 12.0) > 1.0 ||
-        fabs((double)sent_large - n * 1.0 / 12.0) > 1.0) {
+    if (fabs((double)sent_small - n * 7.0 / 12.0) > streams ||
+        fabs((double)sent_medium - n * 4.0 / 12.0) > streams ||
+        fabs((double)sent_large - n * 1.0 / 12.0) > streams) {
         return fail("the sizes on the wire are not 7:4:1");
     }
     return 0;
@@ -132,7 +133,7 @@ static int mixed_stream_paced_on_the_mean(void)
     if (ret < 0) {
         return fail("run_trial_mix");
     }
-    if (check_ratio("run_trial_mix")) {
+    if (check_ratio("run_trial_mix", 1)) {
         return 1;
     }
 
@@ -202,7 +203,7 @@ static int throughput_row_is_the_mix(void)
     if (result.iterations == 0 || result.frames_received == 0) {
         return fail("the search measured nothing");
     }
-    return check_ratio("rfc2544_imix_throughput_test");
+    return check_ratio("rfc2544_imix_throughput_test", result.iterations);
 }
 
 static int latency_over_the_mix(void)
@@ -222,7 +223,7 @@ static int latency_over_the_mix(void)
     if (result.latency.count == 0) {
         return fail("no latency sample came from the mixed stream");
     }
-    return check_ratio("rfc2544_imix_latency_test");
+    return check_ratio("rfc2544_imix_latency_test", 1);
 }
 
 static int y1564_emix(void)

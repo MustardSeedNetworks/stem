@@ -7,6 +7,7 @@ import (
 
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 	reflectorDP "github.com/MustardSeedNetworks/stem/internal/reflector/dataplane"
+	"github.com/MustardSeedNetworks/stem/internal/services/orchestrator/dataplane"
 )
 
 // defaultDataplaneAvailability reports whether this binary can put packets
@@ -41,4 +42,13 @@ func (s *Server) refuseWithoutDataplane(w http.ResponseWriter, r *http.Request, 
 	refusal.Message = reason
 	writeError(w, r, &refusal)
 	return true
+}
+
+// lineRate is the rate, in bits per second, that a test on iface paces
+// against; 0 when it is not known.
+func (s *Server) lineRate(iface string) uint64 {
+	if s.lineRateBps != nil {
+		return s.lineRateBps(iface)
+	}
+	return dataplane.LineRateBps(iface)
 }

@@ -289,7 +289,10 @@ typedef struct {
 typedef struct {
     uint32_t step;                 /* Step number (1-4) */
     double   offered_rate_pct;     /* % of CIR (25, 50, 75, 100) */
-    double   achieved_rate_mbps;   /* Actual rate achieved */
+    double   target_rate_mbps;     /* Information rate to offer: frame bits, no preamble or gap */
+    double   offered_rate_mbps;    /* Information rate sent */
+    double   received_rate_mbps;   /* Information rate that came back */
+    bool     generator_limited;    /* The test master sent under 99 % of the target */
     uint64_t frames_tx;            /* Frames transmitted */
     uint64_t frames_rx;            /* Frames received */
     double   flr_pct;              /* Frame Loss Ratio (%) */
@@ -322,6 +325,10 @@ typedef struct {
     uint32_t service_id;           /* Service ID */
     char     service_name[32];     /* Service name */
     uint32_t duration_sec;         /* Test duration (seconds) */
+    double   target_rate_mbps;     /* Information rate to offer: frame bits, no preamble or gap */
+    double   offered_rate_mbps;    /* Information rate sent */
+    double   received_rate_mbps;   /* Information rate that came back */
+    bool     generator_limited;    /* The test master sent under 99 % of the target */
     uint64_t frames_tx;            /* Frames transmitted */
     uint64_t frames_rx;            /* Frames received */
     double   flr_pct;              /* Frame Loss Ratio (%) */
@@ -1362,8 +1369,10 @@ typedef struct {
 /* MEF step result (for configuration test) */
 typedef struct {
     uint32_t step_pct;           /* Step percentage (25, 50, 75, 100) */
-    uint32_t offered_rate_kbps;  /* Offered rate */
-    uint32_t achieved_rate_kbps; /* Achieved rate */
+    double   target_rate_mbps;   /* Information rate to offer: frame bits, no preamble or gap */
+    double   offered_rate_mbps;  /* Information rate sent */
+    double   received_rate_mbps; /* Information rate that came back */
+    bool     generator_limited;  /* The test master sent under 99 % of the target */
     uint64_t frames_tx;          /* Frames transmitted */
     uint64_t frames_rx;          /* Frames received */
     double   fd_us;              /* Frame delay (microseconds) */
@@ -1434,8 +1443,11 @@ typedef struct {
     uint64_t frames_tx;      /* Frames transmitted */
     uint64_t frames_rx;      /* Frames received */
 
-    /* Throughput */
-    uint32_t throughput_kbps; /* Achieved throughput */
+    /* Rate */
+    double target_rate_mbps;   /* Information rate to offer: frame bits, no preamble or gap */
+    double offered_rate_mbps;  /* Information rate sent */
+    double received_rate_mbps; /* Information rate that came back */
+    bool   generator_limited;  /* The test master sent under 99 % of the target */
 
     /* Delay */
     double   fd_min_us;      /* Minimum frame delay (us) */

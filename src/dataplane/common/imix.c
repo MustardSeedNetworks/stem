@@ -88,3 +88,19 @@ uint32_t imix_schedule_next(imix_schedule_t *sched)
     sched->current[best] -= sched->total_weight;
     return best;
 }
+
+double information_rate_load_pct(uint64_t line_rate_bps, double mean_frame_size, double rate_mbps)
+{
+    if (line_rate_bps == 0 || mean_frame_size <= 0) {
+        return 0.0;
+    }
+    const double wire_share = (mean_frame_size + WIRE_OVERHEAD_BYTES) / mean_frame_size;
+    return 100.0 * rate_mbps * 1e6 * wire_share / (double)line_rate_bps;
+}
+
+bool information_rate_short(uint64_t frames_sent, double mean_frame_size, double rate_mbps,
+                            double elapsed_sec)
+{
+    const double due = rate_mbps * 1e6 * elapsed_sec / (mean_frame_size * 8.0);
+    return (double)frames_sent + 1.0 < due * (1.0 - SERVICE_RATE_TOLERANCE);
+}
