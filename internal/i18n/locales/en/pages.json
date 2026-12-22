@@ -4,7 +4,7 @@
     "label": "Throughput (RFC 2544)"
   },
   "certify": {
-    "description": "RFC 2889 forwarding, UDP path checks, and round-trip latency against TSN limits.",
+    "description": "RFC 2889 two-port forwarding, UDP path checks, and round-trip latency against TSN limits.",
     "label": "Compliance (RFC 2889 / TSN)"
   },
   "history": {

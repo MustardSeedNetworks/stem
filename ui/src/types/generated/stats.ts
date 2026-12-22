@@ -65,10 +65,7 @@ export interface RFC2889TestConfig {
   frameSize: number;
   duration: number;
   warmup: number;
-  addressCount: number;
   acceptableLoss: number;
-  portCount: number;
-  pattern: number;
 }
 export interface PathCheckTestConfig {
   targetRateMbps: number;

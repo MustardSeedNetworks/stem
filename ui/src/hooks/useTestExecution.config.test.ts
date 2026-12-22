@@ -34,7 +34,7 @@ describe('buildTestConfig', () => {
   it.each([
     ['rfc2544_throughput', 'rfc2544'],
     ['rfc2544_latency', 'rfc2544'],
-    ['rfc2889_congestion', 'rfc2889'],
+    ['rfc2889_forwarding', 'rfc2889'],
     ['pathcheck_tcp_throughput', 'pathCheck'],
     ['y1564_config', 'y1564'],
     ['y1731_delay', 'y1731'],
@@ -98,7 +98,7 @@ describe('buildTestConfig', () => {
   // A prefix match must not be so loose that one standard claims another's
   // test: rfc2544 and rfc2889 share three characters.
   it('does not let one standard claim another by prefix', () => {
-    const built = buildTestConfig('rfc2889_broadcast', configs);
+    const built = buildTestConfig('rfc2889_forwarding', configs);
 
     expect(Object.keys(built ?? {})).toEqual(['rfc2889']);
   });

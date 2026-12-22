@@ -24,10 +24,6 @@ func GetAllTests() map[string]TestHelp {
 
 		// RFC 2889 Tests
 		"rfc2889_forwarding": rfc2889Forwarding(),
-		"rfc2889_caching":    rfc2889AddressCache(),
-		"rfc2889_learning":   rfc2889LearningRate(),
-		"rfc2889_broadcast":  rfc2889Broadcast(),
-		"rfc2889_congestion": rfc2889Congestion(),
 
 		// Path checks
 		"pathcheck_throughput": pathCheckThroughput(),

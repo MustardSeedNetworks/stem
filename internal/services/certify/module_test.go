@@ -15,7 +15,7 @@ const (
 	expectedDisplayName   = "Certify"
 	expectedColorHex      = "#16a34a"
 	expectedStandardRef   = "RFC 2889/TSN"
-	expectedTestTypeCount = 8
+	expectedTestTypeCount = 4
 )
 
 func TestNew(t *testing.T) {
@@ -103,10 +103,6 @@ func TestModuleTestTypes(t *testing.T) {
 	expectedTypes := []string{
 		// RFC 2889 LAN Switch.
 		"rfc2889_forwarding",
-		"rfc2889_caching",
-		"rfc2889_learning",
-		"rfc2889_broadcast",
-		"rfc2889_congestion",
 		// UDP path checks.
 		"pathcheck_throughput",
 		"pathcheck_rtt",
@@ -127,10 +123,6 @@ func TestModuleCanRun(t *testing.T) {
 	// Test valid RFC 2889 test types.
 	rfc2889Tests := []string{
 		"rfc2889_forwarding",
-		"rfc2889_caching",
-		"rfc2889_learning",
-		"rfc2889_broadcast",
-		"rfc2889_congestion",
 	}
 	for _, test := range rfc2889Tests {
 		if !m.CanRun(test) {
@@ -183,10 +175,6 @@ func TestModuleTestDescription(t *testing.T) {
 		contains    string
 	}{
 		{"rfc2889_forwarding", true, "RFC 2889"},
-		{"rfc2889_caching", true, "caching"},
-		{"rfc2889_learning", true, "learning"},
-		{"rfc2889_broadcast", true, "Broadcast"},
-		{"rfc2889_congestion", true, "Congestion"},
 		{"pathcheck_throughput", true, "UDP"},
 		{"pathcheck_rtt", true, "RTT"},
 		{"tsn_latency", true, "latency"},

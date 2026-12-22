@@ -205,31 +205,11 @@
       }
     },
     "rfc2889": {
-      "title": "RFC 2889 Switch Tests",
+      "title": "RFC 2889 Switch Test",
       "forwarding": {
-        "name": "Forwarding Rate",
-        "desc": "Per-port throughput",
-        "tooltip": "Measure maximum frame forwarding rate per switch port."
-      },
-      "caching": {
-        "name": "Address Caching",
-        "desc": "MAC table capacity",
-        "tooltip": "Determine maximum number of MAC addresses the switch can cache."
-      },
-      "learning": {
-        "name": "Address Learning",
-        "desc": "MAC learning rate",
-        "tooltip": "Measure how quickly the switch learns new MAC addresses."
-      },
-      "broadcast": {
-        "name": "Broadcast Latency",
-        "desc": "Broadcast forwarding",
-        "tooltip": "Measure latency for broadcast frame forwarding across all ports."
-      },
-      "congestion": {
-        "name": "Congestion Control",
-        "desc": "Overload behavior",
-        "tooltip": "Test switch behavior under traffic congestion conditions."
+        "name": "Forwarding, Two Ports",
+        "desc": "Throughput and forwarding rate between two switch ports",
+        "tooltip": "Find the highest rate a switch forwards between two ports without loss, then the rate it forwards under full load."
       }
     },
     "pathCheck": {
@@ -441,25 +421,14 @@
         "frameSize": "Frame Size"
       },
       "switch": {
-        "title": "Switch Configuration",
-        "portCount": "Port Count",
-        "pattern": "Traffic Pattern",
-        "patternFullMesh": "Full Mesh",
-        "patternPair": "Pair",
-        "patternBroadcast": "Broadcast",
-        "addressCount": "Address Count",
+        "title": "Limits",
         "loss": "Acceptable Loss (%)"
       },
       "tests": {
-        "forwarding": "Forwarding",
-        "caching": "Caching",
-        "learning": "Learning",
-        "broadcast": "Broadcast",
-        "congestion": "Congestion"
+        "forwarding": "Forwarding, Two Ports"
       },
       "summary": {
         "frameSize": "Frame size: {{size}} bytes",
-        "ports": "Ports: {{ports}} | Pattern: {{pattern}}",
         "duration": "Duration: {{duration}}s + {{warmup}}s warmup"
       }
     },

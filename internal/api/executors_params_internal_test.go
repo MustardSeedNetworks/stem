@@ -35,13 +35,13 @@ func TestConvertToModuleConfigUsesExecutorParameterNames(t *testing.T) {
 			name:     "RFC 2889",
 			testType: "rfc2889_forwarding",
 			config: &TestConfig{RFC2889: &RFC2889TestConfig{
-				FrameSize: 128, Duration: 12, Warmup: 2, AddressCount: 20,
-				AcceptableLoss: 0.1, PortCount: 8, Pattern: 1,
+				FrameSize: 128, Duration: 12, Warmup: 2,
+				AcceptableLoss: 0.1,
 			}},
 			want: map[string]any{
 				"frame_size": uint32(128), "duration_sec": uint32(12),
-				"warmup_sec": uint32(2), "address_count": uint32(20),
-				"acceptable_loss_pct": 0.1, "port_count": uint32(8), "pattern": uint32(1),
+				"warmup_sec":          uint32(2),
+				"acceptable_loss_pct": 0.1,
 			},
 		},
 		{

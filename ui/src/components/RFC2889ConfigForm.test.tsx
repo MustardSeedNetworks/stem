@@ -1,8 +1,3 @@
-/**
- * Fifth of the seven. RFC 2889's traffic patterns are wire values with names
- * beside them, so the test pins that translating the name cannot renumber the
- * value the daemon receives.
- */
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import i18n from 'i18next';
@@ -15,7 +10,7 @@ function renderForm() {
     <RFC2889ConfigForm
       config={defaultRFC2889Config}
       setConfig={() => {}}
-      selectedTests={['rfc2889_forwarding', 'rfc2889_learning']}
+      selectedTests={['rfc2889_forwarding']}
     />,
   );
 }
@@ -27,7 +22,7 @@ afterEach(async () => {
 describe('RFC2889ConfigForm — i18n', () => {
   it('renders its labels from the locale files', () => {
     renderForm();
-    expect(screen.getByText('Switch Configuration')).toBeInTheDocument();
+    expect(screen.getByText('Limits')).toBeInTheDocument();
     expect(screen.getByText('Test Parameters')).toBeInTheDocument();
   });
 
@@ -35,18 +30,16 @@ describe('RFC2889ConfigForm — i18n', () => {
     await i18n.changeLanguage('es');
     renderForm();
 
-    expect(screen.getByText('Configuración del switch')).toBeInTheDocument();
-    expect(screen.queryByText('Switch Configuration')).not.toBeInTheDocument();
+    expect(screen.getByText('Límites')).toBeInTheDocument();
+    expect(screen.queryByText('Limits')).not.toBeInTheDocument();
   });
 
-  it('translates a pattern name without renumbering its wire value', async () => {
-    await i18n.changeLanguage('es');
-    renderForm();
-
-    const fullMesh = screen.getByRole<HTMLOptionElement>('option', { name: 'Malla completa' });
-    expect(fullMesh.value).toBe('0');
-    const broadcast = screen.getByRole<HTMLOptionElement>('option', { name: 'Difusión' });
-    expect(broadcast.value).toBe('2');
+  // One port pair has no pattern, port count or address table to set (stem#2521).
+  it('offers no setting the test does not read', () => {
+    const { container } = renderForm();
+    for (const name of ['pattern', 'portCount', 'addressCount']) {
+      expect(container.querySelector(`[name="${name}"]`)).toBeNull();
+    }
   });
 
   it('keeps the standard name verbatim in the field hints', async () => {

@@ -93,13 +93,7 @@ const cases = [
     Harness: harness<RFC2889Config>(RFC2889Section, defaultRFC2889Config),
     picker: 'rfc2889',
     form: 'rfc2889-config-form',
-    ids: [
-      'rfc2889_forwarding',
-      'rfc2889_caching',
-      'rfc2889_learning',
-      'rfc2889_broadcast',
-      'rfc2889_congestion',
-    ],
+    ids: ['rfc2889_forwarding'],
   },
   {
     name: 'Path checks',

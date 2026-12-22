@@ -86,7 +86,7 @@
     "rfc2889": {
       "code": "RFC 2889",
       "name": "Benchmarking Methodology for LAN Switching Devices",
-      "description": "Tests specific to network switches."
+      "description": "Throughput and forwarding rates between two switch ports."
     },
     "pathcheck": {
       "code": "Path (UDP)",

@@ -22,8 +22,6 @@ const (
 
 	// RFC 2889 defaults - aligned with WebUI.
 	defaultRFC2889WarmupSec = 2
-	defaultRFC2889AddressCt = 8192
-	defaultRFC2889PortCt    = 2
 	defaultRFC2889Duration  = 60
 
 	// TSN defaults - aligned with WebUI.
@@ -108,14 +106,6 @@ func (e *Executor) Execute(testType string, cfg *modtypes.TestConfig) (*modtypes
 	switch testType {
 	case TestRFC2889Forwarding:
 		data, runErr = e.dp.RunRFC2889ForwardingTest(buildRFC2889Config(cfg))
-	case TestRFC2889Caching:
-		data, runErr = e.dp.RunRFC2889CachingTest(buildRFC2889Config(cfg))
-	case TestRFC2889Learning:
-		data, runErr = e.dp.RunRFC2889LearningTest(buildRFC2889Config(cfg))
-	case TestRFC2889Broadcast:
-		data, runErr = e.dp.RunRFC2889BroadcastTest(buildRFC2889Config(cfg))
-	case TestRFC2889Congestion:
-		data, runErr = e.dp.RunRFC2889CongestionTest(buildRFC2889Config(cfg))
 
 	case TestPathCheckThroughput:
 		data, runErr = e.dp.RunPathCheckThroughputTest(buildPathCheckConfig(cfg))
@@ -138,10 +128,8 @@ func (e *Executor) Execute(testType string, cfg *modtypes.TestConfig) (*modtypes
 // criteria are the limits testType is judged against.
 func criteria(testType string, cfg *modtypes.TestConfig) modtypes.Criteria {
 	switch testType {
-	case TestRFC2889Forwarding, TestRFC2889Caching, TestRFC2889Broadcast:
+	case TestRFC2889Forwarding:
 		return modtypes.Criteria{"maxLossPct": buildRFC2889Config(cfg).AcceptableLossPct}
-	case TestRFC2889Learning:
-		return modtypes.Criteria{"maxLossPct": dataplane.RFC2889LearningMaxLossPct}
 	case TestPathCheckRTT:
 		path := buildPathCheckConfig(cfg)
 		return modtypes.Criteria{"minRttMs": path.MinRTTMs, "maxRttMs": path.MaxRTTMs}
@@ -173,10 +161,7 @@ func buildRFC2889Config(cfg *modtypes.TestConfig) *dataplane.RFC2889Config {
 		FrameSize:         cfg.FrameSize,
 		DurationSec:       modtypes.SafeIntToUint32(cfg.Duration),
 		WarmupSec:         modtypes.GetUint32Param(cfg.Params, "warmup_sec", defaultRFC2889WarmupSec),
-		AddressCount:      modtypes.GetUint32Param(cfg.Params, "address_count", defaultRFC2889AddressCt),
 		AcceptableLossPct: modtypes.GetFloat64Param(cfg.Params, "acceptable_loss_pct", 0.0),
-		PortCount:         modtypes.GetUint32Param(cfg.Params, "port_count", defaultRFC2889PortCt),
-		Pattern:           modtypes.GetUint32Param(cfg.Params, "pattern", 0),
 	}
 
 	if config.DurationSec == 0 {

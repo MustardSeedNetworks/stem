@@ -190,17 +190,8 @@
         "warmup": {
           "type": "integer"
         },
-        "addressCount": {
-          "type": "integer"
-        },
         "acceptableLoss": {
           "type": "number"
-        },
-        "portCount": {
-          "type": "integer"
-        },
-        "pattern": {
-          "type": "integer"
         }
       },
       "additionalProperties": false,
@@ -209,10 +200,7 @@
         "frameSize",
         "duration",
         "warmup",
-        "addressCount",
-        "acceptableLoss",
-        "portCount",
-        "pattern"
+        "acceptableLoss"
       ]
     },
     "RunPlanStep": {

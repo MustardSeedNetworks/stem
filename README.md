@@ -46,7 +46,7 @@ picked, configured and run. The module id is what the CLI and API use.
 | **Service activation (Y.1564)** | `servicetest` | ITU-T Y.1564, MEF 48/49 | config + performance test at the CIR, full service test (EIR, CBS and EBS settings have no effect) |
 | **Traffic generator** | `trafficgen` | custom | scriptable stream generation |
 | **OAM (Y.1731)** | `measure` | ITU-T Y.1731 | delay, loss, synthetic loss measurement, loopback (OAM) |
-| **Compliance (RFC 2889 / TSN)** | `certify` | RFC 2889 | LAN switch tests, UDP path checks, round-trip latency against TSN limits |
+| **Compliance (RFC 2889 / TSN)** | `certify` | RFC 2889 | Two-port switch forwarding, UDP path checks, round-trip latency against TSN limits |
 
 ### Interfaces
 

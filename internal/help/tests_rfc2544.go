@@ -589,7 +589,7 @@ func rfc2544BackToBackDetails() testHelpDetails {
 		Tips:               rfc2544BackToBackTips(),
 		CommonIssues:       nil,
 		RFCSection:         "Section 26.4",
-		SeeAlso:            []string{TestTypeThroughput, "rfc2889_congestion"},
+		SeeAlso:            []string{TestTypeThroughput},
 	}
 }
 

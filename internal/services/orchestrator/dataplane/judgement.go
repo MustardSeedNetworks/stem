@@ -22,7 +22,6 @@ var ErrCancelled = errors.New("the test was cancelled")
 const (
 	PathCheckMinThroughputPct = 90.0
 	PathCheckMinDeliveryPct   = 95.0
-	RFC2889LearningMaxLossPct = 1.0
 )
 
 // Reasons a judgement is not a pass.
@@ -30,7 +29,6 @@ const (
 	reasonCriteriaNotMet = "the service did not meet its acceptance criteria"
 	reasonNoCriteria     = "measured, with no acceptance criteria to judge it against"
 	reasonLossTooHigh    = "no trial met the acceptable loss"
-	reasonOneAddress     = "every frame carried the same MAC addresses, so the address table was not exercised"
 	// adviceBusy ends the reason of every run this computer could not drive.
 	adviceBusy    = ". It may be too busy: close other programs or use a faster computer, then run the test again"
 	reasonUnicast = "the frames were sent to a unicast address, so broadcast forwarding was not exercised"
@@ -186,50 +184,20 @@ func firstNotPassed(phases ...modtypes.Judgement) modtypes.Judgement {
 	return modtypes.Pass()
 }
 
-// Judge passes a search that found a forwarding rate within the acceptable
-// loss.
+// Judge passes a search that found a throughput within the acceptable loss.
 func (r *RFC2889ForwardingResult) Judge() modtypes.Judgement {
 	switch {
 	case r.FramesTx == 0:
 		return notMeasured(ErrNoTrialsRun)
 	case r.FramesRx == 0:
 		return notMeasured(ErrNoFramesReturned)
-	case r.MaxRateFps <= 0:
+	case r.ThroughputFps <= 0:
 		return modtypes.Fail(reasonLossTooHigh)
 	case r.GeneratorLimited:
-		return masterLimited(r.MaxRateFps)
+		return masterLimited(r.ThroughputFps)
 	default:
 		return modtypes.Pass()
 	}
-}
-
-// Judge never passes: the trials do not vary the addresses they send.
-func (r *RFC2889CachingResult) Judge() modtypes.Judgement {
-	if r.AddressesCached == 0 {
-		return modtypes.Fail(reasonLossTooHigh)
-	}
-	return modtypes.Inconclusive(reasonOneAddress)
-}
-
-// Judge never passes: the trials do not vary the addresses they send.
-func (r *RFC2889LearningResult) Judge() modtypes.Judgement {
-	if r.LearningRateFps <= 0 {
-		return modtypes.Fail(reasonLossTooHigh)
-	}
-	return modtypes.Inconclusive(reasonOneAddress)
-}
-
-// Judge never passes: the trials send unicast frames.
-func (r *RFC2889BroadcastResult) Judge() modtypes.Judgement {
-	if r.BroadcastRateFps <= 0 {
-		return modtypes.Fail(reasonLossTooHigh)
-	}
-	return modtypes.Inconclusive(reasonUnicast)
-}
-
-// Judge is inconclusive: congestion behaviour is described, not graded.
-func (r *RFC2889CongestionResult) Judge() modtypes.Judgement {
-	return judgeUngraded(r.FramesTx, r.FramesRx)
 }
 
 // judgeUngraded judges a measurement of a test that has no criteria.

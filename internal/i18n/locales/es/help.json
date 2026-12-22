@@ -46,19 +46,7 @@
       "whenToUse": "Ejecutar las fases de configuración y rendimiento para aceptar un servicio Ethernet."
     },
     "rfc2889_forwarding": {
-      "whenToUse": "Medir la capacidad agregada de reenvío de un conmutador."
-    },
-    "rfc2889_caching": {
-      "whenToUse": "Comprobar la capacidad de aprendizaje de direcciones MAC para redes grandes."
-    },
-    "rfc2889_learning": {
-      "whenToUse": "Evaluar redes donde cambian muchas direcciones MAC en poco tiempo."
-    },
-    "rfc2889_broadcast": {
-      "whenToUse": "Comprobar cómo reenvía el conmutador el tráfico de difusión."
-    },
-    "rfc2889_congestion": {
-      "whenToUse": "Validar el comportamiento del conmutador bajo congestión."
+      "whenToUse": "Comprobar que un conmutador reenvía a la tasa de la línea entre dos puertos."
     },
     "tsn_latency": {
       "whenToUse": "Comprobar la latencia (latency) de ida y vuelta de un enlace sensible al tiempo frente a sus límites."
@@ -450,10 +438,7 @@
           "warmupHelp": "Periodo de calentamiento antes de empezar a medir."
         },
         "switch": {
-          "addressCountHelp": "Número de direcciones MAC para las pruebas de aprendizaje y caché. RFC 2889 recomienda probar con 1, 10, 100, 1000 y 10000 direcciones.",
-          "lossHelp": "Porcentaje máximo de pérdida de tramas aceptable. RFC 2889 especifica 0 %.",
-          "patternHelp": "Cómo se reparte el tráfico entre los puertos.",
-          "portCountHelp": "Número de puertos del switch a probar."
+          "lossHelp": "Pérdida que puede tener un ensayo y seguir contando para el throughput. RFC 2889 usa 0."
         }
       },
       "pathCheck": {

@@ -46,19 +46,7 @@
       "whenToUse": "• Official service activation\n• Complete service validation"
     },
     "rfc2889_forwarding": {
-      "whenToUse": "Switch aggregate capacity testing"
-    },
-    "rfc2889_caching": {
-      "whenToUse": "Large campus network planning"
-    },
-    "rfc2889_learning": {
-      "whenToUse": "Highly dynamic environments"
-    },
-    "rfc2889_broadcast": {
-      "whenToUse": "Networks with broadcast-heavy protocols"
-    },
-    "rfc2889_congestion": {
-      "whenToUse": "Server farm switch validation"
+      "whenToUse": "Checking that a switch forwards at line rate between two ports"
     },
     "tsn_latency": {
       "whenToUse": "Checking the round-trip delay of a time-sensitive link against its limits"
@@ -450,10 +438,7 @@
           "warmupHelp": "Warmup period before measurement begins."
         },
         "switch": {
-          "addressCountHelp": "Number of MAC addresses for learning/caching tests. RFC 2889 recommends testing at 1, 10, 100, 1000, 10000 addresses.",
-          "lossHelp": "Maximum acceptable frame loss percentage. RFC 2889 specifies 0%.",
-          "patternHelp": "How traffic is distributed across ports.",
-          "portCountHelp": "Number of switch ports to test."
+          "lossHelp": "Loss a trial may have and still count towards the throughput. RFC 2889 uses 0."
         }
       },
       "pathCheck": {

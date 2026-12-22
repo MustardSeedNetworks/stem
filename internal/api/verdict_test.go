@@ -144,22 +144,6 @@ func (d *scriptedDataplane) RunRFC2889ForwardingTest(*dp.RFC2889Config) (*dp.RFC
 	return scripted[*dp.RFC2889ForwardingResult](d)
 }
 
-func (d *scriptedDataplane) RunRFC2889CachingTest(*dp.RFC2889Config) (*dp.RFC2889CachingResult, error) {
-	return scripted[*dp.RFC2889CachingResult](d)
-}
-
-func (d *scriptedDataplane) RunRFC2889LearningTest(*dp.RFC2889Config) (*dp.RFC2889LearningResult, error) {
-	return scripted[*dp.RFC2889LearningResult](d)
-}
-
-func (d *scriptedDataplane) RunRFC2889BroadcastTest(*dp.RFC2889Config) (*dp.RFC2889BroadcastResult, error) {
-	return scripted[*dp.RFC2889BroadcastResult](d)
-}
-
-func (d *scriptedDataplane) RunRFC2889CongestionTest(*dp.RFC2889Config) (*dp.RFC2889CongestionResult, error) {
-	return scripted[*dp.RFC2889CongestionResult](d)
-}
-
 func (d *scriptedDataplane) RunPathCheckThroughputTest(*dp.PathCheckConfig) (*dp.PathThroughputResult, error) {
 	return scripted[*dp.PathThroughputResult](d)
 }
@@ -319,28 +303,9 @@ func verdictCases() map[string]verdictCase {
 			silent:   &dp.Y1731LoopbackResult{LBMSent: 10},
 		},
 		"rfc2889_forwarding": {
-			passed: &dp.RFC2889ForwardingResult{FramesTx: 10, FramesRx: 10, MaxRateFps: 10},
+			passed: &dp.RFC2889ForwardingResult{FramesTx: 10, FramesRx: 10, ThroughputFps: 10},
 			missed: &dp.RFC2889ForwardingResult{FramesTx: 10, FramesRx: 5},
 			silent: &dp.RFC2889ForwardingResult{FramesTx: 10},
-		},
-		"rfc2889_caching": {
-			ungraded: &dp.RFC2889CachingResult{AddressesTested: 8192, AddressesCached: 8192},
-			missed:   &dp.RFC2889CachingResult{AddressesTested: 8192},
-			silent:   noReturn,
-		},
-		"rfc2889_learning": {
-			ungraded: &dp.RFC2889LearningResult{LearningRateFps: 99902},
-			missed:   &dp.RFC2889LearningResult{},
-			silent:   noReturn,
-		},
-		"rfc2889_broadcast": {
-			ungraded: &dp.RFC2889BroadcastResult{BroadcastRateFps: 1000},
-			missed:   &dp.RFC2889BroadcastResult{},
-			silent:   noReturn,
-		},
-		"rfc2889_congestion": {
-			ungraded: &dp.RFC2889CongestionResult{FramesTx: 10, FramesRx: 5},
-			silent:   &dp.RFC2889CongestionResult{FramesTx: 10},
 		},
 		"pathcheck_throughput": {
 			passed:  &dp.PathThroughputResult{Path: timedPath(0), Passed: true},

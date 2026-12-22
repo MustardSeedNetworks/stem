@@ -205,31 +205,11 @@
       }
     },
     "rfc2889": {
-      "title": "Pruebas de Switch RFC 2889",
+      "title": "Prueba de Switch RFC 2889",
       "forwarding": {
-        "name": "Tasa de Reenvío",
-        "desc": "Throughput por puerto",
-        "tooltip": "Medir la tasa máxima de reenvío de tramas por puerto del switch."
-      },
-      "caching": {
-        "name": "Cache de Direcciones",
-        "desc": "Capacidad de tabla MAC",
-        "tooltip": "Determinar el número máximo de direcciones MAC que el switch puede almacenar en cache."
-      },
-      "learning": {
-        "name": "Aprendizaje de Direcciones",
-        "desc": "Tasa de aprendizaje MAC",
-        "tooltip": "Medir que tan rápido el switch aprende nuevas direcciones MAC."
-      },
-      "broadcast": {
-        "name": "Latency de Broadcast",
-        "desc": "Reenvío de broadcast",
-        "tooltip": "Medir la latency para el reenvío de tramas broadcast a todos los puertos."
-      },
-      "congestion": {
-        "name": "Control de Congestión",
-        "desc": "Comportamiento bajo sobrecarga",
-        "tooltip": "Probar el comportamiento del switch bajo condiciones de congestión de tráfico."
+        "name": "Reenvío, Dos Puertos",
+        "desc": "Throughput y tasa de reenvío entre dos puertos del switch",
+        "tooltip": "Hallar la tasa más alta que un switch reenvía entre dos puertos sin pérdidas y, después, la que reenvía a plena carga."
       }
     },
     "pathCheck": {
@@ -441,25 +421,14 @@
         "frameSize": "Tamaño de trama"
       },
       "switch": {
-        "title": "Configuración del switch",
-        "portCount": "Número de puertos",
-        "pattern": "Patrón de tráfico",
-        "patternFullMesh": "Malla completa",
-        "patternPair": "Por pares",
-        "patternBroadcast": "Difusión",
-        "addressCount": "Número de direcciones",
+        "title": "Límites",
         "loss": "Pérdida aceptable (%)"
       },
       "tests": {
-        "forwarding": "Reenvío",
-        "caching": "Caché",
-        "learning": "Aprendizaje",
-        "broadcast": "Difusión",
-        "congestion": "Congestión"
+        "forwarding": "Reenvío, Dos Puertos"
       },
       "summary": {
         "frameSize": "Tamaño de trama: {{size}} bytes",
-        "ports": "Puertos: {{ports}} | Patrón: {{pattern}}",
         "duration": "Duración: {{duration}} s + {{warmup}} s de calentamiento"
       }
     },

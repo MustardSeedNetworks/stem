@@ -319,10 +319,6 @@ test_test_types() {
 
     log_header "RFC 2889 LAN Switch Tests (5 required)"
     assert_contains "$list_output" "rfc2889_forwarding" "RFC 2889 forwarding test listed"
-    assert_contains "$list_output" "rfc2889_caching" "RFC 2889 caching test listed"
-    assert_contains "$list_output" "rfc2889_learning" "RFC 2889 learning test listed"
-    assert_contains "$list_output" "rfc2889_broadcast" "RFC 2889 broadcast test listed"
-    assert_contains "$list_output" "rfc2889_congestion" "RFC 2889 congestion test listed"
 
     log_header "Additional Standards"
     assert_contains "$list_output" "pathcheck_throughput" "Path checks listed"

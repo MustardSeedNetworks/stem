@@ -4,7 +4,7 @@
     "label": "Throughput (RFC 2544)"
   },
   "certify": {
-    "description": "Reenvío RFC 2889, comprobaciones de ruta UDP y latency de ida y vuelta frente a límites TSN.",
+    "description": "Reenvío RFC 2889 entre dos puertos, comprobaciones de ruta UDP y latency de ida y vuelta frente a límites TSN.",
     "label": "Conformidad (RFC 2889 / TSN)"
   },
   "history": {

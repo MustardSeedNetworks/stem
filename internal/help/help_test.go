@@ -225,7 +225,7 @@ func TestGetTestsByCategory(t *testing.T) {
 	}{
 		{"RFC 2544", 6},   // throughput, latency, frame_loss, back_to_back, system_recovery, reset
 		{"Y.1564", 3},     // y1564_config, y1564_performance, y1564_full
-		{"RFC 2889", 5},   // forwarding, address_cache, learning_rate, broadcast, congestion
+		{"RFC 2889", 1},   // rfc2889_forwarding
 		{"Path (UDP)", 2}, // pathcheck_throughput, pathcheck_rtt
 		{"Y.1731", 4},     // frame_delay, y1731_frame_loss, synthetic_loss, loopback
 		{"MEF", 3},        // mef_config, mef_performance, mef_full
@@ -298,7 +298,7 @@ func TestSearchGlossary(t *testing.T) {
 
 func TestAllTestsCount(t *testing.T) {
 	tests := help.GetAllTests()
-	expectedCount := 24
+	expectedCount := 20
 
 	if len(tests) != expectedCount {
 		t.Errorf("help.GetAllTests() returned %d tests, want %d", len(tests), expectedCount)

@@ -25,14 +25,8 @@ export interface RFC2889Config {
   duration: number;
   /** Warmup duration before measurement (seconds) */
   warmup: number;
-  /** Number of MAC addresses for learning/caching tests */
-  addressCount: number;
   /** Maximum acceptable frame loss (percentage) */
   acceptableLoss: number;
-  /** Number of ports to test */
-  portCount: number;
-  /** Traffic pattern: 0=mesh, 1=pair, 2=broadcast */
-  pattern: number;
 }
 
 /** Default RFC 2889 configuration */
@@ -40,10 +34,7 @@ export const defaultRFC2889Config: RFC2889Config = {
   frameSize: 64,
   duration: 60,
   warmup: 2,
-  addressCount: 8192,
   acceptableLoss: 0.0,
-  portCount: 2,
-  pattern: 0,
 };
 
 /** Switch benchmarking stops at the standard MTU; no jumbo. */
@@ -55,13 +46,6 @@ const FRAME_SIZE_OPTIONS: FrameSizeOption[] = [
   { value: 1024, qualifier: 'frameSize' },
   { value: 1280, qualifier: 'frameSize' },
   { value: 1518, qualifier: 'frameSizeMax' },
-];
-
-/** Wire values, with the key that names each for the operator. */
-const PATTERN_OPTIONS: Array<{ value: number; key: string }> = [
-  { value: 0, key: 'patternFullMesh' },
-  { value: 1, key: 'patternPair' },
-  { value: 2, key: 'patternBroadcast' },
 ];
 
 interface RFC2889ConfigFormProps {
@@ -90,7 +74,7 @@ export function RFC2889ConfigForm({
 
   // The React Compiler memoizes a render-time watch(), so the form would keep
   // drawing the values it first rendered; useWatch subscribes properly.
-  const { frameSize, duration, warmup, portCount, pattern } = {
+  const { frameSize, duration, warmup } = {
     ...defaultRFC2889Config,
     ...useWatch({ control }),
   };
@@ -99,12 +83,6 @@ export function RFC2889ConfigForm({
   if (!hasRFC2889Tests) {
     return null;
   }
-
-  const hasForwarding = selectedTests.includes('rfc2889_forwarding');
-  const hasCaching = selectedTests.includes('rfc2889_caching');
-  const hasLearning = selectedTests.includes('rfc2889_learning');
-  const hasBroadcast = selectedTests.includes('rfc2889_broadcast');
-  const hasCongestion = selectedTests.includes('rfc2889_congestion');
 
   return (
     <div data-testid="rfc2889-config-form">
@@ -156,93 +134,27 @@ export function RFC2889ConfigForm({
         />
 
         <FormSection title={t('testConfig.rfc2889.switch.title')}>
-          <div className="grid grid-cols-2 gap-default">
-            <FormField
-              label={t('testConfig.rfc2889.switch.portCount')}
-              hint={t('help:tooltips.testConfig.rfc2889.switch.portCountHelp')}
-              error={errors.portCount?.message}
-            >
-              {(control) => (
-                <Input
-                  {...control}
-                  type="number"
-                  step={1}
-                  {...register('portCount', { valueAsNumber: true })}
-                />
-              )}
-            </FormField>
-
-            <NumberSelectField
-              control={control}
-              name="pattern"
-              label={t('testConfig.rfc2889.switch.pattern')}
-              hint={t('help:tooltips.testConfig.rfc2889.switch.patternHelp')}
-              error={errors.pattern?.message}
-              options={PATTERN_OPTIONS.map((option) => ({
-                value: option.value,
-                label: t(`testConfig.rfc2889.switch.${option.key}` as never),
-              }))}
-            />
-          </div>
-        </FormSection>
-
-        {hasCaching || hasLearning ? (
           <FormField
-            label={t('testConfig.rfc2889.switch.addressCount')}
-            hint={t('help:tooltips.testConfig.rfc2889.switch.addressCountHelp')}
-            error={errors.addressCount?.message}
+            label={t('testConfig.rfc2889.switch.loss')}
+            hint={t('help:tooltips.testConfig.rfc2889.switch.lossHelp')}
+            error={errors.acceptableLoss?.message}
           >
             {(control) => (
               <Input
                 {...control}
                 type="number"
-                step={1}
-                {...register('addressCount', { valueAsNumber: true })}
+                step={0.001}
+                {...register('acceptableLoss', { valueAsNumber: true })}
               />
             )}
           </FormField>
-        ) : null}
-
-        <FormField
-          label={t('testConfig.rfc2889.switch.loss')}
-          hint={t('help:tooltips.testConfig.rfc2889.switch.lossHelp')}
-          error={errors.acceptableLoss?.message}
-        >
-          {(control) => (
-            <Input
-              {...control}
-              type="number"
-              step={0.001}
-              {...register('acceptableLoss', { valueAsNumber: true })}
-            />
-          )}
-        </FormField>
+        </FormSection>
 
         <TestSummary>
           <div>
-            {t('testConfig.common.selectedTests')}:{' '}
-            {[
-              hasForwarding && t('testConfig.rfc2889.tests.forwarding'),
-              hasCaching && t('testConfig.rfc2889.tests.caching'),
-              hasLearning && t('testConfig.rfc2889.tests.learning'),
-              hasBroadcast && t('testConfig.rfc2889.tests.broadcast'),
-              hasCongestion && t('testConfig.rfc2889.tests.congestion'),
-            ]
-              .filter(Boolean)
-              .join(', ')}
+            {t('testConfig.common.selectedTests')}: {t('testConfig.rfc2889.tests.forwarding')}
           </div>
           <div>{t('testConfig.rfc2889.summary.frameSize', { size: frameSize })}</div>
-          <div>
-            {t('testConfig.rfc2889.summary.ports', {
-              ports: portCount,
-              pattern: t(
-                `testConfig.rfc2889.switch.${
-                  PATTERN_OPTIONS.find((option) => option.value === pattern)?.key ??
-                  'patternFullMesh'
-                }` as never,
-              ),
-            })}
-          </div>
           <div>{t('testConfig.rfc2889.summary.duration', { duration, warmup })}</div>
         </TestSummary>
       </div>

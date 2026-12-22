@@ -183,85 +183,35 @@ type Y1564PerfResult struct {
 
 // RFC 2889 configuration and results
 
-// RFC2889Config holds the shared test parameters for RFC 2889 LAN-switch
-// benchmarks (address caching, address learning rate, forwarding, broadcast,
-// and congestion control).
+// RFC2889Config holds the parameters of the two-port forwarding test. A zero is
+// the dataplane's default.
 type RFC2889Config struct {
 	FrameSize         uint32
 	DurationSec       uint32
 	WarmupSec         uint32
-	AddressCount      uint32
 	AcceptableLossPct float64
-	PortCount         uint32
-	Pattern           uint32
 }
 
-// RFC2889ForwardingResult is the outcome of the RFC 2889 forwarding-rate
-// test across PortCount ports using the given traffic Pattern. MaxRate* and
-// AggregateRateMbps are what the best trial measurably put on the wire;
-// OfferedRatePct is the rate the binary search settled on (#1242).
+// RFC2889ForwardingResult is the throughput and forwarding rates between two
+// switch ports (RFC 2889 section 5.1.4). Rates are measured on trials;
+// OfferedRatePct is the load the search settled on.
 type RFC2889ForwardingResult struct {
-	FrameSize         uint32
-	PortCount         uint32
-	Pattern           uint32
-	MaxRatePct        float64
-	MaxRateFps        float64
-	AggregateRateMbps float64
-	OfferedRatePct    float64
-	GeneratorLimited  bool
-	FramesTx          uint64
-	FramesRx          uint64
-}
+	FrameSize        uint32
+	ThroughputFps    float64 // highest rate within the acceptable loss
+	ThroughputPct    float64
+	ThroughputMbps   float64 // on the wire, with preamble and gap
+	OfferedRatePct   float64
+	GeneratorLimited bool // the test master could not offer that load
 
-// RFC2889CachingResult is the outcome of the RFC 2889 address-caching-capacity
-// test: how many of AddressesTested source addresses the DUT cached before it
-// began flooding.
-type RFC2889CachingResult struct {
-	FrameSize       uint32
-	AddressesTested uint32
-	AddressesCached uint32
-	CacheCapacity   uint32
-	LearningTimeMs  float64
-	OverflowLossPct float64
-}
+	MaxForwardingFps        float64 // highest rate frames came back at, in any trial
+	MaxForwardingOfferedFps float64
+	FullLoadForwardingFps   float64 // rate frames came back at under maximum load
+	FullLoadOfferedFps      float64
 
-// RFC2889LearningResult is the outcome of the RFC 2889 address-learning-rate
-// test: how quickly the DUT learns new source MAC addresses and whether
-// forwarding stays correct once learning completes.
-type RFC2889LearningResult struct {
-	FrameSize           uint32
-	LearningRateFps     float64
-	AddressesLearned    uint32
-	LearningTimeMs      float64
-	VerificationFrames  uint32
-	VerificationLossPct float64
-}
-
-// RFC2889BroadcastResult is the outcome of the RFC 2889 broadcast
-// forwarding/replication test across IngressPorts and EgressPorts.
-type RFC2889BroadcastResult struct {
-	FrameSize         uint32
-	IngressPorts      uint32
-	EgressPorts       uint32
-	BroadcastRateFps  float64
-	BroadcastRateMbps float64
-	FramesTx          uint64
-	FramesRx          uint64
-	ReplicationFactor float64
-}
-
-// RFC2889CongestionResult is the outcome of the RFC 2889 congestion-control
-// test: head-of-line blocking and pause-frame/backpressure behavior when the
-// DUT is driven past its forwarding rate.
-type RFC2889CongestionResult struct {
-	FrameSize            uint32
-	OverloadRatePct      float64
-	FramesTx             uint64
-	FramesRx             uint64
-	FramesDropped        uint64
-	HeadOfLineBlocking   float64
-	BackpressureObserved bool
-	PauseFramesRx        uint64
+	FramesTx uint64
+	FramesRx uint64
+	// Method says what was measured, and between how many ports.
+	Method string
 }
 
 // PathCheckConfig holds the parameters of the UDP path checks.
@@ -744,26 +694,6 @@ func (c *Context) RunY1564PerfTest(_ *Y1564Service, _ uint32) (*Y1564PerfResult,
 
 // RunRFC2889ForwardingTest executes RFC 2889 forwarding test (stub).
 func (c *Context) RunRFC2889ForwardingTest(_ *RFC2889Config) (*RFC2889ForwardingResult, error) {
-	return nil, ErrNotSupported
-}
-
-// RunRFC2889CachingTest executes RFC 2889 caching test (stub).
-func (c *Context) RunRFC2889CachingTest(_ *RFC2889Config) (*RFC2889CachingResult, error) {
-	return nil, ErrNotSupported
-}
-
-// RunRFC2889LearningTest executes RFC 2889 learning test (stub).
-func (c *Context) RunRFC2889LearningTest(_ *RFC2889Config) (*RFC2889LearningResult, error) {
-	return nil, ErrNotSupported
-}
-
-// RunRFC2889BroadcastTest executes RFC 2889 broadcast test (stub).
-func (c *Context) RunRFC2889BroadcastTest(_ *RFC2889Config) (*RFC2889BroadcastResult, error) {
-	return nil, ErrNotSupported
-}
-
-// RunRFC2889CongestionTest executes RFC 2889 congestion test (stub).
-func (c *Context) RunRFC2889CongestionTest(_ *RFC2889Config) (*RFC2889CongestionResult, error) {
 	return nil, ErrNotSupported
 }
 

@@ -366,7 +366,7 @@
         },
         "certify": {
           "name": "Compliance (RFC 2889 / TSN)",
-          "pitch": "RFC 2889 switch forwarding, caching, learning and congestion; UDP path checks; and round-trip latency against TSN limits."
+          "pitch": "RFC 2889 throughput and forwarding rate between two switch ports; UDP path checks; and round-trip latency against TSN limits."
         }
       }
     }

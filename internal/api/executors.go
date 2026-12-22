@@ -238,10 +238,7 @@ func populateRFC2889Params(modCfg *modtypes.TestConfig, c *RFC2889TestConfig) {
 	modCfg.Params["frame_size"] = c.FrameSize
 	modCfg.Params["duration_sec"] = c.Duration
 	modCfg.Params["warmup_sec"] = c.Warmup
-	modCfg.Params["address_count"] = c.AddressCount
 	modCfg.Params["acceptable_loss_pct"] = c.AcceptableLoss
-	modCfg.Params["port_count"] = c.PortCount
-	modCfg.Params["pattern"] = c.Pattern
 }
 
 // populatePathCheckParams populates the params map with path check config.

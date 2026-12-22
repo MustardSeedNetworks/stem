@@ -216,10 +216,7 @@ type RFC2889TestConfig struct {
 	FrameSize      uint32  `json:"frameSize"`
 	Duration       uint32  `json:"duration"`
 	Warmup         uint32  `json:"warmup"`
-	AddressCount   uint32  `json:"addressCount"`
 	AcceptableLoss float64 `json:"acceptableLoss"`
-	PortCount      uint32  `json:"portCount"`
-	Pattern        uint32  `json:"pattern"` // 0=mesh, 1=pair, 2=broadcast
 }
 
 // PathCheckTestConfig matches frontend PathCheckConfig.

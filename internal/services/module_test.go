@@ -23,7 +23,7 @@ const (
 	testModuleServiceTest = "servicetest"
 	testModuleTrafficGen  = "trafficgen"
 	expectedModuleCount   = 6
-	expectedTestCount     = 26
+	expectedTestCount     = 22
 	expectedColorLength   = 7
 )
 
@@ -393,8 +393,7 @@ func TestAllTestTypesHaveModules(t *testing.T) {
 		// Measure
 		"y1731_delay", "y1731_loss", "y1731_slm", "y1731_loopback",
 		// Certify
-		"rfc2889_forwarding", "rfc2889_caching", "rfc2889_learning",
-		"rfc2889_broadcast", "rfc2889_congestion",
+		"rfc2889_forwarding",
 		"pathcheck_throughput", "pathcheck_rtt",
 		"tsn_latency",
 	}
@@ -439,7 +438,7 @@ func TestTotalTestCount(t *testing.T) {
 	// Count all tests across all modules.
 	total := services.DefaultRegistry().TestCount()
 
-	// Expected: 1 (reflector) + 6 (benchmark) + 6 (servicetest) + 1 (trafficgen) + 4 (measure) + 8 (certify) = 26.
+	// Expected: 1 (reflector) + 6 (benchmark) + 6 (servicetest) + 1 (trafficgen) + 4 (measure) + 4 (certify) = 22.
 	if total != expectedTestCount {
 		t.Errorf("Total test count = %d, want %d", total, expectedTestCount)
 	}

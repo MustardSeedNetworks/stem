@@ -174,18 +174,15 @@ describe('RFC2889ConfigSchema', () => {
     frameSize: 256,
     duration: 60,
     warmup: 0,
-    addressCount: 100,
     acceptableLoss: 0,
-    portCount: 2,
-    pattern: 0,
   };
 
   it('accepts a default-shaped config', () => {
     expect(v.safeParse(RFC2889ConfigSchema, valid).success).toBe(true);
   });
 
-  it('rejects pattern > 2', () => {
-    const r = v.safeParse(RFC2889ConfigSchema, { ...valid, pattern: 5 });
+  it('rejects a loss above 100 %', () => {
+    const r = v.safeParse(RFC2889ConfigSchema, { ...valid, acceptableLoss: 101 });
     expect(r.success).toBe(false);
   });
 });

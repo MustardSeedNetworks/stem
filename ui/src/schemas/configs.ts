@@ -121,25 +121,7 @@ export const RFC2889ConfigSchema = v.object({
     v.maxValue(3600),
   ),
   warmup: v.pipe(v.number(), v.minValue(0), v.maxValue(600)),
-  addressCount: v.pipe(
-    v.number(),
-    v.integer(),
-    v.minValue(1, 'Address count must be at least 1'),
-    v.maxValue(1000000, 'Address count must be at most 1,000,000'),
-  ),
   acceptableLoss: v.pipe(v.number(), v.minValue(0), v.maxValue(100)),
-  portCount: v.pipe(
-    v.number(),
-    v.integer(),
-    v.minValue(2, 'Port count must be at least 2'),
-    v.maxValue(128, 'Port count must be at most 128'),
-  ),
-  pattern: v.pipe(
-    v.number(),
-    v.integer(),
-    v.minValue(0),
-    v.maxValue(2, 'Pattern must be 0 (mesh), 1 (pair), or 2 (broadcast)'),
-  ),
 });
 
 // =============================================================================

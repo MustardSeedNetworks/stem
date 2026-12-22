@@ -120,7 +120,7 @@ func TestExecutorModuleMethodsExternal(t *testing.T) {
 
 	// TestTypes.
 	testTypes := exec.TestTypes()
-	expectedCount := 8
+	expectedCount := 4
 	if len(testTypes) != expectedCount {
 		t.Errorf("TestTypes() returned %d types, want %d", len(testTypes), expectedCount)
 	}
@@ -128,7 +128,6 @@ func TestExecutorModuleMethodsExternal(t *testing.T) {
 	// CanRun valid types.
 	validTypes := []string{
 		"rfc2889_forwarding",
-		"rfc2889_caching",
 		"pathcheck_throughput",
 		"tsn_latency",
 	}

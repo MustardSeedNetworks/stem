@@ -152,9 +152,6 @@ func TestBuildRFC2889ConfigDefaults(t *testing.T) {
 	if config.WarmupSec != defaultRFC2889WarmupSec {
 		t.Errorf("WarmupSec = %d, want %d", config.WarmupSec, defaultRFC2889WarmupSec)
 	}
-	if config.AddressCount != defaultRFC2889AddressCt {
-		t.Errorf("AddressCount = %d, want %d", config.AddressCount, defaultRFC2889AddressCt)
-	}
 	if config.DurationSec != defaultRFC2889Duration {
 		t.Errorf("DurationSec = %d, want %d", config.DurationSec, defaultRFC2889Duration)
 	}
@@ -184,10 +181,7 @@ func TestBuildRFC2889ConfigCustomParams(t *testing.T) {
 		Duration:  0,
 		Params: map[string]any{
 			"warmup_sec":          uint32(10),
-			"address_count":       uint32(4096),
 			"acceptable_loss_pct": 0.5,
-			"port_count":          uint32(4),
-			"pattern":             uint32(1),
 			"duration_sec":        uint32(90),
 		},
 	}
@@ -199,17 +193,8 @@ func TestBuildRFC2889ConfigCustomParams(t *testing.T) {
 	if config.WarmupSec != 10 {
 		t.Errorf("WarmupSec = %d, want 10", config.WarmupSec)
 	}
-	if config.AddressCount != 4096 {
-		t.Errorf("AddressCount = %d, want 4096", config.AddressCount)
-	}
 	if config.AcceptableLossPct != 0.5 {
 		t.Errorf("AcceptableLossPct = %f, want 0.5", config.AcceptableLossPct)
-	}
-	if config.PortCount != 4 {
-		t.Errorf("PortCount = %d, want 4", config.PortCount)
-	}
-	if config.Pattern != 1 {
-		t.Errorf("Pattern = %d, want 1", config.Pattern)
 	}
 	if config.DurationSec != 90 {
 		t.Errorf("DurationSec = %d, want 90", config.DurationSec)
@@ -571,8 +556,8 @@ func TestExecutorModuleEmbedding(t *testing.T) {
 	}
 
 	types := exec.TestTypes()
-	if len(types) != 8 {
-		t.Errorf("TestTypes() returned %d types, want 8", len(types))
+	if len(types) != 4 {
+		t.Errorf("TestTypes() returned %d types, want 4", len(types))
 	}
 
 	if !exec.CanRun("rfc2889_forwarding") {
@@ -590,10 +575,6 @@ func TestExecuteAllTestTypes(t *testing.T) {
 
 	allTests := []string{
 		"rfc2889_forwarding",
-		"rfc2889_caching",
-		"rfc2889_learning",
-		"rfc2889_broadcast",
-		"rfc2889_congestion",
 		"pathcheck_throughput",
 		"pathcheck_rtt",
 		"tsn_latency",
@@ -661,10 +642,8 @@ func TestExecuteRFC2889WithParams(t *testing.T) {
 			},
 		},
 		{
-			name: "custom address count",
-			params: map[string]any{
-				"address_count": uint32(16384),
-			},
+			name:   "custom address count",
+			params: map[string]any{},
 		},
 		{
 			name: "acceptable loss pct",
@@ -682,9 +661,7 @@ func TestExecuteRFC2889WithParams(t *testing.T) {
 		{
 			name: "float64 params (JSON style)",
 			params: map[string]any{
-				"warmup_sec":    5.0,
-				"address_count": 8192.0,
-				"port_count":    4.0,
+				"warmup_sec": 5.0,
 			},
 		},
 	}

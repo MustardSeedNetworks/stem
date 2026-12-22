@@ -163,15 +163,12 @@ at progressive load levels and over extended duration.`,
 			ID:       CatRFC2889,
 			Name:     StandardRFC2889,
 			FullName: "Benchmarking Methodology for LAN Switching Devices",
-			Summary:  "Tests specifically for switch/bridge performance characteristics.",
-			Description: `RFC 2889 extends RFC 2544 for testing LAN switches. These tests
-measure switch-specific characteristics like forwarding rate across multiple ports,
-MAC address table capacity, learning rate, and congestion handling.`,
-			Tests: []string{
-				"rfc2889_forwarding", "rfc2889_caching", "rfc2889_learning",
-				"rfc2889_broadcast", "rfc2889_congestion",
-			},
-			WhenToUse: "Switch validation, data center planning, MAC table capacity verification",
+			Summary:  "Throughput and forwarding rates between two switch ports.",
+			Description: `RFC 2889 extends RFC 2544 for LAN switches. Stem measures the throughput and
+forwarding rates between two ports. The tests that need three or four ports, for
+address caching, address learning and congestion control, are not available.`,
+			Tests:     []string{"rfc2889_forwarding"},
+			WhenToUse: "Checking a switch between two ports",
 			Standard:  StandardRFC2889,
 			SeeAlso:   []string{CatRFC2544},
 		},

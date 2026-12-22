@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 
 // Package certify implements the Certify module, which tests against limits. It certifies nothing.
-// This module owns RFC 2889 switch tests, UDP path checks, and the TSN latency test.
+// This module owns the RFC 2889 two-port forwarding test, UDP path checks, and the TSN latency test.
 package certify
 
 import "slices"
@@ -24,10 +24,6 @@ const (
 // the registry, and the dispatcher.
 const (
 	TestRFC2889Forwarding   = "rfc2889_forwarding"
-	TestRFC2889Caching      = "rfc2889_caching"
-	TestRFC2889Learning     = "rfc2889_learning"
-	TestRFC2889Broadcast    = "rfc2889_broadcast"
-	TestRFC2889Congestion   = "rfc2889_congestion"
 	TestPathCheckThroughput = "pathcheck_throughput"
 	TestPathCheckRTT        = "pathcheck_rtt"
 	TestTSNLatency          = "tsn_latency"
@@ -37,10 +33,6 @@ func testTypes() []string {
 	return []string{
 		// RFC 2889 LAN Switch
 		TestRFC2889Forwarding,
-		TestRFC2889Caching,
-		TestRFC2889Learning,
-		TestRFC2889Broadcast,
-		TestRFC2889Congestion,
 		// UDP path checks
 		TestPathCheckThroughput,
 		TestPathCheckRTT,
@@ -52,11 +44,7 @@ func testTypes() []string {
 func testDescriptions() map[string]string {
 	return map[string]string{
 		// RFC 2889
-		TestRFC2889Forwarding: "RFC 2889 Forwarding rate test",
-		TestRFC2889Caching:    "RFC 2889 Address caching capacity",
-		TestRFC2889Learning:   "RFC 2889 Address learning rate",
-		TestRFC2889Broadcast:  "RFC 2889 Broadcast forwarding",
-		TestRFC2889Congestion: "RFC 2889 Congestion control",
+		TestRFC2889Forwarding: "RFC 2889 throughput and forwarding rate, two ports",
 		// UDP path checks
 		TestPathCheckThroughput: "Path throughput check, UDP (rate, window, RTT, delivery)",
 		TestPathCheckRTT:        "Path RTT check, UDP",
@@ -85,7 +73,7 @@ func (m *Module) DisplayName() string {
 
 // Description returns a brief description of the module's purpose.
 func (m *Module) Description() string {
-	return "RFC 2889 switch, UDP path, and TSN round-trip latency tests against limits"
+	return "RFC 2889 two-port forwarding, UDP path, and TSN round-trip latency tests against limits"
 }
 
 // Color returns the module's UI color in hex format.

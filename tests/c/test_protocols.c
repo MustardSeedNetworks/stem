@@ -177,8 +177,8 @@ TEST(rfc2889_default_config_values)
     rfc2889_config_t config;
     rfc2889_default_config(&config);
 
-    ASSERT_GT(config.address_count, 0);
-    ASSERT_LE(config.address_count, 100000);
+    ASSERT_GT(config.frame_size, 0);
+    ASSERT_TRUE(config.acceptable_loss_pct == 0.0);
 }
 
 TEST(rfc2889_default_config_null)

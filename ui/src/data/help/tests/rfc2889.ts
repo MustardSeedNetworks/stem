@@ -1,6 +1,6 @@
 /**
  * @fileoverview Stem - RFC 2889 Test Definitions
- * @description Help content for RFC 2889 LAN switching benchmarking tests.
+ * @description Help content for the RFC 2889 two-port forwarding test.
  */
 
 import type { TestHelp } from '../types';
@@ -8,91 +8,31 @@ import type { TestHelp } from '../types';
 export const rfc2889Tests: Record<string, TestHelp> = {
   rfc2889_forwarding: {
     id: 'rfc2889_forwarding',
-    name: 'Forwarding Rate Test',
-    standard: 'RFC 2889 Section 5.2',
+    name: 'Two-Port Forwarding Test',
+    standard: 'RFC 2889 Section 5.1.4',
     category: 'RFC 2889',
-    summary: 'Measures how fast a switch can move packets between ports.',
-    techDesc: 'Measures maximum forwarding rate across multiple ports.',
-    laymanDesc: 'How fast can your switch shuffle packets between all its ports at once?',
-    whenNotToUse: 'Single port-pair testing',
-    parameters: [],
+    summary: 'Measures how fast a switch moves frames between two of its ports.',
+    techDesc:
+      'Searches for the throughput, the highest rate without loss, then offers the full line rate and measures the rate frames come back at. Each frame crosses the switch twice, so a loss may be on either pass. The RFC 2889 tests that need three or four ports are not available.',
+    laymanDesc:
+      'Sends data through a switch from one port to another, faster and faster, and finds the point where the switch starts to drop some of it.',
+    whenNotToUse: 'Measuring what a switch carries with every port busy',
+    parameters: [
+      {
+        name: 'Acceptable Loss',
+        setting: 'rfc2889.acceptableLoss',
+        type: 'number (percentage)',
+        defaultValue: '0',
+        required: false,
+        techDesc: 'Loss a trial may have and still count towards the throughput; RFC 2889 uses 0',
+        laymanDesc: 'How much missing data to put up with',
+      },
+    ],
     metrics: [],
-    passCriteria: 'Aggregate throughput meets switch specifications',
-    failMeaning: 'Switch fabric bottleneck',
+    passCriteria: 'A rate was found that the switch forwards within the acceptable loss',
+    failMeaning: 'The switch lost frames at every rate tried',
     examples: [],
     tips: [],
     seeAlso: ['https://www.rfc-editor.org/rfc/rfc2889.html', 'rfc2544_throughput'],
-  },
-
-  rfc2889_caching: {
-    id: 'rfc2889_caching',
-    name: 'Address Caching Capacity Test',
-    standard: 'RFC 2889 Section 5.5',
-    category: 'RFC 2889',
-    summary: 'Determines how many MAC addresses a switch can remember.',
-    techDesc: 'Tests MAC address table capacity while maintaining forwarding.',
-    laymanDesc: 'How many devices can this switch keep track of?',
-    whenNotToUse: 'Small networks',
-    parameters: [],
-    metrics: [],
-    passCriteria: 'Address capacity meets deployment requirements',
-    failMeaning: 'May need larger MAC table',
-    examples: [],
-    tips: [],
-    seeAlso: ['https://www.rfc-editor.org/rfc/rfc2889.html', 'rfc2889_learning'],
-  },
-
-  rfc2889_learning: {
-    id: 'rfc2889_learning',
-    name: 'Address Learning Rate Test',
-    standard: 'RFC 2889 Section 5.6',
-    category: 'RFC 2889',
-    summary: 'Measures how fast a switch can learn new device addresses.',
-    techDesc: 'Tests how quickly a switch populates its MAC table.',
-    laymanDesc: 'When new devices connect, how fast can the switch register them?',
-    whenNotToUse: 'Static networks',
-    parameters: [],
-    metrics: [],
-    passCriteria: 'Learning rate meets requirements',
-    failMeaning: 'May cause delays for new devices',
-    examples: [],
-    tips: [],
-    seeAlso: ['https://www.rfc-editor.org/rfc/rfc2889.html', 'rfc2889_caching'],
-  },
-
-  rfc2889_broadcast: {
-    id: 'rfc2889_broadcast',
-    name: 'Broadcast Frame Handling Test',
-    standard: 'RFC 2889 Section 5.7',
-    category: 'RFC 2889',
-    summary: 'Tests how the switch handles broadcast traffic.',
-    techDesc: 'Measures broadcast handling and impact on unicast.',
-    laymanDesc: 'How does your switch handle messages to ALL devices?',
-    whenNotToUse: 'Point-to-point testing',
-    parameters: [],
-    metrics: [],
-    passCriteria: 'Minimal impact on unicast',
-    failMeaning: 'Broadcasts affecting normal traffic',
-    examples: [],
-    tips: [],
-    seeAlso: ['https://www.rfc-editor.org/rfc/rfc2889.html', 'rfc2889_forwarding'],
-  },
-
-  rfc2889_congestion: {
-    id: 'rfc2889_congestion',
-    name: 'Congestion Control Test',
-    standard: 'RFC 2889 Section 5.8',
-    category: 'RFC 2889',
-    summary: 'Tests switch behavior when ports are oversubscribed.',
-    techDesc: 'Characterizes queuing, dropping, and fairness during congestion.',
-    laymanDesc: 'What happens when too much traffic tries to go to the same place?',
-    whenNotToUse: 'Non-blocking architectures',
-    parameters: [],
-    metrics: [],
-    passCriteria: 'Fair distribution, no HOL blocking',
-    failMeaning: 'Unfair bandwidth allocation',
-    examples: [],
-    tips: [],
-    seeAlso: ['https://www.rfc-editor.org/rfc/rfc2889.html', 'rfc2889_forwarding'],
   },
 };

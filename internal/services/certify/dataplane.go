@@ -24,10 +24,6 @@ type Dataplane interface {
 
 type rfc2889Runner interface {
 	RunRFC2889ForwardingTest(cfg *dataplane.RFC2889Config) (*dataplane.RFC2889ForwardingResult, error)
-	RunRFC2889CachingTest(cfg *dataplane.RFC2889Config) (*dataplane.RFC2889CachingResult, error)
-	RunRFC2889LearningTest(cfg *dataplane.RFC2889Config) (*dataplane.RFC2889LearningResult, error)
-	RunRFC2889BroadcastTest(cfg *dataplane.RFC2889Config) (*dataplane.RFC2889BroadcastResult, error)
-	RunRFC2889CongestionTest(cfg *dataplane.RFC2889Config) (*dataplane.RFC2889CongestionResult, error)
 }
 
 type pathCheckRunner interface {

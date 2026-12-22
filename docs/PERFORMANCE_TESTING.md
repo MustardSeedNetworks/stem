@@ -23,7 +23,7 @@ table is the map.
 | ServiceTest | ITU-T Y.1564 / MEF | `y1564_config`, `y1564_perf`, `y1564`, `mef_config`, `mef_perf`, `mef` |
 | TrafficGen | custom | `custom_stream` |
 | Measure | ITU-T Y.1731 | `y1731_delay`, `y1731_loss`, `y1731_slm`, `y1731_loopback` |
-| Certify | RFC 2889 / TSN / path checks | `rfc2889_forwarding`, `rfc2889_caching`, `rfc2889_learning`, `rfc2889_broadcast`, `rfc2889_congestion`, `pathcheck_throughput`, `pathcheck_rtt`, `tsn_latency` |
+| Certify | RFC 2889 / TSN / path checks | `rfc2889_forwarding`, `pathcheck_throughput`, `pathcheck_rtt`, `tsn_latency` |
 | Reflector | loopback/echo | `reflect` |
 
 **Test names are exact.** `-t throughput` is rejected; the type is
@@ -130,6 +130,23 @@ questionable, because a frame crosses the network twice and the reflector adds
 to it. Use it to compare runs, not to prove a one-way SLA. Stem does not
 measure the MEF frame delay percentile, inter-frame delay variation (IFDV) or
 any one-way delay.
+
+### What Stem measures of RFC 2889
+
+`rfc2889_forwarding` measures one pair of switch ports: the test master is on
+one and the reflector on the other. It reports the throughput (section 5.1.4.1),
+the highest forwarding rate of any trial and the forwarding rate at maximum
+offered load (section 5.1.4.2), each with the load that was offered. Each frame
+crosses the switch twice, so a loss may be on either pass.
+
+Stem does not run these, and says so when asked:
+
+| Test | Section | What it needs |
+| --- | --- | --- |
+| Address caching capacity | 5.7 | three switch ports, one to watch for flooded frames |
+| Address learning rate | 5.8 | three switch ports, one to watch for flooded frames |
+| Congestion control | 5.5 | four switch ports, two sending and two receiving |
+| Broadcast forwarding and latency | 5.10 | a reflector that answers broadcast frames |
 
 ### What the path checks are
 

@@ -969,132 +969,30 @@ void rfc2544_print_results(const rfc2544_ctx_t *ctx);
 #define Y1564_PAYLOAD_SIZE(frame_size) ((frame_size) - 14 - 20 - 8 - 4)
 
 /* ============================================================================
- * RFC 2889 - LAN Switch Benchmarking Types
- * ============================================================================
- *
- * RFC 2889 defines methodologies for benchmarking LAN switching devices:
- * - Forwarding Rate: Maximum rate at which frames are forwarded
- * - Address Caching Capacity: Maximum MAC addresses in forwarding table
- * - Address Learning Rate: Rate at which new addresses are learned
- * - Broadcast Forwarding: Broadcast frame handling performance
- * - Congestion Control: Behavior under congested conditions
- */
+ * RFC 2889 - Throughput and forwarding rates between two switch ports
+ * ============================================================================ */
 
-#define RFC2889_SIGNATURE       "RFC2889"
-#define RFC2889_SIG_LEN         7
-#define RFC2889_MAX_PORTS       64
-#define RFC2889_MAX_MAC_ENTRIES 1000000
-
-/* RFC 2889 test types */
-typedef enum {
-    RFC2889_FORWARDING_RATE      = 0, /* Section 5.1 - Forwarding rate */
-    RFC2889_ADDRESS_CACHING      = 1, /* Section 5.2 - Address caching */
-    RFC2889_ADDRESS_LEARNING     = 2, /* Section 5.3 - Address learning */
-    RFC2889_BROADCAST_FORWARDING = 3, /* Section 5.4 - Broadcast forwarding */
-    RFC2889_BROADCAST_LATENCY    = 4, /* Section 5.5 - Broadcast latency */
-    RFC2889_CONGESTION_CONTROL   = 5, /* Section 5.6 - Congestion control */
-    RFC2889_FORWARD_PRESSURE     = 6, /* Section 5.7 - Forward pressure */
-    RFC2889_ERROR_FILTERING      = 7, /* Section 5.8 - Error frame filtering */
-    RFC2889_TEST_COUNT           = 8
-} rfc2889_test_type_t;
-
-/* Traffic distribution patterns */
-typedef enum {
-    TRAFFIC_FULLY_MESHED     = 0, /* All ports to all ports */
-    TRAFFIC_PARTIALLY_MESHED = 1, /* Subset of port pairs */
-    TRAFFIC_PAIR_WISE        = 2, /* Port N to port N+1 */
-    TRAFFIC_ONE_TO_MANY      = 3, /* Single source, multiple destinations */
-    TRAFFIC_MANY_TO_ONE      = 4  /* Multiple sources, single destination */
-} traffic_pattern_t;
-
-/* Forwarding rate result (Section 5.1) */
-/*
- * The three rate fields are measurements of what the best trial put on the
- * wire, not the rate the binary search settled on; `offered_rate_pct` is the
- * search's own answer (#1242, the twin of #1233 in throughput_result_t).
- */
+/* Rates are measured on trials, not the loads the search asked for (#1242). */
 typedef struct {
-    uint32_t          frame_size;          /* Frame size tested */
-    uint32_t          port_count;          /* Number of ports */
-    traffic_pattern_t pattern;             /* Traffic pattern used */
-    double            max_rate_pct;        /* Measured forwarding rate (% of line rate) */
-    double            max_rate_fps;        /* Measured forwarding rate (frames/sec) */
-    double            aggregate_rate_mbps; /* Measured wire rate across all ports */
-    double            offered_rate_pct;    /* Rate the search settled on, as % of line rate */
-    bool              generator_limited;   /* Generator could not offer offered_rate_pct */
-    uint64_t          frames_tx;           /* Total frames transmitted */
-    uint64_t          frames_rx;           /* Total frames received */
-    double            loss_pct;            /* Frame loss percentage */
+    uint32_t frame_size;
+    double   throughput_fps;             /* Highest rate within the acceptable loss */
+    double   throughput_pct;             /* As a percentage of line rate */
+    double   throughput_mbps;            /* On the wire, with preamble and gap */
+    double   offered_rate_pct;           /* Load the search settled on, % of line rate */
+    bool     generator_limited;          /* The test master could not offer that load */
+    double   max_forwarding_fps;         /* Highest rate frames came back at, in any trial */
+    double   max_forwarding_offered_fps; /* What that trial offered */
+    double   frmol_fps;                  /* Rate frames came back at under full load */
+    double   frmol_offered_fps;          /* What the test master offered then */
+    uint64_t frames_tx;                  /* Every trial's frames */
+    uint64_t frames_rx;
 } rfc2889_fwd_result_t;
 
-/* Address caching result (Section 5.2) */
 typedef struct {
-    uint32_t frame_size;        /* Frame size used */
-    uint32_t addresses_tested;  /* Number of unique addresses tested */
-    uint32_t addresses_cached;  /* Number successfully cached */
-    uint32_t cache_capacity;    /* Measured cache capacity */
-    double   learning_time_ms;  /* Time to learn all addresses */
-    double   overflow_loss_pct; /* Loss when cache exceeded */
-} rfc2889_cache_result_t;
-
-/* The loss, in percent, below which a learning rate counts as sustained.
- * Repeated in internal/services/orchestrator/dataplane/judgement.go. */
-#define RFC2889_LEARNING_MAX_LOSS_PCT 1.0
-
-/* Address learning result (Section 5.3) */
-typedef struct {
-    uint32_t frame_size;            /* Frame size used */
-    double   learning_rate_fps;     /* Addresses learned per second */
-    uint32_t addresses_learned;     /* Total addresses learned */
-    double   learning_time_ms;      /* Total learning time */
-    uint32_t verification_frames;   /* Frames used to verify learning */
-    double   verification_loss_pct; /* Loss during verification */
-} rfc2889_learning_result_t;
-
-/* Broadcast forwarding result (Section 5.4) */
-typedef struct {
-    uint32_t frame_size;          /* Frame size tested */
-    uint32_t ingress_ports;       /* Number of ingress ports */
-    uint32_t egress_ports;        /* Number of egress ports */
-    double   broadcast_rate_fps;  /* Maximum broadcast rate */
-    double   broadcast_rate_mbps; /* Broadcast throughput */
-    uint64_t frames_tx;           /* Broadcast frames sent */
-    uint64_t frames_rx;           /* Broadcast frames received */
-    double   replication_factor;  /* Actual vs expected copies */
-} rfc2889_broadcast_result_t;
-
-/* Congestion control result (Section 5.6) */
-typedef struct {
-    uint32_t frame_size;            /* Frame size tested */
-    double   overload_rate_pct;     /* Offered load (% of capacity) */
-    uint64_t frames_tx;             /* Frames transmitted */
-    uint64_t frames_rx;             /* Frames received */
-    uint64_t frames_dropped;        /* Frames dropped due to congestion */
-    double   head_of_line_blocking; /* HOL blocking percentage */
-    bool     backpressure_observed; /* Backpressure/pause frames seen */
-    uint64_t pause_frames_rx;       /* 802.3x pause frames received */
-} rfc2889_congestion_result_t;
-
-/* RFC 2889 port configuration */
-typedef struct {
-    char     interface[64]; /* Interface name */
-    uint8_t  mac_base[6];   /* Base MAC for generated addresses */
-    uint32_t mac_count;     /* Number of unique MACs to use */
-    bool     is_ingress;    /* Port is traffic source */
-    bool     is_egress;     /* Port is traffic destination */
-} rfc2889_port_t;
-
-/* RFC 2889 test configuration */
-typedef struct {
-    rfc2889_test_type_t test_type;                /* Test to run */
-    traffic_pattern_t   pattern;                  /* Traffic pattern */
-    uint32_t            port_count;               /* Number of ports */
-    rfc2889_port_t      ports[RFC2889_MAX_PORTS]; /* Port configurations */
-    uint32_t            frame_size;               /* Frame size (0 = all standard) */
-    uint32_t            trial_duration_sec;       /* Duration per trial */
-    uint32_t            warmup_sec;               /* Warmup period */
-    uint32_t            address_count;            /* For address caching tests */
-    double              acceptable_loss_pct;      /* Acceptable frame loss */
+    uint32_t frame_size;
+    uint32_t trial_duration_sec;
+    uint32_t warmup_sec;
+    double   acceptable_loss_pct;
 } rfc2889_config_t;
 
 /* ============================================================================
@@ -1503,12 +1401,8 @@ typedef struct {
 typedef enum {
     /* RFC 2544 basic tests (0-8 already defined) */
 
-    /* RFC 2889 LAN Switch tests */
+    /* RFC 2889 two-port forwarding */
     TEST_RFC2889_FORWARDING = 10,
-    TEST_RFC2889_CACHING    = 11,
-    TEST_RFC2889_LEARNING   = 12,
-    TEST_RFC2889_BROADCAST  = 13,
-    TEST_RFC2889_CONGESTION = 14,
 
     /* UDP path checks */
     TEST_PATHCHECK_THROUGHPUT = 20,
@@ -1537,44 +1431,16 @@ typedef enum {
  * ============================================================================ */
 
 /**
- * Run RFC 2889 forwarding rate test
+ * Search for the throughput between two ports, then measure the forwarding rate
+ * at maximum offered load
  */
 int rfc2889_forwarding_test(rfc2544_ctx_t *ctx, const rfc2889_config_t *config,
                             rfc2889_fwd_result_t *result);
 
 /**
- * Run RFC 2889 address caching test
- */
-int rfc2889_caching_test(rfc2544_ctx_t *ctx, const rfc2889_config_t *config,
-                         rfc2889_cache_result_t *result);
-
-/**
- * Run RFC 2889 address learning test
- */
-int rfc2889_learning_test(rfc2544_ctx_t *ctx, const rfc2889_config_t *config,
-                          rfc2889_learning_result_t *result);
-
-/**
- * Run RFC 2889 broadcast forwarding test
- */
-int rfc2889_broadcast_test(rfc2544_ctx_t *ctx, const rfc2889_config_t *config,
-                           rfc2889_broadcast_result_t *result);
-
-/**
- * Run RFC 2889 congestion control test
- */
-int rfc2889_congestion_test(rfc2544_ctx_t *ctx, const rfc2889_config_t *config,
-                            rfc2889_congestion_result_t *result);
-
-/**
  * Get default RFC 2889 configuration
  */
 void rfc2889_default_config(rfc2889_config_t *config);
-
-/**
- * Print RFC 2889 results
- */
-void rfc2889_print_results(const void *result, rfc2889_test_type_t type, stats_format_t format);
 
 /* ============================================================================
  * Path Check API Functions

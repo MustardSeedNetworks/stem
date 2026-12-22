@@ -31,6 +31,9 @@ func validateTestSettings(step RunPlanStep) error {
 	if tsn := step.Config.TSN; tsn != nil && isTSNTest(step.TestType) {
 		return checkPercent("maxLossPct", "TSN loss limit", tsn.MaxLossPct)
 	}
+	if rfc2889 := step.Config.RFC2889; rfc2889 != nil && isRFC2889Test(step.TestType) {
+		return checkPercent("acceptableLoss", "acceptable loss", rfc2889.AcceptableLoss)
+	}
 	if path := step.Config.PathCheck; path != nil && isPathCheckTest(step.TestType) {
 		return checkPathCheck(path)
 	}

@@ -366,7 +366,7 @@
         },
         "certify": {
           "name": "Conformidad (RFC 2889 / TSN)",
-          "pitch": "Reenvío, almacenamiento en caché, aprendizaje y congestión de conmutadores según RFC 2889; comprobaciones de ruta UDP; y latency de ida y vuelta frente a límites TSN."
+          "pitch": "Throughput y tasa de reenvío entre dos puertos de conmutador según RFC 2889; comprobaciones de ruta UDP; y latency de ida y vuelta frente a límites TSN."
         }
       }
     }
