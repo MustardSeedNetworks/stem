@@ -489,7 +489,8 @@
         },
         "timing": {
           "maxJitterHelp": "Jitter (desviación media de la ida y vuelta) más alto que se acepta, en nanosegundos.",
-          "maxLatencyHelp": "Latency de ida y vuelta más alta que se acepta, en nanosegundos."
+          "maxLatencyHelp": "Latency de ida y vuelta más alta que se acepta, en nanosegundos.",
+          "maxLossHelp": "Proporción más alta de tramas que se puede perder. 0 no permite ninguna."
         }
       },
       "y1564": {

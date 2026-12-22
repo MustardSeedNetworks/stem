@@ -456,6 +456,7 @@ type TSNConfig struct {
 	FrameSize    uint32
 	MaxLatencyNs uint32
 	MaxJitterNs  uint32
+	MaxLossPct   float64
 }
 
 // TSNLatencyResult is the round-trip latency measured by a TSN test.
@@ -474,8 +475,12 @@ type TSNLatencyResult struct {
 	TargetLoadPct    float64
 	OfferedLoadPct   float64
 	GeneratorLimited bool // this computer fell short of the target
+	FramesTx         uint64
+	FramesRx         uint64
+	LossPct          float64
 	LatencyPassed    bool
 	JitterPassed     bool
+	LossPassed       bool
 	OverallPassed    bool
 }
 

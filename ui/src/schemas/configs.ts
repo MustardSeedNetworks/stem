@@ -229,6 +229,11 @@ export const TSNConfigSchema = v.pipe(
       v.minValue(0),
       v.maxValue(1e12, 'Max jitter must be ≤ 1 second (1e12 ns)'),
     ),
+    maxLossPct: v.pipe(
+      v.number(),
+      v.minValue(0, 'Max loss must be 0% or more'),
+      v.maxValue(100, 'Max loss must be 100% or less'),
+    ),
   }),
   v.forward(
     v.check((c) => c.maxJitterNs <= c.maxLatencyNs, 'Max jitter must be ≤ max latency'),

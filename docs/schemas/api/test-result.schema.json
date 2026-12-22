@@ -273,6 +273,9 @@
         },
         "maxJitterNs": {
           "type": "integer"
+        },
+        "maxLossPct": {
+          "type": "number"
         }
       },
       "additionalProperties": false,
@@ -282,7 +285,8 @@
         "warmup",
         "frameSize",
         "maxLatencyNs",
-        "maxJitterNs"
+        "maxJitterNs",
+        "maxLossPct"
       ]
     },
     "TestConfig": {

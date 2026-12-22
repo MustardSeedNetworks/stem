@@ -267,11 +267,12 @@ type Y1731TestConfig struct {
 
 // TSNTestConfig matches frontend TSNConfig.
 type TSNTestConfig struct {
-	Duration     uint32 `json:"duration"`
-	Warmup       uint32 `json:"warmup"`
-	FrameSize    uint32 `json:"frameSize"`
-	MaxLatencyNs uint32 `json:"maxLatencyNs"`
-	MaxJitterNs  uint32 `json:"maxJitterNs"`
+	Duration     uint32  `json:"duration"`
+	Warmup       uint32  `json:"warmup"`
+	FrameSize    uint32  `json:"frameSize"`
+	MaxLatencyNs uint32  `json:"maxLatencyNs"`
+	MaxJitterNs  uint32  `json:"maxJitterNs"`
+	MaxLossPct   float64 `json:"maxLossPct"` // 0, the default, allows no loss
 }
 
 // TrafficGenTestConfig matches frontend TrafficGenConfig.

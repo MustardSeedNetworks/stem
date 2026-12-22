@@ -26,6 +26,7 @@ export interface TSNConfig {
   frameSize: number;
   maxLatencyNs: number;
   maxJitterNs: number;
+  maxLossPct: number;
 }
 
 /** Default TSN configuration */
@@ -35,6 +36,7 @@ export const defaultTSNConfig: TSNConfig = {
   frameSize: 128,
   maxLatencyNs: 1000000,
   maxJitterNs: 100000,
+  maxLossPct: 0,
 };
 
 /**
@@ -115,7 +117,7 @@ function TimingRequirementsSection(): ReactElement {
   const { t } = useTranslation(['settings', 'help']);
   return (
     <FormSection title={t('testConfig.tsn.timing.title')}>
-      <div className="grid grid-cols-2 gap-default">
+      <div className="grid grid-cols-3 gap-default">
         <FormField
           label={t('testConfig.tsn.timing.maxLatency')}
           hint={t('help:tooltips.testConfig.tsn.timing.maxLatencyHelp')}
@@ -144,6 +146,20 @@ function TimingRequirementsSection(): ReactElement {
             />
           )}
         </FormField>
+        <FormField
+          label={t('testConfig.tsn.timing.maxLoss')}
+          hint={t('help:tooltips.testConfig.tsn.timing.maxLossHelp')}
+          error={errors.maxLossPct?.message}
+        >
+          {(control) => (
+            <Input
+              {...control}
+              type="number"
+              step={0.001}
+              {...register('maxLossPct', { valueAsNumber: true })}
+            />
+          )}
+        </FormField>
       </div>
     </FormSection>
   );
@@ -163,6 +179,7 @@ function TestSummarySection(): ReactElement {
         {t('testConfig.tsn.summary.timing', {
           latency: formatNs(v.maxLatencyNs),
           jitter: formatNs(v.maxJitterNs),
+          loss: v.maxLossPct,
         })}
       </div>
       <div>{t('testConfig.tsn.summary.duration', { duration: v.duration, warmup: v.warmup })}</div>

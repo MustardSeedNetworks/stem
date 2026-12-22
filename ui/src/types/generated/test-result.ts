@@ -110,6 +110,7 @@ export interface TSNTestConfig {
   frameSize: number;
   maxLatencyNs: number;
   maxJitterNs: number;
+  maxLossPct: number;
 }
 export interface TrafficGenTestConfig {
   frameSize: number;

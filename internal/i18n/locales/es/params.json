@@ -67,6 +67,10 @@
     "maxJitterNs": {
       "name": "Max Jitter",
       "description": "Maximum acceptable jitter en nanosegundos"
+    },
+    "maxLossPct": {
+      "name": "Pérdida máxima",
+      "description": "Proporción más alta de tramas que se puede perder, en porcentaje"
     }
   },
   "trafficgen": {

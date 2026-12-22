@@ -295,8 +295,8 @@
       "title": "TSN Latency",
       "latency": {
         "name": "Round-Trip Latency",
-        "desc": "Latency and jitter against limits",
-        "tooltip": "Measure round-trip latency and jitter against your limits. Gate times and clock synchronization are not measured."
+        "desc": "Latency, jitter and loss against limits",
+        "tooltip": "Measure round-trip latency, jitter and frame loss against your limits. Gate times and clock synchronization are not measured."
       }
     },
     "trafficgen": {
@@ -514,14 +514,15 @@
       "timing": {
         "title": "Limits",
         "maxLatency": "Max Latency (ns)",
-        "maxJitter": "Max Jitter (ns)"
+        "maxJitter": "Max Jitter (ns)",
+        "maxLoss": "Max Loss (%)"
       },
       "tests": {
         "latency": "Round-Trip Latency"
       },
       "summary": {
         "frameSize": "Frame size: {{size}} bytes",
-        "timing": "Limits: ≤{{latency}} latency | ≤{{jitter}} jitter",
+        "timing": "Limits: ≤{{latency}} latency | ≤{{jitter}} jitter | ≤{{loss}}% loss",
         "duration": "Duration: {{duration}}s + {{warmup}}s warmup"
       }
     },

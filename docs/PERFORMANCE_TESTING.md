@@ -105,7 +105,8 @@ and received rates in the same units.
 
 ### What Stem does not measure for TSN
 
-`tsn_latency` compares round-trip latency and jitter with your limits. Stem
+`tsn_latency` compares round-trip latency, jitter and frame loss with your
+limits. The loss limit is 0 % unless you set one. Stem
 does not measure gate schedules (IEEE 802.1Qbv), clock synchronization (IEEE
 802.1AS, PTP) or isolation between traffic classes, and a `tsn_latency` pass
 says nothing about them.

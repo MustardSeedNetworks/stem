@@ -1479,8 +1479,8 @@ typedef struct {
  * TSN round-trip latency types
  * ============================================================================
  *
- * The round trip of a frame through the reflector, against latency and jitter
- * limits. It says nothing about 802.1Qbv gate times or 802.1AS clock sync:
+ * The round trip of a frame through the reflector, against latency, jitter and
+ * loss limits. It says nothing about 802.1Qbv gate times or 802.1AS clock sync:
  * those need the arrival time of each frame on a clock locked to the switch's.
  */
 
@@ -1491,6 +1491,7 @@ typedef struct {
     uint32_t frame_size;
     uint32_t max_latency_ns; /* Highest round trip that passes; 0 is the strictest limit */
     uint32_t max_jitter_ns;  /* Highest jitter that passes; 0 is the strictest limit */
+    double   max_loss_pct;   /* Highest frame loss that passes; 0 allows none */
 } tsn_config_t;
 
 /* TSN round-trip latency result */
@@ -1507,8 +1508,12 @@ typedef struct {
     double   target_load_pct;      /* The load to test at, in percent of line rate */
     double   offered_load_pct;     /* The load that was sent */
     bool     generator_limited;    /* The test master fell short of the target */
+    uint64_t frames_tx;            /* Frames sent */
+    uint64_t frames_rx;            /* Frames that came back */
+    double   loss_pct;             /* Frames that did not, in percent of those sent */
     bool     latency_passed;
     bool     jitter_passed;
+    bool     loss_passed;
     bool     overall_passed;
 } tsn_latency_result_t;
 
@@ -1751,7 +1756,7 @@ void mef_print_results(const mef_config_result_t *config_result,
  * ============================================================================ */
 
 /**
- * Measure round-trip latency and jitter against their limits
+ * Measure round-trip latency, jitter and frame loss against their limits
  */
 int tsn_latency_test(rfc2544_ctx_t *ctx, const tsn_config_t *config, tsn_latency_result_t *result);
 

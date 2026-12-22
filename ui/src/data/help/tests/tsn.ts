@@ -11,7 +11,7 @@ export const tsnTests: Record<string, TestHelp> = {
     name: 'TSN Round-Trip Latency Test',
     standard: 'Your limits',
     category: 'TSN',
-    summary: 'Measures round-trip latency and jitter against your limits.',
+    summary: 'Measures round-trip latency, jitter and frame loss against your limits.',
     techDesc:
       'Sends frames at 50% of line rate to the reflector and times each round trip. It does not measure 802.1Qbv gate times or 802.1AS clock synchronization: that needs a NIC with a PTP hardware clock and hardware receive timestamps at the receiving end of the scheduled link, synchronized to the switch, and its gate schedule.',
     laymanDesc:
@@ -63,6 +63,15 @@ export const tsnTests: Record<string, TestHelp> = {
         techDesc: 'Highest mean deviation of the latency that passes',
         laymanDesc: 'How much the trip time may vary',
       },
+      {
+        name: 'Max Loss',
+        setting: 'tsn.maxLossPct',
+        type: 'number (percent)',
+        defaultValue: '0',
+        required: false,
+        techDesc: 'Highest share of frames that may be lost; 0 allows none',
+        laymanDesc: 'How many messages may go missing',
+      },
     ],
     metrics: [
       {
@@ -77,9 +86,16 @@ export const tsnTests: Record<string, TestHelp> = {
         goodRange: 'Within the limit',
         badMeaning: 'The delay varies too much',
       },
+      {
+        name: 'Frame Loss',
+        unit: 'percent',
+        goodRange: 'Within the limit',
+        badMeaning: 'Frames did not come back',
+      },
     ],
-    passCriteria: 'Maximum latency and jitter are both within their limits',
-    failMeaning: 'A frame took longer than the limit, or the delay varied more than the limit',
+    passCriteria: 'Maximum latency, jitter and frame loss are all within their limits',
+    failMeaning:
+      'A frame took longer than the limit, the delay varied more than the limit, or too many frames were lost',
     examples: [
       {
         desc: 'Round-trip latency test',

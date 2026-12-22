@@ -489,7 +489,8 @@
         },
         "timing": {
           "maxJitterHelp": "Highest jitter (mean deviation of the round trip) that passes, in nanoseconds.",
-          "maxLatencyHelp": "Highest round-trip latency that passes, in nanoseconds."
+          "maxLatencyHelp": "Highest round-trip latency that passes, in nanoseconds.",
+          "maxLossHelp": "Highest share of frames that may be lost. 0 allows none."
         }
       },
       "y1564": {

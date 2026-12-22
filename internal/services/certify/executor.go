@@ -31,6 +31,7 @@ const (
 	defaultTSNFrameSize    = 128     // Smallest standard frame the extended payload fits (stem#1250).
 	defaultTSNMaxLatencyNs = 1000000 // Match WebUI: 1ms.
 	defaultTSNMaxJitterNs  = 100000  // Match WebUI: 100µs.
+	defaultTSNMaxLossPct   = 0.0     // Every frame must come back.
 )
 
 // Executor wraps the Certify module with test execution capability.
@@ -147,7 +148,11 @@ func criteria(testType string, cfg *modtypes.TestConfig) modtypes.Criteria {
 		}
 	case TestTSNLatency:
 		tsn := buildTSNConfig(cfg)
-		return modtypes.Criteria{"maxLatencyNs": float64(tsn.MaxLatencyNs), "maxJitterNs": float64(tsn.MaxJitterNs)}
+		return modtypes.Criteria{
+			"maxLatencyNs": float64(tsn.MaxLatencyNs),
+			"maxJitterNs":  float64(tsn.MaxJitterNs),
+			"maxLossPct":   tsn.MaxLossPct,
+		}
 	default:
 		return nil
 	}
@@ -201,6 +206,7 @@ func buildTSNConfig(cfg *modtypes.TestConfig) *dataplane.TSNConfig {
 		FrameSize:    cfg.FrameSize,
 		MaxLatencyNs: modtypes.GetUint32Param(cfg.Params, "max_latency_ns", defaultTSNMaxLatencyNs),
 		MaxJitterNs:  modtypes.GetUint32Param(cfg.Params, "max_jitter_ns", defaultTSNMaxJitterNs),
+		MaxLossPct:   modtypes.GetFloat64Param(cfg.Params, "max_loss_pct", defaultTSNMaxLossPct),
 	}
 
 	if config.DurationSec == 0 {

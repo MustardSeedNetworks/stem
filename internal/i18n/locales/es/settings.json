@@ -295,8 +295,8 @@
       "title": "Latency TSN",
       "latency": {
         "name": "Latency de ida y vuelta",
-        "desc": "Latency y jitter frente a sus límites",
-        "tooltip": "Medir la latency de ida y vuelta y el jitter frente a sus límites. No se miden los tiempos de las compuertas ni la sincronización de relojes."
+        "desc": "Latency, jitter y pérdida frente a sus límites",
+        "tooltip": "Medir la latency de ida y vuelta, el jitter y la pérdida de tramas frente a sus límites. No se miden los tiempos de las compuertas ni la sincronización de relojes."
       }
     },
     "trafficgen": {
@@ -514,14 +514,15 @@
       "timing": {
         "title": "Límites",
         "maxLatency": "Latency máxima (ns)",
-        "maxJitter": "Jitter máximo (ns)"
+        "maxJitter": "Jitter máximo (ns)",
+        "maxLoss": "Pérdida máxima (%)"
       },
       "tests": {
         "latency": "Latency de ida y vuelta"
       },
       "summary": {
         "frameSize": "Tamaño de trama: {{size}} bytes",
-        "timing": "Límites: ≤{{latency}} de latency | ≤{{jitter}} de jitter",
+        "timing": "Límites: ≤{{latency}} de latency | ≤{{jitter}} de jitter | ≤{{loss}} % de pérdida",
         "duration": "Duración: {{duration}} s + {{warmup}} s de calentamiento"
       }
     },

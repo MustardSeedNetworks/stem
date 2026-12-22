@@ -99,10 +99,15 @@ describe('TSNConfigSchema', () => {
     frameSize: 256,
     maxLatencyNs: 1_000_000,
     maxJitterNs: 100_000,
+    maxLossPct: 0,
   };
 
   it('accepts a default-shaped config', () => {
     expect(v.safeParse(TSNConfigSchema, valid).success).toBe(true);
+  });
+
+  it.each([-1, 100.1])('rejects a loss limit of %d%%', (maxLossPct) => {
+    expect(v.safeParse(TSNConfigSchema, { ...valid, maxLossPct }).success).toBe(false);
   });
 
   it('rejects jitter > latency (cross-field)', () => {

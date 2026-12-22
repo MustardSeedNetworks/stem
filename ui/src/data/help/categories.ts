@@ -90,10 +90,10 @@ MEF specifications including bandwidth profiles and Class of Service.`,
     id: 'tsn',
     name: 'TSN',
     fullName: 'Time-Sensitive Networking',
-    summary: 'Round-trip latency and jitter against the limits of a time-sensitive network.',
+    summary: 'Round-trip latency, jitter and loss against the limits of a time-sensitive network.',
     description: `Time-Sensitive Networking (IEEE 802.1) bounds how long a frame may take. This
 test sends frames through the network to a reflector and back, and compares their
-round-trip latency and jitter with your limits. It does not measure 802.1Qbv gate
+round-trip latency, jitter and frame loss with your limits. It does not measure 802.1Qbv gate
 times or 802.1AS clock synchronization.`,
     tests: ['tsn_latency'],
     whenToUse: 'Checking the delay of industrial automation and automotive Ethernet links',

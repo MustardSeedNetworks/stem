@@ -29,8 +29,8 @@ func tsnLatency() TestHelp {
 		testHelpDetails{
 			Parameters:         tsnLatencyParameters(),
 			Metrics:            tsnLatencyMetrics(),
-			SuccessCriteria:    "Maximum latency and jitter are both within their limits",
-			FailureExplanation: "A frame took longer than the limit, or the delay varied more than the limit",
+			SuccessCriteria:    "Maximum latency, jitter and frame loss are all within their limits",
+			FailureExplanation: "A frame took longer than the limit, the delay varied more than the limit, or too many frames were lost",
 			Examples: []Example{
 				{
 					Desc:    "Round-trip latency test",
@@ -50,10 +50,10 @@ func tsnLatency() TestHelp {
 
 func tsnLatencyDescriptions() testHelpDescriptions {
 	return testHelpDescriptions{
-		Summary: "Measures round-trip latency and jitter against your limits.",
+		Summary: "Measures round-trip latency, jitter and frame loss against your limits.",
 		TechDesc: `Sends frames at 50% of line rate to the reflector and times each one's round
-trip. The test passes when the maximum latency and the jitter (mean deviation)
-are both within their limits.
+trip. The test passes when the maximum latency, the jitter (mean deviation) and the
+frame loss are all within their limits.
 
 It does not measure 802.1Qbv gate times or 802.1AS clock synchronization. That needs
 a NIC with a PTP hardware clock and hardware receive timestamps for every frame at
@@ -64,7 +64,8 @@ within a fixed time.
 
 This test sends messages to the far end and back, times each trip, and tells you:
 • Was even the slowest trip fast enough?
-• Did the trips take about the same time?`,
+• Did the trips take about the same time?
+• Did every message come back?`,
 	}
 }
 
@@ -90,6 +91,16 @@ func tsnLatencyParameters() []Parameter {
 			LaymanDesc: "How much the trip time may vary",
 			Example:    "50000",
 		},
+		{
+			Name:       "Max Loss",
+			Setting:    "tsn.maxLossPct",
+			Type:       "number (percent)",
+			Default:    "0",
+			Required:   false,
+			TechDesc:   "Highest share of frames that may be lost; 0 allows none",
+			LaymanDesc: "How many messages may go missing",
+			Example:    "0.001",
+		},
 	}
 }
 
@@ -106,6 +117,12 @@ func tsnLatencyMetrics() []Metric {
 			Unit:       "nanoseconds",
 			GoodRange:  "Within the limit",
 			BadMeaning: "The delay varies too much",
+		},
+		{
+			Name:       "Frame Loss",
+			Unit:       "percent",
+			GoodRange:  "Within the limit",
+			BadMeaning: "Frames did not come back",
 		},
 	}
 }
@@ -201,10 +218,10 @@ MEF specifications including bandwidth profiles and Class of Service.`,
 			ID:       CatTSN,
 			Name:     StandardTSN,
 			FullName: "Time-Sensitive Networking",
-			Summary:  "Round-trip latency and jitter against the limits of a time-sensitive network.",
+			Summary:  "Round-trip latency, jitter and loss against the limits of a time-sensitive network.",
 			Description: `Time-Sensitive Networking (IEEE 802.1) bounds how long a frame may take. This
 test sends frames through the network to a reflector and back, and compares their
-round-trip latency and jitter with your limits. It does not measure 802.1Qbv gate
+round-trip latency, jitter and frame loss with your limits. It does not measure 802.1Qbv gate
 times or 802.1AS clock synchronization.`,
 			Tests:     []string{"tsn_latency"},
 			WhenToUse: "Checking the delay of industrial automation and automotive Ethernet links",

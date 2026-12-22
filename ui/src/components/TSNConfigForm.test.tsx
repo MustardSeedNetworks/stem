@@ -41,6 +41,12 @@ describe('TSNConfigForm — i18n', () => {
     expect(screen.queryByText('Limits')).not.toBeInTheDocument();
   });
 
+  it('allows no loss unless the operator does', () => {
+    renderForm();
+    expect(screen.getByLabelText('Max Loss (%)')).toHaveValue(0);
+    expect(screen.getByText(/≤0% loss/)).toBeInTheDocument();
+  });
+
   // Nothing measures these, so the form must not offer them (stem#2522).
   it('offers no gate, PTP, preemption or traffic class setting', () => {
     renderForm();
@@ -50,6 +56,7 @@ describe('TSNConfigForm — i18n', () => {
       'warmup',
       'maxLatencyNs',
       'maxJitterNs',
+      'maxLossPct',
     ]);
   });
 

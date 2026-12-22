@@ -14,7 +14,7 @@ package dataplane
 */
 import "C"
 
-// RunTSNLatencyTest measures round-trip latency and jitter against their limits.
+// RunTSNLatencyTest measures round-trip latency, jitter and frame loss against their limits.
 func (c *Context) RunTSNLatencyTest(cfg *TSNConfig) (*TSNLatencyResult, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -40,6 +40,10 @@ func (c *Context) RunTSNLatencyTest(cfg *TSNConfig) (*TSNLatencyResult, error) {
 		TargetLoadPct:      float64(cResult.target_load_pct),
 		OfferedLoadPct:     float64(cResult.offered_load_pct),
 		GeneratorLimited:   bool(cResult.generator_limited),
+		FramesTx:           uint64(cResult.frames_tx),
+		FramesRx:           uint64(cResult.frames_rx),
+		LossPct:            float64(cResult.loss_pct),
+		LossPassed:         bool(cResult.loss_passed),
 		LatencyPassed:      bool(cResult.latency_passed),
 		JitterPassed:       bool(cResult.jitter_passed),
 		OverallPassed:      bool(cResult.overall_passed),
@@ -70,4 +74,5 @@ func fillTSNConfig(cCfg *C.tsn_config_t, cfg *TSNConfig) {
 	// A zero limit is the strictest one, not a request for the default (#2494).
 	cCfg.max_latency_ns = C.uint32_t(cfg.MaxLatencyNs)
 	cCfg.max_jitter_ns = C.uint32_t(cfg.MaxJitterNs)
+	cCfg.max_loss_pct = C.double(cfg.MaxLossPct)
 }
