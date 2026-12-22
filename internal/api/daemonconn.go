@@ -11,12 +11,13 @@ package api
 
 import (
 	"context"
+	"errors"
 	"fmt"
-	"path/filepath"
 	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/session"
 
+	"github.com/MustardSeedNetworks/stem/internal/auth"
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 )
@@ -26,28 +27,52 @@ import (
 // one before, so a command still holding it is not cut off.
 const connRefreshInterval = session.LocalTTL / 2
 
+// certificateCheckInterval is how soon a certificate the listener reloaded
+// from disk reaches the descriptor. Until it does, the CLI's pin refuses the
+// daemon, so this stays close to the listener's own two-second file poll.
+const certificateCheckInterval = 5 * time.Second
+
 // publishConnection mints a fresh CLI credential and publishes it alongside
 // the URL this daemon bound, replacing any descriptor it published earlier.
 // An unclaimed daemon has no account to speak for: it publishes its URL
 // marked setup-pending, with no token, and setup republishes with one.
 func (s *Server) publishConnection(baseURL string) error {
+	fingerprint := s.servedFingerprint()
+	if fingerprint == "" {
+		return errors.New("no certificate is being served to pin")
+	}
 	descriptor := daemonconn.Descriptor{
-		URL:          baseURL,
-		CAFile:       s.publishedCertPath(),
-		SetupPending: s.needsInitialSetup(),
+		URL:            baseURL,
+		TLSFingerprint: fingerprint,
+		SetupPending:   s.needsInitialSetup(),
 	}
 	if !descriptor.SetupPending {
-		local, err := s.sessions.IssueLocal(s.authManager.GetUsername())
-		if err != nil {
-			return fmt.Errorf("mint the CLI credential: %w", err)
+		local, issueErr := s.sessions.IssueLocal(s.authManager.GetUsername())
+		if issueErr != nil {
+			return fmt.Errorf("mint the CLI credential: %w", issueErr)
 		}
 		descriptor.Token = local.Token
 	}
-	if publishErr := daemonconn.Publish(s.dataDir, descriptor); publishErr != nil {
+	trust, err := auth.Trust()
+	if err != nil {
+		return err
+	}
+	if publishErr := daemonconn.Publish(s.dataDir, descriptor, trust); publishErr != nil {
 		return fmt.Errorf("publish daemon descriptor: %w", publishErr)
 	}
 	s.publishedURL.Store(&baseURL)
+	s.publishedPin.Store(&fingerprint)
 	return nil
+}
+
+// republishOnCertificateChange republishes when the listener now serves a
+// certificate other than the one the descriptor pins.
+func (s *Server) republishOnCertificateChange() {
+	pinned := s.publishedPin.Load()
+	if pinned == nil || *pinned == s.servedFingerprint() {
+		return
+	}
+	s.republishConnection()
 }
 
 // republishConnection replaces a published CLI credential after a change that
@@ -78,15 +103,20 @@ func (s *Server) withdrawConnection() {
 	s.publishedURL.Store(nil)
 }
 
-// runConnectionRefresher rotates the published token until ctx is cancelled.
+// runConnectionRefresher rotates the published token, and republishes after a
+// certificate reload, until ctx is cancelled.
 func (s *Server) runConnectionRefresher(ctx context.Context) {
 	ticker := time.NewTicker(connRefreshInterval)
 	defer ticker.Stop()
+	certificates := time.NewTicker(certificateCheckInterval)
+	defer certificates.Stop()
 
 	for {
 		select {
 		case <-ctx.Done():
 			return
+		case <-certificates.C:
+			s.republishOnCertificateChange()
 		case <-ticker.C:
 			baseURL := s.publishedURL.Load()
 			if baseURL == nil {
@@ -97,22 +127,4 @@ func (s *Server) runConnectionRefresher(ctx context.Context) {
 			}
 		}
 	}
-}
-
-// publishedCertPath is the certificate a client should trust, as an
-// absolute path. activeCertPath returns what the daemon serves, which for
-// the self-signed default is relative to the daemon's working directory —
-// unusable to a CLI invoked from anywhere else, which is every CLI.
-func (s *Server) publishedCertPath() string {
-	path := s.activeCertPath()
-	if path == "" || filepath.IsAbs(path) {
-		return path
-	}
-	absolute, err := filepath.Abs(path)
-	if err != nil {
-		logging.Warn("could not resolve the TLS certificate path for publication",
-			"path", path, "error", err)
-		return path
-	}
-	return absolute
 }

@@ -24,10 +24,12 @@ import (
 	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
 
 	"github.com/MustardSeedNetworks/stem/internal/api"
 	"github.com/MustardSeedNetworks/stem/internal/daemonclient"
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
+	"github.com/MustardSeedNetworks/stem/internal/daemonconn/daemonconntest"
 )
 
 const testToken = "published-token-value"
@@ -78,13 +80,11 @@ func newDaemon(t *testing.T, handler http.HandlerFunc) (string, *recorder) {
 	t.Cleanup(srv.Close)
 
 	dir := t.TempDir()
-	caFile := filepath.Join(dir, "server.crt")
-	writePEM(t, caFile, srv.Certificate().Raw)
 
-	if err := daemonconn.Publish(dir, daemonconn.Descriptor{
-		URL:    srv.URL,
-		Token:  testToken,
-		CAFile: caFile,
+	if err := daemonconntest.TryPublish(dir, daemonconn.Descriptor{
+		URL:            srv.URL,
+		Token:          testToken,
+		TLSFingerprint: httpserver.Fingerprint(srv.Certificate().Raw),
 	}); err != nil {
 		t.Fatalf("Publish: %v", err)
 	}
@@ -294,35 +294,33 @@ func TestOpenWithoutADaemon(t *testing.T) {
 	}
 }
 
-// The daemon serves a self-signed certificate. The client pins the one the
-// daemon published and must reject anything else — never skip verification.
+// The client pins the certificate the daemon published and must reject
+// anything else: pinning replaces verification, it never skips it.
 func TestClientRejectsAnUntrustedCertificate(t *testing.T) {
 	dir, _ := newDaemon(t, func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(t, w, map[string]any{"status": "started"})
 	})
 
-	// Point the descriptor at a certificate the daemon does not serve.
-	// A second httptest server would not do: net/http/httptest hands every
-	// TLS server the same built-in certificate, so pinning to it would
-	// succeed and the test would prove nothing.
+	// Pin a certificate the daemon does not serve. A second httptest server
+	// would not do: net/http/httptest hands every TLS server the same
+	// built-in certificate, so pinning to it would succeed and the test
+	// would prove nothing.
 	d, err := daemonconn.Read(dir)
 	if err != nil {
 		t.Fatalf("Read: %v", err)
 	}
-	writePEM(t, d.CAFile, unrelatedCertDER(t))
+	d.TLSFingerprint = httpserver.Fingerprint(unrelatedCertDER(t))
+	if publishErr := daemonconntest.TryPublish(dir, d); publishErr != nil {
+		t.Fatalf("Publish: %v", publishErr)
+	}
 
 	c, err := daemonclient.Open(dir)
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
 	_, statusErr := c.Status(context.Background())
-	if statusErr == nil {
-		t.Fatal("Status against an untrusted certificate succeeded; verification is not being enforced")
-	}
-	var unknown x509.UnknownAuthorityError
-	var hostErr x509.HostnameError
-	if !errors.As(statusErr, &unknown) && !errors.As(statusErr, &hostErr) {
-		t.Errorf("err = %v, want a certificate verification failure", statusErr)
+	if !errors.Is(statusErr, httpserver.ErrPinMismatch) {
+		t.Errorf("err = %v, want %v", statusErr, httpserver.ErrPinMismatch)
 	}
 }
 
@@ -526,12 +524,10 @@ func TestClientReloadsTheDescriptorAfterA401(t *testing.T) {
 	t.Cleanup(srv.Close)
 
 	dir := t.TempDir()
-	caFile := filepath.Join(dir, "server.crt")
-	writePEM(t, caFile, srv.Certificate().Raw)
 	publish := func(token string) {
 		t.Helper()
-		if err := daemonconn.Publish(dir, daemonconn.Descriptor{
-			URL: srv.URL, Token: token, CAFile: caFile,
+		if err := daemonconntest.TryPublish(dir, daemonconn.Descriptor{
+			URL: srv.URL, Token: token, TLSFingerprint: httpserver.Fingerprint(srv.Certificate().Raw),
 		}); err != nil {
 			t.Fatalf("Publish: %v", err)
 		}
@@ -578,10 +574,8 @@ func TestClientSurfacesA401TheReloadCannotFix(t *testing.T) {
 	t.Cleanup(srv.Close)
 
 	dir := t.TempDir()
-	caFile := filepath.Join(dir, "server.crt")
-	writePEM(t, caFile, srv.Certificate().Raw)
-	if err := daemonconn.Publish(dir, daemonconn.Descriptor{
-		URL: srv.URL, Token: "stale-token", CAFile: caFile,
+	if err := daemonconntest.TryPublish(dir, daemonconn.Descriptor{
+		URL: srv.URL, Token: "stale-token", TLSFingerprint: httpserver.Fingerprint(srv.Certificate().Raw),
 	}); err != nil {
 		t.Fatalf("Publish: %v", err)
 	}
@@ -615,10 +609,8 @@ func TestClientRetriesOnceThenSurfacesTheRefusal(t *testing.T) {
 	t.Cleanup(srv.Close)
 
 	dir := t.TempDir()
-	caFile := filepath.Join(dir, "server.crt")
-	writePEM(t, caFile, srv.Certificate().Raw)
-	if err := daemonconn.Publish(dir, daemonconn.Descriptor{
-		URL: srv.URL, Token: "first-token", CAFile: caFile,
+	if err := daemonconntest.TryPublish(dir, daemonconn.Descriptor{
+		URL: srv.URL, Token: "first-token", TLSFingerprint: httpserver.Fingerprint(srv.Certificate().Raw),
 	}); err != nil {
 		t.Fatalf("Publish: %v", err)
 	}
@@ -630,8 +622,8 @@ func TestClientRetriesOnceThenSurfacesTheRefusal(t *testing.T) {
 
 	// The descriptor moves, so a retry is warranted — but the daemon still
 	// refuses, and that answer has to reach the caller.
-	if rotateErr := daemonconn.Publish(dir, daemonconn.Descriptor{
-		URL: srv.URL, Token: "rotated-token", CAFile: caFile,
+	if rotateErr := daemonconntest.TryPublish(dir, daemonconn.Descriptor{
+		URL: srv.URL, Token: "rotated-token", TLSFingerprint: httpserver.Fingerprint(srv.Certificate().Raw),
 	}); rotateErr != nil {
 		t.Fatalf("Publish: %v", rotateErr)
 	}
@@ -723,12 +715,10 @@ func TestClientRefreshesCSRFAfterRotation(t *testing.T) {
 	t.Cleanup(srv.Close)
 
 	dir := t.TempDir()
-	caFile := filepath.Join(dir, "server.crt")
-	writePEM(t, caFile, srv.Certificate().Raw)
 	publish := func(token string) {
 		t.Helper()
-		if err := daemonconn.Publish(dir, daemonconn.Descriptor{
-			URL: srv.URL, Token: token, CAFile: caFile,
+		if err := daemonconntest.TryPublish(dir, daemonconn.Descriptor{
+			URL: srv.URL, Token: token, TLSFingerprint: httpserver.Fingerprint(srv.Certificate().Raw),
 		}); err != nil {
 			t.Fatalf("Publish: %v", err)
 		}
@@ -765,11 +755,13 @@ func TestBuildOnASetupPendingDaemon(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 	dir := t.TempDir()
-	caFile := filepath.Join(dir, "server.crt")
-	writePEM(t, caFile, srv.Certificate().Raw)
-	if err := daemonconn.Publish(
+	if err := daemonconntest.TryPublish(
 		dir,
-		daemonconn.Descriptor{URL: srv.URL, SetupPending: true, CAFile: caFile},
+		daemonconn.Descriptor{
+			URL:            srv.URL,
+			SetupPending:   true,
+			TLSFingerprint: httpserver.Fingerprint(srv.Certificate().Raw),
+		},
 	); err != nil {
 		t.Fatal(err)
 	}
@@ -799,9 +791,9 @@ func TestBuildOnASetupPendingDaemon(t *testing.T) {
 func TestOpenOnASetupPendingDaemon(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
-	if err := daemonconn.Publish(
+	if err := daemonconntest.TryPublish(
 		dir,
-		daemonconn.Descriptor{URL: "https://127.0.0.1:1", SetupPending: true},
+		daemonconn.Descriptor{URL: "https://127.0.0.1:1", SetupPending: true, TLSFingerprint: "AB:CD"},
 	); err != nil {
 		t.Fatal(err)
 	}

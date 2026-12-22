@@ -3,7 +3,7 @@
 # Pre-install script for The Stem macOS .pkg
 #
 # Stops a running service before the binary is replaced. Nothing else is
-# touched: auth/, certs/, data/ and .daemon.json stay
+# touched: auth/, certs/, data/ and cli/ stay
 # where they are.
 #
 

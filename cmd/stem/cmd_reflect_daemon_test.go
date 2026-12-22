@@ -5,21 +5,21 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"encoding/pem"
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
+
 	"github.com/MustardSeedNetworks/stem/internal/api"
 	"github.com/MustardSeedNetworks/stem/internal/daemonclient"
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
+	"github.com/MustardSeedNetworks/stem/internal/daemonconn/daemonconntest"
 )
 
 // fakeDaemon records the sequence of calls the CLI makes, which is the only
@@ -88,13 +88,8 @@ func newFakeDaemonClient(t *testing.T) (*daemonclient.Client, *fakeDaemon) {
 	t.Cleanup(srv.Close)
 
 	dir := t.TempDir()
-	caFile := filepath.Join(dir, "server.crt")
-	encoded := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: srv.Certificate().Raw})
-	if err := os.WriteFile(caFile, encoded, 0o600); err != nil {
-		t.Fatalf("write certificate: %v", err)
-	}
-	if err := daemonconn.Publish(dir, daemonconn.Descriptor{
-		URL: srv.URL, Token: "fake-token", CAFile: caFile,
+	if err := daemonconntest.TryPublish(dir, daemonconn.Descriptor{
+		URL: srv.URL, Token: "fake-token", TLSFingerprint: httpserver.Fingerprint(srv.Certificate().Raw),
 	}); err != nil {
 		t.Fatalf("Publish: %v", err)
 	}

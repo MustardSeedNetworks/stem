@@ -3,6 +3,7 @@
 package api
 
 import (
+	"context"
 	"net"
 	"os"
 	"path/filepath"
@@ -10,6 +11,8 @@ import (
 
 	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
 
+	"github.com/MustardSeedNetworks/stem/internal/auth"
+	"github.com/MustardSeedNetworks/stem/internal/license"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 )
 
@@ -67,8 +70,8 @@ func (s *Server) initTransport(listen ListenAddr) {
 // activeCertPath returns the certificate file the listener serves: the
 // operator's STEM_TLS_CERT when both it and STEM_TLS_KEY are set, otherwise
 // the self-signed pair httpserver.Listen keeps in the directory CertLocator
-// chose. It mirrors httpserver's own choice so /__version fingerprints the
-// certificate that is actually served.
+// chose. It mirrors httpserver's own choice so the certificate download hands
+// out the file that is actually served.
 func (s *Server) activeCertPath() string {
 	if s.listenConfig.CertFile != "" && s.listenConfig.KeyFile != "" {
 		return s.listenConfig.CertFile
@@ -76,13 +79,42 @@ func (s *Server) activeCertPath() string {
 	return filepath.Join(s.listenConfig.CertDir, httpserver.DefaultCertFileName)
 }
 
-// tlsFingerprintForResponse is the active certificate's fingerprint, or empty
-// when it is missing or unreadable, so /__version keeps one shape and an empty
-// value tells the operator to investigate.
-func (s *Server) tlsFingerprintForResponse() string {
-	fp, err := s.tlsFingerprint.Get(s.activeCertPath())
-	if err != nil {
+// servedFingerprint is the fingerprint of the certificate the listener serves
+// now, which a reload may have changed since startup, or empty before the
+// listener is bound.
+func (s *Server) servedFingerprint() string {
+	ln := s.listener.Load()
+	if ln == nil {
 		return ""
 	}
-	return fp
+	return ln.Fingerprint()
+}
+
+// reloadCertificateOnHangup reloads the served certificate on SIGHUP, the
+// signal a certificate renewer sends (`systemctl reload stem`), and
+// republishes the descriptor at once so the CLI's pin follows. The listener
+// also picks up changed files on its own poll; the connection refresher
+// republishes after that. Windows has no SIGHUP and relies on the poll.
+func (s *Server) reloadCertificateOnHangup(ctx context.Context, ln *httpserver.Listener, hangup <-chan os.Signal) {
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-hangup:
+			// Reload logs both outcomes; a failed pair leaves the old one serving.
+			if ln.Reload() == nil {
+				s.republishOnCertificateChange()
+			}
+		}
+	}
+}
+
+// loadLicense opens the license state in the service data directory, owned by
+// the account the daemon runs as.
+func loadLicense() (*license.Manager, error) {
+	trust, err := auth.Trust()
+	if err != nil {
+		return nil, err
+	}
+	return license.Load(trust)
 }

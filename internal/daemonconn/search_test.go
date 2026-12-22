@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
+	"github.com/MustardSeedNetworks/stem/internal/daemonconn/daemonconntest"
 )
 
 // An operator runs `stem test` from their home directory while the daemon
@@ -17,8 +18,8 @@ import (
 func TestDiscoverFindsADescriptorOutsideTheWorkingDirectory(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("STEM_DATA_DIR", dir)
-	want := daemonconn.Descriptor{URL: "https://localhost:8444", Token: "sentinel"}
-	if err := daemonconn.Publish(dir, want); err != nil {
+	want := daemonconn.Descriptor{URL: "https://localhost:8444", Token: "sentinel", TLSFingerprint: "AB:CD"}
+	if err := daemonconntest.TryPublish(dir, want); err != nil {
 		t.Fatalf("Publish: %v", err)
 	}
 

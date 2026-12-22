@@ -17,6 +17,7 @@ import (
 
 	"github.com/MustardSeedNetworks/roots/pkg/supportbundle"
 
+	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
 	"github.com/MustardSeedNetworks/stem/internal/version"
 )
 
@@ -55,7 +56,7 @@ func settingsFiles() []settingsFile {
 	return []settingsFile{
 		{"reflector.json", false},
 		{"update.json", false},
-		{".daemon.json", false},
+		{daemonconn.RelPath, false},
 	}
 }
 
@@ -73,7 +74,7 @@ func secretFiles() []string {
 // inventoryNames are listed in the manifest by name and size.
 func inventoryNames() []string {
 	return []string{
-		".config/stem/.license", ".daemon.json", "setup/setup-code", "recovery/recover", "recovery/recovery-token",
+		".config/stem/.license", daemonconn.RelPath, "setup/setup-code", "recovery/recover", "recovery/recovery-token",
 		"auth/credentials.sealed", "auth/credential.key", "reflector.json", "update.json",
 	}
 }

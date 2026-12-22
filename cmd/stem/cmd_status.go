@@ -27,6 +27,10 @@ const (
 
 var errNotReady = errors.New("the daemon is up but reports it is not ready")
 
+// errCACertWithoutAPI refuses --cacert on its own: the daemon on this host is
+// pinned by the fingerprint it published, so the flag would change nothing.
+var errCACertWithoutAPI = errors.New("--cacert names the certificate of a daemon given with --api; use both or neither")
+
 // statusReport is what `stem status` prints, human or JSON. State is always
 // set, so a script reading --json gets an object whatever happened.
 type statusReport struct {
@@ -55,15 +59,15 @@ func statusCmd(args []string, stdout, stderr io.Writer) error {
 	apiURL := fs.String("api", "",
 		"Daemon base URL (default: the daemon on this host that published a descriptor)")
 	caCert := fs.String("cacert", "",
-		"Certificate to trust for the daemon (default: the one the daemon published)")
+		"Certificate to trust for the daemon named with --api")
 	fs.Usage = func() {
 		_, _ = fmt.Fprintln(stderr, `Usage: stem status [--json] [--api URL] [--cacert FILE]
 
 Report whether the stem daemon is up and ready. The daemon is found through
 the descriptor it publishes in its data directory (STEM_DATA_DIR, else the
-packaged location), and its certificate is trusted exactly as published; there
-is no way to skip verification. For a daemon on another host, name it with the
-flag --api and trust its certificate with the flag --cacert.
+packaged location), and only the certificate whose fingerprint it published
+is accepted; there is no way to skip verification. For a daemon on another
+host, name it with the flag --api and trust its certificate with the flag --cacert.
 
 Exit status:
   0  the daemon is running and ready
@@ -83,6 +87,10 @@ Flags:`)
 		err := fmt.Errorf("unexpected argument %q", fs.Arg(0))
 		_, _ = fmt.Fprintf(stderr, "stem status: %v\n", err)
 		return withExitCode(statusError, err)
+	}
+	if *caCert != "" && *apiURL == "" {
+		_, _ = fmt.Fprintf(stderr, "stem status: %v\n", errCACertWithoutAPI)
+		return withExitCode(statusError, errCACertWithoutAPI)
 	}
 
 	report, code := checkStatus(context.Background(), *apiURL, *caCert)
@@ -160,11 +168,7 @@ func statusTarget(apiURL, caCert string) (daemonclient.Target, bool, error) {
 	descriptor, err := daemonconn.Discover()
 	switch {
 	case err == nil:
-		target := daemonclient.Target{URL: descriptor.URL, CAFile: descriptor.CAFile}
-		if caCert != "" {
-			target.CAFile = caCert
-		}
-		return target, true, nil
+		return daemonclient.LocalTarget(descriptor), true, nil
 	case daemonconn.IsNotFound(err):
 		return daemonclient.Target{}, false, nil
 	default:

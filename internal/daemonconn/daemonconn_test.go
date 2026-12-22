@@ -5,17 +5,19 @@ package daemonconn_test
 import (
 	"errors"
 	"os"
+	"path/filepath"
 	"runtime"
 	"testing"
 
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
+	"github.com/MustardSeedNetworks/stem/internal/daemonconn/daemonconntest"
 )
 
 func sample() daemonconn.Descriptor {
 	return daemonconn.Descriptor{
-		URL:    "https://127.0.0.1:8444",
-		Token:  "sentinel-token",
-		CAFile: "/var/lib/stem/certs/server.crt",
+		URL:            "https://127.0.0.1:8444",
+		Token:          "sentinel-token",
+		TLSFingerprint: "AB:CD",
 	}
 }
 
@@ -23,7 +25,7 @@ func TestPublishRoundTrips(t *testing.T) {
 	t.Parallel()
 
 	dir := t.TempDir()
-	if err := daemonconn.Publish(dir, sample()); err != nil {
+	if err := daemonconntest.TryPublish(dir, sample()); err != nil {
 		t.Fatalf("Publish: %v", err)
 	}
 
@@ -46,7 +48,7 @@ func TestPublishIsOwnerOnly(t *testing.T) {
 	}
 
 	dir := t.TempDir()
-	if err := daemonconn.Publish(dir, sample()); err != nil {
+	if err := daemonconntest.TryPublish(dir, sample()); err != nil {
 		t.Fatalf("Publish: %v", err)
 	}
 	info, err := os.Stat(daemonconn.Path(dir))
@@ -75,7 +77,7 @@ func TestReadRejectsLoosenedFile(t *testing.T) {
 			t.Parallel()
 
 			dir := t.TempDir()
-			if err := daemonconn.Publish(dir, sample()); err != nil {
+			if err := daemonconntest.TryPublish(dir, sample()); err != nil {
 				t.Fatalf("Publish: %v", err)
 			}
 			if err := os.Chmod(daemonconn.Path(dir), mode); err != nil {
@@ -102,16 +104,20 @@ func TestReadRejectsIncompleteDescriptor(t *testing.T) {
 	t.Parallel()
 
 	for name, body := range map[string]string{
-		"empty object": `{}`,
-		"no token":     `{"url":"https://127.0.0.1:8444"}`,
-		"no url":       `{"token":"sentinel-token"}`,
-		"blank token":  `{"url":"https://127.0.0.1:8444","token":"   "}`,
-		"not json":     `token=abc`,
+		"empty object":   `{}`,
+		"no token":       `{"url":"https://127.0.0.1:8444","tlsFingerprint":"AB:CD"}`,
+		"no url":         `{"token":"sentinel-token","tlsFingerprint":"AB:CD"}`,
+		"blank token":    `{"url":"https://127.0.0.1:8444","token":"   ","tlsFingerprint":"AB:CD"}`,
+		"no fingerprint": `{"url":"https://127.0.0.1:8444","token":"sentinel-token"}`,
+		"not json":       `token=abc`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
 			dir := t.TempDir()
+			if err := os.MkdirAll(filepath.Dir(daemonconn.Path(dir)), 0o700); err != nil {
+				t.Fatalf("seed: %v", err)
+			}
 			if err := os.WriteFile(daemonconn.Path(dir), []byte(body), 0o600); err != nil {
 				t.Fatalf("seed: %v", err)
 			}
@@ -138,7 +144,7 @@ func TestPublishRejectsNonHTTPSURL(t *testing.T) {
 
 			d := sample()
 			d.URL = url
-			if err := daemonconn.Publish(t.TempDir(), d); err == nil {
+			if err := daemonconntest.TryPublish(t.TempDir(), d); err == nil {
 				t.Errorf("Publish(%q) = nil error, want a rejection", url)
 			}
 		})
@@ -150,7 +156,7 @@ func TestPublishRejectsEmptyToken(t *testing.T) {
 
 	d := sample()
 	d.Token = " "
-	if err := daemonconn.Publish(t.TempDir(), d); err == nil {
+	if err := daemonconntest.TryPublish(t.TempDir(), d); err == nil {
 		t.Error("Publish(empty token) = nil error, want a rejection")
 	}
 }
@@ -162,7 +168,7 @@ func TestPublishReplacesAtomically(t *testing.T) {
 	for _, token := range []string{"first", "second", "third"} {
 		d := sample()
 		d.Token = token
-		if err := daemonconn.Publish(dir, d); err != nil {
+		if err := daemonconntest.TryPublish(dir, d); err != nil {
 			t.Fatalf("Publish(%q): %v", token, err)
 		}
 	}
@@ -187,7 +193,7 @@ func TestWithdrawIsIdempotent(t *testing.T) {
 	t.Parallel()
 
 	dir := t.TempDir()
-	if err := daemonconn.Publish(dir, sample()); err != nil {
+	if err := daemonconntest.TryPublish(dir, sample()); err != nil {
 		t.Fatalf("Publish: %v", err)
 	}
 	for range 2 {
@@ -214,7 +220,7 @@ func TestReadReportsAnUnreadableDescriptor(t *testing.T) {
 	}
 
 	dir := t.TempDir()
-	if err := daemonconn.Publish(dir, sample()); err != nil {
+	if err := daemonconntest.TryPublish(dir, sample()); err != nil {
 		t.Fatalf("Publish: %v", err)
 	}
 	if err := os.Chmod(daemonconn.Path(dir), 0o000); err != nil {
@@ -236,8 +242,8 @@ func TestSetupPendingDescriptor(t *testing.T) {
 	t.Parallel()
 
 	dir := t.TempDir()
-	pending := daemonconn.Descriptor{URL: "https://127.0.0.1:8444", SetupPending: true}
-	if err := daemonconn.Publish(dir, pending); err != nil {
+	pending := daemonconn.Descriptor{URL: "https://127.0.0.1:8444", SetupPending: true, TLSFingerprint: "AB:CD"}
+	if err := daemonconntest.TryPublish(dir, pending); err != nil {
 		t.Fatalf("Publish(setup pending) = %v", err)
 	}
 	got, err := daemonconn.Read(dir)
@@ -246,7 +252,7 @@ func TestSetupPendingDescriptor(t *testing.T) {
 	}
 
 	pending.Token = "sentinel-token"
-	if err = daemonconn.Publish(t.TempDir(), pending); err == nil {
+	if err = daemonconntest.TryPublish(t.TempDir(), pending); err == nil {
 		t.Error("Publish(setup pending with a token) = nil error, want a rejection")
 	}
 }

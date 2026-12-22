@@ -54,9 +54,11 @@ dependency in the other direction.
 > **Amended by STM-FDN-1 (stem#1337).** The listener, TLS configuration,
 > self-signed certificate and port fallback are now roots'
 > `pkg/httpserver`, and the never-enabled ACME path was deleted with them.
-> `tlsutil` keeps only the `FingerprintCache`; `activeCertPath` mirrors
-> `httpserver`'s certificate choice. The paragraphs below record the slice as
-> it was cut.
+> `tlsutil` is gone: since roots v0.67.0 the `httpserver.Listener` reloads
+> its certificate (on SIGHUP and when the files change) and its
+> `Fingerprint` answers `/__version` and the CLI descriptor;
+> `activeCertPath` mirrors `httpserver`'s certificate choice for the
+> download. The paragraphs below record the slice as it was cut.
 
 `internal/api/tlsutil` holds the TLS material provisioning: the `Config`/
 `ACMEConfig` settings structs, `ServerConfig` (the TLS 1.3 [tls.Config]

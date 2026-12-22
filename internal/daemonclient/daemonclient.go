@@ -29,6 +29,7 @@ import (
 	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
 	fndlicense "github.com/MustardSeedNetworks/roots/pkg/license"
 
 	"github.com/MustardSeedNetworks/stem/internal/api"
@@ -74,6 +75,10 @@ type Client struct {
 	http    *http.Client
 	csrf    string
 
+	// pin is the leaf fingerprint the client accepts, empty for a client
+	// given an explicit URL, which checks a chain instead.
+	pin string
+
 	// reload re-reads the descriptor this client was opened from. The
 	// daemon rotates its token every 12 hours and mints a fresh one on
 	// restart, so a client holding the old one should pick up the published
@@ -102,7 +107,7 @@ func Open(dataDir string) (*Client, error) {
 	if err != nil {
 		return nil, err
 	}
-	return newClient(descriptor, func() (daemonconn.Descriptor, error) {
+	return newLocalClient(descriptor, func() (daemonconn.Descriptor, error) {
 		return daemonconn.Read(dataDir)
 	})
 }
@@ -115,7 +120,7 @@ func Discover() (*Client, error) {
 	if err != nil {
 		return nil, err
 	}
-	return newClient(descriptor, daemonconn.Discover)
+	return newLocalClient(descriptor, daemonconn.Discover)
 }
 
 // OpenRemote connects to a daemon named explicitly rather than discovered,
@@ -123,17 +128,18 @@ func Discover() (*Client, error) {
 // may be empty when the daemon serves a certificate the system already
 // trusts.
 func OpenRemote(baseURL, token, caFile string) (*Client, error) {
-	return newClient(daemonconn.Descriptor{URL: baseURL, Token: token, CAFile: caFile}, nil)
+	return newClient(Target{URL: baseURL, CAFile: caFile}, token, nil)
 }
 
-func newClient(d daemonconn.Descriptor, reload func() (daemonconn.Descriptor, error)) (*Client, error) {
-	tlsConfig, err := clientTLSConfig(d.CAFile)
+func newClient(target Target, token string, reload func() (daemonconn.Descriptor, error)) (*Client, error) {
+	tlsConfig, err := clientTLSConfig(target)
 	if err != nil {
 		return nil, err
 	}
 	return &Client{
-		baseURL: d.URL,
-		token:   d.Token,
+		baseURL: target.URL,
+		token:   token,
+		pin:     target.Fingerprint,
 		reload:  reload,
 		http: &http.Client{
 			Timeout:   requestTimeout,
@@ -142,22 +148,37 @@ func newClient(d daemonconn.Descriptor, reload func() (daemonconn.Descriptor, er
 	}, nil
 }
 
-// clientTLSConfig trusts exactly the certificate the daemon published. The
-// default certificate is self-signed, so the system roots would reject it —
-// but skipping verification would accept anything on the port, which is
-// precisely what a pinned root prevents.
-func clientTLSConfig(caFile string) (*tls.Config, error) {
+func newLocalClient(d daemonconn.Descriptor, reload func() (daemonconn.Descriptor, error)) (*Client, error) {
+	return newClient(LocalTarget(d), d.Token, reload)
+}
+
+// LocalTarget is how to reach the daemon that published d on this host.
+func LocalTarget(d daemonconn.Descriptor) Target {
+	return Target{URL: d.URL, Fingerprint: d.TLSFingerprint}
+}
+
+// clientTLSConfig decides what certificate the client accepts. A local
+// daemon's descriptor pins the leaf it serves, which holds whatever the
+// certificate is: the self-signed default chains to nothing, and an
+// operator's certificate names the host's public name, not the loopback
+// address the CLI dials. A remote daemon is checked the ordinary way,
+// against caFile or the system roots. Skipping verification outright would
+// accept anything on the port, which is precisely what either check prevents.
+func clientTLSConfig(target Target) (*tls.Config, error) {
+	if target.Fingerprint != "" {
+		return httpserver.PinnedClientConfig(target.Fingerprint), nil
+	}
 	cfg := &tls.Config{MinVersion: tls.VersionTLS12}
-	if caFile == "" {
+	if target.CAFile == "" {
 		return cfg, nil
 	}
-	pemBytes, err := os.ReadFile(caFile) // #nosec G304 -- path comes from the daemon's own descriptor
+	pemBytes, err := os.ReadFile(target.CAFile) // #nosec G304 -- path named by the operator with --cacert
 	if err != nil {
-		return nil, fmt.Errorf("read daemon certificate %s: %w", caFile, err)
+		return nil, fmt.Errorf("read daemon certificate %s: %w", target.CAFile, err)
 	}
 	pool := x509.NewCertPool()
 	if !pool.AppendCertsFromPEM(pemBytes) {
-		return nil, fmt.Errorf("daemon certificate %s holds no usable certificate", caFile)
+		return nil, fmt.Errorf("daemon certificate %s holds no usable certificate", target.CAFile)
 	}
 	cfg.RootCAs = pool
 	return cfg, nil
@@ -284,19 +305,18 @@ func (c *Client) Stop(ctx context.Context) error {
 	return c.do(ctx, http.MethodPost, pathStop, struct{}{}, nil)
 }
 
-// do performs one authenticated request, fetching a CSRF token first when
-// the method is one the daemon protects.
 // do performs one authenticated request, reloading the descriptor and
-// retrying once if the daemon refuses the credential. The daemon rotates its
-// token on a timer and on restart, so a 401 usually means "the token moved",
-// not "you may not". Exactly one retry: a genuinely revoked credential has to
-// surface as a refusal rather than loop.
+// retrying once if the daemon refuses the credential or serves a certificate
+// other than the pinned one. The daemon rotates its token on a timer and on
+// restart, and a restart may serve a new certificate, so either usually means
+// "the daemon moved on", not "you may not". Exactly one retry: a genuinely
+// revoked credential or a foreign certificate has to surface rather than loop.
 func (c *Client) do(ctx context.Context, method, path string, body, out any) error {
 	if c.token == "" && !c.reloadToken() {
 		return ErrNotSetUp
 	}
 	err := c.attempt(ctx, method, path, body, out)
-	if !errors.Is(err, errUnauthorized) || c.reload == nil {
+	if (!errors.Is(err, errUnauthorized) && !errors.Is(err, httpserver.ErrPinMismatch)) || c.reload == nil {
 		return err
 	}
 
@@ -304,13 +324,10 @@ func (c *Client) do(ctx context.Context, method, path string, body, out any) err
 	if reloadErr != nil {
 		return err // report the refusal, not the failure to re-read it
 	}
-	if descriptor.Token == c.token {
-		return err // same credential; the daemon means it
+	if descriptor.Token == c.token && descriptor.TLSFingerprint == c.pin {
+		return err // same credential and certificate; the daemon means it
 	}
-	c.token = descriptor.Token
-	c.baseURL = descriptor.URL
-	c.csrf = "" // the CSRF token is keyed to the old bearer
-
+	c.adopt(descriptor)
 	return c.attempt(ctx, method, path, body, out)
 }
 
@@ -325,8 +342,20 @@ func (c *Client) reloadToken() bool {
 	if err != nil || descriptor.Token == "" {
 		return false
 	}
-	c.token, c.baseURL = descriptor.Token, descriptor.URL
+	c.adopt(descriptor)
 	return true
+}
+
+// adopt switches the client to a freshly read descriptor: its credential, its
+// URL and the certificate it pins.
+func (c *Client) adopt(d daemonconn.Descriptor) {
+	if d.TLSFingerprint != c.pin {
+		c.http.CloseIdleConnections()
+		c.http.Transport = &http.Transport{TLSClientConfig: httpserver.PinnedClientConfig(d.TLSFingerprint)}
+		c.pin = d.TLSFingerprint
+	}
+	c.token, c.baseURL = d.Token, d.URL
+	c.csrf = "" // the CSRF token is keyed to the old bearer
 }
 
 func (c *Client) attempt(ctx context.Context, method, path string, body, out any) error {

@@ -338,6 +338,7 @@ func TestClaimRepublishesTheCLICredential(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = s.Shutdown() })
+	serveTestCertificate(t, s)
 	if err = s.publishConnection("https://127.0.0.1:8444"); err != nil {
 		t.Fatal(err)
 	}

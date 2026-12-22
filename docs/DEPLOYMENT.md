@@ -405,7 +405,7 @@ bootstraps both. The `.pkg` is signed with a Developer ID Installer certificate,
 notarized by Apple and stapled, so a double-click install passes Gatekeeper.
 Check the download against the release's `checksums.txt` and `.cosign.bundle` first. Installing a newer `.pkg`
 over an existing install stops the daemon, replaces the binary and plists,
-and starts it again; `auth/`, `certs/`, `data/` and `.daemon.json` are never touched.
+and starts it again; `auth/`, `certs/`, `data/` and `cli/` are never touched.
 The installer's "Trust Stem's certificate" choice is ticked by default ("Lets
 your browser open Stem without a security warning"); it runs
 `stem install-ca` once the service has written its certificate, and a failure
