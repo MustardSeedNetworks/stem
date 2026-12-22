@@ -316,6 +316,7 @@ type TCPPathInfo struct {
 	BDPBytes         uint64
 	IdealRWND        uint32
 	BottleneckBWMbps float64
+	RTTSamples       uint32 // frames timed; the RTTs are 0 without any
 }
 
 // Y.1731 configuration and results
@@ -463,6 +464,7 @@ type TSNTimingResult struct {
 	TimingErrors       uint32
 	MaxGateDeviationNs float64
 	AvgGateDeviationNs float64
+	Samples            uint32 // frames timed; the deviations are 0 without any
 	GateTimingPassed   bool
 }
 
@@ -744,12 +746,12 @@ func (c *Context) RunThroughputTest() (*ThroughputResultCLI, error) {
 }
 
 // RunLatencyTest executes RFC 2544 latency test at specified load levels (stub).
-func (c *Context) RunLatencyTest(_ []float64) ([]LatencyResultCLI, error) {
+func (c *Context) RunLatencyTest(_ []float64) (LatencyResults, error) {
 	return nil, ErrNotSupported
 }
 
 // RunFrameLossTest executes RFC 2544 frame loss rate test (stub).
-func (c *Context) RunFrameLossTest(_, _, _ float64) ([]FrameLossResultCLI, error) {
+func (c *Context) RunFrameLossTest(_, _, _ float64) (FrameLossResults, error) {
 	return nil, ErrNotSupported
 }
 

@@ -82,6 +82,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -101,6 +102,7 @@ import (
 	fndratelimit "github.com/MustardSeedNetworks/roots/pkg/ratelimit"
 	"github.com/MustardSeedNetworks/roots/pkg/recovery"
 	"github.com/MustardSeedNetworks/roots/pkg/reexec"
+	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 	"github.com/MustardSeedNetworks/roots/pkg/session"
 	"github.com/MustardSeedNetworks/roots/pkg/setupcode"
 
@@ -164,6 +166,7 @@ type Server struct {
 	reflectorConfig   ReflectorConfig
 	reflectorExec     *reflector.Executor // Active reflector executor (nil when not in reflector mode)
 	reflectorRelease  func()              // Releases the running reflector's run-lock hold; nil when none is held
+	reflectorProfile  string              // Profile the running reflector started with
 	licenseManager    *license.Manager
 	authManager       *auth.Manager
 	currentModule     string
@@ -191,6 +194,10 @@ type Server struct {
 	runHolds          int                                 // Holds on runGuard taken by holdRunLock; 0 means no run is active
 	updateMu          sync.Mutex                          // Serializes writes of the update opt-in and install request, which share temp files
 	updates           *update.Checker                     // Looks for a newer release while checking is on (ADR-0012)
+	pauser            reflectorPauser                     // Pauses an idle reflector for a pending install; its worker's alone
+	reflectorHooks    reflectorHooks                      // Test stand-ins for the dataplane reflector; zero in production
+	pausesReflector   bool                                // This platform runs an install request as soon as it is written
+	stateTrust        securedir.Options                   // Who may own dataDir, for the files the daemon keeps there privately
 	changelogMu       sync.Mutex                          // Serializes changelog fetches, so one target is fetched once
 	changelog         UpdateChangelog                     // The last fetched changelog, kept per target (handleUpdateChangelog)
 	publishedURL      atomic.Pointer[string]              // base URL this daemon published for the local CLI (#1166), nil when none
@@ -326,6 +333,7 @@ type credentials struct {
 	// not be prepared. The daemon still starts and setup/status answers 503.
 	setupCodesErr error
 	recovery      *recovery.Manager
+	trust         securedir.Options
 }
 
 // openCredentials opens the credential store and the setup-code and recovery
@@ -351,7 +359,7 @@ func openCredentials(dataDir string) (credentials, error) {
 	if err != nil {
 		return credentials{}, fmt.Errorf("prepare the recovery directory: %w", err)
 	}
-	creds := credentials{manager: manager, recovery: recoveryMgr}
+	creds := credentials{manager: manager, recovery: recoveryMgr, trust: trust}
 	creds.setupCodes, creds.setupCodesErr = setupcode.New(paths.Setup, setupcode.DefaultTTL,
 		setupcode.Options{Trust: trust, FileName: ""})
 	if creds.setupCodesErr != nil {
@@ -359,6 +367,16 @@ func openCredentials(dataDir string) (credentials, error) {
 			"event", "auth.setup.token_failed", "error", creds.setupCodesErr)
 	}
 	return creds, nil
+}
+
+// initUpdates prepares the in-place update surface over dataDir (ADR-0012).
+func (s *Server) initUpdates(creds credentials) error {
+	s.runGuard = update.NewRunGuard(s.dataDir)
+	s.stateTrust = creds.trust
+	s.pausesReflector = pausesReflectorForUpdates(runtime.GOOS)
+	updates, err := newUpdateChecker(s.dataDir, creds.manager.Claimed)
+	s.updates = updates
+	return err
 }
 
 // newLockedServer builds the Server once the instance lock on dataDir is held.
@@ -429,9 +447,7 @@ func newLockedServer(
 	}
 	s.initPasskeys(listen.Port)
 	s.dataDir = dataDir
-	s.runGuard = update.NewRunGuard(s.dataDir)
-	s.updates, err = newUpdateChecker(s.dataDir, creds.manager.Claimed)
-	if err != nil {
+	if err = s.initUpdates(creds); err != nil {
 		s.csrfManager.Stop()
 		return nil, err
 	}
@@ -684,7 +700,7 @@ func (s *Server) RunContext(parent context.Context) error {
 	signal.Notify(hangup, syscall.SIGHUP)
 	defer signal.Stop(hangup)
 	go s.reloadCertificateOnHangup(ctx, ln, hangup)
-	s.autostartReflector(ctx)
+	s.startReflectorAtBoot(ctx)
 
 	httpServer := &http.Server{
 		Addr:              addr,

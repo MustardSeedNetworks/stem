@@ -234,8 +234,8 @@ func TestExecuteCustomStream(t *testing.T) {
 	if result == nil {
 		t.Fatal("Execute() should return result even on failure")
 	}
-	if result.Success {
-		t.Error("result.Success should be false on error")
+	if result.Verdict == modtypes.VerdictPass {
+		t.Error("an error result passed")
 	}
 	if result.TestType != "custom_stream" {
 		t.Errorf("result.TestType = %s, want custom_stream", result.TestType)
@@ -243,8 +243,8 @@ func TestExecuteCustomStream(t *testing.T) {
 	if result.ModuleName != trafficgen.ModuleName {
 		t.Errorf("result.ModuleName = %s, want %s", result.ModuleName, trafficgen.ModuleName)
 	}
-	if result.Error == "" {
-		t.Error("result.Error should be set on failure")
+	if result.Reason == "" {
+		t.Error("result.Reason should be set on failure")
 	}
 }
 

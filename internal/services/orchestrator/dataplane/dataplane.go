@@ -146,6 +146,20 @@ func (c *Context) Cancel() {
 	}
 }
 
+// testError is why a dataplane test has no result, or nil when it has one. A
+// cancelled test has none even when the dataplane returned success: its loops
+// end early and leave the phases they never reached looking like passes.
+func (c *Context) testError(test string, ret C.int) error {
+	switch {
+	case c.ctx != nil && bool(C.rfc2544_is_cancelled(c.ctx)):
+		return fmt.Errorf("%s: %w", test, ErrCancelled)
+	case ret < 0:
+		return fmt.Errorf("%s failed: %d", test, ret)
+	default:
+		return nil
+	}
+}
+
 // State returns the current test state.
 func (c *Context) State() TestState {
 	c.ctxMu.RLock()
@@ -198,8 +212,8 @@ func (c *Context) RunCustomStreamTest(cfg *TrafficGenConfig) (*TrafficGenResult,
 	var cResult C.trial_result_t
 	ret := C.run_trial_custom(c.ctx, C.uint32_t(frameSize), C.double(ratePct), C.uint32_t(durationSec),
 		C.uint32_t(warmupSec), signature, C.uint32_t(streamID), &cResult)
-	if ret < 0 {
-		return nil, fmt.Errorf("custom stream test failed: %d", ret)
+	if err := c.testError("custom stream test", ret); err != nil {
+		return nil, err
 	}
 
 	result := &TrafficGenResult{
@@ -227,8 +241,8 @@ func (c *Context) RunSystemRecoveryTest(throughputPct float64, overloadSec uint3
 
 	ret := C.rfc2544_system_recovery_test(c.ctx, C.uint32_t(c.frameSize),
 		C.double(throughputPct), C.uint32_t(overloadSec), &result)
-	if ret < 0 {
-		return nil, fmt.Errorf("system recovery test failed: %d", ret)
+	if err := c.testError("system recovery test", ret); err != nil {
+		return nil, err
 	}
 
 	return &RecoveryResultCLI{
@@ -250,8 +264,8 @@ func (c *Context) RunResetTest() (*ResetResultCLI, error) {
 	var result C.reset_result_t
 
 	ret := C.rfc2544_reset_test(c.ctx, C.uint32_t(c.frameSize), &result)
-	if ret < 0 {
-		return nil, fmt.Errorf("reset test failed: %d", ret)
+	if err := c.testError("reset test", ret); err != nil {
+		return nil, err
 	}
 
 	return &ResetResultCLI{
@@ -314,8 +328,8 @@ func (c *Context) runThroughputTestInternal(frameSize uint32) ([]ThroughputResul
 	} else {
 		ret = C.rfc2544_throughput_test(c.ctx, C.uint32_t(frameSize), &results[0], &count)
 	}
-	if ret < 0 {
-		return nil, fmt.Errorf("throughput test failed: %d", ret)
+	if err := c.testError("throughput test", ret); err != nil {
+		return nil, err
 	}
 
 	// MaxRate* are what the generator measurably put on the wire and
@@ -356,8 +370,8 @@ func (c *Context) runLatencyTestInternal(frameSize uint32, loadPct float64) (*La
 	} else {
 		ret = C.rfc2544_latency_test(c.ctx, C.uint32_t(frameSize), C.double(loadPct), &result)
 	}
-	if ret < 0 {
-		return nil, fmt.Errorf("latency test failed: %d", ret)
+	if err := c.testError("latency test", ret); err != nil {
+		return nil, err
 	}
 
 	return &LatencyResult{
@@ -376,8 +390,8 @@ func (c *Context) runFrameLossTestInternal(frameSize uint32) ([]FrameLossPoint, 
 	var count C.uint32_t
 
 	ret := C.rfc2544_frame_loss_test(c.ctx, C.uint32_t(frameSize), &results[0], &count)
-	if ret < 0 {
-		return nil, fmt.Errorf("frame loss test failed: %d", ret)
+	if err := c.testError("frame loss test", ret); err != nil {
+		return nil, err
 	}
 
 	goResults := make([]FrameLossPoint, count)
@@ -400,8 +414,8 @@ func (c *Context) runBackToBackTestInternal(frameSize uint32) (*BurstResult, err
 
 	var result C.burst_result_t
 	ret := C.rfc2544_back_to_back_test(c.ctx, C.uint32_t(frameSize), &result)
-	if ret < 0 {
-		return nil, fmt.Errorf("back-to-back test failed: %d", ret)
+	if err := c.testError("back-to-back test", ret); err != nil {
+		return nil, err
 	}
 
 	return &BurstResult{

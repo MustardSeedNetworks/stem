@@ -41,6 +41,7 @@ function state(overrides: Partial<UpdateState> = {}): UpdateState {
     rollback: null,
     pendingAction: null,
     runActive: false,
+    waitingFor: null,
     ...overrides,
   };
 }
@@ -176,6 +177,39 @@ describe('UpdateSection', () => {
     const [init] = calls(UPDATE_INSTALL_ENDPOINT);
     expect(new Headers(init?.headers).get(STEP_UP_HEADER)).toBe('step-up-token');
     expect(screen.queryByTestId('settings-update-install')).toBeNull();
+  });
+
+  it.each([
+    ['reflector_in_use', 'waits for the reflector to go idle'],
+    ['reflector_running', 'next daily update once the reflector is stopped'],
+  ] as const)(
+    'says what an install held by the reflector waits for (%s)',
+    async (waitingFor, text) => {
+      daemon({
+        [UPDATE_ENDPOINT]: () =>
+          jsonResponse({ ...available, pendingAction: 'install', runActive: true, waitingFor }),
+      });
+      render(<UpdateSection />);
+
+      expect(await screen.findByTestId('settings-update-pending')).toHaveTextContent(text);
+    },
+  );
+
+  it('does not show a queued install when nothing newer is available', async () => {
+    daemon({
+      [UPDATE_ENDPOINT]: () =>
+        jsonResponse(
+          state({
+            settings: { mode: 'automatic', source: 'github' },
+            pendingAction: 'install',
+            runActive: true,
+          }),
+        ),
+    });
+    render(<UpdateSection />);
+
+    expect(await screen.findByTestId('settings-update-section')).toBeInTheDocument();
+    expect(screen.queryByTestId('settings-update-pending')).toBeNull();
   });
 
   it('keeps the saved state and says so when the daemon refuses', async () => {

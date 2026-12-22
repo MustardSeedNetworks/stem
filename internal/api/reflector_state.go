@@ -99,25 +99,41 @@ func (s *Server) autostartReflector(ctx context.Context) {
 		return
 	}
 
-	release, err := s.holdRunLock()
-	switch {
-	case errors.Is(err, update.ErrRunLockHeld):
-		logging.Info("reflector autostart waits for the update being installed",
-			"event", "reflector.autostart.waiting")
-		go s.autostartAfterUpdate(ctx, cfg)
-	case err != nil:
-		logging.Error("reflector autostart could not take the run lock",
-			"event", "reflector.autostart.failed", "error", err)
-	default:
-		s.startAutostartReflector(cfg, release)
-	}
+	s.withRunLock(ctx, "reflector.autostart.failed", func(release func()) {
+		if err := s.startUnrequestedReflector(cfg.Interface, cfg.Profile, release); err != nil {
+			logging.Error("reflector autostart failed",
+				"event", "reflector.autostart.failed",
+				"interface", cfg.Interface, "profile", cfg.Profile, "error", err)
+			return
+		}
+		logging.Info("reflector started at boot",
+			"event", "reflector.autostart", "interface", cfg.Interface, "profile", cfg.Profile)
+	})
 }
 
-// runLockRetry is how often a waiting autostart asks for the run lock again.
+// runLockRetry is how often a waiting start asks for the run lock again.
 // An update holds it for tens of seconds, so a second's delay is noise.
 const runLockRetry = time.Second
 
-func (s *Server) autostartAfterUpdate(ctx context.Context, cfg ReflectorConfig) {
+// withRunLock runs start with a hold on the run lock. A lock the update
+// holds is waited for in the background, so the API serves meanwhile: the
+// update's health check reads it. failEvent names the log event of a lock
+// that cannot be taken at all.
+func (s *Server) withRunLock(ctx context.Context, failEvent string, start func(release func())) {
+	release, err := s.holdRunLock()
+	switch {
+	case errors.Is(err, update.ErrRunLockHeld):
+		logging.Info("the reflector waits for the update being installed",
+			"event", "reflector.autostart.waiting")
+		go s.waitForRunLock(ctx, failEvent, start)
+	case err != nil:
+		logging.Error("the reflector could not take the run lock", "event", failEvent, "error", err)
+	default:
+		start(release)
+	}
+}
+
+func (s *Server) waitForRunLock(ctx context.Context, failEvent string, start func(release func())) {
 	ticker := time.NewTicker(runLockRetry)
 	defer ticker.Stop()
 	for {
@@ -131,38 +147,31 @@ func (s *Server) autostartAfterUpdate(ctx context.Context, cfg ReflectorConfig) 
 			continue
 		}
 		if err != nil {
-			logging.Error("reflector autostart could not take the run lock",
-				"event", "reflector.autostart.failed", "error", err)
+			logging.Error("the reflector could not take the run lock", "event", failEvent, "error", err)
 			return
 		}
-		s.startAutostartReflector(cfg, release)
+		start(release)
 		return
 	}
 }
 
-func (s *Server) startAutostartReflector(cfg ReflectorConfig, release func()) {
-	runID, err := s.beginTestRun(testTypeReflect, "reflector")
-	if err != nil {
+// startDaemonReflector starts a reflector no request asked for: at boot, or
+// after an update paused it. A failure is left in the run state for the UI.
+func (s *Server) startDaemonReflector(iface, profile string, release func()) error {
+	if _, err := s.beginTestRun(testTypeReflect, "reflector"); err != nil {
 		release()
-		logging.Error("reflector autostart could not reserve a run",
-			"event", "reflector.autostart.failed", "error", err)
-		return
+		return err
 	}
-	if execErr := s.executeReflector(cfg.Interface, cfg.Profile, release); execErr != nil {
+	if err := s.executeReflector(iface, profile, release); err != nil {
 		s.statsMu.Lock()
 		s.testStatus = statusError
-		s.testError = classifyRunFailure(execErr)
+		s.testError = classifyRunFailure(err)
 		s.currentTest = ""
 		s.currentRunID = ""
 		s.statsMu.Unlock()
-		logging.Error("reflector autostart failed",
-			"event", "reflector.autostart.failed",
-			"interface", cfg.Interface, "profile", cfg.Profile, "error", execErr)
-		return
+		return err
 	}
-	logging.Info("reflector started at boot",
-		"event", "reflector.autostart",
-		"suiteId", runID, "interface", cfg.Interface, "profile", cfg.Profile)
+	return nil
 }
 
 // initStateFromDataDir prepares the per-daemon state that depends on the

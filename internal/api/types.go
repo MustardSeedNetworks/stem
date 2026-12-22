@@ -119,7 +119,20 @@ type UpdateState struct {
 	Rollback      *update.RollbackPoint `json:"rollback"      jsonschema:"nullable"`
 	PendingAction *update.Action        `json:"pendingAction" jsonschema:"nullable,enum=install,enum=rollback"`
 	RunActive     bool                  `json:"runActive"`
+	// WaitingFor says why a pending install has not run: the reflector holds
+	// the run lock. reflector_in_use: it installs once the reflector has been
+	// idle for a minute. reflector_running (Windows): it installs at a daily
+	// run that finds the reflector stopped.
+	WaitingFor *UpdateWait `json:"waitingFor" jsonschema:"nullable,enum=reflector_in_use,enum=reflector_running"`
 }
+
+// UpdateWait is what a pending install waits for.
+type UpdateWait string
+
+const (
+	waitReflectorInUse   UpdateWait = "reflector_in_use"
+	waitReflectorRunning UpdateWait = "reflector_running"
+)
 
 // UpdateChangelog is the release notes between the running version and
 // Target, newest first. Body is the source's unsigned text: render it as
@@ -294,16 +307,25 @@ type AuthRefreshRequest struct {
 }
 
 // TestResultResponse for completed test results.
+// A run of several tests names each test type and module once, comma-separated;
+// each test's own verdict, criteria and measurements are in its step.
 type TestResultResponse struct {
-	Status   string        `json:"status"`
-	TestType string        `json:"testType,omitempty"`
-	Module   string        `json:"module,omitempty"`
-	Success  bool          `json:"success,omitempty"`
-	Error    string        `json:"error,omitempty"`
-	Message  string        `json:"message,omitempty"`
-	Data     any           `json:"data,omitempty"`
-	SuiteID  string        `json:"suiteId,omitempty"`
-	Steps    []RunPlanStep `json:"steps,omitempty"`
+	Status   string `json:"status"`
+	TestType string `json:"testType,omitempty"`
+	Module   string `json:"module,omitempty"`
+	// Verdict is what the run concluded. It is absent until the run ends, and
+	// for a reflector, which concludes nothing; only "pass" is a pass.
+	Verdict modtypes.Verdict `json:"verdict,omitempty" jsonschema:"enum=pass,enum=fail,enum=inconclusive,enum=error"`
+	// Error is why the verdict is fail or error, Message why it is
+	// inconclusive.
+	Error   string `json:"error,omitempty"`
+	Message string `json:"message,omitempty"`
+	// Criteria are the limits a test was judged against, by name; absent for a
+	// test that has none.
+	Criteria modtypes.Criteria `json:"criteria,omitempty"`
+	Data     any               `json:"data,omitempty"`
+	SuiteID  string            `json:"suiteId,omitempty"`
+	Steps    []RunPlanStep     `json:"steps,omitempty"`
 	// StartedAt, CompletedAt and DurationMs are the daemon's own record of
 	// the run. CompletedAt and DurationMs appear together, once the run has
 	// ended; DurationMs is milliseconds, and a pointer because a run that
@@ -416,7 +438,7 @@ type Stats struct {
 type RunPlanStep struct {
 	TestType string              `json:"testType"`
 	Module   string              `json:"module"`
-	Status   string              `json:"status"           jsonschema:"enum=pending,enum=running,enum=passed,enum=failed,enum=skipped,enum=cancelled"`
+	Status   string              `json:"status"           jsonschema:"enum=pending,enum=running,enum=passed,enum=failed,enum=inconclusive,enum=skipped,enum=cancelled"`
 	Config   *TestConfig         `json:"config,omitempty"`
 	Error    string              `json:"error,omitempty"`
 	Result   *TestResultResponse `json:"result,omitempty"`

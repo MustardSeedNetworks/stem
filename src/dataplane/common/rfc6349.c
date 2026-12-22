@@ -84,6 +84,19 @@ int rfc6349_path_test(rfc2544_ctx_t *ctx, const rfc6349_config_t *config, tcp_pa
     path->rtt_avg_ms = trial.latency.avg_ns / 1e6;
     path->rtt_max_ms = trial.latency.max_ns / 1e6;
 
+    path->rtt_samples = (uint32_t)trial.latency.count;
+
+    /* Path MTU and MSS from config */
+    path->path_mtu = 1500; /* Standard MTU */
+    path->mss      = config->mss;
+
+    /* A silent peer has no RTT, and so no BDP. Flooring its zeros below would
+     * report an RTT nothing measured (#2494). */
+    if (path->rtt_samples == 0) {
+        rfc2544_log(LOG_ERROR, "No frame came back: the path RTT was not measured");
+        return 0;
+    }
+
     /* Ensure minimum RTT is reasonable */
     if (path->rtt_min_ms < 0.001) {
         path->rtt_min_ms = 0.1; /* Minimum 100us */
@@ -94,10 +107,6 @@ int rfc6349_path_test(rfc2544_ctx_t *ctx, const rfc6349_config_t *config, tcp_pa
     if (path->rtt_max_ms < path->rtt_avg_ms) {
         path->rtt_max_ms = path->rtt_avg_ms * 2;
     }
-
-    /* Path MTU and MSS from config */
-    path->path_mtu = 1500; /* Standard MTU */
-    path->mss      = config->mss;
 
     /* Calculate line rate in Mbps */
     double line_rate_mbps = ctx->line_rate / 1e6;
@@ -141,7 +150,9 @@ int rfc6349_throughput_test(rfc2544_ctx_t *ctx, const rfc6349_config_t *config,
     /* Calculate theoretical maximum throughput */
     /* Limited by either line rate or BDP/RTT */
     double line_rate_mbps   = ctx->line_rate / 1e6;
-    double bdp_limited_mbps = (path.bdp_bytes * 8.0) / (path.rtt_avg_ms / 1000.0) / 1e6;
+    double bdp_limited_mbps = (path.rtt_samples > 0)
+                                  ? (path.bdp_bytes * 8.0) / (path.rtt_avg_ms / 1000.0) / 1e6
+                                  : line_rate_mbps;
 
     result->theoretical_rate_mbps =
         (line_rate_mbps < bdp_limited_mbps) ? line_rate_mbps : bdp_limited_mbps;
@@ -198,11 +209,11 @@ int rfc6349_throughput_test(rfc2544_ctx_t *ctx, const rfc6349_config_t *config,
     }
 
     /* Determine pass/fail */
-    /* Pass if achieved >= 90% of theoretical and TCP efficiency >= 95% */
     double throughput_ratio = (result->theoretical_rate_mbps > 0.0)
                                   ? (result->achieved_rate_mbps / result->theoretical_rate_mbps)
                                   : 0.0;
-    result->passed          = (throughput_ratio >= 0.90 && result->tcp_efficiency >= 95.0);
+    result->passed          = (throughput_ratio * 100.0 >= RFC6349_MIN_THROUGHPUT_PCT &&
+                      result->tcp_efficiency >= RFC6349_MIN_TCP_EFFICIENCY_PCT);
 
     rfc2544_log(LOG_INFO, "Achieved: %.2f Mbps (%.1f%% of theoretical)", result->achieved_rate_mbps,
                 throughput_ratio * 100.0);

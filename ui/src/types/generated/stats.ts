@@ -33,7 +33,7 @@ export interface Stats {
 export interface RunPlanStep {
   testType: string;
   module: string;
-  status: 'pending' | 'running' | 'passed' | 'failed' | 'skipped' | 'cancelled';
+  status: 'pending' | 'running' | 'passed' | 'failed' | 'inconclusive' | 'skipped' | 'cancelled';
   config?: TestConfig;
   error?: string;
   result?: TestResultResponse;
@@ -132,9 +132,10 @@ export interface TestResultResponse {
   status: string;
   testType?: string;
   module?: string;
-  success?: boolean;
+  verdict?: 'pass' | 'fail' | 'inconclusive' | 'error';
   error?: string;
   message?: string;
+  criteria?: Criteria;
   data?: unknown;
   suiteId?: string;
   steps?: RunPlanStep[];
@@ -144,6 +145,9 @@ export interface TestResultResponse {
   stemVersion?: string;
   stemCommit?: string;
   packetPath?: PacketPath;
+}
+export interface Criteria {
+  [k: string]: number;
 }
 export interface PacketPath {
   path: 'xdp' | 'af_packet' | 'none';

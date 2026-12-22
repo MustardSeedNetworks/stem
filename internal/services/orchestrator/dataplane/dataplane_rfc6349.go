@@ -13,7 +13,6 @@ package dataplane
 #include "rfc2544.h"
 */
 import "C"
-import "fmt"
 
 // RunRFC6349PathTest executes RFC 6349 path analysis.
 func (c *Context) RunRFC6349PathTest(cfg *RFC6349Config) (*TCPPathInfo, error) {
@@ -26,8 +25,8 @@ func (c *Context) RunRFC6349PathTest(cfg *RFC6349Config) (*TCPPathInfo, error) {
 
 	var cPath C.tcp_path_info_t
 	ret := C.rfc6349_path_test(c.ctx, &cCfg, &cPath)
-	if ret < 0 {
-		return nil, fmt.Errorf("RFC 6349 path test failed: %d", ret)
+	if err := c.testError("RFC 6349 path test", ret); err != nil {
+		return nil, err
 	}
 
 	return &TCPPathInfo{
@@ -39,6 +38,7 @@ func (c *Context) RunRFC6349PathTest(cfg *RFC6349Config) (*TCPPathInfo, error) {
 		BDPBytes:         uint64(cPath.bdp_bytes),
 		IdealRWND:        uint32(cPath.ideal_rwnd),
 		BottleneckBWMbps: float64(cPath.bottleneck_bw_mbps),
+		RTTSamples:       uint32(cPath.rtt_samples),
 	}, nil
 }
 
@@ -53,8 +53,8 @@ func (c *Context) RunRFC6349ThroughputTest(cfg *RFC6349Config) (*RFC6349Result, 
 
 	var cResult C.rfc6349_result_t
 	ret := C.rfc6349_throughput_test(c.ctx, &cCfg, &cResult)
-	if ret < 0 {
-		return nil, fmt.Errorf("RFC 6349 throughput test failed: %d", ret)
+	if err := c.testError("RFC 6349 throughput test", ret); err != nil {
+		return nil, err
 	}
 
 	return &RFC6349Result{

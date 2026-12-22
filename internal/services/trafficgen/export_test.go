@@ -15,7 +15,7 @@ import (
 func NewMockExecutor() *Executor {
 	return &Executor{
 		Module: New(),
-		ctx:    nil,
+		dp:     nil,
 	}
 }
 
@@ -24,7 +24,7 @@ func NewMockExecutor() *Executor {
 func NewMockExecutorWithNilModule() *Executor {
 	return &Executor{
 		Module: nil,
-		ctx:    nil,
+		dp:     nil,
 	}
 }
 
@@ -35,7 +35,7 @@ func NewMockExecutorWithNilModule() *Executor {
 func NewExecutorWithTestContext() *Executor {
 	return &Executor{
 		Module: New(),
-		ctx:    dataplane.NewTestContext(),
+		dp:     dataplane.NewTestContext(),
 	}
 }
 

@@ -16,7 +16,7 @@ const completed: TestResult = {
   status: 'completed',
   testType: 'rfc2544_throughput',
   module: 'benchmark',
-  success: true,
+  verdict: 'pass',
   startedAt: '2026-09-18T10:00:00.000Z',
   completedAt: '2026-09-18T10:02:30.000Z',
   duration: 150000,
@@ -37,7 +37,7 @@ describe('useRecordTestResult', () => {
       testType: 'rfc2544_throughput',
       module: 'benchmark',
       status: 'completed',
-      success: true,
+      verdict: 'pass',
       startedAt: '2026-09-18T10:00:00.000Z',
       completedAt: '2026-09-18T10:02:30.000Z',
       duration: 150000,
@@ -56,7 +56,7 @@ describe('useRecordTestResult', () => {
 
   it('records a stopped run: the operator ended it, so it happened', () => {
     renderHook(() =>
-      useRecordTestResult({ ...completed, status: 'stopped', success: undefined }, 'stopped'),
+      useRecordTestResult({ ...completed, status: 'stopped', verdict: undefined }, 'stopped'),
     );
 
     expect(useHistoryStore.getState().results).toHaveLength(1);
@@ -92,5 +92,66 @@ describe('useRecordTestResult', () => {
     });
 
     expect(useHistoryStore.getState().results).toHaveLength(1);
+  });
+
+  // #2495: a run started from a module page is a plan, and the plan's name and
+  // empty top-level data were all that reached Results.
+  it('records each test of a run with its verdict, limits and measurements', () => {
+    const planned: TestResult = {
+      ...completed,
+      testType: 'tsn_latency, y1564_config',
+      module: 'certify, servicetest',
+      status: 'error',
+      verdict: 'fail',
+      data: undefined,
+      steps: [
+        {
+          testType: 'tsn_latency',
+          module: 'certify',
+          status: 'failed',
+          error: 'the service did not meet its acceptance criteria',
+          result: {
+            status: 'completed',
+            verdict: 'fail',
+            criteria: { maxLatencyNs: 1_000_000 },
+            data: { LatencyMaxNs: 2_194_537, OverallPassed: false },
+          },
+        },
+        {
+          testType: 'y1564_config',
+          module: 'servicetest',
+          status: 'passed',
+          result: {
+            status: 'completed',
+            verdict: 'pass',
+            data: { ServicePass: true, Steps: [{ FLRPct: 0 }, { FLRPct: 0.01 }] },
+          },
+        },
+      ],
+    };
+    renderHook(() => useRecordTestResult(planned, 'error'));
+
+    const [recorded] = useHistoryStore.getState().results;
+    expect(recorded).toMatchObject({ testType: 'tsn_latency, y1564_config', verdict: 'fail' });
+    expect(recorded.steps).toEqual([
+      {
+        testType: 'tsn_latency',
+        module: 'certify',
+        status: 'failed',
+        verdict: 'fail',
+        reason: 'the service did not meet its acceptance criteria',
+        criteria: { maxLatencyNs: 1_000_000 },
+        metrics: { LatencyMaxNs: 2_194_537, OverallPassed: false },
+      },
+      {
+        testType: 'y1564_config',
+        module: 'servicetest',
+        status: 'passed',
+        verdict: 'pass',
+        reason: undefined,
+        criteria: undefined,
+        metrics: { ServicePass: true, 'Steps[0].FLRPct': 0, 'Steps[1].FLRPct': 0.01 },
+      },
+    ]);
   });
 });

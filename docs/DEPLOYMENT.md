@@ -548,9 +548,12 @@ headless install), and Settings offers three choices:
   an air-gapped install never calls out.
 
 Nothing calls out before first-run setup is complete, whatever the mode. An
-update never stops a test or reflector run: an Install pressed during a run
-waits and starts as soon as the run ends, and an automatic install waits for
-the next day.
+update never stops a test run: an Install pressed during a run, or an
+automatic install a run blocked, waits and starts as soon as the run ends. A
+reflector that is the only run and has reflected nothing for a minute is
+paused for a newer release and started again with the same settings
+afterwards. Windows does not pause it: there an install waits for a daily run
+that finds the reflector stopped.
 
 After a successful update the verb keeps the previous release and a copy of
 the state from before it, beside the data directory (`/var/lib/.stem-rollback`
@@ -742,6 +745,12 @@ stem status > /dev/null; case $? in
   *) echo "could not check" ;;
 esac
 ```
+
+`stem test` returns `0` only when every test in the run passed its acceptance
+criteria. `1` is a run that failed, was cancelled or did not measure. `2` is a
+run that finished without a verdict, because a test in it has no acceptance
+criteria (RFC 2544 latency and frame loss, Y.1731, RFC 6349 path, custom
+streams, and the RFC 2889 tests other than forwarding).
 
 A backup holds credentials and the TLS private key. It is written readable by
 its owner alone and is never overwritten; keep it as you would the data

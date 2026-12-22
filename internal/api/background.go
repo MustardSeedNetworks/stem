@@ -45,13 +45,18 @@ type backgroundWorker struct {
 // newBackgroundComponents returns a holder bound to srv. Nothing is started
 // until Start is called.
 func newBackgroundComponents(srv *Server) *BackgroundComponents {
-	return &BackgroundComponents{
+	b := &BackgroundComponents{
 		srv: srv,
 		workers: []backgroundWorker{
 			{name: "reflector-stats", run: srv.runReflectorStatsPublisher},
 			{name: "connection-refresher", run: srv.runConnectionRefresher},
 		},
 	}
+	if srv.pausesReflector {
+		b.workers = append(b.workers,
+			backgroundWorker{name: "reflector-update-pauser", run: srv.runReflectorUpdatePauser})
+	}
+	return b
 }
 
 // backgroundRestarts is how many times a faulted background loop is restarted

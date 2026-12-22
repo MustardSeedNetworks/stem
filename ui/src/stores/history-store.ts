@@ -13,8 +13,23 @@
 import { useEffect } from 'react';
 import { create } from 'zustand';
 import { devtools } from 'zustand/middleware';
+import type { Verdict } from '../lib/verdict';
 import type { Stats, TestResult } from '../types/api';
 import { logWarn } from '../utils/logger';
+
+export type Metrics = Record<string, number | string | boolean>;
+
+/** One test of a stored run: what it measured, against what, and how it did. */
+export interface HistoricalStep {
+  testType: string;
+  module: string;
+  status: string;
+  verdict?: Verdict;
+  /** Why the verdict is not a pass. */
+  reason?: string;
+  criteria?: Record<string, number>;
+  metrics?: Metrics;
+}
 
 /** Test result record stored in history. */
 export interface HistoricalResult {
@@ -25,10 +40,10 @@ export interface HistoricalResult {
   startedAt?: string;
   completedAt?: string;
   duration?: number;
-  success?: boolean;
+  verdict?: Verdict;
   error?: string;
-  metrics?: Record<string, number | string>;
-  data?: Record<string, unknown>;
+  metrics?: Metrics;
+  steps?: HistoricalStep[];
 }
 
 const STORAGE_KEY = 'stem-result-history';
@@ -40,6 +55,22 @@ const STORAGE_KEY = 'stem-result-history';
  */
 export const HISTORY_MAX_ITEMS = 50;
 
+/** A stored run, which until #2494 held `success` in place of a verdict. */
+type StoredResult = HistoricalResult & { success?: boolean };
+
+/**
+ * The verdict a stored run can still support. `success: true` was recorded for
+ * runs that missed their criteria and for runs with none, and the record holds
+ * no per-test measurement to judge again, so it proves nothing and is dropped.
+ * A run the daemon ended in error did not pass, whatever else is unknown.
+ */
+function withVerdict({ success: _success, ...run }: StoredResult): HistoricalResult {
+  if (run.verdict || run.status !== 'error') {
+    return run;
+  }
+  return { ...run, verdict: 'error' };
+}
+
 function load(): HistoricalResult[] {
   if (typeof window === 'undefined') {
     return [];
@@ -49,8 +80,8 @@ function load(): HistoricalResult[] {
     if (!stored) {
       return [];
     }
-    const parsed = JSON.parse(stored) as HistoricalResult[];
-    return Array.isArray(parsed) ? parsed : [];
+    const parsed = JSON.parse(stored) as StoredResult[];
+    return Array.isArray(parsed) ? parsed.map(withVerdict) : [];
   } catch (error) {
     // A corrupt entry must not take the app down; an empty history is recoverable.
     logWarn('Stored run history unreadable; starting empty', {
@@ -142,23 +173,45 @@ const TERMINAL_STATUSES: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * The run's measurements, as the detail pane's metrics panel reads them.
+ * A run's measurements, as the detail pane and the export read them.
  *
- * `data` is whatever the module computed, so only its scalar entries are
- * measurements a two-column grid can show; a nested object is the module's
- * own structure and stays in `data`.
+ * `data` is whatever the module computed: Y.1564 nests its steps and RFC 2544
+ * returns a row per frame size. Every scalar is kept, named by its path
+ * (`Steps[0].FLRPct`), as `stem test` prints them.
  */
-function metricsOf(data: unknown): Record<string, number | string> | undefined {
-  if (typeof data !== 'object' || data === null || Array.isArray(data)) {
-    return undefined;
-  }
-  const metrics: Record<string, number | string> = {};
-  for (const [key, value] of Object.entries(data)) {
-    if (typeof value === 'number' || typeof value === 'string') {
-      metrics[key] = value;
+function metricsOf(data: unknown): Metrics | undefined {
+  const metrics: Metrics = {};
+  const collect = (value: unknown, path: string): void => {
+    if (Array.isArray(value)) {
+      value.forEach((item, index) => {
+        collect(item, `${path}[${index}]`);
+      });
+    } else if (typeof value === 'object' && value !== null) {
+      for (const [key, item] of Object.entries(value)) {
+        collect(item, path ? `${path}.${key}` : key);
+      }
+    } else if (
+      path &&
+      (typeof value === 'number' || typeof value === 'string' || typeof value === 'boolean')
+    ) {
+      metrics[path] = value;
     }
-  }
+  };
+  collect(data, '');
   return Object.keys(metrics).length > 0 ? metrics : undefined;
+}
+
+/** The tests of a run, each with its own outcome (#2495). */
+function stepsOf(result: TestResult): HistoricalStep[] | undefined {
+  return result.steps?.map((step) => ({
+    testType: step.testType,
+    module: step.module,
+    status: step.status,
+    verdict: step.result?.verdict,
+    reason: step.error || step.result?.message,
+    criteria: step.result?.criteria,
+    metrics: metricsOf(step.result?.data),
+  }));
 }
 
 /**
@@ -182,9 +235,10 @@ export function useRecordTestResult(result: TestResult | null, status: Stats['te
       startedAt: result.startedAt,
       completedAt: result.completedAt,
       duration: result.duration,
-      success: result.success,
+      verdict: result.verdict,
       error: result.error,
       metrics: metricsOf(result.data),
+      steps: stepsOf(result),
     });
   }, [result, status, record]);
 }

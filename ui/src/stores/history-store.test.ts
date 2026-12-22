@@ -21,7 +21,7 @@ function result(overrides: Partial<HistoricalResult> = {}): Omit<HistoricalResul
     module: 'benchmark',
     status: 'completed',
     completedAt: '2026-08-30T10:00:00.000Z',
-    success: true,
+    verdict: 'pass',
     ...overrides,
   };
 }
@@ -180,6 +180,25 @@ describe('hydration from localStorage', () => {
     const saved = [{ id: 'x', testType: 'rfc2544', module: 'benchmark', status: 'completed' }];
 
     await expect(freshStore(JSON.stringify(saved))).resolves.toEqual(saved);
+  });
+
+  // Until #2494 a run stored `success`, which was true for a run that missed
+  // its criteria. Nothing else in the record says which, so it proves nothing.
+  it.each([
+    [{ status: 'completed', success: true }, undefined],
+    [{ status: 'stopped', success: true }, undefined],
+    [{ status: 'cancelled' }, undefined],
+    [{ status: 'error' }, 'error'],
+    [{ status: 'error', success: false }, 'error'],
+    [{ status: 'completed', verdict: 'pass' }, 'pass'],
+    [{ status: 'error', verdict: 'fail' }, 'fail'],
+  ])('reads a stored %j as verdict %s', async (stored, verdict) => {
+    const run = { id: 'x', testType: 'run_plan', module: 'orchestrator', ...stored };
+
+    const [restored] = await freshStore(JSON.stringify([run]));
+
+    expect(restored.verdict).toBe(verdict);
+    expect(restored).not.toHaveProperty('success');
   });
 
   it('starts empty when nothing is stored', async () => {

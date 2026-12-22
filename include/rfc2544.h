@@ -191,6 +191,11 @@ typedef struct {
     uint64_t frames_recv;    /* Frames returned by the peer across every trial */
 } burst_result_t;
 
+/* How long the recovery and reset tests wait for forwarding to resume, in
+ * seconds. Repeated in internal/services/orchestrator/dataplane/judgement.go. */
+#define RFC2544_RECOVERY_LIMIT_SEC 60
+#define RFC2544_RESET_LIMIT_SEC    300
+
 /* System recovery test result (Section 26.5) */
 typedef struct {
     uint32_t frame_size;        /* Frame size tested */
@@ -520,6 +525,14 @@ int rfc2544_run(rfc2544_ctx_t *ctx);
  * @param ctx Test context
  */
 void rfc2544_cancel(rfc2544_ctx_t *ctx);
+
+/**
+ * Whether the context has been cancelled. A test that was running then has no
+ * result, whatever it returned.
+ * @param ctx Test context
+ * @return true once rfc2544_cancel has been called
+ */
+bool rfc2544_is_cancelled(const rfc2544_ctx_t *ctx);
 
 /**
  * Get current test state
@@ -1004,6 +1017,10 @@ typedef struct {
     double   overflow_loss_pct; /* Loss when cache exceeded */
 } rfc2889_cache_result_t;
 
+/* The loss, in percent, below which a learning rate counts as sustained.
+ * Repeated in internal/services/orchestrator/dataplane/judgement.go. */
+#define RFC2889_LEARNING_MAX_LOSS_PCT 1.0
+
 /* Address learning result (Section 5.3) */
 typedef struct {
     uint32_t frame_size;            /* Frame size used */
@@ -1110,6 +1127,11 @@ typedef struct {
     bool passed; /* Test passed */
 } rfc6349_result_t;
 
+/* What an RFC 6349 throughput test must reach, in percent. Repeated in
+ * internal/services/orchestrator/dataplane/judgement.go. */
+#define RFC6349_MIN_THROUGHPUT_PCT     90.0
+#define RFC6349_MIN_TCP_EFFICIENCY_PCT 95.0
+
 /* TCP path characteristics */
 typedef struct {
     uint32_t path_mtu;           /* Path MTU */
@@ -1120,6 +1142,7 @@ typedef struct {
     uint64_t bdp_bytes;          /* Bandwidth-Delay Product */
     uint32_t ideal_rwnd;         /* Ideal receive window */
     double   bottleneck_bw_mbps; /* Bottleneck bandwidth */
+    uint32_t rtt_samples;        /* Frames timed; the RTTs are 0 without any */
 } tcp_path_info_t;
 
 /* RFC 6349 test configuration */
@@ -1559,6 +1582,7 @@ typedef struct {
     uint32_t timing_errors;         /* Number of timing errors */
     double   max_gate_deviation_ns; /* Maximum gate deviation */
     double   avg_gate_deviation_ns; /* Average gate deviation */
+    uint32_t samples;               /* Frames timed; the deviations are 0 without any */
     bool     gate_timing_passed;    /* Gate timing passed */
 } tsn_timing_result_v2_t;
 

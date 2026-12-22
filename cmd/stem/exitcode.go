@@ -11,7 +11,8 @@ import (
 // contract. A command that fails for any reason is exitError. `stem status`
 // has its own meaning for 1 and 2, the same as niac's: 1 is "not running" and
 // 2 is "could not tell", so a script can tell a stopped daemon from a check
-// that failed.
+// that failed. `stem test` uses 2 the same way: the run finished and could not
+// say whether it passed, because a test in it has no acceptance criteria.
 const (
 	exitOK = 0
 
@@ -19,6 +20,8 @@ const (
 
 	statusNotRunning = 1
 	statusError      = 2
+
+	runInconclusive = 2
 )
 
 // codedError carries a specific exit status out to the single exit point.

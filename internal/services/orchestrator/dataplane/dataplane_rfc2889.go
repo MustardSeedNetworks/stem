@@ -13,21 +13,18 @@ package dataplane
 #include "rfc2544.h"
 */
 import "C"
-import "fmt"
 
 // RunRFC2889ForwardingTest executes RFC 2889 forwarding rate test.
 func (c *Context) RunRFC2889ForwardingTest(cfg *RFC2889Config) (*RFC2889ForwardingResult, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	var cCfg C.rfc2889_config_t
-	C.rfc2889_default_config(&cCfg)
-	fillRFC2889Config(&cCfg, cfg)
+	cCfg := cRFC2889Config(cfg)
 
 	var cResult C.rfc2889_fwd_result_t
 	ret := C.rfc2889_forwarding_test(c.ctx, &cCfg, &cResult)
-	if ret < 0 {
-		return nil, fmt.Errorf("RFC 2889 forwarding test failed: %d", ret)
+	if err := c.testError("RFC 2889 forwarding test", ret); err != nil {
+		return nil, err
 	}
 
 	return &RFC2889ForwardingResult{
@@ -49,14 +46,12 @@ func (c *Context) RunRFC2889CachingTest(cfg *RFC2889Config) (*RFC2889CachingResu
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	var cCfg C.rfc2889_config_t
-	C.rfc2889_default_config(&cCfg)
-	fillRFC2889Config(&cCfg, cfg)
+	cCfg := cRFC2889Config(cfg)
 
 	var cResult C.rfc2889_cache_result_t
 	ret := C.rfc2889_caching_test(c.ctx, &cCfg, &cResult)
-	if ret < 0 {
-		return nil, fmt.Errorf("RFC 2889 caching test failed: %d", ret)
+	if err := c.testError("RFC 2889 caching test", ret); err != nil {
+		return nil, err
 	}
 
 	return &RFC2889CachingResult{
@@ -74,14 +69,12 @@ func (c *Context) RunRFC2889LearningTest(cfg *RFC2889Config) (*RFC2889LearningRe
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	var cCfg C.rfc2889_config_t
-	C.rfc2889_default_config(&cCfg)
-	fillRFC2889Config(&cCfg, cfg)
+	cCfg := cRFC2889Config(cfg)
 
 	var cResult C.rfc2889_learning_result_t
 	ret := C.rfc2889_learning_test(c.ctx, &cCfg, &cResult)
-	if ret < 0 {
-		return nil, fmt.Errorf("RFC 2889 learning test failed: %d", ret)
+	if err := c.testError("RFC 2889 learning test", ret); err != nil {
+		return nil, err
 	}
 
 	return &RFC2889LearningResult{
@@ -99,14 +92,12 @@ func (c *Context) RunRFC2889BroadcastTest(cfg *RFC2889Config) (*RFC2889Broadcast
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	var cCfg C.rfc2889_config_t
-	C.rfc2889_default_config(&cCfg)
-	fillRFC2889Config(&cCfg, cfg)
+	cCfg := cRFC2889Config(cfg)
 
 	var cResult C.rfc2889_broadcast_result_t
 	ret := C.rfc2889_broadcast_test(c.ctx, &cCfg, &cResult)
-	if ret < 0 {
-		return nil, fmt.Errorf("RFC 2889 broadcast test failed: %d", ret)
+	if err := c.testError("RFC 2889 broadcast test", ret); err != nil {
+		return nil, err
 	}
 
 	return &RFC2889BroadcastResult{
@@ -126,14 +117,12 @@ func (c *Context) RunRFC2889CongestionTest(cfg *RFC2889Config) (*RFC2889Congesti
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	var cCfg C.rfc2889_config_t
-	C.rfc2889_default_config(&cCfg)
-	fillRFC2889Config(&cCfg, cfg)
+	cCfg := cRFC2889Config(cfg)
 
 	var cResult C.rfc2889_congestion_result_t
 	ret := C.rfc2889_congestion_test(c.ctx, &cCfg, &cResult)
-	if ret < 0 {
-		return nil, fmt.Errorf("RFC 2889 congestion test failed: %d", ret)
+	if err := c.testError("RFC 2889 congestion test", ret); err != nil {
+		return nil, err
 	}
 
 	return &RFC2889CongestionResult{
@@ -146,6 +135,14 @@ func (c *Context) RunRFC2889CongestionTest(cfg *RFC2889Config) (*RFC2889Congesti
 		BackpressureObserved: bool(cResult.backpressure_observed),
 		PauseFramesRx:        uint64(cResult.pause_frames_rx),
 	}, nil
+}
+
+// cRFC2889Config is the dataplane's own configuration with cfg applied over it.
+func cRFC2889Config(cfg *RFC2889Config) C.rfc2889_config_t {
+	var cCfg C.rfc2889_config_t
+	C.rfc2889_default_config(&cCfg)
+	fillRFC2889Config(&cCfg, cfg)
+	return cCfg
 }
 
 func fillRFC2889Config(cCfg *C.rfc2889_config_t, cfg *RFC2889Config) {

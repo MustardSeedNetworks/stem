@@ -1941,7 +1941,7 @@ int rfc2544_system_recovery_test(rfc2544_ctx_t *ctx, uint32_t frame_size, double
     uint64_t frames_lost       = 0;
     bool     recovered         = false;
     uint32_t check_interval_ms = 100; /* Check every 100ms */
-    uint32_t max_recovery_sec  = 60;  /* Max 60 seconds to recover */
+    uint32_t max_recovery_sec  = RFC2544_RECOVERY_LIMIT_SEC;
 
     for (uint32_t i = 0; i < (max_recovery_sec * 1000 / check_interval_ms); i++) {
         if (ctx->cancel_requested) {
@@ -1952,10 +1952,12 @@ int rfc2544_system_recovery_test(rfc2544_ctx_t *ctx, uint32_t frame_size, double
         /* Run short trial at recovery rate */
         ret = run_trial(ctx, frame_size, result->recovery_rate_pct, 1, 0, &recovery_trial);
         if (ret < 0) {
-            break;
+            rfc2544_log(LOG_ERROR, "Recovery trial failed: %d", ret);
+            return ret;
         }
 
-        if (recovery_trial.loss_pct <= 0.001) { /* Effectively zero loss */
+        /* Effectively zero loss, of frames that were sent */
+        if (recovery_trial.packets_sent > 0 && recovery_trial.loss_pct <= 0.001) {
             recovered                = true;
             result->recovery_time_ms = (get_timestamp_ns() - recovery_start) / 1e6;
             break;
@@ -2026,7 +2028,7 @@ int rfc2544_reset_test(rfc2544_ctx_t *ctx, uint32_t frame_size, reset_result_t *
     bool     loss_detected   = false;
     bool     recovered       = false;
 
-    uint32_t max_wait_sec = 300; /* 5 minutes max wait for reset */
+    uint32_t max_wait_sec = RFC2544_RESET_LIMIT_SEC;
 
     for (uint32_t sec = 0; sec < max_wait_sec && !ctx->cancel_requested; sec++) {
         trial_result_t trial;
@@ -2045,7 +2047,7 @@ int rfc2544_reset_test(rfc2544_ctx_t *ctx, uint32_t frame_size, reset_result_t *
             if (trial.packets_recv < trial.packets_sent) {
                 frames_lost += (trial.packets_sent - trial.packets_recv);
             }
-        } else if (loss_detected && trial.loss_pct <= 0.001) {
+        } else if (loss_detected && trial.packets_sent > 0 && trial.loss_pct <= 0.001) {
             /* Recovery after loss */
             recovery_time = get_timestamp_ns();
             recovered     = true;
@@ -2054,9 +2056,9 @@ int rfc2544_reset_test(rfc2544_ctx_t *ctx, uint32_t frame_size, reset_result_t *
         }
     }
 
+    result->frames_lost = frames_lost;
     if (loss_detected && recovered) {
         result->reset_time_ms = (recovery_time - first_loss_time) / 1e6;
-        result->frames_lost   = frames_lost;
         result->trials        = 1;
 
         rfc2544_log(LOG_INFO, "Reset test result: %.2f ms reset time, %lu frames lost",

@@ -2002,7 +2002,7 @@ paths:
     /api/v1/update/install:
         post:
             description: |
-                Writes the install request the root-owned update trigger runs `stem update --scheduled` on, and answers 202. Refused with 409 unless updates are on and a check found a newer release, and with 422 while a mode must be chosen again. A browser session confirms it with a password step-up in the X-Stem-Step-Up header (ADR-0013). The request names no version: the update verb resolves and verifies the newest release itself. A running test or reflector run holds the install until it ends.
+                Writes the install request the root-owned update trigger runs `stem update --scheduled` on, and answers 202. Refused with 409 unless updates are on and a check found a newer release, and with 422 while a mode must be chosen again. A browser session confirms it with a password step-up in the X-Stem-Step-Up header (ADR-0013). The request names no version: the update verb resolves and verifies the newest release itself. A running test run holds the install until it ends. A reflector that is the only run is paused once it has been idle for 60 seconds and started again after the install, except on Windows (ADR-0012); GET /api/v1/update reports waitingFor meanwhile.
             operationId: postApiV1UpdateInstall
             responses:
                 "401":

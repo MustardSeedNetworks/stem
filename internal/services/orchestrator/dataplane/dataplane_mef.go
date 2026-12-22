@@ -14,7 +14,6 @@ package dataplane
 #include "rfc2544.h"
 */
 import "C"
-import "fmt"
 
 const (
 	mefServiceIDMaxLength = 31
@@ -27,14 +26,12 @@ func (c *Context) RunMEFConfigTest(cfg *MEFConfig) (*MEFConfigResult, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	var cCfg C.mef_config_t
-	C.mef_default_config(&cCfg)
-	fillMEFConfig(&cCfg, cfg)
+	cCfg := cMEFConfig(cfg)
 
 	var cResult C.mef_config_result_t
 	ret := C.mef_config_test(c.ctx, &cCfg, &cResult)
-	if ret < 0 {
-		return nil, fmt.Errorf("MEF config test failed: %d", ret)
+	if err := c.testError("MEF config test", ret); err != nil {
+		return nil, err
 	}
 
 	result := &MEFConfigResult{
@@ -70,14 +67,12 @@ func (c *Context) RunMEFPerfTest(cfg *MEFConfig) (*MEFPerfResult, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	var cCfg C.mef_config_t
-	C.mef_default_config(&cCfg)
-	fillMEFConfig(&cCfg, cfg)
+	cCfg := cMEFConfig(cfg)
 
 	var cResult C.mef_perf_result_t
 	ret := C.mef_perf_test(c.ctx, &cCfg, &cResult)
-	if ret < 0 {
-		return nil, fmt.Errorf("MEF performance test failed: %d", ret)
+	if err := c.testError("MEF performance test", ret); err != nil {
+		return nil, err
 	}
 
 	return &MEFPerfResult{
@@ -105,15 +100,13 @@ func (c *Context) RunMEFFullTest(cfg *MEFConfig) (*MEFConfigResult, *MEFPerfResu
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	var cCfg C.mef_config_t
-	C.mef_default_config(&cCfg)
-	fillMEFConfig(&cCfg, cfg)
+	cCfg := cMEFConfig(cfg)
 
 	var cConfig C.mef_config_result_t
 	var cPerf C.mef_perf_result_t
 	ret := C.mef_full_test(c.ctx, &cCfg, &cConfig, &cPerf)
-	if ret < 0 {
-		return nil, nil, fmt.Errorf("MEF full test failed: %d", ret)
+	if err := c.testError("MEF full test", ret); err != nil {
+		return nil, nil, err
 	}
 
 	configResult := &MEFConfigResult{
@@ -160,6 +153,14 @@ func (c *Context) RunMEFFullTest(cfg *MEFConfig) (*MEFConfigResult, *MEFPerfResu
 	return configResult, perfResult, nil
 }
 
+// cMEFConfig is the dataplane's own configuration with cfg applied over it.
+func cMEFConfig(cfg *MEFConfig) C.mef_config_t {
+	var cCfg C.mef_config_t
+	C.mef_default_config(&cCfg)
+	fillMEFConfig(&cCfg, cfg)
+	return cCfg
+}
+
 func fillMEFConfig(cCfg *C.mef_config_t, cfg *MEFConfig) {
 	if cfg == nil {
 		return
@@ -180,18 +181,12 @@ func fillMEFConfig(cCfg *C.mef_config_t, cfg *MEFConfig) {
 	if cfg.EBSBytes > 0 {
 		cCfg.bw_profile.ebs_bytes = C.uint32_t(cfg.EBSBytes)
 	}
-	if cfg.FDThresholdUs > 0 {
-		cCfg.sla.fd_threshold_us = C.double(cfg.FDThresholdUs)
-	}
-	if cfg.FDVThresholdUs > 0 {
-		cCfg.sla.fdv_threshold_us = C.double(cfg.FDVThresholdUs)
-	}
-	if cfg.FLRThresholdPct > 0 {
-		cCfg.sla.flr_threshold_pct = C.double(cfg.FLRThresholdPct)
-	}
-	if cfg.AvailabilityPct > 0 {
-		cCfg.sla.availability_pct = C.double(cfg.AvailabilityPct)
-	}
+	// A zero threshold is the strictest one, not a request for the default
+	// (#2494): a service asked to lose nothing was judged against 0.1 %.
+	cCfg.sla.fd_threshold_us = C.double(cfg.FDThresholdUs)
+	cCfg.sla.fdv_threshold_us = C.double(cfg.FDVThresholdUs)
+	cCfg.sla.flr_threshold_pct = C.double(cfg.FLRThresholdPct)
+	cCfg.sla.availability_pct = C.double(cfg.AvailabilityPct)
 	if cfg.ConfigDurationSec > 0 {
 		cCfg.config_test_duration_sec = C.uint32_t(cfg.ConfigDurationSec)
 	}

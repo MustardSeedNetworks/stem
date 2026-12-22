@@ -107,6 +107,7 @@ func (s *Server) startReflector(iface, profile string, release func()) error {
 	// old one cannot let the lock go.
 	s.takeReflectorReleaseLocked()()
 	s.reflectorRelease = release
+	s.reflectorProfile = storedConfig.Profile
 	s.testStatus = statusRunning
 	s.currentTest = testTypeReflect
 	s.currentModule = ""
@@ -114,14 +115,13 @@ func (s *Server) startReflector(iface, profile string, release func()) error {
 		Status:   statusRunning,
 		TestType: testTypeReflect,
 		Module:   moduleReflector,
-		Success:  result.Success,
 		Error:    "",
 		Message:  "",
 		Data:     result.Data,
 	}
 	s.stampRunRecordLocked(s.testResult)
 	s.statsMu.Unlock()
-	logging.Info("Reflector started", "success", result.Success)
+	logging.Info("Reflector started")
 
 	return nil
 }

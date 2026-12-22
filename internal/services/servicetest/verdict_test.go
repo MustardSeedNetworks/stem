@@ -23,12 +23,17 @@ type verdictDataplane struct {
 var _ servicetest.ServiceDataplane = (*verdictDataplane)(nil)
 
 func passingDataplane() *verdictDataplane {
-	return &verdictDataplane{
+	d := &verdictDataplane{
 		y1564Config: &dataplane.Y1564ConfigResult{ServiceID: 1, ServicePass: true},
-		y1564Perf:   &dataplane.Y1564PerfResult{ServiceID: 1, ServicePass: true},
-		mefConfig:   &dataplane.MEFConfigResult{ServiceID: "evc-1", OverallPassed: true},
-		mefPerf:     &dataplane.MEFPerfResult{ServiceID: "evc-1", OverallPassed: true},
+		y1564Perf:   &dataplane.Y1564PerfResult{ServiceID: 1, FramesTx: 1000, ServicePass: true},
+		mefConfig:   &dataplane.MEFConfigResult{ServiceID: "evc-1", NumSteps: 4, OverallPassed: true},
+		mefPerf:     &dataplane.MEFPerfResult{ServiceID: "evc-1", FramesTx: 1000, OverallPassed: true},
 	}
+	for i := range d.y1564Config.Steps {
+		d.y1564Config.Steps[i].FramesTx = 1000
+		d.mefConfig.Steps[i].FramesTx = 1000
+	}
+	return d
 }
 
 func (d *verdictDataplane) Configure(*dataplane.Config) error { return nil }
@@ -88,9 +93,9 @@ func TestExecuteReportsServiceVerdict(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Execute: %v", err)
 			}
-			if !result.Success || result.Error != "" {
-				t.Errorf("passing service: success=%v error=%q, want success and no error",
-					result.Success, result.Error)
+			if result.Verdict != modtypes.VerdictPass || result.Reason != "" {
+				t.Errorf("passing service: verdict=%q reason=%q, want success and no error",
+					result.Verdict, result.Reason)
 			}
 		})
 		t.Run(tt.name+" fails", func(t *testing.T) {
@@ -100,10 +105,10 @@ func TestExecuteReportsServiceVerdict(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Execute: %v (a failed verdict is a result, not an execution error)", err)
 			}
-			if result.Success {
+			if result.Verdict == modtypes.VerdictPass {
 				t.Error("a service that failed its acceptance criteria reported success")
 			}
-			if result.Error == "" {
+			if result.Reason == "" {
 				t.Error("a failed service carries no operator-facing error")
 			}
 			if result.Data == nil {
@@ -116,12 +121,6 @@ func TestExecuteReportsServiceVerdict(t *testing.T) {
 // A failed Y.1564 half that sent no frame measured nothing, and the failure
 // says so instead of blaming the service's criteria (#1482).
 func TestExecuteReportsAY1564HalfThatTransmittedNothing(t *testing.T) {
-	sent := func(d *verdictDataplane) {
-		for i := range d.y1564Config.Steps {
-			d.y1564Config.Steps[i].FramesTx = 1000
-		}
-		d.y1564Perf.FramesTx = 1000
-	}
 	tests := []struct {
 		name     string
 		testType string
@@ -159,14 +158,13 @@ func TestExecuteReportsAY1564HalfThatTransmittedNothing(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			dp := passingDataplane()
-			sent(dp)
 			tt.fail(dp)
 			result, err := servicetest.NewExecutorWithDataplane(dp).Execute(tt.testType, cfg)
 			if err != nil {
 				t.Fatalf("Execute: %v", err)
 			}
-			if result.Success || result.Error != tt.want {
-				t.Errorf("success=%v error=%q, want failure %q", result.Success, result.Error, tt.want)
+			if result.Verdict == modtypes.VerdictPass || result.Reason != tt.want {
+				t.Errorf("verdict=%q reason=%q, want failure %q", result.Verdict, result.Reason, tt.want)
 			}
 		})
 	}
