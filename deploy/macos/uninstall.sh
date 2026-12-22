@@ -34,6 +34,8 @@ launchctl bootout system/com.stem 2>/dev/null || true
 launchctl bootout system/com.stem.update 2>/dev/null || true
 pkill -f "$INSTALL_DIR/stem web" 2>/dev/null || true
 rm -f /Library/LaunchDaemons/com.stem.plist /Library/LaunchDaemons/com.stem.update.plist
+# The Applications entry the .pkg installs, which runs `stem open`.
+rm -rf /Applications/Stem.app
 
 if [[ "$PURGE" == true ]]; then
     rm -rf "$INSTALL_DIR"

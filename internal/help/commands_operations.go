@@ -4,6 +4,38 @@ package help
 // rather than to test with it. They share one exit-status contract, spelled
 // out where it matters (status).
 
+// OpenCommand documents the open subcommand.
+func OpenCommand() CommandHelp {
+	return CommandHelp{
+		Name:    "open",
+		Summary: "Open the running Stem in the default browser",
+		Description: `The open command finds the Stem running on this computer and opens its page
+in the default browser, on whichever port it bound (8444, or the next free port
+up to 8453). Before the administrator account exists the page is first-run
+setup. Stem's entry in the app menu, Start Menu or Applications folder runs it.
+
+From a terminal it reports what it found. From a menu, where printed output goes
+unseen, it always opens the browser: at the running Stem, or at Stem's default
+address, where the browser shows that the page cannot be reached or that its
+certificate is not trusted.
+
+Exit status:
+  0  opened, or printed the address when there is no browser to open it in
+  1  Stem is not running, or the browser did not start
+  2  could not tell: a service answered with a certificate this computer does
+     not trust`,
+		Usage: "stem open",
+		Examples: []Example{
+			{
+				Desc:    "Open the web UI",
+				Command: "stem open",
+				Output:  "Opened Stem at https://localhost:8444/",
+			},
+		},
+		SeeAlso: []string{"status", "web", "install-ca"},
+	}
+}
+
 // StatusCommand documents the status subcommand.
 func StatusCommand() CommandHelp {
 	return CommandHelp{

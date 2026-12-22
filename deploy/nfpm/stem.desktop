@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Stem
+GenericName=Network Performance Testing
+Comment=Open the Stem network performance testing page in your browser
+Exec=stem open
+Icon=stem
+Terminal=false
+Categories=Network;Monitor;
+Keywords=network;performance;throughput;reflector;
