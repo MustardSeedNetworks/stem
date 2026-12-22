@@ -3,7 +3,7 @@ module github.com/MustardSeedNetworks/stem
 go 1.27.5
 
 require (
-	github.com/MustardSeedNetworks/roots v0.71.0
+	github.com/MustardSeedNetworks/roots v0.72.0
 	github.com/go-playground/validator/v10 v10.30.6
 	github.com/go-webauthn/webauthn v0.18.2
 	github.com/invopop/jsonschema v0.14.0
