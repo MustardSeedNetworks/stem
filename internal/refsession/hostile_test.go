@@ -47,7 +47,6 @@ func TestStrangersGetNothing(t *testing.T) {
 		"nothing, for long": nil,
 	} {
 		t.Run(name, func(t *testing.T) {
-			t.Parallel()
 			conn := dial(t, r.code.Address)
 			if _, err := conn.Write(sent); err != nil {
 				t.Fatal(err)

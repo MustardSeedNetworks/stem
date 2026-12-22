@@ -44,6 +44,8 @@ func (e *RefusedError) Error() string {
 		return fmt.Sprintf("the reflector allows a session of at most %g seconds", e.Limit)
 	case ReasonStreams:
 		return fmt.Sprintf("the reflector allows at most %g streams", e.Limit)
+	case ReasonRequest, ReasonFinished, ReasonExpired, ReasonQuiet, ReasonRevoked, ReasonDisconnect:
+		fallthrough
 	default:
 		return "the reflector refused the session: " + string(e.Reason)
 	}
@@ -115,6 +117,8 @@ func (c *Client) greet(ctx context.Context, secret pairing.Secret, request Reque
 			return err
 		}
 		return &RefusedError{Reason: r.Reason, Limit: r.Limit}
+	case msgHello, msgAlive, msgToken, msgGoodbye:
+		return errProtocol
 	default:
 		return errProtocol
 	}
@@ -213,6 +217,9 @@ func (c *Client) listen() {
 			var r refusal
 			_ = decodeBody(body, &r)
 			c.end(r.Reason)
+			return
+		case msgHello, msgWelcome, msgRefused:
+			c.end(ReasonRequest)
 			return
 		default:
 			c.end(ReasonRequest)
