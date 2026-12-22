@@ -138,6 +138,7 @@ jobs:
           - 'cmd/stem/cmd_update*'
           - 'internal/auth/account.go'
           - 'deploy/windows/**'
+          - 'scripts/windows-recorder.ts'
           - 'go.mod'
           - 'internal/updatepolicy/**'
           - '.goreleaser.yml'
@@ -1372,11 +1373,9 @@ jobs:
   # The MSI and the service handler cannot run anywhere but Windows, and the
   # lab Windows host is not always up, so this is where they are proven: build
   # stem.exe the way make build does, build the MSI from the fleet WiX source
-  # the way release.yml does (.github windows-msi, FR-F3), and let the fleet
-  # smoke test install it silently (hosted runners are Administrators), check
-  # the service, firewall rule, data-directory ACL, certificate trust and
-  # first-run link, uninstall, and fail unless the host is back as it was.
-  # Then install it once more to drive the service's own refusals. Scoped by
+  # the way release.yml does (.github windows-msi, FR-F3), install it silently
+  # (hosted runners are Administrators) and drive the service's own refusals.
+  # The fleet smoke test runs in windows-install-remove. Scoped by
   # the windows_install filter; the merge queue runs it because changes forces
   # every filter true there. windows_install is not one of the shared
   # workflow's named outputs, so it is read from the `filters` JSON. Skipped is
@@ -1479,21 +1478,7 @@ jobs:
           icon: deploy/windows/stem.ico
           output: stem-windows-amd64.msi
 
-      - name: Install, check, uninstall
-        uses: MustardSeedNetworks/.github/.github/actions/windows-msi-smoke@bf1952610a78603b7618d3b009e8e52d25da2aef # v1.28.0
-        with:
-          msi: stem-windows-amd64.msi
-          product-name: Stem
-          binary-name: stem.exe
-          install-dir-name: Stem
-          data-dir-name: stem
-          service-name: Stem
-          port: '8444'
-          update-task-name: Stem Update
-          shortcut-args: open
-          icon: 'true'
-
-      - name: Install the MSI again and check the version
+      - name: Install the MSI and check the version
         shell: pwsh
         run: |
           $msi = (Resolve-Path stem-windows-amd64.msi).Path
@@ -1585,8 +1570,8 @@ jobs:
           Remove-Item -Force $creds
           $global:LASTEXITCODE = 0
 
-      # Removing the MSI sometimes takes the whole runner down (#2525), so that
-      # step runs in windows-install-remove, on this same MSI.
+      # Removing the MSI sometimes takes the whole runner down (#2525), so every
+      # uninstall runs in windows-install-remove, on this same MSI.
       - name: Upload the MSI for the removal job
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -1601,22 +1586,72 @@ jobs:
           Get-Service -Name Stem -ErrorAction SilentlyContinue | Format-List *
           Get-Content (Join-Path $env:ProgramData 'stem\logs\stem.log') -Tail 100 -ErrorAction SilentlyContinue
 
+  # Every uninstall of the MSI, the fleet smoke test's too: it installs, checks
+  # the service, firewall rule, data-directory ACL, certificate trust and
+  # first-run link, uninstalls, and fails unless the host is back as it was.
   # Not in ci-complete's needs, so a hang here blocks no merge. It goes back
-  # once the cause is fixed: #2525. The fleet smoke test in windows-install
-  # still covers a plain uninstall and its own purge, required.
+  # once the cause is fixed: #2525.
   windows-install-remove:
     name: Windows installer removal (not required)
     runs-on: windows-latest
-    # A passing run takes about 1 min. A hang takes the runner agent with it, so
-    # no step limit fires and only this one ends the job.
+    # A passing run takes about 4 min. Only a job limit ends a hang: the runner
+    # enforces step limits, and it is gone. GitHub adds about 5 min.
     timeout-minutes: 8
     needs: windows-install
     if: ${{ !cancelled() && needs.windows-install.result == 'success' }}
+    env:
+      RECORDER: C:\recorder
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
       - name: Download the MSI
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: windows-install-msi
+
+      # A hang loses the job's log, so the installer logs, processes, services
+      # and event logs leave the machine every few seconds, as artifacts named
+      # windows-installer-record-*. A passing run deletes them again.
+      - name: Install the recorder
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force $env:RECORDER | Out-Null
+          Copy-Item scripts/windows-recorder.ts $env:RECORDER
+          Set-Location $env:RECORDER
+          Set-Content package.json '{ "private": true, "type": "module" }'
+          npm install --ignore-scripts --no-audit --no-fund --save-exact @actions/artifact@6.3.1
+
+      # An action, because only actions get the token that uploads artifacts.
+      - name: Start the recorder
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const { spawn } = require('node:child_process');
+            const fs = require('node:fs');
+            const dir = process.env.RECORDER;
+            const logs = `${process.env.ProgramData}\\stem\\logs`;
+            const log = fs.openSync(`${dir}/recorder.log`, 'a');
+            // Without the tracking id the runner leaves it alone between steps.
+            spawn(process.execPath, ['windows-recorder.ts', dir, logs], {
+              cwd: dir, detached: true, windowsHide: true, stdio: ['ignore', log, log],
+              env: { ...process.env, RUNNER_TRACKING_ID: '' },
+            }).unref();
+
+      - name: Install, check, uninstall
+        uses: MustardSeedNetworks/.github/.github/actions/windows-msi-smoke@bf1952610a78603b7618d3b009e8e52d25da2aef # v1.28.0
+        with:
+          msi: stem-windows-amd64.msi
+          product-name: Stem
+          binary-name: stem.exe
+          install-dir-name: Stem
+          data-dir-name: stem
+          service-name: Stem
+          port: '8444'
+          update-task-name: Stem Update
+          shortcut-args: open
+          icon: 'true'
 
       - name: Install the MSI
         shell: pwsh
@@ -1638,17 +1673,21 @@ jobs:
           Invoke-Stem service start
           if ((Get-Service -Name Stem).Status -ne 'Running') { throw "service did not start" }
           $msi = (Resolve-Path stem-windows-amd64.msi).Path
-          $p = Start-Process msiexec.exe -ArgumentList '/x', "`"$msi`"", '/qn', '/norestart', '/l*v', 'remove.log', 'PURGE=1' -Wait -PassThru
+          $p = Start-Process msiexec.exe -ArgumentList '/x', "`"$msi`"", '/qn', '/norestart', '/l*v', "$env:RUNNER_TEMP\msi-logs\remove.log", 'PURGE=1' -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "msiexec /x exited $($p.ExitCode)" }
           if ($null -ne (Get-Service -Name Stem -ErrorAction SilentlyContinue)) { throw "service still registered after uninstall" }
 
-      - name: Daemon log on failure
-        if: failure()
+      - name: Stop the recorder
+        if: always()
         shell: pwsh
+        env:
+          RECORDS: ${{ job.status == 'success' && 'drop' || 'keep' }}
         run: |
-          Get-Service -Name Stem -ErrorAction SilentlyContinue | Format-List *
-          Get-Content (Join-Path $env:ProgramData 'stem\logs\stem.log') -Tail 100 -ErrorAction SilentlyContinue
-          Get-Content remove.log -Tail 100 -ErrorAction SilentlyContinue
+          Set-Content (Join-Path $env:RECORDER stop) $env:RECORDS
+          $limit = (Get-Date).AddSeconds(60)
+          while (-not (Test-Path (Join-Path $env:RECORDER stopped)) -and (Get-Date) -lt $limit) { Start-Sleep -Milliseconds 500 }
+          Get-Content (Join-Path $env:RECORDER recorder.log)
+          if (-not (Test-Path (Join-Path $env:RECORDER stopped))) { throw "the recorder did not stop within 60 s" }
 
   # ============================================================================
   # E2E Browser Tests (Playwright) — fleet-shared ci-e2e.yml
