@@ -93,6 +93,11 @@ const (
 )
 
 func main() {
+	if err := ownFilesAsAdministrators(); err != nil {
+		_, _ = fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+		os.Exit(exitError)
+	}
+
 	// Initialize structured logging.
 	logLevel := os.Getenv("STEM_LOG_LEVEL")
 	if logLevel == "" {

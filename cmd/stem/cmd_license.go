@@ -262,10 +262,10 @@ func reportFailure(err error) error {
 // loadLicenseAsReader opens the license state as the CLI: root reading a data
 // directory the service account owns trusts that account too.
 func loadLicenseAsReader() (*license.Manager, error) {
-	trust, err := auth.Trust()
+	dir := daemonconn.ServiceDataDir()
+	trust, err := auth.Trust(dir)
 	if err != nil {
 		return nil, err
 	}
-	dir := daemonconn.ServiceDataDir()
 	return license.Load(readerTrust(dir, trust))
 }
