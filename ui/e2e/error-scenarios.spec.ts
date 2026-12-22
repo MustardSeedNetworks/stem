@@ -13,10 +13,13 @@ import { test } from './fixtures';
  * SSE (/api/v1/events) is bypassed in route mocks that simulate broad
  * failure — its reconnect lifecycle is orthogonal to the failure modes
  * these tests exercise, and intercepting it would mask the real signal
- * behind SSE-init noise.
+ * behind SSE-init noise. So is the sign-in gate's probe (setup status and
+ * the session check): the app renders only behind a session, so the shell
+ * these tests look for is the signed-in one, short of its data.
  */
 
-const SSE_PATH = '/api/v1/events';
+const BYPASSED = ['/api/v1/events', '/api/v1/setup/status', '/api/v1/auth/mfa/status'];
+const bypassed = (url: string): boolean => BYPASSED.some((path) => url.includes(path));
 
 test.describe('Error Scenarios', () => {
   test.beforeEach(async ({ page }) => {
@@ -25,7 +28,7 @@ test.describe('Error Scenarios', () => {
 
   test('renders the reflector shell even when every API call fails', async ({ page }) => {
     await page.route('**/api/**', (route) => {
-      if (route.request().url().includes(SSE_PATH)) {
+      if (bypassed(route.request().url())) {
         return route.continue();
       }
       route.abort('failed');
@@ -46,7 +49,7 @@ test.describe('Error Scenarios', () => {
       releaseApi = resolve;
     });
     await page.route('**/api/**', async (route) => {
-      if (route.request().url().includes(SSE_PATH)) {
+      if (bypassed(route.request().url())) {
         return route.continue();
       }
       await apiReleased;
