@@ -399,7 +399,7 @@ type MEFConfig struct {
 	AvailabilityPct   float64
 	ConfigDurationSec uint32
 	PerfDurationSec   uint32
-	FrameSizes        []uint32
+	FrameSize         uint32 // 0 is the dataplane default, 1518
 }
 
 // MEFStepResult is the outcome of a single load step in the MEF/Y.1564

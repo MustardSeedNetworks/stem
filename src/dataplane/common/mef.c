@@ -84,10 +84,7 @@ void mef_default_config(mef_config_t *config)
     mef_default_bandwidth_profile(&config->bw_profile);
     mef_default_sla(&config->sla);
 
-    config->frame_sizes[0]  = 64;
-    config->frame_sizes[1]  = 512;
-    config->frame_sizes[2]  = 1518;
-    config->num_frame_sizes = 3;
+    config->frame_size = 1518;
 
     config->config_test_duration_sec = 60;
     config->perf_test_duration_sec   = 15 * 60; /* 15 minutes per MEF */
@@ -140,16 +137,14 @@ int mef_config_test(rfc2544_ctx_t *ctx, const mef_config_t *config, mef_config_r
             rate_pct = 100.0;
         }
 
-        /* Test primary frame size (1518 bytes for throughput) */
-        uint32_t frame_size = 1518;
-
         /* Enable latency measurement */
         ctx->config.measure_latency = true;
 
         /* Run trial at this step */
         trial_result_t trial;
-        int ret = run_trial_custom(ctx, frame_size, rate_pct, config->config_test_duration_sec,
-                                   MEF_DEFAULT_WARMUP_SEC, MEF_SIGNATURE, s + 1, &trial);
+        int            ret =
+            run_trial_custom(ctx, config->frame_size, rate_pct, config->config_test_duration_sec,
+                             MEF_DEFAULT_WARMUP_SEC, MEF_SIGNATURE, s + 1, &trial);
 
         if (ret < 0) {
             rfc2544_log(LOG_ERROR, "Step %u trial failed: %d", s + 1, ret);
@@ -232,8 +227,8 @@ int mef_perf_test(rfc2544_ctx_t *ctx, const mef_config_t *config, mef_perf_resul
 
     /* Run long-duration trial */
     trial_result_t trial;
-    int            ret = run_trial_custom(ctx, 1518, rate_pct, duration_sec, MEF_DEFAULT_WARMUP_SEC,
-                                          MEF_SIGNATURE, 0, &trial);
+    int            ret = run_trial_custom(ctx, config->frame_size, rate_pct, duration_sec,
+                                          MEF_DEFAULT_WARMUP_SEC, MEF_SIGNATURE, 0, &trial);
 
     if (ret < 0) {
         rfc2544_log(LOG_ERROR, "Performance trial failed: %d", ret);

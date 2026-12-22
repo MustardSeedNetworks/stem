@@ -76,7 +76,7 @@ func TestRunPlanMEFHonoursItsServiceConfig(t *testing.T) {
 			configs := recorder.recorded()
 			sizes := make([]uint32, 0, len(configs))
 			for _, cfg := range configs {
-				sizes = append(sizes, cfg.FrameSizes...)
+				sizes = append(sizes, cfg.FrameSize)
 				assertMEFServiceConfig(t, cfg)
 			}
 			if !reflect.DeepEqual(sizes, tc.want) {
