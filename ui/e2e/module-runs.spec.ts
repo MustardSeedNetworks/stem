@@ -1,6 +1,5 @@
 import { skipSetupWizard } from '@mustardseednetworks/ui-shared/e2e/auth';
 import { expect, type Page } from '@playwright/test';
-import type { TestResultResponse } from '../src/types/generated/test-result';
 import { test } from './fixtures';
 import { daemonStats, NO_BENCH, NO_BENCH_REASON, runSteps, startOnBench } from './helpers/bench';
 import { useRole } from './helpers/role';
@@ -22,6 +21,8 @@ interface ModuleRun {
   route: string;
   test: string;
   configure: (page: Page) => Promise<void>;
+  /** A test with no acceptance criteria measures and passes no judgement. */
+  verdict: 'pass' | 'inconclusive';
   /** Frames the peer returned, read from the step's result. */
   returned: (data: Data) => unknown;
   timeout: number;
@@ -36,6 +37,7 @@ const RUNS: ModuleRun[] = [
   {
     route: '/tests/servicetest',
     test: 'y1564_config',
+    verdict: 'pass',
     configure: async (page) => {
       const form = page.getByTestId('y1564-config-form');
       for (const size of ['256 B', '512 B', '1024 B', '1280 B', '1518 B (max)']) {
@@ -55,6 +57,7 @@ const RUNS: ModuleRun[] = [
   {
     route: '/tests/trafficgen',
     test: 'custom_stream',
+    verdict: 'inconclusive',
     configure: (page) =>
       page.getByTestId('trafficgen-config-form').getByLabel('Duration (s)').fill('1'),
     returned: (data) => data.PacketsRecv,
@@ -63,6 +66,7 @@ const RUNS: ModuleRun[] = [
   {
     route: '/tests/measure',
     test: 'y1731_delay',
+    verdict: 'inconclusive',
     configure: (page) => page.getByTestId('y1731-config-form').getByLabel('Duration (s)').fill('1'),
     returned: (data) => data.FramesReceived,
     timeout: 30_000,
@@ -70,6 +74,7 @@ const RUNS: ModuleRun[] = [
   {
     route: '/tests/certify',
     test: 'rfc2889_forwarding',
+    verdict: 'pass',
     configure: (page) =>
       page.getByTestId('rfc2889-config-form').getByLabel('Duration (s)').fill('1'),
     returned: (data) => data.FramesRx,
@@ -106,22 +111,20 @@ test.describe('a module runs from its page to Results', () => {
       expect(step?.error ?? '').toBe('');
       expect(Number(run.returned(step?.result?.data as Data))).toBeGreaterThan(0);
 
-      expect(step?.status).toBe('passed');
-      await expect(page.getByTestId('run-plan-result-0')).toHaveAttribute('data-status', 'passed');
+      const status = run.verdict === 'pass' ? 'passed' : run.verdict;
+      expect(step?.result?.verdict).toBe(run.verdict);
+      expect(step?.status).toBe(status);
+      await expect(page.getByTestId('run-plan-result-0')).toHaveAttribute('data-status', status);
       expect((await daemonStats(page)).testStatus).toBe('completed');
 
-      // Results keeps the run across a full page load. It is found by the
-      // daemon's own completion time: Results does not say which test ran, nor
-      // what it measured (#2495).
-      const response = await page.request.get('/api/v1/test/result');
-      const { completedAt } = (await response.json()) as TestResultResponse;
-      expect(completedAt).toBeTruthy();
+      // Results keeps the run, by name and with its measurements, across a
+      // full page load (#2495).
       await page.goto('/results');
-      await expect(
-        page
-          .getByTestId('history-table')
-          .getByRole('cell', { name: new Date(completedAt ?? '').toLocaleString() }),
-      ).toHaveCount(1);
+      await expect(page.getByTestId('history-table')).toContainText(run.test);
+      const stored = page.getByTestId('history-step');
+      await expect(stored).toHaveCount(1);
+      await expect(stored).toContainText(run.test);
+      await expect(stored).toContainText(run.verdict === 'pass' ? 'Passed' : 'No verdict');
     });
   }
 });

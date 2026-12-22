@@ -112,7 +112,9 @@ E2E_ADMIN_PASSWORD=$(cat "$run_dir/master/admin-password") \
 E2E_BASE_URL="https://localhost:$port" \
 PLAYWRIGHT_IGNORE_HTTPS_ERRORS=true \
 STEM_E2E_REFLECTOR=1 \
+STEM_E2E_DATA_DIR="$run_dir/master" \
 STEM_E2E_RUN_PLAN_INTERFACE=$near \
 STEM_E2E_RUN_PLAN_PEER=$far_ip \
   npx playwright test --workers=1 "$@" \
-  e2e/history-run.spec.ts e2e/module-runs.spec.ts e2e/reflector-run.spec.ts e2e/run-plan.spec.ts
+  e2e/history-run.spec.ts e2e/module-runs.spec.ts e2e/reflector-run.spec.ts \
+  e2e/run-plan.spec.ts e2e/run-verdict.spec.ts
