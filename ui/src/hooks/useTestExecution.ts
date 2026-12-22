@@ -107,10 +107,8 @@ function mapStatsPayload(payload: Partial<Stats>): Stats {
 
 function unavailableResult(message: string): TestResult {
   return {
-    testType: 'run_plan',
-    module: 'orchestrator',
     status: 'error',
-    success: false,
+    verdict: 'error',
     error: message,
   };
 }
@@ -130,7 +128,11 @@ export async function resolveTestResult(
     return null;
   }
   if (statsError && !result.error) {
-    return { ...result, success: false, error: statsError };
+    return {
+      ...result,
+      verdict: result.verdict === 'fail' ? 'fail' : 'error',
+      error: statsError,
+    };
   }
   return result;
 }

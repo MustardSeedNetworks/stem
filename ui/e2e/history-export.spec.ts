@@ -22,7 +22,7 @@ const stored = [
     startedAt: '2026-08-17T09:58:00Z',
     completedAt: '2026-08-17T10:00:00Z',
     duration: 120000,
-    success: true,
+    verdict: 'pass',
     metrics: { throughput_mbps: 940 },
   },
   {
@@ -31,7 +31,7 @@ const stored = [
     module: 'servicetest',
     status: 'error',
     completedAt: '2026-08-17T11:00:00Z',
-    success: false,
+    verdict: 'fail',
     error: 'peer unreachable',
   },
 ];

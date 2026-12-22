@@ -8,6 +8,7 @@ import (
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr/classify"
 
+	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 	"github.com/MustardSeedNetworks/stem/internal/services/orchestrator/dataplane"
 )
 
@@ -86,7 +87,7 @@ func classifyRunFailure(err error) runFailure {
 		return outcomeNoReturn.failure()
 	case matches(err, dataplane.ErrThroughputNoPassingRate):
 		return outcomeCriteriaNotMet.failure()
-	case matches(err, dataplane.ErrY1564NothingTransmitted):
+	case matches(err, dataplane.ErrY1564NothingTransmitted), matches(err, dataplane.ErrNoTrialsRun):
 		return outcomeNothingSent.failure()
 	}
 	if e := classify.Cause(err); e != nil {
@@ -100,10 +101,19 @@ func matches(err, target error) bool {
 }
 
 // classifyResultFailure is the cause of a run whose step measured and returned
-// an unsuccessful result, from the result's own failure text.
-func classifyResultFailure(failure string) runFailure {
-	if strings.Contains(failure, dataplane.ErrY1564NothingTransmitted.Error()) {
-		return outcomeNothingSent.failure()
+// an unsuccessful result, from the result's own verdict and failure text.
+func classifyResultFailure(verdict modtypes.Verdict, failure string) runFailure {
+	for text, outcome := range map[string]runOutcome{
+		dataplane.ErrY1564NothingTransmitted.Error(): outcomeNothingSent,
+		dataplane.ErrNoTrialsRun.Error():             outcomeNothingSent,
+		dataplane.ErrNoFramesReturned.Error():        outcomeNoReturn,
+	} {
+		if strings.Contains(failure, text) {
+			return outcome.failure()
+		}
 	}
-	return outcomeCriteriaNotMet.failure()
+	if verdict == modtypes.VerdictFail {
+		return outcomeCriteriaNotMet.failure()
+	}
+	return outcomeGeneric.failure()
 }

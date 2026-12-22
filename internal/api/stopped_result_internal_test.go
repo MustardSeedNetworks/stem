@@ -33,7 +33,6 @@ func runningReflectorState(s *Server) {
 		Status:   statusRunning,
 		TestType: testTypeReflect,
 		Module:   moduleReflector,
-		Success:  true,
 		Data:     map[string]any{"framesReflected": float64(12)},
 	}
 }

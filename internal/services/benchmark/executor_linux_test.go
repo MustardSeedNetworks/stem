@@ -20,7 +20,7 @@ func TestExecuteLatencyDoesNotCrash(t *testing.T) {
 		}
 		defer ctx.Close()
 
-		executor := benchmark.NewExecutorWithContext(ctx)
+		executor := benchmark.NewExecutorWithDataplane(ctx)
 		_, _ = executor.Execute("rfc2544_latency", &modtypes.TestConfig{
 			Interface: "lo",
 			FrameSize: 128,

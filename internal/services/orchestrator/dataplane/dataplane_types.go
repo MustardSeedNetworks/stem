@@ -317,6 +317,7 @@ type TCPPathInfo struct {
 	BDPBytes         uint64
 	IdealRWND        uint32
 	BottleneckBWMbps float64
+	RTTSamples       uint32 // frames timed; the RTTs are 0 without any
 }
 
 // Y.1731 configuration and results
@@ -464,6 +465,7 @@ type TSNTimingResult struct {
 	TimingErrors       uint32
 	MaxGateDeviationNs float64
 	AvgGateDeviationNs float64
+	Samples            uint32 // frames timed; the deviations are 0 without any
 	GateTimingPassed   bool
 }
 

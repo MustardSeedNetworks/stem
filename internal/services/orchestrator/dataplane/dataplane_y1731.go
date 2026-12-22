@@ -37,8 +37,8 @@ func (c *Context) RunY1731DelayTest(cfg *Y1731Config) (*Y1731DelayResult, error)
 
 	var cResult C.y1731_delay_result_t
 	ret := C.y1731_delay_measurement(c.ctx, &session, C.uint32_t(count), C.uint32_t(interval), &cResult)
-	if ret < 0 {
-		return nil, fmt.Errorf("Y.1731 delay test failed: %d", ret)
+	if err := c.testError("Y.1731 delay test", ret); err != nil {
+		return nil, err
 	}
 
 	result := y1731DelayResult(&cResult)
@@ -74,8 +74,8 @@ func (c *Context) RunY1731LossTest(cfg *Y1731Config) (*Y1731LossResult, error) {
 
 	var cResult C.y1731_loss_result_t
 	ret := C.y1731_loss_measurement(c.ctx, &session, C.uint32_t(duration), &cResult)
-	if ret < 0 {
-		return nil, fmt.Errorf("Y.1731 loss test failed: %d", ret)
+	if err := c.testError("Y.1731 loss test", ret); err != nil {
+		return nil, err
 	}
 
 	result := y1731LossResult(&cResult)
@@ -99,8 +99,8 @@ func (c *Context) RunY1731SyntheticLossTest(cfg *Y1731Config) (*Y1731LossResult,
 
 	var cResult C.y1731_loss_result_t
 	ret := C.y1731_synthetic_loss(c.ctx, &session, C.uint32_t(count), C.uint32_t(interval), &cResult)
-	if ret < 0 {
-		return nil, fmt.Errorf("Y.1731 synthetic loss test failed: %d", ret)
+	if err := c.testError("Y.1731 synthetic loss test", ret); err != nil {
+		return nil, err
 	}
 
 	result := y1731LossResult(&cResult)
@@ -136,8 +136,8 @@ func (c *Context) RunY1731LoopbackTest(cfg *Y1731Config) (*Y1731LoopbackResult, 
 
 	var cResult C.y1731_loopback_result_t
 	ret := C.y1731_loopback(c.ctx, &session, nil, C.uint32_t(count), C.uint32_t(interval), &cResult)
-	if ret < 0 {
-		return nil, fmt.Errorf("Y.1731 loopback test failed: %d", ret)
+	if err := c.testError("Y.1731 loopback test", ret); err != nil {
+		return nil, err
 	}
 
 	result := &Y1731LoopbackResult{

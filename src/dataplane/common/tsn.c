@@ -217,6 +217,8 @@ int tsn_gate_timing_test(rfc2544_ctx_t *ctx, const tsn_config_t *config,
     result->max_gate_deviation_ns = trial.latency.max_ns - trial.latency.min_ns;
     result->avg_gate_deviation_ns = trial.latency.jitter_ns;
 
+    result->samples = (uint32_t)trial.latency.count;
+
     /* Count timing errors - frames outside expected window */
     /* Error if deviation exceeds max_jitter_ns threshold */
     if (result->max_gate_deviation_ns > config->max_jitter_ns) {
@@ -225,7 +227,9 @@ int tsn_gate_timing_test(rfc2544_ctx_t *ctx, const tsn_config_t *config,
         result->timing_errors = 0;
     }
 
-    result->gate_timing_passed = (result->timing_errors == 0);
+    /* With no frame timed the deviation is zero for want of a sample, not
+     * because the gates held (#2494). */
+    result->gate_timing_passed = result->samples > 0 && result->timing_errors == 0;
 
     rfc2544_log(LOG_INFO, "Cycles tested: %u", result->cycles_tested);
     rfc2544_log(LOG_INFO, "Gate deviation: avg=%.1f ns, max=%.1f ns", result->avg_gate_deviation_ns,
@@ -303,7 +307,7 @@ int tsn_isolation_test(rfc2544_ctx_t *ctx, const tsn_config_t *config,
         if (trial.packets_recv > 0) {
             cr->isolation_pct = 100.0 * (1.0 - (double)cr->frames_interfered / trial.packets_recv);
         } else {
-            cr->isolation_pct = 100.0;
+            cr->isolation_pct = 0.0;
         }
 
         /* Check against thresholds */
@@ -311,7 +315,8 @@ int tsn_isolation_test(rfc2544_ctx_t *ctx, const tsn_config_t *config,
         bool jitter_ok       = (jitter_ns <= config->max_jitter_ns);
         bool no_interference = (cr->frames_interfered == 0);
 
-        cr->passed = latency_ok && jitter_ok && no_interference;
+        /* A class with no frame back has zero latency for want of a sample. */
+        cr->passed = cr->frames_rx > 0 && latency_ok && jitter_ok && no_interference;
 
         if (!cr->passed) {
             overall_pass = false;
@@ -322,7 +327,7 @@ int tsn_isolation_test(rfc2544_ctx_t *ctx, const tsn_config_t *config,
                     cr->latency_avg_ns, jitter_ns, cr->passed ? "PASS" : "FAIL");
     }
 
-    result->overall_passed = overall_pass;
+    result->overall_passed = overall_pass && num_classes > 0;
 
     rfc2544_log(LOG_INFO, "Isolation Test: %s", result->overall_passed ? "PASS" : "FAIL");
 
@@ -373,9 +378,12 @@ int tsn_scheduled_latency_test(rfc2544_ctx_t *ctx, const tsn_config_t *config,
     result->latency_999_ns = trial.latency.p999_ns;
     result->jitter_ns      = trial.latency.jitter_ns;
 
-    /* Check against thresholds */
-    result->latency_passed = (result->latency_max_ns <= config->max_latency_ns);
-    result->jitter_passed  = (result->jitter_ns <= config->max_jitter_ns);
+    /* Check against thresholds, which zero latency for want of a sample would
+     * meet (#2494) */
+    bool measured          = result->samples > 0;
+    result->latency_passed = measured && result->latency_max_ns <= config->max_latency_ns;
+    result->jitter_passed  = measured && result->jitter_ns <= config->max_jitter_ns;
+    result->overall_passed = result->latency_passed && result->jitter_passed;
 
     rfc2544_log(LOG_INFO, "Latency: min=%.1f, avg=%.1f, max=%.1f, p99=%.1f ns",
                 result->latency_min_ns, result->latency_avg_ns, result->latency_max_ns,
@@ -432,7 +440,8 @@ int tsn_ptp_sync_test(rfc2544_ctx_t *ctx, const tsn_config_t *config, tsn_ptp_re
     result->offset_stddev_ns = trial.latency.jitter_ns / 4.0;
 
     /* Check against threshold */
-    result->sync_achieved = (result->offset_max_ns <= config->max_sync_offset_ns);
+    result->sync_achieved =
+        trial.latency.count > 0 && result->offset_max_ns <= config->max_sync_offset_ns;
 
     rfc2544_log(LOG_INFO, "Samples: %u", result->samples);
     rfc2544_log(LOG_INFO, "Offset: avg=%.1f ns, max=%.1f ns, stddev=%.1f ns", result->offset_avg_ns,
@@ -483,14 +492,14 @@ int tsn_full_test(rfc2544_ctx_t *ctx, const tsn_config_t *config, tsn_full_resul
         if (ret < 0) {
             return ret;
         }
-        if (!result->latency_results[tc].latency_passed ||
-            !result->latency_results[tc].jitter_passed) {
+        if (!result->latency_results[tc].overall_passed) {
             overall_pass = false;
         }
     }
 
-    /* PTP sync test */
-    if (config->ptp_enabled) {
+    /* PTP sync test. Required sync with PTP disabled is reported as not
+     * achieved, rather than skipped. */
+    if (config->ptp_enabled || config->require_ptp_sync) {
         ret = tsn_ptp_sync_test(ctx, config, &result->ptp_result);
         if (ret < 0) {
             return ret;

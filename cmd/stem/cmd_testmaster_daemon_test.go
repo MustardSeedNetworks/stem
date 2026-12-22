@@ -35,7 +35,7 @@ func (*sizeRecorder) Close() {}
 
 func (r *sizeRecorder) Execute(testType string, cfg *modtypes.TestConfig) (*modtypes.Result, error) {
 	r.sizes <- cfg.FrameSize
-	return &modtypes.Result{TestType: testType, Success: true}, nil
+	return &modtypes.Result{TestType: testType, Verdict: modtypes.VerdictPass}, nil
 }
 
 // realDaemonClient serves a real api.Server — its handlers, its validation,
@@ -144,7 +144,7 @@ func (measuringExecutor) Close() {}
 func (measuringExecutor) Execute(testType string, _ *modtypes.TestConfig) (*modtypes.Result, error) {
 	return &modtypes.Result{
 		TestType: testType,
-		Success:  true,
+		Verdict:  modtypes.VerdictPass,
 		Data:     map[string]any{"maxRateMbps": 985.25},
 	}, nil
 }
@@ -182,5 +182,71 @@ func TestJSONOutputIsTheDocumentAlone(t *testing.T) {
 	}
 	if !strings.Contains(stderr, "Interface:    "+iface) || !strings.Contains(stderr, "started") {
 		t.Errorf("the banner and progress must go to stderr; got:\n%s", stderr)
+	}
+}
+
+// judgingExecutor reports one judgement for every test.
+type judgingExecutor struct{ judgement modtypes.Judgement }
+
+func (judgingExecutor) Close() {}
+
+func (e judgingExecutor) Execute(testType string, _ *modtypes.TestConfig) (*modtypes.Result, error) {
+	return &modtypes.Result{
+		TestType: testType,
+		Verdict:  e.judgement.Verdict,
+		Reason:   e.judgement.Reason,
+		Criteria: modtypes.Criteria{"maxLatencyNs": 1000000},
+		Data:     map[string]any{"maxRateMbps": 985.25},
+	}, nil
+}
+
+// A script reads the exit status, the JSON or the CSV. All three carry the
+// module's verdict, and only an explicit pass exits 0 (#2494).
+func TestEveryCLISurfaceCarriesTheVerdict(t *testing.T) {
+	for _, tc := range []struct {
+		judgement modtypes.Judgement
+		exit      int
+		status    string
+	}{
+		{modtypes.Pass(), exitOK, "passed"},
+		{modtypes.Fail("too slow"), exitError, "failed"},
+		{modtypes.NotMeasured("no frames"), exitError, "failed"},
+		{modtypes.Inconclusive("no criteria"), runInconclusive, "inconclusive"},
+	} {
+		t.Run(string(tc.judgement.Verdict), func(t *testing.T) {
+			_, iface := realDaemonClient(t, judgingExecutor{tc.judgement})
+			run := func(format string) string {
+				var err error
+				var stdout string
+				captureStderr(t, func() {
+					stdout = captureStdout(t, func() {
+						err = testCmd([]string{
+							"-i", iface, "--peer", "192.0.2.1", "-t", "tsn", "-d", "1", format,
+						})
+					})
+				})
+				if got := exitCodeOf(err); got != tc.exit {
+					t.Errorf("%s exit = %d, want %d", format, got, tc.exit)
+				}
+				return stdout
+			}
+
+			var result api.TestResultResponse
+			if err := json.Unmarshal([]byte(run("--json")), &result); err != nil {
+				t.Fatalf("decode --json: %v", err)
+			}
+			if result.Verdict != tc.judgement.Verdict || result.Steps[0].Status != tc.status {
+				t.Errorf("--json verdict %q, step %q; want %q, %q",
+					result.Verdict, result.Steps[0].Status, tc.judgement.Verdict, tc.status)
+			}
+
+			want := "criteria.maxLatencyNs,maxRateMbps,reason,status,testType,verdict\n1000000,985.25," + tc.judgement.Reason + "," +
+				tc.status + ",tsn," + string(
+				tc.judgement.Verdict,
+			)
+			if got := strings.TrimSpace(run("--csv")); got != want {
+				t.Errorf("--csv =\n%s\nwant\n%s", got, want)
+			}
+		})
 	}
 }

@@ -44,6 +44,7 @@
     "stopped": "Detenido",
     "paused": "Pausado",
     "passed": "Aprobado",
+    "inconclusive": "Sin veredicto",
     "failed": "Fallido",
     "idle": "Inactivo",
     "ready": "Listo",

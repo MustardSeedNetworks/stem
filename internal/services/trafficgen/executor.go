@@ -21,7 +21,7 @@ const (
 type Executor struct {
 	*Module
 
-	ctx *dataplane.Context
+	dp StreamDataplane
 }
 
 // NewExecutor creates a new TrafficGen executor with a dataplane context.
@@ -33,8 +33,16 @@ func NewExecutor(iface string) (*Executor, error) {
 
 	return &Executor{
 		Module: New(),
-		ctx:    ctx,
+		dp:     ctx,
 	}, nil
+}
+
+// NewExecutorWithDataplane creates an executor backed by any StreamDataplane.
+func NewExecutorWithDataplane(dp StreamDataplane) *Executor {
+	return &Executor{
+		Module: New(),
+		dp:     dp,
+	}
 }
 
 // SupportsExecution returns true as TrafficGen supports test execution.
@@ -44,15 +52,15 @@ func (e *Executor) SupportsExecution() bool {
 
 // Close releases the dataplane context resources.
 func (e *Executor) Close() {
-	if e.ctx != nil {
-		e.ctx.Close()
+	if e.dp != nil {
+		e.dp.Close()
 	}
 }
 
 // Cancel requests cancellation of the active dataplane test.
 func (e *Executor) Cancel() {
-	if e.ctx != nil {
-		e.ctx.Cancel()
+	if e.dp != nil {
+		e.dp.Cancel()
 	}
 }
 
@@ -66,33 +74,22 @@ func (e *Executor) Execute(testType string, cfg *modtypes.TestConfig) (*modtypes
 		return nil, modtypes.ErrInvalidConfig
 	}
 
-	result := &modtypes.Result{
-		TestType:   testType,
-		ModuleName: ModuleName,
-		Success:    false,
-		Error:      "",
-		Data:       nil,
-	}
-
-	if e.ctx == nil {
-		result.Error = "dataplane context is not configured"
-		return result, fmt.Errorf("trafficgen %s failed: %s", testType, result.Error)
+	if e.dp == nil {
+		err := fmt.Errorf("%w: executor has no dataplane", modtypes.ErrInvalidConfig)
+		return modtypes.NewErrorResult(testType, ModuleName, err), err
 	}
 	dpCfg := dataplane.PeerConfig(cfg.Interface, cfg.Peer, cfg.PeerPort)
-	if err := e.ctx.Configure(&dpCfg); err != nil {
-		result.Error = err.Error()
-		return result, fmt.Errorf("configure trafficgen dataplane: %w", err)
+	if err := e.dp.Configure(&dpCfg); err != nil {
+		return modtypes.NewErrorResult(testType, ModuleName, err),
+			fmt.Errorf("configure trafficgen dataplane: %w", err)
 	}
 
-	data, runErr := e.ctx.RunCustomStreamTest(buildTrafficGenConfig(cfg))
+	data, runErr := e.dp.RunCustomStreamTest(buildTrafficGenConfig(cfg))
 	if runErr != nil {
-		result.Error = runErr.Error()
-		return result, fmt.Errorf("trafficgen %s failed: %w", testType, runErr)
+		return modtypes.NewErrorResult(testType, ModuleName, runErr),
+			fmt.Errorf("trafficgen %s failed: %w", testType, runErr)
 	}
-
-	result.Success = true
-	result.Data = data
-	return result, nil
+	return modtypes.NewResult(testType, ModuleName, nil, data), nil
 }
 
 // buildTrafficGenConfig maps a module test config onto the dataplane's traffic
@@ -116,8 +113,8 @@ func buildTrafficGenConfig(cfg *modtypes.TestConfig) *dataplane.TrafficGenConfig
 
 // PacketPath reports the packet path the test master's last run reached.
 func (e *Executor) PacketPath() (packetpath.PacketPath, bool) {
-	if e.ctx == nil {
+	if e.dp == nil {
 		return packetpath.PacketPath{}, false
 	}
-	return e.ctx.PacketPath()
+	return e.dp.PacketPath()
 }

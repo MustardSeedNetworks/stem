@@ -168,8 +168,11 @@ int mef_config_test(rfc2544_ctx_t *ctx, const mef_config_t *config, mef_config_r
         step->fdv_us    = step->fd_max_us - step->fd_min_us;
         step->flr_pct   = trial.loss_pct;
 
-        /* Check against SLA thresholds */
-        if (step->fd_us > config->sla.fd_threshold_us ||
+        /* Check against SLA thresholds. A step with nothing sent or nothing back
+         * has zero delay for want of a sample, which every threshold accepts
+         * (#2494, as #1482 and #1732 for Y.1564). */
+        if (step->frames_tx == 0 || step->frames_rx == 0 ||
+            step->fd_us > config->sla.fd_threshold_us ||
             step->fdv_us > config->sla.fdv_threshold_us ||
             step->flr_pct > config->sla.flr_threshold_pct) {
             step->passed = false;
@@ -250,17 +253,20 @@ int mef_perf_test(rfc2544_ctx_t *ctx, const mef_config_t *config, mef_perf_resul
     /* Calculate availability */
     /* Availability = time with service / total time * 100 */
     /* Approximate: if loss < threshold, service was available */
-    if (trial.loss_pct <= config->sla.flr_threshold_pct) {
+    bool measured = result->frames_tx > 0 && result->frames_rx > 0;
+    if (!measured) {
+        result->availability_pct = 0.0;
+    } else if (trial.loss_pct <= config->sla.flr_threshold_pct) {
         result->availability_pct = 100.0;
     } else {
         result->availability_pct = 100.0 - trial.loss_pct;
     }
 
     /* Check SLA compliance for each parameter */
-    result->fd_passed    = (result->fd_avg_us <= config->sla.fd_threshold_us);
-    result->fdv_passed   = (result->fdv_us <= config->sla.fdv_threshold_us);
-    result->flr_passed   = (result->flr_pct <= config->sla.flr_threshold_pct);
-    result->avail_passed = (result->availability_pct >= config->sla.availability_pct);
+    result->fd_passed    = measured && (result->fd_avg_us <= config->sla.fd_threshold_us);
+    result->fdv_passed   = measured && (result->fdv_us <= config->sla.fdv_threshold_us);
+    result->flr_passed   = measured && (result->flr_pct <= config->sla.flr_threshold_pct);
+    result->avail_passed = measured && (result->availability_pct >= config->sla.availability_pct);
 
     /* Overall pass requires all SLA parameters to be met */
     result->overall_passed =

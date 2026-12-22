@@ -20,7 +20,7 @@ function result(overrides: Partial<TestResult> = {}): TestResult {
     testType: 'rfc2544_throughput',
     module: 'benchmark',
     status: 'completed',
-    success: true,
+    verdict: 'pass',
     ...overrides,
   };
 }
@@ -35,7 +35,7 @@ describe('TestResults', () => {
         errorHint="Run `sudo stem attachment-policy add eth0`."
         result={result({
           status: 'error',
-          success: false,
+          verdict: 'fail',
           error: 'Interface eth0 is not approved.',
         })}
       />,
@@ -53,14 +53,14 @@ describe('TestResults', () => {
           testType: 'run_plan',
           module: 'orchestrator',
           status: 'error',
-          success: false,
+          verdict: 'error',
           error: 'Result unavailable (HTTP 500)',
         })}
       />,
     );
 
     expect(screen.getByText('Result unavailable (HTTP 500)')).toBeInTheDocument();
-    expect(screen.getByText('Failed')).toBeInTheDocument();
+    expect(screen.getByText('Error')).toBeInTheDocument();
     // Not the "no result yet" placeholder, which is what a swallowed failure
     // used to leave behind.
     expect(screen.queryByText(/An error occurred during the test/)).toBeNull();
@@ -70,7 +70,7 @@ describe('TestResults', () => {
     render(
       <TestResults
         testStatus="error"
-        result={result({ status: 'error', success: false, error: 'Latency measurement failed' })}
+        result={result({ status: 'error', verdict: 'fail', error: 'Latency measurement failed' })}
       />,
     );
 
@@ -85,7 +85,7 @@ describe('TestResults', () => {
           testType: 'run_plan',
           module: 'orchestrator',
           status: 'error',
-          success: false,
+          verdict: 'fail',
           steps: [
             { testType: 'rfc2544_throughput', module: 'benchmark', status: 'passed' },
             {
@@ -102,9 +102,53 @@ describe('TestResults', () => {
     expect(screen.getByText('no reply from peer')).toBeInTheDocument();
   });
 
-  // A reflector's stored result carries the start acknowledgement in
-  // `success`, so reading it printed PASSED over a run the operator had
-  // stopped (#1248). A stopped run has no verdict.
+  // Only an explicit pass is a pass (#2494), and the pill is the one place an
+  // operator reads it.
+  it.each([
+    ['completed', 'pass', 'Passed'],
+    ['error', 'fail', 'Failed'],
+    ['error', 'error', 'Error'],
+    ['completed', 'inconclusive', 'No verdict'],
+    ['completed', undefined, 'No verdict'],
+    ['cancelled', 'inconclusive', 'Cancelled'],
+  ] as const)('labels a %s run with verdict %s as %s', (status, verdict, label) => {
+    render(<TestResults testStatus={status} result={result({ status, verdict })} />);
+
+    expect(screen.getByText(label)).toBeInTheDocument();
+    if (verdict !== 'pass') {
+      expect(screen.queryByText('Passed')).toBeNull();
+    }
+  });
+
+  it('says why a step has no verdict', () => {
+    render(
+      <TestResults
+        testStatus="completed"
+        result={result({
+          testType: 'run_plan',
+          verdict: 'inconclusive',
+          steps: [
+            {
+              testType: 'y1731_loss',
+              module: 'measure',
+              status: 'inconclusive',
+              result: {
+                status: 'completed',
+                verdict: 'inconclusive',
+                message: 'measured, with no acceptance criteria to judge it against',
+              },
+            },
+          ],
+        })}
+      />,
+    );
+
+    expect(screen.getByText(/no acceptance criteria/)).toBeInTheDocument();
+    expect(screen.queryByText('Passed')).toBeNull();
+  });
+
+  // A stopped run has no verdict: a reflector's start acknowledgement used to
+  // read as PASSED over a run the operator had stopped (#1248).
   it('says a stopped run was stopped rather than claiming it passed', () => {
     render(
       <TestResults
@@ -113,7 +157,7 @@ describe('TestResults', () => {
           testType: 'reflect',
           module: 'reflector',
           status: 'stopped',
-          success: true,
+          verdict: 'pass',
         })}
       />,
     );
@@ -191,7 +235,7 @@ describe('TestResults', () => {
           result={result({
             testType: 'y1564_perf',
             module: 'certify',
-            success: false,
+            verdict: 'fail',
             data: { HostStallMaxMs: 31, HostLimited: true },
           })}
         />,

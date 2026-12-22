@@ -30,7 +30,7 @@ func (*planExecutor) Execute(testType string, _ *modtypes.TestConfig) (*modtypes
 	}
 	return &modtypes.Result{
 		TestType: testType,
-		Success:  true,
+		Verdict:  modtypes.VerdictPass,
 		Data:     map[string]any{"throughputMbps": 941.2},
 	}, nil
 }
@@ -131,14 +131,7 @@ func runPlanUntilFailed(t *testing.T, s *api.Server, token, ifaceName, tests str
 // reaches status.
 func runPlanUntil(t *testing.T, s *api.Server, token, ifaceName, tests, status string) api.Stats {
 	t.Helper()
-	body := bytes.NewBufferString(`{"peer":"192.0.2.1","tests":[` + tests + `],"interface":"` + ifaceName + `"}`)
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/test/start", body)
-	authorizeWithCSRF(t, s, req, token)
-	w := httptest.NewRecorder()
-	s.ServeHTTP(w, req)
-	if w.Code != http.StatusOK {
-		t.Fatalf("start status = %d: %s", w.Code, w.Body.String())
-	}
+	startRunPlan(t, s, token, ifaceName, tests)
 
 	deadline := time.Now().Add(time.Second)
 	for time.Now().Before(deadline) {
@@ -191,5 +184,17 @@ func assertPlanResultPreservesMeasurements(t *testing.T, s *api.Server, token st
 	data, ok := result.Steps[0].Result.Data.(map[string]any)
 	if !ok || data["throughputMbps"] != 941.2 {
 		t.Fatalf("completed step data = %#v", result.Steps[0].Result.Data)
+	}
+}
+
+func startRunPlan(t *testing.T, s *api.Server, token, ifaceName, tests string) {
+	t.Helper()
+	body := bytes.NewBufferString(`{"peer":"192.0.2.1","tests":[` + tests + `],"interface":"` + ifaceName + `"}`)
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/test/start", body)
+	authorizeWithCSRF(t, s, req, token)
+	w := httptest.NewRecorder()
+	s.ServeHTTP(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("start status = %d: %s", w.Code, w.Body.String())
 	}
 }

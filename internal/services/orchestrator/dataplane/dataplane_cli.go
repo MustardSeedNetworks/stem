@@ -52,7 +52,9 @@ func (c *Context) RunThroughputTest() (*ThroughputResultCLI, error) {
 	}
 
 	r := results[0]
-	if err = throughputVerdict(r); err != nil {
+	// A search that found no passing rate did measure the link; its result
+	// carries the failure.
+	if err = throughputVerdict(r); err != nil && !errors.Is(err, ErrThroughputNoPassingRate) {
 		return nil, err
 	}
 
@@ -70,7 +72,7 @@ func (c *Context) RunThroughputTest() (*ThroughputResultCLI, error) {
 
 // RunLatencyTest determines the frame size's throughput, then measures latency
 // at each load level, a percentage of that throughput.
-func (c *Context) RunLatencyTest(loadLevels []float64) ([]LatencyResultCLI, error) {
+func (c *Context) RunLatencyTest(loadLevels []float64) (LatencyResults, error) {
 	throughput, err := c.runThroughputTestInternal(c.frameSize)
 	if err != nil {
 		return nil, err
@@ -83,11 +85,11 @@ func (c *Context) RunLatencyTest(loadLevels []float64) ([]LatencyResultCLI, erro
 		return nil, err
 	}
 
-	var results []LatencyResultCLI
+	var results LatencyResults
 	for i, load := range loadLevels {
 		result, trialErr := c.runLatencyTestInternal(c.frameSize, rates[i])
 		if trialErr != nil {
-			continue
+			return nil, trialErr
 		}
 		// The throughput run says what was sent: the fixed size, or 0 and
 		// the mean when the stream is a mix.
@@ -111,7 +113,7 @@ func (c *Context) RunLatencyTest(loadLevels []float64) ([]LatencyResultCLI, erro
 }
 
 // RunFrameLossTest runs a frame loss test with stepped load.
-func (c *Context) RunFrameLossTest(_, _, _ float64) ([]FrameLossResultCLI, error) {
+func (c *Context) RunFrameLossTest(_, _, _ float64) (FrameLossResults, error) {
 	results, err := c.runFrameLossTestInternal(c.frameSize)
 	if err != nil {
 		return nil, err
@@ -120,7 +122,7 @@ func (c *Context) RunFrameLossTest(_, _, _ float64) ([]FrameLossResultCLI, error
 		return nil, err
 	}
 
-	var cliResults []FrameLossResultCLI
+	var cliResults FrameLossResults
 	for _, r := range results {
 		cliResults = append(cliResults, FrameLossResultCLI{
 			FrameSize:  c.frameSize,

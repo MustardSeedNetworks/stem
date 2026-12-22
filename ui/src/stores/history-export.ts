@@ -2,12 +2,13 @@
  * History export
  *
  * History lives in this browser's localStorage, so without an export a result
- * cannot be handed to anyone. CSV is for a spreadsheet: one row per run, the
- * run's summary fields, then one column per metric any run recorded. JSON is
+ * cannot be handed to anyone. CSV is for a spreadsheet: one row per test, its
+ * run's summary fields, then one column per limit and per metric any test
+ * recorded. The tests of one run share its id. JSON is
  * the stored records as they are.
  */
 
-import type { HistoricalResult } from './history-store';
+import type { HistoricalResult, Metrics } from './history-store';
 
 const SUMMARY_COLUMNS = [
   'id',
@@ -22,14 +23,11 @@ const SUMMARY_COLUMNS = [
 ] as const;
 
 /**
- * A run with no recorded verdict exports an empty cell, not PASS — the same
- * rule the History page applies on screen.
+ * PASS, FAIL, INCONCLUSIVE or ERROR. A run with no recorded verdict exports an
+ * empty cell, not PASS — the same rule the History page applies on screen.
  */
-function verdictOf(result: HistoricalResult): string {
-  if (result.success === undefined) {
-    return '';
-  }
-  return result.success ? 'PASS' : 'FAIL';
+function verdictOf(result: Row): string {
+  return result.verdict?.toUpperCase() ?? '';
 }
 
 /**
@@ -45,18 +43,47 @@ function neutralize(value: string): string {
   return value.trim() !== '' && Number.isFinite(Number(value)) ? value : `'${value}`;
 }
 
+type Row = Omit<HistoricalResult, 'steps'>;
+
+/**
+ * A row per test of the run. A limit is a column beside the measurements,
+ * marked `criteria.` as `stem test --csv` marks it. A run stored without its
+ * tests is one row.
+ */
+function rowsOf({ steps, ...run }: HistoricalResult): Row[] {
+  if (!steps?.length) {
+    return [run];
+  }
+  return steps.map((step) => ({
+    ...run,
+    testType: step.testType,
+    module: step.module,
+    status: step.status,
+    verdict: step.verdict,
+    error: step.reason,
+    metrics: { ...limitsOf(step.criteria), ...step.metrics },
+  }));
+}
+
+function limitsOf(criteria: Record<string, number> = {}): Metrics {
+  return Object.fromEntries(
+    Object.entries(criteria).map(([name, limit]) => [`criteria.${name}`, limit]),
+  );
+}
+
 /** RFC 4180 quoting: a cell with a comma, quote or line break is quoted. */
-function cell(value: string | number | undefined): string {
+function cell(value: string | number | boolean | undefined): string {
   if (value === undefined) {
     return '';
   }
-  const text = typeof value === 'number' ? String(value) : neutralize(value);
+  const text = typeof value === 'string' ? neutralize(value) : String(value);
   return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
 export function historyToCsv(results: readonly HistoricalResult[]): string {
-  const metricColumns = [...new Set(results.flatMap((r) => Object.keys(r.metrics ?? {})))].sort();
-  const rows = results.map((r) =>
+  const tests = results.flatMap(rowsOf);
+  const metricColumns = [...new Set(tests.flatMap((r) => Object.keys(r.metrics ?? {})))].sort();
+  const rows = tests.map((r) =>
     [
       r.id,
       r.testType,

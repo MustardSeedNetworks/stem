@@ -40,7 +40,7 @@ func defaultLoadLevels() []float64 {
 type Executor struct {
 	*Module
 
-	ctx *dataplane.Context
+	dp Dataplane
 }
 
 // NewExecutor creates a new Benchmark executor with a dataplane context.
@@ -52,15 +52,16 @@ func NewExecutor(iface string) (*Executor, error) {
 
 	return &Executor{
 		Module: New(),
-		ctx:    ctx,
+		dp:     ctx,
 	}, nil
 }
 
-// NewExecutorWithContext creates an executor with an existing dataplane context.
-func NewExecutorWithContext(ctx *dataplane.Context) *Executor {
+// NewExecutorWithDataplane creates an executor backed by any
+// Dataplane.
+func NewExecutorWithDataplane(dp Dataplane) *Executor {
 	return &Executor{
 		Module: New(),
-		ctx:    ctx,
+		dp:     dp,
 	}
 }
 
@@ -71,15 +72,15 @@ func (e *Executor) SupportsExecution() bool {
 
 // Close releases the dataplane context resources.
 func (e *Executor) Close() {
-	if e.ctx != nil {
-		e.ctx.Close()
+	if e.dp != nil {
+		e.dp.Close()
 	}
 }
 
 // Cancel requests cancellation of the active dataplane test.
 func (e *Executor) Cancel() {
-	if e.ctx != nil {
-		e.ctx.Cancel()
+	if e.dp != nil {
+		e.dp.Cancel()
 	}
 }
 
@@ -96,81 +97,73 @@ func (e *Executor) Execute(testType string, cfg *modtypes.TestConfig) (*modtypes
 		return nil, fmt.Errorf("%w: %s cannot run IMIX", modtypes.ErrInvalidFrameMix, testType)
 	}
 
-	// Create result struct early to ensure it's populated even on error.
-	result := &modtypes.Result{
-		TestType:   testType,
-		ModuleName: ModuleName,
-		Success:    false,
-		Error:      "",
-		Data:       nil,
-	}
-
-	// This used to be wrapped in `if e.ctx != nil`, which protected the
-	// configure step and then dereferenced e.ctx unconditionally in the switch
-	// below -- so a nil context skipped configuration only to panic a few lines
-	// later on the cgo+linux build. configureContext rejects a nil context, so
-	// configuring unconditionally is what actually makes Execute safe.
-	err := e.configureContext(cfg)
-	if err != nil {
-		result.Error = err.Error()
-		return result, fmt.Errorf("failed to configure context: %w", err)
+	if err := e.configureContext(cfg); err != nil {
+		return modtypes.NewErrorResult(testType, ModuleName, err),
+			fmt.Errorf("failed to configure context: %w", err)
 	}
 
 	// Set frame size if provided.
 	if cfg.FrameSize > 0 {
-		e.ctx.SetFrameSize(cfg.FrameSize)
+		e.dp.SetFrameSize(cfg.FrameSize)
 	}
 	// One executor runs every size of a step, so a fixed-size run must clear
 	// the mix an IMIX run left behind.
-	e.ctx.SetFrameMix(cfg.FrameMix)
+	e.dp.SetFrameMix(cfg.FrameMix)
 
-	var data any
+	var data modtypes.Judged
 	var runErr error
 
 	switch testType {
 	case "rfc2544_throughput":
-		data, runErr = e.ctx.RunThroughputTest()
+		data, runErr = e.dp.RunThroughputTest()
 	case "rfc2544_latency":
 		loadLevels := e.getLoadLevels(cfg)
-		data, runErr = e.ctx.RunLatencyTest(loadLevels)
+		data, runErr = e.dp.RunLatencyTest(loadLevels)
 	case "rfc2544_frame_loss":
 		startPct, endPct, stepPct := e.getFrameLossParams(cfg)
-		data, runErr = e.ctx.RunFrameLossTest(startPct, endPct, stepPct)
+		data, runErr = e.dp.RunFrameLossTest(startPct, endPct, stepPct)
 	case "rfc2544_back_to_back":
 		initialBurst, trials := e.getBackToBackParams(cfg)
-		data, runErr = e.ctx.RunBackToBackTest(initialBurst, trials)
+		data, runErr = e.dp.RunBackToBackTest(initialBurst, trials)
 	case "rfc2544_system_recovery":
 		throughputPct, overloadSec := e.getRecoveryParams(cfg)
-		data, runErr = e.ctx.RunSystemRecoveryTest(throughputPct, overloadSec)
+		data, runErr = e.dp.RunSystemRecoveryTest(throughputPct, overloadSec)
 	case "rfc2544_reset":
-		data, runErr = e.ctx.RunResetTest()
+		data, runErr = e.dp.RunResetTest()
 	default:
 		return nil, modtypes.ErrTestNotImplemented
 	}
 
 	if runErr != nil {
-		result.Error = runErr.Error()
-		return result, fmt.Errorf("benchmark test %s failed: %w", testType, runErr)
+		return modtypes.NewErrorResult(testType, ModuleName, runErr),
+			fmt.Errorf("benchmark test %s failed: %w", testType, runErr)
 	}
+	return modtypes.NewResult(testType, ModuleName, criteria(testType, cfg), data), nil
+}
 
-	result.Success = true
-	result.Data = data
-	return result, nil
+// criteria are the limits testType is judged against.
+func criteria(testType string, cfg *modtypes.TestConfig) modtypes.Criteria {
+	switch testType {
+	case "rfc2544_throughput":
+		return modtypes.Criteria{"maxLossPct": buildDataplaneConfig(cfg).AcceptableLoss}
+	case "rfc2544_back_to_back":
+		return modtypes.Criteria{"maxLossPct": 0}
+	case "rfc2544_system_recovery":
+		return modtypes.Criteria{"maxRecoverySec": dataplane.RecoveryLimitSec}
+	case "rfc2544_reset":
+		return modtypes.Criteria{"maxWaitSec": dataplane.ResetLimitSec}
+	default:
+		return nil
+	}
 }
 
 // configureContext sets up the dataplane context from test config.
 func (e *Executor) configureContext(cfg *modtypes.TestConfig) error {
-	// The two dataplane builds disagree about a nil context: the stub's
-	// Configure ignores its receiver and returns ErrNotSupported, while the
-	// cgo+linux one takes c.mu and panics. Tests papered over that by
-	// accepting "error or panic" as equally correct, which is not a contract.
-	// An executor without a dataplane context is a misconfigured executor on
-	// every platform, so say so once, here.
-	if e.ctx == nil {
-		return fmt.Errorf("%w: executor has no dataplane context", modtypes.ErrInvalidConfig)
+	if e.dp == nil {
+		return fmt.Errorf("%w: executor has no dataplane", modtypes.ErrInvalidConfig)
 	}
 
-	err := e.ctx.Configure(buildDataplaneConfig(cfg))
+	err := e.dp.Configure(buildDataplaneConfig(cfg))
 	if err != nil {
 		return fmt.Errorf("configure dataplane: %w", err)
 	}
@@ -251,8 +244,8 @@ func (e *Executor) getRecoveryParams(cfg *modtypes.TestConfig) (float64, uint32)
 
 // PacketPath reports the packet path the test master's last run reached.
 func (e *Executor) PacketPath() (packetpath.PacketPath, bool) {
-	if e.ctx == nil {
+	if e.dp == nil {
 		return packetpath.PacketPath{}, false
 	}
-	return e.ctx.PacketPath()
+	return e.dp.PacketPath()
 }

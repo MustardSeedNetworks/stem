@@ -114,14 +114,13 @@ func (s *Server) startReflector(iface, profile string, release func()) error {
 		Status:   statusRunning,
 		TestType: testTypeReflect,
 		Module:   moduleReflector,
-		Success:  result.Success,
 		Error:    "",
 		Message:  "",
 		Data:     result.Data,
 	}
 	s.stampRunRecordLocked(s.testResult)
 	s.statsMu.Unlock()
-	logging.Info("Reflector started", "success", result.Success)
+	logging.Info("Reflector started")
 
 	return nil
 }

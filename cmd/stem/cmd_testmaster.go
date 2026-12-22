@@ -459,7 +459,9 @@ func runOutcomeError(status api.Stats, result api.TestResultResponse) error {
 }
 
 // reportRunOutcome prints the daemon's result in the requested format and
-// turns a failed or cancelled run into a non-zero exit.
+// turns every run that is not an explicit pass into a non-zero exit: a failed,
+// cancelled or broken run is exitError, and a run that finished with nothing to
+// judge it against is runInconclusive.
 func reportRunOutcome(status api.Stats, result api.TestResultResponse, flags *testCmdFlags) error {
 	switch {
 	case flags.jsonOutput:
@@ -472,6 +474,9 @@ func reportRunOutcome(status api.Stats, result api.TestResultResponse, flags *te
 		renderCSV(stepRows(result.Steps))
 	default:
 		_, _ = fmt.Fprintf(os.Stdout, "\n\nRun %s %s\n", status.SuiteID, status.TestStatus)
+		if result.Verdict != "" {
+			_, _ = fmt.Fprintf(os.Stdout, "Verdict: %s\n", result.Verdict)
+		}
 		if result.Message != "" {
 			_, _ = fmt.Fprintf(os.Stdout, "%s\n", result.Message)
 		}
@@ -481,8 +486,19 @@ func reportRunOutcome(status api.Stats, result api.TestResultResponse, flags *te
 		renderSteps(result.Steps)
 	}
 
-	if status.TestStatus != "completed" || !result.Success {
+	switch {
+	case status.TestStatus != "completed":
+		return reportFailure(runOutcomeError(status, result))
+	case result.Verdict == modtypes.VerdictPass:
+		return nil
+	case result.Verdict == modtypes.VerdictInconclusive:
+		_, _ = fmt.Fprintf(os.Stderr,
+			"Run %s finished without a verdict: not every test has acceptance criteria.\n", status.SuiteID)
+		return withExitCode(runInconclusive, errRunInconclusive)
+	default:
 		return reportFailure(runOutcomeError(status, result))
 	}
-	return nil
 }
+
+// errRunInconclusive is a run that finished and passed nothing.
+var errRunInconclusive = errors.New("the run finished without a verdict")

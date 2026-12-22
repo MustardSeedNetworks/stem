@@ -67,7 +67,7 @@ describe('resolveTestResult', () => {
 
     expect(result).toMatchObject({
       status: 'error',
-      success: false,
+      verdict: 'error',
       error: 'Result unavailable (HTTP 500)',
     });
   });
@@ -78,7 +78,7 @@ describe('resolveTestResult', () => {
       'Latency measurement failed',
     );
 
-    expect(result).toMatchObject({ success: false, error: 'Latency measurement failed' });
+    expect(result).toMatchObject({ verdict: 'error', error: 'Latency measurement failed' });
   });
 
   // The endpoint answers mid-run too. Pinning a running run as "the result"
@@ -103,7 +103,7 @@ describe('resolveTestResult', () => {
         testType: 'reflect',
         module: 'reflector',
         status: 'stopped',
-        success: true,
+        verdict: 'pass',
       }),
     );
 

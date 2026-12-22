@@ -115,7 +115,13 @@ func TestCommand() CommandHelp {
 	Tests can be run individually by specifying the test type, or as part of a
 	complete test suite run.
 
-	Results are displayed in real-time and can be saved to files for later analysis.`,
+	Results are displayed in real-time and can be saved to files for later analysis.
+
+	Exit status:
+	  0  every test passed its acceptance criteria
+	  1  a test failed, was cancelled or did not measure
+	  2  the run finished without a verdict: a test in it has no acceptance
+	     criteria`,
 		Usage:    "stem test -i <interface> --peer <reflector> -t <test_type> [flags]",
 		Flags:    testCommandFlags(),
 		Examples: testCommandExamples(),
