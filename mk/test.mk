@@ -166,7 +166,7 @@ ifeq ($(UNAME),Linux)
 	$(CC) $(CFLAGS) -o bin/test_rfc2544_streams tests/c/test_rfc2544_streams.c \
 		$(C_TEST_DATAPLANE_SRCS) $(C_LDFLAGS) -lxdp -lbpf
 	$(CC) $(CFLAGS) -o bin/test_unmeasured_not_passed tests/c/test_unmeasured_not_passed.c \
-		$(C_TEST_DATAPLANE_SRCS) $(C_LDFLAGS) -lxdp -lbpf
+		$(C_TEST_DATAPLANE_SRCS) $(C_FAKE_CLOCK_WRAPS) $(C_LDFLAGS) -lxdp -lbpf
 	$(CC) $(CFLAGS) -o bin/test_duplicates tests/c/test_duplicates.c \
 		$(C_TEST_DATAPLANE_SRCS) $(C_LDFLAGS) -lxdp -lbpf
 	$(CC) $(CFLAGS) -o bin/test_outage tests/c/test_outage.c \
@@ -306,7 +306,8 @@ ifeq ($(UNAME),Linux)
 	$(CC) $(C_SAN_CFLAGS) -o bin/test_rfc2544_warmup_stragglers_asan \
 		tests/c/test_rfc2544_warmup_stragglers.c $(C_TEST_DATAPLANE_SRCS) -pthread -lm -lxdp -lbpf
 	$(CC) $(C_SAN_CFLAGS) -o bin/test_unmeasured_not_passed_asan \
-		tests/c/test_unmeasured_not_passed.c $(C_TEST_DATAPLANE_SRCS) -pthread -lm -lxdp -lbpf
+		tests/c/test_unmeasured_not_passed.c $(C_TEST_DATAPLANE_SRCS) $(C_FAKE_CLOCK_WRAPS) \
+		-pthread -lm -lxdp -lbpf
 	$(CC) $(C_SAN_CFLAGS) -o bin/test_duplicates_asan \
 		tests/c/test_duplicates.c $(C_TEST_DATAPLANE_SRCS) -pthread -lm -lxdp -lbpf
 	$(CC) $(C_SAN_CFLAGS) -o bin/test_outage_asan \

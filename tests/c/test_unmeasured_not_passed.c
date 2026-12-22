@@ -10,6 +10,7 @@
 
 #include <math.h>
 
+#include "fake_clock.h"
 #include "fake_platform.h"
 
 static int refusing_send(worker_ctx_t *wctx, packet_t *pkts, int count)
