@@ -670,7 +670,7 @@ Windows keeps no rollback point yet.
 An update never stops a test or reflector run: an Install or Roll back
 request waits and runs as soon as the last run ends, and an automatic install
 waits for the next day.`,
-		Usage: "stem update [--source SOURCE] | --mode off|check|automatic [--source SOURCE] | --scheduled",
+		Usage: "stem update [--source SOURCE] | --mode off|check|automatic [--source SOURCE] | --scheduled | --settle",
 		Flags: []FlagHelp{
 			{
 				Short:      "",
@@ -698,6 +698,15 @@ waits for the next day.`,
 				Required:   false,
 				TechDesc:   "Run as the update triggers do: exit before any network call unless an install or rollback was requested or the mode is automatic, then act on it; a held run lock keeps the request for later",
 				LaymanDesc: "What the update timer and the Install button run; you do not need it by hand",
+			},
+			{
+				Short:      "",
+				Long:       "--settle",
+				Type:       TypeBoolean,
+				Default:    ValueFalse,
+				Required:   false,
+				TechDesc:   "Run as the boot trigger does: finish an update that was cut off, and nothing else",
+				LaymanDesc: "Finish an update that a power failure interrupted",
 			},
 		},
 		Examples: []Example{

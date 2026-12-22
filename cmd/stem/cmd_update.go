@@ -24,25 +24,7 @@ import (
 
 const updateCommandName = "update"
 
-// updateCmd installs the newest verified release in place, or sets the
-// update mode (ADR-0012).
-func updateCmd(args []string) error {
-	fs := flag.NewFlagSet(updateCommandName, flag.ContinueOnError)
-	var (
-		mode, source string
-		scheduled    bool
-		settle       bool
-	)
-	fs.StringVar(&mode, "mode", "",
-		`Set the update mode: "off", "check" (check and notify) or "automatic" (install unattended)`)
-	fs.StringVar(&source, "source", "",
-		`Where releases come from: "github", an https:// mirror, or an absolute directory`)
-	fs.BoolVar(&scheduled, "scheduled", false,
-		"Run as the update triggers do: install only what is due, from the saved source")
-	fs.BoolVar(&settle, "settle", false,
-		"Run as the boot trigger does: finish an update that was cut off, and nothing else")
-	fs.Usage = func() {
-		_, _ = fmt.Fprintln(os.Stderr, `Usage: stem update [--source SOURCE]
+const updateUsage = `Usage: stem update [--source SOURCE]
        stem update --mode off|check|automatic [--source SOURCE]
        stem update --scheduled
        stem update --settle
@@ -98,7 +80,27 @@ Sources:
                           its newest tag in <base>/latest
   /srv/stem-releases      an air-gapped directory with the same layout
 
-Flags:`)
+Flags:`
+
+// updateCmd installs the newest verified release in place, or sets the
+// update mode (ADR-0012).
+func updateCmd(args []string) error {
+	fs := flag.NewFlagSet(updateCommandName, flag.ContinueOnError)
+	var (
+		mode, source string
+		scheduled    bool
+		settle       bool
+	)
+	fs.StringVar(&mode, "mode", "",
+		`Set the update mode: "off", "check" (check and notify) or "automatic" (install unattended)`)
+	fs.StringVar(&source, "source", "",
+		`Where releases come from: "github", an https:// mirror, or an absolute directory`)
+	fs.BoolVar(&scheduled, "scheduled", false,
+		"Run as the update triggers do: install only what is due, from the saved source")
+	fs.BoolVar(&settle, "settle", false,
+		"Run as the boot trigger does: finish an update that was cut off, and nothing else")
+	fs.Usage = func() {
+		_, _ = fmt.Fprintln(os.Stderr, updateUsage)
 		fs.PrintDefaults()
 	}
 	if err := fs.Parse(args); err != nil {

@@ -11,7 +11,6 @@ set -euo pipefail
 
 INSTALL_DIR="/usr/local/stem"
 DAEMON_PLIST="/Library/LaunchDaemons/com.stem.plist"
-UPDATE_PLIST="/Library/LaunchDaemons/com.stem.update.plist"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BINARY="${1:-$SCRIPT_DIR/stem}"
 
@@ -28,6 +27,7 @@ echo "Upgrading $("$INSTALL_DIR/stem" version 2>/dev/null || echo unknown) to $(
 
 launchctl bootout system/com.stem 2>/dev/null || true
 launchctl bootout system/com.stem.update 2>/dev/null || true
+launchctl bootout system/com.stem.update-boot 2>/dev/null || true
 for _ in 1 2 3 4 5; do running || break; sleep 1; done
 running && pkill -f "$INSTALL_DIR/stem web" || true
 
@@ -43,13 +43,15 @@ elif [[ "$(readlink "$COMMAND_LINK")" != "$INSTALL_DIR/stem" ]]; then
     echo "warning: $COMMAND_LINK is not this install's; run $INSTALL_DIR/stem instead" >&2
 fi
 
-for name in com.stem com.stem.update; do
+for name in com.stem com.stem.update com.stem.update-boot; do
     [[ -f "$SCRIPT_DIR/launchd/$name.plist" ]] \
         && install -m 644 -o root -g wheel "$SCRIPT_DIR/launchd/$name.plist" "/Library/LaunchDaemons/$name.plist"
 done
 
 launchctl bootstrap system "$DAEMON_PLIST"
-[[ -f "$UPDATE_PLIST" ]] && launchctl bootstrap system "$UPDATE_PLIST"
+for name in com.stem.update com.stem.update-boot; do
+    [[ -f "/Library/LaunchDaemons/$name.plist" ]] && launchctl bootstrap system "/Library/LaunchDaemons/$name.plist"
+done
 
 sleep 3
 if ! running; then

@@ -35,6 +35,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/license"
 	"github.com/MustardSeedNetworks/stem/internal/report"
 	"github.com/MustardSeedNetworks/stem/internal/runstore"
+	"github.com/MustardSeedNetworks/stem/internal/updatepolicy"
 )
 
 var (
@@ -156,6 +157,9 @@ func holdDataDir(dataDir, action string) (*instance.Lock, error) {
 // modification time or owner, so two backups of unchanged state are
 // byte-identical.
 func Backup(dataDir string, w io.Writer) error {
+	if err := update.CheckState(updatepolicy.Product(), dataDir); err != nil {
+		return err
+	}
 	root, err := openDataDir(dataDir)
 	if err != nil {
 		return err

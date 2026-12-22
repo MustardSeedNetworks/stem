@@ -659,6 +659,13 @@ any network call. Each attempt's outcome shows under Updates.
 | macOS `.pkg` / tarball | `/Library/LaunchDaemons/com.stem.update.plist` | the same daemon (`WatchPaths`) | `/usr/local/stem/logs/update.log` |
 | Windows `.msi` | the `Stem Update` task, registered by the MSI | waits for the daily task | the task's history |
 
+**After a power failure.** An update that lost power is finished, or undone, a few
+minutes after the host starts again, whatever the update mode is. A trigger of its
+own runs `stem update --settle`: `stem-update-boot.timer` on Linux, two minutes
+after a boot, and `com.stem.update-boot` on macOS. It installs no other release and
+uses no network. Until then Stem may not start, and says so in its log. To do it
+at once, run `sudo stem update`.
+
 The `.deb` asks once at install whether to turn automatic updates on, and the
 answer defaults to no. A noninteractive install (`DEBIAN_FRONTEND=noninteractive`,
 or no terminal) takes that default without prompting. Preseed the answer for an

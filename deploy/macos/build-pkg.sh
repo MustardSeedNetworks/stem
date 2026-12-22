@@ -110,6 +110,7 @@ fi
 log_step "3/6 Copying launchd configuration..."
 cp "$REPO_ROOT/deploy/launchd/com.stem.plist" "$BUILD_DIR/payload$INSTALL_LOCATION/launchd/"
 cp "$REPO_ROOT/deploy/launchd/com.stem.update.plist" "$BUILD_DIR/payload$INSTALL_LOCATION/launchd/"
+cp "$REPO_ROOT/deploy/launchd/com.stem.update-boot.plist" "$BUILD_DIR/payload$INSTALL_LOCATION/launchd/"
 
 # /Applications/Stem.app, the Launchpad and Finder entry, runs `stem open`. The
 # icon is the UI's own; the largest source is 512 px, so the iconset stops at

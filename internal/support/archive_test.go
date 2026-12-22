@@ -21,6 +21,7 @@ import (
 
 	"github.com/MustardSeedNetworks/roots/pkg/instance"
 	"github.com/MustardSeedNetworks/roots/pkg/supportbundle"
+	"github.com/MustardSeedNetworks/roots/pkg/update"
 
 	"github.com/MustardSeedNetworks/stem/internal/license"
 	"github.com/MustardSeedNetworks/stem/internal/runstore"
@@ -525,6 +526,17 @@ func TestRestoreRefusesAnUnsafeArchiveAndChangesNothing(t *testing.T) {
 				t.Errorf("a refused archive left files beside the data directory: %v", leftovers)
 			}
 		})
+	}
+}
+
+// An update that was cut off can leave the state of two versions.
+func TestBackupRefusesHalfReplacedState(t *testing.T) {
+	dir := t.TempDir()
+	writeTree(t, dir, managedFiles())
+	writeTree(t, dir, map[string]string{update.MixedName: "{}"})
+	err := support.Backup(dir, io.Discard)
+	if !errors.Is(err, update.ErrStateMixed) || !strings.Contains(err.Error(), "sudo stem update") {
+		t.Errorf("Backup = %v, want the refusal and the command that finishes the update", err)
 	}
 }
 
