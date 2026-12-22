@@ -113,7 +113,50 @@ describe('BackupSection', () => {
   });
 });
 
+const refused = (): Response =>
+  jsonResponse({ code: 'internal', message: 'It could not be read.', hint: 'Try again.' }, 500);
+
+describe('BackupSection when something goes wrong', () => {
+  it('says why the backup could not be downloaded', async () => {
+    daemon({ [SETTINGS_BACKUP_ENDPOINT]: refused });
+    render(<BackupSection />);
+    await userEvent.click(screen.getByTestId('backup-download'));
+    expect(await screen.findByTestId('backup-error')).toHaveTextContent('It could not be read.');
+    expect(saved).toEqual([]);
+  });
+
+  it('closes without restoring when cancelled', async () => {
+    daemon({});
+    render(<BackupSection />);
+    await userEvent.click(screen.getByTestId('restore-open'));
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByTestId('restore-dialog')).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('restores on Enter in the password field', async () => {
+    daemon({ [SETTINGS_RESTORE_ENDPOINT]: () => jsonResponse({ status: 'restored' }) });
+    render(<BackupSection />);
+    await userEvent.click(screen.getByTestId('restore-open'));
+    await userEvent.upload(
+      screen.getByTestId('restore-file'),
+      new File([BACKUP], 'stem-settings.json', { type: 'application/json' }),
+    );
+    await userEvent.type(screen.getByTestId('restore-password'), 'a-long-password{Enter}');
+    expect(await screen.findByTestId('restore-done')).toHaveTextContent('Reload Stem to see them');
+  });
+});
+
 describe('HealthSection', () => {
+  it('says why the checks or the bundle could not be read', async () => {
+    daemon({ [READINESS_ENDPOINT]: refused, [SUPPORT_BUNDLE_ENDPOINT]: refused });
+    render(<HealthSection />);
+    expect(await screen.findByTestId('health-error')).toHaveTextContent('It could not be read.');
+    await userEvent.click(screen.getByTestId('support-bundle-download'));
+    expect(await screen.findByTestId('health-error')).toHaveTextContent('It could not be read.');
+    expect(saved).toEqual([]);
+  });
+
   it('shows each check, a failed one with its reason, from a 503', async () => {
     daemon({
       [READINESS_ENDPOINT]: () =>
