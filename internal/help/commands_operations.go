@@ -270,8 +270,8 @@ func BackupCommand() CommandHelp {
 		Summary: "Archive the daemon's state",
 		Description: `The backup command archives the daemon's state: the administrator credential,
 the reflector and update settings, the TLS certificate and key, the report
-signing key, the license and the published descriptor. The data directory is STEM_DATA_DIR, else
-the packaged location.
+signing key, the license, the published descriptor and the run history. The data
+directory is STEM_DATA_DIR, else the packaged location.
 
 The daemon must be stopped: the command refuses while it holds the data
 directory. The TLS pair is read from <data directory>/certs, where the packaged
@@ -319,6 +319,9 @@ is replaced the current state is copied beside the data directory
 (<data directory>.pre-restore-<time>), and the archive is checked in full
 first, so a refused archive changes nothing. An entry that is not part of a stem
 backup, or that names a path outside the data directory, refuses the archive.
+
+The runs in the archive are added to those already on this host. Stem keeps the
+newest 500 when it starts.
 
 Restored files take the data directory's owner and are readable by it alone.`,
 		Usage: "stem restore ARCHIVE",

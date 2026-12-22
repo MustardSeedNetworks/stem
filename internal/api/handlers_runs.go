@@ -20,9 +20,6 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/runstore"
 )
 
-// runsDir holds the run history under the data directory.
-const runsDir = "runs"
-
 // runOrigin is what a run's record says about its start. The zero value is no
 // run, and it is reset when the run is recorded, so one run is stored once.
 type runOrigin struct {
@@ -59,7 +56,7 @@ func openRuns(dataDir string, trust securedir.Options) (*runstore.Store, error) 
 	if err != nil {
 		return nil, err
 	}
-	dir := filepath.Join(abs, runsDir)
+	dir := filepath.Join(abs, runstore.DirName)
 	runs, err := runstore.Open(dir, trust)
 	if err != nil {
 		logging.Error("the run history could not be read in full; a run that cannot be saved is kept until Stem stops",

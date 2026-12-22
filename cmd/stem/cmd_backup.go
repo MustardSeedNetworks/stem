@@ -29,9 +29,9 @@ func backupCmd(args []string, stdout, stderr io.Writer) error {
 		_, _ = fmt.Fprintln(stderr, `Usage: stem backup [-o FILE]
 
 Archive the daemon's state: the administrator credential, the reflector and
-update settings, the TLS certificate and key, the license and the
-published descriptor. The data directory is STEM_DATA_DIR, else the packaged
-location.
+update settings, the TLS certificate and key, the report signing key, the
+license, the published descriptor and the run history. The data directory is
+STEM_DATA_DIR, else the packaged location.
 
 Stop the daemon first: a copy taken under a running daemon is not a backup, so
 the command takes the lock the daemon holds and refuses while it is held. The
@@ -93,6 +93,9 @@ is replaced the current state is copied beside the data directory
 so a refused archive changes nothing. An entry that is not part of a stem
 backup, or that names a path outside the data directory, refuses the archive.
 
+The runs in the archive are added to those already on this host. Stem keeps the
+newest 500 when it starts.
+
 Restored files take the data directory's owner and are readable by it alone.
 
 Flags:`)
@@ -129,7 +132,8 @@ func runRestore(args []string, stdout io.Writer) error {
 	}
 	_, _ = fmt.Fprintf(
 		stdout,
-		"State restored from %s into %s\nThe previous state is kept at %s\n",
+		"State restored from %s into %s\nThe previous state is kept at %s\n"+
+			"The runs in the backup were added to the ones already here. Stem keeps the newest 500.\n",
 		args[0],
 		dataDir,
 		previous,

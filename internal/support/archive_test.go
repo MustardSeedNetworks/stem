@@ -7,8 +7,10 @@ import (
 	"bytes"
 	"compress/gzip"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -21,6 +23,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/supportbundle"
 
 	"github.com/MustardSeedNetworks/stem/internal/license"
+	"github.com/MustardSeedNetworks/stem/internal/runstore"
 	"github.com/MustardSeedNetworks/stem/internal/support"
 )
 
@@ -38,6 +41,7 @@ func managedFiles() map[string]string {
 		"certs/server.crt":        "CERT",
 		"certs/server.key":        "KEY",
 		"report/signing.pem":      "REPORT-KEY",
+		"runs/stem-0a-1.json":     `{"id":"stem-0a-1"}`,
 	}
 }
 
@@ -123,7 +127,7 @@ func TestBackupCarriesExactlyTheManagedState(t *testing.T) {
 	want := []string{
 		".license", "auth/credential.key", "auth/credentials.sealed",
 		"certs/server.crt", "certs/server.key", "cli/daemon.json", "reflector.json",
-		"report/signing.pem", "update.json",
+		"report/signing.pem", "runs/stem-0a-1.json", "update.json",
 	}
 	if !slices.Equal(got, want) {
 		t.Fatalf("archive entries = %v, want %v", got, want)
@@ -219,6 +223,107 @@ func TestRestoreRoundTrip(t *testing.T) {
 // A backup made after activation brings the license back on a host that lost
 // its data directory. The license is activated and loaded by the license
 // package, so where it lives cannot drift from what a backup carries.
+// Runs are records of measurements: a restore adds the backup's to the ones made
+// since, and one that both have is not doubled.
+func TestRestoreAddsTheRunsOfTheBackup(t *testing.T) {
+	t.Parallel()
+	source, target := t.TempDir(), t.TempDir()
+	writeTree(t, source, managedFiles())
+	writeTree(t, source, map[string]string{
+		"runs/stem-0b-1.json":           "moved here",
+		"runs/.stem-0c-1.json.tmp-0123": "half written",
+		"runs/notes.txt":                "not a run",
+	})
+	var archive bytes.Buffer
+	if err := support.Backup(source, &archive); err != nil {
+		t.Fatal(err)
+	}
+	writeTree(t, target, map[string]string{
+		"runs/stem-0d-1.json": "measured since",
+		"runs/stem-0a-1.json": "the same run",
+	})
+	if _, err := support.Restore(&archive, target, restoreTime()); err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for name, content := range readTree(t, target) {
+		if strings.HasPrefix(name, "runs/") {
+			got[name] = content
+		}
+	}
+	want := map[string]string{
+		"runs/stem-0a-1.json": managedFiles()["runs/stem-0a-1.json"],
+		"runs/stem-0b-1.json": "moved here",
+		"runs/stem-0d-1.json": "measured since",
+	}
+	if !maps.Equal(got, want) {
+		t.Errorf("runs after the restore = %v, want %v", got, want)
+	}
+}
+
+// TestAFullRunHistoryCanBeRestored: whatever a backup holds, a restore takes.
+func TestAFullRunHistoryCanBeRestored(t *testing.T) {
+	t.Parallel()
+	source, target := t.TempDir(), t.TempDir()
+	files := managedFiles()
+	for i := range runstore.Limit {
+		files[fmt.Sprintf("runs/stem-%d.json", i)] = strings.Repeat("measured ", 1000)
+	}
+	writeTree(t, source, files)
+	var archive bytes.Buffer
+	if err := support.Backup(source, &archive); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := support.Restore(&archive, target, restoreTime()); err != nil {
+		t.Fatal(err)
+	}
+	got := readTree(t, target)
+	delete(got, instance.LockFileName)
+	if !maps.Equal(got, files) {
+		t.Errorf("%d files came back of %d", len(got), len(files))
+	}
+}
+
+// A backup from before Stem kept runs has none, and says nothing about them.
+func TestABackupWithoutRunsLeavesTheRunsAlone(t *testing.T) {
+	t.Parallel()
+	source, target := t.TempDir(), t.TempDir()
+	files := managedFiles()
+	delete(files, "runs/stem-0a-1.json")
+	writeTree(t, source, files)
+	var archive bytes.Buffer
+	if err := support.Backup(source, &archive); err != nil {
+		t.Fatal(err)
+	}
+	writeTree(t, target, map[string]string{"runs/stem-0d-1.json": "measured here"})
+	if _, err := support.Restore(&archive, target, restoreTime()); err != nil {
+		t.Fatal(err)
+	}
+	if got := readTree(t, target)["runs/stem-0d-1.json"]; got != "measured here" {
+		t.Errorf("the run on the host after the restore = %q", got)
+	}
+}
+
+// A history that a restore would refuse is refused by the backup already.
+func TestBackupRefusesARunHistoryTooLargeToRestore(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	writeTree(t, dir, managedFiles())
+	for i := range 33 {
+		name := filepath.Join(dir, runstore.DirName, fmt.Sprintf("stem-%d.json", i))
+		if err := os.WriteFile(name, nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Truncate(name, runstore.MaxFileBytes); err != nil {
+			t.Fatal(err)
+		}
+	}
+	err := support.Backup(dir, io.Discard)
+	if err == nil || !strings.Contains(err.Error(), "528 MB") || !strings.Contains(err.Error(), "delete them") {
+		t.Errorf("Backup = %v, want the size and what to do", err)
+	}
+}
+
 func TestRestoreBringsTheLicenseBack(t *testing.T) {
 	source := t.TempDir()
 	activated, err := license.LoadFromDir(source)
@@ -363,7 +468,7 @@ func archiveOf(t *testing.T, entries ...tarEntry) []byte {
 func TestRestoreRefusesAnUnsafeArchiveAndChangesNothing(t *testing.T) {
 	good := tarEntry{name: "auth/credentials.sealed", body: "from the archive"}
 	many := make([]tarEntry, 0, 300)
-	for i := range 300 {
+	for i := range 257 + runstore.Limit {
 		many = append(
 			many,
 			tarEntry{name: "certs/f" + strings.Repeat("x", i%5) + string(rune('a'+i%26)) + string(rune('a'+i/26))},
@@ -388,7 +493,7 @@ func TestRestoreRefusesAnUnsafeArchiveAndChangesNothing(t *testing.T) {
 		{"run lock", archiveOf(t, good, tarEntry{name: "run.lock", body: "x"}), true},
 		{"instance lock", archiveOf(t, good, tarEntry{name: instance.LockFileName, body: "x"}), true},
 		{"an unmanaged directory", archiveOf(t, good, tarEntry{name: "logs/", typeflag: tar.TypeDir}), true},
-		{"oversized entry", archiveOf(t, good, tarEntry{name: "certs/big", size: 8<<20 + 1}), true},
+		{"oversized entry", archiveOf(t, good, tarEntry{name: "certs/big", size: runstore.MaxFileBytes + 1}), true},
 		{"too many entries", archiveOf(t, many...), true},
 		{"duplicate entry", archiveOf(t, good, good), true},
 		{"no state at all", archiveOf(t), false},

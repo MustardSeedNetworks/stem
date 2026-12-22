@@ -27,14 +27,17 @@ import (
 )
 
 const (
+	// DirName is the run history's directory under the data directory.
+	DirName = "runs"
+
 	// Limit is how many runs are kept; recording one more removes the oldest.
 	Limit = 500
 
 	fileSuffix = ".json"
 
-	// maxFileBytes bounds what is read back for one run. A real record is a
+	// MaxFileBytes bounds what is read back for one run. A real record is a
 	// few kilobytes per test.
-	maxFileBytes = 16 << 20
+	MaxFileBytes = 16 << 20
 )
 
 // ErrNotFound reports a run the store does not hold.
@@ -42,6 +45,12 @@ var ErrNotFound = errors.New("no such run")
 
 // idPattern is what may name a file in the directory.
 var idPattern = regexp.MustCompile(`^[a-z0-9-]{1,128}$`)
+
+// IsFile reports whether name, inside [DirName], is what a run is stored as.
+func IsFile(name string) bool {
+	id, isRun := strings.CutSuffix(name, fileSuffix)
+	return isRun && idPattern.MatchString(id)
+}
 
 // Run is the summary of one run: everything but its measurements.
 type Run struct {
@@ -108,11 +117,10 @@ func Open(dir string, trust securedir.Options) (*Store, error) {
 	}
 	var problems []error
 	for _, file := range files {
-		id, isRun := strings.CutSuffix(file.Name(), fileSuffix)
-		if !isRun || !idPattern.MatchString(id) {
+		if !IsFile(file.Name()) {
 			continue
 		}
-		record, readErr := s.read(id)
+		record, readErr := s.read(strings.TrimSuffix(file.Name(), fileSuffix))
 		if readErr != nil {
 			problems = append(problems, readErr)
 			continue
@@ -251,12 +259,12 @@ func (s *Store) read(id string) (Record, error) {
 		return Record{}, fmt.Errorf("open run %s: %w", id, err)
 	}
 	defer func() { _ = file.Close() }()
-	data, err := io.ReadAll(io.LimitReader(file, maxFileBytes+1))
+	data, err := io.ReadAll(io.LimitReader(file, MaxFileBytes+1))
 	if err != nil {
 		return Record{}, fmt.Errorf("read run %s: %w", id, err)
 	}
-	if len(data) > maxFileBytes {
-		return Record{}, fmt.Errorf("run %s is larger than %d bytes", id, maxFileBytes)
+	if len(data) > MaxFileBytes {
+		return Record{}, fmt.Errorf("run %s is larger than %d bytes", id, MaxFileBytes)
 	}
 	var record Record
 	if err = json.Unmarshal(data, &record); err != nil {

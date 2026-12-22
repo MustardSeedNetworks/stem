@@ -221,9 +221,12 @@ credential each time it starts.
 Stem keeps the newest 500 runs, one file each, in `runs/` under the data
 directory. **Results** shows the same runs in every browser, and they survive a
 restart. When run 501 ends, the oldest is removed. Deleting a run or clearing
-the history on that page removes it for everyone, after a confirmation. A
-backup does not include the runs: export the ones you need from **Results** as
-CSV or JSON first.
+the history on that page removes it for everyone, after a confirmation.
+
+`stem backup` includes the runs. `stem restore` adds them to the ones already on
+the host, so nothing measured since the backup is lost; a run you deleted since
+then comes back. If that makes more than 500, the oldest go when Stem starts. A
+run takes a few kilobytes per test, so a full history is usually a few megabytes.
 
 If `runs/` cannot be read or written, Stem still measures. It logs
 `event=run.history_unreadable` or `event=run.record_failed`, and the runs it
@@ -774,9 +777,9 @@ command.
 | `stem status [--json]` | Reports whether the daemon is running and ready, from `/__version` and `/health/ready` |
 | `stem logs [-f] [-n N]` | Shows the end of the service log: the systemd journal on Linux, `<data directory>/logs/stem.log` on macOS; `--file` names any other log |
 | `stem support-bundle [-o FILE]` | Writes a redacted diagnostics archive for support; read it before sending |
-| `stem backup [-o FILE]` | Archives the daemon's state: administrator credential store (sealed account and its key), reflector and update settings, TLS pair, report signing key, license, published descriptor |
+| `stem backup [-o FILE]` | Archives the daemon's state: administrator credential store (sealed account and its key), reflector and update settings, TLS pair, report signing key, license, published descriptor, run history |
 | `stem report verify FILE` | Checks that a PDF report is exactly the file a Stem signed, and prints the signing key's fingerprint |
-| `stem restore ARCHIVE` | Replaces the state from a backup; refused while the daemon runs, and the previous state is kept beside the data directory |
+| `stem restore ARCHIVE` | Replaces the state from a backup and adds its runs to those on the host; refused while the daemon runs, and the previous state is kept beside the data directory |
 | `stem version [--json]` | Prints the build; `--json` is the document the daemon serves at `/__version` |
 
 The web UI covers the same ground without a shell, under **Settings > Daemon**:
