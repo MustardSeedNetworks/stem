@@ -208,13 +208,15 @@ func (d *scriptedDataplane) executor(module string) (api.TestExecutor, error) {
 }
 
 // verdictCase is what a test type can measure. A nil field is an outcome the
-// type cannot have: passed is nil for a type with no acceptance criteria, and
-// ungraded is nil for a type whose measurement is always judged.
+// type cannot have: passed is nil for a type with no acceptance criteria,
+// ungraded is nil for a type whose measurement is always judged, and untimed is
+// nil for a type judged on no delay.
 type verdictCase struct {
 	passed   any
 	missed   any
 	ungraded any
 	silent   any // nothing sent, or nothing back; an error stands for a dataplane that refuses it
+	untimed  any // a pass, but for frames that came back and could not be timed
 }
 
 func y1564Steps(framesTx uint64) [4]dp.Y1564StepResult {
@@ -240,6 +242,10 @@ func isolationClass(tx, rx uint64) [8]dp.TSNClassResult {
 // verdictCases covers every test type. TestEveryTestTypeHasVerdictCases fails
 // when one is added without an entry here.
 func verdictCases() map[string]verdictCase {
+	untimedSteps := y1564Steps(1000)
+	untimedSteps[3].FramesTimed, untimedSteps[3].FramesUntimed = 999, 1
+	untimedMEFSteps := mefSteps(1000)
+	untimedMEFSteps[3].FramesTimed, untimedMEFSteps[3].FramesUntimed = 999, 1
 	noReturn := fmt.Errorf("test %w", dp.ErrNoFramesReturned)
 	y1564Config := func(pass bool) *dp.Y1564ConfigResult {
 		return &dp.Y1564ConfigResult{Steps: y1564Steps(1000), ServicePass: pass}
@@ -281,10 +287,12 @@ func verdictCases() map[string]verdictCase {
 		},
 		"y1564_config": {
 			passed: y1564Config(true), missed: y1564Config(false),
-			silent: &dp.Y1564ConfigResult{ServicePass: true},
+			silent:  &dp.Y1564ConfigResult{ServicePass: true},
+			untimed: &dp.Y1564ConfigResult{Steps: untimedSteps, ServicePass: true},
 		},
 		"y1564_perf": {
 			passed: y1564Perf(true), missed: y1564Perf(false), silent: &dp.Y1564PerfResult{ServicePass: true},
+			untimed: &dp.Y1564PerfResult{FramesTx: 1000, FramesTimed: 999, FramesUntimed: 1, ServicePass: true},
 		},
 		"y1564": {
 			passed: &dp.Y1564FullResult{Config: y1564Config(true), Performance: y1564Perf(true)},
@@ -293,9 +301,13 @@ func verdictCases() map[string]verdictCase {
 		},
 		"mef_config": {
 			passed: mefConfig(true), missed: mefConfig(false),
-			silent: &dp.MEFConfigResult{NumSteps: 4, OverallPassed: true},
+			silent:  &dp.MEFConfigResult{NumSteps: 4, OverallPassed: true},
+			untimed: &dp.MEFConfigResult{NumSteps: 4, Steps: untimedMEFSteps, OverallPassed: true},
 		},
-		"mef_perf": {passed: mefPerf(true), missed: mefPerf(false), silent: &dp.MEFPerfResult{OverallPassed: true}},
+		"mef_perf": {
+			passed: mefPerf(true), missed: mefPerf(false), silent: &dp.MEFPerfResult{OverallPassed: true},
+			untimed: &dp.MEFPerfResult{FramesTx: 1000, FramesTimed: 999, FramesUntimed: 1, OverallPassed: true},
+		},
 		"mef": {
 			passed: &dp.MEFFullResult{Config: mefConfig(true), Performance: mefPerf(true)},
 			// The dataplane skips the performance test after a failed
@@ -361,9 +373,10 @@ func verdictCases() map[string]verdictCase {
 			silent: &dp.TSNIsolationResult{NumClasses: 1, ClassResults: isolationClass(10, 0), OverallPassed: true},
 		},
 		"tsn_latency": {
-			passed: &dp.TSNLatencyResult{Samples: 10, OverallPassed: true},
-			missed: &dp.TSNLatencyResult{Samples: 10, LatencyMaxNs: 2194537},
-			silent: &dp.TSNLatencyResult{OverallPassed: true},
+			passed:  &dp.TSNLatencyResult{Samples: 10, OverallPassed: true},
+			missed:  &dp.TSNLatencyResult{Samples: 10, LatencyMaxNs: 2194537},
+			silent:  &dp.TSNLatencyResult{OverallPassed: true},
+			untimed: &dp.TSNLatencyResult{Samples: 9, Untimed: 1, OverallPassed: true},
 		},
 		"tsn": {
 			passed: &dp.TSNFullResult{TimingResult: dp.TSNTimingResult{Samples: 10}, OverallPassed: true},
@@ -438,6 +451,7 @@ func checkStoredRuns(t *testing.T, testType string, c verdictCase) {
 		{"missed", c.missed, modtypes.VerdictFail, "failed", "error"},
 		{"ungraded", c.ungraded, modtypes.VerdictInconclusive, "inconclusive", "completed"},
 		{"silent", c.silent, modtypes.VerdictError, "failed", "error"},
+		{"untimed", c.untimed, modtypes.VerdictError, "failed", "error"},
 	} {
 		if want.measurement == nil {
 			continue

@@ -89,17 +89,19 @@ func (c *Context) RunTSNLatencyTest(cfg *TSNConfig) (*TSNLatencyResult, error) {
 	}
 
 	return &TSNLatencyResult{
-		TrafficClass:  uint32(cResult.traffic_class),
-		Samples:       uint32(cResult.samples),
-		LatencyMinNs:  float64(cResult.latency_min_ns),
-		LatencyAvgNs:  float64(cResult.latency_avg_ns),
-		LatencyMaxNs:  float64(cResult.latency_max_ns),
-		Latency99Ns:   float64(cResult.latency_99_ns),
-		Latency999Ns:  float64(cResult.latency_999_ns),
-		JitterNs:      float64(cResult.jitter_ns),
-		LatencyPassed: bool(cResult.latency_passed),
-		JitterPassed:  bool(cResult.jitter_passed),
-		OverallPassed: bool(cResult.overall_passed),
+		TrafficClass:       uint32(cResult.traffic_class),
+		Samples:            uint64(cResult.samples),
+		Untimed:            uint64(cResult.untimed),
+		PercentileErrorPct: float64(cResult.percentile_error_pct),
+		LatencyMinNs:       float64(cResult.latency_min_ns),
+		LatencyAvgNs:       float64(cResult.latency_avg_ns),
+		LatencyMaxNs:       float64(cResult.latency_max_ns),
+		Latency99Ns:        float64(cResult.latency_99_ns),
+		Latency999Ns:       float64(cResult.latency_999_ns),
+		JitterNs:           float64(cResult.jitter_ns),
+		LatencyPassed:      bool(cResult.latency_passed),
+		JitterPassed:       bool(cResult.jitter_passed),
+		OverallPassed:      bool(cResult.overall_passed),
 	}, nil
 }
 
@@ -155,17 +157,19 @@ func (c *Context) RunTSNFullTest(cfg *TSNConfig) (*TSNFullResult, error) {
 	for i := range len(result.LatencyResults) {
 		lr := cResult.latency_results[i]
 		result.LatencyResults[i] = TSNLatencyResult{
-			TrafficClass:  uint32(lr.traffic_class),
-			Samples:       uint32(lr.samples),
-			LatencyMinNs:  float64(lr.latency_min_ns),
-			LatencyAvgNs:  float64(lr.latency_avg_ns),
-			LatencyMaxNs:  float64(lr.latency_max_ns),
-			Latency99Ns:   float64(lr.latency_99_ns),
-			Latency999Ns:  float64(lr.latency_999_ns),
-			JitterNs:      float64(lr.jitter_ns),
-			LatencyPassed: bool(lr.latency_passed),
-			JitterPassed:  bool(lr.jitter_passed),
-			OverallPassed: bool(lr.overall_passed),
+			TrafficClass:       uint32(lr.traffic_class),
+			Samples:            uint64(lr.samples),
+			Untimed:            uint64(lr.untimed),
+			PercentileErrorPct: float64(lr.percentile_error_pct),
+			LatencyMinNs:       float64(lr.latency_min_ns),
+			LatencyAvgNs:       float64(lr.latency_avg_ns),
+			LatencyMaxNs:       float64(lr.latency_max_ns),
+			Latency99Ns:        float64(lr.latency_99_ns),
+			Latency999Ns:       float64(lr.latency_999_ns),
+			JitterNs:           float64(lr.jitter_ns),
+			LatencyPassed:      bool(lr.latency_passed),
+			JitterPassed:       bool(lr.jitter_passed),
+			OverallPassed:      bool(lr.overall_passed),
 		}
 	}
 

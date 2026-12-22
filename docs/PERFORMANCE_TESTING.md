@@ -34,6 +34,17 @@ module's sequence.
 stem list-tests
 ```
 
+### Which frames a delay figure covers
+
+Every frame that comes back is timed, for the whole measured part of the run.
+The minimum, maximum and average are exact. Percentiles come from a histogram:
+a reported percentile is never below the true one, and above it by at most
+0.79 % (`PercentileErrorPct` in the results). Jitter, the mean deviation from
+the average, is high by at most 0.4 % of the average. The results give the
+number of frames timed. If a frame came back and could not be timed, the run
+ends in an error that says how many, because its delay limits were not judged
+on every frame.
+
 ---
 
 ## 2. Requirements
