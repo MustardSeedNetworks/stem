@@ -144,12 +144,16 @@ func (s *Server) handleChangePassword(w http.ResponseWriter, r *http.Request) {
 		s.sessions.SetCookies(w, tokens)
 		logging.AuditPasswordChange(r.Context(), r, claims.Username,
 			logging.PasswordChangeSuccess, "", "argon2id", "user_change")
+		authlog.Succeeded(r.Context(), logging.FromContext(r.Context()), r, authlog.EventPasswordChanged,
+			client, claims.Username)
 		apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, PasswordChangeResponse{SignedIn: true})
 	case errors.Is(err, passwordchange.ErrSignInAgain):
 		// The change stands; only the caller's new session failed to open.
 		s.sessions.ClearCookies(w)
 		logging.AuditPasswordChange(r.Context(), r, claims.Username,
 			logging.PasswordChangeSuccess, "", "argon2id", "user_change: "+err.Error())
+		authlog.Succeeded(r.Context(), logging.FromContext(r.Context()), r, authlog.EventPasswordChanged,
+			client, claims.Username)
 		apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, PasswordChangeResponse{SignedIn: false})
 	default:
 		s.writePasswordChangeError(w, r, claims.Username, err)

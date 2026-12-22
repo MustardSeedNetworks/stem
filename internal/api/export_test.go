@@ -3,6 +3,7 @@
 package api
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
 	"testing"
@@ -17,6 +18,49 @@ import (
 func InterfacesForTest(t testing.TB) ifapproval.Store {
 	t.Helper()
 	return testInterfaces(t)
+}
+
+// AuditRecords captures the default log for the rest of the test and returns
+// a function giving the records of one event so far, in order.
+func AuditRecords(t *testing.T) func(event string) []map[string]any {
+	t.Helper()
+	logs := captureLogs(t)
+	return func(event string) []map[string]any {
+		var records []map[string]any
+		for _, rec := range logs() {
+			if rec["event"] == event {
+				records = append(records, rec)
+			}
+		}
+		return records
+	}
+}
+
+// RequireAudit fails unless event was logged exactly once, naming username
+// and the caller's address, with every attribute in attrs.
+func RequireAudit(
+	t *testing.T, records func(string) []map[string]any, event, username string, attrs map[string]any,
+) {
+	t.Helper()
+	got := records(event)
+	if len(got) != 1 {
+		t.Fatalf("%d %s records, want 1: %v", len(got), event, got)
+	}
+	want := map[string]any{"username": username, "client_ip": "192.0.2.1"}
+	maps.Copy(want, attrs)
+	for key, value := range want {
+		if got[0][key] != value {
+			t.Errorf("%s: %s = %v, want %v", event, key, got[0][key], value)
+		}
+	}
+}
+
+// RequireNoAudit fails if event was logged.
+func RequireNoAudit(t *testing.T, records func(string) []map[string]any, event string) {
+	t.Helper()
+	if got := records(event); len(got) != 0 {
+		t.Fatalf("%s was logged and should not be: %v", event, got)
+	}
 }
 
 // BreakSetupCodes leaves s with a setup-code manager whose directory is a

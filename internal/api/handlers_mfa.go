@@ -143,6 +143,8 @@ func (s *Server) handleTOTPVerify(w http.ResponseWriter, r *http.Request) {
 	}
 	logging.AuditMFAAttempt(r.Context(), r, username, logging.MFAFactorTOTP,
 		logging.MFAResultSuccess, "enrolled")
+	authlog.FactorChanged(r.Context(), logging.FromContext(r.Context()), r,
+		authlog.EventFactorEnrolled, authlog.FactorTOTP, logging.SecurityClientIP(r, s.trustedProxies), username)
 	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, map[string]any{
 		jsonFieldSuccess: true,
 		"totpEnabled":    true,
@@ -190,6 +192,8 @@ func (s *Server) handleTOTPDisable(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	logging.AuditMFADisable(r.Context(), r, username, logging.MFAFactorTOTP)
+	authlog.FactorChanged(r.Context(), logging.FromContext(r.Context()), r,
+		authlog.EventFactorRemoved, authlog.FactorTOTP, logging.SecurityClientIP(r, s.trustedProxies), username)
 
 	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, map[string]any{
 		jsonFieldSuccess: true,
