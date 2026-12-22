@@ -45,6 +45,8 @@ type Pairing struct {
 	Certificate tls.Certificate
 	Fingerprint string
 	Created     time.Time
+	// MaxMbps is the most a session may ask for; 0 is no limit but the line.
+	MaxMbps float64
 
 	secretHash [sha256.Size]byte
 }
@@ -72,13 +74,15 @@ type savedPairing struct {
 	Key         []byte    `json:"key"`         // PEM
 	SecretHash  []byte    `json:"secretHash"`
 	Created     time.Time `json:"created"`
+	MaxMbps     float64   `json:"maxMbps,omitempty"`
 }
 
 // Create makes a new certificate and secret, replacing any pairing there was,
 // and returns the code to give to a test master. address is where the test
-// master reaches the session listener. The secret is in the code and nowhere
+// master reaches the session listener, and maxMbps the most a session may ask for,
+// or 0. The secret is in the code and nowhere
 // else.
-func (s *Store) Create(address string) (*Pairing, Code, error) {
+func (s *Store) Create(address string, maxMbps float64) (*Pairing, Code, error) {
 	code := Code{Address: address}
 	if _, err := rand.Read(code.Secret.value[:]); err != nil {
 		return nil, Code{}, fmt.Errorf("make the pairing secret: %w", err)
@@ -88,7 +92,9 @@ func (s *Store) Create(address string) (*Pairing, Code, error) {
 		return nil, Code{}, err
 	}
 	hash := code.Secret.hash()
-	saved := savedPairing{Certificate: certificate, Key: key, SecretHash: hash[:], Created: time.Now().UTC()}
+	saved := savedPairing{
+		Certificate: certificate, Key: key, SecretHash: hash[:], Created: time.Now().UTC(), MaxMbps: maxMbps,
+	}
 	pairing, err := saved.open()
 	if err != nil {
 		return nil, Code{}, err
@@ -154,6 +160,7 @@ func (s savedPairing) open() (*Pairing, error) {
 		Certificate: certificate,
 		Fingerprint: httpserver.Fingerprint(certificate.Certificate[0]),
 		Created:     s.Created,
+		MaxMbps:     s.MaxMbps,
 	}
 	if copy(pairing.secretHash[:], s.SecretHash) != sha256.Size {
 		return nil, errors.New("the saved pairing is damaged: replace the pairing code")

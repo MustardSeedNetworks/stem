@@ -96,9 +96,10 @@ It offers no way to continue with the new certificate.
 The reflector enforces every limit itself; the test master's request is only a
 request. A request above a limit is refused with the limit, not trimmed.
 
-- Rate: the operator's cap. **The default is the line rate.** A lower default would
+- Rate: a limit the operator can set when making the code, kept with the pairing.
+  **The default is the line rate.** A lower default would
   quietly make a TCP test measure Stem instead of the path.
-- Duration of one session: 1 hour by default, 24 hours at most.
+- Duration of one session: 1 hour.
 - TCP streams: 64.
 
 ### TCP test streams

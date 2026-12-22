@@ -31,6 +31,7 @@ export function MakePairingCodeDialog({
   const { t } = useTranslation(['common', 'settings']);
   // The address this page came from is one that reaches this computer.
   const [host, setHost] = useState(() => window.location.hostname);
+  const [limit, setLimit] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
@@ -48,7 +49,7 @@ export function MakePairingCodeDialog({
     setBusy(true);
     setError(null);
     try {
-      onMade(await makePairingCode(host.trim(), entered));
+      onMade(await makePairingCode(host.trim(), Number(limit), entered));
     } catch (thrown) {
       setError(toActionError(thrown));
     } finally {
@@ -98,6 +99,19 @@ export function MakePairingCodeDialog({
               disabled={busy}
               onChange={(event) => setHost(event.target.value)}
               data-testid="make-pairing-code-host"
+            />
+          )}
+        </FormField>
+        <FormField id="pairing-limit" label={t('pairing.limitLabel')} hint={t('pairing.limitHint')}>
+          {(control) => (
+            <Input
+              {...control}
+              type="number"
+              min={1}
+              value={limit}
+              disabled={busy}
+              onChange={(event) => setLimit(event.target.value)}
+              data-testid="make-pairing-code-limit"
             />
           )}
         </FormField>

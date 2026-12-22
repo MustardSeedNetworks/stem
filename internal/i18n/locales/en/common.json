@@ -425,7 +425,10 @@
     "replaceBody": "The code in use stops working at once, and a test that is running with it ends. Pair the test master again with the new code.",
     "hostLabel": "This reflector's address",
     "hostHint": "As the test master reaches it: an IP address or a name, with no port.",
-    "passwordHint": "Confirms that an administrator opens the port."
+    "passwordHint": "Confirms that an administrator opens the port.",
+    "limitLabel": "Rate limit (Mbps)",
+    "limitHint": "Optional. Leave it empty to let a test use the whole line: a lower limit can become the result of the test.",
+    "limited": "Tests may use at most {{mbps}} Mbps."
   },
   "paired": {
     "title": "Paired reflector",

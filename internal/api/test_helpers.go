@@ -134,7 +134,7 @@ func FeatureForTestTypeForTest(testType string) (string, bool) {
 // UsePairedReflectorForTest pairs the server with a reflector that grants every
 // session and is not there.
 func (s *Server) UsePairedReflectorForTest() error {
-	_, code, err := s.pairings.Create("192.0.2.10:3842")
+	_, code, err := s.pairings.Create("192.0.2.10:3842", 0)
 	if err != nil {
 		return err
 	}

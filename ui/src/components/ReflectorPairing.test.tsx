@@ -39,6 +39,7 @@ async function makeACode(): Promise<void> {
   const host = byId('make-pairing-code-host');
   await userEvent.clear(host);
   await userEvent.type(host, '192.0.2.10');
+  await userEvent.type(byId('make-pairing-code-limit'), '50');
   await userEvent.type(byId('make-pairing-code-password'), 'my password');
   await userEvent.click(byId('make-pairing-code-confirm'));
 }
@@ -54,14 +55,16 @@ afterEach(() => {
 
 describe('ReflectorPairing', () => {
   it('shows a new code until it is copied, and how to open the firewall', async () => {
-    vi.mocked(makePairingCode).mockResolvedValue({ code: CODE, pairing: on });
+    vi.mocked(makePairingCode).mockResolvedValue({ code: CODE, pairing: { ...on, maxMbps: 50 } });
     render(<ReflectorPairing supported={true} />);
 
     await makeACode();
 
-    expect(makePairingCode).toHaveBeenCalledWith('192.0.2.10', 'my password');
+    expect(makePairingCode).toHaveBeenCalledWith('192.0.2.10', 50, 'my password');
     expect(await screen.findByTestId('reflector-pairing-code')).toHaveTextContent(CODE);
     expect(byId('reflector-pairing-firewall')).toHaveTextContent('sudo ufw allow 3842/tcp');
+
+    expect(byId('reflector-pairing')).toHaveTextContent('50 Mbps');
 
     await userEvent.click(byId('reflector-pairing-copied'));
     expect(screen.queryByText(CODE)).not.toBeInTheDocument();

@@ -11,6 +11,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"net"
 	"net/http"
 	"net/netip"
@@ -51,7 +52,10 @@ type ReflectorPairing struct {
 	// Fingerprint is the session certificate's, to compare with what a test
 	// master shows.
 	Fingerprint string `json:"fingerprint,omitempty"`
-	Port        int    `json:"port"`
+	// MaxMbps is the most a session may ask for; absent when only the line
+	// limits it.
+	MaxMbps float64 `json:"maxMbps,omitempty"`
+	Port    int     `json:"port"`
 	// Firewall is how to open the port on this host. Stem cannot do it.
 	Firewall []FirewallCommand `json:"firewall"`
 	Session  *PairedSession    `json:"session,omitempty"`
@@ -75,6 +79,8 @@ type PairedSession struct {
 type ReflectorPairingRequest struct {
 	// Host is this reflector's address or name as the test master reaches it.
 	Host string `json:"host"`
+	// MaxMbps is the most a session may ask for; 0 for no limit but the line.
+	MaxMbps float64 `json:"maxMbps,omitempty"`
 }
 
 // ReflectorPairingCode answers with the code, the only time it is shown.
@@ -121,7 +127,12 @@ func (s *Server) makePairing(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, invalid)
 		return
 	}
-	code, err := s.refSessions.Pair(r.Context(), net.JoinHostPort(host, strconv.Itoa(sessionPort)))
+	if (req.MaxMbps != 0 && req.MaxMbps < 1) || req.MaxMbps > maxSessionMbps {
+		writeError(w, r, apierr.Invalid("maxMbps", fmt.Sprintf("The rate limit is from 1 to %d Mbps.", maxSessionMbps),
+			"Leave it empty to let a test use the whole line."))
+		return
+	}
+	code, err := s.refSessions.Pair(r.Context(), net.JoinHostPort(host, strconv.Itoa(sessionPort)), req.MaxMbps)
 	if err != nil {
 		writeError(w, r, apierr.Wrap(err, apierr.Internal, "Pairing could not be turned on.",
 			"Check that nothing else on this host uses TCP port "+strconv.Itoa(sessionPort)+
@@ -164,7 +175,7 @@ func (s *Server) reflectorPairing() ReflectorPairing {
 	port := strconv.Itoa(sessionPort)
 	status := s.refSessions.Status()
 	answer := ReflectorPairing{
-		Paired: status.Paired, Fingerprint: status.Fingerprint, Port: sessionPort,
+		Paired: status.Paired, Fingerprint: status.Fingerprint, MaxMbps: status.MaxMbps, Port: sessionPort,
 		Firewall: []FirewallCommand{
 			{
 				Tool:    "firewalld",

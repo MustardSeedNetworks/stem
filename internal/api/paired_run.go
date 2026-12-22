@@ -148,6 +148,9 @@ func sessionRefused(err error, address string) error {
 	case isRefusal && refused.Reason == refsession.ReasonIdle:
 		failure.Message = "The paired reflector is not running."
 		failure.Hint = "Start it on its Reflector page, then run the test again."
+	case isRefusal && refused.Reason == refsession.ReasonRate:
+		failure.Message = fmt.Sprintf("This test sends at line rate, and the reflector allows %g Mbps.", refused.Limit)
+		failure.Hint = "Make a new pairing code on the reflector with a higher rate limit, or none."
 	case isRefusal && refused.Reason == refsession.ReasonDuration:
 		failure.Message = fmt.Sprintf(
 			"This test could take longer than the %g minutes the reflector allows.",

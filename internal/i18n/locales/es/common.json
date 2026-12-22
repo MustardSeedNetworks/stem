@@ -425,7 +425,10 @@
     "replaceBody": "El código en uso deja de funcionar al instante, y la prueba en curso con él termina. Vuelva a emparejar el maestro de pruebas con el código nuevo.",
     "hostLabel": "Dirección de este reflector",
     "hostHint": "Tal como la alcanza el maestro de pruebas: una dirección IP o un nombre, sin puerto.",
-    "passwordHint": "Confirma que un administrador abre el puerto."
+    "passwordHint": "Confirma que un administrador abre el puerto.",
+    "limitLabel": "Límite de tasa (Mbps)",
+    "limitHint": "Opcional. Déjelo vacío para que una prueba use toda la línea: un límite menor puede convertirse en el resultado de la prueba.",
+    "limited": "Las pruebas pueden usar como máximo {{mbps}} Mbps."
   },
   "paired": {
     "title": "Reflector emparejado",

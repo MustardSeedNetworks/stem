@@ -79,7 +79,7 @@ func inventoryNames() []string {
 	return []string{
 		license.FileName, daemonconn.RelPath, "setup/setup-code", "recovery/recover", "recovery/recovery-token",
 		"auth/credentials.sealed", "auth/credential.key", apitoken.RelPath, "reflector.json", "update.json",
-		report.KeyRelPath,
+		report.KeyRelPath, "session/pairing.json", "session/reflector.json",
 	}
 }
 

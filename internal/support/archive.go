@@ -63,6 +63,8 @@ func stateFiles() []string {
 		"auth/credentials.sealed",
 		"auth/credential.key",
 		"reflector.json",
+		"session/pairing.json",
+		"session/reflector.json",
 		"update.json",
 		report.KeyRelPath,
 	}

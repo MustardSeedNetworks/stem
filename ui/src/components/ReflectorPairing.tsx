@@ -162,6 +162,9 @@ function PairingDetails({ pairing }: { pairing: Pairing }): ReactElement {
   const { t } = useTranslation('common');
   return (
     <>
+      {pairing.maxMbps ? (
+        <p className="text-sm">{t('pairing.limited', { mbps: pairing.maxMbps })}</p>
+      ) : null}
       <div className="text-sm">
         <p className="text-text-muted">{t('pairing.fingerprint')}</p>
         <p className="break-all font-mono text-xs">{pairing.fingerprint}</p>

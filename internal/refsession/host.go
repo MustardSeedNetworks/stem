@@ -55,12 +55,13 @@ func (h *Host) Resume(ctx context.Context) error {
 }
 
 // Pair makes a new pairing and its code, for a test master that reaches this
-// reflector at address. It replaces any pairing there was: that one's session
+// reflector at address, with sessions of at most maxMbps, or 0 for the limits the
+// host has. It replaces any pairing there was: that one's session
 // ends and its code stops working, even when the port cannot be opened again.
-func (h *Host) Pair(ctx context.Context, address string) (pairing.Code, error) {
+func (h *Host) Pair(ctx context.Context, address string, maxMbps float64) (pairing.Code, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	made, code, err := h.config.Store.Create(address)
+	made, code, err := h.config.Store.Create(address, maxMbps)
 	if err != nil {
 		return pairing.Code{}, err
 	}
@@ -91,6 +92,7 @@ type Status struct {
 	Paired      bool
 	Since       time.Time
 	Fingerprint string
+	MaxMbps     float64
 	// Session is the one in progress, or nil.
 	Session *Session
 }
@@ -103,7 +105,8 @@ func (h *Host) Status() Status {
 		return Status{}
 	}
 	return Status{
-		Paired: true, Since: h.pairing.Created, Fingerprint: h.pairing.Fingerprint, Session: h.server.Current(),
+		Paired: true, Since: h.pairing.Created, Fingerprint: h.pairing.Fingerprint, MaxMbps: h.pairing.MaxMbps,
+		Session: h.server.Current(),
 	}
 }
 
@@ -114,7 +117,11 @@ func (h *Host) serve(ctx context.Context, p *pairing.Pairing) error {
 	}
 	// The listener outlives the request that opened it.
 	serving, stop := context.WithCancel(context.WithoutCancel(ctx))
-	server := NewServer(p, h.config.ServerConfig)
+	config := h.config.ServerConfig
+	if p.MaxMbps > 0 {
+		config.Limits.RateMbps = min(config.Limits.RateMbps, p.MaxMbps)
+	}
+	server := NewServer(p, config)
 	stopped := make(chan struct{})
 	go func() {
 		defer close(stopped)

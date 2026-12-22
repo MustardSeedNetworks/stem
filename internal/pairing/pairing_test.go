@@ -35,7 +35,7 @@ func newStore(t *testing.T) (*pairing.Store, string) {
 
 func pair(t *testing.T, s *pairing.Store) (*pairing.Pairing, pairing.Code) {
 	t.Helper()
-	made, code, err := s.Create(address)
+	made, code, err := s.Create(address, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -95,7 +95,7 @@ func TestRemovingAPairingLeavesNone(t *testing.T) {
 		load   func() error
 	}{
 		{
-			"reflector", func() error { _, _, err := s.Create(address); return err }, s.Remove,
+			"reflector", func() error { _, _, err := s.Create(address, 0); return err }, s.Remove,
 			func() error { _, err := s.Load(); return err },
 		},
 		{

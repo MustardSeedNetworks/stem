@@ -29,6 +29,8 @@ func sentinels() map[string]string {
 		"recovery token":  "SENTINEL-RECOVERY-TOKEN-6b6b",
 		"private key":     "SENTINEL-PRIVATE-KEY-BYTES-0c0c",
 		"environment":     "SENTINEL-JWT-SECRET-1d1d",
+		"pairing key":     "SENTINEL-PAIRING-KEY-7c7c",
+		"pairing secret":  "SENTINEL-PAIRING-SECRET-8d8d",
 		"update source":   "SENTINEL-MIRROR-PASSWORD-3e3e",
 		"log value":       "SENTINEL-ONLY-IN-THE-LOG-4f4f",
 	}
@@ -49,6 +51,8 @@ func bundleDataDir(t *testing.T) string {
 		"recovery/recovery-token": s["recovery token"],
 		"certs/server.crt":        "-----BEGIN CERTIFICATE-----\nPUBLIC\n-----END CERTIFICATE-----\n",
 		"certs/server.key":        "-----BEGIN PRIVATE KEY-----\n" + s["private key"] + "\n-----END PRIVATE KEY-----\n",
+		"session/pairing.json":    `{"key":"` + s["pairing key"] + `"}`,
+		"session/reflector.json":  `{"secret":"` + s["pairing secret"] + `"}`,
 		"stem.db":                 "a file that is not on the allow-list",
 	})
 	return dir
@@ -125,7 +129,10 @@ func TestBundleCarriesNoCredential(t *testing.T) {
 	}
 	for name := range files {
 		if strings.Contains(name, "setup") || strings.Contains(name, "recovery") || strings.Contains(name, "license") ||
-			strings.Contains(name, "certs") || strings.Contains(name, "stem.db") || strings.Contains(name, "auth") {
+			strings.Contains(
+				name,
+				"certs",
+			) || strings.Contains(name, "session") || strings.Contains(name, "stem.db") || strings.Contains(name, "auth") {
 			t.Errorf("the bundle carries a file that is not on the allow-list: %s", name)
 		}
 	}

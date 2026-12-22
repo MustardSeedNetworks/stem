@@ -92,7 +92,7 @@ func pairedWith(t *testing.T, f *broadcastReflector) pairing.Code {
 		Failed:   func(err error) { t.Errorf("the session port stopped: %v", err) },
 	})
 	t.Cleanup(host.Close)
-	code, err := host.Pair(t.Context(), ln.Addr().String())
+	code, err := host.Pair(t.Context(), ln.Addr().String(), 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -220,6 +220,7 @@ func TestAFailedSessionSaysWhatToDo(t *testing.T) {
 		"too many wrong":             refused(refsession.ReasonLocked),
 		"another test master":        refused(refsession.ReasonBusy),
 		"is not running":             refused(refsession.ReasonIdle),
+		"allows 3600 Mbps":           refused(refsession.ReasonRate),
 		"longer than the 60 minutes": refused(refsession.ReasonDuration),
 		"refused the test":           refused(refsession.ReasonRequest),
 		"code replaced":              sessionEnded(refsession.ReasonRevoked),

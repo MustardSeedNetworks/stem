@@ -57,6 +57,9 @@
         "fingerprint": {
           "type": "string"
         },
+        "maxMbps": {
+          "type": "number"
+        },
         "port": {
           "type": "integer"
         },

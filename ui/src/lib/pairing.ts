@@ -18,16 +18,20 @@ export async function readPairing(): Promise<ReflectorPairing> {
   return (await response.json()) as ReflectorPairing;
 }
 
-/** Make a code for a test master that reaches this reflector at `host`. */
+/**
+ * Make a code for a test master that reaches this reflector at `host`, and may ask
+ * for at most `maxMbps`; 0 is no limit but the line.
+ */
 export async function makePairingCode(
   host: string,
+  maxMbps: number,
   password: string,
 ): Promise<ReflectorPairingCode> {
   const headers = await stepUpHeaders(password);
   const response = await throwIfFailed(
     await authFetch(REFLECTOR_PAIRING_ENDPOINT, {
       method: 'POST',
-      body: JSON.stringify({ host }),
+      body: JSON.stringify({ host, maxMbps }),
       headers,
     }),
   );

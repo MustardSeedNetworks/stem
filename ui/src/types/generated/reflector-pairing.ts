@@ -12,6 +12,7 @@ export interface ReflectorPairing {
   paired: boolean;
   since?: string;
   fingerprint?: string;
+  maxMbps?: number;
   port: number;
   firewall: FirewallCommand[];
   session?: PairedSession;

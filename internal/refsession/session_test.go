@@ -84,7 +84,7 @@ func serve(t *testing.T, limits refsession.Limits, prepare refsession.Prepare) *
 		t.Fatal(err)
 	}
 	store := newStore(t)
-	paired, code, err := store.Create(ln.Addr().String())
+	paired, code, err := store.Create(ln.Addr().String(), 0)
 	if err != nil {
 		t.Fatal(err)
 	}

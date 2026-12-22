@@ -4,6 +4,7 @@ package api
 
 import (
 	"encoding/json"
+	"errors"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -193,6 +194,27 @@ func TestATestMasterKeepsItsReflector(t *testing.T) {
 			http.StatusBadRequest, apierr.InvalidInput)
 		if refusal.Field != "code" || strings.Contains(refusal.Message, "AAAA") {
 			t.Errorf("%.12q: %+v, want a refusal of the code field", code, refusal)
+		}
+	}
+}
+
+func TestTheOperatorsRateLimitRefusesAFasterSession(t *testing.T) {
+	s, bearer := pairingServer(t)
+	stepUp := func() map[string]string { return map[string]string{StepUpHeader: grantedToken(t, s, bearer)} }
+	made := answered[ReflectorPairingCode](t, send(t, s, http.MethodPost, pairingPath, bearer,
+		`{"host":"192.0.2.10","maxMbps":50}`, stepUp()))
+	if made.Pairing.MaxMbps != 50 {
+		t.Errorf("limit = %g Mbps, want 50", made.Pairing.MaxMbps)
+	}
+	_, err := openSession(t, s, made.Code) // asks for 100
+	refused, ok := errors.AsType[*refsession.RefusedError](err)
+	if !ok || refused.Reason != refsession.ReasonRate || refused.Limit != 50 {
+		t.Errorf("err = %v, want a refusal above 50 Mbps", err)
+	}
+	for _, limit := range []string{"-1", "0.5", "400001"} {
+		w := send(t, s, http.MethodPost, pairingPath, bearer, `{"host":"192.0.2.10","maxMbps":`+limit+`}`, stepUp())
+		if refusal := requireActionable(t, w, http.StatusBadRequest, apierr.InvalidInput); refusal.Field != "maxMbps" {
+			t.Errorf("%s: field = %q, want maxMbps", limit, refusal.Field)
 		}
 	}
 }
