@@ -223,6 +223,10 @@ type Server struct {
 	// main CI job builds with CGO_ENABLED=0, so availability is a test
 	// input, not a property of the host running the tests.
 	dataplaneAvailability func() (available bool, reason string)
+
+	// lineRateBps reports an interface's line rate. If nil,
+	// [dataplane.LineRateBps] is used; tests set it.
+	lineRateBps func(iface string) uint64
 }
 
 var (

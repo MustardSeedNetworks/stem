@@ -7,6 +7,7 @@
  */
 
 import { PasskeyRecovery } from '@mustardseednetworks/auth-ui/recovery';
+import { RestartProgress } from '@mustardseednetworks/auth-ui/restart-progress';
 import {
   AuthGate,
   FileRecovery,
@@ -17,6 +18,7 @@ import {
 } from '@mustardseednetworks/auth-ui/signin';
 import { type ReactElement, type ReactNode, useCallback, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
+import { probeVersion } from '../../lib/restart';
 import { useAuthStore } from '../../stores/auth-store';
 import { ProductMark } from '../../ui/ProductMark';
 import { ActionErrorNotice } from '../ActionErrorNotice';
@@ -28,7 +30,6 @@ import {
   createPasskeyRecoveryAdapter,
   createSignInAdapter,
 } from './adapters';
-import { RestartProgress } from './RestartProgress';
 
 function AuthFrame({ children }: { children: ReactNode }): ReactElement {
   const { t } = useTranslation('common');
@@ -128,15 +129,28 @@ function Setup({ recheck }: { recheck: () => void }): ReactElement {
 }
 
 export function SignInGate({ children }: { children: ReactNode }): ReactElement {
-  const { t } = useTranslation(['security', 'recovery']);
+  const { t } = useTranslation(['security', 'recovery', 'settings']);
   const restartingSince = useAuthStore((s) => s.restartingSince);
+  const finishRestart = useAuthStore((s) => s.finishRestart);
   const adapter = useMemo(() => createAuthGateAdapter(t), [t]);
+  const restartCopy = useMemo(
+    () => ({
+      restarting: t('settings:daemon.restarting'),
+      restartingDetail: t('settings:daemon.restartingDetail'),
+      slowMessage: t('settings:daemon.restartSlow'),
+      slowHint: t('settings:daemon.restartSlowHint'),
+      keepWaiting: t('settings:daemon.keepWaiting'),
+    }),
+    [t],
+  );
 
   if (restartingSince !== null) {
     return (
       <RestartProgress
         since={restartingSince}
-        onBack={() => useAuthStore.getState().finishRestart()}
+        probe={probeVersion}
+        onBack={finishRestart}
+        copy={restartCopy}
       />
     );
   }

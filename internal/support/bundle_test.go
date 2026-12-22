@@ -44,7 +44,7 @@ func bundleDataDir(t *testing.T) string {
 		"reflector.json":          `{"interface":"eth0","profile":"netally"}`,
 		"update.json":             `{"automatic":true,"source":"https://deploy:` + s["update source"] + `@mirror.example/stem"}`,
 		"cli/daemon.json":         `{"url":"https://127.0.0.1:8444","token":"` + s["descriptor"] + `","tlsFingerprint":"AB:CD"}`,
-		".config/stem/.license":   s["licence file"] + "\n",
+		".license":                s["licence file"] + "\n",
 		"setup/setup-code":        s["first-run token"],
 		"recovery/recovery-token": s["recovery token"],
 		"certs/server.crt":        "-----BEGIN CERTIFICATE-----\nPUBLIC\n-----END CERTIFICATE-----\n",

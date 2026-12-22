@@ -38,7 +38,8 @@ test.describe('run plan', () => {
   });
 
   test('runs RFC 2544 throughput then latency, in order, each measuring', async ({ page }) => {
-    // Two one-second-trial searches with their warmups.
+    // Two searches of about ten one-second trials for each of two sizes: on the
+    // bench's 20 Mb/s line a search runs to its end, not to the generator's limit.
     test.setTimeout(180_000);
 
     await page.goto('/tests/benchmark');
@@ -55,6 +56,7 @@ test.describe('run plan', () => {
       await rfc2544.getByRole('checkbox', { name: size, exact: true }).uncheck();
     }
     await rfc2544.getByLabel('Duration per Test (s)').fill('1');
+    await rfc2544.getByLabel('Warmup Duration (s)').fill('0');
     await rfc2544.getByLabel('Number of Trials').fill('1');
 
     const suiteId = await startOnBench(page);

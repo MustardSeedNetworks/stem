@@ -36,7 +36,7 @@ func stateKeyFor(t *testing.T, mgr *Manager) []byte {
 // exported call can do.
 func rewriteState(t *testing.T, dir string, mgr *Manager, mutate func(*ActivationState)) {
 	t.Helper()
-	path := filepath.Join(dir, licenseFileName)
+	path := filepath.Join(dir, FileName)
 
 	raw, readErr := os.ReadFile(filepath.Clean(path))
 	if readErr != nil {
@@ -117,7 +117,7 @@ func dirWithUnreadableLicence(t *testing.T) string {
 		t.Skip("root reads a 0000 file; the case cannot be built")
 	}
 	dir, _ := startedTrial(t)
-	if err := os.Chmod(filepath.Join(dir, licenseFileName), 0o000); err != nil {
+	if err := os.Chmod(filepath.Join(dir, FileName), 0o000); err != nil {
 		t.Fatalf("chmod: %v", err)
 	}
 	return dir
@@ -127,7 +127,7 @@ func dirWithUnreadableLicence(t *testing.T) string {
 func dirWithMalformedLicence(t *testing.T) string {
 	t.Helper()
 	dir, _ := startedTrial(t)
-	path := filepath.Join(dir, licenseFileName)
+	path := filepath.Join(dir, FileName)
 	if err := os.WriteFile(path, []byte("not a licence"), 0o600); err != nil {
 		t.Fatalf("write: %v", err)
 	}
@@ -280,7 +280,7 @@ func TestLoadUsesTheDataDirectory(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("USERPROFILE", t.TempDir())
 
-	want := filepath.Join(dataDir, licenseFileName)
+	want := filepath.Join(dataDir, FileName)
 	if got := DefaultLicensePath(); got != want {
 		t.Fatalf("DefaultLicensePath() = %q, want %q", got, want)
 	}
@@ -309,7 +309,7 @@ func TestLoadUsesTheDataDirectory(t *testing.T) {
 // license cannot drift from the descriptor the CLI looks for.
 func TestLoadFollowsThePackagedDataDirectory(t *testing.T) {
 	t.Setenv("STEM_DATA_DIR", "")
-	if got, want := DefaultLicensePath(), filepath.Join(daemonconn.ServiceDataDir(), licenseFileName); got != want {
+	if got, want := DefaultLicensePath(), filepath.Join(daemonconn.ServiceDataDir(), FileName); got != want {
 		t.Fatalf("DefaultLicensePath() = %q, want %q", got, want)
 	}
 }

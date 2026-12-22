@@ -27,14 +27,15 @@
 struct pacing_ctx {
     /* Target rate */
     uint64_t line_rate_bps; /* Original line rate (for rate changes) */
-    uint64_t target_pps;    /* Target packets per second */
     uint64_t target_bps;    /* Target bits per second */
     double   frame_size;    /* Frame size, or a mix's mean, for rate calculation */
 
     /* Timing */
-    uint64_t interval_ns; /* Nanoseconds between packets */
-    uint64_t next_tx_ns;  /* Next allowed TX time */
-    uint64_t start_ns;    /* Start timestamp */
+    uint64_t interval_ns;   /* Whole nanoseconds between packets */
+    double   interval_frac; /* The rest of the interval, below 1 ns */
+    double   frac_owed;     /* Fractions carried since the last whole nanosecond */
+    uint64_t next_tx_ns;    /* Next allowed TX time */
+    uint64_t start_ns;      /* Start timestamp */
 
     /* Statistics */
     uint64_t packets_sent;
@@ -94,6 +95,21 @@ static inline void sleep_wait_until(uint64_t target_ns)
  * Pacing API
  * ============================================================================ */
 
+/* The interval between frames at rate_pct of line rate; the wire carries 8 bytes
+ * of preamble and 12 of inter-frame gap with every frame. Rounded to whole
+ * nanoseconds or whole frames a second, a rate came out up to 0.4 % high at
+ * 10 Gb/s and 3 % low at a few frames a second, and neither is the CIR. */
+static void set_rate(pacing_ctx_t *ctx, double rate_pct)
+{
+    ctx->target_bps          = (uint64_t)(ctx->line_rate_bps * rate_pct / 100.0);
+    const double wire_bits   = (ctx->frame_size + 20.0) * 8.0;
+    const double interval_ns = ctx->target_bps > 0
+                                   ? wire_bits * (double)NS_PER_SEC / (double)ctx->target_bps
+                                   : (double)NS_PER_SEC;
+    ctx->interval_ns         = (uint64_t)interval_ns;
+    ctx->interval_frac       = interval_ns - (double)ctx->interval_ns;
+}
+
 /**
  * Create pacing context
  *
@@ -114,17 +130,7 @@ pacing_ctx_t *pacing_create(uint64_t line_rate_bps, double frame_size, double ra
     ctx->enabled       = true;
     ctx->use_busy_wait = false; /* Default to sleep-based for CPU efficiency */
 
-    /* Calculate target rates; the wire carries 8 bytes of preamble and 12 of
-     * inter-frame gap with every frame */
-    ctx->target_bps = (uint64_t)(line_rate_bps * rate_pct / 100.0);
-    ctx->target_pps = (uint64_t)((double)ctx->target_bps / ((frame_size + 20.0) * 8.0));
-
-    /* Calculate inter-packet interval */
-    if (ctx->target_pps > 0) {
-        ctx->interval_ns = NS_PER_SEC / ctx->target_pps;
-    } else {
-        ctx->interval_ns = NS_PER_SEC; /* 1 pps minimum */
-    }
+    set_rate(ctx, rate_pct);
 
     /* Initialize timing */
     ctx->start_ns   = get_time_ns();
@@ -145,15 +151,7 @@ void pacing_set_rate(pacing_ctx_t *ctx, double rate_pct)
         return;
     }
 
-    /* Recalculate target rates from stored line rate */
-    ctx->target_bps = (uint64_t)(ctx->line_rate_bps * rate_pct / 100.0);
-    ctx->target_pps = (uint64_t)((double)ctx->target_bps / ((ctx->frame_size + 20.0) * 8.0));
-
-    if (ctx->target_pps > 0) {
-        ctx->interval_ns = NS_PER_SEC / ctx->target_pps;
-    } else {
-        ctx->interval_ns = NS_PER_SEC; /* 1 pps minimum */
-    }
+    set_rate(ctx, rate_pct);
 }
 
 /**
@@ -214,7 +212,9 @@ uint32_t pacing_wait(pacing_ctx_t *ctx, uint32_t max, uint64_t *now_ns)
             sleep_wait_until(ctx->next_tx_ns);
         }
     } else {
-        uint64_t due = (now - ctx->next_tx_ns) / ctx->interval_ns + 1;
+        uint64_t due = (uint64_t)((double)(now - ctx->next_tx_ns) /
+                                  ((double)ctx->interval_ns + ctx->interval_frac)) +
+                       1;
         if (due > max) {
             ctx->overruns++;
             ctx->next_tx_ns = now;
@@ -223,7 +223,10 @@ uint32_t pacing_wait(pacing_ctx_t *ctx, uint32_t max, uint64_t *now_ns)
         owed = (uint32_t)due;
     }
 
-    ctx->next_tx_ns += ctx->interval_ns * owed;
+    ctx->frac_owed += ctx->interval_frac * owed;
+    const uint64_t whole_ns = (uint64_t)ctx->frac_owed;
+    ctx->frac_owed -= (double)whole_ns;
+    ctx->next_tx_ns += ctx->interval_ns * owed + whole_ns;
 
     *now_ns = get_time_ns();
     return owed;
@@ -312,6 +315,7 @@ void pacing_reset(pacing_ctx_t *ctx)
 
     ctx->start_ns      = get_time_ns();
     ctx->next_tx_ns    = ctx->start_ns;
+    ctx->frac_owed     = 0;
     ctx->packets_sent  = 0;
     ctx->bytes_sent    = 0;
     ctx->pacing_delays = 0;

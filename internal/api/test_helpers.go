@@ -97,6 +97,12 @@ func SessionIDFromJWTForTest(token string) string {
 	return csrf.SessionKey(token)
 }
 
+// UseLineRateForTest sets the line rate the server believes every interface
+// has, in bits per second.
+func (s *Server) UseLineRateForTest(bps uint64) {
+	s.lineRateBps = func(string) uint64 { return bps }
+}
+
 // UseDataplaneAvailabilityForTest swaps the probe behind
 // /api/v1/capabilities and the dataplane gate on mode, reflector-config
 // and test-start requests. The fn returns (available, reason); reason is
