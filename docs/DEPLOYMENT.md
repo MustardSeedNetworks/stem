@@ -433,7 +433,9 @@ The `.pkg` is the primary install. It installs `/usr/local/stem/stem` and
 `/Library/LaunchDaemons/com.stem.plist` and `com.stem.update.plist`, then
 bootstraps both. The `.pkg` is signed with a Developer ID Installer certificate,
 notarized by Apple and stapled, so a double-click install passes Gatekeeper.
-Check the download against the release's `checksums.txt` and `.cosign.bundle` first. Installing a newer `.pkg`
+Check the download against the release's `checksums.txt` and `.cosign.bundle` first. It links
+`/usr/local/bin/stem` to the binary, so the `stem` commands on this page work;
+a file you put there yourself stays. Installing a newer `.pkg`
 over an existing install stops the daemon, replaces the binary and plists,
 and starts it again; `auth/`, `certs/`, `data/` and `cli/` are never touched.
 The installer's "Trust Stem's certificate" choice is ticked by default ("Lets

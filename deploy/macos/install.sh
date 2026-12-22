@@ -24,6 +24,15 @@ mkdir -p "$INSTALL_DIR/logs"
 install -m 755 "$BINARY" "$INSTALL_DIR/stem"
 chown -R root:wheel "$INSTALL_DIR"
 
+# As the .pkg does: `stem` on the PATH, and a file someone else put there stays.
+COMMAND_LINK="/usr/local/bin/stem"
+mkdir -p "$(dirname "$COMMAND_LINK")"
+if [[ ! -e "$COMMAND_LINK" && ! -L "$COMMAND_LINK" ]]; then
+    ln -s "$INSTALL_DIR/stem" "$COMMAND_LINK"
+elif [[ "$(readlink "$COMMAND_LINK")" != "$INSTALL_DIR/stem" ]]; then
+    echo "warning: $COMMAND_LINK is not this install's; run $INSTALL_DIR/stem instead" >&2
+fi
+
 install -m 644 -o root -g wheel "$SCRIPT_DIR/launchd/com.stem.plist" "$DAEMON_PLIST"
 # The daily update check exits before any network call until an operator
 # runs `stem update --mode automatic` and first-run setup is complete.
