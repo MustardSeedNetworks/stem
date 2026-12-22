@@ -62,7 +62,7 @@ repos:
       - id: clang-format
         types_or: [c, c++]
 
-  # Same versions and flags as the workflow-lint job in ci.yml. zizmor runs
+  # Same versions and flags as the short-checks job in ci.yml. zizmor runs
   # offline here so the hook needs no token; CI runs its online audits.
   - repo: https://github.com/rhysd/actionlint
     rev: v1.7.12
@@ -162,7 +162,7 @@ repos:
         require_serial: true
         stages: [pre-push]
 
-      # The same check the quality job runs: @playwright/test and the CI
+      # The same check the short-checks job runs: @playwright/test and the CI
       # Playwright image must move together.
       - id: playwright-pin
         name: Playwright npm/image pin
