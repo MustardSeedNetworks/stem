@@ -41,7 +41,7 @@ export interface RunPlanStep {
 export interface TestConfig {
   rfc2544?: RFC2544TestConfig;
   rfc2889?: RFC2889TestConfig;
-  rfc6349?: RFC6349TestConfig;
+  pathCheck?: PathCheckTestConfig;
   y1564?: Y1564TestConfig;
   y1731?: Y1731TestConfig;
   tsn?: TSNTestConfig;
@@ -70,7 +70,7 @@ export interface RFC2889TestConfig {
   portCount: number;
   pattern: number;
 }
-export interface RFC6349TestConfig {
+export interface PathCheckTestConfig {
   targetRateMbps: number;
   minRTTMs: number;
   maxRTTMs: number;
@@ -78,7 +78,6 @@ export interface RFC6349TestConfig {
   duration: number;
   parallelStreams: number;
   mss: number;
-  mode: number;
 }
 export interface Y1564TestConfig {
   cir: number;

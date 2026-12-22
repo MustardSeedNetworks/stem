@@ -197,22 +197,22 @@ TEST(rfc2889_trial_duration)
 }
 
 /* ============================================================================
- * RFC 6349 Configuration Tests
+ * Path Check Configuration Tests
  * ============================================================================ */
 
-TEST(rfc6349_default_config_values)
+TEST(pathcheck_default_config_values)
 {
-    rfc6349_config_t config;
-    rfc6349_default_config(&config);
+    pathcheck_config_t config;
+    pathcheck_default_config(&config);
 
     /* Should have reasonable TCP defaults */
     ASSERT_GT(config.mss, 0);
     ASSERT_LE(config.mss, 65535);
 }
 
-TEST(rfc6349_default_config_null)
+TEST(pathcheck_default_config_null)
 {
-    rfc6349_default_config(NULL);
+    pathcheck_default_config(NULL);
     ASSERT_TRUE(1);
 }
 
@@ -456,9 +456,9 @@ int main(void)
     RUN_TEST(rfc2889_default_config_null);
     RUN_TEST(rfc2889_trial_duration);
 
-    TEST_SUITE("RFC 6349 Configuration");
-    RUN_TEST(rfc6349_default_config_values);
-    RUN_TEST(rfc6349_default_config_null);
+    TEST_SUITE("Path Check Configuration");
+    RUN_TEST(pathcheck_default_config_values);
+    RUN_TEST(pathcheck_default_config_null);
 
     TEST_SUITE("SLA Threshold Validation");
     RUN_TEST(sla_frame_delay_pass);

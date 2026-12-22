@@ -116,20 +116,20 @@ func TestModuleCanRun(t *testing.T) {
 
 	// Test invalid test types - trafficgen should NOT run other module tests.
 	invalidTests := []string{
-		"rfc2544_throughput", // Benchmark module.
-		"rfc2544_latency",    // Benchmark module.
-		"rfc2544_frame_loss", // Benchmark module.
-		"y1564",              // ServiceTest module.
-		"y1564_config",       // ServiceTest module.
-		"y1731_delay",        // Measure module.
-		"rfc2889_forwarding", // Certify module.
-		"rfc6349_throughput", // Certify module.
-		"reflect",            // Reflector module (moved from trafficgen).
-		"invalid",            // Nonexistent.
-		"",                   // Empty string.
-		"trafficgen",         // Invalid (module name, not test type).
-		"stream",             // Invalid (not the full test type).
-		"custom",             // Invalid (not the full test type).
+		"rfc2544_throughput",   // Benchmark module.
+		"rfc2544_latency",      // Benchmark module.
+		"rfc2544_frame_loss",   // Benchmark module.
+		"y1564",                // ServiceTest module.
+		"y1564_config",         // ServiceTest module.
+		"y1731_delay",          // Measure module.
+		"rfc2889_forwarding",   // Certify module.
+		"pathcheck_throughput", // Certify module.
+		"reflect",              // Reflector module (moved from trafficgen).
+		"invalid",              // Nonexistent.
+		"",                     // Empty string.
+		"trafficgen",           // Invalid (module name, not test type).
+		"stream",               // Invalid (not the full test type).
+		"custom",               // Invalid (not the full test type).
 	}
 	for _, test := range invalidTests {
 		if m.CanRun(test) {

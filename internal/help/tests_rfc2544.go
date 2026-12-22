@@ -60,7 +60,7 @@ func rfc2544ThroughputUsage() testHelpUsage {
 	• Quality assurance for network upgrades
 	• SLA verification for service providers`,
 		WhenNotToUse: `• If you need latency measurements (use Latency test instead)
-	• For TCP application performance (use RFC 6349 TCP Throughput)
+	• For TCP application performance (Stem does not measure TCP transfers)
 	• For switch MAC table testing (use RFC 2889 tests)
 	• For carrier ethernet service activation (use Y.1564)
 	• If network is in production and can't tolerate test traffic`,

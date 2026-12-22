@@ -6,9 +6,9 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { defaultPathCheckConfig } from '../components/PathCheckConfigForm';
 import { defaultRFC2544Config } from '../components/RFC2544ConfigForm';
 import { defaultRFC2889Config } from '../components/RFC2889ConfigForm';
-import { defaultRFC6349Config } from '../components/RFC6349ConfigForm';
 import { defaultTrafficGenConfig } from '../components/TrafficGenConfigForm';
 import { defaultTSNConfig } from '../components/TSNConfigForm';
 import { defaultY1564Config } from '../components/Y1564ConfigForm';
@@ -50,8 +50,8 @@ function setContext(selectedTests: string[], toggleTest = vi.fn()): void {
     setRFC2544Config: () => {},
     rfc2889Config: defaultRFC2889Config,
     setRFC2889Config: () => {},
-    rfc6349Config: defaultRFC6349Config,
-    setRFC6349Config: () => {},
+    pathCheckConfig: defaultPathCheckConfig,
+    setPathCheckConfig: () => {},
     y1564Config: defaultY1564Config,
     setY1564Config: () => {},
     y1731Config: defaultY1731Config,
@@ -108,7 +108,7 @@ const pages = [
   {
     name: 'Certify',
     Page: CertifyPage,
-    pickers: ['rfc2889', 'rfc6349', 'tsn'],
+    pickers: ['rfc2889', 'pathCheck', 'tsn'],
     selected: 'rfc2889_forwarding',
     form: 'rfc2889-config-form',
   },

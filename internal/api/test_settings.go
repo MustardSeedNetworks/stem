@@ -11,7 +11,15 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 )
 
-const maxPercent = 100.0
+const (
+	maxPercent = 100.0
+
+	// The segment sizes a path check can send: IPv4's minimum (RFC 9293) to the
+	// payload of a 9000-byte packet.
+	minMSS     = 536
+	maxMSS     = 8960
+	maxStreams = 64
+)
 
 // validateTestSettings refuses a setting the step's test cannot honour, naming
 // the field. A setting that was accepted and then ignored would leave the run
@@ -22,6 +30,9 @@ func validateTestSettings(step RunPlanStep) error {
 	}
 	if tsn := step.Config.TSN; tsn != nil && isTSNTest(step.TestType) {
 		return checkPercent("maxLossPct", "TSN loss limit", tsn.MaxLossPct)
+	}
+	if path := step.Config.PathCheck; path != nil && isPathCheckTest(step.TestType) {
+		return checkPathCheck(path)
 	}
 	return nil
 }
@@ -60,6 +71,32 @@ func checkCIRFitsTheLine(steps []RunPlanStep, lineBps uint64) error {
 				fmt.Sprintf("The highest CIR it carries is %.2f Mbps, because each frame also takes 20 bytes of "+
 					"preamble and gap. Lower the CIR, or use larger frames.", math.Floor(highest*hundredths)/hundredths))
 		}
+	}
+	return nil
+}
+
+// checkPathCheck refuses a path check no measurement could meet, or whose
+// frames cannot be sent. A size, window, stream count or duration of 0 is
+// "unset"; the RTT limits have no such reading, so the maximum must be given.
+func checkPathCheck(c *PathCheckTestConfig) error {
+	switch {
+	case c.TargetRateMbps < 0:
+		return apierr.Invalid("targetRateMbps", "The target rate is below 0 Mbps.",
+			"Set the rate the path should carry, or 0 for what the line carries.")
+	case c.MinRTTMs < 0:
+		return apierr.Invalid("minRTTMs", "The minimum RTT is below 0 ms.", "Set 0 for no lower limit.")
+	case c.MaxRTTMs <= 0 || c.MaxRTTMs < c.MinRTTMs:
+		return apierr.Invalid("maxRTTMs",
+			fmt.Sprintf("No path can meet a maximum RTT of %g ms with a minimum of %g ms.", c.MaxRTTMs, c.MinRTTMs),
+			"Set the highest baseline RTT that passes, above 0 and at least the minimum.")
+	case c.MSS != 0 && (c.MSS < minMSS || c.MSS > maxMSS):
+		return apierr.Invalid("mss",
+			fmt.Sprintf("The segment size %d is outside %d to %d bytes.", c.MSS, minMSS, maxMSS),
+			"Choose a size within that range, or 0 for the default of 1460.")
+	case c.ParallelStreams > maxStreams:
+		return apierr.Invalid("parallelStreams",
+			fmt.Sprintf("%d streams is above the limit of %d.", c.ParallelStreams, maxStreams),
+			"Choose 1 to 64 streams.")
 	}
 	return nil
 }

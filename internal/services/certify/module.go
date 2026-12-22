@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 
 // Package certify implements the Certify module, which tests against limits. It certifies nothing.
-// This module owns RFC 2889 switch tests, RFC 6349 TCP tests, and the TSN latency test.
+// This module owns RFC 2889 switch tests, UDP path checks, and the TSN latency test.
 package certify
 
 import "slices"
@@ -17,20 +17,20 @@ const (
 	ColorHex = "#16a34a"
 
 	// StandardRef is the primary standard this module implements.
-	StandardRef = "RFC 2889/6349/TSN"
+	StandardRef = "RFC 2889/TSN"
 )
 
 // Test type identifiers. Used as the canonical wire name in the API,
 // the registry, and the dispatcher.
 const (
-	TestRFC2889Forwarding = "rfc2889_forwarding"
-	TestRFC2889Caching    = "rfc2889_caching"
-	TestRFC2889Learning   = "rfc2889_learning"
-	TestRFC2889Broadcast  = "rfc2889_broadcast"
-	TestRFC2889Congestion = "rfc2889_congestion"
-	TestRFC6349Throughput = "rfc6349_throughput"
-	TestRFC6349Path       = "rfc6349_path"
-	TestTSNLatency        = "tsn_latency"
+	TestRFC2889Forwarding   = "rfc2889_forwarding"
+	TestRFC2889Caching      = "rfc2889_caching"
+	TestRFC2889Learning     = "rfc2889_learning"
+	TestRFC2889Broadcast    = "rfc2889_broadcast"
+	TestRFC2889Congestion   = "rfc2889_congestion"
+	TestPathCheckThroughput = "pathcheck_throughput"
+	TestPathCheckRTT        = "pathcheck_rtt"
+	TestTSNLatency          = "tsn_latency"
 )
 
 func testTypes() []string {
@@ -41,9 +41,9 @@ func testTypes() []string {
 		TestRFC2889Learning,
 		TestRFC2889Broadcast,
 		TestRFC2889Congestion,
-		// RFC 6349 TCP
-		TestRFC6349Throughput,
-		TestRFC6349Path,
+		// UDP path checks
+		TestPathCheckThroughput,
+		TestPathCheckRTT,
 		// TSN
 		TestTSNLatency,
 	}
@@ -57,9 +57,9 @@ func testDescriptions() map[string]string {
 		TestRFC2889Learning:   "RFC 2889 Address learning rate",
 		TestRFC2889Broadcast:  "RFC 2889 Broadcast forwarding",
 		TestRFC2889Congestion: "RFC 2889 Congestion control",
-		// RFC 6349
-		TestRFC6349Throughput: "RFC 6349 TCP throughput (BDP analysis)",
-		TestRFC6349Path:       "RFC 6349 Path analysis (RTT/bandwidth)",
+		// UDP path checks
+		TestPathCheckThroughput: "Path throughput check, UDP (rate, window, RTT, delivery)",
+		TestPathCheckRTT:        "Path RTT check, UDP",
 		// TSN
 		TestTSNLatency: "TSN round-trip latency, mean deviation and loss",
 	}
@@ -85,7 +85,7 @@ func (m *Module) DisplayName() string {
 
 // Description returns a brief description of the module's purpose.
 func (m *Module) Description() string {
-	return "RFC 2889 switch, RFC 6349 TCP, and TSN round-trip latency tests against limits"
+	return "RFC 2889 switch, UDP path, and TSN round-trip latency tests against limits"
 }
 
 // Color returns the module's UI color in hex format.

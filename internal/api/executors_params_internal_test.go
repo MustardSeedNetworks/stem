@@ -45,17 +45,17 @@ func TestConvertToModuleConfigUsesExecutorParameterNames(t *testing.T) {
 			},
 		},
 		{
-			name:     "RFC 6349",
-			testType: "rfc6349_throughput",
-			config: &TestConfig{RFC6349: &RFC6349TestConfig{
+			name:     "path check",
+			testType: "pathcheck_throughput",
+			config: &TestConfig{PathCheck: &PathCheckTestConfig{
 				TargetRateMbps: 900, MinRTTMs: 2, MaxRTTMs: 40, RWNDSize: 65535,
-				Duration: 13, ParallelStreams: 3, MSS: 1460, Mode: 2,
+				Duration: 13, ParallelStreams: 3, MSS: 1460,
 			}},
 			want: map[string]any{
 				"target_rate_mbps": float64(900), "min_rtt_ms": float64(2),
 				"max_rtt_ms": float64(40), "rwnd_size": uint32(65535),
 				"duration_sec": uint32(13), "parallel_streams": uint32(3),
-				"mss": uint32(1460), "mode": uint32(2),
+				"mss": uint32(1460),
 			},
 		},
 		{

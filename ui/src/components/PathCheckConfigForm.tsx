@@ -1,6 +1,6 @@
 /**
- * @fileoverview Stem - RFC 6349 TCP Throughput Test Configuration
- * @description Configuration form for RFC 6349 TCP Throughput Testing.
+ * @fileoverview Stem - UDP Path Check Configuration
+ * @description Configuration form for the UDP path checks.
  *              Migrated to react-hook-form + valibot per #325; the
  *              cross-field rule (minRTT ≤ maxRTT) is enforced by the
  *              schema and shown at the minimum RTT input.
@@ -14,12 +14,12 @@ import { useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { useConfigForm } from '../forms/useConfigForm';
 import { hasGroupTests } from '../lib/testGroups';
-import { RFC6349ConfigSchema } from '../schemas/configs';
+import { PathCheckConfigSchema } from '../schemas/configs';
 import { NumberSelectField } from './ConfigFormFields';
 import { TestSummary } from './TestSummary';
 
-/** RFC 6349 test configuration parameters */
-export interface RFC6349Config {
+/** Path check configuration parameters */
+export interface PathCheckConfig {
   targetRateMbps: number;
   minRTTMs: number;
   maxRTTMs: number;
@@ -27,27 +27,18 @@ export interface RFC6349Config {
   duration: number;
   parallelStreams: number;
   mss: number;
-  mode: number;
 }
 
-/** Default RFC 6349 configuration */
-export const defaultRFC6349Config: RFC6349Config = {
+/** Default path check configuration */
+export const defaultPathCheckConfig: PathCheckConfig = {
   targetRateMbps: 100,
-  minRTTMs: 1,
+  minRTTMs: 0,
   maxRTTMs: 100,
   rwndSize: 65535,
   duration: 30,
   parallelStreams: 1,
   mss: 1460,
-  mode: 0,
 };
-
-/** Wire values, with the key that names each for the operator. */
-const MODE_OPTIONS: Array<{ value: number; key: string }> = [
-  { value: 0, key: 'modeBidirectional' },
-  { value: 1, key: 'modeUpstream' },
-  { value: 2, key: 'modeDownstream' },
-];
 
 /** Segment sizes, with the qualifier as a key so only the qualifier moves. */
 const MSS_OPTIONS: Array<{ value: number; key: string }> = [
@@ -67,21 +58,21 @@ function formatBDP(bdpBytes: number): string {
   return `${bdpBytes.toFixed(0)} B`;
 }
 
-interface RFC6349ConfigFormProps {
-  config: RFC6349Config;
-  setConfig: (config: RFC6349Config) => void;
+interface PathCheckConfigFormProps {
+  config: PathCheckConfig;
+  setConfig: (config: PathCheckConfig) => void;
   selectedTests: string[];
 }
 
-export function RFC6349ConfigForm({
+export function PathCheckConfigForm({
   config,
   setConfig,
   selectedTests,
-}: RFC6349ConfigFormProps): ReactElement | null {
-  const hasRFC6349Tests = hasGroupTests('rfc6349', selectedTests);
+}: PathCheckConfigFormProps): ReactElement | null {
+  const hasPathCheckTests = hasGroupTests('pathCheck', selectedTests);
 
-  const form = useConfigForm<RFC6349Config>({
-    schema: RFC6349ConfigSchema,
+  const form = useConfigForm<PathCheckConfig>({
+    schema: PathCheckConfigSchema,
     config,
     setConfig,
   });
@@ -93,31 +84,30 @@ export function RFC6349ConfigForm({
 
   // The React Compiler memoizes a render-time watch(), so the form would keep
   // drawing the values it first rendered; useWatch subscribes properly.
-  const { targetRateMbps, minRTTMs, maxRTTMs, rwndSize, duration, parallelStreams, mode } = {
-    ...defaultRFC6349Config,
+  const { targetRateMbps, minRTTMs, maxRTTMs, rwndSize, duration, parallelStreams } = {
+    ...defaultPathCheckConfig,
     ...useWatch({ control }),
   };
   const { t } = useTranslation(['settings', 'help']);
 
-  if (!hasRFC6349Tests) {
+  if (!hasPathCheckTests) {
     return null;
   }
 
-  const hasThroughput = selectedTests.includes('rfc6349_throughput');
-  const hasBDP = selectedTests.includes('rfc6349_bdp');
-  const hasEfficiency = selectedTests.includes('rfc6349_efficiency');
+  const hasThroughput = selectedTests.includes('pathcheck_throughput');
+  const hasRTT = selectedTests.includes('pathcheck_rtt');
 
   const bdp = (targetRateMbps * 1000000 * maxRTTMs) / 8000;
   const bdpFormatted = formatBDP(bdp);
 
   return (
-    <div data-testid="rfc6349-config-form">
+    <div data-testid="pathcheck-config-form">
       <div className="stack-lg">
-        <FormSection title={t('testConfig.rfc6349.network.title')}>
+        <FormSection title={t('testConfig.pathCheck.network.title')}>
           <div className="grid gap-default sm:grid-cols-3">
             <FormField
-              label={t('testConfig.rfc6349.network.targetRate')}
-              hint={t('help:tooltips.testConfig.rfc6349.network.targetRateHelp')}
+              label={t('testConfig.pathCheck.network.targetRate')}
+              hint={t('help:tooltips.testConfig.pathCheck.network.targetRateHelp')}
               error={errors.targetRateMbps?.message}
             >
               {(control) => (
@@ -131,8 +121,8 @@ export function RFC6349ConfigForm({
             </FormField>
 
             <FormField
-              label={t('testConfig.rfc6349.network.minRtt')}
-              hint={t('help:tooltips.testConfig.rfc6349.network.minRttHelp')}
+              label={t('testConfig.pathCheck.network.minRtt')}
+              hint={t('help:tooltips.testConfig.pathCheck.network.minRttHelp')}
               error={errors.minRTTMs?.message}
             >
               {(control) => (
@@ -146,8 +136,8 @@ export function RFC6349ConfigForm({
             </FormField>
 
             <FormField
-              label={t('testConfig.rfc6349.network.maxRtt')}
-              hint={t('help:tooltips.testConfig.rfc6349.network.maxRttHelp')}
+              label={t('testConfig.pathCheck.network.maxRtt')}
+              hint={t('help:tooltips.testConfig.pathCheck.network.maxRttHelp')}
               error={errors.maxRTTMs?.message}
             >
               {(control) => (
@@ -162,11 +152,11 @@ export function RFC6349ConfigForm({
           </div>
         </FormSection>
 
-        <FormSection title={t('testConfig.rfc6349.tcp.title')}>
-          <div className="grid grid-cols-2 gap-default">
+        <FormSection title={t('testConfig.pathCheck.tcp.title')}>
+          <div className="grid gap-default sm:grid-cols-2">
             <FormField
-              label={t('testConfig.rfc6349.tcp.rwnd')}
-              hint={t('help:tooltips.testConfig.rfc6349.tcp.rwndHelp')}
+              label={t('testConfig.pathCheck.tcp.rwnd')}
+              hint={t('help:tooltips.testConfig.pathCheck.tcp.rwndHelp')}
               error={errors.rwndSize?.message}
             >
               {(control) => (
@@ -182,20 +172,20 @@ export function RFC6349ConfigForm({
             <NumberSelectField
               control={control}
               name="mss"
-              label={t('testConfig.rfc6349.tcp.mss')}
-              hint={t('help:tooltips.testConfig.rfc6349.tcp.mssHelp')}
+              label={t('testConfig.pathCheck.tcp.mss')}
+              hint={t('help:tooltips.testConfig.pathCheck.tcp.mssHelp')}
               error={errors.mss?.message}
               options={MSS_OPTIONS.map((option) => ({
                 value: option.value,
-                label: t(`testConfig.rfc6349.tcp.${option.key}` as never, { size: option.value }),
+                label: t(`testConfig.pathCheck.tcp.${option.key}` as never, { size: option.value }),
               }))}
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-default">
+          <div className="grid gap-default sm:grid-cols-2">
             <FormField
-              label={t('testConfig.rfc6349.tcp.streams')}
-              hint={t('help:tooltips.testConfig.rfc6349.tcp.streamsHelp')}
+              label={t('testConfig.pathCheck.tcp.streams')}
+              hint={t('help:tooltips.testConfig.pathCheck.tcp.streamsHelp')}
               error={errors.parallelStreams?.message}
             >
               {(control) => (
@@ -207,24 +197,12 @@ export function RFC6349ConfigForm({
                 />
               )}
             </FormField>
-
-            <NumberSelectField
-              control={control}
-              name="mode"
-              label={t('testConfig.rfc6349.tcp.mode')}
-              hint={t('help:tooltips.testConfig.rfc6349.tcp.modeHelp')}
-              error={errors.mode?.message}
-              options={MODE_OPTIONS.map((option) => ({
-                value: option.value,
-                label: t(`testConfig.rfc6349.tcp.${option.key}` as never),
-              }))}
-            />
           </div>
         </FormSection>
 
         <FormField
-          label={t('testConfig.rfc6349.tcp.duration')}
-          hint={t('help:tooltips.testConfig.rfc6349.tcp.durationHelp')}
+          label={t('testConfig.pathCheck.tcp.duration')}
+          hint={t('help:tooltips.testConfig.pathCheck.tcp.durationHelp')}
           error={errors.duration?.message}
         >
           {(control) => (
@@ -241,38 +219,28 @@ export function RFC6349ConfigForm({
           <div>
             {t('testConfig.common.selectedTests')}:{' '}
             {[
-              hasThroughput && t('testConfig.rfc6349.tests.throughput'),
-              hasBDP && t('testConfig.rfc6349.tests.bdp'),
-              hasEfficiency && t('testConfig.rfc6349.tests.efficiency'),
+              hasThroughput && t('testConfig.pathCheck.tests.throughput'),
+              hasRTT && t('testConfig.pathCheck.tests.rtt'),
             ]
               .filter(Boolean)
               .join(', ')}
           </div>
-          <div>{t('testConfig.rfc6349.summary.target', { rate: targetRateMbps })}</div>
-          <div>{t('testConfig.rfc6349.summary.rtt', { min: minRTTMs, max: maxRTTMs })}</div>
+          <div>{t('testConfig.pathCheck.summary.target', { rate: targetRateMbps })}</div>
+          <div>{t('testConfig.pathCheck.summary.rtt', { min: minRTTMs, max: maxRTTMs })}</div>
           <div>
-            {t('testConfig.rfc6349.summary.bdp', { bdp: bdpFormatted })}
-            {rwndSize < bdp ? (
+            {t('testConfig.pathCheck.summary.bdp', { bdp: bdpFormatted })}
+            {rwndSize * parallelStreams < bdp ? (
               <span className="text-status-warning ml-inline">
-                {t('testConfig.rfc6349.summary.rwndBelowBdp')}
+                {t('testConfig.pathCheck.summary.rwndBelowBdp')}
               </span>
             ) : null}
           </div>
-          <div>
-            {t('testConfig.rfc6349.summary.mode', {
-              mode: t(
-                `testConfig.rfc6349.tcp.${
-                  MODE_OPTIONS.find((option) => option.value === mode)?.key ?? 'modeBidirectional'
-                }` as never,
-              ),
-              streams: parallelStreams,
-            })}
-          </div>
-          <div>{t('testConfig.rfc6349.summary.duration', { duration })}</div>
+          <div>{t('testConfig.pathCheck.summary.streams', { streams: parallelStreams })}</div>
+          <div>{t('testConfig.pathCheck.summary.duration', { duration })}</div>
         </TestSummary>
       </div>
     </div>
   );
 }
 
-export default RFC6349ConfigForm;
+export default PathCheckConfigForm;

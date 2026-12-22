@@ -13,7 +13,7 @@ export type TestGroup =
   | 'trafficgen'
   | 'y1731'
   | 'rfc2889'
-  | 'rfc6349'
+  | 'pathCheck'
   | 'tsn';
 
 const belongsTo: Record<TestGroup, (id: string) => boolean> = {
@@ -22,7 +22,7 @@ const belongsTo: Record<TestGroup, (id: string) => boolean> = {
   trafficgen: (id) => id.startsWith('trafficgen_') || id === 'custom_stream',
   y1731: (id) => id.startsWith('y1731'),
   rfc2889: (id) => id.startsWith('rfc2889'),
-  rfc6349: (id) => id.startsWith('rfc6349'),
+  pathCheck: (id) => id.startsWith('pathcheck_'),
   tsn: (id) => id.startsWith('tsn_'),
 };
 

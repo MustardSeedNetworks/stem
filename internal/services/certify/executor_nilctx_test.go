@@ -20,7 +20,7 @@ func TestExecuteRejectsNilDataplaneContext(t *testing.T) {
 	for _, testType := range []string{
 		certify.TestRFC2889Forwarding,
 		certify.TestRFC2889Caching,
-		certify.TestRFC6349Throughput,
+		certify.TestPathCheckThroughput,
 	} {
 		t.Run(testType, func(t *testing.T) {
 			result, err := exec.Execute(testType, cfg)

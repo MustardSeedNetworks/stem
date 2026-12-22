@@ -195,8 +195,8 @@ func TestCertifyModule(t *testing.T) {
 	if !m.CanRun("rfc2889_forwarding") {
 		t.Error("CanRun('rfc2889_forwarding') should return true")
 	}
-	if !m.CanRun("rfc6349_throughput") {
-		t.Error("CanRun('rfc6349_throughput') should return true")
+	if !m.CanRun("pathcheck_throughput") {
+		t.Error("CanRun('pathcheck_throughput') should return true")
 	}
 	if !m.CanRun("tsn_latency") {
 		t.Error("CanRun('tsn_latency') should return true")
@@ -238,12 +238,12 @@ func TestGetModuleForTest(t *testing.T) {
 		t.Error("y1731_delay should map to measure module")
 	}
 
-	// RFC 2889/6349/TSN tests -> certify.
+	// RFC 2889/TSN tests -> certify.
 	if m := services.GetModuleForTest("rfc2889_forwarding"); m == nil || m.Name() != testModuleCertify {
 		t.Error("rfc2889_forwarding should map to certify module")
 	}
-	if m := services.GetModuleForTest("rfc6349_throughput"); m == nil || m.Name() != testModuleCertify {
-		t.Error("rfc6349_throughput should map to certify module")
+	if m := services.GetModuleForTest("pathcheck_throughput"); m == nil || m.Name() != testModuleCertify {
+		t.Error("pathcheck_throughput should map to certify module")
 	}
 }
 
@@ -395,7 +395,7 @@ func TestAllTestTypesHaveModules(t *testing.T) {
 		// Certify
 		"rfc2889_forwarding", "rfc2889_caching", "rfc2889_learning",
 		"rfc2889_broadcast", "rfc2889_congestion",
-		"rfc6349_throughput", "rfc6349_path",
+		"pathcheck_throughput", "pathcheck_rtt",
 		"tsn_latency",
 	}
 
@@ -551,15 +551,15 @@ func TestAllTestTypesModuleMapping(t *testing.T) {
 
 	// Verify module mappings.
 	expectedMappings := map[string]string{
-		"reflect":            testModuleReflector,
-		"rfc2544_throughput": testModuleBenchmark,
-		"rfc2544_latency":    testModuleBenchmark,
-		"y1564_config":       testModuleServiceTest,
-		"custom_stream":      testModuleTrafficGen,
-		"y1731_delay":        testModuleMeasure,
-		"rfc2889_forwarding": testModuleCertify,
-		"rfc6349_throughput": testModuleCertify,
-		"tsn_latency":        testModuleCertify,
+		"reflect":              testModuleReflector,
+		"rfc2544_throughput":   testModuleBenchmark,
+		"rfc2544_latency":      testModuleBenchmark,
+		"y1564_config":         testModuleServiceTest,
+		"custom_stream":        testModuleTrafficGen,
+		"y1731_delay":          testModuleMeasure,
+		"rfc2889_forwarding":   testModuleCertify,
+		"pathcheck_throughput": testModuleCertify,
+		"tsn_latency":          testModuleCertify,
 	}
 
 	for testType, expectedModule := range expectedMappings {

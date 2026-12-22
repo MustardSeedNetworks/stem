@@ -265,53 +265,53 @@ type RFC2889CongestionResult struct {
 	PauseFramesRx        uint64
 }
 
-// RFC 6349 configuration and results
-
-// RFC6349Config holds the test parameters for an RFC 6349 TCP throughput
-// test: target rate, RTT range, receive window, parallel streams, and MSS.
-type RFC6349Config struct {
-	TargetRateMbps  float64
+// PathCheckConfig holds the parameters of the UDP path checks.
+type PathCheckConfig struct {
+	TargetRateMbps  float64 // segment payload rate; 0 is what the line carries
 	MinRTTMs        float64
 	MaxRTTMs        float64
 	RWNDSize        uint32
 	DurationSec     uint32
 	ParallelStreams uint32
 	MSS             uint32
-	Mode            uint32
 }
 
-// RFC6349Result is the outcome of an RFC 6349 TCP throughput test: the
-// achieved rate against the BDP-derived theoretical maximum, TCP efficiency,
-// and buffer delay.
-type RFC6349Result struct {
-	AchievedRateMbps    float64
-	TheoreticalRateMbps float64
-	RTTMinMs            float64
-	RTTAvgMs            float64
-	RTTMaxMs            float64
-	BDPBytes            uint64
-	RWNDUsed            uint32
-	BytesTransferred    uint64
-	Retransmissions     uint64
-	TestDurationMs      uint32
-	TCPEfficiency       float64
-	BufferDelayPct      float64
-	TransferTimeRatio   float64
-	Passed              bool
+// PathRTTResult is what the path did with a light load of segment-sized frames.
+type PathRTTResult struct {
+	PacketBytes uint32 // IP packet that crossed the path with "don't fragment" set
+	RTTMinMs    float64
+	RTTAvgMs    float64
+	RTTMaxMs    float64
+	BDPBytes    uint64 // the window that fills the path at the target rate
+	FramesTx    uint64
+	RTTSamples  uint64 // frames timed; the RTTs are 0 without any
+	Untimed     uint64 // frames back whose RTT could not be taken
+	RTTPassed   bool
+	// Method says what was sent and what the figures are.
+	Method string
 }
 
-// TCPPathInfo captures the network-path characteristics (MTU, RTT, BDP,
-// bottleneck bandwidth) used to plan an RFC 6349 test's window and rate.
-type TCPPathInfo struct {
-	PathMTU          uint32
-	MSS              uint32
-	RTTMinMs         float64
-	RTTAvgMs         float64
-	RTTMaxMs         float64
-	BDPBytes         uint64
-	IdealRWND        uint32
-	BottleneckBWMbps float64
-	RTTSamples       uint32 // frames timed; the RTTs are 0 without any
+// PathThroughputResult is what the path did at the target rate. Rates are of
+// segment payload.
+type PathThroughputResult struct {
+	Path              PathRTTResult
+	TargetRateMbps    float64
+	OfferedRateMbps   float64
+	DeliveredRateMbps float64
+	WindowLimitMbps   float64 // streams * window / baseline RTT; 0 for no limit
+	FramesTx          uint64
+	FramesRx          uint64
+	DeliveryPct       float64
+	LoadedRTTAvgMs    float64
+	RTTRisePct        float64 // of the loaded RTT over the baseline
+	TestDurationMs    uint32
+	GeneratorLimited  bool // the test master could not offer the target
+	RatePassed        bool
+	WindowPassed      bool
+	DeliveryPassed    bool
+	Passed            bool
+	// Method says what was sent and what the figures are.
+	Method string
 }
 
 // Y.1731 configuration and results

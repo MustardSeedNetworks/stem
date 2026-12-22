@@ -143,18 +143,18 @@ export const RFC2889ConfigSchema = v.object({
 });
 
 // =============================================================================
-// RFC 6349 — TCP throughput
+// Path checks — UDP frames the size of a TCP segment
 // =============================================================================
 
-export const RFC6349ConfigSchema = v.pipe(
+export const PathCheckConfigSchema = v.pipe(
   v.object({
     targetRateMbps: v.pipe(
       v.number(),
-      v.minValue(1, 'Target rate must be at least 1 Mbps'),
+      v.minValue(0, 'Target rate must be 0 Mbps or more'),
       v.maxValue(100000, 'Target rate must be at most 100,000 Mbps'),
     ),
     minRTTMs: v.pipe(v.number(), v.minValue(0)),
-    maxRTTMs: v.pipe(v.number(), v.minValue(0)),
+    maxRTTMs: v.pipe(v.number(), v.minValue(0.001, 'Maximum RTT must be above 0 ms')),
     rwndSize: v.pipe(
       v.number(),
       v.integer(),
@@ -172,13 +172,7 @@ export const RFC6349ConfigSchema = v.pipe(
       v.number(),
       v.integer(),
       v.minValue(536, 'MSS must be at least 536 bytes'),
-      v.maxValue(9000, 'MSS must be at most 9000 bytes'),
-    ),
-    mode: v.pipe(
-      v.number(),
-      v.integer(),
-      v.minValue(0),
-      v.maxValue(2, 'Mode must be 0 (bidi), 1 (up), or 2 (down)'),
+      v.maxValue(8960, 'MSS must be at most 8960 bytes'),
     ),
   }),
   // Forwarded onto a field, like every cross-field rule here: the resolver drops

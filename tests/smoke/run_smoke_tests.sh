@@ -325,7 +325,7 @@ test_test_types() {
     assert_contains "$list_output" "rfc2889_congestion" "RFC 2889 congestion test listed"
 
     log_header "Additional Standards"
-    assert_contains "$list_output" "rfc6349" "RFC 6349 TCP tests listed"
+    assert_contains "$list_output" "pathcheck_throughput" "Path checks listed"
     assert_contains "$list_output" "y1731" "Y.1731 OAM tests listed"
     assert_contains "$list_output" "mef" "MEF tests listed"
     assert_contains "$list_output" "tsn_latency" "TSN test listed"

@@ -63,7 +63,7 @@ func y1564ConfigUsage() testHelpUsage {
 	• Contract compliance validation`,
 		WhenNotToUse: `• For raw equipment benchmarking (use RFC 2544)
 	• For extended performance validation (use Y.1564 Performance test)
-	• For TCP application testing (use RFC 6349)`,
+	• For TCP application testing (Stem does not measure TCP transfers)`,
 	}
 }
 

@@ -98,6 +98,42 @@
         "detail"
       ]
     },
+    "PathCheckTestConfig": {
+      "properties": {
+        "targetRateMbps": {
+          "type": "number"
+        },
+        "minRTTMs": {
+          "type": "number"
+        },
+        "maxRTTMs": {
+          "type": "number"
+        },
+        "rwndSize": {
+          "type": "integer"
+        },
+        "duration": {
+          "type": "integer"
+        },
+        "parallelStreams": {
+          "type": "integer"
+        },
+        "mss": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "targetRateMbps",
+        "minRTTMs",
+        "maxRTTMs",
+        "rwndSize",
+        "duration",
+        "parallelStreams",
+        "mss"
+      ]
+    },
     "RFC2544TestConfig": {
       "properties": {
         "duration": {
@@ -177,46 +213,6 @@
         "acceptableLoss",
         "portCount",
         "pattern"
-      ]
-    },
-    "RFC6349TestConfig": {
-      "properties": {
-        "targetRateMbps": {
-          "type": "number"
-        },
-        "minRTTMs": {
-          "type": "number"
-        },
-        "maxRTTMs": {
-          "type": "number"
-        },
-        "rwndSize": {
-          "type": "integer"
-        },
-        "duration": {
-          "type": "integer"
-        },
-        "parallelStreams": {
-          "type": "integer"
-        },
-        "mss": {
-          "type": "integer"
-        },
-        "mode": {
-          "type": "integer"
-        }
-      },
-      "additionalProperties": false,
-      "type": "object",
-      "required": [
-        "targetRateMbps",
-        "minRTTMs",
-        "maxRTTMs",
-        "rwndSize",
-        "duration",
-        "parallelStreams",
-        "mss",
-        "mode"
       ]
     },
     "RunPlanStep": {
@@ -401,8 +397,8 @@
         "rfc2889": {
           "$ref": "#/$defs/RFC2889TestConfig"
         },
-        "rfc6349": {
-          "$ref": "#/$defs/RFC6349TestConfig"
+        "pathCheck": {
+          "$ref": "#/$defs/PathCheckTestConfig"
         },
         "y1564": {
           "$ref": "#/$defs/Y1564TestConfig"

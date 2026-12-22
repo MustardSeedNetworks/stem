@@ -135,12 +135,13 @@ static bool rfc2544_latency(rfc2544_ctx_t *ctx)
     return rfc2544_latency_test(ctx, 64, 10.0, &result) == 0 && result.latency.max_ns <= LIMIT_NS;
 }
 
-static bool rfc6349_path(rfc2544_ctx_t *ctx)
+static bool pathcheck_rtt(rfc2544_ctx_t *ctx)
 {
-    rfc6349_config_t config;
-    rfc6349_default_config(&config);
-    tcp_path_info_t path;
-    return rfc6349_path_test(ctx, &config, &path) == 0 && path.rtt_max_ms <= LIMIT_NS / 1e6;
+    pathcheck_config_t config;
+    pathcheck_default_config(&config);
+    config.target_rate_mbps = 0; /* What the line carries: enough frames to reach the slow ones */
+    pathcheck_rtt_t path;
+    return pathcheck_rtt_test(ctx, &config, &path) == 0 && path.rtt_max_ms <= LIMIT_NS / 1e6;
 }
 
 static const struct {
@@ -155,7 +156,7 @@ static const struct {
     {"y1564_config", y1564_config, 100000, true},
     {"y1564_perf", y1564_perf, 100000, true},
     {"rfc2544_latency", rfc2544_latency, 10000, false},
-    {"rfc6349_path", rfc6349_path, 10000, false},
+    {"pathcheck_rtt", pathcheck_rtt, 10000, false},
 };
 
 static int failures;

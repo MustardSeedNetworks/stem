@@ -41,7 +41,7 @@ registration: `handleTestStart` maps the type through
 | `mef` | Pro | MEF service tests | `mef`, `mef_config`, `mef_perf` | `handleTestStart` |
 | `y1731` | Pro | Y.1731 performance monitoring | the four `y1731_*` types | `handleTestStart` |
 | `rfc2889` | Pro | RFC 2889 switch benchmarking | the five `rfc2889_*` types | `handleTestStart` |
-| `rfc6349` | Pro | RFC 6349 TCP throughput | `rfc6349_throughput`, `rfc6349_path` | `handleTestStart` |
+| `rfc6349` | Pro | UDP path checks | `pathcheck_throughput`, `pathcheck_rtt` | `handleTestStart` |
 | `tsn` | Pro | TSN round-trip latency | `tsn_latency` | `handleTestStart` |
 | `trafficgen` | Pro | Custom traffic streams | `custom_stream` | `handleTestStart` |
 

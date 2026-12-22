@@ -437,7 +437,7 @@ func DisplayTestListTo(w io.Writer) {
 	categories := GetAllCategories()
 
 	// Define category order
-	catOrder := []string{CatRFC2544, CatY1564, CatRFC2889, CatRFC6349, CatY1731, CatMEF, CatTSN}
+	catOrder := []string{CatRFC2544, CatY1564, CatRFC2889, CatPathCheck, CatY1731, CatMEF, CatTSN}
 
 	hs := NewSystem()
 

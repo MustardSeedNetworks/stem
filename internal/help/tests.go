@@ -29,9 +29,9 @@ func GetAllTests() map[string]TestHelp {
 		"rfc2889_broadcast":  rfc2889Broadcast(),
 		"rfc2889_congestion": rfc2889Congestion(),
 
-		// RFC 6349 Tests
-		"rfc6349_throughput": rfc6349TCPThroughput(),
-		"rfc6349_path":       rfc6349PathAnalysis(),
+		// Path checks
+		"pathcheck_throughput": pathCheckThroughput(),
+		"pathcheck_rtt":        pathCheckRTT(),
 
 		// Y.1731 Tests
 		"y1731_delay":    y1731FrameDelay(),

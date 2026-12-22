@@ -67,7 +67,7 @@ info:
         url: https://github.com/MustardSeedNetworks/stem
     description: |
         REST API of the Stem daemon: RFC 2544, Y.1564, Y.1731, RFC 2889,
-        RFC 6349, MEF and TSN test execution, the reflector, licensing and
+        UDP path checks, MEF and TSN test execution, the reflector, licensing and
         first-run setup. The web UI and the `stem` CLI are both clients of it.
 
         ## Authentication

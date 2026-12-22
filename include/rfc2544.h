@@ -1098,84 +1098,61 @@ typedef struct {
 } rfc2889_config_t;
 
 /* ============================================================================
- * RFC 6349 - TCP Throughput Testing Types
+ * Path checks with UDP frames the size of a TCP segment
  * ============================================================================
  *
- * RFC 6349 Framework for TCP Throughput Testing:
- * - Measures actual TCP throughput vs theoretical maximum
- * - Accounts for RTT, loss, and buffer sizes
- * - Uses Bandwidth-Delay Product (BDP) for analysis
+ * They use formulas from RFC 6349, but open no TCP connection, which its test
+ * requires (section 3).
  */
 
-#define RFC6349_SIGNATURE "RFC6349"
-#define RFC6349_SIG_LEN   7
-
-/* TCP test methodology */
-typedef enum {
-    TCP_THROUGHPUT    = 0, /* Basic throughput test */
-    TCP_SINGLE_STREAM = 0, /* Single TCP connection (alias) */
-    TCP_MULTI_STREAM  = 1, /* Multiple parallel connections */
-    TCP_BIDIRECTIONAL = 2  /* Simultaneous send/receive */
-} tcp_test_mode_t;
-
-/* TCP throughput result */
-typedef struct {
-    /* Throughput */
-    double achieved_rate_mbps;    /* Achieved TCP throughput */
-    double theoretical_rate_mbps; /* Theoretical maximum (BDP-based) */
-
-    /* RTT metrics */
-    double rtt_min_ms; /* Minimum RTT */
-    double rtt_avg_ms; /* Average RTT */
-    double rtt_max_ms; /* Maximum RTT */
-
-    /* BDP analysis */
-    uint64_t bdp_bytes; /* Bandwidth-Delay Product */
-    uint32_t rwnd_used; /* Receive window used */
-
-    /* Transfer stats */
-    uint64_t bytes_transferred; /* Total bytes transferred */
-    uint64_t retransmissions;   /* TCP retransmissions */
-    uint32_t test_duration_ms;  /* Test duration (ms) */
-
-    /* Efficiency metrics */
-    double tcp_efficiency;      /* TCP efficiency (%) */
-    double buffer_delay_pct;    /* Buffer delay (%) */
-    double transfer_time_ratio; /* Actual/ideal time ratio */
-
-    /* Pass/fail */
-    bool passed; /* Test passed */
-} rfc6349_result_t;
-
-/* What an RFC 6349 throughput test must reach, in percent. Repeated in
+/* What the throughput check must reach, in percent. Repeated in
  * internal/services/orchestrator/dataplane/judgement.go. */
-#define RFC6349_MIN_THROUGHPUT_PCT     90.0
-#define RFC6349_MIN_TCP_EFFICIENCY_PCT 95.0
+#define PATHCHECK_MIN_THROUGHPUT_PCT 90.0 /* Of the target rate */
+#define PATHCHECK_MIN_DELIVERY_PCT   95.0 /* Of the frames sent */
 
-/* TCP path characteristics */
+/* What the path did with a light load */
 typedef struct {
-    uint32_t path_mtu;           /* Path MTU */
-    uint32_t mss;                /* Maximum Segment Size */
-    double   rtt_min_ms;         /* Minimum RTT */
-    double   rtt_avg_ms;         /* Average RTT */
-    double   rtt_max_ms;         /* Maximum RTT */
-    uint64_t bdp_bytes;          /* Bandwidth-Delay Product */
-    uint32_t ideal_rwnd;         /* Ideal receive window */
-    double   bottleneck_bw_mbps; /* Bottleneck bandwidth */
-    uint32_t rtt_samples;        /* Frames timed; the RTTs are 0 without any */
-} tcp_path_info_t;
+    uint32_t packet_bytes; /* IP packet that crossed the path, "don't fragment" set */
+    double   rtt_min_ms;   /* Baseline RTT */
+    double   rtt_avg_ms;
+    double   rtt_max_ms;
+    uint64_t bdp_bytes;   /* Target rate times baseline RTT: the window that fills the path */
+    uint64_t frames_tx;   /* Frames sent */
+    uint64_t rtt_samples; /* Frames timed; the RTTs are 0 without any */
+    uint64_t untimed;     /* Frames back whose RTT could not be taken */
+    bool     rtt_passed;  /* Baseline RTT within its limits */
+} pathcheck_rtt_t;
 
-/* RFC 6349 test configuration */
+/* What it did at the target rate. Rates are of segment payload. */
 typedef struct {
-    double          target_rate_mbps;  /* Target rate (Mbps) */
-    double          min_rtt_ms;        /* Minimum RTT (ms) */
-    double          max_rtt_ms;        /* Maximum RTT (ms) */
-    uint32_t        rwnd_size;         /* Receive window size (0 = auto) */
-    uint32_t        test_duration_sec; /* Test duration */
-    uint32_t        parallel_streams;  /* Number of parallel streams */
-    uint32_t        mss;               /* Maximum Segment Size */
-    tcp_test_mode_t mode;              /* Test mode */
-} rfc6349_config_t;
+    pathcheck_rtt_t path;
+    double          target_rate_mbps;    /* Rate to reach */
+    double          offered_rate_mbps;   /* Rate the test master sent */
+    double          delivered_rate_mbps; /* Rate that came back */
+    double          window_limit_mbps;   /* Streams * window / baseline RTT; 0 for no limit */
+    uint64_t        frames_tx;
+    uint64_t        frames_rx;
+    double          delivery_pct;      /* Frames that came back, of those sent */
+    double          loaded_rtt_avg_ms; /* Average RTT at the target rate */
+    double          rtt_rise_pct;      /* Its rise over the baseline */
+    uint32_t        test_duration_ms;
+    bool            generator_limited; /* The test master could not offer the target */
+    bool            rate_passed;
+    bool            window_passed;
+    bool            delivery_passed;
+    bool            passed;
+} pathcheck_result_t;
+
+/* Path check configuration */
+typedef struct {
+    double   target_rate_mbps;  /* Payload rate to offer and reach; 0 is what the line carries */
+    double   min_rtt_ms;        /* Lowest baseline RTT that passes */
+    double   max_rtt_ms;        /* Highest baseline RTT that passes */
+    uint32_t rwnd_size;         /* TCP receive window of one connection, in bytes */
+    uint32_t test_duration_sec; /* Rate trial duration */
+    uint32_t parallel_streams;  /* Connections sharing the path */
+    uint32_t mss;               /* Segment payload, in bytes */
+} pathcheck_config_t;
 
 /* ============================================================================
  * ITU-T Y.1731 - Ethernet OAM Performance Monitoring Types
@@ -1533,9 +1510,9 @@ typedef enum {
     TEST_RFC2889_BROADCAST  = 13,
     TEST_RFC2889_CONGESTION = 14,
 
-    /* RFC 6349 TCP tests */
-    TEST_RFC6349_THROUGHPUT = 20,
-    TEST_RFC6349_PATH       = 21,
+    /* UDP path checks */
+    TEST_PATHCHECK_THROUGHPUT = 20,
+    TEST_PATHCHECK_RTT        = 21,
 
     /* ITU-T Y.1731 OAM tests */
     TEST_Y1731_CCM      = 30,
@@ -1600,36 +1577,24 @@ void rfc2889_default_config(rfc2889_config_t *config);
 void rfc2889_print_results(const void *result, rfc2889_test_type_t type, stats_format_t format);
 
 /* ============================================================================
- * RFC 6349 API Functions
+ * Path Check API Functions
  * ============================================================================ */
 
 /**
- * Run RFC 6349 TCP throughput test
+ * Check the path at the target rate, and its RTT, window and delivery limits
  */
-int rfc6349_throughput_test(rfc2544_ctx_t *ctx, const rfc6349_config_t *config,
-                            rfc6349_result_t *result);
+int pathcheck_throughput_test(rfc2544_ctx_t *ctx, const pathcheck_config_t *config,
+                              pathcheck_result_t *result);
 
 /**
- * Run RFC 6349 path characterization
+ * Check the path's baseline RTT under a light load
  */
-int rfc6349_path_test(rfc2544_ctx_t *ctx, const rfc6349_config_t *config,
-                      tcp_path_info_t *path_info);
+int pathcheck_rtt_test(rfc2544_ctx_t *ctx, const pathcheck_config_t *config, pathcheck_rtt_t *path);
 
 /**
- * Calculate theoretical TCP throughput
+ * Get default path check configuration
  */
-double rfc6349_theoretical_throughput(double bandwidth_mbps, double rtt_ms, double loss_pct,
-                                      uint32_t mss);
-
-/**
- * Get default RFC 6349 configuration
- */
-void rfc6349_default_config(rfc6349_config_t *config);
-
-/**
- * Print RFC 6349 results
- */
-void rfc6349_print_results(const rfc6349_result_t *result, stats_format_t format);
+void pathcheck_default_config(pathcheck_config_t *config);
 
 /* ============================================================================
  * Y.1731 API Functions

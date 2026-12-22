@@ -6,9 +6,9 @@
 import * as v from 'valibot';
 import { describe, expect, it } from 'vitest';
 import {
+  PathCheckConfigSchema,
   RFC2544ConfigSchema,
   RFC2889ConfigSchema,
-  RFC6349ConfigSchema,
   TrafficGenConfigSchema,
   TSNConfigSchema,
   Y1564ConfigSchema,
@@ -66,7 +66,7 @@ describe('Y1564ConfigSchema', () => {
   });
 });
 
-describe('RFC6349ConfigSchema', () => {
+describe('PathCheckConfigSchema', () => {
   const valid = {
     targetRateMbps: 100,
     minRTTMs: 5,
@@ -75,15 +75,14 @@ describe('RFC6349ConfigSchema', () => {
     duration: 60,
     parallelStreams: 4,
     mss: 1460,
-    mode: 0,
   };
 
   it('accepts a default-shaped config', () => {
-    expect(v.safeParse(RFC6349ConfigSchema, valid).success).toBe(true);
+    expect(v.safeParse(PathCheckConfigSchema, valid).success).toBe(true);
   });
 
   it('rejects minRTT > maxRTT (cross-field)', () => {
-    const r = v.safeParse(RFC6349ConfigSchema, {
+    const r = v.safeParse(PathCheckConfigSchema, {
       ...valid,
       minRTTMs: 100,
       maxRTTMs: 50,

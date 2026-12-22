@@ -35,7 +35,7 @@ cli:reflector.
 # {standard} → params subtree mapping is data-driven.
 params:rfc2544.
 params:rfc2889.
-params:rfc6349.
+params:pathCheck.
 params:y1564.
 params:y1731.
 params:tsn.
@@ -159,12 +159,12 @@ pages:trafficGen.
 # Test-config option labels are looked up by template literal, e.g.
 #   t(`testConfig.common.${option.qualifier}`, { size: option.value })
 # so no static analyzer can see the concrete key. See RFC2544ConfigForm,
-# RFC2889ConfigForm, RFC6349ConfigForm, TSNConfigForm and
+# RFC2889ConfigForm, PathCheckConfigForm, TSNConfigForm and
 # TrafficGenConfigForm.
 settings:testConfig.common.
 settings:testConfig.rfc2544.summary.
 settings:testConfig.rfc2889.
-settings:testConfig.rfc6349.tcp.
+settings:testConfig.pathCheck.tcp.
 settings:testConfig.tsn.summary.
 # Y1731ConfigForm picks between .ccm and .ccmTagged with a ternary and passes
 # the resulting variable to t(), so the analyzer sees t(expr), not a literal.

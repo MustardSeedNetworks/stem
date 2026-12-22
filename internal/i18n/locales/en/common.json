@@ -365,8 +365,8 @@
           "pitch": "Y.1731 performance monitoring: frame delay, frame loss, synthetic loss measurement and loopback against a peer MEP."
         },
         "certify": {
-          "name": "Compliance (RFC 2889 / 6349 / TSN)",
-          "pitch": "RFC 2889 switch forwarding, caching, learning and congestion; RFC 6349 TCP throughput; and round-trip latency against TSN limits."
+          "name": "Compliance (RFC 2889 / TSN)",
+          "pitch": "RFC 2889 switch forwarding, caching, learning and congestion; UDP path checks; and round-trip latency against TSN limits."
         }
       }
     }

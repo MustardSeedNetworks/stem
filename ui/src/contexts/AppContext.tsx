@@ -8,9 +8,9 @@
  */
 
 import { createContext, type Dispatch, type SetStateAction, useContext } from 'react';
+import type { PathCheckConfig } from '../components/PathCheckConfigForm';
 import type { RFC2544Config } from '../components/RFC2544ConfigForm';
 import type { RFC2889Config } from '../components/RFC2889ConfigForm';
-import type { RFC6349Config } from '../components/RFC6349ConfigForm';
 import type { ReflectorProfile } from '../components/settings/types';
 import type { TestProgress } from '../components/TestProgressBar';
 import type { TrafficGenConfig } from '../components/TrafficGenConfigForm';
@@ -27,8 +27,8 @@ export interface AppContextValue {
   setRFC2544Config: Dispatch<SetStateAction<RFC2544Config>>;
   rfc2889Config: RFC2889Config;
   setRFC2889Config: Dispatch<SetStateAction<RFC2889Config>>;
-  rfc6349Config: RFC6349Config;
-  setRFC6349Config: Dispatch<SetStateAction<RFC6349Config>>;
+  pathCheckConfig: PathCheckConfig;
+  setPathCheckConfig: Dispatch<SetStateAction<PathCheckConfig>>;
   y1564Config: Y1564Config;
   setY1564Config: Dispatch<SetStateAction<Y1564Config>>;
   y1731Config: Y1731Config;

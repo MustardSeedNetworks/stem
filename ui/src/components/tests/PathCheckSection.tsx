@@ -1,36 +1,35 @@
 /**
- * RFC6349Section Component
+ * PathCheckSection Component
  *
- * RFC 6349 TCP throughput methodology tests.
- * Includes: TCP Throughput (BDP analysis), Path Analysis.
+ * Path checks with UDP frames the size of a TCP segment.
  */
 
 import { Card } from '@mustardseednetworks/ui-shared/Card';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { type RFC6349Config, RFC6349ConfigForm } from '../RFC6349ConfigForm';
+import { type PathCheckConfig, PathCheckConfigForm } from '../PathCheckConfigForm';
 import { TestCheckbox } from './TestCheckbox';
 import type { TestDefinition, TestSectionProps } from './types';
 
-interface RFC6349SectionProps extends TestSectionProps {
-  config: RFC6349Config;
-  onConfigChange: (config: RFC6349Config) => void;
+interface PathCheckSectionProps extends TestSectionProps {
+  config: PathCheckConfig;
+  onConfigChange: (config: PathCheckConfig) => void;
 }
 
 /** Test ID to translation key mapping - keys match backend test identifiers */
 const testKeyMap: Map<string, string> = new Map([
-  ['rfc6349_throughput', 'capacity'],
-  ['rfc6349_path', 'path'],
+  ['pathcheck_throughput', 'throughput'],
+  ['pathcheck_rtt', 'rtt'],
 ]);
 
 const testIds: string[] = [...testKeyMap.keys()];
 
-export function RFC6349Section({
+export function PathCheckSection({
   selectedTests,
   onToggleTest,
   config,
   onConfigChange,
-}: RFC6349SectionProps): React.JSX.Element {
+}: PathCheckSectionProps): React.JSX.Element {
   const { t } = useTranslation('settings');
 
   const tests: TestDefinition[] = useMemo(
@@ -39,16 +38,16 @@ export function RFC6349Section({
         const key = testKeyMap.get(id);
         return {
           id,
-          name: t(`tests.rfc6349.${key}.name` as never),
-          desc: t(`tests.rfc6349.${key}.desc` as never),
-          tooltip: t(`tests.rfc6349.${key}.tooltip` as never),
+          name: t(`tests.pathCheck.${key}.name` as never),
+          desc: t(`tests.pathCheck.${key}.desc` as never),
+          tooltip: t(`tests.pathCheck.${key}.tooltip` as never),
         };
       }),
     [t],
   );
 
   const selectedCount = useMemo(
-    () => selectedTests.filter((test) => test.startsWith('rfc6349')).length,
+    () => selectedTests.filter((test) => test.startsWith('pathcheck_')).length,
     [selectedTests],
   );
 
@@ -56,9 +55,9 @@ export function RFC6349Section({
 
   return (
     <Card
-      title={t('tests.rfc6349.title')}
+      title={t('tests.pathCheck.title')}
       headerAction={<span className="figure text-sm text-text-muted">{selectedCount}/2</span>}
-      data-testid="test-picker-rfc6349"
+      data-testid="test-picker-pathCheck"
     >
       <div className="stack-lg">
         {/* Test Selection */}
@@ -76,7 +75,7 @@ export function RFC6349Section({
         {/* Configuration Form */}
         {hasSelectedTests && (
           <div className="border-t border-surface-border pt-4">
-            <RFC6349ConfigForm
+            <PathCheckConfigForm
               config={config}
               setConfig={onConfigChange}
               selectedTests={selectedTests}
@@ -88,4 +87,4 @@ export function RFC6349Section({
   );
 }
 
-export default RFC6349Section;
+export default PathCheckSection;

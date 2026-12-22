@@ -175,19 +175,7 @@ MAC address table capacity, learning rate, and congestion handling.`,
 			Standard:  StandardRFC2889,
 			SeeAlso:   []string{CatRFC2544},
 		},
-		CatRFC6349: {
-			ID:       CatRFC6349,
-			Name:     StandardRFC6349,
-			FullName: "Framework for TCP Throughput Testing",
-			Summary:  "Tests that measure real TCP application performance.",
-			Description: `RFC 6349 provides methodology for testing TCP throughput, which
-represents actual application performance. These tests measure achievable TCP throughput
-and help identify network factors affecting TCP performance.`,
-			Tests:     []string{"rfc6349_throughput", "rfc6349_path"},
-			WhenToUse: "Application performance testing, WAN optimization, TCP troubleshooting",
-			Standard:  StandardRFC6349,
-			SeeAlso:   []string{CatRFC2544},
-		},
+		CatPathCheck: pathCheckCategory(),
 		CatY1731: {
 			ID:       CatY1731,
 			Name:     "Y.1731",

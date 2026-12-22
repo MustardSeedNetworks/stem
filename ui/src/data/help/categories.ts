@@ -53,16 +53,17 @@ MAC address table capacity, learning rate, and congestion handling.`,
     ],
     whenToUse: 'Switch validation, data center planning, MAC table capacity verification',
   },
-  rfc6349: {
-    id: 'rfc6349',
-    name: 'RFC 6349',
-    fullName: 'Framework for TCP Throughput Testing',
-    summary: 'Tests that measure real TCP application performance.',
-    description: `RFC 6349 provides methodology for testing TCP throughput, which
-represents actual application performance. These tests measure achievable TCP throughput
-and help identify network factors affecting TCP performance.`,
-    tests: ['rfc6349_throughput', 'rfc6349_path'],
-    whenToUse: 'Application performance testing, WAN optimization, TCP troubleshooting',
+  pathcheck: {
+    id: 'pathcheck',
+    name: 'Path (UDP)',
+    fullName: 'Path Checks with UDP Frames',
+    summary: "Checks of a path's rate, delay and loss against your limits.",
+    description: `These tests send UDP frames the size of a TCP segment and compare the rate that
+comes back, the round-trip time and the receive window with your limits. They use
+formulas from RFC 6349 but open no TCP connection, so they do not measure what a
+TCP transfer achieves.`,
+    tests: ['pathcheck_throughput', 'pathcheck_rtt'],
+    whenToUse: 'Checking that a WAN path carries its rate, and that TCP windows suit it',
   },
   y1731: {
     id: 'y1731',

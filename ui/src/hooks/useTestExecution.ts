@@ -11,9 +11,9 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { PathCheckConfig } from '../components/PathCheckConfigForm';
 import type { RFC2544Config } from '../components/RFC2544ConfigForm';
 import type { RFC2889Config } from '../components/RFC2889ConfigForm';
-import type { RFC6349Config } from '../components/RFC6349ConfigForm';
 import { useTestProgress } from '../components/TestProgressBar';
 import type { TrafficGenConfig } from '../components/TrafficGenConfigForm';
 import type { TSNConfig } from '../components/TSNConfigForm';
@@ -163,7 +163,7 @@ export function buildTestConfig(
   configs: {
     rfc2544: RFC2544Config;
     rfc2889: RFC2889Config;
-    rfc6349: RFC6349Config;
+    pathCheck: PathCheckConfig;
     y1564: Y1564Config;
     y1731: Y1731Config;
     tsn: TSNConfig;
@@ -178,7 +178,7 @@ export function buildTestConfig(
   const prefixToConfig: Record<string, Record<string, unknown>> = {
     rfc2544: { rfc2544: mix && imix ? { ...rfc2544, imix } : rfc2544 },
     rfc2889: { rfc2889: configs.rfc2889 },
-    rfc6349: { rfc6349: configs.rfc6349 },
+    pathcheck: { pathCheck: configs.pathCheck },
     y1564: { y1564: mix && emix ? { ...y1564, emix } : y1564 },
     // MEF 48/49 service activation is configured by the Y.1564 form.
     mef: { y1564 },
@@ -249,7 +249,7 @@ export function useTestExecution(): UseTestExecution {
     setTestStartError,
     rfc2544Config,
     rfc2889Config,
-    rfc6349Config,
+    pathCheckConfig,
     y1564Config,
     y1731Config,
     tsnConfig,
@@ -398,7 +398,7 @@ export function useTestExecution(): UseTestExecution {
         const configs = {
           rfc2544: rfc2544Config,
           rfc2889: rfc2889Config,
-          rfc6349: rfc6349Config,
+          pathCheck: pathCheckConfig,
           y1564: y1564Config,
           y1731: y1731Config,
           tsn: tsnConfig,
@@ -442,7 +442,7 @@ export function useTestExecution(): UseTestExecution {
       isAuthenticated,
       rfc2544Config,
       rfc2889Config,
-      rfc6349Config,
+      pathCheckConfig,
       selectedInterface,
       trafficGenConfig,
       tsnConfig,

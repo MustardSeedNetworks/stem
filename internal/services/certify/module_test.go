@@ -14,7 +14,7 @@ const (
 	expectedModuleName    = "certify"
 	expectedDisplayName   = "Certify"
 	expectedColorHex      = "#16a34a"
-	expectedStandardRef   = "RFC 2889/6349/TSN"
+	expectedStandardRef   = "RFC 2889/TSN"
 	expectedTestTypeCount = 8
 )
 
@@ -57,8 +57,8 @@ func TestModuleDescription(t *testing.T) {
 	if !containsSubstring(desc, "RFC 2889") {
 		t.Error("Description() should mention RFC 2889")
 	}
-	if !containsSubstring(desc, "RFC 6349") {
-		t.Error("Description() should mention RFC 6349")
+	if !containsSubstring(desc, "path") {
+		t.Error("Description() should mention the path checks")
 	}
 	if !containsSubstring(desc, "TSN") {
 		t.Error("Description() should mention TSN")
@@ -107,9 +107,9 @@ func TestModuleTestTypes(t *testing.T) {
 		"rfc2889_learning",
 		"rfc2889_broadcast",
 		"rfc2889_congestion",
-		// RFC 6349 TCP.
-		"rfc6349_throughput",
-		"rfc6349_path",
+		// UDP path checks.
+		"pathcheck_throughput",
+		"pathcheck_rtt",
 		// TSN.
 		"tsn_latency",
 	}
@@ -138,11 +138,11 @@ func TestModuleCanRun(t *testing.T) {
 		}
 	}
 
-	// Test valid RFC 6349 test types.
-	rfc6349Tests := []string{"rfc6349_throughput", "rfc6349_path"}
-	for _, test := range rfc6349Tests {
+	// Test valid path check test types.
+	pathCheckTests := []string{"pathcheck_throughput", "pathcheck_rtt"}
+	for _, test := range pathCheckTests {
 		if !m.CanRun(test) {
-			t.Errorf("CanRun(%q) = false, want true (RFC 6349)", test)
+			t.Errorf("CanRun(%q) = false, want true (path check)", test)
 		}
 	}
 
@@ -161,7 +161,7 @@ func TestModuleCanRun(t *testing.T) {
 		"invalid",            // Nonexistent.
 		"",                   // Empty string.
 		"rfc2889",            // Invalid (missing suffix).
-		"rfc6349",            // Invalid (missing suffix).
+		"pathCheck",          // Invalid (missing suffix).
 		"tsn_unknown",        // Invalid TSN test.
 		"tsn_timing",         // Gate times are not measured (stem#2522).
 		"tsn_isolation",      // Nor are traffic classes.
@@ -187,8 +187,8 @@ func TestModuleTestDescription(t *testing.T) {
 		{"rfc2889_learning", true, "learning"},
 		{"rfc2889_broadcast", true, "Broadcast"},
 		{"rfc2889_congestion", true, "Congestion"},
-		{"rfc6349_throughput", true, "TCP"},
-		{"rfc6349_path", true, "Path"},
+		{"pathcheck_throughput", true, "UDP"},
+		{"pathcheck_rtt", true, "RTT"},
 		{"tsn_latency", true, "latency"},
 		{"tsn_timing", false, ""},
 		{"invalid", false, ""},

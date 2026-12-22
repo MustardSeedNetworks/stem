@@ -15,7 +15,7 @@ describe('useModuleLabel', () => {
     ['servicetest', 'Service activation (Y.1564)'],
     ['trafficgen', 'Traffic generator'],
     ['measure', 'OAM (Y.1731)'],
-    ['certify', 'Compliance (RFC 2889 / 6349 / TSN)'],
+    ['certify', 'Compliance (RFC 2889 / TSN)'],
     ['reflector', 'Reflector'],
     ['orchestrator', 'orchestrator'],
     ['benchmark, measure', 'Throughput (RFC 2544), OAM (Y.1731)'],

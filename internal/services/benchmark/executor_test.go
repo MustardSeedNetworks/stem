@@ -469,7 +469,7 @@ func TestExecuteInvalidTestType(t *testing.T) {
 		"y1564_config",
 		"y1731_delay",
 		"rfc2889_forwarding",
-		"rfc6349_throughput",
+		"pathcheck_throughput",
 		"tsn_latency",
 		"custom_stream",
 		"reflect",

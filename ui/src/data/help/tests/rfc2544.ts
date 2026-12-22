@@ -21,7 +21,7 @@ frames were lost, converging on the maximum lossless rate.`,
 It keeps increasing traffic until packets start getting dropped, then backs off to find
 the sweet spot.`,
     whenNotToUse: `• If you need latency measurements (use Latency test)
-• For TCP application performance (use RFC 6349)
+• For TCP application performance (Stem does not measure TCP transfers)
 • For switch MAC table testing (use RFC 2889)`,
     parameters: [
       {

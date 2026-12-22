@@ -160,12 +160,12 @@ func (d *scriptedDataplane) RunRFC2889CongestionTest(*dp.RFC2889Config) (*dp.RFC
 	return scripted[*dp.RFC2889CongestionResult](d)
 }
 
-func (d *scriptedDataplane) RunRFC6349ThroughputTest(*dp.RFC6349Config) (*dp.RFC6349Result, error) {
-	return scripted[*dp.RFC6349Result](d)
+func (d *scriptedDataplane) RunPathCheckThroughputTest(*dp.PathCheckConfig) (*dp.PathThroughputResult, error) {
+	return scripted[*dp.PathThroughputResult](d)
 }
 
-func (d *scriptedDataplane) RunRFC6349PathTest(*dp.RFC6349Config) (*dp.TCPPathInfo, error) {
-	return scripted[*dp.TCPPathInfo](d)
+func (d *scriptedDataplane) RunPathCheckRTTTest(*dp.PathCheckConfig) (*dp.PathRTTResult, error) {
+	return scripted[*dp.PathRTTResult](d)
 }
 
 func (d *scriptedDataplane) RunTSNLatencyTest(*dp.TSNConfig) (*dp.TSNLatencyResult, error) {
@@ -220,6 +220,10 @@ func mefSteps(framesTx uint64) [4]dp.MEFStepResult {
 		steps[i].FramesTx = framesTx
 	}
 	return steps
+}
+
+func timedPath(untimed uint64) dp.PathRTTResult {
+	return dp.PathRTTResult{FramesTx: 10, RTTSamples: 10 - untimed, Untimed: untimed}
 }
 
 // verdictCases covers every test type. TestEveryTestTypeHasVerdictCases fails
@@ -338,13 +342,18 @@ func verdictCases() map[string]verdictCase {
 			ungraded: &dp.RFC2889CongestionResult{FramesTx: 10, FramesRx: 5},
 			silent:   &dp.RFC2889CongestionResult{FramesTx: 10},
 		},
-		"rfc6349_throughput": {
-			passed: &dp.RFC6349Result{BytesTransferred: 1500, TCPEfficiency: 100, Passed: true},
-			// The two-daemon run of #2494.
-			missed: &dp.RFC6349Result{BytesTransferred: 1500, TCPEfficiency: 100, TransferTimeRatio: 6.02},
-			silent: &dp.RFC6349Result{BytesTransferred: 1500},
+		"pathcheck_throughput": {
+			passed:  &dp.PathThroughputResult{Path: timedPath(0), Passed: true},
+			missed:  &dp.PathThroughputResult{Path: timedPath(0), TargetRateMbps: 100, OfferedRateMbps: 100},
+			silent:  &dp.PathThroughputResult{Path: dp.PathRTTResult{FramesTx: 10}},
+			untimed: &dp.PathThroughputResult{Path: timedPath(1), Passed: true},
 		},
-		"rfc6349_path": {ungraded: &dp.TCPPathInfo{RTTSamples: 10}, silent: &dp.TCPPathInfo{RTTMinMs: 0.1}},
+		"pathcheck_rtt": {
+			passed:  &dp.PathRTTResult{FramesTx: 10, RTTSamples: 10, RTTPassed: true},
+			missed:  &dp.PathRTTResult{FramesTx: 10, RTTSamples: 10, RTTMinMs: 120},
+			silent:  &dp.PathRTTResult{FramesTx: 10, RTTPassed: true},
+			untimed: &dp.PathRTTResult{FramesTx: 10, RTTSamples: 9, Untimed: 1, RTTPassed: true},
+		},
 		"tsn_latency": {
 			passed: &dp.TSNLatencyResult{Samples: 10, OverallPassed: true},
 			missed: &dp.TSNLatencyResult{

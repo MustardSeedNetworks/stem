@@ -3,6 +3,7 @@
 package certify
 
 import (
+	"cmp"
 	"fmt"
 
 	"github.com/MustardSeedNetworks/stem/internal/packetpath"
@@ -11,13 +12,13 @@ import (
 )
 
 const (
-	// RFC 6349 defaults - aligned with WebUI.
-	defaultRFC6349TargetRate = 100.0 // Match WebUI: 100 Mbps.
-	defaultRFC6349MinRTTMs   = 1.0   // Match WebUI: 1.0 ms.
-	defaultRFC6349MaxRTTMs   = 100.0 // Match WebUI: 100 ms.
-	defaultRFC6349RWND       = 65535 // 64KB receive window.
-	defaultRFC6349MSS        = 1460  // Standard MSS.
-	defaultRFC6349Duration   = 30    // 30 seconds.
+	// Path check defaults - aligned with WebUI.
+	defaultPathCheckTargetRate = 100.0 // Match WebUI: 100 Mbps.
+	defaultPathCheckMinRTTMs   = 0.0   // Match WebUI: no lower limit.
+	defaultPathCheckMaxRTTMs   = 100.0 // Match WebUI: 100 ms.
+	defaultPathCheckRWND       = 65535 // 64KB receive window.
+	defaultPathCheckMSS        = 1460  // Standard MSS.
+	defaultPathCheckDuration   = 30    // 30 seconds.
 
 	// RFC 2889 defaults - aligned with WebUI.
 	defaultRFC2889WarmupSec = 2
@@ -81,7 +82,7 @@ func (e *Executor) Cancel() {
 	}
 }
 
-// Execute runs an RFC 2889, RFC 6349, or TSN latency test.
+// Execute runs an RFC 2889, path check, or TSN latency test.
 func (e *Executor) Execute(testType string, cfg *modtypes.TestConfig) (*modtypes.Result, error) {
 	if !e.CanRun(testType) {
 		return nil, fmt.Errorf("certify module cannot run test type: %s", testType)
@@ -116,10 +117,10 @@ func (e *Executor) Execute(testType string, cfg *modtypes.TestConfig) (*modtypes
 	case TestRFC2889Congestion:
 		data, runErr = e.dp.RunRFC2889CongestionTest(buildRFC2889Config(cfg))
 
-	case TestRFC6349Throughput:
-		data, runErr = e.dp.RunRFC6349ThroughputTest(buildRFC6349Config(cfg))
-	case TestRFC6349Path:
-		data, runErr = e.dp.RunRFC6349PathTest(buildRFC6349Config(cfg))
+	case TestPathCheckThroughput:
+		data, runErr = e.dp.RunPathCheckThroughputTest(buildPathCheckConfig(cfg))
+	case TestPathCheckRTT:
+		data, runErr = e.dp.RunPathCheckRTTTest(buildPathCheckConfig(cfg))
 
 	case TestTSNLatency:
 		data, runErr = e.dp.RunTSNLatencyTest(buildTSNConfig(cfg))
@@ -141,10 +142,19 @@ func criteria(testType string, cfg *modtypes.TestConfig) modtypes.Criteria {
 		return modtypes.Criteria{"maxLossPct": buildRFC2889Config(cfg).AcceptableLossPct}
 	case TestRFC2889Learning:
 		return modtypes.Criteria{"maxLossPct": dataplane.RFC2889LearningMaxLossPct}
-	case TestRFC6349Throughput:
+	case TestPathCheckRTT:
+		path := buildPathCheckConfig(cfg)
+		return modtypes.Criteria{"minRttMs": path.MinRTTMs, "maxRttMs": path.MaxRTTMs}
+	case TestPathCheckThroughput:
+		path := buildPathCheckConfig(cfg)
 		return modtypes.Criteria{
-			"minThroughputPct":    dataplane.RFC6349MinThroughputPct,
-			"minTcpEfficiencyPct": dataplane.RFC6349MinTCPEfficiencyPct,
+			"targetRateMbps":  path.TargetRateMbps,
+			"minOfTargetPct":  dataplane.PathCheckMinThroughputPct,
+			"minDeliveryPct":  dataplane.PathCheckMinDeliveryPct,
+			"minRttMs":        path.MinRTTMs,
+			"maxRttMs":        path.MaxRTTMs,
+			"rwndBytes":       float64(path.RWNDSize),
+			"parallelStreams": float64(path.ParallelStreams),
 		}
 	case TestTSNLatency:
 		tsn := buildTSNConfig(cfg)
@@ -180,23 +190,18 @@ func buildRFC2889Config(cfg *modtypes.TestConfig) *dataplane.RFC2889Config {
 	return config
 }
 
-func buildRFC6349Config(cfg *modtypes.TestConfig) *dataplane.RFC6349Config {
-	config := &dataplane.RFC6349Config{
-		TargetRateMbps:  modtypes.GetFloat64Param(cfg.Params, "target_rate_mbps", defaultRFC6349TargetRate),
-		MinRTTMs:        modtypes.GetFloat64Param(cfg.Params, "min_rtt_ms", defaultRFC6349MinRTTMs),
-		MaxRTTMs:        modtypes.GetFloat64Param(cfg.Params, "max_rtt_ms", defaultRFC6349MaxRTTMs),
-		RWNDSize:        modtypes.GetUint32Param(cfg.Params, "rwnd_size", defaultRFC6349RWND),
-		DurationSec:     modtypes.SafeIntToUint32(cfg.Duration),
-		ParallelStreams: modtypes.GetUint32Param(cfg.Params, "parallel_streams", 1),
-		MSS:             modtypes.GetUint32Param(cfg.Params, "mss", defaultRFC6349MSS),
-		Mode:            modtypes.GetUint32Param(cfg.Params, "mode", 0),
+func buildPathCheckConfig(cfg *modtypes.TestConfig) *dataplane.PathCheckConfig {
+	return &dataplane.PathCheckConfig{
+		TargetRateMbps: modtypes.GetFloat64Param(cfg.Params, "target_rate_mbps", defaultPathCheckTargetRate),
+		MinRTTMs:       modtypes.GetFloat64Param(cfg.Params, "min_rtt_ms", defaultPathCheckMinRTTMs),
+		MaxRTTMs:       modtypes.GetFloat64Param(cfg.Params, "max_rtt_ms", defaultPathCheckMaxRTTMs),
+		// 0 is "unset" for these four.
+		RWNDSize: cmp.Or(modtypes.GetUint32Param(cfg.Params, "rwnd_size", 0), defaultPathCheckRWND),
+		DurationSec: cmp.Or(modtypes.SafeIntToUint32(cfg.Duration),
+			modtypes.GetUint32Param(cfg.Params, "duration_sec", 0), defaultPathCheckDuration),
+		ParallelStreams: cmp.Or(modtypes.GetUint32Param(cfg.Params, "parallel_streams", 0), 1),
+		MSS:             cmp.Or(modtypes.GetUint32Param(cfg.Params, "mss", 0), defaultPathCheckMSS),
 	}
-
-	if config.DurationSec == 0 {
-		config.DurationSec = modtypes.GetUint32Param(cfg.Params, "duration_sec", defaultRFC6349Duration)
-	}
-
-	return config
 }
 
 func buildTSNConfig(cfg *modtypes.TestConfig) *dataplane.TSNConfig {

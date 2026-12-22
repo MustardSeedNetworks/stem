@@ -223,13 +223,13 @@ func TestGetTestsByCategory(t *testing.T) {
 		categoryID string
 		minTests   int
 	}{
-		{"RFC 2544", 6}, // throughput, latency, frame_loss, back_to_back, system_recovery, reset
-		{"Y.1564", 3},   // y1564_config, y1564_performance, y1564_full
-		{"RFC 2889", 5}, // forwarding, address_cache, learning_rate, broadcast, congestion
-		{"RFC 6349", 2}, // tcp_throughput, path_analysis
-		{"Y.1731", 4},   // frame_delay, y1731_frame_loss, synthetic_loss, loopback
-		{"MEF", 3},      // mef_config, mef_performance, mef_full
-		{"TSN", 1},      // tsn_latency
+		{"RFC 2544", 6},   // throughput, latency, frame_loss, back_to_back, system_recovery, reset
+		{"Y.1564", 3},     // y1564_config, y1564_performance, y1564_full
+		{"RFC 2889", 5},   // forwarding, address_cache, learning_rate, broadcast, congestion
+		{"Path (UDP)", 2}, // pathcheck_throughput, pathcheck_rtt
+		{"Y.1731", 4},     // frame_delay, y1731_frame_loss, synthetic_loss, loopback
+		{"MEF", 3},        // mef_config, mef_performance, mef_full
+		{"TSN", 1},        // tsn_latency
 	}
 
 	for _, tt := range tests {

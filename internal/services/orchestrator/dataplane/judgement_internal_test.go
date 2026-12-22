@@ -18,9 +18,9 @@ func TestDataplaneLimitsMatchTheHeader(t *testing.T) {
 		t.Fatal(err)
 	}
 	for macro, want := range map[string]float64{
-		"RFC6349_MIN_THROUGHPUT_PCT":     RFC6349MinThroughputPct,
-		"RFC6349_MIN_TCP_EFFICIENCY_PCT": RFC6349MinTCPEfficiencyPct,
-		"RFC2889_LEARNING_MAX_LOSS_PCT":  RFC2889LearningMaxLossPct,
+		"PATHCHECK_MIN_THROUGHPUT_PCT":  PathCheckMinThroughputPct,
+		"PATHCHECK_MIN_DELIVERY_PCT":    PathCheckMinDeliveryPct,
+		"RFC2889_LEARNING_MAX_LOSS_PCT": RFC2889LearningMaxLossPct,
 	} {
 		match := regexp.MustCompile(`#define ` + macro + `\s+([0-9.]+)`).FindSubmatch(header)
 		if match == nil {

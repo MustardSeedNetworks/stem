@@ -21,7 +21,7 @@ const cases: { setter: Setter; field: keyof TestStore; next: unknown }[] = [
   { setter: 'setTestStartError', field: 'testStartError', next: 'refused' },
   { setter: 'setRFC2544Config', field: 'rfc2544Config', next: { marker: 2544 } },
   { setter: 'setRFC2889Config', field: 'rfc2889Config', next: { marker: 2889 } },
-  { setter: 'setRFC6349Config', field: 'rfc6349Config', next: { marker: 6349 } },
+  { setter: 'setPathCheckConfig', field: 'pathCheckConfig', next: { marker: 6349 } },
   { setter: 'setY1564Config', field: 'y1564Config', next: { marker: 1564 } },
   { setter: 'setY1731Config', field: 'y1731Config', next: { marker: 1731 } },
   { setter: 'setTSNConfig', field: 'tsnConfig', next: { marker: 'tsn' } },

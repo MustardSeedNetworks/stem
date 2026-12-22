@@ -122,7 +122,7 @@ describe('TestRunControls — Start runs this page’s tests only', () => {
         onStartTest,
         selectedTests: ['rfc2544_throughput', 'y1564_config', 'tsn_latency', 'rfc2889_forwarding'],
       },
-      ['rfc2889', 'rfc6349', 'tsn'],
+      ['rfc2889', 'pathCheck', 'tsn'],
     );
 
     await userEvent.click(screen.getByTestId('start-test-button'));

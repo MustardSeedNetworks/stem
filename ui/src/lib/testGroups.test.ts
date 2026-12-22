@@ -9,7 +9,7 @@ const selection = [
   'y1731_delay',
   'tsn_latency',
   'rfc2889_forwarding',
-  'rfc6349_throughput',
+  'pathcheck_throughput',
 ];
 
 describe('testsInGroups', () => {
@@ -19,8 +19,8 @@ describe('testsInGroups', () => {
     { groups: ['trafficgen'], want: ['custom_stream'] },
     { groups: ['y1731'], want: ['y1731_delay'] },
     {
-      groups: ['rfc2889', 'rfc6349', 'tsn'],
-      want: ['tsn_latency', 'rfc2889_forwarding', 'rfc6349_throughput'],
+      groups: ['rfc2889', 'pathCheck', 'tsn'],
+      want: ['tsn_latency', 'rfc2889_forwarding', 'pathcheck_throughput'],
     },
   ];
 

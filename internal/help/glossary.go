@@ -547,7 +547,7 @@ func getStandardsTerms() map[string]GlossaryEntry {
 			FullName:  "Benchmarking Methodology for Network Interconnect Devices",
 			TechDef:   "IETF standard defining procedures for measuring network device performance",
 			LaymanDef: "The official rulebook for how to test network equipment performance",
-			Related:   []string{CatRFC2889, CatRFC6349},
+			Related:   []string{CatRFC2889, "rfc6349"},
 		},
 		CatRFC2889: {
 			Term:      StandardRFC2889,
@@ -556,11 +556,11 @@ func getStandardsTerms() map[string]GlossaryEntry {
 			LaymanDef: "Testing rules specifically for network switches",
 			Related:   []string{CatRFC2544},
 		},
-		CatRFC6349: {
+		"rfc6349": {
 			Term:      StandardRFC6349,
 			FullName:  "Framework for TCP Throughput Testing",
-			TechDef:   "IETF standard for testing TCP performance considering protocol behavior",
-			LaymanDef: "Testing rules for measuring real application speeds (not just raw network speed)",
+			TechDef:   "IETF framework for measuring TCP throughput with a stateful TCP stack at both ends. Stem's path checks borrow its formulas but open no TCP connection",
+			LaymanDef: "Testing rules for measuring how fast real transfers run",
 			Related:   []string{"tcp", CatRFC2544},
 		},
 		CatY1564: {
@@ -629,7 +629,7 @@ func GetGlossaryTermsByCategory() map[string][]string {
 			"congestion", "buffer", "buffer_bloat", "queue", "hol_blocking",
 		},
 		"Standards": {
-			CatRFC2544, CatRFC2889, CatRFC6349, CatY1564, CatY1731,
+			CatRFC2544, CatRFC2889, "rfc6349", CatY1564, CatY1731,
 		},
 	}
 }

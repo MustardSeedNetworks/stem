@@ -30,11 +30,11 @@
     "mef": {
       "whenToUse": "Official MEF service acceptance"
     },
-    "rfc6349_throughput": {
-      "whenToUse": "Application performance troubleshooting"
+    "pathcheck_throughput": {
+      "whenToUse": "Checking that a path carries its contracted rate"
     },
-    "rfc6349_path": {
-      "whenToUse": "TCP troubleshooting"
+    "pathcheck_rtt": {
+      "whenToUse": "Before choosing TCP window sizes for a long path"
     },
     "y1564_config": {
       "whenToUse": "• New service activation\n• Service verification after maintenance\n• SLA dispute resolution"
@@ -382,11 +382,11 @@
         "laymanDef": "Use Y.1731 OAM measurements to check service delay, loss and connectivity."
       },
       "certify": {
-        "term": "Compliance (RFC 2889 / 6349 / TSN)",
-        "fullName": "Switch, TCP and TSN validation",
+        "term": "Compliance (RFC 2889 / TSN)",
+        "fullName": "Switch, path and TSN validation",
         "category": "Stem",
-        "techDef": "Run switch, TCP and TSN tests against configured thresholds. The module name does not imply third-party certification.",
-        "laymanDef": "Run switch, TCP and TSN tests against configured thresholds. The module name does not imply third-party certification."
+        "techDef": "Run switch, path and TSN tests against configured thresholds. The module name does not imply third-party certification.",
+        "laymanDef": "Run switch, path and TSN tests against configured thresholds. The module name does not imply third-party certification."
       },
       "history": {
         "term": "Results",
@@ -456,18 +456,17 @@
           "portCountHelp": "Number of switch ports to test."
         }
       },
-      "rfc6349": {
+      "pathCheck": {
         "network": {
-          "maxRttHelp": "Maximum expected round-trip time.",
-          "minRttHelp": "Minimum expected round-trip time.",
-          "targetRateHelp": "Target throughput rate for TCP testing."
+          "maxRttHelp": "Highest baseline RTT that passes.",
+          "minRttHelp": "Lowest baseline RTT that passes. 0 for no lower limit.",
+          "targetRateHelp": "Payload rate to offer and to reach. 0 is what the line carries."
         },
         "tcp": {
-          "durationHelp": "Test duration in seconds.",
-          "modeHelp": "Direction of throughput testing.",
-          "mssHelp": "Maximum Segment Size for TCP.",
-          "rwndHelp": "TCP Receive Window size. Should be >= BDP for optimal throughput.",
-          "streamsHelp": "Number of parallel TCP connections."
+          "durationHelp": "Time at the target rate, in seconds.",
+          "mssHelp": "Payload of each frame.",
+          "rwndHelp": "TCP receive window of one connection. It passes when streams x window x 8 / RTT allows 90% of the target.",
+          "streamsHelp": "Connections sharing the path, each with its own window."
         }
       },
       "trafficgen": {

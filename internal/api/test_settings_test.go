@@ -13,6 +13,34 @@ func TestTestSettingsRefuseWhatATestCannotHonour(t *testing.T) {
 	cases := []struct{ name, testType, config, field string }{
 		{"TSN loss limit below 0", "tsn_latency", `{"tsn":{"maxLossPct":-0.1}}`, "maxLossPct"},
 		{"TSN loss limit above 100", "tsn_latency", `{"tsn":{"maxLossPct":100.1}}`, "maxLossPct"},
+		{
+			"path direction", "pathcheck_throughput",
+			`{"pathCheck":{"maxRTTMs":9,"mode":1}}`, "mode",
+		},
+		{
+			"path target below 0", "pathcheck_throughput",
+			`{"pathCheck":{"maxRTTMs":9,"targetRateMbps":-1}}`, "targetRateMbps",
+		},
+		{
+			"path minimum RTT below 0", "pathcheck_rtt",
+			`{"pathCheck":{"maxRTTMs":9,"minRTTMs":-1}}`, "minRTTMs",
+		},
+		{
+			"path with no maximum RTT", "pathcheck_rtt",
+			`{"pathCheck":{"minRTTMs":1}}`, "maxRTTMs",
+		},
+		{
+			"path maximum RTT below the minimum", "pathcheck_rtt",
+			`{"pathCheck":{"minRTTMs":9,"maxRTTMs":8}}`, "maxRTTMs",
+		},
+		{
+			"path segment too large", "pathcheck_throughput",
+			`{"pathCheck":{"maxRTTMs":9,"mss":8961}}`, "mss",
+		},
+		{
+			"path streams above the limit", "pathcheck_throughput",
+			`{"pathCheck":{"maxRTTMs":9,"parallelStreams":65}}`, "parallelStreams",
+		},
 	}
 	s := setupTestingTestServer(t)
 	s.UseLicenseForTest(proLicense(t))

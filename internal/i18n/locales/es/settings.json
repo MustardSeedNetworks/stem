@@ -232,22 +232,17 @@
         "tooltip": "Probar el comportamiento del switch bajo condiciones de congestión de tráfico."
       }
     },
-    "rfc6349": {
-      "title": "Pruebas TCP RFC 6349",
-      "capacity": {
-        "name": "Capacidad TCP",
-        "desc": "Throughput TCP máximo",
-        "tooltip": "Medir el throughput TCP alcanzable considerando todas las degradaciones de la red."
+    "pathCheck": {
+      "title": "Comprobaciones de ruta (UDP)",
+      "throughput": {
+        "name": "Comprobación de throughput de la ruta, UDP",
+        "desc": "Tasa, pérdida, RTT y ventana frente a sus límites",
+        "tooltip": "Comprobar que la ruta transporta una tasa objetivo, con tramas UDP del tamaño de un segmento TCP. Usa fórmulas de RFC 6349, pero no abre ninguna conexión TCP."
       },
-      "efficiency": {
-        "name": "Eficiencia de Transferencia",
-        "desc": "Ratio de goodput",
-        "tooltip": "Calcular la relación entre la transferencia de datos útiles y el ancho de banda total consumido."
-      },
-      "path": {
-        "name": "Análisis de Ruta",
-        "desc": "RTT y cuello de botella",
-        "tooltip": "Analizar las características de la ruta incluyendo RTT, BDP y ubicación del cuello de botella."
+      "rtt": {
+        "name": "Comprobación de RTT de la ruta, UDP",
+        "desc": "RTT base frente a sus límites",
+        "tooltip": "Comprobar el RTT base con tramas UDP del tamaño de un segmento TCP."
       }
     },
     "y1731": {
@@ -468,7 +463,7 @@
         "duration": "Duración: {{duration}} s + {{warmup}} s de calentamiento"
       }
     },
-    "rfc6349": {
+    "pathCheck": {
       "network": {
         "title": "Parámetros de red",
         "targetRate": "Tasa objetivo (Mbps)",
@@ -476,7 +471,7 @@
         "maxRtt": "RTT máximo (ms)"
       },
       "tcp": {
-        "title": "Parámetros TCP",
+        "title": "Segmento y ventana",
         "rwnd": "Tamaño de RWND (bytes)",
         "mss": "MSS",
         "mssMin": "{{size}} B (mín.)",
@@ -484,24 +479,19 @@
         "mssStandard": "{{size}} B (estándar)",
         "mssJumbo": "{{size}} B (jumbo)",
         "streams": "Flujos paralelos",
-        "mode": "Modo de prueba",
-        "modeBidirectional": "Bidireccional",
-        "modeUpstream": "Subida",
-        "modeDownstream": "Bajada",
         "duration": "Duración (s)"
       },
       "tests": {
-        "throughput": "Throughput",
-        "bdp": "BDP",
-        "efficiency": "Eficiencia"
+        "throughput": "Comprobación de throughput",
+        "rtt": "Comprobación de RTT"
       },
       "summary": {
         "target": "Objetivo: {{rate}} Mbps",
         "rtt": "Rango de RTT: {{min}} - {{max}} ms",
         "bdp": "BDP (calculado): {{bdp}}",
         "rwndBelowBdp": "RWND < BDP",
-        "mode": "Modo: {{mode}} | Flujos: {{streams}}",
-        "duration": "Duración: {{duration}} s"
+        "duration": "Duración: {{duration}} s",
+        "streams": "Flujos: {{streams}}"
       }
     },
     "tsn": {

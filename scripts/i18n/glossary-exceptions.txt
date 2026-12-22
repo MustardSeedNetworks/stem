@@ -25,7 +25,7 @@ settings.tests.rfc2544.systemRecovery.tooltip
 settings.tests.rfc2889.broadcast.tooltip
 settings.tests.rfc2889.forwarding.tooltip
 settings.tests.rfc2889.learning.tooltip
-settings.tests.rfc6349.capacity.tooltip
+settings.tests.pathCheck.capacity.tooltip
 settings.tests.tsn.latency.tooltip
 settings.tests.y1731.delay.tooltip
 settings.tests.y1731.slm.tooltip

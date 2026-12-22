@@ -7,17 +7,17 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { type ComponentType, type ReactElement, useState } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
+import { defaultPathCheckConfig, type PathCheckConfig } from '../PathCheckConfigForm';
 import { defaultRFC2544Config, type RFC2544Config } from '../RFC2544ConfigForm';
 import { defaultRFC2889Config, type RFC2889Config } from '../RFC2889ConfigForm';
-import { defaultRFC6349Config, type RFC6349Config } from '../RFC6349ConfigForm';
 import { defaultTrafficGenConfig, type TrafficGenConfig } from '../TrafficGenConfigForm';
 import { defaultTSNConfig, type TSNConfig } from '../TSNConfigForm';
 import { defaultY1564Config, type Y1564Config } from '../Y1564ConfigForm';
 import { defaultY1731Config, type Y1731Config } from '../Y1731ConfigForm';
 import { MEFSection } from './MEFSection';
+import { PathCheckSection } from './PathCheckSection';
 import { RFC2544Section } from './RFC2544Section';
 import { RFC2889Section } from './RFC2889Section';
-import { RFC6349Section } from './RFC6349Section';
 import { TrafficGenSection } from './TrafficGenSection';
 import { TSNSection } from './TSNSection';
 import type { TestSectionProps } from './types';
@@ -102,11 +102,11 @@ const cases = [
     ],
   },
   {
-    name: 'RFC 6349',
-    Harness: harness<RFC6349Config>(RFC6349Section, defaultRFC6349Config),
-    picker: 'rfc6349',
-    form: 'rfc6349-config-form',
-    ids: ['rfc6349_throughput', 'rfc6349_path'],
+    name: 'Path checks',
+    Harness: harness<PathCheckConfig>(PathCheckSection, defaultPathCheckConfig),
+    picker: 'pathCheck',
+    form: 'pathcheck-config-form',
+    ids: ['pathcheck_throughput', 'pathcheck_rtt'],
   },
   {
     name: 'TSN',

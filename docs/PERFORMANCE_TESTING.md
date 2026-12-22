@@ -23,7 +23,7 @@ table is the map.
 | ServiceTest | ITU-T Y.1564 / MEF | `y1564_config`, `y1564_perf`, `y1564`, `mef_config`, `mef_perf`, `mef` |
 | TrafficGen | custom | `custom_stream` |
 | Measure | ITU-T Y.1731 | `y1731_delay`, `y1731_loss`, `y1731_slm`, `y1731_loopback` |
-| Certify | RFC 2889 / RFC 6349 / TSN | `rfc2889_forwarding`, `rfc2889_caching`, `rfc2889_learning`, `rfc2889_broadcast`, `rfc2889_congestion`, `rfc6349_throughput`, `rfc6349_path`, `tsn_latency` |
+| Certify | RFC 2889 / TSN / path checks | `rfc2889_forwarding`, `rfc2889_caching`, `rfc2889_learning`, `rfc2889_broadcast`, `rfc2889_congestion`, `pathcheck_throughput`, `pathcheck_rtt`, `tsn_latency` |
 | Reflector | loopback/echo | `reflect` |
 
 **Test names are exact.** `-t throughput` is rejected; the type is
@@ -56,6 +56,8 @@ the result is inconclusive: neither a pass nor a fail. The figures are kept.
   verdict, so the sizes that were measured keep theirs.
 - `y1564_*` and `mef_*`: less than 99 % of the target rate was sent. A service that
   missed a limit even so has failed.
+- `pathcheck_throughput`: less than 90 % of the target rate was sent. A path that
+  missed another limit even so has failed.
 - `tsn_latency`: it tests at half of line rate, and less than 99 % of that was sent.
   A run that missed a limit even so has failed.
 
@@ -128,6 +130,21 @@ questionable, because a frame crosses the network twice and the reflector adds
 to it. Use it to compare runs, not to prove a one-way SLA. Stem does not
 measure the MEF frame delay percentile, inter-frame delay variation (IFDV) or
 any one-way delay.
+
+### What the path checks are
+
+`pathcheck_throughput` and `pathcheck_rtt` send UDP frames the size of a TCP
+segment. They use formulas from RFC 6349, but they are not its test, which
+needs a TCP connection between the ends, and they do not measure what a TCP
+transfer achieves. `pathcheck_throughput` passes when all of these hold:
+
+- at least 90 % of the target rate came back, and at least 95 % of the frames;
+- the baseline RTT is within the limits you set;
+- the receive window allows at least 90 % of the target: streams x window x 8
+  / baseline RTT (RFC 6349 section 3.3.1).
+
+If the test master could not send 90 % of the target itself, the run ends in an
+error, because the path was not tested at that rate.
 
 ### What Stem does not measure for TSN
 

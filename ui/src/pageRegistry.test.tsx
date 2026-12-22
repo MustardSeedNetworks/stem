@@ -87,7 +87,7 @@ describe('page registry translations', () => {
     ['/tests/servicetest', 'Service activation (Y.1564)'],
     ['/tests/trafficgen', 'Traffic generator'],
     ['/tests/measure', 'OAM (Y.1731)'],
-    ['/tests/certify', 'Compliance (RFC 2889 / 6349 / TSN)'],
+    ['/tests/certify', 'Compliance (RFC 2889 / TSN)'],
   ])('titles %s "%s"', (path, title) => {
     const { result } = renderHook(() => usePages());
 
@@ -129,7 +129,7 @@ describe('rail <-> header label agreement', () => {
         '/tests/servicetest': 'Service activation (Y.1564)',
         '/tests/trafficgen': 'Traffic generator',
         '/tests/measure': 'OAM (Y.1731)',
-        '/tests/certify': 'Compliance (RFC 2889 / 6349 / TSN)',
+        '/tests/certify': 'Compliance (RFC 2889 / TSN)',
         '/results': 'Results',
       },
     ],
@@ -141,7 +141,7 @@ describe('rail <-> header label agreement', () => {
         '/tests/servicetest': 'Activación de servicio (Y.1564)',
         '/tests/trafficgen': 'Generador de tráfico',
         '/tests/measure': 'OAM (Y.1731)',
-        '/tests/certify': 'Conformidad (RFC 2889 / 6349 / TSN)',
+        '/tests/certify': 'Conformidad (RFC 2889 / TSN)',
         '/results': 'Resultados',
       },
     ],

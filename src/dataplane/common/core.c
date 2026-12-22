@@ -849,7 +849,7 @@ int rfc2544_run(rfc2544_ctx_t *ctx)
         break;
 
         /*
-         * Extended test types (RFC 2889, RFC 6349, Y.1731, MEF, TSN)
+         * Extended test types (RFC 2889, path checks, Y.1731, MEF, TSN)
          * are implemented in their respective source files and can be
          * called directly. Full dispatch integration requires adding
          * configuration structures to rfc2544_config_t.

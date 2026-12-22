@@ -30,11 +30,11 @@
     "mef": {
       "whenToUse": "Ejecutar las fases de configuración y rendimiento de un servicio Ethernet MEF."
     },
-    "rfc6349_throughput": {
-      "whenToUse": "Investigar el rendimiento de aplicaciones TCP y la capacidad útil de la conexión."
+    "pathcheck_throughput": {
+      "whenToUse": "Comprobar que una ruta transporta la tasa contratada."
     },
-    "rfc6349_path": {
-      "whenToUse": "Investigar el retardo, la pérdida y las limitaciones de una ruta TCP."
+    "pathcheck_rtt": {
+      "whenToUse": "Antes de elegir el tamaño de las ventanas TCP para una ruta larga."
     },
     "y1564_config": {
       "whenToUse": "Activar un servicio nuevo y comprobar su perfil de ancho de banda y sus umbrales de aceptación."
@@ -382,11 +382,11 @@
         "laymanDef": "Usa OAM Y.1731 para comprobar retardo, pérdida y conectividad."
       },
       "certify": {
-        "term": "Conformidad (RFC 2889 / 6349 / TSN)",
-        "fullName": "Validación de conmutadores, TCP y TSN",
+        "term": "Conformidad (RFC 2889 / TSN)",
+        "fullName": "Validación de conmutadores, rutas y TSN",
         "category": "Stem",
-        "techDef": "Ejecuta pruebas de conmutadores, TCP y TSN frente a umbrales configurados. El nombre del módulo no implica certificación de terceros.",
-        "laymanDef": "Ejecuta pruebas de conmutadores, TCP y TSN frente a umbrales configurados. El nombre del módulo no implica certificación de terceros."
+        "techDef": "Ejecuta pruebas de conmutadores, rutas y TSN frente a umbrales configurados. El nombre del módulo no implica certificación de terceros.",
+        "laymanDef": "Ejecuta pruebas de conmutadores, rutas y TSN frente a umbrales configurados. El nombre del módulo no implica certificación de terceros."
       },
       "history": {
         "term": "Resultados",
@@ -456,18 +456,17 @@
           "portCountHelp": "Número de puertos del switch a probar."
         }
       },
-      "rfc6349": {
+      "pathCheck": {
         "network": {
-          "maxRttHelp": "Round-trip time máximo esperado.",
-          "minRttHelp": "Round-trip time mínimo esperado.",
-          "targetRateHelp": "Throughput objetivo para la prueba TCP."
+          "maxRttHelp": "RTT base más alto que se acepta.",
+          "minRttHelp": "RTT base más bajo que se acepta. 0 para no poner límite inferior.",
+          "targetRateHelp": "Tasa de datos que se ofrece y se debe alcanzar. 0 es lo que transporta la línea."
         },
         "tcp": {
-          "durationHelp": "Duración de la prueba en segundos.",
-          "modeHelp": "Sentido de la prueba de throughput.",
-          "mssHelp": "Maximum Segment Size de TCP.",
-          "rwndHelp": "Tamaño de la ventana de recepción TCP. Debe ser >= BDP para un throughput óptimo.",
-          "streamsHelp": "Número de conexiones TCP en paralelo."
+          "durationHelp": "Tiempo a la tasa objetivo, en segundos.",
+          "mssHelp": "Datos de cada trama.",
+          "rwndHelp": "Ventana de recepción TCP de una conexión. Se acepta si flujos x ventana x 8 / RTT permite el 90 % del objetivo.",
+          "streamsHelp": "Conexiones que comparten la ruta, cada una con su ventana."
         }
       },
       "trafficgen": {

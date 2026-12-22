@@ -8,7 +8,7 @@ Modules own workflows and delegate to subsystems:
 - **ServiceTest** (Orange) - Y.1564/MEF tests
 - **TrafficGen** (Yellow) - Custom traffic generation
 - **Measure** (Blue) - Y.1731 OAM
-- **Certify** (Green) - RFC 2889/6349/TSN
+- **Certify** (Green) - RFC 2889/TSN
 
 ## Key Subsystems
 

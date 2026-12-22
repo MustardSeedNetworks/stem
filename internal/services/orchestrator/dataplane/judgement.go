@@ -20,9 +20,9 @@ var ErrCancelled = errors.New("the test was cancelled")
 // Limits the dataplane applies itself, which no test configuration changes.
 // TestDataplaneLimitsMatchTheHeader holds them to rfc2544.h.
 const (
-	RFC6349MinThroughputPct    = 90.0
-	RFC6349MinTCPEfficiencyPct = 95.0
-	RFC2889LearningMaxLossPct  = 1.0
+	PathCheckMinThroughputPct = 90.0
+	PathCheckMinDeliveryPct   = 95.0
+	RFC2889LearningMaxLossPct = 1.0
 )
 
 // Reasons a judgement is not a pass.
@@ -244,25 +244,38 @@ func judgeUngraded(sent, received uint64) modtypes.Judgement {
 	}
 }
 
-// Judge applies the dataplane's verdict. TCP efficiency is the share of frames
-// that came back, so zero is a silent peer.
-func (r *RFC6349Result) Judge() modtypes.Judgement {
+// Judge applies the dataplane's verdict to a path that was offered the target.
+// One this computer could not load that far is not judged on its rate, but fails
+// if it missed another limit even so.
+func (r *PathThroughputResult) Judge() modtypes.Judgement {
 	switch {
-	case r.BytesTransferred == 0:
+	case r.Path.FramesTx == 0:
 		return notMeasured(ErrNoTrialsRun)
-	case r.TCPEfficiency <= 0:
+	case r.Path.RTTSamples == 0:
 		return notMeasured(ErrNoFramesReturned)
+	case r.Path.Untimed > 0:
+		return notAllTimed(r.Path.Untimed, r.Path.RTTSamples)
+	case r.GeneratorLimited && r.Path.RTTPassed && r.WindowPassed && r.DeliveryPassed:
+		return modtypes.Inconclusive(fmt.Sprintf(
+			"this computer sent %.1f Mbps of the %.1f Mbps target; the path met its other limits at that rate, "+
+				"but was not tested at its target", r.OfferedRateMbps, r.TargetRateMbps))
 	default:
 		return judgeCriteria(r.Passed)
 	}
 }
 
-// Judge is inconclusive: the path analysis describes the path.
-func (r *TCPPathInfo) Judge() modtypes.Judgement {
-	if r.RTTSamples == 0 {
+// Judge applies the baseline RTT limits.
+func (r *PathRTTResult) Judge() modtypes.Judgement {
+	switch {
+	case r.FramesTx == 0:
+		return notMeasured(ErrNoTrialsRun)
+	case r.RTTSamples == 0:
 		return notMeasured(ErrNoFramesReturned)
+	case r.Untimed > 0:
+		return notAllTimed(r.Untimed, r.RTTSamples)
+	default:
+		return judgeCriteria(r.RTTPassed)
 	}
-	return modtypes.Inconclusive(reasonNoCriteria)
 }
 
 // Judge is inconclusive: the Y.1731 tests take no threshold.

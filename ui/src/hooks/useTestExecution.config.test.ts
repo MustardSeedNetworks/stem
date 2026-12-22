@@ -10,9 +10,9 @@
  */
 
 import { describe, expect, it } from 'vitest';
+import { defaultPathCheckConfig } from '../components/PathCheckConfigForm';
 import { defaultRFC2544Config } from '../components/RFC2544ConfigForm';
 import { defaultRFC2889Config } from '../components/RFC2889ConfigForm';
-import { defaultRFC6349Config } from '../components/RFC6349ConfigForm';
 import { defaultTrafficGenConfig } from '../components/TrafficGenConfigForm';
 import { defaultTSNConfig } from '../components/TSNConfigForm';
 import { defaultY1564Config } from '../components/Y1564ConfigForm';
@@ -23,7 +23,7 @@ import { buildTestConfig } from './useTestExecution';
 const configs = {
   rfc2544: defaultRFC2544Config,
   rfc2889: defaultRFC2889Config,
-  rfc6349: defaultRFC6349Config,
+  pathCheck: defaultPathCheckConfig,
   y1564: defaultY1564Config,
   y1731: defaultY1731Config,
   tsn: defaultTSNConfig,
@@ -35,7 +35,7 @@ describe('buildTestConfig', () => {
     ['rfc2544_throughput', 'rfc2544'],
     ['rfc2544_latency', 'rfc2544'],
     ['rfc2889_congestion', 'rfc2889'],
-    ['rfc6349_tcp_throughput', 'rfc6349'],
+    ['pathcheck_tcp_throughput', 'pathCheck'],
     ['y1564_config', 'y1564'],
     ['y1731_delay', 'y1731'],
     ['tsn_latency', 'tsn'],

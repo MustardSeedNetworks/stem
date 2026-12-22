@@ -190,7 +190,7 @@ type TestStepRequest struct {
 type TestConfig struct {
 	RFC2544    *RFC2544TestConfig    `json:"rfc2544,omitempty"`
 	RFC2889    *RFC2889TestConfig    `json:"rfc2889,omitempty"`
-	RFC6349    *RFC6349TestConfig    `json:"rfc6349,omitempty"`
+	PathCheck  *PathCheckTestConfig  `json:"pathCheck,omitempty"`
 	Y1564      *Y1564TestConfig      `json:"y1564,omitempty"`
 	Y1731      *Y1731TestConfig      `json:"y1731,omitempty"`
 	TSN        *TSNTestConfig        `json:"tsn,omitempty"`
@@ -222,16 +222,15 @@ type RFC2889TestConfig struct {
 	Pattern        uint32  `json:"pattern"` // 0=mesh, 1=pair, 2=broadcast
 }
 
-// RFC6349TestConfig matches frontend RFC6349Config.
-type RFC6349TestConfig struct {
-	TargetRateMbps  float64 `json:"targetRateMbps"`
+// PathCheckTestConfig matches frontend PathCheckConfig.
+type PathCheckTestConfig struct {
+	TargetRateMbps  float64 `json:"targetRateMbps"` // segment payload; 0 is what the line carries
 	MinRTTMs        float64 `json:"minRTTMs"`
 	MaxRTTMs        float64 `json:"maxRTTMs"`
 	RWNDSize        uint32  `json:"rwndSize"`
 	Duration        uint32  `json:"duration"`
 	ParallelStreams uint32  `json:"parallelStreams"`
 	MSS             uint32  `json:"mss"`
-	Mode            uint32  `json:"mode"` // 0=bidirectional, 1=upstream, 2=downstream
 }
 
 // Y1564TestConfig matches frontend Y1564Config.

@@ -4,8 +4,8 @@
     "label": "Throughput (RFC 2544)"
   },
   "certify": {
-    "description": "Reenvío RFC 2889, throughput TCP RFC 6349 y latency de ida y vuelta frente a límites TSN.",
-    "label": "Conformidad (RFC 2889 / 6349 / TSN)"
+    "description": "Reenvío RFC 2889, comprobaciones de ruta UDP y latency de ida y vuelta frente a límites TSN.",
+    "label": "Conformidad (RFC 2889 / TSN)"
   },
   "history": {
     "description": "Ejecuciones completadas por este Stem, las mismas en todos los navegadores.",

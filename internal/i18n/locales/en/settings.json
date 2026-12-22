@@ -232,22 +232,17 @@
         "tooltip": "Test switch behavior under traffic congestion conditions."
       }
     },
-    "rfc6349": {
-      "title": "RFC 6349 TCP Tests",
-      "capacity": {
-        "name": "TCP Capacity",
-        "desc": "Maximum TCP throughput",
-        "tooltip": "Measure achievable TCP throughput considering all network impairments."
+    "pathCheck": {
+      "title": "Path Checks (UDP)",
+      "throughput": {
+        "name": "Path Throughput Check, UDP",
+        "desc": "Rate, loss, RTT and window against limits",
+        "tooltip": "Check that the path carries a target rate, with UDP frames the size of a TCP segment. Uses formulas from RFC 6349, but opens no TCP connection."
       },
-      "efficiency": {
-        "name": "Transfer Efficiency",
-        "desc": "Goodput ratio",
-        "tooltip": "Calculate ratio of useful data transfer to total bandwidth consumed."
-      },
-      "path": {
-        "name": "Path Analysis",
-        "desc": "RTT and bottleneck",
-        "tooltip": "Analyze path characteristics including RTT, BDP, and bottleneck location."
+      "rtt": {
+        "name": "Path RTT Check, UDP",
+        "desc": "Baseline RTT against limits",
+        "tooltip": "Check the baseline round-trip time with UDP frames the size of a TCP segment."
       }
     },
     "y1731": {
@@ -468,7 +463,7 @@
         "duration": "Duration: {{duration}}s + {{warmup}}s warmup"
       }
     },
-    "rfc6349": {
+    "pathCheck": {
       "network": {
         "title": "Network Parameters",
         "targetRate": "Target Rate (Mbps)",
@@ -476,7 +471,7 @@
         "maxRtt": "Max RTT (ms)"
       },
       "tcp": {
-        "title": "TCP Parameters",
+        "title": "Segment and Window",
         "rwnd": "RWND Size (bytes)",
         "mss": "MSS",
         "mssMin": "{{size}} B (min)",
@@ -484,24 +479,19 @@
         "mssStandard": "{{size}} B (standard)",
         "mssJumbo": "{{size}} B (jumbo)",
         "streams": "Parallel Streams",
-        "mode": "Test Mode",
-        "modeBidirectional": "Bidirectional",
-        "modeUpstream": "Upstream",
-        "modeDownstream": "Downstream",
         "duration": "Duration (s)"
       },
       "tests": {
-        "throughput": "Throughput",
-        "bdp": "BDP",
-        "efficiency": "Efficiency"
+        "throughput": "Throughput check",
+        "rtt": "RTT check"
       },
       "summary": {
         "target": "Target: {{rate}} Mbps",
         "rtt": "RTT Range: {{min}} - {{max}} ms",
         "bdp": "BDP (calculated): {{bdp}}",
         "rwndBelowBdp": "RWND < BDP",
-        "mode": "Mode: {{mode}} | Streams: {{streams}}",
-        "duration": "Duration: {{duration}}s"
+        "duration": "Duration: {{duration}}s",
+        "streams": "Streams: {{streams}}"
       }
     },
     "tsn": {

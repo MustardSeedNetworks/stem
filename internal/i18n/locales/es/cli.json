@@ -88,10 +88,10 @@
       "name": "Benchmarking Methodology for LAN Switching Devices",
       "description": "Pruebas específicas para switches de red."
     },
-    "rfc6349": {
-      "code": "RFC 6349",
-      "name": "TCP Throughput Testing Framework",
-      "description": "Pruebas de TCP throughput considerando el comportamiento del protocolo."
+    "pathcheck": {
+      "code": "Ruta (UDP)",
+      "name": "Comprobaciones de ruta con tramas UDP",
+      "description": "Tasa, retardo y pérdida de una ruta frente a sus límites."
     },
     "mef": {
       "code": "MEF",

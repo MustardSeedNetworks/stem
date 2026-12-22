@@ -113,7 +113,7 @@ func TestCommand() CommandHelp {
 		Summary: "Run network performance tests",
 		Description: `The test command runs network performance tests against a reflector
 	or remote endpoint. It supports all test types from RFC 2544, Y.1564, RFC 2889,
-	RFC 6349, Y.1731, MEF, and TSN test suites.
+	Y.1731, MEF, TSN and UDP path test suites.
 
 	Tests can be run individually by specifying the test type, or as part of a
 	complete test suite run.
@@ -376,7 +376,7 @@ Stem Professional requires a valid license key for operation. The license
 determines which features are available:
 
 • Reflector tier: Packet reflection only (Free)
-• Professional tier: Full test suite (RFC 2544 / Y.1564 / Y.1731 / RFC 2889 / RFC 6349 / MEF / TSN) plus API access`,
+• Professional tier: Full test suite (RFC 2544 / Y.1564 / Y.1731 / RFC 2889 / MEF / TSN / path checks) plus API access`,
 		Usage: "stem license [subcommand] [flags]",
 		Flags: []FlagHelp{
 			{

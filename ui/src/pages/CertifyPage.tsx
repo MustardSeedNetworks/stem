@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { ModuleGate } from '../components/ModuleGate';
 import { RoleGuard } from '../components/RoleGuard';
-import { RFC2889Section, RFC6349Section, TSNSection } from '../components/tests';
+import { PathCheckSection, RFC2889Section, TSNSection } from '../components/tests';
 import { useAppContext } from '../contexts/AppContext';
 
 // Certify covers three standards, one picker each; Run starts what is ticked
@@ -11,8 +11,8 @@ export function CertifyPage() {
   const {
     rfc2889Config,
     setRFC2889Config,
-    rfc6349Config,
-    setRFC6349Config,
+    pathCheckConfig,
+    setPathCheckConfig,
     tsnConfig,
     setTSNConfig,
     selectedTests,
@@ -29,11 +29,11 @@ export function CertifyPage() {
             config={rfc2889Config}
             onConfigChange={setRFC2889Config}
           />
-          <RFC6349Section
+          <PathCheckSection
             selectedTests={selectedTests}
             onToggleTest={toggleTest}
-            config={rfc6349Config}
-            onConfigChange={setRFC6349Config}
+            config={pathCheckConfig}
+            onConfigChange={setPathCheckConfig}
           />
           <TSNSection
             selectedTests={selectedTests}

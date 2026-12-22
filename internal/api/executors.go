@@ -169,8 +169,8 @@ func convertToModuleConfig(iface, testType string, cfg *TestConfig) *modtypes.Te
 		populateRFC2544Params(modCfg, cfg.RFC2544)
 	case isRFC2889Test(testType) && cfg.RFC2889 != nil:
 		populateRFC2889Params(modCfg, cfg.RFC2889)
-	case isRFC6349Test(testType) && cfg.RFC6349 != nil:
-		populateRFC6349Params(modCfg, cfg.RFC6349)
+	case isPathCheckTest(testType) && cfg.PathCheck != nil:
+		populatePathCheckParams(modCfg, cfg.PathCheck)
 	case IsServiceActivationTest(testType) && cfg.Y1564 != nil:
 		populateY1564Params(modCfg, cfg.Y1564)
 	case isY1731Test(testType) && cfg.Y1731 != nil:
@@ -197,8 +197,8 @@ func isRFC2889Test(testType string) bool {
 	return strings.HasPrefix(testType, "rfc2889")
 }
 
-func isRFC6349Test(testType string) bool {
-	return strings.HasPrefix(testType, "rfc6349")
+func isPathCheckTest(testType string) bool {
+	return strings.HasPrefix(testType, "pathcheck_")
 }
 
 // IsServiceActivationTest reports whether testType reads TestConfig.Y1564:
@@ -244,8 +244,8 @@ func populateRFC2889Params(modCfg *modtypes.TestConfig, c *RFC2889TestConfig) {
 	modCfg.Params["pattern"] = c.Pattern
 }
 
-// populateRFC6349Params populates the params map with RFC 6349 config.
-func populateRFC6349Params(modCfg *modtypes.TestConfig, c *RFC6349TestConfig) {
+// populatePathCheckParams populates the params map with path check config.
+func populatePathCheckParams(modCfg *modtypes.TestConfig, c *PathCheckTestConfig) {
 	modCfg.Duration = int(c.Duration)
 	modCfg.Params["target_rate_mbps"] = c.TargetRateMbps
 	modCfg.Params["min_rtt_ms"] = c.MinRTTMs
@@ -254,7 +254,6 @@ func populateRFC6349Params(modCfg *modtypes.TestConfig, c *RFC6349TestConfig) {
 	modCfg.Params["duration_sec"] = c.Duration
 	modCfg.Params["parallel_streams"] = c.ParallelStreams
 	modCfg.Params["mss"] = c.MSS
-	modCfg.Params["mode"] = c.Mode
 }
 
 // populateY1564Params populates the params map with Y.1564 config.

@@ -88,10 +88,10 @@
       "name": "Benchmarking Methodology for LAN Switching Devices",
       "description": "Tests specific to network switches."
     },
-    "rfc6349": {
-      "code": "RFC 6349",
-      "name": "Framework for TCP Throughput Testing",
-      "description": "TCP performance testing considering protocol behavior."
+    "pathcheck": {
+      "code": "Path (UDP)",
+      "name": "Path Checks with UDP Frames",
+      "description": "Rate, delay and loss of a path against your limits."
     },
     "mef": {
       "code": "MEF",

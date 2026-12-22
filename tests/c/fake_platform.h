@@ -59,6 +59,10 @@ static void fake_cleanup(worker_ctx_t *wctx)
     (void)wctx;
 }
 
+/* How long every frame takes there and back, so that a test can check a delay
+ * figure and not only that there is one. */
+#define FAKE_ROUND_TRIP_NS 50000
+
 /* Tens of microseconds a frame hold the generator to a few thousand frames a
  * second, orders of magnitude short of the 7.4 Mpps a 64-byte trial at 50 % of
  * 10 Gbps demands. */
@@ -73,8 +77,8 @@ static int fake_send(worker_ctx_t *wctx, packet_t *pkts, int count)
             continue;
         }
         memcpy(copy, pkts[i].data, pkts[i].len);
-        fake_echoed[fake_echoed_count++] =
-            (packet_t){.data = copy, .len = pkts[i].len, .timestamp = pkts[i].timestamp};
+        fake_echoed[fake_echoed_count++] = (packet_t){
+            .data = copy, .len = pkts[i].len, .timestamp = pkts[i].timestamp + FAKE_ROUND_TRIP_NS};
     }
     return count;
 }

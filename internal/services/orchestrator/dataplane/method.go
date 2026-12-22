@@ -30,6 +30,9 @@ const (
 		"FDR is the 99.9th percentile of delay minus the minimum. The FD percentile and IFDV are not measured."
 	methodY1731Delay = "Round trip. The delay range is the maximum minus the minimum. It is not the frame delay " +
 		"variation of ITU-T G.8013/Y.1731, which compares pairs of frames."
+	methodPathCheck = "UDP frames the size of a TCP segment, looped back by the reflector. No TCP connection is opened, " +
+		"so this is not a measured TCP throughput. The window limit is streams x window x 8 / baseline RTT, a formula " +
+		"from RFC 6349 section 3.3.1."
 	methodTSN = "Round trip. The mean deviation is the average distance of a frame's latency from the mean latency. " +
 		"No standard defines it as a TSN limit."
 )

@@ -1,7 +1,7 @@
 /**
  * useConfigForm — shared react-hook-form wiring for stem's test-config forms.
  *
- * The seven ConfigForms (RFC 2544 / 2889 / 6349, Y.1564 / 1731, TSN,
+ * The seven ConfigForms (RFC 2544 / 2889, path checks, Y.1564 / 1731, TSN,
  * TrafficGen) all hold their canonical state in app context (so the
  * test-runner page can read it on dispatch) and accept a `setConfig`
  * callback to push changes back. react-hook-form normally owns form
@@ -17,7 +17,7 @@
  * true }) for numeric fields. The schema then coerces strings to numbers
  * (HTML inputs always emit strings) before the resolver runs.
  *
- * Forms with cross-field rules (Y.1564 FDV ≤ FD, RFC6349 minRTT ≤ maxRTT,
+ * Forms with cross-field rules (Y.1564 FDV ≤ FD, PathCheck minRTT ≤ maxRTT,
  * TSN jitter ≤ latency) forward it to one of the fields in the schema, so
  * it renders as that field's error.
  */
