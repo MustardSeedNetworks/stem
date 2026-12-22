@@ -71,6 +71,18 @@ void mef_default_config(mef_config_t *config)
     config->perf_test_duration_sec   = 15 * 60; /* 15 minutes per MEF */
 }
 
+/* Whether every limit a trial missed could be this computer's own doing. */
+static bool mef_host_explains(const trial_result_t *trial, double mfd_us, double fdr_us,
+                              const mef_sla_t *sla)
+{
+    const double stall_us = trial->host_stall_max_ms * 1e3;
+    return trial->latency.count > 0 && trial->latency.untimed == 0 &&
+           host_explains(trial->loss_pct, sla->flr_threshold_pct,
+                         host_loss_pct(trial->host_frames, trial->packets_sent)) &&
+           host_explains(mfd_us, sla->mfd_threshold_us, stall_us) &&
+           host_explains(fdr_us, sla->fdr_threshold_us, stall_us);
+}
+
 /* ============================================================================
  * Service Configuration Test (MEF 48 SC Test)
  *
@@ -160,6 +172,8 @@ int mef_config_test(rfc2544_ctx_t *ctx, const mef_config_t *config, mef_config_r
             step->passed = false;
             all_passed   = false;
         }
+        step->host_explains =
+            !step->passed && mef_host_explains(&trial, step->mfd_us, step->fdr_us, &config->sla);
 
         rfc2544_log(LOG_INFO, "  Received: %u kbps, MFD: %.1f us, FDR: %.1f us, FLR: %.4f%% - %s",
                     (uint32_t)(step->received_rate_mbps * 1000), step->mfd_us, step->fdr_us,
@@ -249,6 +263,8 @@ int mef_perf_test(rfc2544_ctx_t *ctx, const mef_config_t *config, mef_perf_resul
 
     /* Overall pass requires all SLA parameters to be met */
     result->overall_passed = result->mfd_passed && result->fdr_passed && result->flr_passed;
+    result->host_explains  = !result->overall_passed &&
+                            mef_host_explains(&trial, result->mfd_us, result->fdr_us, &config->sla);
 
     rfc2544_log(LOG_INFO, "Performance Results:");
     rfc2544_log(LOG_INFO, "  Received: %.3f Mbps", result->received_rate_mbps);

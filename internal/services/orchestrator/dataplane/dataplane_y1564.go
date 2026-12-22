@@ -76,6 +76,7 @@ func (c *Context) RunY1564ConfigTest(service *Y1564Service) (*Y1564ConfigResult,
 			OfferedRateMbps:    float64(cResult.steps[i].offered_rate_mbps),
 			ReceivedRateMbps:   float64(cResult.steps[i].received_rate_mbps),
 			GeneratorLimited:   bool(cResult.steps[i].generator_limited),
+			HostExplains:       bool(cResult.steps[i].host_explains),
 			FramesTx:           uint64(cResult.steps[i].frames_tx),
 			FramesRx:           uint64(cResult.steps[i].frames_rx),
 			FLRPct:             float64(cResult.steps[i].flr_pct),
@@ -123,6 +124,7 @@ func (c *Context) RunY1564PerfTest(service *Y1564Service, durationSec uint32) (*
 		OfferedRateMbps:    float64(cResult.offered_rate_mbps),
 		ReceivedRateMbps:   float64(cResult.received_rate_mbps),
 		GeneratorLimited:   bool(cResult.generator_limited),
+		HostExplains:       bool(cResult.host_explains),
 		FramesTx:           uint64(cResult.frames_tx),
 		FramesRx:           uint64(cResult.frames_rx),
 		FLRPct:             float64(cResult.flr_pct),
@@ -159,6 +161,7 @@ func newY1564RateCheck(c C.y1564_rate_check_t) *Y1564RateCheck {
 		FramesRx:           uint64(c.frames_rx),
 		FLRPct:             float64(c.flr_pct),
 		GeneratorLimited:   bool(c.generator_limited),
+		HostExplains:       bool(c.host_explains),
 		Passed:             bool(c.passed),
 	}
 }

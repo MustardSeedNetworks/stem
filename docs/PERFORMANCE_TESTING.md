@@ -72,6 +72,14 @@ busy enough to hold it up for more than about a fifth of the run sends less than
 the rate, and the test is then inconclusive as above. Close other programs on it,
 or use a computer that does nothing else, and run the test again.
 
+Sending 1.25 times the rate for a moment can still cost frames at a strict policer,
+and a pause makes the replies that wait for it look late. `y1564_*`, `mef_*`,
+`tsn_latency` and `pathcheck_throughput` therefore count both. Being ahead of the
+rate by some number of frames can cost at most that many, and a pause can add at
+most its own length to a delay. When that alone could explain every limit that was
+missed, the result is inconclusive. When a limit would have been missed without it,
+the result is a fail.
+
 ### Back-to-back, recovery and reset
 
 RFC 2544 sets no limit for these three tests, so none passes or fails. Each sends

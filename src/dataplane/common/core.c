@@ -115,6 +115,7 @@ pacing_ctx_t *pacing_create(uint64_t line_rate_bps, double frame_size, double ra
 void          pacing_set_rate(pacing_ctx_t *ctx, double rate_pct);
 void          pacing_set_busy_wait(pacing_ctx_t *ctx, bool enable);
 bool          pacing_due(const pacing_ctx_t *ctx);
+uint64_t      pacing_frames_made_up(const pacing_ctx_t *ctx);
 uint32_t      pacing_wait(pacing_ctx_t *ctx, uint32_t max, uint64_t *now_ns);
 void          pacing_record_tx(pacing_ctx_t *ctx, uint32_t packets, uint32_t bytes);
 void          pacing_get_rate(const pacing_ctx_t *ctx, double *pps, double *mbps);
@@ -900,11 +901,16 @@ typedef struct {
     uint64_t            packets_recv;
     uint64_t            duplicates; /* Copies of frames already counted */
     latency_recorder_t *latency;    /* NULL when latency is not measured */
+    uint64_t            last_poll_ns;
+    uint64_t            stall_max_ns;
 } trial_rx_t;
 
 static void trial_receive_measured(rfc2544_ctx_t *ctx, worker_ctx_t *wctx, packet_t *rx_pkts,
                                    trial_rx_t *rx)
 {
+    if (rx->measured_from_ns != UINT64_MAX) {
+        note_poll(get_timestamp_ns(), &rx->last_poll_ns, &rx->stall_max_ns);
+    }
     int recv_count = ctx->platform->recv_batch(wctx, rx_pkts, 64);
     for (int i = 0; i < recv_count; i++) {
         const uint8_t *data  = rx_pkts[i].data;
@@ -945,7 +951,7 @@ static uint64_t take_kernel_drops(rfc2544_ctx_t *ctx, worker_ctx_t *wctx)
     return ctx->platform->take_kernel_drops ? ctx->platform->take_kernel_drops(wctx) : 0;
 }
 
-static void report_kernel_drops(rfc2544_ctx_t *ctx, worker_ctx_t *wctx)
+static uint64_t report_kernel_drops(rfc2544_ctx_t *ctx, worker_ctx_t *wctx)
 {
     uint64_t dropped = take_kernel_drops(ctx, wctx);
     if (dropped > 0) {
@@ -954,6 +960,7 @@ static void report_kernel_drops(rfc2544_ctx_t *ctx, worker_ctx_t *wctx)
                     "as loss",
                     dropped);
     }
+    return dropped;
 }
 
 /* Collects the replies still in flight when a trial stops sending, for up to
@@ -1192,7 +1199,8 @@ int run_trial_mix(rfc2544_ctx_t *ctx, const imix_config_t *mix, double rate_pct,
      * rates are over. */
     const double elapsed = trial_timer_elapsed(timer);
     drain_stragglers(ctx, wctx, rx_pkts, &rx, packets_sent);
-    report_kernel_drops(ctx, wctx);
+    result->host_frames       = report_kernel_drops(ctx, wctx) + pacing_frames_made_up(pacer);
+    result->host_stall_max_ms = (double)rx.stall_max_ns / 1e6;
 
     /* Calculate results */
     result->packets_sent = packets_sent;
@@ -1401,7 +1409,8 @@ int run_trial_custom(rfc2544_ctx_t *ctx, uint32_t frame_size, double rate_pct,
      * rates are over. */
     const double elapsed = trial_timer_elapsed(timer);
     drain_stragglers(ctx, wctx, rx_pkts, &rx, packets_sent);
-    report_kernel_drops(ctx, wctx);
+    result->host_frames       = report_kernel_drops(ctx, wctx) + pacing_frames_made_up(pacer);
+    result->host_stall_max_ms = (double)rx.stall_max_ns / 1e6;
 
     /* Calculate results */
     result->packets_sent = packets_sent;

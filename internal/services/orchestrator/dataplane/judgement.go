@@ -31,6 +31,9 @@ const (
 	reasonLossTooHigh    = "no trial met the acceptable loss"
 	// adviceBusy ends the reason of every run this computer could not drive.
 	adviceBusy = ". It may be too busy: close other programs or use a faster computer, then run the test again"
+	// reasonHostBehind is a miss that this computer could have caused itself.
+	reasonHostBehind = "this computer fell behind while testing, and that alone could explain the limits that were missed, " +
+		"so the service was not judged" + adviceBusy
 )
 
 func judgeCriteria(met bool) modtypes.Judgement {
@@ -39,6 +42,26 @@ func judgeCriteria(met bool) modtypes.Judgement {
 	}
 	return modtypes.Fail(reasonCriteriaNotMet)
 }
+
+// judgeUnlessHost judges a measurement by whether it met its criteria, unless what
+// it missed could be this computer's own doing.
+func judgeUnlessHost(met, hostExplains bool) modtypes.Judgement {
+	if !met && hostExplains {
+		return modtypes.Inconclusive(reasonHostBehind)
+	}
+	return judgeCriteria(met)
+}
+
+// missed is what a test's steps did not meet. One step that this computer does not
+// explain is enough to fail the service.
+type missed struct{ explained, service bool }
+
+func (m *missed) add(passed, hostExplains bool) {
+	m.explained = m.explained || (!passed && hostExplains)
+	m.service = m.service || (!passed && !hostExplains)
+}
+
+func (m *missed) allExplained() bool { return m.explained && !m.service }
 
 // notAllTimed judges a test whose delay limits cover only some of the frames
 // that came back. It is an error, not a miss: the frames left out may be the
@@ -113,13 +136,19 @@ func (r *Y1564ConfigResult) Judge() modtypes.Judgement {
 	for _, check := range []*Y1564RateCheck{r.Excess, r.Policing} {
 		switch {
 		case check == nil:
+		case !check.Passed && check.HostExplains:
+			return modtypes.Inconclusive(reasonHostBehind)
 		case check.GeneratorLimited && check.Passed:
 			return belowTarget(check.OfferedRateMbps, check.TargetRateMbps)
 		case !check.Passed:
 			return modtypes.Fail(check.reason())
 		}
 	}
-	return judgeCriteria(r.ServicePass)
+	misses := missed{}
+	for _, step := range r.Steps {
+		misses.add(step.StepPass, step.HostExplains)
+	}
+	return judgeUnlessHost(r.ServicePass, misses.allExplained())
 }
 
 // Judge applies the dataplane's verdict to a service that was sent.
@@ -133,7 +162,7 @@ func (r *Y1564PerfResult) Judge() modtypes.Judgement {
 	if r.ServicePass && r.GeneratorLimited {
 		return belowTarget(r.OfferedRateMbps, r.TargetRateMbps)
 	}
-	return judgeCriteria(r.ServicePass)
+	return judgeUnlessHost(r.ServicePass, r.HostExplains)
 }
 
 // Judge passes a service whose two halves both passed.
@@ -159,7 +188,11 @@ func (r *MEFConfigResult) Judge() modtypes.Judgement {
 			return belowTarget(step.OfferedRateMbps, step.TargetRateMbps)
 		}
 	}
-	return judgeCriteria(r.OverallPassed)
+	misses := missed{}
+	for _, step := range r.Steps[:min(int(r.NumSteps), len(r.Steps))] {
+		misses.add(step.Passed, step.HostExplains)
+	}
+	return judgeUnlessHost(r.OverallPassed, misses.allExplained())
 }
 
 // Judge applies the dataplane's verdict to a service that was sent.
@@ -173,7 +206,7 @@ func (r *MEFPerfResult) Judge() modtypes.Judgement {
 	if r.OverallPassed && r.GeneratorLimited {
 		return belowTarget(r.OfferedRateMbps, r.TargetRateMbps)
 	}
-	return judgeCriteria(r.OverallPassed)
+	return judgeUnlessHost(r.OverallPassed, r.HostExplains)
 }
 
 // Judge passes a service whose two halves both passed.
@@ -236,7 +269,7 @@ func (r *PathThroughputResult) Judge() modtypes.Judgement {
 			"this computer sent %.1f Mbps of the %.1f Mbps target; the path met its other limits at that rate, "+
 				"but was not tested at its target", r.OfferedRateMbps, r.TargetRateMbps))
 	default:
-		return judgeCriteria(r.Passed)
+		return judgeUnlessHost(r.Passed, r.HostExplains)
 	}
 }
 
@@ -267,7 +300,7 @@ func (r *TSNLatencyResult) Judge() modtypes.Judgement {
 			"this computer sent %.1f%% of line rate of the %.0f%% target; the path met its limits at that load, "+
 				"but was not tested at its target", r.OfferedLoadPct, r.TargetLoadPct))
 	}
-	return judgeCriteria(r.OverallPassed)
+	return judgeUnlessHost(r.OverallPassed, r.HostExplains)
 }
 
 // Judge is inconclusive: a raw stream has no threshold.

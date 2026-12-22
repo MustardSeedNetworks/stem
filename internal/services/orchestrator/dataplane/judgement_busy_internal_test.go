@@ -27,3 +27,59 @@ func TestARunThisComputerLimitedSaysWhatToDo(t *testing.T) {
 		}
 	}
 }
+
+// A limit missed through this computer's own doing is not the service's failure.
+// One miss that it does not explain is.
+func TestAMissThisComputerExplainsIsInconclusive(t *testing.T) {
+	step := func(passed, explained bool) Y1564StepResult {
+		return Y1564StepResult{FramesTx: 10, FramesRx: 10, FramesTimed: 10, StepPass: passed, HostExplains: explained}
+	}
+	mefStep := func(passed, explained bool) MEFStepResult {
+		return MEFStepResult{FramesTx: 10, FramesRx: 10, FramesTimed: 10, Passed: passed, HostExplains: explained}
+	}
+	mef := func(steps ...MEFStepResult) *MEFConfigResult {
+		r := &MEFConfigResult{NumSteps: uint32(len(steps))}
+		copy(r.Steps[:], steps)
+		return r
+	}
+	const explained, service = modtypes.VerdictInconclusive, modtypes.VerdictFail
+	steps := func(second, third Y1564StepResult) *Y1564ConfigResult {
+		return &Y1564ConfigResult{Steps: [4]Y1564StepResult{step(true, false), second, third, step(true, false)}}
+	}
+	above := func(excess, policing *Y1564RateCheck) *Y1564ConfigResult {
+		r := steps(step(true, false), step(true, false))
+		r.Excess, r.Policing = excess, policing
+		return r
+	}
+	for name, tc := range map[string]struct {
+		result modtypes.Judged
+		want   modtypes.Verdict
+	}{
+		"Y.1564 step": {steps(step(true, false), step(false, true)), explained},
+		"Y.1564, one step explained and one not": {
+			steps(step(false, true), step(false, false)), service,
+		},
+		"EIR": {above(&Y1564RateCheck{HostExplains: true}, nil), explained},
+		"policing": {
+			above(&Y1564RateCheck{Passed: true}, &Y1564RateCheck{}), service,
+		},
+		"Y.1564 performance":                  {&Y1564PerfResult{FramesTx: 10, HostExplains: true}, explained},
+		"MEF step":                            {mef(mefStep(true, false), mefStep(false, true)), explained},
+		"MEF, one step explained and one not": {mef(mefStep(false, true), mefStep(false, false)), service},
+		"MEF performance":                     {&MEFPerfResult{FramesTx: 10, HostExplains: true}, explained},
+		"TSN latency":                         {&TSNLatencyResult{Samples: 10, HostExplains: true}, explained},
+		"path check": {
+			&PathThroughputResult{Path: PathRTTResult{FramesTx: 10, RTTSamples: 10}, HostExplains: true}, explained,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got := tc.result.Judge()
+			if got.Verdict != tc.want {
+				t.Fatalf("judged %q %q, want %q", got.Verdict, got.Reason, tc.want)
+			}
+			if tc.want == explained && !strings.HasSuffix(got.Reason, adviceBusy) {
+				t.Errorf("reason %q does not say what to do", got.Reason)
+			}
+		})
+	}
+}

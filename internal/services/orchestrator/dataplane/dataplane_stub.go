@@ -121,6 +121,7 @@ type Y1564StepResult struct {
 	OfferedRateMbps    float64
 	ReceivedRateMbps   float64
 	GeneratorLimited   bool // the test master sent under 99 % of the target
+	HostExplains       bool // what was missed could be this computer's own doing
 	FramesTx           uint64
 	FramesRx           uint64
 	FLRPct             float64
@@ -154,6 +155,7 @@ type Y1564RateCheck struct {
 	FramesRx           uint64
 	FLRPct             float64
 	GeneratorLimited   bool
+	HostExplains       bool // what was missed could be this computer's own doing
 	Passed             bool
 }
 
@@ -175,6 +177,7 @@ type Y1564PerfResult struct {
 	OfferedRateMbps    float64
 	ReceivedRateMbps   float64
 	GeneratorLimited   bool // the test master sent under 99 % of the target
+	HostExplains       bool // what was missed could be this computer's own doing
 	FramesTx           uint64
 	FramesRx           uint64
 	FLRPct             float64
@@ -270,6 +273,7 @@ type PathThroughputResult struct {
 	RTTRisePct        float64 // of the loaded RTT over the baseline
 	TestDurationMs    uint32
 	GeneratorLimited  bool // the test master could not offer the target
+	HostExplains      bool // what was missed could be this computer's own doing
 	RatePassed        bool
 	WindowPassed      bool
 	DeliveryPassed    bool
@@ -326,6 +330,7 @@ type MEFStepResult struct {
 	OfferedRateMbps  float64
 	ReceivedRateMbps float64
 	GeneratorLimited bool // the test master sent under 99 % of the target
+	HostExplains     bool // what was missed could be this computer's own doing
 	// Method says what the rates count.
 	Method        string
 	FramesTx      uint64
@@ -361,6 +366,7 @@ type MEFPerfResult struct {
 	OfferedRateMbps  float64
 	ReceivedRateMbps float64
 	GeneratorLimited bool // the test master sent under 99 % of the target
+	HostExplains     bool // what was missed could be this computer's own doing
 	FDMinUs          float64
 	MFDUs            float64
 	FDMaxUs          float64
@@ -404,6 +410,7 @@ type TSNLatencyResult struct {
 	TargetLoadPct       float64
 	OfferedLoadPct      float64
 	GeneratorLimited    bool // this computer fell short of the target
+	HostExplains        bool // what was missed could be this computer's own doing
 	FramesTx            uint64
 	FramesRx            uint64
 	LossPct             float64

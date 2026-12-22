@@ -57,6 +57,7 @@ func (c *Context) RunPathCheckThroughputTest(cfg *PathCheckConfig) (*PathThrough
 		RTTRisePct:        float64(cResult.rtt_rise_pct),
 		TestDurationMs:    uint32(cResult.test_duration_ms),
 		GeneratorLimited:  bool(cResult.generator_limited),
+		HostExplains:      bool(cResult.host_explains),
 		RatePassed:        bool(cResult.rate_passed),
 		WindowPassed:      bool(cResult.window_passed),
 		DeliveryPassed:    bool(cResult.delivery_passed),

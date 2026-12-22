@@ -77,6 +77,7 @@ typedef struct trial_timer trial_timer_t;
 pacing_ctx_t *pacing_create(uint64_t line_rate_bps, double frame_size, double rate_pct);
 void          pacing_set_rate(pacing_ctx_t *ctx, double rate_pct);
 bool          pacing_due(const pacing_ctx_t *ctx);
+uint64_t      pacing_frames_made_up(const pacing_ctx_t *ctx);
 uint32_t      pacing_wait(pacing_ctx_t *ctx, uint32_t max, uint64_t *now_ns);
 void          pacing_record_tx(pacing_ctx_t *ctx, uint32_t packets, uint32_t bytes);
 void          pacing_reset(pacing_ctx_t *ctx);
@@ -261,23 +262,8 @@ typedef struct {
     uint64_t frames_untimed;
     double   percentile_error_pct;
     double   host_stall_max_ms;
+    uint64_t host_frames; /* As in trial_result_t */
 } y1564_trial_t;
-
-/**
- * Record a receive poll inside the measured window.
- *
- * A reply is timestamped when it is polled, so a frame that arrives while the
- * test host is stalled gains the stall as delay the path never added (#1717).
- * The longest gap between polls bounds what the host can have added.
- */
-static void y1564_note_poll(uint64_t *last_poll_ns, uint64_t *stall_max_ns)
-{
-    uint64_t now = get_timestamp_ns();
-    if (*last_poll_ns != 0 && now - *last_poll_ns > *stall_max_ns) {
-        *stall_max_ns = now - *last_poll_ns;
-    }
-    *last_poll_ns = now;
-}
 
 /**
  * Whether a host stall alone could push FD or FDV past its threshold, so a
@@ -286,6 +272,16 @@ static void y1564_note_poll(uint64_t *last_poll_ns, uint64_t *stall_max_ns)
 static bool y1564_host_limited(double host_stall_max_ms, const y1564_sla_t *sla)
 {
     return host_stall_max_ms > fmin(sla->fd_threshold_ms, sla->fdv_threshold_ms);
+}
+
+/** Whether every limit a stream missed could be this computer's own doing. */
+static bool y1564_host_explains(const y1564_trial_t *trial, const y1564_sla_t *sla)
+{
+    return trial->frames_timed > 0 && trial->frames_untimed == 0 &&
+           host_explains(trial->flr_pct, sla->flr_threshold_pct,
+                         host_loss_pct(trial->host_frames, trial->frames_tx)) &&
+           host_explains(trial->fd_avg_ms, sla->fd_threshold_ms, trial->host_stall_max_ms) &&
+           host_explains(trial->fdv_ms, sla->fdv_threshold_ms, trial->host_stall_max_ms);
 }
 
 /** Log verdict for a delay criterion, which has no sample when nothing came back. */
@@ -530,7 +526,7 @@ static int y1564_run_step(rfc2544_ctx_t *ctx, const y1564_service_t *service, do
          * arrives rather than when the pacer next wakes (#1681). */
         do {
             if (in_measurement) {
-                y1564_note_poll(&last_poll_ns, &stall_max_ns);
+                note_poll(get_timestamp_ns(), &last_poll_ns, &stall_max_ns);
             }
             y1564_receive_measured(platform, wctx, rx_pkts, service->service_id, warmup_last_tx_ns,
                                    seen, &frames_rx, &bytes_rx, latency);
@@ -546,7 +542,7 @@ static int y1564_run_step(rfc2544_ctx_t *ctx, const y1564_service_t *service, do
     uint64_t drain_until = get_timestamp_ns() + STRAGGLER_WAIT_NS;
     while (frames_rx < frames_tx && !rfc2544_is_cancelled(ctx) &&
            get_timestamp_ns() < drain_until) {
-        y1564_note_poll(&last_poll_ns, &stall_max_ns);
+        note_poll(get_timestamp_ns(), &last_poll_ns, &stall_max_ns);
         y1564_receive_measured(platform, wctx, rx_pkts, service->service_id, warmup_last_tx_ns,
                                seen, &frames_rx, &bytes_rx, latency);
     }
@@ -568,6 +564,7 @@ static int y1564_run_step(rfc2544_ctx_t *ctx, const y1564_service_t *service, do
     result->received_mbps     = calc_rate_mbps(bytes_rx, elapsed);
     result->generator_limited = information_rate_short(frames_tx, mean_size, rate_mbps, elapsed);
     result->host_stall_max_ms = (double)stall_max_ns / 1e6;
+    result->host_frames       = kernel_drops + pacing_frames_made_up(pacer);
 
     if (frames_tx > 0) {
         /* Guard against underflow when rx > tx */
@@ -646,6 +643,13 @@ static int y1564_check_rate(rfc2544_ctx_t *ctx, const y1564_service_t *service, 
     check->passed = trial.frames_tx > 0 &&
                     check->received_rate_mbps + one_frame_mbps >= check->lowest_passing_mbps &&
                     check->received_rate_mbps - one_frame_mbps <= check->highest_passing_mbps;
+    /* Too much coming through is the service's doing alone. Too little may be what
+     * this computer did not offer, or sent ahead of the rate for a policer to drop. */
+    const double host_mbps = fmax(check->target_rate_mbps - check->offered_rate_mbps, 0) +
+                             (double)(trial.host_frames + 1) * one_frame_mbps;
+    check->host_explains = !check->passed && trial.frames_rx > 0 &&
+                           check->received_rate_mbps < check->lowest_passing_mbps &&
+                           check->received_rate_mbps + host_mbps >= check->lowest_passing_mbps;
     y1564_log(LOG_INFO, "  %s: offered %.3f Mbps, received %.3f, passes from %.3f to %.3f -> %s",
               name, check->offered_rate_mbps, check->received_rate_mbps, check->lowest_passing_mbps,
               check->highest_passing_mbps, check->passed ? "PASS" : "FAIL");
@@ -755,10 +759,11 @@ int y1564_config_test(rfc2544_ctx_t *ctx, const y1564_service_t *service,
         sr->percentile_error_pct = trial.percentile_error_pct;
         sr->delay_measured       = trial.frames_timed > 0 && trial.frames_untimed == 0;
         sr->flr_pass             = measured && (trial.flr_pct <= service->sla.flr_threshold_pct);
-        sr->fd_pass      = sr->delay_measured && (trial.fd_avg_ms <= service->sla.fd_threshold_ms);
-        sr->fdv_pass     = sr->delay_measured && (trial.fdv_ms <= service->sla.fdv_threshold_ms);
-        sr->step_pass    = sr->flr_pass && sr->fd_pass && sr->fdv_pass;
-        sr->host_limited = measured && y1564_host_limited(trial.host_stall_max_ms, &service->sla);
+        sr->fd_pass       = sr->delay_measured && (trial.fd_avg_ms <= service->sla.fd_threshold_ms);
+        sr->fdv_pass      = sr->delay_measured && (trial.fdv_ms <= service->sla.fdv_threshold_ms);
+        sr->step_pass     = sr->flr_pass && sr->fd_pass && sr->fdv_pass;
+        sr->host_limited  = measured && y1564_host_limited(trial.host_stall_max_ms, &service->sla);
+        sr->host_explains = !sr->step_pass && y1564_host_explains(&trial, &service->sla);
 
         if (!sr->step_pass) {
             all_steps_pass = false;
@@ -844,8 +849,9 @@ int y1564_perf_test(rfc2544_ctx_t *ctx, const y1564_service_t *service, uint32_t
     result->flr_pass             = measured && (trial.flr_pct <= service->sla.flr_threshold_pct);
     result->fd_pass  = result->delay_measured && (trial.fd_avg_ms <= service->sla.fd_threshold_ms);
     result->fdv_pass = result->delay_measured && (trial.fdv_ms <= service->sla.fdv_threshold_ms);
-    result->service_pass = result->flr_pass && result->fd_pass && result->fdv_pass;
-    result->host_limited = measured && y1564_host_limited(trial.host_stall_max_ms, &service->sla);
+    result->service_pass  = result->flr_pass && result->fd_pass && result->fdv_pass;
+    result->host_limited  = measured && y1564_host_limited(trial.host_stall_max_ms, &service->sla);
+    result->host_explains = !result->service_pass && y1564_host_explains(&trial, &service->sla);
 
     y1564_log(LOG_INFO,
               "Service Performance Test %s: FLR=%.4f%% (%s), FD=%.2fms (%s), "

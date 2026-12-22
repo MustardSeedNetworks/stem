@@ -330,6 +330,7 @@ typedef struct {
     bool     fd_pass;              /* FD within threshold */
     bool     fdv_pass;             /* FDV within threshold */
     bool     step_pass;            /* Overall step pass/fail */
+    bool     host_explains;        /* What was missed could be this computer's own doing */
 } y1564_step_result_t;
 
 /* How far above CIR + EIR a policed service may read, for its policer's burst
@@ -351,6 +352,7 @@ typedef struct {
     double   flr_pct;
     bool     generator_limited;
     bool     passed;
+    bool     host_explains; /* What was missed could be this computer's own doing */
 } y1564_rate_check_t;
 
 /* Y.1564 Service Configuration Test Result */
@@ -389,6 +391,7 @@ typedef struct {
     bool     fd_pass;              /* FD within threshold */
     bool     fdv_pass;             /* FDV within threshold */
     bool     service_pass;         /* Overall service pass/fail */
+    bool     host_explains;        /* What was missed could be this computer's own doing */
 } y1564_perf_result_t;
 
 /* Y.1564 Test Configuration */
@@ -1001,6 +1004,7 @@ typedef struct {
     bool            window_passed;
     bool            delivery_passed;
     bool            passed;
+    bool            host_explains; /* What was missed could be this computer's own doing */
 } pathcheck_result_t;
 
 /* Path check configuration */
@@ -1069,6 +1073,7 @@ typedef struct {
     uint64_t frames_timed;       /* Frames whose delay was taken */
     uint64_t frames_untimed;     /* Frames back whose delay could not be taken */
     bool     passed;             /* Step passed */
+    bool     host_explains;      /* What was missed could be this computer's own doing */
 } mef_step_result_t;
 
 /* MEF test configuration */
@@ -1118,6 +1123,7 @@ typedef struct {
     bool fdr_passed;
     bool flr_passed;
     bool overall_passed; /* Met all SLA requirements */
+    bool host_explains;  /* What was missed could be this computer's own doing */
 } mef_perf_result_t;
 
 /* ============================================================================
@@ -1161,6 +1167,7 @@ typedef struct {
     bool     mean_dev_passed;
     bool     loss_passed;
     bool     overall_passed;
+    bool     host_explains; /* What was missed could be this computer's own doing */
 } tsn_latency_result_t;
 
 /* ============================================================================

@@ -183,6 +183,9 @@ typedef struct {
     double          achieved_pps;
     double          achieved_mbps;
     latency_stats_t latency;
+    /* What this computer may have added to the figures itself (host_explains). */
+    uint64_t host_frames;       /* Sent ahead of the rate, or dropped by its own socket */
+    double   host_stall_max_ms; /* The longest it went without reading replies */
 } trial_result_t;
 
 /**
@@ -390,5 +393,34 @@ int rfc2544_prepare_platform(rfc2544_ctx_t *ctx);
 
 /* The packet path the last rfc2544_prepare_platform reached (ADR-0014 §4). */
 void rfc2544_get_packet_path(const rfc2544_ctx_t *ctx, stem_packet_path_t *path);
+
+/*
+ * A figure this computer spoiled does not count against the path. Whether a
+ * figure would be within its limit without what the computer may have added by
+ * itself: for loss, frames it sent ahead of the rate to catch up, which a queue
+ * or a policer may drop, and frames its own socket dropped; for delay, the
+ * longest it went without reading replies. Beyond that the miss is the path's,
+ * however busy the computer was.
+ */
+static inline bool host_explains(double measured, double limit, double host)
+{
+    return measured - host <= limit;
+}
+
+/* The share of a trial's frames whose loss may be this computer's, in percent. */
+static inline double host_loss_pct(uint64_t host_frames, uint64_t sent)
+{
+    return sent > 0 ? 100.0 * (double)host_frames / (double)sent : 0.0;
+}
+
+/* Record a poll for replies. A reply is timed when it is polled, so the longest
+ * gap between polls bounds what this computer can have added to a delay. */
+static inline void note_poll(uint64_t now_ns, uint64_t *last_ns, uint64_t *stall_max_ns)
+{
+    if (*last_ns != 0 && now_ns - *last_ns > *stall_max_ns) {
+        *stall_max_ns = now_ns - *last_ns;
+    }
+    *last_ns = now_ns;
+}
 
 #endif /* RFC2544_INTERNAL_H */

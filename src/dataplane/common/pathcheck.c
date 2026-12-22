@@ -7,6 +7,7 @@
  */
 
 #include <errno.h>
+#include <math.h>
 #include <string.h>
 
 #include "rfc2544.h"
@@ -171,6 +172,14 @@ int pathcheck_throughput_test(rfc2544_ctx_t *ctx, const pathcheck_config_t *conf
     result->delivery_passed = result->delivery_pct >= PATHCHECK_MIN_DELIVERY_PCT;
     result->passed = result->path.rtt_passed && result->path.untimed == 0 && result->rate_passed &&
                      result->window_passed && result->delivery_passed;
+    const double host_pct = host_loss_pct(trial.host_frames, trial.packets_sent);
+    result->host_explains =
+        !result->passed && result->path.rtt_passed && result->path.untimed == 0 &&
+        result->window_passed && trial.packets_recv > 0 &&
+        result->delivery_pct + host_pct >= PATHCHECK_MIN_DELIVERY_PCT &&
+        result->delivered_rate_mbps + result->offered_rate_mbps * host_pct / 100.0 +
+                fmax(result->target_rate_mbps - result->offered_rate_mbps, 0) >=
+            result->target_rate_mbps * enough;
 
     rfc2544_log(LOG_INFO, "Delivered %.2f of %.2f Mbps (offered %.2f): %s",
                 result->delivered_rate_mbps, result->target_rate_mbps, result->offered_rate_mbps,

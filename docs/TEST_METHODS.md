@@ -24,6 +24,11 @@ test type has no section, or when a section's verdict does not match the code
   is too high by 0.78 % at most.
 - **Verdicts.** Pass, fail, inconclusive or error. If the computer running Stem
   cannot send fast enough, the result says so and is never a pass.
+- **A busy computer.** Y.1564, MEF, TSN and the path throughput check do not fail
+  a service for what the computer running Stem could have caused itself. They
+  allow for the frames it sent ahead of time to catch up, the replies its own
+  socket dropped, and its longest pause. A miss within that is inconclusive. A
+  larger one is a fail.
 
 ## RFC 2544
 
