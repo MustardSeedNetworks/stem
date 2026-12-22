@@ -2,6 +2,9 @@
  * Every story's controls and titles sit on the shared scale, and the key
  * test-section stories match their screenshots at desktop and phone width.
  */
+
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import {
   findOffScaleControls,
   findOffScaleTitles,
