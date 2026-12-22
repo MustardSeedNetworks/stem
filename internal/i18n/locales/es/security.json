@@ -60,5 +60,87 @@
     "passwordReset": "La contraseña se ha restablecido. Inicie sesión con su nueva contraseña.",
     "restarted": "Stem se reinició. Inicie sesión de nuevo.",
     "recoveryHowTo": "Solo un administrador del equipo donde se ejecuta Stem puede restablecer la contraseña. Ejecute este comando allí y vuelva a cargar esta página."
+  },
+  "signIn": {
+    "title": "Iniciar sesión",
+    "username": "Usuario",
+    "password": "Contraseña",
+    "submit": "Iniciar sesión",
+    "required": "Complete este campo para continuar.",
+    "invalid": "El usuario o la contraseña son incorrectos. Los fallos repetidos bloquean el inicio de sesión por un tiempo.",
+    "forgotPassword": "¿Olvidó su contraseña?",
+    "passkey": "Iniciar sesión con una passkey",
+    "passkeyUnknown": "Ninguna cuenta aquí tiene esa passkey. Inicie sesión con su contraseña.",
+    "passkeyCancelled": "El aviso de la passkey se cerró antes de elegir una. Inténtelo de nuevo o use su contraseña.",
+    "totpTitle": "Verificación en dos pasos",
+    "totpIntro": "Ingrese el código de 6 dígitos de su app de autenticación.",
+    "totpCode": "Código de autenticación",
+    "totpSubmit": "Verificar",
+    "totpBack": "Volver al inicio de sesión",
+    "totpInvalid": "El código era incorrecto. Escriba su contraseña y un código nuevo.",
+    "totpExpired": "Esta verificación venció. Inicie sesión de nuevo.",
+    "rateLimited_one": "Demasiados intentos. Inténtelo de nuevo en {{count}} segundo.",
+    "rateLimited_other": "Demasiados intentos. Inténtelo de nuevo en {{count}} segundos.",
+    "rateLimitedNoWait": "Demasiados intentos. Espere un momento y vuelva a intentarlo."
+  },
+  "account": {
+    "title": "Seguridad de la cuenta",
+    "currentPassword": "Contraseña actual",
+    "required": "Complete este campo para continuar.",
+    "cancel": "Cancelar",
+    "rateLimited_one": "Demasiados intentos. Inténtelo de nuevo en {{count}} segundo.",
+    "rateLimited_other": "Demasiados intentos. Inténtelo de nuevo en {{count}} segundos.",
+    "rateLimitedNoWait": "Demasiados intentos. Espere un momento y vuelva a intentarlo.",
+    "passwordWrong": "La contraseña actual es incorrecta.",
+    "password": {
+      "heading": "Contraseña",
+      "newPassword": "Contraseña nueva",
+      "hint": "Al menos 12 caracteres. Un gestor de contraseñas puede generar una.",
+      "change": "Cambiar contraseña",
+      "save": "Guardar contraseña",
+      "saved": "Contraseña cambiada. Se cerraron todas las demás sesiones."
+    },
+    "passkeys": {
+      "heading": "Passkeys",
+      "intro": "Una passkey le permite iniciar sesión sin contraseña y restablecerla si la olvida.",
+      "none": "Aún no hay passkeys.",
+      "add": "Añadir una passkey",
+      "name": "Nombre de la passkey",
+      "defaultName": "Mi passkey",
+      "save": "Guardar",
+      "created": "Añadida el {{date}}",
+      "lastUsed": "Último uso: {{date}}",
+      "rename": "Renombrar",
+      "remove": "Quitar",
+      "removeConfirm": "¿Quitar \"{{name}}\"? Su contraseña seguirá sirviendo para iniciar sesión.",
+      "added": "Passkey añadida.",
+      "renamed": "Passkey renombrada.",
+      "removed": "Passkey quitada.",
+      "cancelled": "El aviso de la passkey se cerró antes de guardarla. Inténtelo de nuevo.",
+      "unsupported": "Este navegador no admite passkeys."
+    },
+    "totp": {
+      "heading": "App de autenticación",
+      "on": "Hay una app de autenticación configurada.",
+      "off": "No hay ninguna app de autenticación configurada.",
+      "setUp": "Configurar una app de autenticación",
+      "secret": "Escanee el código QR con su app de autenticación o escriba esta clave en ella.",
+      "code": "Código de autenticación",
+      "verify": "Verificar y activar",
+      "remove": "Quitar la app de autenticación",
+      "enabled": "App de autenticación activada.",
+      "removed": "App de autenticación quitada.",
+      "codeWrong": "El código era incorrecto. Escriba su contraseña y un código nuevo."
+    },
+    "signOut": {
+      "heading": "Cerrar sesión",
+      "button": "Cerrar sesión"
+    },
+    "signInAgain": "Tu contraseña cambió. Inicia sesión con la nueva contraseña."
+  },
+  "gate": {
+    "checking": "Comprobando Stem...",
+    "unreachable": "No se pudo conectar con Stem. Compruebe que el servicio esté en ejecución.",
+    "retry": "Reintentar"
   }
 }

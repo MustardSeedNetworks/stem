@@ -33,6 +33,7 @@ func (s *Server) routes(reg *route.Registrar) []route.Route {
 		s.apiRoutes(),
 		s.updateRoutes(),
 		s.authRoutes(),
+		s.firstRunRoutes(),
 		[]route.Route{
 			// The embedded UI, falling back to index.html so client-side
 			// routes survive a refresh. Hidden: a catch-all is not an API
@@ -165,8 +166,7 @@ func (s *Server) apiRoutes() []route.Route {
 	}
 }
 
-// authRoutes are sign-in, session, second-factor, first-run setup and
-// password recovery.
+// authRoutes are sign-in, session and second-factor management.
 func (s *Server) authRoutes() []route.Route {
 	get := []string{http.MethodGet}
 	post := []string{http.MethodPost}
@@ -202,10 +202,12 @@ func (s *Server) authRoutes() []route.Route {
 		{Path: "/api/v1/auth/csrf-token", Handler: s.handleAuthCSRF, Methods: get, Auth: true, Limiter: limitAPI},
 		// MFA — TOTP management requires auth; the login finisher does not (it
 		// presents an mfa_token from the password stage as proof of intent, and
-		// is pre-session in the same way login is).
+		// is pre-session in the same way login is). Beginning a factor change
+		// asks for the password again (requireStepUp); its confirm is bound to
+		// the session that began it.
 		{
 			Path:    "/api/v1/auth/totp/setup",
-			Handler: s.handleTOTPSetup,
+			Handler: s.requireStepUp(s.handleTOTPSetup),
 			Methods: post,
 			Auth:    true,
 			CSRF:    true,
@@ -233,13 +235,28 @@ func (s *Server) authRoutes() []route.Route {
 		// proves identity, and the caller has no session yet).
 		{
 			Path:    "/api/v1/auth/webauthn/register/begin",
-			Handler: s.handleWebAuthnRegisterBegin,
+			Handler: s.requireStepUp(s.handleWebAuthnRegisterBegin),
 			Methods: post, Auth: true, CSRF: true, Limiter: limitAuth,
 		},
 		{
 			Path:    "/api/v1/auth/webauthn/register/finish",
 			Handler: s.handleWebAuthnRegisterFinish,
 			Methods: post, Auth: true, CSRF: true, Limiter: limitAuth,
+		},
+		{
+			Path:    "/api/v1/auth/webauthn/credentials",
+			Handler: s.handlePasskeyList,
+			Methods: get, Auth: true, Limiter: limitAPI,
+		},
+		{
+			Path:    "/api/v1/auth/webauthn/credentials/{id}/rename",
+			Handler: s.handlePasskeyRename,
+			Methods: post, Auth: true, CSRF: true, Limiter: limitAPI,
+		},
+		{
+			Path:    "/api/v1/auth/webauthn/credentials/{id}",
+			Handler: s.requireStepUp(s.handlePasskeyRemove),
+			Methods: []string{http.MethodDelete}, Auth: true, CSRF: true, Limiter: limitAuth,
 		},
 		{
 			Path:    "/api/v1/auth/webauthn/login/begin",
@@ -253,6 +270,14 @@ func (s *Server) authRoutes() []route.Route {
 			Methods: post,
 			Limiter: limitAuth,
 		},
+	}
+}
+
+// firstRunRoutes are first-run setup and password recovery, all pre-session.
+func (s *Server) firstRunRoutes() []route.Route {
+	get := []string{http.MethodGet}
+	post := []string{http.MethodPost}
+	return []route.Route{
 		// First-time setup (pre-session, no auth).
 		{Path: "/api/v1/setup/status", Handler: s.handleSetupStatus, Methods: get, Limiter: limitAPI},
 		{Path: "/api/v1/setup/complete", Handler: s.handleSetupComplete, Methods: post, CSRF: true, Limiter: limitAuth},

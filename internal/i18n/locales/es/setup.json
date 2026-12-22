@@ -26,7 +26,9 @@
     "username": "Usuario administrador",
     "password": "Contraseña",
     "passwordHint": "Al menos 12 caracteres. Un gestor de contraseñas puede generar una.",
-    "required": "Complete este campo para continuar."
+    "required": "Complete este campo para continuar.",
+    "copy": "Copiar",
+    "copied": "Copiado"
   },
   "updates": {
     "title": "Actualizaciones",
@@ -49,7 +51,8 @@
     "totpDone": "Su app de autenticación está configurada.",
     "passkeyDone": "Su passkey se añadió.",
     "passkeyUnsupported": "Este navegador no puede crear una passkey. Use un navegador actual con https, o añádala más tarde.",
-    "passkeyCancelled": "El aviso de la passkey se cerró o se agotó el tiempo. Empiece de nuevo y apruébelo en su dispositivo."
+    "passkeyCancelled": "El aviso de la passkey se cerró o se agotó el tiempo. Empiece de nuevo y apruébelo en su dispositivo.",
+    "passkeyRecovers": "Esta passkey también puede restablecer su contraseña si la olvida."
   },
   "readiness": {
     "title": "Preparación del host",

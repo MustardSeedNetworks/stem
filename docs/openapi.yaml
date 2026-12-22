@@ -203,6 +203,8 @@ paths:
                 - Authentication
     /api/v1/auth/login/totp:
         post:
+            description: |
+                Redeems the mfaToken from the password step with a code. The token is spent whatever the code was, so a wrong code is 401 unauthenticated on field code: sign in with the password again.
             operationId: postApiV1AuthLoginTotp
             responses:
                 "405":
@@ -484,6 +486,7 @@ paths:
                 - Authentication
     /api/v1/auth/totp/setup:
         post:
+            description: Needs a step-up token (X-Stem-Step-Up). Only the session that began it can confirm it.
             operationId: postApiV1AuthTotpSetup
             responses:
                 "401":
@@ -574,6 +577,144 @@ paths:
             summary: Confirm TOTP enrolment
             tags:
                 - Authentication
+    /api/v1/auth/webauthn/credentials:
+        get:
+            operationId: getApiV1AuthWebauthnCredentials
+            responses:
+                "401":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Missing or invalid bearer token.
+                "405":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Method not allowed; the Allow header lists the accepted set.
+                "429":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Rate limit exceeded for this route class.
+                "500":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Internal error.
+            summary: List the account's passkeys
+            tags:
+                - Authentication
+    /api/v1/auth/webauthn/credentials/{id}:
+        delete:
+            description: Needs a step-up token (X-Stem-Step-Up). The last passkey may be removed.
+            operationId: deleteApiV1AuthWebauthnCredentialsId
+            responses:
+                "401":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Missing or invalid bearer token.
+                "403":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Missing or invalid CSRF token.
+                "405":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Method not allowed; the Allow header lists the accepted set.
+                "413":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Request body larger than 1048576 bytes.
+                "429":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Rate limit exceeded for this route class.
+                "500":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Internal error.
+            security:
+                - BearerAuth: []
+                  CsrfToken: []
+            summary: Remove a passkey
+            tags:
+                - Authentication
+        parameters:
+            - description: Path parameter.
+              in: path
+              name: id
+              required: true
+              schema:
+                type: string
+    /api/v1/auth/webauthn/credentials/{id}/rename:
+        parameters:
+            - description: Path parameter.
+              in: path
+              name: id
+              required: true
+              schema:
+                type: string
+        post:
+            operationId: postApiV1AuthWebauthnCredentialsIdRename
+            responses:
+                "401":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Missing or invalid bearer token.
+                "403":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Missing or invalid CSRF token.
+                "405":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Method not allowed; the Allow header lists the accepted set.
+                "413":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Request body larger than 1048576 bytes.
+                "429":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Rate limit exceeded for this route class.
+                "500":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Internal error.
+            security:
+                - BearerAuth: []
+                  CsrfToken: []
+            summary: Rename a passkey
+            tags:
+                - Authentication
     /api/v1/auth/webauthn/login/begin:
         post:
             operationId: postApiV1AuthWebauthnLoginBegin
@@ -640,6 +781,7 @@ paths:
                 - Authentication
     /api/v1/auth/webauthn/register/begin:
         post:
+            description: Needs a step-up token (X-Stem-Step-Up) for this session.
             operationId: postApiV1AuthWebauthnRegisterBegin
             responses:
                 "401":
@@ -686,6 +828,8 @@ paths:
                 - Authentication
     /api/v1/auth/webauthn/register/finish:
         post:
+            description: |
+                Takes {name, credential}: the operator's name for the passkey and the browser's attestation. A name the store refuses is 400 on field name.
             operationId: postApiV1AuthWebauthnRegisterFinish
             responses:
                 "401":

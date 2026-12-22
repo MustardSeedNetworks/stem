@@ -30,7 +30,13 @@ beforeAll(async () => {
 }, 60_000);
 
 it('opens help for the destination once its page arrives, not over the page being left', async () => {
-  vi.mocked(global.fetch).mockImplementation(async () => new Response('{}', { status: 404 }));
+  // The sign-in gate's probe finds a session; nothing else is answered.
+  const signedIn = ['/api/v1/setup/status', '/api/v1/auth/mfa/status'];
+  vi.mocked(global.fetch).mockImplementation(async (input) =>
+    signedIn.includes(String(input))
+      ? new Response('{"needsSetup":false}', { status: 200 })
+      : new Response('{}', { status: 404 }),
+  );
   useAuthStore.setState({ isAuthenticated: true });
   localStorage.setItem('stem-role', 'test_master');
   window.history.replaceState(null, '', '/tests/benchmark');

@@ -51,7 +51,7 @@ var errStepUpBrowserOnly = apierr.New(apierr.PermissionDenied,
 // so the UI tells this refusal from any other 403 and prompts instead of
 // failing.
 var errStepUpRequired = apierr.New(apierr.PermissionDenied,
-	"This action changes the host, so Stem needs your password again.",
+	"This action needs your Stem password again.",
 	fmt.Sprintf("Enter your Stem password to confirm; the confirmation is good for one action within %d minutes.",
 		int(stepup.Lifetime.Minutes()))).
 	WithField(StepUpHeader)

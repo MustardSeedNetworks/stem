@@ -59,6 +59,29 @@ func authorizeWithCSRF(t testing.TB, s *api.Server, req *http.Request, jwt strin
 	req.Header.Set("X-Csrf-Token", csrfToken)
 }
 
+// authorizeStepUp is authorizeWithCSRF plus a step-up token minted for the
+// same session, for a route that asks for the password again.
+func authorizeStepUp(t testing.TB, s *api.Server, req *http.Request, jwt string) {
+	t.Helper()
+	stepUp := httptest.NewRequest(http.MethodPost, "/api/v1/auth/step-up",
+		bytes.NewBufferString(fmt.Sprintf(`{"password":%q}`, authTestPassword)))
+	stepUp.Header.Set("Content-Type", "application/json")
+	authorizeWithCSRF(t, s, stepUp, jwt)
+	w := httptest.NewRecorder()
+	s.ServeHTTP(w, stepUp)
+	if w.Code != http.StatusOK {
+		t.Fatalf("step-up: %d %s", w.Code, w.Body.String())
+	}
+	var grant struct {
+		Token string `json:"token"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &grant); err != nil || grant.Token == "" {
+		t.Fatalf("step-up grant %s: %v", w.Body.String(), err)
+	}
+	authorizeWithCSRF(t, s, req, jwt)
+	req.Header.Set(api.StepUpHeader, grant.Token)
+}
+
 // getAuthToken performs login and returns both access and refresh tokens.
 func getAuthToken(t *testing.T, s *api.Server) (string, string) {
 	t.Helper()

@@ -45,9 +45,9 @@ export function interfaceReadiness(copy: InterfaceReadinessCopy): ReadinessCapab
         throw toActionError(thrown);
       }
     },
-    async approve(route, password) {
-      if (route !== INTERFACE_APPROVAL_ENDPOINT || offered === undefined) {
-        throw new Error(`Stem has no readiness approval at ${route}.`);
+    async approve(target, password) {
+      if (target.route !== INTERFACE_APPROVAL_ENDPOINT || offered === undefined) {
+        throw new Error(`Stem has no readiness approval at ${target.route}.`);
       }
       try {
         await approveInterface(offered, password);

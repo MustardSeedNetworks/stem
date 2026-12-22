@@ -60,5 +60,87 @@
     "passwordReset": "Password has been reset. Please sign in with your new password.",
     "restarted": "Stem restarted. Sign in again.",
     "recoveryHowTo": "Only an administrator on the machine Stem runs on can reset the password. Run this command there, then reload this page."
+  },
+  "signIn": {
+    "title": "Sign in",
+    "username": "Username",
+    "password": "Password",
+    "submit": "Sign in",
+    "required": "Fill this in to continue.",
+    "invalid": "The username or password is wrong. Repeated failures lock sign-in for a while.",
+    "forgotPassword": "Forgot password?",
+    "passkey": "Sign in with a passkey",
+    "passkeyUnknown": "No account here has that passkey. Sign in with your password instead.",
+    "passkeyCancelled": "The passkey prompt closed before a passkey was chosen. Try again, or use your password.",
+    "totpTitle": "Two-step verification",
+    "totpIntro": "Enter the 6-digit code from your authenticator app.",
+    "totpCode": "Authenticator code",
+    "totpSubmit": "Verify",
+    "totpBack": "Back to sign in",
+    "totpInvalid": "That code was wrong. Enter your password and a new code.",
+    "totpExpired": "This verification expired. Sign in again.",
+    "rateLimited_one": "Too many attempts. Try again in {{count}} second.",
+    "rateLimited_other": "Too many attempts. Try again in {{count}} seconds.",
+    "rateLimitedNoWait": "Too many attempts. Wait a moment and try again."
+  },
+  "account": {
+    "title": "Account security",
+    "currentPassword": "Current password",
+    "required": "Fill this in to continue.",
+    "cancel": "Cancel",
+    "rateLimited_one": "Too many attempts. Try again in {{count}} second.",
+    "rateLimited_other": "Too many attempts. Try again in {{count}} seconds.",
+    "rateLimitedNoWait": "Too many attempts. Wait a moment and try again.",
+    "passwordWrong": "The current password is wrong.",
+    "password": {
+      "heading": "Password",
+      "newPassword": "New password",
+      "hint": "At least 12 characters. A password manager can generate one.",
+      "change": "Change password",
+      "save": "Save password",
+      "saved": "Password changed. Every other session was signed out."
+    },
+    "passkeys": {
+      "heading": "Passkeys",
+      "intro": "A passkey signs you in without a password and can reset your password if you forget it.",
+      "none": "No passkeys yet.",
+      "add": "Add a passkey",
+      "name": "Passkey name",
+      "defaultName": "My passkey",
+      "save": "Save",
+      "created": "Added {{date}}",
+      "lastUsed": "Last used {{date}}",
+      "rename": "Rename",
+      "remove": "Remove",
+      "removeConfirm": "Remove \"{{name}}\"? Your password still works to sign in.",
+      "added": "Passkey added.",
+      "renamed": "Passkey renamed.",
+      "removed": "Passkey removed.",
+      "cancelled": "The passkey prompt closed before a passkey was saved. Try again.",
+      "unsupported": "This browser cannot use passkeys."
+    },
+    "totp": {
+      "heading": "Authenticator app",
+      "on": "An authenticator app is set up.",
+      "off": "No authenticator app is set up.",
+      "setUp": "Set up an authenticator app",
+      "secret": "Scan the QR code with your authenticator app, or type this key into it.",
+      "code": "Authenticator code",
+      "verify": "Verify and turn on",
+      "remove": "Remove authenticator app",
+      "enabled": "Authenticator app turned on.",
+      "removed": "Authenticator app removed.",
+      "codeWrong": "That code was wrong. Enter your password and a new code."
+    },
+    "signOut": {
+      "heading": "Sign out",
+      "button": "Sign out"
+    },
+    "signInAgain": "Your password was changed. Sign in with the new password."
+  },
+  "gate": {
+    "checking": "Checking Stem...",
+    "unreachable": "Stem could not be reached. Check that the service is running.",
+    "retry": "Try again"
   }
 }

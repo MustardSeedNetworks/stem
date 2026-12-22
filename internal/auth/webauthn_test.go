@@ -9,6 +9,8 @@ import (
 
 	"github.com/go-webauthn/webauthn/webauthn"
 
+	"github.com/MustardSeedNetworks/roots/pkg/credstore"
+
 	"github.com/MustardSeedNetworks/stem/internal/auth"
 )
 
@@ -30,28 +32,76 @@ func TestPasskeyAccount_OpaqueHandle(t *testing.T) {
 	}
 }
 
-func TestSavePasskey_ReplacesByID(t *testing.T) {
+func TestPasskeys_AddUseRenameRemove(t *testing.T) {
 	mgr := mustNewManagerForTOTPTest(t)
 	if mgr.HasWebAuthnCredentials() {
 		t.Fatal("expected no credentials on a fresh manager")
 	}
-	savePasskey(t, mgr, webauthn.Credential{ID: []byte{1}, PublicKey: []byte{9}})
-	savePasskey(t, mgr, webauthn.Credential{ID: []byte{2}, PublicKey: []byte{9}})
-	savePasskey(t, mgr, webauthn.Credential{
+	addPasskey(t, mgr, webauthn.Credential{ID: []byte{1}, PublicKey: []byte{9}})
+	addPasskey(t, mgr, webauthn.Credential{ID: []byte{2}, PublicKey: []byte{9}})
+	if err := mgr.AddPasskey(
+		"Again",
+		webauthn.Credential{ID: []byte{1}, PublicKey: []byte{9}},
+	); !errors.Is(
+		err,
+		credstore.ErrInvalid,
+	) {
+		t.Fatalf("AddPasskey(duplicate) = %v, want credstore.ErrInvalid", err)
+	}
+	if err := mgr.AddPasskey(
+		"",
+		webauthn.Credential{ID: []byte{3}, PublicKey: []byte{9}},
+	); !errors.Is(
+		err,
+		credstore.ErrInvalid,
+	) {
+		t.Fatalf("AddPasskey(empty name) = %v, want credstore.ErrInvalid", err)
+	}
+	usePasskey(t, mgr, webauthn.Credential{
 		ID: []byte{1}, PublicKey: []byte{9}, Authenticator: webauthn.Authenticator{SignCount: 7},
 	})
 	if got := mgr.WebAuthnCredentialCount(); got != 2 {
 		t.Fatalf("WebAuthnCredentialCount() = %d, want 2", got)
 	}
-	stored := mgr.PasskeyAccount().WebAuthnCredentials()
-	if stored[0].Authenticator.SignCount != 7 {
-		t.Errorf("sign count = %d, want the replaced record's 7", stored[0].Authenticator.SignCount)
+	if stored := mgr.PasskeyAccount().WebAuthnCredentials(); stored[0].Authenticator.SignCount != 7 {
+		t.Errorf("sign count = %d, want the used record's 7", stored[0].Authenticator.SignCount)
+	}
+
+	passkeys, err := mgr.Passkeys()
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := passkeys[0].ID()
+	if passkeys[0].LastUsedAt.IsZero() || !passkeys[1].LastUsedAt.IsZero() {
+		t.Errorf(
+			"last use = %v / %v, want only the used passkey stamped",
+			passkeys[0].LastUsedAt,
+			passkeys[1].LastUsedAt,
+		)
+	}
+	if err = mgr.RenamePasskey(first, "Laptop"); err != nil {
+		t.Fatalf("RenamePasskey: %v", err)
+	}
+	if err = mgr.RenamePasskey("unknown", "Laptop"); !errors.Is(err, credstore.ErrPasskeyUnknown) {
+		t.Fatalf("RenamePasskey(unknown) = %v, want ErrPasskeyUnknown", err)
+	}
+	if err = mgr.RemovePasskey(first); err != nil {
+		t.Fatalf("RemovePasskey: %v", err)
+	}
+	if err = mgr.RemovePasskey(first); !errors.Is(err, credstore.ErrPasskeyUnknown) {
+		t.Fatalf("RemovePasskey(again) = %v, want ErrPasskeyUnknown", err)
+	}
+	if passkeys, err = mgr.Passkeys(); err != nil || len(passkeys) != 1 || passkeys[0].Name != "Key 2" {
+		t.Fatalf("passkeys after removal = %+v, %v; want only Key 2", passkeys, err)
+	}
+	if got := mgr.WebAuthnCredentialCount(); got != 1 {
+		t.Errorf("working copy holds %d passkeys after removal, want 1", got)
 	}
 }
 
 func TestResolvePasskey(t *testing.T) {
 	mgr := mustNewManagerForTOTPTest(t)
-	savePasskey(t, mgr, webauthn.Credential{ID: []byte{1}, PublicKey: []byte{9}})
+	addPasskey(t, mgr, webauthn.Credential{ID: []byte{1}, PublicKey: []byte{9}})
 	handle := mgr.PasskeyAccount().WebAuthnID()
 
 	tests := []struct {

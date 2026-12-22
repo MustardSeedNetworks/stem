@@ -48,7 +48,10 @@ func (f *passkeyFixture) post(
 	t.Helper()
 	req := httptest.NewRequest(http.MethodPost, path, bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
-	if signedIn {
+	switch {
+	case signedIn && path == "/api/v1/auth/webauthn/register/begin":
+		authorizeStepUp(t, f.server, req, f.token)
+	case signedIn:
 		authorizeWithCSRF(t, f.server, req, f.token)
 	}
 	if cookie != nil {
@@ -94,6 +97,16 @@ func beginPasskeyRegistration(
 	return creation.Response, cookie
 }
 
+// registerFinishBody wraps the authenticator's attestation as the UI sends it.
+func registerFinishBody(t *testing.T, credential []byte) []byte {
+	t.Helper()
+	body, err := json.Marshal(map[string]any{"name": "Test key", "credential": json.RawMessage(credential)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return body
+}
+
 // enrolPasskey runs registration through the production routes and returns
 // the authenticator holding the new credential.
 func enrolPasskey(t *testing.T, f *passkeyFixture) *passkeytest.Authenticator {
@@ -113,7 +126,7 @@ func enrolPasskey(t *testing.T, f *passkeyFixture) *passkeytest.Authenticator {
 	}
 
 	authenticator := passkeytest.New(t, passkeyRPID, passkeyOrigin)
-	body := authenticator.Register(t, options.Challenge.String(), handle)
+	body := registerFinishBody(t, authenticator.Register(t, options.Challenge.String(), handle))
 	requireStatus(t, f.post(t, "/api/v1/auth/webauthn/register/finish", body, true, cookie), http.StatusOK)
 
 	// The challenge is single-use: replaying the same response fails.

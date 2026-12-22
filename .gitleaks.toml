@@ -99,12 +99,17 @@ id = "hardcoded-password"
 description = "Hardcoded Password in Code"
 regex = '''(?i)password\s*[:=]\s*['"]([^'"]{8,})['"]'''
 secretGroup = 1
-[rules.allowlist]
+[[rules.allowlists]]
 paths = [
     '''.*_test\.go$''',
     '''.*\.spec\.ts$''',
     '''docs/.*''',
 ]
+# auth-ui's SignInTestIds key: the match starts at "Password", so only the
+# line holds the key.
+[[rules.allowlists]]
+regexTarget = "line"
+regexes = ['''(?i)\bforgotPassword\s*:''']
 
 [[rules]]
 id = "private-key-pem"

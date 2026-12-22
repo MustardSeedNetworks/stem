@@ -80,7 +80,7 @@ func (s *Server) handleRecoveryPasskeyFinish(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	// As at sign-in, the updated counter is durable before the proof counts.
-	if saveErr := s.authManager.SavePasskey(*credential); saveErr != nil {
+	if saveErr := s.authManager.UsePasskey(*credential); saveErr != nil {
 		writeError(w, r, mapMFAError(saveErr))
 		return
 	}

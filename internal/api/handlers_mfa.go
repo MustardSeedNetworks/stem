@@ -245,6 +245,14 @@ func (s *Server) handleLoginTOTP(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, session.ErrNoEpoch):
 		writeError(w, r, err)
 		return
+	case errors.Is(err, totp.ErrInvalidCode):
+		// A sign-in refusal, not a form error: the pending token is spent, so
+		// the caller starts over from the password with a new code.
+		logging.AuditMFAAttempt(r.Context(), r, username, logging.MFAFactorTOTP,
+			logging.MFAResultFailure, "wrong code")
+		writeError(w, r, apierr.Wrap(err, apierr.Unauthenticated, "The authenticator code is not correct.",
+			"Sign in with your password again, then enter a new code.").WithField("code"))
+		return
 	default:
 		logging.AuditMFAAttempt(r.Context(), r, username, logging.MFAFactorTOTP,
 			logging.MFAResultFailure, "wrong code")

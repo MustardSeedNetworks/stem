@@ -21,6 +21,24 @@ function jsonResponse(body: unknown, status = 200): Response {
 
 let fetchMock: ReturnType<typeof vi.fn>;
 
+function urlsCalled(): string[] {
+  return fetchMock.mock.calls.map(([url]) => String(url));
+}
+
+function requestsTo(url: string): RequestInit[] {
+  return fetchMock.mock.calls
+    .filter(([called]) => String(called) === url)
+    .map(([, init]) => (init ?? {}) as RequestInit);
+}
+
+function requestTo(url: string): RequestInit | undefined {
+  return requestsTo(url)[0];
+}
+
+function headerOf(init: RequestInit | undefined, name: string): string | null {
+  return new Headers(init?.headers).get(name);
+}
+
 function adapter(): SetupAdapter {
   return createSetupAdapter({
     t: i18n.getFixedT('en', ['setup', 'security']),
@@ -50,6 +68,8 @@ describe('createSetupAdapter', () => {
       switch (url) {
         case '/api/v1/auth/csrf-token':
           return jsonResponse({ token: 'csrf' });
+        case '/api/v1/auth/step-up':
+          return jsonResponse({ token: 'step-up-1', expiresAt: '2026-12-21T00:05:00Z' });
         case '/api/v1/auth/totp/setup':
           return jsonResponse({
             secret: 'JBSWY3DP',
@@ -62,13 +82,21 @@ describe('createSetupAdapter', () => {
     });
     const totp = adapter().totp;
 
-    const enrolment = await totp?.begin(new AbortController().signal);
+    const enrolment = await totp?.begin('hunter2-password', new AbortController().signal);
     expect(enrolment).toEqual({
       secret: 'JBSWY3DP',
       uri: 'otpauth://totp/stem:admin?secret=JBSWY3DP',
     });
+    expect(requestTo('/api/v1/auth/step-up')?.body).toBe(
+      JSON.stringify({ password: 'hunter2-password' }),
+    );
+    expect(requestsTo('/api/v1/auth/totp/setup')).toHaveLength(1);
+    expect(urlsCalled().indexOf('/api/v1/auth/step-up')).toBeLessThan(
+      urlsCalled().indexOf('/api/v1/auth/totp/setup'),
+    );
+    expect(headerOf(requestTo('/api/v1/auth/totp/setup'), 'X-Stem-Step-Up')).toBe('step-up-1');
     render(<div>{totp?.renderQr?.('otpauth://totp/stem:admin?secret=JBSWY3DP')}</div>);
-    expect(screen.getByTestId('setup-totp-qr')).toHaveAttribute(
+    expect(screen.getByTestId('totp-qr')).toHaveAttribute(
       'src',
       'data:image/png;base64,iVBORw0KGgo=',
     );
@@ -100,6 +128,8 @@ describe('createSetupAdapter', () => {
       switch (url) {
         case '/api/v1/auth/csrf-token':
           return jsonResponse({ token: 'csrf' });
+        case '/api/v1/auth/step-up':
+          return jsonResponse({ token: 'step-up-2', expiresAt: '2026-12-21T00:05:00Z' });
         case '/api/v1/auth/webauthn/register/begin':
           return jsonResponse({ publicKey });
         default:
@@ -108,13 +138,23 @@ describe('createSetupAdapter', () => {
     });
     const passkey = adapter().passkey;
 
-    await expect(passkey?.begin(new AbortController().signal)).resolves.toEqual(publicKey);
+    await expect(passkey?.begin('hunter2-password', new AbortController().signal)).resolves.toEqual(
+      publicKey,
+    );
+    expect(requestTo('/api/v1/auth/step-up')?.body).toBe(
+      JSON.stringify({ password: 'hunter2-password' }),
+    );
+    expect(headerOf(requestTo('/api/v1/auth/webauthn/register/begin'), 'X-Stem-Step-Up')).toBe(
+      'step-up-2',
+    );
     await passkey?.finish(
       { id: 'cred' } as unknown as RegistrationResponseJSON,
       new AbortController().signal,
     );
-    expect(fetchMock.mock.calls.map(([url]) => url)).toContain(
-      '/api/v1/auth/webauthn/register/finish',
-    );
+    const finish = requestTo('/api/v1/auth/webauthn/register/finish');
+    expect(JSON.parse(String(finish?.body))).toEqual({
+      name: expect.any(String),
+      credential: { id: 'cred' },
+    });
   });
 });

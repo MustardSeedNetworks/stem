@@ -31,22 +31,32 @@ const INTERFACE = {
   score: 100,
 };
 
+/** The sign-in gate's probe finds a session: the shell renders only behind one. */
+const SIGNED_IN: Record<string, Answer> = {
+  '/api/v1/setup/status': json({ needsSetup: false }),
+  '/api/v1/auth/mfa/status': json({ totpEnabled: false }),
+};
+
 /** What a healthy, idle daemon answers; anything else is a 404. */
 const HEALTHY: Record<string, Answer> = {
   '/api/v1/interfaces': json([INTERFACE]),
   '/api/v1/stats': json({ testStatus: 'idle' }),
 };
 
-function daemonAnswers(answers: Record<string, Answer>): void {
+function daemonAnswers(
+  answers: Record<string, Answer>,
+  otherwise: Answer = json({ error: 'not found' }, 404),
+): void {
   vi.mocked(global.fetch).mockImplementation((input) => {
     const url = input instanceof Request ? input.url : String(input);
     const { pathname } = new URL(url, window.location.origin);
-    return (answers[pathname] ?? json({ error: 'not found' }, 404))();
+    return (SIGNED_IN[pathname] ?? answers[pathname] ?? otherwise)();
   });
 }
 
+/** Every request past the sign-in gate gets the same answer. */
 function everyCall(answer: Answer): void {
-  vi.mocked(global.fetch).mockImplementation(answer);
+  daemonAnswers({}, answer);
 }
 
 async function open(path: string, role: 'reflector' | 'test_master' = 'test_master') {

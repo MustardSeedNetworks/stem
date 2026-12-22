@@ -19,10 +19,10 @@ import type {
 } from '@mustardseednetworks/auth-ui/setup';
 import type { TFunction } from 'i18next';
 import { deadlineFailure, failureFromResponse, toActionError } from '../../lib/apiError';
-import { registrationAPI } from '../../lib/webauthn-register';
 import type { PerformLoginResult } from '../../stores/auth-store';
 import { deadlineExpired, requestDeadline } from '../../utils/http';
-import { mfaApi } from '../account/mfaApi';
+import { createTotpQr } from '../auth/adapters';
+import * as authApi from '../auth/authApi';
 import { interfaceReadiness } from './interfaceReadiness';
 
 export const SETUP_STATUS_ENDPOINT = '/api/v1/setup/status';
@@ -40,6 +40,7 @@ export const setupTestIds: SetupTestIds = {
   stepHeading: id('step-heading'),
   codeInput: id('code'),
   codeStep: id('code-step'),
+  codeStepCopy: id('code-step-copy'),
   usernameInput: id('username'),
   passwordInput: id('password'),
   accountContinue: id('account-continue'),
@@ -87,6 +88,8 @@ export function setupCopy(t: SetupT): SetupCopy {
         posix: t('setup:account.codeStep.posix'),
         'powershell-admin': t('setup:account.codeStep.powershellAdmin'),
       },
+      copy: t('setup:account.copy'),
+      copied: t('setup:account.copied'),
       codeFromLink: t('setup:account.codeFromLink'),
       expires: (at) =>
         t('setup:account.expires', {
@@ -117,6 +120,7 @@ export function setupCopy(t: SetupT): SetupCopy {
       totpConfirm: t('setup:secure.totpConfirm'),
       totpDone: t('setup:secure.totpDone'),
       passkeyDone: t('setup:secure.passkeyDone'),
+      passkeyRecovers: t('setup:secure.passkeyRecovers'),
       passkeyUnsupported: t('setup:secure.passkeyUnsupported'),
       passkeyCancelled: t('setup:secure.passkeyCancelled'),
     },
@@ -163,15 +167,6 @@ async function request(url: string, init: RequestInit, signal: AbortSignal): Pro
   }
 }
 
-/** Rejects with the ApiError the wizard can show, not the helper's ApiFailure. */
-async function asApiError<T>(work: Promise<T>): Promise<T> {
-  try {
-    return await work;
-  } catch (thrown) {
-    throw toActionError(thrown);
-  }
-}
-
 export interface SetupAdapterOptions {
   t: SetupT;
   /** Signs the new administrator in; a failure leaves its reason on the sign-in screen. */
@@ -183,9 +178,7 @@ export interface SetupAdapterOptions {
 
 export function createSetupAdapter(options: SetupAdapterOptions): SetupAdapter {
   const { t, signIn } = options;
-  // The QR code the daemon drew for the enrolment begun last; the wizard asks
-  // for it by the enrolment's URI.
-  let totpQr: { uri: string; png: string } | undefined;
+  const totpQr = createTotpQr();
 
   return {
     async status(signal): Promise<SetupStatus> {
@@ -214,34 +207,26 @@ export function createSetupAdapter(options: SetupAdapterOptions): SetupAdapter {
       return signedIn.ok ? 'signed-in' : 'claimed';
     },
 
+    // The wizard hands each begin the password it just claimed with; it is
+    // traded for a step-up here and kept nowhere.
     totp: {
-      async begin() {
-        const enrolment = await asApiError(mfaApi.totpSetup());
-        totpQr = { uri: enrolment.provisioningUri, png: enrolment.qrCodePngBase64 };
+      async begin(password, signal) {
+        const enrolment = await authApi.totpBegin(password, signal);
+        totpQr.remember(enrolment);
         return { secret: enrolment.secret, uri: enrolment.provisioningUri };
       },
-      async confirm(code) {
-        await asApiError(mfaApi.totpVerify(code));
-      },
-      renderQr(uri) {
-        return totpQr?.uri === uri ? (
-          <img
-            src={`data:image/png;base64,${totpQr.png}`}
-            alt=""
-            className="h-48 w-48 rounded-lg border border-hairline bg-knob p-2"
-            data-testid="setup-totp-qr"
-          />
-        ) : null;
-      },
+      confirm: authApi.totpConfirm,
+      renderQr: totpQr.render,
     },
 
     passkey: {
-      async begin() {
-        return (await asApiError(registrationAPI.begin())).publicKey;
-      },
-      async finish(credential) {
-        await asApiError(registrationAPI.finish(credential));
-      },
+      begin: authApi.passkeyRegisterBegin,
+      finish: (credential, signal) =>
+        authApi.passkeyRegisterFinish(
+          credential,
+          t('security:account.passkeys.defaultName'),
+          signal,
+        ),
     },
 
     readiness: interfaceReadiness({

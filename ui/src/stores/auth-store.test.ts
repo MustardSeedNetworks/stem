@@ -6,27 +6,17 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { clientFailure } from '../lib/apiError';
 
 const cancelQueries = vi.fn().mockResolvedValue(undefined);
 const clear = vi.fn();
-const { passkeyLoginMock } = vi.hoisted(() => ({
-  passkeyLoginMock: vi.fn(),
-}));
 
 vi.mock('../lib/queryClient', () => ({
   getQueryClient: () => ({ cancelQueries, clear }),
 }));
 
-import { invalidateCsrfToken } from '../lib/csrf';
-
-vi.mock('../lib/webauthn', () => ({
-  loginWithPasskey: passkeyLoginMock,
-}));
-
 import i18n from '../i18n';
-import * as http from '../utils/http';
-import { authFetch, useAuthStore } from './auth-store';
+import { invalidateCsrfToken } from '../lib/csrf';
+import { authFetch, probeSession, useAuthStore } from './auth-store';
 
 const AUTH_FLAG_KEY = 'stem-authenticated';
 
@@ -63,17 +53,10 @@ beforeEach(() => {
   invalidateCsrfToken();
   cancelQueries.mockClear();
   clear.mockClear();
-  passkeyLoginMock.mockReset();
   useAuthStore.setState({
     isAuthenticated: false,
-    loginLoading: false,
-    loginError: null,
+    loginNotice: null,
     logoutError: null,
-    mfaPending: null,
-    setupStatus: null,
-    setupChecked: false,
-    recoveryStatus: null,
-    showRecoveryForm: false,
   });
 });
 
@@ -81,124 +64,54 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('auth-store: login / MFA', () => {
-  it('marks authenticated + sets the localStorage flag on success', async () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse({ token: 'abc' }));
-    const result = await useAuthStore.getState().login('admin', 'pw');
-    expect(result).toEqual({ status: 'ok' });
+describe('auth-store: markSignedIn', () => {
+  it('marks authenticated, sets the localStorage flag and clears the notice', () => {
+    useAuthStore.setState({ isAuthenticated: false, loginNotice: 'Session ended.' });
+
+    useAuthStore.getState().markSignedIn();
+
     expect(useAuthStore.getState().isAuthenticated).toBe(true);
+    expect(useAuthStore.getState().loginNotice).toBeNull();
     expect(window.localStorage.getItem(AUTH_FLAG_KEY)).toBe('true');
   });
+});
 
-  it('returns mfa-required and holds the mfaToken without authenticating', async () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      jsonResponse({ mfaRequired: true, mfaToken: 'tok', factor: 'totp' }),
-    );
-    const result = await useAuthStore.getState().login('admin', 'pw');
-    expect(result).toEqual({ status: 'mfa', mfaToken: 'tok', factor: 'totp' });
-    expect(useAuthStore.getState().isAuthenticated).toBe(false);
-    expect(useAuthStore.getState().mfaPending).toEqual({ mfaToken: 'tok', factor: 'totp' });
+describe('auth-store: probeSession', () => {
+  const signal = new AbortController().signal;
+
+  it('is true when the session answers 200', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse({ totpEnabled: false }));
+    await expect(probeSession(signal)).resolves.toBe(true);
   });
 
-  it('surfaces the server message on login failure', async () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(textResponse('bad creds', 401));
-    const result = await useAuthStore.getState().login('admin', 'pw');
-    expect(result).toMatchObject({
-      status: 'error',
-      error: { code: 'unauthenticated', message: 'bad creds' },
-    });
-    expect(useAuthStore.getState().loginError).toMatchObject({ message: 'bad creds' });
-  });
-
-  it('verifyMfa authenticates and clears the pending challenge', async () => {
-    useAuthStore.setState({ mfaPending: { mfaToken: 'tok', factor: 'totp' } });
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse({ token: 'abc' }));
-    const result = await useAuthStore.getState().verifyMfa('123456');
-    expect(result).toEqual({ status: 'ok' });
-    expect(useAuthStore.getState().isAuthenticated).toBe(true);
-    expect(useAuthStore.getState().mfaPending).toBeNull();
-  });
-
-  it('gives login and MFA verification a deadline', async () => {
-    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse({ token: 'a' }));
-    await useAuthStore.getState().login('admin', 'pw');
-    expect((fetchMock.mock.calls[0][1] as RequestInit).signal).toBeInstanceOf(AbortSignal);
-
-    useAuthStore.setState({ mfaPending: { mfaToken: 'tok', factor: 'totp' } });
-    await useAuthStore.getState().verifyMfa('123456');
-    expect((fetchMock.mock.calls[1][1] as RequestInit).signal).toBeInstanceOf(AbortSignal);
-  });
-
-  it('distinguishes a server that did not answer from one it could not reach', async () => {
-    // The deadline is driven for real rather than simulated by hand-building
-    // an error named TimeoutError. That shape is not what either engine
-    // produces for an aborted fetch -- Chromium raises TimeoutError, WebKit
-    // AbortError -- so a test written that way agrees with an implementation
-    // that is wrong on Safari. Here the injected signal is genuinely aborted
-    // and the code reads it, which is what production does.
-    const controller = new AbortController();
-    vi.spyOn(http, 'requestDeadline').mockReturnValue(controller.signal);
-    vi.spyOn(globalThis, 'fetch').mockImplementation(() => {
-      controller.abort();
-      return Promise.reject(new DOMException('Fetch is aborted', 'AbortError'));
+  it('refreshes a lapsed access token once, then reads the session again', async () => {
+    let statusReads = 0;
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+      if (String(input) === '/api/v1/auth/refresh') {
+        return Promise.resolve(jsonResponse({}));
+      }
+      statusReads += 1;
+      return Promise.resolve(
+        statusReads === 1 ? textResponse('expired', 401) : jsonResponse({ totpEnabled: false }),
+      );
     });
 
-    const result = await useAuthStore.getState().login('admin', 'pw');
-
-    expect(result).toMatchObject({
-      status: 'error',
-      error: { code: 'unreachable', message: 'The server did not answer in time.' },
-    });
-    // Without a deadline this never settles: loginLoading stays true and the
-    // form stays disabled with no error and no retry.
-    expect(useAuthStore.getState().loginLoading).toBe(false);
-    expect(useAuthStore.getState().loginError?.message).toMatch(/did not answer/);
+    await expect(probeSession(signal)).resolves.toBe(true);
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual([
+      '/api/v1/auth/mfa/status',
+      '/api/v1/auth/refresh',
+      '/api/v1/auth/mfa/status',
+    ]);
   });
 
-  it('still reports an unreachable server distinctly', async () => {
-    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'));
-
-    const result = await useAuthStore.getState().login('admin', 'pw');
-
-    expect(result).toMatchObject({
-      status: 'error',
-      error: { code: 'network', message: 'Could not reach the server.' },
-    });
+  it('is false when the refresh is refused', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(textResponse('expired', 401));
+    await expect(probeSession(signal)).resolves.toBe(false);
   });
 
-  it('cancelMfa drops the pending challenge and clears the error', () => {
-    useAuthStore.setState({
-      mfaPending: { mfaToken: 'tok', factor: 'totp' },
-      loginError: { code: 'unauthenticated', message: 'previous error' },
-    });
-    useAuthStore.getState().cancelMfa();
-    expect(useAuthStore.getState().mfaPending).toBeNull();
-    expect(useAuthStore.getState().loginError).toBeNull();
-  });
-
-  it('marks the session authenticated after passkey sign-in', async () => {
-    passkeyLoginMock.mockResolvedValue({ token: 'abc', expiresAt: 1 });
-
-    const result = await useAuthStore.getState().passkeyLogin();
-
-    expect(result).toEqual({ status: 'ok' });
-    expect(useAuthStore.getState().isAuthenticated).toBe(true);
-    expect(window.localStorage.getItem(AUTH_FLAG_KEY)).toBe('true');
-  });
-
-  it('surfaces a rejected passkey ceremony', async () => {
-    passkeyLoginMock.mockRejectedValue(
-      clientFailure('aborted', 'Passkey sign-in was cancelled.', 'Start again.'),
-    );
-
-    const result = await useAuthStore.getState().passkeyLogin();
-
-    expect(result).toMatchObject({
-      status: 'error',
-      error: { message: 'Passkey sign-in was cancelled.', hint: 'Start again.' },
-    });
-    expect(useAuthStore.getState().isAuthenticated).toBe(false);
-    expect(useAuthStore.getState().loginError?.message).toBe('Passkey sign-in was cancelled.');
+  it('rejects when the daemon answers with a failure', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(textResponse('boom', 500));
+    await expect(probeSession(signal)).rejects.toBeDefined();
   });
 });
 

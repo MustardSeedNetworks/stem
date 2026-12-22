@@ -9,9 +9,11 @@ package api
 // cookie that binds a ceremony to its browser, and the relying-party origin.
 
 import (
+	"bytes"
 	"crypto/rand"
 	"encoding/base64"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"strings"
@@ -173,7 +175,11 @@ func (s *Server) handleWebAuthnRegisterFinish(w http.ResponseWriter, r *http.Req
 		writeError(w, r, errCeremonyExpired)
 		return
 	}
-	r.Body = http.MaxBytesReader(w, r.Body, maxRequestBodySize)
+	var req webAuthnRegisterFinishRequest
+	if !decodeJSONStrict(w, r, &req, maxRequestBodySize) {
+		return
+	}
+	r.Body = io.NopCloser(bytes.NewReader(req.Credential))
 	credential, err := s.passkeys.FinishRegistration(account, session, r)
 	if err != nil {
 		logging.AuditWebAuthnRegister(r.Context(), r, username,
@@ -183,10 +189,10 @@ func (s *Server) handleWebAuthnRegisterFinish(w http.ResponseWriter, r *http.Req
 			"Try registering the passkey again; if it keeps failing, use another authenticator or browser."))
 		return
 	}
-	if saveErr := s.authManager.SavePasskey(*credential); saveErr != nil {
+	if saveErr := s.authManager.AddPasskey(req.Name, *credential); saveErr != nil {
 		logging.AuditWebAuthnRegister(r.Context(), r, username,
 			logging.MFAResultFailure, "store refused the passkey")
-		writeError(w, r, mapMFAError(saveErr))
+		writeError(w, r, mapPasskeyError(saveErr))
 		return
 	}
 	logging.AuditWebAuthnRegister(r.Context(), r, username,
@@ -261,7 +267,7 @@ func (s *Server) handleWebAuthnLoginFinish(w http.ResponseWriter, r *http.Reques
 	// The updated counter must be durable before a session is issued: a
 	// counter that only reached memory would let a cloned authenticator replay
 	// after the next restart.
-	if saveErr := s.authManager.SavePasskey(*credential); saveErr != nil {
+	if saveErr := s.authManager.UsePasskey(*credential); saveErr != nil {
 		logging.AuditWebAuthnLogin(r.Context(), r, username,
 			logging.MFAResultFailure, "store refused the passkey counter")
 		writeError(w, r, mapMFAError(saveErr))

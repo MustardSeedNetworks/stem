@@ -265,6 +265,7 @@ operations:
     tags: [Authentication]
   POST /api/v1/auth/totp/setup:
     summary: Begin TOTP enrolment
+    description: Needs a step-up token (X-Stem-Step-Up). Only the session that began it can confirm it.
     tags: [Authentication]
   POST /api/v1/auth/totp/verify:
     summary: Confirm TOTP enrolment
@@ -274,15 +275,33 @@ operations:
     tags: [Authentication]
   POST /api/v1/auth/login/totp:
     summary: Finish sign-in with a TOTP code
+    description: >
+      Redeems the mfaToken from the password step with a code. The token is
+      spent whatever the code was, so a wrong code is 401 unauthenticated on
+      field code: sign in with the password again.
     tags: [Authentication]
   GET /api/v1/auth/mfa/status:
     summary: Second-factor status
     tags: [Authentication]
   POST /api/v1/auth/webauthn/register/begin:
     summary: Begin passkey registration
+    description: Needs a step-up token (X-Stem-Step-Up) for this session.
     tags: [Authentication]
   POST /api/v1/auth/webauthn/register/finish:
     summary: Finish passkey registration
+    description: >
+      Takes {name, credential}: the operator's name for the passkey and the
+      browser's attestation. A name the store refuses is 400 on field name.
+    tags: [Authentication]
+  GET /api/v1/auth/webauthn/credentials:
+    summary: List the account's passkeys
+    tags: [Authentication]
+  POST /api/v1/auth/webauthn/credentials/{id}/rename:
+    summary: Rename a passkey
+    tags: [Authentication]
+  DELETE /api/v1/auth/webauthn/credentials/{id}:
+    summary: Remove a passkey
+    description: Needs a step-up token (X-Stem-Step-Up). The last passkey may be removed.
     tags: [Authentication]
   POST /api/v1/auth/webauthn/login/begin:
     summary: Begin passkey sign-in

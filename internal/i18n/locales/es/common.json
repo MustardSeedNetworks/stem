@@ -399,13 +399,5 @@
     "requestId": "ID de solicitud",
     "copy": "Copiar",
     "copied": "Copiado"
-  },
-  "hostStep": {
-    "shell": {
-      "posix": "Ejecute esto en una terminal en el equipo de Stem:",
-      "powershellAdmin": "Ejecute esto en PowerShell como administrador en el equipo de Stem:"
-    },
-    "copy": "Copiar",
-    "copied": "Copiado"
   }
 }
