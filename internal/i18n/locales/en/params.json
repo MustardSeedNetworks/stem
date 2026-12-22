@@ -34,18 +34,6 @@
       "name": "CIR",
       "description": "Committed Information Rate in Mbps"
     },
-    "eir": {
-      "name": "EIR",
-      "description": "Excess Information Rate in Mbps"
-    },
-    "cbs": {
-      "name": "CBS",
-      "description": "Committed Burst Size in KB"
-    },
-    "ebs": {
-      "name": "EBS",
-      "description": "Excess Burst Size in KB"
-    },
     "flrThreshold": {
       "name": "FLR Threshold",
       "description": "Frame Loss Ratio acceptance threshold"

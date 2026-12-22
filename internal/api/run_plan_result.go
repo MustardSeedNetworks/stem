@@ -3,6 +3,8 @@
 package api
 
 import (
+	"cmp"
+	"math"
 	"slices"
 	"strings"
 
@@ -38,8 +40,38 @@ func estimateStepSeconds(step RunPlanStep) *int64 {
 	if step.Config == nil || step.Config.RFC2544 == nil {
 		return nil
 	}
-	config := step.Config.RFC2544
-	runs := max(1, len(stepFrameRuns(step)))
-	seconds := int64((config.Duration + config.Warmup) * config.Trials * runs)
+	runs := int64(max(1, len(stepFrameRuns(step))))
+	seconds := rfc2544Seconds(step.TestType, step.Config.RFC2544) * runs
 	return &seconds
+}
+
+// rfc2544Seconds is about how long one frame size takes, from what each test
+// runs: a search halves the load until it is within the resolution, a sweep
+// steps it down from line rate to 10 %.
+func rfc2544Seconds(testType string, c *RFC2544TestConfig) int64 {
+	const (
+		defaultResolution, defaultStep, defaultTrials = 0.1, 10.0, 3
+		sweepPct, linePct                             = 90.0, 100.0
+		// A burst of up to two seconds and its rest, for about eight sizes.
+		burstSearchSeconds = 8 * 3
+		overloadSeconds    = 60
+		resetWaitSeconds   = 300
+	)
+	trial := int64(c.Duration + c.Warmup)
+	search := trial * int64(math.Ceil(math.Log2(linePct/cmp.Or(c.Resolution, defaultResolution))))
+	trials := int64(cmp.Or(c.Trials, defaultTrials))
+	switch testType {
+	case "rfc2544_latency":
+		return search + trial
+	case "rfc2544_frame_loss":
+		return trial * (1 + int64(sweepPct/cmp.Or(c.StepSize, defaultStep)))
+	case "rfc2544_back_to_back":
+		return trials * burstSearchSeconds
+	case "rfc2544_system_recovery":
+		return search + trials*(overloadSeconds+int64(c.Duration))
+	case "rfc2544_reset":
+		return search + resetWaitSeconds
+	default:
+		return search
+	}
 }

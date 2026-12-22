@@ -57,12 +57,11 @@ static int run(uint32_t one_in, bool want)
 
     mef_config_t config;
     mef_default_config(&config);
-    config.bw_profile.cir_kbps    = 100000;
+    config.cir_kbps               = 100000;
     config.perf_test_duration_sec = 1;
     config.sla.mfd_threshold_us   = LIMIT_US;
     config.sla.fdr_threshold_us   = LIMIT_US;
     config.sla.flr_threshold_pct  = 100.0;
-    config.sla.availability_pct   = 0.0;
 
     mef_perf_result_t result;
     const int         ret = mef_perf_test(ctx, &config, &result);

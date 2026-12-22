@@ -302,9 +302,10 @@
       "frameSizes": {},
       "summary": {
         "frameSizes": "Tamaños de trama: {{sizes}} bytes",
-        "duration": "Duración: {{duration}} s × {{trials}} repeticiones",
-        "durationWithWarmup": "Duración: {{duration}} s × {{trials}} repeticiones + {{warmup}} s de calentamiento",
-        "throughput": "Throughput: {{resolution}} % de resolución, ≤{{maxLoss}} % de pérdida"
+        "duration": "Duración: {{duration}} s por prueba",
+        "durationWithWarmup": "Duración: {{duration}} s por prueba + {{warmup}} s de calentamiento",
+        "throughput": "Throughput: {{resolution}} % de resolución, ≤{{maxLoss}} % de pérdida",
+        "trials": "Repeticiones: {{trials}} (back-to-back y recuperación del sistema)"
       },
       "tests": {
         "throughput": "Throughput",
@@ -318,10 +319,7 @@
     "y1564": {
       "bandwidth": {
         "title": "Parámetros de ancho de banda",
-        "cir": "CIR (Mbps)",
-        "eir": "EIR (Mbps)",
-        "cbs": "CBS (KB)",
-        "ebs": "EBS (KB)"
+        "cir": "CIR (Mbps)"
       },
       "sla": {
         "title": "Umbrales de SLA",
@@ -339,7 +337,6 @@
       },
       "summary": {
         "service": "Servicio: {{cir}} Mbps CIR",
-        "serviceWithEir": "Servicio: {{cir}} Mbps CIR + {{eir}} Mbps EIR",
         "sla": "SLA: FLR≤{{flr}} %, FD≤{{fd}} ms, FDV≤{{fdv}} ms"
       }
     },

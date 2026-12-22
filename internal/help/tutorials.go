@@ -306,8 +306,8 @@ func rfc2544TutorialSummarySteps() []TutorialStep {
 	}
 }
 
-// Y1564Tutorial - ITU-T Y.1564 service activation testing (CIR/EIR/CBS/EBS
-// step load and traffic policing) for carrier Ethernet.
+// Y1564Tutorial - ITU-T Y.1564 service activation testing (CIR
+// step load) for carrier Ethernet.
 func Y1564Tutorial() Tutorial {
 	return Tutorial{
 		ID:          CatY1564,
@@ -354,10 +354,6 @@ func y1564TutorialIntroSteps() []TutorialStep {
 	CIR (Committed Information Rate):
 	  The guaranteed bandwidth - what you're paying for
 	  Example: 100 Mbps
-
-	EIR (Excess Information Rate):
-	  Bonus bandwidth when available (optional)
-	  Example: 50 Mbps (total burst to 150 Mbps)
 
 	SLA Thresholds:
 	  • Frame Delay: max latency (e.g., <10ms)

@@ -95,13 +95,12 @@ static void test_mef(peer_t peer)
     rfc2544_ctx_t *ctx = context_for(peer);
     mef_config_t   config;
     mef_default_config(&config);
-    config.bw_profile.cir_kbps      = 1000;
+    config.cir_kbps                 = 1000;
     config.config_test_duration_sec = 1;
     config.perf_test_duration_sec   = 1;
     config.sla.mfd_threshold_us     = 1e9;
     config.sla.fdr_threshold_us     = 1e9;
     config.sla.flr_threshold_pct    = 100.0;
-    config.sla.availability_pct     = 0.0;
 
     mef_config_result_t steps;
     check("mef_config", peer, mef_config_test(ctx, &config, &steps) == 0 && steps.overall_passed);

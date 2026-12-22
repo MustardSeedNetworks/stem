@@ -268,12 +268,13 @@ func withPacketPath(exec testExecutor, response *TestResultResponse) *TestResult
 }
 
 // frameSizeResult is one frame size's measurement within a step that measures
-// several. A mixed-size stream's row has FrameSize 0, Mix "IMIX" or "EMIX",
-// and its mean frame size.
+// several. A mixed-size stream's row has FrameSize 0, Mix "IMIX" or "EMIX", its
+// mean frame size, and a note of what its figures cover.
 type frameSizeResult struct {
 	FrameSize    uint32           `json:"frameSize"`
 	Mix          string           `json:"mix,omitempty"`
 	AvgFrameSize float64          `json:"avgFrameSize,omitempty"`
+	Note         string           `json:"note,omitempty"`
 	Verdict      modtypes.Verdict `json:"verdict"`
 	Reason       string           `json:"reason,omitempty"`
 	Data         any              `json:"data"`
@@ -350,6 +351,7 @@ func (r *frameSizeResults) add(run frameRun, result *modtypes.Result) {
 	if run.mix != nil {
 		row.Mix = run.label
 		row.AvgFrameSize = modtypes.FrameMixMean(run.mix)
+		row.Note = "One stream of interleaved frame sizes. Rate, delay and loss cover the whole mix, not each size."
 	}
 	r.rows = append(r.rows, row)
 	if result.Criteria != nil {

@@ -9,9 +9,13 @@ import (
 	"testing"
 )
 
-func TestTestSettingsRefuseWhatATestCannotHonour(t *testing.T) {
+func TestTestSettingsRefuseWhatATestCannotHonor(t *testing.T) {
 	cases := []struct{ name, testType, config, field string }{
 		{"TSN loss limit below 0", "tsn_latency", `{"tsn":{"maxLossPct":-0.1}}`, "maxLossPct"},
+		{"Y.1564 EIR", "y1564_config", `{"y1564":{"cir":10,"eir":5}}`, "eir"},
+		{"MEF EIR", "mef_perf", `{"y1564":{"cir":10,"eir":5}}`, "eir"},
+		{"Y.1564 CBS", "y1564_perf", `{"y1564":{"cir":10,"cbs":12}}`, "cbs"},
+		{"MEF EBS", "mef", `{"y1564":{"cir":10,"ebs":12}}`, "ebs"},
 		{"TSN loss limit above 100", "tsn_latency", `{"tsn":{"maxLossPct":100.1}}`, "maxLossPct"},
 		{
 			"path direction", "pathcheck_throughput",

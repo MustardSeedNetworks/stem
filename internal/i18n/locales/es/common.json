@@ -354,7 +354,7 @@
         },
         "serviceTest": {
           "name": "Activación de servicio (Y.1564)",
-          "pitch": "Activación de servicio Y.1564 y las pruebas de servicio MEF: ejecuciones de configuración y rendimiento que demuestran que un circuito cumple el CIR, el EIR y el retardo con los que se vendió."
+          "pitch": "Activación de servicio Y.1564 y las pruebas de servicio MEF: ejecuciones de configuración y rendimiento que comprueban un circuito frente al CIR, el retardo y la pérdida con los que se vendió."
         },
         "trafficGen": {
           "name": "Generador de tráfico",

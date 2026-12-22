@@ -43,8 +43,8 @@ picked, configured and run. The module id is what the CLI and API use.
 | Module (web UI) | Module id | Standard | Test Types |
 | --- | --- | --- | --- |
 | **Throughput (RFC 2544)** | `benchmark` | RFC 2544 | throughput, latency, frame loss, back-to-back, system recovery, reset |
-| **Service activation (Y.1564)** | `servicetest` | ITU-T Y.1564, MEF 48/49 | config + performance test at the CIR, full service test (EIR, CBS and EBS settings have no effect) |
-| **Traffic generator** | `trafficgen` | custom | scriptable stream generation |
+| **Service activation (Y.1564)** | `servicetest` | ITU-T Y.1564, MEF 48/49 | config + performance test at the CIR, full service test |
+| **Traffic generator** | `trafficgen` | custom | one stream at a set frame size, rate and duration |
 | **UDP probe** | `measure` | none | round-trip delay and loss |
 | **Compliance (RFC 2889 / TSN)** | `certify` | RFC 2889 | Two-port switch forwarding, UDP path checks, round-trip latency against TSN limits |
 

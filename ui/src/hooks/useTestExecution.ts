@@ -21,6 +21,7 @@ import type { TSNConfig } from '../components/TSNConfigForm';
 import type { Y1564Config } from '../components/Y1564ConfigForm';
 import { useRole } from '../contexts/RoleContext';
 import { supportsFrameMix } from '../forms/frameMix';
+import { repeatsTrials } from '../forms/rfc2544Estimate';
 import { type ApiError, failureFromResponse, toActionError } from '../lib/apiError';
 import { authFetch, useAuthStore } from '../stores/auth-store';
 import { type StopOutcome, useTestStore } from '../stores/test-store';
@@ -173,7 +174,8 @@ export function buildTestConfig(
   // The daemon refuses a mix on a test that cannot measure one, so the other
   // tests in the same group go without it.
   const mix = supportsFrameMix(testType);
-  const { imix, ...rfc2544 } = configs.rfc2544;
+  const { imix, trials, ...shared } = configs.rfc2544;
+  const rfc2544 = repeatsTrials(testType) ? { ...shared, trials } : shared;
   const { emix, ...y1564 } = configs.y1564;
   const prefixToConfig: Record<string, Record<string, unknown>> = {
     rfc2544: { rfc2544: mix && imix ? { ...rfc2544, imix } : rfc2544 },

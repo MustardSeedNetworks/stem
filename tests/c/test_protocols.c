@@ -21,9 +21,6 @@ TEST(y1564_default_sla_values)
     y1564_default_sla(&sla);
 
     ASSERT_FLOAT_EQ(100.0, sla.cir_mbps, 0.1);
-    ASSERT_FLOAT_EQ(0.0, sla.eir_mbps, 0.1);
-    ASSERT_EQ(12000, sla.cbs_bytes);
-    ASSERT_EQ(0, sla.ebs_bytes);
     ASSERT_FLOAT_EQ(10.0, sla.fd_threshold_ms, 0.1);
     ASSERT_FLOAT_EQ(5.0, sla.fdv_threshold_ms, 0.1);
     ASSERT_FLOAT_EQ(0.01, sla.flr_threshold_pct, 0.001);
@@ -121,9 +118,7 @@ TEST(mef_default_config_values)
     mef_default_config(&config);
 
     /* Verify bandwidth profile defaults */
-    ASSERT_GT(config.bw_profile.cir_kbps, 0);
-    ASSERT_GE(config.bw_profile.eir_kbps, 0);
-    ASSERT_GT(config.bw_profile.cbs_bytes, 0);
+    ASSERT_GT(config.cir_kbps, 0);
     ASSERT_EQ(15 * 60, config.perf_test_duration_sec);
 }
 
@@ -289,7 +284,7 @@ TEST(flr_zero_tx)
 }
 
 /* ============================================================================
- * CIR/EIR Rate Calculation Tests
+ * CIR Rate Calculation Tests
  * ============================================================================ */
 
 TEST(cir_percentage_of_line_rate)
@@ -298,22 +293,6 @@ TEST(cir_percentage_of_line_rate)
     double cir_mbps       = 100.0;  /* 100 Mbps CIR */
     double cir_pct        = (cir_mbps / line_rate_mbps) * 100.0;
     ASSERT_FLOAT_EQ(10.0, cir_pct, 0.1);
-}
-
-TEST(cir_eir_combined)
-{
-    double cir_mbps = 100.0;
-    double eir_mbps = 50.0;
-    double total    = cir_mbps + eir_mbps;
-    ASSERT_FLOAT_EQ(150.0, total, 0.1);
-}
-
-TEST(burst_size_validation)
-{
-    /* CBS should accommodate at least one jumbo frame */
-    uint32_t cbs         = 12000;
-    uint32_t jumbo_frame = 9000;
-    ASSERT_GT(cbs, jumbo_frame);
 }
 
 /* ============================================================================
@@ -420,10 +399,8 @@ int main(void)
     RUN_TEST(flr_total_loss);
     RUN_TEST(flr_zero_tx);
 
-    TEST_SUITE("CIR/EIR Calculations");
+    TEST_SUITE("CIR Calculations");
     RUN_TEST(cir_percentage_of_line_rate);
-    RUN_TEST(cir_eir_combined);
-    RUN_TEST(burst_size_validation);
 
     TEST_SUITE("Test Types");
     RUN_TEST(test_type_values);

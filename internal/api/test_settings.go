@@ -21,15 +21,21 @@ const (
 	maxStreams = 64
 )
 
-// validateTestSettings refuses a setting the step's test cannot honour, naming
+// validateTestSettings refuses a setting the step's test cannot honor, naming
 // the field. A setting that was accepted and then ignored would leave the run
 // judged on something other than what was asked.
 func validateTestSettings(step RunPlanStep) error {
 	if step.Config == nil {
 		return nil
 	}
+	if rfc2544 := step.Config.RFC2544; rfc2544 != nil && IsRFC2544Test(step.TestType) {
+		return checkTrials(step.TestType, rfc2544.Trials)
+	}
 	if tsn := step.Config.TSN; tsn != nil && isTSNTest(step.TestType) {
 		return checkPercent("maxLossPct", "TSN loss limit", tsn.MaxLossPct)
+	}
+	if y1564 := step.Config.Y1564; y1564 != nil && IsServiceActivationTest(step.TestType) {
+		return checkBandwidthProfile(y1564)
 	}
 	if rfc2889 := step.Config.RFC2889; rfc2889 != nil && isRFC2889Test(step.TestType) {
 		return checkPercent("acceptableLoss", "acceptable loss", rfc2889.AcceptableLoss)
@@ -38,6 +44,28 @@ func validateTestSettings(step RunPlanStep) error {
 		return checkPathCheck(path)
 	}
 	return nil
+}
+
+// RepeatsTrials reports whether an RFC 2544 test runs as often as its trials
+// setting says and averages. The others run once: a search or a sweep decides
+// how many trials it needs.
+func RepeatsTrials(testType string) bool {
+	return testType == "rfc2544_back_to_back" || testType == "rfc2544_system_recovery"
+}
+
+// checkTrials refuses a number of trials that testType would ignore (stem#2502).
+// 0 is "unset".
+func checkTrials(testType string, trials int) error {
+	switch {
+	case trials < 0:
+		return apierr.Invalid("trials", "The number of trials is below 0.",
+			"Choose 1 or more, or leave it out for the default of 3.")
+	case trials != 0 && !RepeatsTrials(testType):
+		return apierr.Invalid("trials", testType+" does not repeat its measurement.",
+			"Leave the number of trials out. It applies to rfc2544_back_to_back and rfc2544_system_recovery.")
+	default:
+		return nil
+	}
 }
 
 func checkPercent(field, name string, value float64) error {
@@ -102,4 +130,22 @@ func checkPathCheck(c *PathCheckTestConfig) error {
 			"Choose 1 to 64 streams.")
 	}
 	return nil
+}
+
+// checkBandwidthProfile refuses the parts of a bandwidth profile that no test
+// here exercises. The service is tested at its CIR.
+func checkBandwidthProfile(c *Y1564TestConfig) error {
+	switch {
+	case c.EIR != 0:
+		return apierr.Invalid("eir", "Stem does not test the excess information rate yet.",
+			"Leave the EIR out: the service is tested at its CIR.")
+	case c.CBS != 0:
+		return apierr.Invalid("cbs", "Stem does not test burst sizes, which Y.1564 makes optional.",
+			"Leave the CBS out.")
+	case c.EBS != 0:
+		return apierr.Invalid("ebs", "Stem does not test burst sizes, which Y.1564 makes optional.",
+			"Leave the EBS out.")
+	default:
+		return nil
+	}
 }

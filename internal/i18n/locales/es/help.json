@@ -408,7 +408,7 @@
       "rfc2544": {
         "duration": {
           "perTestHelp": "Duración de cada iteración de la prueba. Una duración mayor da resultados más precisos pero tarda más.",
-          "trialsHelp": "Cuántas veces se repite cada punto de prueba. Más repeticiones mejoran la precisión estadística.",
+          "trialsHelp": "Número de veces que se repiten las pruebas back-to-back y de recuperación del sistema. El resultado es la media.",
           "warmupHelp": "Tiempo para estabilizar el flujo de tráfico antes de iniciar las mediciones."
         },
         "frameLoss": {
@@ -470,10 +470,7 @@
       },
       "y1564": {
         "bandwidth": {
-          "cbsHelp": "Committed Burst Size: ráfaga máxima de tráfico permitida al CIR antes de marcar el exceso.",
-          "cirHelp": "Committed Information Rate: el ancho de banda garantizado que el servicio siempre proporciona.",
-          "ebsHelp": "Excess Burst Size: ráfaga máxima de tráfico en exceso (por encima del CIR) que puede permitirse.",
-          "eirHelp": "Excess Information Rate: ancho de banda adicional disponible cuando la capacidad de la red lo permite (best-effort)."
+          "cirHelp": "Committed Information Rate: el ancho de banda garantizado que el servicio siempre proporciona."
         },
         "duration": {
           "configStepHelp": "Duración de cada escalón de carga (25 %, 50 %, 75 %, 100 % del CIR) durante la prueba de configuración.",

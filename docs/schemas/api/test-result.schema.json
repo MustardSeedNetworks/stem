@@ -460,9 +460,6 @@
       "type": "object",
       "required": [
         "cir",
-        "eir",
-        "cbs",
-        "ebs",
         "frameSizes",
         "configStepDuration",
         "perfTestDuration",

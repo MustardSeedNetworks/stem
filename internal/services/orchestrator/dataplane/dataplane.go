@@ -235,7 +235,6 @@ func (c *Context) RunCustomStreamTest(cfg *TrafficGenConfig) (*TrafficGenResult,
 		ElapsedSec:   float64(cResult.elapsed_sec),
 		AchievedPPS:  float64(cResult.achieved_pps),
 		AchievedMbps: float64(cResult.achieved_mbps),
-		Latency:      newLatencyStats(cResult.latency),
 	}
 	if err := customStreamVerdict(*result); err != nil {
 		return nil, err

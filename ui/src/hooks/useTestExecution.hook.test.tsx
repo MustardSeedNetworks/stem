@@ -235,12 +235,13 @@ describe('handleStartTest', () => {
     );
 
     const { rfc2544Config, trafficGenConfig } = useTestStore.getState();
+    const { trials: _trials, ...throughput } = rfc2544Config;
     expect(postedBody('/api/v1/test/start')).toEqual({
       interface: 'eth1',
       peer: '10.0.0.9',
       peerPort: 4000,
       tests: [
-        { testType: 'rfc2544_throughput', config: { rfc2544: rfc2544Config } },
+        { testType: 'rfc2544_throughput', config: { rfc2544: throughput } },
         { testType: 'custom_stream', config: { trafficGen: trafficGenConfig } },
         { testType: 'unknown' },
       ],

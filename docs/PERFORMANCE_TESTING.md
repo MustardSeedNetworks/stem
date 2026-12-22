@@ -131,6 +131,28 @@ to it. Use it to compare runs, not to prove a one-way SLA. Stem does not
 measure the MEF frame delay percentile, inter-frame delay variation (IFDV) or
 any one-way delay.
 
+### Which RFC 2544 settings each test uses
+
+The six tests share one form. A setting a test does not use has no effect on it,
+except the number of trials, which the daemon refuses on a test that does not
+repeat:
+
+| Test | Uses |
+| --- | --- |
+| `rfc2544_throughput` | frame sizes, IMIX, duration, warmup, resolution, maximum loss |
+| `rfc2544_latency` | frame sizes, IMIX, duration, warmup |
+| `rfc2544_frame_loss` | frame sizes, duration, warmup, step size |
+| `rfc2544_back_to_back` | frame sizes, trials |
+| `rfc2544_system_recovery` | frame sizes, duration, warmup, resolution, maximum loss, trials |
+| `rfc2544_reset` | frame sizes, duration, warmup, resolution, maximum loss |
+
+### What the service activation tests cover
+
+`y1564_*` and `mef_*` test the service at its CIR, as round trips: steps of 25,
+50, 75 and 100 % of the CIR, then a longer run at the CIR. They do not test the
+excess information rate (EIR), traffic policing, burst sizes (CBS, EBS) or
+classes of service, and a run that sets an EIR, CBS or EBS is refused.
+
 ### What the UDP probe is
 
 `udp_probe` sends a set number of UDP frames, one at each interval, and reports
@@ -261,7 +283,7 @@ Defaults that matter, all visible in the run banner before traffic starts:
 | `--resolution` | 0.1 | binary-search resolution, % of line rate |
 | `--max-loss` | 0.0 | loss ratio a rate must stay under to pass |
 | `--warmup` | 2 | seconds discarded before measuring |
-| `--trials` | 3 | repetitions per frame size |
+| `--trials` | 3 | repetitions per frame size, for `rfc2544_back_to_back` and `rfc2544_system_recovery` |
 
 Several tests in one run, comma-separated, in order:
 
@@ -272,10 +294,10 @@ stem test -i eth0 --peer 192.0.2.10 -t rfc2544_throughput,rfc2544_latency,rfc254
 Service activation, where the rates are the point:
 
 ```bash
-stem test -i eth0 --peer 192.0.2.10 -t y1564 --cir 100 --eir 50
+stem test -i eth0 --peer 192.0.2.10 -t y1564 --cir 100
 ```
 
-`--cir` and `--eir` are Mbps. The pass/fail thresholds are `--fd-threshold`
+`--cir` is Mbps. The pass/fail thresholds are `--fd-threshold`
 (frame delay, ms, default 10), `--fdv-threshold` (delay variation, ms,
 default 5) and `--flr-threshold` (loss ratio, %, default 0.01).
 
@@ -324,11 +346,12 @@ also why it does not belong on a production path without arrangement.
 - **`--max-loss 0.0` is a pass criterion, not a limiter.** It decides which
   rates count as passing; it does not stop the generator from exceeding them
   during the search.
-- **Bound the run before you bound the rate.** `-d` and `--trials` multiply:
-  seven frame sizes × three trials × sixty seconds is 21 minutes of traffic
-  per test type, before the binary search adds its own iterations.
+- **Bound the run before you bound the rate.** `-d` multiplies by the trials each
+  test runs. A throughput search at the default resolution runs about ten for each
+  frame size, so seven frame sizes at sixty seconds is 70 minutes of traffic before
+  overhead.
 - **Start small.** One frame size, short duration, then widen:
-  `stem test -i eth0 --peer 192.0.2.10 -t rfc2544_throughput --frame-sizes 512 -d 10 --trials 1`
+  `stem test -i eth0 --peer 192.0.2.10 -t rfc2544_throughput --frame-sizes 512 -d 10`
 
 ---
 

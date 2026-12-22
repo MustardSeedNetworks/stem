@@ -78,9 +78,9 @@ export interface PathCheckTestConfig {
 }
 export interface Y1564TestConfig {
   cir: number;
-  eir: number;
-  cbs: number;
-  ebs: number;
+  eir?: number;
+  cbs?: number;
+  ebs?: number;
   frameSizes: number[];
   emix?: FrameMixEntry[];
   configStepDuration: number;

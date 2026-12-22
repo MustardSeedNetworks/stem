@@ -78,7 +78,7 @@ OAM (ITU-T G.8013/Y.1731) and cannot test a MEP.`,
 testing methodologies for carrier ethernet. These tests validate services against
 MEF specifications including bandwidth profiles and Class of Service.`,
     tests: ['mef_config', 'mef_perf', 'mef'],
-    whenToUse: 'MEF service validation, multi-CoS testing, carrier acceptance',
+    whenToUse: 'Checking a carrier ethernet service at its CIR',
   },
   tsn: {
     id: 'tsn',

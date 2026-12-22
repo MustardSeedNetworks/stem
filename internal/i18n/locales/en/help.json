@@ -408,7 +408,7 @@
       "rfc2544": {
         "duration": {
           "perTestHelp": "Duration for each test iteration. Longer durations provide more accurate results but take more time.",
-          "trialsHelp": "Number of times to repeat each test point. More trials improve statistical accuracy.",
+          "trialsHelp": "Number of times to repeat the back-to-back and system recovery tests. The result is the average.",
           "warmupHelp": "Time to stabilize traffic flow before starting measurements."
         },
         "frameLoss": {
@@ -470,10 +470,7 @@
       },
       "y1564": {
         "bandwidth": {
-          "cbsHelp": "Committed Burst Size - maximum burst of traffic allowed at CIR before excess marking.",
-          "cirHelp": "Committed Information Rate - the guaranteed bandwidth that the service will always provide.",
-          "ebsHelp": "Excess Burst Size - maximum burst of excess traffic (beyond CIR) that may be allowed.",
-          "eirHelp": "Excess Information Rate - additional bandwidth available when network capacity permits (best-effort)."
+          "cirHelp": "Committed Information Rate - the guaranteed bandwidth that the service will always provide."
         },
         "duration": {
           "configStepHelp": "Duration for each step load (25%, 50%, 75%, 100% of CIR) during configuration test.",

@@ -78,13 +78,12 @@ static mef_config_t mef_service(void)
 {
     mef_config_t config;
     mef_default_config(&config);
-    config.bw_profile.cir_kbps      = 1000000;
+    config.cir_kbps                 = 1000000;
     config.config_test_duration_sec = 1;
     config.perf_test_duration_sec   = 1;
     config.sla.mfd_threshold_us     = LIMIT_NS / 1000.0;
     config.sla.fdr_threshold_us     = LIMIT_NS / 1000.0;
     config.sla.flr_threshold_pct    = 100.0;
-    config.sla.availability_pct     = 0.0;
     return config;
 }
 

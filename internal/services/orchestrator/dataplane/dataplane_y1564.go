@@ -21,14 +21,10 @@ func cY1564Service(service *Y1564Service) (C.y1564_service_t, error) {
 	var cService C.y1564_service_t
 	cService.service_id = C.uint32_t(service.ServiceID)
 	cService.sla.cir_mbps = C.double(service.SLA.CIRMbps)
-	cService.sla.eir_mbps = C.double(service.SLA.EIRMbps)
-	cService.sla.cbs_bytes = C.uint32_t(service.SLA.CBSBytes)
-	cService.sla.ebs_bytes = C.uint32_t(service.SLA.EBSBytes)
 	cService.sla.fd_threshold_ms = C.double(service.SLA.FDThresholdMs)
 	cService.sla.fdv_threshold_ms = C.double(service.SLA.FDVThresholdMs)
 	cService.sla.flr_threshold_pct = C.double(service.SLA.FLRThresholdPct)
 	cService.frame_size = C.uint32_t(service.FrameSize)
-	cService.cos = C.uint8_t(service.CoS)
 	cService.enabled = C.bool(service.Enabled)
 	if service.Emix != nil {
 		emix, err := cFrameMix(service.Emix, C.EXTENDED_MIN_FRAME_SIZE)

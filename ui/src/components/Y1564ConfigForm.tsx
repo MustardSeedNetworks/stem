@@ -1,7 +1,7 @@
 /**
  * @fileoverview Stem - Y.1564 Service Activation Test Configuration
  * @description Advanced configuration form for ITU-T Y.1564 / MEF Service Activation Testing.
- *              Allows users to configure service parameters including CIR, EIR, CBS, EBS,
+ *              Allows users to configure service parameters including the CIR and
  *              frame sizes, test duration, and SLA thresholds.
  *
  * Forms-stack pilot (#325): this form is the first to migrate to
@@ -31,12 +31,6 @@ import { TestSummary } from './TestSummary';
 export interface Y1564Config {
   /** Committed Information Rate in Mbps */
   cir: number;
-  /** Excess Information Rate in Mbps */
-  eir: number;
-  /** Committed Burst Size in KB */
-  cbs: number;
-  /** Excess Burst Size in KB */
-  ebs: number;
   /** Frame sizes to test */
   frameSizes: number[];
   /** EMIX service stream measured after the sizes, every size >= 70; undefined for none */
@@ -56,9 +50,6 @@ export interface Y1564Config {
 /** Default Y.1564 configuration */
 export const defaultY1564Config: Y1564Config = {
   cir: 100,
-  eir: 0,
-  cbs: 12,
-  ebs: 0,
   frameSizes: [128, 256, 512, 1024, 1280, 1518],
   configStepDuration: 15,
   perfTestDuration: 900,
@@ -98,7 +89,6 @@ export function Y1564ConfigForm({
   const {
     frameSizes = [],
     cir = 0,
-    eir = 0,
     flrThreshold = 0,
     fdThreshold = 0,
     fdvThreshold = 0,
@@ -151,54 +141,6 @@ export function Y1564ConfigForm({
                 type="number"
                 step={1}
                 {...register('cir', { valueAsNumber: true })}
-              />
-            )}
-          </FormField>
-
-          {/* EIR */}
-          <FormField
-            label={t('testConfig.y1564.bandwidth.eir')}
-            hint={t('help:tooltips.testConfig.y1564.bandwidth.eirHelp')}
-            error={errors.eir?.message}
-          >
-            {(control) => (
-              <Input
-                {...control}
-                type="number"
-                step={1}
-                {...register('eir', { valueAsNumber: true })}
-              />
-            )}
-          </FormField>
-
-          {/* CBS */}
-          <FormField
-            label={t('testConfig.y1564.bandwidth.cbs')}
-            hint={t('help:tooltips.testConfig.y1564.bandwidth.cbsHelp')}
-            error={errors.cbs?.message}
-          >
-            {(control) => (
-              <Input
-                {...control}
-                type="number"
-                step={1}
-                {...register('cbs', { valueAsNumber: true })}
-              />
-            )}
-          </FormField>
-
-          {/* EBS */}
-          <FormField
-            label={t('testConfig.y1564.bandwidth.ebs')}
-            hint={t('help:tooltips.testConfig.y1564.bandwidth.ebsHelp')}
-            error={errors.ebs?.message}
-          >
-            {(control) => (
-              <Input
-                {...control}
-                type="number"
-                step={1}
-                {...register('ebs', { valueAsNumber: true })}
               />
             )}
           </FormField>
@@ -338,11 +280,7 @@ export function Y1564ConfigForm({
 
         {/* Cross-field error footer */}
         <TestSummary>
-          <div>
-            {eir > 0
-              ? t('testConfig.y1564.summary.serviceWithEir', { cir, eir })
-              : t('testConfig.y1564.summary.service', { cir })}
-          </div>
+          <div>{t('testConfig.y1564.summary.service', { cir })}</div>
           {frameSizes.length > 0 ? (
             <div>{t('testConfig.common.frameSizesSummary', { sizes: frameSizes.join(', ') })}</div>
           ) : null}

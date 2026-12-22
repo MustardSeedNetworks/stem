@@ -1143,8 +1143,9 @@ int run_trial_mix(rfc2544_ctx_t *ctx, const imix_config_t *mix, double rate_pct,
         }
 
         /* TX: send every frame the pacer says is due */
-        uint64_t       tx_ts;
-        const uint32_t burst = pacing_wait(pacer, TX_BURST_MAX, &tx_ts);
+        uint64_t              tx_ts;
+        const uint32_t        burst        = pacing_wait(pacer, TX_BURST_MAX, &tx_ts);
+        const imix_schedule_t before_burst = schedule;
         for (uint32_t i = 0; i < burst; i++) {
             const uint32_t entry  = imix_schedule_next(&schedule);
             const size_t   offset = (uint8_t *)templates.payloads[entry] - templates.buffers[entry];
@@ -1161,6 +1162,11 @@ int run_trial_mix(rfc2544_ctx_t *ctx, const imix_config_t *mix, double rate_pct,
         }
 
         int sent = ctx->platform->send_batch(wctx, tx_pkts, (int)burst);
+        if (sent < (int)burst) {
+            /* A frame that did not go out is the next one due, or the mix on the
+             * wire drifts from its ratio. */
+            imix_schedule_unsend(&schedule, &before_burst, sent > 0 ? (uint32_t)sent : 0);
+        }
         if (sent > 0 && in_measurement) {
             if (packets_sent == 0) {
                 rx.measured_from_ns = tx_ts;

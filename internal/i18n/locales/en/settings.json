@@ -302,9 +302,10 @@
       "frameSizes": {},
       "summary": {
         "frameSizes": "Frame sizes: {{sizes}} bytes",
-        "duration": "Duration: {{duration}}s × {{trials}} trials",
-        "durationWithWarmup": "Duration: {{duration}}s × {{trials}} trials + {{warmup}}s warmup",
-        "throughput": "Throughput: {{resolution}}% resolution, ≤{{maxLoss}}% loss"
+        "duration": "Duration: {{duration}}s a trial",
+        "durationWithWarmup": "Duration: {{duration}}s a trial + {{warmup}}s warmup",
+        "throughput": "Throughput: {{resolution}}% resolution, ≤{{maxLoss}}% loss",
+        "trials": "Trials: {{trials}} (back-to-back and system recovery)"
       },
       "tests": {
         "throughput": "Throughput",
@@ -318,10 +319,7 @@
     "y1564": {
       "bandwidth": {
         "title": "Bandwidth Parameters",
-        "cir": "CIR (Mbps)",
-        "eir": "EIR (Mbps)",
-        "cbs": "CBS (KB)",
-        "ebs": "EBS (KB)"
+        "cir": "CIR (Mbps)"
       },
       "sla": {
         "title": "SLA Thresholds",
@@ -339,7 +337,6 @@
       },
       "summary": {
         "service": "Service: {{cir}} Mbps CIR",
-        "serviceWithEir": "Service: {{cir}} Mbps CIR + {{eir}} Mbps EIR",
         "sla": "SLA: FLR≤{{flr}}%, FD≤{{fd}}ms, FDV≤{{fdv}}ms"
       }
     },

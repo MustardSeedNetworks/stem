@@ -287,13 +287,10 @@ typedef struct {
 
 /* Y.1564 Service SLA Configuration */
 typedef struct {
-    double   cir_mbps;          /* Committed Information Rate (Mbps) */
-    double   eir_mbps;          /* Excess Information Rate (Mbps, 0 = none) */
-    uint32_t cbs_bytes;         /* Committed Burst Size (bytes) */
-    uint32_t ebs_bytes;         /* Excess Burst Size (bytes) */
-    double   fd_threshold_ms;   /* Frame Delay threshold (milliseconds) */
-    double   fdv_threshold_ms;  /* Frame Delay Variation threshold (ms) */
-    double   flr_threshold_pct; /* Frame Loss Ratio threshold (%) */
+    double cir_mbps;          /* Committed Information Rate (Mbps) */
+    double fd_threshold_ms;   /* Frame Delay threshold (milliseconds) */
+    double fdv_threshold_ms;  /* Frame Delay Variation threshold (ms) */
+    double flr_threshold_pct; /* Frame Loss Ratio threshold (%) */
 } y1564_sla_t;
 
 /* Y.1564 Service Configuration */
@@ -303,7 +300,6 @@ typedef struct {
     y1564_sla_t   sla;              /* SLA parameters */
     uint32_t      frame_size;       /* Test frame size, unless emix has entries */
     imix_config_t emix;             /* Mixed-size (EMIX) stream; entry_count 0 = fixed */
-    uint8_t       cos;              /* Class of Service (DSCP value) */
     bool          enabled;          /* Service enabled for test */
 } y1564_service_t;
 
@@ -421,38 +417,6 @@ typedef struct {
     uint8_t  hop_limit;     /* Hop limit (TTL equivalent) */
 } ipv6_config_t;
 
-/* ============================================================================
- * Y.1564 Color-Aware Metering Types
- * ============================================================================
- */
-
-/* MEF color marking */
-typedef enum {
-    COLOR_GREEN  = 0, /* Within CIR */
-    COLOR_YELLOW = 1, /* Between CIR and CIR+EIR */
-    COLOR_RED    = 2  /* Above CIR+EIR (drop) */
-} traffic_color_t;
-
-/* Color-aware metering result */
-typedef struct {
-    uint64_t green_frames;  /* Frames within CIR */
-    uint64_t yellow_frames; /* Frames in EIR */
-    uint64_t red_frames;    /* Frames dropped (above EIR) */
-    double   green_pct;     /* Percentage green */
-    double   yellow_pct;    /* Percentage yellow */
-    double   red_pct;       /* Percentage red (dropped) */
-} color_result_t;
-
-/* CBS/EBS burst validation result */
-typedef struct {
-    bool     cbs_valid;    /* CBS test passed */
-    bool     ebs_valid;    /* EBS test passed */
-    uint32_t measured_cbs; /* Measured Committed Burst Size */
-    uint32_t measured_ebs; /* Measured Excess Burst Size */
-    uint32_t expected_cbs; /* Expected CBS from SLA */
-    uint32_t expected_ebs; /* Expected EBS from SLA */
-} y1564_burst_result_t;
-
 /* Test configuration */
 typedef struct {
     /* Interface */
@@ -502,10 +466,6 @@ typedef struct {
     /* IPv6 testing (RFC 5180) */
     ip_mode_t     ip_mode; /* IP version mode */
     ipv6_config_t ipv6;    /* IPv6 configuration */
-
-    /* Y.1564 color-aware metering */
-    bool color_aware;    /* Enable color-aware metering */
-    bool validate_burst; /* Validate CBS/EBS burst sizes */
 
     /* Y.1564 configuration */
     y1564_config_t y1564; /* Y.1564 test parameters */
@@ -793,29 +753,6 @@ int rfc2544_ipv6_configure(rfc2544_ctx_t *ctx, const ipv6_config_t *config);
 int rfc2544_parse_ipv6(const char *str, uint8_t addr[16]);
 
 /* ============================================================================
- * Y.1564 Color-Aware Metering Functions
- * ============================================================================ */
-
-/**
- * Run color-aware metering test
- * @param ctx Test context
- * @param service Service configuration
- * @param result Color result structure
- * @return 0 on success, negative on error
- */
-int y1564_color_test(rfc2544_ctx_t *ctx, const y1564_service_t *service, color_result_t *result);
-
-/**
- * Validate CBS/EBS burst sizes
- * @param ctx Test context
- * @param service Service configuration
- * @param result Burst validation result
- * @return 0 on success, negative on error
- */
-int y1564_burst_test(rfc2544_ctx_t *ctx, const y1564_service_t *service,
-                     y1564_burst_result_t *result);
-
-/* ============================================================================
  * Interface Auto-Detection Functions
  * ============================================================================ */
 
@@ -1080,46 +1017,14 @@ typedef struct {
  * MEF 48: Carrier Ethernet Functional Testing Specification
  * MEF 49: Service Activation Testing Methodology
  *
- * Defines Service OAM (SOAM) and SLA validation for CE 2.0 services.
+ * Round-trip configuration and performance tests at the CIR.
  */
-
-/* MEF service types */
-typedef enum {
-    MEF_EPL      = 0, /* Ethernet Private Line (point-to-point) */
-    MEF_EVPL     = 1, /* Ethernet Virtual Private Line */
-    MEF_EP_LAN   = 2, /* Ethernet Private LAN (multipoint) */
-    MEF_EVP_LAN  = 3, /* Ethernet Virtual Private LAN */
-    MEF_EP_TREE  = 4, /* Ethernet Private Tree */
-    MEF_EVP_TREE = 5  /* Ethernet Virtual Private Tree */
-} mef_service_type_t;
-
-/* MEF CoS (Class of Service) */
-typedef enum {
-    MEF_COS_BEST_EFFORT   = 0, /* Best effort */
-    MEF_COS_LOW           = 1, /* Low priority */
-    MEF_COS_MEDIUM        = 2, /* Medium priority */
-    MEF_COS_HIGH          = 3, /* High priority */
-    MEF_COS_CRITICAL      = 4, /* Critical/realtime */
-    MEF_COS_HIGH_PRIORITY = 3  /* Alias for high priority */
-} mef_cos_t;
-
-/* MEF performance tier */
-typedef enum {
-    MEF_TIER_STANDARD         = 0, /* Standard performance */
-    MEF_TIER_PREMIUM          = 1, /* Premium performance */
-    MEF_TIER_MISSION_CRITICAL = 2  /* Mission critical */
-} mef_perf_tier_t;
-
-/* MEF bandwidth profile is defined below with the full mef_config_t */
 
 /* MEF SLA parameters */
 typedef struct {
-    double   mfd_threshold_us;  /* Frame Delay threshold (microseconds) */
-    double   fdr_threshold_us;  /* Frame Delay Range threshold */
-    double   flr_threshold_pct; /* Frame Loss Ratio threshold */
-    double   availability_pct;  /* Availability threshold */
-    uint32_t mttr_minutes;      /* Mean Time To Repair */
-    uint32_t mtbf_hours;        /* Mean Time Between Failures */
+    double mfd_threshold_us;  /* Frame Delay threshold (microseconds) */
+    double fdr_threshold_us;  /* Frame Delay Range threshold */
+    double flr_threshold_pct; /* Frame Loss Ratio threshold */
 } mef_sla_t;
 
 /* MEF step result (for configuration test) */
@@ -1141,48 +1046,15 @@ typedef struct {
     bool     passed;             /* Step passed */
 } mef_step_result_t;
 
-/* MEF bandwidth profile (simplified for config) */
+/* MEF test configuration */
 typedef struct {
-    uint32_t cir_kbps;      /* Committed Information Rate */
-    uint32_t cbs_bytes;     /* Committed Burst Size */
-    uint32_t eir_kbps;      /* Excess Information Rate */
-    uint32_t ebs_bytes;     /* Excess Burst Size */
-    bool     color_mode;    /* Color-aware mode */
-    bool     coupling_flag; /* Coupling flag */
-} mef_bandwidth_profile_t;
-
-/* MEF test configuration (simplified) */
-typedef struct {
-    mef_service_type_t      service_type;
-    mef_cos_t               cos;
-    char                    service_id[32];
-    mef_bandwidth_profile_t bw_profile;
-    mef_sla_t               sla;
-    uint32_t                config_test_duration_sec;
-    uint32_t                perf_test_duration_sec;
-    uint32_t                frame_size; /* Size every trial sends */
+    char      service_id[32];
+    uint32_t  cir_kbps; /* Committed Information Rate */
+    mef_sla_t sla;
+    uint32_t  config_test_duration_sec;
+    uint32_t  perf_test_duration_sec;
+    uint32_t  frame_size; /* Size every trial sends */
 } mef_config_t;
-
-/* MEF SLA compliance report */
-typedef struct {
-    double mfd_threshold_us;
-    double fdr_threshold_us;
-    double flr_threshold_pct;
-    double avail_threshold_pct;
-    double mfd_measured_us;
-    double fdr_measured_us;
-    double flr_measured_pct;
-    double avail_measured_pct;
-    double mfd_margin_us;
-    double fdr_margin_us;
-    double flr_margin_pct;
-    double avail_margin_pct;
-    bool   mfd_compliant;
-    bool   fdr_compliant;
-    bool   flr_compliant;
-    bool   avail_compliant;
-    bool   overall_compliant;
-} mef_sla_report_t;
 
 /* MEF service configuration test result */
 typedef struct {
@@ -1216,14 +1088,10 @@ typedef struct {
     /* Loss */
     double flr_pct; /* Frame loss ratio */
 
-    /* Availability */
-    double availability_pct; /* Service availability */
-
     /* Pass/fail */
     bool mfd_passed;
     bool fdr_passed;
     bool flr_passed;
-    bool avail_passed;
     bool overall_passed; /* Met all SLA requirements */
 } mef_perf_result_t;
 
@@ -1370,41 +1238,14 @@ int mef_full_test(rfc2544_ctx_t *ctx, const mef_config_t *config,
                   mef_config_result_t *config_result, mef_perf_result_t *perf_result);
 
 /**
- * Validate service against MEF SLA
- */
-int mef_validate_sla(const mef_perf_result_t *result, const mef_sla_t *sla,
-                     mef_sla_report_t *report);
-
-/**
  * Get default MEF configuration
  */
 void mef_default_config(mef_config_t *config);
 
 /**
- * Get default MEF bandwidth profile
- */
-void mef_default_bandwidth_profile(mef_bandwidth_profile_t *profile);
-
-/**
  * Get default MEF SLA configuration
  */
 void mef_default_sla(mef_sla_t *sla);
-
-/**
- * Print MEF configuration test results
- */
-void mef_print_config_results(const mef_config_result_t *result);
-
-/**
- * Print MEF performance test results
- */
-void mef_print_perf_results(const mef_perf_result_t *result);
-
-/**
- * Print MEF results
- */
-void mef_print_results(const mef_config_result_t *config_result,
-                       const mef_perf_result_t *perf_result, stats_format_t format);
 
 /* ============================================================================
  * TSN API Functions

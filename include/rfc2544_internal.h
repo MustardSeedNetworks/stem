@@ -243,6 +243,8 @@ typedef struct {
 
 void     imix_schedule_init(imix_schedule_t *sched, const imix_config_t *mix);
 uint32_t imix_schedule_next(imix_schedule_t *sched);
+/* Put sched back to `before` advanced by the `sent` frames that went out. */
+void imix_schedule_unsend(imix_schedule_t *sched, const imix_schedule_t *before, uint32_t sent);
 
 /* The frames of a run that have come back, so that each is counted once. */
 #define FRAMES_SEEN_WINDOW (1U << 20)

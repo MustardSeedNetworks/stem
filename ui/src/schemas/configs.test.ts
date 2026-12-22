@@ -18,9 +18,6 @@ import {
 describe('Y1564ConfigSchema', () => {
   const valid = {
     cir: 100,
-    eir: 0,
-    cbs: 12,
-    ebs: 0,
     frameSizes: [64, 128, 1518],
     configStepDuration: 15,
     perfTestDuration: 900,

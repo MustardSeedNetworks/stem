@@ -158,8 +158,6 @@ The test has two phases:
         title: 'Know Your Service Parameters',
         content: `Before testing, gather from your service contract:
 - CIR: Committed Information Rate (guaranteed speed)
-- EIR: Excess Information Rate (burst speed above CIR)
-- CBS: Committed Burst Size
 - FD: Maximum Frame Delay
 - FDV: Maximum Frame Delay Variation (jitter)
 - FLR: Maximum Frame Loss Ratio`,

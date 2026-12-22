@@ -146,7 +146,7 @@ static int mef_path(uint32_t frame_size, bool perf)
     mef_config_t config;
     mef_default_config(&config);
     config.frame_size               = frame_size;
-    config.bw_profile.cir_kbps      = 10000;
+    config.cir_kbps                 = 10000;
     config.config_test_duration_sec = 1;
     config.perf_test_duration_sec   = 1;
     mef_config_result_t steps;

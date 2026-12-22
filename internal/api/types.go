@@ -232,10 +232,12 @@ type PathCheckTestConfig struct {
 
 // Y1564TestConfig matches frontend Y1564Config.
 type Y1564TestConfig struct {
-	CIR        float64  `json:"cir"` // Committed Information Rate Mbps
-	EIR        float64  `json:"eir"` // Excess Information Rate Mbps
-	CBS        uint32   `json:"cbs"` // Committed Burst Size KB
-	EBS        uint32   `json:"ebs"` // Excess Burst Size KB
+	CIR float64 `json:"cir"` // Committed Information Rate Mbps
+	// EIR, CBS and EBS are refused when set: no test uses them, and an answer
+	// that ignored them would look like one that had (stem#2523).
+	EIR        float64  `json:"eir,omitempty"`
+	CBS        uint32   `json:"cbs,omitempty"`
+	EBS        uint32   `json:"ebs,omitempty"`
 	FrameSizes []uint32 `json:"frameSizes"`
 	// Emix adds one mixed-size service stream, measured after FrameSizes as a
 	// row labelled EMIX. Every size must be at least 70 bytes.

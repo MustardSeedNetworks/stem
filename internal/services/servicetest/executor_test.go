@@ -363,16 +363,13 @@ func TestBuildY1564Service(t *testing.T) {
 			Duration:  60,
 			Params: map[string]any{
 				"cir":               200.0,
-				"eir":               50.0,
-				"cbs":               uint32(12000),
-				"ebs":               uint32(6000),
 				"fd_threshold_ms":   5.0,
 				"fdv_threshold_ms":  2.5,
 				"flr_threshold_pct": 0.001,
 			},
 		}
 		service := servicetest.BuildY1564ServiceForTest(exec, cfg)
-		assertY1564SLAParams(t, service, 200.0, 50.0, 12000, 6000, 5.0, 2.5, 0.001)
+		assertY1564SLAParams(t, service, 200.0, 5.0, 2.5, 0.001)
 	})
 
 	t.Run("with service parameters", func(t *testing.T) {
@@ -382,12 +379,11 @@ func TestBuildY1564Service(t *testing.T) {
 			Duration:  0,
 			Params: map[string]any{
 				"frame_size": uint32(9000),
-				"cos":        uint32(5),
 				"enabled":    false,
 			},
 		}
 		service := servicetest.BuildY1564ServiceForTest(exec, cfg)
-		assertY1564ServiceParams(t, service, 9000, 5, false)
+		assertY1564ServiceParams(t, service, 9000, false)
 	})
 
 	t.Run("with JSON-decoded params (float64)", func(t *testing.T) {
@@ -399,24 +395,10 @@ func TestBuildY1564Service(t *testing.T) {
 			Params: map[string]any{
 				"cir":        500.0, // JSON float64.
 				"frame_size": 1024.0,
-				"cos":        3.0,
 			},
 		}
 		service := servicetest.BuildY1564ServiceForTest(exec, cfg)
-		assertY1564JSONParams(t, service, 500.0, 1024, 3)
-	})
-
-	t.Run("cos out of range falls back to default", func(t *testing.T) {
-		cfg := &modtypes.TestConfig{
-			Interface: "eth0",
-			Params: map[string]any{
-				"cos": uint32(300), // Exceeds uint8 max, falls back to default.
-			},
-		}
-		service := servicetest.BuildY1564ServiceForTest(exec, cfg)
-
-		// Out-of-range CoS falls back to default (0 in buildY1564Service).
-		assertY1564CoS(t, service, 0)
+		assertY1564JSONParams(t, service, 500.0, 1024)
 	})
 }
 
@@ -443,15 +425,10 @@ func TestBuildMEFConfig(t *testing.T) {
 			Params: map[string]any{
 				"service_id":          "test-service-1",
 				"cir":                 500.0,
-				"eir":                 100.0,
-				"cbs":                 uint32(24000),
-				"ebs":                 uint32(12000),
 				"fd_threshold_ms":     5.0,
 				"fdv_threshold_ms":    2.5,
 				"flr_threshold_pct":   0.001,
-				"availability_pct":    99.9,
 				"config_duration_sec": uint32(120),
-				"cos":                 uint32(4),
 			},
 		}
 		mefCfg := servicetest.BuildMEFConfigForTest(exec, cfg)
@@ -509,9 +486,6 @@ func assertY1564Defaults(t *testing.T, service *dataplane.Y1564Service) {
 	if service.SLA.CIRMbps != servicetest.DefaultCIRMbpsForTest() {
 		t.Errorf("SLA.CIRMbps = %f, want %f", service.SLA.CIRMbps, servicetest.DefaultCIRMbpsForTest())
 	}
-	if service.SLA.EIRMbps != servicetest.DefaultEIRMbpsForTest() {
-		t.Errorf("SLA.EIRMbps = %f, want %f", service.SLA.EIRMbps, servicetest.DefaultEIRMbpsForTest())
-	}
 	if !service.Enabled {
 		t.Error("Enabled should be true by default")
 	}
@@ -529,9 +503,6 @@ func assertY1564SLAParams(
 	t *testing.T,
 	service *dataplane.Y1564Service,
 	cir,
-	eir float64,
-	cbs,
-	ebs uint32,
 	fd,
 	fdv,
 	flr float64,
@@ -540,15 +511,6 @@ func assertY1564SLAParams(
 
 	if service.SLA.CIRMbps != cir {
 		t.Errorf("SLA.CIRMbps = %f, want %f", service.SLA.CIRMbps, cir)
-	}
-	if service.SLA.EIRMbps != eir {
-		t.Errorf("SLA.EIRMbps = %f, want %f", service.SLA.EIRMbps, eir)
-	}
-	if service.SLA.CBSBytes != cbs {
-		t.Errorf("SLA.CBSBytes = %d, want %d", service.SLA.CBSBytes, cbs)
-	}
-	if service.SLA.EBSBytes != ebs {
-		t.Errorf("SLA.EBSBytes = %d, want %d", service.SLA.EBSBytes, ebs)
 	}
 	if service.SLA.FDThresholdMs != fd {
 		t.Errorf("SLA.FDThresholdMs = %f, want %f", service.SLA.FDThresholdMs, fd)
@@ -565,7 +527,6 @@ func assertY1564ServiceParams(
 	t *testing.T,
 	service *dataplane.Y1564Service,
 	frameSize uint32,
-	cos uint8,
 	enabled bool,
 ) {
 	t.Helper()
@@ -573,15 +534,12 @@ func assertY1564ServiceParams(
 	if service.FrameSize != frameSize {
 		t.Errorf("FrameSize = %d, want %d", service.FrameSize, frameSize)
 	}
-	if service.CoS != cos {
-		t.Errorf("CoS = %d, want %d", service.CoS, cos)
-	}
 	if service.Enabled != enabled {
 		t.Errorf("Enabled = %t, want %t", service.Enabled, enabled)
 	}
 }
 
-func assertY1564JSONParams(t *testing.T, service *dataplane.Y1564Service, cir float64, frameSize uint32, cos uint8) {
+func assertY1564JSONParams(t *testing.T, service *dataplane.Y1564Service, cir float64, frameSize uint32) {
 	t.Helper()
 
 	if service.SLA.CIRMbps != cir {
@@ -589,17 +547,6 @@ func assertY1564JSONParams(t *testing.T, service *dataplane.Y1564Service, cir fl
 	}
 	if service.FrameSize != frameSize {
 		t.Errorf("FrameSize = %d, want %d", service.FrameSize, frameSize)
-	}
-	if service.CoS != cos {
-		t.Errorf("CoS = %d, want %d", service.CoS, cos)
-	}
-}
-
-func assertY1564CoS(t *testing.T, service *dataplane.Y1564Service, cos uint8) {
-	t.Helper()
-
-	if service.CoS != cos {
-		t.Errorf("CoS = %d, want %d", service.CoS, cos)
 	}
 }
 
@@ -612,9 +559,6 @@ func assertMEFDefaults(t *testing.T, mefCfg *dataplane.MEFConfig) {
 	if mefCfg.CIRMbps != servicetest.DefaultCIRMbpsForTest() {
 		t.Errorf("CIRMbps = %f, want %f", mefCfg.CIRMbps, servicetest.DefaultCIRMbpsForTest())
 	}
-	if mefCfg.EIRMbps != servicetest.DefaultEIRMbpsForTest() {
-		t.Errorf("EIRMbps = %f, want %f", mefCfg.EIRMbps, servicetest.DefaultEIRMbpsForTest())
-	}
 	defaultConfigDuration := servicetest.DefaultMEFConfigDurationSecForTest()
 	if mefCfg.ConfigDurationSec != defaultConfigDuration {
 		t.Errorf("ConfigDurationSec = %d, want %d", mefCfg.ConfigDurationSec, defaultConfigDuration)
@@ -622,10 +566,6 @@ func assertMEFDefaults(t *testing.T, mefCfg *dataplane.MEFConfig) {
 	defaultPerfDuration := servicetest.DefaultPerfDurationSecForTest()
 	if mefCfg.PerfDurationSec != defaultPerfDuration {
 		t.Errorf("PerfDurationSec = %d, want %d", mefCfg.PerfDurationSec, defaultPerfDuration)
-	}
-	defaultAvailability := servicetest.DefaultAvailabilityPctForTest()
-	if mefCfg.AvailabilityPct != defaultAvailability {
-		t.Errorf("AvailabilityPct = %f, want %f", mefCfg.AvailabilityPct, defaultAvailability)
 	}
 }
 
@@ -638,15 +578,6 @@ func assertMEFCustomParams(t *testing.T, mefCfg *dataplane.MEFConfig) {
 	if mefCfg.CIRMbps != 500.0 {
 		t.Errorf("CIRMbps = %f, want 500.0", mefCfg.CIRMbps)
 	}
-	if mefCfg.EIRMbps != 100.0 {
-		t.Errorf("EIRMbps = %f, want 100.0", mefCfg.EIRMbps)
-	}
-	if mefCfg.CBSBytes != 24000 {
-		t.Errorf("CBSBytes = %d, want 24000", mefCfg.CBSBytes)
-	}
-	if mefCfg.EBSBytes != 12000 {
-		t.Errorf("EBSBytes = %d, want 12000", mefCfg.EBSBytes)
-	}
 	if mefCfg.MFDThresholdUs != 5000.0 {
 		t.Errorf("MFDThresholdUs = %f, want 5000.0", mefCfg.MFDThresholdUs)
 	}
@@ -656,17 +587,11 @@ func assertMEFCustomParams(t *testing.T, mefCfg *dataplane.MEFConfig) {
 	if mefCfg.FLRThresholdPct != 0.001 {
 		t.Errorf("FLRThresholdPct = %f, want 0.001", mefCfg.FLRThresholdPct)
 	}
-	if mefCfg.AvailabilityPct != 99.9 {
-		t.Errorf("AvailabilityPct = %f, want 99.9", mefCfg.AvailabilityPct)
-	}
 	if mefCfg.ConfigDurationSec != 120 {
 		t.Errorf("ConfigDurationSec = %d, want 120", mefCfg.ConfigDurationSec)
 	}
 	if mefCfg.PerfDurationSec != 1800 {
 		t.Errorf("PerfDurationSec = %d, want 1800", mefCfg.PerfDurationSec)
-	}
-	if mefCfg.CoS != 4 {
-		t.Errorf("CoS = %d, want 4", mefCfg.CoS)
 	}
 }
 
@@ -735,20 +660,15 @@ func testExtractY1564ParamsAll(exec *servicetest.Executor, t *testing.T) {
 	service := &dataplane.Y1564Service{
 		SLA:       dataplane.Y1564SLA{},
 		FrameSize: 1518,
-		CoS:       0,
 		Enabled:   true,
 	}
 	cfg := &modtypes.TestConfig{
 		Params: map[string]any{
 			"cir":               200.0,
-			"eir":               50.0,
-			"cbs":               uint32(10000),
-			"ebs":               uint32(5000),
 			"fd_threshold_ms":   8.0,
 			"fdv_threshold_ms":  4.0,
 			"flr_threshold_pct": 0.05,
 			"frame_size":        uint32(9000),
-			"cos":               uint32(7),
 			"enabled":           false,
 		},
 	}
@@ -756,15 +676,6 @@ func testExtractY1564ParamsAll(exec *servicetest.Executor, t *testing.T) {
 
 	if service.SLA.CIRMbps != 200.0 {
 		t.Errorf("SLA.CIRMbps = %f, want 200.0", service.SLA.CIRMbps)
-	}
-	if service.SLA.EIRMbps != 50.0 {
-		t.Errorf("SLA.EIRMbps = %f, want 50.0", service.SLA.EIRMbps)
-	}
-	if service.SLA.CBSBytes != 10000 {
-		t.Errorf("SLA.CBSBytes = %d, want 10000", service.SLA.CBSBytes)
-	}
-	if service.SLA.EBSBytes != 5000 {
-		t.Errorf("SLA.EBSBytes = %d, want 5000", service.SLA.EBSBytes)
 	}
 	if service.SLA.FDThresholdMs != 8.0 {
 		t.Errorf("SLA.FDThresholdMs = %f, want 8.0", service.SLA.FDThresholdMs)
@@ -778,9 +689,6 @@ func testExtractY1564ParamsAll(exec *servicetest.Executor, t *testing.T) {
 	if service.FrameSize != 9000 {
 		t.Errorf("FrameSize = %d, want 9000", service.FrameSize)
 	}
-	if service.CoS != 7 {
-		t.Errorf("CoS = %d, want 7", service.CoS)
-	}
 	if service.Enabled {
 		t.Error("Enabled should be false")
 	}
@@ -790,13 +698,11 @@ func testExtractY1564ParamsPartial(exec *servicetest.Executor, t *testing.T) {
 	service := &dataplane.Y1564Service{
 		SLA: dataplane.Y1564SLA{
 			CIRMbps:         100.0,
-			EIRMbps:         0.0,
 			FDThresholdMs:   10.0,
 			FDVThresholdMs:  5.0,
 			FLRThresholdPct: 0.01,
 		},
 		FrameSize: 1518,
-		CoS:       0,
 		Enabled:   true,
 	}
 	cfg := &modtypes.TestConfig{
@@ -811,9 +717,6 @@ func testExtractY1564ParamsPartial(exec *servicetest.Executor, t *testing.T) {
 		t.Errorf("SLA.CIRMbps = %f, want 500.0", service.SLA.CIRMbps)
 	}
 	// Others should remain unchanged.
-	if service.SLA.EIRMbps != 0.0 {
-		t.Errorf("SLA.EIRMbps = %f, want 0.0 (unchanged)", service.SLA.EIRMbps)
-	}
 	if service.SLA.FDThresholdMs != 10.0 {
 		t.Errorf("SLA.FDThresholdMs = %f, want 10.0 (unchanged)", service.SLA.FDThresholdMs)
 	}
@@ -1036,7 +939,6 @@ func TestExecuteWithStubContext(t *testing.T) {
 		Duration:  60,
 		Params: map[string]any{
 			"cir": 200.0,
-			"eir": 50.0,
 		},
 	}
 
@@ -1439,44 +1341,6 @@ func TestExecuteNilConfigVariants(t *testing.T) {
 	}
 }
 
-// TestBuildY1564ServiceCoS tests CoS value handling.
-func TestBuildY1564ServiceCoS(t *testing.T) {
-	exec := servicetest.NewExecutorWithDataplane(nil)
-
-	// Test various CoS values.
-	testCases := []struct {
-		name     string
-		cosValue any
-		expected uint8
-	}{
-		{"zero", uint32(0), 0},
-		{"normal", uint32(5), 5},
-		{"max valid", uint32(7), 7},
-		{"max uint8", uint32(255), 255},
-		{"overflow fallback", uint32(256), 0},        // Out of uint8 range returns default.
-		{"large overflow fallback", uint32(1000), 0}, // Out of uint8 range returns default.
-		// JSON-decoded numbers come as float64.
-		{"float64 zero", 0.0, 0},
-		{"float64 normal", 5.0, 5},
-	}
-
-	for _, tc := range testCases {
-		t.Run(tc.name, func(t *testing.T) {
-			cfg := &modtypes.TestConfig{
-				Interface: "eth0",
-				Params: map[string]any{
-					"cos": tc.cosValue,
-				},
-			}
-			service := servicetest.BuildY1564ServiceForTest(exec, cfg)
-
-			if service.CoS != tc.expected {
-				t.Errorf("CoS = %d, want %d", service.CoS, tc.expected)
-			}
-		})
-	}
-}
-
 // TestModuleDescription verifies module description content.
 func TestModuleDescriptionContent(t *testing.T) {
 	exec := servicetest.NewExecutorWithDataplane(nil)
@@ -1756,14 +1620,10 @@ func TestBuildY1564ServiceWithAllParams(t *testing.T) {
 		Duration:  60,
 		Params: map[string]any{
 			"cir":               150.0,
-			"eir":               25.0,
-			"cbs":               uint32(8000),
-			"ebs":               uint32(4000),
 			"fd_threshold_ms":   7.0,
 			"fdv_threshold_ms":  3.5,
 			"flr_threshold_pct": 0.02,
 			"frame_size":        uint32(512),
-			"cos":               uint32(2),
 			"enabled":           false,
 		},
 	}
@@ -1772,9 +1632,6 @@ func TestBuildY1564ServiceWithAllParams(t *testing.T) {
 	// Verify all parameters were applied (lines 322-367 coverage)
 	if service.SLA.CIRMbps != 150.0 {
 		t.Errorf("CIRMbps = %f, want 150.0", service.SLA.CIRMbps)
-	}
-	if service.SLA.EIRMbps != 25.0 {
-		t.Errorf("EIRMbps = %f, want 25.0", service.SLA.EIRMbps)
 	}
 	if service.SLA.FDThresholdMs != 7.0 {
 		t.Errorf("FDThresholdMs = %f, want 7.0", service.SLA.FDThresholdMs)
@@ -1787,9 +1644,6 @@ func TestBuildY1564ServiceWithAllParams(t *testing.T) {
 	}
 	if service.FrameSize != 512 {
 		t.Errorf("FrameSize = %d, want 512", service.FrameSize)
-	}
-	if service.CoS != 2 {
-		t.Errorf("CoS = %d, want 2", service.CoS)
 	}
 	if service.Enabled {
 		t.Error("Enabled should be false")
@@ -1904,16 +1758,6 @@ func TestBuildMEFConfigAllDefaults(t *testing.T) {
 	defaultCIR := servicetest.DefaultCIRMbpsForTest()
 	if mefCfg.CIRMbps != defaultCIR {
 		t.Errorf("CIRMbps = %f, want %f", mefCfg.CIRMbps, defaultCIR)
-	}
-
-	defaultEIR := servicetest.DefaultEIRMbpsForTest()
-	if mefCfg.EIRMbps != defaultEIR {
-		t.Errorf("EIRMbps = %f, want %f", mefCfg.EIRMbps, defaultEIR)
-	}
-
-	defaultAvailability := servicetest.DefaultAvailabilityPctForTest()
-	if mefCfg.AvailabilityPct != defaultAvailability {
-		t.Errorf("AvailabilityPct = %f, want %f", mefCfg.AvailabilityPct, defaultAvailability)
 	}
 
 	defaultConfigDuration := servicetest.DefaultMEFConfigDurationSecForTest()

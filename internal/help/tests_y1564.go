@@ -29,9 +29,9 @@ func y1564ConfigDescriptions() testHelpDescriptions {
 		Summary: "Validates carrier ethernet service at 25%, 50%, 75%, and 100% of committed rate.",
 		TechDesc: `The Y.1564 Service Configuration Test validates that an Ethernet service
 	meets its Service Level Agreement (SLA) parameters at progressive load steps. The test
-	verifies CIR (Committed Information Rate), EIR (Excess Information Rate), frame delay,
-	frame delay variation (jitter), and frame loss at 25%, 50%, 75%, and 100% of the
-	configured rates.
+	verifies frame delay, frame delay variation and frame loss at 25%, 50%, 75% and 100%
+	of the CIR (Committed Information Rate). It does not test the EIR (Excess Information
+	Rate), traffic policing or burst sizes.
 
 	This methodical approach ensures the service can meet commitments at all traffic
 	levels, not just under specific conditions. Each step must pass defined thresholds
@@ -110,17 +110,6 @@ func y1564ConfigParameters() []Parameter {
 			TechDesc:   "Committed Information Rate - guaranteed bandwidth",
 			LaymanDesc: "The speed your contract guarantees (e.g., 100 for 100 Mbps)",
 			Example:    ExampleCIR100,
-		},
-		{
-			Name:       "EIR",
-			Setting:    "y1564.eir",
-			Flag:       "--eir",
-			Type:       "float (Mbps)",
-			Default:    "0",
-			Required:   false,
-			TechDesc:   "Excess Information Rate - burst bandwidth above CIR",
-			LaymanDesc: "Extra bandwidth you might get when the network isn't busy",
-			Example:    "50",
 		},
 		{
 			Name:       "Frame Delay Threshold",

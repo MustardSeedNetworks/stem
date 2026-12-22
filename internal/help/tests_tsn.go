@@ -184,7 +184,7 @@ address caching, address learning and congestion control, are not available.`,
 testing methodologies for carrier ethernet. These tests validate services against
 MEF specifications including bandwidth profiles and Class of Service.`,
 			Tests:     []string{"mef_config", "mef_perf", "mef"},
-			WhenToUse: "MEF service validation, multi-CoS testing, carrier acceptance",
+			WhenToUse: "Checking a carrier ethernet service at its CIR",
 			Standard:  "MEF 14/48",
 			SeeAlso:   []string{CatY1564, CatProbe},
 		},

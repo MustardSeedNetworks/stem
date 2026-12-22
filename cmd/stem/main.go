@@ -319,7 +319,6 @@ TEST OPTIONS:
 
 Y.1564 AND MEF OPTIONS:
     --cir              Committed Information Rate in Mbps
-    --eir              Excess Information Rate in Mbps
     --fd-threshold     Mean round-trip delay limit in ms (default: 10)
     --fdv-threshold    Round-trip Y.1564 FDV / MEF FDR limit in ms (default: 5)
     --flr-threshold    Frame Loss Rate threshold %% (default: 0.01)
@@ -359,7 +358,7 @@ EXAMPLES:
     stem test -i eth0 --peer 192.0.2.10 -t rfc2544_throughput,rfc2544_latency,rfc2544_frame_loss,rfc2544_back_to_back
 
     # Y.1564 service test
-    stem test -i eth0 --peer 192.0.2.10 -t y1564 --cir 100 --eir 50
+    stem test -i eth0 --peer 192.0.2.10 -t y1564 --cir 100
 
     # RFC 2544 throughput at 64 and 1518 bytes, then Simple IMIX
     stem test -i eth0 --peer 192.0.2.10 -t rfc2544_throughput --frame-sizes 64,1518 --imix simple

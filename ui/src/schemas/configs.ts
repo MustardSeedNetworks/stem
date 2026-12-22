@@ -223,21 +223,6 @@ export const Y1564ConfigSchema = v.pipe(
       v.minValue(1, 'CIR must be at least 1 Mbps'),
       v.maxValue(10000, 'CIR must be at most 10,000 Mbps'),
     ),
-    eir: v.pipe(
-      v.number(),
-      v.minValue(0, 'EIR must be 0 or more'),
-      v.maxValue(10000, 'EIR must be at most 10,000 Mbps'),
-    ),
-    cbs: v.pipe(
-      v.number(),
-      v.minValue(1, 'CBS must be at least 1 KB'),
-      v.maxValue(1024, 'CBS must be at most 1024 KB'),
-    ),
-    ebs: v.pipe(
-      v.number(),
-      v.minValue(0, 'EBS must be 0 or more'),
-      v.maxValue(1024, 'EBS must be at most 1024 KB'),
-    ),
     frameSizes: v.array(FrameSizeSchema),
     emix: frameMixSchema(MIN_EXTENDED_FRAME_SIZE),
     configStepDuration: v.pipe(v.number(), v.minValue(1), v.maxValue(300)),

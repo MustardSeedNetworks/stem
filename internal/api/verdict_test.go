@@ -27,6 +27,8 @@ import (
 type scriptedDataplane struct {
 	measurement any
 	err         error
+	// given is everything the executor handed the dataplane, in order.
+	given []any
 
 	// started and cancelled make a runner wait to be stopped, when set.
 	started, cancelled  chan struct{}
@@ -41,7 +43,8 @@ var (
 	_ trafficgen.StreamDataplane   = (*scriptedDataplane)(nil)
 )
 
-func scripted[T any](d *scriptedDataplane) (T, error) {
+func scripted[T any](d *scriptedDataplane, given ...any) (T, error) {
+	d.given = append(d.given, given...)
 	d.awaitStop()
 	value, _ := d.measurement.(T)
 	return value, d.err
@@ -54,10 +57,19 @@ func (d *scriptedDataplane) awaitStop() {
 	}
 }
 
-func (*scriptedDataplane) Configure(*dp.Config) error           { return nil }
-func (*scriptedDataplane) SetFrameSize(uint32)                  {}
-func (*scriptedDataplane) SetFrameMix([]modtypes.FrameMixEntry) {}
-func (*scriptedDataplane) Close()                               {}
+func (d *scriptedDataplane) Configure(cfg *dp.Config) error {
+	d.given = append(d.given, *cfg)
+	return nil
+}
+
+func (d *scriptedDataplane) SetFrameSize(size uint32) { d.given = append(d.given, size) }
+
+func (d *scriptedDataplane) SetFrameMix(mix []modtypes.FrameMixEntry) {
+	d.given = append(d.given, mix)
+}
+
+func (*scriptedDataplane) Close() {}
+
 func (*scriptedDataplane) PacketPath() (packetpath.PacketPath, bool) {
 	return packetpath.PacketPath{}, false
 }
@@ -72,80 +84,82 @@ func (d *scriptedDataplane) RunThroughputTest() (*dp.ThroughputResultCLI, error)
 	return scripted[*dp.ThroughputResultCLI](d)
 }
 
-func (d *scriptedDataplane) RunLatencyTest([]float64) (dp.LatencyResults, error) {
-	return scripted[dp.LatencyResults](d)
+func (d *scriptedDataplane) RunLatencyTest(loads []float64) (dp.LatencyResults, error) {
+	return scripted[dp.LatencyResults](d, loads)
 }
 
 func (d *scriptedDataplane) RunFrameLossTest() (dp.FrameLossResults, error) {
 	return scripted[dp.FrameLossResults](d)
 }
 
-func (d *scriptedDataplane) RunBackToBackTest(uint32) (*dp.BackToBackResultCLI, error) {
-	return scripted[*dp.BackToBackResultCLI](d)
+func (d *scriptedDataplane) RunBackToBackTest(trials uint32) (*dp.BackToBackResultCLI, error) {
+	return scripted[*dp.BackToBackResultCLI](d, trials)
 }
 
-func (d *scriptedDataplane) RunSystemRecoveryTest(uint32) (*dp.RecoveryResultCLI, error) {
-	return scripted[*dp.RecoveryResultCLI](d)
+func (d *scriptedDataplane) RunSystemRecoveryTest(trials uint32) (*dp.RecoveryResultCLI, error) {
+	return scripted[*dp.RecoveryResultCLI](d, trials)
 }
 
 func (d *scriptedDataplane) RunResetTest() (*dp.ResetResultCLI, error) {
 	return scripted[*dp.ResetResultCLI](d)
 }
 
-func (d *scriptedDataplane) RunY1564ConfigTest(*dp.Y1564Service) (*dp.Y1564ConfigResult, error) {
+func (d *scriptedDataplane) RunY1564ConfigTest(service *dp.Y1564Service) (*dp.Y1564ConfigResult, error) {
 	if full, ok := d.measurement.(*dp.Y1564FullResult); ok {
+		d.given = append(d.given, *service)
 		d.awaitStop()
 		return full.Config, nil
 	}
-	return scripted[*dp.Y1564ConfigResult](d)
+	return scripted[*dp.Y1564ConfigResult](d, *service)
 }
 
-func (d *scriptedDataplane) RunY1564PerfTest(*dp.Y1564Service, uint32) (*dp.Y1564PerfResult, error) {
+func (d *scriptedDataplane) RunY1564PerfTest(service *dp.Y1564Service, duration uint32) (*dp.Y1564PerfResult, error) {
 	if full, ok := d.measurement.(*dp.Y1564FullResult); ok {
+		d.given = append(d.given, *service, duration)
 		d.awaitStop()
 		return full.Performance, nil
 	}
-	return scripted[*dp.Y1564PerfResult](d)
+	return scripted[*dp.Y1564PerfResult](d, *service, duration)
 }
 
-func (d *scriptedDataplane) RunMEFConfigTest(*dp.MEFConfig) (*dp.MEFConfigResult, error) {
-	return scripted[*dp.MEFConfigResult](d)
+func (d *scriptedDataplane) RunMEFConfigTest(cfg *dp.MEFConfig) (*dp.MEFConfigResult, error) {
+	return scripted[*dp.MEFConfigResult](d, *cfg)
 }
 
-func (d *scriptedDataplane) RunMEFPerfTest(*dp.MEFConfig) (*dp.MEFPerfResult, error) {
-	return scripted[*dp.MEFPerfResult](d)
+func (d *scriptedDataplane) RunMEFPerfTest(cfg *dp.MEFConfig) (*dp.MEFPerfResult, error) {
+	return scripted[*dp.MEFPerfResult](d, *cfg)
 }
 
-func (d *scriptedDataplane) RunMEFFullTest(*dp.MEFConfig) (*dp.MEFConfigResult, *dp.MEFPerfResult, error) {
-	full, err := scripted[*dp.MEFFullResult](d)
+func (d *scriptedDataplane) RunMEFFullTest(cfg *dp.MEFConfig) (*dp.MEFConfigResult, *dp.MEFPerfResult, error) {
+	full, err := scripted[*dp.MEFFullResult](d, *cfg)
 	if full == nil {
 		return nil, nil, err
 	}
 	return full.Config, full.Performance, err
 }
 
-func (d *scriptedDataplane) RunProbeTest(*dp.ProbeConfig) (*dp.ProbeResult, error) {
-	return scripted[*dp.ProbeResult](d)
+func (d *scriptedDataplane) RunProbeTest(cfg *dp.ProbeConfig) (*dp.ProbeResult, error) {
+	return scripted[*dp.ProbeResult](d, *cfg)
 }
 
-func (d *scriptedDataplane) RunRFC2889ForwardingTest(*dp.RFC2889Config) (*dp.RFC2889ForwardingResult, error) {
-	return scripted[*dp.RFC2889ForwardingResult](d)
+func (d *scriptedDataplane) RunRFC2889ForwardingTest(cfg *dp.RFC2889Config) (*dp.RFC2889ForwardingResult, error) {
+	return scripted[*dp.RFC2889ForwardingResult](d, *cfg)
 }
 
-func (d *scriptedDataplane) RunPathCheckThroughputTest(*dp.PathCheckConfig) (*dp.PathThroughputResult, error) {
-	return scripted[*dp.PathThroughputResult](d)
+func (d *scriptedDataplane) RunPathCheckThroughputTest(cfg *dp.PathCheckConfig) (*dp.PathThroughputResult, error) {
+	return scripted[*dp.PathThroughputResult](d, *cfg)
 }
 
-func (d *scriptedDataplane) RunPathCheckRTTTest(*dp.PathCheckConfig) (*dp.PathRTTResult, error) {
-	return scripted[*dp.PathRTTResult](d)
+func (d *scriptedDataplane) RunPathCheckRTTTest(cfg *dp.PathCheckConfig) (*dp.PathRTTResult, error) {
+	return scripted[*dp.PathRTTResult](d, *cfg)
 }
 
-func (d *scriptedDataplane) RunTSNLatencyTest(*dp.TSNConfig) (*dp.TSNLatencyResult, error) {
-	return scripted[*dp.TSNLatencyResult](d)
+func (d *scriptedDataplane) RunTSNLatencyTest(cfg *dp.TSNConfig) (*dp.TSNLatencyResult, error) {
+	return scripted[*dp.TSNLatencyResult](d, *cfg)
 }
 
-func (d *scriptedDataplane) RunCustomStreamTest(*dp.TrafficGenConfig) (*dp.TrafficGenResult, error) {
-	return scripted[*dp.TrafficGenResult](d)
+func (d *scriptedDataplane) RunCustomStreamTest(cfg *dp.TrafficGenConfig) (*dp.TrafficGenResult, error) {
+	return scripted[*dp.TrafficGenResult](d, *cfg)
 }
 
 // executor is the module's own executor over this dataplane.

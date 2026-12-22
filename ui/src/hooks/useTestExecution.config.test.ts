@@ -32,8 +32,8 @@ const configs = {
 
 describe('buildTestConfig', () => {
   it.each([
-    ['rfc2544_throughput', 'rfc2544'],
-    ['rfc2544_latency', 'rfc2544'],
+    ['rfc2544_back_to_back', 'rfc2544'],
+    ['rfc2544_system_recovery', 'rfc2544'],
     ['rfc2889_forwarding', 'rfc2889'],
     ['pathcheck_throughput', 'pathCheck'],
     ['y1564_config', 'y1564'],
@@ -48,6 +48,16 @@ describe('buildTestConfig', () => {
       configs[expectedKey as keyof typeof configs],
     );
   });
+
+  // The daemon refuses a number of trials on a test that does not repeat.
+  it.each(['rfc2544_throughput', 'rfc2544_latency', 'rfc2544_frame_loss', 'rfc2544_reset'])(
+    'sends %s its settings without the trials',
+    (testType) => {
+      const { trials: _trials, ...settings } = configs.rfc2544;
+
+      expect(buildTestConfig(testType, configs)).toEqual({ rfc2544: settings });
+    },
+  );
 
   it.each(['mef_config', 'mef_perf', 'mef'])('sends %s under the y1564 block', (testType) => {
     const built = buildTestConfig(testType, configs);

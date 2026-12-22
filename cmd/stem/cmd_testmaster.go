@@ -45,7 +45,6 @@ type testCmdFlags struct {
 	warmup        int
 	trials        int
 	cir           float64
-	eir           float64
 	fdThreshold   float64
 	fdvThreshold  float64
 	flrThreshold  float64
@@ -120,11 +119,10 @@ func parseTestFlags(args []string) (*testCmdFlags, error) {
 	resolution := fs.Float64("resolution", defaultResolution, "Binary search resolution %")
 	maxLoss := fs.Float64("max-loss", defaultMaxLoss, "Maximum acceptable loss %")
 	warmup := fs.Int("warmup", defaultWarmup, "Warmup period in seconds")
-	trials := fs.Int("trials", defaultTrials, "Number of trials")
+	trials := fs.Int("trials", defaultTrials, "Number of trials, for rfc2544_back_to_back and rfc2544_system_recovery")
 
 	// Y.1564 options.
 	cir := fs.Float64("cir", 0, "Committed Information Rate (Mbps)")
-	eir := fs.Float64("eir", 0, "Excess Information Rate (Mbps)")
 	fdThreshold := fs.Float64("fd-threshold", defaultFDThreshold, "Mean round-trip delay limit (ms)")
 	fdvThreshold := fs.Float64(
 		"fdv-threshold",
@@ -175,7 +173,6 @@ func parseTestFlags(args []string) (*testCmdFlags, error) {
 		warmup:        *warmup,
 		trials:        *trials,
 		cir:           *cir,
-		eir:           *eir,
 		fdThreshold:   *fdThreshold,
 		fdvThreshold:  *fdvThreshold,
 		flrThreshold:  *flrThreshold,
@@ -277,6 +274,10 @@ func stepConfig(flags *testCmdFlags, testType string, frameSizes []uint32, secon
 	}
 	switch {
 	case api.IsRFC2544Test(testType):
+		var trials int
+		if api.RepeatsTrials(testType) {
+			trials = flags.trials
+		}
 		return &api.TestConfig{RFC2544: &api.RFC2544TestConfig{
 			Duration:   flags.duration,
 			FrameSizes: frameSizes,
@@ -284,7 +285,7 @@ func stepConfig(flags *testCmdFlags, testType string, frameSizes []uint32, secon
 			Resolution: flags.resolution,
 			MaxLoss:    flags.maxLoss,
 			Warmup:     flags.warmup,
-			Trials:     flags.trials,
+			Trials:     trials,
 		}}
 	case api.IsServiceActivationTest(testType):
 		var y1564Sizes []uint32
@@ -293,7 +294,6 @@ func stepConfig(flags *testCmdFlags, testType string, frameSizes []uint32, secon
 		}
 		return &api.TestConfig{Y1564: &api.Y1564TestConfig{
 			CIR:                flags.cir,
-			EIR:                flags.eir,
 			FrameSizes:         y1564Sizes,
 			Emix:               mix,
 			FDThreshold:        flags.fdThreshold,

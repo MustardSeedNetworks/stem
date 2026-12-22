@@ -258,9 +258,6 @@ func populatePathCheckParams(modCfg *modtypes.TestConfig, c *PathCheckTestConfig
 func populateY1564Params(modCfg *modtypes.TestConfig, c *Y1564TestConfig) {
 	modCfg.Duration = int(c.PerfTestDuration)
 	modCfg.Params["cir"] = c.CIR
-	modCfg.Params["eir"] = c.EIR
-	modCfg.Params["cbs"] = c.CBS
-	modCfg.Params["ebs"] = c.EBS
 	modCfg.Params["config_duration_sec"] = c.ConfigStepDuration
 	modCfg.Params["perf_duration_sec"] = c.PerfTestDuration
 	modCfg.Params["flr_threshold_pct"] = c.FLRThreshold

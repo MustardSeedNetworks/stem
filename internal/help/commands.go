@@ -229,7 +229,7 @@ func testCommandAdvancedFlags() []FlagHelp {
 			Long:       "--trials",
 			Type:       TypeInteger,
 			Default:    "3",
-			TechDesc:   "Number of trials",
+			TechDesc:   "Number of trials to average, for rfc2544_back_to_back and rfc2544_system_recovery",
 			LaymanDesc: "How many times to repeat each measurement",
 		},
 		{
@@ -238,13 +238,6 @@ func testCommandAdvancedFlags() []FlagHelp {
 			Default:    "0",
 			TechDesc:   "Committed Information Rate in Mbps",
 			LaymanDesc: "Guaranteed service rate for Y.1564",
-		},
-		{
-			Long:       "--eir",
-			Type:       "float",
-			Default:    "0",
-			TechDesc:   "Excess Information Rate in Mbps",
-			LaymanDesc: "Additional service rate for Y.1564",
 		},
 		{
 			Long:       "--fd-threshold",

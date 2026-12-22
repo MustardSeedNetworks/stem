@@ -28,29 +28,23 @@ func mefConfigDescriptions() testHelpDescriptions {
 	return testHelpDescriptions{
 		Summary: "Validates carrier ethernet service configuration per MEF standards.",
 		TechDesc: `The MEF Service Configuration Test validates that a carrier ethernet
-service meets MEF specifications for bandwidth profiles, Class of Service (CoS)
-identification, and frame handling. Tests include CIR/EIR validation, frame delay,
-delay variation, and loss for each configured traffic class.`,
-		LaymanDesc: `The official carrier ethernet validation, as defined by the MEF
-(Metro Ethernet Forum) industry group.
+service carries its CIR in steps of 25%, 50%, 75% and 100%, with the mean frame delay,
+frame delay range and frame loss ratio within your limits at each. All are round trips.
+It does not test the EIR, traffic policing, burst sizes or classes of service (CoS).`,
+		LaymanDesc: `Checks that a business ethernet service carries the speed it was sold with, using
+the measures defined by MEF, the industry group for these services.
 
-MEF is the organization that sets standards for business ethernet services. This
-test verifies:
-• Bandwidth matches what you're paying for
-• Traffic priority (CoS) is working correctly
-• All service parameters match the contract
-
-Using MEF tests means you're testing against industry-standard criteria, making
-results comparable and contractually meaningful.`,
+At each step up to the full speed it checks:
+• Delay: how long data takes there and back
+• Steadiness: how much that delay varies
+• Loss: whether any data goes missing`,
 	}
 }
 
 func mefConfigUsage() testHelpUsage {
 	return testHelpUsage{
-		WhenToUse: `• MEF service validation
-• Multi-CoS service testing
-• Carrier service acceptance`,
-		WhenNotToUse: `• Simple single-class services (Y.1564 may suffice)`,
+		WhenToUse:    `• Checking a new or changed carrier ethernet service at its CIR`,
+		WhenNotToUse: `• Services with an EIR or several classes of service, which it does not test`,
 	}
 }
 
@@ -87,16 +81,12 @@ func mefConfigParameters() []Parameter {
 func mefConfigMetrics() []Metric {
 	return []Metric{
 		{
-			Name:       "Bandwidth Compliance",
-			Unit:       "pass/fail",
-			GoodRange:  "Pass",
-			BadMeaning: "Service not meeting bandwidth commitment",
+			Name: "Mean Frame Delay", Unit: "microseconds", GoodRange: "Within your limit",
+			BadMeaning: "The service is slower than you allow",
 		},
 		{
-			Name:       "CoS Handling",
-			Unit:       "pass/fail",
-			GoodRange:  "Pass",
-			BadMeaning: "Priority not being honored",
+			Name: "Frame Loss Ratio", Unit: "percentage", GoodRange: "Within your limit",
+			BadMeaning: "The service drops frames at or below its CIR",
 		},
 	}
 }
@@ -106,7 +96,7 @@ func mefConfigExamples() []Example {
 		{
 			Desc:    "MEF configuration test",
 			Command: "stem test -i eth0 --peer 192.0.2.10 -t mef_config",
-			Output:  "Bandwidth: PASS, CoS: PASS",
+			Output:  "Verdict: pass",
 		},
 	}
 }
@@ -120,17 +110,14 @@ func mefPerformance() TestHelp {
 
 		Summary: "Extended MEF service quality validation.",
 
-		TechDesc: `The MEF Performance Test runs extended duration tests per MEF
-specifications to validate sustained service quality. This includes performance
-monitoring across all configured traffic classes over the specified duration.`,
+		TechDesc: `The MEF Performance Test runs the service at its CIR for the time you set and
+judges the mean frame delay, frame delay range and frame loss ratio of the whole run
+against your limits. All are round trips.`,
 
 		LaymanDesc: `Long-running test to make sure your carrier service stays good
 over time, not just during a quick test.
 
-Runs the MEF configuration tests for an extended period (15+ minutes) to verify:
-• Consistent performance over time
-• No degradation under sustained load
-• All service classes maintained
+Runs at the full speed you bought for as long as you set, to check that it holds up.
 
 This catches problems that only show up after running for a while.`,
 
@@ -163,7 +150,7 @@ This catches problems that only show up after running for a while.`,
 			{
 				Desc:    "MEF performance test",
 				Command: "stem test -i eth0 --peer 192.0.2.10 -t mef_perf",
-				Output:  "Performance: PASS",
+				Output:  "Verdict: pass",
 			},
 		},
 

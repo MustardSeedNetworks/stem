@@ -96,9 +96,6 @@ type LatencyResult struct {
 // Y1564SLA contains SLA parameters for Y.1564 testing.
 type Y1564SLA struct {
 	CIRMbps         float64
-	EIRMbps         float64
-	CBSBytes        uint32
-	EBSBytes        uint32
 	FDThresholdMs   float64
 	FDVThresholdMs  float64
 	FLRThresholdPct float64
@@ -111,7 +108,6 @@ type Y1564Service struct {
 	SLA         Y1564SLA
 	FrameSize   uint32
 	Emix        []modtypes.FrameMixEntry // a mixed-size stream instead of FrameSize
-	CoS         uint8
 	Enabled     bool
 }
 
@@ -290,19 +286,14 @@ type ProbeResult struct {
 // MEF configuration and results
 
 // MEFConfig holds the MEF/Y.1564 service-attribute configuration for a
-// step-load service activation test: CIR/EIR, CBS/EBS, and the frame-delay,
-// jitter, loss, and availability thresholds that gate pass/fail.
+// step-load service activation test: the CIR and the frame-delay,
+// delay-range and loss thresholds that gate pass/fail.
 type MEFConfig struct {
 	ServiceID         string
-	CoS               uint32
 	CIRMbps           float64
-	EIRMbps           float64
-	CBSBytes          uint32
-	EBSBytes          uint32
 	MFDThresholdUs    float64
 	FDRThresholdUs    float64
 	FLRThresholdPct   float64
-	AvailabilityPct   float64
 	ConfigDurationSec uint32
 	PerfDurationSec   uint32
 	FrameSize         uint32 // 0 is the dataplane default, 1518
@@ -332,7 +323,7 @@ type MEFStepResult struct {
 }
 
 // MEFConfigResult is the overall outcome of the MEF/Y.1564 configuration
-// test: the per-CoS step results and the aggregate pass verdict.
+// test: the step results and the aggregate pass verdict.
 type MEFConfigResult struct {
 	ServiceID     string
 	Steps         [4]MEFStepResult
@@ -359,11 +350,9 @@ type MEFPerfResult struct {
 	FramesTimed      uint64 // frames whose delay was taken
 	FramesUntimed    uint64 // frames back whose delay could not be taken
 	FLRPct           float64
-	AvailabilityPct  float64
 	MFDPassed        bool
 	FDRPassed        bool
 	FLRPassed        bool
-	AvailPassed      bool
 	OverallPassed    bool
 	// Method says how the delay figures were taken and what they are.
 	Method string
@@ -431,7 +420,6 @@ type TrafficGenResult struct {
 	ElapsedSec   float64
 	AchievedPPS  float64
 	AchievedMbps float64
-	Latency      LatencyStats
 }
 
 // Stats for real-time monitoring.

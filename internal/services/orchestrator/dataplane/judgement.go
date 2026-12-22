@@ -30,8 +30,7 @@ const (
 	reasonNoCriteria     = "measured, with no acceptance criteria to judge it against"
 	reasonLossTooHigh    = "no trial met the acceptable loss"
 	// adviceBusy ends the reason of every run this computer could not drive.
-	adviceBusy    = ". It may be too busy: close other programs or use a faster computer, then run the test again"
-	reasonUnicast = "the frames were sent to a unicast address, so broadcast forwarding was not exercised"
+	adviceBusy = ". It may be too busy: close other programs or use a faster computer, then run the test again"
 )
 
 func judgeCriteria(met bool) modtypes.Judgement {

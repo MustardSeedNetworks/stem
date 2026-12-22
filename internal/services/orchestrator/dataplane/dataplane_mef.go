@@ -82,27 +82,14 @@ func fillMEFConfig(cCfg *C.mef_config_t, cfg *MEFConfig) {
 		return
 	}
 	fillMEFServiceID(cCfg, cfg.ServiceID)
-	if cfg.CoS > 0 {
-		cCfg.cos = C.mef_cos_t(cfg.CoS)
-	}
 	if cfg.CIRMbps > 0 {
-		cCfg.bw_profile.cir_kbps = C.uint32_t(cfg.CIRMbps * kilobitsPerMegabit)
-	}
-	if cfg.EIRMbps > 0 {
-		cCfg.bw_profile.eir_kbps = C.uint32_t(cfg.EIRMbps * kilobitsPerMegabit)
-	}
-	if cfg.CBSBytes > 0 {
-		cCfg.bw_profile.cbs_bytes = C.uint32_t(cfg.CBSBytes)
-	}
-	if cfg.EBSBytes > 0 {
-		cCfg.bw_profile.ebs_bytes = C.uint32_t(cfg.EBSBytes)
+		cCfg.cir_kbps = C.uint32_t(cfg.CIRMbps * kilobitsPerMegabit)
 	}
 	// A zero threshold is the strictest one, not a request for the default
 	// (#2494): a service asked to lose nothing was judged against 0.1 %.
 	cCfg.sla.mfd_threshold_us = C.double(cfg.MFDThresholdUs)
 	cCfg.sla.fdr_threshold_us = C.double(cfg.FDRThresholdUs)
 	cCfg.sla.flr_threshold_pct = C.double(cfg.FLRThresholdPct)
-	cCfg.sla.availability_pct = C.double(cfg.AvailabilityPct)
 	if cfg.ConfigDurationSec > 0 {
 		cCfg.config_test_duration_sec = C.uint32_t(cfg.ConfigDurationSec)
 	}
@@ -177,11 +164,9 @@ func newMEFPerfResult(cResult *C.mef_perf_result_t) *MEFPerfResult {
 		FramesTimed:      uint64(cResult.frames_timed),
 		FramesUntimed:    uint64(cResult.frames_untimed),
 		FLRPct:           float64(cResult.flr_pct),
-		AvailabilityPct:  float64(cResult.availability_pct),
 		MFDPassed:        bool(cResult.mfd_passed),
 		FDRPassed:        bool(cResult.fdr_passed),
 		FLRPassed:        bool(cResult.flr_passed),
-		AvailPassed:      bool(cResult.avail_passed),
 		OverallPassed:    bool(cResult.overall_passed),
 	}
 }
