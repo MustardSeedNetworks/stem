@@ -1681,14 +1681,14 @@ jobs:
           persist-credentials: false
 
       - name: Set up Node.js
-        uses: MustardSeedNetworks/.github/.github/actions/setup-node@21fb8e637eacffe08ebd833cbe0da2a859636c1b # v1.27.0
+        uses: MustardSeedNetworks/.github/.github/actions/setup-node@bf1952610a78603b7618d3b009e8e52d25da2aef # v1.28.0
 
       - name: Set up Go
-        uses: MustardSeedNetworks/.github/.github/actions/setup-go@21fb8e637eacffe08ebd833cbe0da2a859636c1b # v1.27.0
+        uses: MustardSeedNetworks/.github/.github/actions/setup-go@bf1952610a78603b7618d3b009e8e52d25da2aef # v1.28.0
 
       - name: Install the dataplane's build dependencies
         timeout-minutes: 10
-        uses: MustardSeedNetworks/.github/.github/actions/apt-install@21fb8e637eacffe08ebd833cbe0da2a859636c1b # v1.27.0
+        uses: MustardSeedNetworks/.github/.github/actions/apt-install@bf1952610a78603b7618d3b009e8e52d25da2aef # v1.28.0
         with:
           packages: clang-18 libbpf-dev libelf-dev libxdp-dev zlib1g-dev
 
