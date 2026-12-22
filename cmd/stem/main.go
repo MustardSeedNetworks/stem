@@ -186,6 +186,8 @@ func dispatchSubcommand(cmd string, args []string) bool {
 // tests can read them, and share one exit-status contract (exitcode.go).
 func dispatchOperations(cmd string, args []string) bool {
 	switch cmd {
+	case openCommandName:
+		exitOnError(openCmd(args, os.Stdout, os.Stderr))
 	case statusCommandName:
 		exitOnError(statusCmd(args, os.Stdout, os.Stderr))
 	case logsCommandName:
@@ -270,6 +272,7 @@ COMMANDS:
     list-tests   Show all available test types (grouped by module)
     install-ca   Install stem's self-signed root certificate into the OS trust store
     update       Install the newest release in place, with automatic rollback
+    open         Open the running Stem in the default browser
     status       Report whether the daemon is running and ready
     logs         Show the service log
     support-bundle  Collect redacted diagnostics for support

@@ -414,6 +414,11 @@ tarball; it also removes that trust. On Linux the `.deb` and `.rpm` point the
 operator at Trust this certificate in the web UI and change no trust store;
 removing the package runs `stem install-ca --uninstall` in case it was used.
 
+The `.pkg` also puts Stem in `/Applications`, the `.deb` and `.rpm` list it in the
+app menu, and the Windows MSI gives it a Start Menu shortcut. Each runs `stem
+open`, which opens the web UI in the default browser on whichever port the
+daemon bound. Removing Stem removes the entry.
+
 The `darwin-arm64` tarball is the alternative. It holds the `stem` binary,
 the plists under `launchd/` and three scripts, run as root from
 the unpacked directory:
@@ -461,6 +466,7 @@ The MSI:
   --wait 60s` once it has (`TRUSTCERT=0` skips the trust);
 - registers the daily `Stem Update` task, which runs `stem update --scheduled`
   as SYSTEM and makes no network call until updates are turned on in Settings;
+- creates a Start Menu shortcut, Stem, that runs `stem open`;
 - on an interactive fresh install, opens the setup page, code filled in, in
   the browser of the user at the console (`stem setup link --open`). A silent
   `/qn` install opens nothing; run `stem setup link` from an elevated prompt for

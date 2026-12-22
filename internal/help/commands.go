@@ -18,6 +18,7 @@ func GetAllCommands() map[string]CommandHelp {
 		"install-ca": InstallCACommand(),
 		"update":     UpdateCommand(),
 
+		"open":           OpenCommand(),
 		"status":         StatusCommand(),
 		"logs":           LogsCommand(),
 		"support-bundle": SupportBundleCommand(),

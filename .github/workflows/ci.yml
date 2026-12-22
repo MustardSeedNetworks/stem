@@ -128,6 +128,8 @@ jobs:
           - 'cmd/stem/cmd_service*'
           - 'cmd/stem/cmd_setup*'
           - 'cmd/stem/cmd_install_ca*'
+          - 'cmd/stem/cmd_open*'
+          - 'deploy/windows/**'
           - 'go.mod'
           - 'internal/updatepolicy/**'
           - '.goreleaser.yml'
@@ -1453,6 +1455,8 @@ jobs:
           npcap: 'false'
           update-task-name: Stem Update
           update-task-args: update --scheduled
+          shortcut-args: open
+          icon: deploy/windows/stem.ico
           output: stem-windows-amd64.msi
 
       - name: Install, check, uninstall
@@ -1466,6 +1470,8 @@ jobs:
           service-name: Stem
           port: '8444'
           update-task-name: Stem Update
+          shortcut-args: open
+          icon: 'true'
 
       - name: Install the MSI again and check the version
         shell: pwsh
