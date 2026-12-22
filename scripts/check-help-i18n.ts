@@ -59,7 +59,7 @@ export function consumedHelpKeys(
     const type = node.typeAnnotation.typeAnnotation;
     if (!t.isTSTypeReference(type) || !t.isIdentifier(type.typeName, { name: 'TFunction' })) return;
     translators.add(node.name);
-    const namespace = type.typeArguments?.params[0];
+    const namespace = type.typeParameters?.params[0];
     if (t.isTSLiteralType(namespace) && t.isStringLiteral(namespace.literal, { value: 'help' }))
       helpTranslators.add(node.name);
   });

@@ -18,6 +18,11 @@
  * dependency array, because a dependency array is exactly what a static lint
  * rule objects to here — it can see that `onPick` has no memo, and it cannot
  * see the compiler that gives it one.
+ *
+ * The defaulted-prop case is the one the compiler can lose on its own:
+ * babel-plugin-react-compiler 1.0.0 cannot lower `{ disabled = false }` under
+ * @babel/core 8 and skips that whole component without failing the build
+ * (#1608), while a component with plain props stays compiled.
  */
 import { fireEvent, render, screen } from '@testing-library/react';
 import { type ReactElement, useEffect, useRef, useState } from 'react';
@@ -46,6 +51,35 @@ function Probe({ onIdentityChange }: { onIdentityChange: () => void }): ReactEle
   );
 }
 
+function DefaultedPropProbe({
+  label = 'tick',
+  onIdentityChange,
+}: {
+  label?: string;
+  onIdentityChange: () => void;
+}): ReactElement {
+  const [tick, setTick] = useState(0);
+  const [items] = useState(['a', 'b']);
+
+  const onPick = () => {
+    void items;
+  };
+
+  const previous = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    if (previous.current !== null && previous.current !== onPick) {
+      onIdentityChange();
+    }
+    previous.current = onPick;
+  });
+
+  return (
+    <button type="button" onClick={() => setTick((n) => n + 1)}>
+      {label} {tick}
+    </button>
+  );
+}
+
 describe('React Compiler', () => {
   it('is active in the test environment, so tests exercise what ships', () => {
     let identityChanges = 0;
@@ -65,6 +99,27 @@ describe('React Compiler', () => {
       'a callback with no hand-written memo churned identity across re-renders — the React ' +
         'Compiler is not running in vitest, so the suite exercises un-compiled components ' +
         'while the bundle ships compiled ones',
+    ).toBe(0);
+  });
+
+  it('compiles a component with a defaulted prop', () => {
+    let identityChanges = 0;
+    render(
+      <DefaultedPropProbe
+        onIdentityChange={() => {
+          identityChanges += 1;
+        }}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button'));
+    fireEvent.click(screen.getByRole('button'));
+
+    expect(screen.getByRole('button').textContent).toBe('tick 2');
+    expect(
+      identityChanges,
+      'the React Compiler skipped a component because one of its props has a default — ' +
+        '@babel/core and babel-plugin-react-compiler no longer agree on the syntax tree',
     ).toBe(0);
   });
 });

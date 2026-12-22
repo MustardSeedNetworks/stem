@@ -53,7 +53,7 @@
     "zustand": "5.1.0"
   },
   "devDependencies": {
-    "@babel/core": "8.1.7",
+    "@babel/core": "7.29.19",
     "@biomejs/biome": "2.6.10",
     "@chromatic-com/storybook": "5.6.1",
     "@playwright/test": "1.65.2",
