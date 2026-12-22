@@ -18,8 +18,8 @@
  * (HTML inputs always emit strings) before the resolver runs.
  *
  * Forms with cross-field rules (Y.1564 FDV ≤ FD, RFC6349 minRTT ≤ maxRTT,
- * TSN jitter ≤ latency) get the cross-field error from form.formState.
- * errors.root — display it once at the form footer.
+ * TSN jitter ≤ latency) forward it to one of the fields in the schema, so
+ * it renders as that field's error.
  */
 import { valibotResolver } from '@hookform/resolvers/valibot';
 import { useEffect, useRef } from 'react';

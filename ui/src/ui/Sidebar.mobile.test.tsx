@@ -48,4 +48,30 @@ describe('the mobile top bar', () => {
     await user.click(screen.getByTestId('mobile-nav-toggle'));
     expect(drawer).toHaveClass('invisible');
   });
+
+  it('closes the drawer when a link in it is followed, so the page is not covered', async () => {
+    const user = userEvent.setup();
+    renderLayout();
+    const drawer = screen.getByTestId('mobile-sidebar');
+    await user.click(screen.getByTestId('mobile-nav-toggle'));
+
+    await user.click(within(drawer).getByTestId('nav-reflector'));
+
+    expect(drawer).toHaveClass('invisible');
+  });
+
+  it('closes the drawer on a tap outside it', async () => {
+    const user = userEvent.setup();
+    renderLayout();
+    await user.click(screen.getByTestId('mobile-nav-toggle'));
+
+    // The menu button is also "Close menu" while open; the scrim is the other.
+    const [scrim] = screen
+      .getAllByRole('button', { name: 'Close menu' })
+      .filter((button) => button.dataset.testid !== 'mobile-nav-toggle');
+    await user.click(scrim);
+
+    expect(screen.getByTestId('mobile-sidebar')).toHaveClass('invisible');
+    expect(scrim).not.toBeInTheDocument();
+  });
 });

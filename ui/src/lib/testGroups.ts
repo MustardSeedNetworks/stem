@@ -31,13 +31,6 @@ export function hasGroupTests(group: TestGroup, selectedTests: readonly string[]
   return selectedTests.some(belongsTo[group]);
 }
 
-export function hasAnyGroupTests(
-  groups: readonly TestGroup[],
-  selectedTests: readonly string[],
-): boolean {
-  return groups.some((group) => hasGroupTests(group, selectedTests));
-}
-
 /**
  * The selected tests a module page runs: the ones in its own groups, in
  * selection order. The selection is one list across every page, so Run on one

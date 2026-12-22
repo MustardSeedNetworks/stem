@@ -185,6 +185,8 @@ test.describe('Mobile navigation', () => {
 
     await expect(page).toHaveURL(/\/tests\/benchmark$/);
     await expect(page.getByTestId('page-header-title')).toHaveText('Throughput (RFC 2544)');
+    // The drawer covers the page it was asked for.
+    await expect(drawer).toBeHidden();
   });
 
   test('the toggle is labelled for its current state, in the active locale', async ({ page }) => {

@@ -24,7 +24,6 @@ import { useLocation, useNavigate } from 'react-router';
 import msnLogo from '../assets/msn-logo.svg';
 import { iconSizes } from '../constants/sizes';
 import { authFetch } from '../stores/auth-store';
-import { prefetchRoute } from '../utils/prefetch';
 import { safeGetItem, safeSetItem } from '../utils/storage';
 import { SidebarHeader } from './SidebarChrome';
 
@@ -83,7 +82,6 @@ function NavItemButton({ item, active, collapsed, onNavigate }: NavItemButtonPro
       type="button"
       data-testid={`nav${item.path.replaceAll('/', '-')}`}
       onClick={() => onNavigate(item.path)}
-      onMouseEnter={() => prefetchRoute(item.path)}
       aria-current={active ? 'page' : undefined}
       aria-label={accessibleNameIncluding(
         item.label,
@@ -272,10 +270,6 @@ export function SidebarLayout({
     safeSetItem(STORAGE_KEY, String(collapsed));
   }, [collapsed]);
 
-  useEffect(() => {
-    setMobileOpen(false);
-  }, []);
-
   const { t } = useTranslation();
 
   const isActive = (path: string) =>
@@ -293,7 +287,11 @@ export function SidebarLayout({
       status={status}
       productSlot={productSlot}
       onToggleCollapsed={() => setCollapsed((current) => !current)}
-      onNavigate={(p) => navigate(p)}
+      onNavigate={(p) => {
+        navigate(p);
+        // The drawer covers the page it was asked for.
+        setMobileOpen(false);
+      }}
       isActive={isActive}
       onOpenHelp={onOpenHelp}
       onOpenSettings={onOpenSettings}

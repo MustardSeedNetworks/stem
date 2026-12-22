@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, renderHook, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getGlossary } from '../data/help/glossary';
 import { tests } from '../data/help/tests';
@@ -73,5 +73,22 @@ describe('help content coverage', () => {
         else expect(tests[reference], `${test.id}: ${reference}`).toBeDefined();
       }
     }
+  });
+
+  it('opens a test from the list, and shows its technical text on request', () => {
+    const test = tests.rfc2544_throughput;
+    render(<HelpDrawer isOpen onClose={() => {}} initialTab="tests" />);
+    fireEvent.click(screen.getByRole('radio', { name: 'Technical' }));
+    expect(screen.getByRole('radio', { name: 'Technical' })).toBeChecked();
+
+    fireEvent.click(
+      within(screen.getByTestId('help-drawer-tests')).getByRole('button', {
+        name: new RegExp(`^${test.name}`),
+      }),
+    );
+    expect(screen.getByRole('heading', { name: test.name })).toBeVisible();
+
+    fireEvent.click(screen.getByTestId('help-back-to-tests'));
+    expect(screen.getByTestId('help-drawer-tests')).toBeVisible();
   });
 });

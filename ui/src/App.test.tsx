@@ -28,6 +28,7 @@ const INTERFACE = {
   mac: '02:00:00:00:00:01',
   isUp: true,
   isPhysical: true,
+  speed: 1000,
   score: 100,
 };
 
@@ -40,7 +41,7 @@ const SIGNED_IN: Record<string, Answer> = {
 /** What a healthy, idle daemon answers; anything else is a 404. */
 const HEALTHY: Record<string, Answer> = {
   '/api/v1/interfaces': json([INTERFACE]),
-  '/api/v1/stats': json({ testStatus: 'idle' }),
+  '/api/v1/stats': json({ uptime: 5, testStatus: 'idle' }),
 };
 
 function daemonAnswers(
@@ -88,6 +89,8 @@ const OTHER_ROUTES = ['/reflector', '/results'];
 beforeAll(async () => {
   await Promise.all([
     import('./components/HelpDrawer'),
+    import('./components/SettingsDrawer'),
+    import('./components/ui/CommandPalette'),
     import('./pages/BenchmarkPage'),
     import('./pages/CertifyPage'),
     import('./pages/HistoryPage'),
@@ -305,5 +308,74 @@ describe('help for the page it is opened on', () => {
     act(() => window.history.forward());
     await title('OAM');
     closed();
+  });
+});
+
+describe('the controls act on the daemon', () => {
+  const posted = (path: string) =>
+    vi
+      .mocked(global.fetch)
+      .mock.calls.filter(([input, init]) => String(input) === path && init?.method === 'POST')
+      .map(([, init]) => JSON.parse(String(init?.body ?? 'null')) as unknown);
+
+  // The Reflector page's Start means "reflect", whatever a test page has ticked.
+  it('starts the reflector alone, and stops it', async () => {
+    let testStatus = 'idle';
+    daemonAnswers({
+      ...HEALTHY,
+      '/api/v1/interfaces': json([{ ...INTERFACE, approved: true }]),
+      '/api/v1/stats': () => json({ uptime: 5, testStatus })(),
+      '/api/v1/test/start': () => {
+        testStatus = 'running';
+        return json({ status: 'started' })();
+      },
+      '/api/v1/auth/csrf-token': json({ token: 'csrf-1' }),
+      '/api/v1/test/stop': json({ status: 'stopped' }),
+    });
+    await open('/reflector', 'reflector');
+
+    const start = await screen.findByTestId('reflector-start-button');
+    await waitFor(() => expect(start).toBeEnabled());
+    fireEvent.click(start);
+
+    await waitFor(() => expect(posted('/api/v1/test/start')).toHaveLength(1));
+    expect(posted('/api/v1/test/start')[0]).toMatchObject({ interface: 'eth-test0' });
+    expect(JSON.stringify(posted('/api/v1/test/start')[0])).toContain('reflect');
+    expect(JSON.stringify(posted('/api/v1/test/start')[0])).not.toContain('rfc2544');
+
+    fireEvent.click(await screen.findByTestId('reflector-stop-button'));
+    await waitFor(() => expect(posted('/api/v1/test/stop')).toHaveLength(1));
+  });
+
+  it('opens and closes the command palette from the keyboard', async () => {
+    await open('/reflector', 'reflector');
+
+    fireEvent.keyDown(document, { key: 'k', ctrlKey: true });
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+
+    fireEvent.keyDown(document, { key: 'k', ctrlKey: true });
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('opens settings from the rail and closes them', async () => {
+    await open('/reflector', 'reflector');
+
+    fireEvent.click(rail().getByTestId('rail-settings'));
+    const drawer = await screen.findByTestId('settings-drawer');
+    fireEvent.keyDown(drawer, { key: 'Escape' });
+
+    await waitFor(() => expect(useShellStore.getState().settingsOpen).toBe(false));
+  });
+
+  it('says so when the daemon could not end the session, until dismissed', async () => {
+    daemonAnswers({ ...HEALTHY, '/api/v1/auth/logout': json({ error: 'boom' }, 500) });
+    await open('/reflector', 'reflector');
+
+    fireEvent.click(rail().getByTestId('rail-sign-out'));
+
+    const notice = await screen.findByTestId('logout-error');
+    expect(screen.getByTestId('page-header-title')).toBeInTheDocument();
+    fireEvent.click(within(notice).getByRole('button', { name: 'Close' }));
+    expect(screen.queryByTestId('logout-error')).not.toBeInTheDocument();
   });
 });

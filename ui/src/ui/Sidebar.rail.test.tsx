@@ -158,4 +158,22 @@ describe('the rail', () => {
       'aria-current',
     );
   });
+
+  it('collapses to icons, and stays collapsed for the next visit', () => {
+    const groups = [{ label: 'Tests', items: [{ path: '/y1564', label: 'Y.1564', icon: Gauge }] }];
+    const { unmount } = renderRail({ groups });
+    const rail = () => within(desktopRail());
+    expect(rail().getByText('Y.1564')).toBeInTheDocument();
+
+    fireEvent.click(rail().getByRole('button', { name: 'Collapse sidebar' }));
+    expect(rail().queryByText('Y.1564')).not.toBeInTheDocument();
+    // Icon only, so the name has to come from the label.
+    expect(rail().getByTestId('nav-y1564')).toHaveAccessibleName('Y.1564');
+
+    unmount();
+    renderRail({ groups });
+    expect(rail().queryByText('Y.1564')).not.toBeInTheDocument();
+    fireEvent.click(rail().getByRole('button', { name: 'Expand sidebar' }));
+    expect(rail().getByText('Y.1564')).toBeInTheDocument();
+  });
 });

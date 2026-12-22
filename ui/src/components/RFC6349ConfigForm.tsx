@@ -3,13 +3,12 @@
  * @description Configuration form for RFC 6349 TCP Throughput Testing.
  *              Migrated to react-hook-form + valibot per #325; the
  *              cross-field rule (minRTT ≤ maxRTT) is enforced by the
- *              schema and surfaced via the form footer.
+ *              schema and shown at the minimum RTT input.
  */
 
 import { FormField } from '@mustardseednetworks/ui-shared/FormField';
 import { FormSection } from '@mustardseednetworks/ui-shared/FormSection';
 import { Input } from '@mustardseednetworks/ui-shared/Input';
-import { AlertTriangle } from 'lucide-react';
 import type { ReactElement } from 'react';
 import { useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -110,15 +109,6 @@ export function RFC6349ConfigForm({
 
   const bdp = (targetRateMbps * 1000000 * maxRTTMs) / 8000;
   const bdpFormatted = formatBDP(bdp);
-
-  // Cross-field error (minRTT > maxRTT) from valibot v.check().
-  const rootErrors = errors.root;
-  const crossFieldError = rootErrors
-    ? Object.values(rootErrors).find(
-        (e): e is { message: string } =>
-          typeof e === 'object' && e !== null && 'message' in e && typeof e.message === 'string',
-      )
-    : undefined;
 
   return (
     <div data-testid="rfc6349-config-form">
@@ -246,13 +236,6 @@ export function RFC6349ConfigForm({
             />
           )}
         </FormField>
-
-        {crossFieldError && (
-          <div className="pad-xs rounded-lg bg-status-error/10 text-status-error-strong text-sm flex items-center gap-compact">
-            <AlertTriangle className="w-4 h-4" />
-            {crossFieldError.message}
-          </div>
-        )}
 
         <TestSummary>
           <div>
