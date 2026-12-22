@@ -52,16 +52,18 @@ install -m 644 -o root -g wheel "$INSTALL_DIR/launchd/com.stem.plist" "$DAEMON_P
 # turns automatic updates on.
 install -m 644 -o root -g wheel "$INSTALL_DIR/launchd/com.stem.update.plist" "$UPDATE_PLIST"
 
-# preinstall booted them out; this covers a package installed straight over a
+# preinstall booted it out; this covers a package installed straight over a
 # daemon that was loaded some other way.
-for label in com.stem com.stem.update; do
-    launchctl bootout "system/$label" 2>/dev/null || true
-done
+launchctl bootout system/com.stem 2>/dev/null || true
 # Clear the setup-code directory so the service creates it afresh, owned and
 # locked down as it requires, even after an earlier manual run left it wrong.
 "$INSTALL_DIR/stem" setup reset >/dev/null || true
 launchctl bootstrap system "$DAEMON_PLIST"
-launchctl bootstrap system "$UPDATE_PLIST"
+# During an update this job is the updater (see preinstall), so a loaded one is
+# left alone. A plist that changed takes effect at the next restart.
+if ! launchctl print system/com.stem.update >/dev/null 2>&1; then
+    launchctl bootstrap system "$UPDATE_PLIST"
+fi
 
 sleep 3
 
