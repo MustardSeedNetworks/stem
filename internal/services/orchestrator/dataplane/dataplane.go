@@ -100,7 +100,6 @@ func (c *Context) Configure(cfg *Config) error {
 	ccfg.resolution_pct = C.double(cfg.ResolutionPct)
 	ccfg.max_iterations = C.uint32_t(cfg.MaxIterations)
 	ccfg.acceptable_loss = C.double(cfg.AcceptableLoss)
-	ccfg.hw_timestamp = C.bool(cfg.HWTimestamp)
 	ccfg.measure_latency = C.bool(cfg.MeasureLatency)
 	ccfg.use_pacing = C.bool(cfg.UsePacing)
 	if cfg.Y1564StepDuration > 0 {
