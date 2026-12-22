@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# Remove Stem from macOS:  sudo ./uninstall.sh [--purge]
+# Remove Stem from macOS:  sudo /usr/local/stem/uninstall.sh [--purge]
 #
 # Without --purge the launchd services and the binary are removed, and
 # auth/, certs/, data/ and logs/ stay in /usr/local/stem
@@ -40,6 +40,11 @@ if [[ "$(readlink /usr/local/bin/stem)" == "$INSTALL_DIR/stem" ]]; then
 fi
 # The Applications entry the .pkg installs, which runs `stem open`.
 rm -rf /Applications/Stem.app
+
+# Forget the package receipts, or macOS still lists Stem as installed.
+for id in com.stem.pkg com.stem.trust.pkg com.stem.autoupdate.pkg com.stem.open-setup.pkg; do
+    pkgutil --forget "$id" >/dev/null 2>&1 || true
+done
 
 if [[ "$PURGE" == true ]]; then
     rm -rf "$INSTALL_DIR"
