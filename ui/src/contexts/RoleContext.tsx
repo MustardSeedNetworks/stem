@@ -3,8 +3,10 @@
  *
  * A single stem instance runs in exactly one role at a time. The role
  * is selected on first boot (Setup Wizard) and can be switched at any
- * time via the header RoleChip. The selection persists to localStorage
- * under the key `stem-role` so it survives reload.
+ * time via the header RoleChip. The daemon keeps it, across restarts too;
+ * once signed in the provider reads it. localStorage (`stem-role`) only
+ * holds what this browser last saw, so a reload does not flash the other
+ * role before the daemon answers.
  *
  * setRole now wires through to the backend POST /api/v1/mode endpoint.
  * On success local state and localStorage are updated; on failure
@@ -28,6 +30,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import * as v from 'valibot';
 
 import {
   DEFAULT_ROLE,
@@ -35,10 +38,11 @@ import {
   type ModeUpdateResponse,
   parseModeUpdateResponse,
   type StemRole,
+  StemRoleSchema,
 } from '@/schemas/role';
 import i18n from '../i18n';
 import { type ApiError, failureFromResponse, toActionError } from '../lib/apiError';
-import { authFetch } from '../stores/auth-store';
+import { authFetch, useAuthStore } from '../stores/auth-store';
 import { logWarn } from '../utils/logger';
 
 export type { DEFAULT_ROLE, ModeUpdateResponse, StemRole };
@@ -52,6 +56,16 @@ function readPersistedRole(): StemRole {
   }
   const raw = window.localStorage.getItem(ROLE_STORAGE_KEY);
   return isStemRole(raw) ? raw : DEFAULT_ROLE;
+}
+
+/** The role the daemon runs in, or undefined when it did not say. */
+async function readDaemonRole(): Promise<StemRole | undefined> {
+  const response = await authFetch(ROLE_ENDPOINT);
+  if (!response.ok) {
+    throw new Error(`status ${response.status}`);
+  }
+  const reply = v.safeParse(v.object({ mode: StemRoleSchema }), await readJson(response));
+  return reply.success ? reply.output.mode : undefined;
 }
 
 /**
@@ -154,6 +168,31 @@ export function RoleProvider({ children }: RoleProviderProps) {
     }
     window.localStorage.setItem(ROLE_STORAGE_KEY, role);
   }, [role]);
+
+  // A switch started while this read is in flight wins over it.
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  useEffect(() => {
+    if (!isAuthenticated) {
+      return;
+    }
+    let current = true;
+    const token = inflightToken.current;
+    readDaemonRole()
+      .then((daemonRole) => {
+        if (current && daemonRole !== undefined && token === inflightToken.current) {
+          setRoleState(daemonRole);
+        }
+      })
+      .catch((error: unknown) => {
+        logWarn('role-read-failed', {
+          component: 'RoleContext',
+          additionalData: { error: error instanceof Error ? error.message : 'request failed' },
+        });
+      });
+    return () => {
+      current = false;
+    };
+  }, [isAuthenticated]);
 
   const applySwitchResult = useCallback((result: SwitchResult, token: number): void => {
     if (token !== inflightToken.current) {

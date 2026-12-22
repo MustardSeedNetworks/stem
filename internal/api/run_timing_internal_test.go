@@ -212,7 +212,7 @@ func planFor(t *testing.T, testType string) *runPlan {
 func passingExecutorResolver(data any) func(string) (executorFactory, bool) {
 	return func(string) (executorFactory, bool) {
 		return func(string) (testExecutor, error) {
-			return &stubExecutor{result: &modtypes.Result{Success: true, Data: data}}, nil
+			return &stubExecutor{result: &modtypes.Result{Verdict: modtypes.VerdictPass, Data: data}}, nil
 		}, true
 	}
 }

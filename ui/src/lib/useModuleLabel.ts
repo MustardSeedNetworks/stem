@@ -4,7 +4,8 @@ import { useTranslation } from 'react-i18next';
 /**
  * The daemon names a result's module by its id (`benchmark`, `servicetest`,
  * …); the operator knows it by the rail label. Ids the rail has no page for
- * (`orchestrator`) read as sent; a result that names none reads as empty.
+ * read as sent; a result that names none reads as empty, and one that names
+ * several (`benchmark, measure`) reads as each of their labels.
  */
 const PAGE_KEY: Readonly<Record<string, string>> = {
   reflector: 'reflector',
@@ -22,8 +23,13 @@ export function useModuleLabel(): (moduleId: string | undefined) => string {
       if (moduleId === undefined) {
         return '';
       }
-      const key = PAGE_KEY[moduleId];
-      return key ? t(`${key}.label` as never) : moduleId;
+      return moduleId
+        .split(', ')
+        .map((id) => {
+          const key = PAGE_KEY[id];
+          return key ? t(`${key}.label` as never) : id;
+        })
+        .join(', ');
     },
     [t],
   );

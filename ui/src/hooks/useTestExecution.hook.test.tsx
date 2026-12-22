@@ -372,7 +372,7 @@ describe('handleStopTest', () => {
 describe('status transitions', () => {
   it('fetches and pins the result when a run completes', async () => {
     routes['/api/v1/test/result'] = () =>
-      json(200, { testType: 'rfc2544_throughput', status: 'completed', success: true });
+      json(200, { testType: 'rfc2544_throughput', status: 'completed', verdict: 'pass' });
     const { result } = await mountConnected();
 
     await pollStats('running');
@@ -384,7 +384,7 @@ describe('status transitions', () => {
     await waitFor(() =>
       expect(result.current.testResult).toMatchObject({
         testType: 'rfc2544_throughput',
-        success: true,
+        verdict: 'pass',
       }),
     );
     expect(result.current.testProgress.status).toBe('completed');
@@ -392,7 +392,7 @@ describe('status transitions', () => {
 
   it('clears the pinned result when the next run starts', async () => {
     routes['/api/v1/test/result'] = () =>
-      json(200, { testType: 'rfc2544_throughput', status: 'completed', success: true });
+      json(200, { testType: 'rfc2544_throughput', status: 'completed', verdict: 'pass' });
     const { result } = await mountConnected();
     await pollStats('running');
     await pollStats('completed');
@@ -414,7 +414,7 @@ describe('status transitions', () => {
 
     await waitFor(() =>
       expect(result.current.testResult).toMatchObject({
-        success: false,
+        verdict: 'error',
         error: 'Result unavailable: socket closed',
       }),
     );

@@ -44,6 +44,7 @@
     "stopped": "Detenido",
     "paused": "Pausado",
     "passed": "Aprobado",
+    "inconclusive": "Sin veredicto",
     "failed": "Fallido",
     "idle": "Inactivo",
     "ready": "Listo",
@@ -315,6 +316,12 @@
         "unprivileged_container": "Contenedor sin privilegios",
         "interrupt_coalescing": "Agrupación de interrupciones"
       }
+    },
+    "autostart": {
+      "label": "Iniciar al arrancar",
+      "off": "El reflector solo se inicia al pulsar Iniciar.",
+      "recorded": "El reflector se inicia con el servicio de Stem, en {{interface}} con el perfil {{profile}}.",
+      "useSelection": "Iniciar en {{interface}} con {{profile}}"
     }
   },
   "runControls": {

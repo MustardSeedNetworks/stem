@@ -29,12 +29,26 @@ let fetchMock: ReturnType<typeof vi.fn>;
 // default per-key timer pushed the full-flow test toward Vitest's 5s limit.
 let user: UserEvent;
 
+const eth = (name: string, approved: boolean, score: number) => ({
+  name,
+  approved,
+  score,
+  speed: 1000,
+});
+
+// A host whose best interface is approved already.
+const HOST: Record<string, Handler> = {
+  '/api/v1/capabilities': () =>
+    jsonResponse({ reflector: { supported: true }, testMaster: { supported: true } }),
+  '/api/v1/interfaces': () => jsonResponse([eth('eth0', true, 90)]),
+};
+
 function daemon(routes: Record<string, Handler>): void {
   fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
     if (url === CSRF_ENDPOINT) {
       return jsonResponse({ token: 'csrf' });
     }
-    const handler = routes[url];
+    const handler = routes[url] ?? HOST[url];
     if (handler === undefined) {
       throw new Error(`unexpected request to ${url}`);
     }
@@ -122,6 +136,7 @@ describe('FirstRunSetup', () => {
     expect(signIn).toHaveBeenCalledWith('admin', 'correct-horse-battery');
 
     await user.click(screen.getByTestId('setup-secure-skip'));
+    await user.click(await screen.findByTestId('setup-readiness-continue'));
     await user.click(await screen.findByTestId('setup-role-test-master'));
     expect(onDone).not.toHaveBeenCalled();
     await user.click(screen.getByTestId('setup-role-finish'));
@@ -146,6 +161,7 @@ describe('FirstRunSetup', () => {
 
     await claim();
     await user.click(await screen.findByTestId('setup-secure-skip'));
+    await user.click(await screen.findByTestId('setup-readiness-continue'));
     await user.click(await screen.findByTestId('setup-role-finish'));
 
     expect(await screen.findByTestId('setup-role-error')).toHaveTextContent('A test is running.');
@@ -168,11 +184,118 @@ describe('FirstRunSetup', () => {
 
     await claim();
     await user.click(await screen.findByTestId('setup-secure-skip'));
+    await user.click(await screen.findByTestId('setup-readiness-continue'));
     await waitFor(() => expect(screen.getByTestId('setup-role-test-master')).toBeChecked());
     await user.click(screen.getByTestId('setup-role-finish'));
 
     await waitFor(() => expect(onDone).toHaveBeenCalledWith('signed-in'));
     expect(bodies('/api/v1/mode')).toEqual([{ mode: 'test_master' }]);
+  });
+
+  it('approves the best interface with the password during setup', async () => {
+    let approved = false;
+    daemon({
+      [SETUP_STATUS_ENDPOINT]: pending,
+      [SETUP_COMPLETE_ENDPOINT]: () => jsonResponse({ success: true }),
+      '/api/v1/mode': () => jsonResponse({ mode: 'test_master' }),
+      '/api/v1/interfaces': () => jsonResponse([eth('eth0', false, 40), eth('eth1', approved, 90)]),
+      '/api/v1/auth/step-up': () =>
+        jsonResponse({ token: 'grant', expiresAt: '2030-01-01T00:00:00Z' }),
+      '/api/v1/interfaces/approvals': () => {
+        approved = true;
+        return jsonResponse({ name: 'eth1', outcome: 'added' });
+      },
+    });
+    renderSetup(async () => {
+      useAuthStore.setState({ isAuthenticated: true });
+      return { ok: true };
+    });
+
+    await claim();
+    await user.click(await screen.findByTestId('setup-secure-skip'));
+    const item = await screen.findByTestId('setup-readiness-item');
+    expect(item).toHaveAttribute('data-state', 'approve');
+    expect(item).toHaveTextContent('eth1');
+    await user.click(screen.getByTestId('setup-readiness-approve'));
+    await user.type(screen.getByTestId('setup-readiness-password'), 'correct-horse-battery');
+    await user.click(screen.getByTestId('setup-readiness-approve-submit'));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('setup-readiness-item')).toHaveAttribute('data-state', 'ready'),
+    );
+    expect(bodies('/api/v1/interfaces/approvals')).toEqual([{ name: 'eth1' }]);
+  });
+
+  it('asks for no approval where this build cannot send test traffic', async () => {
+    daemon({
+      [SETUP_STATUS_ENDPOINT]: pending,
+      [SETUP_COMPLETE_ENDPOINT]: () => jsonResponse({ success: true }),
+      '/api/v1/mode': () => jsonResponse({ mode: 'test_master' }),
+      '/api/v1/capabilities': () =>
+        jsonResponse({
+          reflector: { supported: false, reason: 'Linux only' },
+          testMaster: { supported: false, reason: 'Linux only' },
+        }),
+    });
+    renderSetup(async () => {
+      useAuthStore.setState({ isAuthenticated: true });
+      return { ok: true };
+    });
+
+    await claim();
+    await user.click(await screen.findByTestId('setup-secure-skip'));
+
+    expect(await screen.findByText('This host is ready.')).toBeInTheDocument();
+    expect(screen.queryByTestId('setup-readiness-item')).toBeNull();
+    await user.click(screen.getByTestId('setup-readiness-continue'));
+    await user.click(await screen.findByTestId('setup-role-reflector'));
+    expect(screen.queryByTestId('setup-role-at-boot')).toBeNull();
+  });
+
+  it('records a reflector that starts at boot, then the role', async () => {
+    let refuse = true;
+    daemon({
+      [SETUP_STATUS_ENDPOINT]: pending,
+      [SETUP_COMPLETE_ENDPOINT]: () => jsonResponse({ success: true }),
+      '/api/v1/mode': (init) =>
+        init?.method === 'POST'
+          ? jsonResponse({ status: 'updated', mode: 'reflector', previous: 'test_master' })
+          : jsonResponse({ mode: 'test_master' }),
+      '/api/v1/reflector/autostart': () =>
+        refuse
+          ? jsonResponse(
+              { code: 'internal', message: 'The start-at-boot choice could not be saved.' },
+              500,
+            )
+          : jsonResponse({ profile: 'all', interface: 'eth0', autostart: true }),
+    });
+    const onDone = renderSetup(async () => {
+      useAuthStore.setState({ isAuthenticated: true });
+      return { ok: true };
+    });
+
+    await claim();
+    await user.click(await screen.findByTestId('setup-secure-skip'));
+    await user.click(await screen.findByTestId('setup-readiness-continue'));
+    await user.click(await screen.findByTestId('setup-role-reflector'));
+    await user.click(screen.getByTestId('setup-role-at-boot'));
+    await waitFor(() => expect(screen.getByTestId('setup-role-interface')).toHaveValue('eth0'));
+
+    await user.click(screen.getByTestId('setup-role-finish'));
+    expect(await screen.findByTestId('setup-role-boot-error')).toHaveTextContent(
+      'could not be saved',
+    );
+    expect(bodies('/api/v1/mode')).toEqual([]);
+
+    refuse = false;
+    await user.click(screen.getByTestId('setup-role-finish'));
+    await waitFor(() => expect(onDone).toHaveBeenCalledWith('signed-in'));
+    expect(bodies('/api/v1/reflector/autostart').at(-1)).toEqual({
+      enabled: true,
+      interface: 'eth0',
+      profile: 'all',
+    });
+    expect(bodies('/api/v1/mode')).toEqual([{ mode: 'reflector' }]);
   });
 
   it('ends at sign-in when the claim succeeds but the sign-in does not', async () => {

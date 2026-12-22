@@ -25,7 +25,7 @@ func (r *mixRecorder) Execute(testType string, cfg *modtypes.TestConfig) (*modty
 	defer r.mu.Unlock()
 	r.sizes = append(r.sizes, cfg.FrameSize)
 	r.mixes = append(r.mixes, cfg.FrameMix)
-	return &modtypes.Result{TestType: testType, Success: true}, nil
+	return &modtypes.Result{TestType: testType, Verdict: modtypes.VerdictPass}, nil
 }
 
 // IMIX and EMIX run once each after the step's fixed sizes, carrying the mix

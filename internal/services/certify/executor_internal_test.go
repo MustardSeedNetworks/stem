@@ -492,7 +492,7 @@ func assertTSNFrameSize(t *testing.T, config *dataplane.TSNConfig, frameSize uin
 
 // TestExecutorSupportsExecution tests the SupportsExecution method.
 func TestExecutorSupportsExecution(t *testing.T) {
-	exec := NewExecutorWithContext(nil)
+	exec := NewExecutorWithDataplane(nil)
 	if !exec.SupportsExecution() {
 		t.Error("SupportsExecution() returned false, expected true")
 	}
@@ -501,7 +501,7 @@ func TestExecutorSupportsExecution(t *testing.T) {
 // TestExecutorClose tests the Close method.
 func TestExecutorClose(_ *testing.T) {
 	// Test with nil context.
-	exec := NewExecutorWithContext(nil)
+	exec := NewExecutorWithDataplane(nil)
 	exec.Close() // Should not panic.
 
 	// Call again to ensure idempotent.
@@ -509,13 +509,13 @@ func TestExecutorClose(_ *testing.T) {
 
 	// Test with valid test context.
 	testCtx := dataplane.NewTestContext()
-	execWithCtx := NewExecutorWithContext(testCtx)
+	execWithCtx := NewExecutorWithDataplane(testCtx)
 	execWithCtx.Close() // Should not panic and should call ctx.Close().
 }
 
 // TestExecuteCanRunValidation tests that Execute validates test type via CanRun.
 func TestExecuteCanRunValidation(t *testing.T) {
-	exec := NewExecutorWithContext(nil)
+	exec := NewExecutorWithDataplane(nil)
 
 	cfg := &modtypes.TestConfig{
 		Interface: "lo",
@@ -544,7 +544,7 @@ func TestExecuteCanRunValidation(t *testing.T) {
 
 // TestExecuteNilConfig tests that Execute returns ErrInvalidConfig for nil config.
 func TestExecuteNilConfig(t *testing.T) {
-	exec := NewExecutorWithContext(nil)
+	exec := NewExecutorWithDataplane(nil)
 
 	validTests := []string{
 		"rfc2889_forwarding",
@@ -562,11 +562,11 @@ func TestExecuteNilConfig(t *testing.T) {
 	}
 }
 
-// TestNewExecutorWithContext tests the NewExecutorWithContext function.
-func TestNewExecutorWithContext(t *testing.T) {
-	exec := NewExecutorWithContext(nil)
+// TestNewExecutorWithDataplane tests the NewExecutorWithDataplane function.
+func TestNewExecutorWithDataplane(t *testing.T) {
+	exec := NewExecutorWithDataplane(nil)
 	if exec == nil {
-		t.Fatal("NewExecutorWithContext returned nil")
+		t.Fatal("NewExecutorWithDataplane returned nil")
 	}
 
 	if exec.Name() != ModuleName {
@@ -605,7 +605,7 @@ func TestNewExecutor(t *testing.T) {
 
 // TestExecutorModuleEmbedding tests that the Executor properly embeds Module.
 func TestExecutorModuleEmbedding(t *testing.T) {
-	exec := NewExecutorWithContext(nil)
+	exec := NewExecutorWithDataplane(nil)
 
 	// All Module methods should work.
 	if exec.Name() != ModuleName {
@@ -637,7 +637,7 @@ func TestExecutorModuleEmbedding(t *testing.T) {
 // TestExecuteAllTestTypes tests Execute for all valid test types with a test context.
 func TestExecuteAllTestTypes(t *testing.T) {
 	testCtx := dataplane.NewTestContext()
-	exec := NewExecutorWithContext(testCtx)
+	exec := NewExecutorWithDataplane(testCtx)
 
 	allTests := []string{
 		"rfc2889_forwarding",
@@ -679,8 +679,8 @@ func TestExecuteAllTestTypes(t *testing.T) {
 			}
 
 			// In stub mode, success should be false.
-			if result.Success {
-				t.Error("Success = true, want false (stub mode)")
+			if result.Verdict == modtypes.VerdictPass {
+				t.Error("the stub dataplane passed")
 			}
 
 			// Error should be set in stub mode.
@@ -688,7 +688,7 @@ func TestExecuteAllTestTypes(t *testing.T) {
 				t.Error("Expected error from stub mode")
 			}
 
-			if result.Error == "" {
+			if result.Reason == "" {
 				t.Error("Result.Error should be set")
 			}
 		})
@@ -698,7 +698,7 @@ func TestExecuteAllTestTypes(t *testing.T) {
 // TestExecuteRFC2889WithParams tests RFC 2889 execution with various parameters.
 func TestExecuteRFC2889WithParams(t *testing.T) {
 	testCtx := dataplane.NewTestContext()
-	exec := NewExecutorWithContext(testCtx)
+	exec := NewExecutorWithDataplane(testCtx)
 
 	testCases := []struct {
 		name   string
@@ -767,7 +767,7 @@ func TestExecuteRFC2889WithParams(t *testing.T) {
 // TestExecuteRFC6349WithParams tests RFC 6349 execution with various parameters.
 func TestExecuteRFC6349WithParams(t *testing.T) {
 	testCtx := dataplane.NewTestContext()
-	exec := NewExecutorWithContext(testCtx)
+	exec := NewExecutorWithDataplane(testCtx)
 
 	testCases := []struct {
 		name   string
@@ -834,7 +834,7 @@ func TestExecuteRFC6349WithParams(t *testing.T) {
 // TestExecuteTSNWithParams tests TSN execution with various parameters.
 func TestExecuteTSNWithParams(t *testing.T) {
 	testCtx := dataplane.NewTestContext()
-	exec := NewExecutorWithContext(testCtx)
+	exec := NewExecutorWithDataplane(testCtx)
 
 	testCases := []struct {
 		name   string
@@ -910,7 +910,7 @@ func TestExecuteTSNWithParams(t *testing.T) {
 // TestExecuteDefaultSwitchCase tests that unimplemented test types return error.
 func TestExecuteDefaultSwitchCase(t *testing.T) {
 	testCtx := dataplane.NewTestContext()
-	exec := NewExecutorWithContext(testCtx)
+	exec := NewExecutorWithDataplane(testCtx)
 
 	cfg := &modtypes.TestConfig{
 		Interface: "lo",

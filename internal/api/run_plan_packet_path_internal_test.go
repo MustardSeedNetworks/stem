@@ -19,7 +19,7 @@ type pathExecutor struct {
 func (*pathExecutor) Close() {}
 
 func (*pathExecutor) Execute(string, *modtypes.TestConfig) (*modtypes.Result, error) {
-	return &modtypes.Result{Success: true}, nil
+	return &modtypes.Result{Verdict: modtypes.VerdictPass}, nil
 }
 
 func (e *pathExecutor) PacketPath() (packetpath.PacketPath, bool) { return e.path, e.known }
@@ -29,7 +29,7 @@ type pathlessExecutor struct{}
 func (pathlessExecutor) Close() {}
 
 func (pathlessExecutor) Execute(string, *modtypes.TestConfig) (*modtypes.Result, error) {
-	return &modtypes.Result{Success: true}, nil
+	return &modtypes.Result{Verdict: modtypes.VerdictPass}, nil
 }
 
 // Each step's result records the packet path the test master ran on, so a

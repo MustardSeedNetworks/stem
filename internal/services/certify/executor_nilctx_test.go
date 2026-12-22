@@ -14,7 +14,7 @@ import (
 // one is harmless on the stub build and a panic on cgo+linux, so the contract
 // has to be stated once and asserted -- not left to the platform.
 func TestExecuteRejectsNilDataplaneContext(t *testing.T) {
-	exec := certify.NewExecutorWithContext(nil)
+	exec := certify.NewExecutorWithDataplane(nil)
 	cfg := &modtypes.TestConfig{Interface: "lo", FrameSize: 64, Duration: 60}
 
 	for _, testType := range []string{

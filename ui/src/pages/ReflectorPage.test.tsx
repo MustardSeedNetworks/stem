@@ -40,9 +40,13 @@ vi.mock('../hooks/useCapabilities', () => ({
   useCapabilities: () => capabilities.current,
 }));
 
-// The card fetches on its own and has its own tests.
+// These cards fetch on their own and have their own tests.
 vi.mock('../components/HostReadinessCard', () => ({
   HostReadinessCard: () => null,
+}));
+
+vi.mock('../components/ReflectorAutostart', () => ({
+  ReflectorAutostart: () => null,
 }));
 
 vi.mock('../lib/interfaceApproval', () => ({

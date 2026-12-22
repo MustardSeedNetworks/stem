@@ -24,7 +24,7 @@ describe('TestResults — real locale copy', () => {
           testType: 'rfc2544_throughput',
           module: 'benchmark',
           status: 'completed',
-          success: true,
+          verdict: 'pass',
         }}
       />,
     );
@@ -43,7 +43,7 @@ describe('TestResults — real locale copy', () => {
           testType: 'y1564_perf',
           module: 'certify',
           status: 'completed',
-          success: false,
+          verdict: 'fail',
           data: { HostStallMaxMs: 31, HostLimited: true },
         }}
       />,

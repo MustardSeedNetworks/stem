@@ -13,6 +13,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 	"github.com/MustardSeedNetworks/stem/internal/netif"
 	"github.com/MustardSeedNetworks/stem/internal/services"
+	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 )
 
 var errTestAlreadyRunning = errors.New("test already running")
@@ -260,7 +261,6 @@ func (s *Server) handleTestResult(w http.ResponseWriter, r *http.Request) {
 		Status:   status,
 		TestType: currentTest,
 		Module:   "",
-		Success:  false,
 		Error:    "",
 		Message:  "No test result available",
 		Data:     nil,
@@ -362,7 +362,7 @@ func (s *Server) respondTestExecutionError(
 		Status:   statusError,
 		TestType: testType,
 		Module:   module,
-		Success:  false,
+		Verdict:  modtypes.VerdictError,
 		Error:    "Test execution failed",
 		Message:  "",
 		Data:     nil,

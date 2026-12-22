@@ -35,8 +35,8 @@ func (f *fakeAPIExecutor) Execute(
 	return &modtypes.Result{
 		TestType:   testType,
 		ModuleName: "",
-		Success:    true,
-		Error:      "",
+		Verdict:    modtypes.VerdictPass,
+		Reason:     "",
 		Data:       nil,
 	}, nil
 }

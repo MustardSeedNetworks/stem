@@ -31,13 +31,17 @@ type Executor interface {
 // ExecutorFactory builds an Executor bound to a network interface.
 type ExecutorFactory func(iface string) (Executor, error)
 
-// Result is a generic test result returned by all module executors.
+// Result is a generic test result returned by all module executors. Build it
+// with NewResult or NewErrorResult, which take the verdict from the measurement.
 type Result struct {
-	TestType   string `json:"testType"`
-	ModuleName string `json:"module"`
-	Success    bool   `json:"success"`
-	Error      string `json:"error,omitempty"`
-	Data       any    `json:"data,omitempty"`
+	TestType   string
+	ModuleName string
+	Verdict    Verdict
+	// Reason is why the verdict is not a pass.
+	Reason string
+	// Criteria are the limits the verdict was judged against, nil without any.
+	Criteria Criteria
+	Data     any
 }
 
 // TestConfig holds configuration for test execution.

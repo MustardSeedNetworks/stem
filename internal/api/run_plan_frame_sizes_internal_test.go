@@ -35,11 +35,12 @@ func (r *sizeRecorder) Execute(testType string, cfg *modtypes.TestConfig) (*modt
 	}
 	result := &modtypes.Result{
 		TestType: testType,
-		Success:  cfg.FrameSize != r.failAt,
+		Verdict:  modtypes.VerdictPass,
 		Data:     map[string]any{"frameSize": cfg.FrameSize},
 	}
-	if !result.Success {
-		result.Error = "the service did not meet its acceptance criteria"
+	if cfg.FrameSize == r.failAt {
+		result.Verdict = modtypes.VerdictFail
+		result.Reason = "the service did not meet its acceptance criteria"
 	}
 	return result, nil
 }

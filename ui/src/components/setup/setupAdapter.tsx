@@ -23,6 +23,7 @@ import type { PerformLoginResult } from '../../stores/auth-store';
 import { deadlineExpired, requestDeadline } from '../../utils/http';
 import { createTotpQr } from '../auth/adapters';
 import * as authApi from '../auth/authApi';
+import { interfaceReadiness } from './interfaceReadiness';
 
 export const SETUP_STATUS_ENDPOINT = '/api/v1/setup/status';
 export const SETUP_COMPLETE_ENDPOINT = '/api/v1/setup/complete';
@@ -227,6 +228,11 @@ export function createSetupAdapter(options: SetupAdapterOptions): SetupAdapter {
           signal,
         ),
     },
+
+    readiness: interfaceReadiness({
+      title: (name) => t('setup:readiness.interfaceTitle', { name }),
+      detail: t('setup:readiness.interfaceDetail'),
+    }),
 
     productSteps: options.productSteps,
     onAlreadySetUp: options.onAlreadySetUp,

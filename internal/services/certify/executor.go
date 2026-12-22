@@ -41,7 +41,7 @@ const (
 type Executor struct {
 	*Module
 
-	ctx *dataplane.Context
+	dp Dataplane
 }
 
 // NewExecutor creates a new Certify executor with a dataplane context.
@@ -53,15 +53,15 @@ func NewExecutor(iface string) (*Executor, error) {
 
 	return &Executor{
 		Module: New(),
-		ctx:    ctx,
+		dp:     ctx,
 	}, nil
 }
 
-// NewExecutorWithContext creates an executor with an existing dataplane context.
-func NewExecutorWithContext(ctx *dataplane.Context) *Executor {
+// NewExecutorWithDataplane creates an executor backed by any Dataplane.
+func NewExecutorWithDataplane(dp Dataplane) *Executor {
 	return &Executor{
 		Module: New(),
-		ctx:    ctx,
+		dp:     dp,
 	}
 }
 
@@ -72,15 +72,15 @@ func (e *Executor) SupportsExecution() bool {
 
 // Close releases any resources.
 func (e *Executor) Close() {
-	if e.ctx != nil {
-		e.ctx.Close()
+	if e.dp != nil {
+		e.dp.Close()
 	}
 }
 
 // Cancel requests cancellation of the active dataplane test.
 func (e *Executor) Cancel() {
-	if e.ctx != nil {
-		e.ctx.Cancel()
+	if e.dp != nil {
+		e.dp.Cancel()
 	}
 }
 
@@ -94,66 +94,82 @@ func (e *Executor) Execute(testType string, cfg *modtypes.TestConfig) (*modtypes
 		return nil, modtypes.ErrInvalidConfig
 	}
 
-	// Every branch of the switch below dereferences e.ctx. On the stub build a
-	// nil receiver is harmless; on cgo+linux it panics. Same contract as the
-	// sibling executors: no dataplane context is a misconfigured executor.
-	if e.ctx == nil {
-		return nil, fmt.Errorf("%w: executor has no dataplane context", modtypes.ErrInvalidConfig)
+	if e.dp == nil {
+		return nil, fmt.Errorf("%w: executor has no dataplane", modtypes.ErrInvalidConfig)
 	}
 
-	result := &modtypes.Result{
-		TestType:   testType,
-		ModuleName: ModuleName,
-		Success:    false,
-		Error:      "",
-		Data:       nil,
-	}
 	dpCfg := dataplane.PeerConfig(cfg.Interface, cfg.Peer, cfg.PeerPort)
-	if err := e.ctx.Configure(&dpCfg); err != nil {
-		result.Error = err.Error()
-		return result, fmt.Errorf("configure certify dataplane: %w", err)
+	if err := e.dp.Configure(&dpCfg); err != nil {
+		return modtypes.NewErrorResult(testType, ModuleName, err),
+			fmt.Errorf("configure certify dataplane: %w", err)
 	}
 
-	var data any
+	var data modtypes.Judged
 	var runErr error
 
 	switch testType {
 	case TestRFC2889Forwarding:
-		data, runErr = e.ctx.RunRFC2889ForwardingTest(buildRFC2889Config(cfg))
+		data, runErr = e.dp.RunRFC2889ForwardingTest(buildRFC2889Config(cfg))
 	case TestRFC2889Caching:
-		data, runErr = e.ctx.RunRFC2889CachingTest(buildRFC2889Config(cfg))
+		data, runErr = e.dp.RunRFC2889CachingTest(buildRFC2889Config(cfg))
 	case TestRFC2889Learning:
-		data, runErr = e.ctx.RunRFC2889LearningTest(buildRFC2889Config(cfg))
+		data, runErr = e.dp.RunRFC2889LearningTest(buildRFC2889Config(cfg))
 	case TestRFC2889Broadcast:
-		data, runErr = e.ctx.RunRFC2889BroadcastTest(buildRFC2889Config(cfg))
+		data, runErr = e.dp.RunRFC2889BroadcastTest(buildRFC2889Config(cfg))
 	case TestRFC2889Congestion:
-		data, runErr = e.ctx.RunRFC2889CongestionTest(buildRFC2889Config(cfg))
+		data, runErr = e.dp.RunRFC2889CongestionTest(buildRFC2889Config(cfg))
 
 	case TestRFC6349Throughput:
-		data, runErr = e.ctx.RunRFC6349ThroughputTest(buildRFC6349Config(cfg))
+		data, runErr = e.dp.RunRFC6349ThroughputTest(buildRFC6349Config(cfg))
 	case TestRFC6349Path:
-		data, runErr = e.ctx.RunRFC6349PathTest(buildRFC6349Config(cfg))
+		data, runErr = e.dp.RunRFC6349PathTest(buildRFC6349Config(cfg))
 
 	case TestTSNTiming:
-		data, runErr = e.ctx.RunTSNGateTimingTest(buildTSNConfig(cfg))
+		data, runErr = e.dp.RunTSNGateTimingTest(buildTSNConfig(cfg))
 	case TestTSNIsolation:
-		data, runErr = e.ctx.RunTSNIsolationTest(buildTSNConfig(cfg))
+		data, runErr = e.dp.RunTSNIsolationTest(buildTSNConfig(cfg))
 	case TestTSNLatency:
-		data, runErr = e.ctx.RunTSNLatencyTest(buildTSNConfig(cfg))
+		data, runErr = e.dp.RunTSNLatencyTest(buildTSNConfig(cfg))
 	case TestTSN:
-		data, runErr = e.ctx.RunTSNFullTest(buildTSNConfig(cfg))
+		data, runErr = e.dp.RunTSNFullTest(buildTSNConfig(cfg))
 	default:
 		return nil, modtypes.ErrTestNotImplemented
 	}
 
 	if runErr != nil {
-		result.Error = runErr.Error()
-		return result, fmt.Errorf("certify %s failed: %w", testType, runErr)
+		return modtypes.NewErrorResult(testType, ModuleName, runErr),
+			fmt.Errorf("certify %s failed: %w", testType, runErr)
 	}
+	return modtypes.NewResult(testType, ModuleName, criteria(testType, cfg), data), nil
+}
 
-	result.Success = true
-	result.Data = data
-	return result, nil
+// criteria are the limits testType is judged against.
+func criteria(testType string, cfg *modtypes.TestConfig) modtypes.Criteria {
+	tsn := buildTSNConfig(cfg)
+	latency := modtypes.Criteria{"maxLatencyNs": float64(tsn.MaxLatencyNs), "maxJitterNs": float64(tsn.MaxJitterNs)}
+
+	switch testType {
+	case TestRFC2889Forwarding, TestRFC2889Caching, TestRFC2889Broadcast:
+		return modtypes.Criteria{"maxLossPct": buildRFC2889Config(cfg).AcceptableLossPct}
+	case TestRFC2889Learning:
+		return modtypes.Criteria{"maxLossPct": dataplane.RFC2889LearningMaxLossPct}
+	case TestRFC6349Throughput:
+		return modtypes.Criteria{
+			"minThroughputPct":    dataplane.RFC6349MinThroughputPct,
+			"minTcpEfficiencyPct": dataplane.RFC6349MinTCPEfficiencyPct,
+		}
+	case TestTSNTiming:
+		return modtypes.Criteria{"maxJitterNs": float64(tsn.MaxJitterNs)}
+	case TestTSNIsolation, TestTSNLatency:
+		return latency
+	case TestTSN:
+		if tsn.PTPEnabled || tsn.RequirePTPSync {
+			latency["maxSyncOffsetNs"] = float64(tsn.MaxSyncOffsetNs)
+		}
+		return latency
+	default:
+		return nil
+	}
 }
 
 func buildRFC2889Config(cfg *modtypes.TestConfig) *dataplane.RFC2889Config {
@@ -227,8 +243,8 @@ func buildTSNConfig(cfg *modtypes.TestConfig) *dataplane.TSNConfig {
 
 // PacketPath reports the packet path the test master's last run reached.
 func (e *Executor) PacketPath() (packetpath.PacketPath, bool) {
-	if e.ctx == nil {
+	if e.dp == nil {
 		return packetpath.PacketPath{}, false
 	}
-	return e.ctx.PacketPath()
+	return e.dp.PacketPath()
 }

@@ -91,27 +91,19 @@ func (e *Executor) Execute(testType string, cfg *modtypes.TestConfig) (*modtypes
 		return nil, modtypes.ErrInvalidConfig
 	}
 
-	result := &modtypes.Result{
-		TestType:   testType,
-		ModuleName: ModuleName,
-		Success:    false,
-		Error:      "",
-		Data:       nil,
-	}
-
 	if e.dp == nil {
-		result.Error = "dataplane is not configured"
-		return result, fmt.Errorf("measure %s failed: %s", testType, result.Error)
+		err := fmt.Errorf("%w: executor has no dataplane", modtypes.ErrInvalidConfig)
+		return modtypes.NewErrorResult(testType, ModuleName, err), err
 	}
 	dpCfg := dataplane.PeerConfig(cfg.Interface, cfg.Peer, cfg.PeerPort)
 	if err := e.dp.Configure(&dpCfg); err != nil {
-		result.Error = err.Error()
-		return result, fmt.Errorf("configure measure dataplane: %w", err)
+		return modtypes.NewErrorResult(testType, ModuleName, err),
+			fmt.Errorf("configure measure dataplane: %w", err)
 	}
 
 	ycfg := buildY1731Config(cfg)
 
-	var data any
+	var data modtypes.Judged
 	var runErr error
 
 	switch testType {
@@ -128,13 +120,10 @@ func (e *Executor) Execute(testType string, cfg *modtypes.TestConfig) (*modtypes
 	}
 
 	if runErr != nil {
-		result.Error = runErr.Error()
-		return result, fmt.Errorf("measure %s failed: %w", testType, runErr)
+		return modtypes.NewErrorResult(testType, ModuleName, runErr),
+			fmt.Errorf("measure %s failed: %w", testType, runErr)
 	}
-
-	result.Success = true
-	result.Data = data
-	return result, nil
+	return modtypes.NewResult(testType, ModuleName, nil, data), nil
 }
 
 func buildY1731Config(cfg *modtypes.TestConfig) *dataplane.Y1731Config {

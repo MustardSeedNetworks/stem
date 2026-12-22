@@ -18,6 +18,7 @@ describe('useModuleLabel', () => {
     ['certify', 'Compliance (RFC 2889 / 6349 / TSN)'],
     ['reflector', 'Reflector'],
     ['orchestrator', 'orchestrator'],
+    ['benchmark, measure', 'Throughput (RFC 2544), OAM (Y.1731)'],
   ])('names module %s as the rail does', async (id, want) => {
     await i18n.changeLanguage('en');
     const { result } = renderHook(() => useModuleLabel());

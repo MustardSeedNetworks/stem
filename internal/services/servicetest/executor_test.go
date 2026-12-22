@@ -142,7 +142,7 @@ func TestExecutorExecuteWithNilContext(t *testing.T) {
 			if err != nil {
 				t.Logf("Execute(%q) returned expected error: %v", testType, err)
 			}
-			if result != nil && result.Success {
+			if result != nil && result.Verdict == modtypes.VerdictPass {
 				t.Errorf("Execute(%q) should not succeed with nil context", testType)
 			}
 		})
@@ -156,7 +156,7 @@ func TestExecutorExecuteWithNilContext(t *testing.T) {
 			if err != nil {
 				t.Logf("Execute(%q) returned expected error: %v", testType, err)
 			}
-			if result != nil && result.Success {
+			if result != nil && result.Verdict == modtypes.VerdictPass {
 				t.Errorf("Execute(%q) should not succeed with nil context", testType)
 			}
 		})
@@ -944,7 +944,7 @@ func TestRunY1564InvalidTestType(t *testing.T) {
 	}
 
 	// This should return ErrTestNotImplemented.
-	_, _, err := servicetest.RunY1564ForTest(exec, "invalid_y1564_test", cfg)
+	_, err := servicetest.RunY1564ForTest(exec, "invalid_y1564_test", cfg)
 	if !errors.Is(err, modtypes.ErrTestNotImplemented) {
 		t.Errorf("runY1564 with invalid type returned wrong error: %v", err)
 	}
@@ -962,7 +962,7 @@ func TestRunMEFInvalidTestType(t *testing.T) {
 	}
 
 	// This should return ErrTestNotImplemented.
-	_, _, err := servicetest.RunMEFForTest(exec, "invalid_mef_test", cfg)
+	_, err := servicetest.RunMEFForTest(exec, "invalid_mef_test", cfg)
 	if !errors.Is(err, modtypes.ErrTestNotImplemented) {
 		t.Errorf("runMEF with invalid type returned wrong error: %v", err)
 	}
@@ -982,21 +982,21 @@ func TestRunY1564WithStubContext(t *testing.T) {
 	}
 
 	t.Run("y1564_config returns error on stub", func(t *testing.T) {
-		_, _, err := servicetest.RunY1564ForTest(exec, "y1564_config", cfg)
+		_, err := servicetest.RunY1564ForTest(exec, "y1564_config", cfg)
 		if err == nil {
 			t.Error("runY1564(y1564_config) should return error on stub build")
 		}
 	})
 
 	t.Run("y1564_perf returns error on stub", func(t *testing.T) {
-		_, _, err := servicetest.RunY1564ForTest(exec, "y1564_perf", cfg)
+		_, err := servicetest.RunY1564ForTest(exec, "y1564_perf", cfg)
 		if err == nil {
 			t.Error("runY1564(y1564_perf) should return error on stub build")
 		}
 	})
 
 	t.Run("y1564 (full test) returns error on stub", func(t *testing.T) {
-		_, _, err := servicetest.RunY1564ForTest(exec, "y1564", cfg)
+		_, err := servicetest.RunY1564ForTest(exec, "y1564", cfg)
 		if err == nil {
 			t.Error("runY1564(y1564) should return error on stub build")
 		}
@@ -1015,21 +1015,21 @@ func TestRunMEFWithStubContext(t *testing.T) {
 	}
 
 	t.Run("mef_config returns error on stub", func(t *testing.T) {
-		_, _, err := servicetest.RunMEFForTest(exec, "mef_config", cfg)
+		_, err := servicetest.RunMEFForTest(exec, "mef_config", cfg)
 		if err == nil {
 			t.Error("runMEF(mef_config) should return error on stub build")
 		}
 	})
 
 	t.Run("mef_perf returns error on stub", func(t *testing.T) {
-		_, _, err := servicetest.RunMEFForTest(exec, "mef_perf", cfg)
+		_, err := servicetest.RunMEFForTest(exec, "mef_perf", cfg)
 		if err == nil {
 			t.Error("runMEF(mef_perf) should return error on stub build")
 		}
 	})
 
 	t.Run("mef (full test) returns error on stub", func(t *testing.T) {
-		_, _, err := servicetest.RunMEFForTest(exec, "mef", cfg)
+		_, err := servicetest.RunMEFForTest(exec, "mef", cfg)
 		if err == nil {
 			t.Error("runMEF(mef) should return error on stub build")
 		}
@@ -1564,7 +1564,7 @@ func TestExecuteInternalSwitchCases(t *testing.T) {
 			if err == nil {
 				t.Errorf("Execute(%q) should fail on stub context", testType)
 			}
-			// Coverage of line 111: result.Error = runErr.Error()
+			// Coverage of line 111: result.Reason = runErr.Error()
 			// This is tested implicitly through the error paths.
 			_ = result // Mark as intentionally unused for coverage.
 		})
@@ -1598,7 +1598,7 @@ func TestRunY1564ConfigOnlyPath(t *testing.T) {
 	}
 
 	// Test y1564_config directly - this is the first branch in runY1564.
-	_, _, err := servicetest.RunY1564ForTest(exec, "y1564_config", cfg)
+	_, err := servicetest.RunY1564ForTest(exec, "y1564_config", cfg)
 
 	// On stub, this fails with error from dataplane.
 	// The path at executor.go:124-127 is covered.
@@ -1620,7 +1620,7 @@ func TestRunY1564PerfOnlyPath(t *testing.T) {
 	}
 
 	// Test y1564_perf - this is the second branch in runY1564.
-	_, _, err := servicetest.RunY1564ForTest(exec, "y1564_perf", cfg)
+	_, err := servicetest.RunY1564ForTest(exec, "y1564_perf", cfg)
 
 	// The path at executor.go:130-135 is covered.
 	if err == nil {
@@ -1641,7 +1641,7 @@ func TestRunMEFConfigOnlyPath(t *testing.T) {
 	}
 
 	// Test mef_config - first branch in runMEF.
-	_, _, err := servicetest.RunMEFForTest(exec, "mef_config", cfg)
+	_, err := servicetest.RunMEFForTest(exec, "mef_config", cfg)
 
 	// The path at executor.go:164-167 is covered.
 	if err == nil {
@@ -1662,7 +1662,7 @@ func TestRunMEFPerfOnlyPath(t *testing.T) {
 	}
 
 	// Test mef_perf - second branch in runMEF.
-	_, _, err := servicetest.RunMEFForTest(exec, "mef_perf", cfg)
+	_, err := servicetest.RunMEFForTest(exec, "mef_perf", cfg)
 
 	// The path at executor.go:170-173 is covered.
 	if err == nil {

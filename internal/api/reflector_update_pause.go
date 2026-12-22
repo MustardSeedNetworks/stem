@@ -223,10 +223,12 @@ func (s *Server) reflectorPauseTick(sample reflectorSample, now time.Time) {
 		logging.Warn("read the waiting update request", "event", "update.pause_failed", "error", err)
 		return
 	}
-	// The checker keeps its last answer after updates are turned off, and a
-	// request left then is one the verb only drops.
+	// The checker keeps its last answer after updates are turned off. A request
+	// left then is one the verb only drops, and so is an automatic install once
+	// automatic updates are off.
 	settings, err := update.LoadSettings(s.dataDir)
-	if err != nil || !settings.CallsOut() {
+	if err != nil || !settings.CallsOut() ||
+		pending && req.Trigger == update.TriggerAutomatic && !settings.Automatic() {
 		return
 	}
 	avail, checked := s.updates.Last()

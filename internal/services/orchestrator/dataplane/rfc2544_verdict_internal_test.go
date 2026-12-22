@@ -39,6 +39,7 @@ func TestThroughputVerdict(t *testing.T) {
 			name: "a rate met the loss criterion",
 			result: ThroughputResult{
 				FrameSize: 64, Iterations: 10, OfferedRatePct: 7.2,
+				FramesTested: 1070000, FramesReceived: 1070000,
 				MaxRatePct: 7.2, MaxRatePps: 107000,
 			},
 			want: nil,
@@ -49,9 +50,26 @@ func TestThroughputVerdict(t *testing.T) {
 			name: "generator limited at a passing trial",
 			result: ThroughputResult{
 				FrameSize: 64, Iterations: 1, OfferedRatePct: 50,
+				FramesTested: 7000, FramesReceived: 7000,
 				MaxRatePct: 0.1, MaxRatePps: 7000, GeneratorLimited: true,
 			},
 			want: nil,
+		},
+		{
+			// A frame above the MTU never leaves the host, so nothing is lost
+			// and the search settles on the first rate it offers (#2494).
+			name: "a rate met the loss criterion with nothing sent",
+			result: ThroughputResult{
+				FrameSize: 9000, Iterations: 1, OfferedRatePct: 50, GeneratorLimited: true,
+			},
+			want: ErrNoTrialsRun,
+		},
+		{
+			name: "100 % acceptable loss with nothing back",
+			result: ThroughputResult{
+				FrameSize: 64, Iterations: 10, OfferedRatePct: 99, FramesTested: 412074,
+			},
+			want: ErrNoFramesReturned,
 		},
 	}
 

@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/MustardSeedNetworks/stem/internal/api"
+	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 )
 
 func decodeData(t *testing.T, raw string) any {
@@ -114,12 +115,15 @@ func planSteps(t *testing.T) []api.RunPlanStep {
 		{
 			TestType: "rfc2544_throughput",
 			Status:   "passed",
-			Result: &api.TestResultResponse{Data: decodeData(t, `[
-				{"frameSize": 64, "success": true, "data": {"maxRateMbps": 985.25}},
-				{"frameSize": 1518, "success": true, "data": {"maxRateMbps": 999.5}}
+			Result: &api.TestResultResponse{Verdict: modtypes.VerdictPass, Data: decodeData(t, `[
+				{"frameSize": 64, "verdict": "pass", "data": {"maxRateMbps": 985.25}},
+				{"frameSize": 1518, "verdict": "pass", "data": {"maxRateMbps": 999.5}}
 			]`)},
 		},
-		{TestType: "rfc2544_latency", Status: "failed", Error: "Test execution failed"},
+		{
+			TestType: "rfc2544_latency", Status: "failed", Error: "Test execution failed",
+			Result: &api.TestResultResponse{Verdict: modtypes.VerdictError},
+		},
 	}
 }
 
@@ -143,15 +147,17 @@ func TestRenderStepsShowsEachStepsMeasurements(t *testing.T) {
 }
 
 // --csv printed nothing for a run plan. Each measurement is one row named
-// by its step, with the nested rate flattened into a column.
+// by its step, with the nested rate flattened into a column, and a step with
+// no measurement keeps a row that says so (#2494).
 func TestStepRowsGiveOneCSVRowPerMeasurement(t *testing.T) {
 	out := captureStdout(t, func() { renderCSV(stepRows(planSteps(t))) })
 
 	lines := strings.Split(strings.TrimSpace(out), "\n")
 	want := []string{
-		"data.maxRateMbps,frameSize,success,testType",
-		"985.25,64,true,rfc2544_throughput",
-		"999.5,1518,true,rfc2544_throughput",
+		"data.maxRateMbps,frameSize,reason,status,testType,verdict",
+		"985.25,64,,passed,rfc2544_throughput,pass",
+		"999.5,1518,,passed,rfc2544_throughput,pass",
+		",,Test execution failed,failed,rfc2544_latency,error",
 	}
 	if strings.Join(lines, "\n") != strings.Join(want, "\n") {
 		t.Errorf("CSV =\n%s\nwant\n%s", out, strings.Join(want, "\n"))

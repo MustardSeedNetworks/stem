@@ -13,21 +13,18 @@ package dataplane
 #include "rfc2544.h"
 */
 import "C"
-import "fmt"
 
 // RunTSNGateTimingTest executes TSN gate timing test.
 func (c *Context) RunTSNGateTimingTest(cfg *TSNConfig) (*TSNTimingResult, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	var cCfg C.tsn_config_t
-	C.tsn_default_config(&cCfg)
-	fillTSNConfig(&cCfg, cfg)
+	cCfg := cTSNConfig(cfg)
 
 	var cResult C.tsn_timing_result_v2_t
 	ret := C.tsn_gate_timing_test(c.ctx, &cCfg, &cResult)
-	if ret < 0 {
-		return nil, fmt.Errorf("TSN gate timing test failed: %d", ret)
+	if err := c.testError("TSN gate timing test", ret); err != nil {
+		return nil, err
 	}
 
 	return &TSNTimingResult{
@@ -35,6 +32,7 @@ func (c *Context) RunTSNGateTimingTest(cfg *TSNConfig) (*TSNTimingResult, error)
 		TimingErrors:       uint32(cResult.timing_errors),
 		MaxGateDeviationNs: float64(cResult.max_gate_deviation_ns),
 		AvgGateDeviationNs: float64(cResult.avg_gate_deviation_ns),
+		Samples:            uint32(cResult.samples),
 		GateTimingPassed:   bool(cResult.gate_timing_passed),
 	}, nil
 }
@@ -44,14 +42,12 @@ func (c *Context) RunTSNIsolationTest(cfg *TSNConfig) (*TSNIsolationResult, erro
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	var cCfg C.tsn_config_t
-	C.tsn_default_config(&cCfg)
-	fillTSNConfig(&cCfg, cfg)
+	cCfg := cTSNConfig(cfg)
 
 	var cResult C.tsn_isolation_result_t
 	ret := C.tsn_isolation_test(c.ctx, &cCfg, &cResult)
-	if ret < 0 {
-		return nil, fmt.Errorf("TSN isolation test failed: %d", ret)
+	if err := c.testError("TSN isolation test", ret); err != nil {
+		return nil, err
 	}
 
 	result := &TSNIsolationResult{
@@ -79,9 +75,7 @@ func (c *Context) RunTSNLatencyTest(cfg *TSNConfig) (*TSNLatencyResult, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	var cCfg C.tsn_config_t
-	C.tsn_default_config(&cCfg)
-	fillTSNConfig(&cCfg, cfg)
+	cCfg := cTSNConfig(cfg)
 
 	trafficClass := uint32(0)
 	if cfg != nil && cfg.TrafficClass > 0 {
@@ -90,8 +84,8 @@ func (c *Context) RunTSNLatencyTest(cfg *TSNConfig) (*TSNLatencyResult, error) {
 
 	var cResult C.tsn_latency_result_t
 	ret := C.tsn_scheduled_latency_test(c.ctx, &cCfg, C.uint32_t(trafficClass), &cResult)
-	if ret < 0 {
-		return nil, fmt.Errorf("TSN scheduled latency test failed: %d", ret)
+	if err := c.testError("TSN scheduled latency test", ret); err != nil {
+		return nil, err
 	}
 
 	return &TSNLatencyResult{
@@ -114,14 +108,12 @@ func (c *Context) RunTSNFullTest(cfg *TSNConfig) (*TSNFullResult, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	var cCfg C.tsn_config_t
-	C.tsn_default_config(&cCfg)
-	fillTSNConfig(&cCfg, cfg)
+	cCfg := cTSNConfig(cfg)
 
 	var cResult C.tsn_full_result_t
 	ret := C.tsn_full_test(c.ctx, &cCfg, &cResult)
-	if ret < 0 {
-		return nil, fmt.Errorf("TSN full test failed: %d", ret)
+	if err := c.testError("TSN full test", ret); err != nil {
+		return nil, err
 	}
 
 	result := &TSNFullResult{
@@ -130,6 +122,7 @@ func (c *Context) RunTSNFullTest(cfg *TSNConfig) (*TSNFullResult, error) {
 			TimingErrors:       uint32(cResult.timing_result.timing_errors),
 			MaxGateDeviationNs: float64(cResult.timing_result.max_gate_deviation_ns),
 			AvgGateDeviationNs: float64(cResult.timing_result.avg_gate_deviation_ns),
+			Samples:            uint32(cResult.timing_result.samples),
 			GateTimingPassed:   bool(cResult.timing_result.gate_timing_passed),
 		},
 		IsolationResult: TSNIsolationResult{
@@ -179,6 +172,14 @@ func (c *Context) RunTSNFullTest(cfg *TSNConfig) (*TSNFullResult, error) {
 	return result, nil
 }
 
+// cTSNConfig is the dataplane's own configuration with cfg applied over it.
+func cTSNConfig(cfg *TSNConfig) C.tsn_config_t {
+	var cCfg C.tsn_config_t
+	C.tsn_default_config(&cCfg)
+	fillTSNConfig(&cCfg, cfg)
+	return cCfg
+}
+
 func fillTSNConfig(cCfg *C.tsn_config_t, cfg *TSNConfig) {
 	if cfg == nil {
 		return
@@ -192,16 +193,11 @@ func fillTSNConfig(cCfg *C.tsn_config_t, cfg *TSNConfig) {
 	if cfg.FrameSize > 0 {
 		cCfg.frame_size = C.uint32_t(cfg.FrameSize)
 	}
-	if cfg.MaxLatencyNs > 0 {
-		cCfg.max_latency_ns = C.uint32_t(cfg.MaxLatencyNs)
-	}
-	if cfg.MaxJitterNs > 0 {
-		cCfg.max_jitter_ns = C.uint32_t(cfg.MaxJitterNs)
-	}
+	// A zero limit is the strictest one, not a request for the default (#2494).
+	cCfg.max_latency_ns = C.uint32_t(cfg.MaxLatencyNs)
+	cCfg.max_jitter_ns = C.uint32_t(cfg.MaxJitterNs)
 	cCfg.require_ptp_sync = C.bool(cfg.RequirePTPSync)
-	if cfg.MaxSyncOffsetNs > 0 {
-		cCfg.max_sync_offset_ns = C.uint32_t(cfg.MaxSyncOffsetNs)
-	}
+	cCfg.max_sync_offset_ns = C.uint32_t(cfg.MaxSyncOffsetNs)
 	cCfg.ptp_enabled = C.bool(cfg.PTPEnabled)
 	cCfg.preemption_enabled = C.bool(cfg.PreemptionEnabled)
 	if cfg.NumTrafficClasses > 0 {

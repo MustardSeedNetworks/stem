@@ -143,27 +143,30 @@ var staticFiles embed.FS
 
 // Server represents the web server.
 type Server struct {
-	handler           http.Handler     // every route through the Registrar, inside the global headers (setupRoutes)
-	sseBroadcaster    *sse.Broadcaster // Fan-out for /api/v1/events subscribers; nil when SSE not available.
-	serving           *httpserver.Serving
-	stats             *Stats
-	statsMu           sync.RWMutex
-	testRunMu         sync.Mutex
-	reflectorMu       sync.Mutex
-	testStatus        string
-	testRunID         uint64
-	activeTestExec    testExecutor
-	currentTest       string
-	currentRunID      string    // ID naming the run in flight, for runs with no plan (#1193)
-	runStartedAt      time.Time // When the run in flight began; the daemon's own clock (#1333)
-	testResult        *TestResultResponse
-	testError         runFailure // classified cause of the failed run, reported on /api/v1/stats
-	runPlan           *runPlan
-	startTime         time.Time
-	selectedIface     string
-	interfaces        ifapproval.Store // interfaces an administrator approved (D-STEM-95)
-	mode              string           // "reflector" or "test_master"
-	reflectorConfig   ReflectorConfig
+	handler         http.Handler     // every route through the Registrar, inside the global headers (setupRoutes)
+	sseBroadcaster  *sse.Broadcaster // Fan-out for /api/v1/events subscribers; nil when SSE not available.
+	serving         *httpserver.Serving
+	stats           *Stats
+	statsMu         sync.RWMutex
+	testRunMu       sync.Mutex
+	reflectorMu     sync.Mutex
+	testStatus      string
+	testRunID       uint64
+	activeTestExec  testExecutor
+	currentTest     string
+	currentRunID    string    // ID naming the run in flight, for runs with no plan (#1193)
+	runStartedAt    time.Time // When the run in flight began; the daemon's own clock (#1333)
+	testResult      *TestResultResponse
+	testError       runFailure // classified cause of the failed run, reported on /api/v1/stats
+	runPlan         *runPlan
+	startTime       time.Time
+	selectedIface   string
+	interfaces      ifapproval.Store // interfaces an administrator approved (D-STEM-95)
+	mode            string           // "reflector" or "test_master"
+	reflectorConfig ReflectorConfig
+	// bootMode is the role an operator chose and the daemon starts in, empty
+	// until one has.
+	bootMode          string
 	reflectorExec     *reflector.Executor // Active reflector executor (nil when not in reflector mode)
 	reflectorRelease  func()              // Releases the running reflector's run-lock hold; nil when none is held
 	reflectorProfile  string              // Profile the running reflector started with
@@ -182,7 +185,6 @@ type Server struct {
 	passkeys          *passkey.Service                    // nil when the WebAuthn origin is not a valid relying party
 	passkeyCeremonies *passkey.Store                      // pending passkey ceremonies, each bound to its browser
 	setupCodes        *setupcode.Manager                  // one-time first-run setup code under <dataDir>/setup
-	setupCodesErr     error                               // why setupCodes is nil
 	recovery          *recovery.Manager                   // password recovery trigger and token under <dataDir>/recovery
 	passkeyGrants     *recovery.Grants                    // passkey recovery proofs, each spendable once from its browser
 	hashPassword      func(string) (string, error)        // password.Hash; a field so tests can count hashes
@@ -329,11 +331,8 @@ func NewServer(listen ListenAddr, interfaces ifapproval.Store) (*Server, error) 
 type credentials struct {
 	manager    *auth.Manager
 	setupCodes *setupcode.Manager
-	// setupCodesErr is why setupCodes is nil: the setup code directory could
-	// not be prepared. The daemon still starts and setup/status answers 503.
-	setupCodesErr error
-	recovery      *recovery.Manager
-	trust         securedir.Options
+	recovery   *recovery.Manager
+	trust      securedir.Options
 }
 
 // openCredentials opens the credential store and the setup-code and recovery
@@ -359,14 +358,12 @@ func openCredentials(dataDir string) (credentials, error) {
 	if err != nil {
 		return credentials{}, fmt.Errorf("prepare the recovery directory: %w", err)
 	}
-	creds := credentials{manager: manager, recovery: recoveryMgr, trust: trust}
-	creds.setupCodes, creds.setupCodesErr = setupcode.New(paths.Setup, setupcode.DefaultTTL,
+	setupCodes, err := setupcode.New(paths.Setup, setupcode.DefaultTTL,
 		setupcode.Options{Trust: trust, FileName: ""})
-	if creds.setupCodesErr != nil {
-		logging.Error("Failed to prepare the setup code directory; setup cannot complete",
-			"event", "auth.setup.token_failed", "error", creds.setupCodesErr)
+	if err != nil {
+		return credentials{}, err
 	}
-	return creds, nil
+	return credentials{manager: manager, setupCodes: setupCodes, recovery: recoveryMgr, trust: trust}, nil
 }
 
 // initUpdates prepares the in-place update surface over dataDir (ADR-0012).
@@ -451,7 +448,7 @@ func newLockedServer(
 		s.csrfManager.Stop()
 		return nil, err
 	}
-	s.setupCodes, s.setupCodesErr = creds.setupCodes, creds.setupCodesErr
+	s.setupCodes = creds.setupCodes
 	s.recovery = creds.recovery
 	s.hashPassword = password.Hash
 
