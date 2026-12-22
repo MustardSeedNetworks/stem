@@ -89,7 +89,7 @@ func TestRunPlanMEFHonoursItsServiceConfig(t *testing.T) {
 func assertMEFServiceConfig(t *testing.T, cfg dataplane.MEFConfig) {
 	t.Helper()
 	got := [...]float64{
-		cfg.CIRMbps, cfg.EIRMbps, cfg.FLRThresholdPct, cfg.FDThresholdUs, cfg.FDVThresholdUs,
+		cfg.CIRMbps, cfg.EIRMbps, cfg.FLRThresholdPct, cfg.MFDThresholdUs, cfg.FDRThresholdUs,
 		float64(cfg.ConfigDurationSec), float64(cfg.PerfDurationSec),
 	}
 	want := [...]float64{250, 50, 0.5, 7000, 3000, 5, 30}

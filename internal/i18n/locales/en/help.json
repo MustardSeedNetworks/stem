@@ -488,7 +488,7 @@
           "warmupHelp": "Warmup period before measuring."
         },
         "timing": {
-          "maxJitterHelp": "Highest jitter (mean deviation of the round trip) that passes, in nanoseconds.",
+          "maxMeanDeviationHelp": "Highest average distance of a round trip from the mean round trip that passes, in nanoseconds.",
           "maxLatencyHelp": "Highest round-trip latency that passes, in nanoseconds.",
           "maxLossHelp": "Highest share of frames that may be lost. 0 allows none."
         }
@@ -508,8 +508,8 @@
           "help": "Select frame sizes to test. RFC 2544 recommends: 64, 128, 256, 512, 1024, 1280, 1518 bytes."
         },
         "sla": {
-          "fdHelp": "Maximum acceptable one-way Frame Delay (FD). Typical values: 5-50ms depending on service class.",
-          "fdvHelp": "Maximum acceptable Frame Delay Variation (FDV/jitter). Typical values: 2-10ms.",
+          "fdHelp": "Highest mean round-trip delay that passes (Y.1564 FTD, MEF MFD).",
+          "fdvHelp": "Highest 99.9 % quantile of round-trip delay minus the minimum that passes (Y.1564 FDV, MEF FDR). Y.1564 clause 8.2.2.3 calls the usefulness of a round-trip FDV questionable.",
           "flrHelp": "Maximum acceptable Frame Loss Ratio (FLR). Typical SLA values: 0.01% to 0.1%."
         }
       },

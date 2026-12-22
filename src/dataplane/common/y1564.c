@@ -199,7 +199,7 @@ void y1564_default_sla(y1564_sla_t *sla)
     sla->cbs_bytes         = 12000; /* 12KB committed burst */
     sla->ebs_bytes         = 0;     /* No excess burst */
     sla->fd_threshold_ms   = 10.0;  /* 10ms frame delay threshold */
-    sla->fdv_threshold_ms  = 5.0;   /* 5ms jitter threshold */
+    sla->fdv_threshold_ms  = 5.0;   /* 5ms delay variation threshold */
     sla->flr_threshold_pct = 0.01;  /* 0.01% frame loss threshold */
 }
 

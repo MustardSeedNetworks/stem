@@ -271,7 +271,7 @@
         "maxLatencyNs": {
           "type": "integer"
         },
-        "maxJitterNs": {
+        "maxMeanDeviationNs": {
           "type": "integer"
         },
         "maxLossPct": {
@@ -285,7 +285,7 @@
         "warmup",
         "frameSize",
         "maxLatencyNs",
-        "maxJitterNs",
+        "maxMeanDeviationNs",
         "maxLossPct"
       ]
     },

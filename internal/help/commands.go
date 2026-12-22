@@ -258,7 +258,7 @@ func testCommandAdvancedFlags() []FlagHelp {
 			Type:       "float",
 			Default:    "5",
 			TechDesc:   "Frame Delay Variation threshold in milliseconds",
-			LaymanDesc: "Maximum allowed jitter",
+			LaymanDesc: "How much the delay may spread, ignoring the slowest 0.1% of frames",
 		},
 		{
 			Long:       "--flr-threshold",

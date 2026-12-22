@@ -93,12 +93,12 @@ func TestConvertToModuleConfigUsesExecutorParameterNames(t *testing.T) {
 			testType: "tsn_latency",
 			config: &TestConfig{TSN: &TSNTestConfig{
 				Duration: 16, Warmup: 2, FrameSize: 1024, MaxLatencyNs: 1000,
-				MaxJitterNs: 200, MaxLossPct: 0.5,
+				MaxMeanDeviationNs: 200, MaxLossPct: 0.5,
 			}},
 			want: map[string]any{
 				"duration_sec": uint32(16), "warmup_sec": uint32(2),
 				"frame_size": uint32(1024), "max_latency_ns": uint32(1000),
-				"max_jitter_ns": uint32(200), "max_loss_pct": 0.5,
+				"max_mean_deviation_ns": uint32(200), "max_loss_pct": 0.5,
 			},
 		},
 		{

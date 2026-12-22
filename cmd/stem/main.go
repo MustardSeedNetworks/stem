@@ -320,8 +320,8 @@ TEST OPTIONS:
 Y.1564 AND MEF OPTIONS:
     --cir              Committed Information Rate in Mbps
     --eir              Excess Information Rate in Mbps
-    --fd-threshold     Frame Delay threshold in ms (default: 10)
-    --fdv-threshold    Frame Delay Variation threshold in ms (default: 5)
+    --fd-threshold     Mean round-trip delay limit in ms (default: 10)
+    --fdv-threshold    Round-trip Y.1564 FDV / MEF FDR limit in ms (default: 5)
     --flr-threshold    Frame Loss Rate threshold %% (default: 0.01)
 
 WEB OPTIONS:

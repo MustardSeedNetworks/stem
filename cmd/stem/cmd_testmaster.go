@@ -125,11 +125,11 @@ func parseTestFlags(args []string) (*testCmdFlags, error) {
 	// Y.1564 options.
 	cir := fs.Float64("cir", 0, "Committed Information Rate (Mbps)")
 	eir := fs.Float64("eir", 0, "Excess Information Rate (Mbps)")
-	fdThreshold := fs.Float64("fd-threshold", defaultFDThreshold, "Frame Delay threshold (ms)")
+	fdThreshold := fs.Float64("fd-threshold", defaultFDThreshold, "Mean round-trip delay limit (ms)")
 	fdvThreshold := fs.Float64(
 		"fdv-threshold",
 		defaultFDVThreshold,
-		"Frame Delay Variation threshold (ms)",
+		"Round-trip Y.1564 FDV / MEF FDR limit (ms)",
 	)
 	flrThreshold := fs.Float64(
 		"flr-threshold",

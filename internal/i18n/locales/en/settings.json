@@ -295,8 +295,8 @@
       "title": "TSN Latency",
       "latency": {
         "name": "Round-Trip Latency",
-        "desc": "Latency, jitter and loss against limits",
-        "tooltip": "Measure round-trip latency, jitter and frame loss against your limits. Gate times and clock synchronization are not measured."
+        "desc": "Latency, mean deviation and loss against limits",
+        "tooltip": "Measure round-trip latency, its mean deviation and frame loss against your limits. Gate times and clock synchronization are not measured."
       }
     },
     "trafficgen": {
@@ -366,8 +366,8 @@
       "sla": {
         "title": "SLA Thresholds",
         "flr": "Max Frame Loss (%)",
-        "fd": "Max Frame Delay (ms)",
-        "fdv": "Max Jitter (ms)"
+        "fd": "Max Mean Frame Delay (ms)",
+        "fdv": "Max FDV / FDR (ms)"
       },
       "frameSizes": {},
       "duration": {
@@ -514,7 +514,7 @@
       "timing": {
         "title": "Limits",
         "maxLatency": "Max Latency (ns)",
-        "maxJitter": "Max Jitter (ns)",
+        "maxMeanDeviation": "Max Mean Deviation (ns)",
         "maxLoss": "Max Loss (%)"
       },
       "tests": {
@@ -522,7 +522,7 @@
       },
       "summary": {
         "frameSize": "Frame size: {{size}} bytes",
-        "timing": "Limits: ≤{{latency}} latency | ≤{{jitter}} jitter | ≤{{loss}}% loss",
+        "timing": "Limits: ≤{{latency}} latency | ≤{{meanDeviation}} mean deviation | ≤{{loss}}% loss",
         "duration": "Duration: {{duration}}s + {{warmup}}s warmup"
       }
     },

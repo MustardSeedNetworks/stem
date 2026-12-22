@@ -138,7 +138,7 @@ typedef struct {
     double   min_ns;               /* Minimum latency in nanoseconds, exact */
     double   max_ns;               /* Maximum latency in nanoseconds, exact */
     double   avg_ns;               /* Average latency in nanoseconds, exact */
-    double   jitter_ns;            /* Mean deviation from the average; high by < 0.4 % of it */
+    double   mean_dev_ns;          /* Mean deviation from the average; high by < 0.4 % of it */
     double   p50_ns;               /* 50th percentile, nearest rank */
     double   p95_ns;               /* 95th percentile, nearest rank */
     double   p99_ns;               /* 99th percentile, nearest rank */
@@ -1240,13 +1240,13 @@ typedef enum {
 
 /* Delay measurement result */
 typedef struct {
-    uint32_t frames_sent;        /* Frames sent */
-    uint32_t frames_received;    /* Frames received */
-    uint32_t frames_lost;        /* Frames lost */
-    double   delay_min_us;       /* Minimum delay (microseconds) */
-    double   delay_avg_us;       /* Average delay */
-    double   delay_max_us;       /* Maximum delay */
-    double   delay_variation_us; /* Delay variation (jitter) */
+    uint32_t frames_sent;     /* Frames sent */
+    uint32_t frames_received; /* Frames received */
+    uint32_t frames_lost;     /* Frames lost */
+    double   delay_min_us;    /* Minimum delay (microseconds) */
+    double   delay_avg_us;    /* Average delay */
+    double   delay_max_us;    /* Maximum delay */
+    double   delay_range_us;  /* Maximum minus minimum delay */
 } y1731_delay_result_t;
 
 /* Loss measurement result */
@@ -1362,8 +1362,8 @@ typedef enum {
 
 /* MEF SLA parameters */
 typedef struct {
-    double   fd_threshold_us;   /* Frame Delay threshold (microseconds) */
-    double   fdv_threshold_us;  /* Frame Delay Variation threshold */
+    double   mfd_threshold_us;  /* Frame Delay threshold (microseconds) */
+    double   fdr_threshold_us;  /* Frame Delay Range threshold */
     double   flr_threshold_pct; /* Frame Loss Ratio threshold */
     double   availability_pct;  /* Availability threshold */
     uint32_t mttr_minutes;      /* Mean Time To Repair */
@@ -1379,10 +1379,10 @@ typedef struct {
     bool     generator_limited;  /* The test master sent under 99 % of the target */
     uint64_t frames_tx;          /* Frames transmitted */
     uint64_t frames_rx;          /* Frames received */
-    double   fd_us;              /* Frame delay (microseconds) */
+    double   mfd_us;             /* Mean frame delay (microseconds) */
     double   fd_min_us;          /* Min frame delay */
     double   fd_max_us;          /* Max frame delay */
-    double   fdv_us;             /* Frame delay variation */
+    double   fdr_us;             /* Frame delay range: 99.9th percentile minus the minimum */
     double   flr_pct;            /* Frame loss ratio */
     uint64_t frames_timed;       /* Frames whose delay was taken */
     uint64_t frames_untimed;     /* Frames back whose delay could not be taken */
@@ -1413,20 +1413,20 @@ typedef struct {
 
 /* MEF SLA compliance report */
 typedef struct {
-    double fd_threshold_us;
-    double fdv_threshold_us;
+    double mfd_threshold_us;
+    double fdr_threshold_us;
     double flr_threshold_pct;
     double avail_threshold_pct;
-    double fd_measured_us;
-    double fdv_measured_us;
+    double mfd_measured_us;
+    double fdr_measured_us;
     double flr_measured_pct;
     double avail_measured_pct;
-    double fd_margin_us;
-    double fdv_margin_us;
+    double mfd_margin_us;
+    double fdr_margin_us;
     double flr_margin_pct;
     double avail_margin_pct;
-    bool   fd_compliant;
-    bool   fdv_compliant;
+    bool   mfd_compliant;
+    bool   fdr_compliant;
     bool   flr_compliant;
     bool   avail_compliant;
     bool   overall_compliant;
@@ -1455,9 +1455,9 @@ typedef struct {
 
     /* Delay */
     double   fd_min_us;      /* Minimum frame delay (us) */
-    double   fd_avg_us;      /* Average frame delay (us) */
+    double   mfd_us;         /* Mean frame delay (us) */
     double   fd_max_us;      /* Maximum frame delay (us) */
-    double   fdv_us;         /* Frame delay variation (us) */
+    double   fdr_us;         /* Frame delay range: 99.9th percentile minus the minimum */
     uint64_t frames_timed;   /* Frames whose delay was taken */
     uint64_t frames_untimed; /* Frames back whose delay could not be taken */
 
@@ -1468,8 +1468,8 @@ typedef struct {
     double availability_pct; /* Service availability */
 
     /* Pass/fail */
-    bool fd_passed;
-    bool fdv_passed;
+    bool mfd_passed;
+    bool fdr_passed;
     bool flr_passed;
     bool avail_passed;
     bool overall_passed; /* Met all SLA requirements */
@@ -1479,7 +1479,8 @@ typedef struct {
  * TSN round-trip latency types
  * ============================================================================
  *
- * The round trip of a frame through the reflector, against latency, jitter and
+ * The round trip of a frame through the reflector, against latency, mean
+ * deviation and
  * loss limits. It says nothing about 802.1Qbv gate times or 802.1AS clock sync:
  * those need the arrival time of each frame on a clock locked to the switch's.
  */
@@ -1489,9 +1490,9 @@ typedef struct {
     uint32_t duration_sec;
     uint32_t warmup_sec;
     uint32_t frame_size;
-    uint32_t max_latency_ns; /* Highest round trip that passes; 0 is the strictest limit */
-    uint32_t max_jitter_ns;  /* Highest jitter that passes; 0 is the strictest limit */
-    double   max_loss_pct;   /* Highest frame loss that passes; 0 allows none */
+    uint32_t max_latency_ns;  /* Highest round trip that passes; 0 is the strictest limit */
+    uint32_t max_mean_dev_ns; /* Highest mean deviation that passes; 0 is the strictest limit */
+    double   max_loss_pct;    /* Highest frame loss that passes; 0 allows none */
 } tsn_config_t;
 
 /* TSN round-trip latency result */
@@ -1504,7 +1505,7 @@ typedef struct {
     double   latency_max_ns;       /* Maximum round trip */
     double   latency_99_ns;        /* 99th percentile */
     double   latency_999_ns;       /* 99.9th percentile */
-    double   jitter_ns;            /* Mean deviation from the average */
+    double   mean_dev_ns;          /* Mean deviation from the average */
     double   target_load_pct;      /* The load to test at, in percent of line rate */
     double   offered_load_pct;     /* The load that was sent */
     bool     generator_limited;    /* The test master fell short of the target */
@@ -1512,7 +1513,7 @@ typedef struct {
     uint64_t frames_rx;            /* Frames that came back */
     double   loss_pct;             /* Frames that did not, in percent of those sent */
     bool     latency_passed;
-    bool     jitter_passed;
+    bool     mean_dev_passed;
     bool     loss_passed;
     bool     overall_passed;
 } tsn_latency_result_t;
@@ -1756,7 +1757,7 @@ void mef_print_results(const mef_config_result_t *config_result,
  * ============================================================================ */
 
 /**
- * Measure round-trip latency, jitter and frame loss against their limits
+ * Measure round-trip latency, its mean deviation and frame loss against their limits
  */
 int tsn_latency_test(rfc2544_ctx_t *ctx, const tsn_config_t *config, tsn_latency_result_t *result);
 

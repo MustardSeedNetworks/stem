@@ -295,8 +295,8 @@
       "title": "Latency TSN",
       "latency": {
         "name": "Latency de ida y vuelta",
-        "desc": "Latency, jitter y pérdida frente a sus límites",
-        "tooltip": "Medir la latency de ida y vuelta, el jitter y la pérdida de tramas frente a sus límites. No se miden los tiempos de las compuertas ni la sincronización de relojes."
+        "desc": "Latency, desviación media y pérdida frente a sus límites",
+        "tooltip": "Medir la latency de ida y vuelta, su desviación media y la pérdida de tramas frente a sus límites. No se miden los tiempos de las compuertas ni la sincronización de relojes."
       }
     },
     "trafficgen": {
@@ -366,8 +366,8 @@
       "sla": {
         "title": "Umbrales de SLA",
         "flr": "Pérdida máxima de tramas (%)",
-        "fd": "Retardo máximo de trama (ms)",
-        "fdv": "Jitter máximo (ms)"
+        "fd": "Retardo medio máximo de trama (ms)",
+        "fdv": "FDV / FDR máximo (ms)"
       },
       "frameSizes": {},
       "duration": {
@@ -514,7 +514,7 @@
       "timing": {
         "title": "Límites",
         "maxLatency": "Latency máxima (ns)",
-        "maxJitter": "Jitter máximo (ns)",
+        "maxMeanDeviation": "Desviación media máxima (ns)",
         "maxLoss": "Pérdida máxima (%)"
       },
       "tests": {
@@ -522,7 +522,7 @@
       },
       "summary": {
         "frameSize": "Tamaño de trama: {{size}} bytes",
-        "timing": "Límites: ≤{{latency}} de latency | ≤{{jitter}} de jitter | ≤{{loss}} % de pérdida",
+        "timing": "Límites: ≤{{latency}} de latency | ≤{{meanDeviation}} de desviación media | ≤{{loss}} % de pérdida",
         "duration": "Duración: {{duration}} s + {{warmup}} s de calentamiento"
       }
     },

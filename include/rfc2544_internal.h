@@ -110,7 +110,7 @@ void rfc2544_log(log_level_t level, const char *fmt, ...);
  *
  * Every frame of a trial is recorded in constant time and constant memory, so
  * a trial of any length is judged on all of its frames (D-STEM-138). Minimum,
- * maximum and mean are exact. Percentiles and jitter come from a log-linear
+ * maximum and mean are exact. Percentiles and the mean deviation come from a log-linear
  * histogram whose buckets are at most 1/LATENCY_SUB_BUCKETS of the latencies
  * they hold. Both round up, never down.
  * ============================================================================ */

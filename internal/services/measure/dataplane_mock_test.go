@@ -47,13 +47,13 @@ func (m *mockY1731Dataplane) Configure(cfg *dataplane.Config) error {
 func newMockY1731Dataplane() *mockY1731Dataplane {
 	return &mockY1731Dataplane{
 		delayResult: &dataplane.Y1731DelayResult{
-			FramesSent:       10,
-			FramesReceived:   10,
-			FramesLost:       0,
-			DelayMinUs:       1.0,
-			DelayAvgUs:       2.5,
-			DelayMaxUs:       5.0,
-			DelayVariationUs: 0.5,
+			FramesSent:     10,
+			FramesReceived: 10,
+			FramesLost:     0,
+			DelayMinUs:     1.0,
+			DelayAvgUs:     2.5,
+			DelayMaxUs:     5.0,
+			DelayRangeUs:   0.5,
 		},
 		lossResult: &dataplane.Y1731LossResult{
 			FramesTx:         100,

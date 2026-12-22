@@ -118,7 +118,7 @@ void latency_recorder_stats(const latency_recorder_t *rec, latency_stats_t *stat
     }
     const long double mean = sum / (long double)rec->count;
     stats->avg_ns          = (double)mean;
-    stats->jitter_ns       = mean_deviation(rec, mean);
+    stats->mean_dev_ns     = mean_deviation(rec, mean);
 
     stats->p50_ns  = percentile(rec, 500);
     stats->p95_ns  = percentile(rec, 950);

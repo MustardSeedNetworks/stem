@@ -253,7 +253,7 @@ func rfc2544LatencyDescriptions() testHelpDescriptions {
 
 	Latency is measured by inserting timestamp information in test frames and calculating
 	the difference between transmission and reception times. The test reports minimum,
-	maximum, and average latency values, plus standard deviation for jitter analysis.
+	maximum, and average latency values, plus the mean deviation from the average.
 
 	Per RFC 2544, latency is defined as the time interval starting when the last bit of
 	the input frame reaches the input port and ending when the first bit of the output
@@ -355,7 +355,7 @@ func rfc2544LatencyMetrics() []Metric {
 			BadMeaning: "Spikes indicate intermittent congestion",
 		},
 		{
-			Name:       "Jitter (Std Dev)",
+			Name:       "Mean Deviation",
 			Unit:       "microseconds (µs)",
 			GoodRange:  "<100µs for voice/video",
 			BadMeaning: "High jitter causes quality issues in real-time apps",
@@ -368,7 +368,7 @@ func rfc2544LatencyExamples() []Example {
 		{
 			Desc:    "Basic latency test",
 			Command: "stem test -i eth0 --peer 192.0.2.10 -t rfc2544_latency",
-			Output:  "Avg: 125µs, Min: 98µs, Max: 245µs, Jitter: 23µs",
+			Output:  "Avg: 125µs, Min: 98µs, Max: 245µs, Mean deviation: 23µs",
 		},
 	}
 }

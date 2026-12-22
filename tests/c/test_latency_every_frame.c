@@ -66,10 +66,10 @@ static bool tsn_latency(rfc2544_ctx_t *ctx)
 {
     tsn_config_t config;
     tsn_default_config(&config);
-    config.duration_sec   = 1;
-    config.warmup_sec     = 0;
-    config.max_latency_ns = LIMIT_NS;
-    config.max_jitter_ns  = LIMIT_NS;
+    config.duration_sec    = 1;
+    config.warmup_sec      = 0;
+    config.max_latency_ns  = LIMIT_NS;
+    config.max_mean_dev_ns = LIMIT_NS;
     tsn_latency_result_t result;
     return tsn_latency_test(ctx, &config, &result) == 0 && result.overall_passed;
 }
@@ -81,8 +81,8 @@ static mef_config_t mef_service(void)
     config.bw_profile.cir_kbps      = 1000000;
     config.config_test_duration_sec = 1;
     config.perf_test_duration_sec   = 1;
-    config.sla.fd_threshold_us      = LIMIT_NS / 1000.0;
-    config.sla.fdv_threshold_us     = LIMIT_NS / 1000.0;
+    config.sla.mfd_threshold_us     = LIMIT_NS / 1000.0;
+    config.sla.fdr_threshold_us     = LIMIT_NS / 1000.0;
     config.sla.flr_threshold_pct    = 100.0;
     config.sla.availability_pct     = 0.0;
     return config;

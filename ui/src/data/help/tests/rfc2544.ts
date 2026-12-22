@@ -151,10 +151,10 @@ point A to point B and back. Lower numbers are better:
         badMeaning: 'High latency indicates congestion or distance',
       },
       {
-        name: 'Jitter',
+        name: 'Mean Deviation',
         unit: 'microseconds',
         goodRange: '<100µs for voice/video',
-        badMeaning: 'High jitter causes quality issues',
+        badMeaning: 'The delay varies too much for real-time traffic',
       },
     ],
     passCriteria: 'Latency within acceptable range for application',
@@ -163,7 +163,7 @@ point A to point B and back. Lower numbers are better:
       {
         desc: 'Basic latency test',
         command: 'stem test -i eth0 --peer 192.0.2.10 -t rfc2544_latency',
-        output: 'Avg: 125µs, Jitter: 23µs',
+        output: 'Avg: 125µs, Mean deviation: 23µs',
       },
     ],
     tips: ['Test at multiple rates to understand how latency changes with load'],

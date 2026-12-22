@@ -119,14 +119,14 @@ int y1731_delay_measurement(rfc2544_ctx_t *ctx, y1731_session_t *session, uint32
     result->delay_min_us = trial.latency.min_ns / 1000.0;
     result->delay_max_us = trial.latency.max_ns / 1000.0;
 
-    /* Delay variation = max - min */
-    result->delay_variation_us = result->delay_max_us - result->delay_min_us;
+    /* Not Y.1731 frame delay variation, which compares pairs of frames. */
+    result->delay_range_us = result->delay_max_us - result->delay_min_us;
 
     session->state = Y1731_STATE_STOPPED;
 
     rfc2544_log(LOG_INFO, "Two-way Delay: avg=%.1f, min=%.1f, max=%.1f us", result->delay_avg_us,
                 result->delay_min_us, result->delay_max_us);
-    rfc2544_log(LOG_INFO, "Delay Variation: %.1f us", result->delay_variation_us);
+    rfc2544_log(LOG_INFO, "Delay range: %.1f us", result->delay_range_us);
 
     return 0;
 }
@@ -389,7 +389,7 @@ void y1731_print_delay_results(const y1731_delay_result_t *result)
     printf("  Average:        %.1f us\n", result->delay_avg_us);
     printf("  Minimum:        %.1f us\n", result->delay_min_us);
     printf("  Maximum:        %.1f us\n", result->delay_max_us);
-    printf("  Variation:      %.1f us\n", result->delay_variation_us);
+    printf("  Range:          %.1f us\n", result->delay_range_us);
 }
 
 void y1731_print_loss_results(const y1731_loss_result_t *result)

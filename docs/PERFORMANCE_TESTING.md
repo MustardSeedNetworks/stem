@@ -39,8 +39,8 @@ stem list-tests
 Every frame that comes back is timed, for the whole measured part of the run.
 The minimum, maximum and average are exact. Percentiles come from a histogram:
 a reported percentile is never below the true one, and above it by at most
-0.79 % (`PercentileErrorPct` in the results). Jitter, the mean deviation from
-the average, is high by at most 0.4 % of the average. The results give the
+0.79 % (`PercentileErrorPct` in the results). The mean deviation from the
+average is high by at most 0.4 % of the average. The results give the
 number of frames timed. If a frame came back and could not be timed, the run
 ends in an error that says how many, because its delay limits were not judged
 on every frame.
@@ -110,10 +110,29 @@ and gap with each frame, so a 1 Gb/s line carries a CIR of up to 986.99 Mbps wit
 not fit and names the highest that does. Every result gives the target, offered
 and received rates in the same units.
 
+### What each delay-variation figure is
+
+Every delay is a round trip through the reflector. "Delay variation" means a
+different statistic in each standard, so each test names its own, and its
+results say how it was taken (`Method`).
+
+| Tests | Figure | What it is |
+| --- | --- | --- |
+| `y1564_*` | FDV | 99.9 % quantile of delay minus the minimum (ITU-T Y.1563 clause 8.1.5.2) |
+| `mef_*` | FDR | 99.9th percentile of delay minus the minimum; MFD is the mean (MEF 48.1) |
+| `y1731_delay` | delay range | maximum minus minimum |
+| `rfc2544_latency`, `tsn_latency` | mean deviation | average distance of a frame's latency from the mean |
+
+ITU-T Y.1564 clause 8.2.2.3 calls the usefulness of a round-trip FDV
+questionable, because a frame crosses the network twice and the reflector adds
+to it. Use it to compare runs, not to prove a one-way SLA. Stem does not
+measure the MEF frame delay percentile, inter-frame delay variation (IFDV) or
+any one-way delay.
+
 ### What Stem does not measure for TSN
 
-`tsn_latency` compares round-trip latency, jitter and frame loss with your
-limits. The loss limit is 0 % unless you set one. Stem
+`tsn_latency` compares round-trip latency, its mean deviation and frame loss
+with your limits. The loss limit is 0 % unless you set one. Stem
 does not measure gate schedules (IEEE 802.1Qbv), clock synchronization (IEEE
 802.1AS, PTP) or isolation between traffic classes, and a `tsn_latency` pass
 says nothing about them.

@@ -125,7 +125,7 @@ func getLatencyTerms() map[string]GlossaryEntry {
 		"fdv": {
 			Term:      "FDV",
 			FullName:  "Frame Delay Variation",
-			TechDef:   "ITU-T term for delay variation in carrier ethernet. Y.1564 reports the 99.9th-percentile frame delay minus the minimum (Y.1563 2-point FDV, MEF 10.3 Frame Delay Range), so one late frame does not set it",
+			TechDef:   "ITU-T term for delay variation in carrier ethernet. Y.1564 reports the 99.9th-percentile frame delay minus the minimum (Y.1563 clause 8.1.5.2), so one late frame does not set it. MEF calls it Frame Delay Range (FDR)",
 			LaymanDef: "How much the delay spreads out, ignoring the slowest 0.1% of frames",
 			Related:   []string{"jitter", "fd"},
 		},

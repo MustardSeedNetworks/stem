@@ -52,11 +52,11 @@
     },
     "fdThreshold": {
       "name": "FD Threshold",
-      "description": "Frame Delay acceptance threshold in ms"
+      "description": "Highest mean round-trip frame delay, in ms"
     },
     "fdvThreshold": {
       "name": "FDV Threshold",
-      "description": "Frame Delay Variation threshold in ms"
+      "description": "Highest 99.9 % quantile of round-trip delay minus the minimum, in ms"
     }
   },
   "tsn": {
@@ -64,9 +64,9 @@
       "name": "Max Latency",
       "description": "Maximum acceptable latency in nanoseconds"
     },
-    "maxJitterNs": {
-      "name": "Max Jitter",
-      "description": "Maximum acceptable jitter in nanoseconds"
+    "maxMeanDeviationNs": {
+      "name": "Max Mean Deviation",
+      "description": "Highest average distance of a latency from the mean latency, in nanoseconds"
     },
     "maxLossPct": {
       "name": "Max Loss",

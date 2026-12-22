@@ -29,7 +29,7 @@ func tsnLatency() TestHelp {
 		testHelpDetails{
 			Parameters:         tsnLatencyParameters(),
 			Metrics:            tsnLatencyMetrics(),
-			SuccessCriteria:    "Maximum latency, jitter and frame loss are all within their limits",
+			SuccessCriteria:    "Maximum latency, mean deviation and frame loss are all within their limits",
 			FailureExplanation: "A frame took longer than the limit, the delay varied more than the limit, or too many frames were lost",
 			Examples: []Example{
 				{
@@ -50,9 +50,9 @@ func tsnLatency() TestHelp {
 
 func tsnLatencyDescriptions() testHelpDescriptions {
 	return testHelpDescriptions{
-		Summary: "Measures round-trip latency, jitter and frame loss against your limits.",
+		Summary: "Measures round-trip latency, its mean deviation and frame loss against your limits.",
 		TechDesc: `Sends frames at 50% of line rate to the reflector and times each one's round
-trip. The test passes when the maximum latency, the jitter (mean deviation) and the
+trip. The test passes when the maximum latency, its mean deviation and the
 frame loss are all within their limits.
 
 It does not measure 802.1Qbv gate times or 802.1AS clock synchronization. That needs
@@ -82,12 +82,12 @@ func tsnLatencyParameters() []Parameter {
 			Example:    "500000",
 		},
 		{
-			Name:       "Max Jitter",
-			Setting:    "tsn.maxJitterNs",
+			Name:       "Max Mean Deviation",
+			Setting:    "tsn.maxMeanDeviationNs",
 			Type:       "integer (nanoseconds)",
 			Default:    "100000",
 			Required:   false,
-			TechDesc:   "Highest mean deviation of the latency that passes",
+			TechDesc:   "Highest average distance of a frame's latency from the mean latency",
 			LaymanDesc: "How much the trip time may vary",
 			Example:    "50000",
 		},
@@ -113,7 +113,7 @@ func tsnLatencyMetrics() []Metric {
 			BadMeaning: "At least one frame took too long",
 		},
 		{
-			Name:       "Jitter",
+			Name:       "Mean Deviation",
 			Unit:       "nanoseconds",
 			GoodRange:  "Within the limit",
 			BadMeaning: "The delay varies too much",
@@ -218,10 +218,10 @@ MEF specifications including bandwidth profiles and Class of Service.`,
 			ID:       CatTSN,
 			Name:     StandardTSN,
 			FullName: "Time-Sensitive Networking",
-			Summary:  "Round-trip latency, jitter and loss against the limits of a time-sensitive network.",
+			Summary:  "Round-trip latency, mean deviation and loss against the limits of a time-sensitive network.",
 			Description: `Time-Sensitive Networking (IEEE 802.1) bounds how long a frame may take. This
 test sends frames through the network to a reflector and back, and compares their
-round-trip latency, jitter and frame loss with your limits. It does not measure 802.1Qbv gate
+round-trip latency, its mean deviation and frame loss with your limits. It does not measure 802.1Qbv gate
 times or 802.1AS clock synchronization.`,
 			Tests:     []string{"tsn_latency"},
 			WhenToUse: "Checking the delay of industrial automation and automotive Ethernet links",

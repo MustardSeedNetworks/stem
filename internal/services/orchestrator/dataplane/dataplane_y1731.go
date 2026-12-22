@@ -50,13 +50,14 @@ func (c *Context) RunY1731DelayTest(cfg *Y1731Config) (*Y1731DelayResult, error)
 
 func y1731DelayResult(result *C.y1731_delay_result_t) *Y1731DelayResult {
 	return &Y1731DelayResult{
-		FramesSent:       uint32(result.frames_sent),
-		FramesReceived:   uint32(result.frames_received),
-		FramesLost:       uint32(result.frames_lost),
-		DelayMinUs:       float64(result.delay_min_us),
-		DelayAvgUs:       float64(result.delay_avg_us),
-		DelayMaxUs:       float64(result.delay_max_us),
-		DelayVariationUs: float64(result.delay_variation_us),
+		FramesSent:     uint32(result.frames_sent),
+		FramesReceived: uint32(result.frames_received),
+		FramesLost:     uint32(result.frames_lost),
+		DelayMinUs:     float64(result.delay_min_us),
+		DelayAvgUs:     float64(result.delay_avg_us),
+		DelayMaxUs:     float64(result.delay_max_us),
+		Method:         methodY1731Delay,
+		DelayRangeUs:   float64(result.delay_range_us),
 	}
 }
 

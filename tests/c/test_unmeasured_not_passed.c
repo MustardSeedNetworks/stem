@@ -69,10 +69,10 @@ static tsn_config_t lenient_tsn(void)
 {
     tsn_config_t config;
     tsn_default_config(&config);
-    config.duration_sec   = 1;
-    config.warmup_sec     = 0;
-    config.max_latency_ns = UINT32_MAX;
-    config.max_jitter_ns  = UINT32_MAX;
+    config.duration_sec    = 1;
+    config.warmup_sec      = 0;
+    config.max_latency_ns  = UINT32_MAX;
+    config.max_mean_dev_ns = UINT32_MAX;
     return config;
 }
 
@@ -96,8 +96,8 @@ static void test_mef(peer_t peer)
     config.bw_profile.cir_kbps      = 1000;
     config.config_test_duration_sec = 1;
     config.perf_test_duration_sec   = 1;
-    config.sla.fd_threshold_us      = 1e9;
-    config.sla.fdv_threshold_us     = 1e9;
+    config.sla.mfd_threshold_us     = 1e9;
+    config.sla.fdr_threshold_us     = 1e9;
     config.sla.flr_threshold_pct    = 100.0;
     config.sla.availability_pct     = 0.0;
 

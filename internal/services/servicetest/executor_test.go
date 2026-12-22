@@ -647,11 +647,11 @@ func assertMEFCustomParams(t *testing.T, mefCfg *dataplane.MEFConfig) {
 	if mefCfg.EBSBytes != 12000 {
 		t.Errorf("EBSBytes = %d, want 12000", mefCfg.EBSBytes)
 	}
-	if mefCfg.FDThresholdUs != 5000.0 {
-		t.Errorf("FDThresholdUs = %f, want 5000.0", mefCfg.FDThresholdUs)
+	if mefCfg.MFDThresholdUs != 5000.0 {
+		t.Errorf("MFDThresholdUs = %f, want 5000.0", mefCfg.MFDThresholdUs)
 	}
-	if mefCfg.FDVThresholdUs != 2500.0 {
-		t.Errorf("FDVThresholdUs = %f, want 2500.0", mefCfg.FDVThresholdUs)
+	if mefCfg.FDRThresholdUs != 2500.0 {
+		t.Errorf("FDRThresholdUs = %f, want 2500.0", mefCfg.FDRThresholdUs)
 	}
 	if mefCfg.FLRThresholdPct != 0.001 {
 		t.Errorf("FLRThresholdPct = %f, want 0.001", mefCfg.FLRThresholdPct)

@@ -52,11 +52,11 @@
     },
     "fdThreshold": {
       "name": "FD Threshold",
-      "description": "Frame Delay acceptance threshold en ms"
+      "description": "Retardo medio de ida y vuelta más alto, en ms"
     },
     "fdvThreshold": {
       "name": "FDV Threshold",
-      "description": "Frame Delay Variation threshold en ms"
+      "description": "Cuantil 99,9 % del retardo de ida y vuelta menos el mínimo más alto, en ms"
     }
   },
   "tsn": {
@@ -64,9 +64,9 @@
       "name": "Max Latency",
       "description": "Maximum acceptable latency en nanosegundos"
     },
-    "maxJitterNs": {
-      "name": "Max Jitter",
-      "description": "Maximum acceptable jitter en nanosegundos"
+    "maxMeanDeviationNs": {
+      "name": "Desviación media máxima",
+      "description": "Distancia media más alta entre una latency y la latency media, en nanosegundos"
     },
     "maxLossPct": {
       "name": "Pérdida máxima",

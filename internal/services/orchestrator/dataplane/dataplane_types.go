@@ -46,16 +46,16 @@ const (
 
 // LatencyStats contains latency measurements.
 type LatencyStats struct {
-	Count    uint64 // frames timed: every frame that came back, less Untimed
-	Untimed  uint64 // frames that came back stamped before they were sent
-	MinNs    float64
-	MaxNs    float64
-	AvgNs    float64
-	JitterNs float64 // mean deviation from AvgNs, high by at most 0.4 % of it
-	P50Ns    float64
-	P95Ns    float64
-	P99Ns    float64
-	P999Ns   float64
+	Count           uint64 // frames timed: every frame that came back, less Untimed
+	Untimed         uint64 // frames that came back stamped before they were sent
+	MinNs           float64
+	MaxNs           float64
+	AvgNs           float64
+	MeanDeviationNs float64 // mean deviation from AvgNs, high by at most 0.4 % of it
+	P50Ns           float64
+	P95Ns           float64
+	P99Ns           float64
+	P999Ns          float64
 	// PercentileErrorPct is how far above the true percentile the P fields can
 	// be. They are never below it.
 	PercentileErrorPct float64
@@ -120,12 +120,10 @@ type Y1564StepResult struct {
 	Step           uint32
 	OfferedRatePct float64
 	// Rates are information rates: frame bits, without preamble or gap.
-	TargetRateMbps   float64
-	OfferedRateMbps  float64
-	ReceivedRateMbps float64
-	GeneratorLimited bool // the test master sent under 99 % of the target
-	// Method says what the rates count.
-	Method             string
+	TargetRateMbps     float64
+	OfferedRateMbps    float64
+	ReceivedRateMbps   float64
+	GeneratorLimited   bool // the test master sent under 99 % of the target
 	FramesTx           uint64
 	FramesRx           uint64
 	FLRPct             float64
@@ -143,6 +141,8 @@ type Y1564StepResult struct {
 	FDPass             bool
 	FDVPass            bool
 	StepPass           bool
+	// Method says how the delay figures were taken and what they are.
+	Method string
 }
 
 // Y1564ConfigResult from Y.1564 service configuration test.
@@ -157,12 +157,10 @@ type Y1564PerfResult struct {
 	ServiceID   uint32
 	DurationSec uint32
 	// Rates are information rates: frame bits, without preamble or gap.
-	TargetRateMbps   float64
-	OfferedRateMbps  float64
-	ReceivedRateMbps float64
-	GeneratorLimited bool // the test master sent under 99 % of the target
-	// Method says what the rates count.
-	Method             string
+	TargetRateMbps     float64
+	OfferedRateMbps    float64
+	ReceivedRateMbps   float64
+	GeneratorLimited   bool // the test master sent under 99 % of the target
 	FramesTx           uint64
 	FramesRx           uint64
 	FLRPct             float64
@@ -180,6 +178,8 @@ type Y1564PerfResult struct {
 	FDPass             bool
 	FDVPass            bool
 	ServicePass        bool
+	// Method says how the delay figures were taken and what they are.
+	Method string
 }
 
 // RFC 2889 configuration and results
@@ -335,13 +335,15 @@ type Y1731Config struct {
 // Y1731DelayResult is the outcome of a Y.1731 ETH-DM (delay measurement)
 // test.
 type Y1731DelayResult struct {
-	FramesSent       uint32
-	FramesReceived   uint32
-	FramesLost       uint32
-	DelayMinUs       float64
-	DelayAvgUs       float64
-	DelayMaxUs       float64
-	DelayVariationUs float64
+	FramesSent     uint32
+	FramesReceived uint32
+	FramesLost     uint32
+	DelayMinUs     float64
+	DelayAvgUs     float64
+	DelayMaxUs     float64
+	DelayRangeUs   float64
+	// Method says how the delay figures were taken and what they are.
+	Method string
 }
 
 // Y1731LossResult is the outcome of a Y.1731 ETH-LM (loss measurement) test,
@@ -378,8 +380,8 @@ type MEFConfig struct {
 	EIRMbps           float64
 	CBSBytes          uint32
 	EBSBytes          uint32
-	FDThresholdUs     float64
-	FDVThresholdUs    float64
+	MFDThresholdUs    float64
+	FDRThresholdUs    float64
 	FLRThresholdPct   float64
 	AvailabilityPct   float64
 	ConfigDurationSec uint32
@@ -400,10 +402,10 @@ type MEFStepResult struct {
 	Method        string
 	FramesTx      uint64
 	FramesRx      uint64
-	FDUs          float64
+	MFDUs         float64
 	FDMinUs       float64
 	FDMaxUs       float64
-	FDVUs         float64
+	FDRUs         float64
 	FramesTimed   uint64 // frames whose delay was taken
 	FramesUntimed uint64 // frames back whose delay could not be taken
 	FLRPct        float64
@@ -431,33 +433,33 @@ type MEFPerfResult struct {
 	OfferedRateMbps  float64
 	ReceivedRateMbps float64
 	GeneratorLimited bool // the test master sent under 99 % of the target
-	// Method says what the rates count.
-	Method          string
-	FDMinUs         float64
-	FDAvgUs         float64
-	FDMaxUs         float64
-	FDVUs           float64
-	FramesTimed     uint64 // frames whose delay was taken
-	FramesUntimed   uint64 // frames back whose delay could not be taken
-	FLRPct          float64
-	AvailabilityPct float64
-	FDPassed        bool
-	FDVPassed       bool
-	FLRPassed       bool
-	AvailPassed     bool
-	OverallPassed   bool
+	FDMinUs          float64
+	MFDUs            float64
+	FDMaxUs          float64
+	FDRUs            float64
+	FramesTimed      uint64 // frames whose delay was taken
+	FramesUntimed    uint64 // frames back whose delay could not be taken
+	FLRPct           float64
+	AvailabilityPct  float64
+	MFDPassed        bool
+	FDRPassed        bool
+	FLRPassed        bool
+	AvailPassed      bool
+	OverallPassed    bool
+	// Method says how the delay figures were taken and what they are.
+	Method string
 }
 
 // TSN configuration and results
 
 // TSNConfig holds the parameters of a TSN round-trip latency test.
 type TSNConfig struct {
-	DurationSec  uint32
-	WarmupSec    uint32
-	FrameSize    uint32
-	MaxLatencyNs uint32
-	MaxJitterNs  uint32
-	MaxLossPct   float64
+	DurationSec        uint32
+	WarmupSec          uint32
+	FrameSize          uint32
+	MaxLatencyNs       uint32
+	MaxMeanDeviationNs uint32
+	MaxLossPct         float64
 }
 
 // TSNLatencyResult is the round-trip latency measured by a TSN test.
@@ -470,19 +472,19 @@ type TSNLatencyResult struct {
 	LatencyMaxNs       float64
 	Latency99Ns        float64
 	Latency999Ns       float64
-	JitterNs           float64
+	MeanDeviationNs    float64
 	// The load the limits were to be tested at and the load that was sent, in
 	// percent of line rate.
-	TargetLoadPct    float64
-	OfferedLoadPct   float64
-	GeneratorLimited bool // this computer fell short of the target
-	FramesTx         uint64
-	FramesRx         uint64
-	LossPct          float64
-	LatencyPassed    bool
-	JitterPassed     bool
-	LossPassed       bool
-	OverallPassed    bool
+	TargetLoadPct       float64
+	OfferedLoadPct      float64
+	GeneratorLimited    bool // this computer fell short of the target
+	FramesTx            uint64
+	FramesRx            uint64
+	LossPct             float64
+	LatencyPassed       bool
+	MeanDeviationPassed bool
+	LossPassed          bool
+	OverallPassed       bool
 }
 
 // Traffic generation configuration

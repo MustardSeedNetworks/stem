@@ -99,7 +99,7 @@ describe('Y1564ConfigForm — store sync', () => {
       />,
     );
 
-    const fdv = screen.getByLabelText(/Max Jitter/);
+    const fdv = screen.getByLabelText(/Max FDV/);
     await userEvent.clear(fdv);
     await userEvent.type(fdv, '20');
 

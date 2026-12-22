@@ -295,7 +295,7 @@ func populateTSNParams(modCfg *modtypes.TestConfig, c *TSNTestConfig) {
 	modCfg.Params["warmup_sec"] = c.Warmup
 	modCfg.Params["frame_size"] = c.FrameSize
 	modCfg.Params["max_latency_ns"] = c.MaxLatencyNs
-	modCfg.Params["max_jitter_ns"] = c.MaxJitterNs
+	modCfg.Params["max_mean_deviation_ns"] = c.MaxMeanDeviationNs
 	modCfg.Params["max_loss_pct"] = c.MaxLossPct
 }
 

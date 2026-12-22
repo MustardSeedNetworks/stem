@@ -61,7 +61,7 @@ func testDescriptions() map[string]string {
 		TestRFC6349Throughput: "RFC 6349 TCP throughput (BDP analysis)",
 		TestRFC6349Path:       "RFC 6349 Path analysis (RTT/bandwidth)",
 		// TSN
-		TestTSNLatency: "TSN round-trip latency, jitter and loss",
+		TestTSNLatency: "TSN round-trip latency, mean deviation and loss",
 	}
 }
 

@@ -224,10 +224,10 @@ export const TSNConfigSchema = v.pipe(
       v.minValue(0),
       v.maxValue(1e12, 'Max latency must be ≤ 1 second (1e12 ns)'),
     ),
-    maxJitterNs: v.pipe(
+    maxMeanDeviationNs: v.pipe(
       v.number(),
       v.minValue(0),
-      v.maxValue(1e12, 'Max jitter must be ≤ 1 second (1e12 ns)'),
+      v.maxValue(1e12, 'Max mean deviation must be ≤ 1 second (1e12 ns)'),
     ),
     maxLossPct: v.pipe(
       v.number(),
@@ -236,8 +236,11 @@ export const TSNConfigSchema = v.pipe(
     ),
   }),
   v.forward(
-    v.check((c) => c.maxJitterNs <= c.maxLatencyNs, 'Max jitter must be ≤ max latency'),
-    ['maxJitterNs'],
+    v.check(
+      (c) => c.maxMeanDeviationNs <= c.maxLatencyNs,
+      'Max mean deviation must be ≤ max latency',
+    ),
+    ['maxMeanDeviationNs'],
   ),
 );
 

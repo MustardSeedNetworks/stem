@@ -488,7 +488,7 @@
           "warmupHelp": "Periodo de calentamiento antes de medir."
         },
         "timing": {
-          "maxJitterHelp": "Jitter (desviación media de la ida y vuelta) más alto que se acepta, en nanosegundos.",
+          "maxMeanDeviationHelp": "Distancia media más alta que se acepta entre una ida y vuelta y la media, en nanosegundos.",
           "maxLatencyHelp": "Latency de ida y vuelta más alta que se acepta, en nanosegundos.",
           "maxLossHelp": "Proporción más alta de tramas que se puede perder. 0 no permite ninguna."
         }
@@ -508,8 +508,8 @@
           "help": "Elija los tamaños de trama a probar. RFC 2544 recomienda: 64, 128, 256, 512, 1024, 1280, 1518 bytes."
         },
         "sla": {
-          "fdHelp": "Frame Delay (FD) unidireccional máximo aceptable. Valores típicos: 5-50 ms según la clase de servicio.",
-          "fdvHelp": "Frame Delay Variation (FDV/jitter) máxima aceptable. Valores típicos: 2-10 ms.",
+          "fdHelp": "Retardo medio de ida y vuelta más alto que se acepta (FTD de Y.1564, MFD de MEF).",
+          "fdvHelp": "Cuantil 99,9 % del retardo de ida y vuelta menos el mínimo más alto que se acepta (FDV de Y.1564, FDR de MEF). La cláusula 8.2.2.3 de Y.1564 considera cuestionable la utilidad de un FDV de ida y vuelta.",
           "flrHelp": "Frame Loss Ratio (FLR) máximo aceptable. Valores típicos de SLA: 0,01 % a 0,1 %."
         }
       },

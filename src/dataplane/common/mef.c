@@ -67,8 +67,8 @@ void mef_default_sla(mef_sla_t *sla)
 
     memset(sla, 0, sizeof(*sla));
 
-    sla->fd_threshold_us   = 10000; /* 10ms max delay (in us) */
-    sla->fdv_threshold_us  = 5000;  /* 5ms max jitter (in us) */
+    sla->mfd_threshold_us  = 10000; /* 10ms max delay (in us) */
+    sla->fdr_threshold_us  = 5000;  /* 5ms max delay range (in us) */
     sla->flr_threshold_pct = 0.1;   /* 0.1% max loss */
     sla->availability_pct  = 99.99; /* 99.99% availability */
     sla->mttr_minutes      = 60;    /* 1 hour MTTR */
@@ -170,10 +170,10 @@ int mef_config_test(rfc2544_ctx_t *ctx, const mef_config_t *config, mef_config_r
         step->frames_rx          = trial.packets_recv;
 
         /* Calculate metrics (latency in microseconds) */
-        step->fd_us          = trial.latency.avg_ns / 1000.0;
+        step->mfd_us         = trial.latency.avg_ns / 1000.0;
         step->fd_min_us      = trial.latency.min_ns / 1000.0;
         step->fd_max_us      = trial.latency.max_ns / 1000.0;
-        step->fdv_us         = step->fd_max_us - step->fd_min_us;
+        step->fdr_us         = (trial.latency.p999_ns - trial.latency.min_ns) / 1000.0;
         step->flr_pct        = trial.loss_pct;
         step->frames_timed   = trial.latency.count;
         step->frames_untimed = trial.latency.untimed;
@@ -182,15 +182,15 @@ int mef_config_test(rfc2544_ctx_t *ctx, const mef_config_t *config, mef_config_r
          * has zero delay for want of a sample, which every threshold accepts
          * (#2494, as #1482 and #1732 for Y.1564). */
         if (step->frames_tx == 0 || step->frames_timed == 0 || step->frames_untimed > 0 ||
-            step->fd_us > config->sla.fd_threshold_us ||
-            step->fdv_us > config->sla.fdv_threshold_us ||
+            step->mfd_us > config->sla.mfd_threshold_us ||
+            step->fdr_us > config->sla.fdr_threshold_us ||
             step->flr_pct > config->sla.flr_threshold_pct) {
             step->passed = false;
             all_passed   = false;
         }
 
-        rfc2544_log(LOG_INFO, "  Received: %u kbps, FD: %.1f us, FDV: %.1f us, FLR: %.4f%% - %s",
-                    (uint32_t)(step->received_rate_mbps * 1000), step->fd_us, step->fdv_us,
+        rfc2544_log(LOG_INFO, "  Received: %u kbps, MFD: %.1f us, FDR: %.1f us, FLR: %.4f%% - %s",
+                    (uint32_t)(step->received_rate_mbps * 1000), step->mfd_us, step->fdr_us,
                     step->flr_pct, step->passed ? "PASS" : "FAIL");
     }
 
@@ -260,10 +260,10 @@ int mef_perf_test(rfc2544_ctx_t *ctx, const mef_config_t *config, mef_perf_resul
         information_rate_short(trial.packets_sent, config->frame_size, cir_mbps, trial.elapsed_sec);
 
     /* Delay in microseconds */
-    result->fd_avg_us      = trial.latency.avg_ns / 1000.0;
+    result->mfd_us         = trial.latency.avg_ns / 1000.0;
     result->fd_min_us      = trial.latency.min_ns / 1000.0;
     result->fd_max_us      = trial.latency.max_ns / 1000.0;
-    result->fdv_us         = result->fd_max_us - result->fd_min_us;
+    result->fdr_us         = (trial.latency.p999_ns - trial.latency.min_ns) / 1000.0;
     result->flr_pct        = trial.loss_pct;
     result->frames_timed   = trial.latency.count;
     result->frames_untimed = trial.latency.untimed;
@@ -282,20 +282,20 @@ int mef_perf_test(rfc2544_ctx_t *ctx, const mef_config_t *config, mef_perf_resul
 
     /* Check SLA compliance for each parameter */
     bool delay_measured  = result->frames_timed > 0 && result->frames_untimed == 0;
-    result->fd_passed    = delay_measured && (result->fd_avg_us <= config->sla.fd_threshold_us);
-    result->fdv_passed   = delay_measured && (result->fdv_us <= config->sla.fdv_threshold_us);
+    result->mfd_passed   = delay_measured && (result->mfd_us <= config->sla.mfd_threshold_us);
+    result->fdr_passed   = delay_measured && (result->fdr_us <= config->sla.fdr_threshold_us);
     result->flr_passed   = measured && (result->flr_pct <= config->sla.flr_threshold_pct);
     result->avail_passed = measured && (result->availability_pct >= config->sla.availability_pct);
 
     /* Overall pass requires all SLA parameters to be met */
     result->overall_passed =
-        result->fd_passed && result->fdv_passed && result->flr_passed && result->avail_passed;
+        result->mfd_passed && result->fdr_passed && result->flr_passed && result->avail_passed;
 
     rfc2544_log(LOG_INFO, "Performance Results:");
     rfc2544_log(LOG_INFO, "  Received: %.3f Mbps", result->received_rate_mbps);
-    rfc2544_log(LOG_INFO, "  FD: avg=%.1f, min=%.1f, max=%.1f us", result->fd_avg_us,
+    rfc2544_log(LOG_INFO, "  FD: avg=%.1f, min=%.1f, max=%.1f us", result->mfd_us,
                 result->fd_min_us, result->fd_max_us);
-    rfc2544_log(LOG_INFO, "  FDV: %.1f us, FLR: %.4f%%", result->fdv_us, result->flr_pct);
+    rfc2544_log(LOG_INFO, "  FDR: %.1f us, FLR: %.4f%%", result->fdr_us, result->flr_pct);
     rfc2544_log(LOG_INFO, "  Availability: %.4f%%", result->availability_pct);
     rfc2544_log(LOG_INFO, "Result: %s", result->overall_passed ? "PASS" : "FAIL");
 
@@ -343,31 +343,31 @@ int mef_validate_sla(const mef_perf_result_t *result, const mef_sla_t *sla,
     memset(report, 0, sizeof(*report));
 
     /* Record thresholds */
-    report->fd_threshold_us     = sla->fd_threshold_us;
-    report->fdv_threshold_us    = sla->fdv_threshold_us;
+    report->mfd_threshold_us    = sla->mfd_threshold_us;
+    report->fdr_threshold_us    = sla->fdr_threshold_us;
     report->flr_threshold_pct   = sla->flr_threshold_pct;
     report->avail_threshold_pct = sla->availability_pct;
 
     /* Record measured values */
-    report->fd_measured_us     = result->fd_avg_us;
-    report->fdv_measured_us    = result->fdv_us;
+    report->mfd_measured_us    = result->mfd_us;
+    report->fdr_measured_us    = result->fdr_us;
     report->flr_measured_pct   = result->flr_pct;
     report->avail_measured_pct = result->availability_pct;
 
     /* Check each SLA parameter */
-    report->fd_compliant    = (result->fd_avg_us <= sla->fd_threshold_us);
-    report->fdv_compliant   = (result->fdv_us <= sla->fdv_threshold_us);
+    report->mfd_compliant   = (result->mfd_us <= sla->mfd_threshold_us);
+    report->fdr_compliant   = (result->fdr_us <= sla->fdr_threshold_us);
     report->flr_compliant   = (result->flr_pct <= sla->flr_threshold_pct);
     report->avail_compliant = (result->availability_pct >= sla->availability_pct);
 
     /* Record margins (in same units as thresholds) */
-    report->fd_margin_us     = sla->fd_threshold_us - result->fd_avg_us;
-    report->fdv_margin_us    = sla->fdv_threshold_us - result->fdv_us;
+    report->mfd_margin_us    = sla->mfd_threshold_us - result->mfd_us;
+    report->fdr_margin_us    = sla->fdr_threshold_us - result->fdr_us;
     report->flr_margin_pct   = sla->flr_threshold_pct - result->flr_pct;
     report->avail_margin_pct = result->availability_pct - sla->availability_pct;
 
     /* Overall compliance */
-    report->overall_compliant = report->fd_compliant && report->fdv_compliant &&
+    report->overall_compliant = report->mfd_compliant && report->fdr_compliant &&
                                 report->flr_compliant && report->avail_compliant;
 
     return 0;
@@ -392,9 +392,9 @@ void mef_print_config_results(const mef_config_result_t *result)
         printf("Step %u (%u%% CIR):\n", i + 1, step->step_pct);
         printf("  Offered:  %u kbps\n", (uint32_t)(step->offered_rate_mbps * 1000));
         printf("  Received: %u kbps\n", (uint32_t)(step->received_rate_mbps * 1000));
-        printf("  FD:       %.1f us (min=%.1f, max=%.1f)\n", step->fd_us, step->fd_min_us,
+        printf("  FD:       %.1f us (min=%.1f, max=%.1f)\n", step->mfd_us, step->fd_min_us,
                step->fd_max_us);
-        printf("  FDV:      %.1f us\n", step->fdv_us);
+        printf("  FDR:      %.1f us\n", step->fdr_us);
         printf("  FLR:      %.4f%%\n", step->flr_pct);
         printf("  Result:   %s\n\n", step->passed ? "PASS" : "FAIL");
     }
@@ -413,15 +413,15 @@ void mef_print_perf_results(const mef_perf_result_t *result)
     printf("  Received Rate:    %u kbps\n", (uint32_t)(result->received_rate_mbps * 1000));
     printf("  Frames TX/RX:     %" PRIu64 " / %" PRIu64 "\n", result->frames_tx, result->frames_rx);
     printf("\nLatency:\n");
-    printf("  Frame Delay:      avg=%.1f, min=%.1f, max=%.1f us\n", result->fd_avg_us,
+    printf("  Frame Delay:      avg=%.1f, min=%.1f, max=%.1f us\n", result->mfd_us,
            result->fd_min_us, result->fd_max_us);
-    printf("  Delay Variation:  %.1f us\n", result->fdv_us);
+    printf("  Delay Range:      %.1f us\n", result->fdr_us);
     printf("\nLoss & Availability:\n");
     printf("  Frame Loss Ratio: %.4f%%\n", result->flr_pct);
     printf("  Availability:     %.4f%%\n", result->availability_pct);
     printf("\nSLA Checks:\n");
-    printf("  FD:    %s\n", result->fd_passed ? "PASS" : "FAIL");
-    printf("  FDV:   %s\n", result->fdv_passed ? "PASS" : "FAIL");
+    printf("  MFD:   %s\n", result->mfd_passed ? "PASS" : "FAIL");
+    printf("  FDR:   %s\n", result->fdr_passed ? "PASS" : "FAIL");
     printf("  FLR:   %s\n", result->flr_passed ? "PASS" : "FAIL");
     printf("  Avail: %s\n", result->avail_passed ? "PASS" : "FAIL");
     printf("\nOverall: %s\n", result->overall_passed ? "PASS" : "FAIL");
@@ -442,15 +442,15 @@ static void mef_print_json(const mef_config_result_t *config_result,
             printf("{\"step_pct\":%u,"
                    "\"offered_rate_kbps\":%u,"
                    "\"received_rate_kbps\":%u,"
-                   "\"fd_us\":%.1f,"
+                   "\"mfd_us\":%.1f,"
                    "\"fd_min_us\":%.1f,"
                    "\"fd_max_us\":%.1f,"
-                   "\"fdv_us\":%.1f,"
+                   "\"fdr_us\":%.1f,"
                    "\"flr_pct\":%.4f,"
                    "\"passed\":%s}",
                    step->step_pct, (uint32_t)(step->offered_rate_mbps * 1000),
-                   (uint32_t)(step->received_rate_mbps * 1000), step->fd_us, step->fd_min_us,
-                   step->fd_max_us, step->fdv_us, step->flr_pct, step->passed ? "true" : "false");
+                   (uint32_t)(step->received_rate_mbps * 1000), step->mfd_us, step->fd_min_us,
+                   step->fd_max_us, step->fdr_us, step->flr_pct, step->passed ? "true" : "false");
         }
         printf("]}");
     } else {
@@ -463,23 +463,23 @@ static void mef_print_json(const mef_config_result_t *config_result,
                "\"throughput_kbps\":%u,"
                "\"frames_tx\":%" PRIu64 ","
                "\"frames_rx\":%" PRIu64 ","
-               "\"fd_avg_us\":%.1f,"
+               "\"mfd_us\":%.1f,"
                "\"fd_min_us\":%.1f,"
                "\"fd_max_us\":%.1f,"
-               "\"fdv_us\":%.1f,"
+               "\"fdr_us\":%.1f,"
                "\"flr_pct\":%.4f,"
                "\"availability_pct\":%.4f,"
-               "\"fd_passed\":%s,"
-               "\"fdv_passed\":%s,"
+               "\"mfd_passed\":%s,"
+               "\"fdr_passed\":%s,"
                "\"flr_passed\":%s,"
                "\"avail_passed\":%s,"
                "\"overall_passed\":%s}",
                perf_result->service_id, perf_result->duration_sec,
                (uint32_t)(perf_result->received_rate_mbps * 1000), perf_result->frames_tx,
-               perf_result->frames_rx, perf_result->fd_avg_us, perf_result->fd_min_us,
-               perf_result->fd_max_us, perf_result->fdv_us, perf_result->flr_pct,
-               perf_result->availability_pct, perf_result->fd_passed ? "true" : "false",
-               perf_result->fdv_passed ? "true" : "false",
+               perf_result->frames_rx, perf_result->mfd_us, perf_result->fd_min_us,
+               perf_result->fd_max_us, perf_result->fdr_us, perf_result->flr_pct,
+               perf_result->availability_pct, perf_result->mfd_passed ? "true" : "false",
+               perf_result->fdr_passed ? "true" : "false",
                perf_result->flr_passed ? "true" : "false",
                perf_result->avail_passed ? "true" : "false",
                perf_result->overall_passed ? "true" : "false");
@@ -493,25 +493,25 @@ static void mef_print_csv(const mef_config_result_t *config_result,
                           const mef_perf_result_t   *perf_result)
 {
     if (config_result) {
-        printf("test_phase,service_id,step_pct,offered_kbps,received_kbps,fd_us,fdv_us,flr_pct,"
+        printf("test_phase,service_id,step_pct,offered_kbps,received_kbps,mfd_us,fdr_us,flr_pct,"
                "result\n");
         for (uint32_t i = 0; i < config_result->num_steps; i++) {
             const mef_step_result_t *step = &config_result->steps[i];
             printf("config,%s,%u,%u,%u,%.1f,%.1f,%.4f,%s\n", config_result->service_id,
                    step->step_pct, (uint32_t)(step->offered_rate_mbps * 1000),
-                   (uint32_t)(step->received_rate_mbps * 1000), step->fd_us, step->fdv_us,
+                   (uint32_t)(step->received_rate_mbps * 1000), step->mfd_us, step->fdr_us,
                    step->flr_pct, step->passed ? "PASS" : "FAIL");
         }
     }
     if (perf_result) {
         if (!config_result) {
             printf("test_phase,service_id,duration_sec,throughput_kbps,frames_tx,frames_rx,"
-                   "fd_avg_us,fdv_us,flr_pct,availability_pct,result\n");
+                   "mfd_us,fdr_us,flr_pct,availability_pct,result\n");
         }
         printf("perf,%s,%u,%u,%" PRIu64 ",%" PRIu64 ",%.1f,%.1f,%.4f,%.4f,%s\n",
                perf_result->service_id, perf_result->duration_sec,
                (uint32_t)(perf_result->received_rate_mbps * 1000), perf_result->frames_tx,
-               perf_result->frames_rx, perf_result->fd_avg_us, perf_result->fdv_us,
+               perf_result->frames_rx, perf_result->mfd_us, perf_result->fdr_us,
                perf_result->flr_pct, perf_result->availability_pct,
                perf_result->overall_passed ? "PASS" : "FAIL");
     }
@@ -548,11 +548,11 @@ void mef_print_sla_report(const mef_sla_report_t *report)
 
     printf("\n=== MEF SLA Compliance Report ===\n");
     printf("Frame Delay:     %s (threshold: %.1f us, measured: %.1f us, margin: %.1f us)\n",
-           report->fd_compliant ? "COMPLIANT" : "NON-COMPLIANT", report->fd_threshold_us,
-           report->fd_measured_us, report->fd_margin_us);
+           report->mfd_compliant ? "COMPLIANT" : "NON-COMPLIANT", report->mfd_threshold_us,
+           report->mfd_measured_us, report->mfd_margin_us);
     printf("Delay Variation: %s (threshold: %.1f us, measured: %.1f us, margin: %.1f us)\n",
-           report->fdv_compliant ? "COMPLIANT" : "NON-COMPLIANT", report->fdv_threshold_us,
-           report->fdv_measured_us, report->fdv_margin_us);
+           report->fdr_compliant ? "COMPLIANT" : "NON-COMPLIANT", report->fdr_threshold_us,
+           report->fdr_measured_us, report->fdr_margin_us);
     printf("Frame Loss:      %s (threshold: %.4f%%, measured: %.4f%%, margin: %.4f%%)\n",
            report->flr_compliant ? "COMPLIANT" : "NON-COMPLIANT", report->flr_threshold_pct,
            report->flr_measured_pct, report->flr_margin_pct);

@@ -117,7 +117,7 @@ TEST(tsn_default_config_values)
     tsn_default_config(&config);
 
     ASSERT_EQ(1000000u, config.max_latency_ns);
-    ASSERT_EQ(100000u, config.max_jitter_ns);
+    ASSERT_EQ(100000u, config.max_mean_dev_ns);
     ASSERT_TRUE(config.frame_size >= EXTENDED_MIN_FRAME_SIZE);
 }
 
@@ -155,7 +155,7 @@ TEST(mef_service_frame_delay)
     mef_default_config(&config);
 
     /* Frame delay threshold should be positive (in microseconds) */
-    ASSERT_GT(config.sla.fd_threshold_us, 0.0);
+    ASSERT_GT(config.sla.mfd_threshold_us, 0.0);
 }
 
 TEST(mef_service_frame_loss)

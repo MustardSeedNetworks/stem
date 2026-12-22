@@ -98,7 +98,7 @@ describe('TSNConfigSchema', () => {
     warmup: 0,
     frameSize: 256,
     maxLatencyNs: 1_000_000,
-    maxJitterNs: 100_000,
+    maxMeanDeviationNs: 100_000,
     maxLossPct: 0,
   };
 
@@ -114,7 +114,7 @@ describe('TSNConfigSchema', () => {
     const r = v.safeParse(TSNConfigSchema, {
       ...valid,
       maxLatencyNs: 1000,
-      maxJitterNs: 10_000,
+      maxMeanDeviationNs: 10_000,
     });
     expect(r.success).toBe(false);
   });

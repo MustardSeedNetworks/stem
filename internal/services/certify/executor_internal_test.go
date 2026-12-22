@@ -348,11 +348,11 @@ func TestBuildTSNConfig(t *testing.T) {
 				FrameSize: 0,
 				Duration:  0,
 				Params: map[string]any{
-					"warmup_sec":     uint32(10),
-					"max_latency_ns": uint32(500000),
-					"max_jitter_ns":  uint32(50000),
-					"frame_size":     uint32(256),
-					"duration_sec":   uint32(90),
+					"warmup_sec":            uint32(10),
+					"max_latency_ns":        uint32(500000),
+					"max_mean_deviation_ns": uint32(50000),
+					"frame_size":            uint32(256),
+					"duration_sec":          uint32(90),
 				},
 			},
 			validate: assertTSNCustomParams,
@@ -393,8 +393,8 @@ func assertTSNDefaults(t *testing.T, config *dataplane.TSNConfig) {
 	if config.MaxLatencyNs != defaultTSNMaxLatencyNs {
 		t.Errorf("MaxLatencyNs = %d, want %d", config.MaxLatencyNs, defaultTSNMaxLatencyNs)
 	}
-	if config.MaxJitterNs != defaultTSNMaxJitterNs {
-		t.Errorf("MaxJitterNs = %d, want %d", config.MaxJitterNs, defaultTSNMaxJitterNs)
+	if config.MaxMeanDeviationNs != defaultTSNMaxMeanDevNs {
+		t.Errorf("MaxMeanDeviationNs = %d, want %d", config.MaxMeanDeviationNs, defaultTSNMaxMeanDevNs)
 	}
 	if config.DurationSec != defaultTSNDuration {
 		t.Errorf("DurationSec = %d, want %d", config.DurationSec, defaultTSNDuration)
@@ -424,8 +424,8 @@ func assertTSNCustomParams(t *testing.T, config *dataplane.TSNConfig) {
 	if config.MaxLatencyNs != 500000 {
 		t.Errorf("MaxLatencyNs = %d, want 500000", config.MaxLatencyNs)
 	}
-	if config.MaxJitterNs != 50000 {
-		t.Errorf("MaxJitterNs = %d, want 50000", config.MaxJitterNs)
+	if config.MaxMeanDeviationNs != 50000 {
+		t.Errorf("MaxMeanDeviationNs = %d, want 50000", config.MaxMeanDeviationNs)
 	}
 	if config.FrameSize != 256 {
 		t.Errorf("FrameSize = %d, want 256", config.FrameSize)
@@ -797,8 +797,8 @@ func TestExecuteTSNWithParams(t *testing.T) {
 		{
 			name: "custom latency/jitter",
 			params: map[string]any{
-				"max_latency_ns": uint32(500000),
-				"max_jitter_ns":  uint32(50000),
+				"max_latency_ns":        uint32(500000),
+				"max_mean_deviation_ns": uint32(50000),
 			},
 		},
 		{

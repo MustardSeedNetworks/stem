@@ -129,8 +129,8 @@ func (e *Executor) criteria(testType string, cfg *modtypes.TestConfig) modtypes.
 	}
 	mef := e.buildMEFConfig(cfg)
 	limits := modtypes.Criteria{
-		"maxFdMs":   mef.FDThresholdUs / microsecondsPerMillisecond,
-		"maxFdvMs":  mef.FDVThresholdUs / microsecondsPerMillisecond,
+		"maxMfdMs":  mef.MFDThresholdUs / microsecondsPerMillisecond,
+		"maxFdrMs":  mef.FDRThresholdUs / microsecondsPerMillisecond,
 		"maxFlrPct": mef.FLRThresholdPct,
 	}
 	if testType != "mef_config" {
@@ -282,12 +282,12 @@ func (e *Executor) buildMEFConfig(cfg *modtypes.TestConfig) *dataplane.MEFConfig
 		EIRMbps:   modtypes.GetFloat64Param(cfg.Params, "eir", defaultEIRMbps),
 		CBSBytes:  modtypes.GetUint32Param(cfg.Params, "cbs", 0),
 		EBSBytes:  modtypes.GetUint32Param(cfg.Params, "ebs", 0),
-		FDThresholdUs: microsecondsPerMillisecond * modtypes.GetFloat64Param(
+		MFDThresholdUs: microsecondsPerMillisecond * modtypes.GetFloat64Param(
 			cfg.Params,
 			"fd_threshold_ms",
 			defaultFDThresholdMs,
 		),
-		FDVThresholdUs: microsecondsPerMillisecond * modtypes.GetFloat64Param(
+		FDRThresholdUs: microsecondsPerMillisecond * modtypes.GetFloat64Param(
 			cfg.Params,
 			"fdv_threshold_ms",
 			defaultFDVThresholdMs,

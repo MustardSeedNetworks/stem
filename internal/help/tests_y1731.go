@@ -98,10 +98,10 @@ func y1731FrameDelayMetrics() []Metric {
 			BadMeaning: "Exceeds SLA threshold",
 		},
 		{
-			Name:       "Frame Delay Variation",
-			Unit:       "microseconds",
+			Name:       "Delay Range",
+			Unit:       "microseconds, maximum minus minimum",
 			GoodRange:  "Per SLA definition",
-			BadMeaning: "High jitter may affect quality",
+			BadMeaning: "The delay varies too much for real-time traffic",
 		},
 	}
 }
@@ -111,7 +111,7 @@ func y1731FrameDelayExamples() []Example {
 		{
 			Desc:    "Two-way delay measurement",
 			Command: "stem test -i eth0 --peer 192.0.2.10 -t y1731_delay",
-			Output:  "Delay: 1.234ms, Jitter: 0.089ms",
+			Output:  "Delay: 1.234ms, Range: 0.089ms",
 		},
 	}
 }

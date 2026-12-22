@@ -149,7 +149,7 @@ func TestIMIXLossAndLatencyAreMeasured(t *testing.T) {
 	}
 	got := latency[0].Latency
 	t.Logf("IMIX latency at throughput: avg %.1f us, p99 %.1f us, jitter %.1f us over %d frames",
-		got.AvgNs/1000, got.P99Ns/1000, got.JitterNs/1000, got.Count)
+		got.AvgNs/1000, got.P99Ns/1000, got.MeanDeviationNs/1000, got.Count)
 	if got.Count == 0 || got.AvgNs <= 0 {
 		t.Error("no latency sample came back from the IMIX stream")
 	}

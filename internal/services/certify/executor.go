@@ -30,7 +30,7 @@ const (
 	defaultTSNDuration     = 60      // 60 seconds.
 	defaultTSNFrameSize    = 128     // Smallest standard frame the extended payload fits (stem#1250).
 	defaultTSNMaxLatencyNs = 1000000 // Match WebUI: 1ms.
-	defaultTSNMaxJitterNs  = 100000  // Match WebUI: 100µs.
+	defaultTSNMaxMeanDevNs = 100000  // Match WebUI: 100µs.
 	defaultTSNMaxLossPct   = 0.0     // Every frame must come back.
 )
 
@@ -149,9 +149,9 @@ func criteria(testType string, cfg *modtypes.TestConfig) modtypes.Criteria {
 	case TestTSNLatency:
 		tsn := buildTSNConfig(cfg)
 		return modtypes.Criteria{
-			"maxLatencyNs": float64(tsn.MaxLatencyNs),
-			"maxJitterNs":  float64(tsn.MaxJitterNs),
-			"maxLossPct":   tsn.MaxLossPct,
+			"maxLatencyNs":       float64(tsn.MaxLatencyNs),
+			"maxMeanDeviationNs": float64(tsn.MaxMeanDeviationNs),
+			"maxLossPct":         tsn.MaxLossPct,
 		}
 	default:
 		return nil
@@ -201,12 +201,12 @@ func buildRFC6349Config(cfg *modtypes.TestConfig) *dataplane.RFC6349Config {
 
 func buildTSNConfig(cfg *modtypes.TestConfig) *dataplane.TSNConfig {
 	config := &dataplane.TSNConfig{
-		DurationSec:  modtypes.SafeIntToUint32(cfg.Duration),
-		WarmupSec:    modtypes.GetUint32Param(cfg.Params, "warmup_sec", defaultTSNWarmupSec),
-		FrameSize:    cfg.FrameSize,
-		MaxLatencyNs: modtypes.GetUint32Param(cfg.Params, "max_latency_ns", defaultTSNMaxLatencyNs),
-		MaxJitterNs:  modtypes.GetUint32Param(cfg.Params, "max_jitter_ns", defaultTSNMaxJitterNs),
-		MaxLossPct:   modtypes.GetFloat64Param(cfg.Params, "max_loss_pct", defaultTSNMaxLossPct),
+		DurationSec:        modtypes.SafeIntToUint32(cfg.Duration),
+		WarmupSec:          modtypes.GetUint32Param(cfg.Params, "warmup_sec", defaultTSNWarmupSec),
+		FrameSize:          cfg.FrameSize,
+		MaxLatencyNs:       modtypes.GetUint32Param(cfg.Params, "max_latency_ns", defaultTSNMaxLatencyNs),
+		MaxMeanDeviationNs: modtypes.GetUint32Param(cfg.Params, "max_mean_deviation_ns", defaultTSNMaxMeanDevNs),
+		MaxLossPct:         modtypes.GetFloat64Param(cfg.Params, "max_loss_pct", defaultTSNMaxLossPct),
 	}
 
 	if config.DurationSec == 0 {

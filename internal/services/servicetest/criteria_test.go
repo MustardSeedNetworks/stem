@@ -15,12 +15,14 @@ import (
 func TestResultStatesTheCriteriaTheOperatorSet(t *testing.T) {
 	params := map[string]any{"fd_threshold_ms": 7.5, "fdv_threshold_ms": 2.0, "flr_threshold_pct": 0.0}
 	service := modtypes.Criteria{"maxFdMs": 7.5, "maxFdvMs": 2, "maxFlrPct": 0}
-	withAvailability := maps.Clone(service)
+	// MEF names the mean and the 99.9th percentile above the minimum (MEF 48.1).
+	mef := modtypes.Criteria{"maxMfdMs": 7.5, "maxFdrMs": 2, "maxFlrPct": 0}
+	withAvailability := maps.Clone(mef)
 	withAvailability["minAvailabilityPct"] = 99.99
 
 	for testType, want := range map[string]modtypes.Criteria{
 		"y1564_config": service, "y1564_perf": service, "y1564": service,
-		"mef_config": service, "mef_perf": withAvailability, "mef": withAvailability,
+		"mef_config": mef, "mef_perf": withAvailability, "mef": withAvailability,
 	} {
 		result, err := servicetest.NewExecutorWithDataplane(passingDataplane()).
 			Execute(testType, &modtypes.TestConfig{Interface: "eth0", Duration: 1, Params: params})

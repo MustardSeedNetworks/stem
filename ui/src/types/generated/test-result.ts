@@ -109,7 +109,7 @@ export interface TSNTestConfig {
   warmup: number;
   frameSize: number;
   maxLatencyNs: number;
-  maxJitterNs: number;
+  maxMeanDeviationNs: number;
   maxLossPct: number;
 }
 export interface TrafficGenTestConfig {

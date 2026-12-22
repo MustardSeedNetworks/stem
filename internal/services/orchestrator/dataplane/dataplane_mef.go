@@ -99,8 +99,8 @@ func fillMEFConfig(cCfg *C.mef_config_t, cfg *MEFConfig) {
 	}
 	// A zero threshold is the strictest one, not a request for the default
 	// (#2494): a service asked to lose nothing was judged against 0.1 %.
-	cCfg.sla.fd_threshold_us = C.double(cfg.FDThresholdUs)
-	cCfg.sla.fdv_threshold_us = C.double(cfg.FDVThresholdUs)
+	cCfg.sla.mfd_threshold_us = C.double(cfg.MFDThresholdUs)
+	cCfg.sla.fdr_threshold_us = C.double(cfg.FDRThresholdUs)
 	cCfg.sla.flr_threshold_pct = C.double(cfg.FLRThresholdPct)
 	cCfg.sla.availability_pct = C.double(cfg.AvailabilityPct)
 	if cfg.ConfigDurationSec > 0 {
@@ -138,17 +138,17 @@ func newMEFConfigResult(cResult *C.mef_config_result_t) *MEFConfigResult {
 		step := cResult.steps[i]
 		result.Steps[i] = MEFStepResult{
 			StepPct:          uint32(step.step_pct),
-			Method:           informationRates,
+			Method:           methodMEF,
 			TargetRateMbps:   float64(step.target_rate_mbps),
 			OfferedRateMbps:  float64(step.offered_rate_mbps),
 			ReceivedRateMbps: float64(step.received_rate_mbps),
 			GeneratorLimited: bool(step.generator_limited),
 			FramesTx:         uint64(step.frames_tx),
 			FramesRx:         uint64(step.frames_rx),
-			FDUs:             float64(step.fd_us),
+			MFDUs:            float64(step.mfd_us),
 			FDMinUs:          float64(step.fd_min_us),
 			FDMaxUs:          float64(step.fd_max_us),
-			FDVUs:            float64(step.fdv_us),
+			FDRUs:            float64(step.fdr_us),
 			FramesTimed:      uint64(step.frames_timed),
 			FramesUntimed:    uint64(step.frames_untimed),
 			FLRPct:           float64(step.flr_pct),
@@ -165,21 +165,21 @@ func newMEFPerfResult(cResult *C.mef_perf_result_t) *MEFPerfResult {
 		DurationSec:      uint32(cResult.duration_sec),
 		FramesTx:         uint64(cResult.frames_tx),
 		FramesRx:         uint64(cResult.frames_rx),
-		Method:           informationRates,
+		Method:           methodMEF,
 		TargetRateMbps:   float64(cResult.target_rate_mbps),
 		OfferedRateMbps:  float64(cResult.offered_rate_mbps),
 		ReceivedRateMbps: float64(cResult.received_rate_mbps),
 		GeneratorLimited: bool(cResult.generator_limited),
 		FDMinUs:          float64(cResult.fd_min_us),
-		FDAvgUs:          float64(cResult.fd_avg_us),
+		MFDUs:            float64(cResult.mfd_us),
 		FDMaxUs:          float64(cResult.fd_max_us),
-		FDVUs:            float64(cResult.fdv_us),
+		FDRUs:            float64(cResult.fdr_us),
 		FramesTimed:      uint64(cResult.frames_timed),
 		FramesUntimed:    uint64(cResult.frames_untimed),
 		FLRPct:           float64(cResult.flr_pct),
 		AvailabilityPct:  float64(cResult.availability_pct),
-		FDPassed:         bool(cResult.fd_passed),
-		FDVPassed:        bool(cResult.fdv_passed),
+		MFDPassed:        bool(cResult.mfd_passed),
+		FDRPassed:        bool(cResult.fdr_passed),
 		FLRPassed:        bool(cResult.flr_passed),
 		AvailPassed:      bool(cResult.avail_passed),
 		OverallPassed:    bool(cResult.overall_passed),

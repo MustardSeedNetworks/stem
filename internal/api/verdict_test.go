@@ -348,7 +348,7 @@ func verdictCases() map[string]verdictCase {
 		"tsn_latency": {
 			passed: &dp.TSNLatencyResult{Samples: 10, OverallPassed: true},
 			missed: &dp.TSNLatencyResult{
-				Samples: 10, FramesTx: 100, FramesRx: 10, LossPct: 90, LatencyPassed: true, JitterPassed: true,
+				Samples: 10, FramesTx: 100, FramesRx: 10, LossPct: 90, LatencyPassed: true, MeanDeviationPassed: true,
 			},
 			silent:  &dp.TSNLatencyResult{OverallPassed: true},
 			untimed: &dp.TSNLatencyResult{Samples: 9, Untimed: 1, OverallPassed: true},
