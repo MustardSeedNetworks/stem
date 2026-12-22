@@ -631,7 +631,7 @@
       "auth": "Inicio de sesión",
       "license": "Licencia",
       "server": "Servicio",
-      "reflector": "Configuración del reflector"
+      "reflector": "Configuración de Reflector"
     },
     "bundleWhat": "Un paquete de soporte contiene la configuración, las comprobaciones de estado y el final del registro, sin contraseñas ni claves. Stem no lo envía a ningún sitio: léalo y compártalo usted con soporte.",
     "bundleDownload": "Descargar paquete de soporte"
