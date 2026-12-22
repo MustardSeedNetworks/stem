@@ -251,6 +251,14 @@ func TestCookiesAreIgnoredBesideAnAPIToken(t *testing.T) {
 	if w.Code != http.StatusForbidden {
 		t.Errorf("a token in a second header: status %d, want 403", w.Code)
 	}
+	// Nor does a handler that a token may reach find the administrator's session.
+	if err := s.SessionOfForTest(req); err == nil {
+		t.Error("a request with a token still has the session of its cookies")
+	}
+	req.Header.Del("Authorization")
+	if err := s.SessionOfForTest(req); err != nil {
+		t.Errorf("the cookies alone are no session: %v", err)
+	}
 }
 
 // A run token starts and stops runs with no CSRF token; a read token cannot.

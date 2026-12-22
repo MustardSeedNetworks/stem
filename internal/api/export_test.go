@@ -5,6 +5,7 @@ package api
 import (
 	"encoding/json"
 	"maps"
+	"net/http"
 	"os"
 	"path/filepath"
 	"testing"
@@ -101,3 +102,6 @@ func CaptureLogText(t *testing.T) func() string {
 // APITokensForTest exposes the token store, so a test can hold a token without
 // going through the browser.
 func (s *Server) APITokensForTest() *apitoken.Store { return s.apiTokens }
+
+// SessionOfForTest reports whether a handler asking for r's session gets one.
+func (s *Server) SessionOfForTest(r *http.Request) error { return s.requireAuth(r) }
