@@ -285,6 +285,45 @@ FR-F4). It supersedes the two opt-ins of the 2026-12-16 amendment.
   yet (roots#524), and Settings offers none there. This deliberately
   replaces step 8 of the sequence above, which removed the rollback artifact.
 
+### Amendment 2026-12-22: an update may pause an idle reflector (D-STEM-111)
+
+A reflector-only host holds the run lock all the time, so an install request
+there would wait forever. The daemon now pauses a reflector for an install,
+and never a test run:
+
+- It pauses only when all of these hold: an install request is pending, the
+  checker shows a newer release, the reflector is the run lock's only hold,
+  and the dataplane's reflected-packet counter has not moved for 60 seconds.
+  A rollback request does not pause it.
+- Before it releases the hold, it writes a resume marker,
+  `reflector-resume.json` (securedir, 0600). The marker names an update ID, the
+  from- and to-versions and the reflector's interface and profile. The
+  daemon then stops the reflector and logs `update.reflector_paused`.
+  Releasing the last hold raises the request again, so the trigger installs.
+- The daemon the install starts, or the old one that a failed install
+  restarts, reads and removes the marker at boot. It starts the reflector
+  from the marker and skips autostart. It honours the marker only if it is
+  the from-version or not older than the to-version, and only within 30
+  minutes of the pause. Any other marker is removed and logged as
+  `update.resume_marker_stale`, including one that a later rollback restores
+  from the pre-update state copy.
+- An install that does not restart the daemon (nothing newer, a held
+  release, a failure before the install) leaves the reflector paused until
+  the request is gone and the run lock is free. The daemon then starts it
+  again in-process and logs `update.reflector_resumed` with the outcome. If
+  nothing takes the request within 10 minutes, the daemon drops the request
+  and resumes the reflector.
+- While the reflector holds a newer install back, `GET /api/v1/update`
+  reports `waitingFor`, and Settings > Updates says what the install waits
+  for.
+- A remote generator that pauses for more than 60 seconds may see one brief
+  interruption. That is accepted because automatic installs are opt-in and an
+  Install is an administrator's choice.
+- **Windows never pauses.** It has no request-file trigger, so a paused
+  reflector would stay down until the next daily run. There, an install waits
+  for a daily run that finds the reflector stopped
+  (`waitingFor: reflector_running`).
+
 ## Alternatives considered
 
 - **Shell out to `cosign`.** Rejected. Customer hosts do not have it, and it

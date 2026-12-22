@@ -69,9 +69,12 @@ are kept as a rollback point, and Settings > Updates offers Roll back. A
 rollback restores both, so everything saved since the update is discarded,
 except the update mode. Windows keeps no rollback point yet.
 
-An update never stops a test or reflector run. It waits: an Install or Roll
-back request, or an automatic install that a run blocked, stays queued and
-runs as soon as the last run ends (on Windows, at the next daily run).
+An update never stops a test run. It waits: an Install or Roll back request,
+or an automatic install that a run blocked, stays queued and runs as soon as
+the last run ends (on Windows, at the next daily run). A reflector that is
+the only run and has reflected nothing for a minute is paused for an install
+and started again with the same settings afterwards; on Windows an install
+waits for a daily run that finds the reflector stopped.
 
 The update triggers run --scheduled (the stem-update timer and path units on
 Linux, com.stem.update on macOS, the scheduled task on Windows). It acts only

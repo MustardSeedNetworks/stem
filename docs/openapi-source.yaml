@@ -176,8 +176,11 @@ operations:
       mode must be chosen again. A browser session
       confirms it with a password step-up in the X-Stem-Step-Up header
       (ADR-0013). The request names no version: the update verb resolves and
-      verifies the newest release itself. A running test or reflector run
-      holds the install until it ends.
+      verifies the newest release itself. A running test run holds the
+      install until it ends. A reflector that is the only run is paused once
+      it has been idle for 60 seconds and started again after the install,
+      except on Windows (ADR-0012); GET /api/v1/update reports waitingFor
+      meanwhile.
     tags: [System]
   POST /api/v1/update/rollback:
     summary: Roll back the last update

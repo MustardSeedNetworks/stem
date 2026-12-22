@@ -116,6 +116,8 @@
     "sectionTitle": "Updates",
     "source": "Source",
     "upToDate": "Stem {{version}} is up to date.",
+    "waitingForReflectorIdle": "The install waits for the reflector to go idle. After a minute with no traffic, stem stops the reflector, installs, and starts the reflector again with the same settings.",
+    "waitingForReflectorStop": "The install waits for the reflector. On Windows it runs at the next daily update once the reflector is stopped.",
     "waitingForRun": "The install waits for the running test or reflector to end, then starts."
   },
   "advanced": {

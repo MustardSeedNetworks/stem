@@ -122,6 +122,12 @@ export function UpdateSection(): ReactElement {
         ? t('settings:update.rollbackWaitingForRun')
         : t('settings:update.rollingBack');
     }
+    if (current.waitingFor === 'reflector_in_use') {
+      return t('settings:update.waitingForReflectorIdle');
+    }
+    if (current.waitingFor === 'reflector_running') {
+      return t('settings:update.waitingForReflectorStop');
+    }
     return current.runActive ? t('settings:update.waitingForRun') : t('settings:update.installing');
   };
 
@@ -150,7 +156,12 @@ export function UpdateSection(): ReactElement {
   const availability = state?.availability ?? null;
   const attempt = state?.lastAttempt ?? null;
   const rollback = state?.rollback ?? null;
-  const pending = state?.pendingAction ?? null;
+  // An automatic install a run blocked stays queued even when nothing is
+  // newer; it finds nothing to install, so it is not shown as waiting.
+  const pending =
+    state?.pendingAction === 'install' && !availability?.available
+      ? null
+      : (state?.pendingAction ?? null);
   const done = (next: UpdateState): void => {
     setState(next);
     setDialog(null);

@@ -82,6 +82,7 @@ const offState = {
   rollback: null,
   pendingAction: null,
   runActive: false,
+  waitingFor: null,
 };
 
 test.describe('Update mode, failed save', () => {
