@@ -1,7 +1,8 @@
 import { skipSetupWizard } from '@mustardseednetworks/ui-shared/e2e/auth';
-import { expect, type Page } from '@playwright/test';
+import { expect } from '@playwright/test';
+import type { Stats } from '../src/types/generated/stats';
 import { test } from './fixtures';
-import { PRO_FEATURES, stubLicence } from './helpers/license';
+import { daemonStats, NO_BENCH, NO_BENCH_REASON, runSteps, startOnBench } from './helpers/bench';
 import { useRole } from './helpers/role';
 import { testCheckbox } from './helpers/settings';
 
@@ -23,53 +24,16 @@ import { testCheckbox } from './helpers/settings';
  * So the first step must carry a measured, non-zero rate before the second is
  * accepted as running.
  *
- * Opt-in, for the reasons `reflector-run.spec.ts` gives, plus one: the daemon
- * needs a Professional licence (RFC 2544 is Pro, and the E2E daemon is
- * deliberately unlicensed), a CGO dataplane, and a reflector at the far end.
+ * It needs a licensed daemon with a dataplane and a reflector at the far end:
  *
- *   STEM_E2E_RUN_PLAN_INTERFACE=eth0 STEM_E2E_RUN_PLAN_PEER=172.18.0.2 \
- *   E2E_BASE_URL=https://localhost:18644 \
- *     npx playwright test --project=chromium e2e/run-plan.spec.ts
- *
- * The bench is two Linux containers on one bridge, each running
- * `scripts/e2e-daemon.sh`: one runs `stem reflect -i eth0`, the other started
- * a trial with `stem license --trial` before its daemon and publishes its port.
- * `docs/audits/ST-2_RUN_PLAN_E2E_2026-09-25.md` records the commands.
+ *   ./scripts/run-e2e-dataplane.sh --project=chromium -g 'run plan'
  */
 
-const IFACE = process.env.STEM_E2E_RUN_PLAN_INTERFACE ?? '';
-const PEER = process.env.STEM_E2E_RUN_PLAN_PEER ?? '';
-
-interface Step {
-  testType: string;
-  status: string;
-  result?: { data?: Record<string, unknown> };
-}
-
-interface DaemonStats {
-  testStatus?: string;
-  suiteId?: string;
-  steps?: Step[];
-}
-
-async function daemonStats(page: Page): Promise<DaemonStats> {
-  const response = await page.request.get('/api/v1/stats');
-  return (await response.json()) as DaemonStats;
-}
-
-const TERMINAL = ['completed', 'error', 'cancelled', 'stopped'];
-
 test.describe('run plan', () => {
-  test.skip(
-    !IFACE || !PEER,
-    'set STEM_E2E_RUN_PLAN_INTERFACE and STEM_E2E_RUN_PLAN_PEER to run a real plan against a reflector',
-  );
+  test.skip(NO_BENCH, NO_BENCH_REASON);
 
   test.beforeEach(async ({ page }) => {
     await skipSetupWizard(page);
-    // The bench daemon holds a trial licence; the stub only keeps the picker
-    // live should its licence read race the page.
-    await stubLicence(page, PRO_FEATURES);
     await useRole(page, 'test_master');
   });
 
@@ -80,22 +44,20 @@ test.describe('run plan', () => {
     await page.goto('/tests/benchmark');
     await expect(page.getByTestId('rfc2544-config-form')).toBeVisible({ timeout: 10000 });
 
-    // Frame sizes stay at their defaults: the daemon measures only the first
-    // (#1464). Throughput and latency only, one-second trials.
+    // Throughput and latency only, two frame sizes, one-second trials.
     for (const id of ['rfc2544_frame_loss', 'rfc2544_back_to_back']) {
       await testCheckbox(page, id).uncheck();
     }
     await expect(testCheckbox(page, 'rfc2544_throughput')).toBeChecked();
     await expect(testCheckbox(page, 'rfc2544_latency')).toBeChecked();
     const rfc2544 = page.getByTestId('rfc2544-config-form');
+    for (const size of ['128 B', '256 B', '1024 B', '1280 B', '1518 B (max)']) {
+      await rfc2544.getByRole('checkbox', { name: size, exact: true }).uncheck();
+    }
     await rfc2544.getByLabel('Duration per Test (s)').fill('1');
     await rfc2544.getByLabel('Number of Trials').fill('1');
 
-    await page.getByTestId('interface-select').selectOption(IFACE);
-    await page.getByTestId('peer-input').fill(PEER);
-    const start = page.getByTestId('start-test-button');
-    await expect(start).toBeEnabled();
-    await start.click();
+    const suiteId = await startOnBench(page);
 
     // The daemon's plan is the operator's selection, in selection order.
     await expect
@@ -106,7 +68,7 @@ test.describe('run plan', () => {
 
     // The second step running after the first passed is the ordering claim.
     // Polled as one snapshot, so both statuses come from the same answer.
-    let snapshot: DaemonStats = {};
+    let snapshot: Stats | undefined;
     await expect
       .poll(
         async () => {
@@ -116,38 +78,31 @@ test.describe('run plan', () => {
         { timeout: 120_000, intervals: [250] },
       )
       .toEqual(['passed', 'running']);
-    expect(snapshot.testStatus).toBe('running');
+    expect(snapshot?.testStatus).toBe('running');
 
     // ...and the step that passed measured something on the wire. With the
     // reflector stopped it still reports passed, at 0 pps (#1466), so this is
     // the assertion that fails on that bench, not the one above.
-    const throughput = snapshot.steps?.[0]?.result?.data ?? {};
-    expect(
-      Number(throughput.MaxRatePPS),
-      'RFC 2544 step reported no measured rate',
-    ).toBeGreaterThan(0);
+    const sweep = snapshot?.steps?.[0]?.result?.data as {
+      frameSize: number;
+      data: { MaxRatePPS: number };
+    }[];
+    expect(sweep.map((entry) => entry.frameSize)).toEqual([64, 512]);
+    for (const { frameSize, data } of sweep) {
+      expect(data.MaxRatePPS, `${frameSize}-byte frames measured no rate`).toBeGreaterThan(0);
+    }
 
     // The page renders the same plan the daemon published.
     await expect(page.getByTestId('run-plan-step-0')).toHaveAttribute('data-status', 'passed');
     await expect(page.getByTestId('run-plan-step-1')).toHaveAttribute('data-status', 'running');
 
     // The second step finishes in the same run.
-    let done: DaemonStats = {};
-    await expect
-      .poll(
-        async () => {
-          done = await daemonStats(page);
-          return TERMINAL.includes(done.testStatus ?? '');
-        },
-        { timeout: 60_000 },
-      )
-      .toBe(true);
-    expect(done.suiteId).toBe(snapshot.suiteId);
-    expect(done.steps?.[0]?.status).toBe('passed');
+    const done = await runSteps(page, suiteId, 60_000);
+    expect(done[0]?.status).toBe('passed');
     // The live step list closes with the run; the results card keeps the plan.
     await expect(page.getByTestId('run-plan-result-1')).toHaveAttribute(
       'data-status',
-      done.steps?.[1]?.status ?? '',
+      done[1]?.status ?? '',
     );
   });
 });

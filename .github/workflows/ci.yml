@@ -1657,6 +1657,71 @@ jobs:
       smoke-command: cd ui && E2E_ADMIN_PASSWORD="$(cat /tmp/stem-e2e-admin-password)" E2E_BASE_URL=https://localhost:8444 PLAYWRIGHT_IGNORE_HTTPS_ERRORS=true npx playwright test --grep @smoke
 
 
+  # ============================================================================
+  # E2E on a real dataplane
+  # ============================================================================
+  # The e2e job's daemon is CGO-free and unlicensed, so it can refuse a test but
+  # never run one. This job builds the product as the Linux packages do and runs
+  # the specs that start tests, against a second stem across a veth pair
+  # (scripts/run-e2e-dataplane.sh). It is not a container job because the bench
+  # makes a network namespace, which needs the runner's own root.
+  e2e-dataplane:
+    name: E2E (dataplane)
+    needs: [changes, build-ui]
+    if: |
+      !cancelled() &&
+      (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-ci') || fromJSON(needs.changes.outputs.filters).full_ci == 'true') &&
+      (github.event_name != 'pull_request' || github.event.pull_request.draft == false) &&
+      needs.build-ui.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: MustardSeedNetworks/.github/.github/actions/setup-node@aa200c4056b6052c9d1a2343af95f49be61458e7 # v1.26.0
+
+      - name: Set up Go
+        uses: MustardSeedNetworks/.github/.github/actions/setup-go@aa200c4056b6052c9d1a2343af95f49be61458e7 # v1.26.0
+
+      - name: Install the dataplane's build dependencies
+        timeout-minutes: 10
+        uses: MustardSeedNetworks/.github/.github/actions/apt-install@aa200c4056b6052c9d1a2343af95f49be61458e7 # v1.26.0
+        with:
+          packages: clang-18 libbpf-dev libelf-dev libxdp-dev zlib1g-dev
+
+      - name: Download built UI assets
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: backend-ui-dist
+          path: internal/api/ui/
+
+      - name: Build stem with the dataplane
+        run: |
+          make CC=clang-18 dataplane
+          CC=clang-18 CGO_ENABLED=1 make quick
+
+      - name: Install Playwright
+        working-directory: ui
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Run every test module between two daemons
+        env:
+          E2E_SKIP_BUILD: '1'
+        run: ./scripts/run-e2e-dataplane.sh --project=chromium
+
+      - name: Upload the report
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-dataplane-report
+          path: ui/playwright-report/
+          retention-days: 7
+
   # Phone width (owner 2026-09-15: everything works at 390x844). The fleet's one
   # definition of "works" lives in MustardSeedNetworks/.github; this job points
   # it at stem's own daemon, since every route is behind a session and a static
@@ -1846,6 +1911,7 @@ jobs:
       - darwin-compile-check
       - windows-install
       - e2e
+      - e2e-dataplane
       - phone-width
       - codeql-alert-gate
       - release-pr-freshness
@@ -1868,7 +1934,7 @@ jobs:
           # every path filter is true, so a skip there means a broken `if` and
           # would let code land untested.
           if [ "$EVENT_NAME" = "merge_group" ]; then
-            for job in race e2e windows-install; do
+            for job in race e2e e2e-dataplane windows-install; do
               result=$(echo "$RESULTS" | jq -r --arg job "$job" '.[$job].result // "missing"')
               if [ "$result" != "success" ]; then
                 echo "::error::$job must succeed in the merge queue, got $result."

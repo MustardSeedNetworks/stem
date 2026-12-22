@@ -1,0 +1,118 @@
+#!/bin/sh
+#
+# Run the specs that need a dataplane against a real stem on a real link.
+#
+# The suite's daemon (scripts/run-e2e.sh, and ci.yml's e2e job) is CGO-free and
+# unlicensed, so nothing on it can start a test. This builds the bench those
+# specs ask for on one Linux host: a veth pair whose far end sits in its own
+# network namespace with `stem reflect` on it, and a test master on the near end
+# holding a trial licence. Needs sudo, for the namespace, the link and the raw
+# sockets, and a CGO build (`make build`, or `make dataplane` and `make quick`).
+#
+#   ./scripts/run-e2e-dataplane.sh [playwright options]
+#
+# It runs every spec that needs the bench; -g narrows it.
+#
+# E2E_SKIP_BUILD=1 reuses the current bin/stem.
+set -eu
+
+repo_dir=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
+near=stem-e2e0
+far=stem-e2e1
+netns=stem-e2e-peer
+near_ip=192.0.2.1
+far_ip=192.0.2.2
+
+if [ "$(uname -s)" != Linux ]; then
+  printf '%s\n' 'the dataplane is Linux only; run this on a Linux host' >&2
+  exit 2
+fi
+
+run_dir=$(mktemp -d "${TMPDIR:-/tmp}/stem-e2e-dataplane.XXXXXX")
+master_pid=
+
+cleanup() {
+  exit_status=$?
+  trap - EXIT HUP INT TERM
+  if [ -n "$master_pid" ] && kill "$master_pid" 2>/dev/null; then
+    wait "$master_pid" 2>/dev/null || true
+  fi
+  # The peer's processes are the namespace's only ones.
+  sudo ip netns pids "$netns" 2>/dev/null | xargs -r sudo kill 2>/dev/null || true
+  sudo ip netns del "$netns" 2>/dev/null || true
+  sudo ip link del "$near" 2>/dev/null || true
+  if [ "$exit_status" -ne 0 ]; then
+    for log in master peer reflect; do
+      printf '\n%s log:\n' "$log" >&2
+      # The page polls /stats four times a second, which would bury the rest.
+      grep -v 'pattern=/api/v1/stats' "$run_dir/$log.log" 2>/dev/null | tail -100 >&2 || true
+    done
+  fi
+  rm -rf "$run_dir"
+  exit "$exit_status"
+}
+trap cleanup EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+cd "$repo_dir"
+if [ "${E2E_SKIP_BUILD:-0}" != 1 ]; then
+  make --no-print-directory build
+fi
+
+sudo ip netns add "$netns"
+sudo ip link add "$near" type veth peer name "$far" netns "$netns"
+sudo ip addr add "$near_ip/30" dev "$near"
+sudo ip link set "$near" up
+sudo ip netns exec "$netns" ip addr add "$far_ip/30" dev "$far"
+sudo ip netns exec "$netns" ip link set lo up
+sudo ip netns exec "$netns" ip link set "$far" up
+
+wait_ready() {
+  attempt=0
+  until "$@" >/dev/null 2>&1; do
+    if [ "$attempt" -ge 120 ]; then
+      printf 'not ready after 30 s: %s\n' "$*" >&2
+      exit 1
+    fi
+    attempt=$((attempt + 1))
+    sleep 0.25
+  done
+}
+
+# Both daemons run as this user, with only the capabilities a packaged install
+# grants the service. Root is needed just to enter the namespace.
+sudo setcap cap_net_raw,cap_net_admin=ep "$repo_dir/bin/stem"
+in_netns() {
+  sudo ip netns exec "$netns" sudo -u "$(id -un)" env STEM_DATA_DIR="$run_dir/peer" "$@"
+}
+
+# The peer: a daemon of its own, told to reflect from its command line.
+mkdir -m 0700 "$run_dir/peer"
+in_netns "$repo_dir/scripts/e2e-daemon.sh" "$run_dir/peer" 8444 >"$run_dir/peer.log" 2>&1 &
+wait_ready in_netns curl -skf https://127.0.0.1:8444/health/ready
+in_netns "$repo_dir/bin/stem" reflect -i "$far" >"$run_dir/reflect.log" 2>&1 &
+
+# The test master, on a trial licence: every standard it runs is a Pro one.
+mkdir -m 0700 "$run_dir/master"
+STEM_DATA_DIR="$run_dir/master" "$repo_dir/bin/stem" license --trial >"$run_dir/trial.log" 2>&1 || {
+  cat "$run_dir/trial.log" >&2
+  exit 1
+}
+port=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1]); s.close()')
+"$repo_dir/scripts/e2e-daemon.sh" "$run_dir/master" "$port" >"$run_dir/master.log" 2>&1 &
+master_pid=$!
+
+wait_ready curl -skf "https://127.0.0.1:$port/health/ready"
+
+# One daemon, one run at a time: a run owns the daemon, so one worker.
+cd "$repo_dir/ui"
+E2E_ADMIN_PASSWORD=$(cat "$run_dir/master/admin-password") \
+E2E_BASE_URL="https://localhost:$port" \
+PLAYWRIGHT_IGNORE_HTTPS_ERRORS=true \
+STEM_E2E_REFLECTOR=1 \
+STEM_E2E_RUN_PLAN_INTERFACE=$near \
+STEM_E2E_RUN_PLAN_PEER=$far_ip \
+  npx playwright test --workers=1 "$@" \
+  e2e/history-run.spec.ts e2e/module-runs.spec.ts e2e/reflector-run.spec.ts e2e/run-plan.spec.ts
