@@ -3,13 +3,20 @@ set -e
 
 is_purge=0
 is_final_remove=0
+close_firewall=0
 case "$1" in
-    purge|0)
+    purge)
         is_purge=1
         is_final_remove=1
+        close_firewall=1
         ;;
     remove)
         is_final_remove=1
+        ;;
+    # rpm has no purge, so its removal keeps the data, as dpkg's remove does.
+    0)
+        is_final_remove=1
+        close_firewall=1
         ;;
 esac
 
@@ -24,7 +31,7 @@ if [ "$1" = purge ] && [ -e /usr/share/debconf/confmodule ]; then
     db_stop
 fi
 
-if [ "$is_purge" -eq 1 ]; then
+if [ "$close_firewall" -eq 1 ]; then
     if command -v ufw >/dev/null 2>&1; then
         ufw delete allow 8444/tcp >/dev/null 2>&1 || true
     fi
@@ -32,7 +39,9 @@ if [ "$is_purge" -eq 1 ]; then
         firewall-cmd --permanent --remove-port=8444/tcp >/dev/null 2>&1 || true
         firewall-cmd --reload >/dev/null 2>&1 || true
     fi
+fi
 
+if [ "$is_purge" -eq 1 ]; then
     if getent passwd stem >/dev/null 2>&1; then
         userdel stem >/dev/null 2>&1 || true
     fi
@@ -42,7 +51,7 @@ if [ "$is_purge" -eq 1 ]; then
 
     rm -rf /etc/stem /var/lib/stem /var/log/stem
 elif [ "$is_final_remove" -eq 1 ]; then
-    echo "Stem removed. Data preserved in /var/lib/stem"
+    echo "Stem removed. Its data is kept in /var/lib/stem, its settings in /etc/stem and its logs in /var/log/stem."
 fi
 
 if command -v systemctl >/dev/null 2>&1; then

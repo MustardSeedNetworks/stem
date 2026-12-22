@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# Remove Stem from macOS:  sudo ./uninstall.sh [--purge]
+# Remove Stem from macOS:  sudo /usr/local/stem/uninstall.sh [--purge]
 #
 # Without --purge the launchd services and the binary are removed, and
 # auth/, certs/, data/ and logs/ stay in /usr/local/stem
@@ -26,6 +26,7 @@ esac
 # Nothing trusted is not an error worth stopping for, but whatever it says is
 # shown.
 if [[ -x "$INSTALL_DIR/stem" ]]; then
+    echo "Removing Stem's certificate from the System keychain; if it is the last one this Mac trusts, macOS asks for an administrator's password in a window."
     "$INSTALL_DIR/stem" install-ca --uninstall \
         || echo "warning: could not remove Stem's certificate from the trust store (shown above); if it was trusted, run: sudo $INSTALL_DIR/stem install-ca --uninstall" >&2
 fi
@@ -40,6 +41,14 @@ if [[ "$(readlink /usr/local/bin/stem)" == "$INSTALL_DIR/stem" ]]; then
 fi
 # The Applications entry the .pkg installs, which runs `stem open`.
 rm -rf /Applications/Stem.app
+
+# Where install-ca records what it trusted; empty once that trust is gone.
+rmdir "/Library/Application Support/Stem" 2>/dev/null || true
+
+# Forget the package receipts, or macOS still lists Stem as installed.
+for id in com.stem.pkg com.stem.trust.pkg com.stem.autoupdate.pkg com.stem.open-setup.pkg; do
+    pkgutil --forget "$id" >/dev/null 2>&1 || true
+done
 
 if [[ "$PURGE" == true ]]; then
     rm -rf "$INSTALL_DIR"

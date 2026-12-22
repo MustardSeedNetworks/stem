@@ -458,10 +458,24 @@ and starts it again; `auth/`, `certs/`, `data/` and `cli/` are never touched.
 The installer's "Trust Stem's certificate" choice is ticked by default ("Lets
 your browser open Stem without a security warning"); it runs
 `stem install-ca` once the service has written its certificate, and a failure
-there never fails the install. Remove Stem with `uninstall.sh` from the
-tarball; it also removes that trust. On Linux the `.deb` and `.rpm` point the
+there never fails the install. Remove Stem with
+`sudo /usr/local/stem/uninstall.sh`, which the `.pkg` puts there; it also removes
+that trust, and `--purge` deletes your data. On Linux the `.deb` and `.rpm` point the
 operator at Trust this certificate in the web UI and change no trust store;
 removing the package runs `stem install-ca --uninstall` in case it was used.
+
+`sudo apt remove stem` and `sudo dnf remove stem` keep the data in
+`/var/lib/stem`, the settings in `/etc/stem` and the logs in `/var/log/stem`,
+and a later install picks them up again. To delete them too:
+
+```bash
+# Debian / Ubuntu
+sudo apt purge stem
+
+# RHEL / Fedora: rpm has no purge, so after `sudo dnf remove stem`
+sudo rm -rf /etc/stem /var/lib/stem /var/log/stem
+sudo userdel stem
+```
 
 The `.pkg` also puts Stem in `/Applications`, the `.deb` and `.rpm` list it in the
 app menu, and the Windows MSI gives it a Start Menu shortcut. Each runs `stem
