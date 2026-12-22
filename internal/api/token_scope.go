@@ -109,6 +109,7 @@ func (s *Server) admitAPIToken(w http.ResponseWriter, r *http.Request, value str
 		s.sendRouteFeatureGate(w, r, license.FeatureAPITokens)
 		return
 	}
+	s.apiTokens.NoteUse(token.ID)
 	next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), apiTokenKey{}, token)))
 }
 
@@ -141,6 +142,15 @@ func (s *Server) scopeGate(scope string) route.Middleware {
 			writeError(w, r, errTokenNotHere)
 		})
 	}
+}
+
+// TokenScope is the API token scope that one method of a route with the given
+// Scope needs, or "" when no token may use it or none is needed.
+func TokenScope(routeScope, method string) string {
+	if scope := scopeFor(routeScope, method); scope != ScopeBrowser {
+		return string(scope)
+	}
+	return ""
 }
 
 // scopeFor is the token scope one method of a route needs. What it returns

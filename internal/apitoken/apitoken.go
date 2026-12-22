@@ -62,6 +62,13 @@ const (
 
 	// lastUsedStep is how often a token's last use is written down.
 	lastUsedStep = 10 * time.Minute
+
+	// MaxRunAge is how long a run token can last. One that never expired would
+	// be, once leaked, a standing traffic generator.
+	MaxRunAge = 365 * 24 * time.Hour
+	// clockSlack forgives a client whose clock is ahead when it asks for the
+	// longest a run token can last.
+	clockSlack = time.Hour
 )
 
 var (
@@ -79,6 +86,10 @@ var (
 	ErrScope = errors.New("API token scope is not read or run")
 	// ErrExpiry refuses an expiry for a new token.
 	ErrExpiry = errors.New("API token expiry is not in the future")
+	// ErrRunExpiry refuses a run token without an expiry within MaxRunAge.
+	ErrRunExpiry = errors.New("API token with the run scope must expire within 365 days")
+	// ErrNameTaken refuses the name of a token that is in force.
+	ErrNameTaken = errors.New("API token name is in use")
 	// ErrUnusable reports a token file this version cannot use. Every token is
 	// refused until it is dealt with.
 	ErrUnusable = errors.New("the API token file cannot be used")
@@ -120,6 +131,10 @@ type Token struct {
 	LastUsedAt time.Time `json:"lastUsedAt,omitzero"`
 }
 
+func (t Token) expired(now time.Time) bool {
+	return !t.ExpiresAt.IsZero() && !now.Before(t.ExpiresAt)
+}
+
 type storedToken struct {
 	Token
 
@@ -140,12 +155,14 @@ type Store struct {
 	mu       sync.Mutex
 	tokens   []storedToken
 	unusable error
+	// useNoted is when each token's last use was noted, saved or not.
+	useNoted map[string]time.Time
 }
 
 // Open reads the tokens kept under dataDir, which must be absolute. The Store
 // it returns always answers: with an error it refuses every token.
 func Open(dataDir string, trust securedir.Options) (*Store, error) {
-	s := &Store{dir: filepath.Join(dataDir, DirName), trust: trust, now: time.Now}
+	s := &Store{dir: filepath.Join(dataDir, DirName), trust: trust, now: time.Now, useNoted: map[string]time.Time{}}
 	s.tokens, s.unusable = s.load()
 	return s, s.unusable
 }
@@ -185,7 +202,9 @@ func (s *Store) load() ([]storedToken, error) {
 func (s *Store) path() string { return filepath.Join(s.dir, fileName) }
 
 // saveLocked replaces the file with tokens, and adopts them only once they
-// are on disk: a change that would not survive a restart did not happen.
+// are on disk: a change that would not survive a restart did not happen. The
+// file is replaced in one step: securedir writes a new one beside it, flushes
+// that and renames it over the old one, so a crash leaves one or the other.
 func (s *Store) saveLocked(tokens []storedToken) error {
 	data, err := json.Marshal(tokenFile{Format: fileFormat, Tokens: tokens})
 	if err != nil {
@@ -199,7 +218,8 @@ func (s *Store) saveLocked(tokens []storedToken) error {
 }
 
 // Create issues a token and returns it with its description. This is the only
-// time the token itself exists here. A zero expiresAt never expires.
+// time the token itself exists here. A zero expiresAt never expires, which only
+// a read token may do. A name is free again once its token has expired.
 func (s *Store) Create(name string, scope Scope, expiresAt time.Time) (string, Token, error) {
 	name = strings.TrimSpace(name)
 	if name == "" || utf8.RuneCountInString(name) > MaxNameLength ||
@@ -215,8 +235,16 @@ func (s *Store) Create(name string, scope Scope, expiresAt time.Time) (string, T
 	if !expiresAt.IsZero() && !expiresAt.After(now) {
 		return "", Token{}, ErrExpiry
 	}
+	if scope == Run && (expiresAt.IsZero() || expiresAt.After(now.Add(MaxRunAge+clockSlack))) {
+		return "", Token{}, ErrRunExpiry
+	}
 	if s.unusable != nil {
 		return "", Token{}, s.unusable
+	}
+	if slices.ContainsFunc(s.tokens, func(t storedToken) bool {
+		return strings.EqualFold(t.Name, name) && !t.expired(now)
+	}) {
+		return "", Token{}, ErrNameTaken
 	}
 	if len(s.tokens) >= MaxTokens {
 		return "", Token{}, ErrFull
@@ -258,20 +286,62 @@ func (s *Store) Authenticate(plaintext string) (Token, error) {
 	if at < 0 {
 		return Token{}, ErrInvalid
 	}
-	now := s.now().UTC()
 	token := s.tokens[at].Token
-	if !token.ExpiresAt.IsZero() && !now.Before(token.ExpiresAt) {
+	if token.expired(s.now()) {
 		return Token{}, ErrExpired
 	}
-	if now.Sub(token.LastUsedAt) >= lastUsedStep {
-		used := slices.Clone(s.tokens)
-		used[at].LastUsedAt = now
-		if err := s.saveLocked(used); err != nil {
-			// The token is good; only the record of its use is missing.
-			logging.Warn("the last use of an API token was not saved", "tokenId", token.ID, "error", err)
-		}
-	}
 	return token, nil
+}
+
+// NoteUse records that the token with the given ID was used now. It writes at
+// most once in ten minutes, a write that failed included: every request waits
+// for the store, and one that cannot be written must not slow each of them.
+func (s *Store) NoteUse(id string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	at := s.indexLocked(id)
+	if at < 0 {
+		return
+	}
+	now := s.now().UTC()
+	noted := s.useNoted[id]
+	if last := s.tokens[at].LastUsedAt; last.After(noted) {
+		noted = last
+	}
+	if now.Sub(noted) < lastUsedStep {
+		return
+	}
+	s.useNoted[id] = now
+	used := slices.Clone(s.tokens)
+	used[at].LastUsedAt = now
+	if err := s.saveLocked(used); err != nil {
+		// The token is good; only the record of its use is missing.
+		logging.Warn("the last use of an API token was not saved", "tokenId", id, "error", err)
+	}
+}
+
+// Left returns how long the token with the given ID will still be accepted, 0
+// for one that does not expire, or why it is not: [ErrInvalid] or [ErrExpired].
+func (s *Store) Left(id string) (time.Duration, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	at := s.indexLocked(id)
+	if at < 0 || s.unusable != nil {
+		return 0, ErrInvalid
+	}
+	token, now := s.tokens[at], s.now()
+	switch {
+	case token.expired(now):
+		return 0, ErrExpired
+	case token.ExpiresAt.IsZero():
+		return 0, nil
+	default:
+		return token.ExpiresAt.Sub(now), nil
+	}
+}
+
+func (s *Store) indexLocked(id string) int {
+	return slices.IndexFunc(s.tokens, func(t storedToken) bool { return t.ID == id })
 }
 
 // List describes every token, newest first.
@@ -295,7 +365,7 @@ func (s *Store) Revoke(id string) (Token, error) {
 	if s.unusable != nil {
 		return Token{}, s.unusable
 	}
-	at := slices.IndexFunc(s.tokens, func(t storedToken) bool { return t.ID == id })
+	at := s.indexLocked(id)
 	if at < 0 {
 		return Token{}, ErrNotFound
 	}

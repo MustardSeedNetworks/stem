@@ -117,6 +117,10 @@ func mapStartError(err error) error {
 // the operating system's cause when roots recognises it (permission, a
 // read-only file system), else an internal fault that says what was lost.
 func storageError(err error, what string) error {
+	// Whoever failed may already have said what and what to do.
+	if e, ok := errors.AsType[*apierr.Error](err); ok {
+		return e
+	}
 	if e := classify.Cause(err); e != nil {
 		return e
 	}

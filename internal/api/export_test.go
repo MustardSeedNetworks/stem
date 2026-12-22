@@ -105,3 +105,13 @@ func (s *Server) APITokensForTest() *apitoken.Store { return s.apiTokens }
 
 // SessionOfForTest reports whether a handler asking for r's session gets one.
 func (s *Server) SessionOfForTest(r *http.Request) error { return s.requireAuth(r) }
+
+// ReopenAPITokensForTest reads the token file again, as a restart does.
+func (s *Server) ReopenAPITokensForTest(t *testing.T) {
+	t.Helper()
+	store, err := openAPITokens(s.dataDir, s.stateTrust)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.apiTokens = store
+}

@@ -1731,7 +1731,6 @@ paths:
                 - Reflector
     /api/v1/runs:
         delete:
-            description: Requires a read-scoped token.
             operationId: deleteApiV1Runs
             responses:
                 "401":
@@ -1745,7 +1744,7 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Error'
-                    description: Read scope required, or CSRF token missing or invalid.
+                    description: Missing or invalid CSRF token.
                 "405":
                     content:
                         application/json:
@@ -1810,7 +1809,6 @@ paths:
                 - Runs
     /api/v1/runs/{id}:
         delete:
-            description: Requires a read-scoped token.
             operationId: deleteApiV1RunsId
             responses:
                 "401":
@@ -1824,7 +1822,7 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Error'
-                    description: Read scope required, or CSRF token missing or invalid.
+                    description: Missing or invalid CSRF token.
                 "405":
                     content:
                         application/json:
@@ -2386,7 +2384,7 @@ paths:
                 - Authentication
         post:
             description: |
-                Takes {name, scope, expiresAt}: scope is read or run, and a token with no expiresAt never expires. Needs a Pro license and a step-up token (X-Stem-Step-Up). The answer carries the token in secret, once; Stem keeps only its hash.
+                Takes {name, scope, expiresAt}: scope is read or run. A run token has to expire within 365 days; a read token with no expiresAt never does. The name must differ from every token in force. Needs a Pro license and a step-up token (X-Stem-Step-Up). The answer carries the token in secret, once; Stem keeps only its hash.
             operationId: postApiV1Tokens
             responses:
                 "401":
@@ -2433,6 +2431,8 @@ paths:
                 - Authentication
     /api/v1/tokens/{id}:
         delete:
+            description: |
+                Takes effect on the next request, and stops a run the token started.
             operationId: deleteApiV1TokensId
             responses:
                 "401":

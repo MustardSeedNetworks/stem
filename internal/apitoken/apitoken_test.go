@@ -4,6 +4,7 @@ package apitoken_test
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -37,7 +38,15 @@ func mustOpen(t *testing.T, dataDir string) *apitoken.Store {
 
 func create(t *testing.T, s *apitoken.Store, scope apitoken.Scope) (string, apitoken.Token) {
 	t.Helper()
-	plaintext, token, err := s.Create("ci", scope, time.Time{})
+	list, err := s.List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var expires time.Time
+	if scope == apitoken.Run {
+		expires = time.Now().Add(24 * time.Hour)
+	}
+	plaintext, token, err := s.Create(fmt.Sprintf("ci %d", len(list)), scope, expires)
 	if err != nil {
 		t.Fatalf("Create: %v", err)
 	}
@@ -145,12 +154,10 @@ func TestLastUseIsRecordedInSteps(t *testing.T) {
 	start := startTime()
 	now := start
 	s.SetClock(func() time.Time { return now })
-	plaintext, _ := create(t, s, apitoken.Read)
+	_, token := create(t, s, apitoken.Read)
 	used := func() time.Time {
 		t.Helper()
-		if _, err := s.Authenticate(plaintext); err != nil {
-			t.Fatal(err)
-		}
+		s.NoteUse(token.ID)
 		list, err := mustOpen(t, dir).List()
 		if err != nil {
 			t.Fatal(err)
@@ -167,6 +174,158 @@ func TestLastUseIsRecordedInSteps(t *testing.T) {
 	now = start.Add(10 * time.Minute)
 	if got := used(); !got.Equal(now) {
 		t.Errorf("a use ten minutes later left %s", got)
+	}
+}
+
+// A use that cannot be saved is noted all the same, so that the next requests do
+// not each wait for a write that fails.
+func TestAFailedNoteIsNotTriedAgainAtOnce(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	s := mustOpen(t, dir)
+	now := startTime()
+	s.SetClock(func() time.Time { return now })
+	plaintext, token := create(t, s, apitoken.Read)
+	store := filepath.Join(dir, apitoken.DirName)
+	if err := os.Rename(store, store+".away"); err != nil {
+		t.Fatal(err)
+	}
+	s.NoteUse(token.ID)
+	if err := os.Rename(store+".away", store); err != nil {
+		t.Fatal(err)
+	}
+	lastUse := func() time.Time {
+		t.Helper()
+		list, err := mustOpen(t, dir).List()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return list[0].LastUsedAt
+	}
+	s.NoteUse(token.ID)
+	if got := lastUse(); !got.IsZero() {
+		t.Errorf("the write was tried again at once: %s", got)
+	}
+	if _, err := s.Authenticate(plaintext); err != nil {
+		t.Errorf("the token after a failed note: %v", err)
+	}
+	now = now.Add(10 * time.Minute)
+	s.NoteUse(token.ID)
+	if got := lastUse(); !got.Equal(now) {
+		t.Errorf("ten minutes later the use is recorded as %s", got)
+	}
+}
+
+func TestARunTokenHasToExpire(t *testing.T) {
+	t.Parallel()
+	s := mustOpen(t, t.TempDir())
+	now := startTime()
+	s.SetClock(func() time.Time { return now })
+	year := now.AddDate(0, 0, 365)
+	for name, expires := range map[string]time.Time{"never": {}, "after 366 days": year.AddDate(0, 0, 1)} {
+		if _, _, err := s.Create("ci", apitoken.Run, expires); !errors.Is(err, apitoken.ErrRunExpiry) {
+			t.Errorf("a run token that expires %s: %v, want ErrRunExpiry", name, err)
+		}
+	}
+	_, token, err := s.Create("ci", apitoken.Run, year)
+	if err != nil {
+		t.Fatalf("a run token for 365 days: %v", err)
+	}
+	if left, leftErr := s.Left(token.ID); leftErr != nil || left != year.Sub(now) {
+		t.Errorf("Left = %v, %v", left, leftErr)
+	}
+	now = year
+	if _, leftErr := s.Left(token.ID); !errors.Is(leftErr, apitoken.ErrExpired) {
+		t.Errorf("Left at its expiry: %v, want ErrExpired", leftErr)
+	}
+	if _, _, err = s.Create("reports", apitoken.Read, time.Time{}); err != nil {
+		t.Errorf("a read token that never expires: %v", err)
+	}
+}
+
+func TestANameIsUniqueAmongTokensInForce(t *testing.T) {
+	t.Parallel()
+	s := mustOpen(t, t.TempDir())
+	now := startTime()
+	s.SetClock(func() time.Time { return now })
+	if _, _, err := s.Create("Nightly", apitoken.Read, now.Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := s.Create(" nightly ", apitoken.Read, time.Time{}); !errors.Is(err, apitoken.ErrNameTaken) {
+		t.Errorf("the same name again: %v, want ErrNameTaken", err)
+	}
+	now = now.Add(time.Hour)
+	_, token, err := s.Create("nightly", apitoken.Read, time.Time{})
+	if err != nil {
+		t.Fatalf("the name of an expired token: %v", err)
+	}
+	if _, err = s.Revoke(token.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err = s.Create("nightly", apitoken.Read, time.Time{}); err != nil {
+		t.Errorf("the name of a revoked token: %v", err)
+	}
+}
+
+// What someone else could have written or put there refuses every token.
+func TestATokenFileOthersCouldChangeIsRefused(t *testing.T) {
+	t.Parallel()
+	if runtime.GOOS == "windows" {
+		t.Skip("unix modes, links and owners; securedir tests the Windows access rules")
+	}
+	for name, spoil := range map[string]func(t *testing.T, path string) error{
+		"writable by others": func(_ *testing.T, path string) error { return os.Chmod(path, 0o606) },
+		"a symbolic link": func(_ *testing.T, path string) error {
+			if err := os.Rename(path, path+".real"); err != nil {
+				return err
+			}
+			return os.Symlink(path+".real", path)
+		},
+		"a second hard link": func(_ *testing.T, path string) error { return os.Link(path, path+".also") },
+		"someone else's": func(t *testing.T, path string) error {
+			t.Helper()
+			if os.Getuid() != 0 {
+				t.Skip("changing a file's owner needs root")
+			}
+			return os.Chown(path, 65534, 65534)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			dir := t.TempDir()
+			plaintext, _ := create(t, mustOpen(t, dir), apitoken.Read)
+			if err := spoil(t, tokenPath(dir)); err != nil {
+				t.Fatal(err)
+			}
+			s, err := open(t, dir)
+			assertUnusable(t, s, err, plaintext)
+		})
+	}
+}
+
+// A file others may read is no way in: its directory is closed to them, and it
+// holds hashes. The next change makes it private again.
+func TestAReadableTokenFileIsMadePrivate(t *testing.T) {
+	t.Parallel()
+	if runtime.GOOS == "windows" {
+		t.Skip("unix modes")
+	}
+	dir := t.TempDir()
+	plaintext, _ := create(t, mustOpen(t, dir), apitoken.Read)
+	for path, mode := range map[string]os.FileMode{tokenPath(dir): 0o644, filepath.Dir(tokenPath(dir)): 0o755} {
+		if err := os.Chmod(path, mode); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s := mustOpen(t, dir)
+	if _, err := s.Authenticate(plaintext); err != nil {
+		t.Errorf("Authenticate = %v", err)
+	}
+	create(t, s, apitoken.Read)
+	for path, want := range map[string]os.FileMode{tokenPath(dir): 0o600, filepath.Dir(tokenPath(dir)): 0o700} {
+		if info, err := os.Stat(path); err != nil || info.Mode().Perm() != want {
+			t.Errorf("%s: %v, %v; want %o", path, info.Mode(), err, want)
+		}
 	}
 }
 

@@ -274,13 +274,16 @@ operations:
   POST /api/v1/tokens:
     summary: Create an API token
     description: >
-      Takes {name, scope, expiresAt}: scope is read or run, and a token with no
-      expiresAt never expires. Needs a Pro license and a step-up token
+      Takes {name, scope, expiresAt}: scope is read or run. A run token has to
+      expire within 365 days; a read token with no expiresAt never does. The name
+      must differ from every token in force. Needs a Pro license and a step-up token
       (X-Stem-Step-Up). The answer carries the token in secret, once; Stem
       keeps only its hash.
     tags: [Authentication]
   DELETE /api/v1/tokens/{id}:
     summary: Revoke an API token
+    description: >
+      Takes effect on the next request, and stops a run the token started.
     tags: [Authentication]
   POST /api/v1/auth/login:
     summary: Sign in

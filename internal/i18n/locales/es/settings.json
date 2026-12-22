@@ -631,6 +631,7 @@
     "expiryDays_one": "Después de {{count}} día",
     "expiryDays_other": "Después de {{count}} días",
     "expiryNever": "No caduca",
+    "runExpires": "Un token que puede iniciar ejecuciones siempre caduca.",
     "passwordHint": "Un token sigue funcionando después de cerrar la sesión, así que confirme con su contraseña de Stem.",
     "createdTitle": "Copie su nuevo token",
     "shownOnce": "Stem muestra este token solo esta vez. Cópielo ahora y guárdelo en un lugar seguro.",
@@ -644,7 +645,7 @@
     "revoke": "Revocar",
     "revokeNamed": "Revocar {{name}}",
     "revokeTitle": "¿Revocar {{name}}?",
-    "revokeMessage": "Todo lo que use este token deja de funcionar de inmediato. No se puede deshacer.",
+    "revokeMessage": "Todo lo que use este token deja de funcionar de inmediato, y se detiene la ejecución que haya iniciado. No se puede deshacer.",
     "createdOn": "Creado el {{date}}"
   }
 }

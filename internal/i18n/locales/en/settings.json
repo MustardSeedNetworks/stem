@@ -631,6 +631,7 @@
     "expiryDays_one": "After {{count}} day",
     "expiryDays_other": "After {{count}} days",
     "expiryNever": "Never expires",
+    "runExpires": "A token that can start runs always expires.",
     "passwordHint": "A token keeps working after you sign out, so confirm with your Stem password.",
     "createdTitle": "Copy your new token",
     "shownOnce": "This is the only time Stem shows this token. Copy it now and keep it somewhere safe.",
@@ -644,7 +645,7 @@
     "revoke": "Revoke",
     "revokeNamed": "Revoke {{name}}",
     "revokeTitle": "Revoke {{name}}?",
-    "revokeMessage": "Anything that uses this token stops working at once. This cannot be undone.",
+    "revokeMessage": "Anything that uses this token stops working at once, and a run it started is stopped. This cannot be undone.",
     "createdOn": "Created {{date}}"
   }
 }

@@ -16,6 +16,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/httpserver/route"
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 
+	"github.com/MustardSeedNetworks/stem/internal/apitoken"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 	"github.com/MustardSeedNetworks/stem/internal/runstore"
 )
@@ -32,8 +33,8 @@ type runOrigin struct {
 
 // requester is who asked for a run; the zero value is the daemon itself.
 type requester struct {
-	account  string
-	apiToken string // the name of the API token the request came with, if it did
+	account string
+	token   apitoken.Token // the API token the request came with, if it did
 }
 
 // RunList is the run history, newest first. A run carries its result only when
@@ -116,7 +117,8 @@ func (s *Server) recordRunLocked(result *TestResultResponse) {
 		Peer:        origin.peer,
 		PeerPort:    origin.peerPort,
 		StartedBy:   origin.startedBy.account,
-		APIToken:    origin.startedBy.apiToken,
+		APIToken:    origin.startedBy.token.Name,
+		APITokenID:  origin.startedBy.token.ID,
 		StemVersion: result.StemVersion,
 		StemCommit:  result.StemCommit,
 		Result:      encoded,
@@ -147,7 +149,7 @@ func (s *Server) attributeRun(iface string, startedBy requester) {
 // API token acts for the administrator, the one account there is.
 func (s *Server) startedBy(r *http.Request) requester {
 	if token, ok := apiTokenFrom(r.Context()); ok {
-		return requester{account: s.authManager.GetUsername(), apiToken: token.Name}
+		return requester{account: s.authManager.GetUsername(), token: token}
 	}
 	claims, err := s.extractClaims(r)
 	if err != nil {

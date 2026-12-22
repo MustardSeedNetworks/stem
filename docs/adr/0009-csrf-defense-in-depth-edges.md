@@ -159,9 +159,19 @@ There is nothing to forge.
 **The tokens.** 256 random bits, shown once, stored as a SHA-256 in
 `api-tokens/tokens.json`, mode 0600. Creating one needs a browser session, its
 CSRF token and the password again (ADR-0013), because it outlives the session.
-The form suggests an expiry of 90 days and allows none. The list shows when each
-token was created, when it expires and when it was last used. Revoking one takes
-effect on the next request.
+The form suggests an expiry of 90 days. A `run` token has to expire, within 365
+days: one that did not would be, once leaked, a standing traffic generator. The
+list shows when each token was created, when it expires and when it was last
+used. Names are unique among the tokens in force, and a run records the name and
+the ID of the token that started it.
+
+**Revoking a token** takes effect on the next request and stops the run it
+started, and so does its expiry.
+
+**The local command-line credential creates tokens without the password.** Only
+root, an administrator on Windows, or the service can read its file, and each of
+those already controls Stem. ADR-0013 lets it past the password for the same
+reason.
 
 **Without a Pro license** every token is refused, and none is deleted: they work
 again once the license is renewed. Listing and revoking them never needs a

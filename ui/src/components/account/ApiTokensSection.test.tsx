@@ -109,6 +109,19 @@ describe('ApiTokensSection', () => {
     expect(row).toHaveTextContent('Never used');
   });
 
+  it('lets only a token that just reads last forever', async () => {
+    renderSection();
+    await screen.findByTestId('token-row-t1');
+    await userEvent.click(screen.getByTestId('token-create'));
+    const expiry = screen.getByTestId('token-expiry');
+    await userEvent.selectOptions(expiry, 'never');
+    expect(expiry).toHaveValue('never');
+    await userEvent.click(screen.getByTestId('token-scope-run'));
+    expect(expiry).toHaveValue('90');
+    expect(within(expiry).queryByRole('option', { name: 'Never expires' })).toBeNull();
+    expect(screen.getByText('A token that can start runs always expires.')).toBeVisible();
+  });
+
   it('creates a token with the password and shows it once', async () => {
     renderSection();
     await screen.findByTestId('token-row-t1');
@@ -139,13 +152,12 @@ describe('ApiTokensSection', () => {
     await screen.findByTestId('token-row-t1');
     await userEvent.click(screen.getByTestId('token-create'));
     await userEvent.type(screen.getByTestId('token-name'), 'ci');
-    await userEvent.click(screen.getByTestId('token-scope-run'));
     await userEvent.selectOptions(screen.getByTestId('token-expiry'), 'never');
     await userEvent.type(screen.getByTestId('token-password'), 'right');
     await userEvent.click(screen.getByTestId('create-token-confirm'));
 
     await screen.findByTestId('token-secret');
-    expect(state.posted[0]?.body).toEqual({ name: 'ci', scope: 'run' });
+    expect(state.posted[0]?.body).toEqual({ name: 'ci', scope: 'read' });
   });
 
   it('keeps the form and creates nothing on a wrong password', async () => {

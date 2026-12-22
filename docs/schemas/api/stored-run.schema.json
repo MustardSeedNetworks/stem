@@ -49,6 +49,9 @@
         "apiToken": {
           "type": "string"
         },
+        "apiTokenId": {
+          "type": "string"
+        },
         "stemVersion": {
           "type": "string"
         },

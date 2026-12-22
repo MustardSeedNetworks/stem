@@ -20,6 +20,7 @@ import { ActionErrorNotice } from '../ActionErrorNotice';
 const MAX_NAME_LENGTH = 64;
 const NEVER = 'never';
 const EXPIRY_DAYS = ['30', '90', '365'];
+const DEFAULT_EXPIRY = '90';
 
 interface CreateTokenDialogProps {
   onClose: () => void;
@@ -30,7 +31,7 @@ export function CreateTokenDialog({ onClose, onCreated }: CreateTokenDialogProps
   const { t } = useTranslation(['settings', 'common']);
   const [name, setName] = useState('');
   const [scope, setScope] = useState<TokenScope>('read');
-  const [expiry, setExpiry] = useState('90');
+  const [expiry, setExpiry] = useState(DEFAULT_EXPIRY);
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
@@ -152,7 +153,11 @@ export function CreateTokenDialog({ onClose, onCreated }: CreateTokenDialogProps
           name="token-scope"
           label={t('settings:tokens.scope')}
           value={scope}
-          onValueChange={(value) => setScope(value as TokenScope)}
+          onValueChange={(value) => {
+            setScope(value as TokenScope);
+            // A token that can start runs has to expire.
+            if (value === 'run' && expiry === NEVER) setExpiry(DEFAULT_EXPIRY);
+          }}
           disabled={busy}
           options={[
             {
@@ -169,7 +174,11 @@ export function CreateTokenDialog({ onClose, onCreated }: CreateTokenDialogProps
             },
           ]}
         />
-        <FormField id="token-expiry" label={t('settings:tokens.expiry')}>
+        <FormField
+          id="token-expiry"
+          label={t('settings:tokens.expiry')}
+          {...(scope === 'run' ? { hint: t('settings:tokens.runExpires') } : {})}
+        >
           {(control) => (
             <Select
               {...control}
@@ -182,7 +191,9 @@ export function CreateTokenDialog({ onClose, onCreated }: CreateTokenDialogProps
                   value: days,
                   label: t('settings:tokens.expiryDays', { count: Number(days) }),
                 })),
-                { value: NEVER, label: t('settings:tokens.expiryNever') },
+                ...(scope === 'run'
+                  ? []
+                  : [{ value: NEVER, label: t('settings:tokens.expiryNever') }]),
               ]}
             />
           )}

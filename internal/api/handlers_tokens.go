@@ -25,7 +25,8 @@ const maxTokenRequestBody = 4 << 10
 type TokenRequest struct {
 	Name  string         `json:"name"`
 	Scope apitoken.Scope `json:"scope" jsonschema:"enum=read,enum=run"`
-	// ExpiresAt is when the token stops working; absent means never.
+	// ExpiresAt is when the token stops working. Absent means never, which a
+	// run token may not have: it expires within 365 days.
 	ExpiresAt time.Time `json:"expiresAt,omitzero"`
 }
 
@@ -132,6 +133,7 @@ func (s *Server) handleTokenRevoke(w http.ResponseWriter, r *http.Request) {
 	}
 	logging.Info("API token revoked", "event", "auth.api_token.revoked",
 		"username", claims.Username, "tokenId", token.ID)
+	s.stopTokenRun(token.ID, whyRevoked)
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -142,9 +144,16 @@ func (s *Server) handleTokenRevoke(w http.ResponseWriter, r *http.Request) {
 // only look like control.
 func (s *Server) revokeAllTokens(why string) error {
 	count, err := s.apiTokens.RevokeAll()
-	if err != nil {
-		return fmt.Errorf("revoke the API tokens: %w", err)
+	if errors.Is(err, apitoken.ErrUnusable) {
+		return apierr.Wrap(err, apierr.Unavailable,
+			"The password was not changed, because Stem cannot remove its API tokens: "+
+				"the files are damaged or not its own.",
+			"Stop Stem, delete the folder "+filepath.Join(s.dataDir, apitoken.DirName)+", start Stem and try again.")
 	}
+	if err != nil {
+		return storageError(err, "The removal of the API tokens")
+	}
+	s.stopTokenRun("", whyRevoked)
 	if count > 0 {
 		logging.Info("API tokens revoked", "event", "auth.api_token.revoked_all", "count", count, "reason", why)
 	}
@@ -161,7 +170,14 @@ func apiTokenError(err error) error {
 			"Choose read to fetch results, or run to start and stop runs too.").WithField("scope")
 	case errors.Is(err, apitoken.ErrExpiry):
 		return apierr.Wrap(err, apierr.InvalidInput, "The expiry is not in the future.",
-			"Choose a later date, or leave it out for a token that does not expire.").WithField("expiresAt")
+			"Choose a later date.").WithField("expiresAt")
+	case errors.Is(err, apitoken.ErrRunExpiry):
+		return apierr.Wrap(err, apierr.InvalidInput, "A token that can start runs must expire within 365 days.",
+			"Choose an expiry of 365 days or less. Only a token that just reads can last forever.").
+			WithField("expiresAt")
+	case errors.Is(err, apitoken.ErrNameTaken):
+		return apierr.Wrap(err, apierr.Conflict, "Another API token already has this name.",
+			"Choose another name, or revoke that token first.").WithField("name")
 	case errors.Is(err, apitoken.ErrFull):
 		return apierr.Wrap(err, apierr.Conflict,
 			fmt.Sprintf("There are already %d API tokens, the most Stem keeps.", apitoken.MaxTokens),

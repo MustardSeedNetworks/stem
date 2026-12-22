@@ -21,6 +21,11 @@ var errTestAlreadyRunning = errors.New("test already running")
 
 // handleTestStart starts a test run via the module system.
 func (s *Server) handleTestStart(w http.ResponseWriter, r *http.Request) {
+	s.startTest(w, r)
+	s.holdRunToToken()
+}
+
+func (s *Server) startTest(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		writeMethodNotAllowed(w, r)
 		return
@@ -208,12 +213,28 @@ func (s *Server) handleTestStop(w http.ResponseWriter, r *http.Request) {
 		writeMethodNotAllowed(w, r)
 		return
 	}
+	if !s.stopRun("Run plan cancelled", func(runOrigin) bool { return true }) {
+		writeError(w, r, apierr.New(apierr.Conflict,
+			"No test or reflector is running, so there is nothing to stop.",
+			"Refresh the page to see the current run state."))
+		return
+	}
+	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, StatusResponse{Status: statusStopped})
+}
+
+// stopRun stops the test or reflector in progress if which accepts where it
+// came from, and reports whether it did. why is what the result of a test says.
+func (s *Server) stopRun(why string, which func(runOrigin) bool) bool {
 	s.testRunMu.Lock()
 	defer s.testRunMu.Unlock()
 	s.reflectorMu.Lock()
 	defer s.reflectorMu.Unlock()
 
 	s.statsMu.Lock()
+	if !which(s.runOrigin) {
+		s.statsMu.Unlock()
+		return false
+	}
 	testType := s.currentTest
 	exec := s.reflectorExec
 
@@ -226,17 +247,13 @@ func (s *Server) handleTestStop(w http.ResponseWriter, r *http.Request) {
 		s.takeReflectorReleaseLocked()()
 		s.statsMu.Unlock()
 		logging.Info("Reflector stopped via API")
-		apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, StatusResponse{Status: statusStopped})
-		return
+		return true
 	}
 
 	// Check if a test is running.
 	if s.testStatus != statusRunning && s.testStatus != statusStarting {
 		s.statsMu.Unlock()
-		writeError(w, r, apierr.New(apierr.Conflict,
-			"No test or reflector is running, so there is nothing to stop.",
-			"Refresh the page to see the current run state."))
-		return
+		return false
 	}
 
 	execToCancel := s.activeTestExec
@@ -246,14 +263,14 @@ func (s *Server) handleTestStop(w http.ResponseWriter, r *http.Request) {
 	s.currentTest = ""
 	s.currentRunID = ""
 	s.currentModule = ""
-	s.cancelRunPlanLocked("Run plan cancelled")
+	s.cancelRunPlanLocked(why)
 	s.statsMu.Unlock()
 	if cancellable, ok := execToCancel.(interface{ Cancel() }); ok {
 		cancellable.Cancel()
 	}
 
 	logging.Info("Test cancelled", "testType", testType)
-	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, StatusResponse{Status: statusStopped})
+	return true
 }
 
 // markStoppedLocked records a run that was stopped rather than finished,

@@ -5,6 +5,7 @@ package support_test
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"errors"
 	"io"
 	"io/fs"
@@ -38,7 +39,7 @@ func openTokens(t *testing.T, dataDir string) *apitoken.Store {
 
 func newToken(t *testing.T, store *apitoken.Store) (string, apitoken.Token) {
 	t.Helper()
-	secret, token, err := store.Create("ci", apitoken.Run, time.Time{})
+	secret, token, err := store.Create("ci "+rand.Text(), apitoken.Run, time.Now().Add(time.Hour))
 	if err != nil {
 		t.Fatal(err)
 	}

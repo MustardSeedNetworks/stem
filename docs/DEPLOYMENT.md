@@ -258,9 +258,19 @@ curl -H "Authorization: Bearer $STEM_TOKEN" https://stem.example.com:8444/api/v1
 
 A token cannot sign in, or change settings, the license or updates.
 
-**Revoking** a token takes effect on the next request. Recovering the password
-revokes every token. Changing it keeps them, unless you tick **Also revoke all
-API tokens** on the form.
+**Expiry.** A `run` token lasts at most 365 days. Only a `read` token can be
+created without an expiry.
+
+**Without the password.** The `stem` command on the host itself uses a
+credential in the data directory that only root (an administrator on Windows)
+and the service can read. That credential creates tokens without asking for the
+password: whoever holds it controls the host, and Stem with it.
+
+**Revoking** a token takes effect on the next request and stops a run it
+started. So does its expiry. **Results** names the token that started a run,
+and the record holds its ID. Recovering the password revokes every token.
+Changing it keeps them, unless you tick **Also revoke all API tokens** on the
+form.
 
 **When the Pro license ends**, Stem refuses every token but keeps them. They
 work again after a renewal, and you can always revoke them.

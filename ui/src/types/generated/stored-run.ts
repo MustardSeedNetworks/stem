@@ -23,6 +23,7 @@ export interface StoredRun {
   peerPort?: number;
   startedBy?: string;
   apiToken?: string;
+  apiTokenId?: string;
   stemVersion: string;
   stemCommit: string;
 }
