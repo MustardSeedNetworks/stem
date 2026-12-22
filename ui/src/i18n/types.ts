@@ -11,7 +11,7 @@
  * function MyComponent() {
  *   const { t } = useTranslation('common');
  *   // TypeScript will autocomplete 'buttons.save', 'status.connected', etc.
- *   return <button>{t('buttons.save')}</button>;
+ *   return <Button>{t('buttons.save')}</Button>;
  * }
  * ```
  */
