@@ -77,7 +77,7 @@ export function TSNSection({
 
         {/* Configuration Form */}
         {hasSelectedTests && (
-          <div className="border-t border-surface-border pt-section">
+          <div className="border-t border-surface-border pt-4">
             <TSNConfigForm
               config={config}
               setConfig={onConfigChange}

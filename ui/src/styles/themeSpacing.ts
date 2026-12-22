@@ -78,7 +78,7 @@ export const spacing = {
   padding: {
     top: {
       heading: 'pt-heading',
-      section: 'pt-section',
+      section: 'pt-4',
       tight: 'pt-tight',
     },
     bottom: {

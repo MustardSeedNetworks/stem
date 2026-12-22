@@ -62,7 +62,7 @@ export function TrafficGenSection({
 
         {/* Configuration Form */}
         {hasSelectedTests && (
-          <div className="border-t border-surface-border pt-section">
+          <div className="border-t border-surface-border pt-4">
             <TrafficGenConfigForm
               config={config}
               setConfig={onConfigChange}

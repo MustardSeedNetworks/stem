@@ -76,7 +76,7 @@ export function Y1564Section({
 
         {/* Configuration Form */}
         {hasSelectedTests && (
-          <div className="border-t border-surface-border pt-section">
+          <div className="border-t border-surface-border pt-4">
             <Y1564ConfigForm
               config={config}
               setConfig={onConfigChange}

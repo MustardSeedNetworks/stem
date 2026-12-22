@@ -79,7 +79,7 @@ export function RFC2544Section({
 
         {/* Configuration Form */}
         {hasSelectedTests && (
-          <div className="border-t border-surface-border pt-section">
+          <div className="border-t border-surface-border pt-4">
             <RFC2544ConfigForm
               config={config}
               setConfig={onConfigChange}
