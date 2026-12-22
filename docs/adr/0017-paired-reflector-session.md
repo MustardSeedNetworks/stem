@@ -172,3 +172,29 @@ cannot pass a limit on a figure that was not measured.
   at a time.
 - The unicast tests are unchanged. They need no pairing and work with other
   vendors' equipment.
+
+## Later: one test master and several reflectors
+
+This is not built, and is planned separately. A reflector needs no change: each
+has its own code, certificate and limits, and serves one session at a time. The
+test master would need:
+
+- **Several pairings kept, not one.** Each needs a name the operator gives it. Its
+  certificate fingerprint is the key, because an address can change. The API would
+  list, add and forget them one by one.
+- **A device in each step of a run.** A run has one peer today, and a step finds
+  its paired reflector by there being only one. The result would carry the
+  device's name and fingerprint, so that a report can say what was tested.
+- **A rule for sharing a test port.** Tests that run at the same time on one port
+  share its line rate, so each would measure the others. Devices on one port are
+  tested one after another. Only tests on separate ports can run together, and the
+  daemon allows one run at a time today.
+- **A way to ask a paired reflector if it is ready**, without starting a test: its
+  version, whether it runs, and on which interface. That is a new kind of request
+  on the control connection.
+- **Pairing for the unicast tests, if they are to name the device.** They need no
+  session, so a frame that comes back does not prove which reflector sent it.
+
+A test master would then hold the secret of every reflector it drives. Whoever
+takes over that computer can use all of them, until each code is replaced on its
+reflector.
