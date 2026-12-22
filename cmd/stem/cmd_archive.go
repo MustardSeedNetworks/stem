@@ -7,15 +7,12 @@ import (
 	"os"
 	"path/filepath"
 	"time"
+
+	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 )
 
-const (
-	// archiveStamp is the timestamp in a default archive name.
-	archiveStamp = "20060102T150405Z"
-
-	// archiveMode is what an archive is created with: it holds credentials.
-	archiveMode os.FileMode = 0o600
-)
+// archiveStamp is the timestamp in a default archive name.
+const archiveStamp = "20060102T150405Z"
 
 // defaultArchiveName names an archive for the current directory.
 func defaultArchiveName(prefix string, now time.Time) string {
@@ -23,18 +20,11 @@ func defaultArchiveName(prefix string, now time.Time) string {
 }
 
 // createArchive creates the output file for a backup or bundle. Both carry
-// credentials, so it is owner-only, and it must not exist: overwriting an
-// earlier archive on a typo would destroy the only copy. The create goes
-// through an [os.Root] on the file's directory, so the operator's path cannot
-// name its way anywhere but that directory.
+// credentials, so only the operator and the system's administrators can open
+// it, whatever the directory grants, and it must not exist: overwriting an
+// earlier archive on a typo would destroy the only copy.
 func createArchive(path string) (*os.File, error) {
-	root, err := os.OpenRoot(filepath.Dir(path))
-	if err != nil {
-		return nil, fmt.Errorf("open the directory for %s: %w", path, err)
-	}
-	defer func() { _ = root.Close() }()
-
-	file, err := root.OpenFile(filepath.Base(path), os.O_WRONLY|os.O_CREATE|os.O_EXCL, archiveMode)
+	file, err := securedir.CreateFile(path)
 	if err != nil {
 		return nil, fmt.Errorf("create %s: %w", path, err)
 	}
