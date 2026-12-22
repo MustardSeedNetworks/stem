@@ -29,7 +29,7 @@ func backupCmd(args []string, stdout, stderr io.Writer) error {
 		_, _ = fmt.Fprintln(stderr, `Usage: stem backup [-o FILE]
 
 Archive the daemon's state: the administrator credential, the reflector and
-update settings, the TLS certificate and key, the activation state and the
+update settings, the TLS certificate and key, the license and the
 published descriptor. The data directory is STEM_DATA_DIR, else the packaged
 location.
 
