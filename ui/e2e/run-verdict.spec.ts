@@ -91,16 +91,7 @@ test.describe('a run is judged by its criteria', () => {
 
   test('stem test exits 1 for a missed limit, and 0 for a met one', async () => {
     test.setTimeout(120_000);
-    const service = [
-      '-t',
-      'y1564_config',
-      '--cir',
-      '1',
-      '--duration',
-      '1',
-      '--frame-sizes',
-      '128',
-    ];
+    const service = ['-t', 'y1564_config', '--cir', '1', '--duration', '1', '--frame-sizes', '128'];
 
     const missed = await stemTest(...service, '--fd-threshold', '0.000001');
     expect(missed.result.verdict).toBe('fail');
