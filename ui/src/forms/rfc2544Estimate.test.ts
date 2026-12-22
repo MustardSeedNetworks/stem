@@ -15,4 +15,11 @@ describe('rfc2544Seconds', () => {
   ])('%s takes about %i s a frame size', (testType, seconds) => {
     expect(rfc2544Seconds(testType, c)).toBe(seconds);
   });
+
+  // The form recalculates while a field is being retyped and is empty.
+  it('estimates from the defaults while a step is blank', () => {
+    const blank = { ...c, resolution: 0, stepSize: 0 };
+    expect(rfc2544Seconds('rfc2544_throughput', blank)).toBe(120);
+    expect(rfc2544Seconds('rfc2544_frame_loss', blank)).toBe(120);
+  });
 });

@@ -48,8 +48,8 @@ const RUNS: ModuleRun[] = [
       // verdict is the host's scheduling, not the service.
       await form.getByLabel('CIR (Mbps)').fill('1');
       await form.getByLabel('Max Frame Loss (%)').fill('1');
-      await form.getByLabel('Max Frame Delay (ms)').fill('1000');
-      await form.getByLabel('Max Jitter (ms)').fill('1000');
+      await form.getByLabel('Max Mean Frame Delay (ms)').fill('1000');
+      await form.getByLabel('Max FDV / FDR (ms)').fill('1000');
     },
     returned: (data) => (firstSize(data).Steps as Data[]).at(-1)?.FramesRx,
     timeout: 60_000,

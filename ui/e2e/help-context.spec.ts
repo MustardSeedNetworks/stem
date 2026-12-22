@@ -3,7 +3,6 @@ import { expect } from '@playwright/test';
 import { test } from './fixtures';
 import { PRO_FEATURES, stubLicence } from './helpers/license';
 import { useRole } from './helpers/role';
-import { testCheckbox } from './helpers/settings';
 
 /**
  * What help needs a real browser for: where the drawer lands on the screen, and
@@ -30,23 +29,22 @@ for (const width of [390, 1440]) {
   });
 }
 
-test('Spanish form help works on keyboard focus, hover and Escape', async ({ page }) => {
+test('Spanish test help works on keyboard focus, hover and Escape', async ({ page }) => {
   await skipSetupWizard(page);
   await useRole(page, 'test_master');
-  // This drives the real form, so the module must not be behind its licence
+  // This drives the real page, so the module must not be behind its licence
   // gate: the gate renders an inert preview, which by design answers neither
   // focus nor hover (UI-STEM-15).
   await stubLicence(page, PRO_FEATURES);
   await page.addInitScript(() => localStorage.setItem('stem-language', 'es'));
   await page.goto('/tests/measure');
-  await testCheckbox(page, 'udp_probe').check();
-  const help = page.getByTestId('probe-config-form').getByTestId('help-icon').first();
+  const help = page.getByTestId('test-picker-probe').getByTestId('help-icon');
   await help.focus();
   const id = await help.getAttribute('aria-describedby');
   expect(id).toBeTruthy();
   const tooltip = page.locator(`[id="${id}"]`);
   await expect(tooltip).toBeVisible();
-  await expect(tooltip).toContainText(/Tamaño de la trama Ethernet/i);
+  await expect(tooltip).toContainText(/no puede probar un MEP/i);
   await page.keyboard.press('Escape');
   await expect(tooltip).not.toBeVisible();
   await page.getByTestId('page-header-help-button').focus();

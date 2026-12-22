@@ -57,7 +57,6 @@ test.describe('run plan', () => {
     }
     await rfc2544.getByLabel('Duration per Test (s)').fill('1');
     await rfc2544.getByLabel('Warmup Duration (s)').fill('0');
-    await rfc2544.getByLabel('Number of Trials').fill('1');
 
     const suiteId = await startOnBench(page);
 

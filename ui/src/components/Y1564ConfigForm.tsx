@@ -96,6 +96,7 @@ export function Y1564ConfigForm({
     perfTestDuration = 0,
   } = useWatch({ control });
   const emix = useWatch({ control, name: 'emix' });
+  const { t } = useTranslation(['settings', 'help', 'common']);
 
   if (!hasY1564Tests) {
     return null;
@@ -124,7 +125,6 @@ export function Y1564ConfigForm({
   const isPerfTest = selectedTests.some((t) => t.includes('perf'));
   const isFullTest = selectedTests.some((t) => t.includes('full'));
 
-  const { t } = useTranslation(['settings', 'help', 'common']);
   return (
     <div data-testid="y1564-config-form">
       <div className="stack-lg">
