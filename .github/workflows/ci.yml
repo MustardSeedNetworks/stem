@@ -1569,7 +1569,8 @@ jobs:
           if ($members -notcontains 'certs/server.key') { throw "the archive lacks the TLS key: $members" }
 
           foreach ($case in 'same host', 'rebuilt host') {
-            if ($case -eq 'rebuilt host') { Remove-Item -Force $cert, $key }
+            # An administrator cannot delete the key itself, so the directory goes.
+            if ($case -eq 'rebuilt host') { Move-Item (Join-Path $dir 'certs') (Join-Path $env:ProgramData 'stem-old-certs') }
             & $stem restore $archive
             if ($LASTEXITCODE -ne 0) { throw "${case}: stem restore exited $LASTEXITCODE" }
             if (Test-KeyReadable) { throw "${case}: the restored TLS key opens for Administrators" }
