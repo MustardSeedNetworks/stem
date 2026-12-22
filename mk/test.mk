@@ -128,6 +128,8 @@ ifeq ($(UNAME),Linux)
 	@echo "Building C tests..."
 	mkdir -p bin
 	$(CC) $(CFLAGS) -o bin/test_pacing tests/c/test_pacing.c $(C_PACING_SRCS) $(C_LDFLAGS)
+	$(CC) $(CFLAGS) -o bin/test_generator_catch_up tests/c/test_generator_catch_up.c \
+		$(C_PACING_SRCS) $(C_FAKE_CLOCK_WRAPS) $(C_LDFLAGS)
 	$(CC) $(CFLAGS) -o bin/test_protocols tests/c/test_protocols.c $(C_PROTO_SRCS) $(C_LDFLAGS)
 	$(CC) $(CFLAGS) -o bin/test_packet_parse tests/c/test_packet_parse.c src/dataplane/common/packet.c $(C_LDFLAGS)
 	$(CC) $(CFLAGS) -o bin/test_latency_percentiles tests/c/test_latency_percentiles.c \
@@ -174,7 +176,7 @@ ifeq ($(UNAME),Linux)
 	$(CC) $(CFLAGS) -o bin/test_wire_frame_size tests/c/test_wire_frame_size.c \
 		$(C_TEST_DATAPLANE_SRCS) $(C_LDFLAGS) -lxdp -lbpf
 	$(CC) $(CFLAGS) -o bin/test_cir_information_rate tests/c/test_cir_information_rate.c \
-		$(C_TEST_DATAPLANE_SRCS) $(C_LDFLAGS) -lxdp -lbpf
+		$(C_TEST_DATAPLANE_SRCS) $(C_FAKE_CLOCK_WRAPS) $(C_LDFLAGS) -lxdp -lbpf
 	$(CC) $(CFLAGS) -o bin/test_rate_over_sending_time tests/c/test_rate_over_sending_time.c \
 		$(C_TEST_DATAPLANE_SRCS) $(C_LDFLAGS) -lxdp -lbpf
 	$(CC) $(CFLAGS) -o bin/test_xdp_platform_init tests/c/test_xdp_platform_init.c \
@@ -193,6 +195,7 @@ ifeq ($(UNAME),Linux)
 		src/reflector/netally.c src/reflector/packet.c src/reflector/util.c $(C_LDFLAGS)
 	@echo "Running C tests..."
 	./bin/test_pacing
+	./bin/test_generator_catch_up
 	./bin/test_protocols
 	./bin/test_packet_parse
 	./bin/test_latency_percentiles
@@ -264,6 +267,7 @@ FUZZ_SECONDS ?= 60
 # deliberately not wrapped: the ASAN runtime uses it.
 C_PLATFORM_INIT_WRAPS := -Wl,--wrap=socket,--wrap=bind,--wrap=setsockopt
 C_LATENCY_CLOCK_WRAPS := $(C_PLATFORM_INIT_WRAPS),--wrap=ioctl,--wrap=sendto,--wrap=recvfrom,--wrap=recvmsg
+C_FAKE_CLOCK_WRAPS := -Wl,--wrap=clock_gettime,--wrap=nanosleep,--wrap=usleep
 
 c-test-asan: ## Build + run the dataplane parser tests under AddressSanitizer/UBSan
 	@echo "Building packet-parser tests under ASAN/UBSan..."
@@ -298,7 +302,8 @@ ifeq ($(UNAME),Linux)
 	$(CC) $(C_SAN_CFLAGS) -o bin/test_wire_frame_size_asan \
 		tests/c/test_wire_frame_size.c $(C_TEST_DATAPLANE_SRCS) -pthread -lm -lxdp -lbpf
 	$(CC) $(C_SAN_CFLAGS) -o bin/test_cir_information_rate_asan \
-		tests/c/test_cir_information_rate.c $(C_TEST_DATAPLANE_SRCS) -pthread -lm -lxdp -lbpf
+		tests/c/test_cir_information_rate.c $(C_TEST_DATAPLANE_SRCS) $(C_FAKE_CLOCK_WRAPS) \
+		-pthread -lm -lxdp -lbpf
 	$(CC) $(C_SAN_CFLAGS) -o bin/test_rate_over_sending_time_asan \
 		tests/c/test_rate_over_sending_time.c $(C_TEST_DATAPLANE_SRCS) -pthread -lm -lxdp -lbpf
 	$(CC) $(C_SAN_CFLAGS) -o bin/test_xdp_platform_init_asan \
