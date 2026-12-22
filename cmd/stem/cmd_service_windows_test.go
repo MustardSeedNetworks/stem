@@ -77,6 +77,10 @@ func TestWindowsServiceEnsureDataDirCreatesAPrivateDirectory(t *testing.T) {
 // (#2377).
 func TestWindowsServiceAdminCommandsKeepTheServiceStartable(t *testing.T) {
 	requireElevated(t)
+	createFilesAsTheUser(t)
+	if err := ownFilesAsAdministrators(); err != nil { // as main does
+		t.Fatal(err)
+	}
 	programData := filepath.Join(os.Getenv("ProgramData"), "stem-test-"+filepath.Base(t.TempDir()))
 	t.Cleanup(func() { _ = os.RemoveAll(programData) })
 	if err := securedir.Ensure(programData, dataDirOptions()); err != nil {
@@ -132,5 +136,19 @@ func TestWindowsServiceAdminCommandsKeepTheServiceStartable(t *testing.T) {
 	}
 	if err = securedir.Verify(dir, dataDirOptions()); err == nil {
 		t.Error("the service's start check accepts a file that grants the console's account")
+	}
+}
+
+// createFilesAsTheUser puts the process where some elevated shells (Git Bash)
+// and the "object creator" policy put it: new files belong to the account, not
+// to Administrators.
+func createFilesAsTheUser(t *testing.T) {
+	t.Helper()
+	user, err := windows.GetCurrentProcessToken().GetTokenUser()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = setDefaultOwner(user.User.Sid); err != nil {
+		t.Fatal(err)
 	}
 }
