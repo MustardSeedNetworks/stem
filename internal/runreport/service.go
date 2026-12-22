@@ -124,9 +124,23 @@ func (p *page) y1564Stream(name string, s dp.Y1564StepResult) service {
 		overall = max(overall, notJudged)
 	}
 	return service{
-		name: name, targetMbps: s.TargetRateMbps, sentMbps: s.OfferedRateMbps, backMbps: s.ReceivedRateMbps,
-		sent: s.FramesTx, back: s.FramesRx, lossPct: s.FLRPct, delay: s.FDAvgMs, variation: s.FDVMs, timed: timed,
-		loss: p.outcomeOf(s.FLRPass, s.GeneratorLimited, s.HostExplains), mean: delays(s.FDPass), spread: delays(s.FDVPass),
+		name:       name,
+		targetMbps: s.TargetRateMbps,
+		sentMbps:   s.OfferedRateMbps,
+		backMbps:   s.ReceivedRateMbps,
+		sent:       s.FramesTx,
+		back:       s.FramesRx,
+		lossPct:    s.FLRPct,
+		delay:      s.FDAvgMs,
+		variation:  s.FDVMs,
+		timed:      timed,
+		loss: p.outcomeOf(
+			s.FLRPass,
+			s.GeneratorLimited,
+			s.HostExplains,
+		),
+		mean:    delays(s.FDPass),
+		spread:  delays(s.FDVPass),
 		overall: overall,
 	}
 }
@@ -233,10 +247,19 @@ func showMEFPerf(p *page, rows []row) error {
 		}
 		p.judge(r.size, m)
 		streams = append(streams, p.mefStream(p.load(r.size, fullLoadPct), dp.MEFStepResult{
-			TargetRateMbps: m.TargetRateMbps, OfferedRateMbps: m.OfferedRateMbps, ReceivedRateMbps: m.ReceivedRateMbps,
-			GeneratorLimited: m.GeneratorLimited, HostExplains: m.HostExplains, FramesTx: m.FramesTx, FramesRx: m.FramesRx,
-			MFDUs: m.MFDUs, FDRUs: m.FDRUs, FramesTimed: m.FramesTimed, FramesUntimed: m.FramesUntimed,
-			FLRPct: m.FLRPct, Passed: m.OverallPassed,
+			TargetRateMbps:   m.TargetRateMbps,
+			OfferedRateMbps:  m.OfferedRateMbps,
+			ReceivedRateMbps: m.ReceivedRateMbps,
+			GeneratorLimited: m.GeneratorLimited,
+			HostExplains:     m.HostExplains,
+			FramesTx:         m.FramesTx,
+			FramesRx:         m.FramesRx,
+			MFDUs:            m.MFDUs,
+			FDRUs:            m.FDRUs,
+			FramesTimed:      m.FramesTimed,
+			FramesUntimed:    m.FramesUntimed,
+			FLRPct:           m.FLRPct,
+			Passed:           m.OverallPassed,
 		}))
 	}
 	p.streams(mefLimits(p), [2]string{"mfd", "fdr"}, streams)

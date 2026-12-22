@@ -43,7 +43,9 @@ const (
 	barWidth      = 4.0
 	verdictGap    = 10.0
 	tableSize     = 8.5
+	tableGap      = 7.0
 	cellPad       = 4.0
+	cellPads      = 2 * cellPad
 	firstColumn   = 1.6 // Width of a table's first column against the others.
 )
 
@@ -357,7 +359,7 @@ func (c *canvas) fill(x, y, width, height float64, with color) {
 
 // table draws the grid.
 func (c *canvas) table(table Table) error {
-	c.y += sectionGap / 2
+	c.y += tableGap
 	header := Row{Cells: table.Columns}
 	for _, row := range table.Rows {
 		if len(row.Cells) != len(table.Columns) {
@@ -384,7 +386,7 @@ func (c *canvas) table(table Table) error {
 	}
 	// A table longer than a page starts here only if a few rows of it fit.
 	if whole > c.page.H-2*margin-footerHeight {
-		whole = (keepWithLines + 1) * (tableSize*lineSpacing + 2*cellPad)
+		whole = (keepWithLines + 1) * (tableSize*lineSpacing + cellPads)
 	}
 	c.room(whole)
 	if table.Title != "" {
@@ -469,13 +471,13 @@ func (c *canvas) longestWords(table Table) ([]float64, error) {
 	needed := make([]float64, len(table.Columns))
 	for _, row := range append([]Row{{Cells: table.Columns}}, table.Rows...) {
 		for i, cell := range row.Cells {
-			for _, word := range strings.Fields(norm.NFC.String(cell)) {
+			for word := range strings.FieldsSeq(norm.NFC.String(cell)) {
 				width, err := c.pdf.MeasureTextWidth(word)
 				if err != nil {
 					return nil, err
 				}
 				// A hair more, so that rounding does not break the word after all.
-				needed[i] = max(needed[i], width+2*cellPad+1)
+				needed[i] = max(needed[i], width+cellPads+1)
 			}
 		}
 	}
@@ -489,7 +491,7 @@ func (c *canvas) wrapCells(cells []string, widths []float64, name string) ([][]s
 	wrapped := make([][]string, len(cells))
 	tallest := 0
 	for i, cell := range cells {
-		lines, err := c.wrap(cell, widths[i]-2*cellPad)
+		lines, err := c.wrap(cell, widths[i]-cellPads)
 		if err != nil {
 			return nil, 0, err
 		}
@@ -501,7 +503,7 @@ func (c *canvas) wrapCells(cells []string, widths []float64, name string) ([][]s
 
 func (c *canvas) rowHeight(row Row, widths []float64, name string) (float64, error) {
 	_, lines, err := c.wrapCells(row.Cells, widths, name)
-	return float64(lines)*tableSize*lineSpacing + 2*cellPad, err
+	return float64(lines)*tableSize*lineSpacing + cellPads, err
 }
 
 func (c *canvas) row(row Row, widths []float64, name string) error {
@@ -509,7 +511,7 @@ func (c *canvas) row(row Row, widths []float64, name string) error {
 	if err != nil {
 		return err
 	}
-	height := float64(lines)*tableSize*lineSpacing + 2*cellPad
+	height := float64(lines)*tableSize*lineSpacing + cellPads
 	if name == bold {
 		c.fill(margin, c.y, c.width(), height, shade())
 	}
@@ -521,23 +523,31 @@ func (c *canvas) row(row Row, widths []float64, name string) error {
 				return err
 			}
 		}
-		for j, line := range cell {
-			at := x + cellPad
-			if i > 0 {
-				measured, measureErr := c.pdf.MeasureTextWidth(line)
-				if measureErr != nil {
-					return measureErr
-				}
-				at = x + widths[i] - cellPad - measured
-			}
-			if err = c.put(at, c.y+cellPad+float64(j)*tableSize*lineSpacing, line); err != nil {
-				return err
-			}
+		if err = c.cell(cell, x, widths[i], i > 0); err != nil {
+			return err
 		}
 		x += widths[i]
 	}
 	c.y += height
 	c.line()
+	return nil
+}
+
+// cell prints the lines of a table cell from the top of the current row.
+func (c *canvas) cell(lines []string, x, width float64, right bool) error {
+	for i, line := range lines {
+		at := x + cellPad
+		if right {
+			measured, err := c.pdf.MeasureTextWidth(line)
+			if err != nil {
+				return err
+			}
+			at = x + width - cellPad - measured
+		}
+		if err := c.put(at, c.y+cellPad+float64(i)*tableSize*lineSpacing, line); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 

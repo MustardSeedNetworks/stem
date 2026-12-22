@@ -165,6 +165,7 @@
   "result.notJudged": "Not judged",
   "result.pass": "Pass",
   "run.account": "Signed-in account",
+  "run.byToken": "{{account}}, with the API token {{token}}",
   "run.ended": "Ended",
   "run.id": "Run ID",
   "run.interface": "Interface",

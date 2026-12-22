@@ -105,7 +105,11 @@ func showPathThroughput(p *page, rows []row) error {
 	const percent = 100
 	target := p.criteria["minOfTargetPct"] / percent * m.TargetRateMbps
 	rate := &limit{name: "pathRate", unit: "mbps", decimals: rateDecimals, allowed: target, atLeast: true}
-	rate.add(m.DeliveredRateMbps, "", p.outcomeOf(m.RatePassed, m.GeneratorLimited, m.HostExplains || m.GeneratorLimited))
+	rate.add(
+		m.DeliveredRateMbps,
+		"",
+		p.outcomeOf(m.RatePassed, m.GeneratorLimited, m.HostExplains || m.GeneratorLimited),
+	)
 	delivery := &limit{
 		name: "delivery", unit: "percent", decimals: rateDecimals, allowed: p.criteria["minDeliveryPct"], atLeast: true,
 	}
@@ -158,13 +162,22 @@ func showTSN(p *page, rows []row) error {
 		return err
 	}
 	timed := m.Samples > 0 && m.Untimed == 0
-	delay := &limit{name: "maxDelay", unit: "us", decimals: delayDecimals, allowed: p.criteria["maxLatencyNs"] / nsPerUs}
+	delay := &limit{
+		name:     "maxDelay",
+		unit:     "us",
+		decimals: delayDecimals,
+		allowed:  p.criteria["maxLatencyNs"] / nsPerUs,
+	}
 	deviation := &limit{
 		name: "meanDeviation", unit: "us", decimals: delayDecimals, allowed: p.criteria["maxMeanDeviationNs"] / nsPerUs,
 	}
 	if timed {
 		delay.add(m.LatencyMaxNs/nsPerUs, "", p.outcomeOf(m.LatencyPassed, m.GeneratorLimited, m.HostExplains))
-		deviation.add(m.MeanDeviationNs/nsPerUs, "", p.outcomeOf(m.MeanDeviationPassed, m.GeneratorLimited, m.HostExplains))
+		deviation.add(
+			m.MeanDeviationNs/nsPerUs,
+			"",
+			p.outcomeOf(m.MeanDeviationPassed, m.GeneratorLimited, m.HostExplains),
+		)
 	}
 	loss := &limit{name: "loss", unit: "percent", decimals: lossDecimals, allowed: p.criteria["maxLossPct"]}
 	loss.add(m.LossPct, "", p.outcomeOf(m.LossPassed, m.GeneratorLimited, m.HostExplains))
@@ -205,7 +218,7 @@ func showCustomStream(p *page, rows []row) error {
 		[2]string{"lossPct", p.unit(p.figure(m.LossPct, lossDecimals, up), "percent")},
 		[2]string{"sendRate", p.unit(p.figure(m.AchievedMbps, rateDecimals, down), "mbps")},
 		[2]string{"sendFps", p.figure(m.AchievedPPS, 0, down)},
-		[2]string{"sendTime", p.unit(p.figure(m.ElapsedSec, rateDecimals, nearest), "seconds")},
+		[2]string{"sendTime", p.unit(p.figure(m.ElapsedSec, rateDecimals, nearest), seconds)},
 	)
 	return nil
 }

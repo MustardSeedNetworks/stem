@@ -21,8 +21,14 @@ import (
 
 func options(language runreport.Language) runreport.Options {
 	return runreport.Options{
-		Language: language, Fingerprint: "AA:BB:CC",
-		Job: runreport.Job{Customer: "Example Clinic", Site: "Riverside", Circuit: "EX-10452", Technician: "A. Example"},
+		Language:    language,
+		Fingerprint: "AA:BB:CC",
+		Job: runreport.Job{
+			Customer:   "Example Clinic",
+			Site:       "Riverside",
+			Circuit:    "EX-10452",
+			Technician: "A. Example",
+		},
 	}
 }
 
@@ -69,7 +75,26 @@ func written(doc report.Document) string {
 	return b.String()
 }
 
-// Run with STEM_UPDATE_GOLDEN=1 to rewrite the reports, then read the change.
+// checkGolden compares a report with the one kept for it. Run with
+// STEM_UPDATE_GOLDEN=1 to rewrite those, then read the change.
+func checkGolden(t *testing.T, name, got string) {
+	t.Helper()
+	path := filepath.Join("testdata", name+".txt")
+	if os.Getenv("STEM_UPDATE_GOLDEN") != "" {
+		if err := os.WriteFile(path, []byte(got), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+	want, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != string(want) {
+		t.Errorf("the report changed; got:\n%s", got)
+	}
+}
+
 func TestGoldenReports(t *testing.T) {
 	t.Parallel()
 	for name, tests := range fixtures() {
@@ -80,20 +105,7 @@ func TestGoldenReports(t *testing.T) {
 				if _, err := report.Render(doc); err != nil {
 					t.Errorf("the report cannot be printed: %v", err)
 				}
-				got, path := written(doc), filepath.Join("testdata", name+"."+string(language)+".txt")
-				if os.Getenv("STEM_UPDATE_GOLDEN") != "" {
-					if err := os.WriteFile(path, []byte(got), 0o600); err != nil {
-						t.Fatal(err)
-					}
-					return
-				}
-				want, err := os.ReadFile(path)
-				if err != nil {
-					t.Fatal(err)
-				}
-				if got != string(want) {
-					t.Errorf("the report changed; got:\n%s", got)
-				}
+				checkGolden(t, name+"."+string(language), written(doc))
 			})
 		}
 	}
@@ -124,20 +136,6 @@ func y1564Run(t *testing.T, result *dp.Y1564ConfigResult) runstore.Record {
 	return record(t, measured{
 		testType: "y1564_config", config: y1564(0), criteria: y1564Criteria(), sizes: []sized{size(1518, result)},
 	})
-}
-
-func results(doc report.Document) []string {
-	var found []string
-	for _, section := range doc.Sections {
-		for _, table := range section.Tables {
-			if last := len(table.Columns) - 1; table.Columns[last] == "Result" {
-				for _, row := range table.Rows {
-					found = append(found, row.Cells[last])
-				}
-			}
-		}
-	}
-	return found
 }
 
 func TestReportIsNeverStrongerThanItsRecord(t *testing.T) {
@@ -202,7 +200,11 @@ func TestStoppedRunIsNotAPass(t *testing.T) {
 	for status, label := range map[string]string{"stopped": "STOPPED", "cancelled": "CANCELLED"} {
 		stored := y1564Run(t, y1564Config())
 		stored.Status = status
-		if doc := build(t, stored, runreport.English); doc.Verdict.Outcome == report.Pass || doc.Verdict.Label != label {
+		stored.Result = json.RawMessage(strings.Replace(string(stored.Result), `{"status"`,
+			`{"error":"the operator ended the run","status"`, 1))
+		doc := build(t, stored, runreport.English)
+		if doc.Verdict.Outcome == report.Pass || doc.Verdict.Label != label ||
+			doc.Verdict.Reason != "The operator ended the run." {
 			t.Errorf("a %s run reads %+v", status, doc.Verdict)
 		}
 	}
@@ -239,8 +241,16 @@ func TestBuildRefusesARecordItCannotRead(t *testing.T) {
 		want   error
 	}{
 		{"a figure is missing", edit(`"FLRPct":0,`, ``), runreport.ErrOtherVersion},
-		{"a figure this version does not write", edit(`"FLRPct":0,`, `"FLRPct":0,"Jitter":1,`), runreport.ErrOtherVersion},
-		{"a test this version does not run", edit(`"testType":"y1564_config"`, `"testType":"rfc6349_throughput"`), runreport.ErrOtherVersion},
+		{
+			"a figure this version does not write",
+			edit(`"FLRPct":0,`, `"FLRPct":0,"Jitter":1,`),
+			runreport.ErrOtherVersion,
+		},
+		{
+			"a test this version does not run",
+			edit(`"testType":"y1564_config"`, `"testType":"rfc6349_throughput"`),
+			runreport.ErrOtherVersion,
+		},
 		{"a pass its tests do not bear out", inconsistent, runreport.ErrInconsistent},
 		{"a reflector's run", reflector, runreport.ErrNotReportable},
 	}
@@ -251,5 +261,19 @@ func TestBuildRefusesARecordItCannotRead(t *testing.T) {
 				t.Errorf("err = %v, want %v", err, tt.want)
 			}
 		})
+	}
+}
+
+func TestReportNamesTheAPITokenThatStartedTheRun(t *testing.T) {
+	t.Parallel()
+	stored := y1564Run(t, y1564Config())
+	stored.APIToken = "nightly"
+	if text := written(
+		build(t, stored, runreport.English),
+	); !strings.Contains(
+		text,
+		"admin, with the API token nightly",
+	) {
+		t.Errorf("the report does not name the token:\n%s", text)
 	}
 }

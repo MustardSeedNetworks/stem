@@ -185,11 +185,35 @@ func showRecovery(p *page, rows []row) error {
 			}
 		}
 		table = append(table, report.Row{Cells: []string{
-			p.frame(r, m.FrameSize), p.figure(m.ThroughputPct, rateDecimals, down), p.figure(m.OverloadRatePct, rateDecimals, nearest),
-			p.figure(m.ReducedRatePct, rateDecimals, nearest), mean, shortest, longest, p.figure(m.ResolutionMs, delayDecimals, up),
+			p.frame(
+				r,
+				m.FrameSize,
+			),
+			p.figure(m.ThroughputPct, rateDecimals, down),
+			p.figure(m.OverloadRatePct, rateDecimals, nearest),
+			p.figure(
+				m.ReducedRatePct,
+				rateDecimals,
+				nearest,
+			),
+			mean,
+			shortest,
+			longest,
+			p.figure(m.ResolutionMs, delayDecimals, up),
 		}})
 	}
-	p.table("", table, "frame", "throughputPct", "overloadPct", "reducedPct", "meanMs", "minMs", "maxMs", "resolutionMs")
+	p.table(
+		"",
+		table,
+		"frame",
+		"throughputPct",
+		"overloadPct",
+		"reducedPct",
+		"meanMs",
+		"minMs",
+		"maxMs",
+		"resolutionMs",
+	)
 	p.note(p.say("note.recovery"))
 	return nil
 }

@@ -9,6 +9,7 @@
 package runreport
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -68,7 +69,9 @@ const (
 
 // run is the part of a stored result a report reads.
 type run struct {
-	Steps []step `json:"steps"`
+	Error   string `json:"error"`
+	Message string `json:"message"`
+	Steps   []step `json:"steps"`
 }
 
 type step struct {
@@ -116,7 +119,7 @@ func Build(record runstore.Record, options Options) (report.Document, error) {
 		}
 		tests = append(tests, sections...)
 	}
-	verdict, err := t.runVerdict(record.Run, tests)
+	verdict, err := t.runVerdict(record.Run, cmp.Or(stored.Error, stored.Message), tests)
 	if err != nil {
 		return report.Document{}, err
 	}
@@ -169,8 +172,9 @@ type section struct {
 }
 
 // runVerdict is the report's banner. It is a pass only if the record says so,
-// the run was not cut short and every test in it passed.
-func (t *texts) runVerdict(stored runstore.Run, tests []section) (*report.Verdict, error) {
+// the run was not cut short and every test in it passed. ended is why a run
+// that was cut short ended.
+func (t *texts) runVerdict(stored runstore.Run, ended string, tests []section) (*report.Verdict, error) {
 	verdict := t.verdict(modtypes.Verdict(stored.Verdict), stored.Status, "")
 	if verdict.Outcome == report.Pass {
 		if slices.ContainsFunc(tests, func(s section) bool { return s.verdict != modtypes.VerdictPass }) {
@@ -180,6 +184,9 @@ func (t *texts) runVerdict(stored runstore.Run, tests []section) (*report.Verdic
 		return verdict, nil
 	}
 	var reasons []string
+	if stored.Status != statusCompleted && ended != "" {
+		reasons = append(reasons, t.recordedReason(ended))
+	}
 	for _, test := range tests {
 		if test.verdict == modtypes.VerdictPass || test.Verdict.Reason == "" {
 			continue
@@ -257,7 +264,7 @@ func (t *texts) runDetails(stored runstore.Run, steps []step) report.Section {
 	return report.Section{Heading: t.say("section.run"), Fields: []report.Field{
 		{Label: t.say("run.started"), Value: moment(stored.StartedAt)},
 		{Label: t.say("run.ended"), Value: moment(stored.CompletedAt)},
-		{Label: t.say("run.account"), Value: t.recorded(stored.StartedBy)},
+		{Label: t.say("run.account"), Value: t.startedBy(stored)},
 		{Label: t.say("run.interface"), Value: t.recorded(stored.Interface)},
 		{Label: t.say("run.path"), Value: t.packetPaths(steps)},
 		{Label: t.say("run.peer"), Value: peer},
@@ -274,6 +281,15 @@ func (t *texts) recorded(value string) string {
 		return t.say("notRecorded")
 	}
 	return value
+}
+
+// startedBy is who asked for the run, and the API token it was asked for with.
+func (t *texts) startedBy(stored runstore.Run) string {
+	account := t.recorded(stored.StartedBy)
+	if stored.APIToken == "" {
+		return account
+	}
+	return t.say("run.byToken", "account", account, "token", stored.APIToken)
 }
 
 func (t *texts) packetPaths(steps []step) string {

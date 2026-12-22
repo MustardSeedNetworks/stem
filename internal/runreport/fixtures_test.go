@@ -92,14 +92,29 @@ func record(t *testing.T, tests ...measured) runstore.Record {
 		t.Fatal(err)
 	}
 	return runstore.Record{
-		Run: runstore.Run{
-			ID: "run-1", TestType: tests[0].testType, Module: response.Steps[0].Module, Status: response.Status,
-			Verdict:   string(response.Verdict),
-			StartedAt: time.Date(2026, 12, 22, 9, 0, 4, 0, zone), CompletedAt: time.Date(2026, 12, 22, 9, 19, 31, 0, zone),
-			Interface: "enp3s0", Peer: "192.0.2.20", PeerPort: 3842, StartedBy: "admin",
-			StemVersion: "0.55.0", StemCommit: "0000000",
-		},
-		Result: encoded,
+		ID:       "run-1",
+		TestType: tests[0].testType,
+		Module:   response.Steps[0].Module,
+		Status:   response.Status,
+		Verdict:  string(response.Verdict),
+		StartedAt: time.Date(
+			2026,
+			12,
+			22,
+			9,
+			0,
+			4,
+			0,
+			zone,
+		),
+		CompletedAt: time.Date(2026, 12, 22, 9, 19, 31, 0, zone),
+		Interface:   "enp3s0",
+		Peer:        "192.0.2.20",
+		PeerPort:    3842,
+		StartedBy:   "admin",
+		StemVersion: "0.55.0",
+		StemCommit:  "0000000",
+		Result:      encoded,
 	}
 }
 
@@ -130,10 +145,26 @@ func y1564Config() *dp.Y1564ConfigResult {
 	for i := range result.Steps {
 		rate := float64(25 * (i + 1))
 		result.Steps[i] = dp.Y1564StepResult{
-			Step: uint32(i + 1), OfferedRatePct: rate, TargetRateMbps: rate, OfferedRateMbps: rate, ReceivedRateMbps: rate,
-			FramesTx: frames[i], FramesRx: frames[i], FramesTimed: frames[i],
-			FDAvgMs: 1.8 + rate/1000, FDMinMs: 1.7, FDMaxMs: 2.6, FDVMs: 0.2 + rate/500, PercentileErrorPct: percentileErrorPct,
-			DelayMeasured: true, FLRPass: true, FDPass: true, FDVPass: true, StepPass: true,
+			Step: uint32(
+				i + 1,
+			),
+			OfferedRatePct:     rate,
+			TargetRateMbps:     rate,
+			OfferedRateMbps:    rate,
+			ReceivedRateMbps:   rate,
+			FramesTx:           frames[i],
+			FramesRx:           frames[i],
+			FramesTimed:        frames[i],
+			FDAvgMs:            1.8 + rate/1000,
+			FDMinMs:            1.7,
+			FDMaxMs:            2.6,
+			FDVMs:              0.2 + rate/500,
+			PercentileErrorPct: percentileErrorPct,
+			DelayMeasured:      true,
+			FLRPass:            true,
+			FDPass:             true,
+			FDVPass:            true,
+			StepPass:           true,
 		}
 	}
 	return result
@@ -234,8 +265,23 @@ func fixtures() map[string][]measured {
 		"rfc2544_frame_loss": {{
 			testType: "rfc2544_frame_loss", config: rfc2544(1518),
 			sizes: []sized{size(1518, dp.FrameLossResults{
-				{FrameSize: 1518, OfferedPct: 100, SentPct: 99.99, FramesTx: 4875000, FramesRx: 4826000, LossPct: 1.005128, HostLossPct: 0.4},
-				{FrameSize: 1518, OfferedPct: 90, SentPct: 90, FramesTx: 4387500, FramesRx: 4387499, LossPct: 0.0000228},
+				{
+					FrameSize:   1518,
+					OfferedPct:  100,
+					SentPct:     99.99,
+					FramesTx:    4875000,
+					FramesRx:    4826000,
+					LossPct:     1.005128,
+					HostLossPct: 0.4,
+				},
+				{
+					FrameSize:  1518,
+					OfferedPct: 90,
+					SentPct:    90,
+					FramesTx:   4387500,
+					FramesRx:   4387499,
+					LossPct:    0.0000228,
+				},
 				{FrameSize: 1518, OfferedPct: 80, SentPct: 80, FramesTx: 3900000, FramesRx: 3900000},
 			})},
 		}},
@@ -249,9 +295,19 @@ func fixtures() map[string][]measured {
 		"rfc2544_system_recovery": {{
 			testType: "rfc2544_system_recovery", config: repeated,
 			sizes: []sized{size(1518, &dp.RecoveryResultCLI{
-				FrameSize: 1518, ThroughputPct: 80, OverloadRatePct: 88, ReducedRatePct: 44, OverloadSec: 60, WatchSec: 60,
-				RecoveryTimeMs: 41.2, RecoveryMinMs: 38.9, RecoveryMaxMs: 44.7, ResolutionMs: 0.03, Trials: 3,
-				FramesSent: 19300000, FramesReceived: 18100000,
+				FrameSize:       1518,
+				ThroughputPct:   80,
+				OverloadRatePct: 88,
+				ReducedRatePct:  44,
+				OverloadSec:     60,
+				WatchSec:        60,
+				RecoveryTimeMs:  41.2,
+				RecoveryMinMs:   38.9,
+				RecoveryMaxMs:   44.7,
+				ResolutionMs:    0.03,
+				Trials:          3,
+				FramesSent:      19300000,
+				FramesReceived:  18100000,
 			})},
 		}},
 		"rfc2544_reset": {{
@@ -307,7 +363,7 @@ func fixtures() map[string][]measured {
 			sizes: []sized{size(1518, func() *dp.MEFFullResult {
 				config := mefConfig()
 				config.Steps[3].MFDUs, config.Steps[3].Passed, config.OverallPassed = 12400, false, false
-				return &dp.MEFFullResult{Config: config, Performance: &dp.MEFPerfResult{}}
+				return &dp.MEFFullResult{Config: config}
 			}())},
 		}},
 		"mef_config": {{

@@ -47,6 +47,8 @@ func tokenRoutesAllowed() map[string]apitoken.Scope {
 		"POST /api/v1/campaigns/{id}/cancel": apitoken.Run,
 		"POST /api/v1/test/start":            apitoken.Run,
 		"POST /api/v1/test/stop":             apitoken.Run,
+		// It changes nothing: the names a report prints do not belong in a URL.
+		"POST /api/v1/runs/{id}/report": apitoken.Read,
 	}
 }
 
@@ -778,6 +780,10 @@ func TestTokenScope(t *testing.T) {
 	for _, tc := range []struct{ scope, method, want string }{
 		{api.ScopeRead, http.MethodGet, "read"},
 		{api.ScopeRead, http.MethodDelete, ""},
+		{api.ScopeReadPost, http.MethodPost, "read"},
+		{api.ScopeReadPost, http.MethodGet, "read"},
+		{api.ScopeReadPost, http.MethodPut, ""},
+		{api.ScopeReadPost, http.MethodDelete, ""},
 		{api.ScopeRun, http.MethodPost, "run"},
 		{api.ScopeRun, http.MethodGet, "read"},
 		{api.ScopeBrowser, http.MethodGet, ""},

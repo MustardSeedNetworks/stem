@@ -83,8 +83,8 @@ func (t *texts) say(key string, values ...string) string {
 	if !ok {
 		return t.lack(key)
 	}
-	for pair := range slices.Chunk(values, 2) {
-		text = strings.ReplaceAll(text, "{{"+pair[0]+"}}", pair[len(pair)-1])
+	for i := 1; i < len(values); i += 2 {
+		text = strings.ReplaceAll(text, "{{"+values[i-1]+"}}", values[i])
 	}
 	return text
 }
@@ -203,9 +203,9 @@ func (t *texts) unit(value, unit string) string { return t.say("unit."+unit, "va
 
 // list joins items as a sentence does.
 func (t *texts) list(items []string) string {
-	if len(items) < 2 {
+	last := len(items) - 1
+	if last < 1 {
 		return strings.Join(items, "")
 	}
-	last := len(items) - 1
 	return t.say("list.last", "first", strings.Join(items[:last], ", "), "last", items[last])
 }

@@ -3,7 +3,7 @@
 <!-- Translation of TEST_METHODS.md, sentence by sentence, for reports in Spanish.
      A native speaker has not checked it yet.
      It keeps the English names of the parts, which the report code reads.
-     English SHA-256: 96634ed88b87b5bc001aa9a8a75a697ba123634a4288b825267069e60dfe3412 -->
+     English SHA-256: c3cd27f1758fa21325e032fb31543d8b3d264eea29043fbc97296716c5bb3fce -->
 
 Qué envía cada prueba de Stem, qué mide y qué significa su resultado. El texto en
 inglés, `TEST_METHODS.md`, es el original.
@@ -30,8 +30,9 @@ inglés, `TEST_METHODS.md`, es el original.
 - **A busy computer.** Y.1564, MEF, TSN y la comprobación de throughput de la ruta
   no dan por fallido un servicio por algo que pudo causar el propio equipo que
   ejecuta Stem. Tienen en cuenta que lleguen las tramas que envió antes de tiempo,
-  las respuestas que descartó su propio socket y su pausa más larga. Un
-  incumplimiento dentro de ese margen queda sin veredicto. Uno mayor es un fallo.
+  las respuestas que descartó su propio socket y el tiempo que las respuestas
+  esperaron a ser leídas. Un incumplimiento dentro de ese margen queda sin
+  veredicto. Uno mayor es un fallo.
 
 ## RFC 2544
 
@@ -177,7 +178,8 @@ veredicto cuando se envió menos del 99 % del objetivo.
 
 ### `y1564`
 
-- **Sends:** `y1564_config` y, si se aprobó, después `y1564_perf`.
+- **Sends:** `y1564_config` y después `y1564_perf`, sea cual sea el resultado de la
+  primera.
 - **Measures:** como esas dos.
 - **Formula:** como esas dos.
 - **Verdict:** se aprueba cuando se aprueban ambas.

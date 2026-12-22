@@ -129,11 +129,9 @@ func (p *page) fill(phase phase, stored step, previous modtypes.Verdict) error {
 	p.criteria = result.Criteria
 	p.judged = result.Verdict != modtypes.VerdictError
 
-	rows, err := rowsOf(p.texts, result.Data)
-	if err != nil {
-		return err
-	}
+	rows := rowsOf(p.texts, result.Data)
 	if phase.part != "" {
+		var err error
 		if rows, err = partRows(rows, phase.part); err != nil {
 			return err
 		}
@@ -145,7 +143,7 @@ func (p *page) fill(phase phase, stored step, previous modtypes.Verdict) error {
 	if len(rows) == 0 {
 		return p.conclude(result.Verdict, reason)
 	}
-	if err = phase.show(p, rows); err != nil {
+	if err := phase.show(p, rows); err != nil {
 		return err
 	}
 	if phase.part == "" {
@@ -174,14 +172,14 @@ const noCriteria = "measured, with no acceptance criteria to judge it against"
 
 // recordedReason is a reason as the run recorded it. Stem records them in
 // English, so another language says that it is quoting.
-func (p *page) recordedReason(reason string) string {
+func (t *texts) recordedReason(reason string) string {
 	if reason == "" {
-		return p.say("reason.none")
+		return t.say("reason.none")
 	}
 	if _, after, sized := strings.Cut(reason, ": "); reason == noCriteria || sized && after == noCriteria {
-		return p.say("reason.noCriteria")
+		return t.say("reason.noCriteria")
 	}
-	return p.say("reason.recorded", "reason", sentence(reason))
+	return t.say("reason.recorded", "reason", sentence(reason))
 }
 
 // judge adds a measurement's own judgement to those of its phase.
@@ -197,15 +195,14 @@ func (p *page) judge(size string, measured modtypes.Judged) {
 }
 
 // rowsOf is a step's measurements, one for each frame size if it ran several.
-func rowsOf(t *texts, data json.RawMessage) ([]row, error) {
+func rowsOf(t *texts, data json.RawMessage) []row {
 	if isNull(data) {
-		return nil, nil
+		return nil
 	}
+	// Only the row of a frame size carries a verdict of its own.
 	var sizes []sizeRow
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&sizes); err != nil || len(sizes) == 0 || sizes[0].Verdict == "" {
-		return []row{{data: data}}, nil
+	if json.Unmarshal(data, &sizes) != nil || len(sizes) == 0 || sizes[0].Verdict == "" {
+		return []row{{data: data}}
 	}
 	rows := make([]row, 0, len(sizes))
 	for _, size := range sizes {
@@ -218,15 +215,15 @@ func rowsOf(t *texts, data json.RawMessage) ([]row, error) {
 		}
 		rows = append(rows, row{size: name, data: size.Data})
 	}
-	return rows, nil
+	return rows
 }
 
 func isNull(data json.RawMessage) bool {
 	return len(data) == 0 || bytes.Equal(bytes.TrimSpace(data), []byte("null"))
 }
 
-// partRows is one phase's half of each measurement that has it. A half that
-// sent nothing after a failed first half was never run.
+// partRows is one phase's half of each measurement that has it. A half that did
+// not run is stored as null.
 func partRows(rows []row, part string) ([]row, error) {
 	var parts []row
 	for _, whole := range rows {
@@ -238,8 +235,7 @@ func partRows(rows []row, part string) ([]row, error) {
 		if !ok {
 			return nil, ErrOtherVersion
 		}
-		var sent struct{ FramesTx *uint64 }
-		if isNull(half) || json.Unmarshal(half, &sent) == nil && sent.FramesTx != nil && *sent.FramesTx == 0 {
+		if isNull(half) {
 			continue
 		}
 		parts = append(parts, row{size: whole.size, data: half})

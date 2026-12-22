@@ -165,6 +165,7 @@
   "result.notJudged": "No evaluado",
   "result.pass": "Cumple",
   "run.account": "Cuenta con sesión iniciada",
+  "run.byToken": "{{account}}, con el token de API {{token}}",
   "run.ended": "Fin",
   "run.id": "ID de la ejecución",
   "run.interface": "Interfaz",

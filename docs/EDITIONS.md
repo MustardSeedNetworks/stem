@@ -47,6 +47,7 @@ gated on its route instead, with the same answer.
 | `trafficgen` | Pro | Custom traffic streams | `custom_stream` | `handleTestStart` |
 | `api_tokens` | Pro | Creating and using API tokens | none | `POST /api/v1/tokens`, and every request that carries a token |
 | `campaigns` | Pro | A saved list of devices, and one test plan run against several of them | none | `POST /api/v1/campaigns`, `POST /api/v1/devices`, `PUT /api/v1/devices/{id}`, `POST /api/v1/devices/{id}/probe` |
+| `reports` | Pro | Signed PDF reports of stored runs | none | `POST /api/v1/runs/{id}/report` |
 
 There is exactly one entitlement decision, and the daemon makes it. The CLI
 used to carry a second, coarser check (`checkTestLicense`); STM-20 made
@@ -67,12 +68,13 @@ That is what stops the table above from drifting into a list of claims.
   tier is sold as.
 - **The web UI and the REST API it runs on.** Stem is operated through its API
   at every tier; gating it would gate the Free reflector's own console. What Pro
-  sells is access without a browser session: API tokens.
+  sells is access without a browser session, with API tokens, and signed PDF
+  reports.
 - **Seeing and revoking API tokens.** Taking access away never needs a licence.
 - **Seeing and removing saved devices, and seeing and ending campaigns.** What an
   operator entered or measured stays theirs.
-- **Stopping a run and reading a result.** Only starting a paid standard is
-  sold.
+- **Stopping a run and reading a result.** Stored runs, their CSV and JSON export
+  and `stem report verify` need no licence.
 
 ## 4. Removed from the catalog (2026-09-08)
 

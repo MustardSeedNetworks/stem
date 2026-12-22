@@ -2,18 +2,21 @@
 
 package runreport
 
+// seconds is the unit of every time that is set.
+const seconds = "seconds"
+
 // phasesOf is how each test type is shown, or nil for one this version of Stem
 // does not have.
 func phasesOf(testType string) []phase {
 	trial := []setting{
-		{block: "rfc2544", name: "duration", label: "trialTime", unit: "seconds", fallback: true},
-		{block: "rfc2544", name: "warmup", unit: "seconds", fallback: true},
+		{block: "rfc2544", name: "duration", label: "trialTime", unit: seconds, fallback: true},
+		{block: "rfc2544", name: "warmup", unit: seconds, fallback: true},
 	}
 	resolution := setting{block: "rfc2544", name: "resolution", unit: "percent", fallback: true}
 	trials := setting{block: "rfc2544", name: "trials", unit: "none", fallback: true}
 	cir := setting{block: "y1564", name: "cir", unit: "mbps", fallback: true}
-	stepTime := setting{block: "y1564", name: "configStepDuration", unit: "seconds", fallback: true}
-	perfTime := setting{block: "y1564", name: "perfTestDuration", label: "duration", unit: "seconds", fallback: true}
+	stepTime := setting{block: "y1564", name: "configStepDuration", unit: seconds, fallback: true}
+	perfTime := setting{block: "y1564", name: "perfTestDuration", label: "duration", unit: seconds, fallback: true}
 
 	y1564Config := phase{testType: "y1564_config", settings: []setting{cir, stepTime}, show: showY1564Config}
 	y1564Perf := phase{testType: "y1564_perf", settings: []setting{cir, perfTime}, show: showY1564Perf}
@@ -37,8 +40,8 @@ func phasesOf(testType string) []phase {
 	case "rfc2889_forwarding":
 		return []phase{{testType: testType, settings: []setting{
 			{block: "rfc2889", name: "frameSize", unit: "bytes", fallback: true},
-			{block: "rfc2889", name: "duration", label: "trialTime", unit: "seconds", fallback: true},
-			{block: "rfc2889", name: "warmup", unit: "seconds"},
+			{block: "rfc2889", name: "duration", label: "trialTime", unit: seconds, fallback: true},
+			{block: "rfc2889", name: "warmup", unit: seconds},
 		}, show: showForwarding}}
 	case "y1564_config":
 		return []phase{y1564Config}
@@ -54,7 +57,7 @@ func phasesOf(testType string) []phase {
 		return halves(mefConfig, mefPerf)
 	case "pathcheck_throughput":
 		return []phase{{testType: testType, settings: append(pathSettings(),
-			setting{block: "pathCheck", name: "duration", unit: "seconds", fallback: true}), show: showPathThroughput}}
+			setting{block: "pathCheck", name: "duration", unit: seconds, fallback: true}), show: showPathThroughput}}
 	case "pathcheck_rtt":
 		return []phase{{testType: testType, settings: pathSettings(), show: showPathRTT}}
 	case "udp_probe":
@@ -66,15 +69,15 @@ func phasesOf(testType string) []phase {
 	case "tsn_latency":
 		return []phase{{testType: testType, settings: []setting{
 			{block: "tsn", name: "frameSize", unit: "bytes", fallback: true},
-			{block: "tsn", name: "duration", unit: "seconds", fallback: true},
-			{block: "tsn", name: "warmup", unit: "seconds"},
+			{block: "tsn", name: "duration", unit: seconds, fallback: true},
+			{block: "tsn", name: "warmup", unit: seconds},
 		}, show: showTSN}}
 	case "custom_stream":
 		return []phase{{testType: testType, settings: []setting{
 			{block: "trafficGen", name: "frameSize", unit: "bytes", fallback: true},
 			{block: "trafficGen", name: "ratePct", unit: "percent"},
-			{block: "trafficGen", name: "duration", unit: "seconds", fallback: true},
-			{block: "trafficGen", name: "warmup", unit: "seconds"},
+			{block: "trafficGen", name: "duration", unit: seconds, fallback: true},
+			{block: "trafficGen", name: "warmup", unit: seconds},
 		}, show: showCustomStream}}
 	default:
 		return nil
