@@ -19,6 +19,7 @@ import (
 
 	"github.com/MustardSeedNetworks/stem/internal/auth"
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
+	"github.com/MustardSeedNetworks/stem/internal/datadir"
 )
 
 const setupCommandName = "setup"
@@ -146,7 +147,7 @@ func claimDataDir(ctx context.Context, dataDir, username, plaintext string, upda
 	if err = ensureDataDir(dataDir, trust); err != nil {
 		return err
 	}
-	lock, err := instance.Acquire(dataDir)
+	lock, err := datadir.Acquire(dataDir)
 	if err != nil {
 		if held, ok := errors.AsType[*instance.HeldError](err); ok {
 			return fmt.Errorf("%w; stop the service first, or finish setup in the browser", held)

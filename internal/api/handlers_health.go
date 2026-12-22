@@ -84,7 +84,7 @@ func (s *Server) handleHealthLive(w http.ResponseWriter, r *http.Request) {
 
 // handleHealthReady is the Kubernetes readiness probe endpoint.
 // Returns 200 OK if the server is ready to accept traffic.
-// Checks: authentication system, license manager.
+// Checks: authentication system, license manager, reflector settings.
 func (s *Server) handleHealthReady(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		writeMethodNotAllowed(w, r)
@@ -115,6 +115,18 @@ func (s *Server) handleHealthReady(w http.ResponseWriter, r *http.Request) {
 		allHealthy = false
 	} else {
 		checks["server"] = ReadinessCheck{Status: "ok", Error: ""}
+	}
+
+	// The probe needs no credential, so it names the file and not where it is.
+	s.statsMu.RLock()
+	stateUnreadable := s.stateUnreadable
+	s.statsMu.RUnlock()
+	if stateUnreadable {
+		checks["reflector"] = ReadinessCheck{
+			Status: "error",
+			Error:  "the reflector is not running: " + reflectorStateFile + " cannot be read; Stem's log says why",
+		}
+		allHealthy = false
 	}
 
 	status := "ready"

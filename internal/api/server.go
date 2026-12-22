@@ -111,6 +111,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/api/ratelimit"
 	"github.com/MustardSeedNetworks/stem/internal/api/sse"
 	"github.com/MustardSeedNetworks/stem/internal/auth"
+	"github.com/MustardSeedNetworks/stem/internal/datadir"
 	"github.com/MustardSeedNetworks/stem/internal/ifapproval"
 	"github.com/MustardSeedNetworks/stem/internal/license"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
@@ -157,6 +158,7 @@ type Server struct {
 	currentRunID    string    // ID naming the run in flight, for runs with no plan (#1193)
 	runStartedAt    time.Time // When the run in flight began; the daemon's own clock (#1333)
 	testResult      *TestResultResponse
+	stateUnreadable bool       // reflector.json could not be loaded at start; guarded by statsMu
 	testError       runFailure // classified cause of the failed run, reported on /api/v1/stats
 	runPlan         *runPlan
 	startTime       time.Time
@@ -313,7 +315,7 @@ func NewServer(listen ListenAddr, interfaces ifapproval.Store) (*Server, error) 
 	// +1..+9 fallback lets a second `stem web` bind a neighbour, and opening
 	// the setup-code directory removes a code file a live daemon left there.
 	dataDir := getDataDir()
-	lock, err := instance.Acquire(dataDir)
+	lock, err := datadir.Acquire(dataDir)
 	if err != nil {
 		return nil, err
 	}
