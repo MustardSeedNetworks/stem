@@ -224,7 +224,6 @@ func (e *Executor) configureContext(cfg *modtypes.TestConfig) error {
 		ResolutionPct:  0,
 		MaxIterations:  0,
 		AcceptableLoss: 0,
-		HWTimestamp:    false,
 		MeasureLatency: false,
 		UsePacing:      false,
 	}

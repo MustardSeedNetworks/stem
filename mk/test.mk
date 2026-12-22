@@ -163,6 +163,8 @@ ifeq ($(UNAME),Linux)
 		$(C_TEST_DATAPLANE_SRCS) $(C_LDFLAGS) -lxdp -lbpf
 	$(CC) $(CFLAGS) -o bin/test_unmeasured_not_passed tests/c/test_unmeasured_not_passed.c \
 		$(C_TEST_DATAPLANE_SRCS) $(C_LDFLAGS) -lxdp -lbpf
+	$(CC) $(CFLAGS) -o bin/test_latency_one_clock tests/c/test_latency_one_clock.c \
+		$(C_TEST_DATAPLANE_SRCS) $(C_LATENCY_CLOCK_WRAPS) $(C_LDFLAGS) -lxdp -lbpf
 	$(CC) $(CFLAGS) -o bin/test_wire_frame_size tests/c/test_wire_frame_size.c \
 		$(C_TEST_DATAPLANE_SRCS) $(C_LDFLAGS) -lxdp -lbpf
 	$(CC) $(CFLAGS) -o bin/test_xdp_platform_init tests/c/test_xdp_platform_init.c \
@@ -200,6 +202,7 @@ ifeq ($(UNAME),Linux)
 	./bin/test_rfc2544_warmup_stragglers
 	./bin/test_back_to_back_returned
 	./bin/test_unmeasured_not_passed
+	./bin/test_latency_one_clock
 	./bin/test_wire_frame_size
 	./bin/test_xdp_platform_init
 	./bin/test_imix_trial
@@ -245,6 +248,7 @@ FUZZ_SECONDS ?= 60
 # issuing them, and every failure exit is reachable in both places. mmap is
 # deliberately not wrapped: the ASAN runtime uses it.
 C_PLATFORM_INIT_WRAPS := -Wl,--wrap=socket,--wrap=bind,--wrap=setsockopt
+C_LATENCY_CLOCK_WRAPS := $(C_PLATFORM_INIT_WRAPS),--wrap=ioctl,--wrap=sendto,--wrap=recvfrom,--wrap=recvmsg
 
 c-test-asan: ## Build + run the dataplane parser tests under AddressSanitizer/UBSan
 	@echo "Building packet-parser tests under ASAN/UBSan..."
@@ -267,6 +271,9 @@ ifeq ($(UNAME),Linux)
 		tests/c/test_rfc2544_warmup_stragglers.c $(C_TEST_DATAPLANE_SRCS) -pthread -lm -lxdp -lbpf
 	$(CC) $(C_SAN_CFLAGS) -o bin/test_unmeasured_not_passed_asan \
 		tests/c/test_unmeasured_not_passed.c $(C_TEST_DATAPLANE_SRCS) -pthread -lm -lxdp -lbpf
+	$(CC) $(C_SAN_CFLAGS) -o bin/test_latency_one_clock_asan \
+		tests/c/test_latency_one_clock.c $(C_TEST_DATAPLANE_SRCS) $(C_LATENCY_CLOCK_WRAPS) \
+		-pthread -lm -lxdp -lbpf
 	$(CC) $(C_SAN_CFLAGS) -o bin/test_wire_frame_size_asan \
 		tests/c/test_wire_frame_size.c $(C_TEST_DATAPLANE_SRCS) -pthread -lm -lxdp -lbpf
 	$(CC) $(C_SAN_CFLAGS) -o bin/test_xdp_platform_init_asan \
@@ -295,6 +302,7 @@ ifeq ($(UNAME),Linux)
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_y1564_fdv_outlier_asan
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_rfc2544_warmup_stragglers_asan
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_unmeasured_not_passed_asan
+	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_latency_one_clock_asan
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_wire_frame_size_asan
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_xdp_platform_init_asan
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_imix_trial_asan

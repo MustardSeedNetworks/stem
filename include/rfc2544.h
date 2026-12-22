@@ -450,9 +450,7 @@ typedef struct {
     uint64_t initial_burst; /* Starting burst size */
     uint32_t burst_trials;  /* Trials per burst size (default: 50) */
 
-    /* Hardware timestamping */
-    bool hw_timestamp;    /* Use hardware timestamping if available */
-    bool measure_latency; /* Enable latency measurement during tests */
+    bool measure_latency;   /* Enable latency measurement during tests */
 
     /* Output */
     stats_format_t output_format;
