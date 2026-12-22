@@ -125,7 +125,7 @@ export function CreateTokenDialog({ onClose, onCreated }: CreateTokenDialogProps
       }
     >
       <form
-        className="stack"
+        className="stack-lg"
         onSubmit={(event) => {
           event.preventDefault();
           void create();

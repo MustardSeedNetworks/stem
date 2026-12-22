@@ -245,7 +245,8 @@ func TestCookiesAreIgnoredBesideAnAPIToken(t *testing.T) {
 	if w := withToken(t, s, read, http.MethodGet, "/api/v1/settings", "", cookies...); w.Code != http.StatusForbidden {
 		t.Errorf("a read token with the administrator's cookies read the settings: status %d", w.Code)
 	}
-	if w := withToken(t, s, read, http.MethodPost, "/api/v1/test/start", "{}", cookies...); w.Code != http.StatusForbidden {
+	w := withToken(t, s, read, http.MethodPost, "/api/v1/test/start", "{}", cookies...)
+	if w.Code != http.StatusForbidden {
 		t.Errorf("a read token with the administrator's cookies started a run: status %d", w.Code)
 	}
 	bogus := apitoken.Prefix + strings.Repeat("0", 64)
@@ -259,7 +260,7 @@ func TestCookiesAreIgnoredBesideAnAPIToken(t *testing.T) {
 	for _, c := range cookies {
 		req.AddCookie(c)
 	}
-	w := httptest.NewRecorder()
+	w = httptest.NewRecorder()
 	s.ServeHTTP(w, req)
 	if w.Code != http.StatusForbidden {
 		t.Errorf("a token in a second header: status %d, want 403", w.Code)
