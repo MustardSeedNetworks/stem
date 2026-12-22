@@ -14,7 +14,13 @@ function renderLayout() {
   return render(
     <MemoryRouter>
       <SidebarLayout
-        groups={[{ label: '', items: [{ path: '/reflector', label: 'Reflector', icon: Gauge }] }]}
+        groups={[
+          {
+            id: 'reflector',
+            label: '',
+            items: [{ path: '/reflector', label: 'Reflector', icon: Gauge }],
+          },
+        ]}
         onOpenHelp={() => undefined}
         onOpenSettings={() => undefined}
         onToggleTheme={() => undefined}
