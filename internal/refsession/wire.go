@@ -1,0 +1,141 @@
+// SPDX-License-Identifier: BUSL-1.1
+
+// Package refsession is the control connection between a test master and the
+// reflector it is paired with (ADR-0017). The reflector serves one session at a
+// time, enforces every limit itself, and ends the session when the test master
+// goes quiet, the agreed time is over, or the pairing is revoked.
+package refsession
+
+import (
+	"encoding/binary"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"time"
+)
+
+// A message is one type byte, a two-byte length and a JSON body. The type set is
+// closed and the length bounded, so a peer that has not authenticated can make
+// the other side read little and allocate less.
+type messageType byte
+
+const (
+	msgHello   messageType = iota + 1 // test master: the secret and what it asks for
+	msgWelcome                        // reflector: the session it granted
+	msgRefused                        // reflector: why there is none
+	msgAlive                          // both ways, to keep the session open
+	msgToken                          // test master asks for, and reflector gives, a stream token
+	msgGoodbye                        // either side ends the session
+
+	headerSize  = 3
+	maxBodySize = 1024
+)
+
+var errProtocol = errors.New("the other side does not speak this version of the Stem session protocol")
+
+func (t messageType) valid() bool { return t >= msgHello && t <= msgGoodbye }
+
+func writeMessage(w io.Writer, t messageType, body any) error {
+	encoded, err := json.Marshal(body)
+	if err != nil {
+		return fmt.Errorf("encode a session message: %w", err)
+	}
+	if len(encoded) > maxBodySize {
+		return errors.New("a session message is too long")
+	}
+	frame := make([]byte, headerSize, headerSize+len(encoded))
+	frame[0] = byte(t)
+	binary.BigEndian.PutUint16(frame[1:], uint16(len(encoded))) // #nosec G115 -- at most maxBodySize
+	if _, err = w.Write(append(frame, encoded...)); err != nil {
+		return fmt.Errorf("send a session message: %w", err)
+	}
+	return nil
+}
+
+// readMessage reads one message. Its errors never quote the body, which can hold
+// the secret.
+func readMessage(r io.Reader) (messageType, []byte, error) {
+	var header [headerSize]byte
+	if _, err := io.ReadFull(r, header[:]); err != nil {
+		return 0, nil, fmt.Errorf("read a session message: %w", err)
+	}
+	t, size := messageType(header[0]), binary.BigEndian.Uint16(header[1:])
+	if !t.valid() || size > maxBodySize {
+		return 0, nil, errProtocol
+	}
+	body := make([]byte, size)
+	if _, err := io.ReadFull(r, body); err != nil {
+		return 0, nil, fmt.Errorf("read a session message: %w", err)
+	}
+	return t, body, nil
+}
+
+func decodeBody(body []byte, into any) error {
+	if json.Unmarshal(body, into) != nil {
+		return errProtocol
+	}
+	return nil
+}
+
+// Request is what a test master asks of a session.
+type Request struct {
+	// Test is the kind of test the session is for.
+	Test Test `json:"test"`
+	// Duration is how long the session may last.
+	Duration time.Duration `json:"duration"`
+	// RateMbps is the most the reflector may be asked to send.
+	RateMbps float64 `json:"rateMbps"`
+	// Streams is how many TCP connections a TCP test uses; 0 for any other.
+	Streams int `json:"streams,omitempty"`
+	// MAC is where a broadcast test sends from, and the only address its frames
+	// are answered to; empty for any other test.
+	MAC net.HardwareAddr `json:"mac,omitempty"`
+}
+
+const macSize = 6
+
+// Test is a kind of test that needs a session.
+type Test string
+
+// The tests a session can be for.
+const (
+	TestTCP       Test = "tcp"
+	TestBroadcast Test = "broadcast"
+)
+
+type hello struct {
+	Secret  []byte  `json:"secret"`
+	Request Request `json:"request"`
+}
+
+type welcome struct {
+	SessionID uint32    `json:"sessionId"`
+	Ends      time.Time `json:"ends"`
+}
+
+type refusal struct {
+	Reason Reason `json:"reason"`
+	// Limit is the reflector's limit, for a request above it.
+	Limit float64 `json:"limit,omitempty"`
+}
+
+// Reason is why a reflector granted no session, or ended one.
+type Reason string
+
+// The reasons, a closed set.
+const (
+	ReasonCredentials Reason = "credentials"  // the secret is not this pairing's
+	ReasonLocked      Reason = "locked"       // too many wrong secrets
+	ReasonBusy        Reason = "busy"         // another test master has the session
+	ReasonRate        Reason = "rate"         // above the operator's rate limit
+	ReasonDuration    Reason = "duration"     // above the operator's time limit
+	ReasonStreams     Reason = "streams"      // above the stream limit
+	ReasonRequest     Reason = "request"      // not a request this reflector knows
+	ReasonFinished    Reason = "finished"     // the test master ended it
+	ReasonExpired     Reason = "expired"      // its time was over
+	ReasonQuiet       Reason = "quiet"        // nothing was heard from the test master
+	ReasonRevoked     Reason = "revoked"      // the pairing was replaced or turned off
+	ReasonDisconnect  Reason = "disconnected" // the connection was lost
+)

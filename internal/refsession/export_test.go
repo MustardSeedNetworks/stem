@@ -1,0 +1,35 @@
+// SPDX-License-Identifier: BUSL-1.1
+
+package refsession
+
+import (
+	"context"
+	"crypto/tls"
+	"net"
+	"testing"
+
+	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
+
+	"github.com/MustardSeedNetworks/stem/internal/pairing"
+)
+
+// TokenForTest gets a stream token without opening the stream.
+func (c *Client) TokenForTest(ctx context.Context) ([]byte, error) {
+	issued, err := c.token(ctx)
+	return issued[:], err
+}
+
+// GreetForTest starts a session and then says nothing more.
+func GreetForTest(t *testing.T, code pairing.Code, request Request) net.Conn {
+	t.Helper()
+	config := httpserver.PinnedClientConfig(code.Fingerprint)
+	conn, err := (&tls.Dialer{Config: config}).DialContext(t.Context(), "tcp", code.Address)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := Client{conn: conn}
+	if err = c.greet(t.Context(), code.Secret, request); err != nil {
+		t.Fatal(err)
+	}
+	return conn
+}

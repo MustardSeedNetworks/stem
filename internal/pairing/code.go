@@ -35,7 +35,7 @@ var (
 )
 
 // Secret identifies the test master. It prints as a placeholder, whatever
-// prints it; [Secret.bytes] is the only way to the value.
+// prints it; [Secret.Reveal] is the only way to the value.
 type Secret struct{ value [secretSize]byte }
 
 func (Secret) String() string { return redacted }
@@ -142,4 +142,18 @@ func formatFingerprint(digest []byte) string {
 		pairs[i] = fmt.Sprintf("%02X", b)
 	}
 	return strings.Join(pairs, ":")
+}
+
+// Reveal is the secret itself, for the one message that proves a test master
+// to its reflector, inside TLS.
+func (s Secret) Reveal() []byte { return s.value[:] }
+
+// SecretFrom is the secret a test master sent. A value of the wrong length is a
+// secret that matches nothing.
+func SecretFrom(sent []byte) Secret {
+	var s Secret
+	if len(sent) == secretSize {
+		copy(s.value[:], sent)
+	}
+	return s
 }
