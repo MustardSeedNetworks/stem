@@ -11,7 +11,7 @@ import (
 )
 
 // committedProperty reads one property of one definition out of the schema
-// that ships in docs/schemas/api. check-schema-drift.sh keeps that file equal
+// that ships in docs/schemas/api. The shared schema-drift check keeps that file equal
 // to what these structs reflect to, so asserting on it asserts on the structs
 // — and it is the artefact ui/src/types/generated is actually built from.
 //

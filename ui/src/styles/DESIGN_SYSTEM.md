@@ -19,7 +19,7 @@ Component   index.css @layer components (.card, .badge, .alert,  ← consume sem
             objects in styles/ (status.*, layout.* …)
 ```
 
-**Two invariants (enforced by `scripts/check-token-discipline.sh`):**
+**Two invariants (enforced by `scripts/shared-check.sh token-discipline`):**
 
 1. **Values flow one direction** — defined once in `index.css`, everything else
    references them. Never hand-copy a hex sideways into a `.ts`/`.tsx` file.

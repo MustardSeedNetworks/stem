@@ -40,10 +40,11 @@ for all future changes.
    identifiers where idiomatic (e.g. multi-word local variables); TypeScript
    identifiers are camelCase. Neither is affected by this ADR.
 
-4. **Enforcement:** `scripts/check-json-casing.sh` runs in CI with an **empty**
-   baseline file. Any new `json:"…"` tag that contains an underscore and
-   matches the wire-field pattern fails the build immediately, with no
-   grandfather exceptions. This gate is introduced in PR #421.
+4. **Enforcement:** the fleet's `json-casing` check
+   (`scripts/shared-check.sh json-casing`) runs in CI over the directories in
+   `scripts/json-casing-dirs.txt`. Any new `json:"…"` tag that contains an
+   underscore fails the build, with no grandfather exceptions. PR #421
+   introduced the gate.
 
 ## Consequences
 

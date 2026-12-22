@@ -14,8 +14,7 @@
  *   3. `npm run gen-types` (this script)
  *   4. consume the generated type in ui/src/
  *
- * CI gates 2/3 via scripts/check-schema-drift.sh + a sibling gate in
- * #271 for TS drift.
+ * CI gates 2/3 with the shared schema-drift and types-drift checks.
  */
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';

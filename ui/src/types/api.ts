@@ -2,7 +2,7 @@
  * @fileoverview Shared API types for Stem
  * @description The wire DTOs are GENERATED from the Go structs (see
  * ./generated, produced by `make schema && npm run gen-types` and gated by
- * scripts/check-schema-drift.sh and the shared types-drift check). This file
+ * the shared schema-drift and types-drift checks). This file
  * re-exports them under the names the UI already imports and adds the
  * things a schema cannot carry: the seed value for `Stats` and the runtime
  * guards used where a response is parsed from `unknown`.
