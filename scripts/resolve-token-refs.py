@@ -31,7 +31,7 @@ PREFIXES = (
     "divide|placeholder|caret|decoration|accent"
 )
 util = re.compile(rf"\b(?:{PREFIXES})-([a-z][a-z0-9]*(?:-[a-z0-9]+)*)")
-SKIP = re.compile(r"\.(test|spec|stories|mock)\.(ts|tsx)$|/styles/|/constants/")
+SKIP = re.compile(r"\.(test|spec|stories|mock)\.(ts|tsx)$|/constants/")
 
 undefined: dict[str, list[str]] = {}
 for path in target.rglob("*.ts*"):
