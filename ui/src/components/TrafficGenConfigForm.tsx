@@ -5,10 +5,10 @@
  *              (#1744).
  */
 
+import { Button } from '@mustardseednetworks/ui-shared/Button';
 import { FormField } from '@mustardseednetworks/ui-shared/FormField';
 import { FormSection } from '@mustardseednetworks/ui-shared/FormSection';
 import { Input } from '@mustardseednetworks/ui-shared/Input';
-import { SegmentedControl } from '@mustardseednetworks/ui-shared/SegmentedControl';
 import type { ReactElement } from 'react';
 import { useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -37,14 +37,9 @@ export const defaultTrafficGenConfig: TrafficGenConfig = {
   streamId: 1,
 };
 
-const RATE_PRESETS = [
-  { value: '10', label: '10%' },
-  { value: '25', label: '25%' },
-  { value: '50', label: '50%' },
-  { value: '75', label: '75%' },
-  { value: '90', label: '90%' },
-  { value: '100', label: '100%' },
-];
+// Six presets: past SegmentedControl's five, and too wide for one row on a
+// phone, so they are buttons that wrap.
+const RATE_PRESETS = [10, 25, 50, 75, 90, 100];
 
 interface TrafficGenConfigFormProps {
   config: TrafficGenConfig;
@@ -94,7 +89,7 @@ export function TrafficGenConfigForm({
     <div data-testid="trafficgen-config-form">
       <div className="stack-lg">
         <FormSection title={t('testConfig.trafficgen.traffic.title')}>
-          <div className="grid grid-cols-2 gap-default">
+          <div className="grid grid-cols-1 gap-default sm:grid-cols-2">
             <NumberSelectField
               control={control}
               name="frameSize"
@@ -122,22 +117,26 @@ export function TrafficGenConfigForm({
                   />
                 )}
               </FormField>
-              <SegmentedControl
-                className="mt-tight"
-                label={t('testConfig.trafficgen.traffic.rate')}
-                options={RATE_PRESETS}
-                value={String(ratePct)}
-                onChange={(value) =>
-                  setValue('ratePct', Number(value), {
-                    shouldValidate: true,
-                    shouldDirty: true,
-                  })
-                }
-              />
+              <fieldset className="mt-tight flex flex-wrap gap-compact">
+                <legend className="sr-only">{t('testConfig.trafficgen.traffic.rate')}</legend>
+                {RATE_PRESETS.map((preset) => (
+                  <Button
+                    key={preset}
+                    size="sm"
+                    variant={ratePct === preset ? 'primary' : 'secondary'}
+                    aria-pressed={ratePct === preset}
+                    onClick={() =>
+                      setValue('ratePct', preset, { shouldValidate: true, shouldDirty: true })
+                    }
+                  >
+                    {`${preset}%`}
+                  </Button>
+                ))}
+              </fieldset>
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-default">
+          <div className="grid grid-cols-1 gap-default sm:grid-cols-2">
             <FormField
               label={t('testConfig.trafficgen.traffic.duration')}
               hint={t('help:tooltips.testConfig.trafficgen.traffic.durationHelp')}
