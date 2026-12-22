@@ -131,7 +131,7 @@ export function Y1564ConfigForm({
   const offersAboveCir = selectedTests.some((t) => t === 'y1564_config' || t === 'y1564');
   const isConfigTest = selectedTests.some((t) => t.includes('config'));
   const isPerfTest = selectedTests.some((t) => t.includes('perf'));
-  const isFullTest = selectedTests.some((t) => t.includes('full'));
+  const isFullTest = selectedTests.includes('y1564') || selectedTests.includes('mef');
 
   return (
     <div data-testid="y1564-config-form">

@@ -36,26 +36,6 @@ const (
 // errNoResult reports an executor that returned neither a result nor an error.
 var errNoResult = errors.New("test returned no result")
 
-// unmeasurable says why Stem cannot run a test it is asked for by a known name:
-// what it needs that one test port and a reflector are not (D-STEM-134,
-// D-STEM-147). Empty for any other name.
-func unmeasurable(testType string) string {
-	switch testType {
-	case "rfc2889_caching":
-		return "RFC 2889 section 5.7 needs three switch ports, one to watch for flooded frames, and Stem uses two"
-	case "rfc2889_learning":
-		return "RFC 2889 section 5.8 needs three switch ports, one to watch for flooded frames, and Stem uses two"
-	case "rfc2889_congestion":
-		return "RFC 2889 section 5.5 needs four switch ports, two sending and two receiving, and Stem uses two"
-	case "rfc2889_broadcast":
-		return "RFC 2889 section 5.10 needs broadcast frames, which the reflector does not answer"
-	case "y1731_delay", "y1731_loss", "y1731_slm", "y1731_loopback":
-		return "Stem sends no Ethernet OAM frames (EtherType 0x8902); udp_probe measures round-trip delay and loss over UDP"
-	default:
-		return ""
-	}
-}
-
 type runPlan struct {
 	ID              string
 	Peer            string
@@ -76,9 +56,6 @@ func newRunPlan(id string, request TestStartRequest) (*runPlan, error) {
 	}
 	steps := make([]RunPlanStep, len(request.Tests))
 	for i, stepRequest := range request.Tests {
-		if reason := unmeasurable(stepRequest.TestType); reason != "" {
-			return nil, fmt.Errorf("%s is not available: %s", stepRequest.TestType, reason)
-		}
 		module := services.GetModuleForTest(stepRequest.TestType)
 		if module == nil || !module.CanRun(stepRequest.TestType) {
 			return nil, fmt.Errorf("unknown test type: %s", stepRequest.TestType)

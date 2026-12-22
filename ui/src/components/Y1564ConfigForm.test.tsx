@@ -49,6 +49,23 @@ describe('Y1564ConfigForm — i18n', () => {
   });
 });
 
+/* The full test runs both parts, so it needs both durations. Selected by itself,
+   it showed neither and ran with values the page did not show. */
+describe('Y1564ConfigForm — durations', () => {
+  it.each([
+    ['y1564_config', true, false],
+    ['y1564_perf', false, true],
+    ['y1564', true, true],
+    ['mef', true, true],
+  ])('%s shows the durations it uses', (test, config, perf) => {
+    render(
+      <Y1564ConfigForm config={defaultY1564Config} setConfig={() => {}} selectedTests={[test]} />,
+    );
+    expect(screen.queryAllByLabelText('Config Step Duration (s)')).toHaveLength(config ? 1 : 0);
+    expect(screen.queryAllByLabelText(/Performance Duration/)).toHaveLength(perf ? 1 : 0);
+  });
+});
+
 /* Same defect as RFC 2544 (#1465): the checkboxes write through setValue. */
 describe('Y1564ConfigForm — store sync', () => {
   it('sends a frame-size toggle to the run config on its own', async () => {
