@@ -141,27 +141,30 @@ var staticFiles embed.FS
 
 // Server represents the web server.
 type Server struct {
-	handler           http.Handler     // every route through the Registrar, inside the global headers (setupRoutes)
-	sseBroadcaster    *sse.Broadcaster // Fan-out for /api/v1/events subscribers; nil when SSE not available.
-	serving           *httpserver.Serving
-	stats             *Stats
-	statsMu           sync.RWMutex
-	testRunMu         sync.Mutex
-	reflectorMu       sync.Mutex
-	testStatus        string
-	testRunID         uint64
-	activeTestExec    testExecutor
-	currentTest       string
-	currentRunID      string    // ID naming the run in flight, for runs with no plan (#1193)
-	runStartedAt      time.Time // When the run in flight began; the daemon's own clock (#1333)
-	testResult        *TestResultResponse
-	testError         runFailure // classified cause of the failed run, reported on /api/v1/stats
-	runPlan           *runPlan
-	startTime         time.Time
-	selectedIface     string
-	interfaces        ifapproval.Store // interfaces an administrator approved (D-STEM-95)
-	mode              string           // "reflector" or "test_master"
-	reflectorConfig   ReflectorConfig
+	handler         http.Handler     // every route through the Registrar, inside the global headers (setupRoutes)
+	sseBroadcaster  *sse.Broadcaster // Fan-out for /api/v1/events subscribers; nil when SSE not available.
+	serving         *httpserver.Serving
+	stats           *Stats
+	statsMu         sync.RWMutex
+	testRunMu       sync.Mutex
+	reflectorMu     sync.Mutex
+	testStatus      string
+	testRunID       uint64
+	activeTestExec  testExecutor
+	currentTest     string
+	currentRunID    string    // ID naming the run in flight, for runs with no plan (#1193)
+	runStartedAt    time.Time // When the run in flight began; the daemon's own clock (#1333)
+	testResult      *TestResultResponse
+	testError       runFailure // classified cause of the failed run, reported on /api/v1/stats
+	runPlan         *runPlan
+	startTime       time.Time
+	selectedIface   string
+	interfaces      ifapproval.Store // interfaces an administrator approved (D-STEM-95)
+	mode            string           // "reflector" or "test_master"
+	reflectorConfig ReflectorConfig
+	// bootMode is the role an operator chose and the daemon starts in, empty
+	// until one has.
+	bootMode          string
 	reflectorExec     *reflector.Executor // Active reflector executor (nil when not in reflector mode)
 	reflectorRelease  func()              // Releases the running reflector's run-lock hold; nil when none is held
 	licenseManager    *license.Manager

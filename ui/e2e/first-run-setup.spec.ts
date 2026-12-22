@@ -62,8 +62,10 @@ test.describe('First-run setup', () => {
       await expect(page.getByTestId('setup-updates-off')).toBeChecked();
       await page.getByTestId('setup-submit').click();
 
-      // Signed in: a second factor is offered, then the role.
+      // Signed in: a second factor is offered, then the approval of the
+      // interface Stem tests on, then the role.
       await page.getByTestId('setup-secure-skip').click();
+      await page.getByTestId('setup-readiness-continue').click();
       await page.getByTestId('setup-role-test-master').check();
       await page.getByTestId('setup-role-finish').click();
       await expect(rail(page, 'rail-sign-out')).toBeVisible();
@@ -71,6 +73,9 @@ test.describe('First-run setup', () => {
       // The update choice the wizard claimed with is the saved mode.
       const update = await page.request.get('/api/v1/update');
       expect(((await update.json()) as { settings: { mode: string } }).settings.mode).toBe('off');
+      // The role is the daemon's, so every other browser sees it too.
+      const mode = await page.request.get('/api/v1/mode');
+      expect(((await mode.json()) as { mode: string }).mode).toBe('test_master');
       await rail(page, 'rail-sign-out').click();
     } else {
       await page.goto('/');

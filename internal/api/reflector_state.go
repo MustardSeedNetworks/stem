@@ -41,13 +41,38 @@ func reflectorStatePath(dataDir string) string {
 	return filepath.Join(dataDir, reflectorStateFile)
 }
 
-// persistReflectorState writes the current reflector configuration.
+// savedReflectorState is what the state file holds: the reflector
+// configuration, and the role the daemon starts in.
+type savedReflectorState struct {
+	ReflectorConfig
+
+	// Mode is the role an operator chose, empty until one has.
+	Mode string `json:"mode,omitempty"`
+}
+
+// persistReflectorState writes the current reflector configuration and role.
 func (s *Server) persistReflectorState() error {
 	s.statsMu.RLock()
-	cfg := s.reflectorConfig
+	state := savedReflectorState{ReflectorConfig: s.reflectorConfig, Mode: s.bootMode}
 	s.statsMu.RUnlock()
+	return s.writeReflectorState(state)
+}
 
-	encoded, err := json.Marshal(cfg)
+// saveReflectorState writes state, and adopts it only once it is on disk, so
+// a failed save changes nothing. Callers hold reflectorMu.
+func (s *Server) saveReflectorState(state savedReflectorState) error {
+	if err := s.writeReflectorState(state); err != nil {
+		return err
+	}
+	s.statsMu.Lock()
+	s.reflectorConfig = state.ReflectorConfig
+	s.bootMode = state.Mode
+	s.statsMu.Unlock()
+	return nil
+}
+
+func (s *Server) writeReflectorState(state savedReflectorState) error {
+	encoded, err := json.Marshal(state)
 	if err != nil {
 		return fmt.Errorf("encode reflector state: %w", err)
 	}
@@ -58,7 +83,7 @@ func (s *Server) persistReflectorState() error {
 	return nil
 }
 
-// loadReflectorState restores a previously persisted configuration. A file
+// loadReflectorState restores a previously persisted configuration and role. A file
 // that is absent is a fresh install, not a failure. A file that cannot be
 // read is reported and the defaults are left alone: a daemon must not infer
 // "bring a dataplane up on some interface" from a damaged file.
@@ -71,20 +96,35 @@ func (s *Server) loadReflectorState() error {
 		return fmt.Errorf("read reflector state: %w", err)
 	}
 
-	var cfg ReflectorConfig
-	if unmarshalErr := json.Unmarshal(data, &cfg); unmarshalErr != nil {
+	var state savedReflectorState
+	if unmarshalErr := json.Unmarshal(data, &state); unmarshalErr != nil {
 		return fmt.Errorf("decode reflector state: %w", unmarshalErr)
 	}
 
+	// A build with no dataplane cannot adopt the Reflector role, so it stays
+	// in Test Master, as the mode endpoint would keep it.
+	available, _ := s.dataplaneAvailable()
+
 	s.statsMu.Lock()
-	s.reflectorConfig = cfg
-	s.statsMu.Unlock()
+	defer s.statsMu.Unlock()
+	switch state.Mode {
+	case "", modeTestMaster:
+	case modeReflector:
+		if available {
+			s.mode = modeReflector
+		}
+	default:
+		return fmt.Errorf("decode reflector state: unknown role %q", state.Mode)
+	}
+	s.reflectorConfig = state.ReflectorConfig
+	s.bootMode = state.Mode
 	return nil
 }
 
 // autostartReflector brings the reflector up at boot when an operator asked
-// for it. A failure is logged, not fatal: the daemon's API and UI must come
-// up so the operator can see why the reflector did not.
+// for it, unless the role chosen since is Test Master. A failure is logged,
+// not fatal: the daemon's API and UI must come up so the operator can see why
+// the reflector did not.
 //
 // `stem update` holds the run lock through the restart it causes, so the
 // daemon it just started can find the lock held. The reflector then comes up
@@ -93,9 +133,10 @@ func (s *Server) loadReflectorState() error {
 func (s *Server) autostartReflector(ctx context.Context) {
 	s.statsMu.RLock()
 	cfg := s.reflectorConfig
+	bootMode := s.bootMode
 	s.statsMu.RUnlock()
 
-	if !cfg.shouldAutostart() {
+	if !cfg.shouldAutostart() || bootMode == modeTestMaster {
 		return
 	}
 

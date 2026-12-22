@@ -55,6 +55,22 @@ function isCapabilities(value: unknown): value is Capabilities {
   return isCapabilityInfo(candidate.reflector) && isCapabilityInfo(candidate.testMaster);
 }
 
+/** Reads what this build can do; rejects when the daemon does not say. */
+export async function readCapabilities(signal?: AbortSignal): Promise<Capabilities> {
+  const response = await fetch('/api/v1/capabilities', {
+    headers: { Accept: 'application/json' },
+    ...(signal ? { signal } : {}),
+  });
+  if (!response.ok) {
+    throw new Error(`status ${response.status}`);
+  }
+  const body: unknown = await response.json();
+  if (!isCapabilities(body)) {
+    throw new Error('unexpected payload shape');
+  }
+  return body;
+}
+
 /**
  * Fetches capability metadata from /api/v1/capabilities once on
  * mount. Falls back to "everything supported" so callers don't need a
@@ -67,23 +83,10 @@ export function useCapabilities(): Capabilities {
   const [data, setData] = useState<Capabilities>(FALLBACK);
   useEffect(() => {
     let cancelled = false;
-    fetch('/api/v1/capabilities', { headers: { Accept: 'application/json' } })
-      .then(async (response) => {
-        if (!response.ok) {
-          throw new Error(`status ${response.status}`);
-        }
-        return response.json();
-      })
-      .then((body) => {
-        if (cancelled) {
-          return;
-        }
-        if (isCapabilities(body)) {
-          setData(body);
-        } else {
-          logWarn('Unexpected /api/v1/capabilities payload shape', {
-            component: 'useCapabilities',
-          });
+    readCapabilities()
+      .then((capabilities) => {
+        if (!cancelled) {
+          setData(capabilities);
         }
       })
       .catch((err: unknown) => {

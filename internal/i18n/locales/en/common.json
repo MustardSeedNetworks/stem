@@ -315,6 +315,12 @@
         "unprivileged_container": "Unprivileged container",
         "interrupt_coalescing": "Interrupt coalescing"
       }
+    },
+    "autostart": {
+      "label": "Start at boot",
+      "off": "The reflector starts only when you press Start.",
+      "recorded": "The reflector starts with the Stem service, on {{interface}} with the {{profile}} profile.",
+      "useSelection": "Start on {{interface}} with {{profile}} instead"
     }
   },
   "runControls": {

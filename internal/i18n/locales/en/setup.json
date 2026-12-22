@@ -68,7 +68,9 @@
     "approveSubmit": "Approve",
     "consentOn": "On the {{os}} host:",
     "openSettings": "Open settings",
-    "recheck": "Check again"
+    "recheck": "Check again",
+    "interfaceTitle": "Interface {{name}}",
+    "interfaceDetail": "Stem sends test traffic only on interfaces an administrator approved. Tests and the reflector are refused until one is."
   },
   "role": {
     "title": "Role",
@@ -82,6 +84,8 @@
       "title": "Test Master",
       "description": "Active testing — runs RFC 2544, Y.1564, Y.1731, MEF, TSN, and traffic-generation modules."
     },
+    "startAtBoot": "Start reflecting at boot",
+    "startAtBootHint": "The reflector starts with the Stem service, so this host keeps answering after a restart. You can change this later on the Reflector page.",
     "finish": "Finish setup"
   },
   "footer": {

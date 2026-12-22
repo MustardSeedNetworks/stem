@@ -63,16 +63,18 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 //     (e.g. reflector on macOS / Windows pure-Go builds), reject with
 //     403 and a reason from the dataplane availability probe — the
 //     same probe /api/v1/capabilities uses.
-//  3. No-op if the requested mode equals the current mode: return 200
-//     with previous == new so clients can render consistently without
-//     any side effects.
-//  4. Tear down any running role-bound work before swapping the mode
+//  3. If the requested mode equals the current mode, save it as the
+//     operator's choice and return 200 with previous == new; nothing
+//     that runs is touched.
+//  4. Save the role, so the daemon starts in it after a restart. A role
+//     that cannot be saved is refused and nothing changes.
+//  5. Tear down any running role-bound work before swapping the mode
 //     flag: stop the active reflector executor (if any) and cancel any
 //     running / starting test. This mirrors the user-facing semantics
 //     described by the RoleChip confirm dialog ("any in-progress test
 //     will be cancelled").
-//  5. Update [Server.mode] under the stats lock.
-//  6. Emit an api.mode.changed audit log line with previous, new, and
+//  6. Update [Server.mode] under the stats lock.
+//  7. Emit an api.mode.changed audit log line with previous, new, and
 //     caller IP so operators can trace role flips.
 //
 // Returns a [ModeUpdateResponse] with the new mode plus the previous
@@ -121,7 +123,16 @@ func (s *Server) handleModeUpdate(w http.ResponseWriter, r *http.Request) {
 
 	s.statsMu.RLock()
 	oldMode := s.mode
+	state := savedReflectorState{ReflectorConfig: s.reflectorConfig, Mode: s.bootMode}
 	s.statsMu.RUnlock()
+
+	if state.Mode != req.Mode {
+		state.Mode = req.Mode
+		if err := s.saveReflectorState(state); err != nil {
+			writeError(w, r, storageError(err, "The role"))
+			return
+		}
+	}
 
 	// No-op same-mode: short-circuit before tearing anything down.
 	// The audit trail still logs nothing because nothing changed.

@@ -311,6 +311,9 @@ operations:
   POST /api/v1/reflector/config:
     summary: Update the reflector configuration
     tags: [Reflector]
+  POST /api/v1/reflector/autostart:
+    summary: Set whether the reflector starts with the service
+    tags: [Reflector]
   GET /api/v1/reflector/stats:
     summary: Reflector counters
     tags: [Reflector]

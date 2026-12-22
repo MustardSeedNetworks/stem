@@ -342,6 +342,15 @@ type ReflectorConfig struct {
 	Autostart bool `json:"autostart,omitempty"`
 }
 
+// ReflectorAutostartRequest is the body of POST /api/v1/reflector/autostart.
+// Interface and Profile are what the reflector starts with, and are read only
+// when Enabled is true.
+type ReflectorAutostartRequest struct {
+	Enabled   bool   `json:"enabled"`
+	Interface string `json:"interface,omitempty"`
+	Profile   string `json:"profile,omitempty"`
+}
+
 // shouldAutostart reports whether the daemon may bring the reflector up on
 // its own. Both an explicit opt-in and a named interface are required: an
 // autostart without one would pick a NIC nobody chose.
