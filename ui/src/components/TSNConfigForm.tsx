@@ -117,7 +117,7 @@ function TimingRequirementsSection(): ReactElement {
   const { t } = useTranslation(['settings', 'help']);
   return (
     <FormSection title={t('testConfig.tsn.timing.title')}>
-      <div className="grid grid-cols-3 gap-default">
+      <div className="grid gap-default sm:grid-cols-3">
         <FormField
           label={t('testConfig.tsn.timing.maxLatency')}
           hint={t('help:tooltips.testConfig.tsn.timing.maxLatencyHelp')}

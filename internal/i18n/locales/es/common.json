@@ -211,7 +211,7 @@
     "label": "Rol del Stem",
     "reflector": "Reflector",
     "testMaster": "Test Master",
-    "reflectorDescription": "Loopback pasivo — devuelve las tramas a un Test Master para medicion extremo a extremo.",
+    "reflectorDescription": "Loopback pasivo — devuelve las tramas a un Test Master para medición extremo a extremo.",
     "testMasterDescription": "Pruebas activas — ejecuta módulos RFC 2544, Y.1564, MEF, TSN y generación de tráfico.",
     "confirm": {
       "confirmLabel": "Cambiar rol",

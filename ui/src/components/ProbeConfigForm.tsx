@@ -87,7 +87,7 @@ export function ProbeConfigForm({
     <div data-testid="probe-config-form">
       <div className="stack-lg">
         <FormSection title={t('testConfig.probe.measurement.title')}>
-          <div className="grid grid-cols-2 gap-default">
+          <div className="grid gap-default sm:grid-cols-2">
             <NumberSelectField
               control={control}
               name="frameSize"
@@ -116,7 +116,7 @@ export function ProbeConfigForm({
             </FormField>
           </div>
 
-          <div className="grid grid-cols-2 gap-default">
+          <div className="grid gap-default sm:grid-cols-2">
             <FormField
               label={t('testConfig.probe.measurement.count')}
               hint={t('help:tooltips.testConfig.probe.measurement.countHelp')}

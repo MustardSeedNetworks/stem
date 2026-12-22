@@ -88,7 +88,7 @@ export function RFC2889ConfigForm({
     <div data-testid="rfc2889-config-form">
       <div className="stack-lg">
         <FormSection title={t('testConfig.rfc2889.params.title')}>
-          <div className="grid grid-cols-2 gap-default">
+          <div className="grid gap-default sm:grid-cols-2">
             <FormField
               label={t('testConfig.rfc2889.params.duration')}
               hint={t('help:tooltips.testConfig.rfc2889.params.durationHelp')}

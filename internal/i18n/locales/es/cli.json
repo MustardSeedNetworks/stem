@@ -136,7 +136,7 @@
     },
     "udpProbe": {
       "name": "Sonda UDP",
-      "description": "Retardo de ida y vuelta y perdida, sonda UDP"
+      "description": "Retardo de ida y vuelta y pérdida, sonda UDP"
     },
     "customStream": {
       "name": "Custom Traffic Stream",
