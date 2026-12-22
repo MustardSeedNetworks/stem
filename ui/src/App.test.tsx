@@ -343,12 +343,13 @@ describe('the controls act on the daemon', () => {
     expect(JSON.stringify(posted('/api/v1/test/start')[0])).toContain('reflect');
     expect(JSON.stringify(posted('/api/v1/test/start')[0])).not.toContain('rfc2544');
 
-    fireEvent.click(await screen.findByTestId('reflector-stop-button'));
+    // Stop appears on the next stats poll, a second apart: findBy's default wait.
+    fireEvent.click(await screen.findByTestId('reflector-stop-button', {}, { timeout: 4000 }));
     await waitFor(() => expect(posted('/api/v1/test/stop')).toHaveLength(1));
   });
 
   it('opens and closes the command palette from the keyboard', async () => {
-    await open('/reflector', 'reflector');
+    await open('/tests/benchmark');
 
     fireEvent.keyDown(document, { key: 'k', ctrlKey: true });
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
