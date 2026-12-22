@@ -3,7 +3,7 @@
 **Product:** Stem
 **Status:** Current
 **Owner:** Mustard Seed Networks
-**Last updated:** 2026-09-14
+**Last updated:** 2026-12-22
 
 Stem ships as **one binary on two tiers**. There is no separate build and no
 edition string: what a deployment can do is decided by the key it holds, and by
@@ -15,7 +15,7 @@ every Free capability is ungated.
 
 | Tier | Price | Key required |
 | --- | --- | --- |
-| **Free (Reflector)** | — | Yes (a Reflector token, product code 1001) |
+| **Free (Reflector)** | — | No. A Reflector token (product code 1001) is accepted but not needed |
 | **Pro** | $1,999/yr | Yes (a Professional token, product code 2001) |
 | **Trial** | free, 14 days | No — `stem license --trial` grants the Pro catalog |
 
@@ -141,5 +141,5 @@ separately.
 
 | Question | Owner | Needed by |
 | --- | --- | --- |
-| Whether Free should work with no key at all (today an unlicensed install grants nothing) | Product | v1 |
+| ~~Whether Free should work with no key at all~~ — it does: `reflect` requires no feature (§3), pinned by `TestReflectorIsUngated` | Product | closed |
 | ~~Whether the CLI check should be per-standard like the API's~~ — answered by STM-20: the CLI has no check of its own, so it is per-standard by construction | Eng | closed 2026-09-14 |
