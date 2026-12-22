@@ -84,13 +84,25 @@ func (s *Server) handleHealthLive(w http.ResponseWriter, r *http.Request) {
 
 // handleHealthReady is the Kubernetes readiness probe endpoint.
 // Returns 200 OK if the server is ready to accept traffic.
-// Checks: authentication system, license manager, reflector settings.
 func (s *Server) handleHealthReady(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		writeMethodNotAllowed(w, r)
 		return
 	}
+	report := s.readiness()
+	httpStatus := http.StatusOK
+	if report.Status != readinessReady {
+		httpStatus = http.StatusServiceUnavailable
+	}
+	apierr.WriteJSON(w, r, logging.Get(), httpStatus, report)
+}
 
+const readinessReady = "ready"
+
+// readiness runs the checks the probe and the support bundle report:
+// authentication, the license manager, the server itself and the reflector's
+// saved settings.
+func (s *Server) readiness() ReadinessResponse {
 	checks := make(map[string]ReadinessCheck)
 	allHealthy := true
 
@@ -129,15 +141,9 @@ func (s *Server) handleHealthReady(w http.ResponseWriter, r *http.Request) {
 		allHealthy = false
 	}
 
-	status := "ready"
-	httpStatus := http.StatusOK
+	status := readinessReady
 	if !allHealthy {
 		status = "not_ready"
-		httpStatus = http.StatusServiceUnavailable
 	}
-
-	apierr.WriteJSON(w, r, logging.Get(), httpStatus, ReadinessResponse{
-		Status: status,
-		Checks: checks,
-	})
+	return ReadinessResponse{Status: status, Checks: checks}
 }

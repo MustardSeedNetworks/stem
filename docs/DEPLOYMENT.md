@@ -743,6 +743,12 @@ command.
 | `stem restore ARCHIVE` | Replaces the state from a backup; refused while the daemon runs, and the previous state is kept beside the data directory |
 | `stem version [--json]` | Prints the build; `--json` is the document the daemon serves at `/__version` |
 
+The web UI covers the same ground without a shell, under **Settings > Daemon**:
+**Health** shows the readiness checks and downloads a support bundle, and
+**Settings backup** saves the role, the reflector's configuration and the update
+mode to a file and restores it. That file holds no credential, so it cannot
+rebuild a lost install; `stem backup` can.
+
 `stem status` finds the daemon through the descriptor in its data directory
 (`STEM_DATA_DIR`, else the packaged location) and trusts the certificate that
 descriptor names. For a daemon on another host, use `--api URL --cacert FILE`.

@@ -121,6 +121,30 @@ operations:
   POST /api/v1/settings:
     summary: Update settings
     tags: [System]
+  GET /api/v1/settings/backup:
+    summary: Download the settings
+    description: >
+      The role the daemon starts in, the reflector's configuration and the
+      update mode, as a file POST /api/v1/settings/restore accepts. It holds
+      no credential; `stem backup` archives the full state.
+      Refused while the daemon cannot read its reflector settings.
+    tags: [System]
+  POST /api/v1/settings/restore:
+    summary: Replace the settings with a backup's
+    description: >
+      Checks the whole backup first, so a refused one changes nothing, and is
+      refused while a test or the reflector runs. The restored role and
+      settings apply at once. A start at boot whose interface this host lacks
+      or has not approved is turned off, and warning says so. A browser session
+      confirms it with a password step-up in the X-Stem-Step-Up header.
+    tags: [System]
+  GET /api/v1/support-bundle:
+    summary: Download a support bundle
+    description: >
+      A gzipped tar of diagnostics with every credential removed: the settings,
+      the build and host facts, the readiness checks and the end of the running
+      daemon's log. Nothing is sent anywhere.
+    tags: [System]
   GET /api/v1/mode:
     summary: Read the operating mode
     tags: [System]
