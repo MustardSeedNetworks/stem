@@ -136,6 +136,9 @@ jobs:
           - 'cmd/stem/cmd_open*'
           - 'cmd/stem/cmd_license*'
           - 'cmd/stem/cmd_update*'
+          - 'cmd/stem/cmd_backup*'
+          - 'cmd/stem/cmd_archive*'
+          - 'internal/support/**'
           - 'internal/auth/account.go'
           - 'deploy/windows/**'
           - 'scripts/windows-recorder.ts'
@@ -1536,6 +1539,68 @@ jobs:
               Start-Sleep -Seconds 1
             }
           } while ($true)
+
+      # Only the service may read its TLS key, so an administrator's backup and
+      # restore need the backup privileges, and a restored key that anyone else
+      # could read would cost the certificate browsers trust (#2503). The second
+      # restore is the rebuilt host: the pair is gone.
+      - name: Backup and restore from an administrator's console keep the certificate
+        shell: pwsh
+        run: |
+          $stem = 'C:\Program Files\Stem\stem.exe'
+          $dir = Join-Path $env:ProgramData 'stem'
+          $archive = Join-Path $env:RUNNER_TEMP 'stem-backup.tar.gz'
+          $cert = Join-Path $dir 'certs\server.crt'
+          $key = Join-Path $dir 'certs\server.key'
+          function Stop-Stem {
+            & $stem service stop
+            if ((Get-Service -Name Stem).Status -ne 'Stopped') { throw "service did not stop" }
+          }
+          function Test-KeyReadable {
+            try { [IO.File]::ReadAllBytes($key) | Out-Null; return $true } catch [UnauthorizedAccessException] { return $false }
+          }
+
+          Stop-Stem
+          $before = (Get-FileHash $cert).Hash
+          if (Test-KeyReadable) { throw "this console can read the TLS key, so the step proves nothing" }
+          & $stem backup -o $archive
+          if ($LASTEXITCODE -ne 0) { throw "stem backup exited $LASTEXITCODE" }
+          $members = tar.exe -tzf $archive
+          if ($members -notcontains 'certs/server.key') { throw "the archive lacks the TLS key: $members" }
+
+          foreach ($case in 'same host', 'rebuilt host') {
+            if ($case -eq 'rebuilt host') { Remove-Item -Force $cert, $key }
+            & $stem restore $archive
+            if ($LASTEXITCODE -ne 0) { throw "${case}: stem restore exited $LASTEXITCODE" }
+            if (Test-KeyReadable) { throw "${case}: the restored TLS key opens for Administrators" }
+            & $stem service start
+            if ($LASTEXITCODE -ne 0) { throw "${case}: the service did not start after the restore" }
+            $deadline = (Get-Date).AddSeconds(30)
+            do {
+              try {
+                Invoke-RestMethod -Uri https://localhost:8444/__version | Out-Null
+                break
+              } catch {
+                if ((Get-Date) -gt $deadline) { throw "${case}: https://localhost:8444/__version never answered: $_" }
+                Start-Sleep -Seconds 1
+              }
+            } while ($true)
+            if ((Get-FileHash $cert).Hash -ne $before) { throw "${case}: the service replaced the restored certificate" }
+            Write-Host "${case}: the certificate survived the restore"
+            Stop-Stem
+          }
+
+          $kept = @(Get-ChildItem $env:ProgramData -Directory -Force | Where-Object Name -Like 'stem.pre-restore-*')
+          if ($kept.Count -ne 2) { throw "want 2 kept copies, got $($kept.Count)" }
+          $allowed = 'S-1-5-18', 'S-1-5-32-544'
+          foreach ($item in $kept + @($kept | Get-ChildItem -Recurse -Force)) {
+            $others = (Get-Acl $item.FullName).GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier]).IdentityReference.Value |
+              Where-Object { $_ -notin $allowed }
+            if ($others) { throw "$($item.FullName) is open to $others" }
+          }
+          $kept | Remove-Item -Recurse -Force
+          & $stem service start
+          if ($LASTEXITCODE -ne 0) { throw "the service did not start again" }
 
       # The service fails closed too: it never creates or repairs the data
       # directory, it refuses to start on one it should not trust.

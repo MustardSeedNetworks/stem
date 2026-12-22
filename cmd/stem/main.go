@@ -22,6 +22,8 @@ import (
 	"os"
 	"time"
 
+	"github.com/MustardSeedNetworks/roots/pkg/securedir"
+
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 	"github.com/MustardSeedNetworks/stem/internal/version"
 )
@@ -93,7 +95,9 @@ const (
 )
 
 func main() {
-	if err := ownFilesAsAdministrators(); err != nil {
+	// The service refuses a file in its data directory that belongs to an
+	// administrator's own account (#2377).
+	if err := securedir.OwnFilesAsAdministrators(); err != nil {
 		_, _ = fmt.Fprintf(os.Stderr, "Error: %v\n", err)
 		os.Exit(exitError)
 	}

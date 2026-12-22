@@ -25,11 +25,12 @@ import (
 	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/instance"
+	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 	"github.com/MustardSeedNetworks/roots/pkg/supportbundle"
 	"github.com/MustardSeedNetworks/roots/pkg/update"
 
+	"github.com/MustardSeedNetworks/stem/internal/auth"
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
-	"github.com/MustardSeedNetworks/stem/internal/datadir"
 	"github.com/MustardSeedNetworks/stem/internal/license"
 )
 
@@ -62,6 +63,10 @@ func stateFiles() []string {
 // stateDir is the one directory a backup carries recursively: the daemon's
 // own TLS pair.
 const stateDir = "certs"
+
+// tlsKey is the daemon's private key. On Windows only the service may read it,
+// and the daemon replaces the pair when it finds a key anyone else can.
+const tlsKey = stateDir + "/server.key"
 
 // archiveFileMode is what every file is restored as. The data directory is the
 // service account's alone, and the daemon refuses a descriptor or credential
@@ -121,7 +126,7 @@ func openDataDir(dataDir string) (*os.Root, error) {
 // copy taken under a running daemon is not a backup, and a restore under one
 // replaces files it holds open, so both refuse.
 func holdDataDir(dataDir, action string) (*instance.Lock, error) {
-	lock, err := datadir.Acquire(dataDir)
+	lock, err := instance.Acquire(dataDir)
 	if err != nil {
 		if held, isHeld := errors.AsType[*instance.HeldError](err); isHeld {
 			return nil, fmt.Errorf("%w (%w): stop it before %s", ErrDaemonRunning, held, action)
@@ -224,6 +229,12 @@ func Restore(r io.Reader, dataDir string, now time.Time) (string, error) {
 	}
 	defer func() { _ = lock.Release() }()
 
+	// The service's trust for the service's directory, whoever restores into it.
+	trust, err := auth.Trust(dataDir)
+	if err != nil {
+		return "", err
+	}
+
 	previous := filepath.Clean(dataDir) + ".pre-restore-" + now.UTC().Format("20060102T150405Z")
 	if _, statErr := os.Lstat(previous); statErr == nil {
 		return "", fmt.Errorf("%s already exists: a restore ran within the same second", previous)
@@ -235,7 +246,7 @@ func Restore(r io.Reader, dataDir string, now time.Time) (string, error) {
 
 	var staged supportbundle.Swap
 	defer staged.Abort()
-	kept, err := stage(r, root, &staged)
+	kept, err := stage(r, root, &staged, trust)
 	if err != nil {
 		_ = os.RemoveAll(previous)
 		return "", err
@@ -253,14 +264,22 @@ func Restore(r io.Reader, dataDir string, now time.Time) (string, error) {
 // stage reads the archive into swap and returns the names it carries. A member
 // that is not part of a stem backup refuses the archive, whether it is hostile
 // or merely not a stem backup.
-func stage(r io.Reader, root *os.Root, swap *supportbundle.Swap) ([]string, error) {
+func stage(
+	r io.Reader, root *os.Root, swap *supportbundle.Swap, trust securedir.Options,
+) ([]string, error) {
 	var names []string
 	limits := supportbundle.Limits{Entries: maxEntries, EntryBytes: maxEntryBytes, TotalBytes: maxTotalBytes}
 	err := supportbundle.Read(r, limits, func(entry supportbundle.Entry) error {
 		if !managed(entry.Name) {
 			return fmt.Errorf("%w: %s is not part of a stem backup", supportbundle.ErrArchive, entry.Name)
 		}
-		if writeErr := swap.Write(root, entry.Name, entry.Body, archiveFileMode); writeErr != nil {
+		var writeErr error
+		if entry.Name == tlsKey {
+			writeErr = swap.WriteKey(root, entry.Name, entry.Body, trust)
+		} else {
+			writeErr = swap.Write(root, entry.Name, entry.Body, archiveFileMode)
+		}
+		if writeErr != nil {
 			return writeErr
 		}
 		names = append(names, entry.Name)
