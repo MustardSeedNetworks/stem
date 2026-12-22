@@ -7,32 +7,26 @@ import { test } from './fixtures';
  * from the rail is src/App.test.tsx.
  */
 test.describe('Theme', () => {
-  test.beforeEach(async ({ page }) => {
-    await skipSetupWizard(page);
-    await page.goto('/');
-  });
-
+  // The app writes the `dark` class itself when it mounts, so the test changes
+  // the OS setting the app follows and waits, rather than set the class and
+  // race that write.
   test('applies a different background color in dark mode than in light mode', async ({ page }) => {
-    const body = page.locator('body');
+    await skipSetupWizard(page);
+    await page.addInitScript(() => window.localStorage.removeItem('stem-theme'));
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.goto('/');
+    await expect(page.getByTestId('page-header-title')).toBeVisible({ timeout: 20000 });
 
-    await page.evaluate(() => {
-      document.documentElement.classList.remove('dark');
-    });
+    const html = page.locator('html');
+    const body = page.locator('body');
+    await expect(html).toHaveCSS('color-scheme', 'light');
     const lightBg = await body.evaluate((el: HTMLElement) => getComputedStyle(el).backgroundColor);
 
-    await page.evaluate(() => {
-      document.documentElement.classList.add('dark');
-    });
-    const darkBg = await body.evaluate((el: HTMLElement) => getComputedStyle(el).backgroundColor);
-
-    // The actual theme tokens are intentionally not hard-coded here — the
-    // MSN brand token map (msn-docs-internal) is the source of truth and
-    // may evolve. What we DO assert is that light and dark produce a
-    // distinguishable background. A weak `toBeTruthy()` check accepted
-    // the same value in both modes, which would be a real bug.
-    expect(lightBg, 'light mode must produce a body background').toBeTruthy();
-    expect(darkBg, 'dark mode must produce a body background').toBeTruthy();
-    expect(darkBg, 'dark mode background must differ from light mode').not.toBe(lightBg);
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await expect(html).toHaveCSS('color-scheme', 'dark');
+    // The theme tokens are not hard-coded here: the MSN brand token map
+    // (msn-docs-internal) is the source of truth and may evolve.
+    await expect(body).not.toHaveCSS('background-color', lightBg);
   });
 });
 
