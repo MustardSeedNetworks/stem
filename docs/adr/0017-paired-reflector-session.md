@@ -109,7 +109,9 @@ anything is sent. Stream data is a fixed pattern and contains nothing of the hos
 
 ### Broadcast frames
 
-The reflector answers a broadcast frame only when all of these hold:
+Without a session the reflector answers no broadcast or multicast frame, whatever
+its filters say. With one, it answers a broadcast frame only when all of these
+hold:
 
 - a session is open and has asked for the broadcast test;
 - the frame carries the broadcast test signature and this session's number;
