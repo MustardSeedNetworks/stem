@@ -5,6 +5,49 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.54.0](https://github.com/MustardSeedNetworks/stem/compare/v0.53.1...v0.54.0) (2026-12-22)
+
+
+### ⚠ BREAKING CHANGES
+
+* **rfc2544:** rebuild back-to-back, recovery and reset on one stream ([#2568](https://github.com/MustardSeedNetworks/stem/issues/2568))
+* **dataplane:** never pass a device the test master did not load ([#2554](https://github.com/MustardSeedNetworks/stem/issues/2554))
+
+### Features
+
+* **auth:** log factor and password changes under the fleet's audit events ([#2564](https://github.com/MustardSeedNetworks/stem/issues/2564)) ([85458e8](https://github.com/MustardSeedNetworks/stem/commit/85458e8bc0b57608eb7bf51a2997872498a6124c))
+* **settings:** back up and restore settings, show health, download diagnostics ([#2508](https://github.com/MustardSeedNetworks/stem/issues/2508)) ([2e00c18](https://github.com/MustardSeedNetworks/stem/commit/2e00c187a69a6b38c8e2b80e6f39afba50ab7350))
+* **ui:** sign-in, recovery and account on auth-ui 0.18.1 (UI-AUTH-STEM) ([#2478](https://github.com/MustardSeedNetworks/stem/issues/2478)) ([df80632](https://github.com/MustardSeedNetworks/stem/commit/df806328cc7a95db21f6e28d503f4f3657c71f42))
+
+
+### Bug Fixes
+
+* **build:** pin @babel/core to 7 so defaulted props are compiled ([#2551](https://github.com/MustardSeedNetworks/stem/issues/2551)) ([ef8f2e2](https://github.com/MustardSeedNetworks/stem/commit/ef8f2e21bb7bd29cff415cdf3c1d3b65cc706736))
+* **cli:** keep the service account its files, report unreadable settings ([#2536](https://github.com/MustardSeedNetworks/stem/issues/2536)) ([7190ea5](https://github.com/MustardSeedNetworks/stem/commit/7190ea53d9b98fa68f9a292573c75669489cf7fd)), closes [#2535](https://github.com/MustardSeedNetworks/stem/issues/2535)
+* **cli:** leave the start at boot alone unless --at-boot is given ([#2571](https://github.com/MustardSeedNetworks/stem/issues/2571)) ([8711c6a](https://github.com/MustardSeedNetworks/stem/commit/8711c6a8c6dbfb8675d90246565656d84f58ebf4))
+* **dataplane:** never pass a device the test master did not load ([#2554](https://github.com/MustardSeedNetworks/stem/issues/2554)) ([fe188bd](https://github.com/MustardSeedNetworks/stem/commit/fe188bdd86747462f08d7ef83ad6d2f510b424f5))
+* **reflector:** never answer a broadcast or multicast frame ([#2570](https://github.com/MustardSeedNetworks/stem/issues/2570)) ([fccc0cf](https://github.com/MustardSeedNetworks/stem/commit/fccc0cfd9b6ee77b9e4677822cf8eeb670e819bd)), closes [#2569](https://github.com/MustardSeedNetworks/stem/issues/2569)
+* **rfc2544:** rebuild back-to-back, recovery and reset on one stream ([#2568](https://github.com/MustardSeedNetworks/stem/issues/2568)) ([5da48b5](https://github.com/MustardSeedNetworks/stem/commit/5da48b5b4dc6cb6909595edd0935fe3cd9f0e97d))
+* **rfc2544:** run the frame loss step the operator set, refuse bidirectional ([#2511](https://github.com/MustardSeedNetworks/stem/issues/2511)) ([05bd020](https://github.com/MustardSeedNetworks/stem/commit/05bd020516c095bfaf5e085260a03ecbdf3d10d6))
+* **support:** carry the license in a backup from where it lives now ([#2559](https://github.com/MustardSeedNetworks/stem/issues/2559)) ([4263bb0](https://github.com/MustardSeedNetworks/stem/commit/4263bb0f305fc4487467c76b8dafe20cfdfe9014))
+* **ui:** show why a config form refuses a cross-field limit ([#2565](https://github.com/MustardSeedNetworks/stem/issues/2565)) ([4613bb3](https://github.com/MustardSeedNetworks/stem/commit/4613bb35c0a65d0e8be8e95c5422c5e4d517f188))
+
+
+### Code Refactoring
+
+* **ui:** drop legacy theme modules, use auth-ui RestartProgress ([#2561](https://github.com/MustardSeedNetworks/stem/issues/2561)) ([ff50606](https://github.com/MustardSeedNetworks/stem/commit/ff506066a02470c8f569253ac783a9ab32bbc190)), closes [#2475](https://github.com/MustardSeedNetworks/stem/issues/2475)
+
+
+### Continuous Integration
+
+* adopt the shared workflows, security gate and repo checks ([#2515](https://github.com/MustardSeedNetworks/stem/issues/2515)) ([22bcb64](https://github.com/MustardSeedNetworks/stem/commit/22bcb649f10b17231b57ec8d4d10e1d696064d8e))
+* move the Windows smoke test off the required path, and record hangs ([#2556](https://github.com/MustardSeedNetworks/stem/issues/2556)) ([a8c1244](https://github.com/MustardSeedNetworks/stem/commit/a8c1244cf517ec4bcde8526d56f95438609f962c))
+
+
+### Miscellaneous
+
+* **deps:** write archives with the shared private-file call ([#2557](https://github.com/MustardSeedNetworks/stem/issues/2557)) ([b7e5bf2](https://github.com/MustardSeedNetworks/stem/commit/b7e5bf2275cefb92afae56529e2c8f89cc4ae187)), closes [#2555](https://github.com/MustardSeedNetworks/stem/issues/2555)
+
 ## [0.53.1](https://github.com/MustardSeedNetworks/stem/compare/v0.53.0...v0.53.1) (2026-12-22)
 
 
