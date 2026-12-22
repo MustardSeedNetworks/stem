@@ -135,17 +135,18 @@ func (s *Server) handleTokenRevoke(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// revokeTokensForRecovery removes every API token before a recovered password
-// is stored. Whoever recovers an account may be taking it back from the person
-// who made them. An error stops the recovery: a new password beside tokens
-// that still work would only look like control.
-func (s *Server) revokeTokensForRecovery() error {
+// revokeAllTokens removes every API token before a new password is stored: for a
+// recovery always, because whoever recovers an account may be taking it back
+// from the person who made them, and for a password change when asked to. An
+// error has to stop either: a new password beside tokens that still work would
+// only look like control.
+func (s *Server) revokeAllTokens(why string) error {
 	count, err := s.apiTokens.RevokeAll()
 	if err != nil {
 		return fmt.Errorf("revoke the API tokens: %w", err)
 	}
 	if count > 0 {
-		logging.Info("API tokens revoked by password recovery", "event", "auth.api_token.revoked_all", "count", count)
+		logging.Info("API tokens revoked", "event", "auth.api_token.revoked_all", "count", count, "reason", why)
 	}
 	return nil
 }

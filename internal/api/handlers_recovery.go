@@ -78,7 +78,7 @@ func (s *Server) handleRecoveryComplete(w http.ResponseWriter, r *http.Request) 
 		if prepErr != nil {
 			return prepErr
 		}
-		if revokeErr := s.revokeTokensForRecovery(); revokeErr != nil {
+		if revokeErr := s.revokeAllTokens("password recovery"); revokeErr != nil {
 			return revokeErr
 		}
 		return s.authManager.ReplaceCredential(hash, true)

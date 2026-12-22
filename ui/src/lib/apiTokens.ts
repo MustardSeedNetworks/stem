@@ -23,6 +23,10 @@ export interface NewToken {
   days?: number;
 }
 
+export function isExpired(token: ApiToken): boolean {
+  return token.expiresAt !== undefined && new Date(token.expiresAt) <= new Date();
+}
+
 export async function fetchTokens(signal?: AbortSignal): Promise<APITokenList> {
   const response = await throwIfFailed(await authFetch(TOKENS_ENDPOINT, signal ? { signal } : {}));
   return (await response.json()) as APITokenList;

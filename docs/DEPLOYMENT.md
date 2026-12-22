@@ -259,7 +259,11 @@ curl -H "Authorization: Bearer $STEM_TOKEN" https://stem.example.com:8444/api/v1
 A token cannot sign in, or change settings, the license or updates.
 
 **Revoking** a token takes effect on the next request. Recovering the password
-revokes every token; changing it does not.
+revokes every token. Changing it keeps them, unless you tick **Also revoke all
+API tokens** on the form.
+
+**When the Pro license ends**, Stem refuses every token but keeps them. They
+work again after a renewal, and you can always revoke them.
 
 **Backups** leave API tokens out, and `stem restore` removes the ones on the
 machine, so a revoked token cannot come back. Create new ones after a restore.

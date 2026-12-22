@@ -104,6 +104,8 @@ describe('ApiTokensSection', () => {
     expect(row).toHaveTextContent('Run tests');
     expect(row).toHaveTextContent('stem_pat_9f3c…');
     expect(row).toHaveTextContent('Expired');
+    expect(row).toHaveTextContent('Created');
+    expect(row).toHaveTextContent('Expires');
     expect(row).toHaveTextContent('Never used');
   });
 

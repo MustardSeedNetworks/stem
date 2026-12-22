@@ -13,7 +13,13 @@ import { type ReactElement, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLicense } from '../../contexts/LicenseContext';
 import { type ApiError, toActionError } from '../../lib/apiError';
-import { type ApiToken, fetchTokens, revokeToken, TOKENS_QUERY_KEY } from '../../lib/apiTokens';
+import {
+  type ApiToken,
+  fetchTokens,
+  isExpired,
+  revokeToken,
+  TOKENS_QUERY_KEY,
+} from '../../lib/apiTokens';
 import { ActionErrorNotice } from '../ActionErrorNotice';
 import { CreateTokenDialog } from './CreateTokenDialog';
 
@@ -116,7 +122,6 @@ export function ApiTokensSection(): ReactElement {
 function TokenRow({ token, onRevoke }: { token: ApiToken; onRevoke: () => void }): ReactElement {
   const { t, i18n } = useTranslation('settings');
   const day = (iso: string): string => new Date(iso).toLocaleDateString(i18n.language);
-  const expired = token.expiresAt !== undefined && new Date(token.expiresAt) <= new Date();
   return (
     <li
       className="flex flex-wrap items-center gap-default py-2"
@@ -129,10 +134,11 @@ function TokenRow({ token, onRevoke }: { token: ApiToken; onRevoke: () => void }
             tone="unknown"
             label={token.scope === 'run' ? t('tokens.scopeRun') : t('tokens.scopeRead')}
           />
-          {expired ? <StatusPill tone="error" label={t('tokens.expired')} /> : null}
+          {isExpired(token) ? <StatusPill tone="error" label={t('tokens.expired')} /> : null}
         </p>
         <p className="text-sm text-text-muted">
           <span className="figure">{token.hint}…</span> ·{' '}
+          {t('tokens.createdOn', { date: day(token.createdAt) })} ·{' '}
           {token.expiresAt
             ? t('tokens.expiresOn', { date: day(token.expiresAt) })
             : t('tokens.expiryNever')}{' '}

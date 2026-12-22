@@ -267,7 +267,12 @@ export function HistoryPage(): JSX.Element {
               { label: t('history.completed'), value: formatWhen(selected.completedAt, locale) },
               { label: t('history.interface'), value: selected.interface || '—' },
               { label: t('history.peer'), value: peerOf(selected) },
-              { label: t('history.startedBy'), value: selected.startedBy || '—' },
+              {
+                label: t('history.startedBy'),
+                value: selected.apiToken
+                  ? t('history.byToken', { user: selected.startedBy, token: selected.apiToken })
+                  : selected.startedBy || '—',
+              },
               { label: t('history.version'), value: selected.stemVersion || '—' },
             ].map((item) => (
               <div key={item.label}>

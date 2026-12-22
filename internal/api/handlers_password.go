@@ -98,6 +98,7 @@ const maxPasswordChangeBodySize = 4 << 10
 type PasswordChangeRequest struct {
 	CurrentPassword string `json:"currentPassword"`
 	NewPassword     string `json:"newPassword"`
+	RevokeAPITokens bool   `json:"revokeApiTokens"`
 }
 
 // PasswordChangeResponse answers a password change. SignedIn is false when
@@ -132,8 +133,12 @@ func (s *Server) handleChangePassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	client := logging.SecurityClientIP(r, s.trustedProxies)
+	var beforeStore func() error
+	if req.RevokeAPITokens {
+		beforeStore = func() error { return s.revokeAllTokens("password change") }
+	}
 	tokens, err := s.authManager.ChangePassword(r.Context(), client, s.sessions, claims,
-		req.CurrentPassword, req.NewPassword)
+		req.CurrentPassword, req.NewPassword, beforeStore)
 	if err == nil || errors.Is(err, passwordchange.ErrSignInAgain) {
 		// A passkey recovery proof earned before the change must not set a
 		// password over it.

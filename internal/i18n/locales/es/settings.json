@@ -644,6 +644,7 @@
     "revoke": "Revocar",
     "revokeNamed": "Revocar {{name}}",
     "revokeTitle": "¿Revocar {{name}}?",
-    "revokeMessage": "Todo lo que use este token deja de funcionar de inmediato. No se puede deshacer."
+    "revokeMessage": "Todo lo que use este token deja de funcionar de inmediato. No se puede deshacer.",
+    "createdOn": "Creado el {{date}}"
   }
 }

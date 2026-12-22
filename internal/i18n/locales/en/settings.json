@@ -644,6 +644,7 @@
     "revoke": "Revoke",
     "revokeNamed": "Revoke {{name}}",
     "revokeTitle": "Revoke {{name}}?",
-    "revokeMessage": "Anything that uses this token stops working at once. This cannot be undone."
+    "revokeMessage": "Anything that uses this token stops working at once. This cannot be undone.",
+    "createdOn": "Created {{date}}"
   }
 }

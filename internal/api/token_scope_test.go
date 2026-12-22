@@ -397,6 +397,55 @@ func TestTheLicenceKeyIsNeverGivenBack(t *testing.T) {
 
 // Both ways of recovering the password revoke every token, before the new
 // password is in force.
+// TestAPasswordChangeRevokesAPITokensOnRequest: a routine change does not break
+// scripts, and one that is refused revokes nothing.
+func TestAPasswordChangeRevokesAPITokensOnRequest(t *testing.T) {
+	s := setupAuthTestServer(t)
+	secret, _ := newToken(t, s, apitoken.Read)
+	inForce := authTestPassword
+	change := func(current, next, revoke string) int {
+		t.Helper()
+		login := serve(s, http.MethodPost, "/api/v1/auth/login",
+			`{"username":"`+authTestUsername+`","password":"`+inForce+`"}`)
+		var session struct{ Token string }
+		if err := json.Unmarshal(login.Body.Bytes(), &session); err != nil || session.Token == "" {
+			t.Fatalf("sign-in: status %d", login.Code)
+		}
+		body := `{"currentPassword":"` + current + `","newPassword":"` + next + `"` + revoke + `}`
+		r := httptest.NewRequest(http.MethodPost, "/api/v1/auth/password", strings.NewReader(body))
+		// Its own address: the sign-ins here use up the other one's rate limit.
+		r.RemoteAddr = "198.51.100.7:40000"
+		authorizeWithCSRF(t, s, r, session.Token)
+		w := httptest.NewRecorder()
+		s.ServeHTTP(w, r)
+		if w.Code == http.StatusOK {
+			inForce = next
+		}
+		return w.Code
+	}
+	works := func() int { return withToken(t, s, secret, http.MethodGet, "/api/v1/stats", "").Code }
+
+	const second, third = "wander-copper-lantern-93-violet", "thistle-anchor-meadow-41-drift"
+	if got := change("not the password", second, `,"revokeApiTokens":true`); got != http.StatusForbidden {
+		t.Fatalf("a wrong password: status %d", got)
+	}
+	if got := works(); got != http.StatusOK {
+		t.Errorf("the token after a refused change: status %d", got)
+	}
+	if got := change(inForce, second, ""); got != http.StatusOK {
+		t.Fatalf("change: status %d", got)
+	}
+	if got := works(); got != http.StatusOK {
+		t.Errorf("the token after a plain change: status %d", got)
+	}
+	if got := change(inForce, third, `,"revokeApiTokens":true`); got != http.StatusOK {
+		t.Fatalf("change and revoke: status %d", got)
+	}
+	if got := works(); got != http.StatusUnauthorized {
+		t.Errorf("the token after a change that revokes: status %d, want 401", got)
+	}
+}
+
 func TestRecoveryRevokesAPITokens(t *testing.T) {
 	s := setupAuthTestServer(t)
 	secret, _ := newToken(t, s, apitoken.Run)

@@ -250,17 +250,21 @@ describe('signed-in account calls (authFetch)', () => {
   it('changePassword resolves whether this browser is still signed in', async () => {
     vi.mocked(authFetch).mockResolvedValue(jsonResponse({ signedIn: false }));
 
-    await expect(api.changePassword('old', 'new', signal)).resolves.toBe(false);
+    await expect(api.changePassword('old', 'new', true, signal)).resolves.toBe(false);
     const request = guarded();
     expect(request.url).toBe('/api/v1/auth/password');
-    expect(bodyOf(request)).toEqual({ currentPassword: 'old', newPassword: 'new' });
+    expect(bodyOf(request)).toEqual({
+      currentPassword: 'old',
+      newPassword: 'new',
+      revokeApiTokens: true,
+    });
     expect(bare).not.toHaveBeenCalled();
   });
 
   it('changePassword rejects a reply without a boolean signedIn', async () => {
     vi.mocked(authFetch).mockResolvedValue(jsonResponse({ signedIn: 'yes' }));
 
-    await expect(api.changePassword('old', 'new', signal)).rejects.toMatchObject({
+    await expect(api.changePassword('old', 'new', false, signal)).rejects.toMatchObject({
       code: 'internal',
     });
   });
