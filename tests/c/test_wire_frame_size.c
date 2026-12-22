@@ -6,7 +6,8 @@
  * The RFC 2544 path already handed the platform a buffer four bytes shorter;
  * the custom-signature path (TSN, TrafficGen, Y.1731, MEF) and Y.1564 handed it
  * the whole frame size, so each frame went out four bytes longer than asked.
- * Y.1731 then ignored the configured size altogether and sent 128 bytes.
+ * Y.1731 then ignored the configured size altogether and sent 128 bytes, and MEF
+ * sent 1518 (D-STEM-140).
  */
 
 #include <errno.h>
@@ -141,6 +142,30 @@ static int y1731_path(uint32_t frame_size)
     return check_sent("y1731_loss_measurement", frame_size);
 }
 
+static int mef_path(uint32_t frame_size, bool perf)
+{
+    rfc2544_ctx_t *ctx = recording_context();
+    if (!ctx) {
+        return 1;
+    }
+    mef_config_t config;
+    mef_default_config(&config);
+    config.frame_size               = frame_size;
+    config.bw_profile.cir_kbps      = 10000;
+    config.config_test_duration_sec = 1;
+    config.perf_test_duration_sec   = 1;
+    mef_config_result_t steps;
+    mef_perf_result_t   result;
+    int ret = perf ? mef_perf_test(ctx, &config, &result) : mef_config_test(ctx, &config, &steps);
+    rfc2544_cleanup(ctx);
+    const char *path = perf ? "mef_perf_test" : "mef_config_test";
+    if (ret < 0) {
+        fprintf(stderr, "FAIL: %s: %d\n", path, ret);
+        return 1;
+    }
+    return check_sent(path, frame_size);
+}
+
 /* A frame the extended payload cannot fit is refused before anything is sent. */
 static int y1731_rejects_short_frame(void)
 {
@@ -166,7 +191,7 @@ int main(void)
     static const uint32_t sizes[] = {128, 1518};
     for (size_t i = 0; i < sizeof(sizes) / sizeof(sizes[0]); i++) {
         if (rfc2544_path(sizes[i]) || custom_path(sizes[i]) || y1564_path(sizes[i]) ||
-            y1731_path(sizes[i])) {
+            y1731_path(sizes[i]) || mef_path(sizes[i], false) || mef_path(sizes[i], true)) {
             return 1;
         }
     }

@@ -1382,8 +1382,7 @@ typedef struct {
     mef_sla_t               sla;
     uint32_t                config_test_duration_sec;
     uint32_t                perf_test_duration_sec;
-    uint32_t                frame_sizes[7];
-    uint32_t                num_frame_sizes;
+    uint32_t                frame_size; /* Size every trial sends */
 } mef_config_t;
 
 /* MEF SLA compliance report */

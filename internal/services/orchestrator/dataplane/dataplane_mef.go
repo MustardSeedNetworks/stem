@@ -18,7 +18,6 @@ import "C"
 const (
 	mefServiceIDMaxLength = 31
 	kilobitsPerMegabit    = 1000
-	mefMaxFrameSizes      = 7
 )
 
 // RunMEFConfigTest executes MEF configuration test.
@@ -193,7 +192,9 @@ func fillMEFConfig(cCfg *C.mef_config_t, cfg *MEFConfig) {
 	if cfg.PerfDurationSec > 0 {
 		cCfg.perf_test_duration_sec = C.uint32_t(cfg.PerfDurationSec)
 	}
-	fillMEFFrameSizes(cCfg, cfg.FrameSizes)
+	if cfg.FrameSize > 0 {
+		cCfg.frame_size = C.uint32_t(cfg.FrameSize)
+	}
 }
 
 func fillMEFServiceID(cCfg *C.mef_config_t, serviceID string) {
@@ -205,12 +206,4 @@ func fillMEFServiceID(cCfg *C.mef_config_t, serviceID string) {
 		cCfg.service_id[i] = C.char(idBytes[i])
 	}
 	cCfg.service_id[mefServiceIDMaxLength] = 0
-}
-
-func fillMEFFrameSizes(cCfg *C.mef_config_t, frameSizes []uint32) {
-	count := min(len(frameSizes), mefMaxFrameSizes)
-	for i := range count {
-		cCfg.frame_sizes[i] = C.uint32_t(frameSizes[i])
-	}
-	cCfg.num_frame_sizes = C.uint32_t(count)
 }
