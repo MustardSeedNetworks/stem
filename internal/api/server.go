@@ -182,7 +182,6 @@ type Server struct {
 	passkeys          *passkey.Service                    // nil when the WebAuthn origin is not a valid relying party
 	passkeyCeremonies *passkey.Store                      // pending passkey ceremonies, each bound to its browser
 	setupCodes        *setupcode.Manager                  // one-time first-run setup code under <dataDir>/setup
-	setupCodesErr     error                               // why setupCodes is nil
 	recovery          *recovery.Manager                   // password recovery trigger and token under <dataDir>/recovery
 	passkeyGrants     *recovery.Grants                    // passkey recovery proofs, each spendable once from its browser
 	hashPassword      func(string) (string, error)        // password.Hash; a field so tests can count hashes
@@ -329,11 +328,8 @@ func NewServer(listen ListenAddr, interfaces ifapproval.Store) (*Server, error) 
 type credentials struct {
 	manager    *auth.Manager
 	setupCodes *setupcode.Manager
-	// setupCodesErr is why setupCodes is nil: the setup code directory could
-	// not be prepared. The daemon still starts and setup/status answers 503.
-	setupCodesErr error
-	recovery      *recovery.Manager
-	trust         securedir.Options
+	recovery   *recovery.Manager
+	trust      securedir.Options
 }
 
 // openCredentials opens the credential store and the setup-code and recovery
@@ -359,14 +355,12 @@ func openCredentials(dataDir string) (credentials, error) {
 	if err != nil {
 		return credentials{}, fmt.Errorf("prepare the recovery directory: %w", err)
 	}
-	creds := credentials{manager: manager, recovery: recoveryMgr, trust: trust}
-	creds.setupCodes, creds.setupCodesErr = setupcode.New(paths.Setup, setupcode.DefaultTTL,
+	setupCodes, err := setupcode.New(paths.Setup, setupcode.DefaultTTL,
 		setupcode.Options{Trust: trust, FileName: ""})
-	if creds.setupCodesErr != nil {
-		logging.Error("Failed to prepare the setup code directory; setup cannot complete",
-			"event", "auth.setup.token_failed", "error", creds.setupCodesErr)
+	if err != nil {
+		return credentials{}, err
 	}
-	return creds, nil
+	return credentials{manager: manager, setupCodes: setupCodes, recovery: recoveryMgr, trust: trust}, nil
 }
 
 // initUpdates prepares the in-place update surface over dataDir (ADR-0012).
@@ -451,7 +445,7 @@ func newLockedServer(
 		s.csrfManager.Stop()
 		return nil, err
 	}
-	s.setupCodes, s.setupCodesErr = creds.setupCodes, creds.setupCodesErr
+	s.setupCodes = creds.setupCodes
 	s.recovery = creds.recovery
 	s.hashPassword = password.Hash
 

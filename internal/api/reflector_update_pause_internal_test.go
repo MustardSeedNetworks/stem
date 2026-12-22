@@ -26,7 +26,7 @@ func TestPausesReflectorForUpdates(t *testing.T) {
 // An update pauses only an idle reflector that is the run lock's only hold,
 // only for an install request, and only when a newer release is known.
 func TestShouldPauseReflector(t *testing.T) {
-	install := update.Request{Action: update.ActionInstall, By: "admin"}
+	install := update.Request{Action: update.ActionInstall, Trigger: update.TriggerRequest, By: "admin"}
 	idle := pauseInputs{request: install, pending: true, newer: true, onlyHold: true, idleFor: reflectorIdleWindow}
 	for _, tc := range []struct {
 		name string
@@ -198,7 +198,10 @@ func pausedServer(t *testing.T, pausedAgo time.Duration) *Server {
 
 func saveInstallRequest(t *testing.T, s *Server) {
 	t.Helper()
-	if err := update.SaveRequest(s.dataDir, update.Request{Action: update.ActionInstall, By: "admin"}); err != nil {
+	if err := update.SaveRequest(
+		s.dataDir,
+		update.Request{Action: update.ActionInstall, Trigger: update.TriggerRequest, By: "admin"},
+	); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -313,7 +316,7 @@ func TestStartReflectorAtBootConsumesTheMarker(t *testing.T) {
 // Settings > Updates says an install waits for the reflector only when one is
 // pending, a newer release is known and the reflector holds the run lock.
 func TestUpdateWait(t *testing.T) {
-	install := update.Request{Action: update.ActionInstall, By: "admin"}
+	install := update.Request{Action: update.ActionInstall, Trigger: update.TriggerRequest, By: "admin"}
 	newer := &update.Availability{Available: true}
 	inUse, running := waitReflectorInUse, waitReflectorRunning
 	for _, tc := range []struct {
@@ -331,7 +334,7 @@ func TestUpdateWait(t *testing.T) {
 		{name: "no request", avail: newer, reflector: true, pauses: true},
 		{name: "nothing newer", request: install, found: true, avail: &update.Availability{}, reflector: true, pauses: true},
 		{
-			name: "rollback", request: update.Request{Action: update.ActionRollback}, found: true,
+			name: "rollback", request: update.Request{Action: update.ActionRollback, Trigger: update.TriggerRequest}, found: true,
 			avail: newer, reflector: true, pauses: true,
 		},
 	} {
@@ -386,6 +389,33 @@ type pauseFixture struct {
 	s      *Server
 	fake   *fakeReflector
 	starts []reflectorStart
+}
+
+// An automatic install kept during the reflector's run is dropped by the verb
+// once automatic updates are off, so the reflector is not paused for it.
+func TestAKeptAutomaticInstallPausesOnlyInAutomaticMode(t *testing.T) {
+	for mode, wantPause := range map[update.Mode]bool{update.ModeAutomatic: true, update.ModeCheck: false} {
+		t.Run(string(mode), func(t *testing.T) {
+			f := newPauseFixture(t)
+			if err := update.SaveSettings(f.s.dataDir, update.Settings{Mode: mode}); err != nil {
+				t.Fatal(err)
+			}
+			if err := update.SaveRequest(f.s.dataDir, update.Request{
+				Action:  update.ActionInstall,
+				Trigger: update.TriggerAutomatic,
+				By:      "stem (scheduled)",
+				Version: "9.0.0",
+			}); err != nil {
+				t.Fatal(err)
+			}
+			start := time.Now()
+			f.tick(start)
+			f.tick(start.Add(reflectorIdleWindow))
+			if paused := f.s.pauser.paused != nil; paused != wantPause {
+				t.Fatalf("paused = %v, want %v", paused, wantPause)
+			}
+		})
+	}
 }
 
 func newPauseFixture(t *testing.T) *pauseFixture {
@@ -462,7 +492,7 @@ func TestPauseIdleReflectorAndResume(t *testing.T) {
 	if marker != want {
 		t.Fatalf("marker = %+v, want %+v", marker, want)
 	}
-	if req, pending, _ := update.PendingRequest(f.s.dataDir); !pending || req.By != reraisedBy {
+	if req, pending, _ := update.PendingRequest(f.s.dataDir); !pending || req.RequestedAt.IsZero() {
 		t.Fatalf("request = %+v (pending %v), want it raised again for the trigger", req, pending)
 	}
 
