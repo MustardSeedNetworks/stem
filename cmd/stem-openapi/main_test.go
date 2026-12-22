@@ -35,7 +35,9 @@ func generated(t *testing.T) map[string]map[string]any {
 }
 
 // TestEveryRegistryRouteIsDocumented: no registered route may be absent, and
-// each carries exactly the methods the registry gates.
+// each carries exactly the methods the registry gates. A wildcard route
+// (/credentials/{id}) is documented under its own path; a prefix route
+// (/modules/) under the path its parameter extends.
 func TestEveryRegistryRouteIsDocumented(t *testing.T) {
 	paths := generated(t)
 	byPrefix := map[string]map[string]any{}
@@ -51,7 +53,10 @@ func TestEveryRegistryRouteIsDocumented(t *testing.T) {
 		if rt.Hidden {
 			continue // the embedded UI's catch-all
 		}
-		item, ok := byPrefix[rt.Path]
+		item, ok := paths[rt.Path]
+		if !ok {
+			item, ok = byPrefix[rt.Path]
+		}
 		if !ok {
 			t.Errorf("registered route %s is missing from the generated document", rt.Path)
 			continue
