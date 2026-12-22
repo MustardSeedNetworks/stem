@@ -370,17 +370,19 @@ int tsn_scheduled_latency_test(rfc2544_ctx_t *ctx, const tsn_config_t *config,
         return ret;
     }
 
-    result->samples        = (uint32_t)trial.latency.count;
-    result->latency_min_ns = trial.latency.min_ns;
-    result->latency_avg_ns = trial.latency.avg_ns;
-    result->latency_max_ns = trial.latency.max_ns;
-    result->latency_99_ns  = trial.latency.p99_ns;
-    result->latency_999_ns = trial.latency.p999_ns;
-    result->jitter_ns      = trial.latency.jitter_ns;
+    result->samples              = trial.latency.count;
+    result->untimed              = trial.latency.untimed;
+    result->percentile_error_pct = trial.latency.percentile_error_pct;
+    result->latency_min_ns       = trial.latency.min_ns;
+    result->latency_avg_ns       = trial.latency.avg_ns;
+    result->latency_max_ns       = trial.latency.max_ns;
+    result->latency_99_ns        = trial.latency.p99_ns;
+    result->latency_999_ns       = trial.latency.p999_ns;
+    result->jitter_ns            = trial.latency.jitter_ns;
 
     /* Check against thresholds, which zero latency for want of a sample would
      * meet (#2494) */
-    bool measured          = result->samples > 0;
+    bool measured          = result->samples > 0 && result->untimed == 0;
     result->latency_passed = measured && result->latency_max_ns <= config->max_latency_ns;
     result->jitter_passed  = measured && result->jitter_ns <= config->max_jitter_ns;
     result->overall_passed = result->latency_passed && result->jitter_passed;
@@ -567,7 +569,7 @@ void tsn_print_latency_results(const tsn_latency_result_t *result)
 
     printf("\n=== TSN Scheduled Latency Results ===\n");
     printf("Traffic class:   %u\n", result->traffic_class);
-    printf("Samples:         %u\n", result->samples);
+    printf("Samples:         %" PRIu64 "\n", result->samples);
     printf("\nLatency:\n");
     printf("  Minimum:       %.1f ns\n", result->latency_min_ns);
     printf("  Average:       %.1f ns\n", result->latency_avg_ns);

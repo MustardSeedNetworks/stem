@@ -280,15 +280,17 @@ func (c *Context) RunResetTest() (*ResetResultCLI, error) {
 // sites spelled this out identically before.
 func newLatencyStats(l C.latency_stats_t) LatencyStats {
 	return LatencyStats{
-		Count:    uint64(l.count),
-		MinNs:    float64(l.min_ns),
-		MaxNs:    float64(l.max_ns),
-		AvgNs:    float64(l.avg_ns),
-		JitterNs: float64(l.jitter_ns),
-		P50Ns:    float64(l.p50_ns),
-		P95Ns:    float64(l.p95_ns),
-		P99Ns:    float64(l.p99_ns),
-		P999Ns:   float64(l.p999_ns),
+		Count:              uint64(l.count),
+		Untimed:            uint64(l.untimed),
+		MinNs:              float64(l.min_ns),
+		MaxNs:              float64(l.max_ns),
+		AvgNs:              float64(l.avg_ns),
+		JitterNs:           float64(l.jitter_ns),
+		P50Ns:              float64(l.p50_ns),
+		P95Ns:              float64(l.p95_ns),
+		P99Ns:              float64(l.p99_ns),
+		P999Ns:             float64(l.p999_ns),
+		PercentileErrorPct: float64(l.percentile_error_pct),
 	}
 }
 

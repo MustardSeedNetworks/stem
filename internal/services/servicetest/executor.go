@@ -309,11 +309,7 @@ func (e *Executor) buildMEFConfig(cfg *modtypes.TestConfig) *dataplane.MEFConfig
 		),
 		PerfDurationSec: e.safeDuration(cfg.Duration, defaultPerfDurationSec),
 		CoS:             modtypes.GetUint32Param(cfg.Params, "cos", 0),
-		FrameSizes:      nil,
-	}
-
-	if cfg.FrameSize > 0 {
-		mefConfig.FrameSizes = []uint32{cfg.FrameSize}
+		FrameSize:       cfg.FrameSize,
 	}
 
 	if serviceID, ok := cfg.Params["service_id"].(string); ok {

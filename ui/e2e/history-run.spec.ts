@@ -12,7 +12,7 @@ import { useRole } from './helpers/role';
  * records, page lists — and it asserts the row against the daemon's timestamp
  * rather than against a browser clock, because that distinction is the row.
  *
- * It is opt-in for the same two reasons `reflector-run.spec.ts` is, and it is
+ * The suite's own daemon skips it for the same two reasons `reflector-run.spec.ts` is, and it is
  * the same run:
  *
  *   1. **It needs a real run, and therefore a dataplane.** macOS and Windows
@@ -24,11 +24,9 @@ import { useRole } from './helpers/role';
  *   2. **A run is exclusive daemon state.** One daemon serves the whole suite,
  *      so a run started here changes what `stop-outcome.spec.ts` sees.
  *
- *   STEM_E2E_REFLECTOR=1 ./scripts/run-e2e.sh --project=chromium \
- *     e2e/history-run.spec.ts
+ * ci.yml's `e2e-dataplane` job runs it, and by hand it is
  *
- * on Linux with a CGO build and `cap_net_raw` on the binary (an `msn-stem-cdev`
- * container or dev-srv-ubuntu).
+ *   ./scripts/run-e2e-dataplane.sh --project=chromium -g 'history records'
  *
  * What a stopped reflector cannot prove is the metrics panel with a measured
  * verdict in it: that needs a peer at the far end. The projection from the
@@ -61,10 +59,7 @@ function fact(
 }
 
 test.describe('history records a finished run', () => {
-  test.skip(
-    !OPT_IN,
-    'set STEM_E2E_REFLECTOR=1 to run a real reflector; it owns the daemon for the duration',
-  );
+  test.skip(!OPT_IN, 'needs a daemon with a dataplane to itself: ./scripts/run-e2e-dataplane.sh');
 
   test.beforeEach(async ({ page }) => {
     await skipSetupWizard(page);
@@ -73,13 +68,6 @@ test.describe('history records a finished run', () => {
 
   test('a stopped run appears in History with the daemon’s own timing', async ({ page }) => {
     await page.goto('/reflector');
-
-    const unsupported = await page
-      .getByTestId('reflector-platform-banner')
-      .isVisible()
-      .catch(() => false);
-    test.skip(unsupported, 'this daemon reports no reflector dataplane (a CGO-less build)');
-
     await page.getByTestId('reflector-start-button').click();
     await expect
       .poll(async () => (await daemonResult(page)).status, { timeout: 15000 })

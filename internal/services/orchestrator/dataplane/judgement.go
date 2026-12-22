@@ -4,6 +4,7 @@ package dataplane
 
 import (
 	"errors"
+	"fmt"
 
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 )
@@ -44,6 +45,15 @@ func judgeCriteria(met bool) modtypes.Judgement {
 		return modtypes.Pass()
 	}
 	return modtypes.Fail(reasonCriteriaNotMet)
+}
+
+// notAllTimed judges a test whose delay limits cover only some of the frames
+// that came back. It is an error, not a miss: the frames left out may be the
+// slow ones, or not.
+func notAllTimed(untimed, timed uint64) modtypes.Judgement {
+	return modtypes.NotMeasured(fmt.Sprintf(
+		"%d of the %d frames that came back could not be timed, so the delay limits were not judged",
+		untimed, untimed+timed))
 }
 
 // notMeasured judges a test that sent nothing or got nothing back.
@@ -128,6 +138,11 @@ func (r *Y1564ConfigResult) Judge() modtypes.Judgement {
 	if r.NothingTransmitted() {
 		return modtypes.NotMeasured(ErrY1564NothingTransmitted.Error())
 	}
+	for _, step := range r.Steps {
+		if step.FramesUntimed > 0 {
+			return notAllTimed(step.FramesUntimed, step.FramesTimed)
+		}
+	}
 	return judgeCriteria(r.ServicePass)
 }
 
@@ -135,6 +150,9 @@ func (r *Y1564ConfigResult) Judge() modtypes.Judgement {
 func (r *Y1564PerfResult) Judge() modtypes.Judgement {
 	if r.NothingTransmitted() {
 		return modtypes.NotMeasured(ErrY1564NothingTransmitted.Error())
+	}
+	if r.FramesUntimed > 0 {
+		return notAllTimed(r.FramesUntimed, r.FramesTimed)
 	}
 	return judgeCriteria(r.ServicePass)
 }
@@ -153,6 +171,9 @@ func (r *MEFConfigResult) Judge() modtypes.Judgement {
 		if step.FramesTx == 0 {
 			return notMeasured(ErrNoTrialsRun)
 		}
+		if step.FramesUntimed > 0 {
+			return notAllTimed(step.FramesUntimed, step.FramesTimed)
+		}
 	}
 	return judgeCriteria(r.OverallPassed)
 }
@@ -161,6 +182,9 @@ func (r *MEFConfigResult) Judge() modtypes.Judgement {
 func (r *MEFPerfResult) Judge() modtypes.Judgement {
 	if r.FramesTx == 0 {
 		return notMeasured(ErrNoTrialsRun)
+	}
+	if r.FramesUntimed > 0 {
+		return notAllTimed(r.FramesUntimed, r.FramesTimed)
 	}
 	return judgeCriteria(r.OverallPassed)
 }
@@ -304,6 +328,9 @@ func (r *TSNIsolationResult) Judge() modtypes.Judgement {
 func (r *TSNLatencyResult) Judge() modtypes.Judgement {
 	if r.Samples == 0 {
 		return notMeasured(ErrNoFramesReturned)
+	}
+	if r.Untimed > 0 {
+		return notAllTimed(r.Untimed, r.Samples)
 	}
 	return judgeCriteria(r.OverallPassed)
 }

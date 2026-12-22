@@ -68,10 +68,19 @@ export function HelpDrawer({
     if (isOpen) searchRef.current?.focus();
   }, [isOpen]);
 
+  useEffect(() => {
+    if (copiedCommand === null) return;
+    const timer = setTimeout(() => setCopiedCommand(null), 2000);
+    return (): void => clearTimeout(timer);
+  }, [copiedCommand]);
+
   const copyCommand = (command: string): void => {
-    navigator.clipboard.writeText(command);
-    setCopiedCommand(command);
-    setTimeout((): void => setCopiedCommand(null), 2000);
+    // A refused or missing clipboard (plain HTTP) leaves the command selectable
+    // by hand; a tick would claim it was copied.
+    navigator.clipboard?.writeText(command).then(
+      () => setCopiedCommand(command),
+      () => undefined,
+    );
   };
 
   // Filter tests and glossary based on search

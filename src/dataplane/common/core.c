@@ -903,13 +903,11 @@ int rfc2544_run(rfc2544_ctx_t *ctx)
  * counting them made rx exceed tx, which clamped loss to 0 (#1551).
  */
 typedef struct {
-    const char    *signature;        /* NULL for the RFC 2544 payload */
-    uint64_t       measured_from_ns; /* UINT64_MAX until a measured frame is sent */
-    seq_tracker_t *tracker;
-    uint64_t       packets_recv;
-    uint64_t      *latency_samples; /* NULL when latency is not measured */
-    uint32_t       latency_count;
-    uint32_t       latency_capacity;
+    const char         *signature;        /* NULL for the RFC 2544 payload */
+    uint64_t            measured_from_ns; /* UINT64_MAX until a measured frame is sent */
+    seq_tracker_t      *tracker;
+    uint64_t            packets_recv;
+    latency_recorder_t *latency; /* NULL when latency is not measured */
 } trial_rx_t;
 
 static void trial_receive_measured(rfc2544_ctx_t *ctx, worker_ctx_t *wctx, packet_t *rx_pkts,
@@ -933,8 +931,8 @@ static void trial_receive_measured(rfc2544_ctx_t *ctx, worker_ctx_t *wctx, packe
                                      : rfc2544_get_seq_num(data, len);
         rfc2544_seq_tracker_record(rx->tracker, seq);
         rx->packets_recv++;
-        if (rx->latency_samples && rx->latency_count < rx->latency_capacity) {
-            rx->latency_samples[rx->latency_count++] = rx_pkts[i].timestamp - tx_ts;
+        if (rx->latency) {
+            latency_record(rx->latency, tx_ts, rx_pkts[i].timestamp);
         }
     }
     if (recv_count > 0) {
@@ -1104,18 +1102,23 @@ int run_trial_mix(rfc2544_ctx_t *ctx, const imix_config_t *mix, double rate_pct,
     packet_t rx_pkts[64];
     memset(rx_pkts, 0, sizeof(rx_pkts));
 
-    /* Latency samples */
-    uint64_t *latency_samples  = NULL;
-    uint32_t  latency_capacity = 10000;
+    latency_recorder_t *latency = NULL;
     if (ctx->config.measure_latency) {
-        latency_samples = malloc(latency_capacity * sizeof(uint64_t));
+        latency = latency_recorder_create();
+        if (!latency) {
+            free(slots);
+            rfc2544_seq_tracker_destroy(tracker);
+            trial_timer_destroy(timer);
+            pacing_destroy(pacer);
+            free_mix_templates(&templates);
+            return -ENOMEM;
+        }
     }
 
     trial_rx_t rx = {
         .measured_from_ns = UINT64_MAX,
         .tracker          = tracker,
-        .latency_samples  = latency_samples,
-        .latency_capacity = latency_capacity,
+        .latency          = latency,
     };
 
     /* Start trial */
@@ -1184,11 +1187,13 @@ int run_trial_mix(rfc2544_ctx_t *ctx, const imix_config_t *mix, double rate_pct,
         } while (!pacing_due(pacer) && !ctx->cancel_requested);
     }
 
+    /* The wait for stragglers sends nothing, so it is not part of the time the
+     * rates are over. */
+    const double elapsed = trial_timer_elapsed(timer);
     drain_stragglers(ctx, wctx, rx_pkts, &rx, packets_sent);
     report_kernel_drops(ctx, wctx);
 
     /* Calculate results */
-    double elapsed       = trial_timer_elapsed(timer);
     result->packets_sent = packets_sent;
     result->packets_recv = rx.packets_recv;
     result->bytes_sent   = bytes_sent;
@@ -1211,8 +1216,8 @@ int run_trial_mix(rfc2544_ctx_t *ctx, const imix_config_t *mix, double rate_pct,
     }
 
     /* Calculate latency stats */
-    if (latency_samples && rx.latency_count > 0) {
-        rfc2544_calc_latency_stats(latency_samples, rx.latency_count, &result->latency);
+    if (latency) {
+        latency_recorder_stats(latency, &result->latency);
     }
 
     rfc2544_log(LOG_DEBUG, "Trial complete: sent=%lu, recv=%lu, loss=%.4f%%", packets_sent,
@@ -1220,7 +1225,7 @@ int run_trial_mix(rfc2544_ctx_t *ctx, const imix_config_t *mix, double rate_pct,
 
     /* Cleanup */
     free(slots);
-    free(latency_samples);
+    free(latency);
     rfc2544_seq_tracker_destroy(tracker);
     trial_timer_destroy(timer);
     pacing_destroy(pacer);
@@ -1320,19 +1325,24 @@ int run_trial_custom(rfc2544_ctx_t *ctx, uint32_t frame_size, double rate_pct,
     packet_t rx_pkts[64];
     memset(rx_pkts, 0, sizeof(rx_pkts));
 
-    /* Latency samples */
-    uint64_t *latency_samples  = NULL;
-    uint32_t  latency_capacity = 10000;
+    latency_recorder_t *latency = NULL;
     if (ctx->config.measure_latency) {
-        latency_samples = malloc(latency_capacity * sizeof(uint64_t));
+        latency = latency_recorder_create();
+        if (!latency) {
+            free(slots);
+            rfc2544_seq_tracker_destroy(tracker);
+            trial_timer_destroy(timer);
+            pacing_destroy(pacer);
+            free(pkt_buffer);
+            return -ENOMEM;
+        }
     }
 
     trial_rx_t rx = {
         .signature        = signature,
         .measured_from_ns = UINT64_MAX,
         .tracker          = tracker,
-        .latency_samples  = latency_samples,
-        .latency_capacity = latency_capacity,
+        .latency          = latency,
     };
 
     /* Start trial */
@@ -1391,11 +1401,13 @@ int run_trial_custom(rfc2544_ctx_t *ctx, uint32_t frame_size, double rate_pct,
         } while (!pacing_due(pacer) && !ctx->cancel_requested);
     }
 
+    /* The wait for stragglers sends nothing, so it is not part of the time the
+     * rates are over. */
+    const double elapsed = trial_timer_elapsed(timer);
     drain_stragglers(ctx, wctx, rx_pkts, &rx, packets_sent);
     report_kernel_drops(ctx, wctx);
 
     /* Calculate results */
-    double elapsed       = trial_timer_elapsed(timer);
     result->packets_sent = packets_sent;
     result->packets_recv = rx.packets_recv;
     result->bytes_sent   = bytes_sent;
@@ -1416,8 +1428,8 @@ int run_trial_custom(rfc2544_ctx_t *ctx, uint32_t frame_size, double rate_pct,
         result->achieved_mbps = (bytes_sent * 8.0) / (elapsed * 1e6);
     }
 
-    if (latency_samples && rx.latency_count > 0) {
-        rfc2544_calc_latency_stats(latency_samples, rx.latency_count, &result->latency);
+    if (latency) {
+        latency_recorder_stats(latency, &result->latency);
     }
 
     rfc2544_log(LOG_DEBUG, "Custom trial complete: sent=%lu, recv=%lu, loss=%.4f%%", packets_sent,
@@ -1425,7 +1437,7 @@ int run_trial_custom(rfc2544_ctx_t *ctx, uint32_t frame_size, double rate_pct,
 
     /* Cleanup */
     free(slots);
-    free(latency_samples);
+    free(latency);
     rfc2544_seq_tracker_destroy(tracker);
     trial_timer_destroy(timer);
     pacing_destroy(pacer);
@@ -1487,17 +1499,21 @@ int run_probe_trial(rfc2544_ctx_t *ctx, uint32_t frame_size, uint32_t count, uin
         return -ENOMEM;
     }
 
-    uint64_t *latency_samples = NULL;
+    latency_recorder_t *latency = NULL;
     if (ctx->config.measure_latency) {
-        latency_samples = malloc(count * sizeof(uint64_t));
+        latency = latency_recorder_create();
+        if (!latency) {
+            rfc2544_seq_tracker_destroy(tracker);
+            free(pkt_buffer);
+            return -ENOMEM;
+        }
     }
 
     trial_rx_t rx = {
         .signature        = signature,
         .measured_from_ns = UINT64_MAX,
         .tracker          = tracker,
-        .latency_samples  = latency_samples,
-        .latency_capacity = latency_samples ? count : 0,
+        .latency          = latency,
     };
 
     packet_t tx_pkt = {.data = pkt_buffer, .len = packet_size};
@@ -1536,12 +1552,13 @@ int run_probe_trial(rfc2544_ctx_t *ctx, uint32_t frame_size, uint32_t count, uin
         }
     }
 
+    const uint64_t sending_ns = get_timestamp_ns() - start_ns;
     drain_stragglers(ctx, wctx, rx_pkts, &rx, packets_sent);
 
     result->packets_sent = packets_sent;
     result->packets_recv = rx.packets_recv;
     result->bytes_sent   = packets_sent * frame_size;
-    result->elapsed_sec  = (double)(get_timestamp_ns() - start_ns) / NS_PER_SEC;
+    result->elapsed_sec  = (double)sending_ns / NS_PER_SEC;
     if (packets_sent > 0 && rx.packets_recv < packets_sent) {
         result->loss_pct = 100.0 * (double)(packets_sent - rx.packets_recv) / packets_sent;
     }
@@ -1549,14 +1566,14 @@ int run_probe_trial(rfc2544_ctx_t *ctx, uint32_t frame_size, uint32_t count, uin
         result->achieved_pps  = packets_sent / result->elapsed_sec;
         result->achieved_mbps = (result->bytes_sent * 8.0) / (result->elapsed_sec * 1e6);
     }
-    if (latency_samples && rx.latency_count > 0) {
-        rfc2544_calc_latency_stats(latency_samples, rx.latency_count, &result->latency);
+    if (latency) {
+        latency_recorder_stats(latency, &result->latency);
     }
 
     rfc2544_log(LOG_DEBUG, "Probe trial complete: sent=%lu, recv=%lu, loss=%.4f%%", packets_sent,
                 rx.packets_recv, result->loss_pct);
 
-    free(latency_samples);
+    free(latency);
     rfc2544_seq_tracker_destroy(tracker);
     free(pkt_buffer);
 

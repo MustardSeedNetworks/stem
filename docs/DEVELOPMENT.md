@@ -39,6 +39,7 @@ npm run lint      # Run Biome linter
 # E2E (from the repo root)
 ./scripts/run-e2e.sh                    # builds stem, starts it, runs both browsers
 ./scripts/run-e2e.sh --project=webkit   # one browser
+./scripts/run-e2e-dataplane.sh          # Linux, sudo: runs real tests between two daemons
 ```
 
 ## Project Structure

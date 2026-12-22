@@ -18,7 +18,6 @@ import "C"
 const (
 	mefServiceIDMaxLength = 31
 	kilobitsPerMegabit    = 1000
-	mefMaxFrameSizes      = 7
 )
 
 // RunMEFConfigTest executes MEF configuration test.
@@ -54,6 +53,8 @@ func (c *Context) RunMEFConfigTest(cfg *MEFConfig) (*MEFConfigResult, error) {
 			FDMinUs:          float64(step.fd_min_us),
 			FDMaxUs:          float64(step.fd_max_us),
 			FDVUs:            float64(step.fdv_us),
+			FramesTimed:      uint64(step.frames_timed),
+			FramesUntimed:    uint64(step.frames_untimed),
 			FLRPct:           float64(step.flr_pct),
 			Passed:           bool(step.passed),
 		}
@@ -85,6 +86,8 @@ func (c *Context) RunMEFPerfTest(cfg *MEFConfig) (*MEFPerfResult, error) {
 		FDAvgUs:         float64(cResult.fd_avg_us),
 		FDMaxUs:         float64(cResult.fd_max_us),
 		FDVUs:           float64(cResult.fdv_us),
+		FramesTimed:     uint64(cResult.frames_timed),
+		FramesUntimed:   uint64(cResult.frames_untimed),
 		FLRPct:          float64(cResult.flr_pct),
 		AvailabilityPct: float64(cResult.availability_pct),
 		FDPassed:        bool(cResult.fd_passed),
@@ -126,6 +129,8 @@ func (c *Context) RunMEFFullTest(cfg *MEFConfig) (*MEFConfigResult, *MEFPerfResu
 			FDMinUs:          float64(step.fd_min_us),
 			FDMaxUs:          float64(step.fd_max_us),
 			FDVUs:            float64(step.fdv_us),
+			FramesTimed:      uint64(step.frames_timed),
+			FramesUntimed:    uint64(step.frames_untimed),
 			FLRPct:           float64(step.flr_pct),
 			Passed:           bool(step.passed),
 		}
@@ -141,6 +146,8 @@ func (c *Context) RunMEFFullTest(cfg *MEFConfig) (*MEFConfigResult, *MEFPerfResu
 		FDAvgUs:         float64(cPerf.fd_avg_us),
 		FDMaxUs:         float64(cPerf.fd_max_us),
 		FDVUs:           float64(cPerf.fdv_us),
+		FramesTimed:     uint64(cPerf.frames_timed),
+		FramesUntimed:   uint64(cPerf.frames_untimed),
 		FLRPct:          float64(cPerf.flr_pct),
 		AvailabilityPct: float64(cPerf.availability_pct),
 		FDPassed:        bool(cPerf.fd_passed),
@@ -193,7 +200,9 @@ func fillMEFConfig(cCfg *C.mef_config_t, cfg *MEFConfig) {
 	if cfg.PerfDurationSec > 0 {
 		cCfg.perf_test_duration_sec = C.uint32_t(cfg.PerfDurationSec)
 	}
-	fillMEFFrameSizes(cCfg, cfg.FrameSizes)
+	if cfg.FrameSize > 0 {
+		cCfg.frame_size = C.uint32_t(cfg.FrameSize)
+	}
 }
 
 func fillMEFServiceID(cCfg *C.mef_config_t, serviceID string) {
@@ -205,12 +214,4 @@ func fillMEFServiceID(cCfg *C.mef_config_t, serviceID string) {
 		cCfg.service_id[i] = C.char(idBytes[i])
 	}
 	cCfg.service_id[mefServiceIDMaxLength] = 0
-}
-
-func fillMEFFrameSizes(cCfg *C.mef_config_t, frameSizes []uint32) {
-	count := min(len(frameSizes), mefMaxFrameSizes)
-	for i := range count {
-		cCfg.frame_sizes[i] = C.uint32_t(frameSizes[i])
-	}
-	cCfg.num_frame_sizes = C.uint32_t(count)
 }

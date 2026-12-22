@@ -466,7 +466,9 @@ func TestBuildMEFConfig(t *testing.T) {
 			Params:    nil,
 		}
 		mefCfg := servicetest.BuildMEFConfigForTest(exec, cfg)
-		assertMEFFrameSizes(t, mefCfg, []uint32{512})
+		if mefCfg.FrameSize != 512 {
+			t.Errorf("FrameSize = %d, want 512", mefCfg.FrameSize)
+		}
 	})
 
 	t.Run("with duration in seconds", func(t *testing.T) {
@@ -665,20 +667,6 @@ func assertMEFCustomParams(t *testing.T, mefCfg *dataplane.MEFConfig) {
 	}
 	if mefCfg.CoS != 4 {
 		t.Errorf("CoS = %d, want 4", mefCfg.CoS)
-	}
-}
-
-func assertMEFFrameSizes(t *testing.T, mefCfg *dataplane.MEFConfig, expected []uint32) {
-	t.Helper()
-
-	if len(mefCfg.FrameSizes) != len(expected) {
-		t.Errorf("FrameSizes length = %d, want %d", len(mefCfg.FrameSizes), len(expected))
-		return
-	}
-	for i, size := range expected {
-		if mefCfg.FrameSizes[i] != size {
-			t.Errorf("FrameSizes[%d] = %d, want %d", i, mefCfg.FrameSizes[i], size)
-		}
 	}
 }
 
@@ -1708,8 +1696,8 @@ func TestConfigureContextWithPositiveDuration(t *testing.T) {
 	}
 }
 
-// TestBuildMEFConfigWithFrameSizes tests that frame sizes are handled correctly.
-func TestBuildMEFConfigWithFrameSizes(t *testing.T) {
+// TestBuildMEFConfigWithFrameSize tests that the selected frame size is used.
+func TestBuildMEFConfigWithFrameSize(t *testing.T) {
 	exec := servicetest.NewExecutorWithDataplane(nil)
 
 	cfg := &modtypes.TestConfig{
@@ -1720,9 +1708,8 @@ func TestBuildMEFConfigWithFrameSizes(t *testing.T) {
 	}
 	mefCfg := servicetest.BuildMEFConfigForTest(exec, cfg)
 
-	// Line 304 should be covered - setting FrameSizes from FrameSize.
-	if len(mefCfg.FrameSizes) != 1 || mefCfg.FrameSizes[0] != 256 {
-		t.Errorf("FrameSizes = %v, want [256]", mefCfg.FrameSizes)
+	if mefCfg.FrameSize != 256 {
+		t.Errorf("FrameSize = %d, want 256", mefCfg.FrameSize)
 	}
 }
 

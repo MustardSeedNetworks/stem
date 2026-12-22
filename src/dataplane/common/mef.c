@@ -84,10 +84,7 @@ void mef_default_config(mef_config_t *config)
     mef_default_bandwidth_profile(&config->bw_profile);
     mef_default_sla(&config->sla);
 
-    config->frame_sizes[0]  = 64;
-    config->frame_sizes[1]  = 512;
-    config->frame_sizes[2]  = 1518;
-    config->num_frame_sizes = 3;
+    config->frame_size = 1518;
 
     config->config_test_duration_sec = 60;
     config->perf_test_duration_sec   = 15 * 60; /* 15 minutes per MEF */
@@ -140,16 +137,14 @@ int mef_config_test(rfc2544_ctx_t *ctx, const mef_config_t *config, mef_config_r
             rate_pct = 100.0;
         }
 
-        /* Test primary frame size (1518 bytes for throughput) */
-        uint32_t frame_size = 1518;
-
         /* Enable latency measurement */
         ctx->config.measure_latency = true;
 
         /* Run trial at this step */
         trial_result_t trial;
-        int ret = run_trial_custom(ctx, frame_size, rate_pct, config->config_test_duration_sec,
-                                   MEF_DEFAULT_WARMUP_SEC, MEF_SIGNATURE, s + 1, &trial);
+        int            ret =
+            run_trial_custom(ctx, config->frame_size, rate_pct, config->config_test_duration_sec,
+                             MEF_DEFAULT_WARMUP_SEC, MEF_SIGNATURE, s + 1, &trial);
 
         if (ret < 0) {
             rfc2544_log(LOG_ERROR, "Step %u trial failed: %d", s + 1, ret);
@@ -162,16 +157,18 @@ int mef_config_test(rfc2544_ctx_t *ctx, const mef_config_t *config, mef_config_r
         step->frames_rx          = trial.packets_recv;
 
         /* Calculate metrics (latency in microseconds) */
-        step->fd_us     = trial.latency.avg_ns / 1000.0;
-        step->fd_min_us = trial.latency.min_ns / 1000.0;
-        step->fd_max_us = trial.latency.max_ns / 1000.0;
-        step->fdv_us    = step->fd_max_us - step->fd_min_us;
-        step->flr_pct   = trial.loss_pct;
+        step->fd_us          = trial.latency.avg_ns / 1000.0;
+        step->fd_min_us      = trial.latency.min_ns / 1000.0;
+        step->fd_max_us      = trial.latency.max_ns / 1000.0;
+        step->fdv_us         = step->fd_max_us - step->fd_min_us;
+        step->flr_pct        = trial.loss_pct;
+        step->frames_timed   = trial.latency.count;
+        step->frames_untimed = trial.latency.untimed;
 
         /* Check against SLA thresholds. A step with nothing sent or nothing back
          * has zero delay for want of a sample, which every threshold accepts
          * (#2494, as #1482 and #1732 for Y.1564). */
-        if (step->frames_tx == 0 || step->frames_rx == 0 ||
+        if (step->frames_tx == 0 || step->frames_timed == 0 || step->frames_untimed > 0 ||
             step->fd_us > config->sla.fd_threshold_us ||
             step->fdv_us > config->sla.fdv_threshold_us ||
             step->flr_pct > config->sla.flr_threshold_pct) {
@@ -230,8 +227,8 @@ int mef_perf_test(rfc2544_ctx_t *ctx, const mef_config_t *config, mef_perf_resul
 
     /* Run long-duration trial */
     trial_result_t trial;
-    int            ret = run_trial_custom(ctx, 1518, rate_pct, duration_sec, MEF_DEFAULT_WARMUP_SEC,
-                                          MEF_SIGNATURE, 0, &trial);
+    int            ret = run_trial_custom(ctx, config->frame_size, rate_pct, duration_sec,
+                                          MEF_DEFAULT_WARMUP_SEC, MEF_SIGNATURE, 0, &trial);
 
     if (ret < 0) {
         rfc2544_log(LOG_ERROR, "Performance trial failed: %d", ret);
@@ -244,11 +241,13 @@ int mef_perf_test(rfc2544_ctx_t *ctx, const mef_config_t *config, mef_perf_resul
     result->throughput_kbps = (uint32_t)(trial.achieved_mbps * 1000.0);
 
     /* Delay in microseconds */
-    result->fd_avg_us = trial.latency.avg_ns / 1000.0;
-    result->fd_min_us = trial.latency.min_ns / 1000.0;
-    result->fd_max_us = trial.latency.max_ns / 1000.0;
-    result->fdv_us    = result->fd_max_us - result->fd_min_us;
-    result->flr_pct   = trial.loss_pct;
+    result->fd_avg_us      = trial.latency.avg_ns / 1000.0;
+    result->fd_min_us      = trial.latency.min_ns / 1000.0;
+    result->fd_max_us      = trial.latency.max_ns / 1000.0;
+    result->fdv_us         = result->fd_max_us - result->fd_min_us;
+    result->flr_pct        = trial.loss_pct;
+    result->frames_timed   = trial.latency.count;
+    result->frames_untimed = trial.latency.untimed;
 
     /* Calculate availability */
     /* Availability = time with service / total time * 100 */
@@ -263,8 +262,9 @@ int mef_perf_test(rfc2544_ctx_t *ctx, const mef_config_t *config, mef_perf_resul
     }
 
     /* Check SLA compliance for each parameter */
-    result->fd_passed    = measured && (result->fd_avg_us <= config->sla.fd_threshold_us);
-    result->fdv_passed   = measured && (result->fdv_us <= config->sla.fdv_threshold_us);
+    bool delay_measured  = result->frames_timed > 0 && result->frames_untimed == 0;
+    result->fd_passed    = delay_measured && (result->fd_avg_us <= config->sla.fd_threshold_us);
+    result->fdv_passed   = delay_measured && (result->fdv_us <= config->sla.fdv_threshold_us);
     result->flr_passed   = measured && (result->flr_pct <= config->sla.flr_threshold_pct);
     result->avail_passed = measured && (result->availability_pct >= config->sla.availability_pct);
 
