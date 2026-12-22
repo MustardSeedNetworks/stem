@@ -94,7 +94,7 @@ export function TrafficGenConfigForm({
     <div data-testid="trafficgen-config-form">
       <div className="stack-lg">
         <FormSection title={t('testConfig.trafficgen.traffic.title')}>
-          <div className="grid grid-cols-2 gap-default">
+          <div className="grid grid-cols-1 gap-default sm:grid-cols-2">
             <NumberSelectField
               control={control}
               name="frameSize"
@@ -137,7 +137,7 @@ export function TrafficGenConfigForm({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-default">
+          <div className="grid grid-cols-1 gap-default sm:grid-cols-2">
             <FormField
               label={t('testConfig.trafficgen.traffic.duration')}
               hint={t('help:tooltips.testConfig.trafficgen.traffic.durationHelp')}
