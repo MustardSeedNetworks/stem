@@ -198,7 +198,7 @@ func TestReloadedCertificateIsServedAndRepublished(t *testing.T) {
 				t.Fatal(writeErr)
 			}
 		}
-		return httpserver.Fingerprint(pair.Certificate[0])
+		return httpserver.FingerprintChain(pair.Certificate)
 	}
 	first := issue("stem-a.msn.lab")
 	s.listenConfig.CertFile, s.listenConfig.KeyFile, s.listenConfig.CertDir = certPath, keyPath, t.TempDir()

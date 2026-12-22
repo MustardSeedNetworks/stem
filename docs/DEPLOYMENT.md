@@ -343,6 +343,12 @@ profile on macOS, a `.crt` on Windows and Linux. Nothing runs on the Stem host,
 so this works from a remote browser. `stem install-ca` is for this host's own
 system store, which `curl` and other local clients read.
 
+Stem generates two certificates: the one it serves, and the authority that signed
+it. The authority is what you trust. It can only vouch for this host's own names,
+and its private key was discarded once it had signed. To replace both, run
+`sudo stem install-ca --new-certificate` and restart the service; every computer
+that trusted the old one then has to trust the new one.
+
 ### Reflector Mode (CLI)
 
 The daemon runs the reflector; `stem reflect` asks it to start one, so the
@@ -763,6 +769,7 @@ command.
 | `sudo stem reflect -i IFACE`, `sudo stem test …` | **UI.** Use the Reflector page and the test pages. The commands are for scripts on the daemon's host. They need root or the `stem` account because they read the daemon's local credential, which is mode 0600. |
 | `sudo stem reflect … --at-boot` | **UI.** Use **Start at boot** on the Reflector page, or the Reflector role during first-run setup. The command stays for scripted installs. |
 | `sudo stem install-ca` | **UI.** Use **Settings > Daemon > Trust this certificate**, or the link under the sign-in form. It downloads the certificate for the computer you browse from. `install-ca` stays for the Stem host's own system store, which `curl` and other local clients read. The installers run it for you. |
+| `sudo stem install-ca --new-certificate` | **CLI only.** It cuts off every computer that trusted the old certificate, so it is run on the Stem host, on purpose. |
 | `sudo stem update --mode off/check/automatic` | **UI.** Use **Settings > Updates**. |
 | `sudo stem update` (install now) | **UI.** Use **Install** under **Settings > Updates**, which also shows the release notes and offers **Roll back** after an update. |
 | `sudo stem update --mode check --source DIR` | **Stays.** An offline update directory is install-time configuration for an air-gapped site. Settings shows the source. |
