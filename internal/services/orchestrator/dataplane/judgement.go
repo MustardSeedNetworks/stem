@@ -30,7 +30,12 @@ const (
 	reasonNoCriteria     = "measured, with no acceptance criteria to judge it against"
 	reasonLossTooHigh    = "no trial met the acceptable loss"
 	// adviceBusy ends the reason of every run this computer could not drive.
-	adviceBusy = ". It may be too busy: close other programs or use a faster computer, then run the test again"
+	adviceBusy = ". This computer may be too busy: close other programs, use larger frames or use a faster computer, " +
+		"then run the test again"
+	// reasonHostLostAll is a search with no rate, because this computer could have
+	// caused the loss at every one.
+	reasonHostLostAll = "every rate lost frames, and this computer could have caused that itself, so no rate was found" +
+		adviceBusy
 	// reasonHostBehind is a miss that this computer could have caused itself.
 	reasonHostBehind = "this computer fell behind while testing, and that alone could explain the limits that were missed, " +
 		"so the service was not judged" + adviceBusy
@@ -102,6 +107,8 @@ type MEFFullResult struct {
 // test master could not drive that far found its own limit, not the device's.
 func (r *ThroughputResultCLI) Judge() modtypes.Judgement {
 	switch {
+	case r.OfferedRatePct <= 0 && r.GeneratorLimited:
+		return modtypes.Inconclusive(reasonHostLostAll)
 	case r.OfferedRatePct <= 0:
 		return modtypes.Fail(ErrThroughputNoPassingRate.Error())
 	case r.MaxRatePPS <= 0:
@@ -236,6 +243,8 @@ func (r *RFC2889ForwardingResult) Judge() modtypes.Judgement {
 		return notMeasured(ErrNoTrialsRun)
 	case r.FramesRx == 0:
 		return notMeasured(ErrNoFramesReturned)
+	case r.ThroughputFps <= 0 && r.GeneratorLimited:
+		return modtypes.Inconclusive(reasonHostLostAll)
 	case r.ThroughputFps <= 0:
 		return modtypes.Fail(reasonLossTooHigh)
 	case r.GeneratorLimited:
@@ -320,11 +329,12 @@ func belowTarget(offeredMbps, targetMbps float64) modtypes.Judgement {
 			"but was not tested at its target"+adviceBusy, offeredMbps, targetMbps))
 }
 
-// masterLimited is a search that ended because the test master could send no
-// faster. What it sent is a lower bound on the device, which did nothing wrong.
+// masterLimited is a search that this computer stopped: it could send no faster, or
+// at any faster rate it could have caused the loss itself. The rate is a lower
+// bound on the device, which did nothing wrong.
 func masterLimited(framesPerSecond float64) modtypes.Judgement {
 	return modtypes.Inconclusive(fmt.Sprintf(
-		"this computer sent at most %.0f frames a second; the device returned all of them, "+
+		"the device returned everything up to %.0f frames a second, the most this computer could test it at, "+
 			"so its own limit is at least that and was not found"+adviceBusy, framesPerSecond))
 }
 

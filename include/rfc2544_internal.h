@@ -413,6 +413,21 @@ static inline double host_loss_pct(uint64_t host_frames, uint64_t sent)
     return sent > 0 ? 100.0 * (double)host_frames / (double)sent : 0.0;
 }
 
+/* A search lowers its rate when a trial loses too much, so a trial that this
+ * computer spoiled would cost the device its rate. It is run again: this often at
+ * one rate, and this often in one search. */
+#define SPOILED_REPEATS_PER_RATE   3
+#define SPOILED_REPEATS_PER_SEARCH 10
+
+/* Whether a trial lost more than its limit, but no more than this computer could
+ * have lost by itself. With nothing back at all, that is not the likely reason. */
+static inline bool trial_spoiled(const trial_result_t *trial, double limit_pct)
+{
+    return trial->loss_pct > limit_pct && trial->packets_recv > 0 &&
+           host_explains(trial->loss_pct, limit_pct,
+                         host_loss_pct(trial->host_frames, trial->packets_sent));
+}
+
 /* Record a poll for replies. A reply is timed when it is polled, so the longest
  * gap between polls bounds what this computer can have added to a delay. */
 static inline void note_poll(uint64_t now_ns, uint64_t *last_ns, uint64_t *stall_max_ns)

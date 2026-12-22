@@ -52,8 +52,10 @@ A computer that cannot send as fast as a test needs has not tested the device, s
 the result is inconclusive: neither a pass nor a fail. The figures are kept.
 
 - `rfc2544_throughput` and `rfc2889_forwarding`: the search stopped because the
-  computer could send no faster. The rate it reached is a lower bound; the
-  device's own limit is higher and was not found. Each frame size has its own
+  computer could send no faster, or could itself have caused the loss at the next
+  rate. Such a trial is run up to three more times at one rate, and ten more in one
+  search, before it counts. The rate reached is a lower bound; the device's own
+  limit is higher and was not found. Each frame size has its own
   verdict, so the sizes that were measured keep theirs.
 - `y1564_*` and `mef_*`: less than 99 % of the target rate was sent. A service that
   missed a limit even so has failed.

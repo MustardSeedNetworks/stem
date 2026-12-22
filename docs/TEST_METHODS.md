@@ -40,7 +40,8 @@ test type has no section, or when a section's verdict does not match the code
 - **Formula:** frames sent ÷ sending time, in the best trial. Loss is (sent −
   returned) ÷ sent.
 - **Verdict:** passes when a rate was found, fails when none was. Inconclusive
-  when the computer could send no faster: the rate is then a lower bound.
+  when the computer could send no faster, or could itself have caused the loss
+  at the next rate, repeats included: the rate is then a lower bound.
 - **Not:** a comparison with the rate the device should reach.
 - **Standard:** RFC 2544 section 26.1, which allows no loss.
 
@@ -113,7 +114,8 @@ test type has no section, or when a section's verdict does not match the code
   limit. A forwarding rate is frames returned ÷ time, given with the load
   offered.
 - **Verdict:** passes when a throughput was found, fails when none was.
-  Inconclusive when the computer could send no faster.
+  Inconclusive when the computer could send no faster, or could itself have caused
+  the loss.
 - **Not:** a full mesh, or what a switch carries with every port busy. Address
   caching (section 5.7), address learning (5.8), congestion control (5.5) and
   broadcast (5.10) are refused: they need more ports or broadcast frames.

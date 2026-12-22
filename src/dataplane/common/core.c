@@ -1836,6 +1836,10 @@ static int throughput_search(rfc2544_ctx_t *ctx, const imix_config_t *mix,
     double best_achieved_pps  = 0.0;
     double best_achieved_mbps = 0.0;
     bool   generator_limited  = false;
+    /* Whether the lowest rate that lost frames did so by this computer's doing. */
+    bool     high_unsettled = false;
+    uint32_t repeats        = 0;
+    uint32_t repeats_here   = 0;
 
     while ((high - low) > ctx->config.resolution_pct && iterations < ctx->config.max_iterations &&
            !ctx->cancel_requested) {
@@ -1860,8 +1864,20 @@ static int throughput_search(rfc2544_ctx_t *ctx, const imix_config_t *mix,
          * however far short of its offered load the generator fell. Judged
          * after the generator limit, a trial with nothing reflected was
          * reported as the throughput (#1446). */
+        if (trial_spoiled(&trial, ctx->config.acceptable_loss) &&
+            repeats_here < SPOILED_REPEATS_PER_RATE && repeats < SPOILED_REPEATS_PER_SEARCH) {
+            repeats_here++;
+            repeats++;
+            rfc2544_log(LOG_WARN,
+                        "%.4f%% lost at %.2f%%, which this computer could have caused itself; "
+                        "running the trial again",
+                        trial.loss_pct, current_rate);
+            continue;
+        }
+        repeats_here = 0;
         if (trial.loss_pct > ctx->config.acceptable_loss) {
-            high = current_rate;
+            high           = current_rate;
+            high_unsettled = trial_spoiled(&trial, ctx->config.acceptable_loss);
             rfc2544_log(LOG_DEBUG, "  Fail: loss=%.4f%%, reducing rate", trial.loss_pct);
             iterations++;
             continue;
@@ -1899,6 +1915,9 @@ static int throughput_search(rfc2544_ctx_t *ctx, const imix_config_t *mix,
 
         iterations++;
     }
+
+    /* A search that this computer stopped, either way, found a lower bound. */
+    generator_limited = generator_limited || high_unsettled;
 
     /* Store result. The reported rate is the best trial's own achieved figure;
      * deriving it from best_rate reported the offered load as measured. */
