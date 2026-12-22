@@ -30,6 +30,7 @@ import (
 
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
 	"github.com/MustardSeedNetworks/stem/internal/datadir"
+	"github.com/MustardSeedNetworks/stem/internal/license"
 )
 
 var (
@@ -46,11 +47,10 @@ var (
 )
 
 // stateFiles are the single files a backup carries, relative to the data
-// directory. The activation state sits under the service account's home, which
-// the packaged units point at the data directory.
+// directory.
 func stateFiles() []string {
 	return []string{
-		".config/stem/.license",
+		license.FileName,
 		daemonconn.RelPath,
 		"auth/credentials.sealed",
 		"auth/credential.key",

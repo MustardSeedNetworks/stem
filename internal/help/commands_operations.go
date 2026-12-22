@@ -246,8 +246,8 @@ func BackupCommand() CommandHelp {
 		Name:    "backup",
 		Summary: "Archive the daemon's state",
 		Description: `The backup command archives the daemon's state: the administrator credential,
-the reflector and update settings, the TLS certificate and key, the activation
-state and the published descriptor. The data directory is STEM_DATA_DIR, else
+the reflector and update settings, the TLS certificate and key, the license
+and the published descriptor. The data directory is STEM_DATA_DIR, else
 the packaged location.
 
 The daemon must be stopped: the command refuses while it holds the data

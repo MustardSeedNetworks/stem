@@ -20,6 +20,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/instance"
 	"github.com/MustardSeedNetworks/roots/pkg/supportbundle"
 
+	"github.com/MustardSeedNetworks/stem/internal/license"
 	"github.com/MustardSeedNetworks/stem/internal/support"
 )
 
@@ -33,7 +34,7 @@ func managedFiles() map[string]string {
 		"reflector.json":          `{"interface":"eth0"}`,
 		"update.json":             `{"automatic":false}`,
 		"cli/daemon.json":         `{"url":"https://127.0.0.1:8444","token":"t"}`,
-		".config/stem/.license":   "MSN1.payload.signature",
+		".license":                "MSN1.payload.signature",
 		"certs/server.crt":        "CERT",
 		"certs/server.key":        "KEY",
 	}
@@ -119,7 +120,7 @@ func TestBackupCarriesExactlyTheManagedState(t *testing.T) {
 
 	got := entryNames(t, backupOf(t, dir))
 	want := []string{
-		".config/stem/.license", "auth/credential.key", "auth/credentials.sealed",
+		".license", "auth/credential.key", "auth/credentials.sealed",
 		"certs/server.crt", "certs/server.key", "cli/daemon.json", "reflector.json", "update.json",
 	}
 	if !slices.Equal(got, want) {
@@ -210,6 +211,38 @@ func TestRestoreRoundTrip(t *testing.T) {
 	kept := readTree(t, previous)
 	if kept["auth/credentials.sealed"] != `{"username":"changed"}` || kept["certs/stale.crt"] != "STALE" {
 		t.Errorf("the pre-restore copy does not hold the state before the restore: %v", kept)
+	}
+}
+
+// A backup made after activation brings the license back on a host that lost
+// its data directory. The license is activated and loaded by the license
+// package, so where it lives cannot drift from what a backup carries.
+func TestRestoreBringsTheLicenseBack(t *testing.T) {
+	source := t.TempDir()
+	activated, err := license.LoadFromDir(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result := activated.StartTrial(); !result.Success {
+		t.Fatalf("StartTrial: %s", result.Message)
+	}
+	writeTree(t, source, map[string]string{"update.json": `{"automatic":false}`})
+	archive := backupOf(t, source)
+
+	empty := filepath.Join(t.TempDir(), "stem")
+	if err = os.Mkdir(empty, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = support.Restore(bytes.NewReader(archive), empty, restoreTime()); err != nil {
+		t.Fatalf("Restore: %v", err)
+	}
+
+	restored, err := license.LoadFromDir(empty)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !restored.IsTrialValid() {
+		t.Errorf("no valid license after the restore: %v %v", restored.LoadStatus(), restored.LoadError())
 	}
 }
 
