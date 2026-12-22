@@ -74,6 +74,11 @@ func schemaTargets() []schemaTarget {
 			title:    "ReflectorConfig",
 		},
 		{
+			value:    &api.ReadinessResponse{},
+			filename: "readiness.schema.json",
+			title:    "ReadinessResponse",
+		},
+		{
 			value:    &api.LicenseActivateRequest{},
 			filename: "license-activate.schema.json",
 			title:    "LicenseActivateRequest",

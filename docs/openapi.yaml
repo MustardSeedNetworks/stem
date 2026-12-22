@@ -1853,6 +1853,87 @@ paths:
             summary: Update settings
             tags:
                 - System
+    /api/v1/settings/backup:
+        get:
+            description: |
+                The role the daemon starts in, the reflector's configuration and the update mode, as a file POST /api/v1/settings/restore accepts. It holds no credential; `stem backup` archives the full state. Refused while the daemon cannot read its reflector settings.
+            operationId: getApiV1SettingsBackup
+            responses:
+                "401":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Missing or invalid bearer token.
+                "405":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Method not allowed; the Allow header lists the accepted set.
+                "429":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Rate limit exceeded for this route class.
+                "500":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Internal error.
+            summary: Download the settings
+            tags:
+                - System
+    /api/v1/settings/restore:
+        post:
+            description: |
+                Checks the whole backup first, so a refused one changes nothing, and is refused while a test or the reflector runs. The restored role and settings apply at once. A start at boot whose interface this host lacks or has not approved is turned off, and warning says so. A browser session confirms it with a password step-up in the X-Stem-Step-Up header.
+            operationId: postApiV1SettingsRestore
+            responses:
+                "401":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Missing or invalid bearer token.
+                "403":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Missing or invalid CSRF token.
+                "405":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Method not allowed; the Allow header lists the accepted set.
+                "413":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Request body larger than 1048576 bytes.
+                "429":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Rate limit exceeded for this route class.
+                "500":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Internal error.
+            security:
+                - BearerAuth: []
+                  CsrfToken: []
+            summary: Replace the settings with a backup's
+            tags:
+                - System
     /api/v1/setup/complete:
         post:
             description: |
@@ -1950,6 +2031,39 @@ paths:
             summary: Run statistics and status
             tags:
                 - Testing
+    /api/v1/support-bundle:
+        get:
+            description: |
+                A gzipped tar of diagnostics with every credential removed: the settings, the build and host facts, the readiness checks and the end of the running daemon's log. Nothing is sent anywhere.
+            operationId: getApiV1SupportBundle
+            responses:
+                "401":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Missing or invalid bearer token.
+                "405":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Method not allowed; the Allow header lists the accepted set.
+                "429":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Rate limit exceeded for this route class.
+                "500":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Internal error.
+            summary: Download a support bundle
+            tags:
+                - System
     /api/v1/test/result:
         get:
             operationId: getApiV1TestResult

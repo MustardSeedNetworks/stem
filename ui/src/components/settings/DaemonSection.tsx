@@ -3,7 +3,8 @@
  * to: the build it runs (/__version) and how long it has been up (the stats
  * poll the shell already makes), restarts it (RestartStem), and offers Trust
  * this certificate for the browser's own computer. Interfaces lists the host's
- * interfaces and approves one for test traffic.
+ * interfaces and approves one for test traffic. Health shows the readiness
+ * checks and downloads a support bundle; Backup saves and restores the settings.
  */
 
 import { Card } from '@mustardseednetworks/ui-shared/Card';
@@ -13,6 +14,8 @@ import { useTranslation } from 'react-i18next';
 import { useAppContext } from '../../contexts/AppContext';
 import { formatUptime } from '../../lib/formatUptime';
 import { TrustCertificate } from '../TrustCertificate';
+import { BackupSection } from './BackupSection';
+import { HealthSection } from './HealthSection';
 import { InterfacesSection } from './InterfacesSection';
 import { RestartStem } from './RestartStem';
 
@@ -41,7 +44,9 @@ export function DaemonSection(): ReactElement {
         </dl>
         <RestartStem />
       </Card>
+      <HealthSection />
       <InterfacesSection />
+      <BackupSection />
       <Card title={t('trustCertificate.title')}>
         <TrustCertificate />
       </Card>

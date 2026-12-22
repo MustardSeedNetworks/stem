@@ -622,5 +622,30 @@
     "stepsWindows": "Windows: open stem.crt, choose Install Certificate > Local Machine > Trusted Root Certification Authorities, and reload this page.",
     "stepsLinux": "Linux: import stem.crt as a trusted authority in your browser's certificate settings, and reload this page.",
     "signInLink": "Browser warns this connection is not private? Trust Stem's certificate"
+  },
+  "health": {
+    "title": "Health",
+    "ok": "OK",
+    "failed": "Failed",
+    "checks": {
+      "auth": "Sign-in",
+      "license": "License",
+      "server": "Service",
+      "reflector": "Reflector settings"
+    },
+    "bundleWhat": "A support bundle holds the settings, the health checks and the end of the log, with passwords and keys removed. Stem sends it nowhere: read it, then share it with support yourself.",
+    "bundleDownload": "Download support bundle"
+  },
+  "backup": {
+    "title": "Settings backup",
+    "what": "Saves the role, the reflector's configuration and the update mode to a file. The administrator account, the certificate and the license are not in it.",
+    "download": "Download backup",
+    "restore": "Restore a backup",
+    "restoreTitle": "Restore a settings backup?",
+    "restoreWarning": "The file replaces the role, the reflector's configuration and the update mode. Stop any running test first.",
+    "file": "Backup file",
+    "restoreConfirm": "Restore",
+    "restored": "The settings are restored. Reload Stem to see them.",
+    "reload": "Reload Stem"
   }
 }

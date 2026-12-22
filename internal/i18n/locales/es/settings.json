@@ -622,5 +622,30 @@
     "stepsWindows": "Windows: abra stem.crt, elija Instalar certificado > Equipo local > Entidades de certificación raíz de confianza y vuelva a cargar esta página.",
     "stepsLinux": "Linux: importe stem.crt como autoridad de confianza en la configuración de certificados del navegador y vuelva a cargar esta página.",
     "signInLink": "¿El navegador advierte que la conexión no es privada? Confíe en el certificado de Stem"
+  },
+  "health": {
+    "title": "Estado",
+    "ok": "Correcto",
+    "failed": "Con errores",
+    "checks": {
+      "auth": "Inicio de sesión",
+      "license": "Licencia",
+      "server": "Servicio",
+      "reflector": "Configuración de Reflector"
+    },
+    "bundleWhat": "Un paquete de soporte contiene la configuración, las comprobaciones de estado y el final del registro, sin contraseñas ni claves. Stem no lo envía a ningún sitio: léalo y compártalo usted con soporte.",
+    "bundleDownload": "Descargar paquete de soporte"
+  },
+  "backup": {
+    "title": "Copia de seguridad de la configuración",
+    "what": "Guarda en un archivo el rol, la configuración del reflector y el modo de actualización. No incluye la cuenta de administrador, el certificado ni la licencia.",
+    "download": "Descargar copia",
+    "restore": "Restaurar una copia",
+    "restoreTitle": "¿Restaurar una copia de la configuración?",
+    "restoreWarning": "El archivo sustituye el rol, la configuración del reflector y el modo de actualización. Detenga antes cualquier prueba en curso.",
+    "file": "Archivo de copia",
+    "restoreConfirm": "Restaurar",
+    "restored": "La configuración se ha restaurado. Vuelva a cargar Stem para verla.",
+    "reload": "Volver a cargar Stem"
   }
 }

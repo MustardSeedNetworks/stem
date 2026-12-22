@@ -32,6 +32,7 @@ func (s *Server) routes(reg *route.Registrar) []route.Route {
 		},
 		s.apiRoutes(),
 		s.updateRoutes(),
+		s.maintenanceRoutes(),
 		s.authRoutes(),
 		s.firstRunRoutes(),
 		[]route.Route{
@@ -374,5 +375,27 @@ func (s *Server) updateRoutes() []route.Route {
 			CSRF:    true,
 			Limiter: limitAPI,
 		},
+	}
+}
+
+// maintenanceRoutes are the settings backup, its restore and the support
+// bundle (FR-STEM-4).
+func (s *Server) maintenanceRoutes() []route.Route {
+	get := []string{http.MethodGet}
+	post := []string{http.MethodPost}
+	return []route.Route{
+		{Path: "/api/v1/settings/backup", Handler: s.handleSettingsBackup, Methods: get, Auth: true, Limiter: limitAPI},
+		// A restore can make the reflector start at boot, so a browser session
+		// confirms it with the password, like a restart.
+		{
+			Path:    "/api/v1/settings/restore",
+			Handler: s.requireStepUp(s.handleSettingsRestore),
+			Methods: post,
+			Auth:    true,
+			CSRF:    true,
+			Limiter: limitAPI,
+		},
+		// Diagnostics with every credential removed, for support.
+		{Path: "/api/v1/support-bundle", Handler: s.handleSupportBundle, Methods: get, Auth: true, Limiter: limitAPI},
 	}
 }
