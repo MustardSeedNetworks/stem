@@ -7,8 +7,8 @@
 // A backup carries the files the daemon itself keeps in its data directory and
 // nothing it regenerates: the administrator credential store (the sealed
 // account and the key that opens it), the reflector and update settings, the
-// TLS pair, the report signing key, the activation state and the published
-// descriptor. The instance lock, the run lock and the first-run and recovery
+// TLS pair, the report signing key, the activation state, the published
+// descriptor and the run history. The instance lock, the run lock and the first-run and recovery
 // tokens stay out, both ways. They belong to a running process or grant access
 // by themselves, and a backup that carried them would turn a stolen archive
 // into a stolen admin session.
@@ -34,6 +34,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
 	"github.com/MustardSeedNetworks/stem/internal/license"
 	"github.com/MustardSeedNetworks/stem/internal/report"
+	"github.com/MustardSeedNetworks/stem/internal/runstore"
 )
 
 var (
@@ -78,11 +79,15 @@ const tlsKey = stateDir + "/server.key"
 const archiveFileMode = 0o600
 
 // What a restore will expand, so a crafted archive cannot fill the disk. A
-// real backup holds a handful of files, each well under a megabyte.
+// real backup holds a handful of files, each well under a megabyte, and the
+// runs, a few kilobytes per test each. Backup keeps to maxRunBytes, so that what
+// it writes can be restored.
 const (
-	maxEntries    = 256
-	maxEntryBytes = 8 << 20
-	maxTotalBytes = 64 << 20
+	megabyte      = 1 << 20
+	maxEntries    = 256 + runstore.Limit
+	maxEntryBytes = runstore.MaxFileBytes
+	maxRunBytes   = 512 * megabyte
+	maxTotalBytes = 64*megabyte + maxRunBytes
 )
 
 // managed reports whether name, a slash-separated path relative to the data
@@ -91,7 +96,12 @@ func managed(name string) bool {
 	if slices.Contains(stateFiles(), name) {
 		return true
 	}
-	return strings.HasPrefix(name, stateDir+"/")
+	return strings.HasPrefix(name, stateDir+"/") || isRun(name)
+}
+
+func isRun(name string) bool {
+	file, inRuns := strings.CutPrefix(name, runstore.DirName+"/")
+	return inRuns && runstore.IsFile(file)
 }
 
 // openDataDir opens the data directory as an [os.Root] without following a
@@ -165,6 +175,12 @@ func Backup(dataDir string, w io.Writer) error {
 	if len(names) == 0 {
 		return fmt.Errorf("%w in %s", ErrNothingToBackUp, dataDir)
 	}
+	runs, err := presentRuns(root)
+	if err != nil {
+		return err
+	}
+	names = append(names, runs...)
+	slices.Sort(names)
 
 	backup := supportbundle.NewBackup(w)
 	for _, name := range names {
@@ -173,6 +189,35 @@ func Backup(dataDir string, w io.Writer) error {
 		}
 	}
 	return backup.Close()
+}
+
+// presentRuns lists the stored runs.
+func presentRuns(root *os.Root) ([]string, error) {
+	files, err := fs.ReadDir(root.FS(), runstore.DirName)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("list the run history: %w", err)
+	}
+	var names []string
+	var size int64
+	for _, file := range files {
+		if !file.Type().IsRegular() || !runstore.IsFile(file.Name()) {
+			continue
+		}
+		info, infoErr := file.Info()
+		if infoErr != nil {
+			return nil, fmt.Errorf("inspect the run history: %w", infoErr)
+		}
+		size += info.Size()
+		names = append(names, runstore.DirName+"/"+file.Name())
+	}
+	if size > maxRunBytes {
+		return nil, fmt.Errorf("the run history takes %d MB and a backup holds at most %d MB of it: "+
+			"export the largest runs from Results and delete them there", size/megabyte, maxRunBytes/megabyte)
+	}
+	return names, nil
 }
 
 // presentState lists the files of the managed set that exist, in the order
@@ -211,7 +256,10 @@ func presentState(root *os.Root) ([]string, error) {
 }
 
 // Restore replaces the daemon's state under dataDir with the archive read from
-// r, and returns where the previous state was kept.
+// r, and returns where the previous state was kept. The archive's runs are added
+// to those already there: they are records of measurements, and one made since
+// the backup is as good as the ones in it. The daemon trims the history to its
+// limit when it starts.
 //
 // The daemon must not be running: the instance lock the daemon holds for its
 // whole life is taken here and kept until the restore ends, so a daemon cannot
