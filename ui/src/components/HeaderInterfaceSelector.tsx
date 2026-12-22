@@ -9,7 +9,7 @@
 import { Checkbox } from '@mustardseednetworks/ui-shared/Checkbox';
 import { FormField } from '@mustardseednetworks/ui-shared/FormField';
 import { Select } from '@mustardseednetworks/ui-shared/Select';
-import { useMemo, useState } from 'react';
+import { type ReactNode, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useInterfaceChoice } from '../hooks/useInterfaceChoice';
 import type { InterfaceInfo } from '../types/api';
@@ -20,6 +20,8 @@ interface HeaderInterfaceSelectorProps {
   onSelectInterface: (name: string) => void;
   /** Re-reads the interface list, after an interface is approved. */
   onRefresh: () => void;
+  /** The control that acts on the chosen interface, on the picker's own line. */
+  action?: ReactNode;
   className?: string;
 }
 
@@ -28,6 +30,7 @@ export function HeaderInterfaceSelector({
   selectedInterface,
   onSelectInterface,
   onRefresh,
+  action,
   className = '',
 }: HeaderInterfaceSelectorProps): React.ReactElement {
   const { t } = useTranslation(['common', 'settings']);
@@ -45,19 +48,24 @@ export function HeaderInterfaceSelector({
   }, [interfaces, showAll]);
 
   return (
-    <div className={`flex w-52 max-w-full flex-col gap-2 ${className}`}>
-      <FormField label={t('settings:interface.select')}>
-        {(control) => (
-          <Select
-            {...control}
-            value={selectedInterface}
-            onValueChange={interfaceChoice.choose}
-            placeholder={t('settings:interface.select')}
-            options={interfaceChoice.options(visibleInterfaces)}
-            data-testid="header-interface-select"
-          />
-        )}
-      </FormField>
+    <div className={`flex max-w-full flex-col gap-2 ${className}`}>
+      <div className="flex flex-wrap items-end gap-default">
+        <div className="w-52 max-w-full">
+          <FormField label={t('settings:interface.select')}>
+            {(control) => (
+              <Select
+                {...control}
+                value={selectedInterface}
+                onValueChange={interfaceChoice.choose}
+                placeholder={t('settings:interface.select')}
+                options={interfaceChoice.options(visibleInterfaces)}
+                data-testid="header-interface-select"
+              />
+            )}
+          </FormField>
+        </div>
+        {action}
+      </div>
       {interfaceChoice.dialog}
       <Checkbox checked={showAll} onChange={setShowAll} label={t('settings:interface.showAll')} />
     </div>
