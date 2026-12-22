@@ -26,6 +26,7 @@ esac
 # Nothing trusted is not an error worth stopping for, but whatever it says is
 # shown.
 if [[ -x "$INSTALL_DIR/stem" ]]; then
+    echo "Removing Stem's certificate from the System keychain; macOS may ask for an administrator's password in a window."
     "$INSTALL_DIR/stem" install-ca --uninstall \
         || echo "warning: could not remove Stem's certificate from the trust store (shown above); if it was trusted, run: sudo $INSTALL_DIR/stem install-ca --uninstall" >&2
 fi
