@@ -38,7 +38,7 @@ export function TutorialsTab({ searchQuery, onSelectTutorial }: TutorialsTabProp
             key={tutorial.id}
             title={tutorial.title}
             subtitle={`${tutorial.duration} · ${tutorial.level}`}
-            headingLevel={4}
+            headingLevel={3}
             onClick={(): void => onSelectTutorial(tutorial)}
             headerAction={<ChevronRight className="h-4 w-4 text-text-muted" aria-hidden="true" />}
           >

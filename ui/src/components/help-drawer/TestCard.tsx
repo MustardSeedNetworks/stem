@@ -21,7 +21,7 @@ export function TestCard({ test, simpleMode, onClick }: TestCardProps): ReactEle
     <Card
       title={test.name}
       subtitle={test.standard}
-      headingLevel={4}
+      headingLevel={3}
       padding="sm"
       onClick={onClick}
       headerAction={<ChevronRight className="h-4 w-4 text-text-muted" aria-hidden="true" />}

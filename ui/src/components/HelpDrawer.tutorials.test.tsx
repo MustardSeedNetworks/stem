@@ -82,7 +82,8 @@ describe('HelpDrawer tutorials', () => {
     });
 
     fireEvent.click(screen.getByRole('button', { name: 'Back to Tutorials' }));
-    expect(screen.queryByRole('heading', { name: quickstart.title, level: 3 })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Back to Tutorials' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: quickstart.steps[0].title })).toBeNull();
     expect(screen.getByRole('button', { name: new RegExp(quickstart.title) })).toBeVisible();
   });
 
