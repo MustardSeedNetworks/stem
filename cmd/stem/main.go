@@ -319,6 +319,8 @@ TEST OPTIONS:
 
 Y.1564 AND MEF OPTIONS:
     --cir              Committed Information Rate in Mbps
+    --eir              Excess Information Rate in Mbps (y1564_config, y1564)
+    --policing         Check that a policer caps the service (y1564_config, y1564)
     --fd-threshold     Mean round-trip delay limit in ms (default: 10)
     --fdv-threshold    Round-trip Y.1564 FDV / MEF FDR limit in ms (default: 5)
     --flr-threshold    Frame Loss Rate threshold %% (default: 0.01)

@@ -110,6 +110,15 @@ func (r *Y1564ConfigResult) Judge() modtypes.Judgement {
 			return belowTarget(step.OfferedRateMbps, step.TargetRateMbps)
 		}
 	}
+	for _, check := range []*Y1564RateCheck{r.Excess, r.Policing} {
+		switch {
+		case check == nil:
+		case check.GeneratorLimited && check.Passed:
+			return belowTarget(check.OfferedRateMbps, check.TargetRateMbps)
+		case !check.Passed:
+			return modtypes.Fail(check.reason())
+		}
+	}
 	return judgeCriteria(r.ServicePass)
 }
 
@@ -293,4 +302,14 @@ func (r *ProbeResult) Judge() modtypes.Judgement {
 	default:
 		return modtypes.Inconclusive(reasonNoCriteria)
 	}
+}
+
+// reason says which way a service that failed above its CIR went wrong.
+func (c *Y1564RateCheck) reason() string {
+	if c.ReceivedRateMbps > c.HighestPassingMbps {
+		return fmt.Sprintf("offered %.2f Mbps, the service let %.2f through, above the %.2f Mbps that CIR + EIR allows",
+			c.TargetRateMbps, c.ReceivedRateMbps, c.HighestPassingMbps)
+	}
+	return fmt.Sprintf("offered %.2f Mbps, the service carried %.2f, less than the %.2f Mbps its CIR guarantees",
+		c.TargetRateMbps, c.ReceivedRateMbps, c.LowestPassingMbps)
 }

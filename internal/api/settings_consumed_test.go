@@ -73,16 +73,16 @@ func settingBlocks() map[string]settingBlock {
 			changed: map[string]any{
 				"cir": 11.0, "frameSizes": []any{256}, "emix": mix, "configStepDuration": 11, "perfTestDuration": 21,
 				"flrThreshold": 0.1, "fdThreshold": 11.0, "fdvThreshold": 6.0,
-				"eir": 5.0, "cbs": 12, "ebs": 12,
+				"eir": 5.0, "policing": true, "cbs": 12, "ebs": 12,
 			},
 			tests: []string{"y1564_config", "y1564_perf", "y1564", "mef_config", "mef_perf", "mef"},
 			refusedBy: map[string][]string{
-				"y1564_config": {"cbs", "ebs", "eir"},
-				"y1564_perf":   {"cbs", "ebs", "eir"},
-				"y1564":        {"cbs", "ebs", "eir"},
-				"mef_config":   {"cbs", "ebs", "eir"},
-				"mef_perf":     {"cbs", "ebs", "eir"},
-				"mef":          {"cbs", "ebs", "eir"},
+				"y1564_config": {"cbs", "ebs"},
+				"y1564":        {"cbs", "ebs"},
+				"y1564_perf":   {"cbs", "ebs", "eir", "policing"},
+				"mef_config":   {"cbs", "ebs", "eir", "policing"},
+				"mef_perf":     {"cbs", "ebs", "eir", "policing"},
+				"mef":          {"cbs", "ebs", "eir", "policing"},
 			},
 		},
 		"probe": {
@@ -180,7 +180,7 @@ func checkSettingCovered(t *testing.T, blockName, setting string, block settingB
 
 // refusedEverywhere are fields the API keeps only to refuse them by name: a
 // bandwidth profile's parts that Stem does not test (stem#2523).
-func refusedEverywhere() []string { return []string{"y1564.eir", "y1564.cbs", "y1564.ebs"} }
+func refusedEverywhere() []string { return []string{"y1564.cbs", "y1564.ebs"} }
 
 func jsonName(field reflect.StructField) string {
 	name, _, _ := strings.Cut(field.Tag.Get("json"), ",")

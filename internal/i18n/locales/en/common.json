@@ -354,7 +354,7 @@
         },
         "serviceTest": {
           "name": "Service activation (Y.1564)",
-          "pitch": "Y.1564 service activation and the MEF service tests: configuration and performance runs that check a circuit against the CIR, delay and loss it was sold with."
+          "pitch": "Y.1564 service activation and the MEF service tests: configuration and performance runs that check a circuit against the CIR, EIR, delay and loss it was sold with."
         },
         "trafficGen": {
           "name": "Traffic generator",

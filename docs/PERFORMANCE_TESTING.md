@@ -150,9 +150,11 @@ repeat:
 ### What the service activation tests cover
 
 `y1564_*` and `mef_*` test the service at its CIR, as round trips: steps of 25,
-50, 75 and 100 % of the CIR, then a longer run at the CIR. They do not test the
-excess information rate (EIR), traffic policing, burst sizes (CBS, EBS) or
-classes of service, and a run that sets an EIR, CBS or EBS is refused.
+50, 75 and 100 % of the CIR, then a longer run at the CIR. `y1564_config` and
+`y1564` also take `--eir`, which offers CIR + EIR and checks that at least the CIR
+comes back, and `--policing`, which offers more than that and checks that the
+service is capped. Burst sizes (CBS, EBS) and classes of service are not tested,
+and a run that sets a CBS, an EBS, or an EIR for another test is refused.
 
 ### What the UDP probe is
 

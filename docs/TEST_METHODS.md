@@ -123,16 +123,25 @@ less than 99 % of the target was sent.
 ### `y1564_config`
 
 - **Sends:** four streams, at 25, 50, 75 and 100 % of the CIR. A frame size, or an
-  EMIX of interleaved sizes.
+  EMIX of interleaved sizes. With an EIR, then one at CIR + EIR. With the policing
+  check, then one at CIR + 125 % of the EIR, or 125 % of the CIR + EIR when the EIR
+  is under a fifth of the CIR.
 - **Measures:** frame loss ratio (FLR), mean frame delay (FD) and frame delay
-  variation (FDV) at each step.
+  variation (FDV) at each step of the CIR; above the CIR, the information rate that
+  comes back.
 - **Formula:** FDV is the 99.9 % quantile of delay − the minimum delay (ITU-T
-  Y.1563 clause 8.1.5.2).
-- **Verdict:** passes when every step is within your FLR, FD and FDV limits.
-- **Not:** a test of the excess information rate (EIR), traffic policing or burst
-  sizes. ITU-T Y.1564 clause 8.2.2.3 calls the usefulness of a round-trip FDV
-  questionable.
-- **Standard:** ITU-T Y.1564 (02/2016) clause 8, CIR step test.
+  Y.1563 clause 8.1.5.2). At CIR + EIR the rate must be from CIR × (1 − FLR limit)
+  to CIR + EIR. When policed it must be from CIR × (1 − FLR limit) to CIR + EIR +
+  2 %. The standard allows a margin there for the policer's burst size and leaves
+  its value open; 2 % is Stem's choice.
+- **Verdict:** passes when every step is within your FLR, FD and FDV limits, and each
+  rate above the CIR is in its range.
+- **Not:** a color-aware test, or a test of burst sizes. ITU-T Y.1564 clause
+  8.2.2.3 calls the usefulness of a round-trip FDV questionable, and leaves EIR
+  measured on a round trip for further study: here a frame may be policed in both
+  directions.
+- **Standard:** ITU-T Y.1564 (02/2016) clause 8: the CIR step test, and the
+  non-color-aware EIR (B.2) and traffic policing (C.2) tests.
 
 ### `y1564_perf`
 

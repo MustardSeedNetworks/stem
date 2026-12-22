@@ -96,6 +96,7 @@ type LatencyResult struct {
 // Y1564SLA contains SLA parameters for Y.1564 testing.
 type Y1564SLA struct {
 	CIRMbps         float64
+	EIRMbps         float64 // 0 for none
 	FDThresholdMs   float64
 	FDVThresholdMs  float64
 	FLRThresholdPct float64
@@ -109,6 +110,7 @@ type Y1564Service struct {
 	FrameSize   uint32
 	Emix        []modtypes.FrameMixEntry // a mixed-size stream instead of FrameSize
 	Enabled     bool
+	Policing    bool // also check that a policer caps the service
 }
 
 // Y1564StepResult from a Y.1564 configuration test step.
@@ -141,10 +143,27 @@ type Y1564StepResult struct {
 	Method string
 }
 
+// Y1564RateCheck is one stream above the CIR, judged on the information rate that
+// came back (Y.1564 (02/2016) clause 8, B.2 and C.2, not color-aware).
+type Y1564RateCheck struct {
+	TargetRateMbps     float64
+	OfferedRateMbps    float64
+	ReceivedRateMbps   float64
+	LowestPassingMbps  float64
+	HighestPassingMbps float64
+	FramesTx           uint64
+	FramesRx           uint64
+	FLRPct             float64
+	GeneratorLimited   bool
+	Passed             bool
+}
+
 // Y1564ConfigResult from Y.1564 service configuration test.
 type Y1564ConfigResult struct {
 	ServiceID   uint32
 	Steps       [4]Y1564StepResult
+	Excess      *Y1564RateCheck // CIR + EIR; nil when it did not run
+	Policing    *Y1564RateCheck // above CIR + EIR; nil when it did not run
 	ServicePass bool
 }
 

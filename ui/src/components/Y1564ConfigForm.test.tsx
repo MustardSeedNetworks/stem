@@ -45,7 +45,7 @@ describe('Y1564ConfigForm — i18n', () => {
     renderForm();
 
     expect(screen.getByText('CIR (Mbps)')).toBeInTheDocument();
-    expect(screen.queryByText(/EIR|CBS|EBS/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/CBS|EBS/)).not.toBeInTheDocument();
   });
 });
 

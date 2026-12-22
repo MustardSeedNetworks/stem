@@ -288,6 +288,7 @@ typedef struct {
 /* Y.1564 Service SLA Configuration */
 typedef struct {
     double cir_mbps;          /* Committed Information Rate (Mbps) */
+    double eir_mbps;          /* Excess Information Rate (Mbps); 0 for none */
     double fd_threshold_ms;   /* Frame Delay threshold (milliseconds) */
     double fdv_threshold_ms;  /* Frame Delay Variation threshold (ms) */
     double flr_threshold_pct; /* Frame Loss Ratio threshold (%) */
@@ -300,6 +301,7 @@ typedef struct {
     y1564_sla_t   sla;              /* SLA parameters */
     uint32_t      frame_size;       /* Test frame size, unless emix has entries */
     imix_config_t emix;             /* Mixed-size (EMIX) stream; entry_count 0 = fixed */
+    bool          policing;         /* Also check that a policer caps the service */
     bool          enabled;          /* Service enabled for test */
 } y1564_service_t;
 
@@ -330,12 +332,35 @@ typedef struct {
     bool     step_pass;            /* Overall step pass/fail */
 } y1564_step_result_t;
 
+/* How far above CIR + EIR a policed service may read, for its policer's burst
+ * allowance: the M of Y.1564 clause 8, which leaves its value open. */
+#define Y1564_POLICING_MARGIN 0.02
+
+/* One stream above the CIR, judged on the rate that came back: the EIR test (Y.1564
+ * (02/2016) clause 8, B.2) and the traffic policing test (C.2), not color-aware.
+ * Every rate is an information rate. */
+typedef struct {
+    bool     ran;
+    double   target_rate_mbps;
+    double   offered_rate_mbps;
+    double   received_rate_mbps;
+    double   lowest_passing_mbps;  /* CIR less the FLR limit */
+    double   highest_passing_mbps; /* CIR + EIR, plus the margin when policing */
+    uint64_t frames_tx;
+    uint64_t frames_rx;
+    double   flr_pct;
+    bool     generator_limited;
+    bool     passed;
+} y1564_rate_check_t;
+
 /* Y.1564 Service Configuration Test Result */
 typedef struct {
     uint32_t            service_id;                /* Service ID */
     char                service_name[32];          /* Service name */
     y1564_step_result_t steps[Y1564_CONFIG_STEPS]; /* 25%, 50%, 75%, 100% */
-    bool                service_pass;              /* All steps passed */
+    y1564_rate_check_t  excess;                    /* CIR + EIR, when there is an EIR */
+    y1564_rate_check_t  policing;                  /* Above CIR + EIR, when asked for */
+    bool                service_pass;              /* Every step and check passed */
 } y1564_config_result_t;
 
 /* Y.1564 Service Performance Test Result */

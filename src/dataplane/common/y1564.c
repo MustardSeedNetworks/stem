@@ -242,6 +242,8 @@ void y1564_default_config(y1564_config_t *config)
 /**
  * Y.1564 step trial result (internal)
  */
+#define Y1564_STEP_WARMUP_SEC 2
+
 typedef struct {
     uint64_t frames_tx;
     uint64_t frames_rx;
@@ -605,6 +607,79 @@ static int y1564_run_step(rfc2544_ctx_t *ctx, const y1564_service_t *service, do
 }
 
 /* ============================================================================
+ * Rates Above the CIR (clause 8, B.2 and C.2)
+ * ============================================================================ */
+
+/* The rate the policing test offers: CIR + 125 % EIR, or 125 % CIR + EIR when the
+ * EIR is under a fifth of the CIR. */
+double y1564_policing_rate_mbps(double cir_mbps, double eir_mbps)
+{
+    return eir_mbps < 0.2 * cir_mbps ? 1.25 * cir_mbps + eir_mbps : cir_mbps + 1.25 * eir_mbps;
+}
+
+static int y1564_check_rate(rfc2544_ctx_t *ctx, const y1564_service_t *service, const char *name,
+                            double rate_mbps, double highest_mbps, y1564_rate_check_t *check)
+{
+    y1564_trial_t trial;
+    int           ret = y1564_run_step(ctx, service, rate_mbps, ctx->config.y1564.step_duration_sec,
+                                       Y1564_STEP_WARMUP_SEC, &trial);
+    if (ret < 0) {
+        y1564_log(LOG_ERROR, "%s test failed: %d", name, ret);
+        return ret;
+    }
+    *check = (y1564_rate_check_t){
+        .ran                = true,
+        .target_rate_mbps   = trial.target_mbps,
+        .offered_rate_mbps  = trial.offered_mbps,
+        .received_rate_mbps = trial.received_mbps,
+        .lowest_passing_mbps =
+            service->sla.cir_mbps * (1.0 - service->sla.flr_threshold_pct / 100.0),
+        .highest_passing_mbps = highest_mbps,
+        .frames_tx            = trial.frames_tx,
+        .frames_rx            = trial.frames_rx,
+        .flr_pct              = trial.flr_pct,
+        .generator_limited    = trial.generator_limited,
+    };
+    /* The stream is whole frames, so its rate is known to one frame a step. */
+    const double one_frame_mbps =
+        trial.frames_tx > 0 ? trial.offered_mbps / (double)trial.frames_tx : 0.0;
+    check->passed = trial.frames_tx > 0 &&
+                    check->received_rate_mbps + one_frame_mbps >= check->lowest_passing_mbps &&
+                    check->received_rate_mbps - one_frame_mbps <= check->highest_passing_mbps;
+    y1564_log(LOG_INFO, "  %s: offered %.3f Mbps, received %.3f, passes from %.3f to %.3f -> %s",
+              name, check->offered_rate_mbps, check->received_rate_mbps, check->lowest_passing_mbps,
+              check->highest_passing_mbps, check->passed ? "PASS" : "FAIL");
+    return 0;
+}
+
+/* The EIR test, then the policing test; each only once what it builds on passed. */
+static int y1564_checks_above_cir(rfc2544_ctx_t *ctx, const y1564_service_t *service,
+                                  y1564_config_result_t *result, bool *passed)
+{
+    const double cir     = service->sla.cir_mbps;
+    const double eir     = service->sla.eir_mbps;
+    const double profile = cir + eir;
+    if (*passed && eir > 0 && !rfc2544_is_cancelled(ctx)) {
+        /* What was sent is at most the target, give or take the last frame. */
+        int ret = y1564_check_rate(ctx, service, "EIR", profile, profile, &result->excess);
+        if (ret < 0) {
+            return ret;
+        }
+        *passed = result->excess.passed;
+    }
+    if (*passed && service->policing && !rfc2544_is_cancelled(ctx)) {
+        int ret =
+            y1564_check_rate(ctx, service, "Traffic policing", y1564_policing_rate_mbps(cir, eir),
+                             profile * (1.0 + Y1564_POLICING_MARGIN), &result->policing);
+        if (ret < 0) {
+            return ret;
+        }
+        *passed = result->policing.passed;
+    }
+    return 0;
+}
+
+/* ============================================================================
  * Service Configuration Test
  * ============================================================================ */
 
@@ -621,7 +696,7 @@ int y1564_config_test(rfc2544_ctx_t *ctx, const y1564_service_t *service,
     /* Get Y.1564 config from context */
     const y1564_config_t *y1564_cfg     = &ctx->config.y1564;
     uint32_t              step_duration = y1564_cfg->step_duration_sec;
-    uint32_t              warmup_sec    = 2; /* 2 second warmup per step */
+    uint32_t              warmup_sec    = Y1564_STEP_WARMUP_SEC;
 
     y1564_log(LOG_INFO, "Service Configuration Test: service=%u (%s), CIR=%.2f Mbps",
               service->service_id, service->service_name, service->sla.cir_mbps);
@@ -696,6 +771,10 @@ int y1564_config_test(rfc2544_ctx_t *ctx, const y1564_service_t *service,
                   sr->step_pass ? "PASS" : "FAIL", sr->host_limited ? " [host limited]" : "");
     }
 
+    int above_ret = y1564_checks_above_cir(ctx, service, result, &all_steps_pass);
+    if (above_ret < 0) {
+        return above_ret;
+    }
     result->service_pass = all_steps_pass;
 
     y1564_log(LOG_INFO, "Service Configuration Test %s: service=%u (%s)",

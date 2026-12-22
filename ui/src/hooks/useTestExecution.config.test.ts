@@ -59,12 +59,16 @@ describe('buildTestConfig', () => {
     },
   );
 
-  it.each(['mef_config', 'mef_perf', 'mef'])('sends %s under the y1564 block', (testType) => {
-    const built = buildTestConfig(testType, configs);
+  it.each(['mef_config', 'mef_perf', 'mef', 'y1564_perf'])(
+    'sends %s the service without the rates above its CIR',
+    (testType) => {
+      const built = buildTestConfig(testType, configs);
+      const { eir: _eir, policing: _policing, ...service } = configs.y1564;
 
-    expect(Object.keys(built ?? {})).toEqual(['y1564']);
-    expect((built as Record<string, unknown>).y1564).toEqual(configs.y1564);
-  });
+      expect(Object.keys(built ?? {})).toEqual(['y1564']);
+      expect((built as Record<string, unknown>).y1564).toEqual(service);
+    },
+  );
 
   it('sends custom_stream under trafficGen rather than by prefix', () => {
     const built = buildTestConfig('custom_stream', configs);

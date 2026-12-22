@@ -319,7 +319,9 @@
     "y1564": {
       "bandwidth": {
         "title": "Parámetros de ancho de banda",
-        "cir": "CIR (Mbps)"
+        "cir": "CIR (Mbps)",
+        "eir": "EIR (Mbps)",
+        "policing": "Comprobar que un policer limita el servicio"
       },
       "sla": {
         "title": "Umbrales de SLA",

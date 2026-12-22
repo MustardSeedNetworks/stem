@@ -330,6 +330,9 @@ double information_rate_load_pct(uint64_t line_rate_bps, double mean_frame_size,
  * one that fell further short did not. */
 #define SERVICE_RATE_TOLERANCE 0.01
 
+/* The rate Y.1564's traffic policing test offers. */
+double y1564_policing_rate_mbps(double cir_mbps, double eir_mbps);
+
 bool information_rate_short(uint64_t frames_sent, double mean_frame_size, double rate_mbps,
                             double elapsed_sec);
 

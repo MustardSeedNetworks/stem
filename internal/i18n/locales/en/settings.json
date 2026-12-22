@@ -319,7 +319,9 @@
     "y1564": {
       "bandwidth": {
         "title": "Bandwidth Parameters",
-        "cir": "CIR (Mbps)"
+        "cir": "CIR (Mbps)",
+        "eir": "EIR (Mbps)",
+        "policing": "Check that a policer caps the service"
       },
       "sla": {
         "title": "SLA Thresholds",
