@@ -76,6 +76,14 @@ static inline bool is_test_master_signature(const uint8_t *sig)
     return false;
 }
 
+/* Broadcast or multicast. Answering one would let a single frame, with a source
+ * address anybody can forge, draw an answer from every reflector on the segment,
+ * so none is answered, whatever the operator's filters say. */
+static inline bool is_group_address(const uint8_t *mac)
+{
+    return (mac[0] & 0x01) != 0;
+}
+
 /*
  * Fast path packet validation for ITO packets
  *
@@ -107,6 +115,10 @@ ALWAYS_INLINE bool is_ito_packet(const uint8_t *data, uint32_t len,
         if (unlikely(debug_count++ < 3)) {
             DEBUG_LOG("Packet too short: %u bytes (need %d)", len, MIN_ITO_PACKET_LEN);
         }
+        return false;
+    }
+
+    if (unlikely(is_group_address(&data[ETH_DST_OFFSET]))) {
         return false;
     }
 
@@ -1175,6 +1187,10 @@ bool is_ito_packet_extended(const uint8_t *data, uint32_t len, const reflector_c
 
     /* Fast rejection: absolute minimum length */
     if (unlikely(len < MIN_ITO_PACKET_LEN)) {
+        return false;
+    }
+
+    if (unlikely(is_group_address(&data[ETH_DST_OFFSET]))) {
         return false;
     }
 

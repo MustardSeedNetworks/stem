@@ -269,6 +269,9 @@ int stem_xdp_reflect(struct xdp_md *ctx)
     if (data + MIN_ITO_PACKET_LEN > end) {
         return XDP_DROP;
     }
+    if (eth->h_dest[0] & 0x01) { /* is_group_address, packet.c */
+        return XDP_DROP;
+    }
     if (cfg.filter_dst_mac && !bytes_equal(eth->h_dest, (const char *)cfg.mac, ETH_ALEN)) {
         return XDP_DROP;
     }
