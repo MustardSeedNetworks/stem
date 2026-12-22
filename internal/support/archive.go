@@ -6,7 +6,8 @@
 //
 // A backup carries the files the daemon itself keeps in its data directory and
 // nothing it regenerates: the administrator credential store (the sealed
-// account and the key that opens it), the reflector and update settings, the TLS pair, the activation state and the published
+// account and the key that opens it), the reflector and update settings, the
+// TLS pair, the report signing key, the activation state and the published
 // descriptor. The instance lock, the run lock and the first-run and recovery
 // tokens stay out, both ways. They belong to a running process or grant access
 // by themselves, and a backup that carried them would turn a stolen archive
@@ -32,6 +33,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/auth"
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
 	"github.com/MustardSeedNetworks/stem/internal/license"
+	"github.com/MustardSeedNetworks/stem/internal/report"
 )
 
 var (
@@ -57,6 +59,7 @@ func stateFiles() []string {
 		"auth/credential.key",
 		"reflector.json",
 		"update.json",
+		report.KeyRelPath,
 	}
 }
 

@@ -209,6 +209,8 @@ func dispatchOperations(cmd string, args []string) bool {
 		exitOnError(restoreCmd(args, os.Stdout, os.Stderr))
 	case setupCommandName:
 		exitOnError(setupCmd(args, os.Stdin, os.Stdout, os.Stderr))
+	case reportCommandName:
+		exitOnError(reportCmd(args, os.Stdout, os.Stderr))
 	case interfaceCommandName:
 		exitOnError(interfaceCmd(args, os.Stdout, os.Stderr))
 	default:
@@ -285,6 +287,7 @@ COMMANDS:
     status       Report whether the daemon is running and ready
     logs         Show the service log
     support-bundle  Collect redacted diagnostics for support
+    report       Check the signature on a PDF report
     backup       Archive the daemon's state
     restore      Restore the daemon's state from a backup
     service      Manage the Windows service (Windows only)
@@ -334,6 +337,7 @@ OPERATIONS OPTIONS:
     status          [--json] [--api URL] [--cacert FILE]
     logs            [-f] [-n N] [--file FILE]
     support-bundle  [-o FILE] [--log FILE] [--lines N]
+    report          verify FILE
     backup          [-o FILE]
     restore         <archive>
     setup           [--username NAME] [--updates on|off] (--generate-password | --password-stdin) | link | reset

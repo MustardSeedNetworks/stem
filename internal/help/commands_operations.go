@@ -240,14 +240,37 @@ interface names and the contents of the log are still in it.`,
 	}
 }
 
+// ReportCommand documents the report subcommand.
+func ReportCommand() CommandHelp {
+	return CommandHelp{
+		Name:    "report",
+		Summary: "Check the signature on a PDF report",
+		Description: `The report command checks that a PDF report is exactly the file a Stem signed.
+One changed byte fails the check. It needs no network and no running daemon.
+
+The signature shows that the file has not changed. It does not show that the
+measurement is right, or who ran the test. Anyone can make a signing key, so
+compare the fingerprint it prints with the one the Stem's owner gives you.`,
+		Usage: "stem report verify FILE",
+		Examples: []Example{
+			{
+				Desc:    "Check a report you were sent",
+				Command: "stem report verify report.pdf",
+				Output:  "report.pdf has not changed since it was signed.",
+			},
+		},
+		SeeAlso: []string{"backup"},
+	}
+}
+
 // BackupCommand documents the backup subcommand.
 func BackupCommand() CommandHelp {
 	return CommandHelp{
 		Name:    "backup",
 		Summary: "Archive the daemon's state",
 		Description: `The backup command archives the daemon's state: the administrator credential,
-the reflector and update settings, the TLS certificate and key, the license
-and the published descriptor. The data directory is STEM_DATA_DIR, else
+the reflector and update settings, the TLS certificate and key, the report
+signing key, the license and the published descriptor. The data directory is STEM_DATA_DIR, else
 the packaged location.
 
 The daemon must be stopped: the command refuses while it holds the data
