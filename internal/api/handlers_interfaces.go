@@ -69,7 +69,8 @@ func (s *Server) handleInterfaceApproval(w http.ResponseWriter, r *http.Request)
 	if !decodeJSONStrict(w, r, &req, maxApprovalBodySize) {
 		return
 	}
-	if !s.validateInterfaceForTest(w, r, req.Name) {
+	if err = checkInterfaceExists(req.Name); err != nil {
+		writeError(w, r, err)
 		return
 	}
 

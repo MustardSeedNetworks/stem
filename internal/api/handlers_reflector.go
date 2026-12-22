@@ -271,7 +271,8 @@ func (s *Server) acceptReflectorAutostart(
 	if s.refuseWithoutDataplane(w, r, "reflector autostart") {
 		return false
 	}
-	if !s.validateInterfaceForTest(w, r, req.Interface) {
+	if err := checkInterfaceExists(req.Interface); err != nil {
+		writeError(w, r, err)
 		return false
 	}
 	if err := s.requireApprovedInterface(req.Interface); err != nil {

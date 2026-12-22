@@ -21,86 +21,79 @@ var errTestAlreadyRunning = errors.New("test already running")
 
 // handleTestStart starts a test run via the module system.
 func (s *Server) handleTestStart(w http.ResponseWriter, r *http.Request) {
-	s.startTest(w, r)
-	s.holdRunToToken()
-}
-
-func (s *Server) startTest(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		writeMethodNotAllowed(w, r)
 		return
 	}
-	s.testRunMu.Lock()
-	defer s.testRunMu.Unlock()
-
 	var req TestStartRequest
 	if !decodeJSONStrict(w, r, &req, maxRequestBodySize) {
 		return
 	}
+	started, err := s.startRun(req, s.startedBy(r))
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, started)
+}
 
-	plan, planErr := newRunPlan("", req)
-	if planErr != nil {
+// startRun starts the run req describes and returns once it is under way. The
+// API and any caller in the daemon itself come through here, so each gets the
+// same refusals, as errors an API answer can carry; by goes in the run's
+// record, the zero requester for the daemon.
+func (s *Server) startRun(req TestStartRequest, by requester) (TestStartResponse, error) {
+	started, err := s.launchRun(req, by)
+	if err != nil {
+		return TestStartResponse{}, err
+	}
+	// Once the run is registered and testRunMu is free again: its token may have
+	// been revoked while it was starting.
+	s.holdRunToToken()
+	return started, nil
+}
+
+func (s *Server) launchRun(req TestStartRequest, by requester) (TestStartResponse, error) {
+	s.testRunMu.Lock()
+	defer s.testRunMu.Unlock()
+
+	plan, err := newRunPlan("", req)
+	if err != nil {
 		// newRunPlan's own text names the step at fault ("unknown test
 		// type: x", "select at least one test").
-		writeError(w, r, apierr.Wrap(
-			planErr,
+		return TestStartResponse{}, apierr.Wrap(
+			err,
 			apierr.InvalidInput,
-			"The run cannot be planned: "+planErr.Error()+".",
+			"The run cannot be planned: "+err.Error()+".",
 			"Choose one or more tests from the list (`stem list-tests` prints them), then start again.",
-		).WithField("tests"))
-		return
+		).WithField("tests")
 	}
-
-	if !s.stepsAllowed(w, r, plan.Steps) {
-		return
-	}
-
-	iface, ifaceErr := s.resolveTestInterface(req.Interface)
-	if ifaceErr != nil {
-		writeError(w, r, apierr.Invalid("interface",
-			"No network interface is selected for this run.",
-			"Choose the interface to test from in the run form, or pass `-i <interface>` to `stem test`."))
-		return
-	}
-
-	// Re-validate interface exists before starting test (#42).
-	if !s.validateInterfaceForTest(w, r, iface) {
-		return
-	}
-	if s.refuseWithoutDataplane(w, r, "test start") {
-		return
-	}
-	if approvalErr := s.requireApprovedInterface(iface); approvalErr != nil {
-		writeError(w, r, approvalErr)
-		return
-	}
-
-	if cirErr := checkCIRFitsTheLine(plan.Steps, s.lineRate(iface)); cirErr != nil {
-		writeError(w, r, cirErr)
-		return
+	iface, err := s.checkRun(req, plan.Steps)
+	if err != nil {
+		return TestStartResponse{}, err
 	}
 
 	if len(plan.Steps) == 1 && plan.Steps[0].Module == moduleReflector {
-		s.startReflectorRequest(w, r, req, iface, plan.Steps[0])
-		return
+		runID, reflectErr := s.startReflectorRun(req, iface, plan.Steps[0], by)
+		if reflectErr != nil {
+			return TestStartResponse{}, reflectErr
+		}
+		return TestStartResponse{Status: "started", SuiteID: runID}, nil
 	}
 	if plan.Peer == "" {
-		writeError(w, r, apierr.Invalid("peer",
+		return TestStartResponse{}, apierr.Invalid("peer",
 			"No peer is set: test traffic needs a reflector to send to.",
-			"Enter the peer's IP address (a host running `stem reflect` or the Reflector page), then start again."))
-		return
+			"Enter the peer's IP address (a host running `stem reflect` or the Reflector page), then start again.")
 	}
 
-	release, ok := s.acquireRunLock(w, r)
-	if !ok {
-		return
+	release, err := s.holdRunLock()
+	if err != nil {
+		return TestStartResponse{}, mapStartError(err)
 	}
-	plan.Interface, plan.StartedBy = iface, s.startedBy(r)
-	runID, beginErr := s.beginRunPlan(plan)
-	if beginErr != nil {
+	plan.Interface, plan.StartedBy = iface, by
+	runID, err := s.beginRunPlan(plan)
+	if err != nil {
 		release()
-		writeError(w, r, mapStartError(beginErr))
-		return
+		return TestStartResponse{}, mapStartError(err)
 	}
 
 	logging.Info("Starting run plan",
@@ -109,24 +102,43 @@ func (s *Server) startTest(w http.ResponseWriter, r *http.Request) {
 		"interface", iface,
 	)
 	s.startRunPlan(runID, iface, plan.ID, release)
-
-	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, TestStartResponse{
-		Status:  "started",
-		SuiteID: plan.ID,
-		Message: "Run plan started",
-	})
+	return TestStartResponse{Status: "started", SuiteID: plan.ID, Message: "Run plan started"}, nil
 }
 
-// stepsAllowed reports whether every step is licensed and carries settings its
-// test can honor. It answers the request with the first refusal.
-func (s *Server) stepsAllowed(w http.ResponseWriter, r *http.Request, steps []RunPlanStep) bool {
+// checkRun returns the interface a run goes out on, or the first reason that
+// this install cannot run steps on it.
+func (s *Server) checkRun(req TestStartRequest, steps []RunPlanStep) (string, error) {
+	if err := s.checkSteps(steps); err != nil {
+		return "", err
+	}
+	iface, err := s.resolveTestInterface(req.Interface)
+	if err != nil {
+		return "", apierr.Invalid("interface",
+			"No network interface is selected for this run.",
+			"Choose the interface to test from in the run form, or pass `-i <interface>` to `stem test`.")
+	}
+	// Re-validate interface exists before starting test (#42).
+	if err = checkInterfaceExists(iface); err != nil {
+		return "", err
+	}
+	if err = s.requireDataplane("test start"); err != nil {
+		return "", err
+	}
+	if err = s.requireApprovedInterface(iface); err != nil {
+		return "", err
+	}
+	return iface, checkCIRFitsTheLine(steps, s.lineRate(iface))
+}
+
+// checkSteps returns the first step that is not licensed or carries settings
+// its test cannot honor.
+func (s *Server) checkSteps(steps []RunPlanStep) error {
 	for _, step := range steps {
 		if feature, gated := featureForTestType(step.TestType); gated && !s.hasFeature(feature) {
-			s.sendFeatureGate(w, r, feature)
-			return false
+			return s.testNeedsPro(feature)
 		}
 		if frameErr := validateFrameSizes(step); frameErr != nil {
-			writeError(w, r, apierr.Wrap(
+			return apierr.Wrap(
 				frameErr,
 				apierr.InvalidInput,
 				"The "+frameErr.Error()+".",
@@ -134,47 +146,39 @@ func (s *Server) stepsAllowed(w http.ResponseWriter, r *http.Request, steps []Ru
 					"Set the frame size to at least %d bytes, or 0 for the test's default.",
 					MinExtendedFrameSize,
 				),
-			).WithField("frameSize"))
-			return false
+			).WithField("frameSize")
 		}
 		if settingErr := cmp.Or(validateFrameLossStep(step), validateTestSettings(step)); settingErr != nil {
-			writeError(w, r, settingErr)
-			return false
+			return settingErr
 		}
 	}
-	return true
+	return nil
 }
 
-func (s *Server) startReflectorRequest(
-	w http.ResponseWriter,
-	r *http.Request,
-	req TestStartRequest,
-	iface string,
-	step RunPlanStep,
-) {
+func (s *Server) startReflectorRun(
+	req TestStartRequest, iface string, step RunPlanStep, by requester,
+) (string, error) {
 	run := s.reflectorRunConfig(req, iface)
 	if _, _, invalid := s.buildReflectorConfigUpdate(&run); invalid != nil {
-		writeError(w, r, invalid)
-		return
+		return "", invalid
 	}
-	release, ok := s.acquireRunLock(w, r)
-	if !ok {
-		return
+	release, err := s.holdRunLock()
+	if err != nil {
+		return "", mapStartError(err)
 	}
 	runID, err := s.beginTestRun(step.TestType, step.Module)
 	if err != nil {
 		release()
-		writeError(w, r, mapStartError(err))
-		return
+		return "", mapStartError(err)
 	}
-	s.attributeRun(iface, s.startedBy(r))
+	s.attributeRun(iface, by)
 	// The only module that reaches this path is the reflector: a plan of one
 	// step whose module is the reflector, checked by the caller.
-	if execErr := s.executeReflector(run, release); execErr != nil {
-		s.respondTestExecutionError(w, r, execErr, step.Module, step.TestType)
-		return
+	if err = s.executeReflector(run, release); err != nil {
+		s.recordStartFailure(err, step.Module, step.TestType)
+		return "", mapStartError(err)
 	}
-	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, TestStartResponse{Status: "started", SuiteID: runID})
+	return runID, nil
 }
 
 // reflectorRunConfig is what a requested reflector starts with: the filters the
@@ -193,18 +197,6 @@ func (s *Server) reflectorRunConfig(req TestStartRequest, iface string) Reflecto
 		run.PortFilter = req.Reflector.PortFilter
 	}
 	return run
-}
-
-// acquireRunLock takes a hold on the run lock for a run about to start. The
-// only other holder is `stem update`, so a refusal means an update is
-// installing and the run would measure a binary that is being replaced.
-func (s *Server) acquireRunLock(w http.ResponseWriter, r *http.Request) (func(), bool) {
-	release, err := s.holdRunLock()
-	if err != nil {
-		writeError(w, r, mapStartError(err))
-		return nil, false
-	}
-	return release, true
 }
 
 // handleTestStop stops the current test or reflector.
@@ -359,22 +351,18 @@ func (s *Server) resolveTestInterface(requested string) (string, error) {
 	return iface, nil
 }
 
-// validateInterfaceForTest re-validates the interface exists before starting a test.
-func (s *Server) validateInterfaceForTest(w http.ResponseWriter, r *http.Request, ifaceName string) bool {
+// checkInterfaceExists refuses an interface this host does not have.
+func checkInterfaceExists(name string) error {
 	ifaces, err := netif.DetectInterfaces()
 	if err != nil {
-		writeError(w, r, mapStartError(err))
-		return false
+		return mapStartError(err)
 	}
-
 	for _, iface := range ifaces {
-		if iface.Name == ifaceName {
-			return true
+		if iface.Name == name {
+			return nil
 		}
 	}
-
-	writeError(w, r, interfaceMissing(ifaceName))
-	return false
+	return interfaceMissing(name)
 }
 
 // beginTestRun reserves the daemon for a single-step run and returns the ID
@@ -418,12 +406,8 @@ func (s *Server) beginRunPlan(plan *runPlan) (uint64, error) {
 	return s.testRunID, nil
 }
 
-func (s *Server) respondTestExecutionError(
-	w http.ResponseWriter,
-	r *http.Request,
-	execErr error,
-	module, testType string,
-) {
+// recordStartFailure ends a run whose start failed.
+func (s *Server) recordStartFailure(execErr error, module, testType string) {
 	s.statsMu.Lock()
 	s.testStatus = statusError
 	s.testError = classifyRunFailure(execErr)
@@ -441,5 +425,4 @@ func (s *Server) respondTestExecutionError(
 	s.statsMu.Unlock()
 
 	logging.Warn("Test execution failed", "testType", testType, "module", module)
-	writeError(w, r, mapStartError(execErr))
 }

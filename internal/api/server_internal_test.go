@@ -844,16 +844,13 @@ func TestApplyReflectorDataplaneUpdate(t *testing.T) {
 	})
 }
 
-// TestRespondTestExecutionError tests the respondTestExecutionError function.
-func TestRespondTestExecutionError(t *testing.T) {
+// TestRecordStartFailure tests the recordStartFailure function.
+func TestRecordStartFailure(t *testing.T) {
 	SeedAdminForTest(t, "responderruser", "responderrpass123")
 
 	s := newTestServer(t)
 
-	w := httptest.NewRecorder()
-	testErr := errTestAlreadyRunning
-
-	s.respondTestExecutionError(w, httptest.NewRequest(http.MethodPost, "/", nil), testErr, "benchmark", "throughput")
+	s.recordStartFailure(errTestAlreadyRunning, "benchmark", "throughput")
 
 	// Should set error state.
 	s.statsMu.RLock()
@@ -2662,39 +2659,17 @@ func TestValidateInterfaceExistsVariations(t *testing.T) {
 	})
 }
 
-// TestValidateInterfaceForTestVariations tests validateInterfaceForTest variations.
-func TestValidateInterfaceForTestVariations(t *testing.T) {
-	SeedAdminForTest(t, "validifaceuser", "validifacepass123")
-
-	t.Run("invalid interface", func(t *testing.T) {
-		s := newTestServer(t)
-
-		w := httptest.NewRecorder()
-		result := s.validateInterfaceForTest(
-			w,
-			httptest.NewRequest(http.MethodPost, "/", nil),
-			"nonexistent_test_iface_999",
-		)
-		if result {
-			t.Error("Expected false for nonexistent interface")
-		}
-	})
-
-	t.Run("valid interface", func(t *testing.T) {
-		s := newTestServer(t)
-
-		// Get a valid interface.
-		ifaces, ifaceErr := netif.DetectInterfaces()
-		if ifaceErr != nil || len(ifaces) == 0 {
-			t.Skip("No network interfaces available")
-		}
-
-		w := httptest.NewRecorder()
-		result := s.validateInterfaceForTest(w, httptest.NewRequest(http.MethodPost, "/", nil), ifaces[0].Name)
-		if !result {
-			t.Error("Expected true for valid interface")
-		}
-	})
+func TestCheckInterfaceExists(t *testing.T) {
+	if err := checkInterfaceExists("nonexistent_test_iface_999"); err == nil {
+		t.Error("an interface this host does not have was accepted")
+	}
+	ifaces, err := netif.DetectInterfaces()
+	if err != nil || len(ifaces) == 0 {
+		t.Skip("no network interface available")
+	}
+	if err = checkInterfaceExists(ifaces[0].Name); err != nil {
+		t.Errorf("%s: %v", ifaces[0].Name, err)
+	}
 }
 
 // TestResolveTestModuleVariations tests resolveTestModule variations.

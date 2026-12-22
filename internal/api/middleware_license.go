@@ -33,25 +33,25 @@ func (s *Server) hasFeature(feature string) bool {
 	return s.licenseManager.HasFeature(feature)
 }
 
-// sendFeatureGate refuses a request for a capability the active licence does
+// testNeedsPro is the refusal of a test for a capability the active licence does
 // not cover, naming the feature and the command that unlocks it, and logs the
 // denial under one event so an operator can see which feature a deployment is
 // being asked for. It is precondition (422): the request is well formed and
 // the host is not yet entitled to it.
-func (s *Server) sendFeatureGate(w http.ResponseWriter, r *http.Request, feature string) {
+func (s *Server) testNeedsPro(feature string) error {
 	logging.Warn("feature gate denied request",
 		"event", "license.forbidden",
 		"feature", feature,
 		"tier", license.EffectiveTier(s.licenseManager).String(),
 	)
-	writeError(w, r, apierr.New(apierr.Precondition,
+	return apierr.New(apierr.Precondition,
 		fmt.Sprintf("The %s test needs a Pro license, and this install does not have one.", feature),
-		s.proHint()).WithField("tests"))
+		s.proHint()).WithField("tests")
 }
 
 // sendRouteFeatureGate refuses a request for a paid part of the API itself,
 // where no test is named. The refusal is logged and coded like
-// sendFeatureGate's.
+// testNeedsPro's.
 func (s *Server) sendRouteFeatureGate(w http.ResponseWriter, r *http.Request, feature string) {
 	logging.Warn("feature gate denied request",
 		"event", "license.forbidden",

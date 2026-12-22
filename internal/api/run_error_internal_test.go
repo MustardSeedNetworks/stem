@@ -5,8 +5,6 @@ package api
 import (
 	"errors"
 	"fmt"
-	"net/http"
-	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -120,18 +118,12 @@ func TestClassifyRunFailureNeverEchoesUnrecognisedText(t *testing.T) {
 	}
 }
 
-// respondTestExecutionError is the synchronous failure site — the one a
+// recordStartFailure is the synchronous failure site — the one a
 // reflector start reaches, which is the surface the UI headline belongs to.
-func TestRespondTestExecutionErrorRecordsTheCause(t *testing.T) {
+func TestRecordStartFailureRecordsTheCause(t *testing.T) {
 	SeedAdminForTest(t, "causeuser", "causepass123456")
 	s := newTestServer(t)
-	s.respondTestExecutionError(
-		httptest.NewRecorder(),
-		httptest.NewRequest(http.MethodPost, "/api/v1/test/start", nil),
-		errors.New("socket(AF_PACKET): operation not permitted"),
-		"reflector",
-		testTypeReflect,
-	)
+	s.recordStartFailure(errors.New("socket(AF_PACKET): operation not permitted"), "reflector", testTypeReflect)
 	stats := s.snapshotStats()
 	if !strings.Contains(stats.ErrorMessage, "privilege") || stats.ErrorHint == "" {
 		t.Errorf("stats error = %q / %q, want the privilege cause and a next step", stats.ErrorMessage, stats.ErrorHint)
