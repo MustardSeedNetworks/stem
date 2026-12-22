@@ -1,14 +1,13 @@
 /**
  * History export
  *
- * History lives in this browser's localStorage, so without an export a result
- * cannot be handed to anyone. CSV is for a spreadsheet: one row per test, its
+ * Stored runs as a file to hand to someone. CSV is for a spreadsheet: one row per test, its
  * run's summary fields, then one column per limit and per metric any test
  * recorded. The tests of one run share its id. JSON is
  * the stored records as they are.
  */
 
-import type { HistoricalResult, Metrics } from './history-store';
+import type { HistoricalResult, Metrics } from './runHistory';
 
 const SUMMARY_COLUMNS = [
   'id',

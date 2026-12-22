@@ -31,6 +31,7 @@ func (s *Server) routes(reg *route.Registrar) []route.Route {
 			{Path: "/__capabilities", Handler: reg.ServeManifest, Methods: get},
 		},
 		s.apiRoutes(),
+		s.runRoutes(),
 		s.updateRoutes(),
 		s.maintenanceRoutes(),
 		s.authRoutes(),

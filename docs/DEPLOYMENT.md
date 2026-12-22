@@ -216,6 +216,23 @@ and start the service again. `stem test` and `stem reflect` on the daemon's
 host keep working through restarts: the daemon publishes a new local
 credential each time it starts.
 
+### Run history
+
+Stem keeps the newest 500 runs, one file each, in `runs/` under the data
+directory. **Results** shows the same runs in every browser, and they survive a
+restart. When run 501 ends, the oldest is removed. Deleting a run or clearing
+the history on that page removes it for everyone, after a confirmation. A
+backup does not include the runs: export the ones you need from **Results** as
+CSV or JSON first.
+
+If `runs/` cannot be read or written, Stem still measures. It logs
+`event=run.history_unreadable` or `event=run.record_failed`, and the runs it
+could not save are lost when it stops.
+
+**Upgrading from 0.54 or older:** those releases kept up to 50 runs in each
+browser. They are not carried over. If you need them, export them from
+**Results** before you upgrade.
+
 ### Restarting from the web UI
 
 **Settings > Daemon > Restart Stem** restarts the service without a terminal.

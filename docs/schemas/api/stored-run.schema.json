@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/MustardSeedNetworks/stem/main/docs/schemas/api/stored-run.schema.json",
+  "$ref": "#/$defs/Run",
+  "$defs": {
+    "Run": {
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "testType": {
+          "type": "string"
+        },
+        "module": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "verdict": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "startedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "completedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "duration": {
+          "type": "integer"
+        },
+        "interface": {
+          "type": "string"
+        },
+        "peer": {
+          "type": "string"
+        },
+        "peerPort": {
+          "type": "integer"
+        },
+        "startedBy": {
+          "type": "string"
+        },
+        "stemVersion": {
+          "type": "string"
+        },
+        "stemCommit": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "id",
+        "testType",
+        "module",
+        "status",
+        "startedAt",
+        "completedAt",
+        "duration",
+        "stemVersion",
+        "stemCommit"
+      ]
+    }
+  },
+  "title": "StoredRun",
+  "description": "StoredRun — generated from the Go struct in internal/api; refresh with `make schema` after struct changes."
+}

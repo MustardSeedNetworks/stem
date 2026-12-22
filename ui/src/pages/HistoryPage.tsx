@@ -3,7 +3,8 @@
  *
  * Every completed run is a record: the table carries test type, module, time
  * and verdict; the detail card carries the verdict, the error when there is
- * one, and the run's metrics.
+ * one, and the run's metrics. The runs are the daemon's (lib/runHistory), so
+ * every browser shows the same ones.
  *
  * The archive used to live in a drawer while this page showed only the last
  * result. One thing, two surfaces — so the drawer is gone and the page owns
@@ -16,27 +17,29 @@ import { Card } from '@mustardseednetworks/ui-shared/Card';
 import { ConfirmDialog } from '@mustardseednetworks/ui-shared/ConfirmDialog';
 import { DataTable, type DataTableColumn } from '@mustardseednetworks/ui-shared/DataTable';
 import { EmptyState } from '@mustardseednetworks/ui-shared/EmptyState';
+import { PageLoader } from '@mustardseednetworks/ui-shared/PageLoader';
 import { SegmentedControl } from '@mustardseednetworks/ui-shared/SegmentedControl';
 import { StatusPill } from '@mustardseednetworks/ui-shared/StatusPill';
 import { useTableLabels } from '@mustardseednetworks/ui-shared/useTableLabels';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { History } from 'lucide-react';
 import { type JSX, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useModuleLabel } from '../lib/useModuleLabel';
-import { isFailure, runOutcome, stepOutcome } from '../lib/verdict';
+import { ActionErrorNotice } from '../components/ActionErrorNotice';
+import { type ApiError, toActionError } from '../lib/apiError';
+import { downloadFile, exportFileName, historyToCsv, historyToJson } from '../lib/history-export';
 import {
-  downloadFile,
-  exportFileName,
-  historyToCsv,
-  historyToJson,
-} from '../stores/history-export';
-import {
-  HISTORY_MAX_ITEMS,
+  clearRuns,
+  deleteRun,
+  fetchRun,
+  fetchRuns,
   type HistoricalResult,
   type HistoricalStep,
   type Metrics,
-  useHistoryStore,
-} from '../stores/history-store';
+  RUNS_QUERY_KEY,
+} from '../lib/runHistory';
+import { useModuleLabel } from '../lib/useModuleLabel';
+import { isFailure, runOutcome, stepOutcome } from '../lib/verdict';
 import { RefreshAction } from '../ui/PageActions';
 
 type Facet = 'all' | 'failed';
@@ -60,14 +63,26 @@ function formatWhen(iso?: string): string {
   return iso ? new Date(iso).toLocaleString() : '—';
 }
 
+/** Where the run sent its traffic, as `address:port`; a reflector sent none. */
+function peerOf({ peer, peerPort }: HistoricalResult): string {
+  if (!peer) {
+    return '—';
+  }
+  return peer.includes(':') ? `[${peer}]:${peerPort}` : `${peer}:${peerPort}`;
+}
+
 export function HistoryPage(): JSX.Element {
   const { t } = useTranslation('pages');
   const { t: tCommon } = useTranslation('common');
   const moduleLabel = useModuleLabel();
-  const results = useHistoryStore((s) => s.results);
-  const remove = useHistoryStore((s) => s.remove);
-  const clear = useHistoryStore((s) => s.clear);
-  const reload = useHistoryStore((s) => s.reload);
+  const client = useQueryClient();
+  const history = useQuery({
+    queryKey: RUNS_QUERY_KEY,
+    queryFn: ({ signal }) => fetchRuns({ signal }),
+    refetchOnMount: 'always',
+  });
+  const results = history.data?.runs ?? [];
+  const [actionError, setActionError] = useState<ApiError | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [facet, setFacet] = useState<Facet>('all');
   const [confirm, setConfirm] = useState<'delete' | 'clear' | null>(null);
@@ -78,6 +93,40 @@ export function HistoryPage(): JSX.Element {
   const failedCount = results.filter((r) => isFailure(r.verdict)).length;
   const shown = facet === 'failed' ? results.filter((r) => isFailure(r.verdict)) : results;
   const selected = shown.find((r) => r.id === selectedId) ?? shown[0] ?? null;
+  // The list carries summaries; the selected run's measurements are read here.
+  const full = useQuery({
+    queryKey: [...RUNS_QUERY_KEY, selected?.id],
+    queryFn: ({ signal }) => fetchRun(selected?.id ?? '', signal),
+    enabled: selected !== null,
+  });
+
+  const reload = (): void => {
+    setActionError(null);
+    void client.invalidateQueries({ queryKey: RUNS_QUERY_KEY });
+  };
+  const act = async (action: () => Promise<void>): Promise<void> => {
+    setActionError(null);
+    try {
+      await action();
+    } catch (error) {
+      setActionError(toActionError(error));
+    }
+  };
+  const exportRuns = (extension: 'csv' | 'json'): Promise<void> =>
+    act(async () => {
+      const { runs } = await fetchRuns({ results: true });
+      const name = exportFileName(new Date(), extension);
+      if (extension === 'csv') {
+        downloadFile(name, 'text/csv;charset=utf-8', historyToCsv(runs));
+      } else {
+        downloadFile(name, 'application/json', historyToJson(runs));
+      }
+    });
+  // Read again even after a failure: a partial clear has removed some runs.
+  const removeRuns = async (remove: () => Promise<void>): Promise<void> => {
+    await act(remove);
+    await client.invalidateQueries({ queryKey: RUNS_QUERY_KEY, exact: true });
+  };
 
   const columns: DataTableColumn<HistoricalResult>[] = [
     {
@@ -106,15 +155,29 @@ export function HistoryPage(): JSX.Element {
     },
   ];
 
+  if (history.isPending) {
+    return <PageLoader label={t('history.loading')} />;
+  }
+
+  const notice = (
+    <ActionErrorNotice
+      error={history.error ? toActionError(history.error) : actionError}
+      wrapperTestId="history-error"
+    />
+  );
+
   if (results.length === 0) {
     return (
       <>
         <RefreshAction onRefresh={reload} />
-        <EmptyState
-          icon={<History className="h-6 w-6" />}
-          title={t('history.emptyNoRunsTitle')}
-          hint={t('history.emptyNoRuns')}
-        />
+        {notice}
+        {history.error ? null : (
+          <EmptyState
+            icon={<History className="h-6 w-6" />}
+            title={t('history.emptyNoRunsTitle')}
+            hint={t('history.emptyNoRuns')}
+          />
+        )}
       </>
     );
   }
@@ -122,22 +185,17 @@ export function HistoryPage(): JSX.Element {
   return (
     <>
       <RefreshAction onRefresh={reload} />
+      {notice}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-text-secondary" data-testid="history-scope">
-          {t('history.scope', { count: results.length, max: HISTORY_MAX_ITEMS })}
+          {t('history.scope', { count: results.length, max: history.data?.limit })}
         </p>
         <div className="flex flex-wrap items-center gap-2">
           <Button
             variant="secondary"
             size="sm"
             data-testid="history-export-csv"
-            onClick={(): void =>
-              downloadFile(
-                exportFileName(new Date(), 'csv'),
-                'text/csv;charset=utf-8',
-                historyToCsv(results),
-              )
-            }
+            onClick={(): void => void exportRuns('csv')}
           >
             {t('history.exportCsv')}
           </Button>
@@ -145,13 +203,7 @@ export function HistoryPage(): JSX.Element {
             variant="secondary"
             size="sm"
             data-testid="history-export-json"
-            onClick={(): void =>
-              downloadFile(
-                exportFileName(new Date(), 'json'),
-                'application/json',
-                historyToJson(results),
-              )
-            }
+            onClick={(): void => void exportRuns('json')}
           >
             {t('history.exportJson')}
           </Button>
@@ -211,6 +263,10 @@ export function HistoryPage(): JSX.Element {
               { label: t('history.duration'), value: formatDuration(selected.duration) },
               { label: t('history.started'), value: formatWhen(selected.startedAt) },
               { label: t('history.completed'), value: formatWhen(selected.completedAt) },
+              { label: t('history.interface'), value: selected.interface || '—' },
+              { label: t('history.peer'), value: peerOf(selected) },
+              { label: t('history.startedBy'), value: selected.startedBy || '—' },
+              { label: t('history.version'), value: selected.stemVersion || '—' },
             ].map((item) => (
               <div key={item.label}>
                 <dt className="kicker">{item.label}</dt>
@@ -219,8 +275,9 @@ export function HistoryPage(): JSX.Element {
             ))}
           </dl>
 
-          <Measurements title={t('history.metrics')} values={selected.metrics} />
-          {selected.steps?.map((step, index) => (
+          <ActionErrorNotice error={full.error ? toActionError(full.error) : null} />
+          <Measurements title={t('history.metrics')} values={full.data?.metrics} />
+          {full.data?.steps?.map((step, index) => (
             <StepDetail key={`${step.testType}-${index}`} step={step} />
           ))}
 
@@ -251,9 +308,9 @@ export function HistoryPage(): JSX.Element {
         onCancel={(): void => setConfirm(null)}
         onConfirm={(): void => {
           if (confirm === 'clear') {
-            clear();
+            void removeRuns(clearRuns);
           } else if (selected) {
-            remove(selected.id);
+            void removeRuns(() => deleteRun(selected.id));
           }
           setSelectedId(null);
           setConfirm(null);

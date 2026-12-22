@@ -28,6 +28,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/hostready"
 	"github.com/MustardSeedNetworks/stem/internal/netif"
 	reflectorConfig "github.com/MustardSeedNetworks/stem/internal/reflector/config"
+	"github.com/MustardSeedNetworks/stem/internal/runstore"
 )
 
 // schemaTarget pairs a Go DTO with the on-disk filename it should be
@@ -120,6 +121,13 @@ func schemaTargets() []schemaTarget {
 			value:    &api.TestResultResponse{},
 			filename: "test-result.schema.json",
 			title:    "TestResultResponse",
+		},
+		{
+			// One run of GET /api/v1/runs; its result, when asked for, is a
+			// TestResultResponse.
+			value:    &runstore.Run{},
+			filename: "stored-run.schema.json",
+			title:    "StoredRun",
 		},
 		{
 			// The Reflector page's Host readiness card (ADR-0014): the

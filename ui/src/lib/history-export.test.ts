@@ -1,8 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { exportFileName, historyToCsv, historyToJson } from './history-export';
-import type { HistoricalResult } from './history-store';
+import type { HistoricalResult } from './runHistory';
+
+const build = { stemVersion: '0.55.0', stemCommit: 'abcdef0' };
+/** When a run ended, and the cells those stamps become. */
+const stamps = {
+  ...build,
+  startedAt: '2026-08-17T11:00:00Z',
+  completedAt: '2026-08-17T11:00:05Z',
+  duration: 5000,
+};
+const stampCells = '2026-08-17T11:00:00Z,2026-08-17T11:00:05Z,5000';
 
 const passed: HistoricalResult = {
+  ...build,
   id: '2026-08-17T10:00:00Z-RFC 2544',
   testType: 'RFC 2544',
   module: 'benchmark',
@@ -15,17 +26,18 @@ const passed: HistoricalResult = {
 };
 
 const failed: HistoricalResult = {
+  ...stamps,
   id: '2026-08-17T11:00:00Z-Y.1564',
   testType: 'Y.1564',
   module: 'servicetest',
   status: 'error',
-  completedAt: '2026-08-17T11:00:00Z',
   verdict: 'fail',
   error: 'peer unreachable, "no reply"',
   metrics: { loss_pct: '-0.5', latency_us: -1 },
 };
 
 const noVerdict: HistoricalResult = {
+  ...stamps,
   id: 'no-verdict',
   testType: 'Traffic',
   module: 'trafficgen',
@@ -44,8 +56,8 @@ describe('historyToCsv', () => {
     expect(lines).toEqual([
       'id,testType,module,status,verdict,startedAt,completedAt,durationMs,error,frame_size,latency_us,loss_pct,throughput_mbps',
       '2026-08-17T10:00:00Z-RFC 2544,RFC 2544,benchmark,completed,PASS,2026-08-17T09:58:00Z,2026-08-17T10:00:00Z,120000,,1518,,,940',
-      '2026-08-17T11:00:00Z-Y.1564,Y.1564,servicetest,error,FAIL,,2026-08-17T11:00:00Z,,"peer unreachable, ""no reply""",,-1,-0.5,',
-      'no-verdict,Traffic,trafficgen,stopped,,,,,,,,,',
+      `2026-08-17T11:00:00Z-Y.1564,Y.1564,servicetest,error,FAIL,${stampCells},"peer unreachable, ""no reply""",,-1,-0.5,`,
+      `no-verdict,Traffic,trafficgen,stopped,,${stampCells},,,,,`,
     ]);
   });
 
@@ -68,6 +80,7 @@ describe('historyToCsv', () => {
 
   it('writes a row per test of a run, with its verdict, limits and measurements', () => {
     const run: HistoricalResult = {
+      ...stamps,
       id: 'run-1',
       testType: 'tsn_latency, y1731_loss',
       module: 'certify, measure',
@@ -89,8 +102,8 @@ describe('historyToCsv', () => {
 
     expect(parse(historyToCsv([run]))).toEqual([
       'id,testType,module,status,verdict,startedAt,completedAt,durationMs,error,LatencyMaxNs,OverallPassed,criteria.maxLatencyNs',
-      'run-1,tsn_latency,certify,failed,FAIL,,,,too slow,2000,false,1000',
-      'run-1,y1731_loss,measure,skipped,,,,,,,,',
+      `run-1,tsn_latency,certify,failed,FAIL,${stampCells},too slow,2000,false,1000`,
+      `run-1,y1731_loss,measure,skipped,,${stampCells},,,,`,
     ]);
   });
 
@@ -105,7 +118,7 @@ describe('historyToCsv', () => {
       'id,testType,module,status,verdict,startedAt,completedAt,durationMs,error,d,note',
     );
     expect(lines[1]).toBe(
-      `no-verdict,Traffic,trafficgen,stopped,,,,,"'=HYPERLINK(""http://x"")",-3,'@SUM(A1)`,
+      `no-verdict,Traffic,trafficgen,stopped,,${stampCells},"'=HYPERLINK(""http://x"")",-3,'@SUM(A1)`,
     );
   });
 

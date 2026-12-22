@@ -206,6 +206,7 @@ func (s *Server) startDaemonReflector(run ReflectorConfig, release func()) error
 		release()
 		return err
 	}
+	s.attributeRun(run.Interface, "")
 	if err := s.executeReflector(run, release); err != nil {
 		s.statsMu.Lock()
 		s.testStatus = statusError
@@ -229,6 +230,11 @@ func (s *Server) startDaemonReflector(run ReflectorConfig, release func()) error
 // would look healthy. A run instance that cannot be generated is fatal:
 // without it run IDs would repeat.
 func (s *Server) initStateFromDataDir() error {
+	runs, err := openRuns(s.dataDir, s.stateTrust)
+	if err != nil {
+		return err
+	}
+	s.runs = runs
 	if stateErr := s.loadReflectorState(); stateErr != nil {
 		s.reportUnreadableState(stateErr)
 	}

@@ -5,6 +5,7 @@ import { freezeStatusRunning, stubInterfaces } from './helpers/daemon';
 import { PRO_FEATURES, stubLicence } from './helpers/license';
 import { rail } from './helpers/rail';
 import { type StemRole, useRole } from './helpers/role';
+import { storedRun, stubRunHistory } from './helpers/run-history';
 
 /**
  * Every page, every control (plan row D-STEM-98, after niac-go#3428).
@@ -55,29 +56,22 @@ const NOT_CRAWLED =
 
 /** One run of each verdict, so Results has rows, a filter and a detail card. */
 const STORED_RUNS = [
-  {
-    id: '2026-08-17T10:00:00Z-RFC 2544',
-    testType: 'RFC 2544',
-    module: 'benchmark',
-    status: 'completed',
-    startedAt: '2026-08-17T09:58:00Z',
-    completedAt: '2026-08-17T10:00:00Z',
-    duration: 120000,
-    verdict: 'pass',
-    metrics: { throughput_mbps: 940 },
-  },
-  {
-    id: '2026-08-17T11:00:00Z-Y.1564',
+  storedRun({
+    id: 'stem-0a-2',
     testType: 'Y.1564',
     module: 'servicetest',
     status: 'error',
     completedAt: '2026-08-17T11:00:00Z',
     verdict: 'fail',
     error: 'peer unreachable',
-  },
+  }),
+  storedRun({
+    id: 'stem-0a-1',
+    testType: 'RFC 2544',
+    verdict: 'pass',
+    result: { status: 'completed', data: { throughput_mbps: 940 } },
+  }),
 ];
-
-const HISTORY_KEY = 'stem-result-history';
 
 type SweepState = 'idle' | 'running' | 'free';
 
@@ -112,7 +106,7 @@ async function expectNoBoundary(page: Page, where: string) {
   ).toHaveCount(0);
 }
 
-/** Open the app as `role` in `state`, with Results seeded. Call before page.goto. */
+/** Open the app as `role` in `state`; returns the runs Results shows. Call before page.goto. */
 async function prepare(page: Page, role: StemRole, state: SweepState) {
   await skipSetupWizard(page);
   await useRole(page, role);
@@ -121,12 +115,7 @@ async function prepare(page: Page, role: StemRole, state: SweepState) {
   if (state === 'running') {
     await freezeStatusRunning(page, role === 'reflector' ? 'reflect' : 'rfc2544_throughput');
   }
-  await page.addInitScript(
-    ([key, runs]) => {
-      window.localStorage.setItem(key, JSON.stringify(runs));
-    },
-    [HISTORY_KEY, STORED_RUNS] as const,
-  );
+  return stubRunHistory(page, [...STORED_RUNS]);
 }
 
 const CONTROLS = [
@@ -413,29 +402,21 @@ test('a disabled Run says what it is waiting for', async ({ page }) => {
 test('Results refreshes, deletes the selected run and clears, each after its confirmation', async ({
   page,
 }) => {
-  await prepare(page, 'test_master', 'idle');
+  const runs = await prepare(page, 'test_master', 'idle');
   const watch = guard(page);
   await page.goto('/results');
   const table = page.getByTestId('history-table');
   await expect(table.getByRole('row', { name: /RFC 2544/ })).toBeVisible();
 
-  // Refresh reads the stored history again: a run recorded by another tab appears.
-  await page.evaluate(
-    ([key, run]) => {
-      const runs = JSON.parse(window.localStorage.getItem(key) ?? '[]') as unknown[];
-      window.localStorage.setItem(key, JSON.stringify([run, ...runs]));
-    },
-    [
-      HISTORY_KEY,
-      {
-        id: '2026-08-17T12:00:00Z-Y.1731',
-        testType: 'Y.1731',
-        module: 'measure',
-        status: 'completed',
-        completedAt: '2026-08-17T12:00:00Z',
-        verdict: 'pass',
-      },
-    ] as const,
+  // Refresh reads the history again: a run started somewhere else appears.
+  runs.unshift(
+    storedRun({
+      id: 'stem-0a-3',
+      testType: 'Y.1731',
+      module: 'measure',
+      completedAt: '2026-08-17T12:00:00Z',
+      verdict: 'pass',
+    }),
   );
   await page.getByTestId('page-refresh').click();
   await expect(table.getByRole('row', { name: /Y\.1731/ })).toBeVisible();
@@ -456,6 +437,6 @@ test('Results refreshes, deletes the selected run and clears, each after its con
   await page.getByTestId('history-clear').click();
   await page.getByRole('dialog').getByRole('button', { name: 'Clear history' }).click();
   await expect(table).toHaveCount(0);
-  expect(await page.evaluate((key) => window.localStorage.getItem(key), HISTORY_KEY)).toBe('[]');
+  expect(runs).toEqual([]);
   expect(watch.problems).toEqual([]);
 });
