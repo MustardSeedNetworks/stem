@@ -83,3 +83,34 @@ func TestAMissThisComputerExplainsIsInconclusive(t *testing.T) {
 		})
 	}
 }
+
+// The loss curve has no pass or fail, but a row this computer spoiled is not the
+// device's.
+func TestALossCurveSaysWhatThisComputerSpoiled(t *testing.T) {
+	row := func(offered, sent, loss, host float64) FrameLossResultCLI {
+		return FrameLossResultCLI{
+			FramesTx:    10,
+			FramesRx:    5,
+			OfferedPct:  offered,
+			SentPct:     sent,
+			LossPct:     loss,
+			HostLossPct: host,
+		}
+	}
+	for name, tc := range map[string]struct {
+		rows   FrameLossResults
+		reason string
+	}{
+		"clean":     {FrameLossResults{row(100, 99, 40, 0), row(50, 50, 0, 0)}, reasonNoCriteria},
+		"spoiled":   {FrameLossResults{row(100, 99, 40, 3), row(50, 50, 0, 0)}, "at 1 of the 2 rates this computer could have"},
+		"sent less": {FrameLossResults{row(100, 40, 0, 0), row(50, 40, 0, 0)}, "at 2 of the 2 rates this computer sent less"},
+	} {
+		got := tc.rows.Judge()
+		if got.Verdict != modtypes.VerdictInconclusive || !strings.Contains(got.Reason, tc.reason) {
+			t.Errorf("%s: judged %q %q, want %q", name, got.Verdict, got.Reason, tc.reason)
+		}
+		if name != "clean" && !strings.HasSuffix(got.Reason, adviceBusy) {
+			t.Errorf("%s: %q does not say what to do", name, got.Reason)
+		}
+	}
+}

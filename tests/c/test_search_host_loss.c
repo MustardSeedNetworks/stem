@@ -166,25 +166,77 @@ static const struct {
     outcome_t (*run)(rfc2544_ctx_t *ctx);
 } searches[] = {{"rfc2544_throughput", run_rfc2544}, {"rfc2889_forwarding", run_rfc2889}};
 
+/* Start a case on a fresh clock and device. */
+static rfc2544_ctx_t *begin(const case_t *c)
+{
+    now_running        = c;
+    clock_ns           = SECOND_NS;
+    next_stall_ns      = clock_ns + c->stall_every_ns;
+    tokens             = BUCKET_FRAMES;
+    last_token_ns      = clock_ns;
+    sent_count         = 0;
+    own_dropped        = 0;
+    rfc2544_ctx_t *ctx = fake_context(true);
+    if (!ctx) {
+        abort();
+    }
+    ctx->platform  = &device_ops;
+    ctx->line_rate = LINE_RATE_BPS;
+    return ctx;
+}
+
+static void end(rfc2544_ctx_t *ctx)
+{
+    rfc2544_cleanup(ctx);
+    for (; tail != head; tail++) {
+        free(in_flight[tail % QUEUE].data);
+    }
+}
+
+/* The loss sweep has no limit, so it gives each loss with the part this computer
+ * could have caused. The device's own is between the two. */
+static int check_loss_sweep(const case_t *c)
+{
+    rfc2544_ctx_t *ctx             = begin(c);
+    ctx->config.loss_start_pct     = 100;
+    ctx->config.loss_end_pct       = 40;
+    ctx->config.loss_step_pct      = 20;
+    ctx->config.trial_duration_sec = 1;
+    ctx->config.warmup_sec         = 0;
+    frame_loss_point_t rows[8];
+    uint32_t           count = 0;
+    if (rfc2544_frame_loss_test(ctx, FRAME_SIZE, rows, 8, &count) < 0) {
+        abort();
+    }
+    end(ctx);
+
+    int        wrong = count != 4;
+    const bool quiet = c->stall_every_ns == 0 && c->drops_until_ns == 0;
+    for (uint32_t i = 0; i < count; i++) {
+        const frame_loss_point_t *r    = &rows[i];
+        const double              rate = r->offered_rate_pct;
+        const double              own =
+            c->silent ? 100.0
+                                   : fmax(0, 100.0 * (r->sent_rate_pct - c->device_pct) / r->sent_rate_pct);
+        const bool holds = own <= r->loss_pct + 0.5 &&
+                           own >= r->loss_pct - r->host_loss_pct - 0.5 &&
+                           !(quiet && r->host_loss_pct > 0) && r->sent_rate_pct > rate * 0.9;
+        fprintf(stderr,
+                "rfc2544_frame_loss %-36s at %3.0f %%: %6.2f %% lost, up to %.2f %% by this "
+                "computer; the device loses %.2f %%%s\n",
+                c->name, rate, r->loss_pct, r->host_loss_pct, own, holds ? "" : "   <- WRONG");
+        wrong += !holds;
+    }
+    return wrong;
+}
+
 int main(void)
 {
     int failures = 0;
     for (size_t t = 0; t < sizeof(searches) / sizeof(searches[0]); t++) {
         for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
-            const case_t *c    = &cases[i];
-            now_running        = c;
-            clock_ns           = SECOND_NS;
-            next_stall_ns      = clock_ns + c->stall_every_ns;
-            tokens             = BUCKET_FRAMES;
-            last_token_ns      = clock_ns;
-            sent_count         = 0;
-            own_dropped        = 0;
-            rfc2544_ctx_t *ctx = fake_context(true);
-            if (!ctx) {
-                abort();
-            }
-            ctx->platform  = &device_ops;
-            ctx->line_rate = LINE_RATE_BPS;
+            const case_t  *c   = &cases[i];
+            rfc2544_ctx_t *ctx = begin(c);
 
             const outcome_t got   = searches[t].run(ctx);
             const double    truth = c->silent ? 0 : c->device_pct;
@@ -196,14 +248,14 @@ int main(void)
                     got.rate_pct, got.limited ? ", limited by this computer" : "",
                     honest && marked ? "" : "   <- WRONG");
             failures += !(honest && marked);
-            rfc2544_cleanup(ctx);
-            for (; tail != head; tail++) {
-                free(in_flight[tail % QUEUE].data);
-            }
+            end(ctx);
         }
     }
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        failures += check_loss_sweep(&cases[i]);
+    }
     if (failures > 0) {
-        fprintf(stderr, "FAIL: %d searches gave a rate that is not the device's\n", failures);
+        fprintf(stderr, "FAIL: %d results are not the device's\n", failures);
         return 1;
     }
     fprintf(stderr, "PASS: test_search_host_loss\n");

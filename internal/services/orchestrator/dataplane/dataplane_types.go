@@ -84,6 +84,8 @@ type FrameLossPoint struct {
 	FramesSent     uint64
 	FramesRecv     uint64
 	LossPct        float64
+	SentRatePct    float64 // what was sent, as a percentage of line rate
+	HostLossPct    float64 // the part of LossPct this computer could have caused
 }
 
 // LatencyResult from latency test.
@@ -488,11 +490,13 @@ type LatencyResultCLI struct {
 
 // FrameLossResultCLI wraps the frame loss test result for CLI.
 type FrameLossResultCLI struct {
-	FrameSize  uint32
-	OfferedPct float64
-	FramesTx   uint64
-	FramesRx   uint64
-	LossPct    float64
+	FrameSize   uint32
+	OfferedPct  float64
+	FramesTx    uint64
+	FramesRx    uint64
+	LossPct     float64
+	SentPct     float64 // what was sent, as a percentage of line rate
+	HostLossPct float64 // the part of LossPct this computer could have caused
 }
 
 // BackToBackResultCLI is the longest burst that came back whole (RFC 2544

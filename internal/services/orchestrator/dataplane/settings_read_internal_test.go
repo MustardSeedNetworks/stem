@@ -92,7 +92,8 @@ func TestRFC2544TestsReadTheSettingsTheyDocument(t *testing.T) {
 	}{
 		{core, "throughput_search", settings, ""},
 		{core, "latency_trial", []string{"trial_duration_sec", "warmup_sec"}, ""},
-		{core, "rfc2544_frame_loss_test", []string{"trial_duration_sec", "warmup_sec"}, ""},
+		{core, "cleanest_loss_trial", []string{"trial_duration_sec", "warmup_sec"}, ""},
+		{core, "rfc2544_frame_loss_test", nil, "cleanest_loss_trial"},
 		{outage, "rfc2544_back_to_back_test", nil, "trials"},
 		{outage, "rfc2544_system_recovery_test", []string{"trial_duration_sec"}, "find_throughput"},
 		{outage, "rfc2544_reset_test", nil, "find_throughput"},

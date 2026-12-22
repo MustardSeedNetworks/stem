@@ -2031,6 +2031,36 @@ int rfc2544_imix_latency_test(rfc2544_ctx_t *ctx, const imix_config_t *mix, doub
     return latency_trial(ctx, mix, load_pct, result);
 }
 
+/* A trial of the loss sweep. A sweep has no limit to hold a trial to, so one that
+ * lost frames this computer could have lost itself is run again, and the one with
+ * the least of them is kept. */
+static int cleanest_loss_trial(rfc2544_ctx_t *ctx, uint32_t frame_size, double rate_pct,
+                               uint32_t *repeats, trial_result_t *cleanest)
+{
+    for (uint32_t here = 0;; here++) {
+        trial_result_t trial;
+        const int      ret = run_trial(ctx, frame_size, rate_pct, ctx->config.trial_duration_sec,
+                                       ctx->config.warmup_sec, &trial);
+        if (ret < 0) {
+            return ret;
+        }
+        if (here == 0 || host_loss_pct(trial.host_frames, trial.packets_sent) <
+                             host_loss_pct(cleanest->host_frames, cleanest->packets_sent)) {
+            *cleanest = trial;
+        }
+        if (cleanest->loss_pct <= 0 || cleanest->host_frames == 0 || cleanest->packets_recv == 0 ||
+            here == SPOILED_REPEATS_PER_RATE || *repeats == SPOILED_REPEATS_PER_SEARCH ||
+            ctx->cancel_requested) {
+            return 0;
+        }
+        (*repeats)++;
+        rfc2544_log(LOG_WARN,
+                    "%.4f%% lost at %.2f%%, some of which this computer could have caused itself; "
+                    "running the trial again",
+                    trial.loss_pct, rate_pct);
+    }
+}
+
 /* ============================================================================
  * Frame Loss Test (Section 26.3)
  * ============================================================================ */
@@ -2057,7 +2087,9 @@ int rfc2544_frame_loss_test(rfc2544_ctx_t *ctx, uint32_t frame_size, frame_loss_
 
     rfc2544_log(LOG_INFO, "Frame loss test: frame_size=%u", frame_size);
 
-    uint32_t count = 0;
+    uint32_t     count   = 0;
+    uint32_t     repeats = 0;
+    const double max_pps = (double)calc_max_pps(ctx->line_rate, frame_size);
 
     while ((double)count < levels && !ctx->cancel_requested) {
         const double rate = start - step * (double)count;
@@ -2065,8 +2097,7 @@ int rfc2544_frame_loss_test(rfc2544_ctx_t *ctx, uint32_t frame_size, frame_loss_
 
         /* Run trial at this rate */
         trial_result_t trial;
-        int            ret = run_trial(ctx, frame_size, rate, ctx->config.trial_duration_sec,
-                                       ctx->config.warmup_sec, &trial);
+        int            ret = cleanest_loss_trial(ctx, frame_size, rate, &repeats, &trial);
 
         if (ret < 0) {
             rfc2544_log(LOG_ERROR, "Frame loss trial failed: %d", ret);
@@ -2078,6 +2109,9 @@ int rfc2544_frame_loss_test(rfc2544_ctx_t *ctx, uint32_t frame_size, frame_loss_
         results[count].frames_sent      = trial.packets_sent;
         results[count].frames_recv      = trial.packets_recv;
         results[count].loss_pct         = trial.loss_pct;
+        results[count].sent_rate_pct    = max_pps > 0 ? 100.0 * trial.achieved_pps / max_pps : 0.0;
+        results[count].host_loss_pct =
+            fmin(trial.loss_pct, host_loss_pct(trial.host_frames, trial.packets_sent));
 
         rfc2544_log(LOG_DEBUG, "  Result: sent=%lu, recv=%lu, loss=%.4f%%", trial.packets_sent,
                     trial.packets_recv, trial.loss_pct);

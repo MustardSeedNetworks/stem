@@ -59,7 +59,8 @@ test type has no section, or when a section's verdict does not match the code
 ### `rfc2544_frame_loss`
 
 - **Sends:** one stream at each load, stepping down from line rate.
-- **Measures:** the loss at each load.
+- **Measures:** the loss at each load, the load really sent, and how much of the
+  loss the computer running Stem could have caused itself.
 - **Formula:** (sent − returned) × 100 ÷ sent.
 - **Verdict:** none. The result is a curve.
 - **Not:** a search for the rate where loss begins; that is throughput.

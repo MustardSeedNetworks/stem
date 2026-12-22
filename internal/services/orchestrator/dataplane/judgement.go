@@ -22,6 +22,9 @@ var ErrCancelled = errors.New("the test was cancelled")
 const (
 	PathCheckMinThroughputPct = 90.0
 	PathCheckMinDeliveryPct   = 95.0
+	// GeneratorTolerance is how far short of its rate a trial may be sent and still
+	// count as sent at that rate.
+	GeneratorTolerance = 0.10
 )
 
 // Reasons a judgement is not a pass.
@@ -123,8 +126,31 @@ func (r *ThroughputResultCLI) Judge() modtypes.Judgement {
 // Judge is inconclusive: RFC 2544 latency has no threshold.
 func (LatencyResults) Judge() modtypes.Judgement { return modtypes.Inconclusive(reasonNoCriteria) }
 
-// Judge is inconclusive: RFC 2544 frame loss is a curve, with no threshold.
-func (FrameLossResults) Judge() modtypes.Judgement { return modtypes.Inconclusive(reasonNoCriteria) }
+// Judge is inconclusive: RFC 2544 frame loss is a curve, with no threshold. It
+// says when this computer spoiled part of the curve.
+func (r FrameLossResults) Judge() modtypes.Judgement {
+	short, spoiled := 0, 0
+	for _, row := range r {
+		if row.SentPct > 0 && row.SentPct < row.OfferedPct*(1-GeneratorTolerance) {
+			short++
+		}
+		if row.HostLossPct > 0 {
+			spoiled++
+		}
+	}
+	switch {
+	case spoiled > 0:
+		return modtypes.Inconclusive(fmt.Sprintf(
+			"at %d of the %d rates this computer could have caused some of the loss itself, "+
+				"so the device may lose less than is shown there"+adviceBusy, spoiled, len(r)))
+	case short > 0:
+		return modtypes.Inconclusive(fmt.Sprintf(
+			"at %d of the %d rates this computer sent less than it should, so the loss shown there is at the "+
+				"lower rate it sent"+adviceBusy, short, len(r)))
+	default:
+		return modtypes.Inconclusive(reasonNoCriteria)
+	}
+}
 
 // Judge applies the dataplane's verdict to a service whose every step was sent.
 func (r *Y1564ConfigResult) Judge() modtypes.Judgement {

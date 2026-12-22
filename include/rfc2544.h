@@ -153,6 +153,8 @@ typedef struct {
     uint64_t frames_sent;      /* Frames transmitted */
     uint64_t frames_recv;      /* Frames received */
     double   loss_pct;         /* Frame loss percentage */
+    double   sent_rate_pct;    /* What was sent, as % of line rate */
+    double   host_loss_pct;    /* The part of loss_pct this computer could have caused */
 } frame_loss_point_t;
 
 /* Throughput test result for a single frame size */

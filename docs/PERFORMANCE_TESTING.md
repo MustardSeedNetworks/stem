@@ -57,6 +57,9 @@ the result is inconclusive: neither a pass nor a fail. The figures are kept.
   search, before it counts. The rate reached is a lower bound; the device's own
   limit is higher and was not found. Each frame size has its own
   verdict, so the sizes that were measured keep theirs.
+- `rfc2544_frame_loss` has no pass or fail. Each rate gives what was really sent,
+  and how much of the loss this computer could have caused itself. The device loses
+  no more than is shown, and no less than the difference between the two.
 - `y1564_*` and `mef_*`: less than 99 % of the target rate was sent. A service that
   missed a limit even so has failed.
 - `pathcheck_throughput`: less than 90 % of the target rate was sent. A path that
