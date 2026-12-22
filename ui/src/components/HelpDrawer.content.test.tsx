@@ -64,7 +64,7 @@ describe('help content coverage', () => {
   });
 
   it('has an HTTPS source and valid related test destinations for every test', () => {
-    expect(Object.values(tests)).toHaveLength(21);
+    expect(Object.values(tests)).toHaveLength(18);
     for (const test of Object.values(tests)) {
       const sources = test.seeAlso.filter((reference) => reference.startsWith('https://'));
       expect(sources.length, test.id).toBeGreaterThan(0);

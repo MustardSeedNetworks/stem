@@ -47,8 +47,8 @@
     "loading": "Loading runs"
   },
   "measure": {
-    "description": "Y.1731 OAM delay / loss / synthetic loss measurement.",
-    "label": "OAM (Y.1731)"
+    "description": "Round-trip delay and loss, UDP probe.",
+    "label": "UDP probe"
   },
   "reflector": {
     "description": "Loopback reflector — bounces frames back to the test master for end-to-end measurement.",

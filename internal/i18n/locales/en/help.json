@@ -54,17 +54,8 @@
     "custom_stream": {
       "whenToUse": "• Custom stress testing scenarios\n• QoS and traffic shaping validation\n• Network diagnostics and debugging\n• Vendor-specific testing requirements"
     },
-    "y1731_delay": {
-      "whenToUse": "SLA monitoring in production"
-    },
-    "y1731_loss": {
-      "whenToUse": "Continuous service monitoring"
-    },
-    "y1731_slm": {
-      "whenToUse": "Links with variable traffic"
-    },
-    "y1731_loopback": {
-      "whenToUse": "Quick connectivity verification"
+    "udp_probe": {
+      "whenToUse": "Checking that the reflector answers, and measuring delay without loading the link"
     },
     "rfc2544_throughput": {
       "whenToUse": "• Validating new network equipment before deployment\n• Troubleshooting slow network performance\n• Verifying ISP is delivering promised bandwidth\n• Baseline testing after configuration changes"
@@ -363,11 +354,11 @@
         "laymanDef": "Generate a defined traffic pattern with the selected rate, frame size and duration."
       },
       "measure": {
-        "term": "OAM (Y.1731)",
-        "fullName": "Ethernet service measurement",
+        "term": "UDP probe",
+        "fullName": "Round-trip delay and loss",
         "category": "Stem",
-        "techDef": "Use Y.1731 OAM measurements to check service delay, loss and connectivity.",
-        "laymanDef": "Use Y.1731 OAM measurements to check service delay, loss and connectivity."
+        "techDef": "Sends UDP frames to the reflector and reports how many came back and how long they took. It is not Ethernet OAM.",
+        "laymanDef": "Sends UDP frames to the reflector and reports how many came back and how long they took. It is not Ethernet OAM."
       },
       "certify": {
         "term": "Compliance (RFC 2889 / TSN)",
@@ -497,22 +488,11 @@
           "flrHelp": "Maximum acceptable Frame Loss Ratio (FLR). Typical SLA values: 0.01% to 0.1%."
         }
       },
-      "y1731": {
+      "probe": {
         "measurement": {
-          "countHelp": "Number of measurement frames per interval.",
-          "durationHelp": "Total measurement duration.",
-          "frameSizeHelp": "OAM frame size for measurements.",
-          "intervalHelp": "Interval between measurement probes."
-        },
-        "mep": {
-          "megIdHelp": "Maintenance Entity Group identifier string.",
-          "megLevelHelp": "Maintenance Entity Group level (0-7). Higher = wider domain.",
-          "mepIdHelp": "Maintenance End Point identifier (1-8191)."
-        },
-        "oam": {
-          "ccmHelp": "Continuity Check Message interval per Y.1731.",
-          "priorityHelp": "802.1p priority value (0-7). 6-7 typically for OAM.",
-          "taggedTitle": "Add an IEEE 802.1Q VLAN tag with the selected priority to all Y.1731 OAM frames"
+          "countHelp": "Number of frames to send.",
+          "frameSizeHelp": "Ethernet frame size, at least 70 bytes.",
+          "intervalHelp": "Time between frames."
         }
       }
     }

@@ -263,58 +263,27 @@ type PathThroughputResult struct {
 	Method string
 }
 
-// Y.1731 configuration and results
-
-// Y1731Config holds the parameters for an ITU-T Y.1731 Ethernet OAM session:
-// maintenance end point (MEP) identity, maintenance entity group (MEG) level
-// and ID, and the CCM/measurement cadence.
-type Y1731Config struct {
-	MEPID          uint32
-	MEGLevel       uint32
-	MEGID          string
-	CCMInterval    uint32
-	Priority       uint8
-	DurationSec    uint32
-	IntervalMs     uint32
-	Count          uint32
-	FrameSize      uint32
-	PriorityTagged bool
+// ProbeConfig holds the parameters of the UDP probe.
+type ProbeConfig struct {
+	FrameSize  uint32
+	Count      uint32 // frames to send
+	IntervalMs uint32 // one frame every this long
 }
 
-// Y1731DelayResult is the outcome of a Y.1731 ETH-DM (delay measurement)
-// test.
-type Y1731DelayResult struct {
-	FramesSent     uint32
-	FramesReceived uint32
-	FramesLost     uint32
-	DelayMinUs     float64
-	DelayAvgUs     float64
-	DelayMaxUs     float64
-	DelayRangeUs   float64
-	// Method says how the delay figures were taken and what they are.
+// ProbeResult is what came back of the probes, and how long it took.
+type ProbeResult struct {
+	FramesSent     uint64
+	FramesReceived uint64
+	FramesLost     uint64
+	LossPct        float64
+	RTTSamples     uint64 // frames timed; the RTTs are 0 without any
+	Untimed        uint64 // frames back whose RTT could not be taken
+	RTTMinUs       float64
+	RTTAvgUs       float64
+	RTTMaxUs       float64
+	RTTRangeUs     float64 // maximum less minimum
+	// Method says what was sent and what the figures are.
 	Method string
-}
-
-// Y1731LossResult is the outcome of a Y.1731 ETH-LM (loss measurement) test,
-// including near-end and far-end loss ratios and derived availability.
-type Y1731LossResult struct {
-	FramesTx         uint64
-	FramesRx         uint64
-	NearEndLoss      uint64
-	FarEndLoss       uint64
-	NearEndLossRatio float64
-	FarEndLossRatio  float64
-	AvailabilityPct  float64
-}
-
-// Y1731LoopbackResult is the outcome of a Y.1731 ETH-LB (loopback) test:
-// round-trip timing over sent LBM / received LBR frames.
-type Y1731LoopbackResult struct {
-	LBMSent     uint64
-	LBRReceived uint64
-	RTTMinMs    float64
-	RTTAvgMs    float64
-	RTTMaxMs    float64
 }
 
 // MEF configuration and results
@@ -707,26 +676,6 @@ func (c *Context) RunPathCheckThroughputTest(_ *PathCheckConfig) (*PathThroughpu
 	return nil, ErrNotSupported
 }
 
-// RunY1731DelayTest executes Y.1731 delay test (stub).
-func (c *Context) RunY1731DelayTest(_ *Y1731Config) (*Y1731DelayResult, error) {
-	return nil, ErrNotSupported
-}
-
-// RunY1731LossTest executes Y.1731 loss test (stub).
-func (c *Context) RunY1731LossTest(_ *Y1731Config) (*Y1731LossResult, error) {
-	return nil, ErrNotSupported
-}
-
-// RunY1731SyntheticLossTest executes Y.1731 synthetic loss test (stub).
-func (c *Context) RunY1731SyntheticLossTest(_ *Y1731Config) (*Y1731LossResult, error) {
-	return nil, ErrNotSupported
-}
-
-// RunY1731LoopbackTest executes Y.1731 loopback test (stub).
-func (c *Context) RunY1731LoopbackTest(_ *Y1731Config) (*Y1731LoopbackResult, error) {
-	return nil, ErrNotSupported
-}
-
 // RunMEFConfigTest executes MEF config test (stub).
 func (c *Context) RunMEFConfigTest(_ *MEFConfig) (*MEFConfigResult, error) {
 	return nil, ErrNotSupported
@@ -764,3 +713,8 @@ func CalcPPS(_ uint64, _ uint32) uint64 {
 
 // LineRateBps is 0: a build with no dataplane paces nothing (stub).
 func LineRateBps(string) uint64 { return 0 }
+
+// RunProbeTest sends UDP probes (stub).
+func (c *Context) RunProbeTest(_ *ProbeConfig) (*ProbeResult, error) {
+	return nil, ErrNotSupported
+}

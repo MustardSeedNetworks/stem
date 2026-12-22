@@ -167,7 +167,7 @@ point A to point B and back. Lower numbers are better:
       },
     ],
     tips: ['Test at multiple rates to understand how latency changes with load'],
-    seeAlso: ['https://www.rfc-editor.org/rfc/rfc2544.html', 'rfc2544_throughput', 'y1731_delay'],
+    seeAlso: ['https://www.rfc-editor.org/rfc/rfc2544.html', 'rfc2544_throughput', 'udp_probe'],
   },
 
   rfc2544_frame_loss: {

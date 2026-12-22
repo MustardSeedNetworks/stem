@@ -173,19 +173,8 @@ address caching, address learning and congestion control, are not available.`,
 			SeeAlso:   []string{CatRFC2544},
 		},
 		CatPathCheck: pathCheckCategory(),
-		CatY1731: {
-			ID:       CatY1731,
-			Name:     "Y.1731",
-			FullName: "OAM Functions and Mechanisms for Ethernet Networks",
-			Summary:  "Operations, Administration, and Maintenance for carrier ethernet.",
-			Description: `ITU-T Y.1731 defines OAM functions for monitoring and maintaining
-ethernet services. These tools provide in-service monitoring capabilities including
-delay measurement, loss measurement, and connectivity verification.`,
-			Tests:     []string{"y1731_delay", "y1731_loss", "y1731_slm", "y1731_loopback"},
-			WhenToUse: "Production monitoring, SLA verification, fault isolation",
-			Standard:  StandardITUY1731,
-			SeeAlso:   []string{CatY1564, CatMEF},
-		},
+		CatProbe:     udpProbeCategory(),
+
 		CatMEF: {
 			ID:       CatMEF,
 			Name:     StandardMEF,
@@ -197,7 +186,7 @@ MEF specifications including bandwidth profiles and Class of Service.`,
 			Tests:     []string{"mef_config", "mef_perf", "mef"},
 			WhenToUse: "MEF service validation, multi-CoS testing, carrier acceptance",
 			Standard:  "MEF 14/48",
-			SeeAlso:   []string{CatY1564, CatY1731},
+			SeeAlso:   []string{CatY1564, CatProbe},
 		},
 		CatTSN: {
 			ID:       CatTSN,

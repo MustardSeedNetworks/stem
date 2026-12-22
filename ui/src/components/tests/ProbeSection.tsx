@@ -1,38 +1,32 @@
 /**
- * Y1731Section Component
+ * ProbeSection Component
  *
- * ITU-T Y.1731 Ethernet OAM tests.
- * Includes: Delay (DMM/DMR), Loss (LMM/LMR), Synthetic Loss, Loopback.
+ * Round-trip delay and loss with a light stream of UDP frames.
  */
 
 import { Card } from '@mustardseednetworks/ui-shared/Card';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { type Y1731Config, Y1731ConfigForm } from '../Y1731ConfigForm';
+import { type ProbeConfig, ProbeConfigForm } from '../ProbeConfigForm';
 import { TestCheckbox } from './TestCheckbox';
 import type { TestDefinition, TestSectionProps } from './types';
 
-interface Y1731SectionProps extends TestSectionProps {
-  config: Y1731Config;
-  onConfigChange: (config: Y1731Config) => void;
+interface ProbeSectionProps extends TestSectionProps {
+  config: ProbeConfig;
+  onConfigChange: (config: ProbeConfig) => void;
 }
 
 /** Test ID to translation key mapping - keys match backend test identifiers */
-const testKeyMap: Map<string, string> = new Map([
-  ['y1731_delay', 'delay'],
-  ['y1731_loss', 'loss'],
-  ['y1731_slm', 'slm'],
-  ['y1731_loopback', 'loopback'],
-]);
+const testKeyMap: Map<string, string> = new Map([['udp_probe', 'probe']]);
 
 const testIds: string[] = [...testKeyMap.keys()];
 
-export function Y1731Section({
+export function ProbeSection({
   selectedTests,
   onToggleTest,
   config,
   onConfigChange,
-}: Y1731SectionProps): React.JSX.Element {
+}: ProbeSectionProps): React.JSX.Element {
   const { t } = useTranslation('settings');
 
   const tests: TestDefinition[] = useMemo(
@@ -41,16 +35,16 @@ export function Y1731Section({
         const key = testKeyMap.get(id);
         return {
           id,
-          name: t(`tests.y1731.${key}.name` as never),
-          desc: t(`tests.y1731.${key}.desc` as never),
-          tooltip: t(`tests.y1731.${key}.tooltip` as never),
+          name: t(`tests.probe.${key}.name` as never),
+          desc: t(`tests.probe.${key}.desc` as never),
+          tooltip: t(`tests.probe.${key}.tooltip` as never),
         };
       }),
     [t],
   );
 
   const selectedCount = useMemo(
-    () => selectedTests.filter((test) => test.startsWith('y1731')).length,
+    () => selectedTests.filter((test) => test === 'udp_probe').length,
     [selectedTests],
   );
 
@@ -58,9 +52,9 @@ export function Y1731Section({
 
   return (
     <Card
-      title={t('tests.y1731.title')}
-      headerAction={<span className="figure text-sm text-text-muted">{selectedCount}/4</span>}
-      data-testid="test-picker-y1731"
+      title={t('tests.probe.title')}
+      headerAction={<span className="figure text-sm text-text-muted">{selectedCount}/1</span>}
+      data-testid="test-picker-probe"
     >
       <div className="stack-lg">
         {/* Test Selection */}
@@ -78,7 +72,7 @@ export function Y1731Section({
         {/* Configuration Form */}
         {hasSelectedTests && (
           <div className="border-t border-surface-border pt-4">
-            <Y1731ConfigForm
+            <ProbeConfigForm
               config={config}
               setConfig={onConfigChange}
               selectedTests={selectedTests}
@@ -90,4 +84,4 @@ export function Y1731Section({
   );
 }
 
-export default Y1731Section;
+export default ProbeSection;

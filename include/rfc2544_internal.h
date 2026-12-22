@@ -201,7 +201,7 @@ int run_trial(rfc2544_ctx_t *ctx, uint32_t frame_size, double rate_pct, uint32_t
               uint32_t warmup_sec, trial_result_t *result);
 
 /**
- * Run a trial with custom signature (for Y.1564, Y.1731, etc.)
+ * Run a trial with custom signature (for Y.1564, the UDP probe, etc.)
  *
  * @param ctx Test context
  * @param frame_size Frame size in bytes
@@ -219,7 +219,7 @@ int run_trial_custom(rfc2544_ctx_t *ctx, uint32_t frame_size, double rate_pct,
 
 /**
  * Send exactly count frames, one every interval_ms, and collect the replies
- * (Y.1731 DMM, SLM and LBM).
+ * (the UDP probe).
  *
  * @param ctx Test context
  * @param frame_size Frame size in bytes

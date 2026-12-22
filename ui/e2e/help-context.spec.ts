@@ -39,14 +39,14 @@ test('Spanish form help works on keyboard focus, hover and Escape', async ({ pag
   await stubLicence(page, PRO_FEATURES);
   await page.addInitScript(() => localStorage.setItem('stem-language', 'es'));
   await page.goto('/tests/measure');
-  await testCheckbox(page, 'y1731_delay').check();
-  const help = page.getByTestId('y1731-config-form').getByTestId('help-icon').first();
+  await testCheckbox(page, 'udp_probe').check();
+  const help = page.getByTestId('probe-config-form').getByTestId('help-icon').first();
   await help.focus();
   const id = await help.getAttribute('aria-describedby');
   expect(id).toBeTruthy();
   const tooltip = page.locator(`[id="${id}"]`);
   await expect(tooltip).toBeVisible();
-  await expect(tooltip).toContainText(/etiqueta VLAN IEEE 802\.1Q/i);
+  await expect(tooltip).toContainText(/Tamaño de la trama Ethernet/i);
   await page.keyboard.press('Escape');
   await expect(tooltip).not.toBeVisible();
   await page.getByTestId('page-header-help-button').focus();

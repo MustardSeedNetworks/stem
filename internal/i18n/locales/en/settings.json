@@ -225,27 +225,12 @@
         "tooltip": "Check the baseline round-trip time with UDP frames the size of a TCP segment."
       }
     },
-    "y1731": {
-      "title": "Y.1731 OAM",
-      "delay": {
-        "name": "Frame Delay",
-        "desc": "One-way delay",
-        "tooltip": "Measure one-way frame delay using synchronized timestamps."
-      },
-      "loss": {
-        "name": "Frame Loss Ratio",
-        "desc": "Loss measurement",
-        "tooltip": "Calculate frame loss ratio over measurement interval."
-      },
-      "slm": {
-        "name": "Synthetic Loss",
-        "desc": "Synthetic loss measurement",
-        "tooltip": "Measure loss using synthetic test frames (SLM/SLR)."
-      },
-      "loopback": {
-        "name": "Loopback",
-        "desc": "Connectivity test",
-        "tooltip": "Verify MEP-to-MEP connectivity using loopback messages."
+    "probe": {
+      "title": "UDP Probe",
+      "probe": {
+        "name": "UDP Probe",
+        "desc": "Round-trip delay and loss",
+        "tooltip": "Send UDP frames at a steady interval and time those that come back. Not Ethernet OAM: it cannot test a MEP."
       }
     },
     "mef": {
@@ -378,38 +363,15 @@
         "duration": "Duration: {{duration}}s + {{warmup}}s warmup"
       }
     },
-    "y1731": {
-      "mep": {
-        "title": "MEP/MEG Configuration",
-        "mepId": "MEP ID",
-        "megLevel": "MEG Level",
-        "megId": "MEG ID"
-      },
-      "oam": {
-        "title": "OAM Parameters",
-        "ccm": "CCM Interval",
-        "priority": "Priority",
-        "tagged": "Use priority tagging (802.1Q)"
-      },
+    "probe": {
       "measurement": {
-        "title": "Measurement Parameters",
+        "title": "Probe Parameters",
         "frameSize": "Frame Size",
-        "interval": "Measurement Interval (ms)",
-        "count": "Frames per Interval",
-        "duration": "Duration (s)"
-      },
-      "tests": {
-        "delay": "Delay Measurement",
-        "loss": "Frame Loss",
-        "slm": "Synthetic Loss",
-        "loopback": "Loopback"
+        "interval": "Interval (ms)",
+        "count": "Frames to Send"
       },
       "summary": {
-        "mep": "MEP: {{mep}} | Level: {{level}} | MEG: {{meg}}",
-        "ccm": "CCM: {{ccm}} | Priority: {{priority}}",
-        "ccmTagged": "CCM: {{ccm}} | Priority: {{priority}} (tagged)",
-        "frame": "Frame: {{size}}B | Interval: {{interval}}ms | Count: {{count}}",
-        "duration": "Duration: {{duration}}s"
+        "frame": "Frame: {{size}}B | Interval: {{interval}}ms | Count: {{count}}"
       }
     },
     "rfc2889": {

@@ -141,8 +141,7 @@ func TestModuleCanRunInvalid(t *testing.T) {
 		"y1564",                // ServiceTest module.
 		"y1564_config",         // ServiceTest module.
 		"y1564_perf",           // ServiceTest module.
-		"y1731_delay",          // Measure module.
-		"y1731_loss",           // Measure module.
+		"udp_probe",            // Measure module.
 		"rfc2889_forwarding",   // Certify module.
 		"pathcheck_throughput", // Certify module.
 		"tsn_latency",          // Certify module.

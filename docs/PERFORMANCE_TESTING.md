@@ -22,7 +22,7 @@ table is the map.
 | Benchmark | RFC 2544 | `rfc2544_throughput`, `rfc2544_latency`, `rfc2544_frame_loss`, `rfc2544_back_to_back`, `rfc2544_system_recovery`, `rfc2544_reset` |
 | ServiceTest | ITU-T Y.1564 / MEF | `y1564_config`, `y1564_perf`, `y1564`, `mef_config`, `mef_perf`, `mef` |
 | TrafficGen | custom | `custom_stream` |
-| Measure | ITU-T Y.1731 | `y1731_delay`, `y1731_loss`, `y1731_slm`, `y1731_loopback` |
+| Measure | none | `udp_probe` |
 | Certify | RFC 2889 / TSN / path checks | `rfc2889_forwarding`, `pathcheck_throughput`, `pathcheck_rtt`, `tsn_latency` |
 | Reflector | loopback/echo | `reflect` |
 
@@ -122,7 +122,7 @@ results say how it was taken (`Method`).
 | --- | --- | --- |
 | `y1564_*` | FDV | 99.9 % quantile of delay minus the minimum (ITU-T Y.1563 clause 8.1.5.2) |
 | `mef_*` | FDR | 99.9th percentile of delay minus the minimum; MFD is the mean (MEF 48.1) |
-| `y1731_delay` | delay range | maximum minus minimum |
+| `udp_probe` | delay range | maximum minus minimum |
 | `rfc2544_latency`, `tsn_latency` | mean deviation | average distance of a frame's latency from the mean |
 
 ITU-T Y.1564 clause 8.2.2.3 calls the usefulness of a round-trip FDV
@@ -130,6 +130,17 @@ questionable, because a frame crosses the network twice and the reflector adds
 to it. Use it to compare runs, not to prove a one-way SLA. Stem does not
 measure the MEF frame delay percentile, inter-frame delay variation (IFDV) or
 any one-way delay.
+
+### What the UDP probe is
+
+`udp_probe` sends a set number of UDP frames, one at each interval, and reports
+how many the reflector returned and the shortest, average and longest round
+trip. It has no limits, so it gives no pass or fail; it ends in an error when
+nothing comes back.
+
+It is not Ethernet OAM. Stem sends no ITU-T G.8013/Y.1731 frames (EtherType
+0x8902), so it cannot test a MEP in a switch or in another vendor's equipment,
+and it measures round trips, not one-way delay.
 
 ### What Stem measures of RFC 2889
 

@@ -1,25 +1,25 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
-import { Y1731Section } from '../tests/Y1731Section';
-import { defaultY1731Config, type Y1731Config } from '../Y1731ConfigForm';
-import { selectedY1731Tests } from './storyData';
+import { defaultProbeConfig, type ProbeConfig } from '../ProbeConfigForm';
+import { ProbeSection } from '../tests/ProbeSection';
+import { selectedProbeTests } from './storyData';
 
-const meta: Meta<typeof Y1731Section> = {
-  title: 'Tests/Y1731Section',
-  component: Y1731Section,
+const meta: Meta<typeof ProbeSection> = {
+  title: 'Tests/ProbeSection',
+  component: ProbeSection,
   tags: ['autodocs'],
 };
 
 export default meta;
-type Story = StoryObj<typeof Y1731Section>;
+type Story = StoryObj<typeof ProbeSection>;
 
 export const Default: Story = {
   render: () => {
-    const [selectedTests, setSelectedTests] = useState<string[]>(selectedY1731Tests);
-    const [config, setConfig] = useState<Y1731Config>(defaultY1731Config);
+    const [selectedTests, setSelectedTests] = useState<string[]>(selectedProbeTests);
+    const [config, setConfig] = useState<ProbeConfig>(defaultProbeConfig);
 
     return (
-      <Y1731Section
+      <ProbeSection
         selectedTests={selectedTests}
         onToggleTest={(testId) =>
           setSelectedTests((prev) =>

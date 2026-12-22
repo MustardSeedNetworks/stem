@@ -74,20 +74,14 @@ func TestConvertToModuleConfigUsesExecutorParameterNames(t *testing.T) {
 			},
 		},
 		{
-			name:     "Y.1731",
-			testType: "y1731_delay",
-			config: &TestConfig{Y1731: &Y1731TestConfig{
-				MepID: 10, MegLevel: 3, MegID: "metro", CCMInterval: 100,
-				Priority: 6, Duration: 15, IntervalMs: 20, Count: 30,
-				FrameSize: 512, PriorityTagged: true,
-			}},
+			name:     "UDP probe",
+			testType: "udp_probe",
+			config:   &TestConfig{Probe: &ProbeTestConfig{FrameSize: 256, Count: 30, IntervalMs: 20}},
 			want: map[string]any{
-				"mep_id": uint32(10), "meg_level": uint32(3), "meg_id": "metro",
-				"ccm_interval": uint32(100), "priority": uint8(6), "duration": uint32(15),
-				"interval_ms": uint32(20), "count": uint32(30), "frame_size": uint32(512),
-				"priority_tagged": true,
+				"count": uint32(30), "interval_ms": uint32(20),
 			},
 		},
+
 		{
 			name:     "TSN",
 			testType: "tsn_latency",

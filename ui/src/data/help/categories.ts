@@ -59,16 +59,15 @@ TCP transfer achieves.`,
     tests: ['pathcheck_throughput', 'pathcheck_rtt'],
     whenToUse: 'Checking that a WAN path carries its rate, and that TCP windows suit it',
   },
-  y1731: {
-    id: 'y1731',
-    name: 'Y.1731',
-    fullName: 'OAM Functions and Mechanisms for Ethernet Networks',
-    summary: 'Operations, Administration, and Maintenance for carrier ethernet.',
-    description: `ITU-T Y.1731 defines OAM functions for monitoring and maintaining
-ethernet services. These tools provide in-service monitoring capabilities including
-delay measurement, loss measurement, and connectivity verification.`,
-    tests: ['y1731_delay', 'y1731_loss', 'y1731_slm', 'y1731_loopback'],
-    whenToUse: 'Production monitoring, SLA verification, fault isolation',
+  probe: {
+    id: 'probe',
+    name: 'UDP probe',
+    fullName: 'Round-Trip Delay and Loss, UDP Probe',
+    summary: 'Round-trip delay and loss with a light stream of UDP frames.',
+    description: `The probe sends UDP frames to the reflector and times them. It is not Ethernet
+OAM (ITU-T G.8013/Y.1731) and cannot test a MEP.`,
+    tests: ['udp_probe'],
+    whenToUse: 'Checking reachability, and round-trip delay without loading the link',
   },
   mef: {
     id: 'mef',

@@ -1,7 +1,7 @@
 /**
  * Valibot schemas for the stem test-configuration forms.
  *
- * Each ConfigForm (RFC 2544/2889/6349, Y.1564/1731, TSN, TrafficGen)
+ * Each ConfigForm (RFC 2544/2889/6349, Y.1564, UDP probe, TSN, TrafficGen)
  * used to embed validation only via HTML5 min/max attributes — a
  * browser hint that's bypassed by copy-paste or programmatic input.
  * These schemas mirror the bounds the JSX already declared, plus the
@@ -24,14 +24,6 @@ import { MIN_EXTENDED_FRAME_SIZE } from '../forms/frameSizes';
 // =============================================================================
 // Reusable field schemas
 // =============================================================================
-
-/** Priority Code Point per IEEE 802.1p: 0-7. */
-const PCPSchema = v.pipe(
-  v.number('PCP must be a number'),
-  v.integer('PCP must be an integer'),
-  v.minValue(0, 'PCP must be 0-7'),
-  v.maxValue(7, 'PCP must be 0-7'),
-);
 
 /** Standard Ethernet frame size: 64-9000 bytes (jumbo). */
 const FrameSizeSchema = v.pipe(
@@ -275,45 +267,20 @@ export const Y1564ConfigSchema = v.pipe(
 );
 
 // =============================================================================
-// Y.1731 — OAM (Delay, Loss, Synthetic Loss)
+// UDP probe — round-trip delay and loss
 // =============================================================================
 
-export const Y1731ConfigSchema = v.object({
-  mepId: v.pipe(
-    v.number(),
-    v.integer(),
-    v.minValue(1, 'MEP ID must be at least 1'),
-    v.maxValue(8191, 'MEP ID must be at most 8191'),
-  ),
-  megLevel: v.pipe(
-    v.number(),
-    v.integer(),
-    v.minValue(0, 'MEG level must be 0-7'),
-    v.maxValue(7, 'MEG level must be 0-7'),
-  ),
-  megId: v.pipe(
-    v.string(),
-    v.minLength(1, 'MEG ID is required'),
-    v.maxLength(45, 'MEG ID is too long (max 45 chars per Y.1731)'),
-  ),
-  ccmInterval: v.pipe(
-    v.number(),
-    v.minValue(3, 'CCM interval must be at least 3 ms per ITU-T Y.1731'),
-    v.maxValue(600000, 'CCM interval must be at most 10 minutes'),
-  ),
-  priority: PCPSchema,
-  duration: v.pipe(v.number(), v.minValue(1), v.maxValue(86400)),
-  intervalMs: v.pipe(
-    v.number(),
-    v.minValue(1, 'Measurement interval must be at least 1 ms'),
-    v.maxValue(60000, 'Measurement interval must be at most 60 s'),
-  ),
+export const ProbeConfigSchema = v.object({
+  frameSize: FrameSizeSchema,
   count: v.pipe(
     v.number(),
     v.integer(),
-    v.minValue(1),
-    v.maxValue(10000, 'Count must be at most 10,000 per interval'),
+    v.minValue(1, 'Count must be at least 1'),
+    v.maxValue(10000, 'Count must be at most 10,000'),
   ),
-  frameSize: FrameSizeSchema,
-  priorityTagged: v.boolean(),
+  intervalMs: v.pipe(
+    v.number(),
+    v.minValue(1, 'Interval must be at least 1 ms'),
+    v.maxValue(60000, 'Interval must be at most 60 s'),
+  ),
 });

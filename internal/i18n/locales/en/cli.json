@@ -8,7 +8,7 @@
     "test": {
       "name": "test",
       "summary": "Run network performance tests",
-      "description": "Execute RFC 2544, Y.1564, Y.1731, and other network tests."
+      "description": "Execute RFC 2544, Y.1564 and other network tests."
     },
     "web": {
       "name": "web",
@@ -78,10 +78,10 @@
       "name": "Ethernet Service Activation Test",
       "description": "Service turn-up testing for carrier ethernet."
     },
-    "y1731": {
-      "code": "Y.1731",
-      "name": "Ethernet OAM",
-      "description": "Operations, Administration, and Maintenance for ethernet services."
+    "probe": {
+      "code": "UDP probe",
+      "name": "Round-Trip Delay and Loss",
+      "description": "Round-trip delay and loss with a light stream of UDP frames."
     },
     "rfc2889": {
       "code": "RFC 2889",
@@ -134,13 +134,9 @@
       "name": "Y.1564 Performance Test",
       "description": "Extended performance verification"
     },
-    "frameDelay": {
-      "name": "Frame Delay Test",
-      "description": "OAM-based delay measurement"
-    },
-    "syntheticLoss": {
-      "name": "Synthetic Loss Measurement",
-      "description": "OAM-based loss measurement"
+    "udpProbe": {
+      "name": "UDP Probe",
+      "description": "Round-trip delay and loss, UDP probe"
     },
     "customStream": {
       "name": "Custom Traffic Stream",

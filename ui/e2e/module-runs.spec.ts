@@ -65,9 +65,10 @@ const RUNS: ModuleRun[] = [
   },
   {
     route: '/tests/measure',
-    test: 'y1731_delay',
+    test: 'udp_probe',
     verdict: 'inconclusive',
-    configure: (page) => page.getByTestId('y1731-config-form').getByLabel('Duration (s)').fill('1'),
+    configure: (page) =>
+      page.getByTestId('probe-config-form').getByLabel('Frames to Send').fill('10'),
     returned: (data) => data.FramesReceived,
     timeout: 30_000,
   },

@@ -37,7 +37,7 @@ params:rfc2544.
 params:rfc2889.
 params:pathCheck.
 params:y1564.
-params:y1731.
+params:probe.
 params:tsn.
 params:trafficgen.
 params:mef.
@@ -166,9 +166,9 @@ settings:testConfig.rfc2544.summary.
 settings:testConfig.rfc2889.
 settings:testConfig.pathCheck.tcp.
 settings:testConfig.tsn.summary.
-# Y1731ConfigForm picks between .ccm and .ccmTagged with a ternary and passes
+# ProbeConfigForm picks between .ccm and .ccmTagged with a ternary and passes
 # the resulting variable to t(), so the analyzer sees t(expr), not a literal.
-settings:testConfig.y1731.summary.
+settings:testConfig.probe.summary.
 
 # HelpDrawer and getGlossary index these by the typed production test/term
 # registries. scripts/check-help-i18n.ts validates every concrete key and

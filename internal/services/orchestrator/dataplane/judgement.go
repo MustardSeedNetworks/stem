@@ -246,21 +246,6 @@ func (r *PathRTTResult) Judge() modtypes.Judgement {
 	}
 }
 
-// Judge is inconclusive: the Y.1731 tests take no threshold.
-func (r *Y1731DelayResult) Judge() modtypes.Judgement {
-	return judgeUngraded(uint64(r.FramesSent), uint64(r.FramesReceived))
-}
-
-// Judge is inconclusive: the Y.1731 tests take no threshold.
-func (r *Y1731LossResult) Judge() modtypes.Judgement {
-	return judgeUngraded(r.FramesTx, r.FramesRx)
-}
-
-// Judge is inconclusive: the Y.1731 tests take no threshold.
-func (r *Y1731LoopbackResult) Judge() modtypes.Judgement {
-	return judgeUngraded(r.LBMSent, r.LBRReceived)
-}
-
 // Judge applies the dataplane's verdict to a test that timed frames.
 func (r *TSNLatencyResult) Judge() modtypes.Judgement {
 	if r.Samples == 0 {
@@ -296,4 +281,17 @@ func masterLimited(framesPerSecond float64) modtypes.Judgement {
 	return modtypes.Inconclusive(fmt.Sprintf(
 		"this computer sent at most %.0f frames a second; the device returned all of them, "+
 			"so its own limit is at least that and was not found"+adviceBusy, framesPerSecond))
+}
+
+// Judge is inconclusive: the probe has no limits. One that got nothing back
+// measured nothing (#1731).
+func (r *ProbeResult) Judge() modtypes.Judgement {
+	switch {
+	case r.FramesSent == 0:
+		return notMeasured(ErrNoTrialsRun)
+	case r.FramesReceived == 0:
+		return notMeasured(ErrNoFramesReturned)
+	default:
+		return modtypes.Inconclusive(reasonNoCriteria)
+	}
 }

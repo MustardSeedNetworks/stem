@@ -29,11 +29,7 @@ func GetAllTests() map[string]TestHelp {
 		"pathcheck_throughput": pathCheckThroughput(),
 		"pathcheck_rtt":        pathCheckRTT(),
 
-		// Y.1731 Tests
-		"y1731_delay":    y1731FrameDelay(),
-		"y1731_loss":     y1731FrameLoss(),
-		"y1731_slm":      y1731SyntheticLoss(),
-		"y1731_loopback": y1731Loopback(),
+		"udp_probe": udpProbe(),
 
 		// MEF Tests
 		"mef_config": mefConfig(),

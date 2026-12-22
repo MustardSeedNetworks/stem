@@ -147,7 +147,7 @@ func TestModuleCanRun(t *testing.T) {
 		"rfc2544_throughput", // Benchmark module.
 		"rfc2544_latency",    // Benchmark module.
 		"y1564",              // ServiceTest module.
-		"y1731_delay",        // Measure module.
+		"udp_probe",          // Measure module.
 		"custom_stream",      // TrafficGen module.
 		"reflect",            // Reflector module.
 		"invalid",            // Nonexistent.

@@ -1,7 +1,7 @@
 /*
  * test_protocols.c - Unit Tests for Protocol Modules
  *
- * Tests Y.1564, TSN, Y.1731, MEF, and RFC 2889 configuration functions.
+ * Tests Y.1564, TSN, UDP probe, MEF, and RFC 2889 configuration functions.
  *
  * Copyright (c) 2025 Mustard Seed Networks. All rights reserved.
  */
@@ -78,33 +78,17 @@ TEST(y1564_default_config_services)
 }
 
 /* ============================================================================
- * Y.1731 Default Configuration Tests
+ * UDP Probe Default Configuration Tests
  * ============================================================================ */
 
-TEST(y1731_default_mep_config_values)
+TEST(probe_default_config_values)
 {
-    y1731_mep_config_t config;
-    y1731_default_mep_config(&config);
+    probe_config_t config;
+    probe_default_config(&config);
 
-    ASSERT_EQ(1, config.mep_id);
-    ASSERT_EQ(MEG_LEVEL_CUSTOMER, config.meg_level);
-    ASSERT_EQ(CCM_1S, config.ccm_interval);
-    ASSERT_EQ(7, config.priority);
-    ASSERT_TRUE(config.enabled);
-}
-
-TEST(y1731_default_mep_config_null)
-{
-    y1731_default_mep_config(NULL);
-    ASSERT_TRUE(1);
-}
-
-TEST(y1731_default_mep_meg_id)
-{
-    y1731_mep_config_t config;
-    y1731_default_mep_config(&config);
-
-    ASSERT_STR_EQ("DEFAULT-MEG", config.meg_id);
+    ASSERT_GT(config.frame_size, EXTENDED_MIN_FRAME_SIZE);
+    ASSERT_GT(config.count, 0);
+    ASSERT_GT(config.interval_ms, 0);
 }
 
 /* ============================================================================
@@ -336,45 +320,9 @@ TEST(burst_size_validation)
  * CCM Interval Tests
  * ============================================================================ */
 
-TEST(ccm_interval_values)
-{
-    /* Verify CCM interval enum values make sense */
-    ASSERT_EQ(0, CCM_INVALID);
-    ASSERT_EQ(1, CCM_3_33MS);
-    ASSERT_EQ(2, CCM_10MS);
-    ASSERT_EQ(3, CCM_100MS);
-    ASSERT_EQ(4, CCM_1S);
-    ASSERT_EQ(5, CCM_10S);
-    ASSERT_EQ(6, CCM_1MIN);
-    ASSERT_EQ(7, CCM_10MIN);
-}
-
-TEST(ccm_interval_ms_mapping)
-{
-    /* Map intervals to milliseconds */
-    uint32_t intervals_ms[] = {0, 3, 10, 100, 1000, 10000, 60000, 600000};
-
-    ASSERT_EQ(1000, intervals_ms[CCM_1S]);
-    ASSERT_EQ(100, intervals_ms[CCM_100MS]);
-}
-
 /* ============================================================================
  * MEG Level Tests
  * ============================================================================ */
-
-TEST(meg_level_values)
-{
-    ASSERT_EQ(0, MEG_LEVEL_CUSTOMER);
-    ASSERT_EQ(3, MEG_LEVEL_PROVIDER);
-    ASSERT_EQ(7, MEG_LEVEL_OPERATOR);
-}
-
-TEST(meg_level_hierarchy)
-{
-    /* Operator > Provider > Customer */
-    ASSERT_GT(MEG_LEVEL_OPERATOR, MEG_LEVEL_PROVIDER);
-    ASSERT_GT(MEG_LEVEL_PROVIDER, MEG_LEVEL_CUSTOMER);
-}
 
 /* ============================================================================
  * Test Type Enum Tests
@@ -436,10 +384,8 @@ int main(void)
     RUN_TEST(y1564_default_config_null);
     RUN_TEST(y1564_default_config_services);
 
-    TEST_SUITE("Y.1731 Configuration");
-    RUN_TEST(y1731_default_mep_config_values);
-    RUN_TEST(y1731_default_mep_config_null);
-    RUN_TEST(y1731_default_mep_meg_id);
+    TEST_SUITE("UDP Probe Configuration");
+    RUN_TEST(probe_default_config_values);
 
     TEST_SUITE("TSN Configuration");
     RUN_TEST(tsn_default_config_values);
@@ -478,14 +424,6 @@ int main(void)
     RUN_TEST(cir_percentage_of_line_rate);
     RUN_TEST(cir_eir_combined);
     RUN_TEST(burst_size_validation);
-
-    TEST_SUITE("CCM Intervals");
-    RUN_TEST(ccm_interval_values);
-    RUN_TEST(ccm_interval_ms_mapping);
-
-    TEST_SUITE("MEG Levels");
-    RUN_TEST(meg_level_values);
-    RUN_TEST(meg_level_hierarchy);
 
     TEST_SUITE("Test Types");
     RUN_TEST(test_type_values);

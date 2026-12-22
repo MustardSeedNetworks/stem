@@ -47,8 +47,8 @@
     "loading": "Cargando ejecuciones"
   },
   "measure": {
-    "description": "Medición Y.1731 OAM de retardo / pérdida / pérdida sintética.",
-    "label": "OAM (Y.1731)"
+    "description": "Retardo de ida y vuelta y pérdida, sonda UDP.",
+    "label": "Sonda UDP"
   },
   "reflector": {
     "description": "Reflector de bucle: devuelve las tramas al test master para la medición de extremo a extremo.",

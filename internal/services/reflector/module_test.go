@@ -122,7 +122,7 @@ func TestModuleCanRun(t *testing.T) {
 		"rfc2544_frame_loss",   // Benchmark module.
 		"y1564",                // ServiceTest module.
 		"y1564_config",         // ServiceTest module.
-		"y1731_delay",          // Measure module.
+		"udp_probe",            // Measure module.
 		"rfc2889_forwarding",   // Certify module.
 		"pathcheck_throughput", // Certify module.
 		"custom_stream",        // TrafficGen module.

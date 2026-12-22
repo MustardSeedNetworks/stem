@@ -28,8 +28,8 @@ const (
 		"The usefulness of a round-trip FDV is questionable (ITU-T Y.1564 clause 8.2.2.3)."
 	methodMEF = informationRates + "Round trip, approximating the one-way metrics (MEF 48.1 section 10.1.3). MFD is the mean delay and " +
 		"FDR is the 99.9th percentile of delay minus the minimum. The FD percentile and IFDV are not measured."
-	methodY1731Delay = "Round trip. The delay range is the maximum minus the minimum. It is not the frame delay " +
-		"variation of ITU-T G.8013/Y.1731, which compares pairs of frames."
+	methodProbe = "UDP frames looped back by the reflector: round-trip time and loss. They are not Ethernet OAM frames " +
+		"(ITU-T G.8013/Y.1731). RTTRangeUs is the maximum less the minimum."
 	methodRFC2889 = "One pair of switch ports: the test master on one, the reflector on the other. Each frame crosses the " +
 		"switch twice, and a loss may be on either pass. Throughput is RFC 2889 section 5.1.4.1; the forwarding rates " +
 		"are section 5.1.4.2, each with the load that was offered."

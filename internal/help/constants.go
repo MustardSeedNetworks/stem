@@ -12,7 +12,7 @@ const (
 	StandardPathUDP  = "Path (UDP)"
 	StandardY1564    = "Y.1564"
 	StandardITUY1564 = "ITU-T Y.1564"
-	StandardITUY1731 = "ITU-T Y.1731"
+	StandardProbe    = "UDP probe"
 	StandardMEF      = "MEF"
 	StandardTSN      = "TSN"
 	TermCIR          = "CIR"
@@ -68,7 +68,7 @@ const (
 	CatRFC2889   = "rfc2889"
 	CatPathCheck = "pathcheck"
 	CatY1564     = "y1564"
-	CatY1731     = "y1731"
+	CatProbe     = "probe"
 	CatMEF       = "mef"
 	CatTSN       = "tsn"
 

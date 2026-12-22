@@ -121,10 +121,10 @@ const staticPages: PageDef[] = [
   {
     path: '/tests/measure',
     section: 'tests',
-    help: { initialTab: 'tests', initialTestId: 'y1731_delay' },
+    help: { initialTab: 'tests', initialTestId: 'udp_probe' },
     i18nKey: 'measure',
     component: MeasurePage,
-    testGroups: ['y1731'],
+    testGroups: ['probe'],
   },
   {
     path: '/tests/certify',

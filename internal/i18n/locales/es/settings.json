@@ -225,27 +225,12 @@
         "tooltip": "Comprobar el RTT base con tramas UDP del tamaño de un segmento TCP."
       }
     },
-    "y1731": {
-      "title": "Y.1731 OAM",
-      "delay": {
-        "name": "Retardo de Trama",
-        "desc": "Retardo unidireccional",
-        "tooltip": "Medir el retardo de trama unidireccional usando marcas de tiempo sincronizadas."
-      },
-      "loss": {
-        "name": "Ratio de Pérdida de Tramas",
-        "desc": "Medición de pérdida",
-        "tooltip": "Calcular el ratio de pérdida de tramas durante el intervalo de medición."
-      },
-      "slm": {
-        "name": "Pérdida Sintética",
-        "desc": "Medición de pérdida sintética",
-        "tooltip": "Medir pérdida usando tramas de prueba sintéticas (SLM/SLR)."
-      },
-      "loopback": {
-        "name": "Loopback",
-        "desc": "Prueba de conectividad",
-        "tooltip": "Verificar conectividad MEP a MEP usando mensajes de loopback."
+    "probe": {
+      "title": "Sonda UDP",
+      "probe": {
+        "name": "Sonda UDP",
+        "desc": "Retardo de ida y vuelta y pérdida",
+        "tooltip": "Enviar tramas UDP a intervalos regulares y medir las que vuelven. No es OAM de Ethernet: no puede probar un MEP."
       }
     },
     "mef": {
@@ -378,38 +363,15 @@
         "duration": "Duración: {{duration}} s + {{warmup}} s de calentamiento"
       }
     },
-    "y1731": {
-      "mep": {
-        "title": "Configuración de MEP/MEG",
-        "mepId": "MEP ID",
-        "megLevel": "Nivel de MEG",
-        "megId": "MEG ID"
-      },
-      "oam": {
-        "title": "Parámetros OAM",
-        "ccm": "Intervalo de CCM",
-        "priority": "Prioridad",
-        "tagged": "Usar etiquetado de prioridad (802.1Q)"
-      },
+    "probe": {
       "measurement": {
-        "title": "Parámetros de medición",
+        "title": "Parámetros de la sonda",
         "frameSize": "Tamaño de trama",
-        "interval": "Intervalo de medición (ms)",
-        "count": "Tramas por intervalo",
-        "duration": "Duración (s)"
-      },
-      "tests": {
-        "delay": "Medición de retardo",
-        "loss": "Pérdida de tramas",
-        "slm": "Pérdida sintética",
-        "loopback": "Loopback"
+        "interval": "Intervalo (ms)",
+        "count": "Tramas que enviar"
       },
       "summary": {
-        "mep": "MEP: {{mep}} | Nivel: {{level}} | MEG: {{meg}}",
-        "ccm": "CCM: {{ccm}} | Prioridad: {{priority}}",
-        "ccmTagged": "CCM: {{ccm}} | Prioridad: {{priority}} (etiquetado)",
-        "frame": "Trama: {{size}} B | Intervalo: {{interval}} ms | Recuento: {{count}}",
-        "duration": "Duración: {{duration}} s"
+        "frame": "Trama: {{size}} B | Intervalo: {{interval}} ms | Recuento: {{count}}"
       }
     },
     "rfc2889": {

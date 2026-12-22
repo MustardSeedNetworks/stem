@@ -257,7 +257,7 @@ describe('help for the page it is opened on', () => {
     '/tests/benchmark': 'Throughput Test',
     '/tests/servicetest': 'Y.1564 Service Configuration Test',
     '/tests/trafficgen': 'Custom Traffic Stream',
-    '/tests/measure': 'Frame Delay Measurement',
+    '/tests/measure': 'UDP Probe',
     '/tests/certify': 'TSN Round-Trip Latency Test',
     '/results': 'Results',
   };
@@ -297,16 +297,16 @@ describe('help for the page it is opened on', () => {
     help();
     expect(await screen.findByTestId('help-drawer')).toHaveTextContent('Throughput Test');
     fireEvent.click(rail().getByTestId('nav-tests-measure'));
-    await title('OAM');
+    await title('UDP probe');
     await waitFor(closed);
 
     help();
-    expect(await screen.findByTestId('help-drawer')).toHaveTextContent('Frame Delay Measurement');
+    expect(await screen.findByTestId('help-drawer')).toHaveTextContent('UDP Probe');
     act(() => window.history.back());
     await title('Throughput');
     await waitFor(closed);
     act(() => window.history.forward());
-    await title('OAM');
+    await title('UDP probe');
     closed();
   });
 });

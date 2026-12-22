@@ -105,7 +105,7 @@ func helpCmd(args []string) {
 	)
 	_, _ = fmt.Fprintln(
 		os.Stdout,
-		"  Categories: rfc2544, y1564, rfc2889, pathcheck, y1731, mef, tsn",
+		"  Categories: rfc2544, y1564, rfc2889, pathcheck, probe, mef, tsn",
 	)
 	_, _ = fmt.Fprintln(os.Stdout, "\nUse 'stem help tests' for a complete list of tests.")
 	_, _ = fmt.Fprintln(os.Stdout, "Use 'stem glossary' for network terminology definitions.")

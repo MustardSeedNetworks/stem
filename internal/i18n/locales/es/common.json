@@ -211,8 +211,8 @@
     "label": "Rol del Stem",
     "reflector": "Reflector",
     "testMaster": "Test Master",
-    "reflectorDescription": "Loopback pasivo — devuelve las tramas a un Test Master para medición extremo a extremo.",
-    "testMasterDescription": "Pruebas activas — ejecuta módulos RFC 2544, Y.1564, Y.1731, MEF, TSN y generación de tráfico.",
+    "reflectorDescription": "Loopback pasivo — devuelve las tramas a un Test Master para medicion extremo a extremo.",
+    "testMasterDescription": "Pruebas activas — ejecuta módulos RFC 2544, Y.1564, MEF, TSN y generación de tráfico.",
     "confirm": {
       "confirmLabel": "Cambiar rol",
       "toReflector": {
@@ -361,8 +361,8 @@
           "pitch": "Flujos de tráfico personalizados con el tamaño de trama, la tasa y el patrón que elija, para cargar una ruta que las suites estándar no describen."
         },
         "measure": {
-          "name": "OAM (Y.1731)",
-          "pitch": "Supervisión del rendimiento según Y.1731: retardo de trama, pérdida de trama, medición sintética de pérdida y bucle invertido contra un MEP par."
+          "name": "Sonda UDP",
+          "pitch": "Retardo de ida y vuelta y pérdida frente a un reflector, con un flujo ligero de tramas UDP."
         },
         "certify": {
           "name": "Conformidad (RFC 2889 / TSN)",

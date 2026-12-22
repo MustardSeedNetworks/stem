@@ -10,6 +10,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 	reflectorConfig "github.com/MustardSeedNetworks/stem/internal/reflector/config"
 	reflectorDP "github.com/MustardSeedNetworks/stem/internal/reflector/dataplane"
+	"github.com/MustardSeedNetworks/stem/internal/services/measure"
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 	"github.com/MustardSeedNetworks/stem/internal/services/reflector"
 )
@@ -173,8 +174,8 @@ func convertToModuleConfig(iface, testType string, cfg *TestConfig) *modtypes.Te
 		populatePathCheckParams(modCfg, cfg.PathCheck)
 	case IsServiceActivationTest(testType) && cfg.Y1564 != nil:
 		populateY1564Params(modCfg, cfg.Y1564)
-	case isY1731Test(testType) && cfg.Y1731 != nil:
-		populateY1731Params(modCfg, cfg.Y1731)
+	case isProbeTest(testType) && cfg.Probe != nil:
+		populateProbeParams(modCfg, cfg.Probe)
 	case isTSNTest(testType) && cfg.TSN != nil:
 		populateTSNParams(modCfg, cfg.TSN)
 	case isTrafficGenTest(testType) && cfg.TrafficGen != nil:
@@ -208,8 +209,8 @@ func IsServiceActivationTest(testType string) bool {
 	return strings.HasPrefix(testType, "y1564") || strings.HasPrefix(testType, "mef")
 }
 
-func isY1731Test(testType string) bool {
-	return strings.HasPrefix(testType, "y1731")
+func isProbeTest(testType string) bool {
+	return testType == measure.TestUDPProbe
 }
 
 func isTSNTest(testType string) bool {
@@ -267,20 +268,11 @@ func populateY1564Params(modCfg *modtypes.TestConfig, c *Y1564TestConfig) {
 	modCfg.Params["fdv_threshold_ms"] = c.FDVThreshold
 }
 
-// populateY1731Params populates the params map with Y.1731 config.
-func populateY1731Params(modCfg *modtypes.TestConfig, c *Y1731TestConfig) {
-	modCfg.Duration = int(c.Duration)
+// populateProbeParams populates the params map with the probe config.
+func populateProbeParams(modCfg *modtypes.TestConfig, c *ProbeTestConfig) {
 	modCfg.FrameSize = c.FrameSize
-	modCfg.Params["mep_id"] = c.MepID
-	modCfg.Params["meg_level"] = c.MegLevel
-	modCfg.Params["meg_id"] = c.MegID
-	modCfg.Params["ccm_interval"] = c.CCMInterval
-	modCfg.Params["priority"] = c.Priority
-	modCfg.Params["duration"] = c.Duration
-	modCfg.Params["interval_ms"] = c.IntervalMs
 	modCfg.Params["count"] = c.Count
-	modCfg.Params["frame_size"] = c.FrameSize
-	modCfg.Params["priority_tagged"] = c.PriorityTagged
+	modCfg.Params["interval_ms"] = c.IntervalMs
 }
 
 // populateTSNParams populates the params map with TSN config.

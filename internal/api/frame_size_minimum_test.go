@@ -31,7 +31,7 @@ func TestExtendedFormatsRejectFramesBelowTheirMinimum(t *testing.T) {
 		{"tsn", "tsn_latency", fmt.Sprintf(`{"tsn":{"frameSize":%d}}`, tooSmall)},
 		{"trafficGen", "custom_stream", fmt.Sprintf(`{"trafficGen":{"frameSize":%d}}`, tooSmall)},
 		{"y1564", "y1564", fmt.Sprintf(`{"y1564":{"frameSizes":[%d]}}`, tooSmall)},
-		{"y1731", "y1731_delay", fmt.Sprintf(`{"y1731":{"frameSize":%d}}`, tooSmall)},
+		{"probe", "udp_probe", fmt.Sprintf(`{"probe":{"frameSize":%d}}`, tooSmall)},
 	}
 
 	for _, tc := range cases {

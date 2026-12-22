@@ -43,7 +43,7 @@ func uiOfferedTestIDs(t *testing.T) map[string]string {
 // the whole run with "unknown test type" (#1708).
 func TestUIOfferedTestsStartARun(t *testing.T) {
 	ids := uiOfferedTestIDs(t)
-	if len(ids) < 20 {
+	if len(ids) < 15 {
 		t.Fatalf("found %d UI test ids; the extraction is broken, not the UI", len(ids))
 	}
 

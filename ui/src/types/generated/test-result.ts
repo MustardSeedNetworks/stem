@@ -42,7 +42,7 @@ export interface TestConfig {
   rfc2889?: RFC2889TestConfig;
   pathCheck?: PathCheckTestConfig;
   y1564?: Y1564TestConfig;
-  y1731?: Y1731TestConfig;
+  probe?: ProbeTestConfig;
   tsn?: TSNTestConfig;
   trafficGen?: TrafficGenTestConfig;
 }
@@ -88,17 +88,10 @@ export interface Y1564TestConfig {
   fdThreshold: number;
   fdvThreshold: number;
 }
-export interface Y1731TestConfig {
-  mepId: number;
-  megLevel: number;
-  megId: string;
-  ccmInterval: number;
-  priority: number;
-  duration: number;
-  intervalMs: number;
-  count: number;
+export interface ProbeTestConfig {
   frameSize: number;
-  priorityTagged: boolean;
+  count: number;
+  intervalMs: number;
 }
 export interface TSNTestConfig {
   duration: number;

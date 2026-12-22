@@ -3,6 +3,7 @@
 package measure
 
 import (
+	"cmp"
 	"fmt"
 
 	"github.com/MustardSeedNetworks/stem/internal/packetpath"
@@ -10,25 +11,19 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/services/orchestrator/dataplane"
 )
 
+// Defaults for a run that sets none, as in the web UI.
 const (
-	// Y.1731 defaults - aligned with WebUI.
-	defaultMEPID       = 1
-	defaultMEGLevel    = 4            // Match WebUI: service level.
-	defaultCCMInterval = 1000         // Match WebUI: 1000ms (1s).
-	defaultPriority    = uint8(6)     // Match WebUI: priority 6.
-	defaultDuration    = 60           // Match WebUI: 60 seconds.
-	defaultIntervalMs  = 100          // Match WebUI: 100ms measurement cadence.
-	defaultCount       = 10           // 10 frames per interval.
-	defaultFrameSize   = 128          // Match WebUI: 128 bytes (the payload needs 70).
-	defaultMEGID       = "MSN-MEG-01" // Match WebUI default MEG ID.
+	defaultFrameSize  = 128 // the payload needs 70
+	defaultCount      = 10
+	defaultIntervalMs = 100
 )
 
 // Executor wraps the Measure module with test execution capability.
-// Y.1731 OAM tests execute via the dataplane on supported platforms.
+// The probe runs via the dataplane on supported platforms.
 type Executor struct {
 	*Module
 
-	dp Y1731Dataplane
+	dp ProbeDataplane
 }
 
 // NewExecutor creates a new Measure executor backed by the real cgo
@@ -37,7 +32,7 @@ type Executor struct {
 // This is the production constructor. Tests that want to exercise the
 // executor's dispatch logic without invoking the real C dataplane should
 // use NewExecutorWithDataplane and pass a mock that satisfies
-// Y1731Dataplane.
+// ProbeDataplane.
 func NewExecutor(iface string) (*Executor, error) {
 	ctx, err := dataplane.NewContext(iface)
 	if err != nil {
@@ -51,11 +46,11 @@ func NewExecutor(iface string) (*Executor, error) {
 }
 
 // NewExecutorWithDataplane creates a Measure executor backed by any
-// implementation of Y1731Dataplane.
+// implementation of ProbeDataplane.
 //
 // Production callers should use NewExecutor; this constructor exists to
 // allow tests to inject a mock dataplane.
-func NewExecutorWithDataplane(dp Y1731Dataplane) *Executor {
+func NewExecutorWithDataplane(dp ProbeDataplane) *Executor {
 	return &Executor{
 		Module: New(),
 		dp:     dp,
@@ -81,7 +76,7 @@ func (e *Executor) Cancel() {
 	}
 }
 
-// Execute runs a Y.1731 OAM test.
+// Execute runs the UDP probe.
 func (e *Executor) Execute(testType string, cfg *modtypes.TestConfig) (*modtypes.Result, error) {
 	if !e.CanRun(testType) {
 		return nil, fmt.Errorf("measure module cannot run test type: %s", testType)
@@ -101,24 +96,7 @@ func (e *Executor) Execute(testType string, cfg *modtypes.TestConfig) (*modtypes
 			fmt.Errorf("configure measure dataplane: %w", err)
 	}
 
-	ycfg := buildY1731Config(cfg)
-
-	var data modtypes.Judged
-	var runErr error
-
-	switch testType {
-	case "y1731_delay":
-		data, runErr = e.dp.RunY1731DelayTest(ycfg)
-	case "y1731_loss":
-		data, runErr = e.dp.RunY1731LossTest(ycfg)
-	case "y1731_slm":
-		data, runErr = e.dp.RunY1731SyntheticLossTest(ycfg)
-	case "y1731_loopback":
-		data, runErr = e.dp.RunY1731LoopbackTest(ycfg)
-	default:
-		return nil, modtypes.ErrTestNotImplemented
-	}
-
+	data, runErr := e.dp.RunProbeTest(buildProbeConfig(cfg))
 	if runErr != nil {
 		return modtypes.NewErrorResult(testType, ModuleName, runErr),
 			fmt.Errorf("measure %s failed: %w", testType, runErr)
@@ -126,29 +104,13 @@ func (e *Executor) Execute(testType string, cfg *modtypes.TestConfig) (*modtypes
 	return modtypes.NewResult(testType, ModuleName, nil, data), nil
 }
 
-func buildY1731Config(cfg *modtypes.TestConfig) *dataplane.Y1731Config {
-	config := &dataplane.Y1731Config{
-		MEPID:          modtypes.GetUint32Param(cfg.Params, "mep_id", defaultMEPID),
-		MEGLevel:       modtypes.GetUint32Param(cfg.Params, "meg_level", defaultMEGLevel),
-		MEGID:          modtypes.GetStringParam(cfg.Params, "meg_id", defaultMEGID),
-		CCMInterval:    modtypes.GetUint32Param(cfg.Params, "ccm_interval", defaultCCMInterval),
-		Priority:       modtypes.GetUint8Param(cfg.Params, "priority", defaultPriority),
-		DurationSec:    modtypes.SafeIntToUint32(cfg.Duration),
-		IntervalMs:     modtypes.GetUint32Param(cfg.Params, "interval_ms", defaultIntervalMs),
-		Count:          modtypes.GetUint32Param(cfg.Params, "count", defaultCount),
-		FrameSize:      cfg.FrameSize,
-		PriorityTagged: modtypes.GetBoolParam(cfg.Params, "priority_tagged", true), // Match WebUI.
+// buildProbeConfig applies the defaults to whatever cfg leaves at 0.
+func buildProbeConfig(cfg *modtypes.TestConfig) *dataplane.ProbeConfig {
+	return &dataplane.ProbeConfig{
+		FrameSize:  cmp.Or(cfg.FrameSize, defaultFrameSize),
+		Count:      cmp.Or(modtypes.GetUint32Param(cfg.Params, "count", 0), defaultCount),
+		IntervalMs: cmp.Or(modtypes.GetUint32Param(cfg.Params, "interval_ms", 0), defaultIntervalMs),
 	}
-
-	if config.DurationSec == 0 {
-		config.DurationSec = modtypes.GetUint32Param(cfg.Params, "duration_sec", defaultDuration)
-	}
-
-	if config.FrameSize == 0 {
-		config.FrameSize = modtypes.GetUint32Param(cfg.Params, "frame_size", defaultFrameSize)
-	}
-
-	return config
 }
 
 // PacketPath reports the packet path the test master's last run reached.

@@ -12,13 +12,13 @@
 import { useQuery } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PathCheckConfig } from '../components/PathCheckConfigForm';
+import type { ProbeConfig } from '../components/ProbeConfigForm';
 import type { RFC2544Config } from '../components/RFC2544ConfigForm';
 import type { RFC2889Config } from '../components/RFC2889ConfigForm';
 import { useTestProgress } from '../components/TestProgressBar';
 import type { TrafficGenConfig } from '../components/TrafficGenConfigForm';
 import type { TSNConfig } from '../components/TSNConfigForm';
 import type { Y1564Config } from '../components/Y1564ConfigForm';
-import type { Y1731Config } from '../components/Y1731ConfigForm';
 import { useRole } from '../contexts/RoleContext';
 import { supportsFrameMix } from '../forms/frameMix';
 import { type ApiError, failureFromResponse, toActionError } from '../lib/apiError';
@@ -165,7 +165,7 @@ export function buildTestConfig(
     rfc2889: RFC2889Config;
     pathCheck: PathCheckConfig;
     y1564: Y1564Config;
-    y1731: Y1731Config;
+    probe: ProbeConfig;
     tsn: TSNConfig;
     trafficGen: TrafficGenConfig;
   },
@@ -182,7 +182,7 @@ export function buildTestConfig(
     y1564: { y1564: mix && emix ? { ...y1564, emix } : y1564 },
     // MEF 48/49 service activation is configured by the Y.1564 form.
     mef: { y1564 },
-    y1731: { y1731: configs.y1731 },
+    udp_probe: { probe: configs.probe },
     tsn: { tsn: configs.tsn },
   };
 
@@ -251,7 +251,7 @@ export function useTestExecution(): UseTestExecution {
     rfc2889Config,
     pathCheckConfig,
     y1564Config,
-    y1731Config,
+    probeConfig,
     tsnConfig,
     trafficGenConfig,
   } = useTestStore();
@@ -400,7 +400,7 @@ export function useTestExecution(): UseTestExecution {
           rfc2889: rfc2889Config,
           pathCheck: pathCheckConfig,
           y1564: y1564Config,
-          y1731: y1731Config,
+          probe: probeConfig,
           tsn: tsnConfig,
           trafficGen: trafficGenConfig,
         };
@@ -447,7 +447,7 @@ export function useTestExecution(): UseTestExecution {
       trafficGenConfig,
       tsnConfig,
       y1564Config,
-      y1731Config,
+      probeConfig,
       setIsStartingTest,
       setTestStartError,
       setStopOutcome,

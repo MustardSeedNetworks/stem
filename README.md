@@ -45,7 +45,7 @@ picked, configured and run. The module id is what the CLI and API use.
 | **Throughput (RFC 2544)** | `benchmark` | RFC 2544 | throughput, latency, frame loss, back-to-back, system recovery, reset |
 | **Service activation (Y.1564)** | `servicetest` | ITU-T Y.1564, MEF 48/49 | config + performance test at the CIR, full service test (EIR, CBS and EBS settings have no effect) |
 | **Traffic generator** | `trafficgen` | custom | scriptable stream generation |
-| **OAM (Y.1731)** | `measure` | ITU-T Y.1731 | delay, loss, synthetic loss measurement, loopback (OAM) |
+| **UDP probe** | `measure` | none | round-trip delay and loss |
 | **Compliance (RFC 2889 / TSN)** | `certify` | RFC 2889 | Two-port switch forwarding, UDP path checks, round-trip latency against TSN limits |
 
 ### Interfaces
@@ -144,7 +144,7 @@ internal/
 │   ├── benchmark/  (RFC 2544)
 │   ├── servicetest/(Y.1564, MEF)
 │   ├── trafficgen/
-│   ├── measure/    (Y.1731)
+│   ├── measure/    (UDP probe)
 │   ├── certify/    (RFC 2889, path checks, TSN)
 │   └── orchestrator/  test execution + lifecycle
 ├── api/            → HTTP/SSE handlers + WebUI embed
@@ -172,7 +172,7 @@ Two tiers, plus a 14-day trial of the paid one. Free needs no key.
 | Tier | Price | What it unlocks |
 | --- | --- | --- |
 | Free (Reflector) | free | Reflector only — the host serves as a test endpoint for another Stem or a hardware tester |
-| Pro | $1,999/yr | Reflector plus RFC 2544, Y.1564, Y.1731, RFC 2889, MEF, TSN, UDP path checks and custom traffic streams |
+| Pro | $1,999/yr | Reflector plus RFC 2544, Y.1564, RFC 2889, MEF, TSN, UDP path checks, a UDP probe and custom traffic streams |
 | Trial | free, 14 days | Pro features, no key required |
 
 Every entry in that Pro column is a feature name the binary enforces, and

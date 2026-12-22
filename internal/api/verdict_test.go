@@ -36,7 +36,7 @@ type scriptedDataplane struct {
 var (
 	_ benchmark.Dataplane          = (*scriptedDataplane)(nil)
 	_ certify.Dataplane            = (*scriptedDataplane)(nil)
-	_ measure.Y1731Dataplane       = (*scriptedDataplane)(nil)
+	_ measure.ProbeDataplane       = (*scriptedDataplane)(nil)
 	_ servicetest.ServiceDataplane = (*scriptedDataplane)(nil)
 	_ trafficgen.StreamDataplane   = (*scriptedDataplane)(nil)
 )
@@ -124,20 +124,8 @@ func (d *scriptedDataplane) RunMEFFullTest(*dp.MEFConfig) (*dp.MEFConfigResult, 
 	return full.Config, full.Performance, err
 }
 
-func (d *scriptedDataplane) RunY1731DelayTest(*dp.Y1731Config) (*dp.Y1731DelayResult, error) {
-	return scripted[*dp.Y1731DelayResult](d)
-}
-
-func (d *scriptedDataplane) RunY1731LossTest(*dp.Y1731Config) (*dp.Y1731LossResult, error) {
-	return scripted[*dp.Y1731LossResult](d)
-}
-
-func (d *scriptedDataplane) RunY1731SyntheticLossTest(*dp.Y1731Config) (*dp.Y1731LossResult, error) {
-	return scripted[*dp.Y1731LossResult](d)
-}
-
-func (d *scriptedDataplane) RunY1731LoopbackTest(*dp.Y1731Config) (*dp.Y1731LoopbackResult, error) {
-	return scripted[*dp.Y1731LoopbackResult](d)
+func (d *scriptedDataplane) RunProbeTest(*dp.ProbeConfig) (*dp.ProbeResult, error) {
+	return scripted[*dp.ProbeResult](d)
 }
 
 func (d *scriptedDataplane) RunRFC2889ForwardingTest(*dp.RFC2889Config) (*dp.RFC2889ForwardingResult, error) {
@@ -286,21 +274,9 @@ func verdictCases() map[string]verdictCase {
 			missed: &dp.MEFFullResult{Config: mefConfig(false), Performance: &dp.MEFPerfResult{}},
 			silent: &dp.MEFFullResult{Config: mefConfig(true), Performance: &dp.MEFPerfResult{OverallPassed: true}},
 		},
-		"y1731_delay": {
-			ungraded: &dp.Y1731DelayResult{FramesSent: 10, FramesReceived: 1},
-			silent:   &dp.Y1731DelayResult{FramesSent: 10},
-		},
-		"y1731_loss": {
-			ungraded: &dp.Y1731LossResult{FramesTx: 10, FramesRx: 1},
-			silent:   &dp.Y1731LossResult{FramesTx: 10},
-		},
-		"y1731_slm": {
-			ungraded: &dp.Y1731LossResult{FramesTx: 10, FramesRx: 1},
-			silent:   &dp.Y1731LossResult{FramesTx: 10},
-		},
-		"y1731_loopback": {
-			ungraded: &dp.Y1731LoopbackResult{LBMSent: 10, LBRReceived: 1},
-			silent:   &dp.Y1731LoopbackResult{LBMSent: 10},
+		"udp_probe": {
+			ungraded: &dp.ProbeResult{FramesSent: 10, FramesReceived: 10},
+			silent:   &dp.ProbeResult{FramesSent: 10},
 		},
 		"rfc2889_forwarding": {
 			passed: &dp.RFC2889ForwardingResult{FramesTx: 10, FramesRx: 10, ThroughputFps: 10},
@@ -486,19 +462,19 @@ func TestRunOfSeveralTestsPassesOnlyWhenAllDo(t *testing.T) {
 	cases := verdictCases()
 	s, token, iface := startModuleServer(t, func(module string) (api.TestExecutor, error) {
 		if module == measure.ModuleName {
-			return (&scriptedDataplane{measurement: cases["y1731_loss"].ungraded}).executor(module)
+			return (&scriptedDataplane{measurement: cases["udp_probe"].ungraded}).executor(module)
 		}
 		return (&scriptedDataplane{measurement: cases["rfc2544_throughput"].passed}).executor(module)
 	})
 
 	stats := runPlanUntil(t, s, token, iface,
-		`{"testType":"rfc2544_throughput"},{"testType":"y1731_loss"},{"testType":"rfc2544_throughput"}`, "completed")
+		`{"testType":"rfc2544_throughput"},{"testType":"udp_probe"},{"testType":"rfc2544_throughput"}`, "completed")
 	assertStepStatuses(t, stats, "passed", "inconclusive", "passed")
 	stored := storedResult(t, s, token)
 	if stored.Verdict != modtypes.VerdictInconclusive {
 		t.Errorf("run verdict = %q, want inconclusive", stored.Verdict)
 	}
-	if stored.TestType != "rfc2544_throughput, y1731_loss" || stored.Module != "benchmark, measure" {
+	if stored.TestType != "rfc2544_throughput, udp_probe" || stored.Module != "benchmark, measure" {
 		t.Errorf("run is %q on %q, want each test and module named once", stored.TestType, stored.Module)
 	}
 

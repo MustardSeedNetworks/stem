@@ -8,7 +8,7 @@
     "test": {
       "name": "test",
       "summary": "Ejecutar pruebas de rendimiento de red",
-      "description": "Ejecuta pruebas RFC 2544, Y.1564, Y.1731 y otras pruebas de red."
+      "description": "Ejecuta pruebas RFC 2544, Y.1564 y otras pruebas de red."
     },
     "web": {
       "name": "web",
@@ -78,10 +78,10 @@
       "name": "Ethernet Service Activation Test",
       "description": "Pruebas de activación de servicio para carrier ethernet."
     },
-    "y1731": {
-      "code": "Y.1731",
-      "name": "Ethernet OAM",
-      "description": "Operations, Administration and Maintenance para servicios ethernet."
+    "probe": {
+      "code": "Sonda UDP",
+      "name": "Retardo de ida y vuelta y pérdida",
+      "description": "Retardo de ida y vuelta y pérdida con un flujo ligero de tramas UDP."
     },
     "rfc2889": {
       "code": "RFC 2889",
@@ -134,13 +134,9 @@
       "name": "Y.1564 Performance Test",
       "description": "Verificación extendida de rendimiento"
     },
-    "frameDelay": {
-      "name": "Frame Delay Test",
-      "description": "Medición de delay basada en OAM"
-    },
-    "syntheticLoss": {
-      "name": "Synthetic Loss Measurement",
-      "description": "Medición de loss basada en OAM"
+    "udpProbe": {
+      "name": "Sonda UDP",
+      "description": "Retardo de ida y vuelta y perdida, sonda UDP"
     },
     "customStream": {
       "name": "Custom Traffic Stream",

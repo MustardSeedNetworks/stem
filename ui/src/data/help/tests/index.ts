@@ -8,18 +8,18 @@ import type { TestHelp } from '../types';
 import { customTests } from './custom';
 import { mefTests } from './mef';
 import { pathCheckTests } from './pathcheck';
+import { probeTests } from './probe';
 import { rfc2544Tests } from './rfc2544';
 import { rfc2889Tests } from './rfc2889';
 import { tsnTests } from './tsn';
 import { y1564Tests } from './y1564';
-import { y1731Tests } from './y1731';
 
 export const tests: Record<string, TestHelp> = {
   ...rfc2544Tests,
   ...y1564Tests,
   ...rfc2889Tests,
   ...pathCheckTests,
-  ...y1731Tests,
+  ...probeTests,
   ...mefTests,
   ...tsnTests,
   ...customTests,

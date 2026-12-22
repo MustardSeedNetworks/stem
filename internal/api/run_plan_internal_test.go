@@ -25,7 +25,7 @@ func TestRunPlanCarriesPeerIntoModuleConfig(t *testing.T) {
 func TestRunPlanDescribe(t *testing.T) {
 	twoSteps := []RunPlanStep{
 		{TestType: "rfc2544_throughput", Module: "benchmark", Status: stepPassed},
-		{TestType: "y1731_delay", Module: "servicetest", Status: stepRunning},
+		{TestType: "udp_probe", Module: "servicetest", Status: stepRunning},
 	}
 	estimate := int64(120)
 	ninetyRemaining := int64(90)
@@ -64,7 +64,7 @@ func TestRunPlanDescribe(t *testing.T) {
 			},
 			want: Stats{
 				SuiteID: "stem-3", StepsTotal: 2, StepsComplete: 1, CurrentStep: 2,
-				Phase: "Executing y1731_delay", ElapsedSeconds: 30,
+				Phase: "Executing udp_probe", ElapsedSeconds: 30,
 			},
 		},
 		{
@@ -75,7 +75,7 @@ func TestRunPlanDescribe(t *testing.T) {
 			},
 			want: Stats{
 				SuiteID: "stem-4", StepsTotal: 2, StepsComplete: 1, CurrentStep: 2,
-				Phase: "Executing y1731_delay", ElapsedSeconds: 30,
+				Phase: "Executing udp_probe", ElapsedSeconds: 30,
 				EstimatedRemainingSeconds: &ninetyRemaining,
 			},
 		},

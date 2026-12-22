@@ -322,7 +322,7 @@ test_test_types() {
 
     log_header "Additional Standards"
     assert_contains "$list_output" "pathcheck_throughput" "Path checks listed"
-    assert_contains "$list_output" "y1731" "Y.1731 OAM tests listed"
+    assert_contains "$list_output" "udp_probe" "UDP probe listed"
     assert_contains "$list_output" "mef" "MEF tests listed"
     assert_contains "$list_output" "tsn_latency" "TSN test listed"
 

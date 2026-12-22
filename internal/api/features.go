@@ -49,11 +49,8 @@ func featuresByTestType() map[string]string {
 		"mef_perf":     license.FeatureMEF,
 		"mef":          license.FeatureMEF,
 
-		// Y.1731 performance monitoring.
-		"y1731_delay":    license.FeatureY1731,
-		"y1731_loss":     license.FeatureY1731,
-		"y1731_slm":      license.FeatureY1731,
-		"y1731_loopback": license.FeatureY1731,
+		// UDP probe performance monitoring.
+		"udp_probe": license.FeatureY1731,
 
 		// RFC 2889 / path checks / TSN, all three in the certify module.
 		"rfc2889_forwarding":   license.FeatureRFC2889,

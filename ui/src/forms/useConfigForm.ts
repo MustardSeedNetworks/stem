@@ -1,7 +1,7 @@
 /**
  * useConfigForm — shared react-hook-form wiring for stem's test-config forms.
  *
- * The seven ConfigForms (RFC 2544 / 2889, path checks, Y.1564 / 1731, TSN,
+ * The seven ConfigForms (RFC 2544 / 2889, path checks, Y.1564, UDP probe, TSN,
  * TrafficGen) all hold their canonical state in app context (so the
  * test-runner page can read it on dispatch) and accept a `setConfig`
  * callback to push changes back. react-hook-form normally owns form

@@ -391,14 +391,14 @@ func getOAMTerms() map[string]GlossaryEntry {
 			FullName:  "Operations, Administration, and Maintenance",
 			TechDef:   "Network management functions for monitoring, troubleshooting, and maintaining services",
 			LaymanDef: "Built-in tools for checking if the network is healthy and finding problems",
-			Related:   []string{CatY1731, "cfm"},
+			Related:   []string{"y1731", "cfm"},
 		},
 		"cfm": {
 			Term:      "CFM",
 			FullName:  "Connectivity Fault Management",
 			TechDef:   "IEEE 802.1ag standard for detecting, isolating, and reporting connectivity faults",
 			LaymanDef: "Automatic system for finding where network connections are broken",
-			Related:   []string{"oam", CatY1731},
+			Related:   []string{"oam", "y1731"},
 		},
 		"mep": {
 			Term:      "MEP",
@@ -568,12 +568,12 @@ func getStandardsTerms() map[string]GlossaryEntry {
 			FullName:  StandardITUY1564,
 			TechDef:   "ITU standard for Ethernet Service Activation Test methodology",
 			LaymanDef: "The official test for verifying carrier ethernet service quality",
-			Related:   []string{CatY1731, CatMEF},
+			Related:   []string{"y1731", CatMEF},
 		},
-		CatY1731: {
+		"y1731": {
 			Term:      "Y.1731",
-			FullName:  StandardITUY1731,
-			TechDef:   "ITU standard for OAM functions in Ethernet-based networks",
+			FullName:  "ITU-T G.8013/Y.1731",
+			TechDef:   "ITU standard for OAM functions in Ethernet-based networks. Stem does not send its frames",
 			LaymanDef: "Standard for monitoring and maintaining carrier ethernet networks",
 			Related:   []string{CatY1564, "oam"},
 		},
@@ -629,7 +629,7 @@ func GetGlossaryTermsByCategory() map[string][]string {
 			"congestion", "buffer", "buffer_bloat", "queue", "hol_blocking",
 		},
 		"Standards": {
-			CatRFC2544, CatRFC2889, "rfc6349", CatY1564, CatY1731,
+			CatRFC2544, CatRFC2889, "rfc6349", CatY1564, "y1731",
 		},
 	}
 }

@@ -192,7 +192,7 @@ type TestConfig struct {
 	RFC2889    *RFC2889TestConfig    `json:"rfc2889,omitempty"`
 	PathCheck  *PathCheckTestConfig  `json:"pathCheck,omitempty"`
 	Y1564      *Y1564TestConfig      `json:"y1564,omitempty"`
-	Y1731      *Y1731TestConfig      `json:"y1731,omitempty"`
+	Probe      *ProbeTestConfig      `json:"probe,omitempty"`
 	TSN        *TSNTestConfig        `json:"tsn,omitempty"`
 	TrafficGen *TrafficGenTestConfig `json:"trafficGen,omitempty"`
 }
@@ -247,18 +247,11 @@ type Y1564TestConfig struct {
 	FDVThreshold       float64                  `json:"fdvThreshold"`       // Frame Delay Variation ms
 }
 
-// Y1731TestConfig matches frontend Y1731Config.
-type Y1731TestConfig struct {
-	MepID          uint32 `json:"mepId"`
-	MegLevel       uint32 `json:"megLevel"`
-	MegID          string `json:"megId"`
-	CCMInterval    uint32 `json:"ccmInterval"`
-	Priority       uint8  `json:"priority"`
-	Duration       uint32 `json:"duration"`
-	IntervalMs     uint32 `json:"intervalMs"`
-	Count          uint32 `json:"count"`
-	FrameSize      uint32 `json:"frameSize"`
-	PriorityTagged bool   `json:"priorityTagged"`
+// ProbeTestConfig matches frontend ProbeConfig.
+type ProbeTestConfig struct {
+	FrameSize  uint32 `json:"frameSize"`
+	Count      uint32 `json:"count"`      // frames to send
+	IntervalMs uint32 `json:"intervalMs"` // one frame every this long
 }
 
 // TSNTestConfig matches frontend TSNConfig.

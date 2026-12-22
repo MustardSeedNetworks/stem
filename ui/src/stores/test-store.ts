@@ -17,13 +17,13 @@
 import { create } from 'zustand';
 import { devtools } from 'zustand/middleware';
 import { defaultPathCheckConfig, type PathCheckConfig } from '../components/PathCheckConfigForm';
+import { defaultProbeConfig, type ProbeConfig } from '../components/ProbeConfigForm';
 import { defaultRFC2544Config, type RFC2544Config } from '../components/RFC2544ConfigForm';
 import { defaultRFC2889Config, type RFC2889Config } from '../components/RFC2889ConfigForm';
 import type { ReflectorProfile } from '../components/settings/types';
 import { defaultTrafficGenConfig, type TrafficGenConfig } from '../components/TrafficGenConfigForm';
 import { defaultTSNConfig, type TSNConfig } from '../components/TSNConfigForm';
 import { defaultY1564Config, type Y1564Config } from '../components/Y1564ConfigForm';
-import { defaultY1731Config, type Y1731Config } from '../components/Y1731ConfigForm';
 import type { ApiError } from '../lib/apiError';
 
 /**
@@ -57,7 +57,7 @@ interface TestState {
   rfc2889Config: RFC2889Config;
   pathCheckConfig: PathCheckConfig;
   y1564Config: Y1564Config;
-  y1731Config: Y1731Config;
+  probeConfig: ProbeConfig;
   tsnConfig: TSNConfig;
   trafficGenConfig: TrafficGenConfig;
 }
@@ -74,7 +74,7 @@ interface TestActions {
   setRFC2889Config: (update: SetState<RFC2889Config>) => void;
   setPathCheckConfig: (update: SetState<PathCheckConfig>) => void;
   setY1564Config: (update: SetState<Y1564Config>) => void;
-  setY1731Config: (update: SetState<Y1731Config>) => void;
+  setProbeConfig: (update: SetState<ProbeConfig>) => void;
   setTSNConfig: (update: SetState<TSNConfig>) => void;
   setTrafficGenConfig: (update: SetState<TrafficGenConfig>) => void;
 }
@@ -98,7 +98,7 @@ export const useTestStore = create<TestStore>()(
       rfc2889Config: defaultRFC2889Config,
       pathCheckConfig: defaultPathCheckConfig,
       y1564Config: defaultY1564Config,
-      y1731Config: defaultY1731Config,
+      probeConfig: defaultProbeConfig,
       tsnConfig: defaultTSNConfig,
       trafficGenConfig: defaultTrafficGenConfig,
       setSelectedTests: (u) =>
@@ -137,8 +137,8 @@ export const useTestStore = create<TestStore>()(
         ),
       setY1564Config: (u) =>
         set((s) => ({ y1564Config: resolve(u, s.y1564Config) }), false, 'setY1564Config'),
-      setY1731Config: (u) =>
-        set((s) => ({ y1731Config: resolve(u, s.y1731Config) }), false, 'setY1731Config'),
+      setProbeConfig: (u) =>
+        set((s) => ({ probeConfig: resolve(u, s.probeConfig) }), false, 'setProbeConfig'),
       setTSNConfig: (u) =>
         set((s) => ({ tsnConfig: resolve(u, s.tsnConfig) }), false, 'setTSNConfig'),
       setTrafficGenConfig: (u) =>

@@ -1053,148 +1053,25 @@ typedef struct {
 } pathcheck_config_t;
 
 /* ============================================================================
- * ITU-T Y.1731 - Ethernet OAM Performance Monitoring Types
- * ============================================================================
- *
- * Y.1731 defines OAM functions for Carrier Ethernet networks:
- * - Continuity Check (CC) - Fault detection
- * - Loopback (LB) - Connectivity verification
- * - Delay Measurement (DM) - One-way and two-way delay
- * - Loss Measurement (LM) - Frame loss ratio
- * - Synthetic Loss Measurement (SLM) - Proactive loss monitoring
- */
+ * UDP probe - round-trip delay and loss at a steady interval
+ * ============================================================================ */
 
-/* Y.1731 OAM PDU types (OpCodes) */
-typedef enum {
-    Y1731_CCM = 1,  /* Continuity Check Message */
-    Y1731_LBR = 2,  /* Loopback Reply */
-    Y1731_LBM = 3,  /* Loopback Message */
-    Y1731_LTR = 4,  /* Linktrace Reply */
-    Y1731_LTM = 5,  /* Linktrace Message */
-    Y1731_AIS = 33, /* Alarm Indication Signal */
-    Y1731_LCK = 35, /* Locked Signal */
-    Y1731_TST = 37, /* Test Signal */
-    Y1731_APS = 39, /* Automatic Protection Switching */
-    Y1731_MCC = 41, /* Maintenance Communication Channel */
-    Y1731_LMR = 42, /* Loss Measurement Reply */
-    Y1731_LMM = 43, /* Loss Measurement Message */
-    Y1731_1DM = 45, /* One-way Delay Measurement */
-    Y1731_DMR = 46, /* Delay Measurement Reply */
-    Y1731_DMM = 47, /* Delay Measurement Message */
-    Y1731_EXR = 48, /* Experimental OAM Reply */
-    Y1731_EXM = 49, /* Experimental OAM Message */
-    Y1731_VSR = 50, /* Vendor Specific Reply */
-    Y1731_VSM = 51, /* Vendor Specific Message */
-    Y1731_SLR = 54, /* Synthetic Loss Reply */
-    Y1731_SLM = 55  /* Synthetic Loss Message */
-} y1731_opcode_t;
-
-/* MEG (Maintenance Entity Group) level */
-typedef enum {
-    MEG_LEVEL_CUSTOMER = 0, /* Customer level */
-    MEG_LEVEL_1        = 1,
-    MEG_LEVEL_2        = 2,
-    MEG_LEVEL_PROVIDER = 3, /* Provider level */
-    MEG_LEVEL_4        = 4,
-    MEG_LEVEL_5        = 5,
-    MEG_LEVEL_6        = 6,
-    MEG_LEVEL_OPERATOR = 7 /* Operator level */
-} meg_level_t;
-
-/* CCM interval */
-typedef enum {
-    CCM_INVALID = 0,
-    CCM_3_33MS  = 1, /* 3.33ms - for protection switching */
-    CCM_10MS    = 2, /* 10ms */
-    CCM_100MS   = 3, /* 100ms */
-    CCM_1S      = 4, /* 1 second */
-    CCM_10S     = 5, /* 10 seconds */
-    CCM_1MIN    = 6, /* 1 minute */
-    CCM_10MIN   = 7  /* 10 minutes */
-} ccm_interval_t;
-
-/* Delay measurement result */
 typedef struct {
-    uint32_t frames_sent;     /* Frames sent */
-    uint32_t frames_received; /* Frames received */
-    uint32_t frames_lost;     /* Frames lost */
-    double   delay_min_us;    /* Minimum delay (microseconds) */
-    double   delay_avg_us;    /* Average delay */
-    double   delay_max_us;    /* Maximum delay */
-    double   delay_range_us;  /* Maximum minus minimum delay */
-} y1731_delay_result_t;
+    uint32_t frame_size;
+    uint32_t count;       /* Frames to send */
+    uint32_t interval_ms; /* One frame every this long */
+} probe_config_t;
 
-/* Loss measurement result */
 typedef struct {
-    uint64_t frames_tx;           /* Frames transmitted */
-    uint64_t frames_rx;           /* Frames received */
-    uint64_t near_end_loss;       /* Near-end frame loss count */
-    uint64_t far_end_loss;        /* Far-end frame loss count */
-    double   near_end_loss_ratio; /* Near-end frame loss ratio */
-    double   far_end_loss_ratio;  /* Far-end frame loss ratio */
-    double   availability_pct;    /* Service availability */
-} y1731_loss_result_t;
-
-/* Loopback result */
-typedef struct {
-    uint64_t lbm_sent;     /* LBM frames sent */
-    uint64_t lbr_received; /* LBR frames received */
-    double   rtt_min_ms;   /* Minimum RTT (ms) */
-    double   rtt_avg_ms;   /* Average RTT (ms) */
-    double   rtt_max_ms;   /* Maximum RTT (ms) */
-} y1731_loopback_result_t;
-
-/* CCM result */
-typedef struct {
-    ccm_interval_t interval;        /* CCM interval */
-    uint64_t       ccm_sent;        /* CCMs transmitted */
-    uint64_t       ccm_received;    /* CCMs received */
-    uint64_t       ccm_errors;      /* CCM errors (sequence, etc.) */
-    bool           rdi_received;    /* Remote Defect Indication received */
-    bool           connectivity_ok; /* MEP reachable */
-    double         uptime_pct;      /* Percentage of time connected */
-} y1731_ccm_result_t;
-
-/* Y.1731 MEP (Maintenance End Point) configuration */
-typedef struct {
-    uint32_t       mep_id;       /* MEP identifier (1-8191) */
-    meg_level_t    meg_level;    /* MEG level (0-7) */
-    char           meg_id[32];   /* MEG identifier string */
-    ccm_interval_t ccm_interval; /* CCM transmission interval */
-    uint8_t        priority;     /* 802.1p priority (0-7) */
-    bool           enabled;      /* MEP enabled */
-} y1731_mep_config_t;
-
-/* Y.1731 session state */
-typedef enum {
-    Y1731_STATE_INIT    = 0,
-    Y1731_STATE_RUNNING = 1,
-    Y1731_STATE_STOPPED = 2,
-    Y1731_STATE_ERROR   = 3
-} y1731_state_t;
-
-/* Y.1731 session context */
-typedef struct {
-    y1731_mep_config_t local_mep;     /* Local MEP configuration */
-    y1731_mep_config_t remote_mep;    /* Remote MEP configuration */
-    y1731_state_t      state;         /* Session state */
-    uint32_t           frame_size;    /* Test frame size, FCS included */
-    uint64_t           ccm_tx_count;  /* CCMs transmitted */
-    uint64_t           ccm_rx_count;  /* CCMs received */
-    bool               rdi_received;  /* RDI flag received */
-    uint64_t           last_ccm_time; /* Last CCM timestamp */
-} y1731_session_t;
-
-/* Y.1731 session status */
-typedef struct {
-    y1731_state_t state;           /* Current state */
-    uint64_t      ccm_tx_count;    /* CCMs transmitted */
-    uint64_t      ccm_rx_count;    /* CCMs received */
-    bool          rdi_received;    /* RDI received */
-    uint16_t      local_mep_id;    /* Local MEP ID */
-    uint16_t      remote_mep_id;   /* Remote MEP ID */
-    bool          connectivity_ok; /* Connectivity status */
-} y1731_session_status_t;
+    uint64_t frames_sent;
+    uint64_t frames_received;
+    double   loss_pct;
+    uint64_t rtt_samples; /* Frames timed; the RTTs are 0 without any */
+    uint64_t untimed;     /* Frames back whose RTT could not be taken */
+    double   rtt_min_us;
+    double   rtt_avg_us;
+    double   rtt_max_us;
+} probe_result_t;
 
 /* ============================================================================
  * MEF 48/49 - Carrier Ethernet Performance Testing Types
@@ -1408,12 +1285,8 @@ typedef enum {
     TEST_PATHCHECK_THROUGHPUT = 20,
     TEST_PATHCHECK_RTT        = 21,
 
-    /* ITU-T Y.1731 OAM tests */
-    TEST_Y1731_CCM      = 30,
-    TEST_Y1731_LOOPBACK = 31,
-    TEST_Y1731_DELAY    = 32,
-    TEST_Y1731_LOSS     = 33,
-    TEST_Y1731_SLM      = 34,
+    /* UDP probe */
+    TEST_UDP_PROBE = 30,
 
     /* MEF 48/49 tests */
     TEST_MEF_CONFIG = 40,
@@ -1463,68 +1336,18 @@ int pathcheck_rtt_test(rfc2544_ctx_t *ctx, const pathcheck_config_t *config, pat
 void pathcheck_default_config(pathcheck_config_t *config);
 
 /* ============================================================================
- * Y.1731 API Functions
+ * UDP Probe API Functions
  * ============================================================================ */
 
 /**
- * Initialize Y.1731 session
+ * Send probes at an interval and measure what comes back
  */
-int y1731_session_init(rfc2544_ctx_t *ctx, const y1731_mep_config_t *config, uint32_t frame_size,
-                       y1731_session_t *session);
+int probe_test(rfc2544_ctx_t *ctx, const probe_config_t *config, probe_result_t *result);
 
 /**
- * Run Y.1731 delay measurement test
+ * Get default UDP probe configuration
  */
-int y1731_delay_measurement(rfc2544_ctx_t *ctx, y1731_session_t *session, uint32_t count,
-                            uint32_t interval_ms, y1731_delay_result_t *result);
-
-/**
- * Run Y.1731 loss measurement test
- */
-int y1731_loss_measurement(rfc2544_ctx_t *ctx, y1731_session_t *session, uint32_t duration_sec,
-                           y1731_loss_result_t *result);
-
-/**
- * Run Y.1731 synthetic loss measurement
- */
-int y1731_synthetic_loss(rfc2544_ctx_t *ctx, y1731_session_t *session, uint32_t count,
-                         uint32_t interval_ms, y1731_loss_result_t *result);
-
-/**
- * Run Y.1731 loopback test
- */
-int y1731_loopback(rfc2544_ctx_t *ctx, y1731_session_t *session, const uint8_t *target_mac,
-                   uint32_t count, uint32_t interval_ms, y1731_loopback_result_t *result);
-
-/**
- * Start Y.1731 CCM transmission
- */
-int y1731_start_ccm(rfc2544_ctx_t *ctx, y1731_session_t *session);
-
-/**
- * Stop Y.1731 CCM transmission
- */
-int y1731_stop_ccm(rfc2544_ctx_t *ctx, y1731_session_t *session);
-
-/**
- * Get Y.1731 session status
- */
-int y1731_get_status(y1731_session_t *session, y1731_session_status_t *status);
-
-/**
- * Get default Y.1731 MEP configuration
- */
-void y1731_default_mep_config(y1731_mep_config_t *config);
-
-/**
- * Print Y.1731 delay results
- */
-void y1731_print_delay_results(const y1731_delay_result_t *result);
-
-/**
- * Print Y.1731 loss results
- */
-void y1731_print_loss_results(const y1731_loss_result_t *result);
+void probe_default_config(probe_config_t *config);
 
 /* ============================================================================
  * MEF 48/49 API Functions

@@ -37,8 +37,8 @@ func validateFrameSizes(step RunPlanStep) error {
 			return err
 		}
 	}
-	if y1731 := step.Config.Y1731; y1731 != nil {
-		if err := checkFrameSize("Y.1731", y1731.FrameSize); err != nil {
+	if probe := step.Config.Probe; probe != nil {
+		if err := checkFrameSize("UDP probe", probe.FrameSize); err != nil {
 			return err
 		}
 	}

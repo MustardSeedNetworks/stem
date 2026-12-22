@@ -25,7 +25,7 @@ const categoryOrder = [
   'y1564',
   'rfc2889',
   'pathcheck',
-  'y1731',
+  'probe',
   'mef',
   'tsn',
   'trafficgen',

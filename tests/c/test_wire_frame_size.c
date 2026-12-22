@@ -4,9 +4,9 @@
  *
  * A frame size is the Ethernet frame including its FCS, which the NIC appends.
  * The RFC 2544 path already handed the platform a buffer four bytes shorter;
- * the custom-signature path (TSN, TrafficGen, Y.1731, MEF) and Y.1564 handed it
+ * the custom-signature path (TSN, TrafficGen, UDP probe, MEF) and Y.1564 handed it
  * the whole frame size, so each frame went out four bytes longer than asked.
- * Y.1731 then ignored the configured size altogether and sent 128 bytes, and MEF
+ * The probe then ignored the configured size altogether and sent 128 bytes, and MEF
  * sent 1518 (D-STEM-140).
  */
 
@@ -120,26 +120,21 @@ static int y1564_path(uint32_t frame_size)
     return check_sent("y1564_perf_test", frame_size);
 }
 
-static int y1731_path(uint32_t frame_size)
+static int probe_path(uint32_t frame_size)
 {
     rfc2544_ctx_t *ctx = recording_context();
     if (!ctx) {
         return 1;
     }
-    y1731_mep_config_t mep;
-    y1731_default_mep_config(&mep);
-    y1731_session_t session;
-    int             ret = y1731_session_init(ctx, &mep, frame_size, &session);
-    if (ret == 0) {
-        y1731_loss_result_t result;
-        ret = y1731_loss_measurement(ctx, &session, 1, &result);
-    }
+    const probe_config_t config = {.frame_size = frame_size, .count = 5, .interval_ms = 10};
+    probe_result_t       result;
+    int                  ret = probe_test(ctx, &config, &result);
     rfc2544_cleanup(ctx);
     if (ret < 0) {
-        fprintf(stderr, "FAIL: y1731_loss_measurement: %d\n", ret);
+        fprintf(stderr, "FAIL: probe_test: %d\n", ret);
         return 1;
     }
-    return check_sent("y1731_loss_measurement", frame_size);
+    return check_sent("probe_test", frame_size);
 }
 
 static int mef_path(uint32_t frame_size, bool perf)
@@ -167,19 +162,19 @@ static int mef_path(uint32_t frame_size, bool perf)
 }
 
 /* A frame the extended payload cannot fit is refused before anything is sent. */
-static int y1731_rejects_short_frame(void)
+static int probe_rejects_short_frame(void)
 {
     rfc2544_ctx_t *ctx = recording_context();
     if (!ctx) {
         return 1;
     }
-    y1731_mep_config_t mep;
-    y1731_default_mep_config(&mep);
-    y1731_session_t session;
-    int             ret = y1731_session_init(ctx, &mep, EXTENDED_MIN_FRAME_SIZE - 1, &session);
+    const probe_config_t config = {
+        .frame_size = EXTENDED_MIN_FRAME_SIZE - 1, .count = 1, .interval_ms = 10};
+    probe_result_t result;
+    int            ret = probe_test(ctx, &config, &result);
     rfc2544_cleanup(ctx);
-    if (ret != -EINVAL) {
-        fprintf(stderr, "FAIL: y1731_session_init at %d bytes returned %d, want -EINVAL\n",
+    if (ret != -EINVAL || sent_len_max != 0) {
+        fprintf(stderr, "FAIL: probe_test at %d bytes returned %d, want -EINVAL and nothing sent\n",
                 EXTENDED_MIN_FRAME_SIZE - 1, ret);
         return 1;
     }
@@ -191,9 +186,9 @@ int main(void)
     static const uint32_t sizes[] = {128, 1518};
     for (size_t i = 0; i < sizeof(sizes) / sizeof(sizes[0]); i++) {
         if (rfc2544_path(sizes[i]) || custom_path(sizes[i]) || y1564_path(sizes[i]) ||
-            y1731_path(sizes[i]) || mef_path(sizes[i], false) || mef_path(sizes[i], true)) {
+            probe_path(sizes[i]) || mef_path(sizes[i], false) || mef_path(sizes[i], true)) {
             return 1;
         }
     }
-    return y1731_rejects_short_frame();
+    return probe_rejects_short_frame();
 }

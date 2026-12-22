@@ -288,7 +288,7 @@ func rfc2544LatencyUsage() testHelpUsage {
 	• Comparing network paths for latency-sensitive applications`,
 		WhenNotToUse: `• If you only need bandwidth measurements (use Throughput test)
 	• For packet loss analysis at various rates (use Frame Loss test)
-	• For precise one-way delay (use Y.1731 Frame Delay)`,
+	• For precise one-way delay (Stem measures round trips only)`,
 	}
 }
 
@@ -302,7 +302,7 @@ func rfc2544LatencyDetails() testHelpDetails {
 		Tips:               rfc2544LatencyTips(),
 		CommonIssues:       rfc2544LatencyIssues(),
 		RFCSection:         "Section 26.2",
-		SeeAlso:            []string{TestTypeThroughput, "y1731_delay", "y1564_perf"},
+		SeeAlso:            []string{TestTypeThroughput, "udp_probe", "y1564_perf"},
 	}
 }
 
@@ -465,7 +465,7 @@ func rfc2544FrameLossDetails() testHelpDetails {
 		Tips:               rfc2544FrameLossTips(),
 		CommonIssues:       rfc2544FrameLossIssues(),
 		RFCSection:         "Section 26.3",
-		SeeAlso:            []string{TestTypeThroughput, "y1731_loss"},
+		SeeAlso:            []string{TestTypeThroughput, "udp_probe"},
 	}
 }
 

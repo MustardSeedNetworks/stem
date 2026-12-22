@@ -107,7 +107,7 @@ func TestExecutorExecuteErrors(t *testing.T) {
 		cfg := &modtypes.TestConfig{Interface: "eth0"}
 		invalidTypes := []string{
 			"rfc2544_throughput", // Benchmark module.
-			"y1731_delay",        // Measure module.
+			"udp_probe",          // Measure module.
 			"rfc2889_forwarding", // Certify module.
 			"custom_stream",      // TrafficGen module.
 			"reflect",            // Reflector module.
@@ -1385,7 +1385,7 @@ func TestExecuteCanRunCheck(t *testing.T) {
 	otherModuleTests := []string{
 		"rfc2544_throughput",
 		"rfc2544_latency",
-		"y1731_delay",
+		"udp_probe",
 		"custom_stream",
 		"reflect",
 	}

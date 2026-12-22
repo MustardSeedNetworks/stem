@@ -54,17 +54,8 @@
     "custom_stream": {
       "whenToUse": "Generar cargas controladas, comprobar QoS o investigar un patrón de tráfico específico."
     },
-    "y1731_delay": {
-      "whenToUse": "Medir el retardo del servicio y compararlo con sus objetivos."
-    },
-    "y1731_loss": {
-      "whenToUse": "Supervisar la pérdida de tramas durante el funcionamiento del servicio."
-    },
-    "y1731_slm": {
-      "whenToUse": "Medir pérdida con tráfico de prueba cuando el tráfico real es variable."
-    },
-    "y1731_loopback": {
-      "whenToUse": "Comprobar rápidamente la conectividad con el extremo remoto."
+    "udp_probe": {
+      "whenToUse": "Comprobar que el reflector responde y medir el retardo sin cargar el enlace."
     },
     "rfc2544_throughput": {
       "whenToUse": "Validar equipos antes de instalarlos y comparar su capacidad de reenvío sin pérdida en un entorno de prueba aislado."
@@ -363,11 +354,11 @@
         "laymanDef": "Genera tráfico con la tasa, el tamaño de trama y la duración seleccionados."
       },
       "measure": {
-        "term": "OAM (Y.1731)",
-        "fullName": "Medición de servicios Ethernet",
+        "term": "Sonda UDP",
+        "fullName": "Retardo de ida y vuelta y pérdida",
         "category": "Stem",
-        "techDef": "Usa OAM Y.1731 para comprobar retardo, pérdida y conectividad.",
-        "laymanDef": "Usa OAM Y.1731 para comprobar retardo, pérdida y conectividad."
+        "techDef": "Envía tramas UDP al reflector e indica cuántas volvieron y cuánto tardaron. No es OAM de Ethernet.",
+        "laymanDef": "Envía tramas UDP al reflector e indica cuántas volvieron y cuánto tardaron. No es OAM de Ethernet."
       },
       "certify": {
         "term": "Conformidad (RFC 2889 / TSN)",
@@ -497,22 +488,11 @@
           "flrHelp": "Frame Loss Ratio (FLR) máximo aceptable. Valores típicos de SLA: 0,01 % a 0,1 %."
         }
       },
-      "y1731": {
+      "probe": {
         "measurement": {
-          "countHelp": "Número de tramas de medición por intervalo.",
-          "durationHelp": "Duración total de la medición.",
-          "frameSizeHelp": "Tamaño de las tramas OAM usadas para medir.",
-          "intervalHelp": "Intervalo entre sondas de medición."
-        },
-        "mep": {
-          "megIdHelp": "Cadena identificadora del Maintenance Entity Group.",
-          "megLevelHelp": "Nivel del Maintenance Entity Group (0-7). Mayor = dominio más amplio.",
-          "mepIdHelp": "Identificador del Maintenance End Point (1-8191)."
-        },
-        "oam": {
-          "ccmHelp": "Intervalo de los Continuity Check Message según Y.1731.",
-          "priorityHelp": "Valor de prioridad 802.1p (0-7). Normalmente 6-7 para OAM.",
-          "taggedTitle": "Añadir una etiqueta VLAN IEEE 802.1Q con la prioridad elegida a todas las tramas OAM Y.1731"
+          "countHelp": "Número de tramas que se envían.",
+          "frameSizeHelp": "Tamaño de la trama Ethernet, al menos 70 bytes.",
+          "intervalHelp": "Tiempo entre tramas."
         }
       }
     }

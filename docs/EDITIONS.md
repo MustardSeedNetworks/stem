@@ -39,7 +39,7 @@ registration: `handleTestStart` maps the type through
 | `rfc2544` | Pro | RFC 2544 benchmarking | the six `rfc2544_*` types | `handleTestStart` |
 | `y1564` | Pro | Y.1564 service activation | `y1564`, `y1564_config`, `y1564_perf` | `handleTestStart` |
 | `mef` | Pro | MEF service tests | `mef`, `mef_config`, `mef_perf` | `handleTestStart` |
-| `y1731` | Pro | Y.1731 performance monitoring | the four `y1731_*` types | `handleTestStart` |
+| `y1731` | Pro | UDP probe: round-trip delay and loss | `udp_probe` | `handleTestStart` |
 | `rfc2889` | Pro | RFC 2889 switch benchmarking | the five `rfc2889_*` types | `handleTestStart` |
 | `rfc6349` | Pro | UDP path checks | `pathcheck_throughput`, `pathcheck_rtt` | `handleTestStart` |
 | `tsn` | Pro | TSN round-trip latency | `tsn_latency` | `handleTestStart` |
