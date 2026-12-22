@@ -16,6 +16,10 @@ test.describe('smoke @ unauthenticated', { tag: '@smoke' }, () => {
       expect(body[k], `missing ${k} in /__version`).toBeTruthy();
       expect(typeof body[k]).toBe('string');
     }
+    expect(body.uiBuildHash).toMatch(/^[a-f0-9]{32}$/);
+    expect(body.commit).toMatch(/^[a-f0-9]{7,40}$/);
+    expect(body.version).not.toBe('unknown');
+    expect(Date.parse(body.buildTime)).not.toBeNaN();
   });
 
   test('login surface renders for unauthenticated visitors', async ({ page }) => {

@@ -1,9 +1,12 @@
 /**
  * Auth-store checkStatuses: a setup/status 503 is kept as the reason setup
- * cannot be offered. Split from auth-store.test.ts, which is at its size limit.
+ * cannot be offered, and a daemon that does not answer is not an unhandled
+ * rejection. Split from auth-store.test.ts, which is at its size limit.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useAuthStore } from './auth-store';
+
+vi.mock('../utils/logger', () => ({ logError: vi.fn(), logWarn: vi.fn() }));
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -35,5 +38,14 @@ describe('auth-store: checkStatuses', () => {
     expect(setupStatus).toBeNull();
     expect(setupError?.code).toBe('unavailable');
     expect(setupError?.hint).toContain('stem setup --generate-password');
+  });
+
+  it('settles when the daemon cannot be reached', async () => {
+    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'));
+    useAuthStore.setState({ setupStatus: null, setupError: null, setupChecked: false });
+
+    await expect(useAuthStore.getState().checkStatuses()).resolves.toBeUndefined();
+
+    expect(useAuthStore.getState().setupChecked).toBe(true);
   });
 });

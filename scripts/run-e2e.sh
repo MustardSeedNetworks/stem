@@ -21,7 +21,7 @@ set -eu
 # Arguments are forwarded to Playwright:
 #
 #   ./scripts/run-e2e.sh --project=webkit
-#   ./scripts/run-e2e.sh e2e/help-drawer-smoke.spec.ts
+#   ./scripts/run-e2e.sh e2e/help-context.spec.ts
 #
 # E2E_SKIP_BUILD=1 reuses the current bin/stem and internal/api/ui.
 

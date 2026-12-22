@@ -75,6 +75,13 @@ function writeAuthFlag(value: boolean): void {
   }
 }
 
+function logNoAnswer(message: string, error: unknown): void {
+  logWarn(message, {
+    component: 'auth-store',
+    additionalData: { error: error instanceof Error ? error.message : 'request failed' },
+  });
+}
+
 // Single-flight refresh: all concurrent 401s await the same in-flight promise.
 let refreshPromise: Promise<boolean> | null = null;
 // Bumped by every successful refresh. A 401 can arrive after the refresh that
@@ -107,10 +114,7 @@ function refreshAccessToken(): Promise<boolean> {
         }
         return response.ok;
       } catch (error) {
-        logWarn('Session refresh did not reach the daemon', {
-          component: 'auth-store',
-          additionalData: { error: error instanceof Error ? error.message : 'request failed' },
-        });
+        logNoAnswer('Session refresh did not reach the daemon', error);
         return false;
       }
     })().finally(() => {
@@ -137,10 +141,7 @@ async function endServerSession(): Promise<ServerLogout> {
     try {
       return (await fetchWithCsrf('/api/v1/auth/logout', { method: 'POST' })).status;
     } catch (error) {
-      logWarn('Sign-out did not reach the daemon', {
-        component: 'auth-store',
-        additionalData: { error: error instanceof Error ? error.message : 'request failed' },
-      });
+      logNoAnswer('Sign-out did not reach the daemon', error);
       return 0;
     }
   };
@@ -160,10 +161,7 @@ async function endServerSession(): Promise<ServerLogout> {
       body: JSON.stringify({}),
     });
   } catch (error) {
-    logWarn('Session refresh before sign-out did not reach the daemon', {
-      component: 'auth-store',
-      additionalData: { error: error instanceof Error ? error.message : 'request failed' },
-    });
+    logNoAnswer('Session refresh before sign-out did not reach the daemon', error);
     return 'unknown';
   }
   if (refreshed.status === 401) {
@@ -491,6 +489,8 @@ export const useAuthStore = create<AuthStore>()(
               'checkStatuses/recovery',
             );
           }
+        } catch (error) {
+          logNoAnswer('Setup and recovery status did not arrive', error);
         } finally {
           set({ setupChecked: true }, false, 'checkStatuses/done');
         }
@@ -556,10 +556,7 @@ export async function authFetch(input: RequestInfo, init: RequestInit = {}): Pro
       : await send().catch((error: unknown) => {
           // The session is gone after all (its CSRF-token fetch was refused);
           // the sign-out below says so.
-          logWarn('Retry after a refused session refresh did not complete', {
-            component: 'auth-store',
-            additionalData: { error: error instanceof Error ? error.message : 'request failed' },
-          });
+          logNoAnswer('Retry after a refused session refresh did not complete', error);
           return null;
         });
     // Only a retry that is *still* 401 means the session is truly gone; any

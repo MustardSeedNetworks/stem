@@ -69,12 +69,6 @@ test.describe('Responsive Design', () => {
     await expectTouchTargetsMeetMinimum(page);
   });
 
-  test('renders on desktop with primary heading visible', async ({ page }) => {
-    await page.setViewportSize(viewports.desktop);
-    await page.goto('/');
-    await expect(page.getByTestId('page-header-title')).toBeVisible();
-  });
-
   test('layout reflows from mobile to desktop without losing the primary heading', async ({
     page,
   }) => {
