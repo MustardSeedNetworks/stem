@@ -23,18 +23,12 @@ const (
 	RFC6349MinThroughputPct    = 90.0
 	RFC6349MinTCPEfficiencyPct = 95.0
 	RFC2889LearningMaxLossPct  = 1.0
-	RecoveryLimitSec           = 60
-	ResetLimitSec              = 300
 )
 
 // Reasons a judgement is not a pass.
 const (
 	reasonCriteriaNotMet = "the service did not meet its acceptance criteria"
 	reasonNoCriteria     = "measured, with no acceptance criteria to judge it against"
-	reasonNoRecovery     = "the device did not recover within 60 seconds of the overload"
-	reasonNoReset        = "no reset was observed, so there was nothing to time"
-	reasonNoResetEnd     = "the device stopped forwarding and did not resume"
-	reasonNoBurst        = "no burst came back without loss"
 	reasonLossTooHigh    = "no trial met the acceptable loss"
 	reasonOneAddress     = "every frame carried the same MAC addresses, so the address table was not exercised"
 	reasonUnicast        = "the frames were sent to a unicast address, so broadcast forwarding was not exercised"
@@ -101,40 +95,6 @@ func (LatencyResults) Judge() modtypes.Judgement { return modtypes.Inconclusive(
 
 // Judge is inconclusive: RFC 2544 frame loss is a curve, with no threshold.
 func (FrameLossResults) Judge() modtypes.Judgement { return modtypes.Inconclusive(reasonNoCriteria) }
-
-// Judge passes a search that found a burst returned without loss.
-func (r *BackToBackResultCLI) Judge() modtypes.Judgement {
-	if r.MaxBurstFrames == 0 {
-		return modtypes.Fail(reasonNoBurst)
-	}
-	return modtypes.Pass()
-}
-
-// Judge passes a device that returned to lossless forwarding. The dataplane
-// reports a negative time for one that never did.
-func (r *RecoveryResultCLI) Judge() modtypes.Judgement {
-	switch {
-	case r.Trials == 0:
-		return notMeasured(ErrNoTrialsRun)
-	case r.RecoveryTimeMs < 0:
-		return modtypes.Fail(reasonNoRecovery)
-	default:
-		return modtypes.Pass()
-	}
-}
-
-// Judge passes a device that was seen to stop and resume forwarding. Frames
-// lost with no completed trial are a device that stopped and did not resume.
-func (r *ResetResultCLI) Judge() modtypes.Judgement {
-	switch {
-	case r.Trials > 0 && r.ResetTimeMs >= 0:
-		return modtypes.Pass()
-	case r.FramesLost > 0:
-		return modtypes.Fail(reasonNoResetEnd)
-	default:
-		return modtypes.Inconclusive(reasonNoReset)
-	}
-}
 
 // Judge applies the dataplane's verdict to a service whose every step was sent.
 func (r *Y1564ConfigResult) Judge() modtypes.Judgement {

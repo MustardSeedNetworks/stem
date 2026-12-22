@@ -243,51 +243,6 @@ func (c *Context) RunCustomStreamTest(cfg *TrafficGenConfig) (*TrafficGenResult,
 	return result, nil
 }
 
-// RunSystemRecoveryTest runs RFC 2544 Section 26.5 System Recovery test.
-func (c *Context) RunSystemRecoveryTest(throughputPct float64, overloadSec uint32) (*RecoveryResultCLI, error) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-
-	var result C.recovery_result_t
-
-	ret := C.rfc2544_system_recovery_test(c.ctx, C.uint32_t(c.frameSize),
-		C.double(throughputPct), C.uint32_t(overloadSec), &result)
-	if err := c.testError("system recovery test", ret); err != nil {
-		return nil, err
-	}
-
-	return &RecoveryResultCLI{
-		FrameSize:       uint32(result.frame_size),
-		OverloadRatePct: float64(result.overload_rate_pct),
-		RecoveryRatePct: float64(result.recovery_rate_pct),
-		OverloadSec:     uint32(result.overload_sec),
-		RecoveryTimeMs:  float64(result.recovery_time_ms),
-		FramesLost:      uint64(result.frames_lost),
-		Trials:          uint32(result.trials),
-	}, nil
-}
-
-// RunResetTest runs RFC 2544 Section 26.6 Reset test.
-func (c *Context) RunResetTest() (*ResetResultCLI, error) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-
-	var result C.reset_result_t
-
-	ret := C.rfc2544_reset_test(c.ctx, C.uint32_t(c.frameSize), &result)
-	if err := c.testError("reset test", ret); err != nil {
-		return nil, err
-	}
-
-	return &ResetResultCLI{
-		FrameSize:   uint32(result.frame_size),
-		ResetTimeMs: float64(result.reset_time_ms),
-		FramesLost:  uint64(result.frames_lost),
-		Trials:      uint32(result.trials),
-		ManualReset: bool(result.manual_reset),
-	}, nil
-}
-
 // newLatencyStats copies one C latency block across the boundary. Three call
 // sites spelled this out identically before.
 func newLatencyStats(l C.latency_stats_t) LatencyStats {
@@ -422,23 +377,4 @@ func (c *Context) runFrameLossTestInternal(frameSize uint32) ([]FrameLossPoint, 
 	}
 
 	return goResults, nil
-}
-
-func (c *Context) runBackToBackTestInternal(frameSize uint32) (*BurstResult, error) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-
-	var result C.burst_result_t
-	ret := C.rfc2544_back_to_back_test(c.ctx, C.uint32_t(frameSize), &result)
-	if err := c.testError("back-to-back test", ret); err != nil {
-		return nil, err
-	}
-
-	return &BurstResult{
-		FrameSize:     uint32(result.frame_size),
-		MaxBurst:      uint64(result.max_burst),
-		BurstDuration: float64(result.burst_duration),
-		Trials:        uint32(result.trials),
-		FramesRecv:    uint64(result.frames_recv),
-	}, nil
 }

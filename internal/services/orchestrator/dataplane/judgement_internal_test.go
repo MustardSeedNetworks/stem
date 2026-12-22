@@ -21,8 +21,6 @@ func TestDataplaneLimitsMatchTheHeader(t *testing.T) {
 		"RFC6349_MIN_THROUGHPUT_PCT":     RFC6349MinThroughputPct,
 		"RFC6349_MIN_TCP_EFFICIENCY_PCT": RFC6349MinTCPEfficiencyPct,
 		"RFC2889_LEARNING_MAX_LOSS_PCT":  RFC2889LearningMaxLossPct,
-		"RFC2544_RECOVERY_LIMIT_SEC":     RecoveryLimitSec,
-		"RFC2544_RESET_LIMIT_SEC":        ResetLimitSec,
 	} {
 		match := regexp.MustCompile(`#define ` + macro + `\s+([0-9.]+)`).FindSubmatch(header)
 		if match == nil {

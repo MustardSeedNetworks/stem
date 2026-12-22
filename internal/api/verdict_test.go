@@ -4,7 +4,6 @@ package api_test
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -81,11 +80,11 @@ func (d *scriptedDataplane) RunFrameLossTest() (dp.FrameLossResults, error) {
 	return scripted[dp.FrameLossResults](d)
 }
 
-func (d *scriptedDataplane) RunBackToBackTest(uint64, uint32) (*dp.BackToBackResultCLI, error) {
+func (d *scriptedDataplane) RunBackToBackTest(uint32) (*dp.BackToBackResultCLI, error) {
 	return scripted[*dp.BackToBackResultCLI](d)
 }
 
-func (d *scriptedDataplane) RunSystemRecoveryTest(float64, uint32) (*dp.RecoveryResultCLI, error) {
+func (d *scriptedDataplane) RunSystemRecoveryTest(uint32) (*dp.RecoveryResultCLI, error) {
 	return scripted[*dp.RecoveryResultCLI](d)
 }
 
@@ -270,20 +269,20 @@ func verdictCases() map[string]verdictCase {
 		"rfc2544_latency":    {ungraded: dp.LatencyResults{{Latency: dp.LatencyStats{Count: 10}}}, silent: noReturn},
 		"rfc2544_frame_loss": {ungraded: dp.FrameLossResults{{FramesTx: 10, FramesRx: 1}}, silent: noReturn},
 		"rfc2544_back_to_back": {
-			passed: &dp.BackToBackResultCLI{MaxBurstFrames: 4096, Trials: 1},
-			missed: &dp.BackToBackResultCLI{},
-			silent: noReturn,
+			ungraded: &dp.BackToBackResultCLI{FramesSent: 9000, FramesReceived: 8000, MeanBurstFrames: 4096, Trials: 1},
+			silent:   &dp.BackToBackResultCLI{FramesSent: 9000},
 		},
 		"rfc2544_system_recovery": {
-			passed: &dp.RecoveryResultCLI{RecoveryTimeMs: 1100, Trials: 1},
-			missed: &dp.RecoveryResultCLI{RecoveryTimeMs: -1, FramesLost: 900, Trials: 1},
+			ungraded: &dp.RecoveryResultCLI{
+				ThroughputPct: 80, OverloadRatePct: 88, FramesReceived: 900, RecoveryTimeMs: 40, Trials: 1,
+			},
 			silent: &dp.RecoveryResultCLI{},
 		},
 		"rfc2544_reset": {
-			passed:   &dp.ResetResultCLI{ResetTimeMs: 4000, FramesLost: 900, Trials: 1},
-			missed:   &dp.ResetResultCLI{ResetTimeMs: -1, FramesLost: 900},
-			ungraded: &dp.ResetResultCLI{ResetTimeMs: -1},
-			silent:   errors.New("socket closed"),
+			ungraded: &dp.ResetResultCLI{
+				ThroughputPct: 80, FramesReceived: 900, ResetSeen: true, Resumed: true, LongestGapMs: 4000,
+			},
+			silent: &dp.ResetResultCLI{ThroughputPct: 80},
 		},
 		"y1564_config": {
 			passed: y1564Config(true), missed: y1564Config(false),

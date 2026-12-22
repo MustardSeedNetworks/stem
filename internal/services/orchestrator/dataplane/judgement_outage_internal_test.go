@@ -1,0 +1,102 @@
+// SPDX-License-Identifier: BUSL-1.1
+
+package dataplane
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
+)
+
+// RFC 2544 sets no limit for these three, so none is ever a pass or a fail, and
+// each says why when its figure is not the device's (stem#2550).
+func TestOutageTestsReportAFigureOrWhyNot(t *testing.T) {
+	recovery := func(change func(*RecoveryResultCLI)) *RecoveryResultCLI {
+		r := &RecoveryResultCLI{
+			ThroughputPct:   80,
+			OverloadRatePct: 88,
+			WatchSec:        60,
+			Trials:          3,
+			RecoveryMaxMs:   40,
+			ResolutionMs:    4.2,
+			FramesSent:      1000,
+			FramesReceived:  900,
+		}
+		change(r)
+		return r
+	}
+	reset := func(change func(*ResetResultCLI)) *ResetResultCLI {
+		r := &ResetResultCLI{ThroughputPct: 80, FramesSent: 1000, FramesReceived: 900, ResetSeen: true, Resumed: true}
+		change(r)
+		return r
+	}
+	burst := func(change func(*BackToBackResultCLI)) *BackToBackResultCLI {
+		r := &BackToBackResultCLI{FramesSent: 1000, FramesReceived: 900}
+		change(r)
+		return r
+	}
+	for _, tc := range []struct {
+		name   string
+		result modtypes.Judged
+		want   modtypes.Verdict
+		reason string
+	}{
+		{"burst", burst(func(*BackToBackResultCLI) {}), modtypes.VerdictInconclusive, reasonNoCriteria},
+		{
+			"burst, slow master",
+			burst(func(r *BackToBackResultCLI) { r.GeneratorLimited, r.LineSharePct = true, 41.2 }),
+			modtypes.VerdictInconclusive, "at 41.2% of line rate",
+		},
+		{
+			"burst, some sent again", burst(func(r *BackToBackResultCLI) { r.BurstsResent = 3 }),
+			modtypes.VerdictInconclusive, "this computer paused during 3 bursts, which were sent again",
+		},
+		{
+			"burst, silent peer", burst(func(r *BackToBackResultCLI) { r.FramesReceived = 0 }),
+			modtypes.VerdictError, ErrNoFramesReturned.Error(),
+		},
+		{
+			"burst, own drops", burst(func(r *BackToBackResultCLI) { r.HostDrops = 7 }),
+			modtypes.VerdictInconclusive, "this computer dropped 7",
+		},
+		{"recovery", recovery(func(*RecoveryResultCLI) {}), modtypes.VerdictInconclusive, reasonNoCriteria},
+		{
+			"recovery, line-rate device",
+			recovery(func(r *RecoveryResultCLI) { r.ThroughputPct, r.OverloadRatePct = 100, 100 }),
+			modtypes.VerdictInconclusive, "one port cannot overload it",
+		},
+		{
+			"recovery, too short to time", recovery(func(r *RecoveryResultCLI) { r.RecoveryMaxMs = 0 }),
+			modtypes.VerdictInconclusive, "recovered within 4.2 ms",
+		},
+		{
+			"recovery, still losing", recovery(func(r *RecoveryResultCLI) { r.Unrecovered = 2 }),
+			modtypes.VerdictInconclusive, "in 2 of 3 trials the device was still losing frames 60 seconds",
+		},
+		{
+			"recovery, no throughput", recovery(func(r *RecoveryResultCLI) { r.ThroughputPct = 0 }),
+			modtypes.VerdictError, ErrThroughputNoPassingRate.Error(),
+		},
+		{"reset", reset(func(*ResetResultCLI) {}), modtypes.VerdictInconclusive, reasonNoCriteria},
+		{
+			"reset, none seen", reset(func(r *ResetResultCLI) { r.ResetSeen = false }),
+			modtypes.VerdictInconclusive, "no reset was seen",
+		},
+		{
+			"reset, no return", reset(func(r *ResetResultCLI) { r.Resumed = false }),
+			modtypes.VerdictInconclusive, "had not resumed",
+		},
+		{
+			"reset, slow master", reset(func(r *ResetResultCLI) { r.GeneratorLimited = true }),
+			modtypes.VerdictInconclusive, "this computer could not send fast enough",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := tc.result.Judge()
+			if got.Verdict != tc.want || !strings.Contains(got.Reason, tc.reason) {
+				t.Errorf("judged %q %q, want %q %q", got.Verdict, got.Reason, tc.want, tc.reason)
+			}
+		})
+	}
+}

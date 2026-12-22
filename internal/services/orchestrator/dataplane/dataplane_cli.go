@@ -136,21 +136,3 @@ func (c *Context) RunFrameLossTest() (FrameLossResults, error) {
 
 	return cliResults, nil
 }
-
-// RunBackToBackTest runs a back-to-back burst test.
-func (c *Context) RunBackToBackTest(_ uint64, _ uint32) (*BackToBackResultCLI, error) {
-	result, err := c.runBackToBackTestInternal(c.frameSize)
-	if err != nil {
-		return nil, err
-	}
-	if err = backToBackVerdict(*result); err != nil {
-		return nil, err
-	}
-
-	return &BackToBackResultCLI{
-		FrameSize:       c.frameSize,
-		MaxBurstFrames:  result.MaxBurst,
-		BurstDurationUs: uint64(result.BurstDuration),
-		Trials:          result.Trials,
-	}, nil
-}

@@ -3,6 +3,7 @@
 package benchmark
 
 import (
+	"cmp"
 	"fmt"
 	"time"
 
@@ -21,10 +22,7 @@ const (
 	// first trial -- no frames, no iterations. See #1217.
 	defaultInitialRatePct = 100.0
 	defaultMaxIterations  = 20
-	defaultInitialBurst   = 10000
 	defaultTrials         = 3
-	defaultThroughputPct  = 100.0
-	defaultOverloadSec    = 60
 )
 
 // defaultLoadLevels returns the latency load levels, as percentages of the
@@ -119,11 +117,9 @@ func (e *Executor) Execute(testType string, cfg *modtypes.TestConfig) (*modtypes
 	case "rfc2544_frame_loss":
 		data, runErr = e.dp.RunFrameLossTest()
 	case "rfc2544_back_to_back":
-		initialBurst, trials := e.getBackToBackParams(cfg)
-		data, runErr = e.dp.RunBackToBackTest(initialBurst, trials)
+		data, runErr = e.dp.RunBackToBackTest(trials(cfg))
 	case "rfc2544_system_recovery":
-		throughputPct, overloadSec := e.getRecoveryParams(cfg)
-		data, runErr = e.dp.RunSystemRecoveryTest(throughputPct, overloadSec)
+		data, runErr = e.dp.RunSystemRecoveryTest(trials(cfg))
 	case "rfc2544_reset":
 		data, runErr = e.dp.RunResetTest()
 	default:
@@ -142,12 +138,6 @@ func criteria(testType string, cfg *modtypes.TestConfig) modtypes.Criteria {
 	switch testType {
 	case "rfc2544_throughput":
 		return modtypes.Criteria{"maxLossPct": buildDataplaneConfig(cfg).AcceptableLoss}
-	case "rfc2544_back_to_back":
-		return modtypes.Criteria{"maxLossPct": 0}
-	case "rfc2544_system_recovery":
-		return modtypes.Criteria{"maxRecoverySec": dataplane.RecoveryLimitSec}
-	case "rfc2544_reset":
-		return modtypes.Criteria{"maxWaitSec": dataplane.ResetLimitSec}
 	default:
 		return nil
 	}
@@ -216,18 +206,9 @@ func (e *Executor) getLoadLevels(cfg *modtypes.TestConfig) []float64 {
 	return defaultLoadLevels()
 }
 
-// getBackToBackParams extracts back-to-back test parameters using type-safe helpers.
-func (e *Executor) getBackToBackParams(cfg *modtypes.TestConfig) (uint64, uint32) {
-	initialBurst := modtypes.GetUint64Param(cfg.Params, "initial_burst", defaultInitialBurst)
-	trials := modtypes.GetUint32Param(cfg.Params, "trials", defaultTrials)
-	return initialBurst, trials
-}
-
-// getRecoveryParams extracts system recovery test parameters using type-safe helpers.
-func (e *Executor) getRecoveryParams(cfg *modtypes.TestConfig) (float64, uint32) {
-	throughputPct := modtypes.GetFloat64Param(cfg.Params, "throughput_pct", defaultThroughputPct)
-	overloadSec := modtypes.GetUint32Param(cfg.Params, "overload_sec", defaultOverloadSec)
-	return throughputPct, overloadSec
+// trials is how often a test that averages repeats itself; 0 is unset.
+func trials(cfg *modtypes.TestConfig) uint32 {
+	return cmp.Or(modtypes.GetUint32Param(cfg.Params, "trials", 0), defaultTrials)
 }
 
 // PacketPath reports the packet path the test master's last run reached.
