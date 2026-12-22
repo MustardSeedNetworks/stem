@@ -122,25 +122,18 @@ func (s *Server) approvalsUnreadable(err error) *apierr.Error {
 	if errors.Is(err, ifpolicy.ErrUntrusted) {
 		return apierr.Wrap(err, apierr.ConfigInvalid,
 			fmt.Sprintf("The interface approvals file %s is not trusted, so no interface is approved.", path),
-			fmt.Sprintf("Make it owned by the administrator account and writable only by it "+
-				"(`sudo chown root %s && sudo chmod 644 %s`), then retry.", path, path))
+			ifapproval.RepairHint())
 	}
 	return apierr.Wrap(err, apierr.ConfigInvalid,
 		fmt.Sprintf("The interface approvals file %s cannot be read, so no interface is approved.", path),
 		"Fix or remove the line the service log (`stem logs`) names: the file holds one interface name per line.")
 }
 
-// approvalFailure turns a failed approval into the next step: the exact
-// command when this daemon cannot record approvals itself.
+// approvalFailure turns a failed approval into the next step.
 func (s *Server) approvalFailure(name string, err error) error {
 	if errors.Is(err, ifpolicy.ErrNeedsOperator) {
-		hint := fmt.Sprintf("Run `%s` on this host, then choose the interface again.", ifapproval.Command(name))
-		if helper := ifapproval.HelperHint(); helper != "" {
-			hint = fmt.Sprintf("Run `%s` on this host, or turn the approval helper on with `%s`, "+
-				"then choose the interface again.", ifapproval.Command(name), helper)
-		}
 		return apierr.Wrap(err, apierr.PermissionDenied,
-			"This Stem service cannot record interface approvals itself.", hint)
+			"This Stem service cannot record interface approvals itself.", ifapproval.HelperHint(name))
 	}
 	if refused, ok := errors.AsType[*ifpolicy.RefusedError](err); ok {
 		if refused.Reply.Verdict == ifpolicy.VerdictNotFound {
@@ -151,8 +144,8 @@ func (s *Server) approvalFailure(name string, err error) error {
 		}
 		return apierr.Wrap(err, apierr.Internal,
 			"The approval helper did not record the approval: "+refused.Reply.Message+".",
-			fmt.Sprintf("Check its journal (`journalctl -u 'stem-interface-approve@*'`), or run `%s`.",
-				ifapproval.Command(name)))
+			"Choose the interface again. If it is refused again, the reason is in the journal of "+
+				ifapproval.SocketUnit+"'s service.")
 	}
 	if errors.Is(err, ifpolicy.ErrUntrusted) || errors.Is(err, ifpolicy.ErrMalformed) {
 		return s.approvalsUnreadable(err)

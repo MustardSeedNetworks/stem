@@ -24,6 +24,15 @@ log "Starting post-install for The Stem..."
 mkdir -p "$INSTALL_DIR/logs"
 chmod 700 "$INSTALL_DIR/logs"
 
+# The daemon refuses an approvals file someone other than root could have
+# written, and its contents may not be an administrator's: set it aside before
+# the chown below would make it trusted.
+APPROVALS="$INSTALL_DIR/interfaces"
+if [[ -L "$APPROVALS" || -n "$(find "$APPROVALS" -prune \( ! -user 0 -o -perm -020 -o -perm -002 \) 2>/dev/null)" ]]; then
+    mv -f "$APPROVALS" "$APPROVALS.untrusted"
+    log "Set aside $APPROVALS.untrusted: approve the interfaces again in Settings > Daemon > Interfaces"
+fi
+
 chmod 755 "$INSTALL_DIR/stem"
 chown -R root:wheel "$INSTALL_DIR"
 

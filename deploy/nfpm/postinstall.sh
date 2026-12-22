@@ -46,6 +46,20 @@ EOF
     chmod 600 "$CONFIG_DIR/environment"
 fi
 
+# The daemon refuses an approvals file someone other than root could have
+# written, and its contents may not be an administrator's: set it aside, so the
+# service starts with an empty list that Settings > Daemon > Interfaces fills.
+APPROVALS="$CONFIG_DIR/interfaces"
+if [ -L "$APPROVALS" ] || [ -n "$(find "$CONFIG_DIR" "$APPROVALS" -prune \( ! -user 0 -o -perm -020 -o -perm -002 \) 2>/dev/null)" ]; then
+    chown root:stem "$CONFIG_DIR"
+    chmod 750 "$CONFIG_DIR"
+    if [ -L "$APPROVALS" ] || [ -e "$APPROVALS" ]; then
+        mv -f "$APPROVALS" "$APPROVALS.untrusted"
+        echo "warning: $APPROVALS was writable by an account other than root, so it is now $APPROVALS.untrusted."
+        echo "  Approve the interfaces again in Settings > Daemon > Interfaces."
+    fi
+fi
+
 if command -v setcap >/dev/null 2>&1; then
     capabilities=cap_net_raw,cap_net_admin,cap_net_bind_service
     if ldd "$BINARY" 2>/dev/null | grep -q libxdp && \
