@@ -15,7 +15,7 @@ vi.mock('../lib/queryClient', () => ({
 
 import i18n from '../i18n';
 import { invalidateCsrfToken } from '../lib/csrf';
-import { probeSession, useAuthStore } from './auth-store';
+import { authFetch, probeSession, useAuthStore } from './auth-store';
 
 const AUTH_FLAG_KEY = 'stem-authenticated';
 
@@ -226,8 +226,52 @@ describe('auth-store: logout that cannot end the session', () => {
   });
 });
 
-describe('auth-store: probeSession failures', () => {
+describe('auth-store: probeSession', () => {
   const signal = new AbortController().signal;
+  const isRefresh = (input: RequestInfo | URL) => String(input).includes('/auth/refresh');
+
+  it('does not refresh again when another request refreshed while it was in flight', async () => {
+    useAuthStore.setState({ isAuthenticated: true });
+    let answerProbe: (response: Response) => void = () => undefined;
+    let live = false;
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+      if (isRefresh(input)) {
+        // The daemon CSRF-checks a refresh that carries a live access token.
+        const status = live ? 403 : 200;
+        live = true;
+        return Promise.resolve(new Response(null, { status }));
+      }
+      if (live) {
+        return Promise.resolve(new Response(null, { status: 200 }));
+      }
+      if (String(input).includes('/mfa/status')) {
+        return new Promise((resolve) => {
+          answerProbe = resolve;
+        });
+      }
+      return Promise.resolve(new Response(null, { status: 401 }));
+    });
+
+    const probe = probeSession(signal);
+    await authFetch('/api/v1/mode');
+    answerProbe(new Response(null, { status: 401 }));
+
+    await expect(probe).resolves.toBe(true);
+    expect(fetchSpy.mock.calls.filter(([input]) => isRefresh(input))).toHaveLength(1);
+  });
+
+  it('finds the session another tab renewed when its own refresh is refused', async () => {
+    let reads = 0;
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+      if (isRefresh(input)) {
+        return Promise.resolve(new Response(null, { status: 401 }));
+      }
+      reads += 1;
+      return Promise.resolve(new Response(null, { status: reads === 1 ? 401 : 200 }));
+    });
+
+    await expect(probeSession(signal)).resolves.toBe(true);
+  });
 
   it('is false when the session is still refused after a good refresh', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation((input) =>

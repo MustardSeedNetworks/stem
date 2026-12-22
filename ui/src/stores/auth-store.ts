@@ -89,6 +89,9 @@ function refreshAccessToken(): Promise<boolean> {
           credentials: 'include',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({}),
+          // A reload must not lose the answer: the daemon has already spent the
+          // old refresh token, and the new one comes in this response's cookies.
+          keepalive: true,
         });
         if (response.ok) {
           // The daemon keys CSRF tokens by sha256(bearer), so the new access
@@ -325,8 +328,14 @@ export const useAuthStore = create<AuthStore>()(
 export async function probeSession(signal: AbortSignal): Promise<boolean> {
   const read = (): Promise<Response> =>
     fetch('/api/v1/auth/mfa/status', { method: 'GET', credentials: 'include', signal });
+  const sentAt = refreshGeneration;
   let response = await read();
-  if (response.status === 401 && (await refreshAccessToken())) {
+  if (response.status === 401) {
+    // As in authFetch: another request may have refreshed since this one was
+    // sent, and a refused refresh can mean another tab got there first.
+    if (refreshGeneration === sentAt) {
+      await refreshAccessToken();
+    }
     response = await read();
   }
   if (response.status === 401) {
