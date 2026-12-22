@@ -14,7 +14,6 @@ package api
 
 import (
 	"net/http"
-	"strings"
 	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
@@ -65,14 +64,17 @@ var errTooManyRequests = apierr.New(apierr.RateLimited,
 // csrfSessionKey keys CSRF tokens by sha256 of the session's access token,
 // read the way the auth layer reads it (the cookie first, then a bearer), which
 // is the key /api/v1/auth/csrf-token mints under and the one pkg/session
-// retires on refresh and logout. A request with no session has nothing ambient
-// to forge and passes on; behind Auth it has already been refused. Only a
-// JWT-shaped value is a session: anything else gets no key and reaches the
-// handler, which answers 401 rather than a CSRF 403 for a token that was never
-// valid.
+// retires on refresh and logout. A request with no live session has nothing
+// ambient to forge and passes on; behind Auth it has already been refused. That
+// includes one still carrying the cookie of a session a restart or a password
+// change ended: the handler answers it 401, which tells the page to show
+// sign-in, where a CSRF 403 would leave it asking for ever.
 func (s *Server) csrfSessionKey(r *http.Request) (string, bool) {
+	if _, err := s.sessions.AuthenticateRequest(r); err != nil {
+		return "", false
+	}
 	token, ok := s.sessions.AccessToken(r)
-	if !ok || !strings.Contains(token, ".") {
+	if !ok {
 		return "", false
 	}
 	return csrf.SessionKey(token), true

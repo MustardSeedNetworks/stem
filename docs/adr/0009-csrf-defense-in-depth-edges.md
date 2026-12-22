@@ -114,3 +114,12 @@ applies `csrf.ProtectKeyed` to it, keyed by the same `GetSessionIDFromRequest`.
 any route taking a state-changing method omits it, except the four pre-session
 sign-in steps. Edge 1 is unchanged: refresh declares CSRF, and a request with no
 session still passes it and relies on `SameSite=Strict`.
+
+### Amendment 2026-12-22 — only a live session is checked (#2582)
+
+`csrfSessionKey` now gives a key only when the access token names a live
+session. A browser keeps the cookies of a session that a restart or a password
+change ended, and a refresh carrying them was answered 403 for want of a CSRF
+token, although it had no session to protect. The page treats only a 401 as the
+end of a session, so the daemon has to say 401. A refresh of a live session
+still needs the token.

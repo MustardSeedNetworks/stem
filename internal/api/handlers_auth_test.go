@@ -314,6 +314,34 @@ func TestHandleAuthRefresh_NoToken(t *testing.T) {
 	}
 }
 
+// The browser keeps the cookies of a session the daemon ended. The refresh must
+// say the session is over, or the page never shows sign-in.
+func TestHandleAuthRefresh_BothCookiesOfADeadSession(t *testing.T) {
+	s := setupAuthTestServer(t)
+	access, refresh := getAuthToken(t, s)
+	send := func(path string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodPost, path, nil)
+		req.AddCookie(&http.Cookie{Name: "stem_refresh", Value: refresh})
+		if path == "/api/v1/auth/refresh" {
+			req.AddCookie(&http.Cookie{Name: "stem_access", Value: access})
+		}
+		w := httptest.NewRecorder()
+		s.ServeHTTP(w, req)
+		return w
+	}
+
+	// While the session lives, a page on another origin must not renew it.
+	if w := send("/api/v1/auth/refresh"); w.Code != http.StatusForbidden {
+		t.Fatalf("refresh of a live session without its CSRF token = %d, want 403", w.Code)
+	}
+	if w := send("/api/v1/auth/logout"); w.Code != http.StatusOK {
+		t.Fatalf("logout = %d: %s", w.Code, w.Body.String())
+	}
+	if w := send("/api/v1/auth/refresh"); w.Code != http.StatusUnauthorized {
+		t.Errorf("refresh of an ended session = %d, want 401: %s", w.Code, w.Body.String())
+	}
+}
+
 // A tab that presents the token another tab has just spent gets no session, and
 // must not delete the one the other tab was given.
 func TestHandleAuthRefresh_JustRotatedByAnotherTab(t *testing.T) {
