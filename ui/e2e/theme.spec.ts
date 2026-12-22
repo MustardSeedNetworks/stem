@@ -13,17 +13,15 @@ test.describe('Theme', () => {
   });
 
   test('applies a different background color in dark mode than in light mode', async ({ page }) => {
-    const body = page.locator('body');
-
-    await page.evaluate(() => {
-      document.documentElement.classList.remove('dark');
-    });
-    const lightBg = await body.evaluate((el: HTMLElement) => getComputedStyle(el).backgroundColor);
-
-    await page.evaluate(() => {
-      document.documentElement.classList.add('dark');
-    });
-    const darkBg = await body.evaluate((el: HTMLElement) => getComputedStyle(el).backgroundColor);
+    // Through the OS setting, as a fresh profile gets it. Setting the class by
+    // hand raced the app, whose theme hook sets it again when it mounts.
+    const background = async (scheme: 'light' | 'dark'): Promise<string> => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await expect(page.locator('html')).toHaveCSS('color-scheme', scheme);
+      return page.locator('body').evaluate((el) => getComputedStyle(el).backgroundColor);
+    };
+    const lightBg = await background('light');
+    const darkBg = await background('dark');
 
     // The actual theme tokens are intentionally not hard-coded here — the
     // MSN brand token map (msn-docs-internal) is the source of truth and
