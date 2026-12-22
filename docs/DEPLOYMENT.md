@@ -446,6 +446,19 @@ tarball; it also removes that trust. On Linux the `.deb` and `.rpm` point the
 operator at Trust this certificate in the web UI and change no trust store;
 removing the package runs `stem install-ca --uninstall` in case it was used.
 
+`sudo apt remove stem` and `sudo dnf remove stem` keep the data in
+`/var/lib/stem`, the settings in `/etc/stem` and the logs in `/var/log/stem`,
+and a later install picks them up again. To delete them too:
+
+```bash
+# Debian / Ubuntu
+sudo apt purge stem
+
+# RHEL / Fedora: rpm has no purge, so after `sudo dnf remove stem`
+sudo rm -rf /etc/stem /var/lib/stem /var/log/stem
+sudo userdel stem
+```
+
 The `.pkg` also puts Stem in `/Applications`, the `.deb` and `.rpm` list it in the
 app menu, and the Windows MSI gives it a Start Menu shortcut. Each runs `stem
 open`, which opens the web UI in the default browser on whichever port the
