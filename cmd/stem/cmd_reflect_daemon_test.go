@@ -28,6 +28,7 @@ type fakeDaemon struct {
 	mu       sync.Mutex
 	calls    []string
 	configs  []api.ReflectorConfig
+	recorded api.ReflectorConfig // what the daemon starts at boot
 	startReq api.TestStartRequest
 
 	// started closes once the start request has been recorded, so a test
@@ -57,6 +58,10 @@ func newFakeDaemonClient(t *testing.T) (*daemonclient.Client, *fakeDaemon) {
 		case "/api/v1/auth/csrf-token":
 			_ = json.NewEncoder(w).Encode(map[string]string{"token": "csrf-value"})
 		case "/api/v1/reflector/config":
+			if r.Method == http.MethodGet {
+				_ = json.NewEncoder(w).Encode(daemon.recorded)
+				return
+			}
 			daemon.record(r.URL.Path)
 			body, _ := io.ReadAll(r.Body)
 			var cfg api.ReflectorConfig
@@ -65,6 +70,12 @@ func newFakeDaemonClient(t *testing.T) (*daemonclient.Client, *fakeDaemon) {
 			daemon.configs = append(daemon.configs, cfg)
 			daemon.mu.Unlock()
 			_ = json.NewEncoder(w).Encode(map[string]string{"status": "updated"})
+		case "/api/v1/reflector/autostart":
+			daemon.record(r.URL.Path)
+			var req api.ReflectorAutostartRequest
+			_ = json.NewDecoder(r.Body).Decode(&req)
+			daemon.recorded.Autostart = req.Enabled
+			_ = json.NewEncoder(w).Encode(daemon.recorded)
 		case "/api/v1/test/start":
 			daemon.record(r.URL.Path)
 			body, _ := io.ReadAll(r.Body)
@@ -101,9 +112,8 @@ func newFakeDaemonClient(t *testing.T) (*daemonclient.Client, *fakeDaemon) {
 	return client, daemon
 }
 
-// --oui and --port are reflector configuration. The daemon refuses a
-// configuration change while the reflector runs, so they must be applied
-// before the start — otherwise both flags parse and then do nothing.
+// The daemon refuses a configuration change while the reflector runs, so
+// --at-boot must be recorded before the start.
 func TestRunReflectorConfiguresBeforeStarting(t *testing.T) {
 	client, daemon := newFakeDaemonClient(t)
 
@@ -113,7 +123,7 @@ func TestRunReflectorConfiguresBeforeStarting(t *testing.T) {
 
 	out := captureStdout(t, func() {
 		if err := runReflector(ctx, client, &reflectCmdArgs{
-			iface: "eth0", profile: "netally", oui: "00:c0:17",
+			iface: "eth0", profile: "netally", oui: "00:c0:17", atBoot: new(true),
 		}); err != nil {
 			t.Errorf("runReflector: %v", err)
 		}
@@ -191,7 +201,7 @@ func TestRunReflectorAtBootPersistsTheRequest(t *testing.T) {
 
 	captureStdout(t, func() {
 		if err := runReflector(ctx, client, &reflectCmdArgs{
-			iface: "eth0", profile: "netally", atBoot: true,
+			iface: "eth0", profile: "netally", atBoot: new(true),
 		}); err != nil {
 			t.Errorf("runReflector: %v", err)
 		}
@@ -211,24 +221,69 @@ func TestRunReflectorAtBootPersistsTheRequest(t *testing.T) {
 	}
 }
 
-// Without the flag the daemon must not be told to autostart: an operator
-// running a one-off reflector has not asked for it to come back on reboot.
-func TestRunReflectorWithoutAtBootLeavesAutostartOff(t *testing.T) {
-	client, daemon := newFakeDaemonClient(t)
+// What starts at boot is changed only when --at-boot says so (stem#2566): it
+// may have been set on the Reflector page, for another interface.
+func TestRunReflectorStartAtBoot(t *testing.T) {
+	recorded := api.ReflectorConfig{Interface: "eth1", Profile: "netally", Autostart: true}
+	for _, tc := range []struct {
+		name     string
+		recorded api.ReflectorConfig
+		args     []string
+		calls    []string
+		output   string
+	}{
+		{
+			name: "no flag leaves it on", recorded: recorded,
+			calls:  []string{"/api/v1/test/start"},
+			output: "At boot:    on, eth1 with profile netally\n",
+		},
+		{
+			name:   "no flag leaves it off",
+			calls:  []string{"/api/v1/test/start"},
+			output: "At boot:    off\n",
+		},
+		{
+			name: "--at-boot records this reflector", recorded: recorded,
+			args:   []string{"--at-boot"},
+			calls:  []string{"/api/v1/reflector/config", "/api/v1/test/start"},
+			output: "At boot:    on, eth0 with profile custom\n",
+		},
+		{
+			name: "--at-boot=false turns it off", recorded: recorded,
+			args:   []string{"--at-boot=false"},
+			calls:  []string{"/api/v1/reflector/autostart", "/api/v1/test/start"},
+			output: "At boot:    off\n",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			client, daemon := newFakeDaemonClient(t)
+			daemon.recorded = tc.recorded
+			parsed, _, err := parseReflectFlags(append(
+				[]string{"-i", "eth0", "--profile", "custom", "--port", "4000", "--oui", "00:c0:17"}, tc.args...))
+			if err != nil {
+				t.Fatal(err)
+			}
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			go cancelOnceStarted(daemon, cancel)
 
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	go cancelOnceStarted(daemon, cancel)
+			out := captureStdout(t, func() {
+				if runErr := runReflector(ctx, client, parsed); runErr != nil {
+					t.Errorf("runReflector: %v", runErr)
+				}
+			})
 
-	captureStdout(t, func() {
-		if err := runReflector(ctx, client, &reflectCmdArgs{iface: "eth0", profile: "netally"}); err != nil {
-			t.Errorf("runReflector: %v", err)
-		}
-	})
-
-	daemon.mu.Lock()
-	defer daemon.mu.Unlock()
-	if daemon.configs[0].Autostart {
-		t.Error("autostart was requested without --at-boot")
+			if got := daemon.sequence(); len(got) < len(tc.calls) || !slices.Equal(got[:len(tc.calls)], tc.calls) {
+				t.Errorf("calls = %v, want %v first", got, tc.calls)
+			}
+			if !strings.Contains(out, tc.output) {
+				t.Errorf("output lacks %q:\n%s", tc.output, out)
+			}
+			// The run has its own filters either way.
+			want := api.ReflectorFilters{OUIFilter: "00:c0:17", PortFilter: 4000}
+			if got := daemon.startReq.Reflector; got == nil || *got != want {
+				t.Errorf("start filters = %+v, want %+v", got, want)
+			}
+		})
 	}
 }

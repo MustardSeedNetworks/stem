@@ -352,6 +352,9 @@ records the same choice from the host:
 sudo stem reflect -i eth0 --profile netally --at-boot
 ```
 
+`--at-boot=false` turns it off. Without the flag, `stem reflect` leaves the
+recorded choice alone, and prints it.
+
 The daemon also remembers the role: it starts in the one last chosen, and a
 Test Master does not start the reflector even if start at boot is on. Do **not** add a
 separate unit running `stem reflect`: the daemon owns the reflector, and two

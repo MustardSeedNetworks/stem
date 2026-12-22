@@ -167,6 +167,17 @@ type TestStartRequest struct {
 	PeerPort  uint16            `json:"peerPort,omitempty"`
 	Profile   string            `json:"profile,omitempty"` // reflector profile
 	Tests     []TestStepRequest `json:"tests"`
+
+	// Reflector is a reflector run's own filters, which nothing records.
+	// Without it the run uses the saved ones.
+	Reflector *ReflectorFilters `json:"reflector,omitempty"`
+}
+
+// ReflectorFilters narrows what one reflector run answers. An empty field
+// uses the profile's default.
+type ReflectorFilters struct {
+	OUIFilter  string `json:"ouiFilter,omitempty"`
+	PortFilter int    `json:"portFilter,omitempty"`
 }
 
 // TestStepRequest is one immutable configuration snapshot in a run plan.

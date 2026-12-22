@@ -396,7 +396,7 @@ func TestStartReflectorReturnsARunID(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
-	runID, err := c.StartReflector(context.Background(), "eth0", "netally", 3842)
+	runID, err := c.StartReflector(context.Background(), "eth0", "netally", api.ReflectorFilters{PortFilter: 3842})
 	if err != nil {
 		t.Fatalf("StartReflector: %v", err)
 	}
@@ -421,7 +421,8 @@ func TestStartReflectorCarriesProfileAndPort(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
-	if _, startErr := c.StartReflector(context.Background(), "eth1", "netally", 3842); startErr != nil {
+	if _, startErr := c.StartReflector(context.Background(), "eth1", "netally",
+		api.ReflectorFilters{OUIFilter: "00:c0:17", PortFilter: 3842}); startErr != nil {
 		t.Fatalf("StartReflector: %v", startErr)
 	}
 
@@ -435,8 +436,9 @@ func TestStartReflectorCarriesProfileAndPort(t *testing.T) {
 	if sent.Profile != "netally" {
 		t.Errorf("profile = %q, want netally", sent.Profile)
 	}
-	if sent.PeerPort != 3842 {
-		t.Errorf("peerPort = %d, want 3842", sent.PeerPort)
+	want := api.ReflectorFilters{OUIFilter: "00:c0:17", PortFilter: 3842}
+	if sent.Reflector == nil || *sent.Reflector != want {
+		t.Errorf("filters = %+v, want %+v", sent.Reflector, want)
 	}
 	if len(sent.Tests) != 1 || sent.Tests[0].TestType != "reflect" {
 		t.Errorf("tests = %+v, want a single reflect step", sent.Tests)

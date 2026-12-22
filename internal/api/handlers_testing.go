@@ -145,6 +145,11 @@ func (s *Server) startReflectorRequest(
 	iface string,
 	step RunPlanStep,
 ) {
+	run := s.reflectorRunConfig(req, iface)
+	if _, _, invalid := s.buildReflectorConfigUpdate(&run); invalid != nil {
+		writeError(w, r, invalid)
+		return
+	}
 	release, ok := s.acquireRunLock(w, r)
 	if !ok {
 		return
@@ -157,11 +162,29 @@ func (s *Server) startReflectorRequest(
 	}
 	// The only module that reaches this path is the reflector: a plan of one
 	// step whose module is the reflector, checked by the caller.
-	if execErr := s.executeReflector(iface, req.Profile, release); execErr != nil {
+	if execErr := s.executeReflector(run, release); execErr != nil {
 		s.respondTestExecutionError(w, r, execErr, step.Module, step.TestType)
 		return
 	}
 	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, TestStartResponse{Status: "started", SuiteID: runID})
+}
+
+// reflectorRunConfig is what a requested reflector starts with: the filters the
+// request carries, or the saved configuration under the requested profile.
+func (s *Server) reflectorRunConfig(req TestStartRequest, iface string) ReflectorConfig {
+	s.statsMu.RLock()
+	run := s.reflectorConfig
+	s.statsMu.RUnlock()
+	run.Interface = iface
+	if req.Profile != "" {
+		run.Profile = req.Profile
+	}
+	if req.Reflector != nil {
+		run.SignatureFilter = nil
+		run.OUIFilter = req.Reflector.OUIFilter
+		run.PortFilter = req.Reflector.PortFilter
+	}
+	return run
 }
 
 // acquireRunLock takes a hold on the run lock for a run about to start. The

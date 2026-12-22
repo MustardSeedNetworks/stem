@@ -72,12 +72,13 @@ func pausesReflectorForUpdates(goos string) bool { return goos != "windows" }
 
 // resumeMarker is the reflector an update paused, consumed once.
 type resumeMarker struct {
-	UpdateID  string    `json:"updateId"`
-	From      string    `json:"from"`
-	To        string    `json:"to"`
-	PausedAt  time.Time `json:"pausedAt"`
-	Interface string    `json:"interface"`
-	Profile   string    `json:"profile"`
+	// What it was started with, which the saved configuration may not be.
+	ReflectorConfig
+
+	UpdateID string    `json:"updateId"`
+	From     string    `json:"from"`
+	To       string    `json:"to"`
+	PausedAt time.Time `json:"pausedAt"`
 }
 
 // honouredBy reports whether the daemon running version should start the
@@ -156,7 +157,7 @@ func (e executorReflector) Interface() string { return e.Dataplane().Interface()
 // asked for. Nil fields use the daemon's own.
 type reflectorHooks struct {
 	current func() pausableReflector
-	start   func(iface, profile string, release func()) error
+	start   func(run ReflectorConfig, release func()) error
 }
 
 // currentReflectorLocked is the running reflector, or nil. Callers hold
@@ -172,11 +173,11 @@ func (s *Server) currentReflectorLocked() pausableReflector {
 }
 
 // startUnrequestedReflector starts a reflector at boot or after a pause.
-func (s *Server) startUnrequestedReflector(iface, profile string, release func()) error {
+func (s *Server) startUnrequestedReflector(run ReflectorConfig, release func()) error {
 	if s.reflectorHooks.start != nil {
-		return s.reflectorHooks.start(iface, profile, release)
+		return s.reflectorHooks.start(run, release)
 	}
-	return s.startDaemonReflector(iface, profile, release)
+	return s.startDaemonReflector(run, release)
 }
 
 // reflectorSample is one look at the reflector.
@@ -276,8 +277,8 @@ func (s *Server) pauseReflectorForUpdate(marker *resumeMarker, packets uint64) (
 		s.statsMu.Unlock()
 		return false, nil
 	}
+	marker.ReflectorConfig = s.reflectorRun
 	marker.Interface = exec.Interface()
-	marker.Profile = s.reflectorProfile
 	if err := s.writeResumeMarker(*marker); err != nil {
 		s.statsMu.Unlock()
 		return false, err
@@ -364,7 +365,7 @@ func (s *Server) lastUpdateOutcome() string {
 }
 
 func (s *Server) resumeReflector(marker resumeMarker, reason string, release func()) {
-	if err := s.startUnrequestedReflector(marker.Interface, marker.Profile, release); err != nil {
+	if err := s.startUnrequestedReflector(marker.ReflectorConfig, release); err != nil {
 		logging.Error("the reflector an update paused did not start again",
 			"event", "update.resume_failed", "update_id", marker.UpdateID,
 			"interface", marker.Interface, "profile", marker.Profile, "error", err)
