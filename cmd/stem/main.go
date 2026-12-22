@@ -293,8 +293,8 @@ COMMANDS:
 REFLECT OPTIONS:
     -i, --interface    Network interface to use (required)
     --profile          Preset profile: netally, msn, all, custom (default: all)
-    --port             UDP port filter (default: any)
-    --oui              OUI filter for MAC addresses
+    --port             UDP port to answer on, with --profile custom (default: any)
+    --oui              Answer only this vendor prefix, with --profile custom
 
 TEST OPTIONS:
     -i, --interface    Network interface to use (required)

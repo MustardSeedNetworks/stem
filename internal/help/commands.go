@@ -58,8 +58,8 @@ when running tests from another location.
 				Type:       TypeInteger,
 				Default:    "0",
 				Required:   false,
-				TechDesc:   "Override the profile's UDP port (0 uses the profile default)",
-				LaymanDesc: "Override the UDP port selected by the profile",
+				TechDesc:   "UDP port to answer on, with --profile custom only (0 answers on any port)",
+				LaymanDesc: "Choose the UDP port; the other profiles set their own",
 			},
 			{
 				Short:      "",
@@ -76,7 +76,7 @@ when running tests from another location.
 				Type:       TypeString,
 				Default:    "",
 				Required:   false,
-				TechDesc:   "Only reflect packets from MAC addresses matching this OUI prefix",
+				TechDesc:   "Only reflect packets from MAC addresses matching this OUI prefix, with --profile custom only",
 				LaymanDesc: "Only respond to packets from a specific device manufacturer",
 			},
 			{

@@ -38,13 +38,13 @@ func TestParseReflectFlags(t *testing.T) {
 				"--interface",
 				"eth0",
 				"--profile",
-				"netally",
+				"custom",
 				"--port",
 				"3842",
 				"--oui",
 				"00:c0:17",
 			},
-			want: reflectCmdArgs{iface: "eth0", profile: "netally", port: 3842, oui: "00:c0:17"},
+			want: reflectCmdArgs{iface: "eth0", profile: "custom", port: 3842, oui: "00:c0:17"},
 		},
 		{
 			name: "interface shorthand",
@@ -63,6 +63,31 @@ func TestParseReflectFlags(t *testing.T) {
 				t.Errorf("parseReflectFlags(%v) = %+v, want %+v", tt.args, *got, tt.want)
 			}
 		})
+	}
+}
+
+// The daemon applies --port and --oui to the custom profile alone, so with any
+// other they are refused rather than dropped (stem#2578).
+func TestParseReflectFlagsRefusesFiltersANamedProfileIgnores(t *testing.T) {
+	for _, args := range [][]string{
+		{"--port", "4000"},
+		{"--oui", "00:c0:17"},
+		{"--profile", "netally", "--port", "3842"},
+		{"--profile", "msn", "--oui", "00:c0:17"},
+	} {
+		_, _, err := parseReflectFlags(append([]string{"-i", "eth0"}, args...))
+		if err == nil || !strings.Contains(err.Error(), "--profile custom") {
+			t.Errorf("parseReflectFlags(%v) = %v, want a refusal naming --profile custom", args, err)
+		}
+	}
+}
+
+func TestUDPPort(t *testing.T) {
+	if got := udpPort(0); got != "any UDP port" {
+		t.Errorf("udpPort(0) = %q", got)
+	}
+	if got := udpPort(4000); got != "UDP 4000" {
+		t.Errorf("udpPort(4000) = %q", got)
 	}
 }
 
@@ -100,8 +125,8 @@ func TestRequireReflectInterface(t *testing.T) {
 // TestGetReflectorPortPrefersTheRequestedPort: --port overrides the profile's
 // port, and 0 means "whatever the profile says".
 func TestGetReflectorPortPrefersTheRequestedPort(t *testing.T) {
-	if got := getReflectorPort("netally", 9999); got != 9999 {
-		t.Errorf("getReflectorPort(netally, 9999) = %d, want 9999", got)
+	if got := getReflectorPort("custom", 9999); got != 9999 {
+		t.Errorf("getReflectorPort(custom, 9999) = %d, want 9999", got)
 	}
 	if got := getReflectorPort("netally", 0); got != 3842 {
 		t.Errorf("getReflectorPort(netally, 0) = %d, want the profile's 3842", got)
@@ -111,11 +136,11 @@ func TestGetReflectorPortPrefersTheRequestedPort(t *testing.T) {
 func TestPrintReflectorStartup(t *testing.T) {
 	out := captureStdout(t, func() {
 		printReflectorStartup(
-			&reflectCmdArgs{iface: "eth0", profile: "netally", port: 3842, oui: "00:c0:17"},
+			&reflectCmdArgs{iface: "eth0", profile: "custom", port: 3842, oui: "00:c0:17"},
 		)
 	})
 
-	for _, want := range []string{"Interface:  eth0", "Profile:    netally", "Port:       3842", "OUI:        00:c0:17"} {
+	for _, want := range []string{"Interface:  eth0", "Profile:    custom", "Port:       3842", "OUI:        00:c0:17"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("startup banner is missing %q:\n%s", want, out)
 		}
