@@ -5,6 +5,31 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.53.1](https://github.com/MustardSeedNetworks/stem/compare/v0.53.0...v0.53.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* **auth:** write the service data directory with the service's trust ([#2510](https://github.com/MustardSeedNetworks/stem/issues/2510)) ([b31b6f6](https://github.com/MustardSeedNetworks/stem/commit/b31b6f6a24f3f09922efc52fede41ab615db13e9))
+* **dataplane:** take a trial's rate over the time it was sending ([#2540](https://github.com/MustardSeedNetworks/stem/issues/2540)) ([7a59d4e](https://github.com/MustardSeedNetworks/stem/commit/7a59d4e02ef1112f6f2b53ae0baccd752655ad92)), closes [#2537](https://github.com/MustardSeedNetworks/stem/issues/2537)
+* **dataplane:** time a frame's round trip on one clock ([#2526](https://github.com/MustardSeedNetworks/stem/issues/2526)) ([e7d3d75](https://github.com/MustardSeedNetworks/stem/commit/e7d3d7568d2a8ac6c7bd9710d3c03a0ffd778939))
+* **dataplane:** time every frame of a trial, not the first 10,000 ([#2539](https://github.com/MustardSeedNetworks/stem/issues/2539)) ([98d4ab3](https://github.com/MustardSeedNetworks/stem/commit/98d4ab33c100a0a6f85ab91cd2fa25e538c8fb43)), closes [#2529](https://github.com/MustardSeedNetworks/stem/issues/2529)
+* **mef:** send the frame size the operator selected ([#2538](https://github.com/MustardSeedNetworks/stem/issues/2538)) ([1de1225](https://github.com/MustardSeedNetworks/stem/commit/1de1225f1b0e88a8efb7ab22af36c4489fd5f636)), closes [#2532](https://github.com/MustardSeedNetworks/stem/issues/2532)
+* **support:** use the shared redactor for support-bundle JSON ([#2524](https://github.com/MustardSeedNetworks/stem/issues/2524)) ([7fea308](https://github.com/MustardSeedNetworks/stem/commit/7fea308d5fd3fb078967f5591a7f331506127d77)), closes [#2517](https://github.com/MustardSeedNetworks/stem/issues/2517)
+
+
+### Tests
+
+* **e2e:** run every test module between two real daemons ([#2497](https://github.com/MustardSeedNetworks/stem/issues/2497)) ([031ebb6](https://github.com/MustardSeedNetworks/stem/commit/031ebb6083aed840a839870fb9493ecafe85ec85))
+* **e2e:** switch theme through the OS setting, not under the app ([#2548](https://github.com/MustardSeedNetworks/stem/issues/2548)) ([2953354](https://github.com/MustardSeedNetworks/stem/commit/295335442acea73d6677b84f65f84bb521f1000e))
+* **ui:** check the shell and route help in Vitest instead of a browser ([#2507](https://github.com/MustardSeedNetworks/stem/issues/2507)) ([004fea0](https://github.com/MustardSeedNetworks/stem/commit/004fea0cad6f6a685725c87c7cb2eaee6f87520d))
+
+
+### Continuous Integration
+
+* stop the Windows removal hang from blocking merges ([#2528](https://github.com/MustardSeedNetworks/stem/issues/2528)) ([a0ce9e5](https://github.com/MustardSeedNetworks/stem/commit/a0ce9e54d05a64beda2d701dd6469b57add782e2))
+* **ui:** gate stem's UI on the shared controls and scale (UI-C-GATE-STEM) ([#2481](https://github.com/MustardSeedNetworks/stem/issues/2481)) ([3012e07](https://github.com/MustardSeedNetworks/stem/commit/3012e079a68bf85d6abbcf44d627c05e1d0816d9))
+
 ## [0.53.0](https://github.com/MustardSeedNetworks/stem/compare/v0.52.1...v0.53.0) (2026-12-22)
 
 
