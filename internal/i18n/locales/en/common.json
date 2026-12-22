@@ -392,13 +392,5 @@
     "requestId": "Request ID",
     "copy": "Copy",
     "copied": "Copied"
-  },
-  "hostStep": {
-    "shell": {
-      "posix": "Run this in a terminal on the Stem host:",
-      "powershellAdmin": "Run this in PowerShell as administrator on the Stem host:"
-    },
-    "copy": "Copy",
-    "copied": "Copied"
   }
 }

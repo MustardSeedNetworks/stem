@@ -3,25 +3,6 @@
   "subtitle": "Restablezca su contraseña usando acceso al sistema de archivos",
   "timeRemaining": "Tiempo restante",
   "securityNote": "Los tokens de recuperación son de un solo uso y expiran después de 15 minutos.",
-  "token": {
-    "label": "Token de Recuperación",
-    "placeholder": "Pegue el token de recuperación",
-    "hostStep": "Ejecute este comando en el equipo de Stem para mostrar el token de recuperación y péguelo abajo."
-  },
-  "password": {
-    "label": "Nueva Contraseña",
-    "placeholder": "Ingrese nueva contraseña",
-    "minLength": "Mínimo {{count}} caracteres",
-    "confirmLabel": "Confirmar Contraseña",
-    "confirmPlaceholder": "Confirme la nueva contraseña"
-  },
-  "buttons": {
-    "submit": "Restablecer Contraseña",
-    "submitting": "Restableciendo Contraseña...",
-    "backToLogin": "Volver al Inicio de Sesión",
-    "showPassword": "Mostrar contraseña",
-    "hidePassword": "Ocultar contraseña"
-  },
   "errors": {
     "passwordTooShort": "La contraseña debe tener al menos {{count}} caracteres",
     "passwordMismatch": "Las contraseñas no coinciden",
