@@ -953,6 +953,12 @@ typedef struct {
     double   frmol_offered_fps;          /* What the test master offered then */
     uint64_t frames_tx;                  /* Every trial's frames */
     uint64_t frames_rx;
+    /* Round trip of single broadcast frames with no other load; the way back is
+     * unicast. Only of a broadcast test. */
+    uint32_t latency_frames;
+    double   latency_min_us;
+    double   latency_avg_us;
+    double   latency_max_us;
 } rfc2889_fwd_result_t;
 
 typedef struct {
@@ -960,6 +966,9 @@ typedef struct {
     uint32_t trial_duration_sec;
     uint32_t warmup_sec;
     double   acceptable_loss_pct;
+    /* Send broadcast frames of the paired session `session_id` (section 5.10). */
+    bool     broadcast;
+    uint32_t session_id;
 } rfc2889_config_t;
 
 /* ============================================================================

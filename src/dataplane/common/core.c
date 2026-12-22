@@ -1242,6 +1242,25 @@ int run_trial_mix(rfc2544_ctx_t *ctx, const imix_config_t *mix, double rate_pct,
     return 0;
 }
 
+/* A paired session's broadcast frames (ADR-0017) go to every port, and what comes
+ * back is the reflector's answer to them, which it marks. Any other test sends to
+ * the reflector and gets its own frames back. */
+static bool is_broadcast(const char *signature)
+{
+    return memcmp(signature, BROADCAST_SIGNATURE, BROADCAST_SIG_LEN) == 0;
+}
+
+static const uint8_t *destination(const rfc2544_ctx_t *ctx, const char *signature)
+{
+    static const uint8_t everybody[6] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
+    return is_broadcast(signature) ? everybody : ctx->remote_mac;
+}
+
+static const char *answer_to(const char *signature)
+{
+    return is_broadcast(signature) ? BROADCAST_ANSWER_SIGNATURE : signature;
+}
+
 /**
  * Run a trial with custom signature (for Y.1564, UDP probe, MEF, TSN, etc.)
  *
@@ -1281,8 +1300,8 @@ int run_trial_custom(rfc2544_ctx_t *ctx, uint32_t frame_size, double rate_pct,
 
     /* Create packet with custom signature */
     custom_payload_t *payload = custom_create_packet_template(
-        pkt_buffer, packet_size, ctx->local_mac, ctx->remote_mac, ctx->local_ip, ctx->remote_ip,
-        ctx->source_port, ctx->remote_port, stream_id, signature);
+        pkt_buffer, packet_size, ctx->local_mac, destination(ctx, signature), ctx->local_ip,
+        ctx->remote_ip, ctx->source_port, ctx->remote_port, stream_id, signature);
 
     if (!payload) {
         free(pkt_buffer);
@@ -1342,7 +1361,7 @@ int run_trial_custom(rfc2544_ctx_t *ctx, uint32_t frame_size, double rate_pct,
     }
 
     trial_rx_t rx = {
-        .signature        = signature,
+        .signature        = answer_to(signature),
         .measured_from_ns = UINT64_MAX,
         .seen             = seen,
         .latency          = latency,
@@ -1716,8 +1735,8 @@ int run_probe_trial(rfc2544_ctx_t *ctx, uint32_t frame_size, uint32_t count, uin
     }
 
     custom_payload_t *payload = custom_create_packet_template(
-        pkt_buffer, packet_size, ctx->local_mac, ctx->remote_mac, ctx->local_ip, ctx->remote_ip,
-        ctx->source_port, ctx->remote_port, stream_id, signature);
+        pkt_buffer, packet_size, ctx->local_mac, destination(ctx, signature), ctx->local_ip,
+        ctx->remote_ip, ctx->source_port, ctx->remote_port, stream_id, signature);
     if (!payload) {
         free(pkt_buffer);
         return -EINVAL;
@@ -1740,7 +1759,7 @@ int run_probe_trial(rfc2544_ctx_t *ctx, uint32_t frame_size, uint32_t count, uin
     }
 
     trial_rx_t rx = {
-        .signature        = signature,
+        .signature        = answer_to(signature),
         .measured_from_ns = UINT64_MAX,
         .seen             = seen,
         .latency          = latency,
