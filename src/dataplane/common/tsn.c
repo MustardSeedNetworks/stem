@@ -63,6 +63,13 @@ int tsn_latency_test(rfc2544_ctx_t *ctx, const tsn_config_t *config, tsn_latency
     result->latency_999_ns       = trial.latency.p999_ns;
     result->jitter_ns            = trial.latency.jitter_ns;
 
+    /* Latency at a lower load says nothing about latency at this one. */
+    const double max_pps     = (double)calc_max_pps(ctx->line_rate, config->frame_size);
+    result->target_load_pct  = TSN_OFFERED_LOAD_PCT;
+    result->offered_load_pct = max_pps > 0 ? 100.0 * trial.achieved_pps / max_pps : 0.0;
+    result->generator_limited =
+        result->offered_load_pct < TSN_OFFERED_LOAD_PCT * (1.0 - SERVICE_RATE_TOLERANCE);
+
     /* Check against thresholds, which zero latency for want of a sample would
      * meet (#2494) */
     bool measured          = result->samples > 0 && result->untimed == 0;

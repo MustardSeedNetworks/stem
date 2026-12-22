@@ -56,6 +56,8 @@ the result is inconclusive: neither a pass nor a fail. The figures are kept.
   verdict, so the sizes that were measured keep theirs.
 - `y1564_*` and `mef_*`: less than 99 % of the target rate was sent. A service that
   missed a limit even so has failed.
+- `tsn_latency`: it tests at half of line rate, and less than 99 % of that was sent.
+  A run that missed a limit even so has failed.
 
 To get a verdict, use larger frames, test over a slower port, or run Stem on a
 faster computer.

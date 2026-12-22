@@ -286,6 +286,11 @@ func (r *TSNLatencyResult) Judge() modtypes.Judgement {
 	if r.Untimed > 0 {
 		return notAllTimed(r.Untimed, r.Samples)
 	}
+	if r.OverallPassed && r.GeneratorLimited {
+		return modtypes.Inconclusive(fmt.Sprintf(
+			"this computer sent %.1f%% of line rate of the %.0f%% target; the path met its limits at that load, "+
+				"but was not tested at its target", r.OfferedLoadPct, r.TargetLoadPct))
+	}
 	return judgeCriteria(r.OverallPassed)
 }
 

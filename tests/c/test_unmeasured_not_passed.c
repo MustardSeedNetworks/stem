@@ -137,6 +137,39 @@ static int refusing_then_cancelling_send(worker_ctx_t *wctx, packet_t *pkts, int
     return refusing_send(wctx, pkts, count);
 }
 
+/* One frame in ten goes out, as from a computer too slow for the line. */
+static int slow_send(worker_ctx_t *wctx, packet_t *pkts, int count)
+{
+    static unsigned int asked;
+    return ++asked % 10 == 0 ? fake_send(wctx, pkts, count > 1 ? 1 : count) : 0;
+}
+
+/* Latency at a load the test master could not reach is not latency at the
+ * target, and the result has to say which it is. */
+static void test_tsn_load(void)
+{
+    struct platform_ops slow_ops = fake_ops;
+    slow_ops.send_batch          = slow_send;
+    for (int slow = 0; slow < 2; slow++) {
+        rfc2544_ctx_t     *ctx    = context_for(REFLECTING);
+        const tsn_config_t config = lenient_tsn();
+        /* 1 Mb/s: about 100 small frames a second at half of it. */
+        ctx->line_rate = 1000000ULL;
+        if (slow) {
+            ctx->platform = &slow_ops;
+        }
+        tsn_latency_result_t r;
+        const int            ret = tsn_latency_test(ctx, &config, &r);
+        fprintf(stderr, "tsn_latency, %s master: %.1f%% of the %.0f%% target, limited=%d\n",
+                slow ? "slow" : "fast", r.offered_load_pct, r.target_load_pct, r.generator_limited);
+        if (ret < 0 || r.generator_limited != (slow == 1)) {
+            fprintf(stderr, "FAIL: tsn_latency load, slow=%d\n", slow);
+            failures++;
+        }
+        rfc2544_cleanup(ctx);
+    }
+}
+
 /* A recovery test that sent nothing lost nothing, which is not a recovery. */
 static void test_recovery_sent_nothing(void)
 {
@@ -162,6 +195,7 @@ int main(void)
     test_rfc6349_path(REFLECTING);
     test_rfc6349_path(SILENT);
     test_recovery_sent_nothing();
+    test_tsn_load();
 
     if (failures > 0) {
         fprintf(stderr, "%d verdicts wrong\n", failures);

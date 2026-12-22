@@ -1504,6 +1504,9 @@ typedef struct {
     double   latency_99_ns;        /* 99th percentile */
     double   latency_999_ns;       /* 99.9th percentile */
     double   jitter_ns;            /* Mean deviation from the average */
+    double   target_load_pct;      /* The load to test at, in percent of line rate */
+    double   offered_load_pct;     /* The load that was sent */
+    bool     generator_limited;    /* The test master fell short of the target */
     bool     latency_passed;
     bool     jitter_passed;
     bool     overall_passed;

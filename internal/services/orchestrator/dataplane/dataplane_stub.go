@@ -469,9 +469,14 @@ type TSNLatencyResult struct {
 	Latency99Ns        float64
 	Latency999Ns       float64
 	JitterNs           float64
-	LatencyPassed      bool
-	JitterPassed       bool
-	OverallPassed      bool
+	// The load the limits were to be tested at and the load that was sent, in
+	// percent of line rate.
+	TargetLoadPct    float64
+	OfferedLoadPct   float64
+	GeneratorLimited bool // this computer fell short of the target
+	LatencyPassed    bool
+	JitterPassed     bool
+	OverallPassed    bool
 }
 
 // Traffic generation configuration and results
