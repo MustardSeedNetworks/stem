@@ -11,6 +11,11 @@ import type { Verdict } from './verdict';
 
 export const RUNS_ENDPOINT = '/api/v1/runs';
 
+/** Where a run's PDF report is made. */
+export function runReportEndpoint(id: string): string {
+  return `${RUNS_ENDPOINT}/${encodeURIComponent(id)}/report`;
+}
+
 /** The React Query key of the history; a single run's key starts with it. */
 export const RUNS_QUERY_KEY = ['runs'] as const;
 

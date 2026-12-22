@@ -293,10 +293,10 @@ curl -H "Authorization: Bearer $STEM_TOKEN" https://stem.example.com:8444/api/v1
 
 [Using the API](API_GUIDE.md) has a script that runs a test and reads its result.
 
-| Scope  | May do                                   |
-| ------ | ---------------------------------------- |
-| `read` | Read live status, interfaces and results |
-| `run`  | The same, and start or stop runs         |
+| Scope  | May do                                                         |
+| ------ | -------------------------------------------------------------- |
+| `read` | Read live status, interfaces and results, and make PDF reports |
+| `run`  | The same, and start or stop runs                               |
 
 A token cannot sign in, or change settings, the license or updates.
 
@@ -323,6 +323,37 @@ machine, so a revoked token cannot come back. Create new ones after a restore.
 If Stem cannot read its token file, it refuses every token and logs
 `event=auth.api_tokens.unusable`. To start again without tokens, stop Stem,
 delete `api-tokens/` in the data directory and start it.
+
+### PDF reports
+
+**Results > Create report** makes a PDF of one stored run, in English or
+Spanish, on Letter or A4 paper. It needs a Pro license or the trial. The
+customer, site, circuit and technician you type are printed as they are, in a
+section that says you typed them. Stem does not check, keep or log them, and
+refuses characters it cannot print. A run holds at most 50 tests, and one with
+more results than a report can hold is refused.
+
+A report says what the run recorded and nothing more: the verdict and its
+reason, the settings and limits, the measurements, and what each test does not
+show, from [TEST_METHODS.md](TEST_METHODS.md). A run that another version of Stem
+recorded in a different form is refused; run the test again.
+
+Stem signs the file with a key it makes at the first use and keeps in
+`report/` under the data directory. The signature shows that the file has not
+changed since. It does not show that the measurement is right, or who ran the
+test, and a PDF reader calls the signer unknown because every Stem makes its own
+key. To check a report on any computer that has the `stem` command:
+
+```bash
+stem report verify report.pdf
+```
+
+Compare the fingerprint it prints with the one the Stem's owner gives you, not
+with the one in the report. The owner finds it under **Settings > Daemon > PDF
+reports**, or with `sudo stem report key`. `stem backup` carries the private
+key, so keep backups safe; a restored Stem keeps its fingerprint. If the key is
+lost, Stem makes another and logs `event=report.key_made` with its fingerprint.
+Earlier reports still verify under the old one.
 
 ### Restarting from the web UI
 

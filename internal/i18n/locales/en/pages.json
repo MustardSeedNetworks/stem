@@ -83,7 +83,23 @@
     "startedBy": "Started by",
     "byToken": "{{user}}, with the API token {{token}}",
     "version": "Stem version",
-    "loading": "Loading runs"
+    "loading": "Loading runs",
+    "report": {
+      "open": "Create report",
+      "title": "Create a PDF report",
+      "intro": "This Stem makes the report and signs it. Anyone can run stem report verify to check that the file has not changed.",
+      "create": "Create report",
+      "language": "Language",
+      "paper": "Paper size",
+      "letter": "Letter",
+      "jobHint": "Optional. These details are printed as you type them, and Stem does not keep them.",
+      "customer": "Customer",
+      "site": "Site",
+      "circuit": "Circuit",
+      "technician": "Technician",
+      "needsPro": "PDF reports need a Pro license",
+      "needsProHint": "Activate a Pro key or start the 14-day trial in Settings > License. Your results and their CSV and JSON export stay available without it."
+    }
   },
   "measure": {
     "description": "Round-trip delay and loss, UDP probe.",

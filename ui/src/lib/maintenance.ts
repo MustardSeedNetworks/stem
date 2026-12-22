@@ -31,8 +31,12 @@ export async function readReportKey(signal: AbortSignal): Promise<ReportKey> {
 }
 
 /** Save a file the daemon answers with, under the name the daemon gave it. */
-export async function downloadFile(endpoint: string, fallbackName: string): Promise<void> {
-  const response = await throwIfFailed(await authFetch(endpoint));
+export async function downloadFile(
+  endpoint: string,
+  fallbackName: string,
+  request?: RequestInit,
+): Promise<void> {
+  const response = await throwIfFailed(await authFetch(endpoint, request));
   const named = /filename="([^"]+)"/.exec(response.headers.get('Content-Disposition') ?? '');
   const url = URL.createObjectURL(await response.blob());
   const link = document.createElement('a');

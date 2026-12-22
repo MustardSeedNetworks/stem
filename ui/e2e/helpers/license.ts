@@ -19,6 +19,7 @@ export const PRO_FEATURES = [
   'campaigns',
   'reflector',
   'mef',
+  'reports',
   'rfc2544',
   'rfc2889',
   'rfc6349',

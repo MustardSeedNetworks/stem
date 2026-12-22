@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/MustardSeedNetworks/stem/main/docs/schemas/api/run-report-request.schema.json",
+  "$ref": "#/$defs/RunReportRequest",
+  "$defs": {
+    "RunReportRequest": {
+      "properties": {
+        "language": {
+          "type": "string",
+          "enum": [
+            "en",
+            "es"
+          ]
+        },
+        "paper": {
+          "type": "string",
+          "enum": [
+            "letter",
+            "a4"
+          ]
+        },
+        "customer": {
+          "type": "string"
+        },
+        "site": {
+          "type": "string"
+        },
+        "circuit": {
+          "type": "string"
+        },
+        "technician": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "language",
+        "paper"
+      ]
+    }
+  },
+  "title": "RunReportRequest",
+  "description": "RunReportRequest — generated from the Go struct in internal/api; refresh with `make schema` after struct changes."
+}

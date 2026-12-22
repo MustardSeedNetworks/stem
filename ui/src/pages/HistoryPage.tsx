@@ -27,6 +27,7 @@ import { History } from 'lucide-react';
 import { type JSX, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionErrorNotice } from '../components/ActionErrorNotice';
+import { RunReportDialog } from '../components/RunReportDialog';
 import { type ApiError, toActionError } from '../lib/apiError';
 import { downloadFile, exportFileName, historyToCsv, historyToJson } from '../lib/history-export';
 import {
@@ -38,12 +39,16 @@ import {
   type HistoricalStep,
   type Metrics,
   RUNS_QUERY_KEY,
+  runReportEndpoint,
 } from '../lib/runHistory';
 import { useModuleLabel } from '../lib/useModuleLabel';
 import { isFailure, runOutcome, stepOutcome } from '../lib/verdict';
 import { RefreshAction } from '../ui/PageActions';
 
 type Facet = 'all' | 'failed';
+
+/** A reflector's run: it measures nothing, so there is nothing to report. */
+const REFLECT = 'reflect';
 
 function formatDuration(ms?: number): string {
   if (ms === undefined) {
@@ -88,6 +93,7 @@ export function HistoryPage(): JSX.Element {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [facet, setFacet] = useState<Facet>('all');
   const [confirm, setConfirm] = useState<'delete' | 'clear' | null>(null);
+  const [reportId, setReportId] = useState<string | null>(null);
   const tableLabels = useTableLabels<HistoricalResult>({
     selectRow: (row) => tCommon('table.selectRow', { name: row.testType }),
   });
@@ -253,6 +259,16 @@ export function HistoryPage(): JSX.Element {
             {t('history.selectedRun')} · {moduleLabel(selected.module)} ·{' '}
             {formatWhen(selected.completedAt, locale)}
           </p>
+          {selected.testType === REFLECT ? null : (
+            <Button
+              size="sm"
+              className="mb-3"
+              data-testid="history-create-report"
+              onClick={(): void => setReportId(selected.id)}
+            >
+              {t('history.report.open')}
+            </Button>
+          )}
           {selected.error ? (
             <Alert tone="error" title={t('history.error')} className="mb-3">
               {selected.error}
@@ -300,6 +316,13 @@ export function HistoryPage(): JSX.Element {
           </div>
         </Card>
       ) : null}
+
+      {reportId === null ? null : (
+        <RunReportDialog
+          endpoint={runReportEndpoint(reportId)}
+          onClose={(): void => setReportId(null)}
+        />
+      )}
 
       <ConfirmDialog
         open={confirm !== null}
