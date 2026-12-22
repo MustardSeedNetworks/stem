@@ -18,7 +18,7 @@
 #     have semantic replacements. Pre-existing debt; surfaced for burn-down.
 #
 # Scope: *.tsx / *.ts under ui/src/, EXCEPT test files (.test/.spec/.stories/
-# .mock) and token definition sites (styles/, constants/). Stem has no <canvas>,
+# .mock) and token definition sites (constants/). Stem has no <canvas>,
 # print stylesheet, or physical-color palette, so there are no per-file
 # exceptions (charts/SVG consume var(--color-*) directly).
 #
@@ -42,12 +42,8 @@ else
   exit 2
 fi
 
-# Definition sites and tests. styles/ holds design-primitive definitions
-# (theme/themeColors/themeLayout/themeSpacing/themeTypography) that legitimately
-# carry raw values — those stay excluded. themeComponents.ts is the exception:
-# it COMPOSES utility classes, so it must be gated (this is how the
-# text-zinc-900 escape slipped through under the old blanket /styles/ exclude).
-EXCLUDE_RE='\.(test|spec|stories|mock)\.(ts|tsx):|/styles/theme\.ts:|/styles/themeColors\.ts:|/styles/themeLayout\.ts:|/styles/themeSpacing\.ts:|/styles/themeTypography\.ts:|/constants/'
+# Tests and constants may carry raw values.
+EXCLUDE_RE='\.(test|spec|stories|mock)\.(ts|tsx):|/constants/'
 
 FAIL_COUNT=0
 
