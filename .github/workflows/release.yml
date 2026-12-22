@@ -152,7 +152,7 @@ jobs:
       - name: Set up Node.js
         # The Node/npm pin lives in the composite action, same as ci.yml, so
         # the release path cannot drift from what CI tested against.
-        uses: MustardSeedNetworks/.github/.github/actions/setup-node@bf1952610a78603b7618d3b009e8e52d25da2aef # v1.28.0
+        uses: MustardSeedNetworks/.github/.github/actions/setup-node@394db4f83dd0dc42abb7bd4e307a6e2a175167e7 # v1.31.0
         with:
           # No npm cache on the release path. This job's output is published
           # and attested, so a poisoned cache entry restored from a branch
@@ -231,7 +231,7 @@ jobs:
         # metapackages) — only the packages not already in the image are
         # installed here.
         timeout-minutes: 10
-        uses: MustardSeedNetworks/.github/.github/actions/apt-install@bf1952610a78603b7618d3b009e8e52d25da2aef # v1.28.0
+        uses: MustardSeedNetworks/.github/.github/actions/apt-install@394db4f83dd0dc42abb7bd4e307a6e2a175167e7 # v1.31.0
         with:
           packages: libbpf-dev libelf-dev libxdp-dev zlib1g-dev
           no-install-recommends: 'true'
@@ -301,7 +301,7 @@ jobs:
           echo "workspace clean"
 
       - name: Assert release toolchain matches go.mod
-        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@bf1952610a78603b7618d3b009e8e52d25da2aef # v1.28.0
+        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@394db4f83dd0dc42abb7bd4e307a6e2a175167e7 # v1.31.0
         with:
           checks: release-go
 
@@ -328,7 +328,7 @@ jobs:
         run: goreleaser release --clean
 
       - name: Assert release binaries were built with the go.mod toolchain
-        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@bf1952610a78603b7618d3b009e8e52d25da2aef # v1.28.0
+        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@394db4f83dd0dc42abb7bd4e307a6e2a175167e7 # v1.31.0
         with:
           checks: release-go
           args: dist
@@ -416,7 +416,7 @@ jobs:
 
       # The inputs match ci.yml's Windows installer job, which proves them.
       - name: Build the MSI
-        uses: MustardSeedNetworks/.github/.github/actions/windows-msi@bf1952610a78603b7618d3b009e8e52d25da2aef # v1.28.0
+        uses: MustardSeedNetworks/.github/.github/actions/windows-msi@394db4f83dd0dc42abb7bd4e307a6e2a175167e7 # v1.31.0
         with:
           product-name: Stem
           version: ${{ steps.exe.outputs.version }}
