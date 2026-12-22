@@ -18,9 +18,14 @@ Run it as a service-level loopback target, generate traffic against another
 endpoint, or drive a full RFC 2544 / Y.1564 certification suite — all from
 the same install.
 
+**The tests and the reflector run only on x86_64 Linux, from the `.deb` or
+`.rpm`.** A test needs two such computers: one runs it, the other reflects.
+On macOS, Windows and arm64 Linux, and from the Linux tarballs, Stem serves its
+web UI and CLI but cannot run a test or reflect.
+
 ## Features
 
-### Reflector (always available)
+### Reflector (free, no key required)
 
 - High-performance packet reflection on AF_PACKET or AF_XDP
 - Signature detection for NetAlly, RFC 2544/Y.1564 testers, MSN
@@ -29,13 +34,16 @@ the same install.
 
 ### Test modules
 
+All tests send UDP frames to a reflector and measure what comes back, so every
+delay is a round trip.
+
 Each module is a page under **Tests** in the web UI, where its tests are
 picked, configured and run. The module id is what the CLI and API use.
 
 | Module (web UI) | Module id | Standard | Test Types |
 | --- | --- | --- | --- |
-| **Throughput (RFC 2544)** | `benchmark` | RFC 2544 | throughput, latency, frame loss, back-to-back |
-| **Service activation (Y.1564)** | `servicetest` | ITU-T Y.1564, MEF 48/49 | config + performance test, full service test |
+| **Throughput (RFC 2544)** | `benchmark` | RFC 2544 | throughput, latency, frame loss, back-to-back, system recovery, reset |
+| **Service activation (Y.1564)** | `servicetest` | ITU-T Y.1564, MEF 48/49 | config + performance test at the CIR, full service test (EIR, CBS and EBS settings have no effect) |
 | **Traffic generator** | `trafficgen` | custom | scriptable stream generation |
 | **OAM (Y.1731)** | `measure` | ITU-T Y.1731 | delay, loss, synthetic loss measurement, loopback (OAM) |
 | **Compliance (RFC 2889 / 6349 / TSN)** | `certify` | RFC 2889 / RFC 6349 / IEEE 802.1Qbv | LAN switch certification, TCP throughput, TSN gate-timing |
@@ -158,7 +166,7 @@ UI gates on that answer.
 
 ## Licensing
 
-Two tiers, plus a 14-day trial of the paid one.
+Two tiers, plus a 14-day trial of the paid one. Free needs no key.
 
 | Tier | Price | What it unlocks |
 | --- | --- | --- |
