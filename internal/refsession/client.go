@@ -44,7 +44,9 @@ func (e *RefusedError) Error() string {
 		return fmt.Sprintf("the reflector allows a session of at most %g seconds", e.Limit)
 	case ReasonStreams:
 		return fmt.Sprintf("the reflector allows at most %g streams", e.Limit)
-	case ReasonRequest, ReasonFinished, ReasonExpired, ReasonQuiet, ReasonRevoked, ReasonDisconnect:
+	case ReasonIdle:
+		return "the paired reflector is not running: start it, then run the test again"
+	case ReasonRequest, ReasonExceeded, ReasonFinished, ReasonExpired, ReasonQuiet, ReasonRevoked, ReasonDisconnect:
 		fallthrough
 	default:
 		return "the reflector refused the session: " + string(e.Reason)

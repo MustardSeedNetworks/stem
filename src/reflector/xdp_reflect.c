@@ -155,6 +155,8 @@ static __u64 *stats_field(struct stem_xdp_reflect_stats *s, uint32_t c)
         return &s->reflected;
     case STEM_XDP_BYTES_RECEIVED:
         return &s->bytes_received;
+    case STEM_XDP_BYTES_BROADCAST:
+        return &s->bytes_broadcast;
     case STEM_XDP_BYTES_REFLECTED:
         return &s->bytes_reflected;
     case STEM_XDP_DROPPED:

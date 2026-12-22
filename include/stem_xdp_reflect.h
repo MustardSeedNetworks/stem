@@ -50,7 +50,8 @@ enum stem_xdp_counter {
     /* Frames the program could not answer in full (a checksum span longer
      * than it can sum), dropped rather than sent with a wrong checksum. */
     STEM_XDP_DROPPED,
-    STEM_XDP_SIG_FIRST, /* then one per sig_type_t */
+    STEM_XDP_BYTES_BROADCAST, /* of the frames SIG_TYPE_BROADCAST counts */
+    STEM_XDP_SIG_FIRST,       /* then one per sig_type_t */
 };
 
 #define STEM_XDP_COUNTERS (STEM_XDP_SIG_FIRST + SIG_TYPE_COUNT)
@@ -62,6 +63,7 @@ struct stem_xdp_reflect_stats {
     __u64 bytes_received;
     __u64 bytes_reflected;
     __u64 dropped;
+    __u64 bytes_broadcast;
     __u64 sig[SIG_TYPE_COUNT];
 };
 

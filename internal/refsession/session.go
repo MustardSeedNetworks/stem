@@ -42,6 +42,12 @@ type Session struct {
 	ended  chan struct{}
 }
 
+// End finishes the session from outside it.
+func (s *Session) End(why Reason) { s.end(why) }
+
+// Done is closed when the session has ended.
+func (s *Session) Done() <-chan struct{} { return s.ended }
+
 // end finishes the session for the first reason given.
 func (s *Session) end(why Reason) {
 	s.mu.Lock()

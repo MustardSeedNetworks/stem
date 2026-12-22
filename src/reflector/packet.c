@@ -1372,7 +1372,7 @@ bool reflect_frame(uint8_t *data, uint32_t len, const reflector_config_t *config
 {
     if (__atomic_load_n(&config->broadcast_session, __ATOMIC_ACQUIRE) &&
         answer_broadcast(data, len, config)) {
-        *sig_type = SIG_TYPE_UNKNOWN;
+        *sig_type = SIG_TYPE_BROADCAST;
         return true;
     }
     if (!is_ito_packet(data, len, config)) {

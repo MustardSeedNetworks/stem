@@ -39,6 +39,9 @@ const (
 	maxSessionMbps    = 400_000
 	maxSessionTime    = time.Hour
 	maxSessionStreams = 64
+
+	// sessionCheckEvery is how often a session is held to its rate.
+	sessionCheckEvery = 500 * time.Millisecond
 )
 
 // ReflectorPairing is a reflector's pairing, without anything secret.
@@ -296,13 +299,17 @@ func (s *Server) initPairing() error {
 		return err
 	}
 	s.pairings = pairing.NewStore(s.dataDir, s.stateTrust)
+	sessions := &pairedSessions{reflector: s.runningReflector, every: sessionCheckEvery}
 	s.refSessions = refsession.NewHost(refsession.HostConfig{
-		Store:    s.pairings,
-		Guard:    guard,
-		Limits:   refsession.Limits{RateMbps: maxSessionMbps, Duration: maxSessionTime, Streams: maxSessionStreams},
-		Observer: sessionLog{},
-		// No test uses streams yet (stem#2533).
-		Stream: func(context.Context, *refsession.Session, net.Conn) {},
+		ServerConfig: refsession.ServerConfig{
+			Guard:    guard,
+			Limits:   refsession.Limits{RateMbps: maxSessionMbps, Duration: maxSessionTime, Streams: maxSessionStreams},
+			Observer: sessions,
+			Prepare:  sessions.prepare,
+			// No test uses streams yet (stem#2533).
+			Stream: func(context.Context, *refsession.Session, net.Conn) {},
+		},
+		Store:  s.pairings,
 		Listen: s.listenForSessions,
 		Failed: func(err error) {
 			logging.Error("The session port stopped", "event", "reflector.session.failed", "error", err)

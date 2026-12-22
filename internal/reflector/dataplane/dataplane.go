@@ -394,6 +394,8 @@ func (dp *Dataplane) readStats() Stats {
 		SigRFC2544:       uint64(cStats.sig_rfc2544_count),
 		SigY1564:         uint64(cStats.sig_y1564_count),
 		SigMSN:           uint64(cStats.sig_msn_count),
+		BroadcastAnswers: uint64(cStats.broadcast_answers),
+		BroadcastBytes:   uint64(cStats.broadcast_bytes),
 		LatencyMin:       float64(cStats.latency.min_ns) / nanosecondsPerMicrosecond,
 		LatencyAvg:       float64(cStats.latency.avg_ns) / nanosecondsPerMicrosecond,
 		LatencyMax:       float64(cStats.latency.max_ns) / nanosecondsPerMicrosecond,

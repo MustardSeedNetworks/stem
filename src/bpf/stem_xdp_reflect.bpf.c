@@ -305,7 +305,8 @@ int stem_xdp_reflect(struct xdp_md *ctx)
     }
     if (eth->h_dest[0] & 0x01) { /* is_group_address, packet.c */
         if (cfg.broadcast_session && answer_broadcast(eth, ip, udp, data, end)) {
-            count(STEM_XDP_SIG_FIRST + SIG_TYPE_UNKNOWN, 1);
+            count(STEM_XDP_SIG_FIRST + SIG_TYPE_BROADCAST, 1);
+            count(STEM_XDP_BYTES_BROADCAST, len);
             count(STEM_XDP_REFLECTED, 1);
             count(STEM_XDP_BYTES_REFLECTED, len);
             return XDP_TX;

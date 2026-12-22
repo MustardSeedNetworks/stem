@@ -178,6 +178,10 @@ typedef struct {
     uint64_t sig_msn_count;
     uint64_t sig_unknown_count;
 
+    /* Answers to a paired session's broadcast frames, also in the totals above. */
+    uint64_t broadcast_answers;
+    uint64_t broadcast_bytes;
+
     uint64_t err_invalid_mac;
     uint64_t err_invalid_ethertype;
     uint64_t err_invalid_protocol;

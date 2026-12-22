@@ -54,6 +54,8 @@ typedef struct {
     uint64_t        sig_y1564_count;
     uint64_t        sig_msn_count;
     uint64_t        sig_unknown_count;
+    uint64_t        broadcast_answers;
+    uint64_t        broadcast_bytes;
     uint64_t        err_tx_failed;
     latency_stats_t latency_batch;
     int             batch_count;
@@ -80,6 +82,8 @@ static inline void flush_stats_batch(reflector_stats_t *stats, stats_batch_t *ba
     stats->sig_y1564_count += batch->sig_y1564_count;
     stats->sig_msn_count += batch->sig_msn_count;
     stats->sig_unknown_count += batch->sig_unknown_count;
+    stats->broadcast_answers += batch->broadcast_answers;
+    stats->broadcast_bytes += batch->broadcast_bytes;
 
     /* Error counters */
     stats->err_tx_failed += batch->err_tx_failed;
@@ -204,6 +208,10 @@ static void *worker_thread(void *arg)
                     break;
                 case SIG_TYPE_MSN:
                     stats_batch.sig_msn_count++;
+                    break;
+                case SIG_TYPE_BROADCAST:
+                    stats_batch.broadcast_answers++;
+                    stats_batch.broadcast_bytes += pkts_rx[i].len;
                     break;
                 default:
                     stats_batch.sig_unknown_count++;
@@ -766,6 +774,8 @@ void reflector_get_stats(const reflector_ctx_t *rctx, reflector_stats_t *stats)
         stats->sig_y1564_count += ATOMIC_LOAD64(ws->sig_y1564_count);
         stats->sig_msn_count += ATOMIC_LOAD64(ws->sig_msn_count);
         stats->sig_unknown_count += ATOMIC_LOAD64(ws->sig_unknown_count);
+        stats->broadcast_answers += ATOMIC_LOAD64(ws->broadcast_answers);
+        stats->broadcast_bytes += ATOMIC_LOAD64(ws->broadcast_bytes);
 
         /* Error counters */
         stats->err_invalid_mac += ATOMIC_LOAD64(ws->err_invalid_mac);
@@ -822,6 +832,8 @@ void reflector_get_stats(const reflector_ctx_t *rctx, reflector_stats_t *stats)
         stats->sig_y1564_count += k.sig[SIG_TYPE_Y1564];
         stats->sig_msn_count += k.sig[SIG_TYPE_MSN];
         stats->sig_unknown_count += k.sig[SIG_TYPE_UNKNOWN];
+        stats->broadcast_answers += k.sig[SIG_TYPE_BROADCAST];
+        stats->broadcast_bytes += k.bytes_broadcast;
     }
 #endif
 

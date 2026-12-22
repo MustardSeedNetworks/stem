@@ -132,6 +132,8 @@ const (
 	ReasonRate        Reason = "rate"         // above the operator's rate limit
 	ReasonDuration    Reason = "duration"     // above the operator's time limit
 	ReasonStreams     Reason = "streams"      // above the stream limit
+	ReasonIdle        Reason = "idle"         // the reflector is not running, so nothing would answer
+	ReasonExceeded    Reason = "exceeded"     // more was sent than the session agreed
 	ReasonRequest     Reason = "request"      // not a request this reflector knows
 	ReasonFinished    Reason = "finished"     // the test master ended it
 	ReasonExpired     Reason = "expired"      // its time was over

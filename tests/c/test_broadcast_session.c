@@ -30,7 +30,7 @@ int main(void)
     session_frame(in);
     memcpy(out, in, sizeof(in));
     expect("the session's broadcast frame is answered",
-           reflect_frame(out, SESSION_FRAME, &c, &type));
+           reflect_frame(out, SESSION_FRAME, &c, &type) && type == SIG_TYPE_BROADCAST);
     expect("the answer goes to the test master, marked", session_answered(in, out));
 
     /* Two paired reflectors on one segment: neither answers the other's answer,

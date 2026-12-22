@@ -10,8 +10,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/MustardSeedNetworks/roots/pkg/lockout"
-
 	"github.com/MustardSeedNetworks/stem/internal/pairing"
 )
 
@@ -29,11 +27,9 @@ type Host struct {
 
 // HostConfig is what a [Host] works with.
 type HostConfig struct {
-	Store    *pairing.Store
-	Guard    *lockout.Guard
-	Limits   Limits
-	Observer Observer
-	Stream   Handler
+	ServerConfig
+
+	Store *pairing.Store
 	// Listen opens the session port.
 	Listen func(ctx context.Context) (net.Listener, error)
 	// Failed hears of a listener that stopped by itself.
@@ -118,7 +114,7 @@ func (h *Host) serve(ctx context.Context, p *pairing.Pairing) error {
 	}
 	// The listener outlives the request that opened it.
 	serving, stop := context.WithCancel(context.WithoutCancel(ctx))
-	server := NewServer(p, h.config.Guard, h.config.Limits, h.config.Observer, h.config.Stream)
+	server := NewServer(p, h.config.ServerConfig)
 	stopped := make(chan struct{})
 	go func() {
 		defer close(stopped)

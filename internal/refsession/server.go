@@ -71,6 +71,10 @@ type Observer interface {
 	Forbidden(peer netip.Addr, why Reason)
 }
 
+// Prepare readies the reflector for a session that is about to be granted, or says
+// why it cannot serve one. SessionEnded undoes it.
+type Prepare func(*Session) (Reason, bool)
+
 // Handler serves a test stream the session has admitted. It returns when the
 // stream is over; ctx ends with the session.
 type Handler func(ctx context.Context, s *Session, stream net.Conn)
@@ -81,6 +85,7 @@ type Server struct {
 	guard    *lockout.Guard
 	limits   Limits
 	observer Observer
+	prepare  Prepare
 	stream   Handler
 
 	strangers chan struct{}
@@ -90,11 +95,21 @@ type Server struct {
 	revoked bool
 }
 
+// ServerConfig is what a [Server] works with.
+type ServerConfig struct {
+	Guard    *lockout.Guard
+	Limits   Limits
+	Observer Observer
+	// Prepare may be nil: every session within the limits is served.
+	Prepare Prepare
+	Stream  Handler
+}
+
 // NewServer serves p's test master, one session at a time.
-func NewServer(p *pairing.Pairing, guard *lockout.Guard, limits Limits, observer Observer, stream Handler) *Server {
+func NewServer(p *pairing.Pairing, config ServerConfig) *Server {
 	return &Server{
-		pairing: p, guard: guard, limits: limits, observer: observer, stream: stream,
-		strangers: make(chan struct{}, maxStrangers),
+		pairing: p, guard: config.Guard, limits: config.Limits, observer: config.Observer,
+		prepare: config.Prepare, stream: config.Stream, strangers: make(chan struct{}, maxStrangers),
 	}
 }
 
@@ -193,13 +208,26 @@ func (s *Server) control(ctx context.Context, conn net.Conn, peer netip.Addr, kn
 		_ = writeMessage(conn, msgRefused, refusal{Reason: why})
 		return
 	}
+	if s.prepare != nil {
+		if whyNot, ready := s.prepare(session); !ready {
+			s.release(session)
+			_ = writeMessage(conn, msgRefused, refusal{Reason: whyNot})
+			return
+		}
+	}
 	s.observer.SessionStarted(session)
 	why = session.run()
 	session.streams.Wait()
-	s.mu.Lock()
-	s.current = nil
-	s.mu.Unlock()
 	s.observer.SessionEnded(session, why)
+	s.release(session)
+}
+
+// release lets the next test master in, once nothing of this session is left.
+func (s *Server) release(session *Session) {
+	session.cancel()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.current = nil
 }
 
 // authenticate returns why the secret was refused, or nothing.

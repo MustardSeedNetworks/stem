@@ -346,9 +346,16 @@ TEST(broadcast_session)
     reflector_config_t c  = session_config();
     frame_t            in = {.len = SESSION_FRAME};
     session_frame(in.b);
-    frame_t out;
+    frame_t                       out;
+    struct stem_xdp_reflect_stats before;
+    struct stem_xdp_reflect_stats after;
+    ASSERT_EQ(0, stem_xdp_reflect_read_stats(prog, &before));
     ASSERT_EQ(XDP_TX, run_both(&in, &c, &out));
     ASSERT_TRUE(session_answered(in.b, out.b));
+    ASSERT_EQ(0, stem_xdp_reflect_read_stats(prog, &after));
+    ASSERT_EQ(before.sig[SIG_TYPE_BROADCAST] + 1, after.sig[SIG_TYPE_BROADCAST]);
+    ASSERT_EQ(before.bytes_broadcast + in.len, after.bytes_broadcast);
+    ASSERT_EQ(before.bytes_reflected + in.len, after.bytes_reflected);
     for (size_t i = 0; i < sizeof(unanswered) / sizeof(unanswered[0]); i++) {
         reflector_config_t changed = c;
         changed.broadcast_session  = !unanswered[i].no_session;

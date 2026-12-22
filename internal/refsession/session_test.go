@@ -69,6 +69,16 @@ func newStore(t *testing.T) *pairing.Store {
 
 func startReflector(t *testing.T, limits refsession.Limits) *reflector {
 	t.Helper()
+	return serve(t, limits, nil)
+}
+
+func startPrepared(t *testing.T, prepare refsession.Prepare) *reflector {
+	t.Helper()
+	return serve(t, generous(), prepare)
+}
+
+func serve(t *testing.T, limits refsession.Limits, prepare refsession.Prepare) *reflector {
+	t.Helper()
 	ln, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -91,7 +101,9 @@ func startReflector(t *testing.T, limits refsession.Limits) *reflector {
 		n, _ := io.Copy(stream, stream)
 		s.Received.Add(uint64(n))
 	}
-	server := refsession.NewServer(paired, guard, limits, j, echo)
+	server := refsession.NewServer(paired, refsession.ServerConfig{
+		Guard: guard, Limits: limits, Observer: j, Prepare: prepare, Stream: echo,
+	})
 	served := make(chan error, 1)
 	ctx, cancel := context.WithCancel(context.Background())
 	go func() { served <- server.Serve(ctx, ln) }()
@@ -294,4 +306,20 @@ func TestASessionHasNoMoreStreamsThanItAskedFor(t *testing.T) {
 	if _, err := client.OpenStream(t.Context()); err == nil {
 		t.Error("a third stream was opened in a session for two")
 	}
+}
+
+// A reflector that is not running answers no frame, so it says so rather than
+// let a test measure 100 % loss.
+func TestAReflectorThatIsNotReadyRefusesTheSession(t *testing.T) {
+	ready := false
+	r := startPrepared(t, func(*refsession.Session) (refsession.Reason, bool) {
+		return refsession.ReasonIdle, ready
+	})
+	_, err := refsession.Open(t.Context(), r.code, tcpRequest())
+	refusedFor(t, err, refsession.ReasonIdle)
+	if len(r.journal.events) != 0 || r.Current() != nil {
+		t.Errorf("a refused session left %v and %v", r.journal.events, r.Current())
+	}
+	ready = true
+	open(t, r.code, tcpRequest())
 }
