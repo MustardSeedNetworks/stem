@@ -8,6 +8,7 @@
  * from a run that passes, and names the check that must turn.
  */
 
+#include "fake_clock.h"
 #include "fake_platform.h"
 
 static uint64_t rtt_ns;

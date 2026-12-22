@@ -174,7 +174,7 @@ ifeq ($(UNAME),Linux)
 	$(CC) $(CFLAGS) -o bin/test_rfc2889_forwarding_rates tests/c/test_rfc2889_forwarding_rates.c \
 		$(C_TEST_DATAPLANE_SRCS) $(C_LDFLAGS) -lxdp -lbpf
 	$(CC) $(CFLAGS) -o bin/test_pathcheck_criteria tests/c/test_pathcheck_criteria.c \
-		$(C_TEST_DATAPLANE_SRCS) $(C_LDFLAGS) -lxdp -lbpf
+		$(C_TEST_DATAPLANE_SRCS) $(C_FAKE_CLOCK_WRAPS) $(C_LDFLAGS) -lxdp -lbpf
 	$(CC) $(CFLAGS) -o bin/test_mef_delay_range tests/c/test_mef_delay_range.c \
 		$(C_TEST_DATAPLANE_SRCS) $(C_LDFLAGS) -lxdp -lbpf
 	$(CC) $(CFLAGS) -o bin/test_tsn_loss_limit tests/c/test_tsn_loss_limit.c \
@@ -194,7 +194,7 @@ ifeq ($(UNAME),Linux)
 	$(CC) $(CFLAGS) -o bin/test_generator_burst tests/c/test_generator_burst.c \
 		$(C_TEST_DATAPLANE_SRCS) $(C_LDFLAGS) -lxdp -lbpf
 	$(CC) $(CFLAGS) -o bin/test_imix_trial tests/c/test_imix_trial.c \
-		$(C_TEST_DATAPLANE_SRCS) $(C_LDFLAGS) -lxdp -lbpf
+		$(C_TEST_DATAPLANE_SRCS) $(C_FAKE_CLOCK_WRAPS) $(C_LDFLAGS) -lxdp -lbpf
 	$(CC) $(CFLAGS) -Itests/c -o bin/test_packet_platform_init \
 		tests/c/test_packet_platform_init.c src/reflector/packet_platform.c \
 		src/reflector/util.c $(C_PLATFORM_INIT_WRAPS) $(C_LDFLAGS)
@@ -314,7 +314,8 @@ ifeq ($(UNAME),Linux)
 	$(CC) $(C_SAN_CFLAGS) -o bin/test_rfc2889_forwarding_rates_asan \
 		tests/c/test_rfc2889_forwarding_rates.c $(C_TEST_DATAPLANE_SRCS) -pthread -lm -lxdp -lbpf
 	$(CC) $(C_SAN_CFLAGS) -o bin/test_pathcheck_criteria_asan \
-		tests/c/test_pathcheck_criteria.c $(C_TEST_DATAPLANE_SRCS) -pthread -lm -lxdp -lbpf
+		tests/c/test_pathcheck_criteria.c $(C_TEST_DATAPLANE_SRCS) $(C_FAKE_CLOCK_WRAPS) \
+		-pthread -lm -lxdp -lbpf
 	$(CC) $(C_SAN_CFLAGS) -o bin/test_mef_delay_range_asan \
 		tests/c/test_mef_delay_range.c $(C_TEST_DATAPLANE_SRCS) -pthread -lm -lxdp -lbpf
 	$(CC) $(C_SAN_CFLAGS) -o bin/test_tsn_loss_limit_asan \
@@ -334,7 +335,8 @@ ifeq ($(UNAME),Linux)
 	$(CC) $(C_SAN_CFLAGS) -o bin/test_xdp_platform_init_asan \
 		tests/c/test_xdp_platform_init.c $(C_TEST_DATAPLANE_SRCS) -pthread -lm -lxdp -lbpf
 	$(CC) $(C_SAN_CFLAGS) -o bin/test_imix_trial_asan \
-		tests/c/test_imix_trial.c $(C_TEST_DATAPLANE_SRCS) -pthread -lm -lxdp -lbpf
+		tests/c/test_imix_trial.c $(C_TEST_DATAPLANE_SRCS) $(C_FAKE_CLOCK_WRAPS) \
+		-pthread -lm -lxdp -lbpf
 	$(CC) $(C_SAN_CFLAGS) -o bin/test_generator_burst_asan \
 		tests/c/test_generator_burst.c $(C_TEST_DATAPLANE_SRCS) -pthread -lm -lxdp -lbpf
 	$(CC) $(C_SAN_CFLAGS) -Itests/c -o bin/test_packet_platform_init_asan \
