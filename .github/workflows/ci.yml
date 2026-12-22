@@ -86,7 +86,7 @@ jobs:
       contents: read
       pull-requests: read
       id-token: write
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-changes.yml@8e8b0e42254a572bd4aefb1fbb0c271e4aa6aacf # v1.34.0
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-changes.yml@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
     with:
       filters: |
         # Paths that run the PR-skipped jobs (race, E2E) without the full-ci
@@ -141,7 +141,6 @@ jobs:
           - 'internal/support/**'
           - 'internal/auth/account.go'
           - 'deploy/windows/**'
-          - 'scripts/windows-recorder.ts'
           - 'go.mod'
           - 'internal/updatepolicy/**'
           - '.goreleaser.yml'
@@ -185,7 +184,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Node.js
-        uses: MustardSeedNetworks/.github/.github/actions/setup-node@8e8b0e42254a572bd4aefb1fbb0c271e4aa6aacf # v1.34.0
+        uses: MustardSeedNetworks/.github/.github/actions/setup-node@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
 
       - name: Install dependencies
         run: npm ci --prefix ui
@@ -227,7 +226,7 @@ jobs:
     permissions:
       contents: read
       actions: read
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-backend.yml@8e8b0e42254a572bd4aefb1fbb0c271e4aa6aacf # v1.34.0
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-backend.yml@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
     with:
       setup-node: true
       ui-artifact: backend-ui-dist
@@ -299,7 +298,7 @@ jobs:
     permissions:
       contents: read
       actions: read
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-race.yml@8e8b0e42254a572bd4aefb1fbb0c271e4aa6aacf # v1.34.0
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-race.yml@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
     with:
       ui-artifact: backend-ui-dist
       skip-network-tests: false
@@ -322,7 +321,7 @@ jobs:
     if: needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci_infra == 'true'
     permissions:
       contents: read
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-frontend.yml@8e8b0e42254a572bd4aefb1fbb0c271e4aa6aacf # v1.34.0
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-frontend.yml@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
     with:
       timeout-minutes: 15
       test-command: |
@@ -351,7 +350,7 @@ jobs:
         # explicitly: ubuntu-latest is 26.04, which packages them but no
         # longer preinstalls them.
         timeout-minutes: 10
-        uses: MustardSeedNetworks/.github/.github/actions/apt-install@8e8b0e42254a572bd4aefb1fbb0c271e4aa6aacf # v1.34.0
+        uses: MustardSeedNetworks/.github/.github/actions/apt-install@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
         with:
           # gcc-14 is required for -std=c23: gcc-13 only knows -std=c2x,
           # and rejecting that flag is what made the compile database
@@ -593,7 +592,7 @@ jobs:
         # timeout: 2 x (270 s update + 600 s install + 30 s) + 10 s wait =
         # 1810 s, so 31 minutes.
         timeout-minutes: 31
-        uses: MustardSeedNetworks/.github/.github/actions/apt-install@8e8b0e42254a572bd4aefb1fbb0c271e4aa6aacf # v1.34.0
+        uses: MustardSeedNetworks/.github/.github/actions/apt-install@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
         with:
           packages: cppcheck libbpf-dev libxdp-dev clang-18 llvm-18 libclang-rt-18-dev
           no-install-recommends: true
@@ -682,7 +681,7 @@ jobs:
     if: needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci_infra == 'true'
     permissions:
       contents: read
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-storybook.yml@8e8b0e42254a572bd4aefb1fbb0c271e4aa6aacf # v1.34.0
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-storybook.yml@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
     with:
       playwright-image: mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5
 
@@ -693,7 +692,7 @@ jobs:
   ui-visual:
     permissions:
       contents: read
-    uses: MustardSeedNetworks/.github/.github/workflows/ui-visual.yml@8e8b0e42254a572bd4aefb1fbb0c271e4aa6aacf # v1.34.0
+    uses: MustardSeedNetworks/.github/.github/workflows/ui-visual.yml@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
     with:
       playwright-image: mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5
       snapshot-dir: e2e-visual/__screenshots__
@@ -708,7 +707,7 @@ jobs:
       contents: read
       security-events: write
       actions: read
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-security.yml@8e8b0e42254a572bd4aefb1fbb0c271e4aa6aacf # v1.34.0
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-security.yml@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
     with:
       gosec: true
 
@@ -733,7 +732,7 @@ jobs:
   # ci-complete still needs: [dependency-review].
   dependency-review:
     if: github.event_name == 'pull_request'
-    uses: MustardSeedNetworks/.github/.github/workflows/dependency-review.yml@8e8b0e42254a572bd4aefb1fbb0c271e4aa6aacf # v1.34.0
+    uses: MustardSeedNetworks/.github/.github/workflows/dependency-review.yml@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
     permissions:
       contents: read
       # Only to post the findings comment when it fails.
@@ -750,7 +749,7 @@ jobs:
   # reads the pinned commit instead of .github@main (a canonical change there
   # reaches this repo only when this pin moves).
   ci-conformance:
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-conformance.yml@8e8b0e42254a572bd4aefb1fbb0c271e4aa6aacf # v1.34.0
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-conformance.yml@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
     permissions:
       contents: read
       id-token: write
@@ -763,7 +762,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    uses: MustardSeedNetworks/.github/.github/workflows/actionable-errors.yml@8e8b0e42254a572bd4aefb1fbb0c271e4aa6aacf # v1.34.0
+    uses: MustardSeedNetworks/.github/.github/workflows/actionable-errors.yml@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
     with:
       ui-dir: ui/src
       go-dir: internal
@@ -807,7 +806,7 @@ jobs:
       # the TypeScript strictness contract. scripts/shared-check.sh reads this
       # pin to run the same copy locally.
       - name: Shared repo checks
-        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@8e8b0e42254a572bd4aefb1fbb0c271e4aa6aacf # v1.34.0
+        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
         with:
           checks: >-
             banned-vocabulary component-variants file-size filename-policy
@@ -877,7 +876,7 @@ jobs:
       # so the PR stays red with a stale failure (stem#1582).
       - name: An untagged release must list every commit it would ship
         if: github.event_name == 'merge_group'
-        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@8e8b0e42254a572bd4aefb1fbb0c271e4aa6aacf # v1.34.0
+        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
         with:
           checks: release-notes
 
@@ -897,7 +896,7 @@ jobs:
     if: needs.changes.outputs.ci_infra == 'true'
     permissions:
       contents: read
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-workflow-lint.yml@8e8b0e42254a572bd4aefb1fbb0c271e4aa6aacf # v1.34.0
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-workflow-lint.yml@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
 
   # The self-tests of this repo's own gate scripts.
   script-tests:
@@ -962,7 +961,7 @@ jobs:
       # fallback sites and a version assertion that was wrong in all three
       # repos. See scripts/i18n/README.md and
       # msn-docs-internal/05-Engineering/I18N_CONVENTIONS.md.
-      - uses: MustardSeedNetworks/.github/.github/actions/setup-node@8e8b0e42254a572bd4aefb1fbb0c271e4aa6aacf # v1.34.0
+      - uses: MustardSeedNetworks/.github/.github/actions/setup-node@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
       - name: Install frontend dependencies
         run: npm ci --prefix ui
       - name: Check help consumers and negative fixture
@@ -971,7 +970,7 @@ jobs:
           node scripts/check-help-i18n.ts
 
       - name: Validate i18n (parity, glossary, banned vocab, etc.)
-        uses: MustardSeedNetworks/.github/.github/actions/i18n-validate@8e8b0e42254a572bd4aefb1fbb0c271e4aa6aacf # v1.34.0
+        uses: MustardSeedNetworks/.github/.github/actions/i18n-validate@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
 
   # ============================================================================
   # Documentation Checks
@@ -1085,7 +1084,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Go
-        uses: MustardSeedNetworks/.github/.github/actions/setup-go@8e8b0e42254a572bd4aefb1fbb0c271e4aa6aacf # v1.34.0
+        uses: MustardSeedNetworks/.github/.github/actions/setup-go@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
 
       - name: Download frontend build
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -1196,7 +1195,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Go
-        uses: MustardSeedNetworks/.github/.github/actions/setup-go@8e8b0e42254a572bd4aefb1fbb0c271e4aa6aacf # v1.34.0
+        uses: MustardSeedNetworks/.github/.github/actions/setup-go@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
 
       - name: Download frontend build
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -1217,9 +1216,12 @@ jobs:
   # The MSI and the service handler cannot run anywhere but Windows, and the
   # lab Windows host is not always up, so this is where they are proven: build
   # stem.exe the way make build does, build the MSI from the fleet WiX source
-  # the way release.yml does (.github windows-msi, FR-F3), install it silently
-  # (hosted runners are Administrators) and drive the service's own refusals.
-  # The fleet smoke test runs in windows-install-remove. Scoped by
+  # the way release.yml does (.github windows-msi, FR-F3), and let the fleet
+  # smoke test install it silently (hosted runners are Administrators), check
+  # the service, firewall rule, data-directory ACL, certificate trust and
+  # first-run link, repair it, upgrade it to a newer MSI, uninstall, and fail
+  # unless the host is back as it was. Then install it once more to drive the
+  # service's own refusals. Scoped by
   # the windows_install filter; the merge queue runs it because changes forces
   # every filter true there. windows_install is not one of the shared
   # workflow's named outputs, so it is read from the `filters` JSON. Skipped is
@@ -1245,7 +1247,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Go
-        uses: MustardSeedNetworks/.github/.github/actions/setup-go@8e8b0e42254a572bd4aefb1fbb0c271e4aa6aacf # v1.34.0
+        uses: MustardSeedNetworks/.github/.github/actions/setup-go@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
 
       - name: Download frontend build
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -1302,7 +1304,7 @@ jobs:
 
       # The inputs match release.yml's windows-msi job.
       - name: Build the MSI
-        uses: MustardSeedNetworks/.github/.github/actions/windows-msi@8e8b0e42254a572bd4aefb1fbb0c271e4aa6aacf # v1.34.0
+        uses: MustardSeedNetworks/.github/.github/actions/windows-msi@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
         with:
           product-name: Stem
           version: ${{ env.EXPECTED_VERSION }}
@@ -1322,7 +1324,43 @@ jobs:
           icon: deploy/windows/stem.ico
           output: stem-windows-amd64.msi
 
-      - name: Install the MSI and check the version
+      - name: Build a newer MSI to upgrade to
+        uses: MustardSeedNetworks/.github/.github/actions/windows-msi@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
+        with:
+          product-name: Stem
+          version: '255.0.0'
+          upgrade-code: 99B66717-EB8F-47E6-A974-F3F57F1FE4F5
+          binary: stem.exe
+          binary-name: stem.exe
+          install-dir-name: Stem
+          data-dir-name: stem
+          service-name: Stem
+          service-display-name: The Stem
+          service-description: Network performance testing daemon by Mustard Seed Networks
+          port: '8444'
+          npcap: 'false'
+          update-task-name: Stem Update
+          update-task-args: update --scheduled
+          shortcut-args: open
+          icon: deploy/windows/stem.ico
+          output: stem-newer.msi
+
+      - name: Install, check, uninstall
+        uses: MustardSeedNetworks/.github/.github/actions/windows-msi-smoke@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
+        with:
+          msi: stem-windows-amd64.msi
+          newer-msi: stem-newer.msi
+          product-name: Stem
+          binary-name: stem.exe
+          install-dir-name: Stem
+          data-dir-name: stem
+          service-name: Stem
+          port: '8444'
+          update-task-name: Stem Update
+          shortcut-args: open
+          icon: 'true'
+
+      - name: Install the MSI again and check the version
         shell: pwsh
         run: |
           $msi = (Resolve-Path stem-windows-amd64.msi).Path
@@ -1480,96 +1518,6 @@ jobs:
           Remove-Item -Force $creds
           $global:LASTEXITCODE = 0
 
-      # Removing the MSI sometimes takes the whole runner down (#2525), so every
-      # uninstall runs in windows-install-remove, on this same MSI.
-      - name: Upload the MSI for the removal job
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: windows-install-msi
-          path: stem-windows-amd64.msi
-          retention-days: 1
-
-      - name: Daemon log on failure
-        if: failure()
-        shell: pwsh
-        run: |
-          Get-Service -Name Stem -ErrorAction SilentlyContinue | Format-List *
-          Get-Content (Join-Path $env:ProgramData 'stem\logs\stem.log') -Tail 100 -ErrorAction SilentlyContinue
-
-  # Every uninstall of the MSI, the fleet smoke test's too: it installs, checks
-  # the service, firewall rule, data-directory ACL, certificate trust and
-  # first-run link, uninstalls, and fails unless the host is back as it was.
-  # Not in ci-complete's needs, so a hang here blocks no merge. It goes back
-  # once the cause is fixed: #2525.
-  windows-install-remove:
-    name: Windows installer removal (not required)
-    runs-on: windows-latest
-    # A passing run takes about 4 min. Only a job limit ends a hang: the runner
-    # enforces step limits, and it is gone. GitHub adds about 5 min.
-    timeout-minutes: 8
-    needs: windows-install
-    if: ${{ !cancelled() && needs.windows-install.result == 'success' }}
-    env:
-      RECORDER: C:\recorder
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Download the MSI
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: windows-install-msi
-
-      # A hang loses the job's log, so the installer logs, processes, services
-      # and event logs leave the machine every few seconds, as artifacts named
-      # windows-installer-record-*. A passing run deletes them again.
-      - name: Install the recorder
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force $env:RECORDER | Out-Null
-          Copy-Item scripts/windows-recorder.ts $env:RECORDER
-          Set-Location $env:RECORDER
-          Set-Content package.json '{ "private": true, "type": "module" }'
-          npm install --ignore-scripts --no-audit --no-fund --save-exact @actions/artifact@6.3.1
-
-      # An action, because only actions get the token that uploads artifacts.
-      - name: Start the recorder
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
-        with:
-          script: |
-            const { spawn } = require('node:child_process');
-            const fs = require('node:fs');
-            const dir = process.env.RECORDER;
-            const logs = `${process.env.ProgramData}\\stem\\logs`;
-            const log = fs.openSync(`${dir}/recorder.log`, 'a');
-            // Without the tracking id the runner leaves it alone between steps.
-            spawn(process.execPath, ['windows-recorder.ts', dir, logs], {
-              cwd: dir, detached: true, windowsHide: true, stdio: ['ignore', log, log],
-              env: { ...process.env, RUNNER_TRACKING_ID: '' },
-            }).unref();
-
-      - name: Install, check, uninstall
-        uses: MustardSeedNetworks/.github/.github/actions/windows-msi-smoke@8e8b0e42254a572bd4aefb1fbb0c271e4aa6aacf # v1.34.0
-        with:
-          msi: stem-windows-amd64.msi
-          product-name: Stem
-          binary-name: stem.exe
-          install-dir-name: Stem
-          data-dir-name: stem
-          service-name: Stem
-          port: '8444'
-          update-task-name: Stem Update
-          shortcut-args: open
-          icon: 'true'
-
-      - name: Install the MSI
-        shell: pwsh
-        run: |
-          $msi = (Resolve-Path stem-windows-amd64.msi).Path
-          $p = Start-Process msiexec.exe -ArgumentList '/i', "`"$msi`"", '/qn', '/norestart' -Wait -PassThru
-          if ($p.ExitCode -ne 0) { throw "msiexec /i exited $($p.ExitCode)" }
-
       - name: Stop, start and remove
         shell: pwsh
         run: |
@@ -1587,17 +1535,13 @@ jobs:
           if ($p.ExitCode -ne 0) { throw "msiexec /x exited $($p.ExitCode)" }
           if ($null -ne (Get-Service -Name Stem -ErrorAction SilentlyContinue)) { throw "service still registered after uninstall" }
 
-      - name: Stop the recorder
-        if: always()
+      - name: Daemon log on failure
+        if: failure()
         shell: pwsh
-        env:
-          RECORDS: ${{ job.status == 'success' && 'drop' || 'keep' }}
         run: |
-          Set-Content (Join-Path $env:RECORDER stop) $env:RECORDS
-          $limit = (Get-Date).AddSeconds(60)
-          while (-not (Test-Path (Join-Path $env:RECORDER stopped)) -and (Get-Date) -lt $limit) { Start-Sleep -Milliseconds 500 }
-          Get-Content (Join-Path $env:RECORDER recorder.log)
-          if (-not (Test-Path (Join-Path $env:RECORDER stopped))) { throw "the recorder did not stop within 60 s" }
+          Get-Service -Name Stem -ErrorAction SilentlyContinue | Format-List *
+          Get-Content (Join-Path $env:ProgramData 'stem\logs\stem.log') -Tail 100 -ErrorAction SilentlyContinue
+          Get-Content "$env:RUNNER_TEMP\msi-logs\remove.log" -Tail 100 -ErrorAction SilentlyContinue
 
   # ============================================================================
   # E2E Browser Tests (Playwright) — fleet-shared ci-e2e.yml
@@ -1630,7 +1574,7 @@ jobs:
       needs.build-ui.result == 'success'
     permissions:
       contents: read
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-e2e.yml@8e8b0e42254a572bd4aefb1fbb0c271e4aa6aacf # v1.34.0
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-e2e.yml@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
     with:
       playwright-image: mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5
       ui-artifact: backend-ui-dist
@@ -1729,14 +1673,14 @@ jobs:
           persist-credentials: false
 
       - name: Set up Node.js
-        uses: MustardSeedNetworks/.github/.github/actions/setup-node@8e8b0e42254a572bd4aefb1fbb0c271e4aa6aacf # v1.34.0
+        uses: MustardSeedNetworks/.github/.github/actions/setup-node@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
 
       - name: Set up Go
-        uses: MustardSeedNetworks/.github/.github/actions/setup-go@8e8b0e42254a572bd4aefb1fbb0c271e4aa6aacf # v1.34.0
+        uses: MustardSeedNetworks/.github/.github/actions/setup-go@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
 
       - name: Install the dataplane's build dependencies
         timeout-minutes: 10
-        uses: MustardSeedNetworks/.github/.github/actions/apt-install@8e8b0e42254a572bd4aefb1fbb0c271e4aa6aacf # v1.34.0
+        uses: MustardSeedNetworks/.github/.github/actions/apt-install@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
         with:
           packages: clang-18 libbpf-dev libelf-dev libxdp-dev zlib1g-dev
 
@@ -1786,7 +1730,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    uses: MustardSeedNetworks/.github/.github/workflows/phone-width.yml@8e8b0e42254a572bd4aefb1fbb0c271e4aa6aacf # v1.34.0
+    uses: MustardSeedNetworks/.github/.github/workflows/phone-width.yml@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
     with:
       base-url: https://localhost:8444
       prepare-command: ./scripts/build-backend-e2e.sh
@@ -1836,7 +1780,7 @@ jobs:
         # rejects the -std=c23 the Makefile and this benchmark use. Same reason
         # c-lint installs it.
         timeout-minutes: 10
-        uses: MustardSeedNetworks/.github/.github/actions/apt-install@8e8b0e42254a572bd4aefb1fbb0c271e4aa6aacf # v1.34.0
+        uses: MustardSeedNetworks/.github/.github/actions/apt-install@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
         with:
           packages: gcc-14
 
@@ -1896,7 +1840,7 @@ jobs:
   # severity, several of which encode deliberate decisions.
   codeql-alert-gate:
     name: CodeQL Alert Gate
-    uses: MustardSeedNetworks/.github/.github/workflows/codeql-alert-gate.yml@8e8b0e42254a572bd4aefb1fbb0c271e4aa6aacf # v1.34.0
+    uses: MustardSeedNetworks/.github/.github/workflows/codeql-alert-gate.yml@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
     permissions:
       security-events: read
 
@@ -1907,7 +1851,7 @@ jobs:
     name: Gitleaks
     permissions:
       contents: read
-    uses: MustardSeedNetworks/.github/.github/workflows/gitleaks.yml@8e8b0e42254a572bd4aefb1fbb0c271e4aa6aacf # v1.34.0
+    uses: MustardSeedNetworks/.github/.github/workflows/gitleaks.yml@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
     with:
       config-test: scripts/tests/gitleaks-config-test.sh
 
@@ -1918,7 +1862,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
-    uses: MustardSeedNetworks/.github/.github/workflows/release-pr-freshness.yml@8e8b0e42254a572bd4aefb1fbb0c271e4aa6aacf # v1.34.0
+    uses: MustardSeedNetworks/.github/.github/workflows/release-pr-freshness.yml@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
     secrets:
       APP_CLIENT_ID: ${{ secrets.APP_CLIENT_ID }}
       APP_PRIVATE_KEY: ${{ secrets.APP_PRIVATE_KEY }}
