@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+	"github.com/MustardSeedNetworks/roots/pkg/authlog"
 	"github.com/MustardSeedNetworks/roots/pkg/credstore"
 
 	"github.com/MustardSeedNetworks/stem/internal/logging"
@@ -96,5 +97,7 @@ func (s *Server) handlePasskeyRemove(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	logging.AuditMFADisable(r.Context(), r, username, logging.MFAFactorWebAuthn)
+	authlog.FactorChanged(r.Context(), logging.FromContext(r.Context()), r,
+		authlog.EventFactorRemoved, authlog.FactorPasskey, logging.SecurityClientIP(r, s.trustedProxies), username)
 	w.WriteHeader(http.StatusNoContent)
 }

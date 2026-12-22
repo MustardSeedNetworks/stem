@@ -120,8 +120,7 @@ func (s *Server) handleRecoveryComplete(w http.ResponseWriter, r *http.Request) 
 	s.sessions.RevokeAll()
 	s.republishConnection()
 
-	logging.Info("Password recovery completed successfully", "client_ip", clientIP,
-		"event", "auth.recovery.success")
+	authlog.Succeeded(r.Context(), logging.FromContext(r.Context()), r, authlog.EventRecovery, clientIP, username)
 
 	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, RecoveryCompleteResponse{
 		Success: true,
