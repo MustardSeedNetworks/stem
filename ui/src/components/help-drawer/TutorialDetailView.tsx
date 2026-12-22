@@ -16,16 +16,9 @@ import { CopyCommandButton } from './CopyCommandButton';
 interface TutorialDetailViewProps {
   tutorial: Tutorial;
   onBack: () => void;
-  onCopy: (cmd: string) => void;
-  copiedCommand: string | null;
 }
 
-export function TutorialDetailView({
-  tutorial,
-  onBack,
-  onCopy,
-  copiedCommand,
-}: TutorialDetailViewProps): ReactElement {
+export function TutorialDetailView({ tutorial, onBack }: TutorialDetailViewProps): ReactElement {
   const { t } = useTranslation('help');
   return (
     <div className="section-gap">
@@ -63,13 +56,11 @@ export function TutorialDetailView({
               {step.content}
             </p>
             {step.command ? (
-              <div className="flex items-center justify-between bg-surface-raised pad-xs mb-2 rounded">
-                <code className="caption font-mono text-brand-primary">$ {step.command}</code>
-                <CopyCommandButton
-                  command={step.command}
-                  copiedCommand={copiedCommand}
-                  onCopy={onCopy}
-                />
+              <div className="flex items-center justify-between gap-2 bg-surface-raised pad-xs mb-2 rounded">
+                <code className="caption min-w-0 break-words font-mono text-brand-primary">
+                  $ {step.command}
+                </code>
+                <CopyCommandButton command={step.command} />
               </div>
             ) : null}
             {step.expected ? (

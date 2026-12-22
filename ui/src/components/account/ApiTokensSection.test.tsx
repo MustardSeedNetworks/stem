@@ -142,6 +142,14 @@ describe('ApiTokensSection', () => {
     // Escape must not lose the only sight of it.
     await userEvent.keyboard('{Escape}');
     expect(screen.getByTestId('token-secret')).toBeVisible();
+
+    // Nor may a copy the browser refused look like one that worked.
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: vi.fn(() => Promise.reject(new Error('denied'))) },
+      configurable: true,
+    });
+    await userEvent.click(screen.getByTestId('token-copy'));
+    await waitFor(() => expect(screen.getByTestId('token-copy')).toHaveTextContent('Copy failed'));
     await userEvent.click(screen.getByTestId('token-done'));
     expect(screen.queryByText(SECRET)).toBeNull();
     expect(await screen.findByTestId('token-row-new')).toBeVisible();

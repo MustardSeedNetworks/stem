@@ -557,6 +557,7 @@
     "shownOnce": "This is the only time Stem shows this token. Copy it now and keep it somewhere safe.",
     "copy": "Copy",
     "copied": "Copied",
+    "copyFailed": "Copy failed",
     "done": "Done",
     "expired": "Expired",
     "expiresOn": "Expires {{date}}",
