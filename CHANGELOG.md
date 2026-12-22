@@ -5,6 +5,63 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.53.0](https://github.com/MustardSeedNetworks/stem/compare/v0.52.1...v0.53.0) (2026-12-22)
+
+
+### ⚠ BREAKING CHANGES
+
+* **certify:** TestResultResponse.success is replaced by verdict, and `stem test` exits 2 when a run finishes without a verdict.
+* **cli:** an in-place `stem update` from 0.52.x rolls back, because the old updater's health check cannot read the new descriptor. Upgrade that one hop with the package manager or installer; `stem update` works from then on.
+* update.json, the settings route and the update CLI flags take a mode; setup/complete requires updates.
+
+### Features
+
+* **auth:** bind TOTP enrolment to the session that began it (roots v0.66.0) ([#2465](https://github.com/MustardSeedNetworks/stem/issues/2465)) ([95ae6e4](https://github.com/MustardSeedNetworks/stem/commit/95ae6e4007e17834f02c79db4233b6ce75ed8b26))
+* **auth:** change the password from a signed-in session (STEM-PASSWD) ([#2463](https://github.com/MustardSeedNetworks/stem/issues/2463)) ([9b66e6f](https://github.com/MustardSeedNetworks/stem/commit/9b66e6f78600023a3d61d8847962a4e6ceb24716))
+* **auth:** configure passkeys from STEM_PUBLIC_ORIGIN (STEM-PUBLIC-ORIGIN) ([#2471](https://github.com/MustardSeedNetworks/stem/issues/2471)) ([4787125](https://github.com/MustardSeedNetworks/stem/commit/4787125874c5dcdc2dae279b68e25e71e722a124))
+* **auth:** reset a forgotten password with a passkey (STEM-RECOVERY) ([#2469](https://github.com/MustardSeedNetworks/stem/issues/2469)) ([164f357](https://github.com/MustardSeedNetworks/stem/commit/164f357a659f79505f4544b8cc2aad43dd02953c))
+* **cli:** pin the daemon certificate and reload it without a restart (D-STEM-118, roots v0.67.0) ([#2457](https://github.com/MustardSeedNetworks/stem/issues/2457)) ([e73c9c5](https://github.com/MustardSeedNetworks/stem/commit/e73c9c5d8cf56baf0285cac5d66a9874f43240ef))
+* first-run installers, update modes and the shared setup wizard (FR-F3, FR-STEM) ([#2423](https://github.com/MustardSeedNetworks/stem/issues/2423)) ([2bbe85f](https://github.com/MustardSeedNetworks/stem/commit/2bbe85f72766849516dd63cd97470ec67c616b02))
+* **install:** open Stem from the app menu with stem open (LS-STEM) ([#2489](https://github.com/MustardSeedNetworks/stem/issues/2489)) ([de4184a](https://github.com/MustardSeedNetworks/stem/commit/de4184aad88d263ee864bf61b9556529c6f37462))
+* **setup:** choose the role, interface and start at boot in the wizard ([#2505](https://github.com/MustardSeedNetworks/stem/issues/2505)) ([3250465](https://github.com/MustardSeedNetworks/stem/commit/325046518add16f97b060fd25107a427033b7050))
+* **ui:** adopt the shared type and spacing scale (UI-C-STEM-1) ([#2476](https://github.com/MustardSeedNetworks/stem/issues/2476)) ([5ef463b](https://github.com/MustardSeedNetworks/stem/commit/5ef463b757e3bfd17e58abc30f5fb5dfed5d1a61))
+* **ui:** move stem controls onto shared components (UI-C-STEM-2) ([#2482](https://github.com/MustardSeedNetworks/stem/issues/2482)) ([c0b16ac](https://github.com/MustardSeedNetworks/stem/commit/c0b16ac3937a0319bfb5781bcd794992630c400e))
+
+
+### Bug Fixes
+
+* **certify:** report a run passed only on an explicit pass ([#2509](https://github.com/MustardSeedNetworks/stem/issues/2509)) ([6e62ae8](https://github.com/MustardSeedNetworks/stem/commit/6e62ae8db304e1361a977542dc6d3ca4516a54cb))
+* **dataplane:** one TX kick per burst (D-STEM-114, D-STEM-116) ([#2437](https://github.com/MustardSeedNetworks/stem/issues/2437)) ([f9ba590](https://github.com/MustardSeedNetworks/stem/commit/f9ba590de207254c5d3960d7b1248bbda24ebc1d))
+* **setup:** point first-run and operator help at the web UI, not sudo (FR-STEM-3) ([#2493](https://github.com/MustardSeedNetworks/stem/issues/2493)) ([93db7fd](https://github.com/MustardSeedNetworks/stem/commit/93db7fd2a2978cfe4e2e1ede2a2ad656302c5375))
+* **ui:** subscribe five config forms with useWatch (D-STEM-117) ([#2441](https://github.com/MustardSeedNetworks/stem/issues/2441)) ([1959549](https://github.com/MustardSeedNetworks/stem/commit/19595495391dfe3f60b08a575e71db5a3f37023b))
+* **update:** an update pauses an idle reflector and starts it again ([#2499](https://github.com/MustardSeedNetworks/stem/issues/2499)) ([aa292ad](https://github.com/MustardSeedNetworks/stem/commit/aa292ad74e6e18b1a541213b6748602d220fa4e7)), closes [#2485](https://github.com/MustardSeedNetworks/stem/issues/2485)
+* **update:** keep a waiting automatic update automatic ([#2513](https://github.com/MustardSeedNetworks/stem/issues/2513)) ([9221288](https://github.com/MustardSeedNetworks/stem/commit/9221288fa5d34f7706248bbdcaae38da7b1aca30)), closes [#2500](https://github.com/MustardSeedNetworks/stem/issues/2500)
+
+
+### Code Refactoring
+
+* **api:** serve and drain through roots httpserver (F-45) ([#2470](https://github.com/MustardSeedNetworks/stem/issues/2470)) ([317814b](https://github.com/MustardSeedNetworks/stem/commit/317814ba6a3093ccacd7dac12b11aebcb238a081))
+* delete the unread config loaders and help catalog (D-STEM-121) ([#2459](https://github.com/MustardSeedNetworks/stem/issues/2459)) ([971b8e2](https://github.com/MustardSeedNetworks/stem/commit/971b8e277dd1a8bb49e5a3f8e3e77cb8aede3aa7))
+* stop shipping a stem.yaml nobody reads (D-STEM-121) ([#2464](https://github.com/MustardSeedNetworks/stem/issues/2464)) ([0a8b2c9](https://github.com/MustardSeedNetworks/stem/commit/0a8b2c9d5af3b7057a8913b34430ca9af1e374f5))
+* **ui:** use the shared TrustCertificate and i18n parity gate ([#2491](https://github.com/MustardSeedNetworks/stem/issues/2491)) ([2b999e5](https://github.com/MustardSeedNetworks/stem/commit/2b999e5fdfb91f58b4976d116a827acc6ace4df0)), closes [#2490](https://github.com/MustardSeedNetworks/stem/issues/2490)
+
+
+### Continuous Integration
+
+* adopt .github v1.23.2 (G-71) ([#2462](https://github.com/MustardSeedNetworks/stem/issues/2462)) ([d67eaf4](https://github.com/MustardSeedNetworks/stem/commit/d67eaf4e3a60819a7751ea2138c2b7cae648db34))
+* **dataplane:** install libclang-rt-18-dev with the bounded apt-install (G-30) ([#2480](https://github.com/MustardSeedNetworks/stem/issues/2480)) ([182e23c](https://github.com/MustardSeedNetworks/stem/commit/182e23cc24e9ad695ad6b3db53647a5b8c1f59ff))
+* lint the darwin and Windows trees and stop stale release PRs (G-68, G-69) ([#2461](https://github.com/MustardSeedNetworks/stem/issues/2461)) ([7a63777](https://github.com/MustardSeedNetworks/stem/commit/7a637779b65e349273aafdce7d25c68e735a6611))
+* split Dataplane Safety into four legs, start e2e beside backend (G-70) ([#2466](https://github.com/MustardSeedNetworks/stem/issues/2466)) ([549b943](https://github.com/MustardSeedNetworks/stem/commit/549b943f993a4b674457fb7dff1d9508546a6d42))
+
+
+### Miscellaneous
+
+* **deps:** roots v0.69.0, with stem update on roots update.CLI ([#2486](https://github.com/MustardSeedNetworks/stem/issues/2486)) ([b883496](https://github.com/MustardSeedNetworks/stem/commit/b883496327b433626f13e58b090d1d7d603924b5)), closes [#2484](https://github.com/MustardSeedNetworks/stem/issues/2484)
+* **deps:** update mustardseednetworks/.github action to v1.25.0 ([#2477](https://github.com/MustardSeedNetworks/stem/issues/2477)) ([a13b5cf](https://github.com/MustardSeedNetworks/stem/commit/a13b5cfd3228154b6fabd6ff93399608db280654))
+* **deps:** update mustardseednetworks/.github action to v1.26.0 ([#2483](https://github.com/MustardSeedNetworks/stem/issues/2483)) ([f6a119d](https://github.com/MustardSeedNetworks/stem/commit/f6a119d1832281d2d91ef35084285777868ff7ac))
+* **deps:** update mustardseednetworks/.github action to v1.27.0 ([#2487](https://github.com/MustardSeedNetworks/stem/issues/2487)) ([9f96951](https://github.com/MustardSeedNetworks/stem/commit/9f96951596512b3e215749e746270d4fc9b4afae))
+* **deps:** update mustardseednetworks/.github action to v1.28.0 ([#2498](https://github.com/MustardSeedNetworks/stem/issues/2498)) ([6bd2829](https://github.com/MustardSeedNetworks/stem/commit/6bd2829dc1daad620905036af209987238acefd5))
+
 ## [0.52.1](https://github.com/MustardSeedNetworks/stem/compare/v0.52.0...v0.52.1) (2026-12-21)
 
 
