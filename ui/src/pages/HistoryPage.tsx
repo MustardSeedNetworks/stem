@@ -20,6 +20,7 @@ import { EmptyState } from '@mustardseednetworks/ui-shared/EmptyState';
 import { PageLoader } from '@mustardseednetworks/ui-shared/PageLoader';
 import { SegmentedControl } from '@mustardseednetworks/ui-shared/SegmentedControl';
 import { StatusPill } from '@mustardseednetworks/ui-shared/StatusPill';
+import { useLocale } from '@mustardseednetworks/ui-shared/useLocale';
 import { useTableLabels } from '@mustardseednetworks/ui-shared/useTableLabels';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { History } from 'lucide-react';
@@ -59,8 +60,8 @@ function formatDuration(ms?: number): string {
   return `${minutes}m ${seconds}s`;
 }
 
-function formatWhen(iso?: string): string {
-  return iso ? new Date(iso).toLocaleString() : '—';
+function formatWhen(iso: string | undefined, locale: string): string {
+  return iso ? new Date(iso).toLocaleString(locale) : '—';
 }
 
 /** Where the run sent its traffic, as `address:port`; a reflector sent none. */
@@ -73,6 +74,7 @@ function peerOf({ peer, peerPort }: HistoricalResult): string {
 
 export function HistoryPage(): JSX.Element {
   const { t } = useTranslation('pages');
+  const locale = useLocale();
   const { t: tCommon } = useTranslation('common');
   const moduleLabel = useModuleLabel();
   const client = useQueryClient();
@@ -144,7 +146,7 @@ export function HistoryPage(): JSX.Element {
     {
       key: 'completedAt',
       header: t('history.colCompleted'),
-      cell: (r) => <span className="figure">{formatWhen(r.completedAt)}</span>,
+      cell: (r) => <span className="figure">{formatWhen(r.completedAt, locale)}</span>,
       sortValue: (r) => r.completedAt ?? '',
     },
     {
@@ -249,7 +251,7 @@ export function HistoryPage(): JSX.Element {
         >
           <p className="mb-3 text-sm text-text-muted">
             {t('history.selectedRun')} · {moduleLabel(selected.module)} ·{' '}
-            {formatWhen(selected.completedAt)}
+            {formatWhen(selected.completedAt, locale)}
           </p>
           {selected.error ? (
             <Alert tone="error" title={t('history.error')} className="mb-3">
@@ -261,8 +263,8 @@ export function HistoryPage(): JSX.Element {
             {[
               { label: t('history.status'), value: selected.status || '—' },
               { label: t('history.duration'), value: formatDuration(selected.duration) },
-              { label: t('history.started'), value: formatWhen(selected.startedAt) },
-              { label: t('history.completed'), value: formatWhen(selected.completedAt) },
+              { label: t('history.started'), value: formatWhen(selected.startedAt, locale) },
+              { label: t('history.completed'), value: formatWhen(selected.completedAt, locale) },
               { label: t('history.interface'), value: selected.interface || '—' },
               { label: t('history.peer'), value: peerOf(selected) },
               { label: t('history.startedBy'), value: selected.startedBy || '—' },

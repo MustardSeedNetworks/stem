@@ -17,7 +17,9 @@ import type {
   SetupCopy,
   SetupTestIds,
 } from '@mustardseednetworks/auth-ui/setup';
+import { localeFor } from '@mustardseednetworks/ui-shared/useLocale';
 import type { TFunction } from 'i18next';
+import i18n from '../../i18n';
 import { deadlineFailure, failureFromResponse, toActionError } from '../../lib/apiError';
 import type { PerformLoginResult } from '../../stores/auth-store';
 import { deadlineExpired, requestDeadline } from '../../utils/http';
@@ -93,7 +95,10 @@ export function setupCopy(t: SetupT): SetupCopy {
       codeFromLink: t('setup:account.codeFromLink'),
       expires: (at) =>
         t('setup:account.expires', {
-          time: at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          time: at.toLocaleTimeString(localeFor(i18n.language), {
+            hour: '2-digit',
+            minute: '2-digit',
+          }),
         }),
       username: t('setup:account.username'),
       password: t('setup:account.password'),

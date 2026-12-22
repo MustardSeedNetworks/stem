@@ -198,9 +198,14 @@
     "label": "Ayuda: {{topic}}"
   },
   "errorBoundary": {
-    "title": "Algo salio mal",
-    "defaultMessage": "Ocurrio un error inesperado",
-    "reload": "Recargar Página"
+    "title": "Algo salió mal",
+    "defaultMessage": "Ocurrió un error inesperado",
+    "reload": "Recargar Página",
+    "pageTitle": "Esta página no se pudo cargar",
+    "pageDescription": "El resto de Stem sigue funcionando. Vuelva a intentar esta página o recargue.",
+    "retry": "Reintentar",
+    "updatedTitle": "Stem se actualizó",
+    "updatedDescription": "Esta pestaña sigue ejecutando la versión anterior a la actualización, y los archivos de esa versión ya no existen. Recargue para abrir la página en la versión actual."
   },
   "role": {
     "label": "Rol del Stem",

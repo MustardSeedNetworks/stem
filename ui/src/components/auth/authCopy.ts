@@ -10,7 +10,9 @@ import type {
   FileRecoveryCopy,
   SignInCopy,
 } from '@mustardseednetworks/auth-ui/signin';
+import { localeFor } from '@mustardseednetworks/ui-shared/useLocale';
 import type { TFunction } from 'i18next';
+import i18n from '../../i18n';
 
 export type AuthCopyT = TFunction<readonly ['security', 'recovery']>;
 
@@ -58,7 +60,10 @@ export function fileRecoveryCopy(t: AuthCopyT): FileRecoveryCopy {
     copied: t('recovery:file.copied'),
     expires: (at) =>
       t('recovery:file.expires', {
-        time: at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        time: at.toLocaleTimeString(localeFor(i18n.language), {
+          hour: '2-digit',
+          minute: '2-digit',
+        }),
       }),
     token: t('recovery:file.token'),
     password: t('recovery:file.password'),
@@ -129,9 +134,13 @@ export function accountCopy(t: AuthCopyT): AccountCopy {
       defaultName: t('security:account.passkeys.defaultName'),
       save: t('security:account.passkeys.save'),
       created: (at) =>
-        t('security:account.passkeys.created', { date: at.toLocaleString([], dateTime) }),
+        t('security:account.passkeys.created', {
+          date: at.toLocaleString(localeFor(i18n.language), dateTime),
+        }),
       lastUsed: (at) =>
-        t('security:account.passkeys.lastUsed', { date: at.toLocaleString([], dateTime) }),
+        t('security:account.passkeys.lastUsed', {
+          date: at.toLocaleString(localeFor(i18n.language), dateTime),
+        }),
       rename: t('security:account.passkeys.rename'),
       remove: t('security:account.passkeys.remove'),
       removeConfirm: (name) => t('security:account.passkeys.removeConfirm', { name }),

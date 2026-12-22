@@ -24,12 +24,14 @@ export function useNavGroups(): SidebarNavGroup[] {
   const { t: tCommon } = useTranslation('common');
   const { role } = useRole();
   const results: SidebarNavGroup = {
+    id: 'results',
     label: '',
     items: [{ path: '/results', label: t('history.label'), icon: History }],
   };
   if (role === 'reflector') {
     return [
       {
+        id: 'reflector',
         label: '',
         items: [{ path: '/reflector', label: t('reflector.label'), icon: Repeat }],
       },
@@ -38,6 +40,7 @@ export function useNavGroups(): SidebarNavGroup[] {
   }
   return [
     {
+      id: 'tests',
       label: tCommon('sections.tests'),
       items: [
         {

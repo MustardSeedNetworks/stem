@@ -1,4 +1,5 @@
 import { Tooltip } from '@mustardseednetworks/ui-shared/Tooltip';
+import { useLocale } from '@mustardseednetworks/ui-shared/useLocale';
 
 /**
  * @fileoverview Stem - License Section Component
@@ -103,6 +104,7 @@ function LicenseStatusBadge({ licenseInfo }: LicenseStatusProps): ReactElement {
 
 function LicenseDetails({ licenseInfo }: LicenseStatusProps): ReactElement | null {
   const { t } = useTranslation(['common', 'settings', 'errors']);
+  const locale = useLocale();
   if (!licenseInfo.activated) {
     return null;
   }
@@ -125,7 +127,7 @@ function LicenseDetails({ licenseInfo }: LicenseStatusProps): ReactElement | nul
         <div className="flex justify-between">
           <span className="text-text-muted">{t('settings:license.expiresAt')}</span>
           <span className="font-medium">
-            {new Date(licenseInfo.expiresAt).toLocaleDateString()}
+            {new Date(licenseInfo.expiresAt).toLocaleDateString(locale)}
           </span>
         </div>
       )}

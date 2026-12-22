@@ -14,6 +14,7 @@ import { Button } from '@mustardseednetworks/ui-shared/Button';
 import { Card } from '@mustardseednetworks/ui-shared/Card';
 import { RadioGroup } from '@mustardseednetworks/ui-shared/RadioGroup';
 import { useActionError } from '@mustardseednetworks/ui-shared/useActionError';
+import { useLocale } from '@mustardseednetworks/ui-shared/useLocale';
 import type { ReactElement } from 'react';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -41,6 +42,7 @@ function isMode(value: string): value is Mode {
 
 export function UpdateSection(): ReactElement {
   const { t } = useTranslation(['common', 'settings', 'errors']);
+  const locale = useLocale();
   const [state, setState] = useState<UpdateState | null>(null);
   const [busy, setBusy] = useState(false);
   const [loadError, setLoadError] = useState<ApiError | null>(null);
@@ -94,7 +96,7 @@ export function UpdateSection(): ReactElement {
     const vars = {
       from: attempt.from,
       to: attempt.to ?? '',
-      at: new Date(attempt.at).toLocaleString(),
+      at: new Date(attempt.at).toLocaleString(locale),
     };
     switch (attempt.outcome) {
       case 'installed':
@@ -301,7 +303,7 @@ export function UpdateSection(): ReactElement {
           title={t('settings:update.rollbackTitle', { version: rollback.version })}
           warning={t('settings:update.rollbackWarning', {
             version: rollback.version,
-            at: new Date(rollback.at).toLocaleString(),
+            at: new Date(rollback.at).toLocaleString(locale),
           })}
           confirmLabel={t('settings:update.rollbackConfirm')}
           testId="settings-update-rollback"
