@@ -40,11 +40,7 @@ security-backend: ## Run Go security scans
 	$(call timer-start,security-backend)
 	@FAILED=0; \
 	printf "  [1/3] Running govulncheck...\n"; \
-	if command -v govulncheck >/dev/null 2>&1; then \
-		govulncheck ./... || FAILED=1; \
-	else \
-		printf "$(YELLOW)    ⚠ govulncheck not installed (run: make tools-go)$(RESET)\n"; \
-	fi; \
+	./scripts/shared-check.sh govulncheck || FAILED=1; \
 	printf "  [2/3] Running gosec...\n"; \
 	if command -v gosec >/dev/null 2>&1; then \
 		gosec -quiet ./... || FAILED=1; \
@@ -61,33 +57,16 @@ security-backend: ## Run Go security scans
 	$(call timer-end,security-backend,Go security scan)
 
 security-backend-quiet:
-	@GOVULNCHECK=$$(command -v govulncheck 2>/dev/null || echo "$$(go env GOPATH)/bin/govulncheck"); \
-	if [ ! -x "$$GOVULNCHECK" ]; then \
-		go install golang.org/x/vuln/cmd/govulncheck@v1.7.0; \
-		GOVULNCHECK="$$(go env GOPATH)/bin/govulncheck"; \
-	fi; \
-	printf "   Scanning Go dependencies...\n"; \
-	OUTPUT=$$("$$GOVULNCHECK" ./... 2>&1); STATUS=$$?; \
-	echo "$$OUTPUT" | grep -E "(Vulnerability|No vulnerabilities)" | head -5; \
-	if [ $$STATUS -ne 0 ]; then \
-		echo "$$OUTPUT"; \
-		exit $$STATUS; \
-	fi
+	@./scripts/shared-check.sh govulncheck
 
 security-frontend: ## Run npm security audit
 	@printf "$(BOLD)🔒 Running npm security audit...$(RESET)\n"
 	$(call timer-start,security-frontend)
-	cd ui && npm audit --audit-level=high
+	@./scripts/shared-check.sh npm-audit
 	$(call timer-end,security-frontend,npm security audit)
 
 security-frontend-quiet:
-	@printf "   Auditing npm packages...\n"
-	@cd ui && OUTPUT=$$(npm audit --audit-level=high 2>&1); STATUS=$$?; \
-	echo "$$OUTPUT" | grep -E "(found|vulnerabilities)" | head -3; \
-	if [ $$STATUS -ne 0 ]; then \
-		echo "$$OUTPUT"; \
-		exit $$STATUS; \
-	fi
+	@./scripts/shared-check.sh npm-audit
 
 security-secrets: ## Scan for secrets in codebase
 	@printf "$(BOLD)🔒 Scanning for secrets (gitleaks)...$(RESET)\n"

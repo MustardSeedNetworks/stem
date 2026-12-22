@@ -1,0 +1,4 @@
+# Exceptions to the shared token-discipline check: `<rule> <path under ui/src>  # <why>`.
+# An entry that no longer matches anything fails the check, so remove it with
+# the code it covers.
+opacity-dim components/ModuleGate.tsx  # inert preview of a licensed module, not readable content

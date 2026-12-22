@@ -257,6 +257,7 @@ if grep -Fq 'install.ps1' "$goreleaser_config"; then
   echo "release workflow contract: the Windows zip must not ship install.ps1; the MSI installs Stem ($goreleaser_config)" >&2
   exit 1
 fi
+require "uses: MustardSeedNetworks/.github/.github/actions/release-page@"
 require "gh release edit \"\$TARGET_TAG\" --draft=false"
 if [ "$(grep -E '^      - name:' "$workflow" | tail -n 1)" != "      - name: Publish the completed release" ]; then
   echo "release workflow contract: publishing the draft must be the workflow's last step" >&2

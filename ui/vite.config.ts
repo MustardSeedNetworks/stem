@@ -142,11 +142,7 @@ export default defineConfig(({ mode }) => {
               return 'vendor-i18n';
             if (id.includes('/node_modules/zustand/') || id.includes('/node_modules/immer/'))
               return 'vendor-state';
-            if (
-              id.includes('/node_modules/lucide-react/') ||
-              id.includes('/node_modules/tailwind-merge/')
-            )
-              return 'vendor-ui';
+            if (id.includes('/node_modules/lucide-react/')) return 'vendor-ui';
             return undefined;
           },
         },

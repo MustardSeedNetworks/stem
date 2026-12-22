@@ -203,10 +203,10 @@ assert_rejected "unpinned-builder-image" \
   "      image: ghcr.io/mustardseednetworks/goreleaser-cross:latest"
 
 # An action on the signing path floats to a tag.
-attestation_action=$(single_matching_line '^[[:space:]]+uses: actions/attest-build-provenance@')
+attestation_action=$(single_matching_line '^[[:space:]]+uses: MustardSeedNetworks/\.github/\.github/actions/attest-provenance@')
 assert_rejected "unpinned-action" \
   "$attestation_action" \
-  "        uses: actions/attest-build-provenance@v4"
+  "        uses: MustardSeedNetworks/.github/.github/actions/attest-provenance@main"
 
 # A supply-chain download loses its checksum.
 syft_checksum=$(first_matching_line '^[[:space:]]+SYFT_SHA256:')
@@ -247,6 +247,11 @@ assert_rejected "upload-after-publish" \
 assert_rejected "draft-never-published" \
   "          gh release edit \"\$TARGET_TAG\" --draft=false --repo \"\${GITHUB_REPOSITORY}\"" \
   '          echo "release left as a draft"'
+
+# The release goes out without its page: no upgrade notes, no breaking changes.
+assert_rejected "release-page-not-written" \
+  "uses: MustardSeedNetworks/.github/.github/actions/release-page@" \
+  "uses: MustardSeedNetworks/.github/.github/actions/repo-checks@"
 
 # release-please publishes the release itself, the v0.26.7 failure.
 assert_config_rejected "release-please-publishes" RELEASE_PLEASE_CONFIG_PATH \

@@ -84,6 +84,9 @@ docs: update installation instructions
 chore(deps): upgrade Go to 1.25.5
 ```
 
+When an upgrade needs the operator to do something, add a note to
+`docs/upgrade-notes/`; the release page shows it first.
+
 ### Pull Request Process
 
 1. **Create an issue first** - Discuss the change before implementing

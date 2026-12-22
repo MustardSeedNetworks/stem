@@ -350,13 +350,6 @@ class SarifUploadSkipsMergeGroup(unittest.TestCase):
                     offenders.append(f"{path.name}: {name}")
         self.assertEqual(offenders, [], "\n".join(offenders))
 
-    def test_ci_sarif_uploads_are_actually_scanned(self) -> None:
-        text = (WORKFLOWS / "ci.yml").read_text(encoding="utf-8")
-        uploads = [block for block in _step_blocks(text) if _is_sarif_upload(block)]
-        self.assertGreaterEqual(len(uploads), 2)
-        for block in uploads:
-            self.assertIn("github.event_name != 'merge_group'", block)
-
 
 class ReleasePrEnqueue(unittest.TestCase):
     """The guard ejects a release PR whose merge group holds a commit its entry

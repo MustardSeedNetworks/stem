@@ -130,8 +130,11 @@ class SharedGate:
 
     name: str
     inputs: tuple[str, ...]
+    generator: str | None = None
 
     def selected(self, touched: list[str], affected: set[str]) -> bool:
+        if self.generator and self.generator in affected:
+            return True
         own = ("scripts/shared-check.sh", ".github/workflows/ci.yml", f"scripts/{self.name}-*")
         return any(matches_any(f, self.inputs + own) for f in touched)
 
@@ -141,13 +144,10 @@ class SharedGate:
 
 GATES = (
     Gate("scripts/check-aria-label-i18n.sh", ("ui/src/*",)),
-    Gate("scripts/check-file-size.sh", ("*.go", "ui/src/*")),
-    Gate("scripts/check-filename-policy.sh", ("*.go",)),
     Gate(
         "scripts/check-help-i18n.ts",
         ("internal/i18n/locales/*", "ui/src/*"),
     ),
-    Gate("scripts/check-json-casing.sh", ("internal/api/*", "internal/reflector/*")),
     Gate(
         "scripts/check-module-feature-parity.py",
         (
@@ -157,35 +157,32 @@ GATES = (
         ),
     ),
     Gate(
-        "scripts/check-openapi-drift.sh",
-        ("docs/openapi*.yaml",),
-        generator="cmd/stem-openapi",
-    ),
-    Gate(
         "scripts/check-release-workflow-contract.sh",
         (".github/workflows/release.yml", ".github/actions/*"),
     ),
     Gate("scripts/check-request-fields.sh", ("internal/api/*", "scripts/requestfields/*")),
     Gate("scripts/check-route-policy.sh", ("internal/api/*", "ui/src/*", "go.mod")),
     Gate(
-        "scripts/check-schema-drift.sh",
-        ("docs/schemas/api/*",),
-        generator="cmd/stem-schema",
-    ),
-    Gate(
         "scripts/check-service-restart-policy.sh",
         ("deploy/nfpm/*", "deploy/systemd/*"),
     ),
-    Gate("scripts/check-token-discipline.sh", ("ui/src/*",)),
 )
 
 # stale-tests is not here: it is a precondition the make target runs first.
 SHARED_GATES = (
     SharedGate("banned-vocabulary", ("*",)),
     SharedGate("component-variants", ("ui/src/*",)),
+    SharedGate("file-size", ("*.go", "ui/src/*")),
+    SharedGate("filename-policy", ("*.go",)),
+    SharedGate("json-casing", ("internal/api/*", "internal/reflector/*")),
+    SharedGate("openapi-drift", ("docs/openapi*.yaml",), generator="cmd/stem-openapi"),
     SharedGate("output-escaping", ("*.go", "ui/src/*")),
     SharedGate("package-reachability", ("*.go", "go.mod")),
+    SharedGate("schema-drift", ("docs/schemas/api/*",), generator="cmd/stem-schema"),
+    SharedGate("token-discipline", ("ui/src/*",)),
     SharedGate("tsconfig-flags", ("ui/tsconfig*.json",)),
+    SharedGate("npm-deps", ("ui/*", "package.json", "package-lock.json")),
+    SharedGate("untracked-todo", ("*",)),
     SharedGate(
         "types-drift",
         ("docs/schemas/api/*", "ui/scripts/gen-types.mjs", "ui/src/types/generated/*", "ui/package-lock.json"),
@@ -434,7 +431,9 @@ def links_library(step: Step) -> bool:
     if step.label == "go test":
         return True
     return any(
-        step.label == f"gate {g.name}" for g in GATES if g.generator is not None
+        step.label == f"gate {g.name}"
+        for g in (*GATES, *SHARED_GATES)
+        if g.generator is not None
     )
 
 

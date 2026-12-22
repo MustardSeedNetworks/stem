@@ -38,13 +38,14 @@ sooner and the full suite still runs once, on the exact commit that lands.
 | `backend` | Go checks | Shared `ci-backend.yml`: Linux gates, plus macOS and Windows off pull requests |
 | `lint-windows` | Windows lint | Local. `only-new-issues` on pull requests; the shared job cannot express that |
 | `race` | Go race detector | Shared `ci-race.yml`. Still `-short` and `GOEXPERIMENT=nogreenteagc` |
-| `frontend` | React/TS checks | Shared `ci-frontend.yml`: tsc, Biome, Vitest, coverage ratchet, token discipline |
+| `frontend` | React/TS checks | Shared `ci-frontend.yml`: tsc, Biome, Vitest, coverage ratchet |
 | `storybook` | Storybook | Shared `ci-storybook.yml`: interactions, accessibility, injected-defect contract |
 | `c-lint` | C dataplane lint (C23) | clang-format, clang-tidy |
 | `dataplane-safety` | C memory safety | ASAN, cppcheck and XDP tests, plus three fuzz targets, one leg each |
-| `security` | Security scans | govulncheck (hard gate), gosec via golangci-lint (blocking gate; G103/G204/G304/G702 are SARIF-only via the standalone step), npm audit, gitleaks, Trivy |
-| `quality` | Code quality gates | banned vocabulary, file size ratchet, output escaping, sensitive files |
-| `workflow-lint` | Workflow static analysis | actionlint; zizmor (blocks on High) |
+| `security` | Security scans | Shared `ci-security.yml`: govulncheck, npm audit over every lockfile, and Trivy all gate; gosec reports to code scanning (the gosec that gates runs inside golangci-lint) |
+| `quality` | Code quality gates | The shared repo checks listed on the job (vocabulary, file size, token discipline, JSON casing, untracked TODOs and others), sensitive files |
+| `workflow-lint` | Workflow static analysis | Shared `ci-workflow-lint.yml`: actionlint; zizmor (blocks on High) |
+| `script-tests` | Gate self-tests | The self-tests of this repo's own scripts |
 | `i18n` | Internationalization | Catalog completeness, no translated standard terms |
 | `docs` | Documentation | Markdown lint (blocking, scoped to changed files) |
 | `build` | Build verification | Multi-arch binaries with full ldflags |
@@ -52,11 +53,11 @@ sooner and the full suite still runs once, on the exact commit that lands.
 | `e2e` | Browser tests | Shared `ci-e2e.yml`: sharded chromium and webkit, plus `@smoke`, in the Playwright image. Needs only `build-ui`, so it runs beside `backend` |
 | `ci-complete` | Aggregate gate | Local job named `CI Complete`. The required status check |
 
-`changes`, `backend`, `race`, `frontend`, `storybook`, and `e2e` call the
+`changes`, `backend`, `race`, `frontend`, `storybook`, `security`, `workflow-lint` and `e2e` call the
 reusable workflows in `MustardSeedNetworks/.github`, pinned to one
 release commit (the `# vX.Y.Z` comment on each `uses:` line). Caller jobs grant the permissions
 those workflows declare (`id-token: write` for path filters, `actions: read`
-to download the UI, `actions: write` for the Playwright reports). That commit
+to download the UI). That commit
 pins `apt-install` and `flake-budget` to the called repository, so this repo
 does not vendor them. Jobs that already call `apt-install` keep the remote
 `v1.13.0` ref.
@@ -79,7 +80,6 @@ stays local so it can keep `only-new-issues` on pull requests only.
 | --- | --- |
 | `ci-smoke.yml` | Push to main: one-step success signal so release-please still runs |
 | `codeql.yml` | CodeQL security analysis (Go, JS/TS) |
-| `dead-code.yml` | Weekly dead code detection |
 | `docs-link-check.yml` | Weekly external link check (split out of `ci.yml`) |
 | `label-sync.yml` | Sync label definitions |
 | `license-check.yml` | Verify dependency licenses |
@@ -88,7 +88,6 @@ stays local so it can keep `only-new-issues` on pull requests only.
 | `release-please.yml` | Automated version management and release PRs |
 | `release.yml` | goreleaser release builds, signing, provenance |
 | `scorecard.yml` | OpenSSF Scorecard |
-| `todo-tracker.yml` | Weekly TODO tracking |
 
 ## Workflow security
 

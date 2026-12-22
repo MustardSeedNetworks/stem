@@ -8,7 +8,7 @@
 > limiter → auth → method gate → CSRF → body cap, CSRF is declared per route
 > rather than applied globally, every route declares its methods, and
 > `docs/openapi.yaml` is generated from the same table (`make openapi`,
-> checked by `scripts/check-openapi-drift.sh`). `check-route-policy.sh` runs
+> checked by `scripts/shared-check.sh openapi-drift`). `check-route-policy.sh` runs
 > roots' rule. The sections below record the decision as first taken.
 
 ## Context
