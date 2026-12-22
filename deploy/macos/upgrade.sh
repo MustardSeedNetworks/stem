@@ -33,6 +33,16 @@ running && pkill -f "$INSTALL_DIR/stem web" || true
 
 cp -p "$INSTALL_DIR/stem" "$INSTALL_DIR/stem.bak"
 install -m 755 -o root -g wheel "$BINARY" "$INSTALL_DIR/stem"
+
+# As the .pkg does: `stem` on the PATH, and a file someone else put there stays.
+COMMAND_LINK="/usr/local/bin/stem"
+mkdir -p "$(dirname "$COMMAND_LINK")"
+if [[ ! -e "$COMMAND_LINK" && ! -L "$COMMAND_LINK" ]]; then
+    ln -s "$INSTALL_DIR/stem" "$COMMAND_LINK"
+elif [[ "$(readlink "$COMMAND_LINK")" != "$INSTALL_DIR/stem" ]]; then
+    echo "warning: $COMMAND_LINK is not this install's; run $INSTALL_DIR/stem instead" >&2
+fi
+
 for name in com.stem com.stem.update; do
     [[ -f "$SCRIPT_DIR/launchd/$name.plist" ]] \
         && install -m 644 -o root -g wheel "$SCRIPT_DIR/launchd/$name.plist" "/Library/LaunchDaemons/$name.plist"

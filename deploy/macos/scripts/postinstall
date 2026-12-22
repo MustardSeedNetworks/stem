@@ -36,6 +36,17 @@ fi
 chmod 755 "$INSTALL_DIR/stem"
 chown -R root:wheel "$INSTALL_DIR"
 
+# Put `stem` on the PATH, as the Linux and Windows packages do: the commands
+# the UI and the docs show are `sudo stem ...`. A file someone else put there
+# stays.
+COMMAND_LINK="/usr/local/bin/stem"
+mkdir -p "$(dirname "$COMMAND_LINK")"
+if [[ ! -e "$COMMAND_LINK" && ! -L "$COMMAND_LINK" ]]; then
+    ln -s "$INSTALL_DIR/stem" "$COMMAND_LINK"
+elif [[ "$(readlink "$COMMAND_LINK")" != "$INSTALL_DIR/stem" ]]; then
+    log "Warning: $COMMAND_LINK is not this package's; run $INSTALL_DIR/stem instead"
+fi
+
 install -m 644 -o root -g wheel "$INSTALL_DIR/launchd/com.stem.plist" "$DAEMON_PLIST"
 # The daily update check exits before any network call until an operator
 # turns automatic updates on.

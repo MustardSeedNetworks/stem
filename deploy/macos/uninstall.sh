@@ -34,6 +34,10 @@ launchctl bootout system/com.stem 2>/dev/null || true
 launchctl bootout system/com.stem.update 2>/dev/null || true
 pkill -f "$INSTALL_DIR/stem web" 2>/dev/null || true
 rm -f /Library/LaunchDaemons/com.stem.plist /Library/LaunchDaemons/com.stem.update.plist
+# The link the installer made, and not a file someone else put there.
+if [[ "$(readlink /usr/local/bin/stem)" == "$INSTALL_DIR/stem" ]]; then
+    rm -f /usr/local/bin/stem
+fi
 # The Applications entry the .pkg installs, which runs `stem open`.
 rm -rf /Applications/Stem.app
 
