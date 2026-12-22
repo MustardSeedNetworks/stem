@@ -36,7 +36,7 @@ test('a page file missing once reloads into the page', async ({ page }) => {
 
   await openResults(page);
 
-  await expect(page.getByTestId('history-scope')).toBeVisible();
+  await expect(page.getByTestId('empty-state')).toBeVisible();
   await expect(page.getByTestId('page-load-error')).toHaveCount(0);
   expect(refused).toBe(1);
 });
