@@ -73,7 +73,7 @@ func TestRestoreBringsNoAPITokenBack(t *testing.T) {
 
 	after := openTokens(t, dir)
 	for name, secret := range map[string]string{"revoked": revoked, "unrevoked": kept} {
-		if _, err := after.Authenticate(secret); !errors.Is(err, apitoken.ErrInvalid) {
+		if _, err = after.Authenticate(secret); !errors.Is(err, apitoken.ErrInvalid) {
 			t.Errorf("the %s token after a restore: %v, want ErrInvalid", name, err)
 		}
 	}

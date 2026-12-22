@@ -17,7 +17,9 @@ import (
 
 	"github.com/MustardSeedNetworks/stem/internal/api"
 	"github.com/MustardSeedNetworks/stem/internal/apitoken"
+	"github.com/MustardSeedNetworks/stem/internal/auth"
 	"github.com/MustardSeedNetworks/stem/internal/license"
+	"github.com/MustardSeedNetworks/stem/internal/report"
 )
 
 // tokenRoutesAllowed is every route and method an API token opens, and the
@@ -199,12 +201,31 @@ func plantSecrets(t *testing.T, s *api.Server) map[string]string {
 			secrets[name] = value
 		}
 	}
+	secrets["the report signing key"] = plantSigningKey(t, dataDir)
 	for _, name := range []string{"the recovery token", "the credential key"} {
 		if secrets[name] == "" {
 			t.Fatalf("nothing was planted for %s", name)
 		}
 	}
 	return secrets
+}
+
+// plantSigningKey makes the key that signs reports and returns its first line
+// of key material: an answer may escape the line breaks.
+func plantSigningKey(t *testing.T, dataDir string) string {
+	t.Helper()
+	trust, err := auth.Trust(dataDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = report.OpenSigner(dataDir, trust); err != nil {
+		t.Fatal(err)
+	}
+	key, err := os.ReadFile(filepath.Join(dataDir, filepath.FromSlash(report.KeyRelPath)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return strings.Split(string(key), "\n")[1]
 }
 
 func accessToken(t *testing.T, s *api.Server) string {
