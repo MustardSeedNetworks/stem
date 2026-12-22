@@ -1599,7 +1599,6 @@ jobs:
               Where-Object { $_ -notin $allowed }
             if ($others) { throw "$($item.FullName) is open to $others" }
           }
-          $kept | Remove-Item -Recurse -Force
           & $stem service start
           if ($LASTEXITCODE -ne 0) { throw "the service did not start again" }
 
