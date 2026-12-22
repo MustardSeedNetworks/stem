@@ -31,6 +31,9 @@ func CertLocator() httpserver.Locator {
 			Linux:   "stem",
 			Windows: "stem",
 		}),
+		// The Linux package's account owns that directory (User= in
+		// deploy/systemd/stem.service).
+		ServiceAccount: "stem",
 	}
 }
 
