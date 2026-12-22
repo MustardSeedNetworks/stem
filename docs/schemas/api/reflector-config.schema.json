@@ -6,7 +6,13 @@
     "ReflectorConfig": {
       "properties": {
         "profile": {
-          "type": "string"
+          "type": "string",
+          "enum": [
+            "netally",
+            "msn",
+            "all",
+            "custom"
+          ]
         },
         "signatureFilter": {
           "items": {

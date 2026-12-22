@@ -133,8 +133,15 @@ func runReflector(ctx context.Context, client *daemonclient.Client, parsed *refl
 		return reportFailure(startErr)
 	}
 
-	_, _ = fmt.Fprintf(os.Stdout, "Run %s started on UDP %d. Press Ctrl+C to stop.\n", runID, port)
+	_, _ = fmt.Fprintf(os.Stdout, "Run %s started on %s. Press Ctrl+C to stop.\n", runID, udpPort(port))
 	return watchReflector(ctx, client)
+}
+
+func udpPort(port uint16) string {
+	if port == 0 {
+		return "any UDP port"
+	}
+	return fmt.Sprintf("UDP %d", port)
 }
 
 // settleStartAtBoot records or clears the start at boot when --at-boot says
@@ -186,9 +193,9 @@ func parseReflectFlags(args []string) (*reflectCmdArgs, *flag.FlagSet, error) {
 	fs := flag.NewFlagSet(subReflect, flag.ExitOnError)
 	iface := fs.String("interface", "", "Network interface")
 	fs.StringVar(iface, "i", "", "Network interface (shorthand)")
-	profile := fs.String("profile", DefaultProfile, "Preset profile")
-	port := fs.Uint("port", 0, "UDP port filter")
-	oui := fs.String("oui", "", "OUI filter")
+	profile := fs.String("profile", DefaultProfile, "Preset profile: "+reflectorConfig.ProfileChoices())
+	port := fs.Uint("port", 0, "UDP port to answer on, with --profile custom (default: any)")
+	oui := fs.String("oui", "", "Answer only this vendor prefix, with --profile custom")
 	atBoot := fs.Bool("at-boot", false,
 		"Start this reflector when the daemon starts; =false turns that off, no flag leaves it as it is")
 
@@ -198,6 +205,17 @@ func parseReflectFlags(args []string) (*reflectCmdArgs, *flag.FlagSet, error) {
 
 	if *port > math.MaxUint16 {
 		return nil, fs, fmt.Errorf("port %d out of valid range (0-%d)", *port, math.MaxUint16)
+	}
+
+	if err := reflectorConfig.ValidateProfile(*profile); err != nil {
+		return nil, fs, fmt.Errorf("%w\nNext step: choose %s", err, reflectorConfig.ProfileChoices())
+	}
+	if *profile != reflectorConfig.ProfileCustom && (*port > 0 || *oui != "") {
+		return nil, fs, fmt.Errorf(
+			"--port and --oui need --profile custom: the %s profile has its own port setting and answers every sender\n"+
+				"Next step: add --profile custom, or leave them out",
+			*profile,
+		)
 	}
 
 	parsed := &reflectCmdArgs{

@@ -798,6 +798,11 @@ the archive opens for you, Administrators and SYSTEM. A restore brings the
 certificate back too, so browsers that trust it still do, on a rebuilt host as
 well.
 
+A restore keeps the previous state in `<data directory>.pre-restore-<time>`.
+Delete it once the restored daemon runs as you expect. It holds credentials, and
+on Windows a TLS key only the service can open. There, use
+`Remove-Item -Recurse` without `-Force`, which that key refuses.
+
 ### Metrics
 
 Prometheus metrics available at `/metrics` (when enabled):

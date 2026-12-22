@@ -22,7 +22,7 @@ type Result struct {
 // Config holds configuration for reflector operation.
 type Config struct {
 	Interface string
-	Profile   string // netally, msn, all, custom
+	Profile   string // one of config.Profiles
 	Params    map[string]any
 }
 

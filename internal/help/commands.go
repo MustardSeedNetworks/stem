@@ -3,6 +3,8 @@
 // and step-by-step tutorials (tutorials.go).
 package help
 
+import reflectorConfig "github.com/MustardSeedNetworks/stem/internal/reflector/config"
+
 // GetAllCommands returns help for all CLI commands.
 func GetAllCommands() map[string]CommandHelp {
 	return map[string]CommandHelp{
@@ -41,7 +43,7 @@ packets and sends them back to their source. This is used as the far-end device
 when running tests from another location.
 
 	Profiles select the packet signature and reflection behavior expected by the
-	remote tester. Use netally (or its ito alias) for EtherScope and CyberScope.`,
+	remote tester. Use netally for EtherScope and CyberScope.`,
 		Usage: "stem reflect [flags]",
 		Flags: []FlagHelp{
 			{
@@ -59,8 +61,8 @@ when running tests from another location.
 				Type:       TypeInteger,
 				Default:    "0",
 				Required:   false,
-				TechDesc:   "Override the profile's UDP port (0 uses the profile default)",
-				LaymanDesc: "Override the UDP port selected by the profile",
+				TechDesc:   "UDP port to answer on, with --profile custom only (0 answers on any port)",
+				LaymanDesc: "Choose the UDP port; the other profiles set their own",
 			},
 			{
 				Short:      "",
@@ -68,7 +70,7 @@ when running tests from another location.
 				Type:       TypeString,
 				Default:    "all",
 				Required:   false,
-				TechDesc:   "Reflection profile: all, netally, ito, msn, or custom",
+				TechDesc:   "Reflection profile: " + reflectorConfig.ProfileChoices(),
 				LaymanDesc: "Choose the packet format used by the remote tester",
 			},
 			{
@@ -77,7 +79,7 @@ when running tests from another location.
 				Type:       TypeString,
 				Default:    "",
 				Required:   false,
-				TechDesc:   "Only reflect packets from MAC addresses matching this OUI prefix",
+				TechDesc:   "Only reflect packets from MAC addresses matching this OUI prefix, with --profile custom only",
 				LaymanDesc: "Only respond to packets from a specific device manufacturer",
 			},
 			{

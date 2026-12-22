@@ -17,13 +17,7 @@ func TestProfileSettings(t *testing.T) {
 	}{
 		{
 			name:      reflectorConfig.ProfileNetAlly,
-			signature: reflectorConfig.ProfileITO,
-			mode:      "mac-ip",
-			port:      reflectorConfig.NetAllyPort,
-		},
-		{
-			name:      reflectorConfig.ProfileITO,
-			signature: reflectorConfig.ProfileITO,
+			signature: "ito",
 			mode:      "mac-ip",
 			port:      reflectorConfig.NetAllyPort,
 		},
@@ -56,5 +50,21 @@ func TestValidateSignatureFilter(t *testing.T) {
 	}
 	if err := reflectorConfig.ValidateSignatureFilter("invalid"); err == nil {
 		t.Fatal("ValidateSignatureFilter(invalid) = nil")
+	}
+}
+
+func TestValidateProfile(t *testing.T) {
+	for _, name := range reflectorConfig.Profiles() {
+		if err := reflectorConfig.ValidateProfile(name); err != nil {
+			t.Errorf("ValidateProfile(%q) = %v", name, err)
+		}
+	}
+	for _, name := range []string{"", "ito", "NetAlly"} {
+		if err := reflectorConfig.ValidateProfile(name); err == nil {
+			t.Errorf("ValidateProfile(%q) = nil, want a refusal", name)
+		}
+	}
+	if got := reflectorConfig.ProfileChoices(); got != "netally, msn, all or custom" {
+		t.Errorf("ProfileChoices() = %q", got)
 	}
 }

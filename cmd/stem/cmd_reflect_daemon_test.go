@@ -123,7 +123,7 @@ func TestRunReflectorConfiguresBeforeStarting(t *testing.T) {
 
 	out := captureStdout(t, func() {
 		if err := runReflector(ctx, client, &reflectCmdArgs{
-			iface: "eth0", profile: "netally", oui: "00:c0:17", atBoot: new(true),
+			iface: "eth0", profile: "custom", port: 3842, oui: "00:c0:17", atBoot: new(true),
 		}); err != nil {
 			t.Errorf("runReflector: %v", err)
 		}
@@ -143,10 +143,9 @@ func TestRunReflectorConfiguresBeforeStarting(t *testing.T) {
 	if cfg.OUIFilter != "00:c0:17" {
 		t.Errorf("ouiFilter = %q, want 00:c0:17", cfg.OUIFilter)
 	}
-	if cfg.Profile != "netally" {
-		t.Errorf("profile = %q, want netally", cfg.Profile)
+	if cfg.Profile != "custom" {
+		t.Errorf("profile = %q, want custom", cfg.Profile)
 	}
-	// The NetAlly profile's own port, which CT307 reflects on.
 	if cfg.PortFilter != 3842 {
 		t.Errorf("portFilter = %d, want 3842", cfg.PortFilter)
 	}

@@ -25,10 +25,8 @@ interface ReflectorSectionProps extends SettingsSectionProps {
    pattern, and semgrep misses this shape because the fallback was an object
    property rather than a literal argument.
 
-   Keys are written out literally below rather than carried on the array, so
-   the key checker can see them — the dynamic form is what let eight
-   nonexistent keys sit here unnoticed. */
-const REFLECTOR_PROFILE_IDS = ['netally', 'msn', 'all', 'custom'] as const;
+   Keys are written out literally below so the key checker can see them — the
+   dynamic form is what let eight nonexistent keys sit here unnoticed. */
 
 export function ReflectorSection({
   profile,
@@ -56,6 +54,9 @@ export function ReflectorSection({
     },
   };
 
+  // The type is the daemon's list, so the record above has to hold all of it.
+  const ids = Object.keys(profiles) as ReflectorProfile[];
+
   return (
     <Card {...(className ? { className } : {})}>
       <RadioGroup
@@ -63,12 +64,12 @@ export function ReflectorSection({
         name="reflectorProfile"
         value={profile}
         onValueChange={(value) => {
-          const next = REFLECTOR_PROFILE_IDS.find((id) => id === value);
+          const next = ids.find((id) => id === value);
           if (next) {
             onProfileChange(next);
           }
         }}
-        options={REFLECTOR_PROFILE_IDS.map((id) => ({
+        options={ids.map((id) => ({
           value: id,
           label: profiles[id].name,
           description: profiles[id].description,

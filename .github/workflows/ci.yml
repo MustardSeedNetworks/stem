@@ -1440,6 +1440,10 @@ jobs:
               Where-Object { $_ -notin $allowed }
             if ($others) { throw "$($item.FullName) is open to $others" }
           }
+          # Without -Force, as docs/DEPLOYMENT.md says: -Force changes a file's
+          # attributes first, which the key refuses (#2579).
+          $kept | Remove-Item -Recurse
+          if ($kept | Where-Object { Test-Path $_.FullName }) { throw "an administrator cannot delete the kept copies" }
           & $stem service start
           if ($LASTEXITCODE -ne 0) { throw "the service did not start again" }
 

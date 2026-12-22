@@ -18,11 +18,12 @@ import {
 import type { ReflectorConfig } from '../types/generated/reflector-config';
 import { ActionErrorNotice } from './ActionErrorNotice';
 import { StartErrorNotice } from './StartErrorNotice';
+import type { ReflectorProfile } from './settings/types';
 
 interface AutostartCardProps {
   /** The interface and profile selected on the page. */
   interfaceName: string;
-  profile: string;
+  profile: ReflectorProfile;
   /** The interface was approved from the refusal here. */
   onApproved: (name: string) => void;
 }
@@ -41,13 +42,12 @@ export function ReflectorAutostart({
 
 function AutostartCard({ interfaceName, profile, onApproved }: AutostartCardProps): ReactElement {
   const { t } = useTranslation(['common', 'settings']);
-  const profileNames: Record<string, string> = {
+  const profileNames: Record<ReflectorProfile, string> = {
     netally: t('settings:reflector.profiles.netally'),
     msn: t('settings:reflector.profiles.msn'),
     all: t('settings:reflector.profiles.all'),
     custom: t('settings:reflector.profiles.custom'),
   };
-  const profileName = (id: string): string => profileNames[id] ?? id;
   const [recorded, setRecorded] = useState<ReflectorConfig | null>(null);
   const [loadError, setLoadError] = useState<ApiError | null>(null);
   const [saveError, setSaveError] = useState<ApiError | null>(null);
@@ -99,7 +99,7 @@ function AutostartCard({ interfaceName, profile, onApproved }: AutostartCardProp
             enabled
               ? t('reflector.autostart.recorded', {
                   interface: recorded.interface,
-                  profile: profileName(recorded.profile),
+                  profile: profileNames[recorded.profile],
                 })
               : t('reflector.autostart.off')
           }
@@ -119,7 +119,7 @@ function AutostartCard({ interfaceName, profile, onApproved }: AutostartCardProp
             >
               {t('reflector.autostart.useSelection', {
                 interface: interfaceName,
-                profile: profileName(profile),
+                profile: profileNames[profile],
               })}
             </Button>
           </div>

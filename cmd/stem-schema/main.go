@@ -27,6 +27,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/api"
 	"github.com/MustardSeedNetworks/stem/internal/hostready"
 	"github.com/MustardSeedNetworks/stem/internal/netif"
+	reflectorConfig "github.com/MustardSeedNetworks/stem/internal/reflector/config"
 )
 
 // schemaTarget pairs a Go DTO with the on-disk filename it should be
@@ -152,6 +153,7 @@ func main() {
 
 	for _, target := range schemaTargets() {
 		schema := reflector.Reflect(target.value)
+		listProfiles(schema)
 		schema.Title = target.title
 		schema.Description = fmt.Sprintf(
 			"%s — generated from the Go struct in internal/api; refresh with `make schema` after struct changes.",
@@ -178,6 +180,19 @@ func main() {
 		// output downstream tooling might consume; the trailing summary
 		// is operator feedback, not data.
 		fmt.Fprintf(os.Stderr, "wrote %s\n", path)
+	}
+}
+
+// listProfiles names the reflector's profiles in a schema that carries its
+// configuration, so the UI's generated type is the daemon's list.
+func listProfiles(schema *jsonschema.Schema) {
+	config, ok := schema.Definitions["ReflectorConfig"]
+	if !ok {
+		return
+	}
+	profile, _ := config.Properties.Get("profile")
+	for _, name := range reflectorConfig.Profiles() {
+		profile.Enum = append(profile.Enum, name)
 	}
 }
 
