@@ -40,6 +40,8 @@ type runPlan struct {
 	ID              string
 	Peer            string
 	PeerPort        uint16
+	Interface       string
+	StartedBy       string // the account that asked for the run
 	Steps           []RunPlanStep
 	Current         int
 	Complete        int

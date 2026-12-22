@@ -8,7 +8,7 @@
     "label": "Conformidad (RFC 2889 / 6349 / TSN)"
   },
   "history": {
-    "description": "Ejecuciones completadas, guardadas solo en este navegador. Otro navegador empieza vacío.",
+    "description": "Ejecuciones completadas por este Stem, las mismas en todos los navegadores.",
     "label": "Resultados",
     "clear": "Borrar historial",
     "filterAll": "Todas",
@@ -24,14 +24,14 @@
     "completed": "Completada",
     "criteria": "Criterios de aceptación",
     "metrics": "Métricas",
-    "scope_one": "Guardado solo en este navegador · {{count}} de {{max}} ejecuciones",
-    "scope_other": "Guardado solo en este navegador · {{count}} de {{max}} ejecuciones",
+    "scope_one": "Guardado en este Stem · {{count}} de {{max}} ejecuciones",
+    "scope_other": "Guardado en este Stem · {{count}} de {{max}} ejecuciones",
     "exportCsv": "Exportar CSV",
     "exportJson": "Exportar JSON",
     "confirmDeleteTitle": "¿Eliminar esta ejecución?",
-    "confirmDeleteMessage": "La ejecución se elimina de este navegador. No se puede deshacer.",
+    "confirmDeleteMessage": "La ejecución y sus mediciones se eliminan de este Stem. No se puede deshacer.",
     "confirmClearTitle": "¿Borrar todo el historial?",
-    "confirmClearMessage": "Se elimina de este navegador cada ejecución registrada. No se puede deshacer.",
+    "confirmClearMessage": "Se eliminan de este Stem todas las ejecuciones registradas, para todos los que lo usan. No se puede deshacer.",
     "caption": "Ejecuciones de prueba completadas",
     "colTest": "Prueba",
     "colModule": "Módulo",
@@ -39,7 +39,12 @@
     "colDuration": "Duración",
     "colVerdict": "Veredicto",
     "filterLabel": "Filtrar ejecuciones",
-    "emptyNoRunsTitle": "Aún no hay ejecuciones"
+    "emptyNoRunsTitle": "Aún no hay ejecuciones",
+    "interface": "Interfaz",
+    "peer": "Reflector",
+    "startedBy": "Iniciada por",
+    "version": "Versión de Stem",
+    "loading": "Cargando ejecuciones"
   },
   "measure": {
     "description": "Medición Y.1731 OAM de retardo / pérdida / pérdida sintética.",

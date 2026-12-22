@@ -115,6 +115,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/license"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 	"github.com/MustardSeedNetworks/stem/internal/netif"
+	"github.com/MustardSeedNetworks/stem/internal/runstore"
 	"github.com/MustardSeedNetworks/stem/internal/services/reflector"
 	"github.com/MustardSeedNetworks/stem/internal/version"
 )
@@ -155,6 +156,7 @@ type Server struct {
 	activeTestExec  testExecutor
 	currentTest     string
 	currentRunID    string    // ID naming the run in flight, for runs with no plan (#1193)
+	runOrigin       runOrigin // What the run in flight is recorded with; guarded by statsMu
 	runStartedAt    time.Time // When the run in flight began; the daemon's own clock (#1333)
 	testResult      *TestResultResponse
 	stateUnreadable bool       // reflector.json could not be loaded at start; guarded by statsMu
@@ -208,6 +210,8 @@ type Server struct {
 	listener          atomic.Pointer[httpserver.Listener] // the bound HTTPS listener, nil until RunContext binds; serves (and fingerprints) the certificate in force now
 	publishedPin      atomic.Pointer[string]              // fingerprint in the descriptor last published, so a reloaded certificate is republished
 	restartRequests   chan struct{}                       // an administrator's restart (handleServiceRestart), taken by RunContext
+	runs              *runstore.Store                     // Ended runs, kept on disk
+	runWrites         sync.WaitGroup                      // Writes to runs still going to disk; Shutdown waits for them
 	background        *BackgroundComponents               // Run-scoped long-lived goroutines (reflector-stats SSE publisher); ordered Start/Stop (background.go)
 
 	// executorResolver maps a module name to a factory producing a
@@ -789,6 +793,7 @@ func (s *Server) Shutdown() error {
 		logging.Info("Stopped running test due to shutdown")
 	}
 	s.statsMu.Unlock()
+	s.runWrites.Wait()
 
 	// Shutdown HTTP server with timeout for draining connections.
 	if s.serving != nil {

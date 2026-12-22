@@ -29,9 +29,9 @@ import { useRoleSwitch } from './components/RoleSwitch';
 import { TestResults } from './components/TestResults';
 import { TestRunControls } from './components/TestRunControls';
 import { useRole } from './contexts/RoleContext';
+import { useRefreshRunHistory } from './hooks/useRunHistory';
 import { useNavGroups } from './navGroups';
 import { landingPath, type PageConfig, usePages } from './pageRegistry';
-import { useRecordTestResult } from './stores/history-store';
 import { useShellStore } from './stores/shell-store';
 import type { Stats, TestResult } from './types/api';
 import { DaemonUnreachableBanner } from './ui/DaemonUnreachableBanner';
@@ -72,8 +72,7 @@ export function AppShell({
   onToggleTheme,
   onLogout,
 }: AppShellProps): ReactElement {
-  // A run is recorded because it ended, not because a view is open.
-  useRecordTestResult(testResult, testStatus);
+  useRefreshRunHistory(testResult?.completedAt);
   const navGroups = useNavGroups();
   const roleSwitch = useRoleSwitch();
   const { t } = useTranslation('common');

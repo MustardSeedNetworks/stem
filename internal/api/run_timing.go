@@ -21,7 +21,8 @@ func runHasEnded(status string) bool {
 }
 
 // stampRunRecordLocked fills in the build that produced the result, when the
-// run started and, once it has ended, when it finished and how long it took.
+// run started and, once it has ended, when it finished and how long it took. An
+// ended run then goes into the run history.
 //
 // stem updates in place (ADR-0012), so two results are comparable only when
 // the builds behind them are known; the result names its own.
@@ -54,4 +55,5 @@ func (s *Server) stampRunRecordLocked(result *TestResultResponse) {
 	elapsed := completed.Sub(started).Milliseconds()
 	result.CompletedAt = &completed
 	result.DurationMs = &elapsed
+	s.recordRunLocked(result)
 }

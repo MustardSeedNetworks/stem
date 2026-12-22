@@ -90,6 +90,7 @@ func (s *Server) handleTestStart(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	plan.Interface, plan.StartedBy = iface, s.startedBy(r)
 	runID, beginErr := s.beginRunPlan(plan)
 	if beginErr != nil {
 		release()
@@ -161,6 +162,7 @@ func (s *Server) startReflectorRequest(
 		writeError(w, r, mapStartError(err))
 		return
 	}
+	s.attributeRun(iface, s.startedBy(r))
 	// The only module that reaches this path is the reflector: a plan of one
 	// step whose module is the reflector, checked by the caller.
 	if execErr := s.executeReflector(run, release); execErr != nil {
@@ -272,6 +274,11 @@ func (s *Server) markStoppedLocked() {
 	s.testStatus = statusStopped
 	s.currentTest = ""
 	s.currentRunID = ""
+	if s.runPlan != nil {
+		// Only a shutdown stops a plan here; its finished steps are kept.
+		s.cancelRunPlanLocked("Stem was stopped during this run")
+		return
+	}
 	if s.testResult != nil {
 		stopped := *s.testResult
 		stopped.Status = statusStopped
@@ -370,6 +377,7 @@ func (s *Server) beginTestRun(testType, module string) (string, error) {
 	s.testResult = nil
 	s.runPlan = nil
 	s.currentRunID = s.newRunIDLocked()
+	s.runOrigin = runOrigin{id: s.currentRunID}
 	return s.currentRunID, nil
 }
 
@@ -384,6 +392,9 @@ func (s *Server) beginRunPlan(plan *runPlan) (uint64, error) {
 	s.runStartedAt = time.Now()
 	plan.ID = s.newRunIDLocked()
 	s.runPlan = plan
+	s.runOrigin = runOrigin{
+		id: plan.ID, iface: plan.Interface, peer: plan.Peer, peerPort: plan.PeerPort, startedBy: plan.StartedBy,
+	}
 	s.currentTest = plan.Steps[0].TestType
 	s.currentModule = plan.Steps[0].Module
 	s.testResult = nil
