@@ -166,7 +166,7 @@ static int refusing_then_cancelling_send(worker_ctx_t *wctx, packet_t *pkts, int
     return refusing_send(wctx, pkts, count);
 }
 
-/* A recovery trial that sent nothing lost nothing, and so "recovered". */
+/* A recovery test that sent nothing lost nothing, which is not a recovery. */
 static void test_recovery_sent_nothing(void)
 {
     struct platform_ops ops = refusing_ops;
@@ -175,8 +175,8 @@ static void test_recovery_sent_nothing(void)
     refused_ctx->platform   = &ops;
 
     recovery_result_t result;
-    const int         ret = rfc2544_system_recovery_test(refused_ctx, 64, 1.0, 1, &result);
-    check("system_recovery", REFUSING, ret == 0 && result.recovery_time_ms >= 0.0);
+    const int         ret = rfc2544_system_recovery_test(refused_ctx, 64, 1, &result);
+    check("system_recovery", REFUSING, ret == 0 && result.throughput_pct > 0.0);
     rfc2544_cleanup(refused_ctx);
 }
 

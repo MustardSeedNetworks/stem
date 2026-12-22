@@ -209,36 +209,27 @@ through the network?" It creates a stress curve showing when loss starts happeni
     name: 'Back-to-Back Frames Test',
     standard: 'RFC 2544 Section 26.4',
     category: 'RFC 2544',
-    summary: 'Measures how many packets can be sent in a burst without any loss.',
-    techDesc: `The back-to-back frames test measures the maximum number of frames that can be
-transmitted at minimum inter-frame gap before a frame is lost.`,
-    laymanDesc: `This test measures "burst capacity" - how much data can be sent all at once.
-Higher numbers are better for handling waves of data like video streams.`,
-    whenNotToUse: '• For sustained throughput (use Throughput test)',
+    summary: 'Finds the longest burst of frames that comes back without loss.',
+    techDesc: `Sends a burst at line rate with the smallest gaps, lets the device empty its buffers,
+and searches for the longest burst that comes back whole, up to two seconds of line rate.
+The result is the mean over the trials. If this computer cannot send at line rate, the
+result says so and gives no burst for the device.`,
+    laymanDesc: 'Finds how big a burst of data the equipment can take before it drops some of it.',
+    whenNotToUse: '• On a port faster than the computer can fill',
     parameters: [],
     metrics: [
       {
-        name: 'Burst Size',
+        name: 'Mean Burst',
         unit: 'frames',
-        goodRange: 'Depends on requirements',
-        badMeaning: 'Small burst size may cause issues with bursty traffic',
+        goodRange: 'Informational',
+        badMeaning: 'The device drops part of a longer burst',
       },
     ],
-    passCriteria: 'Burst capacity meets application requirements',
-    failMeaning: 'May experience drops during traffic bursts',
-    examples: [
-      {
-        desc: 'Back-to-back test',
-        command: 'stem test -i eth0 --peer 192.0.2.10 -t rfc2544_back_to_back',
-        output: 'Max burst: 2048 frames',
-      },
-    ],
-    tips: ['Results indicate effective buffer size of the DUT'],
-    seeAlso: [
-      'https://www.rfc-editor.org/rfc/rfc2544.html',
-      'rfc2544_throughput',
-      'rfc2889_congestion',
-    ],
+    passCriteria: 'None: RFC 2544 sets no limit, so the test gives no pass or fail',
+    failMeaning: 'An error means that nothing came back',
+    examples: [],
+    tips: ['A mean equal to the longest burst tried is a lower bound'],
+    seeAlso: ['https://www.rfc-editor.org/rfc/rfc2544.html', 'rfc2544_throughput'],
   },
 
   rfc2544_system_recovery: {
@@ -246,30 +237,26 @@ Higher numbers are better for handling waves of data like video streams.`,
     name: 'System Recovery Test',
     standard: 'RFC 2544 Section 26.5',
     category: 'RFC 2544',
-    summary: 'Measures how quickly the network recovers after being overloaded.',
-    techDesc: `The system recovery test measures how long a DUT takes to recover from an
-overload condition by transmitting at 110% of max throughput then reducing to 50%.`,
-    laymanDesc: `After your network gets overwhelmed, how long does it take to get back to normal?
-Fast recovery (under 1 second) is good.`,
-    whenNotToUse: '• For normal operating conditions',
+    summary: 'Times how long the device keeps losing frames after an overload ends.',
+    techDesc: `Finds the throughput, sends 110% of it (or line rate, if lower) for 60 seconds, then
+halves that rate without a pause. The time runs to the last frame lost after the change.
+The time is good to one gap between frames, so a shorter recovery reads as about 0.
+A device that forwards line rate cannot be overloaded from one port.`,
+    laymanDesc:
+      'Sends too much for a minute, eases off, and measures how long the equipment keeps dropping data.',
+    whenNotToUse: '• For sustained overload (use Frame Loss test)',
     parameters: [],
     metrics: [
       {
         name: 'Recovery Time',
         unit: 'milliseconds',
-        goodRange: '<1000ms',
-        badMeaning: 'Long recovery impacts user experience',
+        goodRange: 'Informational',
+        badMeaning: 'Frames are still lost after the overload has ended',
       },
     ],
-    passCriteria: 'Recovery time within acceptable limits',
-    failMeaning: 'DUT may cause extended impact after congestion',
-    examples: [
-      {
-        desc: 'Recovery test',
-        command: 'stem test -i eth0 --peer 192.0.2.10 -t rfc2544_system_recovery',
-        output: 'Recovery time: 245ms',
-      },
-    ],
+    passCriteria: 'None: RFC 2544 sets no limit, so the test gives no pass or fail',
+    failMeaning: 'An error means that no throughput was found or nothing came back',
+    examples: [],
     tips: [],
     seeAlso: ['https://www.rfc-editor.org/rfc/rfc2544.html', 'rfc2544_throughput', 'rfc2544_reset'],
   },
@@ -279,30 +266,25 @@ Fast recovery (under 1 second) is good.`,
     name: 'Reset Test',
     standard: 'RFC 2544 Section 26.6',
     category: 'RFC 2544',
-    summary: 'Measures how long the device takes to recover from a reset.',
-    techDesc: `The reset test measures the time required for a DUT to recover from
-hardware or software reset events.`,
-    laymanDesc: `When network equipment restarts, how long is the network down?
-Lower reset times mean less disruption during maintenance.`,
-    whenNotToUse: '• For normal performance testing',
+    summary: 'Times how long the device stops forwarding when you reset it.',
+    techDesc: `Finds the throughput and sends at that rate for up to five minutes while you reset the
+device. The time is the longest gap between frames that came back with others lost between
+them. A gap under 100 ms is reported but not called a reset.`,
+    laymanDesc:
+      'Restart the equipment while this runs, and it measures how long the network was down.',
+    whenNotToUse: '• When nobody can reset the device during the run',
     parameters: [],
     metrics: [
       {
         name: 'Reset Time',
-        unit: 'seconds',
-        goodRange: '<60s for most equipment',
-        badMeaning: 'Long reset times impact availability SLAs',
+        unit: 'milliseconds',
+        goodRange: 'Informational',
+        badMeaning: 'Forwarding stopped for this long',
       },
     ],
-    passCriteria: 'Reset time meets availability requirements',
-    failMeaning: 'Equipment restart takes too long',
-    examples: [
-      {
-        desc: 'Reset test',
-        command: 'stem test -i eth0 --peer 192.0.2.10 -t rfc2544_reset',
-        output: 'Reset time: 45 seconds',
-      },
-    ],
+    passCriteria: 'None: RFC 2544 sets no limit, so the test gives no pass or fail',
+    failMeaning: 'An error means that no throughput was found or nothing came back',
+    examples: [],
     tips: [],
     seeAlso: ['https://www.rfc-editor.org/rfc/rfc2544.html', 'rfc2544_system_recovery'],
   },

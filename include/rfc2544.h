@@ -184,38 +184,60 @@ typedef struct {
     latency_stats_t latency;          /* Latency statistics */
 } latency_result_t;
 
-/* Back-to-back test result */
+/* Back-to-back frames (section 26.4): the longest burst, at line rate with the
+ * smallest gaps, that comes back whole. The RFC sets no limit. */
 typedef struct {
-    uint32_t frame_size;     /* Frame size tested */
-    uint64_t max_burst;      /* Maximum burst length with 0% loss */
-    double   burst_duration; /* Burst duration in microseconds */
-    uint32_t trials;         /* Number of trials performed */
-    uint64_t frames_recv;    /* Frames returned by the peer across every trial */
+    uint32_t frame_size;
+    double   mean_burst; /* Over the trials; the figure the RFC reports */
+    uint64_t min_burst;
+    uint64_t max_burst;
+    uint64_t longest_tried; /* 2 s at line rate; a mean of this is a lower bound */
+    uint32_t trials;
+    uint64_t frames_sent;
+    uint64_t frames_recv;
+    uint64_t host_drops;        /* Lost in the test master's own socket */
+    bool     generator_limited; /* The test master could not send back to back */
+    double   line_share_pct;    /* How near line rate it came, when limited */
+    uint32_t bursts_resent;     /* Sent again because the test master paused in them */
 } burst_result_t;
 
-/* How long the recovery and reset tests wait for forwarding to resume, in
- * seconds. Repeated in internal/services/orchestrator/dataplane/judgement.go. */
-#define RFC2544_RECOVERY_LIMIT_SEC 60
-#define RFC2544_RESET_LIMIT_SEC    300
-
-/* System recovery test result (Section 26.5) */
+/* System recovery (section 26.5): from the instant the rate drops to the last
+ * frame lost after it. The RFC sets no limit. */
 typedef struct {
-    uint32_t frame_size;        /* Frame size tested */
-    double   overload_rate_pct; /* Overload rate (typically 110% of throughput) */
-    double   recovery_rate_pct; /* Recovery rate (typically 50% of throughput) */
-    uint32_t overload_sec;      /* Duration of overload in seconds */
-    double   recovery_time_ms;  /* Time to recover from overload (milliseconds) */
-    uint64_t frames_lost;       /* Frames lost during recovery period */
-    uint32_t trials;            /* Number of trials performed */
+    uint32_t frame_size;
+    double   throughput_pct;    /* Measured first, % of line rate; 0 if none was found */
+    double   overload_rate_pct; /* 110 % of the throughput, or line rate if that is lower */
+    double   reduced_rate_pct;  /* Half of the overload rate */
+    uint32_t overload_sec;
+    uint32_t watch_sec;         /* How long the reduced rate ran */
+    double   recovery_time_ms;  /* Mean of the trials that recovered */
+    double   recovery_min_ms;
+    double   recovery_max_ms;
+    double   resolution_ms; /* Longest gap between sends at the reduced rate: a recovery
+                             * may have taken up to this much longer than it reads */
+    uint32_t trials;
+    uint32_t unrecovered;   /* Trials still losing frames when they ended */
+    uint64_t frames_sent;
+    uint64_t frames_returned;
+    uint64_t host_drops;        /* Lost in the test master's own socket at the reduced rate */
+    bool     generator_limited; /* The test master could not send fast enough */
 } recovery_result_t;
 
-/* Reset test result (Section 26.6) */
+/* Reset (section 26.6): the time between the last frame forwarded before the
+ * reset and the first after it. The RFC sets no limit. */
 typedef struct {
-    uint32_t frame_size;    /* Frame size tested */
-    double   reset_time_ms; /* Time for device to resume forwarding (ms) */
-    uint64_t frames_lost;   /* Frames lost during reset */
-    uint32_t trials;        /* Number of trials performed */
-    bool     manual_reset;  /* True if reset was triggered manually */
+    uint32_t frame_size;
+    double   throughput_pct; /* Measured first, and the rate of the stream */
+    double   longest_gap_ms; /* The reset time, when a reset was seen */
+    double   resolution_ms;  /* Longest gap between sends: the outage may have been up to
+                              * twice this shorter than it reads */
+    bool     reset_seen;
+    bool     resumed;
+    uint64_t frames_sent;
+    uint64_t frames_returned;
+    uint64_t frames_lost;
+    uint64_t host_drops;
+    bool     generator_limited;
 } reset_result_t;
 
 /* ============================================================================
@@ -461,11 +483,7 @@ typedef struct {
     double loss_end_pct;   /* Ending offered load % */
     double loss_step_pct;  /* Step size for offered load */
 
-    /* Back-to-back specific */
-    uint64_t initial_burst; /* Starting burst size */
-    uint32_t burst_trials;  /* Trials per burst size (default: 50) */
-
-    bool measure_latency;   /* Enable latency measurement during tests */
+    bool measure_latency;  /* Enable latency measurement during tests */
 
     /* Output */
     stats_format_t output_format;
@@ -604,36 +622,22 @@ int rfc2544_frame_loss_test(rfc2544_ctx_t *ctx, uint32_t frame_size, frame_loss_
                             uint32_t max_results, uint32_t *result_count);
 
 /**
- * Run back-to-back test (Section 26.4)
- * Find maximum burst length with zero frame loss
- * @param ctx Test context
- * @param frame_size Frame size to test
- * @param result Result structure (caller allocates)
- * @return 0 on success, negative on error
+ * Search for the longest burst that comes back whole, `trials` times (section
+ * 26.4)
  */
-int rfc2544_back_to_back_test(rfc2544_ctx_t *ctx, uint32_t frame_size, burst_result_t *result);
+int rfc2544_back_to_back_test(rfc2544_ctx_t *ctx, uint32_t frame_size, uint32_t trials,
+                              burst_result_t *result);
 
 /**
- * Run system recovery test (Section 26.5)
- * Measures time to recover from overload condition
- * @param ctx Test context
- * @param frame_size Frame size to test
- * @param throughput_pct Known throughput rate from throughput test
- * @param overload_sec Duration of overload condition in seconds
- * @param result Result structure (caller allocates)
- * @return 0 on success, negative on error
+ * Find the throughput, overload the device for a minute, halve the rate without
+ * a pause, and time the last frame lost, `trials` times (section 26.5)
  */
-int rfc2544_system_recovery_test(rfc2544_ctx_t *ctx, uint32_t frame_size, double throughput_pct,
-                                 uint32_t overload_sec, recovery_result_t *result);
+int rfc2544_system_recovery_test(rfc2544_ctx_t *ctx, uint32_t frame_size, uint32_t trials,
+                                 recovery_result_t *result);
 
 /**
- * Run reset test (Section 26.6) - Informational
- * Measures time for device to resume forwarding after reset
- * NOTE: This test requires external reset trigger (manual or automated)
- * @param ctx Test context
- * @param frame_size Frame size to test
- * @param result Result structure (caller allocates)
- * @return 0 on success, negative on error
+ * Find the throughput, send at it, and time the outage while the operator resets
+ * the device (section 26.6)
  */
 int rfc2544_reset_test(rfc2544_ctx_t *ctx, uint32_t frame_size, reset_result_t *result);
 

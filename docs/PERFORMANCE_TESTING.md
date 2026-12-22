@@ -60,6 +60,38 @@ the result is inconclusive: neither a pass nor a fail. The figures are kept.
 To get a verdict, use larger frames, test over a slower port, or run Stem on a
 faster computer.
 
+### Back-to-back, recovery and reset
+
+RFC 2544 sets no limit for these three tests, so none passes or fails. Each sends
+one unbroken stream and reports a figure:
+
+- **Back-to-back (section 26.4)** sends a burst at line rate with the smallest
+  gaps and searches for the longest that comes back whole, up to two seconds of
+  line rate. It reports the mean over the trials. RFC 2544 recommends 50 trials;
+  the default is 3.
+  A burst this computer paused in is sent again, up to three more times, and the
+  result counts them (`BurstsResent`).
+- **System recovery (section 26.5)** finds the throughput, sends 110 % of it (or
+  line rate, if that is lower) for 60 seconds, halves that rate without a pause,
+  and times the last frame lost after the change. A device that forwards line
+  rate cannot be overloaded from one port, and the result says so.
+  The time is good to one gap between frames at the reduced rate, so a very short
+  recovery reads as about 0. The result gives that gap as `ResolutionMs`: the true
+  time is from the one reported to that much longer. At half of
+  1 Gb/s it is 1.3 µs for 64-byte frames and 25 µs for 1518-byte frames at best,
+  and longer on a slower link or a busy test computer.
+- **Reset (section 26.6)** finds the throughput, sends at it for up to five
+  minutes while you reset the device, and times the longest gap between frames
+  that came back with others lost between them. A gap under 100 ms is reported
+  but not called a reset.
+  `ResolutionMs` is the longest gap between frames sent; the outage may have been up
+  to twice that shorter than it reads.
+
+Times come from when each frame was sent, so reading frames late does not change
+them. A pause in sending can lengthen an outage, by no more than `ResolutionMs`
+shows. If the computer dropped returned frames itself, or could not send
+fast enough, the result says so instead of giving a figure for the device.
+
 ### What the CIR counts
 
 The CIR is an information rate: it counts the bits of each frame from the first

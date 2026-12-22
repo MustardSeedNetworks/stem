@@ -92,12 +92,3 @@ func frameLossVerdict(points []FrameLossPoint) error {
 	}
 	return fmt.Errorf("frame loss test %w", ErrNoFramesReturned)
 }
-
-// backToBackVerdict fails a back-to-back test the peer never answered, which
-// would otherwise report a maximum burst of zero frames as a measurement.
-func backToBackVerdict(r BurstResult) error {
-	if r.FramesRecv == 0 {
-		return fmt.Errorf("back-to-back test %w", ErrNoFramesReturned)
-	}
-	return nil
-}

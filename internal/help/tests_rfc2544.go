@@ -557,43 +557,25 @@ func rfc2544BackToBack() TestHelp {
 
 func rfc2544BackToBackDescriptions() testHelpDescriptions {
 	return testHelpDescriptions{
-		Summary: "Measures how many packets can be sent in a burst without any loss.",
-		TechDesc: `The back-to-back frames test measures the maximum number of frames that
-can be transmitted at the minimum legal inter-frame gap (IFG) before a frame is lost.
-This characterizes the DUT's buffer capacity and its ability to handle traffic bursts.
+		Summary: "Finds the longest burst of frames that comes back without loss.",
+		TechDesc: `Sends a burst at line rate with the smallest gaps between frames, then waits for
+the device to empty its buffers, and searches for the longest burst that comes back
+whole. The longest it tries is two seconds of line rate. The result is the mean over
+the trials, which RFC 2544 puts at 50 or more.
 
-The test sends frames back-to-back at minimum IFG (96 bit times for Ethernet) and
-measures how many consecutive frames can be successfully forwarded. The test starts
-with a small burst and increases until frame loss occurs.
-
-This is critical for understanding behavior with bursty traffic patterns typical of
-many real-world applications.`,
-		LaymanDesc: `This test measures "burst capacity" - how much data can be sent all at
-once without overwhelming the network.
-
-Real network traffic comes in bursts:
-• You click a link → burst of web page data
-• Video starts → burst of buffered video
-• File transfer → continuous burst of data
-
-This test finds out:
-• How big a burst can the network handle?
-• At what point does it start dropping packets?
-• Is there enough buffer space for your applications?
-
-Higher numbers are better - they mean the network can handle bigger "waves" of data.`,
+The computer running Stem must send at line rate for the burst to be back to back. If
+it cannot, the result says so and gives no burst for the device.`,
+		LaymanDesc: `Data often arrives in bursts. This test finds how big a burst the equipment can take
+in one go before it starts to drop some of it.`,
 	}
 }
 
 func rfc2544BackToBackUsage() testHelpUsage {
 	return testHelpUsage{
-		WhenToUse: `• Buffer sizing validation
-• Burst traffic application assessment
-• Quality of Service (QoS) tuning
-• Comparing switch buffer architectures
-• Video streaming infrastructure validation`,
+		WhenToUse: `• Comparing how much two switches can buffer
+• Traffic that comes in bursts, such as storage or video`,
 		WhenNotToUse: `• For sustained throughput (use Throughput test)
-• For latency requirements (use Latency test)`,
+• On a port faster than the computer can fill`,
 	}
 }
 
@@ -601,8 +583,8 @@ func rfc2544BackToBackDetails() testHelpDetails {
 	return testHelpDetails{
 		Parameters:         rfc2544BackToBackParameters(),
 		Metrics:            rfc2544BackToBackMetrics(),
-		SuccessCriteria:    "Burst capacity meets application requirements",
-		FailureExplanation: "May experience drops during traffic bursts",
+		SuccessCriteria:    "None: RFC 2544 sets no limit, so the test gives no pass or fail",
+		FailureExplanation: "An error means that nothing came back",
 		Examples:           rfc2544BackToBackExamples(),
 		Tips:               rfc2544BackToBackTips(),
 		CommonIssues:       nil,
@@ -641,16 +623,10 @@ func rfc2544BackToBackParameters() []Parameter {
 func rfc2544BackToBackMetrics() []Metric {
 	return []Metric{
 		{
-			Name:       "Burst Size",
+			Name:       "Mean Burst",
 			Unit:       "frames",
-			GoodRange:  "Depends on application requirements",
-			BadMeaning: "Small burst size may cause issues with bursty traffic",
-		},
-		{
-			Name:       "Buffer Equivalent",
-			Unit:       "bytes or KB",
-			GoodRange:  ">1MB for typical switches",
-			BadMeaning: "Low buffer may cause congestion drops",
+			GoodRange:  "Informational",
+			BadMeaning: "The device drops part of a longer burst",
 		},
 	}
 }
@@ -660,17 +636,13 @@ func rfc2544BackToBackExamples() []Example {
 		{
 			Desc:    "Back-to-back test",
 			Command: "stem test -i eth0 --peer 192.0.2.10 -t rfc2544_back_to_back",
-			Output:  "Max burst: 2048 frames (3.1 MB buffer equivalent)",
+			Output:  "Verdict: inconclusive",
 		},
 	}
 }
 
 func rfc2544BackToBackTips() []string {
-	return []string{
-		"Results indicate effective buffer size of the DUT",
-		"Compare across different frame sizes",
-		"Important for networks carrying video or bulk transfers",
-	}
+	return []string{"A mean equal to the longest burst tried is a lower bound: the device returned them all"}
 }
 
 func rfc2544SystemRecovery() TestHelp {
@@ -680,40 +652,26 @@ func rfc2544SystemRecovery() TestHelp {
 		Standard: "RFC 2544 Section 26.5",
 		Category: StandardRFC2544,
 
-		Summary: "Measures how quickly the network recovers after being overloaded.",
+		Summary: "Times how long the device keeps losing frames after an overload ends.",
 
-		TechDesc: `The system recovery test measures how long a DUT takes to recover from
-an overload condition. The test first overloads the DUT by transmitting at a rate
-110% of the maximum throughput rate, then immediately reduces to 50% of the maximum
-rate and measures the time until the DUT resumes normal forwarding.
+		TechDesc: `Finds the device's throughput, sends 110% of it (or line rate, if that is lower) for
+60 seconds, then halves that rate without a pause. The recovery time runs from that
+instant to the last frame lost, by the time each frame was sent, and is averaged over
+the trials.
 
-This characterizes the DUT's ability to recover from congestion events and return
-to normal operation. Long recovery times can impact application performance even
-after the overload condition has passed.`,
+The time is good to one gap between frames, which the result gives (ResolutionMs). A
+shorter recovery reads as about 0.
 
-		LaymanDesc: `After your network gets overwhelmed with too much traffic, how long
-does it take to get back to normal?
+A device that forwards line rate cannot be overloaded from one port, and the result
+says so.`,
 
-Think of it like a busy restaurant:
-• During a rush, orders get backed up
-• When the rush ends, how quickly do things return to normal?
-• Does the kitchen clear the backlog quickly, or stay chaotic?
+		LaymanDesc: `Sends more than the equipment can carry for a minute, then eases off, and measures how
+long it takes to stop dropping data.`,
 
-This test:
-1. Deliberately overwhelms the network
-2. Then reduces traffic to normal levels
-3. Measures how long until everything works smoothly again
+		WhenToUse: `• Understanding how a device behaves after congestion
+• Comparing equipment`,
 
-Fast recovery (under 1 second) is good. Slow recovery means problems linger after
-traffic spikes.`,
-
-		WhenToUse: `• Mission-critical network validation
-• Understanding DUT behavior after congestion
-• Comparing equipment resilience
-• Planning for traffic spike scenarios`,
-
-		WhenNotToUse: `• For normal operating conditions (use Throughput test)
-• For sustained overload behavior (use Frame Loss test)`,
+		WhenNotToUse: `• For sustained overload (use Frame Loss test)`,
 
 		Parameters: nil,
 
@@ -721,19 +679,19 @@ traffic spikes.`,
 			{
 				Name:       "Recovery Time",
 				Unit:       "milliseconds",
-				GoodRange:  "<1000ms",
-				BadMeaning: "Long recovery impacts user experience",
+				GoodRange:  "Informational",
+				BadMeaning: "Frames are still lost after the overload has ended",
 			},
 		},
 
-		SuccessCriteria:    "Recovery time within acceptable limits for application",
-		FailureExplanation: "DUT may cause extended service impact after congestion events",
+		SuccessCriteria:    "None: RFC 2544 sets no limit, so the test gives no pass or fail",
+		FailureExplanation: "An error means that no throughput was found or nothing came back",
 
 		Examples: []Example{
 			{
 				Desc:    "System recovery test",
 				Command: "stem test -i eth0 --peer 192.0.2.10 -t rfc2544_system_recovery",
-				Output:  "Recovery time: 245ms",
+				Output:  "Verdict: inconclusive",
 			},
 		},
 
@@ -752,57 +710,42 @@ func rfc2544Reset() TestHelp {
 		Standard: "RFC 2544 Section 26.6",
 		Category: StandardRFC2544,
 
-		Summary: "Measures how long the device takes to recover from a hardware or software reset.",
+		Summary: "Times how long the device stops forwarding when you reset it.",
 
-		TechDesc: `The reset test measures the time required for a DUT to recover from
-hardware or software reset events. The test establishes a forwarding baseline,
-triggers a reset (power cycle, software reboot, or failover), and measures the
-time until the DUT resumes forwarding at the baseline rate.
+		TechDesc: `Finds the device's throughput and sends at that rate for up to five minutes. Reset the
+device while it runs: Stem cannot do it for you. The reset time is the longest gap
+between two frames that came back with others lost between them, by the time each frame
+was sent. The test ends two seconds after forwarding resumes.
 
-This is important for understanding service availability during planned or
-unplanned restart events.`,
+A gap shorter than 100 ms is reported but not called a reset.`,
 
-		LaymanDesc: `When network equipment restarts, how long is the network down?
+		LaymanDesc: `Restart the equipment while this test runs, and it measures how long the network was
+down.`,
 
-Like rebooting your computer:
-• How long until it's usable again?
-• Does it come back at full speed immediately?
-• Or does it take time to "warm up"?
+		WhenToUse: `• Planning maintenance windows
+• Comparing equipment, or a software reset with a power cycle`,
 
-This matters because:
-• Planned maintenance: How long will users be affected?
-• Unexpected crashes: How quickly does service restore?
-• Software updates: What's the real downtime?
-
-Lower reset times mean less disruption during maintenance or failures.`,
-
-		WhenToUse: `• Maintenance window planning
-• High-availability architecture design
-• Equipment comparison for resilience
-• SLA validation for uptime requirements`,
-
-		WhenNotToUse: `• For normal performance testing (use Throughput test)
-• For failover testing in HA pairs (use specific HA test)`,
+		WhenNotToUse: `• When nobody can reset the device during the run`,
 
 		Parameters: nil,
 
 		Metrics: []Metric{
 			{
 				Name:       "Reset Time",
-				Unit:       "seconds",
-				GoodRange:  "<60s for most equipment",
-				BadMeaning: "Long reset times impact availability SLAs",
+				Unit:       "milliseconds",
+				GoodRange:  "Informational",
+				BadMeaning: "Forwarding stopped for this long",
 			},
 		},
 
-		SuccessCriteria:    "Reset time meets availability requirements",
-		FailureExplanation: "Equipment restart takes too long for required uptime SLA",
+		SuccessCriteria:    "None: RFC 2544 sets no limit, so the test gives no pass or fail",
+		FailureExplanation: "An error means that no throughput was found or nothing came back",
 
 		Examples: []Example{
 			{
 				Desc:    "Reset test",
 				Command: "stem test -i eth0 --peer 192.0.2.10 -t rfc2544_reset",
-				Output:  "Reset time: 45 seconds",
+				Output:  "Verdict: inconclusive",
 			},
 		},
 

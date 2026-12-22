@@ -267,10 +267,6 @@ void rfc2544_default_config(rfc2544_config_t *config)
     config->loss_end_pct   = 10.0;
     config->loss_step_pct  = 10.0;
 
-    /* Back-to-back test */
-    config->initial_burst = 2;
-    config->burst_trials  = 50;
-
     /* Output */
     config->output_format = STATS_FORMAT_TEXT;
     config->verbose       = false;
@@ -795,7 +791,7 @@ int rfc2544_run(rfc2544_ctx_t *ctx)
     case TEST_BACK_TO_BACK:
         report_progress(ctx, "Starting back-to-back test", 0);
         for (int i = 0; i < num_sizes && !ctx->cancel_requested; i++) {
-            ret = rfc2544_back_to_back_test(ctx, frame_sizes[i],
+            ret = rfc2544_back_to_back_test(ctx, frame_sizes[i], 1,
                                             &ctx->burst_results[ctx->burst_count]);
             if (ret < 0) {
                 break;
@@ -1447,6 +1443,231 @@ int run_trial_custom(rfc2544_ctx_t *ctx, uint32_t frame_size, double rate_pct,
     return 0;
 }
 
+/* A device that forwards for this long after an outage has come back. */
+#define RESUMED_FOR_NS (2ULL * NS_PER_SEC)
+
+/* A burst may take this much longer than the line needs before it counts as
+ * spaced out: the clock and the first system call cost that on any host. */
+#define BURST_TIMING_SLACK_NS 200000.0
+
+/* The master's own kernel drops since the last call; 0 where it cannot say. */
+static uint64_t kernel_drops(rfc2544_ctx_t *ctx, worker_ctx_t *wctx)
+{
+    return ctx->platform->take_kernel_drops ? ctx->platform->take_kernel_drops(wctx) : 0;
+}
+
+/* The frames, buffers and pacer of one numbered stream. */
+typedef struct {
+    uint32_t      packet_size;
+    uint8_t      *frame;
+    uint8_t      *slots;
+    size_t        payload_offset;
+    pacing_ctx_t *pacer;
+    uint64_t      started_ns;
+    packet_t      tx_pkts[TX_BURST_MAX];
+    packet_t      rx_pkts[64];
+} numbered_stream_t;
+
+static void numbered_stream_close(numbered_stream_t *s)
+{
+    pacing_destroy(s->pacer);
+    free(s->slots);
+    free(s->frame);
+}
+
+static int numbered_stream_open(rfc2544_ctx_t *ctx, uint32_t frame_size, double rate_pct,
+                                numbered_stream_t *s)
+{
+    memset(s, 0, sizeof(*s));
+    int ret = rfc2544_prepare_platform(ctx);
+    if (ret < 0) {
+        return ret;
+    }
+    s->packet_size = frame_size - RFC2544_FCS_SIZE;
+    s->frame       = malloc(s->packet_size);
+    s->slots       = malloc((size_t)TX_BURST_MAX * s->packet_size);
+    s->pacer       = pacing_create(ctx->line_rate, frame_size, rate_pct);
+    if (!s->frame || !s->slots || !s->pacer) {
+        numbered_stream_close(s);
+        return -ENOMEM;
+    }
+    const rfc2544_payload_t *payload = rfc2544_create_packet_template(
+        s->frame, s->packet_size, ctx->local_mac, ctx->remote_mac, ctx->local_ip, ctx->remote_ip,
+        ctx->source_port, ctx->remote_port, 0);
+    if (!payload) {
+        numbered_stream_close(s);
+        return -EINVAL;
+    }
+    s->payload_offset = (size_t)((const uint8_t *)payload - s->frame);
+    kernel_drops(ctx, &ctx->workers[0]);
+    pacing_reset(s->pacer);
+    s->started_ns = get_timestamp_ns();
+    return 0;
+}
+
+/* Send up to `count` frames numbered from `first`; returns how many went out. */
+static uint64_t numbered_stream_send(rfc2544_ctx_t *ctx, numbered_stream_t *s, uint64_t first,
+                                     uint32_t count, uint64_t tx_ns)
+{
+    for (uint32_t i = 0; i < count; i++) {
+        uint8_t       *slot = s->slots + (size_t)i * s->packet_size;
+        const uint32_t seq  = (uint32_t)(first + i);
+        memcpy(slot, s->frame, s->packet_size);
+        rfc2544_stamp_packet((rfc2544_payload_t *)(slot + s->payload_offset), seq, tx_ns);
+        s->tx_pkts[i] =
+            (packet_t){.data = slot, .len = s->packet_size, .timestamp = tx_ns, .seq_num = seq};
+    }
+    const int sent = ctx->platform->send_batch(&ctx->workers[0], s->tx_pkts, (int)count);
+    return sent > 0 ? (uint64_t)sent : 0;
+}
+
+/* Read what has come back of this stream; `outage` may be NULL. */
+static uint64_t numbered_stream_receive(rfc2544_ctx_t *ctx, numbered_stream_t *s, outage_t *outage)
+{
+    worker_ctx_t *wctx     = &ctx->workers[0];
+    uint64_t      returned = 0;
+    const int     count    = ctx->platform->recv_batch(wctx, s->rx_pkts, 64);
+    for (int i = 0; i < count; i++) {
+        const uint8_t *data = s->rx_pkts[i].data;
+        const uint32_t len  = s->rx_pkts[i].len;
+        if (!rfc2544_is_valid_response(data, len)) {
+            continue;
+        }
+        const uint64_t tx_ns = rfc2544_get_tx_timestamp(data, len);
+        if (tx_ns < s->started_ns) {
+            continue; /* An earlier trial's */
+        }
+        returned++;
+        if (outage) {
+            outage_received(outage, rfc2544_get_seq_num(data, len), tx_ns);
+        }
+    }
+    if (count > 0) {
+        ctx->platform->release_batch(wctx, s->rx_pkts, count);
+    }
+    return returned;
+}
+
+/*
+ * One unbroken stream, for timing what a device does to it. Its rate may change
+ * once, in the send loop itself: the trials above stop, drain and start again,
+ * which hides what happens in between (D-STEM-151).
+ */
+int run_outage_stream(rfc2544_ctx_t *ctx, uint32_t frame_size, const stream_plan_t *plan,
+                      stream_outcome_t *out)
+{
+    memset(out, 0, sizeof(*out));
+    outage_init(&out->outage);
+    numbered_stream_t s;
+    int               ret = numbered_stream_open(ctx, frame_size, plan->first_rate_pct, &s);
+    if (ret < 0) {
+        return ret;
+    }
+
+    worker_ctx_t  *wctx       = &ctx->workers[0];
+    const uint64_t change_ns  = s.started_ns + plan->first_sec * NS_PER_SEC;
+    const uint64_t end_ns     = change_ns + plan->second_sec * NS_PER_SEC;
+    uint64_t       now        = s.started_ns;
+    uint64_t       sent_at    = s.started_ns;
+    uint64_t       first_sent = 0;
+
+    while (now < end_ns && !ctx->cancel_requested) {
+        if (out->changed_ns == 0 && now >= change_ns) {
+            pacing_set_rate(s.pacer, plan->second_rate_pct);
+            pacing_reset(s.pacer);
+            kernel_drops(ctx, wctx);
+            out->changed_ns          = now;
+            out->longest_send_gap_ns = 0;
+            sent_at                  = now;
+        }
+
+        uint64_t       tx_ns;
+        const uint32_t burst = pacing_wait(s.pacer, TX_BURST_MAX, &tx_ns);
+        out->frames_sent += numbered_stream_send(ctx, &s, out->frames_sent, burst, tx_ns);
+        /* Nothing is known of the device between one send and the next. */
+        if (tx_ns - sent_at > out->longest_send_gap_ns) {
+            out->longest_send_gap_ns = tx_ns - sent_at;
+        }
+        sent_at    = tx_ns;
+        first_sent = out->changed_ns == 0 ? out->frames_sent : first_sent;
+        do {
+            out->frames_returned += numbered_stream_receive(ctx, &s, &out->outage);
+        } while (!pacing_due(s.pacer) && !ctx->cancel_requested);
+
+        now = get_timestamp_ns();
+        if (plan->stop_after_gap && out->outage.longest_ns >= OUTAGE_MIN_NS &&
+            now > out->outage.longest_end_ns + RESUMED_FOR_NS) {
+            break;
+        }
+    }
+
+    const uint64_t first_ended = out->changed_ns ? out->changed_ns : now;
+    const double   due = (double)calc_max_pps(ctx->line_rate, frame_size) * plan->first_rate_pct /
+                       100.0 * (double)(first_ended - s.started_ns) / (double)NS_PER_SEC;
+    out->first_rate_short = (double)first_sent < due * (1.0 - RFC2544_GENERATOR_TOLERANCE);
+
+    const uint64_t drained_by = now + STRAGGLER_WAIT_NS;
+    while (out->frames_returned < out->frames_sent && get_timestamp_ns() < drained_by) {
+        out->frames_returned += numbered_stream_receive(ctx, &s, &out->outage);
+    }
+    out->host_drops = kernel_drops(ctx, wctx);
+    outage_finish(&out->outage, out->frames_sent);
+    numbered_stream_close(&s);
+    return 0;
+}
+
+/* RFC 2544 section 26.4 has a trial last at least 2 s. The silence after a burst
+ * lets the device empty its buffers, or the next burst finds them part full. */
+#define BURST_TRIAL_NS (2ULL * NS_PER_SEC)
+#define BURST_REST_NS  NS_PER_SEC
+
+static void rest_until(const rfc2544_ctx_t *ctx, uint64_t deadline_ns)
+{
+    while (get_timestamp_ns() < deadline_ns && !ctx->cancel_requested) {
+        usleep(10000);
+    }
+}
+
+/* One burst of `frames` frames, as close together as the line allows, and what
+ * came back of it. */
+int run_burst(rfc2544_ctx_t *ctx, uint32_t frame_size, uint64_t frames, burst_outcome_t *out)
+{
+    memset(out, 0, sizeof(*out));
+    numbered_stream_t s;
+    int               ret = numbered_stream_open(ctx, frame_size, 100.0, &s);
+    if (ret < 0) {
+        return ret;
+    }
+
+    while (out->frames_sent < frames && !ctx->cancel_requested) {
+        const uint64_t left = frames - out->frames_sent;
+        uint64_t       tx_ns;
+        const uint32_t due = pacing_wait(s.pacer, TX_BURST_MAX, &tx_ns);
+        out->frames_sent += numbered_stream_send(ctx, &s, out->frames_sent,
+                                                 due < left ? due : (uint32_t)left, tx_ns);
+        out->frames_returned += numbered_stream_receive(ctx, &s, NULL);
+    }
+    const uint64_t ended_ns = get_timestamp_ns();
+    while (out->frames_returned < out->frames_sent && !ctx->cancel_requested &&
+           get_timestamp_ns() < ended_ns + STRAGGLER_WAIT_NS) {
+        out->frames_returned += numbered_stream_receive(ctx, &s, NULL);
+    }
+    out->host_drops          = kernel_drops(ctx, &ctx->workers[0]);
+    const uint64_t rested_ns = ended_ns + BURST_REST_NS;
+    rest_until(ctx, rested_ns > s.started_ns + BURST_TRIAL_NS ? rested_ns
+                                                              : s.started_ns + BURST_TRIAL_NS);
+
+    /* Frames that took longer than the line needs were not back to back. */
+    const double took_ns = (double)(ended_ns - s.started_ns);
+    const double line_ns =
+        (double)frames * (double)NS_PER_SEC / (double)calc_max_pps(ctx->line_rate, frame_size);
+    out->line_share_pct = took_ns > line_ns ? 100.0 * line_ns / took_ns : 100.0;
+    out->spaced_out =
+        took_ns > line_ns / (1.0 - RFC2544_GENERATOR_TOLERANCE) + BURST_TIMING_SLACK_NS;
+    numbered_stream_close(&s);
+    return 0;
+}
+
 /**
  * Send exactly count frames, one every interval_ms, and collect their replies
  * (Y.1731 DMM, SLM and LBM). A rate and duration cannot express this: a
@@ -1841,267 +2062,6 @@ int rfc2544_frame_loss_test(rfc2544_ctx_t *ctx, uint32_t frame_size, frame_loss_
 }
 
 /* ============================================================================
- * Back-to-Back Test (Section 26.4)
- * ============================================================================ */
-
-int rfc2544_back_to_back_test(rfc2544_ctx_t *ctx, uint32_t frame_size, burst_result_t *result)
-{
-    if (!ctx || !result) {
-        return -EINVAL;
-    }
-
-    rfc2544_log(LOG_INFO, "Back-to-back test: frame_size=%u", frame_size);
-
-    /* Back-to-back test: send bursts of increasing size at line rate
-     * until we find the maximum burst that can be received without loss.
-     *
-     * Per RFC 2544, we send a burst, wait for all frames to return,
-     * then try a larger burst. Binary search would be more efficient
-     * but linear search is more traditional for this test.
-     */
-
-    uint64_t max_burst     = 0;
-    uint64_t current_burst = ctx->config.initial_burst;
-    uint32_t trials_passed = 0;
-    uint64_t frames_recv   = 0;
-
-    /* Calculate max theoretical burst based on memory */
-    uint64_t max_possible = 1000000; /* Cap at 1M frames */
-
-    while (current_burst <= max_possible && !ctx->cancel_requested) {
-        bool all_passed = true;
-
-        /* Run multiple trials at this burst size */
-        for (uint32_t trial = 0; trial < ctx->config.burst_trials && !ctx->cancel_requested;
-             trial++) {
-            /* Run burst trial at 100% rate for very short duration */
-            trial_result_t trial_result;
-            uint64_t       max_pps = calc_max_pps(ctx->line_rate, frame_size);
-            uint32_t       burst_duration_ms =
-                (max_pps > 0) ? (uint32_t)(((uint64_t)current_burst * 1000) / max_pps) : 1;
-            if (burst_duration_ms < 1) {
-                burst_duration_ms = 1;
-            }
-
-            /* Use trial helper with short duration */
-            int ret =
-                run_trial(ctx, frame_size, 100.0, burst_duration_ms / 1000 + 1, 0, &trial_result);
-
-            if (ret < 0) {
-                rfc2544_log(LOG_ERROR, "Burst trial failed: %d", ret);
-                return ret;
-            }
-            frames_recv += trial_result.packets_recv;
-
-            if (trial_result.loss_pct > 0) {
-                all_passed = false;
-                break;
-            }
-        }
-
-        if (all_passed) {
-            max_burst = current_burst;
-            trials_passed++;
-            current_burst *= 2; /* Double burst size */
-        } else {
-            /* Found limit - could do binary search refinement here */
-            break;
-        }
-    }
-
-    result->frame_size     = frame_size;
-    result->max_burst      = max_burst;
-    result->burst_duration = (double)max_burst * 1e6 / calc_max_pps(ctx->line_rate, frame_size);
-    result->trials         = trials_passed;
-    result->frames_recv    = frames_recv;
-
-    rfc2544_log(LOG_INFO, "Back-to-back result: max_burst=%lu frames (%.1f us)", result->max_burst,
-                result->burst_duration);
-
-    return 0;
-}
-
-/* ============================================================================
- * System Recovery Test (Section 26.5)
- * ============================================================================ */
-
-int rfc2544_system_recovery_test(rfc2544_ctx_t *ctx, uint32_t frame_size, double throughput_pct,
-                                 uint32_t overload_sec, recovery_result_t *result)
-{
-    if (!ctx || !result) {
-        return -EINVAL;
-    }
-
-    rfc2544_log(LOG_INFO, "System recovery test: frame_size=%u, throughput=%.2f%%", frame_size,
-                throughput_pct);
-
-    memset(result, 0, sizeof(*result));
-    result->frame_size        = frame_size;
-    result->overload_rate_pct = throughput_pct * 1.1; /* 110% of throughput */
-    result->recovery_rate_pct = throughput_pct * 0.5; /* 50% of throughput */
-    result->overload_sec      = overload_sec;
-
-    /*
-     * RFC 2544 Section 26.5 - System Recovery:
-     * 1. Send at 110% of determined throughput for overload_sec seconds
-     * 2. Drop to 50% of throughput
-     * 3. Measure time until frame loss reaches zero
-     */
-
-    /* Phase 1: Overload */
-    rfc2544_log(LOG_INFO, "Phase 1: Sending at %.1f%% for %u seconds (overload)",
-                result->overload_rate_pct, overload_sec);
-
-    trial_result_t overload_trial;
-    int            ret =
-        run_trial(ctx, frame_size, result->overload_rate_pct, overload_sec, 0, &overload_trial);
-    if (ret < 0) {
-        rfc2544_log(LOG_ERROR, "Overload phase failed: %d", ret);
-        return ret;
-    }
-
-    /* Phase 2: Recovery - send at 50% and measure time to zero loss */
-    rfc2544_log(LOG_INFO, "Phase 2: Dropping to %.1f%% and measuring recovery time",
-                result->recovery_rate_pct);
-
-    uint64_t recovery_start    = get_timestamp_ns();
-    uint64_t frames_lost       = 0;
-    bool     recovered         = false;
-    uint32_t check_interval_ms = 100; /* Check every 100ms */
-    uint32_t max_recovery_sec  = RFC2544_RECOVERY_LIMIT_SEC;
-
-    for (uint32_t i = 0; i < (max_recovery_sec * 1000 / check_interval_ms); i++) {
-        if (ctx->cancel_requested) {
-            break;
-        }
-
-        trial_result_t recovery_trial;
-        /* Run short trial at recovery rate */
-        ret = run_trial(ctx, frame_size, result->recovery_rate_pct, 1, 0, &recovery_trial);
-        if (ret < 0) {
-            rfc2544_log(LOG_ERROR, "Recovery trial failed: %d", ret);
-            return ret;
-        }
-
-        /* Effectively zero loss, of frames that were sent */
-        if (recovery_trial.packets_sent > 0 && recovery_trial.loss_pct <= 0.001) {
-            recovered                = true;
-            result->recovery_time_ms = (get_timestamp_ns() - recovery_start) / 1e6;
-            break;
-        }
-
-        /* Guard against underflow when rx > tx */
-        if (recovery_trial.packets_recv < recovery_trial.packets_sent) {
-            frames_lost += (recovery_trial.packets_sent - recovery_trial.packets_recv);
-        }
-        usleep(check_interval_ms * 1000);
-    }
-
-    result->frames_lost = frames_lost;
-    result->trials      = 1;
-
-    if (recovered) {
-        rfc2544_log(LOG_INFO, "System recovery result: %.2f ms, %lu frames lost",
-                    result->recovery_time_ms, result->frames_lost);
-    } else {
-        rfc2544_log(LOG_WARN, "System did not recover within %u seconds", max_recovery_sec);
-        result->recovery_time_ms = -1.0; /* Did not recover */
-    }
-
-    return 0;
-}
-
-/* ============================================================================
- * Reset Test (Section 26.6)
- * ============================================================================ */
-
-int rfc2544_reset_test(rfc2544_ctx_t *ctx, uint32_t frame_size, reset_result_t *result)
-{
-    if (!ctx || !result) {
-        return -EINVAL;
-    }
-
-    rfc2544_log(LOG_INFO, "Reset test: frame_size=%u", frame_size);
-    rfc2544_log(LOG_WARN, "NOTE: Reset test requires external reset trigger");
-
-    memset(result, 0, sizeof(*result));
-    result->frame_size   = frame_size;
-    result->manual_reset = true;
-
-    /*
-     * RFC 2544 Section 26.6 - Reset:
-     * This test measures the time for a device to resume forwarding
-     * after various reset conditions (power, software, hardware).
-     *
-     * The test procedure is:
-     * 1. Send continuous traffic at throughput rate
-     * 2. Trigger reset (manually or via external mechanism)
-     * 3. Measure time until frames start being forwarded again
-     *
-     * NOTE: This implementation waits for reset trigger via user input
-     * or external signal. For automated testing, integrate with power
-     * control or management interface.
-     */
-
-    rfc2544_log(LOG_INFO, "Starting background traffic at throughput rate");
-    rfc2544_log(LOG_INFO, "Trigger device reset when ready...");
-
-    /* Send continuous traffic and monitor for interruption */
-    uint64_t monitor_start = get_timestamp_ns();
-    (void)monitor_start; /* Used for potential future enhancements */
-    uint64_t first_loss_time = 0;
-    uint64_t recovery_time   = 0;
-    uint64_t frames_lost     = 0;
-    bool     loss_detected   = false;
-    bool     recovered       = false;
-
-    uint32_t max_wait_sec = RFC2544_RESET_LIMIT_SEC;
-
-    for (uint32_t sec = 0; sec < max_wait_sec && !ctx->cancel_requested; sec++) {
-        trial_result_t trial;
-        int            ret = run_trial(ctx, frame_size, 100.0, 1, 0, &trial);
-        if (ret < 0) {
-            continue;
-        }
-
-        if (trial.loss_pct > 0.1) { /* Significant loss detected */
-            if (!loss_detected) {
-                loss_detected   = true;
-                first_loss_time = get_timestamp_ns();
-                rfc2544_log(LOG_INFO, "Reset detected - loss started");
-            }
-            /* Guard against underflow when rx > tx */
-            if (trial.packets_recv < trial.packets_sent) {
-                frames_lost += (trial.packets_sent - trial.packets_recv);
-            }
-        } else if (loss_detected && trial.packets_sent > 0 && trial.loss_pct <= 0.001) {
-            /* Recovery after loss */
-            recovery_time = get_timestamp_ns();
-            recovered     = true;
-            rfc2544_log(LOG_INFO, "Forwarding resumed");
-            break;
-        }
-    }
-
-    result->frames_lost = frames_lost;
-    if (loss_detected && recovered) {
-        result->reset_time_ms = (recovery_time - first_loss_time) / 1e6;
-        result->trials        = 1;
-
-        rfc2544_log(LOG_INFO, "Reset test result: %.2f ms reset time, %lu frames lost",
-                    result->reset_time_ms, result->frames_lost);
-    } else if (!loss_detected) {
-        rfc2544_log(LOG_WARN, "No reset detected within %u seconds", max_wait_sec);
-        result->reset_time_ms = -1.0;
-    } else {
-        rfc2544_log(LOG_WARN, "Reset detected but device did not recover");
-        result->reset_time_ms = -1.0;
-    }
-
-    return 0;
-}
-
-/* ============================================================================
  * Results Printing
  * ============================================================================ */
 
@@ -2172,13 +2132,11 @@ void rfc2544_print_results(const rfc2544_ctx_t *ctx)
     if (ctx->burst_count > 0) {
         printf("Back-to-Back Test Results (Section 26.4)\n");
         printf("-----------------------------------------------------------------\n");
-        printf("%-10s %15s %15s %10s\n", "Frame", "Max Burst", "Duration", "Trials");
-        printf("%-10s %15s %15s %10s\n", "Size", "(frames)", "(us)", "");
+        printf("%-10s %15s %10s\n", "Frame Size", "Burst (frames)", "Trials");
         printf("-----------------------------------------------------------------\n");
         for (uint32_t i = 0; i < ctx->burst_count; i++) {
             const burst_result_t *r = &ctx->burst_results[i];
-            printf("%-10u %15llu %15.1f %10u\n", r->frame_size, (unsigned long long)r->max_burst,
-                   r->burst_duration, r->trials);
+            printf("%-10u %15.0f %10u\n", r->frame_size, r->mean_burst, r->trials);
         }
         printf("\n");
     }

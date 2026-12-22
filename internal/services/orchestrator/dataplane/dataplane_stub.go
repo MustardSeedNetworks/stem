@@ -92,35 +92,6 @@ type LatencyResult struct {
 	Latency        LatencyStats
 }
 
-// BurstResult holds RFC 2544 back-to-back burst test results.
-type BurstResult struct {
-	FrameSize     uint32
-	MaxBurst      uint64
-	BurstDuration float64
-	Trials        uint32
-	FramesRecv    uint64
-}
-
-// RecoveryResult holds RFC 2544 system recovery test results.
-type RecoveryResult struct {
-	FrameSize       uint32
-	OverloadRatePct float64
-	RecoveryRatePct float64
-	OverloadSec     uint32
-	RecoveryTimeMs  float64
-	FramesLost      uint64
-	Trials          uint32
-}
-
-// ResetResult holds RFC 2544 reset test results.
-type ResetResult struct {
-	FrameSize   uint32
-	ResetTimeMs float64
-	FramesLost  uint64
-	Trials      uint32
-	ManualReset bool
-}
-
 // Y1564SLA holds Y.1564 Service Level Agreement parameters.
 type Y1564SLA struct {
 	CIRMbps         float64
@@ -639,32 +610,67 @@ type FrameLossResultCLI struct {
 	LossPct    float64
 }
 
-// BackToBackResultCLI holds back-to-back test results for CLI output.
+// BackToBackResultCLI is the longest burst that came back whole (RFC 2544
+// section 26.4), over the trials.
 type BackToBackResultCLI struct {
-	FrameSize       uint32
-	MaxBurstFrames  uint64
-	BurstDurationUs uint64
-	Trials          uint32
+	FrameSize          uint32
+	MeanBurstFrames    float64
+	MinBurstFrames     uint64
+	MaxBurstFrames     uint64
+	LongestTriedFrames uint64 // two seconds at line rate; a mean of this is a lower bound
+	Trials             uint32
+	FramesSent         uint64
+	FramesReceived     uint64
+	HostDrops          uint64 // lost in this computer's own socket
+	GeneratorLimited   bool   // this computer could not send back to back
+	LineSharePct       float64
+	// BurstsResent counts bursts sent again because this computer paused in them.
+	BurstsResent uint32
+	// Method says what was sent and what the figures are.
+	Method string
 }
 
-// RecoveryResultCLI holds system recovery test results for CLI output.
+// RecoveryResultCLI is the time from the instant the rate dropped to the last
+// frame lost after it (RFC 2544 section 26.5).
 type RecoveryResultCLI struct {
 	FrameSize       uint32
+	ThroughputPct   float64 // measured first; 0 when none was found
 	OverloadRatePct float64
-	RecoveryRatePct float64
+	ReducedRatePct  float64
 	OverloadSec     uint32
+	WatchSec        uint32 // how long the reduced rate ran
 	RecoveryTimeMs  float64
-	FramesLost      uint64
-	Trials          uint32
+	RecoveryMinMs   float64
+	RecoveryMaxMs   float64
+	// ResolutionMs is the longest time between two sends at the reduced rate: a
+	// recovery may have taken up to this much longer than it reads.
+	ResolutionMs     float64
+	Trials           uint32
+	Unrecovered      uint32 // trials still losing frames when they ended
+	FramesSent       uint64
+	FramesReceived   uint64
+	HostDrops        uint64
+	GeneratorLimited bool
+	Method           string
 }
 
-// ResetResultCLI holds reset test results for CLI output.
+// ResetResultCLI is the time between the last frame forwarded before a reset
+// and the first after it (RFC 2544 section 26.6).
 type ResetResultCLI struct {
-	FrameSize   uint32
-	ResetTimeMs float64
-	FramesLost  uint64
-	Trials      uint32
-	ManualReset bool
+	FrameSize     uint32
+	ThroughputPct float64
+	ResetSeen     bool
+	Resumed       bool
+	LongestGapMs  float64 // the reset time, when a reset was seen
+	// ResolutionMs is the longest time between two sends: the outage may have
+	// been up to twice this shorter than it reads.
+	ResolutionMs     float64
+	FramesSent       uint64
+	FramesReceived   uint64
+	FramesLost       uint64
+	HostDrops        uint64
+	GeneratorLimited bool
+	Method           string
 }
 
 // newPlatformError creates a detailed error about platform requirements.
@@ -761,12 +767,12 @@ func (c *Context) RunFrameLossTest() (FrameLossResults, error) {
 }
 
 // RunBackToBackTest executes RFC 2544 back-to-back frames test (stub).
-func (c *Context) RunBackToBackTest(_ uint64, _ uint32) (*BackToBackResultCLI, error) {
+func (c *Context) RunBackToBackTest(uint32) (*BackToBackResultCLI, error) {
 	return nil, ErrNotSupported
 }
 
 // RunSystemRecoveryTest executes RFC 2544 system recovery test (stub).
-func (c *Context) RunSystemRecoveryTest(_ float64, _ uint32) (*RecoveryResultCLI, error) {
+func (c *Context) RunSystemRecoveryTest(uint32) (*RecoveryResultCLI, error) {
 	return nil, ErrNotSupported
 }
 

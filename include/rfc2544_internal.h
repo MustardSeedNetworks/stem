@@ -244,6 +244,63 @@ typedef struct {
 void     imix_schedule_init(imix_schedule_t *sched, const imix_config_t *mix);
 uint32_t imix_schedule_next(imix_schedule_t *sched);
 
+/* How far out of order a frame may come back before it counts as lost. */
+#define OUTAGE_REORDER 1024U
+
+/* The shortest silence taken for a reset. Shorter ones are reported, not named. */
+#define OUTAGE_MIN_NS (100ULL * 1000000ULL)
+
+/* When a stream of consecutively numbered frames lost some, by send time. */
+typedef struct {
+    uint64_t tx_ns[OUTAGE_REORDER]; /* Send times of frames not yet settled; 0 for missing */
+    uint64_t base;                  /* The first number not settled */
+    uint64_t top;                   /* One past the highest number seen */
+    uint64_t missing;               /* Lost since the last frame that came back */
+    uint64_t last_tx_ns;            /* Send time of that frame */
+    bool     settled_any;
+    uint64_t frames_lost;
+    uint64_t unreturned;      /* Sent after the last frame to come back */
+    uint64_t last_lost_tx_ns; /* Send time of the last frame lost before one came back */
+    uint64_t longest_ns;      /* Longest time between frames with others lost between them */
+    uint64_t longest_end_ns;
+} outage_t;
+
+void outage_init(outage_t *o);
+void outage_received(outage_t *o, uint32_t seq, uint64_t tx_ns);
+void outage_finish(outage_t *o, uint64_t frames_sent);
+
+/* One unbroken stream, whose rate may change once without a pause. */
+typedef struct {
+    double   first_rate_pct;
+    uint32_t first_sec;
+    double   second_rate_pct; /* Unused when second_sec is 0 */
+    uint32_t second_sec;
+    bool     stop_after_gap;  /* End once an outage of OUTAGE_MIN_NS is over */
+} stream_plan_t;
+
+typedef struct {
+    uint64_t frames_sent;
+    uint64_t frames_returned;
+    uint64_t changed_ns;          /* When the second rate began */
+    uint64_t longest_send_gap_ns; /* Between sends, since then if it changed */
+    uint64_t host_drops;       /* Lost in the test master's own socket, since then if it changed */
+    bool     first_rate_short; /* The test master could not offer the first rate */
+    outage_t outage;
+} stream_outcome_t;
+
+int run_outage_stream(rfc2544_ctx_t *ctx, uint32_t frame_size, const stream_plan_t *plan,
+                      stream_outcome_t *outcome);
+
+typedef struct {
+    uint64_t frames_sent;
+    uint64_t frames_returned;
+    uint64_t host_drops;
+    double   line_share_pct; /* How near line rate the burst went out */
+    bool     spaced_out;     /* Too slowly to be back to back */
+} burst_outcome_t;
+
+int run_burst(rfc2544_ctx_t *ctx, uint32_t frame_size, uint64_t frames, burst_outcome_t *outcome);
+
 /*
  * A service's CIR is an information rate: the bits of its frames, from the first
  * MAC address bit to the last FCS bit (Y.1564 clause 3.2, MEF 48.1). The line
