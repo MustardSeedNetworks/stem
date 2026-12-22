@@ -33,19 +33,26 @@ typedef struct {
     uint64_t    slow_ns;    /* Added to one frame in fifty */
     unsigned    own_drops;  /* This computer's socket drops one reply in this many */
     bool        silent;
+    unsigned    slow_each;  /* One frame in this many is slow; 0 for one in fifty */
+    double      limit_ms;   /* Of the delay; 0 for DELAY_LIMIT_MS */
+    bool        by_mean;    /* Missed on the mean delay, which TSN has no limit for */
     bool        passes, explained;
 } case_t;
 
 static const case_t cases[] = {
-    {"even stream, strict policer", false, true, 0, 0, 0, false, true, false},
-    {"stalls, strict policer", true, true, 0, 0, 0, false, false, true},
-    {"stalls, and nothing on the path", true, false, 0, 0, 0, false, false, true},
-    {"even stream, path loses 5 %", false, false, 20, 0, 0, false, false, false},
-    {"stalls, path loses a third", true, false, 3, 0, 0, false, false, false},
-    {"even stream, path 30 ms slow", false, false, 0, 30000000ULL, 0, false, false, false},
-    {"stalls, path 30 ms slow", true, false, 0, 30000000ULL, 0, false, false, false},
-    {"own socket drops 5 %", false, false, 0, 0, 20, false, false, true},
-    {"stalls, nothing comes back", true, false, 0, 0, 0, true, false, false},
+    {"even stream, strict policer", false, true, 0, 0, 0, false, 0, 0, false, true, false},
+    {"stalls, strict policer", true, true, 0, 0, 0, false, 0, 0, false, false, true},
+    {"stalls, and nothing on the path", true, false, 0, 0, 0, false, 0, 0, false, false, true},
+    {"even stream, path loses 5 %", false, false, 20, 0, 0, false, 0, 0, false, false, false},
+    {"stalls, path loses a third", true, false, 3, 0, 0, false, 0, 0, false, false, false},
+    {"even stream, path 30 ms slow", false, false, 0, 30000000ULL, 0, false, 0, 0, false, false,
+     false},
+    {"stalls, path 30 ms slow", true, false, 0, 30000000ULL, 0, false, 0, 0, false, false, false},
+    {"own socket drops 5 %", false, false, 0, 0, 20, false, 0, 0, false, false, true},
+    {"stalls, nothing comes back", true, false, 0, 0, 0, true, 0, 0, false, false, false},
+    {"stalls, half the frames 13 ms slow", true, false, 0, 13000000ULL, 0, false, 2, 0, true, false,
+     false},
+    {"stalls, no path meets the limit", true, false, 0, 0, 0, false, 0, 1e-6, false, false, false},
 };
 
 static const case_t *now_running;
@@ -54,6 +61,11 @@ static double        tokens;
 static uint64_t      last_token_ns, next_stall_ns, sent_count, own_dropped;
 static packet_t      in_flight[QUEUE];
 static unsigned      head, tail;
+
+static double delay_limit_ms(void)
+{
+    return now_running->limit_ms > 0 ? now_running->limit_ms : DELAY_LIMIT_MS;
+}
 
 static bool path_forwards(uint64_t at)
 {
@@ -91,7 +103,10 @@ static int device_send(worker_ctx_t *wctx, packet_t *pkts, int count)
             abort();
         }
         memcpy(copy, pkts[i].data, pkts[i].len);
-        const uint64_t extra = sent_count % 50 == 0 ? now_running->slow_ns : 0;
+        const uint64_t extra =
+            sent_count % (now_running->slow_each > 0 ? now_running->slow_each : 50) == 0
+                ? now_running->slow_ns
+                : 0;
         in_flight[head++ % QUEUE] =
             (packet_t){.data = copy, .len = pkts[i].len, .timestamp = clock_ns + PATH_NS + extra};
     }
@@ -155,8 +170,8 @@ static outcome_t run_y1564(rfc2544_ctx_t *ctx)
     y1564_service_t service = {.service_id = 1, .frame_size = FRAME_SIZE, .enabled = true};
     y1564_default_sla(&service.sla);
     service.sla.cir_mbps          = CIR_MBPS;
-    service.sla.fd_threshold_ms   = DELAY_LIMIT_MS;
-    service.sla.fdv_threshold_ms  = DELAY_LIMIT_MS;
+    service.sla.fd_threshold_ms   = delay_limit_ms();
+    service.sla.fdv_threshold_ms  = delay_limit_ms();
     service.sla.flr_threshold_pct = LOSS_LIMIT_PCT;
     y1564_perf_result_t r;
     if (y1564_perf_test(ctx, &service, 2, &r) < 0) {
@@ -168,11 +183,11 @@ static outcome_t run_y1564(rfc2544_ctx_t *ctx)
 static outcome_t run_mef(rfc2544_ctx_t *ctx)
 {
     policed_fps              = CIR_MBPS * 1e6 / (FRAME_SIZE * 8) * 1.001;
-    mef_config_t      config = {.service_id             = "svc",
-                                .cir_kbps               = (uint32_t)(CIR_MBPS * 1000),
-                                .sla                    = {.mfd_threshold_us  = DELAY_LIMIT_MS * 1e3,
-                                                           .fdr_threshold_us  = DELAY_LIMIT_MS * 1e3,
-                                                           .flr_threshold_pct = LOSS_LIMIT_PCT},
+    mef_config_t      config = {.service_id = "svc",
+                                .cir_kbps   = (uint32_t)(CIR_MBPS * 1000),
+                                .sla        = {.mfd_threshold_us  = delay_limit_ms() * 1e3,
+                                               .fdr_threshold_us  = delay_limit_ms() * 1e3,
+                                               .flr_threshold_pct = LOSS_LIMIT_PCT},
                                 .perf_test_duration_sec = 2,
                                 .frame_size             = FRAME_SIZE};
     mef_perf_result_t r;
@@ -190,8 +205,8 @@ static outcome_t run_tsn(rfc2544_ctx_t *ctx)
     config.duration_sec    = 2;
     config.warmup_sec      = 1;
     config.frame_size      = FRAME_SIZE;
-    config.max_latency_ns  = (uint32_t)(DELAY_LIMIT_MS * 1e6);
-    config.max_mean_dev_ns = (uint32_t)(DELAY_LIMIT_MS * 1e6);
+    config.max_latency_ns  = (uint32_t)(delay_limit_ms() * 1e6);
+    config.max_mean_dev_ns = (uint32_t)(delay_limit_ms() * 1e6);
     config.max_loss_pct    = LOSS_LIMIT_PCT;
     tsn_latency_result_t r;
     if (tsn_latency_test(ctx, &config, &r) < 0) {
@@ -210,7 +225,10 @@ int main(void)
     int failures = 0;
     for (size_t t = 0; t < sizeof(tests) / sizeof(tests[0]); t++) {
         for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
-            const case_t *c    = &cases[i];
+            const case_t *c = &cases[i];
+            if (c->by_mean && tests[t].run == run_tsn) {
+                continue;
+            }
             now_running        = c;
             clock_ns           = SECOND_NS;
             next_stall_ns      = clock_ns + STALL_EVERY_NS;

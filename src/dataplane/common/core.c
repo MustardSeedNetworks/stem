@@ -901,15 +901,14 @@ typedef struct {
     uint64_t            packets_recv;
     uint64_t            duplicates; /* Copies of frames already counted */
     latency_recorder_t *latency;    /* NULL when latency is not measured */
-    uint64_t            last_poll_ns;
-    uint64_t            stall_max_ns;
+    poll_gaps_t         gaps;
 } trial_rx_t;
 
 static void trial_receive_measured(rfc2544_ctx_t *ctx, worker_ctx_t *wctx, packet_t *rx_pkts,
                                    trial_rx_t *rx)
 {
     if (rx->measured_from_ns != UINT64_MAX) {
-        note_poll(get_timestamp_ns(), &rx->last_poll_ns, &rx->stall_max_ns);
+        note_poll(get_timestamp_ns(), &rx->gaps);
     }
     int recv_count = ctx->platform->recv_batch(wctx, rx_pkts, 64);
     for (int i = 0; i < recv_count; i++) {
@@ -1199,8 +1198,8 @@ int run_trial_mix(rfc2544_ctx_t *ctx, const imix_config_t *mix, double rate_pct,
      * rates are over. */
     const double elapsed = trial_timer_elapsed(timer);
     drain_stragglers(ctx, wctx, rx_pkts, &rx, packets_sent);
-    result->host_frames       = report_kernel_drops(ctx, wctx) + pacing_frames_made_up(pacer);
-    result->host_stall_max_ms = (double)rx.stall_max_ns / 1e6;
+    result->host_frames = report_kernel_drops(ctx, wctx) + pacing_frames_made_up(pacer);
+    result->host_delay  = host_delay(&rx.gaps);
 
     /* Calculate results */
     result->packets_sent = packets_sent;
@@ -1409,8 +1408,8 @@ int run_trial_custom(rfc2544_ctx_t *ctx, uint32_t frame_size, double rate_pct,
      * rates are over. */
     const double elapsed = trial_timer_elapsed(timer);
     drain_stragglers(ctx, wctx, rx_pkts, &rx, packets_sent);
-    result->host_frames       = report_kernel_drops(ctx, wctx) + pacing_frames_made_up(pacer);
-    result->host_stall_max_ms = (double)rx.stall_max_ns / 1e6;
+    result->host_frames = report_kernel_drops(ctx, wctx) + pacing_frames_made_up(pacer);
+    result->host_delay  = host_delay(&rx.gaps);
 
     /* Calculate results */
     result->packets_sent = packets_sent;

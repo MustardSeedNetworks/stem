@@ -84,11 +84,14 @@ int tsn_latency_test(rfc2544_ctx_t *ctx, const tsn_config_t *config, tsn_latency
     result->loss_passed = result->frames_tx > 0 && result->loss_pct <= config->max_loss_pct;
     result->overall_passed =
         result->latency_passed && result->mean_dev_passed && result->loss_passed;
-    const double stall_ns = trial.host_stall_max_ms * 1e6;
+    const host_delay_t *host = &trial.host_delay;
     result->host_explains =
         !result->overall_passed && measured &&
-        host_explains(result->latency_max_ns, config->max_latency_ns, stall_ns) &&
-        host_explains(result->mean_dev_ns, config->max_mean_dev_ns, stall_ns) &&
+        host_explains_delay(result->latency_max_ns / 1e6, trial.latency.min_ns / 1e6,
+                            config->max_latency_ns / 1e6, host->most_ms, host) &&
+        /* The mean moves too, so a deviation from it can grow by twice as much. */
+        host_explains(result->mean_dev_ns / 1e6, config->max_mean_dev_ns / 1e6,
+                      2 * host->mean_ms) &&
         host_explains(result->loss_pct, config->max_loss_pct,
                       host_loss_pct(trial.host_frames, trial.packets_sent));
 

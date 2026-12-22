@@ -246,23 +246,23 @@ void y1564_default_config(y1564_config_t *config)
 #define Y1564_STEP_WARMUP_SEC 2
 
 typedef struct {
-    uint64_t frames_tx;
-    uint64_t frames_rx;
-    double   elapsed_sec;
-    double   target_mbps;
-    double   offered_mbps;
-    double   received_mbps;
-    bool     generator_limited;
-    double   flr_pct;
-    double   fd_avg_ms;
-    double   fd_min_ms;
-    double   fd_max_ms;
-    double   fdv_ms;
-    uint64_t frames_timed;
-    uint64_t frames_untimed;
-    double   percentile_error_pct;
-    double   host_stall_max_ms;
-    uint64_t host_frames; /* As in trial_result_t */
+    uint64_t     frames_tx;
+    uint64_t     frames_rx;
+    double       elapsed_sec;
+    double       target_mbps;
+    double       offered_mbps;
+    double       received_mbps;
+    bool         generator_limited;
+    double       flr_pct;
+    double       fd_avg_ms;
+    double       fd_min_ms;
+    double       fd_max_ms;
+    double       fdv_ms;
+    uint64_t     frames_timed;
+    uint64_t     frames_untimed;
+    double       percentile_error_pct;
+    host_delay_t host_delay;
+    uint64_t     host_frames; /* As in trial_result_t */
 } y1564_trial_t;
 
 /**
@@ -280,8 +280,9 @@ static bool y1564_host_explains(const y1564_trial_t *trial, const y1564_sla_t *s
     return trial->frames_timed > 0 && trial->frames_untimed == 0 &&
            host_explains(trial->flr_pct, sla->flr_threshold_pct,
                          host_loss_pct(trial->host_frames, trial->frames_tx)) &&
-           host_explains(trial->fd_avg_ms, sla->fd_threshold_ms, trial->host_stall_max_ms) &&
-           host_explains(trial->fdv_ms, sla->fdv_threshold_ms, trial->host_stall_max_ms);
+           host_explains_delay(trial->fd_avg_ms, trial->fd_min_ms, sla->fd_threshold_ms,
+                               trial->host_delay.mean_ms, &trial->host_delay) &&
+           host_explains(trial->fdv_ms, sla->fdv_threshold_ms, trial->host_delay.most_ms);
 }
 
 /** Log verdict for a delay criterion, which has no sample when nothing came back. */
@@ -449,15 +450,14 @@ static int y1564_run_step(rfc2544_ctx_t *ctx, const y1564_service_t *service, do
     memset(rx_pkts, 0, sizeof(rx_pkts));
 
     /* Start trial */
-    uint32_t seq_num           = 0;
-    uint64_t frames_tx         = 0;
-    uint64_t bytes_tx          = 0;
-    uint64_t frames_rx         = 0;
-    uint64_t bytes_rx          = 0;
-    uint64_t warmup_last_tx_ns = 0;
-    uint64_t last_poll_ns      = 0;
-    uint64_t stall_max_ns      = 0;
-    bool     in_measurement    = false;
+    uint32_t    seq_num           = 0;
+    uint64_t    frames_tx         = 0;
+    uint64_t    bytes_tx          = 0;
+    uint64_t    frames_rx         = 0;
+    uint64_t    bytes_rx          = 0;
+    uint64_t    warmup_last_tx_ns = 0;
+    poll_gaps_t gaps              = {0};
+    bool        in_measurement    = false;
 
     trial_timer_start(timer);
     pacing_reset(pacer);
@@ -475,7 +475,7 @@ static int y1564_run_step(rfc2544_ctx_t *ctx, const y1564_service_t *service, do
             frames_rx      = 0;
             bytes_rx       = 0;
             latency_recorder_reset(latency);
-            last_poll_ns = 0;
+            gaps.last_ns = 0;
             imix_schedule_init(&schedule, mix);
             pacing_reset(pacer);
             if (platform->take_kernel_drops) {
@@ -526,7 +526,7 @@ static int y1564_run_step(rfc2544_ctx_t *ctx, const y1564_service_t *service, do
          * arrives rather than when the pacer next wakes (#1681). */
         do {
             if (in_measurement) {
-                note_poll(get_timestamp_ns(), &last_poll_ns, &stall_max_ns);
+                note_poll(get_timestamp_ns(), &gaps);
             }
             y1564_receive_measured(platform, wctx, rx_pkts, service->service_id, warmup_last_tx_ns,
                                    seen, &frames_rx, &bytes_rx, latency);
@@ -542,7 +542,7 @@ static int y1564_run_step(rfc2544_ctx_t *ctx, const y1564_service_t *service, do
     uint64_t drain_until = get_timestamp_ns() + STRAGGLER_WAIT_NS;
     while (frames_rx < frames_tx && !rfc2544_is_cancelled(ctx) &&
            get_timestamp_ns() < drain_until) {
-        note_poll(get_timestamp_ns(), &last_poll_ns, &stall_max_ns);
+        note_poll(get_timestamp_ns(), &gaps);
         y1564_receive_measured(platform, wctx, rx_pkts, service->service_id, warmup_last_tx_ns,
                                seen, &frames_rx, &bytes_rx, latency);
     }
@@ -563,7 +563,7 @@ static int y1564_run_step(rfc2544_ctx_t *ctx, const y1564_service_t *service, do
     result->offered_mbps      = calc_rate_mbps(bytes_tx, elapsed);
     result->received_mbps     = calc_rate_mbps(bytes_rx, elapsed);
     result->generator_limited = information_rate_short(frames_tx, mean_size, rate_mbps, elapsed);
-    result->host_stall_max_ms = (double)stall_max_ns / 1e6;
+    result->host_delay        = host_delay(&gaps);
     result->host_frames       = kernel_drops + pacing_frames_made_up(pacer);
 
     if (frames_tx > 0) {
@@ -743,7 +743,7 @@ int y1564_config_test(rfc2544_ctx_t *ctx, const y1564_service_t *service,
         sr->fd_min_ms           = trial.fd_min_ms;
         sr->fd_max_ms           = trial.fd_max_ms;
         sr->fdv_ms              = trial.fdv_ms;
-        sr->host_stall_max_ms   = trial.host_stall_max_ms;
+        sr->host_stall_max_ms   = trial.host_delay.most_ms;
 
         /* A step that put nothing on the wire measured nothing: FLR, FD and FDV
          * keep their zero initial values, which every threshold accepts (#1482). */
@@ -762,7 +762,7 @@ int y1564_config_test(rfc2544_ctx_t *ctx, const y1564_service_t *service,
         sr->fd_pass       = sr->delay_measured && (trial.fd_avg_ms <= service->sla.fd_threshold_ms);
         sr->fdv_pass      = sr->delay_measured && (trial.fdv_ms <= service->sla.fdv_threshold_ms);
         sr->step_pass     = sr->flr_pass && sr->fd_pass && sr->fdv_pass;
-        sr->host_limited  = measured && y1564_host_limited(trial.host_stall_max_ms, &service->sla);
+        sr->host_limited  = measured && y1564_host_limited(trial.host_delay.most_ms, &service->sla);
         sr->host_explains = !sr->step_pass && y1564_host_explains(&trial, &service->sla);
 
         if (!sr->step_pass) {
@@ -834,7 +834,7 @@ int y1564_perf_test(rfc2544_ctx_t *ctx, const y1564_service_t *service, uint32_t
     result->fd_min_ms          = trial.fd_min_ms;
     result->fd_max_ms          = trial.fd_max_ms;
     result->fdv_ms             = trial.fdv_ms;
-    result->host_stall_max_ms  = trial.host_stall_max_ms;
+    result->host_stall_max_ms  = trial.host_delay.most_ms;
 
     /* As in the configuration test, nothing sent is nothing measured (#1482). */
     bool measured = trial.frames_tx > 0;
@@ -850,7 +850,7 @@ int y1564_perf_test(rfc2544_ctx_t *ctx, const y1564_service_t *service, uint32_t
     result->fd_pass  = result->delay_measured && (trial.fd_avg_ms <= service->sla.fd_threshold_ms);
     result->fdv_pass = result->delay_measured && (trial.fdv_ms <= service->sla.fdv_threshold_ms);
     result->service_pass  = result->flr_pass && result->fd_pass && result->fdv_pass;
-    result->host_limited  = measured && y1564_host_limited(trial.host_stall_max_ms, &service->sla);
+    result->host_limited  = measured && y1564_host_limited(trial.host_delay.most_ms, &service->sla);
     result->host_explains = !result->service_pass && y1564_host_explains(&trial, &service->sla);
 
     y1564_log(LOG_INFO,

@@ -75,12 +75,13 @@ void mef_default_config(mef_config_t *config)
 static bool mef_host_explains(const trial_result_t *trial, double mfd_us, double fdr_us,
                               const mef_sla_t *sla)
 {
-    const double stall_us = trial->host_stall_max_ms * 1e3;
+    const host_delay_t *host = &trial->host_delay;
     return trial->latency.count > 0 && trial->latency.untimed == 0 &&
            host_explains(trial->loss_pct, sla->flr_threshold_pct,
                          host_loss_pct(trial->host_frames, trial->packets_sent)) &&
-           host_explains(mfd_us, sla->mfd_threshold_us, stall_us) &&
-           host_explains(fdr_us, sla->fdr_threshold_us, stall_us);
+           host_explains_delay(mfd_us / 1e3, trial->latency.min_ns / 1e6,
+                               sla->mfd_threshold_us / 1e3, host->mean_ms, host) &&
+           host_explains(fdr_us / 1e3, sla->fdr_threshold_us / 1e3, host->most_ms);
 }
 
 /* ============================================================================

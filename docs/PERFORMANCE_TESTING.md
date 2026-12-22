@@ -80,10 +80,11 @@ or use a computer that does nothing else, and run the test again.
 Sending 1.25 times the rate for a moment can still cost frames at a strict policer,
 and a pause makes the replies that wait for it look late. `y1564_*`, `mef_*`,
 `tsn_latency` and `pathcheck_throughput` therefore count both. Being ahead of the
-rate by some number of frames can cost at most that many, and a pause can add at
-most its own length to a delay. When that alone could explain every limit that was
-missed, the result is inconclusive. When a limit would have been missed without it,
-the result is a fail.
+rate by some number of frames can cost at most that many. A pause can add at most
+its own length to the delay of one reply, and much less to the mean, because few
+replies arrive during it. When that alone could explain every limit that was missed,
+the result is inconclusive. When a limit would have been missed without it, the
+result is a fail. A delay limit that even the fastest reply missed is always a fail.
 
 ### Back-to-back, recovery and reset
 

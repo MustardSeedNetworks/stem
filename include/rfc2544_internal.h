@@ -173,6 +173,13 @@ static inline void latency_record(latency_recorder_t *rec, uint64_t tx_ns, uint6
  * Trial Execution (shared by all test implementations)
  * ============================================================================ */
 
+/* What this computer can have added to a delay by reading replies late. */
+typedef struct {
+    double most_ms;  /* To any one reply */
+    double mean_ms;  /* To the mean of them all */
+    double least_ms; /* To the fastest one */
+} host_delay_t;
+
 /* Trial result structure */
 typedef struct {
     uint64_t        packets_sent;
@@ -184,8 +191,8 @@ typedef struct {
     double          achieved_mbps;
     latency_stats_t latency;
     /* What this computer may have added to the figures itself (host_explains). */
-    uint64_t host_frames;       /* Sent ahead of the rate, or dropped by its own socket */
-    double   host_stall_max_ms; /* The longest it went without reading replies */
+    uint64_t     host_frames; /* Sent ahead of the rate, or dropped by its own socket */
+    host_delay_t host_delay;
 } trial_result_t;
 
 /**
@@ -398,13 +405,21 @@ void rfc2544_get_packet_path(const rfc2544_ctx_t *ctx, stem_packet_path_t *path)
  * A figure this computer spoiled does not count against the path. Whether a
  * figure would be within its limit without what the computer may have added by
  * itself: for loss, frames it sent ahead of the rate to catch up, which a queue
- * or a policer may drop, and frames its own socket dropped; for delay, the
- * longest it went without reading replies. Beyond that the miss is the path's,
+ * or a policer may drop, and frames its own socket dropped; for delay, the time
+ * replies waited to be read (host_delay_t). Beyond that the miss is the path's,
  * however busy the computer was.
  */
 static inline bool host_explains(double measured, double limit, double host)
 {
     return measured - host <= limit;
+}
+
+/* The same for a delay. A path whose fastest reply misses the limit misses it. */
+static inline bool host_explains_delay(double measured_ms, double fastest_ms, double limit_ms,
+                                       double host_ms, const host_delay_t *host)
+{
+    return measured_ms <= limit_ms || (host_explains(fastest_ms, limit_ms, host->least_ms) &&
+                                       host_explains(measured_ms, limit_ms, host_ms));
 }
 
 /* The share of a trial's frames whose loss may be this computer's, in percent. */
@@ -428,14 +443,38 @@ static inline bool trial_spoiled(const trial_result_t *trial, double limit_pct)
                          host_loss_pct(trial->host_frames, trial->packets_sent));
 }
 
-/* Record a poll for replies. A reply is timed when it is polled, so the longest
- * gap between polls bounds what this computer can have added to a delay. */
-static inline void note_poll(uint64_t now_ns, uint64_t *last_ns, uint64_t *stall_max_ns)
+/* The times between polls for replies. A reply that waits for a poll reads late, so
+ * these bound what this computer can have added to a delay. */
+typedef struct {
+    uint64_t last_ns; /* The poll before; 0 to begin again */
+    uint64_t longest_ns;
+    uint64_t shortest_ns;
+    uint64_t total_ns;
+    double   squared_ns2;
+} poll_gaps_t;
+
+static inline void note_poll(uint64_t now_ns, poll_gaps_t *gaps)
 {
-    if (*last_ns != 0 && now_ns - *last_ns > *stall_max_ns) {
-        *stall_max_ns = now_ns - *last_ns;
+    if (gaps->last_ns != 0) {
+        const uint64_t gap = now_ns - gaps->last_ns;
+        gaps->longest_ns   = gap > gaps->longest_ns ? gap : gaps->longest_ns;
+        gaps->shortest_ns =
+            gaps->total_ns == 0 || gap < gaps->shortest_ns ? gap : gaps->shortest_ns;
+        gaps->total_ns += gap;
+        gaps->squared_ns2 += (double)gap * (double)gap;
     }
-    *last_ns = now_ns;
+    gaps->last_ns = now_ns;
+}
+
+static inline host_delay_t host_delay(const poll_gaps_t *gaps)
+{
+    /* The share of the replies that arrive in a gap is its share of the time, and
+     * each of them waits no longer than the gap. */
+    return (host_delay_t){
+        .most_ms  = (double)gaps->longest_ns / 1e6,
+        .mean_ms  = gaps->total_ns > 0 ? gaps->squared_ns2 / (double)gaps->total_ns / 1e6 : 0.0,
+        .least_ms = (double)gaps->shortest_ns / 1e6,
+    };
 }
 
 #endif /* RFC2544_INTERNAL_H */
