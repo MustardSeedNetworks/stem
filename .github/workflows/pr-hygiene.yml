@@ -25,26 +25,26 @@ jobs:
   lint-pr-title:
     name: Lint PR Title
     runs-on: ubuntu-latest
-    # Runs on merge_group too so the required check reports; there is no PR
-    # there, so the action's steps skip and the job succeeds.
-    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+    # Skipped in the merge queue, where there is no PR to read. GitHub counts
+    # a skipped required check as passed.
+    if: github.event_name == 'pull_request'
     permissions:
       pull-requests: read
     steps:
-      - uses: MustardSeedNetworks/.github/.github/actions/pr-lint@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
+      - uses: MustardSeedNetworks/.github/.github/actions/pr-lint@6a61f0c8593964018edbc1a9bf6f075cbe9551ed # v1.34.2
         with:
           rule: title
 
   lint-pr-body:
     name: Lint PR Body
     runs-on: ubuntu-latest
-    # Runs on merge_group too so the required check reports; there is no PR
-    # there, so the action's steps skip and the job succeeds.
-    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+    # Skipped in the merge queue, where there is no PR to read. GitHub counts
+    # a skipped required check as passed.
+    if: github.event_name == 'pull_request'
     permissions:
       pull-requests: read
     steps:
-      - uses: MustardSeedNetworks/.github/.github/actions/pr-lint@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
+      - uses: MustardSeedNetworks/.github/.github/actions/pr-lint@6a61f0c8593964018edbc1a9bf6f075cbe9551ed # v1.34.2
         with:
           rule: body
 
@@ -56,7 +56,7 @@ jobs:
       contents: read
       issues: write
       pull-requests: write
-    uses: MustardSeedNetworks/.github/.github/workflows/pr-hygiene.yml@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
+    uses: MustardSeedNetworks/.github/.github/workflows/pr-hygiene.yml@6a61f0c8593964018edbc1a9bf6f075cbe9551ed # v1.34.2
     with:
       component-map: |
         {

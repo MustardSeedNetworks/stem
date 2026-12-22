@@ -43,17 +43,13 @@ sooner and the full suite still runs once, on the exact commit that lands.
 | `c-lint` | C dataplane lint (C23) | clang-format, clang-tidy |
 | `dataplane-safety` | C memory safety | ASAN, cppcheck and XDP tests, plus three fuzz targets, one leg each |
 | `security` | Security scans | Shared `ci-security.yml`: govulncheck, npm audit over every lockfile, and Trivy all gate; gosec reports to code scanning (the gosec that gates runs inside golangci-lint) |
-| `quality` | Code quality gates | The shared repo checks listed on the job (vocabulary, file size, token discipline, JSON casing, untracked TODOs and others), sensitive files |
-| `workflow-lint` | Workflow static analysis | Shared `ci-workflow-lint.yml`: actionlint; zizmor (blocks on High) |
-| `script-tests` | Gate self-tests | The self-tests of this repo's own scripts |
-| `i18n` | Internationalization | Catalog completeness, no translated standard terms |
-| `docs` | Documentation | Markdown lint (blocking, scoped to changed files) |
+| `short-checks` | The short Linux gates | One job, and every step runs even if an earlier one failed. The shared `short-checks` action (secret scan, opaque errors, actionlint, zizmor blocking on High, CI conformance), the shared repo checks listed on the job, sensitive files, unsafe logging, release notes, markdown lint of changed files, this repo's script self-tests, and i18n. Steps keep their own path filters |
 | `build` | Build verification | Multi-arch binaries with full ldflags |
 | `darwin-compile-check` | macOS cross-compile | arm64 compile only |
-| `e2e` | Browser tests | Shared `ci-e2e.yml`: sharded chromium and webkit, plus `@smoke`, in the Playwright image. Needs only `build-ui`, so it runs beside `backend` |
+| `e2e` | Browser tests | Shared `ci-e2e.yml`: sharded chromium and webkit, plus `@smoke`, in the Playwright image. A pull request that changes the UI runs `@smoke` alone unless it runs the full suite. Needs only `build-ui`, so it runs beside `backend` |
 | `ci-complete` | Aggregate gate | Local job named `CI Complete`. The required status check |
 
-`changes`, `backend`, `race`, `frontend`, `storybook`, `security`, `workflow-lint` and `e2e` call the
+`changes`, `backend`, `race`, `frontend`, `storybook`, `security` and `e2e` call the
 reusable workflows in `MustardSeedNetworks/.github`, pinned to one
 release commit (the `# vX.Y.Z` comment on each `uses:` line). Caller jobs grant the permissions
 those workflows declare (`id-token: write` for path filters, `actions: read`
@@ -70,7 +66,7 @@ skipped.
 
 These gates stay local because the shared workflows have no input for them:
 C lint, dataplane safety, the reflect-path benchmark, security scanning,
-quality, release notes, workflow lint, i18n, docs, the release-shaped builds,
+the repo-specific steps of `short-checks`, the release-shaped builds,
 the darwin cross-compile, phone width, and the CodeQL alert gate. Windows lint
 stays local so it can keep `only-new-issues` on pull requests only.
 
@@ -91,7 +87,7 @@ stays local so it can keep `only-new-issues` on pull requests only.
 
 ## Workflow security
 
-`workflow-lint` runs two scanners over `.github/workflows/` itself:
+`short-checks` runs two scanners over `.github/workflows/` itself:
 
 - **actionlint** — syntax, expression and shell errors inside `run:` blocks.
   It catches things a plain YAML parse does not, including duplicate `with:`
