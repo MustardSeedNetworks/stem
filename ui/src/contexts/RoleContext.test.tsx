@@ -72,9 +72,28 @@ function csrfResponse(token = 'test-csrf-token'): Response {
   });
 }
 
+function isPost(init: unknown): boolean {
+  return (init as RequestInit | undefined)?.method === 'POST';
+}
+
+/** The daemon agrees with what this browser last saw, unless a test says otherwise. */
+function lastSeenRole(): string {
+  return window.localStorage.getItem(ROLE_STORAGE_KEY) === 'test_master'
+    ? 'test_master'
+    : 'reflector';
+}
+
+/** Answers the daemon's role, read when the provider mounts signed in. */
+function daemonRole(role: string): Response {
+  return new Response(JSON.stringify({ mode: role }), {
+    status: 200,
+    headers: { 'Content-Type': 'application/json' },
+  });
+}
+
 /** The arguments of the POST to /api/v1/mode, whichever call index it landed on. */
 function modeCall(): [string, RequestInit] {
-  const call = fetchMock.mock.calls.find(([url]) => url === ROLE_ENDPOINT);
+  const call = fetchMock.mock.calls.find(([url, init]) => url === ROLE_ENDPOINT && isPost(init));
   if (call === undefined) {
     throw new Error(
       `no request to ${ROLE_ENDPOINT}; saw ${JSON.stringify(fetchMock.mock.calls.map(([u]) => u))}`,
@@ -86,9 +105,12 @@ function modeCall(): [string, RequestInit] {
 /** Answers the CSRF endpoint, then hands out `replies` to the mode calls in order. */
 function respondWithSequence(...replies: Array<Response | Promise<Response>>): void {
   const queue = [...replies];
-  fetchMock.mockImplementation(async (url: string) => {
+  fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
     if (url === CSRF_ENDPOINT) {
       return csrfResponse();
+    }
+    if (url === ROLE_ENDPOINT && !isPost(init)) {
+      return daemonRole(lastSeenRole());
     }
     const next = queue.shift();
     if (next === undefined) {
@@ -100,9 +122,12 @@ function respondWithSequence(...replies: Array<Response | Promise<Response>>): v
 
 /** Answers the CSRF endpoint, and everything else with `modeReply`. */
 function respondWith(modeReply: Response | (() => Promise<Response>)): void {
-  fetchMock.mockImplementation(async (url: string) => {
+  fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
     if (url === CSRF_ENDPOINT) {
       return csrfResponse();
+    }
+    if (url === ROLE_ENDPOINT && !isPost(init)) {
+      return daemonRole(lastSeenRole());
     }
     return typeof modeReply === 'function' ? modeReply() : modeReply;
   });
@@ -116,7 +141,7 @@ beforeEach(() => {
   // The token is cached for the session; without this a test inherits the
   // previous test's token and never exercises the fetch.
   invalidateCsrfToken();
-  fetchMock = vi.fn();
+  fetchMock = vi.fn(async () => daemonRole(lastSeenRole()));
   vi.stubGlobal('fetch', fetchMock);
 });
 
@@ -148,6 +173,57 @@ describe('initial role', () => {
     renderRole();
 
     expect(window.localStorage.getItem(ROLE_STORAGE_KEY)).toBe('reflector');
+  });
+});
+
+describe('the daemon keeps the role', () => {
+  it('replaces the role this browser last saw with the one the daemon is in', async () => {
+    window.localStorage.setItem(ROLE_STORAGE_KEY, 'reflector');
+    fetchMock.mockImplementation(async () => daemonRole('test_master'));
+
+    const { result } = renderRole();
+
+    expect(result.current.role).toBe('reflector');
+    await waitFor(() => expect(result.current.role).toBe('test_master'));
+    expect(window.localStorage.getItem(ROLE_STORAGE_KEY)).toBe('test_master');
+  });
+
+  it('keeps the role on screen when the daemon cannot be read', async () => {
+    window.localStorage.setItem(ROLE_STORAGE_KEY, 'test_master');
+    fetchMock.mockRejectedValue(new Error('offline'));
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    const { result } = renderRole();
+
+    await waitFor(() => expect(warn).toHaveBeenCalled());
+    expect(result.current.role).toBe('test_master');
+  });
+
+  it('lets a switch win over a read that answers later', async () => {
+    let answerRead: (response: Response) => void = () => {};
+    const read = new Promise<Response>((resolve) => {
+      answerRead = resolve;
+    });
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url === CSRF_ENDPOINT) {
+        return csrfResponse();
+      }
+      return isPost(init) ? modeResponse('test_master') : read;
+    });
+    const { result } = renderRole();
+
+    act(() => result.current.setRole('test_master'));
+    await waitFor(() => expect(result.current.role).toBe('test_master'));
+    await act(async () => answerRead(daemonRole('reflector')));
+
+    expect(result.current.role).toBe('test_master');
+  });
+
+  it('does not ask before sign-in', () => {
+    useAuthStore.setState({ isAuthenticated: false });
+    renderRole();
+
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
 
@@ -218,7 +294,7 @@ describe('switching succeeds', () => {
 
   it('reports the switch as in flight and then done', async () => {
     let settle: (r: Response) => void = () => undefined;
-    fetchMock.mockReturnValue(
+    respondWithSequence(
       new Promise<Response>((resolve) => {
         settle = resolve;
       }),
@@ -282,7 +358,7 @@ describe('switching fails', () => {
   });
 
   it('surfaces a network failure', async () => {
-    fetchMock.mockRejectedValue(new TypeError('connection refused'));
+    respondWith(() => Promise.reject(new TypeError('connection refused')));
     const { result } = renderRole();
 
     act(() => result.current.setRole('test_master'));
@@ -436,6 +512,9 @@ describe('switching on an expired access token', () => {
         currentToken = 'csrf-new';
         return new Response(null, { status: 200 });
       }
+      if (!isPost(init)) {
+        return daemonRole('reflector');
+      }
       sentTokens.push(new Headers(init.headers ?? {}).get('X-Csrf-Token') ?? '');
       if (!accessTokenValid) {
         return new Response(null, { status: 401 });
@@ -468,9 +547,12 @@ describe('switching on an expired access token', () => {
   });
 
   it('reports the failure and signs out when the refresh is refused too', async () => {
-    fetchMock.mockImplementation(async (url: string) => {
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
       if (url === CSRF_ENDPOINT) {
         return csrfResponse();
+      }
+      if (url === ROLE_ENDPOINT && !isPost(init)) {
+        return daemonRole('reflector');
       }
       // Both the mode POST and the refresh are 401: the session is gone.
       return new Response(null, { status: 401 });

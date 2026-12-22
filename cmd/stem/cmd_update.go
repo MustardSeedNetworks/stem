@@ -124,7 +124,7 @@ Flags:`)
 // directory, its setup state, its health check and its words.
 func updateCLI(out io.Writer) (update.CLI, error) {
 	dataDir := daemonconn.ServiceDataDir()
-	trust, err := auth.Trust()
+	trust, err := auth.Trust(dataDir)
 	if err != nil {
 		return update.CLI{}, err
 	}
@@ -169,7 +169,7 @@ func setupComplete(dataDir string) func() (bool, error) {
 		if err != nil {
 			return false, err
 		}
-		trust, err := auth.Trust()
+		trust, err := auth.Trust(dataDir)
 		if err != nil {
 			return false, err
 		}

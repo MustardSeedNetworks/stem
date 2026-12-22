@@ -193,7 +193,6 @@ func buildDataplaneConfig(cfg *modtypes.TestConfig) *dataplane.Config {
 		ResolutionPct:  modtypes.GetFloat64Param(cfg.Params, "resolution", defaultResolution),
 		MaxIterations:  defaultMaxIterations,
 		AcceptableLoss: modtypes.GetFloat64Param(cfg.Params, "max_loss", defaultAcceptableLoss),
-		HWTimestamp:    false,
 		MeasureLatency: false,
 		UsePacing:      false,
 	}

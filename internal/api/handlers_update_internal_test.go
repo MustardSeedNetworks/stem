@@ -289,7 +289,8 @@ func TestUpdateInstallNeedsANewerReleaseAndTheStepUp(t *testing.T) {
 		t.Fatalf("state after Install = %+v, want the install pending", got)
 	}
 	req, found, err := update.TakeRequest(s.dataDir)
-	if err != nil || !found || req.By != stepUpAdmin || req.Action != update.ActionInstall {
+	if err != nil || !found || req.By != stepUpAdmin || req.Action != update.ActionInstall ||
+		req.Trigger != update.TriggerRequest {
 		t.Fatalf("request = %+v found=%v err=%v, want an install by %s", req, found, err, stepUpAdmin)
 	}
 }
@@ -390,10 +391,57 @@ func decodeChangelog(t *testing.T, w *httptest.ResponseRecorder) UpdateChangelog
 	return got
 }
 
-// TestRunEndRaisesTheWaitingRequest: a Roll back (or Install) pressed during
-// a run waits for it; releasing the last hold on the run lock writes the request again so
-// the trigger watching the file installs it then.
+// askedAt is when the requests that wait for a run in these tests were made.
+func askedAt() time.Time { return time.Date(2026, time.December, 1, 3, 0, 0, 0, time.UTC) }
+
+// raiseAfterRun saves waiting during a run and returns the request the daemon
+// wrote when the run ended.
+func raiseAfterRun(t *testing.T, waiting update.Request) update.Request {
+	t.Helper()
+	s, _, _ := updateServer(t)
+	release, err := s.holdRunLock()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = update.SaveRequest(s.dataDir, waiting); err != nil {
+		t.Fatal(err)
+	}
+	release()
+	raised, found := readRequest(t, s.dataDir)
+	if !found || !raised.RequestedAt.After(askedAt()) {
+		t.Fatalf("request after the run = %+v (found %v), want it raised again", raised, found)
+	}
+	return raised
+}
+
+// TestRunEndRaisesTheWaitingRequest: a request that waited for a run is
+// written again when the run ends, so the trigger watching the file runs it
+// then. Only its time changes: a rollback must not come back as an install,
+// nor a kept automatic install as an administrator's, which would override a
+// rollback hold.
 func TestRunEndRaisesTheWaitingRequest(t *testing.T) {
+	for name, waiting := range map[string]update.Request{
+		"rollback": {
+			Action: update.ActionRollback, Trigger: update.TriggerRequest, RequestedAt: askedAt(), By: stepUpAdmin,
+		},
+		"kept automatic install": {
+			Action: update.ActionInstall, Trigger: update.TriggerAutomatic, RequestedAt: askedAt(),
+			By: "stem (scheduled)", Version: "9.0.0",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			raised := raiseAfterRun(t, waiting)
+			raised.RequestedAt = askedAt()
+			if raised != waiting {
+				t.Fatalf("request raised as %+v, want %+v", raised, waiting)
+			}
+		})
+	}
+}
+
+// TestOnlyTheLastHoldRaisesTheRequest: a run is over once every hold on the
+// run lock is released, and releasing one twice counts once.
+func TestOnlyTheLastHoldRaisesTheRequest(t *testing.T) {
 	s, _, _ := updateServer(t)
 	first, err := s.holdRunLock()
 	if err != nil {
@@ -406,22 +454,24 @@ func TestRunEndRaisesTheWaitingRequest(t *testing.T) {
 	if !s.runActive() {
 		t.Fatal("runActive = false with two holds out")
 	}
-	if err = update.SaveRequest(s.dataDir, update.Request{Action: update.ActionRollback, By: stepUpAdmin}); err != nil {
+	waiting := update.Request{
+		Action: update.ActionRollback, Trigger: update.TriggerRequest, RequestedAt: askedAt(), By: stepUpAdmin,
+	}
+	if err = update.SaveRequest(s.dataDir, waiting); err != nil {
 		t.Fatal(err)
 	}
 
 	first()
 	first()
-	if req, _ := readRequest(t, s.dataDir); req.By != stepUpAdmin {
+	if req, _ := readRequest(t, s.dataDir); req != waiting {
 		t.Fatalf("request raised again with a hold still out: %+v", req)
 	}
 	second()
 	if s.runActive() {
 		t.Fatal("runActive = true after the last hold")
 	}
-	// The action is kept: a waiting rollback must not come back as an install.
-	if req, found := readRequest(t, s.dataDir); !found || req.By != reraisedBy || req.Action != update.ActionRollback {
-		t.Fatalf("request after the run = %+v (found %v), want the rollback raised again by %q", req, found, reraisedBy)
+	if req, _ := readRequest(t, s.dataDir); !req.RequestedAt.After(askedAt()) {
+		t.Fatalf("request after the last hold = %+v, want it raised again", req)
 	}
 }
 

@@ -23,6 +23,7 @@ import { useTranslation } from 'react-i18next';
 import { HeaderInterfaceSelector } from '../components/HeaderInterfaceSelector';
 import { HostReadinessCard } from '../components/HostReadinessCard';
 import { PacketPathLine } from '../components/PacketPathLine';
+import { ReflectorAutostart } from '../components/ReflectorAutostart';
 import { RoleGuard } from '../components/RoleGuard';
 import { StartErrorNotice } from '../components/StartErrorNotice';
 import { StopOutcomeMessage } from '../components/StopOutcomeMessage';
@@ -359,6 +360,16 @@ export function ReflectorPage(): ReactElement {
             <RunningStatus testStatus={stats.testStatus} />
           </div>
         </div>
+
+        <ReflectorAutostart
+          supported={reflectorSupported}
+          interfaceName={selectedInterface}
+          profile={reflectorProfile}
+          onApproved={(name) => {
+            setSelectedInterface(name);
+            onRefresh();
+          }}
+        />
 
         {/* Stats grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">

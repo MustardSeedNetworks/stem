@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/MustardSeedNetworks/stem/main/docs/schemas/api/reflector-config.schema.json",
+  "$ref": "#/$defs/ReflectorConfig",
+  "$defs": {
+    "ReflectorConfig": {
+      "properties": {
+        "profile": {
+          "type": "string"
+        },
+        "signatureFilter": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "ouiFilter": {
+          "type": "string"
+        },
+        "portFilter": {
+          "type": "integer"
+        },
+        "interface": {
+          "type": "string"
+        },
+        "autostart": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "profile",
+        "signatureFilter",
+        "ouiFilter",
+        "portFilter"
+      ]
+    }
+  },
+  "title": "ReflectorConfig",
+  "description": "ReflectorConfig — generated from the Go struct in internal/api; refresh with `make schema` after struct changes."
+}

@@ -116,7 +116,8 @@ func (s *Server) handleUpdateInstall(w http.ResponseWriter, r *http.Request) {
 	}
 	claims, _ := s.extractClaims(r)
 	err = update.SaveRequest(s.dataDir, update.Request{
-		Action: update.ActionInstall, RequestedAt: time.Now().UTC(), By: claims.Username,
+		Action: update.ActionInstall, Trigger: update.TriggerRequest,
+		RequestedAt: time.Now().UTC(), By: claims.Username,
 	})
 	s.updateMu.Unlock()
 	if err != nil {
@@ -148,7 +149,8 @@ func (s *Server) handleUpdateRollback(w http.ResponseWriter, r *http.Request) {
 	}
 	claims, _ := s.extractClaims(r)
 	err = update.SaveRequest(s.dataDir, update.Request{
-		Action: update.ActionRollback, RequestedAt: time.Now().UTC(), By: claims.Username,
+		Action: update.ActionRollback, Trigger: update.TriggerRequest,
+		RequestedAt: time.Now().UTC(), By: claims.Username,
 	})
 	s.updateMu.Unlock()
 	if err != nil {
@@ -328,13 +330,15 @@ func (s *Server) runActive() bool {
 	return s.runHolds > 0
 }
 
-// reraisedBy names the daemon in a request it raises again once the run that
-// held the update back has ended.
+// reraisedBy names the daemon in the log of a request it raises again once the
+// run that held the update back has ended.
 const reraisedBy = "stem (after the run ended)"
 
 // reraiseUpdateRequest rewrites an install or rollback request that waited
 // for the last run to end, so the root-owned trigger that watches the file
-// runs it now. The verb leaves a request in place while a run is active.
+// runs it now. The verb leaves a request in place while a run is active. Only
+// the time changes: the request keeps its trigger, so an automatic install the
+// scheduled run kept still honours a rollback hold and the current mode.
 func (s *Server) reraiseUpdateRequest() {
 	s.updateMu.Lock()
 	defer s.updateMu.Unlock()
@@ -346,13 +350,13 @@ func (s *Server) reraiseUpdateRequest() {
 	if !pending {
 		return
 	}
-	req := update.Request{Action: waiting.Action, RequestedAt: time.Now().UTC(), By: reraisedBy}
-	if err = update.SaveRequest(s.dataDir, req); err != nil {
+	waiting.RequestedAt = time.Now().UTC()
+	if err = update.SaveRequest(s.dataDir, waiting); err != nil {
 		logging.Warn("raise the waiting update request again", "event", "update.reraise_failed", "error", err)
 		return
 	}
 	logging.Info("the run ended; the waiting update request runs now",
-		"event", "update.requested", "user", reraisedBy, "action", req.Action)
+		"event", "update.requested", "user", reraisedBy, "action", waiting.Action, "trigger", waiting.Trigger)
 }
 
 var errUpdateCheckOff = apierr.New(apierr.Conflict, "Updates are off.",

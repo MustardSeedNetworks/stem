@@ -68,7 +68,9 @@
     "approveSubmit": "Aprobar",
     "consentOn": "En el host {{os}}:",
     "openSettings": "Abrir configuración",
-    "recheck": "Comprobar de nuevo"
+    "recheck": "Comprobar de nuevo",
+    "interfaceTitle": "Interfaz {{name}}",
+    "interfaceDetail": "Stem envía tráfico de prueba solo por las interfaces que un administrador aprobó. Las pruebas y el reflector se rechazan hasta que haya una."
   },
   "role": {
     "title": "Rol",
@@ -82,6 +84,8 @@
       "title": "Test Master",
       "description": "Pruebas activas — ejecuta modulos RFC 2544, Y.1564, Y.1731, MEF, TSN y generacion de trafico."
     },
+    "startAtBoot": "Reflejar al arrancar",
+    "startAtBootHint": "El reflector se inicia con el servicio de Stem, así que este equipo sigue respondiendo tras un reinicio. Puede cambiarlo más tarde en la página Reflector.",
     "finish": "Terminar la configuración"
   },
   "footer": {

@@ -1,0 +1,6 @@
+{
+  "src/components/auth/AuthGate.tsx": { "raw-control": 2 },
+  "src/components/recovery/RecoveryForm.tsx": { "raw-control": 3 },
+  "src/styles/theme.ts": { "raw-control": 1 },
+  "src/ui/Sidebar.tsx": { "raw-control": 2 }
+}

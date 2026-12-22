@@ -23,7 +23,7 @@ func issueSetupCode(t *testing.T, dataDir string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	trust, err := auth.Trust()
+	trust, err := auth.Trust(dataDir)
 	if err != nil {
 		t.Fatal(err)
 	}

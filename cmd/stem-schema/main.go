@@ -67,6 +67,13 @@ func schemaTargets() []schemaTarget {
 			title:    "ModeRequest",
 		},
 		{
+			// What the reflector starts with, as the UI's start-at-boot
+			// switch reads and saves it.
+			value:    &api.ReflectorConfig{},
+			filename: "reflector-config.schema.json",
+			title:    "ReflectorConfig",
+		},
+		{
 			value:    &api.LicenseActivateRequest{},
 			filename: "license-activate.schema.json",
 			title:    "LicenseActivateRequest",

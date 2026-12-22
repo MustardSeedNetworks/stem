@@ -40,6 +40,10 @@ func ServiceDataDir() string {
 	return packagedDataDir(runtime.GOOS)
 }
 
+// PackagedDataDir is the installed service's data directory on this platform,
+// whatever STEM_DATA_DIR says.
+func PackagedDataDir() string { return packagedDataDir(runtime.GOOS) }
+
 // packagedDataDir is where the shipped service definition for goos keeps
 // daemon state: the systemd unit on Linux, the launchd plist on macOS, the
 // Windows service under ProgramData.

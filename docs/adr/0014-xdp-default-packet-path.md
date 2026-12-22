@@ -376,7 +376,9 @@ After items 1–4:
 - RX hardware timestamps through XDP RX metadata (`bpf_xdp_metadata_rx_timestamp`,
   kernel ≥ 6.3, mlx5 and ice);
 - TX timestamps through AF_XDP TX metadata (≥ 6.8);
-- `SO_TIMESTAMPING` on the AF_PACKET path;
+- `SO_TIMESTAMPING` on the AF_PACKET path, for transmit and receive together: a
+  receive stamp from the NIC's clock cannot be compared with a send time from
+  `CLOCK_MONOTONIC` (D-STEM-131);
 - userspace clock last.
 
 ## Tests

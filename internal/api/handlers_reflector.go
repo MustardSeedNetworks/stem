@@ -59,9 +59,7 @@ func (s *Server) handleReflectorConfigUpdate(w http.ResponseWriter, r *http.Requ
 
 	err := s.validateReflectorProfile(cfg.Profile)
 	if err != nil {
-		writeError(w, r, apierr.Wrap(err, apierr.InvalidInput,
-			fmt.Sprintf("Reflector profile %q is not one stem knows.", cfg.Profile),
-			"Choose netally, msn, all or custom.").WithField("profile"))
+		writeError(w, r, unknownReflectorProfile(cfg.Profile).WithCause(err))
 		return
 	}
 
@@ -224,6 +222,78 @@ func (s *Server) commitReflectorConfigUpdate(cfg *ReflectorConfig) {
 	// turning it off has to be able to, and a field that only latches true
 	// could never be switched off through this endpoint.
 	s.reflectorConfig.Autostart = cfg.Autostart
+	if cfg.Autostart {
+		s.bootMode = modeReflector
+	}
+}
+
+// handleReflectorAutostart records whether the reflector starts with the
+// daemon, and on which interface with which profile (stem#2353). It touches
+// nothing that runs, so an operator can set it beside a running reflector,
+// which [Server.handleReflectorConfig] refuses.
+func (s *Server) handleReflectorAutostart(w http.ResponseWriter, r *http.Request) {
+	var req ReflectorAutostartRequest
+	if !decodeJSONStrict(w, r, &req, maxRequestBodySize) {
+		return
+	}
+	if req.Enabled && !s.acceptReflectorAutostart(w, r, req) {
+		return
+	}
+
+	s.reflectorMu.Lock()
+	defer s.reflectorMu.Unlock()
+	s.statsMu.RLock()
+	state := savedReflectorState{ReflectorConfig: s.reflectorConfig, Mode: s.bootMode}
+	s.statsMu.RUnlock()
+
+	state.Autostart = req.Enabled
+	if req.Enabled {
+		state.Interface = req.Interface
+		state.Mode = modeReflector
+		if state.Profile != req.Profile {
+			settings := reflectorConfig.SettingsForProfile(req.Profile)
+			state.Profile = req.Profile
+			state.SignatureFilter = []string{settings.SignatureFilter}
+			state.PortFilter = int(settings.Port)
+			state.OUIFilter = ""
+		}
+	}
+	if err := s.saveReflectorState(state); err != nil {
+		writeError(w, r, storageError(err, "The start-at-boot choice"))
+		return
+	}
+	logging.Info("reflector start at boot changed",
+		"event", "reflector.autostart.changed",
+		"enabled", state.Autostart, "interface", state.Interface, "profile", state.Profile)
+	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, state.ReflectorConfig)
+}
+
+// acceptReflectorAutostart holds a start at boot to what a manual start is
+// held to, so the choice is refused now rather than at the next boot.
+func (s *Server) acceptReflectorAutostart(
+	w http.ResponseWriter, r *http.Request, req ReflectorAutostartRequest,
+) bool {
+	if req.Profile == "" || s.validateReflectorProfile(req.Profile) != nil {
+		writeError(w, r, unknownReflectorProfile(req.Profile))
+		return false
+	}
+	if s.refuseWithoutDataplane(w, r, "reflector autostart") {
+		return false
+	}
+	if !s.validateInterfaceForTest(w, r, req.Interface) {
+		return false
+	}
+	if err := s.requireApprovedInterface(req.Interface); err != nil {
+		writeError(w, r, err)
+		return false
+	}
+	return true
+}
+
+func unknownReflectorProfile(profile string) *apierr.Error {
+	return apierr.Invalid("profile",
+		fmt.Sprintf("Reflector profile %q is not one stem knows.", profile),
+		"Choose netally, msn, all or custom.")
 }
 
 // applyReflectorDataplaneUpdate applies the config update to the dataplane.
