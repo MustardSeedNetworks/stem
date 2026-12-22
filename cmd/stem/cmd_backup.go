@@ -129,7 +129,7 @@ func runRestore(args []string, stdout io.Writer) error {
 	defer func() { _ = archive.Close() }()
 
 	dataDir := daemonconn.ServiceDataDir()
-	previous, err := support.Restore(archive, dataDir, time.Now())
+	restored, err := support.Restore(archive, dataDir, time.Now())
 	if err != nil {
 		return err
 	}
@@ -140,7 +140,14 @@ func runRestore(args []string, stdout io.Writer) error {
 			"API tokens are not restored. Create new ones.\n",
 		args[0],
 		dataDir,
-		previous,
+		restored.Previous,
 	)
+	if restored.Pairing {
+		_, _ = fmt.Fprint(stdout, `
+The backup holds this reflector's pairing. If the computer it came from is still
+in use, both now answer to the same pairing code. Replace the code on one of
+them: on its Reflector page, choose "Replace the pairing code".
+`)
+	}
 	return nil
 }

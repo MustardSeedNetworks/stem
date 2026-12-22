@@ -50,7 +50,9 @@ the pairing code does.
 
 Only the service account and root or an administrator of the computer can read
 them. The private key and the secret are never logged, returned by the API, or put
-in a support bundle. A backup contains them, as it contains the credential key.
+in a support bundle. A backup contains them, as it contains the credential key. A
+backup restored on a second computer makes two reflectors with one code, so
+`stem restore` and the pairing page say so until the code is replaced there.
 
 ### Revoking a pairing
 

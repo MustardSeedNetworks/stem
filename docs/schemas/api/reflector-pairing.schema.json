@@ -60,6 +60,9 @@
         "maxMbps": {
           "type": "number"
         },
+        "restored": {
+          "type": "boolean"
+        },
         "port": {
           "type": "integer"
         },

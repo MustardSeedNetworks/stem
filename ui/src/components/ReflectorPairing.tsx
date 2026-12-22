@@ -92,6 +92,11 @@ function PairingCard(): ReactElement {
             })}
           </p>
         ) : null}
+        {pairing?.restored ? (
+          <Alert tone="warning">
+            <p data-testid="reflector-pairing-restored">{t('pairing.restored')}</p>
+          </Alert>
+        ) : null}
         {code ? <NewCode code={code} onCopied={() => setCode(null)} /> : null}
         {paired ? <PairingDetails pairing={pairing} /> : null}
         <div className="flex flex-wrap gap-2">

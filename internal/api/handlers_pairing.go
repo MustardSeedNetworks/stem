@@ -55,7 +55,10 @@ type ReflectorPairing struct {
 	// MaxMbps is the most a session may ask for; absent when only the line
 	// limits it.
 	MaxMbps float64 `json:"maxMbps,omitempty"`
-	Port    int     `json:"port"`
+	// Restored means the pairing came out of a backup: another reflector may
+	// answer to the same code, until it is replaced on one of them.
+	Restored bool `json:"restored,omitempty"`
+	Port     int  `json:"port"`
 	// Firewall is how to open the port on this host. Stem cannot do it.
 	Firewall []FirewallCommand `json:"firewall"`
 	Session  *PairedSession    `json:"session,omitempty"`
@@ -175,7 +178,11 @@ func (s *Server) reflectorPairing() ReflectorPairing {
 	port := strconv.Itoa(sessionPort)
 	status := s.refSessions.Status()
 	answer := ReflectorPairing{
-		Paired: status.Paired, Fingerprint: status.Fingerprint, MaxMbps: status.MaxMbps, Port: sessionPort,
+		Paired:      status.Paired,
+		Fingerprint: status.Fingerprint,
+		MaxMbps:     status.MaxMbps,
+		Restored:    status.Restored,
+		Port:        sessionPort,
 		Firewall: []FirewallCommand{
 			{
 				Tool:    "firewalld",

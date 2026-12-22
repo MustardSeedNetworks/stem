@@ -96,6 +96,19 @@ describe('ReflectorPairing', () => {
     expect(byId('make-pairing-code-password')).toHaveValue('');
   });
 
+  it('warns of a second reflector with the same code, until the code is replaced', async () => {
+    vi.mocked(readPairing).mockResolvedValue({ ...on, restored: true });
+    vi.mocked(makePairingCode).mockResolvedValue({ code: CODE, pairing: on });
+    render(<ReflectorPairing supported={true} />);
+    expect(await screen.findByTestId('reflector-pairing-restored')).toHaveTextContent(
+      /came from a backup/,
+    );
+
+    await makeACode();
+
+    await waitFor(() => expect(screen.queryByTestId('reflector-pairing-restored')).toBeNull());
+  });
+
   it('names the test master using the reflector, and turns pairing off', async () => {
     const session = {
       peer: '192.0.2.20',

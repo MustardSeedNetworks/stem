@@ -30,10 +30,21 @@ const (
 	dirName       = "session"
 	pairingFile   = "pairing.json"
 	reflectorFile = "reflector.json"
+	restoredFile  = "restored"
 	maxStateSize  = 64 << 10
 	// validity is long because nothing checks it: the test master pins this
 	// exact certificate, and the pairing ends when it is replaced.
 	validity = 100 * 365 * 24 * time.Hour
+)
+
+// The files of a pairing, relative to the data directory, for a backup. A restore
+// that writes [File] also writes [RestoredFile] with [RestoredMark], and
+// making a new code removes it.
+const (
+	File          = dirName + "/" + pairingFile
+	ReflectorFile = dirName + "/" + reflectorFile
+	RestoredFile  = dirName + "/" + restoredFile
+	RestoredMark  = "true"
 )
 
 // ErrNotPaired means there is no pairing: it was never made, or was removed.
@@ -47,6 +58,9 @@ type Pairing struct {
 	Created     time.Time
 	// MaxMbps is the most a session may ask for; 0 is no limit but the line.
 	MaxMbps float64
+	// Restored means the pairing came out of a backup, so another reflector may
+	// answer to the same code.
+	Restored bool
 
 	secretHash [sha256.Size]byte
 }
@@ -103,7 +117,7 @@ func (s *Store) Create(address string, maxMbps float64) (*Pairing, Code, error) 
 	if _, err = code.Encode(); err != nil {
 		return nil, Code{}, err
 	}
-	if err = s.write(pairingFile, saved); err != nil {
+	if err = errors.Join(s.write(pairingFile, saved), s.remove(restoredFile)); err != nil {
 		return nil, Code{}, err
 	}
 	return pairing, code, nil
@@ -115,7 +129,16 @@ func (s *Store) Load() (*Pairing, error) {
 	if err := s.read(pairingFile, &saved); err != nil {
 		return nil, err
 	}
-	return saved.open()
+	pairing, err := saved.open()
+	if err != nil {
+		return nil, err
+	}
+	var marked bool
+	if err = s.read(restoredFile, &marked); err != nil && !errors.Is(err, ErrNotPaired) {
+		return nil, err
+	}
+	pairing.Restored = marked
+	return pairing, nil
 }
 
 // Remove ends the reflector's pairing. Every copy of its code stops working.

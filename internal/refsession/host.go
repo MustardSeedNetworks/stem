@@ -93,6 +93,7 @@ type Status struct {
 	Since       time.Time
 	Fingerprint string
 	MaxMbps     float64
+	Restored    bool
 	// Session is the one in progress, or nil.
 	Session *Session
 }
@@ -106,7 +107,7 @@ func (h *Host) Status() Status {
 	}
 	return Status{
 		Paired: true, Since: h.pairing.Created, Fingerprint: h.pairing.Fingerprint, MaxMbps: h.pairing.MaxMbps,
-		Session: h.server.Current(),
+		Restored: h.pairing.Restored, Session: h.server.Current(),
 	}
 }
 

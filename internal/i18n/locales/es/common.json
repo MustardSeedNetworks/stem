@@ -428,7 +428,8 @@
     "passwordHint": "Confirma que un administrador abre el puerto.",
     "limitLabel": "Límite de tasa (Mbps)",
     "limitHint": "Opcional. Déjelo vacío para que una prueba use toda la línea: un límite menor puede convertirse en el resultado de la prueba.",
-    "limited": "Las pruebas pueden usar como máximo {{mbps}} Mbps."
+    "limited": "Las pruebas pueden usar como máximo {{mbps}} Mbps.",
+    "restored": "Este emparejamiento procede de una copia de seguridad. Si el equipo en el que se hizo la copia sigue en uso, ambos responden ahora al mismo código. Sustituya el código en uno de ellos."
   },
   "paired": {
     "title": "Reflector emparejado",
