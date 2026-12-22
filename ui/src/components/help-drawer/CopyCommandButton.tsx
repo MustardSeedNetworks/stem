@@ -7,11 +7,11 @@
  * (tooltip + aria-label) are localized.
  */
 
+import { Button } from '@mustardseednetworks/ui-shared/Button';
 import { Tooltip } from '@mustardseednetworks/ui-shared/Tooltip';
 import { Check, Copy } from 'lucide-react';
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
-import { cn, icon as iconTokens, radius, status } from '../../styles/theme';
 
 interface CopyCommandButtonProps {
   command: string;
@@ -27,18 +27,20 @@ export function CopyCommandButton({
   const { t } = useTranslation('help');
   return (
     <Tooltip text={t('detail.copyCommand')}>
-      <button
-        type="button"
+      <Button
+        variant="ghost"
+        size="xs"
+        iconOnly
         onClick={(): void => onCopy(command)}
-        className={cn('p-1 hover:bg-surface-hover', radius.default)}
         aria-label={t('detail.copyCommandAria')}
-      >
-        {copiedCommand === command ? (
-          <Check className={cn(iconTokens.size.xs, status.text.success)} />
-        ) : (
-          <Copy className={cn(iconTokens.size.xs, 'text-text-muted')} />
-        )}
-      </button>
+        icon={
+          copiedCommand === command ? (
+            <Check className="h-3 w-3 text-status-success" />
+          ) : (
+            <Copy className="h-3 w-3 text-text-muted" />
+          )
+        }
+      />
     </Tooltip>
   );
 }

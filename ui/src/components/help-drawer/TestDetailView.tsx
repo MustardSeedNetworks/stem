@@ -7,12 +7,12 @@
  * the test content itself remains data-driven (English in the data file).
  */
 
+import { Button } from '@mustardseednetworks/ui-shared/Button';
 import { ChevronRight } from 'lucide-react';
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { tests } from '../../data/help/tests';
 import type { TestHelp } from '../../data/help/types';
-import { cn, icon as iconTokens, layout, radius, spacing, status } from '../../styles/theme';
 import { CopyCommandButton } from './CopyCommandButton';
 
 interface TestDetailViewProps {
@@ -36,15 +36,15 @@ export function TestDetailView({
   return (
     <div className="section-gap">
       {/* Back Button */}
-      <button
-        type="button"
+      <Button
+        variant="link"
+        size="sm"
         onClick={onBack}
         data-testid="help-back-to-tests"
-        className={cn(layout.inline.tight, 'body-small text-text-muted hover:text-text-primary')}
+        icon={<ChevronRight className="w-4 h-4 rotate-180" />}
       >
-        <ChevronRight className={cn(iconTokens.size.sm, 'rotate-180')} />
         {t('detail.backToTests')}
-      </button>
+      </Button>
 
       {/* Header */}
       <div>
@@ -53,8 +53,8 @@ export function TestDetailView({
       </div>
 
       {/* Description */}
-      <div className={cn('bg-surface-base', radius.lg, spacing.pad.default)}>
-        <h4 className={cn('section-title', spacing.margin.bottom.inline)}>
+      <div className="bg-surface-base rounded-lg pad">
+        <h4 className="section-title mb-2">
           {simpleMode ? t('detail.descriptionSimple') : t('detail.descriptionTechnical')}
         </h4>
         <p className="body-small text-text-primary whitespace-pre-line">
@@ -63,10 +63,8 @@ export function TestDetailView({
       </div>
 
       {/* When to Use */}
-      <div className={cn(status.bg.successSoft, radius.lg, spacing.pad.default)}>
-        <h4 className={cn('section-title', status.text.success, spacing.margin.bottom.inline)}>
-          {t('detail.whenToUse')}
-        </h4>
+      <div className="bg-status-success/10 rounded-lg pad">
+        <h4 className="section-title text-status-success mb-2">{t('detail.whenToUse')}</h4>
         <p className="body-small text-text-primary whitespace-pre-line">
           {t(`tests.${test.id}.whenToUse`)}
         </p>
@@ -74,10 +72,8 @@ export function TestDetailView({
 
       {/* When NOT to Use */}
       {test.whenNotToUse ? (
-        <div className={cn(status.bg.warningSoft, radius.lg, spacing.pad.default)}>
-          <h4 className={cn('section-title', status.text.warning, spacing.margin.bottom.inline)}>
-            {t('detail.whenNotToUse')}
-          </h4>
+        <div className="bg-status-warning/10 rounded-lg pad">
+          <h4 className="section-title text-status-warning mb-2">{t('detail.whenNotToUse')}</h4>
           <p className="body-small text-text-primary whitespace-pre-line">{test.whenNotToUse}</p>
         </div>
       ) : null}
@@ -85,21 +81,17 @@ export function TestDetailView({
       {/* Parameters */}
       {test.parameters.length > 0 ? (
         <div>
-          <h4 className={cn('section-title', spacing.margin.bottom.inline)}>
-            {t('detail.parameters')}
-          </h4>
+          <h4 className="section-title mb-2">{t('detail.parameters')}</h4>
           <div className="stack-sm">
             {test.parameters.map((param) => (
-              <div key={param.setting} className={cn('bg-surface-base', radius.lg, spacing.pad.sm)}>
-                <div className={layout.inline.default}>
+              <div key={param.setting} className="bg-surface-base rounded-lg pad-sm">
+                <div className="flex items-center gap-2">
                   <span className="body-small text-text-primary">{param.name}</span>
-                  <code className={cn('code', 'bg-surface-raised px-1.5 py-0.5', radius.default)}>
+                  <code className="code bg-surface-raised px-1.5 py-0.5 rounded">
                     {param.setting}
                   </code>
                   {param.required ? (
-                    <span className={cn('caption', status.text.warning)}>
-                      {t('detail.required')}
-                    </span>
+                    <span className="caption text-status-warning">{t('detail.required')}</span>
                   ) : null}
                 </div>
                 <p className="caption mt-tight">
@@ -117,20 +109,18 @@ export function TestDetailView({
       {/* Metrics */}
       {test.metrics.length > 0 ? (
         <div>
-          <h4 className={cn('section-title', spacing.margin.bottom.inline)}>
-            {t('detail.metrics')}
-          </h4>
+          <h4 className="section-title mb-2">{t('detail.metrics')}</h4>
           <div className="stack-sm">
             {test.metrics.map((metric) => (
-              <div key={metric.name} className={cn('bg-surface-base', radius.lg, spacing.pad.sm)}>
-                <div className={layout.flex.between}>
+              <div key={metric.name} className="bg-surface-base rounded-lg pad-sm">
+                <div className="flex items-center justify-between">
                   <span className="font-medium body-small">{metric.name}</span>
                   <span className="caption">{metric.unit}</span>
                 </div>
-                <p className={cn('caption mt-tight', status.text.success)}>
+                <p className="caption mt-tight text-status-success">
                   {t('detail.metricGood', { value: metric.goodRange })}
                 </p>
-                <p className={cn('caption mt-0.5', status.text.warning)}>
+                <p className="caption mt-0.5 text-status-warning">
                   {t('detail.metricBad', { value: metric.badMeaning })}
                 </p>
               </div>
@@ -142,19 +132,12 @@ export function TestDetailView({
       {/* Examples */}
       {test.examples.length > 0 ? (
         <div>
-          <h4 className={cn('section-title', spacing.margin.bottom.inline)}>
-            {t('detail.examples')}
-          </h4>
+          <h4 className="section-title mb-2">{t('detail.examples')}</h4>
           <div className="stack-sm">
             {test.examples.map((example) => (
-              <div
-                key={example.command}
-                className={cn('bg-surface-base', radius.lg, spacing.pad.sm)}
-              >
+              <div key={example.command} className="bg-surface-base rounded-lg pad-sm">
                 <p className="caption mb-tight">{example.desc}</p>
-                <div
-                  className={cn(layout.flex.between, 'bg-surface-raised pad-xs', radius.default)}
-                >
+                <div className="flex items-center justify-between bg-surface-raised pad-xs rounded">
                   <code className="caption font-mono text-brand-primary">$ {example.command}</code>
                   <CopyCommandButton
                     command={example.command}
@@ -171,13 +154,10 @@ export function TestDetailView({
       {/* Tips */}
       {test.tips.length > 0 ? (
         <div>
-          <h4 className={cn('section-title', spacing.margin.bottom.inline)}>{t('detail.tips')}</h4>
+          <h4 className="section-title mb-2">{t('detail.tips')}</h4>
           <ul className="stack-xs">
             {test.tips.map((tip) => (
-              <li
-                key={tip}
-                className={cn(layout.inline.default, 'body-small text-text-secondary items-start')}
-              >
+              <li key={tip} className="flex items-start gap-2 body-small text-text-secondary">
                 <span className="text-brand-primary">-</span>
                 {tip}
               </li>
@@ -189,10 +169,8 @@ export function TestDetailView({
       {/* See Also */}
       {test.seeAlso.length > 0 ? (
         <div className="pt-4 border-t border-surface-border">
-          <h4 className={cn('section-title', spacing.margin.bottom.inline)}>
-            {t('detail.relatedTests')}
-          </h4>
-          <div className={layout.inline.wrap}>
+          <h4 className="section-title mb-2">{t('detail.relatedTests')}</h4>
+          <div className="flex flex-wrap items-center gap-2">
             {test.seeAlso.map((related: string) => {
               const relatedTest = tests[related];
               return !relatedTest ? (
@@ -209,17 +187,14 @@ export function TestDetailView({
                     : `${t('detail.standardReference')}: ${test.standard}`}
                 </a>
               ) : (
-                <button
-                  type="button"
+                <Button
                   key={related}
+                  variant="secondary"
+                  size="xs"
                   onClick={() => onSelectTest(relatedTest)}
-                  className={cn(
-                    'caption bg-surface-base px-cell py-compact text-brand-primary underline',
-                    radius.default,
-                  )}
                 >
                   {relatedTest.name}
-                </button>
+                </Button>
               );
             })}
           </div>

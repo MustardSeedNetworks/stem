@@ -6,12 +6,12 @@
  * durations, levels and descriptions remain data-driven.
  */
 
+import { Card } from '@mustardseednetworks/ui-shared/Card';
 import { ChevronRight } from 'lucide-react';
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { tutorials } from '../../data/help/tutorials';
 import type { Tutorial } from '../../data/help/types';
-import { cn, icon as iconTokens, layout, radius, spacing } from '../../styles/theme';
 
 interface TutorialsTabProps {
   searchQuery: string;
@@ -34,31 +34,16 @@ export function TutorialsTab({ searchQuery, onSelectTutorial }: TutorialsTabProp
       <p className="body-small text-text-muted">{t('tutorials.intro')}</p>
       <div className="stack-sm">
         {filtered.map((tutorial: Tutorial) => (
-          <button
-            type="button"
+          <Card
             key={tutorial.id}
+            title={tutorial.title}
+            subtitle={`${tutorial.duration} · ${tutorial.level}`}
+            headingLevel={4}
             onClick={(): void => onSelectTutorial(tutorial)}
-            className={cn(
-              'w-full text-left border transition-colors',
-              spacing.pad.default,
-              radius.lg,
-              'border-surface-border hover:border-brand-primary hover:bg-surface-hover',
-            )}
+            headerAction={<ChevronRight className="h-4 w-4 text-text-muted" aria-hidden="true" />}
           >
-            <div className={cn(layout.flex.between, 'items-start')}>
-              <div className="flex-1">
-                <div className="font-medium body-small text-text-primary">{tutorial.title}</div>
-                <div className={cn(layout.inline.default, 'mt-tight')}>
-                  <span className="caption">{tutorial.duration}</span>
-                  <span className={cn('caption px-1.5 py-0.5 bg-surface-base', radius.default)}>
-                    {tutorial.level}
-                  </span>
-                </div>
-                <p className="caption text-text-secondary mt-inline">{tutorial.description}</p>
-              </div>
-              <ChevronRight className={cn(iconTokens.size.sm, 'text-text-muted flex-shrink-0')} />
-            </div>
-          </button>
+            <p className="caption text-text-secondary">{tutorial.description}</p>
+          </Card>
         ))}
       </div>
     </div>

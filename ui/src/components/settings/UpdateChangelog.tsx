@@ -49,7 +49,7 @@ export function UpdateChangelog({ target }: UpdateChangelogProps): ReactElement 
 
   return (
     <section className="stack-sm" data-testid="settings-update-changelog">
-      <h4 className="text-sm font-semibold">{t('update.changelog')}</h4>
+      <h4 className="heading-4">{t('update.changelog')}</h4>
       {error ? (
         <ActionErrorNotice error={error} wrapperTestId="settings-update-changelog-error" />
       ) : changelog === null ? (

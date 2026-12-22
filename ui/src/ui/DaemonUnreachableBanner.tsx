@@ -1,8 +1,7 @@
+import { Alert } from '@mustardseednetworks/ui-shared/Alert';
 import type { ConnectionState } from '@mustardseednetworks/ui-shared/useConnectionStatus';
-import { WifiOff } from 'lucide-react';
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
-import { iconSizes } from '../constants/sizes';
 
 /**
  * Banner shown while the daemon does not answer. It renders nothing in any
@@ -18,13 +17,8 @@ export function DaemonUnreachableBanner({
     return null;
   }
   return (
-    <div
-      role="alert"
-      data-testid="daemon-unreachable-banner"
-      className="mb-4 flex items-center gap-compact rounded-lg border border-status-error/30 bg-status-error/10 pad-sm text-status-error-strong"
-    >
-      <WifiOff className={`${iconSizes.md} flex-shrink-0`} aria-hidden="true" />
-      <span>{t('connection.unreachable')}</span>
-    </div>
+    <Alert tone="error" className="mb-4" data-testid="daemon-unreachable-banner">
+      {t('connection.unreachable')}
+    </Alert>
   );
 }

@@ -42,9 +42,8 @@ describe('HelpDrawer tutorials', () => {
   it('lists every tutorial with its duration and level', () => {
     openTutorials();
     for (const tutorial of tutorialList) {
-      const card = screen.getByRole('button', {
-        name: new RegExp(tutorial.title),
-      });
+      const heading = screen.getByRole('heading', { name: tutorial.title });
+      const card = heading.closest('.panel');
       expect(card).toHaveTextContent(tutorial.duration);
       expect(card).toHaveTextContent(tutorial.level);
     }

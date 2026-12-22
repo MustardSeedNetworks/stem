@@ -13,6 +13,7 @@
 
 import { SIBLINGS_PATH } from '@mustardseednetworks/ui-shared/AppSwitcher';
 import { accessibleNameIncluding } from '@mustardseednetworks/ui-shared/accessibleName';
+import { Button } from '@mustardseednetworks/ui-shared/Button';
 import { RailFooter, type RailStatus } from '@mustardseednetworks/ui-shared/RailFooter';
 import type { RailProductSlotProps } from '@mustardseednetworks/ui-shared/RailProductSlot';
 import { Tooltip } from '@mustardseednetworks/ui-shared/Tooltip';
@@ -76,6 +77,7 @@ function badgeClass(badge: string): string {
 }
 
 function NavItemButton({ item, active, collapsed, onNavigate }: NavItemButtonProps) {
+  // Raw: a full-width rail row with an active bar is not a Button's shape.
   const button = (
     <button
       type="button"
@@ -234,21 +236,16 @@ function MobileTopBar({ mobileOpen, toggleMobile }: MobileTopBarProps) {
         <span className="font-display font-bold text-text-primary">{t('app.title')}</span>
       </div>
       <Tooltip text={mobileOpen ? t('accessibility.closeMenu') : t('accessibility.openMenu')}>
-        <button
-          type="button"
+        <Button
+          variant="ghost"
+          size="md"
+          iconOnly
           onClick={toggleMobile}
-          className="pad-xs rounded-lg text-text-muted hover:text-text-primary hover:bg-surface-hover transition-colors"
-          // The only way into the navigation below the lg breakpoint, and it had
-          // no test id — so mobile navigation could not be driven at all (#639).
+          // The only way into the navigation below the lg breakpoint (#639).
           data-testid="mobile-nav-toggle"
-          // Was hardcoded English in both attributes. `accessibility.closeMenu`
-          // already existed and is used by the scrim two elements down; only
-          // `openMenu` was missing.
-
           aria-label={mobileOpen ? t('accessibility.closeMenu') : t('accessibility.openMenu')}
-        >
-          {mobileOpen ? <X className={iconSizes.lg} /> : <Menu className={iconSizes.lg} />}
-        </button>
+          icon={mobileOpen ? <X className={iconSizes.lg} /> : <Menu className={iconSizes.lg} />}
+        />
       </Tooltip>
     </header>
   );
@@ -318,6 +315,7 @@ export function SidebarLayout({
       <MobileTopBar mobileOpen={mobileOpen} toggleMobile={() => setMobileOpen(!mobileOpen)} />
 
       {mobileOpen ? (
+        // Raw: an invisible full-screen scrim, not a visible control.
         <button
           type="button"
           className="lg:hidden fixed inset-0 z-40 bg-scrim/60 backdrop-blur-sm"

@@ -8,6 +8,7 @@
 import { FormField } from '@mustardseednetworks/ui-shared/FormField';
 import { FormSection } from '@mustardseednetworks/ui-shared/FormSection';
 import { Input } from '@mustardseednetworks/ui-shared/Input';
+import { SegmentedControl } from '@mustardseednetworks/ui-shared/SegmentedControl';
 import type { ReactElement } from 'react';
 import { useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -36,13 +37,13 @@ export const defaultTrafficGenConfig: TrafficGenConfig = {
   streamId: 1,
 };
 
-const RATE_PRESETS: Array<{ value: number; label: string }> = [
-  { value: 10, label: '10%' },
-  { value: 25, label: '25%' },
-  { value: 50, label: '50%' },
-  { value: 75, label: '75%' },
-  { value: 90, label: '90%' },
-  { value: 100, label: '100%' },
+const RATE_PRESETS = [
+  { value: '10', label: '10%' },
+  { value: '25', label: '25%' },
+  { value: '50', label: '50%' },
+  { value: '75', label: '75%' },
+  { value: '90', label: '90%' },
+  { value: '100', label: '100%' },
 ];
 
 interface TrafficGenConfigFormProps {
@@ -121,27 +122,18 @@ export function TrafficGenConfigForm({
                   />
                 )}
               </FormField>
-              <div className="mt-tight flex gap-tight flex-wrap">
-                {RATE_PRESETS.map((preset) => (
-                  <button
-                    key={preset.value}
-                    type="button"
-                    onClick={() =>
-                      setValue('ratePct', preset.value, {
-                        shouldValidate: true,
-                        shouldDirty: true,
-                      })
-                    }
-                    className={`text-xs px-cell py-0.5 rounded border ${
-                      ratePct === preset.value
-                        ? 'bg-brand-primary text-on-brand border-brand-primary'
-                        : 'bg-surface-base border-surface-border text-text-muted'
-                    }`}
-                  >
-                    {preset.label}
-                  </button>
-                ))}
-              </div>
+              <SegmentedControl
+                className="mt-tight"
+                label={t('testConfig.trafficgen.traffic.rate')}
+                options={RATE_PRESETS}
+                value={String(ratePct)}
+                onChange={(value) =>
+                  setValue('ratePct', Number(value), {
+                    shouldValidate: true,
+                    shouldDirty: true,
+                  })
+                }
+              />
             </div>
           </div>
 
