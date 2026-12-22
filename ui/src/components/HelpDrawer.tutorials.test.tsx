@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { tests } from '../data/help/tests';
 import { tutorials } from '../data/help/tutorials';
@@ -87,7 +87,7 @@ describe('HelpDrawer tutorials', () => {
     expect(screen.getByRole('button', { name: new RegExp(quickstart.title) })).toBeVisible();
   });
 
-  it('copies a step command to the clipboard', () => {
+  function copyFirstCommand(): HTMLElement {
     openTutorials();
     fireEvent.click(screen.getByRole('button', { name: new RegExp(quickstart.title) }));
     const [first] = screen.getAllByRole('button', {
@@ -95,7 +95,42 @@ describe('HelpDrawer tutorials', () => {
     });
     if (!first) throw new Error('the quickstart has a command to copy');
     fireEvent.click(first);
-    expect(writeText).toHaveBeenCalledWith(quickstart.steps.find((s) => s.command)?.command);
+    return first;
+  }
+
+  it('copies a step command, and shows the tick for two seconds', async () => {
+    vi.useFakeTimers();
+    try {
+      const button = copyFirstCommand();
+      expect(writeText).toHaveBeenCalledWith(quickstart.steps.find((s) => s.command)?.command);
+      await act(async () => undefined);
+      await act(() => vi.advanceTimersByTimeAsync(1999));
+      expect(button.querySelector('.text-status-success')).not.toBeNull();
+      await act(() => vi.advanceTimersByTimeAsync(1));
+      expect(button.querySelector('.text-status-success')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('claims nothing was copied when the clipboard refuses', async () => {
+    writeText.mockRejectedValue(new DOMException('Write permission denied.'));
+    const button = copyFirstCommand();
+    await act(async () => undefined);
+    expect(button.querySelector('.text-status-success')).toBeNull();
+  });
+
+  it('leaves no timer running once it is closed', async () => {
+    const clear = vi.spyOn(globalThis, 'clearTimeout');
+    const set = vi.spyOn(globalThis, 'setTimeout');
+    copyFirstCommand();
+    await act(async () => undefined);
+    const at = set.mock.calls.findIndex(([, ms]) => ms === 2000);
+    const timer = set.mock.results[at]?.value;
+    expect(timer).toBeDefined();
+    cleanup();
+    expect(clear).toHaveBeenCalledWith(timer);
+    vi.restoreAllMocks();
   });
 });
 
