@@ -1,0 +1,84 @@
+// SPDX-License-Identifier: BUSL-1.1
+
+package dataplane
+
+import (
+	"testing"
+
+	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
+)
+
+// A service that met its limits at less than its CIR was not tested at it; one
+// that missed a limit even so has failed (stem#2549).
+func TestServiceBelowItsTargetRateIsNotAPass(t *testing.T) {
+	for _, tc := range []struct {
+		name            string
+		passed, limited bool
+		want            modtypes.Verdict
+	}{
+		{"at its rate, met", true, false, modtypes.VerdictPass},
+		{"at its rate, missed", false, false, modtypes.VerdictFail},
+		{"below its rate, met", true, true, modtypes.VerdictInconclusive},
+		{"below its rate, missed", false, true, modtypes.VerdictFail},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			y1564Config := Y1564ConfigResult{ServicePass: tc.passed}
+			for i := range y1564Config.Steps {
+				y1564Config.Steps[i] = Y1564StepResult{FramesTx: 10, FramesTimed: 10}
+			}
+			y1564Config.Steps[3].GeneratorLimited = tc.limited
+			mefConfig := MEFConfigResult{NumSteps: 4, OverallPassed: tc.passed}
+			for i := range mefConfig.Steps {
+				mefConfig.Steps[i] = MEFStepResult{FramesTx: 10, FramesTimed: 10}
+			}
+			mefConfig.Steps[3].GeneratorLimited = tc.limited
+
+			for name, result := range map[string]modtypes.Judged{
+				"y1564_config": &y1564Config,
+				"y1564_perf": &Y1564PerfResult{
+					FramesTx: 10, FramesTimed: 10, ServicePass: tc.passed, GeneratorLimited: tc.limited,
+				},
+				"mef_config": &mefConfig,
+				"mef_perf": &MEFPerfResult{
+					FramesTx: 10, FramesTimed: 10, OverallPassed: tc.passed, GeneratorLimited: tc.limited,
+				},
+			} {
+				if got := result.Judge().Verdict; got != tc.want {
+					t.Errorf("%s verdict = %q, want %q", name, got, tc.want)
+				}
+			}
+		})
+	}
+}
+
+// A search the test master ended by running out of speed says nothing about the
+// device's own limit, so it is never a pass.
+func TestSearchLimitedByTheMasterIsNotAPass(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		result modtypes.Judged
+		want   modtypes.Verdict
+	}{
+		{"throughput found", &ThroughputResultCLI{OfferedRatePct: 50, MaxRatePPS: 1000}, modtypes.VerdictPass},
+		{
+			"throughput, master limited",
+			&ThroughputResultCLI{OfferedRatePct: 50, MaxRatePPS: 1000, GeneratorLimited: true}, modtypes.VerdictInconclusive,
+		},
+		{"no rate without loss", &ThroughputResultCLI{}, modtypes.VerdictFail},
+		{
+			"forwarding found",
+			&RFC2889ForwardingResult{FramesTx: 10, FramesRx: 10, MaxRateFps: 1000}, modtypes.VerdictPass,
+		},
+		{
+			"forwarding, master limited",
+			&RFC2889ForwardingResult{FramesTx: 10, FramesRx: 10, MaxRateFps: 1000, GeneratorLimited: true},
+			modtypes.VerdictInconclusive,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := tc.result.Judge().Verdict; got != tc.want {
+				t.Errorf("verdict = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}

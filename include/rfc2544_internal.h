@@ -244,6 +244,26 @@ typedef struct {
 void     imix_schedule_init(imix_schedule_t *sched, const imix_config_t *mix);
 uint32_t imix_schedule_next(imix_schedule_t *sched);
 
+/*
+ * A service's CIR is an information rate: the bits of its frames, from the first
+ * MAC address bit to the last FCS bit (Y.1564 clause 3.2, MEF 48.1). The line
+ * also carries a preamble and gap with each frame (D-STEM-150).
+ */
+
+/* A CIR of exactly what the line carries is not refused for its last digit. */
+#define LOAD_EPSILON_PCT 1e-6
+
+/* The load, in percent of line rate, that offers rate_mbps of information. Above
+ * 100 the line cannot carry it. */
+double information_rate_load_pct(uint64_t line_rate_bps, double mean_frame_size, double rate_mbps);
+
+/* A service test that sent less than this share short of its rate tested it;
+ * one that fell further short did not. */
+#define SERVICE_RATE_TOLERANCE 0.01
+
+bool information_rate_short(uint64_t frames_sent, double mean_frame_size, double rate_mbps,
+                            double elapsed_sec);
+
 /**
  * Run a single trial of a mixed-size stream; run_trial is the one-entry case
  *

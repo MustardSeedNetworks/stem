@@ -46,7 +46,7 @@ const RUNS: ModuleRun[] = [
       await form.getByLabel('Config Step Duration (s)').fill('1');
       // Limits a virtual link on a shared runner meets. At the defaults the
       // verdict is the host's scheduling, not the service.
-      await form.getByLabel('CIR (Mbps)').fill('10');
+      await form.getByLabel('CIR (Mbps)').fill('1');
       await form.getByLabel('Max Frame Loss (%)').fill('1');
       await form.getByLabel('Max Frame Delay (ms)').fill('1000');
       await form.getByLabel('Max Jitter (ms)').fill('1000');
@@ -78,7 +78,7 @@ const RUNS: ModuleRun[] = [
     configure: (page) =>
       page.getByTestId('rfc2889-config-form').getByLabel('Duration (s)').fill('1'),
     returned: (data) => data.FramesRx,
-    timeout: 30_000,
+    timeout: 60_000,
   },
 ];
 

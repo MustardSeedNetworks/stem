@@ -145,9 +145,15 @@ type Y1564Service struct {
 
 // Y1564StepResult holds results for a single Y.1564 configuration test step.
 type Y1564StepResult struct {
-	Step               uint32
-	OfferedRatePct     float64
-	AchievedRateMbps   float64
+	Step           uint32
+	OfferedRatePct float64
+	// Rates are information rates: frame bits, without preamble or gap.
+	TargetRateMbps   float64
+	OfferedRateMbps  float64
+	ReceivedRateMbps float64
+	GeneratorLimited bool // the test master sent under 99 % of the target
+	// Method says what the rates count.
+	Method             string
 	FramesTx           uint64
 	FramesRx           uint64
 	FLRPct             float64
@@ -176,8 +182,15 @@ type Y1564ConfigResult struct {
 
 // Y1564PerfResult holds Y.1564 performance test results.
 type Y1564PerfResult struct {
-	ServiceID          uint32
-	DurationSec        uint32
+	ServiceID   uint32
+	DurationSec uint32
+	// Rates are information rates: frame bits, without preamble or gap.
+	TargetRateMbps   float64
+	OfferedRateMbps  float64
+	ReceivedRateMbps float64
+	GeneratorLimited bool // the test master sent under 99 % of the target
+	// Method says what the rates count.
+	Method             string
 	FramesTx           uint64
 	FramesRx           uint64
 	FLRPct             float64
@@ -405,19 +418,24 @@ type MEFConfig struct {
 // MEFStepResult is the outcome of a single load step in the MEF/Y.1564
 // step-load test.
 type MEFStepResult struct {
-	StepPct          uint32
-	OfferedRateKbps  uint32
-	AchievedRateKbps uint32
-	FramesTx         uint64
-	FramesRx         uint64
-	FDUs             float64
-	FDMinUs          float64
-	FDMaxUs          float64
-	FDVUs            float64
-	FramesTimed      uint64 // frames whose delay was taken
-	FramesUntimed    uint64 // frames back whose delay could not be taken
-	FLRPct           float64
-	Passed           bool
+	StepPct uint32
+	// Rates are information rates: frame bits, without preamble or gap.
+	TargetRateMbps   float64
+	OfferedRateMbps  float64
+	ReceivedRateMbps float64
+	GeneratorLimited bool // the test master sent under 99 % of the target
+	// Method says what the rates count.
+	Method        string
+	FramesTx      uint64
+	FramesRx      uint64
+	FDUs          float64
+	FDMinUs       float64
+	FDMaxUs       float64
+	FDVUs         float64
+	FramesTimed   uint64 // frames whose delay was taken
+	FramesUntimed uint64 // frames back whose delay could not be taken
+	FLRPct        float64
+	Passed        bool
 }
 
 // MEFConfigResult is the overall outcome of the MEF/Y.1564 configuration
@@ -432,11 +450,17 @@ type MEFConfigResult struct {
 // MEFPerfResult is the outcome of the MEF/Y.1564 sustained performance test
 // run at the target rate for DurationSec.
 type MEFPerfResult struct {
-	ServiceID       string
-	DurationSec     uint32
-	FramesTx        uint64
-	FramesRx        uint64
-	ThroughputKbps  uint32
+	ServiceID   string
+	DurationSec uint32
+	FramesTx    uint64
+	FramesRx    uint64
+	// Rates are information rates: frame bits, without preamble or gap.
+	TargetRateMbps   float64
+	OfferedRateMbps  float64
+	ReceivedRateMbps float64
+	GeneratorLimited bool // the test master sent under 99 % of the target
+	// Method says what the rates count.
+	Method          string
 	FDMinUs         float64
 	FDAvgUs         float64
 	FDMaxUs         float64
@@ -865,3 +889,6 @@ func GetLineRate(_ string) uint64 {
 func CalcPPS(_ uint64, _ uint32) uint64 {
 	return 0
 }
+
+// LineRateBps is 0: a build with no dataplane paces nothing (stub).
+func LineRateBps(string) uint64 { return 0 }

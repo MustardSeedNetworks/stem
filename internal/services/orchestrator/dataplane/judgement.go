@@ -81,13 +81,16 @@ type MEFFullResult struct {
 	Performance *MEFPerfResult   `json:"performance"`
 }
 
-// Judge passes a search that found a rate within the acceptable loss.
+// Judge passes a search that found a rate within the acceptable loss. One the
+// test master could not drive that far found its own limit, not the device's.
 func (r *ThroughputResultCLI) Judge() modtypes.Judgement {
 	switch {
 	case r.OfferedRatePct <= 0:
 		return modtypes.Fail(ErrThroughputNoPassingRate.Error())
 	case r.MaxRatePPS <= 0:
 		return notMeasured(ErrNoTrialsRun)
+	case r.GeneratorLimited:
+		return masterLimited(r.MaxRatePPS)
 	default:
 		return modtypes.Pass()
 	}
@@ -143,6 +146,11 @@ func (r *Y1564ConfigResult) Judge() modtypes.Judgement {
 			return notAllTimed(step.FramesUntimed, step.FramesTimed)
 		}
 	}
+	for _, step := range r.Steps {
+		if r.ServicePass && step.GeneratorLimited {
+			return belowTarget(step.OfferedRateMbps, step.TargetRateMbps)
+		}
+	}
 	return judgeCriteria(r.ServicePass)
 }
 
@@ -153,6 +161,9 @@ func (r *Y1564PerfResult) Judge() modtypes.Judgement {
 	}
 	if r.FramesUntimed > 0 {
 		return notAllTimed(r.FramesUntimed, r.FramesTimed)
+	}
+	if r.ServicePass && r.GeneratorLimited {
+		return belowTarget(r.OfferedRateMbps, r.TargetRateMbps)
 	}
 	return judgeCriteria(r.ServicePass)
 }
@@ -175,6 +186,11 @@ func (r *MEFConfigResult) Judge() modtypes.Judgement {
 			return notAllTimed(step.FramesUntimed, step.FramesTimed)
 		}
 	}
+	for _, step := range r.Steps[:min(int(r.NumSteps), len(r.Steps))] {
+		if r.OverallPassed && step.GeneratorLimited {
+			return belowTarget(step.OfferedRateMbps, step.TargetRateMbps)
+		}
+	}
 	return judgeCriteria(r.OverallPassed)
 }
 
@@ -185,6 +201,9 @@ func (r *MEFPerfResult) Judge() modtypes.Judgement {
 	}
 	if r.FramesUntimed > 0 {
 		return notAllTimed(r.FramesUntimed, r.FramesTimed)
+	}
+	if r.OverallPassed && r.GeneratorLimited {
+		return belowTarget(r.OfferedRateMbps, r.TargetRateMbps)
 	}
 	return judgeCriteria(r.OverallPassed)
 }
@@ -215,6 +234,8 @@ func (r *RFC2889ForwardingResult) Judge() modtypes.Judgement {
 		return notMeasured(ErrNoFramesReturned)
 	case r.MaxRateFps <= 0:
 		return modtypes.Fail(reasonLossTooHigh)
+	case r.GeneratorLimited:
+		return masterLimited(r.MaxRateFps)
 	default:
 		return modtypes.Pass()
 	}
@@ -346,4 +367,20 @@ func (r *TSNFullResult) Judge() modtypes.Judgement {
 // Judge is inconclusive: a raw stream has no threshold.
 func (r *TrafficGenResult) Judge() modtypes.Judgement {
 	return judgeUngraded(r.PacketsSent, r.PacketsRecv)
+}
+
+// belowTarget is a service that met its limits at less than the rate it was to
+// be tested at. One that missed a limit even so has failed.
+func belowTarget(offeredMbps, targetMbps float64) modtypes.Judgement {
+	return modtypes.Inconclusive(fmt.Sprintf(
+		"this computer sent %.2f Mbps of the %.2f Mbps target; the service met its limits at that rate, "+
+			"but was not tested at its target", offeredMbps, targetMbps))
+}
+
+// masterLimited is a search that ended because the test master could send no
+// faster. What it sent is a lower bound on the device, which did nothing wrong.
+func masterLimited(framesPerSecond float64) modtypes.Judgement {
+	return modtypes.Inconclusive(fmt.Sprintf(
+		"this computer sent at most %.0f frames a second; the device returned all of them, "+
+			"so its own limit is at least that and was not found", framesPerSecond))
 }

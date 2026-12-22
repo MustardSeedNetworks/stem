@@ -117,8 +117,8 @@ int main(void)
         return 1;
     }
     const y1564_step_result_t *step = &result.steps[3];
-    failures += check("y1564 100 % step", step->achieved_rate_mbps,
-                      (double)step->frames_tx * 512 * 8 / 1e6);
+    failures +=
+        check("y1564 100 % step", step->offered_rate_mbps, (double)step->frames_tx * 512 * 8 / 1e6);
     rfc2544_cleanup(ctx);
 
     return failures > 0 ? 1 : 0;

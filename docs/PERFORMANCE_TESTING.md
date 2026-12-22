@@ -45,6 +45,30 @@ number of frames timed. If a frame came back and could not be timed, the run
 ends in an error that says how many, because its delay limits were not judged
 on every frame.
 
+### When the test master is the limit
+
+A computer that cannot send as fast as a test needs has not tested the device, so
+the result is inconclusive: neither a pass nor a fail. The figures are kept.
+
+- `rfc2544_throughput` and `rfc2889_forwarding`: the search stopped because the
+  computer could send no faster. The rate it reached is a lower bound; the
+  device's own limit is higher and was not found. Each frame size has its own
+  verdict, so the sizes that were measured keep theirs.
+- `y1564_*` and `mef_*`: less than 99 % of the target rate was sent. A service that
+  missed a limit even so has failed.
+
+To get a verdict, use larger frames, test over a slower port, or run Stem on a
+faster computer.
+
+### What the CIR counts
+
+The CIR is an information rate: it counts the bits of each frame from the first
+MAC address bit to the last FCS bit. The line also carries 20 bytes of preamble
+and gap with each frame, so a 1 Gb/s line carries a CIR of up to 986.99 Mbps with
+1518-byte frames and 864.86 Mbps with 128-byte ones. Stem refuses a CIR that does
+not fit and names the highest that does. Every result gives the target, offered
+and received rates in the same units.
+
 ---
 
 ## 2. Requirements

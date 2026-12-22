@@ -40,6 +40,7 @@ cleanup() {
   # The peer's processes are the namespace's only ones.
   sudo ip netns pids "$netns" 2>/dev/null | xargs -r sudo kill 2>/dev/null || true
   sudo ip netns del "$netns" 2>/dev/null || true
+  sudo umount "/sys/class/net/$near/speed" 2>/dev/null || true
   sudo ip link del "$near" 2>/dev/null || true
   if [ "$exit_status" -ne 0 ]; then
     for log in master peer reflect; do
@@ -65,6 +66,11 @@ sudo ip netns add "$netns"
 sudo ip link add "$near" type veth peer name "$far" netns "$netns"
 sudo ip addr add "$near_ip/30" dev "$near"
 sudo ip link set "$near" up
+# A veth claims 10 Gb/s, which no software generator fills with small frames, and
+# a test the master cannot drive is inconclusive (stem#2549). ethtool
+# cannot set a veth's speed, so give the dataplane a line rate it can reach.
+printf '20\n' >"$run_dir/speed"
+sudo mount --bind "$run_dir/speed" "/sys/class/net/$near/speed"
 sudo ip netns exec "$netns" ip addr add "$far_ip/30" dev "$far"
 sudo ip netns exec "$netns" ip link set lo up
 sudo ip netns exec "$netns" ip link set "$far" up

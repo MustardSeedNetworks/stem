@@ -291,6 +291,26 @@ TEST(pacing_wait_claims_the_slots_a_late_generator_owes)
     pacing_destroy(pacer);
 }
 
+/* The slots a second holds, whatever the rate: whole frames a second and whole
+ * nanoseconds each put the rate off what was asked (stem#2549). The pacer is
+ * driven by its own clock, so the count is taken over real time. */
+TEST(pacing_rate_is_not_rounded)
+{
+    /* 7.5 frames a second of 64 bytes; whole frames a second gave 7. */
+    pacing_ctx_t *pacer = pacing_create(5040, 64, 100.0);
+    ASSERT_NOT_NULL(pacer);
+    uint64_t first = 0;
+    uint64_t last  = 0;
+    ASSERT_EQ(1, pacing_wait(pacer, 1, &first));
+    for (int i = 0; i < 3; i++) {
+        ASSERT_EQ(1, pacing_wait(pacer, 1, &last));
+    }
+    /* Three intervals of 133.33 ms; at 7 a second they take 428.6 ms. */
+    ASSERT_GE(last - first, 395000000ULL);
+    ASSERT_LE(last - first, 420000000ULL);
+    pacing_destroy(pacer);
+}
+
 TEST(pacing_wait_forgives_debt_beyond_the_burst)
 {
     pacing_ctx_t *pacer = pacing_create(SLOT_LINE_RATE, 64, 100.0);
@@ -345,6 +365,7 @@ int main(void)
     RUN_TEST(pacing_wait_on_schedule_sends_one_frame_a_slot);
     RUN_TEST(pacing_wait_claims_the_slots_a_late_generator_owes);
     RUN_TEST(pacing_wait_forgives_debt_beyond_the_burst);
+    RUN_TEST(pacing_rate_is_not_rounded);
 
     TEST_SUMMARY();
 

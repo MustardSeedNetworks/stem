@@ -95,7 +95,7 @@ test.describe('a run is judged by its criteria', () => {
       '-t',
       'y1564_config',
       '--cir',
-      '10',
+      '1',
       '--duration',
       '1',
       '--frame-sizes',

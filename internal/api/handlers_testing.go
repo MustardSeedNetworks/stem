@@ -88,6 +88,11 @@ func (s *Server) handleTestStart(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if cirErr := checkCIRFitsTheLine(plan.Steps, s.lineRate(iface)); cirErr != nil {
+		writeError(w, r, cirErr)
+		return
+	}
+
 	if len(plan.Steps) == 1 && plan.Steps[0].Module == moduleReflector {
 		s.startReflectorRequest(w, r, req, iface, plan.Steps[0])
 		return

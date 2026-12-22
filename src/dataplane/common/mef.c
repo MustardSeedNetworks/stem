@@ -48,6 +48,14 @@ void mef_default_bandwidth_profile(mef_bandwidth_profile_t *profile)
     profile->coupling_flag = false;
 }
 
+/* Information rate of the frames that came back, over the time spent sending. */
+static double received_mbps(const trial_result_t *trial, uint32_t frame_size)
+{
+    return trial->elapsed_sec > 0
+               ? (double)trial->packets_recv * frame_size * 8.0 / (trial->elapsed_sec * 1e6)
+               : 0.0;
+}
+
 /**
  * Initialize default SLA parameters
  */
@@ -121,20 +129,21 @@ int mef_config_test(rfc2544_ctx_t *ctx, const mef_config_t *config, mef_config_r
     }
 
     for (uint32_t s = 0; s < num_steps && !ctx->cancel_requested; s++) {
-        uint32_t step_cir_kbps = (config->bw_profile.cir_kbps * steps[s]) / 100;
+        const double step_mbps = config->bw_profile.cir_kbps / 1000.0 * steps[s] / 100.0;
 
-        rfc2544_log(LOG_INFO, "Step %u: Testing at %u%% CIR (%u kbps)", s + 1, steps[s],
-                    step_cir_kbps);
+        rfc2544_log(LOG_INFO, "Step %u: Testing at %u%% CIR (%.3f Mbps)", s + 1, steps[s],
+                    step_mbps);
 
         mef_step_result_t *step = &result->steps[s];
         step->step_pct          = steps[s];
-        step->offered_rate_kbps = step_cir_kbps;
         step->passed            = true;
 
-        /* Calculate rate percentage for trial */
-        double rate_pct = (step_cir_kbps * 1000.0 * 100.0) / (double)ctx->line_rate;
-        if (rate_pct > 100.0) {
-            rate_pct = 100.0;
+        const double rate_pct =
+            information_rate_load_pct(ctx->line_rate, config->frame_size, step_mbps);
+        if (rate_pct > 100.0 + LOAD_EPSILON_PCT) {
+            rfc2544_log(LOG_ERROR, "%.3f Mbps with preamble and gap needs %.1f%% of the line",
+                        step_mbps, rate_pct);
+            return -ERANGE;
         }
 
         /* Enable latency measurement */
@@ -152,7 +161,11 @@ int mef_config_test(rfc2544_ctx_t *ctx, const mef_config_t *config, mef_config_r
         }
 
         /* Record results */
-        step->achieved_rate_kbps = (uint32_t)(trial.achieved_mbps * 1000.0);
+        step->target_rate_mbps   = step_mbps;
+        step->offered_rate_mbps  = trial.achieved_mbps;
+        step->received_rate_mbps = received_mbps(&trial, config->frame_size);
+        step->generator_limited  = information_rate_short(trial.packets_sent, config->frame_size,
+                                                          step_mbps, trial.elapsed_sec);
         step->frames_tx          = trial.packets_sent;
         step->frames_rx          = trial.packets_recv;
 
@@ -176,9 +189,9 @@ int mef_config_test(rfc2544_ctx_t *ctx, const mef_config_t *config, mef_config_r
             all_passed   = false;
         }
 
-        rfc2544_log(LOG_INFO, "  Achieved: %u kbps, FD: %.1f us, FDV: %.1f us, FLR: %.4f%% - %s",
-                    step->achieved_rate_kbps, step->fd_us, step->fdv_us, step->flr_pct,
-                    step->passed ? "PASS" : "FAIL");
+        rfc2544_log(LOG_INFO, "  Received: %u kbps, FD: %.1f us, FDV: %.1f us, FLR: %.4f%% - %s",
+                    (uint32_t)(step->received_rate_mbps * 1000), step->fd_us, step->fdv_us,
+                    step->flr_pct, step->passed ? "PASS" : "FAIL");
     }
 
     result->num_steps      = num_steps;
@@ -216,10 +229,12 @@ int mef_perf_test(rfc2544_ctx_t *ctx, const mef_config_t *config, mef_perf_resul
         return -EINVAL;
     }
 
-    /* Calculate rate for CIR */
-    double rate_pct = (config->bw_profile.cir_kbps * 1000.0 * 100.0) / (double)ctx->line_rate;
-    if (rate_pct > 100.0) {
-        rate_pct = 100.0;
+    const double cir_mbps = config->bw_profile.cir_kbps / 1000.0;
+    const double rate_pct = information_rate_load_pct(ctx->line_rate, config->frame_size, cir_mbps);
+    if (rate_pct > 100.0 + LOAD_EPSILON_PCT) {
+        rfc2544_log(LOG_ERROR, "%.3f Mbps with preamble and gap needs %.1f%% of the line", cir_mbps,
+                    rate_pct);
+        return -ERANGE;
     }
 
     /* Enable latency measurement */
@@ -236,9 +251,13 @@ int mef_perf_test(rfc2544_ctx_t *ctx, const mef_config_t *config, mef_perf_resul
     }
 
     /* Record results */
-    result->frames_tx       = trial.packets_sent;
-    result->frames_rx       = trial.packets_recv;
-    result->throughput_kbps = (uint32_t)(trial.achieved_mbps * 1000.0);
+    result->frames_tx          = trial.packets_sent;
+    result->frames_rx          = trial.packets_recv;
+    result->target_rate_mbps   = cir_mbps;
+    result->offered_rate_mbps  = trial.achieved_mbps;
+    result->received_rate_mbps = received_mbps(&trial, config->frame_size);
+    result->generator_limited =
+        information_rate_short(trial.packets_sent, config->frame_size, cir_mbps, trial.elapsed_sec);
 
     /* Delay in microseconds */
     result->fd_avg_us      = trial.latency.avg_ns / 1000.0;
@@ -273,7 +292,7 @@ int mef_perf_test(rfc2544_ctx_t *ctx, const mef_config_t *config, mef_perf_resul
         result->fd_passed && result->fdv_passed && result->flr_passed && result->avail_passed;
 
     rfc2544_log(LOG_INFO, "Performance Results:");
-    rfc2544_log(LOG_INFO, "  Throughput: %u kbps", result->throughput_kbps);
+    rfc2544_log(LOG_INFO, "  Received: %.3f Mbps", result->received_rate_mbps);
     rfc2544_log(LOG_INFO, "  FD: avg=%.1f, min=%.1f, max=%.1f us", result->fd_avg_us,
                 result->fd_min_us, result->fd_max_us);
     rfc2544_log(LOG_INFO, "  FDV: %.1f us, FLR: %.4f%%", result->fdv_us, result->flr_pct);
@@ -371,8 +390,8 @@ void mef_print_config_results(const mef_config_result_t *result)
     for (uint32_t i = 0; i < result->num_steps; i++) {
         const mef_step_result_t *step = &result->steps[i];
         printf("Step %u (%u%% CIR):\n", i + 1, step->step_pct);
-        printf("  Offered:  %u kbps\n", step->offered_rate_kbps);
-        printf("  Achieved: %u kbps\n", step->achieved_rate_kbps);
+        printf("  Offered:  %u kbps\n", (uint32_t)(step->offered_rate_mbps * 1000));
+        printf("  Received: %u kbps\n", (uint32_t)(step->received_rate_mbps * 1000));
         printf("  FD:       %.1f us (min=%.1f, max=%.1f)\n", step->fd_us, step->fd_min_us,
                step->fd_max_us);
         printf("  FDV:      %.1f us\n", step->fdv_us);
@@ -391,7 +410,7 @@ void mef_print_perf_results(const mef_perf_result_t *result)
     printf("Service ID: %s\n", result->service_id);
     printf("Duration: %u sec\n", result->duration_sec);
     printf("\nThroughput:\n");
-    printf("  Achieved Rate:    %u kbps\n", result->throughput_kbps);
+    printf("  Received Rate:    %u kbps\n", (uint32_t)(result->received_rate_mbps * 1000));
     printf("  Frames TX/RX:     %" PRIu64 " / %" PRIu64 "\n", result->frames_tx, result->frames_rx);
     printf("\nLatency:\n");
     printf("  Frame Delay:      avg=%.1f, min=%.1f, max=%.1f us\n", result->fd_avg_us,
@@ -422,16 +441,16 @@ static void mef_print_json(const mef_config_result_t *config_result,
             }
             printf("{\"step_pct\":%u,"
                    "\"offered_rate_kbps\":%u,"
-                   "\"achieved_rate_kbps\":%u,"
+                   "\"received_rate_kbps\":%u,"
                    "\"fd_us\":%.1f,"
                    "\"fd_min_us\":%.1f,"
                    "\"fd_max_us\":%.1f,"
                    "\"fdv_us\":%.1f,"
                    "\"flr_pct\":%.4f,"
                    "\"passed\":%s}",
-                   step->step_pct, step->offered_rate_kbps, step->achieved_rate_kbps, step->fd_us,
-                   step->fd_min_us, step->fd_max_us, step->fdv_us, step->flr_pct,
-                   step->passed ? "true" : "false");
+                   step->step_pct, (uint32_t)(step->offered_rate_mbps * 1000),
+                   (uint32_t)(step->received_rate_mbps * 1000), step->fd_us, step->fd_min_us,
+                   step->fd_max_us, step->fdv_us, step->flr_pct, step->passed ? "true" : "false");
         }
         printf("]}");
     } else {
@@ -455,11 +474,11 @@ static void mef_print_json(const mef_config_result_t *config_result,
                "\"flr_passed\":%s,"
                "\"avail_passed\":%s,"
                "\"overall_passed\":%s}",
-               perf_result->service_id, perf_result->duration_sec, perf_result->throughput_kbps,
-               perf_result->frames_tx, perf_result->frames_rx, perf_result->fd_avg_us,
-               perf_result->fd_min_us, perf_result->fd_max_us, perf_result->fdv_us,
-               perf_result->flr_pct, perf_result->availability_pct,
-               perf_result->fd_passed ? "true" : "false",
+               perf_result->service_id, perf_result->duration_sec,
+               (uint32_t)(perf_result->received_rate_mbps * 1000), perf_result->frames_tx,
+               perf_result->frames_rx, perf_result->fd_avg_us, perf_result->fd_min_us,
+               perf_result->fd_max_us, perf_result->fdv_us, perf_result->flr_pct,
+               perf_result->availability_pct, perf_result->fd_passed ? "true" : "false",
                perf_result->fdv_passed ? "true" : "false",
                perf_result->flr_passed ? "true" : "false",
                perf_result->avail_passed ? "true" : "false",
@@ -474,13 +493,14 @@ static void mef_print_csv(const mef_config_result_t *config_result,
                           const mef_perf_result_t   *perf_result)
 {
     if (config_result) {
-        printf("test_phase,service_id,step_pct,offered_kbps,achieved_kbps,fd_us,fdv_us,flr_pct,"
+        printf("test_phase,service_id,step_pct,offered_kbps,received_kbps,fd_us,fdv_us,flr_pct,"
                "result\n");
         for (uint32_t i = 0; i < config_result->num_steps; i++) {
             const mef_step_result_t *step = &config_result->steps[i];
             printf("config,%s,%u,%u,%u,%.1f,%.1f,%.4f,%s\n", config_result->service_id,
-                   step->step_pct, step->offered_rate_kbps, step->achieved_rate_kbps, step->fd_us,
-                   step->fdv_us, step->flr_pct, step->passed ? "PASS" : "FAIL");
+                   step->step_pct, (uint32_t)(step->offered_rate_mbps * 1000),
+                   (uint32_t)(step->received_rate_mbps * 1000), step->fd_us, step->fdv_us,
+                   step->flr_pct, step->passed ? "PASS" : "FAIL");
         }
     }
     if (perf_result) {
@@ -489,9 +509,10 @@ static void mef_print_csv(const mef_config_result_t *config_result,
                    "fd_avg_us,fdv_us,flr_pct,availability_pct,result\n");
         }
         printf("perf,%s,%u,%u,%" PRIu64 ",%" PRIu64 ",%.1f,%.1f,%.4f,%.4f,%s\n",
-               perf_result->service_id, perf_result->duration_sec, perf_result->throughput_kbps,
-               perf_result->frames_tx, perf_result->frames_rx, perf_result->fd_avg_us,
-               perf_result->fdv_us, perf_result->flr_pct, perf_result->availability_pct,
+               perf_result->service_id, perf_result->duration_sec,
+               (uint32_t)(perf_result->received_rate_mbps * 1000), perf_result->frames_tx,
+               perf_result->frames_rx, perf_result->fd_avg_us, perf_result->fdv_us,
+               perf_result->flr_pct, perf_result->availability_pct,
                perf_result->overall_passed ? "PASS" : "FAIL");
     }
 }
