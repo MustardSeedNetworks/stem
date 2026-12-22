@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../../i18n';
+import { fetchTokens } from '../../lib/apiTokens';
 import { invalidateCsrfToken } from '../../lib/csrf';
 import { useAuthStore } from '../../stores/auth-store';
 import { createAccountAdapter } from './adapters';
@@ -9,6 +10,10 @@ import type { AuthCopyT } from './authCopy';
 vi.mock('./authApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./authApi')>()),
   changePassword: vi.fn(),
+}));
+vi.mock('../../lib/apiTokens', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../lib/apiTokens')>()),
+  fetchTokens: vi.fn(),
 }));
 vi.mock('../../lib/csrf', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../lib/csrf')>()),
@@ -42,6 +47,34 @@ describe('AccountAdapter.changePassword', () => {
     expect(invalidateCsrfToken).toHaveBeenCalled();
     expect(recheck).not.toHaveBeenCalled();
     expect(useAuthStore.getState().isAuthenticated).toBe(true);
+  });
+
+  it('counts the API tokens in force, and says when a change revoked them', async () => {
+    const token = { id: 'a', name: 'ci', scope: 'read', hint: 'x', createdAt: '2026-12-01' };
+    vi.mocked(fetchTokens).mockResolvedValue({
+      tokens: [
+        { ...token, scope: 'read' },
+        { ...token, id: 'b', scope: 'run', expiresAt: '2026-01-01T00:00:00Z' },
+      ],
+      limit: 50,
+    });
+    vi.mocked(changePassword).mockResolvedValue(true);
+    const revoked = vi.fn();
+    const adapter = createAccountAdapter(t, vi.fn(), revoked);
+
+    await expect(adapter.apiTokens?.count(signal)).resolves.toBe(1);
+    expect(adapter.apiTokens?.staying(1)).toBe('1 API token stays active after the change.');
+
+    await adapter.changePassword(input, signal);
+    expect(revoked).not.toHaveBeenCalled();
+    await adapter.changePassword({ ...input, revokeApiTokens: true }, signal);
+    expect(changePassword).toHaveBeenLastCalledWith(
+      input.currentPassword,
+      input.newPassword,
+      true,
+      signal,
+    );
+    expect(revoked).toHaveBeenCalledOnce();
   });
 
   it('re-checks the sign-in gate when the change left this browser signed out', async () => {
