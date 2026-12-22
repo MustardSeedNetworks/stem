@@ -41,6 +41,9 @@ fi
 # The Applications entry the .pkg installs, which runs `stem open`.
 rm -rf /Applications/Stem.app
 
+# Where install-ca records what it trusted; empty once that trust is gone.
+rmdir "/Library/Application Support/Stem" 2>/dev/null || true
+
 # Forget the package receipts, or macOS still lists Stem as installed.
 for id in com.stem.pkg com.stem.trust.pkg com.stem.autoupdate.pkg com.stem.open-setup.pkg; do
     pkgutil --forget "$id" >/dev/null 2>&1 || true
