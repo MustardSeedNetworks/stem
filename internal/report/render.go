@@ -31,11 +31,20 @@ const (
 	bodySize      = 9.5
 	footerSize    = 8.0
 	lineSpacing   = 1.4
-	sectionGap    = 16.0
+	sectionGap    = 14.0
 	paragraphGap  = 4.0
 	ruleWidth     = 0.6
 	ruleGap       = 5.0
 	keepWithLines = 3 // Lines that must fit under a heading for it to stay on the page.
+	bannerSize    = 15.0
+	badgeSize     = 10.0
+	bannerPad     = 9.0
+	badgePad      = 5.0
+	barWidth      = 4.0
+	verdictGap    = 10.0
+	tableSize     = 8.5
+	cellPad       = 4.0
+	firstColumn   = 1.6 // Width of a table's first column against the others.
 )
 
 type color struct{ r, g, b uint8 }
@@ -43,6 +52,19 @@ type color struct{ r, g, b uint8 }
 func ink() color   { return color{0x1f, 0x29, 0x37} }
 func muted() color { return color{0x5b, 0x65, 0x73} }
 func rule() color  { return color{0xd0, 0xd5, 0xdc} }
+func shade() color { return color{0xf3, 0xf5, 0xf8} }
+
+// colors are an outcome's ink and the tint behind it.
+func (o Outcome) colors() (color, color) {
+	switch o {
+	case Pass:
+		return color{0x16, 0x65, 0x34}, color{0xe9, 0xf6, 0xee}
+	case Fail:
+		return color{0xb4, 0x23, 0x18}, color{0xfd, 0xed, 0xeb}
+	case Inconclusive:
+	}
+	return color{0x8a, 0x4b, 0x08}, color{0xfd, 0xf3, 0xe1}
+}
 
 // canvas lays text out down a page and starts the next page when one is full.
 type canvas struct {
@@ -58,10 +80,24 @@ func Render(doc Document) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	if err = c.mark(doc.Product); err != nil {
+		return nil, err
+	}
 	if err = c.title(doc.Title, doc.Subtitle); err != nil {
 		return nil, err
 	}
-	for _, section := range doc.Sections {
+	if doc.Verdict != nil {
+		c.y += verdictGap
+		if err = c.verdict(*doc.Verdict, bannerSize, bannerPad); err != nil {
+			return nil, err
+		}
+	}
+	for i, section := range doc.Sections {
+		if i+1 < len(doc.Sections) && doc.Sections[i+1].WithPrevious {
+			if err = c.keepTogether(doc, section, doc.Sections[i+1]); err != nil {
+				return nil, err
+			}
+		}
 		if err = c.section(section); err != nil {
 			return nil, fmt.Errorf("section %q: %w", section.Heading, err)
 		}
@@ -163,6 +199,24 @@ func (c *canvas) text(text string, size float64) error {
 	return nil
 }
 
+// keepTogether starts a new page for the sections if they fit on one page but
+// not on what is left of this one.
+func (c *canvas) keepTogether(doc Document, sections ...Section) error {
+	trial, err := newCanvas(doc)
+	if err != nil {
+		return err
+	}
+	for _, section := range sections {
+		if err = trial.section(section); err != nil {
+			return err
+		}
+	}
+	if trial.pdf.GetNumberOfPages() == 1 {
+		c.room(trial.y - margin)
+	}
+	return nil
+}
+
 func (c *canvas) line() {
 	r := rule()
 	c.pdf.SetStrokeColor(r.r, r.g, r.b)
@@ -197,8 +251,19 @@ func (c *canvas) section(section Section) error {
 	}
 	c.line()
 	c.y += ruleGap
+	if section.Verdict != nil {
+		if err := c.verdict(*section.Verdict, badgeSize, badgePad); err != nil {
+			return err
+		}
+		c.y += ruleGap
+	}
 	for _, field := range section.Fields {
 		if err := c.field(field); err != nil {
+			return err
+		}
+	}
+	for _, table := range section.Tables {
+		if err := c.table(table); err != nil {
 			return err
 		}
 	}
@@ -243,6 +308,182 @@ func (c *canvas) field(field Field) error {
 		}
 		c.y += bodySize * lineSpacing
 	}
+	return nil
+}
+
+// verdict draws the outcome as a tinted box: the label, then the reason.
+func (c *canvas) verdict(verdict Verdict, size, pad float64) error {
+	strong, tint := verdict.Outcome.colors()
+	if err := c.font(regular, bodySize, ink()); err != nil {
+		return err
+	}
+	var reason []string
+	if verdict.Reason != "" {
+		var err error
+		if reason, err = c.wrap(verdict.Reason, c.width()-barWidth-2*pad); err != nil {
+			return err
+		}
+	}
+	height := 2*pad + size*lineSpacing + float64(len(reason))*bodySize*lineSpacing
+	c.room(height)
+	c.fill(margin, c.y, c.width(), height, tint)
+	c.fill(margin, c.y, barWidth, height, strong)
+	x := margin + barWidth + pad
+	y := c.y + pad
+	if err := c.font(bold, size, strong); err != nil {
+		return err
+	}
+	if err := c.put(x, y, norm.NFC.String(verdict.Label)); err != nil {
+		return err
+	}
+	y += size * lineSpacing
+	if err := c.font(regular, bodySize, ink()); err != nil {
+		return err
+	}
+	for _, line := range reason {
+		if err := c.put(x, y, line); err != nil {
+			return err
+		}
+		y += bodySize * lineSpacing
+	}
+	c.y += height
+	return nil
+}
+
+func (c *canvas) fill(x, y, width, height float64, with color) {
+	c.pdf.SetFillColor(with.r, with.g, with.b)
+	c.pdf.RectFromUpperLeftWithStyle(x, y, width, height, "F")
+}
+
+// table draws the grid.
+func (c *canvas) table(table Table) error {
+	c.y += sectionGap / 2
+	columns := len(table.Columns)
+	header := Row{Cells: table.Columns}
+	whole, err := c.rowHeight(header, columns, bold)
+	if err != nil {
+		return err
+	}
+	if table.Title != "" {
+		whole += bodySize*lineSpacing + cellPad
+	}
+	for _, row := range table.Rows {
+		height, heightErr := c.rowHeight(row, columns, regular)
+		if heightErr != nil {
+			return heightErr
+		}
+		whole += height
+	}
+	// A table longer than a page starts here only if a few rows of it fit.
+	if whole > c.page.H-2*margin-footerHeight {
+		whole = (keepWithLines + 1) * (tableSize*lineSpacing + 2*cellPad)
+	}
+	c.room(whole)
+	if table.Title != "" {
+		if err = c.font(bold, bodySize, ink()); err != nil {
+			return err
+		}
+		if err = c.text(table.Title, bodySize); err != nil {
+			return err
+		}
+		c.y += cellPad
+	}
+	if err = c.row(header, columns, bold); err != nil {
+		return err
+	}
+	for _, row := range table.Rows {
+		if err = c.bodyRow(header, row, columns); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// bodyRow draws a row, under the header again when it starts a page.
+func (c *canvas) bodyRow(header, row Row, columns int) error {
+	height, err := c.rowHeight(row, columns, regular)
+	if err != nil {
+		return err
+	}
+	pages := c.pdf.GetNumberOfPages()
+	c.room(height)
+	if c.pdf.GetNumberOfPages() > pages {
+		if err = c.row(header, columns, bold); err != nil {
+			return err
+		}
+	}
+	return c.row(row, columns, regular)
+}
+
+// columnWidth is the width of a column, the first being wider for its names.
+func (c *canvas) columnWidth(column, columns int) float64 {
+	unit := c.width() / (float64(columns-1) + firstColumn)
+	if column == 0 {
+		return unit * firstColumn
+	}
+	return unit
+}
+
+func (c *canvas) wrapCells(cells []string, columns int, name string) ([][]string, int, error) {
+	if len(cells) != columns {
+		return nil, 0, fmt.Errorf("a table row has %d cells for %d columns", len(cells), columns)
+	}
+	if err := c.font(name, tableSize, ink()); err != nil {
+		return nil, 0, err
+	}
+	wrapped := make([][]string, len(cells))
+	tallest := 0
+	for i, cell := range cells {
+		lines, err := c.wrap(cell, c.columnWidth(i, columns)-2*cellPad)
+		if err != nil {
+			return nil, 0, err
+		}
+		wrapped[i] = lines
+		tallest = max(tallest, len(lines))
+	}
+	return wrapped, tallest, nil
+}
+
+func (c *canvas) rowHeight(row Row, columns int, name string) (float64, error) {
+	_, lines, err := c.wrapCells(row.Cells, columns, name)
+	return float64(lines)*tableSize*lineSpacing + 2*cellPad, err
+}
+
+func (c *canvas) row(row Row, columns int, name string) error {
+	wrapped, lines, err := c.wrapCells(row.Cells, columns, name)
+	if err != nil {
+		return err
+	}
+	height := float64(lines)*tableSize*lineSpacing + 2*cellPad
+	if name == bold {
+		c.fill(margin, c.y, c.width(), height, shade())
+	}
+	x := margin
+	for i, cell := range wrapped {
+		if row.Failed && i == len(wrapped)-1 {
+			strong, _ := Fail.colors()
+			if err = c.font(bold, tableSize, strong); err != nil {
+				return err
+			}
+		}
+		width := c.columnWidth(i, columns)
+		for j, line := range cell {
+			at := x + cellPad
+			if i > 0 {
+				measured, measureErr := c.pdf.MeasureTextWidth(line)
+				if measureErr != nil {
+					return measureErr
+				}
+				at = x + width - cellPad - measured
+			}
+			if err = c.put(at, c.y+cellPad+float64(j)*tableSize*lineSpacing, line); err != nil {
+				return err
+			}
+		}
+		x += width
+	}
+	c.y += height
+	c.line()
 	return nil
 }
 
