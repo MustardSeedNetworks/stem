@@ -1187,11 +1187,13 @@ int run_trial_mix(rfc2544_ctx_t *ctx, const imix_config_t *mix, double rate_pct,
         } while (!pacing_due(pacer) && !ctx->cancel_requested);
     }
 
+    /* The wait for stragglers sends nothing, so it is not part of the time the
+     * rates are over. */
+    const double elapsed = trial_timer_elapsed(timer);
     drain_stragglers(ctx, wctx, rx_pkts, &rx, packets_sent);
     report_kernel_drops(ctx, wctx);
 
     /* Calculate results */
-    double elapsed       = trial_timer_elapsed(timer);
     result->packets_sent = packets_sent;
     result->packets_recv = rx.packets_recv;
     result->bytes_sent   = bytes_sent;
@@ -1399,11 +1401,13 @@ int run_trial_custom(rfc2544_ctx_t *ctx, uint32_t frame_size, double rate_pct,
         } while (!pacing_due(pacer) && !ctx->cancel_requested);
     }
 
+    /* The wait for stragglers sends nothing, so it is not part of the time the
+     * rates are over. */
+    const double elapsed = trial_timer_elapsed(timer);
     drain_stragglers(ctx, wctx, rx_pkts, &rx, packets_sent);
     report_kernel_drops(ctx, wctx);
 
     /* Calculate results */
-    double elapsed       = trial_timer_elapsed(timer);
     result->packets_sent = packets_sent;
     result->packets_recv = rx.packets_recv;
     result->bytes_sent   = bytes_sent;
@@ -1548,12 +1552,13 @@ int run_probe_trial(rfc2544_ctx_t *ctx, uint32_t frame_size, uint32_t count, uin
         }
     }
 
+    const uint64_t sending_ns = get_timestamp_ns() - start_ns;
     drain_stragglers(ctx, wctx, rx_pkts, &rx, packets_sent);
 
     result->packets_sent = packets_sent;
     result->packets_recv = rx.packets_recv;
     result->bytes_sent   = packets_sent * frame_size;
-    result->elapsed_sec  = (double)(get_timestamp_ns() - start_ns) / NS_PER_SEC;
+    result->elapsed_sec  = (double)sending_ns / NS_PER_SEC;
     if (packets_sent > 0 && rx.packets_recv < packets_sent) {
         result->loss_pct = 100.0 * (double)(packets_sent - rx.packets_recv) / packets_sent;
     }

@@ -521,6 +521,10 @@ static int y1564_run_step(rfc2544_ctx_t *ctx, const y1564_service_t *service, do
         } while (!pacing_due(pacer) && !rfc2544_is_cancelled(ctx));
     }
 
+    /* The wait for stragglers below sends nothing, so it is not part of the time
+     * the rate is over. */
+    const double elapsed = trial_timer_elapsed(timer);
+
     /* Collect the replies still in flight, polling rather than sleeping so a
      * late reply is timed as it arrives (#1681). */
     uint64_t drain_until = get_timestamp_ns() + STRAGGLER_WAIT_NS;
@@ -540,7 +544,6 @@ static int y1564_run_step(rfc2544_ctx_t *ctx, const y1564_service_t *service, do
     }
 
     /* Calculate results */
-    double elapsed            = trial_timer_elapsed(timer);
     result->frames_tx         = frames_tx;
     result->frames_rx         = frames_rx;
     result->elapsed_sec       = elapsed;
