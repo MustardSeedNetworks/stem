@@ -407,5 +407,34 @@
     "copy": "Copy",
     "copied": "Copied",
     "copyFailed": "Copy failed"
+  },
+  "pairing": {
+    "title": "Pairing",
+    "description": "Some tests need a reflector that acts for one test master only: broadcast forwarding, and tests over real TCP connections. Other tests work without pairing.",
+    "on": "Paired",
+    "off": "Not paired",
+    "session": "In use by {{peer}} until {{ends}}",
+    "make": "Make a pairing code",
+    "replace": "Replace the pairing code",
+    "turnOff": "Turn pairing off",
+    "codeOnce": "Copy this code to the test master now. It is not shown again, and anyone who has it can use this reflector.",
+    "codeCopied": "I have copied it",
+    "fingerprint": "Certificate fingerprint",
+    "firewall": "If this computer has a firewall, open TCP port {{port}}. Stem cannot do this for you.",
+    "makeBody": "This opens a port on this computer. Only a test master with the code can use it.",
+    "replaceBody": "The code in use stops working at once, and a test that is running with it ends. Pair the test master again with the new code.",
+    "hostLabel": "This reflector's address",
+    "hostHint": "As the test master reaches it: an IP address or a name, with no port.",
+    "passwordHint": "Confirms that an administrator opens the port."
+  },
+  "paired": {
+    "title": "Paired reflector",
+    "description": "Broadcast forwarding, and tests over real TCP connections, need a reflector that this test master is paired with.",
+    "with": "Paired with {{address}}",
+    "forget": "Forget this reflector",
+    "forgetNote": "Forgetting it here does not stop the code from working. To do that, replace the code or turn pairing off on the reflector.",
+    "codeLabel": "Pairing code",
+    "codeHint": "Make one on the reflector, on its Reflector page.",
+    "pair": "Pair"
   }
 }

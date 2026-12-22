@@ -407,5 +407,34 @@
     "copy": "Copiar",
     "copied": "Copiado",
     "copyFailed": "No se pudo copiar"
+  },
+  "pairing": {
+    "title": "Emparejamiento",
+    "description": "Algunas pruebas necesitan un reflector que actúe para un solo maestro de pruebas: el reenvío de difusión y las pruebas sobre conexiones TCP reales. Las demás funcionan sin emparejar.",
+    "on": "Emparejado",
+    "off": "Sin emparejar",
+    "session": "En uso por {{peer}} hasta las {{ends}}",
+    "make": "Crear un código de emparejamiento",
+    "replace": "Sustituir el código de emparejamiento",
+    "turnOff": "Desactivar el emparejamiento",
+    "codeOnce": "Copie ahora este código en el maestro de pruebas. No se vuelve a mostrar, y quien lo tenga puede usar este reflector.",
+    "codeCopied": "Ya lo he copiado",
+    "fingerprint": "Huella del certificado",
+    "firewall": "Si este equipo tiene un cortafuegos, abra el puerto TCP {{port}}. Stem no puede hacerlo.",
+    "makeBody": "Esto abre un puerto en este equipo. Solo puede usarlo un maestro de pruebas con el código.",
+    "replaceBody": "El código en uso deja de funcionar al instante, y la prueba en curso con él termina. Vuelva a emparejar el maestro de pruebas con el código nuevo.",
+    "hostLabel": "Dirección de este reflector",
+    "hostHint": "Tal como la alcanza el maestro de pruebas: una dirección IP o un nombre, sin puerto.",
+    "passwordHint": "Confirma que un administrador abre el puerto."
+  },
+  "paired": {
+    "title": "Reflector emparejado",
+    "description": "El reenvío de difusión y las pruebas sobre conexiones TCP reales necesitan un reflector emparejado con este maestro de pruebas.",
+    "with": "Emparejado con {{address}}",
+    "forget": "Olvidar este reflector",
+    "forgetNote": "Olvidarlo aquí no anula el código. Para anularlo, sustituya el código o desactive el emparejamiento en el reflector.",
+    "codeLabel": "Código de emparejamiento",
+    "codeHint": "Créelo en el reflector, en su página Reflector.",
+    "pair": "Emparejar"
   }
 }

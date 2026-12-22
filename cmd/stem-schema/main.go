@@ -81,6 +81,23 @@ func schemaTargets() []schemaTarget {
 			title:    "ReadinessResponse",
 		},
 		{
+			// The Reflector page's Pairing card (ADR-0017). It has no code in
+			// it: only the answer that makes a code does.
+			value:    &api.ReflectorPairing{},
+			filename: "reflector-pairing.schema.json",
+			title:    "ReflectorPairing",
+		},
+		{
+			value:    &api.ReflectorPairingCode{},
+			filename: "reflector-pairing-code.schema.json",
+			title:    "ReflectorPairingCode",
+		},
+		{
+			value:    &api.PairedReflector{},
+			filename: "paired-reflector.schema.json",
+			title:    "PairedReflector",
+		},
+		{
 			value:    &api.LicenseActivateRequest{},
 			filename: "license-activate.schema.json",
 			title:    "LicenseActivateRequest",
