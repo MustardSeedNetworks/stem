@@ -575,35 +575,23 @@ jobs:
 
       - name: Install C safety dependencies
         # clang-18 is installed explicitly: ubuntu-latest is 26.04, which
-        # packages it but no longer preinstalls it. clang-18 only recommends
-        # llvm-18-dev, so recommends are off (drops ~45 MB) and llvm-18 is
-        # named for llvm-symbolizer, which ASAN needs to symbolize reports.
+        # packages it but no longer preinstalls it. libclang-rt-18-dev is the
+        # compiler-rt runtime the fuzz parts link libFuzzer and the sanitizers
+        # from. clang-18 only recommends llvm-18-dev, so recommends are off
+        # (drops ~45 MB) and llvm-18 is named for llvm-symbolizer, which ASAN
+        # needs to symbolize reports.
         # The install is sized to the download, up to 600 s per attempt. Step
         # timeout: 2 x (270 s update + 600 s install + 30 s) + 10 s wait =
         # 1810 s, so 31 minutes.
         timeout-minutes: 31
         uses: MustardSeedNetworks/.github/.github/actions/apt-install@dd626205b4d7dea1e86718d810764b33dce491fb # v1.25.0
         with:
-          packages: cppcheck libbpf-dev libxdp-dev clang-18 llvm-18
+          packages: cppcheck libbpf-dev libxdp-dev clang-18 llvm-18 libclang-rt-18-dev
           no-install-recommends: true
           max-command-timeout: 600
 
-      - name: Install libFuzzer runtime (best-effort) and verify clang
-        timeout-minutes: 8
+      - name: Make clang-18 the default clang
         run: |
-          # compiler-rt provides the libFuzzer + sanitizer runtimes. Best-effort
-          # (matches the original `|| true`): some runner images already carry
-          # it, so a stalled mirror here shouldn't fail the job — just bound
-          # the wait the same way as the required install above.
-          for attempt in 1 2 3; do
-            if [ "$attempt" -gt 1 ]; then
-              sudo dpkg --configure -a >/dev/null 2>&1 || true
-            fi
-            timeout -k 15 120 sudo apt-get install -y libclang-rt-18-dev && break
-            echo "libclang-rt-18-dev install attempt ${attempt} failed; retrying in $((attempt * 10))s..."
-            sleep $((attempt * 10))
-          done || true
-
           sudo update-alternatives --install /usr/bin/clang clang /usr/bin/clang-18 100
           clang --version
 
