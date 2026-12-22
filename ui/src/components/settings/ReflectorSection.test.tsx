@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import schema from '../../../../docs/schemas/api/reflector-config.schema.json';
 import { ReflectorSection } from './ReflectorSection';
 import type { ReflectorProfile } from './types';
 
@@ -21,5 +22,11 @@ describe('ReflectorSection — profile choice', () => {
 
     expect(screen.getByRole('radio', { name: 'All' })).toBeChecked();
     expect(screen.getByRole('radio', { name: 'MSN' })).not.toBeChecked();
+  });
+
+  it('offers the profiles the daemon accepts, in its order', () => {
+    render(<ReflectorSection profile="all" onProfileChange={() => {}} />);
+    const offered = screen.getAllByRole('radio').map((radio) => radio.getAttribute('value'));
+    expect(offered).toEqual(schema.$defs.ReflectorConfig.properties.profile.enum);
   });
 });

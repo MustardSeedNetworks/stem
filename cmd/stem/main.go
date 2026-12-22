@@ -25,6 +25,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 
 	"github.com/MustardSeedNetworks/stem/internal/logging"
+	reflectorConfig "github.com/MustardSeedNetworks/stem/internal/reflector/config"
 	"github.com/MustardSeedNetworks/stem/internal/version"
 )
 
@@ -260,10 +261,11 @@ func printVersion(w io.Writer) {
 func printUsage(w io.Writer) {
 	_, _ = fmt.Fprintf(w, `%s %s
 %s - Network Performance Testing`, ProductName, version.GetVersion(), Company)
-	_, _ = fmt.Fprint(w, usageText)
+	_, _ = fmt.Fprintf(w, usageText, reflectorConfig.ProfileChoices())
 }
 
-// usageText is everything `stem --help` prints after its banner.
+// usageText is everything `stem --help` prints after its banner. Its verb is the
+// list of reflector profiles.
 const usageText = `
 
 USAGE:
@@ -292,7 +294,7 @@ COMMANDS:
 
 REFLECT OPTIONS:
     -i, --interface    Network interface to use (required)
-    --profile          Preset profile: netally, msn, all, custom (default: all)
+    --profile          Preset profile: %s (default: all)
     --port             UDP port to answer on, with --profile custom (default: any)
     --oui              Answer only this vendor prefix, with --profile custom
 
@@ -306,8 +308,8 @@ TEST OPTIONS:
     --imix             Mixed-size stream after the sizes: none, simple (64:7,570:4,1518:1)
                        or SIZE:WEIGHT,... (default: none); Y.1564 EMIX sizes are >= 70,
                        and Y.1564 runs only the EMIX unless --frame-sizes is given
-    --resolution       Binary search resolution % (default: 0.1)
-    --max-loss         Maximum acceptable loss % (default: 0.0)
+    --resolution       Binary search resolution %% (default: 0.1)
+    --max-loss         Maximum acceptable loss %% (default: 0.0)
     --warmup           Warmup period in seconds (default: 2)
     --trials           Number of trials per test (default: 3)
     --json             Output results in JSON format
@@ -318,7 +320,7 @@ Y.1564 AND MEF OPTIONS:
     --eir              Excess Information Rate in Mbps
     --fd-threshold     Frame Delay threshold in ms (default: 10)
     --fdv-threshold    Frame Delay Variation threshold in ms (default: 5)
-    --flr-threshold    Frame Loss Rate threshold % (default: 0.01)
+    --flr-threshold    Frame Loss Rate threshold %% (default: 0.01)
 
 WEB OPTIONS:
     -p, --port         HTTPS port (default: 8444; a port given here must be free)

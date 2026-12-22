@@ -5,6 +5,8 @@
  * Aligned with Seed patterns for future profile integration.
  */
 
+import type { ReflectorConfig } from '../../types/generated/reflector-config';
+
 export interface InterfaceInfo {
   name: string;
   mac: string;
@@ -20,7 +22,8 @@ export interface InterfaceInfo {
 
 export type OperatingMode = 'reflector' | 'test_master';
 
-export type ReflectorProfile = 'netally' | 'msn' | 'all' | 'custom';
+/** The daemon's list, through the API schema. */
+export type ReflectorProfile = ReflectorConfig['profile'];
 
 /**
  * Shared settings section props.

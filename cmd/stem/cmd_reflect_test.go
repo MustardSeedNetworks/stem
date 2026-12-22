@@ -3,10 +3,17 @@
 package main
 
 import (
+	"encoding/json"
 	"flag"
 	"io"
+	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/MustardSeedNetworks/stem/internal/help"
+	reflectorConfig "github.com/MustardSeedNetworks/stem/internal/reflector/config"
 )
 
 // CT307 reflects NetAlly traffic on UDP 3842 in mac-ip mode; that is the
@@ -63,6 +70,57 @@ func TestParseReflectFlags(t *testing.T) {
 				t.Errorf("parseReflectFlags(%v) = %+v, want %+v", tt.args, *got, tt.want)
 			}
 		})
+	}
+}
+
+// The CLI, the help and the API schema offer the profiles the daemon accepts,
+// no more and no fewer: the help once offered one the daemon refused. The web
+// page is held to the schema by ReflectorSection.test.tsx.
+func TestEverySurfaceOffersTheSameProfiles(t *testing.T) {
+	want := reflectorConfig.Profiles()
+	for _, name := range want {
+		if _, _, err := parseReflectFlags([]string{"-i", "eth0", "--profile", name}); err != nil {
+			t.Errorf("--profile %s = %v, want it accepted", name, err)
+		}
+	}
+	for _, name := range []string{"ito", "nonsense"} {
+		_, _, err := parseReflectFlags([]string{"-i", "eth0", "--profile", name})
+		if err == nil || !strings.Contains(err.Error(), reflectorConfig.ProfileChoices()) {
+			t.Errorf("--profile %s = %v, want a refusal that lists the profiles", name, err)
+		}
+	}
+
+	var usage strings.Builder
+	printUsage(&usage)
+	if !strings.Contains(usage.String(), "Preset profile: "+reflectorConfig.ProfileChoices()) {
+		t.Error("stem --help does not list the profiles")
+	}
+	reflect := help.ReflectCommand()
+	flagAt := slices.IndexFunc(reflect.Flags, func(f help.FlagHelp) bool { return f.Long == "--profile" })
+	if flagAt < 0 || !strings.HasSuffix(reflect.Flags[flagAt].TechDesc, reflectorConfig.ProfileChoices()) {
+		t.Error("stem help reflect does not list the profiles")
+	}
+
+	data, err := os.ReadFile(filepath.Join("..", "..", "docs", "schemas", "api", "reflector-config.schema.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var schema struct {
+		Defs struct {
+			ReflectorConfig struct {
+				Properties struct {
+					Profile struct {
+						Enum []string `json:"enum"`
+					} `json:"profile"`
+				} `json:"properties"`
+			} `json:"ReflectorConfig"`
+		} `json:"$defs"`
+	}
+	if err = json.Unmarshal(data, &schema); err != nil {
+		t.Fatal(err)
+	}
+	if got := schema.Defs.ReflectorConfig.Properties.Profile.Enum; !slices.Equal(got, want) {
+		t.Errorf("the API schema lists %v, want %v; run make schema", got, want)
 	}
 }
 

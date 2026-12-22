@@ -3,6 +3,8 @@
 // and step-by-step tutorials (tutorials.go).
 package help
 
+import reflectorConfig "github.com/MustardSeedNetworks/stem/internal/reflector/config"
+
 // GetAllCommands returns help for all CLI commands.
 func GetAllCommands() map[string]CommandHelp {
 	return map[string]CommandHelp{
@@ -40,7 +42,7 @@ packets and sends them back to their source. This is used as the far-end device
 when running tests from another location.
 
 	Profiles select the packet signature and reflection behavior expected by the
-	remote tester. Use netally (or its ito alias) for EtherScope and CyberScope.`,
+	remote tester. Use netally for EtherScope and CyberScope.`,
 		Usage: "stem reflect [flags]",
 		Flags: []FlagHelp{
 			{
@@ -67,7 +69,7 @@ when running tests from another location.
 				Type:       TypeString,
 				Default:    "all",
 				Required:   false,
-				TechDesc:   "Reflection profile: all, netally, ito, msn, or custom",
+				TechDesc:   "Reflection profile: " + reflectorConfig.ProfileChoices(),
 				LaymanDesc: "Choose the packet format used by the remote tester",
 			},
 			{

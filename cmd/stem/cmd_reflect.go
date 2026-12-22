@@ -193,7 +193,7 @@ func parseReflectFlags(args []string) (*reflectCmdArgs, *flag.FlagSet, error) {
 	fs := flag.NewFlagSet(subReflect, flag.ExitOnError)
 	iface := fs.String("interface", "", "Network interface")
 	fs.StringVar(iface, "i", "", "Network interface (shorthand)")
-	profile := fs.String("profile", DefaultProfile, "Preset profile")
+	profile := fs.String("profile", DefaultProfile, "Preset profile: "+reflectorConfig.ProfileChoices())
 	port := fs.Uint("port", 0, "UDP port to answer on, with --profile custom (default: any)")
 	oui := fs.String("oui", "", "Answer only this vendor prefix, with --profile custom")
 	atBoot := fs.Bool("at-boot", false,
@@ -207,6 +207,9 @@ func parseReflectFlags(args []string) (*reflectCmdArgs, *flag.FlagSet, error) {
 		return nil, fs, fmt.Errorf("port %d out of valid range (0-%d)", *port, math.MaxUint16)
 	}
 
+	if err := reflectorConfig.ValidateProfile(*profile); err != nil {
+		return nil, fs, fmt.Errorf("%w\nNext step: choose %s", err, reflectorConfig.ProfileChoices())
+	}
 	if *profile != reflectorConfig.ProfileCustom && (*port > 0 || *oui != "") {
 		return nil, fs, fmt.Errorf(
 			"--port and --oui need --profile custom: the %s profile has its own port setting and answers every sender\n"+

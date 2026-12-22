@@ -103,16 +103,7 @@ func (s *Server) validateReflectorProfile(profile string) error {
 	if profile == "" {
 		return nil
 	}
-	validProfiles := map[string]bool{
-		reflectorConfig.ProfileNetAlly: true,
-		reflectorConfig.ProfileMSN:     true,
-		reflectorConfig.ProfileAll:     true,
-		reflectorConfig.ProfileCustom:  true,
-	}
-	if !validProfiles[profile] {
-		return fmt.Errorf("invalid profile: %s", profile)
-	}
-	return nil
+	return reflectorConfig.ValidateProfile(profile)
 }
 
 // buildReflectorConfigUpdate builds the config update and returns changes
@@ -293,7 +284,7 @@ func (s *Server) acceptReflectorAutostart(
 func unknownReflectorProfile(profile string) *apierr.Error {
 	return apierr.Invalid("profile",
 		fmt.Sprintf("Reflector profile %q is not one stem knows.", profile),
-		"Choose netally, msn, all or custom.")
+		"Choose "+reflectorConfig.ProfileChoices()+".")
 }
 
 // applyReflectorDataplaneUpdate applies the config update to the dataplane.

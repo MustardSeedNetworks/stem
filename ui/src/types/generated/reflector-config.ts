@@ -9,7 +9,7 @@
  * ReflectorConfig — generated from the Go struct in internal/api; refresh with `make schema` after struct changes.
  */
 export interface ReflectorConfig {
-  profile: string;
+  profile: 'netally' | 'msn' | 'all' | 'custom';
   signatureFilter: string[];
   ouiFilter: string;
   portFilter: number;
