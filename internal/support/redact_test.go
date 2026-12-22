@@ -27,6 +27,13 @@ func TestScrubText(t *testing.T) {
 			"connect failed",
 		},
 		{"short known value only as a whole token", "user b on bob", []string{"b"}, " b ", "bob"},
+		{
+			"API token in running text",
+			"curl said: stem_pat_0123456789abcdef0123456789abcdef is not valid",
+			nil,
+			"stem_pat_0123456789",
+			"is not valid",
+		},
 		{"bearer header", "Authorization: Bearer abc.DEF-123_xyz", nil, "abc.DEF", "Authorization"},
 		{"JSON password", `{"level":"info","password":"s3cr3t-pw","user":"admin"}`, nil, "s3cr3t-pw", `"user":"admin"`},
 		{"JSON token", `{"api_token": "tok-12345"}`, nil, "tok-12345", ""},

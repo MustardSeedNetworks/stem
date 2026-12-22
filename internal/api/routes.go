@@ -20,18 +20,22 @@ import (
 // that takes a state-changing method, except the pre-session sign-in steps,
 // which cannot carry a token; a request with no session passes CSRF and meets
 // Auth instead.
+//
+// Scope says what an API token may use. A route without one refuses tokens
+// (withScopes): opening a route to them is a decision, made here.
 func (s *Server) routes(reg *route.Registrar) []route.Route {
 	get := []string{http.MethodGet}
 	return slices.Concat(
 		[]route.Route{
 			// Infrastructure: unversioned deployment and audit introspection.
-			{Path: "/__version", Handler: s.buildVersionHandler().ServeHTTP, Methods: get},
-			{Path: "/health/live", Handler: s.handleHealthLive, Methods: get},
-			{Path: "/health/ready", Handler: s.handleHealthReady, Methods: get},
-			{Path: "/__capabilities", Handler: reg.ServeManifest, Methods: get},
+			{Path: "/__version", Handler: s.buildVersionHandler().ServeHTTP, Methods: get, Scope: ScopePublic},
+			{Path: "/health/live", Handler: s.handleHealthLive, Methods: get, Scope: ScopePublic},
+			{Path: "/health/ready", Handler: s.handleHealthReady, Methods: get, Scope: ScopePublic},
+			{Path: "/__capabilities", Handler: reg.ServeManifest, Methods: get, Scope: ScopePublic},
 		},
 		s.apiRoutes(),
 		s.runRoutes(),
+		s.tokenRoutes(),
 		s.updateRoutes(),
 		s.maintenanceRoutes(),
 		s.authRoutes(),
@@ -53,18 +57,31 @@ func (s *Server) apiRoutes() []route.Route {
 	getPost := []string{http.MethodGet, http.MethodPost}
 	return []route.Route{
 		// Health & status.
-		{Path: "/api/v1/health", Handler: s.handleHealth, Methods: get},
+		{Path: "/api/v1/health", Handler: s.handleHealth, Methods: get, Scope: ScopePublic},
 		// Trust this certificate: public, like /__version, because the warning
 		// it clears comes before sign-in.
-		{Path: "/api/v1/certificate", Handler: s.handleCertificateDownload, Methods: get, Limiter: limitAPI},
+		{
+			Path:    "/api/v1/certificate",
+			Handler: s.handleCertificateDownload,
+			Methods: get,
+			Limiter: limitAPI,
+			Scope:   ScopePublic,
+		},
 		// Telemetry (#340).
-		{Path: "/api/v1/stats", Handler: s.handleStats, Methods: get, Auth: true, Limiter: limitAPI},
+		{Path: "/api/v1/stats", Handler: s.handleStats, Methods: get, Auth: true, Limiter: limitAPI, Scope: ScopeRead},
 		// Platform capabilities — UI calls this pre-login to gate CGO-less builds.
-		{Path: "/api/v1/capabilities", Handler: s.handleCapabilities, Methods: get},
+		{Path: "/api/v1/capabilities", Handler: s.handleCapabilities, Methods: get, Scope: ScopePublic},
 		// Host readiness (ADR-0014): what about the host limits latency.
 		{Path: "/api/v1/host/readiness", Handler: s.handleHostReadiness, Methods: get, Auth: true, Limiter: limitAPI},
 		// Interfaces — discloses the host NIC inventory (#340).
-		{Path: "/api/v1/interfaces", Handler: s.handleInterfaces, Methods: get, Auth: true, Limiter: limitAPI},
+		{
+			Path:    "/api/v1/interfaces",
+			Handler: s.handleInterfaces,
+			Methods: get,
+			Auth:    true,
+			Limiter: limitAPI,
+			Scope:   ScopeRead,
+		},
 		// Interface approval (D-STEM-95, ADR-0013): lets Stem send test
 		// traffic on a host interface, so a browser session confirms it with
 		// the password (requireStepUp).
@@ -88,7 +105,7 @@ func (s *Server) apiRoutes() []route.Route {
 		{Path: "/api/v1/mode", Handler: s.handleMode, Methods: getPost, Auth: true, CSRF: true, Limiter: limitAPI},
 		// SSE stream — long-lived, unauthenticated (observational frames only).
 		// If privileged frames are ever published here, set Auth.
-		{Path: "/api/v1/events", Handler: s.handleSSEEvents, Methods: get},
+		{Path: "/api/v1/events", Handler: s.handleSSEEvents, Methods: get, Scope: ScopePublic},
 		// Test execution.
 		{
 			Path:    "/api/v1/test/start",
@@ -97,6 +114,7 @@ func (s *Server) apiRoutes() []route.Route {
 			Auth:    true,
 			CSRF:    true,
 			Limiter: limitAPI,
+			Scope:   ScopeRun,
 		},
 		{
 			Path:    "/api/v1/test/stop",
@@ -105,8 +123,16 @@ func (s *Server) apiRoutes() []route.Route {
 			Auth:    true,
 			CSRF:    true,
 			Limiter: limitAPI,
+			Scope:   ScopeRun,
 		},
-		{Path: "/api/v1/test/result", Handler: s.handleTestResult, Methods: get, Auth: true, Limiter: limitAPI},
+		{
+			Path:    "/api/v1/test/result",
+			Handler: s.handleTestResult,
+			Methods: get,
+			Auth:    true,
+			Limiter: limitAPI,
+			Scope:   ScopeRead,
+		},
 		// Reflector — reconfigures/inspects the dataplane, requires auth (#398).
 		{
 			Path:    "/api/v1/reflector/config",
@@ -124,7 +150,14 @@ func (s *Server) apiRoutes() []route.Route {
 			CSRF:    true,
 			Limiter: limitAPI,
 		},
-		{Path: "/api/v1/reflector/stats", Handler: s.handleReflectorStats, Methods: get, Auth: true, Limiter: limitAPI},
+		{
+			Path:    "/api/v1/reflector/stats",
+			Handler: s.handleReflectorStats,
+			Methods: get,
+			Auth:    true,
+			Limiter: limitAPI,
+			Scope:   ScopeRead,
+		},
 		// License — entitlement state, so every route requires a session (#1317).
 		// ADR-0009's amendment records why the trial route's pre-session
 		// exemption was withdrawn.
@@ -163,8 +196,8 @@ func (s *Server) apiRoutes() []route.Route {
 		// Sibling Mustard Seed apps on this host, for the header switcher.
 		{Path: fleet.SiblingsPath, Handler: s.fleet.Handler().ServeHTTP, Methods: get, Auth: true, Limiter: limitAPI},
 		// Modules (public catalog).
-		{Path: "/api/v1/modules", Handler: s.handleModules, Methods: get, Limiter: limitAPI},
-		{Path: "/api/v1/modules/", Handler: s.handleModuleByName, Methods: get, Limiter: limitAPI},
+		{Path: "/api/v1/modules", Handler: s.handleModules, Methods: get, Limiter: limitAPI, Scope: ScopePublic},
+		{Path: "/api/v1/modules/", Handler: s.handleModuleByName, Methods: get, Limiter: limitAPI, Scope: ScopePublic},
 	}
 }
 

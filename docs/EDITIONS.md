@@ -31,7 +31,8 @@ whole standards, and every test names its type in the body of one route, so the
 gate is at the point the test type is resolved rather than at route
 registration: `handleTestStart` maps the type through
 [`featureForTestType`](../internal/api/features.go) and answers
-402 `TIER_TOO_LOW` when the licence does not cover it.
+422 `precondition` when the licence does not cover it. What is not a test is
+gated on its route instead, with the same answer.
 
 | Feature | Tier | Capability | Test types it gates | Gate |
 | --- | --- | --- | --- | --- |
@@ -44,17 +45,18 @@ registration: `handleTestStart` maps the type through
 | `rfc6349` | Pro | RFC 6349 TCP throughput | `rfc6349_throughput`, `rfc6349_path` | `handleTestStart` |
 | `tsn` | Pro | TSN round-trip latency | `tsn_latency` | `handleTestStart` |
 | `trafficgen` | Pro | Custom traffic streams | `custom_stream` | `handleTestStart` |
+| `api_tokens` | Pro | Creating and using API tokens | none | `POST /api/v1/tokens`, and every request that carries a token |
 
 There is exactly one entitlement decision, and the daemon makes it. The CLI
 used to carry a second, coarser check (`checkTestLicense`); STM-20 made
 `stem test` a client of the daemon and
 [`cmd/stem/cmd_testmaster.go`](../cmd/stem/cmd_testmaster.go) now forwards the
-run and reports the daemon's 402 — deliberately, because a second decision has
+run and reports the daemon's refusal — deliberately, because a second decision has
 to be kept in step and the old local check started a trial as a side effect of
 running a test.
 
 `internal/api/features_test.go` fails the build if a Pro catalog string is
-required by no test type, or if a registered test type requires no feature.
+required by no test type and no route, or if a registered test type requires no feature.
 That is what stops the table above from drifting into a list of claims.
 
 ## 3. What is deliberately ungated
@@ -63,8 +65,9 @@ That is what stops the table above from drifting into a list of claims.
   A gate here would make an unlicensed install useless as the thing the Free
   tier is sold as.
 - **The web UI and the REST API it runs on.** Stem is operated through its API
-  at every tier; gating it would gate the Free reflector's own console. Stem
-  mints no programmatic tokens, so there is no separate API product to sell.
+  at every tier; gating it would gate the Free reflector's own console. What Pro
+  sells is access without a browser session: API tokens.
+- **Seeing and revoking API tokens.** Taking access away never needs a licence.
 - **Stopping a run and reading a result.** Only starting a paid standard is
   sold.
 
@@ -72,7 +75,8 @@ That is what stops the table above from drifting into a list of claims.
 
 Two strings were in `proFeatures()` with nothing behind them:
 
-- **`api`** — see §3. The API is not a separate product.
+- **`api`** — see §3. The API itself is not sold. `api_tokens`, added
+  2026-12-22, is a different grant with a gate behind it.
 - **`multiuser`** — Stem has no second user. The `users` table was dropped
   (`migrationDropUsers`, "Drop the unused users table"); authentication is one
   operator account, set in first-run setup or with `stem setup`.
@@ -106,10 +110,10 @@ daemon verdict as the operator sees it — not a second check:
 | On disk | API | CLI `stem test` | CLI `stem reflect` |
 | --- | --- | --- | --- |
 | Valid Pro key or active trial | Pro catalog | runs | runs |
-| No file (`missing`) | Free only | refused 402 for a Pro type | runs |
-| Present, cannot be opened (`unreadable`) | Free only | refused 402 for a Pro type | runs |
-| Present, will not decrypt or parse (`malformed`) | Free only | refused 402 for a Pro type | runs |
-| Read, past its end date | Free only | refused 402 for a Pro type | runs |
+| No file (`missing`) | Free only | refused for a Pro type | runs |
+| Present, cannot be opened (`unreadable`) | Free only | refused for a Pro type | runs |
+| Present, will not decrypt or parse (`malformed`) | Free only | refused for a Pro type | runs |
+| Read, past its end date | Free only | refused for a Pro type | runs |
 
 Starting a trial is now only ever an explicit `stem license --trial`; no test
 run and no reflector start does it as a side effect.

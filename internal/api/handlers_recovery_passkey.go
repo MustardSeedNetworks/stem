@@ -119,6 +119,9 @@ func (s *Server) handleRecoveryPasskeyComplete(w http.ResponseWriter, r *http.Re
 			if prepErr != nil {
 				return prepErr
 			}
+			if revokeErr := s.revokeTokensForRecovery(); revokeErr != nil {
+				return revokeErr
+			}
 			return s.authManager.ReplaceCredential(hash, false)
 		})
 	switch {

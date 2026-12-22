@@ -69,7 +69,9 @@ type Run struct {
 	PeerPort    uint16    `json:"peerPort,omitempty"`
 	// StartedBy is the account that started the run, absent for a reflector
 	// the daemon started by itself.
-	StartedBy   string `json:"startedBy,omitempty"`
+	StartedBy string `json:"startedBy,omitempty"`
+	// APIToken is the name of the API token that request came with, if one did.
+	APIToken    string `json:"apiToken,omitempty"`
 	StemVersion string `json:"stemVersion"`
 	StemCommit  string `json:"stemCommit"`
 }

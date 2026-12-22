@@ -1731,6 +1731,7 @@ paths:
                 - Reflector
     /api/v1/runs:
         delete:
+            description: Requires a read-scoped token.
             operationId: deleteApiV1Runs
             responses:
                 "401":
@@ -1744,7 +1745,7 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Error'
-                    description: Missing or invalid CSRF token.
+                    description: Read scope required, or CSRF token missing or invalid.
                 "405":
                     content:
                         application/json:
@@ -1809,6 +1810,7 @@ paths:
                 - Runs
     /api/v1/runs/{id}:
         delete:
+            description: Requires a read-scoped token.
             operationId: deleteApiV1RunsId
             responses:
                 "401":
@@ -1822,7 +1824,7 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Error'
-                    description: Missing or invalid CSRF token.
+                    description: Read scope required, or CSRF token missing or invalid.
                 "405":
                     content:
                         application/json:
@@ -2273,7 +2275,7 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Error'
-                    description: Missing or invalid CSRF token.
+                    description: Run scope required, or CSRF token missing or invalid.
                 "405":
                     content:
                         application/json:
@@ -2306,7 +2308,86 @@ paths:
                 - Testing
     /api/v1/test/stop:
         post:
+            description: Requires a run-scoped token.
             operationId: postApiV1TestStop
+            responses:
+                "401":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Missing or invalid bearer token.
+                "403":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Run scope required, or CSRF token missing or invalid.
+                "405":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Method not allowed; the Allow header lists the accepted set.
+                "413":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Request body larger than 1048576 bytes.
+                "429":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Rate limit exceeded for this route class.
+                "500":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Internal error.
+            security:
+                - BearerAuth: []
+                  CsrfToken: []
+            summary: Stop the run in flight
+            tags:
+                - Testing
+    /api/v1/tokens:
+        get:
+            operationId: getApiV1Tokens
+            responses:
+                "401":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Missing or invalid bearer token.
+                "405":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Method not allowed; the Allow header lists the accepted set.
+                "429":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Rate limit exceeded for this route class.
+                "500":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Internal error.
+            summary: List the API tokens in force
+            tags:
+                - Authentication
+        post:
+            description: |
+                Takes {name, scope, expiresAt}: scope is read or run, and a token with no expiresAt never expires. Needs a Pro license and a step-up token (X-Stem-Step-Up). The answer carries the token in secret, once; Stem keeps only its hash.
+            operationId: postApiV1Tokens
             responses:
                 "401":
                     content:
@@ -2347,9 +2428,62 @@ paths:
             security:
                 - BearerAuth: []
                   CsrfToken: []
-            summary: Stop the run in flight
+            summary: Create an API token
             tags:
-                - Testing
+                - Authentication
+    /api/v1/tokens/{id}:
+        delete:
+            operationId: deleteApiV1TokensId
+            responses:
+                "401":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Missing or invalid bearer token.
+                "403":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Missing or invalid CSRF token.
+                "405":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Method not allowed; the Allow header lists the accepted set.
+                "413":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Request body larger than 1048576 bytes.
+                "429":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Rate limit exceeded for this route class.
+                "500":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Internal error.
+            security:
+                - BearerAuth: []
+                  CsrfToken: []
+            summary: Revoke an API token
+            tags:
+                - Authentication
+        parameters:
+            - description: Path parameter.
+              in: path
+              name: id
+              required: true
+              schema:
+                type: string
     /api/v1/update:
         get:
             description: |

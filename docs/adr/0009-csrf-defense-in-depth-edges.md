@@ -1,6 +1,6 @@
 # ADR 0009: Accepted CSRF defense-in-depth edges (refresh, trial)
 
-**Status:** Accepted (2026-06-11); amended 2026-09-14
+**Status:** Accepted (2026-06-11); amended 2026-09-14 and 2026-12-22
 
 ## Context
 
@@ -123,3 +123,68 @@ change ended, and a refresh carrying them was answered 403 for want of a CSRF
 token, although it had no session to protect. The page treats only a 401 as the
 end of a session, so the daemon has to say 401. A refresh of a live session
 still needs the token.
+
+### Amendment 2026-12-22 — API tokens carry no CSRF token
+
+Stem Pro includes a REST API, so a script needs a credential that outlives a
+browser session. An administrator creates API tokens for it. This amendment
+records why a request with one skips the CSRF check, and what stands in its
+place.
+
+**Why it is safe.** CSRF abuses a credential the browser attaches by itself. An
+API token is sent only in an `Authorization` header, which a browser never adds
+to a request on its own, and a page that does not have the token cannot add it.
+There is nothing to forge.
+
+**What makes that hold.**
+
+1. **A token replaces the session, never adds to it.** When a request carries a
+   value starting `stem_pat_` in any `Authorization` header, its cookies are
+   ignored, whether or not the token is valid. The CSRF check is skipped only
+   once the token has been accepted, never because a header looks like one.
+2. **Tokens are refused by default.** A route opens to them only by declaring a
+   scope, `read` or `run`, in `internal/api/routes.go`. Every other route refuses
+   them, the public sign-in, setup and recovery steps included. No token reaches
+   sign-in, license, settings, pairing, update, restart or the tokens
+   themselves. `TestRouteTableAgainstAPITokens` walks the served route table with
+   a token of each scope, so a new route is covered when it is added.
+3. **No answer gives a token holder a secret.** The same test plants secrets and
+   looks for them in every answer and in the log. The license key is shown by its
+   last four characters, to the administrator too.
+4. **A secret stays with its destination.** Stem has no setting that holds a
+   secret for another system. If one is added, a changed destination is not saved
+   until the secret is entered again, so a mistyped host loses nothing. The field
+   refuses a value that is already encrypted.
+
+**The tokens.** 256 random bits, shown once, stored as a SHA-256 in
+`api-tokens/tokens.json`, mode 0600. Creating one needs a browser session, its
+CSRF token and the password again (ADR-0013), because it outlives the session.
+The form suggests an expiry of 90 days and allows none. The list shows when each
+token was created, when it expires and when it was last used. Revoking one takes
+effect on the next request.
+
+**Without a Pro license** every token is refused, and none is deleted: they work
+again once the license is renewed. Listing and revoking them never needs a
+license.
+
+**A revoked token stays revoked.** A backup leaves the token file out, and a
+restore removes the tokens on the machine. An update's rollback leaves the file
+as it is. A Stem that does not know the file's format refuses every token.
+
+**Passwords.** Recovering the password, by either way, revokes every token
+before the new password is stored. Changing it keeps them, so that a routine
+change does not break scripts: the form says how many stay active and offers to
+revoke them all, which is not ticked.
+
+**Refusals** are logged as `event=auth.forbidden`: `credentials` for a token
+that is unknown, revoked or expired, `scope` for one used where it may not be.
+The per-address rate limits apply as they do to a browser.
+
+**Alternatives considered**
+
+- **Require a CSRF token from API clients too.** It adds a request and stops
+  nothing, because the attack needs a credential the browser sends by itself.
+- **Let a token fall back to the cookies.** One header would then decide whether
+  a session request is checked for CSRF. Rejected.
+- **An `admin` scope.** Nothing needs it yet, and it would put sign-in and update
+  within reach of a leaked file.

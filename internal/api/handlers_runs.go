@@ -27,7 +27,13 @@ type runOrigin struct {
 	iface     string
 	peer      string
 	peerPort  uint16
-	startedBy string
+	startedBy requester
+}
+
+// requester is who asked for a run; the zero value is the daemon itself.
+type requester struct {
+	account  string
+	apiToken string // the name of the API token the request came with, if it did
 }
 
 // RunList is the run history, newest first. A run carries its result only when
@@ -38,13 +44,29 @@ type RunList struct {
 	Limit int `json:"limit"`
 }
 
-// runRoutes serve the run history. Deleting is not undone by anything, so the
-// UI asks first.
+// runRoutes serve the run history. An API token reads it. Deleting is not
+// undone by anything, so only the browser can, and the UI asks first.
 func (s *Server) runRoutes() []route.Route {
 	methods := []string{http.MethodGet, http.MethodDelete}
 	return []route.Route{
-		{Path: "/api/v1/runs", Handler: s.handleRuns, Methods: methods, Auth: true, CSRF: true, Limiter: limitAPI},
-		{Path: "/api/v1/runs/{id}", Handler: s.handleRun, Methods: methods, Auth: true, CSRF: true, Limiter: limitAPI},
+		{
+			Path:    "/api/v1/runs",
+			Handler: s.handleRuns,
+			Methods: methods,
+			Auth:    true,
+			CSRF:    true,
+			Scope:   ScopeRead,
+			Limiter: limitAPI,
+		},
+		{
+			Path:    "/api/v1/runs/{id}",
+			Handler: s.handleRun,
+			Methods: methods,
+			Auth:    true,
+			CSRF:    true,
+			Scope:   ScopeRead,
+			Limiter: limitAPI,
+		},
 	}
 }
 
@@ -93,7 +115,8 @@ func (s *Server) recordRunLocked(result *TestResultResponse) {
 		Interface:   origin.iface,
 		Peer:        origin.peer,
 		PeerPort:    origin.peerPort,
-		StartedBy:   origin.startedBy,
+		StartedBy:   origin.startedBy.account,
+		APIToken:    origin.startedBy.apiToken,
 		StemVersion: result.StemVersion,
 		StemCommit:  result.StemCommit,
 		Result:      encoded,
@@ -112,21 +135,25 @@ func (s *Server) recordRunLocked(result *TestResultResponse) {
 }
 
 // attributeRun records where a run with no plan (the reflector) sends its
-// answers and who started it; startedBy is empty when the daemon did.
-func (s *Server) attributeRun(iface, startedBy string) {
+// answers and who started it, the zero requester when the daemon did.
+func (s *Server) attributeRun(iface string, startedBy requester) {
 	s.statsMu.Lock()
 	defer s.statsMu.Unlock()
 	s.runOrigin.iface = iface
 	s.runOrigin.startedBy = startedBy
 }
 
-// startedBy names the account behind a request that has passed authentication.
-func (s *Server) startedBy(r *http.Request) string {
+// startedBy names who is behind a request that has passed authentication. An
+// API token acts for the administrator, the one account there is.
+func (s *Server) startedBy(r *http.Request) requester {
+	if token, ok := apiTokenFrom(r.Context()); ok {
+		return requester{account: s.authManager.GetUsername(), apiToken: token.Name}
+	}
 	claims, err := s.extractClaims(r)
 	if err != nil {
-		return ""
+		return requester{}
 	}
-	return claims.Username
+	return requester{account: claims.Username}
 }
 
 // handleRuns lists the run history, with each run's result when the query says
@@ -137,7 +164,7 @@ func (s *Server) handleRuns(w http.ResponseWriter, r *http.Request) {
 			writeError(w, r, runHistoryError(err, "The run history could not be cleared in full."))
 			return
 		}
-		logging.Info("Run history cleared", "event", "run.history_cleared", "user", s.startedBy(r))
+		logging.Info("Run history cleared", "event", "run.history_cleared", "user", s.startedBy(r).account)
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
@@ -178,7 +205,7 @@ func (s *Server) handleRun(w http.ResponseWriter, r *http.Request) {
 			writeError(w, r, runHistoryError(err, "The run could not be deleted."))
 			return
 		}
-		logging.Info("Run deleted", "event", "run.deleted", "suiteId", id, "user", s.startedBy(r))
+		logging.Info("Run deleted", "event", "run.deleted", "suiteId", id, "user", s.startedBy(r).account)
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}

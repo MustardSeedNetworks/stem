@@ -46,6 +46,9 @@
         "startedBy": {
           "type": "string"
         },
+        "apiToken": {
+          "type": "string"
+        },
         "stemVersion": {
           "type": "string"
         },

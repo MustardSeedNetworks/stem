@@ -132,7 +132,12 @@ func runPlanUntilFailed(t *testing.T, s *api.Server, token, ifaceName, tests str
 func runPlanUntil(t *testing.T, s *api.Server, token, ifaceName, tests, status string) api.Stats {
 	t.Helper()
 	startRunPlan(t, s, token, ifaceName, tests)
+	return waitForStatus(t, s, token, status)
+}
 
+// waitForStatus polls /stats until the run reaches status.
+func waitForStatus(t *testing.T, s *api.Server, token, status string) api.Stats {
+	t.Helper()
 	deadline := time.Now().Add(time.Second)
 	for time.Now().Before(deadline) {
 		statsReq := httptest.NewRequest(http.MethodGet, "/api/v1/stats", nil)

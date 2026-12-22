@@ -20,6 +20,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"github.com/MustardSeedNetworks/roots/pkg/httpserver/route"
 	"github.com/MustardSeedNetworks/roots/pkg/httpserver/route/openapi"
@@ -75,5 +76,13 @@ func writeOutput(path string, doc []byte) error {
 // generate renders the OpenAPI document. Both inputs are explicit so the
 // generator is testable without a file or a live server.
 func generate(sourceData []byte, routes []route.Policy) ([]byte, error) {
-	return openapi.Generate(sourceData, routes, openapi.Options{Header: header})
+	documented := slices.Clone(routes)
+	for i, policy := range documented {
+		// The emitter documents a scope as the token a caller needs. These two
+		// say that no token will do, and that none is needed.
+		if policy.Scope == api.ScopeBrowser || policy.Scope == api.ScopePublic {
+			documented[i].Scope = ""
+		}
+	}
+	return openapi.Generate(sourceData, documented, openapi.Options{Header: header})
 }

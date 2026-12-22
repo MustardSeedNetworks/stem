@@ -1,0 +1,420 @@
+// SPDX-License-Identifier: BUSL-1.1
+
+package api_test
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/MustardSeedNetworks/stem/internal/api"
+	"github.com/MustardSeedNetworks/stem/internal/apitoken"
+	"github.com/MustardSeedNetworks/stem/internal/license"
+)
+
+// tokenRoutesAllowed is every route and method an API token opens, and the
+// scope it takes. Adding a line is a security decision: the route table test
+// fails for a route that opens to a token and is not here.
+func tokenRoutesAllowed() map[string]apitoken.Scope {
+	return map[string]apitoken.Scope{
+		"GET /api/v1/stats":           apitoken.Read,
+		"GET /api/v1/interfaces":      apitoken.Read,
+		"GET /api/v1/test/result":     apitoken.Read,
+		"GET /api/v1/reflector/stats": apitoken.Read,
+		"GET /api/v1/runs":            apitoken.Read,
+		"GET /api/v1/runs/{id}":       apitoken.Read,
+		"POST /api/v1/test/start":     apitoken.Run,
+		"POST /api/v1/test/stop":      apitoken.Run,
+	}
+}
+
+// publicRoutes answer anyone, token or not.
+func publicRoutes() []string {
+	return []string{
+		"/__version", "/health/live", "/health/ready", "/__capabilities", "/api/v1/health",
+		"/api/v1/certificate", "/api/v1/capabilities", "/api/v1/events", "/api/v1/modules", "/api/v1/modules/",
+	}
+}
+
+var everyMethod = []string{
+	http.MethodGet, http.MethodHead, http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete,
+}
+
+// newToken creates a token directly in the server's store.
+func newToken(t *testing.T, s *api.Server, scope apitoken.Scope) (string, apitoken.Token) {
+	t.Helper()
+	secret, token, err := s.APITokensForTest().Create("ci "+string(scope), scope, time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return secret, token
+}
+
+// withToken sends one request with an API token and nothing else. The context
+// ends at once for the event stream, which otherwise never does.
+func withToken(t *testing.T, s http.Handler, secret, method, path, body string, cookies ...*http.Cookie) *httptest.ResponseRecorder {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	if strings.HasSuffix(path, "/events") {
+		ctx, cancel = context.WithTimeout(ctx, 50*time.Millisecond)
+		defer cancel()
+	}
+	req := httptest.NewRequestWithContext(ctx, method, path, bytes.NewBufferString(body))
+	req.Header.Set("Authorization", "Bearer "+secret)
+	for _, c := range cookies {
+		req.AddCookie(c)
+	}
+	w := httptest.NewRecorder()
+	s.ServeHTTP(w, req)
+	return w
+}
+
+func examplePath(pattern string) string {
+	path := strings.ReplaceAll(pattern, "{id}", "stem-0a-1")
+	if path == "/api/v1/modules/" {
+		return path + "benchmark"
+	}
+	return path
+}
+
+// TestRouteTableAgainstAPITokens walks the served route table with a token of
+// each scope. A route is closed to tokens unless it is listed above, whatever
+// method is tried, and no answer or log line carries a secret of this install.
+// The table is the daemon's own, so a new route is covered when it is added.
+func TestRouteTableAgainstAPITokens(t *testing.T) {
+	// The walk is hundreds of requests from one address.
+	t.Setenv("STEM_API_RATE_LIMIT", "100000")
+	t.Setenv("STEM_AUTH_RATE_LIMIT", "100000")
+	records := api.CaptureLogText(t)
+	s := setupAuthTestServer(t)
+	secrets := plantSecrets(t, s)
+	allowed := tokenRoutesAllowed()
+	seen := map[string]bool{}
+
+	for _, scope := range []apitoken.Scope{apitoken.Read, apitoken.Run} {
+		secret, _ := newToken(t, s, scope)
+		secrets["the "+string(scope)+" token"] = secret
+		for _, policy := range capabilities(t) {
+			for _, method := range everyMethod {
+				w := withToken(t, s, secret, method, examplePath(policy.Path), "{}")
+				name := string(scope) + ": " + method + " " + policy.Path
+				for what, value := range secrets {
+					if strings.Contains(w.Body.String(), value) {
+						t.Errorf("SECURITY: %s answered with %s", name, what)
+					}
+				}
+				if len(w.Result().Cookies()) != 0 {
+					t.Errorf("SECURITY: %s set a cookie for a token", name)
+				}
+				needs, open := allowed[strings.Replace(method, http.MethodHead, http.MethodGet, 1)+" "+policy.Path]
+				seen[method+" "+policy.Path] = true
+				declared := slices.Contains(policy.Methods, method)
+				switch {
+				case slices.Contains(publicRoutes(), policy.Path):
+				case declared && open && scope.Allows(needs):
+					// The handler answers for itself: a run asked for with an
+					// empty body is its 400, a stop with nothing running its 409.
+					if w.Code == http.StatusUnauthorized || w.Code == http.StatusForbidden {
+						t.Errorf("%s: status %d, want the handler's own answer: %s", name, w.Code, w.Body)
+					}
+				case w.Code == http.StatusForbidden, w.Code == http.StatusMethodNotAllowed && !declared:
+				default:
+					t.Errorf("SECURITY: %s: status %d, want it refused: %s", name, w.Code, w.Body)
+				}
+			}
+		}
+	}
+	for route := range allowed {
+		if !seen[route] {
+			t.Errorf("%s is listed as open to tokens but the daemon does not serve it", route)
+		}
+	}
+	log := records()
+	for what, value := range secrets {
+		if strings.Contains(log, value) {
+			t.Errorf("SECURITY: %s reached the log", what)
+		}
+	}
+}
+
+// plantSecrets puts a recognisable secret everywhere Stem keeps one and
+// returns them by name.
+func plantSecrets(t *testing.T, s *api.Server) map[string]string {
+	t.Helper()
+	dataDir := os.Getenv("STEM_DATA_DIR")
+	key, err := os.ReadFile("../license/testdata/professional-license.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	secrets := map[string]string{"the licence key": strings.TrimSpace(string(key))}
+	manager, err := license.LoadFromDir(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result := manager.Activate(secrets["the licence key"]); !result.Success {
+		t.Fatalf("activate the planted key: %s", result.Message)
+	}
+	s.UseLicenseForTest(manager)
+	for name, path := range map[string]string{
+		"the recovery token":    "recovery/recovery-token",
+		"the credential key":    "auth/credential.key",
+		"the sealed credential": "auth/credentials.sealed",
+	} {
+		file := filepath.Join(dataDir, filepath.FromSlash(path))
+		if path == "recovery/recovery-token" {
+			if err = os.WriteFile(filepath.Join(filepath.Dir(file), "recover"), nil, 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if w := serve(s, http.MethodGet, "/api/v1/recovery/status", ""); w.Code != http.StatusOK {
+				t.Fatalf("recovery status: %d: %s", w.Code, w.Body)
+			}
+		}
+		data, readErr := os.ReadFile(file)
+		if readErr != nil {
+			t.Fatalf("%s: %v", name, readErr)
+		}
+		if value := strings.TrimSpace(string(data)); len(value) >= 16 {
+			secrets[name] = value
+		}
+	}
+	for _, name := range []string{"the recovery token", "the credential key"} {
+		if secrets[name] == "" {
+			t.Fatalf("nothing was planted for %s", name)
+		}
+	}
+	return secrets
+}
+
+func accessToken(t *testing.T, s *api.Server) string {
+	t.Helper()
+	access, _ := getAuthToken(t, s)
+	return access
+}
+
+// signedInRequest sends one request from the administrator's session, first
+// confirmed with the password when confirmed is set.
+func signedInRequest(
+	t *testing.T, s *api.Server, jwt, method, path, body string, confirmed bool,
+) *httptest.ResponseRecorder {
+	t.Helper()
+	req := httptest.NewRequestWithContext(t.Context(), method, path, bytes.NewBufferString(body))
+	if confirmed {
+		authorizeStepUp(t, s, req, jwt)
+	} else {
+		authorizeWithCSRF(t, s, req, jwt)
+	}
+	w := httptest.NewRecorder()
+	s.ServeHTTP(w, req)
+	return w
+}
+
+// Cookies count for nothing beside an API token: neither its scope nor its
+// validity is made up for by a live session.
+func TestCookiesAreIgnoredBesideAnAPIToken(t *testing.T) {
+	s := setupAuthTestServer(t)
+	login := serve(s, http.MethodPost, "/api/v1/auth/login",
+		`{"username":"`+authTestUsername+`","password":"`+authTestPassword+`"}`)
+	if login.Code != http.StatusOK {
+		t.Fatalf("login: %d: %s", login.Code, login.Body)
+	}
+	cookies := login.Result().Cookies()
+	read, _ := newToken(t, s, apitoken.Read)
+
+	if w := withToken(t, s, read, http.MethodGet, "/api/v1/settings", "", cookies...); w.Code != http.StatusForbidden {
+		t.Errorf("a read token with the administrator's cookies read the settings: status %d", w.Code)
+	}
+	if w := withToken(t, s, read, http.MethodPost, "/api/v1/test/start", "{}", cookies...); w.Code != http.StatusForbidden {
+		t.Errorf("a read token with the administrator's cookies started a run: status %d", w.Code)
+	}
+	bogus := apitoken.Prefix + strings.Repeat("0", 64)
+	if w := withToken(t, s, bogus, http.MethodGet, "/api/v1/stats", "", cookies...); w.Code != http.StatusUnauthorized {
+		t.Errorf("an unknown token with the administrator's cookies: status %d, want 401", w.Code)
+	}
+	// Hidden behind another Authorization header it still counts.
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/v1/settings", nil)
+	req.Header.Add("Authorization", "Bearer something-else")
+	req.Header.Add("Authorization", "bearer  "+read)
+	for _, c := range cookies {
+		req.AddCookie(c)
+	}
+	w := httptest.NewRecorder()
+	s.ServeHTTP(w, req)
+	if w.Code != http.StatusForbidden {
+		t.Errorf("a token in a second header: status %d, want 403", w.Code)
+	}
+}
+
+// A run token starts and stops runs with no CSRF token; a read token cannot.
+func TestRunScope(t *testing.T) {
+	s, jwt, iface := startPlanServer(t, func(string) (api.TestExecutor, error) { return &planExecutor{}, nil })
+	read, _ := newToken(t, s, apitoken.Read)
+	run, _ := newToken(t, s, apitoken.Run)
+	body := `{"interface":"` + iface + `","peer":"192.0.2.9","tests":[{"testType":"rfc2544_throughput"}]}`
+
+	refused := withToken(t, s, read, http.MethodPost, "/api/v1/test/start", body)
+	if refused.Code != http.StatusForbidden {
+		t.Fatalf("a read token started a run: status %d: %s", refused.Code, refused.Body)
+	}
+	started := withToken(t, s, run, http.MethodPost, "/api/v1/test/start", body)
+	if started.Code != http.StatusOK {
+		t.Fatalf("a run token: status %d: %s", started.Code, started.Body)
+	}
+	if w := withToken(t, s, run, http.MethodGet, "/api/v1/stats", ""); w.Code != http.StatusOK {
+		t.Errorf("a run token reads too: status %d", w.Code)
+	}
+	waitForStatus(t, s, jwt, "completed")
+	history := withToken(t, s, read, http.MethodGet, "/api/v1/runs", "")
+	var list api.RunList
+	if err := json.Unmarshal(history.Body.Bytes(), &list); err != nil || len(list.Runs) != 1 {
+		t.Fatalf("history: status %d: %s", history.Code, history.Body)
+	}
+	if got := list.Runs[0]; got.APIToken != "ci run" || got.StartedBy != testingTestUsername {
+		t.Errorf("the run is recorded as started by %q with token %q", got.StartedBy, got.APIToken)
+	}
+}
+
+func TestARevokedTokenFailsAtOnce(t *testing.T) {
+	s := setupAuthTestServer(t)
+	secret, token := newToken(t, s, apitoken.Read)
+	if w := withToken(t, s, secret, http.MethodGet, "/api/v1/stats", ""); w.Code != http.StatusOK {
+		t.Fatalf("before: status %d", w.Code)
+	}
+	jwt := accessToken(t, s)
+	if w := signedInRequest(t, s, jwt, http.MethodDelete, "/api/v1/tokens/"+token.ID, "", false); w.Code != http.StatusNoContent {
+		t.Fatalf("revoke: status %d: %s", w.Code, w.Body)
+	}
+	if w := withToken(t, s, secret, http.MethodGet, "/api/v1/stats", ""); w.Code != http.StatusUnauthorized {
+		t.Errorf("after: status %d, want 401", w.Code)
+	}
+}
+
+// Creating a token takes a session, its CSRF token, the password again and the
+// licence. Only the answer to that request holds the token.
+func TestCreatingAnAPIToken(t *testing.T) {
+	// Each password confirmation spends the 5/min auth budget.
+	t.Setenv("STEM_AUTH_RATE_LIMIT", "100")
+	log := api.CaptureLogText(t)
+	s := setupAuthTestServer(t)
+	jwt := accessToken(t, s)
+	body := `{"name":"ci","scope":"run"}`
+	if w := signedInRequest(t, s, jwt, http.MethodPost, "/api/v1/tokens", body, false); w.Code != http.StatusForbidden ||
+		!strings.Contains(w.Body.String(), api.StepUpHeader) {
+		t.Fatalf("without the password: status %d: %s", w.Code, w.Body)
+	}
+	w := signedInRequest(t, s, jwt, http.MethodPost, "/api/v1/tokens", body, true)
+	if w.Code != http.StatusCreated || w.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("create: status %d, headers %v: %s", w.Code, w.Header(), w.Body)
+	}
+	var created api.APITokenCreated
+	if err := json.Unmarshal(w.Body.Bytes(), &created); err != nil {
+		t.Fatal(err)
+	}
+	if got := withToken(t, s, created.Secret, http.MethodGet, "/api/v1/stats", ""); got.Code != http.StatusOK {
+		t.Errorf("the new token: status %d", got.Code)
+	}
+	list := signedInRequest(t, s, jwt, http.MethodGet, "/api/v1/tokens", "", false)
+	if list.Code != http.StatusOK || !strings.Contains(list.Body.String(), created.ID) ||
+		strings.Contains(list.Body.String(), created.Secret) || strings.Contains(list.Body.String(), "sha256") {
+		t.Errorf("list: status %d: %s", list.Code, list.Body)
+	}
+	if strings.Contains(log(), created.Secret) {
+		t.Error("SECURITY: the new token reached the log")
+	}
+	for field, bad := range map[string]string{
+		"name":      `{"name":"","scope":"run"}`,
+		"scope":     `{"name":"ci","scope":"admin"}`,
+		"expiresAt": `{"name":"ci","scope":"run","expiresAt":"2020-01-01T00:00:00Z"}`,
+	} {
+		w = signedInRequest(t, s, jwt, http.MethodPost, "/api/v1/tokens", bad, true)
+		if w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), `"field":"`+field+`"`) {
+			t.Errorf("bad %s: status %d: %s", field, w.Code, w.Body)
+		}
+	}
+}
+
+// Without the licence no token is created and none works. The list and
+// revoking still do, so nothing is left behind out of reach.
+func TestAPITokensNeedTheLicence(t *testing.T) {
+	s := setupAuthTestServer(t)
+	secret, token := newToken(t, s, apitoken.Read)
+	jwt := accessToken(t, s)
+	s.UseLicenseForTest(unlicensed(t))
+
+	if w := withToken(t, s, secret, http.MethodGet, "/api/v1/stats", ""); w.Code != http.StatusUnprocessableEntity {
+		t.Errorf("a token without the licence: status %d, want 422", w.Code)
+	}
+	w := signedInRequest(t, s, jwt, http.MethodPost, "/api/v1/tokens", `{"name":"ci","scope":"read"}`, false)
+	if w.Code != http.StatusUnprocessableEntity {
+		t.Errorf("create without the licence: status %d, want 422", w.Code)
+	}
+	if w = signedInRequest(t, s, jwt, http.MethodGet, "/api/v1/tokens", "", false); w.Code != http.StatusOK {
+		t.Errorf("list without the licence: status %d", w.Code)
+	}
+	w = signedInRequest(t, s, jwt, http.MethodDelete, "/api/v1/tokens/"+token.ID, "", false)
+	if w.Code != http.StatusNoContent {
+		t.Errorf("revoke without the licence: status %d", w.Code)
+	}
+	if !slices.Contains(license.ProFeatures(), license.FeatureAPITokens) {
+		t.Error("Pro does not grant API tokens")
+	}
+}
+
+// Every refusal is one auth.forbidden record with its reason.
+func TestRefusedAPITokensAreAudited(t *testing.T) {
+	records := api.AuditRecords(t)
+	s := setupAuthTestServer(t)
+	read, _ := newToken(t, s, apitoken.Read)
+	withToken(t, s, read, http.MethodPost, "/api/v1/test/start", "{}")
+	withToken(t, s, apitoken.Prefix+"unknown", http.MethodGet, "/api/v1/stats", "")
+	var reasons []any
+	for _, record := range records("auth.forbidden") {
+		reasons = append(reasons, record["reason"])
+	}
+	if !slices.Equal(reasons, []any{"scope", "credentials"}) {
+		t.Errorf("auth.forbidden reasons = %v, want scope then credentials", reasons)
+	}
+}
+
+// The licence key is shown by its end alone, to the administrator too.
+func TestTheLicenceKeyIsNeverGivenBack(t *testing.T) {
+	s := setupAuthTestServer(t)
+	key := plantSecrets(t, s)["the licence key"]
+	w := signedInRequest(t, s, accessToken(t, s), http.MethodGet, "/api/v1/license", "", false)
+	if w.Code != http.StatusOK || strings.Contains(w.Body.String(), key[:len(key)-4]) ||
+		!strings.Contains(w.Body.String(), key[len(key)-4:]) {
+		t.Errorf("licence status %d: %s", w.Code, w.Body)
+	}
+}
+
+// Both ways of recovering the password revoke every token, before the new
+// password is in force.
+func TestRecoveryRevokesAPITokens(t *testing.T) {
+	s := setupAuthTestServer(t)
+	secret, _ := newToken(t, s, apitoken.Run)
+	recovery := plantSecrets(t, s)["the recovery token"]
+
+	weak := serve(s, http.MethodPost, "/api/v1/recovery/complete", `{"token":"`+recovery+`","password":"short"}`)
+	if weak.Code != http.StatusBadRequest {
+		t.Fatalf("a weak password: status %d: %s", weak.Code, weak.Body)
+	}
+	if w := withToken(t, s, secret, http.MethodGet, "/api/v1/stats", ""); w.Code != http.StatusOK {
+		t.Errorf("a refused recovery revoked the token: status %d", w.Code)
+	}
+	done := serve(s, http.MethodPost, "/api/v1/recovery/complete",
+		`{"token":"`+recovery+`","password":"wander-copper-lantern-93-violet"}`)
+	if done.Code != http.StatusOK {
+		t.Fatalf("recovery: status %d: %s", done.Code, done.Body)
+	}
+	if w := withToken(t, s, secret, http.MethodGet, "/api/v1/stats", ""); w.Code != http.StatusUnauthorized {
+		t.Errorf("a token after recovery: status %d, want 401", w.Code)
+	}
+}

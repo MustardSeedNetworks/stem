@@ -268,6 +268,20 @@ operations:
   DELETE /api/v1/runs/{id}:
     summary: Delete one stored run
     tags: [Runs]
+  GET /api/v1/tokens:
+    summary: List the API tokens in force
+    tags: [Authentication]
+  POST /api/v1/tokens:
+    summary: Create an API token
+    description: >
+      Takes {name, scope, expiresAt}: scope is read or run, and a token with no
+      expiresAt never expires. Needs a Pro license and a step-up token
+      (X-Stem-Step-Up). The answer carries the token in secret, once; Stem
+      keeps only its hash.
+    tags: [Authentication]
+  DELETE /api/v1/tokens/{id}:
+    summary: Revoke an API token
+    tags: [Authentication]
   POST /api/v1/auth/login:
     summary: Sign in
     tags: [Authentication]

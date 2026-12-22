@@ -21,11 +21,6 @@ type (
 	DeviceFingerprint = fnd.DeviceFingerprint
 )
 
-// FormatKey returns a signed token trimmed for display.
-func FormatKey(key string) string {
-	return fnd.FormatKey(key)
-}
-
 // EffectiveTier returns the tier whose grants are currently active.
 func EffectiveTier(manager *Manager) Tier {
 	if manager == nil || !manager.IsActivated() {

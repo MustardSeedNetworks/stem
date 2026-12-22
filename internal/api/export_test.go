@@ -3,6 +3,7 @@
 package api
 
 import (
+	"encoding/json"
 	"maps"
 	"os"
 	"path/filepath"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/MustardSeedNetworks/roots/pkg/setupcode"
 
+	"github.com/MustardSeedNetworks/stem/internal/apitoken"
 	"github.com/MustardSeedNetworks/stem/internal/auth"
 	"github.com/MustardSeedNetworks/stem/internal/ifapproval"
 )
@@ -81,3 +83,21 @@ func (s *Server) BreakSetupCodes(t *testing.T) {
 	}
 	s.setupCodes = codes
 }
+
+// CaptureLogText captures everything logged for the rest of the test and
+// returns a function giving it so far.
+func CaptureLogText(t *testing.T) func() string {
+	t.Helper()
+	records := captureLogs(t)
+	return func() string {
+		encoded, err := json.Marshal(records())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(encoded)
+	}
+}
+
+// APITokensForTest exposes the token store, so a test can hold a token without
+// going through the browser.
+func (s *Server) APITokensForTest() *apitoken.Store { return s.apiTokens }

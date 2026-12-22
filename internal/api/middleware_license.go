@@ -44,14 +44,35 @@ func (s *Server) sendFeatureGate(w http.ResponseWriter, r *http.Request, feature
 		"feature", feature,
 		"tier", license.EffectiveTier(s.licenseManager).String(),
 	)
-	hint := "Activate a Pro key in Settings > License, or with `stem license --activate <KEY>`."
-	if trialAvailable(s.licenseManager) {
-		hint = "Start a 14-day Pro trial in Settings > License or with `stem license --trial`, " +
-			"or activate a Pro key with `stem license --activate <KEY>`."
-	}
 	writeError(w, r, apierr.New(apierr.Precondition,
 		fmt.Sprintf("The %s test needs a Pro license, and this install does not have one.", feature),
-		hint).WithField("tests"))
+		s.proHint()).WithField("tests"))
+}
+
+// sendRouteFeatureGate refuses a request for a paid part of the API itself,
+// where no test is named. The refusal is logged and coded like
+// sendFeatureGate's.
+func (s *Server) sendRouteFeatureGate(w http.ResponseWriter, r *http.Request, feature string) {
+	logging.Warn("feature gate denied request",
+		"event", "license.forbidden",
+		"feature", feature,
+		"tier", license.EffectiveTier(s.licenseManager).String(),
+	)
+	what := "This"
+	if feature == license.FeatureAPITokens {
+		what = "Using API tokens"
+	}
+	writeError(w, r, apierr.New(apierr.Precondition,
+		what+" needs a Pro license, and this install does not have one.", s.proHint()))
+}
+
+// proHint is the way to a Pro licence from here.
+func (s *Server) proHint() string {
+	if trialAvailable(s.licenseManager) {
+		return "Start a 14-day Pro trial in Settings > License or with `stem license --trial`, " +
+			"or activate a Pro key with `stem license --activate <KEY>`."
+	}
+	return activateHint
 }
 
 func trialAvailable(manager *license.Manager) bool {

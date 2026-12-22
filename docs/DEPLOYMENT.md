@@ -236,6 +236,38 @@ could not save are lost when it stops.
 browser. They are not carried over. If you need them, export them from
 **Results** before you upgrade.
 
+### API tokens
+
+A script signs in to Stem with an API token instead of a browser session. API
+tokens need a Pro license.
+
+1. Open **Settings > Account > API tokens** and choose **Create token**.
+2. Name it, choose what it may do and when it expires, and enter your password.
+3. Copy the token. Stem shows it once and keeps only its hash.
+
+Send it as a header. No CSRF token is needed:
+
+```sh
+curl -H "Authorization: Bearer $STEM_TOKEN" https://stem.example.com:8444/api/v1/stats
+```
+
+| Scope  | May do                                   |
+| ------ | ---------------------------------------- |
+| `read` | Read live status, interfaces and results |
+| `run`  | The same, and start or stop runs         |
+
+A token cannot sign in, or change settings, the license or updates.
+
+**Revoking** a token takes effect on the next request. Recovering the password
+revokes every token; changing it does not.
+
+**Backups** leave API tokens out, and `stem restore` removes the ones on the
+machine, so a revoked token cannot come back. Create new ones after a restore.
+
+If Stem cannot read its token file, it refuses every token and logs
+`event=auth.api_tokens.unusable`. To start again without tokens, stop Stem,
+delete `api-tokens/` in the data directory and start it.
+
 ### Restarting from the web UI
 
 **Settings > Daemon > Restart Stem** restarts the service without a terminal.
