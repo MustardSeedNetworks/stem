@@ -250,7 +250,8 @@ func TestCookiesAreIgnoredBesideAnAPIToken(t *testing.T) {
 		t.Errorf("a read token with the administrator's cookies started a run: status %d", w.Code)
 	}
 	bogus := apitoken.Prefix + strings.Repeat("0", 64)
-	if w := withToken(t, s, bogus, http.MethodGet, "/api/v1/stats", "", cookies...); w.Code != http.StatusUnauthorized {
+	w = withToken(t, s, bogus, http.MethodGet, "/api/v1/stats", "", cookies...)
+	if w.Code != http.StatusUnauthorized {
 		t.Errorf("an unknown token with the administrator's cookies: status %d, want 401", w.Code)
 	}
 	// Hidden behind another Authorization header it still counts.
@@ -311,8 +312,9 @@ func TestARevokedTokenFailsAtOnce(t *testing.T) {
 		t.Fatalf("before: status %d", w.Code)
 	}
 	jwt := accessToken(t, s)
-	if w := signedInRequest(t, s, jwt, http.MethodDelete, "/api/v1/tokens/"+token.ID, "", false); w.Code != http.StatusNoContent {
-		t.Fatalf("revoke: status %d: %s", w.Code, w.Body)
+	revoked := signedInRequest(t, s, jwt, http.MethodDelete, "/api/v1/tokens/"+token.ID, "", false)
+	if revoked.Code != http.StatusNoContent {
+		t.Fatalf("revoke: status %d: %s", revoked.Code, revoked.Body)
 	}
 	if w := withToken(t, s, secret, http.MethodGet, "/api/v1/stats", ""); w.Code != http.StatusUnauthorized {
 		t.Errorf("after: status %d, want 401", w.Code)
@@ -328,9 +330,9 @@ func TestCreatingAnAPIToken(t *testing.T) {
 	s := setupAuthTestServer(t)
 	jwt := accessToken(t, s)
 	body := `{"name":"ci","scope":"run"}`
-	if w := signedInRequest(t, s, jwt, http.MethodPost, "/api/v1/tokens", body, false); w.Code != http.StatusForbidden ||
-		!strings.Contains(w.Body.String(), api.StepUpHeader) {
-		t.Fatalf("without the password: status %d: %s", w.Code, w.Body)
+	refused := signedInRequest(t, s, jwt, http.MethodPost, "/api/v1/tokens", body, false)
+	if refused.Code != http.StatusForbidden || !strings.Contains(refused.Body.String(), api.StepUpHeader) {
+		t.Fatalf("without the password: status %d: %s", refused.Code, refused.Body)
 	}
 	w := signedInRequest(t, s, jwt, http.MethodPost, "/api/v1/tokens", body, true)
 	if w.Code != http.StatusCreated || w.Header().Get("Cache-Control") != "no-store" {
