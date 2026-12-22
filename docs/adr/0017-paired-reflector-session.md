@@ -1,0 +1,165 @@
+# ADR-0017: A paired session between a test master and a reflector
+
+**Status:** Proposed (2026-12-22). Plan row D-STEM-146, stem#2542.
+
+## Context
+
+The reflector answers any frame that carries a test signature. It does not know
+who sent it. That is right for a loopback device, and it is enough for the unicast
+tests: a frame costs the network one more frame, sent back where it came from.
+
+Two v1 tests need more:
+
+- **RFC 2889 broadcast forwarding (section 5.10).** The reflector would have to
+  answer a broadcast frame. One that did so for anybody would turn one spoofed
+  frame into one answer from every reflector on the segment, aimed at an address
+  the attacker chose. Two reflectors that answered each other would never stop.
+- **A real TCP test (stem#2533).** The reflector would have to accept connections
+  and send as fast as it can to whoever asked.
+
+Both are safe only when the reflector acts for one test master it has
+authenticated, for a limited time.
+
+## Decision
+
+### Pairing
+
+An administrator turns pairing on at the reflector. It is off by default, and
+turning it on needs the password again (ADR-0013), because it opens a port. The
+daemon then makes, together:
+
+- a **session certificate**: self-signed, with its own new key;
+- a **secret**: 256 random bits.
+
+The **pairing code** is the reflector's address, the certificate's SHA-256
+fingerprint and the secret, in one string the administrator copies to the test
+master. It is shown once.
+
+**The session listener has its own certificate, not the one the web interface
+serves.** A renewed web certificate has a new key, so a pin on it would break at
+every renewal, at a time nobody chose. The session certificate changes only when
+the pairing code does.
+
+### What is stored, and who can read it
+
+| Where | What | How |
+| --- | --- | --- |
+| Reflector | session certificate and private key | `session/` in the service data directory, mode 0600, directory 0700, owned by the service account |
+| Reflector | the secret | only its SHA-256 hash, in the same directory; 256 random bits need no slow hash |
+| Test master | address, fingerprint, secret | `session/` in its data directory, mode 0600, directory 0700 |
+
+Only the service account and root or an administrator of the computer can read
+them. The private key and the secret are never logged, returned by the API, or put
+in a support bundle. A backup contains them, as it contains the credential key.
+
+### Revoking a pairing
+
+- **On the reflector:** "Replace the pairing code" makes a new certificate and
+  secret, and "Turn pairing off" deletes both. Either ends a session in progress
+  at once, closes the port or restarts it with the new certificate, and leaves
+  every copy of the old code useless. Both need an administrator; replacing the
+  code also needs the password again.
+- **On the test master:** "Forget this reflector" deletes the stored code. The
+  reflector still accepts the code until it is replaced there, and the page says so.
+
+### When the certificate does not match
+
+The test master compares the certificate with the fingerprint before it sends the
+secret. On a mismatch it sends nothing, ends the test in an error, and shows:
+
+> The reflector at 192.0.2.10 is not the one you paired with. Its pairing code was
+> replaced, or another device is answering at that address. If you replaced the
+> code, pair again with the new one.
+
+It offers no way to continue with the new certificate.
+
+### The control connection
+
+- TLS 1.3 only, on TCP port 3842 of the reflector, open only while pairing is on.
+  Stem's packages open the web port in firewalld when they are installed. They do
+  not open this one, because it is off by default, and the daemon has no right to
+  change the firewall. The pairing page shows the command that opens it.
+- The test master checks the pin, then sends the secret. The reflector compares it
+  in constant time, behind the shared lockout guard, so guesses are counted and
+  stopped as failed sign-ins are.
+- One session at a time. A second test master is told that the reflector is in use.
+- Messages have a length limit and a fixed set of types. An unknown one ends the
+  connection.
+- The session ends when the test master ends it, when the connection drops, after
+  10 seconds without a message, when its agreed duration is over, or when the
+  pairing is revoked.
+
+### Limits
+
+The reflector enforces every limit itself; the test master's request is only a
+request. A request above a limit is refused with the limit, not trimmed.
+
+- Rate: the operator's cap. **The default is the line rate.** A lower default would
+  quietly make a TCP test measure Stem instead of the path.
+- Duration of one session: 1 hour by default, 24 hours at most.
+- TCP streams: 64.
+
+### TCP test streams
+
+Test data goes over plain TCP, because encryption would make the computer's speed
+the result. Each connection starts with a token that the reflector gave out on the
+control connection: random, valid once, for 10 seconds, for this session and only
+from the test master's address. A connection without a valid one is closed before
+anything is sent. Stream data is a fixed pattern and contains nothing of the host.
+
+### Broadcast frames
+
+The reflector answers a broadcast frame only when all of these hold:
+
+- a session is open and has asked for the broadcast test;
+- the frame carries the broadcast test signature and this session's number;
+- its source is the MAC address of the authenticated test master;
+- it is not itself an answer: an answer has its own signature, which no reflector
+  answers.
+
+It answers once for each frame, by unicast, to the test master, within the
+session's rate. This holds on the normal and the XDP paths: the XDP program passes
+broadcast frames up, so one place decides.
+
+### What is recorded
+
+Turning pairing on, replacing the code and turning it off go to the audit log with
+the administrator's name. Each session logs its start, its end and why, the peer,
+and the bytes and frames each way. A refused secret logs `event=auth.forbidden`
+with reason `credentials`, or `locked`.
+
+## Threats
+
+| Threat | What stops it |
+| --- | --- |
+| Somebody without the code uses the reflector | the secret, 256 random bits, behind the lockout guard |
+| Somebody answers in the reflector's place | the pinned certificate, checked before the secret is sent |
+| A recorded session is replayed | TLS 1.3; each stream token works once, for 10 seconds |
+| A spoofed broadcast frame draws answers | no session, no answer; the session number and the test master's MAC address must match |
+| Two reflectors answer each other forever | an answer is never answered |
+| The reflector floods the network | rate, duration and stream limits enforced on the reflector |
+| Someone at the reflector's own network sees the secret | it is sent only inside TLS |
+| Lockout is used to keep the test master out | a failed guess locks the session port only, never sign-in |
+| The parser is attacked before authentication | fixed-size messages, a short deadline, and fuzz tests; the parser is Go |
+
+An attacker on the same segment can still forge the test master's MAC address and,
+if they can read the session's frames, its session number, and so draw one unicast
+answer per frame to the test master, within the rate limit. That is no more than
+the unicast tests allow.
+
+## Not measured on some computers
+
+`TCP_INFO` gives the round trip and retransmissions a TCP test needs. Linux has it.
+Where a computer cannot give a figure, the result says "not measured", and a run
+cannot pass a limit on a figure that was not measured.
+
+## Consequences
+
+- RFC 2889 broadcast and the TCP test can be built, and are refused without a
+  pairing.
+- Stem opens a second listening port, but only when an administrator asks.
+- Replacing the code means pairing every test master again. Stem has one code for
+  each reflector, not one for each test master; more is not needed for one session
+  at a time.
+- The unicast tests are unchanged. They need no pairing and work with other
+  vendors' equipment.
