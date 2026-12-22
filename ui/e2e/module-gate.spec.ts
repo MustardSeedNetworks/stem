@@ -8,15 +8,12 @@
  *
  * The suite's daemon runs unlicensed and its activation state is the run
  * directory's HOME (scripts/run-e2e.sh), so Free is the daemon's own answer.
- * Professional is driven by intercepting `/api/v1/license` with the payload
- * the Go handler produces — the same shape `LicenseStatus` generates the TS
- * type from, so a DTO change breaks the build rather than the assertion.
+ * That Professional shows no pitch is src/App.test.tsx.
  */
 
 import { skipSetupWizard } from '@mustardseednetworks/ui-shared/e2e/auth';
 import { expect } from '@playwright/test';
 import { test } from './fixtures';
-import { PRO_FEATURES, stubLicence } from './helpers/license';
 import { useRole } from './helpers/role';
 
 /**
@@ -70,14 +67,6 @@ test.describe('a Pro module on Free', () => {
           }).length,
       );
       expect(focusable).toBe(0);
-    });
-
-    test(`${path} is unchanged on Professional`, async ({ page }) => {
-      await stubLicence(page, PRO_FEATURES);
-      await page.goto(path, { waitUntil: 'domcontentloaded' });
-      await expect(page.getByTestId('page-header-title')).toBeVisible({ timeout: 20000 });
-
-      await expect(page.getByTestId('module-gate')).toHaveCount(0);
     });
   }
 

@@ -154,6 +154,57 @@ describe('one top-of-shell pattern (#1268)', () => {
   });
 });
 
+describe('the shell follows the route and the role', () => {
+  it('names the tab after the page on every navigation (#1260)', async () => {
+    await open('/reflector');
+    expect(document.title).toBe('Reflector · Stem');
+    for (const [item, title] of [
+      ['nav-results', 'Results · Stem'],
+      ['nav-tests-benchmark', 'Throughput (RFC 2544) · Stem'],
+    ] as const) {
+      fireEvent.click(rail().getByTestId(item));
+      await waitFor(() => expect(document.title).toBe(title));
+    }
+  });
+
+  // A stem runs in one role at a time, so the rail offers only that role's
+  // pages and `/` lands on the first of them (#2178).
+  it.each([
+    ['test_master', [...TEST_ROUTES, '/results'], '/tests/benchmark'],
+    ['reflector', ['/reflector', '/results'], '/reflector'],
+  ] as const)('gives a %s only its own pages', async (role, pages, landing) => {
+    await open('/', role);
+    expect(window.location.pathname).toBe(landing);
+    const items = rail()
+      .getAllByTestId(/^nav-/)
+      .map((item) => item.dataset.testid);
+    expect(items.sort()).toEqual(pages.map((page) => `nav${page.replaceAll('/', '-')}`).sort());
+    expect(rail().queryAllByText('Tests', { exact: true })).toHaveLength(
+      role === 'test_master' ? 1 : 0,
+    );
+  });
+
+  it('has no account page', async () => {
+    expect(await open('/account/security')).toHaveTextContent('Page not found');
+  });
+
+  it.each(['/tests/benchmark', '/tests/certify'])(
+    'puts no pitch over %s on Professional',
+    async (path) => {
+      const licensed = ['rfc2544', 'rfc2889', 'rfc6349', 'tsn'];
+      daemonAnswers({ ...HEALTHY, '/api/v1/license': json({ features: licensed }) });
+      await open(path);
+      expect(screen.queryByTestId('module-gate')).not.toBeInTheDocument();
+    },
+  );
+
+  it('pitches the module on Free', async () => {
+    daemonAnswers({ ...HEALTHY, '/api/v1/license': json({ features: [] }) });
+    await open('/tests/benchmark');
+    expect(screen.getByTestId('module-gate')).toBeInTheDocument();
+  });
+});
+
 describe('a daemon that does not answer well', () => {
   it('renders the shell when every request fails, and says it is disconnected', async () => {
     everyCall(async () => {
