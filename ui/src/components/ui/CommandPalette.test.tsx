@@ -15,7 +15,7 @@ import type { SidebarNavGroup } from '../../ui/Sidebar';
 import { CommandPalette, type CommandPaletteProps } from './CommandPalette';
 
 const groups: SidebarNavGroup[] = [
-  { label: 'Test', items: [{ path: '/benchmark', label: 'RFC 2544', icon: Gauge }] },
+  { id: 'test', label: 'Test', items: [{ path: '/benchmark', label: 'RFC 2544', icon: Gauge }] },
 ];
 
 function Location(): React.JSX.Element {

@@ -200,7 +200,12 @@
   "errorBoundary": {
     "title": "Something went wrong",
     "defaultMessage": "An unexpected error occurred",
-    "reload": "Reload Page"
+    "reload": "Reload Page",
+    "pageTitle": "This page failed to load",
+    "pageDescription": "The rest of Stem is still working. Try this page again, or reload.",
+    "retry": "Try again",
+    "updatedTitle": "Stem was updated",
+    "updatedDescription": "This tab is still running the version from before the update, and that version's files are gone. Reload to open the page in the current version."
   },
   "role": {
     "label": "Stem role",

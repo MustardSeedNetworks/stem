@@ -11,7 +11,8 @@
  * can't drift from the nav label the way hand-rolled headers did. The
  * title is the nav label, so there is no separate title copy to drift.
  */
-import { type ComponentType, lazy } from 'react';
+import { lazyPage } from '@mustardseednetworks/ui-shared/lazyPage';
+import type { ComponentType } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { HelpTab } from './components/HelpDrawer';
 import type { StemRole } from './contexts/RoleContext';
@@ -20,24 +21,16 @@ import type { TestGroup } from './lib/testGroups';
 // Eager — the Reflector role's landing page.
 import { ReflectorPage } from './pages/ReflectorPage';
 
-const BenchmarkPage = lazy(() =>
-  import('./pages/BenchmarkPage').then((m) => ({ default: m.BenchmarkPage })),
+const BenchmarkPage = lazyPage(() => import('./pages/BenchmarkPage').then((m) => m.BenchmarkPage));
+const ServiceTestPage = lazyPage(() =>
+  import('./pages/ServiceTestPage').then((m) => m.ServiceTestPage),
 );
-const ServiceTestPage = lazy(() =>
-  import('./pages/ServiceTestPage').then((m) => ({ default: m.ServiceTestPage })),
+const TrafficGenPage = lazyPage(() =>
+  import('./pages/TrafficGenPage').then((m) => m.TrafficGenPage),
 );
-const TrafficGenPage = lazy(() =>
-  import('./pages/TrafficGenPage').then((m) => ({ default: m.TrafficGenPage })),
-);
-const MeasurePage = lazy(() =>
-  import('./pages/MeasurePage').then((m) => ({ default: m.MeasurePage })),
-);
-const CertifyPage = lazy(() =>
-  import('./pages/CertifyPage').then((m) => ({ default: m.CertifyPage })),
-);
-const HistoryPage = lazy(() =>
-  import('./pages/HistoryPage').then((m) => ({ default: m.HistoryPage })),
-);
+const MeasurePage = lazyPage(() => import('./pages/MeasurePage').then((m) => m.MeasurePage));
+const CertifyPage = lazyPage(() => import('./pages/CertifyPage').then((m) => m.CertifyPage));
+const HistoryPage = lazyPage(() => import('./pages/HistoryPage').then((m) => m.HistoryPage));
 
 /**
  * PageConfig is one entry in the route table, resolved at render time

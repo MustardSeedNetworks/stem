@@ -16,7 +16,7 @@ import { SidebarLayout } from './Sidebar';
 const StubIcon = (): ReactElement => <svg aria-hidden="true" />;
 
 const groups = [
-  { label: 'Test', items: [{ label: 'Dashboard', path: '/', icon: StubIcon }] },
+  { id: 'test', label: 'Test', items: [{ label: 'Dashboard', path: '/', icon: StubIcon }] },
 ] as unknown as Parameters<typeof SidebarLayout>[0]['groups'];
 
 const renderSidebar = (): void => {

@@ -66,7 +66,7 @@ function TestParametersSection(): ReactElement {
   const { t } = useTranslation(['settings', 'help']);
   return (
     <FormSection title={t('testConfig.tsn.params.title')}>
-      <div className="grid grid-cols-3 gap-default">
+      <div className="grid gap-default sm:grid-cols-3">
         <FormField
           label={t('testConfig.tsn.params.duration')}
           hint={t('help:tooltips.testConfig.tsn.params.durationHelp')}

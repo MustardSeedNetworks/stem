@@ -1,12 +1,12 @@
 {
   "auth": {
-    "invalidCredentials": "Credenciales invalidas",
+    "invalidCredentials": "Credenciales inválidas",
     "unauthorized": "No autorizado",
     "sessionExpired": "Sesión expirada. Por favor inicie sesión nuevamente.",
     "mfaRequired": "Se requiere autenticación de dos factores.",
-    "mfaInvalidCode": "Código de verificación invalido o ausente.",
+    "mfaInvalidCode": "Código de verificación inválido o ausente.",
     "mfaTokenExpired": "Sesión de verificación expirada. Por favor inicie sesión nuevamente.",
-    "mfaTokenInvalid": "Sesión de verificación invalida.",
+    "mfaTokenInvalid": "Sesión de verificación inválida.",
     "mfaAlreadyEnabled": "La autenticación de dos factores ya está activada.",
     "mfaNotEnabled": "La autenticación de dos factores no está activada.",
     "webauthnNoCredentials": "No hay llaves de acceso registradas para esta cuenta.",
@@ -20,15 +20,15 @@
     "serverUnavailable": "Servidor no disponible",
     "disconnected": "Desconectado del servidor",
     "interfaceNotFound": "Interfaz no encontrada",
-    "invalidInterface": "Interfaz invalida"
+    "invalidInterface": "Interfaz inválida"
   },
   "test": {
     "alreadyRunning": "Ya hay una prueba en ejecución",
     "failedToStart": "Error al iniciar la prueba",
     "failedToStop": "Error al detener la prueba",
-    "invalidConfig": "Configuración de prueba invalida",
-    "moduleNotFound": "Modulo de prueba no encontrado",
-    "testTypeNotSupported": "Tipo de prueba no soportado por el modulo"
+    "invalidConfig": "Configuración de prueba inválida",
+    "moduleNotFound": "Módulo de prueba no encontrado",
+    "testTypeNotSupported": "Tipo de prueba no soportado por el módulo"
   },
   "reflector": {
     "alreadyRunning": "Reflector ya está en ejecución",
@@ -40,7 +40,7 @@
     "currentTier": "Nivel actual: {{tier}}",
     "expired": "Licencia expirada",
     "featureUnavailable": "{{feature}} no está disponible en tu nivel actual",
-    "invalid": "Licencia invalida",
+    "invalid": "Licencia inválida",
     "keyRequired": "Introduzca una clave de licencia",
     "loading": "Verificando licencia…",
     "notActivated": "Licencia no activada",
@@ -51,12 +51,12 @@
   },
   "validation": {
     "required": "{{field}} es requerido",
-    "invalidFormat": "Formato de {{field}} invalido",
+    "invalidFormat": "Formato de {{field}} inválido",
     "invalidRange": "{{field}} debe estar entre {{min}} y {{max}}"
   },
   "api": {
     "methodNotAllowed": "Método no permitido",
-    "invalidRequestBody": "Cuerpo de solicitud invalido",
+    "invalidRequestBody": "Cuerpo de solicitud inválido",
     "notFound": "No encontrado",
     "internalError": "Error interno del servidor"
   },

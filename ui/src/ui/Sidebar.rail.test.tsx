@@ -131,6 +131,7 @@ describe('the rail', () => {
       {
         groups: [
           {
+            id: 'tests',
             label: 'Tests',
             items: [
               { path: '/rfc2544', label: 'RFC 2544', icon: Gauge },
@@ -160,7 +161,9 @@ describe('the rail', () => {
   });
 
   it('collapses to icons, and stays collapsed for the next visit', () => {
-    const groups = [{ label: 'Tests', items: [{ path: '/y1564', label: 'Y.1564', icon: Gauge }] }];
+    const groups = [
+      { id: 'tests', label: 'Tests', items: [{ path: '/y1564', label: 'Y.1564', icon: Gauge }] },
+    ];
     const { unmount } = renderRail({ groups });
     const rail = () => within(desktopRail());
     expect(rail().getByText('Y.1564')).toBeInTheDocument();

@@ -78,14 +78,14 @@
   "role": {
     "title": "Rol",
     "label": "Elija el rol de este Stem",
-    "subtitle": "Cada instancia de stem se ejecuta como Reflector pasivo o como Test Master activo. Puede cambiar el rol mas tarde desde el encabezado.",
+    "subtitle": "Cada instancia de stem se ejecuta como Reflector pasivo o como Test Master activo. Puede cambiar el rol más tarde desde el encabezado.",
     "reflector": {
       "title": "Reflector",
-      "description": "Loopback pasivo — devuelve las tramas a un Test Master para medicion extremo a extremo."
+      "description": "Loopback pasivo — devuelve las tramas a un Test Master para medición extremo a extremo."
     },
     "testMaster": {
       "title": "Test Master",
-      "description": "Pruebas activas — ejecuta modulos RFC 2544, Y.1564, Y.1731, MEF, TSN y generacion de trafico."
+      "description": "Pruebas activas — ejecuta módulos RFC 2544, Y.1564, Y.1731, MEF, TSN y generación de tráfico."
     },
     "startAtBoot": "Reflejar al arrancar",
     "startAtBootHint": "El reflector se inicia con el servicio de Stem, así que este equipo sigue respondiendo tras un reinicio. Puede cambiarlo más tarde en la página Reflector.",

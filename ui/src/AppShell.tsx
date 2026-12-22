@@ -25,6 +25,7 @@ import {
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import { matchPath, Navigate, Route, Routes, useLocation } from 'react-router';
+import { PageErrorBoundary } from './components/ErrorBoundary';
 import { useRoleSwitch } from './components/RoleSwitch';
 import { TestResults } from './components/TestResults';
 import { TestRunControls } from './components/TestRunControls';
@@ -156,7 +157,9 @@ export function AppShell({
                     testResult={testResult}
                     errorHint={errorHint}
                   >
-                    <page.component />
+                    <PageErrorBoundary key={page.path}>
+                      <page.component />
+                    </PageErrorBoundary>
                   </PageWithHeader>
                 }
               />

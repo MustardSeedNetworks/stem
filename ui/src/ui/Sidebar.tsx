@@ -35,6 +35,7 @@ export interface SidebarNavItem {
 }
 
 export interface SidebarNavGroup {
+  id: string;
   label: string;
   items: SidebarNavItem[];
 }
@@ -168,8 +169,8 @@ function SidebarBody({
     <>
       <SidebarHeader collapsed={collapsed && variant === 'rail'} />
       <nav className="flex-1 overflow-y-auto py-4 px-cell stack-xl">
-        {groups.map((group, groupIndex) => (
-          <div key={group.label || `nav-group-${String(groupIndex)}`}>
+        {groups.map((group) => (
+          <div key={group.id}>
             {!collapsed && group.label ? (
               <h3 className="section-title font-semibold px-3 mb-2">
                 {translateLabel(group.label)}

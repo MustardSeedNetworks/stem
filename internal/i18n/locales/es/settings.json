@@ -20,7 +20,7 @@
     "title": "Interfaz",
     "select": "Seleccionar interfaz de red",
     "driver": "Driver",
-    "physical": "Fisica",
+    "physical": "Física",
     "showAll": "Mostrar todas las interfaces",
     "needsApproval": "requiere aprobación del administrador",
     "approveTitle": "Aprobar {{name}} para tráfico de prueba",
@@ -35,9 +35,9 @@
     "none": "Este equipo no informa interfaces de red."
   },
   "testing": {
-    "defaultFrameSize": "Tamano de Trama Predeterminado",
-    "defaultDuration": "Duracion Predeterminada",
-    "autoSaveResults": "Guardar resultados automaticamente",
+    "defaultFrameSize": "Tamaño de Trama Predeterminado",
+    "defaultDuration": "Duración Predeterminada",
+    "autoSaveResults": "Guardar resultados automáticamente",
     "resultsPath": "Ruta de resultados"
   },
   "license": {
@@ -122,20 +122,20 @@
   },
   "advanced": {
     "logLevel": "Nivel de Registro",
-    "enableTelemetry": "Habilitar telemetria",
+    "enableTelemetry": "Habilitar telemetría",
     "apiPort": "Puerto API",
     "dataPlane": "Plano de Datos"
   },
   "mode": {
     "title": "Modo de Operación",
     "reflector": "Modo Reflector",
-    "reflectorDesc": "Reflejar trafico recibido",
+    "reflectorDesc": "Reflejar tráfico recibido",
     "testMaster": "Modo Test Master",
     "testMasterDesc": "Ejecutar pruebas de red"
   },
   "reflector": {
-    "all": "Todo el Trafico",
-    "allDesc": "Reflejar todo el trafico entrante",
+    "all": "Todo el Tráfico",
+    "allDesc": "Reflejar todo el tráfico entrante",
     "profiles": {
       "all": "Todas",
       "allDesc": "Todos los tipos de firma",
@@ -147,43 +147,43 @@
       "netallyDesc": "Solo firmas ITO"
     },
     "tagged": "Solo Etiquetado",
-    "taggedDesc": "Solo reflejar trafico VLAN etiquetado",
+    "taggedDesc": "Solo reflejar tráfico VLAN etiquetado",
     "title": "Perfil de Reflector",
     "untagged": "Solo Sin Etiqueta",
-    "untaggedDesc": "Solo reflejar trafico sin etiqueta"
+    "untaggedDesc": "Solo reflejar tráfico sin etiqueta"
   },
   "tests": {
     "rfc2544": {
       "title": "Pruebas RFC 2544",
       "throughput": {
         "name": "Throughput",
-        "desc": "Tasa máxima con 0% perdida",
-        "tooltip": "Encontrar la tasa máxima a la que el DUT puede reenviar tramas con cero perdida de paquetes usando busqueda binaria."
+        "desc": "Tasa máxima con 0 % de pérdida",
+        "tooltip": "Encontrar la tasa máxima a la que el DUT puede reenviar tramas con cero pérdidas de paquetes usando búsqueda binaria."
       },
       "latency": {
         "name": "Latency",
         "desc": "Tiempo de ida y vuelta",
-        "tooltip": "Medir el retardo de paquetes de ida y vuelta a varias cargas y tamanos de trama."
+        "tooltip": "Medir el retardo de paquetes de ida y vuelta a varias cargas y tamaños de trama."
       },
       "frameLoss": {
-        "name": "Perdida de Tramas",
-        "desc": "Perdida vs carga ofrecida",
-        "tooltip": "Medir el porcentaje de perdida de paquetes en diferentes niveles de carga ofrecida."
+        "name": "Pérdida de Tramas",
+        "desc": "Pérdida vs carga ofrecida",
+        "tooltip": "Medir el porcentaje de pérdida de paquetes en diferentes niveles de carga ofrecida."
       },
       "backToBack": {
         "name": "Back-to-Back",
-        "desc": "Capacidad de rafaga",
-        "tooltip": "Probar la capacidad máxima de rafaga - cuantas tramas a velocidad de linea antes de que ocurran perdidas."
+        "desc": "Capacidad de ráfaga",
+        "tooltip": "Probar la capacidad máxima de ráfaga: cuántas tramas a velocidad de línea antes de que ocurran pérdidas."
       },
       "systemRecovery": {
-        "name": "Recuperacion del Sistema",
-        "desc": "Recuperacion despues de sobrecarga",
-        "tooltip": "Medir el tiempo para recuperar el reenvio normal despues de una condicion de sobrecarga sostenida."
+        "name": "Recuperación del Sistema",
+        "desc": "Recuperación después de sobrecarga",
+        "tooltip": "Medir el tiempo para recuperar el reenvío normal después de una condición de sobrecarga sostenida."
       },
       "reset": {
         "name": "Reinicio",
-        "desc": "Recuperacion de reinicio del dispositivo",
-        "tooltip": "Medir el tiempo desde el reinicio del dispositivo hasta que reanuda el reenvio de trafico."
+        "desc": "Recuperación de reinicio del dispositivo",
+        "tooltip": "Medir el tiempo desde el reinicio del dispositivo hasta que reanuda el reenvío de tráfico."
       }
     },
     "y1564": {
@@ -196,7 +196,7 @@
       "performance": {
         "name": "Prueba de Rendimiento",
         "desc": "Prueba de servicio extendida",
-        "tooltip": "Prueba de larga duracion (15-30 min) para verificar que el rendimiento sostenido cumple con el SLA."
+        "tooltip": "Prueba de larga duración (15-30 min) para verificar que el rendimiento sostenido cumple con el SLA."
       },
       "full": {
         "name": "Prueba Completa",
@@ -207,9 +207,9 @@
     "rfc2889": {
       "title": "Pruebas de Switch RFC 2889",
       "forwarding": {
-        "name": "Tasa de Reenvio",
+        "name": "Tasa de Reenvío",
         "desc": "Throughput por puerto",
-        "tooltip": "Medir la tasa máxima de reenvio de tramas por puerto del switch."
+        "tooltip": "Medir la tasa máxima de reenvío de tramas por puerto del switch."
       },
       "caching": {
         "name": "Cache de Direcciones",
@@ -223,13 +223,13 @@
       },
       "broadcast": {
         "name": "Latency de Broadcast",
-        "desc": "Reenvio de broadcast",
-        "tooltip": "Medir la latency para el reenvio de tramas broadcast a todos los puertos."
+        "desc": "Reenvío de broadcast",
+        "tooltip": "Medir la latency para el reenvío de tramas broadcast a todos los puertos."
       },
       "congestion": {
-        "name": "Control de Congestion",
+        "name": "Control de Congestión",
         "desc": "Comportamiento bajo sobrecarga",
-        "tooltip": "Probar el comportamiento del switch bajo condiciones de congestion de trafico."
+        "tooltip": "Probar el comportamiento del switch bajo condiciones de congestión de tráfico."
       }
     },
     "rfc6349": {
@@ -242,12 +242,12 @@
       "efficiency": {
         "name": "Eficiencia de Transferencia",
         "desc": "Ratio de goodput",
-        "tooltip": "Calcular la relacion entre la transferencia de datos utiles y el ancho de banda total consumido."
+        "tooltip": "Calcular la relación entre la transferencia de datos útiles y el ancho de banda total consumido."
       },
       "path": {
         "name": "Análisis de Ruta",
         "desc": "RTT y cuello de botella",
-        "tooltip": "Analizar las características de la ruta incluyendo RTT, BDP y ubicacion del cuello de botella."
+        "tooltip": "Analizar las características de la ruta incluyendo RTT, BDP y ubicación del cuello de botella."
       }
     },
     "y1731": {
@@ -258,14 +258,14 @@
         "tooltip": "Medir el retardo de trama unidireccional usando marcas de tiempo sincronizadas."
       },
       "loss": {
-        "name": "Ratio de Perdida de Tramas",
-        "desc": "Medicion de perdida",
-        "tooltip": "Calcular el ratio de perdida de tramas durante el intervalo de medicion."
+        "name": "Ratio de Pérdida de Tramas",
+        "desc": "Medición de pérdida",
+        "tooltip": "Calcular el ratio de pérdida de tramas durante el intervalo de medición."
       },
       "slm": {
-        "name": "Perdida Sintetica",
-        "desc": "Medicion de perdida sintetica",
-        "tooltip": "Medir perdida usando tramas de prueba sinteticas (SLM/SLR)."
+        "name": "Pérdida Sintética",
+        "desc": "Medición de pérdida sintética",
+        "tooltip": "Medir pérdida usando tramas de prueba sintéticas (SLM/SLR)."
       },
       "loopback": {
         "name": "Loopback",
@@ -300,11 +300,11 @@
       }
     },
     "trafficgen": {
-      "title": "Generador de Trafico",
+      "title": "Generador de Tráfico",
       "stream": {
         "name": "Flujo Personalizado",
-        "desc": "Trafico configurable",
-        "tooltip": "Generar patrones de trafico personalizados con tamano de trama, tasa y duracion configurables."
+        "desc": "Tráfico configurable",
+        "tooltip": "Generar patrones de tráfico personalizados con tamaño de trama, tasa y duración configurables."
       }
     }
   },

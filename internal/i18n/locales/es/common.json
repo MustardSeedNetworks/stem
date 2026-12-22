@@ -82,10 +82,10 @@
   },
   "labels": {
     "interface": "Interfaz",
-    "module": "Modulo",
+    "module": "Módulo",
     "testType": "Tipo de Prueba",
     "frameSize": "Frame Size",
-    "duration": "Duracion",
+    "duration": "Duración",
     "throughput": "Throughput",
     "latency": "Latency",
     "jitter": "Jitter",
@@ -97,7 +97,7 @@
     "license": "Licencia",
     "tests": "Pruebas",
     "noResults": "No se encontraron resultados",
-    "success": "Exito",
+    "success": "Éxito",
     "profiles": "Perfiles",
     "testResults": "Resultados de la Prueba",
     "interfaceDetails": "Detalles de la Interfaz",
@@ -126,7 +126,7 @@
     "secondsLong": "segundos",
     "minutesLong": "minutos",
     "hoursLong": "horas",
-    "daysLong": "dias"
+    "daysLong": "días"
   },
   "units": {
     "bps": "bps",
@@ -150,7 +150,7 @@
     "selectInterface": "Seleccionar interfaz de red",
     "peerHost": "Host o IP del Reflector",
     "peerPort": "Puerto UDP del Reflector",
-    "selectModule": "Seleccionar modulo de prueba",
+    "selectModule": "Seleccionar módulo de prueba",
     "closeSettings": "Cerrar configuración",
     "openHistory": "Abrir historial de pruebas",
     "refreshInterfaces": "Actualizar interfaces",
@@ -177,7 +177,7 @@
   },
   "prompts": {
     "continue": "Presione Enter para continuar...",
-    "confirm": "Esta seguro? (s/n): ",
+    "confirm": "¿Está seguro? (s/n): ",
     "selectTest": "Seleccione un tipo de prueba:",
     "selectInterface": "Seleccione una interfaz de red:",
     "commandSearch": "Buscar páginas y acciones…"
@@ -188,35 +188,40 @@
     "flags": "Opciones",
     "seeAlso": "Ver También",
     "technical": "Descripción Técnica",
-    "simple": "Explicacion Simple",
+    "simple": "Explicación Simple",
     "whenUse": "Cuando Usar",
     "whenNot": "Cuando No Usar",
     "tips": "Consejos",
     "issues": "Problemas Comunes",
     "params": "Parámetros",
-    "metrics": "Metricas de Salida",
+    "metrics": "Métricas de Salida",
     "label": "Ayuda: {{topic}}"
   },
   "errorBoundary": {
-    "title": "Algo salio mal",
-    "defaultMessage": "Ocurrio un error inesperado",
-    "reload": "Recargar Página"
+    "title": "Algo salió mal",
+    "defaultMessage": "Ocurrió un error inesperado",
+    "reload": "Recargar Página",
+    "pageTitle": "Esta página no se pudo cargar",
+    "pageDescription": "El resto de Stem sigue funcionando. Vuelva a intentar esta página o recargue.",
+    "retry": "Reintentar",
+    "updatedTitle": "Stem se actualizó",
+    "updatedDescription": "Esta pestaña sigue ejecutando la versión anterior a la actualización, y los archivos de esa versión ya no existen. Recargue para abrir la página en la versión actual."
   },
   "role": {
     "label": "Rol del Stem",
     "reflector": "Reflector",
     "testMaster": "Test Master",
-    "reflectorDescription": "Loopback pasivo — devuelve las tramas a un Test Master para medicion extremo a extremo.",
+    "reflectorDescription": "Loopback pasivo — devuelve las tramas a un Test Master para medición extremo a extremo.",
     "testMasterDescription": "Pruebas activas — ejecuta módulos RFC 2544, Y.1564, Y.1731, MEF, TSN y generación de tráfico.",
     "confirm": {
       "confirmLabel": "Cambiar rol",
       "toReflector": {
-        "title": "Cambiar a Reflector?",
-        "message": "Cualquier prueba en curso se cancelara. Este stem se iniciara como Reflector."
+        "title": "¿Cambiar a Reflector?",
+        "message": "Cualquier prueba en curso se cancelará. Este stem se iniciará como Reflector."
       },
       "toTestMaster": {
-        "title": "Cambiar a Test Master?",
-        "message": "El Reflector actual se detendra. Cualquier prueba en curso se cancelara."
+        "title": "¿Cambiar a Test Master?",
+        "message": "El Reflector actual se detendrá. Cualquier prueba en curso se cancelará."
       }
     },
     "guard": {
@@ -226,7 +231,7 @@
     },
     "platform": {
       "bannerTitle": "El modo Reflector no está disponible en esta plataforma.",
-      "bannerBody": "Las compilaciones para macOS y Windows usan la pila de red pura en Go, que soporta el modo Test Master pero no el dataplane de Reflector a velocidad de linea. Usa la compilación para Linux para actuar como nodo Reflector.",
+      "bannerBody": "Las compilaciones para macOS y Windows usan la pila de red pura en Go, que soporta el modo Test Master pero no el dataplane de Reflector a velocidad de línea. Usa la compilación para Linux para actuar como nodo Reflector.",
       "bannerSwitchHint": "O cambia este stem al modo Test Master.",
       "switchToTestMaster": "Cambiar a Test Master",
       "startDisabledTooltip": "El modo Reflector no está disponible en esta plataforma. Usa la compilación para Linux para actuar como nodo Reflector."

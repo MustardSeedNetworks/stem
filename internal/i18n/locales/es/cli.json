@@ -17,7 +17,7 @@
     },
     "license": {
       "name": "license",
-      "summary": "Gestionar activacion de licencia",
+      "summary": "Gestionar activación de licencia",
       "description": "Activar, desactivar o verificar el estado de la licencia."
     },
     "version": {
@@ -28,16 +28,16 @@
     "help": {
       "name": "help",
       "summary": "Obtener ayuda sobre comandos, pruebas y conceptos",
-      "description": "Muestra documentacion detallada para cualquier tema."
+      "description": "Muestra documentación detallada para cualquier tema."
     },
     "tutorial": {
       "name": "tutorial",
       "summary": "Tutoriales interactivos para aprender",
-      "description": "Guias paso a paso para tareas comunes."
+      "description": "Guías paso a paso para tareas comunes."
     },
     "glossary": {
       "name": "glossary",
-      "summary": "Definiciones de terminologia de redes",
+      "summary": "Definiciones de terminología de redes",
       "description": "Buscar terminos y conceptos de pruebas de red."
     }
   },
@@ -55,8 +55,8 @@
       "description": "Habilitar registro detallado"
     },
     "duration": {
-      "name": "Duracion de prueba",
-      "description": "Cuanto tiempo ejecutar la prueba (en segundos)"
+      "name": "Duración de prueba",
+      "description": "Cuánto tiempo ejecutar la prueba (en segundos)"
     },
     "output": {
       "name": "Archivo de salida",
@@ -71,12 +71,12 @@
     "rfc2544": {
       "code": "RFC 2544",
       "name": "Benchmarking Methodology for Network Interconnect Devices",
-      "description": "Pruebas estandar para medir el rendimiento de dispositivos de red."
+      "description": "Pruebas estándar para medir el rendimiento de dispositivos de red."
     },
     "y1564": {
       "code": "Y.1564",
       "name": "Ethernet Service Activation Test",
-      "description": "Pruebas de activacion de servicio para carrier ethernet."
+      "description": "Pruebas de activación de servicio para carrier ethernet."
     },
     "y1731": {
       "code": "Y.1731",
@@ -86,7 +86,7 @@
     "rfc2889": {
       "code": "RFC 2889",
       "name": "Benchmarking Methodology for LAN Switching Devices",
-      "description": "Pruebas especificas para switches de red."
+      "description": "Pruebas específicas para switches de red."
     },
     "rfc6349": {
       "code": "RFC 6349",
@@ -106,7 +106,7 @@
     "trafficgen": {
       "code": "TrafficGen",
       "name": "Custom Traffic Generation",
-      "description": "Generar patrones de trafico personalizados para pruebas especializadas."
+      "description": "Generar patrones de tráfico personalizados para pruebas especializadas."
     }
   },
   "tests": {
@@ -116,7 +116,7 @@
     },
     "latency": {
       "name": "Latency Test",
-      "description": "Mide el delay de paquetes a traves de la red"
+      "description": "Mide el delay de paquetes a través de la red"
     },
     "frameLoss": {
       "name": "Frame Loss Test",
@@ -136,22 +136,22 @@
     },
     "frameDelay": {
       "name": "Frame Delay Test",
-      "description": "Medicion de delay basada en OAM"
+      "description": "Medición de delay basada en OAM"
     },
     "syntheticLoss": {
       "name": "Synthetic Loss Measurement",
-      "description": "Medicion de loss basada en OAM"
+      "description": "Medición de loss basada en OAM"
     },
     "customStream": {
       "name": "Custom Traffic Stream",
-      "description": "Generar patrones de trafico personalizados para pruebas especializadas"
+      "description": "Generar patrones de tráfico personalizados para pruebas especializadas"
     }
   },
   "reflector": {
     "mode": "Modo Reflector",
     "started": "Reflector iniciado en {{interface}}",
     "stopped": "Reflector detenido",
-    "stats": "Estadisticas del Reflector",
+    "stats": "Estadísticas del Reflector",
     "packets": "Paquetes Reflejados",
     "bytes": "Bytes Reflejados",
     "rate": "Tasa Actual",
@@ -160,7 +160,7 @@
   "license": {
     "status": "Estado de Licencia",
     "tier": "Nivel de Licencia",
-    "validUntil": "Valido Hasta",
+    "validUntil": "Válido Hasta",
     "features": "Funciones Disponibles",
     "activate": "Activar Licencia",
     "deactivate": "Desactivar Licencia",

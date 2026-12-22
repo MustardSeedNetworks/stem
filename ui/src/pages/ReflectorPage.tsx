@@ -316,26 +316,27 @@ export function ReflectorPage(): ReactElement {
             selectedInterface={selectedInterface}
             onSelectInterface={setSelectedInterface}
             onRefresh={onRefresh}
+            action={
+              reflectorRunning ? (
+                <Button
+                  onClick={onStopReflector}
+                  variant="secondary"
+                  loading={isStoppingReflector}
+                  icon={<Square className="h-4 w-4" aria-hidden="true" />}
+                  data-testid="reflector-stop-button"
+                >
+                  {isStoppingReflector ? t('status.stopping') : t('reflector.stopButton')}
+                </Button>
+              ) : (
+                <StartButton
+                  disabledReason={!reflectorSupported ? unsupportedTooltip : null}
+                  onStart={onStartReflector}
+                  starting={isStartingReflector}
+                  disabled={!selectedInterface}
+                />
+              )
+            }
           />
-
-          {reflectorRunning ? (
-            <Button
-              onClick={onStopReflector}
-              variant="secondary"
-              loading={isStoppingReflector}
-              icon={<Square className="h-4 w-4" aria-hidden="true" />}
-              data-testid="reflector-stop-button"
-            >
-              {isStoppingReflector ? t('status.stopping') : t('reflector.stopButton')}
-            </Button>
-          ) : (
-            <StartButton
-              disabledReason={!reflectorSupported ? unsupportedTooltip : null}
-              onStart={onStartReflector}
-              starting={isStartingReflector}
-              disabled={!selectedInterface}
-            />
-          )}
 
           <StopOutcomeMessage outcome={reflectorStopOutcome} />
 

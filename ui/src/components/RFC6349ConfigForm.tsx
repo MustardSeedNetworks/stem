@@ -114,7 +114,7 @@ export function RFC6349ConfigForm({
     <div data-testid="rfc6349-config-form">
       <div className="stack-lg">
         <FormSection title={t('testConfig.rfc6349.network.title')}>
-          <div className="grid grid-cols-3 gap-default">
+          <div className="grid gap-default sm:grid-cols-3">
             <FormField
               label={t('testConfig.rfc6349.network.targetRate')}
               hint={t('help:tooltips.testConfig.rfc6349.network.targetRateHelp')}
