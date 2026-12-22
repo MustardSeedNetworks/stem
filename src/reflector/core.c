@@ -897,6 +897,33 @@ int reflector_update_filter(reflector_ctx_t *rctx, uint16_t port, sig_filter_t s
     return 0;
 }
 
+int reflector_set_broadcast_session(reflector_ctx_t *rctx, uint32_t id, const uint8_t *peer)
+{
+    if (!rctx) {
+        return -EINVAL;
+    }
+    /* Off before anything changes, so no frame meets half of the new session. */
+    reflector_config_t *c = &rctx->config;
+    __atomic_store_n(&c->broadcast_session, false, __ATOMIC_RELEASE);
+    int err = 0;
+#ifdef __linux__
+    err = rctx->xdp_reflect ? stem_xdp_reflect_set_config(rctx->xdp_reflect, c) : 0;
+#endif
+    if (err != 0 || peer == NULL) {
+        return err;
+    }
+    c->broadcast_session_id = id;
+    memcpy(c->broadcast_peer, peer, sizeof(c->broadcast_peer));
+    __atomic_store_n(&c->broadcast_session, true, __ATOMIC_RELEASE);
+#ifdef __linux__
+    err = rctx->xdp_reflect ? stem_xdp_reflect_set_config(rctx->xdp_reflect, c) : 0;
+    if (err != 0) {
+        __atomic_store_n(&c->broadcast_session, false, __ATOMIC_RELEASE);
+    }
+#endif
+    return err;
+}
+
 /* Get configuration */
 void reflector_get_config(const reflector_ctx_t *rctx, reflector_config_t *config)
 {

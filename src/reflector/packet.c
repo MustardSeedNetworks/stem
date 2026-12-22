@@ -1370,7 +1370,8 @@ static bool answer_broadcast(uint8_t *data, uint32_t len, const reflector_config
 bool reflect_frame(uint8_t *data, uint32_t len, const reflector_config_t *config,
                    sig_type_t *sig_type)
 {
-    if (config->broadcast_session && answer_broadcast(data, len, config)) {
+    if (__atomic_load_n(&config->broadcast_session, __ATOMIC_ACQUIRE) &&
+        answer_broadcast(data, len, config)) {
         *sig_type = SIG_TYPE_UNKNOWN;
         return true;
     }
