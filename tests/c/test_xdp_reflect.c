@@ -309,6 +309,35 @@ TEST(filters)
     ASSERT_EQ(XDP_TX, run_both(&msn, &c, &out));
 }
 
+/* One forged frame must not draw an answer from every reflector on a segment, so
+ * neither path answers a group address, even with the address filter off. */
+TEST(group_addresses_are_never_answered)
+{
+    static const uint8_t groups[][6] = {
+        {0xff, 0xff, 0xff, 0xff, 0xff, 0xff}, /* broadcast */
+        {0x01, 0x00, 0x5e, 0x00, 0x00, 0x01}, /* IPv4 multicast */
+        {0x01, 0x80, 0xc2, 0x00, 0x00, 0x00}, /* a bridge's own */
+        {0x33, 0x33, 0x00, 0x00, 0x00, 0x01}, /* IPv6 multicast */
+    };
+    for (size_t i = 0; i < sizeof(groups) / sizeof(groups[0]); i++) {
+        reflector_config_t c = base_config();
+        c.filter_dst_mac     = false;
+        c.sig_filter         = SIG_FILTER_ALL;
+        frame_t frames[]     = {probeot(), make_frame(64, RFC2544_SIGNATURE, 0)};
+        for (size_t f = 0; f < sizeof(frames) / sizeof(frames[0]); f++) {
+            frame_t out;
+            ASSERT_EQ(XDP_TX, run_both(&frames[f], &c, &out)); /* The same frame, to one host */
+            memcpy(frames[f].b, groups[i], sizeof(groups[i]));
+            ASSERT_EQ(XDP_DROP, run_both(&frames[f], &c, &out));
+
+            bool is_ipv6;
+            bool is_vlan;
+            ASSERT_TRUE(
+                !is_ito_packet_extended(frames[f].b, frames[f].len, &c, &is_ipv6, &is_vlan));
+        }
+    }
+}
+
 TEST(reflect_modes)
 {
     const reflect_mode_t modes[] = {REFLECT_MODE_MAC, REFLECT_MODE_MAC_IP, REFLECT_MODE_ALL};
@@ -495,6 +524,7 @@ int main(int argc, char **argv)
     RUN_TEST(frames_not_answered);
     RUN_TEST(first_fragment_is_answered);
     RUN_TEST(filters);
+    RUN_TEST(group_addresses_are_never_answered);
     RUN_TEST(reflect_modes);
     RUN_TEST(netally_checksums_are_recomputed);
     RUN_TEST(long_frames);
