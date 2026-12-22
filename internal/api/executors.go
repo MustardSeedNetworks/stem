@@ -231,8 +231,7 @@ func populateRFC2544Params(modCfg *modtypes.TestConfig, c *RFC2544TestConfig) {
 	modCfg.Params["max_loss"] = c.MaxLoss
 	modCfg.Params["warmup"] = c.Warmup
 	modCfg.Params["trials"] = c.Trials
-	modCfg.Params["step_size"] = c.StepSize
-	modCfg.Params["bidirectional"] = c.Bidirectional
+	modCfg.Params["step_pct"] = c.StepSize
 }
 
 // populateRFC2889Params populates the params map with RFC 2889 config.

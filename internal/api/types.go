@@ -192,13 +192,12 @@ type RFC2544TestConfig struct {
 	FrameSizes []uint32 `json:"frameSizes"` // frame sizes to test
 	// Imix adds one mixed-size stream, measured after FrameSizes as a row
 	// labelled IMIX (rfc2544_throughput and rfc2544_latency only).
-	Imix          []modtypes.FrameMixEntry `json:"imix,omitempty"`
-	Resolution    float64                  `json:"resolution"`    // binary search resolution %
-	MaxLoss       float64                  `json:"maxLoss"`       // max acceptable loss %
-	Warmup        int                      `json:"warmup"`        // warmup seconds
-	Trials        int                      `json:"trials"`        // trials per test point
-	StepSize      float64                  `json:"stepSize"`      // frame loss step size %
-	Bidirectional bool                     `json:"bidirectional"` // bidirectional testing
+	Imix       []modtypes.FrameMixEntry `json:"imix,omitempty"`
+	Resolution float64                  `json:"resolution"` // binary search resolution %
+	MaxLoss    float64                  `json:"maxLoss"`    // max acceptable loss %
+	Warmup     int                      `json:"warmup"`     // warmup seconds
+	Trials     int                      `json:"trials"`     // trials per test point
+	StepSize   float64                  `json:"stepSize"`   // frame loss load step %; 0 is the default, 10
 }
 
 // RFC2889TestConfig matches frontend RFC2889Config.

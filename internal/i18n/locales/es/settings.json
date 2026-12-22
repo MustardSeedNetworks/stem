@@ -352,20 +352,14 @@
       "frameLoss": {
         "title": "Prueba de pérdida de tramas",
         "stepSize": "Tamaño del paso (%)",
-        "testsAt": "Se prueba en: {{points}}"
+        "testsAt": "{{levels}} niveles de carga entre el 100% y el 10% de la velocidad de línea"
       },
       "frameSizes": {},
-      "advanced": {
-        "title": "Opciones avanzadas",
-        "bidirectional": "Prueba bidireccional",
-        "bidirectionalHint": "Probar las rutas TX y RX"
-      },
       "summary": {
         "frameSizes": "Tamaños de trama: {{sizes}} bytes",
         "duration": "Duración: {{duration}} s × {{trials}} repeticiones",
         "durationWithWarmup": "Duración: {{duration}} s × {{trials}} repeticiones + {{warmup}} s de calentamiento",
-        "throughput": "Throughput: {{resolution}} % de resolución, ≤{{maxLoss}} % de pérdida",
-        "bidirectional": "Modo: bidireccional"
+        "throughput": "Throughput: {{resolution}} % de resolución, ≤{{maxLoss}} % de pérdida"
       },
       "tests": {
         "throughput": "Throughput",

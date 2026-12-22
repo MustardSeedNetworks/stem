@@ -21,9 +21,6 @@ const (
 	// first trial -- no frames, no iterations. See #1217.
 	defaultInitialRatePct = 100.0
 	defaultMaxIterations  = 20
-	defaultStartPct       = 10.0
-	defaultEndPct         = 100.0
-	defaultStepPct        = 10.0
 	defaultInitialBurst   = 10000
 	defaultTrials         = 3
 	defaultThroughputPct  = 100.0
@@ -120,8 +117,7 @@ func (e *Executor) Execute(testType string, cfg *modtypes.TestConfig) (*modtypes
 		loadLevels := e.getLoadLevels(cfg)
 		data, runErr = e.dp.RunLatencyTest(loadLevels)
 	case "rfc2544_frame_loss":
-		startPct, endPct, stepPct := e.getFrameLossParams(cfg)
-		data, runErr = e.dp.RunFrameLossTest(startPct, endPct, stepPct)
+		data, runErr = e.dp.RunFrameLossTest()
 	case "rfc2544_back_to_back":
 		initialBurst, trials := e.getBackToBackParams(cfg)
 		data, runErr = e.dp.RunBackToBackTest(initialBurst, trials)
@@ -195,6 +191,7 @@ func buildDataplaneConfig(cfg *modtypes.TestConfig) *dataplane.Config {
 		AcceptableLoss: modtypes.GetFloat64Param(cfg.Params, "max_loss", defaultAcceptableLoss),
 		MeasureLatency: false,
 		UsePacing:      false,
+		LossStepPct:    modtypes.GetFloat64Param(cfg.Params, "step_pct", 0),
 	}
 
 	if cfg.Duration > 0 {
@@ -217,14 +214,6 @@ func (e *Executor) getLoadLevels(cfg *modtypes.TestConfig) []float64 {
 		}
 	}
 	return defaultLoadLevels()
-}
-
-// getFrameLossParams extracts frame loss parameters from config using type-safe helpers.
-func (e *Executor) getFrameLossParams(cfg *modtypes.TestConfig) (float64, float64, float64) {
-	startPct := modtypes.GetFloat64Param(cfg.Params, "start_pct", defaultStartPct)
-	endPct := modtypes.GetFloat64Param(cfg.Params, "end_pct", defaultEndPct)
-	stepPct := modtypes.GetFloat64Param(cfg.Params, "step_pct", defaultStepPct)
-	return startPct, endPct, stepPct
 }
 
 // getBackToBackParams extracts back-to-back test parameters using type-safe helpers.

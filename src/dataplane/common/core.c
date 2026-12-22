@@ -10,6 +10,7 @@
  */
 
 #include <errno.h>
+#include <math.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -783,7 +784,7 @@ int rfc2544_run(rfc2544_ctx_t *ctx)
         for (int i = 0; i < num_sizes && !ctx->cancel_requested; i++) {
             uint32_t count = 0;
             ret = rfc2544_frame_loss_test(ctx, frame_sizes[i], &ctx->loss_results[ctx->loss_count],
-                                          &count);
+                                          MAX_LOSS_RESULTS - ctx->loss_count, &count);
             if (ret < 0) {
                 break;
             }
@@ -1786,18 +1787,31 @@ int rfc2544_imix_latency_test(rfc2544_ctx_t *ctx, const imix_config_t *mix, doub
  * ============================================================================ */
 
 int rfc2544_frame_loss_test(rfc2544_ctx_t *ctx, uint32_t frame_size, frame_loss_point_t *results,
-                            uint32_t *result_count)
+                            uint32_t max_results, uint32_t *result_count)
 {
     if (!ctx || !results || !result_count) {
         return -EINVAL;
     }
 
+    const double start = ctx->config.loss_start_pct;
+    const double step  = ctx->config.loss_step_pct;
+    if (!(step > 0.0)) {
+        return -EINVAL;
+    }
+    /* The levels are counted up front, so a fine step cannot write past the
+     * caller's array, and each rate comes from its index: subtracting 0.1 nine
+     * hundred times drifts past the last level. */
+    const double levels = floor((start - ctx->config.loss_end_pct) / step + 1e-6) + 1.0;
+    if (levels > (double)max_results) {
+        return -ENOSPC;
+    }
+
     rfc2544_log(LOG_INFO, "Frame loss test: frame_size=%u", frame_size);
 
     uint32_t count = 0;
-    double   rate  = ctx->config.loss_start_pct;
 
-    while (rate >= ctx->config.loss_end_pct && !ctx->cancel_requested) {
+    while ((double)count < levels && !ctx->cancel_requested) {
+        const double rate = start - step * (double)count;
         rfc2544_log(LOG_DEBUG, "Testing at %.1f%% load", rate);
 
         /* Run trial at this rate */
@@ -1820,7 +1834,6 @@ int rfc2544_frame_loss_test(rfc2544_ctx_t *ctx, uint32_t frame_size, frame_loss_
                     trial.packets_recv, trial.loss_pct);
 
         count++;
-        rate -= ctx->config.loss_step_pct;
     }
 
     *result_count = count;

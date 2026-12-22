@@ -77,7 +77,7 @@ func (d *scriptedDataplane) RunLatencyTest([]float64) (dp.LatencyResults, error)
 	return scripted[dp.LatencyResults](d)
 }
 
-func (d *scriptedDataplane) RunFrameLossTest(_, _, _ float64) (dp.FrameLossResults, error) {
+func (d *scriptedDataplane) RunFrameLossTest() (dp.FrameLossResults, error) {
 	return scripted[dp.FrameLossResults](d)
 }
 

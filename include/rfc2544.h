@@ -583,15 +583,18 @@ int rfc2544_latency_test(rfc2544_ctx_t *ctx, uint32_t frame_size, double load_pc
 
 /**
  * Run frame loss test (Section 26.3)
- * Measure frame loss at various offered loads
+ * Measure frame loss from loss_start_pct down to loss_end_pct in loss_step_pct
+ * steps
  * @param ctx Test context
  * @param frame_size Frame size to test
  * @param results Array of results (caller allocates)
+ * @param max_results Number of results the array holds
  * @param result_count Number of load levels tested
- * @return 0 on success, negative on error
+ * @return 0 on success, -EINVAL for a step that is not positive, -ENOSPC when
+ *         the sweep has more load levels than max_results, negative on error
  */
 int rfc2544_frame_loss_test(rfc2544_ctx_t *ctx, uint32_t frame_size, frame_loss_point_t *results,
-                            uint32_t *result_count);
+                            uint32_t max_results, uint32_t *result_count);
 
 /**
  * Run back-to-back test (Section 26.4)

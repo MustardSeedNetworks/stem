@@ -99,7 +99,6 @@ export const RFC2544ConfigSchema = v.pipe(
       v.minValue(0.1, 'Step size must be at least 0.1%'),
       v.maxValue(50, 'Step size must be at most 50%'),
     ),
-    bidirectional: v.boolean(),
   }),
   v.forward(
     v.check(

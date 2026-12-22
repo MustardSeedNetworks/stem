@@ -55,7 +55,6 @@ export interface RFC2544TestConfig {
   warmup: number;
   trials: number;
   stepSize: number;
-  bidirectional: boolean;
 }
 export interface FrameMixEntry {
   size: number;

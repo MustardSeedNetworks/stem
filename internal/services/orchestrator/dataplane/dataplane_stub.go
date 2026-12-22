@@ -566,39 +566,6 @@ type TrafficGenResult struct {
 	Latency      LatencyStats
 }
 
-// Config holds dataplane test configuration parameters.
-type Config struct {
-	Interface      string
-	Peer           string
-	PeerPort       uint16
-	LineRate       uint64
-	AutoDetect     bool
-	TestType       TestType
-	FrameSize      uint32
-	IncludeJumbo   bool
-	TrialDuration  time.Duration
-	WarmupPeriod   time.Duration
-	InitialRatePct float64
-	ResolutionPct  float64
-	MaxIterations  uint32
-	AcceptableLoss float64
-	MeasureLatency bool
-	UsePacing      bool
-	// Y1564StepDuration is each Y.1564 configuration step's duration; zero
-	// keeps the dataplane default.
-	Y1564StepDuration time.Duration
-}
-
-// PeerConfig preserves the dataplane defaults while directing traffic to a reflector.
-func PeerConfig(iface, peer string, peerPort uint16) Config {
-	return Config{
-		Interface: iface,
-		Peer:      peer,
-		PeerPort:  peerPort,
-		UsePacing: true,
-	}
-}
-
 // Context holds the test execution context and state.
 type Context struct {
 	frameSize uint32
@@ -765,7 +732,7 @@ func (c *Context) RunLatencyTest(_ []float64) (LatencyResults, error) {
 }
 
 // RunFrameLossTest executes RFC 2544 frame loss rate test (stub).
-func (c *Context) RunFrameLossTest(_, _, _ float64) (FrameLossResults, error) {
+func (c *Context) RunFrameLossTest() (FrameLossResults, error) {
 	return nil, ErrNotSupported
 }
 

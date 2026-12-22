@@ -106,6 +106,10 @@ func (c *Context) Configure(cfg *Config) error {
 		ccfg.y1564.step_duration_sec = C.uint32_t(cfg.Y1564StepDuration.Seconds())
 	}
 
+	if cfg.LossStepPct > 0 {
+		ccfg.loss_step_pct = C.double(cfg.LossStepPct)
+	}
+
 	if ret := C.rfc2544_configure(c.ctx, ccfg); ret < 0 {
 		return fmt.Errorf("configure failed: %d", ret)
 	}
@@ -382,15 +386,18 @@ func (c *Context) runLatencyTestInternal(frameSize uint32, loadPct float64) (*La
 	}, nil
 }
 
+// maxFrameLossPoints holds the longest frame loss sweep: 100 % down to 10 % in
+// the finest step the API accepts, 0.1 %, is 901 load levels.
+const maxFrameLossPoints = 1000
+
 func (c *Context) runFrameLossTestInternal(frameSize uint32) ([]FrameLossPoint, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	maxResults := 20
-	results := make([]C.frame_loss_point_t, maxResults)
+	results := make([]C.frame_loss_point_t, maxFrameLossPoints)
 	var count C.uint32_t
 
-	ret := C.rfc2544_frame_loss_test(c.ctx, C.uint32_t(frameSize), &results[0], &count)
+	ret := C.rfc2544_frame_loss_test(c.ctx, C.uint32_t(frameSize), &results[0], maxFrameLossPoints, &count)
 	if err := c.testError("frame loss test", ret); err != nil {
 		return nil, err
 	}

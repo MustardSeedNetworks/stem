@@ -352,20 +352,14 @@
       "frameLoss": {
         "title": "Frame Loss Test",
         "stepSize": "Step Size (%)",
-        "testsAt": "Tests at: {{points}}"
+        "testsAt": "{{levels}} load levels between 100% and 10% of line rate"
       },
       "frameSizes": {},
-      "advanced": {
-        "title": "Advanced Options",
-        "bidirectional": "Bidirectional Testing",
-        "bidirectionalHint": "Test both TX and RX paths"
-      },
       "summary": {
         "frameSizes": "Frame sizes: {{sizes}} bytes",
         "duration": "Duration: {{duration}}s × {{trials}} trials",
         "durationWithWarmup": "Duration: {{duration}}s × {{trials}} trials + {{warmup}}s warmup",
-        "throughput": "Throughput: {{resolution}}% resolution, ≤{{maxLoss}}% loss",
-        "bidirectional": "Mode: Bidirectional"
+        "throughput": "Throughput: {{resolution}}% resolution, ≤{{maxLoss}}% loss"
       },
       "tests": {
         "throughput": "Throughput",
