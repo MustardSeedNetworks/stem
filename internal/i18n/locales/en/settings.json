@@ -292,26 +292,11 @@
       }
     },
     "tsn": {
-      "title": "TSN 802.1Qbv",
-      "timing": {
-        "name": "Gate Timing",
-        "desc": "Gate scheduling verification",
-        "tooltip": "Verify Time-Aware Shaper gate scheduling accuracy."
-      },
-      "isolation": {
-        "name": "Traffic Isolation",
-        "desc": "Priority separation",
-        "tooltip": "Verify traffic class isolation between scheduled and best-effort flows."
-      },
+      "title": "TSN Latency",
       "latency": {
-        "name": "Scheduled Latency",
-        "desc": "Bounded delay",
-        "tooltip": "Measure worst-case latency for scheduled traffic classes."
-      },
-      "full": {
-        "name": "Full Suite",
-        "desc": "Complete TSN validation",
-        "tooltip": "Run all TSN tests to validate Time-Sensitive Networking configuration."
+        "name": "Round-Trip Latency",
+        "desc": "Latency and jitter against limits",
+        "tooltip": "Measure round-trip latency and jitter against your limits. Gate times and clock synchronization are not measured."
       }
     },
     "trafficgen": {
@@ -527,39 +512,16 @@
         "frameSize": "Frame Size"
       },
       "timing": {
-        "title": "Timing Requirements",
+        "title": "Limits",
         "maxLatency": "Max Latency (ns)",
         "maxJitter": "Max Jitter (ns)"
       },
-      "ptp": {
-        "title": "PTP Synchronization",
-        "enable": "Enable PTP timestamping (IEEE 1588)",
-        "require": "Require PTP synchronization before test",
-        "syncOffset": "Max Sync Offset (ns)"
-      },
-      "scheduling": {
-        "title": "Traffic Scheduling (802.1Qbv)",
-        "preemption": "Enable frame preemption (802.1Qbu)",
-        "cycleTime": "Cycle Time",
-        "trafficClass": "Traffic Class",
-        "numClasses": "Number of Traffic Classes",
-        "baseTime": "Base Time (ns)"
-      },
       "tests": {
-        "latency": "Latency",
-        "jitter": "Jitter",
-        "sync": "Sync Verification",
-        "preemption": "Preemption",
-        "scheduling": "Scheduling"
+        "latency": "Round-Trip Latency"
       },
       "summary": {
         "frameSize": "Frame size: {{size}} bytes",
-        "timing": "Timing: ≤{{latency}} latency | ≤{{jitter}} jitter",
-        "ptpDisabled": "PTP: Disabled",
-        "ptpEnabled": "PTP: Enabled | Max offset: {{offset}}",
-        "ptpRequired": "PTP: Enabled (required) | Max offset: {{offset}}",
-        "scheduling": "Scheduling: Cycle {{cycle}} | TC {{trafficClass}}",
-        "schedulingPreemption": "Scheduling: Cycle {{cycle}} | TC {{trafficClass}} | Preemption enabled",
+        "timing": "Limits: ≤{{latency}} latency | ≤{{jitter}} jitter",
         "duration": "Duration: {{duration}}s + {{warmup}}s warmup"
       }
     },

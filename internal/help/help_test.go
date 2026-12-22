@@ -229,7 +229,7 @@ func TestGetTestsByCategory(t *testing.T) {
 		{"RFC 6349", 2}, // tcp_throughput, path_analysis
 		{"Y.1731", 4},   // frame_delay, y1731_frame_loss, synthetic_loss, loopback
 		{"MEF", 3},      // mef_config, mef_performance, mef_full
-		{"TSN", 4},      // gate_timing, traffic_isolation, scheduled_latency, tsn_full
+		{"TSN", 1},      // tsn_latency
 	}
 
 	for _, tt := range tests {
@@ -298,7 +298,7 @@ func TestSearchGlossary(t *testing.T) {
 
 func TestAllTestsCount(t *testing.T) {
 	tests := help.GetAllTests()
-	expectedCount := 27
+	expectedCount := 24
 
 	if len(tests) != expectedCount {
 		t.Errorf("help.GetAllTests() returned %d tests, want %d", len(tests), expectedCount)

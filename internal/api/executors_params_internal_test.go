@@ -90,21 +90,15 @@ func TestConvertToModuleConfigUsesExecutorParameterNames(t *testing.T) {
 		},
 		{
 			name:     "TSN",
-			testType: "tsn_full",
+			testType: "tsn_latency",
 			config: &TestConfig{TSN: &TSNTestConfig{
 				Duration: 16, Warmup: 2, FrameSize: 1024, MaxLatencyNs: 1000,
-				MaxJitterNs: 200, RequirePTPSync: true, MaxSyncOffsetNs: 50,
-				PTPEnabled: true, PreemptionEnabled: true, NumTrafficClasses: 4,
-				BaseTimeNs: 10000, CycleTimeNs: 20000, TrafficClass: 3,
+				MaxJitterNs: 200,
 			}},
 			want: map[string]any{
 				"duration_sec": uint32(16), "warmup_sec": uint32(2),
 				"frame_size": uint32(1024), "max_latency_ns": uint32(1000),
-				"max_jitter_ns": uint32(200), "require_ptp_sync": true,
-				"max_sync_offset_ns": uint32(50), "ptp_enabled": true,
-				"preemption_enabled": true, "num_traffic_classes": uint32(4),
-				"base_time_ns": uint64(10000), "cycle_time_ns": uint32(20000),
-				"traffic_class": uint32(3),
+				"max_jitter_ns": uint32(200),
 			},
 		},
 		{

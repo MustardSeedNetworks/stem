@@ -69,12 +69,10 @@ static tsn_config_t lenient_tsn(void)
 {
     tsn_config_t config;
     tsn_default_config(&config);
-    config.duration_sec        = 1;
-    config.warmup_sec          = 0;
-    config.num_traffic_classes = 1;
-    config.max_latency_ns      = UINT32_MAX;
-    config.max_jitter_ns       = UINT32_MAX;
-    config.max_sync_offset_ns  = UINT32_MAX;
+    config.duration_sec   = 1;
+    config.warmup_sec     = 0;
+    config.max_latency_ns = UINT32_MAX;
+    config.max_jitter_ns  = UINT32_MAX;
     return config;
 }
 
@@ -83,37 +81,10 @@ static void test_tsn(peer_t peer)
     rfc2544_ctx_t     *ctx    = context_for(peer);
     const tsn_config_t config = lenient_tsn();
 
-    tsn_timing_result_v2_t timing;
-    check("tsn_timing", peer,
-          tsn_gate_timing_test(ctx, &config, &timing) == 0 && timing.gate_timing_passed);
-
-    tsn_isolation_result_t isolation;
-    check("tsn_isolation", peer,
-          tsn_isolation_test(ctx, &config, &isolation) == 0 && isolation.overall_passed);
-
     tsn_latency_result_t latency;
     check("tsn_latency", peer,
-          tsn_scheduled_latency_test(ctx, &config, 0, &latency) == 0 && latency.overall_passed);
+          tsn_latency_test(ctx, &config, &latency) == 0 && latency.overall_passed);
 
-    tsn_full_result_t full;
-    check("tsn", peer, tsn_full_test(ctx, &config, &full) == 0 && full.overall_passed);
-
-    rfc2544_cleanup(ctx);
-}
-
-/* Required synchronization that was never tested is not achieved. */
-static void test_tsn_required_sync_without_ptp(void)
-{
-    rfc2544_ctx_t *ctx      = context_for(REFLECTING);
-    tsn_config_t   config   = lenient_tsn();
-    config.require_ptp_sync = true;
-    config.ptp_enabled      = false;
-
-    tsn_full_result_t full;
-    if (tsn_full_test(ctx, &config, &full) < 0 || full.overall_passed) {
-        fprintf(stderr, "FAIL: tsn passed without the PTP sync it requires\n");
-        failures++;
-    }
     rfc2544_cleanup(ctx);
 }
 
@@ -185,7 +156,6 @@ int main(void)
     test_tsn(REFLECTING);
     test_tsn(SILENT);
     test_tsn(REFUSING);
-    test_tsn_required_sync_without_ptp();
     test_mef(REFLECTING);
     test_mef(SILENT);
     test_mef(REFUSING);

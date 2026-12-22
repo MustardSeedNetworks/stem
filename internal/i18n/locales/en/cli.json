@@ -96,12 +96,12 @@
     "mef": {
       "code": "MEF",
       "name": "Metro Ethernet Forum",
-      "description": "Carrier ethernet service certification tests."
+      "description": "Carrier Ethernet service tests."
     },
     "tsn": {
       "code": "TSN",
       "name": "Time-Sensitive Networking",
-      "description": "Deterministic networking for industrial applications."
+      "description": "Round-trip latency for time-sensitive networks."
     },
     "trafficgen": {
       "code": "TrafficGen",

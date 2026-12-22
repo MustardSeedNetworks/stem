@@ -30,6 +30,6 @@ export const selectedY1564Tests: string[] = ['y1564_config'];
 export const selectedRFC2889Tests: string[] = ['rfc2889_forwarding'];
 export const selectedRFC6349Tests: string[] = ['rfc6349_throughput', 'rfc6349_bdp'];
 export const selectedY1731Tests: string[] = ['y1731_delay'];
-export const selectedTSNTests: string[] = ['tsn_timing'];
+export const selectedTSNTests: string[] = ['tsn_latency'];
 export const selectedTrafficGenTests: string[] = ['custom_stream'];
 export const selectedMEFTests: string[] = ['mef_config'];

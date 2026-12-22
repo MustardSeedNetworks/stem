@@ -2,9 +2,8 @@
  * @fileoverview Stem - TSN Test Configuration
  * @description Migrated to react-hook-form + valibot per #325. Uses
  *              FormProvider/useFormContext so the sub-component
- *              decomposition (test params / timing / PTP / scheduling /
- *              summary) doesn't have to thread the form instance
- *              through props.
+ *              decomposition (test params / limits / summary) doesn't
+ *              have to thread the form instance through props.
  */
 
 import { FormField } from '@mustardseednetworks/ui-shared/FormField';
@@ -17,7 +16,7 @@ import type { FrameSizeOption } from '../forms/frameSizes';
 import { useConfigForm } from '../forms/useConfigForm';
 import { hasGroupTests } from '../lib/testGroups';
 import { TSNConfigSchema } from '../schemas/configs';
-import { CheckboxField, NumberSelectField } from './ConfigFormFields';
+import { NumberSelectField } from './ConfigFormFields';
 import { TestSummary } from './TestSummary';
 
 /** TSN test configuration parameters */
@@ -27,14 +26,6 @@ export interface TSNConfig {
   frameSize: number;
   maxLatencyNs: number;
   maxJitterNs: number;
-  requirePTPSync: boolean;
-  maxSyncOffsetNs: number;
-  ptpEnabled: boolean;
-  preemptionEnabled: boolean;
-  numTrafficClasses: number;
-  baseTimeNs: number;
-  cycleTimeNs: number;
-  trafficClass: number;
 }
 
 /** Default TSN configuration */
@@ -44,14 +35,6 @@ export const defaultTSNConfig: TSNConfig = {
   frameSize: 128,
   maxLatencyNs: 1000000,
   maxJitterNs: 100000,
-  requirePTPSync: true,
-  maxSyncOffsetNs: 1000,
-  ptpEnabled: true,
-  preemptionEnabled: false,
-  numTrafficClasses: 8,
-  baseTimeNs: 0,
-  cycleTimeNs: 1000000,
-  trafficClass: 7,
 };
 
 /**
@@ -64,15 +47,6 @@ const FRAME_SIZE_OPTIONS: FrameSizeOption[] = [
   { value: 512, qualifier: 'frameSize' },
   { value: 1024, qualifier: 'frameSize' },
   { value: 1518, qualifier: 'frameSizeMax' },
-];
-
-const CYCLE_TIME_OPTIONS: Array<{ value: number; label: string }> = [
-  { value: 125000, label: '125 us' },
-  { value: 250000, label: '250 us' },
-  { value: 500000, label: '500 us' },
-  { value: 1000000, label: '1 ms' },
-  { value: 2000000, label: '2 ms' },
-  { value: 4000000, label: '4 ms' },
 ];
 
 function formatNs(ns: number): string {
@@ -175,153 +149,14 @@ function TimingRequirementsSection(): ReactElement {
   );
 }
 
-function PTPConfigSection(): ReactElement {
-  const { register, control } = useFormContext<TSNConfig>();
-  const { errors } = useFormState({ control });
-  const { t } = useTranslation(['settings', 'help']);
-  // The React Compiler memoizes a render-time watch(), so the section would
-  // keep the first value it drew; useWatch subscribes properly.
-  const ptpEnabled = useWatch({ control, name: 'ptpEnabled' });
-  return (
-    <FormSection title={t('testConfig.tsn.ptp.title')}>
-      <div className="stack-sm">
-        <CheckboxField
-          control={control}
-          name="ptpEnabled"
-          label={t('testConfig.tsn.ptp.enable')}
-          help={t('help:tooltips.testConfig.tsn.ptp.enableTitle')}
-        />
-        <CheckboxField
-          control={control}
-          name="requirePTPSync"
-          label={t('testConfig.tsn.ptp.require')}
-          help={t('help:tooltips.testConfig.tsn.ptp.requireTitle')}
-        />
-      </div>
-      {ptpEnabled ? (
-        <FormField
-          label={t('testConfig.tsn.ptp.syncOffset')}
-          hint={t('help:tooltips.testConfig.tsn.ptp.syncOffsetHelp')}
-          error={errors.maxSyncOffsetNs?.message}
-        >
-          {(control) => (
-            <Input
-              {...control}
-              type="number"
-              step={1}
-              {...register('maxSyncOffsetNs', { valueAsNumber: true })}
-            />
-          )}
-        </FormField>
-      ) : null}
-    </FormSection>
-  );
-}
-
-function SchedulingConfigSection(): ReactElement {
-  const { register, control } = useFormContext<TSNConfig>();
-  const { errors } = useFormState({ control });
-  const { t } = useTranslation(['settings', 'help']);
-  return (
-    <FormSection title={t('testConfig.tsn.scheduling.title')}>
-      <CheckboxField
-        control={control}
-        name="preemptionEnabled"
-        label={t('testConfig.tsn.scheduling.preemption')}
-        help={t('help:tooltips.testConfig.tsn.scheduling.preemptionTitle')}
-      />
-      <div className="grid grid-cols-2 gap-default">
-        <NumberSelectField
-          control={control}
-          name="cycleTimeNs"
-          label={t('testConfig.tsn.scheduling.cycleTime')}
-          hint={t('help:tooltips.testConfig.tsn.scheduling.cycleTimeHelp')}
-          error={errors.cycleTimeNs?.message}
-          options={CYCLE_TIME_OPTIONS}
-        />
-        <FormField
-          label={t('testConfig.tsn.scheduling.trafficClass')}
-          hint={t('help:tooltips.testConfig.tsn.scheduling.trafficClassHelp')}
-          error={errors.trafficClass?.message}
-        >
-          {(control) => (
-            <Input
-              {...control}
-              type="number"
-              step={1}
-              {...register('trafficClass', { valueAsNumber: true })}
-            />
-          )}
-        </FormField>
-      </div>
-      <FormField
-        label={t('testConfig.tsn.scheduling.numClasses')}
-        hint={t('help:tooltips.testConfig.tsn.scheduling.numClassesHelp')}
-        error={errors.numTrafficClasses?.message}
-      >
-        {(control) => (
-          <Input
-            {...control}
-            type="number"
-            step={1}
-            {...register('numTrafficClasses', { valueAsNumber: true })}
-          />
-        )}
-      </FormField>
-      <FormField
-        label={t('testConfig.tsn.scheduling.baseTime')}
-        hint={t('help:tooltips.testConfig.tsn.scheduling.baseTimeHelp')}
-        error={errors.baseTimeNs?.message}
-      >
-        {(control) => (
-          <Input
-            {...control}
-            type="number"
-            step={1}
-            {...register('baseTimeNs', { valueAsNumber: true })}
-          />
-        )}
-      </FormField>
-    </FormSection>
-  );
-}
-
-interface TestSummarySectionProps {
-  hasLatency: boolean;
-  hasJitter: boolean;
-  hasSync: boolean;
-  hasPreemption: boolean;
-  hasScheduling: boolean;
-}
-
-function TestSummarySection({
-  hasLatency,
-  hasJitter,
-  hasSync,
-  hasPreemption,
-  hasScheduling,
-}: TestSummarySectionProps): ReactElement {
+function TestSummarySection(): ReactElement {
   const { control } = useFormContext<TSNConfig>();
   const { t } = useTranslation(['settings', 'help']);
   const v = { ...defaultTSNConfig, ...useWatch({ control }) };
-  const selectedTestNames = [
-    hasLatency && t('testConfig.tsn.tests.latency'),
-    hasJitter && t('testConfig.tsn.tests.jitter'),
-    hasSync && t('testConfig.tsn.tests.sync'),
-    hasPreemption && t('testConfig.tsn.tests.preemption'),
-    hasScheduling && t('testConfig.tsn.tests.scheduling'),
-  ].filter(Boolean);
-
-  const ptpKey = !v.ptpEnabled
-    ? 'testConfig.tsn.summary.ptpDisabled'
-    : v.requirePTPSync
-      ? 'testConfig.tsn.summary.ptpRequired'
-      : 'testConfig.tsn.summary.ptpEnabled';
-
   return (
     <TestSummary>
       <div>
-        {t('testConfig.common.selectedTests')}: {selectedTestNames.join(', ')}
+        {t('testConfig.common.selectedTests')}: {t('testConfig.tsn.tests.latency')}
       </div>
       <div>{t('testConfig.tsn.summary.frameSize', { size: v.frameSize })}</div>
       <div>
@@ -330,17 +165,6 @@ function TestSummarySection({
           jitter: formatNs(v.maxJitterNs),
         })}
       </div>
-      <div>{t(ptpKey as never, { offset: formatNs(v.maxSyncOffsetNs) })}</div>
-      {hasScheduling || hasPreemption ? (
-        <div>
-          {t(
-            v.preemptionEnabled
-              ? 'testConfig.tsn.summary.schedulingPreemption'
-              : 'testConfig.tsn.summary.scheduling',
-            { cycle: formatNs(v.cycleTimeNs), trafficClass: v.trafficClass },
-          )}
-        </div>
-      ) : null}
       <div>{t('testConfig.tsn.summary.duration', { duration: v.duration, warmup: v.warmup })}</div>
     </TestSummary>
   );
@@ -369,29 +193,13 @@ export function TSNConfigForm({
     return null;
   }
 
-  const hasLatency = selectedTests.includes('tsn_latency');
-  const hasJitter = selectedTests.includes('tsn_jitter');
-  const hasSync = selectedTests.includes('tsn_sync');
-  const hasPreemption = selectedTests.includes('tsn_preemption');
-  const hasScheduling = selectedTests.includes('tsn_scheduling');
-
   return (
     <div data-testid="tsn-config-form">
       <FormProvider {...form}>
         <div className="stack-lg">
           <TestParametersSection />
           <TimingRequirementsSection />
-          <PTPConfigSection />
-
-          {hasScheduling || hasPreemption ? <SchedulingConfigSection /> : null}
-
-          <TestSummarySection
-            hasLatency={hasLatency}
-            hasJitter={hasJitter}
-            hasSync={hasSync}
-            hasPreemption={hasPreemption}
-            hasScheduling={hasScheduling}
-          />
+          <TestSummarySection />
         </div>
       </FormProvider>
     </div>

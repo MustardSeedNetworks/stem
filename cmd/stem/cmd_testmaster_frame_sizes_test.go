@@ -94,7 +94,7 @@ func TestFrameSizesFlowOnlyToTestsThatShareTheFlagExplicitly(t *testing.T) {
 // Test types the flags do not configure carry no config block at all, so the
 // shared --frame-sizes default cannot reach them.
 func TestOtherTestTypesCarryNoFrameSizeConfig(t *testing.T) {
-	for _, testType := range []string{"y1731", "tsn", "rfc2889_forwarding"} {
+	for _, testType := range []string{"y1731", "tsn_latency", "rfc2889_forwarding"} {
 		req := requestFor(t, "-i", "eth0", "--peer", "192.0.2.1", "-t", testType)
 		if cfg := req.Tests[0].Config; cfg != nil {
 			t.Errorf("%s: got config block %+v, want none", testType, cfg)

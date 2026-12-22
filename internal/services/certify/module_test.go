@@ -15,7 +15,7 @@ const (
 	expectedDisplayName   = "Certify"
 	expectedColorHex      = "#16a34a"
 	expectedStandardRef   = "RFC 2889/6349/TSN"
-	expectedTestTypeCount = 11
+	expectedTestTypeCount = 8
 )
 
 func TestNew(t *testing.T) {
@@ -110,11 +110,8 @@ func TestModuleTestTypes(t *testing.T) {
 		// RFC 6349 TCP.
 		"rfc6349_throughput",
 		"rfc6349_path",
-		// TSN 802.1Qbv.
-		"tsn_timing",
-		"tsn_isolation",
+		// TSN.
 		"tsn_latency",
-		"tsn",
 	}
 
 	for _, expected := range expectedTypes {
@@ -149,12 +146,8 @@ func TestModuleCanRun(t *testing.T) {
 		}
 	}
 
-	// Test valid TSN test types.
-	tsnTests := []string{"tsn_timing", "tsn_isolation", "tsn_latency", "tsn"}
-	for _, test := range tsnTests {
-		if !m.CanRun(test) {
-			t.Errorf("CanRun(%q) = false, want true (TSN)", test)
-		}
+	if !m.CanRun("tsn_latency") {
+		t.Error(`CanRun("tsn_latency") = false, want true`)
 	}
 
 	// Test invalid test types.
@@ -170,6 +163,9 @@ func TestModuleCanRun(t *testing.T) {
 		"rfc2889",            // Invalid (missing suffix).
 		"rfc6349",            // Invalid (missing suffix).
 		"tsn_unknown",        // Invalid TSN test.
+		"tsn_timing",         // Gate times are not measured (stem#2522).
+		"tsn_isolation",      // Nor are traffic classes.
+		"tsn",                // Nor the suite of both.
 	}
 	for _, test := range invalidTests {
 		if m.CanRun(test) {
@@ -193,10 +189,8 @@ func TestModuleTestDescription(t *testing.T) {
 		{"rfc2889_congestion", true, "Congestion"},
 		{"rfc6349_throughput", true, "TCP"},
 		{"rfc6349_path", true, "Path"},
-		{"tsn_timing", true, "802.1Qbv"},
-		{"tsn_isolation", true, "isolation"},
 		{"tsn_latency", true, "latency"},
-		{"tsn", true, "TSN"},
+		{"tsn_timing", false, ""},
 		{"invalid", false, ""},
 	}
 

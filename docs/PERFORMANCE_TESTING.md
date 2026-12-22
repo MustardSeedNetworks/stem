@@ -14,7 +14,7 @@ rather than implied.
 
 ## 1. What Stem measures
 
-Six modules, 29 test types. `stem list-tests` is the authoritative list; this
+Six modules, 26 test types. `stem list-tests` is the authoritative list; this
 table is the map.
 
 | Module | Standard | Test types |
@@ -23,11 +23,11 @@ table is the map.
 | ServiceTest | ITU-T Y.1564 / MEF | `y1564_config`, `y1564_perf`, `y1564`, `mef_config`, `mef_perf`, `mef` |
 | TrafficGen | custom | `custom_stream` |
 | Measure | ITU-T Y.1731 | `y1731_delay`, `y1731_loss`, `y1731_slm`, `y1731_loopback` |
-| Certify | RFC 2889 / RFC 6349 / TSN | `rfc2889_forwarding`, `rfc2889_caching`, `rfc2889_learning`, `rfc2889_broadcast`, `rfc2889_congestion`, `rfc6349_throughput`, `rfc6349_path`, `tsn_timing`, `tsn_isolation`, `tsn_latency`, `tsn` |
+| Certify | RFC 2889 / RFC 6349 / TSN | `rfc2889_forwarding`, `rfc2889_caching`, `rfc2889_learning`, `rfc2889_broadcast`, `rfc2889_congestion`, `rfc6349_throughput`, `rfc6349_path`, `tsn_latency` |
 | Reflector | loopback/echo | `reflect` |
 
 **Test names are exact.** `-t throughput` is rejected; the type is
-`rfc2544_throughput`. Aggregate names (`y1564`, `mef`, `tsn`) run their
+`rfc2544_throughput`. Aggregate names (`y1564`, `mef`) run their
 module's sequence.
 
 ```bash
@@ -100,6 +100,21 @@ and gap with each frame, so a 1 Gb/s line carries a CIR of up to 986.99 Mbps wit
 1518-byte frames and 864.86 Mbps with 128-byte ones. Stem refuses a CIR that does
 not fit and names the highest that does. Every result gives the target, offered
 and received rates in the same units.
+
+### What Stem does not measure for TSN
+
+`tsn_latency` compares round-trip latency and jitter with your limits. Stem
+does not measure gate schedules (IEEE 802.1Qbv), clock synchronization (IEEE
+802.1AS, PTP) or isolation between traffic classes, and a `tsn_latency` pass
+says nothing about them.
+
+Measuring gate times and synchronization needs hardware that a round trip
+through a reflector cannot replace:
+
+- a NIC with a PTP hardware clock and a hardware receive timestamp on every
+  frame, at the receiving end of the scheduled link;
+- that clock locked by gPTP (802.1AS) to the clock of the switch;
+- a switch that runs 802.1Qbv, and its gate schedule to compare against.
 
 ---
 

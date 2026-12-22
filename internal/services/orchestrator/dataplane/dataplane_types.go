@@ -450,58 +450,17 @@ type MEFPerfResult struct {
 
 // TSN configuration and results
 
-// TSNConfig holds the parameters for a TSN test exercising 802.1Qbv gate
-// scheduling and 802.1AS time synchronization.
+// TSNConfig holds the parameters of a TSN round-trip latency test.
 type TSNConfig struct {
-	DurationSec       uint32
-	WarmupSec         uint32
-	FrameSize         uint32
-	MaxLatencyNs      uint32
-	MaxJitterNs       uint32
-	RequirePTPSync    bool
-	MaxSyncOffsetNs   uint32
-	PTPEnabled        bool
-	PreemptionEnabled bool
-	NumTrafficClasses uint32
-	BaseTimeNs        uint64
-	CycleTimeNs       uint32
-	TrafficClass      uint32
+	DurationSec  uint32
+	WarmupSec    uint32
+	FrameSize    uint32
+	MaxLatencyNs uint32
+	MaxJitterNs  uint32
 }
 
-// TSNTimingResult is the outcome of the TSN gate-timing-accuracy test.
-type TSNTimingResult struct {
-	CyclesTested       uint32
-	TimingErrors       uint32
-	MaxGateDeviationNs float64
-	AvgGateDeviationNs float64
-	Samples            uint32 // frames timed; the deviations are 0 without any
-	GateTimingPassed   bool
-}
-
-// TSNClassResult is the per-traffic-class outcome of a TSN isolation test:
-// how much a class's frames were interfered with by other traffic classes.
-type TSNClassResult struct {
-	FramesTx         uint64
-	FramesRx         uint64
-	FramesInterfered uint64
-	IsolationPct     float64
-	LatencyAvgNs     float64
-	LatencyMaxNs     float64
-	Passed           bool
-}
-
-// TSNIsolationResult is the aggregated outcome of the TSN class-isolation
-// test across NumClasses traffic classes.
-type TSNIsolationResult struct {
-	NumClasses    uint32
-	ClassResults  [8]TSNClassResult
-	OverallPassed bool
-}
-
-// TSNLatencyResult is the per-traffic-class latency distribution measured
-// during a TSN test.
+// TSNLatencyResult is the round-trip latency measured by a TSN test.
 type TSNLatencyResult struct {
-	TrafficClass       uint32
 	Samples            uint64  // frames timed
 	Untimed            uint64  // frames back whose latency could not be taken
 	PercentileErrorPct float64 // how high Latency99Ns and Latency999Ns can read
@@ -514,26 +473,6 @@ type TSNLatencyResult struct {
 	LatencyPassed      bool
 	JitterPassed       bool
 	OverallPassed      bool
-}
-
-// TSNPTPResult is the outcome of the 802.1AS PTP clock-synchronization
-// accuracy test.
-type TSNPTPResult struct {
-	Samples        uint32
-	OffsetAvgNs    float64
-	OffsetMaxNs    float64
-	OffsetStddevNs float64
-	SyncAchieved   bool
-}
-
-// TSNFullResult combines the timing, isolation, per-class latency, and PTP
-// results of a full TSN test run.
-type TSNFullResult struct {
-	TimingResult    TSNTimingResult
-	IsolationResult TSNIsolationResult
-	LatencyResults  [8]TSNLatencyResult
-	PTPResult       TSNPTPResult
-	OverallPassed   bool
 }
 
 // Traffic generation configuration

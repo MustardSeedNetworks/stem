@@ -1476,196 +1476,38 @@ typedef struct {
 } mef_perf_result_t;
 
 /* ============================================================================
- * IEEE 802.1Qbv - Time-Sensitive Networking (TSN) Types
+ * TSN round-trip latency types
  * ============================================================================
  *
- * 802.1Qbv defines time-aware shaping for deterministic Ethernet:
- * - Gate Control List (GCL) for scheduled transmission
- * - Time-aware queuing for bounded latency
- * - Integration with IEEE 802.1AS time synchronization
+ * The round trip of a frame through the reflector, against latency and jitter
+ * limits. It says nothing about 802.1Qbv gate times or 802.1AS clock sync:
+ * those need the arrival time of each frame on a clock locked to the switch's.
  */
-
-#define TSN_MAX_GATES       8
-#define TSN_MAX_GCL_ENTRIES 256
-
-/* Traffic class priority (0-7) */
-typedef uint8_t tsn_priority_t;
-
-/* Gate state */
-typedef enum {
-    GATE_CLOSED = 0, /* Gate closed - no transmission */
-    GATE_OPEN   = 1  /* Gate open - transmission allowed */
-} gate_state_t;
-
-/* Gate Control List entry */
-typedef struct {
-    uint8_t  gate_states;      /* Bit mask of gate states (8 gates) */
-    uint32_t time_interval_ns; /* Duration of this entry (nanoseconds) */
-} gcl_entry_t;
-
-/* Gate Control List */
-typedef struct {
-    uint32_t    entry_count;             /* Number of GCL entries */
-    gcl_entry_t entries[TSN_MAX_GCL_ENTRIES];
-    uint64_t    base_time_ns;            /* Base time (PTP timestamp) */
-    uint32_t    cycle_time_ns;           /* Cycle time (sum of all intervals) */
-    uint32_t    cycle_time_extension_ns; /* Extension for overrun */
-} gate_control_list_t;
-
-/* TSN stream identification */
-typedef struct {
-    uint8_t  dst_mac[6]; /* Destination MAC */
-    uint16_t vlan_id;    /* VLAN ID */
-    uint8_t  priority;   /* 802.1p priority */
-    uint32_t stream_id;  /* Stream identifier */
-} tsn_stream_id_t;
-
-/* TSN stream reservation */
-typedef struct {
-    tsn_stream_id_t stream;              /* Stream identification */
-    double          bandwidth_mbps;      /* Reserved bandwidth */
-    uint32_t        max_frame_size;      /* Maximum frame size */
-    uint32_t        max_interval_frames; /* Max frames per interval */
-    uint32_t        interval_ns;         /* Transmission interval */
-    uint32_t        max_latency_ns;      /* Maximum allowed latency */
-} tsn_reservation_t;
-
-/* TSN timing result */
-typedef struct {
-    double   latency_min_ns; /* Minimum latency */
-    double   latency_avg_ns; /* Average latency */
-    double   latency_max_ns; /* Maximum latency */
-    double   jitter_ns;      /* Latency variation */
-    bool     deadline_met;   /* All frames met deadline */
-    uint64_t frames_on_time; /* Frames within deadline */
-    uint64_t frames_late;    /* Frames that missed deadline */
-    double   on_time_pct;    /* Percentage on-time */
-} tsn_timing_result_t;
-
-/* TSN gate test result */
-typedef struct {
-    uint8_t             gate_id;                  /* Gate/priority tested */
-    uint64_t            frames_tx;                /* Frames transmitted */
-    uint64_t            frames_rx;                /* Frames received */
-    uint64_t            frames_blocked;           /* Frames blocked by gate */
-    double              gate_efficiency_pct;      /* Percentage transmitted in open window */
-    double              guard_band_violation_pct; /* Frames in guard band */
-    tsn_timing_result_t timing;                   /* Timing results */
-} tsn_gate_result_t;
-
-/* TSN stream result */
-typedef struct {
-    tsn_stream_id_t     stream;          /* Stream tested */
-    uint64_t            frames_tx;       /* Frames transmitted */
-    uint64_t            frames_rx;       /* Frames received */
-    double              throughput_mbps; /* Achieved throughput */
-    double              loss_pct;        /* Frame loss */
-    tsn_timing_result_t timing;          /* Timing results */
-    bool                reservation_met; /* Met bandwidth reservation */
-    bool                deadline_met;    /* Met latency deadline */
-} tsn_stream_result_t;
-
-/* TSN synchronization result */
-typedef struct {
-    double   offset_ns;       /* Time offset from master */
-    double   offset_max_ns;   /* Maximum observed offset */
-    double   path_delay_ns;   /* Path delay */
-    double   freq_offset_ppb; /* Frequency offset (ppb) */
-    bool     sync_locked;     /* PTP synchronized */
-    uint32_t sync_steps;      /* Steps to lock */
-} tsn_sync_result_t;
 
 /* TSN test configuration */
 typedef struct {
-    /* Gate Control */
-    gate_control_list_t gcl;        /* Gate control list */
-    bool                verify_gcl; /* Verify GCL timing */
-
-    /* Stream configuration */
-    uint32_t          stream_count; /* Number of streams */
-    tsn_reservation_t streams[8];   /* Stream reservations */
-
-    /* Test parameters */
-    uint32_t duration_sec; /* Test duration */
-    uint32_t warmup_sec;   /* Warmup period */
-    uint32_t frame_size;   /* Test frame size */
-
-    /* Timing requirements */
-    uint32_t max_latency_ns; /* Maximum acceptable latency */
-    uint32_t max_jitter_ns;  /* Maximum acceptable jitter */
-
-    /* PTP/802.1AS sync */
-    bool     require_ptp_sync;    /* Require PTP synchronization */
-    uint32_t max_sync_offset_ns;  /* Maximum sync offset */
-    bool     ptp_enabled;         /* PTP enabled */
-    bool     preemption_enabled;  /* Frame preemption */
-    uint32_t num_traffic_classes; /* Number of traffic classes */
-    uint64_t base_time_ns;        /* Base time for GCL */
-    uint32_t cycle_time_ns;       /* Cycle time */
+    uint32_t duration_sec;
+    uint32_t warmup_sec;
+    uint32_t frame_size;
+    uint32_t max_latency_ns; /* Highest round trip that passes; 0 is the strictest limit */
+    uint32_t max_jitter_ns;  /* Highest jitter that passes; 0 is the strictest limit */
 } tsn_config_t;
 
-/* TSN gate timing test result */
+/* TSN round-trip latency result */
 typedef struct {
-    uint32_t cycles_tested;         /* Number of cycles tested */
-    uint32_t timing_errors;         /* Number of timing errors */
-    double   max_gate_deviation_ns; /* Maximum gate deviation */
-    double   avg_gate_deviation_ns; /* Average gate deviation */
-    uint32_t samples;               /* Frames timed; the deviations are 0 without any */
-    bool     gate_timing_passed;    /* Gate timing passed */
-} tsn_timing_result_v2_t;
-
-/* TSN per-class result */
-typedef struct {
-    uint64_t frames_tx;         /* Frames transmitted */
-    uint64_t frames_rx;         /* Frames received */
-    uint64_t frames_interfered; /* Frames that interfered */
-    double   isolation_pct;     /* Isolation percentage */
-    double   latency_avg_ns;    /* Average latency */
-    double   latency_max_ns;    /* Maximum latency */
-    bool     passed;            /* Class test passed */
-} tsn_class_result_t;
-
-/* TSN traffic class isolation test result */
-typedef struct {
-    uint32_t           num_classes;      /* Number of classes tested */
-    tsn_class_result_t class_results[8]; /* Per-class results */
-    bool               overall_passed;   /* Overall test passed */
-} tsn_isolation_result_t;
-
-/* TSN scheduled latency result */
-typedef struct {
-    uint32_t traffic_class;        /* Traffic class tested */
     uint64_t samples;              /* Frames timed; the latencies are 0 without any */
     uint64_t untimed;              /* Frames back whose latency could not be taken */
     double   percentile_error_pct; /* Percentiles are never low, and high by at most this */
-    double   latency_min_ns;       /* Minimum latency */
-    double   latency_avg_ns;       /* Average latency */
-    double   latency_max_ns;       /* Maximum latency */
+    double   latency_min_ns;       /* Minimum round trip */
+    double   latency_avg_ns;       /* Average round trip */
+    double   latency_max_ns;       /* Maximum round trip */
     double   latency_99_ns;        /* 99th percentile */
     double   latency_999_ns;       /* 99.9th percentile */
-    double   jitter_ns;            /* Jitter */
-    bool     latency_passed;       /* Latency passed */
-    bool     jitter_passed;        /* Jitter passed */
-    bool     overall_passed;       /* Overall passed */
+    double   jitter_ns;            /* Mean deviation from the average */
+    bool     latency_passed;
+    bool     jitter_passed;
+    bool     overall_passed;
 } tsn_latency_result_t;
-
-/* TSN PTP synchronization result */
-typedef struct {
-    uint32_t samples;          /* Number of samples */
-    double   offset_avg_ns;    /* Average offset */
-    double   offset_max_ns;    /* Maximum offset */
-    double   offset_stddev_ns; /* Offset std deviation */
-    bool     sync_achieved;    /* PTP sync achieved */
-} tsn_ptp_result_t;
-
-/* TSN full test result */
-typedef struct {
-    tsn_timing_result_v2_t timing_result;      /* Gate timing results */
-    tsn_isolation_result_t isolation_result;   /* Isolation results */
-    tsn_latency_result_t   latency_results[8]; /* Per-class latency */
-    tsn_ptp_result_t       ptp_result;         /* PTP sync results */
-    bool                   overall_passed;     /* Overall test passed */
-} tsn_full_result_t;
 
 /* ============================================================================
  * Extended Test Type Enumeration
@@ -1698,11 +1540,8 @@ typedef enum {
     TEST_MEF_PERF   = 41,
     TEST_MEF_FULL   = 42,
 
-    /* IEEE 802.1Qbv TSN tests */
-    TEST_TSN_TIMING = 50,
-    TEST_TSN_GATE   = 51,
-    TEST_TSN_STREAM = 52,
-    TEST_TSN_SYNC   = 53,
+    /* TSN round-trip latency */
+    TEST_TSN_LATENCY = 50,
 
     TEST_TYPE_MAX = 100
 } extended_test_type_t;
@@ -1905,73 +1744,18 @@ void mef_print_results(const mef_config_result_t *config_result,
                        const mef_perf_result_t *perf_result, stats_format_t format);
 
 /* ============================================================================
- * IEEE 802.1Qbv TSN API Functions
+ * TSN API Functions
  * ============================================================================ */
 
 /**
- * Run TSN gate timing test
+ * Measure round-trip latency and jitter against their limits
  */
-int tsn_gate_timing_test(rfc2544_ctx_t *ctx, const tsn_config_t *config,
-                         tsn_timing_result_v2_t *result);
-
-/**
- * Run TSN traffic class isolation test
- */
-int tsn_isolation_test(rfc2544_ctx_t *ctx, const tsn_config_t *config,
-                       tsn_isolation_result_t *result);
-
-/**
- * Run TSN scheduled latency test
- */
-int tsn_scheduled_latency_test(rfc2544_ctx_t *ctx, const tsn_config_t *config,
-                               uint32_t traffic_class, tsn_latency_result_t *result);
-
-/**
- * Run TSN PTP synchronization test
- */
-int tsn_ptp_sync_test(rfc2544_ctx_t *ctx, const tsn_config_t *config, tsn_ptp_result_t *result);
-
-/**
- * Run full TSN test suite
- */
-int tsn_full_test(rfc2544_ctx_t *ctx, const tsn_config_t *config, tsn_full_result_t *result);
+int tsn_latency_test(rfc2544_ctx_t *ctx, const tsn_config_t *config, tsn_latency_result_t *result);
 
 /**
  * Get default TSN configuration
  */
 void tsn_default_config(tsn_config_t *config);
-
-/**
- * Create exclusive GCL for traffic classes
- */
-int tsn_create_exclusive_gcl(gate_control_list_t *gcl, uint32_t num_classes,
-                             uint32_t cycle_time_ns);
-
-/**
- * Create priority-based GCL
- */
-int tsn_create_priority_gcl(gate_control_list_t *gcl, uint32_t cycle_time_ns,
-                            uint32_t high_prio_time_pct);
-
-/**
- * Verify GCL configuration
- */
-int tsn_verify_gcl(const gate_control_list_t *gcl);
-
-/**
- * Print TSN timing results
- */
-void tsn_print_timing_results(const tsn_timing_result_v2_t *result);
-
-/**
- * Print TSN isolation results
- */
-void tsn_print_isolation_results(const tsn_isolation_result_t *result);
-
-/**
- * Print TSN latency results
- */
-void tsn_print_latency_results(const tsn_latency_result_t *result);
 
 #ifdef __cplusplus
 }

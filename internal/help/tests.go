@@ -45,9 +45,6 @@ func GetAllTests() map[string]TestHelp {
 		"mef":        mefFull(),
 
 		// TSN Tests
-		"tsn_timing":    tsnGateTiming(),
-		"tsn_isolation": tsnTrafficIsolation(),
-		"tsn_latency":   tsnScheduledLatency(),
-		"tsn":           tsnFull(),
+		"tsn_latency": tsnLatency(),
 	}
 }

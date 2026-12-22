@@ -168,20 +168,8 @@ func (d *scriptedDataplane) RunRFC6349PathTest(*dp.RFC6349Config) (*dp.TCPPathIn
 	return scripted[*dp.TCPPathInfo](d)
 }
 
-func (d *scriptedDataplane) RunTSNGateTimingTest(*dp.TSNConfig) (*dp.TSNTimingResult, error) {
-	return scripted[*dp.TSNTimingResult](d)
-}
-
-func (d *scriptedDataplane) RunTSNIsolationTest(*dp.TSNConfig) (*dp.TSNIsolationResult, error) {
-	return scripted[*dp.TSNIsolationResult](d)
-}
-
 func (d *scriptedDataplane) RunTSNLatencyTest(*dp.TSNConfig) (*dp.TSNLatencyResult, error) {
 	return scripted[*dp.TSNLatencyResult](d)
-}
-
-func (d *scriptedDataplane) RunTSNFullTest(*dp.TSNConfig) (*dp.TSNFullResult, error) {
-	return scripted[*dp.TSNFullResult](d)
 }
 
 func (d *scriptedDataplane) RunCustomStreamTest(*dp.TrafficGenConfig) (*dp.TrafficGenResult, error) {
@@ -232,10 +220,6 @@ func mefSteps(framesTx uint64) [4]dp.MEFStepResult {
 		steps[i].FramesTx = framesTx
 	}
 	return steps
-}
-
-func isolationClass(tx, rx uint64) [8]dp.TSNClassResult {
-	return [8]dp.TSNClassResult{{FramesTx: tx, FramesRx: rx}}
 }
 
 // verdictCases covers every test type. TestEveryTestTypeHasVerdictCases fails
@@ -361,26 +345,11 @@ func verdictCases() map[string]verdictCase {
 			silent: &dp.RFC6349Result{BytesTransferred: 1500},
 		},
 		"rfc6349_path": {ungraded: &dp.TCPPathInfo{RTTSamples: 10}, silent: &dp.TCPPathInfo{RTTMinMs: 0.1}},
-		"tsn_timing": {
-			passed: &dp.TSNTimingResult{Samples: 10, GateTimingPassed: true},
-			missed: &dp.TSNTimingResult{Samples: 10, TimingErrors: 1},
-			silent: &dp.TSNTimingResult{GateTimingPassed: true},
-		},
-		"tsn_isolation": {
-			passed: &dp.TSNIsolationResult{NumClasses: 1, ClassResults: isolationClass(10, 10), OverallPassed: true},
-			missed: &dp.TSNIsolationResult{NumClasses: 1, ClassResults: isolationClass(10, 10)},
-			silent: &dp.TSNIsolationResult{NumClasses: 1, ClassResults: isolationClass(10, 0), OverallPassed: true},
-		},
 		"tsn_latency": {
 			passed:  &dp.TSNLatencyResult{Samples: 10, OverallPassed: true},
 			missed:  &dp.TSNLatencyResult{Samples: 10, LatencyMaxNs: 2194537},
 			silent:  &dp.TSNLatencyResult{OverallPassed: true},
 			untimed: &dp.TSNLatencyResult{Samples: 9, Untimed: 1, OverallPassed: true},
-		},
-		"tsn": {
-			passed: &dp.TSNFullResult{TimingResult: dp.TSNTimingResult{Samples: 10}, OverallPassed: true},
-			missed: &dp.TSNFullResult{TimingResult: dp.TSNTimingResult{Samples: 10}},
-			silent: &dp.TSNFullResult{OverallPassed: true},
 		},
 		"custom_stream": {
 			ungraded: &dp.TrafficGenResult{PacketsSent: 10, PacketsRecv: 1},
@@ -566,7 +535,7 @@ func TestRunOfSeveralTestsPassesOnlyWhenAllDo(t *testing.T) {
 // An executor that forgets its verdict is broken, not successful.
 func TestAResultWithNoVerdictIsAnError(t *testing.T) {
 	s, token, iface := startPlanServer(t, func(string) (api.TestExecutor, error) { return verdictlessExecutor{}, nil })
-	stats := runPlanUntilFailed(t, s, token, iface, `{"testType":"tsn"}`)
+	stats := runPlanUntilFailed(t, s, token, iface, `{"testType":"tsn_latency"}`)
 	assertStepStatuses(t, stats, "failed")
 	if got := storedResult(t, s, token).Verdict; got != modtypes.VerdictError {
 		t.Errorf("run verdict = %q, want error", got)

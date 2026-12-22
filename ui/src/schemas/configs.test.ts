@@ -99,14 +99,6 @@ describe('TSNConfigSchema', () => {
     frameSize: 256,
     maxLatencyNs: 1_000_000,
     maxJitterNs: 100_000,
-    requirePTPSync: true,
-    maxSyncOffsetNs: 1000,
-    ptpEnabled: true,
-    preemptionEnabled: false,
-    numTrafficClasses: 8,
-    baseTimeNs: 0,
-    cycleTimeNs: 1_000_000,
-    trafficClass: 6,
   };
 
   it('accepts a default-shaped config', () => {

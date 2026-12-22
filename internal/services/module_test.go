@@ -23,7 +23,7 @@ const (
 	testModuleServiceTest = "servicetest"
 	testModuleTrafficGen  = "trafficgen"
 	expectedModuleCount   = 6
-	expectedTestCount     = 29
+	expectedTestCount     = 26
 	expectedColorLength   = 7
 )
 
@@ -198,8 +198,8 @@ func TestCertifyModule(t *testing.T) {
 	if !m.CanRun("rfc6349_throughput") {
 		t.Error("CanRun('rfc6349_throughput') should return true")
 	}
-	if !m.CanRun("tsn_timing") {
-		t.Error("CanRun('tsn_timing') should return true")
+	if !m.CanRun("tsn_latency") {
+		t.Error("CanRun('tsn_latency') should return true")
 	}
 }
 
@@ -396,7 +396,7 @@ func TestAllTestTypesHaveModules(t *testing.T) {
 		"rfc2889_forwarding", "rfc2889_caching", "rfc2889_learning",
 		"rfc2889_broadcast", "rfc2889_congestion",
 		"rfc6349_throughput", "rfc6349_path",
-		"tsn_timing", "tsn_isolation", "tsn_latency", "tsn",
+		"tsn_latency",
 	}
 
 	for _, tt := range testTypes {
@@ -439,7 +439,7 @@ func TestTotalTestCount(t *testing.T) {
 	// Count all tests across all modules.
 	total := services.DefaultRegistry().TestCount()
 
-	// Expected: 1 (reflector) + 6 (benchmark) + 6 (servicetest) + 1 (trafficgen) + 4 (measure) + 11 (certify) = 29.
+	// Expected: 1 (reflector) + 6 (benchmark) + 6 (servicetest) + 1 (trafficgen) + 4 (measure) + 8 (certify) = 26.
 	if total != expectedTestCount {
 		t.Errorf("Total test count = %d, want %d", total, expectedTestCount)
 	}
@@ -530,7 +530,7 @@ func TestAllTestTypes(t *testing.T) {
 
 	expectedTypes := []string{
 		"reflect", "rfc2544_throughput", "rfc2544_latency", "y1564_config", "custom_stream",
-		"y1731_delay", "rfc2889_forwarding", "tsn_timing",
+		"y1731_delay", "rfc2889_forwarding", "tsn_latency",
 	}
 	for _, name := range expectedTypes {
 		if !typeNames[name] {
@@ -559,7 +559,7 @@ func TestAllTestTypesModuleMapping(t *testing.T) {
 		"y1731_delay":        testModuleMeasure,
 		"rfc2889_forwarding": testModuleCertify,
 		"rfc6349_throughput": testModuleCertify,
-		"tsn_timing":         testModuleCertify,
+		"tsn_latency":        testModuleCertify,
 	}
 
 	for testType, expectedModule := range expectedMappings {

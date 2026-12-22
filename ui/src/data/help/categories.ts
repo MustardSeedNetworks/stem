@@ -84,18 +84,19 @@ delay measurement, loss measurement, and connectivity verification.`,
 testing methodologies for carrier ethernet. These tests validate services against
 MEF specifications including bandwidth profiles and Class of Service.`,
     tests: ['mef_config', 'mef_perf', 'mef'],
-    whenToUse: 'MEF-certified service validation, multi-CoS testing, carrier acceptance',
+    whenToUse: 'MEF service validation, multi-CoS testing, carrier acceptance',
   },
   tsn: {
     id: 'tsn',
     name: 'TSN',
     fullName: 'Time-Sensitive Networking',
-    summary: 'Tests for deterministic, time-critical industrial networks.',
-    description: `IEEE 802.1 Time-Sensitive Networking tests validate networks
-requiring deterministic timing. These tests verify that time-aware shaping, traffic
-isolation, and scheduled latency meet industrial automation requirements.`,
-    tests: ['tsn_timing', 'tsn_isolation', 'tsn_latency', 'tsn'],
-    whenToUse: 'Industrial automation, automotive ethernet, deterministic networking',
+    summary: 'Round-trip latency and jitter against the limits of a time-sensitive network.',
+    description: `Time-Sensitive Networking (IEEE 802.1) bounds how long a frame may take. This
+test sends frames through the network to a reflector and back, and compares their
+round-trip latency and jitter with your limits. It does not measure 802.1Qbv gate
+times or 802.1AS clock synchronization.`,
+    tests: ['tsn_latency'],
+    whenToUse: 'Checking the delay of industrial automation and automotive Ethernet links',
   },
   trafficgen: {
     id: 'trafficgen',

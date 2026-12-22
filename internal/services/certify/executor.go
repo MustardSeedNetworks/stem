@@ -26,15 +26,11 @@ const (
 	defaultRFC2889Duration  = 60
 
 	// TSN defaults - aligned with WebUI.
-	defaultTSNWarmupSec       = 5       // Match WebUI: 5 seconds.
-	defaultTSNClassCount      = 8       // 8 traffic classes.
-	defaultTSNDuration        = 60      // 60 seconds.
-	defaultTSNFrameSize       = 128     // Smallest standard frame the extended payload fits (stem#1250).
-	defaultTSNMaxLatencyNs    = 1000000 // Match WebUI: 1ms.
-	defaultTSNMaxJitterNs     = 100000  // Match WebUI: 100µs.
-	defaultTSNMaxSyncOffsetNs = 1000    // Match WebUI: 1µs.
-	defaultTSNCycleTimeNs     = 1000000 // Match WebUI: 1ms.
-	defaultTSNTrafficClass    = 7       // Match WebUI: highest priority.
+	defaultTSNWarmupSec    = 5       // Match WebUI: 5 seconds.
+	defaultTSNDuration     = 60      // 60 seconds.
+	defaultTSNFrameSize    = 128     // Smallest standard frame the extended payload fits (stem#1250).
+	defaultTSNMaxLatencyNs = 1000000 // Match WebUI: 1ms.
+	defaultTSNMaxJitterNs  = 100000  // Match WebUI: 100µs.
 )
 
 // Executor wraps the Certify module with test execution capability.
@@ -84,7 +80,7 @@ func (e *Executor) Cancel() {
 	}
 }
 
-// Execute runs an RFC 2889, RFC 6349, or TSN test.
+// Execute runs an RFC 2889, RFC 6349, or TSN latency test.
 func (e *Executor) Execute(testType string, cfg *modtypes.TestConfig) (*modtypes.Result, error) {
 	if !e.CanRun(testType) {
 		return nil, fmt.Errorf("certify module cannot run test type: %s", testType)
@@ -124,14 +120,8 @@ func (e *Executor) Execute(testType string, cfg *modtypes.TestConfig) (*modtypes
 	case TestRFC6349Path:
 		data, runErr = e.dp.RunRFC6349PathTest(buildRFC6349Config(cfg))
 
-	case TestTSNTiming:
-		data, runErr = e.dp.RunTSNGateTimingTest(buildTSNConfig(cfg))
-	case TestTSNIsolation:
-		data, runErr = e.dp.RunTSNIsolationTest(buildTSNConfig(cfg))
 	case TestTSNLatency:
 		data, runErr = e.dp.RunTSNLatencyTest(buildTSNConfig(cfg))
-	case TestTSN:
-		data, runErr = e.dp.RunTSNFullTest(buildTSNConfig(cfg))
 	default:
 		return nil, modtypes.ErrTestNotImplemented
 	}
@@ -145,9 +135,6 @@ func (e *Executor) Execute(testType string, cfg *modtypes.TestConfig) (*modtypes
 
 // criteria are the limits testType is judged against.
 func criteria(testType string, cfg *modtypes.TestConfig) modtypes.Criteria {
-	tsn := buildTSNConfig(cfg)
-	latency := modtypes.Criteria{"maxLatencyNs": float64(tsn.MaxLatencyNs), "maxJitterNs": float64(tsn.MaxJitterNs)}
-
 	switch testType {
 	case TestRFC2889Forwarding, TestRFC2889Caching, TestRFC2889Broadcast:
 		return modtypes.Criteria{"maxLossPct": buildRFC2889Config(cfg).AcceptableLossPct}
@@ -158,15 +145,9 @@ func criteria(testType string, cfg *modtypes.TestConfig) modtypes.Criteria {
 			"minThroughputPct":    dataplane.RFC6349MinThroughputPct,
 			"minTcpEfficiencyPct": dataplane.RFC6349MinTCPEfficiencyPct,
 		}
-	case TestTSNTiming:
-		return modtypes.Criteria{"maxJitterNs": float64(tsn.MaxJitterNs)}
-	case TestTSNIsolation, TestTSNLatency:
-		return latency
-	case TestTSN:
-		if tsn.PTPEnabled || tsn.RequirePTPSync {
-			latency["maxSyncOffsetNs"] = float64(tsn.MaxSyncOffsetNs)
-		}
-		return latency
+	case TestTSNLatency:
+		tsn := buildTSNConfig(cfg)
+		return modtypes.Criteria{"maxLatencyNs": float64(tsn.MaxLatencyNs), "maxJitterNs": float64(tsn.MaxJitterNs)}
 	default:
 		return nil
 	}
@@ -215,19 +196,11 @@ func buildRFC6349Config(cfg *modtypes.TestConfig) *dataplane.RFC6349Config {
 
 func buildTSNConfig(cfg *modtypes.TestConfig) *dataplane.TSNConfig {
 	config := &dataplane.TSNConfig{
-		DurationSec:       modtypes.SafeIntToUint32(cfg.Duration),
-		WarmupSec:         modtypes.GetUint32Param(cfg.Params, "warmup_sec", defaultTSNWarmupSec),
-		FrameSize:         cfg.FrameSize,
-		MaxLatencyNs:      modtypes.GetUint32Param(cfg.Params, "max_latency_ns", defaultTSNMaxLatencyNs),
-		MaxJitterNs:       modtypes.GetUint32Param(cfg.Params, "max_jitter_ns", defaultTSNMaxJitterNs),
-		RequirePTPSync:    modtypes.GetBoolParam(cfg.Params, "require_ptp_sync", true), // Match WebUI.
-		MaxSyncOffsetNs:   modtypes.GetUint32Param(cfg.Params, "max_sync_offset_ns", defaultTSNMaxSyncOffsetNs),
-		PTPEnabled:        modtypes.GetBoolParam(cfg.Params, "ptp_enabled", true), // Match WebUI.
-		PreemptionEnabled: modtypes.GetBoolParam(cfg.Params, "preemption_enabled", false),
-		NumTrafficClasses: modtypes.GetUint32Param(cfg.Params, "num_traffic_classes", defaultTSNClassCount),
-		BaseTimeNs:        modtypes.GetUint64Param(cfg.Params, "base_time_ns", 0),
-		CycleTimeNs:       modtypes.GetUint32Param(cfg.Params, "cycle_time_ns", defaultTSNCycleTimeNs),
-		TrafficClass:      modtypes.GetUint32Param(cfg.Params, "traffic_class", defaultTSNTrafficClass),
+		DurationSec:  modtypes.SafeIntToUint32(cfg.Duration),
+		WarmupSec:    modtypes.GetUint32Param(cfg.Params, "warmup_sec", defaultTSNWarmupSec),
+		FrameSize:    cfg.FrameSize,
+		MaxLatencyNs: modtypes.GetUint32Param(cfg.Params, "max_latency_ns", defaultTSNMaxLatencyNs),
+		MaxJitterNs:  modtypes.GetUint32Param(cfg.Params, "max_jitter_ns", defaultTSNMaxJitterNs),
 	}
 
 	if config.DurationSec == 0 {

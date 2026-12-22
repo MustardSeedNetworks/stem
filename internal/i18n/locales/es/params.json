@@ -67,22 +67,6 @@
     "maxJitterNs": {
       "name": "Max Jitter",
       "description": "Maximum acceptable jitter en nanosegundos"
-    },
-    "requirePTPSync": {
-      "name": "Require PTP Sync",
-      "description": "Requerir PTP sync antes de probar"
-    },
-    "baseTimeNs": {
-      "name": "Base Time",
-      "description": "Base time para gate control list en nanosegundos"
-    },
-    "cycleTimeNs": {
-      "name": "Cycle Time",
-      "description": "Gate cycle time en nanosegundos"
-    },
-    "trafficClass": {
-      "name": "Traffic Class",
-      "description": "IEEE 802.1Q traffic class para scheduled traffic"
     }
   },
   "trafficgen": {

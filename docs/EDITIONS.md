@@ -42,7 +42,7 @@ registration: `handleTestStart` maps the type through
 | `y1731` | Pro | Y.1731 performance monitoring | the four `y1731_*` types | `handleTestStart` |
 | `rfc2889` | Pro | RFC 2889 switch benchmarking | the five `rfc2889_*` types | `handleTestStart` |
 | `rfc6349` | Pro | RFC 6349 TCP throughput | `rfc6349_throughput`, `rfc6349_path` | `handleTestStart` |
-| `tsn` | Pro | TSN timing and isolation | `tsn`, `tsn_timing`, `tsn_isolation`, `tsn_latency` | `handleTestStart` |
+| `tsn` | Pro | TSN round-trip latency | `tsn_latency` | `handleTestStart` |
 | `trafficgen` | Pro | Custom traffic streams | `custom_stream` | `handleTestStart` |
 
 There is exactly one entitlement decision, and the daemon makes it. The CLI

@@ -1,8 +1,7 @@
 /**
  * TSNSection Component
  *
- * IEEE 802.1Qbv Time-Sensitive Networking tests.
- * Includes: Gate Timing, Traffic Isolation, Scheduled Latency, Full Suite.
+ * Round-trip latency and jitter against the limits of a time-sensitive network.
  */
 
 import { Card } from '@mustardseednetworks/ui-shared/Card';
@@ -18,12 +17,7 @@ interface TSNSectionProps extends TestSectionProps {
 }
 
 /** Test ID to translation key mapping - keys match backend test identifiers */
-const testKeyMap: Map<string, string> = new Map([
-  ['tsn_timing', 'timing'],
-  ['tsn_isolation', 'isolation'],
-  ['tsn_latency', 'latency'],
-  ['tsn', 'full'],
-]);
+const testKeyMap: Map<string, string> = new Map([['tsn_latency', 'latency']]);
 
 const testIds: string[] = [...testKeyMap.keys()];
 
@@ -59,7 +53,11 @@ export function TSNSection({
   return (
     <Card
       title={t('tests.tsn.title')}
-      headerAction={<span className="figure text-sm text-text-muted">{selectedCount}/4</span>}
+      headerAction={
+        <span className="figure text-sm text-text-muted">
+          {selectedCount}/{testIds.length}
+        </span>
+      }
       data-testid="test-picker-tsn"
     >
       <div className="stack-lg">

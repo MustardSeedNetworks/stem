@@ -22,7 +22,7 @@
   "tests": {
     "intro": "Browse test references by standard or choose custom traffic generation.",
     "mef_config": {
-      "whenToUse": "MEF-certified service validation"
+      "whenToUse": "MEF service validation"
     },
     "mef_perf": {
       "whenToUse": "After MEF Config test passes"
@@ -60,17 +60,8 @@
     "rfc2889_congestion": {
       "whenToUse": "Server farm switch validation"
     },
-    "tsn_timing": {
-      "whenToUse": "Industrial automation networks"
-    },
-    "tsn_isolation": {
-      "whenToUse": "Mixed traffic TSN networks"
-    },
     "tsn_latency": {
-      "whenToUse": "Deterministic latency validation"
-    },
-    "tsn": {
-      "whenToUse": "Complete TSN validation"
+      "whenToUse": "Checking the round-trip delay of a time-sensitive link against its limits"
     },
     "custom_stream": {
       "whenToUse": "• Custom stress testing scenarios\n• QoS and traffic shaping validation\n• Network diagnostics and debugging\n• Vendor-specific testing requirements"
@@ -494,23 +485,11 @@
         "params": {
           "durationHelp": "Test duration in seconds.",
           "frameSizeHelp": "Ethernet frame size for testing.",
-          "warmupHelp": "Warmup period for synchronization."
-        },
-        "ptp": {
-          "enableTitle": "Use IEEE 1588 PTP hardware timestamps for sub-microsecond delay measurement; requires PTP-capable NIC",
-          "requireTitle": "Block the test from starting until the local PTP clock has locked to the grandmaster within the configured tolerance",
-          "syncOffsetHelp": "Maximum acceptable PTP clock offset."
-        },
-        "scheduling": {
-          "baseTimeHelp": "Base time for gate schedule (ns since epoch). 0 = use current time.",
-          "cycleTimeHelp": "Time-Aware Shaper cycle duration.",
-          "numClassesHelp": "Total traffic classes configured (1-8).",
-          "preemptionTitle": "Allow express traffic to preempt in-flight preemptable frames per IEEE 802.1Qbu; reduces latency for critical traffic classes",
-          "trafficClassHelp": "Traffic class for test frames (0-7)."
+          "warmupHelp": "Warmup period before measuring."
         },
         "timing": {
-          "maxJitterHelp": "Maximum acceptable jitter (PDV) in nanoseconds.",
-          "maxLatencyHelp": "Maximum acceptable end-to-end latency in nanoseconds."
+          "maxJitterHelp": "Highest jitter (mean deviation of the round trip) that passes, in nanoseconds.",
+          "maxLatencyHelp": "Highest round-trip latency that passes, in nanoseconds."
         }
       },
       "y1564": {

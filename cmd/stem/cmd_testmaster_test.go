@@ -296,7 +296,7 @@ func TestBuildStartRequestSendsOnlyTheStepsOwnBlock(t *testing.T) {
 		{testType: "y1564_perf", wantY1564: true},
 		{testType: "mef_config", wantY1564: true},
 		{testType: "mef", wantY1564: true},
-		{testType: "tsn_isolation", wantNilConfig: true},
+		{testType: "tsn_latency", wantNilConfig: true},
 	} {
 		t.Run(tc.testType, func(t *testing.T) {
 			req := buildStartRequest(&testCmdFlags{iface: "eth0", duration: 5}, []string{tc.testType}, []uint32{64}, 5)

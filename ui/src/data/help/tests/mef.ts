@@ -49,7 +49,7 @@ export const mefTests: Record<string, TestHelp> = {
     category: 'MEF',
     summary: 'Complete MEF service validation.',
     techDesc: 'Complete MEF validation sequence.',
-    laymanDesc: 'The complete MEF certification test.',
+    laymanDesc: 'Every MEF test in one run.',
     whenNotToUse: 'Troubleshooting',
     parameters: [],
     metrics: [],

@@ -377,30 +377,6 @@
         },
         "maxJitterNs": {
           "type": "integer"
-        },
-        "requirePTPSync": {
-          "type": "boolean"
-        },
-        "maxSyncOffsetNs": {
-          "type": "integer"
-        },
-        "ptpEnabled": {
-          "type": "boolean"
-        },
-        "preemptionEnabled": {
-          "type": "boolean"
-        },
-        "numTrafficClasses": {
-          "type": "integer"
-        },
-        "baseTimeNs": {
-          "type": "integer"
-        },
-        "cycleTimeNs": {
-          "type": "integer"
-        },
-        "trafficClass": {
-          "type": "integer"
         }
       },
       "additionalProperties": false,
@@ -410,15 +386,7 @@
         "warmup",
         "frameSize",
         "maxLatencyNs",
-        "maxJitterNs",
-        "requirePTPSync",
-        "maxSyncOffsetNs",
-        "ptpEnabled",
-        "preemptionEnabled",
-        "numTrafficClasses",
-        "baseTimeNs",
-        "cycleTimeNs",
-        "trafficClass"
+        "maxJitterNs"
       ]
     },
     "TestConfig": {

@@ -267,19 +267,11 @@ type Y1731TestConfig struct {
 
 // TSNTestConfig matches frontend TSNConfig.
 type TSNTestConfig struct {
-	Duration          uint32 `json:"duration"`
-	Warmup            uint32 `json:"warmup"`
-	FrameSize         uint32 `json:"frameSize"`
-	MaxLatencyNs      uint32 `json:"maxLatencyNs"`
-	MaxJitterNs       uint32 `json:"maxJitterNs"`
-	RequirePTPSync    bool   `json:"requirePTPSync"`
-	MaxSyncOffsetNs   uint32 `json:"maxSyncOffsetNs"`
-	PTPEnabled        bool   `json:"ptpEnabled"`
-	PreemptionEnabled bool   `json:"preemptionEnabled"`
-	NumTrafficClasses uint32 `json:"numTrafficClasses"`
-	BaseTimeNs        uint64 `json:"baseTimeNs"`
-	CycleTimeNs       uint32 `json:"cycleTimeNs"`
-	TrafficClass      uint32 `json:"trafficClass"`
+	Duration     uint32 `json:"duration"`
+	Warmup       uint32 `json:"warmup"`
+	FrameSize    uint32 `json:"frameSize"`
+	MaxLatencyNs uint32 `json:"maxLatencyNs"`
+	MaxJitterNs  uint32 `json:"maxJitterNs"`
 }
 
 // TrafficGenTestConfig matches frontend TrafficGenConfig.

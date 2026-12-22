@@ -10,82 +10,74 @@ package help
 // TSN Tests - Time-Sensitive Networking Tests.
 // ============================================================================
 
-func tsnGateTiming() TestHelp {
+func tsnLatency() TestHelp {
 	return buildTestHelp(
 		testHelpMeta{
-			ID:       "tsn_timing",
-			Name:     "TSN Gate Timing Test",
-			Standard: "IEEE 802.1Qbv",
+			ID:       "tsn_latency",
+			Name:     "TSN Round-Trip Latency Test",
+			Standard: "Your limits",
 			Category: StandardTSN,
 		},
-		tsnGateTimingDescriptions(),
-		tsnGateTimingUsage(),
-		tsnGateTimingDetails(),
+		tsnLatencyDescriptions(),
+		testHelpUsage{
+			WhenToUse: `• Industrial control networks
+• Automotive Ethernet links
+• Any link with a delay budget`,
+			WhenNotToUse: `• Checking an 802.1Qbv gate schedule or PTP synchronization, which this
+  test does not measure`,
+		},
+		testHelpDetails{
+			Parameters:         tsnLatencyParameters(),
+			Metrics:            tsnLatencyMetrics(),
+			SuccessCriteria:    "Maximum latency and jitter are both within their limits",
+			FailureExplanation: "A frame took longer than the limit, or the delay varied more than the limit",
+			Examples: []Example{
+				{
+					Desc:    "Round-trip latency test",
+					Command: "stem test -i eth0 --peer 192.0.2.10 -t tsn_latency",
+					Output:  "Verdict: pass",
+				},
+			},
+			Tips: []string{
+				"The latency is a round trip: set the limit to the delay both ways, plus the reflector",
+			},
+			CommonIssues: nil,
+			RFCSection:   "",
+			SeeAlso:      []string{TestTypeLatency},
+		},
 	)
 }
 
-func tsnGateTimingDescriptions() testHelpDescriptions {
+func tsnLatencyDescriptions() testHelpDescriptions {
 	return testHelpDescriptions{
-		Summary: "Verifies Time-Aware Shaper gate timing accuracy.",
-		TechDesc: `The TSN Gate Timing Test validates that Time-Aware Shaper (TAS) gates
-per IEEE 802.1Qbv open and close at the correct times. This is critical for
-deterministic latency in industrial and automotive networks where precise timing
-enables guaranteed delivery windows.
+		Summary: "Measures round-trip latency and jitter against your limits.",
+		TechDesc: `Sends frames at 50% of line rate to the reflector and times each one's round
+trip. The test passes when the maximum latency and the jitter (mean deviation)
+are both within their limits.
 
-The test sends time-synchronized traffic and measures if it arrives within the
-expected gate windows.`,
-		LaymanDesc: `Time-Sensitive Networking (TSN) is for networks where timing
-is everything - like factory automation where a robot arm must move at EXACTLY
-the right moment.
+It does not measure 802.1Qbv gate times or 802.1AS clock synchronization. That needs
+a NIC with a PTP hardware clock and hardware receive timestamps for every frame at
+the receiving end of the scheduled link, synchronized to the switch by gPTP, and the
+switch's gate schedule.`,
+		LaymanDesc: `Some networks, such as those in factories and cars, must deliver every message
+within a fixed time.
 
-TSN uses "time gates" like traffic lights for network packets:
-• Green light: Your packet can pass NOW
-• Red light: Wait for your scheduled slot
-
-This test verifies:
-• Do the gates open at the right time?
-• Is timing precise enough for your application?
-• Measured in microseconds (millionths of a second)
-
-If gates aren't perfectly timed, industrial equipment might not work correctly.`,
+This test sends messages to the far end and back, times each trip, and tells you:
+• Was even the slowest trip fast enough?
+• Did the trips take about the same time?`,
 	}
 }
 
-func tsnGateTimingUsage() testHelpUsage {
-	return testHelpUsage{
-		WhenToUse: `• Industrial automation networks
-• Automotive ethernet validation
-• Any application requiring deterministic timing
-• IEEE 802.1Qbv validation`,
-		WhenNotToUse: `• Traditional IT networks
-• Networks without TSN support`,
-	}
-}
-
-func tsnGateTimingDetails() testHelpDetails {
-	return testHelpDetails{
-		Parameters:         tsnGateTimingParameters(),
-		Metrics:            tsnGateTimingMetrics(),
-		SuccessCriteria:    "All gates within timing tolerance",
-		FailureExplanation: "Network cannot support deterministic timing requirements",
-		Examples:           tsnGateTimingExamples(),
-		Tips:               tsnGateTimingTips(),
-		CommonIssues:       nil,
-		RFCSection:         "",
-		SeeAlso:            []string{"tsn_isolation", "tsn_latency"},
-	}
-}
-
-func tsnGateTimingParameters() []Parameter {
+func tsnLatencyParameters() []Parameter {
 	return []Parameter{
 		{
-			Name:       "Cycle Time",
-			Setting:    "tsn.cycleTimeNs",
+			Name:       "Max Latency",
+			Setting:    "tsn.maxLatencyNs",
 			Type:       "integer (nanoseconds)",
 			Default:    "1000000",
 			Required:   false,
-			TechDesc:   "Gate Control List cycle time to validate",
-			LaymanDesc: "How often the timing schedule repeats",
+			TechDesc:   "Highest round-trip latency that passes",
+			LaymanDesc: "The longest a trip there and back may take",
 			Example:    "500000",
 		},
 		{
@@ -94,298 +86,27 @@ func tsnGateTimingParameters() []Parameter {
 			Type:       "integer (nanoseconds)",
 			Default:    "100000",
 			Required:   false,
-			TechDesc:   "Acceptable timing deviation",
-			LaymanDesc: "How much timing error is acceptable",
+			TechDesc:   "Highest mean deviation of the latency that passes",
+			LaymanDesc: "How much the trip time may vary",
 			Example:    "50000",
 		},
 	}
 }
 
-func tsnGateTimingMetrics() []Metric {
+func tsnLatencyMetrics() []Metric {
 	return []Metric{
 		{
-			Name:       "Gate Accuracy",
-			Unit:       "nanoseconds deviation",
-			GoodRange:  "Within tolerance",
-			BadMeaning: "Gates not opening/closing on schedule",
+			Name:       "Maximum Latency",
+			Unit:       "nanoseconds",
+			GoodRange:  "Within the limit",
+			BadMeaning: "At least one frame took too long",
 		},
 		{
 			Name:       "Jitter",
 			Unit:       "nanoseconds",
-			GoodRange:  "<tolerance",
-			BadMeaning: "Timing too inconsistent for TSN",
+			GoodRange:  "Within the limit",
+			BadMeaning: "The delay varies too much",
 		},
-	}
-}
-
-func tsnGateTimingExamples() []Example {
-	return []Example{
-		{
-			Desc:    "Gate timing validation",
-			Command: "stem test -i eth0 --peer 192.0.2.10 -t tsn_timing",
-			Output:  "Gate accuracy: 250ns avg, 850ns max - PASS",
-		},
-	}
-}
-
-func tsnGateTimingTips() []string {
-	return []string{
-		"Ensure all devices are time-synchronized via PTP (IEEE 1588)",
-		"Test with realistic traffic patterns",
-		"Measure during worst-case scenarios",
-	}
-}
-
-func tsnTrafficIsolation() TestHelp {
-	return buildTestHelp(
-		testHelpMeta{
-			ID:       "tsn_isolation",
-			Name:     "TSN Traffic Class Isolation Test",
-			Standard: "IEEE 802.1Qbv/Qbu",
-			Category: StandardTSN,
-		},
-		tsnTrafficIsolationDescriptions(),
-		tsnTrafficIsolationUsage(),
-		tsnTrafficIsolationDetails(),
-	)
-}
-
-func tsnTrafficIsolationDescriptions() testHelpDescriptions {
-	return testHelpDescriptions{
-		Summary: "Verifies that critical traffic is protected from other traffic classes.",
-		TechDesc: `The Traffic Class Isolation Test verifies that TSN traffic classes
-are properly isolated. It ensures that high-priority scheduled traffic is not
-impacted by lower-priority or best-effort traffic, and that frame preemption
-(802.1Qbu) is functioning correctly if configured.`,
-		LaymanDesc: `In a TSN network, critical traffic (like robot control commands)
-must be protected from interference by regular traffic (like file downloads).
-
-This test verifies:
-• Critical packets get through on time even when network is busy
-• Lower priority traffic doesn't interfere with important traffic
-• Protection mechanisms are working
-
-Think of it like an ambulance lane - emergency vehicles get through regardless
-of regular traffic.`,
-	}
-}
-
-func tsnTrafficIsolationUsage() testHelpUsage {
-	return testHelpUsage{
-		WhenToUse: `• Mixed traffic TSN networks
-• Industrial networks with critical + regular traffic
-• Validating traffic priority enforcement`,
-		WhenNotToUse: `• Networks without traffic class differentiation`,
-	}
-}
-
-func tsnTrafficIsolationDetails() testHelpDetails {
-	return testHelpDetails{
-		Parameters:         tsnTrafficIsolationParameters(),
-		Metrics:            tsnTrafficIsolationMetrics(),
-		SuccessCriteria:    "",
-		FailureExplanation: "",
-		Examples:           tsnTrafficIsolationExamples(),
-		Tips:               nil,
-		CommonIssues:       nil,
-		RFCSection:         "",
-		SeeAlso:            []string{"tsn_timing", "tsn_latency"},
-	}
-}
-
-func tsnTrafficIsolationParameters() []Parameter {
-	return []Parameter{
-		{
-			Name:       "Traffic Class",
-			Setting:    "tsn.trafficClass",
-			Type:       "integer (priority)",
-			Default:    "7",
-			Required:   false,
-			TechDesc:   "Priority of critical traffic class",
-			LaymanDesc: "Priority level of the important traffic",
-			Example:    "6",
-		},
-	}
-}
-
-func tsnTrafficIsolationMetrics() []Metric {
-	return []Metric{
-		{
-			Name:       "Isolation Effectiveness",
-			Unit:       "pass/fail",
-			GoodRange:  "Pass",
-			BadMeaning: "Critical traffic affected by other classes",
-		},
-		{
-			Name:       "Critical Latency Under Load",
-			Unit:       "microseconds",
-			GoodRange:  "Within requirements",
-			BadMeaning: "Critical traffic delayed by background traffic",
-		},
-	}
-}
-
-func tsnTrafficIsolationExamples() []Example {
-	return []Example{
-		{
-			Desc:    "Traffic isolation test",
-			Command: "stem test -i eth0 --peer 192.0.2.10 -t tsn_isolation",
-			Output:  "Isolation: PASS, Critical latency: 15µs under full load",
-		},
-	}
-}
-
-func tsnScheduledLatency() TestHelp {
-	return buildTestHelp(
-		testHelpMeta{
-			ID:       "tsn_latency",
-			Name:     "TSN Scheduled Latency Test",
-			Standard: "IEEE 802.1Qbv",
-			Category: StandardTSN,
-		},
-		tsnScheduledLatencyDescriptions(),
-		tsnScheduledLatencyUsage(),
-		tsnScheduledLatencyDetails(),
-	)
-}
-
-func tsnScheduledLatencyDescriptions() testHelpDescriptions {
-	return testHelpDescriptions{
-		Summary: "Measures if packets arrive exactly when scheduled.",
-		TechDesc: `The Scheduled Latency Test measures the end-to-end latency for
-scheduled traffic and verifies it meets deterministic timing requirements.
-Unlike best-effort latency which can vary, TSN scheduled traffic must arrive
-within a precise time window.`,
-		LaymanDesc: `In TSN networks, packets don't just need to arrive - they need
-to arrive at EXACTLY the right time.
-
-Regular networks: "Here's your packet... eventually"
-TSN networks: "Here's your packet at exactly 10:00:00.000125"
-
-This test measures:
-• Does traffic arrive in its scheduled window?
-• How consistent is the timing?
-• Is the network deterministic enough for your application?
-
-Critical for factory automation, robotics, and automotive applications where
-"close enough" timing isn't good enough.`,
-	}
-}
-
-func tsnScheduledLatencyUsage() testHelpUsage {
-	return testHelpUsage{
-		WhenToUse: `• Deterministic latency validation
-• Industrial control network certification
-• Automotive ethernet validation`,
-		WhenNotToUse: `• Networks without timing requirements`,
-	}
-}
-
-func tsnScheduledLatencyDetails() testHelpDetails {
-	return testHelpDetails{
-		Parameters:         tsnScheduledLatencyParameters(),
-		Metrics:            tsnScheduledLatencyMetrics(),
-		SuccessCriteria:    "",
-		FailureExplanation: "",
-		Examples:           tsnScheduledLatencyExamples(),
-		Tips:               nil,
-		CommonIssues:       nil,
-		RFCSection:         "",
-		SeeAlso:            []string{"tsn_timing", "tsn_isolation"},
-	}
-}
-
-func tsnScheduledLatencyParameters() []Parameter {
-	return []Parameter{
-		{
-			Name:       "Max Latency",
-			Setting:    "tsn.maxLatencyNs",
-			Type:       "integer (nanoseconds)",
-			Default:    "1000000",
-			Required:   false,
-			TechDesc:   "Expected latency for scheduled traffic",
-			LaymanDesc: "The timing target in microseconds",
-			Example:    "500000",
-		},
-	}
-}
-
-func tsnScheduledLatencyMetrics() []Metric {
-	return []Metric{
-		{
-			Name:       "Scheduled Latency",
-			Unit:       "microseconds",
-			GoodRange:  "Within target ± window",
-			BadMeaning: "Traffic not meeting timing requirements",
-		},
-		{
-			Name:       "Timing Variance",
-			Unit:       "microseconds",
-			GoodRange:  "<window",
-			BadMeaning: "Too much variation for deterministic operation",
-		},
-	}
-}
-
-func tsnScheduledLatencyExamples() []Example {
-	return []Example{
-		{
-			Desc:    "Scheduled latency test",
-			Command: "stem test -i eth0 --peer 192.0.2.10 -t tsn_latency",
-			Output:  "Latency: 485µs avg, 510µs max - PASS",
-		},
-	}
-}
-
-func tsnFull() TestHelp {
-	return TestHelp{
-		ID:       "tsn",
-		Name:     "TSN Full Validation Suite",
-		Standard: "IEEE 802.1Qbv/Qbu",
-		Category: StandardTSN,
-
-		Summary: "Complete TSN network validation - all timing and isolation tests.",
-
-		TechDesc: `Runs the complete TSN validation suite including Gate Timing,
-Traffic Isolation, and Scheduled Latency tests. This comprehensive test validates
-that a TSN network is properly configured for deterministic operation.`,
-
-		LaymanDesc: `The complete test for Time-Sensitive Networks - runs everything.
-
-Includes:
-1. Gate Timing - are time slots working correctly?
-2. Traffic Isolation - is critical traffic protected?
-3. Scheduled Latency - is timing deterministic?
-
-Use this for final validation of TSN industrial networks before putting them
-into production.`,
-
-		WhenToUse: `• Complete TSN network validation
-• Pre-production certification
-• Industrial network acceptance`,
-
-		WhenNotToUse: `• Troubleshooting specific issues (use individual tests)`,
-
-		Parameters: nil,
-
-		Metrics: nil,
-
-		SuccessCriteria:    "",
-		FailureExplanation: "",
-
-		Examples: []Example{
-			{
-				Desc:    "Full TSN validation",
-				Command: "stem test -i eth0 --peer 192.0.2.10 -t tsn",
-				Output:  "Gate Timing: PASS, Isolation: PASS, Latency: PASS",
-			},
-		},
-
-		Tips:         nil,
-		CommonIssues: nil,
-
-		RFCSection: "",
-		SeeAlso:    []string{"tsn_timing", "tsn_isolation", "tsn_latency"},
 	}
 }
 
@@ -472,7 +193,7 @@ delay measurement, loss measurement, and connectivity verification.`,
 testing methodologies for carrier ethernet. These tests validate services against
 MEF specifications including bandwidth profiles and Class of Service.`,
 			Tests:     []string{"mef_config", "mef_perf", "mef"},
-			WhenToUse: "MEF-certified service validation, multi-CoS testing, carrier acceptance",
+			WhenToUse: "MEF service validation, multi-CoS testing, carrier acceptance",
 			Standard:  "MEF 14/48",
 			SeeAlso:   []string{CatY1564, CatY1731},
 		},
@@ -480,13 +201,14 @@ MEF specifications including bandwidth profiles and Class of Service.`,
 			ID:       CatTSN,
 			Name:     StandardTSN,
 			FullName: "Time-Sensitive Networking",
-			Summary:  "Tests for deterministic, time-critical industrial networks.",
-			Description: `IEEE 802.1 Time-Sensitive Networking tests validate networks
-requiring deterministic timing. These tests verify that time-aware shaping, traffic
-isolation, and scheduled latency meet industrial automation requirements.`,
-			Tests:     []string{"tsn_timing", "tsn_isolation", "tsn_latency", "tsn"},
-			WhenToUse: "Industrial automation, automotive ethernet, deterministic networking",
-			Standard:  "IEEE 802.1Qbv/Qbu",
+			Summary:  "Round-trip latency and jitter against the limits of a time-sensitive network.",
+			Description: `Time-Sensitive Networking (IEEE 802.1) bounds how long a frame may take. This
+test sends frames through the network to a reflector and back, and compares their
+round-trip latency and jitter with your limits. It does not measure 802.1Qbv gate
+times or 802.1AS clock synchronization.`,
+			Tests:     []string{"tsn_latency"},
+			WhenToUse: "Checking the delay of industrial automation and automotive Ethernet links",
+			Standard:  "Your limits",
 			SeeAlso:   []string{CatRFC2544},
 		},
 	}
