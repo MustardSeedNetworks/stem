@@ -134,8 +134,10 @@ func sessionRefused(err error, address string) error {
 	refused, isRefusal := errors.AsType[*refsession.RefusedError](err)
 	switch {
 	case errors.Is(err, refsession.ErrOtherReflector):
-		failure.Message = "What answered at " + address + " is not the reflector this computer is paired with."
-		failure.Hint = "If its pairing code was replaced, enter the new one. If not, something else may be using its address."
+		host, _, _ := net.SplitHostPort(address)
+		failure.Message = "The reflector at " + host + " is not the one you paired with."
+		failure.Hint = "Its pairing code was replaced, or another device is answering at that address. If you replaced the " +
+			"code, pair again with the new one."
 	case isRefusal && refused.Reason == refsession.ReasonCredentials:
 		failure.Message = "The reflector does not accept this pairing code."
 		failure.Hint = pairAgain

@@ -85,7 +85,7 @@ function PairingCard(): ReactElement {
           </div>
         ) : null}
         {pairing?.session ? (
-          <p data-testid="reflector-pairing-session">
+          <p className="text-sm" data-testid="reflector-pairing-session">
             {t('pairing.session', {
               peer: pairing.session.peer,
               ends: new Date(pairing.session.endsAt).toLocaleTimeString(i18n.language),

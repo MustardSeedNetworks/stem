@@ -54,7 +54,7 @@ export function PairedReflectorCard(): ReactElement {
         <p className="text-sm text-text-secondary">{t('paired.description')}</p>
         {reflector?.paired ? (
           <>
-            <p data-testid="paired-reflector-address">
+            <p className="text-sm" data-testid="paired-reflector-address">
               {t('paired.with', { address: reflector.address })}
             </p>
             <div className="text-sm">

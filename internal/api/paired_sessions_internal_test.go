@@ -215,7 +215,7 @@ func TestAFailedSessionSaysWhatToDo(t *testing.T) {
 	}
 	for want, err := range map[string]error{
 		"could not be reached":       sessionRefused(context.DeadlineExceeded, "192.0.2.10:3842"),
-		"is not the reflector":       sessionRefused(refsession.ErrOtherReflector, "192.0.2.10:3842"),
+		"is not the one you paired":  sessionRefused(refsession.ErrOtherReflector, "192.0.2.10:3842"),
 		"does not accept":            refused(refsession.ReasonCredentials),
 		"too many wrong":             refused(refsession.ReasonLocked),
 		"another test master":        refused(refsession.ReasonBusy),
