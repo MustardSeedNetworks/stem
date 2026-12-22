@@ -29,6 +29,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/update"
 
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
+	"github.com/MustardSeedNetworks/stem/internal/datadir"
 )
 
 var (
@@ -120,7 +121,7 @@ func openDataDir(dataDir string) (*os.Root, error) {
 // copy taken under a running daemon is not a backup, and a restore under one
 // replaces files it holds open, so both refuse.
 func holdDataDir(dataDir, action string) (*instance.Lock, error) {
-	lock, err := instance.Acquire(dataDir)
+	lock, err := datadir.Acquire(dataDir)
 	if err != nil {
 		if held, isHeld := errors.AsType[*instance.HeldError](err); isHeld {
 			return nil, fmt.Errorf("%w (%w): stop it before %s", ErrDaemonRunning, held, action)

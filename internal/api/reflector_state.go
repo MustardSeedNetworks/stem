@@ -80,6 +80,9 @@ func (s *Server) writeReflectorState(state savedReflectorState) error {
 	if err = atomicfile.WriteFile(reflectorStatePath(s.dataDir), encoded, stateFileMode); err != nil {
 		return fmt.Errorf("write reflector state: %w", err)
 	}
+	s.statsMu.Lock()
+	s.stateUnreadable = false
+	s.statsMu.Unlock()
 	return nil
 }
 
@@ -221,12 +224,13 @@ func (s *Server) startDaemonReflector(iface, profile string, release func()) err
 //
 // A reflector state file that cannot be read is reported and the defaults
 // stand — a damaged file must not stop the daemon serving, and must not be
-// read as "bring a dataplane up on some interface". A run instance that
-// cannot be generated is fatal: without it run IDs would repeat.
+// read as "bring a dataplane up on some interface". The daemon is not ready
+// until the settings are saved again, or a reflector that stopped reflecting
+// would look healthy. A run instance that cannot be generated is fatal:
+// without it run IDs would repeat.
 func (s *Server) initStateFromDataDir() error {
 	if stateErr := s.loadReflectorState(); stateErr != nil {
-		logging.Error("failed to restore reflector config; using defaults",
-			"event", "reflector.state.unusable", "error", stateErr)
+		s.reportUnreadableState(stateErr)
 	}
 
 	instanceID, err := newRunInstanceID()
@@ -235,4 +239,29 @@ func (s *Server) initStateFromDataDir() error {
 	}
 	s.runInstanceID = instanceID
 	return nil
+}
+
+// reportUnreadableState says which file stopped the reflector and why, in the
+// log, in the run state the UI and `stem status` show, and through readiness.
+func (s *Server) reportUnreadableState(cause error) {
+	path := reflectorStatePath(s.dataDir)
+	if abs, err := filepath.Abs(path); err == nil {
+		path = abs
+	}
+	logging.Error("the reflector settings cannot be read, so the reflector is not started",
+		"event", "reflector.state.unusable", "path", path, "error", cause)
+
+	reason := cause
+	if pathErr, ok := errors.AsType[*os.PathError](cause); ok {
+		reason = pathErr.Err
+	}
+	s.statsMu.Lock()
+	defer s.statsMu.Unlock()
+	s.stateUnreadable = true
+	s.testStatus = statusError
+	s.testError = runFailure{
+		Message: fmt.Sprintf("The reflector is not running: Stem cannot read its settings in %s (%v).", path, reason),
+		Hint: "Switch to Reflector and save its settings again, which replaces the file. " +
+			"Or give the file back to the account Stem runs as, then restart Stem.",
+	}
 }

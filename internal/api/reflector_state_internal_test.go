@@ -3,8 +3,12 @@
 package api
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"reflect"
+	"runtime"
+	"strings"
 	"testing"
 )
 
@@ -253,4 +257,66 @@ func TestAutostartReflectorStaysDownInTestMaster(t *testing.T) {
 	if s.testRunID != before {
 		t.Error("a Test Master began a reflector run at boot")
 	}
+}
+
+// A settings file the daemon cannot read left it serving with no reflector and
+// reporting itself healthy (D-STEM-143). It must say which file and why, and
+// recover once the settings are saved again.
+func TestUnreadableReflectorStateIsReportedUntilSavedAgain(t *testing.T) {
+	tests := []struct {
+		name string
+		mode os.FileMode
+		data string
+		why  string
+	}{
+		{"another account's file", 0, `{"interface":"eth0","autostart":true}`, "permission denied"},
+		{"a damaged file", 0o600, "{not json", "decode reflector state"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if tt.mode == 0 && (os.Geteuid() == 0 || runtime.GOOS == "windows") {
+				t.Skip("this account can read a file with no permission bits")
+			}
+			dir := t.TempDir()
+			t.Setenv("STEM_DATA_DIR", dir)
+			SeedAdminForTest(t, "reflectorstate", "reflectorstate123")
+			if err := os.WriteFile(reflectorStatePath(dir), []byte(tt.data), tt.mode); err != nil {
+				t.Fatal(err)
+			}
+			s, err := NewServer(ListenAddr{Port: 8444}, testInterfaces(t))
+			if err != nil {
+				t.Fatalf("the daemon must still serve: %v", err)
+			}
+			t.Cleanup(func() { _ = s.Shutdown() })
+
+			assertStateReported(t, s, dir, tt.why)
+
+			if err = s.persistReflectorState(); err != nil {
+				t.Fatalf("saving the settings again: %v", err)
+			}
+			if code, body := readyProbe(s); code != http.StatusOK {
+				t.Errorf("ready after saving = %d %s, want 200", code, body)
+			}
+		})
+	}
+}
+
+func assertStateReported(t *testing.T, s *Server, dir, why string) {
+	t.Helper()
+	stats := s.snapshotStats()
+	if stats.TestStatus != statusError || !strings.Contains(stats.ErrorMessage, reflectorStatePath(dir)) ||
+		!strings.Contains(stats.ErrorMessage, why) || stats.ErrorHint == "" {
+		t.Errorf("stats = %q %q (hint %q), want the file and %q",
+			stats.TestStatus, stats.ErrorMessage, stats.ErrorHint, why)
+	}
+	if code, body := readyProbe(s); code != http.StatusServiceUnavailable ||
+		!strings.Contains(body, reflectorStateFile) || strings.Contains(body, dir) {
+		t.Errorf("ready = %d %s, want a 503 naming the file but not its directory", code, body)
+	}
+}
+
+func readyProbe(s *Server) (int, string) {
+	w := httptest.NewRecorder()
+	s.handleHealthReady(w, httptest.NewRequest(http.MethodGet, "/health/ready", nil))
+	return w.Code, w.Body.String()
 }
