@@ -7,7 +7,7 @@ import { useRole } from './helpers/role';
  * Start and stop a real reflector through the UI (#1080 clause 2, #1201).
  *
  * This is the one spec that runs the product rather than a frozen
- * precondition, and that is why it is opt-in:
+ * precondition, and that is why the suite's own daemon skips it:
  *
  *   1. **It needs a dataplane.** macOS and Windows builds are CGO-less, and so
  *      is CI's E2E daemon — `ci.yml` builds it with `CGO_ENABLED: '0'`. The
@@ -19,13 +19,11 @@ import { useRole } from './helpers/role';
  *      refused for concurrent interface ownership. Both failed exactly that
  *      way when this lived in the same file.
  *
- * So it runs only when asked for, on its own:
+ * ci.yml's `e2e-dataplane` job runs it on every full run, and by hand it is
  *
- *   STEM_E2E_REFLECTOR=1 ./scripts/run-e2e.sh --project=chromium \
- *     e2e/reflector-run.spec.ts
+ *   ./scripts/run-e2e-dataplane.sh --project=chromium -g 'reflector run'
  *
- * on Linux with a CGO build and `cap_net_raw` on the binary (dev-srv-ubuntu is
- * the lab host). It asserts the daemon's own `testStatus`, not the button
+ * on Linux. It asserts the daemon's own `testStatus`, not the button
  * state: treating a refused stop as a success is the defect this clause is
  * about, and starting the wrong thing entirely was #1201.
  */
@@ -38,10 +36,7 @@ async function daemonTestStatus(page: import('@playwright/test').Page): Promise<
 }
 
 test.describe('reflector run', () => {
-  test.skip(
-    !OPT_IN,
-    'set STEM_E2E_REFLECTOR=1 to run a real reflector; it owns the daemon for the duration',
-  );
+  test.skip(!OPT_IN, 'needs a daemon with a dataplane to itself: ./scripts/run-e2e-dataplane.sh');
 
   test.beforeEach(async ({ page }) => {
     await skipSetupWizard(page);
@@ -50,13 +45,6 @@ test.describe('reflector run', () => {
 
   test('starts the reflector and a stop mid-run reaches stopped', async ({ page }) => {
     await page.goto('/reflector');
-
-    const unsupported = await page
-      .getByTestId('reflector-platform-banner')
-      .isVisible()
-      .catch(() => false);
-    test.skip(unsupported, 'this daemon reports no reflector dataplane (a CGO-less build)');
-
     const start = page.getByTestId('reflector-start-button');
     await expect(start).toBeEnabled({ timeout: 10000 });
     await start.click();
