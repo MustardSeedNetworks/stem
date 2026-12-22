@@ -657,9 +657,7 @@ func TestExecuteFrameLossTest(t *testing.T) {
 		FrameSize: 64,
 		Duration:  10,
 		Params: map[string]any{
-			"start_pct": 10.0,
-			"end_pct":   100.0,
-			"step_pct":  10.0,
+			"step_pct": 10.0,
 		},
 	}
 
@@ -1046,8 +1044,6 @@ func TestAllParamTypes(t *testing.T) {
 			"warmup":         5.0,     // float64 instead of int.
 			"initial_burst":  10000.0, // float64 instead of uint64.
 			"trials":         3.0,     // float64 instead of uint32.
-			"start_pct":      10.0,
-			"end_pct":        100.0,
 			"step_pct":       10.0,
 			"throughput_pct": 100.0,
 			"overload_sec":   60.0, // float64 instead of uint32.

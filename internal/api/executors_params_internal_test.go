@@ -3,8 +3,11 @@
 package api
 
 import (
+	"encoding/json"
 	"reflect"
 	"testing"
+
+	"github.com/MustardSeedNetworks/stem/internal/services/benchmark"
 )
 
 func TestConvertToModuleConfigUsesExecutorParameterNames(t *testing.T) {
@@ -21,12 +24,11 @@ func TestConvertToModuleConfigUsesExecutorParameterNames(t *testing.T) {
 			testType: "rfc2544_throughput",
 			config: &TestConfig{RFC2544: &RFC2544TestConfig{
 				Duration: 11, FrameSizes: []uint32{64, 512}, Resolution: 0.5,
-				MaxLoss: 0.25, Warmup: 3, Trials: 4, StepSize: 2.5, Bidirectional: true,
+				MaxLoss: 0.25, Warmup: 3, Trials: 4, StepSize: 2.5,
 			}},
 			want: map[string]any{
 				"duration": 11, "resolution": 0.5,
-				"max_loss": 0.25, "warmup": 3, "trials": 4, "step_size": 2.5,
-				"bidirectional": true,
+				"max_loss": 0.25, "warmup": 3, "trials": 4, "step_pct": 2.5,
 			},
 		},
 		{
@@ -125,6 +127,41 @@ func TestConvertToModuleConfigUsesExecutorParameterNames(t *testing.T) {
 			got := convertToModuleConfig("eth0", tt.testType, tt.config)
 			if !reflect.DeepEqual(got.Params, tt.want) {
 				t.Fatalf("Params = %#v, want %#v", got.Params, tt.want)
+			}
+		})
+	}
+}
+
+// TestFrameLossStepReachesTheDataplane follows stepSize from the request body
+// to the config that crosses into C, which is where it was lost (stem#1759).
+// tests/c/test_frame_loss_steps.c covers the loads the sweep then offers.
+func TestFrameLossStepReachesTheDataplane(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		body string
+		want float64
+	}{
+		{"the operator's step", `{"duration":1,"stepSize":2.5}`, 2.5},
+		{"unset keeps the dataplane default", `{"duration":1}`, 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			var req TestStartRequest
+			body := `{"tests":[{"testType":"rfc2544_frame_loss","config":{"rfc2544":` + tt.body + `}}]}`
+			if err := json.Unmarshal([]byte(body), &req); err != nil {
+				t.Fatal(err)
+			}
+			plan, err := newRunPlan("", req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			step := plan.Steps[0]
+			got := benchmark.BuildDataplaneConfigForTest(convertToModuleConfig("lo", step.TestType, step.Config))
+			if got.LossStepPct != tt.want {
+				t.Errorf("LossStepPct = %v, want %v", got.LossStepPct, tt.want)
 			}
 		})
 	}

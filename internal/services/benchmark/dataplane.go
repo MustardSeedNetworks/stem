@@ -26,7 +26,7 @@ type Dataplane interface {
 type rfc2544Runner interface {
 	RunThroughputTest() (*dataplane.ThroughputResultCLI, error)
 	RunLatencyTest(loadLevels []float64) (dataplane.LatencyResults, error)
-	RunFrameLossTest(startPct, endPct, stepPct float64) (dataplane.FrameLossResults, error)
+	RunFrameLossTest() (dataplane.FrameLossResults, error)
 	RunBackToBackTest(initialBurst uint64, trials uint32) (*dataplane.BackToBackResultCLI, error)
 	RunSystemRecoveryTest(throughputPct float64, overloadSec uint32) (*dataplane.RecoveryResultCLI, error)
 	RunResetTest() (*dataplane.ResetResultCLI, error)

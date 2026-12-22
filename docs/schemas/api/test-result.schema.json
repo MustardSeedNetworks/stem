@@ -129,9 +129,6 @@
         },
         "stepSize": {
           "type": "number"
-        },
-        "bidirectional": {
-          "type": "boolean"
         }
       },
       "additionalProperties": false,
@@ -143,8 +140,7 @@
         "maxLoss",
         "warmup",
         "trials",
-        "stepSize",
-        "bidirectional"
+        "stepSize"
       ]
     },
     "RFC2889TestConfig": {

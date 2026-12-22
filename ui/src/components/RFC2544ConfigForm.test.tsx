@@ -70,6 +70,26 @@ describe('RFC2544ConfigForm — i18n', () => {
   });
 });
 
+/* The preview listed loads from 0%, which the sweep never offers (#1759). */
+describe('RFC2544ConfigForm — frame loss step', () => {
+  it.each([
+    [10, 10],
+    [40, 3],
+    [0.1, 901],
+  ])('previews the load levels a %s%% step runs', (stepSize, levels) => {
+    render(
+      <RFC2544ConfigForm
+        config={{ ...defaultRFC2544Config, stepSize }}
+        setConfig={() => {}}
+        selectedTests={['rfc2544_frame_loss']}
+      />,
+    );
+    expect(
+      screen.getByText(`${levels} load levels between 100% and 10% of line rate`),
+    ).toBeInTheDocument();
+  });
+});
+
 /* The frame-size checkboxes write through setValue, not a registered input,
    so a store sync that listens only for typed input never sees them: the
    form showed the new sizes and the run started with the old ones (#1465). */

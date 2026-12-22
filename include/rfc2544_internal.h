@@ -24,6 +24,9 @@
  * of an AF_XDP socket in copy mode, so one kick sends the whole burst. */
 #define TX_BURST_MAX 32U
 
+/* Frame loss points rfc2544_run keeps across every frame size */
+#define MAX_LOSS_RESULTS 100U
+
 /* Forward declarations */
 typedef struct platform_ops platform_ops_t;
 
@@ -76,7 +79,7 @@ struct rfc2544_ctx {
     uint32_t            throughput_count;
     latency_result_t    latency_results[80];   /* 10 load levels x 8 sizes */
     uint32_t            latency_count;
-    frame_loss_point_t  loss_results[100];     /* Up to 100 load points */
+    frame_loss_point_t  loss_results[MAX_LOSS_RESULTS];
     uint32_t            loss_count;
     burst_result_t      burst_results[8];
     uint32_t            burst_count;

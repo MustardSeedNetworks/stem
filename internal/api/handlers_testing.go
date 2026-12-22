@@ -62,6 +62,10 @@ func (s *Server) handleTestStart(w http.ResponseWriter, r *http.Request) {
 			).WithField("frameSize"))
 			return
 		}
+		if stepErr := validateFrameLossStep(step); stepErr != nil {
+			writeError(w, r, stepErr)
+			return
+		}
 	}
 
 	iface, ifaceErr := s.resolveTestInterface(req.Interface)

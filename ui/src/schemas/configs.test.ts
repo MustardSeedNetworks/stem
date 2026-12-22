@@ -151,7 +151,6 @@ describe('RFC2544ConfigSchema', () => {
     warmup: 0,
     trials: 1,
     stepSize: 1,
-    bidirectional: false,
   };
 
   it('accepts a default-shaped config', () => {

@@ -17,11 +17,6 @@ func LoadLevelsForTest(exec *Executor, cfg *modtypes.TestConfig) []float64 {
 	return exec.getLoadLevels(cfg)
 }
 
-// FrameLossParamsForTest exposes frame loss parameters for tests.
-func FrameLossParamsForTest(exec *Executor, cfg *modtypes.TestConfig) (float64, float64, float64) {
-	return exec.getFrameLossParams(cfg)
-}
-
 // BackToBackParamsForTest exposes back-to-back parameters for tests.
 func BackToBackParamsForTest(exec *Executor, cfg *modtypes.TestConfig) (uint64, uint32) {
 	return exec.getBackToBackParams(cfg)
@@ -45,21 +40,6 @@ func DefaultResolutionForTest() float64 {
 // DefaultAcceptableLossForTest exposes default acceptable loss.
 func DefaultAcceptableLossForTest() float64 {
 	return defaultAcceptableLoss
-}
-
-// DefaultStartPctForTest exposes default start percentage.
-func DefaultStartPctForTest() float64 {
-	return defaultStartPct
-}
-
-// DefaultEndPctForTest exposes default end percentage.
-func DefaultEndPctForTest() float64 {
-	return defaultEndPct
-}
-
-// DefaultStepPctForTest exposes default step percentage.
-func DefaultStepPctForTest() float64 {
-	return defaultStepPct
 }
 
 // DefaultInitialBurstForTest exposes default initial burst.

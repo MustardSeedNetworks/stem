@@ -436,9 +436,6 @@
   "tooltips": {
     "testConfig": {
       "rfc2544": {
-        "advanced": {
-          "bidirectionalHelp": "Ejecutar las pruebas en ambos sentidos a la vez."
-        },
         "duration": {
           "perTestHelp": "Duración de cada iteración de la prueba. Una duración mayor da resultados más precisos pero tarda más.",
           "trialsHelp": "Cuántas veces se repite cada punto de prueba. Más repeticiones mejoran la precisión estadística.",

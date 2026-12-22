@@ -101,95 +101,6 @@ func TestGetLoadLevels(t *testing.T) {
 	}
 }
 
-// TestGetFrameLossParams tests the getFrameLossParams helper function.
-func TestGetFrameLossParams(t *testing.T) {
-	exec := benchmark.NewExecutorWithDataplane(nil)
-
-	tests := []struct {
-		name         string
-		cfg          *modtypes.TestConfig
-		expectedS    float64
-		expectedE    float64
-		expectedStep float64
-	}{
-		{
-			name:         "nil params returns defaults",
-			cfg:          &modtypes.TestConfig{Interface: "", FrameSize: 0, Duration: 0, Params: nil},
-			expectedS:    benchmark.DefaultStartPctForTest(),
-			expectedE:    benchmark.DefaultEndPctForTest(),
-			expectedStep: benchmark.DefaultStepPctForTest(),
-		},
-		{
-			name:         "empty params returns defaults",
-			cfg:          &modtypes.TestConfig{Interface: "", FrameSize: 0, Duration: 0, Params: map[string]any{}},
-			expectedS:    benchmark.DefaultStartPctForTest(),
-			expectedE:    benchmark.DefaultEndPctForTest(),
-			expectedStep: benchmark.DefaultStepPctForTest(),
-		},
-		{
-			name: "custom parameters",
-			cfg: &modtypes.TestConfig{
-				Interface: "",
-				FrameSize: 0,
-				Duration:  0,
-				Params: map[string]any{
-					"start_pct": 20.0,
-					"end_pct":   80.0,
-					"step_pct":  5.0,
-				},
-			},
-			expectedS:    20.0,
-			expectedE:    80.0,
-			expectedStep: 5.0,
-		},
-		{
-			name: "partial parameters",
-			cfg: &modtypes.TestConfig{
-				Interface: "",
-				FrameSize: 0,
-				Duration:  0,
-				Params: map[string]any{
-					"start_pct": 15.0,
-				},
-			},
-			expectedS:    15.0,
-			expectedE:    benchmark.DefaultEndPctForTest(),
-			expectedStep: benchmark.DefaultStepPctForTest(),
-		},
-		{
-			name: "int values convert",
-			cfg: &modtypes.TestConfig{
-				Interface: "",
-				FrameSize: 0,
-				Duration:  0,
-				Params: map[string]any{
-					"start_pct": 25,
-					"end_pct":   90,
-					"step_pct":  5,
-				},
-			},
-			expectedS:    25.0,
-			expectedE:    90.0,
-			expectedStep: 5.0,
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			s, e, step := benchmark.FrameLossParamsForTest(exec, tt.cfg)
-			if s != tt.expectedS {
-				t.Errorf("start_pct = %v, want %v", s, tt.expectedS)
-			}
-			if e != tt.expectedE {
-				t.Errorf("end_pct = %v, want %v", e, tt.expectedE)
-			}
-			if step != tt.expectedStep {
-				t.Errorf("step_pct = %v, want %v", step, tt.expectedStep)
-			}
-		})
-	}
-}
-
 // TestGetBackToBackParams tests the getBackToBackParams helper function.
 func TestGetBackToBackParams(t *testing.T) {
 	exec := benchmark.NewExecutorWithDataplane(nil)
@@ -441,21 +352,6 @@ func TestDefaultConstants(t *testing.T) {
 		t.Errorf("DefaultAcceptableLossForTest() = %v, should be between 0 and 100", defaultAcceptableLoss)
 	}
 
-	defaultStartPct := benchmark.DefaultStartPctForTest()
-	if defaultStartPct <= 0 || defaultStartPct >= 100 {
-		t.Errorf("DefaultStartPctForTest() = %v, should be between 0 and 100", defaultStartPct)
-	}
-
-	defaultEndPct := benchmark.DefaultEndPctForTest()
-	if defaultEndPct <= 0 || defaultEndPct > 100 {
-		t.Errorf("DefaultEndPctForTest() = %v, should be between 0 and 100", defaultEndPct)
-	}
-
-	defaultStepPct := benchmark.DefaultStepPctForTest()
-	if defaultStepPct <= 0 || defaultStepPct > 100 {
-		t.Errorf("DefaultStepPctForTest() = %v, should be between 0 and 100", defaultStepPct)
-	}
-
 	defaultInitialBurst := benchmark.DefaultInitialBurstForTest()
 	if defaultInitialBurst == 0 {
 		t.Error("DefaultInitialBurstForTest() should not be 0")
@@ -648,9 +544,7 @@ func TestExecuteWithTestContext(t *testing.T) {
 		{
 			testType: "rfc2544_frame_loss",
 			params: map[string]any{
-				"start_pct": 10.0,
-				"end_pct":   100.0,
-				"step_pct":  10.0,
+				"step_pct": 10.0,
 			},
 		},
 		{

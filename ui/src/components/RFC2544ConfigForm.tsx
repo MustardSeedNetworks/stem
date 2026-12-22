@@ -17,7 +17,6 @@ import { FRAME_SIZE_OPTIONS } from '../forms/frameSizes';
 import { useConfigForm } from '../forms/useConfigForm';
 import { hasGroupTests } from '../lib/testGroups';
 import { RFC2544ConfigSchema } from '../schemas/configs';
-import { CheckboxField } from './ConfigFormFields';
 import { FrameMixEditor, formatFrameMix } from './FrameMixEditor';
 import { TestSummary } from './TestSummary';
 
@@ -39,8 +38,6 @@ export interface RFC2544Config {
   trials: number;
   /** Step size for frame loss rate test (percentage) */
   stepSize: number;
-  /** Enable bidirectional testing */
-  bidirectional: boolean;
 }
 
 /** Default RFC 2544 configuration */
@@ -52,8 +49,12 @@ export const defaultRFC2544Config: RFC2544Config = {
   warmup: 2,
   trials: 3,
   stepSize: 10,
-  bidirectional: false,
 };
+
+/** Load levels the frame loss sweep runs: 100% down to 10% of line rate. */
+function frameLossLevels(stepSize: number): number {
+  return stepSize > 0 ? Math.floor(90 / stepSize + 1e-6) + 1 : 0;
+}
 
 interface RFC2544ConfigFormProps {
   config: RFC2544Config;
@@ -91,7 +92,6 @@ export function RFC2544ConfigForm({
     resolution = 0,
     maxLoss = 0,
     stepSize = 0,
-    bidirectional = false,
   } = useWatch({ control });
   const imix = useWatch({ control, name: 'imix' });
 
@@ -226,12 +226,7 @@ export function RFC2544ConfigForm({
             )}
           </FormField>
           <div className="text-xs text-text-muted mt-tight">
-            {t('testConfig.rfc2544.frameLoss.testsAt', {
-              points: Array.from(
-                { length: Math.floor(100 / Math.max(1, stepSize)) + 1 },
-                (_, i) => `${i * stepSize}%`,
-              ).join(', '),
-            })}
+            {t('testConfig.rfc2544.frameLoss.testsAt', { levels: frameLossLevels(stepSize) })}
           </div>
         </FormSection>
       ) : null}
@@ -265,16 +260,6 @@ export function RFC2544ConfigForm({
           )}
         />
       ) : null}
-
-      <FormSection title={t('testConfig.rfc2544.advanced.title')}>
-        <CheckboxField
-          control={control}
-          name="bidirectional"
-          label={t('testConfig.rfc2544.advanced.bidirectional')}
-          description={t('testConfig.rfc2544.advanced.bidirectionalHint')}
-          help={t('help:tooltips.testConfig.rfc2544.advanced.bidirectionalHelp')}
-        />
-      </FormSection>
 
       <TestSummary>
         <div>
@@ -310,7 +295,6 @@ export function RFC2544ConfigForm({
         {hasThroughput ? (
           <div>{t('testConfig.rfc2544.summary.throughput', { resolution, maxLoss })}</div>
         ) : null}
-        {bidirectional ? <div>{t('testConfig.rfc2544.summary.bidirectional')}</div> : null}
         <div className="pt-tight border-t border-surface-border mt-tight">
           {t('testConfig.common.estimatedTime', {
             minutes: Math.ceil(

@@ -27,10 +27,6 @@
     "stepSize": {
       "name": "Step Size",
       "description": "Rate step size for frame loss testing"
-    },
-    "bidirectional": {
-      "name": "Bidirectional",
-      "description": "Run tests in both directions simultaneously"
     }
   },
   "y1564": {

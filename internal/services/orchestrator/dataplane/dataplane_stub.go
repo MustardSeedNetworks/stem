@@ -587,6 +587,9 @@ type Config struct {
 	// Y1564StepDuration is each Y.1564 configuration step's duration; zero
 	// keeps the dataplane default.
 	Y1564StepDuration time.Duration
+	// LossStepPct is the offered-load step of the RFC 2544 frame loss sweep;
+	// zero keeps the dataplane default.
+	LossStepPct float64
 }
 
 // PeerConfig preserves the dataplane defaults while directing traffic to a reflector.
@@ -765,7 +768,7 @@ func (c *Context) RunLatencyTest(_ []float64) (LatencyResults, error) {
 }
 
 // RunFrameLossTest executes RFC 2544 frame loss rate test (stub).
-func (c *Context) RunFrameLossTest(_, _, _ float64) (FrameLossResults, error) {
+func (c *Context) RunFrameLossTest() (FrameLossResults, error) {
 	return nil, ErrNotSupported
 }
 

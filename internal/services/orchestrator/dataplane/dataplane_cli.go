@@ -112,8 +112,9 @@ func (c *Context) RunLatencyTest(loadLevels []float64) (LatencyResults, error) {
 	return results, nil
 }
 
-// RunFrameLossTest runs a frame loss test with stepped load.
-func (c *Context) RunFrameLossTest(_, _, _ float64) (FrameLossResults, error) {
+// RunFrameLossTest sweeps the offered load down from line rate in the
+// configured step (Config.LossStepPct).
+func (c *Context) RunFrameLossTest() (FrameLossResults, error) {
 	results, err := c.runFrameLossTestInternal(c.frameSize)
 	if err != nil {
 		return nil, err
