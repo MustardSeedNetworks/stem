@@ -83,7 +83,7 @@ describe('TrafficGenConfigForm — store sync', () => {
       />,
     );
 
-    await userEvent.click(screen.getByRole('radio', { name: '25%' }));
+    await userEvent.click(screen.getByRole('button', { name: '25%' }));
 
     await waitFor(() =>
       expect(setConfig).toHaveBeenLastCalledWith(expect.objectContaining({ ratePct: 25 })),
