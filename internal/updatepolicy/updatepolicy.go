@@ -6,7 +6,11 @@
 // this one Product so they cannot disagree about what they update.
 package updatepolicy
 
-import "github.com/MustardSeedNetworks/roots/pkg/update"
+import (
+	"github.com/MustardSeedNetworks/roots/pkg/update"
+
+	"github.com/MustardSeedNetworks/stem/internal/apitoken"
+)
 
 // Product is stem's update policy.
 func Product() update.Product {
@@ -16,5 +20,7 @@ func Product() update.Product {
 		LaunchdLabel:   "com.stem",
 		DarwinBinary:   "/usr/local/stem/stem",
 		WindowsService: "Stem",
+		// An older token file would bring revoked tokens back.
+		KeepOnRollback: []string{apitoken.DirName},
 	}
 }

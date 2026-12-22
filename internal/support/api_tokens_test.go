@@ -4,14 +4,23 @@ package support_test
 
 import (
 	"bytes"
+	"context"
 	"errors"
+	"io"
+	"io/fs"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/MustardSeedNetworks/roots/pkg/release"
+	"github.com/MustardSeedNetworks/roots/pkg/update"
+
 	"github.com/MustardSeedNetworks/stem/internal/apitoken"
 	"github.com/MustardSeedNetworks/stem/internal/auth"
 	"github.com/MustardSeedNetworks/stem/internal/support"
+	"github.com/MustardSeedNetworks/stem/internal/updatepolicy"
 )
 
 func openTokens(t *testing.T, dataDir string) *apitoken.Store {
@@ -54,8 +63,12 @@ func TestRestoreBringsNoAPITokenBack(t *testing.T) {
 	if _, err := tokens.Revoke(record.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := support.Restore(bytes.NewReader(archive.Bytes()), dir, restoreTime()); err != nil {
+	previous, err := support.Restore(bytes.NewReader(archive.Bytes()), dir, restoreTime())
+	if err != nil {
 		t.Fatal(err)
+	}
+	if _, err = os.Lstat(filepath.Join(previous, apitoken.DirName)); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("the copy of the state before the restore holds the tokens: %v", err)
 	}
 
 	after := openTokens(t, dir)
@@ -86,5 +99,93 @@ func TestBackupHoldsNoAPITokens(t *testing.T) {
 		if strings.HasPrefix(name, apitoken.DirName) {
 			t.Errorf("the backup holds %s", name)
 		}
+	}
+}
+
+// oneRelease offers version 2.0.0 as an asset that holds its own tag.
+type oneRelease struct{}
+
+func (oneRelease) Latest(context.Context) (string, error) { return "v2.0.0", nil }
+
+func (oneRelease) Open(context.Context, string, string) (io.ReadCloser, error) {
+	return nil, errors.ErrUnsupported
+}
+
+func (oneRelease) Fetch(_ context.Context, _ release.Source, tag, asset, dir string) (string, error) {
+	path := filepath.Join(dir, asset)
+	return path, os.WriteFile(path, []byte(tag), 0o600)
+}
+
+func (oneRelease) Verify(string, string, string) error { return nil }
+
+// noPackage stands in for the package manager and the service.
+type noPackage struct{}
+
+func (noPackage) Name() string                            { return "none" }
+func (noPackage) Asset(version, _ string) (string, error) { return "stem_" + version, nil }
+func (noPackage) Apply(context.Context, string) error     { return nil }
+func (noPackage) Reapply(context.Context, string) error   { return nil }
+func (noPackage) Stop(context.Context) error              { return nil }
+func (noPackage) Start(context.Context) error             { return nil }
+func (noPackage) Restarts(context.Context) (int, error)   { return 0, nil }
+
+// A token revoked after an update stays refused when the update is rolled
+// back, and one that was not goes on working: the rollback puts the rest of
+// the state back, not the token file.
+func TestAnUpdateRollbackLeavesAPITokensAlone(t *testing.T) {
+	t.Parallel()
+	dir := filepath.Join(t.TempDir(), "stem")
+	writeTree(t, dir, managedFiles())
+	trust, err := auth.Trust(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = update.SaveSettings(dir, update.Settings{Mode: update.ModeCheck}); err != nil {
+		t.Fatal(err)
+	}
+	tokens := openTokens(t, dir)
+	revoked, record := newToken(t, tokens)
+	updater := &update.Updater{
+		Product:       updatepolicy.Product(),
+		Verifier:      oneRelease{},
+		Source:        oneRelease{},
+		Method:        noPackage{},
+		DataDir:       dir,
+		DataDirTrust:  trust,
+		Running:       "1.0.0",
+		GOARCH:        "amd64",
+		Health:        func(context.Context, string) error { return nil },
+		HealthTimeout: time.Second,
+	}
+	if got, runErr := updater.Run(t.Context()); runErr != nil || got != "2.0.0" {
+		t.Fatalf("update = %q, %v", got, runErr)
+	}
+
+	kept, _ := newToken(t, tokens)
+	if _, err = tokens.Revoke(record.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(filepath.Join(dir, "reflector.json"), []byte("newer"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	updater.Running = "2.0.0"
+	if err = update.SaveRequest(dir, update.Request{
+		Action: update.ActionRollback, Trigger: update.TriggerRequest,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if got, runErr := updater.Run(t.Context()); runErr != nil || got != "1.0.0" {
+		t.Fatalf("rollback = %q, %v", got, runErr)
+	}
+
+	if got := readTree(t, dir)["reflector.json"]; got != managedFiles()["reflector.json"] {
+		t.Fatalf("the rollback put nothing back: reflector.json = %q", got)
+	}
+	after := openTokens(t, dir)
+	if _, err = after.Authenticate(revoked); !errors.Is(err, apitoken.ErrInvalid) {
+		t.Errorf("the revoked token after a rollback: %v, want ErrInvalid", err)
+	}
+	if _, err = after.Authenticate(kept); err != nil {
+		t.Errorf("the token in force after a rollback: %v", err)
 	}
 }

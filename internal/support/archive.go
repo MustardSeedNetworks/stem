@@ -292,7 +292,8 @@ func Restore(r io.Reader, dataDir string, now time.Time) (string, error) {
 	if _, statErr := os.Lstat(previous); statErr == nil {
 		return "", fmt.Errorf("%s already exists: a restore ran within the same second", previous)
 	}
-	if copyErr := update.CopyState(dataDir, previous); copyErr != nil {
+	// The copy is there to be put back by hand, and API tokens never come back.
+	if copyErr := update.CopyState(dataDir, previous, apitoken.DirName); copyErr != nil {
 		_ = os.RemoveAll(previous)
 		return "", fmt.Errorf("keep a copy of the current state: %w", copyErr)
 	}
