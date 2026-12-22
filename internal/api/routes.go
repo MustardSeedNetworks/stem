@@ -37,6 +37,7 @@ func (s *Server) routes(reg *route.Registrar) []route.Route {
 		s.measurementRoutes(),
 		s.runRoutes(),
 		s.tokenRoutes(),
+		s.pairingRoutes(),
 		s.updateRoutes(),
 		s.maintenanceRoutes(),
 		s.authRoutes(),
@@ -106,6 +107,32 @@ func (s *Server) measurementRoutes() []route.Route {
 			Auth:    true,
 			Limiter: limitAPI,
 			Scope:   ScopeRead,
+		},
+	}
+}
+
+// pairingRoutes are both halves of pairing with a reflector (ADR-0017).
+func (s *Server) pairingRoutes() []route.Route {
+	methods := []string{http.MethodGet, http.MethodPost, http.MethodDelete}
+	return []route.Route{
+		// Making a code opens a port, so the handler asks a
+		// browser session for the password again (requireStepUp). Neither route has a
+		// Scope: no token may pair, or choose the reflector.
+		{
+			Path:    "/api/v1/reflector/pairing",
+			Handler: s.handleReflectorPairing,
+			Methods: methods,
+			Auth:    true,
+			CSRF:    true,
+			Limiter: limitAPI,
+		},
+		{
+			Path:    "/api/v1/reflector/paired",
+			Handler: s.handlePairedReflector,
+			Methods: methods,
+			Auth:    true,
+			CSRF:    true,
+			Limiter: limitAPI,
 		},
 	}
 }
