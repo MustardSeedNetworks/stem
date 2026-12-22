@@ -1,7 +1,8 @@
 /**
  * First-run setup: the shared wizard (auth-ui `setup`) in Stem's frame. The
  * account and the update choice claim the install; signed in, the operator
- * can add a second factor and chooses this Stem's role. AuthGate keeps it
+ * can add a second factor, approves the interface Stem tests on and chooses
+ * this Stem's role. AuthGate keeps it
  * mounted until it reports done, so the claim's new session does not end it.
  */
 

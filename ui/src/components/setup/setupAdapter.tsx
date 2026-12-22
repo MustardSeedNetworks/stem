@@ -23,6 +23,7 @@ import { registrationAPI } from '../../lib/webauthn-register';
 import type { PerformLoginResult } from '../../stores/auth-store';
 import { deadlineExpired, requestDeadline } from '../../utils/http';
 import { mfaApi } from '../account/mfaApi';
+import { interfaceReadiness } from './interfaceReadiness';
 
 export const SETUP_STATUS_ENDPOINT = '/api/v1/setup/status';
 export const SETUP_COMPLETE_ENDPOINT = '/api/v1/setup/complete';
@@ -242,6 +243,11 @@ export function createSetupAdapter(options: SetupAdapterOptions): SetupAdapter {
         await asApiError(registrationAPI.finish(credential));
       },
     },
+
+    readiness: interfaceReadiness({
+      title: (name) => t('setup:readiness.interfaceTitle', { name }),
+      detail: t('setup:readiness.interfaceDetail'),
+    }),
 
     productSteps: options.productSteps,
     onAlreadySetUp: options.onAlreadySetUp,

@@ -2,6 +2,7 @@ import { skipSetupWizard } from '@mustardseednetworks/ui-shared/e2e/auth';
 import { expect } from '@playwright/test';
 import { test } from './fixtures';
 import { chooseRole, rail } from './helpers/rail';
+import { useRole } from './helpers/role';
 
 /**
  * The role control lives in the rail since UI-STEM-9, and both rails are always
@@ -32,6 +33,7 @@ import { chooseRole, rail } from './helpers/rail';
 test.describe('RoleChip backend wiring', () => {
   test.beforeEach(async ({ page }) => {
     await skipSetupWizard(page);
+    await useRole(page, 'reflector');
 
     // The mode POST now carries an X-Csrf-Token, so the switch first fetches
     // one. Stubbed here for the same reason /api/v1/mode is: this spec is
@@ -123,8 +125,7 @@ test.describe('RoleChip backend wiring', () => {
 
     const roleSlot = rail(page, 'rail-product-slot');
 
-    // The app boots into reflector by default — try switching to
-    // test_master so the request actually fires (clicking the
+    // Switch to test_master so the request actually fires (clicking the
     // already-active chip is a no-op).
     await chooseRole(page, 'Test Master');
     await page.getByTestId('confirm-dialog').getByRole('button', { name: 'Switch role' }).click();

@@ -179,3 +179,78 @@ func TestAutostartReflectorFailureLeavesNoRunning(t *testing.T) {
 		t.Errorf("testStatus = %q after a failed autostart, want a non-running state", s.testStatus)
 	}
 }
+
+// The role an operator chose is the daemon's, not a browser's: it is the one
+// the next start comes up in.
+func TestRoleSurvivesARestart(t *testing.T) {
+	first, dir := newReflectorStateServer(t)
+	if err := first.saveReflectorState(savedReflectorState{
+		Profile: "netally", Mode: modeReflector,
+	}); err != nil {
+		t.Fatalf("saveReflectorState: %v", err)
+	}
+
+	for name, tc := range map[string]struct {
+		available bool
+		want      string
+	}{
+		"with a dataplane":    {available: true, want: modeReflector},
+		"without a dataplane": {available: false, want: modeTestMaster},
+	} {
+		t.Run(name, func(t *testing.T) {
+			second, _ := newReflectorStateServer(t)
+			second.dataDir = dir
+			second.UseDataplaneAvailabilityForTest(func() (bool, string) { return tc.available, "none here" })
+			if err := second.loadReflectorState(); err != nil {
+				t.Fatalf("loadReflectorState: %v", err)
+			}
+			if second.mode != tc.want {
+				t.Errorf("mode = %q, want %q", second.mode, tc.want)
+			}
+		})
+	}
+}
+
+func TestLoadReflectorStateRejectsAnUnknownRole(t *testing.T) {
+	s, dir := newReflectorStateServer(t)
+	seed := []byte(`{"profile":"all","interface":"eth0","autostart":true,"mode":"spectator"}`)
+	if err := os.WriteFile(reflectorStatePath(dir), seed, 0o600); err != nil {
+		t.Fatalf("seed: %v", err)
+	}
+	if err := s.loadReflectorState(); err == nil {
+		t.Error("loadReflectorState with an unknown role = nil error, want a report")
+	}
+	if s.reflectorConfig.Autostart || s.mode != modeTestMaster {
+		t.Errorf("autostart = %v, mode = %q; want the defaults", s.reflectorConfig.Autostart, s.mode)
+	}
+}
+
+// A role that cannot be saved is not adopted: the daemon would come back in
+// the other one after a restart.
+func TestSaveReflectorStateFailureChangesNothing(t *testing.T) {
+	s, dir := newReflectorStateServer(t)
+	if err := os.Mkdir(reflectorStatePath(dir), 0o700); err != nil {
+		t.Fatalf("seed: %v", err)
+	}
+	if err := s.saveReflectorState(savedReflectorState{Mode: modeReflector}); err == nil {
+		t.Fatal("saveReflectorState over a directory = nil error")
+	}
+	if s.bootMode != "" {
+		t.Errorf("bootMode = %q, want it unset", s.bootMode)
+	}
+}
+
+// Choosing Test Master after setting the reflector to start at boot wins: a
+// Test Master does not come up reflecting.
+func TestAutostartReflectorStaysDownInTestMaster(t *testing.T) {
+	s, _ := newReflectorStateServer(t)
+	s.reflectorConfig = ReflectorConfig{Profile: "netally", Interface: "stem-nonexistent-if0", Autostart: true}
+	s.bootMode = modeTestMaster
+	before := s.testRunID
+
+	s.autostartReflector(t.Context())
+
+	if s.testRunID != before {
+		t.Error("a Test Master began a reflector run at boot")
+	}
+}

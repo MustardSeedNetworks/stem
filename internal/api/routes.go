@@ -113,6 +113,14 @@ func (s *Server) apiRoutes() []route.Route {
 			CSRF:    true,
 			Limiter: limitAPI,
 		},
+		{
+			Path:    "/api/v1/reflector/autostart",
+			Handler: s.handleReflectorAutostart,
+			Methods: post,
+			Auth:    true,
+			CSRF:    true,
+			Limiter: limitAPI,
+		},
 		{Path: "/api/v1/reflector/stats", Handler: s.handleReflectorStats, Methods: get, Auth: true, Limiter: limitAPI},
 		// License — entitlement state, so every route requires a session (#1317).
 		// ADR-0009's amendment records why the trial route's pre-session

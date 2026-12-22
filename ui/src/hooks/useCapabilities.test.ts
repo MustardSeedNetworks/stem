@@ -126,8 +126,9 @@ describe('useCapabilities', () => {
     const { result } = renderHook(() => useCapabilities());
 
     await waitFor(() => {
-      expect(logWarn).toHaveBeenCalledWith('Unexpected /api/v1/capabilities payload shape', {
+      expect(logWarn).toHaveBeenCalledWith('Failed to fetch /api/v1/capabilities', {
         component: 'useCapabilities',
+        additionalData: { error: 'unexpected payload shape' },
       });
     });
     expect(result.current).toEqual(FALLBACK);

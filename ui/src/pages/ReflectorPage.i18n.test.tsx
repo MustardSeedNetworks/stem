@@ -39,6 +39,10 @@ vi.mock('../contexts/RoleContext', async (importOriginal) => ({
 }));
 
 // The card fetches on its own and has its own tests.
+vi.mock('../components/ReflectorAutostart', () => ({
+  ReflectorAutostart: () => null,
+}));
+
 vi.mock('../components/HostReadinessCard', () => ({
   HostReadinessCard: () => null,
 }));

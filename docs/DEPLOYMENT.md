@@ -317,16 +317,18 @@ stem web -p 8444
 
 #### A reflector-only host
 
-For a box whose whole job is to reflect — a permanent test target — ask the
-daemon to bring the reflector back whenever it starts:
+For a box whose whole job is to reflect — a permanent test target — turn on
+**Start at boot** on the Reflector page, or choose it with the Reflector role
+during first-run setup. The daemon records the interface and profile, so the
+reflector returns after a reboot without a second service. A scripted install
+records the same choice from the host:
 
 ```bash
-sudo systemctl enable --now stem
 sudo stem reflect -i eth0 --profile netally --at-boot
 ```
 
-`--at-boot` records the interface and profile with the daemon, so the
-reflector returns after a reboot without a second service. Do **not** add a
+The daemon also remembers the role: it starts in the one last chosen, and a
+Test Master does not start the reflector even if start at boot is on. Do **not** add a
 separate unit running `stem reflect`: the daemon owns the reflector, and two
 owners would contend for the interface.
 
@@ -695,7 +697,7 @@ command.
 | `sudo stem interface approve NAME` | **UI.** Settings > Daemon > Interfaces lists every interface and approves one with your password. Choosing an unapproved interface in a test or reflector picker, or choosing Approve on a refused start, asks for the same password. The command stays for scripted installs and for hosts where the approval helper is turned off. |
 | `sudo stem interface remove NAME` | **Stays for now.** Withdrawing an approval has no web UI action yet. |
 | `sudo stem reflect -i IFACE`, `sudo stem test …` | **UI.** Use the Reflector page and the test pages. The commands are for scripts on the daemon's host. They need root or the `stem` account because they read the daemon's local credential, which is mode 0600. |
-| `sudo stem reflect … --at-boot` | **UI planned** ([#2353](https://github.com/MustardSeedNetworks/stem/issues/2353)). Until then a reflector-only host records it once with this command. |
+| `sudo stem reflect … --at-boot` | **UI.** Use **Start at boot** on the Reflector page, or the Reflector role during first-run setup. The command stays for scripted installs. |
 | `sudo stem install-ca` | **UI.** Use **Settings > Daemon > Trust this certificate**, or the link under the sign-in form. It downloads the certificate for the computer you browse from. `install-ca` stays for the Stem host's own system store, which `curl` and other local clients read. The installers run it for you. |
 | `sudo stem update --mode off/check/automatic` | **UI.** Use **Settings > Updates**. |
 | `sudo stem update` (install now) | **UI.** Use **Install** under **Settings > Updates**, which also shows the release notes and offers **Roll back** after an update. |
