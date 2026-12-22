@@ -22,10 +22,15 @@ function jsonResponse(body: unknown, status = 200): Response {
 
 type Answer = () => Response | Promise<Response>;
 
-/** Answers each endpoint by URL; an unlisted URL rejects, so a stray request fails the test. */
+/**
+ * Answers each endpoint by URL; an unlisted URL rejects, so a stray request
+ * fails the test. A 401 makes the client try a refresh, which an expired
+ * session also refuses, unless the test answers it itself.
+ */
 function mockEndpoints(answers: Record<string, Answer>): ReturnType<typeof vi.spyOn> {
+  const all: Record<string, Answer> = { '/api/v1/auth/refresh': sessionGone, ...answers };
   return vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
-    const answer = answers[String(input)];
+    const answer = all[String(input)];
     return answer ? Promise.resolve(answer()) : Promise.reject(new Error(`unmocked ${input}`));
   });
 }
