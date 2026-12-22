@@ -65,11 +65,15 @@ test.describe('a run is judged by its criteria', () => {
     const form = page.getByTestId('tsn-config-form');
     await form.getByLabel('Duration (s)').fill('1');
     await form.getByLabel('Max Latency (ns)').fill('1');
+    // The page may not run on limits that disagree with each other.
+    await expect(page.getByTestId('run-blocked-reason')).toBeVisible();
+    await form.getByLabel('Max Mean Deviation (ns)').fill('1');
 
     const suiteId = await startOnBench(page);
     const [step] = await runSteps(page, suiteId, 60_000);
 
     // It measured a latency, and judged it against the limit that was set.
+    expect(step?.result?.criteria).toMatchObject({ maxLatencyNs: 1 });
     const data = step?.result?.data as Record<string, unknown>;
     expect(Number(data.LatencyMaxNs)).toBeGreaterThan(1);
     expect(step?.status).toBe('failed');

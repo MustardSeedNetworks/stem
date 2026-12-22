@@ -11,7 +11,9 @@
  *   2. subscribing to form.watch() and pushing every accepted change
  *      back to the parent via setConfig,
  *   3. running validation onChange so the UI shows inline errors at
- *      the field where the bad value was typed.
+ *      the field where the bad value was typed,
+ *   4. keeping Run blocked while the form holds a change that was not
+ *      pushed, so a run never uses other settings than the form shows.
  *
  * Callers register inputs with form.register('fieldName', { valueAsNumber:
  * true }) for numeric fields. The schema then coerces strings to numbers
@@ -22,7 +24,7 @@
  * it renders as that field's error.
  */
 import { valibotResolver } from '@hookform/resolvers/valibot';
-import { useEffect, useRef } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import {
   type DefaultValues,
   type FieldValues,
@@ -30,6 +32,7 @@ import {
   type UseFormReturn,
   useForm,
 } from 'react-hook-form';
+import { useFormSettingsStore } from '../stores/form-settings-store';
 
 interface UseConfigFormOptions<TConfig extends FieldValues> {
   // The schema type is intentionally unknown — valibot's GenericSchema
@@ -62,11 +65,15 @@ export function useConfigForm<TConfig extends FieldValues>(
   // shape-valid values. If the resolver rejects a value, the field
   // stays in error state in react-hook-form's internal state and the
   // parent context is *not* updated — that prevents the test-runner
-  // from seeing a bad config on dispatch.
+  // from seeing a bad config on dispatch. The form is then marked as not
+  // usable, which blocks the run.
   const setConfigRef = useRef(setConfig);
   setConfigRef.current = setConfig;
+  const id = useId();
+  const setUsable = useFormSettingsStore((state) => state.setUsable);
 
   useEffect(() => {
+    let changes = 0;
     const subscription = form.watch((values, { name }) => {
       // A field change names its field whether it came from a registered
       // input or from setValue (the frame-size checkboxes, the rate
@@ -77,14 +84,24 @@ export function useConfigForm<TConfig extends FieldValues>(
       // forwarding. Skipping invalid intermediate states keeps the parent
       // store consistent.
       const trigger = form.trigger;
+      changes += 1;
+      const change = changes;
+      setUsable(id, false);
       void trigger().then((isValid) => {
-        if (isValid) {
+        // A later change has its own check to answer for it.
+        if (isValid && change === changes) {
           setConfigRef.current(values as TConfig);
+          setUsable(id, true);
         }
       });
     });
-    return () => subscription.unsubscribe();
-  }, [form]);
+    // A form that leaves the page takes its unsaved change with it.
+    return () => {
+      changes += 1;
+      subscription.unsubscribe();
+      setUsable(id, true);
+    };
+  }, [form, id, setUsable]);
 
   return form;
 }

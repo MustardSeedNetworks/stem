@@ -9,11 +9,12 @@
  * same `internal/i18n/locales` JSON the browser loads, and assert the visible
  * strings in both locales.
  */
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppContext, type AppContextValue } from '../contexts/AppContext';
 import i18n from '../i18n';
+import { useFormSettingsStore } from '../stores/form-settings-store';
 import type { StopOutcome } from '../stores/test-store';
 import { initialStats } from '../types/api';
 import { defaultRFC2544Config } from './RFC2544ConfigForm';
@@ -157,6 +158,18 @@ describe('TestRunControls — Start runs this page’s tests only', () => {
 
     expect(screen.getByTestId('start-test-button')).toBeDisabled();
     expect(screen.getByTestId('run-blocked-reason')).toHaveTextContent(reason);
+  });
+
+  it('blocks Start while a form shows settings that a run would not use', () => {
+    useFormSettingsStore.getState().setUsable('form', false);
+    renderControls({ ...ready, selectedTests: ['udp_probe'] }, ['probe']);
+    expect(screen.getByTestId('start-test-button')).toBeDisabled();
+    expect(screen.getByTestId('run-blocked-reason')).toHaveTextContent(
+      'Correct the settings marked with an error to run.',
+    );
+
+    act(() => useFormSettingsStore.getState().setUsable('form', true));
+    expect(screen.getByTestId('start-test-button')).toBeEnabled();
   });
 
   it('runs an IMIX alone on throughput but not on frame loss, which needs a fixed size', () => {
