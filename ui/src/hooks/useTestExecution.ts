@@ -223,6 +223,9 @@ export interface UseTestExecution {
   refetchInterfaces: () => void;
 }
 
+/** How often a disconnected page asks for the interface list again. */
+const RECONNECT_MS = 2000;
+
 /**
  * Orchestrates test execution and the live interface/stats reads for the
  * Stem shell. State that the routed pages consume is surfaced through the
@@ -281,17 +284,22 @@ export function useTestExecution(): UseTestExecution {
   }, []);
 
   // Interfaces are a React Query read. Connection + best-interface selection
-  // are driven off the query result below (see the interface effects). The
-  // queryFn closes over the module-level authFetch; retry is disabled to match
-  // the previous single-attempt fetch semantics.
+  // are driven off the query result below (see the interface effects). One
+  // failure shows as disconnected at once (no retry), and the list is then read
+  // again until it loads: the stats poll is off meanwhile, so nothing else
+  // would notice the daemon coming back (#2563).
   const {
     data: interfacesData,
+    dataUpdatedAt: interfacesUpdatedAt,
     refetch: refetchInterfaces,
     error: interfacesError,
-  } = useQuery({
+  } = useQuery<InterfaceInfo[]>({
     queryKey: ['interfaces'],
     enabled: isAuthenticated,
     retry: false,
+    refetchInterval: ({ state }): number | false =>
+      state.status === 'error' ? RECONNECT_MS : false,
+    refetchIntervalInBackground: true,
     queryFn: async ({ signal }): Promise<InterfaceInfo[]> => {
       const response = await authFetch('/api/v1/interfaces', { signal });
       if (!response.ok) {
@@ -501,9 +509,16 @@ export function useTestExecution(): UseTestExecution {
   useEffect(() => {
     if (interfacesData) {
       selectBestInterface(interfacesData);
-      setConnected(true);
     }
   }, [interfacesData, selectBestInterface]);
+
+  // Off the read's time, not its data: a list that comes back unchanged after a
+  // failure is the same object, and still means the daemon is answering.
+  useEffect(() => {
+    if (interfacesUpdatedAt > 0) {
+      setConnected(true);
+    }
+  }, [interfacesUpdatedAt]);
 
   // A genuine load failure drops the connection; an auth lapse does not (the
   // auth flow owns that transition), matching the previous fetch's behavior.

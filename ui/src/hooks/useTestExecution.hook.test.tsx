@@ -191,6 +191,28 @@ describe('interfaces and connection', () => {
     await waitFor(() => expect(result.current.connected).toBe(false));
   });
 
+  it('reconnects by itself once the daemon answers again', async () => {
+    routes['/api/v1/interfaces'] = () => Promise.reject(new TypeError('Failed to fetch'));
+    const { result } = mount();
+    await waitFor(() => expect(result.current.connected).toBe(false));
+
+    routes['/api/v1/interfaces'] = () => json(200, IFACES);
+
+    await waitFor(() => expect(result.current.connected).toBe(true), { timeout: 5000 });
+    expect(result.current.selectedInterface).toBe('eth1');
+  });
+
+  it('reconnects when the interface list comes back unchanged', async () => {
+    const { result } = await mountConnected();
+    routes['/api/v1/interfaces'] = () => json(500, { error: 'boom' });
+    act(() => result.current.refetchInterfaces());
+    await waitFor(() => expect(result.current.connected).toBe(false));
+
+    routes['/api/v1/interfaces'] = () => json(200, IFACES);
+
+    await waitFor(() => expect(result.current.connected).toBe(true), { timeout: 5000 });
+  });
+
   it('disconnects when the session signs out', async () => {
     const { result } = await mountConnected();
 
