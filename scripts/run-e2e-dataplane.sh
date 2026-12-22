@@ -63,6 +63,9 @@ fi
 
 sudo ip netns add "$netns"
 sudo ip link add "$near" type veth peer name "$far" netns "$netns"
+# The kernel would give the link an IPv6 address a second after it comes up, and
+# Chrome aborts a page load in progress when the host's addresses change.
+sudo ip link set "$near" addrgenmode none
 sudo ip addr add "$near_ip/30" dev "$near"
 sudo ip link set "$near" up
 sudo ip netns exec "$netns" ip addr add "$far_ip/30" dev "$far"
