@@ -121,7 +121,7 @@ export function Y1731ConfigForm({
     <div data-testid="y1731-config-form">
       <div className="stack-lg">
         <FormSection title={t('testConfig.y1731.mep.title')}>
-          <div className="grid grid-cols-3 gap-default">
+          <div className="grid gap-default sm:grid-cols-3">
             <FormField
               label={t('testConfig.y1731.mep.mepId')}
               hint={t('help:tooltips.testConfig.y1731.mep.mepIdHelp')}

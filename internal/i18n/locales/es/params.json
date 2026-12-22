@@ -6,11 +6,11 @@
     },
     "duration": {
       "name": "Duration",
-      "description": "Duracion de la prueba en segundos"
+      "description": "Duración de la prueba en segundos"
     },
     "resolution": {
       "name": "Resolution",
-      "description": "Porcentaje de resolucion de binary search"
+      "description": "Porcentaje de resolución de binary search"
     },
     "maxLoss": {
       "name": "Max Loss",

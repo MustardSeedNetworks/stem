@@ -28,7 +28,7 @@
   },
   "passkeys": {
     "heading": "Llaves de acceso",
-    "description": "Use una llave de hardware o la biometria de su dispositivo como un segundo factor resistente al phishing.",
+    "description": "Use una llave de hardware o la biometría de su dispositivo como un segundo factor resistente al phishing.",
     "countLabel": "Llaves de acceso registradas: {{count}}",
     "addButton": "Agregar una llave de acceso",
     "addingButton": "Esperando al navegador...",

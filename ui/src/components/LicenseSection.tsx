@@ -176,7 +176,7 @@ function ActivationForm({
 }: ActivationFormProps): ReactElement {
   const { t } = useTranslation(['common', 'settings', 'errors']);
   return (
-    <div className="stack border-t border-hairline pt-4">
+    <div className="flex flex-col gap-3 border-t border-hairline pt-4">
       <FormField label={t('settings:license.enterKey')}>
         {(control) => (
           <Input
