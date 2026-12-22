@@ -12,6 +12,7 @@ import (
 
 	"github.com/go-webauthn/webauthn/protocol"
 
+	"github.com/MustardSeedNetworks/roots/pkg/passkey/passkeytest"
 	"github.com/MustardSeedNetworks/roots/pkg/recovery"
 )
 
@@ -54,10 +55,10 @@ func beginPasskeyRecovery(t *testing.T, f *passkeyFixture) (string, *http.Cookie
 
 // provePasskey runs begin and finish and returns the grant and the cookie the
 // browser holds afterwards.
-func provePasskey(t *testing.T, f *passkeyFixture, a *softAuthenticator) (recovery.PasskeyGrant, *http.Cookie) {
+func provePasskey(t *testing.T, f *passkeyFixture, a *passkeytest.Authenticator) (recovery.PasskeyGrant, *http.Cookie) {
 	t.Helper()
 	challenge, cookie := beginPasskeyRecovery(t, f)
-	w := f.post(t, "/api/v1/recovery/passkey/finish", a.assert(t, challenge, a.handle), false, cookie)
+	w := f.post(t, "/api/v1/recovery/passkey/finish", a.Assert(t, challenge, a.Handle), false, cookie)
 	requireStatus(t, w, http.StatusOK)
 	var grant recovery.PasskeyGrant
 	if err := json.Unmarshal(w.Body.Bytes(), &grant); err != nil {
@@ -130,7 +131,7 @@ func TestPasskeyRecoveryRefusals(t *testing.T) {
 
 	t.Run("passkey no account holds", func(t *testing.T) {
 		challenge, cookie := beginPasskeyRecovery(t, f)
-		body := authenticator.assert(t, challenge, bytes.Repeat([]byte{7}, len(authenticator.handle)))
+		body := authenticator.Assert(t, challenge, bytes.Repeat([]byte{7}, len(authenticator.Handle)))
 		requireStatus(t, f.post(t, "/api/v1/recovery/passkey/finish", body, false, cookie), http.StatusUnauthorized)
 	})
 
@@ -138,7 +139,7 @@ func TestPasskeyRecoveryRefusals(t *testing.T) {
 		challenge, cookie := beginPasskeyLogin(t, f)
 		forged := *cookie
 		forged.Name = recoveryCookieName
-		body := authenticator.assert(t, challenge, authenticator.handle)
+		body := authenticator.Assert(t, challenge, authenticator.Handle)
 		requireStatus(t, f.post(t, "/api/v1/recovery/passkey/finish", body, false, &forged), http.StatusBadRequest)
 	})
 
@@ -192,7 +193,7 @@ func TestPasskeyRecoveryIgnoresALeftoverSession(t *testing.T) {
 		t.Fatal(err)
 	}
 	cookie := ceremonyCookie(t, w, recoveryCookieName, recoveryCookiePath)
-	body := authenticator.assert(t, assertion.Response.Challenge.String(), authenticator.handle)
+	body := authenticator.Assert(t, assertion.Response.Challenge.String(), authenticator.Handle)
 	w = post("/api/v1/recovery/passkey/finish", body, cookie)
 	requireStatus(t, w, http.StatusOK)
 	var grant recovery.PasskeyGrant

@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/MustardSeedNetworks/roots/pkg/passkey/passkeytest"
 	"github.com/go-webauthn/webauthn/protocol"
 
 	"github.com/MustardSeedNetworks/stem/internal/api"
@@ -95,7 +96,7 @@ func beginPasskeyRegistration(
 
 // enrolPasskey runs registration through the production routes and returns
 // the authenticator holding the new credential.
-func enrolPasskey(t *testing.T, f *passkeyFixture) *softAuthenticator {
+func enrolPasskey(t *testing.T, f *passkeyFixture) *passkeytest.Authenticator {
 	t.Helper()
 	options, cookie := beginPasskeyRegistration(t, f)
 	if options.User.Name != authTestUsername {
@@ -111,8 +112,8 @@ func enrolPasskey(t *testing.T, f *passkeyFixture) *softAuthenticator {
 		t.Fatal(err)
 	}
 
-	authenticator := newSoftAuthenticator(t, passkeyRPID, passkeyOrigin)
-	body := authenticator.register(t, options.Challenge.String(), handle)
+	authenticator := passkeytest.New(t, passkeyRPID, passkeyOrigin)
+	body := authenticator.Register(t, options.Challenge.String(), handle)
 	requireStatus(t, f.post(t, "/api/v1/auth/webauthn/register/finish", body, true, cookie), http.StatusOK)
 
 	// The challenge is single-use: replaying the same response fails.
@@ -146,7 +147,7 @@ func TestPasskeyRegisterThenSignIn(t *testing.T) {
 	}
 
 	challenge, cookie := beginPasskeyLogin(t, f)
-	body := authenticator.assert(t, challenge, authenticator.handle)
+	body := authenticator.Assert(t, challenge, authenticator.Handle)
 	w := f.post(t, "/api/v1/auth/webauthn/login/finish", body, false, cookie)
 	requireStatus(t, w, http.StatusOK)
 	var login api.AuthLoginResponse
@@ -177,19 +178,19 @@ func TestPasskeySignInRejectsForeignCeremonyAndHandle(t *testing.T) {
 		challenge, cookie := beginPasskeyLogin(t, f)
 		forged := *cookie
 		forged.Value = cookie.Value[:len(cookie.Value)-1] + "x"
-		body := authenticator.assert(t, challenge, authenticator.handle)
+		body := authenticator.Assert(t, challenge, authenticator.Handle)
 		requireStatus(t, f.post(t, "/api/v1/auth/webauthn/login/finish", body, false, &forged), http.StatusBadRequest)
 	})
 
 	t.Run("no ceremony cookie", func(t *testing.T) {
 		challenge, _ := beginPasskeyLogin(t, f)
-		body := authenticator.assert(t, challenge, authenticator.handle)
+		body := authenticator.Assert(t, challenge, authenticator.Handle)
 		requireStatus(t, f.post(t, "/api/v1/auth/webauthn/login/finish", body, false, nil), http.StatusBadRequest)
 	})
 
 	t.Run("user handle of another account", func(t *testing.T) {
 		challenge, cookie := beginPasskeyLogin(t, f)
-		body := authenticator.assert(t, challenge, bytes.Repeat([]byte{7}, len(authenticator.handle)))
+		body := authenticator.Assert(t, challenge, bytes.Repeat([]byte{7}, len(authenticator.Handle)))
 		requireStatus(t, f.post(t, "/api/v1/auth/webauthn/login/finish", body, false, cookie), http.StatusUnauthorized)
 	})
 
@@ -197,7 +198,7 @@ func TestPasskeySignInRejectsForeignCeremonyAndHandle(t *testing.T) {
 		options, cookie := beginPasskeyRegistration(t, f)
 		login := *cookie
 		login.Name = "stem_passkey_login"
-		body := authenticator.assert(t, options.Challenge.String(), authenticator.handle)
+		body := authenticator.Assert(t, options.Challenge.String(), authenticator.Handle)
 		requireStatus(t, f.post(t, "/api/v1/auth/webauthn/login/finish", body, false, &login), http.StatusBadRequest)
 	})
 }

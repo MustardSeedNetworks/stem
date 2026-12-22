@@ -213,8 +213,9 @@ re-implement bundle verification. The install, rollback, lock, opt-in and
 check mechanism moved to `roots/pkg/update` (F-28, amended 2026-12-16,
 STM-24), shared with seed and niac. Stem keeps its policy: `internal/updatepolicy`
 names its packages, service and paths, `internal/api` decides what holds the
-run lock (every test and reflector run), and `cmd/stem` holds the verb and its
-health check.
+run lock (every test and reflector run), and `cmd/stem` gives the verb's
+flags, words and health check to roots `update.CLI`, which runs it (F-42,
+amended 2026-12-22).
 
 ### Amendment 2026-12-16: a check opt-in, a notice and Install (STM-24)
 
@@ -239,6 +240,10 @@ Settings). While check is off nothing makes an update request.
   call. A request while a run holds the run lock stays in place and records
   `run_active`; the daemon rewrites the request when its last run ends, so
   the trigger fires again then.
+  Since roots v0.69.0 (F-105, amended 2026-12-22) an automatic install that a
+  run blocks is kept the same way, as an install request by
+  `stem (scheduled)`, so it runs when the run ends instead of at the next
+  daily run. It never replaces an administrator's request.
 
 ### Amendment 2026-12-20: update modes, changelog and operator rollback (FR-F4)
 
