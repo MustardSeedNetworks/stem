@@ -12,6 +12,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
 
 	"github.com/MustardSeedNetworks/stem/internal/auth"
+	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
 	"github.com/MustardSeedNetworks/stem/internal/license"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 )
@@ -112,7 +113,7 @@ func (s *Server) reloadCertificateOnHangup(ctx context.Context, ln *httpserver.L
 // loadLicense opens the license state in the service data directory, owned by
 // the account the daemon runs as.
 func loadLicense() (*license.Manager, error) {
-	trust, err := auth.Trust()
+	trust, err := auth.Trust(daemonconn.ServiceDataDir())
 	if err != nil {
 		return nil, err
 	}

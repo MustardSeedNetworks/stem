@@ -285,7 +285,7 @@ func TestLoadUsesTheDataDirectory(t *testing.T) {
 		t.Fatalf("DefaultLicensePath() = %q, want %q", got, want)
 	}
 
-	trust, err := auth.Trust()
+	trust, err := auth.Trust(dataDir)
 	if err != nil {
 		t.Fatal(err)
 	}

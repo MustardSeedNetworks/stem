@@ -9,9 +9,11 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 
 	"github.com/MustardSeedNetworks/roots/pkg/credstore"
 	"github.com/MustardSeedNetworks/roots/pkg/instance"
+	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 	"github.com/MustardSeedNetworks/roots/pkg/setupcode"
 	"github.com/MustardSeedNetworks/roots/pkg/update"
 
@@ -50,9 +52,9 @@ the packaged location.
 
 Stop the service first: the command takes the lock the daemon holds and refuses
 while it is held. Run as root or as the service account; root takes on the
-data directory's owner, so the service can read what is written. A daemon that
-is already set up is refused: reset a forgotten password with recovery from the
-sign-in page.
+data directory's owner, so the service can read what is written. On Windows,
+run it from an elevated prompt. A daemon that is already set up is refused:
+reset a forgotten password with recovery from the sign-in page.
 
 stem setup link prints the first-run link, https://localhost:8444/setup#code=...,
 for the installed service, reading its one-time setup code so the operator never
@@ -137,8 +139,12 @@ func claimDataDir(ctx context.Context, dataDir, username, plaintext string, upda
 	if err := actAsDataDirOwner(dataDir); err != nil {
 		return err
 	}
-	if err := os.MkdirAll(dataDir, 0o700); err != nil {
-		return fmt.Errorf("create the data directory: %w", err)
+	trust, err := auth.Trust(dataDir)
+	if err != nil {
+		return err
+	}
+	if err = ensureDataDir(dataDir, trust); err != nil {
+		return err
 	}
 	lock, err := instance.Acquire(dataDir)
 	if err != nil {
@@ -150,10 +156,6 @@ func claimDataDir(ctx context.Context, dataDir, username, plaintext string, upda
 	defer func() { _ = lock.Release() }()
 
 	paths, err := auth.PathsFor(dataDir)
-	if err != nil {
-		return err
-	}
-	trust, err := auth.Trust()
 	if err != nil {
 		return err
 	}
@@ -182,6 +184,47 @@ func claimDataDir(ctx context.Context, dataDir, username, plaintext string, upda
 		return err
 	}
 	return nil
+}
+
+// ensureDataDir creates a missing data directory with a protected descriptor,
+// for `stem setup` and, run elevated, `stem service install`. An existing one
+// is left alone: the packages gave it its owner and access, and the Windows
+// service verifies it at every start. It is not verified here because the
+// daemon's private key on Windows is readable by SYSTEM alone, so an
+// Administrators token cannot open it to check, and securedir fails closed on
+// what it cannot read.
+func ensureDataDir(dir string, trust securedir.Options) error {
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return fmt.Errorf("data directory %s: %w", dir, err)
+	}
+	canonical, err := securedir.Canonical(abs, trust)
+	if err != nil {
+		return fmt.Errorf("data directory %s: %w", dir, err)
+	}
+	if exists, existsErr := dirEntryExists(canonical); exists || existsErr != nil {
+		return existsErr
+	}
+	if err = securedir.Ensure(canonical, trust); err != nil {
+		return fmt.Errorf("create data directory %s: %w", canonical, err)
+	}
+	return nil
+}
+
+// dirEntryExists reports whether path names anything, without following a link.
+func dirEntryExists(path string) (bool, error) {
+	parent, err := os.OpenRoot(filepath.Dir(path))
+	if err == nil {
+		defer func() { _ = parent.Close() }()
+		_, err = parent.Lstat(filepath.Base(path))
+	}
+	if errors.Is(err, os.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("data directory %s: %w", path, err)
+	}
+	return true, nil
 }
 
 func alreadySetUp(err error) error {

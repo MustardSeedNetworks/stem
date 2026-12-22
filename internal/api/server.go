@@ -342,7 +342,7 @@ func openCredentials(dataDir string) (credentials, error) {
 	if err != nil {
 		return credentials{}, err
 	}
-	trust, err := auth.Trust()
+	trust, err := auth.Trust(dataDir)
 	if err != nil {
 		return credentials{}, err
 	}

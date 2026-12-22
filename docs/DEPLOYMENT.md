@@ -156,6 +156,18 @@ page's air-gapped choice: the install never looks for updates (the default,
 `on`, checks and notifies). The password must pass the same policy as the setup page. A daemon
 that is already set up is refused: reset a forgotten password with recovery.
 
+On Windows, run it from an elevated (Run as administrator) PowerShell:
+
+```powershell
+Stop-Service Stem
+stem setup --generate-password
+Start-Service Stem
+```
+
+Whatever account runs it, the files `stem setup`, `stem license` and `stem
+update` write in `C:\ProgramData\stem` grant access to SYSTEM and
+Administrators only, which is all the `LocalSystem` service accepts at start.
+
 Password recovery replaces the password and removes the TOTP secret and every
 passkey in one write, and ends every session: the operator signs in with the
 new password and enrols the factors again. Create the trigger file

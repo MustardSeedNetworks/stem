@@ -23,7 +23,7 @@ func InterfacesForTest(t testing.TB) ifapproval.Store {
 // file, so the next code it issues cannot be written.
 func (s *Server) BreakSetupCodes(t *testing.T) {
 	t.Helper()
-	trust, err := auth.Trust()
+	trust, err := auth.Trust(s.dataDir)
 	if err != nil {
 		t.Fatal(err)
 	}

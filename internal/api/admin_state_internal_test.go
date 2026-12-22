@@ -49,7 +49,7 @@ func openAuthManager(t *testing.T, dataDir string) *auth.Manager {
 	if err != nil {
 		t.Fatal(err)
 	}
-	trust, err := auth.Trust()
+	trust, err := auth.Trust(dataDir)
 	if err != nil {
 		t.Fatal(err)
 	}
