@@ -11,6 +11,7 @@ set -euo pipefail
 
 INSTALL_DIR="/usr/local/stem"
 DAEMON_PLIST="/Library/LaunchDaemons/com.stem.plist"
+UPDATE_PLIST="/Library/LaunchDaemons/com.stem.update.plist"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BINARY="${1:-$SCRIPT_DIR/stem}"
 
@@ -49,9 +50,8 @@ for name in com.stem com.stem.update com.stem.update-boot; do
 done
 
 launchctl bootstrap system "$DAEMON_PLIST"
-for name in com.stem.update com.stem.update-boot; do
-    [[ -f "/Library/LaunchDaemons/$name.plist" ]] && launchctl bootstrap system "/Library/LaunchDaemons/$name.plist"
-done
+# launchd loads com.stem.update-boot itself, at the next restart.
+[[ -f "$UPDATE_PLIST" ]] && launchctl bootstrap system "$UPDATE_PLIST"
 
 sleep 3
 if ! running; then

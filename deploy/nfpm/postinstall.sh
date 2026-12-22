@@ -98,8 +98,9 @@ if command -v systemctl >/dev/null 2>&1; then
     # Settings > Updates then needs no root.
     systemctl enable --now stem-update.timer >/dev/null 2>&1 || true
     systemctl enable --now stem-update.path >/dev/null 2>&1 || true
-    # Finishes an update that a power failure cut off, after the next boot.
-    systemctl enable --now stem-update-boot.timer >/dev/null 2>&1 || true
+    # Finishes an update that a power failure cut off, after the next boot. Not
+    # started now: it would run at once, in the middle of this installation.
+    systemctl enable stem-update-boot.timer >/dev/null 2>&1 || true
     if systemctl is-active --quiet stem.service 2>/dev/null; then
         systemctl stop stem.service || true
     fi

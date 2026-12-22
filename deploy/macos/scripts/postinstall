@@ -12,6 +12,7 @@ set -e
 
 INSTALL_DIR="/usr/local/stem"
 DAEMON_PLIST="/Library/LaunchDaemons/com.stem.plist"
+UPDATE_PLIST="/Library/LaunchDaemons/com.stem.update.plist"
 
 log() {
     /usr/bin/logger -t "stem-installer" "$1"
@@ -60,13 +61,13 @@ launchctl bootout system/com.stem 2>/dev/null || true
 # locked down as it requires, even after an earlier manual run left it wrong.
 "$INSTALL_DIR/stem" setup reset >/dev/null || true
 launchctl bootstrap system "$DAEMON_PLIST"
-# During an update one of these jobs is the updater (see preinstall), so a loaded
-# one is left alone. A plist that changed takes effect at the next restart.
-for label in com.stem.update com.stem.update-boot; do
-    if ! launchctl print "system/$label" >/dev/null 2>&1; then
-        launchctl bootstrap system "/Library/LaunchDaemons/$label.plist"
-    fi
-done
+# During an update this job is the updater (see preinstall), so a loaded one is
+# left alone. A plist that changed takes effect at the next restart.
+if ! launchctl print system/com.stem.update >/dev/null 2>&1; then
+    launchctl bootstrap system "$UPDATE_PLIST"
+fi
+# com.stem.update-boot is not loaded here: it would run at once, in the middle of
+# this installation. launchd loads it at the next restart.
 
 sleep 3
 
