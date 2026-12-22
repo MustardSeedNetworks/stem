@@ -6,6 +6,7 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useHistoryStore } from '../stores/history-store';
+import { PageActionsSlotContext } from '../ui/PageActions';
 import { HistoryPage } from './HistoryPage';
 
 const runs = [
@@ -256,5 +257,43 @@ describe('HistoryPage — failed runs, durations and removal', () => {
 
     await userEvent.click(within(table()).getByRole('button', { name: /^Verdict/ }));
     expect(firstCell()).toBe('Y.1731 delay');
+  });
+
+  it.each([
+    ['Test', ['RFC 2544 throughput', 'Y.1564 service', 'Y.1731 delay']],
+    // By the label shown, not the module id: this order is not the ids'.
+    ['Module', ['Y.1731 delay', 'Y.1564 service', 'RFC 2544 throughput']],
+    ['Verdict', ['Y.1731 delay', 'Y.1564 service', 'RFC 2544 throughput']],
+  ])('sorts the runs by %s', async (column, order) => {
+    render(<HistoryPage />);
+
+    await userEvent.click(within(table()).getByRole('button', { name: new RegExp(column) }));
+
+    const shown = within(table())
+      .getAllByRole('row')
+      .slice(1)
+      .map((r) => order.find((name) => r.textContent?.includes(name)));
+    expect(shown).toEqual(order);
+  });
+
+  it('shows runs another tab recorded once refreshed', async () => {
+    // The page's Refresh renders into the page header's slot.
+    const slot = document.createElement('div');
+    document.body.append(slot);
+    render(
+      <PageActionsSlotContext.Provider value={slot}>
+        <HistoryPage />
+      </PageActionsSlotContext.Provider>,
+    );
+    window.localStorage.setItem(
+      'stem-result-history',
+      JSON.stringify([{ ...failed, id: 'other-tab', testType: 'TSN latency' }]),
+    );
+    expect(screen.queryByText('TSN latency')).toBeNull();
+
+    await userEvent.click(screen.getByTestId('page-refresh'));
+
+    expect(within(table()).getByText('TSN latency')).toBeVisible();
+    slot.remove();
   });
 });

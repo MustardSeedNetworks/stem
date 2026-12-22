@@ -10,9 +10,8 @@
 import { FormField } from '@mustardseednetworks/ui-shared/FormField';
 import { FormSection } from '@mustardseednetworks/ui-shared/FormSection';
 import { Input } from '@mustardseednetworks/ui-shared/Input';
-import { AlertTriangle } from 'lucide-react';
 import type { ReactElement } from 'react';
-import { FormProvider, useFormContext, useWatch } from 'react-hook-form';
+import { FormProvider, useFormContext, useFormState, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import type { FrameSizeOption } from '../forms/frameSizes';
 import { useConfigForm } from '../forms/useConfigForm';
@@ -84,11 +83,10 @@ function formatNs(ns: number): string {
 }
 
 function TestParametersSection(): ReactElement {
-  const {
-    register,
-    control,
-    formState: { errors },
-  } = useFormContext<TSNConfig>();
+  const { register, control } = useFormContext<TSNConfig>();
+  // formState off the shared form object is current only when the form's owner
+  // re-renders; useFormState subscribes this section, as useWatch does.
+  const { errors } = useFormState({ control });
   const { t } = useTranslation(['settings', 'help']);
   return (
     <FormSection title={t('testConfig.tsn.params.title')}>
@@ -138,10 +136,8 @@ function TestParametersSection(): ReactElement {
 }
 
 function TimingRequirementsSection(): ReactElement {
-  const {
-    register,
-    formState: { errors },
-  } = useFormContext<TSNConfig>();
+  const { register, control } = useFormContext<TSNConfig>();
+  const { errors } = useFormState({ control });
   const { t } = useTranslation(['settings', 'help']);
   return (
     <FormSection title={t('testConfig.tsn.timing.title')}>
@@ -180,11 +176,8 @@ function TimingRequirementsSection(): ReactElement {
 }
 
 function PTPConfigSection(): ReactElement {
-  const {
-    register,
-    control,
-    formState: { errors },
-  } = useFormContext<TSNConfig>();
+  const { register, control } = useFormContext<TSNConfig>();
+  const { errors } = useFormState({ control });
   const { t } = useTranslation(['settings', 'help']);
   // The React Compiler memoizes a render-time watch(), so the section would
   // keep the first value it drew; useWatch subscribes properly.
@@ -226,11 +219,8 @@ function PTPConfigSection(): ReactElement {
 }
 
 function SchedulingConfigSection(): ReactElement {
-  const {
-    register,
-    control,
-    formState: { errors },
-  } = useFormContext<TSNConfig>();
+  const { register, control } = useFormContext<TSNConfig>();
+  const { errors } = useFormState({ control });
   const { t } = useTranslation(['settings', 'help']);
   return (
     <FormSection title={t('testConfig.tsn.scheduling.title')}>
@@ -385,14 +375,6 @@ export function TSNConfigForm({
   const hasPreemption = selectedTests.includes('tsn_preemption');
   const hasScheduling = selectedTests.includes('tsn_scheduling');
 
-  const rootErrors = form.formState.errors.root;
-  const crossFieldError = rootErrors
-    ? Object.values(rootErrors).find(
-        (e): e is { message: string } =>
-          typeof e === 'object' && e !== null && 'message' in e && typeof e.message === 'string',
-      )
-    : undefined;
-
   return (
     <div data-testid="tsn-config-form">
       <FormProvider {...form}>
@@ -402,13 +384,6 @@ export function TSNConfigForm({
           <PTPConfigSection />
 
           {hasScheduling || hasPreemption ? <SchedulingConfigSection /> : null}
-
-          {crossFieldError && (
-            <div className="pad-xs rounded-lg bg-status-error/10 text-status-error-strong text-sm flex items-center gap-compact">
-              <AlertTriangle className="w-4 h-4" />
-              {crossFieldError.message}
-            </div>
-          )}
 
           <TestSummarySection
             hasLatency={hasLatency}

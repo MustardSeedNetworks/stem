@@ -6,11 +6,11 @@
  * TSN's terms are standard numbers (802.1Qbv, 802.1Qbu, IEEE 1588) and the
  * metrics the DNT list already protects, so Spanish translates around them.
  */
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import i18n from 'i18next';
 import { useState } from 'react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defaultTSNConfig, type TSNConfig, TSNConfigForm } from './TSNConfigForm';
 
 function renderForm() {
@@ -81,5 +81,25 @@ describe('TSNConfigForm — summary follows the form', () => {
         ),
       ).toBeInTheDocument(),
     );
+  });
+});
+
+describe('TSNConfigForm — a limit that contradicts another', () => {
+  it('says why at the field, and keeps it out of the run config', async () => {
+    const setConfig = vi.fn();
+    render(
+      <TSNConfigForm
+        config={defaultTSNConfig}
+        setConfig={setConfig}
+        selectedTests={['tsn_latency']}
+      />,
+    );
+    const field = screen.getByLabelText(/^Max Jitter/);
+
+    fireEvent.change(field, { target: { value: '2000000' } });
+
+    expect(await screen.findByText('Max jitter must be ≤ max latency')).toBeVisible();
+    expect(field).toBeInvalid();
+    expect(setConfig).not.toHaveBeenCalledWith(expect.objectContaining({ maxJitterNs: 2000000 }));
   });
 });

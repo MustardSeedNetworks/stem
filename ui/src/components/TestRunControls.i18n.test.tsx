@@ -9,7 +9,7 @@
  * same `internal/i18n/locales` JSON the browser loads, and assert the visible
  * strings in both locales.
  */
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppContext, type AppContextValue } from '../contexts/AppContext';
@@ -190,5 +190,41 @@ describe('TestRunControls — Start runs this page’s tests only', () => {
     expect(screen.getByTestId('run-blocked-reason')).toHaveTextContent(
       'Introduzca el host o la IP del Reflector para ejecutar.',
     );
+  });
+});
+
+describe('TestRunControls — the target and Stop', () => {
+  it('hands the typed peer and port to the run', () => {
+    const setPeer = vi.fn();
+    const setPeerPort = vi.fn();
+    renderControls({ setPeer, setPeerPort });
+
+    fireEvent.change(screen.getByTestId('peer-input'), { target: { value: '192.0.2.7' } });
+    fireEvent.change(screen.getByTestId('peer-port-input'), { target: { value: '4000' } });
+
+    expect(setPeer).toHaveBeenCalledWith('192.0.2.7');
+    // A number, as the start request sends it, not the field's text.
+    expect(setPeerPort).toHaveBeenCalledWith(4000);
+  });
+
+  it('replaces Start with Stop while a test runs', async () => {
+    const onStopTest = vi.fn();
+    renderControls({ stats: { ...initialStats, testStatus: 'running' }, onStopTest });
+
+    expect(screen.queryByTestId('start-test-button')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByTestId('stop-test-button'));
+
+    expect(onStopTest).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ['starting', 'Starting: RFC 2544'],
+    ['completed', 'Completed: RFC 2544'],
+    ['error', 'Error: RFC 2544'],
+    ['cancelled', 'Stopped: RFC 2544'],
+  ] as const)('says how the run stands when it is %s', (testStatus, text) => {
+    renderControls({ stats: { ...initialStats, testStatus, currentTest: 'RFC 2544' } });
+
+    expect(screen.getByText(text)).toBeInTheDocument();
   });
 });

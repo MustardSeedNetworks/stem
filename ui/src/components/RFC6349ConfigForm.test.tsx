@@ -3,11 +3,11 @@
  * transport terms an operator reads in a capture — RTT, MSS, RWND, BDP — and
  * translating them would make the form harder to use, not easier.
  */
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import i18n from 'i18next';
 import { useState } from 'react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defaultRFC6349Config, type RFC6349Config, RFC6349ConfigForm } from './RFC6349ConfigForm';
 
 function renderForm() {
@@ -85,5 +85,25 @@ describe('RFC6349ConfigForm — summary follows the form', () => {
         screen.getByText(i18n.t('settings:testConfig.rfc6349.summary.duration', { duration: 45 })),
       ).toBeInTheDocument(),
     );
+  });
+});
+
+describe('RFC6349ConfigForm — a limit that contradicts another', () => {
+  it('says why at the field, and keeps it out of the run config', async () => {
+    const setConfig = vi.fn();
+    render(
+      <RFC6349ConfigForm
+        config={defaultRFC6349Config}
+        setConfig={setConfig}
+        selectedTests={['rfc6349_throughput']}
+      />,
+    );
+    const field = screen.getByLabelText(/^Min RTT/);
+
+    fireEvent.change(field, { target: { value: '500' } });
+
+    expect(await screen.findByText('Minimum RTT must be ≤ maximum RTT')).toBeVisible();
+    expect(field).toBeInvalid();
+    expect(setConfig).not.toHaveBeenCalledWith(expect.objectContaining({ minRTTMs: 500 }));
   });
 });

@@ -94,6 +94,23 @@ describe('IMIX editor', () => {
     renderRFC2544();
     expect(screen.getByText('Medir también un flujo IMIX')).toBeInTheDocument();
   });
+
+  it('puts an edited mix back to Simple IMIX', async () => {
+    const setConfig = renderRFC2544();
+    await userEvent.click(screen.getByTestId('imix-toggle'));
+    await userEvent.click(screen.getByTestId('imix-remove-0'));
+    await waitFor(() =>
+      expect(setConfig).toHaveBeenLastCalledWith(
+        expect.objectContaining({ imix: SIMPLE_IMIX.slice(1) }),
+      ),
+    );
+
+    await userEvent.click(screen.getByTestId('imix-simple'));
+
+    await waitFor(() =>
+      expect(setConfig).toHaveBeenLastCalledWith(expect.objectContaining({ imix: SIMPLE_IMIX })),
+    );
+  });
 });
 
 describe('EMIX editor', () => {

@@ -8,7 +8,7 @@
  * react-hook-form + valibot. The schema lives at `src/schemas/configs.ts`
  * and is plumbed in via the `useConfigForm` helper. Field-level errors
  * render inline below each input; the cross-field rule (FDV ≤ FD) is
- * shown at the form footer. The 6 remaining ConfigForms follow the
+ * shown at the FDV input. The 6 remaining ConfigForms follow the
  * same pattern — see issue #325 for the sweep.
  */
 
@@ -16,7 +16,6 @@ import { Checkbox } from '@mustardseednetworks/ui-shared/Checkbox';
 import { FormField } from '@mustardseednetworks/ui-shared/FormField';
 import { FormSection } from '@mustardseednetworks/ui-shared/FormSection';
 import { Input } from '@mustardseednetworks/ui-shared/Input';
-import { AlertTriangle } from 'lucide-react';
 import type { ReactElement } from 'react';
 import { Controller, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -135,17 +134,7 @@ export function Y1564ConfigForm({
   const isPerfTest = selectedTests.some((t) => t.includes('perf'));
   const isFullTest = selectedTests.some((t) => t.includes('full'));
 
-  // Cross-field error (fdv > fd). valibot's v.check() surfaces under
-  // formState.errors.root.<unique-key>; we render the first one found.
   const { t } = useTranslation(['settings', 'help', 'common']);
-  const rootErrors = errors.root;
-  const crossFieldError = rootErrors
-    ? Object.values(rootErrors).find(
-        (e): e is { message: string } =>
-          typeof e === 'object' && e !== null && 'message' in e && typeof e.message === 'string',
-      )
-    : undefined;
-
   return (
     <div data-testid="y1564-config-form">
       <div className="stack-lg">
@@ -348,13 +337,6 @@ export function Y1564ConfigForm({
         </FormSection>
 
         {/* Cross-field error footer */}
-        {crossFieldError && (
-          <div className="pad-xs rounded-lg bg-status-error/10 text-status-error-strong text-sm flex items-center gap-compact">
-            <AlertTriangle className="w-4 h-4" />
-            {crossFieldError.message}
-          </div>
-        )}
-
         <TestSummary>
           <div>
             {eir > 0

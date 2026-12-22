@@ -181,7 +181,12 @@ export const RFC6349ConfigSchema = v.pipe(
       v.maxValue(2, 'Mode must be 0 (bidi), 1 (up), or 2 (down)'),
     ),
   }),
-  v.check((c) => c.minRTTMs <= c.maxRTTMs, 'Minimum RTT must be ≤ maximum RTT'),
+  // Forwarded onto a field, like every cross-field rule here: the resolver drops
+  // an issue with no path, so the form would refuse the value and say nothing.
+  v.forward(
+    v.check((c) => c.minRTTMs <= c.maxRTTMs, 'Minimum RTT must be ≤ maximum RTT'),
+    ['minRTTMs'],
+  ),
 );
 
 // =============================================================================
@@ -238,7 +243,10 @@ export const TSNConfigSchema = v.pipe(
     cycleTimeNs: v.pipe(v.number(), v.minValue(1, 'Cycle time must be at least 1 ns')),
     trafficClass: PCPSchema,
   }),
-  v.check((c) => c.maxJitterNs <= c.maxLatencyNs, 'Max jitter must be ≤ max latency'),
+  v.forward(
+    v.check((c) => c.maxJitterNs <= c.maxLatencyNs, 'Max jitter must be ≤ max latency'),
+    ['maxJitterNs'],
+  ),
 );
 
 // =============================================================================
@@ -279,9 +287,12 @@ export const Y1564ConfigSchema = v.pipe(
     fdThreshold: v.pipe(v.number(), v.minValue(0)),
     fdvThreshold: v.pipe(v.number(), v.minValue(0)),
   }),
-  v.check(
-    (c) => c.fdvThreshold <= c.fdThreshold,
-    'Frame Delay Variation threshold must be ≤ Frame Delay threshold',
+  v.forward(
+    v.check(
+      (c) => c.fdvThreshold <= c.fdThreshold,
+      'Frame Delay Variation threshold must be ≤ Frame Delay threshold',
+    ),
+    ['fdvThreshold'],
   ),
   v.forward(
     v.check(

@@ -69,4 +69,43 @@ describe('Y1564ConfigForm — store sync', () => {
       ),
     );
   });
+
+  it('takes a cleared frame size out of the run config', async () => {
+    const setConfig = vi.fn();
+    render(
+      <Y1564ConfigForm
+        config={defaultY1564Config}
+        setConfig={setConfig}
+        selectedTests={['y1564']}
+      />,
+    );
+
+    await userEvent.click(screen.getByRole('checkbox', { name: /1280/ }));
+
+    await waitFor(() =>
+      expect(setConfig).toHaveBeenLastCalledWith(
+        expect.objectContaining({ frameSizes: [128, 256, 512, 1024, 1518] }),
+      ),
+    );
+  });
+
+  it('refuses a delay variation limit above the delay limit, and keeps it from the run', async () => {
+    const setConfig = vi.fn();
+    render(
+      <Y1564ConfigForm
+        config={defaultY1564Config}
+        setConfig={setConfig}
+        selectedTests={['y1564']}
+      />,
+    );
+
+    const fdv = screen.getByLabelText(/Max Jitter/);
+    await userEvent.clear(fdv);
+    await userEvent.type(fdv, '20');
+
+    expect(
+      await screen.findByText('Frame Delay Variation threshold must be ≤ Frame Delay threshold'),
+    ).toBeInTheDocument();
+    expect(setConfig).not.toHaveBeenCalledWith(expect.objectContaining({ fdvThreshold: 20 }));
+  });
 });
