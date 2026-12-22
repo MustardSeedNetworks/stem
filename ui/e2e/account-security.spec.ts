@@ -212,10 +212,7 @@ test('a reload renews an expired access token; a session that is over asks for a
   await page.reload();
   await expect(rail(page, 'rail-sign-out')).toBeVisible();
 
-  // A restart ends every session. The open page finds out by itself. Its own
-  // file is loaded first, because one that fails to load still takes the app
-  // down (#2572); drop this wait with that fix.
-  await expect(page.getByTestId('page-header-title')).toBeVisible();
+  // A restart ends every session. The open page finds out by itself.
   await daemon.restart(playwright.request);
   await expect(page.getByTestId('login-title')).toBeVisible();
   await expect(page.getByTestId('login-notice')).toBeVisible();
