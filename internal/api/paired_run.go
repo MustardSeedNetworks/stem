@@ -7,8 +7,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io/fs"
 	"net"
+	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 
@@ -58,7 +58,7 @@ func (s *Server) executeOne(
 	close(finished)
 	select {
 	case <-session.Done():
-		return nil, fmt.Errorf("the session with the paired reflector ended during the test: %s", session.Why())
+		return nil, sessionEnded(session.Why())
 	default:
 		return result, err
 	}
@@ -68,9 +68,6 @@ func (s *Server) executeOne(
 // that cfg's interface sends.
 func (s *Server) openBroadcastSession(cfg *modtypes.TestConfig) (pairedSession, error) {
 	code, err := s.pairings.Reflector()
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil, certify.ErrNotPaired
-	}
 	if err != nil {
 		return nil, fmt.Errorf("read the paired reflector: %w", err)
 	}
@@ -85,7 +82,7 @@ func (s *Server) openBroadcastSession(cfg *modtypes.TestConfig) (pairedSession, 
 		RateMbps: float64(cmp.Or(s.lineRate(cfg.Interface), unknownLineRate)) / bitsPerMegabit,
 	})
 	if err != nil {
-		return nil, err
+		return nil, sessionRefused(err, code.Address)
 	}
 	return client, nil
 }
@@ -105,4 +102,88 @@ func (s *Server) requirePairing(testType string) error {
 		).WithField("tests")
 	}
 	return nil
+}
+
+// sessionError is why a test had no session with the paired reflector, in words
+// for the operator.
+type sessionError struct {
+	failure runFailure
+	cause   string
+}
+
+func (e *sessionError) Error() string { return e.cause }
+
+// stepFailureText is what a step without a result says. Any error but a
+// session's may name internals, and is only logged.
+func stepFailureText(err error) string {
+	if session, ok := errors.AsType[*sessionError](err); ok {
+		return session.failure.Message
+	}
+	return "Test execution failed"
+}
+
+const pairAgain = "Make a new pairing code on the reflector's Reflector page, then enter it here on the Certify page."
+
+// sessionRefused explains a session that could not be opened.
+func sessionRefused(err error, address string) error {
+	failure := runFailure{
+		Message: "The paired reflector could not be reached.",
+		Hint: "Check that Stem runs on the reflector, that pairing is on there, and that its firewall allows TCP to " +
+			address + ".",
+	}
+	refused, isRefusal := errors.AsType[*refsession.RefusedError](err)
+	switch {
+	case errors.Is(err, refsession.ErrOtherReflector):
+		failure.Message = "What answered at " + address + " is not the reflector this computer is paired with."
+		failure.Hint = "If its pairing code was replaced, enter the new one. If not, something else may be using its address."
+	case isRefusal && refused.Reason == refsession.ReasonCredentials:
+		failure.Message = "The reflector does not accept this pairing code."
+		failure.Hint = pairAgain
+	case isRefusal && refused.Reason == refsession.ReasonLocked:
+		failure.Message = "The reflector refuses every pairing code for now, after too many wrong ones."
+		failure.Hint = "Wait 15 minutes, then run the test again."
+	case isRefusal && refused.Reason == refsession.ReasonBusy:
+		failure.Message = "The reflector is in use by another test master."
+		failure.Hint = "Its Reflector page shows who is using it, and until when."
+	case isRefusal && refused.Reason == refsession.ReasonIdle:
+		failure.Message = "The paired reflector is not running."
+		failure.Hint = "Start it on its Reflector page, then run the test again."
+	case isRefusal && refused.Reason == refsession.ReasonDuration:
+		failure.Message = fmt.Sprintf(
+			"This test could take longer than the %g minutes the reflector allows.",
+			(time.Duration(refused.Limit) * time.Second).Minutes(),
+		)
+		failure.Hint = "Choose a shorter duration."
+	case isRefusal:
+		failure.Message = "The reflector refused the test: " + refused.Error() + "."
+		failure.Hint = "Check that both computers run the same version of Stem."
+	}
+	return &sessionError{failure: failure, cause: "open a session with the paired reflector: " + err.Error()}
+}
+
+// sessionEnded explains a session that ended before its test did. What was
+// measured by then is not a result.
+func sessionEnded(why refsession.Reason) error {
+	failure := runFailure{
+		Message: "The connection to the paired reflector was lost during the test.",
+		Hint:    "Check the path to the reflector, then run the test again.",
+	}
+	switch why {
+	case refsession.ReasonRevoked:
+		failure.Message = "Pairing was turned off, or its code replaced, on the reflector during the test."
+		failure.Hint = pairAgain
+	case refsession.ReasonIdle:
+		failure.Message = "The paired reflector was stopped during the test."
+		failure.Hint = "Start it on its Reflector page, then run the test again."
+	case refsession.ReasonExceeded, refsession.ReasonExpired:
+		failure.Message = "The reflector ended the test: it passed the rate or the time agreed."
+		failure.Hint = "Run the test again. If it happens again, run `stem support-bundle` and report it."
+	case refsession.ReasonDisconnect, refsession.ReasonQuiet, refsession.ReasonFinished,
+		refsession.ReasonCredentials, refsession.ReasonLocked, refsession.ReasonBusy, refsession.ReasonRate,
+		refsession.ReasonDuration, refsession.ReasonStreams, refsession.ReasonRequest:
+	}
+	return &sessionError{
+		failure: failure,
+		cause:   "the session with the paired reflector ended during the test: " + string(why),
+	}
 }

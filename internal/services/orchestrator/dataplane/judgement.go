@@ -280,6 +280,15 @@ func (r *RFC2889ForwardingResult) Judge() modtypes.Judgement {
 	}
 }
 
+// Judge judges a broadcast test as the forwarding test it is. No answer at all is
+// not the reflector's doing: the session shows that it is there.
+func (r *RFC2889BroadcastResult) Judge() modtypes.Judgement {
+	if r.FramesTx > 0 && r.FramesRx == 0 {
+		return notMeasured(ErrNoBroadcastAnswered)
+	}
+	return r.RFC2889ForwardingResult.Judge()
+}
+
 // judgeUngraded judges a measurement of a test that has no criteria.
 func judgeUngraded(sent, received uint64) modtypes.Judgement {
 	switch {

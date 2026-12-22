@@ -4,6 +4,7 @@ package api
 
 import (
 	"context"
+	"fmt"
 	"net"
 	"strings"
 	"sync"
@@ -200,10 +201,35 @@ func TestATestWhoseSessionEndedHasNoResult(t *testing.T) {
 	s := &Server{broadcastSession: func(*modtypes.TestConfig) (pairedSession, error) { return session, nil }}
 	exec := &recordingExecutor{cancelled: make(chan struct{})}
 	result, err := s.executeOne(exec, certify.TestRFC2889Broadcast, &modtypes.TestConfig{Params: map[string]any{}})
-	if result != nil || err == nil || !strings.Contains(err.Error(), "revoked") {
+	if result != nil || err == nil || !strings.Contains(stepFailureText(err), "code replaced") {
 		t.Errorf("result %v, err %v; want no result and the reason", result, err)
 	}
 	if exec.session != uint32(7) || !session.closed {
 		t.Errorf("ran in session %v, closed %t; want 7 and closed", exec.session, session.closed)
+	}
+}
+
+func TestAFailedSessionSaysWhatToDo(t *testing.T) {
+	refused := func(why refsession.Reason) error {
+		return sessionRefused(&refsession.RefusedError{Reason: why, Limit: 3600}, "192.0.2.10:3842")
+	}
+	for want, err := range map[string]error{
+		"could not be reached":       sessionRefused(context.DeadlineExceeded, "192.0.2.10:3842"),
+		"is not the reflector":       sessionRefused(refsession.ErrOtherReflector, "192.0.2.10:3842"),
+		"does not accept":            refused(refsession.ReasonCredentials),
+		"too many wrong":             refused(refsession.ReasonLocked),
+		"another test master":        refused(refsession.ReasonBusy),
+		"is not running":             refused(refsession.ReasonIdle),
+		"longer than the 60 minutes": refused(refsession.ReasonDuration),
+		"refused the test":           refused(refsession.ReasonRequest),
+		"code replaced":              sessionEnded(refsession.ReasonRevoked),
+		"was stopped":                sessionEnded(refsession.ReasonIdle),
+		"the time agreed":            sessionEnded(refsession.ReasonExpired),
+		"was lost":                   sessionEnded(refsession.ReasonDisconnect),
+	} {
+		failure := classifyRunFailure(fmt.Errorf("step: %w", err))
+		if !strings.Contains(failure.Message, want) || failure.Hint == "" || stepFailureText(err) != failure.Message {
+			t.Errorf("%v: %+v, want a message with %q and a hint", err, failure, want)
+		}
 	}
 }
