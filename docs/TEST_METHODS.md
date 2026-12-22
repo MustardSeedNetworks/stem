@@ -159,7 +159,7 @@ less than 99 % of the target was sent.
 
 ### `y1564`
 
-- **Sends:** `y1564_config`, then `y1564_perf` if it passed.
+- **Sends:** `y1564_config`, then `y1564_perf`, whatever the first one found.
 - **Measures:** as those two.
 - **Formula:** as those two.
 - **Verdict:** passes when both pass.

@@ -91,7 +91,8 @@ type Y1564FullResult struct {
 }
 
 // MEFFullResult is a MEF configuration test and the performance test that
-// followed it. The performance test does not run when the configuration fails.
+// followed it. Performance is nil when the configuration did not pass: the
+// performance test then does not run.
 type MEFFullResult struct {
 	Config      *MEFConfigResult `json:"config"`
 	Performance *MEFPerfResult   `json:"performance"`
@@ -211,6 +212,9 @@ func (r *MEFPerfResult) Judge() modtypes.Judgement {
 
 // Judge passes a service whose two halves both passed.
 func (r *MEFFullResult) Judge() modtypes.Judgement {
+	if r.Performance == nil {
+		return r.Config.Judge()
+	}
 	return firstNotPassed(r.Config.Judge(), r.Performance.Judge())
 }
 

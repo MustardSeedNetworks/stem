@@ -285,7 +285,7 @@ func verdictCases() map[string]verdictCase {
 			passed: &dp.MEFFullResult{Config: mefConfig(true), Performance: mefPerf(true)},
 			// The dataplane skips the performance test after a failed
 			// configuration, and leaves its result empty.
-			missed: &dp.MEFFullResult{Config: mefConfig(false), Performance: &dp.MEFPerfResult{}},
+			missed: &dp.MEFFullResult{Config: mefConfig(false)},
 			silent: &dp.MEFFullResult{Config: mefConfig(true), Performance: &dp.MEFPerfResult{OverallPassed: true}},
 		},
 		"udp_probe": {

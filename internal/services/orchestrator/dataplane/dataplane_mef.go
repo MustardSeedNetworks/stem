@@ -52,7 +52,8 @@ func (c *Context) RunMEFPerfTest(cfg *MEFConfig) (*MEFPerfResult, error) {
 	return newMEFPerfResult(&cResult), nil
 }
 
-// RunMEFFullTest executes MEF configuration + performance tests.
+// RunMEFFullTest runs the MEF configuration test and, when it passes, the
+// performance test. The performance result is nil when it did not run.
 func (c *Context) RunMEFFullTest(cfg *MEFConfig) (*MEFConfigResult, *MEFPerfResult, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -66,7 +67,11 @@ func (c *Context) RunMEFFullTest(cfg *MEFConfig) (*MEFConfigResult, *MEFPerfResu
 		return nil, nil, err
 	}
 
-	return newMEFConfigResult(&cConfig), newMEFPerfResult(&cPerf), nil
+	config := newMEFConfigResult(&cConfig)
+	if !config.OverallPassed {
+		return config, nil, nil
+	}
+	return config, newMEFPerfResult(&cPerf), nil
 }
 
 // cMEFConfig is the dataplane's own configuration with cfg applied over it.
