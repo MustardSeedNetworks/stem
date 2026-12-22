@@ -361,7 +361,7 @@
         },
         "certify": {
           "name": "Compliance (RFC 2889 / 6349 / TSN)",
-          "pitch": "RFC 2889 switch forwarding, caching, learning and congestion; RFC 6349 TCP throughput; and TSN timing, isolation and latency."
+          "pitch": "RFC 2889 switch forwarding, caching, learning and congestion; RFC 6349 TCP throughput; and round-trip latency against TSN limits."
         }
       }
     }

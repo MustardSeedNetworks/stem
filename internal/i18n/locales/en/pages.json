@@ -4,7 +4,7 @@
     "label": "Throughput (RFC 2544)"
   },
   "certify": {
-    "description": "RFC 2889 forwarding, RFC 6349 TCP throughput, and TSN time-sensitive networking certification.",
+    "description": "RFC 2889 forwarding, RFC 6349 TCP throughput, and round-trip latency against TSN limits.",
     "label": "Compliance (RFC 2889 / 6349 / TSN)"
   },
   "history": {

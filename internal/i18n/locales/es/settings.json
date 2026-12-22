@@ -292,26 +292,11 @@
       }
     },
     "tsn": {
-      "title": "TSN 802.1Qbv",
-      "timing": {
-        "name": "Temporizado de Compuertas",
-        "desc": "Verificación de programacion de compuertas",
-        "tooltip": "Verificar la precision de la programacion del Time-Aware Shaper."
-      },
-      "isolation": {
-        "name": "Aislamiento de Trafico",
-        "desc": "Separación de prioridades",
-        "tooltip": "Verificar el aislamiento de clases de trafico entre flujos programados y de mejor esfuerzo."
-      },
+      "title": "Latency TSN",
       "latency": {
-        "name": "Latency Programada",
-        "desc": "Retardo limitado",
-        "tooltip": "Medir la latency del peor caso para clases de trafico programadas."
-      },
-      "full": {
-        "name": "Suite Completa",
-        "desc": "Validación TSN completa",
-        "tooltip": "Ejecutar todas las pruebas TSN para validar la configuración de Time-Sensitive Networking."
+        "name": "Latency de ida y vuelta",
+        "desc": "Latency, jitter y pérdida frente a sus límites",
+        "tooltip": "Medir la latency de ida y vuelta, el jitter y la pérdida de tramas frente a sus límites. No se miden los tiempos de las compuertas ni la sincronización de relojes."
       }
     },
     "trafficgen": {
@@ -527,39 +512,17 @@
         "frameSize": "Tamaño de trama"
       },
       "timing": {
-        "title": "Requisitos de temporización",
+        "title": "Límites",
         "maxLatency": "Latency máxima (ns)",
-        "maxJitter": "Jitter máximo (ns)"
-      },
-      "ptp": {
-        "title": "Sincronización PTP",
-        "enable": "Activar marcas de tiempo PTP (IEEE 1588)",
-        "require": "Exigir la sincronización PTP antes de la prueba",
-        "syncOffset": "Desfase máximo de sincronización (ns)"
-      },
-      "scheduling": {
-        "title": "Planificación del tráfico (802.1Qbv)",
-        "preemption": "Activar la preempción de tramas (802.1Qbu)",
-        "cycleTime": "Tiempo de ciclo",
-        "trafficClass": "Clase de tráfico",
-        "numClasses": "Número de clases de tráfico",
-        "baseTime": "Tiempo base (ns)"
+        "maxJitter": "Jitter máximo (ns)",
+        "maxLoss": "Pérdida máxima (%)"
       },
       "tests": {
-        "latency": "Latency",
-        "jitter": "Jitter",
-        "sync": "Verificación de sincronización",
-        "preemption": "Preempción",
-        "scheduling": "Planificación"
+        "latency": "Latency de ida y vuelta"
       },
       "summary": {
         "frameSize": "Tamaño de trama: {{size}} bytes",
-        "timing": "Temporización: ≤{{latency}} de latency | ≤{{jitter}} de jitter",
-        "ptpDisabled": "PTP: desactivado",
-        "ptpEnabled": "PTP: activado | Desfase máximo: {{offset}}",
-        "ptpRequired": "PTP: activado (obligatorio) | Desfase máximo: {{offset}}",
-        "scheduling": "Planificación: ciclo {{cycle}} | TC {{trafficClass}}",
-        "schedulingPreemption": "Planificación: ciclo {{cycle}} | TC {{trafficClass}} | preempción activada",
+        "timing": "Límites: ≤{{latency}} de latency | ≤{{jitter}} de jitter | ≤{{loss}} % de pérdida",
         "duration": "Duración: {{duration}} s + {{warmup}} s de calentamiento"
       }
     },

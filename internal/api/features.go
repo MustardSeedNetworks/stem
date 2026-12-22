@@ -63,10 +63,7 @@ func featuresByTestType() map[string]string {
 		"rfc2889_congestion": license.FeatureRFC2889,
 		"rfc6349_throughput": license.FeatureRFC6349,
 		"rfc6349_path":       license.FeatureRFC6349,
-		"tsn_timing":         license.FeatureTSN,
-		"tsn_isolation":      license.FeatureTSN,
 		"tsn_latency":        license.FeatureTSN,
-		"tsn":                license.FeatureTSN,
 
 		// Custom traffic generation.
 		"custom_stream": license.FeatureTrafficGen,

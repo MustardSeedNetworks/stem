@@ -281,33 +281,6 @@ func (r *Y1731LoopbackResult) Judge() modtypes.Judgement {
 }
 
 // Judge applies the dataplane's verdict to a test that timed frames.
-func (r *TSNTimingResult) Judge() modtypes.Judgement {
-	if r.Samples == 0 {
-		return notMeasured(ErrNoFramesReturned)
-	}
-	return judgeCriteria(r.GateTimingPassed)
-}
-
-// Judge applies the dataplane's verdict to a test whose every class was sent.
-func (r *TSNIsolationResult) Judge() modtypes.Judgement {
-	classes := r.ClassResults[:min(int(r.NumClasses), len(r.ClassResults))]
-	if len(classes) == 0 {
-		return notMeasured(ErrNoTrialsRun)
-	}
-	var received uint64
-	for _, class := range classes {
-		if class.FramesTx == 0 {
-			return notMeasured(ErrNoTrialsRun)
-		}
-		received += class.FramesRx
-	}
-	if received == 0 {
-		return notMeasured(ErrNoFramesReturned)
-	}
-	return judgeCriteria(r.OverallPassed)
-}
-
-// Judge applies the dataplane's verdict to a test that timed frames.
 func (r *TSNLatencyResult) Judge() modtypes.Judgement {
 	if r.Samples == 0 {
 		return notMeasured(ErrNoFramesReturned)
@@ -315,13 +288,10 @@ func (r *TSNLatencyResult) Judge() modtypes.Judgement {
 	if r.Untimed > 0 {
 		return notAllTimed(r.Untimed, r.Samples)
 	}
-	return judgeCriteria(r.OverallPassed)
-}
-
-// Judge applies the suite's own verdict, which covers every phase.
-func (r *TSNFullResult) Judge() modtypes.Judgement {
-	if r.TimingResult.Samples == 0 {
-		return notMeasured(ErrNoFramesReturned)
+	if r.OverallPassed && r.GeneratorLimited {
+		return modtypes.Inconclusive(fmt.Sprintf(
+			"this computer sent %.1f%% of line rate of the %.0f%% target; the path met its limits at that load, "+
+				"but was not tested at its target", r.OfferedLoadPct, r.TargetLoadPct))
 	}
 	return judgeCriteria(r.OverallPassed)
 }

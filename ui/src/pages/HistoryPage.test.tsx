@@ -57,6 +57,27 @@ describe('HistoryPage — list + detail', () => {
     expect(screen.getByText('940')).toBeTruthy();
   });
 
+  // Runs of a test type Stem no longer has keep the name they ran under
+  // (stem#2522).
+  it('shows a stored run of a removed test type under its old name', () => {
+    useHistoryStore.setState({
+      results: [
+        {
+          id: 'old',
+          testType: 'tsn_timing',
+          module: 'certify',
+          status: 'completed',
+          verdict: 'pass',
+          completedAt: '2026-12-01T12:00:00Z',
+        },
+      ],
+      lastRecorded: null,
+    });
+    render(<HistoryPage />);
+
+    expect(within(row(/tsn_timing/)).getByText('Passed')).toBeVisible();
+  });
+
   it('shows each test of the run with its verdict, limits and measurements', async () => {
     useHistoryStore.setState({
       results: [

@@ -108,7 +108,7 @@ TEST(y1731_default_mep_meg_id)
 }
 
 /* ============================================================================
- * TSN Gate Control List Tests
+ * TSN Tests
  * ============================================================================ */
 
 TEST(tsn_default_config_values)
@@ -116,25 +116,15 @@ TEST(tsn_default_config_values)
     tsn_config_t config;
     tsn_default_config(&config);
 
-    ASSERT_EQ(1000000, config.gcl.cycle_time_ns); /* 1ms */
-    ASSERT_GT(config.gcl.entry_count, 0);
-    ASSERT_TRUE(config.verify_gcl);
+    ASSERT_EQ(1000000u, config.max_latency_ns);
+    ASSERT_EQ(100000u, config.max_jitter_ns);
+    ASSERT_TRUE(config.frame_size >= EXTENDED_MIN_FRAME_SIZE);
 }
 
 TEST(tsn_default_config_null)
 {
     tsn_default_config(NULL);
     ASSERT_TRUE(1);
-}
-
-TEST(tsn_gcl_cycle_time)
-{
-    tsn_config_t config;
-    tsn_default_config(&config);
-
-    /* Cycle time should be reasonable (1us to 1s) */
-    ASSERT_GT(config.gcl.cycle_time_ns, 1000);       /* > 1us */
-    ASSERT_LT(config.gcl.cycle_time_ns, 1000000000); /* < 1s */
 }
 
 /* ============================================================================
@@ -454,7 +444,6 @@ int main(void)
     TEST_SUITE("TSN Configuration");
     RUN_TEST(tsn_default_config_values);
     RUN_TEST(tsn_default_config_null);
-    RUN_TEST(tsn_gcl_cycle_time);
 
     TEST_SUITE("MEF Configuration");
     RUN_TEST(mef_default_config_values);

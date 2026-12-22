@@ -10,6 +10,7 @@
  */
 
 #include <errno.h>
+#include <inttypes.h>
 #include <math.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -109,7 +110,6 @@ uint64_t custom_get_tx_timestamp(const uint8_t *data, uint32_t len, const char *
 /* Forward declarations for pacing.c */
 typedef struct pacing_ctx  pacing_ctx_t;
 typedef struct trial_timer trial_timer_t;
-typedef struct seq_tracker seq_tracker_t;
 
 pacing_ctx_t *pacing_create(uint64_t line_rate_bps, double frame_size, double rate_pct);
 void          pacing_set_rate(pacing_ctx_t *ctx, double rate_pct);
@@ -127,12 +127,6 @@ bool           trial_timer_expired(trial_timer_t *timer);
 bool           trial_timer_in_warmup(const trial_timer_t *timer);
 double         trial_timer_elapsed(const trial_timer_t *timer);
 void           trial_timer_destroy(trial_timer_t *timer);
-
-seq_tracker_t *rfc2544_seq_tracker_create(uint32_t capacity);
-void           rfc2544_seq_tracker_record(seq_tracker_t *tracker, uint32_t seq_num);
-void rfc2544_seq_tracker_stats(const seq_tracker_t *tracker, uint32_t expected, uint32_t *received,
-                               uint32_t *lost, double *loss_pct);
-void rfc2544_seq_tracker_destroy(seq_tracker_t *tracker);
 
 /*
  * calc_max_pps comes from rfc2544_internal.h and the y1564_* entry points from
@@ -902,9 +896,10 @@ int rfc2544_run(rfc2544_ctx_t *ctx)
 typedef struct {
     const char         *signature;        /* NULL for the RFC 2544 payload */
     uint64_t            measured_from_ns; /* UINT64_MAX until a measured frame is sent */
-    seq_tracker_t      *tracker;
+    frames_seen_t      *seen;
     uint64_t            packets_recv;
-    latency_recorder_t *latency; /* NULL when latency is not measured */
+    uint64_t            duplicates; /* Copies of frames already counted */
+    latency_recorder_t *latency;    /* NULL when latency is not measured */
 } trial_rx_t;
 
 static void trial_receive_measured(rfc2544_ctx_t *ctx, worker_ctx_t *wctx, packet_t *rx_pkts,
@@ -926,7 +921,12 @@ static void trial_receive_measured(rfc2544_ctx_t *ctx, worker_ctx_t *wctx, packe
         }
         uint32_t seq = rx->signature ? custom_get_seq_num(data, len, rx->signature)
                                      : rfc2544_get_seq_num(data, len);
-        rfc2544_seq_tracker_record(rx->tracker, seq);
+        /* A frame counts once however often it comes back, or a path that
+         * duplicates some frames hides the loss of others (stem#2534). */
+        if (!frames_seen_first(rx->seen, seq)) {
+            rx->duplicates++;
+            continue;
+        }
         rx->packets_recv++;
         if (rx->latency) {
             latency_record(rx->latency, tx_ts, rx_pkts[i].timestamp);
@@ -966,6 +966,10 @@ static void drain_stragglers(rfc2544_ctx_t *ctx, worker_ctx_t *wctx, packet_t *r
     while (rx->packets_recv < packets_sent && !ctx->cancel_requested &&
            get_timestamp_ns() < deadline) {
         trial_receive_measured(ctx, wctx, rx_pkts, rx);
+    }
+    if (rx->duplicates > 0) {
+        rfc2544_log(LOG_WARN, "%" PRIu64 " frames came back more than once; each is counted once",
+                    rx->duplicates);
     }
 }
 
@@ -1064,14 +1068,8 @@ int run_trial_mix(rfc2544_ctx_t *ctx, const imix_config_t *mix, double rate_pct,
         return -ENOMEM;
     }
 
-    /* Create sequence tracker (use uint64_t to avoid overflow at high rates) */
-    uint64_t expected_packets =
-        (uint64_t)(imix_max_pps(ctx->line_rate, mix) * rate_pct / 100.0 * duration_sec);
-    /* Cap tracker capacity to uint32_t max (4B packets is sufficient for any test) */
-    uint32_t tracker_capacity =
-        (expected_packets + 1000 > UINT32_MAX) ? UINT32_MAX : (uint32_t)(expected_packets + 1000);
-    seq_tracker_t *tracker = rfc2544_seq_tracker_create(tracker_capacity);
-    if (!tracker) {
+    frames_seen_t *seen = frames_seen_create();
+    if (!seen) {
         trial_timer_destroy(timer);
         pacing_destroy(pacer);
         free_mix_templates(&templates);
@@ -1083,7 +1081,7 @@ int run_trial_mix(rfc2544_ctx_t *ctx, const imix_config_t *mix, double rate_pct,
     const uint32_t slot_size = IMIX_MAX_FRAME_SIZE - RFC2544_FCS_SIZE;
     uint8_t       *slots     = malloc((size_t)TX_BURST_MAX * slot_size);
     if (!slots) {
-        rfc2544_seq_tracker_destroy(tracker);
+        free(seen);
         trial_timer_destroy(timer);
         pacing_destroy(pacer);
         free_mix_templates(&templates);
@@ -1104,7 +1102,7 @@ int run_trial_mix(rfc2544_ctx_t *ctx, const imix_config_t *mix, double rate_pct,
         latency = latency_recorder_create();
         if (!latency) {
             free(slots);
-            rfc2544_seq_tracker_destroy(tracker);
+            free(seen);
             trial_timer_destroy(timer);
             pacing_destroy(pacer);
             free_mix_templates(&templates);
@@ -1114,7 +1112,7 @@ int run_trial_mix(rfc2544_ctx_t *ctx, const imix_config_t *mix, double rate_pct,
 
     trial_rx_t rx = {
         .measured_from_ns = UINT64_MAX,
-        .tracker          = tracker,
+        .seen             = seen,
         .latency          = latency,
     };
 
@@ -1223,7 +1221,7 @@ int run_trial_mix(rfc2544_ctx_t *ctx, const imix_config_t *mix, double rate_pct,
     /* Cleanup */
     free(slots);
     free(latency);
-    rfc2544_seq_tracker_destroy(tracker);
+    free(seen);
     trial_timer_destroy(timer);
     pacing_destroy(pacer);
     free_mix_templates(&templates);
@@ -1293,13 +1291,8 @@ int run_trial_custom(rfc2544_ctx_t *ctx, uint32_t frame_size, double rate_pct,
         return -ENOMEM;
     }
 
-    /* Create sequence tracker */
-    uint64_t expected_packets =
-        (uint64_t)(calc_max_pps(ctx->line_rate, frame_size) * rate_pct / 100.0 * duration_sec);
-    uint32_t tracker_capacity =
-        (expected_packets + 1000 > UINT32_MAX) ? UINT32_MAX : (uint32_t)(expected_packets + 1000);
-    seq_tracker_t *tracker = rfc2544_seq_tracker_create(tracker_capacity);
-    if (!tracker) {
+    frames_seen_t *seen = frames_seen_create();
+    if (!seen) {
         trial_timer_destroy(timer);
         pacing_destroy(pacer);
         free(pkt_buffer);
@@ -1310,7 +1303,7 @@ int run_trial_custom(rfc2544_ctx_t *ctx, uint32_t frame_size, double rate_pct,
     const size_t offset = (uint8_t *)payload - pkt_buffer;
     uint8_t     *slots  = malloc((size_t)TX_BURST_MAX * packet_size);
     if (!slots) {
-        rfc2544_seq_tracker_destroy(tracker);
+        free(seen);
         trial_timer_destroy(timer);
         pacing_destroy(pacer);
         free(pkt_buffer);
@@ -1327,7 +1320,7 @@ int run_trial_custom(rfc2544_ctx_t *ctx, uint32_t frame_size, double rate_pct,
         latency = latency_recorder_create();
         if (!latency) {
             free(slots);
-            rfc2544_seq_tracker_destroy(tracker);
+            free(seen);
             trial_timer_destroy(timer);
             pacing_destroy(pacer);
             free(pkt_buffer);
@@ -1338,7 +1331,7 @@ int run_trial_custom(rfc2544_ctx_t *ctx, uint32_t frame_size, double rate_pct,
     trial_rx_t rx = {
         .signature        = signature,
         .measured_from_ns = UINT64_MAX,
-        .tracker          = tracker,
+        .seen             = seen,
         .latency          = latency,
     };
 
@@ -1435,7 +1428,7 @@ int run_trial_custom(rfc2544_ctx_t *ctx, uint32_t frame_size, double rate_pct,
     /* Cleanup */
     free(slots);
     free(latency);
-    rfc2544_seq_tracker_destroy(tracker);
+    free(seen);
     trial_timer_destroy(timer);
     pacing_destroy(pacer);
     free(pkt_buffer);
@@ -1521,7 +1514,7 @@ static uint64_t numbered_stream_send(rfc2544_ctx_t *ctx, numbered_stream_t *s, u
     return sent > 0 ? (uint64_t)sent : 0;
 }
 
-/* Read what has come back of this stream; `outage` may be NULL. */
+/* Read what has come back of this stream; returns how many frames were new. */
 static uint64_t numbered_stream_receive(rfc2544_ctx_t *ctx, numbered_stream_t *s, outage_t *outage)
 {
     worker_ctx_t *wctx     = &ctx->workers[0];
@@ -1537,9 +1530,8 @@ static uint64_t numbered_stream_receive(rfc2544_ctx_t *ctx, numbered_stream_t *s
         if (tx_ns < s->started_ns) {
             continue; /* An earlier trial's */
         }
-        returned++;
-        if (outage) {
-            outage_received(outage, rfc2544_get_seq_num(data, len), tx_ns);
+        if (outage_received(outage, rfc2544_get_seq_num(data, len), tx_ns)) {
+            returned++;
         }
     }
     if (count > 0) {
@@ -1633,6 +1625,8 @@ static void rest_until(const rfc2544_ctx_t *ctx, uint64_t deadline_ns)
 int run_burst(rfc2544_ctx_t *ctx, uint32_t frame_size, uint64_t frames, burst_outcome_t *out)
 {
     memset(out, 0, sizeof(*out));
+    outage_t outage;
+    outage_init(&outage);
     numbered_stream_t s;
     int               ret = numbered_stream_open(ctx, frame_size, 100.0, &s);
     if (ret < 0) {
@@ -1645,12 +1639,12 @@ int run_burst(rfc2544_ctx_t *ctx, uint32_t frame_size, uint64_t frames, burst_ou
         const uint32_t due = pacing_wait(s.pacer, TX_BURST_MAX, &tx_ns);
         out->frames_sent += numbered_stream_send(ctx, &s, out->frames_sent,
                                                  due < left ? due : (uint32_t)left, tx_ns);
-        out->frames_returned += numbered_stream_receive(ctx, &s, NULL);
+        out->frames_returned += numbered_stream_receive(ctx, &s, &outage);
     }
     const uint64_t ended_ns = get_timestamp_ns();
     while (out->frames_returned < out->frames_sent && !ctx->cancel_requested &&
            get_timestamp_ns() < ended_ns + STRAGGLER_WAIT_NS) {
-        out->frames_returned += numbered_stream_receive(ctx, &s, NULL);
+        out->frames_returned += numbered_stream_receive(ctx, &s, &outage);
     }
     out->host_drops          = kernel_drops(ctx, &ctx->workers[0]);
     const uint64_t rested_ns = ended_ns + BURST_REST_NS;
@@ -1715,8 +1709,8 @@ int run_probe_trial(rfc2544_ctx_t *ctx, uint32_t frame_size, uint32_t count, uin
         return -EINVAL;
     }
 
-    seq_tracker_t *tracker = rfc2544_seq_tracker_create(count);
-    if (!tracker) {
+    frames_seen_t *seen = frames_seen_create();
+    if (!seen) {
         free(pkt_buffer);
         return -ENOMEM;
     }
@@ -1725,7 +1719,7 @@ int run_probe_trial(rfc2544_ctx_t *ctx, uint32_t frame_size, uint32_t count, uin
     if (ctx->config.measure_latency) {
         latency = latency_recorder_create();
         if (!latency) {
-            rfc2544_seq_tracker_destroy(tracker);
+            free(seen);
             free(pkt_buffer);
             return -ENOMEM;
         }
@@ -1734,7 +1728,7 @@ int run_probe_trial(rfc2544_ctx_t *ctx, uint32_t frame_size, uint32_t count, uin
     trial_rx_t rx = {
         .signature        = signature,
         .measured_from_ns = UINT64_MAX,
-        .tracker          = tracker,
+        .seen             = seen,
         .latency          = latency,
     };
 
@@ -1796,7 +1790,7 @@ int run_probe_trial(rfc2544_ctx_t *ctx, uint32_t frame_size, uint32_t count, uin
                 rx.packets_recv, result->loss_pct);
 
     free(latency);
-    rfc2544_seq_tracker_destroy(tracker);
+    free(seen);
     free(pkt_buffer);
 
     return ret;

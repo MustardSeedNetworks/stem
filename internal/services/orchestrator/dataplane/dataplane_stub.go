@@ -449,58 +449,18 @@ type MEFPerfResult struct {
 
 // TSN configuration and results
 
-// TSNConfig holds the parameters for a TSN test exercising 802.1Qbv gate
-// scheduling and 802.1AS time synchronization.
+// TSNConfig holds the parameters of a TSN round-trip latency test.
 type TSNConfig struct {
-	DurationSec       uint32
-	WarmupSec         uint32
-	FrameSize         uint32
-	MaxLatencyNs      uint32
-	MaxJitterNs       uint32
-	RequirePTPSync    bool
-	MaxSyncOffsetNs   uint32
-	PTPEnabled        bool
-	PreemptionEnabled bool
-	NumTrafficClasses uint32
-	BaseTimeNs        uint64
-	CycleTimeNs       uint32
-	TrafficClass      uint32
+	DurationSec  uint32
+	WarmupSec    uint32
+	FrameSize    uint32
+	MaxLatencyNs uint32
+	MaxJitterNs  uint32
+	MaxLossPct   float64
 }
 
-// TSNTimingResult is the outcome of the TSN gate-timing-accuracy test.
-type TSNTimingResult struct {
-	CyclesTested       uint32
-	TimingErrors       uint32
-	MaxGateDeviationNs float64
-	AvgGateDeviationNs float64
-	Samples            uint32 // frames timed; the deviations are 0 without any
-	GateTimingPassed   bool
-}
-
-// TSNClassResult is the per-traffic-class outcome of a TSN isolation test:
-// how much a class's frames were interfered with by other traffic classes.
-type TSNClassResult struct {
-	FramesTx         uint64
-	FramesRx         uint64
-	FramesInterfered uint64
-	IsolationPct     float64
-	LatencyAvgNs     float64
-	LatencyMaxNs     float64
-	Passed           bool
-}
-
-// TSNIsolationResult is the aggregated outcome of the TSN class-isolation
-// test across NumClasses traffic classes.
-type TSNIsolationResult struct {
-	NumClasses    uint32
-	ClassResults  [8]TSNClassResult
-	OverallPassed bool
-}
-
-// TSNLatencyResult is the per-traffic-class latency distribution measured
-// during a TSN test.
+// TSNLatencyResult is the round-trip latency measured by a TSN test.
 type TSNLatencyResult struct {
-	TrafficClass       uint32
 	Samples            uint64  // frames timed
 	Untimed            uint64  // frames back whose latency could not be taken
 	PercentileErrorPct float64 // how high Latency99Ns and Latency999Ns can read
@@ -510,29 +470,18 @@ type TSNLatencyResult struct {
 	Latency99Ns        float64
 	Latency999Ns       float64
 	JitterNs           float64
-	LatencyPassed      bool
-	JitterPassed       bool
-	OverallPassed      bool
-}
-
-// TSNPTPResult is the outcome of the 802.1AS PTP clock-synchronization
-// accuracy test.
-type TSNPTPResult struct {
-	Samples        uint32
-	OffsetAvgNs    float64
-	OffsetMaxNs    float64
-	OffsetStddevNs float64
-	SyncAchieved   bool
-}
-
-// TSNFullResult combines the timing, isolation, per-class latency, and PTP
-// results of a full TSN test run.
-type TSNFullResult struct {
-	TimingResult    TSNTimingResult
-	IsolationResult TSNIsolationResult
-	LatencyResults  [8]TSNLatencyResult
-	PTPResult       TSNPTPResult
-	OverallPassed   bool
+	// The load the limits were to be tested at and the load that was sent, in
+	// percent of line rate.
+	TargetLoadPct    float64
+	OfferedLoadPct   float64
+	GeneratorLimited bool // this computer fell short of the target
+	FramesTx         uint64
+	FramesRx         uint64
+	LossPct          float64
+	LatencyPassed    bool
+	JitterPassed     bool
+	LossPassed       bool
+	OverallPassed    bool
 }
 
 // Traffic generation configuration and results
@@ -861,23 +810,8 @@ func (c *Context) RunMEFFullTest(_ *MEFConfig) (*MEFConfigResult, *MEFPerfResult
 	return nil, nil, ErrNotSupported
 }
 
-// RunTSNGateTimingTest executes TSN gate timing test (stub).
-func (c *Context) RunTSNGateTimingTest(_ *TSNConfig) (*TSNTimingResult, error) {
-	return nil, ErrNotSupported
-}
-
-// RunTSNIsolationTest executes TSN isolation test (stub).
-func (c *Context) RunTSNIsolationTest(_ *TSNConfig) (*TSNIsolationResult, error) {
-	return nil, ErrNotSupported
-}
-
 // RunTSNLatencyTest executes TSN latency test (stub).
 func (c *Context) RunTSNLatencyTest(_ *TSNConfig) (*TSNLatencyResult, error) {
-	return nil, ErrNotSupported
-}
-
-// RunTSNFullTest executes TSN full test (stub).
-func (c *Context) RunTSNFullTest(_ *TSNConfig) (*TSNFullResult, error) {
 	return nil, ErrNotSupported
 }
 

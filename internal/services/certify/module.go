@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 
-// Package certify implements the Certify module for compliance certification.
-// This module owns RFC 2889 switch tests, RFC 6349 TCP tests, and TSN 802.1Qbv tests.
+// Package certify implements the Certify module, which tests against limits. It certifies nothing.
+// This module owns RFC 2889 switch tests, RFC 6349 TCP tests, and the TSN latency test.
 package certify
 
 import "slices"
@@ -30,10 +30,7 @@ const (
 	TestRFC2889Congestion = "rfc2889_congestion"
 	TestRFC6349Throughput = "rfc6349_throughput"
 	TestRFC6349Path       = "rfc6349_path"
-	TestTSNTiming         = "tsn_timing"
-	TestTSNIsolation      = "tsn_isolation"
 	TestTSNLatency        = "tsn_latency"
-	TestTSN               = "tsn"
 )
 
 func testTypes() []string {
@@ -47,11 +44,8 @@ func testTypes() []string {
 		// RFC 6349 TCP
 		TestRFC6349Throughput,
 		TestRFC6349Path,
-		// TSN 802.1Qbv
-		TestTSNTiming,
-		TestTSNIsolation,
+		// TSN
 		TestTSNLatency,
-		TestTSN,
 	}
 }
 
@@ -67,14 +61,11 @@ func testDescriptions() map[string]string {
 		TestRFC6349Throughput: "RFC 6349 TCP throughput (BDP analysis)",
 		TestRFC6349Path:       "RFC 6349 Path analysis (RTT/bandwidth)",
 		// TSN
-		TestTSNTiming:    "IEEE 802.1Qbv Gate timing accuracy",
-		TestTSNIsolation: "IEEE 802.1Qbv Traffic class isolation",
-		TestTSNLatency:   "IEEE 802.1Qbv Scheduled latency",
-		TestTSN:          "IEEE 802.1Qbv Full TSN test suite",
+		TestTSNLatency: "TSN round-trip latency, jitter and loss",
 	}
 }
 
-// Module implements the services.Module interface for compliance certification.
+// Module implements the services.Module interface for the Certify tests.
 type Module struct{}
 
 // New creates a new Certify module instance.
@@ -94,7 +85,7 @@ func (m *Module) DisplayName() string {
 
 // Description returns a brief description of the module's purpose.
 func (m *Module) Description() string {
-	return "Compliance certification - RFC 2889 switch, RFC 6349 TCP, and TSN 802.1Qbv tests"
+	return "RFC 2889 switch, RFC 6349 TCP, and TSN round-trip latency tests against limits"
 }
 
 // Color returns the module's UI color in hex format.

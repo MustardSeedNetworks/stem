@@ -74,7 +74,7 @@ func TestUnlicensedTestStartIsRefusedWithTheWayToUnlockIt(t *testing.T) {
 		"y1731_delay":        license.FeatureY1731,
 		"rfc2889_forwarding": license.FeatureRFC2889,
 		"rfc6349_throughput": license.FeatureRFC6349,
-		"tsn_timing":         license.FeatureTSN,
+		"tsn_latency":        license.FeatureTSN,
 		"custom_stream":      license.FeatureTrafficGen,
 	} {
 		t.Run(testType, func(t *testing.T) {

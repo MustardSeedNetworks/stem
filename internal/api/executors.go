@@ -296,14 +296,7 @@ func populateTSNParams(modCfg *modtypes.TestConfig, c *TSNTestConfig) {
 	modCfg.Params["frame_size"] = c.FrameSize
 	modCfg.Params["max_latency_ns"] = c.MaxLatencyNs
 	modCfg.Params["max_jitter_ns"] = c.MaxJitterNs
-	modCfg.Params["require_ptp_sync"] = c.RequirePTPSync
-	modCfg.Params["max_sync_offset_ns"] = c.MaxSyncOffsetNs
-	modCfg.Params["ptp_enabled"] = c.PTPEnabled
-	modCfg.Params["preemption_enabled"] = c.PreemptionEnabled
-	modCfg.Params["num_traffic_classes"] = c.NumTrafficClasses
-	modCfg.Params["base_time_ns"] = c.BaseTimeNs
-	modCfg.Params["cycle_time_ns"] = c.CycleTimeNs
-	modCfg.Params["traffic_class"] = c.TrafficClass
+	modCfg.Params["max_loss_pct"] = c.MaxLossPct
 }
 
 // populateTrafficGenParams populates the params map with TrafficGen config.

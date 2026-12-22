@@ -3,6 +3,7 @@
 package api
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"net/http"
@@ -130,7 +131,7 @@ func (s *Server) stepsAllowed(w http.ResponseWriter, r *http.Request, steps []Ru
 			).WithField("frameSize"))
 			return false
 		}
-		if settingErr := validateFrameLossStep(step); settingErr != nil {
+		if settingErr := cmp.Or(validateFrameLossStep(step), validateTestSettings(step)); settingErr != nil {
 			writeError(w, r, settingErr)
 			return false
 		}

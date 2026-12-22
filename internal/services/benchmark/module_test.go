@@ -145,7 +145,7 @@ func TestModuleCanRunInvalid(t *testing.T) {
 		"y1731_loss",         // Measure module.
 		"rfc2889_forwarding", // Certify module.
 		"rfc6349_throughput", // Certify module.
-		"tsn_timing",         // Certify module.
+		"tsn_latency",        // Certify module.
 		"custom_stream",      // TrafficGen module.
 		"reflect",            // Reflector module.
 		"invalid",            // Nonexistent.

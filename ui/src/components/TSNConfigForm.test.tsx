@@ -3,8 +3,7 @@
  * TestSummarySection is now the shared TestSummary, so the last inline copy
  * of that block is gone.
  *
- * TSN's terms are standard numbers (802.1Qbv, 802.1Qbu, IEEE 1588) and the
- * metrics the DNT list already protects, so Spanish translates around them.
+ * TSN's metrics are on the DNT list, so Spanish translates around them.
  */
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -18,7 +17,7 @@ function renderForm() {
     <TSNConfigForm
       config={defaultTSNConfig}
       setConfig={() => {}}
-      selectedTests={['tsn_latency', 'tsn_scheduling']}
+      selectedTests={['tsn_latency']}
     />,
   );
 }
@@ -30,24 +29,35 @@ afterEach(async () => {
 describe('TSNConfigForm — i18n', () => {
   it('renders its labels from the locale files', () => {
     renderForm();
-    expect(screen.getByText('PTP Synchronization')).toBeInTheDocument();
-    expect(screen.getByText('Traffic Scheduling (802.1Qbv)')).toBeInTheDocument();
+    expect(screen.getByText('Limits')).toBeInTheDocument();
+    expect(screen.getByLabelText('Max Latency (ns)')).toBeInTheDocument();
   });
 
   it('follows the active language instead of staying English', async () => {
     await i18n.changeLanguage('es');
     renderForm();
 
-    expect(screen.getByText('Sincronización PTP')).toBeInTheDocument();
-    expect(screen.queryByText('PTP Synchronization')).not.toBeInTheDocument();
+    expect(screen.getByText('Límites')).toBeInTheDocument();
+    expect(screen.queryByText('Limits')).not.toBeInTheDocument();
   });
 
-  it('keeps the standard numbers verbatim', async () => {
-    await i18n.changeLanguage('es');
+  it('allows no loss unless the operator does', () => {
     renderForm();
+    expect(screen.getByLabelText('Max Loss (%)')).toHaveValue(0);
+    expect(screen.getByText(/≤0% loss/)).toBeInTheDocument();
+  });
 
-    expect(screen.getByText('Planificación del tráfico (802.1Qbv)')).toBeInTheDocument();
-    expect(screen.getByRole('button', { description: /IEEE 1588/ })).toBeInTheDocument();
+  // Nothing measures these, so the form must not offer them (stem#2522).
+  it('offers no gate, PTP, preemption or traffic class setting', () => {
+    renderForm();
+    const fields = [...screen.getByTestId('tsn-config-form').querySelectorAll('input[name]')];
+    expect(fields.map((field) => field.getAttribute('name'))).toEqual([
+      'duration',
+      'warmup',
+      'maxLatencyNs',
+      'maxJitterNs',
+      'maxLossPct',
+    ]);
   });
 
   it('uses the shared summary, so no form is left with its own copy', () => {

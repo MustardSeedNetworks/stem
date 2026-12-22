@@ -258,7 +258,7 @@ describe('help for the page it is opened on', () => {
     '/tests/servicetest': 'Y.1564 Service Configuration Test',
     '/tests/trafficgen': 'Custom Traffic Stream',
     '/tests/measure': 'Frame Delay Measurement',
-    '/tests/certify': 'TSN Full Validation Suite',
+    '/tests/certify': 'TSN Round-Trip Latency Test',
     '/results': 'Results',
   };
   const cases = ['en', 'es'].flatMap((language) =>

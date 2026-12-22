@@ -65,12 +65,12 @@ static void settle(outage_t *o)
     o->base++;
 }
 
-void outage_received(outage_t *o, uint32_t seq, uint64_t tx_ns)
+bool outage_received(outage_t *o, uint32_t seq, uint64_t tx_ns)
 {
     /* The frame carries 32 bits of a number that a long run at 10 Gb/s wraps. */
     const int64_t full = (int64_t)o->top + (int32_t)(seq - (uint32_t)o->top);
     if (full < (int64_t)o->base) {
-        return; /* A duplicate, or later than any reordering */
+        return false; /* A duplicate, or later than any reordering */
     }
     const uint64_t number = (uint64_t)full;
     while (o->base < o->top && number - o->base >= OUTAGE_REORDER) {
@@ -81,10 +81,14 @@ void outage_received(outage_t *o, uint32_t seq, uint64_t tx_ns)
         o->missing += skipped;
         o->base += skipped;
     }
+    if (o->tx_ns[number % OUTAGE_REORDER] != 0) {
+        return false;
+    }
     o->tx_ns[number % OUTAGE_REORDER] = tx_ns;
     if (number >= o->top) {
         o->top = number + 1;
     }
+    return true;
 }
 
 void outage_finish(outage_t *o, uint64_t frames_sent)

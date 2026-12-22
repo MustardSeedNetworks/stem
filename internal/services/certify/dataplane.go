@@ -36,8 +36,5 @@ type rfc6349Runner interface {
 }
 
 type tsnRunner interface {
-	RunTSNGateTimingTest(cfg *dataplane.TSNConfig) (*dataplane.TSNTimingResult, error)
-	RunTSNIsolationTest(cfg *dataplane.TSNConfig) (*dataplane.TSNIsolationResult, error)
 	RunTSNLatencyTest(cfg *dataplane.TSNConfig) (*dataplane.TSNLatencyResult, error)
-	RunTSNFullTest(cfg *dataplane.TSNConfig) (*dataplane.TSNFullResult, error)
 }

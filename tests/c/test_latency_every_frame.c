@@ -71,7 +71,7 @@ static bool tsn_latency(rfc2544_ctx_t *ctx)
     config.max_latency_ns = LIMIT_NS;
     config.max_jitter_ns  = LIMIT_NS;
     tsn_latency_result_t result;
-    return tsn_scheduled_latency_test(ctx, &config, 0, &result) == 0 && result.overall_passed;
+    return tsn_latency_test(ctx, &config, &result) == 0 && result.overall_passed;
 }
 
 static mef_config_t mef_service(void)

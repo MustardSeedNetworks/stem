@@ -139,6 +139,13 @@ bool y1564_is_valid_response(void *pkt, uint32_t len, void *cfg)
     return false;
 }
 
+uint32_t y1564_get_seq_num(void *pkt, uint32_t len)
+{
+    (void)pkt;
+    (void)len;
+    return 0;
+}
+
 int y1564_get_service_id(void *pkt, uint32_t len)
 {
     (void)pkt;

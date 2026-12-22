@@ -47,7 +47,7 @@ results comparable and contractually meaningful.`,
 
 func mefConfigUsage() testHelpUsage {
 	return testHelpUsage{
-		WhenToUse: `• MEF-certified service validation
+		WhenToUse: `• MEF service validation
 • Multi-CoS service testing
 • Carrier service acceptance`,
 		WhenNotToUse: `• Simple single-class services (Y.1564 may suffice)`,
@@ -186,9 +186,9 @@ func mefFull() TestHelp {
 
 		TechDesc: `Runs the complete MEF test suite including Service Configuration
 Test followed by Service Performance Test. This is the full validation sequence
-for MEF-certified ethernet services.`,
+for MEF Ethernet services.`,
 
-		LaymanDesc: `The complete MEF certification test - everything in one run.
+		LaymanDesc: `Every MEF test in one run.
 
 Runs both:
 1. Configuration Test - verify service is set up right

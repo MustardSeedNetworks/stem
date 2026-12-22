@@ -52,7 +52,6 @@ const (
 	testTypeY1564Config    = "y1564_config"
 	testTypeY1564          = "y1564"
 	testTypeY1564Perf      = "y1564_perf"
-	testTypeTSN            = "tsn"
 	testTypeMEF            = "mef"
 )
 

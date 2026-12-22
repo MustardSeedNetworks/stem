@@ -113,7 +113,7 @@ const cases = [
     Harness: harness<TSNConfig>(TSNSection, defaultTSNConfig),
     picker: 'tsn',
     form: 'tsn-config-form',
-    ids: ['tsn_timing', 'tsn_isolation', 'tsn_latency', 'tsn'],
+    ids: ['tsn_latency'],
   },
 ] as const;
 

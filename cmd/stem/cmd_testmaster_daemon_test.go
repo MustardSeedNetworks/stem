@@ -221,7 +221,7 @@ func TestEveryCLISurfaceCarriesTheVerdict(t *testing.T) {
 				captureStderr(t, func() {
 					stdout = captureStdout(t, func() {
 						err = testCmd([]string{
-							"-i", iface, "--peer", "192.0.2.1", "-t", "tsn", "-d", "1", format,
+							"-i", iface, "--peer", "192.0.2.1", "-t", "tsn_latency", "-d", "1", format,
 						})
 					})
 				})
@@ -241,7 +241,7 @@ func TestEveryCLISurfaceCarriesTheVerdict(t *testing.T) {
 			}
 
 			want := "criteria.maxLatencyNs,maxRateMbps,reason,status,testType,verdict\n1000000,985.25," + tc.judgement.Reason + "," +
-				tc.status + ",tsn," + string(
+				tc.status + ",tsn_latency," + string(
 				tc.judgement.Verdict,
 			)
 			if got := strings.TrimSpace(run("--csv")); got != want {

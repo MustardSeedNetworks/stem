@@ -28,7 +28,7 @@ func TestExtendedFormatsRejectFramesBelowTheirMinimum(t *testing.T) {
 		testType string
 		config   string
 	}{
-		{"tsn", "tsn_isolation", fmt.Sprintf(`{"tsn":{"frameSize":%d}}`, tooSmall)},
+		{"tsn", "tsn_latency", fmt.Sprintf(`{"tsn":{"frameSize":%d}}`, tooSmall)},
 		{"trafficGen", "custom_stream", fmt.Sprintf(`{"trafficGen":{"frameSize":%d}}`, tooSmall)},
 		{"y1564", "y1564", fmt.Sprintf(`{"y1564":{"frameSizes":[%d]}}`, tooSmall)},
 		{"y1731", "y1731_delay", fmt.Sprintf(`{"y1731":{"frameSize":%d}}`, tooSmall)},
@@ -64,7 +64,7 @@ func TestExtendedFormatsAcceptTheMinimumFrame(t *testing.T) {
 
 	config := fmt.Sprintf(`{"tsn":{"frameSize":%d}}`, api.MinExtendedFrameSize)
 	body := fmt.Sprintf(
-		`{"interface":"lo","peer":"192.0.2.1","tests":[{"testType":"tsn_isolation","config":%s}]}`,
+		`{"interface":"lo","peer":"192.0.2.1","tests":[{"testType":"tsn_latency","config":%s}]}`,
 		config)
 	w := startTestRaw(t, s, getTestingAuthToken(t, s), body)
 

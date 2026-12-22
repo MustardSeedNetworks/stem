@@ -348,19 +348,11 @@ func TestBuildTSNConfig(t *testing.T) {
 				FrameSize: 0,
 				Duration:  0,
 				Params: map[string]any{
-					"warmup_sec":          uint32(10),
-					"max_latency_ns":      uint32(500000),
-					"max_jitter_ns":       uint32(50000),
-					"require_ptp_sync":    false,
-					"max_sync_offset_ns":  uint32(500),
-					"ptp_enabled":         false,
-					"preemption_enabled":  true,
-					"num_traffic_classes": uint32(4),
-					"base_time_ns":        uint64(1000000),
-					"cycle_time_ns":       uint32(500000),
-					"traffic_class":       uint32(3),
-					"frame_size":          uint32(256),
-					"duration_sec":        uint32(90),
+					"warmup_sec":     uint32(10),
+					"max_latency_ns": uint32(500000),
+					"max_jitter_ns":  uint32(50000),
+					"frame_size":     uint32(256),
+					"duration_sec":   uint32(90),
 				},
 			},
 			validate: assertTSNCustomParams,
@@ -404,26 +396,11 @@ func assertTSNDefaults(t *testing.T, config *dataplane.TSNConfig) {
 	if config.MaxJitterNs != defaultTSNMaxJitterNs {
 		t.Errorf("MaxJitterNs = %d, want %d", config.MaxJitterNs, defaultTSNMaxJitterNs)
 	}
-	if !config.RequirePTPSync {
-		t.Error("RequirePTPSync should be true by default")
-	}
-	if !config.PTPEnabled {
-		t.Error("PTPEnabled should be true by default")
-	}
-	if config.PreemptionEnabled {
-		t.Error("PreemptionEnabled should be false by default")
-	}
-	if config.NumTrafficClasses != defaultTSNClassCount {
-		t.Errorf("NumTrafficClasses = %d, want %d", config.NumTrafficClasses, defaultTSNClassCount)
-	}
 	if config.DurationSec != defaultTSNDuration {
 		t.Errorf("DurationSec = %d, want %d", config.DurationSec, defaultTSNDuration)
 	}
 	if config.FrameSize != defaultTSNFrameSize {
 		t.Errorf("FrameSize = %d, want %d", config.FrameSize, defaultTSNFrameSize)
-	}
-	if config.TrafficClass != defaultTSNTrafficClass {
-		t.Errorf("TrafficClass = %d, want %d", config.TrafficClass, defaultTSNTrafficClass)
 	}
 }
 
@@ -449,30 +426,6 @@ func assertTSNCustomParams(t *testing.T, config *dataplane.TSNConfig) {
 	}
 	if config.MaxJitterNs != 50000 {
 		t.Errorf("MaxJitterNs = %d, want 50000", config.MaxJitterNs)
-	}
-	if config.RequirePTPSync {
-		t.Error("RequirePTPSync should be false")
-	}
-	if config.MaxSyncOffsetNs != 500 {
-		t.Errorf("MaxSyncOffsetNs = %d, want 500", config.MaxSyncOffsetNs)
-	}
-	if config.PTPEnabled {
-		t.Error("PTPEnabled should be false")
-	}
-	if !config.PreemptionEnabled {
-		t.Error("PreemptionEnabled should be true")
-	}
-	if config.NumTrafficClasses != 4 {
-		t.Errorf("NumTrafficClasses = %d, want 4", config.NumTrafficClasses)
-	}
-	if config.BaseTimeNs != 1000000 {
-		t.Errorf("BaseTimeNs = %d, want 1000000", config.BaseTimeNs)
-	}
-	if config.CycleTimeNs != 500000 {
-		t.Errorf("CycleTimeNs = %d, want 500000", config.CycleTimeNs)
-	}
-	if config.TrafficClass != 3 {
-		t.Errorf("TrafficClass = %d, want 3", config.TrafficClass)
 	}
 	if config.FrameSize != 256 {
 		t.Errorf("FrameSize = %d, want 256", config.FrameSize)
@@ -549,7 +502,7 @@ func TestExecuteNilConfig(t *testing.T) {
 	validTests := []string{
 		"rfc2889_forwarding",
 		"rfc6349_throughput",
-		"tsn_timing",
+		"tsn_latency",
 	}
 
 	for _, testType := range validTests {
@@ -622,8 +575,8 @@ func TestExecutorModuleEmbedding(t *testing.T) {
 	}
 
 	types := exec.TestTypes()
-	if len(types) != 11 {
-		t.Errorf("TestTypes() returned %d types, want 11", len(types))
+	if len(types) != 8 {
+		t.Errorf("TestTypes() returned %d types, want 8", len(types))
 	}
 
 	if !exec.CanRun("rfc2889_forwarding") {
@@ -647,10 +600,7 @@ func TestExecuteAllTestTypes(t *testing.T) {
 		"rfc2889_congestion",
 		"rfc6349_throughput",
 		"rfc6349_path",
-		"tsn_timing",
-		"tsn_isolation",
 		"tsn_latency",
-		"tsn",
 	}
 
 	for _, testType := range allTests {
@@ -845,19 +795,6 @@ func TestExecuteTSNWithParams(t *testing.T) {
 			params: nil,
 		},
 		{
-			name: "ptp disabled",
-			params: map[string]any{
-				"require_ptp_sync": false,
-				"ptp_enabled":      false,
-			},
-		},
-		{
-			name: "preemption enabled",
-			params: map[string]any{
-				"preemption_enabled": true,
-			},
-		},
-		{
 			name: "custom latency/jitter",
 			params: map[string]any{
 				"max_latency_ns": uint32(500000),
@@ -865,23 +802,9 @@ func TestExecuteTSNWithParams(t *testing.T) {
 			},
 		},
 		{
-			name: "custom traffic class",
-			params: map[string]any{
-				"num_traffic_classes": uint32(4),
-				"traffic_class":       uint32(3),
-			},
-		},
-		{
 			name: "frame size fallback",
 			params: map[string]any{
 				"frame_size": uint32(256),
-			},
-		},
-		{
-			name: "base time ns",
-			params: map[string]any{
-				"base_time_ns":  uint64(1000000),
-				"cycle_time_ns": uint32(500000),
 			},
 		},
 	}
@@ -895,13 +818,13 @@ func TestExecuteTSNWithParams(t *testing.T) {
 				Params:    tc.params,
 			}
 
-			result, _ := exec.Execute("tsn_timing", cfg)
+			result, _ := exec.Execute("tsn_latency", cfg)
 			if result == nil {
 				t.Fatal("Execute returned nil result")
 			}
 
-			if result.TestType != "tsn_timing" {
-				t.Errorf("TestType = %q, want tsn_timing", result.TestType)
+			if result.TestType != "tsn_latency" {
+				t.Errorf("TestType = %q, want tsn_latency", result.TestType)
 			}
 		})
 	}

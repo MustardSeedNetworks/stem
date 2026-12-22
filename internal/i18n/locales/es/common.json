@@ -361,7 +361,7 @@
         },
         "certify": {
           "name": "Conformidad (RFC 2889 / 6349 / TSN)",
-          "pitch": "Reenvío, almacenamiento en caché, aprendizaje y congestión de conmutadores según RFC 2889; throughput TCP según RFC 6349; y temporización, aislamiento y latency TSN."
+          "pitch": "Reenvío, almacenamiento en caché, aprendizaje y congestión de conmutadores según RFC 2889; throughput TCP según RFC 6349; y latency de ida y vuelta frente a límites TSN."
         }
       }
     }

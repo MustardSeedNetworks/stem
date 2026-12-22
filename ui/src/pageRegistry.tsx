@@ -136,7 +136,7 @@ const staticPages: PageDef[] = [
   {
     path: '/tests/certify',
     section: 'tests',
-    help: { initialTab: 'tests', initialTestId: 'tsn' },
+    help: { initialTab: 'tests', initialTestId: 'tsn_latency' },
     i18nKey: 'certify',
     component: CertifyPage,
     testGroups: ['rfc2889', 'rfc6349', 'tsn'],

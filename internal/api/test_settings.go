@@ -11,6 +11,30 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 )
 
+const maxPercent = 100.0
+
+// validateTestSettings refuses a setting the step's test cannot honour, naming
+// the field. A setting that was accepted and then ignored would leave the run
+// judged on something other than what was asked.
+func validateTestSettings(step RunPlanStep) error {
+	if step.Config == nil {
+		return nil
+	}
+	if tsn := step.Config.TSN; tsn != nil && isTSNTest(step.TestType) {
+		return checkPercent("maxLossPct", "TSN loss limit", tsn.MaxLossPct)
+	}
+	return nil
+}
+
+func checkPercent(field, name string, value float64) error {
+	if value >= 0 && value <= maxPercent {
+		return nil
+	}
+	return apierr.Invalid(field,
+		fmt.Sprintf("The %s %g%% is outside 0%% to 100%%.", name, value),
+		"Choose a percentage from 0 to 100. 0 allows no loss.")
+}
+
 // checkCIRFitsTheLine refuses a CIR that the line cannot carry at one of a
 // step's frame sizes: the CIR counts frame bits, and each frame also takes a
 // preamble and gap (D-STEM-150). A line rate of 0 is unknown.

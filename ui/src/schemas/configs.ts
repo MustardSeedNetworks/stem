@@ -229,19 +229,11 @@ export const TSNConfigSchema = v.pipe(
       v.minValue(0),
       v.maxValue(1e12, 'Max jitter must be ≤ 1 second (1e12 ns)'),
     ),
-    requirePTPSync: v.boolean(),
-    maxSyncOffsetNs: v.pipe(v.number(), v.minValue(0), v.maxValue(1e9)),
-    ptpEnabled: v.boolean(),
-    preemptionEnabled: v.boolean(),
-    numTrafficClasses: v.pipe(
+    maxLossPct: v.pipe(
       v.number(),
-      v.integer(),
-      v.minValue(1),
-      v.maxValue(8, 'Traffic classes must be 1-8'),
+      v.minValue(0, 'Max loss must be 0% or more'),
+      v.maxValue(100, 'Max loss must be 100% or less'),
     ),
-    baseTimeNs: v.pipe(v.number(), v.minValue(0)),
-    cycleTimeNs: v.pipe(v.number(), v.minValue(1, 'Cycle time must be at least 1 ns')),
-    trafficClass: PCPSchema,
   }),
   v.forward(
     v.check((c) => c.maxJitterNs <= c.maxLatencyNs, 'Max jitter must be ≤ max latency'),

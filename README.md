@@ -1,6 +1,6 @@
 # The Stem
 
-> RFC-compliant network performance testing — reflector, traffic generator, and certifier in one binary.
+> Standards-based network performance testing — reflector and traffic generator in one binary.
 
 [![CI](https://github.com/MustardSeedNetworks/stem/actions/workflows/ci.yml/badge.svg)](https://github.com/MustardSeedNetworks/stem/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/MustardSeedNetworks/stem?logo=github)](https://github.com/MustardSeedNetworks/stem/releases/latest)
@@ -11,11 +11,11 @@
 [![License: BSL 1.1](https://img.shields.io/badge/License-BSL%201.1-blue.svg)](LICENSE)
 
 The Stem is a network performance testing tool from **Mustard Seed Networks**.
-It packages a high-performance reflector and a full suite of RFC-compliant
-testing modules into a single Go binary with a CLI and a React web UI.
+It packages a high-performance reflector and test modules based on RFC, ITU-T and MEF methods
+into a single Go binary with a CLI and a React web UI. It reports results against limits; it does not certify.
 
 Run it as a service-level loopback target, generate traffic against another
-endpoint, or drive a full RFC 2544 / Y.1564 certification suite — all from
+endpoint, or drive a full RFC 2544 / Y.1564 test suite — all from
 the same install.
 
 **The tests and the reflector run only on x86_64 Linux, from the `.deb` or
@@ -46,7 +46,7 @@ picked, configured and run. The module id is what the CLI and API use.
 | **Service activation (Y.1564)** | `servicetest` | ITU-T Y.1564, MEF 48/49 | config + performance test at the CIR, full service test (EIR, CBS and EBS settings have no effect) |
 | **Traffic generator** | `trafficgen` | custom | scriptable stream generation |
 | **OAM (Y.1731)** | `measure` | ITU-T Y.1731 | delay, loss, synthetic loss measurement, loopback (OAM) |
-| **Compliance (RFC 2889 / 6349 / TSN)** | `certify` | RFC 2889 / RFC 6349 / IEEE 802.1Qbv | LAN switch certification, TCP throughput, TSN gate-timing |
+| **Compliance (RFC 2889 / 6349 / TSN)** | `certify` | RFC 2889 / RFC 6349 | LAN switch tests, UDP path tests, round-trip latency against TSN limits |
 
 ### Interfaces
 

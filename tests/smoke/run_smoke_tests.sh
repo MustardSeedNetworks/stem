@@ -328,7 +328,7 @@ test_test_types() {
     assert_contains "$list_output" "rfc6349" "RFC 6349 TCP tests listed"
     assert_contains "$list_output" "y1731" "Y.1731 OAM tests listed"
     assert_contains "$list_output" "mef" "MEF tests listed"
-    assert_contains "$list_output" "tsn" "TSN tests listed"
+    assert_contains "$list_output" "tsn_latency" "TSN test listed"
 
     log_header "Test Count Verification"
     local test_count

@@ -7,7 +7,7 @@ const selection = [
   'mef',
   'custom_stream',
   'y1731_delay',
-  'tsn_gate',
+  'tsn_latency',
   'rfc2889_forwarding',
   'rfc6349_throughput',
 ];
@@ -20,16 +20,12 @@ describe('testsInGroups', () => {
     { groups: ['y1731'], want: ['y1731_delay'] },
     {
       groups: ['rfc2889', 'rfc6349', 'tsn'],
-      want: ['tsn_gate', 'rfc2889_forwarding', 'rfc6349_throughput'],
+      want: ['tsn_latency', 'rfc2889_forwarding', 'rfc6349_throughput'],
     },
   ];
 
   it.each(cases)('keeps only $groups, in selection order', ({ groups, want }) => {
     expect(testsInGroups(groups, selection)).toEqual(want);
-  });
-
-  it('counts the TSN full suite as TSN', () => {
-    expect(testsInGroups(['tsn'], ['tsn', 'rfc2544_throughput'])).toEqual(['tsn']);
   });
 
   it('returns nothing when none of the groups is selected', () => {

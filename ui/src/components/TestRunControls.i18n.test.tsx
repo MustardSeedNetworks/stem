@@ -120,14 +120,14 @@ describe('TestRunControls — Start runs this page’s tests only', () => {
       {
         ...ready,
         onStartTest,
-        selectedTests: ['rfc2544_throughput', 'y1564_config', 'tsn_gate', 'rfc2889_forwarding'],
+        selectedTests: ['rfc2544_throughput', 'y1564_config', 'tsn_latency', 'rfc2889_forwarding'],
       },
       ['rfc2889', 'rfc6349', 'tsn'],
     );
 
     await userEvent.click(screen.getByTestId('start-test-button'));
 
-    expect(onStartTest).toHaveBeenCalledWith(['tsn_gate', 'rfc2889_forwarding']);
+    expect(onStartTest).toHaveBeenCalledWith(['tsn_latency', 'rfc2889_forwarding']);
   });
 
   it('blocks Start and says why when nothing of its own is ticked', () => {

@@ -100,7 +100,7 @@ describe('frameMix', () => {
     ],
     [
       'tests that are not sweeps are never listed',
-      ['y1731_delay', 'tsn_gate'],
+      ['y1731_delay', 'tsn_latency'],
       [],
       undefined,
       [],

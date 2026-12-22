@@ -110,14 +110,7 @@ export interface TSNTestConfig {
   frameSize: number;
   maxLatencyNs: number;
   maxJitterNs: number;
-  requirePTPSync: boolean;
-  maxSyncOffsetNs: number;
-  ptpEnabled: boolean;
-  preemptionEnabled: boolean;
-  numTrafficClasses: number;
-  baseTimeNs: number;
-  cycleTimeNs: number;
-  trafficClass: number;
+  maxLossPct: number;
 }
 export interface TrafficGenTestConfig {
   frameSize: number;
