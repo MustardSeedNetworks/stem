@@ -146,6 +146,12 @@ func (d *scriptedDataplane) RunRFC2889ForwardingTest(cfg *dp.RFC2889Config) (*dp
 	return scripted[*dp.RFC2889ForwardingResult](d, *cfg)
 }
 
+func (d *scriptedDataplane) RunRFC2889BroadcastTest(
+	cfg *dp.RFC2889Config, _ uint32,
+) (*dp.RFC2889BroadcastResult, error) {
+	return scripted[*dp.RFC2889BroadcastResult](d, *cfg)
+}
+
 func (d *scriptedDataplane) RunPathCheckThroughputTest(cfg *dp.PathCheckConfig) (*dp.PathThroughputResult, error) {
 	return scripted[*dp.PathThroughputResult](d, *cfg)
 }
@@ -210,6 +216,10 @@ func mefSteps(framesTx uint64) [4]dp.MEFStepResult {
 
 func timedPath(untimed uint64) dp.PathRTTResult {
 	return dp.PathRTTResult{FramesTx: 10, RTTSamples: 10 - untimed, Untimed: untimed}
+}
+
+func broadcastResult(rates dp.RFC2889ForwardingResult) *dp.RFC2889BroadcastResult {
+	return &dp.RFC2889BroadcastResult{RFC2889ForwardingResult: rates}
 }
 
 // verdictCases covers every test type. TestEveryTestTypeHasVerdictCases fails
@@ -296,6 +306,11 @@ func verdictCases() map[string]verdictCase {
 			passed: &dp.RFC2889ForwardingResult{FramesTx: 10, FramesRx: 10, ThroughputFps: 10},
 			missed: &dp.RFC2889ForwardingResult{FramesTx: 10, FramesRx: 5},
 			silent: &dp.RFC2889ForwardingResult{FramesTx: 10},
+		},
+		"rfc2889_broadcast": {
+			passed: broadcastResult(dp.RFC2889ForwardingResult{FramesTx: 10, FramesRx: 10, ThroughputFps: 10}),
+			missed: broadcastResult(dp.RFC2889ForwardingResult{FramesTx: 10, FramesRx: 5}),
+			silent: broadcastResult(dp.RFC2889ForwardingResult{FramesTx: 10}),
 		},
 		"pathcheck_throughput": {
 			passed:  &dp.PathThroughputResult{Path: timedPath(0), Passed: true},

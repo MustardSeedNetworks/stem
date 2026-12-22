@@ -55,9 +55,9 @@ func (e *RefusedError) Error() string {
 
 // Client is a test master's session with its reflector.
 type Client struct {
-	// SessionID is what the session's broadcast frames carry.
-	SessionID uint32
-	Ends      time.Time
+	Ends time.Time
+
+	id uint32
 
 	conn    net.Conn
 	address string
@@ -111,7 +111,7 @@ func (c *Client) greet(ctx context.Context, secret pairing.Secret, request Reque
 		if err = decodeBody(body, &w); err != nil {
 			return err
 		}
-		c.SessionID, c.Ends = w.SessionID, w.Ends
+		c.id, c.Ends = w.SessionID, w.Ends
 		return c.conn.SetDeadline(time.Time{})
 	case msgRefused:
 		var r refusal
@@ -125,6 +125,9 @@ func (c *Client) greet(ctx context.Context, secret pairing.Secret, request Reque
 		return errProtocol
 	}
 }
+
+// ID is what the session's broadcast frames carry.
+func (c *Client) ID() uint32 { return c.id }
 
 // Done is closed when the session is over.
 func (c *Client) Done() <-chan struct{} { return c.done }

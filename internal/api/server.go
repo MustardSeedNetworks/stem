@@ -118,6 +118,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/pairing"
 	"github.com/MustardSeedNetworks/stem/internal/refsession"
 	"github.com/MustardSeedNetworks/stem/internal/runstore"
+	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 	"github.com/MustardSeedNetworks/stem/internal/services/reflector"
 	"github.com/MustardSeedNetworks/stem/internal/updatepolicy"
 	"github.com/MustardSeedNetworks/stem/internal/version"
@@ -223,6 +224,9 @@ type Server struct {
 	runWrites         sync.WaitGroup                      // Writes to runs still going to disk; Shutdown waits for them
 	apiTokens         *apitoken.Store                     // API tokens, kept as hashes
 	background        *BackgroundComponents               // Run-scoped long-lived goroutines (reflector-stats SSE publisher); ordered Start/Stop (background.go)
+
+	// broadcastSession opens a session with the paired reflector.
+	broadcastSession func(*modtypes.TestConfig) (pairedSession, error)
 
 	// executorResolver maps a module name to a factory producing a
 	// testExecutor. If nil, defaultExecutorFactory is used. Tests inject

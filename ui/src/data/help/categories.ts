@@ -40,11 +40,11 @@ at progressive load levels and over extended duration.`,
     id: 'rfc2889',
     name: 'RFC 2889',
     fullName: 'Benchmarking Methodology for LAN Switching Devices',
-    summary: 'Throughput and forwarding rates between two switch ports.',
+    summary: 'Throughput and forwarding rates between two switch ports, and of broadcast frames.',
     description: `RFC 2889 extends RFC 2544 for LAN switches. Stem measures the throughput and
-forwarding rates between two ports. The tests that need three or four ports, for
+forwarding rates between two ports, for unicast and broadcast frames. The tests that need three or four ports, for
 address caching, address learning and congestion control, are not available.`,
-    tests: ['rfc2889_forwarding'],
+    tests: ['rfc2889_forwarding', 'rfc2889_broadcast'],
     whenToUse: 'Checking a switch between two ports',
   },
   pathcheck: {

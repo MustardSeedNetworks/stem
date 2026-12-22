@@ -24,7 +24,7 @@ what each test sends, measures and does not claim.
 | ServiceTest | ITU-T Y.1564 / MEF | `y1564_config`, `y1564_perf`, `y1564`, `mef_config`, `mef_perf`, `mef` |
 | TrafficGen | custom | `custom_stream` |
 | Measure | none | `udp_probe` |
-| Certify | RFC 2889 / TSN / path checks | `rfc2889_forwarding`, `pathcheck_throughput`, `pathcheck_rtt`, `tsn_latency` |
+| Certify | RFC 2889 / TSN / path checks | `rfc2889_forwarding`, `rfc2889_broadcast`, `pathcheck_throughput`, `pathcheck_rtt`, `tsn_latency` |
 | Reflector | loopback/echo | `reflect` |
 
 **Test names are exact.** `-t throughput` is rejected; the type is
@@ -189,6 +189,11 @@ the highest forwarding rate of any trial and the forwarding rate at maximum
 offered load (section 5.1.4.2), each with the load that was offered. Each frame
 crosses the switch twice, so a loss may be on either pass.
 
+`rfc2889_broadcast` (section 5.10) measures the same rates for broadcast frames,
+and the latency of single ones. The reflector answers a broadcast only for the
+test master it is paired with, and only during the test. Every device on the
+network receives these frames, so run it on a switch under test, not in service.
+
 Stem does not run these, and says so when asked:
 
 | Test | Section | What it needs |
@@ -196,7 +201,6 @@ Stem does not run these, and says so when asked:
 | Address caching capacity | 5.7 | three switch ports, one to watch for flooded frames |
 | Address learning rate | 5.8 | three switch ports, one to watch for flooded frames |
 | Congestion control | 5.5 | four switch ports, two sending and two receiving |
-| Broadcast forwarding and latency | 5.10 | a reflector that answers broadcast frames |
 
 ### What the path checks are
 

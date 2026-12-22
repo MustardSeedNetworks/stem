@@ -157,7 +157,11 @@ func (s *Server) checkSteps(steps []RunPlanStep) error {
 				),
 			).WithField("frameSize")
 		}
-		if settingErr := cmp.Or(validateFrameLossStep(step), validateTestSettings(step)); settingErr != nil {
+		if settingErr := cmp.Or(
+			validateFrameLossStep(step),
+			validateTestSettings(step),
+			s.requirePairing(step.TestType),
+		); settingErr != nil {
 			return settingErr
 		}
 	}

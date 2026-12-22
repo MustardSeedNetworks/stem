@@ -38,11 +38,9 @@ func newHost(t *testing.T, store *pairing.Store, address string) (*refsession.Ho
 	}
 	j := &journal{ended: make(chan refsession.Reason, 8)}
 	host := refsession.NewHost(refsession.HostConfig{
-		ServerConfig: refsession.ServerConfig{
-			Guard: guard, Limits: generous(), Observer: j,
-			Stream: func(context.Context, *refsession.Session, net.Conn) {},
-		},
-		Store: store,
+		Guard: guard, Limits: generous(), Observer: j,
+		Stream: func(context.Context, *refsession.Session, net.Conn) {},
+		Store:  store,
 		Listen: func(ctx context.Context) (net.Listener, error) {
 			return (&net.ListenConfig{}).Listen(ctx, "tcp", address)
 		},

@@ -299,16 +299,15 @@ func (s *Server) initPairing() error {
 		return err
 	}
 	s.pairings = pairing.NewStore(s.dataDir, s.stateTrust)
+	s.broadcastSession = s.openBroadcastSession
 	sessions := &pairedSessions{reflector: s.runningReflector, every: sessionCheckEvery}
 	s.refSessions = refsession.NewHost(refsession.HostConfig{
-		ServerConfig: refsession.ServerConfig{
-			Guard:    guard,
-			Limits:   refsession.Limits{RateMbps: maxSessionMbps, Duration: maxSessionTime, Streams: maxSessionStreams},
-			Observer: sessions,
-			Prepare:  sessions.prepare,
-			// No test uses streams yet (stem#2533).
-			Stream: func(context.Context, *refsession.Session, net.Conn) {},
-		},
+		Guard:    guard,
+		Limits:   refsession.Limits{RateMbps: maxSessionMbps, Duration: maxSessionTime, Streams: maxSessionStreams},
+		Observer: sessions,
+		Prepare:  sessions.prepare,
+		// No test uses streams yet (stem#2533).
+		Stream: func(context.Context, *refsession.Session, net.Conn) {},
 		Store:  s.pairings,
 		Listen: s.listenForSessions,
 		Failed: func(err error) {

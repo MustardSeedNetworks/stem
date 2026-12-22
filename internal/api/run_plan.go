@@ -213,7 +213,7 @@ func (s *Server) executePlanStep(
 
 	runs := stepFrameRuns(step)
 	if len(runs) == 0 {
-		result, execErr := exec.Execute(step.TestType, plan.moduleConfig(iface, step, frameRun{}))
+		result, execErr := s.executeOne(exec, step.TestType, plan.moduleConfig(iface, step, frameRun{}))
 		if result == nil {
 			return nil, execErr
 		}
@@ -293,7 +293,7 @@ func (s *Server) executeEachFrameSize(
 			return nil, errors.New("run plan cancelled")
 		}
 
-		result, execErr := exec.Execute(step.TestType, plan.moduleConfig(iface, step, run))
+		result, execErr := s.executeOne(exec, step.TestType, plan.moduleConfig(iface, step, run))
 		if result != nil {
 			measured.add(run, result)
 		}

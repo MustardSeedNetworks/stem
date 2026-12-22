@@ -24,6 +24,7 @@ type Dataplane interface {
 
 type rfc2889Runner interface {
 	RunRFC2889ForwardingTest(cfg *dataplane.RFC2889Config) (*dataplane.RFC2889ForwardingResult, error)
+	RunRFC2889BroadcastTest(cfg *dataplane.RFC2889Config, session uint32) (*dataplane.RFC2889BroadcastResult, error)
 }
 
 type pathCheckRunner interface {

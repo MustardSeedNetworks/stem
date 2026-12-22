@@ -13,6 +13,7 @@ import (
 
 	"github.com/MustardSeedNetworks/stem/internal/api"
 	"github.com/MustardSeedNetworks/stem/internal/services"
+	"github.com/MustardSeedNetworks/stem/internal/services/certify"
 )
 
 // settingBlock is one block of a test step's config: a value for every field a
@@ -52,7 +53,7 @@ func settingBlocks() map[string]settingBlock {
 		"rfc2889": {
 			base:    map[string]any{"frameSize": 128, "duration": 10, "warmup": 2, "acceptableLoss": 0.0},
 			changed: map[string]any{"frameSize": 256, "duration": 11, "warmup": 3, "acceptableLoss": 0.5},
-			tests:   []string{"rfc2889_forwarding"},
+			tests:   []string{"rfc2889_forwarding", "rfc2889_broadcast"},
 		},
 		"pathCheck": {
 			base: map[string]any{
@@ -256,6 +257,7 @@ func givenToTheDataplane(t *testing.T, step api.TestStepRequest) []any {
 		if execErr != nil {
 			t.Fatal(execErr)
 		}
+		cfg.Params[certify.ParamPairedSession] = uint32(1) // the daemon opens the session
 		if _, execErr = executor.Execute(step.TestType, cfg); execErr != nil {
 			t.Fatalf("%s: %v", step.TestType, execErr)
 		}

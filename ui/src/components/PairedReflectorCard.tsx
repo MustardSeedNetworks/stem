@@ -1,6 +1,6 @@
 /**
  * The reflector this test master is paired with (ADR-0017): paste its pairing
- * code, or forget it. The tests that need a paired reflector say so.
+ * code, or forget it. Shown when a selected test needs one.
  */
 
 import { Button } from '@mustardseednetworks/ui-shared/Button';

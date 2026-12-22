@@ -170,7 +170,7 @@ func TestAPairedTestMasterGetsItsStreams(t *testing.T) {
 			t.Fatalf("the stream returned %q: %v", got, err)
 		}
 	}
-	if session := r.Current(); session == nil || session.ID != client.SessionID {
+	if session := r.Current(); session == nil || session.ID != client.ID() {
 		t.Error("the reflector and the test master disagree about the session")
 	}
 	_ = client.Close()

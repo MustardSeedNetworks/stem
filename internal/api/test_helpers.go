@@ -8,6 +8,8 @@ import (
 
 	"github.com/MustardSeedNetworks/stem/internal/auth"
 	"github.com/MustardSeedNetworks/stem/internal/license"
+	"github.com/MustardSeedNetworks/stem/internal/refsession"
+	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 )
 
 // TestExecutor is the public alias for the unexported testExecutor
@@ -128,3 +130,21 @@ func (s *Server) UseLicenseForTest(mgr *license.Manager) {
 func FeatureForTestTypeForTest(testType string) (string, bool) {
 	return featureForTestType(testType)
 }
+
+// UsePairedReflectorForTest pairs the server with a reflector that grants every
+// session and is not there.
+func (s *Server) UsePairedReflectorForTest() error {
+	_, code, err := s.pairings.Create("192.0.2.10:3842")
+	if err != nil {
+		return err
+	}
+	s.broadcastSession = func(*modtypes.TestConfig) (pairedSession, error) { return grantedSession{}, nil }
+	return s.pairings.SaveReflector(code)
+}
+
+type grantedSession struct{}
+
+func (grantedSession) ID() uint32             { return 1 }
+func (grantedSession) Done() <-chan struct{}  { return nil }
+func (grantedSession) Why() refsession.Reason { return "" }
+func (grantedSession) Close() error           { return nil }

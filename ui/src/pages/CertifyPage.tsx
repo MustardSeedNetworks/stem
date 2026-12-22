@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { ModuleGate } from '../components/ModuleGate';
+import { PairedReflectorCard } from '../components/PairedReflectorCard';
 import { RoleGuard } from '../components/RoleGuard';
 import { PathCheckSection, RFC2889Section, TSNSection } from '../components/tests';
 import { useAppContext } from '../contexts/AppContext';
@@ -29,6 +30,7 @@ export function CertifyPage() {
             config={rfc2889Config}
             onConfigChange={setRFC2889Config}
           />
+          {selectedTests.includes('rfc2889_broadcast') ? <PairedReflectorCard /> : null}
           <PathCheckSection
             selectedTests={selectedTests}
             onToggleTest={toggleTest}
