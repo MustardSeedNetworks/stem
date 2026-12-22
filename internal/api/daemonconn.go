@@ -53,7 +53,7 @@ func (s *Server) publishConnection(baseURL string) error {
 		}
 		descriptor.Token = local.Token
 	}
-	trust, err := auth.Trust()
+	trust, err := auth.Trust(s.dataDir)
 	if err != nil {
 		return err
 	}

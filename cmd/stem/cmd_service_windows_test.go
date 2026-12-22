@@ -5,6 +5,8 @@
 package main
 
 import (
+	"bytes"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -14,7 +16,13 @@ import (
 
 	"golang.org/x/sys/windows"
 
+	"github.com/MustardSeedNetworks/roots/pkg/credstore"
+	"github.com/MustardSeedNetworks/roots/pkg/securedir"
+	"github.com/MustardSeedNetworks/roots/pkg/setupcode"
 	"github.com/MustardSeedNetworks/roots/pkg/winservice"
+
+	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
+	"github.com/MustardSeedNetworks/stem/internal/support"
 )
 
 func TestStemServiceRegistration(t *testing.T) {
@@ -56,10 +64,73 @@ func TestWindowsServiceEnsureDataDirCreatesAPrivateDirectory(t *testing.T) {
 	// directory belongs to the runner's own account.
 	dir := filepath.Join(os.Getenv("ProgramData"), "stem-test-"+filepath.Base(t.TempDir()))
 	t.Cleanup(func() { _ = os.RemoveAll(dir) })
-	if err := ensureDataDir(dir); err != nil {
+	if err := ensureDataDir(dir, dataDirOptions()); err != nil {
 		t.Fatalf("ensureDataDir on a missing directory = %v", err)
 	}
-	if err := ensureDataDir(dir); err != nil {
+	if err := ensureDataDir(dir, dataDirOptions()); err != nil {
 		t.Fatalf("ensureDataDir on the directory it created = %v", err)
+	}
+}
+
+// Every command an administrator's console runs against the stopped service's
+// data directory must leave a tree the LocalSystem service accepts at start
+// (#2377).
+func TestWindowsServiceAdminCommandsKeepTheServiceStartable(t *testing.T) {
+	requireElevated(t)
+	programData := filepath.Join(os.Getenv("ProgramData"), "stem-test-"+filepath.Base(t.TempDir()))
+	t.Cleanup(func() { _ = os.RemoveAll(programData) })
+	if err := securedir.Ensure(programData, dataDirOptions()); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("ProgramData", programData)
+	t.Setenv("STEM_DATA_DIR", "")
+	dir := daemonconn.ServiceDataDir()
+
+	// setup comes first and creates the directory itself: an existing one is
+	// left as it is, so a directory open to Users here would stay that way.
+	steps := []struct {
+		name string
+		run  func() error
+	}{
+		{"setup", func() error {
+			opts := setupOptions{
+				username: setupcode.DefaultUsername, updates: setupcode.UpdatesOff, generate: true,
+			}
+			return runSetup(t.Context(), opts, dir, nil, io.Discard)
+		}},
+		{"license", func() error { return licenseCmd([]string{"--trial"}) }},
+		{"update --mode", func() error { return updateCmd([]string{"--mode", "check"}) }},
+		{"restore", func() error {
+			var archive bytes.Buffer
+			if err := support.Backup(dir, &archive); err != nil {
+				return err
+			}
+			_, err := support.Restore(&archive, dir, time.Now())
+			return err
+		}},
+	}
+	for _, step := range steps {
+		if err := step.run(); err != nil {
+			t.Fatalf("%s = %v", step.name, err)
+		}
+		if err := securedir.Verify(dir, dataDirOptions()); err != nil {
+			t.Fatalf("the service's start check refuses the tree after %s: %v", step.name, err)
+		}
+	}
+
+	// The check does catch the defect: the console's own trust, which these
+	// commands used, writes a file the service refuses.
+	trust, err := credstore.ProcessTrust()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(trust.ExtraTrustedSIDs) == 0 {
+		t.Skip("running as SYSTEM, which adds no account of its own")
+	}
+	if err = securedir.WriteFile(filepath.Join(dir, "console-owned"), nil, trust); err != nil {
+		t.Fatal(err)
+	}
+	if err = securedir.Verify(dir, dataDirOptions()); err == nil {
+		t.Error("the service's start check accepts a file that grants the console's account")
 	}
 }

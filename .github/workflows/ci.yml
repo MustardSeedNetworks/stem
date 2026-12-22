@@ -129,6 +129,9 @@ jobs:
           - 'cmd/stem/cmd_setup*'
           - 'cmd/stem/cmd_install_ca*'
           - 'cmd/stem/cmd_open*'
+          - 'cmd/stem/cmd_license*'
+          - 'cmd/stem/cmd_update*'
+          - 'internal/auth/account.go'
           - 'deploy/windows/**'
           - 'go.mod'
           - 'internal/updatepolicy/**'
@@ -1492,6 +1495,45 @@ jobs:
           } while ($true)
           if ($build.version.TrimStart('v') -ne $env:EXPECTED_VERSION) { throw "version is $($build.version), want $env:EXPECTED_VERSION" }
           if ([string]::IsNullOrEmpty($build.uiBuildHash)) { throw "uiBuildHash is empty: the UI is not embedded" }
+
+      # The runner's shell is an elevated administrator that is not SYSTEM, the
+      # console `stem setup` is documented for. Each command writes into the
+      # service's data directory; the service must still start on it (#2377).
+      - name: The service starts after administrator commands write its data
+        shell: pwsh
+        run: |
+          $stem = 'C:\Program Files\Stem\stem.exe'
+          $dir = Join-Path $env:ProgramData 'stem'
+          $me = [Security.Principal.WindowsIdentity]::GetCurrent()
+          if ($me.IsSystem) { throw "this step proves nothing as SYSTEM" }
+          & $stem service stop
+          if ((Get-Service -Name Stem).Status -ne 'Stopped') { throw "service did not stop" }
+
+          # Setup prints the generated password once; it stays out of the log.
+          & $stem setup --generate-password --updates off *> $null
+          if ($LASTEXITCODE -ne 0) { throw "stem setup exited $LASTEXITCODE" }
+          & $stem license --trial
+          if ($LASTEXITCODE -ne 0) { throw "stem license exited $LASTEXITCODE" }
+          & $stem update --mode check
+          if ($LASTEXITCODE -ne 0) { throw "stem update --mode exited $LASTEXITCODE" }
+
+          $mine = Get-ChildItem $dir -Recurse -Force | Where-Object {
+            (Get-Acl $_.FullName).GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier]).IdentityReference -contains $me.User
+          }
+          if ($mine) { throw "these grant the console's own account: $($mine.FullName -join ', ')" }
+
+          & $stem service start
+          if ($LASTEXITCODE -ne 0) { throw "the service did not start after the administrator commands" }
+          $deadline = (Get-Date).AddSeconds(30)
+          do {
+            try {
+              Invoke-RestMethod -Uri https://localhost:8444/__version | Out-Null
+              break
+            } catch {
+              if ((Get-Date) -gt $deadline) { throw "https://localhost:8444/__version never answered: $_" }
+              Start-Sleep -Seconds 1
+            }
+          } while ($true)
 
       # The service fails closed too: it never creates or repairs the data
       # directory, it refuses to start on one it should not trust.

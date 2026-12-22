@@ -31,7 +31,7 @@ func Load(trust securedir.Options) (*Manager, error) {
 // LoadFromDir is Load rooted at configDir. Tests use it to keep activation
 // state in a temp directory instead of the developer's real data directory.
 func LoadFromDir(configDir string) (*Manager, error) {
-	trust, err := auth.Trust()
+	trust, err := auth.Trust(configDir)
 	if err != nil {
 		return nil, err
 	}

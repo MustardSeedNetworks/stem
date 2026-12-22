@@ -102,7 +102,7 @@ func installService(service winservice.Service, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	if dirErr := ensureDataDir(daemonconn.ServiceDataDir()); dirErr != nil {
+	if dirErr := ensureDataDir(daemonconn.ServiceDataDir(), dataDirOptions()); dirErr != nil {
 		if created {
 			return errors.Join(dirErr, service.Uninstall())
 		}
@@ -170,34 +170,6 @@ func runAsService(service winservice.Service) error {
 // dataDirOptions is what roots' securedir needs to judge the data
 // directory: SYSTEM, Administrators and TrustedInstaller only, no extras.
 func dataDirOptions() securedir.Options { return securedir.Options{} }
-
-// ensureDataDir is `stem service install`'s half, run elevated. A missing
-// directory is created by securedir.Ensure with a protected descriptor. An
-// existing one is left alone: the MSI gave it its protected descriptor, and
-// the service verifies it at every start. It is not verified here
-// because the daemon's private key is readable by SYSTEM alone, so an
-// Administrators token cannot open it to check, and securedir fails closed on
-// what it cannot read.
-func ensureDataDir(dir string) error {
-	canonical, err := securedir.Canonical(dir, dataDirOptions())
-	if err != nil {
-		return fmt.Errorf("data directory %s: %w", dir, err)
-	}
-	parent, err := os.OpenRoot(filepath.Dir(canonical))
-	if err != nil {
-		return fmt.Errorf("data directory %s: %w", canonical, err)
-	}
-	defer func() { _ = parent.Close() }()
-	if _, err = parent.Lstat(filepath.Base(canonical)); err == nil {
-		return nil
-	} else if !errors.Is(err, os.ErrNotExist) {
-		return fmt.Errorf("data directory %s: %w", canonical, err)
-	}
-	if err = securedir.Ensure(canonical, dataDirOptions()); err != nil {
-		return fmt.Errorf("create data directory %s: %w", canonical, err)
-	}
-	return nil
-}
 
 // prepareDaemon is the start of stem web as the service runs it. The SCM starts
 // a service in System32 with no console and no environment of its own, so the
