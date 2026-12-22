@@ -1,0 +1,248 @@
+/**
+ * App.test.tsx — the signed-in app as one piece: every route inside the real
+ * shell, with only the daemon's answers stood in for.
+ */
+import { QueryClientProvider } from '@tanstack/react-query';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import App from './App';
+import i18n from './i18n';
+import { getQueryClient } from './lib/queryClient';
+import { useAuthStore } from './stores/auth-store';
+import { useShellStore } from './stores/shell-store';
+
+vi.mock('./utils/logger', () => ({ logError: vi.fn(), logWarn: vi.fn() }));
+
+type Answer = () => Promise<Response>;
+
+const json =
+  (body: unknown, status = 200): Answer =>
+  async () =>
+    new Response(JSON.stringify(body), {
+      status,
+      headers: { 'Content-Type': 'application/json' },
+    });
+
+const INTERFACE = {
+  name: 'eth-test0',
+  mac: '02:00:00:00:00:01',
+  isUp: true,
+  isPhysical: true,
+  score: 100,
+};
+
+/** What a healthy, idle daemon answers; anything else is a 404. */
+const HEALTHY: Record<string, Answer> = {
+  '/api/v1/interfaces': json([INTERFACE]),
+  '/api/v1/stats': json({ testStatus: 'idle' }),
+};
+
+function daemonAnswers(answers: Record<string, Answer>): void {
+  vi.mocked(global.fetch).mockImplementation((input) => {
+    const url = input instanceof Request ? input.url : String(input);
+    const { pathname } = new URL(url, window.location.origin);
+    return (answers[pathname] ?? json({ error: 'not found' }, 404))();
+  });
+}
+
+function everyCall(answer: Answer): void {
+  vi.mocked(global.fetch).mockImplementation(answer);
+}
+
+async function open(path: string, role: 'reflector' | 'test_master' = 'test_master') {
+  localStorage.setItem('stem-role', role);
+  window.history.replaceState(null, '', path);
+  render(
+    <QueryClientProvider client={getQueryClient()}>
+      <App />
+    </QueryClientProvider>,
+  );
+  const title = await screen.findByTestId('page-header-title');
+  // React Query hands its answers on in a timer; let the first round land.
+  await act(() => new Promise<void>((resolve) => setTimeout(resolve)));
+  return title;
+}
+
+const rail = () => within(screen.getByTestId('desktop-sidebar'));
+
+const TEST_ROUTES = [
+  '/tests/benchmark',
+  '/tests/servicetest',
+  '/tests/trafficgen',
+  '/tests/measure',
+  '/tests/certify',
+];
+const OTHER_ROUTES = ['/reflector', '/results'];
+
+// Loaded up front, so no test waits on a lazy import's first transform.
+beforeAll(async () => {
+  await Promise.all([
+    import('./components/HelpDrawer'),
+    import('./pages/BenchmarkPage'),
+    import('./pages/CertifyPage'),
+    import('./pages/HistoryPage'),
+    import('./pages/MeasurePage'),
+    import('./pages/ServiceTestPage'),
+    import('./pages/TrafficGenPage'),
+  ]);
+}, 60_000);
+
+beforeEach(() => {
+  daemonAnswers(HEALTHY);
+  useAuthStore.setState({ isAuthenticated: true });
+});
+
+afterEach(async () => {
+  cleanup();
+  getQueryClient().clear();
+  useShellStore.setState({ helpRoute: null, settingsOpen: false, paletteOpen: false });
+  await i18n.changeLanguage('en');
+});
+
+describe('one top-of-shell pattern (#1268)', () => {
+  it.each([...TEST_ROUTES, ...OTHER_ROUTES])(
+    '%s renders nothing above its page header',
+    async (path) => {
+      await open(path);
+      const main = document.getElementById('main-content');
+      expect(main?.querySelectorAll('header')).toHaveLength(1);
+      expect(main?.querySelector('header')).toHaveAttribute('data-testid', 'page-header');
+    },
+  );
+
+  it.each(TEST_ROUTES)('%s carries the run controls, under its header', async (path) => {
+    const title = await open(path);
+    const controls = screen.getByTestId('test-run-controls');
+    for (const id of ['interface-select', 'peer-input', 'peer-port-input', 'start-test-button']) {
+      expect(within(controls).getByTestId(id)).toBeInTheDocument();
+    }
+    expect(title.compareDocumentPosition(controls)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
+  // A Start button here could only ever run another page's test.
+  it.each(OTHER_ROUTES)('%s has no run controls', async (path) => {
+    await open(path);
+    expect(screen.queryByTestId('test-run-controls')).not.toBeInTheDocument();
+  });
+
+  it('keeps the shell controls on the rail and Refresh on the page', async () => {
+    await open('/reflector', 'reflector');
+    for (const id of [
+      'rail-status',
+      'rail-theme',
+      'rail-sign-out',
+      'rail-help',
+      'rail-settings',
+      'rail-product-slot',
+    ]) {
+      expect(rail().getByTestId(id)).toBeInTheDocument();
+    }
+    expect(rail().queryByTestId('rail-refresh')).not.toBeInTheDocument();
+    expect(
+      within(screen.getByTestId('page-header')).getByTestId('page-refresh'),
+    ).toBeInTheDocument();
+  });
+
+  it('switches the palette from the rail', async () => {
+    await open('/reflector', 'reflector');
+    const dark = () => document.documentElement.classList.contains('dark');
+    const before = dark();
+    fireEvent.click(rail().getByTestId('rail-theme'));
+    expect(dark()).toBe(!before);
+    fireEvent.click(rail().getByTestId('rail-theme'));
+    expect(dark()).toBe(before);
+  });
+});
+
+describe('a daemon that does not answer well', () => {
+  it('renders the shell when every request fails, and says it is disconnected', async () => {
+    everyCall(async () => {
+      throw new TypeError('Failed to fetch');
+    });
+    expect(await open('/reflector', 'reflector')).toHaveTextContent('Reflector');
+    await waitFor(() =>
+      expect(rail().getByTestId('rail-status')).toHaveTextContent('Disconnected'),
+    );
+  });
+
+  it('renders the shell before any request is answered', async () => {
+    everyCall(() => new Promise<Response>(() => {}));
+    expect(await open('/reflector', 'reflector')).toHaveTextContent('Reflector');
+  });
+
+  it.each([
+    ['a refused interface list', '/api/v1/interfaces', json({ error: 'boom' }, 500)],
+    ['no interfaces', '/api/v1/interfaces', json([])],
+    ['unreadable stats', '/api/v1/stats', async () => new Response('not valid json{{{')],
+  ] as const)('keeps the page through %s', async (_name, path, answer) => {
+    daemonAnswers({ ...HEALTHY, [path]: answer });
+    const title = await open('/reflector', 'reflector');
+    await waitFor(() =>
+      expect(
+        vi.mocked(global.fetch).mock.calls.some(([input]) => String(input).includes(path)),
+      ).toBe(true),
+    );
+    expect(title).toBeInTheDocument();
+    expect(title).toHaveTextContent('Reflector');
+  });
+});
+
+describe('help for the page it is opened on', () => {
+  const TOPICS = {
+    '/reflector': 'Reflector',
+    '/tests/benchmark': 'Throughput Test',
+    '/tests/servicetest': 'Y.1564 Service Configuration Test',
+    '/tests/trafficgen': 'Custom Traffic Stream',
+    '/tests/measure': 'Frame Delay Measurement',
+    '/tests/certify': 'TSN Full Validation Suite',
+    '/results': 'Results',
+  };
+  const cases = ['en', 'es'].flatMap((language) =>
+    Object.entries(TOPICS).map(
+      ([path, topic]) =>
+        [language, path, language === 'es' && topic === 'Results' ? 'Resultados' : topic] as const,
+    ),
+  );
+
+  it.each(cases)('in %s on %s, from the header and the rail', async (language, path, topic) => {
+    await i18n.changeLanguage(language);
+    await open(path);
+    for (const opener of [
+      screen.getByTestId('page-header-help-button'),
+      rail().getByTestId('rail-help'),
+    ]) {
+      act(() => opener.focus());
+      fireEvent.click(opener);
+      const drawer = await screen.findByTestId('help-drawer');
+      expect(drawer).toHaveTextContent(topic);
+      const search = within(drawer).getByRole('searchbox');
+      await waitFor(() => expect(search).toHaveFocus());
+      fireEvent.keyDown(search, { key: 'Escape' });
+      await waitFor(() => expect(screen.queryByTestId('help-drawer')).not.toBeInTheDocument());
+      await waitFor(() => expect(opener).toHaveFocus());
+    }
+  });
+
+  it('follows a trailing-slash route, and stays closed through browser history', async () => {
+    await open('/tests/benchmark/');
+    const help = () => fireEvent.click(screen.getByTestId('page-header-help-button'));
+    const closed = () => expect(screen.queryByTestId('help-drawer')).not.toBeInTheDocument();
+    const title = (text: string) =>
+      waitFor(() => expect(screen.getByTestId('page-header-title')).toHaveTextContent(text));
+
+    help();
+    expect(await screen.findByTestId('help-drawer')).toHaveTextContent('Throughput Test');
+    fireEvent.click(rail().getByTestId('nav-tests-measure'));
+    await title('OAM');
+    await waitFor(closed);
+
+    help();
+    expect(await screen.findByTestId('help-drawer')).toHaveTextContent('Frame Delay Measurement');
+    act(() => window.history.back());
+    await title('Throughput');
+    await waitFor(closed);
+    act(() => window.history.forward());
+    await title('OAM');
+    closed();
+  });
+});

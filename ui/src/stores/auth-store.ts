@@ -491,6 +491,11 @@ export const useAuthStore = create<AuthStore>()(
               'checkStatuses/recovery',
             );
           }
+        } catch (error) {
+          logWarn('Setup and recovery status did not arrive', {
+            component: 'auth-store',
+            additionalData: { error: error instanceof Error ? error.message : 'request failed' },
+          });
         } finally {
           set({ setupChecked: true }, false, 'checkStatuses/done');
         }
