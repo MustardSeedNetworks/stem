@@ -17,8 +17,7 @@ export const tutorials: Record<string, Tutorial> = {
         title: 'Check System Requirements',
         content: `Before you begin, make sure you have:
 - A Linux system (kernel 5.x+ for best performance)
-- Two network interfaces (or one plus a remote reflector)
-- Root/sudo access for raw socket operations`,
+- Two network interfaces (or one plus a remote reflector)`,
         command: 'uname -r',
         expected: '5.x.x or higher',
         tip: 'Linux 5.9 or later lets the reflector use XDP, its fastest packet path',
@@ -33,15 +32,14 @@ export const tutorials: Record<string, Tutorial> = {
       {
         title: 'Start the Reflector',
         content:
-          'On the far-end device (or a second port), start the reflector. This will echo back all received test traffic.',
-        command: 'sudo stem reflect -i eth1',
-        expected: 'Reflector started on eth1',
+          'On the far-end device, open the Reflector page, choose the interface and select Start Reflector. It echoes back all received test traffic. The first time, Stem asks for your password to approve the interface.',
+        expected: 'Reflector running on the interface you chose',
         tip: 'The Reflector page shows the packet path it reached and, if it is not XDP, why',
       },
       {
         title: 'Run Your First Test',
-        content: 'Now run a basic throughput test from the tester side.',
-        command: 'sudo stem test -i eth0 --peer 192.0.2.10 -t rfc2544_throughput',
+        content:
+          'On the tester side, open Tests > Throughput (RFC 2544), choose the interface, enter the reflector’s address and run the throughput test.',
         expected: 'Test completes with throughput results',
       },
       {
@@ -68,9 +66,9 @@ export const tutorials: Record<string, Tutorial> = {
       },
       {
         title: 'Basic Reflector Setup',
-        content: 'Start a basic reflector using the default configuration.',
-        command: 'sudo stem reflect -i eth0',
-        expected: 'Reflector running on eth0',
+        content:
+          'Open the Reflector page, choose the interface that receives the test traffic and select Start Reflector.',
+        expected: 'Reflector running on the interface you chose',
       },
       {
         title: 'Check the Packet Path',
@@ -81,8 +79,8 @@ export const tutorials: Record<string, Tutorial> = {
       },
       {
         title: 'Profile-Based Reflection',
-        content: 'Reflector profiles configure which test signatures to respond to.',
-        command: 'sudo stem reflect -i eth0 --profile all',
+        content:
+          'Reflector profiles configure which test signatures to respond to. Choose the profile on the Reflector page before you start; All answers every signature.',
         expected: 'Reflector with all signatures enabled',
       },
     ],
@@ -107,28 +105,26 @@ export const tutorials: Record<string, Tutorial> = {
       },
       {
         title: 'Throughput Testing',
-        content: 'Throughput finds the maximum rate with 0% packet loss using binary search.',
-        command: 'sudo stem test -i eth0 --peer 192.0.2.10 -t rfc2544_throughput',
+        content:
+          'Throughput finds the maximum rate with 0% packet loss using binary search. Run it from Tests > Throughput (RFC 2544).',
         expected: 'Throughput results for each frame size',
         tip: 'Standard frame sizes: 64, 128, 256, 512, 1024, 1280, 1518 bytes',
       },
       {
         title: 'Latency Testing',
-        content: 'Latency measures round-trip time at a specified offered load.',
-        command: 'sudo stem test -i eth0 --peer 192.0.2.10 -t rfc2544_latency',
+        content:
+          'Latency measures round-trip time at a specified offered load. It is on the same page as throughput.',
         expected: 'Min/avg/max latency per frame size',
       },
       {
         title: 'Frame Loss Testing',
-        content: 'Frame loss measures packet loss at various load percentages.',
-        command: 'sudo stem test -i eth0 --peer 192.0.2.10 -t rfc2544_frame_loss',
+        content:
+          'Frame loss measures packet loss at various load percentages. It is on the same page as throughput.',
         expected: 'Loss percentage at each load level',
       },
       {
         title: 'Custom Frame Sizes',
-        content: 'Specify custom frame sizes for your specific needs.',
-        command:
-          'sudo stem test -i eth0 --peer 192.0.2.10 -t rfc2544_throughput --frame-sizes 64,512,1518',
+        content: 'Set the frame sizes to test in the test’s configuration before you run it.',
         expected: 'Results for specified frame sizes only',
       },
       {
@@ -170,20 +166,19 @@ The test has two phases:
       },
       {
         title: 'Run Configuration Test',
-        content: 'The config test validates service at each CIR step.',
-        command: 'sudo stem test -i eth0 --peer 192.0.2.10 -t y1564_config --cir 100',
+        content:
+          'Open Tests > Service activation (Y.1564), enter the CIR from your contract and run the configuration test. It validates the service at each CIR step.',
         expected: 'PASS at all four CIR levels',
       },
       {
         title: 'Run Performance Test',
-        content: 'After config passes, run the extended performance test.',
-        command: 'sudo stem test -i eth0 --peer 192.0.2.10 -t y1564_perf --cir 100 --duration 900',
+        content:
+          'After the configuration test passes, set the duration to 15 minutes and run the performance test.',
         expected: 'Sustained performance for 15 minutes',
       },
       {
         title: 'Full SAC Test',
-        content: 'Run both tests in sequence with a single command.',
-        command: 'sudo stem test -i eth0 --peer 192.0.2.10 -t y1564 --cir 100',
+        content: 'The full Y.1564 test runs both phases in sequence.',
         expected: 'Service Activation Complete',
       },
     ],
@@ -196,17 +191,17 @@ The test has two phases:
     description: 'Diagnose and fix common network testing problems.',
     steps: [
       {
-        title: 'Permission Denied Errors',
-        content: `If you see "permission denied" or socket errors, you need root privileges.`,
-        command: 'sudo stem reflect -i eth0',
-        tip: 'Network testing requires raw socket access',
+        title: 'Interface Not Approved',
+        content:
+          'Stem sends test traffic only on interfaces an administrator has approved. Choose Approve beside the error, or open Settings > Daemon > Interfaces, and confirm with your password.',
+        tip: 'The installed service already has raw socket access, so it needs no other permission',
       },
       {
         title: 'Interface Not Found',
         content: 'Verify the interface exists and is up.',
         command: 'ip link show eth0',
         expected: 'Interface details with state UP',
-        tip: 'Bring up with: sudo ip link set eth0 up',
+        tip: 'If the state is DOWN, check the cable and the host’s network settings',
       },
       {
         title: 'No Response from Reflector',
@@ -269,9 +264,8 @@ High jitter (variation) matters more than latency for real-time applications.`,
       },
       {
         title: 'Export and Compare',
-        content: 'Export results for trending and comparison.',
-        command:
-          'sudo stem test -i eth0 --peer 192.0.2.10 -t rfc2544_throughput --json > results.json',
+        content:
+          'Open Results, select a run and choose Export JSON or Export CSV for trending and comparison.',
         expected: 'JSON file for processing',
         tip: 'Compare baseline vs. current to spot degradation',
       },

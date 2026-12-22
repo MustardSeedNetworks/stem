@@ -173,14 +173,19 @@ func TestApprovalFailureNamesTheNextStep(t *testing.T) {
 		wantCode apierr.Code
 		wantHint string
 	}{
-		{"no helper", ifpolicy.ErrNeedsOperator, apierr.PermissionDenied, ifapproval.Command("eth1")},
+		{"no helper", ifpolicy.ErrNeedsOperator, apierr.PermissionDenied, "stem interface approve eth1"},
 		{
 			"helper unavailable", fmt.Errorf("%w: %w", ifpolicy.ErrNeedsOperator, ifpolicy.ErrUnavailable),
-			apierr.PermissionDenied, ifapproval.Command("eth1"),
+			apierr.PermissionDenied, "stem interface approve eth1",
 		},
 		{"helper: no such interface", refused(ifpolicy.VerdictNotFound), apierr.InterfaceNotFound, ""},
-		{"helper: untrusted file", refused(ifpolicy.VerdictUntrusted), apierr.ConfigInvalid, "chown root"},
-		{"helper: refused peer", refused(ifpolicy.VerdictRefused), apierr.Internal, ifapproval.Command("eth1")},
+		{
+			"helper: untrusted file",
+			refused(ifpolicy.VerdictUntrusted),
+			apierr.ConfigInvalid,
+			"Settings > Daemon > Interfaces",
+		},
+		{"helper: refused peer", refused(ifpolicy.VerdictRefused), apierr.Internal, "Choose the interface again"},
 		{"malformed file", ifpolicy.ErrMalformed, apierr.ConfigInvalid, "one interface name per line"},
 	}
 	for _, tc := range tests {
@@ -194,6 +199,9 @@ func TestApprovalFailureNamesTheNextStep(t *testing.T) {
 			}
 			if e.Hint == "" || !strings.Contains(e.Hint, tc.wantHint) {
 				t.Fatalf("hint %q, want one containing %q", e.Hint, tc.wantHint)
+			}
+			if strings.Contains(e.Hint, "sudo") {
+				t.Fatalf("hint %q sends a web UI operator to sudo", e.Hint)
 			}
 		})
 	}

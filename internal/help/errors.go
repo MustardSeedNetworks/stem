@@ -83,13 +83,13 @@ Common interface names:
 			Code:    "ERR_INTERFACE_DOWN",
 			Message: "Network interface is down",
 			Cause:   "The specified interface exists but is not active",
-			Solution: `Bring the interface up:
-  sudo ip link set eth0 up
+			Solution: `Bring the interface up in the host's network settings, or as root:
+  ip link set eth0 up
 
 Check if cable is connected:
   ethtool eth0 | grep "Link detected"`,
 			Examples: []Example{
-				{Desc: "Bring interface up", Command: "sudo ip link set eth0 up", Output: ""},
+				{Desc: "Bring interface up (as root)", Command: "ip link set eth0 up", Output: ""},
 				{Desc: "Check link status", Command: "ethtool eth0", Output: ""},
 			},
 			RelatedCmd: "",
@@ -107,11 +107,10 @@ func getPermissionErrors() map[string]ErrorHelp {
 			Solution: `The packaged service already has raw-socket access: start the reflector
 from the Reflector page, or run a test from its page.
 
-A source build run by hand needs root or file capabilities:
-  sudo stem reflect -i eth0
-  sudo setcap cap_net_raw,cap_net_admin+ep /usr/local/bin/stem`,
+If the installed service itself is refused, reinstall the package: it sets the
+service's capabilities. A source build run by hand has none and runs as root.`,
 			Examples: []Example{
-				{Desc: "Run a source build as root", Command: "sudo stem reflect -i eth0", Output: ""},
+				{Desc: "Open the web UI", Command: "stem open", Output: ""},
 			},
 			RelatedCmd: "",
 		},
@@ -215,8 +214,7 @@ Or get help on a specific test:
 2. Network connectivity:
    ping <target-ip>
 
-3. Firewall allows UDP port 3842:
-   sudo iptables -L | grep 3842
+3. The reflector host's firewall allows UDP port 3842
 
 4. Correct target IP specified:
    stem test -i eth0 -t rfc2544_throughput --peer <correct-ip>`,

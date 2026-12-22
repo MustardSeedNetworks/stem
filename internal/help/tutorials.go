@@ -146,25 +146,11 @@ Access it at:`,
 			},
 			{
 				Title: "Running as a Service",
-				Content: `For production, run the reflector as a system service:
-
-Create /etc/systemd/system/stem-reflector.service:
-
-[Unit]
-Description=Stem Reflector
-After=network.target
-
-[Service]
-ExecStart=/usr/local/bin/stem reflect -i eth0
-Restart=always
-
-[Install]
-WantedBy=multi-user.target
-
-Then enable and start:`,
-				Command:  "sudo systemctl enable stem-reflector && sudo systemctl start stem-reflector",
-				Expected: "Reflector running as a system service",
-				Tip:      "Check status with: systemctl status stem-reflector",
+				Content: `The installed Stem service starts with the host. Record the reflector
+in it once, and the service starts the reflector too, every time:`,
+				Command:  "stem reflect -i eth0 --profile all --at-boot",
+				Expected: "Reflector started on eth0, now and at every start",
+				Tip:      "Check the service with: stem status",
 			},
 		},
 	}
@@ -521,11 +507,12 @@ Check interface settings:`,
 				Tip:      "Remember: theoretical max is always higher than achievable throughput",
 			},
 			{
-				Title:    "Permission Denied Errors",
-				Content:  `Network testing often requires root privileges:`,
-				Command:  "sudo stem reflect -i eth0",
-				Expected: "Reflector starts successfully",
-				Tip:      "AF_XDP mode especially requires elevated privileges",
+				Title: "Permission Denied Errors",
+				Content: `The installed service already has raw socket access. Start the reflector
+from the Reflector page and tests from their own pages at:`,
+				Command:  "stem open",
+				Expected: "Opened Stem at https://localhost:8444/",
+				Tip:      "stem reflect and stem test read the service's local credential, so they run as root or the stem account",
 			},
 		},
 	}
