@@ -33,6 +33,7 @@ func (s *Server) routes(reg *route.Registrar) []route.Route {
 		s.apiRoutes(),
 		s.updateRoutes(),
 		s.authRoutes(),
+		s.firstRunRoutes(),
 		[]route.Route{
 			// The embedded UI, falling back to index.html so client-side
 			// routes survive a refresh. Hidden: a catch-all is not an API
@@ -157,8 +158,7 @@ func (s *Server) apiRoutes() []route.Route {
 	}
 }
 
-// authRoutes are sign-in, session, second-factor, first-run setup and
-// password recovery.
+// authRoutes are sign-in, session and second-factor management.
 func (s *Server) authRoutes() []route.Route {
 	get := []string{http.MethodGet}
 	post := []string{http.MethodPost}
@@ -262,6 +262,14 @@ func (s *Server) authRoutes() []route.Route {
 			Methods: post,
 			Limiter: limitAuth,
 		},
+	}
+}
+
+// firstRunRoutes are first-run setup and password recovery, all pre-session.
+func (s *Server) firstRunRoutes() []route.Route {
+	get := []string{http.MethodGet}
+	post := []string{http.MethodPost}
+	return []route.Route{
 		// First-time setup (pre-session, no auth).
 		{Path: "/api/v1/setup/status", Handler: s.handleSetupStatus, Methods: get, Limiter: limitAPI},
 		{Path: "/api/v1/setup/complete", Handler: s.handleSetupComplete, Methods: post, CSRF: true, Limiter: limitAuth},
