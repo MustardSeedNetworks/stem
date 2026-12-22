@@ -270,8 +270,7 @@ A device that forwards line rate cannot be overloaded from one port.`,
     techDesc: `Finds the throughput and sends at that rate for up to five minutes while you reset the
 device. The time is the longest gap between frames that came back with others lost between
 them. A gap under 100 ms is reported but not called a reset.`,
-    laymanDesc:
-      'Restart the equipment while this runs, and it measures how long the network was down.',
+    laymanDesc: 'Restart the equipment during the test to see how long the network is down.',
     whenNotToUse: '• When nobody can reset the device during the run',
     parameters: [],
     metrics: [
