@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
 	"github.com/MustardSeedNetworks/roots/pkg/truststore"
@@ -22,10 +21,6 @@ const (
 	// command dispatch and operator-facing hint messages so they stay
 	// in sync.
 	installCACommandName = "install-ca"
-
-	// installCATimeoutSeconds is the timeout for individual platform
-	// utility invocations (`security`, `update-ca-certificates`, etc.).
-	installCATimeoutSeconds = 30
 
 	// stemWebPort is the port the daemon serves on, for the verification
 	// command install-ca prints.
@@ -88,9 +83,6 @@ func parseAndRunInstallCA(args []string, locator httpserver.Locator, stdout io.W
 	if err != nil || f == nil {
 		return err
 	}
-	ctx, cancel := context.WithTimeout(
-		context.Background(), installCATimeoutSeconds*time.Second)
-	defer cancel()
 	cli := truststore.CLI{
 		Program: "stem",
 		Usage:   installCAUsage,
@@ -99,7 +91,7 @@ func parseAndRunInstallCA(args []string, locator httpserver.Locator, stdout io.W
 			return caOptions(locator, host), nil
 		},
 	}
-	return cli.Exec(ctx, stdout, *f)
+	return cli.Exec(context.Background(), stdout, *f)
 }
 
 // parseInstallCA parses roots' install-ca flags plus stem's --host. -h
