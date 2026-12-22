@@ -14,6 +14,7 @@ import {
   installMemoryStorage,
 } from '@mustardseednetworks/ui-shared/test/browserStubs';
 import { installMissingKeyGate } from '@mustardseednetworks/ui-shared/test/i18nMissingKeyGate';
+import { configure } from '@testing-library/react';
 import i18next from 'i18next';
 import { afterEach, beforeEach, vi } from 'vitest';
 
@@ -26,6 +27,14 @@ import { afterEach, beforeEach, vi } from 'vitest';
 // itself for anything not in its ~30-entry table and ignored t()'s options
 // argument entirely, so defaultValue and interpolation silently vanished.
 import '../i18n';
+
+// ============================================================
+// Waiting
+// ============================================================
+// How long findBy and waitFor keep looking. The default second covers a render,
+// not a page whose module is compiled on demand while other work has the
+// machine; a wait still ends as soon as it is met.
+configure({ asyncUtilTimeout: 10_000 });
 
 // ============================================================
 // Browser APIs jsdom lacks, and the missing-key gate

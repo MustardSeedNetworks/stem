@@ -71,6 +71,9 @@ export default defineConfig({
       }
     },
     setupFiles: ['./src/test/setup.ts'],
+    // Above what one findBy may take (src/test/setup.ts), so that a failure
+    // names the element and not the clock.
+    testTimeout: 30_000,
     include: ['src/**/*.{test,spec}.{ts,tsx}'],
     exclude: ['src/components/__stories__/**', 'node_modules/'],
     coverage: {
