@@ -45,27 +45,8 @@ func (s *Server) handleTestStart(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	for _, step := range plan.Steps {
-		if feature, gated := featureForTestType(step.TestType); gated && !s.hasFeature(feature) {
-			s.sendFeatureGate(w, r, feature)
-			return
-		}
-		if frameErr := validateFrameSizes(step); frameErr != nil {
-			writeError(w, r, apierr.Wrap(
-				frameErr,
-				apierr.InvalidInput,
-				"The "+frameErr.Error()+".",
-				fmt.Sprintf(
-					"Set the frame size to at least %d bytes, or 0 for the test's default.",
-					MinExtendedFrameSize,
-				),
-			).WithField("frameSize"))
-			return
-		}
-		if stepErr := validateFrameLossStep(step); stepErr != nil {
-			writeError(w, r, stepErr)
-			return
-		}
+	if !s.stepsAllowed(w, r, plan.Steps) {
+		return
 	}
 
 	iface, ifaceErr := s.resolveTestInterface(req.Interface)
@@ -127,6 +108,34 @@ func (s *Server) handleTestStart(w http.ResponseWriter, r *http.Request) {
 		SuiteID: plan.ID,
 		Message: "Run plan started",
 	})
+}
+
+// stepsAllowed reports whether every step is licensed and carries settings its
+// test can honor. It answers the request with the first refusal.
+func (s *Server) stepsAllowed(w http.ResponseWriter, r *http.Request, steps []RunPlanStep) bool {
+	for _, step := range steps {
+		if feature, gated := featureForTestType(step.TestType); gated && !s.hasFeature(feature) {
+			s.sendFeatureGate(w, r, feature)
+			return false
+		}
+		if frameErr := validateFrameSizes(step); frameErr != nil {
+			writeError(w, r, apierr.Wrap(
+				frameErr,
+				apierr.InvalidInput,
+				"The "+frameErr.Error()+".",
+				fmt.Sprintf(
+					"Set the frame size to at least %d bytes, or 0 for the test's default.",
+					MinExtendedFrameSize,
+				),
+			).WithField("frameSize"))
+			return false
+		}
+		if settingErr := validateFrameLossStep(step); settingErr != nil {
+			writeError(w, r, settingErr)
+			return false
+		}
+	}
+	return true
 }
 
 func (s *Server) startReflectorRequest(
