@@ -49,5 +49,5 @@ func loadFrom(configDir string, trust securedir.Options) (*Manager, error) {
 // DefaultLicensePath returns the file Stem reads activation state from, so a
 // message about an unusable license can name the file to replace.
 func DefaultLicensePath() string {
-	return filepath.Join(daemonconn.ServiceDataDir(), licenseFileName)
+	return filepath.Join(daemonconn.ServiceDataDir(), FileName)
 }

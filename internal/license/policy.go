@@ -38,12 +38,15 @@ const (
 	encryptionSalt = "MSN-STEM-2026-LICENSE"
 
 	// configSubdir is the directory under ~/.config where activation state is
-	// persisted (~/.config/stem); licenseFileName is the file within it.
+	// persisted (~/.config/stem); the file is named by FileName.
 	// (Corrects the pre-migration "seed-test-suite"/".seed-license" fork
 	// artifacts.)
-	configSubdir    = "stem"
-	licenseFileName = ".license"
+	configSubdir = "stem"
 )
+
+// FileName is the activation state's name in the data directory, for the
+// backup and the support bundle, which have to name the same file Load reads.
+const FileName = ".license"
 
 // Tier represents the license tier.
 type Tier int
@@ -142,7 +145,7 @@ func Policy() fnd.ProductPolicy {
 		FeaturesForTier:   featuresForTier,
 		EncryptionSalt:    encryptionSalt,
 		ConfigSubdir:      configSubdir,
-		LicenseFileName:   licenseFileName,
+		LicenseFileName:   FileName,
 		DefaultMaxDevices: defaultMaxDevices,
 		TrialDays:         TrialDays,
 		TrialTier:         int(TierProfessional),

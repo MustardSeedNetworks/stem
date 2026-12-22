@@ -18,6 +18,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/supportbundle"
 
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
+	"github.com/MustardSeedNetworks/stem/internal/license"
 	"github.com/MustardSeedNetworks/stem/internal/version"
 )
 
@@ -68,13 +69,13 @@ type settingsFile struct {
 // secretFiles are read only so their contents can be scrubbed out of the log by
 // value. They are never written to the bundle.
 func secretFiles() []string {
-	return []string{".config/stem/.license", "setup/setup-code", "recovery/recovery-token"}
+	return []string{license.FileName, "setup/setup-code", "recovery/recovery-token"}
 }
 
 // inventoryNames are listed in the manifest by name and size.
 func inventoryNames() []string {
 	return []string{
-		".config/stem/.license", daemonconn.RelPath, "setup/setup-code", "recovery/recover", "recovery/recovery-token",
+		license.FileName, daemonconn.RelPath, "setup/setup-code", "recovery/recover", "recovery/recovery-token",
 		"auth/credentials.sealed", "auth/credential.key", "reflector.json", "update.json",
 	}
 }
