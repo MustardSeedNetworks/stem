@@ -747,7 +747,7 @@ jobs:
   # earlier one failed, so one run shows every failure. A step keeps the path
   # filter its own job had.
   #
-  # `npm ci` comes last: the file scans above it must not walk node_modules.
+  # The i18n steps come last: the file scans above must not walk node_modules.
   short-checks:
     name: Short Checks
     runs-on: ubuntu-latest
@@ -757,8 +757,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # The secret scan, the markdown diff and the release-notes check read
-          # history and tags.
+          # The secret scan and the release-notes check read history and tags.
           fetch-depth: 0
 
       # Secret scan, opaque errors, actionlint, zizmor and CI conformance, one
@@ -787,6 +786,12 @@ jobs:
           fi
           echo "No sensitive files found"
 
+      # The fleet's shared gates, one copy in .github (G-21): the vocabulary
+      # policy, variants on `@layer components` classes (Tailwind compiles
+      # `sm:` on one to nothing, .github#80), output escaping (G-42; this
+      # repo's audited sites are in scripts/output-escaping-allowlist.txt) and
+      # the TypeScript strictness contract. scripts/shared-check.sh reads this
+      # pin to run the same copy locally.
       - name: Shared repo checks
         if: ${{ !cancelled() && (needs.changes.outputs.backend == 'true' || needs.changes.outputs.frontend == 'true' || needs.changes.outputs.c == 'true' || needs.changes.outputs.ci_infra == 'true') }}
         uses: MustardSeedNetworks/.github/.github/actions/repo-checks@6a61f0c8593964018edbc1a9bf6f075cbe9551ed # v1.34.2
@@ -824,10 +829,26 @@ jobs:
           fi
           echo "✅ No unsafe logging patterns detected"
 
+      # A release PR in the merge queue has its branch locked, so release-please
+      # cannot regenerate it when a commit lands on main meanwhile; the queue then
+      # builds the release on top of that commit and the tag ships it with no
+      # changelog entry, permanently (stem#1197). This runs the comparison on the
+      # merge-queue tree, so such a release PR is ejected instead, and
+      # release-please regenerates it on its next tick.
+      #
+      # Not path-gated: a release PR touches only
+      # CHANGELOG.md and the version files, and this is the one check that has to
+      # judge exactly that PR.
       - name: Merge queue guard self-test
         if: ${{ !cancelled() }}
         run: python3 scripts/test-merge-queue-guards.py
 
+      # Only judge the tree that is about to land. On a push to main the
+      # release commit is already history, so failing there would wedge the
+      # tag rather than prevent a bad one. A pull_request run judges a merge
+      # ref that never lands: while a release is pending it fails on the PR's
+      # own unsquashed commits, and nothing reruns it once the release ships,
+      # so the PR stays red with a stale failure (stem#1582).
       - name: An untagged release must list every commit it would ship
         if: ${{ !cancelled() && github.event_name == 'merge_group' }}
         uses: MustardSeedNetworks/.github/.github/actions/repo-checks@6a61f0c8593964018edbc1a9bf6f075cbe9551ed # v1.34.2
@@ -854,24 +875,54 @@ jobs:
           } >> "$GITHUB_OUTPUT"
           if [ -z "${files}" ]; then echo "empty=true" >> "$GITHUB_OUTPUT"; fi
 
+      # Blocking, but scoped to the files this change touches. The repo carries
+      # ~490 pre-existing violations of its own .markdownlint.json; gating the
+      # full tree would fail every PR, and gating nothing (the previous
+      # continue-on-error) enforced nothing. Scoping ratchets the debt down as
+      # files are touched, matching the file-size gate's baseline approach.
       - name: Lint changed markdown files
         if: ${{ !cancelled() && steps.changed-md.outputs.empty != 'true' }}
         uses: DavidAnson/markdownlint-cli2-action@3ce8f712b5d8f31acd8e201be6d97e3d2bb23eb7 # v25.1.0
         with:
           globs: ${{ steps.changed-md.outputs.files }}
 
+      # actionlint and zizmor check the workflows as workflows. Neither knows
+      # what THIS one means: which `if:` decides that a run signs and publishes
+      # rather than building a throwaway snapshot. A run that published when it
+      # should not would still be green, because publishing is the success
+      # path. seed's equivalent gate caught two regressions in its first week.
+      #
+      # The self-test runs the checker against mutated copies of the workflow
+      # and fails if any is accepted -- a guard nobody tests is a guard nobody
+      # knows works.
       - name: Verify release workflow contract
         if: ${{ !cancelled() && needs.changes.outputs.ci_infra == 'true' }}
         run: ./scripts/test-check-release-workflow-contract.sh
 
+      # Build contract rule 5's deployment check could never pass a real
+      # install: it compared the tag name with the version a release reports
+      # (#1577). The self-test serves it a local /__version.
       - name: Verify deploy-validate
         if: ${{ !cancelled() && needs.changes.outputs.ci_infra == 'true' }}
         run: ./scripts/test-deploy-validate.sh
 
+      # A reverse dependency validate-touched fails to find is a test that
+      # silently stops running in the inner loop, and a scripts/check-* gate
+      # missing from its table never runs there at all.
       - name: Verify validate-touched selection and gate table
         if: ${{ !cancelled() && needs.changes.outputs.ci_infra == 'true' }}
         run: python3 scripts/test-validate-touched.py
 
+      # The checks live once in MustardSeedNetworks/.github; this repo keeps
+      # only its glossary, banned vocabulary, glossary exceptions and
+      # dynamic-prefix allow-list. The action installs semgrep, self-tests the
+      # key checker, then validates.
+      #
+      # Runs unflagged: --ratchet used to demote every fixed check to an
+      # annotation, so the job went green while the tree carried 74 banned
+      # fallback sites and a version assertion that was wrong in all three
+      # repos. See scripts/i18n/README.md and
+      # msn-docs-internal/05-Engineering/I18N_CONVENTIONS.md.
       - uses: MustardSeedNetworks/.github/.github/actions/setup-node@6a61f0c8593964018edbc1a9bf6f075cbe9551ed # v1.34.2
         if: ${{ !cancelled() && (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci_infra == 'true') }}
 
