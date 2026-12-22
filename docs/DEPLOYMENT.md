@@ -248,6 +248,19 @@ or a password set through first-run setup or file-token recovery, clears it;
 passkey sign-in is not affected. Failed attempts for an unknown username never
 count. The per-address limit (5 per minute) applies in front of this.
 
+### Audit events
+
+The service log records these as `event=…`, with the caller's address and, when
+it is known, the username:
+
+| Event | When |
+| --- | --- |
+| `auth.factor.enrolled`, `auth.factor.removed` | An authenticator app (`factor=totp`) or passkey (`factor=passkey`) was added or removed |
+| `auth.password_changed` | A signed-in administrator changed the password |
+| `auth.recovery` | A forgotten password was reset, from the host or with a passkey |
+| `auth.step_up` | The password was confirmed for a sensitive action |
+| `auth.forbidden` | A request was refused; `reason` says why |
+
 ### Reverse Proxies
 
 Rate limiting and the failed-login tracker key on the immediate TCP peer, and

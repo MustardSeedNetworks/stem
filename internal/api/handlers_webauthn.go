@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+	"github.com/MustardSeedNetworks/roots/pkg/authlog"
 	"github.com/MustardSeedNetworks/roots/pkg/passkey"
 
 	"github.com/MustardSeedNetworks/stem/internal/auth"
@@ -197,6 +198,8 @@ func (s *Server) handleWebAuthnRegisterFinish(w http.ResponseWriter, r *http.Req
 	}
 	logging.AuditWebAuthnRegister(r.Context(), r, username,
 		logging.MFAResultSuccess, "registered")
+	authlog.FactorChanged(r.Context(), logging.FromContext(r.Context()).With("name", req.Name), r,
+		authlog.EventFactorEnrolled, authlog.FactorPasskey, logging.SecurityClientIP(r, s.trustedProxies), username)
 	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, map[string]any{
 		jsonFieldSuccess: true,
 		"credentialId":   base64.RawURLEncoding.EncodeToString(credential.ID),
