@@ -1,0 +1,74 @@
+# Network test report | Example Clinic · Riverside · EX-10452
+[fail] FAIL | UDP path throughput: 71.30 Mbit/s came back (at least 90.00 Mbit/s required) and 71.30 % of the frames came back (at least 95.00 % required).
+
+## Summary
+
+
+Test | Main figure | Result
+UDP path throughput | 71.30 Mbit/s | FAIL
+
+## Job details
+Customer: Example Clinic
+Site: Riverside
+Circuit: EX-10452
+Technician: A. Example
+
+Typed in by the person who made this report. Stem does not check them.
+
+## Run details
+Started: 2026-12-22 09:00:04 UTC-07:00
+Ended: 2026-12-22 09:19:31 UTC-07:00
+Signed-in account: admin
+Interface: enp3s0
+Packet path: AF_XDP
+Reflector: 192.0.2.20, port 3842 (address only: the test does not prove which reflector answered)
+Stem version: 0.55.0, commit 0000000
+Run ID: run-1
+
+## UDP path throughput
+[fail] FAIL | 71.30 Mbit/s came back (at least 90.00 Mbit/s required) and 71.30 % of the frames came back (at least 95.00 % required).
+Method: UDP frames the size of a TCP segment: a tenth of the target rate for five seconds, then the target rate.
+Pass or fail: Passes when at least 90 % of the target came back, at least 95 % of the frames came back, the RTT is within your limits, and the window allows 90 % of the target.
+Standard: None. It borrows formulas from RFC 6349.
+Target rate: 100 Mbit/s
+TCP window: 262,144 bytes
+Parallel streams: 1
+Segment size: 1460 bytes
+Duration: 30 s
+
+### Against the limits
+Limit | Allowed | Worst measured | Result
+Rate that came back, at least | 90.00 Mbit/s | 71.30 Mbit/s | Fail
+Frames that came back, at least | 95.00 % | 71.30 % | Fail
+Rate the TCP window allows, at least | 90.00 Mbit/s | 169.10 Mbit/s | Pass
+Baseline RTT, at least | 0 ms | 12.40 ms | Pass
+Baseline RTT, at most | 50.00 ms | 12.40 ms | Pass
+
+### Measured
+Figure | Value
+Target rate | 100.00 Mbit/s
+Rate sent | 100.00 Mbit/s
+Rate that came back | 71.30 Mbit/s
+Frames sent | 256,849
+Frames back | 183,134
+Baseline RTT (minimum) | 12.40 ms
+Mean RTT at the target rate | 38.20 ms
+
+Rates count segment payload.
+
+## What these tests do not show
+UDP path throughput: Not the RFC 6349 test, or a TCP throughput: no TCP connection is opened.
+
+UDP over IPv4. No test opens a TCP connection or sends Ethernet OAM.
+
+Every delay is a round trip, and every loss may be on the way out or on the way back.
+
+## Signature
+Signed by: The Stem that ran the test
+Key fingerprint (SHA-256): AA:BB:CC
+Run record (SHA-256): c66c7a7f571bc910a6938bb6eeae003b50656ffe5510e20c0bbddb0325754c1b
+To check this file: stem report verify FILE
+
+The signature shows that this file has not changed since the Stem signed it. It does not show that the measurement is right, or who ran the test. A PDF reader reports the signer as unknown, because each Stem makes its own key: compare the fingerprint with the one the Stem's owner gives you.
+
+Signed by the Stem that ran the test | Page 1 of 2

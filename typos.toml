@@ -11,6 +11,8 @@ extend-exclude = [
     "go.sum",
     # Exclude i18n - Spanish/other languages aren't typos
     "internal/i18n/locales/es/",
+    "internal/runreport/locales/es.json",
+    "docs/TEST_METHODS.es.md",
 ]
 
 [default.extend-words]

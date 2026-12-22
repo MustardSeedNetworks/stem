@@ -1,0 +1,75 @@
+# Network test report | Example Clinic · Riverside · EX-10452
+[fail] FAIL | Y.1564 service configuration: 1518 bytes, Policing: 125.00 Mbit/s came back (allowed: 99.99 to 122.00).
+
+## Summary
+
+
+Test | Main figure | Result
+Y.1564 service configuration | 0 % loss | FAIL
+
+## Job details
+Customer: Example Clinic
+Site: Riverside
+Circuit: EX-10452
+Technician: A. Example
+
+Typed in by the person who made this report. Stem does not check them.
+
+## Run details
+Started: 2026-12-22 09:00:04 UTC-07:00
+Ended: 2026-12-22 09:19:31 UTC-07:00
+Signed-in account: admin
+Interface: enp3s0
+Packet path: AF_XDP
+Reflector: 192.0.2.20, port 3842 (address only: the test does not prove which reflector answered)
+Stem version: 0.55.0, commit 0000000
+Run ID: run-1
+
+## Y.1564 service configuration
+[fail] FAIL | 1518 bytes, Policing: 125.00 Mbit/s came back (allowed: 99.99 to 122.00).
+Method: Four streams, at 25, 50, 75 and 100 % of the CIR. A frame size, or an EMIX of interleaved sizes. With an EIR, then one at CIR + EIR. With the policing check, then one at CIR + 125 % of the EIR, or 125 % of the CIR + EIR when the EIR is under a fifth of the CIR.
+Pass or fail: Passes when every step is within your FLR, FD and FDV limits, and each rate above the CIR is in its range.
+Standard: ITU-T Y.1564 (02/2016) clause 8: the CIR step test, and the non-color-aware EIR (B.2) and traffic policing (C.2) tests.
+CIR: 100 Mbit/s
+Time per step: 60 s
+EIR: Tested: see the rates above the CIR
+Traffic policing: Tested: see the rates above the CIR
+
+### Against the limits
+Limit | Allowed | Worst measured | Result
+Frame loss ratio (FLR) | 0.0100 % | 0 % | Pass
+Mean frame delay (FD), round trip | 10.00 ms | 1.90 ms | Pass
+Frame delay variation (FDV), round trip | 5.00 ms | 0.40 ms | Pass
+
+### Measured in each stream
+Stream | Target, Mbit/s | Sent, Mbit/s | Back, Mbit/s | Frames sent | Frames back | Loss, % | FD, ms | FDV, ms | Result
+1518 bytes, 25 % of CIR | 25.00 | 25.00 | 25.00 | 123,518 | 123,518 | 0 | 1.83 | 0.25 | Pass
+1518 bytes, 50 % of CIR | 50.00 | 50.00 | 50.00 | 247,036 | 247,036 | 0 | 1.85 | 0.30 | Pass
+1518 bytes, 75 % of CIR | 75.00 | 75.00 | 75.00 | 370,553 | 370,553 | 0 | 1.88 | 0.35 | Pass
+1518 bytes, 100 % of CIR | 100.00 | 100.00 | 100.00 | 494,071 | 494,071 | 0 | 1.90 | 0.40 | Pass
+
+### Above the CIR
+Check | Target, Mbit/s | Sent, Mbit/s | Back, Mbit/s | Allowed, Mbit/s | Result
+1518 bytes, CIR + EIR | 120.00 | 120.00 | 119.40 | 99.99 to 120.00 | Pass
+1518 bytes, Policing | 125.00 | 125.00 | 125.00 | 99.99 to 122.00 | Fail
+
+Rates are information rates: frame bits, without preamble or gap.
+
+A percentile, and a figure made from one, is never too low and is too high by 0.78 % at most.
+
+## What these tests do not show
+Y.1564 service configuration: Not a color-aware test, or a test of burst sizes. ITU-T Y.1564 clause 8.2.2.3 calls the usefulness of a round-trip FDV questionable, and leaves EIR measured on a round trip for further study: here a frame may be policed in both directions.
+
+UDP over IPv4. No test opens a TCP connection or sends Ethernet OAM.
+
+Every delay is a round trip, and every loss may be on the way out or on the way back.
+
+## Signature
+Signed by: The Stem that ran the test
+Key fingerprint (SHA-256): AA:BB:CC
+Run record (SHA-256): 82a13571b06b3c7dd5c78e6f6b2be0dfeec6cf5bfee164de3ee611b5427256e4
+To check this file: stem report verify FILE
+
+The signature shows that this file has not changed since the Stem signed it. It does not show that the measurement is right, or who ran the test. A PDF reader reports the signer as unknown, because each Stem makes its own key: compare the fingerprint with the one the Stem's owner gives you.
+
+Signed by the Stem that ran the test | Page 1 of 2

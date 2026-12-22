@@ -1,0 +1,65 @@
+# Informe de prueba de red | Example Clinic · Riverside · EX-10452
+[inconclusive] SIN VEREDICTO | Rendimiento del servicio Y.1564: Motivo registrado por Stem, en inglés: This computer sent 93.50 Mbps of the 100.00 Mbps target; the service met its limits at that rate, but was not tested at its target. This computer may be too busy: close other programs, use larger frames or use a faster computer, then run the test again.
+
+## Resumen
+
+
+Prueba | Dato principal | Resultado
+Rendimiento del servicio Y.1564 | 0,0002 % de pérdida | SIN VEREDICTO
+
+## Datos del trabajo
+Cliente: Example Clinic
+Sede: Riverside
+Circuito: EX-10452
+Técnico: A. Example
+
+Escritos por la persona que creó este informe. Stem no los comprueba.
+
+## Datos de la ejecución
+Inicio: 2026-12-22 09:00:04 UTC-07:00
+Fin: 2026-12-22 09:19:31 UTC-07:00
+Cuenta con sesión iniciada: admin
+Interfaz: enp3s0
+Ruta de paquetes: AF_XDP
+Reflector: 192.0.2.20, puerto 3842 (solo la dirección: la prueba no demuestra qué reflector respondió)
+Versión de Stem: 0.55.0, commit 0000000
+ID de la ejecución: run-1
+
+## Rendimiento del servicio Y.1564
+[inconclusive] SIN VEREDICTO | Motivo registrado por Stem, en inglés: This computer sent 93.50 Mbps of the 100.00 Mbps target; the service met its limits at that rate, but was not tested at its target. This computer may be too busy: close other programs, use larger frames or use a faster computer, then run the test again.
+Método: Un flujo al CIR durante el tiempo que usted fija.
+Aprobado o fallido: Se aprueba cuando la ejecución está dentro de sus límites de FLR, FD y FDV.
+Norma: ITU-T Y.1564 (02/2016), cláusula 8, prueba de rendimiento del servicio.
+CIR: 100 Mbit/s
+Duración: 900 s
+
+### Frente a los límites
+Límite | Permitido | Peor valor medido | Resultado
+Tasa de pérdida de tramas (FLR) | 0,0100 % | 0,0002 % | Sin veredicto
+Retardo medio de trama (FD), ida y vuelta | 10,00 ms | 1,96 ms | Sin veredicto
+Variación del retardo de trama (FDV), ida y vuelta | 5,00 ms | 0,47 ms | Sin veredicto
+
+### Medido en cada flujo
+Flujo | Objetivo, Mbit/s | Enviado, Mbit/s | Devuelto, Mbit/s | Tramas enviadas | Tramas devueltas | Pérdida, % | FD, ms | FDV, ms | Resultado
+1518 bytes, 100 % del CIR | 100,00 | 93,50 | 93,50 | 7.411.067 | 7.411.055 | 0,0002 | 1,96 | 0,47 | Sin veredicto
+
+Las tasas son tasas de información: bits de trama, sin preámbulo ni separación.
+
+Un percentil, y un dato calculado a partir de uno, nunca es demasiado bajo y es demasiado alto en un 0,78 % como máximo.
+
+## Lo que estas pruebas no demuestran
+Rendimiento del servicio Y.1564: No es una prueba de varios servicios a la vez, ni de disponibilidad.
+
+UDP sobre IPv4. Ninguna prueba abre una conexión TCP ni envía Ethernet OAM.
+
+Cada retardo es de ida y vuelta, y cada pérdida puede ocurrir en la ida o en la vuelta.
+
+## Firma
+Firmado por: El Stem que hizo la prueba
+Huella de la clave (SHA-256): AA:BB:CC
+Registro de la ejecución (SHA-256): 358e7d99692ae6ec79832bee9cb4fda2f26f04b214c34c7ba33b1c1959e319cd
+Para comprobar este archivo: stem report verify ARCHIVO
+
+La firma demuestra que este archivo no ha cambiado desde que el Stem lo firmó. No demuestra que la medición sea correcta ni quién hizo la prueba. Un lector de PDF muestra al firmante como desconocido, porque cada Stem crea su propia clave: compare la huella con la que le dé el propietario del Stem.
+
+Firmado por el Stem que hizo la prueba | Página 1 de 2

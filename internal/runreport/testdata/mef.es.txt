@@ -1,0 +1,77 @@
+# Informe de prueba de red | Example Clinic · Riverside · EX-10452
+[fail] FALLIDO | Configuración del servicio MEF: Retardo medio de 12,40 ms (límite: 10,00 ms) en 1518 bytes, 100 % del CIR.
+Rendimiento del servicio MEF: Esta prueba solo se ejecuta si se aprueba la anterior.
+
+## Resumen
+
+
+Prueba | Dato principal | Resultado
+Configuración del servicio MEF | 0 % de pérdida | FALLIDO
+Rendimiento del servicio MEF | – | NO EJECUTADO
+
+## Datos del trabajo
+Cliente: Example Clinic
+Sede: Riverside
+Circuito: EX-10452
+Técnico: A. Example
+
+Escritos por la persona que creó este informe. Stem no los comprueba.
+
+## Datos de la ejecución
+Inicio: 2026-12-22 09:00:04 UTC-07:00
+Fin: 2026-12-22 09:19:31 UTC-07:00
+Cuenta con sesión iniciada: admin
+Interfaz: enp3s0
+Ruta de paquetes: AF_XDP
+Reflector: 192.0.2.20, puerto 3842 (solo la dirección: la prueba no demuestra qué reflector respondió)
+Versión de Stem: 0.55.0, commit 0000000
+ID de la ejecución: run-1
+
+## Configuración del servicio MEF
+[fail] FALLIDO | Retardo medio de 12,40 ms (límite: 10,00 ms) en 1518 bytes, 100 % del CIR.
+Método: Cuatro flujos, al 25, 50, 75 y 100 % del CIR.
+Aprobado o fallido: Se aprueba cuando cada escalón está dentro de sus límites de FLR, MFD y FDR.
+Norma: Las métricas de MEF 48.1, sección 10.1.3.
+CIR: 100 Mbit/s
+Tiempo por escalón: 60 s
+
+### Frente a los límites
+Límite | Permitido | Peor valor medido | Resultado
+Tasa de pérdida de tramas (FLR) | 0,0100 % | 0 % | Cumple
+Retardo medio de trama (MFD), ida y vuelta | 10,00 ms | 12,40 ms | No cumple
+Rango del retardo de trama (FDR), ida y vuelta | 5,00 ms | 0,31 ms | Cumple
+
+### Medido en cada flujo
+Flujo | Objetivo, Mbit/s | Enviado, Mbit/s | Devuelto, Mbit/s | Tramas enviadas | Tramas devueltas | Pérdida, % | MFD, ms | FDR, ms | Resultado
+1518 bytes, 25 % del CIR | 25,00 | 25,00 | 25,00 | 123.518 | 123.518 | 0 | 1,84 | 0,31 | Cumple
+1518 bytes, 50 % del CIR | 50,00 | 50,00 | 50,00 | 247.036 | 247.036 | 0 | 1,84 | 0,31 | Cumple
+1518 bytes, 75 % del CIR | 75,00 | 75,00 | 75,00 | 370.553 | 370.553 | 0 | 1,84 | 0,31 | Cumple
+1518 bytes, 100 % del CIR | 100,00 | 100,00 | 100,00 | 494.071 | 494.071 | 0 | 12,40 | 0,31 | No cumple
+
+Las tasas son tasas de información: bits de trama, sin preámbulo ni separación.
+
+## Rendimiento del servicio MEF
+[inconclusive] NO EJECUTADO | Esta prueba solo se ejecuta si se aprueba la anterior.
+Método: Un flujo al CIR durante el tiempo que usted fija.
+Aprobado o fallido: Se aprueba cuando la ejecución está dentro de sus límites de FLR, MFD y FDR.
+Norma: Las métricas de MEF 48.1, sección 10.1.3.
+CIR: 100 Mbit/s
+Duración: 900 s
+
+## Lo que estas pruebas no demuestran
+Configuración del servicio MEF: No es una certificación, ni una prueba del EIR, de los perfiles de ancho de banda, de las clases de servicio, del percentil del retardo de trama ni de la variación del retardo entre tramas. Las métricas de MEF son en un solo sentido; estas son de ida y vuelta.
+Rendimiento del servicio MEF: No es una medida de disponibilidad.
+
+UDP sobre IPv4. Ninguna prueba abre una conexión TCP ni envía Ethernet OAM.
+
+Cada retardo es de ida y vuelta, y cada pérdida puede ocurrir en la ida o en la vuelta.
+
+## Firma
+Firmado por: El Stem que hizo la prueba
+Huella de la clave (SHA-256): AA:BB:CC
+Registro de la ejecución (SHA-256): 2267d8866a5208888a479c01ca64d28f827fe9da27cd74575a7ea96810d1b6a9
+Para comprobar este archivo: stem report verify ARCHIVO
+
+La firma demuestra que este archivo no ha cambiado desde que el Stem lo firmó. No demuestra que la medición sea correcta ni quién hizo la prueba. Un lector de PDF muestra al firmante como desconocido, porque cada Stem crea su propia clave: compare la huella con la que le dé el propietario del Stem.
+
+Firmado por el Stem que hizo la prueba | Página 1 de 2

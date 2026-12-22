@@ -1,0 +1,63 @@
+# Informe de prueba de red | Example Clinic · Riverside · EX-10452
+[pass] APROBADO | Todas las pruebas de esta ejecución se aprobaron.
+
+## Resumen
+
+
+Prueba | Dato principal | Resultado
+Rendimiento del servicio MEF | 0 % de pérdida | APROBADO
+
+## Datos del trabajo
+Cliente: Example Clinic
+Sede: Riverside
+Circuito: EX-10452
+Técnico: A. Example
+
+Escritos por la persona que creó este informe. Stem no los comprueba.
+
+## Datos de la ejecución
+Inicio: 2026-12-22 09:00:04 UTC-07:00
+Fin: 2026-12-22 09:19:31 UTC-07:00
+Cuenta con sesión iniciada: admin
+Interfaz: enp3s0
+Ruta de paquetes: AF_XDP
+Reflector: 192.0.2.20, puerto 3842 (solo la dirección: la prueba no demuestra qué reflector respondió)
+Versión de Stem: 0.55.0, commit 0000000
+ID de la ejecución: run-1
+
+## Rendimiento del servicio MEF
+[pass] APROBADO
+Método: Un flujo al CIR durante el tiempo que usted fija.
+Aprobado o fallido: Se aprueba cuando la ejecución está dentro de sus límites de FLR, MFD y FDR.
+Norma: Las métricas de MEF 48.1, sección 10.1.3.
+CIR: 100 Mbit/s
+Duración: 900 s
+
+### Frente a los límites
+Límite | Permitido | Peor valor medido | Resultado
+Tasa de pérdida de tramas (FLR) | 0,0100 % | 0 % | Cumple
+Retardo medio de trama (MFD), ida y vuelta | 10,00 ms | 1,96 ms | Cumple
+Rango del retardo de trama (FDR), ida y vuelta | 5,00 ms | 0,47 ms | Cumple
+
+### Medido en cada flujo
+Flujo | Objetivo, Mbit/s | Enviado, Mbit/s | Devuelto, Mbit/s | Tramas enviadas | Tramas devueltas | Pérdida, % | MFD, ms | FDR, ms | Resultado
+1518 bytes, 100 % del CIR | 100,00 | 100,00 | 100,00 | 7.411.067 | 7.411.067 | 0 | 1,96 | 0,47 | Cumple
+
+Las tasas son tasas de información: bits de trama, sin preámbulo ni separación.
+
+## Lo que estas pruebas no demuestran
+Rendimiento del servicio MEF: No es una medida de disponibilidad.
+
+UDP sobre IPv4. Ninguna prueba abre una conexión TCP ni envía Ethernet OAM.
+
+Cada retardo es de ida y vuelta, y cada pérdida puede ocurrir en la ida o en la vuelta.
+
+## Firma
+Firmado por: El Stem que hizo la prueba
+Huella de la clave (SHA-256): AA:BB:CC
+Registro de la ejecución (SHA-256): b6957e1f7ad7a7117fec78dcc3e872275dc9000768a7c03b8e98b3dce650d18d
+Para comprobar este archivo: stem report verify ARCHIVO
+
+La firma demuestra que este archivo no ha cambiado desde que el Stem lo firmó. No demuestra que la medición sea correcta ni quién hizo la prueba. Un lector de PDF muestra al firmante como desconocido, porque cada Stem crea su propia clave: compare la huella con la que le dé el propietario del Stem.
+
+Firmado por el Stem que hizo la prueba | Página 1 de 2

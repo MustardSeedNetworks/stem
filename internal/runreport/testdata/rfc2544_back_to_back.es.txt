@@ -1,0 +1,54 @@
+# Informe de prueba de red | Example Clinic · Riverside · EX-10452
+[inconclusive] SIN VEREDICTO | Tramas back-to-back RFC 2544: Medido, sin criterios de aceptación con los que evaluarlo.
+
+## Resumen
+
+
+Prueba | Dato principal | Resultado
+Tramas back-to-back RFC 2544 | ≥ 162.548 tramas | SIN VEREDICTO
+
+## Datos del trabajo
+Cliente: Example Clinic
+Sede: Riverside
+Circuito: EX-10452
+Técnico: A. Example
+
+Escritos por la persona que creó este informe. Stem no los comprueba.
+
+## Datos de la ejecución
+Inicio: 2026-12-22 09:00:04 UTC-07:00
+Fin: 2026-12-22 09:19:31 UTC-07:00
+Cuenta con sesión iniciada: admin
+Interfaz: enp3s0
+Ruta de paquetes: AF_XDP
+Reflector: 192.0.2.20, puerto 3842 (solo la dirección: la prueba no demuestra qué reflector respondió)
+Versión de Stem: 0.55.0, commit 0000000
+ID de la ejecución: run-1
+
+## Tramas back-to-back RFC 2544
+[inconclusive] SIN VEREDICTO | Medido, sin criterios de aceptación con los que evaluarlo.
+Método: Ráfagas a la tasa de línea con las separaciones mínimas, de hasta dos segundos de tasa de línea, con un descanso después de cada una para que el dispositivo pueda vaciar sus búferes.
+Aprobado o fallido: Ninguno. RFC 2544 no fija ningún límite. Queda sin veredicto cuando el equipo no pudo enviar a la tasa de línea.
+Norma: RFC 2544, sección 26.4, que recomienda 50 ensayos; el valor predeterminado es 3.
+Ensayos: 3
+
+
+Tamaño de trama | Ráfaga media, tramas | Más corta | Más larga | Ensayos | Tramas enviadas | Tramas devueltas
+1518 bytes | ≥ 162.548 | 162.548 | 162.548 | 3 | 487.644 | 487.644
+
+## Lo que estas pruebas no demuestran
+Tramas back-to-back RFC 2544: No es el tamaño de los búferes del dispositivo, que también depende de la rapidez con que reenvía.
+
+UDP sobre IPv4. Ninguna prueba abre una conexión TCP ni envía Ethernet OAM.
+
+Cada retardo es de ida y vuelta, y cada pérdida puede ocurrir en la ida o en la vuelta.
+
+## Firma
+Firmado por: El Stem que hizo la prueba
+Huella de la clave (SHA-256): AA:BB:CC
+Registro de la ejecución (SHA-256): 70a34ce7edfa80cf88ff82e6e31c65fe488d0a15adc1464b18c3ab48365ae07a
+Para comprobar este archivo: stem report verify ARCHIVO
+
+La firma demuestra que este archivo no ha cambiado desde que el Stem lo firmó. No demuestra que la medición sea correcta ni quién hizo la prueba. Un lector de PDF muestra al firmante como desconocido, porque cada Stem crea su propia clave: compare la huella con la que le dé el propietario del Stem.
+
+Firmado por el Stem que hizo la prueba | Página 1 de 2

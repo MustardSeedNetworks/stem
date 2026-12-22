@@ -358,9 +358,17 @@ func (c *canvas) fill(x, y, width, height float64, with color) {
 // table draws the grid.
 func (c *canvas) table(table Table) error {
 	c.y += sectionGap / 2
-	columns := len(table.Columns)
 	header := Row{Cells: table.Columns}
-	whole, err := c.rowHeight(header, columns, bold)
+	for _, row := range table.Rows {
+		if len(row.Cells) != len(table.Columns) {
+			return fmt.Errorf("a table row has %d cells for %d columns", len(row.Cells), len(table.Columns))
+		}
+	}
+	widths, err := c.columnWidths(table)
+	if err != nil {
+		return err
+	}
+	whole, err := c.rowHeight(header, widths, bold)
 	if err != nil {
 		return err
 	}
@@ -368,7 +376,7 @@ func (c *canvas) table(table Table) error {
 		whole += bodySize*lineSpacing + cellPad
 	}
 	for _, row := range table.Rows {
-		height, heightErr := c.rowHeight(row, columns, regular)
+		height, heightErr := c.rowHeight(row, widths, regular)
 		if heightErr != nil {
 			return heightErr
 		}
@@ -388,11 +396,11 @@ func (c *canvas) table(table Table) error {
 		}
 		c.y += cellPad
 	}
-	if err = c.row(header, columns, bold); err != nil {
+	if err = c.row(header, widths, bold); err != nil {
 		return err
 	}
 	for _, row := range table.Rows {
-		if err = c.bodyRow(header, row, columns); err != nil {
+		if err = c.bodyRow(header, row, widths); err != nil {
 			return err
 		}
 	}
@@ -400,41 +408,88 @@ func (c *canvas) table(table Table) error {
 }
 
 // bodyRow draws a row, under the header again when it starts a page.
-func (c *canvas) bodyRow(header, row Row, columns int) error {
-	height, err := c.rowHeight(row, columns, regular)
+func (c *canvas) bodyRow(header, row Row, widths []float64) error {
+	height, err := c.rowHeight(row, widths, regular)
 	if err != nil {
 		return err
 	}
 	pages := c.pdf.GetNumberOfPages()
 	c.room(height)
 	if c.pdf.GetNumberOfPages() > pages {
-		if err = c.row(header, columns, bold); err != nil {
+		if err = c.row(header, widths, bold); err != nil {
 			return err
 		}
 	}
-	return c.row(row, columns, regular)
+	return c.row(row, widths, regular)
 }
 
-// columnWidth is the width of a column, the first being wider for its names.
-func (c *canvas) columnWidth(column, columns int) float64 {
+// columnWidths shares the page's width out, the first column having more of it
+// for its names. A column is at least as wide as its longest word, at the cost
+// of the columns with room to spare, so no word is broken while one has any.
+func (c *canvas) columnWidths(table Table) ([]float64, error) {
+	columns := len(table.Columns)
+	needed, err := c.longestWords(table)
+	if err != nil {
+		return nil, err
+	}
 	unit := c.width() / (float64(columns-1) + firstColumn)
-	if column == 0 {
-		return unit * firstColumn
+	widths := make([]float64, columns)
+	var short, spare float64
+	for i := range widths {
+		widths[i] = unit
+		if i == 0 {
+			widths[i] = unit * firstColumn
+		}
+		if gap := needed[i] - widths[i]; gap > 0 {
+			short += gap
+		} else {
+			spare -= gap
+		}
 	}
-	return unit
+	if short == 0 || spare == 0 {
+		return widths, nil
+	}
+	share := min(short, spare)
+	for i := range widths {
+		if gap := needed[i] - widths[i]; gap > 0 {
+			widths[i] += gap * share / short
+		} else {
+			widths[i] += gap * share / spare
+		}
+	}
+	return widths, nil
 }
 
-func (c *canvas) wrapCells(cells []string, columns int, name string) ([][]string, int, error) {
-	if len(cells) != columns {
-		return nil, 0, fmt.Errorf("a table row has %d cells for %d columns", len(cells), columns)
+// longestWords is the width each column needs to keep its words whole. The bold
+// font of the header, the wider one, is used for all of them.
+func (c *canvas) longestWords(table Table) ([]float64, error) {
+	if err := c.font(bold, tableSize, ink()); err != nil {
+		return nil, err
 	}
+	needed := make([]float64, len(table.Columns))
+	for _, row := range append([]Row{{Cells: table.Columns}}, table.Rows...) {
+		for i, cell := range row.Cells {
+			for _, word := range strings.Fields(norm.NFC.String(cell)) {
+				width, err := c.pdf.MeasureTextWidth(word)
+				if err != nil {
+					return nil, err
+				}
+				// A hair more, so that rounding does not break the word after all.
+				needed[i] = max(needed[i], width+2*cellPad+1)
+			}
+		}
+	}
+	return needed, nil
+}
+
+func (c *canvas) wrapCells(cells []string, widths []float64, name string) ([][]string, int, error) {
 	if err := c.font(name, tableSize, ink()); err != nil {
 		return nil, 0, err
 	}
 	wrapped := make([][]string, len(cells))
 	tallest := 0
 	for i, cell := range cells {
-		lines, err := c.wrap(cell, c.columnWidth(i, columns)-2*cellPad)
+		lines, err := c.wrap(cell, widths[i]-2*cellPad)
 		if err != nil {
 			return nil, 0, err
 		}
@@ -444,13 +499,13 @@ func (c *canvas) wrapCells(cells []string, columns int, name string) ([][]string
 	return wrapped, tallest, nil
 }
 
-func (c *canvas) rowHeight(row Row, columns int, name string) (float64, error) {
-	_, lines, err := c.wrapCells(row.Cells, columns, name)
+func (c *canvas) rowHeight(row Row, widths []float64, name string) (float64, error) {
+	_, lines, err := c.wrapCells(row.Cells, widths, name)
 	return float64(lines)*tableSize*lineSpacing + 2*cellPad, err
 }
 
-func (c *canvas) row(row Row, columns int, name string) error {
-	wrapped, lines, err := c.wrapCells(row.Cells, columns, name)
+func (c *canvas) row(row Row, widths []float64, name string) error {
+	wrapped, lines, err := c.wrapCells(row.Cells, widths, name)
 	if err != nil {
 		return err
 	}
@@ -466,7 +521,6 @@ func (c *canvas) row(row Row, columns int, name string) error {
 				return err
 			}
 		}
-		width := c.columnWidth(i, columns)
 		for j, line := range cell {
 			at := x + cellPad
 			if i > 0 {
@@ -474,13 +528,13 @@ func (c *canvas) row(row Row, columns int, name string) error {
 				if measureErr != nil {
 					return measureErr
 				}
-				at = x + width - cellPad - measured
+				at = x + widths[i] - cellPad - measured
 			}
 			if err = c.put(at, c.y+cellPad+float64(j)*tableSize*lineSpacing, line); err != nil {
 				return err
 			}
 		}
-		x += width
+		x += widths[i]
 	}
 	c.y += height
 	c.line()

@@ -1,0 +1,60 @@
+# Network test report | Example Clinic · Riverside · EX-10452
+[inconclusive] INCONCLUSIVE | RFC 2544 frame loss rate: At 1 of the 3 rates this computer could have caused some of the loss itself, so the device may lose less than is shown there. This computer may be too busy: close other programs, use larger frames or use a faster computer, then run the test again.
+
+## Summary
+
+
+Test | Main figure | Result
+RFC 2544 frame loss rate | – | INCONCLUSIVE
+
+## Job details
+Customer: Example Clinic
+Site: Riverside
+Circuit: EX-10452
+Technician: A. Example
+
+Typed in by the person who made this report. Stem does not check them.
+
+## Run details
+Started: 2026-12-22 09:00:04 UTC-07:00
+Ended: 2026-12-22 09:19:31 UTC-07:00
+Signed-in account: admin
+Interface: enp3s0
+Packet path: AF_XDP
+Reflector: 192.0.2.20, port 3842 (address only: the test does not prove which reflector answered)
+Stem version: 0.55.0, commit 0000000
+Run ID: run-1
+
+## RFC 2544 frame loss rate
+[inconclusive] INCONCLUSIVE | At 1 of the 3 rates this computer could have caused some of the loss itself, so the device may lose less than is shown there. This computer may be too busy: close other programs, use larger frames or use a faster computer, then run the test again.
+Method: One stream at each load, stepping down from line rate.
+Pass or fail: None. The result is a curve.
+Standard: RFC 2544 section 26.3.
+Time per trial: 60 s
+Warm-up: 2 s
+Load step: Stem's default
+
+
+Frame size | Load, % of line rate | Really sent, % | Frames sent | Frames back | Loss, % | Could be this computer's, %
+1518 bytes | 100.00 | 99.99 | 4,875,000 | 4,826,000 | 1.0052 | 0.4000
+1518 bytes | 90.00 | 90.00 | 4,387,500 | 4,387,499 | 0.0001 | 0
+1518 bytes | 80.00 | 80.00 | 3,900,000 | 3,900,000 | 0 | 0
+
+This computer could have caused the loss in the last column itself, so the device may lose less than is shown.
+
+## What these tests do not show
+RFC 2544 frame loss rate: Not a search for the rate where loss begins; that is throughput.
+
+UDP over IPv4. No test opens a TCP connection or sends Ethernet OAM.
+
+Every delay is a round trip, and every loss may be on the way out or on the way back.
+
+## Signature
+Signed by: The Stem that ran the test
+Key fingerprint (SHA-256): AA:BB:CC
+Run record (SHA-256): cc40cdae29bfdd411bb10a7fec9c033199d1cd3bcc84c62a4df8d553975440d3
+To check this file: stem report verify FILE
+
+The signature shows that this file has not changed since the Stem signed it. It does not show that the measurement is right, or who ran the test. A PDF reader reports the signer as unknown, because each Stem makes its own key: compare the fingerprint with the one the Stem's owner gives you.
+
+Signed by the Stem that ran the test | Page 1 of 2

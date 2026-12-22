@@ -1,0 +1,54 @@
+# Network test report | Example Clinic · Riverside · EX-10452
+[inconclusive] INCONCLUSIVE | RFC 2544 back-to-back frames: Measured, with no acceptance criteria to judge it against.
+
+## Summary
+
+
+Test | Main figure | Result
+RFC 2544 back-to-back frames | ≥ 162,548 frames | INCONCLUSIVE
+
+## Job details
+Customer: Example Clinic
+Site: Riverside
+Circuit: EX-10452
+Technician: A. Example
+
+Typed in by the person who made this report. Stem does not check them.
+
+## Run details
+Started: 2026-12-22 09:00:04 UTC-07:00
+Ended: 2026-12-22 09:19:31 UTC-07:00
+Signed-in account: admin
+Interface: enp3s0
+Packet path: AF_XDP
+Reflector: 192.0.2.20, port 3842 (address only: the test does not prove which reflector answered)
+Stem version: 0.55.0, commit 0000000
+Run ID: run-1
+
+## RFC 2544 back-to-back frames
+[inconclusive] INCONCLUSIVE | Measured, with no acceptance criteria to judge it against.
+Method: Bursts at line rate with the smallest gaps, up to two seconds of line rate, with a rest after each so the device can empty its buffers.
+Pass or fail: None. RFC 2544 sets no limit. Inconclusive when the computer could not send at line rate.
+Standard: RFC 2544 section 26.4, which recommends 50 trials; the default is 3.
+Trials: 3
+
+
+Frame size | Mean burst, frames | Shortest | Longest | Trials | Frames sent | Frames back
+1518 bytes | ≥ 162,548 | 162,548 | 162,548 | 3 | 487,644 | 487,644
+
+## What these tests do not show
+RFC 2544 back-to-back frames: Not the device's buffer size, which also depends on how fast it forwards.
+
+UDP over IPv4. No test opens a TCP connection or sends Ethernet OAM.
+
+Every delay is a round trip, and every loss may be on the way out or on the way back.
+
+## Signature
+Signed by: The Stem that ran the test
+Key fingerprint (SHA-256): AA:BB:CC
+Run record (SHA-256): 70a34ce7edfa80cf88ff82e6e31c65fe488d0a15adc1464b18c3ab48365ae07a
+To check this file: stem report verify FILE
+
+The signature shows that this file has not changed since the Stem signed it. It does not show that the measurement is right, or who ran the test. A PDF reader reports the signer as unknown, because each Stem makes its own key: compare the fingerprint with the one the Stem's owner gives you.
+
+Signed by the Stem that ran the test | Page 1 of 2

@@ -1,0 +1,72 @@
+# Informe de prueba de red | Example Clinic · Riverside · EX-10452
+[inconclusive] SIN VEREDICTO | Latencia TSN de ida y vuelta: Motivo registrado por Stem, en inglés: This computer fell behind while testing, and that alone could explain the limits that were missed, so the service was not judged. This computer may be too busy: close other programs, use larger frames or use a faster computer, then run the test again.
+
+## Resumen
+
+
+Prueba | Dato principal | Resultado
+Latencia TSN de ida y vuelta | 131,80 µs de retardo máximo | SIN VEREDICTO
+
+## Datos del trabajo
+Cliente: Example Clinic
+Sede: Riverside
+Circuito: EX-10452
+Técnico: A. Example
+
+Escritos por la persona que creó este informe. Stem no los comprueba.
+
+## Datos de la ejecución
+Inicio: 2026-12-22 09:00:04 UTC-07:00
+Fin: 2026-12-22 09:19:31 UTC-07:00
+Cuenta con sesión iniciada: admin
+Interfaz: enp3s0
+Ruta de paquetes: AF_XDP
+Reflector: 192.0.2.20, puerto 3842 (solo la dirección: la prueba no demuestra qué reflector respondió)
+Versión de Stem: 0.55.0, commit 0000000
+ID de la ejecución: run-1
+
+## Latencia TSN de ida y vuelta
+[inconclusive] SIN VEREDICTO | Motivo registrado por Stem, en inglés: This computer fell behind while testing, and that alone could explain the limits that were missed, so the service was not judged. This computer may be too busy: close other programs, use larger frames or use a faster computer, then run the test again.
+Método: Un flujo a la mitad de la tasa de línea.
+Aprobado o fallido: Se aprueba cuando el retardo máximo, la desviación media y la pérdida están dentro de sus límites.
+Norma: Ninguna.
+Tamaño de trama: 128 bytes
+Duración: 60 s
+Calentamiento: 2 s
+
+### Frente a los límites
+Límite | Permitido | Peor valor medido | Resultado
+Retardo máximo, ida y vuelta | 100,00 µs | 131,80 µs | Sin veredicto
+Desviación media del retardo | 5,00 µs | 1,35 µs | Cumple
+Pérdida de tramas | 0 % | 0 % | Cumple
+
+### Medido
+Dato | Valor
+Carga objetivo | 50,00 % de la tasa de línea
+Carga enviada | 50,00 % de la tasa de línea
+Tramas enviadas | 25.337.000
+Tramas devueltas | 25.337.000
+Retardo mínimo | 18,20 µs
+Retardo medio | 24,61 µs
+Retardo máximo | 131,80 µs
+Retardo, percentil 99 | 38,40 µs
+Retardo, percentil 99,9 | 61,20 µs
+
+Un percentil, y un dato calculado a partir de uno, nunca es demasiado bajo y es demasiado alto en un 0,78 % como máximo.
+
+## Lo que estas pruebas no demuestran
+Latencia TSN de ida y vuelta: No es una prueba de los horarios de compuertas, de la sincronización de tiempo ni de las clases de tráfico, ni de la conformidad con una norma TSN.
+
+UDP sobre IPv4. Ninguna prueba abre una conexión TCP ni envía Ethernet OAM.
+
+Cada retardo es de ida y vuelta, y cada pérdida puede ocurrir en la ida o en la vuelta.
+
+## Firma
+Firmado por: El Stem que hizo la prueba
+Huella de la clave (SHA-256): AA:BB:CC
+Registro de la ejecución (SHA-256): f929e945d9b7971c10fd93289fea6abef4af76ec52c2c8047ce3c1980c0012f9
+Para comprobar este archivo: stem report verify ARCHIVO
+
+La firma demuestra que este archivo no ha cambiado desde que el Stem lo firmó. No demuestra que la medición sea correcta ni quién hizo la prueba. Un lector de PDF muestra al firmante como desconocido, porque cada Stem crea su propia clave: compare la huella con la que le dé el propietario del Stem.
+
+Firmado por el Stem que hizo la prueba | Página 1 de 2

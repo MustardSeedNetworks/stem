@@ -5,6 +5,7 @@ package report_test
 import (
 	"encoding/binary"
 	"fmt"
+	"math"
 	"slices"
 	"strings"
 	"testing"
@@ -35,8 +36,9 @@ func asciiGlyphs(t *testing.T) map[sfnt.GlyphIndex]rune {
 	return glyphs
 }
 
-// pageTexts is the ASCII text of each page, without the spaces between words.
-func pageTexts(t *testing.T, doc report.Document) []string {
+// pageLines is the ASCII text of each line of each page, without the spaces
+// between words. The cells of a table row are one line.
+func pageLines(t *testing.T, doc report.Document) [][]string {
 	t.Helper()
 	data, err := report.Render(doc)
 	if err != nil {
@@ -47,19 +49,38 @@ func pageTexts(t *testing.T, doc report.Document) []string {
 		t.Fatal(err)
 	}
 	glyphs := asciiGlyphs(t)
-	pages := make([]string, reader.NumPage())
+	pages := make([][]string, reader.NumPage())
 	for i := range pages {
 		var codes []byte
+		var heights []float64
 		for _, piece := range reader.Page(i + 1).Content().Text {
 			codes = append(codes, piece.S...)
-		}
-		var text strings.Builder
-		for pair := range slices.Chunk(codes, 2) {
-			if r, ok := glyphs[sfnt.GlyphIndex(binary.BigEndian.Uint16(pair))]; ok && r != ' ' {
-				text.WriteRune(r)
+			for range len(piece.S) {
+				heights = append(heights, piece.Y)
 			}
 		}
-		pages[i] = text.String()
+		line, height := "", math.NaN()
+		for at := 0; at+1 < len(codes); at += 2 {
+			if heights[at] != height && line != "" {
+				pages[i] = append(pages[i], line)
+				line = ""
+			}
+			height = heights[at]
+			if r, ok := glyphs[sfnt.GlyphIndex(binary.BigEndian.Uint16(codes[at:]))]; ok && r != ' ' {
+				line += string(r)
+			}
+		}
+		pages[i] = append(pages[i], line)
+	}
+	return pages
+}
+
+// pageTexts is the whole of each page of pageLines.
+func pageTexts(t *testing.T, doc report.Document) []string {
+	t.Helper()
+	var pages []string
+	for _, lines := range pageLines(t, doc) {
+		pages = append(pages, strings.Join(lines, ""))
 	}
 	return pages
 }
@@ -156,6 +177,23 @@ func TestVerdictIsAlwaysInWords(t *testing.T) {
 		pages := pageTexts(t, doc)
 		if pageOf(t, pages, label) != 0 || pageOf(t, pages, "Because.") != 0 {
 			t.Errorf("the first page does not say %s", label)
+		}
+	}
+}
+
+// Ten columns leave little room, and a word broken across lines reads badly.
+func TestColumnsKeepTheirWordsWhole(t *testing.T) {
+	t.Parallel()
+	doc := sampleDocument()
+	columns := []string{"a", "b", "c", "d", "e", "f", "g", "h", "i", "Resultado"}
+	cells := []string{"1", "2", "3", "4", "5", "6", "7", "8", "9", "Inconclusive"}
+	doc.Sections = []report.Section{{Heading: "Test", Tables: []report.Table{{
+		Columns: columns, Rows: []report.Row{{Cells: cells}},
+	}}}}
+	lines := pageLines(t, doc)[0]
+	for _, word := range []string{"Resultado", "Inconclusive"} {
+		if !slices.ContainsFunc(lines, func(line string) bool { return strings.Contains(line, word) }) {
+			t.Errorf("%s is broken across lines: %q", word, lines)
 		}
 	}
 }

@@ -1,0 +1,72 @@
+# Network test report | Example Clinic · Riverside · EX-10452
+[inconclusive] INCONCLUSIVE | TSN round-trip latency: This computer fell behind while testing, and that alone could explain the limits that were missed, so the service was not judged. This computer may be too busy: close other programs, use larger frames or use a faster computer, then run the test again.
+
+## Summary
+
+
+Test | Main figure | Result
+TSN round-trip latency | 131.80 µs longest delay | INCONCLUSIVE
+
+## Job details
+Customer: Example Clinic
+Site: Riverside
+Circuit: EX-10452
+Technician: A. Example
+
+Typed in by the person who made this report. Stem does not check them.
+
+## Run details
+Started: 2026-12-22 09:00:04 UTC-07:00
+Ended: 2026-12-22 09:19:31 UTC-07:00
+Signed-in account: admin
+Interface: enp3s0
+Packet path: AF_XDP
+Reflector: 192.0.2.20, port 3842 (address only: the test does not prove which reflector answered)
+Stem version: 0.55.0, commit 0000000
+Run ID: run-1
+
+## TSN round-trip latency
+[inconclusive] INCONCLUSIVE | This computer fell behind while testing, and that alone could explain the limits that were missed, so the service was not judged. This computer may be too busy: close other programs, use larger frames or use a faster computer, then run the test again.
+Method: One stream at half of line rate.
+Pass or fail: Passes when the maximum delay, the mean deviation and the loss are within your limits.
+Standard: None.
+Frame size: 128 bytes
+Duration: 60 s
+Warm-up: 2 s
+
+### Against the limits
+Limit | Allowed | Worst measured | Result
+Longest delay, round trip | 100.00 µs | 131.80 µs | Inconclusive
+Mean deviation of the delay | 5.00 µs | 1.35 µs | Pass
+Frame loss | 0 % | 0 % | Pass
+
+### Measured
+Figure | Value
+Target load | 50.00 % of line rate
+Load sent | 50.00 % of line rate
+Frames sent | 25,337,000
+Frames back | 25,337,000
+Shortest delay | 18.20 µs
+Mean delay | 24.61 µs
+Longest delay | 131.80 µs
+Delay, 99th percentile | 38.40 µs
+Delay, 99.9th percentile | 61.20 µs
+
+A percentile, and a figure made from one, is never too low and is too high by 0.78 % at most.
+
+## What these tests do not show
+TSN round-trip latency: Not a test of gate schedules, time synchronization or traffic classes, or of conformance to a TSN standard.
+
+UDP over IPv4. No test opens a TCP connection or sends Ethernet OAM.
+
+Every delay is a round trip, and every loss may be on the way out or on the way back.
+
+## Signature
+Signed by: The Stem that ran the test
+Key fingerprint (SHA-256): AA:BB:CC
+Run record (SHA-256): f929e945d9b7971c10fd93289fea6abef4af76ec52c2c8047ce3c1980c0012f9
+To check this file: stem report verify FILE
+
+The signature shows that this file has not changed since the Stem signed it. It does not show that the measurement is right, or who ran the test. A PDF reader reports the signer as unknown, because each Stem makes its own key: compare the fingerprint with the one the Stem's owner gives you.
+
+Signed by the Stem that ran the test | Page 1 of 2

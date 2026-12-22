@@ -1,0 +1,56 @@
+# Network test report | Example Clinic · Riverside · EX-10452
+[inconclusive] INCONCLUSIVE | RFC 2544 system recovery: Measured, with no acceptance criteria to judge it against.
+
+## Summary
+
+
+Test | Main figure | Result
+RFC 2544 system recovery | 41.20 ms to recover | INCONCLUSIVE
+
+## Job details
+Customer: Example Clinic
+Site: Riverside
+Circuit: EX-10452
+Technician: A. Example
+
+Typed in by the person who made this report. Stem does not check them.
+
+## Run details
+Started: 2026-12-22 09:00:04 UTC-07:00
+Ended: 2026-12-22 09:19:31 UTC-07:00
+Signed-in account: admin
+Interface: enp3s0
+Packet path: AF_XDP
+Reflector: 192.0.2.20, port 3842 (address only: the test does not prove which reflector answered)
+Stem version: 0.55.0, commit 0000000
+Run ID: run-1
+
+## RFC 2544 system recovery
+[inconclusive] INCONCLUSIVE | Measured, with no acceptance criteria to judge it against.
+Method: One unbroken stream: 110 % of the measured throughput, or line rate if that is lower, for 60 seconds, then half of that rate.
+Pass or fail: None. RFC 2544 sets no limit.
+Standard: RFC 2544 section 26.5.
+Trials: 3
+
+
+Frame size | Throughput, % | Overload, % | Reduced, % | Mean, ms | Min., ms | Max., ms | Good to, ms
+1518 bytes | 80.00 | 88.00 | 44.00 | 41.20 | 38.90 | 44.70 | 0.03
+
+A recovery may have taken longer than it reads by up to the time in the last column.
+
+## What these tests do not show
+RFC 2544 system recovery: Not meaningful for a device that forwards line rate: one port cannot overload it, and the result says so.
+
+UDP over IPv4. No test opens a TCP connection or sends Ethernet OAM.
+
+Every delay is a round trip, and every loss may be on the way out or on the way back.
+
+## Signature
+Signed by: The Stem that ran the test
+Key fingerprint (SHA-256): AA:BB:CC
+Run record (SHA-256): a4c7dbaa85ea8565c9d6c76e5d74531657931f8ed40e371ae3313d470fe37d4a
+To check this file: stem report verify FILE
+
+The signature shows that this file has not changed since the Stem signed it. It does not show that the measurement is right, or who ran the test. A PDF reader reports the signer as unknown, because each Stem makes its own key: compare the fingerprint with the one the Stem's owner gives you.
+
+Signed by the Stem that ran the test | Page 1 of 2
