@@ -247,8 +247,8 @@ static int packet_recv_batch(worker_ctx_t *wctx, packet_t *pkts, int max_count)
             continue;
         }
 
-        /* Skip outgoing packets */
-        if (from.sll_pkttype == PACKET_OUTGOING) {
+        /* Skip empty and outgoing packets */
+        if (ret == 0 || from.sll_pkttype == PACKET_OUTGOING) {
             continue;
         }
 
