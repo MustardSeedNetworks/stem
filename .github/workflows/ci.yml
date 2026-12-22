@@ -1526,6 +1526,46 @@ jobs:
           Remove-Item -Force $creds
           $global:LASTEXITCODE = 0
 
+      # Removing the MSI sometimes takes the whole runner down (#2525), so that
+      # step runs in windows-install-remove, on this same MSI.
+      - name: Upload the MSI for the removal job
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-install-msi
+          path: stem-windows-amd64.msi
+          retention-days: 1
+
+      - name: Daemon log on failure
+        if: failure()
+        shell: pwsh
+        run: |
+          Get-Service -Name Stem -ErrorAction SilentlyContinue | Format-List *
+          Get-Content (Join-Path $env:ProgramData 'stem\logs\stem.log') -Tail 100 -ErrorAction SilentlyContinue
+
+  # Not in ci-complete's needs, so a hang here blocks no merge. It goes back
+  # once the cause is fixed: #2525. The fleet smoke test in windows-install
+  # still covers a plain uninstall and its own purge, required.
+  windows-install-remove:
+    name: Windows installer removal (not required)
+    runs-on: windows-latest
+    # A passing run takes about 1 min. A hang takes the runner agent with it, so
+    # no step limit fires and only this one ends the job.
+    timeout-minutes: 8
+    needs: windows-install
+    if: ${{ !cancelled() && needs.windows-install.result == 'success' }}
+    steps:
+      - name: Download the MSI
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows-install-msi
+
+      - name: Install the MSI
+        shell: pwsh
+        run: |
+          $msi = (Resolve-Path stem-windows-amd64.msi).Path
+          $p = Start-Process msiexec.exe -ArgumentList '/i', "`"$msi`"", '/qn', '/norestart' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "msiexec /i exited $($p.ExitCode)" }
+
       - name: Stop, start and remove
         shell: pwsh
         run: |
@@ -1539,7 +1579,7 @@ jobs:
           Invoke-Stem service start
           if ((Get-Service -Name Stem).Status -ne 'Running') { throw "service did not start" }
           $msi = (Resolve-Path stem-windows-amd64.msi).Path
-          $p = Start-Process msiexec.exe -ArgumentList '/x', "`"$msi`"", '/qn', 'PURGE=1' -Wait -PassThru
+          $p = Start-Process msiexec.exe -ArgumentList '/x', "`"$msi`"", '/qn', '/norestart', '/l*v', 'remove.log', 'PURGE=1' -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "msiexec /x exited $($p.ExitCode)" }
           if ($null -ne (Get-Service -Name Stem -ErrorAction SilentlyContinue)) { throw "service still registered after uninstall" }
 
@@ -1549,6 +1589,7 @@ jobs:
         run: |
           Get-Service -Name Stem -ErrorAction SilentlyContinue | Format-List *
           Get-Content (Join-Path $env:ProgramData 'stem\logs\stem.log') -Tail 100 -ErrorAction SilentlyContinue
+          Get-Content remove.log -Tail 100 -ErrorAction SilentlyContinue
 
   # ============================================================================
   # E2E Browser Tests (Playwright) — fleet-shared ci-e2e.yml
