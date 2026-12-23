@@ -4,8 +4,8 @@
     "label": "Throughput (RFC 2544)"
   },
   "certify": {
-    "description": "RFC 2889 forwarding, RFC 6349 TCP throughput, and round-trip latency against TSN limits.",
-    "label": "Compliance (RFC 2889 / 6349 / TSN)"
+    "description": "RFC 2889 two-port forwarding, UDP path checks, and round-trip latency against TSN limits.",
+    "label": "Compliance (RFC 2889 / TSN)"
   },
   "history": {
     "clear": "Clear history",
@@ -47,8 +47,8 @@
     "loading": "Loading runs"
   },
   "measure": {
-    "description": "Y.1731 OAM delay / loss / synthetic loss measurement.",
-    "label": "OAM (Y.1731)"
+    "description": "Round-trip delay and loss, UDP probe.",
+    "label": "UDP probe"
   },
   "reflector": {
     "description": "Loopback reflector — bounces frames back to the test master for end-to-end measurement.",

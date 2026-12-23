@@ -70,10 +70,10 @@ int main(void)
 
         tsn_config_t config;
         tsn_default_config(&config);
-        config.duration_sec   = 1;
-        config.warmup_sec     = 0;
-        config.max_latency_ns = UINT32_MAX;
-        config.max_jitter_ns  = UINT32_MAX;
+        config.duration_sec    = 1;
+        config.warmup_sec      = 0;
+        config.max_latency_ns  = UINT32_MAX;
+        config.max_mean_dev_ns = UINT32_MAX;
         if (cases[i].max_loss_pct >= 0) {
             config.max_loss_pct = cases[i].max_loss_pct;
         }
@@ -81,9 +81,9 @@ int main(void)
         tsn_latency_result_t result;
         const int            ret = tsn_latency_test(ctx, &config, &result);
         fprintf(stderr, "%-38s loss=%.4f%% latency=%d jitter=%d loss=%d overall=%d\n",
-                cases[i].name, result.loss_pct, result.latency_passed, result.jitter_passed,
+                cases[i].name, result.loss_pct, result.latency_passed, result.mean_dev_passed,
                 result.loss_passed, result.overall_passed);
-        if (ret < 0 || !result.latency_passed || !result.jitter_passed ||
+        if (ret < 0 || !result.latency_passed || !result.mean_dev_passed ||
             result.loss_passed != cases[i].passes || result.overall_passed != cases[i].passes) {
             fprintf(stderr, "FAIL: %s: want passed=%d\n", cases[i].name, cases[i].passes);
             failures++;

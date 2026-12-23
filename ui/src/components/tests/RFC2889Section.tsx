@@ -1,8 +1,7 @@
 /**
  * RFC2889Section Component
  *
- * RFC 2889 LAN switch benchmarking tests.
- * Includes: Forwarding Rate, Address Caching, Learning, Broadcast, Congestion Control.
+ * RFC 2889 throughput and forwarding rate between two switch ports.
  */
 
 import { Card } from '@mustardseednetworks/ui-shared/Card';
@@ -18,13 +17,7 @@ interface RFC2889SectionProps extends TestSectionProps {
 }
 
 /** Test ID to translation key mapping - keys match backend test identifiers */
-const testKeyMap: Map<string, string> = new Map([
-  ['rfc2889_forwarding', 'forwarding'],
-  ['rfc2889_caching', 'caching'],
-  ['rfc2889_learning', 'learning'],
-  ['rfc2889_broadcast', 'broadcast'],
-  ['rfc2889_congestion', 'congestion'],
-]);
+const testKeyMap: Map<string, string> = new Map([['rfc2889_forwarding', 'forwarding']]);
 
 const testIds: string[] = [...testKeyMap.keys()];
 
@@ -60,7 +53,7 @@ export function RFC2889Section({
   return (
     <Card
       title={t('tests.rfc2889.title')}
-      headerAction={<span className="figure text-sm text-text-muted">{selectedCount}/5</span>}
+      headerAction={<span className="figure text-sm text-text-muted">{selectedCount}/1</span>}
       data-testid="test-picker-rfc2889"
     >
       <div className="stack-lg">

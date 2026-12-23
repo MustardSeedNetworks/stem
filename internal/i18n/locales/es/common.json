@@ -212,7 +212,7 @@
     "reflector": "Reflector",
     "testMaster": "Test Master",
     "reflectorDescription": "Loopback pasivo — devuelve las tramas a un Test Master para medición extremo a extremo.",
-    "testMasterDescription": "Pruebas activas — ejecuta módulos RFC 2544, Y.1564, Y.1731, MEF, TSN y generación de tráfico.",
+    "testMasterDescription": "Pruebas activas — ejecuta módulos RFC 2544, Y.1564, MEF, TSN y generación de tráfico.",
     "confirm": {
       "confirmLabel": "Cambiar rol",
       "toReflector": {
@@ -354,19 +354,19 @@
         },
         "serviceTest": {
           "name": "Activación de servicio (Y.1564)",
-          "pitch": "Activación de servicio Y.1564 y las pruebas de servicio MEF: ejecuciones de configuración y rendimiento que demuestran que un circuito cumple el CIR, el EIR y el retardo con los que se vendió."
+          "pitch": "Activación de servicio Y.1564 y las pruebas de servicio MEF: ejecuciones de configuración y rendimiento que comprueban un circuito frente al CIR, el retardo y la pérdida con los que se vendió."
         },
         "trafficGen": {
           "name": "Generador de tráfico",
           "pitch": "Flujos de tráfico personalizados con el tamaño de trama, la tasa y el patrón que elija, para cargar una ruta que las suites estándar no describen."
         },
         "measure": {
-          "name": "OAM (Y.1731)",
-          "pitch": "Supervisión del rendimiento según Y.1731: retardo de trama, pérdida de trama, medición sintética de pérdida y bucle invertido contra un MEP par."
+          "name": "Sonda UDP",
+          "pitch": "Retardo de ida y vuelta y pérdida frente a un reflector, con un flujo ligero de tramas UDP."
         },
         "certify": {
-          "name": "Conformidad (RFC 2889 / 6349 / TSN)",
-          "pitch": "Reenvío, almacenamiento en caché, aprendizaje y congestión de conmutadores según RFC 2889; throughput TCP según RFC 6349; y latency de ida y vuelta frente a límites TSN."
+          "name": "Conformidad (RFC 2889 / TSN)",
+          "pitch": "Throughput y tasa de reenvío entre dos puertos de conmutador según RFC 2889; comprobaciones de ruta UDP; y latency de ida y vuelta frente a límites TSN."
         }
       }
     }

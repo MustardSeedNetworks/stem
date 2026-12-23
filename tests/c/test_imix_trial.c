@@ -12,6 +12,7 @@
 #include <errno.h>
 #include <math.h>
 
+#include "fake_clock.h"
 #include "fake_platform.h"
 
 #define WIRE_LEN_SMALL  (64 - RFC2544_FCS_SIZE)
@@ -25,6 +26,7 @@ static uint64_t sent_medium;
 static uint64_t sent_large;
 static uint64_t sent_other;
 static bool     drop_large;
+static int      ring_room; /* Frames the send ring takes of a burst; 0 for all */
 
 static void reset_counts(void)
 {
@@ -40,6 +42,9 @@ static void reset_counts(void)
 static int mix_send(worker_ctx_t *wctx, packet_t *pkts, int count)
 {
     (void)wctx;
+    if (ring_room > 0 && count > ring_room) {
+        count = ring_room;
+    }
     for (int i = 0; i < count; i++) {
         switch (pkts[i].len) {
         case WIRE_LEN_SMALL:
@@ -160,6 +165,28 @@ static int mixed_stream_paced_on_the_mean(void)
     return 0;
 }
 
+/* A full send ring takes part of a burst. The frames it refused are the next
+ * due, so the mix keeps its ratio (stem#2523): skipping them sent whatever
+ * sizes happened to lead each burst. */
+static int full_ring_keeps_the_ratio(void)
+{
+    rfc2544_ctx_t *ctx = mix_context(false);
+    if (!ctx) {
+        return fail("context");
+    }
+    /* Far more than the ring takes, so every burst is cut to five frames. */
+    ctx->line_rate = 100000000000ULL;
+    ring_room      = 5;
+    trial_result_t result;
+    int            ret = run_trial_mix(ctx, &simple, 100.0, 1, 0, &result);
+    ring_room          = 0;
+    rfc2544_cleanup(ctx);
+    if (ret < 0) {
+        return fail("run_trial_mix");
+    }
+    return check_ratio("run_trial_mix, full ring", 1);
+}
+
 static int loss_counted_from_what_came_back(void)
 {
     rfc2544_ctx_t *ctx = mix_context(true);
@@ -271,8 +298,9 @@ static int y1564_emix(void)
 
 int main(void)
 {
-    if (mixed_stream_paced_on_the_mean() || loss_counted_from_what_came_back() ||
-        throughput_row_is_the_mix() || latency_over_the_mix() || y1564_emix()) {
+    if (mixed_stream_paced_on_the_mean() || full_ring_keeps_the_ratio() ||
+        loss_counted_from_what_came_back() || throughput_row_is_the_mix() ||
+        latency_over_the_mix() || y1564_emix()) {
         return 1;
     }
     fprintf(stderr, "PASS: test_imix_trial\n");

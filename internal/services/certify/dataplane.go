@@ -13,7 +13,7 @@ import (
 // verdict.
 type Dataplane interface {
 	rfc2889Runner
-	rfc6349Runner
+	pathCheckRunner
 	tsnRunner
 
 	Configure(cfg *dataplane.Config) error
@@ -24,15 +24,11 @@ type Dataplane interface {
 
 type rfc2889Runner interface {
 	RunRFC2889ForwardingTest(cfg *dataplane.RFC2889Config) (*dataplane.RFC2889ForwardingResult, error)
-	RunRFC2889CachingTest(cfg *dataplane.RFC2889Config) (*dataplane.RFC2889CachingResult, error)
-	RunRFC2889LearningTest(cfg *dataplane.RFC2889Config) (*dataplane.RFC2889LearningResult, error)
-	RunRFC2889BroadcastTest(cfg *dataplane.RFC2889Config) (*dataplane.RFC2889BroadcastResult, error)
-	RunRFC2889CongestionTest(cfg *dataplane.RFC2889Config) (*dataplane.RFC2889CongestionResult, error)
 }
 
-type rfc6349Runner interface {
-	RunRFC6349ThroughputTest(cfg *dataplane.RFC6349Config) (*dataplane.RFC6349Result, error)
-	RunRFC6349PathTest(cfg *dataplane.RFC6349Config) (*dataplane.TCPPathInfo, error)
+type pathCheckRunner interface {
+	RunPathCheckThroughputTest(cfg *dataplane.PathCheckConfig) (*dataplane.PathThroughputResult, error)
+	RunPathCheckRTTTest(cfg *dataplane.PathCheckConfig) (*dataplane.PathRTTResult, error)
 }
 
 type tsnRunner interface {

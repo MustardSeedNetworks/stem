@@ -17,7 +17,7 @@ import (
 // TestType mirrors C test_type_t.
 type TestType int
 
-// The RFC 2544, Y.1564 and Y.1731 test types the C dataplane accepts, taken
+// The RFC 2544 and Y.1564 test types the C dataplane accepts, taken
 // from test_type_t itself because they cross the cgo boundary as its values.
 const (
 	TestThroughput     TestType = C.TEST_THROUGHPUT
@@ -46,16 +46,16 @@ const (
 
 // LatencyStats contains latency measurements.
 type LatencyStats struct {
-	Count    uint64 // frames timed: every frame that came back, less Untimed
-	Untimed  uint64 // frames that came back stamped before they were sent
-	MinNs    float64
-	MaxNs    float64
-	AvgNs    float64
-	JitterNs float64 // mean deviation from AvgNs, high by at most 0.4 % of it
-	P50Ns    float64
-	P95Ns    float64
-	P99Ns    float64
-	P999Ns   float64
+	Count           uint64 // frames timed: every frame that came back, less Untimed
+	Untimed         uint64 // frames that came back stamped before they were sent
+	MinNs           float64
+	MaxNs           float64
+	AvgNs           float64
+	MeanDeviationNs float64 // mean deviation from AvgNs, high by at most 0.4 % of it
+	P50Ns           float64
+	P95Ns           float64
+	P99Ns           float64
+	P999Ns          float64
 	// PercentileErrorPct is how far above the true percentile the P fields can
 	// be. They are never below it.
 	PercentileErrorPct float64
@@ -96,9 +96,6 @@ type LatencyResult struct {
 // Y1564SLA contains SLA parameters for Y.1564 testing.
 type Y1564SLA struct {
 	CIRMbps         float64
-	EIRMbps         float64
-	CBSBytes        uint32
-	EBSBytes        uint32
 	FDThresholdMs   float64
 	FDVThresholdMs  float64
 	FLRThresholdPct float64
@@ -111,7 +108,6 @@ type Y1564Service struct {
 	SLA         Y1564SLA
 	FrameSize   uint32
 	Emix        []modtypes.FrameMixEntry // a mixed-size stream instead of FrameSize
-	CoS         uint8
 	Enabled     bool
 }
 
@@ -120,12 +116,10 @@ type Y1564StepResult struct {
 	Step           uint32
 	OfferedRatePct float64
 	// Rates are information rates: frame bits, without preamble or gap.
-	TargetRateMbps   float64
-	OfferedRateMbps  float64
-	ReceivedRateMbps float64
-	GeneratorLimited bool // the test master sent under 99 % of the target
-	// Method says what the rates count.
-	Method             string
+	TargetRateMbps     float64
+	OfferedRateMbps    float64
+	ReceivedRateMbps   float64
+	GeneratorLimited   bool // the test master sent under 99 % of the target
 	FramesTx           uint64
 	FramesRx           uint64
 	FLRPct             float64
@@ -143,6 +137,8 @@ type Y1564StepResult struct {
 	FDPass             bool
 	FDVPass            bool
 	StepPass           bool
+	// Method says how the delay figures were taken and what they are.
+	Method string
 }
 
 // Y1564ConfigResult from Y.1564 service configuration test.
@@ -157,12 +153,10 @@ type Y1564PerfResult struct {
 	ServiceID   uint32
 	DurationSec uint32
 	// Rates are information rates: frame bits, without preamble or gap.
-	TargetRateMbps   float64
-	OfferedRateMbps  float64
-	ReceivedRateMbps float64
-	GeneratorLimited bool // the test master sent under 99 % of the target
-	// Method says what the rates count.
-	Method             string
+	TargetRateMbps     float64
+	OfferedRateMbps    float64
+	ReceivedRateMbps   float64
+	GeneratorLimited   bool // the test master sent under 99 % of the target
 	FramesTx           uint64
 	FramesRx           uint64
 	FLRPct             float64
@@ -180,208 +174,126 @@ type Y1564PerfResult struct {
 	FDPass             bool
 	FDVPass            bool
 	ServicePass        bool
+	// Method says how the delay figures were taken and what they are.
+	Method string
 }
 
 // RFC 2889 configuration and results
 
-// RFC2889Config holds the shared test parameters for RFC 2889 LAN-switch
-// benchmarks (address caching, address learning rate, forwarding, broadcast,
-// and congestion control).
+// RFC2889Config holds the parameters of the two-port forwarding test. A zero is
+// the dataplane's default.
 type RFC2889Config struct {
 	FrameSize         uint32
 	DurationSec       uint32
 	WarmupSec         uint32
-	AddressCount      uint32
 	AcceptableLossPct float64
-	PortCount         uint32
-	Pattern           uint32
 }
 
-// RFC2889ForwardingResult is the outcome of the RFC 2889 forwarding-rate
-// test across PortCount ports using the given traffic Pattern. MaxRate* and
-// AggregateRateMbps are what the best trial measurably put on the wire;
-// OfferedRatePct is the rate the binary search settled on (#1242).
+// RFC2889ForwardingResult is the throughput and forwarding rates between two
+// switch ports (RFC 2889 section 5.1.4). Rates are measured on trials;
+// OfferedRatePct is the load the search settled on.
 type RFC2889ForwardingResult struct {
-	FrameSize         uint32
-	PortCount         uint32
-	Pattern           uint32
-	MaxRatePct        float64
-	MaxRateFps        float64
-	AggregateRateMbps float64
-	OfferedRatePct    float64
-	GeneratorLimited  bool
-	FramesTx          uint64
-	FramesRx          uint64
+	FrameSize        uint32
+	ThroughputFps    float64 // highest rate within the acceptable loss
+	ThroughputPct    float64
+	ThroughputMbps   float64 // on the wire, with preamble and gap
+	OfferedRatePct   float64
+	GeneratorLimited bool // the test master could not offer that load
+
+	MaxForwardingFps        float64 // highest rate frames came back at, in any trial
+	MaxForwardingOfferedFps float64
+	FullLoadForwardingFps   float64 // rate frames came back at under maximum load
+	FullLoadOfferedFps      float64
+
+	FramesTx uint64
+	FramesRx uint64
+	// Method says what was measured, and between how many ports.
+	Method string
 }
 
-// RFC2889CachingResult is the outcome of the RFC 2889 address-caching-capacity
-// test: how many of AddressesTested source addresses the DUT cached before it
-// began flooding.
-type RFC2889CachingResult struct {
-	FrameSize       uint32
-	AddressesTested uint32
-	AddressesCached uint32
-	CacheCapacity   uint32
-	LearningTimeMs  float64
-	OverflowLossPct float64
-}
-
-// RFC2889LearningResult is the outcome of the RFC 2889 address-learning-rate
-// test: how quickly the DUT learns new source MAC addresses and whether
-// forwarding stays correct once learning completes.
-type RFC2889LearningResult struct {
-	FrameSize           uint32
-	LearningRateFps     float64
-	AddressesLearned    uint32
-	LearningTimeMs      float64
-	VerificationFrames  uint32
-	VerificationLossPct float64
-}
-
-// RFC2889BroadcastResult is the outcome of the RFC 2889 broadcast
-// forwarding/replication test across IngressPorts and EgressPorts.
-type RFC2889BroadcastResult struct {
-	FrameSize         uint32
-	IngressPorts      uint32
-	EgressPorts       uint32
-	BroadcastRateFps  float64
-	BroadcastRateMbps float64
-	FramesTx          uint64
-	FramesRx          uint64
-	ReplicationFactor float64
-}
-
-// RFC2889CongestionResult is the outcome of the RFC 2889 congestion-control
-// test: head-of-line blocking and pause-frame/backpressure behavior when the
-// DUT is driven past its forwarding rate.
-type RFC2889CongestionResult struct {
-	FrameSize            uint32
-	OverloadRatePct      float64
-	FramesTx             uint64
-	FramesRx             uint64
-	FramesDropped        uint64
-	HeadOfLineBlocking   float64
-	BackpressureObserved bool
-	PauseFramesRx        uint64
-}
-
-// RFC 6349 configuration and results
-
-// RFC6349Config holds the test parameters for an RFC 6349 TCP throughput
-// test: target rate, RTT range, receive window, parallel streams, and MSS.
-type RFC6349Config struct {
-	TargetRateMbps  float64
+// PathCheckConfig holds the parameters of the UDP path checks.
+type PathCheckConfig struct {
+	TargetRateMbps  float64 // segment payload rate; 0 is what the line carries
 	MinRTTMs        float64
 	MaxRTTMs        float64
 	RWNDSize        uint32
 	DurationSec     uint32
 	ParallelStreams uint32
 	MSS             uint32
-	Mode            uint32
 }
 
-// RFC6349Result is the outcome of an RFC 6349 TCP throughput test: the
-// achieved rate against the BDP-derived theoretical maximum, TCP efficiency,
-// and buffer delay.
-type RFC6349Result struct {
-	AchievedRateMbps    float64
-	TheoreticalRateMbps float64
-	RTTMinMs            float64
-	RTTAvgMs            float64
-	RTTMaxMs            float64
-	BDPBytes            uint64
-	RWNDUsed            uint32
-	BytesTransferred    uint64
-	Retransmissions     uint64
-	TestDurationMs      uint32
-	TCPEfficiency       float64
-	BufferDelayPct      float64
-	TransferTimeRatio   float64
-	Passed              bool
-}
-
-// TCPPathInfo captures the network-path characteristics (MTU, RTT, BDP,
-// bottleneck bandwidth) used to plan an RFC 6349 test's window and rate.
-type TCPPathInfo struct {
-	PathMTU          uint32
-	MSS              uint32
-	RTTMinMs         float64
-	RTTAvgMs         float64
-	RTTMaxMs         float64
-	BDPBytes         uint64
-	IdealRWND        uint32
-	BottleneckBWMbps float64
-	RTTSamples       uint32 // frames timed; the RTTs are 0 without any
-}
-
-// Y.1731 configuration and results
-
-// Y1731Config holds the parameters for an ITU-T Y.1731 Ethernet OAM session:
-// maintenance end point (MEP) identity, maintenance entity group (MEG) level
-// and ID, and the CCM/measurement cadence.
-type Y1731Config struct {
-	MEPID          uint32
-	MEGLevel       uint32
-	MEGID          string
-	CCMInterval    uint32
-	Priority       uint8
-	DurationSec    uint32
-	IntervalMs     uint32
-	Count          uint32
-	FrameSize      uint32
-	PriorityTagged bool
-}
-
-// Y1731DelayResult is the outcome of a Y.1731 ETH-DM (delay measurement)
-// test.
-type Y1731DelayResult struct {
-	FramesSent       uint32
-	FramesReceived   uint32
-	FramesLost       uint32
-	DelayMinUs       float64
-	DelayAvgUs       float64
-	DelayMaxUs       float64
-	DelayVariationUs float64
-}
-
-// Y1731LossResult is the outcome of a Y.1731 ETH-LM (loss measurement) test,
-// including near-end and far-end loss ratios and derived availability.
-type Y1731LossResult struct {
-	FramesTx         uint64
-	FramesRx         uint64
-	NearEndLoss      uint64
-	FarEndLoss       uint64
-	NearEndLossRatio float64
-	FarEndLossRatio  float64
-	AvailabilityPct  float64
-}
-
-// Y1731LoopbackResult is the outcome of a Y.1731 ETH-LB (loopback) test:
-// round-trip timing over sent LBM / received LBR frames.
-type Y1731LoopbackResult struct {
-	LBMSent     uint64
-	LBRReceived uint64
+// PathRTTResult is what the path did with a light load of segment-sized frames.
+type PathRTTResult struct {
+	PacketBytes uint32 // IP packet that crossed the path with "don't fragment" set
 	RTTMinMs    float64
 	RTTAvgMs    float64
 	RTTMaxMs    float64
+	BDPBytes    uint64 // the window that fills the path at the target rate
+	FramesTx    uint64
+	RTTSamples  uint64 // frames timed; the RTTs are 0 without any
+	Untimed     uint64 // frames back whose RTT could not be taken
+	RTTPassed   bool
+	// Method says what was sent and what the figures are.
+	Method string
+}
+
+// PathThroughputResult is what the path did at the target rate. Rates are of
+// segment payload.
+type PathThroughputResult struct {
+	Path              PathRTTResult
+	TargetRateMbps    float64
+	OfferedRateMbps   float64
+	DeliveredRateMbps float64
+	WindowLimitMbps   float64 // streams * window / baseline RTT; 0 for no limit
+	FramesTx          uint64
+	FramesRx          uint64
+	DeliveryPct       float64
+	LoadedRTTAvgMs    float64
+	RTTRisePct        float64 // of the loaded RTT over the baseline
+	TestDurationMs    uint32
+	GeneratorLimited  bool // the test master could not offer the target
+	RatePassed        bool
+	WindowPassed      bool
+	DeliveryPassed    bool
+	Passed            bool
+	// Method says what was sent and what the figures are.
+	Method string
+}
+
+// ProbeConfig holds the parameters of the UDP probe.
+type ProbeConfig struct {
+	FrameSize  uint32
+	Count      uint32 // frames to send
+	IntervalMs uint32 // one frame every this long
+}
+
+// ProbeResult is what came back of the probes, and how long it took.
+type ProbeResult struct {
+	FramesSent     uint64
+	FramesReceived uint64
+	FramesLost     uint64
+	LossPct        float64
+	RTTSamples     uint64 // frames timed; the RTTs are 0 without any
+	Untimed        uint64 // frames back whose RTT could not be taken
+	RTTMinUs       float64
+	RTTAvgUs       float64
+	RTTMaxUs       float64
+	RTTRangeUs     float64 // maximum less minimum
+	// Method says what was sent and what the figures are.
+	Method string
 }
 
 // MEF configuration and results
 
 // MEFConfig holds the MEF/Y.1564 service-attribute configuration for a
-// step-load service activation test: CIR/EIR, CBS/EBS, and the frame-delay,
-// jitter, loss, and availability thresholds that gate pass/fail.
+// step-load service activation test: the CIR and the frame-delay,
+// delay-range and loss thresholds that gate pass/fail.
 type MEFConfig struct {
 	ServiceID         string
-	CoS               uint32
 	CIRMbps           float64
-	EIRMbps           float64
-	CBSBytes          uint32
-	EBSBytes          uint32
-	FDThresholdUs     float64
-	FDVThresholdUs    float64
+	MFDThresholdUs    float64
+	FDRThresholdUs    float64
 	FLRThresholdPct   float64
-	AvailabilityPct   float64
 	ConfigDurationSec uint32
 	PerfDurationSec   uint32
 	FrameSize         uint32 // 0 is the dataplane default, 1518
@@ -400,10 +312,10 @@ type MEFStepResult struct {
 	Method        string
 	FramesTx      uint64
 	FramesRx      uint64
-	FDUs          float64
+	MFDUs         float64
 	FDMinUs       float64
 	FDMaxUs       float64
-	FDVUs         float64
+	FDRUs         float64
 	FramesTimed   uint64 // frames whose delay was taken
 	FramesUntimed uint64 // frames back whose delay could not be taken
 	FLRPct        float64
@@ -411,7 +323,7 @@ type MEFStepResult struct {
 }
 
 // MEFConfigResult is the overall outcome of the MEF/Y.1564 configuration
-// test: the per-CoS step results and the aggregate pass verdict.
+// test: the step results and the aggregate pass verdict.
 type MEFConfigResult struct {
 	ServiceID     string
 	Steps         [4]MEFStepResult
@@ -431,33 +343,31 @@ type MEFPerfResult struct {
 	OfferedRateMbps  float64
 	ReceivedRateMbps float64
 	GeneratorLimited bool // the test master sent under 99 % of the target
-	// Method says what the rates count.
-	Method          string
-	FDMinUs         float64
-	FDAvgUs         float64
-	FDMaxUs         float64
-	FDVUs           float64
-	FramesTimed     uint64 // frames whose delay was taken
-	FramesUntimed   uint64 // frames back whose delay could not be taken
-	FLRPct          float64
-	AvailabilityPct float64
-	FDPassed        bool
-	FDVPassed       bool
-	FLRPassed       bool
-	AvailPassed     bool
-	OverallPassed   bool
+	FDMinUs          float64
+	MFDUs            float64
+	FDMaxUs          float64
+	FDRUs            float64
+	FramesTimed      uint64 // frames whose delay was taken
+	FramesUntimed    uint64 // frames back whose delay could not be taken
+	FLRPct           float64
+	MFDPassed        bool
+	FDRPassed        bool
+	FLRPassed        bool
+	OverallPassed    bool
+	// Method says how the delay figures were taken and what they are.
+	Method string
 }
 
 // TSN configuration and results
 
 // TSNConfig holds the parameters of a TSN round-trip latency test.
 type TSNConfig struct {
-	DurationSec  uint32
-	WarmupSec    uint32
-	FrameSize    uint32
-	MaxLatencyNs uint32
-	MaxJitterNs  uint32
-	MaxLossPct   float64
+	DurationSec        uint32
+	WarmupSec          uint32
+	FrameSize          uint32
+	MaxLatencyNs       uint32
+	MaxMeanDeviationNs uint32
+	MaxLossPct         float64
 }
 
 // TSNLatencyResult is the round-trip latency measured by a TSN test.
@@ -470,19 +380,19 @@ type TSNLatencyResult struct {
 	LatencyMaxNs       float64
 	Latency99Ns        float64
 	Latency999Ns       float64
-	JitterNs           float64
+	MeanDeviationNs    float64
 	// The load the limits were to be tested at and the load that was sent, in
 	// percent of line rate.
-	TargetLoadPct    float64
-	OfferedLoadPct   float64
-	GeneratorLimited bool // this computer fell short of the target
-	FramesTx         uint64
-	FramesRx         uint64
-	LossPct          float64
-	LatencyPassed    bool
-	JitterPassed     bool
-	LossPassed       bool
-	OverallPassed    bool
+	TargetLoadPct       float64
+	OfferedLoadPct      float64
+	GeneratorLimited    bool // this computer fell short of the target
+	FramesTx            uint64
+	FramesRx            uint64
+	LossPct             float64
+	LatencyPassed       bool
+	MeanDeviationPassed bool
+	LossPassed          bool
+	OverallPassed       bool
 }
 
 // Traffic generation configuration
@@ -510,7 +420,6 @@ type TrafficGenResult struct {
 	ElapsedSec   float64
 	AchievedPPS  float64
 	AchievedMbps float64
-	Latency      LatencyStats
 }
 
 // Stats for real-time monitoring.

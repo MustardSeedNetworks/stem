@@ -49,28 +49,28 @@ int main(void)
     fprintf(stderr,
             "offered %.2f%% (%.0f fps demanded), measured %.0f fps / %.2f Mbps / %.4f%%, "
             "generator_limited=%s, frames_tx=%lu\n",
-            result.offered_rate_pct, demanded_fps, result.max_rate_fps, result.aggregate_rate_mbps,
-            result.max_rate_pct, result.generator_limited ? "true" : "false",
+            result.offered_rate_pct, demanded_fps, result.throughput_fps, result.throughput_mbps,
+            result.throughput_pct, result.generator_limited ? "true" : "false",
             (unsigned long)result.frames_tx);
 
     if (result.frames_tx == 0) {
         return fail("no trial transmitted, so the assertions below prove nothing");
     }
 
-    /* The defect: max_rate_fps was max_pps * best_rate / 100, the offered
-     * load, and max_rate_pct was best_rate itself. No trial can have carried
+    /* The defect: throughput_fps was max_pps * best_rate / 100, the offered
+     * load, and throughput_pct was best_rate itself. No trial can have carried
      * more frames per second than every trial together transmitted. */
-    if (result.max_rate_fps * fwd_config.trial_duration_sec > (double)result.frames_tx) {
+    if (result.throughput_fps * fwd_config.trial_duration_sec > (double)result.frames_tx) {
         return fail("reported fps exceeds the frames the search transmitted");
     }
-    if (result.max_rate_fps >= demanded_fps * (1.0 - RFC2544_GENERATOR_TOLERANCE)) {
+    if (result.throughput_fps >= demanded_fps * (1.0 - RFC2544_GENERATOR_TOLERANCE)) {
         return fail("reported fps is the offered load, not a measurement");
     }
-    if (result.max_rate_pct >= result.offered_rate_pct) {
+    if (result.throughput_pct >= result.offered_rate_pct) {
         return fail("reported % of line rate is the offered load, not a measurement");
     }
-    const double wire_mbps = result.max_rate_fps * (FRAME_SIZE_64 + 20) * 8 / 1e6;
-    if (result.aggregate_rate_mbps > wire_mbps * 1.001) {
+    const double wire_mbps = result.throughput_fps * (FRAME_SIZE_64 + 20) * 8 / 1e6;
+    if (result.throughput_mbps > wire_mbps * 1.001) {
         return fail("reported Mbps is not derived from the measured fps");
     }
     if (!result.generator_limited) {
@@ -79,9 +79,9 @@ int main(void)
 
     /* Flagging the shortfall is only honest if the search stopped there:
      * every later trial would measure the same ceiling. One 1 s trial at the
-     * measured rate transmits about max_rate_fps frames; the old search ran
-     * several. */
-    if ((double)result.frames_tx > 2.0 * result.max_rate_fps * fwd_config.trial_duration_sec) {
+     * measured rate transmits about throughput_fps frames, and the trial at
+     * maximum load as many again; the old search ran several. */
+    if ((double)result.frames_tx > 3.0 * result.throughput_fps * fwd_config.trial_duration_sec) {
         return fail("the search must stop at the first generator-limited trial");
     }
 

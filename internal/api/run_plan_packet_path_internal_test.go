@@ -55,7 +55,7 @@ func TestRunPlanRecordsTheStepsPacketPath(t *testing.T) {
 			}
 			plan, err := newRunPlan("", TestStartRequest{
 				Peer:  "198.51.100.9",
-				Tests: []TestStepRequest{{TestType: "y1731_delay"}},
+				Tests: []TestStepRequest{{TestType: "udp_probe"}},
 			})
 			if err != nil {
 				t.Fatalf("newRunPlan: %v", err)

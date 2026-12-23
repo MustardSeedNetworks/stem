@@ -6,7 +6,7 @@ import { useRole } from './helpers/role';
 /**
  * RFC 2544 configure-and-run journey.
  *
- * Stem's reason to exist is running RFC 2544 / Y.1564 / Y.1731 performance
+ * Stem's reason to exist is running RFC 2544 / Y.1564 performance
  * tests, and before this spec **no test configured or started one**. The five
  * module-page specs asserted a heading and a regex; nothing clicked a control
  * that leads to a measurement. A regression that broke test start would have

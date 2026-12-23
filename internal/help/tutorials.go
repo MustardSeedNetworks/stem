@@ -227,11 +227,11 @@ func rfc2544TutorialTestSteps() []TutorialStep {
 	• Average latency - typical delay
 	• Minimum latency - best case
 	• Maximum latency - worst case
-	• Jitter (std dev) - consistency
+	• Mean deviation - consistency
 
 	Run a latency test:`,
 			Command:  "stem test -i eth0 --peer 192.0.2.10 -t rfc2544_latency",
-			Expected: "Avg: 125µs, Min: 98µs, Max: 245µs, Jitter: 23µs",
+			Expected: "Avg: 125µs, Min: 98µs, Max: 245µs, Mean deviation: 23µs",
 			Tip:      "Latency is measured at the throughput rate for realistic results",
 		},
 		{
@@ -306,8 +306,8 @@ func rfc2544TutorialSummarySteps() []TutorialStep {
 	}
 }
 
-// Y1564Tutorial - ITU-T Y.1564 service activation testing (CIR/EIR/CBS/EBS
-// step load and traffic policing) for carrier Ethernet.
+// Y1564Tutorial - ITU-T Y.1564 service activation testing (CIR
+// step load) for carrier Ethernet.
 func Y1564Tutorial() Tutorial {
 	return Tutorial{
 		ID:          CatY1564,
@@ -354,10 +354,6 @@ func y1564TutorialIntroSteps() []TutorialStep {
 	CIR (Committed Information Rate):
 	  The guaranteed bandwidth - what you're paying for
 	  Example: 100 Mbps
-
-	EIR (Excess Information Rate):
-	  Bonus bandwidth when available (optional)
-	  Example: 50 Mbps (total burst to 150 Mbps)
 
 	SLA Thresholds:
 	  • Frame Delay: max latency (e.g., <10ms)
@@ -552,19 +548,19 @@ Why different frame sizes?
 				Title: "Reading Latency Results",
 				Content: `Latency results show timing statistics:
 
-Frame Size | Avg    | Min   | Max    | Jitter
+Frame Size | Avg    | Min   | Max    | Mean dev.
 64 bytes   | 125µs  | 98µs  | 245µs  | 23µs
 
 What each metric means:
 • Avg: Typical delay most packets experience
 • Min: Best-case delay (empty queues)
 • Max: Worst-case delay (highest spike)
-• Jitter: How much delay varies
+• Mean dev.: How far a typical packet is from the average
 
 For real-time apps (voice/video):
 • Average matters for overall quality
 • Max matters for worst-case experience
-• Jitter affects smoothness`,
+• Mean deviation affects smoothness`,
 				Command:  "",
 				Expected: "",
 				Tip:      "",
@@ -586,7 +582,7 @@ For Y.1564 (service validation):
 General guidelines:
 • Throughput >90% = Good
 • Latency <1ms = Excellent for LAN
-• Jitter <100µs = Good for voice/video
+• Mean deviation <100µs = Good for voice/video
 • Loss 0% = Required for guaranteed delivery`,
 				Command:  "",
 				Expected: "",

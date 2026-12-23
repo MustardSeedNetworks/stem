@@ -104,3 +104,11 @@ bool information_rate_short(uint64_t frames_sent, double mean_frame_size, double
     const double due = rate_mbps * 1e6 * elapsed_sec / (mean_frame_size * 8.0);
     return (double)frames_sent + 1.0 < due * (1.0 - SERVICE_RATE_TOLERANCE);
 }
+
+void imix_schedule_unsend(imix_schedule_t *sched, const imix_schedule_t *before, uint32_t sent)
+{
+    *sched = *before;
+    for (uint32_t i = 0; i < sent; i++) {
+        imix_schedule_next(sched);
+    }
+}

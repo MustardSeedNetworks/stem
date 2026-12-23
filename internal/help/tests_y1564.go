@@ -29,9 +29,9 @@ func y1564ConfigDescriptions() testHelpDescriptions {
 		Summary: "Validates carrier ethernet service at 25%, 50%, 75%, and 100% of committed rate.",
 		TechDesc: `The Y.1564 Service Configuration Test validates that an Ethernet service
 	meets its Service Level Agreement (SLA) parameters at progressive load steps. The test
-	verifies CIR (Committed Information Rate), EIR (Excess Information Rate), frame delay,
-	frame delay variation (jitter), and frame loss at 25%, 50%, 75%, and 100% of the
-	configured rates.
+	verifies frame delay, frame delay variation and frame loss at 25%, 50%, 75% and 100%
+	of the CIR (Committed Information Rate). It does not test the EIR (Excess Information
+	Rate), traffic policing or burst sizes.
 
 	This methodical approach ensures the service can meet commitments at all traffic
 	levels, not just under specific conditions. Each step must pass defined thresholds
@@ -63,7 +63,7 @@ func y1564ConfigUsage() testHelpUsage {
 	• Contract compliance validation`,
 		WhenNotToUse: `• For raw equipment benchmarking (use RFC 2544)
 	• For extended performance validation (use Y.1564 Performance test)
-	• For TCP application testing (use RFC 6349)`,
+	• For TCP application testing (Stem does not measure TCP transfers)`,
 	}
 }
 
@@ -112,24 +112,13 @@ func y1564ConfigParameters() []Parameter {
 			Example:    ExampleCIR100,
 		},
 		{
-			Name:       "EIR",
-			Setting:    "y1564.eir",
-			Flag:       "--eir",
-			Type:       "float (Mbps)",
-			Default:    "0",
-			Required:   false,
-			TechDesc:   "Excess Information Rate - burst bandwidth above CIR",
-			LaymanDesc: "Extra bandwidth you might get when the network isn't busy",
-			Example:    "50",
-		},
-		{
 			Name:       "Frame Delay Threshold",
 			Setting:    "y1564.fdThreshold",
 			Flag:       "--fd-threshold",
 			Type:       "float (milliseconds)",
 			Default:    "10",
 			Required:   false,
-			TechDesc:   "Maximum acceptable frame delay",
+			TechDesc:   "Maximum acceptable mean round-trip frame delay (Y.1564 FTD, MEF MFD)",
 			LaymanDesc: "Maximum allowed delay in milliseconds",
 			Example:    "5",
 		},
@@ -140,7 +129,7 @@ func y1564ConfigParameters() []Parameter {
 			Type:       "float (milliseconds)",
 			Default:    "5",
 			Required:   false,
-			TechDesc:   "Maximum acceptable frame delay variation",
+			TechDesc:   "Maximum acceptable 99.9 % quantile of round-trip delay minus the minimum (Y.1564 FDV, MEF FDR)",
 			LaymanDesc: "Maximum allowed variation in delay",
 			Example:    "2",
 		},
@@ -186,7 +175,7 @@ func y1564ConfigMetrics() []Metric {
 		},
 		{
 			Name:       "FDV (Frame Delay Variation)",
-			Unit:       "milliseconds, 99.9th-percentile delay minus the minimum",
+			Unit:       "milliseconds, 99.9 % quantile of round-trip delay minus the minimum",
 			GoodRange:  "Below threshold at all steps",
 			BadMeaning: "Jitter too high for voice/video",
 		},

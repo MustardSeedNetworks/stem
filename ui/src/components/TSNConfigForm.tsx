@@ -25,7 +25,7 @@ export interface TSNConfig {
   warmup: number;
   frameSize: number;
   maxLatencyNs: number;
-  maxJitterNs: number;
+  maxMeanDeviationNs: number;
   maxLossPct: number;
 }
 
@@ -35,7 +35,7 @@ export const defaultTSNConfig: TSNConfig = {
   warmup: 5,
   frameSize: 128,
   maxLatencyNs: 1000000,
-  maxJitterNs: 100000,
+  maxMeanDeviationNs: 100000,
   maxLossPct: 0,
 };
 
@@ -117,7 +117,7 @@ function TimingRequirementsSection(): ReactElement {
   const { t } = useTranslation(['settings', 'help']);
   return (
     <FormSection title={t('testConfig.tsn.timing.title')}>
-      <div className="grid grid-cols-3 gap-default">
+      <div className="grid gap-default sm:grid-cols-3">
         <FormField
           label={t('testConfig.tsn.timing.maxLatency')}
           hint={t('help:tooltips.testConfig.tsn.timing.maxLatencyHelp')}
@@ -133,16 +133,16 @@ function TimingRequirementsSection(): ReactElement {
           )}
         </FormField>
         <FormField
-          label={t('testConfig.tsn.timing.maxJitter')}
-          hint={t('help:tooltips.testConfig.tsn.timing.maxJitterHelp')}
-          error={errors.maxJitterNs?.message}
+          label={t('testConfig.tsn.timing.maxMeanDeviation')}
+          hint={t('help:tooltips.testConfig.tsn.timing.maxMeanDeviationHelp')}
+          error={errors.maxMeanDeviationNs?.message}
         >
           {(control) => (
             <Input
               {...control}
               type="number"
               step={1000}
-              {...register('maxJitterNs', { valueAsNumber: true })}
+              {...register('maxMeanDeviationNs', { valueAsNumber: true })}
             />
           )}
         </FormField>
@@ -178,7 +178,7 @@ function TestSummarySection(): ReactElement {
       <div>
         {t('testConfig.tsn.summary.timing', {
           latency: formatNs(v.maxLatencyNs),
-          jitter: formatNs(v.maxJitterNs),
+          meanDeviation: formatNs(v.maxMeanDeviationNs),
           loss: v.maxLossPct,
         })}
       </div>

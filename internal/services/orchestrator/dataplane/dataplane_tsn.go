@@ -14,7 +14,7 @@ package dataplane
 */
 import "C"
 
-// RunTSNLatencyTest measures round-trip latency, jitter and frame loss against their limits.
+// RunTSNLatencyTest measures round-trip latency, its mean deviation and frame loss against their limits.
 func (c *Context) RunTSNLatencyTest(cfg *TSNConfig) (*TSNLatencyResult, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -28,25 +28,25 @@ func (c *Context) RunTSNLatencyTest(cfg *TSNConfig) (*TSNLatencyResult, error) {
 	}
 
 	return &TSNLatencyResult{
-		Samples:            uint64(cResult.samples),
-		Untimed:            uint64(cResult.untimed),
-		PercentileErrorPct: float64(cResult.percentile_error_pct),
-		LatencyMinNs:       float64(cResult.latency_min_ns),
-		LatencyAvgNs:       float64(cResult.latency_avg_ns),
-		LatencyMaxNs:       float64(cResult.latency_max_ns),
-		Latency99Ns:        float64(cResult.latency_99_ns),
-		Latency999Ns:       float64(cResult.latency_999_ns),
-		JitterNs:           float64(cResult.jitter_ns),
-		TargetLoadPct:      float64(cResult.target_load_pct),
-		OfferedLoadPct:     float64(cResult.offered_load_pct),
-		GeneratorLimited:   bool(cResult.generator_limited),
-		FramesTx:           uint64(cResult.frames_tx),
-		FramesRx:           uint64(cResult.frames_rx),
-		LossPct:            float64(cResult.loss_pct),
-		LossPassed:         bool(cResult.loss_passed),
-		LatencyPassed:      bool(cResult.latency_passed),
-		JitterPassed:       bool(cResult.jitter_passed),
-		OverallPassed:      bool(cResult.overall_passed),
+		Samples:             uint64(cResult.samples),
+		Untimed:             uint64(cResult.untimed),
+		PercentileErrorPct:  float64(cResult.percentile_error_pct),
+		LatencyMinNs:        float64(cResult.latency_min_ns),
+		LatencyAvgNs:        float64(cResult.latency_avg_ns),
+		LatencyMaxNs:        float64(cResult.latency_max_ns),
+		Latency99Ns:         float64(cResult.latency_99_ns),
+		Latency999Ns:        float64(cResult.latency_999_ns),
+		MeanDeviationNs:     float64(cResult.mean_dev_ns),
+		TargetLoadPct:       float64(cResult.target_load_pct),
+		OfferedLoadPct:      float64(cResult.offered_load_pct),
+		GeneratorLimited:    bool(cResult.generator_limited),
+		FramesTx:            uint64(cResult.frames_tx),
+		FramesRx:            uint64(cResult.frames_rx),
+		LossPct:             float64(cResult.loss_pct),
+		LossPassed:          bool(cResult.loss_passed),
+		LatencyPassed:       bool(cResult.latency_passed),
+		MeanDeviationPassed: bool(cResult.mean_dev_passed),
+		OverallPassed:       bool(cResult.overall_passed),
 	}, nil
 }
 
@@ -73,6 +73,6 @@ func fillTSNConfig(cCfg *C.tsn_config_t, cfg *TSNConfig) {
 	}
 	// A zero limit is the strictest one, not a request for the default (#2494).
 	cCfg.max_latency_ns = C.uint32_t(cfg.MaxLatencyNs)
-	cCfg.max_jitter_ns = C.uint32_t(cfg.MaxJitterNs)
+	cCfg.max_mean_dev_ns = C.uint32_t(cfg.MaxMeanDeviationNs)
 	cCfg.max_loss_pct = C.double(cfg.MaxLossPct)
 }

@@ -396,7 +396,7 @@ stem test -i eth0 --peer 192.0.2.10 -t rfc2544_throughput
 stem test -i eth0 --peer 192.0.2.10 -t rfc2544_throughput,rfc2544_latency,rfc2544_frame_loss
 
 # Y.1564 service activation
-stem test -i eth0 --peer 192.0.2.10 -t y1564 --cir 100 --eir 50
+stem test -i eth0 --peer 192.0.2.10 -t y1564 --cir 100
 ```
 
 ## Production Deployment
@@ -822,7 +822,7 @@ esac
 `stem test` returns `0` only when every test in the run passed its acceptance
 criteria. `1` is a run that failed, was cancelled or did not measure. `2` is a
 run that finished without a verdict, because a test in it has no acceptance
-criteria (RFC 2544 latency and frame loss, Y.1731, RFC 6349 path, custom
+criteria (RFC 2544 latency and frame loss, the UDP probe, custom
 streams, and the RFC 2889 tests other than forwarding).
 
 A backup holds credentials and the TLS private key. It is written readable by

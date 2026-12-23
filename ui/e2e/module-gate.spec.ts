@@ -23,7 +23,7 @@ import { useRole } from './helpers/role';
  */
 const GATED_MODULES = [
   { path: '/tests/benchmark', pitch: 'Throughput (RFC 2544) is a Professional module' },
-  { path: '/tests/certify', pitch: 'Compliance (RFC 2889 / 6349 / TSN) is a Professional module' },
+  { path: '/tests/certify', pitch: 'Compliance (RFC 2889 / TSN) is a Professional module' },
 ] as const;
 
 test.describe('a Pro module on Free', () => {

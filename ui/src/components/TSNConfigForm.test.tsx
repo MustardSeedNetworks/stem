@@ -55,7 +55,7 @@ describe('TSNConfigForm — i18n', () => {
       'duration',
       'warmup',
       'maxLatencyNs',
-      'maxJitterNs',
+      'maxMeanDeviationNs',
       'maxLossPct',
     ]);
   });
@@ -104,12 +104,14 @@ describe('TSNConfigForm — a limit that contradicts another', () => {
         selectedTests={['tsn_latency']}
       />,
     );
-    const field = screen.getByLabelText(/^Max Jitter/);
+    const field = screen.getByLabelText(/^Max Mean Deviation/);
 
     fireEvent.change(field, { target: { value: '2000000' } });
 
-    expect(await screen.findByText('Max jitter must be ≤ max latency')).toBeVisible();
+    expect(await screen.findByText('Max mean deviation must be ≤ max latency')).toBeVisible();
     expect(field).toBeInvalid();
-    expect(setConfig).not.toHaveBeenCalledWith(expect.objectContaining({ maxJitterNs: 2000000 }));
+    expect(setConfig).not.toHaveBeenCalledWith(
+      expect.objectContaining({ maxMeanDeviationNs: 2000000 }),
+    );
   });
 });

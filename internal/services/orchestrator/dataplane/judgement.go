@@ -20,9 +20,8 @@ var ErrCancelled = errors.New("the test was cancelled")
 // Limits the dataplane applies itself, which no test configuration changes.
 // TestDataplaneLimitsMatchTheHeader holds them to rfc2544.h.
 const (
-	RFC6349MinThroughputPct    = 90.0
-	RFC6349MinTCPEfficiencyPct = 95.0
-	RFC2889LearningMaxLossPct  = 1.0
+	PathCheckMinThroughputPct = 90.0
+	PathCheckMinDeliveryPct   = 95.0
 )
 
 // Reasons a judgement is not a pass.
@@ -30,10 +29,8 @@ const (
 	reasonCriteriaNotMet = "the service did not meet its acceptance criteria"
 	reasonNoCriteria     = "measured, with no acceptance criteria to judge it against"
 	reasonLossTooHigh    = "no trial met the acceptable loss"
-	reasonOneAddress     = "every frame carried the same MAC addresses, so the address table was not exercised"
 	// adviceBusy ends the reason of every run this computer could not drive.
-	adviceBusy    = ". It may be too busy: close other programs or use a faster computer, then run the test again"
-	reasonUnicast = "the frames were sent to a unicast address, so broadcast forwarding was not exercised"
+	adviceBusy = ". It may be too busy: close other programs or use a faster computer, then run the test again"
 )
 
 func judgeCriteria(met bool) modtypes.Judgement {
@@ -186,50 +183,20 @@ func firstNotPassed(phases ...modtypes.Judgement) modtypes.Judgement {
 	return modtypes.Pass()
 }
 
-// Judge passes a search that found a forwarding rate within the acceptable
-// loss.
+// Judge passes a search that found a throughput within the acceptable loss.
 func (r *RFC2889ForwardingResult) Judge() modtypes.Judgement {
 	switch {
 	case r.FramesTx == 0:
 		return notMeasured(ErrNoTrialsRun)
 	case r.FramesRx == 0:
 		return notMeasured(ErrNoFramesReturned)
-	case r.MaxRateFps <= 0:
+	case r.ThroughputFps <= 0:
 		return modtypes.Fail(reasonLossTooHigh)
 	case r.GeneratorLimited:
-		return masterLimited(r.MaxRateFps)
+		return masterLimited(r.ThroughputFps)
 	default:
 		return modtypes.Pass()
 	}
-}
-
-// Judge never passes: the trials do not vary the addresses they send.
-func (r *RFC2889CachingResult) Judge() modtypes.Judgement {
-	if r.AddressesCached == 0 {
-		return modtypes.Fail(reasonLossTooHigh)
-	}
-	return modtypes.Inconclusive(reasonOneAddress)
-}
-
-// Judge never passes: the trials do not vary the addresses they send.
-func (r *RFC2889LearningResult) Judge() modtypes.Judgement {
-	if r.LearningRateFps <= 0 {
-		return modtypes.Fail(reasonLossTooHigh)
-	}
-	return modtypes.Inconclusive(reasonOneAddress)
-}
-
-// Judge never passes: the trials send unicast frames.
-func (r *RFC2889BroadcastResult) Judge() modtypes.Judgement {
-	if r.BroadcastRateFps <= 0 {
-		return modtypes.Fail(reasonLossTooHigh)
-	}
-	return modtypes.Inconclusive(reasonUnicast)
-}
-
-// Judge is inconclusive: congestion behaviour is described, not graded.
-func (r *RFC2889CongestionResult) Judge() modtypes.Judgement {
-	return judgeUngraded(r.FramesTx, r.FramesRx)
 }
 
 // judgeUngraded judges a measurement of a test that has no criteria.
@@ -244,40 +211,38 @@ func judgeUngraded(sent, received uint64) modtypes.Judgement {
 	}
 }
 
-// Judge applies the dataplane's verdict. TCP efficiency is the share of frames
-// that came back, so zero is a silent peer.
-func (r *RFC6349Result) Judge() modtypes.Judgement {
+// Judge applies the dataplane's verdict to a path that was offered the target.
+// One this computer could not load that far is not judged on its rate, but fails
+// if it missed another limit even so.
+func (r *PathThroughputResult) Judge() modtypes.Judgement {
 	switch {
-	case r.BytesTransferred == 0:
+	case r.Path.FramesTx == 0:
 		return notMeasured(ErrNoTrialsRun)
-	case r.TCPEfficiency <= 0:
+	case r.Path.RTTSamples == 0:
 		return notMeasured(ErrNoFramesReturned)
+	case r.Path.Untimed > 0:
+		return notAllTimed(r.Path.Untimed, r.Path.RTTSamples)
+	case r.GeneratorLimited && r.Path.RTTPassed && r.WindowPassed && r.DeliveryPassed:
+		return modtypes.Inconclusive(fmt.Sprintf(
+			"this computer sent %.1f Mbps of the %.1f Mbps target; the path met its other limits at that rate, "+
+				"but was not tested at its target", r.OfferedRateMbps, r.TargetRateMbps))
 	default:
 		return judgeCriteria(r.Passed)
 	}
 }
 
-// Judge is inconclusive: the path analysis describes the path.
-func (r *TCPPathInfo) Judge() modtypes.Judgement {
-	if r.RTTSamples == 0 {
+// Judge applies the baseline RTT limits.
+func (r *PathRTTResult) Judge() modtypes.Judgement {
+	switch {
+	case r.FramesTx == 0:
+		return notMeasured(ErrNoTrialsRun)
+	case r.RTTSamples == 0:
 		return notMeasured(ErrNoFramesReturned)
+	case r.Untimed > 0:
+		return notAllTimed(r.Untimed, r.RTTSamples)
+	default:
+		return judgeCriteria(r.RTTPassed)
 	}
-	return modtypes.Inconclusive(reasonNoCriteria)
-}
-
-// Judge is inconclusive: the Y.1731 tests take no threshold.
-func (r *Y1731DelayResult) Judge() modtypes.Judgement {
-	return judgeUngraded(uint64(r.FramesSent), uint64(r.FramesReceived))
-}
-
-// Judge is inconclusive: the Y.1731 tests take no threshold.
-func (r *Y1731LossResult) Judge() modtypes.Judgement {
-	return judgeUngraded(r.FramesTx, r.FramesRx)
-}
-
-// Judge is inconclusive: the Y.1731 tests take no threshold.
-func (r *Y1731LoopbackResult) Judge() modtypes.Judgement {
-	return judgeUngraded(r.LBMSent, r.LBRReceived)
 }
 
 // Judge applies the dataplane's verdict to a test that timed frames.
@@ -315,4 +280,17 @@ func masterLimited(framesPerSecond float64) modtypes.Judgement {
 	return modtypes.Inconclusive(fmt.Sprintf(
 		"this computer sent at most %.0f frames a second; the device returned all of them, "+
 			"so its own limit is at least that and was not found"+adviceBusy, framesPerSecond))
+}
+
+// Judge is inconclusive: the probe has no limits. One that got nothing back
+// measured nothing (#1731).
+func (r *ProbeResult) Judge() modtypes.Judgement {
+	switch {
+	case r.FramesSent == 0:
+		return notMeasured(ErrNoTrialsRun)
+	case r.FramesReceived == 0:
+		return notMeasured(ErrNoFramesReturned)
+	default:
+		return modtypes.Inconclusive(reasonNoCriteria)
+	}
 }

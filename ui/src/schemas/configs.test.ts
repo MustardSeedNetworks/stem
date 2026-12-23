@@ -6,21 +6,18 @@
 import * as v from 'valibot';
 import { describe, expect, it } from 'vitest';
 import {
+  PathCheckConfigSchema,
+  ProbeConfigSchema,
   RFC2544ConfigSchema,
   RFC2889ConfigSchema,
-  RFC6349ConfigSchema,
   TrafficGenConfigSchema,
   TSNConfigSchema,
   Y1564ConfigSchema,
-  Y1731ConfigSchema,
 } from './configs';
 
 describe('Y1564ConfigSchema', () => {
   const valid = {
     cir: 100,
-    eir: 0,
-    cbs: 12,
-    ebs: 0,
     frameSizes: [64, 128, 1518],
     configStepDuration: 15,
     perfTestDuration: 900,
@@ -66,7 +63,7 @@ describe('Y1564ConfigSchema', () => {
   });
 });
 
-describe('RFC6349ConfigSchema', () => {
+describe('PathCheckConfigSchema', () => {
   const valid = {
     targetRateMbps: 100,
     minRTTMs: 5,
@@ -75,15 +72,14 @@ describe('RFC6349ConfigSchema', () => {
     duration: 60,
     parallelStreams: 4,
     mss: 1460,
-    mode: 0,
   };
 
   it('accepts a default-shaped config', () => {
-    expect(v.safeParse(RFC6349ConfigSchema, valid).success).toBe(true);
+    expect(v.safeParse(PathCheckConfigSchema, valid).success).toBe(true);
   });
 
   it('rejects minRTT > maxRTT (cross-field)', () => {
-    const r = v.safeParse(RFC6349ConfigSchema, {
+    const r = v.safeParse(PathCheckConfigSchema, {
       ...valid,
       minRTTMs: 100,
       maxRTTMs: 50,
@@ -98,7 +94,7 @@ describe('TSNConfigSchema', () => {
     warmup: 0,
     frameSize: 256,
     maxLatencyNs: 1_000_000,
-    maxJitterNs: 100_000,
+    maxMeanDeviationNs: 100_000,
     maxLossPct: 0,
   };
 
@@ -114,7 +110,7 @@ describe('TSNConfigSchema', () => {
     const r = v.safeParse(TSNConfigSchema, {
       ...valid,
       maxLatencyNs: 1000,
-      maxJitterNs: 10_000,
+      maxMeanDeviationNs: 10_000,
     });
     expect(r.success).toBe(false);
   });
@@ -175,52 +171,27 @@ describe('RFC2889ConfigSchema', () => {
     frameSize: 256,
     duration: 60,
     warmup: 0,
-    addressCount: 100,
     acceptableLoss: 0,
-    portCount: 2,
-    pattern: 0,
   };
 
   it('accepts a default-shaped config', () => {
     expect(v.safeParse(RFC2889ConfigSchema, valid).success).toBe(true);
   });
 
-  it('rejects pattern > 2', () => {
-    const r = v.safeParse(RFC2889ConfigSchema, { ...valid, pattern: 5 });
+  it('rejects a loss above 100 %', () => {
+    const r = v.safeParse(RFC2889ConfigSchema, { ...valid, acceptableLoss: 101 });
     expect(r.success).toBe(false);
   });
 });
 
-describe('Y1731ConfigSchema', () => {
-  const valid = {
-    mepId: 1,
-    megLevel: 0,
-    megId: 'MSN-MEG',
-    ccmInterval: 1000,
-    priority: 0,
-    duration: 60,
-    intervalMs: 100,
-    count: 10,
-    frameSize: 256,
-    priorityTagged: false,
-  };
+describe('ProbeConfigSchema', () => {
+  const valid = { frameSize: 256, count: 10, intervalMs: 100 };
 
   it('accepts a default-shaped config', () => {
-    expect(v.safeParse(Y1731ConfigSchema, valid).success).toBe(true);
+    expect(v.safeParse(ProbeConfigSchema, valid).success).toBe(true);
   });
 
-  it('rejects empty megId', () => {
-    const r = v.safeParse(Y1731ConfigSchema, { ...valid, megId: '' });
-    expect(r.success).toBe(false);
-  });
-
-  it('rejects MEG level > 7', () => {
-    const r = v.safeParse(Y1731ConfigSchema, { ...valid, megLevel: 8 });
-    expect(r.success).toBe(false);
-  });
-
-  it('rejects CCM interval < 3ms (Y.1731 minimum)', () => {
-    const r = v.safeParse(Y1731ConfigSchema, { ...valid, ccmInterval: 1 });
-    expect(r.success).toBe(false);
+  it.each([{ count: 0 }, { count: 10_001 }, { intervalMs: 0 }])('rejects %o', (bad) => {
+    expect(v.safeParse(ProbeConfigSchema, { ...valid, ...bad }).success).toBe(false);
   });
 });

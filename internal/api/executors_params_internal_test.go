@@ -35,70 +35,64 @@ func TestConvertToModuleConfigUsesExecutorParameterNames(t *testing.T) {
 			name:     "RFC 2889",
 			testType: "rfc2889_forwarding",
 			config: &TestConfig{RFC2889: &RFC2889TestConfig{
-				FrameSize: 128, Duration: 12, Warmup: 2, AddressCount: 20,
-				AcceptableLoss: 0.1, PortCount: 8, Pattern: 1,
+				FrameSize: 128, Duration: 12, Warmup: 2,
+				AcceptableLoss: 0.1,
 			}},
 			want: map[string]any{
 				"frame_size": uint32(128), "duration_sec": uint32(12),
-				"warmup_sec": uint32(2), "address_count": uint32(20),
-				"acceptable_loss_pct": 0.1, "port_count": uint32(8), "pattern": uint32(1),
+				"warmup_sec":          uint32(2),
+				"acceptable_loss_pct": 0.1,
 			},
 		},
 		{
-			name:     "RFC 6349",
-			testType: "rfc6349_throughput",
-			config: &TestConfig{RFC6349: &RFC6349TestConfig{
+			name:     "path check",
+			testType: "pathcheck_throughput",
+			config: &TestConfig{PathCheck: &PathCheckTestConfig{
 				TargetRateMbps: 900, MinRTTMs: 2, MaxRTTMs: 40, RWNDSize: 65535,
-				Duration: 13, ParallelStreams: 3, MSS: 1460, Mode: 2,
+				Duration: 13, ParallelStreams: 3, MSS: 1460,
 			}},
 			want: map[string]any{
 				"target_rate_mbps": float64(900), "min_rtt_ms": float64(2),
 				"max_rtt_ms": float64(40), "rwnd_size": uint32(65535),
 				"duration_sec": uint32(13), "parallel_streams": uint32(3),
-				"mss": uint32(1460), "mode": uint32(2),
+				"mss": uint32(1460),
 			},
 		},
 		{
 			name:     "Y.1564",
 			testType: "y1564_config",
 			config: &TestConfig{Y1564: &Y1564TestConfig{
-				CIR: 100, EIR: 50, CBS: 32, EBS: 16, FrameSizes: []uint32{256},
+				CIR: 100, FrameSizes: []uint32{256},
 				ConfigStepDuration: 14, PerfTestDuration: 60,
 				FLRThreshold: 0.01, FDThreshold: 5, FDVThreshold: 2,
 			}},
 			want: map[string]any{
-				"cir": float64(100), "eir": float64(50), "cbs": uint32(32), "ebs": uint32(16),
+				"cir":                 float64(100),
 				"config_duration_sec": uint32(14), "perf_duration_sec": uint32(60),
 				"flr_threshold_pct": 0.01, "fd_threshold_ms": float64(5),
 				"fdv_threshold_ms": float64(2),
 			},
 		},
 		{
-			name:     "Y.1731",
-			testType: "y1731_delay",
-			config: &TestConfig{Y1731: &Y1731TestConfig{
-				MepID: 10, MegLevel: 3, MegID: "metro", CCMInterval: 100,
-				Priority: 6, Duration: 15, IntervalMs: 20, Count: 30,
-				FrameSize: 512, PriorityTagged: true,
-			}},
+			name:     "UDP probe",
+			testType: "udp_probe",
+			config:   &TestConfig{Probe: &ProbeTestConfig{FrameSize: 256, Count: 30, IntervalMs: 20}},
 			want: map[string]any{
-				"mep_id": uint32(10), "meg_level": uint32(3), "meg_id": "metro",
-				"ccm_interval": uint32(100), "priority": uint8(6), "duration": uint32(15),
-				"interval_ms": uint32(20), "count": uint32(30), "frame_size": uint32(512),
-				"priority_tagged": true,
+				"count": uint32(30), "interval_ms": uint32(20),
 			},
 		},
+
 		{
 			name:     "TSN",
 			testType: "tsn_latency",
 			config: &TestConfig{TSN: &TSNTestConfig{
 				Duration: 16, Warmup: 2, FrameSize: 1024, MaxLatencyNs: 1000,
-				MaxJitterNs: 200, MaxLossPct: 0.5,
+				MaxMeanDeviationNs: 200, MaxLossPct: 0.5,
 			}},
 			want: map[string]any{
 				"duration_sec": uint32(16), "warmup_sec": uint32(2),
 				"frame_size": uint32(1024), "max_latency_ns": uint32(1000),
-				"max_jitter_ns": uint32(200), "max_loss_pct": 0.5,
+				"max_mean_deviation_ns": uint32(200), "max_loss_pct": 0.5,
 			},
 		},
 		{

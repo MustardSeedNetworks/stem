@@ -12,8 +12,9 @@ import { Input } from '@mustardseednetworks/ui-shared/Input';
 import type { ReactElement } from 'react';
 import { Controller, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { type FrameMixEntry, frameMixMean } from '../forms/frameMix';
+import { type FrameMixEntry, frameMixMean, supportsFrameMix } from '../forms/frameMix';
 import { FRAME_SIZE_OPTIONS } from '../forms/frameSizes';
+import { repeatsTrials, rfc2544Seconds } from '../forms/rfc2544Estimate';
 import { useConfigForm } from '../forms/useConfigForm';
 import { hasGroupTests } from '../lib/testGroups';
 import { RFC2544ConfigSchema } from '../schemas/configs';
@@ -122,9 +123,18 @@ export function RFC2544ConfigForm({
   const hasLatency = selectedTests.includes('rfc2544_latency');
   const hasFrameLoss = selectedTests.includes('rfc2544_frame_loss');
   const hasBackToBack = selectedTests.includes('rfc2544_back_to_back');
+  const hasTrials = selectedTests.some(repeatsTrials);
   const mixRuns = imix
     ? selectedTests.filter((id) => id === 'rfc2544_throughput' || id === 'rfc2544_latency').length
     : 0;
+
+  const settings = { duration, warmup, trials, resolution, stepSize };
+  const estimatedSeconds = selectedTests
+    .filter((id) => id.startsWith('rfc2544'))
+    .reduce((sum, id) => {
+      const runs = frameSizes.length + (imix && supportsFrameMix(id) ? 1 : 0);
+      return sum + rfc2544Seconds(id, settings) * runs;
+    }, 0);
 
   return (
     <div data-testid="rfc2544-config-form" className="stack-lg">
@@ -159,20 +169,22 @@ export function RFC2544ConfigForm({
           )}
         </FormField>
 
-        <FormField
-          label={t('testConfig.rfc2544.duration.trials')}
-          hint={t('help:tooltips.testConfig.rfc2544.duration.trialsHelp')}
-          error={errors.trials?.message}
-        >
-          {(control) => (
-            <Input
-              {...control}
-              type="number"
-              step={1}
-              {...register('trials', { valueAsNumber: true })}
-            />
-          )}
-        </FormField>
+        {hasTrials ? (
+          <FormField
+            label={t('testConfig.rfc2544.duration.trials')}
+            hint={t('help:tooltips.testConfig.rfc2544.duration.trialsHelp')}
+            error={errors.trials?.message}
+          >
+            {(control) => (
+              <Input
+                {...control}
+                type="number"
+                step={1}
+                {...register('trials', { valueAsNumber: true })}
+              />
+            )}
+          </FormField>
+        ) : null}
       </FormSection>
 
       {hasThroughput ? (
@@ -289,21 +301,16 @@ export function RFC2544ConfigForm({
         ) : null}
         <div>
           {warmup > 0
-            ? t('testConfig.rfc2544.summary.durationWithWarmup', { duration, trials, warmup })
-            : t('testConfig.rfc2544.summary.duration', { duration, trials })}
+            ? t('testConfig.rfc2544.summary.durationWithWarmup', { duration, warmup })
+            : t('testConfig.rfc2544.summary.duration', { duration })}
         </div>
+        {hasTrials ? <div>{t('testConfig.rfc2544.summary.trials', { trials })}</div> : null}
         {hasThroughput ? (
           <div>{t('testConfig.rfc2544.summary.throughput', { resolution, maxLoss })}</div>
         ) : null}
         <div className="pt-tight border-t border-surface-border mt-tight">
           {t('testConfig.common.estimatedTime', {
-            minutes: Math.ceil(
-              ((duration + warmup) *
-                trials *
-                (frameSizes.length * selectedTests.filter((id) => id.startsWith('rfc2544')).length +
-                  mixRuns)) /
-                60,
-            ),
+            minutes: Math.ceil(estimatedSeconds / 60),
           })}
         </div>
       </TestSummary>

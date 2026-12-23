@@ -77,7 +77,7 @@ func TestExecuteNilConfigExternal(t *testing.T) {
 	// All valid test types should fail with nil config.
 	validTests := []string{
 		"rfc2889_forwarding",
-		"rfc6349_throughput",
+		"pathcheck_throughput",
 		"tsn_latency",
 	}
 
@@ -120,7 +120,7 @@ func TestExecutorModuleMethodsExternal(t *testing.T) {
 
 	// TestTypes.
 	testTypes := exec.TestTypes()
-	expectedCount := 8
+	expectedCount := 4
 	if len(testTypes) != expectedCount {
 		t.Errorf("TestTypes() returned %d types, want %d", len(testTypes), expectedCount)
 	}
@@ -128,8 +128,7 @@ func TestExecutorModuleMethodsExternal(t *testing.T) {
 	// CanRun valid types.
 	validTypes := []string{
 		"rfc2889_forwarding",
-		"rfc2889_caching",
-		"rfc6349_throughput",
+		"pathcheck_throughput",
 		"tsn_latency",
 	}
 	for _, tt := range validTypes {
@@ -165,7 +164,7 @@ func TestExecutorTestDescriptionExternal(t *testing.T) {
 		shouldExist bool
 	}{
 		{"rfc2889_forwarding", true},
-		{"rfc6349_throughput", true},
+		{"pathcheck_throughput", true},
 		{"tsn_latency", true},
 		{"invalid", false},
 	}

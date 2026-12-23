@@ -60,7 +60,7 @@ func rfc2544ThroughputUsage() testHelpUsage {
 	• Quality assurance for network upgrades
 	• SLA verification for service providers`,
 		WhenNotToUse: `• If you need latency measurements (use Latency test instead)
-	• For TCP application performance (use RFC 6349 TCP Throughput)
+	• For TCP application performance (Stem does not measure TCP transfers)
 	• For switch MAC table testing (use RFC 2889 tests)
 	• For carrier ethernet service activation (use Y.1564)
 	• If network is in production and can't tolerate test traffic`,
@@ -253,7 +253,7 @@ func rfc2544LatencyDescriptions() testHelpDescriptions {
 
 	Latency is measured by inserting timestamp information in test frames and calculating
 	the difference between transmission and reception times. The test reports minimum,
-	maximum, and average latency values, plus standard deviation for jitter analysis.
+	maximum, and average latency values, plus the mean deviation from the average.
 
 	Per RFC 2544, latency is defined as the time interval starting when the last bit of
 	the input frame reaches the input port and ending when the first bit of the output
@@ -288,7 +288,7 @@ func rfc2544LatencyUsage() testHelpUsage {
 	• Comparing network paths for latency-sensitive applications`,
 		WhenNotToUse: `• If you only need bandwidth measurements (use Throughput test)
 	• For packet loss analysis at various rates (use Frame Loss test)
-	• For precise one-way delay (use Y.1731 Frame Delay)`,
+	• For precise one-way delay (Stem measures round trips only)`,
 	}
 }
 
@@ -302,7 +302,7 @@ func rfc2544LatencyDetails() testHelpDetails {
 		Tips:               rfc2544LatencyTips(),
 		CommonIssues:       rfc2544LatencyIssues(),
 		RFCSection:         "Section 26.2",
-		SeeAlso:            []string{TestTypeThroughput, "y1731_delay", "y1564_perf"},
+		SeeAlso:            []string{TestTypeThroughput, "udp_probe", "y1564_perf"},
 	}
 }
 
@@ -355,7 +355,7 @@ func rfc2544LatencyMetrics() []Metric {
 			BadMeaning: "Spikes indicate intermittent congestion",
 		},
 		{
-			Name:       "Jitter (Std Dev)",
+			Name:       "Mean Deviation",
 			Unit:       "microseconds (µs)",
 			GoodRange:  "<100µs for voice/video",
 			BadMeaning: "High jitter causes quality issues in real-time apps",
@@ -368,7 +368,7 @@ func rfc2544LatencyExamples() []Example {
 		{
 			Desc:    "Basic latency test",
 			Command: "stem test -i eth0 --peer 192.0.2.10 -t rfc2544_latency",
-			Output:  "Avg: 125µs, Min: 98µs, Max: 245µs, Jitter: 23µs",
+			Output:  "Avg: 125µs, Min: 98µs, Max: 245µs, Mean deviation: 23µs",
 		},
 	}
 }
@@ -465,7 +465,7 @@ func rfc2544FrameLossDetails() testHelpDetails {
 		Tips:               rfc2544FrameLossTips(),
 		CommonIssues:       rfc2544FrameLossIssues(),
 		RFCSection:         "Section 26.3",
-		SeeAlso:            []string{TestTypeThroughput, "y1731_loss"},
+		SeeAlso:            []string{TestTypeThroughput, "udp_probe"},
 	}
 }
 
@@ -589,7 +589,7 @@ func rfc2544BackToBackDetails() testHelpDetails {
 		Tips:               rfc2544BackToBackTips(),
 		CommonIssues:       nil,
 		RFCSection:         "Section 26.4",
-		SeeAlso:            []string{TestTypeThroughput, "rfc2889_congestion"},
+		SeeAlso:            []string{TestTypeThroughput},
 	}
 }
 

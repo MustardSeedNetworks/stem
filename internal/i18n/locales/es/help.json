@@ -30,11 +30,11 @@
     "mef": {
       "whenToUse": "Ejecutar las fases de configuración y rendimiento de un servicio Ethernet MEF."
     },
-    "rfc6349_throughput": {
-      "whenToUse": "Investigar el rendimiento de aplicaciones TCP y la capacidad útil de la conexión."
+    "pathcheck_throughput": {
+      "whenToUse": "Comprobar que una ruta transporta la tasa contratada."
     },
-    "rfc6349_path": {
-      "whenToUse": "Investigar el retardo, la pérdida y las limitaciones de una ruta TCP."
+    "pathcheck_rtt": {
+      "whenToUse": "Antes de elegir el tamaño de las ventanas TCP para una ruta larga."
     },
     "y1564_config": {
       "whenToUse": "Activar un servicio nuevo y comprobar su perfil de ancho de banda y sus umbrales de aceptación."
@@ -46,19 +46,7 @@
       "whenToUse": "Ejecutar las fases de configuración y rendimiento para aceptar un servicio Ethernet."
     },
     "rfc2889_forwarding": {
-      "whenToUse": "Medir la capacidad agregada de reenvío de un conmutador."
-    },
-    "rfc2889_caching": {
-      "whenToUse": "Comprobar la capacidad de aprendizaje de direcciones MAC para redes grandes."
-    },
-    "rfc2889_learning": {
-      "whenToUse": "Evaluar redes donde cambian muchas direcciones MAC en poco tiempo."
-    },
-    "rfc2889_broadcast": {
-      "whenToUse": "Comprobar cómo reenvía el conmutador el tráfico de difusión."
-    },
-    "rfc2889_congestion": {
-      "whenToUse": "Validar el comportamiento del conmutador bajo congestión."
+      "whenToUse": "Comprobar que un conmutador reenvía a la tasa de la línea entre dos puertos."
     },
     "tsn_latency": {
       "whenToUse": "Comprobar la latencia (latency) de ida y vuelta de un enlace sensible al tiempo frente a sus límites."
@@ -66,17 +54,8 @@
     "custom_stream": {
       "whenToUse": "Generar cargas controladas, comprobar QoS o investigar un patrón de tráfico específico."
     },
-    "y1731_delay": {
-      "whenToUse": "Medir el retardo del servicio y compararlo con sus objetivos."
-    },
-    "y1731_loss": {
-      "whenToUse": "Supervisar la pérdida de tramas durante el funcionamiento del servicio."
-    },
-    "y1731_slm": {
-      "whenToUse": "Medir pérdida con tráfico de prueba cuando el tráfico real es variable."
-    },
-    "y1731_loopback": {
-      "whenToUse": "Comprobar rápidamente la conectividad con el extremo remoto."
+    "udp_probe": {
+      "whenToUse": "Comprobar que el reflector responde y medir el retardo sin cargar el enlace."
     },
     "rfc2544_throughput": {
       "whenToUse": "Validar equipos antes de instalarlos y comparar su capacidad de reenvío sin pérdida en un entorno de prueba aislado."
@@ -375,18 +354,18 @@
         "laymanDef": "Genera tráfico con la tasa, el tamaño de trama y la duración seleccionados."
       },
       "measure": {
-        "term": "OAM (Y.1731)",
-        "fullName": "Medición de servicios Ethernet",
+        "term": "Sonda UDP",
+        "fullName": "Retardo de ida y vuelta y pérdida",
         "category": "Stem",
-        "techDef": "Usa OAM Y.1731 para comprobar retardo, pérdida y conectividad.",
-        "laymanDef": "Usa OAM Y.1731 para comprobar retardo, pérdida y conectividad."
+        "techDef": "Envía tramas UDP al reflector e indica cuántas volvieron y cuánto tardaron. No es OAM de Ethernet.",
+        "laymanDef": "Envía tramas UDP al reflector e indica cuántas volvieron y cuánto tardaron. No es OAM de Ethernet."
       },
       "certify": {
-        "term": "Conformidad (RFC 2889 / 6349 / TSN)",
-        "fullName": "Validación de conmutadores, TCP y TSN",
+        "term": "Conformidad (RFC 2889 / TSN)",
+        "fullName": "Validación de conmutadores, rutas y TSN",
         "category": "Stem",
-        "techDef": "Ejecuta pruebas de conmutadores, TCP y TSN frente a umbrales configurados. El nombre del módulo no implica certificación de terceros.",
-        "laymanDef": "Ejecuta pruebas de conmutadores, TCP y TSN frente a umbrales configurados. El nombre del módulo no implica certificación de terceros."
+        "techDef": "Ejecuta pruebas de conmutadores, rutas y TSN frente a umbrales configurados. El nombre del módulo no implica certificación de terceros.",
+        "laymanDef": "Ejecuta pruebas de conmutadores, rutas y TSN frente a umbrales configurados. El nombre del módulo no implica certificación de terceros."
       },
       "history": {
         "term": "Resultados",
@@ -429,7 +408,7 @@
       "rfc2544": {
         "duration": {
           "perTestHelp": "Duración de cada iteración de la prueba. Una duración mayor da resultados más precisos pero tarda más.",
-          "trialsHelp": "Cuántas veces se repite cada punto de prueba. Más repeticiones mejoran la precisión estadística.",
+          "trialsHelp": "Número de veces que se repiten las pruebas back-to-back y de recuperación del sistema. El resultado es la media.",
           "warmupHelp": "Tiempo para estabilizar el flujo de tráfico antes de iniciar las mediciones."
         },
         "frameLoss": {
@@ -450,24 +429,20 @@
           "warmupHelp": "Periodo de calentamiento antes de empezar a medir."
         },
         "switch": {
-          "addressCountHelp": "Número de direcciones MAC para las pruebas de aprendizaje y caché. RFC 2889 recomienda probar con 1, 10, 100, 1000 y 10000 direcciones.",
-          "lossHelp": "Porcentaje máximo de pérdida de tramas aceptable. RFC 2889 especifica 0 %.",
-          "patternHelp": "Cómo se reparte el tráfico entre los puertos.",
-          "portCountHelp": "Número de puertos del switch a probar."
+          "lossHelp": "Pérdida que puede tener un ensayo y seguir contando para el throughput. RFC 2889 usa 0."
         }
       },
-      "rfc6349": {
+      "pathCheck": {
         "network": {
-          "maxRttHelp": "Round-trip time máximo esperado.",
-          "minRttHelp": "Round-trip time mínimo esperado.",
-          "targetRateHelp": "Throughput objetivo para la prueba TCP."
+          "maxRttHelp": "RTT base más alto que se acepta.",
+          "minRttHelp": "RTT base más bajo que se acepta. 0 para no poner límite inferior.",
+          "targetRateHelp": "Tasa de datos que se ofrece y se debe alcanzar. 0 es lo que transporta la línea."
         },
         "tcp": {
-          "durationHelp": "Duración de la prueba en segundos.",
-          "modeHelp": "Sentido de la prueba de throughput.",
-          "mssHelp": "Maximum Segment Size de TCP.",
-          "rwndHelp": "Tamaño de la ventana de recepción TCP. Debe ser >= BDP para un throughput óptimo.",
-          "streamsHelp": "Número de conexiones TCP en paralelo."
+          "durationHelp": "Tiempo a la tasa objetivo, en segundos.",
+          "mssHelp": "Datos de cada trama.",
+          "rwndHelp": "Ventana de recepción TCP de una conexión. Se acepta si flujos x ventana x 8 / RTT permite el 90 % del objetivo.",
+          "streamsHelp": "Conexiones que comparten la ruta, cada una con su ventana."
         }
       },
       "trafficgen": {
@@ -488,17 +463,14 @@
           "warmupHelp": "Periodo de calentamiento antes de medir."
         },
         "timing": {
-          "maxJitterHelp": "Jitter (desviación media de la ida y vuelta) más alto que se acepta, en nanosegundos.",
+          "maxMeanDeviationHelp": "Distancia media más alta que se acepta entre una ida y vuelta y la media, en nanosegundos.",
           "maxLatencyHelp": "Latency de ida y vuelta más alta que se acepta, en nanosegundos.",
           "maxLossHelp": "Proporción más alta de tramas que se puede perder. 0 no permite ninguna."
         }
       },
       "y1564": {
         "bandwidth": {
-          "cbsHelp": "Committed Burst Size: ráfaga máxima de tráfico permitida al CIR antes de marcar el exceso.",
-          "cirHelp": "Committed Information Rate: el ancho de banda garantizado que el servicio siempre proporciona.",
-          "ebsHelp": "Excess Burst Size: ráfaga máxima de tráfico en exceso (por encima del CIR) que puede permitirse.",
-          "eirHelp": "Excess Information Rate: ancho de banda adicional disponible cuando la capacidad de la red lo permite (best-effort)."
+          "cirHelp": "Committed Information Rate: el ancho de banda garantizado que el servicio siempre proporciona."
         },
         "duration": {
           "configStepHelp": "Duración de cada escalón de carga (25 %, 50 %, 75 %, 100 % del CIR) durante la prueba de configuración.",
@@ -508,27 +480,16 @@
           "help": "Elija los tamaños de trama a probar. RFC 2544 recomienda: 64, 128, 256, 512, 1024, 1280, 1518 bytes."
         },
         "sla": {
-          "fdHelp": "Frame Delay (FD) unidireccional máximo aceptable. Valores típicos: 5-50 ms según la clase de servicio.",
-          "fdvHelp": "Frame Delay Variation (FDV/jitter) máxima aceptable. Valores típicos: 2-10 ms.",
+          "fdHelp": "Retardo medio de ida y vuelta más alto que se acepta (FTD de Y.1564, MFD de MEF).",
+          "fdvHelp": "Cuantil 99,9 % del retardo de ida y vuelta menos el mínimo más alto que se acepta (FDV de Y.1564, FDR de MEF). La cláusula 8.2.2.3 de Y.1564 considera cuestionable la utilidad de un FDV de ida y vuelta.",
           "flrHelp": "Frame Loss Ratio (FLR) máximo aceptable. Valores típicos de SLA: 0,01 % a 0,1 %."
         }
       },
-      "y1731": {
+      "probe": {
         "measurement": {
-          "countHelp": "Número de tramas de medición por intervalo.",
-          "durationHelp": "Duración total de la medición.",
-          "frameSizeHelp": "Tamaño de las tramas OAM usadas para medir.",
-          "intervalHelp": "Intervalo entre sondas de medición."
-        },
-        "mep": {
-          "megIdHelp": "Cadena identificadora del Maintenance Entity Group.",
-          "megLevelHelp": "Nivel del Maintenance Entity Group (0-7). Mayor = dominio más amplio.",
-          "mepIdHelp": "Identificador del Maintenance End Point (1-8191)."
-        },
-        "oam": {
-          "ccmHelp": "Intervalo de los Continuity Check Message según Y.1731.",
-          "priorityHelp": "Valor de prioridad 802.1p (0-7). Normalmente 6-7 para OAM.",
-          "taggedTitle": "Añadir una etiqueta VLAN IEEE 802.1Q con la prioridad elegida a todas las tramas OAM Y.1731"
+          "countHelp": "Número de tramas que se envían.",
+          "frameSizeHelp": "Tamaño de la trama Ethernet, al menos 70 bytes.",
+          "intervalHelp": "Tiempo entre tramas."
         }
       }
     }

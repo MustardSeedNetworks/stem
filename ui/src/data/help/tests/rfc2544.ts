@@ -21,7 +21,7 @@ frames were lost, converging on the maximum lossless rate.`,
 It keeps increasing traffic until packets start getting dropped, then backs off to find
 the sweet spot.`,
     whenNotToUse: `• If you need latency measurements (use Latency test)
-• For TCP application performance (use RFC 6349)
+• For TCP application performance (Stem does not measure TCP transfers)
 • For switch MAC table testing (use RFC 2889)`,
     parameters: [
       {
@@ -151,10 +151,10 @@ point A to point B and back. Lower numbers are better:
         badMeaning: 'High latency indicates congestion or distance',
       },
       {
-        name: 'Jitter',
+        name: 'Mean Deviation',
         unit: 'microseconds',
         goodRange: '<100µs for voice/video',
-        badMeaning: 'High jitter causes quality issues',
+        badMeaning: 'The delay varies too much for real-time traffic',
       },
     ],
     passCriteria: 'Latency within acceptable range for application',
@@ -163,11 +163,11 @@ point A to point B and back. Lower numbers are better:
       {
         desc: 'Basic latency test',
         command: 'stem test -i eth0 --peer 192.0.2.10 -t rfc2544_latency',
-        output: 'Avg: 125µs, Jitter: 23µs',
+        output: 'Avg: 125µs, Mean deviation: 23µs',
       },
     ],
     tips: ['Test at multiple rates to understand how latency changes with load'],
-    seeAlso: ['https://www.rfc-editor.org/rfc/rfc2544.html', 'rfc2544_throughput', 'y1731_delay'],
+    seeAlso: ['https://www.rfc-editor.org/rfc/rfc2544.html', 'rfc2544_throughput', 'udp_probe'],
   },
 
   rfc2544_frame_loss: {

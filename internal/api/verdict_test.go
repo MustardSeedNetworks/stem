@@ -27,6 +27,8 @@ import (
 type scriptedDataplane struct {
 	measurement any
 	err         error
+	// given is everything the executor handed the dataplane, in order.
+	given []any
 
 	// started and cancelled make a runner wait to be stopped, when set.
 	started, cancelled  chan struct{}
@@ -36,12 +38,13 @@ type scriptedDataplane struct {
 var (
 	_ benchmark.Dataplane          = (*scriptedDataplane)(nil)
 	_ certify.Dataplane            = (*scriptedDataplane)(nil)
-	_ measure.Y1731Dataplane       = (*scriptedDataplane)(nil)
+	_ measure.ProbeDataplane       = (*scriptedDataplane)(nil)
 	_ servicetest.ServiceDataplane = (*scriptedDataplane)(nil)
 	_ trafficgen.StreamDataplane   = (*scriptedDataplane)(nil)
 )
 
-func scripted[T any](d *scriptedDataplane) (T, error) {
+func scripted[T any](d *scriptedDataplane, given ...any) (T, error) {
+	d.given = append(d.given, given...)
 	d.awaitStop()
 	value, _ := d.measurement.(T)
 	return value, d.err
@@ -54,10 +57,19 @@ func (d *scriptedDataplane) awaitStop() {
 	}
 }
 
-func (*scriptedDataplane) Configure(*dp.Config) error           { return nil }
-func (*scriptedDataplane) SetFrameSize(uint32)                  {}
-func (*scriptedDataplane) SetFrameMix([]modtypes.FrameMixEntry) {}
-func (*scriptedDataplane) Close()                               {}
+func (d *scriptedDataplane) Configure(cfg *dp.Config) error {
+	d.given = append(d.given, *cfg)
+	return nil
+}
+
+func (d *scriptedDataplane) SetFrameSize(size uint32) { d.given = append(d.given, size) }
+
+func (d *scriptedDataplane) SetFrameMix(mix []modtypes.FrameMixEntry) {
+	d.given = append(d.given, mix)
+}
+
+func (*scriptedDataplane) Close() {}
+
 func (*scriptedDataplane) PacketPath() (packetpath.PacketPath, bool) {
 	return packetpath.PacketPath{}, false
 }
@@ -72,108 +84,82 @@ func (d *scriptedDataplane) RunThroughputTest() (*dp.ThroughputResultCLI, error)
 	return scripted[*dp.ThroughputResultCLI](d)
 }
 
-func (d *scriptedDataplane) RunLatencyTest([]float64) (dp.LatencyResults, error) {
-	return scripted[dp.LatencyResults](d)
+func (d *scriptedDataplane) RunLatencyTest(loads []float64) (dp.LatencyResults, error) {
+	return scripted[dp.LatencyResults](d, loads)
 }
 
 func (d *scriptedDataplane) RunFrameLossTest() (dp.FrameLossResults, error) {
 	return scripted[dp.FrameLossResults](d)
 }
 
-func (d *scriptedDataplane) RunBackToBackTest(uint32) (*dp.BackToBackResultCLI, error) {
-	return scripted[*dp.BackToBackResultCLI](d)
+func (d *scriptedDataplane) RunBackToBackTest(trials uint32) (*dp.BackToBackResultCLI, error) {
+	return scripted[*dp.BackToBackResultCLI](d, trials)
 }
 
-func (d *scriptedDataplane) RunSystemRecoveryTest(uint32) (*dp.RecoveryResultCLI, error) {
-	return scripted[*dp.RecoveryResultCLI](d)
+func (d *scriptedDataplane) RunSystemRecoveryTest(trials uint32) (*dp.RecoveryResultCLI, error) {
+	return scripted[*dp.RecoveryResultCLI](d, trials)
 }
 
 func (d *scriptedDataplane) RunResetTest() (*dp.ResetResultCLI, error) {
 	return scripted[*dp.ResetResultCLI](d)
 }
 
-func (d *scriptedDataplane) RunY1564ConfigTest(*dp.Y1564Service) (*dp.Y1564ConfigResult, error) {
+func (d *scriptedDataplane) RunY1564ConfigTest(service *dp.Y1564Service) (*dp.Y1564ConfigResult, error) {
 	if full, ok := d.measurement.(*dp.Y1564FullResult); ok {
+		d.given = append(d.given, *service)
 		d.awaitStop()
 		return full.Config, nil
 	}
-	return scripted[*dp.Y1564ConfigResult](d)
+	return scripted[*dp.Y1564ConfigResult](d, *service)
 }
 
-func (d *scriptedDataplane) RunY1564PerfTest(*dp.Y1564Service, uint32) (*dp.Y1564PerfResult, error) {
+func (d *scriptedDataplane) RunY1564PerfTest(service *dp.Y1564Service, duration uint32) (*dp.Y1564PerfResult, error) {
 	if full, ok := d.measurement.(*dp.Y1564FullResult); ok {
+		d.given = append(d.given, *service, duration)
 		d.awaitStop()
 		return full.Performance, nil
 	}
-	return scripted[*dp.Y1564PerfResult](d)
+	return scripted[*dp.Y1564PerfResult](d, *service, duration)
 }
 
-func (d *scriptedDataplane) RunMEFConfigTest(*dp.MEFConfig) (*dp.MEFConfigResult, error) {
-	return scripted[*dp.MEFConfigResult](d)
+func (d *scriptedDataplane) RunMEFConfigTest(cfg *dp.MEFConfig) (*dp.MEFConfigResult, error) {
+	return scripted[*dp.MEFConfigResult](d, *cfg)
 }
 
-func (d *scriptedDataplane) RunMEFPerfTest(*dp.MEFConfig) (*dp.MEFPerfResult, error) {
-	return scripted[*dp.MEFPerfResult](d)
+func (d *scriptedDataplane) RunMEFPerfTest(cfg *dp.MEFConfig) (*dp.MEFPerfResult, error) {
+	return scripted[*dp.MEFPerfResult](d, *cfg)
 }
 
-func (d *scriptedDataplane) RunMEFFullTest(*dp.MEFConfig) (*dp.MEFConfigResult, *dp.MEFPerfResult, error) {
-	full, err := scripted[*dp.MEFFullResult](d)
+func (d *scriptedDataplane) RunMEFFullTest(cfg *dp.MEFConfig) (*dp.MEFConfigResult, *dp.MEFPerfResult, error) {
+	full, err := scripted[*dp.MEFFullResult](d, *cfg)
 	if full == nil {
 		return nil, nil, err
 	}
 	return full.Config, full.Performance, err
 }
 
-func (d *scriptedDataplane) RunY1731DelayTest(*dp.Y1731Config) (*dp.Y1731DelayResult, error) {
-	return scripted[*dp.Y1731DelayResult](d)
+func (d *scriptedDataplane) RunProbeTest(cfg *dp.ProbeConfig) (*dp.ProbeResult, error) {
+	return scripted[*dp.ProbeResult](d, *cfg)
 }
 
-func (d *scriptedDataplane) RunY1731LossTest(*dp.Y1731Config) (*dp.Y1731LossResult, error) {
-	return scripted[*dp.Y1731LossResult](d)
+func (d *scriptedDataplane) RunRFC2889ForwardingTest(cfg *dp.RFC2889Config) (*dp.RFC2889ForwardingResult, error) {
+	return scripted[*dp.RFC2889ForwardingResult](d, *cfg)
 }
 
-func (d *scriptedDataplane) RunY1731SyntheticLossTest(*dp.Y1731Config) (*dp.Y1731LossResult, error) {
-	return scripted[*dp.Y1731LossResult](d)
+func (d *scriptedDataplane) RunPathCheckThroughputTest(cfg *dp.PathCheckConfig) (*dp.PathThroughputResult, error) {
+	return scripted[*dp.PathThroughputResult](d, *cfg)
 }
 
-func (d *scriptedDataplane) RunY1731LoopbackTest(*dp.Y1731Config) (*dp.Y1731LoopbackResult, error) {
-	return scripted[*dp.Y1731LoopbackResult](d)
+func (d *scriptedDataplane) RunPathCheckRTTTest(cfg *dp.PathCheckConfig) (*dp.PathRTTResult, error) {
+	return scripted[*dp.PathRTTResult](d, *cfg)
 }
 
-func (d *scriptedDataplane) RunRFC2889ForwardingTest(*dp.RFC2889Config) (*dp.RFC2889ForwardingResult, error) {
-	return scripted[*dp.RFC2889ForwardingResult](d)
+func (d *scriptedDataplane) RunTSNLatencyTest(cfg *dp.TSNConfig) (*dp.TSNLatencyResult, error) {
+	return scripted[*dp.TSNLatencyResult](d, *cfg)
 }
 
-func (d *scriptedDataplane) RunRFC2889CachingTest(*dp.RFC2889Config) (*dp.RFC2889CachingResult, error) {
-	return scripted[*dp.RFC2889CachingResult](d)
-}
-
-func (d *scriptedDataplane) RunRFC2889LearningTest(*dp.RFC2889Config) (*dp.RFC2889LearningResult, error) {
-	return scripted[*dp.RFC2889LearningResult](d)
-}
-
-func (d *scriptedDataplane) RunRFC2889BroadcastTest(*dp.RFC2889Config) (*dp.RFC2889BroadcastResult, error) {
-	return scripted[*dp.RFC2889BroadcastResult](d)
-}
-
-func (d *scriptedDataplane) RunRFC2889CongestionTest(*dp.RFC2889Config) (*dp.RFC2889CongestionResult, error) {
-	return scripted[*dp.RFC2889CongestionResult](d)
-}
-
-func (d *scriptedDataplane) RunRFC6349ThroughputTest(*dp.RFC6349Config) (*dp.RFC6349Result, error) {
-	return scripted[*dp.RFC6349Result](d)
-}
-
-func (d *scriptedDataplane) RunRFC6349PathTest(*dp.RFC6349Config) (*dp.TCPPathInfo, error) {
-	return scripted[*dp.TCPPathInfo](d)
-}
-
-func (d *scriptedDataplane) RunTSNLatencyTest(*dp.TSNConfig) (*dp.TSNLatencyResult, error) {
-	return scripted[*dp.TSNLatencyResult](d)
-}
-
-func (d *scriptedDataplane) RunCustomStreamTest(*dp.TrafficGenConfig) (*dp.TrafficGenResult, error) {
-	return scripted[*dp.TrafficGenResult](d)
+func (d *scriptedDataplane) RunCustomStreamTest(cfg *dp.TrafficGenConfig) (*dp.TrafficGenResult, error) {
+	return scripted[*dp.TrafficGenResult](d, *cfg)
 }
 
 // executor is the module's own executor over this dataplane.
@@ -220,6 +206,10 @@ func mefSteps(framesTx uint64) [4]dp.MEFStepResult {
 		steps[i].FramesTx = framesTx
 	}
 	return steps
+}
+
+func timedPath(untimed uint64) dp.PathRTTResult {
+	return dp.PathRTTResult{FramesTx: 10, RTTSamples: 10 - untimed, Untimed: untimed}
 }
 
 // verdictCases covers every test type. TestEveryTestTypeHasVerdictCases fails
@@ -298,57 +288,31 @@ func verdictCases() map[string]verdictCase {
 			missed: &dp.MEFFullResult{Config: mefConfig(false), Performance: &dp.MEFPerfResult{}},
 			silent: &dp.MEFFullResult{Config: mefConfig(true), Performance: &dp.MEFPerfResult{OverallPassed: true}},
 		},
-		"y1731_delay": {
-			ungraded: &dp.Y1731DelayResult{FramesSent: 10, FramesReceived: 1},
-			silent:   &dp.Y1731DelayResult{FramesSent: 10},
-		},
-		"y1731_loss": {
-			ungraded: &dp.Y1731LossResult{FramesTx: 10, FramesRx: 1},
-			silent:   &dp.Y1731LossResult{FramesTx: 10},
-		},
-		"y1731_slm": {
-			ungraded: &dp.Y1731LossResult{FramesTx: 10, FramesRx: 1},
-			silent:   &dp.Y1731LossResult{FramesTx: 10},
-		},
-		"y1731_loopback": {
-			ungraded: &dp.Y1731LoopbackResult{LBMSent: 10, LBRReceived: 1},
-			silent:   &dp.Y1731LoopbackResult{LBMSent: 10},
+		"udp_probe": {
+			ungraded: &dp.ProbeResult{FramesSent: 10, FramesReceived: 10},
+			silent:   &dp.ProbeResult{FramesSent: 10},
 		},
 		"rfc2889_forwarding": {
-			passed: &dp.RFC2889ForwardingResult{FramesTx: 10, FramesRx: 10, MaxRateFps: 10},
+			passed: &dp.RFC2889ForwardingResult{FramesTx: 10, FramesRx: 10, ThroughputFps: 10},
 			missed: &dp.RFC2889ForwardingResult{FramesTx: 10, FramesRx: 5},
 			silent: &dp.RFC2889ForwardingResult{FramesTx: 10},
 		},
-		"rfc2889_caching": {
-			ungraded: &dp.RFC2889CachingResult{AddressesTested: 8192, AddressesCached: 8192},
-			missed:   &dp.RFC2889CachingResult{AddressesTested: 8192},
-			silent:   noReturn,
+		"pathcheck_throughput": {
+			passed:  &dp.PathThroughputResult{Path: timedPath(0), Passed: true},
+			missed:  &dp.PathThroughputResult{Path: timedPath(0), TargetRateMbps: 100, OfferedRateMbps: 100},
+			silent:  &dp.PathThroughputResult{Path: dp.PathRTTResult{FramesTx: 10}},
+			untimed: &dp.PathThroughputResult{Path: timedPath(1), Passed: true},
 		},
-		"rfc2889_learning": {
-			ungraded: &dp.RFC2889LearningResult{LearningRateFps: 99902},
-			missed:   &dp.RFC2889LearningResult{},
-			silent:   noReturn,
+		"pathcheck_rtt": {
+			passed:  &dp.PathRTTResult{FramesTx: 10, RTTSamples: 10, RTTPassed: true},
+			missed:  &dp.PathRTTResult{FramesTx: 10, RTTSamples: 10, RTTMinMs: 120},
+			silent:  &dp.PathRTTResult{FramesTx: 10, RTTPassed: true},
+			untimed: &dp.PathRTTResult{FramesTx: 10, RTTSamples: 9, Untimed: 1, RTTPassed: true},
 		},
-		"rfc2889_broadcast": {
-			ungraded: &dp.RFC2889BroadcastResult{BroadcastRateFps: 1000},
-			missed:   &dp.RFC2889BroadcastResult{},
-			silent:   noReturn,
-		},
-		"rfc2889_congestion": {
-			ungraded: &dp.RFC2889CongestionResult{FramesTx: 10, FramesRx: 5},
-			silent:   &dp.RFC2889CongestionResult{FramesTx: 10},
-		},
-		"rfc6349_throughput": {
-			passed: &dp.RFC6349Result{BytesTransferred: 1500, TCPEfficiency: 100, Passed: true},
-			// The two-daemon run of #2494.
-			missed: &dp.RFC6349Result{BytesTransferred: 1500, TCPEfficiency: 100, TransferTimeRatio: 6.02},
-			silent: &dp.RFC6349Result{BytesTransferred: 1500},
-		},
-		"rfc6349_path": {ungraded: &dp.TCPPathInfo{RTTSamples: 10}, silent: &dp.TCPPathInfo{RTTMinMs: 0.1}},
 		"tsn_latency": {
 			passed: &dp.TSNLatencyResult{Samples: 10, OverallPassed: true},
 			missed: &dp.TSNLatencyResult{
-				Samples: 10, FramesTx: 100, FramesRx: 10, LossPct: 90, LatencyPassed: true, JitterPassed: true,
+				Samples: 10, FramesTx: 100, FramesRx: 10, LossPct: 90, LatencyPassed: true, MeanDeviationPassed: true,
 			},
 			silent:  &dp.TSNLatencyResult{OverallPassed: true},
 			untimed: &dp.TSNLatencyResult{Samples: 9, Untimed: 1, OverallPassed: true},
@@ -512,19 +476,19 @@ func TestRunOfSeveralTestsPassesOnlyWhenAllDo(t *testing.T) {
 	cases := verdictCases()
 	s, token, iface := startModuleServer(t, func(module string) (api.TestExecutor, error) {
 		if module == measure.ModuleName {
-			return (&scriptedDataplane{measurement: cases["y1731_loss"].ungraded}).executor(module)
+			return (&scriptedDataplane{measurement: cases["udp_probe"].ungraded}).executor(module)
 		}
 		return (&scriptedDataplane{measurement: cases["rfc2544_throughput"].passed}).executor(module)
 	})
 
 	stats := runPlanUntil(t, s, token, iface,
-		`{"testType":"rfc2544_throughput"},{"testType":"y1731_loss"},{"testType":"rfc2544_throughput"}`, "completed")
+		`{"testType":"rfc2544_throughput"},{"testType":"udp_probe"},{"testType":"rfc2544_throughput"}`, "completed")
 	assertStepStatuses(t, stats, "passed", "inconclusive", "passed")
 	stored := storedResult(t, s, token)
 	if stored.Verdict != modtypes.VerdictInconclusive {
 		t.Errorf("run verdict = %q, want inconclusive", stored.Verdict)
 	}
-	if stored.TestType != "rfc2544_throughput, y1731_loss" || stored.Module != "benchmark, measure" {
+	if stored.TestType != "rfc2544_throughput, udp_probe" || stored.Module != "benchmark, measure" {
 		t.Errorf("run is %q on %q, want each test and module named once", stored.TestType, stored.Module)
 	}
 

@@ -78,8 +78,8 @@ stem/
 | Benchmark | RFC 2544 | Throughput, latency, frame loss |
 | ServiceTest | Y.1564 / MEF | Service activation testing |
 | TrafficGen | Custom | Traffic generation |
-| Measure | Y.1731 | OAM measurements |
-| Certify | RFC 2889 / 6349 / TSN | Switch, UDP path and round-trip latency tests against limits |
+| Measure | none | UDP probe: round-trip delay and loss |
+| Certify | RFC 2889 / TSN | Switch, UDP path and round-trip latency tests against limits |
 | Reflector | Loopback | Packet reflection (distinct lifecycle) |
 
 ## API

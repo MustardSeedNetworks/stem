@@ -85,7 +85,7 @@
     },
     "testMaster": {
       "title": "Test Master",
-      "description": "Pruebas activas — ejecuta módulos RFC 2544, Y.1564, Y.1731, MEF, TSN y generación de tráfico."
+      "description": "Pruebas activas — ejecuta módulos RFC 2544, Y.1564, MEF, TSN y generación de tráfico."
     },
     "startAtBoot": "Reflejar al arrancar",
     "startAtBootHint": "El reflector se inicia con el servicio de Stem, así que este equipo sigue respondiendo tras un reinicio. Puede cambiarlo más tarde en la página Reflector.",

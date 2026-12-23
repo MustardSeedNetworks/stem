@@ -212,7 +212,7 @@
     "reflector": "Reflector",
     "testMaster": "Test Master",
     "reflectorDescription": "Passive loopback — bounces frames back to a Test Master for end-to-end measurement.",
-    "testMasterDescription": "Active testing — runs RFC 2544, Y.1564, Y.1731, MEF, TSN, and traffic-generation modules.",
+    "testMasterDescription": "Active testing — runs RFC 2544, Y.1564, MEF, TSN, and traffic-generation modules.",
     "confirm": {
       "confirmLabel": "Switch role",
       "toReflector": {
@@ -354,19 +354,19 @@
         },
         "serviceTest": {
           "name": "Service activation (Y.1564)",
-          "pitch": "Y.1564 service activation and the MEF service tests: configuration and performance runs that prove a circuit meets the CIR, EIR and delay it was sold with."
+          "pitch": "Y.1564 service activation and the MEF service tests: configuration and performance runs that check a circuit against the CIR, delay and loss it was sold with."
         },
         "trafficGen": {
           "name": "Traffic generator",
           "pitch": "Custom traffic streams with the frame size, rate and pattern you choose, for loading a path the standard suites do not describe."
         },
         "measure": {
-          "name": "OAM (Y.1731)",
-          "pitch": "Y.1731 performance monitoring: frame delay, frame loss, synthetic loss measurement and loopback against a peer MEP."
+          "name": "UDP probe",
+          "pitch": "Round-trip delay and loss against a reflector, with a light stream of UDP frames."
         },
         "certify": {
-          "name": "Compliance (RFC 2889 / 6349 / TSN)",
-          "pitch": "RFC 2889 switch forwarding, caching, learning and congestion; RFC 6349 TCP throughput; and round-trip latency against TSN limits."
+          "name": "Compliance (RFC 2889 / TSN)",
+          "pitch": "RFC 2889 throughput and forwarding rate between two switch ports; UDP path checks; and round-trip latency against TSN limits."
         }
       }
     }

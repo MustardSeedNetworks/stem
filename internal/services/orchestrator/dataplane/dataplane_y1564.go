@@ -21,14 +21,10 @@ func cY1564Service(service *Y1564Service) (C.y1564_service_t, error) {
 	var cService C.y1564_service_t
 	cService.service_id = C.uint32_t(service.ServiceID)
 	cService.sla.cir_mbps = C.double(service.SLA.CIRMbps)
-	cService.sla.eir_mbps = C.double(service.SLA.EIRMbps)
-	cService.sla.cbs_bytes = C.uint32_t(service.SLA.CBSBytes)
-	cService.sla.ebs_bytes = C.uint32_t(service.SLA.EBSBytes)
 	cService.sla.fd_threshold_ms = C.double(service.SLA.FDThresholdMs)
 	cService.sla.fdv_threshold_ms = C.double(service.SLA.FDVThresholdMs)
 	cService.sla.flr_threshold_pct = C.double(service.SLA.FLRThresholdPct)
 	cService.frame_size = C.uint32_t(service.FrameSize)
-	cService.cos = C.uint8_t(service.CoS)
 	cService.enabled = C.bool(service.Enabled)
 	if service.Emix != nil {
 		emix, err := cFrameMix(service.Emix, C.EXTENDED_MIN_FRAME_SIZE)
@@ -72,7 +68,6 @@ func (c *Context) RunY1564ConfigTest(service *Y1564Service) (*Y1564ConfigResult,
 		result.Steps[i] = Y1564StepResult{
 			Step:               uint32(cResult.steps[i].step),
 			OfferedRatePct:     float64(cResult.steps[i].offered_rate_pct),
-			Method:             informationRates,
 			TargetRateMbps:     float64(cResult.steps[i].target_rate_mbps),
 			OfferedRateMbps:    float64(cResult.steps[i].offered_rate_mbps),
 			ReceivedRateMbps:   float64(cResult.steps[i].received_rate_mbps),
@@ -83,6 +78,7 @@ func (c *Context) RunY1564ConfigTest(service *Y1564Service) (*Y1564ConfigResult,
 			FDAvgMs:            float64(cResult.steps[i].fd_avg_ms),
 			FDMinMs:            float64(cResult.steps[i].fd_min_ms),
 			FDMaxMs:            float64(cResult.steps[i].fd_max_ms),
+			Method:             methodY1564,
 			FDVMs:              float64(cResult.steps[i].fdv_ms),
 			FramesTimed:        uint64(cResult.steps[i].frames_timed),
 			FramesUntimed:      uint64(cResult.steps[i].frames_untimed),
@@ -119,7 +115,6 @@ func (c *Context) RunY1564PerfTest(service *Y1564Service, durationSec uint32) (*
 	return &Y1564PerfResult{
 		ServiceID:          uint32(cResult.service_id),
 		DurationSec:        uint32(cResult.duration_sec),
-		Method:             informationRates,
 		TargetRateMbps:     float64(cResult.target_rate_mbps),
 		OfferedRateMbps:    float64(cResult.offered_rate_mbps),
 		ReceivedRateMbps:   float64(cResult.received_rate_mbps),
@@ -130,6 +125,7 @@ func (c *Context) RunY1564PerfTest(service *Y1564Service, durationSec uint32) (*
 		FDAvgMs:            float64(cResult.fd_avg_ms),
 		FDMinMs:            float64(cResult.fd_min_ms),
 		FDMaxMs:            float64(cResult.fd_max_ms),
+		Method:             methodY1564,
 		FDVMs:              float64(cResult.fdv_ms),
 		FramesTimed:        uint64(cResult.frames_timed),
 		FramesUntimed:      uint64(cResult.frames_untimed),

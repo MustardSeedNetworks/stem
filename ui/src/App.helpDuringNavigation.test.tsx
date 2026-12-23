@@ -54,5 +54,5 @@ it('opens help for the destination once its page arrives, not over the page bein
   expect(screen.queryByTestId('help-drawer')).not.toBeInTheDocument();
 
   chunk.release();
-  expect(await screen.findByTestId('help-drawer')).toHaveTextContent('Frame Delay Measurement');
+  expect(await screen.findByTestId('help-drawer')).toHaveTextContent('UDP Probe');
 });

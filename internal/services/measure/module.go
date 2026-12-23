@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 
-// Package measure implements the Measure module for Y.1731 OAM testing.
-// This module owns frame delay, frame loss, and loopback measurements.
+// Package measure implements the Measure module: the UDP probe, which reports
+// round-trip delay and loss.
 package measure
 
 import "slices"
@@ -16,29 +16,22 @@ const (
 	// ColorHex is the module's UI color (Blue).
 	ColorHex = "#2563eb"
 
-	// StandardRef is the primary standard this module implements.
-	StandardRef = "ITU-T Y.1731"
+	// StandardRef says what the module's test is; it follows no standard.
+	StandardRef = "UDP probe"
+
+	// TestUDPProbe is the module's one test type.
+	TestUDPProbe = "udp_probe"
 )
 
 func testTypes() []string {
-	return []string{
-		"y1731_delay",
-		"y1731_loss",
-		"y1731_slm",
-		"y1731_loopback",
-	}
+	return []string{TestUDPProbe}
 }
 
 func testDescriptions() map[string]string {
-	return map[string]string{
-		"y1731_delay":    "ITU-T Y.1731 Frame Delay (DMM/DMR)",
-		"y1731_loss":     "ITU-T Y.1731 Frame Loss (LMM/LMR)",
-		"y1731_slm":      "ITU-T Y.1731 Synthetic Loss Measurement",
-		"y1731_loopback": "ITU-T Y.1731 Loopback (LBM/LBR)",
-	}
+	return map[string]string{TestUDPProbe: "Round-trip delay and loss, UDP probe"}
 }
 
-// Module implements the services.Module interface for Y.1731 OAM testing.
+// Module implements the services.Module interface for the UDP probe.
 type Module struct{}
 
 // New creates a new Measure module instance.
@@ -58,7 +51,7 @@ func (m *Module) DisplayName() string {
 
 // Description returns a brief description of the module's purpose.
 func (m *Module) Description() string {
-	return "Y.1731 Ethernet OAM - frame delay, loss, and loopback measurements"
+	return "Round-trip delay and loss, measured with UDP probes"
 }
 
 // Color returns the module's UI color in hex format.

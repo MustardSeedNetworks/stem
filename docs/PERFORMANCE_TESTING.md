@@ -14,16 +14,17 @@ rather than implied.
 
 ## 1. What Stem measures
 
-Six modules, 26 test types. `stem list-tests` is the authoritative list; this
-table is the map.
+Six modules, 19 test types with the reflector. `stem list-tests` is the
+authoritative list; this table is the map. [Test methods](TEST_METHODS.md) says
+what each test sends, measures and does not claim.
 
 | Module | Standard | Test types |
 | --- | --- | --- |
 | Benchmark | RFC 2544 | `rfc2544_throughput`, `rfc2544_latency`, `rfc2544_frame_loss`, `rfc2544_back_to_back`, `rfc2544_system_recovery`, `rfc2544_reset` |
 | ServiceTest | ITU-T Y.1564 / MEF | `y1564_config`, `y1564_perf`, `y1564`, `mef_config`, `mef_perf`, `mef` |
 | TrafficGen | custom | `custom_stream` |
-| Measure | ITU-T Y.1731 | `y1731_delay`, `y1731_loss`, `y1731_slm`, `y1731_loopback` |
-| Certify | RFC 2889 / RFC 6349 / TSN | `rfc2889_forwarding`, `rfc2889_caching`, `rfc2889_learning`, `rfc2889_broadcast`, `rfc2889_congestion`, `rfc6349_throughput`, `rfc6349_path`, `tsn_latency` |
+| Measure | none | `udp_probe` |
+| Certify | RFC 2889 / TSN / path checks | `rfc2889_forwarding`, `pathcheck_throughput`, `pathcheck_rtt`, `tsn_latency` |
 | Reflector | loopback/echo | `reflect` |
 
 **Test names are exact.** `-t throughput` is rejected; the type is
@@ -39,8 +40,8 @@ stem list-tests
 Every frame that comes back is timed, for the whole measured part of the run.
 The minimum, maximum and average are exact. Percentiles come from a histogram:
 a reported percentile is never below the true one, and above it by at most
-0.79 % (`PercentileErrorPct` in the results). Jitter, the mean deviation from
-the average, is high by at most 0.4 % of the average. The results give the
+0.79 % (`PercentileErrorPct` in the results). The mean deviation from the
+average is high by at most 0.4 % of the average. The results give the
 number of frames timed. If a frame came back and could not be timed, the run
 ends in an error that says how many, because its delay limits were not judged
 on every frame.
@@ -56,6 +57,8 @@ the result is inconclusive: neither a pass nor a fail. The figures are kept.
   verdict, so the sizes that were measured keep theirs.
 - `y1564_*` and `mef_*`: less than 99 % of the target rate was sent. A service that
   missed a limit even so has failed.
+- `pathcheck_throughput`: less than 90 % of the target rate was sent. A path that
+  missed another limit even so has failed.
 - `tsn_latency`: it tests at half of line rate, and less than 99 % of that was sent.
   A run that missed a limit even so has failed.
 
@@ -110,10 +113,94 @@ and gap with each frame, so a 1 Gb/s line carries a CIR of up to 986.99 Mbps wit
 not fit and names the highest that does. Every result gives the target, offered
 and received rates in the same units.
 
+### What each delay-variation figure is
+
+Every delay is a round trip through the reflector. "Delay variation" means a
+different statistic in each standard, so each test names its own, and its
+results say how it was taken (`Method`).
+
+| Tests | Figure | What it is |
+| --- | --- | --- |
+| `y1564_*` | FDV | 99.9 % quantile of delay minus the minimum (ITU-T Y.1563 clause 8.1.5.2) |
+| `mef_*` | FDR | 99.9th percentile of delay minus the minimum; MFD is the mean (MEF 48.1) |
+| `udp_probe` | delay range | maximum minus minimum |
+| `rfc2544_latency`, `tsn_latency` | mean deviation | average distance of a frame's latency from the mean |
+
+ITU-T Y.1564 clause 8.2.2.3 calls the usefulness of a round-trip FDV
+questionable, because a frame crosses the network twice and the reflector adds
+to it. Use it to compare runs, not to prove a one-way SLA. Stem does not
+measure the MEF frame delay percentile, inter-frame delay variation (IFDV) or
+any one-way delay.
+
+### Which RFC 2544 settings each test uses
+
+The six tests share one form. A setting a test does not use has no effect on it,
+except the number of trials, which the daemon refuses on a test that does not
+repeat:
+
+| Test | Uses |
+| --- | --- |
+| `rfc2544_throughput` | frame sizes, IMIX, duration, warmup, resolution, maximum loss |
+| `rfc2544_latency` | frame sizes, IMIX, duration, warmup |
+| `rfc2544_frame_loss` | frame sizes, duration, warmup, step size |
+| `rfc2544_back_to_back` | frame sizes, trials |
+| `rfc2544_system_recovery` | frame sizes, duration, warmup, resolution, maximum loss, trials |
+| `rfc2544_reset` | frame sizes, duration, warmup, resolution, maximum loss |
+
+### What the service activation tests cover
+
+`y1564_*` and `mef_*` test the service at its CIR, as round trips: steps of 25,
+50, 75 and 100 % of the CIR, then a longer run at the CIR. They do not test the
+excess information rate (EIR), traffic policing, burst sizes (CBS, EBS) or
+classes of service, and a run that sets an EIR, CBS or EBS is refused.
+
+### What the UDP probe is
+
+`udp_probe` sends a set number of UDP frames, one at each interval, and reports
+how many the reflector returned and the shortest, average and longest round
+trip. It has no limits, so it gives no pass or fail; it ends in an error when
+nothing comes back.
+
+It is not Ethernet OAM. Stem sends no ITU-T G.8013/Y.1731 frames (EtherType
+0x8902), so it cannot test a MEP in a switch or in another vendor's equipment,
+and it measures round trips, not one-way delay.
+
+### What Stem measures of RFC 2889
+
+`rfc2889_forwarding` measures one pair of switch ports: the test master is on
+one and the reflector on the other. It reports the throughput (section 5.1.4.1),
+the highest forwarding rate of any trial and the forwarding rate at maximum
+offered load (section 5.1.4.2), each with the load that was offered. Each frame
+crosses the switch twice, so a loss may be on either pass.
+
+Stem does not run these, and says so when asked:
+
+| Test | Section | What it needs |
+| --- | --- | --- |
+| Address caching capacity | 5.7 | three switch ports, one to watch for flooded frames |
+| Address learning rate | 5.8 | three switch ports, one to watch for flooded frames |
+| Congestion control | 5.5 | four switch ports, two sending and two receiving |
+| Broadcast forwarding and latency | 5.10 | a reflector that answers broadcast frames |
+
+### What the path checks are
+
+`pathcheck_throughput` and `pathcheck_rtt` send UDP frames the size of a TCP
+segment. They use formulas from RFC 6349, but they are not its test, which
+needs a TCP connection between the ends, and they do not measure what a TCP
+transfer achieves. `pathcheck_throughput` passes when all of these hold:
+
+- at least 90 % of the target rate came back, and at least 95 % of the frames;
+- the baseline RTT is within the limits you set;
+- the receive window allows at least 90 % of the target: streams x window x 8
+  / baseline RTT (RFC 6349 section 3.3.1).
+
+If the test master could not send 90 % of the target itself, the run ends in an
+error, because the path was not tested at that rate.
+
 ### What Stem does not measure for TSN
 
-`tsn_latency` compares round-trip latency, jitter and frame loss with your
-limits. The loss limit is 0 % unless you set one. Stem
+`tsn_latency` compares round-trip latency, its mean deviation and frame loss
+with your limits. The loss limit is 0 % unless you set one. Stem
 does not measure gate schedules (IEEE 802.1Qbv), clock synchronization (IEEE
 802.1AS, PTP) or isolation between traffic classes, and a `tsn_latency` pass
 says nothing about them.
@@ -197,7 +284,7 @@ Defaults that matter, all visible in the run banner before traffic starts:
 | `--resolution` | 0.1 | binary-search resolution, % of line rate |
 | `--max-loss` | 0.0 | loss ratio a rate must stay under to pass |
 | `--warmup` | 2 | seconds discarded before measuring |
-| `--trials` | 3 | repetitions per frame size |
+| `--trials` | 3 | repetitions per frame size, for `rfc2544_back_to_back` and `rfc2544_system_recovery` |
 
 Several tests in one run, comma-separated, in order:
 
@@ -208,10 +295,10 @@ stem test -i eth0 --peer 192.0.2.10 -t rfc2544_throughput,rfc2544_latency,rfc254
 Service activation, where the rates are the point:
 
 ```bash
-stem test -i eth0 --peer 192.0.2.10 -t y1564 --cir 100 --eir 50
+stem test -i eth0 --peer 192.0.2.10 -t y1564 --cir 100
 ```
 
-`--cir` and `--eir` are Mbps. The pass/fail thresholds are `--fd-threshold`
+`--cir` is Mbps. The pass/fail thresholds are `--fd-threshold`
 (frame delay, ms, default 10), `--fdv-threshold` (delay variation, ms,
 default 5) and `--flr-threshold` (loss ratio, %, default 0.01).
 
@@ -260,11 +347,12 @@ also why it does not belong on a production path without arrangement.
 - **`--max-loss 0.0` is a pass criterion, not a limiter.** It decides which
   rates count as passing; it does not stop the generator from exceeding them
   during the search.
-- **Bound the run before you bound the rate.** `-d` and `--trials` multiply:
-  seven frame sizes × three trials × sixty seconds is 21 minutes of traffic
-  per test type, before the binary search adds its own iterations.
+- **Bound the run before you bound the rate.** `-d` multiplies by the trials each
+  test runs. A throughput search at the default resolution runs about ten for each
+  frame size, so seven frame sizes at sixty seconds is 70 minutes of traffic before
+  overhead.
 - **Start small.** One frame size, short duration, then widen:
-  `stem test -i eth0 --peer 192.0.2.10 -t rfc2544_throughput --frame-sizes 512 -d 10 --trials 1`
+  `stem test -i eth0 --peer 192.0.2.10 -t rfc2544_throughput --frame-sizes 512 -d 10`
 
 ---
 

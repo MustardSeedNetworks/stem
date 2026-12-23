@@ -174,11 +174,11 @@ C_PROTO_SRCS := src/dataplane/common/pacing.c \
 	src/dataplane/common/frames_seen.c \
 	src/dataplane/common/latency.c \
 	src/dataplane/common/y1564.c \
-	src/dataplane/common/y1731.c \
+	src/dataplane/common/probe.c \
 	src/dataplane/common/tsn.c \
 	src/dataplane/common/mef.c \
 	src/dataplane/common/rfc2889.c \
-	src/dataplane/common/rfc6349.c \
+	src/dataplane/common/pathcheck.c \
 	tests/c/test_stubs.c
 
 # =============================================================================

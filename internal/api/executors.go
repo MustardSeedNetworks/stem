@@ -10,6 +10,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 	reflectorConfig "github.com/MustardSeedNetworks/stem/internal/reflector/config"
 	reflectorDP "github.com/MustardSeedNetworks/stem/internal/reflector/dataplane"
+	"github.com/MustardSeedNetworks/stem/internal/services/measure"
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 	"github.com/MustardSeedNetworks/stem/internal/services/reflector"
 )
@@ -169,12 +170,12 @@ func convertToModuleConfig(iface, testType string, cfg *TestConfig) *modtypes.Te
 		populateRFC2544Params(modCfg, cfg.RFC2544)
 	case isRFC2889Test(testType) && cfg.RFC2889 != nil:
 		populateRFC2889Params(modCfg, cfg.RFC2889)
-	case isRFC6349Test(testType) && cfg.RFC6349 != nil:
-		populateRFC6349Params(modCfg, cfg.RFC6349)
+	case isPathCheckTest(testType) && cfg.PathCheck != nil:
+		populatePathCheckParams(modCfg, cfg.PathCheck)
 	case IsServiceActivationTest(testType) && cfg.Y1564 != nil:
 		populateY1564Params(modCfg, cfg.Y1564)
-	case isY1731Test(testType) && cfg.Y1731 != nil:
-		populateY1731Params(modCfg, cfg.Y1731)
+	case isProbeTest(testType) && cfg.Probe != nil:
+		populateProbeParams(modCfg, cfg.Probe)
 	case isTSNTest(testType) && cfg.TSN != nil:
 		populateTSNParams(modCfg, cfg.TSN)
 	case isTrafficGenTest(testType) && cfg.TrafficGen != nil:
@@ -197,8 +198,8 @@ func isRFC2889Test(testType string) bool {
 	return strings.HasPrefix(testType, "rfc2889")
 }
 
-func isRFC6349Test(testType string) bool {
-	return strings.HasPrefix(testType, "rfc6349")
+func isPathCheckTest(testType string) bool {
+	return strings.HasPrefix(testType, "pathcheck_")
 }
 
 // IsServiceActivationTest reports whether testType reads TestConfig.Y1564:
@@ -208,8 +209,8 @@ func IsServiceActivationTest(testType string) bool {
 	return strings.HasPrefix(testType, "y1564") || strings.HasPrefix(testType, "mef")
 }
 
-func isY1731Test(testType string) bool {
-	return strings.HasPrefix(testType, "y1731")
+func isProbeTest(testType string) bool {
+	return testType == measure.TestUDPProbe
 }
 
 func isTSNTest(testType string) bool {
@@ -238,14 +239,11 @@ func populateRFC2889Params(modCfg *modtypes.TestConfig, c *RFC2889TestConfig) {
 	modCfg.Params["frame_size"] = c.FrameSize
 	modCfg.Params["duration_sec"] = c.Duration
 	modCfg.Params["warmup_sec"] = c.Warmup
-	modCfg.Params["address_count"] = c.AddressCount
 	modCfg.Params["acceptable_loss_pct"] = c.AcceptableLoss
-	modCfg.Params["port_count"] = c.PortCount
-	modCfg.Params["pattern"] = c.Pattern
 }
 
-// populateRFC6349Params populates the params map with RFC 6349 config.
-func populateRFC6349Params(modCfg *modtypes.TestConfig, c *RFC6349TestConfig) {
+// populatePathCheckParams populates the params map with path check config.
+func populatePathCheckParams(modCfg *modtypes.TestConfig, c *PathCheckTestConfig) {
 	modCfg.Duration = int(c.Duration)
 	modCfg.Params["target_rate_mbps"] = c.TargetRateMbps
 	modCfg.Params["min_rtt_ms"] = c.MinRTTMs
@@ -254,16 +252,12 @@ func populateRFC6349Params(modCfg *modtypes.TestConfig, c *RFC6349TestConfig) {
 	modCfg.Params["duration_sec"] = c.Duration
 	modCfg.Params["parallel_streams"] = c.ParallelStreams
 	modCfg.Params["mss"] = c.MSS
-	modCfg.Params["mode"] = c.Mode
 }
 
 // populateY1564Params populates the params map with Y.1564 config.
 func populateY1564Params(modCfg *modtypes.TestConfig, c *Y1564TestConfig) {
 	modCfg.Duration = int(c.PerfTestDuration)
 	modCfg.Params["cir"] = c.CIR
-	modCfg.Params["eir"] = c.EIR
-	modCfg.Params["cbs"] = c.CBS
-	modCfg.Params["ebs"] = c.EBS
 	modCfg.Params["config_duration_sec"] = c.ConfigStepDuration
 	modCfg.Params["perf_duration_sec"] = c.PerfTestDuration
 	modCfg.Params["flr_threshold_pct"] = c.FLRThreshold
@@ -271,20 +265,11 @@ func populateY1564Params(modCfg *modtypes.TestConfig, c *Y1564TestConfig) {
 	modCfg.Params["fdv_threshold_ms"] = c.FDVThreshold
 }
 
-// populateY1731Params populates the params map with Y.1731 config.
-func populateY1731Params(modCfg *modtypes.TestConfig, c *Y1731TestConfig) {
-	modCfg.Duration = int(c.Duration)
+// populateProbeParams populates the params map with the probe config.
+func populateProbeParams(modCfg *modtypes.TestConfig, c *ProbeTestConfig) {
 	modCfg.FrameSize = c.FrameSize
-	modCfg.Params["mep_id"] = c.MepID
-	modCfg.Params["meg_level"] = c.MegLevel
-	modCfg.Params["meg_id"] = c.MegID
-	modCfg.Params["ccm_interval"] = c.CCMInterval
-	modCfg.Params["priority"] = c.Priority
-	modCfg.Params["duration"] = c.Duration
-	modCfg.Params["interval_ms"] = c.IntervalMs
 	modCfg.Params["count"] = c.Count
-	modCfg.Params["frame_size"] = c.FrameSize
-	modCfg.Params["priority_tagged"] = c.PriorityTagged
+	modCfg.Params["interval_ms"] = c.IntervalMs
 }
 
 // populateTSNParams populates the params map with TSN config.
@@ -295,7 +280,7 @@ func populateTSNParams(modCfg *modtypes.TestConfig, c *TSNTestConfig) {
 	modCfg.Params["warmup_sec"] = c.Warmup
 	modCfg.Params["frame_size"] = c.FrameSize
 	modCfg.Params["max_latency_ns"] = c.MaxLatencyNs
-	modCfg.Params["max_jitter_ns"] = c.MaxJitterNs
+	modCfg.Params["max_mean_deviation_ns"] = c.MaxMeanDeviationNs
 	modCfg.Params["max_loss_pct"] = c.MaxLossPct
 }
 

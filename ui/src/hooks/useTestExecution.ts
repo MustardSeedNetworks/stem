@@ -11,16 +11,17 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { PathCheckConfig } from '../components/PathCheckConfigForm';
+import type { ProbeConfig } from '../components/ProbeConfigForm';
 import type { RFC2544Config } from '../components/RFC2544ConfigForm';
 import type { RFC2889Config } from '../components/RFC2889ConfigForm';
-import type { RFC6349Config } from '../components/RFC6349ConfigForm';
 import { useTestProgress } from '../components/TestProgressBar';
 import type { TrafficGenConfig } from '../components/TrafficGenConfigForm';
 import type { TSNConfig } from '../components/TSNConfigForm';
 import type { Y1564Config } from '../components/Y1564ConfigForm';
-import type { Y1731Config } from '../components/Y1731ConfigForm';
 import { useRole } from '../contexts/RoleContext';
 import { supportsFrameMix } from '../forms/frameMix';
+import { repeatsTrials } from '../forms/rfc2544Estimate';
 import { type ApiError, failureFromResponse, toActionError } from '../lib/apiError';
 import { authFetch, useAuthStore } from '../stores/auth-store';
 import { type StopOutcome, useTestStore } from '../stores/test-store';
@@ -163,9 +164,9 @@ export function buildTestConfig(
   configs: {
     rfc2544: RFC2544Config;
     rfc2889: RFC2889Config;
-    rfc6349: RFC6349Config;
+    pathCheck: PathCheckConfig;
     y1564: Y1564Config;
-    y1731: Y1731Config;
+    probe: ProbeConfig;
     tsn: TSNConfig;
     trafficGen: TrafficGenConfig;
   },
@@ -173,16 +174,17 @@ export function buildTestConfig(
   // The daemon refuses a mix on a test that cannot measure one, so the other
   // tests in the same group go without it.
   const mix = supportsFrameMix(testType);
-  const { imix, ...rfc2544 } = configs.rfc2544;
+  const { imix, trials, ...shared } = configs.rfc2544;
+  const rfc2544 = repeatsTrials(testType) ? { ...shared, trials } : shared;
   const { emix, ...y1564 } = configs.y1564;
   const prefixToConfig: Record<string, Record<string, unknown>> = {
     rfc2544: { rfc2544: mix && imix ? { ...rfc2544, imix } : rfc2544 },
     rfc2889: { rfc2889: configs.rfc2889 },
-    rfc6349: { rfc6349: configs.rfc6349 },
+    pathcheck: { pathCheck: configs.pathCheck },
     y1564: { y1564: mix && emix ? { ...y1564, emix } : y1564 },
     // MEF 48/49 service activation is configured by the Y.1564 form.
     mef: { y1564 },
-    y1731: { y1731: configs.y1731 },
+    udp_probe: { probe: configs.probe },
     tsn: { tsn: configs.tsn },
   };
 
@@ -249,9 +251,9 @@ export function useTestExecution(): UseTestExecution {
     setTestStartError,
     rfc2544Config,
     rfc2889Config,
-    rfc6349Config,
+    pathCheckConfig,
     y1564Config,
-    y1731Config,
+    probeConfig,
     tsnConfig,
     trafficGenConfig,
   } = useTestStore();
@@ -398,9 +400,9 @@ export function useTestExecution(): UseTestExecution {
         const configs = {
           rfc2544: rfc2544Config,
           rfc2889: rfc2889Config,
-          rfc6349: rfc6349Config,
+          pathCheck: pathCheckConfig,
           y1564: y1564Config,
-          y1731: y1731Config,
+          probe: probeConfig,
           tsn: tsnConfig,
           trafficGen: trafficGenConfig,
         };
@@ -442,12 +444,12 @@ export function useTestExecution(): UseTestExecution {
       isAuthenticated,
       rfc2544Config,
       rfc2889Config,
-      rfc6349Config,
+      pathCheckConfig,
       selectedInterface,
       trafficGenConfig,
       tsnConfig,
       y1564Config,
-      y1731Config,
+      probeConfig,
       setIsStartingTest,
       setTestStartError,
       setStopOutcome,

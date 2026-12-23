@@ -10,8 +10,7 @@ import "testing"
 // here would be a cycle.
 const minExtendedFrameSize = 70
 
-// A Y.1731 request with no frame size gets this default, and every Y.1731
-// trial sends it (stem#1555). The payload does not fit a 64-byte frame, so a
+// A probe with no frame size gets this default (stem#1555). The payload does not fit a 64-byte frame, so a
 // smaller default would fail every bare run with -22.
 func TestDefaultFrameSizeIsLegal(t *testing.T) {
 	if defaultFrameSize < minExtendedFrameSize {

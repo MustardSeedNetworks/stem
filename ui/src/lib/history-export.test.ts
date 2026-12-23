@@ -82,7 +82,7 @@ describe('historyToCsv', () => {
     const run: HistoricalResult = {
       ...stamps,
       id: 'run-1',
-      testType: 'tsn_latency, y1731_loss',
+      testType: 'tsn_latency, udp_probe',
       module: 'certify, measure',
       status: 'error',
       verdict: 'fail',
@@ -96,14 +96,14 @@ describe('historyToCsv', () => {
           criteria: { maxLatencyNs: 1000 },
           metrics: { LatencyMaxNs: 2000, OverallPassed: false },
         },
-        { testType: 'y1731_loss', module: 'measure', status: 'skipped' },
+        { testType: 'udp_probe', module: 'measure', status: 'skipped' },
       ],
     };
 
     expect(parse(historyToCsv([run]))).toEqual([
       'id,testType,module,status,verdict,startedAt,completedAt,durationMs,error,LatencyMaxNs,OverallPassed,criteria.maxLatencyNs',
       `run-1,tsn_latency,certify,failed,FAIL,${stampCells},too slow,2000,false,1000`,
-      `run-1,y1731_loss,measure,skipped,,${stampCells},,,,`,
+      `run-1,udp_probe,measure,skipped,,${stampCells},,,,`,
     ]);
   });
 

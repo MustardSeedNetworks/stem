@@ -190,9 +190,9 @@ type TestStepRequest struct {
 type TestConfig struct {
 	RFC2544    *RFC2544TestConfig    `json:"rfc2544,omitempty"`
 	RFC2889    *RFC2889TestConfig    `json:"rfc2889,omitempty"`
-	RFC6349    *RFC6349TestConfig    `json:"rfc6349,omitempty"`
+	PathCheck  *PathCheckTestConfig  `json:"pathCheck,omitempty"`
 	Y1564      *Y1564TestConfig      `json:"y1564,omitempty"`
-	Y1731      *Y1731TestConfig      `json:"y1731,omitempty"`
+	Probe      *ProbeTestConfig      `json:"probe,omitempty"`
 	TSN        *TSNTestConfig        `json:"tsn,omitempty"`
 	TrafficGen *TrafficGenTestConfig `json:"trafficGen,omitempty"`
 }
@@ -216,30 +216,28 @@ type RFC2889TestConfig struct {
 	FrameSize      uint32  `json:"frameSize"`
 	Duration       uint32  `json:"duration"`
 	Warmup         uint32  `json:"warmup"`
-	AddressCount   uint32  `json:"addressCount"`
 	AcceptableLoss float64 `json:"acceptableLoss"`
-	PortCount      uint32  `json:"portCount"`
-	Pattern        uint32  `json:"pattern"` // 0=mesh, 1=pair, 2=broadcast
 }
 
-// RFC6349TestConfig matches frontend RFC6349Config.
-type RFC6349TestConfig struct {
-	TargetRateMbps  float64 `json:"targetRateMbps"`
+// PathCheckTestConfig matches frontend PathCheckConfig.
+type PathCheckTestConfig struct {
+	TargetRateMbps  float64 `json:"targetRateMbps"` // segment payload; 0 is what the line carries
 	MinRTTMs        float64 `json:"minRTTMs"`
 	MaxRTTMs        float64 `json:"maxRTTMs"`
 	RWNDSize        uint32  `json:"rwndSize"`
 	Duration        uint32  `json:"duration"`
 	ParallelStreams uint32  `json:"parallelStreams"`
 	MSS             uint32  `json:"mss"`
-	Mode            uint32  `json:"mode"` // 0=bidirectional, 1=upstream, 2=downstream
 }
 
 // Y1564TestConfig matches frontend Y1564Config.
 type Y1564TestConfig struct {
-	CIR        float64  `json:"cir"` // Committed Information Rate Mbps
-	EIR        float64  `json:"eir"` // Excess Information Rate Mbps
-	CBS        uint32   `json:"cbs"` // Committed Burst Size KB
-	EBS        uint32   `json:"ebs"` // Excess Burst Size KB
+	CIR float64 `json:"cir"` // Committed Information Rate Mbps
+	// EIR, CBS and EBS are refused when set: no test uses them, and an answer
+	// that ignored them would look like one that had (stem#2523).
+	EIR        float64  `json:"eir,omitempty"`
+	CBS        uint32   `json:"cbs,omitempty"`
+	EBS        uint32   `json:"ebs,omitempty"`
 	FrameSizes []uint32 `json:"frameSizes"`
 	// Emix adds one mixed-size service stream, measured after FrameSizes as a
 	// row labelled EMIX. Every size must be at least 70 bytes.
@@ -251,28 +249,21 @@ type Y1564TestConfig struct {
 	FDVThreshold       float64                  `json:"fdvThreshold"`       // Frame Delay Variation ms
 }
 
-// Y1731TestConfig matches frontend Y1731Config.
-type Y1731TestConfig struct {
-	MepID          uint32 `json:"mepId"`
-	MegLevel       uint32 `json:"megLevel"`
-	MegID          string `json:"megId"`
-	CCMInterval    uint32 `json:"ccmInterval"`
-	Priority       uint8  `json:"priority"`
-	Duration       uint32 `json:"duration"`
-	IntervalMs     uint32 `json:"intervalMs"`
-	Count          uint32 `json:"count"`
-	FrameSize      uint32 `json:"frameSize"`
-	PriorityTagged bool   `json:"priorityTagged"`
+// ProbeTestConfig matches frontend ProbeConfig.
+type ProbeTestConfig struct {
+	FrameSize  uint32 `json:"frameSize"`
+	Count      uint32 `json:"count"`      // frames to send
+	IntervalMs uint32 `json:"intervalMs"` // one frame every this long
 }
 
 // TSNTestConfig matches frontend TSNConfig.
 type TSNTestConfig struct {
-	Duration     uint32  `json:"duration"`
-	Warmup       uint32  `json:"warmup"`
-	FrameSize    uint32  `json:"frameSize"`
-	MaxLatencyNs uint32  `json:"maxLatencyNs"`
-	MaxJitterNs  uint32  `json:"maxJitterNs"`
-	MaxLossPct   float64 `json:"maxLossPct"` // 0, the default, allows no loss
+	Duration           uint32  `json:"duration"`
+	Warmup             uint32  `json:"warmup"`
+	FrameSize          uint32  `json:"frameSize"`
+	MaxLatencyNs       uint32  `json:"maxLatencyNs"`
+	MaxMeanDeviationNs uint32  `json:"maxMeanDeviationNs"`
+	MaxLossPct         float64 `json:"maxLossPct"` // 0, the default, allows no loss
 }
 
 // TrafficGenTestConfig matches frontend TrafficGenConfig.
