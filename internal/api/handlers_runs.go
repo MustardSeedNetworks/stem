@@ -37,6 +37,9 @@ type requester struct {
 	token   apitoken.Token // the API token the request came with, if it did
 	// campaign is the one the run belongs to, "" for a run of its own (holdRuns).
 	campaign string
+	// probe is a short run that only finds out whether a device answers. It is
+	// not kept in the history; awaitRun returns its record.
+	probe bool
 }
 
 // RunList is the run history, newest first. A run carries its result only when
@@ -125,6 +128,10 @@ func (s *Server) recordRunLocked(result *TestResultResponse) {
 		StemVersion: result.StemVersion,
 		StemCommit:  result.StemCommit,
 		Result:      encoded,
+	}
+	if origin.startedBy.probe {
+		s.runEndedLocked(record)
+		return
 	}
 	save, err := s.runs.Add(record)
 	s.runEndedLocked(record)

@@ -199,6 +199,7 @@ type Server struct {
 	runHoldsMu        sync.Mutex                          // Guards runHolds
 	campaign          string                              // The campaign that holds the runs, "" for none (holdRuns); statsMu guards it
 	runWaiters        []chan<- runstore.Record            // Who waits for the run in progress to end (awaitRun); statsMu guards it
+	lastRun           runstore.Record                     // The run that ended last, also one the history does not keep; statsMu guards it
 	runHolds          int                                 // Holds on runGuard taken by holdRunLock; 0 means no run is active
 	updateMu          sync.Mutex                          // Serializes writes of the update opt-in and install request, which share temp files
 	updates           *update.Checker                     // Looks for a newer release while checking is on (ADR-0012)

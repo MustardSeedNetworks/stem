@@ -70,7 +70,11 @@ func (s *Server) runsFreeLocked(campaign string) error {
 func (s *Server) awaitRun(ctx context.Context, id string) (runstore.Record, error) {
 	s.statsMu.Lock()
 	if s.runOrigin.id != id {
+		last := s.lastRun
 		s.statsMu.Unlock()
+		if last.ID == id {
+			return last, nil
+		}
 		return s.runs.Get(id)
 	}
 	ended := make(chan runstore.Record, 1)
@@ -88,6 +92,7 @@ func (s *Server) awaitRun(ctx context.Context, id string) (runstore.Record, erro
 // runEndedLocked hands the record of the run that has just ended to whoever
 // waits for it. Callers hold statsMu.
 func (s *Server) runEndedLocked(record runstore.Record) {
+	s.lastRun = record
 	for _, waiter := range s.runWaiters {
 		waiter <- record
 	}

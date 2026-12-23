@@ -126,3 +126,19 @@ func TestAwaitRun(t *testing.T) {
 		t.Error("awaitRun found a run that never was")
 	}
 }
+
+func TestAProbeIsNotKept(t *testing.T) {
+	s, request := campaignServer(t)
+	started, err := s.startRun(request, requester{account: "admin", probe: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.stopRun("enough", func(runOrigin) bool { return true })
+	record, err := s.awaitRun(t.Context(), started.SuiteID)
+	if err != nil || record.ID != started.SuiteID || record.Status != statusCancelled {
+		t.Errorf("awaitRun = %+v, %v; want the record of the probe", record.Run, err)
+	}
+	if kept := s.runs.List(); len(kept) != 0 {
+		t.Errorf("the history keeps the probe: %+v", kept)
+	}
+}
