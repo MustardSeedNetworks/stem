@@ -46,7 +46,7 @@ Forwarding rate at maximum load | 80,410 frames/s, with 81,274 offered
 The throughput is a lower bound: this computer could not test the device any faster, or could have caused the next loss itself. The rate at maximum load may be too low for the same reason.
 
 ## What these tests do not show
-RFC 2889 forwarding rate: Not a full mesh, or what a switch carries with every port busy. Address caching (section 5.7), address learning (5.8), congestion control (5.5) and broadcast (5.10) are refused: they need more ports or broadcast frames.
+RFC 2889 forwarding rate: Not a full mesh, or what a switch carries with every port busy. Address caching (section 5.7), address learning (5.8) and congestion control (5.5) are refused: they need more ports.
 
 UDP over IPv4. No test opens a TCP connection or sends Ethernet OAM.
 

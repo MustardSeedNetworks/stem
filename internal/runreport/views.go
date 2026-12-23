@@ -14,15 +14,6 @@ func phasesOf(testType string) []phase {
 	}
 	resolution := setting{block: "rfc2544", name: "resolution", unit: "percent", fallback: true}
 	trials := setting{block: "rfc2544", name: "trials", unit: "none", fallback: true}
-	cir := setting{block: "y1564", name: "cir", unit: "mbps", fallback: true}
-	stepTime := setting{block: "y1564", name: "configStepDuration", unit: seconds, fallback: true}
-	perfTime := setting{block: "y1564", name: "perfTestDuration", label: "duration", unit: seconds, fallback: true}
-
-	y1564Config := phase{testType: "y1564_config", settings: []setting{cir, stepTime}, show: showY1564Config}
-	y1564Perf := phase{testType: "y1564_perf", settings: []setting{cir, perfTime}, show: showY1564Perf}
-	mefConfig := phase{testType: "mef_config", settings: []setting{cir, stepTime}, show: showMEFConfig}
-	mefPerf := phase{testType: "mef_perf", settings: []setting{cir, perfTime}, show: showMEFPerf}
-
 	switch testType {
 	case "rfc2544_throughput":
 		return []phase{{testType: testType, settings: append(trial, resolution), show: showThroughput}}
@@ -38,23 +29,9 @@ func phasesOf(testType string) []phase {
 	case "rfc2544_reset":
 		return []phase{{testType: testType, show: showReset}}
 	case "rfc2889_forwarding":
-		return []phase{{testType: testType, settings: []setting{
-			{block: "rfc2889", name: "frameSize", unit: "bytes", fallback: true},
-			{block: "rfc2889", name: "duration", label: "trialTime", unit: seconds, fallback: true},
-			{block: "rfc2889", name: "warmup", unit: seconds},
-		}, show: showForwarding}}
-	case "y1564_config":
-		return []phase{y1564Config}
-	case "y1564_perf":
-		return []phase{y1564Perf}
-	case "y1564":
-		return halves(y1564Config, y1564Perf)
-	case "mef_config":
-		return []phase{mefConfig}
-	case "mef_perf":
-		return []phase{mefPerf}
-	case "mef":
-		return halves(mefConfig, mefPerf)
+		return []phase{{testType: testType, settings: switchSettings(), show: showForwarding}}
+	case "rfc2889_broadcast":
+		return []phase{{testType: testType, settings: switchSettings(), show: showBroadcast}}
 	case "pathcheck_throughput":
 		return []phase{{testType: testType, settings: append(pathSettings(),
 			setting{block: "pathCheck", name: "duration", unit: seconds, fallback: true}), show: showPathThroughput}}
@@ -80,6 +57,35 @@ func phasesOf(testType string) []phase {
 			{block: "trafficGen", name: "warmup", unit: seconds},
 		}, show: showCustomStream}}
 	default:
+		return servicePhases(testType)
+	}
+}
+
+// servicePhases is phasesOf for the tests that activate a service.
+func servicePhases(testType string) []phase {
+	cir := setting{block: "y1564", name: "cir", unit: "mbps", fallback: true}
+	stepTime := setting{block: "y1564", name: "configStepDuration", unit: seconds, fallback: true}
+	perfTime := setting{block: "y1564", name: "perfTestDuration", label: "duration", unit: seconds, fallback: true}
+
+	y1564Config := phase{testType: "y1564_config", settings: []setting{cir, stepTime}, show: showY1564Config}
+	y1564Perf := phase{testType: "y1564_perf", settings: []setting{cir, perfTime}, show: showY1564Perf}
+	mefConfig := phase{testType: "mef_config", settings: []setting{cir, stepTime}, show: showMEFConfig}
+	mefPerf := phase{testType: "mef_perf", settings: []setting{cir, perfTime}, show: showMEFPerf}
+
+	switch testType {
+	case "y1564_config":
+		return []phase{y1564Config}
+	case "y1564_perf":
+		return []phase{y1564Perf}
+	case "y1564":
+		return halves(y1564Config, y1564Perf)
+	case "mef_config":
+		return []phase{mefConfig}
+	case "mef_perf":
+		return []phase{mefPerf}
+	case "mef":
+		return halves(mefConfig, mefPerf)
+	default:
 		return nil
 	}
 }
@@ -89,6 +95,14 @@ func phasesOf(testType string) []phase {
 func halves(config, performance phase) []phase {
 	config.part, performance.part = "config", "performance"
 	return []phase{config, performance}
+}
+
+func switchSettings() []setting {
+	return []setting{
+		{block: "rfc2889", name: "frameSize", unit: "bytes", fallback: true},
+		{block: "rfc2889", name: "duration", label: "trialTime", unit: seconds, fallback: true},
+		{block: "rfc2889", name: "warmup", unit: seconds},
+	}
 }
 
 func pathSettings() []setting {

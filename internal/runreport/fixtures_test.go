@@ -326,6 +326,16 @@ func fixtures() map[string][]measured {
 				FullLoadForwardingFps: 80410, FullLoadOfferedFps: 81274, FramesTx: 4680180, FramesRx: 4680180,
 			},
 		}},
+		"rfc2889_broadcast": {{
+			testType: "rfc2889_broadcast", criteria: noLoss,
+			config: api.TestConfig{RFC2889: &api.RFC2889TestConfig{FrameSize: 512, Duration: 60, Warmup: 2}},
+			data: &dp.RFC2889BroadcastResult{
+				FrameSize: 512, ThroughputFps: 23496, ThroughputPct: 10, ThroughputMbps: 100, OfferedRatePct: 10,
+				MaxForwardingFps: 23510, MaxForwardingOfferedFps: 46992,
+				FullLoadForwardingFps: 23498, FullLoadOfferedFps: 234962, FramesTx: 1409760, FramesRx: 1409760,
+				LatencyFrames: 9, LatencyMinUs: 212.4, LatencyAvgUs: 240.1, LatencyMaxUs: 391.7,
+			},
+		}},
 		"y1564": {{
 			testType: "y1564", config: y1564(0), criteria: y1564Criteria(),
 			sizes: []sized{size(1518, &dp.Y1564FullResult{Config: y1564Config(), Performance: y1564Perf()})},

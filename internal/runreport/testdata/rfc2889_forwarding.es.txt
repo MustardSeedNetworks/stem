@@ -46,7 +46,7 @@ Tasa de reenvío a carga máxima | 80.410 tramas/s, con 81.274 ofrecidas
 El throughput es una cota inferior: este equipo no pudo probar el dispositivo a mayor velocidad, o pudo causar por sí mismo la siguiente pérdida. Por el mismo motivo, la tasa a carga máxima puede ser demasiado baja.
 
 ## Lo que estas pruebas no demuestran
-Tasa de reenvío RFC 2889: No es una malla completa, ni lo que transporta un conmutador con todos los puertos ocupados. El almacenamiento de direcciones (sección 5.7), el aprendizaje de direcciones (5.8), el control de congestión (5.5) y la difusión (5.10) se rechazan: necesitan más puertos o tramas de difusión.
+Tasa de reenvío RFC 2889: No es una malla completa, ni lo que transporta un conmutador con todos los puertos ocupados. El almacenamiento de direcciones (sección 5.7), el aprendizaje de direcciones (5.8) y el control de congestión (5.5) se rechazan: necesitan más puertos.
 
 UDP sobre IPv4. Ninguna prueba abre una conexión TCP ni envía Ethernet OAM.
 

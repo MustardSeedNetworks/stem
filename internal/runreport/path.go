@@ -30,6 +30,35 @@ func showForwarding(p *page, rows []row) error {
 	if err != nil {
 		return err
 	}
+	p.figures(p.forwardingRates(m)...)
+	p.fullLoadDoubt(m)
+	return nil
+}
+
+// showBroadcast shows the rates of broadcast frames as those of a forwarding
+// test, and then the delay of single ones.
+func showBroadcast(p *page, rows []row) error {
+	m, err := single[*dp.RFC2889BroadcastResult](rows)
+	if err != nil {
+		return err
+	}
+	delay := func(us float64) string {
+		if m.LatencyFrames == 0 {
+			return p.say("notMeasured")
+		}
+		return p.unit(p.figure(us, delayDecimals, up), "us")
+	}
+	p.figures(append(p.forwardingRates(&m.RFC2889ForwardingResult),
+		[2]string{"singleFrames", p.count(uint64(m.LatencyFrames))},
+		[2]string{"rttShortest", delay(m.LatencyMinUs)},
+		[2]string{"rttMean", delay(m.LatencyAvgUs)},
+		[2]string{"rttMax", delay(m.LatencyMaxUs)},
+	)...)
+	p.fullLoadDoubt(&m.RFC2889ForwardingResult)
+	return nil
+}
+
+func (p *page) forwardingRates(m *dp.RFC2889ForwardingResult) [][2]string {
 	none := p.say("noneFound")
 	fps, pct, mbps := none, none, none
 	if m.ThroughputFps > 0 {
@@ -42,17 +71,19 @@ func showForwarding(p *page, rows []row) error {
 		return p.say("forwarding", "fps", p.figure(fps, 0, down), "load", p.figure(load, 0, nearest))
 	}
 	p.field("field.acceptableLoss", p.unit(p.figure(p.criteria["maxLossPct"], lossDecimals, nearest), "percent"))
-	p.figures(
-		[2]string{"throughputFps", fps},
-		[2]string{"throughputPct", pct},
-		[2]string{"throughputWire", mbps},
-		[2]string{"maxForwarding", offered(m.MaxForwardingFps, m.MaxForwardingOfferedFps)},
-		[2]string{"fullLoad", offered(m.FullLoadForwardingFps, m.FullLoadOfferedFps)},
-	)
+	return [][2]string{
+		{"throughputFps", fps},
+		{"throughputPct", pct},
+		{"throughputWire", mbps},
+		{"maxForwarding", offered(m.MaxForwardingFps, m.MaxForwardingOfferedFps)},
+		{"fullLoad", offered(m.FullLoadForwardingFps, m.FullLoadOfferedFps)},
+	}
+}
+
+func (p *page) fullLoadDoubt(m *dp.RFC2889ForwardingResult) {
 	if m.GeneratorLimited {
 		p.note(p.say("note.fullLoadDoubt"))
 	}
-	return nil
 }
 
 func rttLimits(p *page, m *dp.PathRTTResult) []*limit {

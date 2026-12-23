@@ -3,7 +3,7 @@
 <!-- Translation of TEST_METHODS.md, sentence by sentence, for reports in Spanish.
      A native speaker has not checked it yet.
      It keeps the English names of the parts, which the report code reads.
-     English SHA-256: c3cd27f1758fa21325e032fb31543d8b3d264eea29043fbc97296716c5bb3fce -->
+     English SHA-256: cc9f912d499646dac137c4721c9a03f56ffbd878cd1253d6a17bad025779efef -->
 
 Qué envía cada prueba de Stem, qué mide y qué significa su resultado. El texto en
 inglés, `TEST_METHODS.md`, es el original.
@@ -132,9 +132,28 @@ inglés, `TEST_METHODS.md`, es el original.
   cuando pudo causar la pérdida por sí mismo.
 - **Not:** una malla completa, ni lo que transporta un conmutador con todos los puertos
   ocupados. El almacenamiento de direcciones (sección 5.7), el aprendizaje de
-  direcciones (5.8), el control de congestión (5.5) y la difusión (5.10) se rechazan:
-  necesitan más puertos o tramas de difusión.
+  direcciones (5.8) y el control de congestión (5.5) se rechazan: necesitan más
+  puertos.
 - **Standard:** RFC 2889, sección 5.1.4, en un par de puertos.
+
+### `rfc2889_broadcast`
+
+- **Sends:** flujos de tramas de difusión hacia el conmutador, a tasas elegidas
+  mediante una búsqueda binaria, después a la tasa de línea, y después diez tramas
+  sueltas separadas 100 ms. Necesita un reflector emparejado, que responde a cada trama
+  de difusión con una trama unicast.
+- **Measures:** el throughput y las tasas de reenvío de las tramas de difusión, y la
+  latencia de ida y vuelta de una sola, sin otra carga.
+- **Formula:** como en `rfc2889_forwarding`. La latencia es el mínimo, la media y el
+  máximo de las diez tramas.
+- **Verdict:** se aprueba cuando se encontró un throughput, y falla cuando no se
+  encontró ninguno. Queda sin veredicto cuando el equipo no podía enviar más rápido, o
+  cuando pudo causar la pérdida por sí mismo. Una ejecución cuya sesión con el reflector
+  termina antes de tiempo no tiene resultado.
+- **Not:** lo que recibe cada uno de los demás puertos del conmutador. Una pérdida puede
+  ser de la trama de difusión o de su respuesta unicast. Si otro equipo reenvía una trama
+  que el conmutador perdió, la trama cuenta como entregada.
+- **Standard:** RFC 2889, sección 5.10, con un puerto receptor.
 
 ## Activación de servicios
 
