@@ -390,6 +390,58 @@ func TestATokenBesideCookiesNeedsNoCSRFToken(t *testing.T) {
 	}
 }
 
+// A refused token must not excuse a request from the CSRF check of the session
+// its cookies carry: a page could otherwise add a made-up one and act as the
+// administrator. It is refused outright, on every route that changes something.
+func TestARefusedTokenDoesNotLiftTheCSRFCheck(t *testing.T) {
+	t.Setenv("STEM_API_RATE_LIMIT", "100000")
+	t.Setenv("STEM_AUTH_RATE_LIMIT", "100000")
+	s := setupAuthTestServer(t)
+	login := serve(s, http.MethodPost, "/api/v1/auth/login",
+		`{"username":"`+authTestUsername+`","password":"`+authTestPassword+`"}`)
+	cookies := login.Result().Cookies()
+	if len(cookies) == 0 {
+		t.Fatal("the sign-in set no cookies")
+	}
+	revoked, token := newToken(t, s, apitoken.Run)
+	w := signedInRequest(t, s, accessToken(t, s), http.MethodDelete, "/api/v1/tokens/"+token.ID, "", false)
+	if w.Code != http.StatusNoContent {
+		t.Fatalf("revoke: status %d: %s", w.Code, w.Body)
+	}
+
+	tried := 0
+	for name, secret := range map[string]string{
+		"an unknown token": apitoken.Prefix + strings.Repeat("0", 64),
+		"a revoked token":  revoked,
+	} {
+		for _, policy := range capabilities(t) {
+			for _, method := range policy.Methods {
+				if method == http.MethodGet {
+					continue
+				}
+				tried++
+				w = withToken(t, s, secret, method, examplePath(policy.Path), "{}", cookies...)
+				// 403 where no sign-in is needed: tokens are not for those steps.
+				if w.Code != http.StatusUnauthorized && w.Code != http.StatusForbidden {
+					t.Errorf("SECURITY: %s beside a live session, %s %s: status %d, want 401 or 403",
+						name, method, policy.Path, w.Code)
+				}
+			}
+		}
+	}
+	if tried < 40 {
+		t.Errorf("only %d requests were tried, so the route table was not walked", tried)
+	}
+
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/v1/settings", nil)
+	for _, c := range cookies {
+		req.AddCookie(c)
+	}
+	if err := s.SessionOfForTest(req); err != nil {
+		t.Errorf("one of the refused requests ended the session: %v", err)
+	}
+}
+
 // tokenRun is a test in progress that the token load started, or the
 // administrator when byToken is false.
 func tokenRun(t *testing.T, lasts time.Duration, byToken bool) (*api.Server, string, apitoken.Token) {
