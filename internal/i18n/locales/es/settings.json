@@ -557,6 +557,7 @@
     "shownOnce": "Stem muestra este token solo esta vez. Cópielo ahora y guárdelo en un lugar seguro.",
     "copy": "Copiar",
     "copied": "Copiado",
+    "copyFailed": "No se pudo copiar",
     "done": "Listo",
     "expired": "Caducado",
     "expiresOn": "Caduca el {{date}}",

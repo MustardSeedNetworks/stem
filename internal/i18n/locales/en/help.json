@@ -398,8 +398,9 @@
     "examples": "Examples",
     "tips": "Tips",
     "relatedTests": "Related Tests",
-    "copyCommand": "Copy this command to the clipboard so you can paste it in a terminal",
-    "copyCommandAria": "Copy command to clipboard",
+    "copyCommand": "Copy command",
+    "copied": "Copied",
+    "copyFailed": "Copy failed",
     "standardReference": "Standard reference",
     "relatedMethodology": "Related methodology: RFC 2544"
   },

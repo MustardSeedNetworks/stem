@@ -404,6 +404,7 @@
     "nextStep": "Siguiente paso",
     "requestId": "ID de solicitud",
     "copy": "Copiar",
-    "copied": "Copiado"
+    "copied": "Copiado",
+    "copyFailed": "No se pudo copiar"
   }
 }
