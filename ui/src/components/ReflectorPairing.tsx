@@ -130,19 +130,6 @@ function PairingCard(): ReactElement {
   );
 }
 
-function CopyText({ text }: { text: string }): ReactElement {
-  const [copied, setCopied] = useState<string | null>(null);
-  return (
-    <CopyCommandButton
-      command={text}
-      copiedCommand={copied}
-      onCopy={(command) => {
-        void navigator.clipboard.writeText(command).then(() => setCopied(command));
-      }}
-    />
-  );
-}
-
 function NewCode({ code, onCopied }: { code: string; onCopied: () => void }): ReactElement {
   const { t } = useTranslation('common');
   return (
@@ -151,7 +138,7 @@ function NewCode({ code, onCopied }: { code: string; onCopied: () => void }): Re
         <p>{t('pairing.codeOnce')}</p>
         <div className="flex items-start gap-2">
           <code className="break-all font-mono text-sm">{code}</code>
-          <CopyText text={code} />
+          <CopyCommandButton command={code} />
         </div>
         <div>
           <Button size="sm" onClick={onCopied} data-testid="reflector-pairing-copied">
@@ -180,7 +167,7 @@ function PairingDetails({ pairing }: { pairing: Pairing }): ReactElement {
           <div key={tool} className="flex items-center gap-2">
             <span className="w-20 shrink-0">{tool}</span>
             <code className="break-all font-mono text-xs">{command}</code>
-            <CopyText text={command} />
+            <CopyCommandButton command={command} />
           </div>
         ))}
       </div>
