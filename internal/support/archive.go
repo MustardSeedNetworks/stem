@@ -424,6 +424,16 @@ func Restore(r io.Reader, dataDir string, now time.Time) (Restored, error) {
 	return Restored{Previous: previous, Pairing: slices.Contains(kept, pairing.File), Skipped: skipped}, nil
 }
 
+// campaignBody is the body of entry, and whether it is a campaign that has yet to
+// start.
+func campaignBody(entry supportbundle.Entry) (io.Reader, bool, error) {
+	if !isCampaign(entry.Name) {
+		return entry.Body, false, nil
+	}
+	data, err := io.ReadAll(entry.Body)
+	return bytes.NewReader(data), err == nil && isScheduled(data), err
+}
+
 // stage reads the archive into swap and returns the names it carries and those
 // it left out. A member
 // that is not part of a stem backup refuses the archive, whether it is hostile
@@ -442,16 +452,9 @@ func stage(
 			return fmt.Errorf("%w: %s is not part of a stem backup", supportbundle.ErrArchive, entry.Name)
 		}
 		var writeErr error
-		body := entry.Body
-		if isCampaign(entry.Name) {
-			data, readErr := io.ReadAll(body)
-			if readErr != nil {
-				return readErr
-			}
-			if isScheduled(data) {
-				return nil // a backup holds none, and it would run
-			}
-			body = bytes.NewReader(data)
+		body, waiting, readErr := campaignBody(entry)
+		if readErr != nil || waiting {
+			return readErr // a backup holds none that waits, and it would run
 		}
 		switch {
 		case entry.Name == tlsKey, entry.Name == pairing.File, isDevicePairing(entry.Name):
