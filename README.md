@@ -130,6 +130,8 @@ reason it stays a command, is listed in
 Run `stem <cmd> --help` for flags. End-to-end workflows, safety limits and
 result interpretation: [docs/PERFORMANCE_TESTING.md](docs/PERFORMANCE_TESTING.md).
 
+To run tests from a script (Pro): [docs/API_GUIDE.md](docs/API_GUIDE.md).
+
 ## Architecture
 
 ```text

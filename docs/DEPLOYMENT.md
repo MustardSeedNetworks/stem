@@ -291,6 +291,8 @@ Send it as a header. No CSRF token is needed:
 curl -H "Authorization: Bearer $STEM_TOKEN" https://stem.example.com:8444/api/v1/stats
 ```
 
+[Using the API](API_GUIDE.md) has a script that runs a test and reads its result.
+
 | Scope  | May do                                   |
 | ------ | ---------------------------------------- |
 | `read` | Read live status, interfaces and results |
