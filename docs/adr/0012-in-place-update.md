@@ -357,3 +357,24 @@ and never a test run:
   manual reinstall after it.
 - **Unknown install methods.** An install that matches no row in the table is
   refused, never guessed at.
+
+### Amendment 2026-12-22: what an undone update leaves as it is
+
+Undoing an update restores the data directory from before it, with exceptions
+(`KeepOnRollback` in `internal/updatepolicy`): who may sign in (`auth`, `setup`,
+`recovery`), the API tokens, the approved interfaces, and the logs. A changed
+password, a removed passkey or a revoked token stays that way, and the failed
+version's log says why it was undone.
+
+- **The older release reads the newer files.** The credential store has kept its
+  format since roots v0.72.0, which 0.54.0 uses. A release that changes the format
+  has to carry the changes over instead (`update.Updater.AfterRestore`), and may
+  not keep the directory.
+- **There is no older copy of the store.** If a newer release damages it, undoing
+  the update does not repair it. Stem then refuses to start and never offers setup
+  again. The way out is on the machine: restore a backup made with `stem backup`,
+  or, with a readable store, reset the password with the recovery file that
+  `docs/DEPLOYMENT.md` describes.
+- **A command does not change data an update still has to finish with.** `stem
+  setup`, `stem restore` and an offline `stem license` refuse and name the command
+  that finishes the update.
