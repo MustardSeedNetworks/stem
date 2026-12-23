@@ -3,6 +3,7 @@
 package api
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -115,7 +116,7 @@ func (s *Server) handleUpdateInstall(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	claims, _ := s.extractClaims(r)
-	err = update.SaveRequest(s.dataDir, update.Request{
+	err = s.requestUpdateLocked(r.Context(), update.Request{
 		Action: update.ActionInstall, Trigger: update.TriggerRequest,
 		RequestedAt: time.Now().UTC(), By: claims.Username,
 	})
@@ -128,6 +129,40 @@ func (s *Server) handleUpdateInstall(w http.ResponseWriter, r *http.Request) {
 		"event", "update.requested", "user", claims.Username,
 		"running", avail.Running, "latest", avail.Latest, "run_active", s.runActive())
 	s.writeUpdateState(w, r, http.StatusAccepted)
+}
+
+// requestUpdateLocked saves an administrator's request and starts the updater
+// on it. While a run is active nothing is started: the updater would only leave
+// the request in place, and the end of the run starts it. Callers hold
+// s.updateMu, so a run that ends meanwhile finds the request.
+func (s *Server) requestUpdateLocked(ctx context.Context, req update.Request) error {
+	if err := update.SaveRequest(s.dataDir, req); err != nil {
+		return err
+	}
+	if s.runActive() {
+		return nil
+	}
+	return s.startUpdateLocked(ctx)
+}
+
+// startUpdateLocked starts the updater on the saved request. If it cannot, it
+// withdraws the request: one left behind would install by surprise at the daily
+// run, or hold a paused reflector down. Callers hold s.updateMu.
+func (s *Server) startUpdateLocked(ctx context.Context) error {
+	// A browser that goes away must not stop the start halfway.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), updateStartTimeout)
+	defer cancel()
+	err := s.startUpdate(ctx)
+	if err == nil {
+		return nil
+	}
+	if _, _, takeErr := update.TakeRequest(s.dataDir); takeErr != nil {
+		err = errors.Join(err, fmt.Errorf("withdraw the update request: %w", takeErr))
+	}
+	logging.Error("the updater did not start", "event", "update.trigger_failed", "error", err)
+	return apierr.Wrap(err, apierr.Internal, "The updater could not be started. Nothing was changed.",
+		"Try again. If it fails again, look for the "+updatepolicy.WindowsUpdateTask+
+			" task in Task Scheduler on this computer.")
 }
 
 // handleUpdateRollback asks the root-owned update trigger to restore the
@@ -148,7 +183,7 @@ func (s *Server) handleUpdateRollback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	claims, _ := s.extractClaims(r)
-	err = update.SaveRequest(s.dataDir, update.Request{
+	err = s.requestUpdateLocked(r.Context(), update.Request{
 		Action: update.ActionRollback, Trigger: update.TriggerRequest,
 		RequestedAt: time.Now().UTC(), By: claims.Username,
 	})
@@ -266,6 +301,7 @@ func (s *Server) updateState() (UpdateState, error) {
 	}
 	if attempted {
 		state.LastAttempt = &attempt
+		state.CutShort = attempt.CutShort(time.Now())
 	}
 	pending, found, err := update.PendingRequest(s.dataDir)
 	if err != nil {
@@ -291,9 +327,6 @@ func (s *Server) updateWait(pending update.Request, found bool, avail *update.Av
 		return nil
 	}
 	wait := waitReflectorInUse
-	if !s.pausesReflector {
-		wait = waitReflectorRunning
-	}
 	return &wait
 }
 
@@ -359,7 +392,20 @@ func (s *Server) reraiseUpdateRequest() {
 	}
 	logging.Info("the run ended; the waiting update request runs now",
 		"event", "update.requested", "user", reraisedBy, "action", waiting.Action, "trigger", waiting.Trigger)
+	if err = s.startUpdateLocked(context.Background()); err != nil {
+		// Nobody waits for an answer any more, so Settings shows it as the last attempt.
+		status := update.Status{
+			At: time.Now().UTC(), Outcome: update.OutcomeFailed, From: version.GetVersion(), Error: err.Error(),
+		}
+		if err = update.SaveStatus(s.dataDir, status); err != nil {
+			logging.Warn("save the failed update attempt", "event", "update.trigger_failed", "error", err)
+		}
+	}
 }
+
+// updateStartTimeout bounds starting the updater, which only asks the task
+// scheduler to run it.
+const updateStartTimeout = 10 * time.Second
 
 var errUpdateCheckOff = apierr.New(apierr.Conflict, "Updates are off.",
 	"Choose Check and notify, or Install automatically, in Settings > Updates.")
@@ -368,7 +414,7 @@ var errNoNewerRelease = apierr.New(apierr.Conflict, "No newer release is availab
 	"Check for updates first; Install and the release notes appear once a newer release is found.")
 
 var errNoRollbackPoint = apierr.New(apierr.Conflict, "There is no update to roll back.",
-	"Roll back is offered after an update this host installed; Windows keeps no rollback point yet.")
+	"Roll back is offered after an update this host installed.")
 
 var errUpdateSettingsRefused = apierr.New(apierr.Precondition,
 	"The update settings need to be chosen again.",

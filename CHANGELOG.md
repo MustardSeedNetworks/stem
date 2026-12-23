@@ -5,6 +5,62 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.55.0](https://github.com/MustardSeedNetworks/stem/compare/v0.54.0...v0.55.0) (2026-12-23)
+
+
+### ⚠ BREAKING CHANGES
+
+* **testmaster:** make each test's name, result and settings say what it does ([#2604](https://github.com/MustardSeedNetworks/stem/issues/2604))
+* **dataplane:** count each frame once, and judge TSN on what it measured ([#2593](https://github.com/MustardSeedNetworks/stem/issues/2593))
+
+### Features
+
+* **api:** let scripts sign in with API tokens ([#2600](https://github.com/MustardSeedNetworks/stem/issues/2600)) ([dee4bf7](https://github.com/MustardSeedNetworks/stem/commit/dee4bf7f7727411d060775341da8e925a6277aa5))
+* **report:** sign PDF reports and verify them offline ([#2588](https://github.com/MustardSeedNetworks/stem/issues/2588)) ([48d2b3c](https://github.com/MustardSeedNetworks/stem/commit/48d2b3c09171d886fc34b9a9f317a0415ba61cb9))
+* **runs:** keep the run history on the daemon ([#2596](https://github.com/MustardSeedNetworks/stem/issues/2596)) ([9e952f3](https://github.com/MustardSeedNetworks/stem/commit/9e952f33b3c5c721e2a954d3c489413da452a130))
+* **support:** back up the run history ([#2606](https://github.com/MustardSeedNetworks/stem/issues/2606)) ([7b91af2](https://github.com/MustardSeedNetworks/stem/commit/7b91af25aebc9fb70a01fc4542daef6a5172052e))
+* **ui:** move to ui-shared 0.11.0 and keep a missing page file to its page ([#2597](https://github.com/MustardSeedNetworks/stem/issues/2597)) ([2b8349c](https://github.com/MustardSeedNetworks/stem/commit/2b8349c4fcc7f113ea8aefdb45cdedc5b1e31759))
+* **ui:** say when a copy fails, and catch small screenshot changes ([#2619](https://github.com/MustardSeedNetworks/stem/issues/2619)) ([ce23027](https://github.com/MustardSeedNetworks/stem/commit/ce23027fc4aadb50d3be4c301d1c40d3e0212e5e))
+
+
+### Bug Fixes
+
+* **auth:** keep the session when a refresh is not answered ([#2607](https://github.com/MustardSeedNetworks/stem/issues/2607)) ([61cb932](https://github.com/MustardSeedNetworks/stem/commit/61cb932174b2757b1b4b77098bbd0fde62eef824))
+* **cli:** refuse reflect flags and profiles the daemon ignores or rejects ([#2580](https://github.com/MustardSeedNetworks/stem/issues/2580)) ([b40c8ba](https://github.com/MustardSeedNetworks/stem/commit/b40c8ba41a750af7220f0e7ee841f6ee6c2318a4))
+* **dataplane:** count each frame once, and judge TSN on what it measured ([#2593](https://github.com/MustardSeedNetworks/stem/issues/2593)) ([a385e24](https://github.com/MustardSeedNetworks/stem/commit/a385e24c9be1b9159bd255373a1b880f128ee2be)), closes [#2519](https://github.com/MustardSeedNetworks/stem/issues/2519)
+* **dataplane:** make up lost time evenly, not in a burst ([#2573](https://github.com/MustardSeedNetworks/stem/issues/2573)) ([657003b](https://github.com/MustardSeedNetworks/stem/commit/657003b8667bf29470ff19b3cf104e89af81e5c4))
+* **install:** keep data on removal, uninstall on macOS, trust the service's own certificate ([#2603](https://github.com/MustardSeedNetworks/stem/issues/2603)) ([4830755](https://github.com/MustardSeedNetworks/stem/commit/48307550aaef1d2f15a14b6cf6b41f7d2bdd306e))
+* **macos:** put the stem command on the PATH ([#2584](https://github.com/MustardSeedNetworks/stem/issues/2584)) ([a6d8699](https://github.com/MustardSeedNetworks/stem/commit/a6d86996e27de303895640ac05cba87c389a2afb))
+* **support:** back up and restore the TLS key from a Windows console ([#2575](https://github.com/MustardSeedNetworks/stem/issues/2575)) ([da7c75d](https://github.com/MustardSeedNetworks/stem/commit/da7c75ddbcc5283744573a286b5e75bb6d872adc))
+* **testmaster:** make each test's name, result and settings say what it does ([#2604](https://github.com/MustardSeedNetworks/stem/issues/2604)) ([a02e488](https://github.com/MustardSeedNetworks/stem/commit/a02e4880a002d1c30031ed846ac06077cfdad5ad))
+* **testmaster:** test the EIR, and stop blaming the device for a busy computer ([#2616](https://github.com/MustardSeedNetworks/stem/issues/2616)) ([f9cc188](https://github.com/MustardSeedNetworks/stem/commit/f9cc188ca9ddca3d78901060a2712bff499f2956))
+* **tls:** make the certificate firefox accepts, and finish cut-off updates ([#2615](https://github.com/MustardSeedNetworks/stem/issues/2615)) ([30c323a](https://github.com/MustardSeedNetworks/stem/commit/30c323a70e02f6769234733420e6c5a973dfe0a2))
+* **ui:** stay signed in across a reload, and reconnect after a restart ([#2574](https://github.com/MustardSeedNetworks/stem/issues/2574)) ([51970ce](https://github.com/MustardSeedNetworks/stem/commit/51970ce09f7305d26a409fed8a85eaa9e1c54946))
+* **update:** keep a manual update from starting a second updater ([#2594](https://github.com/MustardSeedNetworks/stem/issues/2594)) ([8fb4dc5](https://github.com/MustardSeedNetworks/stem/commit/8fb4dc56152e757300c263a4f4d98efd04a0c031)), closes [#2581](https://github.com/MustardSeedNetworks/stem/issues/2581)
+* **update:** keep the updater alive during an update on macOS ([#2610](https://github.com/MustardSeedNetworks/stem/issues/2610)) ([c8d065b](https://github.com/MustardSeedNetworks/stem/commit/c8d065b8594186eb5649c0bed0555bd2714a799e))
+
+
+### Code Refactoring
+
+* **api:** start a run without an HTTP request ([#2617](https://github.com/MustardSeedNetworks/stem/issues/2617)) ([fb5af7a](https://github.com/MustardSeedNetworks/stem/commit/fb5af7a3f0ac545fedfbcf8ccd9e761381df7ba5))
+
+
+### Documentation
+
+* say where Stem's tests run and that Free needs no key ([#2591](https://github.com/MustardSeedNetworks/stem/issues/2591)) ([b5233f7](https://github.com/MustardSeedNetworks/stem/commit/b5233f7a779802bb878729d47e2ad7504fe17bae))
+
+
+### Tests
+
+* **ui:** check contrast, 200% zoom and keyboard use on every page ([#2577](https://github.com/MustardSeedNetworks/stem/issues/2577)) ([236b639](https://github.com/MustardSeedNetworks/stem/commit/236b63942f530088f5fad87e271c24e58387687f))
+
+
+### Continuous Integration
+
+* **release:** publish a release only after its draft passed the acceptance run ([#2629](https://github.com/MustardSeedNetworks/stem/issues/2629)) ([9de704f](https://github.com/MustardSeedNetworks/stem/commit/9de704f2806825d50de88fe09f82acd4646bd2e2))
+* require the Windows uninstall tests again and test an upgrade ([#2592](https://github.com/MustardSeedNetworks/stem/issues/2592)) ([0f7d79a](https://github.com/MustardSeedNetworks/stem/commit/0f7d79a21d299fb2a60dcabb4c01f784924ea18e))
+* run the short Linux checks in one job ([#2602](https://github.com/MustardSeedNetworks/stem/issues/2602)) ([cd1bacc](https://github.com/MustardSeedNetworks/stem/commit/cd1bacc4b6b36441eb0657ea63281bd9100cef62))
+
 ## [0.54.0](https://github.com/MustardSeedNetworks/stem/compare/v0.53.1...v0.54.0) (2026-12-22)
 
 

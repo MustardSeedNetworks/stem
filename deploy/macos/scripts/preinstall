@@ -16,7 +16,8 @@ log() {
 
 log "Starting pre-install for The Stem..."
 
-# Not com.stem.update: an update from Settings, or an automatic one, is that job
+# Not com.stem.update or com.stem.update-boot: an update from Settings, an
+# automatic one, or one that is finished after a power failure, is that job
 # running this very installer. Unloading it kills the updater, and nobody checks
 # the new version or puts the old one back.
 launchctl bootout system/com.stem 2>/dev/null || true

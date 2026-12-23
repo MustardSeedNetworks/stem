@@ -140,6 +140,20 @@ require_step_condition "Refuse a manual dispatch that asks to publish" \
 require_job_condition "provenance" \
   "if: \${{ !cancelled() && github.event_name == 'push' && !inputs.dry_run && needs.goreleaser.result == 'success' && needs.macos-pkg.result == 'success' }}"
 
+# Nothing is published before the acceptance run passed on the draft's files.
+require_job_condition "acceptance" \
+  "if: \${{ !cancelled() && github.event_name == 'push' && !inputs.dry_run && needs.provenance.result == 'success' }}"
+require_job_condition "acceptance" "uses: MustardSeedNetworks/.github/.github/workflows/release-gate.yml@"
+require_job_condition "publish-release" "needs: [acceptance]"
+require_job_condition "publish-release" \
+  "if: \${{ !cancelled() && github.event_name == 'push' && !inputs.dry_run && needs.acceptance.result == 'success' }}"
+require_job_condition "publish-release" "gh release edit \"\$TARGET_TAG\" --draft=false"
+
+# A release left as a draft is reported, whichever job stopped it.
+require_job_condition "not-published" \
+  "if: \${{ !cancelled() && github.event_name == 'push' && !inputs.dry_run && needs.acceptance.result != 'success' }}"
+require_job_condition "not-published" "gh issue create"
+
 # The macOS .pkg is a required release artifact, so provenance waits for it and
 # attests the subjects it hands over. Publishing it carries the same predicate
 # as goreleaser's, and a snapshot only uploads the .pkg for inspection.
@@ -258,7 +272,10 @@ if grep -Fq 'install.ps1' "$goreleaser_config"; then
   exit 1
 fi
 require "uses: MustardSeedNetworks/.github/.github/actions/release-page@"
-require "gh release edit \"\$TARGET_TAG\" --draft=false"
+if [ "$(grep -Fc -- '--draft=false' "$workflow")" -ne 1 ]; then
+  echo "release workflow contract: the release must be published in one place" >&2
+  exit 1
+fi
 if [ "$(grep -E '^      - name:' "$workflow" | tail -n 1)" != "      - name: Publish the completed release" ]; then
   echo "release workflow contract: publishing the draft must be the workflow's last step" >&2
   exit 1

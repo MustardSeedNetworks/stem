@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { tests } from '../data/help/tests';
 import { tutorials } from '../data/help/tutorials';
@@ -87,50 +87,25 @@ describe('HelpDrawer tutorials', () => {
     expect(screen.getByRole('button', { name: new RegExp(quickstart.title) })).toBeVisible();
   });
 
-  function copyFirstCommand(): HTMLElement {
+  function copyFirstCommand(): void {
     openTutorials();
     fireEvent.click(screen.getByRole('button', { name: new RegExp(quickstart.title) }));
-    const [first] = screen.getAllByRole('button', {
-      name: 'Copy command to clipboard',
-    });
+    const [first] = screen.getAllByRole('button', { name: 'Copy command' });
     if (!first) throw new Error('the quickstart has a command to copy');
     fireEvent.click(first);
-    return first;
   }
 
-  it('copies a step command, and shows the tick for two seconds', async () => {
-    vi.useFakeTimers();
-    try {
-      const button = copyFirstCommand();
-      expect(writeText).toHaveBeenCalledWith(quickstart.steps.find((s) => s.command)?.command);
-      await act(async () => undefined);
-      await act(() => vi.advanceTimersByTimeAsync(1999));
-      expect(button.querySelector('.text-status-success')).not.toBeNull();
-      await act(() => vi.advanceTimersByTimeAsync(1));
-      expect(button.querySelector('.text-status-success')).toBeNull();
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it('claims nothing was copied when the clipboard refuses', async () => {
-    writeText.mockRejectedValue(new DOMException('Write permission denied.'));
-    const button = copyFirstCommand();
-    await act(async () => undefined);
-    expect(button.querySelector('.text-status-success')).toBeNull();
-  });
-
-  it('leaves no timer running once it is closed', async () => {
-    const clear = vi.spyOn(globalThis, 'clearTimeout');
-    const set = vi.spyOn(globalThis, 'setTimeout');
+  it('copies a step command and says so', async () => {
     copyFirstCommand();
-    await act(async () => undefined);
-    const at = set.mock.calls.findIndex(([, ms]) => ms === 2000);
-    const timer = set.mock.results[at]?.value;
-    expect(timer).toBeDefined();
-    cleanup();
-    expect(clear).toHaveBeenCalledWith(timer);
-    vi.restoreAllMocks();
+    expect(await screen.findByRole('button', { name: 'Copied' })).toBeInTheDocument();
+    expect(writeText).toHaveBeenCalledWith(quickstart.steps.find((s) => s.command)?.command);
+  });
+
+  it('says the copy failed when the clipboard refuses', async () => {
+    writeText.mockRejectedValue(new DOMException('Write permission denied.'));
+    copyFirstCommand();
+    expect(await screen.findByRole('button', { name: 'Copy failed' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Copied' })).toBeNull();
   });
 });
 

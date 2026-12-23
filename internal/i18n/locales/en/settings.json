@@ -105,8 +105,11 @@
       "failed": "Last update attempt failed, {{at}}:",
       "run_active": "Last update attempt waited for a running test or reflector, {{at}}.",
       "reverted": "Rolled back from {{from}} to {{to}}, {{at}}.",
-      "held": "The automatic update skipped the release that was rolled back, {{at}}. Install it here when you want it."
+      "held": "The automatic update skipped the release that was rolled back, {{at}}. Install it here when you want it.",
+      "unsettled": "An update to {{to}} is under way since {{at}}."
     },
+    "cutShort": "An update was cut off",
+    "cutShortDesc": "The update to {{to}} did not finish. Stem finishes it, or puts the previous version back, a few minutes after this computer starts the next time. To do it now, run \"sudo stem update\" on it (on Windows, \"stem update\" as administrator).",
     "rollback": "Roll back to {{version}}",
     "rollbackConfirm": "Roll back",
     "rollbackTitle": "Roll back to version {{version}}",
@@ -117,7 +120,6 @@
     "source": "Source",
     "upToDate": "Stem {{version}} is up to date.",
     "waitingForReflectorIdle": "The install waits for the reflector to go idle. After a minute with no traffic, stem stops the reflector, installs, and starts the reflector again with the same settings.",
-    "waitingForReflectorStop": "The install waits for the reflector. On Windows it runs at the next daily update once the reflector is stopped.",
     "waitingForRun": "The install waits for the running test or reflector to end, then starts."
   },
   "advanced": {
@@ -557,6 +559,7 @@
     "shownOnce": "This is the only time Stem shows this token. Copy it now and keep it somewhere safe.",
     "copy": "Copy",
     "copied": "Copied",
+    "copyFailed": "Copy failed",
     "done": "Done",
     "expired": "Expired",
     "expiresOn": "Expires {{date}}",

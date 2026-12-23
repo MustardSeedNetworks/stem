@@ -38,6 +38,7 @@ function state(overrides: Partial<UpdateState> = {}): UpdateState {
     settings: { mode: 'off', source: '/srv/stem-mirror' },
     availability: null,
     lastAttempt: null,
+    cutShort: false,
     rollback: null,
     pendingAction: null,
     runActive: false,
@@ -179,21 +180,22 @@ describe('UpdateSection', () => {
     expect(screen.queryByTestId('settings-update-install')).toBeNull();
   });
 
-  it.each([
-    ['reflector_in_use', 'waits for the reflector to go idle'],
-    ['reflector_running', 'next daily update once the reflector is stopped'],
-  ] as const)(
-    'says what an install held by the reflector waits for (%s)',
-    async (waitingFor, text) => {
-      daemon({
-        [UPDATE_ENDPOINT]: () =>
-          jsonResponse({ ...available, pendingAction: 'install', runActive: true, waitingFor }),
-      });
-      render(<UpdateSection />);
+  it('says what an install held by the reflector waits for', async () => {
+    daemon({
+      [UPDATE_ENDPOINT]: () =>
+        jsonResponse({
+          ...available,
+          pendingAction: 'install',
+          runActive: true,
+          waitingFor: 'reflector_in_use',
+        }),
+    });
+    render(<UpdateSection />);
 
-      expect(await screen.findByTestId('settings-update-pending')).toHaveTextContent(text);
-    },
-  );
+    expect(await screen.findByTestId('settings-update-pending')).toHaveTextContent(
+      'waits for the reflector to go idle',
+    );
+  });
 
   it('does not show a queued install when nothing newer is available', async () => {
     daemon({
@@ -266,6 +268,7 @@ describe('UpdateSection', () => {
     ['run_active', 'waited for a running test or reflector'],
     ['reverted', 'Rolled back from 0.45.1 to 0.46.0'],
     ['held', 'skipped the release that was rolled back'],
+    ['unsettled', 'An update to 0.46.0 is under way'],
     ['something_new', 'something_new'],
   ])('names the %s outcome', async (outcome, text) => {
     daemon({
@@ -279,6 +282,26 @@ describe('UpdateSection', () => {
     render(<UpdateSection />);
 
     expect(await screen.findByTestId('settings-update-last-attempt')).toHaveTextContent(text);
+  });
+
+  it('says that an update was cut off, and how to finish it', async () => {
+    const lastAttempt = {
+      at: '2026-12-16T03:10:00Z',
+      outcome: 'unsettled',
+      from: '0.45.1',
+      to: '0.46.0',
+    };
+    daemon({ [UPDATE_ENDPOINT]: () => jsonResponse(state({ lastAttempt, cutShort: true })) });
+    const { unmount } = render(<UpdateSection />);
+    const notice = await screen.findByTestId('settings-update-cut-short');
+    expect(notice).toHaveTextContent('The update to 0.46.0 did not finish');
+    expect(notice).toHaveTextContent('sudo stem update');
+    unmount();
+
+    daemon({ [UPDATE_ENDPOINT]: () => jsonResponse(state({ lastAttempt })) });
+    render(<UpdateSection />);
+    await screen.findByTestId('settings-update-last-attempt');
+    expect(screen.queryByTestId('settings-update-cut-short')).toBeNull();
   });
 
   it('says when the source could not be reached, or that Stem is up to date', async () => {

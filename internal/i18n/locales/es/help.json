@@ -405,8 +405,9 @@
     "examples": "Ejemplos",
     "tips": "Consejos",
     "relatedTests": "Pruebas relacionadas",
-    "copyCommand": "Copie este comando al portapapeles para pegarlo en una terminal",
-    "copyCommandAria": "Copiar comando al portapapeles",
+    "copyCommand": "Copiar comando",
+    "copied": "Copiado",
+    "copyFailed": "No se pudo copiar",
     "standardReference": "Referencia de la norma",
     "relatedMethodology": "Metodología relacionada: RFC 2544"
   },

@@ -21,11 +21,6 @@ var errUpdateWaits = apierr.New(apierr.Conflict, "An update is waiting to be ins
 // that nothing has taken [pausedRequestTimeout] after the runs ended is dropped:
 // a trigger that never runs must not keep Stem from testing.
 func (s *Server) updateWaits() bool {
-	// Without a trigger that runs a request at once, refusing a run gains the
-	// update nothing: it waits for the daily task.
-	if !s.pausesReflector {
-		return false
-	}
 	s.updateMu.Lock()
 	defer s.updateMu.Unlock()
 	request, found, err := update.PendingRequest(s.dataDir)

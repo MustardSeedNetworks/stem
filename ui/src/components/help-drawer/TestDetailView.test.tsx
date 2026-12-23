@@ -7,17 +7,14 @@ afterEach(cleanup);
 
 const all = Object.values(tests);
 
-function renderDetail(id: string, simpleMode: boolean, copiedCommand: string | null = null) {
+function renderDetail(id: string, simpleMode: boolean) {
   const test = tests[id];
   if (!test) throw new Error(`no help entry for ${id}`);
   const props = {
     onBack: vi.fn<() => void>(),
-    onCopy: vi.fn<(cmd: string) => void>(),
     onSelectTest: vi.fn<(t: typeof test) => void>(),
   };
-  const view = render(
-    <TestDetailView test={test} simpleMode={simpleMode} copiedCommand={copiedCommand} {...props} />,
-  );
+  const view = render(<TestDetailView test={test} simpleMode={simpleMode} {...props} />);
   return { test, props, ...view };
 }
 
@@ -34,7 +31,7 @@ describe('TestDetailView', () => {
     );
     for (const metric of test.metrics) expect(text).toContain(metric.name);
     for (const example of test.examples) expect(text).toContain(`$ ${example.command}`);
-    expect(screen.queryAllByRole('button', { name: 'Copy command to clipboard' })).toHaveLength(
+    expect(screen.queryAllByRole('button', { name: 'Copy command' })).toHaveLength(
       test.examples.length,
     );
     for (const tip of test.tips) expect(text).toContain(tip);
@@ -74,28 +71,15 @@ describe('TestDetailView', () => {
     );
   });
 
-  it('wires back, copy and related-test selection to its callbacks', () => {
+  it('wires back and related-test selection to its callbacks', () => {
     const { test, props } = renderDetail('rfc2544_throughput', false);
     fireEvent.click(screen.getByTestId('help-back-to-tests'));
     expect(props.onBack).toHaveBeenCalledOnce();
-
-    const [copy] = screen.getAllByRole('button', {
-      name: 'Copy command to clipboard',
-    });
-    if (!copy) throw new Error('rfc2544_throughput has examples');
-    fireEvent.click(copy);
-    expect(props.onCopy).toHaveBeenCalledWith(test.examples[0]?.command);
 
     const relatedId = test.seeAlso.find((ref) => tests[ref]);
     const relatedTest = relatedId ? tests[relatedId] : undefined;
     if (!relatedTest) throw new Error('rfc2544_throughput links a related test');
     fireEvent.click(screen.getByRole('button', { name: relatedTest.name }));
     expect(props.onSelectTest).toHaveBeenCalledWith(relatedTest);
-  });
-
-  it('marks the command that was just copied', () => {
-    const command = tests.rfc2544_throughput?.examples[0]?.command ?? null;
-    const { container } = renderDetail('rfc2544_throughput', false, command);
-    expect(container.querySelectorAll('svg.lucide-check')).toHaveLength(1);
   });
 });

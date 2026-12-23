@@ -6,6 +6,7 @@
 
 import { Alert } from '@mustardseednetworks/ui-shared/Alert';
 import { Button } from '@mustardseednetworks/ui-shared/Button';
+import { CopyButton } from '@mustardseednetworks/ui-shared/CopyButton';
 import { FormField } from '@mustardseednetworks/ui-shared/FormField';
 import { Input } from '@mustardseednetworks/ui-shared/Input';
 import { Modal } from '@mustardseednetworks/ui-shared/Modal';
@@ -36,7 +37,6 @@ export function CreateTokenDialog({ onClose, onCreated }: CreateTokenDialogProps
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const [secret, setSecret] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
 
   const ready = name.trim() !== '' && password !== '' && !busy;
   const create = async (): Promise<void> => {
@@ -72,14 +72,15 @@ export function CreateTokenDialog({ onClose, onCreated }: CreateTokenDialogProps
         data-testid="token-created-dialog"
         footer={
           <>
-            <Button
-              onClick={() => {
-                void navigator.clipboard?.writeText(secret).then(() => setCopied(true));
+            <CopyButton
+              text={secret}
+              labels={{
+                copy: t('settings:tokens.copy'),
+                copied: t('settings:tokens.copied'),
+                failed: t('settings:tokens.copyFailed'),
               }}
               data-testid="token-copy"
-            >
-              {copied ? t('settings:tokens.copied') : t('settings:tokens.copy')}
-            </Button>
+            />
             <Button variant="primary" onClick={onClose} data-testid="token-done">
               {t('settings:tokens.done')}
             </Button>

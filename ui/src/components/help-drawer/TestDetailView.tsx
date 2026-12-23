@@ -19,8 +19,6 @@ interface TestDetailViewProps {
   test: TestHelp;
   simpleMode: boolean;
   onBack: () => void;
-  onCopy: (cmd: string) => void;
-  copiedCommand: string | null;
   onSelectTest: (test: TestHelp) => void;
 }
 
@@ -28,8 +26,6 @@ export function TestDetailView({
   test,
   simpleMode,
   onBack,
-  onCopy,
-  copiedCommand,
   onSelectTest,
 }: TestDetailViewProps): ReactElement {
   const { t } = useTranslation('help');
@@ -137,13 +133,11 @@ export function TestDetailView({
             {test.examples.map((example) => (
               <div key={example.command} className="bg-surface-base rounded-lg pad-sm">
                 <p className="caption mb-tight">{example.desc}</p>
-                <div className="flex items-center justify-between bg-surface-raised pad-xs rounded">
-                  <code className="caption font-mono text-brand-primary">$ {example.command}</code>
-                  <CopyCommandButton
-                    command={example.command}
-                    copiedCommand={copiedCommand}
-                    onCopy={onCopy}
-                  />
+                <div className="flex items-center justify-between gap-2 bg-surface-raised pad-xs rounded">
+                  <code className="caption min-w-0 break-words font-mono text-brand-primary">
+                    $ {example.command}
+                  </code>
+                  <CopyCommandButton command={example.command} />
                 </div>
               </div>
             ))}

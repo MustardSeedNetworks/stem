@@ -282,7 +282,7 @@ COMMANDS:
     tutorial     Step-by-step learning guides
     glossary     Network terminology definitions
     list-tests   Show all available test types (grouped by module)
-    install-ca   Install stem's self-signed root certificate into the OS trust store
+    install-ca   Trust stem's certificate in the OS trust store
     update       Install the newest release in place, with automatic rollback
     open         Open the running Stem in the default browser
     status       Report whether the daemon is running and ready

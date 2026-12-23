@@ -36,12 +36,15 @@ fi
 install -m 644 -o root -g wheel "$SCRIPT_DIR/launchd/com.stem.plist" "$DAEMON_PLIST"
 # The daily update check exits before any network call until an operator
 # runs `stem update --mode automatic` and first-run setup is complete.
-install -m 644 -o root -g wheel "$SCRIPT_DIR/launchd/com.stem.update.plist" "$UPDATE_PLIST"
+for label in com.stem.update com.stem.update-boot; do
+    install -m 644 -o root -g wheel "$SCRIPT_DIR/launchd/$label.plist" "/Library/LaunchDaemons/$label.plist"
+done
 
 # The service creates its setup-code directory afresh, locked down as it
 # requires, even after an earlier manual run left one behind.
 "$INSTALL_DIR/stem" setup reset >/dev/null || true
 launchctl bootstrap system "$DAEMON_PLIST"
+# launchd loads com.stem.update-boot itself, at the next restart.
 launchctl bootstrap system "$UPDATE_PLIST"
 
 sleep 3

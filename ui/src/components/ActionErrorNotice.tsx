@@ -34,6 +34,7 @@ export function ActionErrorNotice({
       requestIdLabel={t('actionError.requestId')}
       copyLabel={t('actionError.copy')}
       copiedLabel={t('actionError.copied')}
+      copyFailedLabel={t('actionError.copyFailed')}
       {...(className === undefined ? {} : { className })}
       {...(testId === undefined ? {} : { 'data-testid': testId })}
     />

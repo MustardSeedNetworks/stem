@@ -235,7 +235,8 @@ Settings). While check is off nothing makes an update request.
   ask for an install but never choose what is installed.
 - `stem-update.path` (Linux) and `WatchPaths` on `com.stem.update` (macOS)
   run `stem update --scheduled` when that file is written. Windows has no
-  path trigger: a request waits for the daily task.
+  path trigger, so the service starts the `Stem Update` task itself. If it
+  cannot, it withdraws the request and says so.
 - `--scheduled` decides from the data directory alone before any network
   call. A request while a run holds the run lock stays in place and records
   `run_active`; the daemon rewrites the request when its last run ends, so
@@ -285,9 +286,8 @@ FR-F4). It supersedes the two opt-ins of the 2026-12-16 amendment.
   update mode. Settings says so before it asks for the password. The verb
   handles a rollback request before any gate or Off check, because it makes
   no network request. An automatic run does not reinstall the release that
-  was rolled back; an Install request does. Windows keeps no rollback point
-  yet (roots#524), and Settings offers none there. This deliberately
-  replaces step 8 of the sequence above, which removed the rollback artifact.
+  was rolled back; an Install request does. This deliberately replaces step 8
+  of the sequence above, which removed the rollback artifact.
 
 ### Amendment 2026-12-22: an update may pause an idle reflector (D-STEM-111)
 
@@ -322,18 +322,13 @@ and never a test run:
   trigger from the run lock. An install counts only while updates are on, and an
   automatic one only while they are automatic and it names a newer release. If
   nothing takes the request within 10 minutes of the last run's end, the daemon
-  drops it and logs `update.request_dropped`. On Windows, where only the daily
-  task takes a request, runs are not refused.
+  drops it and logs `update.request_dropped`.
 - While the reflector holds a newer install back, `GET /api/v1/update`
   reports `waitingFor`, and Settings > Updates says what the install waits
   for.
 - A remote generator that pauses for more than 60 seconds may see one brief
   interruption. That is accepted because automatic installs are opt-in and an
   Install is an administrator's choice.
-- **Windows never pauses.** It has no request-file trigger, so a paused
-  reflector would stay down until the next daily run. There, an install waits
-  for a daily run that finds the reflector stopped
-  (`waitingFor: reflector_running`).
 
 ## Alternatives considered
 
@@ -364,3 +359,24 @@ and never a test run:
   manual reinstall after it.
 - **Unknown install methods.** An install that matches no row in the table is
   refused, never guessed at.
+
+### Amendment 2026-12-22: what an undone update leaves as it is
+
+Undoing an update restores the data directory from before it, with exceptions
+(`KeepOnRollback` in `internal/updatepolicy`): who may sign in (`auth`, `setup`,
+`recovery`), the API tokens, the approved interfaces, and the logs. A changed
+password, a removed passkey or a revoked token stays that way, and the failed
+version's log says why it was undone.
+
+- **The older release reads the newer files.** The credential store has kept its
+  format since roots v0.72.0, which 0.54.0 uses. A release that changes the format
+  has to carry the changes over instead (`update.Updater.AfterRestore`), and may
+  not keep the directory.
+- **There is no older copy of the store.** If a newer release damages it, undoing
+  the update does not repair it. Stem then refuses to start and never offers setup
+  again. The way out is on the machine: restore a backup made with `stem backup`,
+  or, with a readable store, reset the password with the recovery file that
+  `docs/DEPLOYMENT.md` describes.
+- **A command does not change data an update still has to finish with.** `stem
+  setup`, `stem restore` and an offline `stem license` refuse and name the command
+  that finishes the update.

@@ -24,24 +24,10 @@ import (
 
 const updateCommandName = "update"
 
-// updateCmd installs the newest verified release in place, or sets the
-// update mode (ADR-0012).
-func updateCmd(args []string) error {
-	fs := flag.NewFlagSet(updateCommandName, flag.ContinueOnError)
-	var (
-		mode, source string
-		scheduled    bool
-	)
-	fs.StringVar(&mode, "mode", "",
-		`Set the update mode: "off", "check" (check and notify) or "automatic" (install unattended)`)
-	fs.StringVar(&source, "source", "",
-		`Where releases come from: "github", an https:// mirror, or an absolute directory`)
-	fs.BoolVar(&scheduled, "scheduled", false,
-		"Run as the update triggers do: install only what is due, from the saved source")
-	fs.Usage = func() {
-		_, _ = fmt.Fprintln(os.Stderr, `Usage: stem update [--source SOURCE]
+const updateUsage = `Usage: stem update [--source SOURCE]
        stem update --mode off|check|automatic [--source SOURCE]
        stem update --scheduled
+       stem update --settle
 
 Install the newest stem release in place, or set the update mode. Run it as
 root (Administrator on Windows). Settings > Updates does the same from the
@@ -67,19 +53,25 @@ seconds. Only a newer version is ever installed.
 After a successful update the previous release and the state from before it
 are kept as a rollback point, and Settings > Updates offers Roll back. A
 rollback restores both, so everything saved since the update is discarded,
-except the update mode. Windows keeps no rollback point yet.
+except the update mode.
 
 An update never stops a test run. It waits: an Install or Roll back request,
 or an automatic install that a run blocked, stays queued and runs as soon as
-the last run ends (on Windows, at the next daily run). A reflector that is
+the last run ends. A reflector that is
 the only run and has reflected nothing for a minute is paused for an install
-and started again with the same settings afterwards; on Windows an install
-waits for a daily run that finds the reflector stopped.
+and started again with the same settings afterwards.
 
 The update triggers run --scheduled (the stem-update timer and path units on
 Linux, com.stem.update on macOS, the scheduled task on Windows). It acts only
 when an administrator pressed Install or Roll back, or the mode is
 automatic, and otherwise exits before any network call.
+
+A power failure can cut an update off. The boot trigger runs --settle two
+minutes after the next start (on macOS and Windows, at the start), which finishes
+the update or puts the previous version back. It installs nothing else and uses
+no network. "stem update" does the same first, by hand. --settle exits 0 when the
+host ends up on one whole version, the previous one included, and 1 when it could
+not be settled.
 
 Sources:
   github                  the GitHub releases of this product (default)
@@ -87,7 +79,27 @@ Sources:
                           its newest tag in <base>/latest
   /srv/stem-releases      an air-gapped directory with the same layout
 
-Flags:`)
+Flags:`
+
+// updateCmd installs the newest verified release in place, or sets the
+// update mode (ADR-0012).
+func updateCmd(args []string) error {
+	fs := flag.NewFlagSet(updateCommandName, flag.ContinueOnError)
+	var (
+		mode, source string
+		scheduled    bool
+		settle       bool
+	)
+	fs.StringVar(&mode, "mode", "",
+		`Set the update mode: "off", "check" (check and notify) or "automatic" (install unattended)`)
+	fs.StringVar(&source, "source", "",
+		`Where releases come from: "github", an https:// mirror, or an absolute directory`)
+	fs.BoolVar(&scheduled, "scheduled", false,
+		"Run as the update triggers do: install only what is due, from the saved source")
+	fs.BoolVar(&settle, "settle", false,
+		"Run as the boot trigger does: finish an update that was cut off, and nothing else")
+	fs.Usage = func() {
+		_, _ = fmt.Fprintln(os.Stderr, updateUsage)
 		fs.PrintDefaults()
 	}
 	if err := fs.Parse(args); err != nil {
@@ -112,6 +124,7 @@ Flags:`)
 			Source:    source,
 			SourceSet: set["source"],
 			Scheduled: scheduled,
+			Settle:    settle,
 		})
 	}
 	if err != nil {

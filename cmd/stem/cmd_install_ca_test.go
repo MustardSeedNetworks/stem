@@ -29,9 +29,8 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/api"
 )
 
-// writeSelfSignedCert writes a PEM certificate of the shape `stem web`
-// generates (a single-tier self-signed root) into dir and returns its path
-// alongside the DER bytes the fingerprint is taken over.
+// writeSelfSignedCert writes a self-signed PEM certificate into dir and
+// returns its path alongside the DER bytes the fingerprint is taken over.
 func writeSelfSignedCert(t *testing.T, dir string) (string, []byte) {
 	t.Helper()
 
@@ -264,8 +263,8 @@ func TestInstallCAOptionsRecordAndConstrainTheTrust(t *testing.T) {
 func TestInstallCAHostMatchesTheDaemonCertificate(t *testing.T) {
 	const host = "192.0.2.10"
 	cert := daemonCertificate(t, host)
-	if !slices.ContainsFunc(cert.IPAddresses, net.ParseIP(host).Equal) {
-		t.Fatalf("certificate IP SANs %v do not name %s", cert.IPAddresses, host)
+	if !slices.ContainsFunc(cert.PermittedIPRanges, func(n *net.IPNet) bool { return n.IP.Equal(net.ParseIP(host)) }) {
+		t.Fatalf("the certificate may vouch for %v, want %s among them", cert.PermittedIPRanges, host)
 	}
 
 	tests := []struct {
@@ -292,7 +291,7 @@ func TestInstallCAHostMatchesTheDaemonCertificate(t *testing.T) {
 	}
 }
 
-// daemonCertificate is the certificate the daemon bound to host generates.
+// daemonCertificate is the certificate to trust for the daemon bound to host.
 func daemonCertificate(t *testing.T, host string) *x509.Certificate {
 	t.Helper()
 	dir := t.TempDir()
@@ -301,14 +300,9 @@ func daemonCertificate(t *testing.T, host string) *x509.Certificate {
 		filepath.Join(dir, "server.key"), api.CertOptions(host)); err != nil {
 		t.Fatalf("EnsureCertificate: %v", err)
 	}
-	pemBytes, err := os.ReadFile(certPath)
+	cert, err := truststore.ValidateCertFile(certPath)
 	if err != nil {
 		t.Fatalf("read certificate: %v", err)
-	}
-	block, _ := pem.Decode(pemBytes)
-	cert, err := x509.ParseCertificate(block.Bytes)
-	if err != nil {
-		t.Fatalf("parse certificate: %v", err)
 	}
 	return cert
 }

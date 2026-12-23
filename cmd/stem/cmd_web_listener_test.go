@@ -3,20 +3,18 @@
 package main
 
 import (
-	"crypto/sha256"
 	"crypto/tls"
 	"crypto/x509"
-	"encoding/hex"
 	"encoding/json"
-	"encoding/pem"
 	"io"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strconv"
-	"strings"
 	"testing"
 	"time"
+
+	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
 )
 
 // TestWebListenerServesTLSAndRedirectsPlaintext drives the listener a real
@@ -75,8 +73,12 @@ func TestWebListenerServesTLSAndRedirectsPlaintext(t *testing.T) {
 	if decodeErr := json.NewDecoder(resp.Body).Decode(&version); decodeErr != nil {
 		t.Fatalf("decode /__version: %v", decodeErr)
 	}
-	if want := fingerprint(t, certPEM); version.TLSFingerprint != want {
-		t.Errorf("/__version tlsFingerprint = %q, want the served certificate's %q", version.TLSFingerprint, want)
+	want, err := httpserver.FingerprintPEM(certPEM)
+	if err != nil {
+		t.Fatalf("fingerprint: %v", err)
+	}
+	if version.TLSFingerprint != want {
+		t.Errorf("/__version tlsFingerprint = %q, want the trusted certificate's %q", version.TLSFingerprint, want)
 	}
 
 	tls12 := &http.Client{Timeout: 5 * time.Second, Transport: &http.Transport{
@@ -103,21 +105,4 @@ func get(t *testing.T, client *http.Client, url string) *http.Response {
 		t.Fatalf("GET %s: %v", url, err)
 	}
 	return resp
-}
-
-// fingerprint is the SHA-256 of the certificate's DER as colon-separated
-// uppercase hex, the form /__version reports.
-func fingerprint(t *testing.T, certPEM []byte) string {
-	t.Helper()
-	block, _ := pem.Decode(certPEM)
-	if block == nil {
-		t.Fatal("no PEM block in the certificate")
-	}
-	sum := sha256.Sum256(block.Bytes)
-	hexSum := strings.ToUpper(hex.EncodeToString(sum[:]))
-	pairs := make([]string, 0, len(sum))
-	for i := 0; i < len(hexSum); i += 2 {
-		pairs = append(pairs, hexSum[i:i+2])
-	}
-	return strings.Join(pairs, ":")
 }

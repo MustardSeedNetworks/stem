@@ -82,7 +82,6 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
-	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -120,6 +119,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/netif"
 	"github.com/MustardSeedNetworks/stem/internal/runstore"
 	"github.com/MustardSeedNetworks/stem/internal/services/reflector"
+	"github.com/MustardSeedNetworks/stem/internal/updatepolicy"
 	"github.com/MustardSeedNetworks/stem/internal/version"
 )
 
@@ -208,7 +208,7 @@ type Server struct {
 	updates           *update.Checker                     // Looks for a newer release while checking is on (ADR-0012)
 	pauser            reflectorPauser                     // Pauses an idle reflector for a pending install; its worker's alone
 	reflectorHooks    reflectorHooks                      // Test stand-ins for the dataplane reflector; zero in production
-	pausesReflector   bool                                // This platform runs an install request as soon as it is written
+	startUpdate       func(context.Context) error         // Starts the updater on a saved request, where nothing watches the file
 	stateTrust        securedir.Options                   // Who may own dataDir, for the files the daemon keeps there privately
 	changelogMu       sync.Mutex                          // Serializes changelog fetches, so one target is fetched once
 	changelog         UpdateChangelog                     // The last fetched changelog, kept per target (handleUpdateChangelog)
@@ -294,6 +294,13 @@ type ListenAddr struct {
 // administrator's interface approvals: ifapproval.Installed for the service,
 // ifapproval.Own for a daemon run with --interface-policy-file.
 func NewServer(listen ListenAddr, interfaces ifapproval.Store) (*Server, error) {
+	// Before anything under the data directory is opened or created: an update
+	// that was cut off can leave it with entries missing, which would read as a
+	// new install.
+	if err := update.CheckState(updatepolicy.Product(), getDataDir()); err != nil {
+		return nil, err
+	}
+
 	// Initialize license manager. A state Stem cannot use is reported once
 	// here rather than on every gated request; the entitlement consequence is
 	// hasFeature's, which grants only the Free features without a manager.
@@ -392,7 +399,7 @@ func (s *Server) initUpdates(creds credentials) error {
 	s.runGuard = update.NewRunGuard(s.dataDir)
 	s.stateTrust = creds.trust
 	s.runsFreeSince = time.Now()
-	s.pausesReflector = pausesReflectorForUpdates(runtime.GOOS)
+	s.startUpdate = updatepolicy.StartTrigger
 	updates, err := newUpdateChecker(s.dataDir, creds.manager.Claimed)
 	s.updates = updates
 	return err

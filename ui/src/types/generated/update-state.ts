@@ -12,10 +12,11 @@ export interface UpdateState {
   settings: UpdateSettings;
   availability: Availability | null;
   lastAttempt: Status | null;
+  cutShort: boolean;
   rollback: RollbackPoint | null;
   pendingAction: ('install' | 'rollback') | null;
   runActive: boolean;
-  waitingFor: ('reflector_in_use' | 'reflector_running') | null;
+  waitingFor: 'reflector_in_use' | null;
 }
 export interface UpdateSettings {
   mode: ('off' | 'check' | 'automatic') | null;

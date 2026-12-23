@@ -105,8 +105,11 @@
       "failed": "El último intento de actualización falló, {{at}}:",
       "run_active": "El último intento de actualización esperó a una prueba o un reflector en curso, {{at}}.",
       "reverted": "Se volvió de {{from}} a {{to}}, {{at}}.",
-      "held": "La actualización automática omitió la versión que se revirtió, {{at}}. Instálela aquí cuando la quiera."
+      "held": "La actualización automática omitió la versión que se revirtió, {{at}}. Instálela aquí cuando la quiera.",
+      "unsettled": "Una actualización a {{to}} está en curso desde {{at}}."
     },
+    "cutShort": "Una actualización quedó interrumpida",
+    "cutShortDesc": "La actualización a {{to}} no terminó. Stem la termina, o vuelve a la versión anterior, unos minutos después del próximo arranque de este equipo. Para hacerlo ahora, ejecute \"sudo stem update\" en él (en Windows, \"stem update\" como administrador).",
     "rollback": "Volver a {{version}}",
     "rollbackConfirm": "Volver",
     "rollbackTitle": "Volver a la versión {{version}}",
@@ -117,7 +120,6 @@
     "source": "Origen",
     "upToDate": "Stem {{version}} está al día.",
     "waitingForReflectorIdle": "La instalación espera a que el reflector quede inactivo. Tras un minuto sin tráfico, stem detiene el reflector, instala y vuelve a iniciar el reflector con la misma configuración.",
-    "waitingForReflectorStop": "La instalación espera al reflector. En Windows se ejecuta en la siguiente actualización diaria, una vez detenido el reflector.",
     "waitingForRun": "La instalación espera a que termine la prueba o el reflector en curso y luego comienza."
   },
   "advanced": {
@@ -557,6 +559,7 @@
     "shownOnce": "Stem muestra este token solo esta vez. Cópielo ahora y guárdelo en un lugar seguro.",
     "copy": "Copiar",
     "copied": "Copiado",
+    "copyFailed": "No se pudo copiar",
     "done": "Listo",
     "expired": "Caducado",
     "expiresOn": "Caduca el {{date}}",

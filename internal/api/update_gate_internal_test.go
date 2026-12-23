@@ -18,14 +18,13 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/version"
 )
 
-// gateServer is a server of release 0.50.0 on a platform that installs at once.
+// gateServer is a server of release 0.50.0.
 func gateServer(t *testing.T) (*Server, string) {
 	t.Helper()
 	running := version.Version
 	version.Version = "v0.50.0"
 	t.Cleanup(func() { version.Version = running })
 	s, bearer, _ := updateServer(t)
-	s.pausesReflector = true
 	return s, bearer
 }
 
@@ -80,23 +79,6 @@ func TestWhichRequestsHoldRunsBack(t *testing.T) {
 				t.Error("a new request was dropped")
 			}
 		})
-	}
-}
-
-// Where only a daily task installs, a refused run would help no update.
-func TestARequestForTheDailyTaskHoldsNothingBack(t *testing.T) {
-	s, _ := gateServer(t)
-	s.pausesReflector = false
-	ask(t, s, update.Request{
-		Action: update.ActionRollback, Trigger: update.TriggerRequest,
-		RequestedAt: time.Now().Add(-time.Hour),
-	})
-	s.runsFreeSince = time.Now().Add(-time.Hour)
-	if s.updateWaits() {
-		t.Error("runs are held back")
-	}
-	if _, found := readRequest(t, s.dataDir); !found {
-		t.Error("the request for the daily task was dropped")
 	}
 }
 

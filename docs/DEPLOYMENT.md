@@ -427,6 +427,17 @@ profile on macOS, a `.crt` on Windows and Linux. Nothing runs on the Stem host,
 so this works from a remote browser. `stem install-ca` is for this host's own
 system store, which `curl` and other local clients read.
 
+Stem generates two certificates: the one it serves, and the authority that signed
+it. The authority is what you trust. It can only vouch for this host's own names,
+and its private key was discarded once it had signed.
+
+To replace both, for example when the service's private key may have been copied,
+run `sudo stem install-ca --new-certificate` and restart the service. The restart
+makes a new key, certificate and authority. The old authority stays trusted where
+it was, and whoever has the old key can still pose as this host there. So run
+`sudo stem install-ca` again on this host, which removes the old authority, and
+remove it from the trust store of every other computer before trusting the new one.
+
 ### Reflector Mode (CLI)
 
 The daemon runs the reflector; `stem reflect` asks it to start one, so the
@@ -703,11 +714,11 @@ automatic install a run blocked, waits and starts as soon as the run ends.
 While it waits, Stem starts no new test, device check, campaign or reflector, so
 one after the other cannot hold it back. If nothing has picked the update up 10
 minutes after the last run ended, Stem drops the request, says so in the log
-(`update.request_dropped`) and starts tests again. A
-reflector that is the only run and has reflected nothing for a minute is
+(`update.request_dropped`) and starts tests again.
+
+A reflector that is the only run and has reflected nothing for a minute is
 paused for a newer release and started again with the same settings
-afterwards. Windows does neither: there an install waits for a daily run that
-finds no test and no reflector running.
+afterwards.
 
 After a successful update the verb keeps the previous release and a copy of
 the state from before it, beside the data directory (`/var/lib/.stem-rollback`
@@ -716,7 +727,6 @@ Settings then offers **Roll back to** the previous version, with the password.
 A rollback restores that release _and that state_: everything saved since the
 update (results, users, passwords) is discarded, except the update mode. An
 automatic run does not reinstall a release that was rolled back; Install does.
-Windows keeps no rollback point yet.
 
 The same mode from a script on the host:
 
@@ -739,7 +749,14 @@ any network call. Each attempt's outcome shows under Updates.
 | ------- | --------- | -------------- | ------- |
 | `.deb` / `.rpm` | `stem-update.timer` | `stem-update.path`, both enabled by the package | `journalctl -u stem-update` |
 | macOS `.pkg` / tarball | `/Library/LaunchDaemons/com.stem.update.plist` | the same daemon (`WatchPaths`) | `/usr/local/stem/logs/update.log` |
-| Windows `.msi` | the `Stem Update` task, registered by the MSI | waits for the daily task | the task's history |
+| Windows `.msi` | the `Stem Update` task, registered by the MSI | the service starts the same task | the task's history |
+
+**After a power failure.** An update that lost power is finished, or undone, a few
+minutes after the host starts again, whatever the update mode is. A trigger of its
+own runs `stem update --settle`: `stem-update-boot.timer` on Linux, two minutes
+after a boot, and `com.stem.update-boot` on macOS. It installs no other release and
+uses no network. Until then Stem may not start, and says so in its log. To do it
+at once, run `sudo stem update`.
 
 The `.deb` asks once at install whether to turn automatic updates on, and the
 answer defaults to no. A noninteractive install (`DEBIAN_FRONTEND=noninteractive`,
@@ -851,6 +868,7 @@ command.
 | `sudo stem reflect -i IFACE`, `sudo stem test …` | **UI.** Use the Reflector page and the test pages. The commands are for scripts on the daemon's host. They need root or the `stem` account because they read the daemon's local credential, which is mode 0600. |
 | `sudo stem reflect … --at-boot` | **UI.** Use **Start at boot** on the Reflector page, or the Reflector role during first-run setup. The command stays for scripted installs. |
 | `sudo stem install-ca` | **UI.** Use **Settings > Daemon > Trust this certificate**, or the link under the sign-in form. It downloads the certificate for the computer you browse from. `install-ca` stays for the Stem host's own system store, which `curl` and other local clients read. The installers run it for you. |
+| `sudo stem install-ca --new-certificate` | **CLI only.** It cuts off every computer that trusted the old certificate, so it is run on the Stem host, on purpose. |
 | `sudo stem update --mode off/check/automatic` | **UI.** Use **Settings > Updates**. |
 | `sudo stem update` (install now) | **UI.** Use **Install** under **Settings > Updates**, which also shows the release notes and offers **Roll back** after an update. |
 | `sudo stem update --mode check --source DIR` | **Stays.** An offline update directory is install-time configuration for an air-gapped site. Settings shows the source. |

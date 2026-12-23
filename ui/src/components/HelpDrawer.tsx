@@ -59,7 +59,6 @@ export function HelpDrawer({
     initialTestId ? (tests[initialTestId] ?? null) : null,
   );
   const [selectedTutorial, setSelectedTutorial] = useState<Tutorial | null>(null);
-  const [copiedCommand, setCopiedCommand] = useState<string | null>(null);
   const buildVersion = useBuildVersion();
   const searchRef = useRef<HTMLInputElement>(null);
   // Runs after the drawer's own focus-in, so the search box wins: help is
@@ -67,21 +66,6 @@ export function HelpDrawer({
   useEffect(() => {
     if (isOpen) searchRef.current?.focus();
   }, [isOpen]);
-
-  useEffect(() => {
-    if (copiedCommand === null) return;
-    const timer = setTimeout(() => setCopiedCommand(null), 2000);
-    return (): void => clearTimeout(timer);
-  }, [copiedCommand]);
-
-  const copyCommand = (command: string): void => {
-    // A refused or missing clipboard (plain HTTP) leaves the command selectable
-    // by hand; a tick would claim it was copied.
-    navigator.clipboard?.writeText(command).then(
-      () => setCopiedCommand(command),
-      () => undefined,
-    );
-  };
 
   // Filter tests and glossary based on search
   const matchingTests = searchQuery ? new Set(searchTests(searchQuery)) : null;
@@ -163,8 +147,6 @@ export function HelpDrawer({
             test={selectedTest}
             simpleMode={simpleMode}
             onBack={(): void => setSelectedTest(null)}
-            onCopy={copyCommand}
-            copiedCommand={copiedCommand}
             onSelectTest={setSelectedTest}
           />
         )}
@@ -174,8 +156,6 @@ export function HelpDrawer({
           <TutorialDetailView
             tutorial={selectedTutorial}
             onBack={(): void => setSelectedTutorial(null)}
-            onCopy={copyCommand}
-            copiedCommand={copiedCommand}
           />
         )}
 
