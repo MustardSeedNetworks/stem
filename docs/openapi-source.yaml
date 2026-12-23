@@ -268,6 +268,30 @@ operations:
   DELETE /api/v1/runs/{id}:
     summary: Delete one stored run
     tags: [Runs]
+  GET /api/v1/devices:
+    summary: List the saved reflectors
+    description: >
+      By name. An address is where test traffic goes; it does not prove which
+      reflector answers there.
+    tags: [Devices]
+  POST /api/v1/devices:
+    summary: Save a reflector
+    description: >
+      Takes {name, address, port}. The address is the IPv4 address of one host,
+      not a host name; the port is the UDP port it answers on. The name, and the
+      address with its port, must differ from every other device's. Needs a Pro
+      license.
+    tags: [Devices]
+  PUT /api/v1/devices/{id}:
+    summary: Change a saved reflector
+    description: >
+      Takes {name, address, port}, all three. Needs a Pro license.
+    tags: [Devices]
+  DELETE /api/v1/devices/{id}:
+    summary: Remove a saved reflector
+    description: >
+      Its stored runs stay. Needs no license.
+    tags: [Devices]
   GET /api/v1/tokens:
     summary: List the API tokens in force
     tags: [Authentication]

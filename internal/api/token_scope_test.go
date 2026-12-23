@@ -34,6 +34,10 @@ func tokenRoutesAllowed() map[string]apitoken.Scope {
 		"GET /api/v1/reflector/stats": apitoken.Read,
 		"GET /api/v1/runs":            apitoken.Read,
 		"GET /api/v1/runs/{id}":       apitoken.Read,
+		"GET /api/v1/devices":         apitoken.Read,
+		"POST /api/v1/devices":        apitoken.Run,
+		"PUT /api/v1/devices/{id}":    apitoken.Run,
+		"DELETE /api/v1/devices/{id}": apitoken.Run,
 		"POST /api/v1/test/start":     apitoken.Run,
 		"POST /api/v1/test/stop":      apitoken.Run,
 	}

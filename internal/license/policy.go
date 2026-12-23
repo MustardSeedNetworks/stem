@@ -101,6 +101,10 @@ const (
 	// FeatureAPITokens is the Pro grant for programmatic access: creating API
 	// tokens, and using them.
 	FeatureAPITokens = "api_tokens"
+
+	// FeatureCampaigns is the Pro grant for testing several devices: the saved
+	// device list.
+	FeatureCampaigns = "campaigns"
 )
 
 // FreeFeatures returns the features a Reflector (tier 1) token grants.
@@ -114,6 +118,7 @@ func FreeFeatures() []string {
 func ProFeatures() []string {
 	return append(FreeFeatures(),
 		FeatureAPITokens,
+		FeatureCampaigns,
 		FeatureMEF,
 		FeatureRFC2544,
 		FeatureRFC2889,

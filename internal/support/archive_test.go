@@ -36,6 +36,7 @@ func managedFiles() map[string]string {
 		"auth/credential.key":     "KEY-FILE",
 		"reflector.json":          `{"interface":"eth0"}`,
 		"update.json":             `{"automatic":false}`,
+		"devices.json":            `{"format":1,"devices":[]}`,
 		"cli/daemon.json":         `{"url":"https://127.0.0.1:8444","token":"t"}`,
 		".license":                "MSN1.payload.signature",
 		"certs/server.crt":        "CERT",
@@ -126,7 +127,7 @@ func TestBackupCarriesExactlyTheManagedState(t *testing.T) {
 	got := entryNames(t, backupOf(t, dir))
 	want := []string{
 		".license", "auth/credential.key", "auth/credentials.sealed",
-		"certs/server.crt", "certs/server.key", "cli/daemon.json", "reflector.json",
+		"certs/server.crt", "certs/server.key", "cli/daemon.json", "devices.json", "reflector.json",
 		"report/signing.pem", "runs/stem-0a-1.json", "update.json",
 	}
 	if !slices.Equal(got, want) {

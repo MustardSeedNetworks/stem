@@ -136,6 +136,12 @@ func schemaTargets() []schemaTarget {
 			title:    "APITokenList",
 		},
 		{
+			// The Devices page: the saved reflectors.
+			value:    &api.DeviceList{},
+			filename: "device-list.schema.json",
+			title:    "DeviceList",
+		},
+		{
 			// A new token, the only answer that carries one.
 			value:    &api.TokenCreated{},
 			filename: "api-token-created.schema.json",

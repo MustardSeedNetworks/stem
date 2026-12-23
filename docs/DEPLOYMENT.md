@@ -236,6 +236,18 @@ could not save are lost when it stops.
 browser. They are not carried over. If you need them, export them from
 **Results** before you upgrade.
 
+### Saved devices
+
+**Devices** keeps up to 100 reflectors, each with a name, an IPv4 address and a
+UDP port. You enter them by hand: Stem does not search the network, and does not
+take host names or IPv6 addresses. A result for a saved device says which address
+answered, not which machine: nothing in a unicast test proves that.
+
+The list is `devices.json` in the data directory. It survives a restart and is
+in `stem backup`; `stem restore` replaces it. If the file cannot be read, Stem
+logs `event=device.list_unusable` and refuses to use or change the list until you
+restore a backup, or stop Stem, delete the file and start Stem again.
+
 ### API tokens
 
 A script signs in to Stem with an API token instead of a browser session. API
@@ -837,7 +849,7 @@ command.
 | `stem status [--json]` | Reports whether the daemon is running and ready, from `/__version` and `/health/ready` |
 | `stem logs [-f] [-n N]` | Shows the end of the service log: the systemd journal on Linux, `<data directory>/logs/stem.log` on macOS; `--file` names any other log |
 | `stem support-bundle [-o FILE]` | Writes a redacted diagnostics archive for support; read it before sending |
-| `stem backup [-o FILE]` | Archives the daemon's state: administrator credential store (sealed account and its key), reflector and update settings, TLS pair, report signing key, license, published descriptor, run history |
+| `stem backup [-o FILE]` | Archives the daemon's state: administrator credential store (sealed account and its key), reflector and update settings, saved devices, TLS pair, report signing key, license, published descriptor, run history |
 | `stem report verify FILE` | Checks that a PDF report is exactly the file a Stem signed, and prints the signing key's fingerprint |
 | `stem restore ARCHIVE` | Replaces the state from a backup and adds its runs to those on the host; refused while the daemon runs, and the previous state is kept beside the data directory |
 | `stem version [--json]` | Prints the build; `--json` is the document the daemon serves at `/__version` |

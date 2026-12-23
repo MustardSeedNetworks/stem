@@ -235,6 +235,7 @@ func (s *Server) initStateFromDataDir() error {
 		return err
 	}
 	s.runs = runs
+	s.devices = openDevices(s.dataDir)
 	if s.apiTokens, err = openAPITokens(s.dataDir, s.stateTrust); err != nil {
 		return err
 	}
