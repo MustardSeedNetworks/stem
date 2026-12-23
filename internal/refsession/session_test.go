@@ -126,6 +126,7 @@ func serveOn(
 	}
 	server := refsession.NewServer(paired, refsession.ServerConfig{
 		Limits: limits, Observer: j, Prepare: prepare, Stream: echo,
+		State: func() refsession.State { return refsession.State{Running: true, LinkMbps: 2500} },
 	})
 	server.WarnAfterForTest(warnAfter)
 	served := make(chan error, 1)

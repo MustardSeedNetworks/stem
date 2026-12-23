@@ -23,6 +23,9 @@ func (c *Client) TokenForTest(ctx context.Context) ([]byte, error) {
 // LetGoWithinForTest is how long the end of a session may keep its connection.
 const LetGoWithinForTest = letGoWithin
 
+// CheckEveryForTest is how often a check is answered.
+const CheckEveryForTest = checkEvery
+
 // SayGoodbyeForTest says goodbye and keeps every connection open.
 func (c *Client) SayGoodbyeForTest() error { return c.send(msgGoodbye) }
 
@@ -39,7 +42,7 @@ func GreetForTest(t *testing.T, code pairing.Code, request Request) net.Conn {
 		t.Fatal(err)
 	}
 	c := Client{conn: conn}
-	if err = c.greet(t.Context(), code.Secret, request); err != nil {
+	if err = c.greet(code.Secret, request); err != nil {
 		t.Fatal(err)
 	}
 	return conn

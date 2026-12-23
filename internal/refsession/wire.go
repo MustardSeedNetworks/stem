@@ -28,6 +28,8 @@ const (
 	msgAlive                          // both ways, to keep the session open
 	msgToken                          // test master asks for, and reflector gives, a stream token
 	msgGoodbye                        // either side ends the session
+	msgCheck                          // test master: the secret, and whether the reflector is ready
+	msgChecked                        // reflector: how it is
 
 	headerSize  = 3
 	maxBodySize = 1024
@@ -35,7 +37,7 @@ const (
 
 var errProtocol = errors.New("the other side does not speak this version of the Stem session protocol")
 
-func (t messageType) valid() bool { return t >= msgHello && t <= msgGoodbye }
+func (t messageType) valid() bool { return t >= msgHello && t <= msgChecked }
 
 func writeMessage(w io.Writer, t messageType, body any) error {
 	encoded, err := json.Marshal(body)
@@ -108,6 +110,21 @@ const (
 type hello struct {
 	Secret  []byte  `json:"secret"`
 	Request Request `json:"request"`
+}
+
+// check asks how the reflector is. It starts no session.
+type check struct {
+	Secret []byte `json:"secret"`
+}
+
+// State is how a reflector is, for its test master.
+type State struct {
+	// Running is whether it would answer a test now.
+	Running bool `json:"running"`
+	// LinkMbps is how fast its link is, or 0 when it does not know.
+	LinkMbps float64 `json:"linkMbps"`
+	// MaxMbps is the operator's limit for this pairing.
+	MaxMbps float64 `json:"maxMbps"`
 }
 
 type welcome struct {
