@@ -30,6 +30,9 @@
     "mef": {
       "whenToUse": "Comprobar un servicio MEF frente a sus límites"
     },
+    "rfc6349_throughput": {
+      "whenToUse": "Averiguar qué pueden lograr realmente las transferencias y las aplicaciones en una ruta."
+    },
     "pathcheck_throughput": {
       "whenToUse": "Comprobar que una ruta transporta la tasa contratada."
     },
@@ -504,6 +507,15 @@
           "frameSizeHelp": "Tamaño de la trama Ethernet, al menos 70 bytes.",
           "intervalHelp": "Tiempo entre tramas."
         }
+      },
+      "rfc6349": {
+        "bottleneckMbpsHelp": "La tasa del enlace más lento de la ruta, o la contratada. 0 es la tasa de la línea.",
+        "windowBytesHelp": "Se fija en ambos extremos, por flujo. 0 la deja al sistema operativo, como en una transferencia normal.",
+        "streamsHelp": "Conexiones TCP simultáneas, en cada sentido.",
+        "durationHelp": "RFC 6349 pide más de 30 segundos, para llenar las colas de la ruta.",
+        "maxTransferTimeRatioHelp": "Cuántas veces el tiempo ideal puede tardar una transferencia. 1 es lo ideal; 0 es sin límite.",
+        "minEfficiencyPctHelp": "La parte de los datos que no se envió dos veces. 0 es sin límite.",
+        "maxBufferDelayPctHelp": "Cuánto puede crecer el tiempo de ida y vuelta con carga. 0 es sin límite."
       }
     }
   }

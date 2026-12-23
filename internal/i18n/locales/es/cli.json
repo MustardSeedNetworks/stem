@@ -88,6 +88,11 @@
       "name": "Benchmarking Methodology for LAN Switching Devices",
       "description": "Throughput y tasas de reenvío entre dos puertos del switch."
     },
+    "rfc6349": {
+      "code": "RFC 6349",
+      "name": "Marco para Pruebas de Throughput TCP",
+      "description": "Lo que logra TCP en una ruta, con un reflector emparejado."
+    },
     "pathcheck": {
       "code": "Ruta (UDP)",
       "name": "Comprobaciones de ruta con tramas UDP",

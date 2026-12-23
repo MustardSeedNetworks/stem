@@ -274,6 +274,14 @@
         "desc": "Tráfico configurable",
         "tooltip": "Generar patrones de tráfico personalizados con tamaño de trama, tasa y duración configurables."
       }
+    },
+    "rfc6349": {
+      "title": "Throughput TCP (RFC 6349)",
+      "throughput": {
+        "name": "Throughput TCP, Reflector Emparejado",
+        "desc": "Lo que logra TCP en cada sentido, retransmisiones y colas",
+        "tooltip": "Medir lo que logra una transferencia TCP real, con el TCP del sistema operativo en ambos extremos. Necesita un reflector emparejado."
+      }
     }
   },
   "testConfig": {
@@ -476,6 +484,18 @@
         "weight": "Los pesos deben ser números enteros de 1 a 1000.",
         "duplicate": "Cada tamaño de trama puede aparecer una sola vez."
       }
+    },
+    "rfc6349": {
+      "pathTitle": "Ruta",
+      "limitsTitle": "Límites",
+      "limitsNote": "RFC 6349 no fija límites. Sin ninguno, una prueba da sus cifras, sin aprobar ni fallar.",
+      "bottleneckMbps": "Enlace más lento (Mbps)",
+      "windowBytes": "Ventana TCP (bytes)",
+      "streams": "Flujos",
+      "duration": "Duración en cada sentido (s)",
+      "maxTransferTimeRatio": "Relación máxima de tiempo de transferencia",
+      "minEfficiencyPct": "Eficiencia TCP mínima (%)",
+      "maxBufferDelayPct": "Retardo de búfer máximo (%)"
     }
   },
   "daemon": {

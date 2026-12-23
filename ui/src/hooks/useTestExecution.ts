@@ -15,6 +15,7 @@ import type { PathCheckConfig } from '../components/PathCheckConfigForm';
 import type { ProbeConfig } from '../components/ProbeConfigForm';
 import type { RFC2544Config } from '../components/RFC2544ConfigForm';
 import type { RFC2889Config } from '../components/RFC2889ConfigForm';
+import type { RFC6349Config } from '../components/RFC6349ConfigForm';
 import { useTestProgress } from '../components/TestProgressBar';
 import type { TrafficGenConfig } from '../components/TrafficGenConfigForm';
 import type { TSNConfig } from '../components/TSNConfigForm';
@@ -165,6 +166,7 @@ export function buildTestConfig(
     rfc2544: RFC2544Config;
     rfc2889: RFC2889Config;
     pathCheck: PathCheckConfig;
+    rfc6349: RFC6349Config;
     y1564: Y1564Config;
     probe: ProbeConfig;
     tsn: TSNConfig;
@@ -186,6 +188,7 @@ export function buildTestConfig(
     rfc2544: { rfc2544: mix && imix ? { ...rfc2544, imix } : rfc2544 },
     rfc2889: { rfc2889: configs.rfc2889 },
     pathcheck: { pathCheck: configs.pathCheck },
+    rfc6349: { rfc6349: configs.rfc6349 },
     y1564: { y1564: mix && emix ? { ...y1564, emix } : y1564 },
     // MEF 48/49 service activation is configured by the Y.1564 form.
     mef: { y1564 },
@@ -257,6 +260,7 @@ export function useTestExecution(): UseTestExecution {
     rfc2544Config,
     rfc2889Config,
     pathCheckConfig,
+    rfc6349Config,
     y1564Config,
     probeConfig,
     tsnConfig,
@@ -406,6 +410,7 @@ export function useTestExecution(): UseTestExecution {
           rfc2544: rfc2544Config,
           rfc2889: rfc2889Config,
           pathCheck: pathCheckConfig,
+          rfc6349: rfc6349Config,
           y1564: y1564Config,
           probe: probeConfig,
           tsn: tsnConfig,
@@ -450,6 +455,7 @@ export function useTestExecution(): UseTestExecution {
       rfc2544Config,
       rfc2889Config,
       pathCheckConfig,
+      rfc6349Config,
       selectedInterface,
       trafficGenConfig,
       tsnConfig,

@@ -30,6 +30,9 @@
     "mef": {
       "whenToUse": "Checking a MEF service against your limits"
     },
+    "rfc6349_throughput": {
+      "whenToUse": "Finding out what file transfers and applications can really achieve on a path"
+    },
     "pathcheck_throughput": {
       "whenToUse": "Checking that a path carries its contracted rate"
     },
@@ -504,6 +507,15 @@
           "frameSizeHelp": "Ethernet frame size, at least 70 bytes.",
           "intervalHelp": "Time between frames."
         }
+      },
+      "rfc6349": {
+        "bottleneckMbpsHelp": "The rate of the slowest link on the path, or the rate the service is sold at. 0 is the line rate.",
+        "windowBytesHelp": "Set at both ends, for each stream. 0 leaves it to the operating system, as an ordinary transfer does.",
+        "streamsHelp": "TCP connections at the same time, each way.",
+        "durationHelp": "RFC 6349 asks for more than 30 seconds, to fill the queues on the path.",
+        "maxTransferTimeRatioHelp": "How many times the ideal time a transfer may take. 1 is ideal; 0 is no limit.",
+        "minEfficiencyPctHelp": "The share of the data that was not sent twice. 0 is no limit.",
+        "maxBufferDelayPctHelp": "How much the round trip may grow under load. 0 is no limit."
       }
     }
   }
