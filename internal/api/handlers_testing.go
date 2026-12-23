@@ -52,20 +52,29 @@ func (s *Server) startRun(req TestStartRequest, by requester) (TestStartResponse
 	return started, nil
 }
 
-func (s *Server) launchRun(req TestStartRequest, by requester) (TestStartResponse, error) {
-	s.testRunMu.Lock()
-	defer s.testRunMu.Unlock()
-
+// planRun is newRunPlan with its refusal as the API answers it.
+func planRun(req TestStartRequest) (*runPlan, error) {
 	plan, err := newRunPlan("", req)
 	if err != nil {
 		// newRunPlan's own text names the step at fault ("unknown test
 		// type: x", "select at least one test").
-		return TestStartResponse{}, apierr.Wrap(
+		return nil, apierr.Wrap(
 			err,
 			apierr.InvalidInput,
 			"The run cannot be planned: "+err.Error()+".",
 			"Choose one or more tests from the list (`stem list-tests` prints them), then start again.",
 		).WithField("tests")
+	}
+	return plan, nil
+}
+
+func (s *Server) launchRun(req TestStartRequest, by requester) (TestStartResponse, error) {
+	s.testRunMu.Lock()
+	defer s.testRunMu.Unlock()
+
+	plan, err := planRun(req)
+	if err != nil {
+		return TestStartResponse{}, err
 	}
 	iface, err := s.checkRun(req, plan.Steps)
 	if err != nil {
