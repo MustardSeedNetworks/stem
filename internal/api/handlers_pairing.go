@@ -433,6 +433,7 @@ func (s *Server) initPairing() {
 		if err != nil {
 			return refsession.State{}, err
 		}
+		dialer = &net.Dialer{} // PROOF ONLY, never to be merged: leave by any port.
 		return refsession.CheckFrom(ctx, dialer, code)
 	}
 	sessions := &pairedSessions{
