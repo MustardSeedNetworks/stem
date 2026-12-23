@@ -70,10 +70,10 @@ func TestAMissThisComputerExplainsIsInconclusive(t *testing.T) {
 		"policing": {
 			above(&Y1564RateCheck{Rate: met}, &Y1564RateCheck{Rate: miss}), service,
 		},
-		"Y.1564 performance":                  {&Y1564PerfResult{FramesTx: 10, Limits: allMarks(false, false, true)}, explained},
+		"Y.1564 performance":                  {&Y1564PerfResult{FramesTx: 10, FramesRx: 10, Limits: allMarks(false, false, true)}, explained},
 		"MEF step":                            {mef(mefStep(true, false), mefStep(false, true)), explained},
 		"MEF, one step explained and one not": {mef(mefStep(false, true), mefStep(false, false)), service},
-		"MEF performance":                     {&MEFPerfResult{FramesTx: 10, Limits: allMarks(false, false, true)}, explained},
+		"MEF performance":                     {&MEFPerfResult{FramesTx: 10, FramesRx: 10, Limits: allMarks(false, false, true)}, explained},
 		"TSN latency":                         {&TSNLatencyResult{Samples: 10, Limits: TSNMarks{MaxLatency: behind, MeanDeviation: met, Loss: met}}, explained},
 		"path check": {
 			&PathThroughputResult{

@@ -3,7 +3,7 @@
 <!-- Translation of TEST_METHODS.md, sentence by sentence, for reports in Spanish.
      A native speaker has not checked it yet.
      It keeps the English names of the parts, which the report code reads.
-     English SHA-256: 4bd7fac30bf9d310b28c6cf735ffbae2f2eb81fc112327c9a137d04aa6af844e -->
+     English SHA-256: 01cd466aa72da6cb6d7b2a45fdcd56df5fd07c787c47ee0c823bfbd917829b2b -->
 
 Qué envía cada prueba de Stem, qué mide y qué significa su resultado. El texto en
 inglés, `TEST_METHODS.md`, es el original.
@@ -51,6 +51,9 @@ inglés, `TEST_METHODS.md`, es el original.
 - **Verdicts.** Aprobado, fallido, sin veredicto o error. Si el equipo que ejecuta
   Stem no puede enviar lo bastante rápido, el resultado lo dice y nunca es un
   aprobado.
+- **A silent reflector.** Cuando no vuelve ninguna trama, el resultado es un error, no un
+  servicio fallido: no se midió nada. Un servicio que responde y después deja de
+  responder sí ha fallado.
 - **A busy computer.** Y.1564, MEF, TSN y la comprobación de throughput de la ruta
   no dan por fallido un servicio por algo que pudo causar el propio equipo que
   ejecuta Stem. Tienen en cuenta que lleguen las tramas que envió antes de tiempo,

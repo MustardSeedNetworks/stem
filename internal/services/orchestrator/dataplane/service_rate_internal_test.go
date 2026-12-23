@@ -27,6 +27,7 @@ func TestServiceBelowItsTargetRateIsNotAPass(t *testing.T) {
 			for i := range y1564Config.Steps {
 				y1564Config.Steps[i] = Y1564StepResult{
 					FramesTx:    10,
+					FramesRx:    10,
 					FramesTimed: 10,
 					Limits:      allMarks(tc.passed, false, false),
 				}
@@ -37,6 +38,7 @@ func TestServiceBelowItsTargetRateIsNotAPass(t *testing.T) {
 			for i := range mefConfig.Steps {
 				mefConfig.Steps[i] = MEFStepResult{
 					FramesTx:    10,
+					FramesRx:    10,
 					FramesTimed: 10,
 					Limits:      allMarks(tc.passed, false, false),
 				}
@@ -47,12 +49,12 @@ func TestServiceBelowItsTargetRateIsNotAPass(t *testing.T) {
 			for name, result := range map[string]modtypes.Judged{
 				"y1564_config": &y1564Config,
 				"y1564_perf": &Y1564PerfResult{
-					FramesTx: 10, FramesTimed: 10, GeneratorLimited: tc.limited,
+					FramesTx: 10, FramesRx: 10, FramesTimed: 10, GeneratorLimited: tc.limited,
 					Limits: allMarks(tc.passed, tc.limited, false),
 				},
 				"mef_config": &mefConfig,
 				"mef_perf": &MEFPerfResult{
-					FramesTx: 10, FramesTimed: 10, GeneratorLimited: tc.limited,
+					FramesTx: 10, FramesRx: 10, FramesTimed: 10, GeneratorLimited: tc.limited,
 					Limits: allMarks(tc.passed, tc.limited, false),
 				},
 			} {

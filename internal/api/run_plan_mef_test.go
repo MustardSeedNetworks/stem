@@ -42,7 +42,7 @@ func (r *mefRecorder) RunMEFConfigTest(cfg *dataplane.MEFConfig) (*dataplane.MEF
 
 func (r *mefRecorder) RunMEFPerfTest(cfg *dataplane.MEFConfig) (*dataplane.MEFPerfResult, error) {
 	r.record(cfg)
-	return &dataplane.MEFPerfResult{FramesTx: 1000, Limits: serviceLimits(true)}, nil
+	return &dataplane.MEFPerfResult{FramesTx: 1000, FramesRx: 1000, Limits: serviceLimits(true)}, nil
 }
 
 func (r *mefRecorder) recorded() []dataplane.MEFConfig {

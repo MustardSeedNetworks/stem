@@ -70,8 +70,8 @@ func (o runOutcome) failure() runFailure {
 	case outcomeNoReturn:
 		return runFailure{
 			Message: "The peer returned no frames.",
-			Hint: "Check that the peer is running a reflector on the same profile and port, " +
-				"and that the path between them carries the traffic.",
+			Hint: "Check that the reflector is running, that its address and port are right, and that its profile is " +
+				"All or Custom: NetAlly and MSN do not answer Stem. Then check that the path carries UDP to that port.",
 		}
 	case outcomeNoNeighbor:
 		return runFailure{
