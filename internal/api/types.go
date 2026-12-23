@@ -479,23 +479,30 @@ type RunPlanStep struct {
 
 // LicenseStatus represents the license status response.
 type LicenseStatus struct {
-	Activated     bool     `json:"activated"`
-	IsTrialMode   bool     `json:"isTrialMode"`
-	Tier          int      `json:"tier"`
-	TierName      string   `json:"tierName"`
-	DaysRemaining int      `json:"daysRemaining"`
-	Features      []string `json:"features"`
-	DeviceHash    string   `json:"deviceHash"`
+	Activated   bool   `json:"activated"`
+	IsTrialMode bool   `json:"isTrialMode"`
+	Tier        int    `json:"tier"`
+	TierName    string `json:"tierName"`
+	// DaysRemaining counts down a trial, or a paid license that has an end.
+	DaysRemaining int `json:"daysRemaining"`
+	// Term is where a paid license stands in its term. "ending" starts 30 days
+	// before the end and "last_days" 7 days before.
+	Term string `json:"term,omitempty" jsonschema:"enum=active,enum=ending,enum=last_days,enum=expired"`
+	// TrialAvailable is whether to offer the trial: never to a host that has
+	// had a license key or a trial.
+	TrialAvailable bool `json:"trialAvailable"`
+	// Features are the ones this host may use now.
+	Features   []string `json:"features"`
+	DeviceHash string   `json:"deviceHash"`
 	// Platform names the host the fingerprint was taken on, which an
 	// operator quotes together with the hash when buying a key.
 	Platform   string `json:"platform,omitempty"`
 	LicenseKey string `json:"licenseKey,omitempty"`
-	// ExpiresAt is the paid activation's expiry. Zero in trial mode and on
-	// an unlicensed host, where DaysRemaining is the number that matters.
+	// ExpiresAt is when the paid license ends or ended. Absent for one without
+	// an end, in a trial and on an unlicensed host.
 	ExpiresAt time.Time `json:"expiresAt,omitzero"`
 	Message   string    `json:"message,omitempty"`
-	// Hint is the next step when the saved license is not in force: the
-	// typed reason's own advice (an expired key, a key for another device).
+	// Hint is the next step when the license is not in force or ends soon.
 	Hint string `json:"hint,omitempty"`
 }
 

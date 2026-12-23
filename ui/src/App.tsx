@@ -182,22 +182,24 @@ function AppContent(): ReactElement {
             under the auth overlays — also avoids briefly exposing the app
             shell and loading routes they can't access. */}
           {isAuthenticated ? (
-            <AppShell
-              version={buildVersion.version}
-              testResult={exec.testResult}
-              testStatus={exec.stats.testStatus}
-              errorHint={exec.stats.errorHint}
-              status={{
-                state: exec.connected ? 'connected' : 'disconnected',
-                label: exec.connected ? t('status.connected') : t('status.disconnected'),
-                detail: exec.connected
-                  ? t('status.connectedDetail')
-                  : t('status.disconnectedDetail'),
-              }}
-              isDark={isDark}
-              onToggleTheme={toggleTheme}
-              onLogout={handleLogout}
-            />
+            <LicenseProvider>
+              <AppShell
+                version={buildVersion.version}
+                testResult={exec.testResult}
+                testStatus={exec.stats.testStatus}
+                errorHint={exec.stats.errorHint}
+                status={{
+                  state: exec.connected ? 'connected' : 'disconnected',
+                  label: exec.connected ? t('status.connected') : t('status.disconnected'),
+                  detail: exec.connected
+                    ? t('status.connectedDetail')
+                    : t('status.disconnectedDetail'),
+                }}
+                isDark={isDark}
+                onToggleTheme={toggleTheme}
+                onLogout={handleLogout}
+              />
+            </LicenseProvider>
           ) : (
             <div className="min-h-screen bg-gradient-to-br from-surface-base via-surface-raised to-surface-deep" />
           )}
@@ -245,13 +247,11 @@ function AppContent(): ReactElement {
 function App(): ReactElement {
   return (
     <RoleProvider>
-      <LicenseProvider>
-        <ToastProvider>
-          <SignInGate>
-            <AppContent />
-          </SignInGate>
-        </ToastProvider>
-      </LicenseProvider>
+      <ToastProvider>
+        <SignInGate>
+          <AppContent />
+        </SignInGate>
+      </ToastProvider>
     </RoleProvider>
   );
 }

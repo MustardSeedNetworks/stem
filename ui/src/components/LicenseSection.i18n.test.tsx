@@ -12,10 +12,19 @@
  */
 import { render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { LicenseProvider } from '../contexts/LicenseContext';
 import i18n from '../i18n';
 import { invalidateCsrfToken } from '../lib/csrf';
 import { useAuthStore } from '../stores/auth-store';
 import { LicenseSection } from './LicenseSection';
+
+function renderSection(): void {
+  render(
+    <LicenseProvider>
+      <LicenseSection />
+    </LicenseProvider>,
+  );
+}
 
 /**
  * Answers the license route with `body` and the CSRF route with a token.
@@ -54,7 +63,7 @@ afterEach(async () => {
 describe('LicenseSection — real locale copy', () => {
   it('renders the English panel, title included', async () => {
     await i18n.changeLanguage('en');
-    render(<LicenseSection />);
+    renderSection();
 
     // 'Activate License' is both the form heading and the button label.
     await waitFor(() => {
@@ -65,7 +74,7 @@ describe('LicenseSection — real locale copy', () => {
 
   it('renders Spanish under es, with no English left behind', async () => {
     await i18n.changeLanguage('es');
-    render(<LicenseSection />);
+    renderSection();
 
     await waitFor(() => {
       expect(screen.getAllByText('Activar Licencia').length).toBeGreaterThan(0);
@@ -85,7 +94,7 @@ describe('LicenseSection — real locale copy', () => {
       features: [],
     });
     await i18n.changeLanguage('es');
-    render(<LicenseSection />);
+    renderSection();
 
     expect(await screen.findByText('Prueba activa')).toBeInTheDocument();
     expect(screen.getByText('Nivel')).toBeInTheDocument();
@@ -101,16 +110,60 @@ describe('LicenseSection — real locale copy', () => {
       isTrialMode: false,
       tier: 2,
       daysRemaining: 0,
+      term: 'active',
       expiresAt: '2027-01-15T00:00:00Z',
       deviceHash: 'abcdef0123456789',
       features: [],
     });
     await i18n.changeLanguage('es');
-    render(<LicenseSection />);
+    renderSection();
 
     expect(await screen.findByText('Con licencia')).toBeInTheDocument();
     expect(screen.getByText('Expira')).toBeInTheDocument();
     expect(screen.queryByText('Licensed')).toBeNull();
     expect(screen.queryByText('Expires')).toBeNull();
+  });
+
+  it('shows an expired key with its date and how to renew, and no trial', async () => {
+    stubLicense({
+      activated: false,
+      isTrialMode: false,
+      tier: 2,
+      tierName: 'Professional',
+      term: 'expired',
+      trialAvailable: false,
+      daysRemaining: 0,
+      licenseKey: '…abcd',
+      expiresAt: '2027-01-15T12:00:00Z',
+      deviceHash: 'abcdef0123456789',
+      features: ['reflector'],
+    });
+    renderSection();
+
+    expect(await screen.findByText('Expired')).toBeInTheDocument();
+    const term = screen.getByTestId('license-term');
+    expect(term).toHaveTextContent('Your license expired on 1/15/2027');
+    expect(term).toHaveTextContent('Your saved results stay.');
+    expect(term).toHaveTextContent('To renew, contact Mustard Seed Networks');
+    expect(screen.getByText('Activate License')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /trial/i })).toBeNull();
+    expect(screen.queryByText('rfc2544')).toBeNull();
+  });
+
+  it('says a license without an end never expires', async () => {
+    stubLicense({
+      activated: true,
+      isTrialMode: false,
+      tier: 2,
+      term: 'active',
+      trialAvailable: false,
+      daysRemaining: 0,
+      deviceHash: 'abcdef0123456789',
+      features: [],
+    });
+    renderSection();
+
+    expect(await screen.findByText('Never')).toBeInTheDocument();
+    expect(screen.queryByText('Activate License')).toBeNull();
   });
 });

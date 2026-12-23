@@ -364,6 +364,7 @@
     "gated": {
       "title": "{{module}} es un módulo Professional",
       "actions": "Inicie una prueba de 14 días con <code>stem license --trial</code> o active una clave Professional con <code2>stem license --activate &lt;KEY&gt;</code2>.",
+      "keyAction": "Active una clave Professional en Ajustes > Licencia o con <code>stem license --activate &lt;KEY&gt;</code>.",
       "modules": {
         "benchmark": {
           "name": "Throughput (RFC 2544)",
@@ -386,6 +387,12 @@
           "pitch": "Throughput y tasa de reenvío entre dos puertos de conmutador según RFC 2889; comprobaciones de ruta UDP; y latency de ida y vuelta frente a límites TSN."
         }
       }
+    },
+    "notice": {
+      "ending_one": "Su licencia termina el {{date}}, dentro de {{count}} día. Después solo funciona el reflector; sus resultados guardados se conservan.",
+      "ending_other": "Su licencia termina el {{date}}, dentro de {{count}} días. Después solo funciona el reflector; sus resultados guardados se conservan.",
+      "expired": "Su licencia venció el {{date}}, por lo que ahora solo funciona el reflector. Sus resultados guardados se conservan.",
+      "renew": "Para renovarla, contacte con Mustard Seed Networks y luego introduzca la clave nueva en Ajustes > Licencia."
     }
   },
   "commandPalette": {

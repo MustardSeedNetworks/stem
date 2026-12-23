@@ -21,12 +21,13 @@ import { Clock, Shield } from 'lucide-react';
 import type { ReactElement } from 'react';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { LICENSE_ENDPOINT } from '../contexts/LicenseContext';
+import { LICENSE_ENDPOINT, useLicense } from '../contexts/LicenseContext';
 import { type ApiError, failureFromResponse, toActionError } from '../lib/apiError';
 import { authFetch } from '../stores/auth-store';
 import type { LicenseStatus } from '../types/generated/license-status';
 import { logWarn } from '../utils/logger';
 import { ActionErrorNotice } from './ActionErrorNotice';
+import { LicenseTerm } from './LicenseNotice';
 
 /**
  * The wire type, generated from the Go DTO rather than re-typed here: the
@@ -79,22 +80,39 @@ interface LicenseStatusProps {
   licenseInfo: LicenseInfo;
 }
 
+/** The state the badge names. */
+function stateLabel({
+  activated,
+  isTrialMode,
+  term,
+  licenseKey,
+}: LicenseInfo):
+  | 'trialActive'
+  | 'licensed'
+  | 'expired'
+  | 'trialEnded'
+  | 'notInForce'
+  | 'notActivated' {
+  if (activated) {
+    return isTrialMode ? 'trialActive' : 'licensed';
+  }
+  if (term === 'expired') {
+    return 'expired';
+  }
+  if (isTrialMode) {
+    return 'trialEnded';
+  }
+  return licenseKey ? 'notInForce' : 'notActivated';
+}
+
 function LicenseStatusBadge({ licenseInfo }: LicenseStatusProps): ReactElement {
   const { t } = useTranslation(['common', 'settings', 'errors']);
   return (
     <div className="flex items-center gap-2">
-      {licenseInfo.activated ? (
-        <StatusPill
-          tone="success"
-          label={
-            licenseInfo.isTrialMode
-              ? t('settings:license.trialActive')
-              : t('settings:license.licensed')
-          }
-        />
-      ) : (
-        <StatusPill tone="warning" label={t('settings:license.notActivated')} />
-      )}
+      <StatusPill
+        tone={licenseInfo.activated ? 'success' : 'warning'}
+        label={t(`settings:license.${stateLabel(licenseInfo)}`)}
+      />
       {licenseInfo.activated ? (
         <span className="text-sm text-text-muted">{tierName(licenseInfo.tier, t)}</span>
       ) : null}
@@ -123,11 +141,13 @@ function LicenseDetails({ licenseInfo }: LicenseStatusProps): ReactElement | nul
           </span>
         </div>
       ) : null}
-      {!licenseInfo.isTrialMode && licenseInfo.expiresAt && (
+      {licenseInfo.isTrialMode ? null : (
         <div className="flex justify-between">
           <span className="text-text-muted">{t('settings:license.expiresAt')}</span>
           <span className="font-medium">
-            {new Date(licenseInfo.expiresAt).toLocaleDateString(locale)}
+            {licenseInfo.expiresAt
+              ? new Date(licenseInfo.expiresAt).toLocaleDateString(locale, { timeZone: 'UTC' })
+              : t('settings:license.never')}
           </span>
         </div>
       )}
@@ -243,6 +263,7 @@ function MessageDisplay({
 
 export function LicenseSection(): ReactElement {
   const { t } = useTranslation(['common', 'settings', 'errors']);
+  const { refresh } = useLicense();
   const [licenseInfo, setLicenseInfo] = useState<LicenseInfo | null>(null);
   const [licenseKey, setLicenseKey] = useState('');
   const [loading, setLoading] = useState(false);
@@ -292,7 +313,7 @@ export function LicenseSection(): ReactElement {
       if (result.ok) {
         setSuccess(result.message);
         afterSuccess();
-        await fetchLicenseStatus();
+        await Promise.all([fetchLicenseStatus(), refresh()]);
       } else {
         setError(result.error);
       }
@@ -325,8 +346,9 @@ export function LicenseSection(): ReactElement {
     );
   };
 
-  const showActivationForm = !licenseInfo?.activated || licenseInfo?.isTrialMode;
-  const showTrialButton = !licenseInfo?.activated;
+  // A license that ends soon can be renewed before its end.
+  const showActivationForm =
+    !licenseInfo?.activated || licenseInfo.isTrialMode || licenseInfo.term !== 'active';
 
   return (
     <Card title={t('settings:license.sectionTitle')} data-testid="license-section">
@@ -334,6 +356,7 @@ export function LicenseSection(): ReactElement {
         {licenseInfo ? (
           <div className="stack">
             <LicenseStatusBadge licenseInfo={licenseInfo} />
+            <LicenseTerm status={licenseInfo} />
             <LicenseDetails licenseInfo={licenseInfo} />
             <LicenseFeatures licenseInfo={licenseInfo} />
           </div>
@@ -347,7 +370,7 @@ export function LicenseSection(): ReactElement {
           <ActivationForm
             licenseKey={licenseKey}
             loading={loading}
-            showTrial={showTrialButton}
+            showTrial={licenseInfo?.trialAvailable === true}
             onKeyChange={setLicenseKey}
             onActivate={handleActivate}
             onStartTrial={handleStartTrial}
