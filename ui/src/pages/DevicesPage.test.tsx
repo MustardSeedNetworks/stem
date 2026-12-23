@@ -286,6 +286,25 @@ describe('probing a device', () => {
     expect(result).toHaveTextContent('on without a reflector on this port');
   });
 
+  it('says when it was the paired reflector that answered', async () => {
+    daemon.probe = () => probed({ answer: 'answered', framesReceived: 5, fingerprint: 'AB:CD' });
+    await open();
+    await userEvent.click(screen.getByTestId('device-probe-a'));
+    const result = await within(row('a')).findByTestId('device-probe-result');
+    expect(result).toHaveTextContent('The paired reflector answered');
+  });
+
+  it('says how to reach a paired reflector that could not be asked', async () => {
+    daemon.devices = [{ ...device('a', 'Bergen', '192.0.2.11'), pairing: { fingerprint: 'AB' } }];
+    daemon.probe = () =>
+      probed({ answer: 'no_answer', framesSent: 0, message: 'Not reached.', hint: 'Allow TCP.' });
+    await open();
+    await userEvent.click(screen.getByTestId('device-probe-a'));
+    const result = await within(row('a')).findByTestId('device-probe-result');
+    expect(result).toHaveTextContent('No answer');
+    expect(result).toHaveTextContent('Not reached. Allow TCP.');
+  });
+
   it('gives the reason of a probe that found out nothing', async () => {
     daemon.probe = () =>
       probed({ answer: 'failed', message: 'No privilege.', hint: 'Run setcap.' });
@@ -437,11 +456,11 @@ describe('what the page says', () => {
     expect(screen.getByTestId('device-add')).toBeDisabled();
   });
 
-  it('claims only an address, in both languages', async () => {
+  it('claims only an address of a device that is not paired, in Spanish too', async () => {
     await i18n.changeLanguage('es');
     daemon.probe = () => probed({ answer: 'answered', framesReceived: 5, rttAvgUs: 1500 });
     await open();
-    expect(screen.getByText(/No demuestra qué reflector es/)).toBeVisible();
+    expect(screen.getByText(/solo indica que algo contesta en esa dirección/)).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Sondear Oslo' }));
     const result = await screen.findByTestId('device-probe-result');
     expect(result).toHaveTextContent('Respondió');

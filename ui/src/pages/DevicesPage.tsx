@@ -308,7 +308,9 @@ function DeviceRow({
           {device.address}:{device.port}
         </p>
         <PairingState pairing={pairing} />
-        <div aria-live="polite">{probe ? <ProbeOutcome probe={probe} /> : null}</div>
+        <div aria-live="polite">
+          {probe ? <ProbeOutcome probe={probe} paired={device.pairing !== undefined} /> : null}
+        </div>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <Button
@@ -365,22 +367,23 @@ function DeviceRow({
   );
 }
 
-function ProbeOutcome({ probe }: { probe: DeviceProbe }): ReactElement {
+function ProbeOutcome({ probe, paired }: { probe: DeviceProbe; paired: boolean }): ReactElement {
   const { t } = useTranslation('pages');
   const locale = useLocale();
   const labels: Record<DeviceProbe['answer'], string> = {
-    answered: t('devices.answered'),
+    answered: probe.fingerprint ? t('devices.answeredPaired') : t('devices.answered'),
     no_answer: t('devices.noAnswer'),
     failed: t('devices.probeFailed'),
   };
   let detail: string;
+  // Nothing is sent to a paired device whose reflector could not be asked who it is.
   if (probe.answer === 'answered') {
     detail = t('devices.returned', { received: probe.framesReceived, sent: probe.framesSent });
     if (probe.rttAvgUs !== undefined) {
       const ms = (probe.rttAvgUs / 1000).toLocaleString(locale, { maximumFractionDigits: 3 });
       detail += ` · ${t('devices.roundTrip', { ms })}`;
     }
-  } else if (probe.answer === 'no_answer') {
+  } else if (probe.answer === 'no_answer' && !(paired && probe.framesSent === 0)) {
     detail = t('devices.noAnswerHint');
   } else {
     detail = [probe.message, probe.hint].filter(Boolean).join(' ');
