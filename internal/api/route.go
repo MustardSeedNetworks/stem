@@ -8,7 +8,7 @@ package api
 // auth, method gate, CSRF, body cap — in its one canonical order, wrapped in
 // request ID, access log and panic recovery. This file supplies only what the
 // order does not decide: the fleet error shape (apierr), its auth middleware, its CSRF
-// session key and its two limiters. Hand-wrapping routes is how
+// session key and its three limiters. Hand-wrapping routes is how
 // POST /api/v1/reflector/config once shipped unauthenticated (#398);
 // scripts/check-route-policy.sh keeps every route on the Registrar.
 

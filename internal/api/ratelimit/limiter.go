@@ -21,7 +21,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 )
 
-// Rate limiting configuration constants. Both limits are per minute and the
+// Rate limiting configuration constants. Each limit is per minute and its
 // burst equals the limit.
 const (
 	// AuthRateLimit is the rate limit for authentication endpoints.
