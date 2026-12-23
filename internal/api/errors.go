@@ -52,6 +52,8 @@ var (
 		"Install the Linux native build (stem-linux-native) on a Linux host to run tests.")
 	errMissingCredential = apierr.New(apierr.Unauthenticated,
 		"The request carried no session.", signInAgain)
+	errSessionRenewed = apierr.New(apierr.Conflict,
+		"Another tab has just renewed this session.", "Try again.")
 	// errSignInRefused answers a wrong username, a wrong password and a
 	// locked account alike. Only the real account can lock (roots
 	// lockout), so a distinct lockout answer would tell a caller the name they
