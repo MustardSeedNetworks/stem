@@ -330,9 +330,11 @@ password: whoever holds it controls the host, and Stem with it.
 
 **Revoking** a token takes effect on the next request and stops a run it
 started. So does its expiry. **Results** names the token that started a run,
-and the record holds its ID. Recovering the password revokes every token.
-Changing it keeps them, unless you tick **Also revoke all API tokens** on the
-form.
+and the record holds its ID. Recovering the password revokes every token and
+cancels every campaign that has yet to start, since someone else may have made
+them. Changing it keeps both, unless you tick **Also revoke all API tokens and
+cancel planned campaigns** on the form. A campaign planned in the browser starts
+under the account's name, also when nobody is signed in.
 
 **When the Pro license ends**, Stem refuses every token but keeps them. They
 work again after a renewal, and you can always revoke them.

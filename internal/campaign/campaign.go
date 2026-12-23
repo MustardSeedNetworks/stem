@@ -92,7 +92,8 @@ type Summary struct {
 	Status Status `json:"status" jsonschema:"enum=scheduled,enum=missed,enum=running,enum=completed,enum=cancelled,enum=interrupted"`
 	// Verdict is a pass only if every device passed. It is absent until the end.
 	Verdict modtypes.Verdict `json:"verdict,omitempty" jsonschema:"enum=pass,enum=fail,enum=inconclusive,enum=error"`
-	// Reason is why the campaign ended early or did not start.
+	// Reason is why the campaign ended early, did not start, or could not start
+	// yet.
 	Reason string `json:"reason,omitempty"`
 	// StartAt is when the campaign was due to start, StartedAt when it did.
 	StartAt   time.Time `json:"startAt"`

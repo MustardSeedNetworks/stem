@@ -16,6 +16,7 @@
 package support
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -249,19 +250,15 @@ func presentRuns(root *os.Root) ([]string, error) {
 	return names, nil
 }
 
-// isScheduled reports whether the campaign in name has yet to start. An old
+// isScheduled reports whether the campaign in data has yet to start. An old
 // backup would bring back one that was cancelled since, and it would then run.
-func isScheduled(root *os.Root, name string) (bool, error) {
-	data, err := root.ReadFile(name)
-	if err != nil {
-		return false, fmt.Errorf("read %s: %w", name, err)
-	}
+func isScheduled(data []byte) bool {
 	var c struct {
 		Status campaign.Status `json:"status"`
 	}
-	// A damaged one is backed up as it is: it cannot start.
+	// A damaged one is carried as it is: it cannot start.
 	_ = json.Unmarshal(data, &c)
-	return c.Status == campaign.Scheduled, nil
+	return c.Status == campaign.Scheduled
 }
 
 // presentCampaigns lists the stored campaigns that have started. Their number
@@ -280,11 +277,11 @@ func presentCampaigns(root *os.Root) ([]string, error) {
 			continue
 		}
 		name := campaign.DirName + "/" + file.Name()
-		scheduled, readErr := isScheduled(root, name)
+		data, readErr := root.ReadFile(name)
 		if readErr != nil {
-			return nil, readErr
+			return nil, fmt.Errorf("read %s: %w", name, readErr)
 		}
-		if !scheduled {
+		if !isScheduled(data) {
 			names = append(names, name)
 		}
 	}
@@ -445,11 +442,22 @@ func stage(
 			return fmt.Errorf("%w: %s is not part of a stem backup", supportbundle.ErrArchive, entry.Name)
 		}
 		var writeErr error
+		body := entry.Body
+		if isCampaign(entry.Name) {
+			data, readErr := io.ReadAll(body)
+			if readErr != nil {
+				return readErr
+			}
+			if isScheduled(data) {
+				return nil // a backup holds none, and it would run
+			}
+			body = bytes.NewReader(data)
+		}
 		switch {
 		case entry.Name == tlsKey, entry.Name == pairing.File, isDevicePairing(entry.Name):
 			writeErr = swap.WriteKey(root, entry.Name, entry.Body, trust)
 		default:
-			writeErr = swap.Write(root, entry.Name, entry.Body, archiveFileMode)
+			writeErr = swap.Write(root, entry.Name, body, archiveFileMode)
 		}
 		if writeErr != nil {
 			return writeErr

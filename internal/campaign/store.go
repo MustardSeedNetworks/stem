@@ -120,8 +120,8 @@ func newestFirst(a, b stored) int {
 	return cmp.Or(cmp.Compare(b.Sequence, a.Sequence), b.StartAt.Compare(a.StartAt), cmp.Compare(b.ID, a.ID))
 }
 
-// Put stores c, new or changed. The change can be read back even when it could
-// not be written, which is the error.
+// Put stores c, new or changed. A change can be read back even when it could not
+// be written, which is the error. A new one that could not be stored is not kept.
 func (s *Store) Put(c Campaign) error {
 	if !idPattern.MatchString(c.ID) {
 		return fmt.Errorf("campaign ID %q cannot name a file", c.ID)
@@ -129,7 +129,8 @@ func (s *Store) Put(c Campaign) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	at := s.indexLocked(c.ID)
-	if at < 0 {
+	isNew := at < 0
+	if isNew {
 		next := uint64(1)
 		if len(s.campaigns) > 0 {
 			next = s.campaigns[0].Sequence + 1
@@ -138,7 +139,12 @@ func (s *Store) Put(c Campaign) error {
 		at = 0
 	}
 	s.campaigns[at].Campaign = c.Clone()
-	return errors.Join(s.write(s.campaigns[at]), s.trimLocked())
+	err := errors.Join(s.write(s.campaigns[at]), s.trimLocked())
+	if err != nil && isNew {
+		s.campaigns = slices.Delete(s.campaigns, 0, 1)
+		return errors.Join(err, s.removeFile(c.ID))
+	}
+	return err
 }
 
 // List returns every campaign's summary, newest first.
@@ -163,7 +169,8 @@ func (s *Store) Get(id string) (Campaign, error) {
 	return s.campaigns[at].Campaign.Clone(), nil
 }
 
-// Delete removes one campaign, or returns [ErrNotFound].
+// Delete removes one campaign, or returns [ErrNotFound]. One whose file cannot be
+// removed is kept, since it would be back after a restart.
 func (s *Store) Delete(id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -171,8 +178,11 @@ func (s *Store) Delete(id string) error {
 	if at < 0 {
 		return ErrNotFound
 	}
+	if err := s.removeFile(id); err != nil {
+		return err
+	}
 	s.campaigns = slices.Delete(s.campaigns, at, at+1)
-	return s.removeFile(id)
+	return nil
 }
 
 func (s *Store) trimLocked() error {

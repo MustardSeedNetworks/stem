@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -43,14 +44,14 @@ func TestAScheduledCampaignStartsAtItsTimeAndNotBefore(t *testing.T) {
 	b := newCampaignBench(t)
 	at := time.Now().Add(time.Hour).UTC()
 	c := b.schedule(t, at)
-	b.s.StartDueCampaignsForTest(at.Add(-time.Second), map[string]string{})
+	b.s.StartDueCampaignsForTest(at.Add(-time.Second))
 	if got := b.get(t, c.ID); got.Status != campaign.Scheduled || len(b.lab.order()) != 0 {
 		t.Fatalf("before its time: %s, sent %v", got.Status, b.lab.order())
 	}
-	b.s.StartDueCampaignsForTest(at, map[string]string{})
+	b.s.StartDueCampaignsForTest(at)
 	assertCampaign(t, b.ended(t, c.ID), campaign.Completed, modtypes.VerdictPass,
 		"tested pass 1, tested pass 1, tested pass 1")
-	b.s.StartDueCampaignsForTest(at.Add(time.Second), map[string]string{})
+	b.s.StartDueCampaignsForTest(at.Add(time.Second))
 	if sent := b.lab.order(); len(sent) != 6 {
 		t.Errorf("it started twice: %v", sent)
 	}
@@ -68,7 +69,7 @@ func TestAMissedStartStaysMissed(t *testing.T) {
 	if got := after.get(t, c.ID); got.Status != campaign.Scheduled {
 		t.Fatalf("after a restart before its time: %s, want scheduled", got.Status)
 	}
-	after.s.StartDueCampaignsForTest(at.Add(time.Minute), map[string]string{})
+	after.s.StartDueCampaignsForTest(at.Add(time.Minute))
 	got := after.get(t, c.ID)
 	assertCampaign(t, got, campaign.Missed, modtypes.VerdictInconclusive, threeNotRun)
 	if !strings.Contains(got.Reason, "not running") || len(b.lab.order()) != 0 {
@@ -84,7 +85,7 @@ func TestAStartAfterAShortRestartIsLoggedAsLate(t *testing.T) {
 	at := time.Now().Add(time.Hour).UTC()
 	for late, want := range map[time.Duration]int{time.Second: 0, 40 * time.Second: 1} {
 		c, before := b.schedule(t, at), len(records("campaign.started_late"))
-		b.s.StartDueCampaignsForTest(at.Add(late), map[string]string{})
+		b.s.StartDueCampaignsForTest(at.Add(late))
 		if done := b.ended(t, c.ID); done.Status != campaign.Completed {
 			t.Errorf("%v late: %s", late, done.Status)
 		}
@@ -104,9 +105,8 @@ func TestAStartWhileAnotherCampaignRuns(t *testing.T) {
 	<-b.lab.holding
 	at := time.Now().Add(time.Hour).UTC()
 	short, long := b.schedule(t, at), b.schedule(t, at.Add(-time.Second))
-	refused := map[string]string{}
-	b.s.StartDueCampaignsForTest(at, refused)
-	b.s.StartDueCampaignsForTest(at.Add(59500*time.Millisecond), refused)
+	b.s.StartDueCampaignsForTest(at)
+	b.s.StartDueCampaignsForTest(at.Add(59500 * time.Millisecond))
 	got := b.get(t, long.ID)
 	assertCampaign(t, got, campaign.Missed, modtypes.VerdictInconclusive, threeNotRun)
 	if !strings.Contains(got.Reason, "one after the other") {
@@ -117,7 +117,7 @@ func TestAStartWhileAnotherCampaignRuns(t *testing.T) {
 	if cancel.Code != http.StatusOK {
 		t.Fatalf("cancel: %d: %s", cancel.Code, cancel.Body)
 	}
-	b.s.StartDueCampaignsForTest(at.Add(59800*time.Millisecond), refused)
+	b.s.StartDueCampaignsForTest(at.Add(59800 * time.Millisecond))
 	if done := b.ended(t, short.ID); done.Status != campaign.Completed {
 		t.Errorf("the campaign that could start within its minute = %s %q", done.Status, done.Reason)
 	}
@@ -132,9 +132,8 @@ func TestAScheduledStartIsCheckedAgain(t *testing.T) {
 	at := time.Now().Add(time.Hour).UTC()
 	c := b.schedule(t, at)
 	b.s.UseLicenseForTest(unlicensed(t))
-	refused := map[string]string{}
-	b.s.StartDueCampaignsForTest(at, refused)
-	b.s.StartDueCampaignsForTest(at.Add(time.Minute), refused)
+	b.s.StartDueCampaignsForTest(at)
+	b.s.StartDueCampaignsForTest(at.Add(time.Minute))
 	got := b.get(t, c.ID)
 	assertCampaign(t, got, campaign.Missed, modtypes.VerdictInconclusive, threeNotRun)
 	if !strings.Contains(got.Reason, "Pro license") || len(b.lab.order()) != 0 {
@@ -159,7 +158,7 @@ func TestAScheduledCampaignCanBeCancelledOrDeleted(t *testing.T) {
 	); w.Code != http.StatusNoContent {
 		t.Errorf("delete: status %d: %s", w.Code, w.Body)
 	}
-	b.s.StartDueCampaignsForTest(at, map[string]string{})
+	b.s.StartDueCampaignsForTest(at)
 	if sent := b.lab.order(); len(sent) != 0 {
 		t.Errorf("sent %v, want nothing", sent)
 	}
@@ -174,7 +173,7 @@ func TestAScheduledCampaignEndsWithItsToken(t *testing.T) {
 	if _, err := b.s.APITokensForTest().Revoke(token.ID); err != nil {
 		t.Fatal(err)
 	}
-	b.s.StartDueCampaignsForTest(at, map[string]string{})
+	b.s.StartDueCampaignsForTest(at)
 	got := b.get(t, c.ID)
 	assertCampaign(t, got, campaign.Cancelled, modtypes.VerdictInconclusive, threeNotRun)
 	if !strings.Contains(got.Reason, "revoked") || len(b.lab.order()) != 0 {
@@ -194,7 +193,7 @@ func TestAScheduledCampaignEndsWithAnExpiredToken(t *testing.T) {
 	c := decoded[campaign.Campaign](t, withToken(
 		t, b.s, secret, http.MethodPost, campaignsPath, b.bodyAt(t, at)), http.StatusCreated)
 	time.Sleep(time.Until(expires) + 50*time.Millisecond)
-	b.s.StartDueCampaignsForTest(at, map[string]string{})
+	b.s.StartDueCampaignsForTest(at)
 	got := b.get(t, c.ID)
 	assertCampaign(t, got, campaign.Cancelled, modtypes.VerdictInconclusive, threeNotRun)
 	if !strings.Contains(got.Reason, "expired") || len(b.lab.order()) != 0 {
@@ -206,20 +205,20 @@ func TestAScheduledCampaignEndsWithAnExpiredToken(t *testing.T) {
 func TestAScheduledStartWhenTheClockIsSet(t *testing.T) {
 	b := newCampaignBench(t)
 	at := time.Now().Add(time.Hour).UTC()
-	c, refused := b.schedule(t, at), map[string]string{}
-	b.s.StartDueCampaignsForTest(at.Add(-time.Second), refused)
-	b.s.StartDueCampaignsForTest(at.Add(2*time.Hour), refused)
+	c := b.schedule(t, at)
+	b.s.StartDueCampaignsForTest(at.Add(-time.Second))
+	b.s.StartDueCampaignsForTest(at.Add(2 * time.Hour))
 	got := b.get(t, c.ID)
 	assertCampaign(t, got, campaign.Missed, modtypes.VerdictInconclusive, threeNotRun)
 	if !strings.Contains(got.Reason, "clock was changed") || len(b.lab.order()) != 0 {
 		t.Errorf("set forward: reason %q, sent %v", got.Reason, b.lab.order())
 	}
 	c = b.schedule(t, at)
-	b.s.StartDueCampaignsForTest(at, refused)
+	b.s.StartDueCampaignsForTest(at)
 	b.ended(t, c.ID)
 	sent := len(b.lab.order())
-	b.s.StartDueCampaignsForTest(at.Add(-time.Hour), refused)
-	b.s.StartDueCampaignsForTest(at, refused)
+	b.s.StartDueCampaignsForTest(at.Add(-time.Hour))
+	b.s.StartDueCampaignsForTest(at)
 	if again := len(b.lab.order()); again != sent {
 		t.Errorf("set back: sent %d tests, then %d; want it started once", sent, again)
 	}
@@ -235,9 +234,8 @@ func TestAScheduledStartChecksTheLineAgain(t *testing.T) {
 	c := decoded[campaign.Campaign](t, deviceCall(
 		t, b.s, b.token, http.MethodPost, campaignsPath, body), http.StatusCreated)
 	b.s.UseLineRateForTest(1e8)
-	refused := map[string]string{}
-	b.s.StartDueCampaignsForTest(at, refused)
-	b.s.StartDueCampaignsForTest(at.Add(time.Minute), refused)
+	b.s.StartDueCampaignsForTest(at)
+	b.s.StartDueCampaignsForTest(at.Add(time.Minute))
 	got := b.get(t, c.ID)
 	assertCampaign(t, got, campaign.Missed, modtypes.VerdictInconclusive, threeNotRun)
 	if !strings.Contains(got.Reason, "100 Mbps line cannot carry") || len(b.lab.order()) != 0 {
@@ -286,5 +284,132 @@ func TestTheNumberOfPlannedCampaignsIsBounded(t *testing.T) {
 	w := deviceCall(t, b.s, b.token, http.MethodPost, campaignsPath, b.bodyAt(t, at))
 	if w.Code != http.StatusConflict || !strings.Contains(w.Body.String(), "waiting to start") {
 		t.Errorf("one more: status %d, want 409: %s", w.Code, w.Body)
+	}
+}
+
+// The start time comes while a cancellation waits for the scheduler: the campaign
+// that has just started is ended, not called over.
+func TestACancelAtTheMomentOfTheStart(t *testing.T) {
+	b := newCampaignBench(t)
+	b.hold("192.0.2.1")
+	c := b.schedule(t, time.Now().Add(time.Hour).UTC())
+	answer := make(chan *httptest.ResponseRecorder, 1)
+	if err := b.s.StartWhileForTest(c.ID, func() {
+		go func() {
+			answer <- deviceCall(t, b.s, b.token, http.MethodPost, campaignsPath+"/"+c.ID+"/cancel", "")
+		}()
+		time.Sleep(100 * time.Millisecond) // long enough to find nothing running
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if got := decoded[campaign.Campaign](t, <-answer, http.StatusOK); got.Status != campaign.Cancelled {
+		t.Errorf("cancelled = %s %q", got.Status, got.Reason)
+	}
+}
+
+// The scheduler's last look comes while Stem stops. What it starts must not
+// outlive the shutdown.
+func TestACampaignStartedDuringTheShutdownIsEnded(t *testing.T) {
+	b := newCampaignBench(t)
+	b.hold("192.0.2.1")
+	at := time.Now().Add(time.Hour).UTC()
+	c := b.schedule(t, at)
+	b.s.UseSchedulerForTest(t.Context(), at)
+	if err := b.s.Shutdown(); err != nil {
+		t.Fatal(err)
+	}
+	got, err := b.s.CampaignsForTest().Get(c.ID)
+	if err != nil || got.Status != campaign.Interrupted {
+		t.Errorf("after the shutdown: %s, %v; want interrupted", got.Status, err)
+	}
+}
+
+// Stem was off at the start time and the token ran out meanwhile. The campaign
+// was missed: the token had not stopped it.
+func TestALateStartIsMissedWhateverBecameOfItsToken(t *testing.T) {
+	b := newCampaignBench(t)
+	secret, token := newToken(t, b.s, apitoken.Run)
+	at := time.Now().Add(time.Hour).UTC()
+	c := decoded[campaign.Campaign](t, withToken(
+		t, b.s, secret, http.MethodPost, campaignsPath, b.bodyAt(t, at)), http.StatusCreated)
+	if _, err := b.s.APITokensForTest().Revoke(token.ID); err != nil {
+		t.Fatal(err)
+	}
+	b.s.StartDueCampaignsForTest(at.Add(3 * time.Hour))
+	got := b.get(t, c.ID)
+	assertCampaign(t, got, campaign.Missed, modtypes.VerdictInconclusive, threeNotRun)
+	if !strings.Contains(got.Reason, "not running") {
+		t.Errorf("reason = %q", got.Reason)
+	}
+}
+
+// What kept a campaign from starting is known after a restart, and forgotten once
+// it does start.
+func TestWhyAStartWaitsSurvivesARestart(t *testing.T) {
+	b := newCampaignBench(t)
+	at := time.Now().Add(time.Hour).UTC()
+	missed, started := b.schedule(t, at), b.schedule(t, at.Add(30*time.Second))
+	b.s.UseLicenseForTest(unlicensed(t))
+	b.s.StartDueCampaignsForTest(at.Add(30 * time.Second))
+	if got := b.get(t, missed.ID); got.Status != campaign.Scheduled || !strings.Contains(got.Reason, "Pro license") {
+		t.Errorf("while it waits: %s %q", got.Status, got.Reason)
+	}
+	if err := b.s.Shutdown(); err != nil {
+		t.Fatal(err)
+	}
+	after := restart(t, b)
+	b.lab.during = func() {
+		if got, err := after.s.CampaignsForTest().Get(started.ID); err != nil || got.Reason != "" {
+			t.Errorf("while it runs it still says %q, %v", got.Reason, err)
+		}
+	}
+	after.s.UseLicenseForTest(proLicense(t))
+	after.s.UseDataplaneAvailabilityForTest(func() (bool, string) { return true, "" })
+	after.s.UseTestExecutorResolver(func(module string) (api.TestExecutorFactory, bool) {
+		return func(string) (api.TestExecutor, error) { return b.lab.executor(module) }, true
+	})
+	after.s.StartDueCampaignsForTest(at.Add(time.Minute))
+	if got := after.get(t, missed.ID); got.Status != campaign.Missed || !strings.Contains(got.Reason, "Pro license") {
+		t.Errorf("missed: %s %q, want what was in the way", got.Status, got.Reason)
+	}
+	if got := after.ended(t, started.ID); got.Status != campaign.Completed || got.Reason != "" {
+		t.Errorf("the one that could start: %s %q", got.Status, got.Reason)
+	}
+}
+
+// Revoking a token ends what it planned at once, so that it takes no place from
+// others.
+func TestRevokingATokenEndsWhatItPlanned(t *testing.T) {
+	b := newCampaignBench(t)
+	secret, token := newToken(t, b.s, apitoken.Run)
+	at := time.Now().Add(time.Hour).UTC()
+	c := decoded[campaign.Campaign](t, withToken(
+		t, b.s, secret, http.MethodPost, campaignsPath, b.bodyAt(t, at)), http.StatusCreated)
+	other := b.schedule(t, at)
+	if w := signedIn(t, b.s, b.token, http.MethodDelete, "/api/v1/tokens/"+token.ID); w.Code != http.StatusNoContent {
+		t.Fatalf("revoke: %d: %s", w.Code, w.Body)
+	}
+	got := b.get(t, c.ID)
+	assertCampaign(t, got, campaign.Cancelled, modtypes.VerdictInconclusive, threeNotRun)
+	if !strings.Contains(got.Reason, "revoked") {
+		t.Errorf("reason = %q", got.Reason)
+	}
+	if got = b.get(t, other.ID); got.Status != campaign.Scheduled {
+		t.Errorf("a campaign somebody else planned: %s", got.Status)
+	}
+}
+
+// A stored plan with a test that no campaign can run is refused at its start.
+func TestAStoredPlanIsCheckedForTheBroadcastTest(t *testing.T) {
+	b := newCampaignBench(t)
+	at := time.Now().Add(time.Hour).UTC()
+	c := b.schedule(t, at)
+	c.Tests = campaign.Plan{RawMessage: json.RawMessage(`[{"testType":"rfc2889_broadcast"}]`)}
+	if err := b.s.CampaignsForTest().Put(c); err != nil {
+		t.Fatal(err)
+	}
+	b.s.StartDueCampaignsForTest(at)
+	if got := b.get(t, c.ID); got.Status != campaign.Scheduled || !strings.Contains(got.Reason, "only the paired reflector") {
+		t.Errorf("campaign = %s %q, want the refusal", got.Status, got.Reason)
 	}
 }

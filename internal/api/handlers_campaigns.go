@@ -165,13 +165,10 @@ func (s *Server) handleCampaignCancel(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	ctx, cancel := context.WithTimeout(r.Context(), campaignCancelWait)
 	defer cancel()
-	ended := s.endCampaign(ctx, id, errCampaignCancelled)
-	if !ended {
-		var err error
-		if ended, err = s.cancelScheduled(id); err != nil {
-			writeError(w, r, err)
-			return
-		}
+	ended, err := s.cancelCampaign(ctx, id)
+	if err != nil {
+		writeError(w, r, err)
+		return
 	}
 	c, err := s.campaigns.Get(id)
 	switch {
@@ -206,18 +203,8 @@ func (s *Server) planCampaign(req CampaignRequest, by requester) (campaign.Campa
 	if err != nil {
 		return none, err
 	}
-	for _, step := range plan.Steps {
-		if step.Module == moduleReflector {
-			return none, apierr.Invalid("tests", "A campaign cannot run the reflector.",
-				"Choose tests that send to a reflector.")
-		}
-		// The paired reflector answers it, whichever device's turn it is, so
-		// every device would get that reflector's result.
-		if certify.NeedsPairing(step.TestType) {
-			return none, apierr.Invalid("tests",
-				"A campaign cannot run "+step.TestType+": only the paired reflector answers it, not each device.",
-				"Leave it out here, and run it by itself on the Certify page.")
-		}
+	if err = checkCampaignSteps(plan.Steps); err != nil {
+		return none, err
 	}
 	if request.Interface, _, err = s.checkRun(request, plan.Steps); err != nil {
 		return none, err
@@ -247,6 +234,24 @@ func (s *Server) planCampaign(req CampaignRequest, by requester) (campaign.Campa
 		Tests:       campaign.Plan{RawMessage: tests},
 		Devices:     devices,
 	}, nil
+}
+
+// checkCampaignSteps refuses the tests that no campaign can run.
+func checkCampaignSteps(steps []RunPlanStep) error {
+	for _, step := range steps {
+		if step.Module == moduleReflector {
+			return apierr.Invalid("tests", "A campaign cannot run the reflector.",
+				"Choose tests that send to a reflector.")
+		}
+		// The paired reflector answers it, whichever device's turn it is, so
+		// every device would get that reflector's result.
+		if certify.NeedsPairing(step.TestType) {
+			return apierr.Invalid("tests",
+				"A campaign cannot run "+step.TestType+": only the paired reflector answers it, not each device.",
+				"Leave it out here, and run it by itself on the Certify page.")
+		}
+	}
+	return nil
 }
 
 // campaignDevices are the saved devices with the given IDs, as they are now:

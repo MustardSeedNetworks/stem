@@ -11,7 +11,7 @@
   },
   "file": {
     "title": "Restablecer su contraseña",
-    "intro": "Restablecerla requiere dos pasos en el equipo donde se ejecuta Stem. La recuperación cierra todas las sesiones y quita las apps de autenticación y las passkeys.",
+    "intro": "Restablecerla requiere dos pasos en el equipo donde se ejecuta Stem. La recuperación cierra todas las sesiones, revoca todos los tokens de API, cancela las campañas programadas y quita las apps de autenticación y las passkeys.",
     "triggerStep": {
       "posix": "Ejecute esto en una terminal del host de Stem para solicitar un token de recuperación.",
       "powershellAdmin": "Ejecute esto en PowerShell como administrador en el host de Stem para solicitar un token de recuperación."
@@ -40,7 +40,7 @@
   },
   "passkey": {
     "title": "Restablecer su contraseña con una passkey",
-    "intro": "Elija una passkey registrada en su cuenta y luego defina una contraseña nueva. Después se cierran todas las sesiones.",
+    "intro": "Elija una passkey registrada en su cuenta y luego defina una contraseña nueva. Después se cierran todas las sesiones, se revocan todos los tokens de API y se cancelan las campañas programadas.",
     "start": "Usar mi passkey",
     "cancel": "Volver al inicio de sesión",
     "password": "Contraseña nueva",

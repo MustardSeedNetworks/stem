@@ -84,6 +84,9 @@ func (s *Server) startCampaign(c campaign.Campaign) (campaign.Campaign, error) {
 	if err != nil {
 		return campaign.Campaign{}, err
 	}
+	if err = checkCampaignSteps(plan.Steps); err != nil {
+		return campaign.Campaign{}, err
+	}
 	if _, err = s.checkRun(request, plan.Steps); err != nil {
 		return campaign.Campaign{}, err
 	}
@@ -109,13 +112,11 @@ func (s *Server) launchCampaign(
 		return campaign.Campaign{}, errUpdateWaits
 	}
 	before := c
-	c.Status, c.StartedAt = campaign.Running, time.Now()
+	c.Status, c.StartedAt, c.Reason = campaign.Running, time.Now(), ""
 	if err = s.campaigns.Put(c); err != nil {
 		release()
 		if before.Status == campaign.Scheduled {
 			_ = s.campaigns.Put(before)
-		} else {
-			_ = s.campaigns.Delete(c.ID)
 		}
 		return campaign.Campaign{}, storageError(err, "The campaign")
 	}

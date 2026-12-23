@@ -3,6 +3,7 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"maps"
 	"net"
@@ -142,8 +143,31 @@ func (s *Server) ReopenAPITokensForTest(t *testing.T) {
 
 // StartDueCampaignsForTest is one look of the scheduler at the start times, at
 // the time given.
-func (s *Server) StartDueCampaignsForTest(now time.Time, refused map[string]string) {
-	s.startDueCampaigns(now, refused)
+func (s *Server) StartDueCampaignsForTest(now time.Time) {
+	s.startDueCampaigns(now)
+}
+
+// StartWhileForTest starts a scheduled campaign as the scheduler does, with
+// meanwhile run while the start is in progress.
+func (s *Server) StartWhileForTest(id string, meanwhile func()) error {
+	s.campaignMu.Lock()
+	defer s.campaignMu.Unlock()
+	meanwhile()
+	c, err := s.campaigns.Get(id)
+	if err != nil {
+		return err
+	}
+	_, err = s.startCampaign(c)
+	return err
+}
+
+// UseSchedulerForTest replaces the background loops by one that looks at the
+// start times once, at now, when it is told to stop.
+func (s *Server) UseSchedulerForTest(ctx context.Context, now time.Time) {
+	s.background = &BackgroundComponents{srv: s, workers: []backgroundWorker{{
+		name: "last-look", run: func(ctx context.Context) { <-ctx.Done(); s.startDueCampaigns(now) },
+	}}}
+	s.background.Start(ctx)
 }
 
 // SetProbeTimeoutForTest changes how long a probe may take.

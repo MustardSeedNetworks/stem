@@ -7,8 +7,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"math"
 	"net"
+	"net/http"
 	"net/netip"
 	"os"
 	"path/filepath"
@@ -69,15 +71,30 @@ func TestACampaignThatCannotBeStoredKeepsNothing(t *testing.T) {
 	}
 }
 
-// A cancellation that is not on disk would be forgotten at a restart, and the
-// tests would run. It is refused, and the campaign can be cancelled again.
-func TestACancellationThatCannotBeStoredIsRefused(t *testing.T) {
-	s := newTestServer(t)
-	c := waitingCampaign("PLANNED")
-	c.StartAt = time.Now().Add(time.Hour)
-	if _, err := s.scheduleCampaign(c); err != nil {
-		t.Fatal(err)
+// planCampaigns schedules a campaign for each ID, an hour from now.
+func planCampaigns(t *testing.T, s *Server, ids ...string) {
+	t.Helper()
+	for _, id := range ids {
+		c := waitingCampaign(id)
+		c.StartAt = time.Now().Add(time.Hour)
+		if _, err := s.scheduleCampaign(c); err != nil {
+			t.Fatal(err)
+		}
 	}
+}
+
+// assertPlanned looks at the campaign PLANNED.
+func assertPlanned(t *testing.T, s *Server, want campaign.Status, state campaign.State) {
+	t.Helper()
+	c, err := s.campaigns.Get("PLANNED")
+	if err != nil || c.Status != want || c.Devices[0].State != state {
+		t.Errorf("campaign = %s %q %+v, %v; want %s, its device %s", c.Status, c.Reason, c.Devices, err, want, state)
+	}
+}
+
+// withoutCampaignDir runs f while nothing can be stored or removed.
+func withoutCampaignDir(t *testing.T, s *Server, f func()) {
+	t.Helper()
 	dir := filepath.Join(s.dataDir, campaign.DirName)
 	if err := os.Rename(dir, dir+".away"); err != nil {
 		t.Fatal(err)
@@ -85,15 +102,84 @@ func TestACancellationThatCannotBeStoredIsRefused(t *testing.T) {
 	if err := os.WriteFile(dir, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if ended, err := s.cancelScheduled("PLANNED"); ended || err == nil {
-		t.Fatalf("cancelled = %v, %v; want the storage error", ended, err)
-	}
+	f()
 	if err := cmp.Or(os.Remove(dir), os.Rename(dir+".away", dir)); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// A cancellation that is not on disk would be forgotten at a restart, and the
+// tests would run. It is refused, and the campaign is as it was.
+func TestACancellationThatCannotBeStoredIsRefused(t *testing.T) {
+	s := newTestServer(t)
+	planCampaigns(t, s, "PLANNED")
+	withoutCampaignDir(t, s, func() {
+		if ended, err := s.cancelScheduled("PLANNED"); ended || err == nil {
+			t.Fatalf("cancelled = %v, %v; want the storage error", ended, err)
+		}
+	})
+	assertPlanned(t, s, campaign.Scheduled, campaign.Waiting)
 	if ended, err := s.cancelScheduled("PLANNED"); !ended || err != nil {
 		t.Fatalf("cancelled again = %v, %v", ended, err)
 	}
+	assertPlanned(t, s, campaign.Cancelled, campaign.NotRun)
+}
+
+// Two requests come for the last place. The second waits for the first and is
+// refused.
+func TestTwoRequestsCannotTakeTheLastPlace(t *testing.T) {
+	s := newTestServer(t)
+	for i := range campaign.MaxScheduled - 1 {
+		planCampaigns(t, s, fmt.Sprint("P", i))
+	}
+	first, second := waitingCampaign("FIRST"), waitingCampaign("SECOND")
+	first.Status, second.StartAt = campaign.Scheduled, time.Now().Add(time.Hour)
+	answer := make(chan error, 1)
+	s.campaignMu.Lock() // the first request is in progress
+	go func() {
+		_, err := s.scheduleCampaign(second)
+		answer <- err
+	}()
+	time.Sleep(100 * time.Millisecond)
+	err := s.campaigns.Put(first)
+	s.campaignMu.Unlock()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = <-answer; !errors.Is(err, errTooManyScheduled) {
+		t.Errorf("the second request: %v, want it refused", err)
+	}
+}
+
+// Whoever had the account may have planned tests for months ahead. Recovering it
+// ends them; an ordinary password change does so only when asked to.
+func TestANewPasswordEndsWhatWasPlanned(t *testing.T) {
+	adminStateEnv(t)
+	s, err := NewServer(ListenAddr{Port: 8444}, testInterfaces(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = s.Shutdown() })
+	planCampaigns(t, s, "PLANNED")
+	token := openRecoveryWindow(t, s)
+	recovered := func() int {
+		return serveOn(
+			s,
+			http.MethodPost,
+			"/api/v1/recovery/complete",
+			recoveryBody(t, token, adminStateRecovered),
+		).Code
+	}
+	withoutCampaignDir(t, s, func() {
+		if code := recovered(); code == http.StatusOK {
+			t.Error("SECURITY: the password was reset beside a campaign that could not be cancelled")
+		}
+	})
+	assertPlanned(t, s, campaign.Scheduled, campaign.Waiting)
+	if code := recovered(); code != http.StatusOK {
+		t.Fatalf("recovery: status %d", code)
+	}
+	assertPlanned(t, s, campaign.Cancelled, campaign.NotRun)
 }
 
 // A fault in the campaign's own worker ends it as interrupted, never as running

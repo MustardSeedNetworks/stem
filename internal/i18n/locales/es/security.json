@@ -101,7 +101,7 @@
       "saved": "Contraseña cambiada. Se cerraron todas las demás sesiones.",
       "tokensStay_one": "{{count}} token de API sigue activo tras el cambio.",
       "tokensStay_other": "{{count}} tokens de API siguen activos tras el cambio.",
-      "revokeTokens": "Revocar también todos los tokens de API"
+      "revokeTokens": "Revocar también todos los tokens de API y cancelar las campañas programadas"
     },
     "passkeys": {
       "heading": "Passkeys",

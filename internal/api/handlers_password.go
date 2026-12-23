@@ -135,7 +135,7 @@ func (s *Server) handleChangePassword(w http.ResponseWriter, r *http.Request) {
 	client := logging.SecurityClientIP(r, s.trustedProxies)
 	var beforeStore func() error
 	if req.RevokeAPITokens {
-		beforeStore = func() error { return s.revokeAllTokens("password change") }
+		beforeStore = func() error { return s.revokeUnattended("password change") }
 	}
 	tokens, err := s.authManager.ChangePassword(r.Context(), client, s.sessions, claims,
 		req.CurrentPassword, req.NewPassword, beforeStore)

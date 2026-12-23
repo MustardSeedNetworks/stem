@@ -478,3 +478,30 @@ func TestAPlannedCampaignIsNeverRemoved(t *testing.T) {
 		t.Errorf("%d campaigns are kept, want %d", got, campaign.Limit)
 	}
 }
+
+// A campaign whose file is still there would be back after a restart, so it is not
+// called deleted.
+func TestADeleteThatFailsKeepsTheCampaign(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	s, err := open(t, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := sample("KEPT", time.Now(), campaign.Tested)
+	c.End(campaign.Completed, "", time.Now())
+	if err = s.Put(c); err != nil {
+		t.Fatal(err)
+	}
+	// A directory that is not empty cannot be removed as a file.
+	file := filepath.Join(dir, campaign.DirName, "KEPT.json")
+	if err = errors.Join(os.Remove(file), os.MkdirAll(filepath.Join(file, "x"), 0o700)); err != nil {
+		t.Fatal(err)
+	}
+	if err = s.Delete("KEPT"); err == nil || errors.Is(err, campaign.ErrNotFound) {
+		t.Fatalf("Delete = %v, want the storage error", err)
+	}
+	if _, err = s.Get("KEPT"); err != nil {
+		t.Errorf("after a failed delete: %v", err)
+	}
+}
