@@ -282,14 +282,3 @@ func notPassedBecause(record runstore.Record) string {
 	}
 	return ""
 }
-
-// planRun is newRunPlan with its refusal as the API answers it.
-func planRun(req TestStartRequest) (*runPlan, error) {
-	plan, err := newRunPlan("", req)
-	if err != nil {
-		return nil, apierr.Wrap(err, apierr.InvalidInput, "The run cannot be planned: "+err.Error()+".",
-			"Choose one or more tests from the list (`stem list-tests` prints them), then start again.").
-			WithField("tests")
-	}
-	return plan, nil
-}
