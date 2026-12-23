@@ -1,0 +1,295 @@
+// SPDX-License-Identifier: BUSL-1.1
+
+package api
+
+// A campaign runs one test plan against several devices, one at a time: devices
+// on one port share its line rate, so side by side they would measure each
+// other. It holds the runs from the first device to the last, so neither a test
+// started by hand nor an update gets in between two of them.
+
+import (
+	"cmp"
+	"context"
+	"encoding/json"
+	"errors"
+	"time"
+
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+	"github.com/MustardSeedNetworks/roots/pkg/supervise"
+
+	"github.com/MustardSeedNetworks/stem/internal/apitoken"
+	"github.com/MustardSeedNetworks/stem/internal/campaign"
+	"github.com/MustardSeedNetworks/stem/internal/device"
+	"github.com/MustardSeedNetworks/stem/internal/logging"
+	"github.com/MustardSeedNetworks/stem/internal/runstore"
+	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
+)
+
+const campaignWorker = "campaign"
+
+// earlyEndError is why a campaign ends before its last device, and what that makes
+// it.
+type earlyEndError struct {
+	status campaign.Status
+	reason string
+}
+
+func (e *earlyEndError) Error() string { return e.reason }
+
+var (
+	errCampaignCancelled = &earlyEndError{campaign.Cancelled, "The campaign was cancelled"}
+	errCampaignRunStop   = &earlyEndError{campaign.Cancelled, "The test of this device was stopped"}
+	errCampaignRevoked   = &earlyEndError{campaign.Cancelled, "The API token that started the campaign was revoked"}
+	errCampaignExpired   = &earlyEndError{campaign.Cancelled, "The API token that started the campaign has expired"}
+	errCampaignShutdown  = &earlyEndError{campaign.Interrupted, "Stem was stopped while the campaign was running"}
+	errCampaignFault     = &earlyEndError{campaign.Interrupted, "The campaign stopped on an internal fault in Stem"}
+)
+
+// activeCampaign is the campaign in progress.
+type activeCampaign struct {
+	id string
+	// end stops it, for the reason given. done is closed when it has ended and
+	// let go of the runs.
+	end  context.CancelCauseFunc
+	done chan struct{}
+}
+
+// campaignRun is the worker's own copy of the campaign it runs.
+type campaignRun struct {
+	s       *Server
+	c       campaign.Campaign
+	request TestStartRequest // the plan; each device fills in the peer
+	by      requester
+}
+
+// startCampaign starts the plan against devices and returns once the campaign
+// is under way.
+func (s *Server) startCampaign(
+	c campaign.Campaign, request TestStartRequest, by requester,
+) (campaign.Campaign, error) {
+	by.campaign = c.ID
+	release, err := s.holdRuns(c.ID)
+	if err != nil {
+		return campaign.Campaign{}, err
+	}
+	if err = s.campaigns.Put(c); err != nil {
+		release()
+		_ = s.campaigns.Drop(c.ID)
+		return campaign.Campaign{}, storageError(err, "The campaign")
+	}
+	ctx, end := context.WithCancelCause(context.Background())
+	active := &activeCampaign{id: c.ID, end: end, done: make(chan struct{})}
+	s.activeCampaign.Store(active)
+	run := &campaignRun{s: s, c: c.Clone(), request: request, by: by}
+
+	group := supervise.New(logging.WithComponentLogger(campaignWorker).With("campaignId", c.ID))
+	group.Add(campaignWorker, supervise.Fatal, func(context.Context) error {
+		run.visitAll(ctx)
+		return nil
+	})
+	logging.Info("Campaign started", "event", "campaign.started", "campaignId", c.ID,
+		"devices", len(c.Devices), "interface", c.Interface, "user", by.account, "tokenId", by.token.ID)
+	group.Start(context.Background())
+	go func() {
+		if group.Wait() != nil {
+			s.stopRun(errCampaignFault.Error(), run.mine)
+			run.end(errCampaignFault.status, errCampaignFault.reason)
+		}
+		end(nil)
+		s.activeCampaign.Store(nil)
+		release()
+		close(active.done)
+	}()
+	return c, nil
+}
+
+// endCampaign ends the campaign in progress and waits, no longer than ctx,
+// until it has let go of the runs. An empty id is whichever is in progress. It
+// returns false if that campaign is not in progress.
+func (s *Server) endCampaign(ctx context.Context, id string, why error) bool {
+	active := s.activeCampaign.Load()
+	if active == nil || (id != "" && active.id != id) {
+		return false
+	}
+	active.end(why)
+	select {
+	case <-active.done:
+	case <-ctx.Done():
+	}
+	return true
+}
+
+func (r *campaignRun) mine(origin runOrigin) bool { return origin.startedBy.campaign == r.c.ID }
+
+// visitAll takes every device in turn, then once more those that did not
+// answer.
+func (r *campaignRun) visitAll(ctx context.Context) {
+	turns := []campaign.State{campaign.Waiting, campaign.NoAnswer}
+	for _, turn := range turns {
+		for i := range r.c.Devices {
+			if r.c.Devices[i].State != turn {
+				continue
+			}
+			why := r.over(ctx)
+			if why == nil {
+				why = r.visit(ctx, &r.c.Devices[i])
+			}
+			if why != nil {
+				r.endEarly(why)
+				return
+			}
+		}
+	}
+	r.end(campaign.Completed, "")
+}
+
+// over is why the campaign cannot go on, or nil. A campaign lasts no longer
+// than the API token that started it.
+func (r *campaignRun) over(ctx context.Context) error {
+	if ctx.Err() != nil {
+		return context.Cause(ctx)
+	}
+	return r.tokenEnded()
+}
+
+func (r *campaignRun) tokenEnded() error {
+	if r.by.token.ID == "" {
+		return nil
+	}
+	_, err := r.s.apiTokens.Left(r.by.token.ID)
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, apitoken.ErrExpired):
+		return errCampaignExpired
+	default:
+		return errCampaignRevoked
+	}
+}
+
+// visit probes one device and, if it answers, runs the plan against it. What
+// goes wrong with the device is noted at the device; an error ends the whole
+// campaign.
+func (r *campaignRun) visit(ctx context.Context, d *campaign.Device) error {
+	if d.Attempts == 0 {
+		d.StartedAt = time.Now().UTC()
+	}
+	d.State, d.Verdict, d.Reason, d.EndedAt = campaign.Probing, "", "", time.Time{}
+	d.Attempts++
+	r.save()
+
+	found, err := r.s.probeDevice(ctx, device.Target{Address: d.Address, Port: d.Port}, r.request.Interface, r.by)
+	switch {
+	case ctx.Err() != nil:
+		return context.Cause(ctx)
+	case err != nil:
+		r.settle(d, campaign.Failed, modtypes.VerdictError, refusalText(err))
+		return nil
+	case found.stopped:
+		return cmp.Or[error](r.tokenEnded(), errCampaignRunStop)
+	case found.Answer == ProbeNoAnswer:
+		r.settle(d, campaign.NoAnswer, modtypes.VerdictError, found.Message)
+		return nil
+	case found.Answer == ProbeFailed:
+		r.settle(d, campaign.Failed, modtypes.VerdictError, found.Message)
+		return nil
+	}
+	return r.test(ctx, d)
+}
+
+func (r *campaignRun) test(ctx context.Context, d *campaign.Device) error {
+	request := r.request
+	request.Peer, request.PeerPort = d.Address, d.Port
+	started, err := r.s.startRun(request, r.by)
+	if err != nil {
+		r.settle(d, campaign.Failed, modtypes.VerdictError, refusalText(err))
+		return nil
+	}
+	d.State, d.RunID = campaign.Testing, started.SuiteID
+	r.save()
+
+	record, err := r.s.awaitRun(ctx, started.SuiteID)
+	if err != nil {
+		r.s.stopRun(context.Cause(ctx).Error(), r.mine)
+		// The run has ended, so this does not wait.
+		if record, err = r.s.awaitRun(context.Background(), started.SuiteID); err != nil {
+			return context.Cause(ctx)
+		}
+	}
+	if record.Status == statusCancelled || record.Status == statusStopped {
+		return cmp.Or[error](context.Cause(ctx), r.tokenEnded(), errCampaignRunStop)
+	}
+	verdict := modtypes.Verdict(record.Verdict)
+	r.settle(d, campaign.Tested, modtypes.OverallVerdict(verdict), notPassedBecause(record))
+	return nil
+}
+
+// settle notes what a device came to.
+func (r *campaignRun) settle(d *campaign.Device, state campaign.State, verdict modtypes.Verdict, reason string) {
+	d.State, d.Verdict, d.Reason, d.EndedAt = state, verdict, reason, time.Now().UTC()
+	logging.Info("Campaign device done", "event", "campaign.device", "campaignId", r.c.ID, "deviceId", d.DeviceID,
+		"state", string(state), "verdict", string(verdict), "attempts", d.Attempts, "suiteId", d.RunID)
+	r.save()
+}
+
+func (r *campaignRun) endEarly(why error) {
+	early, ok := errors.AsType[*earlyEndError](why)
+	if !ok {
+		early = errCampaignFault
+	}
+	r.end(early.status, early.reason)
+}
+
+func (r *campaignRun) end(status campaign.Status, reason string) {
+	r.c.End(status, reason, time.Now().UTC())
+	logging.Info("Campaign ended", "event", "campaign.ended", "campaignId", r.c.ID,
+		"status", string(status), "verdict", string(r.c.Verdict), "reason", reason)
+	r.save()
+}
+
+func (r *campaignRun) save() {
+	if err := r.s.campaigns.Put(r.c); err != nil {
+		logging.Error("the campaign could not be saved; what it found since is lost when Stem stops",
+			"event", "campaign.save_failed", "campaignId", r.c.ID, "error", err)
+	}
+}
+
+// refusalText is what the API would have answered.
+func refusalText(err error) string {
+	if refusal, ok := errors.AsType[*apierr.Error](err); ok {
+		return refusal.Message
+	}
+	logging.Error("a campaign's device could not be tested", "event", "campaign.device_failed", "error", err)
+	return outcomeGeneric.failure().Message
+}
+
+// notPassedBecause is the reason that the first test of the run that did not
+// pass gave.
+func notPassedBecause(record runstore.Record) string {
+	var result TestResultResponse
+	if err := json.Unmarshal(record.Result, &result); err != nil {
+		return record.Error
+	}
+	for _, step := range result.Steps {
+		if step.Status == stepPassed {
+			continue
+		}
+		reason := step.Error
+		if step.Result != nil {
+			reason = cmp.Or(step.Result.Error, step.Result.Message, reason)
+		}
+		return step.TestType + ": " + cmp.Or(reason, step.Status)
+	}
+	return ""
+}
+
+// planRun is newRunPlan with its refusal as the API answers it.
+func planRun(req TestStartRequest) (*runPlan, error) {
+	plan, err := newRunPlan("", req)
+	if err != nil {
+		return nil, apierr.Wrap(err, apierr.InvalidInput, "The run cannot be planned: "+err.Error()+".",
+			"Choose one or more tests from the list (`stem list-tests` prints them), then start again.").
+			WithField("tests")
+	}
+	return plan, nil
+}

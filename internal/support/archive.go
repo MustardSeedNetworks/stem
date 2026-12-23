@@ -33,6 +33,7 @@ import (
 
 	"github.com/MustardSeedNetworks/stem/internal/apitoken"
 	"github.com/MustardSeedNetworks/stem/internal/auth"
+	"github.com/MustardSeedNetworks/stem/internal/campaign"
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
 	"github.com/MustardSeedNetworks/stem/internal/device"
 	"github.com/MustardSeedNetworks/stem/internal/license"
@@ -88,10 +89,10 @@ const archiveFileMode = 0o600
 // it writes can be restored.
 const (
 	megabyte      = 1 << 20
-	maxEntries    = 256 + runstore.Limit
+	maxEntries    = 256 + runstore.Limit + campaign.Limit
 	maxEntryBytes = runstore.MaxFileBytes
 	maxRunBytes   = 512 * megabyte
-	maxTotalBytes = 64*megabyte + maxRunBytes
+	maxTotalBytes = 64*megabyte + maxRunBytes + campaign.Limit*campaign.MaxFileBytes
 )
 
 // managed reports whether name, a slash-separated path relative to the data
@@ -100,12 +101,17 @@ func managed(name string) bool {
 	if slices.Contains(stateFiles(), name) {
 		return true
 	}
-	return strings.HasPrefix(name, stateDir+"/") || isRun(name)
+	return strings.HasPrefix(name, stateDir+"/") || isRun(name) || isCampaign(name)
 }
 
 func isRun(name string) bool {
 	file, inRuns := strings.CutPrefix(name, runstore.DirName+"/")
 	return inRuns && runstore.IsFile(file)
+}
+
+func isCampaign(name string) bool {
+	file, inCampaigns := strings.CutPrefix(name, campaign.DirName+"/")
+	return inCampaigns && campaign.IsFile(file)
 }
 
 // openDataDir opens the data directory as an [os.Root] without following a
@@ -183,7 +189,11 @@ func Backup(dataDir string, w io.Writer) error {
 	if err != nil {
 		return err
 	}
-	names = append(names, runs...)
+	campaigns, err := presentCampaigns(root)
+	if err != nil {
+		return err
+	}
+	names = slices.Concat(names, runs, campaigns)
 	slices.Sort(names)
 
 	backup := supportbundle.NewBackup(w)
@@ -224,6 +234,25 @@ func presentRuns(root *os.Root) ([]string, error) {
 	return names, nil
 }
 
+// presentCampaigns lists the stored campaigns. Their number and size are bounded
+// by the store.
+func presentCampaigns(root *os.Root) ([]string, error) {
+	files, err := fs.ReadDir(root.FS(), campaign.DirName)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("list the campaigns: %w", err)
+	}
+	var names []string
+	for _, file := range files {
+		if file.Type().IsRegular() && campaign.IsFile(file.Name()) {
+			names = append(names, campaign.DirName+"/"+file.Name())
+		}
+	}
+	return names, nil
+}
+
 // presentState lists the files of the managed set that exist, in the order
 // they are archived.
 func presentState(root *os.Root) ([]string, error) {
@@ -260,8 +289,8 @@ func presentState(root *os.Root) ([]string, error) {
 }
 
 // Restore replaces the daemon's state under dataDir with the archive read from
-// r, and returns where the previous state was kept. The archive's runs are added
-// to those already there: they are records of measurements, and one made since
+// r, and returns where the previous state was kept. The archive's runs and
+// campaigns are added to those already there: they are records of measurements, and one made since
 // the backup is as good as the ones in it. The daemon trims the history to its
 // limit when it starts.
 //

@@ -30,8 +30,8 @@ func backupCmd(args []string, stdout, stderr io.Writer) error {
 
 Archive the daemon's state: the administrator credential, the reflector and
 update settings, the saved devices, the TLS certificate and key, the report
-signing key, the license, the published descriptor and the run history. The data
-directory is STEM_DATA_DIR, else the packaged location.
+signing key, the license, the published descriptor, the run history and the
+campaigns. The data directory is STEM_DATA_DIR, else the packaged location.
 
 Stop the daemon first: a copy taken under a running daemon is not a backup, so
 the command takes the lock the daemon holds and refuses while it is held. The

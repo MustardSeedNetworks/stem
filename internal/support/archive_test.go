@@ -22,6 +22,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/instance"
 	"github.com/MustardSeedNetworks/roots/pkg/supportbundle"
 
+	"github.com/MustardSeedNetworks/stem/internal/campaign"
 	"github.com/MustardSeedNetworks/stem/internal/license"
 	"github.com/MustardSeedNetworks/stem/internal/runstore"
 	"github.com/MustardSeedNetworks/stem/internal/support"
@@ -43,6 +44,7 @@ func managedFiles() map[string]string {
 		"certs/server.key":        "KEY",
 		"report/signing.pem":      "REPORT-KEY",
 		"runs/stem-0a-1.json":     `{"id":"stem-0a-1"}`,
+		"campaigns/C1.json":       `{"id":"C1"}`,
 	}
 }
 
@@ -126,7 +128,7 @@ func TestBackupCarriesExactlyTheManagedState(t *testing.T) {
 
 	got := entryNames(t, backupOf(t, dir))
 	want := []string{
-		".license", "auth/credential.key", "auth/credentials.sealed",
+		".license", "auth/credential.key", "auth/credentials.sealed", "campaigns/C1.json",
 		"certs/server.crt", "certs/server.key", "cli/daemon.json", "devices.json", "reflector.json",
 		"report/signing.pem", "runs/stem-0a-1.json", "update.json",
 	}
@@ -469,7 +471,7 @@ func archiveOf(t *testing.T, entries ...tarEntry) []byte {
 func TestRestoreRefusesAnUnsafeArchiveAndChangesNothing(t *testing.T) {
 	good := tarEntry{name: "auth/credentials.sealed", body: "from the archive"}
 	many := make([]tarEntry, 0, 300)
-	for i := range 257 + runstore.Limit {
+	for i := range 257 + runstore.Limit + campaign.Limit {
 		many = append(
 			many,
 			tarEntry{name: "certs/f" + strings.Repeat("x", i%5) + string(rune('a'+i%26)) + string(rune('a'+i/26))},

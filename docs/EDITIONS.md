@@ -46,7 +46,7 @@ gated on its route instead, with the same answer.
 | `tsn` | Pro | TSN round-trip latency | `tsn_latency` | `handleTestStart` |
 | `trafficgen` | Pro | Custom traffic streams | `custom_stream` | `handleTestStart` |
 | `api_tokens` | Pro | Creating and using API tokens | none | `POST /api/v1/tokens`, and every request that carries a token |
-| `campaigns` | Pro | A saved list of devices to test | none | `POST /api/v1/devices`, `PUT /api/v1/devices/{id}`, `POST /api/v1/devices/{id}/probe` |
+| `campaigns` | Pro | A saved list of devices, and one test plan run against several of them | none | `POST /api/v1/campaigns`, `POST /api/v1/devices`, `PUT /api/v1/devices/{id}`, `POST /api/v1/devices/{id}/probe` |
 
 There is exactly one entitlement decision, and the daemon makes it. The CLI
 used to carry a second, coarser check (`checkTestLicense`); STM-20 made
@@ -69,7 +69,8 @@ That is what stops the table above from drifting into a list of claims.
   at every tier; gating it would gate the Free reflector's own console. What Pro
   sells is access without a browser session: API tokens.
 - **Seeing and revoking API tokens.** Taking access away never needs a licence.
-- **Seeing and removing saved devices.** What an operator entered stays theirs.
+- **Seeing and removing saved devices, and seeing and ending campaigns.** What an
+  operator entered or measured stays theirs.
 - **Stopping a run and reading a result.** Only starting a paid standard is
   sold.
 

@@ -56,6 +56,9 @@ type DeviceProbe struct {
 	// RTTAvgUs is the mean round trip in microseconds, absent when none was timed.
 	RTTAvgUs float64   `json:"rttAvgUs,omitempty"`
 	ProbedAt time.Time `json:"probedAt"`
+
+	// stopped is a probe that someone ended.
+	stopped bool
 }
 
 // DeviceProbeRequest is the body of POST /api/v1/devices/{id}/probe.
@@ -105,7 +108,7 @@ func (s *Server) probeDevice(
 	defer cancel()
 	record, err := s.awaitRun(ctx, started.SuiteID)
 	if err != nil {
-		s.stopRun("Its probe was given up", func(origin runOrigin) bool { return origin.id == started.SuiteID })
+		s.stopRun("The probe was given up", func(origin runOrigin) bool { return origin.id == started.SuiteID })
 		return DeviceProbe{}, apierr.Wrap(err, apierr.Unavailable, "The probe did not end in time.",
 			"Try again. If it happens again, check the service log (`stem logs`).")
 	}
@@ -127,7 +130,7 @@ func readProbe(record runstore.Record) (DeviceProbe, error) {
 	}
 	found := DeviceProbe{Answer: ProbeFailed, ProbedAt: record.CompletedAt}
 	if record.Status == statusCancelled || record.Status == statusStopped {
-		found.Message = "The probe was stopped."
+		found.Message, found.stopped = "The probe was stopped.", true
 		return found, nil
 	}
 	if len(result.Steps) != 1 {

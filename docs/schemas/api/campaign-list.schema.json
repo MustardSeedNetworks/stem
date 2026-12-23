@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/MustardSeedNetworks/stem/main/docs/schemas/api/campaign-list.schema.json",
+  "$ref": "#/$defs/CampaignList",
+  "$defs": {
+    "CampaignList": {
+      "properties": {
+        "campaigns": {
+          "items": {
+            "$ref": "#/$defs/Summary"
+          },
+          "type": "array"
+        },
+        "limit": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "campaigns",
+        "limit"
+      ]
+    },
+    "Summary": {
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "running",
+            "completed",
+            "cancelled",
+            "interrupted"
+          ]
+        },
+        "verdict": {
+          "type": "string",
+          "enum": [
+            "pass",
+            "fail",
+            "inconclusive",
+            "error"
+          ]
+        },
+        "reason": {
+          "type": "string"
+        },
+        "startAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "startedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "endedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "interface": {
+          "type": "string"
+        },
+        "deviceCount": {
+          "type": "integer"
+        },
+        "startedBy": {
+          "type": "string"
+        },
+        "apiToken": {
+          "type": "string"
+        },
+        "apiTokenId": {
+          "type": "string"
+        },
+        "stemVersion": {
+          "type": "string"
+        },
+        "stemCommit": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "id",
+        "status",
+        "startAt",
+        "interface",
+        "deviceCount",
+        "stemVersion",
+        "stemCommit"
+      ]
+    }
+  },
+  "title": "CampaignList",
+  "description": "CampaignList — generated from the Go struct in internal/api; refresh with `make schema` after struct changes."
+}

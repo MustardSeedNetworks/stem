@@ -302,6 +302,34 @@ operations:
       history. Refused while a test or the reflector is running. Needs a Pro
       license.
     tags: [Devices]
+  GET /api/v1/campaigns:
+    summary: List the campaigns
+    description: >
+      Newest first, without their devices. Stem keeps the newest 100.
+    tags: [Campaigns]
+  POST /api/v1/campaigns:
+    summary: Test several devices, one after the other
+    description: >
+      Takes {deviceIds, interface, tests}: saved devices in the order to test
+      them, and one plan, as POST /api/v1/test/start takes it. Each device is
+      probed first; one that does not answer is skipped and tried once more at
+      the end. The verdict is a pass only if every device passed. While it runs,
+      nothing else can start a test or the reflector, and an update waits.
+      Refused while a test or the reflector is running. Needs a Pro license.
+    tags: [Campaigns]
+  GET /api/v1/campaigns/{id}:
+    summary: Read one campaign
+    description: >
+      Its plan, and for each device its state, verdict and reason. runId names
+      the device's stored run, which may have been deleted since. identity is
+      address_only: the test does not prove which reflector answered.
+    tags: [Campaigns]
+  POST /api/v1/campaigns/{id}/cancel:
+    summary: End a campaign
+    description: >
+      Stops the test in progress and leaves out the devices after it. Answers
+      with the campaign once the test has stopped. Needs no license.
+    tags: [Campaigns]
   GET /api/v1/tokens:
     summary: List the API tokens in force
     tags: [Authentication]

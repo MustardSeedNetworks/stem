@@ -37,6 +37,7 @@ func (s *Server) routes(reg *route.Registrar) []route.Route {
 		s.measurementRoutes(),
 		s.runRoutes(),
 		s.deviceRoutes(),
+		s.campaignRoutes(),
 		s.tokenRoutes(),
 		s.updateRoutes(),
 		s.maintenanceRoutes(),

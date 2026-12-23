@@ -103,7 +103,7 @@ const (
 	FeatureAPITokens = "api_tokens"
 
 	// FeatureCampaigns is the Pro grant for testing several devices: the saved
-	// device list.
+	// device list, and campaigns over it.
 	FeatureCampaigns = "campaigns"
 )
 

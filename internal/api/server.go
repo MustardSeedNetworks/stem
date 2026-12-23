@@ -112,6 +112,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/api/sse"
 	"github.com/MustardSeedNetworks/stem/internal/apitoken"
 	"github.com/MustardSeedNetworks/stem/internal/auth"
+	"github.com/MustardSeedNetworks/stem/internal/campaign"
 	"github.com/MustardSeedNetworks/stem/internal/device"
 	"github.com/MustardSeedNetworks/stem/internal/ifapproval"
 	"github.com/MustardSeedNetworks/stem/internal/license"
@@ -219,6 +220,8 @@ type Server struct {
 	runWrites         sync.WaitGroup                      // Writes to runs still going to disk; Shutdown waits for them
 	apiTokens         *apitoken.Store                     // API tokens, kept as hashes
 	devices           *device.Store                       // The reflectors an operator saved
+	campaigns         *campaign.Store                     // Campaigns, kept on disk
+	activeCampaign    atomic.Pointer[activeCampaign]      // The campaign in progress, nil when there is none
 	background        *BackgroundComponents               // Run-scoped long-lived goroutines (reflector-stats SSE publisher); ordered Start/Stop (background.go)
 
 	// executorResolver maps a module name to a factory producing a
@@ -761,6 +764,9 @@ func (s *Server) Shutdown() error {
 	// Create shutdown context with timeout.
 	ctx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 	defer cancel()
+
+	// End a campaign first: it would start the next device.
+	s.endCampaign(ctx, "", errCampaignShutdown)
 
 	// Stop Run-scoped background goroutines first and wait for them to exit,
 	// so the reflector-stats publisher stops reading the reflector executor
