@@ -391,9 +391,14 @@ system store, which `curl` and other local clients read.
 
 Stem generates two certificates: the one it serves, and the authority that signed
 it. The authority is what you trust. It can only vouch for this host's own names,
-and its private key was discarded once it had signed. To replace both, run
-`sudo stem install-ca --new-certificate` and restart the service; every computer
-that trusted the old one then has to trust the new one.
+and its private key was discarded once it had signed.
+
+To replace both, for example when the service's private key may have been copied,
+run `sudo stem install-ca --new-certificate` and restart the service. The restart
+makes a new key, certificate and authority. The old authority stays trusted where
+it was, and whoever has the old key can still pose as this host there. So run
+`sudo stem install-ca` again on this host, which removes the old authority, and
+remove it from the trust store of every other computer before trusting the new one.
 
 ### Reflector Mode (CLI)
 

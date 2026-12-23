@@ -745,8 +745,17 @@ address, and install-ca trusts only the certificate generated for it.
 
 Stem generates two certificates: the one it serves, and the authority that
 signed it. install-ca trusts the authority, which can only vouch for this
-host's own names, and its private key was discarded once it had signed. To replace
-both, use --new-certificate; every computer then has to trust the new one.
+host's own names, and its private key was discarded once it had signed.
+
+To replace both, for example when the service's private key may have been copied,
+use --new-certificate. It deletes the certificate, and nothing else changes until you
+restart Stem: the restart makes a new key, certificate and authority. The old
+authority stays trusted where it was, and whoever has the old key can still pose
+as this host there. So, after the restart:
+  - on this host, run install-ca again: it removes the old authority and trusts
+    the new one
+  - on every other computer that trusted the old one, remove it from the trust
+    store, then trust the new one
 
 Supported platforms:
   macOS    System Keychain (requires sudo)
@@ -815,7 +824,7 @@ func installCAFlags() []FlagHelp {
 			Type:       TypeBoolean,
 			Default:    ValueFalse,
 			Required:   false,
-			TechDesc:   "Delete the generated certificate so the service makes a new one when it restarts; every computer then has to trust the new one",
+			TechDesc:   "Delete the generated certificate, so that the next restart makes a new key, certificate and authority; the old authority stays trusted until you remove it on every computer",
 			LaymanDesc: "Replace stem's certificate with a new one",
 		},
 		{

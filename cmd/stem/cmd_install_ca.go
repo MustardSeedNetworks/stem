@@ -42,8 +42,17 @@ it: STEM_TLS_CERTS_DIR, else the installed service's certs directory
 %ProgramData%\stem\certs on Windows). It never reads the working directory.
 Stem generates two certificates: the one it serves, and the authority that
 signed it. install-ca trusts the authority, which can only vouch for this
-host's own names, and its private key was discarded once it had signed. To replace
-both, use --new-certificate; every computer then has to trust the new one.
+host's own names, and its private key was discarded once it had signed.
+
+To replace both, for example when the service's private key may have been copied,
+use --new-certificate. It deletes the certificate, and nothing else changes until you
+restart Stem: the restart makes a new key, certificate and authority. The old
+authority stays trusted where it was, and whoever has the old key can still pose
+as this host there. So, after the restart:
+  - on this host, run install-ca again: it removes the old authority and trusts
+    the new one
+  - on every other computer that trusted the old one, remove it from the trust
+    store, then trust the new one
 
 Start the service once before install-ca so the certificate exists. When the
 daemon runs with --host <address>, give install-ca the same --host: the
