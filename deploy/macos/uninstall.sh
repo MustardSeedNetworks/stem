@@ -22,17 +22,72 @@ esac
 [[ "$(uname)" == "Darwin" ]] || die "this script is for macOS"
 [[ $EUID -eq 0 ]] || die "run as root: sudo $0"
 
+stopped=""
+stop_update_jobs() {
+    local name
+    for name in com.stem.update com.stem.update-boot; do
+        if launchctl print "system/$name" >/dev/null 2>&1; then
+            [[ " $stopped " == *" $name "* ]] || stopped="$stopped $name"
+            launchctl bootout "system/$name" 2>/dev/null || true
+        fi
+    done
+}
+
+# Until the removal goes ahead, every way out starts again what was stopped.
+start_again() {
+    local name
+    for name in $stopped; do
+        launchctl print "system/$name" >/dev/null 2>&1 ||
+            launchctl bootstrap system "/Library/LaunchDaemons/$name.plist" ||
+            echo "warning: could not start $name again; run: sudo launchctl bootstrap system /Library/LaunchDaemons/$name.plist" >&2
+    done
+    if launchctl print system/com.stem >/dev/null 2>&1; then
+        launchctl kickstart system/com.stem ||
+            echo "warning: could not start the service again; run: sudo launchctl kickstart system/com.stem" >&2
+    fi
+}
+
+# An update is running while its updater is, or the installer it started, or the
+# package's own scripts, which outlive both.
+updating() {
+    pgrep -f '(^|/)stem update( |$)|/\.stem-(update-|rollback/)|/com\.stem[^ ]*/(pre|post)install( |$)' >/dev/null
+}
+
+# --purge deletes everything, so an update that runs is ended, not finished. The
+# installer cannot be stopped halfway, so this waits for it: it would put files back.
+# Its scripts load the jobs again.
+end_update() {
+    for _ in $(seq 300); do
+        stop_update_jobs
+        pkill -KILL -f '(^|/)stem update( |$)' || true
+        updating || return 0
+        sleep 1
+    done
+    echo "error: the update of Stem that is running does not end. Nothing was removed; try again when it is done." >&2
+    exit 1
+}
+
 # An update that was cut off can leave the data of two versions, and only the
 # installed stem can put that right. So that comes first, while the update's files
 # and the service are still here. If it cannot, nothing is removed: the data would
 # be no use to a later install.
 finish_update() {
-    [[ -x "$INSTALL_DIR/stem" ]] || return 0
-    if pgrep -f "(^|/)stem update( |$)" >/dev/null; then
-        die "an update of Stem is running. Nothing was removed; try again when it is done."
+    if [[ "$PURGE" != true ]] && updating; then
+        echo "error: an update of Stem is running. Nothing was removed; try again when it is done." >&2
+        exit 1
     fi
-    launchctl bootout system/com.stem.update 2>/dev/null || true
-    launchctl bootout system/com.stem.update-boot 2>/dev/null || true
+    trap start_again EXIT
+    trap 'exit 1' HUP INT TERM
+    if [[ "$PURGE" == true ]]; then
+        end_update
+    elif [[ -x "$INSTALL_DIR/stem" ]]; then
+        settle_update
+    fi
+    trap - EXIT HUP INT TERM
+}
+
+settle_update() {
+    stop_update_jobs
     # A run in progress would hold the update up. The service stays loaded,
     # because finishing the update starts it again.
     launchctl kill SIGTERM system/com.stem 2>/dev/null || true
@@ -40,21 +95,24 @@ finish_update() {
         pgrep -f "^$INSTALL_DIR/stem web( |$)" >/dev/null || break
         sleep 1
     done
-    "$INSTALL_DIR/stem" update --settle && return 0
-    # Only an update that still waits holds the removal back, not a program that
-    # cannot run: that one could not finish it either.
     local unfinished=0
+    "$INSTALL_DIR/stem" update --settle || true
+    # It passes over what it cannot read, so ask all the same.
     "$INSTALL_DIR/stem" update --unfinished || unfinished=$?
-    [[ $unfinished -eq 3 ]] || return 0
-    if [[ "$PURGE" == true ]]; then
-        echo "warning: an update that was cut off could not be finished; removing everything all the same." >&2
-        return 0
-    fi
-    for label in com.stem.update com.stem.update-boot; do
-        launchctl bootstrap system "/Library/LaunchDaemons/$label.plist" 2>/dev/null || true
-    done
-    launchctl kickstart system/com.stem 2>/dev/null || true
-    die "an update that was cut off could not be finished (shown above). Nothing was removed. Run 'sudo stem update', then uninstall again. To delete Stem and all its data instead, run: sudo $0 --purge"
+    # 3 is an update or a rollback that is unfinished, and 4 that it cannot tell.
+    # With any other status the program does not work, and could not finish an
+    # update either.
+    case $unfinished in
+    0) ;;
+    3 | 4)
+        echo "error: Nothing was removed: an update that was cut off is not finished, or that cannot be told (shown above)." >&2
+        echo "error: Do what it says, then uninstall again. To delete Stem and all its data instead, run: sudo $0 --purge" >&2
+        exit 1
+        ;;
+    *)
+        echo "warning: Stem could not be asked about an unfinished update (status $unfinished); removing it all the same." >&2
+        ;;
+    esac
 }
 finish_update
 
@@ -90,9 +148,19 @@ done
 
 if [[ "$PURGE" == true ]]; then
     rm -rf "$INSTALL_DIR"
-    # What the updater keeps beside the data, copies of it included.
+    # What the updater keeps beside the data, copies of it included: only its exact
+    # names, only root's own and no links, in a folder only root can change, and
+    # nothing on another file system.
     for dir in /usr/local /var/db; do
-        rm -rf "$dir/.stem-rollback" "$dir/.stem-moving" "$dir/.stem-updating" "$dir"/.stem-update-* "$dir"/.stem-taken-*
+        [[ -n "$(find "$dir" -maxdepth 0 -user 0 ! -perm +022 2>/dev/null)" ]] || continue
+        LC_ALL=C find -E "$dir" -mindepth 1 -maxdepth 1 -user 0 \
+            \( -type d -regex '.*/\.stem-(rollback|moving|updating|update-([A-Z2-7]{26}|[0-9]{1,10})|taken-[0-9a-f]{16}-old)' \
+            -o -type f -regex '.*/\.stem-taken-[0-9a-f]{16}' \) -print |
+            while IFS= read -r path; do
+                if [[ "$(stat -f %d "$path")" != "$(stat -f %d "$dir")" ]] || ! rm -rfx "$path"; then
+                    echo "warning: could not delete $path" >&2
+                fi
+            done
     done
     echo "Removed $INSTALL_DIR, including configuration, credentials and data."
 else

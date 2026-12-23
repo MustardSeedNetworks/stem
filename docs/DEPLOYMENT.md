@@ -633,7 +633,10 @@ sudo apt purge stem
 
 # RHEL / Fedora: rpm has no purge, so after `sudo dnf remove stem`
 sudo rm -rf /etc/stem /var/lib/stem /var/log/stem
-sudo rm -rf /var/lib/.stem-rollback /var/lib/.stem-update-* /var/lib/.stem-taken-* /var/lib/.stem-moving /var/lib/.stem-updating
+sudo env LC_ALL=C find /var/lib -regextype posix-extended -mindepth 1 -maxdepth 1 -user 0 \
+  \( -type d -regex '.*/\.stem-(rollback|moving|updating|update-([A-Z2-7]{26}|[0-9]{1,10})|taken-[0-9a-f]{16}-old)' \
+  -o -type f -regex '.*/\.stem-taken-[0-9a-f]{16}' \) \
+  -exec rm -rf --one-file-system --preserve-root=all {} +
 sudo userdel stem
 ```
 

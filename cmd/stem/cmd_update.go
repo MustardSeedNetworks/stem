@@ -98,8 +98,12 @@ func updateCmd(args []string) error {
 		"Run as the update triggers do: install only what is due, from the saved source")
 	fs.BoolVar(&settle, "settle", false,
 		"Run as the boot trigger does: finish an update that was cut off, and nothing else")
-	fs.BoolVar(&unfinished, "unfinished", false,
-		"Only say whether an update or a rollback was cut off: exit 3 when one has to be finished, 0 when none has")
+	fs.BoolVar(
+		&unfinished,
+		"unfinished",
+		false,
+		"Only say whether an update or a rollback was cut off: exit 3 when one has to be finished, 4 when that cannot be told, 0 when none has",
+	)
 	fs.Usage = func() {
 		_, _ = fmt.Fprintln(os.Stderr, updateUsage)
 		fs.PrintDefaults()
@@ -119,6 +123,9 @@ func updateCmd(args []string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 	cli, err := updateCLI(os.Stdout)
+	if err != nil && unfinished {
+		err = fmt.Errorf("%w: %w", update.ErrCannotTell, err)
+	}
 	if err == nil {
 		err = cli.Run(ctx, update.Args{
 			Mode:       update.Mode(mode),
@@ -136,13 +143,17 @@ func updateCmd(args []string) error {
 	return updateStatus(err)
 }
 
-// updateStatus gives an unfinished update the exit status the package scripts
-// refuse a removal on.
+// updateStatus gives an unfinished update, and one that cannot be told, the exit
+// statuses the package scripts refuse a removal on.
 func updateStatus(err error) error {
-	if errors.Is(err, update.ErrUnfinished) {
+	switch {
+	case errors.Is(err, update.ErrUnfinished):
 		return withExitCode(update.ExitUnfinished, err)
+	case errors.Is(err, update.ErrCannotTell):
+		return withExitCode(update.ExitCannotTell, err)
+	default:
+		return err
 	}
-	return err
 }
 
 // updateCLI is stem's update verb: roots runs it, stem supplies its data
