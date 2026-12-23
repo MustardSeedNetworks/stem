@@ -175,7 +175,8 @@ type sent struct {
 	// it will not make that more, however much the connection could use.
 	Buffer uint32 `json:"buffer"`
 	Capped bool   `json:"capped"`
-	// PeerWindow is the receive window that the other end gave, on average.
+	// PeerWindow is the receive window that the other end gave, on average over the time
+	// that it held TCP back.
 	PeerWindow uint32 `json:"peerWindow"`
 	// Busy is how long data was on its way. WindowLimited and BufferLimited are
 	// the parts of it in which the receive window or the send buffer held TCP back.

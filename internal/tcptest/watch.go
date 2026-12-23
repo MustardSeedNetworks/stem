@@ -7,8 +7,6 @@ import (
 	"net"
 	"sync"
 	"time"
-
-	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 )
 
 // watch samples a sending connection's round trip once a second.
@@ -17,7 +15,7 @@ type watch struct {
 	done    chan struct{}
 	stopped sync.WaitGroup
 	total   time.Duration
-	windows uint64 // the sum of the receive windows
+	window  heldWindow
 	samples int
 }
 
@@ -33,7 +31,7 @@ func newWatch(socket *net.TCPConn) *watch {
 			case <-ticker.C:
 				if info, ok := readTCPInfo(w.socket); ok {
 					w.total += info.rtt
-					w.windows += uint64(info.peerWindow)
+					w.window.add(info)
 					w.samples++
 				}
 			}
@@ -52,13 +50,39 @@ func (w *watch) stop(started time.Time) sent {
 		return sent{Took: took}
 	}
 	held, capped := heldBuffer(w.socket)
-	window := (w.windows + uint64(info.peerWindow)) / uint64(modtypes.SafeIntToUint32(w.samples+1))
+	w.window.add(info)
 	return sent{
-		Buffer: held, Capped: capped, PeerWindow: uint32(min(window, math.MaxUint32)),
+		Buffer: held, Capped: capped, PeerWindow: w.window.mean(),
 		Measured: true, Bytes: info.bytesSent, Retransmitted: info.bytesRetransmitted,
 		RTTTotal: w.total, Samples: w.samples, MSS: info.mss, PathMTU: info.pathMTU, Window: sendBuffer(w.socket),
 		Busy: info.busy, WindowLimited: info.windowLimited, BufferLimited: info.bufferLimited, Took: took,
 	}
+}
+
+// heldWindow is the receive window over the time that it held TCP back. A window that
+// was small at first and large later would look large enough on a plain average, and the
+// path would get the blame.
+type heldWindow struct {
+	last          time.Duration // how long it had held TCP back at the last sample
+	held, average float64       // seconds, and bytes over them
+	latest        uint32
+}
+
+func (h *heldWindow) add(info tcpInfo) {
+	h.latest = info.peerWindow
+	if since := (info.windowLimited - h.last).Seconds(); since > 0 {
+		h.held += since
+		h.average += (float64(info.peerWindow) - h.average) * since / h.held
+		h.last = info.windowLimited
+	}
+}
+
+// mean is the latest window where none held TCP back.
+func (h *heldWindow) mean() uint32 {
+	if h.held == 0 {
+		return h.latest
+	}
+	return uint32(min(h.average, math.MaxUint32))
 }
 
 // waitDelivered returns once everything written is acknowledged, or after
