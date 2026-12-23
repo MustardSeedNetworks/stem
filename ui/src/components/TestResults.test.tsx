@@ -205,6 +205,12 @@ describe('TestResults', () => {
         { serviceId: 1, steps: [step(false, 0.4), step(true, 17.25), step(true, 9)] },
         17.25,
       ],
+      [
+        'a run stored before empty parts were left out',
+        { config: { steps: [], excess: null, policing: null }, performance: null },
+        null,
+      ],
+      ['a run whose performance test did not run', { config: { steps: [] } }, null],
       ['a performance result', { serviceId: 1, hostStallMaxMs: 31, hostLimited: true }, 31],
       [
         'a combined result',

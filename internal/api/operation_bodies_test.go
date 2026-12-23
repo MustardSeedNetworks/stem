@@ -49,6 +49,7 @@ func openPublished(t *testing.T) *published {
 	if err = yaml.Unmarshal(source, &document); err != nil {
 		t.Fatal(err)
 	}
+	closeAnswers(document)
 	encoded, err := json.Marshal(document)
 	if err != nil {
 		t.Fatal(err)
@@ -63,6 +64,51 @@ func openPublished(t *testing.T) *published {
 		t.Fatal(err)
 	}
 	return &published{compiler: compiler, untried: maps.Clone(api.Bodies())}
+}
+
+// closeAnswers makes every object of the document refuse fields it does not name.
+// The published one lets clients expect more of an answer; here a field that is
+// sent and not described has to fail.
+func closeAnswers(node any) {
+	switch node := node.(type) {
+	case map[string]any:
+		if _, object := node["properties"].(map[string]any); object {
+			if _, says := node["additionalProperties"]; !says {
+				node["additionalProperties"] = false
+			}
+		}
+		for _, child := range node {
+			closeAnswers(child)
+		}
+	case []any:
+		for _, child := range node {
+			closeAnswers(child)
+		}
+	}
+}
+
+// refused holds that an operation refuses body with status, as it is described.
+func (p *published) refused(t *testing.T, s *api.Server, token, operation, id, body string, status int) {
+	t.Helper()
+	method, path, _ := strings.Cut(operation, " ")
+	w := withToken(t, s, token, method, strings.ReplaceAll(path, "{id}", id), body)
+	if w.Code != status {
+		t.Errorf("%s: status %d, want %d: %s", operation, w.Code, status, w.Body)
+		return
+	}
+	p.check(
+		t,
+		fmt.Sprintf("%s: the refusal %d", operation, status),
+		w.Body.String(),
+		"paths",
+		path,
+		strings.ToLower(method),
+		"responses",
+		strconv.Itoa(status),
+		"content",
+		"application/json",
+		"schema",
+	)
 }
 
 // check holds one JSON body against the schema at the end of path.

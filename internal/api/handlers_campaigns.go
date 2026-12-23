@@ -31,11 +31,11 @@ const campaignCancelWait = 10 * time.Second
 // CampaignRequest is the body of POST /api/v1/campaigns.
 type CampaignRequest struct {
 	// DeviceIDs are the saved devices to test, in this order.
-	DeviceIDs []string `json:"deviceIds"`
+	DeviceIDs []string `json:"deviceIds" jsonschema:"required"`
 	// Interface is where to test from; empty is the selected one.
 	Interface string `json:"interface,omitempty"`
 	// Tests is the plan that runs against each device.
-	Tests []TestStepRequest `json:"tests"`
+	Tests []TestStepRequest `json:"tests" jsonschema:"required"`
 }
 
 // CampaignList is the campaigns, newest first, without their devices.

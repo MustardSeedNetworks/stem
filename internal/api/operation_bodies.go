@@ -23,6 +23,9 @@ type OperationBodies struct {
 	// File is the media type of an answer that is a file, such as
 	// application/pdf. It has no Answer.
 	File string
+	// Refuses is the statuses this operation refuses a request with, beyond those
+	// that follow from its path, its body and its access.
+	Refuses []int
 }
 
 // Bodies lists the bodies of the operations a script uses, keyed "<METHOD>
@@ -39,27 +42,40 @@ func Bodies() map[string]OperationBodies {
 		"GET /api/v1/stats":           {Status: http.StatusOK, Answer: Stats{}},
 		"GET /api/v1/reflector/stats": {Status: http.StatusOK, Answer: ReflectorStats{}},
 
-		"POST /api/v1/test/start": {Request: TestStartRequest{}, Status: http.StatusOK, Answer: TestStartResponse{}},
-		"POST /api/v1/test/stop":  {Status: http.StatusOK, Answer: StatusResponse{}},
+		"POST /api/v1/test/start": {
+			Request: TestStartRequest{}, Status: http.StatusOK, Answer: TestStartResponse{},
+			Refuses: []int{http.StatusForbidden, http.StatusNotFound, http.StatusConflict},
+		},
+		"POST /api/v1/test/stop": {
+			Status: http.StatusOK, Answer: StatusResponse{}, Refuses: []int{http.StatusConflict},
+		},
 		"GET /api/v1/test/result": {Status: http.StatusOK, Answer: TestResultResponse{}},
 		"GET /api/v1/runs":        {Status: http.StatusOK, Answer: RunList{}},
 		"GET /api/v1/runs/{id}":   {Status: http.StatusOK, Answer: runstore.Record{}},
 
-		"GET /api/v1/devices":  {Status: http.StatusOK, Answer: DeviceList{}},
-		"POST /api/v1/devices": {Request: device.Target{}, Status: http.StatusCreated, Answer: device.Device{}},
+		"GET /api/v1/devices": {Status: http.StatusOK, Answer: DeviceList{}},
+		"POST /api/v1/devices": {
+			Request: device.Target{}, Status: http.StatusCreated, Answer: device.Device{},
+			Refuses: []int{http.StatusConflict},
+		},
 		"PUT /api/v1/devices/{id}": {
 			Request: device.Target{}, Status: http.StatusOK, Answer: device.Device{},
+			Refuses: []int{http.StatusConflict},
 		},
 		"DELETE /api/v1/devices/{id}": {Status: http.StatusNoContent},
 		"POST /api/v1/devices/{id}/probe": {
 			Request: DeviceProbeRequest{}, Status: http.StatusOK, Answer: DeviceProbe{},
+			Refuses: []int{http.StatusForbidden, http.StatusConflict},
 		},
 
 		"GET /api/v1/campaigns": {Status: http.StatusOK, Answer: CampaignList{}},
 		"POST /api/v1/campaigns": {
 			Request: CampaignRequest{}, Status: http.StatusCreated, Answer: campaign.Campaign{},
+			Refuses: []int{http.StatusForbidden, http.StatusNotFound, http.StatusConflict},
 		},
-		"GET /api/v1/campaigns/{id}":         {Status: http.StatusOK, Answer: campaign.Campaign{}},
-		"POST /api/v1/campaigns/{id}/cancel": {Status: http.StatusOK, Answer: campaign.Campaign{}},
+		"GET /api/v1/campaigns/{id}": {Status: http.StatusOK, Answer: campaign.Campaign{}},
+		"POST /api/v1/campaigns/{id}/cancel": {
+			Status: http.StatusOK, Answer: campaign.Campaign{}, Refuses: []int{http.StatusConflict},
+		},
 	}
 }

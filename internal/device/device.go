@@ -71,8 +71,8 @@ var (
 
 // Target is what an operator enters for a device.
 type Target struct {
-	Name    string `json:"name"`
-	Address string `json:"address"`
+	Name    string `json:"name"    jsonschema:"required"`
+	Address string `json:"address" jsonschema:"required"`
 	// Port is the UDP port the reflector answers on.
 	Port uint16 `json:"port"`
 }

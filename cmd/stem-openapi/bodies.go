@@ -60,6 +60,7 @@ func describe(source []byte, routes []route.Policy, bodies map[string]api.Operat
 			if err := describeBodies(operation, body, schemas); err != nil {
 				return nil, fmt.Errorf("%s: %w", key, err)
 			}
+			describeRefusals(operation, policy, body)
 		}
 	}
 	if len(undescribed) > 0 {
@@ -161,6 +162,40 @@ func describeBodies(operation map[string]any, body api.OperationBodies, schemas 
 	return nil
 }
 
+// describeRefusals adds the refusals that the operation makes itself. The
+// registrar documents those that are made before it: 401, 403, 413 and 429.
+func describeRefusals(operation map[string]any, policy route.Policy, body api.OperationBodies) {
+	statuses := slices.Clone(body.Refuses)
+	if body.Request != nil {
+		statuses = append(statuses, http.StatusBadRequest)
+	}
+	if strings.Contains(policy.Path, "{") {
+		statuses = append(statuses, http.StatusNotFound)
+	}
+	if policy.Scope != api.ScopePublic {
+		statuses = append(statuses, http.StatusUnprocessableEntity) // no license
+	}
+	responses, _ := operation["responses"].(map[string]any)
+	for _, status := range statuses {
+		responses[strconv.Itoa(status)] = map[string]any{
+			"description": refusals()[status],
+			"content":     jsonOf(map[string]any{"$ref": schemaRefs + "Error"}),
+		}
+	}
+}
+
+func refusals() map[int]string {
+	return map[int]string{
+		http.StatusForbidden: "The token's scope does not allow this, the CSRF token is missing or invalid, or the " +
+			"interface is not approved for test traffic.",
+		http.StatusBadRequest: "The request is not valid; `field` names what is wrong.",
+		http.StatusNotFound:   "What the request names does not exist: a run, a device, a campaign or an interface.",
+		http.StatusConflict: "Not now: something else is running or waiting, or what was asked for has already happened " +
+			"or exists. `code` tells them apart.",
+		http.StatusUnprocessableEntity: "This needs a Pro license, as every API token does, or something else the hint names.",
+	}
+}
+
 func jsonOf(schema any) map[string]any {
 	return map[string]any{jsonContent: map[string]any{"schema": schema}}
 }
@@ -170,7 +205,11 @@ func jsonOf(schema any) map[string]any {
 // settings come back in a result, where none of them is left out.
 func schemaOf(value any, request bool, schemas map[string]any) (any, error) {
 	root := reflect.TypeOf(value)
-	reflector := &jsonschema.Reflector{Anonymous: true, RequiredFromJSONSchemaTags: request, Mapper: rawValue}
+	reflector := &jsonschema.Reflector{
+		Anonymous: true, RequiredFromJSONSchemaTags: request, Mapper: rawValue,
+		// An answer can gain a field in a later version.
+		AllowAdditionalProperties: !request,
+	}
 	if request {
 		reflector.Namer = func(t reflect.Type) string {
 			if t == root || t.Name() == "" {

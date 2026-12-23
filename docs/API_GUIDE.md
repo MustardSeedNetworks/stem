@@ -45,26 +45,47 @@ STEM=${STEM:-https://stem.example.com:8444}
 INTERFACE=${INTERFACE:-eth0}
 PEER=${PEER:-192.0.2.10}
 
+# Asks Stem for a path and prints the answer. If Stem refuses, it says why instead.
 stem() {
   path=$1
   shift
-  curl --silent --show-error --fail-with-body --cacert stem.crt --header @stem-token "$STEM$path" "$@"
+  if ! answer=$(curl --silent --show-error --fail-with-body --cacert stem.crt \
+    --header @stem-token "$STEM$path" "$@"); then
+    printf '%s\n' "$answer" | jq --raw-output '"\(.message) \(.hint) (\(.code))"' >&2 ||
+      printf '%s\n' "$answer" >&2
+    return 1
+  fi
+  printf '%s\n' "$answer"
 }
 
-run=$(stem /api/v1/test/start --json '{
+started=$(stem /api/v1/test/start --json '{
   "interface": "'"$INTERFACE"'",
   "peer": "'"$PEER"'",
   "tests": [
     {"testType": "rfc2544_throughput", "config": {"rfc2544": {"frameSizes": [512], "duration": 5}}}
   ]
-}' | jq --raw-output .suiteId)
+}')
+run=$(printf '%s\n' "$started" | jq --raw-output .suiteId)
 
+failures=0
 while :; do
-  status=$(stem /api/v1/stats | jq --raw-output .testStatus)
-  case $status in
-    starting | running) sleep 1 ;;
-    *) break ;;
-  esac
+  if stats=$(stem /api/v1/stats); then
+    failures=0
+    # Another run may have started since this one ended.
+    status=$(printf '%s\n' "$stats" |
+      jq --raw-output --arg run "$run" 'if .suiteId == $run then .testStatus else "ended" end')
+    case $status in
+      starting | running) ;;
+      *) break ;;
+    esac
+  else
+    failures=$((failures + 1))
+    if [ "$failures" -ge 5 ]; then
+      echo "Lost touch with Stem. Run $run may still be going." >&2
+      exit 1
+    fi
+  fi
+  sleep 1
 done
 
 stem "/api/v1/runs/$run" > result.json
@@ -83,6 +104,9 @@ they run one after the other.
   has another verdict or none.
 - **Errors are JSON** with `code`, `message` and `hint`. Decide on `code`; the texts can
   change.
+- **Answers can grow.** A later version may add fields, or codes for new errors. Ignore
+  what you do not know. What there is none of is left out: a check that did not run has
+  no field.
 - **Results stay** in Stem, the newest 500. `GET /api/v1/runs` lists them, and
   `GET /api/v1/runs/{id}` answers one with everything it measured.
 - **100 requests a minute** from one address; more answer 429. Wait as long as

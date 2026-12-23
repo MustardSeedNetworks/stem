@@ -4,7 +4,6 @@
 components:
     schemas:
         BackToBackResultCLI:
-            additionalProperties: false
             properties:
                 burstsResent:
                     type: integer
@@ -48,7 +47,6 @@ components:
                 - method
             type: object
         Campaign:
-            additionalProperties: false
             properties:
                 apiToken:
                     type: string
@@ -111,7 +109,6 @@ components:
                 - devices
             type: object
         CampaignList:
-            additionalProperties: false
             properties:
                 campaigns:
                     items:
@@ -136,9 +133,11 @@ components:
                     items:
                         $ref: '#/components/schemas/TestStepRequestInput'
                     type: array
+            required:
+                - deviceIds
+                - tests
             type: object
         CapabilitiesResponse:
-            additionalProperties: false
             properties:
                 reflector:
                     $ref: '#/components/schemas/CapabilityInfo'
@@ -149,7 +148,6 @@ components:
                 - testMaster
             type: object
         CapabilityInfo:
-            additionalProperties: false
             properties:
                 reason:
                     type: string
@@ -163,7 +161,6 @@ components:
                 type: number
             type: object
         Device:
-            additionalProperties: false
             properties:
                 address:
                     type: string
@@ -188,7 +185,6 @@ components:
                 - updatedAt
             type: object
         DeviceList:
-            additionalProperties: false
             properties:
                 devices:
                     items:
@@ -201,7 +197,6 @@ components:
                 - limit
             type: object
         DeviceProbe:
-            additionalProperties: false
             properties:
                 answer:
                     enum:
@@ -235,7 +230,6 @@ components:
                     type: string
             type: object
         DeviceResult:
-            additionalProperties: false
             properties:
                 address:
                     type: string
@@ -336,7 +330,6 @@ components:
                 - requestId
             type: object
         FrameLossResultCLI:
-            additionalProperties: false
             properties:
                 frameSize:
                     type: integer
@@ -366,7 +359,6 @@ components:
                 $ref: '#/components/schemas/FrameLossResultCLI'
             type: array
         FrameMixEntry:
-            additionalProperties: false
             properties:
                 size:
                     type: integer
@@ -385,7 +377,6 @@ components:
                     type: integer
             type: object
         FrameSizeResult:
-            additionalProperties: false
             properties:
                 avgFrameSize:
                     type: number
@@ -423,10 +414,8 @@ components:
             required:
                 - frameSize
                 - verdict
-                - data
             type: object
         HealthResponse:
-            additionalProperties: false
             properties:
                 commit:
                     type: string
@@ -449,7 +438,6 @@ components:
                 - uptime
             type: object
         InterfaceInfo:
-            additionalProperties: false
             properties:
                 approved:
                     type: boolean
@@ -496,7 +484,6 @@ components:
                 - approved
             type: object
         LatencyResultCLI:
-            additionalProperties: false
             properties:
                 avgFrameSize:
                     type: number
@@ -520,7 +507,6 @@ components:
                 $ref: '#/components/schemas/LatencyResultCLI'
             type: array
         LatencyStats:
-            additionalProperties: false
             properties:
                 avgNs:
                     type: number
@@ -558,7 +544,6 @@ components:
                 - percentileErrorPct
             type: object
         LivenessResponse:
-            additionalProperties: false
             properties:
                 status:
                     type: string
@@ -566,7 +551,6 @@ components:
                 - status
             type: object
         MEFConfigResult:
-            additionalProperties: false
             properties:
                 numSteps:
                     type: integer
@@ -587,18 +571,13 @@ components:
                 - overallPassed
             type: object
         MEFFullResult:
-            additionalProperties: false
             properties:
                 config:
                     $ref: '#/components/schemas/MEFConfigResult'
                 performance:
                     $ref: '#/components/schemas/MEFPerfResult'
-            required:
-                - config
-                - performance
             type: object
         MEFPerfResult:
-            additionalProperties: false
             properties:
                 durationSec:
                     type: integer
@@ -666,7 +645,6 @@ components:
                 - method
             type: object
         MEFStepResult:
-            additionalProperties: false
             properties:
                 fdMaxUs:
                     type: number
@@ -722,7 +700,6 @@ components:
                 - passed
             type: object
         PacketPath:
-            additionalProperties: false
             properties:
                 detail:
                     type: string
@@ -772,7 +749,6 @@ components:
                 - detail
             type: object
         PathCheckTestConfig:
-            additionalProperties: false
             properties:
                 duration:
                     type: integer
@@ -816,7 +792,6 @@ components:
                     type: number
             type: object
         PathRTTResult:
-            additionalProperties: false
             properties:
                 bdpBytes:
                     type: integer
@@ -851,7 +826,6 @@ components:
                 - method
             type: object
         PathThroughputResult:
-            additionalProperties: false
             properties:
                 deliveredRateMbps:
                     type: number
@@ -910,7 +884,6 @@ components:
                 - method
             type: object
         ProbeResult:
-            additionalProperties: false
             properties:
                 framesLost:
                     type: integer
@@ -948,7 +921,6 @@ components:
                 - method
             type: object
         ProbeTestConfig:
-            additionalProperties: false
             properties:
                 count:
                     type: integer
@@ -972,7 +944,6 @@ components:
                     type: integer
             type: object
         RFC2544TestConfig:
-            additionalProperties: false
             properties:
                 duration:
                     type: integer
@@ -996,7 +967,6 @@ components:
                     type: integer
             required:
                 - duration
-                - frameSizes
                 - resolution
                 - maxLoss
                 - warmup
@@ -1028,7 +998,6 @@ components:
                     type: integer
             type: object
         RFC2889BroadcastResult:
-            additionalProperties: false
             properties:
                 frameSize:
                     type: integer
@@ -1084,7 +1053,6 @@ components:
                 - latencyMaxUs
             type: object
         RFC2889ForwardingResult:
-            additionalProperties: false
             properties:
                 frameSize:
                     type: integer
@@ -1128,7 +1096,6 @@ components:
                 - method
             type: object
         RFC2889TestConfig:
-            additionalProperties: false
             properties:
                 acceptableLoss:
                     type: number
@@ -1157,7 +1124,6 @@ components:
                     type: integer
             type: object
         ReadinessCheck:
-            additionalProperties: false
             properties:
                 error:
                     type: string
@@ -1167,7 +1133,6 @@ components:
                 - status
             type: object
         ReadinessResponse:
-            additionalProperties: false
             properties:
                 checks:
                     additionalProperties:
@@ -1180,7 +1145,6 @@ components:
                 - checks
             type: object
         Record:
-            additionalProperties: false
             properties:
                 apiToken:
                     type: string
@@ -1232,7 +1196,6 @@ components:
                 - stemCommit
             type: object
         RecoveryResultCLI:
-            additionalProperties: false
             properties:
                 frameSize:
                     type: integer
@@ -1296,7 +1259,6 @@ components:
                     type: integer
             type: object
         ReflectorStats:
-            additionalProperties: false
             properties:
                 bytesReceived:
                     type: integer
@@ -1305,7 +1267,6 @@ components:
                 interfaceReopens:
                     type: integer
                 latency:
-                    additionalProperties: false
                     properties:
                         avgUs:
                             type: number
@@ -1336,7 +1297,6 @@ components:
                 rxInvalid:
                     type: integer
                 signatures:
-                    additionalProperties: false
                     properties:
                         dataot:
                             type: integer
@@ -1378,7 +1338,6 @@ components:
                 - uptime
             type: object
         ResetResultCLI:
-            additionalProperties: false
             properties:
                 frameSize:
                     type: integer
@@ -1419,7 +1378,6 @@ components:
                 - method
             type: object
         RunList:
-            additionalProperties: false
             properties:
                 limit:
                     type: integer
@@ -1432,7 +1390,6 @@ components:
                 - limit
             type: object
         RunPlanStep:
-            additionalProperties: false
             properties:
                 config:
                     $ref: '#/components/schemas/TestConfig'
@@ -1460,7 +1417,6 @@ components:
                 - status
             type: object
         Stats:
-            additionalProperties: false
             properties:
                 bytesReceived:
                     type: integer
@@ -1529,7 +1485,6 @@ components:
                 - estimatedRemainingSeconds
             type: object
         StatusResponse:
-            additionalProperties: false
             properties:
                 status:
                     type: string
@@ -1539,7 +1494,6 @@ components:
                 - status
             type: object
         Summary:
-            additionalProperties: false
             properties:
                 apiToken:
                     type: string
@@ -1592,7 +1546,6 @@ components:
                 - stemCommit
             type: object
         TSNLatencyResult:
-            additionalProperties: false
             properties:
                 framesRx:
                     type: integer
@@ -1657,7 +1610,6 @@ components:
                 - overallPassed
             type: object
         TSNTestConfig:
-            additionalProperties: false
             properties:
                 duration:
                     type: integer
@@ -1704,9 +1656,11 @@ components:
                     type: string
                 port:
                     type: integer
+            required:
+                - name
+                - address
             type: object
         TestConfig:
-            additionalProperties: false
             properties:
                 pathCheck:
                     $ref: '#/components/schemas/PathCheckTestConfig'
@@ -1742,7 +1696,6 @@ components:
                     $ref: '#/components/schemas/Y1564TestConfigInput'
             type: object
         TestResultResponse:
-            additionalProperties: false
             properties:
                 completedAt:
                     format: date-time
@@ -1831,7 +1784,6 @@ components:
                 - tests
             type: object
         TestStartResponse:
-            additionalProperties: false
             properties:
                 message:
                     type: string
@@ -1854,7 +1806,6 @@ components:
                 - testType
             type: object
         ThroughputResultCLI:
-            additionalProperties: false
             properties:
                 avgFrameSize:
                     type: number
@@ -1883,7 +1834,6 @@ components:
                 - iterations
             type: object
         TrafficGenResult:
-            additionalProperties: false
             properties:
                 achievedMbps:
                     type: number
@@ -1909,7 +1859,6 @@ components:
                 - achievedMbps
             type: object
         TrafficGenTestConfig:
-            additionalProperties: false
             properties:
                 duration:
                     type: integer
@@ -1943,7 +1892,6 @@ components:
                     type: integer
             type: object
         Y1564ConfigResult:
-            additionalProperties: false
             properties:
                 excess:
                     $ref: '#/components/schemas/Y1564RateCheck'
@@ -1962,23 +1910,16 @@ components:
             required:
                 - serviceId
                 - steps
-                - excess
-                - policing
                 - servicePass
             type: object
         Y1564FullResult:
-            additionalProperties: false
             properties:
                 config:
                     $ref: '#/components/schemas/Y1564ConfigResult'
                 performance:
                     $ref: '#/components/schemas/Y1564PerfResult'
-            required:
-                - config
-                - performance
             type: object
         Y1564PerfResult:
-            additionalProperties: false
             properties:
                 delayMeasured:
                     type: boolean
@@ -2058,7 +1999,6 @@ components:
                 - method
             type: object
         Y1564RateCheck:
-            additionalProperties: false
             properties:
                 flrPct:
                     type: number
@@ -2096,7 +2036,6 @@ components:
                 - passed
             type: object
         Y1564StepResult:
-            additionalProperties: false
             properties:
                 delayMeasured:
                     type: boolean
@@ -2176,7 +2115,6 @@ components:
                 - method
             type: object
         Y1564TestConfig:
-            additionalProperties: false
             properties:
                 cbs:
                     type: integer
@@ -2208,7 +2146,6 @@ components:
                     type: boolean
             required:
                 - cir
-                - frameSizes
                 - configStepDuration
                 - perfTestDuration
                 - flrThreshold
@@ -2284,7 +2221,12 @@ info:
         Settings > Account and send it as `Authorization: Bearer stem_pat_...`. It
         needs no CSRF token, and cookies sent beside it are ignored. Each operation
         says which scope it needs, `read` or `run`; a run token may also read.
-        Operations that say nothing of a scope refuse API tokens.
+        Each one also says when it refuses API tokens, or needs no sign-in at all.
+
+        ## Later versions
+        An answer can gain fields and an error can gain codes without notice, so
+        ignore what you do not know. A request may only have the fields described
+        here.
 
         ## CSRF protection
         Operations marked with the `CsrfToken` security scheme need a token from
@@ -3144,6 +3086,12 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Method not allowed; the Allow header lists the accepted set.
+                "422":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: This needs a Pro license, as every API token does, or something else the hint names.
                 "429":
                     content:
                         application/json:
@@ -3181,6 +3129,12 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/Campaign'
                     description: Created
+                "400":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: The request is not valid; `field` names what is wrong.
                 "401":
                     content:
                         application/json:
@@ -3192,19 +3146,37 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Error'
-                    description: Run scope required, or CSRF token missing or invalid.
+                    description: The token's scope does not allow this, the CSRF token is missing or invalid, or the interface is not approved for test traffic.
+                "404":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: 'What the request names does not exist: a run, a device, a campaign or an interface.'
                 "405":
                     content:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Method not allowed; the Allow header lists the accepted set.
+                "409":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: 'Not now: something else is running or waiting, or what was asked for has already happened or exists. `code` tells them apart.'
                 "413":
                     content:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Request body larger than 1048576 bytes.
+                "422":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: This needs a Pro license, as every API token does, or something else the hint names.
                 "429":
                     content:
                         application/json:
@@ -3293,12 +3265,24 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Missing or invalid bearer token.
+                "404":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: 'What the request names does not exist: a run, a device, a campaign or an interface.'
                 "405":
                     content:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Method not allowed; the Allow header lists the accepted set.
+                "422":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: This needs a Pro license, as every API token does, or something else the hint names.
                 "429":
                     content:
                         application/json:
@@ -3357,18 +3341,36 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Run scope required, or CSRF token missing or invalid.
+                "404":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: 'What the request names does not exist: a run, a device, a campaign or an interface.'
                 "405":
                     content:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Method not allowed; the Allow header lists the accepted set.
+                "409":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: 'Not now: something else is running or waiting, or what was asked for has already happened or exists. `code` tells them apart.'
                 "413":
                     content:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Request body larger than 1048576 bytes.
+                "422":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: This needs a Pro license, as every API token does, or something else the hint names.
                 "429":
                     content:
                         application/json:
@@ -3474,6 +3476,12 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Method not allowed; the Allow header lists the accepted set.
+                "422":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: This needs a Pro license, as every API token does, or something else the hint names.
                 "429":
                     content:
                         application/json:
@@ -3511,6 +3519,12 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/Device'
                     description: Created
+                "400":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: The request is not valid; `field` names what is wrong.
                 "401":
                     content:
                         application/json:
@@ -3529,12 +3543,24 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Method not allowed; the Allow header lists the accepted set.
+                "409":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: 'Not now: something else is running or waiting, or what was asked for has already happened or exists. `code` tells them apart.'
                 "413":
                     content:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Request body larger than 1048576 bytes.
+                "422":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: This needs a Pro license, as every API token does, or something else the hint names.
                 "429":
                     content:
                         application/json:
@@ -3576,6 +3602,12 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Run scope required, or CSRF token missing or invalid.
+                "404":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: 'What the request names does not exist: a run, a device, a campaign or an interface.'
                 "405":
                     content:
                         application/json:
@@ -3588,6 +3620,12 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Request body larger than 1048576 bytes.
+                "422":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: This needs a Pro license, as every API token does, or something else the hint names.
                 "429":
                     content:
                         application/json:
@@ -3633,6 +3671,12 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/Device'
                     description: OK
+                "400":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: The request is not valid; `field` names what is wrong.
                 "401":
                     content:
                         application/json:
@@ -3645,18 +3689,36 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Run scope required, or CSRF token missing or invalid.
+                "404":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: 'What the request names does not exist: a run, a device, a campaign or an interface.'
                 "405":
                     content:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Method not allowed; the Allow header lists the accepted set.
+                "409":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: 'Not now: something else is running or waiting, or what was asked for has already happened or exists. `code` tells them apart.'
                 "413":
                     content:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Request body larger than 1048576 bytes.
+                "422":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: This needs a Pro license, as every API token does, or something else the hint names.
                 "429":
                     content:
                         application/json:
@@ -3703,6 +3765,12 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/DeviceProbe'
                     description: OK
+                "400":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: The request is not valid; `field` names what is wrong.
                 "401":
                     content:
                         application/json:
@@ -3714,19 +3782,37 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Error'
-                    description: Run scope required, or CSRF token missing or invalid.
+                    description: The token's scope does not allow this, the CSRF token is missing or invalid, or the interface is not approved for test traffic.
+                "404":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: 'What the request names does not exist: a run, a device, a campaign or an interface.'
                 "405":
                     content:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Method not allowed; the Allow header lists the accepted set.
+                "409":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: 'Not now: something else is running or waiting, or what was asked for has already happened or exists. `code` tells them apart.'
                 "413":
                     content:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Request body larger than 1048576 bytes.
+                "422":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: This needs a Pro license, as every API token does, or something else the hint names.
                 "429":
                     content:
                         application/json:
@@ -3877,6 +3963,12 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Method not allowed; the Allow header lists the accepted set.
+                "422":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: This needs a Pro license, as every API token does, or something else the hint names.
                 "429":
                     content:
                         application/json:
@@ -4833,6 +4925,12 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Method not allowed; the Allow header lists the accepted set.
+                "422":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: This needs a Pro license, as every API token does, or something else the hint names.
                 "429":
                     content:
                         application/json:
@@ -4930,6 +5028,12 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Method not allowed; the Allow header lists the accepted set.
+                "422":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: This needs a Pro license, as every API token does, or something else the hint names.
                 "429":
                     content:
                         application/json:
@@ -5011,12 +5115,24 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Missing or invalid bearer token.
+                "404":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: 'What the request names does not exist: a run, a device, a campaign or an interface.'
                 "405":
                     content:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Method not allowed; the Allow header lists the accepted set.
+                "422":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: This needs a Pro license, as every API token does, or something else the hint names.
                 "429":
                     content:
                         application/json:
@@ -5347,6 +5463,12 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Method not allowed; the Allow header lists the accepted set.
+                "422":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: This needs a Pro license, as every API token does, or something else the hint names.
                 "429":
                     content:
                         application/json:
@@ -5423,6 +5545,12 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Method not allowed; the Allow header lists the accepted set.
+                "422":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: This needs a Pro license, as every API token does, or something else the hint names.
                 "429":
                     content:
                         application/json:
@@ -5461,6 +5589,12 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/TestStartResponse'
                     description: OK
+                "400":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: The request is not valid; `field` names what is wrong.
                 "401":
                     content:
                         application/json:
@@ -5472,19 +5606,37 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Error'
-                    description: Run scope required, or CSRF token missing or invalid.
+                    description: The token's scope does not allow this, the CSRF token is missing or invalid, or the interface is not approved for test traffic.
+                "404":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: 'What the request names does not exist: a run, a device, a campaign or an interface.'
                 "405":
                     content:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Method not allowed; the Allow header lists the accepted set.
+                "409":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: 'Not now: something else is running or waiting, or what was asked for has already happened or exists. `code` tells them apart.'
                 "413":
                     content:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Request body larger than 1048576 bytes.
+                "422":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: This needs a Pro license, as every API token does, or something else the hint names.
                 "429":
                     content:
                         application/json:
@@ -5533,12 +5685,24 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Method not allowed; the Allow header lists the accepted set.
+                "409":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: 'Not now: something else is running or waiting, or what was asked for has already happened or exists. `code` tells them apart.'
                 "413":
                     content:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Request body larger than 1048576 bytes.
+                "422":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: This needs a Pro license, as every API token does, or something else the hint names.
                 "429":
                     content:
                         application/json:

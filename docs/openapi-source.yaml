@@ -37,7 +37,12 @@ preamble:
       Settings > Account and send it as `Authorization: Bearer stem_pat_...`. It
       needs no CSRF token, and cookies sent beside it are ignored. Each operation
       says which scope it needs, `read` or `run`; a run token may also read.
-      Operations that say nothing of a scope refuse API tokens.
+      Each one also says when it refuses API tokens, or needs no sign-in at all.
+
+      ## Later versions
+      An answer can gain fields and an error can gain codes without notice, so
+      ignore what you do not know. A request may only have the fields described
+      here.
 
       ## CSRF protection
       Operations marked with the `CsrfToken` security scheme need a token from

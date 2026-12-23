@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"strings"
 	"time"
 
@@ -217,7 +218,7 @@ func (s *Server) executePlanStep(
 		if result == nil {
 			return nil, execErr
 		}
-		response := stepResponse(step, result.Verdict, result.Reason, result.Data)
+		response := stepResponse(step, result.Verdict, result.Reason, measured(result.Data))
 		response.Criteria = result.Criteria
 		return withPacketPath(exec, response), execErr
 	}
@@ -254,7 +255,7 @@ type FrameSizeResult struct {
 	Note         string           `json:"note,omitempty"`
 	Verdict      modtypes.Verdict `json:"verdict"`
 	Reason       string           `json:"reason,omitempty"`
-	Data         any              `json:"data"`
+	Data         any              `json:"data,omitempty"`
 }
 
 // frameRun is one execution of a step: a fixed frame size, or a mix.
@@ -318,12 +319,21 @@ type frameSizeResults struct {
 	criteria modtypes.Criteria
 }
 
+// measured is data, or nil for the empty list of a test that measured nothing: an
+// answer leaves out what there is none of.
+func measured(data any) any {
+	if list := reflect.ValueOf(data); list.Kind() == reflect.Slice && list.Len() == 0 {
+		return nil
+	}
+	return data
+}
+
 func (r *frameSizeResults) add(run frameRun, result *modtypes.Result) {
 	row := FrameSizeResult{
 		FrameSize: run.size,
 		Verdict:   modtypes.OverallVerdict(result.Verdict),
 		Reason:    result.Reason,
-		Data:      result.Data,
+		Data:      measured(result.Data),
 	}
 	if run.mix != nil {
 		row.Mix = run.label

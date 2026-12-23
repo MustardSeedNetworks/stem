@@ -94,16 +94,16 @@ type FrameLossResults []FrameLossResultCLI
 // Y1564FullResult is a Y.1564 configuration test and the performance test that
 // followed it.
 type Y1564FullResult struct {
-	Config      *Y1564ConfigResult `json:"config"`
-	Performance *Y1564PerfResult   `json:"performance"`
+	Config      *Y1564ConfigResult `json:"config,omitempty"`
+	Performance *Y1564PerfResult   `json:"performance,omitempty"`
 }
 
 // MEFFullResult is a MEF configuration test and the performance test that
 // followed it. Performance is nil when the configuration did not pass: the
 // performance test then does not run.
 type MEFFullResult struct {
-	Config      *MEFConfigResult `json:"config"`
-	Performance *MEFPerfResult   `json:"performance"`
+	Config      *MEFConfigResult `json:"config,omitempty"`
+	Performance *MEFPerfResult   `json:"performance,omitempty"`
 }
 
 // Judge passes a search that found a rate within the acceptable loss. One the
