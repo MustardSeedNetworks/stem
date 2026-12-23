@@ -44,6 +44,7 @@
 
 #define IPV4_NO_OPTIONS 0x45
 #define IP_FRAG_OFFSET  0x1fff
+#define IP_MORE_FRAGS   0x2000
 #define CSUM_EMPTY      0xffff
 
 struct stem_xdp_reflect_cfg cfg SEC(".data.cfg");
@@ -245,7 +246,7 @@ static __always_inline bool answer_broadcast(struct ethhdr *eth, struct iphdr *i
                                              struct udphdr *udp, __u8 *data, const __u8 *end)
 {
     __u8 *payload = data + PAYLOAD_OFF;
-    if (payload + BROADCAST_MIN_PAYLOAD > end) {
+    if (payload + BROADCAST_MIN_PAYLOAD > end || (ip->frag_off & bpf_htons(IP_MORE_FRAGS)) != 0) {
         return false;
     }
 #pragma unroll
@@ -254,11 +255,14 @@ static __always_inline bool answer_broadcast(struct ethhdr *eth, struct iphdr *i
             return false;
         }
     }
-    const __u8 *session = payload + BROADCAST_SESSION_OFFSET;
-    __u32       number =
-        (__u32)session[0] << 24 | (__u32)session[1] << 16 | (__u32)session[2] << 8 | session[3];
     if (!bytes_equal(eth->h_source, (const char *)cfg.broadcast_peer, ETH_ALEN) ||
-        !MATCH(payload, BROADCAST_SIGNATURE) || number != cfg.broadcast_session_id) {
+        !MATCH(payload, BROADCAST_SIGNATURE)) {
+        return false;
+    }
+    const stem_broadcast_key_t  key  = cfg.broadcast_key;
+    const stem_broadcast_tags_t tags = stem_broadcast_tags(&key, payload + BROADCAST_STAMP_OFFSET);
+    if (!stem_has_tag(payload + BROADCAST_TAG_OFFSET, tags.frame) ||
+        bpf_ktime_get_ns() >= cfg.broadcast_until_ns) {
         return false;
     }
 
@@ -271,6 +275,7 @@ static __always_inline bool answer_broadcast(struct ethhdr *eth, struct iphdr *i
     swap_bytes((__u8 *)&udp->source, (__u8 *)&udp->dest, sizeof(udp->source));
     udp->check                     = 0;
     payload[BROADCAST_KIND_OFFSET] = BROADCAST_ANSWER_SIGNATURE[BROADCAST_KIND_OFFSET];
+    stem_put_tag(payload + BROADCAST_TAG_OFFSET, tags.answer);
     return true;
 }
 

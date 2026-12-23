@@ -24,7 +24,7 @@ const answer = (body: unknown, status = 200): Response =>
 describe('pairing with a reflector', () => {
   beforeEach(() => {
     vi.mocked(authFetch).mockReset();
-    vi.mocked(stepUpHeaders).mockReset();
+    vi.mocked(stepUpHeaders).mockReset().mockResolvedValue({ 'X-Confirmed': 'yes' });
   });
 
   it.each([
@@ -34,9 +34,9 @@ describe('pairing with a reflector', () => {
     ['forgetReflector', forgetReflector, PAIRED_REFLECTOR_ENDPOINT, { method: 'DELETE' }],
     [
       'pairWithReflector',
-      () => pairWithReflector('CODE'),
+      () => pairWithReflector('CODE', 'secret'),
       PAIRED_REFLECTOR_ENDPOINT,
-      { method: 'POST', body: '{"code":"CODE"}' },
+      { method: 'POST', body: '{"code":"CODE"}', headers: { 'X-Confirmed': 'yes' } },
     ],
   ])('%s asks its own end of the pairing', async (_name, call, endpoint, init) => {
     vi.mocked(authFetch).mockResolvedValue(answer({ paired: true }));
@@ -59,9 +59,10 @@ describe('pairing with a reflector', () => {
     });
   });
 
-  it('makes no code when the password is refused', async () => {
+  it('does nothing when the password is refused', async () => {
     vi.mocked(stepUpHeaders).mockRejectedValue(new Error('refused'));
     await expect(makePairingCode('192.0.2.7', 0, 'wrong')).rejects.toThrow('refused');
+    await expect(pairWithReflector('CODE', 'wrong')).rejects.toThrow('refused');
     expect(authFetch).not.toHaveBeenCalled();
   });
 
@@ -69,6 +70,8 @@ describe('pairing with a reflector', () => {
     vi.mocked(authFetch).mockResolvedValue(
       answer({ code: 'invalid_input', message: 'The pairing code is not complete.' }, 400),
     );
-    await expect(pairWithReflector('CO')).rejects.toThrow('The pairing code is not complete.');
+    await expect(pairWithReflector('CO', 'secret')).rejects.toThrow(
+      'The pairing code is not complete.',
+    );
   });
 });

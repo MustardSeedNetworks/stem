@@ -58,8 +58,8 @@ static int update_reflector_filter(uintptr_t ctx, uint16_t port, sig_filter_t fi
     return reflector_update_filter((reflector_ctx_t *)ctx, port, filter);
 }
 
-static int set_broadcast_session(uintptr_t ctx, uint32_t id, const uint8_t *peer) {
-    return reflector_set_broadcast_session((reflector_ctx_t *)ctx, id, peer);
+static int set_broadcast_session(uintptr_t ctx, const uint8_t *peer, const uint8_t *key, uint64_t for_ns) {
+    return reflector_set_broadcast_session((reflector_ctx_t *)ctx, peer, key, for_ns);
 }
 
 static void get_packet_path(uintptr_t ctx, stem_packet_path_t *path) {
@@ -553,28 +553,34 @@ func (dp *Dataplane) updatePacketFilter(update *ConfigUpdate, sigFilter int) err
 	return nil
 }
 
-// AnswerBroadcasts answers the broadcast frames that carry session and come from
-// peer, until [Dataplane.StopBroadcasts]. It works while the reflector runs.
-func (dp *Dataplane) AnswerBroadcasts(session uint32, peer net.HardwareAddr) error {
+// AnswerBroadcasts answers the broadcast frames from peer that key marks, for as
+// long as lasts or until [Dataplane.StopBroadcasts]. It works while the reflector
+// runs.
+func (dp *Dataplane) AnswerBroadcasts(key [16]byte, peer net.HardwareAddr, lasts time.Duration) error {
 	if len(peer) != len(C.reflector_config_t{}.broadcast_peer) {
 		return fmt.Errorf("the test master's address %q is not an Ethernet address", peer)
 	}
-	address := C.CBytes(peer)
+	if lasts <= 0 {
+		return errors.New("the session is already over")
+	}
+	address, mark := C.CBytes(peer), C.CBytes(key[:])
 	defer C.free(address)
-	return dp.setBroadcastSession(session, (*C.uint8_t)(address))
+	defer C.free(mark)
+	return dp.setBroadcastSession((*C.uint8_t)(address), (*C.uint8_t)(mark), C.uint64_t(lasts))
 }
 
-// StopBroadcasts answers no broadcast frame.
-func (dp *Dataplane) StopBroadcasts() error { return dp.setBroadcastSession(0, nil) }
+// StopBroadcasts answers no broadcast frame. After an error the reflector may still
+// answer, until the time given to [Dataplane.AnswerBroadcasts] is over.
+func (dp *Dataplane) StopBroadcasts() error { return dp.setBroadcastSession(nil, nil, 0) }
 
-func (dp *Dataplane) setBroadcastSession(session uint32, peer *C.uint8_t) error {
+func (dp *Dataplane) setBroadcastSession(peer, key *C.uint8_t, lasts C.uint64_t) error {
 	dp.mu.Lock()
 	defer dp.mu.Unlock()
 	if dp.closed || dp.ctx == nil {
 		return errors.New("the reflector is not running")
 	}
 	ctx := C.uintptr_t(uintptr(unsafe.Pointer(dp.ctx)))
-	if err := C.set_broadcast_session(ctx, C.uint32_t(session), peer); err != 0 {
+	if err := C.set_broadcast_session(ctx, peer, key, lasts); err != 0 {
 		return fmt.Errorf("change the broadcast session: %w", syscall.Errno(-err))
 	}
 	return nil

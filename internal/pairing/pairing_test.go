@@ -149,6 +149,14 @@ func TestWhatIsStored(t *testing.T) {
 	}
 }
 
+// A negative limit would read as none. Only a file that somebody else wrote has one.
+func TestAPairingWithANegativeLimitIsRefused(t *testing.T) {
+	s, _ := newStore(t)
+	if _, _, err := s.Create(address, -1); err == nil {
+		t.Error("made a pairing with a negative rate limit")
+	}
+}
+
 func TestNothingPrintsTheSecret(t *testing.T) {
 	s, _ := newStore(t)
 	_, code := pair(t, s)

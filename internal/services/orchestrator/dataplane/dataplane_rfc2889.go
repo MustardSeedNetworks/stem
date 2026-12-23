@@ -27,11 +27,13 @@ func (c *Context) RunRFC2889ForwardingTest(cfg *RFC2889Config) (*RFC2889Forwardi
 }
 
 // RunRFC2889BroadcastTest measures the same rates for broadcast frames of the
-// paired session, and the latency of single ones.
-func (c *Context) RunRFC2889BroadcastTest(cfg *RFC2889Config, session uint32) (*RFC2889BroadcastResult, error) {
+// paired session, which key marks, and the latency of single ones.
+func (c *Context) RunRFC2889BroadcastTest(cfg *RFC2889Config, key [16]byte) (*RFC2889BroadcastResult, error) {
 	cCfg := cRFC2889Config(cfg)
 	cCfg.broadcast = C.bool(true)
-	cCfg.session_id = C.uint32_t(session)
+	for i, b := range key {
+		cCfg.session_key[i] = C.uint8_t(b)
+	}
 	measured, err := c.runRFC2889("RFC 2889 broadcast test", cCfg)
 	if err != nil {
 		return nil, err

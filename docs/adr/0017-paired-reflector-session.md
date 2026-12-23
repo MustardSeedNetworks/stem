@@ -61,7 +61,8 @@ backup restored on a second computer makes two reflectors with one code, so
   at once, closes the port or restarts it with the new certificate, and leaves
   every copy of the old code useless. Both need an administrator; replacing the
   code also needs the password again.
-- **On the test master:** "Forget this reflector" deletes the stored code. The
+- **On the test master:** entering a code needs the password too: it decides which
+  device the results are about. "Forget this reflector" deletes the stored code. The
   reflector still accepts the code until it is replaced there, and the page says so.
 
 ### When the certificate does not match
@@ -84,8 +85,18 @@ It offers no way to continue with the new certificate.
   for firewalld (`firewall-cmd --add-port=3842/tcp`) and for ufw (`ufw allow
   3842/tcp`).
 - The test master checks the pin, then sends the secret. The reflector compares it
-  in constant time, behind the shared lockout guard, so guesses are counted and
-  stopped as failed sign-ins are.
+  in constant time.
+- **There is no lockout.** The secret is 256 random bits, so guessing is hopeless and
+  a lock would only let a stranger keep the test master out. What a stranger can use
+  up is connections, so those are limited: an address may have three that have not
+  given the secret, and all addresses together 64. A new connection takes the place
+  of one that says nothing. A connection has 2 seconds to say anything and 5 to give
+  the secret.
+- An address that fails more than five times in a minute has each further failure keep
+  its place for 2 seconds, which leaves it about three guesses in that time. An
+  address the test master has come from is never slowed down, so whoever shares it,
+  behind one NAT, cannot keep it out. The log has one line a minute for an address
+  that goes on failing.
 - One session at a time. A second test master is told that the reflector is in use.
 - Messages have a length limit and a fixed set of types. An unknown one ends the
   connection.
@@ -118,9 +129,11 @@ Without a session the reflector answers no broadcast or multicast frame, whateve
 its filters say. With one, it answers a broadcast frame only when all of these
 hold:
 
-- a session is open and has asked for the broadcast test;
-- the frame carries the broadcast test signature and this session's number;
-- its source is the MAC address of the authenticated test master;
+- a session is open, has asked for the broadcast test, and its time is not over;
+- the frame carries the broadcast test signature and a tag made with the session's
+  key (below);
+- its source is the MAC address of the authenticated test master, which must be one
+  interface's and not the reflector's own;
 - it is not itself an answer: an answer has its own signature, which no reflector
   answers.
 
@@ -129,34 +142,52 @@ the XDP program make this decision separately, because no worker runs when the
 XDP program does. One test and one fuzzer give both the same frames and require
 the same answers.
 
+**The tags.** A broadcast frame reaches every host on the segment, so a number in it
+would prove nothing about its sender. The reflector gives the test master a random
+key for each session, inside TLS. With it the test master marks the sequence number
+and timestamp of every frame, and the reflector marks its answer to them with another
+tag. The answer is unicast, so a host that saw the frame does not learn the answer's
+tag. The test master counts an answer once, and only with the right tag, so nobody
+can make a lost frame look delivered without passing the frame on. Both tags come
+from one SipHash-2-4, cut to five bytes, which is the room there is in the shortest
+frame.
+
 The daemon watches the bytes sent and ends the session when they pass its agreed
-rate.
+rate. The time limit is also in the worker's and the XDP program's own
+configuration, so answers end by themselves. If the daemon cannot turn them off when
+the session ends, it stops the reflector.
 
 ### What is recorded
 
 Turning pairing on, replacing the code and turning it off go to the audit log with
 the administrator's name. Each session logs its start, its end and why, the peer,
-and the bytes and frames each way. A refused secret logs `event=auth.forbidden`
-with reason `credentials`, or `locked`.
+and the bytes and frames each way. A refused connection logs `event=auth.forbidden`
+with reason `credentials`.
 
 ## Threats
 
 | Threat | What stops it |
 | --- | --- |
-| Somebody without the code uses the reflector | the secret, 256 random bits, behind the lockout guard |
+| Somebody without the code uses the reflector | the secret, 256 random bits |
 | Somebody answers in the reflector's place | the pinned certificate, checked before the secret is sent |
 | A recorded session is replayed | TLS 1.3; each stream token works once, for 10 seconds |
-| A spoofed broadcast frame draws answers | no session, no answer; the session number and the test master's MAC address must match |
+| A spoofed broadcast frame draws answers | no session, no answer; the frame's tag needs the session's key |
+| Somebody answers for the reflector, to change the result | the answer's tag needs the session's key, and each answer counts once |
+| Answers go on after the session | the time limit in the program itself; the reflector is stopped if it cannot be told |
+| The test master names somebody else's address, or a group's | only one interface's address is accepted; an answer is never sent to a group |
 | Two reflectors answer each other forever | an answer is never answered |
 | The reflector floods the network | rate, duration and stream limits enforced on the reflector |
 | Someone at the reflector's own network sees the secret | it is sent only inside TLS |
-| Lockout is used to keep the test master out | a failed guess locks the session port only, never sign-in |
+| Failed guesses are used to keep the test master out | there is no lockout; places are limited for each address, and a silent connection gives its place up |
 | The parser is attacked before authentication | fixed-size messages, a short deadline, and fuzz tests; the parser is Go |
 
-An attacker on the same segment can still forge the test master's MAC address and,
-if they can read the session's frames, its session number, and so draw one unicast
-answer per frame to the test master, within the rate limit. That is no more than
-the unicast tests allow.
+An attacker on the same segment can still repeat a broadcast frame they saw. The
+reflector answers the copy, the test master counts the answer once, and copies enough
+to pass the agreed rate end the session: the test then fails with an error, not a
+wrong result. If the switch lost the frame on its way to the reflector, a copy sent
+at once would count as delivered. No mark can tell a copy from the frame. Somebody
+with many addresses can still take most of the places for connections; a test master
+that connects takes one of theirs.
 
 ## Not measured on some computers
 

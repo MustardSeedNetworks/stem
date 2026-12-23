@@ -4,6 +4,7 @@ package api
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net"
 	"strings"
@@ -11,7 +12,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/MustardSeedNetworks/roots/pkg/lockout"
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 
 	"github.com/MustardSeedNetworks/stem/internal/pairing"
@@ -25,8 +25,11 @@ import (
 type broadcastReflector struct {
 	mu      sync.Mutex
 	stopped bool
-	session uint32
+	key     refsession.FrameKey
+	lasts   time.Duration
 	bytes   uint64
+	// stuck is a reflector that cannot be told to stop answering.
+	stuck bool
 }
 
 func (f *broadcastReflector) IsRunning() bool {
@@ -41,14 +44,20 @@ func (f *broadcastReflector) GetStats() reflectorDP.Stats {
 	return reflectorDP.Stats{BroadcastBytes: f.bytes}
 }
 
-func (f *broadcastReflector) AnswerBroadcasts(session uint32, _ net.HardwareAddr) error {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.session = session
+func (f *broadcastReflector) AnswerBroadcasts(key [16]byte, _ net.HardwareAddr, lasts time.Duration) error {
+	f.set(func() { f.key, f.lasts = key, lasts })
 	return nil
 }
 
-func (f *broadcastReflector) StopBroadcasts() error { return f.AnswerBroadcasts(0, nil) }
+func (f *broadcastReflector) StopBroadcasts() error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.stuck {
+		return errors.New("the program did not take it")
+	}
+	f.key = refsession.FrameKey{}
+	return nil
+}
 
 func (f *broadcastReflector) set(change func()) {
 	f.mu.Lock()
@@ -56,10 +65,10 @@ func (f *broadcastReflector) set(change func()) {
 	change()
 }
 
-func (f *broadcastReflector) answering() uint32 {
+func (f *broadcastReflector) answering() refsession.FrameKey {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return f.session
+	return f.key
 }
 
 // pairedWith serves paired sessions with f and returns the test master's code.
@@ -69,20 +78,13 @@ func pairedWith(t *testing.T, f *broadcastReflector) pairing.Code {
 	if err != nil {
 		t.Fatal(err)
 	}
-	guard, err := lockout.New(lockout.Config{
-		MaxFailures:           5,
-		LockDuration:          time.Minute,
-		MaxVerifiesPerClient:  1,
-		MaxConcurrentVerifies: 1,
-		VerifyWait:            time.Second,
-	})
-	if err != nil {
-		t.Fatal(err)
+	sessions := &pairedSessions{
+		reflector: func() broadcaster { return f },
+		halt:      func() { f.set(func() { f.stopped = true }) },
+		every:     time.Millisecond,
 	}
-	sessions := &pairedSessions{reflector: func() broadcaster { return f }, every: time.Millisecond}
 	store := pairing.NewStore(t.TempDir(), securedir.Options{})
 	host := refsession.NewHost(refsession.HostConfig{
-		Guard:    guard,
 		Limits:   refsession.Limits{RateMbps: 1000, Duration: time.Hour, Streams: 1},
 		Observer: sessions,
 		Prepare:  sessions.prepare,
@@ -123,11 +125,14 @@ func TestBroadcastsAreAnsweredOnlyWhileTheSessionLasts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := f.answering(); got != client.ID() {
-		t.Errorf("answering session %d, want %d", got, client.ID())
+	if got := f.answering(); got != client.Key() || got == (refsession.FrameKey{}) {
+		t.Error("the reflector does not answer the frames of this session")
+	}
+	if f.lasts <= 0 || f.lasts > time.Minute {
+		t.Errorf("the answers last %v, want the session's minute at most", f.lasts)
 	}
 	_ = client.Close()
-	eventually(t, "still answering after the session", func() bool { return f.answering() == 0 })
+	eventually(t, "still answering after the session", func() bool { return f.answering() == (refsession.FrameKey{}) })
 }
 
 func TestASessionEndsWhen(t *testing.T) {
@@ -156,7 +161,7 @@ func TestASessionEndsWhen(t *testing.T) {
 			if client.Why() != tc.want {
 				t.Errorf("ended for %q, want %q", client.Why(), tc.want)
 			}
-			eventually(t, "still answering", func() bool { return f.answering() == 0 })
+			eventually(t, "still answering", func() bool { return f.answering() == (refsession.FrameKey{}) })
 		})
 	}
 }
@@ -168,10 +173,22 @@ func TestAStoppedReflectorServesNoSession(t *testing.T) {
 	}
 }
 
+// A reflector that cannot be told to stop answering is stopped, so that no session's
+// frames are answered after it.
+func TestAReflectorThatCannotStopAnsweringIsStopped(t *testing.T) {
+	f := &broadcastReflector{stuck: true}
+	client, err := openBroadcast(t, pairedWith(t, f))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = client.Close()
+	eventually(t, "still running, and answering", func() bool { return !f.IsRunning() })
+}
+
 // endedSession is over before the test it was opened for.
 type endedSession struct{ closed bool }
 
-func (*endedSession) ID() uint32 { return 7 }
+func (*endedSession) Key() refsession.FrameKey { return refsession.FrameKey{7} }
 func (*endedSession) Done() <-chan struct{} {
 	over := make(chan struct{})
 	close(over)
@@ -204,7 +221,7 @@ func TestATestWhoseSessionEndedHasNoResult(t *testing.T) {
 	if result != nil || err == nil || !strings.Contains(stepFailureText(err), "code replaced") {
 		t.Errorf("result %v, err %v; want no result and the reason", result, err)
 	}
-	if exec.session != uint32(7) || !session.closed {
+	if exec.session != (refsession.FrameKey{7}) || !session.closed {
 		t.Errorf("ran in session %v, closed %t; want 7 and closed", exec.session, session.closed)
 	}
 }
@@ -217,7 +234,6 @@ func TestAFailedSessionSaysWhatToDo(t *testing.T) {
 		"could not be reached":       sessionRefused(context.DeadlineExceeded, "192.0.2.10:3842"),
 		"is not the one you paired":  sessionRefused(refsession.ErrOtherReflector, "192.0.2.10:3842"),
 		"does not accept":            refused(refsession.ReasonCredentials),
-		"too many wrong":             refused(refsession.ReasonLocked),
 		"another test master":        refused(refsession.ReasonBusy),
 		"is not running":             refused(refsession.ReasonIdle),
 		"allows 3600 Mbps":           refused(refsession.ReasonRate),

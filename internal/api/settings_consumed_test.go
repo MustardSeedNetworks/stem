@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/MustardSeedNetworks/stem/internal/api"
+	"github.com/MustardSeedNetworks/stem/internal/refsession"
 	"github.com/MustardSeedNetworks/stem/internal/services"
 	"github.com/MustardSeedNetworks/stem/internal/services/certify"
 )
@@ -257,7 +258,7 @@ func givenToTheDataplane(t *testing.T, step api.TestStepRequest) []any {
 		if execErr != nil {
 			t.Fatal(execErr)
 		}
-		cfg.Params[certify.ParamPairedSession] = uint32(1) // the daemon opens the session
+		cfg.Params[certify.ParamPairedSession] = refsession.FrameKey{1} // the daemon opens the session
 		if _, execErr = executor.Execute(step.TestType, cfg); execErr != nil {
 			t.Fatalf("%s: %v", step.TestType, execErr)
 		}

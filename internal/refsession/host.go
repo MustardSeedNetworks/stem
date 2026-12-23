@@ -119,7 +119,7 @@ func (h *Host) serve(ctx context.Context, p *pairing.Pairing) error {
 	// The listener outlives the request that opened it.
 	serving, stop := context.WithCancel(context.WithoutCancel(ctx))
 	config := h.config.ServerConfig
-	if p.MaxMbps > 0 {
+	if p.MaxMbps > 0 { // 0 is no limit of the operator's
 		config.Limits.RateMbps = min(config.Limits.RateMbps, p.MaxMbps)
 	}
 	server := NewServer(p, config)

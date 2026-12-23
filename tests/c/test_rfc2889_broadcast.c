@@ -7,28 +7,32 @@
 
 #include "fake_platform.h"
 
-#define SESSION 0x0a0b0c0dU
-#define BODY    42 /* Ethernet, IPv4 and UDP headers */
+static const uint8_t session_key[BROADCAST_KEY_LEN] = "sixteen bytes..";
+#define BODY 42 /* Ethernet, IPv4 and UDP headers */
 
 typedef enum {
     ANSWERS,
     ECHOES,
-    DROPS_A_QUARTER
+    DROPS_A_QUARTER,
+    FORGES, /* Drops every frame, and somebody who saw it answers */
 } peer_t;
 
 static peer_t   peer;
-static uint64_t wrong_frames; /* Not to everybody, or not of the session */
+static uint64_t wrong_frames; /* Not to everybody, or without the session's mark */
 
 static int broadcast_send(worker_ctx_t *wctx, packet_t *pkts, int count)
 {
-    static const uint8_t everybody[6] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
-    static const uint8_t session[4]   = {0x0a, 0x0b, 0x0c, 0x0d};
-    static uint64_t      frames;
-    const int            before = fake_echoed_count;
+    static const uint8_t       everybody[6] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
+    const stem_broadcast_key_t key          = stem_broadcast_key(session_key);
+    static uint64_t            frames;
+    const int                  before = fake_echoed_count;
     for (int i = 0; i < count; i++) {
-        wrong_frames += memcmp(pkts[i].data, everybody, sizeof(everybody)) != 0 ||
-                        memcmp(pkts[i].data + BODY, BROADCAST_SIGNATURE, BROADCAST_SIG_LEN) != 0 ||
-                        memcmp(pkts[i].data + BODY + BROADCAST_SESSION_OFFSET, session, 4) != 0;
+        wrong_frames +=
+            memcmp(pkts[i].data, everybody, sizeof(everybody)) != 0 ||
+            memcmp(pkts[i].data + BODY, BROADCAST_SIGNATURE, BROADCAST_SIG_LEN) != 0 ||
+            !stem_has_tag(
+                pkts[i].data + BODY + BROADCAST_TAG_OFFSET,
+                stem_broadcast_tags(&key, pkts[i].data + BODY + BROADCAST_STAMP_OFFSET).frame);
     }
     const int sent = fake_send(wctx, pkts, count);
     int       kept = before;
@@ -37,9 +41,14 @@ static int broadcast_send(worker_ctx_t *wctx, packet_t *pkts, int count)
             free(fake_echoed[i].data);
             continue;
         }
+        uint8_t *payload = fake_echoed[i].data + BODY;
         if (peer != ECHOES) {
-            fake_echoed[i].data[BODY + BROADCAST_KIND_OFFSET] =
+            payload[BROADCAST_KIND_OFFSET] =
                 (uint8_t)BROADCAST_ANSWER_SIGNATURE[BROADCAST_KIND_OFFSET];
+        }
+        if (peer != ECHOES && peer != FORGES) {
+            stem_put_tag(payload + BROADCAST_TAG_OFFSET,
+                         stem_broadcast_tags(&key, payload + BROADCAST_STAMP_OFFSET).answer);
         }
         fake_echoed[kept++] = fake_echoed[i];
     }
@@ -73,8 +82,8 @@ static rfc2889_fwd_result_t run(peer_t with)
     config.trial_duration_sec = 1;
     config.warmup_sec         = 0;
     config.broadcast          = true;
-    config.session_id         = SESSION;
-    rfc2889_fwd_result_t r    = {0};
+    memcpy(config.session_key, session_key, sizeof(session_key));
+    rfc2889_fwd_result_t r = {0};
     if (rfc2889_forwarding_test(ctx, &config, &r) < 0) {
         fprintf(stderr, "FAIL: the test did not run\n");
         exit(1);
@@ -112,7 +121,11 @@ int main(void)
     expect("a switch that drops broadcast frames has no throughput without loss",
            lossy.throughput_fps == 0 && lossy.frames_rx > 0 && lossy.frames_rx < lossy.frames_tx);
 
-    expect("every frame went to everybody, in the session", wrong_frames == 0);
+    const rfc2889_fwd_result_t forged = run(FORGES);
+    expect("an answer that the reflector did not make is not counted",
+           forged.frames_rx == 0 && forged.throughput_fps == 0);
+
+    expect("every frame went to everybody, with the session's mark", wrong_frames == 0);
     if (failures == 0) {
         fprintf(stderr, "PASS: test_rfc2889_broadcast\n");
     }

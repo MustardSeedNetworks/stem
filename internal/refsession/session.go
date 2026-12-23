@@ -18,9 +18,10 @@ type token [tokenSize]byte
 
 // Session is one test master's use of the reflector.
 type Session struct {
-	// ID is random. A broadcast frame carries it, so that a frame from an
-	// earlier session, or none, is not answered.
-	ID      uint32
+	// ID is random, and names the session in the log.
+	ID uint32
+	// Key marks the session's broadcast frames and their answers.
+	Key     FrameKey
 	Peer    netip.Addr
 	Request Request
 	Started time.Time
@@ -82,7 +83,7 @@ func (s *Session) run() Reason {
 	stop := context.AfterFunc(s.ctx, func() { s.end(ReasonRevoked) })
 	defer stop()
 	_ = s.conn.SetDeadline(time.Time{})
-	if s.send(msgWelcome, welcome{SessionID: s.ID, Ends: s.Ends}) != nil {
+	if s.send(msgWelcome, welcome{SessionID: s.ID, Key: s.Key[:], Ends: s.Ends}) != nil {
 		s.end(ReasonDisconnect)
 	}
 	for {

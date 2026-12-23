@@ -9,6 +9,7 @@ package dataplane
 import (
 	"errors"
 	"net"
+	"time"
 
 	"github.com/MustardSeedNetworks/stem/internal/packetpath"
 	"github.com/MustardSeedNetworks/stem/internal/reflector/config"
@@ -126,7 +127,7 @@ func (dp *Dataplane) UpdateConfig(_ *ConfigUpdate) error {
 }
 
 // AnswerBroadcasts answers a paired session's broadcast frames (stub).
-func (dp *Dataplane) AnswerBroadcasts(uint32, net.HardwareAddr) error {
+func (dp *Dataplane) AnswerBroadcasts([16]byte, net.HardwareAddr, time.Duration) error {
 	return errors.New(UnsupportedReason())
 }
 

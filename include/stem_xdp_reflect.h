@@ -17,23 +17,25 @@
 
 #include <linux/types.h>
 
+#include "stem_broadcast.h"
 #include "stem_reflect_defs.h"
 
 /* What the reflector's configuration says about matching and answering. The
  * program reads it from its .data.cfg map, which the loader fills before the
  * load (and a test may rewrite between runs). */
 struct stem_xdp_reflect_cfg {
-    __u8  mac[6]; /* the interface's own address, for filter_dst_mac */
-    __u8  oui[3];
-    __u8  filter_dst_mac;
-    __u8  filter_oui;
-    __u8  software_checksum;
-    __u8  reflect_mode;         /* reflect_mode_t */
-    __u8  sig_filter;           /* sig_filter_t */
-    __u16 port;                 /* UDP destination port, host order, never 0 */
-    __u8  broadcast_session;    /* answer this paired session's broadcast frames */
-    __u8  broadcast_peer[6];
-    __u32 broadcast_session_id; /* host order */
+    __u8                 mac[6]; /* the interface's own address, for filter_dst_mac */
+    __u8                 oui[3];
+    __u8                 filter_dst_mac;
+    __u8                 filter_oui;
+    __u8                 software_checksum;
+    __u8                 reflect_mode;      /* reflect_mode_t */
+    __u8                 sig_filter;        /* sig_filter_t */
+    __u16                port;              /* UDP destination port, host order, never 0 */
+    __u8                 broadcast_session; /* answer this paired session's broadcast frames */
+    __u8                 broadcast_peer[6];
+    stem_broadcast_key_t broadcast_key;
+    __u64                broadcast_until_ns; /* bpf_ktime_get_ns; no answer after it */
 };
 
 /* The program's counters: one per-CPU array entry each, so every increment is

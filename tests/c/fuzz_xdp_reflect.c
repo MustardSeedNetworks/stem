@@ -58,7 +58,8 @@ static void stamp_session_frame(uint8_t *f, uint32_t len, const reflector_config
     f[ETH_HDR_LEN + IP_HDR_MIN_LEN + 2] = (uint8_t)(c->ito_port >> 8);
     f[ETH_HDR_LEN + IP_HDR_MIN_LEN + 3] = (uint8_t)c->ito_port;
     memcpy(f + body, BROADCAST_SIGNATURE, BROADCAST_SIG_LEN);
-    memcpy(f + body + BROADCAST_SESSION_OFFSET, "\x01\x02\x03\x04", 4);
+    stem_put_tag(f + body + BROADCAST_TAG_OFFSET,
+                 stem_broadcast_tags(&c->broadcast_key, f + body + BROADCAST_STAMP_OFFSET).frame);
 }
 
 int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
@@ -78,8 +79,12 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
                             .filter_oui        = (flags & 0x01) != 0,
                             .oui = {NETALLY_OUI_BYTE0, NETALLY_OUI_BYTE1, NETALLY_OUI_BYTE2}};
     memcpy(c.mac, "\x02\x00\x00\x00\x00\x01", 6);
-    c.broadcast_session    = (flags & 0x02) != 0;
-    c.broadcast_session_id = 0x01020304;
+    c.broadcast_session  = (flags & 0x02) != 0;
+    c.broadcast_key      = stem_broadcast_key((const uint8_t *)"sixteen bytes..");
+    c.broadcast_until_ns = (flags & 0x08) != 0 ? 1 : UINT64_MAX;
+    if ((flags & 0x10) != 0) {
+        c.ito_port = 0;
+    }
     memcpy(c.broadcast_peer, "\x02\x00\x00\x00\x00\x02", 6);
     if (stem_xdp_reflect_set_config(prog, &c) != 0) {
         abort();

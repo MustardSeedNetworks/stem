@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/MustardSeedNetworks/stem/internal/packetpath"
+	"github.com/MustardSeedNetworks/stem/internal/refsession"
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 	"github.com/MustardSeedNetworks/stem/internal/services/orchestrator/dataplane"
 )
@@ -108,11 +109,11 @@ func (e *Executor) Execute(testType string, cfg *modtypes.TestConfig) (*modtypes
 	case TestRFC2889Forwarding:
 		data, runErr = e.dp.RunRFC2889ForwardingTest(buildRFC2889Config(cfg))
 	case TestRFC2889Broadcast:
-		session, paired := cfg.Params[ParamPairedSession].(uint32)
+		key, paired := cfg.Params[ParamPairedSession].(refsession.FrameKey)
 		if !paired {
 			return modtypes.NewErrorResult(testType, ModuleName, ErrNotPaired), ErrNotPaired
 		}
-		data, runErr = e.dp.RunRFC2889BroadcastTest(buildRFC2889Config(cfg), session)
+		data, runErr = e.dp.RunRFC2889BroadcastTest(buildRFC2889Config(cfg), key)
 
 	case TestPathCheckThroughput:
 		data, runErr = e.dp.RunPathCheckThroughputTest(buildPathCheckConfig(cfg))

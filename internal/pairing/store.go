@@ -17,6 +17,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"math"
 	"math/big"
 	"os"
 	"path/filepath"
@@ -175,6 +176,9 @@ func (s *Store) Reflector() (Code, error) {
 func (s *Store) ForgetReflector() error { return s.remove(reflectorFile) }
 
 func (s savedPairing) open() (*Pairing, error) {
+	if s.MaxMbps < 0 || math.IsNaN(s.MaxMbps) {
+		return nil, errors.New("the saved pairing is damaged: replace the pairing code")
+	}
 	certificate, err := tls.X509KeyPair(s.Certificate, s.Key)
 	if err != nil {
 		return nil, fmt.Errorf("read the session certificate: %w", err)

@@ -33,3 +33,8 @@ func GreetForTest(t *testing.T, code pairing.Code, request Request) net.Conn {
 	}
 	return conn
 }
+
+// TryForTest is Open without its retries.
+func TryForTest(ctx context.Context, code pairing.Code, request Request) (*Client, error) {
+	return open(ctx, code, request)
+}

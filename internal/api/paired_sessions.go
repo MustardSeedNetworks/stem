@@ -16,7 +16,7 @@ import (
 type broadcaster interface {
 	IsRunning() bool
 	GetStats() reflectorDP.Stats
-	AnswerBroadcasts(session uint32, peer net.HardwareAddr) error
+	AnswerBroadcasts(key [16]byte, peer net.HardwareAddr, lasts time.Duration) error
 	StopBroadcasts() error
 }
 
@@ -28,6 +28,8 @@ type pairedSessions struct {
 
 	// reflector is nil while none has been started.
 	reflector func() broadcaster
+	// halt stops the reflector.
+	halt func()
 	// every is how often the bytes sent are checked.
 	every time.Duration
 
@@ -45,7 +47,7 @@ func (p *pairedSessions) prepare(session *refsession.Session) (refsession.Reason
 		return refsession.ReasonIdle, false
 	}
 	last := reflector.GetStats().BroadcastBytes
-	if err := reflector.AnswerBroadcasts(session.ID, session.Request.MAC); err != nil {
+	if err := reflector.AnswerBroadcasts(session.Key, session.Request.MAC, time.Until(session.Ends)); err != nil {
 		logging.Error("The reflector could not answer a paired session", "event", "reflector.session.failed",
 			"client_ip", session.Peer.String(), "error", err)
 		return refsession.ReasonIdle, false
@@ -105,7 +107,8 @@ func (p *pairedSessions) count(session *refsession.Session) bool {
 	return p.answering.IsRunning()
 }
 
-// SessionEnded stops the answers before the next session can start.
+// SessionEnded stops the answers before the next session can start. A reflector that
+// cannot be told to stop answering is stopped itself.
 func (p *pairedSessions) SessionEnded(session *refsession.Session, why refsession.Reason) {
 	p.count(session)
 	p.mu.Lock()
@@ -113,9 +116,10 @@ func (p *pairedSessions) SessionEnded(session *refsession.Session, why refsessio
 	p.answering = nil
 	p.mu.Unlock()
 	if reflector != nil {
-		if err := reflector.StopBroadcasts(); err != nil {
-			logging.Error("The reflector may still answer an ended session", "event", "reflector.session.failed",
-				"client_ip", session.Peer.String(), "error", err)
+		if err := reflector.StopBroadcasts(); err != nil && reflector.IsRunning() {
+			logging.Error("The reflector was stopped: it could not end the answers to a paired session",
+				"event", "reflector.session.failed", "client_ip", session.Peer.String(), "error", err)
+			p.halt()
 		}
 	}
 	p.sessionLog.SessionEnded(session, why)
@@ -129,4 +133,17 @@ func (s *Server) runningReflector() broadcaster {
 		return nil
 	}
 	return s.reflectorExec.Dataplane()
+}
+
+// haltReflector stops the reflector as the operator would.
+func (s *Server) haltReflector() {
+	s.reflectorMu.Lock()
+	defer s.reflectorMu.Unlock()
+	s.statsMu.RLock()
+	exec := s.reflectorExec
+	s.statsMu.RUnlock()
+	if exec == nil || !exec.IsRunning() {
+		return
+	}
+	s.stopRunning(exec)
 }

@@ -9,8 +9,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/MustardSeedNetworks/roots/pkg/lockout"
-
 	"github.com/MustardSeedNetworks/stem/internal/pairing"
 	"github.com/MustardSeedNetworks/stem/internal/refsession"
 )
@@ -29,16 +27,9 @@ func freePort(t *testing.T) string {
 
 func newHost(t *testing.T, store *pairing.Store, address string) (*refsession.Host, *journal) {
 	t.Helper()
-	guard, err := lockout.New(lockout.Config{
-		MaxFailures: maxGuesses, LockDuration: time.Minute, MaxVerifiesPerClient: 1, MaxConcurrentVerifies: 1,
-		VerifyWait: time.Second,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
 	j := &journal{ended: make(chan refsession.Reason, 8)}
 	host := refsession.NewHost(refsession.HostConfig{
-		Guard: guard, Limits: generous(), Observer: j,
+		Limits: generous(), Observer: j,
 		Stream: func(context.Context, *refsession.Session, net.Conn) {},
 		Store:  store,
 		Listen: func(ctx context.Context) (net.Listener, error) {

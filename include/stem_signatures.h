@@ -27,15 +27,11 @@
 
 /* A broadcast frame of a paired session, and the reflector's answer to one
  * (ADR-0017). Neither is in STEM_TEST_SIGNATURES: a reflector answers the first
- * only in its session, and the second never, so no two can answer each other. */
+ * only in its session (stem_broadcast.h), and the second never, so no two can answer each other. */
 #define BROADCAST_SIGNATURE        "BCASTQ "
 #define BROADCAST_ANSWER_SIGNATURE "BCASTR "
 #define BROADCAST_SIG_LEN          7
-/* Where the two differ, and where a frame carries its session's number: after
- * the signature, sequence number and timestamp, in network order. */
-#define BROADCAST_KIND_OFFSET    5
-#define BROADCAST_SESSION_OFFSET 19
-#define BROADCAST_MIN_PAYLOAD    23
+#define BROADCAST_KIND_OFFSET      5 /* Where the two differ */
 // NOLINTEND(cppcoreguidelines-macro-to-enum,modernize-macro-to-enum)
 
 /* Every signature above, for code that must accept all of them. */

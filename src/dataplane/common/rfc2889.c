@@ -40,11 +40,11 @@ void rfc2889_default_config(rfc2889_config_t *config)
 static int forwarding_trial(rfc2544_ctx_t *ctx, const rfc2889_config_t *config, double rate_pct,
                             trial_result_t *trial, rfc2889_fwd_result_t *result)
 {
-    int ret = config->broadcast ? run_trial_custom(ctx, config->frame_size, rate_pct,
-                                                   config->trial_duration_sec, config->warmup_sec,
-                                                   BROADCAST_SIGNATURE, config->session_id, trial)
-                                : run_trial(ctx, config->frame_size, rate_pct,
-                                            config->trial_duration_sec, config->warmup_sec, trial);
+    int ret = config->broadcast
+                  ? run_trial_custom(ctx, config->frame_size, rate_pct, config->trial_duration_sec,
+                                     config->warmup_sec, BROADCAST_SIGNATURE, 0, trial)
+                  : run_trial(ctx, config->frame_size, rate_pct, config->trial_duration_sec,
+                              config->warmup_sec, trial);
     if (ret < 0) {
         rfc2544_log(LOG_ERROR, "Trial failed: %d", ret);
         return ret;
@@ -89,8 +89,7 @@ static int broadcast_latency(rfc2544_ctx_t *ctx, const rfc2889_config_t *config,
     trial_result_t trial;
     ctx->config.measure_latency = true;
     int ret                     = run_probe_trial(ctx, config->frame_size, RFC2889_LATENCY_FRAMES,
-                                                  RFC2889_LATENCY_INTERVAL_MS, BROADCAST_SIGNATURE, config->session_id,
-                                                  &trial);
+                                                  RFC2889_LATENCY_INTERVAL_MS, BROADCAST_SIGNATURE, 0, &trial);
     if (ret < 0) {
         rfc2544_log(LOG_ERROR, "Latency frames failed: %d", ret);
         return ret;
@@ -113,6 +112,7 @@ int rfc2889_forwarding_test(rfc2544_ctx_t *ctx, const rfc2889_config_t *config,
 
     memset(result, 0, sizeof(*result));
     result->frame_size = config->frame_size;
+    ctx->broadcast_key = stem_broadcast_key(config->session_key);
 
     rfc2544_log(LOG_INFO, "=== RFC 2889 Two-Port %s Test: %u bytes ===",
                 config->broadcast ? "Broadcast" : "Forwarding", config->frame_size);

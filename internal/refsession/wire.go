@@ -90,7 +90,7 @@ type Request struct {
 	// Streams is how many TCP connections a TCP test uses; 0 for any other.
 	Streams int `json:"streams,omitempty"`
 	// MAC is where a broadcast test sends from, and the only address its frames
-	// are answered to; empty for any other test.
+	// are answered to: one interface's. Empty for any other test.
 	MAC net.HardwareAddr `json:"mac,omitempty"`
 }
 
@@ -112,8 +112,23 @@ type hello struct {
 
 type welcome struct {
 	SessionID uint32    `json:"sessionId"`
+	Key       []byte    `json:"key"`
 	Ends      time.Time `json:"ends"`
 }
+
+// FrameKey marks the broadcast frames of one session (stem_broadcast.h): only its
+// test master can make one the reflector answers, and only its reflector an answer
+// the test master counts. It is never logged.
+type FrameKey [16]byte
+
+// String hides the key.
+func (FrameKey) String() string { return "[frame key]" }
+
+// GoString hides the key.
+func (FrameKey) GoString() string { return "[frame key]" }
+
+// MarshalText hides the key.
+func (FrameKey) MarshalText() ([]byte, error) { return []byte("[frame key]"), nil }
 
 type refusal struct {
 	Reason Reason `json:"reason"`
@@ -127,7 +142,6 @@ type Reason string
 // The reasons, a closed set.
 const (
 	ReasonCredentials Reason = "credentials"  // the secret is not this pairing's
-	ReasonLocked      Reason = "locked"       // too many wrong secrets
 	ReasonBusy        Reason = "busy"         // another test master has the session
 	ReasonRate        Reason = "rate"         // above the operator's rate limit
 	ReasonDuration    Reason = "duration"     // above the operator's time limit

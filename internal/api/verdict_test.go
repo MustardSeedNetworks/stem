@@ -147,7 +147,7 @@ func (d *scriptedDataplane) RunRFC2889ForwardingTest(cfg *dp.RFC2889Config) (*dp
 }
 
 func (d *scriptedDataplane) RunRFC2889BroadcastTest(
-	cfg *dp.RFC2889Config, _ uint32,
+	cfg *dp.RFC2889Config, _ [16]byte,
 ) (*dp.RFC2889BroadcastResult, error) {
 	return scripted[*dp.RFC2889BroadcastResult](d, *cfg)
 }

@@ -7,8 +7,10 @@ import (
 	"crypto/tls"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
@@ -16,7 +18,21 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/pairing"
 )
 
-const aliveEvery = 3 * time.Second
+const (
+	aliveEvery   = 3 * time.Second
+	retryDropped = 50 * time.Millisecond
+)
+
+var errDropped = errors.New("the reflector closed the connection")
+
+// dropped marks an error that says the other side closed the connection.
+func dropped(err error) error {
+	if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) || errors.Is(err, syscall.ECONNRESET) ||
+		errors.Is(err, syscall.EPIPE) {
+		return errors.Join(err, errDropped)
+	}
+	return err
+}
 
 // ErrOtherReflector means that what answered is not the paired reflector. The
 // secret was not sent.
@@ -34,8 +50,6 @@ func (e *RefusedError) Error() string {
 	switch e.Reason {
 	case ReasonCredentials:
 		return "the reflector does not accept this pairing code"
-	case ReasonLocked:
-		return "the reflector refuses every pairing code for now, after too many wrong ones"
 	case ReasonBusy:
 		return "the reflector is in use by another test master"
 	case ReasonRate:
@@ -57,7 +71,7 @@ func (e *RefusedError) Error() string {
 type Client struct {
 	Ends time.Time
 
-	id uint32
+	key FrameKey
 
 	conn    net.Conn
 	address string
@@ -73,21 +87,36 @@ type Client struct {
 // Open starts a session with the reflector that code names. It checks the
 // reflector's certificate before it sends the secret.
 func Open(ctx context.Context, code pairing.Code, request Request) (*Client, error) {
-	config := httpserver.PinnedClientConfig(code.Fingerprint)
-	config.MinVersion = tls.VersionTLS13
 	ctx, cancel := context.WithTimeout(ctx, authenticateWithin)
 	defer cancel()
+	for {
+		c, err := open(ctx, code, request)
+		if !errors.Is(err, errDropped) || ctx.Err() != nil {
+			return c, err
+		}
+		select {
+		case <-ctx.Done():
+		case <-time.After(retryDropped):
+		}
+	}
+}
+
+// open is one attempt. It fails with errDropped when the reflector closed the
+// connection without an answer, which it does to an address with too many of them.
+func open(ctx context.Context, code pairing.Code, request Request) (*Client, error) {
+	config := httpserver.PinnedClientConfig(code.Fingerprint)
+	config.MinVersion = tls.VersionTLS13
 	conn, err := (&tls.Dialer{Config: config}).DialContext(ctx, "tcp", code.Address)
 	if errors.Is(err, httpserver.ErrPinMismatch) {
 		return nil, ErrOtherReflector
 	}
 	if err != nil {
-		return nil, fmt.Errorf("reach the reflector: %w", err)
+		return nil, dropped(fmt.Errorf("reach the reflector: %w", err))
 	}
 	c := &Client{conn: conn, address: code.Address, tokens: make(chan token), done: make(chan struct{})}
 	if err = c.greet(ctx, code.Secret, request); err != nil {
 		_ = conn.Close()
-		return nil, err
+		return nil, dropped(err)
 	}
 	go c.listen()
 	go c.stayAlive()
@@ -111,7 +140,10 @@ func (c *Client) greet(ctx context.Context, secret pairing.Secret, request Reque
 		if err = decodeBody(body, &w); err != nil {
 			return err
 		}
-		c.id, c.Ends = w.SessionID, w.Ends
+		if copy(c.key[:], w.Key) != len(c.key) {
+			return errProtocol
+		}
+		c.Ends = w.Ends
 		return c.conn.SetDeadline(time.Time{})
 	case msgRefused:
 		var r refusal
@@ -126,8 +158,8 @@ func (c *Client) greet(ctx context.Context, secret pairing.Secret, request Reque
 	}
 }
 
-// ID is what the session's broadcast frames carry.
-func (c *Client) ID() uint32 { return c.id }
+// Key marks the session's broadcast frames.
+func (c *Client) Key() FrameKey { return c.key }
 
 // Done is closed when the session is over.
 func (c *Client) Done() <-chan struct{} { return c.done }

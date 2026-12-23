@@ -909,13 +909,17 @@ int reflector_update_filter(reflector_ctx_t *rctx, uint16_t port, sig_filter_t s
     return 0;
 }
 
-int reflector_set_broadcast_session(reflector_ctx_t *rctx, uint32_t id, const uint8_t *peer)
+int reflector_set_broadcast_session(reflector_ctx_t *rctx, const uint8_t *peer,
+                                    const uint8_t key[BROADCAST_KEY_LEN], uint64_t for_ns)
 {
     if (!rctx) {
         return -EINVAL;
     }
     /* Off before anything changes, so no frame meets half of the new session. */
     reflector_config_t *c = &rctx->config;
+    if (peer != NULL && ((peer[0] & 0x01) != 0 || memcmp(peer, c->mac, sizeof(c->mac)) == 0)) {
+        return -EINVAL; /* An answer goes to one other interface */
+    }
     __atomic_store_n(&c->broadcast_session, false, __ATOMIC_RELEASE);
     int err = 0;
 #ifdef __linux__
@@ -924,7 +928,12 @@ int reflector_set_broadcast_session(reflector_ctx_t *rctx, uint32_t id, const ui
     if (err != 0 || peer == NULL) {
         return err;
     }
-    c->broadcast_session_id = id;
+    struct timespec now;
+    if (clock_gettime(CLOCK_MONOTONIC, &now) != 0) {
+        return -errno;
+    }
+    c->broadcast_key      = stem_broadcast_key(key);
+    c->broadcast_until_ns = (uint64_t)now.tv_sec * 1000000000ULL + (uint64_t)now.tv_nsec + for_ns;
     memcpy(c->broadcast_peer, peer, sizeof(c->broadcast_peer));
     __atomic_store_n(&c->broadcast_session, true, __ATOMIC_RELEASE);
 #ifdef __linux__

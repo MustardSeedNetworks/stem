@@ -59,8 +59,8 @@ func testDescriptions() map[string]string {
 	}
 }
 
-// ParamPairedSession is the parameter that carries the number of the paired
-// session a test runs in (ADR-0017).
+// ParamPairedSession is the parameter that carries the refsession.FrameKey of the
+// paired session a test runs in (ADR-0017).
 const ParamPairedSession = "paired_session"
 
 // ErrNotPaired means a test that needs a paired session was run without one.

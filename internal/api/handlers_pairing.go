@@ -21,9 +21,7 @@ import (
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 	"github.com/MustardSeedNetworks/roots/pkg/authlog"
-	"github.com/MustardSeedNetworks/roots/pkg/lockout"
 
-	"github.com/MustardSeedNetworks/stem/internal/auth"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 	"github.com/MustardSeedNetworks/stem/internal/pairing"
 	"github.com/MustardSeedNetworks/stem/internal/refsession"
@@ -135,8 +133,15 @@ func (s *Server) makePairing(w http.ResponseWriter, r *http.Request) {
 			"Leave it empty to let a test use the whole line."))
 		return
 	}
+	event := "reflector.pairing.created"
+	if s.refSessions.Status().Paired {
+		event = "reflector.pairing.replaced"
+	}
 	code, err := s.refSessions.Pair(r.Context(), net.JoinHostPort(host, strconv.Itoa(sessionPort)), req.MaxMbps)
 	if err != nil {
+		if event == "reflector.pairing.replaced" && !s.refSessions.Status().Paired { // It ended all the same.
+			s.auditPairing(r, "reflector.pairing.removed")
+		}
 		writeError(w, r, apierr.Wrap(err, apierr.Internal, "Pairing could not be turned on.",
 			"Check that nothing else on this host uses TCP port "+strconv.Itoa(sessionPort)+
 				", then try again. `stem logs` has the cause."))
@@ -147,7 +152,8 @@ func (s *Server) makePairing(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, apierr.Wrap(err, apierr.Internal, "The pairing code could not be made.", "Try again."))
 		return
 	}
-	s.auditPairing(r, "reflector.pairing.created")
+	s.auditPairing(r, event)
+	w.Header().Set("Cache-Control", "no-store")
 	apierr.WriteJSON(
 		w,
 		r,
@@ -221,26 +227,14 @@ func pairingHost(host string) (string, *apierr.Error) {
 }
 
 // handlePairedReflector reads, sets or forgets the reflector this test master is
-// paired with.
+// paired with. Setting it decides which device the results are about, so it asks
+// for the password again.
 func (s *Server) handlePairedReflector(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodGet:
 	case http.MethodPost:
-		var req PairedReflectorRequest
-		if !decodeJSONStrict(w, r, &req, maxPairingBodySize) {
-			return
-		}
-		code, err := pairing.Decode(req.Code)
-		if err != nil {
-			writeError(w, r, invalidPairingCode(err))
-			return
-		}
-		if err = s.pairings.SaveReflector(code); err != nil {
-			writeError(w, r, apierr.Wrap(err, apierr.Internal, "The pairing code could not be saved.",
-				"Check that the service's data directory is writable, then try again."))
-			return
-		}
-		s.auditPairing(r, "master.pairing.saved")
+		s.requireStepUp(s.saveReflector)(w, r)
+		return
 	case http.MethodDelete:
 		if err := s.pairings.ForgetReflector(); err != nil {
 			writeError(w, r, apierr.Wrap(err, apierr.Internal, "The pairing code could not be removed.",
@@ -252,6 +246,29 @@ func (s *Server) handlePairedReflector(w http.ResponseWriter, r *http.Request) {
 		writeMethodNotAllowed(w, r)
 		return
 	}
+	s.writePairedReflector(w, r)
+}
+
+func (s *Server) saveReflector(w http.ResponseWriter, r *http.Request) {
+	var req PairedReflectorRequest
+	if !decodeJSONStrict(w, r, &req, maxPairingBodySize) {
+		return
+	}
+	code, err := pairing.Decode(req.Code)
+	if err != nil {
+		writeError(w, r, invalidPairingCode(err))
+		return
+	}
+	if err = s.pairings.SaveReflector(code); err != nil {
+		writeError(w, r, apierr.Wrap(err, apierr.Internal, "The pairing code could not be saved.",
+			"Check that the service's data directory is writable, then try again."))
+		return
+	}
+	s.auditPairing(r, "master.pairing.saved")
+	s.writePairedReflector(w, r)
+}
+
+func (s *Server) writePairedReflector(w http.ResponseWriter, r *http.Request) {
 	code, err := s.pairings.Reflector()
 	switch {
 	case errors.Is(err, pairing.ErrNotPaired):
@@ -290,13 +307,9 @@ func (sessionLog) SessionEnded(s *refsession.Session, why refsession.Reason) {
 
 // Forbidden logs the fleet's event=auth.forbidden, whose shared helper needs an
 // HTTP request that this connection does not have.
-func (sessionLog) Forbidden(peer netip.Addr, why refsession.Reason) {
-	reason := authlog.ReasonCredentials
-	if why == refsession.ReasonLocked {
-		reason = authlog.ReasonLocked
-	}
-	logging.Warn("Forbidden: paired session refused", "event", "auth.forbidden", "reason", string(reason),
-		"client_ip", peer.String())
+func (sessionLog) Forbidden(peer netip.Addr) {
+	logging.Warn("Forbidden: paired session refused", "event", "auth.forbidden",
+		"reason", string(authlog.ReasonCredentials), "client_ip", peer.String())
 }
 
 // listenForSessions opens the session port on every address: the test master may
@@ -305,22 +318,12 @@ func (s *Server) listenForSessions(ctx context.Context) (net.Listener, error) {
 	return (&net.ListenConfig{}).Listen(ctx, "tcp", cmp.Or(s.sessionAddr, ":"+strconv.Itoa(sessionPort)))
 }
 
-// initPairing prepares both halves of pairing over the data directory. The
-// session port has its own guard, so guesses there never lock anybody out of
-// signing in.
-func (s *Server) initPairing() error {
-	guard, err := lockout.New(lockout.Config{
-		MaxFailures: auth.MaxFailedLogins, LockDuration: auth.LockoutDuration,
-		MaxVerifiesPerClient: 1, MaxConcurrentVerifies: 1, VerifyWait: time.Second,
-	})
-	if err != nil {
-		return err
-	}
+// initPairing prepares both halves of pairing over the data directory.
+func (s *Server) initPairing() {
 	s.pairings = pairing.NewStore(s.dataDir, s.stateTrust)
 	s.broadcastSession = s.openBroadcastSession
-	sessions := &pairedSessions{reflector: s.runningReflector, every: sessionCheckEvery}
+	sessions := &pairedSessions{reflector: s.runningReflector, halt: s.haltReflector, every: sessionCheckEvery}
 	s.refSessions = refsession.NewHost(refsession.HostConfig{
-		Guard:    guard,
 		Limits:   refsession.Limits{RateMbps: maxSessionMbps, Duration: maxSessionTime, Streams: maxSessionStreams},
 		Observer: sessions,
 		Prepare:  sessions.prepare,
@@ -332,7 +335,6 @@ func (s *Server) initPairing() error {
 			logging.Error("The session port stopped", "event", "reflector.session.failed", "error", err)
 		},
 	})
-	return nil
 }
 
 // resumePairing opens the session port for the pairing made before a restart. A

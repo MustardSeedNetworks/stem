@@ -145,9 +145,11 @@ describe('PairedReflectorCard', () => {
     expect(field).toHaveAttribute('type', 'password');
 
     await userEvent.type(field, `  ${CODE} `);
+    expect(byId('paired-reflector-pair')).toBeDisabled(); // until the password is there
+    await userEvent.type(byId('paired-reflector-password'), 'secret');
     await userEvent.click(byId('paired-reflector-pair'));
 
-    expect(pairWithReflector).toHaveBeenCalledWith(CODE);
+    expect(pairWithReflector).toHaveBeenCalledWith(CODE, 'secret');
     expect(await screen.findByTestId('paired-reflector-address')).toHaveTextContent(
       '192.0.2.10:3842',
     );
@@ -163,7 +165,11 @@ describe('PairedReflectorCard', () => {
     );
     render(<PairedReflectorCard />);
     await userEvent.type(await screen.findByTestId('paired-reflector-code'), 'stem-pair-1.x');
+    await userEvent.type(byId('paired-reflector-password'), 'secret');
     await userEvent.click(byId('paired-reflector-pair'));
     expect(await screen.findByTestId('paired-reflector-error')).toHaveTextContent('incomplete');
+    // The code stays, to be corrected; the password does not.
+    expect(byId('paired-reflector-code')).toHaveValue('stem-pair-1.x');
+    expect(byId('paired-reflector-password')).toHaveValue('');
   });
 });

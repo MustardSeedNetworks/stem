@@ -171,7 +171,11 @@ func TestATestMasterKeepsItsReflector(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	w := send(t, s, http.MethodPost, pairedPath, bearer, string(body), nil)
+	if w := send(t, s, http.MethodPost, pairedPath, bearer, string(body), nil); w.Code != http.StatusForbidden {
+		t.Errorf("without the password: %d, want 403", w.Code)
+	}
+	confirmed := func() map[string]string { return map[string]string{StepUpHeader: grantedToken(t, s, bearer)} }
+	w := send(t, s, http.MethodPost, pairedPath, bearer, string(body), confirmed())
 	if strings.Contains(w.Body.String(), "stem-pair") {
 		t.Error("the answer repeats the code")
 	}
@@ -190,7 +194,7 @@ func TestATestMasterKeepsItsReflector(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		refusal := requireActionable(t, send(t, s, http.MethodPost, pairedPath, bearer, string(body), nil),
+		refusal := requireActionable(t, send(t, s, http.MethodPost, pairedPath, bearer, string(body), confirmed()),
 			http.StatusBadRequest, apierr.InvalidInput)
 		if refusal.Field != "code" || strings.Contains(refusal.Message, "AAAA") {
 			t.Errorf("%.12q: %+v, want a refusal of the code field", code, refusal)

@@ -50,11 +50,14 @@ export async function readPairedReflector(): Promise<PairedReflector> {
   return (await response.json()) as PairedReflector;
 }
 
-export async function pairWithReflector(code: string): Promise<PairedReflector> {
+/** Confirmed with the password: it decides which device the results are about. */
+export async function pairWithReflector(code: string, password: string): Promise<PairedReflector> {
+  const headers = await stepUpHeaders(password);
   const response = await throwIfFailed(
     await authFetch(PAIRED_REFLECTOR_ENDPOINT, {
       method: 'POST',
       body: JSON.stringify({ code }),
+      headers,
     }),
   );
   return (await response.json()) as PairedReflector;

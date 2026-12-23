@@ -439,6 +439,7 @@
     "forgetNote": "Olvidarlo aquí no anula el código. Para anularlo, sustituya el código o desactive el emparejamiento en el reflector.",
     "codeLabel": "Código de emparejamiento",
     "codeHint": "Créelo en el reflector, en su página Reflector.",
+    "passwordHint": "Confirma que un administrador elige el reflector.",
     "pair": "Emparejar"
   }
 }

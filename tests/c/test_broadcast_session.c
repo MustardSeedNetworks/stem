@@ -45,6 +45,7 @@ int main(void)
     for (size_t i = 0; i < sizeof(unanswered) / sizeof(unanswered[0]); i++) {
         reflector_config_t changed = open_filters;
         changed.broadcast_session  = !unanswered[i].no_session;
+        changed.broadcast_until_ns = unanswered[i].too_late ? 1 : UINT64_MAX;
         memcpy(out, in, sizeof(in));
         out[unanswered[i].offset] = unanswered[i].value;
         uint8_t before[SESSION_FRAME];
@@ -56,6 +57,22 @@ int main(void)
         memcpy(out, in, sizeof(in));
         expect("a frame cut short is not answered", !reflect_frame(out, len, &c, &type));
     }
+    /* Any port is one the operator allowed; only the worker serves that. */
+    reflector_config_t any_port = c;
+    any_port.ito_port           = 0;
+    memcpy(out, in, sizeof(in));
+    out[ETH_HDR_LEN + IP_HDR_MIN_LEN + 3]++;
+    expect("a reflector on every port answers on any",
+           reflect_frame(out, SESSION_FRAME, &any_port, &type));
+
+    /* The value OpenSSL's SipHash gives for this key and message, 128 bits long. */
+    static const uint8_t        want[16] = {0xd6, 0x26, 0xb2, 0x66, 0x90, 0x5e, 0xf3, 0x58,
+                                            0x82, 0x63, 0x4d, 0xf6, 0x85, 0x32, 0xc1, 0x25};
+    const stem_broadcast_tags_t tags =
+        stem_broadcast_tags(&c.broadcast_key, in + SESSION_BODY + BROADCAST_STAMP_OFFSET);
+    expect("the tags are SipHash-2-4 with a 128-bit result",
+           tags.frame == stem_little_endian(want, 8) &&
+               tags.answer == stem_little_endian(want + 8, 8));
     if (failures == 0) {
         fprintf(stderr, "PASS: test_broadcast_session\n");
     }

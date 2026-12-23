@@ -16,13 +16,13 @@ import (
 	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/credstore"
-	"github.com/MustardSeedNetworks/roots/pkg/lockout"
 
 	"github.com/MustardSeedNetworks/stem/internal/pairing"
 	"github.com/MustardSeedNetworks/stem/internal/refsession"
 )
 
-const maxGuesses = 3
+// wrongSecrets is as many as an address may send before it is slowed down.
+const wrongSecrets = 5
 
 // journal is what an operator could find out afterwards.
 type journal struct {
@@ -44,7 +44,7 @@ func (j *journal) SessionEnded(_ *refsession.Session, why refsession.Reason) {
 	j.ended <- why
 }
 
-func (j *journal) Forbidden(_ netip.Addr, why refsession.Reason) { j.add("forbidden " + string(why)) }
+func (j *journal) Forbidden(netip.Addr) { j.add("forbidden") }
 
 type reflector struct {
 	*refsession.Server
@@ -83,15 +83,15 @@ func serve(t *testing.T, limits refsession.Limits, prepare refsession.Prepare) *
 	if err != nil {
 		t.Fatal(err)
 	}
+	return serveOn(t, ln, limits, prepare)
+}
+
+func serveOn(
+	t *testing.T, ln net.Listener, limits refsession.Limits, prepare refsession.Prepare,
+) *reflector {
+	t.Helper()
 	store := newStore(t)
 	paired, code, err := store.Create(ln.Addr().String(), 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	guard, err := lockout.New(lockout.Config{
-		MaxFailures: maxGuesses, LockDuration: time.Minute, MaxVerifiesPerClient: 1, MaxConcurrentVerifies: 1,
-		VerifyWait: time.Second,
-	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,7 +102,7 @@ func serve(t *testing.T, limits refsession.Limits, prepare refsession.Prepare) *
 		s.Received.Add(uint64(n))
 	}
 	server := refsession.NewServer(paired, refsession.ServerConfig{
-		Guard: guard, Limits: limits, Observer: j, Prepare: prepare, Stream: echo,
+		Limits: limits, Observer: j, Prepare: prepare, Stream: echo,
 	})
 	served := make(chan error, 1)
 	ctx, cancel := context.WithCancel(context.Background())
@@ -114,6 +114,13 @@ func serve(t *testing.T, limits refsession.Limits, prepare refsession.Prepare) *
 		}
 	})
 	return &reflector{Server: server, code: code, store: store, journal: j}
+}
+
+// wrongCode is the reflector's code with another secret.
+func (r *reflector) wrongCode() pairing.Code {
+	wrong := r.code
+	wrong.Secret = pairing.SecretFrom(bytes.Repeat([]byte{1}, 32))
+	return wrong
 }
 
 func generous() refsession.Limits {
@@ -170,7 +177,7 @@ func TestAPairedTestMasterGetsItsStreams(t *testing.T) {
 			t.Fatalf("the stream returned %q: %v", got, err)
 		}
 	}
-	if session := r.Current(); session == nil || session.ID != client.ID() {
+	if session := r.Current(); session == nil || session.Key != client.Key() {
 		t.Error("the reflector and the test master disagree about the session")
 	}
 	_ = client.Close()
@@ -195,24 +202,24 @@ func TestAnotherReflectorIsNotGivenTheSecret(t *testing.T) {
 	}
 }
 
-func TestWrongSecretsLockTheSessionPort(t *testing.T) {
+// Nobody can lock the port: the right secret works after any number of wrong ones.
+func TestWrongSecretsDoNotLockTheSessionPort(t *testing.T) {
 	r := startReflector(t, generous())
-	wrong := r.code
-	wrong.Secret = pairing.SecretFrom(bytes.Repeat([]byte{1}, 32))
-	for range maxGuesses {
-		_, err := refsession.Open(t.Context(), wrong, tcpRequest())
+	for range wrongSecrets {
+		_, err := refsession.Open(t.Context(), r.wrongCode(), tcpRequest())
 		refusedFor(t, err, refsession.ReasonCredentials)
 	}
-	_, err := refsession.Open(t.Context(), r.code, tcpRequest())
-	refusedFor(t, err, refsession.ReasonLocked)
-	want := []string{"forbidden credentials", "forbidden credentials", "forbidden credentials", "forbidden locked"}
-	if !slices.Equal(r.journal.events, want) {
-		t.Errorf("journal = %v, want %v", r.journal.events, want)
+	open(t, r.code, tcpRequest())
+	if want := []string{"forbidden", "started"}; !slices.Equal(r.journal.events, want) {
+		t.Errorf("journal = %v, want %v: one line for one address", r.journal.events, want)
 	}
 }
 
 func TestTheReflectorEnforcesItsLimits(t *testing.T) {
 	r := startReflector(t, generous())
+	from := func(mac ...byte) func(*refsession.Request) {
+		return func(q *refsession.Request) { q.Test, q.Streams, q.MAC = refsession.TestBroadcast, 0, mac }
+	}
 	for name, tc := range map[string]struct {
 		change func(*refsession.Request)
 		want   refsession.Reason
@@ -225,7 +232,12 @@ func TestTheReflectorEnforcesItsLimits(t *testing.T) {
 		"no duration":       {func(q *refsession.Request) { q.Duration = 0 }, refsession.ReasonRequest, 0},
 		"negative streams":  {func(q *refsession.Request) { q.Streams = -1 }, refsession.ReasonRequest, 0},
 		"unknown test":      {func(q *refsession.Request) { q.Test = "other" }, refsession.ReasonRequest, 0},
-		"broadcast, no MAC": {func(q *refsession.Request) { q.Test, q.Streams = refsession.TestBroadcast, 0 }, refsession.ReasonRequest, 0},
+		"broadcast, no MAC": {from(), refsession.ReasonRequest, 0},
+		// An answer to one of these would go to every host, or to none.
+		"broadcast, from everybody": {from(0xff, 0xff, 0xff, 0xff, 0xff, 0xff), refsession.ReasonRequest, 0},
+		"broadcast, from a group":   {from(1, 0, 0x5e, 0, 0, 1), refsession.ReasonRequest, 0},
+		"broadcast, from nobody":    {from(0, 0, 0, 0, 0, 0), refsession.ReasonRequest, 0},
+		"broadcast, a long MAC":     {from(2, 0, 0, 0, 0, 1, 2, 3), refsession.ReasonRequest, 0},
 	} {
 		t.Run(name, func(t *testing.T) {
 			request := tcpRequest()

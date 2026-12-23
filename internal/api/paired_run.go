@@ -22,7 +22,7 @@ const unknownLineRate = 10_000_000_000
 
 // pairedSession is a session with the paired reflector, as a run uses it.
 type pairedSession interface {
-	ID() uint32
+	Key() refsession.FrameKey
 	Done() <-chan struct{}
 	Why() refsession.Reason
 	Close() error
@@ -41,7 +41,7 @@ func (s *Server) executeOne(
 		return nil, err
 	}
 	defer func() { _ = session.Close() }()
-	cfg.Params[certify.ParamPairedSession] = session.ID()
+	cfg.Params[certify.ParamPairedSession] = session.Key()
 
 	// Frames sent after the session ends are not answered and would read as loss.
 	finished := make(chan struct{})
@@ -141,9 +141,6 @@ func sessionRefused(err error, address string) error {
 	case isRefusal && refused.Reason == refsession.ReasonCredentials:
 		failure.Message = "The reflector does not accept this pairing code."
 		failure.Hint = pairAgain
-	case isRefusal && refused.Reason == refsession.ReasonLocked:
-		failure.Message = "The reflector refuses every pairing code for now, after too many wrong ones."
-		failure.Hint = "Wait 15 minutes, then run the test again."
 	case isRefusal && refused.Reason == refsession.ReasonBusy:
 		failure.Message = "The reflector is in use by another test master."
 		failure.Hint = "Its Reflector page shows who is using it, and until when."
@@ -184,7 +181,7 @@ func sessionEnded(why refsession.Reason) error {
 		failure.Message = "The reflector ended the test: it passed the rate or the time agreed."
 		failure.Hint = "Run the test again. If it happens again, run `stem support-bundle` and report it."
 	case refsession.ReasonDisconnect, refsession.ReasonQuiet, refsession.ReasonFinished,
-		refsession.ReasonCredentials, refsession.ReasonLocked, refsession.ReasonBusy, refsession.ReasonRate,
+		refsession.ReasonCredentials, refsession.ReasonBusy, refsession.ReasonRate,
 		refsession.ReasonDuration, refsession.ReasonStreams, refsession.ReasonRequest:
 	}
 	return &sessionError{

@@ -26,6 +26,7 @@ extern "C" {
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "stem_broadcast.h"
 #include "stem_signatures.h"
 
 /* Version - NOLINT: C macros are correct for compile-time constants */
@@ -966,9 +967,9 @@ typedef struct {
     uint32_t trial_duration_sec;
     uint32_t warmup_sec;
     double   acceptable_loss_pct;
-    /* Send broadcast frames of the paired session `session_id` (section 5.10). */
-    bool     broadcast;
-    uint32_t session_id;
+    /* Send broadcast frames (section 5.10), marked with the paired session's key. */
+    bool    broadcast;
+    uint8_t session_key[BROADCAST_KEY_LEN];
 } rfc2889_config_t;
 
 /* ============================================================================

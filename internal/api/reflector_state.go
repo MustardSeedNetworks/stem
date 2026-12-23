@@ -247,7 +247,8 @@ func (s *Server) initStateFromDataDir() error {
 		return err
 	}
 	s.runInstanceID = instanceID
-	return s.initPairing()
+	s.initPairing()
+	return nil
 }
 
 // reportUnreadableState says which file stopped the reflector and why, in the

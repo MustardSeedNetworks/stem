@@ -439,6 +439,7 @@
     "forgetNote": "Forgetting it here does not stop the code from working. To do that, replace the code or turn pairing off on the reflector.",
     "codeLabel": "Pairing code",
     "codeHint": "Make one on the reflector, on its Reflector page.",
+    "passwordHint": "Confirms that an administrator chooses the reflector.",
     "pair": "Pair"
   }
 }

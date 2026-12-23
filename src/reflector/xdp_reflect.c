@@ -58,14 +58,15 @@ struct stem_xdp_reflect {
 static struct stem_xdp_reflect_cfg program_cfg(const reflector_config_t *c)
 {
     struct stem_xdp_reflect_cfg cfg = {
-        .filter_dst_mac       = c->filter_dst_mac,
-        .filter_oui           = c->filter_oui,
-        .software_checksum    = c->software_checksum,
-        .reflect_mode         = (__u8)c->reflect_mode,
-        .sig_filter           = (__u8)c->sig_filter,
-        .port                 = c->ito_port,
-        .broadcast_session    = c->broadcast_session,
-        .broadcast_session_id = c->broadcast_session_id,
+        .filter_dst_mac     = c->filter_dst_mac,
+        .filter_oui         = c->filter_oui,
+        .software_checksum  = c->software_checksum,
+        .reflect_mode       = (__u8)c->reflect_mode,
+        .sig_filter         = (__u8)c->sig_filter,
+        .port               = c->ito_port,
+        .broadcast_session  = c->broadcast_session,
+        .broadcast_key      = c->broadcast_key,
+        .broadcast_until_ns = c->broadcast_until_ns,
     };
     memcpy(cfg.broadcast_peer, c->broadcast_peer, sizeof(cfg.broadcast_peer));
     memcpy(cfg.mac, c->mac, sizeof(cfg.mac));

@@ -359,6 +359,7 @@ TEST(broadcast_session)
     for (size_t i = 0; i < sizeof(unanswered) / sizeof(unanswered[0]); i++) {
         reflector_config_t changed = c;
         changed.broadcast_session  = !unanswered[i].no_session;
+        changed.broadcast_until_ns = unanswered[i].too_late ? 1 : UINT64_MAX;
         frame_t f                  = in;
         f.b[unanswered[i].offset]  = unanswered[i].value;
         int verdict                = run_both(&f, &changed, &out);

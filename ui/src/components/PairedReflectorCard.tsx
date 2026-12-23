@@ -15,9 +15,10 @@ import type { PairedReflector } from '../types/generated/paired-reflector';
 import { ActionErrorNotice } from './ActionErrorNotice';
 
 export function PairedReflectorCard(): ReactElement {
-  const { t } = useTranslation('common');
+  const { t } = useTranslation(['common', 'settings']);
   const [reflector, setReflector] = useState<PairedReflector | null>(null);
   const [code, setCode] = useState('');
+  const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
 
@@ -48,6 +49,7 @@ export function PairedReflectorCard(): ReactElement {
     }
   };
 
+  const ready = code.trim() !== '' && password !== '';
   return (
     <Card title={t('paired.title')} data-testid="paired-reflector">
       <div className="stack">
@@ -77,7 +79,9 @@ export function PairedReflectorCard(): ReactElement {
             className="stack"
             onSubmit={(event) => {
               event.preventDefault();
-              if (code.trim() !== '' && !busy) void change(pairWithReflector(code.trim()));
+              if (!ready || busy) return;
+              setPassword('');
+              void change(pairWithReflector(code.trim(), password));
             }}
           >
             <FormField
@@ -98,12 +102,29 @@ export function PairedReflectorCard(): ReactElement {
                 />
               )}
             </FormField>
+            <FormField
+              id="paired-reflector-password"
+              label={t('settings:daemon.passwordLabel')}
+              hint={t('paired.passwordHint')}
+            >
+              {(control) => (
+                <Input
+                  {...control}
+                  type="password"
+                  autoComplete="current-password"
+                  value={password}
+                  disabled={busy}
+                  onChange={(event) => setPassword(event.target.value)}
+                  data-testid="paired-reflector-password"
+                />
+              )}
+            </FormField>
             <div>
               <Button
                 type="submit"
                 variant="primary"
                 loading={busy}
-                disabled={code.trim() === ''}
+                disabled={!ready}
                 data-testid="paired-reflector-pair"
               >
                 {t('paired.pair')}

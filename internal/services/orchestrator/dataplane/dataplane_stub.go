@@ -698,7 +698,7 @@ func (c *Context) RunRFC2889ForwardingTest(_ *RFC2889Config) (*RFC2889Forwarding
 }
 
 // RunRFC2889BroadcastTest executes the RFC 2889 broadcast test (stub).
-func (c *Context) RunRFC2889BroadcastTest(_ *RFC2889Config, _ uint32) (*RFC2889BroadcastResult, error) {
+func (c *Context) RunRFC2889BroadcastTest(_ *RFC2889Config, _ [16]byte) (*RFC2889BroadcastResult, error) {
 	return nil, ErrNotSupported
 }
 

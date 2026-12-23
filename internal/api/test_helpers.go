@@ -144,7 +144,7 @@ func (s *Server) UsePairedReflectorForTest() error {
 
 type grantedSession struct{}
 
-func (grantedSession) ID() uint32             { return 1 }
-func (grantedSession) Done() <-chan struct{}  { return nil }
-func (grantedSession) Why() refsession.Reason { return "" }
-func (grantedSession) Close() error           { return nil }
+func (grantedSession) Key() refsession.FrameKey { return refsession.FrameKey{1} }
+func (grantedSession) Done() <-chan struct{}    { return nil }
+func (grantedSession) Why() refsession.Reason   { return "" }
+func (grantedSession) Close() error             { return nil }
