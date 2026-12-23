@@ -1337,6 +1337,14 @@ components:
                 - latency
                 - uptime
             type: object
+        ReportKey:
+            additionalProperties: false
+            properties:
+                fingerprint:
+                    type: string
+            required:
+                - fingerprint
+            type: object
         ResetResultCLI:
             properties:
                 frameSize:
@@ -1415,6 +1423,31 @@ components:
                 - testType
                 - module
                 - status
+            type: object
+        RunReportRequest:
+            additionalProperties: false
+            properties:
+                circuit:
+                    type: string
+                customer:
+                    type: string
+                language:
+                    enum:
+                        - en
+                        - es
+                    type: string
+                paper:
+                    enum:
+                        - letter
+                        - a4
+                    type: string
+                site:
+                    type: string
+                technician:
+                    type: string
+            required:
+                - language
+                - paper
             type: object
         Stats:
             properties:
@@ -4957,6 +4990,12 @@ paths:
                 API tokens: scope `read` or `run`.
             operationId: getApiV1ReportKey
             responses:
+                "200":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ReportKey'
+                    description: OK
                 "401":
                     content:
                         application/json:
@@ -5210,7 +5249,17 @@ paths:
 
                 API tokens: scope `read` or `run`.
             operationId: postApiV1RunsIdReport
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/RunReportRequest'
+                required: true
             responses:
+                "200":
+                    content:
+                        application/pdf: {}
+                    description: OK
                 "401":
                     content:
                         application/json:

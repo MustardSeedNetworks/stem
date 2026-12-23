@@ -270,10 +270,10 @@ func TestBuildRefusesARecordItCannotRead(t *testing.T) {
 		stored runstore.Record
 		want   error
 	}{
-		{"a figure is missing", edit(`"FLRPct":0,`, ``), runreport.ErrOtherVersion},
+		{"a figure is missing", edit(`"flrPct":0,`, ``), runreport.ErrOtherVersion},
 		{
 			"a figure this version does not write",
-			edit(`"FLRPct":0,`, `"FLRPct":0,"Jitter":1,`),
+			edit(`"flrPct":0,`, `"flrPct":0,"Jitter":1,`),
 			runreport.ErrOtherVersion,
 		},
 		{

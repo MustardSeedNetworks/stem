@@ -46,7 +46,7 @@ Cada retardo es de ida y vuelta, y cada pérdida puede ocurrir en la ida o en la
 ## Firma
 Firmado por: El Stem que guarda el registro de la ejecución
 Huella de la clave (SHA-256): AA:BB:CC
-Registro de la ejecución (SHA-256): 70a34ce7edfa80cf88ff82e6e31c65fe488d0a15adc1464b18c3ab48365ae07a
+Registro de la ejecución (SHA-256): dffbf0bbe283b445b26dfc6739f21e6d42caac258f6be4f93bb312cae2d18e3a
 Para comprobar este archivo: stem report verify ARCHIVO
 
 La firma demuestra que este archivo no ha cambiado desde que el Stem lo firmó. No demuestra que la medición sea correcta ni quién hizo la prueba. Un lector de PDF muestra al firmante como desconocido, porque cada Stem crea su propia clave: compare la huella con la que le dé el propietario del Stem.
