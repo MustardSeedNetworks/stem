@@ -38,6 +38,10 @@ if [ -x /usr/bin/stem ]; then
             systemctl start "$unit" || true
         done
         echo "Stem was not removed." >&2
+        # dnf takes libxdp along as an unused dependency even so.
+        if [ "$1" = 0 ]; then
+            echo "dnf may still remove libxdp, which Stem needs. If it does, run: sudo dnf install libxdp" >&2
+        fi
         exit 1
     fi
 fi
