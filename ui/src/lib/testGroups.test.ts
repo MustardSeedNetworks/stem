@@ -6,10 +6,10 @@ const selection = [
   'y1564_config',
   'mef',
   'custom_stream',
-  'y1731_delay',
+  'udp_probe',
   'tsn_latency',
   'rfc2889_forwarding',
-  'rfc6349_throughput',
+  'pathcheck_throughput',
 ];
 
 describe('testsInGroups', () => {
@@ -17,10 +17,10 @@ describe('testsInGroups', () => {
     { groups: ['rfc2544'], want: ['rfc2544_throughput'] },
     { groups: ['y1564'], want: ['y1564_config', 'mef'] },
     { groups: ['trafficgen'], want: ['custom_stream'] },
-    { groups: ['y1731'], want: ['y1731_delay'] },
+    { groups: ['probe'], want: ['udp_probe'] },
     {
-      groups: ['rfc2889', 'rfc6349', 'tsn'],
-      want: ['tsn_latency', 'rfc2889_forwarding', 'rfc6349_throughput'],
+      groups: ['rfc2889', 'pathCheck', 'tsn'],
+      want: ['tsn_latency', 'rfc2889_forwarding', 'pathcheck_throughput'],
     },
   ];
 
@@ -29,6 +29,6 @@ describe('testsInGroups', () => {
   });
 
   it('returns nothing when none of the groups is selected', () => {
-    expect(testsInGroups(['y1731'], ['rfc2544_throughput'])).toEqual([]);
+    expect(testsInGroups(['probe'], ['rfc2544_throughput'])).toEqual([]);
   });
 });

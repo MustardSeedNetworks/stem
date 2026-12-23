@@ -61,7 +61,7 @@ TEST(table_cases)
         ASSERT_FLOAT_EQ(c->min, stats.min_ns, 1e-9);
         ASSERT_FLOAT_EQ(c->max, stats.max_ns, 1e-9);
         ASSERT_FLOAT_EQ(c->avg, stats.avg_ns, 1e-9);
-        ASSERT_FLOAT_EQ(c->jitter, stats.jitter_ns, 1e-9);
+        ASSERT_FLOAT_EQ(c->jitter, stats.mean_dev_ns, 1e-9);
         ASSERT_FLOAT_EQ(c->p50, stats.p50_ns, 1e-9);
         ASSERT_FLOAT_EQ(c->p95, stats.p95_ns, 1e-9);
         ASSERT_FLOAT_EQ(c->p99, stats.p99_ns, 1e-9);
@@ -122,7 +122,7 @@ TEST(a_constant_latency_has_no_jitter)
 {
     const uint64_t        samples[] = {1234567, 1234567, 1234567};
     const latency_stats_t stats     = stats_of(samples, 3);
-    ASSERT_FLOAT_EQ(0.0, stats.jitter_ns, 0.0);
+    ASSERT_FLOAT_EQ(0.0, stats.mean_dev_ns, 0.0);
     ASSERT_FLOAT_EQ(1234567.0, stats.p50_ns, 0.0);
 }
 
@@ -151,8 +151,8 @@ TEST(a_million_frames_are_exact)
     ASSERT_FLOAT_EQ((double)mean, stats.avg_ns, 1e-6);
     /* Never low, and high by less than half a bucket. */
     const double jitter = (double)(deviations / count);
-    ASSERT_TRUE(stats.jitter_ns >= jitter - 1e-6);
-    ASSERT_TRUE(stats.jitter_ns <= jitter + 0.004 * stats.avg_ns);
+    ASSERT_TRUE(stats.mean_dev_ns >= jitter - 1e-6);
+    ASSERT_TRUE(stats.mean_dev_ns <= jitter + 0.004 * stats.avg_ns);
 }
 
 int main(void)

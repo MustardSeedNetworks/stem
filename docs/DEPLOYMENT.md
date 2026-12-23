@@ -236,6 +236,52 @@ could not save are lost when it stops.
 browser. They are not carried over. If you need them, export them from
 **Results** before you upgrade.
 
+### API tokens
+
+A script signs in to Stem with an API token instead of a browser session. API
+tokens need a Pro license.
+
+1. Open **Settings > Account > API tokens** and choose **Create token**.
+2. Name it, choose what it may do and when it expires, and enter your password.
+3. Copy the token. Stem shows it once and keeps only its hash.
+
+Send it as a header. No CSRF token is needed:
+
+```sh
+curl -H "Authorization: Bearer $STEM_TOKEN" https://stem.example.com:8444/api/v1/stats
+```
+
+| Scope  | May do                                   |
+| ------ | ---------------------------------------- |
+| `read` | Read live status, interfaces and results |
+| `run`  | The same, and start or stop runs         |
+
+A token cannot sign in, or change settings, the license or updates.
+
+**Expiry.** A `run` token lasts at most 365 days. Only a `read` token can be
+created without an expiry.
+
+**Without the password.** The `stem` command on the host itself uses a
+credential in the data directory that only root (an administrator on Windows)
+and the service can read. That credential creates tokens without asking for the
+password: whoever holds it controls the host, and Stem with it.
+
+**Revoking** a token takes effect on the next request and stops a run it
+started. So does its expiry. **Results** names the token that started a run,
+and the record holds its ID. Recovering the password revokes every token.
+Changing it keeps them, unless you tick **Also revoke all API tokens** on the
+form.
+
+**When the Pro license ends**, Stem refuses every token but keeps them. They
+work again after a renewal, and you can always revoke them.
+
+**Backups** leave API tokens out, and `stem restore` removes the ones on the
+machine, so a revoked token cannot come back. Create new ones after a restore.
+
+If Stem cannot read its token file, it refuses every token and logs
+`event=auth.api_tokens.unusable`. To start again without tokens, stop Stem,
+delete `api-tokens/` in the data directory and start it.
+
 ### Restarting from the web UI
 
 **Settings > Daemon > Restart Stem** restarts the service without a terminal.
@@ -402,7 +448,7 @@ stem test -i eth0 --peer 192.0.2.10 -t rfc2544_throughput
 stem test -i eth0 --peer 192.0.2.10 -t rfc2544_throughput,rfc2544_latency,rfc2544_frame_loss
 
 # Y.1564 service activation
-stem test -i eth0 --peer 192.0.2.10 -t y1564 --cir 100 --eir 50
+stem test -i eth0 --peer 192.0.2.10 -t y1564 --cir 100
 ```
 
 ## Production Deployment
@@ -836,7 +882,7 @@ esac
 `stem test` returns `0` only when every test in the run passed its acceptance
 criteria. `1` is a run that failed, was cancelled or did not measure. `2` is a
 run that finished without a verdict, because a test in it has no acceptance
-criteria (RFC 2544 latency and frame loss, Y.1731, RFC 6349 path, custom
+criteria (RFC 2544 latency and frame loss, the UDP probe, custom
 streams, and the RFC 2889 tests other than forwarding).
 
 A backup holds credentials and the TLS private key. It is written readable by

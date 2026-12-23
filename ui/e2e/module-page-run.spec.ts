@@ -61,13 +61,13 @@ test.describe('configure and run a test from its module page', () => {
     page,
   }) => {
     await page.goto('/tests/measure');
-    await expect(page.getByTestId('test-picker-y1731')).toBeVisible({ timeout: 10000 });
-    await expect(page.getByTestId('y1731-config-form')).toHaveCount(0);
+    await expect(page.getByTestId('test-picker-probe')).toBeVisible({ timeout: 10000 });
+    await expect(page.getByTestId('probe-config-form')).toHaveCount(0);
     await expect(page.getByTestId('run-none-selected')).toBeVisible();
     await expect(page.getByTestId('start-test-button')).toBeDisabled();
 
-    await testCheckbox(page, 'y1731_delay').check();
-    await expect(page.getByTestId('y1731-config-form')).toBeVisible();
+    await testCheckbox(page, 'udp_probe').check();
+    await expect(page.getByTestId('probe-config-form')).toBeVisible();
     await expect(page.getByTestId('run-none-selected')).toHaveCount(0);
   });
 
@@ -84,15 +84,15 @@ test.describe('configure and run a test from its module page', () => {
     await duration.fill('7');
     await duration.blur();
 
-    // OAM: tick one test and run from here. Client-side navigation keeps the
+    // Measure: tick one test and run from here. Client-side navigation keeps the
     // selection, as moving between rail pages does.
     await page.getByTestId('desktop-sidebar').getByTestId('nav-tests-measure').click();
-    await expect(page.getByTestId('test-picker-y1731')).toBeVisible({ timeout: 10000 });
-    await testCheckbox(page, 'y1731_delay').check();
+    await expect(page.getByTestId('test-picker-probe')).toBeVisible({ timeout: 10000 });
+    await testCheckbox(page, 'udp_probe').check();
 
-    const fromOam = await runFromThisPage(page);
-    expect((fromOam.tests ?? []).map((step) => step.testType)).toEqual(['y1731_delay']);
-    expect(fromOam.tests?.[0]?.config?.y1731).toBeTruthy();
+    const fromMeasure = await runFromThisPage(page);
+    expect((fromMeasure.tests ?? []).map((step) => step.testType)).toEqual(['udp_probe']);
+    expect(fromMeasure.tests?.[0]?.config?.probe).toBeTruthy();
 
     // Back on Benchmark, Run starts the throughput test with the edited config.
     await page.getByTestId('desktop-sidebar').getByTestId('nav-tests-benchmark').click();

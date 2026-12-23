@@ -1,7 +1,7 @@
 /*
  * test_protocols.c - Unit Tests for Protocol Modules
  *
- * Tests Y.1564, TSN, Y.1731, MEF, and RFC 2889 configuration functions.
+ * Tests Y.1564, TSN, UDP probe, MEF, and RFC 2889 configuration functions.
  *
  * Copyright (c) 2025 Mustard Seed Networks. All rights reserved.
  */
@@ -21,9 +21,6 @@ TEST(y1564_default_sla_values)
     y1564_default_sla(&sla);
 
     ASSERT_FLOAT_EQ(100.0, sla.cir_mbps, 0.1);
-    ASSERT_FLOAT_EQ(0.0, sla.eir_mbps, 0.1);
-    ASSERT_EQ(12000, sla.cbs_bytes);
-    ASSERT_EQ(0, sla.ebs_bytes);
     ASSERT_FLOAT_EQ(10.0, sla.fd_threshold_ms, 0.1);
     ASSERT_FLOAT_EQ(5.0, sla.fdv_threshold_ms, 0.1);
     ASSERT_FLOAT_EQ(0.01, sla.flr_threshold_pct, 0.001);
@@ -78,33 +75,17 @@ TEST(y1564_default_config_services)
 }
 
 /* ============================================================================
- * Y.1731 Default Configuration Tests
+ * UDP Probe Default Configuration Tests
  * ============================================================================ */
 
-TEST(y1731_default_mep_config_values)
+TEST(probe_default_config_values)
 {
-    y1731_mep_config_t config;
-    y1731_default_mep_config(&config);
+    probe_config_t config;
+    probe_default_config(&config);
 
-    ASSERT_EQ(1, config.mep_id);
-    ASSERT_EQ(MEG_LEVEL_CUSTOMER, config.meg_level);
-    ASSERT_EQ(CCM_1S, config.ccm_interval);
-    ASSERT_EQ(7, config.priority);
-    ASSERT_TRUE(config.enabled);
-}
-
-TEST(y1731_default_mep_config_null)
-{
-    y1731_default_mep_config(NULL);
-    ASSERT_TRUE(1);
-}
-
-TEST(y1731_default_mep_meg_id)
-{
-    y1731_mep_config_t config;
-    y1731_default_mep_config(&config);
-
-    ASSERT_STR_EQ("DEFAULT-MEG", config.meg_id);
+    ASSERT_GT(config.frame_size, EXTENDED_MIN_FRAME_SIZE);
+    ASSERT_GT(config.count, 0);
+    ASSERT_GT(config.interval_ms, 0);
 }
 
 /* ============================================================================
@@ -117,7 +98,7 @@ TEST(tsn_default_config_values)
     tsn_default_config(&config);
 
     ASSERT_EQ(1000000u, config.max_latency_ns);
-    ASSERT_EQ(100000u, config.max_jitter_ns);
+    ASSERT_EQ(100000u, config.max_mean_dev_ns);
     ASSERT_TRUE(config.frame_size >= EXTENDED_MIN_FRAME_SIZE);
 }
 
@@ -137,9 +118,7 @@ TEST(mef_default_config_values)
     mef_default_config(&config);
 
     /* Verify bandwidth profile defaults */
-    ASSERT_GT(config.bw_profile.cir_kbps, 0);
-    ASSERT_GE(config.bw_profile.eir_kbps, 0);
-    ASSERT_GT(config.bw_profile.cbs_bytes, 0);
+    ASSERT_GT(config.cir_kbps, 0);
     ASSERT_EQ(15 * 60, config.perf_test_duration_sec);
 }
 
@@ -155,7 +134,7 @@ TEST(mef_service_frame_delay)
     mef_default_config(&config);
 
     /* Frame delay threshold should be positive (in microseconds) */
-    ASSERT_GT(config.sla.fd_threshold_us, 0.0);
+    ASSERT_GT(config.sla.mfd_threshold_us, 0.0);
 }
 
 TEST(mef_service_frame_loss)
@@ -177,8 +156,8 @@ TEST(rfc2889_default_config_values)
     rfc2889_config_t config;
     rfc2889_default_config(&config);
 
-    ASSERT_GT(config.address_count, 0);
-    ASSERT_LE(config.address_count, 100000);
+    ASSERT_GT(config.frame_size, 0);
+    ASSERT_TRUE(config.acceptable_loss_pct == 0.0);
 }
 
 TEST(rfc2889_default_config_null)
@@ -197,22 +176,22 @@ TEST(rfc2889_trial_duration)
 }
 
 /* ============================================================================
- * RFC 6349 Configuration Tests
+ * Path Check Configuration Tests
  * ============================================================================ */
 
-TEST(rfc6349_default_config_values)
+TEST(pathcheck_default_config_values)
 {
-    rfc6349_config_t config;
-    rfc6349_default_config(&config);
+    pathcheck_config_t config;
+    pathcheck_default_config(&config);
 
     /* Should have reasonable TCP defaults */
     ASSERT_GT(config.mss, 0);
     ASSERT_LE(config.mss, 65535);
 }
 
-TEST(rfc6349_default_config_null)
+TEST(pathcheck_default_config_null)
 {
-    rfc6349_default_config(NULL);
+    pathcheck_default_config(NULL);
     ASSERT_TRUE(1);
 }
 
@@ -305,7 +284,7 @@ TEST(flr_zero_tx)
 }
 
 /* ============================================================================
- * CIR/EIR Rate Calculation Tests
+ * CIR Rate Calculation Tests
  * ============================================================================ */
 
 TEST(cir_percentage_of_line_rate)
@@ -316,65 +295,13 @@ TEST(cir_percentage_of_line_rate)
     ASSERT_FLOAT_EQ(10.0, cir_pct, 0.1);
 }
 
-TEST(cir_eir_combined)
-{
-    double cir_mbps = 100.0;
-    double eir_mbps = 50.0;
-    double total    = cir_mbps + eir_mbps;
-    ASSERT_FLOAT_EQ(150.0, total, 0.1);
-}
-
-TEST(burst_size_validation)
-{
-    /* CBS should accommodate at least one jumbo frame */
-    uint32_t cbs         = 12000;
-    uint32_t jumbo_frame = 9000;
-    ASSERT_GT(cbs, jumbo_frame);
-}
-
 /* ============================================================================
  * CCM Interval Tests
  * ============================================================================ */
 
-TEST(ccm_interval_values)
-{
-    /* Verify CCM interval enum values make sense */
-    ASSERT_EQ(0, CCM_INVALID);
-    ASSERT_EQ(1, CCM_3_33MS);
-    ASSERT_EQ(2, CCM_10MS);
-    ASSERT_EQ(3, CCM_100MS);
-    ASSERT_EQ(4, CCM_1S);
-    ASSERT_EQ(5, CCM_10S);
-    ASSERT_EQ(6, CCM_1MIN);
-    ASSERT_EQ(7, CCM_10MIN);
-}
-
-TEST(ccm_interval_ms_mapping)
-{
-    /* Map intervals to milliseconds */
-    uint32_t intervals_ms[] = {0, 3, 10, 100, 1000, 10000, 60000, 600000};
-
-    ASSERT_EQ(1000, intervals_ms[CCM_1S]);
-    ASSERT_EQ(100, intervals_ms[CCM_100MS]);
-}
-
 /* ============================================================================
  * MEG Level Tests
  * ============================================================================ */
-
-TEST(meg_level_values)
-{
-    ASSERT_EQ(0, MEG_LEVEL_CUSTOMER);
-    ASSERT_EQ(3, MEG_LEVEL_PROVIDER);
-    ASSERT_EQ(7, MEG_LEVEL_OPERATOR);
-}
-
-TEST(meg_level_hierarchy)
-{
-    /* Operator > Provider > Customer */
-    ASSERT_GT(MEG_LEVEL_OPERATOR, MEG_LEVEL_PROVIDER);
-    ASSERT_GT(MEG_LEVEL_PROVIDER, MEG_LEVEL_CUSTOMER);
-}
 
 /* ============================================================================
  * Test Type Enum Tests
@@ -436,10 +363,8 @@ int main(void)
     RUN_TEST(y1564_default_config_null);
     RUN_TEST(y1564_default_config_services);
 
-    TEST_SUITE("Y.1731 Configuration");
-    RUN_TEST(y1731_default_mep_config_values);
-    RUN_TEST(y1731_default_mep_config_null);
-    RUN_TEST(y1731_default_mep_meg_id);
+    TEST_SUITE("UDP Probe Configuration");
+    RUN_TEST(probe_default_config_values);
 
     TEST_SUITE("TSN Configuration");
     RUN_TEST(tsn_default_config_values);
@@ -456,9 +381,9 @@ int main(void)
     RUN_TEST(rfc2889_default_config_null);
     RUN_TEST(rfc2889_trial_duration);
 
-    TEST_SUITE("RFC 6349 Configuration");
-    RUN_TEST(rfc6349_default_config_values);
-    RUN_TEST(rfc6349_default_config_null);
+    TEST_SUITE("Path Check Configuration");
+    RUN_TEST(pathcheck_default_config_values);
+    RUN_TEST(pathcheck_default_config_null);
 
     TEST_SUITE("SLA Threshold Validation");
     RUN_TEST(sla_frame_delay_pass);
@@ -474,18 +399,8 @@ int main(void)
     RUN_TEST(flr_total_loss);
     RUN_TEST(flr_zero_tx);
 
-    TEST_SUITE("CIR/EIR Calculations");
+    TEST_SUITE("CIR Calculations");
     RUN_TEST(cir_percentage_of_line_rate);
-    RUN_TEST(cir_eir_combined);
-    RUN_TEST(burst_size_validation);
-
-    TEST_SUITE("CCM Intervals");
-    RUN_TEST(ccm_interval_values);
-    RUN_TEST(ccm_interval_ms_mapping);
-
-    TEST_SUITE("MEG Levels");
-    RUN_TEST(meg_level_values);
-    RUN_TEST(meg_level_hierarchy);
 
     TEST_SUITE("Test Types");
     RUN_TEST(test_type_values);

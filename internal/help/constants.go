@@ -9,9 +9,10 @@ const (
 	StandardRFC2544  = "RFC 2544"
 	StandardRFC2889  = "RFC 2889"
 	StandardRFC6349  = "RFC 6349"
+	StandardPathUDP  = "Path (UDP)"
 	StandardY1564    = "Y.1564"
 	StandardITUY1564 = "ITU-T Y.1564"
-	StandardITUY1731 = "ITU-T Y.1731"
+	StandardProbe    = "UDP probe"
 	StandardMEF      = "MEF"
 	StandardTSN      = "TSN"
 	TermCIR          = "CIR"
@@ -63,13 +64,13 @@ const (
 // Category and test-type identifiers used as lookup keys in the help content
 // tables. A test type is the module test type `stem test -t` accepts.
 const (
-	CatRFC2544 = "rfc2544"
-	CatRFC2889 = "rfc2889"
-	CatRFC6349 = "rfc6349"
-	CatY1564   = "y1564"
-	CatY1731   = "y1731"
-	CatMEF     = "mef"
-	CatTSN     = "tsn"
+	CatRFC2544   = "rfc2544"
+	CatRFC2889   = "rfc2889"
+	CatPathCheck = "pathcheck"
+	CatY1564     = "y1564"
+	CatProbe     = "probe"
+	CatMEF       = "mef"
+	CatTSN       = "tsn"
 
 	TestTypeThroughput = "rfc2544_throughput"
 	TestTypeLatency    = "rfc2544_latency"

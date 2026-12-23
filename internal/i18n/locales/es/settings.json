@@ -208,72 +208,32 @@
       }
     },
     "rfc2889": {
-      "title": "Pruebas de Switch RFC 2889",
+      "title": "Prueba de Switch RFC 2889",
       "forwarding": {
-        "name": "Tasa de Reenvío",
-        "desc": "Throughput por puerto",
-        "tooltip": "Medir la tasa máxima de reenvío de tramas por puerto del switch."
-      },
-      "caching": {
-        "name": "Cache de Direcciones",
-        "desc": "Capacidad de tabla MAC",
-        "tooltip": "Determinar el número máximo de direcciones MAC que el switch puede almacenar en cache."
-      },
-      "learning": {
-        "name": "Aprendizaje de Direcciones",
-        "desc": "Tasa de aprendizaje MAC",
-        "tooltip": "Medir que tan rápido el switch aprende nuevas direcciones MAC."
-      },
-      "broadcast": {
-        "name": "Latency de Broadcast",
-        "desc": "Reenvío de broadcast",
-        "tooltip": "Medir la latency para el reenvío de tramas broadcast a todos los puertos."
-      },
-      "congestion": {
-        "name": "Control de Congestión",
-        "desc": "Comportamiento bajo sobrecarga",
-        "tooltip": "Probar el comportamiento del switch bajo condiciones de congestión de tráfico."
+        "name": "Reenvío, Dos Puertos",
+        "desc": "Throughput y tasa de reenvío entre dos puertos del switch",
+        "tooltip": "Hallar la tasa más alta que un switch reenvía entre dos puertos sin pérdidas y, después, la que reenvía a plena carga."
       }
     },
-    "rfc6349": {
-      "title": "Pruebas TCP RFC 6349",
-      "capacity": {
-        "name": "Capacidad TCP",
-        "desc": "Throughput TCP máximo",
-        "tooltip": "Medir el throughput TCP alcanzable considerando todas las degradaciones de la red."
+    "pathCheck": {
+      "title": "Comprobaciones de ruta (UDP)",
+      "throughput": {
+        "name": "Comprobación de throughput de la ruta, UDP",
+        "desc": "Tasa, pérdida, RTT y ventana frente a sus límites",
+        "tooltip": "Comprobar que la ruta transporta una tasa objetivo, con tramas UDP del tamaño de un segmento TCP. Usa fórmulas de RFC 6349, pero no abre ninguna conexión TCP."
       },
-      "efficiency": {
-        "name": "Eficiencia de Transferencia",
-        "desc": "Ratio de goodput",
-        "tooltip": "Calcular la relación entre la transferencia de datos útiles y el ancho de banda total consumido."
-      },
-      "path": {
-        "name": "Análisis de Ruta",
-        "desc": "RTT y cuello de botella",
-        "tooltip": "Analizar las características de la ruta incluyendo RTT, BDP y ubicación del cuello de botella."
+      "rtt": {
+        "name": "Comprobación de RTT de la ruta, UDP",
+        "desc": "RTT base frente a sus límites",
+        "tooltip": "Comprobar el RTT base con tramas UDP del tamaño de un segmento TCP."
       }
     },
-    "y1731": {
-      "title": "Y.1731 OAM",
-      "delay": {
-        "name": "Retardo de Trama",
-        "desc": "Retardo unidireccional",
-        "tooltip": "Medir el retardo de trama unidireccional usando marcas de tiempo sincronizadas."
-      },
-      "loss": {
-        "name": "Ratio de Pérdida de Tramas",
-        "desc": "Medición de pérdida",
-        "tooltip": "Calcular el ratio de pérdida de tramas durante el intervalo de medición."
-      },
-      "slm": {
-        "name": "Pérdida Sintética",
-        "desc": "Medición de pérdida sintética",
-        "tooltip": "Medir pérdida usando tramas de prueba sintéticas (SLM/SLR)."
-      },
-      "loopback": {
-        "name": "Loopback",
-        "desc": "Prueba de conectividad",
-        "tooltip": "Verificar conectividad MEP a MEP usando mensajes de loopback."
+    "probe": {
+      "title": "Sonda UDP",
+      "probe": {
+        "name": "Sonda UDP",
+        "desc": "Retardo de ida y vuelta y pérdida",
+        "tooltip": "Enviar tramas UDP a intervalos regulares y medir las que vuelven. No es OAM de Ethernet: no puede probar un MEP."
       }
     },
     "mef": {
@@ -298,8 +258,8 @@
       "title": "Latency TSN",
       "latency": {
         "name": "Latency de ida y vuelta",
-        "desc": "Latency, jitter y pérdida frente a sus límites",
-        "tooltip": "Medir la latency de ida y vuelta, el jitter y la pérdida de tramas frente a sus límites. No se miden los tiempos de las compuertas ni la sincronización de relojes."
+        "desc": "Latency, desviación media y pérdida frente a sus límites",
+        "tooltip": "Medir la latency de ida y vuelta, su desviación media y la pérdida de tramas frente a sus límites. No se miden los tiempos de las compuertas ni la sincronización de relojes."
       }
     },
     "trafficgen": {
@@ -345,9 +305,10 @@
       "frameSizes": {},
       "summary": {
         "frameSizes": "Tamaños de trama: {{sizes}} bytes",
-        "duration": "Duración: {{duration}} s × {{trials}} repeticiones",
-        "durationWithWarmup": "Duración: {{duration}} s × {{trials}} repeticiones + {{warmup}} s de calentamiento",
-        "throughput": "Throughput: {{resolution}} % de resolución, ≤{{maxLoss}} % de pérdida"
+        "duration": "Duración: {{duration}} s por prueba",
+        "durationWithWarmup": "Duración: {{duration}} s por prueba + {{warmup}} s de calentamiento",
+        "throughput": "Throughput: {{resolution}} % de resolución, ≤{{maxLoss}} % de pérdida",
+        "trials": "Repeticiones: {{trials}} (back-to-back y recuperación del sistema)"
       },
       "tests": {
         "throughput": "Throughput",
@@ -361,16 +322,13 @@
     "y1564": {
       "bandwidth": {
         "title": "Parámetros de ancho de banda",
-        "cir": "CIR (Mbps)",
-        "eir": "EIR (Mbps)",
-        "cbs": "CBS (KB)",
-        "ebs": "EBS (KB)"
+        "cir": "CIR (Mbps)"
       },
       "sla": {
         "title": "Umbrales de SLA",
         "flr": "Pérdida máxima de tramas (%)",
-        "fd": "Retardo máximo de trama (ms)",
-        "fdv": "Jitter máximo (ms)"
+        "fd": "Retardo medio máximo de trama (ms)",
+        "fdv": "FDV / FDR máximo (ms)"
       },
       "frameSizes": {},
       "duration": {
@@ -382,7 +340,6 @@
       },
       "summary": {
         "service": "Servicio: {{cir}} Mbps CIR",
-        "serviceWithEir": "Servicio: {{cir}} Mbps CIR + {{eir}} Mbps EIR",
         "sla": "SLA: FLR≤{{flr}} %, FD≤{{fd}} ms, FDV≤{{fdv}} ms"
       }
     },
@@ -406,38 +363,15 @@
         "duration": "Duración: {{duration}} s + {{warmup}} s de calentamiento"
       }
     },
-    "y1731": {
-      "mep": {
-        "title": "Configuración de MEP/MEG",
-        "mepId": "MEP ID",
-        "megLevel": "Nivel de MEG",
-        "megId": "MEG ID"
-      },
-      "oam": {
-        "title": "Parámetros OAM",
-        "ccm": "Intervalo de CCM",
-        "priority": "Prioridad",
-        "tagged": "Usar etiquetado de prioridad (802.1Q)"
-      },
+    "probe": {
       "measurement": {
-        "title": "Parámetros de medición",
+        "title": "Parámetros de la sonda",
         "frameSize": "Tamaño de trama",
-        "interval": "Intervalo de medición (ms)",
-        "count": "Tramas por intervalo",
-        "duration": "Duración (s)"
-      },
-      "tests": {
-        "delay": "Medición de retardo",
-        "loss": "Pérdida de tramas",
-        "slm": "Pérdida sintética",
-        "loopback": "Loopback"
+        "interval": "Intervalo (ms)",
+        "count": "Tramas que enviar"
       },
       "summary": {
-        "mep": "MEP: {{mep}} | Nivel: {{level}} | MEG: {{meg}}",
-        "ccm": "CCM: {{ccm}} | Prioridad: {{priority}}",
-        "ccmTagged": "CCM: {{ccm}} | Prioridad: {{priority}} (etiquetado)",
-        "frame": "Trama: {{size}} B | Intervalo: {{interval}} ms | Recuento: {{count}}",
-        "duration": "Duración: {{duration}} s"
+        "frame": "Trama: {{size}} B | Intervalo: {{interval}} ms | Recuento: {{count}}"
       }
     },
     "rfc2889": {
@@ -449,29 +383,18 @@
         "frameSize": "Tamaño de trama"
       },
       "switch": {
-        "title": "Configuración del switch",
-        "portCount": "Número de puertos",
-        "pattern": "Patrón de tráfico",
-        "patternFullMesh": "Malla completa",
-        "patternPair": "Por pares",
-        "patternBroadcast": "Difusión",
-        "addressCount": "Número de direcciones",
+        "title": "Límites",
         "loss": "Pérdida aceptable (%)"
       },
       "tests": {
-        "forwarding": "Reenvío",
-        "caching": "Caché",
-        "learning": "Aprendizaje",
-        "broadcast": "Difusión",
-        "congestion": "Congestión"
+        "forwarding": "Reenvío, Dos Puertos"
       },
       "summary": {
         "frameSize": "Tamaño de trama: {{size}} bytes",
-        "ports": "Puertos: {{ports}} | Patrón: {{pattern}}",
         "duration": "Duración: {{duration}} s + {{warmup}} s de calentamiento"
       }
     },
-    "rfc6349": {
+    "pathCheck": {
       "network": {
         "title": "Parámetros de red",
         "targetRate": "Tasa objetivo (Mbps)",
@@ -479,7 +402,7 @@
         "maxRtt": "RTT máximo (ms)"
       },
       "tcp": {
-        "title": "Parámetros TCP",
+        "title": "Segmento y ventana",
         "rwnd": "Tamaño de RWND (bytes)",
         "mss": "MSS",
         "mssMin": "{{size}} B (mín.)",
@@ -487,24 +410,19 @@
         "mssStandard": "{{size}} B (estándar)",
         "mssJumbo": "{{size}} B (jumbo)",
         "streams": "Flujos paralelos",
-        "mode": "Modo de prueba",
-        "modeBidirectional": "Bidireccional",
-        "modeUpstream": "Subida",
-        "modeDownstream": "Bajada",
         "duration": "Duración (s)"
       },
       "tests": {
-        "throughput": "Throughput",
-        "bdp": "BDP",
-        "efficiency": "Eficiencia"
+        "throughput": "Comprobación de throughput",
+        "rtt": "Comprobación de RTT"
       },
       "summary": {
         "target": "Objetivo: {{rate}} Mbps",
         "rtt": "Rango de RTT: {{min}} - {{max}} ms",
         "bdp": "BDP (calculado): {{bdp}}",
         "rwndBelowBdp": "RWND < BDP",
-        "mode": "Modo: {{mode}} | Flujos: {{streams}}",
-        "duration": "Duración: {{duration}} s"
+        "duration": "Duración: {{duration}} s",
+        "streams": "Flujos: {{streams}}"
       }
     },
     "tsn": {
@@ -517,7 +435,7 @@
       "timing": {
         "title": "Límites",
         "maxLatency": "Latency máxima (ns)",
-        "maxJitter": "Jitter máximo (ns)",
+        "maxMeanDeviation": "Desviación media máxima (ns)",
         "maxLoss": "Pérdida máxima (%)"
       },
       "tests": {
@@ -525,7 +443,7 @@
       },
       "summary": {
         "frameSize": "Tamaño de trama: {{size}} bytes",
-        "timing": "Límites: ≤{{latency}} de latency | ≤{{jitter}} de jitter | ≤{{loss}} % de pérdida",
+        "timing": "Límites: ≤{{latency}} de latency | ≤{{meanDeviation}} de desviación media | ≤{{loss}} % de pérdida",
         "duration": "Duración: {{duration}} s + {{warmup}} s de calentamiento"
       }
     },
@@ -613,5 +531,42 @@
     "restoreConfirm": "Restaurar",
     "restored": "La configuración se ha restaurado. Vuelva a cargar Stem para verla.",
     "reload": "Volver a cargar Stem"
+  },
+  "tokens": {
+    "title": "Tokens de API",
+    "what": "Un token permite que un script lea resultados y, si usted lo autoriza, inicie y detenga ejecuciones sin iniciar sesión. No puede cambiar la configuración, la licencia, las actualizaciones ni el inicio de sesión.",
+    "needsPro": "Crear y usar tokens de API requiere una licencia Pro. Aún puede revocar los que aparecen aquí.",
+    "none": "No hay tokens de API.",
+    "full_one": "Stem guarda como máximo {{count}} token. Revoque uno para crear otro.",
+    "full_other": "Stem guarda como máximo {{count}} tokens. Revoque uno para crear otro.",
+    "create": "Crear token",
+    "createTitle": "Crear un token de API",
+    "name": "Nombre",
+    "nameHint": "Qué lo va a usar, por ejemplo ci o aprovisionamiento.",
+    "scope": "Qué puede hacer",
+    "scopeRead": "Leer",
+    "scopeReadHint": "Obtener resultados, el historial de ejecuciones y el estado en vivo.",
+    "scopeRun": "Ejecutar pruebas",
+    "scopeRunHint": "Todo lo que permite Leer, y además iniciar o detener ejecuciones.",
+    "expiry": "Caduca",
+    "expiryDays_one": "Después de {{count}} día",
+    "expiryDays_other": "Después de {{count}} días",
+    "expiryNever": "No caduca",
+    "runExpires": "Un token que puede iniciar ejecuciones siempre caduca.",
+    "passwordHint": "Un token sigue funcionando después de cerrar la sesión, así que confirme con su contraseña de Stem.",
+    "createdTitle": "Copie su nuevo token",
+    "shownOnce": "Stem muestra este token solo esta vez. Cópielo ahora y guárdelo en un lugar seguro.",
+    "copy": "Copiar",
+    "copied": "Copiado",
+    "done": "Listo",
+    "expired": "Caducado",
+    "expiresOn": "Caduca el {{date}}",
+    "lastUsed": "Último uso: {{date}}",
+    "neverUsed": "Sin usar",
+    "revoke": "Revocar",
+    "revokeNamed": "Revocar {{name}}",
+    "revokeTitle": "¿Revocar {{name}}?",
+    "revokeMessage": "Todo lo que use este token deja de funcionar de inmediato, y se detiene la ejecución que haya iniciado. No se puede deshacer.",
+    "createdOn": "Creado el {{date}}"
   }
 }

@@ -74,12 +74,12 @@ static int forwarding_rate_without_reflector(void)
     }
 
     fprintf(stderr, "forwarding rate, no reflector: %.0f fps at %.2f%% offered, frames_tx=%lu\n",
-            result.max_rate_fps, result.offered_rate_pct, (unsigned long)result.frames_tx);
+            result.throughput_fps, result.offered_rate_pct, (unsigned long)result.frames_tx);
 
     if (result.frames_tx == 0) {
         return fail("no trial transmitted, so the assertions below prove nothing");
     }
-    if (result.max_rate_fps != 0.0 || result.aggregate_rate_mbps != 0.0 ||
+    if (result.throughput_fps != 0.0 || result.throughput_mbps != 0.0 ||
         result.offered_rate_pct != 0.0) {
         return fail("a search in which every frame was lost reported a forwarding rate");
     }

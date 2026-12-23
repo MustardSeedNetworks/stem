@@ -97,6 +97,10 @@ const (
 	FeatureTSN        = "tsn"
 	FeatureY1564      = "y1564"
 	FeatureY1731      = "y1731"
+
+	// FeatureAPITokens is the Pro grant for programmatic access: creating API
+	// tokens, and using them.
+	FeatureAPITokens = "api_tokens"
 )
 
 // FreeFeatures returns the features a Reflector (tier 1) token grants.
@@ -109,6 +113,7 @@ func FreeFeatures() []string {
 // rather than by remembering to copy entries.
 func ProFeatures() []string {
 	return append(FreeFeatures(),
+		FeatureAPITokens,
 		FeatureMEF,
 		FeatureRFC2544,
 		FeatureRFC2889,

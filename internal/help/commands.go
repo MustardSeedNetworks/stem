@@ -113,7 +113,7 @@ func TestCommand() CommandHelp {
 		Summary: "Run network performance tests",
 		Description: `The test command runs network performance tests against a reflector
 	or remote endpoint. It supports all test types from RFC 2544, Y.1564, RFC 2889,
-	RFC 6349, Y.1731, MEF, and TSN test suites.
+	MEF, TSN, UDP path and UDP probe tests.
 
 	Tests can be run individually by specifying the test type, or as part of a
 	complete test suite run.
@@ -229,7 +229,7 @@ func testCommandAdvancedFlags() []FlagHelp {
 			Long:       "--trials",
 			Type:       TypeInteger,
 			Default:    "3",
-			TechDesc:   "Number of trials",
+			TechDesc:   "Number of trials to average, for rfc2544_back_to_back and rfc2544_system_recovery",
 			LaymanDesc: "How many times to repeat each measurement",
 		},
 		{
@@ -238,13 +238,6 @@ func testCommandAdvancedFlags() []FlagHelp {
 			Default:    "0",
 			TechDesc:   "Committed Information Rate in Mbps",
 			LaymanDesc: "Guaranteed service rate for Y.1564",
-		},
-		{
-			Long:       "--eir",
-			Type:       "float",
-			Default:    "0",
-			TechDesc:   "Excess Information Rate in Mbps",
-			LaymanDesc: "Additional service rate for Y.1564",
 		},
 		{
 			Long:       "--fd-threshold",
@@ -258,7 +251,7 @@ func testCommandAdvancedFlags() []FlagHelp {
 			Type:       "float",
 			Default:    "5",
 			TechDesc:   "Frame Delay Variation threshold in milliseconds",
-			LaymanDesc: "Maximum allowed jitter",
+			LaymanDesc: "How much the delay may spread, ignoring the slowest 0.1% of frames",
 		},
 		{
 			Long:       "--flr-threshold",
@@ -376,7 +369,7 @@ Stem Professional requires a valid license key for operation. The license
 determines which features are available:
 
 • Reflector tier: Packet reflection only (Free)
-• Professional tier: Full test suite (RFC 2544 / Y.1564 / Y.1731 / RFC 2889 / RFC 6349 / MEF / TSN) plus API access`,
+• Professional tier: Full test suite (RFC 2544 / Y.1564 / RFC 2889 / MEF / TSN / UDP path checks and probe) plus API access`,
 		Usage: "stem license [subcommand] [flags]",
 		Flags: []FlagHelp{
 			{

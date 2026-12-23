@@ -187,11 +187,11 @@ async function stepUpFor(password: string): Promise<Record<string, string>> {
 export async function changePassword(
   currentPassword: string,
   newPassword: string,
+  revokeApiTokens: boolean,
   signal: AbortSignal,
 ): Promise<boolean> {
-  const body = await readJSON(
-    await send(authFetch, '/api/v1/auth/password', post({ currentPassword, newPassword }), signal),
-  );
+  const change = post({ currentPassword, newPassword, revokeApiTokens });
+  const body = await readJSON(await send(authFetch, '/api/v1/auth/password', change, signal));
   return isRecord(body) && typeof body.signedIn === 'boolean' ? body.signedIn : unreadable();
 }
 

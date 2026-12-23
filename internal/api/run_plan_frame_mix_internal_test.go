@@ -127,11 +127,11 @@ func TestEstimateStepSecondsCountsTheMix(t *testing.T) {
 	step := RunPlanStep{
 		TestType: "rfc2544_throughput",
 		Config: &TestConfig{RFC2544: &RFC2544TestConfig{
-			Duration: 10, Warmup: 2, Trials: 2, FrameSizes: []uint32{64, 1518}, Imix: modtypes.SimpleIMIX(),
+			Duration: 10, Warmup: 2, Resolution: 0.1, FrameSizes: []uint32{64, 1518}, Imix: modtypes.SimpleIMIX(),
 		}},
 	}
-	if got := estimateStepSeconds(step); got == nil || *got != 3*12*2 {
-		t.Fatalf("estimate = %v, want %d", got, 3*12*2)
+	if got := estimateStepSeconds(step); got == nil || *got != 3*120 {
+		t.Fatalf("estimate = %v, want %d", got, 3*120)
 	}
 }
 

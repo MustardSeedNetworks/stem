@@ -241,6 +241,7 @@ jobs:
       darwin-test-command: go test -race ./cmd/stem/ -run InstallCA
       windows-test-command: |
         go test ./internal/auth -run 'TestStore_'
+        go test ./internal/apitoken
         go test ./internal/report
         go test ./cmd/stem -run 'TestWindowsService|TestServiceCmd' -v
       pre-command: |

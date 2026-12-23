@@ -1,6 +1,6 @@
 /**
  * @file tsn.c
- * @brief Round-trip latency, jitter and frame loss against TSN limits
+ * @brief Round-trip latency, mean deviation and frame loss against TSN limits
  * @copyright 2025 Mustard Seed Networks. All rights reserved.
  *
  * Gate times and clock synchronization are not measured here (D-STEM-135):
@@ -24,12 +24,12 @@ void tsn_default_config(tsn_config_t *config)
     }
 
     *config = (tsn_config_t){
-        .duration_sec   = TSN_DEFAULT_DURATION_SEC,
-        .warmup_sec     = TSN_DEFAULT_WARMUP_SEC,
-        .frame_size     = 128,
-        .max_latency_ns = 1000000, /* 1 ms */
-        .max_jitter_ns  = 100000,  /* 100 us */
-        .max_loss_pct   = 0.0,
+        .duration_sec    = TSN_DEFAULT_DURATION_SEC,
+        .warmup_sec      = TSN_DEFAULT_WARMUP_SEC,
+        .frame_size      = 128,
+        .max_latency_ns  = 1000000, /* 1 ms */
+        .max_mean_dev_ns = 100000,  /* 100 us */
+        .max_loss_pct    = 0.0,
     };
 }
 
@@ -62,7 +62,7 @@ int tsn_latency_test(rfc2544_ctx_t *ctx, const tsn_config_t *config, tsn_latency
     result->latency_max_ns       = trial.latency.max_ns;
     result->latency_99_ns        = trial.latency.p99_ns;
     result->latency_999_ns       = trial.latency.p999_ns;
-    result->jitter_ns            = trial.latency.jitter_ns;
+    result->mean_dev_ns          = trial.latency.mean_dev_ns;
 
     /* Latency at a lower load says nothing about latency at this one. */
     const double max_pps     = (double)calc_max_pps(ctx->line_rate, config->frame_size);
@@ -77,21 +77,22 @@ int tsn_latency_test(rfc2544_ctx_t *ctx, const tsn_config_t *config, tsn_latency
 
     /* Check against thresholds, which zero latency for want of a sample would
      * meet (#2494) */
-    bool measured          = result->samples > 0 && result->untimed == 0;
-    result->latency_passed = measured && result->latency_max_ns <= config->max_latency_ns;
-    result->jitter_passed  = measured && result->jitter_ns <= config->max_jitter_ns;
+    bool measured           = result->samples > 0 && result->untimed == 0;
+    result->latency_passed  = measured && result->latency_max_ns <= config->max_latency_ns;
+    result->mean_dev_passed = measured && result->mean_dev_ns <= config->max_mean_dev_ns;
     /* The delay limits cover only the frames that came back (stem#2519). */
-    result->loss_passed    = result->frames_tx > 0 && result->loss_pct <= config->max_loss_pct;
-    result->overall_passed = result->latency_passed && result->jitter_passed && result->loss_passed;
+    result->loss_passed = result->frames_tx > 0 && result->loss_pct <= config->max_loss_pct;
+    result->overall_passed =
+        result->latency_passed && result->mean_dev_passed && result->loss_passed;
 
     rfc2544_log(LOG_INFO, "Latency: min=%.1f, avg=%.1f, max=%.1f, p99=%.1f ns",
                 result->latency_min_ns, result->latency_avg_ns, result->latency_max_ns,
                 result->latency_99_ns);
-    rfc2544_log(LOG_INFO, "Jitter: %.1f ns", result->jitter_ns);
+    rfc2544_log(LOG_INFO, "Mean deviation: %.1f ns", result->mean_dev_ns);
     rfc2544_log(LOG_INFO, "Loss: %.4f%% (%lu of %lu frames came back)", result->loss_pct,
                 result->frames_rx, result->frames_tx);
-    rfc2544_log(LOG_INFO, "Latency: %s, Jitter: %s, Loss: %s",
-                result->latency_passed ? "PASS" : "FAIL", result->jitter_passed ? "PASS" : "FAIL",
+    rfc2544_log(LOG_INFO, "Latency: %s, Mean deviation: %s, Loss: %s",
+                result->latency_passed ? "PASS" : "FAIL", result->mean_dev_passed ? "PASS" : "FAIL",
                 result->loss_passed ? "PASS" : "FAIL");
 
     return 0;

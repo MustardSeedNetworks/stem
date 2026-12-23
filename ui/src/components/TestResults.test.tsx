@@ -129,7 +129,7 @@ describe('TestResults', () => {
           verdict: 'inconclusive',
           steps: [
             {
-              testType: 'y1731_loss',
+              testType: 'udp_probe',
               module: 'measure',
               status: 'inconclusive',
               result: {

@@ -130,6 +130,18 @@ func schemaTargets() []schemaTarget {
 			title:    "StoredRun",
 		},
 		{
+			// Settings > Account > API tokens: the tokens in force.
+			value:    &api.TokenList{},
+			filename: "api-token-list.schema.json",
+			title:    "APITokenList",
+		},
+		{
+			// A new token, the only answer that carries one.
+			value:    &api.TokenCreated{},
+			filename: "api-token-created.schema.json",
+			title:    "APITokenCreated",
+		},
+		{
 			// The Reflector page's Host readiness card (ADR-0014): the
 			// handler writes hostready's report straight to the wire.
 			value:    &hostready.Report{},

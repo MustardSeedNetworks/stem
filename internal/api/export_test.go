@@ -3,13 +3,16 @@
 package api
 
 import (
+	"encoding/json"
 	"maps"
+	"net/http"
 	"os"
 	"path/filepath"
 	"testing"
 
 	"github.com/MustardSeedNetworks/roots/pkg/setupcode"
 
+	"github.com/MustardSeedNetworks/stem/internal/apitoken"
 	"github.com/MustardSeedNetworks/stem/internal/auth"
 	"github.com/MustardSeedNetworks/stem/internal/ifapproval"
 )
@@ -80,4 +83,35 @@ func (s *Server) BreakSetupCodes(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.setupCodes = codes
+}
+
+// CaptureLogText captures everything logged for the rest of the test and
+// returns a function giving it so far.
+func CaptureLogText(t *testing.T) func() string {
+	t.Helper()
+	records := captureLogs(t)
+	return func() string {
+		encoded, err := json.Marshal(records())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(encoded)
+	}
+}
+
+// APITokensForTest exposes the token store, so a test can hold a token without
+// going through the browser.
+func (s *Server) APITokensForTest() *apitoken.Store { return s.apiTokens }
+
+// SessionOfForTest reports whether a handler asking for r's session gets one.
+func (s *Server) SessionOfForTest(r *http.Request) error { return s.requireAuth(r) }
+
+// ReopenAPITokensForTest reads the token file again, as a restart does.
+func (s *Server) ReopenAPITokensForTest(t *testing.T) {
+	t.Helper()
+	store, err := openAPITokens(s.dataDir, s.stateTrust)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.apiTokens = store
 }

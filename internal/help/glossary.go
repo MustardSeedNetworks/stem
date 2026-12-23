@@ -125,7 +125,7 @@ func getLatencyTerms() map[string]GlossaryEntry {
 		"fdv": {
 			Term:      "FDV",
 			FullName:  "Frame Delay Variation",
-			TechDef:   "ITU-T term for delay variation in carrier ethernet. Y.1564 reports the 99.9th-percentile frame delay minus the minimum (Y.1563 2-point FDV, MEF 10.3 Frame Delay Range), so one late frame does not set it",
+			TechDef:   "ITU-T term for delay variation in carrier ethernet. Y.1564 reports the 99.9th-percentile frame delay minus the minimum (Y.1563 clause 8.1.5.2), so one late frame does not set it. MEF calls it Frame Delay Range (FDR)",
 			LaymanDef: "How much the delay spreads out, ignoring the slowest 0.1% of frames",
 			Related:   []string{"jitter", "fd"},
 		},
@@ -391,14 +391,14 @@ func getOAMTerms() map[string]GlossaryEntry {
 			FullName:  "Operations, Administration, and Maintenance",
 			TechDef:   "Network management functions for monitoring, troubleshooting, and maintaining services",
 			LaymanDef: "Built-in tools for checking if the network is healthy and finding problems",
-			Related:   []string{CatY1731, "cfm"},
+			Related:   []string{"y1731", "cfm"},
 		},
 		"cfm": {
 			Term:      "CFM",
 			FullName:  "Connectivity Fault Management",
 			TechDef:   "IEEE 802.1ag standard for detecting, isolating, and reporting connectivity faults",
 			LaymanDef: "Automatic system for finding where network connections are broken",
-			Related:   []string{"oam", CatY1731},
+			Related:   []string{"oam", "y1731"},
 		},
 		"mep": {
 			Term:      "MEP",
@@ -547,7 +547,7 @@ func getStandardsTerms() map[string]GlossaryEntry {
 			FullName:  "Benchmarking Methodology for Network Interconnect Devices",
 			TechDef:   "IETF standard defining procedures for measuring network device performance",
 			LaymanDef: "The official rulebook for how to test network equipment performance",
-			Related:   []string{CatRFC2889, CatRFC6349},
+			Related:   []string{CatRFC2889, "rfc6349"},
 		},
 		CatRFC2889: {
 			Term:      StandardRFC2889,
@@ -556,11 +556,11 @@ func getStandardsTerms() map[string]GlossaryEntry {
 			LaymanDef: "Testing rules specifically for network switches",
 			Related:   []string{CatRFC2544},
 		},
-		CatRFC6349: {
+		"rfc6349": {
 			Term:      StandardRFC6349,
 			FullName:  "Framework for TCP Throughput Testing",
-			TechDef:   "IETF standard for testing TCP performance considering protocol behavior",
-			LaymanDef: "Testing rules for measuring real application speeds (not just raw network speed)",
+			TechDef:   "IETF framework for measuring TCP throughput with a stateful TCP stack at both ends. Stem's path checks borrow its formulas but open no TCP connection",
+			LaymanDef: "Testing rules for measuring how fast real transfers run",
 			Related:   []string{"tcp", CatRFC2544},
 		},
 		CatY1564: {
@@ -568,12 +568,12 @@ func getStandardsTerms() map[string]GlossaryEntry {
 			FullName:  StandardITUY1564,
 			TechDef:   "ITU standard for Ethernet Service Activation Test methodology",
 			LaymanDef: "The official test for verifying carrier ethernet service quality",
-			Related:   []string{CatY1731, CatMEF},
+			Related:   []string{"y1731", CatMEF},
 		},
-		CatY1731: {
+		"y1731": {
 			Term:      "Y.1731",
-			FullName:  StandardITUY1731,
-			TechDef:   "ITU standard for OAM functions in Ethernet-based networks",
+			FullName:  "ITU-T G.8013/Y.1731",
+			TechDef:   "ITU standard for OAM functions in Ethernet-based networks. Stem does not send its frames",
 			LaymanDef: "Standard for monitoring and maintaining carrier ethernet networks",
 			Related:   []string{CatY1564, "oam"},
 		},
@@ -629,7 +629,7 @@ func GetGlossaryTermsByCategory() map[string][]string {
 			"congestion", "buffer", "buffer_bloat", "queue", "hol_blocking",
 		},
 		"Standards": {
-			CatRFC2544, CatRFC2889, CatRFC6349, CatY1564, CatY1731,
+			CatRFC2544, CatRFC2889, "rfc6349", CatY1564, "y1731",
 		},
 	}
 }

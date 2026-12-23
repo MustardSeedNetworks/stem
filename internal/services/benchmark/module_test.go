@@ -138,21 +138,20 @@ func TestModuleCanRunInvalid(t *testing.T) {
 
 	// Test invalid test types - benchmark should NOT run other module tests.
 	invalidTests := []string{
-		"y1564",              // ServiceTest module.
-		"y1564_config",       // ServiceTest module.
-		"y1564_perf",         // ServiceTest module.
-		"y1731_delay",        // Measure module.
-		"y1731_loss",         // Measure module.
-		"rfc2889_forwarding", // Certify module.
-		"rfc6349_throughput", // Certify module.
-		"tsn_latency",        // Certify module.
-		"custom_stream",      // TrafficGen module.
-		"reflect",            // Reflector module.
-		"invalid",            // Nonexistent.
-		"",                   // Empty string.
-		"throughput",         // Old unprefixed name.
-		"latency",            // Old unprefixed name.
-		"frame_loss",         // Old unprefixed name.
+		"y1564",                // ServiceTest module.
+		"y1564_config",         // ServiceTest module.
+		"y1564_perf",           // ServiceTest module.
+		"udp_probe",            // Measure module.
+		"rfc2889_forwarding",   // Certify module.
+		"pathcheck_throughput", // Certify module.
+		"tsn_latency",          // Certify module.
+		"custom_stream",        // TrafficGen module.
+		"reflect",              // Reflector module.
+		"invalid",              // Nonexistent.
+		"",                     // Empty string.
+		"throughput",           // Old unprefixed name.
+		"latency",              // Old unprefixed name.
+		"frame_loss",           // Old unprefixed name.
 	}
 	for _, test := range invalidTests {
 		if m.CanRun(test) {

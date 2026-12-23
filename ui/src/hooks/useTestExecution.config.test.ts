@@ -10,34 +10,34 @@
  */
 
 import { describe, expect, it } from 'vitest';
+import { defaultPathCheckConfig } from '../components/PathCheckConfigForm';
+import { defaultProbeConfig } from '../components/ProbeConfigForm';
 import { defaultRFC2544Config } from '../components/RFC2544ConfigForm';
 import { defaultRFC2889Config } from '../components/RFC2889ConfigForm';
-import { defaultRFC6349Config } from '../components/RFC6349ConfigForm';
 import { defaultTrafficGenConfig } from '../components/TrafficGenConfigForm';
 import { defaultTSNConfig } from '../components/TSNConfigForm';
 import { defaultY1564Config } from '../components/Y1564ConfigForm';
-import { defaultY1731Config } from '../components/Y1731ConfigForm';
 import { SIMPLE_IMIX } from '../forms/frameMix';
 import { buildTestConfig } from './useTestExecution';
 
 const configs = {
   rfc2544: defaultRFC2544Config,
   rfc2889: defaultRFC2889Config,
-  rfc6349: defaultRFC6349Config,
+  pathCheck: defaultPathCheckConfig,
   y1564: defaultY1564Config,
-  y1731: defaultY1731Config,
+  probe: defaultProbeConfig,
   tsn: defaultTSNConfig,
   trafficGen: defaultTrafficGenConfig,
 };
 
 describe('buildTestConfig', () => {
   it.each([
-    ['rfc2544_throughput', 'rfc2544'],
-    ['rfc2544_latency', 'rfc2544'],
-    ['rfc2889_congestion', 'rfc2889'],
-    ['rfc6349_tcp_throughput', 'rfc6349'],
+    ['rfc2544_back_to_back', 'rfc2544'],
+    ['rfc2544_system_recovery', 'rfc2544'],
+    ['rfc2889_forwarding', 'rfc2889'],
+    ['pathcheck_throughput', 'pathCheck'],
     ['y1564_config', 'y1564'],
-    ['y1731_delay', 'y1731'],
+    ['udp_probe', 'probe'],
     ['tsn_latency', 'tsn'],
   ])('sends %s under the %s block', (testType, expectedKey) => {
     const built = buildTestConfig(testType, configs);
@@ -48,6 +48,16 @@ describe('buildTestConfig', () => {
       configs[expectedKey as keyof typeof configs],
     );
   });
+
+  // The daemon refuses a number of trials on a test that does not repeat.
+  it.each(['rfc2544_throughput', 'rfc2544_latency', 'rfc2544_frame_loss', 'rfc2544_reset'])(
+    'sends %s its settings without the trials',
+    (testType) => {
+      const { trials: _trials, ...settings } = configs.rfc2544;
+
+      expect(buildTestConfig(testType, configs)).toEqual({ rfc2544: settings });
+    },
+  );
 
   it.each(['mef_config', 'mef_perf', 'mef'])('sends %s under the y1564 block', (testType) => {
     const built = buildTestConfig(testType, configs);
@@ -98,7 +108,7 @@ describe('buildTestConfig', () => {
   // A prefix match must not be so loose that one standard claims another's
   // test: rfc2544 and rfc2889 share three characters.
   it('does not let one standard claim another by prefix', () => {
-    const built = buildTestConfig('rfc2889_broadcast', configs);
+    const built = buildTestConfig('rfc2889_forwarding', configs);
 
     expect(Object.keys(built ?? {})).toEqual(['rfc2889']);
   });

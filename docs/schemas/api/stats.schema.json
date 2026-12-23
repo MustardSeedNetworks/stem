@@ -98,6 +98,62 @@
         "detail"
       ]
     },
+    "PathCheckTestConfig": {
+      "properties": {
+        "targetRateMbps": {
+          "type": "number"
+        },
+        "minRTTMs": {
+          "type": "number"
+        },
+        "maxRTTMs": {
+          "type": "number"
+        },
+        "rwndSize": {
+          "type": "integer"
+        },
+        "duration": {
+          "type": "integer"
+        },
+        "parallelStreams": {
+          "type": "integer"
+        },
+        "mss": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "targetRateMbps",
+        "minRTTMs",
+        "maxRTTMs",
+        "rwndSize",
+        "duration",
+        "parallelStreams",
+        "mss"
+      ]
+    },
+    "ProbeTestConfig": {
+      "properties": {
+        "frameSize": {
+          "type": "integer"
+        },
+        "count": {
+          "type": "integer"
+        },
+        "intervalMs": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "frameSize",
+        "count",
+        "intervalMs"
+      ]
+    },
     "RFC2544TestConfig": {
       "properties": {
         "duration": {
@@ -154,17 +210,8 @@
         "warmup": {
           "type": "integer"
         },
-        "addressCount": {
-          "type": "integer"
-        },
         "acceptableLoss": {
           "type": "number"
-        },
-        "portCount": {
-          "type": "integer"
-        },
-        "pattern": {
-          "type": "integer"
         }
       },
       "additionalProperties": false,
@@ -173,50 +220,7 @@
         "frameSize",
         "duration",
         "warmup",
-        "addressCount",
-        "acceptableLoss",
-        "portCount",
-        "pattern"
-      ]
-    },
-    "RFC6349TestConfig": {
-      "properties": {
-        "targetRateMbps": {
-          "type": "number"
-        },
-        "minRTTMs": {
-          "type": "number"
-        },
-        "maxRTTMs": {
-          "type": "number"
-        },
-        "rwndSize": {
-          "type": "integer"
-        },
-        "duration": {
-          "type": "integer"
-        },
-        "parallelStreams": {
-          "type": "integer"
-        },
-        "mss": {
-          "type": "integer"
-        },
-        "mode": {
-          "type": "integer"
-        }
-      },
-      "additionalProperties": false,
-      "type": "object",
-      "required": [
-        "targetRateMbps",
-        "minRTTMs",
-        "maxRTTMs",
-        "rwndSize",
-        "duration",
-        "parallelStreams",
-        "mss",
-        "mode"
+        "acceptableLoss"
       ]
     },
     "RunPlanStep": {
@@ -375,7 +379,7 @@
         "maxLatencyNs": {
           "type": "integer"
         },
-        "maxJitterNs": {
+        "maxMeanDeviationNs": {
           "type": "integer"
         },
         "maxLossPct": {
@@ -389,7 +393,7 @@
         "warmup",
         "frameSize",
         "maxLatencyNs",
-        "maxJitterNs",
+        "maxMeanDeviationNs",
         "maxLossPct"
       ]
     },
@@ -401,14 +405,14 @@
         "rfc2889": {
           "$ref": "#/$defs/RFC2889TestConfig"
         },
-        "rfc6349": {
-          "$ref": "#/$defs/RFC6349TestConfig"
+        "pathCheck": {
+          "$ref": "#/$defs/PathCheckTestConfig"
         },
         "y1564": {
           "$ref": "#/$defs/Y1564TestConfig"
         },
-        "y1731": {
-          "$ref": "#/$defs/Y1731TestConfig"
+        "probe": {
+          "$ref": "#/$defs/ProbeTestConfig"
         },
         "tsn": {
           "$ref": "#/$defs/TSNTestConfig"
@@ -560,63 +564,12 @@
       "type": "object",
       "required": [
         "cir",
-        "eir",
-        "cbs",
-        "ebs",
         "frameSizes",
         "configStepDuration",
         "perfTestDuration",
         "flrThreshold",
         "fdThreshold",
         "fdvThreshold"
-      ]
-    },
-    "Y1731TestConfig": {
-      "properties": {
-        "mepId": {
-          "type": "integer"
-        },
-        "megLevel": {
-          "type": "integer"
-        },
-        "megId": {
-          "type": "string"
-        },
-        "ccmInterval": {
-          "type": "integer"
-        },
-        "priority": {
-          "type": "integer"
-        },
-        "duration": {
-          "type": "integer"
-        },
-        "intervalMs": {
-          "type": "integer"
-        },
-        "count": {
-          "type": "integer"
-        },
-        "frameSize": {
-          "type": "integer"
-        },
-        "priorityTagged": {
-          "type": "boolean"
-        }
-      },
-      "additionalProperties": false,
-      "type": "object",
-      "required": [
-        "mepId",
-        "megLevel",
-        "megId",
-        "ccmInterval",
-        "priority",
-        "duration",
-        "intervalMs",
-        "count",
-        "frameSize",
-        "priorityTagged"
       ]
     }
   },

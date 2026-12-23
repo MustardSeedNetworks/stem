@@ -8,15 +8,15 @@
  */
 
 import { createContext, type Dispatch, type SetStateAction, useContext } from 'react';
+import type { PathCheckConfig } from '../components/PathCheckConfigForm';
+import type { ProbeConfig } from '../components/ProbeConfigForm';
 import type { RFC2544Config } from '../components/RFC2544ConfigForm';
 import type { RFC2889Config } from '../components/RFC2889ConfigForm';
-import type { RFC6349Config } from '../components/RFC6349ConfigForm';
 import type { ReflectorProfile } from '../components/settings/types';
 import type { TestProgress } from '../components/TestProgressBar';
 import type { TrafficGenConfig } from '../components/TrafficGenConfigForm';
 import type { TSNConfig } from '../components/TSNConfigForm';
 import type { Y1564Config } from '../components/Y1564ConfigForm';
-import type { Y1731Config } from '../components/Y1731ConfigForm';
 import type { ApiError } from '../lib/apiError';
 import type { StopOutcome } from '../stores/test-store';
 import type { InterfaceInfo, Stats, TestResult } from '../types/api';
@@ -27,12 +27,12 @@ export interface AppContextValue {
   setRFC2544Config: Dispatch<SetStateAction<RFC2544Config>>;
   rfc2889Config: RFC2889Config;
   setRFC2889Config: Dispatch<SetStateAction<RFC2889Config>>;
-  rfc6349Config: RFC6349Config;
-  setRFC6349Config: Dispatch<SetStateAction<RFC6349Config>>;
+  pathCheckConfig: PathCheckConfig;
+  setPathCheckConfig: Dispatch<SetStateAction<PathCheckConfig>>;
   y1564Config: Y1564Config;
   setY1564Config: Dispatch<SetStateAction<Y1564Config>>;
-  y1731Config: Y1731Config;
-  setY1731Config: Dispatch<SetStateAction<Y1731Config>>;
+  probeConfig: ProbeConfig;
+  setProbeConfig: Dispatch<SetStateAction<ProbeConfig>>;
   tsnConfig: TSNConfig;
   setTSNConfig: Dispatch<SetStateAction<TSNConfig>>;
   trafficGenConfig: TrafficGenConfig;

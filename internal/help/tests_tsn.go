@@ -29,7 +29,7 @@ func tsnLatency() TestHelp {
 		testHelpDetails{
 			Parameters:         tsnLatencyParameters(),
 			Metrics:            tsnLatencyMetrics(),
-			SuccessCriteria:    "Maximum latency, jitter and frame loss are all within their limits",
+			SuccessCriteria:    "Maximum latency, mean deviation and frame loss are all within their limits",
 			FailureExplanation: "A frame took longer than the limit, the delay varied more than the limit, or too many frames were lost",
 			Examples: []Example{
 				{
@@ -50,9 +50,9 @@ func tsnLatency() TestHelp {
 
 func tsnLatencyDescriptions() testHelpDescriptions {
 	return testHelpDescriptions{
-		Summary: "Measures round-trip latency, jitter and frame loss against your limits.",
+		Summary: "Measures round-trip latency, its mean deviation and frame loss against your limits.",
 		TechDesc: `Sends frames at 50% of line rate to the reflector and times each one's round
-trip. The test passes when the maximum latency, the jitter (mean deviation) and the
+trip. The test passes when the maximum latency, its mean deviation and the
 frame loss are all within their limits.
 
 It does not measure 802.1Qbv gate times or 802.1AS clock synchronization. That needs
@@ -82,12 +82,12 @@ func tsnLatencyParameters() []Parameter {
 			Example:    "500000",
 		},
 		{
-			Name:       "Max Jitter",
-			Setting:    "tsn.maxJitterNs",
+			Name:       "Max Mean Deviation",
+			Setting:    "tsn.maxMeanDeviationNs",
 			Type:       "integer (nanoseconds)",
 			Default:    "100000",
 			Required:   false,
-			TechDesc:   "Highest mean deviation of the latency that passes",
+			TechDesc:   "Highest average distance of a frame's latency from the mean latency",
 			LaymanDesc: "How much the trip time may vary",
 			Example:    "50000",
 		},
@@ -113,7 +113,7 @@ func tsnLatencyMetrics() []Metric {
 			BadMeaning: "At least one frame took too long",
 		},
 		{
-			Name:       "Jitter",
+			Name:       "Mean Deviation",
 			Unit:       "nanoseconds",
 			GoodRange:  "Within the limit",
 			BadMeaning: "The delay varies too much",
@@ -163,44 +163,18 @@ at progressive load levels and over extended duration.`,
 			ID:       CatRFC2889,
 			Name:     StandardRFC2889,
 			FullName: "Benchmarking Methodology for LAN Switching Devices",
-			Summary:  "Tests specifically for switch/bridge performance characteristics.",
-			Description: `RFC 2889 extends RFC 2544 for testing LAN switches. These tests
-measure switch-specific characteristics like forwarding rate across multiple ports,
-MAC address table capacity, learning rate, and congestion handling.`,
-			Tests: []string{
-				"rfc2889_forwarding", "rfc2889_caching", "rfc2889_learning",
-				"rfc2889_broadcast", "rfc2889_congestion",
-			},
-			WhenToUse: "Switch validation, data center planning, MAC table capacity verification",
+			Summary:  "Throughput and forwarding rates between two switch ports.",
+			Description: `RFC 2889 extends RFC 2544 for LAN switches. Stem measures the throughput and
+forwarding rates between two ports. The tests that need three or four ports, for
+address caching, address learning and congestion control, are not available.`,
+			Tests:     []string{"rfc2889_forwarding"},
+			WhenToUse: "Checking a switch between two ports",
 			Standard:  StandardRFC2889,
 			SeeAlso:   []string{CatRFC2544},
 		},
-		CatRFC6349: {
-			ID:       CatRFC6349,
-			Name:     StandardRFC6349,
-			FullName: "Framework for TCP Throughput Testing",
-			Summary:  "Tests that measure real TCP application performance.",
-			Description: `RFC 6349 provides methodology for testing TCP throughput, which
-represents actual application performance. These tests measure achievable TCP throughput
-and help identify network factors affecting TCP performance.`,
-			Tests:     []string{"rfc6349_throughput", "rfc6349_path"},
-			WhenToUse: "Application performance testing, WAN optimization, TCP troubleshooting",
-			Standard:  StandardRFC6349,
-			SeeAlso:   []string{CatRFC2544},
-		},
-		CatY1731: {
-			ID:       CatY1731,
-			Name:     "Y.1731",
-			FullName: "OAM Functions and Mechanisms for Ethernet Networks",
-			Summary:  "Operations, Administration, and Maintenance for carrier ethernet.",
-			Description: `ITU-T Y.1731 defines OAM functions for monitoring and maintaining
-ethernet services. These tools provide in-service monitoring capabilities including
-delay measurement, loss measurement, and connectivity verification.`,
-			Tests:     []string{"y1731_delay", "y1731_loss", "y1731_slm", "y1731_loopback"},
-			WhenToUse: "Production monitoring, SLA verification, fault isolation",
-			Standard:  StandardITUY1731,
-			SeeAlso:   []string{CatY1564, CatMEF},
-		},
+		CatPathCheck: pathCheckCategory(),
+		CatProbe:     udpProbeCategory(),
+
 		CatMEF: {
 			ID:       CatMEF,
 			Name:     StandardMEF,
@@ -210,18 +184,18 @@ delay measurement, loss measurement, and connectivity verification.`,
 testing methodologies for carrier ethernet. These tests validate services against
 MEF specifications including bandwidth profiles and Class of Service.`,
 			Tests:     []string{"mef_config", "mef_perf", "mef"},
-			WhenToUse: "MEF service validation, multi-CoS testing, carrier acceptance",
+			WhenToUse: "Checking a carrier ethernet service at its CIR",
 			Standard:  "MEF 14/48",
-			SeeAlso:   []string{CatY1564, CatY1731},
+			SeeAlso:   []string{CatY1564, CatProbe},
 		},
 		CatTSN: {
 			ID:       CatTSN,
 			Name:     StandardTSN,
 			FullName: "Time-Sensitive Networking",
-			Summary:  "Round-trip latency, jitter and loss against the limits of a time-sensitive network.",
+			Summary:  "Round-trip latency, mean deviation and loss against the limits of a time-sensitive network.",
 			Description: `Time-Sensitive Networking (IEEE 802.1) bounds how long a frame may take. This
 test sends frames through the network to a reflector and back, and compares their
-round-trip latency, jitter and frame loss with your limits. It does not measure 802.1Qbv gate
+round-trip latency, its mean deviation and frame loss with your limits. It does not measure 802.1Qbv gate
 times or 802.1AS clock synchronization.`,
 			Tests:     []string{"tsn_latency"},
 			WhenToUse: "Checking the delay of industrial automation and automotive Ethernet links",

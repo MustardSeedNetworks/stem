@@ -138,7 +138,7 @@ typedef struct {
     double   min_ns;               /* Minimum latency in nanoseconds, exact */
     double   max_ns;               /* Maximum latency in nanoseconds, exact */
     double   avg_ns;               /* Average latency in nanoseconds, exact */
-    double   jitter_ns;            /* Mean deviation from the average; high by < 0.4 % of it */
+    double   mean_dev_ns;          /* Mean deviation from the average; high by < 0.4 % of it */
     double   p50_ns;               /* 50th percentile, nearest rank */
     double   p95_ns;               /* 95th percentile, nearest rank */
     double   p99_ns;               /* 99th percentile, nearest rank */
@@ -287,13 +287,10 @@ typedef struct {
 
 /* Y.1564 Service SLA Configuration */
 typedef struct {
-    double   cir_mbps;          /* Committed Information Rate (Mbps) */
-    double   eir_mbps;          /* Excess Information Rate (Mbps, 0 = none) */
-    uint32_t cbs_bytes;         /* Committed Burst Size (bytes) */
-    uint32_t ebs_bytes;         /* Excess Burst Size (bytes) */
-    double   fd_threshold_ms;   /* Frame Delay threshold (milliseconds) */
-    double   fdv_threshold_ms;  /* Frame Delay Variation threshold (ms) */
-    double   flr_threshold_pct; /* Frame Loss Ratio threshold (%) */
+    double cir_mbps;          /* Committed Information Rate (Mbps) */
+    double fd_threshold_ms;   /* Frame Delay threshold (milliseconds) */
+    double fdv_threshold_ms;  /* Frame Delay Variation threshold (ms) */
+    double flr_threshold_pct; /* Frame Loss Ratio threshold (%) */
 } y1564_sla_t;
 
 /* Y.1564 Service Configuration */
@@ -303,7 +300,6 @@ typedef struct {
     y1564_sla_t   sla;              /* SLA parameters */
     uint32_t      frame_size;       /* Test frame size, unless emix has entries */
     imix_config_t emix;             /* Mixed-size (EMIX) stream; entry_count 0 = fixed */
-    uint8_t       cos;              /* Class of Service (DSCP value) */
     bool          enabled;          /* Service enabled for test */
 } y1564_service_t;
 
@@ -421,38 +417,6 @@ typedef struct {
     uint8_t  hop_limit;     /* Hop limit (TTL equivalent) */
 } ipv6_config_t;
 
-/* ============================================================================
- * Y.1564 Color-Aware Metering Types
- * ============================================================================
- */
-
-/* MEF color marking */
-typedef enum {
-    COLOR_GREEN  = 0, /* Within CIR */
-    COLOR_YELLOW = 1, /* Between CIR and CIR+EIR */
-    COLOR_RED    = 2  /* Above CIR+EIR (drop) */
-} traffic_color_t;
-
-/* Color-aware metering result */
-typedef struct {
-    uint64_t green_frames;  /* Frames within CIR */
-    uint64_t yellow_frames; /* Frames in EIR */
-    uint64_t red_frames;    /* Frames dropped (above EIR) */
-    double   green_pct;     /* Percentage green */
-    double   yellow_pct;    /* Percentage yellow */
-    double   red_pct;       /* Percentage red (dropped) */
-} color_result_t;
-
-/* CBS/EBS burst validation result */
-typedef struct {
-    bool     cbs_valid;    /* CBS test passed */
-    bool     ebs_valid;    /* EBS test passed */
-    uint32_t measured_cbs; /* Measured Committed Burst Size */
-    uint32_t measured_ebs; /* Measured Excess Burst Size */
-    uint32_t expected_cbs; /* Expected CBS from SLA */
-    uint32_t expected_ebs; /* Expected EBS from SLA */
-} y1564_burst_result_t;
-
 /* Test configuration */
 typedef struct {
     /* Interface */
@@ -502,10 +466,6 @@ typedef struct {
     /* IPv6 testing (RFC 5180) */
     ip_mode_t     ip_mode; /* IP version mode */
     ipv6_config_t ipv6;    /* IPv6 configuration */
-
-    /* Y.1564 color-aware metering */
-    bool color_aware;    /* Enable color-aware metering */
-    bool validate_burst; /* Validate CBS/EBS burst sizes */
 
     /* Y.1564 configuration */
     y1564_config_t y1564; /* Y.1564 test parameters */
@@ -793,29 +753,6 @@ int rfc2544_ipv6_configure(rfc2544_ctx_t *ctx, const ipv6_config_t *config);
 int rfc2544_parse_ipv6(const char *str, uint8_t addr[16]);
 
 /* ============================================================================
- * Y.1564 Color-Aware Metering Functions
- * ============================================================================ */
-
-/**
- * Run color-aware metering test
- * @param ctx Test context
- * @param service Service configuration
- * @param result Color result structure
- * @return 0 on success, negative on error
- */
-int y1564_color_test(rfc2544_ctx_t *ctx, const y1564_service_t *service, color_result_t *result);
-
-/**
- * Validate CBS/EBS burst sizes
- * @param ctx Test context
- * @param service Service configuration
- * @param result Burst validation result
- * @return 0 on success, negative on error
- */
-int y1564_burst_test(rfc2544_ctx_t *ctx, const y1564_service_t *service,
-                     y1564_burst_result_t *result);
-
-/* ============================================================================
  * Interface Auto-Detection Functions
  * ============================================================================ */
 
@@ -969,357 +906,109 @@ void rfc2544_print_results(const rfc2544_ctx_t *ctx);
 #define Y1564_PAYLOAD_SIZE(frame_size) ((frame_size) - 14 - 20 - 8 - 4)
 
 /* ============================================================================
- * RFC 2889 - LAN Switch Benchmarking Types
- * ============================================================================
- *
- * RFC 2889 defines methodologies for benchmarking LAN switching devices:
- * - Forwarding Rate: Maximum rate at which frames are forwarded
- * - Address Caching Capacity: Maximum MAC addresses in forwarding table
- * - Address Learning Rate: Rate at which new addresses are learned
- * - Broadcast Forwarding: Broadcast frame handling performance
- * - Congestion Control: Behavior under congested conditions
- */
+ * RFC 2889 - Throughput and forwarding rates between two switch ports
+ * ============================================================================ */
 
-#define RFC2889_SIGNATURE       "RFC2889"
-#define RFC2889_SIG_LEN         7
-#define RFC2889_MAX_PORTS       64
-#define RFC2889_MAX_MAC_ENTRIES 1000000
-
-/* RFC 2889 test types */
-typedef enum {
-    RFC2889_FORWARDING_RATE      = 0, /* Section 5.1 - Forwarding rate */
-    RFC2889_ADDRESS_CACHING      = 1, /* Section 5.2 - Address caching */
-    RFC2889_ADDRESS_LEARNING     = 2, /* Section 5.3 - Address learning */
-    RFC2889_BROADCAST_FORWARDING = 3, /* Section 5.4 - Broadcast forwarding */
-    RFC2889_BROADCAST_LATENCY    = 4, /* Section 5.5 - Broadcast latency */
-    RFC2889_CONGESTION_CONTROL   = 5, /* Section 5.6 - Congestion control */
-    RFC2889_FORWARD_PRESSURE     = 6, /* Section 5.7 - Forward pressure */
-    RFC2889_ERROR_FILTERING      = 7, /* Section 5.8 - Error frame filtering */
-    RFC2889_TEST_COUNT           = 8
-} rfc2889_test_type_t;
-
-/* Traffic distribution patterns */
-typedef enum {
-    TRAFFIC_FULLY_MESHED     = 0, /* All ports to all ports */
-    TRAFFIC_PARTIALLY_MESHED = 1, /* Subset of port pairs */
-    TRAFFIC_PAIR_WISE        = 2, /* Port N to port N+1 */
-    TRAFFIC_ONE_TO_MANY      = 3, /* Single source, multiple destinations */
-    TRAFFIC_MANY_TO_ONE      = 4  /* Multiple sources, single destination */
-} traffic_pattern_t;
-
-/* Forwarding rate result (Section 5.1) */
-/*
- * The three rate fields are measurements of what the best trial put on the
- * wire, not the rate the binary search settled on; `offered_rate_pct` is the
- * search's own answer (#1242, the twin of #1233 in throughput_result_t).
- */
+/* Rates are measured on trials, not the loads the search asked for (#1242). */
 typedef struct {
-    uint32_t          frame_size;          /* Frame size tested */
-    uint32_t          port_count;          /* Number of ports */
-    traffic_pattern_t pattern;             /* Traffic pattern used */
-    double            max_rate_pct;        /* Measured forwarding rate (% of line rate) */
-    double            max_rate_fps;        /* Measured forwarding rate (frames/sec) */
-    double            aggregate_rate_mbps; /* Measured wire rate across all ports */
-    double            offered_rate_pct;    /* Rate the search settled on, as % of line rate */
-    bool              generator_limited;   /* Generator could not offer offered_rate_pct */
-    uint64_t          frames_tx;           /* Total frames transmitted */
-    uint64_t          frames_rx;           /* Total frames received */
-    double            loss_pct;            /* Frame loss percentage */
+    uint32_t frame_size;
+    double   throughput_fps;             /* Highest rate within the acceptable loss */
+    double   throughput_pct;             /* As a percentage of line rate */
+    double   throughput_mbps;            /* On the wire, with preamble and gap */
+    double   offered_rate_pct;           /* Load the search settled on, % of line rate */
+    bool     generator_limited;          /* The test master could not offer that load */
+    double   max_forwarding_fps;         /* Highest rate frames came back at, in any trial */
+    double   max_forwarding_offered_fps; /* What that trial offered */
+    double   frmol_fps;                  /* Rate frames came back at under full load */
+    double   frmol_offered_fps;          /* What the test master offered then */
+    uint64_t frames_tx;                  /* Every trial's frames */
+    uint64_t frames_rx;
 } rfc2889_fwd_result_t;
 
-/* Address caching result (Section 5.2) */
 typedef struct {
-    uint32_t frame_size;        /* Frame size used */
-    uint32_t addresses_tested;  /* Number of unique addresses tested */
-    uint32_t addresses_cached;  /* Number successfully cached */
-    uint32_t cache_capacity;    /* Measured cache capacity */
-    double   learning_time_ms;  /* Time to learn all addresses */
-    double   overflow_loss_pct; /* Loss when cache exceeded */
-} rfc2889_cache_result_t;
-
-/* The loss, in percent, below which a learning rate counts as sustained.
- * Repeated in internal/services/orchestrator/dataplane/judgement.go. */
-#define RFC2889_LEARNING_MAX_LOSS_PCT 1.0
-
-/* Address learning result (Section 5.3) */
-typedef struct {
-    uint32_t frame_size;            /* Frame size used */
-    double   learning_rate_fps;     /* Addresses learned per second */
-    uint32_t addresses_learned;     /* Total addresses learned */
-    double   learning_time_ms;      /* Total learning time */
-    uint32_t verification_frames;   /* Frames used to verify learning */
-    double   verification_loss_pct; /* Loss during verification */
-} rfc2889_learning_result_t;
-
-/* Broadcast forwarding result (Section 5.4) */
-typedef struct {
-    uint32_t frame_size;          /* Frame size tested */
-    uint32_t ingress_ports;       /* Number of ingress ports */
-    uint32_t egress_ports;        /* Number of egress ports */
-    double   broadcast_rate_fps;  /* Maximum broadcast rate */
-    double   broadcast_rate_mbps; /* Broadcast throughput */
-    uint64_t frames_tx;           /* Broadcast frames sent */
-    uint64_t frames_rx;           /* Broadcast frames received */
-    double   replication_factor;  /* Actual vs expected copies */
-} rfc2889_broadcast_result_t;
-
-/* Congestion control result (Section 5.6) */
-typedef struct {
-    uint32_t frame_size;            /* Frame size tested */
-    double   overload_rate_pct;     /* Offered load (% of capacity) */
-    uint64_t frames_tx;             /* Frames transmitted */
-    uint64_t frames_rx;             /* Frames received */
-    uint64_t frames_dropped;        /* Frames dropped due to congestion */
-    double   head_of_line_blocking; /* HOL blocking percentage */
-    bool     backpressure_observed; /* Backpressure/pause frames seen */
-    uint64_t pause_frames_rx;       /* 802.3x pause frames received */
-} rfc2889_congestion_result_t;
-
-/* RFC 2889 port configuration */
-typedef struct {
-    char     interface[64]; /* Interface name */
-    uint8_t  mac_base[6];   /* Base MAC for generated addresses */
-    uint32_t mac_count;     /* Number of unique MACs to use */
-    bool     is_ingress;    /* Port is traffic source */
-    bool     is_egress;     /* Port is traffic destination */
-} rfc2889_port_t;
-
-/* RFC 2889 test configuration */
-typedef struct {
-    rfc2889_test_type_t test_type;                /* Test to run */
-    traffic_pattern_t   pattern;                  /* Traffic pattern */
-    uint32_t            port_count;               /* Number of ports */
-    rfc2889_port_t      ports[RFC2889_MAX_PORTS]; /* Port configurations */
-    uint32_t            frame_size;               /* Frame size (0 = all standard) */
-    uint32_t            trial_duration_sec;       /* Duration per trial */
-    uint32_t            warmup_sec;               /* Warmup period */
-    uint32_t            address_count;            /* For address caching tests */
-    double              acceptable_loss_pct;      /* Acceptable frame loss */
+    uint32_t frame_size;
+    uint32_t trial_duration_sec;
+    uint32_t warmup_sec;
+    double   acceptable_loss_pct;
 } rfc2889_config_t;
 
 /* ============================================================================
- * RFC 6349 - TCP Throughput Testing Types
+ * Path checks with UDP frames the size of a TCP segment
  * ============================================================================
  *
- * RFC 6349 Framework for TCP Throughput Testing:
- * - Measures actual TCP throughput vs theoretical maximum
- * - Accounts for RTT, loss, and buffer sizes
- * - Uses Bandwidth-Delay Product (BDP) for analysis
+ * They use formulas from RFC 6349, but open no TCP connection, which its test
+ * requires (section 3).
  */
 
-#define RFC6349_SIGNATURE "RFC6349"
-#define RFC6349_SIG_LEN   7
-
-/* TCP test methodology */
-typedef enum {
-    TCP_THROUGHPUT    = 0, /* Basic throughput test */
-    TCP_SINGLE_STREAM = 0, /* Single TCP connection (alias) */
-    TCP_MULTI_STREAM  = 1, /* Multiple parallel connections */
-    TCP_BIDIRECTIONAL = 2  /* Simultaneous send/receive */
-} tcp_test_mode_t;
-
-/* TCP throughput result */
-typedef struct {
-    /* Throughput */
-    double achieved_rate_mbps;    /* Achieved TCP throughput */
-    double theoretical_rate_mbps; /* Theoretical maximum (BDP-based) */
-
-    /* RTT metrics */
-    double rtt_min_ms; /* Minimum RTT */
-    double rtt_avg_ms; /* Average RTT */
-    double rtt_max_ms; /* Maximum RTT */
-
-    /* BDP analysis */
-    uint64_t bdp_bytes; /* Bandwidth-Delay Product */
-    uint32_t rwnd_used; /* Receive window used */
-
-    /* Transfer stats */
-    uint64_t bytes_transferred; /* Total bytes transferred */
-    uint64_t retransmissions;   /* TCP retransmissions */
-    uint32_t test_duration_ms;  /* Test duration (ms) */
-
-    /* Efficiency metrics */
-    double tcp_efficiency;      /* TCP efficiency (%) */
-    double buffer_delay_pct;    /* Buffer delay (%) */
-    double transfer_time_ratio; /* Actual/ideal time ratio */
-
-    /* Pass/fail */
-    bool passed; /* Test passed */
-} rfc6349_result_t;
-
-/* What an RFC 6349 throughput test must reach, in percent. Repeated in
+/* What the throughput check must reach, in percent. Repeated in
  * internal/services/orchestrator/dataplane/judgement.go. */
-#define RFC6349_MIN_THROUGHPUT_PCT     90.0
-#define RFC6349_MIN_TCP_EFFICIENCY_PCT 95.0
+#define PATHCHECK_MIN_THROUGHPUT_PCT 90.0 /* Of the target rate */
+#define PATHCHECK_MIN_DELIVERY_PCT   95.0 /* Of the frames sent */
 
-/* TCP path characteristics */
+/* What the path did with a light load */
 typedef struct {
-    uint32_t path_mtu;           /* Path MTU */
-    uint32_t mss;                /* Maximum Segment Size */
-    double   rtt_min_ms;         /* Minimum RTT */
-    double   rtt_avg_ms;         /* Average RTT */
-    double   rtt_max_ms;         /* Maximum RTT */
-    uint64_t bdp_bytes;          /* Bandwidth-Delay Product */
-    uint32_t ideal_rwnd;         /* Ideal receive window */
-    double   bottleneck_bw_mbps; /* Bottleneck bandwidth */
-    uint32_t rtt_samples;        /* Frames timed; the RTTs are 0 without any */
-} tcp_path_info_t;
+    uint32_t packet_bytes; /* IP packet that crossed the path, "don't fragment" set */
+    double   rtt_min_ms;   /* Baseline RTT */
+    double   rtt_avg_ms;
+    double   rtt_max_ms;
+    uint64_t bdp_bytes;   /* Target rate times baseline RTT: the window that fills the path */
+    uint64_t frames_tx;   /* Frames sent */
+    uint64_t rtt_samples; /* Frames timed; the RTTs are 0 without any */
+    uint64_t untimed;     /* Frames back whose RTT could not be taken */
+    bool     rtt_passed;  /* Baseline RTT within its limits */
+} pathcheck_rtt_t;
 
-/* RFC 6349 test configuration */
+/* What it did at the target rate. Rates are of segment payload. */
 typedef struct {
-    double          target_rate_mbps;  /* Target rate (Mbps) */
-    double          min_rtt_ms;        /* Minimum RTT (ms) */
-    double          max_rtt_ms;        /* Maximum RTT (ms) */
-    uint32_t        rwnd_size;         /* Receive window size (0 = auto) */
-    uint32_t        test_duration_sec; /* Test duration */
-    uint32_t        parallel_streams;  /* Number of parallel streams */
-    uint32_t        mss;               /* Maximum Segment Size */
-    tcp_test_mode_t mode;              /* Test mode */
-} rfc6349_config_t;
+    pathcheck_rtt_t path;
+    double          target_rate_mbps;    /* Rate to reach */
+    double          offered_rate_mbps;   /* Rate the test master sent */
+    double          delivered_rate_mbps; /* Rate that came back */
+    double          window_limit_mbps;   /* Streams * window / baseline RTT; 0 for no limit */
+    uint64_t        frames_tx;
+    uint64_t        frames_rx;
+    double          delivery_pct;      /* Frames that came back, of those sent */
+    double          loaded_rtt_avg_ms; /* Average RTT at the target rate */
+    double          rtt_rise_pct;      /* Its rise over the baseline */
+    uint32_t        test_duration_ms;
+    bool            generator_limited; /* The test master could not offer the target */
+    bool            rate_passed;
+    bool            window_passed;
+    bool            delivery_passed;
+    bool            passed;
+} pathcheck_result_t;
+
+/* Path check configuration */
+typedef struct {
+    double   target_rate_mbps;  /* Payload rate to offer and reach; 0 is what the line carries */
+    double   min_rtt_ms;        /* Lowest baseline RTT that passes */
+    double   max_rtt_ms;        /* Highest baseline RTT that passes */
+    uint32_t rwnd_size;         /* TCP receive window of one connection, in bytes */
+    uint32_t test_duration_sec; /* Rate trial duration */
+    uint32_t parallel_streams;  /* Connections sharing the path */
+    uint32_t mss;               /* Segment payload, in bytes */
+} pathcheck_config_t;
 
 /* ============================================================================
- * ITU-T Y.1731 - Ethernet OAM Performance Monitoring Types
- * ============================================================================
- *
- * Y.1731 defines OAM functions for Carrier Ethernet networks:
- * - Continuity Check (CC) - Fault detection
- * - Loopback (LB) - Connectivity verification
- * - Delay Measurement (DM) - One-way and two-way delay
- * - Loss Measurement (LM) - Frame loss ratio
- * - Synthetic Loss Measurement (SLM) - Proactive loss monitoring
- */
+ * UDP probe - round-trip delay and loss at a steady interval
+ * ============================================================================ */
 
-/* Y.1731 OAM PDU types (OpCodes) */
-typedef enum {
-    Y1731_CCM = 1,  /* Continuity Check Message */
-    Y1731_LBR = 2,  /* Loopback Reply */
-    Y1731_LBM = 3,  /* Loopback Message */
-    Y1731_LTR = 4,  /* Linktrace Reply */
-    Y1731_LTM = 5,  /* Linktrace Message */
-    Y1731_AIS = 33, /* Alarm Indication Signal */
-    Y1731_LCK = 35, /* Locked Signal */
-    Y1731_TST = 37, /* Test Signal */
-    Y1731_APS = 39, /* Automatic Protection Switching */
-    Y1731_MCC = 41, /* Maintenance Communication Channel */
-    Y1731_LMR = 42, /* Loss Measurement Reply */
-    Y1731_LMM = 43, /* Loss Measurement Message */
-    Y1731_1DM = 45, /* One-way Delay Measurement */
-    Y1731_DMR = 46, /* Delay Measurement Reply */
-    Y1731_DMM = 47, /* Delay Measurement Message */
-    Y1731_EXR = 48, /* Experimental OAM Reply */
-    Y1731_EXM = 49, /* Experimental OAM Message */
-    Y1731_VSR = 50, /* Vendor Specific Reply */
-    Y1731_VSM = 51, /* Vendor Specific Message */
-    Y1731_SLR = 54, /* Synthetic Loss Reply */
-    Y1731_SLM = 55  /* Synthetic Loss Message */
-} y1731_opcode_t;
-
-/* MEG (Maintenance Entity Group) level */
-typedef enum {
-    MEG_LEVEL_CUSTOMER = 0, /* Customer level */
-    MEG_LEVEL_1        = 1,
-    MEG_LEVEL_2        = 2,
-    MEG_LEVEL_PROVIDER = 3, /* Provider level */
-    MEG_LEVEL_4        = 4,
-    MEG_LEVEL_5        = 5,
-    MEG_LEVEL_6        = 6,
-    MEG_LEVEL_OPERATOR = 7 /* Operator level */
-} meg_level_t;
-
-/* CCM interval */
-typedef enum {
-    CCM_INVALID = 0,
-    CCM_3_33MS  = 1, /* 3.33ms - for protection switching */
-    CCM_10MS    = 2, /* 10ms */
-    CCM_100MS   = 3, /* 100ms */
-    CCM_1S      = 4, /* 1 second */
-    CCM_10S     = 5, /* 10 seconds */
-    CCM_1MIN    = 6, /* 1 minute */
-    CCM_10MIN   = 7  /* 10 minutes */
-} ccm_interval_t;
-
-/* Delay measurement result */
 typedef struct {
-    uint32_t frames_sent;        /* Frames sent */
-    uint32_t frames_received;    /* Frames received */
-    uint32_t frames_lost;        /* Frames lost */
-    double   delay_min_us;       /* Minimum delay (microseconds) */
-    double   delay_avg_us;       /* Average delay */
-    double   delay_max_us;       /* Maximum delay */
-    double   delay_variation_us; /* Delay variation (jitter) */
-} y1731_delay_result_t;
+    uint32_t frame_size;
+    uint32_t count;       /* Frames to send */
+    uint32_t interval_ms; /* One frame every this long */
+} probe_config_t;
 
-/* Loss measurement result */
 typedef struct {
-    uint64_t frames_tx;           /* Frames transmitted */
-    uint64_t frames_rx;           /* Frames received */
-    uint64_t near_end_loss;       /* Near-end frame loss count */
-    uint64_t far_end_loss;        /* Far-end frame loss count */
-    double   near_end_loss_ratio; /* Near-end frame loss ratio */
-    double   far_end_loss_ratio;  /* Far-end frame loss ratio */
-    double   availability_pct;    /* Service availability */
-} y1731_loss_result_t;
-
-/* Loopback result */
-typedef struct {
-    uint64_t lbm_sent;     /* LBM frames sent */
-    uint64_t lbr_received; /* LBR frames received */
-    double   rtt_min_ms;   /* Minimum RTT (ms) */
-    double   rtt_avg_ms;   /* Average RTT (ms) */
-    double   rtt_max_ms;   /* Maximum RTT (ms) */
-} y1731_loopback_result_t;
-
-/* CCM result */
-typedef struct {
-    ccm_interval_t interval;        /* CCM interval */
-    uint64_t       ccm_sent;        /* CCMs transmitted */
-    uint64_t       ccm_received;    /* CCMs received */
-    uint64_t       ccm_errors;      /* CCM errors (sequence, etc.) */
-    bool           rdi_received;    /* Remote Defect Indication received */
-    bool           connectivity_ok; /* MEP reachable */
-    double         uptime_pct;      /* Percentage of time connected */
-} y1731_ccm_result_t;
-
-/* Y.1731 MEP (Maintenance End Point) configuration */
-typedef struct {
-    uint32_t       mep_id;       /* MEP identifier (1-8191) */
-    meg_level_t    meg_level;    /* MEG level (0-7) */
-    char           meg_id[32];   /* MEG identifier string */
-    ccm_interval_t ccm_interval; /* CCM transmission interval */
-    uint8_t        priority;     /* 802.1p priority (0-7) */
-    bool           enabled;      /* MEP enabled */
-} y1731_mep_config_t;
-
-/* Y.1731 session state */
-typedef enum {
-    Y1731_STATE_INIT    = 0,
-    Y1731_STATE_RUNNING = 1,
-    Y1731_STATE_STOPPED = 2,
-    Y1731_STATE_ERROR   = 3
-} y1731_state_t;
-
-/* Y.1731 session context */
-typedef struct {
-    y1731_mep_config_t local_mep;     /* Local MEP configuration */
-    y1731_mep_config_t remote_mep;    /* Remote MEP configuration */
-    y1731_state_t      state;         /* Session state */
-    uint32_t           frame_size;    /* Test frame size, FCS included */
-    uint64_t           ccm_tx_count;  /* CCMs transmitted */
-    uint64_t           ccm_rx_count;  /* CCMs received */
-    bool               rdi_received;  /* RDI flag received */
-    uint64_t           last_ccm_time; /* Last CCM timestamp */
-} y1731_session_t;
-
-/* Y.1731 session status */
-typedef struct {
-    y1731_state_t state;           /* Current state */
-    uint64_t      ccm_tx_count;    /* CCMs transmitted */
-    uint64_t      ccm_rx_count;    /* CCMs received */
-    bool          rdi_received;    /* RDI received */
-    uint16_t      local_mep_id;    /* Local MEP ID */
-    uint16_t      remote_mep_id;   /* Remote MEP ID */
-    bool          connectivity_ok; /* Connectivity status */
-} y1731_session_status_t;
+    uint64_t frames_sent;
+    uint64_t frames_received;
+    double   loss_pct;
+    uint64_t rtt_samples; /* Frames timed; the RTTs are 0 without any */
+    uint64_t untimed;     /* Frames back whose RTT could not be taken */
+    double   rtt_min_us;
+    double   rtt_avg_us;
+    double   rtt_max_us;
+} probe_result_t;
 
 /* ============================================================================
  * MEF 48/49 - Carrier Ethernet Performance Testing Types
@@ -1328,46 +1017,14 @@ typedef struct {
  * MEF 48: Carrier Ethernet Functional Testing Specification
  * MEF 49: Service Activation Testing Methodology
  *
- * Defines Service OAM (SOAM) and SLA validation for CE 2.0 services.
+ * Round-trip configuration and performance tests at the CIR.
  */
-
-/* MEF service types */
-typedef enum {
-    MEF_EPL      = 0, /* Ethernet Private Line (point-to-point) */
-    MEF_EVPL     = 1, /* Ethernet Virtual Private Line */
-    MEF_EP_LAN   = 2, /* Ethernet Private LAN (multipoint) */
-    MEF_EVP_LAN  = 3, /* Ethernet Virtual Private LAN */
-    MEF_EP_TREE  = 4, /* Ethernet Private Tree */
-    MEF_EVP_TREE = 5  /* Ethernet Virtual Private Tree */
-} mef_service_type_t;
-
-/* MEF CoS (Class of Service) */
-typedef enum {
-    MEF_COS_BEST_EFFORT   = 0, /* Best effort */
-    MEF_COS_LOW           = 1, /* Low priority */
-    MEF_COS_MEDIUM        = 2, /* Medium priority */
-    MEF_COS_HIGH          = 3, /* High priority */
-    MEF_COS_CRITICAL      = 4, /* Critical/realtime */
-    MEF_COS_HIGH_PRIORITY = 3  /* Alias for high priority */
-} mef_cos_t;
-
-/* MEF performance tier */
-typedef enum {
-    MEF_TIER_STANDARD         = 0, /* Standard performance */
-    MEF_TIER_PREMIUM          = 1, /* Premium performance */
-    MEF_TIER_MISSION_CRITICAL = 2  /* Mission critical */
-} mef_perf_tier_t;
-
-/* MEF bandwidth profile is defined below with the full mef_config_t */
 
 /* MEF SLA parameters */
 typedef struct {
-    double   fd_threshold_us;   /* Frame Delay threshold (microseconds) */
-    double   fdv_threshold_us;  /* Frame Delay Variation threshold */
-    double   flr_threshold_pct; /* Frame Loss Ratio threshold */
-    double   availability_pct;  /* Availability threshold */
-    uint32_t mttr_minutes;      /* Mean Time To Repair */
-    uint32_t mtbf_hours;        /* Mean Time Between Failures */
+    double mfd_threshold_us;  /* Frame Delay threshold (microseconds) */
+    double fdr_threshold_us;  /* Frame Delay Range threshold */
+    double flr_threshold_pct; /* Frame Loss Ratio threshold */
 } mef_sla_t;
 
 /* MEF step result (for configuration test) */
@@ -1379,58 +1036,25 @@ typedef struct {
     bool     generator_limited;  /* The test master sent under 99 % of the target */
     uint64_t frames_tx;          /* Frames transmitted */
     uint64_t frames_rx;          /* Frames received */
-    double   fd_us;              /* Frame delay (microseconds) */
+    double   mfd_us;             /* Mean frame delay (microseconds) */
     double   fd_min_us;          /* Min frame delay */
     double   fd_max_us;          /* Max frame delay */
-    double   fdv_us;             /* Frame delay variation */
+    double   fdr_us;             /* Frame delay range: 99.9th percentile minus the minimum */
     double   flr_pct;            /* Frame loss ratio */
     uint64_t frames_timed;       /* Frames whose delay was taken */
     uint64_t frames_untimed;     /* Frames back whose delay could not be taken */
     bool     passed;             /* Step passed */
 } mef_step_result_t;
 
-/* MEF bandwidth profile (simplified for config) */
+/* MEF test configuration */
 typedef struct {
-    uint32_t cir_kbps;      /* Committed Information Rate */
-    uint32_t cbs_bytes;     /* Committed Burst Size */
-    uint32_t eir_kbps;      /* Excess Information Rate */
-    uint32_t ebs_bytes;     /* Excess Burst Size */
-    bool     color_mode;    /* Color-aware mode */
-    bool     coupling_flag; /* Coupling flag */
-} mef_bandwidth_profile_t;
-
-/* MEF test configuration (simplified) */
-typedef struct {
-    mef_service_type_t      service_type;
-    mef_cos_t               cos;
-    char                    service_id[32];
-    mef_bandwidth_profile_t bw_profile;
-    mef_sla_t               sla;
-    uint32_t                config_test_duration_sec;
-    uint32_t                perf_test_duration_sec;
-    uint32_t                frame_size; /* Size every trial sends */
+    char      service_id[32];
+    uint32_t  cir_kbps; /* Committed Information Rate */
+    mef_sla_t sla;
+    uint32_t  config_test_duration_sec;
+    uint32_t  perf_test_duration_sec;
+    uint32_t  frame_size; /* Size every trial sends */
 } mef_config_t;
-
-/* MEF SLA compliance report */
-typedef struct {
-    double fd_threshold_us;
-    double fdv_threshold_us;
-    double flr_threshold_pct;
-    double avail_threshold_pct;
-    double fd_measured_us;
-    double fdv_measured_us;
-    double flr_measured_pct;
-    double avail_measured_pct;
-    double fd_margin_us;
-    double fdv_margin_us;
-    double flr_margin_pct;
-    double avail_margin_pct;
-    bool   fd_compliant;
-    bool   fdv_compliant;
-    bool   flr_compliant;
-    bool   avail_compliant;
-    bool   overall_compliant;
-} mef_sla_report_t;
 
 /* MEF service configuration test result */
 typedef struct {
@@ -1455,23 +1079,19 @@ typedef struct {
 
     /* Delay */
     double   fd_min_us;      /* Minimum frame delay (us) */
-    double   fd_avg_us;      /* Average frame delay (us) */
+    double   mfd_us;         /* Mean frame delay (us) */
     double   fd_max_us;      /* Maximum frame delay (us) */
-    double   fdv_us;         /* Frame delay variation (us) */
+    double   fdr_us;         /* Frame delay range: 99.9th percentile minus the minimum */
     uint64_t frames_timed;   /* Frames whose delay was taken */
     uint64_t frames_untimed; /* Frames back whose delay could not be taken */
 
     /* Loss */
     double flr_pct; /* Frame loss ratio */
 
-    /* Availability */
-    double availability_pct; /* Service availability */
-
     /* Pass/fail */
-    bool fd_passed;
-    bool fdv_passed;
+    bool mfd_passed;
+    bool fdr_passed;
     bool flr_passed;
-    bool avail_passed;
     bool overall_passed; /* Met all SLA requirements */
 } mef_perf_result_t;
 
@@ -1479,7 +1099,8 @@ typedef struct {
  * TSN round-trip latency types
  * ============================================================================
  *
- * The round trip of a frame through the reflector, against latency, jitter and
+ * The round trip of a frame through the reflector, against latency, mean
+ * deviation and
  * loss limits. It says nothing about 802.1Qbv gate times or 802.1AS clock sync:
  * those need the arrival time of each frame on a clock locked to the switch's.
  */
@@ -1489,9 +1110,9 @@ typedef struct {
     uint32_t duration_sec;
     uint32_t warmup_sec;
     uint32_t frame_size;
-    uint32_t max_latency_ns; /* Highest round trip that passes; 0 is the strictest limit */
-    uint32_t max_jitter_ns;  /* Highest jitter that passes; 0 is the strictest limit */
-    double   max_loss_pct;   /* Highest frame loss that passes; 0 allows none */
+    uint32_t max_latency_ns;  /* Highest round trip that passes; 0 is the strictest limit */
+    uint32_t max_mean_dev_ns; /* Highest mean deviation that passes; 0 is the strictest limit */
+    double   max_loss_pct;    /* Highest frame loss that passes; 0 allows none */
 } tsn_config_t;
 
 /* TSN round-trip latency result */
@@ -1504,7 +1125,7 @@ typedef struct {
     double   latency_max_ns;       /* Maximum round trip */
     double   latency_99_ns;        /* 99th percentile */
     double   latency_999_ns;       /* 99.9th percentile */
-    double   jitter_ns;            /* Mean deviation from the average */
+    double   mean_dev_ns;          /* Mean deviation from the average */
     double   target_load_pct;      /* The load to test at, in percent of line rate */
     double   offered_load_pct;     /* The load that was sent */
     bool     generator_limited;    /* The test master fell short of the target */
@@ -1512,7 +1133,7 @@ typedef struct {
     uint64_t frames_rx;            /* Frames that came back */
     double   loss_pct;             /* Frames that did not, in percent of those sent */
     bool     latency_passed;
-    bool     jitter_passed;
+    bool     mean_dev_passed;
     bool     loss_passed;
     bool     overall_passed;
 } tsn_latency_result_t;
@@ -1525,23 +1146,15 @@ typedef struct {
 typedef enum {
     /* RFC 2544 basic tests (0-8 already defined) */
 
-    /* RFC 2889 LAN Switch tests */
+    /* RFC 2889 two-port forwarding */
     TEST_RFC2889_FORWARDING = 10,
-    TEST_RFC2889_CACHING    = 11,
-    TEST_RFC2889_LEARNING   = 12,
-    TEST_RFC2889_BROADCAST  = 13,
-    TEST_RFC2889_CONGESTION = 14,
 
-    /* RFC 6349 TCP tests */
-    TEST_RFC6349_THROUGHPUT = 20,
-    TEST_RFC6349_PATH       = 21,
+    /* UDP path checks */
+    TEST_PATHCHECK_THROUGHPUT = 20,
+    TEST_PATHCHECK_RTT        = 21,
 
-    /* ITU-T Y.1731 OAM tests */
-    TEST_Y1731_CCM      = 30,
-    TEST_Y1731_LOOPBACK = 31,
-    TEST_Y1731_DELAY    = 32,
-    TEST_Y1731_LOSS     = 33,
-    TEST_Y1731_SLM      = 34,
+    /* UDP probe */
+    TEST_UDP_PROBE = 30,
 
     /* MEF 48/49 tests */
     TEST_MEF_CONFIG = 40,
@@ -1559,140 +1172,50 @@ typedef enum {
  * ============================================================================ */
 
 /**
- * Run RFC 2889 forwarding rate test
+ * Search for the throughput between two ports, then measure the forwarding rate
+ * at maximum offered load
  */
 int rfc2889_forwarding_test(rfc2544_ctx_t *ctx, const rfc2889_config_t *config,
                             rfc2889_fwd_result_t *result);
-
-/**
- * Run RFC 2889 address caching test
- */
-int rfc2889_caching_test(rfc2544_ctx_t *ctx, const rfc2889_config_t *config,
-                         rfc2889_cache_result_t *result);
-
-/**
- * Run RFC 2889 address learning test
- */
-int rfc2889_learning_test(rfc2544_ctx_t *ctx, const rfc2889_config_t *config,
-                          rfc2889_learning_result_t *result);
-
-/**
- * Run RFC 2889 broadcast forwarding test
- */
-int rfc2889_broadcast_test(rfc2544_ctx_t *ctx, const rfc2889_config_t *config,
-                           rfc2889_broadcast_result_t *result);
-
-/**
- * Run RFC 2889 congestion control test
- */
-int rfc2889_congestion_test(rfc2544_ctx_t *ctx, const rfc2889_config_t *config,
-                            rfc2889_congestion_result_t *result);
 
 /**
  * Get default RFC 2889 configuration
  */
 void rfc2889_default_config(rfc2889_config_t *config);
 
-/**
- * Print RFC 2889 results
- */
-void rfc2889_print_results(const void *result, rfc2889_test_type_t type, stats_format_t format);
-
 /* ============================================================================
- * RFC 6349 API Functions
+ * Path Check API Functions
  * ============================================================================ */
 
 /**
- * Run RFC 6349 TCP throughput test
+ * Check the path at the target rate, and its RTT, window and delivery limits
  */
-int rfc6349_throughput_test(rfc2544_ctx_t *ctx, const rfc6349_config_t *config,
-                            rfc6349_result_t *result);
+int pathcheck_throughput_test(rfc2544_ctx_t *ctx, const pathcheck_config_t *config,
+                              pathcheck_result_t *result);
 
 /**
- * Run RFC 6349 path characterization
+ * Check the path's baseline RTT under a light load
  */
-int rfc6349_path_test(rfc2544_ctx_t *ctx, const rfc6349_config_t *config,
-                      tcp_path_info_t *path_info);
+int pathcheck_rtt_test(rfc2544_ctx_t *ctx, const pathcheck_config_t *config, pathcheck_rtt_t *path);
 
 /**
- * Calculate theoretical TCP throughput
+ * Get default path check configuration
  */
-double rfc6349_theoretical_throughput(double bandwidth_mbps, double rtt_ms, double loss_pct,
-                                      uint32_t mss);
-
-/**
- * Get default RFC 6349 configuration
- */
-void rfc6349_default_config(rfc6349_config_t *config);
-
-/**
- * Print RFC 6349 results
- */
-void rfc6349_print_results(const rfc6349_result_t *result, stats_format_t format);
+void pathcheck_default_config(pathcheck_config_t *config);
 
 /* ============================================================================
- * Y.1731 API Functions
+ * UDP Probe API Functions
  * ============================================================================ */
 
 /**
- * Initialize Y.1731 session
+ * Send probes at an interval and measure what comes back
  */
-int y1731_session_init(rfc2544_ctx_t *ctx, const y1731_mep_config_t *config, uint32_t frame_size,
-                       y1731_session_t *session);
+int probe_test(rfc2544_ctx_t *ctx, const probe_config_t *config, probe_result_t *result);
 
 /**
- * Run Y.1731 delay measurement test
+ * Get default UDP probe configuration
  */
-int y1731_delay_measurement(rfc2544_ctx_t *ctx, y1731_session_t *session, uint32_t count,
-                            uint32_t interval_ms, y1731_delay_result_t *result);
-
-/**
- * Run Y.1731 loss measurement test
- */
-int y1731_loss_measurement(rfc2544_ctx_t *ctx, y1731_session_t *session, uint32_t duration_sec,
-                           y1731_loss_result_t *result);
-
-/**
- * Run Y.1731 synthetic loss measurement
- */
-int y1731_synthetic_loss(rfc2544_ctx_t *ctx, y1731_session_t *session, uint32_t count,
-                         uint32_t interval_ms, y1731_loss_result_t *result);
-
-/**
- * Run Y.1731 loopback test
- */
-int y1731_loopback(rfc2544_ctx_t *ctx, y1731_session_t *session, const uint8_t *target_mac,
-                   uint32_t count, uint32_t interval_ms, y1731_loopback_result_t *result);
-
-/**
- * Start Y.1731 CCM transmission
- */
-int y1731_start_ccm(rfc2544_ctx_t *ctx, y1731_session_t *session);
-
-/**
- * Stop Y.1731 CCM transmission
- */
-int y1731_stop_ccm(rfc2544_ctx_t *ctx, y1731_session_t *session);
-
-/**
- * Get Y.1731 session status
- */
-int y1731_get_status(y1731_session_t *session, y1731_session_status_t *status);
-
-/**
- * Get default Y.1731 MEP configuration
- */
-void y1731_default_mep_config(y1731_mep_config_t *config);
-
-/**
- * Print Y.1731 delay results
- */
-void y1731_print_delay_results(const y1731_delay_result_t *result);
-
-/**
- * Print Y.1731 loss results
- */
-void y1731_print_loss_results(const y1731_loss_result_t *result);
+void probe_default_config(probe_config_t *config);
 
 /* ============================================================================
  * MEF 48/49 API Functions
@@ -1715,48 +1238,21 @@ int mef_full_test(rfc2544_ctx_t *ctx, const mef_config_t *config,
                   mef_config_result_t *config_result, mef_perf_result_t *perf_result);
 
 /**
- * Validate service against MEF SLA
- */
-int mef_validate_sla(const mef_perf_result_t *result, const mef_sla_t *sla,
-                     mef_sla_report_t *report);
-
-/**
  * Get default MEF configuration
  */
 void mef_default_config(mef_config_t *config);
-
-/**
- * Get default MEF bandwidth profile
- */
-void mef_default_bandwidth_profile(mef_bandwidth_profile_t *profile);
 
 /**
  * Get default MEF SLA configuration
  */
 void mef_default_sla(mef_sla_t *sla);
 
-/**
- * Print MEF configuration test results
- */
-void mef_print_config_results(const mef_config_result_t *result);
-
-/**
- * Print MEF performance test results
- */
-void mef_print_perf_results(const mef_perf_result_t *result);
-
-/**
- * Print MEF results
- */
-void mef_print_results(const mef_config_result_t *config_result,
-                       const mef_perf_result_t *perf_result, stats_format_t format);
-
 /* ============================================================================
  * TSN API Functions
  * ============================================================================ */
 
 /**
- * Measure round-trip latency, jitter and frame loss against their limits
+ * Measure round-trip latency, its mean deviation and frame loss against their limits
  */
 int tsn_latency_test(rfc2544_ctx_t *ctx, const tsn_config_t *config, tsn_latency_result_t *result);
 

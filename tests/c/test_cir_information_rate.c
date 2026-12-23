@@ -53,7 +53,7 @@ static int mef(uint32_t size, double cir, outcome_t *out)
     mef_config_t   config;
     mef_default_config(&config);
     config.frame_size             = size;
-    config.bw_profile.cir_kbps    = (uint32_t)(cir * 1000);
+    config.cir_kbps               = (uint32_t)(cir * 1000);
     config.perf_test_duration_sec = 1;
     mef_perf_result_t r;
     const int         ret = mef_perf_test(ctx, &config, &r);

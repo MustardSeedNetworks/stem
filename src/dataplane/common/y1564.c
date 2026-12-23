@@ -8,7 +8,7 @@
  * - Service Performance Test (sustained traffic at CIR for extended duration)
  * - Multi-service simultaneous testing (up to 8 services)
  *
- * Y.1564 tests services against SLA parameters (CIR, EIR, FD, FDV, FLR)
+ * Y.1564 tests services against SLA parameters (CIR, FD, FDV, FLR)
  * rather than raw throughput like RFC 2544.
  */
 
@@ -171,10 +171,9 @@ static int build_y1564_templates(const rfc2544_ctx_t *ctx, const y1564_service_t
             free_y1564_templates(t);
             return -ENOMEM;
         }
-        /* Service DSCP marking */
-        t->payloads[i] = y1564_create_packet_template(t->buffers[i], packet_size, src_mac, dst_mac,
-                                                      src_ip, dst_ip, source_port, remote_port,
-                                                      service->service_id, service->cos);
+        t->payloads[i] =
+            y1564_create_packet_template(t->buffers[i], packet_size, src_mac, dst_mac, src_ip,
+                                         dst_ip, source_port, remote_port, service->service_id, 0);
         if (!t->payloads[i]) {
             free_y1564_templates(t);
             return -EINVAL;
@@ -195,11 +194,8 @@ void y1564_default_sla(y1564_sla_t *sla)
 
     memset(sla, 0, sizeof(*sla));
     sla->cir_mbps          = 100.0; /* 100 Mbps default CIR */
-    sla->eir_mbps          = 0.0;   /* No EIR by default */
-    sla->cbs_bytes         = 12000; /* 12KB committed burst */
-    sla->ebs_bytes         = 0;     /* No excess burst */
     sla->fd_threshold_ms   = 10.0;  /* 10ms frame delay threshold */
-    sla->fdv_threshold_ms  = 5.0;   /* 5ms jitter threshold */
+    sla->fdv_threshold_ms  = 5.0;   /* 5ms delay variation threshold */
     sla->flr_threshold_pct = 0.01;  /* 0.01% frame loss threshold */
 }
 
@@ -235,7 +231,6 @@ void y1564_default_config(y1564_config_t *config)
                  "Service%d", i + 1);
         y1564_default_sla(&config->services[i].sla);
         config->services[i].frame_size = 512;
-        config->services[i].cos        = 0; /* Best effort by default */
         config->services[i].enabled    = false;
     }
 }
@@ -491,8 +486,9 @@ static int y1564_run_step(rfc2544_ctx_t *ctx, const y1564_service_t *service, do
         }
 
         /* TX: send every frame the pacer says is due */
-        uint64_t       tx_ts;
-        const uint32_t burst = pacing_wait(pacer, TX_BURST_MAX, &tx_ts);
+        uint64_t              tx_ts;
+        const uint32_t        burst        = pacing_wait(pacer, TX_BURST_MAX, &tx_ts);
+        const imix_schedule_t before_burst = schedule;
         for (uint32_t i = 0; i < burst; i++) {
             const uint32_t entry  = imix_schedule_next(&schedule);
             const size_t   offset = (uint8_t *)templates.payloads[entry] - templates.buffers[entry];
@@ -512,6 +508,11 @@ static int y1564_run_step(rfc2544_ctx_t *ctx, const y1564_service_t *service, do
         }
 
         int sent = platform->send_batch(wctx, tx_pkts, (int)burst);
+        if (sent < (int)burst) {
+            /* A frame that did not go out is the next one due, or the mix on the
+             * wire drifts from its ratio. */
+            imix_schedule_unsend(&schedule, &before_burst, sent > 0 ? (uint32_t)sent : 0);
+        }
         if (sent > 0 && in_measurement) {
             uint64_t burst_bytes = 0;
             for (int i = 0; i < sent; i++) {

@@ -2,7 +2,17 @@
 
 package support
 
-import "github.com/MustardSeedNetworks/roots/pkg/redact"
+import (
+	"regexp"
+
+	"github.com/MustardSeedNetworks/roots/pkg/redact"
+
+	"github.com/MustardSeedNetworks/stem/internal/apitoken"
+)
+
+// apiTokenShape finds an API token wherever text holds one. Stem keeps only a
+// token's hash, so it cannot look for the ones it issued by value.
+var apiTokenShape = regexp.MustCompile(regexp.QuoteMeta(apitoken.Prefix) + `[0-9A-Za-z]+`)
 
 // bundleRedactor is the shared redactor plus the names stem's bundle
 // scrubber removed beyond the shared vocabulary: password hashes and salts,
@@ -19,7 +29,8 @@ func bundleRedactor() *redact.Redactor {
 // like a word is removed by value rather than by pattern, then everything
 // still shaped like one.
 func ScrubText(text string, secrets []string) string {
-	return bundleRedactor().String(redact.Values(text, secrets))
+	text = apiTokenShape.ReplaceAllString(redact.Values(text, secrets), redact.Placeholder)
+	return bundleRedactor().String(text)
 }
 
 // RedactJSON returns data with its credentials replaced by the placeholder,

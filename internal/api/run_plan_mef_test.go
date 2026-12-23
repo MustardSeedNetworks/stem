@@ -55,7 +55,7 @@ func (r *mefRecorder) recorded() []dataplane.MEFConfig {
 // stem#1556 no MEF test type read any block, so every API and UI MEF run used
 // the module defaults: 100 Mbps CIR, one 1518-byte frame, 10/5 ms thresholds.
 func TestRunPlanMEFHonoursItsServiceConfig(t *testing.T) {
-	const y1564 = `"config":{"y1564":{"cir":250,"eir":50,"frameSizes":[512,1024],` +
+	const y1564 = `"config":{"y1564":{"cir":250,"frameSizes":[512,1024],` +
 		`"configStepDuration":5,"perfTestDuration":30,` +
 		`"flrThreshold":0.5,"fdThreshold":7,"fdvThreshold":3}}`
 	tests := []struct {
@@ -89,11 +89,11 @@ func TestRunPlanMEFHonoursItsServiceConfig(t *testing.T) {
 func assertMEFServiceConfig(t *testing.T, cfg dataplane.MEFConfig) {
 	t.Helper()
 	got := [...]float64{
-		cfg.CIRMbps, cfg.EIRMbps, cfg.FLRThresholdPct, cfg.FDThresholdUs, cfg.FDVThresholdUs,
+		cfg.CIRMbps, cfg.FLRThresholdPct, cfg.MFDThresholdUs, cfg.FDRThresholdUs,
 		float64(cfg.ConfigDurationSec), float64(cfg.PerfDurationSec),
 	}
-	want := [...]float64{250, 50, 0.5, 7000, 3000, 5, 30}
+	want := [...]float64{250, 0.5, 7000, 3000, 5, 30}
 	if got != want {
-		t.Errorf("CIR, EIR, FLR %%, FD µs, FDV µs, step s, perf s = %v, want %v", got, want)
+		t.Errorf("CIR, FLR %%, FD µs, FDV µs, step s, perf s = %v, want %v", got, want)
 	}
 }

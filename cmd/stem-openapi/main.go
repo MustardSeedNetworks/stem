@@ -18,6 +18,7 @@ package main
 import (
 	"flag"
 	"fmt"
+	"net/http"
 	"os"
 	"path/filepath"
 
@@ -75,5 +76,21 @@ func writeOutput(path string, doc []byte) error {
 // generate renders the OpenAPI document. Both inputs are explicit so the
 // generator is testable without a file or a live server.
 func generate(sourceData []byte, routes []route.Policy) ([]byte, error) {
-	return openapi.Generate(sourceData, routes, openapi.Options{Header: header})
+	// The emitter documents a route's scope on each of its methods, and what a
+	// token needs differs between them: a read token lists the runs and may not
+	// delete them.
+	var documented []route.Policy
+	for _, policy := range routes {
+		for _, method := range policy.Methods {
+			one := policy
+			one.Methods = []string{method}
+			one.Scope = api.TokenScope(policy.Scope, method)
+			documented = append(documented, one)
+		}
+		if len(policy.Methods) == 0 {
+			policy.Scope = api.TokenScope(policy.Scope, http.MethodGet)
+			documented = append(documented, policy)
+		}
+	}
+	return openapi.Generate(sourceData, documented, openapi.Options{Header: header})
 }

@@ -93,18 +93,18 @@ func TestParseTestFlagsY1564Defaults(t *testing.T) {
 	if f.flrThreshold != defaultFLRThreshold {
 		t.Errorf("flrThreshold = %v, want %v", f.flrThreshold, defaultFLRThreshold)
 	}
-	if f.cir != 0 || f.eir != 0 {
-		t.Errorf("cir/eir = %v/%v, want 0/0 until the operator supplies them", f.cir, f.eir)
+	if f.cir != 0 {
+		t.Errorf("cir = %v, want 0 until the operator supplies it", f.cir)
 	}
 }
 
 func TestParseTestFlagsY1564ServiceParameters(t *testing.T) {
 	f := parseTestFlagsOrFail(t,
-		"-i", "eth0", "--cir", "100", "--eir", "50",
+		"-i", "eth0", "--cir", "100",
 		"--fd-threshold", "8", "--fdv-threshold", "3", "--flr-threshold", "0.05")
 
-	if f.cir != 100 || f.eir != 50 {
-		t.Errorf("cir/eir = %v/%v, want 100/50", f.cir, f.eir)
+	if f.cir != 100 {
+		t.Errorf("cir = %v, want 100", f.cir)
 	}
 	if f.fdThreshold != 8 || f.fdvThreshold != 3 || f.flrThreshold != 0.05 {
 		t.Errorf("thresholds = %v/%v/%v, want 8/3/0.05",
@@ -237,7 +237,6 @@ func TestBuildStartRequestCarriesTheFlagsItIsGiven(t *testing.T) {
 		resolution:    0.25,
 		maxLoss:       2.5,
 		cir:           100,
-		eir:           20,
 		fdThreshold:   3.5,
 		fdvThreshold:  1.25,
 		flrThreshold:  0.01,
@@ -266,8 +265,8 @@ func TestBuildStartRequestCarriesTheFlagsItIsGiven(t *testing.T) {
 	}
 
 	y := req.Tests[1].Config.Y1564
-	if y.CIR != 100 || y.EIR != 20 {
-		t.Errorf("Y.1564 CIR/EIR = %v/%v, want 100/20", y.CIR, y.EIR)
+	if y.CIR != 100 {
+		t.Errorf("Y.1564 CIR = %v, want 100", y.CIR)
 	}
 	if y.FDThreshold != 3.5 || y.FDVThreshold != 1.25 || y.FLRThreshold != 0.01 {
 		t.Errorf("Y.1564 thresholds = %v/%v/%v, want 3.5/1.25/0.01", y.FDThreshold, y.FDVThreshold, y.FLRThreshold)

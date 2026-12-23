@@ -61,12 +61,25 @@ func LicenseStatusOf(mgr *license.Manager) LicenseStatus {
 			Features:   state.Features,
 			DeviceHash: fp.Hash(),
 			Platform:   fp.Platform,
-			LicenseKey: license.FormatKey(state.LicenseKey),
+			LicenseKey: maskedKey(state.LicenseKey),
 			ExpiresAt:  state.ExpiresAt,
 			Message:    message,
 			Hint:       hint,
 		}
 	}
+}
+
+// shownKeyEnd is how much of the licence key stays readable: enough to tell
+// which key is in use, and far too little to use it.
+const shownKeyEnd = 4
+
+// maskedKey is the licence key with all but its end hidden. The whole key is
+// never needed again after activation, so nobody is given it back.
+func maskedKey(key string) string {
+	if len(key) <= 2*shownKeyEnd {
+		return ""
+	}
+	return "…" + key[len(key)-shownKeyEnd:]
 }
 
 // handleLicense reports the current licence state, and on DELETE removes it.

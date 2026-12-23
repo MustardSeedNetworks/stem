@@ -32,7 +32,7 @@ export const Indeterminate: Story = {
     progress: {
       ...running,
       currentTest: 'Y.1731 Delay',
-      phase: 'Executing y1731_delay',
+      phase: 'Executing udp_probe',
       estimatedRemainingSeconds: null,
     },
   },

@@ -1,5 +1,5 @@
 /*
- * test_unmeasured_not_passed.c - a TSN, MEF, RFC 6349 or RFC 2544 test that
+ * test_unmeasured_not_passed.c - a TSN, MEF, path check or RFC 2544 test that
  * measured nothing does not pass (#2494)
  *
  * With nothing sent, or nothing returned, every delay, jitter and loss figure
@@ -8,6 +8,9 @@
  * against a working reflector, so a verdict stuck at fail is caught too.
  */
 
+#include <math.h>
+
+#include "fake_clock.h"
 #include "fake_platform.h"
 
 static int refusing_send(worker_ctx_t *wctx, packet_t *pkts, int count)
@@ -69,10 +72,10 @@ static tsn_config_t lenient_tsn(void)
 {
     tsn_config_t config;
     tsn_default_config(&config);
-    config.duration_sec   = 1;
-    config.warmup_sec     = 0;
-    config.max_latency_ns = UINT32_MAX;
-    config.max_jitter_ns  = UINT32_MAX;
+    config.duration_sec    = 1;
+    config.warmup_sec      = 0;
+    config.max_latency_ns  = UINT32_MAX;
+    config.max_mean_dev_ns = UINT32_MAX;
     return config;
 }
 
@@ -93,13 +96,12 @@ static void test_mef(peer_t peer)
     rfc2544_ctx_t *ctx = context_for(peer);
     mef_config_t   config;
     mef_default_config(&config);
-    config.bw_profile.cir_kbps      = 1000;
+    config.cir_kbps                 = 1000;
     config.config_test_duration_sec = 1;
     config.perf_test_duration_sec   = 1;
-    config.sla.fd_threshold_us      = 1e9;
-    config.sla.fdv_threshold_us     = 1e9;
+    config.sla.mfd_threshold_us     = 1e9;
+    config.sla.fdr_threshold_us     = 1e9;
     config.sla.flr_threshold_pct    = 100.0;
-    config.sla.availability_pct     = 0.0;
 
     mef_config_result_t steps;
     check("mef_config", peer, mef_config_test(ctx, &config, &steps) == 0 && steps.overall_passed);
@@ -110,17 +112,24 @@ static void test_mef(peer_t peer)
     rfc2544_cleanup(ctx);
 }
 
-/* The path test has no verdict; what it must not do is report an RTT. */
-static void test_rfc6349_path(peer_t peer)
+/* The peer returns every frame after FAKE_ROUND_TRIP_NS, so each figure is known.
+ * A silent peer has none, and none may be reported. */
+static void test_pathcheck_rtt(peer_t peer)
 {
-    rfc2544_ctx_t   *ctx = context_for(peer);
-    rfc6349_config_t config;
-    rfc6349_default_config(&config);
+    rfc2544_ctx_t     *ctx = context_for(peer);
+    pathcheck_config_t config;
+    pathcheck_default_config(&config);
+    config.target_rate_mbps = 100.0;
 
-    tcp_path_info_t path;
-    const int       ret = rfc6349_path_test(ctx, &config, &path);
-    check("rfc6349_path", peer, ret == 0 && path.rtt_samples > 0);
-    check("rfc6349_path rtt", peer, ret == 0 && path.rtt_avg_ms > 0.0);
+    pathcheck_rtt_t path;
+    const int       ret = pathcheck_rtt_test(ctx, &config, &path);
+    check("pathcheck_rtt", peer, ret == 0 && path.rtt_samples > 0);
+    const double rtt_ms = FAKE_ROUND_TRIP_NS / 1e6;
+    const double bdp    = config.target_rate_mbps * 1e6 * rtt_ms / 1e3 / 8.0;
+    check("pathcheck_rtt rtt", peer,
+          ret == 0 && fabs(path.rtt_min_ms - rtt_ms) < 1e-9 &&
+              fabs(path.rtt_avg_ms - rtt_ms) < 1e-9 && fabs(path.rtt_max_ms - rtt_ms) < 1e-9);
+    check("pathcheck_rtt bdp", peer, ret == 0 && fabs((double)path.bdp_bytes - bdp) <= 1.0);
     rfc2544_cleanup(ctx);
 }
 
@@ -192,8 +201,8 @@ int main(void)
     test_mef(REFLECTING);
     test_mef(SILENT);
     test_mef(REFUSING);
-    test_rfc6349_path(REFLECTING);
-    test_rfc6349_path(SILENT);
+    test_pathcheck_rtt(REFLECTING);
+    test_pathcheck_rtt(SILENT);
     test_recovery_sent_nothing();
     test_tsn_load();
 

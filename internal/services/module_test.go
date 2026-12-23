@@ -23,7 +23,7 @@ const (
 	testModuleServiceTest = "servicetest"
 	testModuleTrafficGen  = "trafficgen"
 	expectedModuleCount   = 6
-	expectedTestCount     = 26
+	expectedTestCount     = 19
 	expectedColorLength   = 7
 )
 
@@ -176,8 +176,8 @@ func TestMeasureModule(t *testing.T) {
 	if m.Color() != "#2563eb" {
 		t.Errorf("Color() = %q, want '#2563eb'", m.Color())
 	}
-	if !m.CanRun("y1731_delay") {
-		t.Error("CanRun('y1731_delay') should return true")
+	if !m.CanRun("udp_probe") {
+		t.Error("CanRun('udp_probe') should return true")
 	}
 }
 
@@ -195,8 +195,8 @@ func TestCertifyModule(t *testing.T) {
 	if !m.CanRun("rfc2889_forwarding") {
 		t.Error("CanRun('rfc2889_forwarding') should return true")
 	}
-	if !m.CanRun("rfc6349_throughput") {
-		t.Error("CanRun('rfc6349_throughput') should return true")
+	if !m.CanRun("pathcheck_throughput") {
+		t.Error("CanRun('pathcheck_throughput') should return true")
 	}
 	if !m.CanRun("tsn_latency") {
 		t.Error("CanRun('tsn_latency') should return true")
@@ -234,16 +234,16 @@ func TestGetModuleForTest(t *testing.T) {
 	}
 
 	// Y.1731 tests -> measure.
-	if m := services.GetModuleForTest("y1731_delay"); m == nil || m.Name() != testModuleMeasure {
-		t.Error("y1731_delay should map to measure module")
+	if m := services.GetModuleForTest("udp_probe"); m == nil || m.Name() != testModuleMeasure {
+		t.Error("udp_probe should map to measure module")
 	}
 
-	// RFC 2889/6349/TSN tests -> certify.
+	// RFC 2889/TSN tests -> certify.
 	if m := services.GetModuleForTest("rfc2889_forwarding"); m == nil || m.Name() != testModuleCertify {
 		t.Error("rfc2889_forwarding should map to certify module")
 	}
-	if m := services.GetModuleForTest("rfc6349_throughput"); m == nil || m.Name() != testModuleCertify {
-		t.Error("rfc6349_throughput should map to certify module")
+	if m := services.GetModuleForTest("pathcheck_throughput"); m == nil || m.Name() != testModuleCertify {
+		t.Error("pathcheck_throughput should map to certify module")
 	}
 }
 
@@ -391,11 +391,10 @@ func TestAllTestTypesHaveModules(t *testing.T) {
 		// TrafficGen
 		"custom_stream",
 		// Measure
-		"y1731_delay", "y1731_loss", "y1731_slm", "y1731_loopback",
+		"udp_probe",
 		// Certify
-		"rfc2889_forwarding", "rfc2889_caching", "rfc2889_learning",
-		"rfc2889_broadcast", "rfc2889_congestion",
-		"rfc6349_throughput", "rfc6349_path",
+		"rfc2889_forwarding",
+		"pathcheck_throughput", "pathcheck_rtt",
 		"tsn_latency",
 	}
 
@@ -439,7 +438,7 @@ func TestTotalTestCount(t *testing.T) {
 	// Count all tests across all modules.
 	total := services.DefaultRegistry().TestCount()
 
-	// Expected: 1 (reflector) + 6 (benchmark) + 6 (servicetest) + 1 (trafficgen) + 4 (measure) + 8 (certify) = 26.
+	// Expected: 1 (reflector) + 6 (benchmark) + 6 (servicetest) + 1 (trafficgen) + 1 (measure) + 4 (certify) = 19.
 	if total != expectedTestCount {
 		t.Errorf("Total test count = %d, want %d", total, expectedTestCount)
 	}
@@ -530,7 +529,7 @@ func TestAllTestTypes(t *testing.T) {
 
 	expectedTypes := []string{
 		"reflect", "rfc2544_throughput", "rfc2544_latency", "y1564_config", "custom_stream",
-		"y1731_delay", "rfc2889_forwarding", "tsn_latency",
+		"udp_probe", "rfc2889_forwarding", "tsn_latency",
 	}
 	for _, name := range expectedTypes {
 		if !typeNames[name] {
@@ -551,15 +550,15 @@ func TestAllTestTypesModuleMapping(t *testing.T) {
 
 	// Verify module mappings.
 	expectedMappings := map[string]string{
-		"reflect":            testModuleReflector,
-		"rfc2544_throughput": testModuleBenchmark,
-		"rfc2544_latency":    testModuleBenchmark,
-		"y1564_config":       testModuleServiceTest,
-		"custom_stream":      testModuleTrafficGen,
-		"y1731_delay":        testModuleMeasure,
-		"rfc2889_forwarding": testModuleCertify,
-		"rfc6349_throughput": testModuleCertify,
-		"tsn_latency":        testModuleCertify,
+		"reflect":              testModuleReflector,
+		"rfc2544_throughput":   testModuleBenchmark,
+		"rfc2544_latency":      testModuleBenchmark,
+		"y1564_config":         testModuleServiceTest,
+		"custom_stream":        testModuleTrafficGen,
+		"udp_probe":            testModuleMeasure,
+		"rfc2889_forwarding":   testModuleCertify,
+		"pathcheck_throughput": testModuleCertify,
+		"tsn_latency":          testModuleCertify,
 	}
 
 	for testType, expectedModule := range expectedMappings {

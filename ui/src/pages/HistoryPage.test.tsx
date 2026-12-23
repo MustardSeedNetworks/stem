@@ -117,7 +117,7 @@ describe('HistoryPage — list + detail', () => {
     daemon.runs = [
       storedRun({
         id: 'plan',
-        testType: 'tsn_latency, y1731_loss',
+        testType: 'tsn_latency, udp_probe',
         module: 'certify, measure',
         status: 'error',
         verdict: 'fail',
@@ -136,14 +136,14 @@ describe('HistoryPage — list + detail', () => {
                 data: { LatencyMaxNs: 2_194_537 },
               },
             },
-            { testType: 'y1731_loss', module: 'measure', status: 'skipped' },
+            { testType: 'udp_probe', module: 'measure', status: 'skipped' },
           ],
         },
       }),
     ];
     await renderHistory();
 
-    expect(within(row(/tsn_latency, y1731_loss/)).getByText('Failed')).toBeVisible();
+    expect(within(row(/tsn_latency, udp_probe/)).getByText('Failed')).toBeVisible();
     const [latency, loss] = await screen.findAllByTestId('history-step');
     expect(within(latency).getByText('Failed')).toBeVisible();
     expect(within(latency).getByText(/did not meet its acceptance criteria/)).toBeVisible();
@@ -228,6 +228,12 @@ describe('HistoryPage — failed runs, durations and removal', () => {
     await renderHistory();
     expect(field('Reflector')).toBe('—');
     expect(field('Started by')).toBe('—');
+  });
+
+  it('names the API token a run was started with', async () => {
+    daemon.runs = [{ ...failed, startedBy: 'admin', apiToken: 'nightly' }];
+    await renderHistory();
+    expect(field('Started by')).toBe('admin, with the API token nightly');
   });
 
   it('deletes only the selected run after confirmation', async () => {

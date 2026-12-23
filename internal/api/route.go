@@ -42,6 +42,8 @@ func (s *Server) newRegistrar() *route.Registrar {
 		Auth:         s.authMiddleware,
 		CSRF:         s.csrfManager,
 		SessionKey:   s.csrfSessionKey,
+		Scope:        s.scopeGate,
+		Feature:      s.featureGate,
 		Limiters: map[string]route.Middleware{
 			limitAuth: s.authLimiter.Middleware(rateLimited),
 			limitAPI:  s.apiLimiter.Middleware(rateLimited),
@@ -70,6 +72,10 @@ var errTooManyRequests = apierr.New(apierr.RateLimited,
 // change ended: the handler answers it 401, which tells the page to show
 // sign-in, where a CSRF 403 would leave it asking for ever.
 func (s *Server) csrfSessionKey(r *http.Request) (string, bool) {
+	if _, admitted := apiTokenFrom(r.Context()); admitted {
+		// An API token took the session's place, cookies included.
+		return "", false
+	}
 	if _, err := s.sessions.AuthenticateRequest(r); err != nil {
 		return "", false
 	}
@@ -92,6 +98,6 @@ func RouteManifest() []route.Policy {
 	}
 	defer s.csrfManager.Stop()
 	reg := s.newRegistrar()
-	reg.RegisterAll(s.routes(reg))
+	reg.RegisterAll(withScopes(s.routes(reg)))
 	return reg.Policies()
 }

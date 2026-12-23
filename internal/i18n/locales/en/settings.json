@@ -208,72 +208,32 @@
       }
     },
     "rfc2889": {
-      "title": "RFC 2889 Switch Tests",
+      "title": "RFC 2889 Switch Test",
       "forwarding": {
-        "name": "Forwarding Rate",
-        "desc": "Per-port throughput",
-        "tooltip": "Measure maximum frame forwarding rate per switch port."
-      },
-      "caching": {
-        "name": "Address Caching",
-        "desc": "MAC table capacity",
-        "tooltip": "Determine maximum number of MAC addresses the switch can cache."
-      },
-      "learning": {
-        "name": "Address Learning",
-        "desc": "MAC learning rate",
-        "tooltip": "Measure how quickly the switch learns new MAC addresses."
-      },
-      "broadcast": {
-        "name": "Broadcast Latency",
-        "desc": "Broadcast forwarding",
-        "tooltip": "Measure latency for broadcast frame forwarding across all ports."
-      },
-      "congestion": {
-        "name": "Congestion Control",
-        "desc": "Overload behavior",
-        "tooltip": "Test switch behavior under traffic congestion conditions."
+        "name": "Forwarding, Two Ports",
+        "desc": "Throughput and forwarding rate between two switch ports",
+        "tooltip": "Find the highest rate a switch forwards between two ports without loss, then the rate it forwards under full load."
       }
     },
-    "rfc6349": {
-      "title": "RFC 6349 TCP Tests",
-      "capacity": {
-        "name": "TCP Capacity",
-        "desc": "Maximum TCP throughput",
-        "tooltip": "Measure achievable TCP throughput considering all network impairments."
+    "pathCheck": {
+      "title": "Path Checks (UDP)",
+      "throughput": {
+        "name": "Path Throughput Check, UDP",
+        "desc": "Rate, loss, RTT and window against limits",
+        "tooltip": "Check that the path carries a target rate, with UDP frames the size of a TCP segment. Uses formulas from RFC 6349, but opens no TCP connection."
       },
-      "efficiency": {
-        "name": "Transfer Efficiency",
-        "desc": "Goodput ratio",
-        "tooltip": "Calculate ratio of useful data transfer to total bandwidth consumed."
-      },
-      "path": {
-        "name": "Path Analysis",
-        "desc": "RTT and bottleneck",
-        "tooltip": "Analyze path characteristics including RTT, BDP, and bottleneck location."
+      "rtt": {
+        "name": "Path RTT Check, UDP",
+        "desc": "Baseline RTT against limits",
+        "tooltip": "Check the baseline round-trip time with UDP frames the size of a TCP segment."
       }
     },
-    "y1731": {
-      "title": "Y.1731 OAM",
-      "delay": {
-        "name": "Frame Delay",
-        "desc": "One-way delay",
-        "tooltip": "Measure one-way frame delay using synchronized timestamps."
-      },
-      "loss": {
-        "name": "Frame Loss Ratio",
-        "desc": "Loss measurement",
-        "tooltip": "Calculate frame loss ratio over measurement interval."
-      },
-      "slm": {
-        "name": "Synthetic Loss",
-        "desc": "Synthetic loss measurement",
-        "tooltip": "Measure loss using synthetic test frames (SLM/SLR)."
-      },
-      "loopback": {
-        "name": "Loopback",
-        "desc": "Connectivity test",
-        "tooltip": "Verify MEP-to-MEP connectivity using loopback messages."
+    "probe": {
+      "title": "UDP Probe",
+      "probe": {
+        "name": "UDP Probe",
+        "desc": "Round-trip delay and loss",
+        "tooltip": "Send UDP frames at a steady interval and time those that come back. Not Ethernet OAM: it cannot test a MEP."
       }
     },
     "mef": {
@@ -298,8 +258,8 @@
       "title": "TSN Latency",
       "latency": {
         "name": "Round-Trip Latency",
-        "desc": "Latency, jitter and loss against limits",
-        "tooltip": "Measure round-trip latency, jitter and frame loss against your limits. Gate times and clock synchronization are not measured."
+        "desc": "Latency, mean deviation and loss against limits",
+        "tooltip": "Measure round-trip latency, its mean deviation and frame loss against your limits. Gate times and clock synchronization are not measured."
       }
     },
     "trafficgen": {
@@ -345,9 +305,10 @@
       "frameSizes": {},
       "summary": {
         "frameSizes": "Frame sizes: {{sizes}} bytes",
-        "duration": "Duration: {{duration}}s × {{trials}} trials",
-        "durationWithWarmup": "Duration: {{duration}}s × {{trials}} trials + {{warmup}}s warmup",
-        "throughput": "Throughput: {{resolution}}% resolution, ≤{{maxLoss}}% loss"
+        "duration": "Duration: {{duration}}s a trial",
+        "durationWithWarmup": "Duration: {{duration}}s a trial + {{warmup}}s warmup",
+        "throughput": "Throughput: {{resolution}}% resolution, ≤{{maxLoss}}% loss",
+        "trials": "Trials: {{trials}} (back-to-back and system recovery)"
       },
       "tests": {
         "throughput": "Throughput",
@@ -361,16 +322,13 @@
     "y1564": {
       "bandwidth": {
         "title": "Bandwidth Parameters",
-        "cir": "CIR (Mbps)",
-        "eir": "EIR (Mbps)",
-        "cbs": "CBS (KB)",
-        "ebs": "EBS (KB)"
+        "cir": "CIR (Mbps)"
       },
       "sla": {
         "title": "SLA Thresholds",
         "flr": "Max Frame Loss (%)",
-        "fd": "Max Frame Delay (ms)",
-        "fdv": "Max Jitter (ms)"
+        "fd": "Max Mean Frame Delay (ms)",
+        "fdv": "Max FDV / FDR (ms)"
       },
       "frameSizes": {},
       "duration": {
@@ -382,7 +340,6 @@
       },
       "summary": {
         "service": "Service: {{cir}} Mbps CIR",
-        "serviceWithEir": "Service: {{cir}} Mbps CIR + {{eir}} Mbps EIR",
         "sla": "SLA: FLR≤{{flr}}%, FD≤{{fd}}ms, FDV≤{{fdv}}ms"
       }
     },
@@ -406,38 +363,15 @@
         "duration": "Duration: {{duration}}s + {{warmup}}s warmup"
       }
     },
-    "y1731": {
-      "mep": {
-        "title": "MEP/MEG Configuration",
-        "mepId": "MEP ID",
-        "megLevel": "MEG Level",
-        "megId": "MEG ID"
-      },
-      "oam": {
-        "title": "OAM Parameters",
-        "ccm": "CCM Interval",
-        "priority": "Priority",
-        "tagged": "Use priority tagging (802.1Q)"
-      },
+    "probe": {
       "measurement": {
-        "title": "Measurement Parameters",
+        "title": "Probe Parameters",
         "frameSize": "Frame Size",
-        "interval": "Measurement Interval (ms)",
-        "count": "Frames per Interval",
-        "duration": "Duration (s)"
-      },
-      "tests": {
-        "delay": "Delay Measurement",
-        "loss": "Frame Loss",
-        "slm": "Synthetic Loss",
-        "loopback": "Loopback"
+        "interval": "Interval (ms)",
+        "count": "Frames to Send"
       },
       "summary": {
-        "mep": "MEP: {{mep}} | Level: {{level}} | MEG: {{meg}}",
-        "ccm": "CCM: {{ccm}} | Priority: {{priority}}",
-        "ccmTagged": "CCM: {{ccm}} | Priority: {{priority}} (tagged)",
-        "frame": "Frame: {{size}}B | Interval: {{interval}}ms | Count: {{count}}",
-        "duration": "Duration: {{duration}}s"
+        "frame": "Frame: {{size}}B | Interval: {{interval}}ms | Count: {{count}}"
       }
     },
     "rfc2889": {
@@ -449,29 +383,18 @@
         "frameSize": "Frame Size"
       },
       "switch": {
-        "title": "Switch Configuration",
-        "portCount": "Port Count",
-        "pattern": "Traffic Pattern",
-        "patternFullMesh": "Full Mesh",
-        "patternPair": "Pair",
-        "patternBroadcast": "Broadcast",
-        "addressCount": "Address Count",
+        "title": "Limits",
         "loss": "Acceptable Loss (%)"
       },
       "tests": {
-        "forwarding": "Forwarding",
-        "caching": "Caching",
-        "learning": "Learning",
-        "broadcast": "Broadcast",
-        "congestion": "Congestion"
+        "forwarding": "Forwarding, Two Ports"
       },
       "summary": {
         "frameSize": "Frame size: {{size}} bytes",
-        "ports": "Ports: {{ports}} | Pattern: {{pattern}}",
         "duration": "Duration: {{duration}}s + {{warmup}}s warmup"
       }
     },
-    "rfc6349": {
+    "pathCheck": {
       "network": {
         "title": "Network Parameters",
         "targetRate": "Target Rate (Mbps)",
@@ -479,7 +402,7 @@
         "maxRtt": "Max RTT (ms)"
       },
       "tcp": {
-        "title": "TCP Parameters",
+        "title": "Segment and Window",
         "rwnd": "RWND Size (bytes)",
         "mss": "MSS",
         "mssMin": "{{size}} B (min)",
@@ -487,24 +410,19 @@
         "mssStandard": "{{size}} B (standard)",
         "mssJumbo": "{{size}} B (jumbo)",
         "streams": "Parallel Streams",
-        "mode": "Test Mode",
-        "modeBidirectional": "Bidirectional",
-        "modeUpstream": "Upstream",
-        "modeDownstream": "Downstream",
         "duration": "Duration (s)"
       },
       "tests": {
-        "throughput": "Throughput",
-        "bdp": "BDP",
-        "efficiency": "Efficiency"
+        "throughput": "Throughput check",
+        "rtt": "RTT check"
       },
       "summary": {
         "target": "Target: {{rate}} Mbps",
         "rtt": "RTT Range: {{min}} - {{max}} ms",
         "bdp": "BDP (calculated): {{bdp}}",
         "rwndBelowBdp": "RWND < BDP",
-        "mode": "Mode: {{mode}} | Streams: {{streams}}",
-        "duration": "Duration: {{duration}}s"
+        "duration": "Duration: {{duration}}s",
+        "streams": "Streams: {{streams}}"
       }
     },
     "tsn": {
@@ -517,7 +435,7 @@
       "timing": {
         "title": "Limits",
         "maxLatency": "Max Latency (ns)",
-        "maxJitter": "Max Jitter (ns)",
+        "maxMeanDeviation": "Max Mean Deviation (ns)",
         "maxLoss": "Max Loss (%)"
       },
       "tests": {
@@ -525,7 +443,7 @@
       },
       "summary": {
         "frameSize": "Frame size: {{size}} bytes",
-        "timing": "Limits: ≤{{latency}} latency | ≤{{jitter}} jitter | ≤{{loss}}% loss",
+        "timing": "Limits: ≤{{latency}} latency | ≤{{meanDeviation}} mean deviation | ≤{{loss}}% loss",
         "duration": "Duration: {{duration}}s + {{warmup}}s warmup"
       }
     },
@@ -613,5 +531,42 @@
     "restoreConfirm": "Restore",
     "restored": "The settings are restored. Reload Stem to see them.",
     "reload": "Reload Stem"
+  },
+  "tokens": {
+    "title": "API tokens",
+    "what": "A token lets a script read results and, if you allow it, start and stop runs, without signing in. It cannot change settings, the license, updates or sign-in.",
+    "needsPro": "Creating and using API tokens needs a Pro license. You can still revoke the ones listed here.",
+    "none": "There are no API tokens.",
+    "full_one": "Stem keeps at most {{count}} token. Revoke one to create another.",
+    "full_other": "Stem keeps at most {{count}} tokens. Revoke one to create another.",
+    "create": "Create token",
+    "createTitle": "Create an API token",
+    "name": "Name",
+    "nameHint": "What will use it, such as ci or provisioning.",
+    "scope": "What it may do",
+    "scopeRead": "Read",
+    "scopeReadHint": "Fetch results, the run history and live status.",
+    "scopeRun": "Run tests",
+    "scopeRunHint": "Everything Read can do, and start or stop runs.",
+    "expiry": "Expires",
+    "expiryDays_one": "After {{count}} day",
+    "expiryDays_other": "After {{count}} days",
+    "expiryNever": "Never expires",
+    "runExpires": "A token that can start runs always expires.",
+    "passwordHint": "A token keeps working after you sign out, so confirm with your Stem password.",
+    "createdTitle": "Copy your new token",
+    "shownOnce": "This is the only time Stem shows this token. Copy it now and keep it somewhere safe.",
+    "copy": "Copy",
+    "copied": "Copied",
+    "done": "Done",
+    "expired": "Expired",
+    "expiresOn": "Expires {{date}}",
+    "lastUsed": "Last used {{date}}",
+    "neverUsed": "Never used",
+    "revoke": "Revoke",
+    "revokeNamed": "Revoke {{name}}",
+    "revokeTitle": "Revoke {{name}}?",
+    "revokeMessage": "Anything that uses this token stops working at once, and a run it started is stopped. This cannot be undone.",
+    "createdOn": "Created {{date}}"
   }
 }

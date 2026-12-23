@@ -49,21 +49,14 @@ func featuresByTestType() map[string]string {
 		"mef_perf":     license.FeatureMEF,
 		"mef":          license.FeatureMEF,
 
-		// Y.1731 performance monitoring.
-		"y1731_delay":    license.FeatureY1731,
-		"y1731_loss":     license.FeatureY1731,
-		"y1731_slm":      license.FeatureY1731,
-		"y1731_loopback": license.FeatureY1731,
+		// UDP probe performance monitoring.
+		"udp_probe": license.FeatureY1731,
 
-		// RFC 2889 / RFC 6349 / TSN, all three in the certify module.
-		"rfc2889_forwarding": license.FeatureRFC2889,
-		"rfc2889_caching":    license.FeatureRFC2889,
-		"rfc2889_learning":   license.FeatureRFC2889,
-		"rfc2889_broadcast":  license.FeatureRFC2889,
-		"rfc2889_congestion": license.FeatureRFC2889,
-		"rfc6349_throughput": license.FeatureRFC6349,
-		"rfc6349_path":       license.FeatureRFC6349,
-		"tsn_latency":        license.FeatureTSN,
+		// RFC 2889 / path checks / TSN, all three in the certify module.
+		"rfc2889_forwarding":   license.FeatureRFC2889,
+		"pathcheck_throughput": license.FeatureRFC6349,
+		"pathcheck_rtt":        license.FeatureRFC6349,
+		"tsn_latency":          license.FeatureTSN,
 
 		// Custom traffic generation.
 		"custom_stream": license.FeatureTrafficGen,

@@ -18,13 +18,11 @@ const (
 	defaultServiceName          = "Service-1"
 	defaultFrameSize            = 1518
 	defaultCIRMbps              = 100.0
-	defaultEIRMbps              = 0.0
 	defaultFDThresholdMs        = 10.0
 	defaultFDVThresholdMs       = 5.0
 	defaultFLRThresholdPct      = 0.01
 	defaultPerfDurationSec      = 900 // 15 minutes
 	defaultMEFConfigDurationSec = 60
-	defaultAvailabilityPct      = 99.99
 	microsecondsPerMillisecond  = 1000.0
 	maxUint32                   = 4294967295
 )
@@ -118,8 +116,7 @@ func (e *Executor) Execute(testType string, cfg *modtypes.TestConfig) (*modtypes
 	return modtypes.NewResult(testType, ModuleName, e.criteria(testType, cfg), data), nil
 }
 
-// criteria are the limits testType is judged against. MEF adds availability to
-// its performance test.
+// criteria are the limits testType is judged against.
 func (e *Executor) criteria(testType string, cfg *modtypes.TestConfig) modtypes.Criteria {
 	if !strings.HasPrefix(testType, "mef") {
 		sla := e.buildY1564Service(cfg).SLA
@@ -128,15 +125,11 @@ func (e *Executor) criteria(testType string, cfg *modtypes.TestConfig) modtypes.
 		}
 	}
 	mef := e.buildMEFConfig(cfg)
-	limits := modtypes.Criteria{
-		"maxFdMs":   mef.FDThresholdUs / microsecondsPerMillisecond,
-		"maxFdvMs":  mef.FDVThresholdUs / microsecondsPerMillisecond,
+	return modtypes.Criteria{
+		"maxMfdMs":  mef.MFDThresholdUs / microsecondsPerMillisecond,
+		"maxFdrMs":  mef.FDRThresholdUs / microsecondsPerMillisecond,
 		"maxFlrPct": mef.FLRThresholdPct,
 	}
-	if testType != "mef_config" {
-		limits["minAvailabilityPct"] = mef.AvailabilityPct
-	}
-	return limits
 }
 
 // runY1564 returns the measurement, which judges itself against the service's
@@ -249,15 +242,11 @@ func (e *Executor) buildY1564Service(cfg *modtypes.TestConfig) *dataplane.Y1564S
 		ServiceName: defaultServiceName,
 		SLA: dataplane.Y1564SLA{
 			CIRMbps:         defaultCIRMbps,
-			EIRMbps:         defaultEIRMbps,
-			CBSBytes:        0,
-			EBSBytes:        0,
 			FDThresholdMs:   defaultFDThresholdMs,
 			FDVThresholdMs:  defaultFDVThresholdMs,
 			FLRThresholdPct: defaultFLRThresholdPct,
 		},
 		FrameSize: defaultFrameSize,
-		CoS:       0,
 		Enabled:   true,
 	}
 
@@ -279,15 +268,12 @@ func (e *Executor) buildMEFConfig(cfg *modtypes.TestConfig) *dataplane.MEFConfig
 	mefConfig := &dataplane.MEFConfig{
 		ServiceID: "",
 		CIRMbps:   modtypes.GetFloat64Param(cfg.Params, "cir", defaultCIRMbps),
-		EIRMbps:   modtypes.GetFloat64Param(cfg.Params, "eir", defaultEIRMbps),
-		CBSBytes:  modtypes.GetUint32Param(cfg.Params, "cbs", 0),
-		EBSBytes:  modtypes.GetUint32Param(cfg.Params, "ebs", 0),
-		FDThresholdUs: microsecondsPerMillisecond * modtypes.GetFloat64Param(
+		MFDThresholdUs: microsecondsPerMillisecond * modtypes.GetFloat64Param(
 			cfg.Params,
 			"fd_threshold_ms",
 			defaultFDThresholdMs,
 		),
-		FDVThresholdUs: microsecondsPerMillisecond * modtypes.GetFloat64Param(
+		FDRThresholdUs: microsecondsPerMillisecond * modtypes.GetFloat64Param(
 			cfg.Params,
 			"fdv_threshold_ms",
 			defaultFDVThresholdMs,
@@ -297,18 +283,12 @@ func (e *Executor) buildMEFConfig(cfg *modtypes.TestConfig) *dataplane.MEFConfig
 			"flr_threshold_pct",
 			defaultFLRThresholdPct,
 		),
-		AvailabilityPct: modtypes.GetFloat64Param(
-			cfg.Params,
-			"availability_pct",
-			defaultAvailabilityPct,
-		),
 		ConfigDurationSec: modtypes.GetUint32Param(
 			cfg.Params,
 			"config_duration_sec",
 			defaultMEFConfigDurationSec,
 		),
 		PerfDurationSec: e.safeDuration(cfg.Duration, defaultPerfDurationSec),
-		CoS:             modtypes.GetUint32Param(cfg.Params, "cos", 0),
 		FrameSize:       cfg.FrameSize,
 	}
 
@@ -329,15 +309,6 @@ func (e *Executor) extractY1564Params(cfg *modtypes.TestConfig, service *datapla
 	// Only update if parameter is explicitly set (check existence first).
 	if _, ok := cfg.Params["cir"]; ok {
 		service.SLA.CIRMbps = modtypes.GetFloat64Param(cfg.Params, "cir", service.SLA.CIRMbps)
-	}
-	if _, ok := cfg.Params["eir"]; ok {
-		service.SLA.EIRMbps = modtypes.GetFloat64Param(cfg.Params, "eir", service.SLA.EIRMbps)
-	}
-	if _, ok := cfg.Params["cbs"]; ok {
-		service.SLA.CBSBytes = modtypes.GetUint32Param(cfg.Params, "cbs", service.SLA.CBSBytes)
-	}
-	if _, ok := cfg.Params["ebs"]; ok {
-		service.SLA.EBSBytes = modtypes.GetUint32Param(cfg.Params, "ebs", service.SLA.EBSBytes)
 	}
 	if _, ok := cfg.Params["fd_threshold_ms"]; ok {
 		service.SLA.FDThresholdMs = modtypes.GetFloat64Param(
@@ -364,9 +335,6 @@ func (e *Executor) extractY1564Params(cfg *modtypes.TestConfig, service *datapla
 	// Service-specific parameters
 	if _, ok := cfg.Params["frame_size"]; ok {
 		service.FrameSize = modtypes.GetUint32Param(cfg.Params, "frame_size", service.FrameSize)
-	}
-	if _, ok := cfg.Params["cos"]; ok {
-		service.CoS = modtypes.GetUint8Param(cfg.Params, "cos", service.CoS)
 	}
 	if val, ok := cfg.Params["enabled"]; ok {
 		if enabled, okBool := val.(bool); okBool {

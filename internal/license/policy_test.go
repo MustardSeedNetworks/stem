@@ -3,7 +3,9 @@
 package license_test
 
 import (
+	"os"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/MustardSeedNetworks/stem/internal/license"
@@ -19,9 +21,8 @@ import (
 // expiry, bad input) are covered in roots' pkg/license tests; this file
 // only exercises Stem's product-specific wiring.
 const (
-	prodStemReflectorVector    = "MSN1.eyJ2IjoxLCJwcm9kdWN0Ijoic3RlbSIsImNvZGUiOiIxMDAxIiwic2VyaWFsIjoiMTIzNDU2NyIsInRpZXIiOjEsIm1heERldmljZXMiOjMsImlhdCI6MTc4MDg3NjgwMH0.5SV0MhUNd9_em5B1_noWxJUbZpWjtbgf91BnTqi3uK2GBqeDiy0xdYWR3fDTq1HRRKa1TfDx6MNhufpjIbzhBg"
-	prodStemProfessionalVector = "MSN1.eyJ2IjoxLCJwcm9kdWN0Ijoic3RlbSIsImNvZGUiOiIyMDAxIiwic2VyaWFsIjoiMTIzNDU2NyIsInRpZXIiOjIsIm1heERldmljZXMiOjMsImlhdCI6MTc4MDg3NjgwMH0.hPCX0LGKbRfOIRl6CQxUPcCgzlD0BnZloMFIWL_z7NaGmLOtvRoxIvOYjNxQ7uq1rpPMrWEY1dHDnwPtQlNFDA"
-	prodStemEnterpriseVector   = "MSN1.eyJ2IjoxLCJwcm9kdWN0Ijoic3RlbSIsImNvZGUiOiIzMDAxIiwic2VyaWFsIjoiMTIzNDU2NyIsInRpZXIiOjMsIm1heERldmljZXMiOjMsImlhdCI6MTc4MDg3NjgwMH0.55Qx3dguyUocqoi_9YXufcIkphPB5kiSV28SueO2wGZ6UK3d_HaGcwpO2hon2k-qX9BBz0QC1mjNC1DeBkWIBQ"
+	prodStemReflectorVector  = "MSN1.eyJ2IjoxLCJwcm9kdWN0Ijoic3RlbSIsImNvZGUiOiIxMDAxIiwic2VyaWFsIjoiMTIzNDU2NyIsInRpZXIiOjEsIm1heERldmljZXMiOjMsImlhdCI6MTc4MDg3NjgwMH0.5SV0MhUNd9_em5B1_noWxJUbZpWjtbgf91BnTqi3uK2GBqeDiy0xdYWR3fDTq1HRRKa1TfDx6MNhufpjIbzhBg"
+	prodStemEnterpriseVector = "MSN1.eyJ2IjoxLCJwcm9kdWN0Ijoic3RlbSIsImNvZGUiOiIzMDAxIiwic2VyaWFsIjoiMTIzNDU2NyIsInRpZXIiOjMsIm1heERldmljZXMiOjMsImlhdCI6MTc4MDg3NjgwMH0.55Qx3dguyUocqoi_9YXufcIkphPB5kiSV28SueO2wGZ6UK3d_HaGcwpO2hon2k-qX9BBz0QC1mjNC1DeBkWIBQ"
 )
 
 func TestTierString(t *testing.T) {
@@ -41,6 +42,17 @@ func TestTierString(t *testing.T) {
 	}
 }
 
+// professionalVector is the production Professional vector. It is a file so
+// that internal/api can plant the same key.
+func professionalVector(t *testing.T) string {
+	t.Helper()
+	data, err := os.ReadFile("testdata/professional-license.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return strings.TrimSpace(string(data))
+}
+
 // TestKeygenContract pins the cross-tool signing contract end-to-end: each live
 // production vector activates through Stem's policy at the right tier, and the
 // retired Enterprise vector (tier 3 / code 3001) is rejected. This catches a
@@ -54,7 +66,7 @@ func TestKeygenContract(t *testing.T) {
 		wantTier license.Tier
 	}{
 		{"reflector", prodStemReflectorVector, license.TierReflector},
-		{"professional", prodStemProfessionalVector, license.TierProfessional},
+		{"professional", professionalVector(t), license.TierProfessional},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

@@ -19,7 +19,7 @@ interface StoryIndex {
 const SCREENSHOT_STORIES = [
   'tests-rfc2544section--default',
   'tests-y1564section--default',
-  'tests-y1731section--default',
+  'tests-probesection--default',
   'tests-trafficgensection--default',
   'settings-reflectorsection--default',
   'components-licensesection--default',

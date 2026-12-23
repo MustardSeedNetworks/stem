@@ -9,12 +9,12 @@ function progress(overrides: Partial<TestProgress> = {}): TestProgress {
     currentTest: 'Y.1731 delay',
     currentStep: 1,
     stepsTotal: 2,
-    phase: 'Executing y1731_delay',
+    phase: 'Executing udp_probe',
     elapsedSeconds: 15,
     estimatedRemainingSeconds: null,
     steps: [
       { testType: 'rfc2544_throughput', module: 'benchmark', status: 'passed' },
-      { testType: 'y1731_delay', module: 'measure', status: 'running' },
+      { testType: 'udp_probe', module: 'measure', status: 'running' },
     ],
     ...overrides,
   };
@@ -30,9 +30,7 @@ describe('TestProgressBar', () => {
 
   it('shows server-owned step and phase text', () => {
     render(<TestProgressBar progress={progress({ currentStep: 2 })} />);
-    expect(screen.getByText(/Step 2 of 2/)).toHaveTextContent(
-      'Step 2 of 2 · Executing y1731_delay',
-    );
+    expect(screen.getByText(/Step 2 of 2/)).toHaveTextContent('Step 2 of 2 · Executing udp_probe');
     expect(screen.getByText('Elapsed: 0:15')).toBeInTheDocument();
     expect(screen.getByText('rfc2544_throughput')).toBeInTheDocument();
     // The rendered status is the locale's label, not the server's bare

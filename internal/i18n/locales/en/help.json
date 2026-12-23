@@ -30,11 +30,11 @@
     "mef": {
       "whenToUse": "Official MEF service acceptance"
     },
-    "rfc6349_throughput": {
-      "whenToUse": "Application performance troubleshooting"
+    "pathcheck_throughput": {
+      "whenToUse": "Checking that a path carries its contracted rate"
     },
-    "rfc6349_path": {
-      "whenToUse": "TCP troubleshooting"
+    "pathcheck_rtt": {
+      "whenToUse": "Before choosing TCP window sizes for a long path"
     },
     "y1564_config": {
       "whenToUse": "• New service activation\n• Service verification after maintenance\n• SLA dispute resolution"
@@ -46,19 +46,7 @@
       "whenToUse": "• Official service activation\n• Complete service validation"
     },
     "rfc2889_forwarding": {
-      "whenToUse": "Switch aggregate capacity testing"
-    },
-    "rfc2889_caching": {
-      "whenToUse": "Large campus network planning"
-    },
-    "rfc2889_learning": {
-      "whenToUse": "Highly dynamic environments"
-    },
-    "rfc2889_broadcast": {
-      "whenToUse": "Networks with broadcast-heavy protocols"
-    },
-    "rfc2889_congestion": {
-      "whenToUse": "Server farm switch validation"
+      "whenToUse": "Checking that a switch forwards at line rate between two ports"
     },
     "tsn_latency": {
       "whenToUse": "Checking the round-trip delay of a time-sensitive link against its limits"
@@ -66,17 +54,8 @@
     "custom_stream": {
       "whenToUse": "• Custom stress testing scenarios\n• QoS and traffic shaping validation\n• Network diagnostics and debugging\n• Vendor-specific testing requirements"
     },
-    "y1731_delay": {
-      "whenToUse": "SLA monitoring in production"
-    },
-    "y1731_loss": {
-      "whenToUse": "Continuous service monitoring"
-    },
-    "y1731_slm": {
-      "whenToUse": "Links with variable traffic"
-    },
-    "y1731_loopback": {
-      "whenToUse": "Quick connectivity verification"
+    "udp_probe": {
+      "whenToUse": "Checking that the reflector answers, and measuring delay without loading the link"
     },
     "rfc2544_throughput": {
       "whenToUse": "• Validating new network equipment before deployment\n• Troubleshooting slow network performance\n• Verifying ISP is delivering promised bandwidth\n• Baseline testing after configuration changes"
@@ -375,18 +354,18 @@
         "laymanDef": "Generate a defined traffic pattern with the selected rate, frame size and duration."
       },
       "measure": {
-        "term": "OAM (Y.1731)",
-        "fullName": "Ethernet service measurement",
+        "term": "UDP probe",
+        "fullName": "Round-trip delay and loss",
         "category": "Stem",
-        "techDef": "Use Y.1731 OAM measurements to check service delay, loss and connectivity.",
-        "laymanDef": "Use Y.1731 OAM measurements to check service delay, loss and connectivity."
+        "techDef": "Sends UDP frames to the reflector and reports how many came back and how long they took. It is not Ethernet OAM.",
+        "laymanDef": "Sends UDP frames to the reflector and reports how many came back and how long they took. It is not Ethernet OAM."
       },
       "certify": {
-        "term": "Compliance (RFC 2889 / 6349 / TSN)",
-        "fullName": "Switch, TCP and TSN validation",
+        "term": "Compliance (RFC 2889 / TSN)",
+        "fullName": "Switch, path and TSN validation",
         "category": "Stem",
-        "techDef": "Run switch, TCP and TSN tests against configured thresholds. The module name does not imply third-party certification.",
-        "laymanDef": "Run switch, TCP and TSN tests against configured thresholds. The module name does not imply third-party certification."
+        "techDef": "Run switch, path and TSN tests against configured thresholds. The module name does not imply third-party certification.",
+        "laymanDef": "Run switch, path and TSN tests against configured thresholds. The module name does not imply third-party certification."
       },
       "history": {
         "term": "Results",
@@ -429,7 +408,7 @@
       "rfc2544": {
         "duration": {
           "perTestHelp": "Duration for each test iteration. Longer durations provide more accurate results but take more time.",
-          "trialsHelp": "Number of times to repeat each test point. More trials improve statistical accuracy.",
+          "trialsHelp": "Number of times to repeat the back-to-back and system recovery tests. The result is the average.",
           "warmupHelp": "Time to stabilize traffic flow before starting measurements."
         },
         "frameLoss": {
@@ -450,24 +429,20 @@
           "warmupHelp": "Warmup period before measurement begins."
         },
         "switch": {
-          "addressCountHelp": "Number of MAC addresses for learning/caching tests. RFC 2889 recommends testing at 1, 10, 100, 1000, 10000 addresses.",
-          "lossHelp": "Maximum acceptable frame loss percentage. RFC 2889 specifies 0%.",
-          "patternHelp": "How traffic is distributed across ports.",
-          "portCountHelp": "Number of switch ports to test."
+          "lossHelp": "Loss a trial may have and still count towards the throughput. RFC 2889 uses 0."
         }
       },
-      "rfc6349": {
+      "pathCheck": {
         "network": {
-          "maxRttHelp": "Maximum expected round-trip time.",
-          "minRttHelp": "Minimum expected round-trip time.",
-          "targetRateHelp": "Target throughput rate for TCP testing."
+          "maxRttHelp": "Highest baseline RTT that passes.",
+          "minRttHelp": "Lowest baseline RTT that passes. 0 for no lower limit.",
+          "targetRateHelp": "Payload rate to offer and to reach. 0 is what the line carries."
         },
         "tcp": {
-          "durationHelp": "Test duration in seconds.",
-          "modeHelp": "Direction of throughput testing.",
-          "mssHelp": "Maximum Segment Size for TCP.",
-          "rwndHelp": "TCP Receive Window size. Should be >= BDP for optimal throughput.",
-          "streamsHelp": "Number of parallel TCP connections."
+          "durationHelp": "Time at the target rate, in seconds.",
+          "mssHelp": "Payload of each frame.",
+          "rwndHelp": "TCP receive window of one connection. It passes when streams x window x 8 / RTT allows 90% of the target.",
+          "streamsHelp": "Connections sharing the path, each with its own window."
         }
       },
       "trafficgen": {
@@ -488,17 +463,14 @@
           "warmupHelp": "Warmup period before measuring."
         },
         "timing": {
-          "maxJitterHelp": "Highest jitter (mean deviation of the round trip) that passes, in nanoseconds.",
+          "maxMeanDeviationHelp": "Highest average distance of a round trip from the mean round trip that passes, in nanoseconds.",
           "maxLatencyHelp": "Highest round-trip latency that passes, in nanoseconds.",
           "maxLossHelp": "Highest share of frames that may be lost. 0 allows none."
         }
       },
       "y1564": {
         "bandwidth": {
-          "cbsHelp": "Committed Burst Size - maximum burst of traffic allowed at CIR before excess marking.",
-          "cirHelp": "Committed Information Rate - the guaranteed bandwidth that the service will always provide.",
-          "ebsHelp": "Excess Burst Size - maximum burst of excess traffic (beyond CIR) that may be allowed.",
-          "eirHelp": "Excess Information Rate - additional bandwidth available when network capacity permits (best-effort)."
+          "cirHelp": "Committed Information Rate - the guaranteed bandwidth that the service will always provide."
         },
         "duration": {
           "configStepHelp": "Duration for each step load (25%, 50%, 75%, 100% of CIR) during configuration test.",
@@ -508,27 +480,16 @@
           "help": "Select frame sizes to test. RFC 2544 recommends: 64, 128, 256, 512, 1024, 1280, 1518 bytes."
         },
         "sla": {
-          "fdHelp": "Maximum acceptable one-way Frame Delay (FD). Typical values: 5-50ms depending on service class.",
-          "fdvHelp": "Maximum acceptable Frame Delay Variation (FDV/jitter). Typical values: 2-10ms.",
+          "fdHelp": "Highest mean round-trip delay that passes (Y.1564 FTD, MEF MFD).",
+          "fdvHelp": "Highest 99.9 % quantile of round-trip delay minus the minimum that passes (Y.1564 FDV, MEF FDR). Y.1564 clause 8.2.2.3 calls the usefulness of a round-trip FDV questionable.",
           "flrHelp": "Maximum acceptable Frame Loss Ratio (FLR). Typical SLA values: 0.01% to 0.1%."
         }
       },
-      "y1731": {
+      "probe": {
         "measurement": {
-          "countHelp": "Number of measurement frames per interval.",
-          "durationHelp": "Total measurement duration.",
-          "frameSizeHelp": "OAM frame size for measurements.",
-          "intervalHelp": "Interval between measurement probes."
-        },
-        "mep": {
-          "megIdHelp": "Maintenance Entity Group identifier string.",
-          "megLevelHelp": "Maintenance Entity Group level (0-7). Higher = wider domain.",
-          "mepIdHelp": "Maintenance End Point identifier (1-8191)."
-        },
-        "oam": {
-          "ccmHelp": "Continuity Check Message interval per Y.1731.",
-          "priorityHelp": "802.1p priority value (0-7). 6-7 typically for OAM.",
-          "taggedTitle": "Add an IEEE 802.1Q VLAN tag with the selected priority to all Y.1731 OAM frames"
+          "countHelp": "Number of frames to send.",
+          "frameSizeHelp": "Ethernet frame size, at least 70 bytes.",
+          "intervalHelp": "Time between frames."
         }
       }
     }

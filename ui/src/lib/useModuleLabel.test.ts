@@ -14,11 +14,11 @@ describe('useModuleLabel', () => {
     ['benchmark', 'Throughput (RFC 2544)'],
     ['servicetest', 'Service activation (Y.1564)'],
     ['trafficgen', 'Traffic generator'],
-    ['measure', 'OAM (Y.1731)'],
-    ['certify', 'Compliance (RFC 2889 / 6349 / TSN)'],
+    ['measure', 'UDP probe'],
+    ['certify', 'Compliance (RFC 2889 / TSN)'],
     ['reflector', 'Reflector'],
     ['orchestrator', 'orchestrator'],
-    ['benchmark, measure', 'Throughput (RFC 2544), OAM (Y.1731)'],
+    ['benchmark, measure', 'Throughput (RFC 2544), UDP probe'],
   ])('names module %s as the rail does', async (id, want) => {
     await i18n.changeLanguage('en');
     const { result } = renderHook(() => useModuleLabel());

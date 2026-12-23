@@ -11,19 +11,61 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 )
 
-const maxPercent = 100.0
+const (
+	maxPercent = 100.0
 
-// validateTestSettings refuses a setting the step's test cannot honour, naming
+	// The segment sizes a path check can send: IPv4's minimum (RFC 9293) to the
+	// payload of a 9000-byte packet.
+	minMSS     = 536
+	maxMSS     = 8960
+	maxStreams = 64
+)
+
+// validateTestSettings refuses a setting the step's test cannot honor, naming
 // the field. A setting that was accepted and then ignored would leave the run
 // judged on something other than what was asked.
 func validateTestSettings(step RunPlanStep) error {
 	if step.Config == nil {
 		return nil
 	}
+	if rfc2544 := step.Config.RFC2544; rfc2544 != nil && IsRFC2544Test(step.TestType) {
+		return checkTrials(step.TestType, rfc2544.Trials)
+	}
 	if tsn := step.Config.TSN; tsn != nil && isTSNTest(step.TestType) {
 		return checkPercent("maxLossPct", "TSN loss limit", tsn.MaxLossPct)
 	}
+	if y1564 := step.Config.Y1564; y1564 != nil && IsServiceActivationTest(step.TestType) {
+		return checkBandwidthProfile(y1564)
+	}
+	if rfc2889 := step.Config.RFC2889; rfc2889 != nil && isRFC2889Test(step.TestType) {
+		return checkPercent("acceptableLoss", "acceptable loss", rfc2889.AcceptableLoss)
+	}
+	if path := step.Config.PathCheck; path != nil && isPathCheckTest(step.TestType) {
+		return checkPathCheck(path)
+	}
 	return nil
+}
+
+// RepeatsTrials reports whether an RFC 2544 test runs as often as its trials
+// setting says and averages. The others run once: a search or a sweep decides
+// how many trials it needs.
+func RepeatsTrials(testType string) bool {
+	return testType == "rfc2544_back_to_back" || testType == "rfc2544_system_recovery"
+}
+
+// checkTrials refuses a number of trials that testType would ignore (stem#2502).
+// 0 is "unset".
+func checkTrials(testType string, trials int) error {
+	switch {
+	case trials < 0:
+		return apierr.Invalid("trials", "The number of trials is below 0.",
+			"Choose 1 or more, or leave it out for the default of 3.")
+	case trials != 0 && !RepeatsTrials(testType):
+		return apierr.Invalid("trials", testType+" does not repeat its measurement.",
+			"Leave the number of trials out. It applies to rfc2544_back_to_back and rfc2544_system_recovery.")
+	default:
+		return nil
+	}
 }
 
 func checkPercent(field, name string, value float64) error {
@@ -62,4 +104,48 @@ func checkCIRFitsTheLine(steps []RunPlanStep, lineBps uint64) error {
 		}
 	}
 	return nil
+}
+
+// checkPathCheck refuses a path check no measurement could meet, or whose
+// frames cannot be sent. A size, window, stream count or duration of 0 is
+// "unset"; the RTT limits have no such reading, so the maximum must be given.
+func checkPathCheck(c *PathCheckTestConfig) error {
+	switch {
+	case c.TargetRateMbps < 0:
+		return apierr.Invalid("targetRateMbps", "The target rate is below 0 Mbps.",
+			"Set the rate the path should carry, or 0 for what the line carries.")
+	case c.MinRTTMs < 0:
+		return apierr.Invalid("minRTTMs", "The minimum RTT is below 0 ms.", "Set 0 for no lower limit.")
+	case c.MaxRTTMs <= 0 || c.MaxRTTMs < c.MinRTTMs:
+		return apierr.Invalid("maxRTTMs",
+			fmt.Sprintf("No path can meet a maximum RTT of %g ms with a minimum of %g ms.", c.MaxRTTMs, c.MinRTTMs),
+			"Set the highest baseline RTT that passes, above 0 and at least the minimum.")
+	case c.MSS != 0 && (c.MSS < minMSS || c.MSS > maxMSS):
+		return apierr.Invalid("mss",
+			fmt.Sprintf("The segment size %d is outside %d to %d bytes.", c.MSS, minMSS, maxMSS),
+			"Choose a size within that range, or 0 for the default of 1460.")
+	case c.ParallelStreams > maxStreams:
+		return apierr.Invalid("parallelStreams",
+			fmt.Sprintf("%d streams is above the limit of %d.", c.ParallelStreams, maxStreams),
+			"Choose 1 to 64 streams.")
+	}
+	return nil
+}
+
+// checkBandwidthProfile refuses the parts of a bandwidth profile that no test
+// here exercises. The service is tested at its CIR.
+func checkBandwidthProfile(c *Y1564TestConfig) error {
+	switch {
+	case c.EIR != 0:
+		return apierr.Invalid("eir", "Stem does not test the excess information rate yet.",
+			"Leave the EIR out: the service is tested at its CIR.")
+	case c.CBS != 0:
+		return apierr.Invalid("cbs", "Stem does not test burst sizes, which Y.1564 makes optional.",
+			"Leave the CBS out.")
+	case c.EBS != 0:
+		return apierr.Invalid("ebs", "Stem does not test burst sizes, which Y.1564 makes optional.",
+			"Leave the EBS out.")
+	default:
+		return nil
+	}
 }

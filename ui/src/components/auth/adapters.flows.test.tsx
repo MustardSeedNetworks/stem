@@ -132,7 +132,7 @@ describe('TOTP QR', () => {
 describe('account adapter', () => {
   it('begins TOTP enrolment, remembers the QR, and hands the screen the secret and URI', async () => {
     vi.mocked(api.totpBegin).mockResolvedValue(enrolmentFixture);
-    const adapter = createAccountAdapter(t, vi.fn());
+    const adapter = createAccountAdapter(t, vi.fn(), vi.fn());
 
     await expect(adapter.totp.begin('pw', signal)).resolves.toEqual({
       secret: 'S',
@@ -147,7 +147,10 @@ describe('account adapter', () => {
   it('removes TOTP with the password and code', async () => {
     vi.mocked(api.totpRemove).mockResolvedValue(undefined);
 
-    await createAccountAdapter(t, vi.fn()).totp.remove({ password: 'pw', code: '123456' }, signal);
+    await createAccountAdapter(t, vi.fn(), vi.fn()).totp.remove(
+      { password: 'pw', code: '123456' },
+      signal,
+    );
 
     expect(api.totpRemove).toHaveBeenCalledWith('pw', '123456', signal);
   });
@@ -161,7 +164,7 @@ describe('account adapter', () => {
       ),
     );
 
-    await createAccountAdapter(t, vi.fn()).signOut();
+    await createAccountAdapter(t, vi.fn(), vi.fn()).signOut();
 
     expect(useAuthStore.getState().isAuthenticated).toBe(false);
   });
@@ -176,7 +179,7 @@ describe('account adapter', () => {
       ),
     );
 
-    await expect(createAccountAdapter(t, vi.fn()).signOut()).rejects.toMatchObject({
+    await expect(createAccountAdapter(t, vi.fn(), vi.fn()).signOut()).rejects.toMatchObject({
       code: 'unavailable',
     });
     expect(useAuthStore.getState().isAuthenticated).toBe(true);

@@ -155,6 +155,11 @@ func TestRestoreCmdRoundTripKeepsThePreviousState(t *testing.T) {
 	if err := restoreCmd([]string{archive}, &stdout, io.Discard); err != nil {
 		t.Fatalf("restoreCmd: %v", err)
 	}
+	for _, want := range []string{"The runs in the backup were added", "API tokens are not restored"} {
+		if !strings.Contains(stdout.String(), want) {
+			t.Errorf("restore does not say %q:\n%s", want, stdout.String())
+		}
+	}
 
 	got, _ := os.ReadFile(filepath.Join(dir, "auth/credentials.sealed"))
 	if string(got) != `{"username":"admin","passwordHash":"hash"}` {

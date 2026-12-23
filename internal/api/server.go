@@ -110,6 +110,7 @@ import (
 
 	"github.com/MustardSeedNetworks/stem/internal/api/ratelimit"
 	"github.com/MustardSeedNetworks/stem/internal/api/sse"
+	"github.com/MustardSeedNetworks/stem/internal/apitoken"
 	"github.com/MustardSeedNetworks/stem/internal/auth"
 	"github.com/MustardSeedNetworks/stem/internal/ifapproval"
 	"github.com/MustardSeedNetworks/stem/internal/license"
@@ -213,6 +214,7 @@ type Server struct {
 	restartRequests   chan struct{}                       // an administrator's restart (handleServiceRestart), taken by RunContext
 	runs              *runstore.Store                     // Ended runs, kept on disk
 	runWrites         sync.WaitGroup                      // Writes to runs still going to disk; Shutdown waits for them
+	apiTokens         *apitoken.Store                     // API tokens, kept as hashes
 	background        *BackgroundComponents               // Run-scoped long-lived goroutines (reflector-stats SSE publisher); ordered Start/Stop (background.go)
 
 	// executorResolver maps a module name to a factory producing a
@@ -509,7 +511,7 @@ const contentSecurityPolicy = "default-src 'self'; script-src 'self'; style-src 
 // headers every response carries.
 func (s *Server) setupRoutes() error {
 	reg := s.newRegistrar()
-	reg.RegisterAll(s.routes(reg))
+	reg.RegisterAll(withScopes(s.routes(reg)))
 	h, err := s.wrapTransport(reg.Handler())
 	if err != nil {
 		return err
@@ -563,6 +565,10 @@ func spaFallbackHandler(staticFS fs.FS) http.HandlerFunc {
 
 func (s *Server) authMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if value, present := presentedAPIToken(r); present {
+			s.admitAPIToken(w, r, value, next)
+			return
+		}
 		authErr := s.requireAuth(r)
 		if authErr != nil {
 			// Audit log the authentication failure.
@@ -582,8 +588,12 @@ func (s *Server) requireAuth(r *http.Request) error {
 // extractClaims verifies the request's session: the access-token cookie
 // first, then a bearer header (the local CLI credential, or an API client
 // holding an access token). The local CLI credential is a bearer only; a copy
-// in the cookie is refused.
+// in the cookie is refused. A request with an API token has no session here,
+// whatever cookies came with it.
 func (s *Server) extractClaims(r *http.Request) (session.Claims, error) {
+	if _, present := presentedAPIToken(r); present {
+		return session.Claims{}, errTokenIsNoSession
+	}
 	claims, err := s.sessions.AuthenticateRequest(r)
 	switch {
 	case errors.Is(err, session.ErrNoToken):

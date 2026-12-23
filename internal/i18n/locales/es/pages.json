@@ -4,8 +4,8 @@
     "label": "Throughput (RFC 2544)"
   },
   "certify": {
-    "description": "Reenvío RFC 2889, throughput TCP RFC 6349 y latency de ida y vuelta frente a límites TSN.",
-    "label": "Conformidad (RFC 2889 / 6349 / TSN)"
+    "description": "Reenvío RFC 2889 entre dos puertos, comprobaciones de ruta UDP y latency de ida y vuelta frente a límites TSN.",
+    "label": "Conformidad (RFC 2889 / TSN)"
   },
   "history": {
     "description": "Ejecuciones completadas por este Stem, las mismas en todos los navegadores.",
@@ -43,12 +43,13 @@
     "interface": "Interfaz",
     "peer": "Reflector",
     "startedBy": "Iniciada por",
+    "byToken": "{{user}}, con el token de API {{token}}",
     "version": "Versión de Stem",
     "loading": "Cargando ejecuciones"
   },
   "measure": {
-    "description": "Medición Y.1731 OAM de retardo / pérdida / pérdida sintética.",
-    "label": "OAM (Y.1731)"
+    "description": "Retardo de ida y vuelta y pérdida, sonda UDP.",
+    "label": "Sonda UDP"
   },
   "reflector": {
     "description": "Reflector de bucle: devuelve las tramas al test master para la medición de extremo a extremo.",

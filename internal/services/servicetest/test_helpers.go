@@ -62,19 +62,9 @@ func DefaultCIRMbpsForTest() float64 {
 	return defaultCIRMbps
 }
 
-// DefaultEIRMbpsForTest exposes default EIR Mbps.
-func DefaultEIRMbpsForTest() float64 {
-	return defaultEIRMbps
-}
-
 // DefaultMEFConfigDurationSecForTest exposes default MEF config duration.
 func DefaultMEFConfigDurationSecForTest() uint32 {
 	return defaultMEFConfigDurationSec
-}
-
-// DefaultAvailabilityPctForTest exposes default availability percentage.
-func DefaultAvailabilityPctForTest() float64 {
-	return defaultAvailabilityPct
 }
 
 // DefaultPerfDurationSecForTest exposes default performance duration in seconds.

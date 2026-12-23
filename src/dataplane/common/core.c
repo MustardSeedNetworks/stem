@@ -849,7 +849,7 @@ int rfc2544_run(rfc2544_ctx_t *ctx)
         break;
 
         /*
-         * Extended test types (RFC 2889, RFC 6349, Y.1731, MEF, TSN)
+         * Extended test types (RFC 2889, path checks, UDP probe, MEF, TSN)
          * are implemented in their respective source files and can be
          * called directly. Full dispatch integration requires adding
          * configuration structures to rfc2544_config_t.
@@ -1143,8 +1143,9 @@ int run_trial_mix(rfc2544_ctx_t *ctx, const imix_config_t *mix, double rate_pct,
         }
 
         /* TX: send every frame the pacer says is due */
-        uint64_t       tx_ts;
-        const uint32_t burst = pacing_wait(pacer, TX_BURST_MAX, &tx_ts);
+        uint64_t              tx_ts;
+        const uint32_t        burst        = pacing_wait(pacer, TX_BURST_MAX, &tx_ts);
+        const imix_schedule_t before_burst = schedule;
         for (uint32_t i = 0; i < burst; i++) {
             const uint32_t entry  = imix_schedule_next(&schedule);
             const size_t   offset = (uint8_t *)templates.payloads[entry] - templates.buffers[entry];
@@ -1161,6 +1162,11 @@ int run_trial_mix(rfc2544_ctx_t *ctx, const imix_config_t *mix, double rate_pct,
         }
 
         int sent = ctx->platform->send_batch(wctx, tx_pkts, (int)burst);
+        if (sent < (int)burst) {
+            /* A frame that did not go out is the next one due, or the mix on the
+             * wire drifts from its ratio. */
+            imix_schedule_unsend(&schedule, &before_burst, sent > 0 ? (uint32_t)sent : 0);
+        }
         if (sent > 0 && in_measurement) {
             if (packets_sent == 0) {
                 rx.measured_from_ns = tx_ts;
@@ -1230,7 +1236,7 @@ int run_trial_mix(rfc2544_ctx_t *ctx, const imix_config_t *mix, double rate_pct,
 }
 
 /**
- * Run a trial with custom signature (for Y.1564, Y.1731, MEF, TSN, etc.)
+ * Run a trial with custom signature (for Y.1564, UDP probe, MEF, TSN, etc.)
  *
  * @param ctx Test context
  * @param frame_size Frame size in bytes
@@ -1664,7 +1670,7 @@ int run_burst(rfc2544_ctx_t *ctx, uint32_t frame_size, uint64_t frames, burst_ou
 
 /**
  * Send exactly count frames, one every interval_ms, and collect their replies
- * (Y.1731 DMM, SLM and LBM). A rate and duration cannot express this: a
+ * (the UDP probe). A rate and duration cannot express this: a
  * probe rate is far below any line-rate percentage the pacer resolves, and
  * the frame count then follows the duration instead of the configuration
  * (#1736). A reply is awaited until the next probe's slot, and the last one

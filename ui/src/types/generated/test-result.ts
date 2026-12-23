@@ -40,9 +40,9 @@ export interface RunPlanStep {
 export interface TestConfig {
   rfc2544?: RFC2544TestConfig;
   rfc2889?: RFC2889TestConfig;
-  rfc6349?: RFC6349TestConfig;
+  pathCheck?: PathCheckTestConfig;
   y1564?: Y1564TestConfig;
-  y1731?: Y1731TestConfig;
+  probe?: ProbeTestConfig;
   tsn?: TSNTestConfig;
   trafficGen?: TrafficGenTestConfig;
 }
@@ -64,12 +64,9 @@ export interface RFC2889TestConfig {
   frameSize: number;
   duration: number;
   warmup: number;
-  addressCount: number;
   acceptableLoss: number;
-  portCount: number;
-  pattern: number;
 }
-export interface RFC6349TestConfig {
+export interface PathCheckTestConfig {
   targetRateMbps: number;
   minRTTMs: number;
   maxRTTMs: number;
@@ -77,13 +74,12 @@ export interface RFC6349TestConfig {
   duration: number;
   parallelStreams: number;
   mss: number;
-  mode: number;
 }
 export interface Y1564TestConfig {
   cir: number;
-  eir: number;
-  cbs: number;
-  ebs: number;
+  eir?: number;
+  cbs?: number;
+  ebs?: number;
   frameSizes: number[];
   emix?: FrameMixEntry[];
   configStepDuration: number;
@@ -92,24 +88,17 @@ export interface Y1564TestConfig {
   fdThreshold: number;
   fdvThreshold: number;
 }
-export interface Y1731TestConfig {
-  mepId: number;
-  megLevel: number;
-  megId: string;
-  ccmInterval: number;
-  priority: number;
-  duration: number;
-  intervalMs: number;
-  count: number;
+export interface ProbeTestConfig {
   frameSize: number;
-  priorityTagged: boolean;
+  count: number;
+  intervalMs: number;
 }
 export interface TSNTestConfig {
   duration: number;
   warmup: number;
   frameSize: number;
   maxLatencyNs: number;
-  maxJitterNs: number;
+  maxMeanDeviationNs: number;
   maxLossPct: number;
 }
 export interface TrafficGenTestConfig {

@@ -152,9 +152,6 @@ func TestBuildRFC2889ConfigDefaults(t *testing.T) {
 	if config.WarmupSec != defaultRFC2889WarmupSec {
 		t.Errorf("WarmupSec = %d, want %d", config.WarmupSec, defaultRFC2889WarmupSec)
 	}
-	if config.AddressCount != defaultRFC2889AddressCt {
-		t.Errorf("AddressCount = %d, want %d", config.AddressCount, defaultRFC2889AddressCt)
-	}
 	if config.DurationSec != defaultRFC2889Duration {
 		t.Errorf("DurationSec = %d, want %d", config.DurationSec, defaultRFC2889Duration)
 	}
@@ -184,10 +181,7 @@ func TestBuildRFC2889ConfigCustomParams(t *testing.T) {
 		Duration:  0,
 		Params: map[string]any{
 			"warmup_sec":          uint32(10),
-			"address_count":       uint32(4096),
 			"acceptable_loss_pct": 0.5,
-			"port_count":          uint32(4),
-			"pattern":             uint32(1),
 			"duration_sec":        uint32(90),
 		},
 	}
@@ -199,25 +193,16 @@ func TestBuildRFC2889ConfigCustomParams(t *testing.T) {
 	if config.WarmupSec != 10 {
 		t.Errorf("WarmupSec = %d, want 10", config.WarmupSec)
 	}
-	if config.AddressCount != 4096 {
-		t.Errorf("AddressCount = %d, want 4096", config.AddressCount)
-	}
 	if config.AcceptableLossPct != 0.5 {
 		t.Errorf("AcceptableLossPct = %f, want 0.5", config.AcceptableLossPct)
-	}
-	if config.PortCount != 4 {
-		t.Errorf("PortCount = %d, want 4", config.PortCount)
-	}
-	if config.Pattern != 1 {
-		t.Errorf("Pattern = %d, want 1", config.Pattern)
 	}
 	if config.DurationSec != 90 {
 		t.Errorf("DurationSec = %d, want 90", config.DurationSec)
 	}
 }
 
-// TestBuildRFC6349Config tests the buildRFC6349Config function.
-func TestBuildRFC6349ConfigDefaults(t *testing.T) {
+// TestBuildPathCheckConfig tests the buildPathCheckConfig function.
+func TestBuildPathCheckConfigDefaults(t *testing.T) {
 	cfg := &modtypes.TestConfig{
 		Interface: "lo",
 		FrameSize: 1500,
@@ -225,31 +210,31 @@ func TestBuildRFC6349ConfigDefaults(t *testing.T) {
 		Params:    nil,
 	}
 
-	config := buildRFC6349Config(cfg)
+	config := buildPathCheckConfig(cfg)
 	if config == nil {
-		t.Fatal("buildRFC6349Config returned nil")
+		t.Fatal("buildPathCheckConfig returned nil")
 	}
-	if config.TargetRateMbps != defaultRFC6349TargetRate {
-		t.Errorf("TargetRateMbps = %f, want %f", config.TargetRateMbps, defaultRFC6349TargetRate)
+	if config.TargetRateMbps != defaultPathCheckTargetRate {
+		t.Errorf("TargetRateMbps = %f, want %f", config.TargetRateMbps, defaultPathCheckTargetRate)
 	}
-	if config.MinRTTMs != defaultRFC6349MinRTTMs {
-		t.Errorf("MinRTTMs = %f, want %f", config.MinRTTMs, defaultRFC6349MinRTTMs)
+	if config.MinRTTMs != defaultPathCheckMinRTTMs {
+		t.Errorf("MinRTTMs = %f, want %f", config.MinRTTMs, defaultPathCheckMinRTTMs)
 	}
-	if config.MaxRTTMs != defaultRFC6349MaxRTTMs {
-		t.Errorf("MaxRTTMs = %f, want %f", config.MaxRTTMs, defaultRFC6349MaxRTTMs)
+	if config.MaxRTTMs != defaultPathCheckMaxRTTMs {
+		t.Errorf("MaxRTTMs = %f, want %f", config.MaxRTTMs, defaultPathCheckMaxRTTMs)
 	}
-	if config.RWNDSize != defaultRFC6349RWND {
-		t.Errorf("RWNDSize = %d, want %d", config.RWNDSize, defaultRFC6349RWND)
+	if config.RWNDSize != defaultPathCheckRWND {
+		t.Errorf("RWNDSize = %d, want %d", config.RWNDSize, defaultPathCheckRWND)
 	}
-	if config.MSS != defaultRFC6349MSS {
-		t.Errorf("MSS = %d, want %d", config.MSS, defaultRFC6349MSS)
+	if config.MSS != defaultPathCheckMSS {
+		t.Errorf("MSS = %d, want %d", config.MSS, defaultPathCheckMSS)
 	}
-	if config.DurationSec != defaultRFC6349Duration {
-		t.Errorf("DurationSec = %d, want %d", config.DurationSec, defaultRFC6349Duration)
+	if config.DurationSec != defaultPathCheckDuration {
+		t.Errorf("DurationSec = %d, want %d", config.DurationSec, defaultPathCheckDuration)
 	}
 }
 
-func TestBuildRFC6349ConfigCustomDuration(t *testing.T) {
+func TestBuildPathCheckConfigCustomDuration(t *testing.T) {
 	cfg := &modtypes.TestConfig{
 		Interface: "lo",
 		FrameSize: 1500,
@@ -257,16 +242,16 @@ func TestBuildRFC6349ConfigCustomDuration(t *testing.T) {
 		Params:    map[string]any{},
 	}
 
-	config := buildRFC6349Config(cfg)
+	config := buildPathCheckConfig(cfg)
 	if config == nil {
-		t.Fatal("buildRFC6349Config returned nil")
+		t.Fatal("buildPathCheckConfig returned nil")
 	}
 	if config.DurationSec != 60 {
 		t.Errorf("DurationSec = %d, want 60", config.DurationSec)
 	}
 }
 
-func TestBuildRFC6349ConfigCustomParams(t *testing.T) {
+func TestBuildPathCheckConfigCustomParams(t *testing.T) {
 	cfg := &modtypes.TestConfig{
 		Interface: "lo",
 		FrameSize: 1500,
@@ -278,14 +263,13 @@ func TestBuildRFC6349ConfigCustomParams(t *testing.T) {
 			"rwnd_size":        uint32(131072),
 			"parallel_streams": uint32(4),
 			"mss":              uint32(8960),
-			"mode":             uint32(1),
 			"duration_sec":     uint32(45),
 		},
 	}
 
-	config := buildRFC6349Config(cfg)
+	config := buildPathCheckConfig(cfg)
 	if config == nil {
-		t.Fatal("buildRFC6349Config returned nil")
+		t.Fatal("buildPathCheckConfig returned nil")
 	}
 	if config.TargetRateMbps != 1000.0 {
 		t.Errorf("TargetRateMbps = %f, want 1000.0", config.TargetRateMbps)
@@ -304,9 +288,6 @@ func TestBuildRFC6349ConfigCustomParams(t *testing.T) {
 	}
 	if config.MSS != 8960 {
 		t.Errorf("MSS = %d, want 8960", config.MSS)
-	}
-	if config.Mode != 1 {
-		t.Errorf("Mode = %d, want 1", config.Mode)
 	}
 	if config.DurationSec != 45 {
 		t.Errorf("DurationSec = %d, want 45", config.DurationSec)
@@ -348,11 +329,11 @@ func TestBuildTSNConfig(t *testing.T) {
 				FrameSize: 0,
 				Duration:  0,
 				Params: map[string]any{
-					"warmup_sec":     uint32(10),
-					"max_latency_ns": uint32(500000),
-					"max_jitter_ns":  uint32(50000),
-					"frame_size":     uint32(256),
-					"duration_sec":   uint32(90),
+					"warmup_sec":            uint32(10),
+					"max_latency_ns":        uint32(500000),
+					"max_mean_deviation_ns": uint32(50000),
+					"frame_size":            uint32(256),
+					"duration_sec":          uint32(90),
 				},
 			},
 			validate: assertTSNCustomParams,
@@ -393,8 +374,8 @@ func assertTSNDefaults(t *testing.T, config *dataplane.TSNConfig) {
 	if config.MaxLatencyNs != defaultTSNMaxLatencyNs {
 		t.Errorf("MaxLatencyNs = %d, want %d", config.MaxLatencyNs, defaultTSNMaxLatencyNs)
 	}
-	if config.MaxJitterNs != defaultTSNMaxJitterNs {
-		t.Errorf("MaxJitterNs = %d, want %d", config.MaxJitterNs, defaultTSNMaxJitterNs)
+	if config.MaxMeanDeviationNs != defaultTSNMaxMeanDevNs {
+		t.Errorf("MaxMeanDeviationNs = %d, want %d", config.MaxMeanDeviationNs, defaultTSNMaxMeanDevNs)
 	}
 	if config.DurationSec != defaultTSNDuration {
 		t.Errorf("DurationSec = %d, want %d", config.DurationSec, defaultTSNDuration)
@@ -424,8 +405,8 @@ func assertTSNCustomParams(t *testing.T, config *dataplane.TSNConfig) {
 	if config.MaxLatencyNs != 500000 {
 		t.Errorf("MaxLatencyNs = %d, want 500000", config.MaxLatencyNs)
 	}
-	if config.MaxJitterNs != 50000 {
-		t.Errorf("MaxJitterNs = %d, want 50000", config.MaxJitterNs)
+	if config.MaxMeanDeviationNs != 50000 {
+		t.Errorf("MaxMeanDeviationNs = %d, want 50000", config.MaxMeanDeviationNs)
 	}
 	if config.FrameSize != 256 {
 		t.Errorf("FrameSize = %d, want 256", config.FrameSize)
@@ -501,7 +482,7 @@ func TestExecuteNilConfig(t *testing.T) {
 
 	validTests := []string{
 		"rfc2889_forwarding",
-		"rfc6349_throughput",
+		"pathcheck_throughput",
 		"tsn_latency",
 	}
 
@@ -575,8 +556,8 @@ func TestExecutorModuleEmbedding(t *testing.T) {
 	}
 
 	types := exec.TestTypes()
-	if len(types) != 8 {
-		t.Errorf("TestTypes() returned %d types, want 8", len(types))
+	if len(types) != 4 {
+		t.Errorf("TestTypes() returned %d types, want 4", len(types))
 	}
 
 	if !exec.CanRun("rfc2889_forwarding") {
@@ -594,12 +575,8 @@ func TestExecuteAllTestTypes(t *testing.T) {
 
 	allTests := []string{
 		"rfc2889_forwarding",
-		"rfc2889_caching",
-		"rfc2889_learning",
-		"rfc2889_broadcast",
-		"rfc2889_congestion",
-		"rfc6349_throughput",
-		"rfc6349_path",
+		"pathcheck_throughput",
+		"pathcheck_rtt",
 		"tsn_latency",
 	}
 
@@ -665,10 +642,8 @@ func TestExecuteRFC2889WithParams(t *testing.T) {
 			},
 		},
 		{
-			name: "custom address count",
-			params: map[string]any{
-				"address_count": uint32(16384),
-			},
+			name:   "custom address count",
+			params: map[string]any{},
 		},
 		{
 			name: "acceptable loss pct",
@@ -686,9 +661,7 @@ func TestExecuteRFC2889WithParams(t *testing.T) {
 		{
 			name: "float64 params (JSON style)",
 			params: map[string]any{
-				"warmup_sec":    5.0,
-				"address_count": 8192.0,
-				"port_count":    4.0,
+				"warmup_sec": 5.0,
 			},
 		},
 	}
@@ -714,8 +687,8 @@ func TestExecuteRFC2889WithParams(t *testing.T) {
 	}
 }
 
-// TestExecuteRFC6349WithParams tests RFC 6349 execution with various parameters.
-func TestExecuteRFC6349WithParams(t *testing.T) {
+// TestExecutePathCheckWithParams tests path check execution with various parameters.
+func TestExecutePathCheckWithParams(t *testing.T) {
 	testCtx := dataplane.NewTestContext()
 	exec := NewExecutorWithDataplane(testCtx)
 
@@ -769,13 +742,13 @@ func TestExecuteRFC6349WithParams(t *testing.T) {
 				Params:    tc.params,
 			}
 
-			result, _ := exec.Execute("rfc6349_throughput", cfg)
+			result, _ := exec.Execute("pathcheck_throughput", cfg)
 			if result == nil {
 				t.Fatal("Execute returned nil result")
 			}
 
-			if result.TestType != "rfc6349_throughput" {
-				t.Errorf("TestType = %q, want rfc6349_throughput", result.TestType)
+			if result.TestType != "pathcheck_throughput" {
+				t.Errorf("TestType = %q, want pathcheck_throughput", result.TestType)
 			}
 		})
 	}
@@ -797,8 +770,8 @@ func TestExecuteTSNWithParams(t *testing.T) {
 		{
 			name: "custom latency/jitter",
 			params: map[string]any{
-				"max_latency_ns": uint32(500000),
-				"max_jitter_ns":  uint32(50000),
+				"max_latency_ns":        uint32(500000),
+				"max_mean_deviation_ns": uint32(50000),
 			},
 		},
 		{

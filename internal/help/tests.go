@@ -24,20 +24,12 @@ func GetAllTests() map[string]TestHelp {
 
 		// RFC 2889 Tests
 		"rfc2889_forwarding": rfc2889Forwarding(),
-		"rfc2889_caching":    rfc2889AddressCache(),
-		"rfc2889_learning":   rfc2889LearningRate(),
-		"rfc2889_broadcast":  rfc2889Broadcast(),
-		"rfc2889_congestion": rfc2889Congestion(),
 
-		// RFC 6349 Tests
-		"rfc6349_throughput": rfc6349TCPThroughput(),
-		"rfc6349_path":       rfc6349PathAnalysis(),
+		// Path checks
+		"pathcheck_throughput": pathCheckThroughput(),
+		"pathcheck_rtt":        pathCheckRTT(),
 
-		// Y.1731 Tests
-		"y1731_delay":    y1731FrameDelay(),
-		"y1731_loss":     y1731FrameLoss(),
-		"y1731_slm":      y1731SyntheticLoss(),
-		"y1731_loopback": y1731Loopback(),
+		"udp_probe": udpProbe(),
 
 		// MEF Tests
 		"mef_config": mefConfig(),

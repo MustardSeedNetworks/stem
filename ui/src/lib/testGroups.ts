@@ -11,18 +11,18 @@ export type TestGroup =
   | 'rfc2544'
   | 'y1564'
   | 'trafficgen'
-  | 'y1731'
+  | 'probe'
   | 'rfc2889'
-  | 'rfc6349'
+  | 'pathCheck'
   | 'tsn';
 
 const belongsTo: Record<TestGroup, (id: string) => boolean> = {
   rfc2544: (id) => id.startsWith('rfc2544'),
   y1564: (id) => id.startsWith('y1564') || id.startsWith('mef'),
   trafficgen: (id) => id.startsWith('trafficgen_') || id === 'custom_stream',
-  y1731: (id) => id.startsWith('y1731'),
+  probe: (id) => id === 'udp_probe',
   rfc2889: (id) => id.startsWith('rfc2889'),
-  rfc6349: (id) => id.startsWith('rfc6349'),
+  pathCheck: (id) => id.startsWith('pathcheck_'),
   tsn: (id) => id.startsWith('tsn_'),
 };
 

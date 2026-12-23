@@ -5,7 +5,7 @@
  * string would still render English and fail.
  *
  * Y.1564's vocabulary is where the do-not-translate rule earns its keep: CIR,
- * EIR, FLR and the standard's own name are terms an operator matches against
+ * FLR and the standard's own name are terms an operator matches against
  * a service order, not words to render into Spanish.
  */
 import { render, screen, waitFor } from '@testing-library/react';
@@ -45,7 +45,7 @@ describe('Y1564ConfigForm — i18n', () => {
     renderForm();
 
     expect(screen.getByText('CIR (Mbps)')).toBeInTheDocument();
-    expect(screen.getByText('EIR (Mbps)')).toBeInTheDocument();
+    expect(screen.queryByText(/EIR|CBS|EBS/)).not.toBeInTheDocument();
   });
 });
 
@@ -99,7 +99,7 @@ describe('Y1564ConfigForm — store sync', () => {
       />,
     );
 
-    const fdv = screen.getByLabelText(/Max Jitter/);
+    const fdv = screen.getByLabelText(/Max FDV/);
     await userEvent.clear(fdv);
     await userEvent.type(fdv, '20');
 

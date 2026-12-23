@@ -11,7 +11,7 @@ export const tsnTests: Record<string, TestHelp> = {
     name: 'TSN Round-Trip Latency Test',
     standard: 'Your limits',
     category: 'TSN',
-    summary: 'Measures round-trip latency, jitter and frame loss against your limits.',
+    summary: 'Measures round-trip latency, its mean deviation and frame loss against your limits.',
     techDesc:
       'Sends frames at 50% of line rate to the reflector and times each round trip. It does not measure 802.1Qbv gate times or 802.1AS clock synchronization: that needs a NIC with a PTP hardware clock and hardware receive timestamps at the receiving end of the scheduled link, synchronized to the switch, and its gate schedule.',
     laymanDesc:
@@ -55,12 +55,12 @@ export const tsnTests: Record<string, TestHelp> = {
         laymanDesc: 'Longest allowed trip there and back (in billionths of a second)',
       },
       {
-        name: 'Max Jitter',
-        setting: 'tsn.maxJitterNs',
+        name: 'Max Mean Deviation',
+        setting: 'tsn.maxMeanDeviationNs',
         type: 'integer (nanoseconds)',
         defaultValue: '100000',
         required: false,
-        techDesc: 'Highest mean deviation of the latency that passes',
+        techDesc: 'Highest average distance of a latency from the mean latency',
         laymanDesc: 'How much the trip time may vary',
       },
       {
@@ -81,7 +81,7 @@ export const tsnTests: Record<string, TestHelp> = {
         badMeaning: 'At least one frame took too long',
       },
       {
-        name: 'Jitter',
+        name: 'Mean Deviation',
         unit: 'nanoseconds',
         goodRange: 'Within the limit',
         badMeaning: 'The delay varies too much',
@@ -93,7 +93,7 @@ export const tsnTests: Record<string, TestHelp> = {
         badMeaning: 'Frames did not come back',
       },
     ],
-    passCriteria: 'Maximum latency, jitter and frame loss are all within their limits',
+    passCriteria: 'Maximum latency, mean deviation and frame loss are all within their limits',
     failMeaning:
       'A frame took longer than the limit, the delay varied more than the limit, or too many frames were lost',
     examples: [

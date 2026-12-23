@@ -214,16 +214,16 @@ func TestEstimateStepSecondsCountsEverySize(t *testing.T) {
 		sizes []uint32
 		want  int64
 	}{
-		{name: "seven sizes", sizes: []uint32{64, 128, 256, 512, 1024, 1280, 1518}, want: 7 * 12 * 2},
-		{name: "one size", sizes: []uint32{1518}, want: 12 * 2},
-		{name: "no sizes runs once at the module default", sizes: nil, want: 12 * 2},
+		{name: "seven sizes", sizes: []uint32{64, 128, 256, 512, 1024, 1280, 1518}, want: 7 * 120},
+		{name: "one size", sizes: []uint32{1518}, want: 120},
+		{name: "no sizes runs once at the module default", sizes: nil, want: 120},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			step := RunPlanStep{
 				TestType: "rfc2544_throughput",
 				Config: &TestConfig{RFC2544: &RFC2544TestConfig{
-					Duration: 10, Warmup: 2, Trials: 2, FrameSizes: tc.sizes,
+					Duration: 10, Warmup: 2, Resolution: 0.1, FrameSizes: tc.sizes,
 				}},
 			}
 			got := estimateStepSeconds(step)

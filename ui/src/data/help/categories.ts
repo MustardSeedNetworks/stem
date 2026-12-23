@@ -40,40 +40,34 @@ at progressive load levels and over extended duration.`,
     id: 'rfc2889',
     name: 'RFC 2889',
     fullName: 'Benchmarking Methodology for LAN Switching Devices',
-    summary: 'Tests specifically for switch/bridge performance characteristics.',
-    description: `RFC 2889 extends RFC 2544 for testing LAN switches. These tests
-measure switch-specific characteristics like forwarding rate across multiple ports,
-MAC address table capacity, learning rate, and congestion handling.`,
-    tests: [
-      'rfc2889_forwarding',
-      'rfc2889_caching',
-      'rfc2889_learning',
-      'rfc2889_broadcast',
-      'rfc2889_congestion',
-    ],
-    whenToUse: 'Switch validation, data center planning, MAC table capacity verification',
+    summary: 'Throughput and forwarding rates between two switch ports.',
+    description: `RFC 2889 extends RFC 2544 for LAN switches. Stem measures the throughput and
+forwarding rates between two ports. The tests that need three or four ports, for
+address caching, address learning and congestion control, are not available.`,
+    tests: ['rfc2889_forwarding'],
+    whenToUse: 'Checking a switch between two ports',
   },
-  rfc6349: {
-    id: 'rfc6349',
-    name: 'RFC 6349',
-    fullName: 'Framework for TCP Throughput Testing',
-    summary: 'Tests that measure real TCP application performance.',
-    description: `RFC 6349 provides methodology for testing TCP throughput, which
-represents actual application performance. These tests measure achievable TCP throughput
-and help identify network factors affecting TCP performance.`,
-    tests: ['rfc6349_throughput', 'rfc6349_path'],
-    whenToUse: 'Application performance testing, WAN optimization, TCP troubleshooting',
+  pathcheck: {
+    id: 'pathcheck',
+    name: 'Path (UDP)',
+    fullName: 'Path Checks with UDP Frames',
+    summary: "Checks of a path's rate, delay and loss against your limits.",
+    description: `These tests send UDP frames the size of a TCP segment and compare the rate that
+comes back, the round-trip time and the receive window with your limits. They use
+formulas from RFC 6349 but open no TCP connection, so they do not measure what a
+TCP transfer achieves.`,
+    tests: ['pathcheck_throughput', 'pathcheck_rtt'],
+    whenToUse: 'Checking that a WAN path carries its rate, and that TCP windows suit it',
   },
-  y1731: {
-    id: 'y1731',
-    name: 'Y.1731',
-    fullName: 'OAM Functions and Mechanisms for Ethernet Networks',
-    summary: 'Operations, Administration, and Maintenance for carrier ethernet.',
-    description: `ITU-T Y.1731 defines OAM functions for monitoring and maintaining
-ethernet services. These tools provide in-service monitoring capabilities including
-delay measurement, loss measurement, and connectivity verification.`,
-    tests: ['y1731_delay', 'y1731_loss', 'y1731_slm', 'y1731_loopback'],
-    whenToUse: 'Production monitoring, SLA verification, fault isolation',
+  probe: {
+    id: 'probe',
+    name: 'UDP probe',
+    fullName: 'Round-Trip Delay and Loss, UDP Probe',
+    summary: 'Round-trip delay and loss with a light stream of UDP frames.',
+    description: `The probe sends UDP frames to the reflector and times them. It is not Ethernet
+OAM (ITU-T G.8013/Y.1731) and cannot test a MEP.`,
+    tests: ['udp_probe'],
+    whenToUse: 'Checking reachability, and round-trip delay without loading the link',
   },
   mef: {
     id: 'mef',
@@ -84,16 +78,17 @@ delay measurement, loss measurement, and connectivity verification.`,
 testing methodologies for carrier ethernet. These tests validate services against
 MEF specifications including bandwidth profiles and Class of Service.`,
     tests: ['mef_config', 'mef_perf', 'mef'],
-    whenToUse: 'MEF service validation, multi-CoS testing, carrier acceptance',
+    whenToUse: 'Checking a carrier ethernet service at its CIR',
   },
   tsn: {
     id: 'tsn',
     name: 'TSN',
     fullName: 'Time-Sensitive Networking',
-    summary: 'Round-trip latency, jitter and loss against the limits of a time-sensitive network.',
+    summary:
+      'Round-trip latency, mean deviation and loss against the limits of a time-sensitive network.',
     description: `Time-Sensitive Networking (IEEE 802.1) bounds how long a frame may take. This
 test sends frames through the network to a reflector and back, and compares their
-round-trip latency, jitter and frame loss with your limits. It does not measure 802.1Qbv gate
+round-trip latency, its mean deviation and frame loss with your limits. It does not measure 802.1Qbv gate
 times or 802.1AS clock synchronization.`,
     tests: ['tsn_latency'],
     whenToUse: 'Checking the delay of industrial automation and automotive Ethernet links',

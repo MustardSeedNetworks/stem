@@ -67,11 +67,11 @@ func TestSearchLimitedByTheMasterIsNotAPass(t *testing.T) {
 		{"no rate without loss", &ThroughputResultCLI{}, modtypes.VerdictFail},
 		{
 			"forwarding found",
-			&RFC2889ForwardingResult{FramesTx: 10, FramesRx: 10, MaxRateFps: 1000}, modtypes.VerdictPass,
+			&RFC2889ForwardingResult{FramesTx: 10, FramesRx: 10, ThroughputFps: 1000}, modtypes.VerdictPass,
 		},
 		{
 			"forwarding, master limited",
-			&RFC2889ForwardingResult{FramesTx: 10, FramesRx: 10, MaxRateFps: 1000, GeneratorLimited: true},
+			&RFC2889ForwardingResult{FramesTx: 10, FramesRx: 10, ThroughputFps: 1000, GeneratorLimited: true},
 			modtypes.VerdictInconclusive,
 		},
 	} {

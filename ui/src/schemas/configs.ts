@@ -1,7 +1,7 @@
 /**
  * Valibot schemas for the stem test-configuration forms.
  *
- * Each ConfigForm (RFC 2544/2889/6349, Y.1564/1731, TSN, TrafficGen)
+ * Each ConfigForm (RFC 2544/2889/6349, Y.1564, UDP probe, TSN, TrafficGen)
  * used to embed validation only via HTML5 min/max attributes — a
  * browser hint that's bypassed by copy-paste or programmatic input.
  * These schemas mirror the bounds the JSX already declared, plus the
@@ -24,14 +24,6 @@ import { MIN_EXTENDED_FRAME_SIZE } from '../forms/frameSizes';
 // =============================================================================
 // Reusable field schemas
 // =============================================================================
-
-/** Priority Code Point per IEEE 802.1p: 0-7. */
-const PCPSchema = v.pipe(
-  v.number('PCP must be a number'),
-  v.integer('PCP must be an integer'),
-  v.minValue(0, 'PCP must be 0-7'),
-  v.maxValue(7, 'PCP must be 0-7'),
-);
 
 /** Standard Ethernet frame size: 64-9000 bytes (jumbo). */
 const FrameSizeSchema = v.pipe(
@@ -121,40 +113,22 @@ export const RFC2889ConfigSchema = v.object({
     v.maxValue(3600),
   ),
   warmup: v.pipe(v.number(), v.minValue(0), v.maxValue(600)),
-  addressCount: v.pipe(
-    v.number(),
-    v.integer(),
-    v.minValue(1, 'Address count must be at least 1'),
-    v.maxValue(1000000, 'Address count must be at most 1,000,000'),
-  ),
   acceptableLoss: v.pipe(v.number(), v.minValue(0), v.maxValue(100)),
-  portCount: v.pipe(
-    v.number(),
-    v.integer(),
-    v.minValue(2, 'Port count must be at least 2'),
-    v.maxValue(128, 'Port count must be at most 128'),
-  ),
-  pattern: v.pipe(
-    v.number(),
-    v.integer(),
-    v.minValue(0),
-    v.maxValue(2, 'Pattern must be 0 (mesh), 1 (pair), or 2 (broadcast)'),
-  ),
 });
 
 // =============================================================================
-// RFC 6349 — TCP throughput
+// Path checks — UDP frames the size of a TCP segment
 // =============================================================================
 
-export const RFC6349ConfigSchema = v.pipe(
+export const PathCheckConfigSchema = v.pipe(
   v.object({
     targetRateMbps: v.pipe(
       v.number(),
-      v.minValue(1, 'Target rate must be at least 1 Mbps'),
+      v.minValue(0, 'Target rate must be 0 Mbps or more'),
       v.maxValue(100000, 'Target rate must be at most 100,000 Mbps'),
     ),
     minRTTMs: v.pipe(v.number(), v.minValue(0)),
-    maxRTTMs: v.pipe(v.number(), v.minValue(0)),
+    maxRTTMs: v.pipe(v.number(), v.minValue(0.001, 'Maximum RTT must be above 0 ms')),
     rwndSize: v.pipe(
       v.number(),
       v.integer(),
@@ -172,13 +146,7 @@ export const RFC6349ConfigSchema = v.pipe(
       v.number(),
       v.integer(),
       v.minValue(536, 'MSS must be at least 536 bytes'),
-      v.maxValue(9000, 'MSS must be at most 9000 bytes'),
-    ),
-    mode: v.pipe(
-      v.number(),
-      v.integer(),
-      v.minValue(0),
-      v.maxValue(2, 'Mode must be 0 (bidi), 1 (up), or 2 (down)'),
+      v.maxValue(8960, 'MSS must be at most 8960 bytes'),
     ),
   }),
   // Forwarded onto a field, like every cross-field rule here: the resolver drops
@@ -224,10 +192,10 @@ export const TSNConfigSchema = v.pipe(
       v.minValue(0),
       v.maxValue(1e12, 'Max latency must be ≤ 1 second (1e12 ns)'),
     ),
-    maxJitterNs: v.pipe(
+    maxMeanDeviationNs: v.pipe(
       v.number(),
       v.minValue(0),
-      v.maxValue(1e12, 'Max jitter must be ≤ 1 second (1e12 ns)'),
+      v.maxValue(1e12, 'Max mean deviation must be ≤ 1 second (1e12 ns)'),
     ),
     maxLossPct: v.pipe(
       v.number(),
@@ -236,8 +204,11 @@ export const TSNConfigSchema = v.pipe(
     ),
   }),
   v.forward(
-    v.check((c) => c.maxJitterNs <= c.maxLatencyNs, 'Max jitter must be ≤ max latency'),
-    ['maxJitterNs'],
+    v.check(
+      (c) => c.maxMeanDeviationNs <= c.maxLatencyNs,
+      'Max mean deviation must be ≤ max latency',
+    ),
+    ['maxMeanDeviationNs'],
   ),
 );
 
@@ -251,21 +222,6 @@ export const Y1564ConfigSchema = v.pipe(
       v.number(),
       v.minValue(1, 'CIR must be at least 1 Mbps'),
       v.maxValue(10000, 'CIR must be at most 10,000 Mbps'),
-    ),
-    eir: v.pipe(
-      v.number(),
-      v.minValue(0, 'EIR must be 0 or more'),
-      v.maxValue(10000, 'EIR must be at most 10,000 Mbps'),
-    ),
-    cbs: v.pipe(
-      v.number(),
-      v.minValue(1, 'CBS must be at least 1 KB'),
-      v.maxValue(1024, 'CBS must be at most 1024 KB'),
-    ),
-    ebs: v.pipe(
-      v.number(),
-      v.minValue(0, 'EBS must be 0 or more'),
-      v.maxValue(1024, 'EBS must be at most 1024 KB'),
     ),
     frameSizes: v.array(FrameSizeSchema),
     emix: frameMixSchema(MIN_EXTENDED_FRAME_SIZE),
@@ -296,45 +252,20 @@ export const Y1564ConfigSchema = v.pipe(
 );
 
 // =============================================================================
-// Y.1731 — OAM (Delay, Loss, Synthetic Loss)
+// UDP probe — round-trip delay and loss
 // =============================================================================
 
-export const Y1731ConfigSchema = v.object({
-  mepId: v.pipe(
-    v.number(),
-    v.integer(),
-    v.minValue(1, 'MEP ID must be at least 1'),
-    v.maxValue(8191, 'MEP ID must be at most 8191'),
-  ),
-  megLevel: v.pipe(
-    v.number(),
-    v.integer(),
-    v.minValue(0, 'MEG level must be 0-7'),
-    v.maxValue(7, 'MEG level must be 0-7'),
-  ),
-  megId: v.pipe(
-    v.string(),
-    v.minLength(1, 'MEG ID is required'),
-    v.maxLength(45, 'MEG ID is too long (max 45 chars per Y.1731)'),
-  ),
-  ccmInterval: v.pipe(
-    v.number(),
-    v.minValue(3, 'CCM interval must be at least 3 ms per ITU-T Y.1731'),
-    v.maxValue(600000, 'CCM interval must be at most 10 minutes'),
-  ),
-  priority: PCPSchema,
-  duration: v.pipe(v.number(), v.minValue(1), v.maxValue(86400)),
-  intervalMs: v.pipe(
-    v.number(),
-    v.minValue(1, 'Measurement interval must be at least 1 ms'),
-    v.maxValue(60000, 'Measurement interval must be at most 60 s'),
-  ),
+export const ProbeConfigSchema = v.object({
+  frameSize: FrameSizeSchema,
   count: v.pipe(
     v.number(),
     v.integer(),
-    v.minValue(1),
-    v.maxValue(10000, 'Count must be at most 10,000 per interval'),
+    v.minValue(1, 'Count must be at least 1'),
+    v.maxValue(10000, 'Count must be at most 10,000'),
   ),
-  frameSize: FrameSizeSchema,
-  priorityTagged: v.boolean(),
+  intervalMs: v.pipe(
+    v.number(),
+    v.minValue(1, 'Interval must be at least 1 ms'),
+    v.maxValue(60000, 'Interval must be at most 60 s'),
+  ),
 });

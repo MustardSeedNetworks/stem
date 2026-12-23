@@ -86,8 +86,8 @@ describe('page registry translations', () => {
     ['/tests/benchmark', 'Throughput (RFC 2544)'],
     ['/tests/servicetest', 'Service activation (Y.1564)'],
     ['/tests/trafficgen', 'Traffic generator'],
-    ['/tests/measure', 'OAM (Y.1731)'],
-    ['/tests/certify', 'Compliance (RFC 2889 / 6349 / TSN)'],
+    ['/tests/measure', 'UDP probe'],
+    ['/tests/certify', 'Compliance (RFC 2889 / TSN)'],
   ])('titles %s "%s"', (path, title) => {
     const { result } = renderHook(() => usePages());
 
@@ -128,8 +128,8 @@ describe('rail <-> header label agreement', () => {
         '/tests/benchmark': 'Throughput (RFC 2544)',
         '/tests/servicetest': 'Service activation (Y.1564)',
         '/tests/trafficgen': 'Traffic generator',
-        '/tests/measure': 'OAM (Y.1731)',
-        '/tests/certify': 'Compliance (RFC 2889 / 6349 / TSN)',
+        '/tests/measure': 'UDP probe',
+        '/tests/certify': 'Compliance (RFC 2889 / TSN)',
         '/results': 'Results',
       },
     ],
@@ -140,8 +140,8 @@ describe('rail <-> header label agreement', () => {
         '/tests/benchmark': 'Throughput (RFC 2544)',
         '/tests/servicetest': 'Activación de servicio (Y.1564)',
         '/tests/trafficgen': 'Generador de tráfico',
-        '/tests/measure': 'OAM (Y.1731)',
-        '/tests/certify': 'Conformidad (RFC 2889 / 6349 / TSN)',
+        '/tests/measure': 'Sonda UDP',
+        '/tests/certify': 'Conformidad (RFC 2889 / TSN)',
         '/results': 'Resultados',
       },
     ],

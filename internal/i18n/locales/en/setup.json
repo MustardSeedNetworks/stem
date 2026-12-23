@@ -85,7 +85,7 @@
     },
     "testMaster": {
       "title": "Test Master",
-      "description": "Active testing — runs RFC 2544, Y.1564, Y.1731, MEF, TSN, and traffic-generation modules."
+      "description": "Active testing — runs RFC 2544, Y.1564, MEF, TSN, and traffic-generation modules."
     },
     "startAtBoot": "Start reflecting at boot",
     "startAtBootHint": "The reflector starts with the Stem service, so this host keeps answering after a restart. You can change this later on the Reflector page.",

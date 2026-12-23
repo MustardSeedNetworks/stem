@@ -34,29 +34,17 @@
       "name": "CIR",
       "description": "Committed Information Rate in Mbps"
     },
-    "eir": {
-      "name": "EIR",
-      "description": "Excess Information Rate in Mbps"
-    },
-    "cbs": {
-      "name": "CBS",
-      "description": "Committed Burst Size in KB"
-    },
-    "ebs": {
-      "name": "EBS",
-      "description": "Excess Burst Size in KB"
-    },
     "flrThreshold": {
       "name": "FLR Threshold",
       "description": "Frame Loss Ratio acceptance threshold"
     },
     "fdThreshold": {
       "name": "FD Threshold",
-      "description": "Frame Delay acceptance threshold in ms"
+      "description": "Highest mean round-trip frame delay, in ms"
     },
     "fdvThreshold": {
       "name": "FDV Threshold",
-      "description": "Frame Delay Variation threshold in ms"
+      "description": "Highest 99.9 % quantile of round-trip delay minus the minimum, in ms"
     }
   },
   "tsn": {
@@ -64,9 +52,9 @@
       "name": "Max Latency",
       "description": "Maximum acceptable latency in nanoseconds"
     },
-    "maxJitterNs": {
-      "name": "Max Jitter",
-      "description": "Maximum acceptable jitter in nanoseconds"
+    "maxMeanDeviationNs": {
+      "name": "Max Mean Deviation",
+      "description": "Highest average distance of a latency from the mean latency, in nanoseconds"
     },
     "maxLossPct": {
       "name": "Max Loss",

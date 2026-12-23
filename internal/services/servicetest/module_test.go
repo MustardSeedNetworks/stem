@@ -138,7 +138,7 @@ func TestModuleCanRun(t *testing.T) {
 	invalidTests := []string{
 		"rfc2544_throughput", // Benchmark module.
 		"rfc2544_latency",    // Benchmark module.
-		"y1731_delay",        // Measure module.
+		"udp_probe",          // Measure module.
 		"rfc2889_forwarding", // Certify module.
 		"custom_stream",      // TrafficGen module.
 		"reflect",            // Reflector module.
