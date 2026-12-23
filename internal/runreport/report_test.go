@@ -8,6 +8,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -262,6 +263,12 @@ func TestBuildRefusesARecordItCannotRead(t *testing.T) {
 	service := fixtures()["y1564"][0]
 	service.sizes = []sized{phaseSize(1518, y1564Phases(passes, notRun))}
 	halfRun := record(t, service)
+	otherNames := record(t, service)
+	otherNames.Result = json.RawMessage(strings.Replace(string(otherNames.Result), `"config":{"serviceId"`,
+		`"Config":{"serviceId"`, 1))
+	noHalves := record(t, service)
+	noHalves.Result = json.RawMessage(regexp.MustCompile(`"data":\{"config":.*?"servicePass":true\}\}`).
+		ReplaceAllString(string(noHalves.Result), `"data":{}`))
 	oversized := y1564Run(t, y1564Config())
 	oversized.Result = append(oversized.Result, bytes.Repeat([]byte(" "), 1<<20)...)
 
@@ -271,6 +278,9 @@ func TestBuildRefusesARecordItCannotRead(t *testing.T) {
 		want   error
 	}{
 		{"a figure is missing", edit(`"flrPct":0,`, ``), runreport.ErrOtherVersion},
+		{"a figure without a value", edit(`"flrPct":0,`, `"flrPct":null,`), runreport.ErrOtherVersion},
+		{"the parts of a service under other names", otherNames, runreport.ErrOtherVersion},
+		{"a service with neither of its parts", noHalves, runreport.ErrOtherVersion},
 		{
 			"a figure this version does not write",
 			edit(`"flrPct":0,`, `"flrPct":0,"Jitter":1,`),

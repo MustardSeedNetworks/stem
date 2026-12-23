@@ -1338,7 +1338,6 @@ components:
                 - uptime
             type: object
         ReportKey:
-            additionalProperties: false
             properties:
                 fingerprint:
                     type: string
@@ -5008,6 +5007,12 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Method not allowed; the Allow header lists the accepted set.
+                "422":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: This needs a Pro license, as every API token does, or something else the hint names.
                 "429":
                     content:
                         application/json:
@@ -5260,6 +5265,12 @@ paths:
                     content:
                         application/pdf: {}
                     description: OK
+                "400":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: The request is not valid; `field` names what is wrong.
                 "401":
                     content:
                         application/json:
@@ -5272,6 +5283,12 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Read scope required, or CSRF token missing or invalid.
+                "404":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: 'What the request names does not exist: a run, a device, a campaign or an interface.'
                 "405":
                     content:
                         application/json:
@@ -5284,6 +5301,12 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Request body larger than 1048576 bytes.
+                "422":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: This needs a Pro license, as every API token does, or something else the hint names.
                 "429":
                     content:
                         application/json:

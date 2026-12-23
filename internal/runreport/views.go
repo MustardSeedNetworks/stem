@@ -90,10 +90,16 @@ func servicePhases(testType string) []phase {
 	}
 }
 
+// The halves of a stored result that holds two tests, by their names there.
+const (
+	partConfig      = "config"
+	partPerformance = "performance"
+)
+
 // halves is a test whose stored result holds a configuration and a performance
 // test.
 func halves(config, performance phase) []phase {
-	config.part, performance.part = "config", "performance"
+	config.part, performance.part = partConfig, partPerformance
 	return []phase{config, performance}
 }
 

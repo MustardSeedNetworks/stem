@@ -325,17 +325,20 @@ func isNull(data json.RawMessage) bool {
 }
 
 // partRows is one phase's half of each measurement that has it, and the frame
-// sizes of those that do not. A half that did not run is stored as null.
+// sizes of those that do not. A half that did not run is left out. Older
+// versions stored it as null.
 func partRows(rows []row, part string) ([]row, []gap, error) {
 	var parts []row
 	var gaps []gap
 	for _, whole := range rows {
 		var halves map[string]json.RawMessage
-		if err := json.Unmarshal(whole.data, &halves); err != nil {
+		if json.Unmarshal(whole.data, &halves) != nil || len(halves) == 0 {
 			return nil, nil, ErrOtherVersion
 		}
-		half, ok := halves[part]
-		if !ok {
+		half := halves[part]
+		delete(halves, partConfig)
+		delete(halves, partPerformance)
+		if len(halves) > 0 {
 			return nil, nil, ErrOtherVersion
 		}
 		if isNull(half) {
@@ -359,17 +362,39 @@ func decode[T any](data json.RawMessage) (T, error) {
 	if err != nil {
 		return value, err
 	}
-	var before, after any
-	if err = json.Unmarshal(data, &before); err != nil {
+	var stored, written any
+	if err = json.Unmarshal(data, &stored); err != nil {
 		return value, err
 	}
-	if err = json.Unmarshal(again, &after); err != nil {
+	if err = json.Unmarshal(again, &written); err != nil {
 		return value, err
 	}
-	if !reflect.DeepEqual(before, after) {
+	dropNulls(stored, written)
+	if !reflect.DeepEqual(stored, written) {
 		return value, ErrOtherVersion
 	}
 	return value, nil
+}
+
+// dropNulls takes out of stored each null that this version leaves out. Older
+// versions stored a part that did not run that way.
+func dropNulls(stored, written any) {
+	switch stored := stored.(type) {
+	case map[string]any:
+		written, _ := written.(map[string]any)
+		for name, value := range stored {
+			if again, kept := written[name]; kept {
+				dropNulls(value, again)
+			} else if value == nil {
+				delete(stored, name)
+			}
+		}
+	case []any:
+		written, _ := written.([]any)
+		for i := range min(len(stored), len(written)) {
+			dropNulls(stored[i], written[i])
+		}
+	}
 }
 
 // setting is a value of the test's configuration, by its name there.

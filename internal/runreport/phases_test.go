@@ -3,6 +3,7 @@
 package runreport_test
 
 import (
+	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/MustardSeedNetworks/stem/internal/report"
 	"github.com/MustardSeedNetworks/stem/internal/runreport"
+	"github.com/MustardSeedNetworks/stem/internal/runstore"
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 	dp "github.com/MustardSeedNetworks/stem/internal/services/orchestrator/dataplane"
 )
@@ -107,6 +109,57 @@ func TestEachPhaseSpeaksOnlyForItsOwnFrameSizes(t *testing.T) {
 				})
 			}
 		}
+	}
+}
+
+// stripped is what the report says, without the fingerprint of the record.
+func stripped(t *testing.T, stored runstore.Record) string {
+	t.Helper()
+	lines := strings.Split(written(build(t, stored, runreport.English)), "\n")
+	return strings.Join(slices.DeleteFunc(lines, func(line string) bool {
+		return strings.HasPrefix(line, "Run record (SHA-256)")
+	}), "\n")
+}
+
+// A part of a test that did not run is left out of the record. Older
+// versions stored it as null, and those runs get the same report.
+func TestReportReadsAPartThatDidNotRunInEitherForm(t *testing.T) {
+	t.Parallel()
+	y1564Only, mefOnly := fixtures()["y1564"][0], fixtures()["mef"][0]
+	y1564Only.sizes = []sized{phaseSize(1518, y1564Phases(misses, notRun))}
+	mefOnly.sizes = []sized{phaseSize(1518, mefPhases(misses, notRun))}
+	for name, tt := range map[string]struct {
+		test  measured
+		part  string
+		after string // the text the part stands before
+		want  string
+	}{
+		"the performance test of y1564":    {y1564Only, "performance", `"config":{`, "NOT RUN"},
+		"the performance test of mef":      {mefOnly, "performance", `"config":{`, "NOT RUN"},
+		"the excess stream of y1564":       {fixtures()["y1564_config"][0], "excess", `"serviceId":`, "Not tested"},
+		"the policing stream of y1564":     {fixtures()["y1564_config"][0], "policing", `"serviceId":`, "Not tested"},
+		"the excess stream of a full test": {fixtures()["y1564"][0], "excess", `"serviceId":`, "Not tested"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			leftOut := record(t, tt.test)
+			if strings.Contains(string(leftOut.Result), `"`+tt.part+`":null`) {
+				t.Fatalf("this version stores %s as null", tt.part)
+			}
+			asNull := leftOut
+			asNull.Result = json.RawMessage(strings.Replace(
+				string(leftOut.Result), tt.after, `"`+tt.part+`":null,`+tt.after, 1))
+			if string(asNull.Result) == string(leftOut.Result) {
+				t.Fatalf("the record has no %s", tt.after)
+			}
+			got := stripped(t, leftOut)
+			if !strings.Contains(got, tt.want) {
+				t.Errorf("the report does not say %q:\n%s", tt.want, got)
+			}
+			if old := stripped(t, asNull); old != got {
+				t.Errorf("the report of the older record differs; got:\n%s\nwant:\n%s", old, got)
+			}
+		})
 	}
 }
 
