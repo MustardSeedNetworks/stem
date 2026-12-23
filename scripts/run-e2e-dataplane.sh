@@ -24,6 +24,9 @@ near_ip=192.0.2.1
 far_ip=192.0.2.2
 # The same reflector under a second address, for a campaign of two devices.
 far_ip2=192.0.2.3
+# Another machine with the reflector's address, on another port of the test master.
+decoy=stem-e2e2
+decoy_ns=stem-e2e-decoy
 
 if [ "$(uname -s)" != Linux ]; then
   printf '%s\n' 'the dataplane is Linux only; run this on a Linux host' >&2
@@ -42,6 +45,8 @@ cleanup() {
   # The peer's processes are the namespace's only ones.
   sudo ip netns pids "$netns" 2>/dev/null | xargs -r sudo kill 2>/dev/null || true
   sudo ip netns del "$netns" 2>/dev/null || true
+  sudo ip netns del "$decoy_ns" 2>/dev/null || true
+  sudo ip link del "$decoy" 2>/dev/null || true
   sudo umount "/sys/class/net/$near/speed" 2>/dev/null || true
   sudo ip link del "$near" 2>/dev/null || true
   if [ "$exit_status" -ne 0 ]; then
@@ -80,6 +85,17 @@ sudo ip netns exec "$netns" ip addr add "$far_ip/29" dev "$far"
 sudo ip netns exec "$netns" ip addr add "$far_ip2/29" dev "$far"
 sudo ip netns exec "$netns" ip link set lo up
 sudo ip netns exec "$netns" ip link set "$far" up
+
+# The routes lead to the other machine, so only what keeps to the test interface finds
+# the reflector. Answers come in where the routes would not send, which rp_filter=1 drops.
+sudo ip netns add "$decoy_ns"
+sudo ip link add "$decoy" type veth peer name far netns "$decoy_ns"
+sudo ip link set "$decoy" addrgenmode none
+sudo ip link set "$decoy" up
+sudo ip netns exec "$decoy_ns" ip addr add "$far_ip/29" dev far
+sudo ip netns exec "$decoy_ns" ip link set far up
+sudo ip route add "$far_ip/32" dev "$decoy" src "$near_ip"
+sudo sysctl -qw "net.ipv4.conf.$near.rp_filter=2"
 
 wait_ready() {
   attempt=0

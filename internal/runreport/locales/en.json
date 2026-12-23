@@ -236,7 +236,7 @@
   "run.linkTag": "VLAN: each frame carries {{bytes}} more bytes.",
   "run.path": "Packet path",
   "run.peer": "Reflector",
-  "run.peerPaired": "{{peer}}, port {{port}} (the paired reflector: it proved itself with its certificate before each test)",
+  "run.peerPaired": "{{peer}}, port {{port}} (the paired reflector: it proved itself with its certificate just before each test, which does not show who answered during the test)",
   "run.peerValue": "{{peer}}, port {{port}} (address only: the test does not prove which reflector answered)",
   "run.started": "Started",
   "run.version": "Stem version",

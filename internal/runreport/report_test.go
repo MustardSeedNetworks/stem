@@ -324,8 +324,8 @@ func TestBuildRefusesARecordItCannotRead(t *testing.T) {
 	}
 }
 
-// Only a run that required the certificate and then measured something knows which
-// reflector answered.
+// Only a run whose every test that measured something came after a proof knows which
+// reflector was there.
 func TestReportSaysHowSureItIsOfTheReflector(t *testing.T) {
 	t.Parallel()
 	broadcast, probe := fixtures()["rfc2889_broadcast"][0], fixtures()["udp_probe"][0]
@@ -335,8 +335,16 @@ func TestReportSaysHowSureItIsOfTheReflector(t *testing.T) {
 	noData := regexp.MustCompile(`"data":\{.*?\}`).ReplaceAllString(string(failed.Result), `"data":null`)
 	failed.Result = json.RawMessage(strings.NewReplacer(
 		`"verdict":"pass"`, `"verdict":"error"`, `"status":"passed"`, `"status":"failed"`).Replace(noData))
-	paired := record(t, probe)
-	paired.Fingerprint = reflectorCertificate
+	// As a build from before the proof stored it: the certificate was asked for, not given.
+	unproven := record(t, probe)
+	unproven.Fingerprint = reflectorCertificate
+	paired := unproven
+	paired.Result = json.RawMessage(strings.ReplaceAll(
+		string(unproven.Result), `"farEndUnchecked":true`, `"farEndUnchecked":true,"deviceProven":true`))
+	partly := record(t, tcp, broadcast)
+	partly.Result = json.RawMessage(
+		strings.Replace(string(partly.Result), `"deviceProven":true`, `"deviceProven":false`, 1),
+	)
 	for name, tt := range map[string]struct {
 		stored runstore.Record
 		want   string
@@ -345,6 +353,9 @@ func TestReportSaysHowSureItIsOfTheReflector(t *testing.T) {
 		"TCP and broadcast":         {record(t, tcp, broadcast), "port 3842 (the paired reflector:"},
 		"TCP and another":           {record(t, tcp, probe), "port 3842 (the paired reflector:"},
 		"another, paired":           {paired, "Reflector certificate: " + reflectorCertificate},
+		"what the proof is worth":   {paired, "which does not show who answered during the test"},
+		"another, never proven":     {unproven, "port 3842 (address only: the test does not prove"},
+		"one of two never proven":   {partly, "port 3842 (address only: the test does not prove"},
 		"broadcast that did not go": {failed, "port 3842 (address only: the test does not prove"},
 		"another alone":             {record(t, probe), "port 3842 (address only: the test does not prove"},
 	} {

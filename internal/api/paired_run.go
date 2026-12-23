@@ -116,7 +116,7 @@ func deviceChanged(err error) error {
 // proveDevice has the reflector at peer prove that it is the one the run was started
 // for, before a test that anything at that address would answer. A session proves it for
 // the tests that have one, and a probe has just done this.
-func (s *Server) proveDevice(plan *runPlan, testType string) error {
+func (s *Server) proveDevice(plan *runPlan, iface, testType string) error {
 	if plan.Device.paired == nil || plan.StartedBy.probe || certify.NeedsPairing(testType) {
 		return nil
 	}
@@ -124,15 +124,16 @@ func (s *Server) proveDevice(plan *runPlan, testType string) error {
 		return deviceChanged(err)
 	}
 	code := plan.Device.paired.At(plan.Peer)
-	if err := s.reflectorReady(context.Background(), code); err != nil {
+	if err := s.reflectorReady(context.Background(), iface, code); err != nil {
 		return sessionRefused(err, code.Address)
 	}
 	return nil
 }
 
-// reflectorReady has the reflector that code names prove itself, and say that it runs.
-func (s *Server) reflectorReady(ctx context.Context, code pairing.Code) error {
-	state, err := s.checkReflector(ctx, code)
+// reflectorReady has the reflector that code names prove itself over iface, and say that
+// it runs.
+func (s *Server) reflectorReady(ctx context.Context, iface string, code pairing.Code) error {
+	state, err := s.checkReflector(ctx, iface, code)
 	if err == nil && !state.Running {
 		return &refsession.RefusedError{Reason: refsession.ReasonIdle}
 	}
@@ -159,14 +160,12 @@ func (s *Server) openSessionWith(
 	paired pairing.DevicePairing, testType string, cfg *modtypes.TestConfig,
 ) (pairedSession, error) {
 	code := paired.At(cfg.Peer)
-	dialer := &net.Dialer{}
+	dialer, err := s.dialFrom(cfg.Interface)
+	if err != nil {
+		return nil, sessionRefused(err, code.Address)
+	}
 	request := refsession.Request{Test: refsession.TestBroadcast, RateMbps: float64(cfg.LinkBps) / bitsPerMegabit}
 	if testType == certify.TestTCPThroughput {
-		bound, err := tcptest.Dialer(cfg.Interface)
-		if err != nil {
-			return nil, err
-		}
-		dialer = bound
 		request = tcpRequest(cfg)
 	} else {
 		iface, ifaceErr := net.InterfaceByName(cfg.Interface)
@@ -267,11 +266,14 @@ func sessionRefused(err error, address string) error {
 func pairedFailure(err error, address string) runFailure {
 	failure := runFailure{
 		Message: "The paired reflector could not be reached.",
-		Hint: "Check that the peer is the paired reflector's address, that Stem runs there with pairing on, and that its " +
-			"firewall allows TCP to " + address + ".",
+		Hint: "Check that the peer is the paired reflector's address, that the test interface leads to it, that Stem runs " +
+			"there with pairing on, and that its firewall allows TCP to " + address + ".",
 	}
 	refused, isRefusal := errors.AsType[*refsession.RefusedError](err)
 	switch {
+	case errors.Is(err, tcptest.ErrNoAddress):
+		failure.Message = "The test interface has no IPv4 address."
+		failure.Hint = "Give it one in the reflector's network, or choose another interface, then run the test again."
 	case errors.Is(err, refsession.ErrOtherReflector):
 		host, _, _ := net.SplitHostPort(address)
 		failure.Message = "The reflector at " + host + " is not the one you paired with."

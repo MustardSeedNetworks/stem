@@ -28,6 +28,7 @@ export interface TestResultResponse {
   linkSpeed?: Speed;
   linkFell?: boolean;
   farEndUnchecked?: boolean;
+  deviceProven?: boolean;
 }
 export interface Criteria {
   [k: string]: number;
@@ -142,6 +143,7 @@ export interface TestResultResponse1 {
   linkSpeed?: Speed;
   linkFell?: boolean;
   farEndUnchecked?: boolean;
+  deviceProven?: boolean;
 }
 export interface PacketPath {
   path: 'xdp' | 'af_packet' | 'none';

@@ -2022,6 +2022,8 @@ components:
                         - items:
                             $ref: '#/components/schemas/FrameSizeResult'
                           type: array
+                deviceProven:
+                    type: boolean
                 duration:
                     type: integer
                 error:

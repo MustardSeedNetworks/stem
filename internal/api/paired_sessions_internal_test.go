@@ -104,6 +104,7 @@ func pairedOver(t *testing.T, f *broadcastReflector, linkMbps float64) pairing.C
 	host := refsession.NewHost(refsession.HostConfig{
 		Limits:   refsession.Limits{RateMbps: maxSessionMbps, Duration: time.Hour, Streams: tcptest.StreamsNeeded(1)},
 		Observer: sessions,
+		State:    func() refsession.State { return refsession.State{Running: true, LinkMbps: linkMbps} },
 		Prepare:  sessions.prepare,
 		Stream:   func(context.Context, *refsession.Session, net.Conn) {},
 		Store:    store,
@@ -228,7 +229,10 @@ func runPaired(t *testing.T, testType, iface string, code, at pairing.Code) (*co
 		t.Fatal(err)
 	}
 	paired := pairing.DevicePairing{Fingerprint: code.Fingerprint, Port: port, Secret: code.Secret}
-	s := &Server{}
+	s := &Server{dialFrom: tcptest.Dialer}
+	if testType == certify.TestRFC2889Broadcast {
+		s.dialFrom = fromAnywhere // The reflector is on loopback, which has no MAC address.
+	}
 	s.reflectorSession = func(_ runDevice, testType string, cfg *modtypes.TestConfig) (pairedSession, error) {
 		return s.openSessionWith(paired, testType, cfg)
 	}
@@ -280,6 +284,8 @@ func TestAPairedTestIsRefusedByASlowerReflector(t *testing.T) {
 		})
 	}
 }
+
+func fromAnywhere(string) (*net.Dialer, error) { return &net.Dialer{}, nil }
 
 // countingExecutor counts the tests that were started.
 type countingExecutor struct{ ran int }
@@ -372,21 +378,27 @@ type twoDevices struct {
 	iface        string
 	oslo, bergen device.Device
 	codes        map[string]pairing.Code // by device ID
-	opened       []string                // the certificate of each session that was opened
+	opened       []string                // the certificate of each proof and each session
 }
 
+// newTwoDevices reaches the reflectors over loopback.
 func newTwoDevices(t *testing.T) *twoDevices {
 	t.Helper()
-	ifaces, err := netif.DetectInterfaces()
-	if err != nil || len(ifaces) == 0 {
-		t.Skip("no network interface available")
-	}
-	s := newTestServer(t)
-	s.dataplaneAvailability = func() (bool, string) { return true, "" }
-	s.UseLineRateForTest(1e9)
-	d := &twoDevices{s: s, iface: ifaces[0].Name, codes: map[string]pairing.Code{}}
-	d.oslo, d.bergen = d.add(t, "Oslo", "192.0.2.10"), d.add(t, "Bergen", "192.0.2.11")
+	d := savedTwoDevices(t)
+	s := d.s
 	loopback := loopbackInterface(t)
+	s.checkReflector = func(ctx context.Context, _ string, code pairing.Code) (refsession.State, error) {
+		_, port, splitErr := net.SplitHostPort(code.Address)
+		if splitErr != nil {
+			return refsession.State{}, splitErr
+		}
+		code.Address = net.JoinHostPort("127.0.0.1", port)
+		state, checkErr := refsession.CheckFrom(ctx, &net.Dialer{}, code)
+		if checkErr == nil {
+			d.opened = append(d.opened, code.Fingerprint)
+		}
+		return state, checkErr
+	}
 	s.reflectorSession = func(
 		target runDevice, testType string, cfg *modtypes.TestConfig,
 	) (pairedSession, error) {
@@ -399,6 +411,20 @@ func newTwoDevices(t *testing.T) *twoDevices {
 		}
 		return session, openErr
 	}
+	return d
+}
+
+func savedTwoDevices(t *testing.T) *twoDevices {
+	t.Helper()
+	ifaces, err := netif.DetectInterfaces()
+	if err != nil || len(ifaces) == 0 {
+		t.Skip("no network interface available")
+	}
+	s := newTestServer(t)
+	s.dataplaneAvailability = func() (bool, string) { return true, "" }
+	s.UseLineRateForTest(1e9)
+	d := &twoDevices{s: s, iface: ifaces[0].Name, codes: map[string]pairing.Code{}}
+	d.oslo, d.bergen = d.add(t, "Oslo", "192.0.2.10"), d.add(t, "Bergen", "192.0.2.11")
 	return d
 }
 
@@ -420,6 +446,11 @@ func (d *twoDevices) add(t *testing.T, name, address string) device.Device {
 // record and what each step came to.
 func (d *twoDevices) run(t *testing.T, peer string, during func()) (runstore.Record, []RunPlanStep) {
 	t.Helper()
+	return d.runTwo(t, certify.TestTCPThroughput, peer, during)
+}
+
+func (d *twoDevices) runTwo(t *testing.T, testType, peer string, during func()) (runstore.Record, []RunPlanStep) {
+	t.Helper()
 	first := true
 	d.s.UseTestExecutorResolver(func(string) (TestExecutorFactory, bool) {
 		return func(string) (testExecutor, error) {
@@ -432,7 +463,7 @@ func (d *twoDevices) run(t *testing.T, peer string, during func()) (runstore.Rec
 		}, true
 	})
 	started, err := d.s.startRun(TestStartRequest{Interface: d.iface, Peer: peer, Tests: []TestStepRequest{
-		{TestType: certify.TestTCPThroughput}, {TestType: certify.TestTCPThroughput},
+		{TestType: testType}, {TestType: testType},
 	}}, requester{account: "admin"})
 	if err != nil {
 		t.Fatal(err)
@@ -516,24 +547,29 @@ func TestADeviceSwappedDuringTheRunEndsIt(t *testing.T) {
 		},
 		"unpaired": func(d *twoDevices) error { return d.s.pairings.ForgetDevice(d.oslo.ID) },
 	} {
-		t.Run(name, func(t *testing.T) {
-			d := newTwoDevices(t)
-			own := d.codes[d.oslo.ID].Fingerprint
-			record, steps := d.run(t, d.oslo.Address, func() {
-				if err := change(d); err != nil {
-					t.Error(err)
-				}
-			})
-			if !slices.Equal(d.opened, []string{own}) {
-				t.Errorf("SECURITY: sessions with %v, want one with %s", d.opened, own)
-			}
-			if steps[1].Status != stepFailed || steps[1].Error != "The device changed during the run." {
-				t.Errorf("second step = %s %q", steps[1].Status, steps[1].Error)
-			}
-			if record.DeviceID != d.oslo.ID || record.Fingerprint != own || record.Verdict == "pass" {
-				t.Errorf("record = %+v", record.Run)
-			}
-		})
+		for _, testType := range []string{certify.TestTCPThroughput, "rfc2544_throughput"} {
+			t.Run(name+", "+testType, func(t *testing.T) { assertSwapEnds(t, testType, change) })
+		}
+	}
+}
+
+func assertSwapEnds(t *testing.T, testType string, change func(*twoDevices) error) {
+	t.Helper()
+	d := newTwoDevices(t)
+	own := d.codes[d.oslo.ID].Fingerprint
+	record, steps := d.runTwo(t, testType, d.oslo.Address, func() {
+		if err := change(d); err != nil {
+			t.Error(err)
+		}
+	})
+	if !slices.Equal(d.opened, []string{own}) {
+		t.Errorf("SECURITY: sessions with %v, want one with %s", d.opened, own)
+	}
+	if steps[1].Status != stepFailed || steps[1].Error != "The device changed during the run." {
+		t.Errorf("second step = %s %q", steps[1].Status, steps[1].Error)
+	}
+	if record.DeviceID != d.oslo.ID || record.Fingerprint != own || record.Verdict == "pass" {
+		t.Errorf("record = %+v", record.Run)
 	}
 }
 
@@ -567,6 +603,29 @@ func TestEveryTestOfAPairedDeviceRequiresItsCertificate(t *testing.T) {
 	d.s.devices, _ = device.Open(dir)
 	if err = d.s.resolveDevice(plan); err == nil {
 		t.Error("SECURITY: with a damaged device list a paired device is tested by its address")
+	}
+}
+
+// The proof, the session and the frames leave by the same port: over another one the same
+// address may be another machine's.
+func TestTheProofLeavesByTheTestInterface(t *testing.T) {
+	d := savedTwoDevices(t)
+	var from []string
+	d.s.dialFrom = func(iface string) (*net.Dialer, error) {
+		from = append(from, iface)
+		return nil, tcptest.ErrNoAddress
+	}
+	for _, testType := range []string{certify.TestTCPThroughput, certify.TestRFC2889Broadcast, "rfc2544_throughput"} {
+		from = nil
+		_, steps := d.runTwo(t, testType, d.oslo.Address, func() { t.Errorf("SECURITY: %s ran unproven", testType) })
+		if !slices.Equal(from, []string{d.iface}) || steps[0].Error != "The test interface has no IPv4 address." {
+			t.Errorf("%s: proof over %v, want %s; %q", testType, from, d.iface, steps[0].Error)
+		}
+	}
+	from, d.s.selectedIface = nil, d.iface
+	found, err := d.s.probeDevice(t.Context(), d.oslo.ID, d.oslo.Target, "", requester{})
+	if err != nil || !slices.Equal(from, []string{d.iface}) || found.Answer != ProbeNoAnswer {
+		t.Errorf("probe: proof over %v, want %s; %+v, %v", from, d.iface, found, err)
 	}
 }
 

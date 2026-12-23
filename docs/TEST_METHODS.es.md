@@ -3,7 +3,7 @@
 <!-- Translation of TEST_METHODS.md, sentence by sentence, for reports in Spanish.
      A native speaker has not checked it yet.
      It keeps the English names of the parts, which the report code reads.
-     English SHA-256: f2e4a49cb11190a156d5ea688ecbc9b1e512a9ba2277c3cd5c71e7055809951a -->
+     English SHA-256: 4bd7fac30bf9d310b28c6cf735ffbae2f2eb81fc112327c9a137d04aa6af844e -->
 
 Qué envía cada prueba de Stem, qué mide y qué significa su resultado. El texto en
 inglés, `TEST_METHODS.md`, es el original.
@@ -20,8 +20,8 @@ inglés, `TEST_METHODS.md`, es el original.
 - **Pairing.** `rfc2889_broadcast` y `rfc6349_throughput` necesitan que el dispositivo
   de la dirección del par esté guardado y emparejado con su reflector. Las demás no,
   pero si ese dispositivo está emparejado, su reflector también debe identificarse con
-  su certificado antes de cada una. Eso demuestra quién respondió justo antes de la
-  prueba, no durante ella.
+  su certificado antes de cada una. Esa identificación sale por la interfaz de prueba,
+  igual que la prueba. Demuestra quién respondió justo antes de la prueba, no durante ella.
 - **Frame size.** Incluye la secuencia de comprobación de trama. El preámbulo y la
   separación, 20 bytes por trama en la línea, se suman aparte.
 - **Counting.** Cada trama lleva un número y se cuenta una sola vez, por muchas

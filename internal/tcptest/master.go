@@ -60,7 +60,8 @@ func TimeNeeded(c Config) time.Duration {
 }
 
 // Dialer makes the session's connections from iface's own address, and on iface
-// alone where the operating system can hold them to it.
+// alone where the operating system can hold them to it. That is Linux, the one system
+// that sends test frames.
 func Dialer(iface string) (*net.Dialer, error) {
 	device, err := net.InterfaceByName(iface)
 	if err != nil {
@@ -82,8 +83,11 @@ func Dialer(iface string) (*net.Dialer, error) {
 			},
 		}, nil
 	}
-	return nil, fmt.Errorf("the test interface %s has no IPv4 address", iface)
+	return nil, fmt.Errorf("the test interface %s: %w", iface, ErrNoAddress)
 }
+
+// ErrNoAddress is an interface that no connection can be made from.
+var ErrNoAddress = errors.New("it has no IPv4 address")
 
 // WindowError is a window the operating system at one end does not allow.
 type WindowError struct {

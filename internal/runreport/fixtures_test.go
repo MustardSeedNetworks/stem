@@ -136,8 +136,10 @@ func record(t *testing.T, tests ...measured) runstore.Record {
 	t.Helper()
 	zone := time.FixedZone("", -7*60*60)
 	response := api.TestResultResponse{Status: "completed", Verdict: modtypes.VerdictPass}
+	paired := slices.ContainsFunc(tests, func(m measured) bool { return certify.NeedsPairing(m.testType) })
 	for _, test := range tests {
 		step := test.step(t)
+		step.Result.DeviceProven = paired
 		response.Steps = append(response.Steps, step)
 		response.Verdict = modtypes.OverallVerdict(response.Verdict, step.Result.Verdict)
 	}
@@ -172,7 +174,7 @@ func record(t *testing.T, tests ...measured) runstore.Record {
 		StemCommit:  "0000000",
 		Result:      encoded,
 	}
-	if slices.ContainsFunc(tests, func(m measured) bool { return certify.NeedsPairing(m.testType) }) {
+	if paired {
 		stored.Fingerprint = reflectorCertificate
 	}
 	return stored

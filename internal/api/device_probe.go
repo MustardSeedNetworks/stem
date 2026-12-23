@@ -108,15 +108,7 @@ func (s *Server) probeDevice(
 	if err := checkTestable(target); err != nil {
 		return DeviceProbe{}, err
 	}
-	fingerprint, refused, err := s.identify(ctx, id, target)
-	if err != nil {
-		return DeviceProbe{}, err
-	}
-	if refused != nil {
-		return *refused, nil
-	}
-	by.probe = true
-	started, err := s.startRun(TestStartRequest{
+	request := TestStartRequest{
 		Interface: iface,
 		Peer:      target.Address,
 		PeerPort:  target.Port,
@@ -124,7 +116,24 @@ func (s *Server) probeDevice(
 			TestType: measure.TestUDPProbe,
 			Config:   &TestConfig{Probe: &ProbeTestConfig{Count: probeFrames, IntervalMs: probeIntervalMs}},
 		}},
-	}, by)
+	}
+	plan, err := planRun(request)
+	if err != nil {
+		return DeviceProbe{}, err
+	}
+	// The proof and the frames have to leave by the same port, whichever is selected by then.
+	if request.Interface, _, err = s.checkRun(request, plan.Steps); err != nil {
+		return DeviceProbe{}, err
+	}
+	fingerprint, refused, err := s.identify(ctx, id, request.Interface, target)
+	if err != nil {
+		return DeviceProbe{}, err
+	}
+	if refused != nil {
+		return *refused, nil
+	}
+	by.probe = true
+	started, err := s.startRun(request, by)
 	if err != nil {
 		return DeviceProbe{}, err
 	}
@@ -141,10 +150,12 @@ func (s *Server) probeDevice(
 	return found, err
 }
 
-// identify has the reflector at target prove that it is the one id is paired with. It
-// returns its certificate's fingerprint, "" for a device that is not paired, or the
+// identify has the reflector at target prove over iface that it is the one id is paired
+// with. It returns its certificate's fingerprint, "" for a device that is not paired, or the
 // answer for one that nothing may be sent to.
-func (s *Server) identify(ctx context.Context, id string, target device.Target) (string, *DeviceProbe, error) {
+func (s *Server) identify(
+	ctx context.Context, id, iface string, target device.Target,
+) (string, *DeviceProbe, error) {
 	paired, err := s.pairings.Device(id)
 	if errors.Is(err, pairing.ErrNotPaired) {
 		return "", nil, nil
@@ -153,7 +164,7 @@ func (s *Server) identify(ctx context.Context, id string, target device.Target) 
 		return "", nil, pairingUnreadable(err)
 	}
 	code := paired.At(target.Address)
-	if err = s.reflectorReady(ctx, code); err == nil {
+	if err = s.reflectorReady(ctx, iface, code); err == nil {
 		return paired.Fingerprint, nil, nil
 	}
 	logging.Warn("A paired device was not tested", "event", "device.not_identified",

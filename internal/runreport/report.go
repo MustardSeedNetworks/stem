@@ -101,6 +101,7 @@ type stepResult struct {
 	// links, and none of them can be judged.
 	LinkFell        bool                   `json:"linkFell"`
 	FarEndUnchecked bool                   `json:"farEndUnchecked"`
+	DeviceProven    bool                   `json:"deviceProven"`
 	PacketPath      *packetpath.PacketPath `json:"packetPath"`
 }
 
@@ -315,12 +316,14 @@ func (t *texts) certificate(stored runstore.Run) report.Field {
 	return report.Field{Label: t.say("run.certificate"), Value: t.stored(stored.Fingerprint)}
 }
 
-// proven is whether the paired reflector answered: a run requires its certificate before
-// each test, and one that did not get it measured nothing.
+// proven is whether the paired reflector proved itself before every test that measured
+// something. The certificate alone only says which one the run asked for.
 func proven(stored runstore.Run, steps []step) bool {
-	return stored.Fingerprint != "" && slices.ContainsFunc(steps, func(s step) bool {
-		return s.Result != nil && !isNull(s.Result.Data)
+	measured := slices.DeleteFunc(slices.Clone(steps), func(s step) bool {
+		return s.Result == nil || isNull(s.Result.Data)
 	})
+	return stored.Fingerprint != "" && len(measured) > 0 &&
+		!slices.ContainsFunc(measured, func(s step) bool { return !s.Result.DeviceProven })
 }
 
 func moment(at time.Time) string { return at.Format("2006-01-02 15:04:05 UTC-07:00") }

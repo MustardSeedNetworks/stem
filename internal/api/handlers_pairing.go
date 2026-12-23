@@ -427,8 +427,13 @@ func (s *Server) listenForSessions(ctx context.Context) (net.Listener, error) {
 func (s *Server) initPairing() {
 	s.pairings = pairing.NewStore(s.dataDir, s.stateTrust)
 	s.reflectorSession = s.openPairedSession
-	s.checkReflector = func(ctx context.Context, code pairing.Code) (refsession.State, error) {
-		return refsession.CheckFrom(ctx, &net.Dialer{}, code)
+	s.dialFrom = tcptest.Dialer
+	s.checkReflector = func(ctx context.Context, iface string, code pairing.Code) (refsession.State, error) {
+		dialer, err := s.dialFrom(iface)
+		if err != nil {
+			return refsession.State{}, err
+		}
+		return refsession.CheckFrom(ctx, dialer, code)
 	}
 	sessions := &pairedSessions{
 		reflector: s.runningReflector,
