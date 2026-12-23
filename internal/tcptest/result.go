@@ -84,6 +84,16 @@ type Direction struct {
 	ReceiveWindowBytes uint64 `json:"receiveWindowBytes"`
 
 	PerStream []StreamResult `json:"perStream"`
+
+	// Marks are how the direction stands to the operator's limits.
+	Marks Marks `json:"limits"`
+}
+
+// Marks has a mark for each limit that was given.
+type Marks struct {
+	TransferTimeRatio modtypes.Mark `json:"transferTimeRatio,omitzero"`
+	Efficiency        modtypes.Mark `json:"efficiency,omitzero"`
+	BufferDelay       modtypes.Mark `json:"bufferDelay,omitzero"`
 }
 
 // StreamResult is one connection's.
@@ -207,7 +217,55 @@ func (r *Result) Explained(limit float64) (string, string) {
 	return said[0], said[1]
 }
 
-// Judge judges both directions by the operator's limits.
+// LimitMarks are the marks of the limits that were given.
+func (r *Result) LimitMarks() []*modtypes.Mark {
+	var marks []*modtypes.Mark
+	for _, d := range []*Direction{&r.Upstream, &r.Downstream} {
+		for _, mark := range []*modtypes.Mark{&d.Marks.TransferTimeRatio, &d.Marks.Efficiency, &d.Marks.BufferDelay} {
+			if *mark != (modtypes.Mark{}) {
+				marks = append(marks, mark)
+			}
+		}
+	}
+	return marks
+}
+
+// mark decides how both directions stand to the operator's limits.
+func (r *Result) mark() {
+	ways := r.ways()
+	r.Upstream.Marks, r.Downstream.Marks = r.Limits.mark(ways[0]), r.Limits.mark(ways[1])
+}
+
+func (l Limits) mark(w way) Marks {
+	against := func(met bool) modtypes.Mark {
+		if met {
+			return modtypes.Mark{State: modtypes.Met}
+		}
+		return modtypes.Mark{State: modtypes.NotMet}
+	}
+	var marks Marks
+	if l.MaxTransferTimeRatio > 0 {
+		marks.TransferTimeRatio = against(w.TransferTimeRatio <= l.MaxTransferTimeRatio)
+		if marks.TransferTimeRatio.State == modtypes.NotMet && w.explanation(l.MaxTransferTimeRatio) != "" {
+			marks.TransferTimeRatio = modtypes.Unjudged(modtypes.ComputerBehind)
+		}
+	}
+	if l.MinEfficiencyPct > 0 {
+		marks.Efficiency = modtypes.Unjudged(modtypes.Unmeasured)
+		if w.SenderMeasured {
+			marks.Efficiency = against(w.EfficiencyPct >= l.MinEfficiencyPct)
+		}
+	}
+	if l.MaxBufferDelayPct > 0 {
+		marks.BufferDelay = modtypes.Unjudged(modtypes.Unmeasured)
+		if w.SenderMeasured && w.RTTSamples > 0 {
+			marks.BufferDelay = against(w.BufferDelayPct <= l.MaxBufferDelayPct)
+		}
+	}
+	return marks
+}
+
+// Judge judges both directions by the marks.
 func (r *Result) Judge() modtypes.Judgement {
 	ways := r.ways()
 	for _, w := range ways {
@@ -220,11 +278,10 @@ func (r *Result) Judge() modtypes.Judgement {
 	}
 	doubt := ""
 	for _, w := range ways {
-		missed, unsure := r.Limits.judge(w)
-		if missed != "" {
+		if missed := r.Limits.missed(w); missed != "" {
 			return modtypes.Fail(w.name + ", " + missed)
 		}
-		if unsure != "" && doubt == "" {
+		if unsure := r.Limits.unsure(w); unsure != "" && doubt == "" {
 			doubt = w.name + ", " + unsure
 		}
 	}
@@ -243,28 +300,33 @@ type way struct {
 	name, sender, receiver string
 }
 
-// judge returns the limit a direction missed, or why it cannot be said to meet
-// them.
-func (l Limits) judge(w way) (string, string) {
-	needsSender := l.MinEfficiencyPct > 0 || l.MaxBufferDelayPct > 0
-	tooSlow := l.MaxTransferTimeRatio > 0 && w.TransferTimeRatio > l.MaxTransferTimeRatio
-	explanation := w.explanation(l.MaxTransferTimeRatio)
-	switch {
-	case w.SenderMeasured && w.EfficiencyPct < l.MinEfficiencyPct:
-		return fmt.Sprintf("TCP efficiency was %.2f%%, below %g%%", w.EfficiencyPct, l.MinEfficiencyPct), ""
-	case w.SenderMeasured && l.MaxBufferDelayPct > 0 && w.BufferDelayPct > l.MaxBufferDelayPct:
-		return fmt.Sprintf("buffer delay was %.0f%%, above %g%%", w.BufferDelayPct, l.MaxBufferDelayPct), ""
-	case tooSlow && explanation != "":
-		return "", explanation
-	case tooSlow:
+// missed is the limit that a direction missed.
+func (l Limits) missed(w way) string {
+	switch modtypes.NotMet {
+	case w.Marks.Efficiency.State:
+		return fmt.Sprintf("TCP efficiency was %.2f%%, below %g%%", w.EfficiencyPct, l.MinEfficiencyPct)
+	case w.Marks.BufferDelay.State:
+		return fmt.Sprintf("buffer delay was %.0f%%, above %g%%", w.BufferDelayPct, l.MaxBufferDelayPct)
+	case w.Marks.TransferTimeRatio.State:
 		return fmt.Sprintf("the transfer took %.2f times the ideal, above %g",
-			w.TransferTimeRatio, l.MaxTransferTimeRatio), ""
-	case needsSender && !w.SenderMeasured:
-		return "", w.sender + " cannot measure efficiency or buffer delay, so those limits were not judged"
-	case l.MaxBufferDelayPct > 0 && w.RTTSamples == 0:
-		return "", "no round trip under load was measured, so buffer delay was not judged; run the test for longer"
+			w.TransferTimeRatio, l.MaxTransferTimeRatio)
 	default:
-		return "", ""
+		return ""
+	}
+}
+
+// unsure is why a direction cannot be said to meet its limits.
+func (l Limits) unsure(w way) string {
+	unmeasured := w.Marks.Efficiency.Reason == modtypes.Unmeasured || w.Marks.BufferDelay.Reason == modtypes.Unmeasured
+	switch {
+	case w.Marks.TransferTimeRatio.Reason == modtypes.ComputerBehind:
+		return w.explanation(l.MaxTransferTimeRatio)
+	case unmeasured && !w.SenderMeasured:
+		return w.sender + " cannot measure efficiency or buffer delay, so those limits were not judged"
+	case unmeasured:
+		return "no round trip under load was measured, so buffer delay was not judged; run the test for longer"
+	default:
+		return ""
 	}
 }
 

@@ -36,6 +36,7 @@ func tcpResult(change func(*tcptest.Result)) *tcptest.Result {
 		SenderMeasured: true, EfficiencyPct: 99.98, RetransmittedBytes: 72400, RTTSamples: 124, LoadedRTTMs: 41.3,
 		BufferDelayPct: 106.5, MSS: 1448, PathMTU: 1500, BusyPct: 100, SendBufferBytes: 6000000,
 		ReceiveWindowBytes: 12000000, PerStream: make([]tcptest.StreamResult, 4),
+		Marks: tcptest.Marks{TransferTimeRatio: met(), Efficiency: met(), BufferDelay: met()},
 	}
 	r := &tcptest.Result{
 		BaselineRTTMs: 20, BottleneckMbps: 100, Streams: 4, Upstream: way, Downstream: way,
@@ -52,6 +53,11 @@ func unmeasuredSender(d tcptest.Direction) tcptest.Direction {
 	return tcptest.Direction{
 		GoodputMbps: d.GoodputMbps, AchievableMbps: d.AchievableMbps, TransferTimeRatio: d.TransferTimeRatio,
 		BDPBytes: d.BDPBytes, MSS: d.MSS, PathMTU: d.PathMTU, PerStream: d.PerStream,
+		Marks: tcptest.Marks{
+			TransferTimeRatio: d.Marks.TransferTimeRatio,
+			Efficiency:        modtypes.Unjudged(modtypes.Unmeasured),
+			BufferDelay:       modtypes.Unjudged(modtypes.Unmeasured),
+		},
 	}
 }
 
@@ -110,7 +116,13 @@ func (m measured) step(t *testing.T) api.RunPlanStep {
 	case modtypes.VerdictPass:
 	case modtypes.VerdictInconclusive:
 		result.Message, status = reason, "inconclusive"
-	case modtypes.VerdictFail, modtypes.VerdictError:
+	case modtypes.VerdictError:
+		result.Error, status = reason, "failed"
+		modtypes.TakeMarks(m.data, modtypes.EndedInError)
+		for _, row := range m.sizes {
+			modtypes.TakeMarks(row.Data, modtypes.EndedInError)
+		}
+	case modtypes.VerdictFail:
 		result.Error, status = reason, "failed"
 	}
 	return api.RunPlanStep{
@@ -181,8 +193,17 @@ func mefCriteria() modtypes.Criteria {
 
 const percentileErrorPct = 0.78
 
+// Marks as the tests decide them.
+func met() modtypes.Mark           { return modtypes.Mark{State: modtypes.Met} }
+func missed() modtypes.Mark        { return modtypes.Mark{State: modtypes.NotMet} }
+func sentTooLittle() modtypes.Mark { return modtypes.Unjudged(modtypes.SentTooLittle) }
+
+func allLimits(mark modtypes.Mark) dp.ServiceMarks {
+	return dp.ServiceMarks{Loss: mark, Delay: mark, DelayVariation: mark}
+}
+
 func y1564Config() *dp.Y1564ConfigResult {
-	result := &dp.Y1564ConfigResult{ServiceID: 1, ServicePass: true}
+	result := &dp.Y1564ConfigResult{ServiceID: 1}
 	frames := []uint64{123518, 247036, 370553, 494071}
 	for i := range result.Steps {
 		rate := float64(25 * (i + 1))
@@ -203,10 +224,7 @@ func y1564Config() *dp.Y1564ConfigResult {
 			FDVMs:              0.2 + rate/500,
 			PercentileErrorPct: percentileErrorPct,
 			DelayMeasured:      true,
-			FLRPass:            true,
-			FDPass:             true,
-			FDVPass:            true,
-			StepPass:           true,
+			Limits:             allLimits(met()),
 		}
 	}
 	return result
@@ -219,7 +237,7 @@ func y1564Missing() *dp.Y1564ConfigResult {
 	last := &result.Steps[3]
 	last.FramesRx, last.FramesTimed, last.ReceivedRateMbps = 489722, 489722, 99.12
 	last.FLRPct, last.FDAvgMs, last.FDVMs = 0.8802, 6.83, 5.41
-	last.FLRPass, last.FDVPass, last.StepPass, result.ServicePass = false, false, false, false
+	last.Limits.Loss, last.Limits.DelayVariation = missed(), missed()
 	return result
 }
 
@@ -228,19 +246,19 @@ func y1564Perf() *dp.Y1564PerfResult {
 		ServiceID: 1, DurationSec: 900, TargetRateMbps: 100, OfferedRateMbps: 100, ReceivedRateMbps: 99.9998,
 		FramesTx: 7411067, FramesRx: 7411055, FLRPct: 0.000162, FramesTimed: 7411055,
 		FDAvgMs: 1.96, FDMinMs: 1.7, FDMaxMs: 3.1, FDVMs: 0.47, PercentileErrorPct: percentileErrorPct,
-		DelayMeasured: true, FLRPass: true, FDPass: true, FDVPass: true, ServicePass: true,
+		DelayMeasured: true, Limits: allLimits(met()),
 	}
 }
 
 func mefConfig() *dp.MEFConfigResult {
-	result := &dp.MEFConfigResult{NumSteps: 4, OverallPassed: true}
+	result := &dp.MEFConfigResult{NumSteps: 4}
 	frames := []uint64{123518, 247036, 370553, 494071}
 	for i := range result.Steps {
 		pct := uint32(25 * (i + 1))
 		result.Steps[i] = dp.MEFStepResult{
 			StepPct: pct, TargetRateMbps: float64(pct), OfferedRateMbps: float64(pct), ReceivedRateMbps: float64(pct),
 			FramesTx: frames[i], FramesRx: frames[i], FramesTimed: frames[i],
-			MFDUs: 1840, FDMinUs: 1700, FDMaxUs: 2600, FDRUs: 310, Passed: true,
+			MFDUs: 1840, FDMinUs: 1700, FDMaxUs: 2600, FDRUs: 310, Limits: allLimits(met()),
 		}
 	}
 	return result
@@ -251,7 +269,7 @@ func mefPerf() *dp.MEFPerfResult {
 		DurationSec: 900, FramesTx: 7411067, FramesRx: 7411067, FramesTimed: 7411067,
 		TargetRateMbps: 100, OfferedRateMbps: 100, ReceivedRateMbps: 100,
 		FDMinUs: 1700, MFDUs: 1960, FDMaxUs: 3100, FDRUs: 470,
-		MFDPassed: true, FDRPassed: true, FLRPassed: true, OverallPassed: true,
+		Limits: allLimits(met()),
 	}
 }
 
@@ -268,7 +286,7 @@ func latency(load float64) dp.LatencyResultCLI {
 func pathRTT() dp.PathRTTResult {
 	return dp.PathRTTResult{
 		PacketBytes: 1500, RTTMinMs: 12.4, RTTAvgMs: 12.9, RTTMaxMs: 15.2, BDPBytes: 155000, FramesTx: 4280,
-		RTTSamples: 4280, RTTPassed: true,
+		RTTSamples: 4280, Limits: dp.PathRTTMarks{MinRTT: met(), MaxRTT: met()},
 	}
 }
 
@@ -401,13 +419,12 @@ func fixtures() map[string][]measured {
 				result := y1564Config()
 				result.Excess = &dp.Y1564RateCheck{
 					TargetRateMbps: 120, OfferedRateMbps: 120, ReceivedRateMbps: 119.4, LowestPassingMbps: 99.99,
-					HighestPassingMbps: 120, FramesTx: 592885, FramesRx: 589920, FLRPct: 0.5, Passed: true,
+					HighestPassingMbps: 120, FramesTx: 592885, FramesRx: 589920, FLRPct: 0.5, Rate: met(),
 				}
 				result.Policing = &dp.Y1564RateCheck{
 					TargetRateMbps: 125, OfferedRateMbps: 125, ReceivedRateMbps: 125, LowestPassingMbps: 99.99,
-					HighestPassingMbps: 122, FramesTx: 617588, FramesRx: 617588,
+					HighestPassingMbps: 122, FramesTx: 617588, FramesRx: 617588, Rate: missed(),
 				}
-				result.ServicePass = false
 				return result
 			}())},
 		}},
@@ -416,6 +433,7 @@ func fixtures() map[string][]measured {
 			sizes: []sized{size(1518, func() *dp.Y1564PerfResult {
 				result := y1564Perf()
 				result.OfferedRateMbps, result.ReceivedRateMbps, result.GeneratorLimited = 93.5, 93.5, true
+				result.Limits = allLimits(sentTooLittle())
 				return result
 			}())},
 		}},
@@ -423,7 +441,7 @@ func fixtures() map[string][]measured {
 			testType: "mef", config: y1564(0), criteria: mefCriteria(),
 			sizes: []sized{size(1518, func() *dp.MEFFullResult {
 				config := mefConfig()
-				config.Steps[3].MFDUs, config.Steps[3].Passed, config.OverallPassed = 12400, false, false
+				config.Steps[3].MFDUs, config.Steps[3].Limits.Delay = 12400, missed()
 				return &dp.MEFFullResult{Config: config}
 			}())},
 		}},
@@ -441,6 +459,7 @@ func fixtures() map[string][]measured {
 			data: tcpResult(func(r *tcptest.Result) {
 				r.Downstream.GoodputMbps, r.Downstream.TransferTimeRatio = 24.1, 3.91
 				r.Downstream.SendBufferBytes, r.Downstream.SendBufferAtLimit = 131072, true
+				r.Downstream.Marks.TransferTimeRatio = modtypes.Unjudged(modtypes.ComputerBehind)
 			}),
 		}},
 		"rfc6349_throughput_fail": {{
@@ -448,7 +467,9 @@ func fixtures() map[string][]measured {
 			data: tcpResult(func(r *tcptest.Result) {
 				r.Upstream.GoodputMbps, r.Upstream.TransferTimeRatio = 24.1, 3.91
 				r.Upstream.SendBufferBytes, r.Upstream.SendBufferAtLimit = 131072, true
+				r.Upstream.Marks.TransferTimeRatio = modtypes.Unjudged(modtypes.ComputerBehind)
 				r.Downstream.EfficiencyPct, r.Downstream.RetransmittedBytes = 98.94, 3860000
+				r.Downstream.Marks.Efficiency = missed()
 				r.Downstream.BusyPct = 40 // needs no explanation: it was fast enough
 			}),
 		}},
@@ -466,7 +487,7 @@ func fixtures() map[string][]measured {
 		"rfc6349_throughput_ungraded": {{
 			testType: "rfc6349_throughput", config: api.TestConfig{RFC6349: &api.RFC6349TestConfig{}},
 			data: tcpResult(func(r *tcptest.Result) {
-				r.Limits = tcptest.Limits{}
+				r.Limits, r.Upstream.Marks, r.Downstream.Marks = tcptest.Limits{}, tcptest.Marks{}, tcptest.Marks{}
 				r.Downstream.GoodputMbps, r.Downstream.TransferTimeRatio, r.Downstream.Note = 94.9, 0.993, "above"
 			}),
 		}},
@@ -479,7 +500,8 @@ func fixtures() map[string][]measured {
 			data: &dp.PathThroughputResult{
 				Path: path, TargetRateMbps: 100, OfferedRateMbps: 100, DeliveredRateMbps: 71.3, WindowLimitMbps: 169.1,
 				FramesTx: 256849, FramesRx: 183134, DeliveryPct: 71.3, LoadedRTTAvgMs: 38.2, RTTRisePct: 208,
-				TestDurationMs: 30000, WindowPassed: true,
+				TestDurationMs: 30000,
+				Limits:         dp.PathMarks{Rate: missed(), Delivery: missed(), Window: met()},
 			},
 		}},
 		"pathcheck_rtt": {{
@@ -504,7 +526,9 @@ func fixtures() map[string][]measured {
 				Samples: 25337000, PercentileErrorPct: percentileErrorPct, LatencyMinNs: 18200, LatencyAvgNs: 24610,
 				LatencyMaxNs: 131800, Latency99Ns: 38400, Latency999Ns: 61200, MeanDeviationNs: 1350,
 				TargetLoadPct: 50, OfferedLoadPct: 50, HostExplains: true, FramesTx: 25337000, FramesRx: 25337000,
-				MeanDeviationPassed: true, LossPassed: true,
+				Limits: dp.TSNMarks{
+					MaxLatency: modtypes.Unjudged(modtypes.ComputerBehind), MeanDeviation: met(), Loss: met(),
+				},
 			},
 		}},
 		"custom_stream": {{

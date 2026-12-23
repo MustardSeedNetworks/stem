@@ -63,21 +63,22 @@ func endStates() []endState {
 // stagedExecutor runs the test under test into its end state, and everything
 // before it well.
 type stagedExecutor struct {
-	good, bad api.TestExecutor
-	fail      func() (*modtypes.Result, error)
-	runs      *int // how often the test under test has run at the size that ends it
+	good func() api.TestExecutor // with a measurement of its own each time, as the dataplane makes them
+	bad  api.TestExecutor
+	fail func() (*modtypes.Result, error)
+	runs *int // how often the test under test has run at the size that ends it
 }
 
 func (e *stagedExecutor) Close() {}
 
 func (e *stagedExecutor) Execute(testType string, cfg *modtypes.TestConfig) (*modtypes.Result, error) {
 	if cfg.FrameSize == goodSize {
-		return e.good.Execute(testType, cfg)
+		return e.good().Execute(testType, cfg)
 	}
 	*e.runs++
 	// The plan runs the test twice, and only the second one ends badly.
 	if *e.runs == 1 {
-		return e.good.Execute(testType, cfg)
+		return e.good().Execute(testType, cfg)
 	}
 	if e.fail != nil {
 		return e.fail()
@@ -122,7 +123,7 @@ func TestReportSaysHowEachTestEnded(t *testing.T) {
 				continue
 			}
 			t.Run(testType+" "+end.name, func(t *testing.T) {
-				record, sizes := daemon.runInto(t, testType, outcome, end, bad)
+				record, sizes := daemon.runInto(t, testType, end, bad)
 				doc, err := runreport.Build(record, runreport.Options{Language: runreport.English})
 				if err != nil {
 					t.Fatal(err)
@@ -155,7 +156,7 @@ type runner struct {
 // runInto runs testType until it comes to end, and returns the stored run and
 // the frame sizes that were asked for.
 func (d runner) runInto(
-	t *testing.T, testType string, outcome verdictCase, end endState, bad any,
+	t *testing.T, testType string, end endState, bad any,
 ) (runstore.Record, []string) {
 	t.Helper()
 	s, token := d.server, d.token
@@ -170,7 +171,9 @@ func (d runner) runInto(
 	}
 	runs, stopped := 0, make(chan struct{})
 	reached := make(chan struct{})
-	staged := &stagedExecutor{runs: &runs, good: executor(module, goodMeasurement(outcome))}
+	staged := &stagedExecutor{runs: &runs, good: func() api.TestExecutor {
+		return executor(module, goodMeasurement(verdictCases()[testType]))
+	}}
 	if refusal, refused := bad.(error); refused {
 		staged.fail = func() (*modtypes.Result, error) { return nil, refusal }
 	} else if end.fail != nil {

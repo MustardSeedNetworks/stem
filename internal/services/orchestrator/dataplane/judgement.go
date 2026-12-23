@@ -5,6 +5,7 @@ package dataplane
 import (
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 )
@@ -42,34 +43,28 @@ const (
 	// reasonHostBehind is a miss that this computer could have caused itself.
 	reasonHostBehind = "this computer fell behind while testing, and that alone could explain the limits that were missed, " +
 		"so the service was not judged" + adviceBusy
+	reasonNotJudged = "a limit was not judged"
 )
 
-func judgeCriteria(met bool) modtypes.Judgement {
-	if met {
+// judgeMarks judges a test by its limits. One that was missed fails it, unless this
+// computer could have caused every miss itself. Limits that were kept at less than the
+// rate to test at are for the caller to tell from a pass.
+func judgeMarks(marks []*modtypes.Mark) modtypes.Judgement {
+	behind := func(m *modtypes.Mark) bool { return m.Reason == modtypes.ComputerBehind }
+	unkept := func(m *modtypes.Mark) bool { return m.State != modtypes.Met && m.Reason != modtypes.SentTooLittle }
+	switch {
+	case slices.ContainsFunc(marks, missed):
+		return modtypes.Fail(reasonCriteriaNotMet)
+	case slices.ContainsFunc(marks, behind):
+		return modtypes.Inconclusive(reasonHostBehind)
+	case len(marks) == 0 || slices.ContainsFunc(marks, unkept):
+		return modtypes.Inconclusive(reasonNotJudged)
+	default:
 		return modtypes.Pass()
 	}
-	return modtypes.Fail(reasonCriteriaNotMet)
 }
 
-// judgeUnlessHost judges a measurement by whether it met its criteria, unless what
-// it missed could be this computer's own doing.
-func judgeUnlessHost(met, hostExplains bool) modtypes.Judgement {
-	if !met && hostExplains {
-		return modtypes.Inconclusive(reasonHostBehind)
-	}
-	return judgeCriteria(met)
-}
-
-// missed is what a test's steps did not meet. One step that this computer does not
-// explain is enough to fail the service.
-type missed struct{ explained, service bool }
-
-func (m *missed) add(passed, hostExplains bool) {
-	m.explained = m.explained || (!passed && hostExplains)
-	m.service = m.service || (!passed && !hostExplains)
-}
-
-func (m *missed) allExplained() bool { return m.explained && !m.service }
+func missed(m *modtypes.Mark) bool { return m.State == modtypes.NotMet }
 
 // notAllTimed judges a test whose delay limits cover only some of the frames
 // that came back. It is an error, not a miss: the frames left out may be the
@@ -162,27 +157,31 @@ func (r *Y1564ConfigResult) Judge() modtypes.Judgement {
 			return notAllTimed(step.FramesUntimed, step.FramesTimed)
 		}
 	}
+	judged := judgeMarks(r.LimitMarks())
+	if judged.Verdict == modtypes.VerdictPass {
+		return r.belowTarget()
+	}
+	for _, check := range []*Y1564RateCheck{r.Excess, r.Policing} {
+		if check != nil && missed(&check.Rate) {
+			return modtypes.Fail(check.reason())
+		}
+	}
+	return judged
+}
+
+// belowTarget is a pass, unless a stream was sent at less than its rate.
+func (r *Y1564ConfigResult) belowTarget() modtypes.Judgement {
 	for _, step := range r.Steps {
-		if r.ServicePass && step.GeneratorLimited {
+		if step.GeneratorLimited {
 			return belowTarget(step.OfferedRateMbps, step.TargetRateMbps)
 		}
 	}
 	for _, check := range []*Y1564RateCheck{r.Excess, r.Policing} {
-		switch {
-		case check == nil:
-		case !check.Passed && check.HostExplains:
-			return modtypes.Inconclusive(reasonHostBehind)
-		case check.GeneratorLimited && check.Passed:
+		if check != nil && check.GeneratorLimited {
 			return belowTarget(check.OfferedRateMbps, check.TargetRateMbps)
-		case !check.Passed:
-			return modtypes.Fail(check.reason())
 		}
 	}
-	misses := missed{}
-	for _, step := range r.Steps {
-		misses.add(step.StepPass, step.HostExplains)
-	}
-	return judgeUnlessHost(r.ServicePass, misses.allExplained())
+	return modtypes.Pass()
 }
 
 // Judge applies the dataplane's verdict to a service that was sent.
@@ -193,10 +192,11 @@ func (r *Y1564PerfResult) Judge() modtypes.Judgement {
 	if r.FramesUntimed > 0 {
 		return notAllTimed(r.FramesUntimed, r.FramesTimed)
 	}
-	if r.ServicePass && r.GeneratorLimited {
+	judged := judgeMarks(r.LimitMarks())
+	if judged.Verdict == modtypes.VerdictPass && r.GeneratorLimited {
 		return belowTarget(r.OfferedRateMbps, r.TargetRateMbps)
 	}
-	return judgeUnlessHost(r.ServicePass, r.HostExplains)
+	return judged
 }
 
 // Judge passes a service whose two halves both passed.
@@ -209,7 +209,8 @@ func (r *MEFConfigResult) Judge() modtypes.Judgement {
 	if r.NumSteps == 0 {
 		return notMeasured(ErrNoTrialsRun)
 	}
-	for _, step := range r.Steps[:min(int(r.NumSteps), len(r.Steps))] {
+	steps := r.Steps[:min(int(r.NumSteps), len(r.Steps))]
+	for _, step := range steps {
 		if step.FramesTx == 0 {
 			return notMeasured(ErrNoTrialsRun)
 		}
@@ -217,16 +218,16 @@ func (r *MEFConfigResult) Judge() modtypes.Judgement {
 			return notAllTimed(step.FramesUntimed, step.FramesTimed)
 		}
 	}
-	for _, step := range r.Steps[:min(int(r.NumSteps), len(r.Steps))] {
-		if r.OverallPassed && step.GeneratorLimited {
+	judged := judgeMarks(r.LimitMarks())
+	if judged.Verdict != modtypes.VerdictPass {
+		return judged
+	}
+	for _, step := range steps {
+		if step.GeneratorLimited {
 			return belowTarget(step.OfferedRateMbps, step.TargetRateMbps)
 		}
 	}
-	misses := missed{}
-	for _, step := range r.Steps[:min(int(r.NumSteps), len(r.Steps))] {
-		misses.add(step.Passed, step.HostExplains)
-	}
-	return judgeUnlessHost(r.OverallPassed, misses.allExplained())
+	return judged
 }
 
 // Judge applies the dataplane's verdict to a service that was sent.
@@ -237,10 +238,11 @@ func (r *MEFPerfResult) Judge() modtypes.Judgement {
 	if r.FramesUntimed > 0 {
 		return notAllTimed(r.FramesUntimed, r.FramesTimed)
 	}
-	if r.OverallPassed && r.GeneratorLimited {
+	judged := judgeMarks(r.LimitMarks())
+	if judged.Verdict == modtypes.VerdictPass && r.GeneratorLimited {
 		return belowTarget(r.OfferedRateMbps, r.TargetRateMbps)
 	}
-	return judgeUnlessHost(r.OverallPassed, r.HostExplains)
+	return judged
 }
 
 // Judge passes a service whose two halves both passed.
@@ -312,13 +314,14 @@ func (r *PathThroughputResult) Judge() modtypes.Judgement {
 		return notMeasured(ErrNoFramesReturned)
 	case r.Path.Untimed > 0:
 		return notAllTimed(r.Path.Untimed, r.Path.RTTSamples)
-	case r.GeneratorLimited && r.Path.RTTPassed && r.WindowPassed && r.DeliveryPassed:
+	}
+	judged := judgeMarks(r.LimitMarks())
+	if judged.Verdict == modtypes.VerdictPass && r.GeneratorLimited {
 		return modtypes.Inconclusive(fmt.Sprintf(
 			"this computer sent %.1f Mbps of the %.1f Mbps target; the path met its other limits at that rate, "+
 				"but was not tested at its target", r.OfferedRateMbps, r.TargetRateMbps))
-	default:
-		return judgeUnlessHost(r.Passed, r.HostExplains)
 	}
+	return judged
 }
 
 // Judge applies the baseline RTT limits.
@@ -331,7 +334,7 @@ func (r *PathRTTResult) Judge() modtypes.Judgement {
 	case r.Untimed > 0:
 		return notAllTimed(r.Untimed, r.RTTSamples)
 	default:
-		return judgeCriteria(r.RTTPassed)
+		return judgeMarks(r.LimitMarks())
 	}
 }
 
@@ -343,12 +346,13 @@ func (r *TSNLatencyResult) Judge() modtypes.Judgement {
 	if r.Untimed > 0 {
 		return notAllTimed(r.Untimed, r.Samples)
 	}
-	if r.OverallPassed && r.GeneratorLimited {
+	judged := judgeMarks(r.LimitMarks())
+	if judged.Verdict == modtypes.VerdictPass && r.GeneratorLimited {
 		return modtypes.Inconclusive(fmt.Sprintf(
 			"this computer sent %.1f%% of line rate of the %.0f%% target; the path met its limits at that load, "+
 				"but was not tested at its target", r.OfferedLoadPct, r.TargetLoadPct))
 	}
-	return judgeUnlessHost(r.OverallPassed, r.HostExplains)
+	return judged
 }
 
 // Judge is inconclusive: a raw stream has no threshold.

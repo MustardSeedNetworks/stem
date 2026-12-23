@@ -126,6 +126,7 @@ func Run(ctx context.Context, streams Streams, config Config) (*Result, error) {
 		}
 		*way.into = direction(moved, baseline, config)
 	}
+	result.mark()
 	return result, nil
 }
 

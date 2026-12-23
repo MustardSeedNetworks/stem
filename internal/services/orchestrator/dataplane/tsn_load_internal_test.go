@@ -25,9 +25,10 @@ func TestTSNLatencyBelowItsLoadIsNotAPass(t *testing.T) {
 		{"not loaded, missed", false, true, modtypes.VerdictFail, reasonCriteriaNotMet},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			mark := load{sent: 10, short: tc.limited}.mark(tc.passed)
 			r := TSNLatencyResult{
+				Limits:           TSNMarks{MaxLatency: mark, MeanDeviation: mark, Loss: mark},
 				Samples:          10,
-				OverallPassed:    tc.passed,
 				GeneratorLimited: tc.limited,
 				TargetLoadPct:    50,
 				OfferedLoadPct:   12.3,

@@ -22,16 +22,22 @@ type verdictDataplane struct {
 
 var _ servicetest.ServiceDataplane = (*verdictDataplane)(nil)
 
+func limits(state modtypes.MarkState) dataplane.ServiceMarks {
+	mark := modtypes.Mark{State: state}
+	return dataplane.ServiceMarks{Loss: mark, Delay: mark, DelayVariation: mark}
+}
+
 func passingDataplane() *verdictDataplane {
 	d := &verdictDataplane{
-		y1564Config: &dataplane.Y1564ConfigResult{ServiceID: 1, ServicePass: true},
-		y1564Perf:   &dataplane.Y1564PerfResult{ServiceID: 1, FramesTx: 1000, ServicePass: true},
-		mefConfig:   &dataplane.MEFConfigResult{ServiceID: "evc-1", NumSteps: 4, OverallPassed: true},
-		mefPerf:     &dataplane.MEFPerfResult{ServiceID: "evc-1", FramesTx: 1000, OverallPassed: true},
+		y1564Config: &dataplane.Y1564ConfigResult{ServiceID: 1},
+		y1564Perf:   &dataplane.Y1564PerfResult{ServiceID: 1, FramesTx: 1000, Limits: limits(modtypes.Met)},
+		mefConfig:   &dataplane.MEFConfigResult{ServiceID: "evc-1", NumSteps: 4},
+		mefPerf:     &dataplane.MEFPerfResult{ServiceID: "evc-1", FramesTx: 1000, Limits: limits(modtypes.Met)},
 	}
 	for i := range d.y1564Config.Steps {
 		d.y1564Config.Steps[i].FramesTx = 1000
 		d.mefConfig.Steps[i].FramesTx = 1000
+		d.y1564Config.Steps[i].Limits, d.mefConfig.Steps[i].Limits = limits(modtypes.Met), limits(modtypes.Met)
 	}
 	return d
 }
@@ -74,14 +80,26 @@ func TestExecuteReportsServiceVerdict(t *testing.T) {
 		testType string
 		fail     func(*verdictDataplane)
 	}{
-		{"y1564_config", "y1564_config", func(d *verdictDataplane) { d.y1564Config.ServicePass = false }},
-		{"y1564_perf", "y1564_perf", func(d *verdictDataplane) { d.y1564Perf.ServicePass = false }},
-		{"y1564 config half", "y1564", func(d *verdictDataplane) { d.y1564Config.ServicePass = false }},
-		{"y1564 perf half", "y1564", func(d *verdictDataplane) { d.y1564Perf.ServicePass = false }},
-		{"mef_config", "mef_config", func(d *verdictDataplane) { d.mefConfig.OverallPassed = false }},
-		{"mef_perf", "mef_perf", func(d *verdictDataplane) { d.mefPerf.OverallPassed = false }},
-		{"mef config half", "mef", func(d *verdictDataplane) { d.mefConfig.OverallPassed = false }},
-		{"mef perf half", "mef", func(d *verdictDataplane) { d.mefPerf.OverallPassed = false }},
+		{
+			"y1564_config",
+			"y1564_config",
+			func(d *verdictDataplane) { d.y1564Config.Steps[3].Limits = limits(modtypes.NotMet) },
+		},
+		{"y1564_perf", "y1564_perf", func(d *verdictDataplane) { d.y1564Perf.Limits = limits(modtypes.NotMet) }},
+		{
+			"y1564 config half",
+			"y1564",
+			func(d *verdictDataplane) { d.y1564Config.Steps[3].Limits = limits(modtypes.NotMet) },
+		},
+		{"y1564 perf half", "y1564", func(d *verdictDataplane) { d.y1564Perf.Limits = limits(modtypes.NotMet) }},
+		{
+			"mef_config",
+			"mef_config",
+			func(d *verdictDataplane) { d.mefConfig.Steps[3].Limits = limits(modtypes.NotMet) },
+		},
+		{"mef_perf", "mef_perf", func(d *verdictDataplane) { d.mefPerf.Limits = limits(modtypes.NotMet) }},
+		{"mef config half", "mef", func(d *verdictDataplane) { d.mefConfig.Steps[3].Limits = limits(modtypes.NotMet) }},
+		{"mef perf half", "mef", func(d *verdictDataplane) { d.mefPerf.Limits = limits(modtypes.NotMet) }},
 	}
 	cfg := func() *modtypes.TestConfig {
 		return &modtypes.TestConfig{Interface: "eth0", Duration: 1, Params: map[string]any{}}
@@ -129,27 +147,30 @@ func TestExecuteReportsAY1564HalfThatTransmittedNothing(t *testing.T) {
 	}{
 		{
 			"config step sent nothing", "y1564_config",
-			func(d *verdictDataplane) { d.y1564Config.ServicePass = false; d.y1564Config.Steps[3].FramesTx = 0 },
+			func(d *verdictDataplane) {
+				d.y1564Config.Steps[3].Limits = limits(modtypes.NotMet)
+				d.y1564Config.Steps[3].FramesTx = 0
+			},
 			dataplane.ErrY1564NothingTransmitted.Error(),
 		},
 		{
 			"perf sent nothing", "y1564_perf",
-			func(d *verdictDataplane) { d.y1564Perf.ServicePass = false; d.y1564Perf.FramesTx = 0 },
+			func(d *verdictDataplane) { d.y1564Perf.Limits = limits(modtypes.NotMet); d.y1564Perf.FramesTx = 0 },
 			dataplane.ErrY1564NothingTransmitted.Error(),
 		},
 		{
 			"full test, perf half sent nothing", "y1564",
-			func(d *verdictDataplane) { d.y1564Perf.ServicePass = false; d.y1564Perf.FramesTx = 0 },
+			func(d *verdictDataplane) { d.y1564Perf.Limits = limits(modtypes.NotMet); d.y1564Perf.FramesTx = 0 },
 			dataplane.ErrY1564NothingTransmitted.Error(),
 		},
 		{
 			"config sent and missed its criteria", "y1564_config",
-			func(d *verdictDataplane) { d.y1564Config.ServicePass = false },
+			func(d *verdictDataplane) { d.y1564Config.Steps[3].Limits = limits(modtypes.NotMet) },
 			"the service did not meet its acceptance criteria",
 		},
 		{
 			"full test, config sent and missed, perf passed", "y1564",
-			func(d *verdictDataplane) { d.y1564Config.ServicePass = false },
+			func(d *verdictDataplane) { d.y1564Config.Steps[3].Limits = limits(modtypes.NotMet) },
 			"the service did not meet its acceptance criteria",
 		},
 	}

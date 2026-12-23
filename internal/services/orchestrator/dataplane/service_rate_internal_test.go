@@ -23,25 +23,37 @@ func TestServiceBelowItsTargetRateIsNotAPass(t *testing.T) {
 		{"below its rate, missed", false, true, modtypes.VerdictFail},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			y1564Config := Y1564ConfigResult{ServicePass: tc.passed}
+			var y1564Config Y1564ConfigResult
 			for i := range y1564Config.Steps {
-				y1564Config.Steps[i] = Y1564StepResult{FramesTx: 10, FramesTimed: 10}
+				y1564Config.Steps[i] = Y1564StepResult{
+					FramesTx:    10,
+					FramesTimed: 10,
+					Limits:      allMarks(tc.passed, false, false),
+				}
 			}
 			y1564Config.Steps[3].GeneratorLimited = tc.limited
-			mefConfig := MEFConfigResult{NumSteps: 4, OverallPassed: tc.passed}
+			y1564Config.Steps[3].Limits = allMarks(tc.passed, tc.limited, false)
+			mefConfig := MEFConfigResult{NumSteps: 4}
 			for i := range mefConfig.Steps {
-				mefConfig.Steps[i] = MEFStepResult{FramesTx: 10, FramesTimed: 10}
+				mefConfig.Steps[i] = MEFStepResult{
+					FramesTx:    10,
+					FramesTimed: 10,
+					Limits:      allMarks(tc.passed, false, false),
+				}
 			}
 			mefConfig.Steps[3].GeneratorLimited = tc.limited
+			mefConfig.Steps[3].Limits = allMarks(tc.passed, tc.limited, false)
 
 			for name, result := range map[string]modtypes.Judged{
 				"y1564_config": &y1564Config,
 				"y1564_perf": &Y1564PerfResult{
-					FramesTx: 10, FramesTimed: 10, ServicePass: tc.passed, GeneratorLimited: tc.limited,
+					FramesTx: 10, FramesTimed: 10, GeneratorLimited: tc.limited,
+					Limits: allMarks(tc.passed, tc.limited, false),
 				},
 				"mef_config": &mefConfig,
 				"mef_perf": &MEFPerfResult{
-					FramesTx: 10, FramesTimed: 10, OverallPassed: tc.passed, GeneratorLimited: tc.limited,
+					FramesTx: 10, FramesTimed: 10, GeneratorLimited: tc.limited,
+					Limits: allMarks(tc.passed, tc.limited, false),
 				},
 			} {
 				if got := result.Judge().Verdict; got != tc.want {
@@ -90,12 +102,13 @@ func TestSearchLimitedByTheMasterIsNotAPass(t *testing.T) {
 func TestY1564ChecksAboveTheCIRSayWhatWentWrong(t *testing.T) {
 	steps := [4]Y1564StepResult{}
 	for i := range steps {
-		steps[i] = Y1564StepResult{FramesTx: 100, FramesRx: 100, FramesTimed: 100}
+		steps[i] = Y1564StepResult{FramesTx: 100, FramesRx: 100, FramesTimed: 100, Limits: allMarks(true, false, false)}
 	}
 	check := func(received float64, passed, limited bool) *Y1564RateCheck {
 		return &Y1564RateCheck{
 			TargetRateMbps: 12.5, OfferedRateMbps: 11, ReceivedRateMbps: received,
-			LowestPassingMbps: 9.9, HighestPassingMbps: 10.2, GeneratorLimited: limited, Passed: passed,
+			LowestPassingMbps: 9.9, HighestPassingMbps: 10.2, GeneratorLimited: limited,
+			Rate: load{sent: 100, short: limited}.mark(passed),
 		}
 	}
 	for _, tc := range []struct {
@@ -110,7 +123,7 @@ func TestY1564ChecksAboveTheCIRSayWhatWentWrong(t *testing.T) {
 		{"not offered", check(10, true, true), modtypes.VerdictInconclusive, "sent 11.00 Mbps of the 12.50"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			r := Y1564ConfigResult{Steps: steps, Policing: tc.policing, ServicePass: tc.policing.Passed}
+			r := Y1564ConfigResult{Steps: steps, Policing: tc.policing}
 			got := r.Judge()
 			if got.Verdict != tc.want || !strings.Contains(got.Reason, tc.reason) {
 				t.Errorf("judged %q %q, want %q %q", got.Verdict, got.Reason, tc.want, tc.reason)

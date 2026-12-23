@@ -545,6 +545,9 @@ func (s *Server) finishPlanStep(
 	case err != nil:
 		result.Verdict = modtypes.VerdictError
 	}
+	if result.Verdict == modtypes.VerdictError {
+		takeMarks(result, modtypes.EndedInError)
+	}
 	step.Status = stepStatusOf(result.Verdict)
 	step.Result = result
 	if step.Status == stepFailed {

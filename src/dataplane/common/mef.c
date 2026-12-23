@@ -121,7 +121,6 @@ int mef_config_test(rfc2544_ctx_t *ctx, const mef_config_t *config, mef_config_r
 
         mef_step_result_t *step = &result->steps[s];
         step->step_pct          = steps[s];
-        step->passed            = true;
 
         const double rate_pct =
             information_rate_load_pct(ctx->line_rate, config->frame_size, step_mbps);
@@ -166,13 +165,13 @@ int mef_config_test(rfc2544_ctx_t *ctx, const mef_config_t *config, mef_config_r
         /* Check against SLA thresholds. A step with nothing sent or nothing back
          * has zero delay for want of a sample, which every threshold accepts
          * (#2494, as #1482 and #1732 for Y.1564). */
-        if (step->frames_tx == 0 || step->frames_timed == 0 || step->frames_untimed > 0 ||
-            step->mfd_us > config->sla.mfd_threshold_us ||
-            step->fdr_us > config->sla.fdr_threshold_us ||
-            step->flr_pct > config->sla.flr_threshold_pct) {
-            step->passed = false;
-            all_passed   = false;
-        }
+        const bool delay_measured =
+            step->frames_tx > 0 && step->frames_timed > 0 && step->frames_untimed == 0;
+        step->mfd_passed = delay_measured && step->mfd_us <= config->sla.mfd_threshold_us;
+        step->fdr_passed = delay_measured && step->fdr_us <= config->sla.fdr_threshold_us;
+        step->flr_passed = step->frames_tx > 0 && step->flr_pct <= config->sla.flr_threshold_pct;
+        step->passed     = step->mfd_passed && step->fdr_passed && step->flr_passed;
+        all_passed       = all_passed && step->passed;
         step->host_explains =
             !step->passed && mef_host_explains(&trial, step->mfd_us, step->fdr_us, &config->sla);
 

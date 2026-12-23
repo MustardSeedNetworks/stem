@@ -102,29 +102,18 @@ func (p *page) tcpLimits(m *tcptest.Result) {
 	}
 
 	upExplained, downExplained := m.Explained(ratio.allowed)
-	both := m.Upstream.SenderMeasured && m.Downstream.SenderMeasured
-	bothTimed := m.Upstream.RTTSamples > 0 && m.Downstream.RTTSamples > 0
 	for _, way := range []struct {
 		tcptest.Direction
 
-		name      string
-		explained string
+		name string
 	}{
-		{m.Upstream, "column.toReflector", upExplained},
-		{m.Downstream, "column.fromReflector", downExplained},
+		{m.Upstream, "column.toReflector"},
+		{m.Downstream, "column.fromReflector"},
 	} {
 		at := lowerFirst(p.say(way.name))
-		ratio.add(
-			way.TransferTimeRatio,
-			at,
-			p.outcomeOf(way.TransferTimeRatio <= ratio.allowed, false, way.explained != ""),
-		)
-		if way.SenderMeasured {
-			efficiency.add(way.EfficiencyPct, at, p.outcomeOf(way.EfficiencyPct >= efficiency.allowed, !both, false))
-		}
-		if way.RTTSamples > 0 {
-			delay.add(way.BufferDelayPct, at, p.outcomeOf(way.BufferDelayPct <= delay.allowed, !bothTimed, false))
-		}
+		ratio.add(way.TransferTimeRatio, at, marked(way.Marks.TransferTimeRatio))
+		efficiency.addMeasured(way.SenderMeasured, way.EfficiencyPct, at, marked(way.Marks.Efficiency))
+		delay.addMeasured(way.RTTSamples > 0, way.BufferDelayPct, at, marked(way.Marks.BufferDelay))
 	}
 	var given []*limit
 	for _, l := range []*limit{ratio, efficiency, delay} {

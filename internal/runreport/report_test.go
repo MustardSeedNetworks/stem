@@ -152,14 +152,17 @@ func TestReportIsNeverStrongerThanItsRecord(t *testing.T) {
 		absent []string // from the report
 	}{
 		{"a miss this computer could have caused", func(r *dp.Y1564ConfigResult) {
-			r.Steps[3].FLRPct, r.Steps[3].FLRPass, r.Steps[3].StepPass, r.ServicePass = 0.5, false, false, false
-			r.Steps[3].HostExplains = true
+			r.Steps[3].FLRPct, r.Steps[3].HostExplains = 0.5, true
+			r.Steps[3].Limits.Loss = modtypes.Unjudged(modtypes.ComputerBehind)
 		}, "INCONCLUSIVE", []string{"0.5000 % | Inconclusive"}, []string{"| Fail"}},
 		{"a load that was not reached", func(r *dp.Y1564ConfigResult) {
 			r.Steps[3].OfferedRateMbps, r.Steps[3].GeneratorLimited = 90, true
+			r.Steps[3].Limits = allLimits(sentTooLittle())
 		}, "INCONCLUSIVE", []string{"1518 bytes, 100 % of CIR | 100.00 | 90.00", "but was not tested at its target"}, nil},
 		{"a delay that was not taken", func(r *dp.Y1564ConfigResult) {
 			r.Steps[3].FramesUntimed, r.Steps[3].FramesTimed = 1, 494070
+			r.Steps[3].Limits.Delay = modtypes.Unjudged(modtypes.Unmeasured)
+			r.Steps[3].Limits.DelayVariation = modtypes.Unjudged(modtypes.Unmeasured)
 		}, "ERROR", []string{"Not judged"}, []string{"| Pass"}},
 		{"a loss too small for the usual decimals", func(r *dp.Y1564ConfigResult) {
 			r.Steps[3].FLRPct = 0.0000021
@@ -171,7 +174,7 @@ func TestReportIsNeverStrongerThanItsRecord(t *testing.T) {
 			r.Steps[3].ReceivedRateMbps = 99.99997
 		}, "PASS", []string{"100.00 | 100.00 | 99.99 |"}, nil},
 		{"a loss just above its limit", func(r *dp.Y1564ConfigResult) {
-			r.Steps[3].FLRPct, r.Steps[3].FLRPass, r.Steps[3].StepPass, r.ServicePass = 0.010004, false, false, false
+			r.Steps[3].FLRPct, r.Steps[3].Limits.Loss = 0.010004, missed()
 		}, "FAIL", []string{"0.0100 % | 0.0101 % | Fail"}, nil},
 	}
 	for _, tt := range tests {
@@ -239,9 +242,7 @@ func TestBuildRefusesARecordItCannotRead(t *testing.T) {
 	reflector := y1564Run(t, y1564Config())
 	reflector.Result = json.RawMessage(`{"status":"completed","testType":"reflect"}`)
 
-	unmet := y1564Config()
-	unmet.Steps[3].FLRPass = false
-	contradictory := y1564Run(t, unmet)
+	contradictory := edit(`"loss":{"state":"met"}`, `"loss":{"state":"notMet"}`)
 	probe := fixtures()["udp_probe"][0]
 	unmeasured := record(t, probe)
 	var result api.TestResultResponse
@@ -268,7 +269,7 @@ func TestBuildRefusesARecordItCannotRead(t *testing.T) {
 	otherNames.Result = json.RawMessage(strings.Replace(string(otherNames.Result), `"config":{"serviceId"`,
 		`"Config":{"serviceId"`, 1))
 	noHalves := record(t, service)
-	noHalves.Result = json.RawMessage(regexp.MustCompile(`"data":\{"config":.*?"servicePass":true\}\}`).
+	noHalves.Result = json.RawMessage(regexp.MustCompile(`"data":\{"config":.*?\]\}\}`).
 		ReplaceAllString(string(noHalves.Result), `"data":{}`))
 	noSpeed := y1564Run(t, y1564Config())
 	noSpeed.LinkSpeed = linkspeed.Speed{}
@@ -497,6 +498,8 @@ func onASlowerLink(t *testing.T, stored runstore.Record, why string, figures boo
 	if err != nil {
 		t.Fatal(err)
 	}
+	encoded = regexp.MustCompile(`\{("reason":"\w+",)?"state":"\w+"\}`).
+		ReplaceAll(encoded, []byte(`{"reason":"linkSlower","state":"notJudged"}`))
 	stored.Result, stored.Verdict = encoded, string(modtypes.VerdictInconclusive)
 	return stored
 }

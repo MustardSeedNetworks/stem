@@ -181,7 +181,9 @@ func TestTheVerdict(t *testing.T) {
 		"nothing arrived": {all, Direction{}, modtypes.VerdictError, "no data"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			got := (&Result{BaselineRTTMs: 10, Upstream: good, Downstream: tc.down, Limits: tc.limits}).Judge()
+			r := &Result{BaselineRTTMs: 10, Upstream: good, Downstream: tc.down, Limits: tc.limits}
+			r.mark()
+			got := r.Judge()
 			if got.Verdict != tc.want || !strings.Contains(got.Reason, tc.reason) {
 				t.Errorf("judged %q %q, want %q with %q", got.Verdict, got.Reason, tc.want, tc.reason)
 			}

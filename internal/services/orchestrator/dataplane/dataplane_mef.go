@@ -68,7 +68,7 @@ func (c *Context) RunMEFFullTest(cfg *MEFConfig) (*MEFConfigResult, *MEFPerfResu
 	}
 
 	config := newMEFConfigResult(&cConfig)
-	if !config.OverallPassed {
+	if !bool(cConfig.overall_passed) {
 		return config, nil, nil
 	}
 	return config, newMEFPerfResult(&cPerf), nil
@@ -119,9 +119,8 @@ func fillMEFServiceID(cCfg *C.mef_config_t, serviceID string) {
 
 func newMEFConfigResult(cResult *C.mef_config_result_t) *MEFConfigResult {
 	result := &MEFConfigResult{
-		ServiceID:     C.GoString(&cResult.service_id[0]),
-		NumSteps:      uint32(cResult.num_steps),
-		OverallPassed: bool(cResult.overall_passed),
+		ServiceID: C.GoString(&cResult.service_id[0]),
+		NumSteps:  uint32(cResult.num_steps),
 	}
 
 	numSteps := min(int(cResult.num_steps), len(result.Steps))
@@ -145,7 +144,14 @@ func newMEFConfigResult(cResult *C.mef_config_result_t) *MEFConfigResult {
 			FramesTimed:      uint64(step.frames_timed),
 			FramesUntimed:    uint64(step.frames_untimed),
 			FLRPct:           float64(step.flr_pct),
-			Passed:           bool(step.passed),
+			Limits: serviceMarks(
+				load{
+					sent: uint64(step.frames_tx), short: bool(step.generator_limited),
+					explained: bool(step.host_explains),
+				},
+				bool(step.flr_passed), bool(step.mfd_passed), bool(step.fdr_passed),
+				uint64(step.frames_timed), uint64(step.frames_untimed),
+			),
 		}
 	}
 
@@ -171,9 +177,13 @@ func newMEFPerfResult(cResult *C.mef_perf_result_t) *MEFPerfResult {
 		FramesTimed:      uint64(cResult.frames_timed),
 		FramesUntimed:    uint64(cResult.frames_untimed),
 		FLRPct:           float64(cResult.flr_pct),
-		MFDPassed:        bool(cResult.mfd_passed),
-		FDRPassed:        bool(cResult.fdr_passed),
-		FLRPassed:        bool(cResult.flr_passed),
-		OverallPassed:    bool(cResult.overall_passed),
+		Limits: serviceMarks(
+			load{
+				sent: uint64(cResult.frames_tx), short: bool(cResult.generator_limited),
+				explained: bool(cResult.host_explains),
+			},
+			bool(cResult.flr_passed), bool(cResult.mfd_passed), bool(cResult.fdr_passed),
+			uint64(cResult.frames_timed), uint64(cResult.frames_untimed),
+		),
 	}
 }

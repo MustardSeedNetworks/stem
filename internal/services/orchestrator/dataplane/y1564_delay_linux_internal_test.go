@@ -4,11 +4,15 @@
 
 package dataplane
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
+)
 
 // FD and FDV need a frame back to be measured (stem#1732). Against a peer that
 // answered nothing, a step sent 1170 frames, got none back and still reported
-// FDPass and FDVPass with every delay at 0.
+// both delay limits met with every delay at 0.
 func TestY1564DelayNeedsAFrameBack(t *testing.T) {
 	requireRoot(t)
 	t.Run("reflected", func(t *testing.T) { y1564DelayJudged(t, true) })
@@ -39,17 +43,23 @@ func y1564DelayJudged(t *testing.T, reflected bool) {
 	if err != nil {
 		t.Fatalf("Y.1564: %v", err)
 	}
-	t.Logf("tx %d, rx %d, delay measured %t, FD pass %t, FDV pass %t",
-		res.FramesTx, res.FramesRx, res.DelayMeasured, res.FDPass, res.FDVPass)
+	t.Logf("tx %d, rx %d, delay measured %t, limits %+v",
+		res.FramesTx, res.FramesRx, res.DelayMeasured, res.Limits)
 	if res.FramesTx == 0 {
 		t.Fatal("sent nothing")
 	}
 	if got := res.FramesRx > 0; got != reflected {
 		t.Fatalf("frames back = %t, want %t", got, reflected)
 	}
-	if res.DelayMeasured != reflected || res.FDPass != reflected ||
-		res.FDVPass != reflected || res.ServicePass != reflected {
-		t.Errorf("delay measured %t, FD pass %t, FDV pass %t, service pass %t; want all %t",
-			res.DelayMeasured, res.FDPass, res.FDVPass, res.ServicePass, reflected)
+	want := ServiceMarks{
+		Loss:           modtypes.Mark{State: modtypes.NotMet},
+		Delay:          modtypes.Unjudged(modtypes.Unmeasured),
+		DelayVariation: modtypes.Unjudged(modtypes.Unmeasured),
+	}
+	if reflected {
+		want = allMarks(true, false, false)
+	}
+	if res.DelayMeasured != reflected || res.Limits != want {
+		t.Errorf("delay measured %t, limits %+v; want %t, %+v", res.DelayMeasured, res.Limits, reflected, want)
 	}
 }

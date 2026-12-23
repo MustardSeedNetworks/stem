@@ -39,8 +39,8 @@ Duration, each way: 31 s
 ### Against the limits
 Limit | Allowed | Worst measured | Result
 Transfer time ratio | 1.20 | 1.04 | Pass
-TCP efficiency, at least | 99.00 % | 99.98 % | Inconclusive
-Buffer delay | 200.00 % | 106.50 % | Inconclusive
+TCP efficiency, at least | 99.00 % | 99.98 % | Not judged
+Buffer delay | 200.00 % | 106.50 % | Not judged
 
 ### Measured
 Figure | To the reflector | From the reflector
@@ -69,7 +69,7 @@ Every delay is a round trip, and every loss may be on the way out or on the way 
 ## Signature
 Signed by: The Stem that holds the run record
 Key fingerprint (SHA-256): AA:BB:CC
-Run record (SHA-256): 9f8c790e9ae885b4e369170abf583b666058c3feb1bab03fa00e49b9aeb37fa8
+Run record (SHA-256): 533bc3699396dfedb770a8712323cf7b87544007c967ea7a73b328cb789f79e8
 To check this file: stem report verify FILE
 
 The signature shows that this file has not changed since the Stem signed it. It does not show that the measurement is right, or who ran the test. A PDF reader reports the signer as unknown, because each Stem makes its own key: compare the fingerprint with the one the Stem's owner gives you.
