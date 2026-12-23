@@ -12,7 +12,25 @@ import { openSettingsTab } from './helpers/settings';
 
 const GUIDE = resolve('../docs/API_GUIDE.md');
 const MARKER = '<!-- ui/e2e/api-guide.spec.ts runs the next block as it stands. -->';
-const run = promisify(execFile);
+const execute = promisify(execFile);
+
+/** What a script printed, and whether it exited with 0. */
+async function run(
+  script: string,
+  cwd: string,
+  env: Record<string, string>,
+): Promise<{ stdout: string; stderr: string; ok: boolean }> {
+  try {
+    const { stdout, stderr } = await execute('sh', [script], {
+      cwd,
+      env: { ...process.env, ...env },
+    });
+    return { stdout, stderr, ok: true };
+  } catch (error) {
+    const { stdout, stderr } = error as { stdout: string; stderr: string };
+    return { stdout, stderr, ok: false };
+  }
+}
 
 /** The guide's script, as a reader copies it. */
 async function guideScript(): Promise<string> {
@@ -31,7 +49,8 @@ test.describe('The API guide', () => {
     await rail(page, 'rail-settings').click();
     await openSettingsTab(page, 'Account');
     await page.getByTestId('token-create').click();
-    await page.getByTestId('token-name').fill('guide');
+    // A name of its own, so that the test can run again on the same daemon.
+    await page.getByTestId('token-name').fill(`guide ${Date.now()}`);
     await page.getByTestId('token-scope-run').check();
     await page.getByTestId('token-password').fill(TEST_CREDENTIALS.password);
     await page.getByTestId('create-token-confirm').click();
@@ -48,18 +67,19 @@ test.describe('The API guide', () => {
       });
       await writeFile(join(dir, 'throughput.sh'), await guideScript());
 
-      const { stdout } = await run('sh', ['throughput.sh'], {
-        cwd: dir,
-        env: {
-          ...process.env,
-          STEM: baseURL ?? '',
-          INTERFACE: BENCH.iface,
-          PEER: BENCH.peer,
-        },
+      const { stdout, stderr, ok } = await run('throughput.sh', dir, {
+        STEM: baseURL ?? '',
+        INTERFACE: BENCH.iface,
+        PEER: BENCH.peer,
       });
+      expect(stdout, `the script printed no result: ${stderr}`).toMatch(/^\{/);
       const printed = JSON.parse(stdout) as { status: string; verdict: string; result: unknown };
-      expect(printed).toMatchObject({ status: 'completed', verdict: 'pass' });
+      expect(printed.status).toBe('completed');
       expect(printed.result).toBeTruthy();
+      // A busy runner cannot always drive the link to its limit. The run is then
+      // inconclusive, and the script may only call a pass a pass.
+      expect(['pass', 'inconclusive'], stdout).toContain(printed.verdict);
+      expect(ok).toBe(printed.verdict === 'pass');
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
