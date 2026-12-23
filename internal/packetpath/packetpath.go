@@ -46,6 +46,7 @@ const (
 	ReasonMemlockLimit          Reason = "memlock_limit"
 	ReasonNotBuilt              Reason = "not_built"
 	ReasonJumboMTU              Reason = "jumbo_mtu"
+	ReasonLibraryMissing        Reason = "library_missing"
 )
 
 // Stage is the XDP step that failed; the values mirror stem_xdp_stage_t.
@@ -62,6 +63,7 @@ const (
 	StageAttach
 	StageBind
 	StageMTU
+	StageLibrary
 )
 
 // Facts is what a dataplane recorded when it started.
@@ -85,7 +87,7 @@ type PacketPath struct {
 	InKernelReflect bool    `json:"inKernelReflect"`
 	Queues          int     `json:"queues"`
 	Realtime        bool    `json:"realtime"`
-	FallbackReason  *Reason `json:"fallbackReason"  jsonschema:"nullable,enum=unprivileged_container,enum=missing_capability,enum=kernel_too_old,enum=driver_rejected,enum=interface_busy,enum=memlock_limit,enum=not_built,enum=jumbo_mtu"`
+	FallbackReason  *Reason `json:"fallbackReason"  jsonschema:"nullable,enum=unprivileged_container,enum=missing_capability,enum=kernel_too_old,enum=driver_rejected,enum=interface_busy,enum=memlock_limit,enum=not_built,enum=jumbo_mtu,enum=library_missing"`
 	Detail          string  `json:"detail"`
 }
 
@@ -138,6 +140,8 @@ func reasonFor(stage Stage, errno syscall.Errno, initialUserNS bool) Reason {
 		return ReasonUnprivilegedContainer
 	case stage == StageMTU:
 		return ReasonJumboMTU
+	case stage == StageLibrary:
+		return ReasonLibraryMissing
 	case stage == StageCaps, denied && (stage == StageLoad || stage == StageAttach):
 		return ReasonMissingCapability
 	case stage == StageUMEM && (errno == syscall.ENOBUFS || errno == syscall.ENOMEM || denied):
@@ -172,6 +176,8 @@ func reasonDetail(r Reason, errno syscall.Errno) string {
 		return "This edition has no XDP packet path."
 	case ReasonJumboMTU:
 		return "The interface MTU is larger than an XDP frame holds, so Stem uses AF_PACKET to keep jumbo frames."
+	case ReasonLibraryMissing:
+		return "The library libxdp is not installed, so Stem uses the slower AF_PACKET. Install the libxdp package (libxdp1 on Debian and Ubuntu)."
 	case ReasonDriverRejected:
 		return fmt.Sprintf("The network driver refused XDP (%s).", errno.Error())
 	}

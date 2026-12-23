@@ -308,7 +308,8 @@
         "interface_busy": "Another program already uses XDP on this interface.",
         "memlock_limit": "The memory-lock limit is too low for the receive buffers.",
         "not_built": "This edition has no XDP packet path.",
-        "jumbo_mtu": "The interface MTU is larger than an XDP frame holds, so Stem uses AF_PACKET to keep jumbo frames."
+        "jumbo_mtu": "The interface MTU is larger than an XDP frame holds, so Stem uses AF_PACKET to keep jumbo frames.",
+        "library_missing": "The library libxdp is not installed, so Stem uses the slower AF_PACKET. Install the libxdp package (libxdp1 on Debian and Ubuntu)."
       }
     },
     "hostReadiness": {

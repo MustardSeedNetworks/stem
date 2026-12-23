@@ -148,6 +148,7 @@ export interface PacketPath {
         | 'memlock_limit'
         | 'not_built'
         | 'jumbo_mtu'
+        | 'library_missing'
       )
     | null;
   detail: string;

@@ -9,7 +9,7 @@ package dataplane
 /*
 #cgo CFLAGS: -I${SRCDIR}/../../../include
 #cgo LDFLAGS: -L${SRCDIR}/../../../build -lreflector
-#cgo linux LDFLAGS: -lxdp -lbpf -lelf -lz
+#cgo linux LDFLAGS: -lbpf -lelf -lz
 
 #include "reflector.h"
 #include <stdint.h>

@@ -31,6 +31,7 @@
 #include "reflector.h"
 #include "stem_errno.h"
 #include "stem_xdp_caps.h"
+#include "stem_xsk_lib.h"
 #include "stem_xsk_prog.h"
 
 /* How long an idle worker blocks before it rechecks whether it should stop. */
@@ -49,6 +50,7 @@ struct platform_ctx {
             uint64_t             buffer_size;
         } umem;
         struct xsk_socket *xsk;
+        int                fd;
         uint32_t           outstanding_tx;
     } xsk_info;
 
@@ -74,8 +76,8 @@ static int configure_umem(struct platform_ctx *pctx, void *buffer, uint64_t size
                                   .frame_headroom = 0, /* XDP_PACKET_HEADROOM */
                                   .flags          = 0};
 
-    int ret = xsk_umem__create(&pctx->xsk_info.umem.umem, buffer, size, &pctx->xsk_info.umem.fq,
-                               &pctx->xsk_info.umem.cq, &cfg);
+    int ret = stem_xsk_lib()->umem_create(&pctx->xsk_info.umem.umem, buffer, size,
+                                          &pctx->xsk_info.umem.fq, &pctx->xsk_info.umem.cq, &cfg);
 
     if (ret) {
         return ret;
@@ -140,9 +142,9 @@ static int init_xsk(const reflector_ctx_t *rctx, worker_ctx_t *wctx)
                                         .bind_flags   = XDP_USE_NEED_WAKEUP};
 
     /* Create AF_XDP socket */
-    ret = xsk_socket__create(&pctx->xsk_info.xsk, cfg->ifname, wctx->queue_id,
-                             pctx->xsk_info.umem.umem, &pctx->xsk_info.rx, &pctx->xsk_info.tx,
-                             &xsk_cfg);
+    ret = stem_xsk_lib()->socket_create(&pctx->xsk_info.xsk, cfg->ifname, wctx->queue_id,
+                                        pctx->xsk_info.umem.umem, &pctx->xsk_info.rx,
+                                        &pctx->xsk_info.tx, &xsk_cfg);
 
     if (ret) {
         wctx->xdp_failure = (stem_xdp_failure_t){.stage = STEM_XDP_STAGE_BIND, .err = -ret};
@@ -150,10 +152,11 @@ static int init_xsk(const reflector_ctx_t *rctx, worker_ctx_t *wctx)
         return ret;
     }
 
-    ret = stem_xsk_prog_add(prog, (uint32_t)wctx->queue_id, xsk_socket__fd(pctx->xsk_info.xsk));
+    pctx->xsk_info.fd = stem_xsk_lib()->socket_fd(pctx->xsk_info.xsk);
+    ret               = stem_xsk_prog_add(prog, (uint32_t)wctx->queue_id, pctx->xsk_info.fd);
     if (ret) {
         wctx->xdp_failure = (stem_xdp_failure_t){.stage = STEM_XDP_STAGE_BIND, .err = -ret};
-        xsk_socket__delete(pctx->xsk_info.xsk);
+        stem_xsk_lib()->socket_delete(pctx->xsk_info.xsk);
         pctx->xsk_info.xsk = NULL;
         stem_xsk_prog_detach(&pctx->xsk_prog);
         return ret;
@@ -161,8 +164,7 @@ static int init_xsk(const reflector_ctx_t *rctx, worker_ctx_t *wctx)
 
     struct xdp_options opts     = {0};
     socklen_t          opts_len = sizeof(opts);
-    wctx->zero_copy = getsockopt(xsk_socket__fd(pctx->xsk_info.xsk), SOL_XDP, XDP_OPTIONS, &opts,
-                                 &opts_len) == 0 &&
+    wctx->zero_copy = getsockopt(pctx->xsk_info.fd, SOL_XDP, XDP_OPTIONS, &opts, &opts_len) == 0 &&
                       (opts.flags & XDP_OPTIONS_ZEROCOPY);
     reflector_log(LOG_INFO, "AF_XDP queue %d bound in %s mode, XDP program attached in %s mode",
                   wctx->queue_id, wctx->zero_copy ? "zero-copy" : "copy",
@@ -199,6 +201,11 @@ int xdp_platform_init(const reflector_ctx_t *rctx, worker_ctx_t *wctx)
         reflector_log(LOG_ERROR,
                       "AF_XDP requires a UDP port to leave the host's own traffic alone");
         return -EINVAL;
+    }
+
+    if (!stem_xsk_lib()) {
+        wctx->xdp_failure = (stem_xdp_failure_t){.stage = STEM_XDP_STAGE_LIBRARY, .err = ELIBACC};
+        return -ELIBACC;
     }
 
     struct platform_ctx *pctx = calloc(1, sizeof(*pctx));
@@ -262,7 +269,7 @@ int xdp_platform_init(const reflector_ctx_t *rctx, worker_ctx_t *wctx)
     /* Initialize AF_XDP socket */
     ret = init_xsk(rctx, wctx);
     if (ret) {
-        xsk_umem__delete(pctx->xsk_info.umem.umem);
+        stem_xsk_lib()->umem_delete(pctx->xsk_info.umem.umem);
         munmap(umem_buffer, umem_size);
         free(pctx);
         wctx->pctx = NULL; /* Prevent use-after-free */
@@ -292,13 +299,13 @@ void xdp_platform_cleanup(worker_ctx_t *wctx)
 
     /* Delete AF_XDP socket */
     if (pctx->xsk_info.xsk) {
-        xsk_socket__delete(pctx->xsk_info.xsk);
+        stem_xsk_lib()->socket_delete(pctx->xsk_info.xsk);
     }
 
     /* Delete UMEM */
     if (pctx->xsk_info.umem.umem) {
         munmap(pctx->xsk_info.umem.buffer, pctx->xsk_info.umem.buffer_size);
-        xsk_umem__delete(pctx->xsk_info.umem.umem);
+        stem_xsk_lib()->umem_delete(pctx->xsk_info.umem.umem);
     }
 
     free(pctx);
@@ -353,7 +360,7 @@ static void xdp_return_to_fill(struct platform_ctx *pctx, const packet_t *pkts, 
 static void xdp_kick_tx(struct platform_ctx *pctx)
 {
     if (xsk_ring_prod__needs_wakeup(&pctx->xsk_info.tx)) {
-        sendto(xsk_socket__fd(pctx->xsk_info.xsk), NULL, 0, MSG_DONTWAIT, NULL, 0);
+        sendto(pctx->xsk_info.fd, NULL, 0, MSG_DONTWAIT, NULL, 0);
     }
 }
 
@@ -382,7 +389,7 @@ int xdp_platform_recv_batch(worker_ctx_t *wctx, packet_t *pkts, int max_pkts)
 
     /* Check if we need to wake up kernel (NEED_WAKEUP flag) */
     if (xsk_ring_prod__needs_wakeup(&pctx->xsk_info.umem.fq)) {
-        recvfrom(xsk_socket__fd(pctx->xsk_info.xsk), NULL, 0, MSG_DONTWAIT, NULL, NULL);
+        recvfrom(pctx->xsk_info.fd, NULL, 0, MSG_DONTWAIT, NULL, NULL);
     }
 
     /* Receive packets from RX ring */
@@ -393,7 +400,7 @@ int xdp_platform_recv_batch(worker_ctx_t *wctx, packet_t *pkts, int max_pkts)
          * blocked real-time worker (ADR-0014). Outstanding transmits are
          * flushed first so the last frames of a burst are not held back. */
         xdp_flush_tx(pctx);
-        struct pollfd pfd = {.fd = xsk_socket__fd(pctx->xsk_info.xsk), .events = POLLIN};
+        struct pollfd pfd = {.fd = pctx->xsk_info.fd, .events = POLLIN};
         poll(&pfd, 1, XDP_IDLE_WAIT_MS);
         return 0;
     }
@@ -485,7 +492,7 @@ static uint64_t xdp_platform_take_kernel_drops(const worker_ctx_t *wctx)
     struct platform_ctx  *pctx = wctx->pctx;
     struct xdp_statistics st   = {0};
     socklen_t             len  = sizeof(st);
-    if (getsockopt(xsk_socket__fd(pctx->xsk_info.xsk), SOL_XDP, XDP_STATISTICS, &st, &len) < 0) {
+    if (getsockopt(pctx->xsk_info.fd, SOL_XDP, XDP_STATISTICS, &st, &len) < 0) {
         return 0;
     }
     uint64_t total       = st.rx_dropped + st.rx_ring_full;

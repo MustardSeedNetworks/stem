@@ -19,6 +19,7 @@ const reasons: Record<Reason, string> = {
   memlock_limit: 'memory-lock limit',
   not_built: 'no XDP packet path',
   jumbo_mtu: 'keep jumbo frames',
+  library_missing: 'libxdp is not installed',
 };
 
 function fallback(reason: Reason): PacketPath {
