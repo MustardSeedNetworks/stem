@@ -16,9 +16,10 @@ log() {
 
 log "Starting pre-install for The Stem..."
 
-for label in com.stem com.stem.update; do
-    launchctl bootout "system/$label" 2>/dev/null || true
-done
+# Not com.stem.update: an update from Settings, or an automatic one, is that job
+# running this very installer. Unloading it kills the updater, and nobody checks
+# the new version or puts the old one back.
+launchctl bootout system/com.stem 2>/dev/null || true
 
 # bootout returns before the daemon has exited.
 for _ in 1 2 3 4 5; do
