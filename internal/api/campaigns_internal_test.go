@@ -23,6 +23,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/campaign"
 	"github.com/MustardSeedNetworks/stem/internal/device"
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
+	"github.com/MustardSeedNetworks/stem/internal/services/orchestrator/dataplane"
 )
 
 // waitingCampaign is a campaign of one device, ready to start.
@@ -235,9 +236,9 @@ type unkeepable struct{}
 func (unkeepable) Close() {}
 
 func (unkeepable) Execute(testType string, _ *modtypes.TestConfig) (*modtypes.Result, error) {
-	data := map[string]float64{"FramesReceived": 5}
+	var data any = &dataplane.ProbeResult{FramesSent: 5, FramesReceived: 5}
 	if testType != "udp_probe" {
-		data["rate"] = math.Inf(1)
+		data = math.Inf(1)
 	}
 	return &modtypes.Result{TestType: testType, Verdict: modtypes.VerdictPass, Data: data}, nil
 }
