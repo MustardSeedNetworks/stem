@@ -19,6 +19,6 @@ jobs:
       actions: read
       contents: read
       security-events: write
-    uses: MustardSeedNetworks/.github/.github/workflows/codeql.yml@6a61f0c8593964018edbc1a9bf6f075cbe9551ed # v1.34.2
+    uses: MustardSeedNetworks/.github/.github/workflows/codeql.yml@e9f161d2e11b3b60e2ce355ac0bb2b30c96c0023 # v1.36.1
     with:
       languages: '["go", "javascript-typescript"]'
