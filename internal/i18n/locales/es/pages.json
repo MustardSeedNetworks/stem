@@ -83,7 +83,23 @@
     "startedBy": "Iniciada por",
     "byToken": "{{user}}, con el token de API {{token}}",
     "version": "Versión de Stem",
-    "loading": "Cargando ejecuciones"
+    "loading": "Cargando ejecuciones",
+    "report": {
+      "open": "Crear informe",
+      "title": "Crear un informe en PDF",
+      "intro": "Este Stem crea el informe y lo firma. Cualquiera puede ejecutar stem report verify para comprobar que el archivo no ha cambiado.",
+      "create": "Crear informe",
+      "language": "Idioma",
+      "paper": "Tamaño del papel",
+      "letter": "Carta",
+      "jobHint": "Opcional. Estos datos se imprimen tal como los escriba, y Stem no los guarda.",
+      "customer": "Cliente",
+      "site": "Sede",
+      "circuit": "Circuito",
+      "technician": "Técnico",
+      "needsPro": "Los informes en PDF necesitan una licencia Pro",
+      "needsProHint": "Consulte Configuración > Licencia. Sus resultados y su exportación a CSV y JSON siguen disponibles sin ella."
+    }
   },
   "measure": {
     "description": "Retardo de ida y vuelta y pérdida, sonda UDP.",

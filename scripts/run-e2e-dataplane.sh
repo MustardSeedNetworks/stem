@@ -131,4 +131,4 @@ STEM_E2E_RUN_PLAN_PEER2=$far_ip2 \
   npx playwright test --workers=1 "$@" \
   e2e/api-guide.spec.ts e2e/api-tokens.spec.ts e2e/campaigns.spec.ts e2e/devices.spec.ts \
   e2e/history-run.spec.ts e2e/module-runs.spec.ts e2e/reflector-run.spec.ts e2e/run-plan.spec.ts \
-  e2e/run-verdict.spec.ts
+  e2e/run-report.spec.ts e2e/run-verdict.spec.ts

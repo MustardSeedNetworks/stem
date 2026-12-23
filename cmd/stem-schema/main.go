@@ -174,6 +174,12 @@ func schemaTargets() []schemaTarget {
 			title:    "APITokenCreated",
 		},
 		{
+			// The choices of the Results page's Create report dialog.
+			value:    &api.RunReportRequest{},
+			filename: "run-report-request.schema.json",
+			title:    "RunReportRequest",
+		},
+		{
 			// The Reflector page's Host readiness card (ADR-0014): the
 			// handler writes hostready's report straight to the wire.
 			value:    &hostready.Report{},

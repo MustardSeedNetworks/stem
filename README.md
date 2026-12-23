@@ -174,7 +174,7 @@ Two tiers, plus a 14-day trial of the paid one. Free needs no key.
 | Tier | Price | What it unlocks |
 | --- | --- | --- |
 | Free (Reflector) | free | Reflector only — the host serves as a test endpoint for another Stem or a hardware tester |
-| Pro | $1,999/yr | Reflector plus RFC 2544, Y.1564, RFC 2889, MEF, TSN latency, UDP path checks, a UDP probe, custom traffic streams and API tokens |
+| Pro | $1,999/yr | Reflector plus RFC 2544, Y.1564, RFC 2889, MEF, TSN latency, UDP path checks, a UDP probe, custom traffic streams, API tokens and signed PDF reports |
 | Trial | free, 14 days | Pro features, no key required |
 
 Every entry in that Pro column is a feature the binary enforces, and
