@@ -21,7 +21,7 @@ Ended: 2026-12-22 09:19:31 UTC-07:00
 Signed-in account: admin
 Interface: enp3s0
 Packet path: AF_XDP
-Reflector: 192.0.2.20, port 3842 (address only: the test does not prove which reflector answered)
+Reflector: 192.0.2.20, port 3842 (the paired reflector, identified by its certificate)
 Stem version: 0.55.0, commit 0000000
 Run ID: run-1
 
@@ -46,6 +46,8 @@ Single frames timed | 9
 Shortest RTT | 212.40 µs
 Mean RTT | 240.10 µs
 Longest RTT | 391.70 µs
+
+The test ran in a session with the paired reflector, which Stem identified by its certificate. The result is that reflector's.
 
 ## What these tests do not show
 RFC 2889 broadcast forwarding: Not what every other port of the switch receives. A loss may be of the broadcast frame or of its unicast answer. If another device re-sends a frame that the switch lost, the frame counts as delivered.

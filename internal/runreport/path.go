@@ -55,6 +55,7 @@ func showBroadcast(p *page, rows []row) error {
 		[2]string{"rttMax", delay(m.LatencyMaxUs)},
 	)...)
 	p.fullLoadDoubt(&m.RFC2889ForwardingResult)
+	p.note(p.say("note.pairedReflector"))
 	return nil
 }
 

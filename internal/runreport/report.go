@@ -272,7 +272,7 @@ func (t *texts) job(job Job) report.Section {
 func (t *texts) runDetails(stored runstore.Run, steps []step) report.Section {
 	peer := t.say("notRecorded")
 	if stored.Peer != "" {
-		peer = t.say("run.peerValue", "peer", t.stored(stored.Peer), "port", strconv.Itoa(int(stored.PeerPort)))
+		peer = t.say(peerText(steps), "peer", t.stored(stored.Peer), "port", strconv.Itoa(int(stored.PeerPort)))
 	}
 	return report.Section{Heading: t.say("section.run"), Fields: []report.Field{
 		{Label: t.say("run.started"), Value: moment(stored.StartedAt)},
@@ -285,6 +285,25 @@ func (t *texts) runDetails(stored runstore.Run, steps []step) report.Section {
 			"version", t.recorded(stored.StemVersion), "commit", t.recorded(stored.StemCommit))},
 		{Label: t.say("run.id"), Value: t.stored(stored.ID)},
 	}}
+}
+
+// peerText is the text that says how sure the run is of its reflector. Only a
+// broadcast test knows it: it measures nothing without the paired reflector.
+func peerText(steps []step) string {
+	identified := 0
+	for _, s := range steps {
+		if s.TestType == broadcastTest && s.Result != nil && !isNull(s.Result.Data) {
+			identified++
+		}
+	}
+	switch identified {
+	case 0:
+		return "run.peerValue"
+	case len(steps):
+		return "run.peerPaired"
+	default:
+		return "run.peerPartlyPaired"
+	}
 }
 
 func moment(at time.Time) string { return at.Format("2006-01-02 15:04:05 UTC-07:00") }

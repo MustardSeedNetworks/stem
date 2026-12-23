@@ -21,7 +21,7 @@ Fin: 2026-12-22 09:19:31 UTC-07:00
 Cuenta con sesión iniciada: admin
 Interfaz: enp3s0
 Ruta de paquetes: AF_XDP
-Reflector: 192.0.2.20, puerto 3842 (solo la dirección: la prueba no demuestra qué reflector respondió)
+Reflector: 192.0.2.20, puerto 3842 (el reflector emparejado, identificado por su certificado)
 Versión de Stem: 0.55.0, commit 0000000
 ID de la ejecución: run-1
 
@@ -46,6 +46,8 @@ Tramas sueltas medidas | 9
 RTT mínimo | 212,40 µs
 RTT medio | 240,10 µs
 RTT máximo | 391,70 µs
+
+La prueba se hizo en una sesión con el reflector emparejado, que Stem identificó por su certificado. El resultado es de ese reflector.
 
 ## Lo que estas pruebas no demuestran
 Reenvío de difusión RFC 2889: No es lo que recibe cada uno de los demás puertos del conmutador. Una pérdida puede ser de la trama de difusión o de su respuesta unicast. Si otro equipo reenvía una trama que el conmutador perdió, la trama cuenta como entregada.

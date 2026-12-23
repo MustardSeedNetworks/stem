@@ -319,6 +319,33 @@ func TestBuildRefusesARecordItCannotRead(t *testing.T) {
 	}
 }
 
+// Only a broadcast test that measured something knows which reflector answered.
+func TestReportSaysHowSureItIsOfTheReflector(t *testing.T) {
+	t.Parallel()
+	broadcast, probe := fixtures()["rfc2889_broadcast"][0], fixtures()["udp_probe"][0]
+	failed := record(t, broadcast)
+	failed.Verdict = string(modtypes.VerdictError)
+	noData := regexp.MustCompile(`"data":\{.*?\}`).ReplaceAllString(string(failed.Result), `"data":null`)
+	failed.Result = json.RawMessage(strings.NewReplacer(
+		`"verdict":"pass"`, `"verdict":"error"`, `"status":"passed"`, `"status":"failed"`).Replace(noData))
+	for name, tt := range map[string]struct {
+		stored runstore.Record
+		want   string
+	}{
+		"broadcast alone":           {record(t, broadcast), "port 3842 (the paired reflector,"},
+		"broadcast and another":     {record(t, broadcast, probe), "port 3842 (address only, except for the broadcast"},
+		"broadcast that did not go": {failed, "port 3842 (address only: the test does not prove"},
+		"another alone":             {record(t, probe), "port 3842 (address only: the test does not prove"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			if text := written(build(t, tt.stored, runreport.English)); !strings.Contains(text, tt.want) {
+				t.Errorf("the report does not say %q:\n%s", tt.want, text)
+			}
+		})
+	}
+}
+
 func TestReportNamesTheAPITokenThatStartedTheRun(t *testing.T) {
 	t.Parallel()
 	stored := y1564Run(t, y1564Config())

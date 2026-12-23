@@ -30,7 +30,7 @@ func phasesOf(testType string) []phase {
 		return []phase{{testType: testType, show: showReset}}
 	case "rfc2889_forwarding":
 		return []phase{{testType: testType, settings: switchSettings(), show: showForwarding}}
-	case "rfc2889_broadcast":
+	case broadcastTest:
 		return []phase{{testType: testType, settings: switchSettings(), show: showBroadcast}}
 	case "pathcheck_throughput":
 		return []phase{{testType: testType, settings: append(pathSettings(),
@@ -89,6 +89,9 @@ func servicePhases(testType string) []phase {
 		return nil
 	}
 }
+
+// broadcastTest is the one test that needs a paired reflector.
+const broadcastTest = "rfc2889_broadcast"
 
 // The halves of a stored result that holds two tests, by their names there.
 const (
