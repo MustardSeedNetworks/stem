@@ -125,5 +125,5 @@ STEM_E2E_DATA_DIR="$run_dir/master" \
 STEM_E2E_RUN_PLAN_INTERFACE=$near \
 STEM_E2E_RUN_PLAN_PEER=$far_ip \
   npx playwright test --workers=1 "$@" \
-  e2e/api-tokens.spec.ts e2e/devices.spec.ts e2e/history-run.spec.ts e2e/module-runs.spec.ts e2e/reflector-run.spec.ts \
+  e2e/api-tokens.spec.ts e2e/campaigns.spec.ts e2e/devices.spec.ts e2e/history-run.spec.ts e2e/module-runs.spec.ts e2e/reflector-run.spec.ts \
   e2e/run-plan.spec.ts e2e/run-verdict.spec.ts
