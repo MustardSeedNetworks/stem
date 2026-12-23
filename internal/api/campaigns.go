@@ -21,6 +21,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/apitoken"
 	"github.com/MustardSeedNetworks/stem/internal/campaign"
 	"github.com/MustardSeedNetworks/stem/internal/device"
+	"github.com/MustardSeedNetworks/stem/internal/linkspeed"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 	"github.com/MustardSeedNetworks/stem/internal/runstore"
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
@@ -72,6 +73,7 @@ type campaignRun struct {
 	c       campaign.Campaign
 	request TestStartRequest // the plan; each device fills in the peer
 	by      requester
+	link    linkspeed.Speed // what every device is tested at
 }
 
 // startCampaign starts c, new or scheduled, and returns once it is under way.
@@ -87,15 +89,16 @@ func (s *Server) startCampaign(c campaign.Campaign) (campaign.Campaign, error) {
 	if err = checkCampaignSteps(plan.Steps); err != nil {
 		return campaign.Campaign{}, err
 	}
-	if _, err = s.checkRun(request, plan.Steps); err != nil {
+	_, link, err := s.checkRun(request, plan.Steps)
+	if err != nil {
 		return campaign.Campaign{}, err
 	}
-	return s.launchCampaign(c, request, campaignRequester(c))
+	return s.launchCampaign(c, request, campaignRequester(c), link)
 }
 
 // launchCampaign takes the runs for c and starts its worker.
 func (s *Server) launchCampaign(
-	c campaign.Campaign, request TestStartRequest, by requester,
+	c campaign.Campaign, request TestStartRequest, by requester, link linkspeed.Speed,
 ) (campaign.Campaign, error) {
 	by.campaign = c.ID
 	// Looked at before the runs are held, so that asking again and again does not
@@ -123,7 +126,7 @@ func (s *Server) launchCampaign(
 	ctx, end := context.WithCancelCause(context.Background())
 	active := &activeCampaign{id: c.ID, end: end, done: make(chan struct{})}
 	s.activeCampaign.Store(active)
-	run := &campaignRun{s: s, c: c.Clone(), request: request, by: by}
+	run := &campaignRun{s: s, c: c.Clone(), request: request, by: by, link: link}
 
 	group := supervise.New(logging.WithComponentLogger(campaignWorker).With("campaignId", c.ID))
 	group.Add(campaignWorker, supervise.Fatal, func(context.Context) error {
@@ -197,12 +200,18 @@ func (r *campaignRun) visitAll(ctx context.Context) {
 }
 
 // over is why the campaign cannot go on, or nil. A campaign lasts no longer
-// than the API token that started it.
+// than the API token that started it, and compares devices tested at one link speed.
 func (r *campaignRun) over(ctx context.Context) error {
 	if ctx.Err() != nil {
 		return context.Cause(ctx)
 	}
-	return r.s.campaignTokenEnded(r.by.token.ID)
+	if err := r.s.campaignTokenEnded(r.by.token.ID); err != nil {
+		return err
+	}
+	if err := r.s.stillAsFast(r.request.Interface, r.link); err != nil {
+		return &earlyEndError{campaign.Interrupted, refusalText(err)}
+	}
+	return nil
 }
 
 // quiet waits until the last test has let go of the link. One that was given up

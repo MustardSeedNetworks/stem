@@ -24,6 +24,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/apitoken"
 	"github.com/MustardSeedNetworks/stem/internal/campaign"
 	"github.com/MustardSeedNetworks/stem/internal/device"
+	"github.com/MustardSeedNetworks/stem/internal/linkspeed"
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 	"github.com/MustardSeedNetworks/stem/internal/services/orchestrator/dataplane"
 )
@@ -59,7 +60,12 @@ func TestACampaignThatCannotBeStoredKeepsNothing(t *testing.T) {
 	if err := os.WriteFile(dir, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.launchCampaign(waitingCampaign("LOST"), TestStartRequest{}, requester{}); err == nil {
+	if _, err := s.launchCampaign(
+		waitingCampaign("LOST"),
+		TestStartRequest{},
+		requester{},
+		linkspeed.Speed{},
+	); err == nil {
 		t.Fatal("the campaign started without a record")
 	}
 	assertRunsFree(t, s)
@@ -188,7 +194,7 @@ func TestAFaultEndsTheCampaign(t *testing.T) {
 	s := newTestServer(t)
 	s.apiTokens = nil
 	by := requester{token: apitoken.Token{ID: "t"}}
-	if _, err := s.launchCampaign(waitingCampaign("FAULT"), TestStartRequest{}, by); err != nil {
+	if _, err := s.launchCampaign(waitingCampaign("FAULT"), TestStartRequest{}, by, linkspeed.Speed{}); err != nil {
 		t.Fatal(err)
 	}
 	for deadline := time.Now().Add(5 * time.Second); s.activeCampaign.Load() != nil; time.Sleep(5 * time.Millisecond) {
@@ -318,7 +324,7 @@ func TestARunWithoutAVerdictIsNotAPass(t *testing.T) {
 		return func(string) (testExecutor, error) { return unkeepable{}, nil }, true
 	})
 	request.Peer = ""
-	if _, err := s.launchCampaign(waitingCampaign("BLANK"), request, requester{}); err != nil {
+	if _, err := s.launchCampaign(waitingCampaign("BLANK"), request, requester{}, linkspeed.Speed{}); err != nil {
 		t.Fatal(err)
 	}
 	var c campaign.Campaign

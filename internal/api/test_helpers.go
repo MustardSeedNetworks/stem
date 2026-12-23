@@ -98,6 +98,9 @@ func SessionIDFromJWTForTest(token string) string {
 	return csrf.SessionKey(token)
 }
 
+// UseLinkForTest has read say what every interface's link is.
+func (s *Server) UseLinkForTest(read func(string) linkspeed.Link) { s.readLink = read }
+
 // UseLineRateForTest sets the line rate the server believes every interface
 // has, in bits per second.
 func (s *Server) UseLineRateForTest(bps uint64) {

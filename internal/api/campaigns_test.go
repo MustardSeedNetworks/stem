@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -21,6 +22,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/apitoken"
 	"github.com/MustardSeedNetworks/stem/internal/campaign"
 	"github.com/MustardSeedNetworks/stem/internal/device"
+	"github.com/MustardSeedNetworks/stem/internal/linkspeed"
 	"github.com/MustardSeedNetworks/stem/internal/services"
 	"github.com/MustardSeedNetworks/stem/internal/services/benchmark"
 	"github.com/MustardSeedNetworks/stem/internal/services/certify"
@@ -420,6 +422,38 @@ func TestRevokingItsTokenEndsTheCampaign(t *testing.T) {
 		"tested pass 1, not_run inconclusive 0, not_run inconclusive 0")
 	if !strings.Contains(c.Reason, "revoked") || c.APITokenID != token.ID {
 		t.Errorf("campaign = %+v, want its token named and why it ended", c.Summary)
+	}
+}
+
+// A link that got slower between two devices would have the rest tested at less than
+// the first, and with an unknown speed there is nothing to test them at.
+func TestACampaignEndsWhenThisComputersLinkGetsSlower(t *testing.T) {
+	for name, tt := range map[string]struct {
+		mbps   uint64
+		reason string
+	}{
+		"slower":   {100, "fell from 1000 to 100 Mbps"},
+		"no speed": {0, "does not say how fast its link is"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			b := newCampaignBench(t)
+			var mbps atomic.Uint64
+			mbps.Store(1000)
+			b.s.UseLinkForTest(func(string) linkspeed.Link { return linkspeed.Link{Mbps: float64(mbps.Load())} })
+			b.lab.hangs = map[string]func(){"192.0.2.2": func() { mbps.Store(tt.mbps) }}
+			got := b.ended(t, b.start(t).ID)
+			if got.Status != campaign.Interrupted || got.Verdict == modtypes.VerdictPass ||
+				!strings.Contains(got.Reason, tt.reason) {
+				t.Errorf("campaign = %s %s %q", got.Status, got.Verdict, got.Reason)
+			}
+			if first, last := got.Devices[0], got.Devices[2]; first.State != campaign.Tested ||
+				last.State != campaign.NotRun || last.Reason != got.Reason {
+				t.Errorf("first = %+v, last = %+v", first, last)
+			}
+			if slices.Contains(b.lab.order(), "probe 192.0.2.3") {
+				t.Errorf("sent %v, want nothing after the link got slower", b.lab.order())
+			}
+		})
 	}
 }
 

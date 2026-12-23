@@ -268,6 +268,9 @@ means that it did not.
   is refused until you stop the reflector.
 - The broadcast test and the TCP throughput test cannot be part of a campaign.
   Run them for one device at a time.
+- If this Stem's own link gets slower than when the campaign started, or its speed is
+  no longer known, the campaign ends there: the rest would not be tested at the same
+  speed. It names the reason, and the devices it did not get to are "not run".
 - A campaign can be given one start time, up to a year ahead. Stem starts it with
   no browser open. If Stem is not running then, or cannot start it within a
   minute, for example because another test is running or the clock was set

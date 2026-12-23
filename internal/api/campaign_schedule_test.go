@@ -238,7 +238,7 @@ func TestAScheduledStartChecksTheLineAgain(t *testing.T) {
 	b.s.StartDueCampaignsForTest(at.Add(time.Minute))
 	got := b.get(t, c.ID)
 	assertCampaign(t, got, campaign.Missed, modtypes.VerdictInconclusive, threeNotRun)
-	if !strings.Contains(got.Reason, "100 Mbps line cannot carry") || len(b.lab.order()) != 0 {
+	if !strings.Contains(got.Reason, "100 Mbps link carries at most") || len(b.lab.order()) != 0 {
 		t.Errorf("reason %q, sent %v", got.Reason, b.lab.order())
 	}
 }
