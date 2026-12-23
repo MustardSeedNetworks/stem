@@ -16,5 +16,8 @@ func Product() update.Product {
 		LaunchdLabel:   "com.stem",
 		DarwinBinary:   "/usr/local/stem/stem",
 		WindowsService: "Stem",
+		// The macOS package logs inside the data directory. What the failed
+		// version wrote there says why it was undone.
+		KeepOnRollback: []string{"logs"},
 	}
 }
