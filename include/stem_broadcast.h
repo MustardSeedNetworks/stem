@@ -10,8 +10,8 @@
  *
  * Both tags are one SipHash-2-4 with a 128-bit result (Aumasson and Bernstein,
  * 2012), a keyed function made for short input: the first half marks the frame and
- * the second half the answer. The five bytes there is room for leave one forgery in
- * 2^40, some 20 hours of trying at 10 Gbps.
+ * the second half the answer. Of the five bytes there is room for, one forgery
+ * in 2^40 is right: a chance of some 0.1 % in a minute of forging at 10 Gbps.
  */
 
 #ifndef STEM_BROADCAST_H

@@ -21,8 +21,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/refsession"
 )
 
-// wrongSecrets is as many as an address may send before it is slowed down.
-const wrongSecrets = 5
+const wrongSecrets = 50
 
 // journal is what an operator could find out afterwards.
 type journal struct {

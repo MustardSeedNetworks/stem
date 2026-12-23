@@ -114,7 +114,7 @@ type ServerConfig struct {
 func NewServer(p *pairing.Pairing, config ServerConfig) *Server {
 	return &Server{
 		pairing: p, limits: config.Limits, observer: config.Observer,
-		prepare: config.Prepare, stream: config.Stream, strangers: newStrangers(),
+		prepare: config.Prepare, stream: config.Stream, strangers: &strangers{},
 	}
 }
 
@@ -134,12 +134,13 @@ func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
 			}
 			return fmt.Errorf("accept a session connection: %w", err)
 		}
-		peer := peerOf(conn)
-		if st := s.strangers.admit(conn, peer, s.places(peer), time.Now()); st != nil {
-			connections.Go(func() { s.handle(ctx, st, peer) })
-		} else {
+		peer, ok := peerOf(conn)
+		if !ok {
 			_ = conn.Close()
+			continue
 		}
+		st := s.strangers.admit(conn, peer, s.places(peer))
+		connections.Go(func() { s.handle(ctx, st) })
 	}
 }
 
@@ -171,10 +172,12 @@ func (s *Server) places(peer netip.Addr) int {
 	return strangersPerAddress
 }
 
-func (s *Server) handle(ctx context.Context, st *stranger, peer netip.Addr) {
+func (s *Server) handle(ctx context.Context, st *stranger) {
 	conn := st.conn
-	defer s.strangers.leave(st)
-	defer func() { _ = conn.Close() }()
+	defer func() {
+		_ = conn.Close()
+		s.strangers.leave(st)
+	}()
 	if conn.SetDeadline(time.Now().Add(speakWithin)) != nil {
 		return
 	}
@@ -183,7 +186,6 @@ func (s *Server) handle(ctx context.Context, st *stranger, peer netip.Addr) {
 	if err != nil || conn.SetDeadline(time.Now().Add(authenticateWithin)) != nil {
 		return
 	}
-	s.strangers.speaks(st)
 	proven := false
 	switch first[0] {
 	case tlsRecordHandshake:
@@ -194,37 +196,19 @@ func (s *Server) handle(ctx context.Context, st *stranger, peer netip.Addr) {
 			SessionTicketsDisabled: true,
 		})
 		if secure.HandshakeContext(ctx) == nil {
-			proven = s.control(ctx, secure, st, peer)
+			proven = s.control(ctx, secure, st)
 		}
 	case streamPreface:
-		proven = s.admitStream(buffered, st, peer)
+		proven = s.admitStream(buffered, st)
 	}
-	if !proven {
-		s.refuse(ctx, st, peer)
-	}
-}
-
-// refuse records a connection that did not prove itself, and keeps the place of
-// one too many.
-func (s *Server) refuse(ctx context.Context, st *stranger, peer netip.Addr) {
-	first, held := s.strangers.failed(st, time.Now())
-	if first {
-		s.observer.Forbidden(peer)
-	}
-	_ = st.conn.Close()
-	if !held {
-		return
-	}
-	select {
-	case <-time.After(holdFailure):
-	case <-st.gone:
-	case <-ctx.Done():
+	if !proven && s.strangers.report(st, time.Now()) {
+		s.observer.Forbidden(st.from)
 	}
 }
 
 // control authenticates a test master and runs its session. It returns whether the
 // connection proved itself.
-func (s *Server) control(ctx context.Context, conn net.Conn, st *stranger, peer netip.Addr) bool {
+func (s *Server) control(ctx context.Context, conn net.Conn, st *stranger) bool {
 	kind, body, err := readMessage(conn)
 	var h hello
 	if err != nil || kind != msgHello || decodeBody(body, &h) != nil {
@@ -234,12 +218,14 @@ func (s *Server) control(ctx context.Context, conn net.Conn, st *stranger, peer 
 		_ = writeMessage(conn, msgRefused, refusal{Reason: ReasonCredentials})
 		return false
 	}
-	s.strangers.prove(st)
+	if !s.strangers.leave(st) { // Closed in the meantime: the test master tries again.
+		return true
+	}
 	if why, limit, ok := s.limits.check(h.Request); !ok {
 		_ = writeMessage(conn, msgRefused, refusal{Reason: why, Limit: limit})
 		return true
 	}
-	session, why := s.begin(ctx, conn, peer, h.Request)
+	session, why := s.begin(ctx, conn, st.from, h.Request)
 	if session == nil {
 		_ = writeMessage(conn, msgRefused, refusal{Reason: why})
 		return true
@@ -296,17 +282,19 @@ func (s *Server) begin(ctx context.Context, conn net.Conn, peer netip.Addr, r Re
 
 // admitStream takes a test stream that carries an unused token of the session in
 // progress and comes from its test master. Any other is closed without a word.
-func (s *Server) admitStream(conn net.Conn, st *stranger, peer netip.Addr) bool {
+func (s *Server) admitStream(conn net.Conn, st *stranger) bool {
 	var preface [1 + tokenSize]byte
 	if _, err := io.ReadFull(conn, preface[:]); err != nil {
 		return false
 	}
 	session := s.Current()
-	if session == nil || session.Peer != peer || !session.redeem(token(preface[1:])) {
+	if session == nil || session.Peer != st.from || !session.redeem(token(preface[1:])) {
 		return false
 	}
-	s.strangers.leave(st)
 	defer session.streams.Done()
+	if !s.strangers.leave(st) {
+		return true
+	}
 	if conn.SetDeadline(session.Ends) != nil {
 		return true
 	}
@@ -316,12 +304,9 @@ func (s *Server) admitStream(conn net.Conn, st *stranger, peer netip.Addr) bool 
 	return true
 }
 
-func peerOf(conn net.Conn) netip.Addr {
+func peerOf(conn net.Conn) (netip.Addr, bool) {
 	address, err := netip.ParseAddrPort(conn.RemoteAddr().String())
-	if err != nil {
-		return netip.Addr{}
-	}
-	return address.Addr().Unmap()
+	return address.Addr().Unmap(), err == nil
 }
 
 // bufferedConn is a connection whose first byte was looked at.

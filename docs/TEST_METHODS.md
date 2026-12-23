@@ -135,7 +135,8 @@ test type has no section, or when a section's verdict does not match the code
   Inconclusive when the computer could send no faster, or could itself have caused
   the loss. A run whose session with the reflector ends early has no result.
 - **Not:** what every other port of the switch receives. A loss may be of the
-  broadcast frame or of its unicast answer.
+  broadcast frame or of its unicast answer. If another device re-sends a frame that
+  the switch lost, the frame counts as delivered.
 - **Standard:** RFC 2889 section 5.10, with one receiving port.
 
 ## Service activation

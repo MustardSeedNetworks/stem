@@ -86,17 +86,16 @@ It offers no way to continue with the new certificate.
   3842/tcp`).
 - The test master checks the pin, then sends the secret. The reflector compares it
   in constant time.
-- **There is no lockout.** The secret is 256 random bits, so guessing is hopeless and
-  a lock would only let a stranger keep the test master out. What a stranger can use
-  up is connections, so those are limited: an address may have three that have not
-  given the secret, and all addresses together 64. A new connection takes the place
-  of one that says nothing. A connection has 2 seconds to say anything and 5 to give
+- **There is no lockout, and no address is slowed down.** The secret is 256 random
+  bits, so guessing is hopeless, and either would only give a stranger a way to keep
+  the test master out. What a stranger can use up is connections, so those that have
+  not given the secret are limited: 32 from one address, 64 from one IPv6 network and
+  256 in all. When there is no place left, the oldest connection of the address that
+  has the most makes room. A connection has 2 seconds to say anything and 5 to give
   the secret.
-- An address that fails more than five times in a minute has each further failure keep
-  its place for 2 seconds, which leaves it about three guesses in that time. An
-  address the test master has come from is never slowed down, so whoever shares it,
-  behind one NAT, cannot keep it out. The log has one line a minute for an address
-  that goes on failing.
+- The test master therefore gets in unless 32 newer connections arrive in the few
+  milliseconds it needs, at the address it comes from itself, and it tries again for
+  5 seconds. The log has one line a minute for an address that fails.
 - One session at a time. A second test master is told that the reflector is in use.
 - Messages have a length limit and a fixed set of types. An unknown one ends the
   connection.
@@ -150,7 +149,8 @@ tag. The answer is unicast, so a host that saw the frame does not learn the answ
 tag. The test master counts an answer once, and only with the right tag, so nobody
 can make a lost frame look delivered without passing the frame on. Both tags come
 from one SipHash-2-4, cut to five bytes, which is the room there is in the shortest
-frame.
+frame. One forgery in 2^40 has the right tag. Somebody who sends forgeries at 10 Gbps
+for a whole minute has a chance of about 0.1 % that one frame of the session counts.
 
 The daemon watches the bytes sent and ends the session when they pass its agreed
 rate. The time limit is also in the worker's and the XDP program's own
@@ -178,16 +178,16 @@ with reason `credentials`.
 | Two reflectors answer each other forever | an answer is never answered |
 | The reflector floods the network | rate, duration and stream limits enforced on the reflector |
 | Someone at the reflector's own network sees the secret | it is sent only inside TLS |
-| Failed guesses are used to keep the test master out | there is no lockout; places are limited for each address, and a silent connection gives its place up |
+| Failed guesses are used to keep the test master out | there is no lockout; places are limited for each address, and the oldest connection makes room |
 | The parser is attacked before authentication | fixed-size messages, a short deadline, and fuzz tests; the parser is Go |
 
 An attacker on the same segment can still repeat a broadcast frame they saw. The
 reflector answers the copy, the test master counts the answer once, and copies enough
 to pass the agreed rate end the session: the test then fails with an error, not a
 wrong result. If the switch lost the frame on its way to the reflector, a copy sent
-at once would count as delivered. No mark can tell a copy from the frame. Somebody
-with many addresses can still take most of the places for connections; a test master
-that connects takes one of theirs.
+at once would count as delivered. No mark can tell a copy from the frame.
+Somebody with many addresses can take most of the places for connections; a test
+master that connects takes one of theirs.
 
 ## Not measured on some computers
 

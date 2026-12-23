@@ -5,7 +5,6 @@ package refsession_test
 import (
 	"context"
 	"errors"
-	"io"
 	"net"
 	"net/netip"
 	"sync"
@@ -31,12 +30,12 @@ func (fromElsewhere) RemoteAddr() net.Addr {
 	return net.TCPAddrFromAddrPort(netip.MustParseAddrPort("198.51.100.7:4000"))
 }
 
-func listenForTwoHosts(t *testing.T) *twoHosts {
+func listenForTwoHosts(t *testing.T, loopback string) *twoHosts {
 	t.Helper()
 	listen := func() net.Listener {
-		ln, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
+		ln, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", loopback)
 		if err != nil {
-			t.Fatal(err)
+			t.Skipf("no loopback at %s: %v", loopback, err)
 		}
 		return ln
 	}
@@ -94,62 +93,79 @@ func hammer(t *testing.T, try func(ctx context.Context)) func() {
 	return stop
 }
 
-func TestAStrangerCannotKeepTheTestMasterOut(t *testing.T) {
-	guess := func(r *reflector, address string) func(context.Context) {
-		wrong := r.wrongCode()
-		wrong.Address = address
-		return func(ctx context.Context) {
-			if c, err := refsession.Open(ctx, wrong, tcpRequest()); err == nil {
-				t.Error("a wrong secret opened a session")
-				_ = c.Close()
-			}
-		}
-	}
-	idle := func(address string) func(context.Context) {
+// refill opens connections without a pause, says the same on each, and keeps the
+// newest ones open.
+const keepOpen = 128
+
+func refill(says []byte) func(address string) func(context.Context) {
+	return func(address string) func(context.Context) {
+		var mu sync.Mutex
+		var open []net.Conn
 		return func(ctx context.Context) {
 			conn, err := (&net.Dialer{}).DialContext(ctx, "tcp", address)
 			if err != nil {
 				return
 			}
-			_, _ = io.Copy(io.Discard, conn) // until the reflector closes it
-			_ = conn.Close()
+			_ = conn.(*net.TCPConn).SetLinger(0) // or the computer runs out of ports
+			_, _ = conn.Write(says)
+			mu.Lock()
+			defer mu.Unlock()
+			open = append(open, conn)
+			if len(open) > keepOpen {
+				_ = open[0].Close()
+				open = open[1:]
+			}
 		}
-	}
-	for name, attack := range map[string]struct {
-		try        func(r *reflector, l *twoHosts) func(context.Context)
-		sameAsHost bool
-	}{
-		"guessing from another host": {
-			try: func(r *reflector, l *twoHosts) func(context.Context) { return guess(r, l.other.Addr().String()) },
-		},
-		"idling from another host": {
-			try: func(_ *reflector, l *twoHosts) func(context.Context) { return idle(l.other.Addr().String()) },
-		},
-		"guessing from the test master's own address": {
-			try:        func(r *reflector, l *twoHosts) func(context.Context) { return guess(r, l.Addr().String()) },
-			sameAsHost: true,
-		},
-	} {
-		t.Run(name, func(t *testing.T) {
-			l := listenForTwoHosts(t)
-			r := serveOn(t, l, generous(), nil)
-			if attack.sameAsHost { // It has been here before.
-				_ = open(t, r.code, tcpRequest()).Close()
-				r.endedFor(t, refsession.ReasonFinished)
-			}
-			stop := hammer(t, attack.try(r, l))
-			time.Sleep(500 * time.Millisecond)
-			for range 5 {
-				_ = open(t, r.code, tcpRequest()).Close()
-				r.endedFor(t, refsession.ReasonFinished)
-			}
-			stop()
-		})
 	}
 }
 
-// An address has three places for connections that say nothing. A new one takes the
-// oldest's place, and each is closed soon anyway.
+// Whatever a stranger does, from wherever, on the very first session of a pairing,
+// the test master gets in.
+func TestAStrangerCannotKeepTheTestMasterOut(t *testing.T) {
+	const tlsHandshake = 0x16
+	attacks := map[string]func(r *reflector) func(address string) func(context.Context){
+		"saying nothing":         func(*reflector) func(string) func(context.Context) { return refill(nil) },
+		"beginning, then stalls": func(*reflector) func(string) func(context.Context) { return refill([]byte{tlsHandshake}) },
+		"guessing": func(r *reflector) func(string) func(context.Context) {
+			return func(address string) func(context.Context) {
+				wrong := r.wrongCode()
+				wrong.Address = address
+				return func(ctx context.Context) {
+					if c, err := refsession.TryForTest(ctx, wrong, tcpRequest()); err == nil {
+						t.Error("a wrong secret opened a session")
+						_ = c.Close()
+					}
+				}
+			}
+		},
+	}
+	for name, attack := range attacks {
+		for _, loopback := range []string{"127.0.0.1:0", "[::1]:0"} {
+			for _, same := range []bool{true, false} {
+				where := map[bool]string{true: "its own address", false: "another address"}[same]
+				t.Run(name+" at "+where+", "+loopback, func(t *testing.T) {
+					l := listenForTwoHosts(t, loopback)
+					r := serveOn(t, l, generous(), nil)
+					address := l.other.Addr().String()
+					if same {
+						address = l.Addr().String()
+					}
+					stop := hammer(t, attack(r)(address))
+					time.Sleep(300 * time.Millisecond)
+					for range 5 {
+						started := time.Now()
+						_ = open(t, r.code, tcpRequest()).Close()
+						r.endedFor(t, refsession.ReasonFinished)
+						t.Logf("in after %v", time.Since(started).Round(time.Millisecond))
+					}
+					stop()
+				})
+			}
+		}
+	}
+}
+
+// Connections that say nothing are closed soon, and hold nobody up before that.
 func TestIdleConnectionsOfOneAddress(t *testing.T) {
 	const speakWithin, slack = 2 * time.Second, time.Second
 	r := startReflector(t, generous())
@@ -158,7 +174,7 @@ func TestIdleConnectionsOfOneAddress(t *testing.T) {
 	for i := range conns {
 		conns[i] = dial(t, r.code.Address)
 	}
-	open(t, r.code, tcpRequest()) // from the same address, while they wait
+	open(t, r.code, tcpRequest())
 	if waited := time.Since(started); waited > speakWithin {
 		t.Errorf("the test master waited %v for idle connections", waited)
 	}
@@ -166,37 +182,6 @@ func TestIdleConnectionsOfOneAddress(t *testing.T) {
 		closedWithoutAWord(t, conn)
 	}
 	if took := time.Since(started); took > speakWithin+slack {
-		t.Errorf("sixteen idle connections kept the port busy for %v", took)
-	}
-}
-
-// Each failure too many from one address keeps its place for a while, so guessing
-// is slow, and the log has one line for it.
-func TestGuessingIsSlow(t *testing.T) {
-	l := listenForTwoHosts(t)
-	r := serveOn(t, l, generous(), nil)
-	wrong := r.wrongCode()
-	wrong.Address = l.other.Addr().String()
-	var mu sync.Mutex
-	answered := 0
-	stop := hammer(t, func(ctx context.Context) {
-		conn, err := refsession.TryForTest(ctx, wrong, tcpRequest())
-		if conn != nil {
-			_ = conn.Close()
-		}
-		if _, refused := errors.AsType[*refsession.RefusedError](err); refused {
-			mu.Lock()
-			answered++
-			mu.Unlock()
-		}
-	})
-	time.Sleep(3 * time.Second)
-	stop()
-	// Five for nothing, then three places for two seconds each.
-	if most := 5 + 3*3; answered > most || answered < 5 {
-		t.Errorf("%d guesses were answered in 3 s, want 5 to %d", answered, most)
-	}
-	if len(r.journal.events) != 1 {
-		t.Errorf("journal = %v, want one line", r.journal.events)
+		t.Errorf("sixteen idle connections kept their places for %v", took)
 	}
 }
