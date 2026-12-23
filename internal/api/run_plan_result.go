@@ -21,6 +21,9 @@ func (s *Server) planResult(verdict modtypes.Verdict, message string) *TestResul
 		SuiteID:  s.runPlan.ID,
 		Steps:    append([]RunPlanStep(nil), s.runPlan.Steps...),
 	}
+	if link := s.runPlan.Link; link.Mbps > 0 {
+		result.LinkSpeed = &link
+	}
 	s.stampRunRecordLocked(result)
 	return result
 }

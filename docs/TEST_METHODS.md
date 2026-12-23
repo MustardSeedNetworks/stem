@@ -22,6 +22,21 @@ test type has no section, or when a section's verdict does not match the code
 - **Counting.** Each frame carries a number and is counted once, however often it
   comes back.
 - **Rates.** A rate is taken over the time spent sending.
+- **Link speed.** Percentages are of the speed that the interface's driver reports,
+  or of a lower one that you enter for a path slower than the link. Where the driver
+  reports none, as on many virtual machines, no test runs until you enter it. An entry
+  belongs to one card and ends when its driver reports another speed. The result says
+  who gave the speed, shows what the port reports beside a lower entry, and names a
+  virtual card, which makes its speed up. Three links carry less than
+  they report. Half duplex counts at half its speed, because the frames come back over
+  it too. A bond counts at the speed of its slowest active member, because a test uses
+  one member. On a VLAN interface each frame counts with the 4 bytes of its tag. A test
+  that would send more than the link carries, at any of its frame sizes and with the
+  preamble and gap counted, does not start. A default rate that does not fit is
+  lowered. The speed is read again before each test and each frame size: if it fell,
+  the run stops, and a test during which it fell is inconclusive. Only the tests that
+  need the paired reflector check the far end's link. In all others a slower link there
+  looks like loss on the path.
 - **Timing.** Every frame that comes back is timed on the test master's own
   clock. Minimum, mean and maximum are exact. A percentile is never too low, and
   is too high by 0.78 % at most.

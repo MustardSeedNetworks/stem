@@ -5,7 +5,9 @@ package api
 import (
 	"net/http"
 
+	"github.com/MustardSeedNetworks/stem/internal/linkspeed"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
+	"github.com/MustardSeedNetworks/stem/internal/netif"
 	reflectorDP "github.com/MustardSeedNetworks/stem/internal/reflector/dataplane"
 	"github.com/MustardSeedNetworks/stem/internal/services/orchestrator/dataplane"
 )
@@ -53,19 +55,12 @@ func (s *Server) refuseWithoutDataplane(w http.ResponseWriter, r *http.Request, 
 	return err != nil
 }
 
-// lineRate is the rate, in bits per second, that a test on iface paces
-// against; 0 when it is not known.
-func (s *Server) lineRate(iface string) uint64 {
-	if s.lineRateBps != nil {
-		return s.lineRateBps(iface)
+// link is what the system says of iface's link.
+func (s *Server) link(iface string) linkspeed.Link {
+	if s.readLink != nil {
+		return s.readLink(iface)
 	}
-	return dataplane.LineRateBps(iface)
-}
-
-// reportedLineRate is the line rate iface's driver reports, or 0 when it does not say.
-func (s *Server) reportedLineRate(iface string) uint64 {
-	if s.lineRateBps != nil {
-		return s.lineRateBps(iface)
-	}
-	return dataplane.ReportedLineRateBps(iface)
+	return netif.ReadLink(iface, func(name string) float64 {
+		return float64(dataplane.LineRateBps(name)) / bitsPerMegabit
+	})
 }

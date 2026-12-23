@@ -8,6 +8,7 @@ import (
 
 	"github.com/MustardSeedNetworks/stem/internal/auth"
 	"github.com/MustardSeedNetworks/stem/internal/license"
+	"github.com/MustardSeedNetworks/stem/internal/linkspeed"
 )
 
 // TestExecutor is the public alias for the unexported testExecutor
@@ -100,7 +101,7 @@ func SessionIDFromJWTForTest(token string) string {
 // UseLineRateForTest sets the line rate the server believes every interface
 // has, in bits per second.
 func (s *Server) UseLineRateForTest(bps uint64) {
-	s.lineRateBps = func(string) uint64 { return bps }
+	s.readLink = func(string) linkspeed.Link { return linkspeed.Link{Mbps: float64(bps) / bitsPerMegabit} }
 }
 
 // UseDataplaneAvailabilityForTest swaps the probe behind
@@ -110,7 +111,7 @@ func (s *Server) UseLineRateForTest(bps uint64) {
 // probe of the binary under test.
 func (s *Server) UseDataplaneAvailabilityForTest(fn func() (bool, string)) {
 	s.dataplaneAvailability = fn
-	if s.lineRateBps == nil {
+	if s.readLink == nil {
 		const gigabit = 1e9
 		s.UseLineRateForTest(gigabit) // The dataplane that is pretended has a link too.
 	}

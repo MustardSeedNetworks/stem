@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"github.com/MustardSeedNetworks/stem/internal/api"
+	"github.com/MustardSeedNetworks/stem/internal/linkspeed"
 	"github.com/MustardSeedNetworks/stem/internal/report"
 	"github.com/MustardSeedNetworks/stem/internal/runreport"
 	"github.com/MustardSeedNetworks/stem/internal/runstore"
@@ -269,6 +270,8 @@ func TestBuildRefusesARecordItCannotRead(t *testing.T) {
 	noHalves := record(t, service)
 	noHalves.Result = json.RawMessage(regexp.MustCompile(`"data":\{"config":.*?"servicePass":true\}\}`).
 		ReplaceAllString(string(noHalves.Result), `"data":{}`))
+	noSpeed := y1564Run(t, y1564Config())
+	noSpeed.LinkSpeed = linkspeed.Speed{}
 	oversized := y1564Run(t, y1564Config())
 	oversized.Result = append(oversized.Result, bytes.Repeat([]byte(" "), 1<<20)...)
 
@@ -277,6 +280,7 @@ func TestBuildRefusesARecordItCannotRead(t *testing.T) {
 		stored runstore.Record
 		want   error
 	}{
+		{"no link speed", noSpeed, runreport.ErrOtherVersion},
 		{"a figure is missing", edit(`"flrPct":0,`, ``), runreport.ErrOtherVersion},
 		{"a figure without a value", edit(`"flrPct":0,`, `"flrPct":null,`), runreport.ErrOtherVersion},
 		{"the parts of a service under other names", otherNames, runreport.ErrOtherVersion},
@@ -383,6 +387,118 @@ func TestFailureThatNoPhaseShowsIsStillAFailure(t *testing.T) {
 	if !strings.Contains(doc.Verdict.Reason, "Something else failed.") {
 		t.Errorf("banner = %+v", doc.Verdict)
 	}
+}
+
+// A speed that somebody typed in, or that a virtual card makes up, must not read as one
+// that a port's driver reported.
+func TestTheReportSaysWhoGaveTheLinkSpeed(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		speed            linkspeed.Speed
+		english, spanish string
+	}{
+		{linkspeed.Speed{Source: linkspeed.Entered}, "entered by the operator", "introducida por el operador"},
+		{
+			linkspeed.Speed{Source: linkspeed.Entered, PortMbps: 2500},
+			"entered by the operator; the port reports 2500 Mbps",
+			"introducida por el operador; el puerto indica 2500 Mbps",
+		},
+		{linkspeed.Speed{Source: linkspeed.Reported}, "reported by the driver", "según el controlador"},
+		{linkspeed.Speed{Source: linkspeed.Virtual}, "reported by a virtual card", "según una tarjeta virtual"},
+		{
+			linkspeed.Speed{Source: linkspeed.Reported, Limit: linkspeed.HalfDuplex, TagBytes: 4},
+			"reported by the driver. Half duplex: frames come back over the same link, so half its speed counts. " +
+				"VLAN: each frame carries 4 more bytes.",
+			"según el controlador. Semidúplex: ",
+		},
+		{
+			linkspeed.Speed{Source: linkspeed.Reported, Limit: linkspeed.BondMember},
+			"reported by the driver. Bond: ",
+			"según el controlador. Agregación de enlaces: ",
+		},
+	} {
+		stored := y1564Run(t, y1564Missing())
+		stored.LinkSpeed = tc.speed
+		stored.LinkSpeed.Mbps = 1000
+		if text := written(
+			build(t, stored, runreport.English),
+		); !strings.Contains(
+			text,
+			"Link speed: 1000 Mbps, "+tc.english,
+		) {
+			t.Errorf("%+v: the English report does not say %q", tc.speed, tc.english)
+		}
+		if text := written(
+			build(t, stored, runreport.Spanish),
+		); !strings.Contains(
+			text,
+			"enlace: 1000 Mbps, "+tc.spanish,
+		) {
+			t.Errorf("%+v: the Spanish report does not say %q", tc.speed, tc.spanish)
+		}
+	}
+}
+
+// Only the paired reflector says how fast its link is.
+func TestTheReportSaysWhenTheFarEndWasNotChecked(t *testing.T) {
+	t.Parallel()
+	paired, other := fixtures()["rfc2889_broadcast"][0], fixtures()["rfc2544_latency"][0]
+	const none, some = "The far end's link speed was not checked.", "The far end's link speed was checked only for"
+	for _, tc := range []struct {
+		name       string
+		tests      []measured
+		none, some bool
+	}{
+		{"paired", []measured{paired}, false, false},
+		{"not paired", []measured{other}, true, false},
+		{"both", []measured{paired, other}, false, true},
+	} {
+		text := written(build(t, record(t, tc.tests...), runreport.English))
+		if strings.Contains(text, none) != tc.none || strings.Contains(text, some) != tc.some {
+			t.Errorf("%s: %s", tc.name, text)
+		}
+	}
+}
+
+// When the link became slower, no figure of the test can be held against anything, in
+// whichever phase or size it stands.
+func TestNothingFailsWhenTheLinkGotSlower(t *testing.T) {
+	t.Parallel()
+	const why = "The link speed fell from 1000 to 100 Mbps during the run."
+	for name, tests := range fixtures() {
+		for _, figures := range []bool{true, false} { // without any, it was cut short before
+			text := written(build(t, onASlowerLink(t, record(t, tests...), why, figures), runreport.English))
+			if strings.Contains(text, "[fail]") || strings.Contains(text, "| Fail") ||
+				strings.Contains(text, "[pass]") || !strings.Contains(text, why) {
+				t.Errorf("%s: a figure is judged, or the reason is missing:\n%s", name, text)
+			}
+		}
+	}
+}
+
+// onASlowerLink is stored as the daemon keeps a run whose link became slower.
+func onASlowerLink(t *testing.T, stored runstore.Record, why string, figures bool) runstore.Record {
+	t.Helper()
+	var result api.TestResultResponse
+	if err := json.Unmarshal(stored.Result, &result); err != nil {
+		t.Fatal(err)
+	}
+	result.Verdict = modtypes.VerdictInconclusive
+	for i := range result.Steps {
+		step := &result.Steps[i]
+		step.Status, step.Error = "inconclusive", ""
+		step.Result.LinkFell, step.Result.Verdict = true, modtypes.VerdictInconclusive
+		step.Result.Message, step.Result.Error = why, ""
+		if !figures {
+			step.Result.Data = nil
+		}
+	}
+	encoded, err := json.Marshal(result)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stored.Result, stored.Verdict = encoded, string(modtypes.VerdictInconclusive)
+	return stored
 }
 
 // Whatever a record holds, it can be reported, and nothing in it can pass for

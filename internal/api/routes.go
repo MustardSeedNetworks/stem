@@ -182,6 +182,16 @@ func (s *Server) apiRoutes() []route.Route {
 			CSRF:    true,
 			Limiter: limitAPI,
 		},
+		// The speed of a link whose driver does not report one. It decides what
+		// every test on the interface may send.
+		{
+			Path:    "/api/v1/interfaces/speed",
+			Handler: s.handleInterfaceSpeed,
+			Methods: post,
+			Auth:    true,
+			CSRF:    true,
+			Limiter: limitAPI,
+		},
 		// Settings + mode — POST writes config / flips the operating role.
 		{
 			Path:    "/api/v1/settings",

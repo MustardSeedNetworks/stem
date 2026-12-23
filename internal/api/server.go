@@ -115,6 +115,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/device"
 	"github.com/MustardSeedNetworks/stem/internal/ifapproval"
 	"github.com/MustardSeedNetworks/stem/internal/license"
+	"github.com/MustardSeedNetworks/stem/internal/linkspeed"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 	"github.com/MustardSeedNetworks/stem/internal/netif"
 	"github.com/MustardSeedNetworks/stem/internal/pairing"
@@ -219,6 +220,7 @@ type Server struct {
 	pauser            reflectorPauser                     // Pauses an idle reflector for a pending install; its worker's alone
 	reflectorHooks    reflectorHooks                      // Test stand-ins for the dataplane reflector; zero in production
 	startUpdate       func(context.Context) error         // Starts the updater on a saved request, where nothing watches the file
+	linkSpeeds        *linkspeed.Store                    // the speeds the operator entered
 	stateTrust        securedir.Options                   // Who may own dataDir, for the files the daemon keeps there privately
 	changelogMu       sync.Mutex                          // Serializes changelog fetches, so one target is fetched once
 	changelog         UpdateChangelog                     // The last fetched changelog, kept per target (handleUpdateChangelog)
@@ -253,9 +255,9 @@ type Server struct {
 	// input, not a property of the host running the tests.
 	dataplaneAvailability func() (available bool, reason string)
 
-	// lineRateBps reports an interface's line rate. If nil,
-	// [dataplane.LineRateBps] is used; tests set it.
-	lineRateBps func(iface string) uint64
+	// readLink says what an interface's link carries. If nil, the system is asked;
+	// tests set it.
+	readLink func(iface string) linkspeed.Link
 }
 
 var (
@@ -413,6 +415,7 @@ func (s *Server) initUpdates(creds credentials) error {
 	s.runGuard = update.NewRunGuard(s.dataDir)
 	s.stateTrust = creds.trust
 	s.runsFreeSince = time.Now()
+	s.linkSpeeds = linkspeed.NewStore(s.dataDir, s.stateTrust)
 	s.startUpdate = updatepolicy.StartTrigger
 	updates, err := newUpdateChecker(s.dataDir, creds.manager.Claimed)
 	s.updates = updates

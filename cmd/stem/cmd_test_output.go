@@ -18,6 +18,7 @@ import (
 	"strings"
 
 	"github.com/MustardSeedNetworks/stem/internal/api"
+	"github.com/MustardSeedNetworks/stem/internal/linkspeed"
 )
 
 // criteriaPrefix marks a limit the test was judged against, apart from what it
@@ -39,6 +40,9 @@ func renderSteps(steps []api.RunPlanStep) {
 		if step.Result != nil {
 			for _, name := range slices.Sorted(maps.Keys(step.Result.Criteria)) {
 				_, _ = fmt.Fprintf(os.Stdout, "  %-28s %s\n", criteriaPrefix+name, scalar(step.Result.Criteria[name]))
+			}
+			if step.Result.FarEndUnchecked {
+				_, _ = fmt.Fprintf(os.Stdout, "  %-28s %s\n", "note", "The far end's link speed was not checked.")
 			}
 			renderResult(step.Result.Data)
 		}
@@ -81,6 +85,34 @@ func stepRows(steps []api.RunPlanStep) []any {
 		}
 	}
 	return rows
+}
+
+// withLinkSpeed adds to every row the speed the run paced against and who said so.
+func withLinkSpeed(rows []any, link *linkspeed.Speed) []any {
+	if link == nil {
+		return rows
+	}
+	for _, row := range asRows(rows) {
+		row["linkSpeedMbps"], row["linkSpeedSource"] = link.Mbps, string(link.Source)
+		if link.PortMbps > 0 {
+			row["linkSpeedPortMbps"] = link.PortMbps
+		}
+	}
+	return rows
+}
+
+func linkSpeedSource(speed linkspeed.Speed) string {
+	switch speed.Source {
+	case linkspeed.Entered:
+		if speed.PortMbps > 0 {
+			return fmt.Sprintf("entered by the operator; the port reports %g Mbps", speed.PortMbps)
+		}
+		return "entered by the operator"
+	case linkspeed.Virtual:
+		return "reported by a virtual card"
+	case linkspeed.Reported:
+	}
+	return "reported by the driver"
 }
 
 // stepReason is why a step is not a pass, empty when it is one.

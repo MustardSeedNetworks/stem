@@ -20,6 +20,7 @@ Inicio: 2026-12-22 09:00:04 UTC-07:00
 Fin: 2026-12-22 09:19:31 UTC-07:00
 Cuenta con sesión iniciada: admin
 Interfaz: enp3s0
+Velocidad del enlace: 1000 Mbps, según el controlador
 Ruta de paquetes: AF_XDP
 Reflector: 192.0.2.20, puerto 3842 (el reflector emparejado, identificado por su certificado)
 Versión de Stem: 0.55.0, commit 0000000
@@ -68,7 +69,7 @@ Cada retardo es de ida y vuelta, y cada pérdida puede ocurrir en la ida o en la
 ## Firma
 Firmado por: El Stem que guarda el registro de la ejecución
 Huella de la clave (SHA-256): AA:BB:CC
-Registro de la ejecución (SHA-256): 7338f6004547f0e1d630f4058d0596856e91692228ef28fc08209261113ac3a2
+Registro de la ejecución (SHA-256): af2e1f69c81cf53c636ce00dc0726badc9310b264b708035e8bb92f659b00333
 Para comprobar este archivo: stem report verify ARCHIVO
 
 La firma demuestra que este archivo no ha cambiado desde que el Stem lo firmó. No demuestra que la medición sea correcta ni quién hizo la prueba. Un lector de PDF muestra al firmante como desconocido, porque cada Stem crea su propia clave: compare la huella con la que le dé el propietario del Stem.

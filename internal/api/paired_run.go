@@ -3,7 +3,6 @@
 package api
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -23,9 +22,6 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/tcptest"
 )
 
-// unknownLineRate is what the dataplane tests at when the driver does not say.
-const unknownLineRate = 10_000_000_000
-
 // pairedSession is a session with the paired reflector, as a run uses it.
 type pairedSession interface {
 	tcptest.Streams
@@ -44,7 +40,7 @@ func (s *Server) executeOne(
 		return exec.Execute(testType, cfg)
 	}
 	if testType == certify.TestTCPThroughput && certify.BuildTCPConfig(cfg).BottleneckMbps == 0 {
-		cfg.Params["bottleneck_mbps"] = s.lineRateMbps(cfg.Interface)
+		cfg.Params["bottleneck_mbps"] = float64(cfg.LinkBps) / bitsPerMegabit
 	}
 	session, err := s.reflectorSession(target, testType, cfg)
 	if err != nil {
@@ -76,12 +72,6 @@ func (s *Server) executeOne(
 		return nil, windowRefused(limited)
 	}
 	return result, err
-}
-
-// lineRateMbps is the rate of the interface, or what the dataplane tests at when
-// the driver does not say.
-func (s *Server) lineRateMbps(iface string) float64 {
-	return float64(cmp.Or(s.lineRate(iface), unknownLineRate)) / bitsPerMegabit
 }
 
 // runDevice is the saved device a run was started for, and the pairing it had
@@ -139,14 +129,14 @@ func (s *Server) openSessionWith(
 ) (pairedSession, error) {
 	code := paired.At(cfg.Peer)
 	dialer := &net.Dialer{}
-	request := refsession.Request{Test: refsession.TestBroadcast, RateMbps: s.lineRateMbps(cfg.Interface)}
+	request := refsession.Request{Test: refsession.TestBroadcast, RateMbps: float64(cfg.LinkBps) / bitsPerMegabit}
 	if testType == certify.TestTCPThroughput {
 		bound, err := tcptest.Dialer(cfg.Interface)
 		if err != nil {
 			return nil, err
 		}
 		dialer = bound
-		request = s.tcpRequest(cfg)
+		request = tcpRequest(cfg)
 	} else {
 		iface, ifaceErr := net.InterfaceByName(cfg.Interface)
 		if ifaceErr != nil {
@@ -162,18 +152,14 @@ func (s *Server) openSessionWith(
 }
 
 // tcpRequest is the session the TCP throughput test asks for.
-func (s *Server) tcpRequest(cfg *modtypes.TestConfig) refsession.Request {
+func tcpRequest(cfg *modtypes.TestConfig) refsession.Request {
 	test := certify.BuildTCPConfig(cfg)
-	request := refsession.Request{
+	return refsession.Request{
 		Test:     refsession.TestTCP,
-		RateMbps: s.lineRateMbps(cfg.Interface),
+		RateMbps: test.BottleneckMbps,
 		Streams:  tcptest.StreamsNeeded(test.Streams),
 		Duration: tcptest.TimeNeeded(test),
 	}
-	if s.reportedLineRate(cfg.Interface) == 0 { // Then the operator gave the path's.
-		request.RateMbps = test.BottleneckMbps
-	}
-	return request
 }
 
 // resolveDevice finds the device a run is for, once, before any of the run has
@@ -262,6 +248,17 @@ func sessionRefused(err error, address string) error {
 	case isRefusal && refused.Reason == refsession.ReasonRate:
 		failure.Message = fmt.Sprintf("This test sends at line rate, and the reflector allows %g Mbps.", refused.Limit)
 		failure.Hint = "Make a new pairing code on the reflector with a higher rate limit, or none."
+	case isRefusal && refused.Reason == refsession.ReasonLink:
+		failure.Message = fmt.Sprintf("This test sends more than the reflector's %g Mbps link carries.", refused.Limit)
+		failure.Hint = fmt.Sprintf(
+			"Enter %g Mbps as the speed of this computer's interface, or as the path's rate in a "+
+				"TCP test, then run it again.",
+			refused.Limit,
+		)
+	case isRefusal && refused.Reason == refsession.ReasonLinkUnknown:
+		failure.Message = "The reflector does not know how fast its link is."
+		failure.Hint = "On the reflector, enter it beside the interface on the Reflector page, or run " +
+			"`stem interface speed`. Then run the test again."
 	case isRefusal && refused.Reason == refsession.ReasonDuration:
 		failure.Message = fmt.Sprintf(
 			"This test could take longer than the %g minutes the reflector allows.",
@@ -307,6 +304,7 @@ func sessionEnded(why refsession.Reason) error {
 		failure.Hint = "Run the test again. If it happens again, run `stem support-bundle` and report it."
 	case refsession.ReasonDisconnect, refsession.ReasonQuiet, refsession.ReasonFinished,
 		refsession.ReasonCredentials, refsession.ReasonBusy, refsession.ReasonEnding, refsession.ReasonRate,
+		refsession.ReasonLink, refsession.ReasonLinkUnknown,
 		refsession.ReasonDuration, refsession.ReasonStreams, refsession.ReasonRequest:
 	}
 	return &sessionError{

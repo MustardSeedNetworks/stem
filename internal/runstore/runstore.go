@@ -24,6 +24,8 @@ import (
 	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
+
+	"github.com/MustardSeedNetworks/stem/internal/linkspeed"
 )
 
 const (
@@ -72,6 +74,9 @@ type Run struct {
 	// Fingerprint is the certificate that the run's paired tests required of the
 	// reflector. Without it, nothing proves which reflector answered.
 	Fingerprint string `json:"fingerprint,omitempty"`
+	// LinkSpeed is the speed of the link that the run paced against, and whether
+	// the driver reported it or the operator entered it; absent for a reflector.
+	LinkSpeed linkspeed.Speed `json:"linkSpeed,omitzero"`
 	// StartedBy is the account that started the run, absent for a reflector
 	// the daemon started by itself.
 	StartedBy string `json:"startedBy,omitempty"`

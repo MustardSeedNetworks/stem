@@ -437,7 +437,7 @@ under its own account when it next starts.`,
 func InterfaceCommand() CommandHelp {
 	return CommandHelp{
 		Name:    "interface",
-		Summary: "List, approve or withdraw the interfaces Stem may test on",
+		Summary: "List, approve or withdraw the interfaces Stem may test on, and enter a link's speed",
 		Description: `Stem sends test traffic only on host interfaces an administrator approved.
 The web UI (Settings > Daemon > Interfaces) lists every interface and approves
 one when the administrator chooses it and re-enters the password; this command
@@ -446,8 +446,13 @@ edits the same file for a host with no browser at hand. The approvals are one na
 %ProgramData%\stem\interfaces on Windows), which only the administrator account
 may write, so approve and remove run with sudo or from an elevated prompt. The
 daemon reads the file before every run: a change applies at once, with no
-restart.`,
-		Usage: "stem interface (list | approve INTERFACE | remove INTERFACE)",
+restart.
+
+speed tells the running daemon how fast an interface's link is, in Mbps, where its
+driver does not report it, as on many virtual machines. No test runs without it. It
+can also lower a reported speed, for a path slower than the link; 0 goes back to the
+driver's.`,
+		Usage: "stem interface (list | approve INTERFACE | remove INTERFACE | speed INTERFACE MBPS)",
 		Flags: []FlagHelp{},
 		Examples: []Example{
 			{
@@ -459,6 +464,11 @@ restart.`,
 				Desc:    "List the approved interfaces",
 				Command: "stem interface list",
 				Output:  "eth1",
+			},
+			{
+				Desc:    "Test on a virtual machine whose driver reports no speed",
+				Command: "stem interface speed eth1 1000",
+				Output:  "Tests on eth1 go by 1000 Mbps, entered by the operator.",
 			},
 		},
 		SeeAlso: []string{"test", "reflect", "web"},

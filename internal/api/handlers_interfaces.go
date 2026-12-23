@@ -53,6 +53,8 @@ func (s *Server) handleInterfaces(w http.ResponseWriter, r *http.Request) {
 		ifaces[i].Approved = slices.Contains(approved, ifaces[i].Name)
 	}
 
+	s.addLinkSpeeds(ifaces)
+
 	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, ifaces)
 }
 

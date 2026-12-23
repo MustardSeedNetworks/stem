@@ -34,6 +34,7 @@ import (
 
 	"github.com/MustardSeedNetworks/stem/internal/api"
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
+	"github.com/MustardSeedNetworks/stem/internal/linkspeed"
 )
 
 const (
@@ -56,6 +57,7 @@ const (
 	pathLicenseActivate    = "/api/v1/license/activate"
 	pathLicenseTrial       = "/api/v1/license/trial"
 	pathReflectorStats     = "/api/v1/reflector/stats"
+	pathInterfaceSpeed     = "/api/v1/interfaces/speed"
 	pathReflectorConfig    = "/api/v1/reflector/config"
 	pathReflectorAutostart = "/api/v1/reflector/autostart"
 	pathBuildVersion       = "/__version"
@@ -226,6 +228,15 @@ func (c *Client) ConfigureReflector(ctx context.Context, cfg api.ReflectorConfig
 		return "", err
 	}
 	return response.Warning, nil
+}
+
+// EnterLinkSpeed records the speed of an interface's link for tests to go by, or with
+// 0 goes back to what the driver reports. It returns the speed that then counts,
+// whose Mbps is 0 when nobody says.
+func (c *Client) EnterLinkSpeed(ctx context.Context, iface string, mbps float64) (linkspeed.Speed, error) {
+	var speed linkspeed.Speed
+	req := api.InterfaceSpeedRequest{Name: iface, Mbps: mbps}
+	return speed, c.do(ctx, http.MethodPost, pathInterfaceSpeed, req, &speed)
 }
 
 // ReflectorConfig reads the saved reflector configuration, which is what the

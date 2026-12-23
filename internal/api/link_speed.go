@@ -1,0 +1,346 @@
+// SPDX-License-Identifier: BUSL-1.1
+
+package api
+
+import (
+	"cmp"
+	"errors"
+	"fmt"
+	"math"
+	"net"
+	"net/http"
+	"net/netip"
+	"sync"
+	"time"
+
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+
+	"github.com/MustardSeedNetworks/stem/internal/linkspeed"
+	"github.com/MustardSeedNetworks/stem/internal/logging"
+	"github.com/MustardSeedNetworks/stem/internal/netif"
+	"github.com/MustardSeedNetworks/stem/internal/refsession"
+	"github.com/MustardSeedNetworks/stem/internal/services/certify"
+	"github.com/MustardSeedNetworks/stem/internal/services/measure"
+	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
+	"github.com/MustardSeedNetworks/stem/internal/services/servicetest"
+	"github.com/MustardSeedNetworks/stem/internal/services/trafficgen"
+)
+
+// linkCheckEvery is how often a run looks whether its link is still as fast.
+const linkCheckEvery = time.Second
+
+// errLinkSpeed is behind every refusal of a run for its link's speed: it is not known,
+// or a rate is above it.
+var errLinkSpeed = errors.New("the link's speed does not allow this run")
+
+// isLinkSpeedRefusal reports whether err is such a refusal.
+func isLinkSpeedRefusal(err error) bool { return errors.Is(err, errLinkSpeed) }
+
+// InterfaceSpeedRequest is the body of POST /api/v1/interfaces/speed.
+type InterfaceSpeedRequest struct {
+	Name string `json:"name"`
+	// Mbps is the speed to test against, or 0 to go by what the driver reports.
+	Mbps float64 `json:"mbps"`
+}
+
+// handleInterfaceSpeed records the speed an operator enters for an interface.
+func (s *Server) handleInterfaceSpeed(w http.ResponseWriter, r *http.Request) {
+	var req InterfaceSpeedRequest
+	if !decodeJSONStrict(w, r, &req, maxApprovalBodySize) {
+		return
+	}
+	if err := checkInterfaceExists(req.Name); err != nil {
+		writeError(w, r, err)
+		return
+	}
+	link := s.link(req.Name)
+	if link.Down && req.Mbps != 0 {
+		// An unplugged port is silent too, and an entry made then would count each time
+		// its cable is out.
+		writeError(w, r, unknownSpeed(req.Name, false))
+		return
+	}
+	if link.Mbps > 0 && req.Mbps > link.Mbps {
+		writeError(w, r, apierr.Invalid("mbps",
+			fmt.Sprintf("Interface %s carries %g Mbps, and an entry cannot raise that.", req.Name, link.Mbps)+
+				linkspeed.Of(link, linkspeed.Entry{}).Why(),
+			"Enter the speed of the path when it is slower than the link, or clear the entry."))
+		return
+	}
+	entry := linkspeed.Entry{Mbps: req.Mbps, Reported: link.Mbps, Card: link.Card}
+	err := s.linkSpeeds.Enter(req.Name, entry)
+	if errors.Is(err, linkspeed.ErrOutOfRange) {
+		writeError(w, r, apierr.Invalid("mbps", fmt.Sprintf("No link runs at %g Mbps.", req.Mbps),
+			"Enter a speed from 1 to 800000 Mbps, or 0 to clear the entry."))
+		return
+	}
+	if err != nil {
+		writeError(w, r, storageError(err, "The link speed"))
+		return
+	}
+	logging.Info("Link speed changed",
+		"event", "interface.speed_changed", "user", s.startedBy(r).account,
+		"interface", req.Name, "mbps", req.Mbps, "reported_mbps", link.Mbps,
+		"client_ip", logging.SecurityClientIP(r, s.trustedProxies))
+	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, linkspeed.Of(link, entry))
+}
+
+// addLinkSpeeds puts into ifaces the speed that tests on each one pace against. The
+// interfaces are worth showing without the entries too.
+func (s *Server) addLinkSpeeds(ifaces []netif.InterfaceInfo) {
+	entered, err := s.linkSpeeds.All()
+	if err != nil {
+		logging.Error("the entered link speeds cannot be read", "error", err)
+	}
+	for i := range ifaces {
+		if speed := linkspeed.Of(s.link(ifaces[i].Name), entered[ifaces[i].Name]); speed.Mbps > 0 {
+			ifaces[i].LinkSpeed = &speed
+		}
+	}
+}
+
+// linkSpeed is the speed a test on iface paces against. Without one there is no
+// saying whether a rate fits, or what a percentage is of, so it is an error.
+func (s *Server) linkSpeed(iface string) (linkspeed.Speed, error) {
+	entered, err := s.linkSpeeds.All()
+	if err != nil {
+		return linkspeed.Speed{}, apierr.Wrap(err, apierr.Internal,
+			"The link speeds entered on this computer could not be read.",
+			"Check the service log (`stem logs`) for the cause, then start again.")
+	}
+	link := s.link(iface)
+	speed := linkspeed.Of(link, entered[iface])
+	if speed.Mbps == 0 {
+		return speed, unknownSpeed(iface, !link.Down)
+	}
+	return speed, nil
+}
+
+// unknownSpeed refuses to test on iface, whose speed nobody gave. A port without a cable
+// reports none either, and entering a speed does not help there.
+func unknownSpeed(iface string, link bool) error {
+	if !link {
+		return apierr.Invalid(
+			"linkSpeed",
+			fmt.Sprintf("Interface %s has no link, so Stem cannot test it.", iface),
+			"Connect its cable and check that the other end is on, then start again.",
+		).WithCause(errLinkSpeed)
+	}
+	return apierr.Invalid(
+		"linkSpeed",
+		fmt.Sprintf("Interface %s does not say how fast its link is, so Stem cannot test it.", iface),
+		fmt.Sprintf(
+			"Enter its speed beside the interface in the web UI, or run `stem interface speed %s 1000` for "+
+				"1000 Mbps, then start again. Many virtual machines do not report one.",
+			iface,
+		),
+	).WithCause(errLinkSpeed)
+}
+
+// sessionLinkMbps is how fast the link that a paired session's test arrives on is, or
+// 0 when that is not known. Broadcast frames arrive where the reflector listens, and
+// TCP connections where the session itself does.
+func (s *Server) sessionLinkMbps(session *refsession.Session) float64 {
+	s.statsMu.RLock()
+	name := ""
+	if s.reflectorExec != nil {
+		name = s.reflectorExec.Dataplane().Interface()
+	}
+	s.statsMu.RUnlock()
+	if session.Request.Test == refsession.TestTCP {
+		name = interfaceWith(session.Local())
+	}
+	speed, err := s.linkSpeed(name)
+	if err != nil {
+		return 0
+	}
+	return speed.Mbps
+}
+
+// interfaceWith is the name of the interface that has address, or "".
+func interfaceWith(address netip.Addr) string {
+	ifaces, err := net.Interfaces()
+	if err != nil {
+		return ""
+	}
+	for _, iface := range ifaces {
+		addresses, addrErr := iface.Addrs()
+		if addrErr != nil {
+			continue
+		}
+		for _, one := range addresses {
+			if network, ok := one.(*net.IPNet); ok {
+				if ip, valid := netip.AddrFromSlice(network.IP); valid && ip.Unmap() == address {
+					return iface.Name
+				}
+			}
+		}
+	}
+	return ""
+}
+
+// checkLoads refuses a run that would offer more than its link carries at any of
+// its frame sizes, defaults included, before anything is sent.
+func checkLoads(steps []RunPlanStep, iface string, link linkspeed.Speed) error {
+	plan := &runPlan{Link: link}
+	for _, step := range steps {
+		if step.Module == moduleReflector {
+			continue
+		}
+		runs := stepFrameRuns(step)
+		if len(runs) == 0 {
+			runs = []frameRun{{}}
+		}
+		for _, run := range runs {
+			cfg := plan.moduleConfig(iface, step, run)
+			load, ok := offeredLoad(step.TestType, cfg)
+			if !ok {
+				continue
+			}
+			if err := checkLoad(load, link, float64(cfg.LinkBps)/bitsPerMegabit); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// offeredLoad is the load a step's settings or their defaults ask for. The tests
+// that are not here search or sweep up to the link's own speed and no further.
+func offeredLoad(testType string, cfg *modtypes.TestConfig) (modtypes.Load, bool) {
+	switch {
+	case IsServiceActivationTest(testType):
+		return servicetest.Load(testType, cfg), true
+	case testType == certify.TestTCPThroughput || isPathCheckTest(testType):
+		return certify.Load(testType, cfg)
+	case isProbeTest(testType):
+		return measure.Load(cfg), true
+	case isTrafficGenTest(testType):
+		return trafficgen.Load(cfg), true
+	default:
+		return modtypes.Load{}, false
+	}
+}
+
+// checkLoad refuses load when it is above carried, what link has left for these frames.
+func checkLoad(load modtypes.Load, link linkspeed.Speed, carried float64) error {
+	// So that a rate of exactly what the link carries passes, whichever way it was
+	// worked out.
+	const rounding = 1e-9
+	highest := carried / load.WireShare
+	if load.Mbps <= highest*(1+rounding) {
+		return nil
+	}
+	carries := fmt.Sprintf("%s Mbps", roundedDown(highest))
+	if load.Frames != "" {
+		carries += " with " + load.Frames
+	}
+	return apierr.Invalid(
+		load.Field,
+		fmt.Sprintf(
+			"%s is %.7g Mbps, and a %g Mbps link carries at most %s.",
+			load.Name,
+			load.Mbps,
+			link.Mbps,
+			carries,
+		)+link.Why(),
+		cmp.Or(load.Hint, "Lower the rate, or use larger frames: each frame also takes 20 bytes of preamble and gap."),
+	).WithCause(errLinkSpeed)
+}
+
+func roundedDown(mbps float64) string {
+	const hundredths = 100
+	return fmt.Sprintf("%.2f", math.Floor(mbps*hundredths)/hundredths)
+}
+
+// errLinkFell ends a run whose link became slower than the speed it paces against.
+var errLinkFell = errors.New("the link speed fell")
+
+// fellTo ends a run whose link went from what it paced against to mbps.
+func fellTo(from linkspeed.Speed, mbps float64) error {
+	return fmt.Errorf("%w: %w", errLinkFell, apierr.Invalid(
+		"linkSpeed",
+		fmt.Sprintf("The link speed fell from %g to %g Mbps during the run.", from.Mbps, mbps),
+		"Check the cable and the port, then run the tests again.",
+	))
+}
+
+// stillAsFast reads the link again before anything more is sent on it, and ends the run
+// when it carries less than the run paces against.
+func (s *Server) stillAsFast(iface string, paced linkspeed.Speed) error {
+	now, err := s.linkSpeed(iface)
+	if err != nil {
+		return fmt.Errorf("%w: %w", errLinkFell, err)
+	}
+	if now.Mbps < paced.Mbps {
+		return fellTo(paced, now.Mbps)
+	}
+	return nil
+}
+
+// unjudged takes every verdict out of response: its figures are of two different links,
+// or of part of what was asked for, and nothing in them says from which a failure is.
+func unjudged(response *TestResultResponse, message string) {
+	response.LinkFell = true
+	response.Verdict, response.Error, response.Message = modtypes.VerdictInconclusive, "", message
+	if rows, ok := response.Data.([]FrameSizeResult); ok {
+		for i := range rows {
+			rows[i].Verdict, rows[i].Reason = modtypes.VerdictInconclusive, message
+		}
+	}
+}
+
+// linkWatch is the lowest speed a link reported since the watch began.
+type linkWatch struct {
+	stop   func()
+	done   chan struct{}
+	lowest float64
+	paced  linkspeed.Speed
+}
+
+// watchLink looks at iface's link until it is asked for its finding. Each time it is
+// slower than what the test paces against, it calls cancel: the test may be between two
+// executions the first time.
+func (s *Server) watchLink(iface string, every time.Duration, paced linkspeed.Speed, cancel func()) *linkWatch {
+	stopped := make(chan struct{})
+	w := &linkWatch{stop: sync.OnceFunc(func() { close(stopped) }), done: make(chan struct{}), paced: paced}
+	look := func() {
+		// A link that is down reports nothing. That is for the test to notice.
+		now := s.link(iface).Mbps
+		if now == 0 {
+			return
+		}
+		if w.lowest == 0 || now < w.lowest {
+			w.lowest = now
+		}
+		if now < paced.Mbps {
+			cancel()
+		}
+	}
+	go func() {
+		defer close(w.done)
+		ticker := time.NewTicker(every)
+		defer ticker.Stop()
+		for {
+			look()
+			select {
+			case <-ticker.C:
+			case <-stopped:
+				look()
+				return
+			}
+		}
+	}()
+	return w
+}
+
+// finding ends the watch and is an errLinkFell if the link fell below what the test
+// paced against.
+func (w *linkWatch) finding() error {
+	w.stop()
+	<-w.done
+	if w.lowest == 0 || w.lowest >= w.paced.Mbps {
+		return nil
+	}
+	return fellTo(w.paced, w.lowest)
+}

@@ -11,6 +11,7 @@ import (
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 
+	"github.com/MustardSeedNetworks/stem/internal/linkspeed"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 	"github.com/MustardSeedNetworks/stem/internal/netif"
 	"github.com/MustardSeedNetworks/stem/internal/services"
@@ -81,7 +82,7 @@ func (s *Server) launchRun(req TestStartRequest, by requester) (TestStartRespons
 	if err != nil {
 		return TestStartResponse{}, err
 	}
-	iface, err := s.checkRun(req, plan.Steps)
+	iface, link, err := s.checkRun(req, plan.Steps)
 	if err != nil {
 		return TestStartResponse{}, err
 	}
@@ -107,7 +108,7 @@ func (s *Server) launchRun(req TestStartRequest, by requester) (TestStartRespons
 	if err != nil {
 		return TestStartResponse{}, mapStartError(err)
 	}
-	plan.Interface, plan.StartedBy = iface, by
+	plan.Interface, plan.Link, plan.StartedBy = iface, link, by
 	runID, err := s.beginRunPlan(plan)
 	if err != nil {
 		release()
@@ -123,32 +124,36 @@ func (s *Server) launchRun(req TestStartRequest, by requester) (TestStartRespons
 	return TestStartResponse{Status: "started", SuiteID: plan.ID, Message: "Run plan started"}, nil
 }
 
-// checkRun returns the interface a run goes out on, or the first reason that
+// checkRun returns the interface a run goes out on and its link's speed, or the first reason that
 // this install cannot run steps on it.
-func (s *Server) checkRun(req TestStartRequest, steps []RunPlanStep) (string, error) {
+func (s *Server) checkRun(req TestStartRequest, steps []RunPlanStep) (string, linkspeed.Speed, error) {
+	var link linkspeed.Speed
 	if err := s.checkSteps(steps); err != nil {
-		return "", err
+		return "", link, err
 	}
 	iface, err := s.resolveTestInterface(req.Interface)
 	if err != nil {
-		return "", apierr.Invalid("interface",
+		return "", link, apierr.Invalid("interface",
 			"No network interface is selected for this run.",
 			"Choose the interface to test from in the run form, or pass `-i <interface>` to `stem test`.")
 	}
 	// Re-validate interface exists before starting test (#42).
 	if err = checkInterfaceExists(iface); err != nil {
-		return "", err
+		return "", link, err
 	}
 	if err = s.requireDataplane("test start"); err != nil {
-		return "", err
+		return "", link, err
 	}
 	if err = s.requireApprovedInterface(iface); err != nil {
-		return "", err
+		return "", link, err
 	}
-	return iface, cmp.Or(
-		checkCIRFitsTheLine(steps, s.lineRate(iface)),
-		checkTCPRateIsKnown(steps, s.reportedLineRate(iface)),
-	)
+	if len(steps) == 1 && steps[0].Module == moduleReflector {
+		return iface, link, nil // It sends back what it gets, at the rate it gets it.
+	}
+	if link, err = s.linkSpeed(iface); err != nil {
+		return "", link, err
+	}
+	return iface, link, checkLoads(steps, iface, link)
 }
 
 // checkSteps returns the first step that is not licensed or carries settings

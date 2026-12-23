@@ -20,10 +20,13 @@ Started: 2026-12-22 09:00:04 UTC-07:00
 Ended: 2026-12-22 09:19:31 UTC-07:00
 Signed-in account: admin
 Interface: enp3s0
+Link speed: 1000 Mbps, reported by the driver
 Packet path: AF_XDP
 Reflector: 192.0.2.20, port 3842 (address only: the test does not prove which reflector answered)
 Stem version: 0.55.0, commit 0000000
 Run ID: run-1
+
+The far end's link speed was not checked.
 
 ## Y.1564 service configuration
 [fail] FAIL | Frame loss 0.8802 % (limit 0.0100 %) and delay variation 5.41 ms (limit 5.00 ms) at 1518 bytes, 100 % of CIR.
@@ -62,7 +65,7 @@ Every delay is a round trip, and every loss may be on the way out or on the way 
 ## Signature
 Signed by: The Stem that holds the run record
 Key fingerprint (SHA-256): AA:BB:CC
-Run record (SHA-256): 68e713b4e631257876469660fe39048413b3a0f82bfeb7906d3716cb645e3a71
+Run record (SHA-256): 2593f3ede7536c3f861174d7e153de1a245153e544446875fdf3c17e0d877e4d
 To check this file: stem report verify FILE
 
 The signature shows that this file has not changed since the Stem signed it. It does not show that the measurement is right, or who ran the test. A PDF reader reports the signer as unknown, because each Stem makes its own key: compare the fingerprint with the one the Stem's owner gives you.

@@ -20,10 +20,13 @@ Inicio: 2026-12-22 09:00:04 UTC-07:00
 Fin: 2026-12-22 09:19:31 UTC-07:00
 Cuenta con sesión iniciada: admin
 Interfaz: enp3s0
+Velocidad del enlace: 1000 Mbps, según el controlador
 Ruta de paquetes: AF_XDP
 Reflector: 192.0.2.20, puerto 3842 (solo la dirección: la prueba no demuestra qué reflector respondió)
 Versión de Stem: 0.55.0, commit 0000000
 ID de la ejecución: run-1
+
+No se comprobó la velocidad del enlace en el extremo remoto.
 
 ## Tramas back-to-back RFC 2544
 [inconclusive] SIN VEREDICTO | Medido, sin criterios de aceptación con los que evaluarlo.
@@ -46,7 +49,7 @@ Cada retardo es de ida y vuelta, y cada pérdida puede ocurrir en la ida o en la
 ## Firma
 Firmado por: El Stem que guarda el registro de la ejecución
 Huella de la clave (SHA-256): AA:BB:CC
-Registro de la ejecución (SHA-256): dffbf0bbe283b445b26dfc6739f21e6d42caac258f6be4f93bb312cae2d18e3a
+Registro de la ejecución (SHA-256): 283aed19163b03f9fbd5438b683772ac2cacd8432108a6d6fff257c75f6a9eb1
 Para comprobar este archivo: stem report verify ARCHIVO
 
 La firma demuestra que este archivo no ha cambiado desde que el Stem lo firmó. No demuestra que la medición sea correcta ni quién hizo la prueba. Un lector de PDF muestra al firmante como desconocido, porque cada Stem crea su propia clave: compare la huella con la que le dé el propietario del Stem.
