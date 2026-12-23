@@ -7,10 +7,14 @@ package api
 
 import (
 	"context"
+	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
+	"net"
 	"net/http"
+	"net/netip"
 	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
@@ -91,6 +95,9 @@ func (s *Server) handleDeviceProbe(w http.ResponseWriter, r *http.Request) {
 func (s *Server) probeDevice(
 	ctx context.Context, target device.Target, iface string, by requester,
 ) (DeviceProbe, error) {
+	if err := checkTestable(target); err != nil {
+		return DeviceProbe{}, err
+	}
 	by.probe = true
 	started, err := s.startRun(TestStartRequest{
 		Interface: iface,
@@ -104,7 +111,7 @@ func (s *Server) probeDevice(
 	if err != nil {
 		return DeviceProbe{}, err
 	}
-	ctx, cancel := context.WithTimeout(ctx, probeTimeout)
+	ctx, cancel := context.WithTimeout(ctx, s.probeTimeout)
 	defer cancel()
 	record, err := s.awaitRun(ctx, started.SuiteID)
 	if err != nil {
@@ -113,6 +120,52 @@ func (s *Server) probeDevice(
 			"Try again. If it happens again, check the service log (`stem logs`).")
 	}
 	return readProbe(record)
+}
+
+// checkTestable refuses an address that this computer's own networks show to be
+// no other host's: one of its own, or a subnet's broadcast or network address.
+// It is asked at each start, because both change with the network.
+func checkTestable(target device.Target) error {
+	address, err := netip.ParseAddr(target.Address)
+	if err != nil {
+		return apierr.Wrap(err, apierr.InvalidInput, "The address is not an IPv4 address.",
+			"Correct the device's address.").WithField("address")
+	}
+	networks, err := net.InterfaceAddrs()
+	if err != nil {
+		return mapStartError(err)
+	}
+	var prefixes []netip.Prefix
+	for _, network := range networks {
+		if prefix, parseErr := netip.ParsePrefix(network.String()); parseErr == nil {
+			prefixes = append(prefixes, prefix)
+		}
+	}
+	if why := notAnotherHost(address, prefixes); why != "" {
+		return apierr.New(apierr.InvalidInput, why, "Correct the device's address.").WithField("address")
+	}
+	return nil
+}
+
+// notAnotherHost is why address cannot be another host's, given this computer's
+// addresses with their networks, or empty.
+func notAnotherHost(address netip.Addr, own []netip.Prefix) string {
+	for _, prefix := range own {
+		if prefix.Addr() == address {
+			return address.String() + " is this Stem's own address."
+		}
+		// Networks of one or two addresses have no broadcast address.
+		if !prefix.Addr().Is4() || prefix.Bits() > 30 || !prefix.Contains(address) {
+			continue
+		}
+		host := binary.BigEndian.Uint32(address.AsSlice()) & (math.MaxUint32 >> prefix.Bits())
+		if host == 0 || host == math.MaxUint32>>prefix.Bits() {
+			return address.String() + " is the broadcast or network address of " + prefix.Masked().
+				String() +
+				", not one device's."
+		}
+	}
+	return ""
 }
 
 // readProbe is what the record of a probe's run says about the device.

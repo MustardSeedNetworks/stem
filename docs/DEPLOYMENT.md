@@ -259,7 +259,8 @@ device passed: a device that did not answer, or a test that concluded nothing,
 means that it did not.
 
 - While a campaign runs, no other test and no reflector can start, and an update
-  waits until it has ended. If this Stem's own reflector is running, a campaign is
+  waits until it has ended. A new campaign is refused while an update waits, so
+  that one after the other cannot hold it back. If this Stem's own reflector is running, a campaign is
   refused until you stop the reflector.
 - Cancelling a campaign, or stopping its test, ends it: the device whose turn it
   was is `interrupted` and the ones after it are `not_run`. The same happens

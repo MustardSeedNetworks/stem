@@ -45,6 +45,8 @@ type lab struct {
 	// hold makes the throughput test of an address last until it is stopped.
 	hold    string
 	holding chan struct{}
+	// hangs runs in the probe of an address, before it answers.
+	hangs map[string]func()
 	// during runs in the middle of each throughput test.
 	during func()
 }
@@ -85,8 +87,14 @@ func (d *labDataplane) Cancel() { d.stopOnce.Do(func() { close(d.stop) }) }
 
 func (d *labDataplane) RunProbeTest(*dp.ProbeConfig) (*dp.ProbeResult, error) {
 	d.lab.mu.Lock()
-	defer d.lab.mu.Unlock()
 	d.lab.sent = append(d.lab.sent, "probe "+d.peer)
+	hang := d.lab.hangs[d.peer]
+	d.lab.mu.Unlock()
+	if hang != nil {
+		hang()
+	}
+	d.lab.mu.Lock()
+	defer d.lab.mu.Unlock()
 	if d.lab.silentProbes[d.peer] > 0 {
 		d.lab.silentProbes[d.peer]--
 		return &dp.ProbeResult{FramesSent: 5}, nil
@@ -493,5 +501,63 @@ func TestDeletingACampaign(t *testing.T) {
 	}
 	if left := len(storedRuns(t, b.s, b.token, "").Runs); left != runs || runs == 0 {
 		t.Errorf("%d stored runs after the delete, %d before", left, runs)
+	}
+}
+
+// The licence gate is the route's own: it refuses before the request is read,
+// not because the tests in it need Pro too.
+func TestStartingACampaignNeedsProItself(t *testing.T) {
+	b := newCampaignBench(t)
+	b.s.UseLicenseForTest(unlicensed(t))
+	for what, w := range map[string]*httptest.ResponseRecorder{
+		"a campaign": deviceCall(t, b.s, b.token, http.MethodPost, campaignsPath, `{}`),
+		"a probe":    deviceCall(t, b.s, b.token, http.MethodPost, devicesPath+"/none/probe", `{}`),
+	} {
+		if w.Code != http.StatusUnprocessableEntity ||
+			!strings.Contains(w.Body.String(), "Testing several devices needs") {
+			t.Errorf("%s without Pro: status %d, want the route's refusal: %s", what, w.Code, w.Body)
+		}
+	}
+}
+
+// A probe that hangs is given up. The device after it is not touched until the
+// hung one has really stopped, because it could still be sending.
+func TestAProbeThatHangs(t *testing.T) {
+	b := newCampaignBench(t)
+	b.s.SetProbeTimeoutForTest(100 * time.Millisecond)
+	hung, letGo := make(chan struct{}), make(chan struct{})
+	b.lab.mu.Lock()
+	b.lab.hangs = map[string]func(){"192.0.2.1": func() { close(hung); <-letGo }}
+	b.lab.mu.Unlock()
+	started := b.start(t)
+	<-hung
+	for deadline := time.Now().Add(5 * time.Second); b.get(t, started.ID).Devices[0].State != campaign.Failed; {
+		if time.Now().After(deadline) {
+			t.Fatalf("the hung probe was not given up: %+v", b.get(t, started.ID).Devices[0])
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	time.Sleep(200 * time.Millisecond)
+	if sent := b.lab.order(); len(sent) != 1 {
+		t.Errorf("sent %v while the first probe could still be sending", sent)
+	}
+	close(letGo)
+	c := b.ended(t, started.ID)
+	assertCampaign(t, c, campaign.Completed, modtypes.VerdictError, "failed error 1, tested pass 1, tested pass 1")
+	if !strings.Contains(c.Devices[0].Reason, "did not end in time") {
+		t.Errorf("reason = %q", c.Devices[0].Reason)
+	}
+}
+
+func TestAPlanTooLargeToKeepIsRefused(t *testing.T) {
+	b := newCampaignBench(t)
+	step := `{"testType":"rfc2544_throughput","config":{"rfc2544":{"duration":1,"frameSizes":[512]}}}`
+	tests := "[" + strings.Repeat(step+",", campaign.MaxPlanBytes/100) + step + "]"
+	w := deviceCall(t, b.s, b.token, http.MethodPost, campaignsPath, b.body(t, b.ids[:1], tests))
+	if w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), "too large") {
+		t.Errorf("status %d, want 400: %.200s", w.Code, w.Body)
+	}
+	if len(b.lab.order()) != 0 {
+		t.Error("a test was sent")
 	}
 }

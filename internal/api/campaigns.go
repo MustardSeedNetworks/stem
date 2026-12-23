@@ -16,6 +16,7 @@ import (
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 	"github.com/MustardSeedNetworks/roots/pkg/supervise"
+	"github.com/MustardSeedNetworks/roots/pkg/update"
 
 	"github.com/MustardSeedNetworks/stem/internal/apitoken"
 	"github.com/MustardSeedNetworks/stem/internal/campaign"
@@ -25,7 +26,17 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 )
 
-const campaignWorker = "campaign"
+const (
+	campaignWorker = "campaign"
+
+	// quietTimeout is how long a campaign waits for a test that was given up to
+	// stop sending, and quietPoll how often it looks.
+	quietTimeout = time.Minute
+	quietPoll    = 50 * time.Millisecond
+
+	// maxReasonLength bounds what is kept of a device's reason, in characters.
+	maxReasonLength = 1000
+)
 
 // earlyEndError is why a campaign ends before its last device, and what that makes
 // it.
@@ -42,6 +53,7 @@ var (
 	errCampaignRevoked   = &earlyEndError{campaign.Cancelled, "The API token that started the campaign was revoked"}
 	errCampaignExpired   = &earlyEndError{campaign.Cancelled, "The API token that started the campaign has expired"}
 	errCampaignShutdown  = &earlyEndError{campaign.Interrupted, "Stem was stopped while the campaign was running"}
+	errCampaignNotQuiet  = &earlyEndError{campaign.Interrupted, "A test did not stop sending when it was told to"}
 	errCampaignFault     = &earlyEndError{campaign.Interrupted, "The campaign stopped on an internal fault in Stem"}
 )
 
@@ -68,9 +80,18 @@ func (s *Server) startCampaign(
 	c campaign.Campaign, request TestStartRequest, by requester,
 ) (campaign.Campaign, error) {
 	by.campaign = c.ID
+	// Looked at before the runs are held, so that asking again and again does not
+	// itself keep the update out, and after, for one that came in between.
+	if s.updateWaits() {
+		return campaign.Campaign{}, errUpdateWaits
+	}
 	release, err := s.holdRuns(c.ID)
 	if err != nil {
 		return campaign.Campaign{}, err
+	}
+	if s.updateWaits() {
+		release()
+		return campaign.Campaign{}, errUpdateWaits
 	}
 	if err = s.campaigns.Put(c); err != nil {
 		release()
@@ -124,13 +145,16 @@ func (r *campaignRun) mine(origin runOrigin) bool { return origin.startedBy.camp
 // visitAll takes every device in turn, then once more those that did not
 // answer.
 func (r *campaignRun) visitAll(ctx context.Context) {
-	turns := []campaign.State{campaign.Waiting, campaign.NoAnswer}
+	turns := [campaign.Attempts]campaign.State{campaign.Waiting, campaign.NoAnswer}
 	for _, turn := range turns {
 		for i := range r.c.Devices {
 			if r.c.Devices[i].State != turn {
 				continue
 			}
 			why := r.over(ctx)
+			if why == nil {
+				why = r.quiet(ctx)
+			}
 			if why == nil {
 				why = r.visit(ctx, &r.c.Devices[i])
 			}
@@ -150,6 +174,47 @@ func (r *campaignRun) over(ctx context.Context) error {
 		return context.Cause(ctx)
 	}
 	return r.tokenEnded()
+}
+
+// quiet waits until the last test has let go of the link. One that was given up
+// is over on paper while it may still be sending, into the next measurement.
+func (r *campaignRun) quiet(ctx context.Context) error {
+	deadline := time.Now().Add(quietTimeout)
+	for r.s.otherRunHolds() {
+		if time.Now().After(deadline) {
+			return errCampaignNotQuiet
+		}
+		select {
+		case <-ctx.Done():
+			return context.Cause(ctx)
+		case <-time.After(quietPoll):
+		}
+	}
+	return nil
+}
+
+// otherRunHolds reports whether anything but the campaign itself holds the run
+// lock. A run holds it until its worker has returned.
+func (s *Server) otherRunHolds() bool {
+	s.runHoldsMu.Lock()
+	defer s.runHoldsMu.Unlock()
+	return s.runHolds > 1
+}
+
+// updateWaits reports whether an update waits for the runs to end. An automatic
+// check leaves a request every day, so an install counts only when there is
+// something newer.
+func (s *Server) updateWaits() bool {
+	pending, found, err := update.PendingRequest(s.dataDir)
+	if err != nil {
+		logging.Warn("read the waiting update request", "event", "campaign.update_unknown", "error", err)
+		return false
+	}
+	if !found {
+		return false
+	}
+	available, known := s.updates.Last()
+	return pending.Action != update.ActionInstall || known && available.Available
 }
 
 func (r *campaignRun) tokenEnded() error {
@@ -226,6 +291,9 @@ func (r *campaignRun) test(ctx context.Context, d *campaign.Device) error {
 
 // settle notes what a device came to.
 func (r *campaignRun) settle(d *campaign.Device, state campaign.State, verdict modtypes.Verdict, reason string) {
+	if runes := []rune(reason); len(runes) > maxReasonLength {
+		reason = string(runes[:maxReasonLength]) + "…"
+	}
 	d.State, d.Verdict, d.Reason, d.EndedAt = state, verdict, reason, time.Now().UTC()
 	logging.Info("Campaign device done", "event", "campaign.device", "campaignId", r.c.ID, "deviceId", d.DeviceID,
 		"state", string(state), "verdict", string(verdict), "attempts", d.Attempts, "suiteId", d.RunID)
@@ -268,7 +336,7 @@ func refusalText(err error) string {
 func notPassedBecause(record runstore.Record) string {
 	var result TestResultResponse
 	if err := json.Unmarshal(record.Result, &result); err != nil {
-		return record.Error
+		return cmp.Or(record.Error, "The result of the test could not be kept.")
 	}
 	for _, step := range result.Steps {
 		if step.Status == stepPassed {

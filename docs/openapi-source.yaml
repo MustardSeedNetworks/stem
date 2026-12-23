@@ -315,7 +315,8 @@ operations:
       probed first; one that does not answer is skipped and tried once more at
       the end. The verdict is a pass only if every device passed. While it runs,
       nothing else can start a test or the reflector, and an update waits.
-      Refused while a test or the reflector is running. Needs a Pro license.
+      Refused while a test or the reflector is running, and while an update waits
+      to be installed. Needs a Pro license.
     tags: [Campaigns]
   GET /api/v1/campaigns/{id}:
     summary: Read one campaign

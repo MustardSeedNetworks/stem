@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -155,9 +156,9 @@ func TestTheOldestCampaignMakesRoom(t *testing.T) {
 	}
 	begin := time.Now()
 	for i := range campaign.Limit + 1 {
-		if err = s.Put(
-			sample(fmt.Sprint("C", i), begin.Add(time.Duration(i)*time.Second), campaign.Tested),
-		); err != nil {
+		c := sample(fmt.Sprint("C", i), begin.Add(time.Duration(i)*time.Second), campaign.Tested)
+		c.End(campaign.Completed, "", begin)
+		if err = s.Put(c); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -209,6 +210,159 @@ func TestAnIDCannotLeaveTheDirectory(t *testing.T) {
 	for _, id := range []string{"", "../devices", "a/b", "a.b"} {
 		if err = s.Put(sample(id, time.Now())); err == nil {
 			t.Errorf("SECURITY: a campaign was stored as %q", id)
+		}
+	}
+}
+
+// The clock was set back, so every campaign there is starts later than the new
+// one. The new one is running and stays.
+func TestTheRunningCampaignIsNeverRemoved(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	s, err := open(t, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range campaign.Limit {
+		c := sample(fmt.Sprint("C", i), time.Now().Add(time.Duration(i+1)*time.Hour), campaign.Tested)
+		c.End(campaign.Completed, "", time.Now())
+		if err = s.Put(c); err != nil {
+			t.Fatal(err)
+		}
+	}
+	running := sample("RUNNING", time.Now(), campaign.Testing)
+	if err = s.Put(running); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.Get("RUNNING"); err != nil {
+		t.Errorf("the new campaign: %v", err)
+	}
+	if _, err = s.Get("C0"); !errors.Is(err, campaign.ErrNotFound) {
+		t.Errorf("the one stored first: %v, want it removed", err)
+	}
+	if list := s.List(); len(list) != campaign.Limit || list[0].ID != "RUNNING" {
+		t.Errorf("%d campaigns, first %s; want %d, the new one first", len(list), list[0].ID, campaign.Limit)
+	}
+	if s, err = open(t, dir); err != nil {
+		t.Fatal(err)
+	}
+	if list := s.List(); list[0].ID != "RUNNING" {
+		t.Errorf("after a restart %s is first, want the one stored last", list[0].ID)
+	}
+}
+
+// onDisk stores c as another program could write it and reads it back.
+func onDisk(t *testing.T, c campaign.Campaign) (campaign.Campaign, error) {
+	t.Helper()
+	dir := t.TempDir()
+	if _, err := open(t, dir); err != nil {
+		t.Fatal(err)
+	}
+	data, err := json.Marshal(c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(filepath.Join(dir, campaign.DirName, c.ID+".json"), data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s, openErr := open(t, dir)
+	read, err := s.Get(c.ID)
+	if (openErr == nil) != (err == nil) {
+		t.Errorf("Open = %v and Get = %v, want both or neither", openErr, err)
+	}
+	return read, err
+}
+
+// What the devices came to is worked out again when a campaign is read. A file
+// that calls itself a pass is not believed.
+func TestAStoredPassIsNotBelieved(t *testing.T) {
+	t.Parallel()
+	ended := func(status campaign.Status, states ...campaign.State) campaign.Campaign {
+		c := sample("FORGED", time.Now(), states...)
+		c.End(campaign.Cancelled, "", time.Now())
+		c.Status, c.Verdict = status, modtypes.VerdictPass
+		return c
+	}
+	failed := ended(campaign.Completed, campaign.Tested, campaign.Tested)
+	failed.Devices[1].Verdict = modtypes.VerdictFail
+	for name, tt := range map[string]struct {
+		c    campaign.Campaign
+		want modtypes.Verdict
+	}{
+		"a failed device":  {failed, modtypes.VerdictFail},
+		"a silent device":  {ended(campaign.Completed, campaign.Tested, campaign.NoAnswer), modtypes.VerdictError},
+		"a device not run": {ended(campaign.Cancelled, campaign.Tested, campaign.Waiting), modtypes.VerdictInconclusive},
+		"no device":        {ended(campaign.Completed), modtypes.VerdictInconclusive},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			got, err := onDisk(t, tt.c)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.Verdict != tt.want || got.DeviceCount != len(got.Devices) {
+				t.Errorf("SECURITY: read as %s with %d devices, want %s", got.Verdict, got.DeviceCount, tt.want)
+			}
+		})
+	}
+}
+
+func TestACampaignThatContradictsItselfIsRefused(t *testing.T) {
+	t.Parallel()
+	with := func(change func(*campaign.Campaign)) campaign.Campaign {
+		c := sample("ODD", time.Now(), campaign.Tested, campaign.Tested)
+		c.End(campaign.Completed, "", time.Now())
+		change(&c)
+		return c
+	}
+	for name, c := range map[string]campaign.Campaign{
+		"ended with a waiting device": with(func(c *campaign.Campaign) { c.Devices[1].State = campaign.Waiting }),
+		"completed with one not run":  with(func(c *campaign.Campaign) { c.Devices[1].State = campaign.NotRun }),
+		"cancelled with every pass":   with(func(c *campaign.Campaign) { c.Status = campaign.Cancelled }),
+		"a silent device that passed": with(func(c *campaign.Campaign) { c.Devices[1].State = campaign.NoAnswer }),
+		"a tested device unjudged":    with(func(c *campaign.Campaign) { c.Devices[1].Verdict = "" }),
+		"an unknown device state":     with(func(c *campaign.Campaign) { c.Devices[1].State = "passed" }),
+		"an unknown status":           with(func(c *campaign.Campaign) { c.Status = "done" }),
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			if got, err := onDisk(t, c); err == nil {
+				t.Errorf("SECURITY: read as %s %s", got.Status, got.Verdict)
+			}
+		})
+	}
+}
+
+// What is stored can be read again: a campaign too large for that is refused
+// when it is stored, not lost at the next start.
+func TestACampaignTooLargeToReadIsNotStored(t *testing.T) {
+	t.Parallel()
+	s, err := open(t, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := sample("BIG", time.Now(), campaign.Waiting)
+	c.Tests = json.RawMessage(`"` + strings.Repeat("x", campaign.MaxFileBytes) + `"`)
+	if err = s.Put(c); err == nil {
+		t.Error("a campaign over the limit was stored without an error")
+	}
+}
+
+// Stem was cut off after the last device and before the end was noted. Every
+// device has its result, so nothing was interrupted.
+func TestACampaignCutOffAfterItsLastDeviceIsComplete(t *testing.T) {
+	t.Parallel()
+	passed := sample("ALL", time.Now(), campaign.Tested, campaign.Tested)
+	got, err := onDisk(t, passed)
+	if err != nil || got.Status != campaign.Completed || got.Verdict != modtypes.VerdictPass {
+		t.Errorf("every device done: %s %s, %v; want completed and a pass", got.Status, got.Verdict, err)
+	}
+	silent := sample("ASKED", time.Now(), campaign.Tested, campaign.NoAnswer)
+	for attempts, want := range map[int]campaign.Status{1: campaign.Interrupted, 2: campaign.Completed} {
+		silent.Devices[1].Attempts = attempts
+		if got, err = onDisk(t, silent); err != nil || got.Status != want || got.Verdict != modtypes.VerdictError {
+			t.Errorf("a silent device asked %d times: %s %s, %v; want %s and no pass",
+				attempts, got.Status, got.Verdict, err, want)
 		}
 	}
 }

@@ -220,6 +220,7 @@ type Server struct {
 	runWrites         sync.WaitGroup                      // Writes to runs still going to disk; Shutdown waits for them
 	apiTokens         *apitoken.Store                     // API tokens, kept as hashes
 	devices           *device.Store                       // The reflectors an operator saved
+	probeTimeout      time.Duration                       // Ends a probe that hangs; a field so tests need not wait for it
 	campaigns         *campaign.Store                     // Campaigns, kept on disk
 	activeCampaign    atomic.Pointer[activeCampaign]      // The campaign in progress, nil when there is none
 	background        *BackgroundComponents               // Run-scoped long-lived goroutines (reflector-stats SSE publisher); ordered Start/Stop (background.go)
@@ -414,7 +415,7 @@ func newLockedServer(
 	// plaintext request with a 308 to https on the same port and serves it
 	// nothing else (httpserver.Listen).
 
-	s := &Server{publicOrigin: publicOrigin, passkeyGrants: recovery.NewGrants()}
+	s := &Server{publicOrigin: publicOrigin, passkeyGrants: recovery.NewGrants(), probeTimeout: probeTimeout}
 	s.sseBroadcaster = sse.New()
 	s.statsMu = sync.RWMutex{}
 	s.stats = &Stats{

@@ -15,7 +15,6 @@ import (
 	"slices"
 	"strings"
 	"sync"
-	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 )
@@ -27,9 +26,12 @@ const (
 	// Limit is how many campaigns are kept; one more removes the oldest.
 	Limit = 100
 
-	// MaxFileBytes bounds what is read back for one campaign: a plan as large
-	// as a request may be, and the devices.
+	// MaxFileBytes bounds one campaign's file, written and read.
 	MaxFileBytes = 2 << 20
+
+	// MaxPlanBytes bounds a campaign's plan. The rest of MaxFileBytes is for
+	// what the devices come to, so a campaign that could start can be kept.
+	MaxPlanBytes = MaxFileBytes / 2
 
 	fileSuffix = ".json"
 
@@ -55,7 +57,15 @@ type Store struct {
 	trust securedir.Options
 
 	mu        sync.Mutex
-	campaigns []Campaign // newest first
+	campaigns []stored // newest first
+}
+
+// stored is a campaign as its file holds it. Sequence counts up with each new
+// campaign and says which is newer: a clock can be set back.
+type stored struct {
+	Campaign
+
+	Sequence uint64 `json:"sequence"`
 }
 
 // Open reads the campaigns kept in dir, creating it if need be. One that was
@@ -85,8 +95,12 @@ func Open(dir string, trust securedir.Options) (*Store, error) {
 			problems = append(problems, readErr)
 			continue
 		}
-		if c.Status == Running {
-			c.End(Interrupted, reasonRestart, time.Time{})
+		cutOff := c.Status == Running
+		if err = c.settle(); err != nil {
+			problems = append(problems, fmt.Errorf("campaign %s: %w", c.ID, err))
+			continue
+		}
+		if cutOff {
 			problems = append(problems, s.write(c))
 		}
 		s.campaigns = append(s.campaigns, c)
@@ -96,8 +110,8 @@ func Open(dir string, trust securedir.Options) (*Store, error) {
 	return s, errors.Join(problems...)
 }
 
-func newestFirst(a, b Campaign) int {
-	return cmp.Or(b.StartAt.Compare(a.StartAt), cmp.Compare(b.ID, a.ID))
+func newestFirst(a, b stored) int {
+	return cmp.Or(cmp.Compare(b.Sequence, a.Sequence), b.StartAt.Compare(a.StartAt), cmp.Compare(b.ID, a.ID))
 }
 
 // Put stores c, new or changed. The change can be read back even when it could
@@ -108,13 +122,17 @@ func (s *Store) Put(c Campaign) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if at := s.indexLocked(c.ID); at >= 0 {
-		s.campaigns[at] = c.Clone()
-	} else {
-		s.campaigns = append(s.campaigns, c.Clone())
-		slices.SortStableFunc(s.campaigns, newestFirst)
+	at := s.indexLocked(c.ID)
+	if at < 0 {
+		next := uint64(1)
+		if len(s.campaigns) > 0 {
+			next = s.campaigns[0].Sequence + 1
+		}
+		s.campaigns = slices.Insert(s.campaigns, 0, stored{Sequence: next})
+		at = 0
 	}
-	return errors.Join(s.write(c), s.trimLocked())
+	s.campaigns[at].Campaign = c.Clone()
+	return errors.Join(s.write(s.campaigns[at]), s.trimLocked())
 }
 
 // List returns every campaign's summary, newest first.
@@ -136,7 +154,7 @@ func (s *Store) Get(id string) (Campaign, error) {
 	if at < 0 {
 		return Campaign{}, ErrNotFound
 	}
-	return s.campaigns[at].Clone(), nil
+	return s.campaigns[at].Campaign.Clone(), nil
 }
 
 // Delete removes one campaign, or returns [ErrNotFound].
@@ -153,9 +171,12 @@ func (s *Store) Delete(id string) error {
 
 func (s *Store) trimLocked() error {
 	var problems []error
-	for len(s.campaigns) > Limit {
-		oldest := s.campaigns[len(s.campaigns)-1]
-		s.campaigns = s.campaigns[:len(s.campaigns)-1]
+	for at := len(s.campaigns) - 1; at >= 0 && len(s.campaigns) > Limit; at-- {
+		oldest := s.campaigns[at]
+		if oldest.Status == Running {
+			continue
+		}
+		s.campaigns = slices.Delete(s.campaigns, at, at+1)
 		problems = append(problems, s.removeFile(oldest.ID))
 	}
 	return errors.Join(problems...)
@@ -169,16 +190,19 @@ func (s *Store) removeFile(id string) error {
 }
 
 func (s *Store) indexLocked(id string) int {
-	return slices.IndexFunc(s.campaigns, func(c Campaign) bool { return c.ID == id })
+	return slices.IndexFunc(s.campaigns, func(c stored) bool { return c.ID == id })
 }
 
 // path is only ever given an ID that matched idPattern.
 func (s *Store) path(id string) string { return filepath.Join(s.dir, id+fileSuffix) }
 
-func (s *Store) write(c Campaign) error {
+func (s *Store) write(c stored) error {
 	data, err := json.Marshal(c)
 	if err != nil {
 		return fmt.Errorf("encode campaign %s: %w", c.ID, err)
+	}
+	if len(data) > MaxFileBytes {
+		return fmt.Errorf("campaign %s is larger than %d bytes", c.ID, MaxFileBytes)
 	}
 	if err = securedir.WriteFile(s.path(c.ID), data, s.trust); err != nil {
 		return fmt.Errorf("write campaign %s: %w", c.ID, err)
@@ -186,25 +210,25 @@ func (s *Store) write(c Campaign) error {
 	return nil
 }
 
-func (s *Store) read(id string) (Campaign, error) {
+func (s *Store) read(id string) (stored, error) {
 	file, err := securedir.OpenFile(s.path(id), os.O_RDONLY, s.trust)
 	if err != nil {
-		return Campaign{}, fmt.Errorf("open campaign %s: %w", id, err)
+		return stored{}, fmt.Errorf("open campaign %s: %w", id, err)
 	}
 	defer func() { _ = file.Close() }()
 	data, err := io.ReadAll(io.LimitReader(file, MaxFileBytes+1))
 	if err != nil {
-		return Campaign{}, fmt.Errorf("read campaign %s: %w", id, err)
+		return stored{}, fmt.Errorf("read campaign %s: %w", id, err)
 	}
 	if len(data) > MaxFileBytes {
-		return Campaign{}, fmt.Errorf("campaign %s is larger than %d bytes", id, MaxFileBytes)
+		return stored{}, fmt.Errorf("campaign %s is larger than %d bytes", id, MaxFileBytes)
 	}
-	var c Campaign
+	var c stored
 	if err = json.Unmarshal(data, &c); err != nil {
-		return Campaign{}, fmt.Errorf("decode campaign %s: %w", id, err)
+		return stored{}, fmt.Errorf("decode campaign %s: %w", id, err)
 	}
 	if c.ID != id {
-		return Campaign{}, fmt.Errorf("the file of campaign %s holds campaign %q", id, c.ID)
+		return stored{}, fmt.Errorf("the file of campaign %s holds campaign %q", id, c.ID)
 	}
 	return c, nil
 }

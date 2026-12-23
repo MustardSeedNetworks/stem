@@ -7,6 +7,8 @@ package campaign
 
 import (
 	"encoding/json"
+	"errors"
+	"fmt"
 	"slices"
 	"time"
 
@@ -49,6 +51,9 @@ const (
 	// NotRun is a device the campaign ended before.
 	NotRun State = "not_run"
 )
+
+// errContradiction refuses a stored campaign that says two things at once.
+var errContradiction = errors.New("the campaign's file contradicts itself")
 
 // AddressOnly is the identity of a device known by its address alone: whatever
 // answered there was tested.
@@ -113,7 +118,6 @@ type Campaign struct {
 // after it were not run, and none of them can make the verdict a pass. at is
 // zero when it is not known.
 func (c *Campaign) End(status Status, reason string, at time.Time) {
-	verdicts := make([]modtypes.Verdict, len(c.Devices))
 	for i := range c.Devices {
 		d := &c.Devices[i]
 		switch d.State {
@@ -123,10 +127,81 @@ func (c *Campaign) End(status Status, reason string, at time.Time) {
 			d.State, d.Verdict, d.Reason = NotRun, modtypes.VerdictInconclusive, reason
 		case Tested, NoAnswer, Failed, Stopped, NotRun:
 		}
-		verdicts[i] = d.Verdict
 	}
 	c.Status, c.Reason, c.EndedAt = status, reason, at
-	c.Verdict = modtypes.OverallVerdict(verdicts...)
+	c.Verdict = c.verdict()
+}
+
+// verdict is what the devices came to together. Only a device that was tested
+// counts with the verdict it has.
+func (c *Campaign) verdict() modtypes.Verdict {
+	verdicts := make([]modtypes.Verdict, len(c.Devices))
+	for i, d := range c.Devices {
+		switch d.State {
+		case Tested:
+			verdicts[i] = d.Verdict
+		case Stopped, NotRun:
+			verdicts[i] = modtypes.VerdictInconclusive
+		case NoAnswer, Failed, Waiting, Probing, Testing:
+			verdicts[i] = modtypes.VerdictError
+		}
+	}
+	return modtypes.OverallVerdict(verdicts...)
+}
+
+// Attempts is how often a device that does not answer is asked.
+const Attempts = 2
+
+// allVisited reports whether the campaign was done with every device, so that
+// only its end was not noted when Stem was cut off.
+func (c *Campaign) allVisited() bool {
+	return !slices.ContainsFunc(c.Devices, func(d Device) bool {
+		return d.State != Tested && d.State != Failed && (d.State != NoAnswer || d.Attempts < Attempts)
+	})
+}
+
+// settle checks a campaign that was read from a file and works out again what
+// it came to, instead of believing the file: a restored or edited one could
+// call a campaign a pass that was none.
+func (c *Campaign) settle() error {
+	switch c.Status {
+	case Running:
+		if c.allVisited() {
+			c.End(Completed, "", time.Time{})
+		} else {
+			c.End(Interrupted, reasonRestart, time.Time{})
+		}
+	case Completed, Cancelled, Interrupted:
+	default:
+		return fmt.Errorf("%w: status %q", errContradiction, c.Status)
+	}
+	for _, d := range c.Devices {
+		switch d.State {
+		case Tested:
+			if modtypes.OverallVerdict(d.Verdict) != d.Verdict {
+				return fmt.Errorf("%w: a tested device has the verdict %q", errContradiction, d.Verdict)
+			}
+		case NoAnswer, Failed:
+			if d.Verdict != modtypes.VerdictError {
+				return fmt.Errorf("%w: a device in state %s has the verdict %q", errContradiction, d.State, d.Verdict)
+			}
+		case Stopped, NotRun:
+			if c.Status == Completed || d.Verdict != modtypes.VerdictInconclusive {
+				return fmt.Errorf("%w: a %s campaign has a device in state %s with the verdict %q",
+					errContradiction, c.Status, d.State, d.Verdict)
+			}
+		case Waiting, Probing, Testing:
+			return fmt.Errorf("%w: a campaign that ended has a device in state %s", errContradiction, d.State)
+		default:
+			return fmt.Errorf("%w: device state %q", errContradiction, d.State)
+		}
+	}
+	c.DeviceCount = len(c.Devices)
+	c.Verdict = c.verdict()
+	if c.Verdict == modtypes.VerdictPass && c.Status != Completed {
+		return fmt.Errorf("%w: every device passed and the campaign is %s", errContradiction, c.Status)
+	}
+	return nil
 }
 
 // Clone returns a copy that shares nothing that changes.

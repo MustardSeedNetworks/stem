@@ -155,6 +155,8 @@ pages:measure.
 pages:reflector.
 pages:serviceTest.
 pages:trafficGen.
+pages:devices.label
+pages:devices.description
 
 # Test-config option labels are looked up by template literal, e.g.
 #   t(`testConfig.common.${option.qualifier}`, { size: option.value })

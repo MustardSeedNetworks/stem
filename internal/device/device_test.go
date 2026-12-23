@@ -104,6 +104,8 @@ func TestWhatADeviceMayBe(t *testing.T) {
 		"unspecified":           {device.Target{Name: "new", Address: "0.0.0.0", Port: 1}, device.ErrAddress},
 		"loopback":              {device.Target{Name: "new", Address: "127.0.0.1", Port: 1}, device.ErrAddress},
 		"multicast":             {device.Target{Name: "new", Address: "224.0.0.1", Port: 1}, device.ErrAddress},
+		"this network":          {device.Target{Name: "new", Address: "0.1.2.3", Port: 1}, device.ErrAddress},
+		"reserved":              {device.Target{Name: "new", Address: "240.0.0.1", Port: 1}, device.ErrAddress},
 		"broadcast":             {device.Target{Name: "new", Address: "255.255.255.255", Port: 1}, device.ErrAddress},
 		"IPv6":                  {device.Target{Name: "new", Address: "2001:db8::1", Port: 1}, device.ErrIPv6},
 		"IPv4 written as IPv6":  {device.Target{Name: "new", Address: "::ffff:192.0.2.1", Port: 1}, device.ErrIPv6},
@@ -228,5 +230,54 @@ func TestAFailedWriteChangesNothing(t *testing.T) {
 	}
 	if got := list(t, s); len(got) != 1 || got[0] != kept {
 		t.Errorf("the list is %+v, want it unchanged", got)
+	}
+}
+
+func deviceFileOf(entries ...string) string {
+	return `{"format":1,"devices":[` + strings.Join(entries, ",") + `]}`
+}
+
+func entry(id, name, address string) string {
+	return fmt.Sprintf(`{"id":%q,"name":%q,"address":%q,"port":1}`, id, name, address)
+}
+
+// Choosing a device tests that device: two cannot share an ID, and an address is
+// compared as it will be used.
+func TestAFileThatWouldConfuseDevicesIsUnusable(t *testing.T) {
+	t.Parallel()
+	many := make([]string, 0, device.MaxDevices+1)
+	for i := range device.MaxDevices + 1 {
+		many = append(many, entry(fmt.Sprint("d", i), fmt.Sprint("site ", i), fmt.Sprint("192.0.2.", i+1)))
+	}
+	for name, content := range map[string]string{
+		"one ID twice":      deviceFileOf(entry("x", "a", "192.0.2.1"), entry("x", "b", "192.0.2.2")),
+		"an ID with a path": deviceFileOf(entry("../x", "a", "192.0.2.1")),
+		"one address twice, once with a space": deviceFileOf(
+			entry("x", "a", "192.0.2.1"), entry("y", "b", " 192.0.2.1")),
+		"too many devices": deviceFileOf(many...),
+		"too large":        deviceFileOf(entry("x", "a", "192.0.2.1")) + strings.Repeat(" ", 1<<20),
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			dir := t.TempDir()
+			if err := os.WriteFile(filepath.Join(dir, device.FileName), []byte(content), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := device.Open(dir); !errors.Is(err, device.ErrUnusable) {
+				t.Errorf("Open = %v, want ErrUnusable", err)
+			}
+		})
+	}
+}
+
+func TestAFileIsReadAsItWouldBeStored(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	content := deviceFileOf(entry("x", " Oslo ", " 192.0.2.1 "))
+	if err := os.WriteFile(filepath.Join(dir, device.FileName), []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := list(t, open(t, dir)); len(got) != 1 || got[0].Name != "Oslo" || got[0].Address != "192.0.2.1" {
+		t.Errorf("the list is %+v, want the name and address without spaces", got)
 	}
 }

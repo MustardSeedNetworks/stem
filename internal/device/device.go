@@ -11,10 +11,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"net/netip"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -37,7 +39,13 @@ const (
 
 	fileFormat = 1
 	fileMode   = 0o600
+
+	// maxFileBytes is far more than MaxDevices of the longest entries take.
+	maxFileBytes = 1 << 20
 )
+
+// idPattern is what an ID looks like: it is part of a URL.
+var idPattern = regexp.MustCompile(`^[A-Za-z0-9]{1,64}$`)
 
 var (
 	// ErrNotFound reports an ID no device has.
@@ -103,12 +111,20 @@ func Open(dataDir string) (*Store, error) {
 }
 
 func (s *Store) load() ([]Device, error) {
-	data, err := os.ReadFile(s.path)
+	file, err := os.Open(s.path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrUnusable, err)
+	}
+	defer func() { _ = file.Close() }()
+	data, err := io.ReadAll(io.LimitReader(file, maxFileBytes+1))
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrUnusable, err)
+	}
+	if len(data) > maxFileBytes {
+		return nil, fmt.Errorf("%w: %s is larger than %d bytes", ErrUnusable, s.path, maxFileBytes)
 	}
 	var content deviceFile
 	if err = json.Unmarshal(data, &content); err != nil {
@@ -120,15 +136,22 @@ func (s *Store) load() ([]Device, error) {
 	}
 	// A restored or edited file gets the checks an entry gets, because its
 	// addresses are where traffic will be sent.
-	for i, d := range content.Devices {
-		if d.ID == "" {
-			return nil, fmt.Errorf("%w: a device in %s has no ID", ErrUnusable, s.path)
+	if len(content.Devices) > MaxDevices {
+		return nil, fmt.Errorf("%w: %s holds %d devices, more than %d",
+			ErrUnusable, s.path, len(content.Devices), MaxDevices)
+	}
+	devices := make([]Device, 0, len(content.Devices))
+	for _, d := range content.Devices {
+		if !idPattern.MatchString(d.ID) || slices.ContainsFunc(devices, func(o Device) bool { return o.ID == d.ID }) {
+			return nil, fmt.Errorf("%w: the device ID %q in %s is missing, not one or used twice",
+				ErrUnusable, d.ID, s.path)
 		}
-		if _, err = check(d.Target, content.Devices[:i], d.ID); err != nil {
+		if d.Target, err = check(d.Target, devices, d.ID); err != nil {
 			return nil, fmt.Errorf("%w: device %q in %s: %w", ErrUnusable, d.Name, s.path, err)
 		}
+		devices = append(devices, d)
 	}
-	return content.Devices, nil
+	return devices, nil
 }
 
 // saveLocked replaces the file with devices and adopts them only once they are
@@ -231,6 +254,13 @@ func (s *Store) indexLocked(id string) (int, error) {
 	return at, nil
 }
 
+// oneHost reports whether an IPv4 address can be that of another host. The
+// blocks 0.0.0.0/8 and 240.0.0.0/4, broadcast included, are no host's.
+func oneHost(address netip.Addr) bool {
+	first := address.As4()[0]
+	return first != 0 && first < 240 && !address.IsLoopback() && !address.IsMulticast()
+}
+
 // check returns target as it is stored, or why it cannot be. The device with
 // the ID self does not count as another one.
 func check(target Target, devices []Device, self string) (Target, error) {
@@ -245,8 +275,7 @@ func check(target Target, devices []Device, self string) (Target, error) {
 		return Target{}, ErrAddress
 	case !address.Is4():
 		return Target{}, ErrIPv6
-	case address.IsUnspecified(), address.IsLoopback(), address.IsMulticast(),
-		address == netip.AddrFrom4([4]byte{255, 255, 255, 255}):
+	case !oneHost(address):
 		return Target{}, ErrAddress
 	}
 	target.Address = address.String()

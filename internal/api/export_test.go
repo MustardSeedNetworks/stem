@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/setupcode"
 
@@ -115,3 +116,6 @@ func (s *Server) ReopenAPITokensForTest(t *testing.T) {
 	}
 	s.apiTokens = store
 }
+
+// SetProbeTimeoutForTest changes how long a probe may take.
+func (s *Server) SetProbeTimeoutForTest(d time.Duration) { s.probeTimeout = d }

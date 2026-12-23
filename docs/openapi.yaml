@@ -909,7 +909,7 @@ paths:
                 - Campaigns
         post:
             description: |
-                Takes {deviceIds, interface, tests}: saved devices in the order to test them, and one plan, as POST /api/v1/test/start takes it. Each device is probed first; one that does not answer is skipped and tried once more at the end. The verdict is a pass only if every device passed. While it runs, nothing else can start a test or the reflector, and an update waits. Refused while a test or the reflector is running. Needs a Pro license.
+                Takes {deviceIds, interface, tests}: saved devices in the order to test them, and one plan, as POST /api/v1/test/start takes it. Each device is probed first; one that does not answer is skipped and tried once more at the end. The verdict is a pass only if every device passed. While it runs, nothing else can start a test or the reflector, and an update waits. Refused while a test or the reflector is running, and while an update waits to be installed. Needs a Pro license.
             operationId: postApiV1Campaigns
             responses:
                 "401":

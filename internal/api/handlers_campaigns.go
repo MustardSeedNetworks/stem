@@ -172,6 +172,9 @@ func (s *Server) handleCampaignCancel(w http.ResponseWriter, r *http.Request) {
 var (
 	errNoCampaign = apierr.New(apierr.NotFound, "Stem holds no campaign with that ID.",
 		"It may have been removed to make room for newer ones. List the campaigns to see those there are.")
+	errUpdateWaits = apierr.New(apierr.Conflict, "An update is waiting to be installed, so no campaign can start.",
+		"Wait until it is installed and Stem has restarted, then start the campaign again. "+
+			"Settings > Updates shows the update.")
 	errCampaignInUse = apierr.New(apierr.Conflict, "The campaign is running, so it cannot be deleted.",
 		"Cancel it first, then delete it.")
 	errCampaignOver = apierr.New(apierr.Conflict, "The campaign is not running, so there is nothing to cancel.",
@@ -205,6 +208,10 @@ func (s *Server) planCampaign(
 	tests, err := json.Marshal(req.Tests)
 	if err != nil {
 		return none, request, fmt.Errorf("encode the campaign's plan: %w", err)
+	}
+	if len(tests) > campaign.MaxPlanBytes {
+		return none, request, apierr.Invalid("tests", "The test plan is too large to keep with a campaign.",
+			"Choose fewer tests.")
 	}
 	now := time.Now().UTC()
 	return campaign.Campaign{
@@ -243,6 +250,9 @@ func (s *Server) campaignDevices(ids []string) ([]campaign.Device, error) {
 		}
 		if err != nil {
 			return nil, s.deviceError(err)
+		}
+		if err = checkTestable(saved.Target); err != nil {
+			return nil, err
 		}
 		devices = append(devices, campaign.Device{
 			DeviceID: saved.ID,
