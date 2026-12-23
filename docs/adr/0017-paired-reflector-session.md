@@ -1,6 +1,6 @@
 # ADR-0017: A paired session between a test master and a reflector
 
-**Status:** Proposed (2026-12-22). Plan row D-STEM-146, stem#2542.
+**Status:** Accepted (2026-12-22, owner). Plan row D-STEM-146, stem#2542.
 
 ## Context
 
