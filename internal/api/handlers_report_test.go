@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -296,32 +297,62 @@ func TestPlanWithTooManyTestsIsRefused(t *testing.T) {
 	}
 }
 
-// A request waits while another report is being made. One whose caller leaves
-// meanwhile ends with nothing made, and one that stays gets its report.
+// heldWriter is the connection of a caller whose report cannot be sent yet:
+// the handler stays in the middle of its work until release is closed.
+type heldWriter struct {
+	*httptest.ResponseRecorder
+
+	reached, release chan struct{}
+}
+
+func (w heldWriter) Write(data []byte) (int, error) {
+	close(w.reached)
+	<-w.release
+	return w.ResponseRecorder.Write(data)
+}
+
+// A report keeps its turn until it is done, and the next request waits for it.
+// One whose caller leaves meanwhile ends with nothing made, and one that stays
+// gets its report.
 func TestReportWaitsForTheOneBeingMade(t *testing.T) {
-	records := api.CaptureLogText(t)
 	s, token, iface := reportServer(t, throughput)
 	id := runOnce(t, s, token, iface, "rfc2544_throughput")
-	ask := func(ctx context.Context) *httptest.ResponseRecorder {
+	ask := func(ctx context.Context, w http.ResponseWriter) {
 		req := httptest.NewRequestWithContext(ctx, http.MethodPost, "/api/v1/runs/"+id+"/report",
 			strings.NewReader(plainReport))
 		authorizeWithCSRF(t, s, req, token)
-		w := httptest.NewRecorder()
 		s.ServeHTTP(w, req)
-		return w
 	}
 
-	end := s.TakeReportTurn(t)
+	first := heldWriter{httptest.NewRecorder(), make(chan struct{}), make(chan struct{})}
+	var making sync.WaitGroup
+	making.Go(func() { ask(t.Context(), first) })
+	<-first.reached
+
 	gone, leave := context.WithCancel(t.Context())
 	leave()
-	if w := ask(gone); w.Body.Len() != 0 || strings.Contains(records(), "run.report_made") {
-		t.Errorf("a report was made out of turn: %d bytes", w.Body.Len())
+	// If the turn were free, whether such a request took it would be up to
+	// chance, so one alone proves little.
+	const asked = 20
+	made := 0
+	for range asked {
+		left := httptest.NewRecorder()
+		ask(gone, left)
+		if left.Body.Len() != 0 {
+			made++
+		}
+	}
+	if made != 0 {
+		t.Errorf("%d of %d reports were made during the first", made, asked)
 	}
 
-	answer := make(chan *httptest.ResponseRecorder, 1)
-	go func() { answer <- ask(t.Context()) }()
-	end()
-	if w := <-answer; w.Code != http.StatusOK || !strings.HasPrefix(w.Body.String(), "%PDF-") {
-		t.Errorf("after the turn: status %d", w.Code)
+	second := httptest.NewRecorder()
+	making.Go(func() { ask(t.Context(), second) })
+	close(first.release)
+	making.Wait()
+	for name, w := range map[string]*httptest.ResponseRecorder{"first": first.ResponseRecorder, "second": second} {
+		if w.Code != http.StatusOK || !strings.HasPrefix(w.Body.String(), "%PDF-") {
+			t.Errorf("the %s report: status %d", name, w.Code)
+		}
 	}
 }

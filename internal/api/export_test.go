@@ -119,14 +119,3 @@ func (s *Server) ReopenAPITokensForTest(t *testing.T) {
 
 // SetProbeTimeoutForTest changes how long a probe may take.
 func (s *Server) SetProbeTimeoutForTest(d time.Duration) { s.probeTimeout = d }
-
-// TakeReportTurn makes requests for a report wait until the returned function
-// is called.
-func (s *Server) TakeReportTurn(t *testing.T) func() {
-	t.Helper()
-	end, ok := s.reports.begin(t.Context())
-	if !ok {
-		t.Fatal("no turn to make a report")
-	}
-	return end
-}
