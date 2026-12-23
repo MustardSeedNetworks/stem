@@ -43,6 +43,13 @@ func (j *journal) SessionEnded(_ *refsession.Session, why refsession.Reason) {
 	j.ended <- why
 }
 
+// all is what has happened so far.
+func (j *journal) all() []string {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	return slices.Clone(j.events)
+}
+
 func (j *journal) Forbidden(netip.Addr) { j.add("forbidden") }
 
 type reflector struct {
@@ -181,23 +188,27 @@ func TestAPairedTestMasterGetsItsStreams(t *testing.T) {
 	}
 	_ = client.Close()
 	r.endedFor(t, refsession.ReasonFinished)
-	if want := []string{"started", "ended finished"}; !slices.Equal(r.journal.events, want) {
-		t.Errorf("journal = %v, want %v", r.journal.events, want)
+	if want := []string{"started", "ended finished"}; !slices.Equal(r.journal.all(), want) {
+		t.Errorf("journal = %v, want %v", r.journal.all(), want)
 	}
 }
 
 // A device that answers at the reflector's address, or the reflector after its
 // code was replaced, never sees the secret.
 func TestAnotherReflectorIsNotGivenTheSecret(t *testing.T) {
-	r := startReflector(t, generous())
 	other := startReflector(t, generous())
-	code := r.code
-	code.Address = other.code.Address
+	// Its own secret, so that a session would start if it were given.
+	code := other.code
+	code.Fingerprint = startReflector(t, generous()).code.Fingerprint
 	if _, err := refsession.Open(t.Context(), code, tcpRequest()); !errors.Is(err, refsession.ErrOtherReflector) {
 		t.Errorf("Open = %v, want ErrOtherReflector", err)
 	}
-	if len(other.journal.events) != 0 {
-		t.Errorf("the other reflector got as far as %v", other.journal.events)
+	const patience, look = 5 * time.Second, 5 * time.Millisecond
+	for waited := time.Duration(0); len(other.journal.all()) == 0 && waited < patience; waited += look {
+		time.Sleep(look)
+	}
+	if got, want := other.journal.all(), []string{"forbidden"}; !slices.Equal(got, want) {
+		t.Errorf("the other reflector's journal = %v, want %v", got, want)
 	}
 }
 
@@ -209,8 +220,8 @@ func TestWrongSecretsDoNotLockTheSessionPort(t *testing.T) {
 		refusedFor(t, err, refsession.ReasonCredentials)
 	}
 	open(t, r.code, tcpRequest())
-	if want := []string{"forbidden", "started"}; !slices.Equal(r.journal.events, want) {
-		t.Errorf("journal = %v, want %v: one line for one address", r.journal.events, want)
+	if want := []string{"forbidden", "started"}; !slices.Equal(r.journal.all(), want) {
+		t.Errorf("journal = %v, want %v: one line for one address", r.journal.all(), want)
 	}
 }
 
@@ -328,8 +339,8 @@ func TestAReflectorThatIsNotReadyRefusesTheSession(t *testing.T) {
 	})
 	_, err := refsession.Open(t.Context(), r.code, tcpRequest())
 	refusedFor(t, err, refsession.ReasonIdle)
-	if len(r.journal.events) != 0 || r.Current() != nil {
-		t.Errorf("a refused session left %v and %v", r.journal.events, r.Current())
+	if len(r.journal.all()) != 0 || r.Current() != nil {
+		t.Errorf("a refused session left %v and %v", r.journal.all(), r.Current())
 	}
 	ready = true
 	open(t, r.code, tcpRequest())
