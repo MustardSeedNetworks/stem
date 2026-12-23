@@ -47,7 +47,7 @@ func (e *helpTestExamples) addExamples(source string, examples []help.Example) {
 }
 
 // goHelpTestExamples collects every `stem test` invocation the CLI help
-// shows: topic, command and error examples, and tutorial step commands.
+// shows: topic and command examples, and tutorial step commands.
 func goHelpTestExamples() helpTestExamples {
 	var examples helpTestExamples
 	for id, topic := range help.GetAllTests() {
@@ -58,10 +58,6 @@ func goHelpTestExamples() helpTestExamples {
 	}
 	for name, command := range help.GetAllCommands() {
 		examples.addExamples("help command "+name, command.Examples)
-	}
-	for code, errHelp := range help.GetAllErrors() {
-		examples.addExamples("help error "+code, errHelp.Examples)
-		examples.addLines("help error "+code, errHelp.Solution)
 	}
 	for id, tutorial := range help.GetAllTutorials() {
 		for _, step := range tutorial.Steps {

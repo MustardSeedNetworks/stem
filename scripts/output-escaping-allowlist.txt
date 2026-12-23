@@ -7,4 +7,3 @@
 cmd/stem/cmd_testmaster.go | CLI: test banner to an io.Writer (stdout)
 cmd/stem/main.go | CLI: version and usage text to an io.Writer (stdout)
 internal/help/display.go | CLI: ANSI help pages to an io.Writer (stdout)
-internal/help/errors.go | CLI: ANSI error help to an io.Writer (stderr)

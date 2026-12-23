@@ -23,7 +23,7 @@
     "version": {
       "name": "version",
       "summary": "Display version information",
-      "description": "Shows version, build info, and license status."
+      "description": "Shows the version, commit and build time."
     },
     "help": {
       "name": "help",
@@ -32,7 +32,7 @@
     },
     "tutorial": {
       "name": "tutorial",
-      "summary": "Interactive tutorials for learning",
+      "summary": "Step-by-step tutorials for learning",
       "description": "Step-by-step guides for common tasks."
     },
     "glossary": {

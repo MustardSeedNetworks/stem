@@ -78,7 +78,7 @@ It then sends as fast as the line allows and measures how much still gets throug
 			{
 				Desc:    "Two-port forwarding test",
 				Command: "stem test -i eth0 --peer 192.0.2.10 -t rfc2889_forwarding",
-				Output:  "Verdict: pass",
+				Output:  verdictPass,
 			},
 		},
 
@@ -143,7 +143,7 @@ point where it starts to drop some.`,
 			{
 				Desc:    "Broadcast forwarding test",
 				Command: "stem test -i eth0 --peer 192.0.2.10 -t rfc2889_broadcast",
-				Output:  "Verdict: pass",
+				Output:  verdictPass,
 			},
 		},
 

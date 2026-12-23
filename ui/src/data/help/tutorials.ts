@@ -16,10 +16,10 @@ export const tutorials: Record<string, Tutorial> = {
       {
         title: 'Check System Requirements',
         content: `Before you begin, make sure you have:
-- A Linux system (kernel 5.x+ for best performance)
+- A Linux system (kernel 5.9 or later for best performance)
 - Two network interfaces (or one plus a remote reflector)`,
         command: 'uname -r',
-        expected: '5.x.x or higher',
+        expected: '5.9 or later',
         tip: 'Linux 5.9 or later lets the reflector use XDP, its fastest packet path',
       },
       {
@@ -97,7 +97,7 @@ export const tutorials: Record<string, Tutorial> = {
         content: `RFC 2544 defines standard benchmarks for network devices:
 
 - Throughput: Maximum speed without loss
-- Latency: Round-trip delay at specified rate
+- Latency: Round-trip delay at the throughput rate
 - Frame Loss: Loss percentage vs offered load
 - Back-to-Back: Maximum burst capacity
 - System Recovery: Recovery after overload
@@ -113,7 +113,7 @@ export const tutorials: Record<string, Tutorial> = {
       {
         title: 'Latency Testing',
         content:
-          'Latency measures round-trip time at a specified offered load. It is on the same page as throughput.',
+          'Latency measures round-trip time at the throughput rate. It is on the same page as throughput.',
         expected: 'Min/avg/max latency per frame size',
       },
       {
@@ -148,7 +148,7 @@ Poor results indicate equipment limitations, configuration issues, or network pr
     steps: [
       {
         title: 'Understanding Y.1564',
-        content: `Y.1564 (EtherSAM) is the carrier standard for turning up ethernet services. It validates that a service meets its SLA by testing at progressive load levels.
+        content: `Y.1564 is the carrier standard for turning up ethernet services. It validates that a service meets its SLA by testing at progressive load levels.
 
 The test has two phases:
 1. Configuration Test: Quick validation at 25/50/75/100% of CIR
@@ -166,7 +166,7 @@ The test has two phases:
         title: 'Run Configuration Test',
         content:
           'Open Tests > Service activation (Y.1564), enter the CIR from your contract and run the configuration test. It validates the service at each CIR step.',
-        expected: 'PASS at all four CIR levels',
+        expected: 'Rate, delay and loss at each step, then the verdict',
       },
       {
         title: 'Run Performance Test',
@@ -177,7 +177,7 @@ The test has two phases:
       {
         title: 'Full SAC Test',
         content: 'The full Y.1564 test runs both phases in sequence.',
-        expected: 'Service Activation Complete',
+        expected: 'Verdict: pass, when both phases passed',
       },
     ],
   },

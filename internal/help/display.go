@@ -430,7 +430,7 @@ func DisplayTestListTo(w io.Writer) {
 	_, _ = fmt.Fprintln(w)
 	printHeader(w, "Available Tests")
 	_, _ = fmt.Fprintln(w)
-	_, _ = fmt.Fprintln(w, "Stem supports 27 test types across 7 categories.")
+	_, _ = fmt.Fprintf(w, "%d tests in %d categories.\n", len(GetAllTests()), len(GetAllCategories()))
 	_, _ = fmt.Fprintf(w, "Usage: %s%s%s\n", colorGreen, testSynopsis, colorReset)
 	_, _ = fmt.Fprintln(w)
 

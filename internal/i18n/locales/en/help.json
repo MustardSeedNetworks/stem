@@ -28,7 +28,7 @@
       "whenToUse": "After MEF Config test passes"
     },
     "mef": {
-      "whenToUse": "Official MEF service acceptance"
+      "whenToUse": "Checking a MEF service against your limits"
     },
     "pathcheck_throughput": {
       "whenToUse": "Checking that a path carries its contracted rate"
@@ -70,7 +70,7 @@
       "whenToUse": "• Understanding network behavior under overload\n• Capacity planning and upgrade justification\n• Comparing equipment performance"
     },
     "rfc2544_back_to_back": {
-      "whenToUse": "• Buffer sizing validation\n• Video streaming infrastructure\n• Burst traffic applications"
+      "whenToUse": "• Checking how long a burst the device takes without loss\n• Video streaming infrastructure\n• Burst traffic applications"
     },
     "rfc2544_system_recovery": {
       "whenToUse": "• Mission-critical network validation\n• Understanding DUT behavior after congestion"
@@ -490,7 +490,7 @@
           "perfHelp": "Duration of the sustained performance test at 100% CIR. Y.1564 recommends minimum 15 minutes (900s)."
         },
         "frameSizes": {
-          "help": "Select frame sizes to test. RFC 2544 recommends: 64, 128, 256, 512, 1024, 1280, 1518 bytes."
+          "help": "Select frame sizes to test. Y.1564 frames have at least 70 bytes."
         },
         "sla": {
           "fdHelp": "Highest mean round-trip delay that passes (Y.1564 FTD, MEF MFD).",

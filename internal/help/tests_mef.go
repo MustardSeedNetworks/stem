@@ -15,7 +15,7 @@ func mefConfig() TestHelp {
 		testHelpMeta{
 			ID:       "mef_config",
 			Name:     "MEF Service Configuration Test",
-			Standard: "MEF 14/48",
+			Standard: standardMEF481,
 			Category: StandardMEF,
 		},
 		mefConfigDescriptions(),
@@ -26,7 +26,7 @@ func mefConfig() TestHelp {
 
 func mefConfigDescriptions() testHelpDescriptions {
 	return testHelpDescriptions{
-		Summary: "Validates carrier ethernet service configuration per MEF standards.",
+		Summary: "Checks a service at 25, 50, 75 and 100% of its CIR against your limits.",
 		TechDesc: `The MEF Service Configuration Test validates that a carrier ethernet
 service carries its CIR in steps of 25%, 50%, 75% and 100%, with the mean frame delay,
 frame delay range and frame loss ratio within your limits at each. All are round trips.
@@ -95,8 +95,8 @@ func mefConfigExamples() []Example {
 	return []Example{
 		{
 			Desc:    "MEF configuration test",
-			Command: "stem test -i eth0 --peer 192.0.2.10 -t mef_config",
-			Output:  "Verdict: pass",
+			Command: "stem test -i eth0 --peer 192.0.2.10 -t mef_config --cir 100",
+			Output:  verdictPass,
 		},
 	}
 }
@@ -105,10 +105,10 @@ func mefPerformance() TestHelp {
 	return TestHelp{
 		ID:       "mef_perf",
 		Name:     "MEF Performance Test",
-		Standard: "MEF 14/48",
+		Standard: standardMEF481,
 		Category: StandardMEF,
 
-		Summary: "Extended MEF service quality validation.",
+		Summary: "Runs a service at its CIR and checks the whole run against your limits.",
 
 		TechDesc: `The MEF Performance Test runs the service at its CIR for the time you set and
 judges the mean frame delay, frame delay range and frame loss ratio of the whole run
@@ -149,8 +149,8 @@ This catches problems that only show up after running for a while.`,
 		Examples: []Example{
 			{
 				Desc:    "MEF performance test",
-				Command: "stem test -i eth0 --peer 192.0.2.10 -t mef_perf",
-				Output:  "Verdict: pass",
+				Command: "stem test -i eth0 --peer 192.0.2.10 -t mef_perf --cir 100",
+				Output:  verdictPass,
 			},
 		},
 
@@ -166,25 +166,21 @@ func mefFull() TestHelp {
 	return TestHelp{
 		ID:       "mef",
 		Name:     "MEF Full Test Suite",
-		Standard: "MEF 14/48",
+		Standard: standardMEF481,
 		Category: StandardMEF,
 
-		Summary: "Complete MEF service validation - configuration plus performance.",
+		Summary: "The configuration test, then the performance test if it passed.",
 
-		TechDesc: `Runs the complete MEF test suite including Service Configuration
-Test followed by Service Performance Test. This is the full validation sequence
-for MEF Ethernet services.`,
+		TechDesc: `Runs the MEF Service Configuration Test and, if it passes, the MEF
+Performance Test. The metrics are those of MEF 48.1, measured as round trips.
+The result is a comparison with your limits, not a certification.`,
 
 		LaymanDesc: `Every MEF test in one run.
 
-Runs both:
-1. Configuration Test - verify service is set up right
-2. Performance Test - verify it stays good over time
+1. Configuration Test - check the service in steps up to its full speed
+2. Performance Test - if step 1 passed, check that it stays good over time`,
 
-Use this for official service acceptance when MEF compliance is required.`,
-
-		WhenToUse: `• Official MEF service acceptance
-• Complete service validation`,
+		WhenToUse: `• Checking a new or changed carrier ethernet service against your limits`,
 
 		WhenNotToUse: `• Troubleshooting (use individual tests)`,
 
@@ -198,8 +194,8 @@ Use this for official service acceptance when MEF compliance is required.`,
 		Examples: []Example{
 			{
 				Desc:    "Full MEF test",
-				Command: "stem test -i eth0 --peer 192.0.2.10 -t mef",
-				Output:  "MEF Config: PASS, MEF Performance: PASS - Service Accepted",
+				Command: "stem test -i eth0 --peer 192.0.2.10 -t mef --cir 100",
+				Output:  verdictPass,
 			},
 		},
 

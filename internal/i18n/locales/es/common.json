@@ -346,7 +346,7 @@
   "license": {
     "gated": {
       "title": "{{module}} es un módulo Professional",
-      "actions": "Inicie una prueba de 14 días con <code>stem license trial</code> o active una clave Professional con <code2>stem license activate -k &lt;KEY&gt;</code2>.",
+      "actions": "Inicie una prueba de 14 días con <code>stem license --trial</code> o active una clave Professional con <code2>stem license --activate &lt;KEY&gt;</code2>.",
       "modules": {
         "benchmark": {
           "name": "Throughput (RFC 2544)",

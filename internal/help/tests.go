@@ -1,10 +1,13 @@
 /*
  * Stem - Test Documentation
  *
- * Comprehensive documentation for all 27 test types across 7 categories.
+ * Comprehensive documentation for the test types, by category.
  */
 
 package help
+
+// verdictPass is the line an example shows for a test that passed.
+const verdictPass = "Verdict: pass"
 
 // GetAllTests returns help content for all tests.
 func GetAllTests() map[string]TestHelp {

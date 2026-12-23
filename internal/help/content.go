@@ -130,16 +130,6 @@ type TutorialStep struct {
 	Tip      string // Pro tip
 }
 
-// ErrorHelp provides context for error messages.
-type ErrorHelp struct {
-	Code       string    // "ERR_INTERFACE_REQUIRED"
-	Message    string    // "Network interface is required"
-	Cause      string    // Why this happens
-	Solution   string    // How to fix it
-	Examples   []Example // Example commands
-	RelatedCmd string    // "stem help reflect"
-}
-
 // Category groups tests.
 type Category struct {
 	ID          string   // "rfc2544"
@@ -159,7 +149,6 @@ type System struct {
 	Commands   map[string]CommandHelp
 	Glossary   map[string]GlossaryEntry
 	Tutorials  map[string]Tutorial
-	Errors     map[string]ErrorHelp
 	Categories map[string]Category
 }
 
@@ -170,7 +159,6 @@ func NewSystem() *System {
 		Commands:   GetAllCommands(),
 		Glossary:   GetGlossary(),
 		Tutorials:  GetAllTutorials(),
-		Errors:     GetAllErrors(),
 		Categories: GetAllCategories(),
 	}
 }
@@ -197,12 +185,6 @@ func (h *System) GetGlossaryTerm(term string) (GlossaryEntry, bool) {
 func (h *System) GetTutorial(id string) (Tutorial, bool) {
 	tut, ok := h.Tutorials[id]
 	return tut, ok
-}
-
-// GetError returns help for an error code.
-func (h *System) GetError(code string) (ErrorHelp, bool) {
-	err, ok := h.Errors[code]
-	return err, ok
 }
 
 // GetCategory returns a test category.

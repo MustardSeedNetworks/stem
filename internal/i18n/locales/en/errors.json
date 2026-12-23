@@ -46,8 +46,7 @@
     "notActivated": "License not activated",
     "tierGateTooltip": "Requires the {{tier}} tier",
     "tierTooLow": "This feature requires the {{tier}} tier",
-    "trialExpired": "Trial period expired",
-    "upgradeHint": "Start a 14-day {{tier}} trial with `stem license trial`, or activate a {{tier}} key with `stem license activate -k <KEY>`."
+    "trialExpired": "Trial period expired"
   },
   "validation": {
     "required": "{{field}} is required",

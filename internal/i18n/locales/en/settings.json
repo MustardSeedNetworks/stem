@@ -115,7 +115,7 @@
     "rollbackConfirm": "Roll back",
     "rollbackTitle": "Roll back to version {{version}}",
     "rollbackWaitingForRun": "The rollback waits for the running test or reflector to end, then starts.",
-    "rollbackWarning": "Stem reinstalls version {{version}} and restores its data as it was at {{at}}, before the update. Everything saved since then is discarded: test results, users and passwords. The update setting keeps its current value. Everyone is signed out.",
+    "rollbackWarning": "Stem reinstalls version {{version}} and restores its data as it was at {{at}}, before the update. Everything saved since then is discarded: test results and the administrator password. The update setting keeps its current value. Everyone is signed out.",
     "rollingBack": "The rollback is starting; Stem restarts when it finishes and everyone signs in again.",
     "sectionTitle": "Updates",
     "source": "Source",
@@ -166,7 +166,7 @@
       "latency": {
         "name": "Latency",
         "desc": "Round-trip time",
-        "tooltip": "Measure round-trip packet delay at various loads and frame sizes."
+        "tooltip": "Measure round-trip delay at the throughput rate, for each frame size."
       },
       "frameLoss": {
         "name": "Frame Loss",
@@ -246,17 +246,17 @@
       "config": {
         "name": "MEF Config",
         "desc": "Service configuration",
-        "tooltip": "MEF-compliant service configuration validation."
+        "tooltip": "Check a service at 25, 50, 75 and 100% of its CIR against your delay, delay range and loss limits."
       },
       "performance": {
         "name": "MEF Performance",
-        "desc": "SLA verification",
-        "tooltip": "Verify service meets MEF SLA performance objectives."
+        "desc": "Longer run at the CIR",
+        "tooltip": "Run the service at its CIR and check the whole run against your limits."
       },
       "full": {
         "name": "MEF Full Test",
         "desc": "Complete MEF suite",
-        "tooltip": "Complete MEF test including configuration and performance phases."
+        "tooltip": "The configuration test, then the performance test if it passed."
       }
     },
     "tsn": {

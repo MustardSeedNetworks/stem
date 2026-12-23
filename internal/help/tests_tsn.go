@@ -35,7 +35,7 @@ func tsnLatency() TestHelp {
 				{
 					Desc:    "Round-trip latency test",
 					Command: "stem test -i eth0 --peer 192.0.2.10 -t tsn_latency",
-					Output:  "Verdict: pass",
+					Output:  verdictPass,
 				},
 			},
 			Tips: []string{
@@ -167,7 +167,7 @@ at progressive load levels and over extended duration.`,
 			Description: `RFC 2889 extends RFC 2544 for LAN switches. Stem measures the throughput and
 forwarding rates between two ports. The tests that need three or four ports, for
 address caching, address learning and congestion control, are not available.`,
-			Tests:     []string{"rfc2889_forwarding"},
+			Tests:     []string{"rfc2889_forwarding", "rfc2889_broadcast"},
 			WhenToUse: "Checking a switch between two ports",
 			Standard:  StandardRFC2889,
 			SeeAlso:   []string{CatRFC2544},
@@ -179,13 +179,14 @@ address caching, address learning and congestion control, are not available.`,
 			ID:       CatMEF,
 			Name:     StandardMEF,
 			FullName: "Metro Ethernet Forum Service Tests",
-			Summary:  "Industry standard tests for carrier ethernet services.",
-			Description: `MEF (Metro Ethernet Forum) defines service specifications and
-testing methodologies for carrier ethernet. These tests validate services against
-MEF specifications including bandwidth profiles and Class of Service.`,
+			Summary:  "Checks a carrier ethernet service against your delay and loss limits.",
+			Description: `MEF (Metro Ethernet Forum) defines specifications for carrier ethernet services.
+These tests check a service's mean frame delay, frame delay range and frame loss, the
+metrics of MEF 48.1, up to its CIR and against your limits. They do not test bandwidth
+profiles or classes of service.`,
 			Tests:     []string{"mef_config", "mef_perf", "mef"},
 			WhenToUse: "Checking a carrier ethernet service at its CIR",
-			Standard:  "MEF 14/48",
+			Standard:  standardMEF481,
 			SeeAlso:   []string{CatY1564, CatProbe},
 		},
 		CatTSN: {

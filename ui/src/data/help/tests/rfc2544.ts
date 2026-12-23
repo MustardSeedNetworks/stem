@@ -101,7 +101,6 @@ the sweet spot.`,
       {
         desc: 'Basic throughput test',
         command: 'stem test -i eth0 --peer 192.0.2.10 -t rfc2544_throughput',
-        output: 'Max Rate: 98.5% (985 Mbps)',
       },
     ],
     tips: [
@@ -163,7 +162,6 @@ point A to point B and back. Lower numbers are better:
       {
         desc: 'Basic latency test',
         command: 'stem test -i eth0 --peer 192.0.2.10 -t rfc2544_latency',
-        output: 'Avg: 125µs, Mean deviation: 23µs',
       },
     ],
     tips: ['Test at multiple rates to understand how latency changes with load'],
@@ -197,7 +195,6 @@ through the network?" It creates a stress curve showing when loss starts happeni
       {
         desc: 'Frame loss test',
         command: 'stem test -i eth0 --peer 192.0.2.10 -t rfc2544_frame_loss',
-        output: '100%: 2.3% loss, 80%: 0% loss',
       },
     ],
     tips: ['Use results to set traffic engineering thresholds'],

@@ -39,7 +39,7 @@ test.describe('a Pro module on Free', () => {
       await expect(page.getByTestId('page-header-title')).toBeVisible({ timeout: 20000 });
 
       await expect(page.getByTestId('module-gate-pitch')).toContainText(pitch, { timeout: 10000 });
-      await expect(page.getByText('stem license trial')).toBeVisible();
+      await expect(page.getByText('stem license --trial')).toBeVisible();
 
       // The pickers are still there — they are what an operator reads to
       // decide whether to buy the module — and they are not empty.

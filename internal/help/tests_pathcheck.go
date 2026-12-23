@@ -52,7 +52,7 @@ func pathCheckThroughput() TestHelp {
 				{
 					Desc:    "Check a path at 100 Mbps",
 					Command: "stem test -i eth0 --peer 192.0.2.10 -t pathcheck_throughput",
-					Output:  "Verdict: pass",
+					Output:  verdictPass,
 				},
 			},
 			Tips:         []string{"The rate is payload: a 100 Mbps Ethernet link carries at most 94.9 Mbps of it"},
@@ -164,7 +164,7 @@ func pathCheckRTT() TestHelp {
 				{
 					Desc:    "Check a path's RTT",
 					Command: "stem test -i eth0 --peer 192.0.2.10 -t pathcheck_rtt",
-					Output:  "Verdict: pass",
+					Output:  verdictPass,
 				},
 			},
 			Tips:         nil,

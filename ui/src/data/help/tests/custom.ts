@@ -11,12 +11,11 @@ export const customTests: Record<string, TestHelp> = {
     name: 'Custom Traffic Stream',
     standard: 'N/A',
     category: 'Traffic generator',
-    summary: 'Generate custom traffic patterns for specialized testing.',
-    techDesc: `Custom traffic generation allows creation of arbitrary traffic patterns
-including burst mode, specific MAC addresses, VLAN tagging, and controlled rates.
-Useful for stress testing, QoS validation, and network diagnostics.`,
-    laymanDesc: `Create your own custom traffic patterns for specialized tests.
-Useful when standard tests don't cover your specific scenario.`,
+    summary: 'Sends one stream at the frame size, rate and time you set.',
+    techDesc: `Sends one stream of frames of one size at a steady rate to the reflector and
+counts what comes back. It measures the rate sent and the loss, and has no limits to pass.`,
+    laymanDesc: `Puts a steady load of your choice on the network, for when the standard
+tests don't fit.`,
     whenNotToUse: `• Use standard tests (RFC 2544, Y.1564) when applicable
 • For certification or compliance testing`,
     parameters: [
@@ -26,7 +25,7 @@ Useful when standard tests don't cover your specific scenario.`,
         type: 'integer (bytes)',
         defaultValue: '1518',
         required: false,
-        techDesc: 'Ethernet frame size in bytes (64-9216)',
+        techDesc: 'Ethernet frame size in bytes (at least 70)',
         laymanDesc: 'Size of each packet to generate',
       },
       {
@@ -86,20 +85,15 @@ Useful when standard tests don't cover your specific scenario.`,
         badMeaning: 'Packet loss detected',
       },
     ],
-    passCriteria: 'Traffic generated at requested rate',
+    passCriteria: 'None: the test has no limits',
     failMeaning: 'Unable to generate or receive traffic',
     examples: [
       {
-        desc: 'Custom stream with default settings (set rate, frame size, burst mode and VLAN in the test configuration form)',
+        desc: 'Custom stream with default settings (set rate, frame size and duration in the test configuration form)',
         command: 'stem test -i eth0 --peer 192.0.2.10 -t custom_stream',
-        output: 'Tx Rate: 500 Mbps, Tx: 1.2M pps',
       },
     ],
-    tips: [
-      'Use burst mode to test switch buffer behavior',
-      'VLAN tagging requires 802.1Q-capable equipment',
-      'Monitor receiver to verify packet delivery',
-    ],
+    tips: ['Monitor receiver to verify packet delivery'],
     seeAlso: [
       'https://www.rfc-editor.org/rfc/rfc2544.html',
       'rfc2544_throughput',

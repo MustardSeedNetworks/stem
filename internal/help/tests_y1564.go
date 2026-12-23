@@ -218,12 +218,11 @@ func y1564ConfigExamples() []Example {
 		{
 			Desc:    "Test 100 Mbps service",
 			Command: "stem test -i eth0 --peer 192.0.2.10 -t y1564_config --cir 100",
-			Output:  "Step 25%: PASS, Step 50%: PASS, Step 75%: PASS, Step 100%: PASS",
+			Output:  verdictPass,
 		},
 		{
 			Desc:    "Test with strict thresholds",
 			Command: "stem test -i eth0 --peer 192.0.2.10 -t y1564_config --cir 1000 --fd-threshold 2.0 --flr-threshold 0.01",
-			Output:  "Testing 1 Gbps service with strict SLA",
 		},
 	}
 }
@@ -317,12 +316,11 @@ thorough validation.`,
 			{
 				Desc:    "15-minute performance test",
 				Command: "stem test -i eth0 --peer 192.0.2.10 -t y1564_perf --cir 100 --duration 900",
-				Output:  "Performance stable over 15 minutes",
+				Output:  verdictPass,
 			},
 			{
 				Desc:    "Extended overnight test",
 				Command: "stem test -i eth0 --peer 192.0.2.10 -t y1564_perf --cir 1000 --duration 28800",
-				Output:  "Running 8-hour endurance test",
 			},
 		},
 
@@ -374,25 +372,23 @@ func y1564Full() TestHelp {
 		TechDesc: `The Full SAC (Service Activation) Test combines both the Service
 Configuration Test and Service Performance Test into a complete validation sequence.
 First, the Configuration Test validates SLA parameters at 25%, 50%, 75%, and 100%
-of CIR. If all steps pass, the Performance Test runs for the specified duration
-at full CIR.
+of CIR. Then the Performance Test runs at full CIR for the specified duration,
+whatever the Configuration Test found.
 
-This is the complete Y.1564 service activation methodology as defined by MEF and ITU-T.`,
+It covers the CIR step test and the performance test of ITU-T Y.1564 clause 8.`,
 
-		LaymanDesc: `The complete, official test for verifying a carrier ethernet service.
+		LaymanDesc: `Checks a carrier ethernet service from first steps to a longer run.
 
 This runs both tests in sequence:
 1. Configuration Test: Check speeds at 25%, 50%, 75%, 100%
-2. If step 1 passes: Performance Test: Run at full speed for extended time
+2. Performance Test: Run at full speed for the time you set
 
-This is what carriers use to officially "turn up" a new service. When you sign
-off on a Y.1564 SAC test, you're accepting the service as meeting specifications.
+Carriers use the Y.1564 method when they turn up a new service.
 
-Total test time is typically 30 minutes for a standard activation.`,
+It takes the four configuration steps plus the performance time you set.`,
 
-		WhenToUse: `• Official service activation and acceptance
-• Contract sign-off requiring full SAC test
-• Comprehensive service validation`,
+		WhenToUse: `• Turning up a new service
+• Checking a service against its contract`,
 
 		WhenNotToUse: `• Quick troubleshooting (use individual tests)
 • Time-constrained situations`,
@@ -431,7 +427,7 @@ Total test time is typically 30 minutes for a standard activation.`,
 			{
 				Desc:    "Full service activation test",
 				Command: "stem test -i eth0 --peer 192.0.2.10 -t y1564 --cir 100",
-				Output:  "Config Test: PASS, Performance Test: PASS - Service Accepted",
+				Output:  verdictPass,
 			},
 		},
 

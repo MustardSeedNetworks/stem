@@ -28,7 +28,7 @@
       "whenToUse": "En un servicio MEF, comprobar el rendimiento sostenido después de superar la configuración."
     },
     "mef": {
-      "whenToUse": "Ejecutar las fases de configuración y rendimiento de un servicio Ethernet MEF."
+      "whenToUse": "Comprobar un servicio MEF frente a sus límites"
     },
     "pathcheck_throughput": {
       "whenToUse": "Comprobar que una ruta transporta la tasa contratada."
@@ -490,7 +490,7 @@
           "perfHelp": "Duración de la prueba de rendimiento sostenido al 100 % del CIR. Y.1564 recomienda un mínimo de 15 minutos (900 s)."
         },
         "frameSizes": {
-          "help": "Elija los tamaños de trama a probar. RFC 2544 recomienda: 64, 128, 256, 512, 1024, 1280, 1518 bytes."
+          "help": "Elija los tamaños de trama que se probarán. Las tramas de Y.1564 tienen al menos 70 bytes."
         },
         "sla": {
           "fdHelp": "Retardo medio de ida y vuelta más alto que se acepta (FTD de Y.1564, MFD de MEF).",

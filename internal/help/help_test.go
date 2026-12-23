@@ -52,9 +52,6 @@ func TestNewSystem(t *testing.T) {
 	if hs.Tutorials == nil {
 		t.Error("Tutorials map is nil")
 	}
-	if hs.Errors == nil {
-		t.Error("Errors map is nil")
-	}
 	if hs.Categories == nil {
 		t.Error("Categories map is nil")
 	}
@@ -167,28 +164,6 @@ func TestGetTutorial(t *testing.T) {
 	}
 }
 
-func TestGetError(t *testing.T) {
-	hs := help.NewSystem()
-
-	tests := []struct {
-		code   string
-		wantOK bool
-	}{
-		{"ERR_INTERFACE_REQUIRED", true},
-		{"ERR_LICENSE_REQUIRED", true},
-		{"ERR_NONEXISTENT", false},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.code, func(t *testing.T) {
-			_, ok := hs.GetError(tt.code)
-			if ok != tt.wantOK {
-				t.Errorf("GetError(%q) ok = %v, want %v", tt.code, ok, tt.wantOK)
-			}
-		})
-	}
-}
-
 func TestGetCategory(t *testing.T) {
 	hs := help.NewSystem()
 
@@ -293,15 +268,26 @@ func TestSearchGlossary(t *testing.T) {
 }
 
 // ============================================================================
-// Tests Data Tests - Verify all 27 tests have required fields
+// Tests Data Tests - Verify all tests have required fields
 // ============================================================================
 
-func TestAllTestsCount(t *testing.T) {
-	tests := help.GetAllTests()
-	expectedCount := 18
-
-	if len(tests) != expectedCount {
-		t.Errorf("help.GetAllTests() returned %d tests, want %d", len(tests), expectedCount)
+// `stem help tests` lists the tests by category, so one in no category is
+// missing from it.
+func TestEveryTestIsListedInOneCategory(t *testing.T) {
+	listed := map[string]int{}
+	for _, category := range help.GetAllCategories() {
+		for _, id := range category.Tests {
+			listed[id]++
+		}
+	}
+	for id := range help.GetAllTests() {
+		if listed[id] != 1 {
+			t.Errorf("%s is listed %d times", id, listed[id])
+		}
+		delete(listed, id)
+	}
+	for id := range listed {
+		t.Errorf("%s is listed and has no help", id)
 	}
 }
 
@@ -530,74 +516,6 @@ func TestCommandsHaveExamples(t *testing.T) {
 			}
 		})
 	}
-}
-
-// ============================================================================
-// Errors Tests
-// ============================================================================
-
-func TestErrorsCount(t *testing.T) {
-	errors := help.GetAllErrors()
-	minExpected := 10
-
-	if len(errors) < minExpected {
-		t.Errorf("help.GetAllErrors() returned %d errors, want at least %d", len(errors), minExpected)
-	}
-}
-
-func TestErrorsHaveRequiredFields(t *testing.T) {
-	errors := help.GetAllErrors()
-
-	for code, errHelp := range errors {
-		t.Run(code, func(t *testing.T) {
-			if errHelp.Code == "" {
-				t.Error("Code is empty")
-			}
-			if errHelp.Message == "" {
-				t.Error("Message is empty")
-			}
-			if errHelp.Cause == "" {
-				t.Error("Cause is empty")
-			}
-			if errHelp.Solution == "" {
-				t.Error("Solution is empty")
-			}
-			// Verify code matches key
-			if errHelp.Code != code {
-				t.Errorf("Error Code %q does not match map key %q", errHelp.Code, code)
-			}
-		})
-	}
-}
-
-func TestPrintErrorDoesNotPanic(t *testing.T) {
-	defer func() {
-		if rec := recover(); rec != nil {
-			t.Errorf("PrintError panicked: %v", rec)
-		}
-	}()
-	var buf bytes.Buffer
-
-	// Test with valid error code
-	help.PrintErrorTo(&buf, "ERR_INTERFACE_REQUIRED")
-
-	// Test with invalid error code
-	help.PrintErrorTo(&buf, "ERR_NONEXISTENT")
-}
-
-func TestPrintErrorWithDetailsDoesNotPanic(t *testing.T) {
-	defer func() {
-		if rec := recover(); rec != nil {
-			t.Errorf("PrintErrorWithDetails panicked: %v", rec)
-		}
-	}()
-	var buf bytes.Buffer
-
-	// Test with valid error code
-	help.PrintErrorWithDetailsTo(&buf, "ERR_INTERFACE_REQUIRED", "eth0 not found")
-
-	// Test with invalid error code
-	help.PrintErrorWithDetailsTo(&buf, "ERR_NONEXISTENT", "some details")
 }
 
 // ============================================================================

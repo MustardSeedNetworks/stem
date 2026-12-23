@@ -38,8 +38,8 @@ func ReflectCommand() CommandHelp {
 	return CommandHelp{
 		Name:    "reflect",
 		Summary: "Run packet reflection mode for remote testing",
-		Description: `The reflect command starts a standalone packet reflector, which receives test
-packets and sends them back to their source. This is used as the far-end device
+		Description: `The reflect command asks the running Stem service to start its packet reflector, which
+receives test packets and sends them back to their source. This is used as the far-end device
 when running tests from another location.
 
 	Profiles select the packet signature and reflection behavior expected by the
@@ -96,7 +96,6 @@ when running tests from another location.
 			{
 				Desc:    "Start reflector on eth0",
 				Command: "stem reflect -i eth0",
-				Output:  "Interface: eth0\nProfile: all\nMode: all",
 			},
 			{Desc: "Reflect NetAlly test traffic", Command: "stem reflect -i eth0 --profile netally"},
 			{Desc: "Keep reflecting across reboots", Command: "stem reflect -i eth0 --profile netally --at-boot"},
@@ -297,12 +296,10 @@ func testCommandExamples() []Example {
 		{
 			Desc:    "Run throughput test",
 			Command: "stem test -i eth0 --peer 192.0.2.10 -t rfc2544_throughput",
-			Output:  "Test running... Results: Max Rate 98.5%",
 		},
 		{
 			Desc:    "Run Y.1564 service test",
 			Command: "stem test -i eth0 --peer 192.0.2.10 -t y1564_config --cir 100",
-			Output:  "Step 1/4 PASS, Step 2/4 PASS, ...",
 		},
 		{
 			Desc:    "Emit JSON results",
@@ -362,12 +359,12 @@ The web interface includes:
 			{
 				Desc:    "Start web interface on default port",
 				Command: "stem web",
-				Output:  "Test Master UI available at https://localhost:8444",
+				Output:  "Starting on https://:8444",
 			},
 			{
 				Desc:    "Start on custom port",
 				Command: "stem web -p 9000",
-				Output:  "Test Master UI available at https://localhost:9000",
+				Output:  "Starting on https://:9000",
 			},
 		},
 		SeeAlso: []string{"reflect", "test"},
@@ -380,12 +377,11 @@ func LicenseCommand() CommandHelp {
 		Name:    "license",
 		Summary: "Manage license activation",
 		Description: `The license command handles license activation and status.
-Stem Professional requires a valid license key for operation. The license
-determines which features are available:
+The license determines which features are available:
 
 • Reflector tier: Packet reflection only (Free)
 • Professional tier: Full test suite (RFC 2544 / Y.1564 / RFC 2889 / MEF / TSN / UDP path checks and probe) plus several devices in turn, signed PDF reports and API tokens`,
-		Usage: "stem license [subcommand] [flags]",
+		Usage: "stem license [--activate KEY | --trial | --status | --deactivate]",
 		Flags: []FlagHelp{
 			{
 				Short:      "",
@@ -428,12 +424,11 @@ determines which features are available:
 			{
 				Desc:    "Activate a license",
 				Command: "stem license --activate MSN1.<payload>.<signature>",
-				Output:  "License activated: Professional tier",
+				Output:  "Tier: Professional",
 			},
 			{
 				Desc:    "Check license status",
 				Command: "stem license --status",
-				Output:  "License: Professional tier\nFeatures: reflector, rfc2544, y1564, ...",
 			},
 		},
 		SeeAlso: []string{"version"},
@@ -446,7 +441,7 @@ func VersionCommand() CommandHelp {
 		Name:    "version",
 		Summary: "Display version information",
 		Description: `Shows the version, commit and build time of this binary. --json prints the
-same document the daemon serves at /__version (version, commit, buildTime,
+build metadata the daemon serves at /__version (version, commit, buildTime,
 releaseTrain, uiBuildHash), so a deployment check reads the binary on disk and
 the running daemon the same way.`,
 		Usage: "stem version [--json]",
@@ -504,22 +499,18 @@ tests, and network testing concepts. You can get help on:
 			{
 				Desc:    "Get help on a command",
 				Command: "stem help reflect",
-				Output:  "[Detailed reflect command documentation]",
 			},
 			{
 				Desc:    "Get help on a test",
 				Command: "stem help rfc2544_throughput",
-				Output:  "[Detailed throughput test documentation]",
 			},
 			{
 				Desc:    "Get help on a test category",
 				Command: "stem help rfc2544",
-				Output:  "[RFC 2544 category overview and test list]",
 			},
 			{
 				Desc:    "List all available tests",
 				Command: "stem help tests",
-				Output:  "[List of all 27 tests by category]",
 			},
 		},
 		SeeAlso: []string{"tutorial", "glossary"},
@@ -530,13 +521,13 @@ tests, and network testing concepts. You can get help on:
 func TutorialCommand() CommandHelp {
 	return CommandHelp{
 		Name:    "tutorial",
-		Summary: "Interactive tutorials for learning Stem",
+		Summary: "Step-by-step tutorials for learning Stem",
 		Description: `The tutorial command provides step-by-step guides for common
 tasks. Tutorials are designed for both beginners and experienced users who
 want to learn specific features.
 
 Run without arguments to list available tutorials, or specify a tutorial
-name to start it.`,
+name to show its steps.`,
 		Usage: "stem tutorial [name]",
 		Flags: []FlagHelp{},
 		Examples: []Example{
@@ -546,9 +537,8 @@ name to start it.`,
 				Output:  "Available tutorials:\n  quickstart    - Your First Test in 5 Minutes\n  reflector     - Setting Up Packet Reflection\n  ...",
 			},
 			{
-				Desc:    "Start quickstart tutorial",
+				Desc:    "Show the quickstart tutorial",
 				Command: "stem tutorial quickstart",
-				Output:  "[Interactive tutorial begins]",
 			},
 		},
 		SeeAlso: []string{"help", "glossary"},
@@ -588,7 +578,6 @@ definition.`,
 			{
 				Desc:    "List glossary categories",
 				Command: "stem glossary",
-				Output:  "Glossary Categories:\n  Bandwidth & Rate\n  Latency & Timing\n  ...",
 			},
 			{
 				Desc:    "Look up a term",
@@ -598,7 +587,6 @@ definition.`,
 			{
 				Desc:    "Search for terms",
 				Command: "stem glossary --search latency",
-				Output:  "Terms matching 'latency':\n  latency, rtt, jitter, fdv, ...",
 			},
 		},
 		SeeAlso: []string{"help", "tutorial"},
@@ -611,8 +599,8 @@ func ListTestsCommand() CommandHelp {
 		Name:    "list-tests",
 		Summary: "List every available test type, grouped by module",
 		Description: `The list-tests command prints every test type stem can run, grouped by
-module (Benchmark / ServiceTest / TrafficGen / Measure / Certify), with each
-test's standard and a one-line description.
+module (Reflector / Benchmark / ServiceTest / TrafficGen / Measure / Certify), with a
+one-line description of each.
 
 The default output is human-readable and module-grouped. Use --json for a
 machine-parseable representation suitable for piping into other tools.`,
@@ -632,12 +620,10 @@ machine-parseable representation suitable for piping into other tools.`,
 			{
 				Desc:    "List all tests grouped by module",
 				Command: "stem list-tests",
-				Output:  "stem - Available Test Types by Module\n=====================================\nBenchmark (RFC 2544): throughput, latency, frame_loss, ...",
 			},
 			{
 				Desc:    "Machine-readable JSON output",
 				Command: "stem list-tests --json",
-				Output:  "{ \"modules\": [...], \"count\": 5 }",
 			},
 		},
 		SeeAlso: []string{"test", "help"},
@@ -822,9 +808,9 @@ launchd daemon.`,
 		Flags: []FlagHelp{},
 		Examples: []Example{
 			{
-				Desc:    "Register the service and start it",
+				Desc:    "Register the service",
 				Command: "stem service install",
-				Output:  "Service Stem installed. It starts automatically at boot.",
+				Output:  "Service Stem installed. It starts automatically at boot.\nStart it now: stem service start",
 			},
 			{
 				Desc:    "Check whether the daemon is running",
