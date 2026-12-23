@@ -438,6 +438,7 @@ func (s *Server) initPairing() {
 		Observer: sessions,
 		Prepare:  sessions.prepare,
 		Stream:   tcptest.Serve,
+		Logger:   logging.Get(),
 		Store:    s.pairings,
 		Listen:   s.listenForSessions,
 		Failed: func(err error) {
