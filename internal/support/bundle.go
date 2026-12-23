@@ -17,6 +17,7 @@ import (
 
 	"github.com/MustardSeedNetworks/roots/pkg/supportbundle"
 
+	"github.com/MustardSeedNetworks/stem/internal/apitoken"
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
 	"github.com/MustardSeedNetworks/stem/internal/license"
 	"github.com/MustardSeedNetworks/stem/internal/report"
@@ -77,7 +78,7 @@ func secretFiles() []string {
 func inventoryNames() []string {
 	return []string{
 		license.FileName, daemonconn.RelPath, "setup/setup-code", "recovery/recover", "recovery/recovery-token",
-		"auth/credentials.sealed", "auth/credential.key", "reflector.json", "update.json",
+		"auth/credentials.sealed", "auth/credential.key", apitoken.RelPath, "reflector.json", "update.json",
 		report.KeyRelPath,
 	}
 }

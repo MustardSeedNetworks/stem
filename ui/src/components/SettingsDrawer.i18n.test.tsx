@@ -7,11 +7,14 @@
  * is asserted whole and in order — General, License & updates, Account,
  * Daemon — so a tab that comes back (Tests) or goes missing fails here.
  */
+import { QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppContext, type AppContextValue } from '../contexts/AppContext';
+import { LicenseProvider } from '../contexts/LicenseContext';
 import { ROLE_STORAGE_KEY, RoleProvider } from '../contexts/RoleContext';
 import i18n from '../i18n';
+import { createQueryClient } from '../lib/queryClient';
 import { useAuthStore } from '../stores/auth-store';
 import { initialStats } from '../types/api';
 import { SettingsDrawer } from './SettingsDrawer';
@@ -30,13 +33,17 @@ const appContext = {
 
 function renderDrawer() {
   return render(
-    <AppContext.Provider value={appContext}>
-      <RoleProvider>
-        <ToastProvider>
-          <SettingsDrawer isOpen={true} onClose={() => {}} />
-        </ToastProvider>
-      </RoleProvider>
-    </AppContext.Provider>,
+    <QueryClientProvider client={createQueryClient()}>
+      <AppContext.Provider value={appContext}>
+        <LicenseProvider>
+          <RoleProvider>
+            <ToastProvider>
+              <SettingsDrawer isOpen={true} onClose={() => {}} />
+            </ToastProvider>
+          </RoleProvider>
+        </LicenseProvider>
+      </AppContext.Provider>
+    </QueryClientProvider>,
   );
 }
 
@@ -63,6 +70,7 @@ const ANSWERS: Record<string, unknown> = {
   },
   '/auth/mfa/status': { totpEnabled: false },
   '/auth/webauthn/credentials': [],
+  '/api/v1/tokens': { tokens: [], limit: 50 },
 };
 
 beforeEach(() => {
@@ -129,7 +137,7 @@ describe('SettingsDrawer — what each tab holds', () => {
     await waitFor(() => expect(screen.getByTestId('settings-update-section')).toBeInTheDocument());
   });
 
-  it('holds two-factor and passkeys under Account', async () => {
+  it('holds two-factor, passkeys and API tokens under Account', async () => {
     await i18n.changeLanguage('en');
     renderDrawer();
 
@@ -137,6 +145,7 @@ describe('SettingsDrawer — what each tab holds', () => {
     await waitFor(() => expect(screen.getByTestId('account-section')).toBeInTheDocument());
     expect(await screen.findByTestId('totp-status')).toBeInTheDocument();
     expect(await screen.findByTestId('passkey-list')).toBeInTheDocument();
+    expect(await screen.findByText('There are no API tokens.')).toBeInTheDocument();
   });
 
   it('names the daemon build and its uptime under Daemon', async () => {

@@ -98,6 +98,9 @@ newest 500 when it starts.
 
 Restored files take the data directory's owner and are readable by it alone.
 
+API tokens are in no backup, and a restore removes the ones on this machine:
+create new ones under Settings > Account.
+
 Flags:`)
 		fs.PrintDefaults()
 	}
@@ -133,7 +136,8 @@ func runRestore(args []string, stdout io.Writer) error {
 	_, _ = fmt.Fprintf(
 		stdout,
 		"State restored from %s into %s\nThe previous state is kept at %s\n"+
-			"The runs in the backup were added to the ones already here. Stem keeps the newest 500.\n",
+			"The runs in the backup were added to the ones already here. Stem keeps the newest 500.\n"+
+			"API tokens are not restored. Create new ones.\n",
 		args[0],
 		dataDir,
 		previous,

@@ -206,7 +206,7 @@ func (s *Server) startDaemonReflector(run ReflectorConfig, release func()) error
 		release()
 		return err
 	}
-	s.attributeRun(run.Interface, "")
+	s.attributeRun(run.Interface, requester{})
 	if err := s.executeReflector(run, release); err != nil {
 		s.statsMu.Lock()
 		s.testStatus = statusError
@@ -235,6 +235,9 @@ func (s *Server) initStateFromDataDir() error {
 		return err
 	}
 	s.runs = runs
+	if s.apiTokens, err = openAPITokens(s.dataDir, s.stateTrust); err != nil {
+		return err
+	}
 	if stateErr := s.loadReflectorState(); stateErr != nil {
 		s.reportUnreadableState(stateErr)
 	}

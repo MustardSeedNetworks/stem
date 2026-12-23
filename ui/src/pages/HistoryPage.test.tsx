@@ -230,6 +230,12 @@ describe('HistoryPage — failed runs, durations and removal', () => {
     expect(field('Started by')).toBe('—');
   });
 
+  it('names the API token a run was started with', async () => {
+    daemon.runs = [{ ...failed, startedBy: 'admin', apiToken: 'nightly' }];
+    await renderHistory();
+    expect(field('Started by')).toBe('admin, with the API token nightly');
+  });
+
   it('deletes only the selected run after confirmation', async () => {
     await renderHistory();
     await userEvent.click(row(/Y\.1731 delay/));

@@ -11,11 +11,11 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/services"
 )
 
-// TestEveryProFeatureIsRequiredByATestType is the catalog gate: a string in
-// ProFeatures that no test type requires is a claim the binary never enforces
+// TestEveryProFeatureIsRequired is the catalog gate: a string in ProFeatures
+// that no test type and no route requires is a claim the binary never enforces
 // — the drift docs/EDITIONS.md exists to prevent. Adding a catalog entry
 // without a capability behind it fails here.
-func TestEveryProFeatureIsRequiredByATestType(t *testing.T) {
+func TestEveryProFeatureIsRequired(t *testing.T) {
 	t.Parallel()
 
 	required := map[string]string{}
@@ -27,13 +27,19 @@ func TestEveryProFeatureIsRequiredByATestType(t *testing.T) {
 		}
 	}
 
+	for _, policy := range api.RouteManifest() {
+		if policy.Feature != "" {
+			required[policy.Feature] = policy.Path
+		}
+	}
+
 	free := license.FreeFeatures()
 	for _, feature := range license.ProFeatures() {
 		if slices.Contains(free, feature) {
 			continue
 		}
 		if _, ok := required[feature]; !ok {
-			t.Errorf("Pro feature %q is granted by no gate: no registered test type requires it", feature)
+			t.Errorf("Pro feature %q is granted by no gate: no registered test type or route requires it", feature)
 		}
 	}
 }

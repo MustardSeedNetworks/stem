@@ -15,6 +15,7 @@ export const LICENSE_ENDPOINT = '**/api/v1/license';
 
 /** Every feature stem sells, so no module is gated. */
 export const PRO_FEATURES = [
+  'api_tokens',
   'reflector',
   'mef',
   'rfc2544',

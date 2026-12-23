@@ -43,6 +43,7 @@
     "interface": "Interfaz",
     "peer": "Reflector",
     "startedBy": "Iniciada por",
+    "byToken": "{{user}}, con el token de API {{token}}",
     "version": "Versión de Stem",
     "loading": "Cargando ejecuciones"
   },

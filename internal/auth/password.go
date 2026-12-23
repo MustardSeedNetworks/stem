@@ -80,12 +80,16 @@ func (m *Manager) GetUsername() string {
 // the new one through the fleet policy, every session ends and c's browser
 // gets a new one, which the caller sets as its cookies. The breach lookup
 // joins the policy only when the operator opted in with STEM_ENABLE_HIBP=1.
+//
+// beforeStore, when not nil, runs once the change is accepted and before it is
+// stored; an error from it leaves the password as it is.
 func (m *Manager) ChangePassword(
 	ctx context.Context, client string, sessions *session.Manager, c session.Claims, current, next string,
+	beforeStore func() error,
 ) (session.Tokens, error) {
 	changer := &passwordchange.Changer{
 		Guard:      m.guard,
-		Store:      accountStore{m},
+		Store:      accountStore{m, beforeStore},
 		Sessions:   sessions,
 		UserInputs: productWords(),
 		Breach:     nil,
@@ -103,7 +107,10 @@ func (m *Manager) ChangePassword(
 // accountStore is the account as passwordchange sees it. Writes go through
 // commit, so the working copy (and the epoch sessions are checked against)
 // holds the new password before the caller's new session is opened.
-type accountStore struct{ m *Manager }
+type accountStore struct {
+	m           *Manager
+	beforeStore func() error
+}
 
 func (a accountStore) Account() (credstore.Account, error) {
 	if a.m.store == nil {
@@ -112,4 +119,11 @@ func (a accountStore) Account() (credstore.Account, error) {
 	return a.m.store.Account()
 }
 
-func (a accountStore) Update(fn func(*credstore.Account) error) error { return a.m.commit(fn) }
+func (a accountStore) Update(fn func(*credstore.Account) error) error {
+	return a.m.commit(func(acct *credstore.Account) error {
+		if err := fn(acct); err != nil || a.beforeStore == nil {
+			return err
+		}
+		return a.beforeStore()
+	})
+}

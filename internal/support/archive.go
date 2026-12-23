@@ -11,7 +11,8 @@
 // descriptor and the run history. The instance lock, the run lock and the first-run and recovery
 // tokens stay out, both ways. They belong to a running process or grant access
 // by themselves, and a backup that carried them would turn a stolen archive
-// into a stolen admin session.
+// into a stolen admin session. So do the API tokens: an old list would bring a
+// revoked one back, so a restore removes every token and new ones are created.
 package support
 
 import (
@@ -30,6 +31,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/supportbundle"
 	"github.com/MustardSeedNetworks/roots/pkg/update"
 
+	"github.com/MustardSeedNetworks/stem/internal/apitoken"
 	"github.com/MustardSeedNetworks/stem/internal/auth"
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
 	"github.com/MustardSeedNetworks/stem/internal/license"
@@ -290,7 +292,8 @@ func Restore(r io.Reader, dataDir string, now time.Time) (string, error) {
 	if _, statErr := os.Lstat(previous); statErr == nil {
 		return "", fmt.Errorf("%s already exists: a restore ran within the same second", previous)
 	}
-	if copyErr := update.CopyState(dataDir, previous); copyErr != nil {
+	// The copy is there to be put back by hand, and API tokens never come back.
+	if copyErr := update.CopyState(dataDir, previous, apitoken.DirName); copyErr != nil {
 		_ = os.RemoveAll(previous)
 		return "", fmt.Errorf("keep a copy of the current state: %w", copyErr)
 	}
@@ -305,6 +308,10 @@ func Restore(r io.Reader, dataDir string, now time.Time) (string, error) {
 	if removeErr := removeStale(root, &staged, kept); removeErr != nil {
 		_ = os.RemoveAll(previous)
 		return "", removeErr
+	}
+	if dropErr := dropAPITokens(root, &staged); dropErr != nil {
+		_ = os.RemoveAll(previous)
+		return "", dropErr
 	}
 	if commitErr := staged.Commit(); commitErr != nil {
 		return previous, fmt.Errorf("%w (the state before the restore is kept at %s)", commitErr, previous)
@@ -343,6 +350,20 @@ func stage(
 		return nil, ErrEmptyArchive
 	}
 	return names, nil
+}
+
+// dropAPITokens marks the API tokens for removal. They were created for the
+// state being replaced.
+func dropAPITokens(root *os.Root, swap *supportbundle.Swap) error {
+	if _, err := root.Lstat(apitoken.RelPath); errors.Is(err, fs.ErrNotExist) {
+		return nil
+	} else if err != nil {
+		return fmt.Errorf("inspect the API tokens: %w", err)
+	}
+	if err := swap.Remove(root, apitoken.RelPath); err != nil {
+		return fmt.Errorf("remove the API tokens: %w", err)
+	}
+	return nil
 }
 
 // removeStale marks for removal the managed files the archive does not carry,

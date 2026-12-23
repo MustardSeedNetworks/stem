@@ -20,6 +20,7 @@ import type {
   SignInTestIds,
 } from '@mustardseednetworks/auth-ui/signin';
 import type { ReactNode } from 'react';
+import { fetchTokens, isExpired } from '../../lib/apiTokens';
 import { invalidateCsrfToken } from '../../lib/csrf';
 import { fetchSetupStatus } from '../../stores/auth-status';
 import { probeSession, useAuthStore } from '../../stores/auth-store';
@@ -208,17 +209,29 @@ export function createTotpQr(): {
 /**
  * Account security. `recheck` re-probes the gate: a password change that
  * could not keep this browser signed in, or a sign-out, sends it to sign-in.
+ * `onTokensRevoked` follows a password change that revoked the API tokens.
  */
-export function createAccountAdapter(t: AuthCopyT, recheck: () => void): AccountAdapter {
+export function createAccountAdapter(
+  t: AuthCopyT,
+  recheck: () => void,
+  onTokensRevoked: () => void,
+): AccountAdapter {
   const qr = createTotpQr();
   return {
-    async changePassword({ currentPassword, newPassword }, signal) {
-      const signedIn = await api.changePassword(currentPassword, newPassword, signal);
+    async changePassword({ currentPassword, newPassword, revokeApiTokens = false }, signal) {
+      const signedIn = await api.changePassword(
+        currentPassword,
+        newPassword,
+        revokeApiTokens,
+        signal,
+      );
       // The daemon rotated this session, and CSRF tokens are keyed by it.
       invalidateCsrfToken();
       if (!signedIn) {
         useAuthStore.getState().expireSession(t('security:account.signInAgain'));
         recheck();
+      } else if (revokeApiTokens) {
+        onTokensRevoked();
       }
     },
     async signOut() {
@@ -246,6 +259,15 @@ export function createAccountAdapter(t: AuthCopyT, recheck: () => void): Account
       confirm: api.totpConfirm,
       remove: ({ password, code }, signal) => api.totpRemove(password, code, signal),
       renderQr: qr.render,
+    },
+    apiTokens: {
+      async count(signal) {
+        const { tokens } = await fetchTokens(signal);
+        return tokens.filter((token) => !isExpired(token)).length;
+      },
+      staying: (count) => t('security:account.password.tokensStay', { count }),
+      revokeAll: t('security:account.password.revokeTokens'),
+      testId: 'account-revoke-tokens',
     },
     copy: accountCopy(t),
     testIds: accountTestIds,
