@@ -3,6 +3,7 @@
 package dataplane
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
@@ -78,6 +79,41 @@ func TestSearchLimitedByTheMasterIsNotAPass(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			if got := tc.result.Judge().Verdict; got != tc.want {
 				t.Errorf("verdict = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+// Above its CIR a service can fail two ways, and the reason says which: a policer
+// that is missing or too loose lets too much through, one that is too tight, or a
+// device that collapses, takes the CIR with it (stem#2547).
+func TestY1564ChecksAboveTheCIRSayWhatWentWrong(t *testing.T) {
+	steps := [4]Y1564StepResult{}
+	for i := range steps {
+		steps[i] = Y1564StepResult{FramesTx: 100, FramesRx: 100, FramesTimed: 100}
+	}
+	check := func(received float64, passed, limited bool) *Y1564RateCheck {
+		return &Y1564RateCheck{
+			TargetRateMbps: 12.5, OfferedRateMbps: 11, ReceivedRateMbps: received,
+			LowestPassingMbps: 9.9, HighestPassingMbps: 10.2, GeneratorLimited: limited, Passed: passed,
+		}
+	}
+	for _, tc := range []struct {
+		name     string
+		policing *Y1564RateCheck
+		want     modtypes.Verdict
+		reason   string
+	}{
+		{"in range", check(10, true, false), modtypes.VerdictPass, ""},
+		{"not policed", check(12.4, false, false), modtypes.VerdictFail, "let 12.40 through, above the 10.20 Mbps"},
+		{"loses its CIR", check(7, false, false), modtypes.VerdictFail, "carried 7.00, less than the 9.90 Mbps"},
+		{"not offered", check(10, true, true), modtypes.VerdictInconclusive, "sent 11.00 Mbps of the 12.50"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := Y1564ConfigResult{Steps: steps, Policing: tc.policing, ServicePass: tc.policing.Passed}
+			got := r.Judge()
+			if got.Verdict != tc.want || !strings.Contains(got.Reason, tc.reason) {
+				t.Errorf("judged %q %q, want %q %q", got.Verdict, got.Reason, tc.want, tc.reason)
 			}
 		})
 	}

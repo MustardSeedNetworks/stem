@@ -24,6 +24,11 @@ test type has no section, or when a section's verdict does not match the code
   is too high by 0.78 % at most.
 - **Verdicts.** Pass, fail, inconclusive or error. If the computer running Stem
   cannot send fast enough, the result says so and is never a pass.
+- **A busy computer.** Y.1564, MEF, TSN and the path throughput check do not fail
+  a service for what the computer running Stem could have caused itself. They
+  allow for the frames it sent ahead of time to catch up, the replies its own
+  socket dropped, and the time replies waited to be read. A miss within that is
+  inconclusive. A larger one is a fail.
 
 ## RFC 2544
 
@@ -35,7 +40,8 @@ test type has no section, or when a section's verdict does not match the code
 - **Formula:** frames sent ÷ sending time, in the best trial. Loss is (sent −
   returned) ÷ sent.
 - **Verdict:** passes when a rate was found, fails when none was. Inconclusive
-  when the computer could send no faster: the rate is then a lower bound.
+  when the computer could send no faster, or could itself have caused the loss
+  at the next rate, repeats included: the rate is then a lower bound.
 - **Not:** a comparison with the rate the device should reach.
 - **Standard:** RFC 2544 section 26.1, which allows no loss.
 
@@ -53,7 +59,8 @@ test type has no section, or when a section's verdict does not match the code
 ### `rfc2544_frame_loss`
 
 - **Sends:** one stream at each load, stepping down from line rate.
-- **Measures:** the loss at each load.
+- **Measures:** the loss at each load, the load really sent, and how much of the
+  loss the computer running Stem could have caused itself.
 - **Formula:** (sent − returned) × 100 ÷ sent.
 - **Verdict:** none. The result is a curve.
 - **Not:** a search for the rate where loss begins; that is throughput.
@@ -108,7 +115,8 @@ test type has no section, or when a section's verdict does not match the code
   limit. A forwarding rate is frames returned ÷ time, given with the load
   offered.
 - **Verdict:** passes when a throughput was found, fails when none was.
-  Inconclusive when the computer could send no faster.
+  Inconclusive when the computer could send no faster, or could itself have caused
+  the loss.
 - **Not:** a full mesh, or what a switch carries with every port busy. Address
   caching (section 5.7), address learning (5.8), congestion control (5.5) and
   broadcast (5.10) are refused: they need more ports or broadcast frames.
@@ -123,16 +131,25 @@ less than 99 % of the target was sent.
 ### `y1564_config`
 
 - **Sends:** four streams, at 25, 50, 75 and 100 % of the CIR. A frame size, or an
-  EMIX of interleaved sizes.
+  EMIX of interleaved sizes. With an EIR, then one at CIR + EIR. With the policing
+  check, then one at CIR + 125 % of the EIR, or 125 % of the CIR + EIR when the EIR
+  is under a fifth of the CIR.
 - **Measures:** frame loss ratio (FLR), mean frame delay (FD) and frame delay
-  variation (FDV) at each step.
+  variation (FDV) at each step of the CIR; above the CIR, the information rate that
+  comes back.
 - **Formula:** FDV is the 99.9 % quantile of delay − the minimum delay (ITU-T
-  Y.1563 clause 8.1.5.2).
-- **Verdict:** passes when every step is within your FLR, FD and FDV limits.
-- **Not:** a test of the excess information rate (EIR), traffic policing or burst
-  sizes. ITU-T Y.1564 clause 8.2.2.3 calls the usefulness of a round-trip FDV
-  questionable.
-- **Standard:** ITU-T Y.1564 (02/2016) clause 8, CIR step test.
+  Y.1563 clause 8.1.5.2). At CIR + EIR the rate must be from CIR × (1 − FLR limit)
+  to CIR + EIR. When policed it must be from CIR × (1 − FLR limit) to CIR + EIR +
+  2 %. The standard allows a margin there for the policer's burst size and leaves
+  its value open; 2 % is Stem's choice.
+- **Verdict:** passes when every step is within your FLR, FD and FDV limits, and each
+  rate above the CIR is in its range.
+- **Not:** a color-aware test, or a test of burst sizes. ITU-T Y.1564 clause
+  8.2.2.3 calls the usefulness of a round-trip FDV questionable, and leaves EIR
+  measured on a round trip for further study: here a frame may be policed in both
+  directions.
+- **Standard:** ITU-T Y.1564 (02/2016) clause 8: the CIR step test, and the
+  non-color-aware EIR (B.2) and traffic policing (C.2) tests.
 
 ### `y1564_perf`
 
@@ -145,7 +162,7 @@ less than 99 % of the target was sent.
 
 ### `y1564`
 
-- **Sends:** `y1564_config`, then `y1564_perf` if it passed.
+- **Sends:** `y1564_config`, then `y1564_perf`, whatever the first one found.
 - **Measures:** as those two.
 - **Formula:** as those two.
 - **Verdict:** passes when both pass.

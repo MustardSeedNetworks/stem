@@ -126,11 +126,13 @@ func (c *Context) RunFrameLossTest() (FrameLossResults, error) {
 	var cliResults FrameLossResults
 	for _, r := range results {
 		cliResults = append(cliResults, FrameLossResultCLI{
-			FrameSize:  c.frameSize,
-			OfferedPct: r.OfferedRatePct,
-			FramesTx:   r.FramesSent,
-			FramesRx:   r.FramesRecv,
-			LossPct:    r.LossPct,
+			FrameSize:   c.frameSize,
+			OfferedPct:  r.OfferedRatePct,
+			FramesTx:    r.FramesSent,
+			FramesRx:    r.FramesRecv,
+			LossPct:     r.LossPct,
+			SentPct:     r.SentRatePct,
+			HostLossPct: r.HostLossPct,
 		})
 	}
 

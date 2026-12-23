@@ -477,7 +477,9 @@
       },
       "y1564": {
         "bandwidth": {
-          "cirHelp": "Committed Information Rate: el ancho de banda garantizado que el servicio siempre proporciona."
+          "cirHelp": "Committed Information Rate: el ancho de banda garantizado que el servicio siempre proporciona. Solo bits de trama: no se cuentan el preámbulo ni el espacio entre tramas.",
+          "eirHelp": "Excess Information Rate: lo que el servicio puede transportar por encima de su CIR. 0 si no tiene. Solo bits de trama.",
+          "policingHelp": "Ofrece más que CIR + EIR y se acepta si no vuelve más que eso, con un margen del 2 %."
         },
         "duration": {
           "configStepHelp": "Duración de cada escalón de carga (25 %, 50 %, 75 %, 100 % del CIR) durante la prueba de configuración.",

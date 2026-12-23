@@ -22,6 +22,9 @@ var ErrCancelled = errors.New("the test was cancelled")
 const (
 	PathCheckMinThroughputPct = 90.0
 	PathCheckMinDeliveryPct   = 95.0
+	// GeneratorTolerance is how far short of its rate a trial may be sent and still
+	// count as sent at that rate.
+	GeneratorTolerance = 0.10
 )
 
 // Reasons a judgement is not a pass.
@@ -30,7 +33,15 @@ const (
 	reasonNoCriteria     = "measured, with no acceptance criteria to judge it against"
 	reasonLossTooHigh    = "no trial met the acceptable loss"
 	// adviceBusy ends the reason of every run this computer could not drive.
-	adviceBusy = ". It may be too busy: close other programs or use a faster computer, then run the test again"
+	adviceBusy = ". This computer may be too busy: close other programs, use larger frames or use a faster computer, " +
+		"then run the test again"
+	// reasonHostLostAll is a search with no rate, because this computer could have
+	// caused the loss at every one.
+	reasonHostLostAll = "every rate lost frames, and this computer could have caused that itself, so no rate was found" +
+		adviceBusy
+	// reasonHostBehind is a miss that this computer could have caused itself.
+	reasonHostBehind = "this computer fell behind while testing, and that alone could explain the limits that were missed, " +
+		"so the service was not judged" + adviceBusy
 )
 
 func judgeCriteria(met bool) modtypes.Judgement {
@@ -39,6 +50,26 @@ func judgeCriteria(met bool) modtypes.Judgement {
 	}
 	return modtypes.Fail(reasonCriteriaNotMet)
 }
+
+// judgeUnlessHost judges a measurement by whether it met its criteria, unless what
+// it missed could be this computer's own doing.
+func judgeUnlessHost(met, hostExplains bool) modtypes.Judgement {
+	if !met && hostExplains {
+		return modtypes.Inconclusive(reasonHostBehind)
+	}
+	return judgeCriteria(met)
+}
+
+// missed is what a test's steps did not meet. One step that this computer does not
+// explain is enough to fail the service.
+type missed struct{ explained, service bool }
+
+func (m *missed) add(passed, hostExplains bool) {
+	m.explained = m.explained || (!passed && hostExplains)
+	m.service = m.service || (!passed && !hostExplains)
+}
+
+func (m *missed) allExplained() bool { return m.explained && !m.service }
 
 // notAllTimed judges a test whose delay limits cover only some of the frames
 // that came back. It is an error, not a miss: the frames left out may be the
@@ -68,7 +99,8 @@ type Y1564FullResult struct {
 }
 
 // MEFFullResult is a MEF configuration test and the performance test that
-// followed it. The performance test does not run when the configuration fails.
+// followed it. Performance is nil when the configuration did not pass: the
+// performance test then does not run.
 type MEFFullResult struct {
 	Config      *MEFConfigResult `json:"config"`
 	Performance *MEFPerfResult   `json:"performance"`
@@ -78,6 +110,8 @@ type MEFFullResult struct {
 // test master could not drive that far found its own limit, not the device's.
 func (r *ThroughputResultCLI) Judge() modtypes.Judgement {
 	switch {
+	case r.OfferedRatePct <= 0 && r.GeneratorLimited:
+		return modtypes.Inconclusive(reasonHostLostAll)
 	case r.OfferedRatePct <= 0:
 		return modtypes.Fail(ErrThroughputNoPassingRate.Error())
 	case r.MaxRatePPS <= 0:
@@ -92,8 +126,31 @@ func (r *ThroughputResultCLI) Judge() modtypes.Judgement {
 // Judge is inconclusive: RFC 2544 latency has no threshold.
 func (LatencyResults) Judge() modtypes.Judgement { return modtypes.Inconclusive(reasonNoCriteria) }
 
-// Judge is inconclusive: RFC 2544 frame loss is a curve, with no threshold.
-func (FrameLossResults) Judge() modtypes.Judgement { return modtypes.Inconclusive(reasonNoCriteria) }
+// Judge is inconclusive: RFC 2544 frame loss is a curve, with no threshold. It
+// says when this computer spoiled part of the curve.
+func (r FrameLossResults) Judge() modtypes.Judgement {
+	short, spoiled := 0, 0
+	for _, row := range r {
+		if row.SentPct > 0 && row.SentPct < row.OfferedPct*(1-GeneratorTolerance) {
+			short++
+		}
+		if row.HostLossPct > 0 {
+			spoiled++
+		}
+	}
+	switch {
+	case spoiled > 0:
+		return modtypes.Inconclusive(fmt.Sprintf(
+			"at %d of the %d rates this computer could have caused some of the loss itself, "+
+				"so the device may lose less than is shown there"+adviceBusy, spoiled, len(r)))
+	case short > 0:
+		return modtypes.Inconclusive(fmt.Sprintf(
+			"at %d of the %d rates this computer sent less than it should, so the loss shown there is at the "+
+				"lower rate it sent"+adviceBusy, short, len(r)))
+	default:
+		return modtypes.Inconclusive(reasonNoCriteria)
+	}
+}
 
 // Judge applies the dataplane's verdict to a service whose every step was sent.
 func (r *Y1564ConfigResult) Judge() modtypes.Judgement {
@@ -110,7 +167,22 @@ func (r *Y1564ConfigResult) Judge() modtypes.Judgement {
 			return belowTarget(step.OfferedRateMbps, step.TargetRateMbps)
 		}
 	}
-	return judgeCriteria(r.ServicePass)
+	for _, check := range []*Y1564RateCheck{r.Excess, r.Policing} {
+		switch {
+		case check == nil:
+		case !check.Passed && check.HostExplains:
+			return modtypes.Inconclusive(reasonHostBehind)
+		case check.GeneratorLimited && check.Passed:
+			return belowTarget(check.OfferedRateMbps, check.TargetRateMbps)
+		case !check.Passed:
+			return modtypes.Fail(check.reason())
+		}
+	}
+	misses := missed{}
+	for _, step := range r.Steps {
+		misses.add(step.StepPass, step.HostExplains)
+	}
+	return judgeUnlessHost(r.ServicePass, misses.allExplained())
 }
 
 // Judge applies the dataplane's verdict to a service that was sent.
@@ -124,7 +196,7 @@ func (r *Y1564PerfResult) Judge() modtypes.Judgement {
 	if r.ServicePass && r.GeneratorLimited {
 		return belowTarget(r.OfferedRateMbps, r.TargetRateMbps)
 	}
-	return judgeCriteria(r.ServicePass)
+	return judgeUnlessHost(r.ServicePass, r.HostExplains)
 }
 
 // Judge passes a service whose two halves both passed.
@@ -150,7 +222,11 @@ func (r *MEFConfigResult) Judge() modtypes.Judgement {
 			return belowTarget(step.OfferedRateMbps, step.TargetRateMbps)
 		}
 	}
-	return judgeCriteria(r.OverallPassed)
+	misses := missed{}
+	for _, step := range r.Steps[:min(int(r.NumSteps), len(r.Steps))] {
+		misses.add(step.Passed, step.HostExplains)
+	}
+	return judgeUnlessHost(r.OverallPassed, misses.allExplained())
 }
 
 // Judge applies the dataplane's verdict to a service that was sent.
@@ -164,11 +240,14 @@ func (r *MEFPerfResult) Judge() modtypes.Judgement {
 	if r.OverallPassed && r.GeneratorLimited {
 		return belowTarget(r.OfferedRateMbps, r.TargetRateMbps)
 	}
-	return judgeCriteria(r.OverallPassed)
+	return judgeUnlessHost(r.OverallPassed, r.HostExplains)
 }
 
 // Judge passes a service whose two halves both passed.
 func (r *MEFFullResult) Judge() modtypes.Judgement {
+	if r.Performance == nil {
+		return r.Config.Judge()
+	}
 	return firstNotPassed(r.Config.Judge(), r.Performance.Judge())
 }
 
@@ -190,6 +269,8 @@ func (r *RFC2889ForwardingResult) Judge() modtypes.Judgement {
 		return notMeasured(ErrNoTrialsRun)
 	case r.FramesRx == 0:
 		return notMeasured(ErrNoFramesReturned)
+	case r.ThroughputFps <= 0 && r.GeneratorLimited:
+		return modtypes.Inconclusive(reasonHostLostAll)
 	case r.ThroughputFps <= 0:
 		return modtypes.Fail(reasonLossTooHigh)
 	case r.GeneratorLimited:
@@ -227,7 +308,7 @@ func (r *PathThroughputResult) Judge() modtypes.Judgement {
 			"this computer sent %.1f Mbps of the %.1f Mbps target; the path met its other limits at that rate, "+
 				"but was not tested at its target", r.OfferedRateMbps, r.TargetRateMbps))
 	default:
-		return judgeCriteria(r.Passed)
+		return judgeUnlessHost(r.Passed, r.HostExplains)
 	}
 }
 
@@ -258,7 +339,7 @@ func (r *TSNLatencyResult) Judge() modtypes.Judgement {
 			"this computer sent %.1f%% of line rate of the %.0f%% target; the path met its limits at that load, "+
 				"but was not tested at its target", r.OfferedLoadPct, r.TargetLoadPct))
 	}
-	return judgeCriteria(r.OverallPassed)
+	return judgeUnlessHost(r.OverallPassed, r.HostExplains)
 }
 
 // Judge is inconclusive: a raw stream has no threshold.
@@ -274,11 +355,12 @@ func belowTarget(offeredMbps, targetMbps float64) modtypes.Judgement {
 			"but was not tested at its target"+adviceBusy, offeredMbps, targetMbps))
 }
 
-// masterLimited is a search that ended because the test master could send no
-// faster. What it sent is a lower bound on the device, which did nothing wrong.
+// masterLimited is a search that this computer stopped: it could send no faster, or
+// at any faster rate it could have caused the loss itself. The rate is a lower
+// bound on the device, which did nothing wrong.
 func masterLimited(framesPerSecond float64) modtypes.Judgement {
 	return modtypes.Inconclusive(fmt.Sprintf(
-		"this computer sent at most %.0f frames a second; the device returned all of them, "+
+		"the device returned everything up to %.0f frames a second, the most this computer could test it at, "+
 			"so its own limit is at least that and was not found"+adviceBusy, framesPerSecond))
 }
 
@@ -293,4 +375,14 @@ func (r *ProbeResult) Judge() modtypes.Judgement {
 	default:
 		return modtypes.Inconclusive(reasonNoCriteria)
 	}
+}
+
+// reason says which way a service that failed above its CIR went wrong.
+func (c *Y1564RateCheck) reason() string {
+	if c.ReceivedRateMbps > c.HighestPassingMbps {
+		return fmt.Sprintf("offered %.2f Mbps, the service let %.2f through, above the %.2f Mbps that CIR + EIR allows",
+			c.TargetRateMbps, c.ReceivedRateMbps, c.HighestPassingMbps)
+	}
+	return fmt.Sprintf("offered %.2f Mbps, the service carried %.2f, less than the %.2f Mbps its CIR guarantees",
+		c.TargetRateMbps, c.ReceivedRateMbps, c.LowestPassingMbps)
 }

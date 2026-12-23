@@ -176,7 +176,12 @@ export function buildTestConfig(
   const mix = supportsFrameMix(testType);
   const { imix, trials, ...shared } = configs.rfc2544;
   const rfc2544 = repeatsTrials(testType) ? { ...shared, trials } : shared;
-  const { emix, ...y1564 } = configs.y1564;
+  // Only the configuration test offers a service more than its CIR, and the
+  // daemon refuses these settings on the others.
+  const { emix, eir, policing, ...service } = configs.y1564;
+  const y1564 = ['y1564_config', 'y1564'].includes(testType)
+    ? { ...service, eir, policing }
+    : service;
   const prefixToConfig: Record<string, Record<string, unknown>> = {
     rfc2544: { rfc2544: mix && imix ? { ...rfc2544, imix } : rfc2544 },
     rfc2889: { rfc2889: configs.rfc2889 },

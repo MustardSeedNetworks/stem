@@ -233,9 +233,12 @@ type PathCheckTestConfig struct {
 // Y1564TestConfig matches frontend Y1564Config.
 type Y1564TestConfig struct {
 	CIR float64 `json:"cir"` // Committed Information Rate Mbps
-	// EIR, CBS and EBS are refused when set: no test uses them, and an answer
-	// that ignored them would look like one that had (stem#2523).
-	EIR        float64  `json:"eir,omitempty"`
+	// EIR and Policing apply to the configuration test: the rates above the CIR
+	// (Y.1564 clause 8, B.2 and C.2).
+	EIR      float64 `json:"eir,omitempty"` // Excess Information Rate Mbps; 0 for none
+	Policing bool    `json:"policing,omitempty"`
+	// CBS and EBS are refused when set: no test uses them, and an answer that
+	// ignored them would look like one that had (stem#2523).
 	CBS        uint32   `json:"cbs,omitempty"`
 	EBS        uint32   `json:"ebs,omitempty"`
 	FrameSizes []uint32 `json:"frameSizes"`

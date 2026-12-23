@@ -477,7 +477,9 @@
       },
       "y1564": {
         "bandwidth": {
-          "cirHelp": "Committed Information Rate - the guaranteed bandwidth that the service will always provide."
+          "cirHelp": "Committed Information Rate - the guaranteed bandwidth that the service will always provide. Frame bits only: preamble and gap are not counted.",
+          "eirHelp": "Excess Information Rate: what the service may carry above its CIR. 0 for none. Frame bits only.",
+          "policingHelp": "Offers more than CIR + EIR and passes when no more than that comes back, with a 2% margin."
         },
         "duration": {
           "configStepHelp": "Duration for each step load (25%, 50%, 75%, 100% of CIR) during configuration test.",

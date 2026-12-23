@@ -223,7 +223,7 @@ func TestHelpParameterFlagsSetTheirSetting(t *testing.T) {
 			if err != nil {
 				t.Fatalf("%s: a run with no flags fails: %v", source, err)
 			}
-			set, ok, err := stepSetting(id, p.Setting, p.Flag, p.Example)
+			set, ok, err := stepSetting(id, p.Setting, p.Flag+"="+p.Example)
 			switch {
 			case err != nil:
 				t.Errorf("%s: %s %s does not parse: %v", source, p.Flag, p.Example, err)
@@ -234,7 +234,7 @@ func TestHelpParameterFlagsSetTheirSetting(t *testing.T) {
 			case reflect.DeepEqual(set, unset):
 				t.Errorf("%s: %s %s leaves %s at %v", source, p.Flag, p.Example, p.Setting, unset)
 			}
-			def, _, err := stepSetting(id, p.Setting, p.Flag, p.Default)
+			def, _, err := stepSetting(id, p.Setting, p.Flag+"="+p.Default)
 			if err != nil || !reflect.DeepEqual(def, unset) {
 				t.Errorf("%s: documented default %q, but the CLI sends %v", source, p.Default, unset)
 			}

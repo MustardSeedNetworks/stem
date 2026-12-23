@@ -153,6 +153,8 @@ typedef struct {
     uint64_t frames_sent;      /* Frames transmitted */
     uint64_t frames_recv;      /* Frames received */
     double   loss_pct;         /* Frame loss percentage */
+    double   sent_rate_pct;    /* What was sent, as % of line rate */
+    double   host_loss_pct;    /* The part of loss_pct this computer could have caused */
 } frame_loss_point_t;
 
 /* Throughput test result for a single frame size */
@@ -288,6 +290,7 @@ typedef struct {
 /* Y.1564 Service SLA Configuration */
 typedef struct {
     double cir_mbps;          /* Committed Information Rate (Mbps) */
+    double eir_mbps;          /* Excess Information Rate (Mbps); 0 for none */
     double fd_threshold_ms;   /* Frame Delay threshold (milliseconds) */
     double fdv_threshold_ms;  /* Frame Delay Variation threshold (ms) */
     double flr_threshold_pct; /* Frame Loss Ratio threshold (%) */
@@ -300,6 +303,7 @@ typedef struct {
     y1564_sla_t   sla;              /* SLA parameters */
     uint32_t      frame_size;       /* Test frame size, unless emix has entries */
     imix_config_t emix;             /* Mixed-size (EMIX) stream; entry_count 0 = fixed */
+    bool          policing;         /* Also check that a policer caps the service */
     bool          enabled;          /* Service enabled for test */
 } y1564_service_t;
 
@@ -328,14 +332,39 @@ typedef struct {
     bool     fd_pass;              /* FD within threshold */
     bool     fdv_pass;             /* FDV within threshold */
     bool     step_pass;            /* Overall step pass/fail */
+    bool     host_explains;        /* What was missed could be this computer's own doing */
 } y1564_step_result_t;
+
+/* How far above CIR + EIR a policed service may read, for its policer's burst
+ * allowance: the M of Y.1564 clause 8, which leaves its value open. */
+#define Y1564_POLICING_MARGIN 0.02
+
+/* One stream above the CIR, judged on the rate that came back: the EIR test (Y.1564
+ * (02/2016) clause 8, B.2) and the traffic policing test (C.2), not color-aware.
+ * Every rate is an information rate. */
+typedef struct {
+    bool     ran;
+    double   target_rate_mbps;
+    double   offered_rate_mbps;
+    double   received_rate_mbps;
+    double   lowest_passing_mbps;  /* CIR less the FLR limit */
+    double   highest_passing_mbps; /* CIR + EIR, plus the margin when policing */
+    uint64_t frames_tx;
+    uint64_t frames_rx;
+    double   flr_pct;
+    bool     generator_limited;
+    bool     passed;
+    bool     host_explains; /* What was missed could be this computer's own doing */
+} y1564_rate_check_t;
 
 /* Y.1564 Service Configuration Test Result */
 typedef struct {
     uint32_t            service_id;                /* Service ID */
     char                service_name[32];          /* Service name */
     y1564_step_result_t steps[Y1564_CONFIG_STEPS]; /* 25%, 50%, 75%, 100% */
-    bool                service_pass;              /* All steps passed */
+    y1564_rate_check_t  excess;                    /* CIR + EIR, when there is an EIR */
+    y1564_rate_check_t  policing;                  /* Above CIR + EIR, when asked for */
+    bool                service_pass;              /* Every step and check passed */
 } y1564_config_result_t;
 
 /* Y.1564 Service Performance Test Result */
@@ -364,6 +393,7 @@ typedef struct {
     bool     fd_pass;              /* FD within threshold */
     bool     fdv_pass;             /* FDV within threshold */
     bool     service_pass;         /* Overall service pass/fail */
+    bool     host_explains;        /* What was missed could be this computer's own doing */
 } y1564_perf_result_t;
 
 /* Y.1564 Test Configuration */
@@ -976,6 +1006,7 @@ typedef struct {
     bool            window_passed;
     bool            delivery_passed;
     bool            passed;
+    bool            host_explains; /* What was missed could be this computer's own doing */
 } pathcheck_result_t;
 
 /* Path check configuration */
@@ -1044,6 +1075,7 @@ typedef struct {
     uint64_t frames_timed;       /* Frames whose delay was taken */
     uint64_t frames_untimed;     /* Frames back whose delay could not be taken */
     bool     passed;             /* Step passed */
+    bool     host_explains;      /* What was missed could be this computer's own doing */
 } mef_step_result_t;
 
 /* MEF test configuration */
@@ -1093,6 +1125,7 @@ typedef struct {
     bool fdr_passed;
     bool flr_passed;
     bool overall_passed; /* Met all SLA requirements */
+    bool host_explains;  /* What was missed could be this computer's own doing */
 } mef_perf_result_t;
 
 /* ============================================================================
@@ -1136,6 +1169,7 @@ typedef struct {
     bool     mean_dev_passed;
     bool     loss_passed;
     bool     overall_passed;
+    bool     host_explains; /* What was missed could be this computer's own doing */
 } tsn_latency_result_t;
 
 /* ============================================================================

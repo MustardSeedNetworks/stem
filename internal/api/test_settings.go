@@ -35,7 +35,7 @@ func validateTestSettings(step RunPlanStep) error {
 		return checkPercent("maxLossPct", "TSN loss limit", tsn.MaxLossPct)
 	}
 	if y1564 := step.Config.Y1564; y1564 != nil && IsServiceActivationTest(step.TestType) {
-		return checkBandwidthProfile(y1564)
+		return checkBandwidthProfile(step.TestType, y1564)
 	}
 	if rfc2889 := step.Config.RFC2889; rfc2889 != nil && isRFC2889Test(step.TestType) {
 		return checkPercent("acceptableLoss", "acceptable loss", rfc2889.AcceptableLoss)
@@ -87,15 +87,21 @@ func checkCIRFitsTheLine(steps []RunPlanStep, lineBps uint64) error {
 		if lineBps == 0 || step.Config == nil || step.Config.Y1564 == nil || !IsServiceActivationTest(step.TestType) {
 			continue
 		}
-		cir := step.Config.Y1564.CIR
+		cir, rate := step.Config.Y1564.CIR, highestRateMbps(step.TestType, step.Config.Y1564)
 		for _, run := range stepFrameRuns(step) {
 			mean, frames := float64(run.size), fmt.Sprintf("%d-byte frames", run.size)
 			if run.mix != nil {
 				mean, frames = modtypes.FrameMixMean(run.mix), "this frame mix"
 			}
 			highest := lineMbps * mean / (mean + wireOverheadBytes)
-			if cir <= highest {
+			if rate <= highest {
 				continue
+			}
+			if rate > cir {
+				return apierr.Invalid("eir",
+					fmt.Sprintf("This run offers %g Mbps, and a %g Mbps line carries %.2f Mbps with %s.",
+						rate, lineMbps, math.Floor(highest*hundredths)/hundredths, frames),
+					"Lower the EIR, turn off the policing check, or use larger frames.")
 			}
 			return apierr.Invalid("cir",
 				fmt.Sprintf("A %g Mbps line cannot carry a CIR of %g Mbps with %s.", lineMbps, cir, frames),
@@ -132,13 +138,37 @@ func checkPathCheck(c *PathCheckTestConfig) error {
 	return nil
 }
 
-// checkBandwidthProfile refuses the parts of a bandwidth profile that no test
-// here exercises. The service is tested at its CIR.
-func checkBandwidthProfile(c *Y1564TestConfig) error {
+// testsAboveCIR reports whether testType offers a service more than its CIR.
+func testsAboveCIR(testType string) bool { return testType == "y1564_config" || testType == "y1564" }
+
+// highestRateMbps is the most a step offers its service, as an information rate:
+// the policing test's rate (Y.1564 clause 8, C.2) is the highest.
+func highestRateMbps(testType string, c *Y1564TestConfig) float64 {
+	const smallEIR, overProfile = 0.2, 1.25
 	switch {
-	case c.EIR != 0:
-		return apierr.Invalid("eir", "Stem does not test the excess information rate yet.",
-			"Leave the EIR out: the service is tested at its CIR.")
+	case !testsAboveCIR(testType):
+		return c.CIR
+	case !c.Policing:
+		return c.CIR + c.EIR
+	case c.EIR < smallEIR*c.CIR:
+		return overProfile*c.CIR + c.EIR
+	default:
+		return c.CIR + overProfile*c.EIR
+	}
+}
+
+// checkBandwidthProfile refuses the parts of a bandwidth profile that testType
+// does not exercise.
+func checkBandwidthProfile(testType string, c *Y1564TestConfig) error {
+	switch {
+	case c.EIR < 0:
+		return apierr.Invalid("eir", "The EIR is below 0 Mbps.", "Set the service's excess rate, or 0 for none.")
+	case c.EIR != 0 && !testsAboveCIR(testType):
+		return apierr.Invalid("eir", testType+" runs at the CIR and does not test the excess information rate.",
+			"Leave the EIR out, or run y1564_config or y1564.")
+	case c.Policing && !testsAboveCIR(testType):
+		return apierr.Invalid("policing", testType+" does not test traffic policing.",
+			"Turn it off, or run y1564_config or y1564.")
 	case c.CBS != 0:
 		return apierr.Invalid("cbs", "Stem does not test burst sizes, which Y.1564 makes optional.",
 			"Leave the CBS out.")

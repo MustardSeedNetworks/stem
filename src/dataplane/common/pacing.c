@@ -7,6 +7,7 @@
  * Uses high-resolution timing to achieve precise packet rates.
  */
 
+#include <math.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -56,6 +57,8 @@ struct pacing_ctx {
     uint64_t next_tx_ns;    /* When the next frame is due */
     uint64_t catch_up_ns;   /* A late pacer sends nothing before this; 0 when on time */
     uint64_t start_ns;      /* Start timestamp */
+    uint64_t last_claim_ns; /* When slots were last claimed */
+    double   made_up_ns;    /* Time made up by sending faster than the rate */
 
     /* Statistics */
     uint64_t packets_sent;
@@ -266,6 +269,14 @@ uint32_t pacing_wait(pacing_ctx_t *ctx, uint32_t max, uint64_t *now_ns)
         ctx->catch_up_ns += (uint64_t)(catch_up_interval_ns * claimed);
     }
 
+    /* What left sooner after the last claim than the rate allows was late and is
+     * being made up. */
+    const double ahead_ns = interval_ns * claimed - (double)(now - ctx->last_claim_ns);
+    if (ctx->catch_up_ns != 0 && ahead_ns > 0) {
+        ctx->made_up_ns += ahead_ns;
+    }
+    ctx->last_claim_ns = now;
+
     ctx->frac_owed += ctx->interval_frac * claimed;
     const uint64_t whole_ns = (uint64_t)ctx->frac_owed;
     ctx->frac_owed -= (double)whole_ns;
@@ -346,6 +357,20 @@ void pacing_get_stats(const pacing_ctx_t *ctx, uint64_t *delays, uint64_t *overr
 }
 
 /**
+ * Frames sent ahead of the rate since the last reset, to make up lost time. A
+ * queue or a policer that would have passed an even stream can have dropped at
+ * most this many more frames for them.
+ */
+uint64_t pacing_frames_made_up(const pacing_ctx_t *ctx)
+{
+    if (!ctx) {
+        return 0;
+    }
+    const double interval_ns = (double)ctx->interval_ns + ctx->interval_frac;
+    return interval_ns > 0 ? (uint64_t)ceil(ctx->made_up_ns / interval_ns) : 0;
+}
+
+/**
  * Reset pacing context for new test
  *
  * @param ctx Pacing context
@@ -359,6 +384,8 @@ void pacing_reset(pacing_ctx_t *ctx)
     ctx->start_ns      = get_time_ns();
     ctx->next_tx_ns    = ctx->start_ns;
     ctx->catch_up_ns   = 0;
+    ctx->last_claim_ns = ctx->start_ns;
+    ctx->made_up_ns    = 0;
     ctx->frac_owed     = 0;
     ctx->packets_sent  = 0;
     ctx->bytes_sent    = 0;

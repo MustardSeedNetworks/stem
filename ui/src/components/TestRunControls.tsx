@@ -31,6 +31,7 @@ import { useRole } from '../contexts/RoleContext';
 import { testsWithoutFrameSize } from '../forms/frameMix';
 import { useInterfaceChoice } from '../hooks/useInterfaceChoice';
 import { type TestGroup, testsInGroups } from '../lib/testGroups';
+import { useFormSettingsStore } from '../stores/form-settings-store';
 import { RefreshAction } from '../ui/PageActions';
 import { StartErrorNotice } from './StartErrorNotice';
 import { StopOutcomeMessage } from './StopOutcomeMessage';
@@ -64,6 +65,7 @@ export function TestRunControls({ groups }: TestRunControlsProps): ReactElement 
     rfc2544Config,
     y1564Config,
   } = useAppContext();
+  const settingsUnusable = useFormSettingsStore((state) => state.unusable.size > 0);
   const interfaceChoice = useInterfaceChoice(interfaces, setSelectedInterface, onRefresh);
 
   // A Reflector-role stem runs nothing from a test page — RoleGuard already
@@ -88,6 +90,8 @@ export function TestRunControls({ groups }: TestRunControlsProps): ReactElement 
     testsWithoutFrameSize(tests, { rfc2544: rfc2544Config, y1564: y1564Config }).length > 0
   ) {
     blockedReason = t('runControls.noFrameSize');
+  } else if (settingsUnusable) {
+    blockedReason = t('runControls.badSettings');
   }
   const startBlocked = tests.length === 0 || blockedReason !== null || isStartingTest;
 

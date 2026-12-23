@@ -307,6 +307,8 @@ func (e *Executor) extractY1564Params(cfg *modtypes.TestConfig, service *datapla
 
 	// Extract SLA parameters using type-safe helper.
 	// Only update if parameter is explicitly set (check existence first).
+	service.SLA.EIRMbps = modtypes.GetFloat64Param(cfg.Params, "eir", 0)
+	service.Policing = modtypes.GetBoolParam(cfg.Params, "policing", false)
 	if _, ok := cfg.Params["cir"]; ok {
 		service.SLA.CIRMbps = modtypes.GetFloat64Param(cfg.Params, "cir", service.SLA.CIRMbps)
 	}

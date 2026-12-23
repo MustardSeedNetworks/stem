@@ -79,6 +79,7 @@ export interface PathCheckTestConfig {
 export interface Y1564TestConfig {
   cir: number;
   eir?: number;
+  policing?: boolean;
   cbs?: number;
   ebs?: number;
   frameSizes: number[];

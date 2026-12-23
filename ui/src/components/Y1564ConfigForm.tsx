@@ -24,6 +24,7 @@ import { EXTENDED_FRAME_SIZE_OPTIONS } from '../forms/frameSizes';
 import { useConfigForm } from '../forms/useConfigForm';
 import { hasGroupTests } from '../lib/testGroups';
 import { Y1564ConfigSchema } from '../schemas/configs';
+import { CheckboxField } from './ConfigFormFields';
 import { FrameMixEditor, formatFrameMix } from './FrameMixEditor';
 import { TestSummary } from './TestSummary';
 
@@ -31,6 +32,10 @@ import { TestSummary } from './TestSummary';
 export interface Y1564Config {
   /** Committed Information Rate in Mbps */
   cir: number;
+  /** Excess Information Rate (Mbps); 0 for none */
+  eir: number;
+  /** Also check that a policer caps the service */
+  policing: boolean;
   /** Frame sizes to test */
   frameSizes: number[];
   /** EMIX service stream measured after the sizes, every size >= 70; undefined for none */
@@ -50,6 +55,8 @@ export interface Y1564Config {
 /** Default Y.1564 configuration */
 export const defaultY1564Config: Y1564Config = {
   cir: 100,
+  eir: 0,
+  policing: false,
   frameSizes: [128, 256, 512, 1024, 1280, 1518],
   configStepDuration: 15,
   perfTestDuration: 900,
@@ -89,6 +96,8 @@ export function Y1564ConfigForm({
   const {
     frameSizes = [],
     cir = 0,
+    eir = 0,
+    policing = false,
     flrThreshold = 0,
     fdThreshold = 0,
     fdvThreshold = 0,
@@ -121,9 +130,14 @@ export function Y1564ConfigForm({
     }
   };
 
+  const offersAboveCir = selectedTests.some((t) => t === 'y1564_config' || t === 'y1564');
   const isConfigTest = selectedTests.some((t) => t.includes('config'));
   const isPerfTest = selectedTests.some((t) => t.includes('perf'));
-  const isFullTest = selectedTests.some((t) => t.includes('full'));
+  const isFullTest = selectedTests.includes('y1564') || selectedTests.includes('mef');
+  // Four at the CIR and below; the MEF tests have none above it.
+  const stepsAboveCir = selectedTests.some((t) => t === 'y1564_config' || t === 'y1564')
+    ? Number(eir > 0) + Number(policing)
+    : 0;
 
   return (
     <div data-testid="y1564-config-form">
@@ -144,6 +158,31 @@ export function Y1564ConfigForm({
               />
             )}
           </FormField>
+
+          {offersAboveCir ? (
+            <>
+              <FormField
+                label={t('testConfig.y1564.bandwidth.eir')}
+                hint={t('help:tooltips.testConfig.y1564.bandwidth.eirHelp')}
+                error={errors.eir?.message}
+              >
+                {(control) => (
+                  <Input
+                    {...control}
+                    type="number"
+                    step={1}
+                    {...register('eir', { valueAsNumber: true })}
+                  />
+                )}
+              </FormField>
+              <CheckboxField
+                control={control}
+                name="policing"
+                label={t('testConfig.y1564.bandwidth.policing')}
+                help={t('help:tooltips.testConfig.y1564.bandwidth.policingHelp')}
+              />
+            </>
+          ) : null}
         </FormSection>
 
         <FormSection title={t('testConfig.y1564.sla.title')}>
@@ -246,7 +285,7 @@ export function Y1564ConfigForm({
                 {t('testConfig.y1564.duration.configTotal', {
                   seconds:
                     configStepDuration *
-                    4 *
+                    (4 + stepsAboveCir) *
                     (frameSizes.length + (emix && selectedTests.some(supportsFrameMix) ? 1 : 0)),
                 })}
               </div>
