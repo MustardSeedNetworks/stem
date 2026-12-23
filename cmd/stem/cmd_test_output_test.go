@@ -4,6 +4,8 @@ package main
 
 import (
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -176,5 +178,37 @@ func TestStepRowsGiveOneCSVRowPerMeasurement(t *testing.T) {
 	}
 	if strings.Join(lines, "\n") != strings.Join(want, "\n") {
 		t.Errorf("CSV =\n%s\nwant\n%s", out, strings.Join(want, "\n"))
+	}
+}
+
+// The runs of internal/api's TestAnInconclusiveRunNeverSaysThatItPassed, one of every
+// test type.
+func TestTheTerminalNeverSaysThatAnInconclusiveRunPassed(t *testing.T) {
+	stored, err := os.ReadFile(filepath.Join("..", "..", "tests", "fixtures", "inconclusive-runs.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var runs []struct {
+		TestType string                 `json:"testType"`
+		Result   api.TestResultResponse `json:"result"`
+	}
+	if err = json.Unmarshal(stored, &runs); err != nil {
+		t.Fatal(err)
+	}
+	if len(runs) == 0 {
+		t.Fatal("there are no runs")
+	}
+	for _, run := range runs {
+		for name, shown := range map[string]string{
+			"text": captureStdout(t, func() { renderSteps(run.Result.Steps) }),
+			"CSV":  captureStdout(t, func() { renderCSV(stepRows(run.Result.Steps)) }),
+		} {
+			if strings.Contains(strings.ToLower(shown), "pass") {
+				t.Errorf("%s: the %s says that something passed:\n%s", run.TestType, name, shown)
+			}
+			if !strings.Contains(shown, "inconclusive") {
+				t.Errorf("%s: the %s does not say that the run is inconclusive:\n%s", run.TestType, name, shown)
+			}
+		}
 	}
 }

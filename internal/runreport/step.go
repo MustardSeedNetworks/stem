@@ -28,8 +28,9 @@ type phase struct {
 
 // row is one measurement of a step: one frame size, one mix, or all there is.
 type row struct {
-	size string // "1518 bytes" or "IMIX", or empty when the step has one row
-	data json.RawMessage
+	size    string // "1518 bytes" or "IMIX", or empty when the step has one row
+	verdict modtypes.Verdict
+	data    json.RawMessage
 }
 
 // sizeRow is a measurement as a step that ran several frame sizes stores it.
@@ -289,7 +290,7 @@ func (t *texts) measurements(stored step) ([]row, []gap) {
 	// Only the row of a frame size carries a verdict of its own.
 	var sizes []sizeRow
 	if json.Unmarshal(stored.Result.Data, &sizes) != nil || len(sizes) == 0 || sizes[0].Verdict == "" {
-		return []row{{data: stored.Result.Data}}, nil
+		return []row{{verdict: stored.Result.Verdict, data: stored.Result.Data}}, nil
 	}
 	rows := make([]row, 0, len(sizes))
 	for _, size := range sizes {
@@ -301,7 +302,7 @@ func (t *texts) measurements(stored step) ([]row, []gap) {
 		}
 		if !isNull(size.Data) {
 			wanted = slices.DeleteFunc(wanted, func(g gap) bool { return g.size == name })
-			rows = append(rows, row{size: name, data: size.Data})
+			rows = append(rows, row{size: name, verdict: size.Verdict, data: size.Data})
 		}
 	}
 	return rows, wanted

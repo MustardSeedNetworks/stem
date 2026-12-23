@@ -229,7 +229,7 @@ func (s *Server) handleRuns(w http.ResponseWriter, r *http.Request) {
 		record := runstore.Record{Run: run}
 		if withResults {
 			var err error
-			record, err = s.runs.Get(run.ID)
+			record, err = s.storedRun(run.ID)
 			if errors.Is(err, runstore.ErrNotFound) {
 				continue // removed since it was listed
 			}
@@ -255,7 +255,7 @@ func (s *Server) handleRun(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
-	record, err := s.runs.Get(id)
+	record, err := s.storedRun(id)
 	if err != nil {
 		writeError(w, r, runHistoryError(err, "The stored run could not be read."))
 		return

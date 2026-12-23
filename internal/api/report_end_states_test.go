@@ -223,10 +223,7 @@ func checkReport(t *testing.T, record runstore.Record, doc report.Document, size
 	summary := doc.Sections[0].Tables[0].Rows
 	first := slices.IndexFunc(doc.Sections, func(s report.Section) bool { return s.Heading == "Run details" }) + 1
 	for i, step := range result.Steps {
-		phases := 1
-		if step.TestType == "y1564" || step.TestType == "mef" {
-			phases = 2
-		}
+		phases := phasesIn(step.TestType)
 		sections, rows := doc.Sections[first:first+phases], summary[:phases]
 		first, summary = first+phases, summary[phases:]
 		checkStep(t, fmt.Sprintf("step %d (%s)", i, step.Status), step, sections, rows, sizes)

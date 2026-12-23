@@ -5,11 +5,21 @@
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import inconclusiveRuns from '../../../tests/fixtures/inconclusive-runs.json';
+import { historyToCsv } from '../lib/history-export';
+import { fetchRuns } from '../lib/runHistory';
 import { PageActionsSlotContext } from '../ui/PageActions';
 import { HistoryPage } from './HistoryPage';
-import { FakeRunHistory, renderWithQueries, storedRun } from './runHistoryHarness';
+import {
+  FakeRunHistory,
+  renderWithQueries,
+  type StoredRecord,
+  storedRun,
+} from './runHistoryHarness';
 
 let daemon: FakeRunHistory;
+
+const inconclusive = inconclusiveRuns as unknown as StoredRecord[];
 
 vi.mock('../stores/auth-store', () => ({
   authFetch: (input: string, init?: RequestInit) => daemon.fetch(input, init),
@@ -192,6 +202,23 @@ describe('HistoryPage — list + detail', () => {
     ];
     await renderHistory();
     expect(within(row(/tsn_timing/)).getByText('Passed')).toBeVisible();
+  });
+
+  // The runs of internal/api's TestAnInconclusiveRunNeverSaysThatItPassed, one of every
+  // test type.
+  it.each(inconclusive)('never says that an inconclusive $testType run passed', async (run) => {
+    daemon.runs = [run];
+    await renderHistory();
+    await userEvent.click(within(table()).getAllByRole('row')[1] as HTMLElement);
+    const reason = run.result?.steps?.[0]?.result?.message ?? 'no reason';
+    await waitFor(() => expect(detail().textContent).toContain(reason));
+    for (const shown of [table(), detail()]) {
+      expect(shown.textContent).toContain('No verdict');
+      expect(shown.textContent).not.toMatch(/pass/i);
+    }
+    const { runs } = await fetchRuns({ results: true });
+    expect(historyToCsv(runs)).toContain('INCONCLUSIVE');
+    expect(historyToCsv(runs)).not.toMatch(/pass/i);
   });
 
   it('shows each test of the run with its verdict, limits and measurements', async () => {

@@ -198,14 +198,15 @@ func (d *scriptedDataplane) executor(module string) (api.TestExecutor, error) {
 
 // verdictCase is what a test type can measure. A nil field is an outcome the
 // type cannot have: passed is nil for a type with no acceptance criteria,
-// ungraded is nil for a type whose measurement is always judged, and untimed is
-// nil for a type judged on no delay.
+// ungraded is nil for a type whose measurement is always judged, untimed is nil
+// for a type judged on no delay, and unsure for one that has no limits.
 type verdictCase struct {
 	passed   any
 	missed   any
 	ungraded any
 	silent   any // nothing sent, or nothing back; an error stands for a dataplane that refuses it
 	untimed  any // a pass, but for frames that came back and could not be timed
+	unsure   any // a pass, but for this computer, which could not keep up
 }
 
 func limitMark(pass bool) modtypes.Mark {
@@ -217,6 +218,12 @@ func limitMark(pass bool) modtypes.Mark {
 
 func serviceLimits(pass bool) dp.ServiceMarks {
 	return dp.ServiceMarks{Loss: limitMark(pass), Delay: limitMark(pass), DelayVariation: limitMark(pass)}
+}
+
+// shortLimits were kept at less than the rate to test at.
+func shortLimits() dp.ServiceMarks {
+	short := modtypes.Unjudged(modtypes.SentTooLittle)
+	return dp.ServiceMarks{Loss: short, Delay: short, DelayVariation: short}
 }
 
 // y1564Steps are steps that sent framesTx frames each. In a service that
@@ -275,6 +282,23 @@ func verdictCases() map[string]verdictCase {
 	untimedSteps[3].FramesTimed, untimedSteps[3].FramesUntimed = 999, 1
 	untimedMEFSteps := mefSteps(1000, true)
 	untimedMEFSteps[3].FramesTimed, untimedMEFSteps[3].FramesUntimed = 999, 1
+	shortSteps := y1564Steps(1000, true)
+	shortSteps[3].GeneratorLimited, shortSteps[3].Limits = true, shortLimits()
+	shortMEFSteps := mefSteps(1000, true)
+	shortMEFSteps[3].GeneratorLimited, shortMEFSteps[3].Limits = true, shortLimits()
+	shortY1564 := &dp.Y1564PerfResult{
+		FramesTx: 1000, FramesRx: 1000, FramesTimed: 1000, DelayMeasured: true,
+		GeneratorLimited: true, Limits: shortLimits(),
+	}
+	shortMEF := &dp.MEFPerfResult{
+		FramesTx: 1000, FramesRx: 1000, FramesTimed: 1000, GeneratorLimited: true, Limits: shortLimits(),
+	}
+	shortTCP := tcpResult(50, tcptest.Limits{MaxTransferTimeRatio: 1.2})
+	shortTCP.Upstream.SenderMeasured, shortTCP.Upstream.BusyPct = true, 10
+	shortTCP.Upstream.Marks.TransferTimeRatio = modtypes.Unjudged(modtypes.ComputerBehind)
+	shortTCP.Downstream.Marks.TransferTimeRatio = limitMark(true)
+	behind := timedPath(0)
+	behind.Limits.MaxRTT = modtypes.Unjudged(modtypes.ComputerBehind)
 	noReturn := fmt.Errorf("test %w", dp.ErrNoFramesReturned)
 	y1564Config := func(pass bool) *dp.Y1564ConfigResult {
 		return &dp.Y1564ConfigResult{Steps: y1564Steps(1000, pass)}
@@ -302,6 +326,7 @@ func verdictCases() map[string]verdictCase {
 			missed: &dp.ThroughputResultCLI{Iterations: 10},
 			// A frame above the MTU loses nothing, so a rate "passes" at 0 pps.
 			silent: &dp.ThroughputResultCLI{OfferedRatePct: 50, GeneratorLimited: true},
+			unsure: &dp.ThroughputResultCLI{OfferedRatePct: 50, MaxRatePPS: 1000, GeneratorLimited: true},
 		},
 		"rfc2544_latency":    {ungraded: dp.LatencyResults{{Latency: dp.LatencyStats{Count: 10}}}, silent: noReturn},
 		"rfc2544_frame_loss": {ungraded: dp.FrameLossResults{{FramesTx: 10, FramesRx: 1}}, silent: noReturn},
@@ -325,8 +350,10 @@ func verdictCases() map[string]verdictCase {
 			passed: y1564Config(true), missed: y1564Config(false),
 			silent:  &dp.Y1564ConfigResult{},
 			untimed: &dp.Y1564ConfigResult{Steps: untimedSteps},
+			unsure:  &dp.Y1564ConfigResult{Steps: shortSteps},
 		},
 		"y1564_perf": {
+			unsure: shortY1564,
 			passed: y1564Perf(true),
 			missed: y1564Perf(false),
 			silent: &dp.Y1564PerfResult{Limits: serviceLimits(true)},
@@ -338,6 +365,7 @@ func verdictCases() map[string]verdictCase {
 			},
 		},
 		"y1564": {
+			unsure: &dp.Y1564FullResult{Config: y1564Config(true), Performance: shortY1564},
 			passed: &dp.Y1564FullResult{Config: y1564Config(true), Performance: y1564Perf(true)},
 			missed: &dp.Y1564FullResult{Config: y1564Config(true), Performance: y1564Perf(false)},
 			silent: &dp.Y1564FullResult{
@@ -349,12 +377,15 @@ func verdictCases() map[string]verdictCase {
 			passed: mefConfig(true), missed: mefConfig(false),
 			silent:  &dp.MEFConfigResult{NumSteps: 4},
 			untimed: &dp.MEFConfigResult{NumSteps: 4, Steps: untimedMEFSteps},
+			unsure:  &dp.MEFConfigResult{NumSteps: 4, Steps: shortMEFSteps},
 		},
 		"mef_perf": {
+			unsure: shortMEF,
 			passed: mefPerf(true), missed: mefPerf(false), silent: &dp.MEFPerfResult{Limits: serviceLimits(true)},
 			untimed: &dp.MEFPerfResult{FramesTx: 1000, FramesTimed: 999, FramesUntimed: 1, Limits: serviceLimits(true)},
 		},
 		"mef": {
+			unsure: &dp.MEFFullResult{Config: mefConfig(true), Performance: shortMEF},
 			passed: &dp.MEFFullResult{Config: mefConfig(true), Performance: mefPerf(true)},
 			// The dataplane skips the performance test after a failed
 			// configuration, and leaves its result empty.
@@ -372,17 +403,22 @@ func verdictCases() map[string]verdictCase {
 			passed: &dp.RFC2889ForwardingResult{FramesTx: 10, FramesRx: 10, ThroughputFps: 10},
 			missed: &dp.RFC2889ForwardingResult{FramesTx: 10, FramesRx: 5},
 			silent: &dp.RFC2889ForwardingResult{FramesTx: 10},
+			unsure: &dp.RFC2889ForwardingResult{FramesTx: 10, FramesRx: 10, ThroughputFps: 10, GeneratorLimited: true},
 		},
 		"rfc6349_throughput": {
 			passed:   tcpResult(94, tcptest.Limits{MaxTransferTimeRatio: 1.2}),
 			missed:   tcpResult(10, tcptest.Limits{MaxTransferTimeRatio: 1.2}),
 			silent:   tcpResult(0, tcptest.Limits{MaxTransferTimeRatio: 1.2}),
 			ungraded: tcpResult(94, tcptest.Limits{}),
+			unsure:   shortTCP,
 		},
 		"rfc2889_broadcast": {
 			passed: broadcastResult(dp.RFC2889ForwardingResult{FramesTx: 10, FramesRx: 10, ThroughputFps: 10}),
 			missed: broadcastResult(dp.RFC2889ForwardingResult{FramesTx: 10, FramesRx: 5}),
 			silent: broadcastResult(dp.RFC2889ForwardingResult{FramesTx: 10}),
+			unsure: broadcastResult(dp.RFC2889ForwardingResult{
+				FramesTx: 10, FramesRx: 10, ThroughputFps: 10, GeneratorLimited: true,
+			}),
 		},
 		"pathcheck_throughput": {
 			passed: &dp.PathThroughputResult{
@@ -395,6 +431,13 @@ func verdictCases() map[string]verdictCase {
 			},
 			silent:  &dp.PathThroughputResult{Path: dp.PathRTTResult{FramesTx: 10}},
 			untimed: &dp.PathThroughputResult{Path: timedPath(1)},
+			unsure: &dp.PathThroughputResult{
+				Path: timedPath(0), TargetRateMbps: 100, OfferedRateMbps: 50, GeneratorLimited: true,
+				Limits: dp.PathMarks{
+					Rate:     modtypes.Unjudged(modtypes.SentTooLittle),
+					Delivery: limitMark(true), Window: limitMark(true),
+				},
+			},
 		},
 		"pathcheck_rtt": {
 			passed: &rttMet,
@@ -404,6 +447,7 @@ func verdictCases() map[string]verdictCase {
 			},
 			silent:  &dp.PathRTTResult{FramesTx: 10},
 			untimed: &rttUntimed,
+			unsure:  &behind,
 		},
 		"tsn_latency": {
 			passed: &dp.TSNLatencyResult{
@@ -427,6 +471,14 @@ func verdictCases() map[string]verdictCase {
 			},
 			silent:  &dp.TSNLatencyResult{},
 			untimed: &dp.TSNLatencyResult{Samples: 9, Untimed: 1},
+			unsure: &dp.TSNLatencyResult{
+				Samples: 10, FramesTx: 100, FramesRx: 100, GeneratorLimited: true,
+				Limits: dp.TSNMarks{
+					MaxLatency:    modtypes.Unjudged(modtypes.SentTooLittle),
+					MeanDeviation: modtypes.Unjudged(modtypes.SentTooLittle),
+					Loss:          modtypes.Unjudged(modtypes.SentTooLittle),
+				},
+			},
 		},
 		"custom_stream": {
 			ungraded: &dp.TrafficGenResult{PacketsSent: 10, PacketsRecv: 1},
@@ -464,6 +516,9 @@ func TestEveryTestTypeHasVerdictCases(t *testing.T) {
 		if c.passed != nil && c.missed == nil {
 			t.Errorf("%s can pass but has no failing case", testType)
 		}
+		if c.passed != nil && c.unsure == nil {
+			t.Errorf("%s can pass but does not say what it reports when this computer could not keep up", testType)
+		}
 		delete(cases, testType)
 	}
 	for testType := range cases {
@@ -496,6 +551,7 @@ func checkStoredRuns(t *testing.T, testType string, c verdictCase) {
 		{"passed", c.passed, modtypes.VerdictPass, "passed", "completed"},
 		{"missed", c.missed, modtypes.VerdictFail, "failed", "error"},
 		{"ungraded", c.ungraded, modtypes.VerdictInconclusive, "inconclusive", "completed"},
+		{"unsure", c.unsure, modtypes.VerdictInconclusive, "inconclusive", "completed"},
 		{"silent", c.silent, modtypes.VerdictError, "failed", "error"},
 		{"untimed", c.untimed, modtypes.VerdictError, "failed", "error"},
 	} {
