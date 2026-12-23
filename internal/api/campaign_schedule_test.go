@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -240,6 +242,32 @@ func TestAScheduledStartChecksTheLineAgain(t *testing.T) {
 	assertCampaign(t, got, campaign.Missed, modtypes.VerdictInconclusive, threeNotRun)
 	if !strings.Contains(got.Reason, "100 Mbps link carries at most") || len(b.lab.order()) != 0 {
 		t.Errorf("reason %q, sent %v", got.Reason, b.lab.order())
+	}
+}
+
+// The packages set no data directory: Stem runs in it.
+func TestAPlannedCampaignIsKeptWhereAPackagedStemRuns(t *testing.T) {
+	b := newCampaignBench(t)
+	dir := os.Getenv("STEM_DATA_DIR")
+	if err := b.s.Shutdown(); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("STEM_DATA_DIR", "")
+	t.Chdir(dir)
+	b = restart(t, b)
+	b.s.UseLicenseForTest(proLicense(t))
+	b.s.UseDataplaneAvailabilityForTest(func() (bool, string) { return true, "" })
+	b.s.UseLineRateForTest(1e9)
+	c := decoded[campaign.Campaign](t, deviceCall(
+		t, b.s, b.token, http.MethodPost, campaignsPath, b.bodyAt(t, time.Now().Add(time.Hour))), http.StatusCreated)
+	if _, err := os.Stat(filepath.Join(dir, campaign.DirName, c.ID+".json")); err != nil {
+		t.Error(err)
+	}
+	if err := b.s.Shutdown(); err != nil {
+		t.Fatal(err)
+	}
+	if got := restart(t, b).get(t, c.ID); got.Status != campaign.Scheduled || !got.StartAt.Equal(c.StartAt) {
+		t.Errorf("after a restart = %s at %s, want it planned for %s", got.Status, got.StartAt, c.StartAt)
 	}
 }
 
