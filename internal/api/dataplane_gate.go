@@ -28,20 +28,29 @@ func (s *Server) dataplaneAvailable() (bool, string) {
 	return defaultDataplaneAvailability()
 }
 
-// refuseWithoutDataplane writes a 422 carrying the capability's reason and
-// returns true when this binary has no dataplane. Requests that can only end
+// requireDataplane returns a refusal (422) carrying the capability's reason when
+// this binary has no dataplane. Requests that can only end
 // in a dataplane failure are refused before they change any state, so a
 // refused reflector start saves no configuration and no autostart.
-func (s *Server) refuseWithoutDataplane(w http.ResponseWriter, r *http.Request, action string) bool {
+func (s *Server) requireDataplane(action string) error {
 	available, reason := s.dataplaneAvailable()
 	if available {
-		return false
+		return nil
 	}
 	logging.Warn(action+" rejected: dataplane unavailable", "reason", reason)
 	refusal := *errNoDataplane
 	refusal.Message = reason
-	writeError(w, r, &refusal)
-	return true
+	return &refusal
+}
+
+// refuseWithoutDataplane answers a request with requireDataplane's refusal and
+// returns true, if there is one.
+func (s *Server) refuseWithoutDataplane(w http.ResponseWriter, r *http.Request, action string) bool {
+	err := s.requireDataplane(action)
+	if err != nil {
+		writeError(w, r, err)
+	}
+	return err != nil
 }
 
 // lineRate is the rate, in bits per second, that a test on iface paces
