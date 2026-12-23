@@ -268,3 +268,26 @@ func TestInterfaceApprovalAcceptsTheLocalCredentialWithoutStepUp(t *testing.T) {
 		t.Fatal("the local credential's approval was not recorded")
 	}
 }
+
+// The speed decides what may be sent, so changing it is on record like an approval.
+func TestEnteringALinkSpeedIsAudited(t *testing.T) {
+	s, bearer, name := approvalServer(t)
+	s.UseLineRateForTest(1e9)
+	records := captureLogs(t)
+	body := func(mbps float64) string { return fmt.Sprintf(`{"name":%q,"mbps":%g}`, name, mbps) }
+	for mbps, want := range map[float64]int{100: http.StatusOK, 2000: http.StatusBadRequest} {
+		if w := post(t, s, "/api/v1/interfaces/speed", bearer, body(mbps), nil); w.Code != want {
+			t.Fatalf("%g Mbps: %d %s", mbps, w.Code, w.Body.String())
+		}
+	}
+	var audited []map[string]any
+	for _, record := range records() {
+		if record["event"] == "interface.speed_changed" {
+			audited = append(audited, record)
+		}
+	}
+	if len(audited) != 1 || audited[0]["user"] != stepUpAdmin || audited[0]["interface"] != name ||
+		audited[0]["mbps"] != 100.0 || audited[0]["client_ip"] == "" {
+		t.Errorf("audit records = %v, want the one change, by whom and from where", audited)
+	}
+}

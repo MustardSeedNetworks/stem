@@ -1,6 +1,7 @@
 import { skipSetupWizard } from '@mustardseednetworks/ui-shared/e2e/auth';
 import { expect } from '@playwright/test';
 import { test } from './fixtures';
+import { chooseInterface } from './helpers/daemon';
 import { useRole } from './helpers/role';
 
 /**
@@ -47,6 +48,7 @@ test.describe('RFC 2544 journey', () => {
     // peer is what is still missing. "No interface chosen" is covered by
     // ReflectorPage.test.tsx, where the list can be made empty.
     await expect(page.getByTestId('interface-select')).not.toHaveValue('');
+    await chooseInterface(page);
     await expect(start).toBeDisabled();
 
     await page.getByTestId('peer-input').fill('192.0.2.10');
@@ -67,11 +69,7 @@ test.describe('RFC 2544 journey', () => {
     await page.goto('/tests/benchmark');
     await expect(page.getByTestId('rfc2544-config-form')).toBeVisible({ timeout: 10000 });
 
-    // Pick the first real interface the daemon reported.
-    const iface = page.getByTestId('interface-select');
-    const value = await iface.locator('option').nth(1).getAttribute('value');
-    expect(value, 'daemon reported no interfaces to select').toBeTruthy();
-    await iface.selectOption(value as string);
+    const value = await chooseInterface(page);
     await page.getByTestId('peer-input').fill('192.0.2.10');
 
     const start = page.getByTestId('start-test-button');

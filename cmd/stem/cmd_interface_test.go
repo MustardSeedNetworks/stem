@@ -36,6 +36,8 @@ func TestInterfaceCommand(t *testing.T) {
 		{args: []string{"approve"}, wantErr: "takes one interface name"},
 		{args: []string{"list", "extra"}, wantErr: "takes no arguments"},
 		{args: []string{"grant", name}, wantErr: "unknown action"},
+		{args: []string{"speed", name}, wantErr: "takes an interface name and its speed"},
+		{args: []string{"speed", name, "fast"}, wantErr: "not a speed in Mbps"},
 		{args: nil, wantErr: "name an action"},
 	}
 	for _, step := range steps {
@@ -63,5 +65,21 @@ func TestInterfaceCommandNamesSudoWhenNotTheOwner(t *testing.T) {
 	err := runInterface(store, []string{"approve", "eth1"}, &bytes.Buffer{})
 	if err == nil || !strings.Contains(err.Error(), ifapproval.Command("eth1")) {
 		t.Fatalf("err = %v, want the administrator command", err)
+	}
+}
+
+func TestInterfaceSpeedGoesThroughTheDaemon(t *testing.T) {
+	_, iface := realDaemonClient(t, nil)
+	for _, tc := range []struct{ mbps, want, wantErr string }{
+		{mbps: "100", want: "go by 100 Mbps, entered by the operator"},
+		{mbps: "0", want: "go by 1000 Mbps, reported by the driver"},
+		{mbps: "2000", wantErr: "an entry cannot raise that"},
+	} {
+		var out bytes.Buffer
+		err := runInterface(ifapproval.Store{}, []string{"speed", iface, tc.mbps}, &out)
+		if (err == nil) != (tc.wantErr == "") || (err != nil && !strings.Contains(err.Error(), tc.wantErr)) ||
+			!strings.Contains(out.String(), tc.want) {
+			t.Errorf("%s Mbps: %q, %v; want %q%s", tc.mbps, out.String(), err, tc.want, tc.wantErr)
+		}
 	}
 }

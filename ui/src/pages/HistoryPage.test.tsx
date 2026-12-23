@@ -107,6 +107,48 @@ describe('HistoryPage — list + detail', () => {
     expect(field('Stem version')).toBe('0.55.0');
   });
 
+  it('says whether the driver or the operator gave the link speed', async () => {
+    const run = { testType: 'RFC 2544 throughput', completedAt: '2026-08-17T10:00:00Z' };
+    daemon = new FakeRunHistory([
+      storedRun({ ...run, id: 'typed', linkSpeed: { mbps: 1000, source: 'entered' } }),
+    ]);
+    await renderHistory();
+    expect(field('Link speed')).toBe('1000 Mbps, entered by the operator');
+
+    cleanup();
+    daemon = new FakeRunHistory([
+      storedRun({ ...run, id: 'read', linkSpeed: { mbps: 1000, source: 'reported' } }),
+    ]);
+    await renderHistory();
+    expect(field('Link speed')).toBe('1000 Mbps, reported by the driver');
+
+    cleanup();
+    daemon = new FakeRunHistory([
+      storedRun({
+        ...run,
+        id: 'lowered',
+        linkSpeed: { mbps: 100, source: 'entered', portMbps: 1000 },
+      }),
+    ]);
+    await renderHistory();
+    expect(field('Link speed')).toBe(
+      '100 Mbps, entered by the operator; the port reports 1000 Mbps',
+    );
+
+    cleanup();
+    daemon = new FakeRunHistory([
+      storedRun({
+        ...run,
+        id: 'made-up',
+        linkSpeed: { mbps: 5000, source: 'virtual', limit: 'halfDuplex', tagBytes: 4 },
+      }),
+    ]);
+    await renderHistory();
+    expect(field('Link speed')).toBe(
+      '5000 Mbps, reported by a virtual card. Half duplex: frames come back over the same link, so half its speed counts. VLAN: each frame carries 4 more bytes.',
+    );
+  });
+
   it('makes the report of the run that was picked, not of the newest', async () => {
     daemon.runs = [noVerdict, passed];
     captureDownloads();

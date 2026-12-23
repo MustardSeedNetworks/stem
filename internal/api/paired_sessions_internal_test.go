@@ -7,6 +7,8 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/netip"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -80,12 +82,19 @@ func (f *broadcastReflector) answering() refsession.FrameKey {
 // pairedWith serves paired sessions with f and returns the test master's code.
 func pairedWith(t *testing.T, f *broadcastReflector) pairing.Code {
 	t.Helper()
+	return pairedOver(t, f, 1000)
+}
+
+// pairedOver is pairedWith on a link of linkMbps, or 0 for an unknown one.
+func pairedOver(t *testing.T, f *broadcastReflector, linkMbps float64) pairing.Code {
+	t.Helper()
 	ln, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
 	sessions := &pairedSessions{
 		reflector: func() broadcaster { return f },
+		linkMbps:  func(*refsession.Session) float64 { return linkMbps },
 		halt:      func() { f.set(func() { f.stopped = true }) },
 		every:     time.Millisecond,
 	}
@@ -221,7 +230,7 @@ func TestAPairedSessionNeedsTheReflectorAtThePeer(t *testing.T) {
 				}
 				exec := &countingExecutor{}
 				_, runErr := s.executeOne(exec, runDevice{}, testType, &modtypes.TestConfig{
-					Interface: iface, Peer: "127.0.0.1",
+					Interface: iface, Peer: "127.0.0.1", LinkBps: 1_000_000_000,
 					Params: map[string]any{"frame_size": uint32(64), "bottleneck_mbps": 100.0},
 				})
 				return exec, runErr
@@ -346,7 +355,7 @@ func newTwoDevices(t *testing.T) *twoDevices {
 	}
 	s := newTestServer(t)
 	s.dataplaneAvailability = func() (bool, string) { return true, "" }
-	s.lineRateBps = func(string) uint64 { return 1e9 }
+	s.UseLineRateForTest(1e9)
 	d := &twoDevices{s: s, iface: ifaces[0].Name, codes: map[string]pairing.Code{}}
 	d.oslo, d.bergen = d.add(t, "Oslo", "192.0.2.10"), d.add(t, "Bergen", "192.0.2.11")
 	loopback := loopbackInterface(t)
@@ -552,5 +561,37 @@ func TestAFailedSessionSaysWhatToDo(t *testing.T) {
 		if !strings.Contains(failure.Message, want) || failure.Hint == "" || stepFailureText(err) != failure.Message {
 			t.Errorf("%v: %+v, want a message with %q and a hint", err, failure, want)
 		}
+	}
+}
+
+// The slower of the two links counts: a reflector refuses what its own does not carry.
+func TestASessionIsHeldToTheReflectorsLink(t *testing.T) {
+	for _, tc := range []struct {
+		linkMbps float64
+		want     refsession.Reason
+	}{{8, ""}, {7.9, refsession.ReasonLink}, {0, refsession.ReasonLinkUnknown}} {
+		client, err := openBroadcast(t, pairedOver(t, &broadcastReflector{}, tc.linkMbps))
+		refused, _ := errors.AsType[*refsession.RefusedError](err)
+		switch {
+		case tc.want == "" && err != nil:
+			t.Errorf("8 Mbps over a link of %g: %v", tc.linkMbps, err)
+		case tc.want != "" && (refused == nil || refused.Reason != tc.want || refused.Limit != tc.linkMbps):
+			t.Errorf("8 Mbps over a link of %g: %v, want %s", tc.linkMbps, err, tc.want)
+		}
+		if err == nil {
+			_ = client.Close()
+		}
+	}
+}
+
+func TestInterfaceWithAnAddress(t *testing.T) {
+	if name := interfaceWith(
+		netip.MustParseAddr("127.0.0.1"),
+	); !strings.HasPrefix(name, "lo") &&
+		runtime.GOOS != "windows" {
+		t.Errorf("127.0.0.1 is on %q", name)
+	}
+	if name := interfaceWith(netip.MustParseAddr("192.0.2.77")); name != "" {
+		t.Errorf("an address of no interface is on %q", name)
 	}
 }

@@ -425,8 +425,11 @@ func TestASessionHasNoMoreStreamsThanItAskedFor(t *testing.T) {
 // let a test measure 100 % loss.
 func TestAReflectorThatIsNotReadyRefusesTheSession(t *testing.T) {
 	ready := false
-	r := startPrepared(t, func(*refsession.Session) (refsession.Reason, bool) {
-		return refsession.ReasonIdle, ready
+	r := startPrepared(t, func(*refsession.Session) *refsession.RefusedError {
+		if ready {
+			return nil
+		}
+		return &refsession.RefusedError{Reason: refsession.ReasonIdle}
 	})
 	_, err := refsession.Open(t.Context(), r.code, tcpRequest())
 	refusedFor(t, err, refsession.ReasonIdle)

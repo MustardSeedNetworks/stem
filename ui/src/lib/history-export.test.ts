@@ -10,7 +10,7 @@ const stamps = {
   completedAt: '2026-08-17T11:00:05Z',
   duration: 5000,
 };
-const stampCells = '2026-08-17T11:00:00Z,2026-08-17T11:00:05Z,5000';
+const stampCells = '2026-08-17T11:00:00Z,2026-08-17T11:00:05Z,5000,,,';
 
 const passed: HistoricalResult = {
   ...build,
@@ -21,6 +21,7 @@ const passed: HistoricalResult = {
   startedAt: '2026-08-17T09:58:00Z',
   completedAt: '2026-08-17T10:00:00Z',
   duration: 120000,
+  linkSpeed: { mbps: 1000, source: 'entered', portMbps: 2500 },
   verdict: 'pass',
   metrics: { throughput_mbps: 940, frame_size: 1518 },
 };
@@ -54,8 +55,8 @@ describe('historyToCsv', () => {
     const lines = parse(historyToCsv([passed, failed, noVerdict]));
 
     expect(lines).toEqual([
-      'id,testType,module,status,verdict,startedAt,completedAt,durationMs,error,frame_size,latency_us,loss_pct,throughput_mbps',
-      '2026-08-17T10:00:00Z-RFC 2544,RFC 2544,benchmark,completed,PASS,2026-08-17T09:58:00Z,2026-08-17T10:00:00Z,120000,,1518,,,940',
+      'id,testType,module,status,verdict,startedAt,completedAt,durationMs,linkSpeedMbps,linkSpeedSource,linkSpeedPortMbps,error,frame_size,latency_us,loss_pct,throughput_mbps',
+      '2026-08-17T10:00:00Z-RFC 2544,RFC 2544,benchmark,completed,PASS,2026-08-17T09:58:00Z,2026-08-17T10:00:00Z,120000,1000,entered,2500,,1518,,,940',
       `2026-08-17T11:00:00Z-Y.1564,Y.1564,servicetest,error,FAIL,${stampCells},"peer unreachable, ""no reply""",,-1,-0.5,`,
       `no-verdict,Traffic,trafficgen,stopped,,${stampCells},,,,,`,
     ]);
@@ -101,7 +102,7 @@ describe('historyToCsv', () => {
     };
 
     expect(parse(historyToCsv([run]))).toEqual([
-      'id,testType,module,status,verdict,startedAt,completedAt,durationMs,error,criteria.maxLatencyNs,latencyMaxNs,overallPassed',
+      'id,testType,module,status,verdict,startedAt,completedAt,durationMs,linkSpeedMbps,linkSpeedSource,linkSpeedPortMbps,error,criteria.maxLatencyNs,latencyMaxNs,overallPassed',
       `run-1,tsn_latency,certify,failed,FAIL,${stampCells},too slow,1000,2000,false`,
       `run-1,udp_probe,measure,skipped,,${stampCells},,,,`,
     ]);
@@ -115,7 +116,7 @@ describe('historyToCsv', () => {
     );
 
     expect(lines[0]).toBe(
-      'id,testType,module,status,verdict,startedAt,completedAt,durationMs,error,d,note',
+      'id,testType,module,status,verdict,startedAt,completedAt,durationMs,linkSpeedMbps,linkSpeedSource,linkSpeedPortMbps,error,d,note',
     );
     expect(lines[1]).toBe(
       `no-verdict,Traffic,trafficgen,stopped,,${stampCells},"'=HYPERLINK(""http://x"")",-3,'@SUM(A1)`,
@@ -130,7 +131,7 @@ describe('historyToCsv', () => {
 
   it('writes only the header when there is no history', () => {
     expect(parse(historyToCsv([]))).toEqual([
-      'id,testType,module,status,verdict,startedAt,completedAt,durationMs,error',
+      'id,testType,module,status,verdict,startedAt,completedAt,durationMs,linkSpeedMbps,linkSpeedSource,linkSpeedPortMbps,error',
     ]);
   });
 });

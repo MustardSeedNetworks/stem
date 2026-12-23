@@ -14,6 +14,7 @@
 import { skipSetupWizard } from '@mustardseednetworks/ui-shared/e2e/auth';
 import { expect } from '@playwright/test';
 import { test } from './fixtures';
+import { chooseInterface } from './helpers/daemon';
 import { useRole } from './helpers/role';
 
 /**
@@ -77,10 +78,7 @@ test.describe('a Pro module on Free', () => {
     await page.goto('/tests/benchmark', { waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('module-gate')).toBeVisible({ timeout: 20000 });
 
-    const iface = page.getByTestId('interface-select');
-    const value = await iface.locator('option').nth(1).getAttribute('value');
-    expect(value, 'daemon reported no interfaces to select').toBeTruthy();
-    await iface.selectOption(value as string);
+    await chooseInterface(page);
     await page.getByTestId('peer-input').fill('192.0.2.10');
 
     const start = page.getByTestId('start-test-button');

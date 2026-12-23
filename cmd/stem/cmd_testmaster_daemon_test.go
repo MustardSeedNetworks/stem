@@ -240,7 +240,7 @@ func TestEveryCLISurfaceCarriesTheVerdict(t *testing.T) {
 					result.Verdict, result.Steps[0].Status, tc.judgement.Verdict, tc.status)
 			}
 
-			want := "criteria.maxLatencyNs,maxRateMbps,reason,status,testType,verdict\n1000000,985.25," + tc.judgement.Reason + "," +
+			want := "criteria.maxLatencyNs,linkSpeedMbps,linkSpeedSource,maxRateMbps,reason,status,testType,verdict\n1000000,1000,reported,985.25," + tc.judgement.Reason + "," +
 				tc.status + ",tsn_latency," + string(
 				tc.judgement.Verdict,
 			)
