@@ -3,6 +3,7 @@
 package main
 
 import (
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -105,8 +106,10 @@ func TestPolicyIsDocumented(t *testing.T) {
 		t.Error("POST /api/v1/test/start documents no CSRF 403")
 	}
 	security, _ := start["security"].([]any)
-	if len(security) != 1 || security[0].(map[string]any)["CsrfToken"] == nil {
-		t.Errorf("POST /api/v1/test/start security = %v, want BearerAuth + CsrfToken", start["security"])
+	if len(security) != 2 || security[0].(map[string]any)["CsrfToken"] == nil ||
+		security[1].(map[string]any)["ApiToken"] == nil || len(security[1].(map[string]any)) != 1 {
+		t.Errorf("POST /api/v1/test/start security = %v, want BearerAuth + CsrfToken, or ApiToken alone",
+			start["security"])
 	}
 
 	login := op("/api/v1/auth/login", "post")
@@ -133,5 +136,59 @@ func TestRunWritesTheCommittedDocument(t *testing.T) {
 	}
 	if string(got) != string(committed) {
 		t.Error("docs/openapi.yaml is stale; run `make openapi`")
+	}
+}
+
+// TestAccessIsDocumented: every operation says what an API token may do there.
+func TestAccessIsDocumented(t *testing.T) {
+	paths := generated(t)
+	for operation, want := range map[string]string{
+		"get /api/v1/stats":           "scope `read` or `run`",
+		"post /api/v1/test/start":     "scope `run`",
+		"delete /api/v1/runs":         "API tokens are refused",
+		"post /api/v1/auth/login":     "API tokens are refused",
+		"post /api/v1/tokens":         "API tokens are refused",
+		"get /api/v1/capabilities":    "Needs no sign-in",
+		"get /api/v1/reflector/stats": "scope `read` or `run`",
+	} {
+		method, path, _ := strings.Cut(operation, " ")
+		documented, _ := paths[path][method].(map[string]any)
+		if text, _ := documented["description"].(string); !strings.Contains(text, want) {
+			t.Errorf("%s: the description %q does not say %q", operation, text, want)
+		}
+	}
+	for path, item := range paths {
+		for method, value := range item {
+			operation, ok := value.(map[string]any)
+			if !ok {
+				continue // "parameters"
+			}
+			text, _ := operation["description"].(string)
+			if !strings.Contains(text, "API tokens") && !strings.Contains(text, "Needs no sign-in") {
+				t.Errorf("%s %s does not say what an API token may do", method, path)
+			}
+		}
+	}
+}
+
+// TestBodiesNameServedRoutes: a body for a route that is gone fails the generator.
+func TestBodiesNameServedRoutes(t *testing.T) {
+	source := []byte("preamble: {components: {}}\noperations: {}\n")
+	_, err := describe(source, api.RouteManifest(), map[string]api.OperationBodies{"GET /gone": {Status: 200}})
+	if err == nil || !strings.Contains(err.Error(), "GET /gone") {
+		t.Errorf("describe = %v, want it to name GET /gone", err)
+	}
+}
+
+// TestAFileIsDescribedByItsType: an answer that is no JSON names its media type.
+func TestAFileIsDescribedByItsType(t *testing.T) {
+	operation := map[string]any{}
+	body := api.OperationBodies{Request: api.TestStartRequest{}, Status: http.StatusOK, File: "application/pdf"}
+	if err := describeBodies(operation, body, map[string]any{}); err != nil {
+		t.Fatal(err)
+	}
+	answer := operation["responses"].(map[string]any)["200"].(map[string]any)["content"].(map[string]any)
+	if _, ok := answer["application/pdf"]; !ok || len(answer) != 1 {
+		t.Errorf("the answer is described as %v, want application/pdf alone", answer)
 	}
 }

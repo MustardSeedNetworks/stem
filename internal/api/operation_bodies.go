@@ -1,0 +1,46 @@
+// SPDX-License-Identifier: BUSL-1.1
+
+package api
+
+import (
+	"net/http"
+
+	"github.com/MustardSeedNetworks/stem/internal/netif"
+	"github.com/MustardSeedNetworks/stem/internal/runstore"
+)
+
+// OperationBodies is what one operation takes and what it answers when it
+// succeeds, as zero values of the Go types. cmd/stem-openapi publishes their
+// schemas.
+type OperationBodies struct {
+	// Request is nil for an operation that takes no body.
+	Request any
+	Status  int
+	// Answer is nil when Status has no JSON body.
+	Answer any
+	// File is the media type of an answer that is a file, such as
+	// application/pdf. It has no Answer.
+	File string
+}
+
+// Bodies lists the bodies of the operations a script uses, keyed "<METHOD>
+// <path>" as the route table names them. Every operation that an API token
+// reaches has an entry; TestEveryTokenOperationIsDescribed holds that.
+func Bodies() map[string]OperationBodies {
+	return map[string]OperationBodies{
+		"GET /health/live":         {Status: http.StatusOK, Answer: LivenessResponse{}},
+		"GET /health/ready":        {Status: http.StatusOK, Answer: ReadinessResponse{}},
+		"GET /api/v1/health":       {Status: http.StatusOK, Answer: HealthResponse{}},
+		"GET /api/v1/capabilities": {Status: http.StatusOK, Answer: CapabilitiesResponse{}},
+
+		"GET /api/v1/interfaces":      {Status: http.StatusOK, Answer: []netif.InterfaceInfo{}},
+		"GET /api/v1/stats":           {Status: http.StatusOK, Answer: Stats{}},
+		"GET /api/v1/reflector/stats": {Status: http.StatusOK, Answer: ReflectorStats{}},
+
+		"POST /api/v1/test/start": {Request: TestStartRequest{}, Status: http.StatusOK, Answer: TestStartResponse{}},
+		"POST /api/v1/test/stop":  {Status: http.StatusOK, Answer: StatusResponse{}},
+		"GET /api/v1/test/result": {Status: http.StatusOK, Answer: TestResultResponse{}},
+		"GET /api/v1/runs":        {Status: http.StatusOK, Answer: RunList{}},
+		"GET /api/v1/runs/{id}":   {Status: http.StatusOK, Answer: runstore.Record{}},
+	}
+}
