@@ -48,6 +48,9 @@ func showTCP(p *page, rows []row) error {
 			return p.unit(p.figure(d.AchievableMbps, rateDecimals, nearest), "mbps")
 		}),
 		both("transferTimeRatio", func(d tcptest.Direction) string {
+			if d.GoodputMbps <= 0 {
+				return p.say("notMeasured")
+			}
 			return p.apart(d.TransferTimeRatio, 1, rateDecimals, up)
 		}),
 		both("efficiency", sender(func(d tcptest.Direction) string { return pct(d.EfficiencyPct, down) })),
@@ -105,13 +108,17 @@ func (p *page) tcpLimits(m *tcptest.Result) {
 		tcptest.Direction
 
 		name      string
-		explained bool
+		explained string
 	}{
 		{m.Upstream, "column.toReflector", upExplained},
 		{m.Downstream, "column.fromReflector", downExplained},
 	} {
 		at := lowerFirst(p.say(way.name))
-		ratio.add(way.TransferTimeRatio, at, p.outcomeOf(way.TransferTimeRatio <= ratio.allowed, false, way.explained))
+		ratio.add(
+			way.TransferTimeRatio,
+			at,
+			p.outcomeOf(way.TransferTimeRatio <= ratio.allowed, false, way.explained != ""),
+		)
 		if way.SenderMeasured {
 			efficiency.add(way.EfficiencyPct, at, p.outcomeOf(way.EfficiencyPct >= efficiency.allowed, !both, false))
 		}
@@ -127,5 +134,13 @@ func (p *page) tcpLimits(m *tcptest.Result) {
 	}
 	if len(given) > 0 {
 		p.limits(given...)
+	}
+	if len(p.misses) == 0 {
+		return // the verdict gives the reason itself
+	}
+	for _, text := range []string{upExplained, downExplained} {
+		if text != "" {
+			p.note(p.recordedReason(text))
+		}
 	}
 }

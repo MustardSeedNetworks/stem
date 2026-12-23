@@ -445,11 +445,19 @@ func fixtures() map[string][]measured {
 				r.Upstream.GoodputMbps, r.Upstream.TransferTimeRatio = 24.1, 3.91
 				r.Upstream.SendBufferBytes, r.Upstream.SendBufferAtLimit = 131072, true
 				r.Downstream.EfficiencyPct, r.Downstream.RetransmittedBytes = 98.94, 3860000
+				r.Downstream.BusyPct = 40 // needs no explanation: it was fast enough
 			}),
 		}},
 		"rfc6349_throughput_one_side": {{
 			testType: "rfc6349_throughput", config: tcpConfig(), criteria: tcpCriteria(),
 			data: tcpResult(func(r *tcptest.Result) { r.Downstream = unmeasuredSender(r.Downstream) }),
+		}},
+		"rfc6349_throughput_no_data": {{
+			testType: "rfc6349_throughput", config: tcpConfig(), criteria: tcpCriteria(),
+			data: tcpResult(func(r *tcptest.Result) {
+				r.Downstream = unmeasuredSender(r.Downstream)
+				r.Downstream.GoodputMbps, r.Downstream.TransferTimeRatio = 0, 0
+			}),
 		}},
 		"rfc6349_throughput_ungraded": {{
 			testType: "rfc6349_throughput", config: api.TestConfig{RFC6349: &api.RFC6349TestConfig{}},

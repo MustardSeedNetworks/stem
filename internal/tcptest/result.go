@@ -193,11 +193,17 @@ func (r *Result) ways() [2]way {
 	}
 }
 
-// Explained says, to the reflector and from it, whether a computer and not the path
-// explains a transfer time ratio above limit.
-func (r *Result) Explained(limit float64) (bool, bool) {
-	ways := r.ways()
-	return ways[0].explanation(limit) != "", ways[1].explanation(limit) != ""
+// Explained says, to the reflector and from it, what a computer and not the path did
+// to cause a transfer time ratio above limit. It is empty where the path did, or where
+// the ratio is within limit.
+func (r *Result) Explained(limit float64) (string, string) {
+	var said [2]string
+	for i, w := range r.ways() {
+		if text := w.explanation(limit); text != "" && w.TransferTimeRatio > limit {
+			said[i] = w.name + ", " + text
+		}
+	}
+	return said[0], said[1]
 }
 
 // Judge judges both directions by the operator's limits.

@@ -107,6 +107,16 @@ func TestTheVerdict(t *testing.T) {
 		"never sampled, and no limit on it": {
 			Limits{MaxTransferTimeRatio: 1.2}, with(func(d *Direction) { d.RTTSamples = 0 }), modtypes.VerdictPass, "",
 		},
+		"a computer that was not busy, and a transfer within its limit": {
+			all, with(func(d *Direction) { d.BusyPct = 40 }), modtypes.VerdictPass, "",
+		},
+		"a slow path from a sender that measures nothing": {
+			Limits{MaxTransferTimeRatio: 1.2},
+			with(func(d *Direction) {
+				*d = Direction{GoodputMbps: 40, AchievableMbps: 95, TransferTimeRatio: 2.4, BDPBytes: d.BDPBytes}
+			}),
+			modtypes.VerdictFail, "2.40 times the ideal",
+		},
 		"the sender's buffer held TCP back": {
 			all, with(func(d *Direction) {
 				d.TransferTimeRatio, d.BufferLimitedPct, d.SendBufferBytes = 2.3, 98, 60_000
