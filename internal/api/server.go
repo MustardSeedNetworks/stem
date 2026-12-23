@@ -82,6 +82,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -265,14 +266,11 @@ var (
 	errInvalidAuthHeader = errors.New("invalid authorization header")
 )
 
-// getDataDir returns the application data directory.
-// Uses STEM_DATA_DIR environment variable, defaults to current directory.
-func getDataDir() string {
-	dataDir := os.Getenv("STEM_DATA_DIR")
-	if dataDir == "" {
-		dataDir = "."
-	}
-	return dataDir
+// getDataDir returns the application data directory: STEM_DATA_DIR, or the current
+// directory, which is where the packaged service runs. It is absolute, because the
+// stores that hold secrets refuse a relative path.
+func getDataDir() (string, error) {
+	return filepath.Abs(os.Getenv("STEM_DATA_DIR"))
 }
 
 // serveFallbackUIPage handles "/" when the embedded UI sub-FS failed to
@@ -313,7 +311,11 @@ func NewServer(listen ListenAddr, interfaces ifapproval.Store) (*Server, error) 
 	// Before anything under the data directory is opened or created: an update
 	// that was cut off can leave it with entries missing, which would read as a
 	// new install.
-	if err := update.CheckState(updatepolicy.Product(), getDataDir()); err != nil {
+	dataDir, err := getDataDir()
+	if err != nil {
+		return nil, fmt.Errorf("find the data directory: %w", err)
+	}
+	if err = update.CheckState(updatepolicy.Product(), dataDir); err != nil {
 		return nil, err
 	}
 
@@ -356,7 +358,6 @@ func NewServer(listen ListenAddr, interfaces ifapproval.Store) (*Server, error) 
 	// anything under it is touched: the port is not the guard, since the
 	// +1..+9 fallback lets a second `stem web` bind a neighbour, and opening
 	// the setup-code directory removes a code file a live daemon left there.
-	dataDir := getDataDir()
 	lock, err := instance.Acquire(dataDir)
 	if err != nil {
 		return nil, err

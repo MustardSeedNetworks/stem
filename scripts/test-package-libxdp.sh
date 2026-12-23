@@ -6,7 +6,8 @@
 #
 # This installs the package, and has the service run one short test over a veth
 # pair: with libxdp on AF_XDP, without it on AF_PACKET, and on AF_XDP again once
-# it is back, without a restart. Needs sudo, systemd, apt, a CGO build in
+# it is back, without a restart. It also turns pairing on, and checks that the port
+# of paired tests answers. Needs sudo, systemd, apt, a CGO build in
 # bin/stem, and a host that has no Stem: it purges the package afterwards.
 set -eu
 
@@ -79,7 +80,8 @@ PY
 go run github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.2 package -f "$run_dir/nfpm.yaml" -p deb -t "$run_dir/stem.deb"
 sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y -q "$run_dir/stem.deb"
 sudo systemctl stop stem
-installed setup --updates off --generate-password >"$run_dir/setup.txt"
+head -c 18 /dev/urandom | base64 >"$run_dir/password"
+installed setup --username admin --updates off --password-stdin <"$run_dir/password" >/dev/null
 sudo systemctl start stem
 wait_ready curl -skf https://127.0.0.1:8444/health/ready
 
@@ -104,6 +106,48 @@ in_netns "$repo_dir/bin/stem" reflect -i "$far" >"$run_dir/reflect.log" 2>&1 &
 installed license --trial
 installed interface approve "$near"
 
+# session_port checks that the installed reflector answers the port of paired tests.
+# The service runs in its data directory without STEM_DATA_DIR, as no other test does.
+session_port() {
+  if ! timeout 5 python3 -c 'import socket; socket.create_connection(("192.0.2.5", 3842), 5)'; then
+    printf '%s: port 3842 does not answer\n' "$1" >&2
+    exit 1
+  fi
+  printf 'ok: %s: port 3842 answers\n' "$1"
+}
+
+python3 - "$run_dir/password" <<'PY'
+import json
+import ssl
+import sys
+import urllib.request
+
+# The service made its own certificate.
+context = ssl._create_unverified_context()
+headers = {"Content-Type": "application/json"}
+
+
+def call(method, path, body=None):
+    request = urllib.request.Request(
+        "https://127.0.0.1:8444" + path,
+        method=method,
+        data=None if body is None else json.dumps(body).encode(),
+        headers=headers,
+    )
+    with urllib.request.urlopen(request, context=context) as answer:
+        return json.load(answer)
+
+
+with open(sys.argv[1], encoding="utf-8") as f:
+    password = f.read().strip()
+login = call("POST", "/api/v1/auth/login", {"username": "admin", "password": password})
+headers["Authorization"] = "Bearer " + login["token"]
+headers["X-Csrf-Token"] = call("GET", "/api/v1/auth/csrf-token")["token"]
+headers["X-Stem-Step-Up"] = call("POST", "/api/v1/auth/step-up", {"password": password})["token"]
+call("POST", "/api/v1/reflector/pairing", {"host": "192.0.2.5"})
+PY
+session_port 'pairing turned on'
+
 # expect WHAT PATH REASON runs a test and compares the path its frames took. The
 # verdict does not matter here.
 expect() {
@@ -127,6 +171,7 @@ if ldconfig -p | grep -q 'libxdp\.so\.1 '; then
 fi
 sudo systemctl restart stem
 wait_ready curl -skf https://127.0.0.1:8444/health/ready
+session_port 'after a restart'
 installed version
 expect 'without libxdp' af_packet library_missing
 
