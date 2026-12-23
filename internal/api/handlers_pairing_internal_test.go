@@ -391,7 +391,8 @@ func TestForgettingThePairingOfADeviceThatIsGone(t *testing.T) {
 	if err := c.s.pairings.SaveDevice("GONE", code); err != nil {
 		t.Fatal(err)
 	}
-	if w := send(t, c.s, http.MethodDelete, "/api/v1/devices/GONE/pairing", c.bearer, "", nil); w.Code != http.StatusNoContent {
+	w := send(t, c.s, http.MethodDelete, "/api/v1/devices/GONE/pairing", c.bearer, "", nil)
+	if w.Code != http.StatusNoContent {
 		t.Errorf("status %d: %s", w.Code, w.Body)
 	}
 	if _, err := c.s.pairings.Device("GONE"); !errors.Is(err, pairing.ErrNotPaired) {

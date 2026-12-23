@@ -298,7 +298,8 @@ func (*recordingExecutor) Close()    {}
 // the switch losing them.
 func TestATestWhoseSessionEndedHasNoResult(t *testing.T) {
 	session := &endedSession{}
-	s := &Server{reflectorSession: func(runDevice, string, *modtypes.TestConfig) (pairedSession, error) { return session, nil }}
+	s := &Server{}
+	s.reflectorSession = func(runDevice, string, *modtypes.TestConfig) (pairedSession, error) { return session, nil }
 	exec := &recordingExecutor{cancelled: make(chan struct{})}
 	result, err := s.executeOne(exec, runDevice{}, certify.TestRFC2889Broadcast, &modtypes.TestConfig{Params: map[string]any{}})
 	if result != nil || err == nil || !strings.Contains(stepFailureText(err), "code replaced") {

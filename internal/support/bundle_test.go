@@ -6,14 +6,20 @@ import (
 	"archive/tar"
 	"bytes"
 	"compress/gzip"
+	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/MustardSeedNetworks/roots/pkg/credstore"
+	"github.com/MustardSeedNetworks/stem/internal/apitoken"
+	"github.com/MustardSeedNetworks/stem/internal/pairing"
 	"github.com/MustardSeedNetworks/stem/internal/support"
 )
 
@@ -151,6 +157,66 @@ func TestBundleCarriesNoCredential(t *testing.T) {
 	if got := files["environment.txt"]; !strings.Contains(got, "STEM_LOG_LEVEL=debug") ||
 		!strings.Contains(got, "STEM_JWT_SECRET (set)") || strings.Contains(got, "HOME") {
 		t.Errorf("environment.txt = %q", got)
+	}
+}
+
+// Whatever wrote a device's secret to the log, and however, the bundle does not
+// carry it. The words around it name no credential, so only its value or shape can
+// give it away to the scrubber.
+func TestBundleCarriesNoDeviceSecretInAnyForm(t *testing.T) {
+	trust, err := credstore.ProcessTrust()
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := realTempDir(t)
+	_, code, err := pairing.NewStore(realTempDir(t), trust).Create("192.0.2.10:3842", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = pairing.NewStore(dir, trust).SaveDevice("OSLO1", code); err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := code.Encode()
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw := code.Secret.Reveal()
+	list, err := json.Marshal([32]byte(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	forms := map[string]string{
+		"bytes":              string(raw),
+		"quoted":             fmt.Sprintf("%q", raw),
+		"base64":             base64.StdEncoding.EncodeToString(raw),
+		"base64, no padding": base64.RawStdEncoding.EncodeToString(raw),
+		"base64url":          base64.RawURLEncoding.EncodeToString(raw),
+		"base64url, padded":  base64.URLEncoding.EncodeToString(raw),
+		"hex":                hex.EncodeToString(raw),
+		"upper-case hex":     fmt.Sprintf("%X", raw),
+		"numbers":            fmt.Sprint(raw),
+		"JSON numbers":       string(list),
+		"pairing code":       encoded,
+	}
+	const apiToken = apitoken.Prefix + "0123456789abcdefABCDEF"
+	for name, form := range forms {
+		t.Run(name, func(t *testing.T) {
+			text := "seen " + form + " here"
+			var archive bytes.Buffer
+			if writeErr := support.WriteBundle(support.BundleOptions{
+				DataDir: dir, Log: []byte(text + "\nand " + apiToken), Status: []byte(text), Now: restoreTime(),
+			}, &archive); writeErr != nil {
+				t.Fatal(writeErr)
+			}
+			for file, body := range unpack(t, archive.Bytes()) {
+				if strings.Contains(body, strings.Trim(form, `"[]=`)) || strings.Contains(body, apiToken) {
+					t.Errorf("SECURITY: %s: %q", file, body)
+				}
+				if file == "logs/stem.log" && !strings.HasPrefix(body, "seen ") {
+					t.Errorf("the log lost its other words: %q", body)
+				}
+			}
+		})
 	}
 }
 

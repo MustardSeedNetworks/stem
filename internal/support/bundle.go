@@ -184,12 +184,12 @@ func collect(bundle *supportbundle.Bundle, options BundleOptions) error {
 		return addErr
 	}
 	if len(options.Status) > 0 {
-		if addErr := bundle.Add("status.json", string(options.Status)); addErr != nil {
+		if addErr := bundle.Add("status.json", scrubShapes(string(options.Status))); addErr != nil {
 			return addErr
 		}
 	}
 	if len(options.Log) > 0 {
-		return bundle.Add("logs/stem.log", string(options.Log))
+		return bundle.Add("logs/stem.log", scrubShapes(string(options.Log)))
 	}
 	return nil
 }
@@ -222,8 +222,8 @@ func secretFileValues(root *os.Root) []string {
 	return values
 }
 
-// devicePairingSecrets returns the secret of each device's pairing, as its file
-// spells it and in hexadecimal.
+// devicePairingSecrets returns the secret of each device's pairing in every form
+// that text could hold it in.
 func devicePairingSecrets(root *os.Root, names []string) []string {
 	var secrets []string
 	for _, name := range names {
@@ -234,11 +234,24 @@ func devicePairingSecrets(root *os.Root, names []string) []string {
 		for _, secret := range removed {
 			secrets = append(secrets, secret)
 			if raw, decodeErr := base64.StdEncoding.DecodeString(secret); decodeErr == nil {
-				secrets = append(secrets, hex.EncodeToString(raw))
+				secrets = append(secrets, byteForms(raw)...)
 			}
 		}
 	}
 	return secrets
+}
+
+// byteForms are the ways to write a value that is bytes: itself, base64 with each
+// alphabet and without padding, hexadecimal, and lists of numbers.
+func byteForms(raw []byte) []string {
+	numbers := fmt.Sprint(raw)
+	return []string{
+		string(raw),
+		base64.StdEncoding.EncodeToString(raw), base64.RawStdEncoding.EncodeToString(raw),
+		base64.URLEncoding.EncodeToString(raw), base64.RawURLEncoding.EncodeToString(raw),
+		hex.EncodeToString(raw), strings.ToUpper(hex.EncodeToString(raw)),
+		numbers, strings.ReplaceAll(numbers, " ", ","),
+	}
 }
 
 // inventory lists the state files present, by name, size and mode.

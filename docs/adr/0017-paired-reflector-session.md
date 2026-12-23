@@ -262,7 +262,9 @@ serves one session at a time.
   starts, and its record names both. If the device is removed or paired again during
   the run, the next paired step fails: "The device changed during the run." A new
   address does not change the pairing, and the run goes on at the address it started
-  with, where the same certificate is still required.
+  with, where the same certificate is still required. For a run without a paired test
+  the device in the record is only the one that was saved at that address when the run
+  started: nothing proves that it answered, and it may have been removed since.
 - **A pairing does not outlive its device.** Pairing, unpairing and removing hold one
   lock, and a pairing whose device is gone does not hold its reflector. When Stem
   starts it deletes the pairings of devices that are not in the list, but only if there
