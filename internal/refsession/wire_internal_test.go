@@ -109,7 +109,7 @@ func FuzzControl(f *testing.F) {
 			_ = theirs.Close()
 		}()
 		st := s.strangers.admit(ours, netip.MustParseAddr("192.0.2.1"), 1)
-		if proven := s.control(t.Context(), ours, st); proven != greets {
+		if proven := s.control(t.Context(), ours, st, func() {}); proven != greets {
 			t.Fatalf("proven = %t with the secret given: %t", proven, greets)
 		}
 		if s.Current() != nil {

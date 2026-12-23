@@ -181,7 +181,7 @@ func (s *Server) handle(ctx context.Context, st *stranger) {
 	if conn.SetDeadline(time.Now().Add(speakWithin)) != nil {
 		return
 	}
-	buffered := &bufferedConn{Conn: conn, r: bufio.NewReader(conn)}
+	buffered := &bufferedConn{Conn: conn, r: bufio.NewReader(conn), left: maxUnproven}
 	first, err := buffered.r.Peek(1)
 	if err != nil || conn.SetDeadline(time.Now().Add(authenticateWithin)) != nil {
 		return
@@ -198,10 +198,10 @@ func (s *Server) handle(ctx context.Context, st *stranger) {
 		})
 		if secure.HandshakeContext(ctx) == nil {
 			s.strangers.reached(st, secured)
-			proven = s.control(ctx, secure, st)
+			proven = s.control(ctx, secure, st, buffered.trust)
 		}
 	case streamPreface:
-		proven = s.admitStream(buffered, st)
+		proven = s.admitStream(buffered, st, buffered.trust)
 	}
 	if !proven && s.strangers.report(st, time.Now()) {
 		s.observer.Forbidden(st.from)
@@ -210,7 +210,7 @@ func (s *Server) handle(ctx context.Context, st *stranger) {
 
 // control authenticates a test master and runs its session. It returns whether the
 // connection proved itself.
-func (s *Server) control(ctx context.Context, conn net.Conn, st *stranger) bool {
+func (s *Server) control(ctx context.Context, conn net.Conn, st *stranger, trust func()) bool {
 	kind, body, err := readMessage(conn)
 	var h hello
 	if err != nil || kind != msgHello || decodeBody(body, &h) != nil {
@@ -220,9 +220,10 @@ func (s *Server) control(ctx context.Context, conn net.Conn, st *stranger) bool 
 		_ = writeMessage(conn, msgRefused, refusal{Reason: ReasonCredentials})
 		return false
 	}
-	if !s.strangers.leave(st) { // Dropped just now. The test master gets in on a retry.
+	if !s.strangers.leave(st) { // Dropped just now, so the test master tries again.
 		return true
 	}
+	trust()
 	if why, limit, ok := s.limits.check(h.Request); !ok {
 		_ = writeMessage(conn, msgRefused, refusal{Reason: why, Limit: limit})
 		return true
@@ -284,7 +285,7 @@ func (s *Server) begin(ctx context.Context, conn net.Conn, peer netip.Addr, r Re
 
 // admitStream takes a test stream that carries an unused token of the session in
 // progress and comes from its test master. Any other is closed without a word.
-func (s *Server) admitStream(conn net.Conn, st *stranger) bool {
+func (s *Server) admitStream(conn net.Conn, st *stranger, trust func()) bool {
 	var preface [1 + tokenSize]byte
 	if _, err := io.ReadFull(conn, preface[:]); err != nil {
 		return false
@@ -297,6 +298,7 @@ func (s *Server) admitStream(conn net.Conn, st *stranger) bool {
 	if !s.strangers.leave(st) {
 		return true
 	}
+	trust()
 	if conn.SetDeadline(session.Ends) != nil {
 		return true
 	}
@@ -311,13 +313,36 @@ func peerOf(conn net.Conn) (netip.Addr, bool) {
 	return address.Addr().Unmap(), err == nil
 }
 
+// maxUnproven is how much a connection may send before it has proved itself. A
+// handshake and the secret take some 3 KB. The TLS library would hold 64 KB of a
+// hello that never ends, and more while it grows.
+const maxUnproven = 16 << 10
+
+var errUnproven = errors.New("too much was sent before the secret")
+
 // bufferedConn is a connection whose first byte was looked at.
 type bufferedConn struct {
 	net.Conn
 
 	r *bufio.Reader
+	// left is how much more may be read; it does not count once trusted.
+	left    int
+	trusted bool
 }
 
-func (c *bufferedConn) Read(p []byte) (int, error) { return c.r.Read(p) }
+func (c *bufferedConn) Read(p []byte) (int, error) {
+	if c.trusted {
+		return c.r.Read(p)
+	}
+	if c.left == 0 {
+		return 0, errUnproven
+	}
+	n, err := c.r.Read(p[:min(len(p), c.left)])
+	c.left -= n
+	return n, err
+}
+
+// trust ends the limit. Only the goroutine that reads may call it.
+func (c *bufferedConn) trust() { c.trusted = true }
 
 var errEnded = errors.New("the session has ended")

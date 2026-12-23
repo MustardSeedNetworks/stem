@@ -22,6 +22,10 @@ const (
 	// an address, each reportEvery.
 	maxReported = 100
 	reportEvery = time.Minute
+
+	// secretWithin is how long after its handshake a connection may take to send the
+	// secret before it counts for no more than a silent one.
+	secretWithin = time.Second
 )
 
 // progress is how far a connection has come towards proving itself.
@@ -37,13 +41,20 @@ const (
 //
 // Nothing here locks the port or slows an address down. The secret cannot be
 // guessed, so either would stop nobody but the test master, whenever a stranger
-// wanted it to. What a stranger can use up is places. When there is none left, the
-// connection that has come the least far makes room, and the oldest of those. A test
-// master is as far as it can be within a round trip or two and then sends its secret
-// at once, so it gets in, on a retry at worst.
+// wanted it to. What a stranger can use up is places. When its address or network has
+// none left, the connection that has come the least far makes room, and the oldest of
+// those. When there is none left at all, that one is taken from the network that holds
+// the most. A test master sends its secret together with the end of its handshake, so
+// one that finishes the handshake and then says nothing counts as the least far soon.
+//
+// Other networks therefore cannot keep the test master out. A stranger at its own
+// address, or in its own /64 on IPv6, can, by finishing far more handshakes than strangersPerAddress within
+// secretWithin and keeping that up: some 1,300 a second, 20 ms away, began to win
+// against the retries of a test master.
 type strangers struct {
 	mu      sync.Mutex
-	waiting []*stranger // oldest first
+	waiting []*stranger          // oldest first
+	held    map[netip.Prefix]int // how many of them each network has
 
 	reported      map[netip.Addr]struct{}
 	reportedSince time.Time
@@ -54,8 +65,17 @@ type stranger struct {
 	network netip.Prefix // the hosts that count as one, for IPv6
 	conn    net.Conn
 	come    progress
+	since   time.Time // when it came so far
 	// dropped is that it had to make room for another.
 	dropped bool
+}
+
+// worth is how far st has come, for deciding who makes room.
+func (st *stranger) worth(now time.Time) progress {
+	if st.come == secured && now.Sub(st.since) > secretWithin {
+		return silent
+	}
+	return st.come
 }
 
 func networkOf(address netip.Addr) netip.Prefix {
@@ -73,46 +93,76 @@ func (s *strangers) admit(conn net.Conn, from netip.Addr, places int) *stranger 
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	st := &stranger{from: from, network: networkOf(from), conn: conn}
-	if len(s.waiting) >= places {
-		s.makeRoom(places, func(other *stranger) bool { return other.from == from })
-		s.makeRoom(max(places, strangersPerNetwork), func(other *stranger) bool { return other.network == st.network })
-		s.makeRoom(max(places, maxStrangers), func(*stranger) bool { return true })
+	now := time.Now()
+	if s.held[st.network] >= places {
+		s.makeRoom(places, now, func(other *stranger) bool { return other.from == from })
+		s.makeRoom(
+			max(places, strangersPerNetwork),
+			now,
+			func(other *stranger) bool { return other.network == st.network },
+		)
+	}
+	for len(s.waiting) >= max(places, maxStrangers) {
+		most := 0
+		for _, held := range s.held {
+			most = max(most, held)
+		}
+		drop, _ := s.leastFar(now, func(other *stranger) bool { return s.held[other.network] == most })
+		s.drop(drop)
+	}
+	if s.held == nil {
+		s.held = map[netip.Prefix]int{}
 	}
 	s.waiting = append(s.waiting, st)
+	s.held[st.network]++
 	return st
 }
 
 // makeRoom drops connections among those that match until one more fits in places.
-func (s *strangers) makeRoom(places int, match func(*stranger) bool) {
+func (s *strangers) makeRoom(places int, now time.Time, match func(*stranger) bool) {
 	for {
-		total, drop := 0, (*stranger)(nil)
-		for _, st := range s.waiting { // oldest first
-			if match(st) {
-				total++
-				if drop == nil || st.come < drop.come {
-					drop = st
-				}
-			}
-		}
+		drop, total := s.leastFar(now, match)
 		if total < places {
 			return
 		}
-		drop.dropped = true
-		_ = drop.conn.Close()
-		s.remove(drop)
+		s.drop(drop)
 	}
+}
+
+// leastFar is the connection to drop first among those that match, and how many do.
+func (s *strangers) leastFar(now time.Time, match func(*stranger) bool) (*stranger, int) {
+	var least *stranger
+	total := 0
+	for _, st := range s.waiting { // oldest first
+		if match(st) {
+			total++
+			if least == nil || st.worth(now) < least.worth(now) {
+				least = st
+			}
+		}
+	}
+	return least, total
+}
+
+func (s *strangers) drop(st *stranger) {
+	st.dropped = true
+	_ = st.conn.Close()
+	s.remove(st)
 }
 
 // reached records how far st has come.
 func (s *strangers) reached(st *stranger, come progress) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	st.come = come
+	st.come, st.since = come, time.Now()
 }
 
 func (s *strangers) remove(st *stranger) {
 	if i := slices.Index(s.waiting, st); i >= 0 {
 		s.waiting = slices.Delete(s.waiting, i, i+1)
+		if s.held[st.network]--; s.held[st.network] == 0 {
+			delete(s.held, st.network)
+		}
 	}
 }
 

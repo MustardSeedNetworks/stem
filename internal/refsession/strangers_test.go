@@ -308,3 +308,93 @@ func TestManyAddressesCannotKeepTheTestMasterOut(t *testing.T) {
 		})
 	}
 }
+
+// shaking finishes handshakes with the reflector at address, perSecond of them, and
+// says nothing after that. It returns a function that tells how many it finished.
+func shaking(t *testing.T, r *reflector, address string, perSecond int) func() int64 {
+	t.Helper()
+	code := r.code
+	code.Address = address
+	var finished atomic.Int64
+	due := time.NewTicker(time.Second / time.Duration(perSecond))
+	t.Cleanup(due.Stop)
+	var mu sync.Mutex
+	var open []net.Conn
+	hammer(t, func(ctx context.Context) {
+		select {
+		case <-ctx.Done():
+			return
+		case <-due.C:
+		}
+		conn, err := refsession.ShakeHandsForTest(ctx, code)
+		if err != nil {
+			return
+		}
+		finished.Add(1)
+		mu.Lock()
+		defer mu.Unlock()
+		if open = append(open, conn); len(open) > 4*keepOpen {
+			_ = open[0].Close()
+			open = open[1:]
+		}
+	})
+	return finished.Load
+}
+
+// Strangers who finish the handshake get as far as the test master does before its
+// secret. They hold a place for a second, not for the five that they may take.
+func TestFinishedHandshakesCannotKeepTheTestMasterOut(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		rtt       time.Duration
+		elsewhere bool // from 300 other addresses, not the test master's own
+		perSecond int
+	}{
+		{"its own address, 5 ms away", 5 * time.Millisecond, false, 160},
+		{"its own address, 20 ms away", 20 * time.Millisecond, false, 160},
+		{"its own address, 300 ms away", 300 * time.Millisecond, false, 160},
+		{"300 addresses, 20 ms away", 20 * time.Millisecond, true, 1000},
+		{"300 addresses, 300 ms away", 300 * time.Millisecond, true, 1000},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			l := listenForTwoHosts(t, "127.0.0.1:0")
+			r := serveOn(t, &fromMany{twoHosts: l}, generous(), nil)
+			address := r.code.Address
+			if tc.elsewhere {
+				address = l.other.Addr().String()
+			}
+			finished := shaking(t, r, address, tc.perSecond)
+			const fill = 2 * time.Second // for the places to run out
+			time.Sleep(fill)
+			t.Logf("%.0f handshakes a second", float64(finished())/fill.Seconds())
+			code := r.code
+			code.Address = faraway(t, r.code.Address, tc.rtt)
+			for range 4 {
+				started := time.Now()
+				_ = open(t, code, tcpRequest()).Close()
+				r.endedFor(t, refsession.ReasonFinished)
+				t.Logf("in after %v", time.Since(started).Round(time.Millisecond))
+			}
+		})
+	}
+}
+
+// A hello that never ends is cut off, not kept until the time is up.
+func TestAnEndlessHelloIsCutOff(t *testing.T) {
+	r := startReflector(t, generous())
+	conn := dial(t, r.code.Address)
+	const record = 8 << 10
+	hello := make([]byte, 5+record)
+	copy(hello, []byte{0x16, 3, 1, record >> 8, 0, 1, 0, 0xea, 0x60}) // a client hello of 60,000 bytes
+	started := time.Now()
+	for range 4 {
+		if _, err := conn.Write(hello); err != nil {
+			break
+		}
+		copy(hello[5:9], []byte{0, 0, 0, 0})
+	}
+	closedWithoutAWord(t, conn)
+	if took := time.Since(started); took > time.Second {
+		t.Errorf("the connection was kept for %v", took)
+	}
+}

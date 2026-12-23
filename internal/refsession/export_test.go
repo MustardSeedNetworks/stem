@@ -38,3 +38,10 @@ func GreetForTest(t *testing.T, code pairing.Code, request Request) net.Conn {
 func TryForTest(ctx context.Context, code pairing.Code, request Request) (*Client, error) {
 	return open(ctx, code, request)
 }
+
+// ShakeHandsForTest finishes the TLS handshake and says nothing after it.
+func ShakeHandsForTest(ctx context.Context, code pairing.Code) (net.Conn, error) {
+	config := httpserver.PinnedClientConfig(code.Fingerprint)
+	config.MinVersion = tls.VersionTLS13
+	return (&tls.Dialer{Config: config}).DialContext(ctx, "tcp", code.Address)
+}
