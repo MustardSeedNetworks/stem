@@ -15,6 +15,7 @@ import (
 	"testing"
 
 	"github.com/MustardSeedNetworks/stem/internal/services/orchestrator/dataplane"
+	"github.com/MustardSeedNetworks/stem/internal/tcptest"
 )
 
 // A result's data goes out in API answers, exports and backups as it is, so
@@ -31,6 +32,7 @@ func TestEveryMeasurementFieldHasAJSONName(t *testing.T) {
 		listed[typ.Name()] = true
 		requireJSONNames(t, typ, seen)
 	}
+	requireJSONNames(t, reflect.TypeFor[tcptest.Result](), seen) // the one result of another package
 	if got, want := slices.Sorted(maps.Keys(listed)), judgedTypes(t); !slices.Equal(got, want) {
 		t.Errorf("Results lists %v\nbut the package's results are %v", got, want)
 	}
@@ -55,7 +57,10 @@ func requireJSONNames(t *testing.T, typ reflect.Type, seen map[reflect.Type]bool
 		name, _, _ := strings.Cut(field.Tag.Get("json"), ",")
 		// An embedded struct has no name of its own: its fields stand among the others.
 		inlined := field.Anonymous && name == ""
-		if name != "-" && !inlined && !camelCase.MatchString(name) {
+		if name == "-" {
+			continue // It is never sent.
+		}
+		if !inlined && !camelCase.MatchString(name) {
 			t.Errorf("%s.%s has the JSON name %q, want one in camelCase", typ.Name(), field.Name, name)
 		}
 		requireJSONNames(t, field.Type, seen)

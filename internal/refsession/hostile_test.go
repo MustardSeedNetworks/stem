@@ -112,7 +112,7 @@ func TestAStreamNeedsItsConfirmation(t *testing.T) {
 	r := startReflector(t, generous())
 	code := r.code
 	code.Address = middle(t, code.Address, func(answer []byte) { answer[0] ^= 1 })
-	if stream, err := open(t, code, tcpRequest()).OpenStream(t.Context()); err == nil {
+	if stream, err := open(t, code, tcpRequest()).OpenStream(t.Context(), nil); err == nil {
 		_ = stream.Close()
 		t.Error("a stream was opened on another answer than the confirmation")
 	}

@@ -3,12 +3,15 @@
 package api_test
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"maps"
+	"net"
 	"reflect"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
 
 	"github.com/MustardSeedNetworks/stem/internal/api"
@@ -55,6 +58,17 @@ func settingBlocks() map[string]settingBlock {
 			base:    map[string]any{"frameSize": 128, "duration": 10, "warmup": 2, "acceptableLoss": 0.0},
 			changed: map[string]any{"frameSize": 256, "duration": 11, "warmup": 3, "acceptableLoss": 0.5},
 			tests:   []string{"rfc2889_forwarding", "rfc2889_broadcast"},
+		},
+		"rfc6349": {
+			base: map[string]any{
+				"bottleneckMbps": 100.0, "streams": 1, "duration": 10, "windowBytes": 65536,
+				"maxTransferTimeRatio": 1.5, "minEfficiencyPct": 90.0, "maxBufferDelayPct": 50.0,
+			},
+			changed: map[string]any{
+				"bottleneckMbps": 200.0, "streams": 2, "duration": 11, "windowBytes": 131072,
+				"maxTransferTimeRatio": 1.6, "minEfficiencyPct": 91.0, "maxBufferDelayPct": 51.0,
+			},
+			tests: []string{"rfc6349_throughput"},
 		},
 		"pathCheck": {
 			base: map[string]any{
@@ -217,6 +231,14 @@ func settingChangesTheRun(
 	)
 }
 
+type noStreams struct{}
+
+func (noStreams) Key() refsession.FrameKey { return refsession.FrameKey{} }
+
+func (noStreams) OpenStream(context.Context, func(syscall.RawConn) error) (net.Conn, error) {
+	return nil, net.ErrClosed
+}
+
 func with(base map[string]any, field string, value any) map[string]any {
 	changed := maps.Clone(base)
 	changed[field] = value
@@ -259,6 +281,7 @@ func givenToTheDataplane(t *testing.T, step api.TestStepRequest) []any {
 			t.Fatal(execErr)
 		}
 		cfg.Params[certify.ParamPairedSession] = refsession.FrameKey{1} // the daemon opens the session
+		cfg.Params[certify.ParamPairedStreams] = noStreams{}
 		if _, execErr = executor.Execute(step.TestType, cfg); execErr != nil {
 			t.Fatalf("%s: %v", step.TestType, execErr)
 		}

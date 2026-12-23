@@ -120,7 +120,7 @@ func TestExecutorModuleMethodsExternal(t *testing.T) {
 
 	// TestTypes.
 	testTypes := exec.TestTypes()
-	expectedCount := 5
+	expectedCount := 6
 	if len(testTypes) != expectedCount {
 		t.Errorf("TestTypes() returned %d types, want %d", len(testTypes), expectedCount)
 	}

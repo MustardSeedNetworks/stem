@@ -21,7 +21,9 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/apitoken"
 	"github.com/MustardSeedNetworks/stem/internal/campaign"
 	"github.com/MustardSeedNetworks/stem/internal/device"
+	"github.com/MustardSeedNetworks/stem/internal/services"
 	"github.com/MustardSeedNetworks/stem/internal/services/benchmark"
+	"github.com/MustardSeedNetworks/stem/internal/services/certify"
 	"github.com/MustardSeedNetworks/stem/internal/services/measure"
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 	dp "github.com/MustardSeedNetworks/stem/internal/services/orchestrator/dataplane"
@@ -555,17 +557,30 @@ func TestAProbeThatHangs(t *testing.T) {
 	}
 }
 
-// Only the paired reflector answers the broadcast test, so every device in the
-// list would pass on its answers.
-func TestACampaignCannotRunTheBroadcastTest(t *testing.T) {
+// Only the paired reflector answers these tests, so every device in the list would get
+// that reflector's result.
+func TestACampaignCannotRunATestThatNeedsPairing(t *testing.T) {
 	b := newCampaignBench(t)
 	if err := b.s.UsePairedReflectorForTest(); err != nil {
 		t.Fatal(err)
 	}
-	w := deviceCall(t, b.s, b.token, http.MethodPost, campaignsPath,
-		b.body(t, b.ids, `[{"testType":"rfc2889_broadcast"}]`))
-	if w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), "only the paired reflector answers it") {
-		t.Errorf("status %d, want 400 that says why: %s", w.Code, w.Body)
+	refused := 0
+	for _, module := range services.GetAllModules() {
+		for _, testType := range module.TestTypes() {
+			if !certify.NeedsPairing(testType) {
+				continue
+			}
+			refused++
+			w := deviceCall(t, b.s, b.token, http.MethodPost, campaignsPath,
+				b.body(t, b.ids, `[{"testType":"`+testType+`"}]`))
+			if w.Code != http.StatusBadRequest ||
+				!strings.Contains(w.Body.String(), testType+": only the paired reflector answers it") {
+				t.Errorf("%s: status %d, want 400 that says why: %s", testType, w.Code, w.Body)
+			}
+		}
+	}
+	if refused != 2 {
+		t.Errorf("%d tests need pairing, want the broadcast and the TCP test", refused)
 	}
 }
 
