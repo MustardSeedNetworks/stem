@@ -183,6 +183,7 @@ type Server struct {
 	authManager       *auth.Manager
 	currentModule     string
 	authLimiter       *ratelimit.RateLimiter              // Rate limiter for auth endpoints (5/min)
+	refreshLimiter    *ratelimit.RateLimiter              // Rate limiter for session renewal (30/min)
 	auditor           *logging.Auditor                    // Owns the failed-login tracker and its cleanup loop
 	apiLimiter        *ratelimit.RateLimiter              // Rate limiter for standard API endpoints (100/min)
 	listenConfig      httpserver.Config                   // the one HTTPS listener: port fallback, TLS, same-port redirect
@@ -469,6 +470,7 @@ func newLockedServer(
 	s.currentModule = ""
 	s.trustedProxies = trustedProxies
 	s.authLimiter = ratelimit.NewAuthRateLimiter(trustedProxies)
+	s.refreshLimiter = ratelimit.NewRefreshRateLimiter(trustedProxies)
 	s.auditor = logging.NewAuditor(trustedProxies)
 	s.apiLimiter = ratelimit.NewAPIRateLimiter(trustedProxies)
 	s.initTransport(listen)

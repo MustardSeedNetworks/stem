@@ -275,3 +275,24 @@ test('a renewal the daemon is too busy for keeps the session', async ({
   await page.getByTestId('auth-retry').click();
   await expect(rail(page, 'rail-sign-out')).toBeVisible();
 });
+
+test.describe('with the sign-in limit a customer has', () => {
+  // The suite raises the limit; this is the daemon's own default.
+  test.use({ daemonEnv: { STEM_AUTH_RATE_LIMIT: '5' } });
+
+  test('reloading the sign-in page does not use up the sign-in', async ({ page, daemon }) => {
+    const renewals: number[] = [];
+    page.on('response', (response) => {
+      if (response.url().endsWith('/api/v1/auth/refresh')) renewals.push(response.status());
+    });
+    for (let load = 0; load < 10; load++) {
+      await page.goto('/');
+      await expect(page.getByTestId('login-title')).toBeVisible();
+    }
+    // Each load asked whether there was a session to renew, and got an answer.
+    expect(renewals).toEqual(Array(10).fill(401));
+
+    await submitPassword(page, daemon.password);
+    await expect(rail(page, 'rail-sign-out')).toBeVisible();
+  });
+});

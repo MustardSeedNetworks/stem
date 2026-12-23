@@ -29,6 +29,12 @@ const (
 	// AuthRateLimitEnv optionally raises the authentication rate limit.
 	AuthRateLimitEnv = "STEM_AUTH_RATE_LIMIT"
 
+	// RefreshRateLimit is the rate limit for renewing a session. Every load
+	// of the page while signed out asks for one, so it has a budget of its
+	// own: spent from AuthRateLimit, five reloads refused the sign-in too.
+	// A refresh token is 32 random bytes, so this bounds load, not guessing.
+	RefreshRateLimit = 30
+
 	// APIRateLimit is the rate limit for standard API endpoints.
 	APIRateLimit = 100
 
@@ -64,6 +70,13 @@ func newRateLimiter(limit int, trusted fndratelimit.TrustedProxies) *RateLimiter
 // reverse proxy get their own bucket instead of sharing the proxy's.
 func NewAuthRateLimiter(trusted fndratelimit.TrustedProxies) *RateLimiter {
 	return newRateLimiter(authRateLimitFromEnv(), trusted)
+}
+
+// NewRefreshRateLimiter creates the rate limiter for session renewal: 30
+// requests per minute with a burst of 30, or AuthRateLimitEnv's limit when
+// that is higher.
+func NewRefreshRateLimiter(trusted fndratelimit.TrustedProxies) *RateLimiter {
+	return newRateLimiter(max(RefreshRateLimit, authRateLimitFromEnv()), trusted)
 }
 
 // NewAPIRateLimiter creates a rate limiter configured for standard API endpoints.

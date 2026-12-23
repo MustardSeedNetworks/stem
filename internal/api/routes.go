@@ -251,7 +251,8 @@ func (s *Server) authRoutes() []route.Route {
 		// refresh is checked only while the access token is still presented;
 		// its normal case has none, and SameSite=Strict cookies block the
 		// browser CSRF vector — accepted defense-in-depth edge, see ADR-0009.
-		{Path: "/api/v1/auth/refresh", Handler: s.handleAuthRefresh, Methods: post, CSRF: true, Limiter: limitAuth},
+		// Every signed-out page load calls it, so it spends its own budget.
+		{Path: "/api/v1/auth/refresh", Handler: s.handleAuthRefresh, Methods: post, CSRF: true, Limiter: limitRefresh},
 		// Password step-up (ADR-0013): the password again, for one action
 		// that changes the host. Counted by the sign-in lockout.
 		{

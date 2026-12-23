@@ -27,8 +27,9 @@ import (
 
 // Limiter names a route.Route.Limiter can select.
 const (
-	limitAuth = "auth" // authLimiter: credential and MFA endpoints (5/min)
-	limitAPI  = "api"  // apiLimiter: every other metered route (100/min)
+	limitAuth    = "auth"    // authLimiter: credential and MFA endpoints (5/min)
+	limitRefresh = "refresh" // refreshLimiter: session renewal (30/min)
+	limitAPI     = "api"     // apiLimiter: every other metered route (100/min)
 )
 
 // newRegistrar builds the Registrar over this server's policy.
@@ -45,8 +46,9 @@ func (s *Server) newRegistrar() *route.Registrar {
 		Scope:        s.scopeGate,
 		Feature:      s.featureGate,
 		Limiters: map[string]route.Middleware{
-			limitAuth: s.authLimiter.Middleware(rateLimited),
-			limitAPI:  s.apiLimiter.Middleware(rateLimited),
+			limitAuth:    s.authLimiter.Middleware(rateLimited),
+			limitRefresh: s.refreshLimiter.Middleware(rateLimited),
+			limitAPI:     s.apiLimiter.Middleware(rateLimited),
 		},
 	})
 }
@@ -92,9 +94,10 @@ func (s *Server) csrfSessionKey(r *http.Request) (string, bool) {
 // It is what cmd/stem-openapi documents.
 func RouteManifest() []route.Policy {
 	s := &Server{
-		authLimiter: ratelimit.NewAuthRateLimiter(fndratelimit.TrustedProxies{}),
-		apiLimiter:  ratelimit.NewAPIRateLimiter(fndratelimit.TrustedProxies{}),
-		csrfManager: csrf.NewManager(),
+		authLimiter:    ratelimit.NewAuthRateLimiter(fndratelimit.TrustedProxies{}),
+		refreshLimiter: ratelimit.NewRefreshRateLimiter(fndratelimit.TrustedProxies{}),
+		apiLimiter:     ratelimit.NewAPIRateLimiter(fndratelimit.TrustedProxies{}),
+		csrfManager:    csrf.NewManager(),
 	}
 	defer s.csrfManager.Stop()
 	reg := s.newRegistrar()
