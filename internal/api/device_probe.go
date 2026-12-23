@@ -153,11 +153,7 @@ func (s *Server) identify(ctx context.Context, id string, target device.Target) 
 		return "", nil, storageError(err, "The device's pairing")
 	}
 	code := paired.At(target.Address)
-	state, err := s.checkReflector(ctx, code)
-	if err == nil && !state.Running {
-		err = &refsession.RefusedError{Reason: refsession.ReasonIdle}
-	}
-	if err == nil {
+	if err = s.reflectorReady(ctx, code); err == nil {
 		return paired.Fingerprint, nil, nil
 	}
 	logging.Warn("A paired device was not tested", "event", "device.not_identified",

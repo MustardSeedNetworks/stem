@@ -8,7 +8,7 @@ Se probaron y se aprobaron 0 de 1 dispositivos.
 Dispositivo | Dirección y puerto UDP | Resultado
 1. Oslo | 192.0.2.20:3842 | NO EJECUTADO
 
-Cada dispositivo se conoce solo por su dirección. Las pruebas no demuestran qué reflector respondió en ella.
+De un dispositivo que aparece abajo sin certificado del reflector solo se conoce la dirección: las pruebas no demuestran qué reflector respondió allí.
 
 ## Datos del trabajo
 Cliente: Example Clinic
@@ -31,7 +31,7 @@ Los dispositivos se probaron uno tras otro, con el mismo plan de pruebas. Al que
 ## Dispositivo 1
 [inconclusive] NO EJECUTADO | Motivo registrado por Stem, en inglés: Stem was not running at the start time.
 Nombre: Oslo
-Reflector: 192.0.2.20, puerto 3842 (solo la dirección: la prueba no demuestra qué reflector respondió)
+Dirección y puerto UDP: 192.0.2.20:3842
 Sondeos antes de la prueba: 0
 
 ## Lo que estas pruebas no demuestran

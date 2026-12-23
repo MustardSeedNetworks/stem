@@ -71,8 +71,8 @@ type Run struct {
 	PeerPort    uint16    `json:"peerPort,omitempty"`
 	// DeviceID is the device that was saved at the peer when the run started.
 	DeviceID string `json:"deviceId,omitempty"`
-	// Fingerprint is the certificate that the run's paired tests required of the
-	// reflector. Without it, nothing proves which reflector answered.
+	// Fingerprint is the certificate that each test required of the reflector before it
+	// started. Without it, nothing proves which reflector answered.
 	Fingerprint string `json:"fingerprint,omitempty"`
 	// LinkSpeed is the speed of the link that the run paced against, and whether
 	// the driver reported it or the operator entered it; absent for a reflector.

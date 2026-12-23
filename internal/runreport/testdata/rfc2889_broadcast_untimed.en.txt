@@ -22,7 +22,8 @@ Signed-in account: admin
 Interface: enp3s0
 Link speed: 1000 Mbps, reported by the driver
 Packet path: AF_XDP
-Reflector: 192.0.2.20, port 3842 (the paired reflector, identified by its certificate)
+Reflector: 192.0.2.20, port 3842 (the paired reflector: it proved itself with its certificate before each test)
+Reflector certificate: 0A:1B:2C:3D
 Stem version: 0.55.0, commit 0000000
 Run ID: run-1
 
@@ -62,7 +63,7 @@ Every delay is a round trip, and every loss may be on the way out or on the way 
 ## Signature
 Signed by: The Stem that holds the run record
 Key fingerprint (SHA-256): AA:BB:CC
-Run record (SHA-256): 4a044354bb6792c170b2c715afd30e1e4dd434049c7f8ef3f3ddd81abf40e1f4
+Run record (SHA-256): 5bfcda2ed7f4bb007376e450e99c79b6a1eb161e783c6f578e1464ecf73c8106
 To check this file: stem report verify FILE
 
 The signature shows that this file has not changed since the Stem signed it. It does not show that the measurement is right, or who ran the test. A PDF reader reports the signer as unknown, because each Stem makes its own key: compare the fingerprint with the one the Stem's owner gives you.

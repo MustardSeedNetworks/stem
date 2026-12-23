@@ -280,9 +280,9 @@ func (t *texts) job(job Job) report.Section {
 func (t *texts) runDetails(stored runstore.Run, steps []step) report.Section {
 	peer := t.say("notRecorded")
 	if stored.Peer != "" {
-		peer = t.say(peerText(steps), "peer", t.stored(stored.Peer), "port", strconv.Itoa(int(stored.PeerPort)))
+		peer = t.peer(stored, steps)
 	}
-	return report.Section{Heading: t.say("section.run"), Paragraphs: t.farEnd(steps), Fields: []report.Field{
+	section := report.Section{Heading: t.say("section.run"), Paragraphs: t.farEnd(steps), Fields: []report.Field{
 		{Label: t.say("run.started"), Value: moment(stored.StartedAt)},
 		{Label: t.say("run.ended"), Value: moment(stored.CompletedAt)},
 		{Label: t.say("run.account"), Value: t.startedBy(stored)},
@@ -290,29 +290,37 @@ func (t *texts) runDetails(stored runstore.Run, steps []step) report.Section {
 		{Label: t.say("run.linkSpeed"), Value: t.linkSpeed(stored.LinkSpeed)},
 		{Label: t.say("run.path"), Value: t.packetPaths(steps)},
 		{Label: t.say("run.peer"), Value: peer},
-		{Label: t.say("run.version"), Value: t.say("run.versionValue",
-			"version", t.recorded(stored.StemVersion), "commit", t.recorded(stored.StemCommit))},
-		{Label: t.say("run.id"), Value: t.stored(stored.ID)},
 	}}
+	if proven(stored, steps) {
+		section.Fields = append(section.Fields, t.certificate(stored))
+	}
+	section.Fields = append(section.Fields,
+		report.Field{Label: t.say("run.version"), Value: t.say("run.versionValue",
+			"version", t.recorded(stored.StemVersion), "commit", t.recorded(stored.StemCommit))},
+		report.Field{Label: t.say("run.id"), Value: t.stored(stored.ID)},
+	)
+	return section
 }
 
-// peerText is the text that says how sure the run is of its reflector. Only the
-// tests that measure nothing without the paired reflector know it.
-func peerText(steps []step) string {
-	identified := 0
-	for _, s := range steps {
-		if (s.TestType == broadcastTest || s.TestType == tcpTest) && s.Result != nil && !isNull(s.Result.Data) {
-			identified++
-		}
+// peer is where the run was sent, and how sure it is of the reflector there.
+func (t *texts) peer(stored runstore.Run, steps []step) string {
+	text := "run.peerValue"
+	if proven(stored, steps) {
+		text = "run.peerPaired"
 	}
-	switch identified {
-	case 0:
-		return "run.peerValue"
-	case len(steps):
-		return "run.peerPaired"
-	default:
-		return "run.peerPartlyPaired"
-	}
+	return t.say(text, "peer", t.stored(stored.Peer), "port", strconv.Itoa(int(stored.PeerPort)))
+}
+
+func (t *texts) certificate(stored runstore.Run) report.Field {
+	return report.Field{Label: t.say("run.certificate"), Value: t.stored(stored.Fingerprint)}
+}
+
+// proven is whether the paired reflector answered: a run requires its certificate before
+// each test, and one that did not get it measured nothing.
+func proven(stored runstore.Run, steps []step) bool {
+	return stored.Fingerprint != "" && slices.ContainsFunc(steps, func(s step) bool {
+		return s.Result != nil && !isNull(s.Result.Data)
+	})
 }
 
 func moment(at time.Time) string { return at.Format("2006-01-02 15:04:05 UTC-07:00") }

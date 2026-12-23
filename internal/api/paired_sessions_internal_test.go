@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"net"
 	"net/netip"
+	"os"
+	"path/filepath"
 	"runtime"
 	"slices"
 	"strings"
@@ -535,8 +537,9 @@ func TestADeviceSwappedDuringTheRunEndsIt(t *testing.T) {
 	}
 }
 
-// Only a run with a paired test has a certificate that proves anything.
-func TestAnUnpairedTestRecordsNoCertificate(t *testing.T) {
+// Any test would be answered by another reflector at the device's address. A pairing that
+// cannot be read must not turn the device into an address that anyone may answer at.
+func TestEveryTestOfAPairedDeviceRequiresItsCertificate(t *testing.T) {
 	d := newTwoDevices(t)
 	plan, err := planRun(TestStartRequest{
 		Peer: d.oslo.Address, Tests: []TestStepRequest{{TestType: "rfc2544_throughput"}},
@@ -544,8 +547,15 @@ func TestAnUnpairedTestRecordsNoCertificate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = d.s.resolveDevice(plan); err != nil || plan.Device.id != d.oslo.ID || plan.Device.fingerprint() != "" {
+	if err = d.s.resolveDevice(plan); err != nil || plan.Device.id != d.oslo.ID || plan.Device.fingerprint() == "" {
 		t.Errorf("device %q with %q, %v", plan.Device.id, plan.Device.fingerprint(), err)
+	}
+	file := filepath.Join(d.s.dataDir, pairing.DevicesDir, d.oslo.ID+".json")
+	if err = os.WriteFile(file, []byte("{}"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err = d.s.resolveDevice(plan); err == nil {
+		t.Error("SECURITY: a device with a damaged pairing is tested by its address")
 	}
 }
 

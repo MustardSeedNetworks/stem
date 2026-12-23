@@ -80,6 +80,22 @@ func (s *Server) PairSavedDeviceForTest(t testing.TB, id string, state refsessio
 	return code.Fingerprint
 }
 
+// RunForTest runs one test against peer and returns what was recorded of it.
+func (s *Server) RunForTest(t testing.TB, iface, peer, test string) runstore.Record {
+	t.Helper()
+	started, err := s.startRun(TestStartRequest{
+		Interface: iface, Peer: peer, PeerPort: sessionPort, Tests: []TestStepRequest{{TestType: test}},
+	}, requester{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	record, err := s.awaitRun(t.Context(), started.SuiteID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return record
+}
+
 // AuditRecords captures the default log for the rest of the test and returns
 // a function giving the records of one event so far, in order.
 func AuditRecords(t *testing.T) func(event string) []map[string]any {

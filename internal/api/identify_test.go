@@ -74,3 +74,30 @@ func TestADeviceThatIsNotPairedIsOnlyAnAddress(t *testing.T) {
 		t.Errorf("probe = %+v, want an answer from nobody in particular", found)
 	}
 }
+
+// The same holds for a single run, before each of its tests.
+func TestARunSendsNothingToAnotherReflector(t *testing.T) {
+	for name, tt := range map[string]struct {
+		state   refsession.State
+		err     error
+		verdict string
+		message string
+	}{
+		"the paired one":    {state: refsession.State{Running: true}, verdict: "pass"},
+		"another reflector": {err: refsession.ErrOtherReflector, verdict: "error", message: "is not the one you paired with"},
+		"stopped":           {verdict: "error", message: "is not running"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			b := newCampaignBench(t)
+			fingerprint := b.s.PairSavedDeviceForTest(t, b.ids[1], tt.state, tt.err)
+			record := b.s.RunForTest(t, b.iface, "192.0.2.2", "rfc2544_throughput")
+			if record.Verdict != tt.verdict || record.Fingerprint != fingerprint ||
+				!strings.Contains(string(record.Result), tt.message) {
+				t.Errorf("run = %s %q %s", record.Verdict, record.Fingerprint, record.Result)
+			}
+			if sent := slices.Contains(b.lab.order(), "test 192.0.2.2"); sent != (tt.err == nil && tt.state.Running) {
+				t.Errorf("SECURITY: sent %v", b.lab.order())
+			}
+		})
+	}
+}

@@ -324,7 +324,8 @@ func TestBuildRefusesARecordItCannotRead(t *testing.T) {
 	}
 }
 
-// Only a broadcast test that measured something knows which reflector answered.
+// Only a run that required the certificate and then measured something knows which
+// reflector answered.
 func TestReportSaysHowSureItIsOfTheReflector(t *testing.T) {
 	t.Parallel()
 	broadcast, probe := fixtures()["rfc2889_broadcast"][0], fixtures()["udp_probe"][0]
@@ -334,14 +335,16 @@ func TestReportSaysHowSureItIsOfTheReflector(t *testing.T) {
 	noData := regexp.MustCompile(`"data":\{.*?\}`).ReplaceAllString(string(failed.Result), `"data":null`)
 	failed.Result = json.RawMessage(strings.NewReplacer(
 		`"verdict":"pass"`, `"verdict":"error"`, `"status":"passed"`, `"status":"failed"`).Replace(noData))
+	paired := record(t, probe)
+	paired.Fingerprint = reflectorCertificate
 	for name, tt := range map[string]struct {
 		stored runstore.Record
 		want   string
 	}{
-		"broadcast alone":           {record(t, broadcast), "port 3842 (the paired reflector,"},
-		"TCP and broadcast":         {record(t, tcp, broadcast), "port 3842 (the paired reflector,"},
-		"TCP and another":           {record(t, tcp, probe), "port 3842 (address only, except for the tests that need the paired"},
-		"broadcast and another":     {record(t, broadcast, probe), "port 3842 (address only, except for the tests that need the paired"},
+		"broadcast alone":           {record(t, broadcast), "port 3842 (the paired reflector:"},
+		"TCP and broadcast":         {record(t, tcp, broadcast), "port 3842 (the paired reflector:"},
+		"TCP and another":           {record(t, tcp, probe), "port 3842 (the paired reflector:"},
+		"another, paired":           {paired, "Reflector certificate: " + reflectorCertificate},
 		"broadcast that did not go": {failed, "port 3842 (address only: the test does not prove"},
 		"another alone":             {record(t, probe), "port 3842 (address only: the test does not prove"},
 	} {
