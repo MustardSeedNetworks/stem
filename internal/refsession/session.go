@@ -192,6 +192,12 @@ func (s *Session) redeem(t token) bool {
 	return true
 }
 
+// Local is the address of this computer that the test master connected to.
+func (s *Session) Local() netip.Addr {
+	address, _ := netip.ParseAddrPort(s.conn.LocalAddr().String())
+	return address.Addr().Unmap()
+}
+
 // Pace waits until n more bytes are within the rate the session agreed. It lets a
 // tenth of a second's worth go at once, so that waiting costs no throughput.
 func (s *Session) Pace(ctx context.Context, n uint64) error {

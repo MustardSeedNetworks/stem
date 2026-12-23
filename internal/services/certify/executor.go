@@ -124,6 +124,7 @@ func (e *Executor) Execute(testType string, cfg *modtypes.TestConfig) (*modtypes
 	}
 
 	dpCfg := dataplane.PeerConfig(cfg.Interface, cfg.Peer, cfg.PeerPort)
+	dpCfg.LineRate = cfg.LinkBps
 	if err := e.dp.Configure(&dpCfg); err != nil {
 		return modtypes.NewErrorResult(testType, ModuleName, err),
 			fmt.Errorf("configure certify dataplane: %w", err)
@@ -270,16 +271,18 @@ func buildRFC2889Config(cfg *modtypes.TestConfig) *dataplane.RFC2889Config {
 }
 
 func buildPathCheckConfig(cfg *modtypes.TestConfig) *dataplane.PathCheckConfig {
+	mss := cmp.Or(modtypes.GetUint32Param(cfg.Params, "mss", 0), defaultPathCheckMSS)
 	return &dataplane.PathCheckConfig{
-		TargetRateMbps: modtypes.GetFloat64Param(cfg.Params, "target_rate_mbps", defaultPathCheckTargetRate),
-		MinRTTMs:       modtypes.GetFloat64Param(cfg.Params, "min_rtt_ms", defaultPathCheckMinRTTMs),
-		MaxRTTMs:       modtypes.GetFloat64Param(cfg.Params, "max_rtt_ms", defaultPathCheckMaxRTTMs),
+		TargetRateMbps: modtypes.GetFloat64Param(cfg.Params, "target_rate_mbps",
+			cfg.DefaultMbps(defaultPathCheckTargetRate, segmentWireShare(mss))),
+		MinRTTMs: modtypes.GetFloat64Param(cfg.Params, "min_rtt_ms", defaultPathCheckMinRTTMs),
+		MaxRTTMs: modtypes.GetFloat64Param(cfg.Params, "max_rtt_ms", defaultPathCheckMaxRTTMs),
 		// 0 is "unset" for these four.
 		RWNDSize: cmp.Or(modtypes.GetUint32Param(cfg.Params, "rwnd_size", 0), defaultPathCheckRWND),
 		DurationSec: cmp.Or(modtypes.SafeIntToUint32(cfg.Duration),
 			modtypes.GetUint32Param(cfg.Params, "duration_sec", 0), defaultPathCheckDuration),
 		ParallelStreams: cmp.Or(modtypes.GetUint32Param(cfg.Params, "parallel_streams", 0), 1),
-		MSS:             cmp.Or(modtypes.GetUint32Param(cfg.Params, "mss", 0), defaultPathCheckMSS),
+		MSS:             mss,
 	}
 }
 

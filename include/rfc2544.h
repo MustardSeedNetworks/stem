@@ -452,7 +452,7 @@ typedef struct {
 typedef struct {
     /* Interface */
     char     interface[64];   /* Network interface name */
-    uint64_t line_rate;       /* Line rate in bits/sec (e.g., 10e9 for 10G) */
+    uint64_t line_rate;       /* Line rate in bits/sec; 0 is what the driver reports */
     bool     auto_detect_nic; /* Auto-detect NIC capabilities */
 
     /* Test parameters */
@@ -834,15 +834,10 @@ int rfc2544_recommend_interface(nic_info_t *info);
 void rfc2544_set_log_level(log_level_t level);
 
 /**
- * Line rate an interface's driver reports, in bits per second, or 0 when it does
- * not say, as on many virtual machines
- */
-uint64_t rfc2544_reported_line_rate(const char *interface);
-
-/**
- * Get line rate for interface
+ * Line rate an interface's driver reports
  * @param interface Network interface name
- * @return Line rate in bits/sec, 0 on error
+ * @return Line rate in bits/sec, 0 when the driver does not say, as on many virtual
+ * machines
  */
 uint64_t rfc2544_get_line_rate(const char *interface);
 

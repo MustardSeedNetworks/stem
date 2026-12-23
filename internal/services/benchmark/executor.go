@@ -165,7 +165,7 @@ func buildDataplaneConfig(cfg *modtypes.TestConfig) *dataplane.Config {
 		Interface:  cfg.Interface,
 		Peer:       cfg.Peer,
 		PeerPort:   cfg.PeerPort,
-		LineRate:   0,
+		LineRate:   cfg.LinkBps,
 		AutoDetect: true,
 		TestType:   0,
 		// Left zero deliberately: the C side reads frame_size 0 as "all

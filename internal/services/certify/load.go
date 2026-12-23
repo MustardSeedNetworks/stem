@@ -1,0 +1,42 @@
+// SPDX-License-Identifier: BUSL-1.1
+
+package certify
+
+import (
+	"fmt"
+
+	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
+)
+
+// Load is the rate that a TCP test or a path check is asked to reach. Neither has
+// one when it is left at 0, which means what the link carries.
+func Load(testType string, cfg *modtypes.TestConfig) (modtypes.Load, bool) {
+	if testType == TestTCPThroughput {
+		return modtypes.Load{
+			Field: "bottleneckMbps", Name: "The path's rate", Mbps: BuildTCPConfig(cfg).BottleneckMbps, WireShare: 1,
+			Hint: "Enter the rate of the slowest link on the path, or 0 for this one's.",
+		}, BuildTCPConfig(cfg).BottleneckMbps > 0
+	}
+	path := buildPathCheckConfig(cfg)
+	return modtypes.Load{
+		Field:     "targetRateMbps",
+		Name:      "The target rate",
+		Mbps:      path.TargetRateMbps,
+		WireShare: segmentWireShare(path.MSS),
+		Frames:    fmt.Sprintf("%d-byte segments", path.MSS),
+		Hint:      "Lower the target, or set 0 for what the link carries. It counts only the segments' data.",
+	}, path.TargetRateMbps > 0
+}
+
+// segmentWireShare is how many bits the wire carries for each bit of a segment's data.
+func segmentWireShare(mss uint32) float64 {
+	// Ethernet, IPv4 and TCP headers without options, and the FCS.
+	const headers = 18 + 40
+	return (float64(mss) + headers + modtypes.WireOverheadBytes) / float64(mss)
+}
+
+// PathCheckFrameSize is the size of the frames that a path check sends.
+func PathCheckFrameSize(cfg *modtypes.TestConfig) float64 {
+	mss := buildPathCheckConfig(cfg).MSS
+	return float64(mss)*segmentWireShare(mss) - modtypes.WireOverheadBytes
+}

@@ -87,7 +87,7 @@ type Observer interface {
 
 // Prepare readies the reflector for a session that is about to be granted, or says
 // why it cannot serve one. SessionEnded undoes it.
-type Prepare func(*Session) (Reason, bool)
+type Prepare func(*Session) *RefusedError
 
 // Handler serves a test stream the session has admitted. It returns when the
 // stream is over; ctx ends with the session.
@@ -244,9 +244,9 @@ func (s *Server) control(ctx context.Context, conn net.Conn, st *stranger, trust
 		return true
 	}
 	if s.prepare != nil {
-		if whyNot, ready := s.prepare(session); !ready {
+		if refused := s.prepare(session); refused != nil {
 			s.release(session)
-			_ = writeMessage(conn, msgRefused, refusal{Reason: whyNot})
+			_ = writeMessage(conn, msgRefused, refusal{Reason: refused.Reason, Limit: refused.Limit})
 			return true
 		}
 	}
