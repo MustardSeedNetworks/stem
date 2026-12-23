@@ -6,8 +6,8 @@
 #
 # This installs the package, and has the service run one short test over a veth
 # pair: with libxdp on AF_XDP, without it on AF_PACKET, and on AF_XDP again once
-# it is back, without a restart. It also turns pairing on, and checks that the port
-# of paired tests answers. Needs sudo, systemd, apt, a CGO build in
+# it is back, without a restart. It also turns pairing on and checks that the port
+# of paired tests answers, and that a link's entered speed decides what starts. Needs sudo, systemd, apt, a CGO build in
 # bin/stem, and a host that has no Stem: it purges the package afterwards.
 set -eu
 
@@ -148,6 +148,31 @@ call("POST", "/api/v1/reflector/pairing", {"host": "192.0.2.5"})
 PY
 session_port 'pairing turned on'
 
+# service_at CIR tests a service of that many Mbps, into result.json and test.log.
+service_at() {
+  installed test -t y1564_config -i "$near" --peer "$far_ip" --cir "$1" -d 1 --warmup 0 \
+    --frame-sizes 1518 --json >"$run_dir/result.json" 2>"$run_dir/test.log" || true
+}
+
+# link_speed checks a link entered as 50 Mbps: a service it carries is sent, and one
+# it cannot carry is refused for that reason. The verdict does not matter here.
+link_speed() {
+  service_at 10
+  if ! jq -e 'any(.. | objects | .framesTx // 0; . > 0)' "$run_dir/result.json" >/dev/null; then
+    printf '%s: a service of 10 Mbps was not sent on a link of 50 Mbps\n' "$1" >&2
+    exit 1
+  fi
+  service_at 200
+  if ! grep -q 'a 50 Mbps link carries at most' "$run_dir/result.json" "$run_dir/test.log"; then
+    printf '%s: a service of 200 Mbps was not refused for the 50 Mbps of its link\n' "$1" >&2
+    exit 1
+  fi
+  printf 'ok: %s: 10 Mbps sent, 200 Mbps refused on a link of 50\n' "$1"
+}
+
+installed interface speed "$near" 50
+link_speed 'link speed entered'
+
 # expect WHAT PATH REASON runs a test and compares the path its frames took. The
 # verdict does not matter here.
 expect() {
@@ -172,6 +197,7 @@ fi
 sudo systemctl restart stem
 wait_ready curl -skf https://127.0.0.1:8444/health/ready
 session_port 'after a restart'
+link_speed 'after a restart'
 installed version
 expect 'without libxdp' af_packet library_missing
 
