@@ -3,6 +3,8 @@
 package main
 
 import (
+	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -43,6 +45,23 @@ func TestDescribeUpdateSettings(t *testing.T) {
 	} {
 		if got := describeUpdateSettings(tc.settings); !strings.Contains(got, tc.want) {
 			t.Errorf("describeUpdateSettings(%+v) = %q, want %q", tc.settings, got, tc.want)
+		}
+	}
+}
+
+// The package scripts refuse a removal on this status alone, so nothing else
+// may end with it.
+func TestUpdateStatusTellsAnUnfinishedUpdate(t *testing.T) {
+	for _, tc := range []struct {
+		err  error
+		want int
+	}{
+		{fmt.Errorf("%w: finish it", update.ErrUnfinished), 3},
+		{errors.New("no space left"), exitError},
+		{nil, exitOK},
+	} {
+		if got := exitCodeOf(updateStatus(tc.err)); got != tc.want {
+			t.Errorf("%v ends with status %d, want %d", tc.err, got, tc.want)
 		}
 	}
 }
