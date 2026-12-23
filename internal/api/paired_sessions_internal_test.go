@@ -200,9 +200,10 @@ func TestAReflectorThatCannotStopAnsweringIsStopped(t *testing.T) {
 	eventually(t, "still running, and answering", func() bool { return !f.IsRunning() })
 }
 
-// A result is recorded under the peer, so only the reflector that is paired there
-// counts, whatever address its code was made for.
-func TestAPairedSessionNeedsTheReflectorAtThePeer(t *testing.T) {
+// pairedTestInterfaces gives an interface for each paired test: a broadcast goes out
+// from a card's own address, and the TCP test reaches the reflector here over loopback.
+func pairedTestInterfaces(t *testing.T) map[string]string {
+	t.Helper()
 	interfaces, err := net.Interfaces()
 	if err != nil {
 		t.Fatal(err)
@@ -211,43 +212,68 @@ func TestAPairedSessionNeedsTheReflectorAtThePeer(t *testing.T) {
 	if wired < 0 {
 		t.Skip("no interface has a MAC address to send from")
 	}
-	for testType, iface := range map[string]string{
+	return map[string]string{
 		certify.TestRFC2889Broadcast: interfaces[wired].Name, certify.TestTCPThroughput: loopbackInterface(t),
-	} {
+	}
+}
+
+// runPaired runs testType over a link of 1000 Mbps, on a path entered as 100, paired
+// with the reflector of code, at the port of the one at.
+func runPaired(t *testing.T, testType, iface string, code, at pairing.Code) (*countingExecutor, error) {
+	t.Helper()
+	_, port, err := net.SplitHostPort(at.Address)
+	if err != nil {
+		t.Fatal(err)
+	}
+	paired := pairing.DevicePairing{Fingerprint: code.Fingerprint, Port: port, Secret: code.Secret}
+	s := &Server{}
+	s.reflectorSession = func(_ runDevice, testType string, cfg *modtypes.TestConfig) (pairedSession, error) {
+		return s.openSessionWith(paired, testType, cfg)
+	}
+	exec := &countingExecutor{}
+	_, err = s.executeOne(exec, runDevice{}, testType, &modtypes.TestConfig{
+		Interface: iface, Peer: "127.0.0.1", LinkBps: 1_000_000_000,
+		Params: map[string]any{"frame_size": uint32(64), "bottleneck_mbps": 100.0},
+	})
+	return exec, err
+}
+
+// A result is recorded under the peer, so only the reflector that is paired there
+// counts, whatever address its code was made for.
+func TestAPairedSessionNeedsTheReflectorAtThePeer(t *testing.T) {
+	for testType, iface := range pairedTestInterfaces(t) {
 		t.Run(testType, func(t *testing.T) {
 			other := &broadcastReflector{}
 			there, elsewhere := pairedWith(t, &broadcastReflector{}), pairedWith(t, other)
-			// run pairs with fingerprint and secret of code, at the port of the reflector there.
-			run := func(code, at pairing.Code) (*countingExecutor, error) {
-				_, port, splitErr := net.SplitHostPort(at.Address)
-				if splitErr != nil {
-					t.Fatal(splitErr)
-				}
-				paired := pairing.DevicePairing{Fingerprint: code.Fingerprint, Port: port, Secret: code.Secret}
-				s := &Server{}
-				s.reflectorSession = func(_ runDevice, testType string, cfg *modtypes.TestConfig) (pairedSession, error) {
-					return s.openSessionWith(paired, testType, cfg)
-				}
-				exec := &countingExecutor{}
-				_, runErr := s.executeOne(exec, runDevice{}, testType, &modtypes.TestConfig{
-					Interface: iface, Peer: "127.0.0.1", LinkBps: 1_000_000_000,
-					Params: map[string]any{"frame_size": uint32(64), "bottleneck_mbps": 100.0},
-				})
-				return exec, runErr
+			if exec, err := runPaired(t, testType, iface, there, there); err != nil || exec.ran != 1 {
+				t.Errorf("the paired reflector is at the peer: ran %d times, %v", exec.ran, err)
 			}
-
-			if exec, runErr := run(there, there); runErr != nil || exec.ran != 1 {
-				t.Errorf("the paired reflector is at the peer: ran %d times, %v", exec.ran, runErr)
-			}
-			exec, runErr := run(there, elsewhere)
+			exec, err := runPaired(t, testType, iface, there, elsewhere)
 			if exec.ran != 0 {
 				t.Error("another reflector is at the peer, and the test ran")
 			}
-			if text := stepFailureText(runErr); !strings.Contains(text, "127.0.0.1 is not the one you paired with") {
+			if text := stepFailureText(err); !strings.Contains(text, "127.0.0.1 is not the one you paired with") {
 				t.Errorf("another reflector is at the peer: %q", text)
 			}
 			if other.answering() != (refsession.FrameKey{}) {
 				t.Error("the other reflector was given a session")
+			}
+		})
+	}
+}
+
+// A paired test asks for the rate it sends at, so a reflector whose link carries less
+// refuses it before a frame is sent.
+func TestAPairedTestIsRefusedByASlowerReflector(t *testing.T) {
+	sends := map[string]float64{certify.TestRFC2889Broadcast: 1000, certify.TestTCPThroughput: 100}
+	for testType, iface := range pairedTestInterfaces(t) {
+		t.Run(testType, func(t *testing.T) {
+			link := sends[testType] - 1
+			slower := pairedOver(t, &broadcastReflector{}, link)
+			exec, err := runPaired(t, testType, iface, slower, slower)
+			if want := fmt.Sprintf("carries at most %g Mbps", link); exec.ran != 0 || err == nil ||
+				!strings.Contains(err.Error(), want) {
+				t.Errorf("ran %d times, %v, want a refusal that says %q", exec.ran, err, want)
 			}
 		})
 	}
