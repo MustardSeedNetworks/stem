@@ -288,9 +288,10 @@ func Restore(r io.Reader, dataDir string, now time.Time) (string, error) {
 		return "", err
 	}
 
-	previous := filepath.Clean(dataDir) + ".pre-restore-" + now.UTC().Format("20060102T150405Z")
+	// Milliseconds, because two restores can run within one second.
+	previous := filepath.Clean(dataDir) + ".pre-restore-" + now.UTC().Format("20060102T150405.000Z")
 	if _, statErr := os.Lstat(previous); statErr == nil {
-		return "", fmt.Errorf("%s already exists: a restore ran within the same second", previous)
+		return "", fmt.Errorf("%s already exists: a restore ran at the same moment", previous)
 	}
 	// The copy is there to be put back by hand, and API tokens never come back.
 	if copyErr := update.CopyState(dataDir, previous, apitoken.DirName); copyErr != nil {

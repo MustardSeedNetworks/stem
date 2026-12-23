@@ -210,13 +210,43 @@ func TestRestoreRoundTrip(t *testing.T) {
 		}
 	}
 
-	if want := dir + ".pre-restore-20261121T090000Z"; previous != want {
+	if want := dir + ".pre-restore-20261121T090000.000Z"; previous != want {
 		t.Errorf("previous state kept at %s, want %s", previous, want)
 	}
 	t.Cleanup(func() { _ = os.RemoveAll(previous) })
 	kept := readTree(t, previous)
 	if kept["auth/credentials.sealed"] != `{"username":"changed"}` || kept["certs/stale.crt"] != "STALE" {
 		t.Errorf("the pre-restore copy does not hold the state before the restore: %v", kept)
+	}
+}
+
+// A second restore straight after the first keeps its own copy.
+func TestRestoreTwiceInOneSecondKeepsBothCopies(t *testing.T) {
+	t.Parallel()
+	source, target := t.TempDir(), t.TempDir()
+	writeTree(t, source, managedFiles())
+	writeTree(t, target, map[string]string{"auth/credentials.sealed": "before the first"})
+	archive := backupOf(t, source)
+
+	first, err := support.Restore(bytes.NewReader(archive), target, restoreTime())
+	if err != nil {
+		t.Fatalf("first Restore: %v", err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(first) })
+	second, err := support.Restore(bytes.NewReader(archive), target, restoreTime().Add(300*time.Millisecond))
+	if err != nil {
+		t.Fatalf("second Restore: %v", err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(second) })
+
+	want := map[string]string{first: "before the first", second: managedFiles()["auth/credentials.sealed"]}
+	if len(want) != 2 {
+		t.Fatalf("both restores kept their copy at %s", first)
+	}
+	for copyDir, credentials := range want {
+		if got := readTree(t, copyDir)["auth/credentials.sealed"]; got != credentials {
+			t.Errorf("%s holds %q, want %q", copyDir, got, credentials)
+		}
 	}
 }
 
@@ -402,7 +432,7 @@ func TestRestoreRefusesWhileTheDaemonRuns(t *testing.T) {
 	if got := readTree(t, dir)["auth/credentials.sealed"]; got != "current" {
 		t.Errorf("auth/credentials.sealed = %q, a refused restore changed it", got)
 	}
-	if _, statErr := os.Stat(dir + ".pre-restore-20261121T090000Z"); statErr == nil {
+	if _, statErr := os.Stat(dir + ".pre-restore-20261121T090000.000Z"); statErr == nil {
 		t.Error("a refused restore left a pre-restore copy")
 	}
 }
