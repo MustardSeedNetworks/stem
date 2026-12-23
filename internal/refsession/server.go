@@ -186,6 +186,7 @@ func (s *Server) handle(ctx context.Context, st *stranger) {
 	if err != nil || conn.SetDeadline(time.Now().Add(authenticateWithin)) != nil {
 		return
 	}
+	s.strangers.reached(st, spoke)
 	proven := false
 	switch first[0] {
 	case tlsRecordHandshake:
@@ -196,6 +197,7 @@ func (s *Server) handle(ctx context.Context, st *stranger) {
 			SessionTicketsDisabled: true,
 		})
 		if secure.HandshakeContext(ctx) == nil {
+			s.strangers.reached(st, secured)
 			proven = s.control(ctx, secure, st)
 		}
 	case streamPreface:
@@ -218,7 +220,7 @@ func (s *Server) control(ctx context.Context, conn net.Conn, st *stranger) bool 
 		_ = writeMessage(conn, msgRefused, refusal{Reason: ReasonCredentials})
 		return false
 	}
-	if !s.strangers.leave(st) { // Closed in the meantime: the test master tries again.
+	if !s.strangers.leave(st) { // Dropped just now. The test master gets in on a retry.
 		return true
 	}
 	if why, limit, ok := s.limits.check(h.Request); !ok {

@@ -13,9 +13,9 @@ import (
 const (
 	// How many connections may be saying who they are at once: from one address,
 	// from one IPv6 network of the size a host commonly has to itself, and in all.
-	strangersPerAddress = 32
-	strangersPerNetwork = 64
-	maxStrangers        = 256
+	strangersPerAddress = 256
+	strangersPerNetwork = 256
+	maxStrangers        = 1024
 	ipv6NetworkBits     = 64
 
 	// maxReported bounds the lines in the log about connections that failed, one
@@ -24,14 +24,23 @@ const (
 	reportEvery = time.Minute
 )
 
+// progress is how far a connection has come towards proving itself.
+type progress int
+
+const (
+	silent  progress = iota
+	spoke            // it sent a first byte
+	secured          // it finished the TLS handshake
+)
+
 // strangers are the connections that have not proved themselves yet.
 //
 // Nothing here locks the port or slows an address down. The secret cannot be
 // guessed, so either would stop nobody but the test master, whenever a stranger
-// wanted it to. What a stranger can use up is places. The oldest connection of an
-// address therefore makes room for its next one, so a test master gets in unless a
-// whole address's worth of others arrive in the few milliseconds it needs, at the
-// very address it comes from.
+// wanted it to. What a stranger can use up is places. When there is none left, the
+// connection that has come the least far makes room, and the oldest of those. A test
+// master is as far as it can be within a round trip or two and then sends its secret
+// at once, so it gets in, on a retry at worst.
 type strangers struct {
 	mu      sync.Mutex
 	waiting []*stranger // oldest first
@@ -41,18 +50,20 @@ type strangers struct {
 }
 
 type stranger struct {
-	from netip.Addr
-	conn net.Conn
+	from    netip.Addr
+	network netip.Prefix // the hosts that count as one, for IPv6
+	conn    net.Conn
+	come    progress
 	// dropped is that it had to make room for another.
 	dropped bool
 }
 
-func (st *stranger) network() netip.Prefix {
-	bits := st.from.BitLen()
-	if st.from.Is6() {
+func networkOf(address netip.Addr) netip.Prefix {
+	bits := address.BitLen()
+	if address.Is6() {
 		bits = ipv6NetworkBits
 	}
-	network, _ := st.from.Prefix(bits)
+	network, _ := address.Prefix(bits)
 	return network
 }
 
@@ -61,44 +72,42 @@ func (st *stranger) network() netip.Prefix {
 func (s *strangers) admit(conn net.Conn, from netip.Addr, places int) *stranger {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	st := &stranger{from: from, conn: conn}
-	network := st.network()
-	if len(s.waiting) < places {
-		s.waiting = append(s.waiting, st)
-		return st
+	st := &stranger{from: from, network: networkOf(from), conn: conn}
+	if len(s.waiting) >= places {
+		s.makeRoom(places, func(other *stranger) bool { return other.from == from })
+		s.makeRoom(max(places, strangersPerNetwork), func(other *stranger) bool { return other.network == st.network })
+		s.makeRoom(max(places, maxStrangers), func(*stranger) bool { return true })
 	}
-	s.makeRoom(places, func(other *stranger) bool { return other.from == from })
-	s.makeRoom(max(places, strangersPerNetwork), func(other *stranger) bool { return other.network() == network })
-	s.makeRoom(max(places, maxStrangers), func(*stranger) bool { return true })
 	s.waiting = append(s.waiting, st)
 	return st
 }
 
-// makeRoom drops connections among those that match until one more fits in places:
-// the oldest one of the address that has the most.
+// makeRoom drops connections among those that match until one more fits in places.
 func (s *strangers) makeRoom(places int, match func(*stranger) bool) {
 	for {
-		from := map[netip.Addr]int{}
-		total := 0
-		for _, st := range s.waiting {
+		total, drop := 0, (*stranger)(nil)
+		for _, st := range s.waiting { // oldest first
 			if match(st) {
 				total++
-				from[st.from]++
+				if drop == nil || st.come < drop.come {
+					drop = st
+				}
 			}
 		}
 		if total < places {
 			return
 		}
-		var drop *stranger
-		for _, st := range s.waiting {
-			if match(st) && (drop == nil || from[st.from] > from[drop.from]) {
-				drop = st
-			}
-		}
 		drop.dropped = true
 		_ = drop.conn.Close()
 		s.remove(drop)
 	}
+}
+
+// reached records how far st has come.
+func (s *strangers) reached(st *stranger, come progress) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	st.come = come
 }
 
 func (s *strangers) remove(st *stranger) {

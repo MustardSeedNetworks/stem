@@ -89,13 +89,15 @@ It offers no way to continue with the new certificate.
 - **There is no lockout, and no address is slowed down.** The secret is 256 random
   bits, so guessing is hopeless, and either would only give a stranger a way to keep
   the test master out. What a stranger can use up is connections, so those that have
-  not given the secret are limited: 32 from one address, 64 from one IPv6 network and
-  256 in all. When there is no place left, the oldest connection of the address that
-  has the most makes room. A connection has 2 seconds to say anything and 5 to give
-  the secret.
-- The test master therefore gets in unless 32 newer connections arrive in the few
-  milliseconds it needs, at the address it comes from itself, and it tries again for
-  5 seconds. The log has one line a minute for an address that fails.
+  not given the secret are limited: 256 from one address or IPv6 network, and 1024 in
+  all. When there is no place left, the connection that has come the least far makes
+  room: first one that has sent nothing, then one that has sent a first byte, then one
+  that has finished the TLS handshake, and the oldest of those. A connection has 2
+  seconds to say anything and 5 to give the secret.
+- The test master is in the last group within a round trip or two, and then sends its
+  secret at once. It gets in, on a retry at worst: it tries for 5 seconds. Tested from
+  20 ms away against a flood at its own address, and against 300 other addresses. The
+  log has one line a minute for an address that fails.
 - One session at a time. A second test master is told that the reflector is in use.
 - Messages have a length limit and a fixed set of types. An unknown one ends the
   connection.
@@ -178,7 +180,7 @@ with reason `credentials`.
 | Two reflectors answer each other forever | an answer is never answered |
 | The reflector floods the network | rate, duration and stream limits enforced on the reflector |
 | Someone at the reflector's own network sees the secret | it is sent only inside TLS |
-| Failed guesses are used to keep the test master out | there is no lockout; places are limited for each address, and the oldest connection makes room |
+| Failed guesses are used to keep the test master out | there is no lockout; places are limited for each address, and the connection that has come the least far makes room |
 | The parser is attacked before authentication | fixed-size messages, a short deadline, and fuzz tests; the parser is Go |
 
 An attacker on the same segment can still repeat a broadcast frame they saw. The

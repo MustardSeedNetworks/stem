@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/netip"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -95,7 +96,7 @@ func hammer(t *testing.T, try func(ctx context.Context)) func() {
 
 // refill opens connections without a pause, says the same on each, and keeps the
 // newest ones open.
-const keepOpen = 128
+const keepOpen = 512
 
 func refill(says []byte) func(address string) func(context.Context) {
 	return func(address string) func(context.Context) {
@@ -183,5 +184,127 @@ func TestIdleConnectionsOfOneAddress(t *testing.T) {
 	}
 	if took := time.Since(started); took > speakWithin+slack {
 		t.Errorf("sixteen idle connections kept their places for %v", took)
+	}
+}
+
+// faraway passes connections on to address over a path with a round trip of rtt. A
+// connection reaches the other end together with what it says first.
+func faraway(t *testing.T, address string, rtt time.Duration) string {
+	t.Helper()
+	ln, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = ln.Close() })
+	carry := func(to, from net.Conn) {
+		type piece struct {
+			data []byte
+			due  time.Time
+		}
+		pieces := make(chan piece, 64)
+		go func() {
+			defer close(pieces)
+			for {
+				buffer := make([]byte, 4096)
+				n, readErr := from.Read(buffer)
+				pieces <- piece{buffer[:n], time.Now().Add(rtt / 2)}
+				if readErr != nil {
+					return
+				}
+			}
+		}()
+		for p := range pieces {
+			time.Sleep(time.Until(p.due))
+			_, _ = to.Write(p.data)
+		}
+		_ = to.Close()
+	}
+	go func() {
+		for {
+			near, acceptErr := ln.Accept()
+			if acceptErr != nil {
+				return
+			}
+			go func() {
+				first := make([]byte, 4096)
+				n, readErr := near.Read(first)
+				time.Sleep(rtt / 2)
+				far, dialErr := (&net.Dialer{}).DialContext(t.Context(), "tcp", address)
+				if readErr != nil || dialErr != nil {
+					_ = near.Close()
+					return
+				}
+				_, _ = far.Write(first[:n])
+				go carry(near, far)
+				carry(far, near)
+			}()
+		}
+	}()
+	return ln.Addr().String()
+}
+
+// The test master is 20 ms away and the stranger is not, at the same address.
+func TestAStrangerCannotKeepAFarTestMasterOut(t *testing.T) {
+	for name, says := range map[string][]byte{"saying nothing": nil, "beginning, then stalls": {0x16}} {
+		t.Run(name, func(t *testing.T) {
+			r := startReflector(t, generous())
+			code := r.code
+			code.Address = faraway(t, code.Address, 20*time.Millisecond)
+			stop := hammer(t, refill(says)(r.code.Address))
+			time.Sleep(300 * time.Millisecond)
+			for range 5 {
+				started := time.Now()
+				_ = open(t, code, tcpRequest()).Close()
+				r.endedFor(t, refsession.ReasonFinished)
+				t.Logf("in after %v", time.Since(started).Round(time.Millisecond))
+			}
+			stop()
+		})
+	}
+}
+
+// fromMany makes every connection but the test master's come from another address.
+type fromMany struct {
+	*twoHosts
+
+	next atomic.Uint32
+}
+
+type fromAddress struct {
+	net.Conn
+
+	address netip.AddrPort
+}
+
+func (c fromAddress) RemoteAddr() net.Addr { return net.TCPAddrFromAddrPort(c.address) }
+
+func (l *fromMany) Accept() (net.Conn, error) {
+	conn, err := l.twoHosts.Accept()
+	if elsewhere, ok := conn.(fromElsewhere); ok {
+		const hosts = 300
+		n := l.next.Add(1) % hosts
+		host := netip.AddrFrom4([4]byte{198, 51, byte(n >> 8), byte(n)})
+		return fromAddress{elsewhere.Conn, netip.AddrPortFrom(host, 4000)}, nil
+	}
+	return conn, err
+}
+
+func TestManyAddressesCannotKeepTheTestMasterOut(t *testing.T) {
+	for name, says := range map[string][]byte{"saying nothing": nil, "beginning, then stalls": {0x16}} {
+		t.Run(name, func(t *testing.T) {
+			l := listenForTwoHosts(t, "127.0.0.1:0")
+			r := serveOn(t, &fromMany{twoHosts: l}, generous(), nil)
+			code := r.code
+			code.Address = faraway(t, code.Address, 20*time.Millisecond)
+			stop := hammer(t, refill(says)(l.other.Addr().String()))
+			time.Sleep(300 * time.Millisecond)
+			for range 5 {
+				started := time.Now()
+				_ = open(t, code, tcpRequest()).Close()
+				r.endedFor(t, refsession.ReasonFinished)
+				t.Logf("in after %v", time.Since(started).Round(time.Millisecond))
+			}
+			stop()
+		})
 	}
 }
