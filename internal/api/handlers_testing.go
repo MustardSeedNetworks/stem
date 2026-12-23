@@ -371,8 +371,8 @@ func checkInterfaceExists(name string) error {
 func (s *Server) beginTestRun(testType, module string) (string, error) {
 	s.statsMu.Lock()
 	defer s.statsMu.Unlock()
-	if s.testStatus == statusRunning || s.testStatus == statusStarting {
-		return "", errTestAlreadyRunning
+	if err := s.runsFreeLocked(""); err != nil {
+		return "", err
 	}
 	s.testStatus = statusStarting
 	s.testError = runFailure{}
@@ -389,8 +389,8 @@ func (s *Server) beginTestRun(testType, module string) (string, error) {
 func (s *Server) beginRunPlan(plan *runPlan) (uint64, error) {
 	s.statsMu.Lock()
 	defer s.statsMu.Unlock()
-	if s.testStatus == statusRunning || s.testStatus == statusStarting {
-		return 0, errTestAlreadyRunning
+	if err := s.runsFreeLocked(plan.StartedBy.campaign); err != nil {
+		return 0, err
 	}
 	s.testStatus = statusStarting
 	s.testError = runFailure{}

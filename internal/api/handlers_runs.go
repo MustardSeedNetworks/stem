@@ -35,6 +35,8 @@ type runOrigin struct {
 type requester struct {
 	account string
 	token   apitoken.Token // the API token the request came with, if it did
+	// campaign is the one the run belongs to, "" for a run of its own (holdRuns).
+	campaign string
 }
 
 // RunList is the run history, newest first. A run carries its result only when
@@ -101,9 +103,10 @@ func (s *Server) recordRunLocked(result *TestResultResponse) {
 	if err != nil {
 		logging.Error("run result could not be encoded",
 			"event", "run.record_failed", "suiteId", origin.id, "error", err)
+		s.runEndedLocked(runstore.Record{ID: origin.id, Status: result.Status, Error: result.Error})
 		return
 	}
-	save, err := s.runs.Add(runstore.Record{
+	record := runstore.Record{
 		ID:          origin.id,
 		TestType:    result.TestType,
 		Module:      result.Module,
@@ -122,7 +125,9 @@ func (s *Server) recordRunLocked(result *TestResultResponse) {
 		StemVersion: result.StemVersion,
 		StemCommit:  result.StemCommit,
 		Result:      encoded,
-	})
+	}
+	save, err := s.runs.Add(record)
+	s.runEndedLocked(record)
 	if err != nil {
 		logging.Error("run could not be recorded",
 			"event", "run.record_failed", "suiteId", origin.id, "error", err)
