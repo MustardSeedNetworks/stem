@@ -723,11 +723,12 @@ func (s *Server) RunContext(parent context.Context) error {
 	// passkey is scoped to the exact origin the browser shows.
 	s.initPasskeys(actualPort)
 
-	// Record the port in the lock so the next `stem web` can name where the
-	// holder actually ended up rather than where it was asked to go.
-	if portErr := lock.SetPort(actualPort); portErr != nil {
-		logging.Warn("could not record the bound port in the instance lock",
-			"error", portErr.Error())
+	// Record the address in the lock so the next `stem web` can name where the
+	// holder actually ended up rather than where it was asked to go, and an
+	// update asks the new release there.
+	if addrErr := lock.SetAddr(tcpAddr.AddrPort()); addrErr != nil {
+		logging.Warn("could not record the listen address in the instance lock",
+			"error", addrErr.Error())
 	}
 
 	logging.Info("Starting The Stem web server",

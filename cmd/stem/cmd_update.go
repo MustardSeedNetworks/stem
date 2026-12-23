@@ -16,7 +16,6 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/update"
 
 	"github.com/MustardSeedNetworks/stem/internal/auth"
-	"github.com/MustardSeedNetworks/stem/internal/daemonclient"
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
 	"github.com/MustardSeedNetworks/stem/internal/updatepolicy"
 	"github.com/MustardSeedNetworks/stem/internal/version"
@@ -147,7 +146,7 @@ func updateCLI(out io.Writer) (update.CLI, error) {
 		DataDir:       dataDir,
 		DataDirTrust:  trust,
 		SetupComplete: setupComplete(dataDir),
-		DaemonHealth:  daemonHealth(dataDir),
+		DaemonHealth:  update.ServiceHealth(dataDir, servedPin(dataDir)),
 		Log:           slog.Default(),
 		Out:           out,
 		Messages: update.Messages{
@@ -191,18 +190,11 @@ func setupComplete(dataDir string) func() (bool, error) {
 	}
 }
 
-// daemonHealth checks the restarted service through its own API, trusting
-// the certificate its descriptor names.
-func daemonHealth(dataDir string) func(context.Context, string) error {
-	return func(ctx context.Context, want string) error {
-		client, err := daemonclient.Open(dataDir)
-		if err != nil {
-			return err
-		}
-		build, err := client.Build(ctx)
-		if err != nil {
-			return err
-		}
-		return update.CheckBuild(want, build["version"], build["uiBuildHash"])
+// servedPin is the fingerprint of the certificate the daemon on dataDir serves,
+// from the descriptor it published.
+func servedPin(dataDir string) func() (string, error) {
+	return func() (string, error) {
+		descriptor, err := daemonconn.Read(dataDir)
+		return descriptor.TLSFingerprint, err
 	}
 }
