@@ -42,12 +42,13 @@ func writeMessage(w io.Writer, t messageType, body any) error {
 	if err != nil {
 		return fmt.Errorf("encode a session message: %w", err)
 	}
-	if len(encoded) > maxBodySize {
+	size := len(encoded)
+	if size > maxBodySize {
 		return errors.New("a session message is too long")
 	}
-	frame := make([]byte, headerSize, headerSize+len(encoded))
+	frame := make([]byte, headerSize, headerSize+size)
 	frame[0] = byte(t)
-	binary.BigEndian.PutUint16(frame[1:], uint16(len(encoded))) // #nosec G115 -- at most maxBodySize
+	binary.BigEndian.PutUint16(frame[1:], uint16(size))
 	if _, err = w.Write(append(frame, encoded...)); err != nil {
 		return fmt.Errorf("send a session message: %w", err)
 	}
