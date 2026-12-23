@@ -20,6 +20,7 @@ import (
 
 	"github.com/MustardSeedNetworks/stem/internal/api"
 	"github.com/MustardSeedNetworks/stem/internal/apitoken"
+	"github.com/MustardSeedNetworks/stem/internal/campaign"
 	"github.com/MustardSeedNetworks/stem/internal/services/orchestrator/dataplane"
 )
 
@@ -169,7 +170,7 @@ func jsonOf(schema any) map[string]any {
 // settings come back in a result, where none of them is left out.
 func schemaOf(value any, request bool, schemas map[string]any) (any, error) {
 	root := reflect.TypeOf(value)
-	reflector := &jsonschema.Reflector{Anonymous: true, RequiredFromJSONSchemaTags: request, Mapper: storedResult}
+	reflector := &jsonschema.Reflector{Anonymous: true, RequiredFromJSONSchemaTags: request, Mapper: rawValue}
 	if request {
 		reflector.Namer = func(t reflect.Type) string {
 			if t == root || t.Name() == "" {
@@ -201,11 +202,17 @@ func schemaOf(value any, request bool, schemas map[string]any) (any, error) {
 	return schema, nil
 }
 
-// storedResult describes the one value the daemon passes on as raw JSON: the
-// result in a stored run, which is what /api/v1/test/result answers.
-func storedResult(t reflect.Type) *jsonschema.Schema {
-	if t != reflect.TypeFor[json.RawMessage]() {
+// rawValue describes the values the daemon passes on as raw JSON: the result in a
+// stored run, which is what /api/v1/test/result answers, and the plan of a
+// campaign, which is the steps its request named.
+func rawValue(t reflect.Type) *jsonschema.Schema {
+	switch t {
+	case reflect.TypeFor[json.RawMessage]():
+		return &jsonschema.Schema{Ref: schemaRefs + reflect.TypeFor[api.TestResultResponse]().Name()}
+	case reflect.TypeFor[campaign.Plan]():
+		step := schemaRefs + reflect.TypeFor[api.TestStepRequest]().Name() + "Input"
+		return &jsonschema.Schema{Type: "array", Items: &jsonschema.Schema{Ref: step}}
+	default:
 		return nil
 	}
-	return &jsonschema.Schema{Ref: schemaRefs + reflect.TypeFor[api.TestResultResponse]().Name()}
 }

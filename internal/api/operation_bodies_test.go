@@ -4,6 +4,7 @@ package api_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"maps"
 	"net/http"
 	"os"
@@ -17,6 +18,8 @@ import (
 
 	"github.com/MustardSeedNetworks/stem/internal/api"
 	"github.com/MustardSeedNetworks/stem/internal/apitoken"
+	"github.com/MustardSeedNetworks/stem/internal/campaign"
+	"github.com/MustardSeedNetworks/stem/internal/device"
 )
 
 func TestEveryTokenOperationIsDescribed(t *testing.T) {
@@ -101,6 +104,12 @@ func (p *published) call(t *testing.T, s *api.Server, token, operation, id, body
 		t.Fatalf("%s: status %d, want %d: %s", operation, w.Code, want, w.Body)
 	}
 	delete(p.untried, operation)
+	if w.Code == http.StatusNoContent {
+		if w.Body.Len() != 0 {
+			t.Errorf("%s: 204 with a body: %s", operation, w.Body)
+		}
+		return ""
+	}
 	if file := api.Bodies()[operation].File; file != "" {
 		if got := w.Header().Get("Content-Type"); got != file {
 			t.Errorf("%s: Content-Type %q, want %q", operation, got, file)
@@ -110,6 +119,38 @@ func (p *published) call(t *testing.T, s *api.Server, token, operation, id, body
 	p.check(t, operation, w.Body.String(),
 		append(append(at[:3:3], "responses", strconv.Itoa(w.Code)), content...)...)
 	return w.Body.String()
+}
+
+// describeCampaigns saves devices and tests them as a script does.
+func describeCampaigns(t *testing.T, doc *published) {
+	t.Helper()
+	b := newCampaignBench(t)
+	token, _ := newToken(t, b.s, apitoken.Run)
+	var saved device.Device
+	answer := doc.call(t, b.s, token, "POST /api/v1/devices", "", `{"name":"Lab","address":"192.0.2.9","port":3842}`)
+	if err := json.Unmarshal([]byte(answer), &saved); err != nil {
+		t.Fatal(err)
+	}
+	doc.call(t, b.s, token, "PUT /api/v1/devices/{id}", saved.ID, `{"name":"Shed","address":"192.0.2.9","port":3842}`)
+	doc.call(t, b.s, token, "GET /api/v1/devices", "", "")
+	doc.call(t, b.s, token, "POST /api/v1/devices/{id}/probe", saved.ID, fmt.Sprintf(`{"interface":%q}`, b.iface))
+
+	start := func() string {
+		var c campaign.Campaign
+		if err := json.Unmarshal([]byte(doc.call(
+			t, b.s, token, "POST /api/v1/campaigns", "", b.body(t, b.ids[:2], throughputRun))), &c); err != nil {
+			t.Fatal(err)
+		}
+		return c.ID
+	}
+	ended := start()
+	b.ended(t, ended)
+	doc.call(t, b.s, token, "GET /api/v1/campaigns", "", "")
+	doc.call(t, b.s, token, "GET /api/v1/campaigns/{id}", ended, "")
+	doc.call(t, b.s, token, "POST /api/v1/campaigns/{id}/report", ended, plainReport)
+	b.hold("192.0.2.1")
+	doc.call(t, b.s, token, "POST /api/v1/campaigns/{id}/cancel", start(), "")
+	doc.call(t, b.s, token, "DELETE /api/v1/devices/{id}", saved.ID, "")
 }
 
 // TestAnswersMatchThePublishedDescription uses the API as a script does and
@@ -137,6 +178,7 @@ func TestAnswersMatchThePublishedDescription(t *testing.T) {
 	for _, operation := range results {
 		doc.call(t, s, token, operation, "", "")
 	}
+	describeCampaigns(t, doc)
 	for operation := range doc.untried {
 		if strings.HasPrefix(operation, http.MethodGet) {
 			doc.call(t, s, token, operation, started.SuiteID, "")

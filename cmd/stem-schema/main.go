@@ -21,6 +21,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 
 	"github.com/invopop/jsonschema"
@@ -213,6 +214,14 @@ func deviceTargets() []schemaTarget {
 	}
 }
 
+// rawPlan describes a campaign's plan, which is JSON as its request had it.
+func rawPlan(t reflect.Type) *jsonschema.Schema {
+	if t != reflect.TypeFor[campaign.Plan]() {
+		return nil
+	}
+	return &jsonschema.Schema{Type: "array", Items: jsonschema.TrueSchema}
+}
+
 func main() {
 	outDir := flag.String("o", "docs/schemas/api", "output directory")
 	flag.Parse()
@@ -283,6 +292,7 @@ func listProfiles(schema *jsonschema.Schema) {
 //     that don't resolve refs across files
 func newReflector() *jsonschema.Reflector {
 	r := &jsonschema.Reflector{
+		Mapper:                    rawPlan,
 		ExpandedStruct:            false,
 		Anonymous:                 true,
 		AllowAdditionalProperties: false,
