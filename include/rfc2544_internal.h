@@ -50,6 +50,9 @@ struct rfc2544_ctx {
     /* Configuration */
     rfc2544_config_t config;
 
+    /* Marks the frames of a broadcast test and their answers (stem_broadcast.h) */
+    stem_broadcast_key_t broadcast_key;
+
     /* State */
     _Atomic(test_state_t) state;
     atomic_bool           cancel_requested;

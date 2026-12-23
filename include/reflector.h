@@ -21,6 +21,7 @@
 #endif
 
 /* Test master signatures and version information */
+#include "stem_broadcast.h"
 #include "stem_packet_path.h"
 #include "stem_reflect_defs.h"
 #include "version_generated.h"
@@ -178,6 +179,10 @@ typedef struct {
     uint64_t sig_msn_count;
     uint64_t sig_unknown_count;
 
+    /* Answers to a paired session's broadcast frames, also in the totals above. */
+    uint64_t broadcast_answers;
+    uint64_t broadcast_bytes;
+
     uint64_t err_invalid_mac;
     uint64_t err_invalid_ethertype;
     uint64_t err_invalid_protocol;
@@ -234,6 +239,14 @@ typedef struct {
     bool     filter_oui;
     uint8_t  oui[3];
     bool     filter_dst_mac;
+
+    /* The paired session whose broadcast frames are answered (ADR-0017). The one
+     * setting that changes while the reflector runs: read broadcast_session with
+     * acquire order before the others. */
+    bool                 broadcast_session;
+    uint8_t              broadcast_peer[6];  /* The test master's own address */
+    stem_broadcast_key_t broadcast_key;      /* Marks its frames and their answers */
+    uint64_t             broadcast_until_ns; /* CLOCK_MONOTONIC; no answer after it */
 
     reflect_mode_t reflect_mode;
     sig_filter_t   sig_filter;
@@ -321,6 +334,11 @@ void reflector_cleanup(reflector_ctx_t *rctx);
 int  reflector_start(reflector_ctx_t *rctx);
 void reflector_stop(reflector_ctx_t *rctx);
 int  reflector_set_config(reflector_ctx_t *rctx, const reflector_config_t *config);
+/* Answer the broadcast frames from `peer` that `key` marks for the next `for_ns`,
+ * or none when `peer` is NULL. Works while the reflector runs. 0 or a negative
+ * errno; after an error the XDP program may still answer, until its time is over. */
+int  reflector_set_broadcast_session(reflector_ctx_t *rctx, const uint8_t *peer,
+                                     const uint8_t key[BROADCAST_KEY_LEN], uint64_t for_ns);
 int  reflector_update_filter(reflector_ctx_t *rctx, uint16_t port, sig_filter_t signature_filter);
 void reflector_get_config(const reflector_ctx_t *rctx, reflector_config_t *config);
 void reflector_get_stats(const reflector_ctx_t *rctx, reflector_stats_t *stats);

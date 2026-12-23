@@ -19,6 +19,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "broadcast_session_cases.h"
 #include "test_framework.h"
 #include "xdp_reflect_oracle.h"
 
@@ -338,6 +339,34 @@ TEST(group_addresses_are_never_answered)
     }
 }
 
+/* The paired session's broadcast frames, and those that are not, get the same
+ * answer from both paths (ADR-0017). */
+TEST(broadcast_session)
+{
+    reflector_config_t c  = session_config();
+    frame_t            in = {.len = SESSION_FRAME};
+    session_frame(in.b);
+    frame_t                       out;
+    struct stem_xdp_reflect_stats before;
+    struct stem_xdp_reflect_stats after;
+    ASSERT_EQ(0, stem_xdp_reflect_read_stats(prog, &before));
+    ASSERT_EQ(XDP_TX, run_both(&in, &c, &out));
+    ASSERT_TRUE(session_answered(in.b, out.b));
+    ASSERT_EQ(0, stem_xdp_reflect_read_stats(prog, &after));
+    ASSERT_EQ(before.sig[SIG_TYPE_BROADCAST] + 1, after.sig[SIG_TYPE_BROADCAST]);
+    ASSERT_EQ(before.bytes_broadcast + in.len, after.bytes_broadcast);
+    ASSERT_EQ(before.bytes_reflected + in.len, after.bytes_reflected);
+    for (size_t i = 0; i < sizeof(unanswered) / sizeof(unanswered[0]); i++) {
+        reflector_config_t changed = c;
+        changed.broadcast_session  = !unanswered[i].no_session;
+        changed.broadcast_until_ns = unanswered[i].too_late ? 1 : UINT64_MAX;
+        frame_t f                  = in;
+        f.b[unanswered[i].offset]  = unanswered[i].value;
+        int verdict                = run_both(&f, &changed, &out);
+        ASSERT_TRUE(verdict == XDP_DROP || verdict == XDP_PASS);
+    }
+}
+
 TEST(reflect_modes)
 {
     const reflect_mode_t modes[] = {REFLECT_MODE_MAC, REFLECT_MODE_MAC_IP, REFLECT_MODE_ALL};
@@ -525,6 +554,7 @@ int main(int argc, char **argv)
     RUN_TEST(first_fragment_is_answered);
     RUN_TEST(filters);
     RUN_TEST(group_addresses_are_never_answered);
+    RUN_TEST(broadcast_session);
     RUN_TEST(reflect_modes);
     RUN_TEST(netally_checksums_are_recomputed);
     RUN_TEST(long_frames);

@@ -22,6 +22,7 @@ survives the people and the diffs. Format mirrors the sibling repos (seed/niac).
 | [0014](0014-xdp-default-packet-path.md) | XDP as the default packet path, a latency-first wait policy, and a reported fallback | Accepted |
 | [0015](0015-macos-bpf-reflector.md) | A macOS reflector on BPF with Mach real-time workers; no Apple framework layer | Proposed |
 | [0016](0016-windows-reflector-packet-path.md) | The Windows reflector packet path | Accepted |
+| [0017](0017-paired-reflector-session.md) | A paired session between a test master and a reflector | Accepted |
 
 Status values: Proposed · Accepted · Amended · Superseded.
 

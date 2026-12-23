@@ -213,6 +213,11 @@
         "name": "Forwarding, Two Ports",
         "desc": "Throughput and forwarding rate between two switch ports",
         "tooltip": "Find the highest rate a switch forwards between two ports without loss, then the rate it forwards under full load."
+      },
+      "broadcast": {
+        "name": "Broadcast, Paired Reflector",
+        "desc": "Throughput, forwarding rate and latency of broadcast frames",
+        "tooltip": "Send broadcast frames through a switch and find the highest rate it forwards without loss. Needs a paired reflector."
       }
     },
     "pathCheck": {

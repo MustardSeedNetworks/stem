@@ -20,6 +20,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/device"
 	"github.com/MustardSeedNetworks/stem/internal/license"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
+	"github.com/MustardSeedNetworks/stem/internal/services/certify"
 	"github.com/MustardSeedNetworks/stem/internal/version"
 )
 
@@ -197,6 +198,13 @@ func (s *Server) planCampaign(
 		if step.Module == moduleReflector {
 			return none, request, apierr.Invalid("tests", "A campaign cannot run the reflector.",
 				"Choose tests that send to a reflector.")
+		}
+		// The paired reflector answers it, whichever device's turn it is, so
+		// every device would get that reflector's result.
+		if step.TestType == certify.TestRFC2889Broadcast {
+			return none, request, apierr.Invalid("tests",
+				"A campaign cannot run the broadcast test: only the paired reflector answers it, not each device.",
+				"Leave it out here, and run it by itself on the Certify page.")
 		}
 	}
 	if request.Interface, err = s.checkRun(request, plan.Steps); err != nil {

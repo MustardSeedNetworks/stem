@@ -902,7 +902,22 @@ typedef struct {
     uint64_t            duplicates; /* Copies of frames already counted */
     latency_recorder_t *latency;    /* NULL when latency is not measured */
     poll_gaps_t         gaps;
+    /* For a broadcast test, whose answers only its reflector can make. */
+    const stem_broadcast_key_t *answered_with;
+    uint64_t                    forged; /* Answers it did not make */
 } trial_rx_t;
+
+/* Where a frame's payload begins: Ethernet, IPv4 without options, UDP. */
+#define FRAME_PAYLOAD_OFFSET 42
+
+/* Whether `data` is this reflector's answer to a frame of this test. A frame with
+ * the answer's signature and another tag was made by somebody else. */
+static bool is_answer(const uint8_t *data, const stem_broadcast_key_t *key)
+{
+    const uint8_t              *payload = data + FRAME_PAYLOAD_OFFSET;
+    const stem_broadcast_tags_t tags = stem_broadcast_tags(key, payload + BROADCAST_STAMP_OFFSET);
+    return stem_has_tag(payload + BROADCAST_TAG_OFFSET, tags.answer);
+}
 
 static void trial_receive_measured(rfc2544_ctx_t *ctx, worker_ctx_t *wctx, packet_t *rx_pkts,
                                    trial_rx_t *rx)
@@ -917,6 +932,10 @@ static void trial_receive_measured(rfc2544_ctx_t *ctx, worker_ctx_t *wctx, packe
         bool           valid = rx->signature ? custom_is_valid_response(data, len, rx->signature)
                                              : rfc2544_is_valid_response(data, len);
         if (!valid) {
+            continue;
+        }
+        if (rx->answered_with && !is_answer(data, rx->answered_with)) {
+            rx->forged++;
             continue;
         }
         uint64_t tx_ts = rx->signature ? custom_get_tx_timestamp(data, len, rx->signature)
@@ -976,6 +995,12 @@ static void drain_stragglers(rfc2544_ctx_t *ctx, worker_ctx_t *wctx, packet_t *r
     if (rx->duplicates > 0) {
         rfc2544_log(LOG_WARN, "%" PRIu64 " frames came back more than once; each is counted once",
                     rx->duplicates);
+    }
+    if (rx->forged > 0) {
+        rfc2544_log(LOG_WARN,
+                    "%" PRIu64 " frames claimed to be the reflector's answers and were not; none "
+                    "is counted",
+                    rx->forged);
     }
 }
 
@@ -1242,6 +1267,42 @@ int run_trial_mix(rfc2544_ctx_t *ctx, const imix_config_t *mix, double rate_pct,
     return 0;
 }
 
+/* A paired session's broadcast frames (ADR-0017) go to every port, and what comes
+ * back is the reflector's answer to them, which it marks. Any other test sends to
+ * the reflector and gets its own frames back. */
+static bool is_broadcast(const char *signature)
+{
+    return memcmp(signature, BROADCAST_SIGNATURE, BROADCAST_SIG_LEN) == 0;
+}
+
+static const uint8_t *destination(const rfc2544_ctx_t *ctx, const char *signature)
+{
+    static const uint8_t everybody[6] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
+    return is_broadcast(signature) ? everybody : ctx->remote_mac;
+}
+
+static const char *answer_to(const char *signature)
+{
+    return is_broadcast(signature) ? BROADCAST_ANSWER_SIGNATURE : signature;
+}
+
+static const stem_broadcast_key_t *answer_key(const rfc2544_ctx_t *ctx, const char *signature)
+{
+    return is_broadcast(signature) ? &ctx->broadcast_key : NULL;
+}
+
+/* Number and date a frame, and mark it when it is a broadcast one. */
+static void stamp(custom_payload_t *payload, uint32_t seq_num, uint64_t tx_ts,
+                  const stem_broadcast_key_t *key)
+{
+    custom_stamp_packet(payload, seq_num, tx_ts);
+    if (key) {
+        uint8_t                    *bytes = (uint8_t *)payload;
+        const stem_broadcast_tags_t tags = stem_broadcast_tags(key, bytes + BROADCAST_STAMP_OFFSET);
+        stem_put_tag(bytes + BROADCAST_TAG_OFFSET, tags.frame);
+    }
+}
+
 /**
  * Run a trial with custom signature (for Y.1564, UDP probe, MEF, TSN, etc.)
  *
@@ -1281,8 +1342,8 @@ int run_trial_custom(rfc2544_ctx_t *ctx, uint32_t frame_size, double rate_pct,
 
     /* Create packet with custom signature */
     custom_payload_t *payload = custom_create_packet_template(
-        pkt_buffer, packet_size, ctx->local_mac, ctx->remote_mac, ctx->local_ip, ctx->remote_ip,
-        ctx->source_port, ctx->remote_port, stream_id, signature);
+        pkt_buffer, packet_size, ctx->local_mac, destination(ctx, signature), ctx->local_ip,
+        ctx->remote_ip, ctx->source_port, ctx->remote_port, stream_id, signature);
 
     if (!payload) {
         free(pkt_buffer);
@@ -1342,10 +1403,11 @@ int run_trial_custom(rfc2544_ctx_t *ctx, uint32_t frame_size, double rate_pct,
     }
 
     trial_rx_t rx = {
-        .signature        = signature,
+        .signature        = answer_to(signature),
         .measured_from_ns = UINT64_MAX,
         .seen             = seen,
         .latency          = latency,
+        .answered_with    = answer_key(ctx, signature),
     };
 
     /* Start trial */
@@ -1377,7 +1439,7 @@ int run_trial_custom(rfc2544_ctx_t *ctx, uint32_t frame_size, double rate_pct,
         for (uint32_t i = 0; i < burst; i++) {
             uint8_t *slot = slots + (size_t)i * packet_size;
             memcpy(slot, pkt_buffer, packet_size);
-            custom_stamp_packet((custom_payload_t *)(slot + offset), seq_num + i, tx_ts);
+            stamp((custom_payload_t *)(slot + offset), seq_num + i, tx_ts, rx.answered_with);
             tx_pkts[i] = (packet_t){
                 .data      = slot,
                 .len       = packet_size,
@@ -1716,8 +1778,8 @@ int run_probe_trial(rfc2544_ctx_t *ctx, uint32_t frame_size, uint32_t count, uin
     }
 
     custom_payload_t *payload = custom_create_packet_template(
-        pkt_buffer, packet_size, ctx->local_mac, ctx->remote_mac, ctx->local_ip, ctx->remote_ip,
-        ctx->source_port, ctx->remote_port, stream_id, signature);
+        pkt_buffer, packet_size, ctx->local_mac, destination(ctx, signature), ctx->local_ip,
+        ctx->remote_ip, ctx->source_port, ctx->remote_port, stream_id, signature);
     if (!payload) {
         free(pkt_buffer);
         return -EINVAL;
@@ -1740,10 +1802,11 @@ int run_probe_trial(rfc2544_ctx_t *ctx, uint32_t frame_size, uint32_t count, uin
     }
 
     trial_rx_t rx = {
-        .signature        = signature,
+        .signature        = answer_to(signature),
         .measured_from_ns = UINT64_MAX,
         .seen             = seen,
         .latency          = latency,
+        .answered_with    = answer_key(ctx, signature),
     };
 
     packet_t tx_pkt = {.data = pkt_buffer, .len = packet_size};
@@ -1757,7 +1820,7 @@ int run_probe_trial(rfc2544_ctx_t *ctx, uint32_t frame_size, uint32_t count, uin
 
     while (packets_sent < count && !ctx->cancel_requested) {
         uint64_t tx_ts = get_timestamp_ns();
-        custom_stamp_packet(payload, (uint32_t)packets_sent, tx_ts);
+        stamp(payload, (uint32_t)packets_sent, tx_ts, rx.answered_with);
         tx_pkt.timestamp = tx_ts;
         tx_pkt.seq_num   = (uint32_t)packets_sent;
 

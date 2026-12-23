@@ -15,6 +15,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/netif"
 	"github.com/MustardSeedNetworks/stem/internal/services"
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
+	"github.com/MustardSeedNetworks/stem/internal/services/reflector"
 )
 
 var errTestAlreadyRunning = errors.New("test already running")
@@ -161,7 +162,11 @@ func (s *Server) checkSteps(steps []RunPlanStep) error {
 				),
 			).WithField("frameSize")
 		}
-		if settingErr := cmp.Or(validateFrameLossStep(step), validateTestSettings(step)); settingErr != nil {
+		if settingErr := cmp.Or(
+			validateFrameLossStep(step),
+			validateTestSettings(step),
+			s.requirePairing(step.TestType),
+		); settingErr != nil {
 			return settingErr
 		}
 	}
@@ -212,6 +217,15 @@ func (s *Server) reflectorRunConfig(req TestStartRequest, iface string) Reflecto
 	return run
 }
 
+// stopRunning stops the running reflector. The caller holds reflectorMu.
+func (s *Server) stopRunning(exec *reflector.Executor) {
+	exec.Stop()
+	s.statsMu.Lock()
+	defer s.statsMu.Unlock()
+	s.markStoppedLocked()
+	s.takeReflectorReleaseLocked()()
+}
+
 // handleTestStop stops the current test or reflector.
 func (s *Server) handleTestStop(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
@@ -246,11 +260,7 @@ func (s *Server) stopRun(why string, which func(runOrigin) bool) bool {
 	// Check if reflector is running.
 	if exec != nil && exec.IsRunning() {
 		s.statsMu.Unlock()
-		exec.Stop()
-		s.statsMu.Lock()
-		s.markStoppedLocked()
-		s.takeReflectorReleaseLocked()()
-		s.statsMu.Unlock()
+		s.stopRunning(exec)
 		logging.Info("Reflector stopped via API")
 		return true
 	}

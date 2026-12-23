@@ -251,6 +251,7 @@ func (s *Server) initStateFromDataDir() error {
 		return err
 	}
 	s.runInstanceID = instanceID
+	s.initPairing()
 	return nil
 }
 

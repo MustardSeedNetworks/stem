@@ -24,6 +24,14 @@
 #define TSN_SIGNATURE        "802Qbv"
 #define TSN_SIG_LEN          7
 #define TRAFFICGEN_SIGNATURE "CUSTOM "
+
+/* A broadcast frame of a paired session, and the reflector's answer to one
+ * (ADR-0017). Neither is in STEM_TEST_SIGNATURES: a reflector answers the first
+ * only in its session (stem_broadcast.h), and the second never, so no two can answer each other. */
+#define BROADCAST_SIGNATURE        "BCASTQ "
+#define BROADCAST_ANSWER_SIGNATURE "BCASTR "
+#define BROADCAST_SIG_LEN          7
+#define BROADCAST_KIND_OFFSET      5 /* Where the two differ */
 // NOLINTEND(cppcoreguidelines-macro-to-enum,modernize-macro-to-enum)
 
 /* Every signature above, for code that must accept all of them. */

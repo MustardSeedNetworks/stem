@@ -13,8 +13,11 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/instance"
+
+	"github.com/MustardSeedNetworks/stem/internal/pairing"
 )
 
 // stateDir is a data directory holding the state a backup carries and some it
@@ -237,4 +240,35 @@ func TestRestoreCmdBadInvocations(t *testing.T) {
 			t.Errorf("restore %v: exit status = %d (err %v)", args, got, err)
 		}
 	}
+}
+
+func TestRestoreCmdWarnsOfAPairingInUseTwice(t *testing.T) {
+	const warning = "Replace the code on one of"
+	dir := stateDir(t)
+	if out := backUpAndRestore(t); strings.Contains(out, warning) {
+		t.Errorf("warned without a pairing: %s", out)
+	}
+	if err := os.MkdirAll(filepath.Join(dir, "session"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, pairing.File), []byte("{}"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(time.Second) // a second restore within the same second is refused
+	if out := backUpAndRestore(t); !strings.Contains(out, warning) {
+		t.Errorf("no warning of a second reflector with the same code: %s", out)
+	}
+}
+
+func backUpAndRestore(t *testing.T) string {
+	t.Helper()
+	archive := filepath.Join(t.TempDir(), "stem.tar.gz")
+	if err := backupCmd([]string{"-o", archive}, io.Discard, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	var stdout bytes.Buffer
+	if err := restoreCmd([]string{archive}, &stdout, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	return stdout.String()
 }

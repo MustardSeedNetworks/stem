@@ -21,6 +21,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"github.com/invopop/jsonschema"
 
@@ -41,6 +42,29 @@ type schemaTarget struct {
 	title    string // human-readable schema title
 }
 
+// pairingTargets are both halves of pairing with a reflector (ADR-0017).
+func pairingTargets() []schemaTarget {
+	return []schemaTarget{
+		{
+			// The Reflector page's Pairing card (ADR-0017). It has no code in
+			// it: only the answer that makes a code does.
+			value:    &api.ReflectorPairing{},
+			filename: "reflector-pairing.schema.json",
+			title:    "ReflectorPairing",
+		},
+		{
+			value:    &api.ReflectorPairingCode{},
+			filename: "reflector-pairing-code.schema.json",
+			title:    "ReflectorPairingCode",
+		},
+		{
+			value:    &api.PairedReflector{},
+			filename: "paired-reflector.schema.json",
+			title:    "PairedReflector",
+		},
+	}
+}
+
 // schemaTargets returns the DTOs we currently publish schemas for.
 //
 // Requests: the auth + license + mode DTOs — the surface that
@@ -53,7 +77,7 @@ type schemaTarget struct {
 // Function rather than package-level var to keep gochecknoglobals
 // happy and to make the list lazily constructed.
 func schemaTargets() []schemaTarget {
-	return append(deviceTargets(), []schemaTarget{
+	return slices.Concat(deviceTargets(), pairingTargets(), []schemaTarget{
 		{
 			value:    &api.AuthLoginRequest{},
 			filename: "auth-login.schema.json",
@@ -156,7 +180,7 @@ func schemaTargets() []schemaTarget {
 			filename: "interface-info.schema.json",
 			title:    "InterfaceInfo",
 		},
-	}...)
+	})
 }
 
 // deviceTargets are the saved devices and the campaigns over them.

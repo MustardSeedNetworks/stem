@@ -231,10 +231,8 @@
     },
     "platform": {
       "bannerTitle": "El modo Reflector no está disponible en esta plataforma.",
-      "bannerBody": "Las compilaciones para macOS y Windows usan la pila de red pura en Go, que soporta el modo Test Master pero no el dataplane de Reflector a velocidad de línea. Usa la compilación para Linux para actuar como nodo Reflector.",
-      "bannerSwitchHint": "O cambia este stem al modo Test Master.",
-      "switchToTestMaster": "Cambiar a Test Master",
-      "startDisabledTooltip": "El modo Reflector no está disponible en esta plataforma. Usa la compilación para Linux para actuar como nodo Reflector."
+      "bannerBody": "Las pruebas y el reflector solo funcionan en Linux x86_64, instalado desde el paquete .deb o .rpm.",
+      "startDisabledTooltip": "El modo Reflector no está disponible en esta plataforma. Necesita Linux x86_64 y el paquete .deb o .rpm."
     },
     "switchError": {
       "label": "Fallo el cambio de rol:",
@@ -308,7 +306,8 @@
         "interface_busy": "Otro programa ya usa XDP en esta interfaz.",
         "memlock_limit": "El límite de memoria bloqueada es demasiado bajo para los búferes de recepción.",
         "not_built": "Esta edición no tiene ruta de paquetes XDP.",
-        "jumbo_mtu": "El MTU de la interfaz es mayor de lo que cabe en una trama XDP, así que Stem usa AF_PACKET para conservar las tramas jumbo."
+        "jumbo_mtu": "El MTU de la interfaz es mayor de lo que cabe en una trama XDP, así que Stem usa AF_PACKET para conservar las tramas jumbo.",
+        "library_missing": "Falta la biblioteca libxdp, así que Stem usa AF_PACKET, que es más lento. Instale el paquete libxdp (libxdp1 en Debian y Ubuntu)."
       }
     },
     "hostReadiness": {
@@ -406,5 +405,39 @@
     "copy": "Copiar",
     "copied": "Copiado",
     "copyFailed": "No se pudo copiar"
+  },
+  "pairing": {
+    "title": "Emparejamiento",
+    "description": "Algunas pruebas necesitan un reflector que actúe para un solo maestro de pruebas: el reenvío de difusión y las pruebas sobre conexiones TCP reales. Las demás funcionan sin emparejar.",
+    "on": "Emparejado",
+    "off": "Sin emparejar",
+    "session": "En uso por {{peer}} hasta las {{ends}}",
+    "make": "Crear un código de emparejamiento",
+    "replace": "Sustituir el código de emparejamiento",
+    "turnOff": "Desactivar el emparejamiento",
+    "codeOnce": "Copie ahora este código en el maestro de pruebas. No se vuelve a mostrar, y quien lo tenga puede usar este reflector.",
+    "codeCopied": "Ya lo he copiado",
+    "fingerprint": "Huella del certificado",
+    "firewall": "Si este equipo tiene un cortafuegos, abra el puerto TCP {{port}}. Stem no puede hacerlo.",
+    "makeBody": "Esto abre un puerto en este equipo. Solo puede usarlo un maestro de pruebas con el código.",
+    "replaceBody": "El código en uso deja de funcionar al instante, y la prueba en curso con él termina. Vuelva a emparejar el maestro de pruebas con el código nuevo.",
+    "hostLabel": "Dirección de este reflector",
+    "hostHint": "Tal como la alcanza el maestro de pruebas: una dirección IP o un nombre, sin puerto.",
+    "passwordHint": "Confirma que un administrador abre el puerto.",
+    "limitLabel": "Límite de tasa (Mbps)",
+    "limitHint": "Opcional. Déjelo vacío para que una prueba use toda la línea: un límite menor puede convertirse en el resultado de la prueba.",
+    "limited": "Las pruebas pueden usar como máximo {{mbps}} Mbps.",
+    "restored": "Este emparejamiento procede de una copia de seguridad. Si el equipo en el que se hizo la copia sigue en uso, ambos responden ahora al mismo código. Sustituya el código en uno de ellos."
+  },
+  "paired": {
+    "title": "Reflector emparejado",
+    "description": "El reenvío de difusión y las pruebas sobre conexiones TCP reales necesitan un reflector emparejado con este maestro de pruebas.",
+    "with": "Emparejado con {{address}}",
+    "forget": "Olvidar este reflector",
+    "forgetNote": "Olvidarlo aquí no anula el código. Para anularlo, sustituya el código o desactive el emparejamiento en el reflector.",
+    "codeLabel": "Código de emparejamiento",
+    "codeHint": "Créelo en el reflector, en su página Reflector.",
+    "passwordHint": "Confirma que un administrador elige el reflector.",
+    "pair": "Emparejar"
   }
 }

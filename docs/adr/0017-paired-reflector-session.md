@@ -1,0 +1,248 @@
+# ADR-0017: A paired session between a test master and a reflector
+
+**Status:** Accepted (2026-12-22, owner). Plan row D-STEM-146, stem#2542.
+
+## Context
+
+The reflector answers any frame that carries a test signature. It does not know
+who sent it. That is right for a loopback device, and it is enough for the unicast
+tests: a frame costs the network one more frame, sent back where it came from.
+
+Two v1 tests need more:
+
+- **RFC 2889 broadcast forwarding (section 5.10).** The reflector would have to
+  answer a broadcast frame. One that did so for anybody would turn one spoofed
+  frame into one answer from every reflector on the segment, aimed at an address
+  the attacker chose. Two reflectors that answered each other would never stop.
+- **A real TCP test (stem#2533).** The reflector would have to accept connections
+  and send as fast as it can to whoever asked.
+
+Both are safe only when the reflector acts for one test master it has
+authenticated, for a limited time.
+
+## Decision
+
+### Pairing
+
+An administrator turns pairing on at the reflector. It is off by default, and
+turning it on needs the password again (ADR-0013), because it opens a port. The
+daemon then makes, together:
+
+- a **session certificate**: self-signed, with its own new key;
+- a **secret**: 256 random bits.
+
+The **pairing code** is the reflector's address, the certificate's SHA-256
+fingerprint and the secret, in one string the administrator copies to the test
+master. It is shown once.
+
+**The session listener has its own certificate, not the one the web interface
+serves.** A renewed web certificate has a new key, so a pin on it would break at
+every renewal, at a time nobody chose. The session certificate changes only when
+the pairing code does.
+
+### What is stored, and who can read it
+
+| Where | What | How |
+| --- | --- | --- |
+| Reflector | session certificate and private key | `session/` in the service data directory, mode 0600, directory 0700, owned by the service account |
+| Reflector | the secret | only its SHA-256 hash, in the same directory; 256 random bits need no slow hash |
+| Test master | address, fingerprint, secret | `session/` in its data directory, mode 0600, directory 0700 |
+
+Only the service account and root or an administrator of the computer can read
+them. The private key and the secret are never logged, returned by the API, or put
+in a support bundle. A backup contains them, as it contains the credential key. A
+backup restored on a second computer makes two reflectors with one code, so
+`stem restore` and the pairing page say so until the code is replaced there.
+
+### Revoking a pairing
+
+- **On the reflector:** "Replace the pairing code" makes a new certificate and
+  secret, and "Turn pairing off" deletes both. Either ends a session in progress
+  at once, closes the port or restarts it with the new certificate, and leaves
+  every copy of the old code useless. Both need an administrator; replacing the
+  code also needs the password again.
+- **On the test master:** entering a code needs the password too: it decides which
+  device the results are about. "Forget this reflector" deletes the stored code. The
+  reflector still accepts the code until it is replaced there, and the page says so.
+
+### When the certificate does not match
+
+The test master compares the certificate with the fingerprint before it sends the
+secret. On a mismatch it sends nothing, ends the test in an error, and shows:
+
+> The reflector at 192.0.2.10 is not the one you paired with. Its pairing code was
+> replaced, or another device is answering at that address. If you replaced the
+> code, pair again with the new one.
+
+It offers no way to continue with the new certificate.
+
+### The control connection
+
+- TLS 1.3 only, on TCP port 3842 of the reflector, open only while pairing is on.
+  Stem's packages open the web port in firewalld when they are installed. They do
+  not open this one, because it is off by default, and the daemon has no right to
+  change the firewall. The pairing page shows the command that opens it,
+  for firewalld (`firewall-cmd --add-port=3842/tcp`) and for ufw (`ufw allow
+  3842/tcp`).
+- The test master checks the pin, then sends the secret. The reflector compares it
+  in constant time.
+- **There is no lockout, and no address is slowed down.** The secret is 256 random
+  bits, so guessing is hopeless, and either would only give a stranger a way to keep
+  the test master out. What a stranger can use up is connections, so those that have
+  not given the secret are limited: 256 from one address or IPv6 network, and 1024 in
+  all. When an address or network has no place left, its connection that has come the
+  least far makes room: first one that has sent nothing, then one that has sent a first
+  byte, then one that has finished the TLS handshake, and the oldest of those. When
+  there is none left at all, that connection is taken from the network that holds the
+  most, and among equals from the IPv6 site (/48) that does. A connection has 2 seconds
+  to say anything and 5 to give the secret. One that finished its handshake and has not
+  given the secret within a second makes room as if it had sent nothing. Before the
+  secret, no more than 16 KB is read from it.
+- The test master sends its secret together with the end of its handshake, so a slow
+  path does not make it late: from 300 ms away it got in at the first try while
+  strangers finished 160 handshakes a second at its own address.
+- A test stream is a new connection too. The reflector confirms the one it lets in, and
+  the test master tries once more when it was dropped.
+- **What remains:** a stranger at the test master's own address, or in its own /64
+  network on IPv6, can keep it out by finishing more than about 256 handshakes a second
+  without a pause: sooner the farther away the test master is. From 20 ms away it still
+  got in every time at 780 a second, and from 100 ms away only 2 times of 8 at 591.
+  Strangers elsewhere need about 1,000 handshakes a second, spread over more than 1,024
+  IPv4 addresses or IPv6 sites (/48), or over as many networks in the test master's own
+  site: then nobody holds more places than it does. Fewer addresses or sites cannot do
+  it at any rate. The log has one line a minute for an address that fails.
+- One session at a time. A second test master is told that the reflector is in use.
+- Messages have a length limit and a fixed set of types. An unknown one ends the
+  connection.
+- The session ends when the test master ends it, when the connection drops, after
+  10 seconds without a message, when its agreed duration is over, or when the
+  pairing is revoked.
+
+### Limits
+
+The reflector enforces every limit itself; the test master's request is only a
+request. A request above a limit is refused with the limit, not trimmed.
+
+- Rate: a limit the operator can set when making the code, kept with the pairing.
+  **The default is the line rate.** A lower default would
+  quietly make a TCP test measure Stem instead of the path.
+- Duration of one session: 1 hour.
+- TCP streams: 64.
+
+### TCP test streams
+
+Test data goes over plain TCP, because encryption would make the computer's speed
+the result. Each connection starts with a token that the reflector gave out on the
+control connection: random, valid once, for 10 seconds, for this session and only
+from the test master's address. A connection without a valid one is closed before
+anything is sent. Stream data is a fixed pattern and contains nothing of the host.
+
+### Broadcast frames
+
+Without a session the reflector answers no broadcast or multicast frame, whatever
+its filters say. With one, it answers a broadcast frame only when all of these
+hold:
+
+- a session is open, has asked for the broadcast test, and its time is not over;
+- the frame carries the broadcast test signature and a tag made with the session's
+  key (below);
+- its source is the MAC address of the authenticated test master, which must be one
+  interface's and not the reflector's own;
+- it is not itself an answer: an answer has its own signature, which no reflector
+  answers.
+
+It answers once for each frame, by unicast, to the test master. The workers and
+the XDP program make this decision separately, because no worker runs when the
+XDP program does. One test and one fuzzer give both the same frames and require
+the same answers.
+
+**The tags.** A broadcast frame reaches every host on the segment, so a number in it
+would prove nothing about its sender. The reflector gives the test master a random
+key for each session, inside TLS. With it the test master marks the sequence number
+and timestamp of every frame, and the reflector marks its answer to them with another
+tag. The answer is unicast, so a host that saw the frame does not learn the answer's
+tag. The test master counts an answer once, and only with the right tag, so nobody
+can make a lost frame look delivered without passing the frame on. Both tags come
+from one SipHash-2-4, cut to five bytes, which is the room there is in the shortest
+frame. One forgery in 2^40 has the right tag. Somebody who sends forgeries at 10 Gbps
+for a whole minute has a chance of about 0.1 % that one frame of the session counts.
+
+The daemon watches the bytes sent and ends the session when they pass its agreed
+rate. The time limit is also in the worker's and the XDP program's own
+configuration, so answers end by themselves. If the daemon cannot turn them off when
+the session ends, it stops the reflector.
+
+### What is recorded
+
+Turning pairing on, replacing the code and turning it off go to the audit log with
+the administrator's name. Each session logs its start, its end and why, the peer,
+and the bytes and frames each way. A refused connection logs `event=auth.forbidden`
+with reason `credentials`.
+
+## Threats
+
+| Threat | What stops it |
+| --- | --- |
+| Somebody without the code uses the reflector | the secret, 256 random bits |
+| Somebody answers in the reflector's place | the pinned certificate, checked before the secret is sent |
+| A recorded session is replayed | TLS 1.3; each stream token works once, for 10 seconds |
+| A spoofed broadcast frame draws answers | no session, no answer; the frame's tag needs the session's key |
+| Somebody answers for the reflector, to change the result | the answer's tag needs the session's key, and each answer counts once |
+| Answers go on after the session | the time limit in the program itself; the reflector is stopped if it cannot be told |
+| The test master names somebody else's address, or a group's | only one interface's address is accepted; an answer is never sent to a group |
+| Two reflectors answer each other forever | an answer is never answered |
+| The reflector floods the network | rate, duration and stream limits enforced on the reflector |
+| Someone at the reflector's own network sees the secret | it is sent only inside TLS |
+| Failed guesses are used to keep the test master out | there is no lockout; places are limited for each address, and the connection that has come the least far makes room |
+| The parser is attacked before authentication | fixed-size messages, a short deadline, and fuzz tests; the parser is Go |
+
+An attacker on the same segment can still repeat a broadcast frame they saw. The
+reflector answers the copy, the test master counts the answer once, and copies enough
+to pass the agreed rate end the session: the test then fails with an error, not a
+wrong result. If the switch lost the frame on its way to the reflector, a copy sent
+at once would count as delivered. No mark can tell a copy from the frame.
+Strangers can take most of the places for connections. When that keeps the test master
+out is under "The control connection" above.
+
+## Not measured on some computers
+
+`TCP_INFO` gives the round trip and retransmissions a TCP test needs. Linux has it.
+Where a computer cannot give a figure, the result says "not measured", and a run
+cannot pass a limit on a figure that was not measured.
+
+## Consequences
+
+- RFC 2889 broadcast and the TCP test can be built, and are refused without a
+  pairing.
+- Stem opens a second listening port, but only when an administrator asks.
+- Replacing the code means pairing every test master again. Stem has one code for
+  each reflector, not one for each test master; more is not needed for one session
+  at a time.
+- The unicast tests are unchanged. They need no pairing and work with other
+  vendors' equipment.
+
+## Later: one test master and several reflectors
+
+This is not built, and is planned separately. A reflector needs no change: each
+has its own code, certificate and limits, and serves one session at a time. The
+test master would need:
+
+- **Several pairings kept, not one.** Each needs a name the operator gives it. Its
+  certificate fingerprint is the key, because an address can change. The API would
+  list, add and forget them one by one.
+- **A device in each step of a run.** A run has one peer today, and a step finds
+  its paired reflector by there being only one. The result would carry the
+  device's name and fingerprint, so that a report can say what was tested.
+- **A rule for sharing a test port.** Tests that run at the same time on one port
+  share its line rate, so each would measure the others. Devices on one port are
+  tested one after another. Only tests on separate ports can run together, and the
+  daemon allows one run at a time today.
+- **A way to ask a paired reflector if it is ready**, without starting a test: its
+  version, whether it runs, and on which interface. That is a new kind of request
+  on the control connection.
+- **Pairing for the unicast tests, if they are to name the device.** They need no
+  session, so a frame that comes back does not prove which reflector sent it.
+
+A test master would then hold the secret of every reflector it drives. Whoever
+takes over that computer can use all of them, until each code is replaced on its
+reflector.

@@ -316,7 +316,8 @@ operations:
       the end. The verdict is a pass only if every device passed. While it runs,
       nothing else can start a test or the reflector, and an update waits.
       Refused while a test or the reflector is running, and while an update waits
-      to be installed. Needs a Pro license.
+      to be installed. rfc2889_broadcast is refused: only the paired reflector
+      answers it, whichever device is being tested. Needs a Pro license.
     tags: [Campaigns]
   GET /api/v1/campaigns/{id}:
     summary: Read one campaign
@@ -462,6 +463,24 @@ operations:
     tags: [Reflector]
   POST /api/v1/reflector/autostart:
     summary: Set whether the reflector starts with the service
+    tags: [Reflector]
+  GET /api/v1/reflector/pairing:
+    summary: This reflector's pairing with a test master
+    tags: [Reflector]
+  POST /api/v1/reflector/pairing:
+    summary: Make a pairing code, replacing the one in use
+    tags: [Reflector]
+  DELETE /api/v1/reflector/pairing:
+    summary: Turn pairing off
+    tags: [Reflector]
+  GET /api/v1/reflector/paired:
+    summary: The reflector this test master is paired with
+    tags: [Reflector]
+  POST /api/v1/reflector/paired:
+    summary: Pair with a reflector by its code
+    tags: [Reflector]
+  DELETE /api/v1/reflector/paired:
+    summary: Forget the paired reflector
     tags: [Reflector]
   GET /api/v1/reflector/stats:
     summary: Reflector counters

@@ -252,7 +252,8 @@ jobs:
         make CC=clang-18 dataplane
         CGO_ENABLED=1 go test -run '^$' ./internal/reflector/dataplane ./internal/services/orchestrator/dataplane
         CGO_ENABLED=1 make quick
-        ldd bin/stem | grep -q libxdp
+        ldd bin/stem | grep -q libbpf
+        if ldd bin/stem | grep libxdp; then exit 1; fi
         bin/stem version
       extra-command: |
         ./scripts/shared-check.sh schema-drift types-drift openapi-drift package-reachability
@@ -1634,6 +1635,9 @@ jobs:
         env:
           E2E_SKIP_BUILD: '1'
         run: ./scripts/run-e2e-dataplane.sh --project=chromium
+
+      - name: Run the installed package with and without libxdp
+        run: ./scripts/test-package-libxdp.sh
 
       - name: Upload the report
         if: failure()

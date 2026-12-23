@@ -5,6 +5,7 @@ package api_test
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -20,6 +21,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/apitoken"
 	"github.com/MustardSeedNetworks/stem/internal/auth"
 	"github.com/MustardSeedNetworks/stem/internal/license"
+	"github.com/MustardSeedNetworks/stem/internal/pairing"
 	"github.com/MustardSeedNetworks/stem/internal/report"
 )
 
@@ -234,12 +236,47 @@ func plantSecrets(t *testing.T, s *api.Server) map[string]string {
 		}
 	}
 	secrets["the report signing key"] = plantSigningKey(t, dataDir)
+	plantPairing(t, dataDir, secrets)
 	for _, name := range []string{"the recovery token", "the credential key"} {
 		if secrets[name] == "" {
 			t.Fatalf("nothing was planted for %s", name)
 		}
 	}
 	return secrets
+}
+
+// plantPairing pairs this computer both ways, as a reflector and as a test master.
+func plantPairing(t *testing.T, dataDir string, secrets map[string]string) {
+	t.Helper()
+	trust, err := auth.Trust(dataDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store := pairing.NewStore(dataDir, trust)
+	_, code, err := store.Create("192.0.2.10:3842", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = store.SaveReflector(code); err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := code.Encode()
+	if err != nil {
+		t.Fatal(err)
+	}
+	secrets["the pairing code"] = encoded
+	secrets["the pairing secret"] = base64.StdEncoding.EncodeToString(code.Secret.Reveal())
+	saved, err := os.ReadFile(filepath.Join(dataDir, filepath.FromSlash(pairing.File)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var keys struct {
+		Key []byte `json:"key"`
+	}
+	if err = json.Unmarshal(saved, &keys); err != nil || len(keys.Key) == 0 {
+		t.Fatalf("the session key was not saved: %v", err)
+	}
+	secrets["the session key"] = strings.Split(string(keys.Key), "\n")[1]
 }
 
 // plantSigningKey makes the key that signs reports and returns its first line

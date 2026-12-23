@@ -48,6 +48,9 @@
     "rfc2889_forwarding": {
       "whenToUse": "Checking that a switch forwards at line rate between two ports"
     },
+    "rfc2889_broadcast": {
+      "whenToUse": "Checking how a switch forwards broadcasts, and where its storm control starts"
+    },
     "tsn_latency": {
       "whenToUse": "Checking the round-trip delay of a time-sensitive link against its limits"
     },

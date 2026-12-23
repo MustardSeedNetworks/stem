@@ -58,13 +58,17 @@ struct stem_xdp_reflect {
 static struct stem_xdp_reflect_cfg program_cfg(const reflector_config_t *c)
 {
     struct stem_xdp_reflect_cfg cfg = {
-        .filter_dst_mac    = c->filter_dst_mac,
-        .filter_oui        = c->filter_oui,
-        .software_checksum = c->software_checksum,
-        .reflect_mode      = (__u8)c->reflect_mode,
-        .sig_filter        = (__u8)c->sig_filter,
-        .port              = c->ito_port,
+        .filter_dst_mac     = c->filter_dst_mac,
+        .filter_oui         = c->filter_oui,
+        .software_checksum  = c->software_checksum,
+        .reflect_mode       = (__u8)c->reflect_mode,
+        .sig_filter         = (__u8)c->sig_filter,
+        .port               = c->ito_port,
+        .broadcast_session  = c->broadcast_session,
+        .broadcast_key      = c->broadcast_key,
+        .broadcast_until_ns = c->broadcast_until_ns,
     };
+    memcpy(cfg.broadcast_peer, c->broadcast_peer, sizeof(cfg.broadcast_peer));
     memcpy(cfg.mac, c->mac, sizeof(cfg.mac));
     memcpy(cfg.oui, c->oui, sizeof(cfg.oui));
     return cfg;
@@ -152,6 +156,8 @@ static __u64 *stats_field(struct stem_xdp_reflect_stats *s, uint32_t c)
         return &s->reflected;
     case STEM_XDP_BYTES_RECEIVED:
         return &s->bytes_received;
+    case STEM_XDP_BYTES_BROADCAST:
+        return &s->bytes_broadcast;
     case STEM_XDP_BYTES_REFLECTED:
         return &s->bytes_reflected;
     case STEM_XDP_DROPPED:

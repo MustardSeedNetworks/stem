@@ -44,6 +44,7 @@
 
 #define IPV4_NO_OPTIONS 0x45
 #define IP_FRAG_OFFSET  0x1fff
+#define IP_MORE_FRAGS   0x2000
 #define CSUM_EMPTY      0xffff
 
 struct stem_xdp_reflect_cfg cfg SEC(".data.cfg");
@@ -240,6 +241,44 @@ static __always_inline void swap_bytes(__u8 *a, __u8 *b, int len)
     }
 }
 
+/* answer_broadcast, packet.c. The caller checked the port and the headers. */
+static __always_inline bool answer_broadcast(struct ethhdr *eth, struct iphdr *ip,
+                                             struct udphdr *udp, __u8 *data, const __u8 *end)
+{
+    __u8 *payload = data + PAYLOAD_OFF;
+    if (payload + BROADCAST_MIN_PAYLOAD > end || (ip->frag_off & bpf_htons(IP_MORE_FRAGS)) != 0) {
+        return false;
+    }
+#pragma unroll
+    for (int i = 0; i < ETH_ALEN; i++) {
+        if (eth->h_dest[i] != 0xff) {
+            return false;
+        }
+    }
+    if (!bytes_equal(eth->h_source, (const char *)cfg.broadcast_peer, ETH_ALEN) ||
+        !MATCH(payload, BROADCAST_SIGNATURE)) {
+        return false;
+    }
+    const stem_broadcast_key_t  key  = cfg.broadcast_key;
+    const stem_broadcast_tags_t tags = stem_broadcast_tags(&key, payload + BROADCAST_STAMP_OFFSET);
+    if (!stem_has_tag(payload + BROADCAST_TAG_OFFSET, tags.frame) ||
+        bpf_ktime_get_ns() >= cfg.broadcast_until_ns) {
+        return false;
+    }
+
+#pragma unroll
+    for (int i = 0; i < ETH_ALEN; i++) {
+        eth->h_dest[i]   = cfg.broadcast_peer[i];
+        eth->h_source[i] = cfg.mac[i];
+    }
+    swap_bytes((__u8 *)&ip->saddr, (__u8 *)&ip->daddr, sizeof(ip->saddr));
+    swap_bytes((__u8 *)&udp->source, (__u8 *)&udp->dest, sizeof(udp->source));
+    udp->check                     = 0;
+    payload[BROADCAST_KIND_OFFSET] = BROADCAST_ANSWER_SIGNATURE[BROADCAST_KIND_OFFSET];
+    stem_put_tag(payload + BROADCAST_TAG_OFFSET, tags.answer);
+    return true;
+}
+
 SEC("xdp")
 int stem_xdp_reflect(struct xdp_md *ctx)
 {
@@ -270,6 +309,13 @@ int stem_xdp_reflect(struct xdp_md *ctx)
         return XDP_DROP;
     }
     if (eth->h_dest[0] & 0x01) { /* is_group_address, packet.c */
+        if (cfg.broadcast_session && answer_broadcast(eth, ip, udp, data, end)) {
+            count(STEM_XDP_SIG_FIRST + SIG_TYPE_BROADCAST, 1);
+            count(STEM_XDP_BYTES_BROADCAST, len);
+            count(STEM_XDP_REFLECTED, 1);
+            count(STEM_XDP_BYTES_REFLECTED, len);
+            return XDP_TX;
+        }
         return XDP_DROP;
     }
     if (cfg.filter_dst_mac && !bytes_equal(eth->h_dest, (const char *)cfg.mac, ETH_ALEN)) {

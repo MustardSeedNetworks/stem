@@ -261,6 +261,8 @@ means that it did not.
 - While a campaign runs, no other test and no reflector can start, and an update
   waits until it has ended. If this Stem's own reflector is running, a campaign
   is refused until you stop the reflector.
+- The broadcast test cannot be part of a campaign. Only the reflector this Stem
+  is paired with answers it, so it says nothing about the other devices.
 - Cancelling a campaign, or stopping its test, ends it: the device whose turn it
   was is `interrupted` and the ones after it are `not_run`. The same happens
   when Stem stops. A campaign does not go on after a restart.

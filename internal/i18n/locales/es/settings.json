@@ -213,6 +213,11 @@
         "name": "Reenvío, Dos Puertos",
         "desc": "Throughput y tasa de reenvío entre dos puertos del switch",
         "tooltip": "Hallar la tasa más alta que un switch reenvía entre dos puertos sin pérdidas y, después, la que reenvía a plena carga."
+      },
+      "broadcast": {
+        "name": "Difusión, Reflector Emparejado",
+        "desc": "Throughput, tasa de reenvío y latency de tramas de difusión",
+        "tooltip": "Enviar tramas de difusión a través de un switch y hallar la tasa más alta que reenvía sin pérdidas. Necesita un reflector emparejado."
       }
     },
     "pathCheck": {

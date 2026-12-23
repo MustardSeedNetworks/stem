@@ -45,6 +45,8 @@ const (
 	// outcomeNoNeighbor is a peer, or the gateway to it, that did not answer
 	// on the local network.
 	outcomeNoNeighbor
+	// outcomeNoBroadcast is a paired reflector that heard no broadcast frame.
+	outcomeNoBroadcast
 )
 
 // failure is what the operator is told about the outcome.
@@ -77,6 +79,12 @@ func (o runOutcome) failure() runFailure {
 			Hint: "Check that the peer is switched on and connected, and that its address and the interface are right. " +
 				"For a peer in another network, check the gateway.",
 		}
+	case outcomeNoBroadcast:
+		return runFailure{
+			Message: "No broadcast frame was answered.",
+			Hint: "Check that the reflector's test port is on the same network as this one, with no router between them, " +
+				"and whether the switch blocks or limits broadcasts.",
+		}
 	case outcomeGeneric:
 	}
 	return runFailure{
@@ -91,6 +99,9 @@ func (o runOutcome) failure() runFailure {
 // the error arrives through the cgo dataplane and module executors, which do
 // not all wrap.
 func classifyRunFailure(err error) runFailure {
+	if session, ok := errors.AsType[*sessionError](err); ok {
+		return session.failure
+	}
 	switch {
 	case matches(err, dataplane.ErrNoFramesReturned):
 		return outcomeNoReturn.failure()
@@ -118,6 +129,7 @@ func classifyResultFailure(verdict modtypes.Verdict, failure string) runFailure 
 		dataplane.ErrY1564NothingTransmitted.Error(): outcomeNothingSent,
 		dataplane.ErrNoTrialsRun.Error():             outcomeNothingSent,
 		dataplane.ErrNoFramesReturned.Error():        outcomeNoReturn,
+		dataplane.ErrNoBroadcastAnswered.Error():     outcomeNoBroadcast,
 	} {
 		if strings.Contains(failure, text) {
 			return outcome.failure()

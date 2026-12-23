@@ -2,7 +2,9 @@
  * rfc2889.c - RFC 2889 throughput and forwarding rates between two switch ports
  *
  * The test master is on one port and the reflector on the other, so each frame
- * crosses the switch twice and a loss may be on either pass. RFC 2889's address
+ * crosses the switch twice and a loss may be on either pass. A broadcast frame
+ * (section 5.10) crosses it once to every port; the paired reflector answers it
+ * with a unicast frame. RFC 2889's address
  * caching (section 5.7), address learning (5.8) and congestion control (5.5)
  * tests need three or four ports and are not here (D-STEM-134).
  */
@@ -16,6 +18,8 @@
 #define RFC2889_DEFAULT_DURATION_SEC 60
 #define RFC2889_DEFAULT_WARMUP_SEC   2
 #define RFC2889_RESOLUTION_PCT       1.0
+#define RFC2889_LATENCY_FRAMES       10
+#define RFC2889_LATENCY_INTERVAL_MS  100
 
 void rfc2889_default_config(rfc2889_config_t *config)
 {
@@ -36,8 +40,11 @@ void rfc2889_default_config(rfc2889_config_t *config)
 static int forwarding_trial(rfc2544_ctx_t *ctx, const rfc2889_config_t *config, double rate_pct,
                             trial_result_t *trial, rfc2889_fwd_result_t *result)
 {
-    int ret = run_trial(ctx, config->frame_size, rate_pct, config->trial_duration_sec,
-                        config->warmup_sec, trial);
+    int ret = config->broadcast
+                  ? run_trial_custom(ctx, config->frame_size, rate_pct, config->trial_duration_sec,
+                                     config->warmup_sec, BROADCAST_SIGNATURE, 0, trial)
+                  : run_trial(ctx, config->frame_size, rate_pct, config->trial_duration_sec,
+                              config->warmup_sec, trial);
     if (ret < 0) {
         rfc2544_log(LOG_ERROR, "Trial failed: %d", ret);
         return ret;
@@ -74,6 +81,28 @@ static int settled_trial(rfc2544_ctx_t *ctx, const rfc2889_config_t *config, dou
     }
 }
 
+/* Section 5.10.3 has one frame for latency. Ten, far apart, show whether it was
+ * typical. */
+static int broadcast_latency(rfc2544_ctx_t *ctx, const rfc2889_config_t *config,
+                             rfc2889_fwd_result_t *result)
+{
+    trial_result_t trial;
+    ctx->config.measure_latency = true;
+    int ret                     = run_probe_trial(ctx, config->frame_size, RFC2889_LATENCY_FRAMES,
+                                                  RFC2889_LATENCY_INTERVAL_MS, BROADCAST_SIGNATURE, 0, &trial);
+    if (ret < 0) {
+        rfc2544_log(LOG_ERROR, "Latency frames failed: %d", ret);
+        return ret;
+    }
+    result->latency_frames = (uint32_t)trial.latency.count;
+    if (trial.latency.count > 0) {
+        result->latency_min_us = trial.latency.min_ns / 1e3;
+        result->latency_avg_us = trial.latency.avg_ns / 1e3;
+        result->latency_max_us = trial.latency.max_ns / 1e3;
+    }
+    return 0;
+}
+
 int rfc2889_forwarding_test(rfc2544_ctx_t *ctx, const rfc2889_config_t *config,
                             rfc2889_fwd_result_t *result)
 {
@@ -83,9 +112,10 @@ int rfc2889_forwarding_test(rfc2544_ctx_t *ctx, const rfc2889_config_t *config,
 
     memset(result, 0, sizeof(*result));
     result->frame_size = config->frame_size;
+    ctx->broadcast_key = stem_broadcast_key(config->session_key);
 
-    rfc2544_log(LOG_INFO,
-                "=== RFC 2889 Two-Port Forwarding Test: %u bytes ===", config->frame_size);
+    rfc2544_log(LOG_INFO, "=== RFC 2889 Two-Port %s Test: %u bytes ===",
+                config->broadcast ? "Broadcast" : "Forwarding", config->frame_size);
 
     const double max_pps = (double)calc_max_pps(ctx->line_rate, config->frame_size);
     double       low     = 0.0;
@@ -148,6 +178,13 @@ int rfc2889_forwarding_test(rfc2544_ctx_t *ctx, const rfc2889_config_t *config,
             result->frmol_fps = (double)trial.packets_recv / trial.elapsed_sec;
         }
         result->frmol_offered_fps = trial.achieved_pps;
+    }
+
+    if (config->broadcast && !ctx->cancel_requested) {
+        int ret = broadcast_latency(ctx, config, result);
+        if (ret < 0) {
+            return ret;
+        }
     }
 
     rfc2544_log(LOG_INFO,

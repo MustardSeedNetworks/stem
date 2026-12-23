@@ -28,9 +28,9 @@ web UI and CLI but cannot run a test or reflect.
 ### Reflector (free, no key required)
 
 - High-performance packet reflection on AF_PACKET or AF_XDP
-- Signature detection for NetAlly, RFC 2544/Y.1564 testers, MSN
+- Reflects tests from NetAlly testers and from other Stems
 - Profile presets: NetAlly, MSN, All, Custom
-- Filter by signature, OUI, or UDP/TCP port
+- Filter by signature, OUI or UDP port
 
 ### Test modules
 
@@ -43,10 +43,10 @@ picked, configured and run. The module id is what the CLI and API use.
 | Module (web UI) | Module id | Standard | Test Types |
 | --- | --- | --- | --- |
 | **Throughput (RFC 2544)** | `benchmark` | RFC 2544 | throughput, latency, frame loss, back-to-back, system recovery, reset |
-| **Service activation (Y.1564)** | `servicetest` | ITU-T Y.1564, MEF 48/49 | config + performance test at the CIR, EIR and traffic policing tests, full service test |
+| **Service activation (Y.1564)** | `servicetest` | ITU-T Y.1564, MEF 48.1 metrics | config + performance test at the CIR, EIR and traffic policing tests, full service test |
 | **Traffic generator** | `trafficgen` | custom | one stream at a set frame size, rate and duration |
 | **UDP probe** | `measure` | none | round-trip delay and loss |
-| **Compliance (RFC 2889 / TSN)** | `certify` | RFC 2889 | Two-port switch forwarding, UDP path checks, round-trip latency against TSN limits |
+| **Compliance (RFC 2889 / TSN)** | `certify` | RFC 2889 (forwarding); the other tests follow no standard | Two-port switch forwarding, UDP path checks, round-trip latency against TSN limits |
 
 ### Interfaces
 
@@ -172,13 +172,13 @@ Two tiers, plus a 14-day trial of the paid one. Free needs no key.
 | Tier | Price | What it unlocks |
 | --- | --- | --- |
 | Free (Reflector) | free | Reflector only — the host serves as a test endpoint for another Stem or a hardware tester |
-| Pro | $1,999/yr | Reflector plus RFC 2544, Y.1564, RFC 2889, MEF, TSN, UDP path checks, a UDP probe and custom traffic streams |
+| Pro | $1,999/yr | Reflector plus RFC 2544, Y.1564, RFC 2889, MEF, TSN latency, UDP path checks, a UDP probe, custom traffic streams and API tokens |
 | Trial | free, 14 days | Pro features, no key required |
 
-Every entry in that Pro column is a feature name the binary enforces, and
+Every entry in that Pro column is a feature the binary enforces, and
 [docs/EDITIONS.md](docs/EDITIONS.md) maps each one to the code that gates it.
-The web UI and the REST API it runs on are how Stem is operated at every tier,
-including Free — neither is sold separately.
+The web UI, and the REST API it runs on, work at every tier. What Pro adds is
+using the API from a script, with an API token.
 
 Licenses are Ed25519-signed tokens (`MSN1.<payload>.<signature>`, see
 [ADR-0007](docs/adr/0007-ed25519-signed-licenses.md)) verified entirely
@@ -263,14 +263,9 @@ provenance + Syft SBOM.
 
 ## License
 
-[Business Source License 1.1](LICENSE). The Stem converts to Apache-2.0 on
-the change date stated in the LICENSE file.
-
-## License
-
-The Stem is source-available under the Business Source License 1.1; see
-[LICENSE](LICENSE) for the licensor, the change date and the additional use
-grant.
+The Stem is source-available under the Business Source License 1.1. It converts
+to Apache-2.0 on the change date in [LICENSE](LICENSE), which also names the
+licensor and the additional use grant.
 
 ## Security
 

@@ -235,6 +235,19 @@ type RFC2889ForwardingResult struct {
 	Method string `json:"method"`
 }
 
+// RFC2889BroadcastResult is what a switch does with broadcast frames (RFC 2889
+// section 5.10): the frames go out as broadcasts and the paired reflector answers
+// each with a frame of its own. The latency is of single frames with no other
+// load.
+type RFC2889BroadcastResult struct {
+	RFC2889ForwardingResult
+
+	LatencyFrames uint32  `json:"latencyFrames"`
+	LatencyMinUs  float64 `json:"latencyMinUs"`
+	LatencyAvgUs  float64 `json:"latencyAvgUs"`
+	LatencyMaxUs  float64 `json:"latencyMaxUs"`
+}
+
 // PathCheckConfig holds the parameters of the UDP path checks.
 type PathCheckConfig struct {
 	TargetRateMbps  float64 // segment payload rate; 0 is what the line carries

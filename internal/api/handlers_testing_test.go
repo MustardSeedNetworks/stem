@@ -76,6 +76,9 @@ func setupTestingTestServer(t testing.TB) *api.Server {
 	// So is the platform: the main CI job builds with CGO_ENABLED=0, and
 	// these tests drive runs through fake executors, not the dataplane gate.
 	s.UseDataplaneAvailabilityForTest(func() (bool, string) { return true, "" })
+	if err = s.UsePairedReflectorForTest(); err != nil {
+		t.Fatal(err)
+	}
 	return s
 }
 

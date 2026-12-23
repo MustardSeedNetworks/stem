@@ -1,7 +1,8 @@
 /**
  * RFC2889Section Component
  *
- * RFC 2889 throughput and forwarding rate between two switch ports.
+ * RFC 2889 throughput and forwarding rate between two switch ports, for unicast
+ * and broadcast frames.
  */
 
 import { Card } from '@mustardseednetworks/ui-shared/Card';
@@ -17,7 +18,10 @@ interface RFC2889SectionProps extends TestSectionProps {
 }
 
 /** Test ID to translation key mapping - keys match backend test identifiers */
-const testKeyMap: Map<string, string> = new Map([['rfc2889_forwarding', 'forwarding']]);
+const testKeyMap: Map<string, string> = new Map([
+  ['rfc2889_forwarding', 'forwarding'],
+  ['rfc2889_broadcast', 'broadcast'],
+]);
 
 const testIds: string[] = [...testKeyMap.keys()];
 
@@ -53,7 +57,11 @@ export function RFC2889Section({
   return (
     <Card
       title={t('tests.rfc2889.title')}
-      headerAction={<span className="figure text-sm text-text-muted">{selectedCount}/1</span>}
+      headerAction={
+        <span className="figure text-sm text-text-muted">
+          {selectedCount}/{testIds.length}
+        </span>
+      }
       data-testid="test-picker-rfc2889"
     >
       <div className="stack-lg">

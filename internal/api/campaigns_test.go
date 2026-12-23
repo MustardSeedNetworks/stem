@@ -555,6 +555,20 @@ func TestAProbeThatHangs(t *testing.T) {
 	}
 }
 
+// Only the paired reflector answers the broadcast test, so every device in the
+// list would pass on its answers.
+func TestACampaignCannotRunTheBroadcastTest(t *testing.T) {
+	b := newCampaignBench(t)
+	if err := b.s.UsePairedReflectorForTest(); err != nil {
+		t.Fatal(err)
+	}
+	w := deviceCall(t, b.s, b.token, http.MethodPost, campaignsPath,
+		b.body(t, b.ids, `[{"testType":"rfc2889_broadcast"}]`))
+	if w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), "only the paired reflector answers it") {
+		t.Errorf("status %d, want 400 that says why: %s", w.Code, w.Body)
+	}
+}
+
 func TestAPlanTooLargeToKeepIsRefused(t *testing.T) {
 	b := newCampaignBench(t)
 	step := `{"testType":"rfc2544_throughput","config":{"rfc2544":{"duration":1,"frameSizes":[512]}}}`

@@ -64,11 +64,11 @@ func TestRestoreBringsNoAPITokenBack(t *testing.T) {
 	if _, err := tokens.Revoke(record.ID); err != nil {
 		t.Fatal(err)
 	}
-	previous, err := support.Restore(bytes.NewReader(archive.Bytes()), dir, restoreTime())
+	restored, err := support.Restore(bytes.NewReader(archive.Bytes()), dir, restoreTime())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = os.Lstat(filepath.Join(previous, apitoken.DirName)); !errors.Is(err, fs.ErrNotExist) {
+	if _, err = os.Lstat(filepath.Join(restored.Previous, apitoken.DirName)); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("the copy of the state before the restore holds the tokens: %v", err)
 	}
 

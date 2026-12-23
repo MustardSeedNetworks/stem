@@ -4,7 +4,10 @@
 // This module owns the RFC 2889 two-port forwarding test, UDP path checks, and the TSN latency test.
 package certify
 
-import "slices"
+import (
+	"errors"
+	"slices"
+)
 
 const (
 	// ModuleName is the unique identifier for the Certify module.
@@ -24,6 +27,7 @@ const (
 // the registry, and the dispatcher.
 const (
 	TestRFC2889Forwarding   = "rfc2889_forwarding"
+	TestRFC2889Broadcast    = "rfc2889_broadcast"
 	TestPathCheckThroughput = "pathcheck_throughput"
 	TestPathCheckRTT        = "pathcheck_rtt"
 	TestTSNLatency          = "tsn_latency"
@@ -33,6 +37,7 @@ func testTypes() []string {
 	return []string{
 		// RFC 2889 LAN Switch
 		TestRFC2889Forwarding,
+		TestRFC2889Broadcast,
 		// UDP path checks
 		TestPathCheckThroughput,
 		TestPathCheckRTT,
@@ -45,6 +50,7 @@ func testDescriptions() map[string]string {
 	return map[string]string{
 		// RFC 2889
 		TestRFC2889Forwarding: "RFC 2889 throughput and forwarding rate, two ports",
+		TestRFC2889Broadcast:  "RFC 2889 broadcast forwarding and latency, with a paired reflector",
 		// UDP path checks
 		TestPathCheckThroughput: "Path throughput check, UDP (rate, window, RTT, delivery)",
 		TestPathCheckRTT:        "Path RTT check, UDP",
@@ -52,6 +58,15 @@ func testDescriptions() map[string]string {
 		TestTSNLatency: "TSN round-trip latency, mean deviation and loss",
 	}
 }
+
+// ParamPairedSession is the parameter that carries the refsession.FrameKey of the
+// paired session a test runs in (ADR-0017).
+const ParamPairedSession = "paired_session"
+
+// ErrNotPaired means a test that needs a paired session was run without one.
+var ErrNotPaired = errors.New(
+	"this test needs a paired reflector: pair one on the Certify page, and run the test there",
+)
 
 // Module implements the services.Module interface for the Certify tests.
 type Module struct{}

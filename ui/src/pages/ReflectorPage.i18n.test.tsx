@@ -38,7 +38,11 @@ vi.mock('../contexts/RoleContext', async (importOriginal) => ({
   useRole: () => roleContext.current,
 }));
 
-// The card fetches on its own and has its own tests.
+// These cards fetch on their own and have their own tests.
+vi.mock('../components/ReflectorPairing', () => ({
+  ReflectorPairing: (): null => null,
+}));
+
 vi.mock('../components/ReflectorAutostart', () => ({
   ReflectorAutostart: () => null,
 }));
