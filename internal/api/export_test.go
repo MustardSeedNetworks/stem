@@ -17,8 +17,8 @@ import (
 
 	"github.com/MustardSeedNetworks/stem/internal/apitoken"
 	"github.com/MustardSeedNetworks/stem/internal/auth"
-	"github.com/MustardSeedNetworks/stem/internal/device"
 	"github.com/MustardSeedNetworks/stem/internal/campaign"
+	"github.com/MustardSeedNetworks/stem/internal/device"
 	"github.com/MustardSeedNetworks/stem/internal/ifapproval"
 	"github.com/MustardSeedNetworks/stem/internal/pairing"
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"

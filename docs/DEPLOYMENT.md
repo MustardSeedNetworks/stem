@@ -266,8 +266,8 @@ means that it did not.
 - While a campaign runs, no other test and no reflector can start, and an update
   waits until it has ended. If this Stem's own reflector is running, a campaign
   is refused until you stop the reflector.
-- The broadcast test cannot be part of a campaign. Run it for one
-  device at a time.
+- The broadcast test and the TCP throughput test cannot be part of a campaign.
+  Run them for one device at a time.
 - A campaign can be given one start time, up to a year ahead. Stem starts it with
   no browser open. If Stem is not running then, or cannot start it within a
   minute, for example because another test is running or the clock was set
