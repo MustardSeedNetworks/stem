@@ -259,9 +259,8 @@ device passed: a device that did not answer, or a test that concluded nothing,
 means that it did not.
 
 - While a campaign runs, no other test and no reflector can start, and an update
-  waits until it has ended. A new campaign is refused while an update waits, so
-  that one after the other cannot hold it back. If this Stem's own reflector is running, a campaign is
-  refused until you stop the reflector.
+  waits until it has ended. If this Stem's own reflector is running, a campaign
+  is refused until you stop the reflector.
 - Cancelling a campaign, or stopping its test, ends it: the device whose turn it
   was is `interrupted` and the ones after it are `not_run`. The same happens
   when Stem stops. A campaign does not go on after a restart.
@@ -700,11 +699,15 @@ headless install), and Settings offers three choices:
 
 Nothing calls out before first-run setup is complete, whatever the mode. An
 update never stops a test run: an Install pressed during a run, or an
-automatic install a run blocked, waits and starts as soon as the run ends. A
+automatic install a run blocked, waits and starts as soon as the run ends.
+While it waits, Stem starts no new test, device check, campaign or reflector, so
+one after the other cannot hold it back. If nothing has picked the update up 10
+minutes after the last run ended, Stem drops the request, says so in the log
+(`update.request_dropped`) and starts tests again. A
 reflector that is the only run and has reflected nothing for a minute is
 paused for a newer release and started again with the same settings
-afterwards. Windows does not pause it: there an install waits for a daily run
-that finds the reflector stopped.
+afterwards. Windows does neither: there an install waits for a daily run that
+finds no test and no reflector running.
 
 After a successful update the verb keeps the previous release and a copy of
 the state from before it, beside the data directory (`/var/lib/.stem-rollback`

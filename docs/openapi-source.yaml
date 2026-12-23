@@ -244,7 +244,7 @@ operations:
       The mix runs after the fixed sizes and reports as one more row, with
       `frameSize` 0, `mix` "IMIX" or "EMIX", and `avgFrameSize`. EMIX sizes
       must be at least 70 bytes, the Y.1564 payload's minimum, so Simple IMIX
-      is refused there.
+      is refused there. Refused with 409 while an update waits to be installed.
     tags: [Testing]
   POST /api/v1/test/stop:
     summary: Stop the run in flight
@@ -299,8 +299,8 @@ operations:
       back or lost. Takes {interface}, or {} for the selected one. The answer is
       answered, no_answer or failed; failed means the probe found out nothing.
       It does not prove which reflector answered, and is not kept in the run
-      history. Refused while a test or the reflector is running. Needs a Pro
-      license.
+      history. Refused while a test or the reflector is running, and while an
+      update waits to be installed. Needs a Pro license.
     tags: [Devices]
   GET /api/v1/campaigns:
     summary: List the campaigns

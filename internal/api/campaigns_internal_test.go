@@ -17,7 +17,6 @@ import (
 	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
-	"github.com/MustardSeedNetworks/roots/pkg/update"
 
 	"github.com/MustardSeedNetworks/stem/internal/apitoken"
 	"github.com/MustardSeedNetworks/stem/internal/campaign"
@@ -95,51 +94,6 @@ func TestAFaultEndsTheCampaign(t *testing.T) {
 		time.Sleep(5 * time.Millisecond)
 	}
 	assertRunsFree(t, s)
-}
-
-// While an update waits no campaign starts, and asking does not touch the run
-// lock the update needs.
-func TestAWaitingUpdateComesBeforeTheNextCampaign(t *testing.T) {
-	s, _, _ := updateServer(t)
-	request := func(action update.Action) {
-		t.Helper()
-		if err := update.SaveRequest(
-			s.dataDir,
-			update.Request{Action: action, Trigger: update.TriggerRequest},
-		); err != nil {
-			t.Fatal(err)
-		}
-	}
-	start := func(id string) error {
-		_, err := s.startCampaign(waitingCampaign(id), TestStartRequest{}, requester{})
-		s.endCampaign(t.Context(), id, errCampaignCancelled)
-		return err
-	}
-
-	// The daily automatic request, and nothing newer to install.
-	request(update.ActionInstall)
-	if err := start("QUIET"); err != nil {
-		t.Errorf("with nothing to install: %v, want it to start", err)
-	}
-	if err := update.SaveSettings(s.dataDir, update.Settings{Mode: update.ModeCheck}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := s.updates.Check(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-	for _, action := range []update.Action{update.ActionInstall, update.ActionRollback} {
-		request(action)
-		err := start("LATE")
-		if refusal, ok := errors.AsType[*apierr.Error](err); !ok || refusal != errUpdateWaits {
-			t.Errorf("while %s waits: %v, want it refused", action, err)
-		}
-		if s.runActive() {
-			t.Error("the refused start holds the run lock")
-		}
-	}
-	if _, err := s.campaigns.Get("LATE"); !errors.Is(err, campaign.ErrNotFound) {
-		t.Errorf("the refused campaign: %v, want no trace of it", err)
-	}
 }
 
 func TestWhichAddressesAreAnotherHosts(t *testing.T) {

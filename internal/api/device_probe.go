@@ -81,6 +81,10 @@ func (s *Server) handleDeviceProbe(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, s.deviceError(err))
 		return
 	}
+	if s.updateWaits() {
+		writeError(w, r, errUpdateWaits)
+		return
+	}
 	by := s.startedBy(r)
 	found, err := s.probeDevice(r.Context(), target.Target, req.Interface, by)
 	if err != nil {

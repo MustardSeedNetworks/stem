@@ -279,8 +279,7 @@ func (s *Server) updateState() (UpdateState, error) {
 }
 
 // updateWait names what a pending install waits for when the reflector holds
-// it back. Only a newer release is worth waiting for: an automatic install
-// leaves a request every day even when nothing is newer.
+// it back. Only a newer release is worth waiting for.
 func (s *Server) updateWait(pending update.Request, found bool, avail *update.Availability) *UpdateWait {
 	if !found || pending.Action != update.ActionInstall || avail == nil || !avail.Available {
 		return nil
@@ -315,6 +314,9 @@ func (s *Server) holdRunLock() (func(), error) {
 		s.runHoldsMu.Lock()
 		s.runHolds--
 		last := s.runHolds == 0
+		if last {
+			s.runsFreeSince = time.Now()
+		}
 		s.runHoldsMu.Unlock()
 		if last {
 			s.reraiseUpdateRequest()

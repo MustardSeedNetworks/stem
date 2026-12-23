@@ -172,9 +172,6 @@ func (s *Server) handleCampaignCancel(w http.ResponseWriter, r *http.Request) {
 var (
 	errNoCampaign = apierr.New(apierr.NotFound, "Stem holds no campaign with that ID.",
 		"It may have been removed to make room for newer ones. List the campaigns to see those there are.")
-	errUpdateWaits = apierr.New(apierr.Conflict, "An update is waiting to be installed, so no campaign can start.",
-		"Wait until it is installed and Stem has restarted, then start the campaign again. "+
-			"Settings > Updates shows the update.")
 	errCampaignInUse = apierr.New(apierr.Conflict, "The campaign is running, so it cannot be deleted.",
 		"Cancel it first, then delete it.")
 	errCampaignOver = apierr.New(apierr.Conflict, "The campaign is not running, so there is nothing to cancel.",

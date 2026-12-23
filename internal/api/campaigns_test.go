@@ -321,7 +321,13 @@ func TestARunningCampaignKeepsEverythingElseWaiting(t *testing.T) {
 	}
 	assertCampaign(t, c, campaign.Cancelled, modtypes.VerdictInconclusive,
 		"tested pass 1, interrupted inconclusive 1, not_run inconclusive 0")
+	// The cancel answers once the campaign has let go; the cancelled test's own
+	// hold goes when its worker has returned.
 	release, err := guard.Acquire()
+	for deadline := time.Now().Add(5 * time.Second); err != nil && time.Now().Before(deadline); {
+		time.Sleep(5 * time.Millisecond)
+		release, err = guard.Acquire()
+	}
 	if err != nil {
 		t.Fatalf("an update after the cancel: %v, want it to go ahead", err)
 	}

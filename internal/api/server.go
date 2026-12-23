@@ -198,11 +198,12 @@ type Server struct {
 	dataDir           string                              // Application data directory
 	instanceLock      *instance.Lock                      // Single-instance lock on dataDir, held from NewServer to Shutdown (#1336)
 	runGuard          *update.RunGuard                    // Run lock on dataDir, held while a run is active so `stem update` waits (ADR-0012)
-	runHoldsMu        sync.Mutex                          // Guards runHolds
+	runHoldsMu        sync.Mutex                          // Guards runHolds and runsFreeSince
 	campaign          string                              // The campaign that holds the runs, "" for none (holdRuns); statsMu guards it
 	runWaiters        []chan<- runstore.Record            // Who waits for the run in progress to end (awaitRun); statsMu guards it
 	lastRun           runstore.Record                     // The run that ended last, also one the history does not keep; statsMu guards it
 	runHolds          int                                 // Holds on runGuard taken by holdRunLock; 0 means no run is active
+	runsFreeSince     time.Time                           // When the last hold was released, or Stem started
 	updateMu          sync.Mutex                          // Serializes writes of the update opt-in and install request, which share temp files
 	updates           *update.Checker                     // Looks for a newer release while checking is on (ADR-0012)
 	pauser            reflectorPauser                     // Pauses an idle reflector for a pending install; its worker's alone
@@ -390,6 +391,7 @@ func openCredentials(dataDir string) (credentials, error) {
 func (s *Server) initUpdates(creds credentials) error {
 	s.runGuard = update.NewRunGuard(s.dataDir)
 	s.stateTrust = creds.trust
+	s.runsFreeSince = time.Now()
 	s.pausesReflector = pausesReflectorForUpdates(runtime.GOOS)
 	updates, err := newUpdateChecker(s.dataDir, creds.manager.Claimed)
 	s.updates = updates

@@ -16,7 +16,6 @@ import (
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 	"github.com/MustardSeedNetworks/roots/pkg/supervise"
-	"github.com/MustardSeedNetworks/roots/pkg/update"
 
 	"github.com/MustardSeedNetworks/stem/internal/apitoken"
 	"github.com/MustardSeedNetworks/stem/internal/campaign"
@@ -199,22 +198,6 @@ func (s *Server) otherRunHolds() bool {
 	s.runHoldsMu.Lock()
 	defer s.runHoldsMu.Unlock()
 	return s.runHolds > 1
-}
-
-// updateWaits reports whether an update waits for the runs to end. An automatic
-// check leaves a request every day, so an install counts only when there is
-// something newer.
-func (s *Server) updateWaits() bool {
-	pending, found, err := update.PendingRequest(s.dataDir)
-	if err != nil {
-		logging.Warn("read the waiting update request", "event", "campaign.update_unknown", "error", err)
-		return false
-	}
-	if !found {
-		return false
-	}
-	available, known := s.updates.Last()
-	return pending.Action != update.ActionInstall || known && available.Available
 }
 
 func (r *campaignRun) tokenEnded() error {

@@ -160,6 +160,17 @@ func (c *Campaign) allVisited() bool {
 	})
 }
 
+// lastEnd is when the campaign was done with the last of its devices.
+func (c *Campaign) lastEnd() time.Time {
+	var last time.Time
+	for _, d := range c.Devices {
+		if d.EndedAt.After(last) {
+			last = d.EndedAt
+		}
+	}
+	return last
+}
+
 // settle checks a campaign that was read from a file and works out again what
 // it came to, instead of believing the file: a restored or edited one could
 // call a campaign a pass that was none.
@@ -167,7 +178,7 @@ func (c *Campaign) settle() error {
 	switch c.Status {
 	case Running:
 		if c.allVisited() {
-			c.End(Completed, "", time.Time{})
+			c.End(Completed, "", c.lastEnd())
 		} else {
 			c.End(Interrupted, reasonRestart, time.Time{})
 		}

@@ -352,8 +352,15 @@ func TestACampaignTooLargeToReadIsNotStored(t *testing.T) {
 // device has its result, so nothing was interrupted.
 func TestACampaignCutOffAfterItsLastDeviceIsComplete(t *testing.T) {
 	t.Parallel()
-	passed := sample("ALL", time.Now(), campaign.Tested, campaign.Tested)
+	began := time.Date(2026, time.December, 1, 3, 0, 0, 0, time.UTC)
+	passed := sample("ALL", began, campaign.Tested, campaign.Tested)
+	// The first device was the last one done: it answered at the second attempt.
+	passed.Devices[0].EndedAt = began.Add(2 * time.Minute)
+	passed.Devices[1].EndedAt = began.Add(time.Minute)
 	got, err := onDisk(t, passed)
+	if !got.EndedAt.Equal(passed.Devices[0].EndedAt) {
+		t.Errorf("it ended at %v, want %v, when its last device was done", got.EndedAt, passed.Devices[0].EndedAt)
+	}
 	if err != nil || got.Status != campaign.Completed || got.Verdict != modtypes.VerdictPass {
 		t.Errorf("every device done: %s %s, %v; want completed and a pass", got.Status, got.Verdict, err)
 	}
