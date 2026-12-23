@@ -444,7 +444,7 @@ describe('pairing', () => {
   it('says a pairing that cannot be read is no pairing', async () => {
     daemon.devices = [{ ...device('b', 'Oslo', '192.0.2.10'), pairing: { damaged: true } }];
     await open();
-    expect(row('b')).toHaveTextContent('no test uses it');
+    expect(row('b')).toHaveTextContent('the device is not tested');
     expect(screen.getByTestId('device-pair-b')).toBeEnabled();
     expect(screen.getByTestId('device-forget-b')).toBeEnabled();
   });
