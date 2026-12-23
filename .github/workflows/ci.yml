@@ -90,21 +90,18 @@ jobs:
     uses: MustardSeedNetworks/.github/.github/workflows/ci-changes.yml@4455a88c9abdde5c4b221544c84f1176bfc5c420 # v1.38.0
     with:
       filters: |
-        # Paths that run the PR-skipped jobs (race, E2E) without the full-ci
-        # label: the CI definition itself, the E2E suite, and the shared UI,
-        # shell and auth code every flow passes through. A label added after
-        # the PR opens does not trigger a run, so the path decides at open
-        # (support plan G-26).
+        # Paths that run the PR-skipped jobs (race, every E2E shard) without the
+        # full-ci label: the CI definition and the E2E setup, which only a full
+        # run tests. Product code and single specs wait for the merge queue, which
+        # runs the same jobs (owner decision 2026-12-22). A label added after the
+        # PR opens does not trigger a run, so the path decides at open (support
+        # plan G-26).
         full_ci:
           - '.github/workflows/ci.yml'
           - '.github/actions/**'
           - 'ui/e2e/**'
+          - '!ui/e2e/**/*.spec.ts'
           - 'ui/playwright*.config.ts'
-          - 'ui/src/*.tsx'
-          - 'ui/src/app/**'
-          - 'ui/src/ui/**'
-          - 'ui/src/contexts/**'
-          - 'internal/auth/**'
         backend:
           - '**/*.go'
           - 'go.mod'

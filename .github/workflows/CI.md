@@ -21,6 +21,11 @@ sooner and the full suite still runs once, on the exact commit that lands.
 - On a PR those jobs show as skipped, and `CI Complete` treats a skip as success.
 - In the merge queue `CI Complete` requires them to have succeeded. A skip there
   fails it, so a broken `if:` cannot let code land untested.
+- A PR that changes `ci.yml`, `.github/actions/` or the browser tests' setup
+  (`ui/e2e/` helpers and fixtures, the Playwright configs) runs the full suite by
+  itself. One that changes product code or a `*.spec.ts` file does not, so run the
+  specs you changed before you push: `./scripts/run-e2e.sh <spec>`, or
+  `./scripts/run-e2e-dataplane.sh` for the ones that need a reflector.
 - To run the full suite on a PR, add the `full-ci` label before pushing (the
   label is read from the event, so an already-running workflow does not pick it
   up), or dispatch the workflow on the branch:
