@@ -673,11 +673,11 @@ Settings > Updates changes the mode too.
 After a successful update the previous release and the state from before it
 are kept, and Settings > Updates offers Roll back. A rollback restores both,
 so everything saved since the update is discarded, except the update mode.
-Windows keeps no rollback point yet.
 
-An update never stops a test or reflector run: an Install or Roll back
-request waits and runs as soon as the last run ends, and an automatic install
-waits for the next day.`,
+An update never stops a test run: an Install or Roll back request, or an
+automatic install that a run blocked, waits and runs as soon as the last run
+ends. A reflector that is the only run and has reflected nothing for a minute
+is paused for an install, and started again afterwards.`,
 		Usage: "stem update [--source SOURCE] | --mode off|check|automatic [--source SOURCE] | --scheduled | --settle",
 		Flags: []FlagHelp{
 			{

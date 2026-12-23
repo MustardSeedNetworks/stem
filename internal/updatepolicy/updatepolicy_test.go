@@ -3,8 +3,10 @@
 package updatepolicy_test
 
 import (
+	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/MustardSeedNetworks/stem/internal/auth"
@@ -29,6 +31,20 @@ func TestUndoingAnUpdateKeepsWhoMaySignIn(t *testing.T) {
 	} {
 		if !slices.Contains(product.KeepOnRollback, name) {
 			t.Errorf("%s goes back to an older state when an update is undone", name)
+		}
+	}
+}
+
+// StartTrigger runs the task by the name the MSI gives it, in CI and in the release.
+func TestTheInstallerNamesTheTask(t *testing.T) {
+	want := "update-task-name: " + updatepolicy.WindowsUpdateTask + "\n"
+	for _, workflow := range []string{"ci.yml", "release.yml"} {
+		raw, err := os.ReadFile("../../.github/workflows/" + workflow)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(raw), want) {
+			t.Errorf("%s does not build the MSI with %q", workflow, want)
 		}
 	}
 }

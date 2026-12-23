@@ -675,8 +675,7 @@ update never stops a test run: an Install pressed during a run, or an
 automatic install a run blocked, waits and starts as soon as the run ends. A
 reflector that is the only run and has reflected nothing for a minute is
 paused for a newer release and started again with the same settings
-afterwards. Windows does not pause it: there an install waits for a daily run
-that finds the reflector stopped.
+afterwards.
 
 After a successful update the verb keeps the previous release and a copy of
 the state from before it, beside the data directory (`/var/lib/.stem-rollback`
@@ -685,7 +684,6 @@ Settings then offers **Roll back to** the previous version, with the password.
 A rollback restores that release _and that state_: everything saved since the
 update (results, users, passwords) is discarded, except the update mode. An
 automatic run does not reinstall a release that was rolled back; Install does.
-Windows keeps no rollback point yet.
 
 The same mode from a script on the host:
 
@@ -708,7 +706,7 @@ any network call. Each attempt's outcome shows under Updates.
 | ------- | --------- | -------------- | ------- |
 | `.deb` / `.rpm` | `stem-update.timer` | `stem-update.path`, both enabled by the package | `journalctl -u stem-update` |
 | macOS `.pkg` / tarball | `/Library/LaunchDaemons/com.stem.update.plist` | the same daemon (`WatchPaths`) | `/usr/local/stem/logs/update.log` |
-| Windows `.msi` | the `Stem Update` task, registered by the MSI | waits for the daily task | the task's history |
+| Windows `.msi` | the `Stem Update` task, registered by the MSI | the service starts the same task | the task's history |
 
 **After a power failure.** An update that lost power is finished, or undone, a few
 minutes after the host starts again, whatever the update mode is. A trigger of its

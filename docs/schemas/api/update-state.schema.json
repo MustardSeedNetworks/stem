@@ -169,8 +169,7 @@
             {
               "type": "string",
               "enum": [
-                "reflector_in_use",
-                "reflector_running"
+                "reflector_in_use"
               ]
             },
             {

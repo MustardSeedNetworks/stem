@@ -16,14 +16,6 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/version"
 )
 
-func TestPausesReflectorForUpdates(t *testing.T) {
-	for goos, want := range map[string]bool{"linux": true, "darwin": true, "windows": false} {
-		if got := pausesReflectorForUpdates(goos); got != want {
-			t.Errorf("pausesReflectorForUpdates(%q) = %v, want %v", goos, got, want)
-		}
-	}
-}
-
 // An update pauses only an idle reflector that is the run lock's only hold,
 // only for an install request, and only when a newer release is known.
 func TestShouldPauseReflector(t *testing.T) {
@@ -320,28 +312,26 @@ func TestStartReflectorAtBootConsumesTheMarker(t *testing.T) {
 func TestUpdateWait(t *testing.T) {
 	install := update.Request{Action: update.ActionInstall, Trigger: update.TriggerRequest, By: "admin"}
 	newer := &update.Availability{Available: true}
-	inUse, running := waitReflectorInUse, waitReflectorRunning
+	inUse := waitReflectorInUse
 	for _, tc := range []struct {
 		name      string
 		request   update.Request
 		found     bool
 		avail     *update.Availability
 		reflector bool
-		pauses    bool
 		want      *UpdateWait
 	}{
-		{name: "reflector holds it", request: install, found: true, avail: newer, reflector: true, pauses: true, want: &inUse},
-		{name: "on Windows", request: install, found: true, avail: newer, reflector: true, want: &running},
-		{name: "no reflector", request: install, found: true, avail: newer, pauses: true},
-		{name: "no request", avail: newer, reflector: true, pauses: true},
-		{name: "nothing newer", request: install, found: true, avail: &update.Availability{}, reflector: true, pauses: true},
+		{name: "reflector holds it", request: install, found: true, avail: newer, reflector: true, want: &inUse},
+		{name: "no reflector", request: install, found: true, avail: newer},
+		{name: "no request", avail: newer, reflector: true},
+		{name: "nothing newer", request: install, found: true, avail: &update.Availability{}, reflector: true},
 		{
 			name: "rollback", request: update.Request{Action: update.ActionRollback, Trigger: update.TriggerRequest}, found: true,
-			avail: newer, reflector: true, pauses: true,
+			avail: newer, reflector: true,
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			s := &Server{pausesReflector: tc.pauses}
+			s := &Server{}
 			if tc.reflector {
 				s.reflectorRelease = func() {}
 			}

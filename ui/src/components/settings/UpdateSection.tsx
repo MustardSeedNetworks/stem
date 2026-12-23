@@ -129,9 +129,6 @@ export function UpdateSection(): ReactElement {
     if (current.waitingFor === 'reflector_in_use') {
       return t('settings:update.waitingForReflectorIdle');
     }
-    if (current.waitingFor === 'reflector_running') {
-      return t('settings:update.waitingForReflectorStop');
-    }
     return current.runActive ? t('settings:update.waitingForRun') : t('settings:update.installing');
   };
 

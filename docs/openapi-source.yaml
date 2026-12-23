@@ -159,7 +159,7 @@ operations:
       before setup is complete, or while the mode is off. availability is null
       while updates are off or before the first check; lastAttempt is null
       until the update verb has run; rollback is null unless the last update
-      can be rolled back (never on Windows); pendingAction is the install or
+      can be rolled back; pendingAction is the install or
       rollback request waiting for the update verb, or null. runActive is a
       test or reflector run, which an update waits for. settings.mode is null
       when the saved settings file was refused (written before update modes,

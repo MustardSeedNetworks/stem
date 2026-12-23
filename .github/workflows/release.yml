@@ -15,7 +15,8 @@
 # rather than silently downgrading it to a snapshot.
 #
 # Triggers:
-#   - push to a v* tag: real release - builds, signs, publishes
+#   - push to a v* tag: real release - builds, signs, runs the acceptance on
+#     the draft's files, and publishes only if it passes
 #   - workflow_dispatch: snapshot only, whatever dry_run says - no publish, no
 #     signing; artifacts uploaded for inspection. dry_run=false is rejected.
 #
@@ -152,7 +153,7 @@ jobs:
       - name: Set up Node.js
         # The Node/npm pin lives in the composite action, same as ci.yml, so
         # the release path cannot drift from what CI tested against.
-        uses: MustardSeedNetworks/.github/.github/actions/setup-node@4af57c70caa112c7316cd18b3e0966481b11b814 # v1.35.0
+        uses: MustardSeedNetworks/.github/.github/actions/setup-node@4455a88c9abdde5c4b221544c84f1176bfc5c420 # v1.38.0
         with:
           # No npm cache on the release path. This job's output is published
           # and attested, so a poisoned cache entry restored from a branch
@@ -231,7 +232,7 @@ jobs:
         # metapackages) — only the packages not already in the image are
         # installed here.
         timeout-minutes: 10
-        uses: MustardSeedNetworks/.github/.github/actions/apt-install@4af57c70caa112c7316cd18b3e0966481b11b814 # v1.35.0
+        uses: MustardSeedNetworks/.github/.github/actions/apt-install@4455a88c9abdde5c4b221544c84f1176bfc5c420 # v1.38.0
         with:
           packages: libbpf-dev libelf-dev libxdp-dev zlib1g-dev
           no-install-recommends: 'true'
@@ -282,7 +283,7 @@ jobs:
           install -m 0755 "$cosign_dir/cosign-linux-amd64" /usr/local/bin/cosign
 
       - name: Retry signing when Sigstore answers slowly
-        uses: MustardSeedNetworks/.github/.github/actions/cosign-retry@4af57c70caa112c7316cd18b3e0966481b11b814 # v1.35.0
+        uses: MustardSeedNetworks/.github/.github/actions/cosign-retry@4455a88c9abdde5c4b221544c84f1176bfc5c420 # v1.38.0
 
       # Anything that is not a pushed, non-dry-run tag is a snapshot. See the
       # publish predicate below: the two conditions are exact complements, so
@@ -304,7 +305,7 @@ jobs:
           echo "workspace clean"
 
       - name: Assert release toolchain matches go.mod
-        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@4af57c70caa112c7316cd18b3e0966481b11b814 # v1.35.0
+        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@4455a88c9abdde5c4b221544c84f1176bfc5c420 # v1.38.0
         with:
           checks: release-go
 
@@ -331,7 +332,7 @@ jobs:
         run: goreleaser release --clean
 
       - name: Assert release binaries were built with the go.mod toolchain
-        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@4af57c70caa112c7316cd18b3e0966481b11b814 # v1.35.0
+        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@4455a88c9abdde5c4b221544c84f1176bfc5c420 # v1.38.0
         with:
           checks: release-go
           args: dist
@@ -419,7 +420,7 @@ jobs:
 
       # The inputs match ci.yml's Windows installer job, which proves them.
       - name: Build the MSI
-        uses: MustardSeedNetworks/.github/.github/actions/windows-msi@4af57c70caa112c7316cd18b3e0966481b11b814 # v1.35.0
+        uses: MustardSeedNetworks/.github/.github/actions/windows-msi@4455a88c9abdde5c4b221544c84f1176bfc5c420 # v1.38.0
         with:
           product-name: Stem
           version: ${{ steps.exe.outputs.version }}
@@ -651,7 +652,7 @@ jobs:
 
       - name: Retry signing when Sigstore answers slowly
         if: ${{ github.event_name == 'push' && !inputs.dry_run }}
-        uses: MustardSeedNetworks/.github/.github/actions/cosign-retry@4af57c70caa112c7316cd18b3e0966481b11b814 # v1.35.0
+        uses: MustardSeedNetworks/.github/.github/actions/cosign-retry@4455a88c9abdde5c4b221544c84f1176bfc5c420 # v1.38.0
 
       - name: SBOM, sign, and publish the .pkg and the .msi
         if: ${{ github.event_name == 'push' && !inputs.dry_run }}
@@ -743,7 +744,7 @@ jobs:
 
       - name: Generate SLSA build-provenance attestation
         id: attest
-        uses: MustardSeedNetworks/.github/.github/actions/attest-provenance@4af57c70caa112c7316cd18b3e0966481b11b814 # v1.35.0
+        uses: MustardSeedNetworks/.github/.github/actions/attest-provenance@4455a88c9abdde5c4b221544c84f1176bfc5c420 # v1.38.0
         with:
           subject-checksums: subjects.txt
 
@@ -762,10 +763,61 @@ jobs:
       # Fails when a breaking change is not on the page, which leaves the
       # release a draft.
       - name: Write the release page
-        uses: MustardSeedNetworks/.github/.github/actions/release-page@4af57c70caa112c7316cd18b3e0966481b11b814 # v1.35.0
+        uses: MustardSeedNetworks/.github/.github/actions/release-page@4455a88c9abdde5c4b221544c84f1176bfc5c420 # v1.38.0
         with:
           tag: ${{ github.ref_name }}
 
+  # =========================================================================
+  # The acceptance run on the draft's own files: install, first sign-in, an
+  # update from the last release, one that fails and is undone, and uninstall,
+  # on Linux, macOS and Windows. If it fails the release stays a draft. After a
+  # fault of the run itself, "Re-run failed jobs" tries again on the same files.
+  # =========================================================================
+  acceptance:
+    name: Acceptance
+    if: ${{ !cancelled() && github.event_name == 'push' && !inputs.dry_run && needs.provenance.result == 'success' }}
+    needs: [provenance]
+    permissions:
+      contents: write       # GitHub shows a draft only to a token that can write
+      id-token: write       # names the commit of the called workflow
+    uses: MustardSeedNetworks/.github/.github/workflows/release-gate.yml@4455a88c9abdde5c4b221544c84f1176bfc5c420 # v1.38.0
+    with:
+      product: stem
+      tag: ${{ github.ref_name }}
+
+  # A release that stays a draft looks like no release at all, so say so.
+  not-published:
+    name: Report a release left as a draft
+    if: ${{ !cancelled() && github.event_name == 'push' && !inputs.dry_run && needs.acceptance.result != 'success' }}
+    needs: [acceptance]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write         # opening the issue
+    steps:
+      - name: Open an issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: "ci(release): ${{ github.ref_name }} is not published"
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          open=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --limit 200 --json title --jq '.[].title')
+          if grep -Fxq -- "$TITLE" <<<"$open"; then exit 0; fi
+          gh issue create -R "$GITHUB_REPOSITORY" --title "$TITLE" --body "The release run did not pass, so $GITHUB_REF_NAME stays a draft: $RUN
+
+          After a fault of the run itself, re-run its failed jobs. After a fault of the product, fix it and release the next version."
+
+  publish-release:
+    name: Publish the release
+    if: ${{ !cancelled() && github.event_name == 'push' && !inputs.dry_run && needs.acceptance.result == 'success' }}
+    needs: [acceptance]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write       # taking the release out of draft
+    steps:
       # Last step on purpose: publishing makes the release immutable, so every
       # asset, the attestation included, must already be on the draft.
       - name: Publish the completed release

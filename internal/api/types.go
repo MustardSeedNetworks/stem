@@ -109,7 +109,7 @@ type UpdateSettingsRequest struct {
 // UpdateState is everything the Settings notice shows. Availability is null
 // while updates are off or before the first check; LastAttempt is null until
 // the update verb has run once; Rollback is null unless the last update can
-// be rolled back (never on Windows). PendingAction is the request waiting for
+// be rolled back. PendingAction is the request waiting for
 // the verb, if any. RunActive is a test or reflector run, which an update
 // waits for rather than stopping.
 type UpdateState struct {
@@ -123,18 +123,14 @@ type UpdateState struct {
 	RunActive     bool                  `json:"runActive"`
 	// WaitingFor says why a pending install has not run: the reflector holds
 	// the run lock. reflector_in_use: it installs once the reflector has been
-	// idle for a minute. reflector_running (Windows): it installs at a daily
-	// run that finds the reflector stopped.
-	WaitingFor *UpdateWait `json:"waitingFor" jsonschema:"nullable,enum=reflector_in_use,enum=reflector_running"`
+	// idle for a minute.
+	WaitingFor *UpdateWait `json:"waitingFor" jsonschema:"nullable,enum=reflector_in_use"`
 }
 
 // UpdateWait is what a pending install waits for.
 type UpdateWait string
 
-const (
-	waitReflectorInUse   UpdateWait = "reflector_in_use"
-	waitReflectorRunning UpdateWait = "reflector_running"
-)
+const waitReflectorInUse UpdateWait = "reflector_in_use"
 
 // UpdateChangelog is the release notes between the running version and
 // Target, newest first. Body is the source's unsigned text: render it as

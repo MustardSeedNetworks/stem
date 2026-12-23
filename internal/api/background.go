@@ -50,11 +50,8 @@ func newBackgroundComponents(srv *Server) *BackgroundComponents {
 		workers: []backgroundWorker{
 			{name: "reflector-stats", run: srv.runReflectorStatsPublisher},
 			{name: "connection-refresher", run: srv.runConnectionRefresher},
+			{name: "reflector-update-pauser", run: srv.runReflectorUpdatePauser},
 		},
-	}
-	if srv.pausesReflector {
-		b.workers = append(b.workers,
-			backgroundWorker{name: "reflector-update-pauser", run: srv.runReflectorUpdatePauser})
 	}
 	return b
 }

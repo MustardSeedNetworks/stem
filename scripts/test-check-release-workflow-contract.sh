@@ -248,6 +248,21 @@ assert_rejected "draft-never-published" \
   "          gh release edit \"\$TARGET_TAG\" --draft=false --repo \"\${GITHUB_REPOSITORY}\"" \
   '          echo "release left as a draft"'
 
+# The release goes out without waiting for the acceptance run, or after it failed.
+assert_rejected "publish-skips-acceptance" \
+  "needs.acceptance.result == 'success' }}
+    needs: [acceptance]" \
+  "needs.acceptance.result == 'success' }}
+    needs: [provenance]"
+assert_rejected "publish-after-failed-acceptance" \
+  " && needs.acceptance.result == 'success'" \
+  ""
+
+# A release that failed its acceptance run stays a draft and nobody hears of it.
+assert_rejected "draft-not-reported" \
+  "needs.acceptance.result != 'success'" \
+  "needs.acceptance.result == 'skipped'"
+
 # The release goes out without its page: no upgrade notes, no breaking changes.
 assert_rejected "release-page-not-written" \
   "uses: MustardSeedNetworks/.github/.github/actions/release-page@" \
