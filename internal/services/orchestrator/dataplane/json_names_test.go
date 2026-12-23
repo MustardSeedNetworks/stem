@@ -53,7 +53,9 @@ func requireJSONNames(t *testing.T, typ reflect.Type, seen map[reflect.Type]bool
 			continue
 		}
 		name, _, _ := strings.Cut(field.Tag.Get("json"), ",")
-		if name != "-" && !camelCase.MatchString(name) {
+		// An embedded struct has no name of its own: its fields stand among the others.
+		inlined := field.Anonymous && name == ""
+		if name != "-" && !inlined && !camelCase.MatchString(name) {
 			t.Errorf("%s.%s has the JSON name %q, want one in camelCase", typ.Name(), field.Name, name)
 		}
 		requireJSONNames(t, field.Type, seen)

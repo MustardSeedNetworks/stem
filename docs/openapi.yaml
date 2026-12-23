@@ -47,6 +47,96 @@ components:
                 - burstsResent
                 - method
             type: object
+        Campaign:
+            additionalProperties: false
+            properties:
+                apiToken:
+                    type: string
+                apiTokenId:
+                    type: string
+                deviceCount:
+                    type: integer
+                devices:
+                    items:
+                        $ref: '#/components/schemas/DeviceResult'
+                    type: array
+                endedAt:
+                    format: date-time
+                    type: string
+                id:
+                    type: string
+                interface:
+                    type: string
+                reason:
+                    type: string
+                startAt:
+                    format: date-time
+                    type: string
+                startedAt:
+                    format: date-time
+                    type: string
+                startedBy:
+                    type: string
+                status:
+                    enum:
+                        - running
+                        - completed
+                        - cancelled
+                        - interrupted
+                    type: string
+                stemCommit:
+                    type: string
+                stemVersion:
+                    type: string
+                tests:
+                    items:
+                        $ref: '#/components/schemas/TestStepRequestInput'
+                    type: array
+                verdict:
+                    enum:
+                        - pass
+                        - fail
+                        - inconclusive
+                        - error
+                    type: string
+            required:
+                - id
+                - status
+                - startAt
+                - interface
+                - deviceCount
+                - stemVersion
+                - stemCommit
+                - tests
+                - devices
+            type: object
+        CampaignList:
+            additionalProperties: false
+            properties:
+                campaigns:
+                    items:
+                        $ref: '#/components/schemas/Summary'
+                    type: array
+                limit:
+                    type: integer
+            required:
+                - campaigns
+                - limit
+            type: object
+        CampaignRequest:
+            additionalProperties: false
+            properties:
+                deviceIds:
+                    items:
+                        type: string
+                    type: array
+                interface:
+                    type: string
+                tests:
+                    items:
+                        $ref: '#/components/schemas/TestStepRequestInput'
+                    type: array
+            type: object
         CapabilitiesResponse:
             additionalProperties: false
             properties:
@@ -71,6 +161,132 @@ components:
         Criteria:
             additionalProperties:
                 type: number
+            type: object
+        Device:
+            additionalProperties: false
+            properties:
+                address:
+                    type: string
+                createdAt:
+                    format: date-time
+                    type: string
+                id:
+                    type: string
+                name:
+                    type: string
+                port:
+                    type: integer
+                updatedAt:
+                    format: date-time
+                    type: string
+            required:
+                - name
+                - address
+                - port
+                - id
+                - createdAt
+                - updatedAt
+            type: object
+        DeviceList:
+            additionalProperties: false
+            properties:
+                devices:
+                    items:
+                        $ref: '#/components/schemas/Device'
+                    type: array
+                limit:
+                    type: integer
+            required:
+                - devices
+                - limit
+            type: object
+        DeviceProbe:
+            additionalProperties: false
+            properties:
+                answer:
+                    enum:
+                        - answered
+                        - no_answer
+                        - failed
+                    type: string
+                framesReceived:
+                    type: integer
+                framesSent:
+                    type: integer
+                hint:
+                    type: string
+                message:
+                    type: string
+                probedAt:
+                    format: date-time
+                    type: string
+                rttAvgUs:
+                    type: number
+            required:
+                - answer
+                - framesSent
+                - framesReceived
+                - probedAt
+            type: object
+        DeviceProbeRequest:
+            additionalProperties: false
+            properties:
+                interface:
+                    type: string
+            type: object
+        DeviceResult:
+            additionalProperties: false
+            properties:
+                address:
+                    type: string
+                attempts:
+                    type: integer
+                deviceId:
+                    type: string
+                endedAt:
+                    format: date-time
+                    type: string
+                identity:
+                    enum:
+                        - address_only
+                    type: string
+                name:
+                    type: string
+                port:
+                    type: integer
+                reason:
+                    type: string
+                runId:
+                    type: string
+                startedAt:
+                    format: date-time
+                    type: string
+                state:
+                    enum:
+                        - waiting
+                        - probing
+                        - testing
+                        - tested
+                        - no_answer
+                        - failed
+                        - interrupted
+                        - not_run
+                    type: string
+                verdict:
+                    enum:
+                        - pass
+                        - fail
+                        - inconclusive
+                        - error
+                    type: string
+            required:
+                - deviceId
+                - name
+                - address
+                - port
+                - identity
+                - state
+                - attempts
             type: object
         Error:
             properties:
@@ -188,6 +404,7 @@ components:
                         - $ref: '#/components/schemas/MEFPerfResult'
                         - $ref: '#/components/schemas/MEFFullResult'
                         - $ref: '#/components/schemas/RFC2889ForwardingResult'
+                        - $ref: '#/components/schemas/RFC2889BroadcastResult'
                         - $ref: '#/components/schemas/PathThroughputResult'
                         - $ref: '#/components/schemas/PathRTTResult'
                         - $ref: '#/components/schemas/TSNLatencyResult'
@@ -810,6 +1027,62 @@ components:
                 warmup:
                     type: integer
             type: object
+        RFC2889BroadcastResult:
+            additionalProperties: false
+            properties:
+                frameSize:
+                    type: integer
+                framesRx:
+                    type: integer
+                framesTx:
+                    type: integer
+                fullLoadForwardingFps:
+                    type: number
+                fullLoadOfferedFps:
+                    type: number
+                generatorLimited:
+                    type: boolean
+                latencyAvgUs:
+                    type: number
+                latencyFrames:
+                    type: integer
+                latencyMaxUs:
+                    type: number
+                latencyMinUs:
+                    type: number
+                maxForwardingFps:
+                    type: number
+                maxForwardingOfferedFps:
+                    type: number
+                method:
+                    type: string
+                offeredRatePct:
+                    type: number
+                throughputFps:
+                    type: number
+                throughputMbps:
+                    type: number
+                throughputPct:
+                    type: number
+            required:
+                - frameSize
+                - throughputFps
+                - throughputPct
+                - throughputMbps
+                - offeredRatePct
+                - generatorLimited
+                - maxForwardingFps
+                - maxForwardingOfferedFps
+                - fullLoadForwardingFps
+                - fullLoadOfferedFps
+                - framesTx
+                - framesRx
+                - method
+                - latencyFrames
+                - latencyMinUs
+                - latencyAvgUs
+                - latencyMaxUs
+            type: object
         RFC2889ForwardingResult:
             additionalProperties: false
             properties:
@@ -1265,6 +1538,59 @@ components:
             required:
                 - status
             type: object
+        Summary:
+            additionalProperties: false
+            properties:
+                apiToken:
+                    type: string
+                apiTokenId:
+                    type: string
+                deviceCount:
+                    type: integer
+                endedAt:
+                    format: date-time
+                    type: string
+                id:
+                    type: string
+                interface:
+                    type: string
+                reason:
+                    type: string
+                startAt:
+                    format: date-time
+                    type: string
+                startedAt:
+                    format: date-time
+                    type: string
+                startedBy:
+                    type: string
+                status:
+                    enum:
+                        - running
+                        - completed
+                        - cancelled
+                        - interrupted
+                    type: string
+                stemCommit:
+                    type: string
+                stemVersion:
+                    type: string
+                verdict:
+                    enum:
+                        - pass
+                        - fail
+                        - inconclusive
+                        - error
+                    type: string
+            required:
+                - id
+                - status
+                - startAt
+                - interface
+                - deviceCount
+                - stemVersion
+                - stemCommit
+            type: object
         TSNLatencyResult:
             additionalProperties: false
             properties:
@@ -1369,6 +1695,16 @@ components:
                 warmup:
                     type: integer
             type: object
+        Target:
+            additionalProperties: false
+            properties:
+                address:
+                    type: string
+                name:
+                    type: string
+                port:
+                    type: integer
+            type: object
         TestConfig:
             additionalProperties: false
             properties:
@@ -1428,6 +1764,7 @@ components:
                         - $ref: '#/components/schemas/MEFPerfResult'
                         - $ref: '#/components/schemas/MEFFullResult'
                         - $ref: '#/components/schemas/RFC2889ForwardingResult'
+                        - $ref: '#/components/schemas/RFC2889BroadcastResult'
                         - $ref: '#/components/schemas/PathThroughputResult'
                         - $ref: '#/components/schemas/PathRTTResult'
                         - $ref: '#/components/schemas/TSNLatencyResult'
@@ -2789,6 +3126,12 @@ paths:
                 API tokens: scope `read` or `run`.
             operationId: getApiV1Campaigns
             responses:
+                "200":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/CampaignList'
+                    description: OK
                 "401":
                     content:
                         application/json:
@@ -2825,7 +3168,19 @@ paths:
 
                 API tokens: scope `run`.
             operationId: postApiV1Campaigns
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/CampaignRequest'
+                required: true
             responses:
+                "201":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Campaign'
+                    description: Created
                 "401":
                     content:
                         application/json:
@@ -2926,6 +3281,12 @@ paths:
                 API tokens: scope `read` or `run`.
             operationId: getApiV1CampaignsId
             responses:
+                "200":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Campaign'
+                    description: OK
                 "401":
                     content:
                         application/json:
@@ -2978,6 +3339,12 @@ paths:
                 API tokens: scope `run`.
             operationId: postApiV1CampaignsIdCancel
             responses:
+                "200":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Campaign'
+                    description: OK
                 "401":
                     content:
                         application/json:
@@ -3089,6 +3456,12 @@ paths:
                 API tokens: scope `read` or `run`.
             operationId: getApiV1Devices
             responses:
+                "200":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/DeviceList'
+                    description: OK
                 "401":
                     content:
                         application/json:
@@ -3125,7 +3498,19 @@ paths:
 
                 API tokens: scope `run`.
             operationId: postApiV1Devices
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/Target'
+                required: true
             responses:
+                "201":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Device'
+                    description: Created
                 "401":
                     content:
                         application/json:
@@ -3177,6 +3562,8 @@ paths:
                 API tokens: scope `run`.
             operationId: deleteApiV1DevicesId
             responses:
+                "204":
+                    description: No Content
                 "401":
                     content:
                         application/json:
@@ -3233,7 +3620,19 @@ paths:
 
                 API tokens: scope `run`.
             operationId: putApiV1DevicesId
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/Target'
+                required: true
             responses:
+                "200":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Device'
+                    description: OK
                 "401":
                     content:
                         application/json:
@@ -3291,7 +3690,19 @@ paths:
 
                 API tokens: scope `run`.
             operationId: postApiV1DevicesIdProbe
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/DeviceProbeRequest'
+                required: true
             responses:
+                "200":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/DeviceProbe'
+                    description: OK
                 "401":
                     content:
                         application/json:

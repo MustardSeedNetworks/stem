@@ -31,10 +31,10 @@ func open(t *testing.T, dir string) (*campaign.Store, error) {
 func sample(id string, startAt time.Time, states ...campaign.State) campaign.Campaign {
 	c := campaign.Campaign{
 		ID: id, Status: campaign.Running, StartAt: startAt, StartedAt: startAt, DeviceCount: len(states),
-		Tests: json.RawMessage(`[{"testType":"udp_probe"}]`),
+		Tests: campaign.Plan{RawMessage: json.RawMessage(`[{"testType":"udp_probe"}]`)},
 	}
 	for i, state := range states {
-		d := campaign.Device{
+		d := campaign.DeviceResult{
 			DeviceID: strconv.Itoa(i), Address: "192.0.2.1", Identity: campaign.AddressOnly, State: state,
 		}
 		switch state {
@@ -342,7 +342,7 @@ func TestACampaignTooLargeToReadIsNotStored(t *testing.T) {
 		t.Fatal(err)
 	}
 	c := sample("BIG", time.Now(), campaign.Waiting)
-	c.Tests = json.RawMessage(`"` + strings.Repeat("x", campaign.MaxFileBytes) + `"`)
+	c.Tests.RawMessage = json.RawMessage(`"` + strings.Repeat("x", campaign.MaxFileBytes) + `"`)
 	if err = s.Put(c); err == nil {
 		t.Error("a campaign over the limit was stored without an error")
 	}

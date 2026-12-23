@@ -5,6 +5,8 @@ package api
 import (
 	"net/http"
 
+	"github.com/MustardSeedNetworks/stem/internal/campaign"
+	"github.com/MustardSeedNetworks/stem/internal/device"
 	"github.com/MustardSeedNetworks/stem/internal/netif"
 	"github.com/MustardSeedNetworks/stem/internal/runstore"
 )
@@ -42,5 +44,22 @@ func Bodies() map[string]OperationBodies {
 		"GET /api/v1/test/result": {Status: http.StatusOK, Answer: TestResultResponse{}},
 		"GET /api/v1/runs":        {Status: http.StatusOK, Answer: RunList{}},
 		"GET /api/v1/runs/{id}":   {Status: http.StatusOK, Answer: runstore.Record{}},
+
+		"GET /api/v1/devices":  {Status: http.StatusOK, Answer: DeviceList{}},
+		"POST /api/v1/devices": {Request: device.Target{}, Status: http.StatusCreated, Answer: device.Device{}},
+		"PUT /api/v1/devices/{id}": {
+			Request: device.Target{}, Status: http.StatusOK, Answer: device.Device{},
+		},
+		"DELETE /api/v1/devices/{id}": {Status: http.StatusNoContent},
+		"POST /api/v1/devices/{id}/probe": {
+			Request: DeviceProbeRequest{}, Status: http.StatusOK, Answer: DeviceProbe{},
+		},
+
+		"GET /api/v1/campaigns": {Status: http.StatusOK, Answer: CampaignList{}},
+		"POST /api/v1/campaigns": {
+			Request: CampaignRequest{}, Status: http.StatusCreated, Answer: campaign.Campaign{},
+		},
+		"GET /api/v1/campaigns/{id}":         {Status: http.StatusOK, Answer: campaign.Campaign{}},
+		"POST /api/v1/campaigns/{id}/cancel": {Status: http.StatusOK, Answer: campaign.Campaign{}},
 	}
 }

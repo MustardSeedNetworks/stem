@@ -59,8 +59,8 @@ var errContradiction = errors.New("the campaign's file contradicts itself")
 // answered there was tested.
 const AddressOnly = "address_only"
 
-// Device is one device of a campaign, as it was when the campaign started.
-type Device struct {
+// DeviceResult is one device of a campaign, as it was when the campaign started.
+type DeviceResult struct {
 	DeviceID string `json:"deviceId"`
 	Name     string `json:"name"`
 	Address  string `json:"address"`
@@ -105,13 +105,17 @@ type Summary struct {
 	StemCommit  string `json:"stemCommit"`
 }
 
+// Plan is the tests of a campaign as JSON: the list of steps that the request
+// for it named. It has a type of its own so that the API description can say so.
+type Plan struct{ json.RawMessage }
+
 // Campaign is a campaign with its plan and what each device came to.
 type Campaign struct {
 	Summary
 
 	// Tests is the plan, as it was asked for.
-	Tests   json.RawMessage `json:"tests"`
-	Devices []Device        `json:"devices"`
+	Tests   Plan           `json:"tests"`
+	Devices []DeviceResult `json:"devices"`
 }
 
 // End closes the campaign: the device whose turn it was is interrupted, those
@@ -155,7 +159,7 @@ const Attempts = 2
 // allVisited reports whether the campaign was done with every device, so that
 // only its end was not noted when Stem was cut off.
 func (c *Campaign) allVisited() bool {
-	return !slices.ContainsFunc(c.Devices, func(d Device) bool {
+	return !slices.ContainsFunc(c.Devices, func(d DeviceResult) bool {
 		return d.State != Tested && d.State != Failed && (d.State != NoAnswer || d.Attempts < Attempts)
 	})
 }

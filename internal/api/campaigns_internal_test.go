@@ -28,8 +28,8 @@ import (
 // waitingCampaign is a campaign of one device, ready to start.
 func waitingCampaign(id string) campaign.Campaign {
 	return campaign.Campaign{
-		ID: id, Status: campaign.Running, StartAt: time.Now(), Tests: json.RawMessage(`[]`),
-		Devices: []campaign.Device{{Name: "Oslo", Address: "192.0.2.10", Port: 3842, State: campaign.Waiting}},
+		ID: id, Status: campaign.Running, StartAt: time.Now(), Tests: campaign.Plan{RawMessage: json.RawMessage(`[]`)},
+		Devices: []campaign.DeviceResult{{Name: "Oslo", Address: "192.0.2.10", Port: 3842, State: campaign.Waiting}},
 	}
 }
 

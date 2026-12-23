@@ -23,10 +23,10 @@ export interface Campaign {
   apiTokenId?: string;
   stemVersion: string;
   stemCommit: string;
-  tests: unknown;
-  devices: Device[];
+  tests: unknown[];
+  devices: DeviceResult[];
 }
-export interface Device {
+export interface DeviceResult {
   deviceId: string;
   name: string;
   address: string;

@@ -62,10 +62,13 @@
         "stemCommit": {
           "type": "string"
         },
-        "tests": true,
+        "tests": {
+          "items": true,
+          "type": "array"
+        },
         "devices": {
           "items": {
-            "$ref": "#/$defs/Device"
+            "$ref": "#/$defs/DeviceResult"
           },
           "type": "array"
         }
@@ -84,7 +87,7 @@
         "devices"
       ]
     },
-    "Device": {
+    "DeviceResult": {
       "properties": {
         "deviceId": {
           "type": "string"
