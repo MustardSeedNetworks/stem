@@ -193,32 +193,32 @@ describe('TestResults', () => {
   // to say so, or FAILED over a busy host reads as a bad circuit.
   describe('test-host stall', () => {
     const step = (hostLimited: boolean, stallMs: number) => ({
-      Step: 1,
-      FDAvgMs: 4.1,
-      HostStallMaxMs: stallMs,
-      HostLimited: hostLimited,
+      step: 1,
+      fdAvgMs: 4.1,
+      hostStallMaxMs: stallMs,
+      hostLimited: hostLimited,
     });
 
     it.each([
       [
         'a config result',
-        { ServiceID: 1, Steps: [step(false, 0.4), step(true, 17.25), step(true, 9)] },
+        { serviceId: 1, steps: [step(false, 0.4), step(true, 17.25), step(true, 9)] },
         17.25,
       ],
-      ['a performance result', { ServiceID: 1, HostStallMaxMs: 31, HostLimited: true }, 31],
+      ['a performance result', { serviceId: 1, hostStallMaxMs: 31, hostLimited: true }, 31],
       [
         'a combined result',
         {
-          config: { Steps: [step(true, 12)] },
-          performance: { HostStallMaxMs: 20.5, HostLimited: true },
+          config: { steps: [step(true, 12)] },
+          performance: { hostStallMaxMs: 20.5, hostLimited: true },
         },
         20.5,
       ],
       [
         'a clean result',
         {
-          config: { Steps: [step(false, 2)] },
-          performance: { HostStallMaxMs: 3, HostLimited: false },
+          config: { steps: [step(false, 2)] },
+          performance: { hostStallMaxMs: 3, hostLimited: false },
         },
         null,
       ],
@@ -236,7 +236,7 @@ describe('TestResults', () => {
             testType: 'y1564_perf',
             module: 'certify',
             verdict: 'fail',
-            data: { HostStallMaxMs: 31, HostLimited: true },
+            data: { hostStallMaxMs: 31, hostLimited: true },
           })}
         />,
       );
@@ -260,7 +260,7 @@ describe('TestResults', () => {
                 testType: 'y1564_config',
                 module: 'certify',
                 status: 'failed',
-                result: { status: 'completed', data: { Steps: [step(true, 8)] } },
+                result: { status: 'completed', data: { steps: [step(true, 8)] } },
               },
             ],
           })}
@@ -278,7 +278,7 @@ describe('TestResults', () => {
           testStatus="completed"
           result={result({
             testType: 'y1564_perf',
-            data: { HostStallMaxMs: 3, HostLimited: false },
+            data: { hostStallMaxMs: 3, hostLimited: false },
           })}
         />,
       );
