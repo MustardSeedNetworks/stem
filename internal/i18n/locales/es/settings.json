@@ -527,6 +527,11 @@
     "bundleWhat": "Un paquete de soporte contiene la configuración, las comprobaciones de estado y el final del registro, sin contraseñas ni claves. Stem no lo envía a ningún sitio: léalo y compártalo usted con soporte.",
     "bundleDownload": "Descargar paquete de soporte"
   },
+  "reports": {
+    "title": "Informes PDF",
+    "what": "Los informes hechos aquí se firman con la clave propia de este Stem. Dé esta huella digital a quien compruebe uno con stem report verify.",
+    "fingerprint": "Huella digital de la clave"
+  },
   "backup": {
     "title": "Copia de seguridad de la configuración",
     "what": "Guarda en un archivo el rol, la configuración del reflector y el modo de actualización. No incluye la cuenta de administrador, el certificado ni la licencia.",

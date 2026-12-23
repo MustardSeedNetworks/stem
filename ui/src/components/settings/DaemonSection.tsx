@@ -4,7 +4,8 @@
  * poll the shell already makes), restarts it (RestartStem), and offers Trust
  * this certificate for the browser's own computer. Interfaces lists the host's
  * interfaces and approves one for test traffic. Health shows the readiness
- * checks and downloads a support bundle; Backup saves and restores the settings.
+ * checks and downloads a support bundle; Reports shows the key that signs PDF
+ * reports; Backup saves and restores the settings.
  */
 
 import { Card } from '@mustardseednetworks/ui-shared/Card';
@@ -17,6 +18,7 @@ import { TrustCertificate } from '../TrustCertificate';
 import { BackupSection } from './BackupSection';
 import { HealthSection } from './HealthSection';
 import { InterfacesSection } from './InterfacesSection';
+import { ReportsSection } from './ReportsSection';
 import { RestartStem } from './RestartStem';
 
 export function DaemonSection(): ReactElement {
@@ -46,6 +48,7 @@ export function DaemonSection(): ReactElement {
       </Card>
       <HealthSection />
       <InterfacesSection />
+      <ReportsSection />
       <BackupSection />
       <Card title={t('trustCertificate.title')}>
         <TrustCertificate />

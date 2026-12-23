@@ -26,6 +26,12 @@ test.describe('Settings backup and health', () => {
     expect(bundle.suggestedFilename()).toMatch(/^stem-support-\d{8}-\d{6}\.tar\.gz$/);
   });
 
+  test('shows the fingerprint of the key that signs reports', async ({ page }) => {
+    await expect(page.getByTestId('report-key-fingerprint')).toHaveText(
+      /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/,
+    );
+  });
+
   test('restores the backup it downloaded', async ({ page }) => {
     const [backup] = await Promise.all([
       page.waitForEvent('download'),
