@@ -239,13 +239,13 @@ func y1564Steps(framesTx uint64, pass bool) [4]dp.Y1564StepResult {
 	return steps
 }
 
-func mefSteps(framesTx uint64, pass bool) [4]dp.MEFStepResult {
+func mefSteps(pass bool) [4]dp.MEFStepResult {
 	var steps [4]dp.MEFStepResult
 	for i := range steps {
 		steps[i] = dp.MEFStepResult{
-			FramesTx:    framesTx,
-			FramesRx:    framesTx,
-			FramesTimed: framesTx,
+			FramesTx:    1000,
+			FramesRx:    1000,
+			FramesTimed: 1000,
 			Limits:      serviceLimits(pass),
 		}
 	}
@@ -280,11 +280,11 @@ func broadcastResult(rates dp.RFC2889ForwardingResult) *dp.RFC2889BroadcastResul
 func verdictCases() map[string]verdictCase {
 	untimedSteps := y1564Steps(1000, true)
 	untimedSteps[3].FramesTimed, untimedSteps[3].FramesUntimed = 999, 1
-	untimedMEFSteps := mefSteps(1000, true)
+	untimedMEFSteps := mefSteps(true)
 	untimedMEFSteps[3].FramesTimed, untimedMEFSteps[3].FramesUntimed = 999, 1
 	shortSteps := y1564Steps(1000, true)
 	shortSteps[3].GeneratorLimited, shortSteps[3].Limits = true, shortLimits()
-	shortMEFSteps := mefSteps(1000, true)
+	shortMEFSteps := mefSteps(true)
 	shortMEFSteps[3].GeneratorLimited, shortMEFSteps[3].Limits = true, shortLimits()
 	shortY1564 := &dp.Y1564PerfResult{
 		FramesTx: 1000, FramesRx: 1000, FramesTimed: 1000, DelayMeasured: true,
@@ -310,7 +310,7 @@ func verdictCases() map[string]verdictCase {
 		}
 	}
 	mefConfig := func(pass bool) *dp.MEFConfigResult {
-		return &dp.MEFConfigResult{NumSteps: 4, Steps: mefSteps(1000, pass)}
+		return &dp.MEFConfigResult{NumSteps: 4, Steps: mefSteps(pass)}
 	}
 	mefPerf := func(pass bool) *dp.MEFPerfResult {
 		return &dp.MEFPerfResult{

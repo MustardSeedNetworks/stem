@@ -302,12 +302,12 @@ type way struct {
 
 // missed is the limit that a direction missed.
 func (l Limits) missed(w way) string {
-	switch modtypes.NotMet {
-	case w.Marks.Efficiency.State:
+	switch {
+	case w.Marks.Efficiency.State == modtypes.NotMet:
 		return fmt.Sprintf("TCP efficiency was %.2f%%, below %g%%", w.EfficiencyPct, l.MinEfficiencyPct)
-	case w.Marks.BufferDelay.State:
+	case w.Marks.BufferDelay.State == modtypes.NotMet:
 		return fmt.Sprintf("buffer delay was %.0f%%, above %g%%", w.BufferDelayPct, l.MaxBufferDelayPct)
-	case w.Marks.TransferTimeRatio.State:
+	case w.Marks.TransferTimeRatio.State == modtypes.NotMet:
 		return fmt.Sprintf("the transfer took %.2f times the ideal, above %g",
 			w.TransferTimeRatio, l.MaxTransferTimeRatio)
 	default:
