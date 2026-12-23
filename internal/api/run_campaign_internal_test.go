@@ -21,6 +21,11 @@ func campaignServer(t *testing.T) (*Server, TestStartRequest) {
 		t.Skip("no network interface available")
 	}
 	s := newTestServer(t)
+	// Before the test's directory goes: a run still going would be saved into it.
+	t.Cleanup(func() {
+		s.stopRun("the test is over", func(runOrigin) bool { return true })
+		s.runWrites.Wait()
+	})
 	s.dataplaneAvailability = func() (bool, string) { return true, "" }
 	s.UseTestExecutorResolver(func(string) (TestExecutorFactory, bool) {
 		return func(string) (testExecutor, error) {
