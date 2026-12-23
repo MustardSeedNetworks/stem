@@ -244,6 +244,7 @@ jobs:
         go test ./internal/apitoken
           go test ./internal/report ./internal/runreport
           go test ./internal/updatepolicy
+          go test ./internal/support -run 'TestARestoredSecret' -v
         go test ./cmd/stem -run 'TestWindowsService|TestServiceCmd' -v
       pre-command: |
         go mod download

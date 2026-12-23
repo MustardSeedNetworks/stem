@@ -44,13 +44,15 @@ func managedFiles() map[string]string {
 		"devices.json":            `{"format":1,"devices":[]}`,
 		"session/pairing.json":    `{"key":"k"}`,
 		"session/reflector.json":  `{"secret":"s"}`,
-		"cli/daemon.json":         `{"url":"https://127.0.0.1:8444","token":"t"}`,
-		".license":                "MSN1.payload.signature",
-		"certs/server.crt":        "CERT",
-		"certs/server.key":        "KEY",
-		"report/signing.pem":      "REPORT-KEY",
-		"runs/stem-0a-1.json":     `{"id":"stem-0a-1"}`,
-		"campaigns/C1.json":       `{"id":"C1"}`,
+
+		"session/devices/OSLO1.json": `{"secret":"o"}`,
+		"cli/daemon.json":            `{"url":"https://127.0.0.1:8444","token":"t"}`,
+		".license":                   "MSN1.payload.signature",
+		"certs/server.crt":           "CERT",
+		"certs/server.key":           "KEY",
+		"report/signing.pem":         "REPORT-KEY",
+		"runs/stem-0a-1.json":        `{"id":"stem-0a-1"}`,
+		"campaigns/C1.json":          `{"id":"C1"}`,
 	}
 }
 
@@ -136,7 +138,8 @@ func TestBackupCarriesExactlyTheManagedState(t *testing.T) {
 	want := []string{
 		".license", "auth/credential.key", "auth/credentials.sealed", "campaigns/C1.json",
 		"certs/server.crt", "certs/server.key", "cli/daemon.json", "devices.json", "reflector.json",
-		"report/signing.pem", "runs/stem-0a-1.json", "session/pairing.json", "session/reflector.json",
+		"report/signing.pem", "runs/stem-0a-1.json", "session/devices/OSLO1.json", "session/pairing.json",
+		"session/reflector.json",
 		"update.json",
 	}
 	if !slices.Equal(got, want) {
@@ -190,8 +193,10 @@ func TestRestoreRoundTrip(t *testing.T) {
 	writeTree(t, dir, map[string]string{
 		"auth/credentials.sealed": `{"username":"changed"}`,
 		"certs/stale.crt":         "STALE",
-		"setup/setup-code":        "must survive",
-		"logs/stem.log":           "must survive",
+
+		"session/devices/SINCE.json": `{"secret":"since"}`,
+		"setup/setup-code":           "must survive",
+		"logs/stem.log":              "must survive",
 	})
 	if err := os.Remove(filepath.Join(dir, "reflector.json")); err != nil {
 		t.Fatal(err)
@@ -207,6 +212,9 @@ func TestRestoreRoundTrip(t *testing.T) {
 		if got[name] != want {
 			t.Errorf("%s = %q, want %q", name, got[name], want)
 		}
+	}
+	if _, stale := got["session/devices/SINCE.json"]; stale {
+		t.Error("the restore kept the pairing of a device that the backup does not have")
 	}
 	if _, stale := got["certs/stale.crt"]; stale {
 		t.Error("a certificate the backup does not carry survived the restore")

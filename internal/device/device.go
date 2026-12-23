@@ -47,6 +47,9 @@ const (
 // idPattern is what an ID looks like: it is part of a URL.
 var idPattern = regexp.MustCompile(`^[A-Za-z0-9]{1,64}$`)
 
+// IsID reports whether id can be a device's.
+func IsID(id string) bool { return idPattern.MatchString(id) }
+
 var (
 	// ErrNotFound reports an ID no device has.
 	ErrNotFound = errors.New("no such device")
@@ -142,7 +145,7 @@ func (s *Store) load() ([]Device, error) {
 	}
 	devices := make([]Device, 0, len(content.Devices))
 	for _, d := range content.Devices {
-		if !idPattern.MatchString(d.ID) || slices.ContainsFunc(devices, func(o Device) bool { return o.ID == d.ID }) {
+		if !IsID(d.ID) || slices.ContainsFunc(devices, func(o Device) bool { return o.ID == d.ID }) {
 			return nil, fmt.Errorf("%w: the device ID %q in %s is missing, not one or used twice",
 				ErrUnusable, d.ID, s.path)
 		}

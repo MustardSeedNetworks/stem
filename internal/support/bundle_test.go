@@ -31,6 +31,7 @@ func sentinels() map[string]string {
 		"environment":     "SENTINEL-JWT-SECRET-1d1d",
 		"pairing key":     "SENTINEL-PAIRING-KEY-7c7c",
 		"pairing secret":  "SENTINEL-PAIRING-SECRET-8d8d",
+		"device secret":   "SENTINEL-DEVICE-SECRET-9e9e",
 		"update source":   "SENTINEL-MIRROR-PASSWORD-3e3e",
 		"log value":       "SENTINEL-ONLY-IN-THE-LOG-4f4f",
 	}
@@ -53,7 +54,9 @@ func bundleDataDir(t *testing.T) string {
 		"certs/server.key":        "-----BEGIN PRIVATE KEY-----\n" + s["private key"] + "\n-----END PRIVATE KEY-----\n",
 		"session/pairing.json":    `{"key":"` + s["pairing key"] + `"}`,
 		"session/reflector.json":  `{"secret":"` + s["pairing secret"] + `"}`,
-		"stem.db":                 "a file that is not on the allow-list",
+
+		"session/devices/OSLO1.json": `{"secret":"` + s["device secret"] + `"}`,
+		"stem.db":                    "a file that is not on the allow-list",
 	})
 	return dir
 }
@@ -163,7 +166,8 @@ func TestBundleManifestInventoriesWithoutReading(t *testing.T) {
 		StateFiles   []struct {
 			Name string `json:"name"`
 		} `json:"stateFiles"`
-		Version map[string]string `json:"version"`
+		PairedDevices int               `json:"pairedDevices"`
+		Version       map[string]string `json:"version"`
 	}
 	if err := json.Unmarshal([]byte(unpack(t, archive.Bytes())["manifest.json"]), &summary); err != nil {
 		t.Fatal(err)
@@ -171,6 +175,9 @@ func TestBundleManifestInventoriesWithoutReading(t *testing.T) {
 
 	if summary.CollectedAt != "2026-11-21T09:00:00Z" {
 		t.Errorf("collectedAt = %q", summary.CollectedAt)
+	}
+	if summary.PairedDevices != 1 {
+		t.Errorf("pairedDevices = %d, want 1", summary.PairedDevices)
 	}
 	if strings.Join(summary.Certificates, ",") != "server.crt,server.key" {
 		t.Errorf("certificates = %v", summary.Certificates)

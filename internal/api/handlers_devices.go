@@ -105,7 +105,7 @@ func (s *Server) addDevice(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleDevice(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	if r.Method == http.MethodDelete {
-		removed, err := s.devices.Remove(id)
+		removed, err := s.removeDevice(id)
 		if err != nil {
 			writeError(w, r, s.deviceError(err))
 			return
@@ -129,6 +129,18 @@ func (s *Server) handleDevice(w http.ResponseWriter, r *http.Request) {
 	}
 	s.logDeviceChange(r, "device.changed", changed)
 	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, changed)
+}
+
+// removeDevice takes the device off the list, and its pairing with it. The pairing
+// goes first: a secret must not stay behind for a device nobody sees.
+func (s *Server) removeDevice(id string) (device.Device, error) {
+	if _, err := s.devices.Get(id); err != nil {
+		return device.Device{}, err
+	}
+	if err := s.pairings.ForgetDevice(id); err != nil {
+		return device.Device{}, err
+	}
+	return s.devices.Remove(id)
 }
 
 func (s *Server) logDeviceChange(r *http.Request, event string, d device.Device) {

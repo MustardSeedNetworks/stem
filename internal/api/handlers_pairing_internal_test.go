@@ -8,12 +8,15 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 
+	"github.com/MustardSeedNetworks/stem/internal/device"
 	"github.com/MustardSeedNetworks/stem/internal/pairing"
 	"github.com/MustardSeedNetworks/stem/internal/refsession"
 )
@@ -220,5 +223,51 @@ func TestTheOperatorsRateLimitRefusesAFasterSession(t *testing.T) {
 		if refusal := requireActionable(t, w, http.StatusBadRequest, apierr.InvalidInput); refusal.Field != "maxMbps" {
 			t.Errorf("%s: field = %q, want maxMbps", limit, refusal.Field)
 		}
+	}
+}
+
+// A device goes with its pairing, whether or not its reflector can be reached. If
+// the secret cannot be deleted, the device stays, so that it can be tried again.
+func TestRemovingADeviceDeletesItsSecret(t *testing.T) {
+	s, bearer := stepUpServer(t)
+	saved, err := s.devices.Add(device.Target{Name: "Oslo", Address: "192.0.2.10", Port: 3842})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, code, err := pairing.NewStore(t.TempDir(), s.stateTrust).Create("192.0.2.10:3842", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = s.pairings.SaveDevice(saved.ID, code); err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(s.dataDir, pairing.DevicesDir, saved.ID+".json")
+	kept, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	remove := func() int {
+		return send(t, s, http.MethodDelete, "/api/v1/devices/"+saved.ID, bearer, "", nil).Code
+	}
+
+	// A directory with something in it is a file that cannot be removed, on every system.
+	if err = errors.Join(os.Remove(file), os.MkdirAll(filepath.Join(file, "x"), 0o700)); err != nil {
+		t.Fatal(err)
+	}
+	if got := remove(); got < http.StatusInternalServerError {
+		t.Errorf("the pairing cannot be removed: status %d, want a server error", got)
+	}
+	if _, err = s.devices.Get(saved.ID); err != nil {
+		t.Errorf("the device is gone and its secret is not: %v", err)
+	}
+
+	if err = errors.Join(os.RemoveAll(file), os.WriteFile(file, kept, 0o600)); err != nil {
+		t.Fatal(err)
+	}
+	if got := remove(); got != http.StatusNoContent {
+		t.Errorf("status %d, want 204", got)
+	}
+	if _, err = os.Stat(file); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("the secret outlived its device: %v", err)
 	}
 }

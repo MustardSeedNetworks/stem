@@ -21,6 +21,8 @@ import (
 	"math/big"
 	"os"
 	"path/filepath"
+	"slices"
+	"sync"
 	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
@@ -51,6 +53,9 @@ const (
 // ErrNotPaired means there is no pairing: it was never made, or was removed.
 var ErrNotPaired = errors.New("this computer is not paired")
 
+// errDamaged says nothing of the file, which holds a key or a secret.
+var errDamaged = errors.New("the saved pairing is damaged: pair again")
+
 // Pairing is the reflector's half: the certificate of its session listener and
 // what it needs to recognize the secret, which it does not keep.
 type Pairing struct {
@@ -77,6 +82,9 @@ func (p *Pairing) Matches(secret Secret) bool {
 type Store struct {
 	dataDir string
 	trust   securedir.Options
+
+	// devicesMu keeps two devices from being paired with one reflector at once.
+	devicesMu sync.Mutex
 }
 
 // NewStore keeps pairings under dataDir. trust is who may own them.
@@ -166,7 +174,7 @@ func (s *Store) Reflector() (Code, error) {
 	}
 	code := Code{Address: saved.Address, Fingerprint: saved.Fingerprint}
 	if copy(code.Secret.value[:], saved.Secret) != secretSize {
-		return Code{}, errors.New("the saved pairing is damaged: pair again")
+		return Code{}, errDamaged
 	}
 	return code, nil
 }
@@ -231,15 +239,17 @@ func (s *Store) write(name string, state any) error {
 	if err != nil {
 		return fmt.Errorf("open the data directory: %w", err)
 	}
-	dir := filepath.Join(dataDir, dirName)
-	if err = securedir.Ensure(dir, s.trust); err != nil {
-		return fmt.Errorf("make the session directory: %w", err)
+	file := filepath.Join(dataDir, dirName, filepath.FromSlash(name))
+	for _, dir := range slices.Compact([]string{filepath.Join(dataDir, dirName), filepath.Dir(file)}) {
+		if err = securedir.Ensure(dir, s.trust); err != nil {
+			return fmt.Errorf("make the session directory: %w", err)
+		}
 	}
 	data, err := json.Marshal(state)
 	if err != nil {
 		return fmt.Errorf("save the pairing: %w", err)
 	}
-	if err = securedir.WriteFile(filepath.Join(dir, name), data, s.trust); err != nil {
+	if err = securedir.WriteFile(file, data, s.trust); err != nil {
 		return fmt.Errorf("save the pairing: %w", err)
 	}
 	return nil
@@ -263,8 +273,7 @@ func (s *Store) read(name string, state any) error {
 		return fmt.Errorf("read the pairing: %w", err)
 	}
 	if json.Unmarshal(data, state) != nil {
-		// The error would quote the file, which holds a key or a secret.
-		return errors.New("the saved pairing is damaged: pair again")
+		return errDamaged
 	}
 	return nil
 }
