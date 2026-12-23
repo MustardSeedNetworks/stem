@@ -61,6 +61,9 @@
         "apiTokenId": {
           "type": "string"
         },
+        "limitMarks": {
+          "type": "boolean"
+        },
         "stemVersion": {
           "type": "string"
         },

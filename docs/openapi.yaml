@@ -1310,6 +1310,8 @@ components:
                     type: string
                 interface:
                     type: string
+                limitMarks:
+                    type: boolean
                 linkSpeed:
                     $ref: '#/components/schemas/Speed'
                 module:
@@ -1589,6 +1591,7 @@ components:
                         - passed
                         - failed
                         - inconclusive
+                        - notJudged
                         - skipped
                         - cancelled
                     type: string
@@ -2056,6 +2059,7 @@ components:
                         - fail
                         - inconclusive
                         - error
+                        - notJudged
                     type: string
             required:
                 - status

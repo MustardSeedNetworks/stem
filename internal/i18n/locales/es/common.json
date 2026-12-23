@@ -59,6 +59,7 @@
     "paused": "Pausado",
     "passed": "Aprobado",
     "inconclusive": "Sin veredicto",
+    "notJudged": "No evaluado",
     "failed": "Fallido",
     "idle": "Inactivo",
     "ready": "Listo",

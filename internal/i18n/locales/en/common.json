@@ -59,6 +59,7 @@
     "paused": "Paused",
     "passed": "Passed",
     "inconclusive": "No verdict",
+    "notJudged": "Not judged",
     "failed": "Failed",
     "idle": "Idle",
     "ready": "Ready",

@@ -82,8 +82,11 @@ type Run struct {
 	StartedBy string `json:"startedBy,omitempty"`
 	// APIToken is the name of the API token that request came with, if one did,
 	// and APITokenID its ID: a name can be used again once its token is gone.
-	APIToken    string `json:"apiToken,omitempty"`
-	APITokenID  string `json:"apiTokenId,omitempty"`
+	APIToken   string `json:"apiToken,omitempty"`
+	APITokenID string `json:"apiTokenId,omitempty"`
+	// LimitMarks is that the run's verdict comes from one mark per limit. A run without
+	// it was judged by an earlier version, whose verdict is not shown.
+	LimitMarks  bool   `json:"limitMarks,omitempty"`
 	StemVersion string `json:"stemVersion"`
 	StemCommit  string `json:"stemCommit"`
 }

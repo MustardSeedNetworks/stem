@@ -33,7 +33,7 @@ export interface Stats {
 export interface RunPlanStep {
   testType: string;
   module: string;
-  status: 'pending' | 'running' | 'passed' | 'failed' | 'inconclusive' | 'skipped' | 'cancelled';
+  status: 'pending' | 'running' | 'passed' | 'failed' | 'inconclusive' | 'notJudged' | 'skipped' | 'cancelled';
   config?: TestConfig;
   error?: string;
   result?: TestResultResponse;
@@ -124,7 +124,7 @@ export interface TestResultResponse {
   status: string;
   testType?: string;
   module?: string;
-  verdict?: 'pass' | 'fail' | 'inconclusive' | 'error';
+  verdict?: 'pass' | 'fail' | 'inconclusive' | 'error' | 'notJudged';
   error?: string;
   message?: string;
   criteria?: Criteria;

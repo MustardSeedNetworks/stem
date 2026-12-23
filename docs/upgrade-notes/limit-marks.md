@@ -1,0 +1,2 @@
+- **Results of earlier versions:** runs from earlier versions keep their measurements, but no longer show pass or fail. They are marked "Not judged", because an inconclusive test could carry a pass beside it. Run a test again to get a verdict and a PDF report.
+- **Scripts that read results:** fields such as `servicePass`, `flrPass` and `overallPassed` are gone. Each limit is now marked once, under `limits`, as `met`, `notMet` or `notJudged` with a reason. Decide on `verdict`: only `pass` is a pass.

@@ -147,6 +147,7 @@ func (s *Server) recordRunLocked(result *TestResultResponse) {
 		StartedBy:   origin.startedBy.account,
 		APIToken:    origin.startedBy.token.Name,
 		APITokenID:  origin.startedBy.token.ID,
+		LimitMarks:  true,
 		StemVersion: result.StemVersion,
 		StemCommit:  result.StemCommit,
 		Result:      encoded,
@@ -226,7 +227,7 @@ func (s *Server) handleRuns(w http.ResponseWriter, r *http.Request) {
 	summaries := s.runs.List()
 	list := RunList{Runs: make([]runstore.Record, 0, len(summaries)), Limit: runstore.Limit}
 	for _, run := range summaries {
-		record := runstore.Record{Run: run}
+		record := runstore.Record{Run: withoutOldVerdict(run)}
 		if withResults {
 			var err error
 			record, err = s.storedRun(run.ID)

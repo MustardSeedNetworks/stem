@@ -119,6 +119,12 @@ func (s *Server) handleRunReport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	doc, err := runreport.Build(record, options)
+	if errors.Is(err, runreport.ErrOtherVersion) && !record.LimitMarks {
+		writeError(w, r, apierr.Wrap(err, apierr.Precondition,
+			"This run cannot be reported. It was "+judgedBefore(record.Run)+".",
+			"Make the report from the new run."))
+		return
+	}
 	if err != nil {
 		writeError(w, r, reportError(err))
 		return

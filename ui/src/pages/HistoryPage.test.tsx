@@ -221,6 +221,44 @@ describe('HistoryPage — list + detail', () => {
     expect(historyToCsv(runs)).not.toMatch(/pass/i);
   });
 
+  it('shows a run of an earlier version as not judged, with why and what it measured', async () => {
+    const why = 'recorded by Stem 0.55.0, before limits were judged this way; run the test again';
+    daemon.runs = [
+      storedRun({
+        id: 'old',
+        testType: 'y1564_config',
+        verdict: 'notJudged',
+        error: why,
+        result: {
+          status: 'completed',
+          verdict: 'notJudged',
+          steps: [
+            {
+              testType: 'y1564_config',
+              module: 'servicetest',
+              status: 'notJudged',
+              result: {
+                status: 'completed',
+                verdict: 'notJudged',
+                message: why,
+                data: { steps: [{ flrPct: 0.125 }] },
+              },
+            },
+          ],
+        },
+      }),
+    ];
+    await renderHistory();
+    expect(within(row(/y1564_config/)).getByText('Not judged')).toBeVisible();
+    await waitFor(() => expect(within(detail()).getByText('0.125')).toBeVisible());
+    expect(within(detail()).getAllByText(why)).toHaveLength(2);
+    expect(detail().textContent).not.toMatch(/pass|fail/i);
+    const csv = historyToCsv((await fetchRuns({ results: true })).runs);
+    expect(csv).toContain('NOT JUDGED');
+    expect(csv).toContain(why);
+    expect(csv).toContain('0.125');
+  });
+
   it('shows each test of the run with its verdict, limits and measurements', async () => {
     daemon.runs = [
       storedRun({

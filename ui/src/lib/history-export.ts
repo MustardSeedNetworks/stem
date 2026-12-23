@@ -25,11 +25,11 @@ const SUMMARY_COLUMNS = [
 ] as const;
 
 /**
- * PASS, FAIL, INCONCLUSIVE or ERROR. A run with no recorded verdict exports an
+ * PASS, FAIL, INCONCLUSIVE, ERROR or NOT JUDGED. A run with no recorded verdict exports an
  * empty cell, not PASS — the same rule the History page applies on screen.
  */
 function verdictOf(result: Row): string {
-  return result.verdict?.toUpperCase() ?? '';
+  return result.verdict === 'notJudged' ? 'NOT JUDGED' : (result.verdict?.toUpperCase() ?? '');
 }
 
 /**

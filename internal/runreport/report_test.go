@@ -271,8 +271,8 @@ func TestBuildRefusesARecordItCannotRead(t *testing.T) {
 	noHalves := record(t, service)
 	noHalves.Result = json.RawMessage(regexp.MustCompile(`"data":\{"config":.*?\]\}\}`).
 		ReplaceAllString(string(noHalves.Result), `"data":{}`))
-	noSpeed := y1564Run(t, y1564Config())
-	noSpeed.LinkSpeed = linkspeed.Speed{}
+	judgedBefore := y1564Run(t, y1564Config())
+	judgedBefore.LimitMarks = false
 	oversized := y1564Run(t, y1564Config())
 	oversized.Result = append(oversized.Result, bytes.Repeat([]byte(" "), 1<<20)...)
 
@@ -281,7 +281,7 @@ func TestBuildRefusesARecordItCannotRead(t *testing.T) {
 		stored runstore.Record
 		want   error
 	}{
-		{"no link speed", noSpeed, runreport.ErrOtherVersion},
+		{"a verdict of an earlier version", judgedBefore, runreport.ErrOtherVersion},
 		{"a figure is missing", edit(`"flrPct":0,`, ``), runreport.ErrOtherVersion},
 		{"a figure without a value", edit(`"flrPct":0,`, `"flrPct":null,`), runreport.ErrOtherVersion},
 		{"the parts of a service under other names", otherNames, runreport.ErrOtherVersion},

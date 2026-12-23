@@ -145,11 +145,12 @@ func record(t *testing.T, tests ...measured) runstore.Record {
 		t.Fatal(err)
 	}
 	return runstore.Record{
-		ID:       "run-1",
-		TestType: tests[0].testType,
-		Module:   response.Steps[0].Module,
-		Status:   response.Status,
-		Verdict:  string(response.Verdict),
+		LimitMarks: true,
+		ID:         "run-1",
+		TestType:   tests[0].testType,
+		Module:     response.Steps[0].Module,
+		Status:     response.Status,
+		Verdict:    string(response.Verdict),
 		StartedAt: time.Date(
 			2026,
 			12,

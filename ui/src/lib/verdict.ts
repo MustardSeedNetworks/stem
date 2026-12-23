@@ -25,6 +25,8 @@ export function runOutcome(
       return { tone: 'error', label: t('status.failed') };
     case 'error':
       return { tone: 'error', label: t('status.error') };
+    case 'notJudged':
+      return { tone: 'unknown', label: t('status.notJudged') };
     default:
       return { tone: 'unknown', label: t('status.inconclusive') };
   }

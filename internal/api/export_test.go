@@ -43,6 +43,9 @@ func StoreRunForTest(t testing.TB, s *Server, record runstore.Record) {
 	}
 }
 
+// StoredRunForTest is the run as the history holds it.
+func StoredRunForTest(s *Server, id string) (runstore.Record, error) { return s.runs.Get(id) }
+
 // PairPeerForTest saves a device at address and pairs it with a reflector that
 // grants every session and is not there.
 func PairPeerForTest(t testing.TB, s *Server, address string) {

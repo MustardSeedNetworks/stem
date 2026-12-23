@@ -27,6 +27,7 @@ export interface StoredRun {
   startedBy?: string;
   apiToken?: string;
   apiTokenId?: string;
+  limitMarks?: boolean;
   stemVersion: string;
   stemCommit: string;
 }
