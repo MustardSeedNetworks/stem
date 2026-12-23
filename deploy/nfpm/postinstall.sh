@@ -1,6 +1,12 @@
 #!/bin/sh
 set -e
 
+# dpkg calls this when preremove.sh refused the removal. Nothing was stopped,
+# and starting the service again would run it on a half-finished update.
+if [ "${1:-}" = abort-remove ]; then
+    exit 0
+fi
+
 BINARY=/usr/bin/stem
 CONFIG_DIR=/etc/stem
 AF_XDP_DROPIN_DIR=/etc/systemd/system/stem.service.d

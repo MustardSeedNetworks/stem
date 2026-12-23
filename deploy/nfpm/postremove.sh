@@ -50,6 +50,8 @@ if [ "$is_purge" -eq 1 ]; then
     fi
 
     rm -rf /etc/stem /var/lib/stem /var/log/stem
+    # What the updater keeps beside the data, copies of it included.
+    rm -rf /var/lib/.stem-rollback /var/lib/.stem-update-* /var/lib/.stem-taken-* /var/lib/.stem-moving
 elif [ "$is_final_remove" -eq 1 ]; then
     echo "Stem removed. Its data is kept in /var/lib/stem, its settings in /etc/stem and its logs in /var/log/stem."
 fi

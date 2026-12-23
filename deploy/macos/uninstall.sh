@@ -85,6 +85,10 @@ done
 
 if [[ "$PURGE" == true ]]; then
     rm -rf "$INSTALL_DIR"
+    # What the updater keeps beside the data, copies of it included.
+    for dir in /usr/local /var/db; do
+        rm -rf "$dir/.stem-rollback" "$dir/.stem-moving" "$dir"/.stem-update-* "$dir"/.stem-taken-*
+    done
     echo "Removed $INSTALL_DIR, including configuration, credentials and data."
 else
     rm -f "$INSTALL_DIR/stem" "$INSTALL_DIR/stem.bak"

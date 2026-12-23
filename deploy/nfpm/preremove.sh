@@ -17,6 +17,20 @@ case "${1:-}" in
     *) exit 0 ;;
 esac
 
+# Only the installed program can finish an update that was cut off, and without
+# that the data may be no use to a later install. So this comes first, while
+# everything still runs. The program says how to finish it, and how to remove
+# Stem all the same. It exits 3 only for that: one that cannot answer could not
+# finish the update either, so the removal goes ahead.
+if [ -x /usr/bin/stem ]; then
+    unfinished=0
+    /usr/bin/stem update --unfinished || unfinished=$?
+    if [ "$unfinished" -eq 3 ]; then
+        echo "Stem was not removed." >&2
+        exit 1
+    fi
+fi
+
 # Take the certificate out of the trust store while the binary that knows how
 # still exists. Nothing trusted is not an error worth stopping the removal for,
 # but whatever it says is shown.

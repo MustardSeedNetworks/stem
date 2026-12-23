@@ -633,8 +633,13 @@ sudo apt purge stem
 
 # RHEL / Fedora: rpm has no purge, so after `sudo dnf remove stem`
 sudo rm -rf /etc/stem /var/lib/stem /var/log/stem
+sudo rm -rf /var/lib/.stem-rollback /var/lib/.stem-update-* /var/lib/.stem-taken-* /var/lib/.stem-moving
 sudo userdel stem
 ```
+
+Stem refuses to be removed while an update or a rollback is unfinished, because only
+the installed version can finish it. It names the command that does, and says how to
+remove Stem anyway.
 
 The `.pkg` also puts Stem in `/Applications`, the `.deb` and `.rpm` list it in the
 app menu, and the Windows MSI gives it a Start Menu shortcut. Each runs `stem
