@@ -363,7 +363,10 @@ void pacing_get_stats(const pacing_ctx_t *ctx, uint64_t *delays, uint64_t *overr
  */
 uint64_t pacing_frames_made_up(const pacing_ctx_t *ctx)
 {
-    const double interval_ns = ctx ? (double)ctx->interval_ns + ctx->interval_frac : 0;
+    if (!ctx) {
+        return 0;
+    }
+    const double interval_ns = (double)ctx->interval_ns + ctx->interval_frac;
     return interval_ns > 0 ? (uint64_t)ceil(ctx->made_up_ns / interval_ns) : 0;
 }
 
