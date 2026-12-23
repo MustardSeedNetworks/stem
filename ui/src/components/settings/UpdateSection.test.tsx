@@ -269,6 +269,7 @@ describe('UpdateSection', () => {
     ['reverted', 'Rolled back from 0.45.1 to 0.46.0'],
     ['held', 'skipped the release that was rolled back'],
     ['unsettled', 'An update to 0.46.0 is under way'],
+    ['not_taken', 'nothing on this computer picked it up within 10 minutes'],
     ['something_new', 'something_new'],
   ])('names the %s outcome', async (outcome, text) => {
     daemon({

@@ -712,9 +712,10 @@ Nothing calls out before first-run setup is complete, whatever the mode. An
 update never stops a test run: an Install pressed during a run, or an
 automatic install a run blocked, waits and starts as soon as the run ends.
 While it waits, Stem starts no new test, device check, campaign or reflector, so
-one after the other cannot hold it back. If nothing has picked the update up 10
-minutes after the last run ended, Stem drops the request, says so in the log
-(`update.request_dropped`) and starts tests again.
+one after the other cannot hold it back. If nothing picks the update up within
+10 minutes, Stem drops the request, starts tests again, and says so under
+**Updates** and in the log (`update.request_dropped`). A request that was waiting
+when Stem crashed or the power failed is raised again when Stem starts.
 
 A reflector that is the only run and has reflected nothing for a minute is
 paused for a newer release and started again with the same settings

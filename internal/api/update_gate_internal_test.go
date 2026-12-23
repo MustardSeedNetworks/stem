@@ -3,6 +3,7 @@
 package api
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -82,21 +83,31 @@ func TestWhichRequestsHoldRunsBack(t *testing.T) {
 	}
 }
 
+// agree makes the server's own clocks say that it first saw the waiting request
+// seen ago, and that the last run ended free ago.
+func agree(s *Server, request update.Request, seen, free time.Duration) {
+	s.updateMu.Lock()
+	s.noticed = noticedRequest{request: request, at: time.Now().Add(-seen)}
+	s.updateMu.Unlock()
+	s.runHoldsMu.Lock()
+	s.runsFreeSince = time.Now().Add(-free)
+	s.runHoldsMu.Unlock()
+}
+
 func TestARequestNothingTakesIsGivenUp(t *testing.T) {
 	const short, long = pausedRequestTimeout - time.Minute, pausedRequestTimeout + time.Second
 	for name, tt := range map[string]struct {
-		asked, free time.Duration // how long ago
-		running     bool
-		want        bool
+		seen, free time.Duration // how long ago
+		running    bool
+		want       bool
 	}{
-		"not yet":                           {short, long, false, true},
-		"given up":                          {long, long, false, false},
-		"asked long ago, a run just ended":  {long, 0, false, true},
-		"asked long ago, a run is active":   {long, long, true, true},
-		"asked in the future, by its clock": {-time.Hour, long, false, false},
+		"not yet":                         {short, long, false, true},
+		"given up":                        {long, long, false, false},
+		"seen long ago, a run just ended": {long, 0, false, true},
+		"seen long ago, a run is active":  {long, long, true, true},
 	} {
 		t.Run(name, func(t *testing.T) {
-			s, _ := gateServer(t)
+			s, bearer := gateServer(t)
 			if tt.running {
 				release, err := s.holdRunLock()
 				if err != nil {
@@ -105,16 +116,131 @@ func TestARequestNothingTakesIsGivenUp(t *testing.T) {
 				defer release()
 			}
 			request := rollback()
-			request.RequestedAt = time.Now().Add(-tt.asked)
+			request.RequestedAt = time.Now()
 			ask(t, s, request)
-			s.runHoldsMu.Lock()
-			s.runsFreeSince = time.Now().Add(-tt.free)
-			s.runHoldsMu.Unlock()
+			agree(s, request, tt.seen, tt.free)
 			if got := s.updateWaits(); got != tt.want {
 				t.Errorf("updateWaits = %v, want %v", got, tt.want)
 			}
 			if _, found := readRequest(t, s.dataDir); found != tt.want {
 				t.Errorf("the request is there: %v, want %v", found, tt.want)
+			}
+			last := decodeUpdateState(
+				t, send(t, s, http.MethodGet, "/api/v1/update", bearer, "", nil), http.StatusOK).LastAttempt
+			if shown := last != nil && last.Outcome == outcomeNotTaken && last.From == "v0.50.0"; shown == tt.want {
+				t.Errorf("last attempt = %+v, want the dropped request there only once it is dropped", last)
+			}
+		})
+	}
+}
+
+// The time in a request is no measure of how long it has waited: the clock may
+// have been set, back by seconds or forward by years.
+func TestSettingTheClockDoesNotGiveARequestUp(t *testing.T) {
+	for _, off := range []time.Duration{2 * time.Second, -time.Hour, 24 * 365 * time.Hour} {
+		t.Run(off.String(), func(t *testing.T) {
+			s, _ := gateServer(t)
+			request := rollback()
+			request.RequestedAt = time.Now().Add(off)
+			ask(t, s, request)
+			s.runsFreeSince = time.Now().Add(-time.Hour)
+			for range 2 {
+				if !s.updateWaits() {
+					t.Error("a new request was given up")
+				}
+			}
+			agree(s, request, pausedRequestTimeout, time.Hour)
+			if s.updateWaits() {
+				t.Error("the request still waits after its time")
+			}
+		})
+	}
+}
+
+// Seen by the worker that looks every few seconds, not first by the start that
+// is refused.
+func TestARequestIsNoticedWithoutAStart(t *testing.T) {
+	s, _ := gateServer(t)
+	request := rollback()
+	request.RequestedAt = time.Now()
+	ask(t, s, request)
+	s.reflectorPauseTick(reflectorSample{}, time.Now())
+	first := s.noticed.at
+	if first.IsZero() {
+		t.Fatal("the request was not noticed")
+	}
+	s.updateWaits()
+	if !s.noticed.at.Equal(first) {
+		t.Error("looking again started its time again")
+	}
+}
+
+// The daemon raises a request by saving it again with a new time.
+func TestARaisedRequestGetsItsTimeAgain(t *testing.T) {
+	s, _ := gateServer(t)
+	request := rollback()
+	request.RequestedAt = askedAt()
+	ask(t, s, request)
+	agree(s, request, time.Hour, time.Hour)
+	s.reraiseUpdateRequest(reraisedBy)
+	if !s.updateWaits() {
+		t.Error("the request was given up as soon as it was raised")
+	}
+}
+
+// An update that was cut off has to be finished; a dropped request does not
+// hide that.
+func TestADroppedRequestDoesNotHideACutOffUpdate(t *testing.T) {
+	s, _ := gateServer(t)
+	cut := update.Status{At: time.Now().UTC(), Outcome: update.OutcomeUnsettled, From: "0.49.0", To: "0.50.0"}
+	if err := update.SaveStatus(s.dataDir, cut); err != nil {
+		t.Fatal(err)
+	}
+	request := rollback()
+	request.RequestedAt = time.Now()
+	ask(t, s, request)
+	agree(s, request, time.Hour, time.Hour)
+	if s.updateWaits() {
+		t.Error("the request still waits")
+	}
+	if last, _, err := update.LoadStatus(s.dataDir); err != nil || last.Outcome != update.OutcomeUnsettled {
+		t.Errorf("last attempt = %+v (%v), want the update that was cut off", last, err)
+	}
+}
+
+func TestARequestLeftByACrashIsRaisedAtStart(t *testing.T) {
+	for name, tt := range map[string]struct {
+		hold func(s *Server) (func(), error)
+		want int
+	}{
+		"nothing running": {func(*Server) (func(), error) { return func() {}, nil }, 1},
+		// The end of the run raises it.
+		"a reflector started at boot": {func(s *Server) (func(), error) { return s.holdRunLock() }, 0},
+		"an update installing": {func(s *Server) (func(), error) {
+			return update.NewRunGuard(s.dataDir).Acquire()
+		}, 0},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s, _ := gateServer(t)
+			starts := countStarts(s, nil)
+			request := rollback()
+			request.RequestedAt = askedAt()
+			ask(t, s, request)
+			release, err := tt.hold(s)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer release()
+			s.raiseRequestLeftAtStart()
+			if len(*starts) != tt.want {
+				t.Errorf("the updater was started %d times, want %d", len(*starts), tt.want)
+			}
+			left, found := readRequest(t, s.dataDir)
+			if raised := left.RequestedAt.After(askedAt()); !found || raised != (tt.want == 1) {
+				t.Errorf("the request is %+v (found %v), raised %v", left, found, raised)
+			}
+			if s.runActive() != (name == "a reflector started at boot") {
+				t.Error("looking for the request changed the holds on the run lock")
 			}
 		})
 	}
@@ -134,6 +260,25 @@ func TestTheEndOfARunGivesTheUpdateItsTime(t *testing.T) {
 	ask(t, s, request)
 	if !s.updateWaits() {
 		t.Error("the update was given up as soon as the run had ended")
+	}
+}
+
+// The workers Stem starts with do it, not only the function.
+func TestTheWorkersRaiseARequestLeftAtStart(t *testing.T) {
+	s, _ := gateServer(t)
+	started := make(chan struct{}, 1)
+	s.startUpdate = func(context.Context) error {
+		started <- struct{}{}
+		return nil
+	}
+	ask(t, s, rollback())
+	workers := newBackgroundComponents(s)
+	workers.Start(t.Context())
+	defer workers.Stop()
+	select {
+	case <-started:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the updater was not started")
 	}
 }
 

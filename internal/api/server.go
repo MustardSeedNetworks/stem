@@ -205,6 +205,7 @@ type Server struct {
 	runHolds          int                                 // Holds on runGuard taken by holdRunLock; 0 means no run is active
 	runsFreeSince     time.Time                           // When the last hold was released, or Stem started
 	updateMu          sync.Mutex                          // Serializes writes of the update opt-in and install request, which share temp files
+	noticed           noticedRequest                      // The waiting update request, since when Stem has seen it; updateMu guards it
 	updates           *update.Checker                     // Looks for a newer release while checking is on (ADR-0012)
 	pauser            reflectorPauser                     // Pauses an idle reflector for a pending install; its worker's alone
 	reflectorHooks    reflectorHooks                      // Test stand-ins for the dataplane reflector; zero in production

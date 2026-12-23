@@ -90,8 +90,9 @@ export function UpdateSection(): ReactElement {
     }
   };
 
-  // outcomeText says how the last update attempt ended. The verb writes an
-  // outcome the UI does not know only if the two disagree; it is shown as is.
+  // outcomeText says how the last update attempt ended. The
+  // daemon sends an outcome the UI does not know only if the two disagree; it
+  // is shown as is.
   const outcomeText = (attempt: Status): string => {
     const vars = {
       from: attempt.from,
@@ -115,6 +116,8 @@ export function UpdateSection(): ReactElement {
         return t('settings:update.outcome.held', vars);
       case 'unsettled':
         return t('settings:update.outcome.unsettled', vars);
+      case 'not_taken':
+        return t('settings:update.outcome.not_taken', vars);
       default:
         return attempt.outcome;
     }

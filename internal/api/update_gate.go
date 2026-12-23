@@ -3,6 +3,7 @@
 package api
 
 import (
+	"errors"
 	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
@@ -18,8 +19,8 @@ var errUpdateWaits = apierr.New(apierr.Conflict, "An update is waiting to be ins
 
 // updateWaits reports whether an update waits for the runs to end. Nothing new
 // starts then, so that one run after the other cannot hold it back. A request
-// that nothing has taken [pausedRequestTimeout] after the runs ended is dropped:
-// a trigger that never runs must not keep Stem from testing.
+// that nothing takes within [pausedRequestTimeout] is dropped: a trigger that
+// never runs must not keep Stem from testing.
 func (s *Server) updateWaits() bool {
 	s.updateMu.Lock()
 	defer s.updateMu.Unlock()
@@ -31,17 +32,78 @@ func (s *Server) updateWaits() bool {
 	if !found || !s.installable(request) {
 		return false
 	}
-	if !s.nothingTakes(request, time.Now()) {
+	s.noticeRequestLocked(request)
+	if !s.nothingTakesLocked() {
 		return true
 	}
-	if _, _, err = update.TakeRequest(s.dataDir); err != nil {
+	if err = s.dropRequestLocked(request); err != nil {
 		logging.Warn("drop the update request nothing took", "event", "update.request_drop_failed", "error", err)
-		return false
 	}
-	logging.Warn("nothing took the waiting update request; it is dropped and runs can start again",
+	return false
+}
+
+// noticedRequest is a waiting request and when Stem first saw it. The time in
+// the request does not say how long it has waited: the clock may have been set
+// since.
+type noticedRequest struct {
+	request update.Request
+	at      time.Time
+}
+
+// noticeRequestLocked notes when request was first seen. One that was raised
+// again counts as new. Callers hold s.updateMu.
+func (s *Server) noticeRequestLocked(request update.Request) {
+	seen := s.noticed.request
+	if s.noticed.at.IsZero() || !seen.RequestedAt.Equal(request.RequestedAt) ||
+		seen.Action != request.Action || seen.Trigger != request.Trigger {
+		s.noticed = noticedRequest{request: request, at: time.Now()}
+	}
+}
+
+// outcomeNotTaken is a request that nothing took, beside the outcomes of the
+// attempts the update verb makes.
+const outcomeNotTaken update.Outcome = "not_taken"
+
+// dropRequestLocked removes request, which nothing took, and shows it as the
+// last attempt. Callers hold s.updateMu.
+func (s *Server) dropRequestLocked(request update.Request) error {
+	if _, _, err := update.TakeRequest(s.dataDir); err != nil {
+		return err
+	}
+	logging.Warn("nothing took the waiting update request; it is dropped",
 		"event", "update.request_dropped", "action", request.Action, "trigger", request.Trigger,
 		"version", request.Version, "requested_at", request.RequestedAt)
-	return false
+	// An update that was cut off still has to be finished, and says so.
+	last, _, err := update.LoadStatus(s.dataDir)
+	if err == nil && last.Outcome == update.OutcomeUnsettled {
+		return nil
+	}
+	if err = update.SaveStatus(s.dataDir, update.Status{
+		At: time.Now().UTC(), Outcome: outcomeNotTaken, From: version.GetVersion(), To: request.Version,
+	}); err != nil {
+		logging.Warn("save the dropped update request as the last attempt",
+			"event", "update.request_drop_unsaved", "error", err)
+	}
+	return nil
+}
+
+// raiseRequestLeftAtStart raises a request that waited when Stem last stopped,
+// for a run that a crash or a power failure ended: nothing else would. Not
+// while a run is active, whose end raises it, nor while an update is installing.
+func (s *Server) raiseRequestLeftAtStart() {
+	if s.runActive() {
+		return
+	}
+	release, err := s.runGuard.Acquire()
+	if errors.Is(err, update.ErrRunLockHeld) {
+		return
+	}
+	if err != nil {
+		logging.Warn("take the run lock for the waiting update request", "event", "update.reraise_failed", "error", err)
+		return
+	}
+	release()
+	s.reraiseUpdateRequest("stem (after it started)")
 }
 
 // installable reports whether the update verb would act on request rather than
@@ -63,14 +125,14 @@ func (s *Server) installable(request update.Request) bool {
 	return settings.CallsOut()
 }
 
-// nothingTakes reports whether request has had [pausedRequestTimeout] without a
-// run in its way. The end of the last run counts, not only the time in the
-// request, which is raised again only a moment after that. A time in the
-// request that lies ahead, from a clock set back since, does not count.
-func (s *Server) nothingTakes(request update.Request, now time.Time) bool {
+// nothingTakesLocked reports whether the noticed request has had
+// [pausedRequestTimeout] without a run in its way. The end of the last run
+// counts too: the request is raised again only a moment after it. Both times are
+// this process's own, so setting the clock changes neither. Callers hold
+// s.updateMu.
+func (s *Server) nothingTakesLocked() bool {
 	s.runHoldsMu.Lock()
 	defer s.runHoldsMu.Unlock()
-	age := now.Sub(request.RequestedAt)
-	return s.runHolds == 0 && now.Sub(s.runsFreeSince) >= pausedRequestTimeout &&
-		(age < 0 || age >= pausedRequestTimeout)
+	return s.runHolds == 0 && time.Since(s.runsFreeSince) >= pausedRequestTimeout &&
+		time.Since(s.noticed.at) >= pausedRequestTimeout
 }
