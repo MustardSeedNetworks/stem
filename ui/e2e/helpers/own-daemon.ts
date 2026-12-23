@@ -32,16 +32,19 @@ export class OwnDaemon {
   readonly url: string;
   readonly #port: number;
   #process: ChildProcess | null = null;
+  readonly #env: Record<string, string>;
   #password = '';
 
-  private constructor(dataDir: string, port: number) {
+  private constructor(dataDir: string, port: number, env: Record<string, string>) {
     this.dataDir = dataDir;
     this.#port = port;
+    this.#env = env;
     this.url = `https://localhost:${port}`;
   }
 
-  static async start(requests: APIRequest): Promise<OwnDaemon> {
-    const daemon = new OwnDaemon(await mkdtemp(join(tmpdir(), 'stem-e2e-own.')), await freePort());
+  static async start(requests: APIRequest, env: Record<string, string> = {}): Promise<OwnDaemon> {
+    const dataDir = await mkdtemp(join(tmpdir(), 'stem-e2e-own.'));
+    const daemon = new OwnDaemon(dataDir, await freePort(), env);
     try {
       await daemon.#run(requests, []);
       daemon.#password = (await readFile(join(daemon.dataDir, 'admin-password'), 'utf8')).trim();
@@ -77,7 +80,11 @@ export class OwnDaemon {
       join(REPO, 'scripts/e2e-daemon.sh'),
       [this.dataDir, String(this.#port), ...claim],
       // Its own process group, so stop() reaches anything the script left.
-      { detached: true, stdio: ['ignore', log, log] },
+      {
+        detached: true,
+        stdio: ['ignore', log, log],
+        env: { ...process.env, ...this.#env },
+      },
     );
     this.#process = child;
     const api = await requests.newContext({ baseURL: this.url, ignoreHTTPSErrors: true });
@@ -115,9 +122,12 @@ export class OwnDaemon {
 }
 
 /** `page` signed out, on a daemon this test alone uses. */
-export const test = base.extend<{ daemon: OwnDaemon }>({
-  daemon: async ({ playwright }, use) => {
-    const daemon = await OwnDaemon.start(playwright.request);
+export const test = base.extend<{ daemon: OwnDaemon; daemonEnv: Record<string, string> }>({
+  /** Added to the environment scripts/e2e-daemon.sh runs under. */
+  daemonEnv: [{}, { option: true }],
+
+  daemon: async ({ playwright, daemonEnv }, use) => {
+    const daemon = await OwnDaemon.start(playwright.request, daemonEnv);
     try {
       await use(daemon);
     } finally {

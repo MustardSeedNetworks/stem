@@ -25,7 +25,9 @@ unauthenticated, and CORS reflected any RFC1918 origin with credentials.
   capability registry (ADR-0001). The previously open
   `/api/v1/reflector/{config,stats}` endpoints are now authenticated (#398).
 - **CSRF** is enforced globally via a per-session `CSRFManager`; **auth endpoints
-  are rate-limited** (`authLimiter`, 5/min).
+  are rate-limited** (`authLimiter`, 5/min). Session renewal has its own budget
+  (`refreshLimiter`, 30/min): every signed-out page load asks for one, and
+  sharing sign-in's let five reloads refuse the next sign-in.
 - **CORS is secure by default**: only same-origin is allowed (normal UI access
   is same-origin). Reflecting loopback and private-network origins with
   credentials — a cross-origin CSRF-bypass vector on a hostile LAN — is

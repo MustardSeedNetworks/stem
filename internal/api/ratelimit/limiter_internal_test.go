@@ -109,6 +109,37 @@ func TestNewAuthRateLimiterHonoursOverride(t *testing.T) {
 	})
 }
 
+// Renewal keeps its own default, and an operator who raises sign-in past it
+// raises renewal too.
+func TestRefreshRateLimiter(t *testing.T) {
+	tests := []struct {
+		name     string
+		envValue string
+		want     int
+	}{
+		{name: "default", want: RefreshRateLimit},
+		{name: "a small raise of sign-in leaves it alone", envValue: "10", want: RefreshRateLimit},
+		{name: "a larger raise carries over", envValue: "200", want: 200},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if tt.envValue != "" {
+				t.Setenv(AuthRateLimitEnv, tt.envValue)
+			}
+			synctest.Test(t, func(t *testing.T) {
+				h := okHandler(NewRefreshRateLimiter(fndratelimit.TrustedProxies{}))
+				allowed := 0
+				for served(h, "10.0.0.203:1") {
+					allowed++
+				}
+				if allowed != tt.want {
+					t.Errorf("allowed %d renewals at once, want %d", allowed, tt.want)
+				}
+			})
+		})
+	}
+}
+
 // TestNewAPIRateLimiterHonoursOverride is the same proof for the API limiter:
 // the regression it guards is a bucket that still runs dry at the default
 // after the env is set. At 400 per minute a token refills every 150ms, so on
