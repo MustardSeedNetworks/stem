@@ -93,15 +93,17 @@ func safeEnvironment() []string {
 }
 
 type manifest struct {
-	CollectedAt  string            `json:"collectedAt"`
-	Version      map[string]string `json:"version"`
-	OS           string            `json:"os"`
-	Arch         string            `json:"arch"`
-	GoVersion    string            `json:"goVersion"`
-	DataDir      string            `json:"dataDir"`
-	StateFiles   []inventoryEntry  `json:"stateFiles"`
-	Certificates []string          `json:"certificates,omitempty"`
-	Unreadable   []string          `json:"unreadable,omitempty"`
+	CollectedAt string            `json:"collectedAt"`
+	Version     map[string]string `json:"version"`
+	OS          string            `json:"os"`
+	Arch        string            `json:"arch"`
+	GoVersion   string            `json:"goVersion"`
+	DataDir     string            `json:"dataDir"`
+	StateFiles  []inventoryEntry  `json:"stateFiles"`
+	// PairedDevices is how many devices' pairings there are. Their files hold secrets.
+	PairedDevices int      `json:"pairedDevices"`
+	Certificates  []string `json:"certificates,omitempty"`
+	Unreadable    []string `json:"unreadable,omitempty"`
 }
 
 type inventoryEntry struct {
@@ -143,6 +145,11 @@ func collect(bundle *supportbundle.Bundle, options BundleOptions) error {
 		bundle.Secrets(secretFileValues(root)...)
 		summary.StateFiles = inventory(root)
 		summary.Certificates = certificateNames(root)
+		paired, pairedErr := devicePairings(root)
+		if pairedErr != nil {
+			summary.Unreadable = append(summary.Unreadable, pairing.DevicesDir+": "+pairedErr.Error())
+		}
+		summary.PairedDevices = len(paired)
 
 		for _, file := range settingsFiles() {
 			redacted, removed, redactErr := redactSettings(root, file.name, file.everyString)

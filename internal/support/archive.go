@@ -94,7 +94,7 @@ const archiveFileMode = 0o600
 // it writes can be restored.
 const (
 	megabyte      = 1 << 20
-	maxEntries    = 256 + runstore.Limit + campaign.Limit
+	maxEntries    = 256 + device.MaxDevices + runstore.Limit + campaign.Limit
 	maxEntryBytes = runstore.MaxFileBytes
 	maxRunBytes   = 512 * megabyte
 	maxTotalBytes = 64*megabyte + maxRunBytes + campaign.Limit*campaign.MaxFileBytes
@@ -106,7 +106,12 @@ func managed(name string) bool {
 	if slices.Contains(stateFiles(), name) {
 		return true
 	}
-	return strings.HasPrefix(name, stateDir+"/") || isRun(name) || isCampaign(name)
+	return strings.HasPrefix(name, stateDir+"/") || isRun(name) || isCampaign(name) || isDevicePairing(name)
+}
+
+func isDevicePairing(name string) bool {
+	file, inDevices := strings.CutPrefix(name, pairing.DevicesDir+"/")
+	return inDevices && pairing.IsDeviceFile(file)
 }
 
 func isRun(name string) bool {
@@ -292,7 +297,27 @@ func presentState(root *os.Root) ([]string, error) {
 	if walkErr != nil {
 		return nil, fmt.Errorf("list %s: %w", stateDir, walkErr)
 	}
+	paired, err := devicePairings(root)
+	if err != nil {
+		return nil, err
+	}
+	names = append(names, paired...)
 	slices.Sort(names)
+	return names, nil
+}
+
+// devicePairings lists the test master's copies of its reflectors' codes.
+func devicePairings(root *os.Root) ([]string, error) {
+	files, err := fs.ReadDir(root.FS(), pairing.DevicesDir)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, fmt.Errorf("list the pairings: %w", err)
+	}
+	var names []string
+	for _, file := range files {
+		if file.Type().IsRegular() && pairing.IsDeviceFile(file.Name()) {
+			names = append(names, pairing.DevicesDir+"/"+file.Name())
+		}
+	}
 	return names, nil
 }
 
@@ -387,8 +412,9 @@ func stage(
 			return fmt.Errorf("%w: %s is not part of a stem backup", supportbundle.ErrArchive, entry.Name)
 		}
 		var writeErr error
-		switch entry.Name {
-		case tlsKey, pairing.File, pairing.ReflectorFile:
+		switch {
+		case slices.Contains([]string{tlsKey, pairing.File, pairing.ReflectorFile}, entry.Name),
+			isDevicePairing(entry.Name):
 			writeErr = swap.WriteKey(root, entry.Name, entry.Body, trust)
 		default:
 			writeErr = swap.Write(root, entry.Name, entry.Body, archiveFileMode)
