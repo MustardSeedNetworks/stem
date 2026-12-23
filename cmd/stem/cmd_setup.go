@@ -139,14 +139,14 @@ func runSetup(ctx context.Context, opts setupOptions, dataDir string, stdin io.R
 func claimDataDir(ctx context.Context, dataDir, username, plaintext string, updates setupcode.Updates) error {
 	// An update that was cut off can leave the credentials missing here, and a
 	// claim would then make a second administrator.
-	if err := update.CheckState(updatepolicy.Product(), dataDir); err != nil {
-		return err
-	}
-	if err := actAsDataDirOwner(dataDir); err != nil {
-		return err
-	}
 	trust, err := auth.Trust(dataDir)
 	if err != nil {
+		return err
+	}
+	if err = updatepolicy.RefuseUnsettled(dataDir, trust); err != nil {
+		return err
+	}
+	if err = actAsDataDirOwner(dataDir); err != nil {
 		return err
 	}
 	if err = ensureDataDir(dataDir, trust); err != nil {
@@ -160,6 +160,10 @@ func claimDataDir(ctx context.Context, dataDir, username, plaintext string, upda
 		return fmt.Errorf("lock the data directory: %w", err)
 	}
 	defer func() { _ = lock.Release() }()
+	// Again, now that no update can start: one may have since the first look.
+	if err = update.CheckState(updatepolicy.Product(), dataDir); err != nil {
+		return err
+	}
 
 	paths, err := auth.PathsFor(dataDir)
 	if err != nil {

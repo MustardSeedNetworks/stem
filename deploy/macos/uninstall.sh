@@ -22,6 +22,13 @@ esac
 [[ "$(uname)" == "Darwin" ]] || die "this script is for macOS"
 [[ $EUID -eq 0 ]] || die "run as root: sudo $0"
 
+# An update that was cut off is finished first: what it left could not be
+# finished without the binary, and the data is kept for a later install.
+if [[ "$PURGE" != true && -x "$INSTALL_DIR/stem" ]]; then
+    "$INSTALL_DIR/stem" update --settle \
+        || die "an update was cut off and could not be finished (shown above). Run 'sudo stem update' first, or remove everything with 'sudo $0 --purge'."
+fi
+
 # Remove the certificate trust while the binary that knows how still exists.
 # Nothing trusted is not an error worth stopping for, but whatever it says is
 # shown.

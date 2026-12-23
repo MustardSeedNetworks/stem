@@ -18,6 +18,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/update"
 
 	"github.com/MustardSeedNetworks/stem/internal/auth"
+	"github.com/MustardSeedNetworks/stem/internal/updatepolicy"
 )
 
 const setupTestPassword = "kettle-orbit-granite-velvet-42"
@@ -237,5 +238,62 @@ func TestSetupRefusesHalfReplacedData(t *testing.T) {
 	}
 	if entries, readErr := os.ReadDir(dataDir); readErr != nil || len(entries) != 1 {
 		t.Errorf("the refused setup left %v in the data directory (%v)", entries, readErr)
+	}
+}
+
+// cutOffUpdate leaves beside dataDir what an update that lost power leaves: the
+// record of the attempt, with the data itself whole.
+func cutOffUpdate(t *testing.T, dataDir string) {
+	t.Helper()
+	staging := filepath.Join(filepath.Dir(dataDir), ".stem-update-TEST")
+	if err := os.Mkdir(staging, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(
+		filepath.Join(staging, "attempt.json"),
+		[]byte(`{"from":"0.54.0","to":"0.55.0"}`),
+		0o600,
+	); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Finishing a cut-off update can put the older state back, over what a command
+// did in the meantime.
+func TestCommandsRefuseAnUnfinishedUpdate(t *testing.T) {
+	dataDir := filepath.Join(t.TempDir(), "data")
+	if err := os.Mkdir(dataDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("STEM_DATA_DIR", dataDir)
+	cutOffUpdate(t, dataDir)
+
+	for name, command := range map[string]func() error{
+		"setup": func() error {
+			return claimDataDir(t.Context(), dataDir, "admin", "a long enough passphrase", setupcode.UpdatesOff)
+		},
+		"license": func() error { return licenseOffline(licenseCmdFlags{trial: true}) },
+	} {
+		if err := command(); !errors.Is(err, updatepolicy.ErrUnfinished) {
+			t.Errorf("%s = %v, want ErrUnfinished", name, err)
+		}
+	}
+	if entries, err := os.ReadDir(dataDir); err != nil || len(entries) != 0 {
+		t.Errorf("the refused commands left %v in the data directory (%v)", entries, err)
+	}
+}
+
+func TestLicenseIsNotChangedUnderADaemon(t *testing.T) {
+	dataDir := t.TempDir()
+	t.Setenv("STEM_DATA_DIR", dataDir)
+	lock, err := instance.Acquire(dataDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = lock.Release() })
+	if err = licenseOffline(licenseCmdFlags{trial: true}); err == nil {
+		t.Error("the license was changed while a daemon held the data directory")
+	} else if _, held := errors.AsType[*instance.HeldError](err); !held {
+		t.Errorf("licenseOffline = %v, want a HeldError", err)
 	}
 }

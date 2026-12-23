@@ -292,6 +292,10 @@ func Restore(r io.Reader, dataDir string, now time.Time) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	// Finishing a cut-off update would replace what was restored.
+	if err = updatepolicy.RefuseUnsettled(dataDir, trust); err != nil {
+		return "", err
+	}
 
 	previous := freeName(filepath.Clean(dataDir) + ".pre-restore-" + now.UTC().Format("20060102T150405Z"))
 	// The copy is there to be put back by hand, and API tokens never come back.

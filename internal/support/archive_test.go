@@ -26,6 +26,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/license"
 	"github.com/MustardSeedNetworks/stem/internal/runstore"
 	"github.com/MustardSeedNetworks/stem/internal/support"
+	"github.com/MustardSeedNetworks/stem/internal/updatepolicy"
 )
 
 func restoreTime() time.Time { return time.Date(2026, 11, 21, 9, 0, 0, 0, time.UTC) }
@@ -226,6 +227,51 @@ func TestRestoreRoundTrip(t *testing.T) {
 // package, so where it lives cannot drift from what a backup carries.
 // Runs are records of measurements: a restore adds the backup's to the ones made
 // since, and one that both have is not doubled.
+// Finishing the update would replace what was restored, after Stem had said that
+// it was restored.
+func TestRestoreRefusesHalfReplacedState(t *testing.T) {
+	dir := t.TempDir()
+	writeTree(t, dir, managedFiles())
+	archive := backupOf(t, dir)
+	writeTree(t, dir, map[string]string{update.MixedName: "{}"})
+	before := readTree(t, dir)
+
+	_, err := support.Restore(bytes.NewReader(archive), dir, restoreTime())
+	if !errors.Is(err, update.ErrStateMixed) {
+		t.Fatalf("Restore = %v, want ErrStateMixed", err)
+	}
+	if after := readTree(t, dir); !maps.Equal(before, after) {
+		t.Errorf("the refused restore changed the data directory: %v, was %v", after, before)
+	}
+	if kept, _ := filepath.Glob(dir + ".pre-restore-*"); len(kept) != 0 {
+		t.Errorf("the refused restore left %v", kept)
+	}
+}
+
+func TestRestoreRefusesAnUnfinishedUpdate(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "data")
+	writeTree(t, dir, managedFiles())
+	archive := backupOf(t, dir)
+	staging := filepath.Join(filepath.Dir(dir), ".stem-update-TEST")
+	if err := os.Mkdir(staging, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	attempt := []byte(`{"from":"0.54.0","to":"0.55.0"}`)
+	if err := os.WriteFile(filepath.Join(staging, "attempt.json"), attempt, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := support.Restore(
+		bytes.NewReader(archive),
+		dir,
+		restoreTime(),
+	); !errors.Is(
+		err,
+		updatepolicy.ErrUnfinished,
+	) {
+		t.Fatalf("Restore = %v, want ErrUnfinished", err)
+	}
+}
+
 func TestTwoRestoresInOneSecondKeepBothPreviousStates(t *testing.T) {
 	dir := t.TempDir()
 	writeTree(t, dir, managedFiles())
