@@ -41,7 +41,7 @@ gated on its route instead, with the same answer.
 | `y1564` | Pro | Y.1564 service activation | `y1564`, `y1564_config`, `y1564_perf` | `handleTestStart` |
 | `mef` | Pro | MEF service tests | `mef`, `mef_config`, `mef_perf` | `handleTestStart` |
 | `y1731` | Pro | UDP probe: round-trip delay and loss | `udp_probe` | `handleTestStart` |
-| `rfc2889` | Pro | RFC 2889 switch benchmarking | the five `rfc2889_*` types | `handleTestStart` |
+| `rfc2889` | Pro | RFC 2889 switch benchmarking | `rfc2889_forwarding` | `handleTestStart` |
 | `rfc6349` | Pro | UDP path checks | `pathcheck_throughput`, `pathcheck_rtt` | `handleTestStart` |
 | `tsn` | Pro | TSN round-trip latency | `tsn_latency` | `handleTestStart` |
 | `trafficgen` | Pro | Custom traffic streams | `custom_stream` | `handleTestStart` |

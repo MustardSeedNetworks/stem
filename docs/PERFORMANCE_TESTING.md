@@ -260,13 +260,15 @@ This is a hard gate, not a degraded mode. The WebUI, licensing, and
 
 | Tier | Grants |
 | --- | --- |
-| Reflector | `reflect` only |
-| Professional | `reflect` plus rfc2544, rfc2889, rfc6349, mef, tsn, y1564, y1731, api |
+| Free (Reflector) | `reflect` only |
+| Pro, or the 14-day trial | `reflect` plus every other test type |
 
-A first `stem test` with no licence starts a 14-day Professional trial
-automatically and says so. Check and clear it with:
+Without a licence `stem test` is refused, and the message says how to start the
+trial. The trial starts only when you ask for it. Start it, check the licence, or
+remove it with:
 
 ```bash
+stem license --trial
 stem license --status
 stem license --deactivate
 ```

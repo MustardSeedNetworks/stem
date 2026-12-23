@@ -128,7 +128,7 @@ function renderPage(options: Options = {}) {
   } as unknown as AppContextValue;
 
   const { rerender } = render(<ReflectorPage />);
-  return { setRole, onStartReflector, onStopReflector, setSelectedInterface, onRefresh, rerender };
+  return { onStartReflector, onStopReflector, setSelectedInterface, onRefresh, rerender };
 }
 
 describe('ReflectorPage — platform support', () => {
@@ -158,12 +158,13 @@ describe('ReflectorPage — platform support', () => {
     expect(start).toHaveAttribute('aria-disabled', 'true');
   });
 
-  it('offers the Test Master switch from the platform banner', async () => {
-    const { setRole } = renderPage({ reflectorSupported: false, reason: 'no dataplane' });
+  it('says tests do not run here either, and offers no other role', () => {
+    renderPage({ reflectorSupported: false, reason: 'no dataplane' });
 
-    await userEvent.click(screen.getByRole('button', { name: /test master/i }));
-
-    expect(setRole).toHaveBeenCalledWith('test_master');
+    expect(screen.getByTestId('reflector-platform-banner')).toHaveTextContent(
+      'Tests and the reflector run only on x86_64 Linux',
+    );
+    expect(screen.queryByRole('button', { name: /test master/i })).toBeNull();
   });
 
   it('names the platform limit in the banner and in the Start tooltip, which Escape dismisses', () => {
@@ -376,12 +377,6 @@ describe('ReflectorPage — role and platform banners together', () => {
 
     expect(screen.getByTestId('reflector-platform-banner')).toBeInTheDocument();
     expect(screen.queryByTestId('role-guard-banner')).toBeNull();
-  });
-
-  it('drops the switch action the operator has already taken', () => {
-    renderPage({ reflectorSupported: false, role: 'test_master' });
-
-    expect(screen.queryByRole('button', { name: /switch to test master/i })).toBeNull();
   });
 
   it('still asks a Test Master to switch roles where the reflector can run', () => {

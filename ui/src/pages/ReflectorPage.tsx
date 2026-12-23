@@ -29,7 +29,6 @@ import { StartErrorNotice } from '../components/StartErrorNotice';
 import { StopOutcomeMessage } from '../components/StopOutcomeMessage';
 import { ReflectorSection } from '../components/settings/ReflectorSection';
 import { useAppContext } from '../contexts/AppContext';
-import { useRole } from '../contexts/RoleContext';
 import { useCapabilities } from '../hooks/useCapabilities';
 import { formatUptime } from '../lib/formatUptime';
 import type { InterfaceInfo, PacketPath, Stats } from '../types/api';
@@ -110,36 +109,19 @@ function InterfaceDetails({ iface, packetPath }: InterfaceDetailsProps): ReactEl
 
 interface PlatformBannerProps {
   reason: string;
-  /** False once the operator already holds the role the banner would offer. */
-  offerSwitch: boolean;
-  onSwitchToTestMaster: () => void;
 }
 
 // Surfaces when the backend reports reflector.supported=false (macOS / Windows
 // builds ship without the CGO + Linux dataplane). Splits the rendering out of
 // the main page function to keep its complexity below the Biome ceiling.
-function PlatformBanner({
-  reason,
-  offerSwitch,
-  onSwitchToTestMaster,
-}: PlatformBannerProps): ReactElement {
+function PlatformBanner({ reason }: PlatformBannerProps): ReactElement {
   const { t } = useTranslation();
   return (
     <div data-testid="reflector-platform-banner">
-      <Alert tone="warning" className="flex-wrap">
-        <div className="flex flex-1 flex-wrap items-center gap-default">
-          <span className="flex-1 min-w-[16rem]">
-            <strong className="font-semibold">{t('role.platform.bannerTitle')}</strong>{' '}
-            {t('role.platform.bannerBody')}
-            {offerSwitch ? ` ${t('role.platform.bannerSwitchHint')}` : null}
-            {reason ? <span className="ml-tight opacity-80">({reason})</span> : null}
-          </span>
-          {offerSwitch ? (
-            <Button variant="secondary" size="sm" onClick={onSwitchToTestMaster}>
-              {t('role.platform.switchToTestMaster')}
-            </Button>
-          ) : null}
-        </div>
+      <Alert tone="warning">
+        <strong className="font-semibold">{t('role.platform.bannerTitle')}</strong>{' '}
+        {t('role.platform.bannerBody')}
+        {reason ? <span className="ml-tight opacity-80">({reason})</span> : null}
       </Alert>
     </div>
   );
@@ -224,7 +206,6 @@ export function ReflectorPage(): ReactElement {
     reflectorStartError,
   } = useAppContext();
   const capabilities = useCapabilities();
-  const { role, setRole } = useRole();
 
   const selectedIface = interfaces.find((i) => i.name === selectedInterface);
   const reflectorRunning = stats.testStatus === 'running' || stats.testStatus === 'starting';
@@ -267,10 +248,6 @@ export function ReflectorPage(): ReactElement {
         ? undefined
         : t('reflector.idleBody');
 
-  const handleSwitchToTestMaster = (): void => {
-    setRole('test_master');
-  };
-
   return (
     <>
       <RefreshAction onRefresh={onRefresh} title={t('tooltips.chrome.refresh')} />
@@ -301,13 +278,7 @@ export function ReflectorPage(): ReactElement {
       {/* The platform banner is the more specific of the two: where there is no
         dataplane, "switch to Reflector" is advice the operator cannot act on. */}
       <RoleGuard requires="reflector" superseded={!reflectorSupported}>
-        {!reflectorSupported ? (
-          <PlatformBanner
-            reason={platformReason}
-            offerSwitch={role !== 'test_master'}
-            onSwitchToTestMaster={handleSwitchToTestMaster}
-          />
-        ) : null}
+        {!reflectorSupported ? <PlatformBanner reason={platformReason} /> : null}
 
         {/* Control row: interface picker + start/stop + status */}
         <div className="flex flex-wrap items-start gap-default">
