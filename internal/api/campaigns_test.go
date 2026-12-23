@@ -562,22 +562,29 @@ func TestAProbeThatHangs(t *testing.T) {
 func TestACampaignCannotRunATestThatNeedsPairing(t *testing.T) {
 	b := newCampaignBench(t)
 	refused := 0
+	later := `,"startAt":"` + time.Now().Add(time.Hour).Format(time.RFC3339) + `"}`
 	for _, module := range services.GetAllModules() {
 		for _, testType := range module.TestTypes() {
 			if !certify.NeedsPairing(testType) {
 				continue
 			}
 			refused++
-			w := deviceCall(t, b.s, b.token, http.MethodPost, campaignsPath,
-				b.body(t, b.ids, `[{"testType":"`+testType+`"}]`))
-			if w.Code != http.StatusBadRequest ||
-				!strings.Contains(w.Body.String(), testType+": only the paired reflector answers it") {
-				t.Errorf("%s: status %d, want 400 that says why: %s", testType, w.Code, w.Body)
+			now := b.body(t, b.ids, `[{"testType":"`+testType+`"}]`)
+			for _, body := range []string{now, strings.TrimSuffix(now, "}") + later} {
+				w := deviceCall(t, b.s, b.token, http.MethodPost, campaignsPath, body)
+				if w.Code != http.StatusBadRequest ||
+					!strings.Contains(w.Body.String(), testType+": only the paired reflector answers it") {
+					t.Errorf("%s: status %d, want 400 that says why: %s", body, w.Code, w.Body)
+				}
 			}
 		}
 	}
 	if refused != 2 {
 		t.Errorf("%d tests need pairing, want the broadcast and the TCP test", refused)
+	}
+	if list := decoded[api.CampaignList](
+		t, deviceCall(t, b.s, b.token, http.MethodGet, campaignsPath, ""), http.StatusOK); len(list.Campaigns) != 0 {
+		t.Errorf("a refused campaign was kept: %+v", list.Campaigns)
 	}
 }
 

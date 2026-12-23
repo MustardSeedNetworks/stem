@@ -3,6 +3,7 @@
 package api
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -56,7 +57,7 @@ func TestACampaignThatCannotBeStoredKeepsNothing(t *testing.T) {
 	if err := os.WriteFile(dir, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.startCampaign(waitingCampaign("LOST"), TestStartRequest{}, requester{}); err == nil {
+	if _, err := s.launchCampaign(waitingCampaign("LOST"), TestStartRequest{}, requester{}); err == nil {
 		t.Fatal("the campaign started without a record")
 	}
 	assertRunsFree(t, s)
@@ -68,13 +69,40 @@ func TestACampaignThatCannotBeStoredKeepsNothing(t *testing.T) {
 	}
 }
 
+// A cancellation that is not on disk would be forgotten at a restart, and the
+// tests would run. It is refused, and the campaign can be cancelled again.
+func TestACancellationThatCannotBeStoredIsRefused(t *testing.T) {
+	s := newTestServer(t)
+	c := waitingCampaign("PLANNED")
+	c.StartAt = time.Now().Add(time.Hour)
+	if _, err := s.scheduleCampaign(c); err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(s.dataDir, campaign.DirName)
+	if err := os.Rename(dir, dir+".away"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(dir, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if ended, err := s.cancelScheduled("PLANNED"); ended || err == nil {
+		t.Fatalf("cancelled = %v, %v; want the storage error", ended, err)
+	}
+	if err := cmp.Or(os.Remove(dir), os.Rename(dir+".away", dir)); err != nil {
+		t.Fatal(err)
+	}
+	if ended, err := s.cancelScheduled("PLANNED"); !ended || err != nil {
+		t.Fatalf("cancelled again = %v, %v", ended, err)
+	}
+}
+
 // A fault in the campaign's own worker ends it as interrupted, never as running
 // or passed, and lets go of the runs. The fault is a token store that is gone.
 func TestAFaultEndsTheCampaign(t *testing.T) {
 	s := newTestServer(t)
 	s.apiTokens = nil
 	by := requester{token: apitoken.Token{ID: "t"}}
-	if _, err := s.startCampaign(waitingCampaign("FAULT"), TestStartRequest{}, by); err != nil {
+	if _, err := s.launchCampaign(waitingCampaign("FAULT"), TestStartRequest{}, by); err != nil {
 		t.Fatal(err)
 	}
 	for deadline := time.Now().Add(5 * time.Second); s.activeCampaign.Load() != nil; time.Sleep(5 * time.Millisecond) {
@@ -204,7 +232,7 @@ func TestARunWithoutAVerdictIsNotAPass(t *testing.T) {
 		return func(string) (testExecutor, error) { return unkeepable{}, nil }, true
 	})
 	request.Peer = ""
-	if _, err := s.startCampaign(waitingCampaign("BLANK"), request, requester{}); err != nil {
+	if _, err := s.launchCampaign(waitingCampaign("BLANK"), request, requester{}); err != nil {
 		t.Fatal(err)
 	}
 	var c campaign.Campaign

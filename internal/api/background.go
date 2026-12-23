@@ -51,6 +51,7 @@ func newBackgroundComponents(srv *Server) *BackgroundComponents {
 			{name: "reflector-stats", run: srv.runReflectorStatsPublisher},
 			{name: "connection-refresher", run: srv.runConnectionRefresher},
 			{name: "reflector-update-pauser", run: srv.runReflectorUpdatePauser},
+			{name: "campaign-scheduler", run: srv.runCampaignScheduler},
 		},
 	}
 	return b

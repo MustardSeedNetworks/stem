@@ -16,6 +16,7 @@
 package support
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -248,8 +249,23 @@ func presentRuns(root *os.Root) ([]string, error) {
 	return names, nil
 }
 
-// presentCampaigns lists the stored campaigns. Their number and size are bounded
-// by the store.
+// isScheduled reports whether the campaign in name has yet to start. An old
+// backup would bring back one that was cancelled since, and it would then run.
+func isScheduled(root *os.Root, name string) (bool, error) {
+	data, err := root.ReadFile(name)
+	if err != nil {
+		return false, fmt.Errorf("read %s: %w", name, err)
+	}
+	var c struct {
+		Status campaign.Status `json:"status"`
+	}
+	// A damaged one is backed up as it is: it cannot start.
+	_ = json.Unmarshal(data, &c)
+	return c.Status == campaign.Scheduled, nil
+}
+
+// presentCampaigns lists the stored campaigns that have started. Their number
+// and size are bounded by the store.
 func presentCampaigns(root *os.Root) ([]string, error) {
 	files, err := fs.ReadDir(root.FS(), campaign.DirName)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -260,8 +276,16 @@ func presentCampaigns(root *os.Root) ([]string, error) {
 	}
 	var names []string
 	for _, file := range files {
-		if file.Type().IsRegular() && campaign.IsFile(file.Name()) {
-			names = append(names, campaign.DirName+"/"+file.Name())
+		if !file.Type().IsRegular() || !campaign.IsFile(file.Name()) {
+			continue
+		}
+		name := campaign.DirName + "/" + file.Name()
+		scheduled, readErr := isScheduled(root, name)
+		if readErr != nil {
+			return nil, readErr
+		}
+		if !scheduled {
+			names = append(names, name)
 		}
 	}
 	return names, nil

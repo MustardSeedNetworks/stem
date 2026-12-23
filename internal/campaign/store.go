@@ -17,6 +17,8 @@ import (
 	"sync"
 
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
+
+	"github.com/MustardSeedNetworks/stem/internal/device"
 )
 
 const (
@@ -32,6 +34,10 @@ const (
 	// MaxPlanBytes bounds a campaign's plan. The rest of MaxFileBytes is for
 	// what the devices come to, so a campaign that could start can be kept.
 	MaxPlanBytes = MaxFileBytes / 2
+
+	// MaxScheduled is how many campaigns can wait for their start time. They
+	// are never removed to make room, so there has to be a limit.
+	MaxScheduled = Limit / 2
 
 	fileSuffix = ".json"
 
@@ -173,7 +179,7 @@ func (s *Store) trimLocked() error {
 	var problems []error
 	for at := len(s.campaigns) - 1; at >= 0 && len(s.campaigns) > Limit; at-- {
 		oldest := s.campaigns[at]
-		if oldest.Status == Running {
+		if oldest.Status == Running || oldest.Status == Scheduled {
 			continue
 		}
 		s.campaigns = slices.Delete(s.campaigns, at, at+1)
@@ -229,6 +235,13 @@ func (s *Store) read(id string) (stored, error) {
 	}
 	if c.ID != id {
 		return stored{}, fmt.Errorf("the file of campaign %s holds campaign %q", id, c.ID)
+	}
+	// A restored file has not been through the device list, its names are printed
+	// in reports, and one that has yet to start sends traffic to its addresses.
+	for _, d := range c.Devices {
+		if err = device.Check(device.Target{Name: d.Name, Address: d.Address, Port: d.Port}); err != nil {
+			return stored{}, fmt.Errorf("campaign %s: %w", id, err)
+		}
 	}
 	return c, nil
 }

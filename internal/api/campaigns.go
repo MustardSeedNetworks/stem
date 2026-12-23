@@ -12,6 +12,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
@@ -73,9 +74,24 @@ type campaignRun struct {
 	by      requester
 }
 
-// startCampaign starts the plan against devices and returns once the campaign
-// is under way.
-func (s *Server) startCampaign(
+// startCampaign starts c, new or scheduled, and returns once it is under way.
+func (s *Server) startCampaign(c campaign.Campaign) (campaign.Campaign, error) {
+	request := TestStartRequest{Interface: c.Interface}
+	if err := json.Unmarshal(c.Tests.RawMessage, &request.Tests); err != nil {
+		return campaign.Campaign{}, fmt.Errorf("decode the campaign's plan: %w", err)
+	}
+	plan, err := planRun(request)
+	if err != nil {
+		return campaign.Campaign{}, err
+	}
+	if _, err = s.checkRun(request, plan.Steps); err != nil {
+		return campaign.Campaign{}, err
+	}
+	return s.launchCampaign(c, request, campaignRequester(c))
+}
+
+// launchCampaign takes the runs for c and starts its worker.
+func (s *Server) launchCampaign(
 	c campaign.Campaign, request TestStartRequest, by requester,
 ) (campaign.Campaign, error) {
 	by.campaign = c.ID
@@ -92,9 +108,15 @@ func (s *Server) startCampaign(
 		release()
 		return campaign.Campaign{}, errUpdateWaits
 	}
+	before := c
+	c.Status, c.StartedAt = campaign.Running, time.Now()
 	if err = s.campaigns.Put(c); err != nil {
 		release()
-		_ = s.campaigns.Delete(c.ID)
+		if before.Status == campaign.Scheduled {
+			_ = s.campaigns.Put(before)
+		} else {
+			_ = s.campaigns.Delete(c.ID)
+		}
 		return campaign.Campaign{}, storageError(err, "The campaign")
 	}
 	ctx, end := context.WithCancelCause(context.Background())
@@ -139,6 +161,13 @@ func (s *Server) endCampaign(ctx context.Context, id string, why error) bool {
 	return true
 }
 
+// campaignRequester is who a campaign's runs are started by.
+func campaignRequester(c campaign.Campaign) requester {
+	return requester{
+		account: c.StartedBy, token: apitoken.Token{ID: c.APITokenID, Name: c.APIToken}, campaign: c.ID,
+	}
+}
+
 func (r *campaignRun) mine(origin runOrigin) bool { return origin.startedBy.campaign == r.c.ID }
 
 // visitAll takes every device in turn, then once more those that did not
@@ -172,7 +201,7 @@ func (r *campaignRun) over(ctx context.Context) error {
 	if ctx.Err() != nil {
 		return context.Cause(ctx)
 	}
-	return r.tokenEnded()
+	return r.s.campaignTokenEnded(r.by.token.ID)
 }
 
 // quiet waits until the last test has let go of the link. One that was given up
@@ -200,11 +229,13 @@ func (s *Server) otherRunHolds() bool {
 	return s.runHolds > 1
 }
 
-func (r *campaignRun) tokenEnded() error {
-	if r.by.token.ID == "" {
+// campaignTokenEnded is why the token a campaign was asked for with no longer
+// counts, or nil.
+func (s *Server) campaignTokenEnded(id string) error {
+	if id == "" {
 		return nil
 	}
-	_, err := r.s.apiTokens.Left(r.by.token.ID)
+	_, err := s.apiTokens.Left(id)
 	switch {
 	case err == nil:
 		return nil
@@ -220,7 +251,7 @@ func (r *campaignRun) tokenEnded() error {
 // campaign.
 func (r *campaignRun) visit(ctx context.Context, d *campaign.DeviceResult) error {
 	if d.Attempts == 0 {
-		d.StartedAt = time.Now().UTC()
+		d.StartedAt = time.Now()
 	}
 	d.State, d.Verdict, d.Reason, d.EndedAt = campaign.Probing, "", "", time.Time{}
 	d.Attempts++
@@ -234,7 +265,7 @@ func (r *campaignRun) visit(ctx context.Context, d *campaign.DeviceResult) error
 		r.settle(d, campaign.Failed, modtypes.VerdictError, refusalText(err))
 		return nil
 	case found.stopped:
-		return cmp.Or[error](r.tokenEnded(), errCampaignRunStop)
+		return cmp.Or[error](r.s.campaignTokenEnded(r.by.token.ID), errCampaignRunStop)
 	case found.Answer == ProbeNoAnswer:
 		r.settle(d, campaign.NoAnswer, modtypes.VerdictError, found.Message)
 		return nil
@@ -265,7 +296,7 @@ func (r *campaignRun) test(ctx context.Context, d *campaign.DeviceResult) error 
 		}
 	}
 	if record.Status == statusCancelled || record.Status == statusStopped {
-		return cmp.Or[error](context.Cause(ctx), r.tokenEnded(), errCampaignRunStop)
+		return cmp.Or[error](context.Cause(ctx), r.s.campaignTokenEnded(r.by.token.ID), errCampaignRunStop)
 	}
 	verdict := modtypes.Verdict(record.Verdict)
 	r.settle(d, campaign.Tested, modtypes.OverallVerdict(verdict), notPassedBecause(record))
@@ -277,7 +308,7 @@ func (r *campaignRun) settle(d *campaign.DeviceResult, state campaign.State, ver
 	if runes := []rune(reason); len(runes) > maxReasonLength {
 		reason = string(runes[:maxReasonLength]) + "…"
 	}
-	d.State, d.Verdict, d.Reason, d.EndedAt = state, verdict, reason, time.Now().UTC()
+	d.State, d.Verdict, d.Reason, d.EndedAt = state, verdict, reason, time.Now()
 	logging.Info("Campaign device done", "event", "campaign.device", "campaignId", r.c.ID, "deviceId", d.DeviceID,
 		"state", string(state), "verdict", string(verdict), "attempts", d.Attempts, "suiteId", d.RunID)
 	r.save()
@@ -292,7 +323,7 @@ func (r *campaignRun) endEarly(why error) {
 }
 
 func (r *campaignRun) end(status campaign.Status, reason string) {
-	r.c.End(status, reason, time.Now().UTC())
+	r.c.End(status, reason, time.Now())
 	logging.Info("Campaign ended", "event", "campaign.ended", "campaignId", r.c.ID,
 		"status", string(status), "verdict", string(r.c.Verdict), "reason", reason)
 	r.save()
