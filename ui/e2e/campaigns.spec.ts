@@ -35,6 +35,16 @@ async function csrf(api: APIRequestContext): Promise<Record<string, string>> {
 test.describe('campaigns', () => {
   test.skip(NO_BENCH, NO_BENCH_REASON);
 
+  // Also after a failure: the bench's daemon is shared, and two devices cannot
+  // have one address.
+  const saved: string[] = [];
+  test.afterEach(async ({ context }) => {
+    const headers = await csrf(context.request);
+    for (const id of saved.splice(0)) {
+      await context.request.delete(`/api/v1/devices/${id}`, { headers });
+    }
+  });
+
   test('a silent device is asked again at the end and keeps the whole from passing', async ({
     page,
   }) => {
@@ -46,12 +56,14 @@ test.describe('campaigns', () => {
       ['Silent', 3999],
       ['Reflector', 3842],
     ] as const) {
-      const saved = await api.post('/api/v1/devices', {
+      const answer = await api.post('/api/v1/devices', {
         headers,
         data: { name: `Campaign ${name}`, address: BENCH.peer, port },
       });
-      expect(saved.status(), await saved.text()).toBe(201);
-      devices.push((await saved.json()) as Device);
+      expect(answer.status(), await answer.text()).toBe(201);
+      const device = (await answer.json()) as Device;
+      saved.push(device.id);
+      devices.push(device);
     }
     const started = await api.post('/api/v1/campaigns', {
       headers,
@@ -79,9 +91,5 @@ test.describe('campaigns', () => {
       identity: 'address_only',
     });
     expect(campaign.verdict).toBe('error');
-
-    for (const { id } of devices) {
-      await api.delete(`/api/v1/devices/${id}`, { headers });
-    }
   });
 });
