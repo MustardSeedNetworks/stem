@@ -10,6 +10,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/update"
 
 	"github.com/MustardSeedNetworks/stem/internal/apitoken"
+	"github.com/MustardSeedNetworks/stem/internal/ifapproval"
 )
 
 // Product is stem's update policy.
@@ -20,9 +21,20 @@ func Product() update.Product {
 		LaunchdLabel:   "com.stem",
 		DarwinBinary:   "/usr/local/stem/stem",
 		WindowsService: "Stem",
-		// An older token file would bring revoked tokens back. The macOS package
-		// logs inside the data directory, and what the failed version wrote there
-		// says why it was undone.
-		KeepOnRollback: []string{apitoken.DirName, "logs"},
+		KeepOnRollback: keptOnRollback(),
 	}
+}
+
+// keptOnRollback names what stays as it is when an update is undone.
+//
+// Who may sign in, and what Stem may use, never goes back in time: an older copy
+// could undo a changed password, or bring back a passkey, an API token or an
+// interface approval that was taken away. The older release has to read the newer
+// files. roots' credstore has kept its format since v0.72.0; a release that
+// changes it must carry the changes over instead (update.Updater.AfterRestore).
+//
+// The macOS package logs inside the data directory, and what the failed version
+// wrote there says why it was undone.
+func keptOnRollback() []string {
+	return []string{"auth", "setup", "recovery", apitoken.DirName, ifapproval.FileName, "logs"}
 }
