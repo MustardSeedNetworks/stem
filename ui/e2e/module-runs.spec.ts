@@ -62,6 +62,14 @@ function marksIn(value: unknown): unknown[] {
   );
 }
 
+/** What each step of a service was sent at, to see how busy the host was. */
+function ratesSent(data: unknown): string {
+  const steps = Array.isArray(data) ? firstSize(data).steps : undefined;
+  return ((steps ?? []) as Data[])
+    .map((step) => `${Number(step.offeredRateMbps).toFixed(4)} of ${step.targetRateMbps} Mbps`)
+    .join(', ');
+}
+
 const RUNS: ModuleRun[] = [
   {
     route: '/tests/servicetest',
@@ -140,7 +148,11 @@ test.describe('a module runs from its page to Results', () => {
       expect(Number(run.returned(step?.result?.data as Data))).toBeGreaterThan(0);
 
       const status = run.verdict === 'pass' ? 'passed' : run.verdict;
-      expect(step?.result?.verdict).toBe(run.verdict);
+      const sent = ratesSent(step?.result?.data);
+      if (sent) {
+        process.stdout.write(`${run.test}: ${sent}\n`);
+      }
+      expect(step?.result?.verdict, sent).toBe(run.verdict);
       expect(step?.status).toBe(status);
       await expect(page.getByTestId('run-plan-result-0')).toHaveAttribute('data-status', status);
       expect((await daemonStats(page)).testStatus).toBe('completed');
@@ -159,7 +171,7 @@ test.describe('a module runs from its page to Results', () => {
       }
       // A pass is every limit met, and the report of it says so.
       const marks = marksIn(step?.result?.data);
-      expect(marks).toEqual(Array(run.limits).fill({ state: 'met' }));
+      expect(marks, sent).toEqual(Array(run.limits).fill({ state: 'met' }));
       await page.getByTestId('history-create-report').click();
       const [download] = await Promise.all([
         page.waitForEvent('download'),
