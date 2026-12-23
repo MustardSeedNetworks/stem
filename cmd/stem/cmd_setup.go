@@ -137,12 +137,14 @@ func runSetup(ctx context.Context, opts setupOptions, dataDir string, stdin io.R
 // a missing choice reads as on, so saving after would leave a moment in which
 // an Off install could call out.
 func claimDataDir(ctx context.Context, dataDir, username, plaintext string, updates setupcode.Updates) error {
-	// An update that was cut off can leave the credentials missing here, and a
-	// claim would then make a second administrator.
 	trust, err := auth.Trust(dataDir)
 	if err != nil {
 		return err
 	}
+	// An update that was cut off can leave the credentials missing here, and a
+	// claim would then make a second administrator. This is the last moment to
+	// ask: past the next step the process is the service account, which cannot
+	// read the record of an update.
 	if err = updatepolicy.RefuseUnsettled(dataDir, trust); err != nil {
 		return err
 	}
@@ -160,7 +162,8 @@ func claimDataDir(ctx context.Context, dataDir, username, plaintext string, upda
 		return fmt.Errorf("lock the data directory: %w", err)
 	}
 	defer func() { _ = lock.Release() }()
-	// Again, now that no update can start: one may have since the first look.
+	// Again, for what the service account can see. The updater does not take this
+	// lock yet, so an update can still have begun since (F-129).
 	if err = update.CheckState(updatepolicy.Product(), dataDir); err != nil {
 		return err
 	}

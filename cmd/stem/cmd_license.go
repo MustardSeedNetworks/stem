@@ -13,6 +13,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 	"github.com/MustardSeedNetworks/roots/pkg/instance"
 	fndlicense "github.com/MustardSeedNetworks/roots/pkg/license"
+	"github.com/MustardSeedNetworks/roots/pkg/update"
 
 	"github.com/MustardSeedNetworks/stem/internal/api"
 	"github.com/MustardSeedNetworks/stem/internal/auth"
@@ -202,6 +203,11 @@ func licenseOffline(flags licenseCmdFlags) error {
 			"Run the command again: a running stem service makes the change itself."))
 	}
 	defer func() { _ = lock.Release() }()
+	// Again, for what the service account can see: refuseUnsettled ran before
+	// prepareLicenseWrite made the process that account.
+	if err = update.CheckState(updatepolicy.Product(), daemonconn.ServiceDataDir()); err != nil {
+		return reportFailure(err)
+	}
 	return licenseWrite(mgr, flags)
 }
 
