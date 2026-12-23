@@ -77,7 +77,8 @@ type Direction struct {
 
 	// SendBufferBytes is what the sending system let all the connections hold of what
 	// they send, its own bookkeeping included. SendBufferAtLimit is that none of them
-	// could get more. ReceiveWindowBytes is the window they were given together, on average.
+	// could get more. ReceiveWindowBytes is the window they were given together, on
+	// average over the time that it held them back.
 	SendBufferBytes    uint64 `json:"sendBufferBytes"`
 	SendBufferAtLimit  bool   `json:"sendBufferAtLimit"`
 	ReceiveWindowBytes uint64 `json:"receiveWindowBytes"`
