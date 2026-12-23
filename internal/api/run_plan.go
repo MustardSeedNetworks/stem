@@ -244,10 +244,10 @@ func withPacketPath(exec testExecutor, response *TestResultResponse) *TestResult
 	return response
 }
 
-// frameSizeResult is one frame size's measurement within a step that measures
+// FrameSizeResult is one frame size's measurement within a step that measures
 // several. A mixed-size stream's row has FrameSize 0, Mix "IMIX" or "EMIX", its
 // mean frame size, and a note of what its figures cover.
-type frameSizeResult struct {
+type FrameSizeResult struct {
 	FrameSize    uint32           `json:"frameSize"`
 	Mix          string           `json:"mix,omitempty"`
 	AvgFrameSize float64          `json:"avgFrameSize,omitempty"`
@@ -309,7 +309,7 @@ func (s *Server) executeEachFrameSize(
 
 // frameSizeResults gathers a step's executions into the step's one result.
 type frameSizeResults struct {
-	rows []frameSizeResult
+	rows []FrameSizeResult
 	// worst is the step's verdict, and reason the reason the first execution to
 	// reach it gave.
 	worst  modtypes.Verdict
@@ -319,7 +319,7 @@ type frameSizeResults struct {
 }
 
 func (r *frameSizeResults) add(run frameRun, result *modtypes.Result) {
-	row := frameSizeResult{
+	row := FrameSizeResult{
 		FrameSize: run.size,
 		Verdict:   modtypes.OverallVerdict(result.Verdict),
 		Reason:    result.Reason,

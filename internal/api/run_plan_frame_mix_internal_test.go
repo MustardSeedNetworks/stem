@@ -68,7 +68,7 @@ func TestRunPlanMeasuresTheMixAfterTheSizes(t *testing.T) {
 			step := runMixPlan(t, recorder, tc.testType, tc.config)
 			checkExecutions(t, recorder, tc.wantSizes, tc.wantMix)
 
-			rows, ok := step.Result.Data.([]frameSizeResult)
+			rows, ok := step.Result.Data.([]FrameSizeResult)
 			if !ok || len(rows) != len(tc.wantSizes) {
 				t.Fatalf("step data = %#v, want %d rows", step.Result.Data, len(tc.wantSizes))
 			}

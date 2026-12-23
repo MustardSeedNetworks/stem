@@ -17,7 +17,7 @@ import (
 // check's.
 func TestEveryAPIFieldHasAJSONName(t *testing.T) {
 	// These never leave the process.
-	internalOnly := []string{"ListenAddr", "runFailure", "runPlan"}
+	internalOnly := []string{"ListenAddr", "OperationBodies", "runFailure", "runPlan"}
 
 	entries, err := os.ReadDir(".")
 	if err != nil {

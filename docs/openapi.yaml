@@ -3,6 +3,50 @@
 # (internal/api Server.routes); prose from docs/openapi-source.yaml.
 components:
     schemas:
+        BackToBackResultCLI:
+            additionalProperties: false
+            properties:
+                burstsResent:
+                    type: integer
+                frameSize:
+                    type: integer
+                framesReceived:
+                    type: integer
+                framesSent:
+                    type: integer
+                generatorLimited:
+                    type: boolean
+                hostDrops:
+                    type: integer
+                lineSharePct:
+                    type: number
+                longestTriedFrames:
+                    type: integer
+                maxBurstFrames:
+                    type: integer
+                meanBurstFrames:
+                    type: number
+                method:
+                    type: string
+                minBurstFrames:
+                    type: integer
+                trials:
+                    type: integer
+            required:
+                - frameSize
+                - meanBurstFrames
+                - minBurstFrames
+                - maxBurstFrames
+                - longestTriedFrames
+                - trials
+                - framesSent
+                - framesReceived
+                - hostDrops
+                - generatorLimited
+                - lineSharePct
+                - burstsResent
+                - method
+            type: object
         CapabilitiesResponse:
             additionalProperties: false
             properties:
@@ -75,6 +119,36 @@ components:
                 - message
                 - requestId
             type: object
+        FrameLossResultCLI:
+            additionalProperties: false
+            properties:
+                frameSize:
+                    type: integer
+                framesRx:
+                    type: integer
+                framesTx:
+                    type: integer
+                hostLossPct:
+                    type: number
+                lossPct:
+                    type: number
+                offeredPct:
+                    type: number
+                sentPct:
+                    type: number
+            required:
+                - frameSize
+                - offeredPct
+                - framesTx
+                - framesRx
+                - lossPct
+                - sentPct
+                - hostLossPct
+            type: object
+        FrameLossResults:
+            items:
+                $ref: '#/components/schemas/FrameLossResultCLI'
+            type: array
         FrameMixEntry:
             additionalProperties: false
             properties:
@@ -93,6 +167,46 @@ components:
                     type: integer
                 weight:
                     type: integer
+            type: object
+        FrameSizeResult:
+            additionalProperties: false
+            properties:
+                avgFrameSize:
+                    type: number
+                data:
+                    anyOf:
+                        - $ref: '#/components/schemas/ThroughputResultCLI'
+                        - $ref: '#/components/schemas/LatencyResults'
+                        - $ref: '#/components/schemas/FrameLossResults'
+                        - $ref: '#/components/schemas/BackToBackResultCLI'
+                        - $ref: '#/components/schemas/RecoveryResultCLI'
+                        - $ref: '#/components/schemas/ResetResultCLI'
+                        - $ref: '#/components/schemas/Y1564ConfigResult'
+                        - $ref: '#/components/schemas/Y1564PerfResult'
+                        - $ref: '#/components/schemas/Y1564FullResult'
+                        - $ref: '#/components/schemas/MEFConfigResult'
+                        - $ref: '#/components/schemas/MEFPerfResult'
+                        - $ref: '#/components/schemas/MEFFullResult'
+                        - $ref: '#/components/schemas/RFC2889ForwardingResult'
+                        - $ref: '#/components/schemas/PathThroughputResult'
+                        - $ref: '#/components/schemas/PathRTTResult'
+                        - $ref: '#/components/schemas/TSNLatencyResult'
+                        - $ref: '#/components/schemas/TrafficGenResult'
+                        - $ref: '#/components/schemas/ProbeResult'
+                frameSize:
+                    type: integer
+                mix:
+                    type: string
+                note:
+                    type: string
+                reason:
+                    type: string
+                verdict:
+                    type: string
+            required:
+                - frameSize
+                - verdict
+                - data
             type: object
         HealthResponse:
             additionalProperties: false
@@ -164,6 +278,68 @@ components:
                 - usable
                 - approved
             type: object
+        LatencyResultCLI:
+            additionalProperties: false
+            properties:
+                avgFrameSize:
+                    type: number
+                frameSize:
+                    type: integer
+                latency:
+                    $ref: '#/components/schemas/LatencyStats'
+                loadPct:
+                    type: number
+                offeredRatePct:
+                    type: number
+            required:
+                - frameSize
+                - avgFrameSize
+                - loadPct
+                - offeredRatePct
+                - latency
+            type: object
+        LatencyResults:
+            items:
+                $ref: '#/components/schemas/LatencyResultCLI'
+            type: array
+        LatencyStats:
+            additionalProperties: false
+            properties:
+                avgNs:
+                    type: number
+                count:
+                    type: integer
+                maxNs:
+                    type: number
+                meanDeviationNs:
+                    type: number
+                minNs:
+                    type: number
+                p50Ns:
+                    type: number
+                p95Ns:
+                    type: number
+                p99Ns:
+                    type: number
+                p999Ns:
+                    type: number
+                percentileErrorPct:
+                    type: number
+                untimed:
+                    type: integer
+            required:
+                - count
+                - untimed
+                - minNs
+                - maxNs
+                - avgNs
+                - meanDeviationNs
+                - p50Ns
+                - p95Ns
+                - p99Ns
+                - p999Ns
+                - percentileErrorPct
+            type: object
         LivenessResponse:
             additionalProperties: false
             properties:
@@ -171,6 +347,162 @@ components:
                     type: string
             required:
                 - status
+            type: object
+        MEFConfigResult:
+            additionalProperties: false
+            properties:
+                numSteps:
+                    type: integer
+                overallPassed:
+                    type: boolean
+                serviceId:
+                    type: string
+                steps:
+                    items:
+                        $ref: '#/components/schemas/MEFStepResult'
+                    maxItems: 4
+                    minItems: 4
+                    type: array
+            required:
+                - serviceId
+                - steps
+                - numSteps
+                - overallPassed
+            type: object
+        MEFFullResult:
+            additionalProperties: false
+            properties:
+                config:
+                    $ref: '#/components/schemas/MEFConfigResult'
+                performance:
+                    $ref: '#/components/schemas/MEFPerfResult'
+            required:
+                - config
+                - performance
+            type: object
+        MEFPerfResult:
+            additionalProperties: false
+            properties:
+                durationSec:
+                    type: integer
+                fdMaxUs:
+                    type: number
+                fdMinUs:
+                    type: number
+                fdrPassed:
+                    type: boolean
+                fdrUs:
+                    type: number
+                flrPassed:
+                    type: boolean
+                flrPct:
+                    type: number
+                framesRx:
+                    type: integer
+                framesTimed:
+                    type: integer
+                framesTx:
+                    type: integer
+                framesUntimed:
+                    type: integer
+                generatorLimited:
+                    type: boolean
+                hostExplains:
+                    type: boolean
+                method:
+                    type: string
+                mfdPassed:
+                    type: boolean
+                mfdUs:
+                    type: number
+                offeredRateMbps:
+                    type: number
+                overallPassed:
+                    type: boolean
+                receivedRateMbps:
+                    type: number
+                serviceId:
+                    type: string
+                targetRateMbps:
+                    type: number
+            required:
+                - serviceId
+                - durationSec
+                - framesTx
+                - framesRx
+                - targetRateMbps
+                - offeredRateMbps
+                - receivedRateMbps
+                - generatorLimited
+                - hostExplains
+                - fdMinUs
+                - mfdUs
+                - fdMaxUs
+                - fdrUs
+                - framesTimed
+                - framesUntimed
+                - flrPct
+                - mfdPassed
+                - fdrPassed
+                - flrPassed
+                - overallPassed
+                - method
+            type: object
+        MEFStepResult:
+            additionalProperties: false
+            properties:
+                fdMaxUs:
+                    type: number
+                fdMinUs:
+                    type: number
+                fdrUs:
+                    type: number
+                flrPct:
+                    type: number
+                framesRx:
+                    type: integer
+                framesTimed:
+                    type: integer
+                framesTx:
+                    type: integer
+                framesUntimed:
+                    type: integer
+                generatorLimited:
+                    type: boolean
+                hostExplains:
+                    type: boolean
+                method:
+                    type: string
+                mfdUs:
+                    type: number
+                offeredRateMbps:
+                    type: number
+                passed:
+                    type: boolean
+                receivedRateMbps:
+                    type: number
+                stepPct:
+                    type: integer
+                targetRateMbps:
+                    type: number
+            required:
+                - stepPct
+                - targetRateMbps
+                - offeredRateMbps
+                - receivedRateMbps
+                - generatorLimited
+                - hostExplains
+                - method
+                - framesTx
+                - framesRx
+                - mfdUs
+                - fdMinUs
+                - fdMaxUs
+                - fdrUs
+                - framesTimed
+                - framesUntimed
+                - flrPct
+                - passed
             type: object
         PacketPath:
             additionalProperties: false
@@ -266,6 +598,138 @@ components:
                 targetRateMbps:
                     type: number
             type: object
+        PathRTTResult:
+            additionalProperties: false
+            properties:
+                bdpBytes:
+                    type: integer
+                framesTx:
+                    type: integer
+                method:
+                    type: string
+                packetBytes:
+                    type: integer
+                rttAvgMs:
+                    type: number
+                rttMaxMs:
+                    type: number
+                rttMinMs:
+                    type: number
+                rttPassed:
+                    type: boolean
+                rttSamples:
+                    type: integer
+                untimed:
+                    type: integer
+            required:
+                - packetBytes
+                - rttMinMs
+                - rttAvgMs
+                - rttMaxMs
+                - bdpBytes
+                - framesTx
+                - rttSamples
+                - untimed
+                - rttPassed
+                - method
+            type: object
+        PathThroughputResult:
+            additionalProperties: false
+            properties:
+                deliveredRateMbps:
+                    type: number
+                deliveryPassed:
+                    type: boolean
+                deliveryPct:
+                    type: number
+                framesRx:
+                    type: integer
+                framesTx:
+                    type: integer
+                generatorLimited:
+                    type: boolean
+                hostExplains:
+                    type: boolean
+                loadedRTTAvgMs:
+                    type: number
+                method:
+                    type: string
+                offeredRateMbps:
+                    type: number
+                passed:
+                    type: boolean
+                path:
+                    $ref: '#/components/schemas/PathRTTResult'
+                ratePassed:
+                    type: boolean
+                rttRisePct:
+                    type: number
+                targetRateMbps:
+                    type: number
+                testDurationMs:
+                    type: integer
+                windowLimitMbps:
+                    type: number
+                windowPassed:
+                    type: boolean
+            required:
+                - path
+                - targetRateMbps
+                - offeredRateMbps
+                - deliveredRateMbps
+                - windowLimitMbps
+                - framesTx
+                - framesRx
+                - deliveryPct
+                - loadedRTTAvgMs
+                - rttRisePct
+                - testDurationMs
+                - generatorLimited
+                - hostExplains
+                - ratePassed
+                - windowPassed
+                - deliveryPassed
+                - passed
+                - method
+            type: object
+        ProbeResult:
+            additionalProperties: false
+            properties:
+                framesLost:
+                    type: integer
+                framesReceived:
+                    type: integer
+                framesSent:
+                    type: integer
+                lossPct:
+                    type: number
+                method:
+                    type: string
+                rttAvgUs:
+                    type: number
+                rttMaxUs:
+                    type: number
+                rttMinUs:
+                    type: number
+                rttRangeUs:
+                    type: number
+                rttSamples:
+                    type: integer
+                untimed:
+                    type: integer
+            required:
+                - framesSent
+                - framesReceived
+                - framesLost
+                - lossPct
+                - rttSamples
+                - untimed
+                - rttMinUs
+                - rttAvgUs
+                - rttMaxUs
+                - rttRangeUs
+                - method
+            type: object
         ProbeTestConfig:
             additionalProperties: false
             properties:
@@ -345,6 +809,50 @@ components:
                     type: integer
                 warmup:
                     type: integer
+            type: object
+        RFC2889ForwardingResult:
+            additionalProperties: false
+            properties:
+                frameSize:
+                    type: integer
+                framesRx:
+                    type: integer
+                framesTx:
+                    type: integer
+                fullLoadForwardingFps:
+                    type: number
+                fullLoadOfferedFps:
+                    type: number
+                generatorLimited:
+                    type: boolean
+                maxForwardingFps:
+                    type: number
+                maxForwardingOfferedFps:
+                    type: number
+                method:
+                    type: string
+                offeredRatePct:
+                    type: number
+                throughputFps:
+                    type: number
+                throughputMbps:
+                    type: number
+                throughputPct:
+                    type: number
+            required:
+                - frameSize
+                - throughputFps
+                - throughputPct
+                - throughputMbps
+                - offeredRatePct
+                - generatorLimited
+                - maxForwardingFps
+                - maxForwardingOfferedFps
+                - fullLoadForwardingFps
+                - fullLoadOfferedFps
+                - framesTx
+                - framesRx
+                - method
             type: object
         RFC2889TestConfig:
             additionalProperties: false
@@ -450,6 +958,62 @@ components:
                 - stemVersion
                 - stemCommit
             type: object
+        RecoveryResultCLI:
+            additionalProperties: false
+            properties:
+                frameSize:
+                    type: integer
+                framesReceived:
+                    type: integer
+                framesSent:
+                    type: integer
+                generatorLimited:
+                    type: boolean
+                hostDrops:
+                    type: integer
+                method:
+                    type: string
+                overloadRatePct:
+                    type: number
+                overloadSec:
+                    type: integer
+                recoveryMaxMs:
+                    type: number
+                recoveryMinMs:
+                    type: number
+                recoveryTimeMs:
+                    type: number
+                reducedRatePct:
+                    type: number
+                resolutionMs:
+                    type: number
+                throughputPct:
+                    type: number
+                trials:
+                    type: integer
+                unrecovered:
+                    type: integer
+                watchSec:
+                    type: integer
+            required:
+                - frameSize
+                - throughputPct
+                - overloadRatePct
+                - reducedRatePct
+                - overloadSec
+                - watchSec
+                - recoveryTimeMs
+                - recoveryMinMs
+                - recoveryMaxMs
+                - resolutionMs
+                - trials
+                - unrecovered
+                - framesSent
+                - framesReceived
+                - hostDrops
+                - generatorLimited
+                - method
+            type: object
         ReflectorFiltersInput:
             additionalProperties: false
             properties:
@@ -539,6 +1103,47 @@ components:
                 - signatures
                 - latency
                 - uptime
+            type: object
+        ResetResultCLI:
+            additionalProperties: false
+            properties:
+                frameSize:
+                    type: integer
+                framesLost:
+                    type: integer
+                framesReceived:
+                    type: integer
+                framesSent:
+                    type: integer
+                generatorLimited:
+                    type: boolean
+                hostDrops:
+                    type: integer
+                longestGapMs:
+                    type: number
+                method:
+                    type: string
+                resetSeen:
+                    type: boolean
+                resolutionMs:
+                    type: number
+                resumed:
+                    type: boolean
+                throughputPct:
+                    type: number
+            required:
+                - frameSize
+                - throughputPct
+                - resetSeen
+                - resumed
+                - longestGapMs
+                - resolutionMs
+                - framesSent
+                - framesReceived
+                - framesLost
+                - hostDrops
+                - generatorLimited
+                - method
             type: object
         RunList:
             additionalProperties: false
@@ -660,6 +1265,71 @@ components:
             required:
                 - status
             type: object
+        TSNLatencyResult:
+            additionalProperties: false
+            properties:
+                framesRx:
+                    type: integer
+                framesTx:
+                    type: integer
+                generatorLimited:
+                    type: boolean
+                hostExplains:
+                    type: boolean
+                latency99Ns:
+                    type: number
+                latency999Ns:
+                    type: number
+                latencyAvgNs:
+                    type: number
+                latencyMaxNs:
+                    type: number
+                latencyMinNs:
+                    type: number
+                latencyPassed:
+                    type: boolean
+                lossPassed:
+                    type: boolean
+                lossPct:
+                    type: number
+                meanDeviationNs:
+                    type: number
+                meanDeviationPassed:
+                    type: boolean
+                offeredLoadPct:
+                    type: number
+                overallPassed:
+                    type: boolean
+                percentileErrorPct:
+                    type: number
+                samples:
+                    type: integer
+                targetLoadPct:
+                    type: number
+                untimed:
+                    type: integer
+            required:
+                - samples
+                - untimed
+                - percentileErrorPct
+                - latencyMinNs
+                - latencyAvgNs
+                - latencyMaxNs
+                - latency99Ns
+                - latency999Ns
+                - meanDeviationNs
+                - targetLoadPct
+                - offeredLoadPct
+                - generatorLimited
+                - hostExplains
+                - framesTx
+                - framesRx
+                - lossPct
+                - latencyPassed
+                - meanDeviationPassed
+                - lossPassed
+                - overallPassed
+            type: object
         TSNTestConfig:
             additionalProperties: false
             properties:
@@ -743,7 +1413,29 @@ components:
                     type: string
                 criteria:
                     $ref: '#/components/schemas/Criteria'
-                data: true
+                data:
+                    anyOf:
+                        - $ref: '#/components/schemas/ThroughputResultCLI'
+                        - $ref: '#/components/schemas/LatencyResults'
+                        - $ref: '#/components/schemas/FrameLossResults'
+                        - $ref: '#/components/schemas/BackToBackResultCLI'
+                        - $ref: '#/components/schemas/RecoveryResultCLI'
+                        - $ref: '#/components/schemas/ResetResultCLI'
+                        - $ref: '#/components/schemas/Y1564ConfigResult'
+                        - $ref: '#/components/schemas/Y1564PerfResult'
+                        - $ref: '#/components/schemas/Y1564FullResult'
+                        - $ref: '#/components/schemas/MEFConfigResult'
+                        - $ref: '#/components/schemas/MEFPerfResult'
+                        - $ref: '#/components/schemas/MEFFullResult'
+                        - $ref: '#/components/schemas/RFC2889ForwardingResult'
+                        - $ref: '#/components/schemas/PathThroughputResult'
+                        - $ref: '#/components/schemas/PathRTTResult'
+                        - $ref: '#/components/schemas/TSNLatencyResult'
+                        - $ref: '#/components/schemas/TrafficGenResult'
+                        - $ref: '#/components/schemas/ProbeResult'
+                        - items:
+                            $ref: '#/components/schemas/FrameSizeResult'
+                          type: array
                 duration:
                     type: integer
                 error:
@@ -824,6 +1516,61 @@ components:
             required:
                 - testType
             type: object
+        ThroughputResultCLI:
+            additionalProperties: false
+            properties:
+                avgFrameSize:
+                    type: number
+                frameSize:
+                    type: integer
+                generatorLimited:
+                    type: boolean
+                iterations:
+                    type: integer
+                maxRateMbps:
+                    type: number
+                maxRatePPS:
+                    type: number
+                maxRatePct:
+                    type: number
+                offeredRatePct:
+                    type: number
+            required:
+                - frameSize
+                - avgFrameSize
+                - maxRatePct
+                - maxRateMbps
+                - maxRatePPS
+                - offeredRatePct
+                - generatorLimited
+                - iterations
+            type: object
+        TrafficGenResult:
+            additionalProperties: false
+            properties:
+                achievedMbps:
+                    type: number
+                achievedPPS:
+                    type: number
+                bytesSent:
+                    type: integer
+                elapsedSec:
+                    type: number
+                lossPct:
+                    type: number
+                packetsRecv:
+                    type: integer
+                packetsSent:
+                    type: integer
+            required:
+                - packetsSent
+                - packetsRecv
+                - bytesSent
+                - lossPct
+                - elapsedSec
+                - achievedPPS
+                - achievedMbps
+            type: object
         TrafficGenTestConfig:
             additionalProperties: false
             properties:
@@ -857,6 +1604,239 @@ components:
                     type: integer
                 warmup:
                     type: integer
+            type: object
+        Y1564ConfigResult:
+            additionalProperties: false
+            properties:
+                excess:
+                    $ref: '#/components/schemas/Y1564RateCheck'
+                policing:
+                    $ref: '#/components/schemas/Y1564RateCheck'
+                serviceId:
+                    type: integer
+                servicePass:
+                    type: boolean
+                steps:
+                    items:
+                        $ref: '#/components/schemas/Y1564StepResult'
+                    maxItems: 4
+                    minItems: 4
+                    type: array
+            required:
+                - serviceId
+                - steps
+                - excess
+                - policing
+                - servicePass
+            type: object
+        Y1564FullResult:
+            additionalProperties: false
+            properties:
+                config:
+                    $ref: '#/components/schemas/Y1564ConfigResult'
+                performance:
+                    $ref: '#/components/schemas/Y1564PerfResult'
+            required:
+                - config
+                - performance
+            type: object
+        Y1564PerfResult:
+            additionalProperties: false
+            properties:
+                delayMeasured:
+                    type: boolean
+                durationSec:
+                    type: integer
+                fdAvgMs:
+                    type: number
+                fdMaxMs:
+                    type: number
+                fdMinMs:
+                    type: number
+                fdPass:
+                    type: boolean
+                fdvMs:
+                    type: number
+                fdvPass:
+                    type: boolean
+                flrPass:
+                    type: boolean
+                flrPct:
+                    type: number
+                framesRx:
+                    type: integer
+                framesTimed:
+                    type: integer
+                framesTx:
+                    type: integer
+                framesUntimed:
+                    type: integer
+                generatorLimited:
+                    type: boolean
+                hostExplains:
+                    type: boolean
+                hostLimited:
+                    type: boolean
+                hostStallMaxMs:
+                    type: number
+                method:
+                    type: string
+                offeredRateMbps:
+                    type: number
+                percentileErrorPct:
+                    type: number
+                receivedRateMbps:
+                    type: number
+                serviceId:
+                    type: integer
+                servicePass:
+                    type: boolean
+                targetRateMbps:
+                    type: number
+            required:
+                - serviceId
+                - durationSec
+                - targetRateMbps
+                - offeredRateMbps
+                - receivedRateMbps
+                - generatorLimited
+                - hostExplains
+                - framesTx
+                - framesRx
+                - flrPct
+                - fdAvgMs
+                - fdMinMs
+                - fdMaxMs
+                - fdvMs
+                - framesTimed
+                - framesUntimed
+                - percentileErrorPct
+                - hostStallMaxMs
+                - hostLimited
+                - delayMeasured
+                - flrPass
+                - fdPass
+                - fdvPass
+                - servicePass
+                - method
+            type: object
+        Y1564RateCheck:
+            additionalProperties: false
+            properties:
+                flrPct:
+                    type: number
+                framesRx:
+                    type: integer
+                framesTx:
+                    type: integer
+                generatorLimited:
+                    type: boolean
+                highestPassingMbps:
+                    type: number
+                hostExplains:
+                    type: boolean
+                lowestPassingMbps:
+                    type: number
+                offeredRateMbps:
+                    type: number
+                passed:
+                    type: boolean
+                receivedRateMbps:
+                    type: number
+                targetRateMbps:
+                    type: number
+            required:
+                - targetRateMbps
+                - offeredRateMbps
+                - receivedRateMbps
+                - lowestPassingMbps
+                - highestPassingMbps
+                - framesTx
+                - framesRx
+                - flrPct
+                - generatorLimited
+                - hostExplains
+                - passed
+            type: object
+        Y1564StepResult:
+            additionalProperties: false
+            properties:
+                delayMeasured:
+                    type: boolean
+                fdAvgMs:
+                    type: number
+                fdMaxMs:
+                    type: number
+                fdMinMs:
+                    type: number
+                fdPass:
+                    type: boolean
+                fdvMs:
+                    type: number
+                fdvPass:
+                    type: boolean
+                flrPass:
+                    type: boolean
+                flrPct:
+                    type: number
+                framesRx:
+                    type: integer
+                framesTimed:
+                    type: integer
+                framesTx:
+                    type: integer
+                framesUntimed:
+                    type: integer
+                generatorLimited:
+                    type: boolean
+                hostExplains:
+                    type: boolean
+                hostLimited:
+                    type: boolean
+                hostStallMaxMs:
+                    type: number
+                method:
+                    type: string
+                offeredRateMbps:
+                    type: number
+                offeredRatePct:
+                    type: number
+                percentileErrorPct:
+                    type: number
+                receivedRateMbps:
+                    type: number
+                step:
+                    type: integer
+                stepPass:
+                    type: boolean
+                targetRateMbps:
+                    type: number
+            required:
+                - step
+                - offeredRatePct
+                - targetRateMbps
+                - offeredRateMbps
+                - receivedRateMbps
+                - generatorLimited
+                - hostExplains
+                - framesTx
+                - framesRx
+                - flrPct
+                - fdAvgMs
+                - fdMinMs
+                - fdMaxMs
+                - fdvMs
+                - framesTimed
+                - framesUntimed
+                - percentileErrorPct
+                - hostStallMaxMs
+                - hostLimited
+                - delayMeasured
+                - flrPass
+                - fdPass
+                - fdvPass
+                - stepPass
+                - method
             type: object
         Y1564TestConfig:
             additionalProperties: false

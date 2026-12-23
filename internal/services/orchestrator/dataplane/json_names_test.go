@@ -14,7 +14,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 	"github.com/MustardSeedNetworks/stem/internal/services/orchestrator/dataplane"
 )
 
@@ -22,20 +21,9 @@ import (
 // each of its fields has a camelCase JSON name of its own. Without one, the name
 // would be the Go field's, and renaming the field would break whoever reads it.
 func TestEveryMeasurementFieldHasAJSONName(t *testing.T) {
-	results := []modtypes.Judged{
-		&dataplane.ThroughputResultCLI{},
-		dataplane.LatencyResults{},
-		dataplane.FrameLossResults{},
-		&dataplane.BackToBackResultCLI{}, &dataplane.RecoveryResultCLI{}, &dataplane.ResetResultCLI{},
-		&dataplane.Y1564ConfigResult{}, &dataplane.Y1564PerfResult{}, &dataplane.Y1564FullResult{},
-		&dataplane.MEFConfigResult{}, &dataplane.MEFPerfResult{}, &dataplane.MEFFullResult{},
-		&dataplane.RFC2889ForwardingResult{}, &dataplane.RFC2889BroadcastResult{},
-		&dataplane.PathThroughputResult{}, &dataplane.PathRTTResult{},
-		&dataplane.TSNLatencyResult{}, &dataplane.TrafficGenResult{}, &dataplane.ProbeResult{},
-	}
 	listed := map[string]bool{}
 	seen := map[reflect.Type]bool{}
-	for _, result := range results {
+	for _, result := range dataplane.Results() {
 		typ := reflect.TypeOf(result)
 		if typ.Kind() == reflect.Pointer {
 			typ = typ.Elem()
@@ -44,7 +32,7 @@ func TestEveryMeasurementFieldHasAJSONName(t *testing.T) {
 		requireJSONNames(t, typ, seen)
 	}
 	if got, want := slices.Sorted(maps.Keys(listed)), judgedTypes(t); !slices.Equal(got, want) {
-		t.Errorf("this test looks at %v\nbut the package's results are %v", got, want)
+		t.Errorf("Results lists %v\nbut the package's results are %v", got, want)
 	}
 }
 
@@ -65,9 +53,7 @@ func requireJSONNames(t *testing.T, typ reflect.Type, seen map[reflect.Type]bool
 			continue
 		}
 		name, _, _ := strings.Cut(field.Tag.Get("json"), ",")
-		// An embedded struct has no name of its own: its fields stand among the others.
-		inlined := field.Anonymous && name == ""
-		if name != "-" && !inlined && !camelCase.MatchString(name) {
+		if name != "-" && !camelCase.MatchString(name) {
 			t.Errorf("%s.%s has the JSON name %q, want one in camelCase", typ.Name(), field.Name, name)
 		}
 		requireJSONNames(t, field.Type, seen)

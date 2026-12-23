@@ -20,6 +20,7 @@ import (
 
 	"github.com/MustardSeedNetworks/stem/internal/api"
 	"github.com/MustardSeedNetworks/stem/internal/apitoken"
+	"github.com/MustardSeedNetworks/stem/internal/services/orchestrator/dataplane"
 )
 
 const (
@@ -64,12 +65,45 @@ func describe(source []byte, routes []route.Policy, bodies map[string]api.Operat
 		return nil, fmt.Errorf("bodies are given for routes the registry does not serve: %s",
 			strings.Join(slices.Sorted(maps.Keys(undescribed)), ", "))
 	}
+	if err := describeMeasurements(schemas); err != nil {
+		return nil, err
+	}
 	components, ok := doc["preamble"]["components"].(map[string]any)
 	if !ok {
 		return nil, errors.New("the source preamble has no components")
 	}
 	components["schemas"] = schemas
 	return yaml.Marshal(doc)
+}
+
+// describeMeasurements says what the data of a result can be, which its Go type
+// leaves open: what one test measured or, from a step that ran at several frame
+// sizes, a row for each.
+func describeMeasurements(schemas map[string]any) error {
+	var measured []any
+	for _, result := range dataplane.Results() {
+		schema, err := schemaOf(result, false, schemas)
+		if err != nil {
+			return err
+		}
+		measured = append(measured, schema)
+	}
+	rows, err := schemaOf([]api.FrameSizeResult{}, false, schemas)
+	if err != nil {
+		return err
+	}
+	for of, data := range map[string][]any{
+		reflect.TypeFor[api.FrameSizeResult]().Name():    measured,
+		reflect.TypeFor[api.TestResultResponse]().Name(): append(slices.Clone(measured), rows),
+	} {
+		schema, _ := schemas[of].(map[string]any)
+		properties, _ := schema["properties"].(map[string]any)
+		if _, ok := properties["data"]; !ok {
+			return fmt.Errorf("%s has no data to describe", of)
+		}
+		properties["data"] = map[string]any{"anyOf": data}
+	}
+	return nil
 }
 
 // describeAccess says what an API token needs for one operation. The registrar

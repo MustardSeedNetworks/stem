@@ -11,7 +11,7 @@ genuinely differs (nav items, brand tokens, product content).
 
 | File | Purpose |
 | --- | --- |
-| `ui/src/ui/Sidebar.tsx` | Persistent collapsible left navigation with mobile drawer, gradient active state, tri-color badges, hover prefetch, gradient page background. |
+| `ui/src/ui/Sidebar.tsx` | Persistent collapsible left navigation with mobile drawer, gradient active state, tri-color badges, gradient page background. |
 | `ui/src/ui/RoutedPageHeader.tsx` | Wires the shared `PageHeader` to stem's router, copy and help drawer. |
 
 The page components (`PageHeader`, `RightDrawer`, `SettingsTabs`, `DataTable`,
@@ -102,8 +102,6 @@ following tokens. Values are per-product; names are universal.
 
 ### Required utility files
 
-- `ui/src/utils/prefetch.ts` — exports `prefetchRoute(path: string): void`.
-  Implementation may be a stub; the Sidebar calls it on nav-item hover.
 - `ui/src/utils/storage.ts` — exports `safeGetItem(k)` and `safeSetItem(k, v)`.
 - `ui/src/constants/sizes.ts` — exports `iconSizes` object with `xs/sm/md/lg`
   string properties mapping to Tailwind classes.
