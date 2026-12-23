@@ -77,8 +77,8 @@ function badgeClass(badge: string): string {
 }
 
 function NavItemButton({ item, active, collapsed, onNavigate }: NavItemButtonProps) {
-  // Raw: a full-width rail row with an active bar is not a Button's shape.
   const button = (
+    // raw-control: a full-width rail row with an active bar is not a Button's shape
     <button
       type="button"
       data-testid={`nav${item.path.replaceAll('/', '-')}`}
@@ -314,7 +314,7 @@ export function SidebarLayout({
       <MobileTopBar mobileOpen={mobileOpen} toggleMobile={() => setMobileOpen(!mobileOpen)} />
 
       {mobileOpen ? (
-        // Raw: an invisible full-screen scrim, not a visible control.
+        // raw-control: an invisible full-screen scrim, not a visible control
         <button
           type="button"
           className="lg:hidden fixed inset-0 z-40 bg-scrim/60 backdrop-blur-sm"

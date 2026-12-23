@@ -52,7 +52,7 @@ export function UpdateSection(): ReactElement {
     error: actionError,
     setError: setActionError,
     clear: clearActionError,
-  } = useActionError([state?.settings.mode]);
+  } = useActionError([state?.settings.mode], { normalise: toActionError });
 
   const load = useCallback(async (): Promise<void> => {
     try {

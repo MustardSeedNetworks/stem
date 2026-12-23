@@ -32,7 +32,8 @@ export function TutorialsTab({ searchQuery, onSelectTutorial }: TutorialsTabProp
   return (
     <div className="section-gap">
       <p className="body-small text-text-muted">{t('tutorials.intro')}</p>
-      <div className="stack-sm">
+      {/* The whole card is the target, so it is as tall as its text. */}
+      <div className="stack-sm" data-control-scale-exempt="">
         {filtered.map((tutorial: Tutorial) => (
           <Card
             key={tutorial.id}

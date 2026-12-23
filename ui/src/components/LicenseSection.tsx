@@ -249,7 +249,7 @@ export function LicenseSection(): ReactElement {
   const [loadError, setLoadError] = useState<ApiError | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   // A refused key or trial stays until the key is edited.
-  const { error, setError, clear } = useActionError([licenseKey]);
+  const { error, setError, clear } = useActionError([licenseKey], { normalise: toActionError });
 
   const fetchLicenseStatus = useCallback(async (): Promise<void> => {
     try {
