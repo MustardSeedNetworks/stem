@@ -874,6 +874,228 @@ paths:
             summary: Finish passkey registration
             tags:
                 - Authentication
+    /api/v1/campaigns:
+        get:
+            description: |
+                Newest first, without their devices. Stem keeps the newest 100.
+            operationId: getApiV1Campaigns
+            responses:
+                "401":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Missing or invalid bearer token.
+                "405":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Method not allowed; the Allow header lists the accepted set.
+                "429":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Rate limit exceeded for this route class.
+                "500":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Internal error.
+            summary: List the campaigns
+            tags:
+                - Campaigns
+        post:
+            description: |
+                Takes {deviceIds, interface, tests}: saved devices in the order to test them, and one plan, as POST /api/v1/test/start takes it. Each device is probed first; one that does not answer is skipped and tried once more at the end. The verdict is a pass only if every device passed. While it runs, nothing else can start a test or the reflector, and an update waits. Refused while a test or the reflector is running, and while an update waits to be installed. rfc2889_broadcast is refused: only the paired reflector answers it, whichever device is being tested. Needs a Pro license.
+            operationId: postApiV1Campaigns
+            responses:
+                "401":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Missing or invalid bearer token.
+                "403":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Run scope required, or CSRF token missing or invalid.
+                "405":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Method not allowed; the Allow header lists the accepted set.
+                "413":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Request body larger than 1048576 bytes.
+                "429":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Rate limit exceeded for this route class.
+                "500":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Internal error.
+            security:
+                - BearerAuth: []
+                  CsrfToken: []
+            summary: Test several devices, one after the other
+            tags:
+                - Campaigns
+    /api/v1/campaigns/{id}:
+        delete:
+            description: |
+                Its stored runs stay. Refused while the campaign is running. Needs no license.
+            operationId: deleteApiV1CampaignsId
+            responses:
+                "401":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Missing or invalid bearer token.
+                "403":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Missing or invalid CSRF token.
+                "405":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Method not allowed; the Allow header lists the accepted set.
+                "413":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Request body larger than 1048576 bytes.
+                "429":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Rate limit exceeded for this route class.
+                "500":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Internal error.
+            security:
+                - BearerAuth: []
+                  CsrfToken: []
+            summary: Delete one campaign
+            tags:
+                - Campaigns
+        get:
+            description: |
+                Its plan, and for each device its state, verdict and reason. runId names the device's stored run, which may have been deleted since. identity is address_only: the test does not prove which reflector answered.
+            operationId: getApiV1CampaignsId
+            responses:
+                "401":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Missing or invalid bearer token.
+                "405":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Method not allowed; the Allow header lists the accepted set.
+                "429":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Rate limit exceeded for this route class.
+                "500":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Internal error.
+            summary: Read one campaign
+            tags:
+                - Campaigns
+        parameters:
+            - description: Path parameter.
+              in: path
+              name: id
+              required: true
+              schema:
+                type: string
+    /api/v1/campaigns/{id}/cancel:
+        parameters:
+            - description: Path parameter.
+              in: path
+              name: id
+              required: true
+              schema:
+                type: string
+        post:
+            description: |
+                Stops the test in progress and leaves out the devices after it. Answers with the campaign once the test has stopped. Needs no license.
+            operationId: postApiV1CampaignsIdCancel
+            responses:
+                "401":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Missing or invalid bearer token.
+                "403":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Run scope required, or CSRF token missing or invalid.
+                "405":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Method not allowed; the Allow header lists the accepted set.
+                "413":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Request body larger than 1048576 bytes.
+                "429":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Rate limit exceeded for this route class.
+                "500":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Internal error.
+            security:
+                - BearerAuth: []
+                  CsrfToken: []
+            summary: End a campaign
+            tags:
+                - Campaigns
     /api/v1/capabilities:
         get:
             description: What this build and host can run, read before sign-in to gate the UI.
@@ -922,6 +1144,243 @@ paths:
             summary: Download the certificate to trust it
             tags:
                 - System
+    /api/v1/devices:
+        get:
+            description: |
+                By name. An address is where test traffic goes; it does not prove which reflector answers there.
+            operationId: getApiV1Devices
+            responses:
+                "401":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Missing or invalid bearer token.
+                "405":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Method not allowed; the Allow header lists the accepted set.
+                "429":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Rate limit exceeded for this route class.
+                "500":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Internal error.
+            summary: List the saved reflectors
+            tags:
+                - Devices
+        post:
+            description: |
+                Takes {name, address, port}. The address is the IPv4 address of one host, not a host name; the port is the UDP port it answers on. The name, and the address with its port, must differ from every other device's. Needs a Pro license.
+            operationId: postApiV1Devices
+            responses:
+                "401":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Missing or invalid bearer token.
+                "403":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Run scope required, or CSRF token missing or invalid.
+                "405":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Method not allowed; the Allow header lists the accepted set.
+                "413":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Request body larger than 1048576 bytes.
+                "429":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Rate limit exceeded for this route class.
+                "500":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Internal error.
+            security:
+                - BearerAuth: []
+                  CsrfToken: []
+            summary: Save a reflector
+            tags:
+                - Devices
+    /api/v1/devices/{id}:
+        delete:
+            description: |
+                Its stored runs stay. Needs no license.
+            operationId: deleteApiV1DevicesId
+            responses:
+                "401":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Missing or invalid bearer token.
+                "403":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Run scope required, or CSRF token missing or invalid.
+                "405":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Method not allowed; the Allow header lists the accepted set.
+                "413":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Request body larger than 1048576 bytes.
+                "429":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Rate limit exceeded for this route class.
+                "500":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Internal error.
+            security:
+                - BearerAuth: []
+                  CsrfToken: []
+            summary: Remove a saved reflector
+            tags:
+                - Devices
+        parameters:
+            - description: Path parameter.
+              in: path
+              name: id
+              required: true
+              schema:
+                type: string
+        put:
+            description: |
+                Takes {name, address, port}, all three. Needs a Pro license.
+            operationId: putApiV1DevicesId
+            responses:
+                "401":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Missing or invalid bearer token.
+                "403":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Run scope required, or CSRF token missing or invalid.
+                "405":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Method not allowed; the Allow header lists the accepted set.
+                "413":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Request body larger than 1048576 bytes.
+                "429":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Rate limit exceeded for this route class.
+                "500":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Internal error.
+            security:
+                - BearerAuth: []
+                  CsrfToken: []
+            summary: Change a saved reflector
+            tags:
+                - Devices
+    /api/v1/devices/{id}/probe:
+        parameters:
+            - description: Path parameter.
+              in: path
+              name: id
+              required: true
+              schema:
+                type: string
+        post:
+            description: |
+                Sends five UDP frames to the device's address and answers once they are back or lost. Takes {interface}, or {} for the selected one. The answer is answered, no_answer or failed; failed means the probe found out nothing. It does not prove which reflector answered, and is not kept in the run history. Refused while a test or the reflector is running, and while an update waits to be installed. Needs a Pro license.
+            operationId: postApiV1DevicesIdProbe
+            responses:
+                "401":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Missing or invalid bearer token.
+                "403":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Run scope required, or CSRF token missing or invalid.
+                "405":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Method not allowed; the Allow header lists the accepted set.
+                "413":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Request body larger than 1048576 bytes.
+                "429":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Rate limit exceeded for this route class.
+                "500":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Internal error.
+            security:
+                - BearerAuth: []
+                  CsrfToken: []
+            summary: Check whether a saved reflector answers
+            tags:
+                - Devices
     /api/v1/events:
         get:
             operationId: getApiV1Events
@@ -2501,7 +2960,7 @@ paths:
     /api/v1/test/start:
         post:
             description: |
-                Each step measures every size in its frameSizes. An RFC 2544 throughput or latency step may also carry `imix`, and a Y.1564 step `emix`: a list of `{size, weight}` entries (1 to 16 distinct sizes, 64 to 9216 bytes, weights 1 to 1000) sent as one mixed-size stream in that ratio. Simple IMIX is `[{"size":64,"weight":7},{"size":570,"weight":4},{"size":1518,"weight":1}]`. The mix runs after the fixed sizes and reports as one more row, with `frameSize` 0, `mix` "IMIX" or "EMIX", and `avgFrameSize`. EMIX sizes must be at least 70 bytes, the Y.1564 payload's minimum, so Simple IMIX is refused there.
+                Each step measures every size in its frameSizes. An RFC 2544 throughput or latency step may also carry `imix`, and a Y.1564 step `emix`: a list of `{size, weight}` entries (1 to 16 distinct sizes, 64 to 9216 bytes, weights 1 to 1000) sent as one mixed-size stream in that ratio. Simple IMIX is `[{"size":64,"weight":7},{"size":570,"weight":4},{"size":1518,"weight":1}]`. The mix runs after the fixed sizes and reports as one more row, with `frameSize` 0, `mix` "IMIX" or "EMIX", and `avgFrameSize`. EMIX sizes must be at least 70 bytes, the Y.1564 payload's minimum, so Simple IMIX is refused there. Refused with 409 while an update waits to be installed.
             operationId: postApiV1TestStart
             responses:
                 "401":

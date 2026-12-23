@@ -42,6 +42,9 @@ const (
 	outcomeNothingSent
 	// outcomeNoReturn is a peer that sent nothing back.
 	outcomeNoReturn
+	// outcomeNoNeighbor is a peer, or the gateway to it, that did not answer
+	// on the local network.
+	outcomeNoNeighbor
 	// outcomeNoBroadcast is a paired reflector that heard no broadcast frame.
 	outcomeNoBroadcast
 )
@@ -70,6 +73,12 @@ func (o runOutcome) failure() runFailure {
 			Hint: "Check that the peer is running a reflector on the same profile and port, " +
 				"and that the path between them carries the traffic.",
 		}
+	case outcomeNoNeighbor:
+		return runFailure{
+			Message: "Nothing answered at the peer's address on the local network.",
+			Hint: "Check that the peer is switched on and connected, and that its address and the interface are right. " +
+				"For a peer in another network, check the gateway.",
+		}
 	case outcomeNoBroadcast:
 		return runFailure{
 			Message: "No broadcast frame was answered.",
@@ -96,6 +105,8 @@ func classifyRunFailure(err error) runFailure {
 	switch {
 	case matches(err, dataplane.ErrNoFramesReturned):
 		return outcomeNoReturn.failure()
+	case matches(err, dataplane.ErrNoNeighbor):
+		return outcomeNoNeighbor.failure()
 	case matches(err, dataplane.ErrThroughputNoPassingRate):
 		return outcomeCriteriaNotMet.failure()
 	case matches(err, dataplane.ErrY1564NothingTransmitted), matches(err, dataplane.ErrNoTrialsRun):

@@ -193,8 +193,10 @@ func (s *Server) sampleReflector() reflectorSample {
 }
 
 // runReflectorUpdatePauser pauses an idle reflector for a pending install
-// and resumes it when the install did not restart the daemon.
+// and resumes it when the install did not restart the daemon. It first raises an
+// install that was already waiting when Stem started.
 func (s *Server) runReflectorUpdatePauser(ctx context.Context) {
+	s.raiseRequestLeftAtStart()
 	ticker := time.NewTicker(reflectorPauseTick)
 	defer ticker.Stop()
 	for {
@@ -217,6 +219,11 @@ func (s *Server) reflectorPauseTick(sample reflectorSample, now time.Time) {
 	if err != nil {
 		logging.Warn("read the waiting update request", "event", "update.pause_failed", "error", err)
 		return
+	}
+	if pending {
+		s.updateMu.Lock()
+		s.noticeRequestLocked(req)
+		s.updateMu.Unlock()
 	}
 	// The checker keeps its last answer after updates are turned off. A request
 	// left then is one the verb only drops, and so is an automatic install once
@@ -310,7 +317,7 @@ func (s *Server) resumeAfterUpdate(now time.Time) {
 			"event", "update.reflector_resume_abandoned", "update_id", marker.UpdateID)
 		return
 	}
-	_, pending, err := update.PendingRequest(s.dataDir)
+	request, pending, err := update.PendingRequest(s.dataDir)
 	if err != nil {
 		logging.Warn("read the waiting update request", "event", "update.resume_failed", "error", err)
 		return
@@ -320,7 +327,7 @@ func (s *Server) resumeAfterUpdate(now time.Time) {
 			return
 		}
 		s.updateMu.Lock()
-		_, _, err = update.TakeRequest(s.dataDir)
+		err = s.dropRequestLocked(request)
 		s.updateMu.Unlock()
 		if err != nil {
 			logging.Warn("drop the update request nothing took", "event", "update.resume_failed", "error", err)

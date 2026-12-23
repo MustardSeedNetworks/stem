@@ -30,6 +30,10 @@ func (s *Server) handleTestStart(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSONStrict(w, r, &req, maxRequestBodySize) {
 		return
 	}
+	if s.updateWaits() {
+		writeError(w, r, errUpdateWaits)
+		return
+	}
 	started, err := s.startRun(req, s.startedBy(r))
 	if err != nil {
 		writeError(w, r, err)

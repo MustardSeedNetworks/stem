@@ -1,0 +1,234 @@
+// SPDX-License-Identifier: BUSL-1.1
+
+package campaign
+
+import (
+	"cmp"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"sync"
+
+	"github.com/MustardSeedNetworks/roots/pkg/securedir"
+)
+
+const (
+	// DirName is the campaigns' directory under the data directory.
+	DirName = "campaigns"
+
+	// Limit is how many campaigns are kept; one more removes the oldest.
+	Limit = 100
+
+	// MaxFileBytes bounds one campaign's file, written and read.
+	MaxFileBytes = 2 << 20
+
+	// MaxPlanBytes bounds a campaign's plan. The rest of MaxFileBytes is for
+	// what the devices come to, so a campaign that could start can be kept.
+	MaxPlanBytes = MaxFileBytes / 2
+
+	fileSuffix = ".json"
+
+	reasonRestart = "Stem stopped while the campaign was running"
+)
+
+// ErrNotFound reports a campaign the store does not hold.
+var ErrNotFound = errors.New("no such campaign")
+
+// idPattern is what may name a file in the directory.
+var idPattern = regexp.MustCompile(`^[A-Za-z0-9-]{1,128}$`)
+
+// IsFile reports whether name, inside [DirName], is what a campaign is stored
+// as.
+func IsFile(name string) bool {
+	id, isCampaign := strings.CutSuffix(name, fileSuffix)
+	return isCampaign && idPattern.MatchString(id)
+}
+
+// Store is the campaigns of one data directory. It is safe for concurrent use.
+type Store struct {
+	dir   string
+	trust securedir.Options
+
+	mu        sync.Mutex
+	campaigns []stored // newest first
+}
+
+// stored is a campaign as its file holds it. Sequence counts up with each new
+// campaign and says which is newer: a clock can be set back.
+type stored struct {
+	Campaign
+
+	Sequence uint64 `json:"sequence"`
+}
+
+// Open reads the campaigns kept in dir, creating it if need be. One that was
+// running when Stem stopped is ended as interrupted. The Store it returns
+// always works: with an error it starts from what could be read.
+func Open(dir string, trust securedir.Options) (*Store, error) {
+	s := &Store{dir: dir, trust: trust}
+	canonical, err := securedir.Canonical(dir, trust)
+	if err != nil {
+		return s, fmt.Errorf("campaign directory: %w", err)
+	}
+	s.dir = canonical
+	if err = securedir.Ensure(s.dir, trust); err != nil {
+		return s, fmt.Errorf("campaign directory: %w", err)
+	}
+	files, err := os.ReadDir(s.dir)
+	if err != nil {
+		return s, fmt.Errorf("list the campaigns: %w", err)
+	}
+	var problems []error
+	for _, file := range files {
+		if !IsFile(file.Name()) {
+			continue
+		}
+		c, readErr := s.read(strings.TrimSuffix(file.Name(), fileSuffix))
+		if readErr != nil {
+			problems = append(problems, readErr)
+			continue
+		}
+		cutOff := c.Status == Running
+		if err = c.settle(); err != nil {
+			problems = append(problems, fmt.Errorf("campaign %s: %w", c.ID, err))
+			continue
+		}
+		if cutOff {
+			problems = append(problems, s.write(c))
+		}
+		s.campaigns = append(s.campaigns, c)
+	}
+	slices.SortStableFunc(s.campaigns, newestFirst)
+	problems = append(problems, s.trimLocked())
+	return s, errors.Join(problems...)
+}
+
+func newestFirst(a, b stored) int {
+	return cmp.Or(cmp.Compare(b.Sequence, a.Sequence), b.StartAt.Compare(a.StartAt), cmp.Compare(b.ID, a.ID))
+}
+
+// Put stores c, new or changed. The change can be read back even when it could
+// not be written, which is the error.
+func (s *Store) Put(c Campaign) error {
+	if !idPattern.MatchString(c.ID) {
+		return fmt.Errorf("campaign ID %q cannot name a file", c.ID)
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	at := s.indexLocked(c.ID)
+	if at < 0 {
+		next := uint64(1)
+		if len(s.campaigns) > 0 {
+			next = s.campaigns[0].Sequence + 1
+		}
+		s.campaigns = slices.Insert(s.campaigns, 0, stored{Sequence: next})
+		at = 0
+	}
+	s.campaigns[at].Campaign = c.Clone()
+	return errors.Join(s.write(s.campaigns[at]), s.trimLocked())
+}
+
+// List returns every campaign's summary, newest first.
+func (s *Store) List() []Summary {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	summaries := make([]Summary, len(s.campaigns))
+	for i, c := range s.campaigns {
+		summaries[i] = c.Summary
+	}
+	return summaries
+}
+
+// Get returns one campaign, or [ErrNotFound].
+func (s *Store) Get(id string) (Campaign, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	at := s.indexLocked(id)
+	if at < 0 {
+		return Campaign{}, ErrNotFound
+	}
+	return s.campaigns[at].Campaign.Clone(), nil
+}
+
+// Delete removes one campaign, or returns [ErrNotFound].
+func (s *Store) Delete(id string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	at := s.indexLocked(id)
+	if at < 0 {
+		return ErrNotFound
+	}
+	s.campaigns = slices.Delete(s.campaigns, at, at+1)
+	return s.removeFile(id)
+}
+
+func (s *Store) trimLocked() error {
+	var problems []error
+	for at := len(s.campaigns) - 1; at >= 0 && len(s.campaigns) > Limit; at-- {
+		oldest := s.campaigns[at]
+		if oldest.Status == Running {
+			continue
+		}
+		s.campaigns = slices.Delete(s.campaigns, at, at+1)
+		problems = append(problems, s.removeFile(oldest.ID))
+	}
+	return errors.Join(problems...)
+}
+
+func (s *Store) removeFile(id string) error {
+	if err := os.Remove(s.path(id)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("remove campaign %s: %w", id, err)
+	}
+	return nil
+}
+
+func (s *Store) indexLocked(id string) int {
+	return slices.IndexFunc(s.campaigns, func(c stored) bool { return c.ID == id })
+}
+
+// path is only ever given an ID that matched idPattern.
+func (s *Store) path(id string) string { return filepath.Join(s.dir, id+fileSuffix) }
+
+func (s *Store) write(c stored) error {
+	data, err := json.Marshal(c)
+	if err != nil {
+		return fmt.Errorf("encode campaign %s: %w", c.ID, err)
+	}
+	if len(data) > MaxFileBytes {
+		return fmt.Errorf("campaign %s is larger than %d bytes", c.ID, MaxFileBytes)
+	}
+	if err = securedir.WriteFile(s.path(c.ID), data, s.trust); err != nil {
+		return fmt.Errorf("write campaign %s: %w", c.ID, err)
+	}
+	return nil
+}
+
+func (s *Store) read(id string) (stored, error) {
+	file, err := securedir.OpenFile(s.path(id), os.O_RDONLY, s.trust)
+	if err != nil {
+		return stored{}, fmt.Errorf("open campaign %s: %w", id, err)
+	}
+	defer func() { _ = file.Close() }()
+	data, err := io.ReadAll(io.LimitReader(file, MaxFileBytes+1))
+	if err != nil {
+		return stored{}, fmt.Errorf("read campaign %s: %w", id, err)
+	}
+	if len(data) > MaxFileBytes {
+		return stored{}, fmt.Errorf("campaign %s is larger than %d bytes", id, MaxFileBytes)
+	}
+	var c stored
+	if err = json.Unmarshal(data, &c); err != nil {
+		return stored{}, fmt.Errorf("decode campaign %s: %w", id, err)
+	}
+	if c.ID != id {
+		return stored{}, fmt.Errorf("the file of campaign %s holds campaign %q", id, c.ID)
+	}
+	return c, nil
+}

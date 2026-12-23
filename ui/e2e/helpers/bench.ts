@@ -10,6 +10,8 @@ import type { RunPlanStep, Stats } from '../../src/types/generated/stats';
 export const BENCH = {
   iface: process.env.STEM_E2E_RUN_PLAN_INTERFACE ?? '',
   peer: process.env.STEM_E2E_RUN_PLAN_PEER ?? '',
+  /** The same reflector, under its second address. */
+  peer2: process.env.STEM_E2E_RUN_PLAN_PEER2 ?? '',
 };
 
 export const NO_BENCH = !BENCH.iface || !BENCH.peer;

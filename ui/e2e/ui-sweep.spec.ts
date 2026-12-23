@@ -2,6 +2,7 @@ import { skipSetupWizard } from '@mustardseednetworks/ui-shared/e2e/auth';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from './fixtures';
 import { freezeStatusRunning, stubInterfaces } from './helpers/daemon';
+import { stubDevices } from './helpers/devices';
 import { PRO_FEATURES, stubLicence } from './helpers/license';
 import { rail } from './helpers/rail';
 import { type StemRole, useRole } from './helpers/role';
@@ -36,6 +37,7 @@ const RAIL_PAGES: Record<StemRole, readonly string[]> = {
     'nav-tests-trafficgen',
     'nav-tests-measure',
     'nav-tests-certify',
+    'nav-devices',
     'nav-results',
   ],
   reflector: ['nav-reflector', 'nav-results'],
@@ -49,10 +51,11 @@ const pathOf = (navId: string) => `/${navId.replace(/^nav-/, '').replaceAll('-',
  * export history. Each is driven by its own spec: Run by module-page-run,
  * mef-full-test and rfc2544-subtest-selection; Stop by stop-outcome and
  * reflector-run; the role switch by role-chip-backend; export by
- * history-export; delete and clear by the named test below.
+ * history-export; removing a device by devices; delete and clear by the named
+ * test below.
  */
 const NOT_CRAWLED =
-  /\b(start|stop|run test|switch|delete|clear|export|sign out)\b|start-test|stop-test/i;
+  /\b(start|stop|run test|switch|delete|remove|clear|export|sign out)\b|start-test|stop-test/i;
 
 /** One run of each verdict, so Results has rows, a filter and a detail card. */
 const STORED_RUNS = [
@@ -115,6 +118,7 @@ async function prepare(page: Page, role: StemRole, state: SweepState) {
   if (state === 'running') {
     await freezeStatusRunning(page, role === 'reflector' ? 'reflect' : 'rfc2544_throughput');
   }
+  await stubDevices(page);
   return stubRunHistory(page, [...STORED_RUNS]);
 }
 
@@ -283,6 +287,13 @@ async function expectState(page: Page, path: string, state: SweepState): Promise
       page.getByTestId(running ? 'reflector-stop-button' : 'reflector-start-button'),
     ).toBeVisible();
     return [/^input:radio\|\|/];
+  }
+  if (path === '/devices') {
+    await expect(page.getByTestId('device-row-oslo')).toBeVisible();
+    // Free may only remove, which the crawl leaves alone; Add is disabled there.
+    if (state === 'free') return [];
+    const pressable = [/^button:button\|device-add\|/, /^button:button\|device-edit-oslo\|/];
+    return state === 'idle' ? [...pressable, /^button:button\|device-probe-oslo\|/] : pressable;
   }
   await expect(page.getByTestId('history-table')).toBeVisible();
   return [/^tr\|/, /^input:radio\|\|/];

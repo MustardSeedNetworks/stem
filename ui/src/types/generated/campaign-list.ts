@@ -1,0 +1,30 @@
+/**
+ * AUTO-GENERATED FILE. DO NOT EDIT BY HAND.
+ *
+ * Regenerate with: `npm run gen-types` (or `make schema && npm run gen-types`
+ * after Go DTO changes). The schema source of truth lives at
+ * docs/schemas/api/; the Go DTO source lives at internal/api/.
+ */
+/**
+ * CampaignList — generated from the Go struct in internal/api; refresh with `make schema` after struct changes.
+ */
+export interface CampaignList {
+  campaigns: Summary[];
+  limit: number;
+}
+export interface Summary {
+  id: string;
+  status: 'running' | 'completed' | 'cancelled' | 'interrupted';
+  verdict?: 'pass' | 'fail' | 'inconclusive' | 'error';
+  reason?: string;
+  startAt: string;
+  startedAt?: string;
+  endedAt?: string;
+  interface: string;
+  deviceCount: number;
+  startedBy?: string;
+  apiToken?: string;
+  apiTokenId?: string;
+  stemVersion: string;
+  stemCommit: string;
+}

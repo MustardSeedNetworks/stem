@@ -21,10 +21,12 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"github.com/invopop/jsonschema"
 
 	"github.com/MustardSeedNetworks/stem/internal/api"
+	"github.com/MustardSeedNetworks/stem/internal/campaign"
 	"github.com/MustardSeedNetworks/stem/internal/hostready"
 	"github.com/MustardSeedNetworks/stem/internal/netif"
 	reflectorConfig "github.com/MustardSeedNetworks/stem/internal/reflector/config"
@@ -75,7 +77,7 @@ func pairingTargets() []schemaTarget {
 // Function rather than package-level var to keep gochecknoglobals
 // happy and to make the list lazily constructed.
 func schemaTargets() []schemaTarget {
-	return append(pairingTargets(), []schemaTarget{
+	return slices.Concat(deviceTargets(), pairingTargets(), []schemaTarget{
 		{
 			value:    &api.AuthLoginRequest{},
 			filename: "auth-login.schema.json",
@@ -178,7 +180,37 @@ func schemaTargets() []schemaTarget {
 			filename: "interface-info.schema.json",
 			title:    "InterfaceInfo",
 		},
-	}...)
+	})
+}
+
+// deviceTargets are the saved devices and the campaigns over them.
+func deviceTargets() []schemaTarget {
+	return []schemaTarget{
+		{
+			// The Devices page: the saved reflectors.
+			value:    &api.DeviceList{},
+			filename: "device-list.schema.json",
+			title:    "DeviceList",
+		},
+		{
+			// The campaigns, newest first.
+			value:    &api.CampaignList{},
+			filename: "campaign-list.schema.json",
+			title:    "CampaignList",
+		},
+		{
+			// One campaign: its plan and what each device came to.
+			value:    &campaign.Campaign{},
+			filename: "campaign.schema.json",
+			title:    "Campaign",
+		},
+		{
+			// The Devices page: whether a reflector answers.
+			value:    &api.DeviceProbe{},
+			filename: "device-probe.schema.json",
+			title:    "DeviceProbe",
+		},
+	}
 }
 
 func main() {

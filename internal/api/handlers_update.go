@@ -315,8 +315,7 @@ func (s *Server) updateState() (UpdateState, error) {
 }
 
 // updateWait names what a pending install waits for when the reflector holds
-// it back. Only a newer release is worth waiting for: an automatic install
-// leaves a request every day even when nothing is newer.
+// it back. Only a newer release is worth waiting for.
 func (s *Server) updateWait(pending update.Request, found bool, avail *update.Availability) *UpdateWait {
 	if !found || pending.Action != update.ActionInstall || avail == nil || !avail.Available {
 		return nil
@@ -348,9 +347,12 @@ func (s *Server) holdRunLock() (func(), error) {
 		s.runHoldsMu.Lock()
 		s.runHolds--
 		last := s.runHolds == 0
+		if last {
+			s.runsFreeSince = time.Now()
+		}
 		s.runHoldsMu.Unlock()
 		if last {
-			s.reraiseUpdateRequest()
+			s.reraiseUpdateRequest(reraisedBy)
 		}
 	}), nil
 }
@@ -368,11 +370,11 @@ func (s *Server) runActive() bool {
 const reraisedBy = "stem (after the run ended)"
 
 // reraiseUpdateRequest rewrites an install or rollback request that waited
-// for the last run to end, so the root-owned trigger that watches the file
+// for the last run to end, or for Stem to start again, so the root-owned trigger that watches the file
 // runs it now. The verb leaves a request in place while a run is active. Only
 // the time changes: the request keeps its trigger, so an automatic install the
 // scheduled run kept still honours a rollback hold and the current mode.
-func (s *Server) reraiseUpdateRequest() {
+func (s *Server) reraiseUpdateRequest(by string) {
 	s.updateMu.Lock()
 	defer s.updateMu.Unlock()
 	waiting, pending, err := update.PendingRequest(s.dataDir)
@@ -388,8 +390,8 @@ func (s *Server) reraiseUpdateRequest() {
 		logging.Warn("raise the waiting update request again", "event", "update.reraise_failed", "error", err)
 		return
 	}
-	logging.Info("the run ended; the waiting update request runs now",
-		"event", "update.requested", "user", reraisedBy, "action", waiting.Action, "trigger", waiting.Trigger)
+	logging.Info("the waiting update request is raised again and runs now",
+		"event", "update.requested", "user", by, "action", waiting.Action, "trigger", waiting.Trigger)
 	if err = s.startUpdateLocked(context.Background()); err != nil {
 		// Nobody waits for an answer any more, so Settings shows it as the last attempt.
 		status := update.Status{

@@ -30,6 +30,7 @@ const TrafficGenPage = lazyPage(() =>
 );
 const MeasurePage = lazyPage(() => import('./pages/MeasurePage').then((m) => m.MeasurePage));
 const CertifyPage = lazyPage(() => import('./pages/CertifyPage').then((m) => m.CertifyPage));
+const DevicesPage = lazyPage(() => import('./pages/DevicesPage').then((m) => m.DevicesPage));
 const HistoryPage = lazyPage(() => import('./pages/HistoryPage').then((m) => m.HistoryPage));
 
 /**
@@ -71,6 +72,7 @@ type PageI18nKey =
   | 'trafficGen'
   | 'measure'
   | 'certify'
+  | 'devices'
   | 'history';
 
 /**
@@ -133,6 +135,12 @@ const staticPages: PageDef[] = [
     i18nKey: 'certify',
     component: CertifyPage,
     testGroups: ['rfc2889', 'pathCheck', 'tsn'],
+  },
+  {
+    path: '/devices',
+    help: { initialTab: 'glossary', initialGlossaryId: 'devices' },
+    i18nKey: 'devices',
+    component: DevicesPage,
   },
   {
     path: '/results',

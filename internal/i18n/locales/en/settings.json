@@ -106,7 +106,8 @@
       "run_active": "Last update attempt waited for a running test or reflector, {{at}}.",
       "reverted": "Rolled back from {{from}} to {{to}}, {{at}}.",
       "held": "The automatic update skipped the release that was rolled back, {{at}}. Install it here when you want it.",
-      "unsettled": "An update to {{to}} is under way since {{at}}."
+      "unsettled": "An update to {{to}} is under way since {{at}}.",
+      "not_taken": "The last update request was dropped, {{at}}: nothing on this computer picked it up within 10 minutes. You can ask for it again here."
     },
     "cutShort": "An update was cut off",
     "cutShortDesc": "The update to {{to}} did not finish. Stem finishes it, or puts the previous version back, a few minutes after this computer starts the next time. To do it now, run \"sudo stem update\" on it (on Windows, \"stem update\" as administrator).",

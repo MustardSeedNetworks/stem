@@ -111,6 +111,8 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/api/sse"
 	"github.com/MustardSeedNetworks/stem/internal/apitoken"
 	"github.com/MustardSeedNetworks/stem/internal/auth"
+	"github.com/MustardSeedNetworks/stem/internal/campaign"
+	"github.com/MustardSeedNetworks/stem/internal/device"
 	"github.com/MustardSeedNetworks/stem/internal/ifapproval"
 	"github.com/MustardSeedNetworks/stem/internal/license"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
@@ -202,12 +204,14 @@ type Server struct {
 	dataDir           string                              // Application data directory
 	instanceLock      *instance.Lock                      // Single-instance lock on dataDir, held from NewServer to Shutdown (#1336)
 	runGuard          *update.RunGuard                    // Run lock on dataDir, held while a run is active so `stem update` waits (ADR-0012)
-	runHoldsMu        sync.Mutex                          // Guards runHolds
+	runHoldsMu        sync.Mutex                          // Guards runHolds and runsFreeSince
 	campaign          string                              // The campaign that holds the runs, "" for none (holdRuns); statsMu guards it
 	runWaiters        []chan<- runstore.Record            // Who waits for the run in progress to end (awaitRun); statsMu guards it
 	lastRun           runstore.Record                     // The run that ended last, also one the history does not keep; statsMu guards it
 	runHolds          int                                 // Holds on runGuard taken by holdRunLock; 0 means no run is active
+	runsFreeSince     time.Time                           // When the last hold was released, or Stem started
 	updateMu          sync.Mutex                          // Serializes writes of the update opt-in and install request, which share temp files
+	noticed           noticedRequest                      // The waiting update request, since when Stem has seen it; updateMu guards it
 	updates           *update.Checker                     // Looks for a newer release while checking is on (ADR-0012)
 	pauser            reflectorPauser                     // Pauses an idle reflector for a pending install; its worker's alone
 	reflectorHooks    reflectorHooks                      // Test stand-ins for the dataplane reflector; zero in production
@@ -223,6 +227,10 @@ type Server struct {
 	runs              *runstore.Store                     // Ended runs, kept on disk
 	runWrites         sync.WaitGroup                      // Writes to runs still going to disk; Shutdown waits for them
 	apiTokens         *apitoken.Store                     // API tokens, kept as hashes
+	devices           *device.Store                       // The reflectors an operator saved
+	probeTimeout      time.Duration                       // Ends a probe that hangs; a field so tests need not wait for it
+	campaigns         *campaign.Store                     // Campaigns, kept on disk
+	activeCampaign    atomic.Pointer[activeCampaign]      // The campaign in progress, nil when there is none
 	background        *BackgroundComponents               // Run-scoped long-lived goroutines (reflector-stats SSE publisher); ordered Start/Stop (background.go)
 
 	// broadcastSession opens a session with the paired reflector.
@@ -400,6 +408,7 @@ func openCredentials(dataDir string) (credentials, error) {
 func (s *Server) initUpdates(creds credentials) error {
 	s.runGuard = update.NewRunGuard(s.dataDir)
 	s.stateTrust = creds.trust
+	s.runsFreeSince = time.Now()
 	s.startUpdate = updatepolicy.StartTrigger
 	updates, err := newUpdateChecker(s.dataDir, creds.manager.Claimed)
 	s.updates = updates
@@ -425,7 +434,7 @@ func newLockedServer(
 	// plaintext request with a 308 to https on the same port and serves it
 	// nothing else (httpserver.Listen).
 
-	s := &Server{publicOrigin: publicOrigin, passkeyGrants: recovery.NewGrants()}
+	s := &Server{publicOrigin: publicOrigin, passkeyGrants: recovery.NewGrants(), probeTimeout: probeTimeout}
 	s.sseBroadcaster = sse.New()
 	s.statsMu = sync.RWMutex{}
 	s.stats = &Stats{
@@ -776,6 +785,9 @@ func (s *Server) Shutdown() error {
 	// Create shutdown context with timeout.
 	ctx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 	defer cancel()
+
+	// End a campaign first: it would start the next device.
+	s.endCampaign(ctx, "", errCampaignShutdown)
 
 	// Stop Run-scoped background goroutines first and wait for them to exit,
 	// so the reflector-stats publisher stops reading the reflector executor

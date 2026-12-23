@@ -1,0 +1,62 @@
+// SPDX-License-Identifier: BUSL-1.1
+
+package support_test
+
+import (
+	"bytes"
+	"encoding/json"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/MustardSeedNetworks/stem/internal/auth"
+	"github.com/MustardSeedNetworks/stem/internal/campaign"
+	"github.com/MustardSeedNetworks/stem/internal/support"
+)
+
+func openCampaigns(t *testing.T, dir string) *campaign.Store {
+	t.Helper()
+	trust, err := auth.Trust(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store, err := campaign.Open(filepath.Join(dir, campaign.DirName), trust)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return store
+}
+
+func putCampaign(t *testing.T, dir, id string) {
+	t.Helper()
+	c := campaign.Campaign{
+		ID: id, StartAt: time.Now(), Tests: json.RawMessage(`[]`),
+	}
+	c.End(campaign.Completed, "", time.Now())
+	if err := openCampaigns(t, dir).Put(c); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A restore brings back the campaigns of the backup and keeps those since.
+func TestCampaignsSurviveABackupAndRestore(t *testing.T) {
+	t.Parallel()
+	source, target := t.TempDir(), t.TempDir()
+	putCampaign(t, source, "BACKED-UP")
+	writeTree(t, source, map[string]string{"update.json": `{}`})
+	putCampaign(t, target, "SINCE")
+
+	var archive bytes.Buffer
+	if err := support.Backup(source, &archive); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := support.Restore(&archive, target, restoreTime()); err != nil {
+		t.Fatal(err)
+	}
+	restored := openCampaigns(t, target)
+	for _, id := range []string{"BACKED-UP", "SINCE"} {
+		if c, err := restored.Get(id); err != nil || c.Status != campaign.Completed {
+			t.Errorf("campaign %s after the restore: %+v, %v", id, c.Summary, err)
+		}
+	}
+}

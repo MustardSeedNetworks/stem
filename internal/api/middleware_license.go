@@ -59,8 +59,11 @@ func (s *Server) sendRouteFeatureGate(w http.ResponseWriter, r *http.Request, fe
 		"tier", license.EffectiveTier(s.licenseManager).String(),
 	)
 	what := "This"
-	if feature == license.FeatureAPITokens {
+	switch feature {
+	case license.FeatureAPITokens:
 		what = "Using API tokens"
+	case license.FeatureCampaigns:
+		what = "Testing several devices"
 	}
 	writeError(w, r, apierr.New(apierr.Precondition,
 		what+" needs a Pro license, and this install does not have one.", s.proHint()))

@@ -40,6 +40,11 @@ func TestClassifyRunFailure(t *testing.T) {
 			errors.New("benchmark test rfc2544_throughput failed: " + dataplane.ErrThroughputNoPassingRate.Error()),
 			outcomeCriteriaNotMet.failure().Message, "criterion",
 		},
+		{
+			"peer switched off",
+			fmt.Errorf("configure measure dataplane: resolve next-hop MAC for 192.0.2.10: %w", dataplane.ErrNoNeighbor),
+			outcomeNoNeighbor.failure().Message, "switched on",
+		},
 		{"nothing transmitted", dataplane.ErrY1564NothingTransmitted, outcomeNothingSent.failure().Message, "MTU"},
 		{
 			"unrecognised",

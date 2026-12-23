@@ -1,0 +1,275 @@
+// SPDX-License-Identifier: BUSL-1.1
+
+package api
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"path/filepath"
+	"time"
+
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+	"github.com/MustardSeedNetworks/roots/pkg/httpserver/route"
+	"github.com/MustardSeedNetworks/roots/pkg/securedir"
+
+	"github.com/MustardSeedNetworks/stem/internal/campaign"
+	"github.com/MustardSeedNetworks/stem/internal/device"
+	"github.com/MustardSeedNetworks/stem/internal/license"
+	"github.com/MustardSeedNetworks/stem/internal/logging"
+	"github.com/MustardSeedNetworks/stem/internal/services/certify"
+	"github.com/MustardSeedNetworks/stem/internal/version"
+)
+
+// campaignCancelWait bounds how long a cancel request waits for the test in
+// progress to let go.
+const campaignCancelWait = 10 * time.Second
+
+// CampaignRequest is the body of POST /api/v1/campaigns.
+type CampaignRequest struct {
+	// DeviceIDs are the saved devices to test, in this order.
+	DeviceIDs []string `json:"deviceIds"`
+	// Interface is where to test from; empty is the selected one.
+	Interface string `json:"interface,omitempty"`
+	// Tests is the plan that runs against each device.
+	Tests []TestStepRequest `json:"tests"`
+}
+
+// CampaignList is the campaigns, newest first, without their devices.
+type CampaignList struct {
+	Campaigns []campaign.Summary `json:"campaigns"`
+	// Limit is how many campaigns Stem keeps; the oldest is removed first.
+	Limit int `json:"limit"`
+}
+
+func (s *Server) campaignRoutes() []route.Route {
+	return []route.Route{
+		{
+			Path:    "/api/v1/campaigns",
+			Handler: s.handleCampaigns,
+			Methods: []string{http.MethodGet, http.MethodPost},
+			Auth:    true,
+			CSRF:    true,
+			Feature: license.FeatureCampaigns,
+			Scope:   ScopeRun,
+			Limiter: limitAPI,
+		},
+		{
+			// Deleting cannot be undone, so an API token may not, as with runs.
+			Path:    "/api/v1/campaigns/{id}",
+			Handler: s.handleCampaign,
+			Methods: []string{http.MethodGet, http.MethodDelete},
+			Auth:    true,
+			CSRF:    true,
+			Scope:   ScopeRead,
+			Limiter: limitAPI,
+		},
+		{
+			// Stopping what is running never needs a licence.
+			Path:    "/api/v1/campaigns/{id}/cancel",
+			Handler: s.handleCampaignCancel,
+			Methods: []string{http.MethodPost},
+			Auth:    true,
+			CSRF:    true,
+			Scope:   ScopeRun,
+			Limiter: limitAPI,
+		},
+	}
+}
+
+// openCampaigns opens the campaigns under dataDir. Ones that cannot be read are
+// reported and the daemon runs on.
+func openCampaigns(dataDir string, trust securedir.Options) (*campaign.Store, error) {
+	abs, err := filepath.Abs(dataDir)
+	if err != nil {
+		return nil, err
+	}
+	dir := filepath.Join(abs, campaign.DirName)
+	campaigns, err := campaign.Open(dir, trust)
+	if err != nil {
+		logging.Error("the campaigns could not be read in full",
+			"event", "campaign.history_unreadable", "path", dir, "error", err)
+	}
+	return campaigns, nil
+}
+
+func (s *Server) handleCampaigns(w http.ResponseWriter, r *http.Request) {
+	if r.Method == http.MethodGet {
+		apierr.WriteJSON(w, r, logging.Get(), http.StatusOK,
+			CampaignList{Campaigns: s.campaigns.List(), Limit: campaign.Limit})
+		return
+	}
+	var req CampaignRequest
+	if !decodeJSONStrict(w, r, &req, maxRequestBodySize) {
+		return
+	}
+	by := s.startedBy(r)
+	planned, request, err := s.planCampaign(req, by)
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	started, err := s.startCampaign(planned, request, by)
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	apierr.WriteJSON(w, r, logging.Get(), http.StatusCreated, started)
+}
+
+// handleCampaign answers one campaign, or deletes it. Its stored runs stay.
+func (s *Server) handleCampaign(w http.ResponseWriter, r *http.Request) {
+	if r.Method == http.MethodDelete {
+		s.deleteCampaign(w, r)
+		return
+	}
+	c, err := s.campaigns.Get(r.PathValue("id"))
+	if err != nil {
+		writeError(w, r, errNoCampaign.WithCause(err))
+		return
+	}
+	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, c)
+}
+
+func (s *Server) deleteCampaign(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	if active := s.activeCampaign.Load(); active != nil && active.id == id {
+		writeError(w, r, errCampaignInUse)
+		return
+	}
+	err := s.campaigns.Delete(id)
+	if errors.Is(err, campaign.ErrNotFound) {
+		writeError(w, r, errNoCampaign.WithCause(err))
+		return
+	}
+	if err != nil {
+		writeError(w, r, storageError(err, "The removal of the campaign"))
+		return
+	}
+	logging.Info("Campaign deleted", "event", "campaign.deleted", "campaignId", id, "user", s.startedBy(r).account)
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// handleCampaignCancel ends a campaign and answers with what it came to.
+func (s *Server) handleCampaignCancel(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	ctx, cancel := context.WithTimeout(r.Context(), campaignCancelWait)
+	defer cancel()
+	ended := s.endCampaign(ctx, id, errCampaignCancelled)
+	c, err := s.campaigns.Get(id)
+	switch {
+	case err != nil:
+		writeError(w, r, errNoCampaign.WithCause(err))
+	case !ended:
+		writeError(w, r, errCampaignOver)
+	default:
+		apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, c)
+	}
+}
+
+var (
+	errNoCampaign = apierr.New(apierr.NotFound, "Stem holds no campaign with that ID.",
+		"It may have been removed to make room for newer ones. List the campaigns to see those there are.")
+	errCampaignInUse = apierr.New(apierr.Conflict, "The campaign is running, so it cannot be deleted.",
+		"Cancel it first, then delete it.")
+	errCampaignOver = apierr.New(apierr.Conflict, "The campaign is not running, so there is nothing to cancel.",
+		"Read the campaign to see how it ended.")
+)
+
+// planCampaign checks req as a start of its tests would be checked, once, so
+// that a plan no device could run is refused before the first of them.
+func (s *Server) planCampaign(
+	req CampaignRequest, by requester,
+) (campaign.Campaign, TestStartRequest, error) {
+	var none campaign.Campaign
+	request := TestStartRequest{Interface: req.Interface, Tests: req.Tests}
+	devices, err := s.campaignDevices(req.DeviceIDs)
+	if err != nil {
+		return none, request, err
+	}
+	plan, err := planRun(request)
+	if err != nil {
+		return none, request, err
+	}
+	for _, step := range plan.Steps {
+		if step.Module == moduleReflector {
+			return none, request, apierr.Invalid("tests", "A campaign cannot run the reflector.",
+				"Choose tests that send to a reflector.")
+		}
+		// The paired reflector answers it, whichever device's turn it is, so
+		// every device would get that reflector's result.
+		if step.TestType == certify.TestRFC2889Broadcast {
+			return none, request, apierr.Invalid("tests",
+				"A campaign cannot run the broadcast test: only the paired reflector answers it, not each device.",
+				"Leave it out here, and run it by itself on the Certify page.")
+		}
+	}
+	if request.Interface, err = s.checkRun(request, plan.Steps); err != nil {
+		return none, request, err
+	}
+	tests, err := json.Marshal(req.Tests)
+	if err != nil {
+		return none, request, fmt.Errorf("encode the campaign's plan: %w", err)
+	}
+	if len(tests) > campaign.MaxPlanBytes {
+		return none, request, apierr.Invalid("tests", "The test plan is too large to keep with a campaign.",
+			"Choose fewer tests.")
+	}
+	now := time.Now().UTC()
+	return campaign.Campaign{
+		ID:          rand.Text(),
+		Status:      campaign.Running,
+		StartAt:     now,
+		StartedAt:   now,
+		Interface:   request.Interface,
+		DeviceCount: len(devices),
+		StartedBy:   by.account,
+		APIToken:    by.token.Name,
+		APITokenID:  by.token.ID,
+		StemVersion: version.GetVersion(),
+		StemCommit:  version.GetCommit(),
+		Tests:       tests,
+		Devices:     devices,
+	}, request, nil
+}
+
+// campaignDevices are the saved devices with the given IDs, as they are now:
+// changing the list later does not change a campaign.
+func (s *Server) campaignDevices(ids []string) ([]campaign.Device, error) {
+	if len(ids) == 0 {
+		return nil, apierr.Invalid("deviceIds", "No device is chosen.", "Choose at least one saved device.")
+	}
+	seen := make(map[string]bool, len(ids))
+	devices := make([]campaign.Device, 0, min(len(ids), device.MaxDevices))
+	for _, id := range ids {
+		if seen[id] {
+			return nil, apierr.Invalid("deviceIds", "A device is chosen twice.", "Choose each device once.")
+		}
+		seen[id] = true
+		saved, err := s.devices.Get(id)
+		if errors.Is(err, device.ErrNotFound) {
+			return nil, errUnknownDevice.WithCause(err)
+		}
+		if err != nil {
+			return nil, s.deviceError(err)
+		}
+		if err = checkTestable(saved.Target); err != nil {
+			return nil, err
+		}
+		devices = append(devices, campaign.Device{
+			DeviceID: saved.ID,
+			Name:     saved.Name,
+			Address:  saved.Address,
+			Port:     saved.Port,
+			Identity: campaign.AddressOnly,
+			State:    campaign.Waiting,
+		})
+	}
+	return devices, nil
+}
+
+var errUnknownDevice = apierr.New(apierr.NotFound, "One of the chosen devices is not in the list.",
+	"It may have been removed. Refresh the list and choose again.").WithField("deviceIds")

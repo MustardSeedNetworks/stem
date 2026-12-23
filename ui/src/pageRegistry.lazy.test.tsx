@@ -26,6 +26,9 @@ vi.mock('./pages/MeasurePage', () => ({
 vi.mock('./pages/CertifyPage', () => ({
   CertifyPage: () => <div data-testid="stub-certify" />,
 }));
+vi.mock('./pages/DevicesPage', () => ({
+  DevicesPage: () => <div data-testid="stub-devices" />,
+}));
 vi.mock('./pages/HistoryPage', () => ({
   HistoryPage: () => <div data-testid="stub-history" />,
 }));
@@ -38,6 +41,7 @@ describe('usePages components', () => {
     ['/tests/trafficgen', 'stub-trafficgen'],
     ['/tests/measure', 'stub-measure'],
     ['/tests/certify', 'stub-certify'],
+    ['/devices', 'stub-devices'],
     ['/results', 'stub-history'],
   ])('%s renders its own page', async (path, testId) => {
     const { result } = renderHook(() => usePages());

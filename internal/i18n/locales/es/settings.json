@@ -106,7 +106,8 @@
       "run_active": "El último intento de actualización esperó a una prueba o un reflector en curso, {{at}}.",
       "reverted": "Se volvió de {{from}} a {{to}}, {{at}}.",
       "held": "La actualización automática omitió la versión que se revirtió, {{at}}. Instálela aquí cuando la quiera.",
-      "unsettled": "Una actualización a {{to}} está en curso desde {{at}}."
+      "unsettled": "Una actualización a {{to}} está en curso desde {{at}}.",
+      "not_taken": "La última solicitud de actualización se descartó, {{at}}: nada en este equipo la recogió en 10 minutos. Puede volver a solicitarla aquí."
     },
     "cutShort": "Una actualización quedó interrumpida",
     "cutShortDesc": "La actualización a {{to}} no terminó. Stem la termina, o vuelve a la versión anterior, unos minutos después del próximo arranque de este equipo. Para hacerlo ahora, ejecute \"sudo stem update\" en él (en Windows, \"stem update\" como administrador).",

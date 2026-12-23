@@ -156,5 +156,5 @@ func lookupARP(path, ifaceName string, target net.IP) (net.HardwareAddr, error) 
 	if scanErr := scanner.Err(); scanErr != nil {
 		return nil, scanErr
 	}
-	return nil, errors.New("neighbor is not reachable")
+	return nil, ErrNoNeighbor
 }

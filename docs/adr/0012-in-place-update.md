@@ -317,6 +317,14 @@ and never a test run:
   again in-process and logs `update.reflector_resumed` with the outcome. If
   nothing takes the request within 10 minutes, the daemon drops the request
   and resumes the reflector.
+- While a request waits, the daemon starts no new test, device probe, campaign
+  or reflector (409), so that short runs one after the other cannot keep the
+  trigger from the run lock. An install counts only while updates are on, and an
+  automatic one only while they are automatic and it names a newer release. If
+  nothing takes the request within 10 minutes of the last run's end, and of when
+  the daemon first saw it by its own monotonic clock, the daemon drops it, logs
+  `update.request_dropped` and records the outcome `not_taken`. A request left by
+  a crash is raised again once at startup.
 - While the reflector holds a newer install back, `GET /api/v1/update`
   reports `waitingFor`, and Settings > Updates says what the install waits
   for.

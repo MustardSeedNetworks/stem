@@ -270,6 +270,9 @@ func TestResumeAfterUpdateTimesOut(t *testing.T) {
 	if _, pending, err := update.PendingRequest(s.dataDir); err != nil || pending {
 		t.Fatalf("request pending = %v (%v): a resumed reflector would be paused again", pending, err)
 	}
+	if last, _, err := update.LoadStatus(s.dataDir); err != nil || last.Outcome != outcomeNotTaken {
+		t.Errorf("last attempt = %+v (%v), want the dropped request", last, err)
+	}
 }
 
 // assertResumed checks the pause is over and its marker gone. The test

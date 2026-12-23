@@ -1,0 +1,162 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/MustardSeedNetworks/stem/main/docs/schemas/api/campaign.schema.json",
+  "$ref": "#/$defs/Campaign",
+  "$defs": {
+    "Campaign": {
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "running",
+            "completed",
+            "cancelled",
+            "interrupted"
+          ]
+        },
+        "verdict": {
+          "type": "string",
+          "enum": [
+            "pass",
+            "fail",
+            "inconclusive",
+            "error"
+          ]
+        },
+        "reason": {
+          "type": "string"
+        },
+        "startAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "startedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "endedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "interface": {
+          "type": "string"
+        },
+        "deviceCount": {
+          "type": "integer"
+        },
+        "startedBy": {
+          "type": "string"
+        },
+        "apiToken": {
+          "type": "string"
+        },
+        "apiTokenId": {
+          "type": "string"
+        },
+        "stemVersion": {
+          "type": "string"
+        },
+        "stemCommit": {
+          "type": "string"
+        },
+        "tests": true,
+        "devices": {
+          "items": {
+            "$ref": "#/$defs/Device"
+          },
+          "type": "array"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "id",
+        "status",
+        "startAt",
+        "interface",
+        "deviceCount",
+        "stemVersion",
+        "stemCommit",
+        "tests",
+        "devices"
+      ]
+    },
+    "Device": {
+      "properties": {
+        "deviceId": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "address": {
+          "type": "string"
+        },
+        "port": {
+          "type": "integer"
+        },
+        "identity": {
+          "type": "string",
+          "enum": [
+            "address_only"
+          ]
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "waiting",
+            "probing",
+            "testing",
+            "tested",
+            "no_answer",
+            "failed",
+            "interrupted",
+            "not_run"
+          ]
+        },
+        "verdict": {
+          "type": "string",
+          "enum": [
+            "pass",
+            "fail",
+            "inconclusive",
+            "error"
+          ]
+        },
+        "reason": {
+          "type": "string"
+        },
+        "attempts": {
+          "type": "integer"
+        },
+        "runId": {
+          "type": "string"
+        },
+        "startedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "endedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "deviceId",
+        "name",
+        "address",
+        "port",
+        "identity",
+        "state",
+        "attempts"
+      ]
+    }
+  },
+  "title": "Campaign",
+  "description": "Campaign — generated from the Go struct in internal/api; refresh with `make schema` after struct changes."
+}

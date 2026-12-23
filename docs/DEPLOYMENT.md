@@ -236,6 +236,46 @@ could not save are lost when it stops.
 browser. They are not carried over. If you need them, export them from
 **Results** before you upgrade.
 
+### Saved devices
+
+**Devices** keeps up to 100 reflectors, each with a name, an IPv4 address and a
+UDP port. You enter them by hand: Stem does not search the network, and does not
+take host names or IPv6 addresses. A result for a saved device says which address
+answered, not which machine: nothing in a unicast test proves that.
+
+The list is `devices.json` in the data directory. It survives a restart and is
+in `stem backup`; `stem restore` replaces it. If the file cannot be read, Stem
+logs `event=device.list_unusable` and refuses to use or change the list until you
+restore a backup, or stop Stem, delete the file and start Stem again.
+
+### Campaigns
+
+A campaign runs one test plan against several saved devices, one at a time, and
+gives one result. Devices on one port share its line rate, so testing them side
+by side would measure each other. For each device Stem first sends a short UDP
+probe. A device that does not answer is skipped and tried once more at the end.
+A device that fails never stops the others. The campaign passes only if every
+device passed: a device that did not answer, or a test that concluded nothing,
+means that it did not.
+
+- While a campaign runs, no other test and no reflector can start, and an update
+  waits until it has ended. If this Stem's own reflector is running, a campaign
+  is refused until you stop the reflector.
+- The broadcast test cannot be part of a campaign. Only the reflector this Stem
+  is paired with answers it, so it says nothing about the other devices.
+- Cancelling a campaign, or stopping its test, ends it: the device whose turn it
+  was is `interrupted` and the ones after it are `not_run`. The same happens
+  when Stem stops. A campaign does not go on after a restart.
+- A campaign started with an API token ends when the token is revoked or expires.
+- Every device is labelled `address_only`: the result says which address
+  answered, not which reflector.
+
+Stem keeps the newest 100 campaigns in `campaigns/` under the data directory.
+Each holds what every device came to, so it can still be read when the runs it
+names are gone. `stem backup` includes them, and `stem restore` adds them to the
+ones on the host. Deleting a campaign leaves its runs in the history. If the folder cannot be read or written, Stem logs
+`event=campaign.history_unreadable` or `event=campaign.save_failed`.
+
 ### API tokens
 
 A script signs in to Stem with an API token instead of a browser session. API
@@ -672,8 +712,14 @@ headless install), and Settings offers three choices:
 
 Nothing calls out before first-run setup is complete, whatever the mode. An
 update never stops a test run: an Install pressed during a run, or an
-automatic install a run blocked, waits and starts as soon as the run ends. A
-reflector that is the only run and has reflected nothing for a minute is
+automatic install a run blocked, waits and starts as soon as the run ends.
+While it waits, Stem starts no new test, device check, campaign or reflector, so
+one after the other cannot hold it back. If nothing picks the update up within
+10 minutes, Stem drops the request, starts tests again, and says so under
+**Updates** and in the log (`update.request_dropped`). A request that was waiting
+when Stem crashed or the power failed is raised again when Stem starts.
+
+A reflector that is the only run and has reflected nothing for a minute is
 paused for a newer release and started again with the same settings
 afterwards.
 
@@ -854,9 +900,9 @@ command.
 | `stem status [--json]` | Reports whether the daemon is running and ready, from `/__version` and `/health/ready` |
 | `stem logs [-f] [-n N]` | Shows the end of the service log: the systemd journal on Linux, `<data directory>/logs/stem.log` on macOS; `--file` names any other log |
 | `stem support-bundle [-o FILE]` | Writes a redacted diagnostics archive for support; read it before sending |
-| `stem backup [-o FILE]` | Archives the daemon's state: administrator credential store (sealed account and its key), reflector and update settings, TLS pair, report signing key, license, published descriptor, run history |
+| `stem backup [-o FILE]` | Archives the daemon's state: administrator credential store (sealed account and its key), reflector and update settings, saved devices, TLS pair, report signing key, license, published descriptor, run history, campaigns |
 | `stem report verify FILE` | Checks that a PDF report is exactly the file a Stem signed, and prints the signing key's fingerprint |
-| `stem restore ARCHIVE` | Replaces the state from a backup and adds its runs to those on the host; refused while the daemon runs, and the previous state is kept beside the data directory |
+| `stem restore ARCHIVE` | Replaces the state from a backup and adds its runs and campaigns to those on the host; refused while the daemon runs, and the previous state is kept beside the data directory |
 | `stem version [--json]` | Prints the build; `--json` is the document the daemon serves at `/__version` |
 
 The web UI covers the same ground without a shell, under **Settings > Daemon**:

@@ -7,7 +7,7 @@
 // A backup carries the files the daemon itself keeps in its data directory and
 // nothing it regenerates: the administrator credential store (the sealed
 // account and the key that opens it), the reflector and update settings, the
-// TLS pair, the report signing key, the activation state, the published
+// device list, the TLS pair, the report signing key, the activation state, the published
 // descriptor and the run history. The instance lock, the run lock and the first-run and recovery
 // tokens stay out, both ways. They belong to a running process or grant access
 // by themselves, and a backup that carried them would turn a stolen archive
@@ -34,7 +34,9 @@ import (
 
 	"github.com/MustardSeedNetworks/stem/internal/apitoken"
 	"github.com/MustardSeedNetworks/stem/internal/auth"
+	"github.com/MustardSeedNetworks/stem/internal/campaign"
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
+	"github.com/MustardSeedNetworks/stem/internal/device"
 	"github.com/MustardSeedNetworks/stem/internal/license"
 	"github.com/MustardSeedNetworks/stem/internal/pairing"
 	"github.com/MustardSeedNetworks/stem/internal/report"
@@ -67,6 +69,7 @@ func stateFiles() []string {
 		pairing.File,
 		pairing.ReflectorFile,
 		"update.json",
+		device.FileName,
 		report.KeyRelPath,
 	}
 }
@@ -91,10 +94,10 @@ const archiveFileMode = 0o600
 // it writes can be restored.
 const (
 	megabyte      = 1 << 20
-	maxEntries    = 256 + runstore.Limit
+	maxEntries    = 256 + runstore.Limit + campaign.Limit
 	maxEntryBytes = runstore.MaxFileBytes
 	maxRunBytes   = 512 * megabyte
-	maxTotalBytes = 64*megabyte + maxRunBytes
+	maxTotalBytes = 64*megabyte + maxRunBytes + campaign.Limit*campaign.MaxFileBytes
 )
 
 // managed reports whether name, a slash-separated path relative to the data
@@ -103,12 +106,17 @@ func managed(name string) bool {
 	if slices.Contains(stateFiles(), name) {
 		return true
 	}
-	return strings.HasPrefix(name, stateDir+"/") || isRun(name)
+	return strings.HasPrefix(name, stateDir+"/") || isRun(name) || isCampaign(name)
 }
 
 func isRun(name string) bool {
 	file, inRuns := strings.CutPrefix(name, runstore.DirName+"/")
 	return inRuns && runstore.IsFile(file)
+}
+
+func isCampaign(name string) bool {
+	file, inCampaigns := strings.CutPrefix(name, campaign.DirName+"/")
+	return inCampaigns && campaign.IsFile(file)
 }
 
 // openDataDir opens the data directory as an [os.Root] without following a
@@ -189,7 +197,11 @@ func Backup(dataDir string, w io.Writer) error {
 	if err != nil {
 		return err
 	}
-	names = append(names, runs...)
+	campaigns, err := presentCampaigns(root)
+	if err != nil {
+		return err
+	}
+	names = slices.Concat(names, runs, campaigns)
 	slices.Sort(names)
 
 	backup := supportbundle.NewBackup(w)
@@ -226,6 +238,25 @@ func presentRuns(root *os.Root) ([]string, error) {
 	if size > maxRunBytes {
 		return nil, fmt.Errorf("the run history takes %d MB and a backup holds at most %d MB of it: "+
 			"export the largest runs from Results and delete them there", size/megabyte, maxRunBytes/megabyte)
+	}
+	return names, nil
+}
+
+// presentCampaigns lists the stored campaigns. Their number and size are bounded
+// by the store.
+func presentCampaigns(root *os.Root) ([]string, error) {
+	files, err := fs.ReadDir(root.FS(), campaign.DirName)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("list the campaigns: %w", err)
+	}
+	var names []string
+	for _, file := range files {
+		if file.Type().IsRegular() && campaign.IsFile(file.Name()) {
+			names = append(names, campaign.DirName+"/"+file.Name())
+		}
 	}
 	return names, nil
 }
@@ -275,8 +306,8 @@ type Restored struct {
 }
 
 // Restore replaces the daemon's state under dataDir with the archive read from
-// r, and returns where the previous state was kept. The archive's runs are added
-// to those already there: they are records of measurements, and one made since
+// r, and returns where the previous state was kept. The archive's runs and
+// campaigns are added to those already there: they are records of measurements, and one made since
 // the backup is as good as the ones in it. The daemon trims the history to its
 // limit when it starts.
 //
