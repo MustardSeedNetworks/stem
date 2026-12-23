@@ -74,7 +74,7 @@ func (s *Server) startCampaign(
 	}
 	if err = s.campaigns.Put(c); err != nil {
 		release()
-		_ = s.campaigns.Drop(c.ID)
+		_ = s.campaigns.Delete(c.ID)
 		return campaign.Campaign{}, storageError(err, "The campaign")
 	}
 	ctx, end := context.WithCancelCause(context.Background())

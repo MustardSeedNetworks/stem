@@ -57,10 +57,12 @@ func (s *Server) campaignRoutes() []route.Route {
 			Limiter: limitAPI,
 		},
 		{
+			// Deleting cannot be undone, so an API token may not, as with runs.
 			Path:    "/api/v1/campaigns/{id}",
 			Handler: s.handleCampaign,
-			Methods: []string{http.MethodGet},
+			Methods: []string{http.MethodGet, http.MethodDelete},
 			Auth:    true,
+			CSRF:    true,
 			Scope:   ScopeRead,
 			Limiter: limitAPI,
 		},
@@ -117,13 +119,37 @@ func (s *Server) handleCampaigns(w http.ResponseWriter, r *http.Request) {
 	apierr.WriteJSON(w, r, logging.Get(), http.StatusCreated, started)
 }
 
+// handleCampaign answers one campaign, or deletes it. Its stored runs stay.
 func (s *Server) handleCampaign(w http.ResponseWriter, r *http.Request) {
+	if r.Method == http.MethodDelete {
+		s.deleteCampaign(w, r)
+		return
+	}
 	c, err := s.campaigns.Get(r.PathValue("id"))
 	if err != nil {
 		writeError(w, r, errNoCampaign.WithCause(err))
 		return
 	}
 	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, c)
+}
+
+func (s *Server) deleteCampaign(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	if active := s.activeCampaign.Load(); active != nil && active.id == id {
+		writeError(w, r, errCampaignInUse)
+		return
+	}
+	err := s.campaigns.Delete(id)
+	if errors.Is(err, campaign.ErrNotFound) {
+		writeError(w, r, errNoCampaign.WithCause(err))
+		return
+	}
+	if err != nil {
+		writeError(w, r, storageError(err, "The removal of the campaign"))
+		return
+	}
+	logging.Info("Campaign deleted", "event", "campaign.deleted", "campaignId", id, "user", s.startedBy(r).account)
+	w.WriteHeader(http.StatusNoContent)
 }
 
 // handleCampaignCancel ends a campaign and answers with what it came to.
@@ -146,6 +172,8 @@ func (s *Server) handleCampaignCancel(w http.ResponseWriter, r *http.Request) {
 var (
 	errNoCampaign = apierr.New(apierr.NotFound, "Stem holds no campaign with that ID.",
 		"It may have been removed to make room for newer ones. List the campaigns to see those there are.")
+	errCampaignInUse = apierr.New(apierr.Conflict, "The campaign is running, so it cannot be deleted.",
+		"Cancel it first, then delete it.")
 	errCampaignOver = apierr.New(apierr.Conflict, "The campaign is not running, so there is nothing to cancel.",
 		"Read the campaign to see how it ended.")
 )

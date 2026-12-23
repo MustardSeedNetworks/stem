@@ -271,7 +271,7 @@ means that it did not.
 Stem keeps the newest 100 campaigns in `campaigns/` under the data directory.
 Each holds what every device came to, so it can still be read when the runs it
 names are gone. `stem backup` includes them, and `stem restore` adds them to the
-ones on the host. If the folder cannot be read or written, Stem logs
+ones on the host. Deleting a campaign leaves its runs in the history. If the folder cannot be read or written, Stem logs
 `event=campaign.history_unreadable` or `event=campaign.save_failed`.
 
 ### API tokens

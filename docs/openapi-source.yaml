@@ -324,6 +324,12 @@ operations:
       the device's stored run, which may have been deleted since. identity is
       address_only: the test does not prove which reflector answered.
     tags: [Campaigns]
+  DELETE /api/v1/campaigns/{id}:
+    summary: Delete one campaign
+    description: >
+      Its stored runs stay. Refused while the campaign is running. Needs no
+      license.
+    tags: [Campaigns]
   POST /api/v1/campaigns/{id}/cancel:
     summary: End a campaign
     description: >

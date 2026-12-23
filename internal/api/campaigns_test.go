@@ -462,3 +462,36 @@ func TestACampaignThatCannotRunIsRefusedBeforeTheFirstDevice(t *testing.T) {
 		t.Errorf("sent %v and stored %+v, want nothing", b.lab.order(), list.Campaigns)
 	}
 }
+
+// Deleting a campaign needs it to have ended, leaves its runs, and is not for
+// API tokens.
+func TestDeletingACampaign(t *testing.T) {
+	b := newCampaignBench(t)
+	b.hold("192.0.2.2")
+	started := b.start(t)
+	<-b.lab.holding
+	path := campaignsPath + "/" + started.ID
+	if w := deviceCall(t, b.s, b.token, http.MethodDelete, path, ""); w.Code != http.StatusConflict {
+		t.Errorf("while it runs: status %d, want 409: %s", w.Code, w.Body)
+	}
+	if w := deviceCall(t, b.s, b.token, http.MethodPost, path+"/cancel", ""); w.Code != http.StatusOK {
+		t.Fatalf("cancel: status %d: %s", w.Code, w.Body)
+	}
+	secret, _ := newToken(t, b.s, apitoken.Run)
+	if w := withToken(t, b.s, secret, http.MethodDelete, path, ""); w.Code != http.StatusForbidden {
+		t.Errorf("SECURITY: a run token deletes a campaign: status %d", w.Code)
+	}
+	b.s.UseLicenseForTest(unlicensed(t))
+	runs := len(storedRuns(t, b.s, b.token, "").Runs)
+	if w := deviceCall(t, b.s, b.token, http.MethodDelete, path, ""); w.Code != http.StatusNoContent {
+		t.Fatalf("delete: status %d: %s", w.Code, w.Body)
+	}
+	for _, method := range []string{http.MethodGet, http.MethodDelete} {
+		if w := deviceCall(t, b.s, b.token, method, path, ""); w.Code != http.StatusNotFound {
+			t.Errorf("%s after the delete: status %d, want 404", method, w.Code)
+		}
+	}
+	if left := len(storedRuns(t, b.s, b.token, "").Runs); left != runs || runs == 0 {
+		t.Errorf("%d stored runs after the delete, %d before", left, runs)
+	}
+}

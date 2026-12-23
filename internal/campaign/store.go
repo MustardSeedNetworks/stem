@@ -139,8 +139,8 @@ func (s *Store) Get(id string) (Campaign, error) {
 	return s.campaigns[at].Clone(), nil
 }
 
-// Drop forgets a campaign that never started.
-func (s *Store) Drop(id string) error {
+// Delete removes one campaign, or returns [ErrNotFound].
+func (s *Store) Delete(id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	at := s.indexLocked(id)
