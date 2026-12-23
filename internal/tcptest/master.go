@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"net/netip"
 	"sync"
 	"syscall"
 	"time"
@@ -59,10 +60,11 @@ func TimeNeeded(c Config) time.Duration {
 	return openWithin + settleFor + 2*(openWithin+c.duration()+2*settleFor)
 }
 
-// Dialer makes the session's connections from iface's own address, and on iface
-// alone where the operating system can hold them to it. That is Linux, the one system
-// that sends test frames.
-func Dialer(iface string) (*net.Dialer, error) {
+// Dialer makes connections to reflector, an address and a port, on iface alone where the
+// operating system can hold them to it. That is Linux, the one system that sends test
+// frames. They leave from iface's address in the reflector's network, or from the one that
+// the system chooses when it has none there.
+func Dialer(iface, reflector string) (*net.Dialer, error) {
 	device, err := net.InterfaceByName(iface)
 	if err != nil {
 		return nil, fmt.Errorf("read the test interface: %w", err)
@@ -71,19 +73,39 @@ func Dialer(iface string) (*net.Dialer, error) {
 	if err != nil {
 		return nil, fmt.Errorf("read the test interface's address: %w", err)
 	}
+	to, err := netip.ParseAddrPort(reflector)
+	if err != nil {
+		return nil, fmt.Errorf("read the reflector's address: %w", err)
+	}
+	from, found := sourceFor(to.Addr(), addresses)
+	if !found {
+		return nil, fmt.Errorf("the test interface %s: %w", iface, ErrNoAddress)
+	}
+	dialer := &net.Dialer{Control: func(_, _ string, raw syscall.RawConn) error {
+		return control(raw, func(fd int) error { return bindToDevice(fd, iface) })
+	}}
+	if from.IsValid() {
+		dialer.LocalAddr = net.TCPAddrFromAddrPort(netip.AddrPortFrom(from, 0))
+	}
+	return dialer, nil
+}
+
+// sourceFor is the address of an interface in the smallest of its networks that has to in
+// it, the zero one when none has. It reports false without any IPv4 address.
+func sourceFor(to netip.Addr, addresses []net.Addr) (netip.Addr, bool) {
+	var from netip.Addr
+	found, smallest := false, -1
 	for _, address := range addresses {
-		network, ok := address.(*net.IPNet)
-		if !ok || network.IP.To4() == nil {
+		network, err := netip.ParsePrefix(address.String())
+		if err != nil || !network.Addr().Is4() {
 			continue
 		}
-		return &net.Dialer{
-			LocalAddr: &net.TCPAddr{IP: network.IP},
-			Control: func(_, _ string, raw syscall.RawConn) error {
-				return control(raw, func(fd int) error { return bindToDevice(fd, iface) })
-			},
-		}, nil
+		found = true
+		if network.Contains(to.Unmap()) && network.Bits() > smallest {
+			from, smallest = network.Addr(), network.Bits()
+		}
 	}
-	return nil, fmt.Errorf("the test interface %s: %w", iface, ErrNoAddress)
+	return from, found
 }
 
 // ErrNoAddress is an interface that no connection can be made from.

@@ -21,6 +21,8 @@ near=stem-e2e0
 far=stem-e2e1
 netns=stem-e2e-peer
 near_ip=192.0.2.1
+# The test port's first address, in a network that the reflector has no way back to.
+near_ip_elsewhere=198.51.100.1
 far_ip=192.0.2.2
 # The same reflector under a second address, for a campaign of two devices.
 far_ip2=192.0.2.3
@@ -74,6 +76,7 @@ sudo ip link add "$near" type veth peer name "$far" netns "$netns"
 # The kernel would give the link an IPv6 address a second after it comes up, and
 # Chrome aborts a page load in progress when the host's addresses change.
 sudo ip link set "$near" addrgenmode none
+sudo ip addr add "$near_ip_elsewhere/24" dev "$near"
 sudo ip addr add "$near_ip/29" dev "$near"
 sudo ip link set "$near" up
 # A veth claims 10 Gb/s, which no software generator fills with small frames, and

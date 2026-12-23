@@ -249,7 +249,7 @@ type Server struct {
 	checkReflector func(ctx context.Context, iface string, code pairing.Code) (refsession.State, error)
 	// dialFrom makes a paired reflector's connections leave by the port that the test
 	// frames leave by: at the same address on another port there may be another machine.
-	dialFrom func(iface string) (*net.Dialer, error)
+	dialFrom func(iface, reflector string) (*net.Dialer, error)
 	// reflectorSession opens a session with the paired reflector.
 	reflectorSession func(target runDevice, testType string, cfg *modtypes.TestConfig) (pairedSession, error)
 

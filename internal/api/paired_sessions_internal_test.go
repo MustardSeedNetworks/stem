@@ -285,7 +285,7 @@ func TestAPairedTestIsRefusedByASlowerReflector(t *testing.T) {
 	}
 }
 
-func fromAnywhere(string) (*net.Dialer, error) { return &net.Dialer{}, nil }
+func fromAnywhere(string, string) (*net.Dialer, error) { return &net.Dialer{}, nil }
 
 // countingExecutor counts the tests that were started.
 type countingExecutor struct{ ran int }
@@ -611,14 +611,16 @@ func TestEveryTestOfAPairedDeviceRequiresItsCertificate(t *testing.T) {
 func TestTheProofLeavesByTheTestInterface(t *testing.T) {
 	d := savedTwoDevices(t)
 	var from []string
-	d.s.dialFrom = func(iface string) (*net.Dialer, error) {
-		from = append(from, iface)
-		return nil, tcptest.ErrNoAddress
+	d.s.dialFrom = func(iface, _ string) (*net.Dialer, error) {
+		return &net.Dialer{Control: func(string, string, syscall.RawConn) error {
+			from = append(from, iface)
+			return errors.New("not in this test")
+		}}, nil
 	}
 	for _, testType := range []string{certify.TestTCPThroughput, certify.TestRFC2889Broadcast, "rfc2544_throughput"} {
 		from = nil
 		_, steps := d.runTwo(t, testType, d.oslo.Address, func() { t.Errorf("SECURITY: %s ran unproven", testType) })
-		if !slices.Equal(from, []string{d.iface}) || steps[0].Error != "The test interface has no IPv4 address." {
+		if !slices.Equal(from, []string{d.iface}) || steps[0].Error != "The paired reflector could not be reached." {
 			t.Errorf("%s: proof over %v, want %s; %q", testType, from, d.iface, steps[0].Error)
 		}
 	}
@@ -649,6 +651,7 @@ func TestAFailedSessionSaysWhatToDo(t *testing.T) {
 		return sessionRefused(&refsession.RefusedError{Reason: why, Limit: 3600}, "192.0.2.10:3842")
 	}
 	for want, err := range map[string]error{
+		"has no IPv4 address":        sessionRefused(tcptest.ErrNoAddress, "192.0.2.10:3842"),
 		"could not be reached":       sessionRefused(context.DeadlineExceeded, "192.0.2.10:3842"),
 		"is not the one you paired":  sessionRefused(refsession.ErrOtherReflector, "192.0.2.10:3842"),
 		"does not accept":            refused(refsession.ReasonCredentials),

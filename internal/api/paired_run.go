@@ -160,7 +160,7 @@ func (s *Server) openSessionWith(
 	paired pairing.DevicePairing, testType string, cfg *modtypes.TestConfig,
 ) (pairedSession, error) {
 	code := paired.At(cfg.Peer)
-	dialer, err := s.dialFrom(cfg.Interface)
+	dialer, err := s.dialFrom(cfg.Interface, code.Address)
 	if err != nil {
 		return nil, sessionRefused(err, code.Address)
 	}
