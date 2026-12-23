@@ -301,7 +301,8 @@ func TestATestWhoseSessionEndedHasNoResult(t *testing.T) {
 	s := &Server{}
 	s.reflectorSession = func(runDevice, string, *modtypes.TestConfig) (pairedSession, error) { return session, nil }
 	exec := &recordingExecutor{cancelled: make(chan struct{})}
-	result, err := s.executeOne(exec, runDevice{}, certify.TestRFC2889Broadcast, &modtypes.TestConfig{Params: map[string]any{}})
+	cfg := &modtypes.TestConfig{Params: map[string]any{}}
+	result, err := s.executeOne(exec, runDevice{}, certify.TestRFC2889Broadcast, cfg)
 	if result != nil || err == nil || !strings.Contains(stepFailureText(err), "code replaced") {
 		t.Errorf("result %v, err %v; want no result and the reason", result, err)
 	}

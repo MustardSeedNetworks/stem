@@ -18,6 +18,7 @@ import (
 	"testing"
 
 	"github.com/MustardSeedNetworks/roots/pkg/credstore"
+
 	"github.com/MustardSeedNetworks/stem/internal/apitoken"
 	"github.com/MustardSeedNetworks/stem/internal/pairing"
 	"github.com/MustardSeedNetworks/stem/internal/support"
@@ -194,29 +195,35 @@ func TestBundleCarriesNoDeviceSecretInAnyForm(t *testing.T) {
 		"base64url, padded":  base64.URLEncoding.EncodeToString(raw),
 		"hex":                hex.EncodeToString(raw),
 		"upper-case hex":     fmt.Sprintf("%X", raw),
-		"numbers":            fmt.Sprint(raw),
+		"numbers":            fmt.Sprintf("%d", raw),
 		"JSON numbers":       string(list),
 		"pairing code":       encoded,
 	}
-	const apiToken = apitoken.Prefix + "0123456789abcdefABCDEF"
 	for name, form := range forms {
-		t.Run(name, func(t *testing.T) {
-			text := "seen " + form + " here"
-			var archive bytes.Buffer
-			if writeErr := support.WriteBundle(support.BundleOptions{
-				DataDir: dir, Log: []byte(text + "\nand " + apiToken), Status: []byte(text), Now: restoreTime(),
-			}, &archive); writeErr != nil {
-				t.Fatal(writeErr)
-			}
-			for file, body := range unpack(t, archive.Bytes()) {
-				if strings.Contains(body, strings.Trim(form, `"[]=`)) || strings.Contains(body, apiToken) {
-					t.Errorf("SECURITY: %s: %q", file, body)
-				}
-				if file == "logs/stem.log" && !strings.HasPrefix(body, "seen ") {
-					t.Errorf("the log lost its other words: %q", body)
-				}
-			}
-		})
+		t.Run(name, func(t *testing.T) { requireScrubbed(t, dir, form) })
+	}
+}
+
+// requireScrubbed makes a bundle whose log and status hold form, and an API token
+// in the log, and fails if either is in it.
+func requireScrubbed(t *testing.T, dir, form string) {
+	t.Helper()
+	const apiToken = apitoken.Prefix + "0123456789abcdefABCDEF"
+	text := "seen " + form + " here"
+	var archive bytes.Buffer
+	if err := support.WriteBundle(support.BundleOptions{
+		DataDir: dir, Log: []byte(text + "\nand " + apiToken), Status: []byte(text), Now: restoreTime(),
+	}, &archive); err != nil {
+		t.Fatal(err)
+	}
+	files := unpack(t, archive.Bytes())
+	for file, body := range files {
+		if strings.Contains(body, strings.Trim(form, `"[]=`)) || strings.Contains(body, apiToken) {
+			t.Errorf("SECURITY: %s: %q", file, body)
+		}
+	}
+	if log := files["logs/stem.log"]; !strings.HasPrefix(log, "seen ") {
+		t.Errorf("the log lost its other words: %q", log)
 	}
 }
 

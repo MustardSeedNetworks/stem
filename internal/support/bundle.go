@@ -244,7 +244,7 @@ func devicePairingSecrets(root *os.Root, names []string) []string {
 // byteForms are the ways to write a value that is bytes: itself, base64 with each
 // alphabet and without padding, hexadecimal, and lists of numbers.
 func byteForms(raw []byte) []string {
-	numbers := fmt.Sprint(raw)
+	numbers := fmt.Sprintf("%d", raw)
 	return []string{
 		string(raw),
 		base64.StdEncoding.EncodeToString(raw), base64.RawStdEncoding.EncodeToString(raw),
