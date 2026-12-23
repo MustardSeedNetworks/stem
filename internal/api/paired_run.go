@@ -8,11 +8,15 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 
+	"github.com/MustardSeedNetworks/stem/internal/device"
+	"github.com/MustardSeedNetworks/stem/internal/pairing"
 	"github.com/MustardSeedNetworks/stem/internal/refsession"
 	"github.com/MustardSeedNetworks/stem/internal/services/certify"
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
@@ -80,25 +84,31 @@ func (s *Server) lineRateMbps(iface string) float64 {
 	return float64(cmp.Or(s.lineRate(iface), unknownLineRate)) / bitsPerMegabit
 }
 
-// openPairedSession asks the paired reflector to serve one execution of a test.
+// openPairedSession asks the reflector paired at the run's peer to serve one
+// execution of a test.
 func (s *Server) openPairedSession(testType string, cfg *modtypes.TestConfig) (pairedSession, error) {
-	code, err := s.pairings.Reflector()
+	paired, err := s.pairingAt(cfg.Peer, cfg.PeerPort)
 	if err != nil {
-		return nil, fmt.Errorf("read the paired reflector: %w", err)
+		return nil, &sessionError{
+			failure: runFailure{Message: "The device at " + cfg.Peer + " is no longer paired.", Hint: pairAgain},
+			cause:   "read the pairing of the device: " + err.Error(),
+		}
 	}
-	// The result is recorded under the run's peer, so that is where the paired
-	// reflector has to be, whatever address the code names.
-	_, port, err := net.SplitHostPort(code.Address)
-	if err != nil {
-		return nil, fmt.Errorf("read the paired reflector's address: %w", err)
-	}
-	code.Address = net.JoinHostPort(cfg.Peer, port)
+	return s.openSessionWith(paired, testType, cfg)
+}
+
+func (s *Server) openSessionWith(
+	paired pairing.DevicePairing, testType string, cfg *modtypes.TestConfig,
+) (pairedSession, error) {
+	code := paired.At(cfg.Peer)
 	dialer := &net.Dialer{}
 	request := refsession.Request{Test: refsession.TestBroadcast, RateMbps: s.lineRateMbps(cfg.Interface)}
 	if testType == certify.TestTCPThroughput {
-		if dialer, err = tcptest.Dialer(cfg.Interface); err != nil {
+		bound, err := tcptest.Dialer(cfg.Interface)
+		if err != nil {
 			return nil, err
 		}
+		dialer = bound
 		request = s.tcpRequest(cfg)
 	} else {
 		iface, ifaceErr := net.InterfaceByName(cfg.Interface)
@@ -129,21 +139,36 @@ func (s *Server) tcpRequest(cfg *modtypes.TestConfig) refsession.Request {
 	return request
 }
 
-// requirePairing refuses a test that needs a paired reflector when there is none,
-// before any of the run has started.
-func (s *Server) requirePairing(testType string) error {
-	if !certify.NeedsPairing(testType) {
+// pairingAt is the pairing of the device saved at the peer. Its certificate, not the
+// address, decides whether the right reflector answers there.
+func (s *Server) pairingAt(peer string, port uint16) (pairing.DevicePairing, error) {
+	target, err := s.devices.At(peer, port)
+	if err != nil {
+		return pairing.DevicePairing{}, err
+	}
+	return s.pairings.Device(target.ID)
+}
+
+// requirePairing refuses a run with a test that needs a paired reflector when none
+// is saved at the peer, before any of the run has started.
+func (s *Server) requirePairing(plan *runPlan) error {
+	if !slices.ContainsFunc(plan.Steps, func(step RunPlanStep) bool { return certify.NeedsPairing(step.TestType) }) {
 		return nil
 	}
-	if _, err := s.pairings.Reflector(); err != nil {
-		return apierr.Wrap(
-			err,
-			apierr.InvalidInput,
-			"This test needs a reflector that this computer is paired with.",
-			"Make a pairing code on the reflector's Reflector page, then enter it here on the Certify page.",
-		).WithField("tests")
+	_, err := s.pairingAt(plan.Peer, plan.PeerPort)
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, device.ErrNotFound):
+		return apierr.Wrap(err, apierr.InvalidInput, "This test needs a paired reflector, and no device is saved at "+
+			net.JoinHostPort(plan.Peer, strconv.Itoa(int(plan.PeerPort)))+".",
+			"Save the device and pair it on the Devices page.").WithField("peer")
+	case errors.Is(err, device.ErrUnusable):
+		return s.deviceError(err)
+	default:
+		return apierr.Wrap(err, apierr.InvalidInput, "This test needs a paired reflector, and the device at "+
+			plan.Peer+" is not paired.", pairAgain).WithField("peer")
 	}
-	return nil
 }
 
 // sessionError is why a test had no session with the paired reflector, in words
@@ -164,7 +189,7 @@ func stepFailureText(err error) string {
 	return "Test execution failed"
 }
 
-const pairAgain = "Make a new pairing code on the reflector's Reflector page, then enter it here on the Certify page."
+const pairAgain = "Make a new pairing code on the reflector's Reflector page, then enter it here on the Devices page."
 
 // sessionRefused explains a session that could not be opened.
 func sessionRefused(err error, address string) error {

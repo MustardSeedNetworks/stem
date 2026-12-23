@@ -67,7 +67,6 @@ func stateFiles() []string {
 		"auth/credential.key",
 		"reflector.json",
 		pairing.File,
-		pairing.ReflectorFile,
 		"update.json",
 		device.FileName,
 		report.KeyRelPath,
@@ -401,7 +400,7 @@ func Restore(r io.Reader, dataDir string, now time.Time) (Restored, error) {
 
 // stage reads the archive into swap and returns the names it carries. A member
 // that is not part of a stem backup refuses the archive, whether it is hostile
-// or merely not a stem backup.
+// or merely not a stem backup. A pairing file Stem does not know is left out.
 func stage(
 	r io.Reader, root *os.Root, swap *supportbundle.Swap, trust securedir.Options,
 ) ([]string, error) {
@@ -409,12 +408,14 @@ func stage(
 	limits := supportbundle.Limits{Entries: maxEntries, EntryBytes: maxEntryBytes, TotalBytes: maxTotalBytes}
 	err := supportbundle.Read(r, limits, func(entry supportbundle.Entry) error {
 		if !managed(entry.Name) {
+			if pairing.InDir(entry.Name) {
+				return nil // nothing would read it, and it may hold a secret
+			}
 			return fmt.Errorf("%w: %s is not part of a stem backup", supportbundle.ErrArchive, entry.Name)
 		}
 		var writeErr error
 		switch {
-		case slices.Contains([]string{tlsKey, pairing.File, pairing.ReflectorFile}, entry.Name),
-			isDevicePairing(entry.Name):
+		case entry.Name == tlsKey, entry.Name == pairing.File, isDevicePairing(entry.Name):
 			writeErr = swap.WriteKey(root, entry.Name, entry.Body, trust)
 		default:
 			writeErr = swap.Write(root, entry.Name, entry.Body, archiveFileMode)

@@ -21,9 +21,18 @@ const maxDeviceRequestBody = 4 << 10
 
 // DeviceList is the saved reflectors, by name.
 type DeviceList struct {
-	Devices []device.Device `json:"devices"`
+	Devices []SavedDevice `json:"devices"`
 	// Limit is how many devices there can be.
 	Limit int `json:"limit"`
+}
+
+// SavedDevice is a device with how sure Stem can be of its reflector.
+type SavedDevice struct {
+	device.Device
+
+	// Pairing is absent for a device that is not paired: whatever answers at its
+	// address is tested.
+	Pairing *DevicePairing `json:"pairing,omitempty"`
 }
 
 // deviceRoutes serve the list of reflectors to test. An API token with the run
@@ -85,7 +94,11 @@ func (s *Server) handleDevices(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, s.deviceError(err))
 		return
 	}
-	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, DeviceList{Devices: devices, Limit: device.MaxDevices})
+	saved := make([]SavedDevice, len(devices))
+	for i, d := range devices {
+		saved[i] = SavedDevice{Device: d, Pairing: s.devicePairing(d.ID)}
+	}
+	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, DeviceList{Devices: saved, Limit: device.MaxDevices})
 }
 
 func (s *Server) addDevice(w http.ResponseWriter, r *http.Request) {
@@ -134,6 +147,8 @@ func (s *Server) handleDevice(w http.ResponseWriter, r *http.Request) {
 // removeDevice takes the device off the list, and its pairing with it. The pairing
 // goes first: a secret must not stay behind for a device nobody sees.
 func (s *Server) removeDevice(id string) (device.Device, error) {
+	s.devicePairingMu.Lock()
+	defer s.devicePairingMu.Unlock()
 	if _, err := s.devices.Get(id); err != nil {
 		return device.Device{}, err
 	}

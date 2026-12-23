@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -187,9 +188,9 @@ func TestAReflectorThatCannotStopAnsweringIsStopped(t *testing.T) {
 	eventually(t, "still running, and answering", func() bool { return !f.IsRunning() })
 }
 
-// An operator can type one address and be paired with a reflector at another. The
-// result is recorded under the address typed, so only the reflector there counts.
-func TestABroadcastSessionOpensAtTheRunsPeer(t *testing.T) {
+// A result is recorded under the peer, so only the reflector that is paired there
+// counts, whatever address its code was made for.
+func TestAPairedSessionNeedsTheReflectorAtThePeer(t *testing.T) {
 	interfaces, err := net.Interfaces()
 	if err != nil {
 		t.Fatal(err)
@@ -198,44 +199,45 @@ func TestABroadcastSessionOpensAtTheRunsPeer(t *testing.T) {
 	if wired < 0 {
 		t.Skip("no interface has a MAC address to send from")
 	}
-	paired, other := &broadcastReflector{}, &broadcastReflector{}
-	code, otherCode := pairedWith(t, paired), pairedWith(t, other)
-	port := func(c pairing.Code) string {
-		_, p, splitErr := net.SplitHostPort(c.Address)
-		if splitErr != nil {
-			t.Fatal(splitErr)
-		}
-		return p
-	}
-	run := func(t *testing.T, address string) (*countingExecutor, error) {
-		t.Helper()
-		s := &Server{pairings: pairing.NewStore(t.TempDir(), securedir.Options{})}
-		s.reflectorSession = s.openPairedSession
-		saved := code
-		saved.Address = address
-		if saveErr := s.pairings.SaveReflector(saved); saveErr != nil {
-			t.Fatal(saveErr)
-		}
-		exec := &countingExecutor{}
-		_, runErr := s.executeOne(exec, certify.TestRFC2889Broadcast, &modtypes.TestConfig{
-			Interface: interfaces[wired].Name, Peer: "127.0.0.1", Params: map[string]any{"frame_size": uint32(64)},
-		})
-		return exec, runErr
-	}
+	for testType, iface := range map[string]string{
+		certify.TestRFC2889Broadcast: interfaces[wired].Name, certify.TestTCPThroughput: loopbackInterface(t),
+	} {
+		t.Run(testType, func(t *testing.T) {
+			other := &broadcastReflector{}
+			there, elsewhere := pairedWith(t, &broadcastReflector{}), pairedWith(t, other)
+			// run pairs with fingerprint and secret of code, at the port of the reflector there.
+			run := func(code, at pairing.Code) (*countingExecutor, error) {
+				_, port, splitErr := net.SplitHostPort(at.Address)
+				if splitErr != nil {
+					t.Fatal(splitErr)
+				}
+				paired := pairing.DevicePairing{Fingerprint: code.Fingerprint, Port: port, Secret: code.Secret}
+				s := &Server{}
+				s.reflectorSession = func(testType string, cfg *modtypes.TestConfig) (pairedSession, error) {
+					return s.openSessionWith(paired, testType, cfg)
+				}
+				exec := &countingExecutor{}
+				_, runErr := s.executeOne(exec, testType, &modtypes.TestConfig{
+					Interface: iface, Peer: "127.0.0.1",
+					Params: map[string]any{"frame_size": uint32(64), "bottleneck_mbps": 100.0},
+				})
+				return exec, runErr
+			}
 
-	// The code was made for an address that is not this run's peer.
-	if exec, runErr := run(t, net.JoinHostPort("192.0.2.77", port(code))); runErr != nil || exec.ran != 1 {
-		t.Errorf("the paired reflector is at the peer: ran %d times, %v", exec.ran, runErr)
-	}
-	exec, runErr := run(t, net.JoinHostPort("192.0.2.77", port(otherCode)))
-	if exec.ran != 0 {
-		t.Error("another reflector is at the peer, and the test ran")
-	}
-	if text := stepFailureText(runErr); !strings.Contains(text, "127.0.0.1 is not the one you paired with") {
-		t.Errorf("another reflector is at the peer: %q", text)
-	}
-	if other.answering() != (refsession.FrameKey{}) {
-		t.Error("the other reflector was given a session")
+			if exec, runErr := run(there, there); runErr != nil || exec.ran != 1 {
+				t.Errorf("the paired reflector is at the peer: ran %d times, %v", exec.ran, runErr)
+			}
+			exec, runErr := run(there, elsewhere)
+			if exec.ran != 0 {
+				t.Error("another reflector is at the peer, and the test ran")
+			}
+			if text := stepFailureText(runErr); !strings.Contains(text, "127.0.0.1 is not the one you paired with") {
+				t.Errorf("another reflector is at the peer: %q", text)
+			}
+			if other.answering() != (refsession.FrameKey{}) {
+				t.Error("the other reflector was given a session")
+			}
+		})
 	}
 }
 
@@ -247,6 +249,17 @@ func (e *countingExecutor) Execute(string, *modtypes.TestConfig) (*modtypes.Resu
 	return &modtypes.Result{}, nil
 }
 func (*countingExecutor) Close() {}
+
+// grantedSession is a session with a reflector that is not there.
+type grantedSession struct{}
+
+func (grantedSession) Key() refsession.FrameKey { return refsession.FrameKey{1} }
+func (grantedSession) Done() <-chan struct{}    { return nil }
+func (grantedSession) Why() refsession.Reason   { return "" }
+func (grantedSession) Close() error             { return nil }
+func (grantedSession) OpenStream(context.Context, func(syscall.RawConn) error) (net.Conn, error) {
+	return nil, net.ErrClosed
+}
 
 // endedSession is over before the test it was opened for.
 type endedSession struct {
@@ -290,38 +303,6 @@ func TestATestWhoseSessionEndedHasNoResult(t *testing.T) {
 	}
 	if exec.session != (refsession.FrameKey{7}) || !session.closed {
 		t.Errorf("ran in session %v, closed %t; want 7 and closed", exec.session, session.closed)
-	}
-}
-
-// The connections cross the path under test: they go to the run's peer, whatever
-// address the pairing code names, and only the paired reflector will do there.
-func TestATCPSessionOpensAtTheRunsPeer(t *testing.T) {
-	loopback := loopbackInterface(t)
-	paired, other := pairedWith(t, &broadcastReflector{}), pairedWith(t, &broadcastReflector{})
-	open := func(at pairing.Code) error {
-		s := &Server{pairings: pairing.NewStore(t.TempDir(), securedir.Options{})}
-		_, port, err := net.SplitHostPort(at.Address)
-		if err != nil {
-			t.Fatal(err)
-		}
-		saved := paired
-		saved.Address = net.JoinHostPort("192.0.2.77", port)
-		if err = s.pairings.SaveReflector(saved); err != nil {
-			t.Fatal(err)
-		}
-		session, err := s.openPairedSession(certify.TestTCPThroughput, &modtypes.TestConfig{
-			Interface: loopback, Peer: "127.0.0.1", Params: map[string]any{"bottleneck_mbps": 100.0},
-		})
-		if err != nil {
-			return err
-		}
-		return session.Close()
-	}
-	if err := open(paired); err != nil {
-		t.Errorf("the paired reflector is at the peer: %v", err)
-	}
-	if text := stepFailureText(open(other)); !strings.Contains(text, "127.0.0.1 is not the one you paired with") {
-		t.Errorf("another reflector is at the peer: %q", text)
 	}
 }
 

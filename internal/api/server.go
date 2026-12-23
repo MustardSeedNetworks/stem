@@ -195,6 +195,7 @@ type Server struct {
 	passkeys          *passkey.Service                    // nil when the WebAuthn origin is not a valid relying party
 	passkeyCeremonies *passkey.Store                      // pending passkey ceremonies, each bound to its browser
 	pairings          *pairing.Store                      // Both halves of pairing with a reflector, under <dataDir>/session (ADR-0017)
+	devicePairingMu   sync.Mutex                          // held while a device is paired or removed, so no pairing outlives its device
 	refSessions       *refsession.Host                    // This reflector's paired session listener
 	sessionAddr       string                              // where the session port listens, for tests; empty for every address on sessionPort
 	setupCodes        *setupcode.Manager                  // one-time first-run setup code under <dataDir>/setup

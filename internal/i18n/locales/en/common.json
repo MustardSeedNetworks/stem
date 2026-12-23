@@ -431,13 +431,24 @@
   },
   "paired": {
     "title": "Paired reflector",
-    "description": "Broadcast forwarding, and tests over real TCP connections, need a reflector that this test master is paired with.",
-    "with": "Paired with {{address}}",
-    "forget": "Forget this reflector",
-    "forgetNote": "Forgetting it here does not stop the code from working. To do that, replace the code or turn pairing off on the reflector.",
+    "description": "Broadcast forwarding and TCP throughput run only with the reflector that the device at the peer's address is paired with.",
+    "yes": "Paired",
+    "no": "Not paired",
+    "damaged": "Pairing unreadable",
+    "damagedHint": "The saved pairing cannot be read, so no test uses it. Pair the device again.",
+    "noPeer": "Enter the reflector's address as the peer.",
+    "notSaved": "No device is saved at {{peer}}. Save it on the Devices page, then pair it.",
+    "openDevices": "Open Devices",
+    "pair": "Pair",
+    "pairNamed": "Pair {{name}}",
+    "dialogTitle": "Pair {{name}}",
+    "dialogBody": "Afterwards, broadcast forwarding and TCP throughput run for this device only if this reflector is at its address.",
     "codeLabel": "Pairing code",
     "codeHint": "Make one on the reflector, on its Reflector page.",
     "passwordHint": "Confirms that an administrator chooses the reflector.",
-    "pair": "Pair"
+    "forget": "Forget pairing",
+    "forgetNamed": "Forget the pairing of {{name}}",
+    "forgetTitle": "Forget the pairing of {{name}}?",
+    "forgetNote": "Forgetting it here does not stop the code from working. To do that, replace the code or turn pairing off on the reflector."
   }
 }

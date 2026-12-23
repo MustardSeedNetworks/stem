@@ -2,25 +2,14 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiFailure } from '../lib/apiError';
-import {
-  endPairing,
-  forgetReflector,
-  makePairingCode,
-  pairWithReflector,
-  readPairedReflector,
-  readPairing,
-} from '../lib/pairing';
+import { endPairing, makePairingCode, readPairing } from '../lib/pairing';
 import type { ReflectorPairing as Pairing } from '../types/generated/reflector-pairing';
-import { PairedReflectorCard } from './PairedReflectorCard';
 import { ReflectorPairing } from './ReflectorPairing';
 
 vi.mock('../lib/pairing', () => ({
   readPairing: vi.fn(),
   makePairingCode: vi.fn(),
   endPairing: vi.fn(),
-  readPairedReflector: vi.fn(),
-  pairWithReflector: vi.fn(),
-  forgetReflector: vi.fn(),
 }));
 
 const CODE = 'stem-pair-1.THE-CODE';
@@ -46,7 +35,6 @@ async function makeACode(): Promise<void> {
 
 beforeEach(() => {
   vi.mocked(readPairing).mockResolvedValue(off);
-  vi.mocked(readPairedReflector).mockResolvedValue({ paired: false });
 });
 
 afterEach(() => {
@@ -129,47 +117,5 @@ describe('ReflectorPairing', () => {
   it('is absent where this build has no reflector', () => {
     render(<ReflectorPairing supported={false} />);
     expect(screen.queryByTestId('reflector-pairing')).toBeNull();
-  });
-});
-
-describe('PairedReflectorCard', () => {
-  it('takes a code without showing it, then forgets the reflector', async () => {
-    vi.mocked(pairWithReflector).mockResolvedValue({
-      paired: true,
-      address: '192.0.2.10:3842',
-      fingerprint: 'AB:CD',
-    });
-    vi.mocked(forgetReflector).mockResolvedValue({ paired: false });
-    render(<PairedReflectorCard />);
-    const field = await screen.findByTestId('paired-reflector-code');
-    expect(field).toHaveAttribute('type', 'password');
-
-    await userEvent.type(field, `  ${CODE} `);
-    expect(byId('paired-reflector-pair')).toBeDisabled(); // until the password is there
-    await userEvent.type(byId('paired-reflector-password'), 'secret');
-    await userEvent.click(byId('paired-reflector-pair'));
-
-    expect(pairWithReflector).toHaveBeenCalledWith(CODE, 'secret');
-    expect(await screen.findByTestId('paired-reflector-address')).toHaveTextContent(
-      '192.0.2.10:3842',
-    );
-    expect(byId('paired-reflector')).toHaveTextContent(/does not stop the code from working/);
-
-    await userEvent.click(byId('paired-reflector-forget'));
-    expect(await screen.findByTestId('paired-reflector-code')).toHaveValue('');
-  });
-
-  it('says why a code is refused', async () => {
-    vi.mocked(pairWithReflector).mockRejectedValue(
-      new ApiFailure({ code: 'invalid_input', message: 'The pairing code is incomplete.' }),
-    );
-    render(<PairedReflectorCard />);
-    await userEvent.type(await screen.findByTestId('paired-reflector-code'), 'stem-pair-1.x');
-    await userEvent.type(byId('paired-reflector-password'), 'secret');
-    await userEvent.click(byId('paired-reflector-pair'));
-    expect(await screen.findByTestId('paired-reflector-error')).toHaveTextContent('incomplete');
-    // The code stays, to be corrected; the password does not.
-    expect(byId('paired-reflector-code')).toHaveValue('stem-pair-1.x');
-    expect(byId('paired-reflector-password')).toHaveValue('');
   });
 });

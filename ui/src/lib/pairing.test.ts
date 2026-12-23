@@ -1,15 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { authFetch } from '../stores/auth-store';
-import {
-  endPairing,
-  forgetReflector,
-  makePairingCode,
-  PAIRED_REFLECTOR_ENDPOINT,
-  pairWithReflector,
-  REFLECTOR_PAIRING_ENDPOINT,
-  readPairedReflector,
-  readPairing,
-} from './pairing';
+import { pairDevice } from './devices';
+import { endPairing, makePairingCode, REFLECTOR_PAIRING_ENDPOINT, readPairing } from './pairing';
 import { stepUpHeaders } from './stepUp';
 
 vi.mock('../stores/auth-store', () => ({ authFetch: vi.fn() }));
@@ -30,14 +22,6 @@ describe('pairing with a reflector', () => {
   it.each([
     ['readPairing', readPairing, REFLECTOR_PAIRING_ENDPOINT, undefined],
     ['endPairing', endPairing, REFLECTOR_PAIRING_ENDPOINT, { method: 'DELETE' }],
-    ['readPairedReflector', readPairedReflector, PAIRED_REFLECTOR_ENDPOINT, undefined],
-    ['forgetReflector', forgetReflector, PAIRED_REFLECTOR_ENDPOINT, { method: 'DELETE' }],
-    [
-      'pairWithReflector',
-      () => pairWithReflector('CODE', 'secret'),
-      PAIRED_REFLECTOR_ENDPOINT,
-      { method: 'POST', body: '{"code":"CODE"}', headers: { 'X-Confirmed': 'yes' } },
-    ],
   ])('%s asks its own end of the pairing', async (_name, call, endpoint, init) => {
     vi.mocked(authFetch).mockResolvedValue(answer({ paired: true }));
     await expect(call()).resolves.toEqual({ paired: true });
@@ -62,15 +46,28 @@ describe('pairing with a reflector', () => {
   it('does nothing when the password is refused', async () => {
     vi.mocked(stepUpHeaders).mockRejectedValue(new Error('refused'));
     await expect(makePairingCode('192.0.2.7', 0, 'wrong')).rejects.toThrow('refused');
-    await expect(pairWithReflector('CODE', 'wrong')).rejects.toThrow('refused');
+    await expect(pairDevice('b', 'CODE', 'wrong')).rejects.toThrow('refused');
     expect(authFetch).not.toHaveBeenCalled();
+  });
+
+  it('confirms the password before it pairs a device', async () => {
+    const headers = { 'X-Confirmed': 'yes' };
+    vi.mocked(authFetch).mockResolvedValue(answer({ fingerprint: 'AB:CD' }));
+
+    await pairDevice('b', 'CODE', 'secret');
+    expect(stepUpHeaders).toHaveBeenCalledExactlyOnceWith('secret');
+    expect(authFetch).toHaveBeenCalledExactlyOnceWith('/api/v1/devices/b/pairing', {
+      method: 'PUT',
+      body: '{"code":"CODE"}',
+      headers,
+    });
   });
 
   it('passes on why the daemon refused a code', async () => {
     vi.mocked(authFetch).mockResolvedValue(
       answer({ code: 'invalid_input', message: 'The pairing code is not complete.' }, 400),
     );
-    await expect(pairWithReflector('CO', 'secret')).rejects.toThrow(
+    await expect(pairDevice('b', 'CO', 'secret')).rejects.toThrow(
       'The pairing code is not complete.',
     );
   });

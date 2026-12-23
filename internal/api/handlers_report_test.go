@@ -50,6 +50,7 @@ func reportServer(t *testing.T, measurement func(module string) any) (*api.Serve
 			return (&scriptedDataplane{measurement: measurement(module)}).executor(module)
 		}, true
 	})
+	api.PairPeerForTest(t, s, "192.0.2.1")
 	return s, token, iface
 }
 

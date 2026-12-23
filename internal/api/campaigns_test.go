@@ -561,9 +561,6 @@ func TestAProbeThatHangs(t *testing.T) {
 // that reflector's result.
 func TestACampaignCannotRunATestThatNeedsPairing(t *testing.T) {
 	b := newCampaignBench(t)
-	if err := b.s.UsePairedReflectorForTest(); err != nil {
-		t.Fatal(err)
-	}
 	refused := 0
 	for _, module := range services.GetAllModules() {
 		for _, testType := range module.TestTypes() {

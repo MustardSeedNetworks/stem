@@ -197,6 +197,26 @@ func (s *Store) Get(id string) (Device, error) {
 	return s.devices[at], nil
 }
 
+// At returns the device with the given address and UDP port.
+func (s *Store) At(address string, port uint16) (Device, error) {
+	host, err := netip.ParseAddr(strings.TrimSpace(address))
+	if err != nil {
+		return Device{}, ErrNotFound
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.unusable != nil {
+		return Device{}, s.unusable
+	}
+	at := slices.IndexFunc(s.devices, func(d Device) bool {
+		return d.Address == host.Unmap().String() && d.Port == port
+	})
+	if at < 0 {
+		return Device{}, ErrNotFound
+	}
+	return s.devices[at], nil
+}
+
 // Add puts a new device in the list.
 func (s *Store) Add(target Target) (Device, error) {
 	s.mu.Lock()

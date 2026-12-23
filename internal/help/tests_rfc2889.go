@@ -108,8 +108,8 @@ then give the latency. It reports:
 A loss may be of the broadcast or of its answer. RFC 2889 uses several receiving
 ports; Stem uses one.
 
-A reflector answers broadcasts only for the test master it is paired with, so pair
-them first.`,
+A reflector answers broadcasts only for the test master it is paired with, so save it
+on the Devices page and pair it there first.`,
 
 		LaymanDesc: `Sends messages meant for everyone through a switch, faster and faster, and finds the
 point where it starts to drop some.`,

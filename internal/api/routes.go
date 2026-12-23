@@ -115,7 +115,6 @@ func (s *Server) measurementRoutes() []route.Route {
 
 // pairingRoutes are both halves of pairing with a reflector (ADR-0017).
 func (s *Server) pairingRoutes() []route.Route {
-	methods := []string{http.MethodGet, http.MethodPost, http.MethodDelete}
 	return []route.Route{
 		// Making a code opens a port, so the handler asks a
 		// browser session for the password again (requireStepUp). Neither route has a
@@ -123,15 +122,15 @@ func (s *Server) pairingRoutes() []route.Route {
 		{
 			Path:    "/api/v1/reflector/pairing",
 			Handler: s.handleReflectorPairing,
-			Methods: methods,
+			Methods: []string{http.MethodGet, http.MethodPost, http.MethodDelete},
 			Auth:    true,
 			CSRF:    true,
 			Limiter: limitAPI,
 		},
 		{
-			Path:    "/api/v1/reflector/paired",
-			Handler: s.handlePairedReflector,
-			Methods: methods,
+			Path:    "/api/v1/devices/{id}/pairing",
+			Handler: s.handleDevicePairing,
+			Methods: []string{http.MethodPut, http.MethodDelete},
 			Auth:    true,
 			CSRF:    true,
 			Limiter: limitAPI,

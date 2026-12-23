@@ -99,6 +99,10 @@ func (s *Server) launchRun(req TestStartRequest, by requester) (TestStartRespons
 			"Enter the peer's IP address (a host running `stem reflect` or the Reflector page), then start again.")
 	}
 
+	if err = s.requirePairing(plan); err != nil {
+		return TestStartResponse{}, err
+	}
+
 	release, err := s.holdRunLock()
 	if err != nil {
 		return TestStartResponse{}, mapStartError(err)
@@ -168,7 +172,6 @@ func (s *Server) checkSteps(steps []RunPlanStep) error {
 		if settingErr := cmp.Or(
 			validateFrameLossStep(step),
 			validateTestSettings(step),
-			s.requirePairing(step.TestType),
 		); settingErr != nil {
 			return settingErr
 		}

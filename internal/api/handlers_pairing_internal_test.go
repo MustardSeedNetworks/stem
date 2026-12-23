@@ -3,6 +3,8 @@
 package api
 
 import (
+	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"net"
@@ -10,20 +12,23 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 
+	"github.com/MustardSeedNetworks/stem/internal/auth"
 	"github.com/MustardSeedNetworks/stem/internal/device"
 	"github.com/MustardSeedNetworks/stem/internal/pairing"
 	"github.com/MustardSeedNetworks/stem/internal/refsession"
+	"github.com/MustardSeedNetworks/stem/internal/services/certify"
+	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 )
 
 const (
 	pairingPath = "/api/v1/reflector/pairing"
-	pairedPath  = "/api/v1/reflector/paired"
 )
 
 func pairingServer(t *testing.T) (*Server, string) {
@@ -164,44 +169,276 @@ func TestThePairingHostMustBeReachable(t *testing.T) {
 	}
 }
 
-func TestATestMasterKeepsItsReflector(t *testing.T) {
-	reflector, reflectorBearer := pairingServer(t)
-	made := makeCode(t, reflector, reflectorBearer)
-	t.Setenv("STEM_DATA_DIR", t.TempDir())
-	s, bearer := pairingServer(t)
+// pairingClient pairs devices on a test master, and keeps all that it is answered.
+type pairingClient struct {
+	t      *testing.T
+	s      *Server
+	bearer string
+	said   strings.Builder
+}
 
-	body, err := json.Marshal(PairedReflectorRequest{Code: made.Code})
+func newPairingClient(t *testing.T) *pairingClient {
+	t.Helper()
+	s, bearer := stepUpServer(t)
+	return &pairingClient{t: t, s: s, bearer: bearer}
+}
+
+// add saves a device and returns the path of its pairing.
+func (c *pairingClient) add(name, address string) string {
+	c.t.Helper()
+	added, err := c.s.devices.Add(device.Target{Name: name, Address: address, Port: 3842})
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	return "/api/v1/devices/" + added.ID + "/pairing"
+}
+
+func (c *pairingClient) pair(path, code string, headers map[string]string) *httptest.ResponseRecorder {
+	c.t.Helper()
+	body, err := json.Marshal(DevicePairingRequest{Code: code})
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	w := send(c.t, c.s, http.MethodPut, path, c.bearer, string(body), headers)
+	c.said.Write(w.Body.Bytes())
+	return w
+}
+
+func (c *pairingClient) confirmed() map[string]string {
+	c.t.Helper()
+	return map[string]string{StepUpHeader: grantedToken(c.t, c.s, c.bearer)}
+}
+
+// listed is the pairing the device list gives for a device.
+func (c *pairingClient) listed(name string) *DevicePairing {
+	c.t.Helper()
+	w := send(c.t, c.s, http.MethodGet, "/api/v1/devices", c.bearer, "", nil)
+	c.said.Write(w.Body.Bytes())
+	devices := answered[DeviceList](c.t, w).Devices
+	at := slices.IndexFunc(devices, func(d SavedDevice) bool { return d.Name == name })
+	if at < 0 {
+		c.t.Fatalf("%s is not in the list", name)
+	}
+	return devices[at].Pairing
+}
+
+// reflectorCode is a code of a new reflector, encoded and not.
+func reflectorCode(t *testing.T) (string, pairing.Code) {
+	t.Helper()
+	trust, err := auth.Trust(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if w := send(t, s, http.MethodPost, pairedPath, bearer, string(body), nil); w.Code != http.StatusForbidden {
-		t.Errorf("without the password: %d, want 403", w.Code)
+	_, code, err := pairing.NewStore(t.TempDir(), trust).Create("192.0.2.10:3842", 0)
+	if err != nil {
+		t.Fatal(err)
 	}
-	confirmed := func() map[string]string { return map[string]string{StepUpHeader: grantedToken(t, s, bearer)} }
-	w := send(t, s, http.MethodPost, pairedPath, bearer, string(body), confirmed())
-	if strings.Contains(w.Body.String(), "stem-pair") {
-		t.Error("the answer repeats the code")
+	encoded, err := code.Encode()
+	if err != nil {
+		t.Fatal(err)
 	}
-	want := PairedReflector{Paired: true, Address: "192.0.2.10:3842", Fingerprint: made.Pairing.Fingerprint}
-	if got := answered[PairedReflector](t, w); got != want {
-		t.Errorf("paired with %+v, want %+v", got, want)
+	return encoded, code
+}
+
+func TestADeviceIsPairedWithItsReflector(t *testing.T) {
+	log := CaptureLogText(t)
+	c := newPairingClient(t)
+	oslo, bergen := c.add("Oslo", "192.0.2.10"), c.add("Bergen", "192.0.2.11")
+	encoded, code := reflectorCode(t)
+
+	want := DevicePairing{Fingerprint: code.Fingerprint}
+	if got := answered[DevicePairing](t, c.pair(oslo, encoded, c.confirmed())); got != want {
+		t.Errorf("paired: %+v, want %+v", got, want)
 	}
-	if got := answered[PairedReflector](t, send(t, s, http.MethodGet, pairedPath, bearer, "", nil)); got != want {
-		t.Errorf("kept %+v, want %+v", got, want)
+	if got := c.listed("Oslo"); got == nil || *got != want {
+		t.Errorf("listed as %+v, want %+v", got, want)
 	}
-	if got := answered[PairedReflector](t, send(t, s, http.MethodDelete, pairedPath, bearer, "", nil)); got.Paired {
-		t.Errorf("after forgetting: %+v", got)
+	taken := requireActionable(t, c.pair(bergen, encoded, c.confirmed()), http.StatusConflict, apierr.Conflict)
+	if !strings.Contains(taken.Message, "Oslo") || c.listed("Bergen") != nil {
+		t.Errorf("one reflector as two devices: %+v, want Oslo named and nothing saved", taken)
 	}
-	for _, code := range []string{"", "https://192.0.2.10", made.Code[:60]} {
-		body, err = json.Marshal(PairedReflectorRequest{Code: code})
-		if err != nil {
+	w := send(t, c.s, http.MethodDelete, oslo, c.bearer, "", nil)
+	if got := c.listed("Oslo"); w.Code != http.StatusNoContent || got != nil {
+		t.Errorf("forgetting: %d, listed as %+v", w.Code, got)
+	}
+
+	secret := code.Secret.Reveal()
+	for what, everything := range map[string]string{"an answer": c.said.String(), "the log": log()} {
+		for _, form := range []string{encoded, base64.StdEncoding.EncodeToString(secret), hex.EncodeToString(secret)} {
+			if strings.Contains(everything, form) {
+				t.Errorf("SECURITY: %s holds the secret", what)
+			}
+		}
+	}
+}
+
+func TestPairingADeviceIsRefused(t *testing.T) {
+	c := newPairingClient(t)
+	oslo := c.add("Oslo", "192.0.2.10")
+	encoded, _ := reflectorCode(t)
+	if w := c.pair(oslo, encoded, nil); w.Code != http.StatusForbidden {
+		t.Errorf("SECURITY: without the password: %d, want 403", w.Code)
+	}
+	for _, wrong := range []string{"", "https://192.0.2.10", encoded[:60]} {
+		refusal := requireActionable(t, c.pair(oslo, wrong, c.confirmed()), http.StatusBadRequest, apierr.InvalidInput)
+		if refusal.Field != "code" {
+			t.Errorf("%.12q: %+v, want a refusal of the code field", wrong, refusal)
+		}
+	}
+	requireActionable(t, c.pair("/api/v1/devices/NONE/pairing", encoded, c.confirmed()),
+		http.StatusNotFound, apierr.NotFound)
+	c.s.licenseManager = nil
+	if w := c.pair(oslo, encoded, c.confirmed()); w.Code < 400 {
+		t.Errorf("without a licence: %d", w.Code)
+	}
+	if got := c.listed("Oslo"); got != nil {
+		t.Errorf("paired by a refused request: %+v", got)
+	}
+}
+
+// A pairing without its device holds a secret nobody can see or remove.
+func TestADevicePairedWhileItIsRemovedLeavesNoPairing(t *testing.T) {
+	s, _ := stepUpServer(t)
+	_, code := reflectorCode(t)
+	for range 50 {
+		saved, addErr := s.devices.Add(device.Target{Name: "Oslo", Address: "192.0.2.10", Port: 3842})
+		if addErr != nil {
+			t.Fatal(addErr)
+		}
+		start, removed := make(chan struct{}), make(chan error)
+		go func() {
+			<-start
+			_, removeErr := s.removeDevice(saved.ID)
+			removed <- removeErr
+		}()
+		close(start)
+		for {
+			if _, err := s.savePairing(saved.ID, code); err != nil {
+				break
+			}
+		}
+		if err := <-removed; err != nil {
 			t.Fatal(err)
 		}
-		refusal := requireActionable(t, send(t, s, http.MethodPost, pairedPath, bearer, string(body), confirmed()),
-			http.StatusBadRequest, apierr.InvalidInput)
-		if refusal.Field != "code" || strings.Contains(refusal.Message, "AAAA") {
-			t.Errorf("%.12q: %+v, want a refusal of the code field", code, refusal)
+		if _, err := s.pairings.Device(saved.ID); !errors.Is(err, pairing.ErrNotPaired) {
+			t.Fatalf("SECURITY: the removed device is still paired: %v", err)
 		}
+	}
+}
+
+func TestAPairingWithoutItsDeviceDoesNotHoldTheReflector(t *testing.T) {
+	s, _ := stepUpServer(t)
+	_, code, err := pairing.NewStore(t.TempDir(), s.stateTrust).Create("192.0.2.10:3842", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	saved, addErr := s.devices.Add(device.Target{Name: "Oslo", Address: "192.0.2.10", Port: 3842})
+	if err = errors.Join(addErr, s.pairings.SaveDevice("GONE", code)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.savePairing(saved.ID, code); err != nil {
+		t.Errorf("the reflector of a device that is gone: %v", err)
+	}
+	if _, err = s.pairings.Device("GONE"); !errors.Is(err, pairing.ErrNotPaired) {
+		t.Errorf("SECURITY: the leftover pairing is still there: %v", err)
+	}
+}
+
+func TestADamagedPairingIsNotTakenForNone(t *testing.T) {
+	s, bearer := stepUpServer(t)
+	saved, err := s.devices.Add(device.Target{Name: "Oslo", Address: "192.0.2.10", Port: 3842})
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(s.dataDir, pairing.DevicesDir)
+	if err = errors.Join(
+		os.MkdirAll(dir, 0o700), os.WriteFile(filepath.Join(dir, saved.ID+".json"), []byte("{"), 0o600),
+	); err != nil {
+		t.Fatal(err)
+	}
+	list := answered[DeviceList](t, send(t, s, http.MethodGet, "/api/v1/devices", bearer, "", nil))
+	if got := list.Devices[0].Pairing; got == nil || !got.Damaged {
+		t.Errorf("listed as %+v, want it damaged", got)
+	}
+}
+
+// A broadcast or TCP test is refused before anything runs unless the device saved
+// at the peer is paired.
+func TestATestThatNeedsPairingLooksForTheDeviceAtThePeer(t *testing.T) {
+	s, _ := stepUpServer(t)
+	saved, err := s.devices.Add(device.Target{Name: "Oslo", Address: "192.0.2.10", Port: 3842})
+	if err != nil {
+		t.Fatal(err)
+	}
+	refused := func(testType, peer string, port uint16) string {
+		plan, planErr := planRun(
+			TestStartRequest{Peer: peer, PeerPort: port, Tests: []TestStepRequest{{TestType: testType}}},
+		)
+		if planErr != nil {
+			t.Fatal(planErr)
+		}
+		if refusal, ok := errors.AsType[*apierr.Error](s.requirePairing(plan)); ok {
+			return refusal.Message
+		}
+		return ""
+	}
+	for _, testType := range []string{certify.TestRFC2889Broadcast, certify.TestTCPThroughput} {
+		if got := refused(testType, "192.0.2.10", 0); !strings.Contains(got, "is not paired") {
+			t.Errorf("%s of an unpaired device: %q", testType, got)
+		}
+	}
+	if got := refused("rfc2544_throughput", "192.0.2.99", 0); got != "" {
+		t.Errorf("a test that needs no pairing: %q", got)
+	}
+	_, code, err := pairing.NewStore(t.TempDir(), s.stateTrust).Create("192.0.2.10:3842", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = s.openPairedSession(certify.TestTCPThroughput, &modtypes.TestConfig{Peer: "192.0.2.10", PeerPort: 3842})
+	if text := stepFailureText(err); text != "The device at 192.0.2.10 is no longer paired." {
+		t.Errorf("a pairing forgotten during the run: %q", text)
+	}
+	if err = s.pairings.SaveDevice(saved.ID, code); err != nil {
+		t.Fatal(err)
+	}
+	if got := refused(certify.TestTCPThroughput, " 192.0.2.10 ", 0); got != "" {
+		t.Errorf("a paired device: %q", got)
+	}
+	for peer, port := range map[string]uint16{"192.0.2.11": 3842, "192.0.2.10": 4000, "reflector.example": 3842} {
+		if got := refused(
+			certify.TestTCPThroughput,
+			peer,
+			port,
+		); !strings.Contains(
+			got,
+			"no device is saved at "+peer,
+		) {
+			t.Errorf("%s port %d: %q", peer, port, got)
+		}
+	}
+}
+
+// A pairing file that belongs to no saved device pairs nothing, whatever is in it.
+func TestAPairingOfNoDeviceIsNotUsed(t *testing.T) {
+	s, _ := stepUpServer(t)
+	if _, err := s.devices.Add(device.Target{Name: "Oslo", Address: "192.0.2.10", Port: 3842}); err != nil {
+		t.Fatal(err)
+	}
+	_, code := reflectorCode(t)
+	saved, err := json.Marshal(map[string]any{
+		"address": code.Address, "port": "3842", "fingerprint": code.Fingerprint, "secret": code.Secret.Reveal(),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(s.dataDir, "session")
+	if err = errors.Join(
+		os.MkdirAll(dir, 0o700), os.WriteFile(filepath.Join(dir, "reflector.json"), saved, 0o600),
+	); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.pairingAt("192.0.2.10", 3842); !errors.Is(err, pairing.ErrNotPaired) {
+		t.Errorf("the device at that address: %v, want ErrNotPaired", err)
 	}
 }
 

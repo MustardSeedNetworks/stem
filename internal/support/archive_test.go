@@ -43,7 +43,6 @@ func managedFiles() map[string]string {
 		"update.json":             `{"automatic":false}`,
 		"devices.json":            `{"format":1,"devices":[]}`,
 		"session/pairing.json":    `{"key":"k"}`,
-		"session/reflector.json":  `{"secret":"s"}`,
 
 		"session/devices/OSLO1.json": `{"secret":"o"}`,
 		"cli/daemon.json":            `{"url":"https://127.0.0.1:8444","token":"t"}`,
@@ -139,7 +138,6 @@ func TestBackupCarriesExactlyTheManagedState(t *testing.T) {
 		".license", "auth/credential.key", "auth/credentials.sealed", "campaigns/C1.json",
 		"certs/server.crt", "certs/server.key", "cli/daemon.json", "devices.json", "reflector.json",
 		"report/signing.pem", "runs/stem-0a-1.json", "session/devices/OSLO1.json", "session/pairing.json",
-		"session/reflector.json",
 		"update.json",
 	}
 	if !slices.Equal(got, want) {
@@ -708,6 +706,38 @@ func TestRestoreRefusesALinkedCertsDirectory(t *testing.T) {
 	}
 	if entries, _ := os.ReadDir(outside); len(entries) != 0 {
 		t.Errorf("files were written outside the data directory: %v", entries)
+	}
+}
+
+// A backup may hold a pairing file that this Stem does not know. The rest is
+// restored, and the secret in the file is not left on the computer.
+func TestARestoreLeavesOutAnUnknownPairingFile(t *testing.T) {
+	var archive bytes.Buffer
+	backup := supportbundle.NewBackup(&archive)
+	for name, body := range map[string]string{
+		"update.json": `{}`, "session/reflector.json": `{"secret":"old"}`, "session/devices/a-b.json": `{"secret":"odd"}`,
+	} {
+		if err := backup.Add(name, []byte(body)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := backup.Close(); err != nil {
+		t.Fatal(err)
+	}
+	target := realTempDir(t)
+	restored, err := support.Restore(&archive, target, restoreTime())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(restored.Previous) })
+	got := readTree(t, target)
+	if got["update.json"] != `{}` {
+		t.Errorf("restored %v, want update.json", keys(got))
+	}
+	for name := range got {
+		if pairing.InDir(name) {
+			t.Errorf("SECURITY: %s was restored", name)
+		}
 	}
 }
 

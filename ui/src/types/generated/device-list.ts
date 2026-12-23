@@ -9,14 +9,19 @@
  * DeviceList — generated from the Go struct in internal/api; refresh with `make schema` after struct changes.
  */
 export interface DeviceList {
-  devices: Device[];
+  devices: SavedDevice[];
   limit: number;
 }
-export interface Device {
+export interface SavedDevice {
   name: string;
   address: string;
   port: number;
   id: string;
   createdAt: string;
   updatedAt: string;
+  pairing?: DevicePairing;
+}
+export interface DevicePairing {
+  fingerprint?: string;
+  damaged?: boolean;
 }

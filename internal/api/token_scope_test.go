@@ -260,7 +260,7 @@ func plantPairing(t *testing.T, dataDir string, secrets map[string]string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = store.SaveReflector(code); err != nil {
+	if err = store.SaveDevice("oslo", code); err != nil {
 		t.Fatal(err)
 	}
 	encoded, err := code.Encode()

@@ -3,17 +3,11 @@
 package api
 
 import (
-	"context"
-	"net"
-	"syscall"
-
 	"github.com/MustardSeedNetworks/roots/pkg/csrf"
 	"github.com/MustardSeedNetworks/roots/pkg/session"
 
 	"github.com/MustardSeedNetworks/stem/internal/auth"
 	"github.com/MustardSeedNetworks/stem/internal/license"
-	"github.com/MustardSeedNetworks/stem/internal/refsession"
-	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 )
 
 // TestExecutor is the public alias for the unexported testExecutor
@@ -137,25 +131,4 @@ func (s *Server) UseLicenseForTest(mgr *license.Manager) {
 // capability has a gate and every gate names a real catalog string.
 func FeatureForTestTypeForTest(testType string) (string, bool) {
 	return featureForTestType(testType)
-}
-
-// UsePairedReflectorForTest pairs the server with a reflector that grants every
-// session and is not there.
-func (s *Server) UsePairedReflectorForTest() error {
-	_, code, err := s.pairings.Create("192.0.2.10:3842", 0)
-	if err != nil {
-		return err
-	}
-	s.reflectorSession = func(string, *modtypes.TestConfig) (pairedSession, error) { return grantedSession{}, nil }
-	return s.pairings.SaveReflector(code)
-}
-
-type grantedSession struct{}
-
-func (grantedSession) Key() refsession.FrameKey { return refsession.FrameKey{1} }
-func (grantedSession) Done() <-chan struct{}    { return nil }
-func (grantedSession) Why() refsession.Reason   { return "" }
-func (grantedSession) Close() error             { return nil }
-func (grantedSession) OpenStream(context.Context, func(syscall.RawConn) error) (net.Conn, error) {
-	return nil, net.ErrClosed
 }

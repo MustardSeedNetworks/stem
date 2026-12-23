@@ -22,6 +22,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -30,11 +31,10 @@ import (
 )
 
 const (
-	dirName       = "session"
-	pairingFile   = "pairing.json"
-	reflectorFile = "reflector.json"
-	restoredFile  = "restored"
-	maxStateSize  = 64 << 10
+	dirName      = "session"
+	pairingFile  = "pairing.json"
+	restoredFile = "restored"
+	maxStateSize = 64 << 10
 	// validity is long because nothing checks it: the test master pins this
 	// exact certificate, and the pairing ends when it is replaced.
 	validity = 100 * 365 * 24 * time.Hour
@@ -44,11 +44,14 @@ const (
 // that writes [File] also writes [RestoredFile] with [RestoredMark], and
 // making a new code removes it.
 const (
-	File          = dirName + "/" + pairingFile
-	ReflectorFile = dirName + "/" + reflectorFile
-	RestoredFile  = dirName + "/" + restoredFile
-	RestoredMark  = "true"
+	File         = dirName + "/" + pairingFile
+	RestoredFile = dirName + "/" + restoredFile
+	RestoredMark = "true"
 )
+
+// InDir reports whether name, relative to the data directory, is where pairings are
+// kept.
+func InDir(name string) bool { return strings.HasPrefix(name, dirName+"/") }
 
 // ErrNotPaired means there is no pairing: it was never made, or was removed.
 var ErrNotPaired = errors.New("this computer is not paired")
@@ -152,36 +155,6 @@ func (s *Store) Load() (*Pairing, error) {
 
 // Remove ends the reflector's pairing. Every copy of its code stops working.
 func (s *Store) Remove() error { return s.remove(pairingFile) }
-
-type savedReflector struct {
-	Address     string `json:"address"`
-	Fingerprint string `json:"fingerprint"`
-	Secret      []byte `json:"secret"`
-}
-
-// SaveReflector keeps the code of the reflector a test master is paired with.
-func (s *Store) SaveReflector(code Code) error {
-	return s.write(reflectorFile, savedReflector{
-		Address: code.Address, Fingerprint: code.Fingerprint, Secret: code.Secret.value[:],
-	})
-}
-
-// Reflector is the reflector this test master is paired with, or [ErrNotPaired].
-func (s *Store) Reflector() (Code, error) {
-	var saved savedReflector
-	if err := s.read(reflectorFile, &saved); err != nil {
-		return Code{}, err
-	}
-	code := Code{Address: saved.Address, Fingerprint: saved.Fingerprint}
-	if copy(code.Secret.value[:], saved.Secret) != secretSize {
-		return Code{}, errDamaged
-	}
-	return code, nil
-}
-
-// ForgetReflector removes a test master's copy of the code. The reflector goes
-// on accepting it until its pairing is replaced or removed there.
-func (s *Store) ForgetReflector() error { return s.remove(reflectorFile) }
 
 func (s savedPairing) open() (*Pairing, error) {
 	if s.MaxMbps < 0 || math.IsNaN(s.MaxMbps) {

@@ -433,6 +433,7 @@ func checkStoredRuns(t *testing.T, testType string, c verdictCase) {
 	s, token, iface := startModuleServer(t, func(module string) (api.TestExecutor, error) {
 		return dataplane.executor(module)
 	})
+	api.PairPeerForTest(t, s, "192.0.2.1")
 	plan := `{"testType":"` + testType + `"}`
 
 	for _, want := range []storedOutcome{

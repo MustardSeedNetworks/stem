@@ -19,6 +19,8 @@ import { type ReactElement, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionErrorNotice } from '../components/ActionErrorNotice';
 import { DeviceDialog } from '../components/devices/DeviceDialog';
+import { PairDeviceDialog } from '../components/devices/PairDeviceDialog';
+import { PairingState } from '../components/devices/PairingState';
 import { RoleGuard } from '../components/RoleGuard';
 import { StartErrorNotice } from '../components/StartErrorNotice';
 import { useAppContext } from '../contexts/AppContext';
@@ -31,6 +33,7 @@ import {
   type Device,
   type DeviceProbe,
   fetchDevices,
+  forgetPairing,
   probeDevice,
   removeDevice,
 } from '../lib/devices';
@@ -49,6 +52,8 @@ export function DevicesPage(): ReactElement {
   });
   const [dialog, setDialog] = useState<{ device?: Device } | null>(null);
   const [removing, setRemoving] = useState<Device | null>(null);
+  const [pairing, setPairing] = useState<Device | null>(null);
+  const [forgetting, setForgetting] = useState<Device | null>(null);
   const [probing, setProbing] = useState<string | null>(null);
   const [probes, setProbes] = useState<Record<string, DeviceProbe>>({});
   const [error, setError] = useState<ApiError | null>(null);
@@ -78,6 +83,17 @@ export function DevicesPage(): ReactElement {
     setError(null);
     try {
       await removeDevice(device.id);
+    } catch (err) {
+      setError(toActionError(err));
+    }
+    await reload();
+  };
+
+  const forget = async (device: Device): Promise<void> => {
+    setForgetting(null);
+    setError(null);
+    try {
+      await forgetPairing(device.id);
     } catch (err) {
       setError(toActionError(err));
     }
@@ -187,6 +203,8 @@ export function DevicesPage(): ReactElement {
                   canEdit={licensed}
                   onProbe={() => void probe(device)}
                   onEdit={() => setDialog({ device })}
+                  onPair={() => setPairing(device)}
+                  onForget={() => setForgetting(device)}
                   onRemove={() => setRemoving(device)}
                 />
               ))}
@@ -207,6 +225,29 @@ export function DevicesPage(): ReactElement {
           }}
         />
       ) : null}
+      {pairing ? (
+        <PairDeviceDialog
+          device={pairing}
+          onClose={() => setPairing(null)}
+          onPaired={() => {
+            setPairing(null);
+            setError(null);
+            void reload();
+          }}
+        />
+      ) : null}
+      <ConfirmDialog
+        open={forgetting !== null}
+        title={t('common:paired.forgetTitle', { name: forgetting?.name ?? '' })}
+        message={t('common:paired.forgetNote')}
+        confirmLabel={t('common:paired.forget')}
+        cancelLabel={t('common:buttons.cancel')}
+        closeLabel={t('common:buttons.close')}
+        onCancel={() => setForgetting(null)}
+        onConfirm={() => {
+          if (forgetting) void forget(forgetting);
+        }}
+      />
       <ConfirmDialog
         open={removing !== null}
         title={t('pages:devices.removeTitle', { name: removing?.name ?? '' })}
@@ -237,6 +278,8 @@ interface DeviceRowProps {
   canEdit: boolean;
   onProbe: () => void;
   onEdit: () => void;
+  onPair: () => void;
+  onForget: () => void;
   onRemove: () => void;
 }
 
@@ -248,10 +291,12 @@ function DeviceRow({
   canEdit,
   onProbe,
   onEdit,
+  onPair,
+  onForget,
   onRemove,
 }: DeviceRowProps): ReactElement {
-  const { t } = useTranslation('pages');
-  const { name } = device;
+  const { t } = useTranslation(['pages', 'common']);
+  const { name, pairing } = device;
   return (
     <li
       className="flex flex-wrap items-center gap-default py-2"
@@ -262,6 +307,7 @@ function DeviceRow({
         <p className="figure text-sm text-text-muted">
           {device.address}:{device.port}
         </p>
+        <PairingState pairing={pairing} />
         <div aria-live="polite">{probe ? <ProbeOutcome probe={probe} /> : null}</div>
       </div>
       <div className="flex flex-wrap items-center gap-2">
@@ -275,6 +321,27 @@ function DeviceRow({
         >
           {t('devices.probe')}
         </Button>
+        {pairing ? (
+          <Button
+            size="sm"
+            onClick={onForget}
+            aria-label={t('common:paired.forgetNamed', { name })}
+            data-testid={`device-forget-${device.id}`}
+          >
+            {t('common:paired.forget')}
+          </Button>
+        ) : null}
+        {pairing === undefined || pairing.damaged ? (
+          <Button
+            size="sm"
+            onClick={onPair}
+            disabled={!canEdit}
+            aria-label={t('common:paired.pairNamed', { name })}
+            data-testid={`device-pair-${device.id}`}
+          >
+            {t('common:paired.pair')}
+          </Button>
+        ) : null}
         <Button
           size="sm"
           onClick={onEdit}

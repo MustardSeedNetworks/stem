@@ -312,7 +312,21 @@ operations:
   DELETE /api/v1/devices/{id}:
     summary: Remove a saved reflector
     description: >
-      Its stored runs stay. Needs no license.
+      Its pairing goes with it. Its stored runs stay. Needs no license.
+    tags: [Devices]
+  PUT /api/v1/devices/{id}/pairing:
+    summary: Pair a saved reflector by its code
+    description: >
+      Takes {code}, made on the reflector's Reflector page. From then on a broadcast
+      or TCP test of the device runs only with that reflector. Refused when another
+      device is paired with it. Needs a browser session, the password again and a
+      Pro license.
+    tags: [Devices]
+  DELETE /api/v1/devices/{id}/pairing:
+    summary: Forget the pairing of a saved reflector
+    description: >
+      The reflector goes on accepting the code until it is replaced there. Needs a
+      browser session, and no license.
     tags: [Devices]
   POST /api/v1/devices/{id}/probe:
     summary: Check whether a saved reflector answers
@@ -512,15 +526,6 @@ operations:
     tags: [Reflector]
   DELETE /api/v1/reflector/pairing:
     summary: Turn pairing off
-    tags: [Reflector]
-  GET /api/v1/reflector/paired:
-    summary: The reflector this test master is paired with
-    tags: [Reflector]
-  POST /api/v1/reflector/paired:
-    summary: Pair with a reflector by its code
-    tags: [Reflector]
-  DELETE /api/v1/reflector/paired:
-    summary: Forget the paired reflector
     tags: [Reflector]
   GET /api/v1/reflector/stats:
     summary: Reflector counters

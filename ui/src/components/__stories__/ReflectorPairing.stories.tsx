@@ -1,8 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useAuthStore } from '../../stores/auth-store';
-import type { PairedReflector } from '../../types/generated/paired-reflector';
 import type { ReflectorPairing as Pairing } from '../../types/generated/reflector-pairing';
-import { PairedReflectorCard } from '../PairedReflectorCard';
 import { ReflectorPairing } from '../ReflectorPairing';
 
 const FINGERPRINT = Array.from({ length: 32 }, (_, i) =>
@@ -35,7 +33,7 @@ const inUse: Pairing = {
 };
 
 /** The daemon's answer to every request the card makes, for as long as it is shown. */
-function daemonAnswers(body: Pairing | PairedReflector) {
+function daemonAnswers(body: Pairing) {
   return (): (() => void) => {
     const real = window.fetch;
     useAuthStore.setState({ isAuthenticated: true });
@@ -59,17 +57,3 @@ type Story = StoryObj<typeof ReflectorPairing>;
 export const NotPaired: Story = { beforeEach: daemonAnswers(off) };
 
 export const InUse: Story = { beforeEach: daemonAnswers(inUse) };
-
-export const TestMaster: Story = {
-  render: () => <PairedReflectorCard />,
-  beforeEach: daemonAnswers({ paired: false }),
-};
-
-export const TestMasterPaired: Story = {
-  render: () => <PairedReflectorCard />,
-  beforeEach: daemonAnswers({
-    paired: true,
-    address: '192.0.2.10:3842',
-    fingerprint: FINGERPRINT,
-  }),
-};

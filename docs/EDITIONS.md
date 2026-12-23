@@ -46,7 +46,7 @@ gated on its route instead, with the same answer.
 | `tsn` | Pro | TSN round-trip latency | `tsn_latency` | `handleTestStart` |
 | `trafficgen` | Pro | Custom traffic streams | `custom_stream` | `handleTestStart` |
 | `api_tokens` | Pro | Creating and using API tokens | none | `POST /api/v1/tokens`, and every request that carries a token |
-| `campaigns` | Pro | A saved list of devices, and one test plan run against several of them | none | `POST /api/v1/campaigns`, `POST /api/v1/devices`, `PUT /api/v1/devices/{id}`, `POST /api/v1/devices/{id}/probe` |
+| `campaigns` | Pro | A saved list of devices, and one test plan run against several of them | none | `POST /api/v1/campaigns`, `POST /api/v1/devices`, `PUT /api/v1/devices/{id}`, `PUT /api/v1/devices/{id}/pairing`, `POST /api/v1/devices/{id}/probe` |
 | `reports` | Pro | Signed PDF reports of stored runs | none | `POST /api/v1/runs/{id}/report` |
 
 There is exactly one entitlement decision, and the daemon makes it. The CLI

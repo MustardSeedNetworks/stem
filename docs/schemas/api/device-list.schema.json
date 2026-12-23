@@ -3,7 +3,38 @@
   "$id": "https://raw.githubusercontent.com/MustardSeedNetworks/stem/main/docs/schemas/api/device-list.schema.json",
   "$ref": "#/$defs/DeviceList",
   "$defs": {
-    "Device": {
+    "DeviceList": {
+      "properties": {
+        "devices": {
+          "items": {
+            "$ref": "#/$defs/SavedDevice"
+          },
+          "type": "array"
+        },
+        "limit": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "devices",
+        "limit"
+      ]
+    },
+    "DevicePairing": {
+      "properties": {
+        "fingerprint": {
+          "type": "string"
+        },
+        "damaged": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "SavedDevice": {
       "properties": {
         "name": {
           "type": "string"
@@ -24,6 +55,9 @@
         "updatedAt": {
           "type": "string",
           "format": "date-time"
+        },
+        "pairing": {
+          "$ref": "#/$defs/DevicePairing"
         }
       },
       "additionalProperties": false,
@@ -35,25 +69,6 @@
         "id",
         "createdAt",
         "updatedAt"
-      ]
-    },
-    "DeviceList": {
-      "properties": {
-        "devices": {
-          "items": {
-            "$ref": "#/$defs/Device"
-          },
-          "type": "array"
-        },
-        "limit": {
-          "type": "integer"
-        }
-      },
-      "additionalProperties": false,
-      "type": "object",
-      "required": [
-        "devices",
-        "limit"
       ]
     }
   },

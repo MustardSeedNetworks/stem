@@ -58,11 +58,6 @@ func pairingTargets() []schemaTarget {
 			filename: "reflector-pairing-code.schema.json",
 			title:    "ReflectorPairingCode",
 		},
-		{
-			value:    &api.PairedReflector{},
-			filename: "paired-reflector.schema.json",
-			title:    "PairedReflector",
-		},
 	}
 }
 

@@ -188,13 +188,20 @@ components:
             properties:
                 devices:
                     items:
-                        $ref: '#/components/schemas/Device'
+                        $ref: '#/components/schemas/SavedDevice'
                     type: array
                 limit:
                     type: integer
             required:
                 - devices
                 - limit
+            type: object
+        DevicePairing:
+            properties:
+                damaged:
+                    type: boolean
+                fingerprint:
+                    type: string
             type: object
         DeviceProbe:
             properties:
@@ -1581,6 +1588,32 @@ components:
             required:
                 - language
                 - paper
+            type: object
+        SavedDevice:
+            properties:
+                address:
+                    type: string
+                createdAt:
+                    format: date-time
+                    type: string
+                id:
+                    type: string
+                name:
+                    type: string
+                pairing:
+                    $ref: '#/components/schemas/DevicePairing'
+                port:
+                    type: integer
+                updatedAt:
+                    format: date-time
+                    type: string
+            required:
+                - name
+                - address
+                - port
+                - id
+                - createdAt
+                - updatedAt
             type: object
         Stats:
             properties:
@@ -3764,7 +3797,7 @@ paths:
     /api/v1/devices/{id}:
         delete:
             description: |-
-                Its stored runs stay. Needs no license.
+                Its pairing goes with it. Its stored runs stay. Needs no license.
 
                 API tokens: scope `run`.
             operationId: deleteApiV1DevicesId
@@ -3917,6 +3950,112 @@ paths:
                   CsrfToken: []
                 - ApiToken: []
             summary: Change a saved reflector
+            tags:
+                - Devices
+    /api/v1/devices/{id}/pairing:
+        delete:
+            description: |-
+                The reflector goes on accepting the code until it is replaced there. Needs a browser session, and no license.
+
+                API tokens are refused.
+            operationId: deleteApiV1DevicesIdPairing
+            responses:
+                "401":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Missing or invalid bearer token.
+                "403":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Missing or invalid CSRF token.
+                "405":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Method not allowed; the Allow header lists the accepted set.
+                "413":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Request body larger than 1048576 bytes.
+                "429":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Rate limit exceeded for this route class.
+                "500":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Internal error.
+            security:
+                - BearerAuth: []
+                  CsrfToken: []
+            summary: Forget the pairing of a saved reflector
+            tags:
+                - Devices
+        parameters:
+            - description: Path parameter.
+              in: path
+              name: id
+              required: true
+              schema:
+                type: string
+        put:
+            description: |-
+                Takes {code}, made on the reflector's Reflector page. From then on a broadcast or TCP test of the device runs only with that reflector. Refused when another device is paired with it. Needs a browser session, the password again and a Pro license.
+
+                API tokens are refused.
+            operationId: putApiV1DevicesIdPairing
+            responses:
+                "401":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Missing or invalid bearer token.
+                "403":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Missing or invalid CSRF token.
+                "405":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Method not allowed; the Allow header lists the accepted set.
+                "413":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Request body larger than 1048576 bytes.
+                "429":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Rate limit exceeded for this route class.
+                "500":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Internal error.
+            security:
+                - BearerAuth: []
+                  CsrfToken: []
+            summary: Pair a saved reflector by its code
             tags:
                 - Devices
     /api/v1/devices/{id}/probe:
@@ -4833,130 +4972,6 @@ paths:
                 - BearerAuth: []
                   CsrfToken: []
             summary: Update the reflector configuration
-            tags:
-                - Reflector
-    /api/v1/reflector/paired:
-        delete:
-            description: API tokens are refused.
-            operationId: deleteApiV1ReflectorPaired
-            responses:
-                "401":
-                    content:
-                        application/json:
-                            schema:
-                                $ref: '#/components/schemas/Error'
-                    description: Missing or invalid bearer token.
-                "403":
-                    content:
-                        application/json:
-                            schema:
-                                $ref: '#/components/schemas/Error'
-                    description: Missing or invalid CSRF token.
-                "405":
-                    content:
-                        application/json:
-                            schema:
-                                $ref: '#/components/schemas/Error'
-                    description: Method not allowed; the Allow header lists the accepted set.
-                "413":
-                    content:
-                        application/json:
-                            schema:
-                                $ref: '#/components/schemas/Error'
-                    description: Request body larger than 1048576 bytes.
-                "429":
-                    content:
-                        application/json:
-                            schema:
-                                $ref: '#/components/schemas/Error'
-                    description: Rate limit exceeded for this route class.
-                "500":
-                    content:
-                        application/json:
-                            schema:
-                                $ref: '#/components/schemas/Error'
-                    description: Internal error.
-            security:
-                - BearerAuth: []
-                  CsrfToken: []
-            summary: Forget the paired reflector
-            tags:
-                - Reflector
-        get:
-            description: API tokens are refused.
-            operationId: getApiV1ReflectorPaired
-            responses:
-                "401":
-                    content:
-                        application/json:
-                            schema:
-                                $ref: '#/components/schemas/Error'
-                    description: Missing or invalid bearer token.
-                "405":
-                    content:
-                        application/json:
-                            schema:
-                                $ref: '#/components/schemas/Error'
-                    description: Method not allowed; the Allow header lists the accepted set.
-                "429":
-                    content:
-                        application/json:
-                            schema:
-                                $ref: '#/components/schemas/Error'
-                    description: Rate limit exceeded for this route class.
-                "500":
-                    content:
-                        application/json:
-                            schema:
-                                $ref: '#/components/schemas/Error'
-                    description: Internal error.
-            summary: The reflector this test master is paired with
-            tags:
-                - Reflector
-        post:
-            description: API tokens are refused.
-            operationId: postApiV1ReflectorPaired
-            responses:
-                "401":
-                    content:
-                        application/json:
-                            schema:
-                                $ref: '#/components/schemas/Error'
-                    description: Missing or invalid bearer token.
-                "403":
-                    content:
-                        application/json:
-                            schema:
-                                $ref: '#/components/schemas/Error'
-                    description: Missing or invalid CSRF token.
-                "405":
-                    content:
-                        application/json:
-                            schema:
-                                $ref: '#/components/schemas/Error'
-                    description: Method not allowed; the Allow header lists the accepted set.
-                "413":
-                    content:
-                        application/json:
-                            schema:
-                                $ref: '#/components/schemas/Error'
-                    description: Request body larger than 1048576 bytes.
-                "429":
-                    content:
-                        application/json:
-                            schema:
-                                $ref: '#/components/schemas/Error'
-                    description: Rate limit exceeded for this route class.
-                "500":
-                    content:
-                        application/json:
-                            schema:
-                                $ref: '#/components/schemas/Error'
-                    description: Internal error.
-            security:
-                - BearerAuth: []
-                  CsrfToken: []
-            summary: Pair with a reflector by its code
             tags:
                 - Reflector
     /api/v1/reflector/pairing:

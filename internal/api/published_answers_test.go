@@ -46,6 +46,7 @@ func TestEveryResultFitsThePublishedDescription(t *testing.T) {
 	t.Setenv("STEM_API_RATE_LIMIT", "100000")
 	doc := openPublished(t)
 	s, admin, iface := startPlanServer(t, nil)
+	api.PairPeerForTest(t, s, "192.0.2.1")
 	token, _ := newToken(t, s, apitoken.Read)
 
 	answers := 0

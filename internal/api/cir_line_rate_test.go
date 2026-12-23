@@ -48,9 +48,6 @@ func TestCIRAboveWhatTheLineCarriesIsRefused(t *testing.T) {
 // its result with, and says so before it starts.
 func TestATCPTestNeedsAKnownRate(t *testing.T) {
 	s, token, iface := startModuleServer(t, nil)
-	if err := s.UsePairedReflectorForTest(); err != nil {
-		t.Fatal(err)
-	}
 	for _, tc := range []struct {
 		name     string
 		line     uint64
