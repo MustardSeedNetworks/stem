@@ -554,7 +554,7 @@
   },
   "backup": {
     "title": "Copia de seguridad de la configuración",
-    "what": "Guarda en un archivo el rol, la configuración del reflector y el modo de actualización. No incluye la cuenta de administrador, el certificado ni la licencia.",
+    "what": "Guarda en un archivo el rol, la configuración del reflector y el modo de actualización. No incluye la cuenta de administrador, el certificado, la licencia, los dispositivos guardados ni las campañas. El comando stem backup también guarda todo eso, salvo las campañas que aún no han empezado.",
     "download": "Descargar copia",
     "restore": "Restaurar una copia",
     "restoreTitle": "¿Restaurar una copia de la configuración?",

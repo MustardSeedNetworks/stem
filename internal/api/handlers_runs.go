@@ -185,14 +185,21 @@ func (s *Server) attributeRun(iface string, startedBy requester) {
 // startedBy names who is behind a request that has passed authentication. An
 // API token acts for the administrator, the one account there is.
 func (s *Server) startedBy(r *http.Request) requester {
+	by, _ := s.requesterOf(r)
+	return by
+}
+
+// requesterOf is startedBy, or an error if the session has ended since the request
+// was let in.
+func (s *Server) requesterOf(r *http.Request) (requester, error) {
 	if token, ok := apiTokenFrom(r.Context()); ok {
-		return requester{account: s.authManager.GetUsername(), token: token}
+		return requester{account: s.authManager.GetUsername(), token: token}, nil
 	}
 	claims, err := s.extractClaims(r)
 	if err != nil {
-		return requester{}
+		return requester{}, err
 	}
-	return requester{account: claims.Username}
+	return requester{account: claims.Username}, nil
 }
 
 // handleRuns lists the run history, with each run's result when the query says

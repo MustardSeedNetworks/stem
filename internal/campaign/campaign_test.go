@@ -35,7 +35,8 @@ func sample(id string, startAt time.Time, states ...campaign.State) campaign.Cam
 	}
 	for i, state := range states {
 		d := campaign.DeviceResult{
-			DeviceID: strconv.Itoa(i), Address: "192.0.2.1", Identity: campaign.AddressOnly, State: state,
+			DeviceID: strconv.Itoa(i), Name: "Oslo", Address: "192.0.2.1", Port: 3842,
+			Identity: campaign.AddressOnly, State: state,
 		}
 		switch state {
 		case campaign.Tested:
@@ -371,5 +372,136 @@ func TestACampaignCutOffAfterItsLastDeviceIsComplete(t *testing.T) {
 			t.Errorf("a silent device asked %d times: %s %s, %v; want %s and no pass",
 				attempts, got.Status, got.Verdict, err, want)
 		}
+	}
+}
+
+// Names and addresses in a restored campaign are checked like entered ones: a
+// report prints the one, and a campaign yet to start sends to the other.
+func TestACampaignWithADeviceNobodyCouldEnterIsRefused(t *testing.T) {
+	t.Parallel()
+	for name, change := range map[string]func(*campaign.DeviceResult){
+		"no name":                 func(d *campaign.DeviceResult) { d.Name = "" },
+		"a line break":            func(d *campaign.DeviceResult) { d.Name = "Oslo\nPASS" },
+		"text direction override": func(d *campaign.DeviceResult) { d.Name = "Oslo\u202eSSAP" },
+		"terminal control":        func(d *campaign.DeviceResult) { d.Name = "Oslo\x1b[2J" },
+		"broadcast":               func(d *campaign.DeviceResult) { d.Address = "255.255.255.255" },
+		"a host name":             func(d *campaign.DeviceResult) { d.Address = "host.example" },
+		"an address with a space": func(d *campaign.DeviceResult) { d.Address = " 192.0.2.1" },
+		"no port":                 func(d *campaign.DeviceResult) { d.Port = 0 },
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			c := sample("NAMED", time.Now().Add(time.Hour), campaign.Waiting)
+			c.Status, c.StartedAt = campaign.Scheduled, time.Time{}
+			if _, err := onDisk(t, c); err != nil {
+				t.Fatalf("before the change: %v", err)
+			}
+			change(&c.Devices[0])
+			if got, err := onDisk(t, c); err == nil {
+				t.Errorf("SECURITY: read with the device %+v", got.Devices[0])
+			}
+		})
+	}
+}
+
+// A campaign that has yet to start, or never did, has nothing to show for it.
+func TestAPlannedOrMissedCampaignThatContradictsItselfIsRefused(t *testing.T) {
+	t.Parallel()
+	planned := func(change func(*campaign.Campaign)) campaign.Campaign {
+		c := sample("PLAN", time.Now().Add(time.Hour), campaign.Waiting, campaign.Waiting)
+		c.Status, c.StartedAt = campaign.Scheduled, time.Time{}
+		change(&c)
+		return c
+	}
+	missed := func(change func(*campaign.Campaign)) campaign.Campaign {
+		c := planned(func(c *campaign.Campaign) { c.End(campaign.Missed, "Stem was off", time.Now()) })
+		change(&c)
+		return c
+	}
+	same := func(*campaign.Campaign) {}
+	for want, c := range map[campaign.Status]campaign.Campaign{
+		campaign.Scheduled: planned(same), campaign.Missed: missed(same),
+	} {
+		if got, err := onDisk(t, c); err != nil || got.Status != want || got.Verdict == modtypes.VerdictPass {
+			t.Errorf("%s: read as %s %s, %v", want, got.Status, got.Verdict, err)
+		}
+	}
+	forged := missed(func(c *campaign.Campaign) { c.Verdict = modtypes.VerdictPass })
+	if got, err := onDisk(t, forged); err != nil || got.Verdict != modtypes.VerdictInconclusive {
+		t.Errorf("SECURITY: a missed campaign that calls itself a pass: %s, %v", got.Verdict, err)
+	}
+	pass := func(d *campaign.DeviceResult) { d.State, d.Verdict = campaign.Tested, modtypes.VerdictPass }
+	for name, c := range map[string]campaign.Campaign{
+		"planned with a verdict":    planned(func(c *campaign.Campaign) { c.Verdict = modtypes.VerdictPass }),
+		"planned and started":       planned(func(c *campaign.Campaign) { c.StartedAt = time.Now() }),
+		"planned for no time":       planned(func(c *campaign.Campaign) { c.StartAt = time.Time{} }),
+		"planned with no device":    planned(func(c *campaign.Campaign) { c.Devices = nil }),
+		"planned with a tested one": planned(func(c *campaign.Campaign) { pass(&c.Devices[0]) }),
+		"missed with a tested one":  missed(func(c *campaign.Campaign) { pass(&c.Devices[0]) }),
+		"missed with every pass": missed(func(c *campaign.Campaign) {
+			pass(&c.Devices[0])
+			pass(&c.Devices[1])
+		}),
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			if got, err := onDisk(t, c); err == nil {
+				t.Errorf("SECURITY: read as %s %s", got.Status, got.Verdict)
+			}
+		})
+	}
+}
+
+// Newer campaigns do not push out one that has yet to start.
+func TestAPlannedCampaignIsNeverRemoved(t *testing.T) {
+	t.Parallel()
+	s, err := open(t, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	planned := sample("PLANNED", time.Now().Add(time.Hour), campaign.Waiting)
+	planned.Status, planned.StartedAt = campaign.Scheduled, time.Time{}
+	if err = s.Put(planned); err != nil {
+		t.Fatal(err)
+	}
+	for i := range campaign.Limit {
+		c := sample(fmt.Sprint("C", i), time.Now(), campaign.Tested)
+		c.End(campaign.Completed, "", time.Now())
+		if err = s.Put(c); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err = s.Get("PLANNED"); err != nil {
+		t.Errorf("the planned campaign: %v", err)
+	}
+	if got := len(s.List()); got != campaign.Limit {
+		t.Errorf("%d campaigns are kept, want %d", got, campaign.Limit)
+	}
+}
+
+// A campaign whose file is still there would be back after a restart, so it is not
+// called deleted.
+func TestADeleteThatFailsKeepsTheCampaign(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	s, err := open(t, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := sample("KEPT", time.Now(), campaign.Tested)
+	c.End(campaign.Completed, "", time.Now())
+	if err = s.Put(c); err != nil {
+		t.Fatal(err)
+	}
+	// A directory that is not empty cannot be removed as a file.
+	file := filepath.Join(dir, campaign.DirName, "KEPT.json")
+	if err = errors.Join(os.Remove(file), os.MkdirAll(filepath.Join(file, "x"), 0o700)); err != nil {
+		t.Fatal(err)
+	}
+	if err = s.Delete("KEPT"); err == nil || errors.Is(err, campaign.ErrNotFound) {
+		t.Fatalf("Delete = %v, want the storage error", err)
+	}
+	if _, err = s.Get("KEPT"); err != nil {
+		t.Errorf("after a failed delete: %v", err)
 	}
 }

@@ -11,7 +11,7 @@
   },
   "file": {
     "title": "Reset your password",
-    "intro": "Resetting needs two steps on the machine Stem runs on. Recovery signs out every session and removes authenticator apps and passkeys.",
+    "intro": "Resetting needs two steps on the machine Stem runs on. Recovery signs out every session, revokes all API tokens, cancels planned campaigns, and removes authenticator apps and passkeys.",
     "triggerStep": {
       "posix": "Run this in a terminal on the Stem host to request a recovery token.",
       "powershellAdmin": "Run this in PowerShell as administrator on the Stem host to request a recovery token."
@@ -40,7 +40,7 @@
   },
   "passkey": {
     "title": "Reset your password with a passkey",
-    "intro": "Choose a passkey registered on your account, then set a new password. Every session is signed out afterwards.",
+    "intro": "Choose a passkey registered on your account, then set a new password. Afterwards every session is signed out, all API tokens are revoked and planned campaigns are cancelled.",
     "start": "Use my passkey",
     "cancel": "Back to sign in",
     "password": "New password",

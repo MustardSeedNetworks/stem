@@ -16,6 +16,8 @@
 package support
 
 import (
+	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -248,8 +250,19 @@ func presentRuns(root *os.Root) ([]string, error) {
 	return names, nil
 }
 
-// presentCampaigns lists the stored campaigns. Their number and size are bounded
-// by the store.
+// isScheduled reports whether the campaign in data has yet to start. An old
+// backup would bring back one that was cancelled since, and it would then run.
+func isScheduled(data []byte) bool {
+	var c struct {
+		Status campaign.Status `json:"status"`
+	}
+	// A damaged one is carried as it is: it cannot start.
+	_ = json.Unmarshal(data, &c)
+	return c.Status == campaign.Scheduled
+}
+
+// presentCampaigns lists the stored campaigns that have started. Their number
+// and size are bounded by the store.
 func presentCampaigns(root *os.Root) ([]string, error) {
 	files, err := fs.ReadDir(root.FS(), campaign.DirName)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -260,8 +273,16 @@ func presentCampaigns(root *os.Root) ([]string, error) {
 	}
 	var names []string
 	for _, file := range files {
-		if file.Type().IsRegular() && campaign.IsFile(file.Name()) {
-			names = append(names, campaign.DirName+"/"+file.Name())
+		if !file.Type().IsRegular() || !campaign.IsFile(file.Name()) {
+			continue
+		}
+		name := campaign.DirName + "/" + file.Name()
+		data, readErr := root.ReadFile(name)
+		if readErr != nil {
+			return nil, fmt.Errorf("read %s: %w", name, readErr)
+		}
+		if !isScheduled(data) {
+			names = append(names, name)
 		}
 	}
 	return names, nil
@@ -403,6 +424,16 @@ func Restore(r io.Reader, dataDir string, now time.Time) (Restored, error) {
 	return Restored{Previous: previous, Pairing: slices.Contains(kept, pairing.File), Skipped: skipped}, nil
 }
 
+// campaignBody is the body of entry, and whether it is a campaign that has yet to
+// start.
+func campaignBody(entry supportbundle.Entry) (io.Reader, bool, error) {
+	if !isCampaign(entry.Name) {
+		return entry.Body, false, nil
+	}
+	data, err := io.ReadAll(entry.Body)
+	return bytes.NewReader(data), err == nil && isScheduled(data), err
+}
+
 // stage reads the archive into swap and returns the names it carries and those
 // it left out. A member
 // that is not part of a stem backup refuses the archive, whether it is hostile
@@ -421,11 +452,15 @@ func stage(
 			return fmt.Errorf("%w: %s is not part of a stem backup", supportbundle.ErrArchive, entry.Name)
 		}
 		var writeErr error
+		body, waiting, readErr := campaignBody(entry)
+		if readErr != nil || waiting {
+			return readErr // a backup holds none that waits, and it would run
+		}
 		switch {
 		case entry.Name == tlsKey, entry.Name == pairing.File, isDevicePairing(entry.Name):
 			writeErr = swap.WriteKey(root, entry.Name, entry.Body, trust)
 		default:
-			writeErr = swap.Write(root, entry.Name, entry.Body, archiveFileMode)
+			writeErr = swap.Write(root, entry.Name, body, archiveFileMode)
 		}
 		if writeErr != nil {
 			return writeErr

@@ -30,6 +30,8 @@
         "status": {
           "type": "string",
           "enum": [
+            "scheduled",
+            "missed",
             "running",
             "completed",
             "cancelled",

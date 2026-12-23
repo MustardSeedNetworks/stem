@@ -12,6 +12,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/update"
 
 	"github.com/MustardSeedNetworks/stem/internal/apitoken"
+	"github.com/MustardSeedNetworks/stem/internal/campaign"
 	"github.com/MustardSeedNetworks/stem/internal/ifapproval"
 )
 
@@ -44,8 +45,11 @@ func Product() update.Product {
 // files. roots' credstore has kept its format since v0.72.0; a release that
 // changes it must carry the changes over instead (update.Updater.AfterRestore).
 //
+// The campaigns stay too: an older copy would plan one again that was cancelled
+// since, and it would run.
+//
 // The macOS package logs inside the data directory, and what the failed version
 // wrote there says why it was undone.
 func keptOnRollback() []string {
-	return []string{"auth", "setup", "recovery", apitoken.DirName, ifapproval.FileName, "logs"}
+	return []string{"auth", "setup", "recovery", apitoken.DirName, campaign.DirName, ifapproval.FileName, "logs"}
 }

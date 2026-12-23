@@ -554,7 +554,7 @@
   },
   "backup": {
     "title": "Settings backup",
-    "what": "Saves the role, the reflector's configuration and the update mode to a file. The administrator account, the certificate and the license are not in it.",
+    "what": "Saves the role, the reflector's configuration and the update mode to a file. The administrator account, the certificate, the license, the saved devices and the campaigns are not in it. The command stem backup saves those too, except campaigns that have yet to start.",
     "download": "Download backup",
     "restore": "Restore a backup",
     "restoreTitle": "Restore a settings backup?",

@@ -3,6 +3,7 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"maps"
 	"net"
@@ -16,6 +17,7 @@ import (
 
 	"github.com/MustardSeedNetworks/stem/internal/apitoken"
 	"github.com/MustardSeedNetworks/stem/internal/auth"
+	"github.com/MustardSeedNetworks/stem/internal/campaign"
 	"github.com/MustardSeedNetworks/stem/internal/device"
 	"github.com/MustardSeedNetworks/stem/internal/ifapproval"
 	"github.com/MustardSeedNetworks/stem/internal/pairing"
@@ -139,8 +141,40 @@ func (s *Server) ReopenAPITokensForTest(t *testing.T) {
 	s.apiTokens = store
 }
 
+// StartDueCampaignsForTest is one look of the scheduler at the start times, at
+// the time given.
+func (s *Server) StartDueCampaignsForTest(now time.Time) {
+	s.startDueCampaigns(now)
+}
+
+// StartWhileForTest starts a scheduled campaign as the scheduler does, with
+// meanwhile run while the start is in progress.
+func (s *Server) StartWhileForTest(id string, meanwhile func()) error {
+	s.campaignMu.Lock()
+	defer s.campaignMu.Unlock()
+	meanwhile()
+	c, err := s.campaigns.Get(id)
+	if err != nil {
+		return err
+	}
+	_, err = s.startCampaign(c)
+	return err
+}
+
+// UseSchedulerForTest replaces the background loops by one that looks at the
+// start times once, at now, when it is told to stop.
+func (s *Server) UseSchedulerForTest(ctx context.Context, now time.Time) {
+	s.background = &BackgroundComponents{srv: s, workers: []backgroundWorker{{
+		name: "last-look", run: func(ctx context.Context) { <-ctx.Done(); s.startDueCampaigns(now) },
+	}}}
+	s.background.Start(ctx)
+}
+
 // SetProbeTimeoutForTest changes how long a probe may take.
 func (s *Server) SetProbeTimeoutForTest(d time.Duration) { s.probeTimeout = d }
 
 // PairedDevicesForTest are the IDs that a pairing is kept for.
 func (s *Server) PairedDevicesForTest() ([]string, error) { return s.pairings.Devices() }
+
+// CampaignsForTest exposes the campaigns, to fill them faster than the API does.
+func (s *Server) CampaignsForTest() *campaign.Store { return s.campaigns }

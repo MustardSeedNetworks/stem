@@ -14,6 +14,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 
 	"github.com/MustardSeedNetworks/stem/internal/apitoken"
+	"github.com/MustardSeedNetworks/stem/internal/campaign"
 	"github.com/MustardSeedNetworks/stem/internal/license"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 )
@@ -100,24 +101,35 @@ func (s *Server) handleTokens(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) createToken(w http.ResponseWriter, r *http.Request) {
-	claims, err := s.extractClaims(r)
-	if err != nil {
-		writeError(w, r, mapAuthError(err))
-		return
-	}
 	var req TokenRequest
 	if !decodeJSONStrict(w, r, &req, maxTokenRequestBody) {
 		return
 	}
+	created, err := s.makeToken(r, req)
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	apierr.WriteJSON(w, r, logging.Get(), http.StatusCreated, created)
+}
+
+// makeToken makes the token that r asks for. The answer is written after it: a
+// client that does not read must not hold unattendedMu.
+func (s *Server) makeToken(r *http.Request, req TokenRequest) (TokenCreated, error) {
+	s.unattendedMu.RLock()
+	defer s.unattendedMu.RUnlock()
+	claims, err := s.extractClaims(r)
+	if err != nil {
+		return TokenCreated{}, mapAuthError(err)
+	}
 	secret, token, err := s.apiTokens.Create(req.Name, req.Scope, req.ExpiresAt)
 	if err != nil {
-		writeError(w, r, apiTokenError(err))
-		return
+		return TokenCreated{}, apiTokenError(err)
 	}
 	logging.Info("API token created", "event", "auth.api_token.created",
 		"username", claims.Username, "tokenId", token.ID, "scope", string(token.Scope), "expires", token.ExpiresAt)
-	w.Header().Set("Cache-Control", "no-store")
-	apierr.WriteJSON(w, r, logging.Get(), http.StatusCreated, TokenCreated{Token: token, Secret: secret})
+	return TokenCreated{Token: token, Secret: secret}, nil
 }
 
 func (s *Server) handleTokenRevoke(w http.ResponseWriter, r *http.Request) {
@@ -134,15 +146,20 @@ func (s *Server) handleTokenRevoke(w http.ResponseWriter, r *http.Request) {
 	logging.Info("API token revoked", "event", "auth.api_token.revoked",
 		"username", claims.Username, "tokenId", token.ID)
 	s.stopTokenRun(token.ID, whyRevoked)
+	// One that cannot be saved is logged, and refused at its start.
+	_ = s.cancelPlanned(errCampaignRevoked.reason, func(c campaign.Summary) bool { return c.APITokenID == token.ID })
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// revokeAllTokens removes every API token before a new password is stored: for a
-// recovery always, because whoever recovers an account may be taking it back
-// from the person who made them, and for a password change when asked to. An
-// error has to stop either: a new password beside tokens that still work would
-// only look like control.
-func (s *Server) revokeAllTokens(why string) error {
+// revokeUnattended removes every API token and ends every campaign that waits for
+// its time: for a recovery always, because whoever recovers an account may be
+// taking it back from the person who made or planned them, and for a password
+// change when asked to. An error has to stop either: a new password beside tokens
+// that still work would only look like control.
+//
+// The caller holds unattendedMu until the new password is stored. The session of a
+// request that waited for it is over by then, so it can make neither.
+func (s *Server) revokeUnattended(why string) error {
 	count, err := s.apiTokens.RevokeAll()
 	if errors.Is(err, apitoken.ErrUnusable) {
 		return apierr.Wrap(err, apierr.Unavailable,
@@ -157,7 +174,7 @@ func (s *Server) revokeAllTokens(why string) error {
 	if count > 0 {
 		logging.Info("API tokens revoked", "event", "auth.api_token.revoked_all", "count", count, "reason", why)
 	}
-	return nil
+	return s.cancelPlanned("Cancelled by a "+why, func(campaign.Summary) bool { return true })
 }
 
 func apiTokenError(err error) error {

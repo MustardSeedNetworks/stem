@@ -19,6 +19,11 @@ import (
 type Status string
 
 const (
+	// Scheduled is a campaign whose start time has not come.
+	Scheduled Status = "scheduled"
+	// Missed is a campaign that could not start at its time. It is not run
+	// late.
+	Missed Status = "missed"
 	// Running is a campaign with devices still to come.
 	Running Status = "running"
 	// Completed is a campaign that got to the end of its list, whatever the
@@ -84,10 +89,11 @@ type DeviceResult struct {
 // Summary is a campaign without its plan and devices.
 type Summary struct {
 	ID     string `json:"id"`
-	Status Status `json:"status" jsonschema:"enum=running,enum=completed,enum=cancelled,enum=interrupted"`
+	Status Status `json:"status" jsonschema:"enum=scheduled,enum=missed,enum=running,enum=completed,enum=cancelled,enum=interrupted"`
 	// Verdict is a pass only if every device passed. It is absent until the end.
 	Verdict modtypes.Verdict `json:"verdict,omitempty" jsonschema:"enum=pass,enum=fail,enum=inconclusive,enum=error"`
-	// Reason is why the campaign ended early.
+	// Reason is why the campaign ended early, did not start, or could not start
+	// yet.
 	Reason string `json:"reason,omitempty"`
 	// StartAt is when the campaign was due to start, StartedAt when it did.
 	StartAt   time.Time `json:"startAt"`
@@ -186,29 +192,15 @@ func (c *Campaign) settle() error {
 		} else {
 			c.End(Interrupted, reasonRestart, time.Time{})
 		}
-	case Completed, Cancelled, Interrupted:
+	case Scheduled:
+		return c.checkScheduled()
+	case Completed, Cancelled, Interrupted, Missed:
 	default:
 		return fmt.Errorf("%w: status %q", errContradiction, c.Status)
 	}
 	for _, d := range c.Devices {
-		switch d.State {
-		case Tested:
-			if modtypes.OverallVerdict(d.Verdict) != d.Verdict {
-				return fmt.Errorf("%w: a tested device has the verdict %q", errContradiction, d.Verdict)
-			}
-		case NoAnswer, Failed:
-			if d.Verdict != modtypes.VerdictError {
-				return fmt.Errorf("%w: a device in state %s has the verdict %q", errContradiction, d.State, d.Verdict)
-			}
-		case Stopped, NotRun:
-			if c.Status == Completed || d.Verdict != modtypes.VerdictInconclusive {
-				return fmt.Errorf("%w: a %s campaign has a device in state %s with the verdict %q",
-					errContradiction, c.Status, d.State, d.Verdict)
-			}
-		case Waiting, Probing, Testing:
-			return fmt.Errorf("%w: a campaign that ended has a device in state %s", errContradiction, d.State)
-		default:
-			return fmt.Errorf("%w: device state %q", errContradiction, d.State)
+		if err := d.checkEnded(c.Status); err != nil {
+			return err
 		}
 	}
 	c.DeviceCount = len(c.Devices)
@@ -216,6 +208,44 @@ func (c *Campaign) settle() error {
 	if c.Verdict == modtypes.VerdictPass && c.Status != Completed {
 		return fmt.Errorf("%w: every device passed and the campaign is %s", errContradiction, c.Status)
 	}
+	if c.Status == Missed && slices.ContainsFunc(c.Devices, func(d DeviceResult) bool { return d.State != NotRun }) {
+		return fmt.Errorf("%w: a campaign that never started has a device that was visited", errContradiction)
+	}
+	return nil
+}
+
+// checkEnded refuses a device whose state does not go with its verdict, or with
+// a campaign that ended as status.
+func (d DeviceResult) checkEnded(status Status) error {
+	fits := false
+	switch d.State {
+	case Tested:
+		fits = modtypes.OverallVerdict(d.Verdict) == d.Verdict
+	case NoAnswer, Failed:
+		fits = d.Verdict == modtypes.VerdictError
+	case Stopped, NotRun:
+		fits = d.Verdict == modtypes.VerdictInconclusive && status != Completed
+	case Waiting, Probing, Testing:
+	}
+	if !fits {
+		return fmt.Errorf("%w: a %s campaign has a device in state %q with the verdict %q",
+			errContradiction, status, d.State, d.Verdict)
+	}
+	return nil
+}
+
+// checkScheduled refuses a campaign that has yet to start and already has
+// something to show for it.
+func (c *Campaign) checkScheduled() error {
+	if len(c.Devices) == 0 || c.StartAt.IsZero() || !c.StartedAt.IsZero() || c.Verdict != "" {
+		return fmt.Errorf("%w: it is scheduled without devices or a start time, or has started", errContradiction)
+	}
+	for _, d := range c.Devices {
+		if d.State != Waiting || d.Verdict != "" || d.Attempts != 0 || d.RunID != "" {
+			return fmt.Errorf("%w: it is scheduled and has a device in state %s", errContradiction, d.State)
+		}
+	}
+	c.DeviceCount = len(c.Devices)
 	return nil
 }
 

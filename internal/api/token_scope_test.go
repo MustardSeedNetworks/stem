@@ -20,6 +20,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/api"
 	"github.com/MustardSeedNetworks/stem/internal/apitoken"
 	"github.com/MustardSeedNetworks/stem/internal/auth"
+	"github.com/MustardSeedNetworks/stem/internal/campaign"
 	"github.com/MustardSeedNetworks/stem/internal/license"
 	"github.com/MustardSeedNetworks/stem/internal/pairing"
 	"github.com/MustardSeedNetworks/stem/internal/report"
@@ -701,6 +702,15 @@ func TestAPasswordChangeRevokesAPITokensOnRequest(t *testing.T) {
 		return w.Code
 	}
 	works := func() int { return withToken(t, s, secret, http.MethodGet, "/api/v1/stats", "").Code }
+	planned := campaign.Campaign{
+		ID: "PLANNED", Status: campaign.Scheduled, StartAt: time.Now().Add(time.Hour),
+		Tests:   campaign.Plan{RawMessage: json.RawMessage(`[]`)},
+		Devices: []campaign.DeviceResult{{State: campaign.Waiting}},
+	}
+	if err := s.CampaignsForTest().Put(planned); err != nil {
+		t.Fatal(err)
+	}
+	status := func() campaign.Status { return s.CampaignsForTest().List()[0].Status }
 
 	const second, third = "wander-copper-lantern-93-violet", "thistle-anchor-meadow-41-drift"
 	if got := change("not the password", second, `,"revokeApiTokens":true`); got != http.StatusForbidden {
@@ -715,11 +725,17 @@ func TestAPasswordChangeRevokesAPITokensOnRequest(t *testing.T) {
 	if got := works(); got != http.StatusOK {
 		t.Errorf("the token after a plain change: status %d", got)
 	}
+	if got := status(); got != campaign.Scheduled {
+		t.Errorf("a planned campaign after a plain change: %s", got)
+	}
 	if got := change(inForce, third, `,"revokeApiTokens":true`); got != http.StatusOK {
 		t.Fatalf("change and revoke: status %d", got)
 	}
 	if got := works(); got != http.StatusUnauthorized {
 		t.Errorf("the token after a change that revokes: status %d, want 401", got)
+	}
+	if got := status(); got != campaign.Cancelled {
+		t.Errorf("SECURITY: a planned campaign after a change that revokes: %s", got)
 	}
 }
 

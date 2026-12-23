@@ -27,7 +27,7 @@ func TestUndoingAnUpdateKeepsWhoMaySignIn(t *testing.T) {
 	}
 	for _, name := range []string{
 		filepath.Base(paths.Store), filepath.Base(paths.Setup), filepath.Base(paths.Recovery),
-		"api-tokens", ifapproval.FileName,
+		"api-tokens", "campaigns", ifapproval.FileName,
 	} {
 		if !slices.Contains(product.KeepOnRollback, name) {
 			t.Errorf("%s goes back to an older state when an update is undone", name)

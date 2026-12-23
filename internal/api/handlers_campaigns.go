@@ -36,6 +36,8 @@ type CampaignRequest struct {
 	Interface string `json:"interface,omitempty"`
 	// Tests is the plan that runs against each device.
 	Tests []TestStepRequest `json:"tests" jsonschema:"required"`
+	// StartAt is when to start; absent is now.
+	StartAt time.Time `json:"startAt,omitzero"`
 }
 
 // CampaignList is the campaigns, newest first, without their devices.
@@ -106,18 +108,31 @@ func (s *Server) handleCampaigns(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSONStrict(w, r, &req, maxRequestBodySize) {
 		return
 	}
-	by := s.startedBy(r)
-	planned, request, err := s.planCampaign(req, by)
+	made, err := s.makeCampaign(r, req)
 	if err != nil {
 		writeError(w, r, err)
 		return
 	}
-	started, err := s.startCampaign(planned, request, by)
+	apierr.WriteJSON(w, r, logging.Get(), http.StatusCreated, made)
+}
+
+// makeCampaign starts or plans what r asks for. The answer is written after it: a
+// client that does not read must not hold unattendedMu.
+func (s *Server) makeCampaign(r *http.Request, req CampaignRequest) (campaign.Campaign, error) {
+	s.unattendedMu.RLock()
+	defer s.unattendedMu.RUnlock()
+	by, err := s.requesterOf(r)
 	if err != nil {
-		writeError(w, r, err)
-		return
+		return campaign.Campaign{}, mapAuthError(err)
 	}
-	apierr.WriteJSON(w, r, logging.Get(), http.StatusCreated, started)
+	planned, err := s.planCampaign(req, by)
+	if err != nil {
+		return campaign.Campaign{}, err
+	}
+	if !req.StartAt.IsZero() {
+		return s.scheduleCampaign(planned)
+	}
+	return s.startCampaign(planned)
 }
 
 // handleCampaign answers one campaign, or deletes it. Its stored runs stay.
@@ -136,6 +151,8 @@ func (s *Server) handleCampaign(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) deleteCampaign(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
+	s.campaignMu.Lock()
+	defer s.campaignMu.Unlock()
 	if active := s.activeCampaign.Load(); active != nil && active.id == id {
 		writeError(w, r, errCampaignInUse)
 		return
@@ -158,7 +175,11 @@ func (s *Server) handleCampaignCancel(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	ctx, cancel := context.WithTimeout(r.Context(), campaignCancelWait)
 	defer cancel()
-	ended := s.endCampaign(ctx, id, errCampaignCancelled)
+	ended, err := s.cancelCampaign(ctx, id)
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
 	c, err := s.campaigns.Get(id)
 	switch {
 	case err != nil:
@@ -181,49 +202,38 @@ var (
 
 // planCampaign checks req as a start of its tests would be checked, once, so
 // that a plan no device could run is refused before the first of them.
-func (s *Server) planCampaign(
-	req CampaignRequest, by requester,
-) (campaign.Campaign, TestStartRequest, error) {
+func (s *Server) planCampaign(req CampaignRequest, by requester) (campaign.Campaign, error) {
 	var none campaign.Campaign
 	request := TestStartRequest{Interface: req.Interface, Tests: req.Tests}
 	devices, err := s.campaignDevices(req.DeviceIDs)
 	if err != nil {
-		return none, request, err
+		return none, err
 	}
 	plan, err := planRun(request)
 	if err != nil {
-		return none, request, err
+		return none, err
 	}
-	for _, step := range plan.Steps {
-		if step.Module == moduleReflector {
-			return none, request, apierr.Invalid("tests", "A campaign cannot run the reflector.",
-				"Choose tests that send to a reflector.")
-		}
-		// The paired reflector answers it, whichever device's turn it is, so
-		// every device would get that reflector's result.
-		if certify.NeedsPairing(step.TestType) {
-			return none, request, apierr.Invalid("tests",
-				"A campaign cannot run "+step.TestType+": only the paired reflector answers it, not each device.",
-				"Leave it out here, and run it by itself on the Certify page.")
-		}
+	if err = checkCampaignSteps(plan.Steps); err != nil {
+		return none, err
 	}
 	if request.Interface, _, err = s.checkRun(request, plan.Steps); err != nil {
-		return none, request, err
+		return none, err
 	}
 	tests, err := json.Marshal(req.Tests)
 	if err != nil {
-		return none, request, fmt.Errorf("encode the campaign's plan: %w", err)
+		return none, fmt.Errorf("encode the campaign's plan: %w", err)
 	}
 	if len(tests) > campaign.MaxPlanBytes {
-		return none, request, apierr.Invalid("tests", "The test plan is too large to keep with a campaign.",
+		return none, apierr.Invalid("tests", "The test plan is too large to keep with a campaign.",
 			"Choose fewer tests.")
 	}
-	now := time.Now().UTC()
+	startAt, err := s.campaignStart(req.StartAt, by)
+	if err != nil {
+		return none, err
+	}
 	return campaign.Campaign{
 		ID:          rand.Text(),
-		Status:      campaign.Running,
-		StartAt:     now,
-		StartedAt:   now,
+		StartAt:     startAt,
 		Interface:   request.Interface,
 		DeviceCount: len(devices),
 		StartedBy:   by.account,
@@ -233,7 +243,25 @@ func (s *Server) planCampaign(
 		StemCommit:  version.GetCommit(),
 		Tests:       campaign.Plan{RawMessage: tests},
 		Devices:     devices,
-	}, request, nil
+	}, nil
+}
+
+// checkCampaignSteps refuses the tests that no campaign can run.
+func checkCampaignSteps(steps []RunPlanStep) error {
+	for _, step := range steps {
+		if step.Module == moduleReflector {
+			return apierr.Invalid("tests", "A campaign cannot run the reflector.",
+				"Choose tests that send to a reflector.")
+		}
+		// The paired reflector answers it, whichever device's turn it is, so
+		// every device would get that reflector's result.
+		if certify.NeedsPairing(step.TestType) {
+			return apierr.Invalid("tests",
+				"A campaign cannot run "+step.TestType+": only the paired reflector answers it, not each device.",
+				"Leave it out here, and run it by itself on the Certify page.")
+		}
+	}
+	return nil
 }
 
 // campaignDevices are the saved devices with the given IDs, as they are now:
