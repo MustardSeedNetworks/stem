@@ -213,7 +213,7 @@ func (s *Server) executePlanStep(
 
 	runs := stepFrameRuns(step)
 	if len(runs) == 0 {
-		result, execErr := exec.Execute(step.TestType, plan.moduleConfig(iface, step, frameRun{}))
+		result, execErr := s.executeOne(exec, step.TestType, plan.moduleConfig(iface, step, frameRun{}))
 		if result == nil {
 			return nil, execErr
 		}
@@ -293,7 +293,7 @@ func (s *Server) executeEachFrameSize(
 			return nil, errors.New("run plan cancelled")
 		}
 
-		result, execErr := exec.Execute(step.TestType, plan.moduleConfig(iface, step, run))
+		result, execErr := s.executeOne(exec, step.TestType, plan.moduleConfig(iface, step, run))
 		if result != nil {
 			measured.add(run, result)
 		}
@@ -455,7 +455,7 @@ func (s *Server) finishPlanStep(
 	s.runPlan.StepElapsedSec = int64(time.Since(s.runPlan.StepStarted).Seconds())
 	switch {
 	case result == nil:
-		result = stepResponse(*step, modtypes.VerdictError, "Test execution failed", nil)
+		result = stepResponse(*step, modtypes.VerdictError, stepFailureText(err), nil)
 		if err == nil {
 			err = errNoResult
 		}
@@ -468,7 +468,7 @@ func (s *Server) finishPlanStep(
 		var logCause string
 		if err != nil {
 			logCause = err.Error()
-			step.Error = "Test execution failed"
+			step.Error = stepFailureText(err)
 			s.testError = classifyRunFailure(err)
 		} else {
 			logCause = "test returned an unsuccessful result: " + result.Error

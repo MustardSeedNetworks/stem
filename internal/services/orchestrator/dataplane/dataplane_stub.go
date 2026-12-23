@@ -234,6 +234,19 @@ type RFC2889ForwardingResult struct {
 	Method string `json:"method"`
 }
 
+// RFC2889BroadcastResult is what a switch does with broadcast frames (RFC 2889
+// section 5.10): the frames go out as broadcasts and the paired reflector answers
+// each with a frame of its own. The latency is of single frames with no other
+// load.
+type RFC2889BroadcastResult struct {
+	RFC2889ForwardingResult
+
+	LatencyFrames uint32  `json:"latencyFrames"`
+	LatencyMinUs  float64 `json:"latencyMinUs"`
+	LatencyAvgUs  float64 `json:"latencyAvgUs"`
+	LatencyMaxUs  float64 `json:"latencyMaxUs"`
+}
+
 // PathCheckConfig holds the parameters of the UDP path checks.
 type PathCheckConfig struct {
 	TargetRateMbps  float64 // segment payload rate; 0 is what the line carries
@@ -681,6 +694,11 @@ func (c *Context) RunY1564PerfTest(_ *Y1564Service, _ uint32) (*Y1564PerfResult,
 
 // RunRFC2889ForwardingTest executes RFC 2889 forwarding test (stub).
 func (c *Context) RunRFC2889ForwardingTest(_ *RFC2889Config) (*RFC2889ForwardingResult, error) {
+	return nil, ErrNotSupported
+}
+
+// RunRFC2889BroadcastTest executes the RFC 2889 broadcast test (stub).
+func (c *Context) RunRFC2889BroadcastTest(_ *RFC2889Config, _ [16]byte) (*RFC2889BroadcastResult, error) {
 	return nil, ErrNotSupported
 }
 

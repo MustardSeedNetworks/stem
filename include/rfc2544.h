@@ -26,6 +26,7 @@ extern "C" {
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "stem_broadcast.h"
 #include "stem_signatures.h"
 
 /* Version - NOLINT: C macros are correct for compile-time constants */
@@ -953,6 +954,12 @@ typedef struct {
     double   frmol_offered_fps;          /* What the test master offered then */
     uint64_t frames_tx;                  /* Every trial's frames */
     uint64_t frames_rx;
+    /* Round trip of single broadcast frames with no other load; the way back is
+     * unicast. Only of a broadcast test. */
+    uint32_t latency_frames;
+    double   latency_min_us;
+    double   latency_avg_us;
+    double   latency_max_us;
 } rfc2889_fwd_result_t;
 
 typedef struct {
@@ -960,6 +967,9 @@ typedef struct {
     uint32_t trial_duration_sec;
     uint32_t warmup_sec;
     double   acceptable_loss_pct;
+    /* Send broadcast frames (section 5.10), marked with the paired session's key. */
+    bool    broadcast;
+    uint8_t session_key[BROADCAST_KEY_LEN];
 } rfc2889_config_t;
 
 /* ============================================================================

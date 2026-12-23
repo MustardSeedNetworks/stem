@@ -9,6 +9,7 @@
  * - Packet validation and response matching
  */
 
+#include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -83,6 +84,13 @@ static_assert(sizeof(eth_header_t) + sizeof(ip_header_t) + sizeof(udp_header_t) 
                       sizeof(custom_payload_t) ==
                   EXTENDED_MIN_PACKET_SIZE,
               "EXTENDED_MIN_PACKET_SIZE must match the extended custom payload layout");
+
+/* stem_broadcast.h's view of the same payload: the tag covers the sequence number
+ * and the timestamp, and takes the place of what follows them. */
+static_assert(offsetof(custom_payload_t, seq_num) == BROADCAST_STAMP_OFFSET &&
+                  offsetof(custom_payload_t, stream_id) == BROADCAST_TAG_OFFSET &&
+                  sizeof(custom_payload_t) == BROADCAST_MIN_PAYLOAD,
+              "the broadcast tag must lie on the stream number and flags of a custom payload");
 
 /* ============================================================================
  * Checksum Calculation

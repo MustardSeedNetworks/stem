@@ -10,6 +10,7 @@
 #include <inttypes.h>
 #include <stdio.h>
 #include <string.h>
+#include <time.h>
 
 #include <arpa/inet.h>
 
@@ -1313,6 +1314,67 @@ bool is_ito_packet_extended(const uint8_t *data, uint32_t len, const reflector_c
     return false;
 }
 
+/* Ending a session needs no better clock than the scheduler's, which is far
+ * cheaper to read for every frame. It counts from the same start. */
+#ifdef CLOCK_MONOTONIC_COARSE
+#define SESSION_CLOCK CLOCK_MONOTONIC_COARSE
+#else
+#define SESSION_CLOCK CLOCK_MONOTONIC
+#endif
+
+/*
+ * Answer a broadcast frame of the paired session, or leave it alone (ADR-0017).
+ *
+ * It must be to the broadcast address, from the session's test master, and carry
+ * the broadcast signature and a tag made with the session's key. The answer goes to
+ * the test master alone, from this interface, with a tag of its own, and says that
+ * it is an answer, which no reflector answers. Changing that byte would need a new UDP checksum;
+ * IPv4 lets a sender go without one. stem_xdp_reflect.bpf.c does the same.
+ */
+static bool answer_broadcast(uint8_t *data, uint32_t len, const reflector_config_t *config)
+{
+    static const uint8_t broadcast[6] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
+    uint8_t             *payload      = data + ETH_HDR_LEN + IP_HDR_MIN_LEN + UDP_HDR_LEN;
+    if (len < ETH_HDR_LEN + IP_HDR_MIN_LEN + UDP_HDR_LEN + BROADCAST_MIN_PAYLOAD ||
+        memcmp(&data[ETH_DST_OFFSET], broadcast, sizeof(broadcast)) != 0 ||
+        memcmp(&data[ETH_SRC_OFFSET], config->broadcast_peer, 6) != 0 ||
+        data[ETH_TYPE_OFFSET] != 0x08 || data[ETH_TYPE_OFFSET + 1] != 0x00 ||
+        data[ETH_HDR_LEN] != 0x45 || data[ETH_HDR_LEN + 9] != IPPROTO_UDP ||
+        ((data[ETH_HDR_LEN + 6] & 0x3f) | data[ETH_HDR_LEN + 7]) != 0) { /* a fragment */
+        return false;
+    }
+    uint8_t *ip  = data + ETH_HDR_LEN;
+    uint8_t *udp = ip + IP_HDR_MIN_LEN;
+    if ((config->ito_port != 0 && (udp[2] << 8 | udp[3]) != config->ito_port) ||
+        memcmp(payload, BROADCAST_SIGNATURE, BROADCAST_SIG_LEN) != 0) {
+        return false;
+    }
+    const stem_broadcast_tags_t tags =
+        stem_broadcast_tags(&config->broadcast_key, payload + BROADCAST_STAMP_OFFSET);
+    struct timespec now;
+    if (!stem_has_tag(payload + BROADCAST_TAG_OFFSET, tags.frame) ||
+        clock_gettime(SESSION_CLOCK, &now) != 0 ||
+        (uint64_t)now.tv_sec * 1000000000ULL + (uint64_t)now.tv_nsec >=
+            config->broadcast_until_ns) {
+        return false;
+    }
+
+    memcpy(&data[ETH_DST_OFFSET], config->broadcast_peer, 6);
+    memcpy(&data[ETH_SRC_OFFSET], config->mac, 6);
+    uint8_t swapped[8];
+    memcpy(swapped, ip + 16, 4);
+    memcpy(swapped + 4, ip + 12, 4);
+    memcpy(ip + 12, swapped, sizeof(swapped));
+    memcpy(swapped, udp + 2, 2);
+    memcpy(swapped + 2, udp, 2);
+    memcpy(udp, swapped, 4);
+    udp[6]                         = 0;
+    udp[7]                         = 0;
+    payload[BROADCAST_KIND_OFFSET] = (uint8_t)BROADCAST_ANSWER_SIGNATURE[BROADCAST_KIND_OFFSET];
+    stem_put_tag(payload + BROADCAST_TAG_OFFSET, tags.answer);
+    return true;
+}
+
 /*
  * The worker's answer to one frame: classify it, and when it is reflected,
  * rewrite it in place through the path its signature selects. NetAlly frames
@@ -1323,6 +1385,11 @@ bool is_ito_packet_extended(const uint8_t *data, uint32_t len, const reflector_c
 bool reflect_frame(uint8_t *data, uint32_t len, const reflector_config_t *config,
                    sig_type_t *sig_type)
 {
+    if (__atomic_load_n(&config->broadcast_session, __ATOMIC_ACQUIRE) &&
+        answer_broadcast(data, len, config)) {
+        *sig_type = SIG_TYPE_BROADCAST;
+        return true;
+    }
     if (!is_ito_packet(data, len, config)) {
         return false;
     }

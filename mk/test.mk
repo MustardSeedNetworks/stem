@@ -137,6 +137,8 @@ ifeq ($(UNAME),Linux)
 	$(CC) $(CFLAGS) -o bin/test_imix_schedule tests/c/test_imix_schedule.c $(C_IMIX_SRCS) $(C_LDFLAGS)
 	$(CC) $(CFLAGS) -o bin/test_netally_reflector tests/c/test_netally_reflector.c \
 		src/reflector/netally.c src/reflector/packet.c src/reflector/util.c $(C_LDFLAGS)
+	$(CC) $(CFLAGS) -o bin/test_broadcast_session tests/c/test_broadcast_session.c \
+		src/reflector/netally.c src/reflector/packet.c src/reflector/util.c $(C_LDFLAGS)
 	$(CC) $(CFLAGS) -o bin/test_latency_lifecycle tests/c/test_latency_lifecycle.c \
 		$(C_TEST_DATAPLANE_SRCS) $(C_LDFLAGS) -lbpf
 	$(CC) $(CFLAGS) -o bin/test_platform_fallback tests/c/test_platform_fallback.c \
@@ -172,6 +174,8 @@ ifeq ($(UNAME),Linux)
 	$(CC) $(CFLAGS) -o bin/test_duplicates tests/c/test_duplicates.c \
 		$(C_TEST_DATAPLANE_SRCS) $(C_LDFLAGS) -lbpf
 	$(CC) $(CFLAGS) -o bin/test_outage tests/c/test_outage.c \
+		$(C_TEST_DATAPLANE_SRCS) $(C_LDFLAGS) -lbpf
+	$(CC) $(CFLAGS) -o bin/test_rfc2889_broadcast tests/c/test_rfc2889_broadcast.c \
 		$(C_TEST_DATAPLANE_SRCS) $(C_LDFLAGS) -lbpf
 	$(CC) $(CFLAGS) -o bin/test_rfc2889_forwarding_rates tests/c/test_rfc2889_forwarding_rates.c \
 		$(C_TEST_DATAPLANE_SRCS) $(C_LDFLAGS) -lbpf
@@ -219,6 +223,7 @@ ifeq ($(UNAME),Linux)
 	./bin/test_latency_percentiles
 	./bin/test_imix_schedule
 	./bin/test_netally_reflector
+	./bin/test_broadcast_session
 	./bin/test_latency_lifecycle
 	./bin/test_platform_fallback
 	./bin/test_throughput_measured
@@ -237,6 +242,7 @@ ifeq ($(UNAME),Linux)
 	./bin/test_y1564_above_cir
 	./bin/test_duplicates
 	./bin/test_outage
+	./bin/test_rfc2889_broadcast
 	./bin/test_rfc2889_forwarding_rates
 	./bin/test_pathcheck_criteria
 	./bin/test_mef_delay_range
@@ -266,12 +272,15 @@ else ifeq ($(UNAME),Darwin)
 	$(CC) $(CFLAGS) -o bin/test_imix_schedule tests/c/test_imix_schedule.c $(C_IMIX_SRCS) $(C_LDFLAGS)
 	$(CC) $(CFLAGS) -o bin/test_netally_reflector tests/c/test_netally_reflector.c \
 		src/reflector/netally.c src/reflector/packet.c src/reflector/util.c $(C_LDFLAGS)
+	$(CC) $(CFLAGS) -o bin/test_broadcast_session tests/c/test_broadcast_session.c \
+		src/reflector/netally.c src/reflector/packet.c src/reflector/util.c $(C_LDFLAGS)
 	@echo "Running C tests..."
 	./bin/test_pacing
 	./bin/test_packet_parse
 	./bin/test_latency_percentiles
 	./bin/test_imix_schedule
 	./bin/test_netally_reflector
+	./bin/test_broadcast_session
 	@echo "Note: Protocol tests require Linux networking APIs"
 else
 	@echo "C tests require Linux or macOS"
@@ -308,6 +317,9 @@ c-test-asan: ## Build + run the dataplane parser tests under AddressSanitizer/UB
 	$(CC) $(C_SAN_CFLAGS) -o bin/test_netally_reflector_asan \
 		tests/c/test_netally_reflector.c src/reflector/netally.c src/reflector/packet.c \
 		src/reflector/util.c -pthread -lm
+	$(CC) $(C_SAN_CFLAGS) -o bin/test_broadcast_session_asan \
+		tests/c/test_broadcast_session.c src/reflector/netally.c src/reflector/packet.c \
+		src/reflector/util.c -pthread -lm
 ifeq ($(UNAME),Linux)
 	$(CC) $(C_SAN_CFLAGS) -o bin/test_latency_lifecycle_asan \
 		tests/c/test_latency_lifecycle.c $(C_TEST_DATAPLANE_SRCS) -pthread -lm -lbpf
@@ -327,6 +339,8 @@ ifeq ($(UNAME),Linux)
 		tests/c/test_duplicates.c $(C_TEST_DATAPLANE_SRCS) -pthread -lm -lbpf
 	$(CC) $(C_SAN_CFLAGS) -o bin/test_outage_asan \
 		tests/c/test_outage.c $(C_TEST_DATAPLANE_SRCS) -pthread -lm -lbpf
+	$(CC) $(C_SAN_CFLAGS) -o bin/test_rfc2889_broadcast_asan \
+		tests/c/test_rfc2889_broadcast.c $(C_TEST_DATAPLANE_SRCS) -pthread -lm -lbpf
 	$(CC) $(C_SAN_CFLAGS) -o bin/test_rfc2889_forwarding_rates_asan \
 		tests/c/test_rfc2889_forwarding_rates.c $(C_TEST_DATAPLANE_SRCS) -pthread -lm -lbpf
 	$(CC) $(C_SAN_CFLAGS) -o bin/test_pathcheck_criteria_asan \
@@ -376,6 +390,7 @@ endif
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_latency_percentiles_asan
 	ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_imix_schedule_asan
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_netally_reflector_asan
+	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_broadcast_session_asan
 ifeq ($(UNAME),Linux)
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_latency_lifecycle_asan
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_frame_loss_steps_asan
@@ -385,6 +400,7 @@ ifeq ($(UNAME),Linux)
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_y1564_above_cir_asan
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_duplicates_asan
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_outage_asan
+	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_rfc2889_broadcast_asan
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_rfc2889_forwarding_rates_asan
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_pathcheck_criteria_asan
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_mef_delay_range_asan

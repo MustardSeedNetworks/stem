@@ -115,7 +115,10 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/license"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 	"github.com/MustardSeedNetworks/stem/internal/netif"
+	"github.com/MustardSeedNetworks/stem/internal/pairing"
+	"github.com/MustardSeedNetworks/stem/internal/refsession"
 	"github.com/MustardSeedNetworks/stem/internal/runstore"
+	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 	"github.com/MustardSeedNetworks/stem/internal/services/reflector"
 	"github.com/MustardSeedNetworks/stem/internal/updatepolicy"
 	"github.com/MustardSeedNetworks/stem/internal/version"
@@ -188,6 +191,9 @@ type Server struct {
 	csrfManager       *csrf.Manager                       // per-session CSRF tokens, enforced per route by the Registrar
 	passkeys          *passkey.Service                    // nil when the WebAuthn origin is not a valid relying party
 	passkeyCeremonies *passkey.Store                      // pending passkey ceremonies, each bound to its browser
+	pairings          *pairing.Store                      // Both halves of pairing with a reflector, under <dataDir>/session (ADR-0017)
+	refSessions       *refsession.Host                    // This reflector's paired session listener
+	sessionAddr       string                              // where the session port listens, for tests; empty for every address on sessionPort
 	setupCodes        *setupcode.Manager                  // one-time first-run setup code under <dataDir>/setup
 	recovery          *recovery.Manager                   // password recovery trigger and token under <dataDir>/recovery
 	passkeyGrants     *recovery.Grants                    // passkey recovery proofs, each spendable once from its browser
@@ -218,6 +224,9 @@ type Server struct {
 	runWrites         sync.WaitGroup                      // Writes to runs still going to disk; Shutdown waits for them
 	apiTokens         *apitoken.Store                     // API tokens, kept as hashes
 	background        *BackgroundComponents               // Run-scoped long-lived goroutines (reflector-stats SSE publisher); ordered Start/Stop (background.go)
+
+	// broadcastSession opens a session with the paired reflector.
+	broadcastSession func(*modtypes.TestConfig) (pairedSession, error)
 
 	// executorResolver maps a module name to a factory producing a
 	// testExecutor. If nil, defaultExecutorFactory is used. Tests inject
@@ -720,6 +729,7 @@ func (s *Server) RunContext(parent context.Context) error {
 
 	s.background = newBackgroundComponents(s)
 	s.background.Start(ctx)
+	s.resumePairing(ctx)
 
 	go s.updates.Run(ctx)
 	hangup := make(chan os.Signal, 1)
@@ -795,6 +805,10 @@ func (s *Server) Shutdown() error {
 	// Stop CSRF manager cleanup goroutine.
 	if s.csrfManager != nil {
 		s.csrfManager.Stop()
+	}
+
+	if s.refSessions != nil {
+		s.refSessions.Close()
 	}
 
 	// Stop any running reflector.

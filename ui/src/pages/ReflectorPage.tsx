@@ -24,6 +24,7 @@ import { HeaderInterfaceSelector } from '../components/HeaderInterfaceSelector';
 import { HostReadinessCard } from '../components/HostReadinessCard';
 import { PacketPathLine } from '../components/PacketPathLine';
 import { ReflectorAutostart } from '../components/ReflectorAutostart';
+import { ReflectorPairing } from '../components/ReflectorPairing';
 import { RoleGuard } from '../components/RoleGuard';
 import { StartErrorNotice } from '../components/StartErrorNotice';
 import { StopOutcomeMessage } from '../components/StopOutcomeMessage';
@@ -342,6 +343,8 @@ export function ReflectorPage(): ReactElement {
             onRefresh();
           }}
         />
+
+        <ReflectorPairing supported={reflectorSupported} />
 
         {/* Stats grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">

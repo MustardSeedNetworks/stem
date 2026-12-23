@@ -48,6 +48,9 @@
     "rfc2889_forwarding": {
       "whenToUse": "Comprobar que un conmutador reenvía a la tasa de la línea entre dos puertos."
     },
+    "rfc2889_broadcast": {
+      "whenToUse": "Comprobar cómo reenvía un conmutador las difusiones y dónde empieza a limitarlas."
+    },
     "tsn_latency": {
       "whenToUse": "Comprobar la latencia (latency) de ida y vuelta de un enlace sensible al tiempo frente a sus límites."
     },

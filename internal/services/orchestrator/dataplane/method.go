@@ -33,6 +33,9 @@ const (
 	methodRFC2889 = "One pair of switch ports: the test master on one, the reflector on the other. Each frame crosses the " +
 		"switch twice, and a loss may be on either pass. Throughput is RFC 2889 section 5.1.4.1; the forwarding rates " +
 		"are section 5.1.4.2, each with the load that was offered."
+	methodRFC2889Broadcast = "RFC 2889 section 5.10, with one receiving port. Each frame is sent to the broadcast address. The " +
+		"paired reflector answers it with a unicast frame, so a loss may be of the broadcast or of its answer. Latency " +
+		"is the round trip of single frames with no other load."
 	methodPathCheck = "UDP frames the size of a TCP segment, looped back by the reflector. No TCP connection is opened, " +
 		"so this is not a measured TCP throughput. The window limit is streams x window x 8 / baseline RTT, a formula " +
 		"from RFC 6349 section 3.3.1."

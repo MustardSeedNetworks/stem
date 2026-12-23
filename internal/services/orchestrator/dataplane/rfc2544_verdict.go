@@ -15,6 +15,9 @@ var (
 	// nothing back across the whole test: the peer is not reflecting test
 	// traffic (#1466, #1275).
 	ErrNoFramesReturned = errors.New("received no frames back from the peer")
+	// ErrNoBroadcastAnswered reports a broadcast test whose paired reflector
+	// answered nothing, though it was there to grant the session.
+	ErrNoBroadcastAnswered = errors.New("got no answer to its broadcast frames")
 	// ErrThroughputNoPassingRate reports a search whose peer answered but lost
 	// more than the acceptable loss at every rate it tried (#1466).
 	ErrThroughputNoPassingRate = errors.New(

@@ -118,9 +118,26 @@ test type has no section, or when a section's verdict does not match the code
   Inconclusive when the computer could send no faster, or could itself have caused
   the loss.
 - **Not:** a full mesh, or what a switch carries with every port busy. Address
-  caching (section 5.7), address learning (5.8), congestion control (5.5) and
-  broadcast (5.10) are refused: they need more ports or broadcast frames.
+  caching (section 5.7), address learning (5.8) and congestion control (5.5)
+  are refused: they need more ports.
 - **Standard:** RFC 2889 section 5.1.4, on one pair of ports.
+
+### `rfc2889_broadcast`
+
+- **Sends:** the same streams with the broadcast address as the destination, then
+  ten single frames 100 ms apart. It needs a paired reflector, which answers each
+  broadcast frame with one unicast frame.
+- **Measures:** the throughput and forwarding rates of broadcast frames, and the
+  round-trip latency of a single one with no other load.
+- **Formula:** as `rfc2889_forwarding`. The latency is the minimum, mean and
+  maximum of the ten frames.
+- **Verdict:** passes when a throughput was found, fails when none was.
+  Inconclusive when the computer could send no faster, or could itself have caused
+  the loss. A run whose session with the reflector ends early has no result.
+- **Not:** what every other port of the switch receives. A loss may be of the
+  broadcast frame or of its unicast answer. If another device re-sends a frame that
+  the switch lost, the frame counts as delivered.
+- **Standard:** RFC 2889 section 5.10, with one receiving port.
 
 ## Service activation
 

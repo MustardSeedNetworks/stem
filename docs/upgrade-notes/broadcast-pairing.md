@@ -1,0 +1,3 @@
+- **Broadcast forwarding (RFC 2889):** `rfc2889_broadcast` is back, as a test that sends real broadcast frames. It needs a reflector that is paired with the test master: turn pairing on at the reflector, on its Reflector page, and enter the code at the test master. Both computers need this version of Stem.
+- **Firewall on the reflector:** pairing opens TCP port 3842, and the Reflector page shows the command that allows it. Pairing is off until you turn it on, and every other test works without it.
+- **Backups:** a full backup made with `stem backup` now holds the pairing. If you restore it on a second computer, make a new code on one of the two.

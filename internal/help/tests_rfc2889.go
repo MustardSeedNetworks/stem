@@ -89,3 +89,68 @@ It then sends as fast as the line allows and measures how much still gets throug
 		SeeAlso:    []string{TestTypeThroughput},
 	}
 }
+
+func rfc2889Broadcast() TestHelp {
+	return TestHelp{
+		ID:       "rfc2889_broadcast",
+		Name:     "Broadcast Forwarding Test",
+		Standard: "RFC 2889 Section 5.10",
+		Category: StandardRFC2889,
+
+		Summary: "Measures how fast a switch forwards broadcast frames, and how long one takes.",
+
+		TechDesc: `Every frame goes to the broadcast address, and the reflector answers each one with a
+unicast frame. The search is the two-port forwarding test's, and ten single frames
+then give the latency. It reports:
+• Throughput and forwarding rates, each with the load offered
+• The round-trip latency of one broadcast frame with no other load
+
+A loss may be of the broadcast or of its answer. RFC 2889 uses several receiving
+ports; Stem uses one.
+
+A reflector answers broadcasts only for the test master it is paired with, so pair
+them first.`,
+
+		LaymanDesc: `Sends messages meant for everyone through a switch, faster and faster, and finds the
+point where it starts to drop some.`,
+
+		WhenToUse: `• Checking that a switch forwards broadcasts at the rate you need
+• Finding the rate at which a switch's storm control starts to drop them`,
+
+		WhenNotToUse: `• A network that carries other traffic: every device on it receives every frame`,
+
+		Parameters: rfc2889Forwarding().Parameters,
+
+		Metrics: []Metric{
+			{
+				Name:       "Throughput",
+				Unit:       "frames per second",
+				GoodRange:  "Line rate, or the switch's broadcast limit",
+				BadMeaning: "The switch drops broadcast frames below that rate",
+			},
+			{
+				Name:       "Latency",
+				Unit:       "microseconds, round trip",
+				GoodRange:  "Close to the two-port latency",
+				BadMeaning: "The switch handles broadcast frames in software",
+			},
+		},
+
+		SuccessCriteria:    "A rate was found that the switch forwards within the acceptable loss",
+		FailureExplanation: "The switch lost frames at every rate tried, or limits broadcast traffic",
+
+		Examples: []Example{
+			{
+				Desc:    "Broadcast forwarding test",
+				Command: "stem test -i eth0 --peer 192.0.2.10 -t rfc2889_broadcast",
+				Output:  "Verdict: pass",
+			},
+		},
+
+		Tips:         nil,
+		CommonIssues: nil,
+
+		RFCSection: "Section 5.10",
+		SeeAlso:    []string{"rfc2889_forwarding"},
+	}
+}

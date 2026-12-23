@@ -29,7 +29,7 @@ func TestEveryMeasurementFieldHasAJSONName(t *testing.T) {
 		&dataplane.BackToBackResultCLI{}, &dataplane.RecoveryResultCLI{}, &dataplane.ResetResultCLI{},
 		&dataplane.Y1564ConfigResult{}, &dataplane.Y1564PerfResult{}, &dataplane.Y1564FullResult{},
 		&dataplane.MEFConfigResult{}, &dataplane.MEFPerfResult{}, &dataplane.MEFFullResult{},
-		&dataplane.RFC2889ForwardingResult{},
+		&dataplane.RFC2889ForwardingResult{}, &dataplane.RFC2889BroadcastResult{},
 		&dataplane.PathThroughputResult{}, &dataplane.PathRTTResult{},
 		&dataplane.TSNLatencyResult{}, &dataplane.TrafficGenResult{}, &dataplane.ProbeResult{},
 	}
@@ -65,7 +65,9 @@ func requireJSONNames(t *testing.T, typ reflect.Type, seen map[reflect.Type]bool
 			continue
 		}
 		name, _, _ := strings.Cut(field.Tag.Get("json"), ",")
-		if name != "-" && !camelCase.MatchString(name) {
+		// An embedded struct has no name of its own: its fields stand among the others.
+		inlined := field.Anonymous && name == ""
+		if name != "-" && !inlined && !camelCase.MatchString(name) {
 			t.Errorf("%s.%s has the JSON name %q, want one in camelCase", typ.Name(), field.Name, name)
 		}
 		requireJSONNames(t, field.Type, seen)

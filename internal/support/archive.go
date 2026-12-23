@@ -36,6 +36,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/auth"
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
 	"github.com/MustardSeedNetworks/stem/internal/license"
+	"github.com/MustardSeedNetworks/stem/internal/pairing"
 	"github.com/MustardSeedNetworks/stem/internal/report"
 	"github.com/MustardSeedNetworks/stem/internal/runstore"
 	"github.com/MustardSeedNetworks/stem/internal/updatepolicy"
@@ -63,6 +64,8 @@ func stateFiles() []string {
 		"auth/credentials.sealed",
 		"auth/credential.key",
 		"reflector.json",
+		pairing.File,
+		pairing.ReflectorFile,
 		"update.json",
 		report.KeyRelPath,
 	}
@@ -262,6 +265,15 @@ func presentState(root *os.Root) ([]string, error) {
 	return names, nil
 }
 
+// Restored is what a restore did.
+type Restored struct {
+	// Previous is where the state before the restore is kept.
+	Previous string
+	// Pairing means the archive held a reflector's pairing. The computer it came
+	// from may still answer to the same code.
+	Pairing bool
+}
+
 // Restore replaces the daemon's state under dataDir with the archive read from
 // r, and returns where the previous state was kept. The archive's runs are added
 // to those already there: they are records of measurements, and one made since
@@ -274,34 +286,34 @@ func presentState(root *os.Root) ([]string, error) {
 // any live file is touched, and the staged files replace the live ones as one
 // change that is undone if any step fails. The previous state is copied beside
 // the data directory first.
-func Restore(r io.Reader, dataDir string, now time.Time) (string, error) {
+func Restore(r io.Reader, dataDir string, now time.Time) (Restored, error) {
 	root, err := openDataDir(dataDir)
 	if err != nil {
-		return "", fmt.Errorf("%w: restore into the directory the service uses", err)
+		return Restored{}, fmt.Errorf("%w: restore into the directory the service uses", err)
 	}
 	defer func() { _ = root.Close() }()
 
 	lock, err := holdDataDir(dataDir, "restoring")
 	if err != nil {
-		return "", err
+		return Restored{}, err
 	}
 	defer func() { _ = lock.Release() }()
 
 	// The service's trust for the service's directory, whoever restores into it.
 	trust, err := auth.Trust(dataDir)
 	if err != nil {
-		return "", err
+		return Restored{}, err
 	}
 	// Finishing a cut-off update would replace what was restored.
 	if err = updatepolicy.RefuseUnsettled(dataDir, trust); err != nil {
-		return "", err
+		return Restored{}, err
 	}
 
 	previous := freeName(filepath.Clean(dataDir) + ".pre-restore-" + now.UTC().Format("20060102T150405Z"))
 	// The copy is there to be put back by hand, and API tokens never come back.
 	if copyErr := update.CopyState(dataDir, previous, apitoken.DirName); copyErr != nil {
 		_ = os.RemoveAll(previous)
-		return "", fmt.Errorf("keep a copy of the current state: %w", copyErr)
+		return Restored{}, fmt.Errorf("keep a copy of the current state: %w", copyErr)
 	}
 
 	var staged supportbundle.Swap
@@ -309,20 +321,26 @@ func Restore(r io.Reader, dataDir string, now time.Time) (string, error) {
 	kept, err := stage(r, root, &staged, trust)
 	if err != nil {
 		_ = os.RemoveAll(previous)
-		return "", err
+		return Restored{}, err
 	}
 	if removeErr := removeStale(root, &staged, kept); removeErr != nil {
 		_ = os.RemoveAll(previous)
-		return "", removeErr
+		return Restored{}, removeErr
 	}
 	if dropErr := dropAPITokens(root, &staged); dropErr != nil {
 		_ = os.RemoveAll(previous)
-		return "", dropErr
+		return Restored{}, dropErr
 	}
 	if commitErr := staged.Commit(); commitErr != nil {
-		return previous, fmt.Errorf("%w (the state before the restore is kept at %s)", commitErr, previous)
+		return Restored{
+			Previous: previous,
+		}, fmt.Errorf(
+			"%w (the state before the restore is kept at %s)",
+			commitErr,
+			previous,
+		)
 	}
-	return previous, nil
+	return Restored{Previous: previous, Pairing: slices.Contains(kept, pairing.File)}, nil
 }
 
 // stage reads the archive into swap and returns the names it carries. A member
@@ -338,15 +356,19 @@ func stage(
 			return fmt.Errorf("%w: %s is not part of a stem backup", supportbundle.ErrArchive, entry.Name)
 		}
 		var writeErr error
-		if entry.Name == tlsKey {
+		switch entry.Name {
+		case tlsKey, pairing.File, pairing.ReflectorFile:
 			writeErr = swap.WriteKey(root, entry.Name, entry.Body, trust)
-		} else {
+		default:
 			writeErr = swap.Write(root, entry.Name, entry.Body, archiveFileMode)
 		}
 		if writeErr != nil {
 			return writeErr
 		}
 		names = append(names, entry.Name)
+		if entry.Name == pairing.File {
+			return swap.WriteKey(root, pairing.RestoredFile, strings.NewReader(pairing.RestoredMark), trust)
+		}
 		return nil
 	})
 	if err != nil {

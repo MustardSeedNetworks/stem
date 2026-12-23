@@ -394,6 +394,24 @@ operations:
   POST /api/v1/reflector/autostart:
     summary: Set whether the reflector starts with the service
     tags: [Reflector]
+  GET /api/v1/reflector/pairing:
+    summary: This reflector's pairing with a test master
+    tags: [Reflector]
+  POST /api/v1/reflector/pairing:
+    summary: Make a pairing code, replacing the one in use
+    tags: [Reflector]
+  DELETE /api/v1/reflector/pairing:
+    summary: Turn pairing off
+    tags: [Reflector]
+  GET /api/v1/reflector/paired:
+    summary: The reflector this test master is paired with
+    tags: [Reflector]
+  POST /api/v1/reflector/paired:
+    summary: Pair with a reflector by its code
+    tags: [Reflector]
+  DELETE /api/v1/reflector/paired:
+    summary: Forget the paired reflector
+    tags: [Reflector]
   GET /api/v1/reflector/stats:
     summary: Reflector counters
     tags: [Reflector]

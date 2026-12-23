@@ -15,7 +15,7 @@ const (
 	expectedDisplayName   = "Certify"
 	expectedColorHex      = "#16a34a"
 	expectedStandardRef   = "RFC 2889/TSN"
-	expectedTestTypeCount = 4
+	expectedTestTypeCount = 5
 )
 
 func TestNew(t *testing.T) {

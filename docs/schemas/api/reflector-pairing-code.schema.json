@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/MustardSeedNetworks/stem/main/docs/schemas/api/reflector-pairing-code.schema.json",
+  "$ref": "#/$defs/ReflectorPairingCode",
+  "$defs": {
+    "FirewallCommand": {
+      "properties": {
+        "tool": {
+          "type": "string"
+        },
+        "command": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "tool",
+        "command"
+      ]
+    },
+    "PairedSession": {
+      "properties": {
+        "peer": {
+          "type": "string"
+        },
+        "test": {
+          "type": "string"
+        },
+        "startedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "endsAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "peer",
+        "test",
+        "startedAt",
+        "endsAt"
+      ]
+    },
+    "ReflectorPairing": {
+      "properties": {
+        "paired": {
+          "type": "boolean"
+        },
+        "since": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "fingerprint": {
+          "type": "string"
+        },
+        "maxMbps": {
+          "type": "number"
+        },
+        "restored": {
+          "type": "boolean"
+        },
+        "port": {
+          "type": "integer"
+        },
+        "firewall": {
+          "items": {
+            "$ref": "#/$defs/FirewallCommand"
+          },
+          "type": "array"
+        },
+        "session": {
+          "$ref": "#/$defs/PairedSession"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "paired",
+        "port",
+        "firewall"
+      ]
+    },
+    "ReflectorPairingCode": {
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "pairing": {
+          "$ref": "#/$defs/ReflectorPairing"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "code",
+        "pairing"
+      ]
+    }
+  },
+  "title": "ReflectorPairingCode",
+  "description": "ReflectorPairingCode — generated from the Go struct in internal/api; refresh with `make schema` after struct changes."
+}

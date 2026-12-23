@@ -45,6 +45,10 @@ vi.mock('../components/HostReadinessCard', () => ({
   HostReadinessCard: () => null,
 }));
 
+vi.mock('../components/ReflectorPairing', () => ({
+  ReflectorPairing: (): null => null,
+}));
+
 vi.mock('../components/ReflectorAutostart', () => ({
   ReflectorAutostart: () => null,
 }));

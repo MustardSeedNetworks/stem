@@ -23,7 +23,10 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/supportbundle"
 	"github.com/MustardSeedNetworks/roots/pkg/update"
 
+	"github.com/MustardSeedNetworks/roots/pkg/credstore"
+
 	"github.com/MustardSeedNetworks/stem/internal/license"
+	"github.com/MustardSeedNetworks/stem/internal/pairing"
 	"github.com/MustardSeedNetworks/stem/internal/runstore"
 	"github.com/MustardSeedNetworks/stem/internal/support"
 	"github.com/MustardSeedNetworks/stem/internal/updatepolicy"
@@ -38,6 +41,8 @@ func managedFiles() map[string]string {
 		"auth/credential.key":     "KEY-FILE",
 		"reflector.json":          `{"interface":"eth0"}`,
 		"update.json":             `{"automatic":false}`,
+		"session/pairing.json":    `{"key":"k"}`,
+		"session/reflector.json":  `{"secret":"s"}`,
 		"cli/daemon.json":         `{"url":"https://127.0.0.1:8444","token":"t"}`,
 		".license":                "MSN1.payload.signature",
 		"certs/server.crt":        "CERT",
@@ -129,7 +134,8 @@ func TestBackupCarriesExactlyTheManagedState(t *testing.T) {
 	want := []string{
 		".license", "auth/credential.key", "auth/credentials.sealed",
 		"certs/server.crt", "certs/server.key", "cli/daemon.json", "reflector.json",
-		"report/signing.pem", "runs/stem-0a-1.json", "update.json",
+		"report/signing.pem", "runs/stem-0a-1.json", "session/pairing.json", "session/reflector.json",
+		"update.json",
 	}
 	if !slices.Equal(got, want) {
 		t.Fatalf("archive entries = %v, want %v", got, want)
@@ -189,7 +195,7 @@ func TestRestoreRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	previous, err := support.Restore(bytes.NewReader(archive), dir, restoreTime())
+	restored, err := support.Restore(bytes.NewReader(archive), dir, restoreTime())
 	if err != nil {
 		t.Fatalf("Restore: %v", err)
 	}
@@ -212,11 +218,11 @@ func TestRestoreRoundTrip(t *testing.T) {
 		}
 	}
 
-	if want := dir + ".pre-restore-20261121T090000Z"; previous != want {
-		t.Errorf("previous state kept at %s, want %s", previous, want)
+	if want := dir + ".pre-restore-20261121T090000Z"; restored.Previous != want {
+		t.Errorf("previous state kept at %s, want %s", restored.Previous, want)
 	}
-	t.Cleanup(func() { _ = os.RemoveAll(previous) })
-	kept := readTree(t, previous)
+	t.Cleanup(func() { _ = os.RemoveAll(restored.Previous) })
+	kept := readTree(t, restored.Previous)
 	if kept["auth/credentials.sealed"] != `{"username":"changed"}` || kept["certs/stale.crt"] != "STALE" {
 		t.Errorf("the pre-restore copy does not hold the state before the restore: %v", kept)
 	}
@@ -281,10 +287,11 @@ func TestTwoRestoresInOneSecondKeepBothPreviousStates(t *testing.T) {
 	}
 	var kept []string
 	for range 2 {
-		previous, err := support.Restore(bytes.NewReader(archive.Bytes()), dir, restoreTime())
+		restored, err := support.Restore(bytes.NewReader(archive.Bytes()), dir, restoreTime())
 		if err != nil {
 			t.Fatal(err)
 		}
+		previous := restored.Previous
 		t.Cleanup(func() { _ = os.RemoveAll(previous) })
 		if _, err = os.Stat(filepath.Join(previous, "auth")); err != nil {
 			t.Errorf("the kept state: %v", err)
@@ -350,6 +357,7 @@ func TestAFullRunHistoryCanBeRestored(t *testing.T) {
 	}
 	got := readTree(t, target)
 	delete(got, instance.LockFileName)
+	files[pairing.RestoredFile] = pairing.RestoredMark
 	if !maps.Equal(got, files) {
 		t.Errorf("%d files came back of %d", len(got), len(files))
 	}
@@ -437,11 +445,11 @@ func TestRestoredFilesAreOwnerOnly(t *testing.T) {
 		}
 	}
 
-	previous, err := support.Restore(bytes.NewReader(archive), dir, restoreTime())
+	restored, err := support.Restore(bytes.NewReader(archive), dir, restoreTime())
 	if err != nil {
 		t.Fatalf("Restore: %v", err)
 	}
-	t.Cleanup(func() { _ = os.RemoveAll(previous) })
+	t.Cleanup(func() { _ = os.RemoveAll(restored.Previous) })
 
 	for name := range managedFiles() {
 		info, statErr := os.Stat(filepath.Join(dir, filepath.FromSlash(name)))
@@ -691,4 +699,53 @@ func TestRestoreRefusesALinkedCertsDirectory(t *testing.T) {
 	if entries, _ := os.ReadDir(outside); len(entries) != 0 {
 		t.Errorf("files were written outside the data directory: %v", entries)
 	}
+}
+
+// Two reflectors must not go on answering to one code without anybody knowing, so
+// a pairing that came out of a backup says so until it is replaced.
+func TestARestoredPairingWorksAndSaysWhereItCameFrom(t *testing.T) {
+	trust, err := credstore.ProcessTrust()
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, second := realTempDir(t), realTempDir(t)
+	made, _, err := pairing.NewStore(first, trust).Create("192.0.2.10:3842", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	restored, err := support.Restore(bytes.NewReader(backupOf(t, first)), second, restoreTime())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(restored.Previous) })
+	if !restored.Pairing {
+		t.Error("the restore does not say that it brought a pairing")
+	}
+
+	store := pairing.NewStore(second, trust)
+	kept, err := store.Load()
+	if err != nil {
+		t.Fatalf("the restored pairing cannot be read: %v", err)
+	}
+	if kept.Fingerprint != made.Fingerprint || !kept.Restored || made.Restored {
+		t.Errorf("restored %+v, want the first computer's pairing, marked as restored", kept)
+	}
+	if names := entryNames(t, backupOf(t, second)); slices.Contains(names, pairing.RestoredFile) {
+		t.Errorf("a backup carries the mark: %v", names)
+	}
+	if _, _, err = store.Create("192.0.2.11:3842", 0); err != nil {
+		t.Fatal(err)
+	}
+	if kept, err = store.Load(); err != nil || kept.Restored {
+		t.Errorf("after a new code: %+v %v, want no mark", kept, err)
+	}
+}
+
+func realTempDir(t *testing.T) string {
+	t.Helper()
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return dir
 }

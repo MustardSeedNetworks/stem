@@ -51,14 +51,15 @@ typedef enum {
 
 /* Packet signature types */
 typedef enum {
-    SIG_TYPE_PROBEOT = 0,
-    SIG_TYPE_DATAOT  = 1,
-    SIG_TYPE_LATENCY = 2,
-    SIG_TYPE_RFC2544 = 3,
-    SIG_TYPE_Y1564   = 4,
-    SIG_TYPE_MSN     = 5,
-    SIG_TYPE_UNKNOWN = 6,
-    SIG_TYPE_COUNT   = 7
+    SIG_TYPE_PROBEOT   = 0,
+    SIG_TYPE_DATAOT    = 1,
+    SIG_TYPE_LATENCY   = 2,
+    SIG_TYPE_RFC2544   = 3,
+    SIG_TYPE_Y1564     = 4,
+    SIG_TYPE_MSN       = 5,
+    SIG_TYPE_UNKNOWN   = 6,
+    SIG_TYPE_BROADCAST = 7, /* A paired session's broadcast frame (ADR-0017) */
+    SIG_TYPE_COUNT     = 8
 } sig_type_t;
 
 #endif /* STEM_REFLECT_DEFS_H */

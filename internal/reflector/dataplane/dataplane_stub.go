@@ -8,6 +8,8 @@ package dataplane
 
 import (
 	"errors"
+	"net"
+	"time"
 
 	"github.com/MustardSeedNetworks/stem/internal/packetpath"
 	"github.com/MustardSeedNetworks/stem/internal/reflector/config"
@@ -123,6 +125,14 @@ func (dp *Dataplane) Config() *config.Config {
 func (dp *Dataplane) UpdateConfig(_ *ConfigUpdate) error {
 	return ErrNotSupported
 }
+
+// AnswerBroadcasts answers a paired session's broadcast frames (stub).
+func (dp *Dataplane) AnswerBroadcasts([16]byte, net.HardwareAddr, time.Duration) error {
+	return errors.New(UnsupportedReason())
+}
+
+// StopBroadcasts answers no broadcast frame (stub).
+func (dp *Dataplane) StopBroadcasts() error { return nil }
 
 // ResetStats clears all statistics counters (stub).
 func (dp *Dataplane) ResetStats() {}
