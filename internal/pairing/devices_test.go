@@ -4,6 +4,7 @@ package pairing_test
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -77,6 +78,31 @@ func TestOneReflectorCannotBeTwoDevices(t *testing.T) {
 	// Once Oslo is another reflector, this one is free.
 	if err := errors.Join(s.SaveDevice("oslo", codeOfNewReflector(t)), s.SaveDevice("bergen", first)); err != nil {
 		t.Error(err)
+	}
+}
+
+func TestDevicesPairedAtOnceCannotShareAReflector(t *testing.T) {
+	code := codeOfNewReflector(t)
+	for range 20 {
+		s, _ := newStore(t)
+		saved := make(chan bool, 8)
+		start := make(chan struct{})
+		for i := range cap(saved) {
+			go func() {
+				<-start
+				saved <- s.SaveDevice(fmt.Sprintf("site%d", i), code) == nil
+			}()
+		}
+		close(start)
+		got := 0
+		for range cap(saved) {
+			if <-saved {
+				got++
+			}
+		}
+		if got != 1 {
+			t.Fatalf("%d devices were paired with one reflector, want 1", got)
+		}
 	}
 }
 
