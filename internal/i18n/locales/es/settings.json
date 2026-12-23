@@ -115,7 +115,7 @@
     "rollbackConfirm": "Volver",
     "rollbackTitle": "Volver a la versión {{version}}",
     "rollbackWaitingForRun": "La reversión espera a que termine la prueba o el reflector en curso y luego comienza.",
-    "rollbackWarning": "Stem reinstala la versión {{version}} y restaura sus datos tal como estaban el {{at}}, antes de la actualización. Todo lo guardado desde entonces se descarta: resultados de pruebas, usuarios y contraseñas. La configuración de actualizaciones conserva su valor actual. Se cierran todas las sesiones.",
+    "rollbackWarning": "Stem reinstala la versión {{version}} y restaura sus datos tal como estaban el {{at}}, antes de la actualización. Todo lo guardado desde entonces se descarta: resultados de pruebas y la contraseña del administrador. La configuración de actualizaciones conserva su valor actual. Se cierran todas las sesiones.",
     "rollingBack": "La reversión está comenzando; Stem se reinicia al terminar y todos vuelven a iniciar sesión.",
     "sectionTitle": "Actualizaciones",
     "source": "Origen",
@@ -166,7 +166,7 @@
       "latency": {
         "name": "Latency",
         "desc": "Tiempo de ida y vuelta",
-        "tooltip": "Medir el retardo de paquetes de ida y vuelta a varias cargas y tamaños de trama."
+        "tooltip": "Medir el retardo de ida y vuelta a la tasa de throughput, para cada tamaño de trama."
       },
       "frameLoss": {
         "name": "Pérdida de Tramas",
@@ -246,17 +246,17 @@
       "config": {
         "name": "Config MEF",
         "desc": "Configuración de servicio",
-        "tooltip": "Validación de configuración de servicio compatible con MEF."
+        "tooltip": "Comprobar un servicio al 25, 50, 75 y 100% de su CIR frente a sus límites de retardo, rango de retardo y pérdida."
       },
       "performance": {
         "name": "Rendimiento MEF",
-        "desc": "Verificación de SLA",
-        "tooltip": "Verificar que el servicio cumple con los objetivos de rendimiento SLA de MEF."
+        "desc": "Prueba más larga al CIR",
+        "tooltip": "Ejecutar el servicio a su CIR y comprobar toda la ejecución frente a sus límites."
       },
       "full": {
         "name": "Prueba completa MEF",
         "desc": "Suite MEF completa",
-        "tooltip": "Prueba MEF completa incluyendo fases de configuración y rendimiento."
+        "tooltip": "La prueba de configuración y, si se supera, la de rendimiento."
       }
     },
     "tsn": {

@@ -61,7 +61,7 @@ func rfc2544ThroughputUsage() testHelpUsage {
 	• SLA verification for service providers`,
 		WhenNotToUse: `• If you need latency measurements (use Latency test instead)
 	• For TCP application performance (Stem does not measure TCP transfers)
-	• For switch MAC table testing (use RFC 2889 tests)
+	• For switch MAC table testing (Stem does not test address learning or caching)
 	• For carrier ethernet service activation (use Y.1564)
 	• If network is in production and can't tolerate test traffic`,
 	}
@@ -177,24 +177,18 @@ func rfc2544ThroughputExamples() []Example {
 		{
 			Desc:    "Basic throughput test on eth0",
 			Command: "stem test -i eth0 --peer 192.0.2.10 -t rfc2544_throughput",
-			Output: `Frame Size  Max Rate    Throughput
-64 bytes    98.5%       985 Mbps
-1518 bytes  99.2%       992 Mbps`,
 		},
 		{
 			Desc:    "Quick test with fewer frame sizes",
 			Command: "stem test -i eth0 --peer 192.0.2.10 -t rfc2544_throughput --frame-sizes 64,1518 --duration 30",
-			Output:  "Completed in 2 minutes",
 		},
 		{
 			Desc:    "High-precision test",
 			Command: "stem test -i eth0 --peer 192.0.2.10 -t rfc2544_throughput --resolution 0.01 --duration 120",
-			Output:  "Results accurate to 0.01%",
 		},
 		{
 			Desc:    "Fixed sizes, then a Simple IMIX stream reported as one more row",
 			Command: "stem test -i eth0 --peer 192.0.2.10 -t rfc2544_throughput --frame-sizes 64,1518 --imix simple",
-			Output:  "IMIX  avg 353.83 bytes",
 		},
 	}
 }
@@ -245,19 +239,17 @@ func rfc2544Latency() TestHelp {
 
 func rfc2544LatencyDescriptions() testHelpDescriptions {
 	return testHelpDescriptions{
-		Summary: "Measures round-trip delay time for packets at various throughput levels.",
+		Summary: "Measures round-trip delay at the throughput rate.",
 		TechDesc: `The latency test measures the time required for a frame to travel from the
 	originating device through the DUT and back. This is performed at the throughput rate
-	determined by the throughput test (or a specified rate) to measure latency under realistic
-	load conditions.
+	determined by the throughput test, to measure latency under load.
 
 	Latency is measured by inserting timestamp information in test frames and calculating
 	the difference between transmission and reception times. The test reports minimum,
 	maximum, and average latency values, plus the mean deviation from the average.
 
-	Per RFC 2544, latency is defined as the time interval starting when the last bit of
-	the input frame reaches the input port and ending when the first bit of the output
-	frame is seen on the output port.`,
+	The delay runs from the moment a frame is sent to the moment it comes back, so it covers
+	both directions and the reflector.`,
 		LaymanDesc: `This test measures "lag" - how long it takes for a message to get from
 	point A to point B and back.
 
@@ -368,7 +360,6 @@ func rfc2544LatencyExamples() []Example {
 		{
 			Desc:    "Basic latency test",
 			Command: "stem test -i eth0 --peer 192.0.2.10 -t rfc2544_latency",
-			Output:  "Avg: 125µs, Min: 98µs, Max: 245µs, Mean deviation: 23µs",
 		},
 	}
 }
@@ -416,8 +407,7 @@ func rfc2544FrameLossDescriptions() testHelpDescriptions {
 		Summary: "Measures what percentage of packets are lost at different network speeds.",
 		TechDesc: `The frame loss rate test determines the percentage of frames that are not
 	forwarded by the DUT at various offered loads. The test starts at 100% of the theoretical
-	maximum rate and decreases in steps (typically 10% or configurable) until zero frame
-	loss is achieved.
+	maximum rate and steps down to 10%, in steps of 10% unless you set another.
 
 	This characterizes the DUT's behavior under overload conditions and identifies the
 	"knee" of the performance curve where frame loss begins to occur. Results are typically
@@ -518,7 +508,6 @@ func rfc2544FrameLossExamples() []Example {
 		{
 			Desc:    "Frame loss rate sweep",
 			Command: "stem test -i eth0 --peer 192.0.2.10 -t rfc2544_frame_loss",
-			Output:  "100%: 2.3% loss, 90%: 0.1% loss, 80%: 0% loss",
 		},
 	}
 }
@@ -572,7 +561,7 @@ in one go before it starts to drop some of it.`,
 
 func rfc2544BackToBackUsage() testHelpUsage {
 	return testHelpUsage{
-		WhenToUse: `• Comparing how much two switches can buffer
+		WhenToUse: `• Comparing how long a burst two switches take without loss
 • Traffic that comes in bursts, such as storage or video`,
 		WhenNotToUse: `• For sustained throughput (use Throughput test)
 • On a port faster than the computer can fill`,

@@ -73,10 +73,11 @@ OAM (ITU-T G.8013/Y.1731) and cannot test a MEP.`,
     id: 'mef',
     name: 'MEF',
     fullName: 'Metro Ethernet Forum Service Tests',
-    summary: 'Industry standard tests for carrier ethernet services.',
-    description: `MEF (Metro Ethernet Forum) defines service specifications and
-testing methodologies for carrier ethernet. These tests validate services against
-MEF specifications including bandwidth profiles and Class of Service.`,
+    summary: 'Checks a carrier ethernet service against your delay and loss limits.',
+    description: `MEF (Metro Ethernet Forum) defines specifications for carrier ethernet services.
+These tests check a service's mean frame delay, frame delay range and frame loss, the
+metrics of MEF 48.1, up to its CIR and against your limits. They do not test bandwidth
+profiles or classes of service.`,
     tests: ['mef_config', 'mef_perf', 'mef'],
     whenToUse: 'Checking a carrier ethernet service at its CIR',
   },

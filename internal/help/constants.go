@@ -14,6 +14,7 @@ const (
 	StandardITUY1564 = "ITU-T Y.1564"
 	StandardProbe    = "UDP probe"
 	StandardMEF      = "MEF"
+	standardMEF481   = "MEF 48.1 section 10.1.3 (metrics)"
 	StandardTSN      = "TSN"
 	TermCIR          = "CIR"
 	TermCIRFull      = "Committed Information Rate"

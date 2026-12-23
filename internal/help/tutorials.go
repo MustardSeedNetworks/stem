@@ -32,7 +32,8 @@ func QuickstartTutorial() Tutorial {
 				Content: `Before running tests, make sure you have:
 • Two network interfaces (one for testing, one for management)
 • OR a remote reflector device
-• Stem installed and licensed
+• A Professional license or trial (stem license --trial)
+• The interfaces approved for tests (stem interface approve)
 
 Check your interfaces:`,
 				Command:  "ip link show",
@@ -46,7 +47,7 @@ This can be on the same machine (loopback testing) or a remote device.
 
 Start a local reflector:`,
 				Command:  "stem reflect -i eth0",
-				Expected: "Reflector started on eth0:3842",
+				Expected: "The reflector runs until you press Ctrl+C",
 				Tip:      "In production, run the reflector on a separate device at the remote end",
 			},
 			{
@@ -54,7 +55,7 @@ Start a local reflector:`,
 				Content: `Now let's run a simple throughput test. Open a new terminal
 (keep the reflector running) and run:`,
 				Command:  "stem test -i eth1 --peer 192.0.2.10 -t rfc2544_throughput",
-				Expected: "Testing throughput...\nMax throughput: 985 Mbps (98.5%)",
+				Expected: "The highest rate without loss, for each frame size",
 				Tip:      "Set --peer to the address of the reflector: eth0 here, or your remote device",
 			},
 			{
@@ -62,7 +63,7 @@ Start a local reflector:`,
 				Content: `Results are displayed immediately. For a permanent record,
 save to a file:`,
 				Command:  "stem test -i eth1 --peer 192.0.2.10 -t rfc2544_throughput --json > results.json",
-				Expected: "Results saved to results.json",
+				Expected: "The results are in results.json",
 				Tip:      "Use --csv instead of --json for spreadsheet-compatible output",
 			},
 			{
@@ -111,23 +112,23 @@ You can run the reflector on:
 				Title:    "Basic Reflector Setup",
 				Content:  `Start a basic reflector on your interface:`,
 				Command:  "stem reflect -i eth0",
-				Expected: "Reflector running on eth0:3842 (AF_PACKET mode)\nWeb UI: https://localhost:8444",
-				Tip:      "The reflector auto-detects the best performance mode for your system",
+				Expected: "The reflector runs until you press Ctrl+C",
+				Tip:      "The reflector uses the fastest packet path the host allows",
 			},
 			{
-				Title: "High-Performance Mode",
-				Content: `For maximum performance, use AF_XDP mode:
-
-AF_XDP mode (requires kernel 5.x+):`,
-				Command:  "stem reflect -i eth0 --mode af_xdp",
-				Expected: "Reflector running in AF_XDP mode (~5-10 Mpps)",
-				Tip:      "AF_XDP requires the interface to support XDP",
+				Title: "Check the Packet Path",
+				Content: `The reflector uses XDP, its fastest path, by itself when the host allows it
+(Linux 5.9 or later, and an interface that supports XDP). Otherwise it falls back to
+AF_PACKET. The Reflector page shows the path and, if it is not XDP, why:`,
+				Command:  "stem open",
+				Expected: "Packet path on the Reflector page",
+				Tip:      "",
 			},
 			{
 				Title: "Filtering Traffic",
 				Content: `In production environments, you may want to filter which traffic
 gets reflected. Use OUI filtering to only respond to specific devices:`,
-				Command:  "stem reflect -i eth0 --filter-oui 00:c0:17",
+				Command:  "stem reflect -i eth0 --profile custom --oui 00:c0:17",
 				Expected: "Reflecting only packets from MAC addresses starting with 00:c0:17",
 				Tip:      "This prevents the reflector from responding to unrelated traffic",
 			},
@@ -135,14 +136,13 @@ gets reflected. Use OUI filtering to only respond to specific devices:`,
 				Title: "Monitoring with Web UI",
 				Content: `The reflector includes a web interface for monitoring:
 
-• Real-time packet statistics
-• Performance graphs
-• Configuration status
+• Packets received and sent back
+• The packet path and the profile
 
 Access it at:`,
 				Command:  "# Open in browser: https://<reflector-ip>:8444",
 				Expected: "Web interface showing live statistics",
-				Tip:      "Use -w 0 to disable the web interface if not needed",
+				Tip:      "stem reflect prints the same counters while it runs",
 			},
 			{
 				Title: "Running as a Service",
@@ -180,7 +180,7 @@ func rfc2544TutorialIntroSteps() []TutorialStep {
 		{
 			Title: "What is RFC 2544?",
 			Content: `RFC 2544 "Benchmarking Methodology for Network Interconnect Devices"
-	is the roots of network performance testing. Published in 1999, it defines
+	is the basis of network performance testing. Published in 1999, it defines
 	standardized tests that allow fair comparison between network equipment.
 
 	The standard defines 6 tests:
@@ -213,10 +213,9 @@ func rfc2544TutorialTestSteps() []TutorialStep {
 	4. Use binary search to converge on exact maximum
 
 	Run a throughput test:`,
-			Command: "stem test -i eth0 --peer 192.0.2.10 -t rfc2544_throughput",
-			Expected: `Frame Size | Max Rate | Throughput
-64 bytes   | 98.5%    | 985 Mbps`,
-			Tip: "Small frames (64 bytes) test packet processing; large frames test raw bandwidth",
+			Command:  "stem test -i eth0 --peer 192.0.2.10 -t rfc2544_throughput",
+			Expected: "The highest rate without loss, for each frame size",
+			Tip:      "Small frames (64 bytes) test packet processing; large frames test raw bandwidth",
 		},
 		{
 			Title: "Latency Test",
@@ -231,7 +230,7 @@ func rfc2544TutorialTestSteps() []TutorialStep {
 
 	Run a latency test:`,
 			Command:  "stem test -i eth0 --peer 192.0.2.10 -t rfc2544_latency",
-			Expected: "Avg: 125µs, Min: 98µs, Max: 245µs, Mean deviation: 23µs",
+			Expected: "Minimum, mean and maximum delay, and its mean deviation, for each frame size",
 			Tip:      "Latency is measured at the throughput rate for realistic results",
 		},
 		{
@@ -245,12 +244,9 @@ func rfc2544TutorialTestSteps() []TutorialStep {
 	• Where is the "knee" of the curve?
 
 	Run frame loss test:`,
-			Command: "stem test -i eth0 --peer 192.0.2.10 -t rfc2544_frame_loss",
-			Expected: `Rate   | Loss
-100%   | 2.3%
-90%    | 0.1%
-80%    | 0.0%`,
-			Tip: "Use results to set operating thresholds below the loss point",
+			Command:  "stem test -i eth0 --peer 192.0.2.10 -t rfc2544_frame_loss",
+			Expected: "The loss at each load, from 100% down to 10%",
+			Tip:      "Use results to set operating thresholds below the loss point",
 		},
 		{
 			Title: "Back-to-Back Test",
@@ -258,14 +254,14 @@ func rfc2544TutorialTestSteps() []TutorialStep {
 	many frames can be sent in a burst without loss.
 
 	This reveals:
-	• Device buffer capacity
+	• How long a burst the device takes without loss
 	• Handling of traffic bursts
 	• Risk of drops during peak traffic
 
 	Run back-to-back test:`,
 			Command:  "stem test -i eth0 --peer 192.0.2.10 -t rfc2544_back_to_back",
-			Expected: "Max burst: 2048 frames at 64 bytes",
-			Tip:      "Results indicate effective buffer size - important for video/streaming",
+			Expected: "The mean burst that came back whole, for each frame size",
+			Tip:      "The device may take more: the longest burst tried is two seconds of line rate",
 		},
 	}
 }
@@ -273,12 +269,11 @@ func rfc2544TutorialTestSteps() []TutorialStep {
 func rfc2544TutorialSummarySteps() []TutorialStep {
 	return []TutorialStep{
 		{
-			Title:   "Combining Tests",
-			Content: `For comprehensive validation, run all RFC 2544 tests together:`,
-			Command: "stem test -i eth0 --peer 192.0.2.10 -t rfc2544_throughput,rfc2544_latency,rfc2544_frame_loss,rfc2544_back_to_back",
-			Expected: `Running RFC 2544 test suite...
-[Complete results for all tests]`,
-			Tip: "Save results with --json > report.json for documentation",
+			Title:    "Combining Tests",
+			Content:  `For comprehensive validation, run several RFC 2544 tests in one run:`,
+			Command:  "stem test -i eth0 --peer 192.0.2.10 -t rfc2544_throughput,rfc2544_latency,rfc2544_frame_loss,rfc2544_back_to_back",
+			Expected: "The results of each test, in order",
+			Tip:      "Save results with --json > report.json for documentation",
 		},
 		{
 			Title: "Interpreting Results",
@@ -382,30 +377,23 @@ func y1564TutorialTestSteps() []TutorialStep {
 	All steps must pass (meet SLA thresholds).
 
 	Run Configuration Test:`,
-			Command: "stem test -i eth0 --peer 192.0.2.10 -t y1564_config --cir 100 --fd-threshold 10 --flr-threshold 0.1",
-			Expected: `Step 25%: PASS (IR: 25.0 Mbps, FD: 2.1ms, FLR: 0.000%)
-Step 50%: PASS
-Step 75%: PASS
-Step 100%: PASS`,
-			Tip: "If any step fails, the service needs adjustment before acceptance",
+			Command:  "stem test -i eth0 --peer 192.0.2.10 -t y1564_config --cir 100 --fd-threshold 10 --flr-threshold 0.1",
+			Expected: "The rate, delay and loss at each step, then the verdict",
+			Tip:      "If any step fails, the service needs adjustment before acceptance",
 		},
 		{
-			Title:   "Service Performance Test",
-			Content: `After Configuration passes, run Performance Test to verify sustained quality:`,
-			Command: "stem test -i eth0 --peer 192.0.2.10 -t y1564_perf --cir 100 --duration 900",
-			Expected: `15-minute performance test at 100 Mbps
-All metrics within SLA for entire duration`,
-			Tip: "Standard duration is 15 minutes; use longer for thorough validation",
+			Title:    "Service Performance Test",
+			Content:  `After Configuration passes, run Performance Test to verify sustained quality:`,
+			Command:  "stem test -i eth0 --peer 192.0.2.10 -t y1564_perf --cir 100 --duration 900",
+			Expected: "The rate, delay and loss of the whole run, then the verdict",
+			Tip:      "Standard duration is 15 minutes; use longer for thorough validation",
 		},
 		{
-			Title:   "Full SAC Test",
-			Content: `For official service activation, run the complete SAC test:`,
-			Command: "stem test -i eth0 --peer 192.0.2.10 -t y1564 --cir 100",
-			Expected: `Configuration Test: PASS
-Performance Test: PASS
-
-SERVICE ACCEPTED`,
-			Tip: "Save results as documentation for service acceptance",
+			Title:    "Full SAC Test",
+			Content:  `Run both tests, one after the other:`,
+			Command:  "stem test -i eth0 --peer 192.0.2.10 -t y1564 --cir 100",
+			Expected: "Verdict: pass, when both tests passed",
+			Tip:      "Save the results with --json > report.json",
 		},
 	}
 }
@@ -467,10 +455,10 @@ Check connectivity:`,
 			},
 			{
 				Title:    "Check Reflector Status",
-				Content:  `Verify the reflector is running and receiving packets:`,
-				Command:  "curl -k https://<reflector-ip>:8444/api/v1/stats",
-				Expected: "Shows packet counts and status",
-				Tip:      "If packets_received is 0, traffic isn't reaching reflector",
+				Content:  `On the reflector's computer, open the Reflector page and read Packets Received:`,
+				Command:  "stem open",
+				Expected: "Packets Received rises while a test runs",
+				Tip:      "If it stays at 0, the test traffic isn't reaching the reflector",
 			},
 			{
 				Title: "Results Vary Significantly",
@@ -484,7 +472,7 @@ Possible causes:
 
 Troubleshoot:`,
 				Command:  "stem test -i eth0 --peer 192.0.2.10 -t rfc2544_throughput --duration 120",
-				Expected: "Longer test reveals patterns in variability",
+				Expected: "A longer run averages out short disturbances",
 				Tip:      "Test during maintenance window for most consistent results",
 			},
 			{
@@ -592,7 +580,7 @@ General guidelines:
 				Title:    "Saving and Comparing Results",
 				Content:  `Save results for documentation and comparison:`,
 				Command:  "stem test -i eth0 --peer 192.0.2.10 -t rfc2544_throughput --json > baseline_2025-01.json",
-				Expected: "Results saved with timestamp",
+				Expected: "The results are in the file you named",
 				Tip:      "Include date in filename for easy comparison over time",
 			},
 			{
