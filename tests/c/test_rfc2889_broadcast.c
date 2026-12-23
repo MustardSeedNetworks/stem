@@ -36,7 +36,7 @@ static int broadcast_send(worker_ctx_t *wctx, packet_t *pkts, int count)
     }
     const int sent = fake_send(wctx, pkts, count);
     int       kept = before;
-    for (int i = before; i < fake_echoed_count; i++) {
+    for (int i = before; i < fake_echoed_count && i < FAKE_ECHO_DEPTH; i++) {
         if (peer == DROPS_A_QUARTER && ++frames % 4 == 0) {
             free(fake_echoed[i].data);
             continue;
@@ -86,7 +86,7 @@ static rfc2889_fwd_result_t run(peer_t with)
     rfc2889_fwd_result_t r = {0};
     if (rfc2889_forwarding_test(ctx, &config, &r) < 0) {
         fprintf(stderr, "FAIL: the test did not run\n");
-        exit(1);
+        abort();
     }
     rfc2544_cleanup(ctx);
     fprintf(stderr,

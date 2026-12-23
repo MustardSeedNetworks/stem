@@ -51,7 +51,9 @@ static inline void session_frame(uint8_t f[SESSION_FRAME])
     memcpy(f + ETH_HDR_LEN + IP_HDR_MIN_LEN, ports, sizeof(ports));
     f[ETH_HDR_LEN + IP_HDR_MIN_LEN + 5] = SESSION_FRAME - ETH_HDR_LEN - IP_HDR_MIN_LEN;
     f[ETH_HDR_LEN + IP_HDR_MIN_LEN + 6] = 0x12;
-    memcpy(f + SESSION_BODY, BROADCAST_SIGNATURE, BROADCAST_SIG_LEN);
+    for (int i = 0; i < BROADCAST_SIG_LEN; i++) {
+        f[SESSION_BODY + i] = (uint8_t)BROADCAST_SIGNATURE[i];
+    }
     for (int i = 0; i < BROADCAST_STAMP_LEN; i++) {
         f[SESSION_BODY + BROADCAST_STAMP_OFFSET + i] = (uint8_t)i;
     }
