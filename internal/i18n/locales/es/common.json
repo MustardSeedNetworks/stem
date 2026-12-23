@@ -231,10 +231,8 @@
     },
     "platform": {
       "bannerTitle": "El modo Reflector no está disponible en esta plataforma.",
-      "bannerBody": "Las compilaciones para macOS y Windows usan la pila de red pura en Go, que soporta el modo Test Master pero no el dataplane de Reflector a velocidad de línea. Usa la compilación para Linux para actuar como nodo Reflector.",
-      "bannerSwitchHint": "O cambia este stem al modo Test Master.",
-      "switchToTestMaster": "Cambiar a Test Master",
-      "startDisabledTooltip": "El modo Reflector no está disponible en esta plataforma. Usa la compilación para Linux para actuar como nodo Reflector."
+      "bannerBody": "Las pruebas y el reflector solo funcionan en Linux x86_64, instalado desde el paquete .deb o .rpm.",
+      "startDisabledTooltip": "El modo Reflector no está disponible en esta plataforma. Necesita Linux x86_64 y el paquete .deb o .rpm."
     },
     "switchError": {
       "label": "Fallo el cambio de rol:",
