@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/MustardSeedNetworks/stem/main/docs/schemas/api/device-probe.schema.json",
+  "$ref": "#/$defs/DeviceProbe",
+  "$defs": {
+    "DeviceProbe": {
+      "properties": {
+        "answer": {
+          "type": "string",
+          "enum": [
+            "answered",
+            "no_answer",
+            "failed"
+          ]
+        },
+        "message": {
+          "type": "string"
+        },
+        "hint": {
+          "type": "string"
+        },
+        "framesSent": {
+          "type": "integer"
+        },
+        "framesReceived": {
+          "type": "integer"
+        },
+        "rttAvgUs": {
+          "type": "number"
+        },
+        "probedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "answer",
+        "framesSent",
+        "framesReceived",
+        "probedAt"
+      ]
+    }
+  },
+  "title": "DeviceProbe",
+  "description": "DeviceProbe — generated from the Go struct in internal/api; refresh with `make schema` after struct changes."
+}

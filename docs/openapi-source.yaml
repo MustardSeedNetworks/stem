@@ -292,6 +292,16 @@ operations:
     description: >
       Its stored runs stay. Needs no license.
     tags: [Devices]
+  POST /api/v1/devices/{id}/probe:
+    summary: Check whether a saved reflector answers
+    description: >
+      Sends five UDP frames to the device's address and answers once they are
+      back or lost. Takes {interface}, or {} for the selected one. The answer is
+      answered, no_answer or failed; failed means the probe found out nothing.
+      It does not prove which reflector answered, and is not kept in the run
+      history. Refused while a test or the reflector is running. Needs a Pro
+      license.
+    tags: [Devices]
   GET /api/v1/tokens:
     summary: List the API tokens in force
     tags: [Authentication]

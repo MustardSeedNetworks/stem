@@ -160,6 +160,17 @@ func (s *Store) List() ([]Device, error) {
 	return devices, nil
 }
 
+// Get returns the device with the given ID.
+func (s *Store) Get(id string) (Device, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	at, err := s.indexLocked(id)
+	if err != nil {
+		return Device{}, err
+	}
+	return s.devices[at], nil
+}
+
 // Add puts a new device in the list.
 func (s *Store) Add(target Target) (Device, error) {
 	s.mu.Lock()

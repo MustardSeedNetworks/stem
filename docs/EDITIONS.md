@@ -46,7 +46,7 @@ gated on its route instead, with the same answer.
 | `tsn` | Pro | TSN round-trip latency | `tsn_latency` | `handleTestStart` |
 | `trafficgen` | Pro | Custom traffic streams | `custom_stream` | `handleTestStart` |
 | `api_tokens` | Pro | Creating and using API tokens | none | `POST /api/v1/tokens`, and every request that carries a token |
-| `campaigns` | Pro | A saved list of devices to test | none | `POST /api/v1/devices`, `PUT /api/v1/devices/{id}` |
+| `campaigns` | Pro | A saved list of devices to test | none | `POST /api/v1/devices`, `PUT /api/v1/devices/{id}`, `POST /api/v1/devices/{id}/probe` |
 
 There is exactly one entitlement decision, and the daemon makes it. The CLI
 used to carry a second, coarser check (`checkTestLicense`); STM-20 made

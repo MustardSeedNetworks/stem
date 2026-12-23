@@ -1,0 +1,162 @@
+// SPDX-License-Identifier: BUSL-1.1
+
+package api
+
+// Whether a saved device answers: a short UDP probe, run like any other test so
+// that it meets the same refusals, and left out of the run history.
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"time"
+
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+	"github.com/MustardSeedNetworks/roots/pkg/apierr/classify"
+
+	"github.com/MustardSeedNetworks/stem/internal/device"
+	"github.com/MustardSeedNetworks/stem/internal/logging"
+	"github.com/MustardSeedNetworks/stem/internal/runstore"
+	"github.com/MustardSeedNetworks/stem/internal/services/measure"
+	"github.com/MustardSeedNetworks/stem/internal/services/orchestrator/dataplane"
+)
+
+const (
+	probeFrames     = 5
+	probeIntervalMs = 100
+
+	// probeTimeout ends a probe that hangs, before the HTTP answer to it is cut
+	// off (HTTPWriteTimeout).
+	probeTimeout = 20 * time.Second
+)
+
+// ProbeAnswer is what a probe found.
+type ProbeAnswer string
+
+const (
+	// ProbeAnswered is at least one frame back from the address.
+	ProbeAnswered ProbeAnswer = "answered"
+	// ProbeNoAnswer is none. The host may be up without a reflector on that port.
+	ProbeNoAnswer ProbeAnswer = "no_answer"
+	// ProbeFailed is a probe that found out nothing, for a reason on this side.
+	ProbeFailed ProbeAnswer = "failed"
+)
+
+// DeviceProbe is whether something at a device's address returned test frames.
+// It does not say which machine did.
+type DeviceProbe struct {
+	Answer ProbeAnswer `json:"answer" jsonschema:"enum=answered,enum=no_answer,enum=failed"`
+	// Message is why the answer is not "answered", and Hint what to do.
+	Message        string `json:"message,omitempty"`
+	Hint           string `json:"hint,omitempty"`
+	FramesSent     uint64 `json:"framesSent"`
+	FramesReceived uint64 `json:"framesReceived"`
+	// RTTAvgUs is the mean round trip in microseconds, absent when none was timed.
+	RTTAvgUs float64   `json:"rttAvgUs,omitempty"`
+	ProbedAt time.Time `json:"probedAt"`
+}
+
+// DeviceProbeRequest is the body of POST /api/v1/devices/{id}/probe.
+type DeviceProbeRequest struct {
+	// Interface is where to probe from; empty is the selected one.
+	Interface string `json:"interface,omitempty"`
+}
+
+func (s *Server) handleDeviceProbe(w http.ResponseWriter, r *http.Request) {
+	var req DeviceProbeRequest
+	if !decodeJSONStrict(w, r, &req, maxDeviceRequestBody) {
+		return
+	}
+	target, err := s.devices.Get(r.PathValue("id"))
+	if err != nil {
+		writeError(w, r, s.deviceError(err))
+		return
+	}
+	by := s.startedBy(r)
+	found, err := s.probeDevice(r.Context(), target.Target, req.Interface, by)
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, found)
+}
+
+// probeDevice finds out whether target answers. An error is a probe that could
+// not be started or did not end.
+func (s *Server) probeDevice(
+	ctx context.Context, target device.Target, iface string, by requester,
+) (DeviceProbe, error) {
+	by.probe = true
+	started, err := s.startRun(TestStartRequest{
+		Interface: iface,
+		Peer:      target.Address,
+		PeerPort:  target.Port,
+		Tests: []TestStepRequest{{
+			TestType: measure.TestUDPProbe,
+			Config:   &TestConfig{Probe: &ProbeTestConfig{Count: probeFrames, IntervalMs: probeIntervalMs}},
+		}},
+	}, by)
+	if err != nil {
+		return DeviceProbe{}, err
+	}
+	ctx, cancel := context.WithTimeout(ctx, probeTimeout)
+	defer cancel()
+	record, err := s.awaitRun(ctx, started.SuiteID)
+	if err != nil {
+		s.stopRun("Its probe was given up", func(origin runOrigin) bool { return origin.id == started.SuiteID })
+		return DeviceProbe{}, apierr.Wrap(err, apierr.Unavailable, "The probe did not end in time.",
+			"Try again. If it happens again, check the service log (`stem logs`).")
+	}
+	return readProbe(record)
+}
+
+// readProbe is what the record of a probe's run says about the device.
+func readProbe(record runstore.Record) (DeviceProbe, error) {
+	var result struct {
+		Steps []struct {
+			Result struct {
+				Error string                `json:"error"`
+				Data  dataplane.ProbeResult `json:"data"`
+			} `json:"result"`
+		} `json:"steps"`
+	}
+	if err := json.Unmarshal(record.Result, &result); err != nil {
+		return DeviceProbe{}, fmt.Errorf("decode the probe's result: %w", err)
+	}
+	found := DeviceProbe{Answer: ProbeFailed, ProbedAt: record.CompletedAt}
+	if record.Status == statusCancelled || record.Status == statusStopped {
+		found.Message = "The probe was stopped."
+		return found, nil
+	}
+	if len(result.Steps) != 1 {
+		return DeviceProbe{}, fmt.Errorf("the probe's run has %d steps, want 1", len(result.Steps))
+	}
+	step := result.Steps[0].Result
+	found.FramesSent, found.FramesReceived = step.Data.FramesSent, step.Data.FramesReceived
+	if found.FramesReceived > 0 {
+		found.Answer = ProbeAnswered
+		if step.Data.RTTSamples > 0 {
+			found.RTTAvgUs = step.Data.RTTAvgUs
+		}
+		return found, nil
+	}
+	cause := errors.New(step.Error)
+	if noAnswer(cause) {
+		found.Answer = ProbeNoAnswer
+	}
+	failure := classifyRunFailure(cause)
+	found.Message, found.Hint = failure.Message, failure.Hint
+	return found, nil
+}
+
+// noAnswer reports a cause that lies with the peer or the way to it rather than
+// with this host. A run's record holds its cause as text.
+func noAnswer(cause error) bool {
+	if matches(cause, dataplane.ErrNoFramesReturned) || matches(cause, dataplane.ErrNoNeighbor) {
+		return true
+	}
+	known := classify.Cause(cause)
+	return known != nil && known.Code == apierr.Unreachable
+}

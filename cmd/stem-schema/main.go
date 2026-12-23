@@ -142,6 +142,12 @@ func schemaTargets() []schemaTarget {
 			title:    "DeviceList",
 		},
 		{
+			// The Devices page: whether a reflector answers.
+			value:    &api.DeviceProbe{},
+			filename: "device-probe.schema.json",
+			title:    "DeviceProbe",
+		},
+		{
 			// A new token, the only answer that carries one.
 			value:    &api.TokenCreated{},
 			filename: "api-token-created.schema.json",

@@ -51,6 +51,16 @@ func (s *Server) deviceRoutes() []route.Route {
 			Scope:   ScopeRun,
 			Limiter: limitAPI,
 		},
+		{
+			Path:    "/api/v1/devices/{id}/probe",
+			Handler: s.handleDeviceProbe,
+			Methods: []string{http.MethodPost},
+			Auth:    true,
+			CSRF:    true,
+			Feature: license.FeatureCampaigns,
+			Scope:   ScopeRun,
+			Limiter: limitAPI,
+		},
 	}
 }
 
