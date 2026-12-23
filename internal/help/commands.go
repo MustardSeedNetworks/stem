@@ -384,7 +384,7 @@ Stem Professional requires a valid license key for operation. The license
 determines which features are available:
 
 • Reflector tier: Packet reflection only (Free)
-• Professional tier: Full test suite (RFC 2544 / Y.1564 / RFC 2889 / MEF / TSN / UDP path checks and probe) plus API tokens`,
+• Professional tier: Full test suite (RFC 2544 / Y.1564 / RFC 2889 / MEF / TSN / UDP path checks and probe) plus several devices in turn, signed PDF reports and API tokens`,
 		Usage: "stem license [subcommand] [flags]",
 		Flags: []FlagHelp{
 			{

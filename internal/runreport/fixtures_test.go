@@ -1,0 +1,442 @@
+// SPDX-License-Identifier: BUSL-1.1
+
+package runreport_test
+
+import (
+	"encoding/json"
+	"testing"
+	"time"
+
+	"github.com/MustardSeedNetworks/stem/internal/api"
+	"github.com/MustardSeedNetworks/stem/internal/packetpath"
+	"github.com/MustardSeedNetworks/stem/internal/runstore"
+	"github.com/MustardSeedNetworks/stem/internal/services"
+	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
+	dp "github.com/MustardSeedNetworks/stem/internal/services/orchestrator/dataplane"
+)
+
+// sized is a measurement of a step that runs several frame sizes, as the API
+// stores it.
+type sized struct {
+	FrameSize    uint32           `json:"frameSize"`
+	Mix          string           `json:"mix,omitempty"`
+	AvgFrameSize float64          `json:"avgFrameSize,omitempty"`
+	Verdict      modtypes.Verdict `json:"verdict"`
+	Reason       string           `json:"reason,omitempty"`
+	Data         any              `json:"data"`
+}
+
+// measured is one test of a run. Its verdict and reason are what the
+// measurement says of itself, as they are in a real run.
+type measured struct {
+	testType string
+	config   api.TestConfig
+	criteria modtypes.Criteria
+	data     modtypes.Judged
+	sizes    []sized
+}
+
+func size(bytes uint32, data modtypes.Judged) sized {
+	judgement := data.Judge()
+	return sized{FrameSize: bytes, Verdict: judgement.Verdict, Reason: judgement.Reason, Data: data}
+}
+
+func (m measured) step(t *testing.T) api.RunPlanStep {
+	t.Helper()
+	module := services.GetModuleForTest(m.testType)
+	if module == nil {
+		t.Fatalf("no module runs %s", m.testType)
+	}
+	verdict, reason, data := modtypes.VerdictPass, "", any(m.data)
+	if m.data != nil {
+		judgement := m.data.Judge()
+		verdict, reason = judgement.Verdict, judgement.Reason
+	} else {
+		data = m.sizes
+		for _, row := range m.sizes {
+			if overall := modtypes.OverallVerdict(verdict, row.Verdict); overall != verdict {
+				verdict, reason = overall, row.Reason
+			}
+		}
+	}
+	result := &api.TestResultResponse{
+		Status: "completed", TestType: m.testType, Module: module.Name(), Verdict: verdict,
+		Criteria: m.criteria, Data: data,
+		PacketPath: &packetpath.PacketPath{Path: packetpath.PathXDP},
+	}
+	status := "passed"
+	switch verdict {
+	case modtypes.VerdictPass:
+	case modtypes.VerdictInconclusive:
+		result.Message, status = reason, "inconclusive"
+	case modtypes.VerdictFail, modtypes.VerdictError:
+		result.Error, status = reason, "failed"
+	}
+	return api.RunPlanStep{
+		TestType: m.testType, Module: module.Name(), Status: status, Config: &m.config, Result: result,
+	}
+}
+
+// record is a stored run of tests.
+func record(t *testing.T, tests ...measured) runstore.Record {
+	t.Helper()
+	zone := time.FixedZone("", -7*60*60)
+	response := api.TestResultResponse{Status: "completed", Verdict: modtypes.VerdictPass}
+	for _, test := range tests {
+		step := test.step(t)
+		response.Steps = append(response.Steps, step)
+		response.Verdict = modtypes.OverallVerdict(response.Verdict, step.Result.Verdict)
+	}
+	encoded, err := json.Marshal(response)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return runstore.Record{
+		ID:       "run-1",
+		TestType: tests[0].testType,
+		Module:   response.Steps[0].Module,
+		Status:   response.Status,
+		Verdict:  string(response.Verdict),
+		StartedAt: time.Date(
+			2026,
+			12,
+			22,
+			9,
+			0,
+			4,
+			0,
+			zone,
+		),
+		CompletedAt: time.Date(2026, 12, 22, 9, 19, 31, 0, zone),
+		Interface:   "enp3s0",
+		Peer:        "192.0.2.20",
+		PeerPort:    3842,
+		StartedBy:   "admin",
+		StemVersion: "0.55.0",
+		StemCommit:  "0000000",
+		Result:      encoded,
+	}
+}
+
+func rfc2544(sizes ...uint32) api.TestConfig {
+	return api.TestConfig{RFC2544: &api.RFC2544TestConfig{Duration: 60, FrameSizes: sizes, Resolution: 0.1, Warmup: 2}}
+}
+
+func y1564(eir float64) api.TestConfig {
+	return api.TestConfig{Y1564: &api.Y1564TestConfig{
+		CIR: 100, EIR: eir, FrameSizes: []uint32{1518}, ConfigStepDuration: 60, PerfTestDuration: 900,
+		FLRThreshold: 0.01, FDThreshold: 10, FDVThreshold: 5,
+	}}
+}
+
+func y1564Criteria() modtypes.Criteria {
+	return modtypes.Criteria{"maxFlrPct": 0.01, "maxFdMs": 10, "maxFdvMs": 5}
+}
+
+func mefCriteria() modtypes.Criteria {
+	return modtypes.Criteria{"maxFlrPct": 0.01, "maxMfdMs": 10, "maxFdrMs": 5}
+}
+
+const percentileErrorPct = 0.78
+
+func y1564Config() *dp.Y1564ConfigResult {
+	result := &dp.Y1564ConfigResult{ServiceID: 1, ServicePass: true}
+	frames := []uint64{123518, 247036, 370553, 494071}
+	for i := range result.Steps {
+		rate := float64(25 * (i + 1))
+		result.Steps[i] = dp.Y1564StepResult{
+			Step: uint32(
+				i + 1,
+			),
+			OfferedRatePct:     rate,
+			TargetRateMbps:     rate,
+			OfferedRateMbps:    rate,
+			ReceivedRateMbps:   rate,
+			FramesTx:           frames[i],
+			FramesRx:           frames[i],
+			FramesTimed:        frames[i],
+			FDAvgMs:            1.8 + rate/1000,
+			FDMinMs:            1.7,
+			FDMaxMs:            2.6,
+			FDVMs:              0.2 + rate/500,
+			PercentileErrorPct: percentileErrorPct,
+			DelayMeasured:      true,
+			FLRPass:            true,
+			FDPass:             true,
+			FDVPass:            true,
+			StepPass:           true,
+		}
+	}
+	return result
+}
+
+// missing is the configuration test of a service that drops frames and varies
+// its delay at its full rate.
+func y1564Missing() *dp.Y1564ConfigResult {
+	result := y1564Config()
+	last := &result.Steps[3]
+	last.FramesRx, last.FramesTimed, last.ReceivedRateMbps = 489722, 489722, 99.12
+	last.FLRPct, last.FDAvgMs, last.FDVMs = 0.8802, 6.83, 5.41
+	last.FLRPass, last.FDVPass, last.StepPass, result.ServicePass = false, false, false, false
+	return result
+}
+
+func y1564Perf() *dp.Y1564PerfResult {
+	return &dp.Y1564PerfResult{
+		ServiceID: 1, DurationSec: 900, TargetRateMbps: 100, OfferedRateMbps: 100, ReceivedRateMbps: 99.9998,
+		FramesTx: 7411067, FramesRx: 7411055, FLRPct: 0.000162, FramesTimed: 7411055,
+		FDAvgMs: 1.96, FDMinMs: 1.7, FDMaxMs: 3.1, FDVMs: 0.47, PercentileErrorPct: percentileErrorPct,
+		DelayMeasured: true, FLRPass: true, FDPass: true, FDVPass: true, ServicePass: true,
+	}
+}
+
+func mefConfig() *dp.MEFConfigResult {
+	result := &dp.MEFConfigResult{NumSteps: 4, OverallPassed: true}
+	frames := []uint64{123518, 247036, 370553, 494071}
+	for i := range result.Steps {
+		pct := uint32(25 * (i + 1))
+		result.Steps[i] = dp.MEFStepResult{
+			StepPct: pct, TargetRateMbps: float64(pct), OfferedRateMbps: float64(pct), ReceivedRateMbps: float64(pct),
+			FramesTx: frames[i], FramesRx: frames[i], FramesTimed: frames[i],
+			MFDUs: 1840, FDMinUs: 1700, FDMaxUs: 2600, FDRUs: 310, Passed: true,
+		}
+	}
+	return result
+}
+
+func mefPerf() *dp.MEFPerfResult {
+	return &dp.MEFPerfResult{
+		DurationSec: 900, FramesTx: 7411067, FramesRx: 7411067, FramesTimed: 7411067,
+		TargetRateMbps: 100, OfferedRateMbps: 100, ReceivedRateMbps: 100,
+		FDMinUs: 1700, MFDUs: 1960, FDMaxUs: 3100, FDRUs: 470,
+		MFDPassed: true, FDRPassed: true, FLRPassed: true, OverallPassed: true,
+	}
+}
+
+func latency(load float64) dp.LatencyResultCLI {
+	return dp.LatencyResultCLI{
+		FrameSize: 1518, AvgFrameSize: 1518, LoadPct: load, OfferedRatePct: load * 0.98,
+		Latency: dp.LatencyStats{
+			Count: 487000, MinNs: 18200, AvgNs: 24610, MaxNs: 91800, MeanDeviationNs: 1350,
+			P50Ns: 24100, P95Ns: 29900, P99Ns: 38400, P999Ns: 61200, PercentileErrorPct: percentileErrorPct,
+		},
+	}
+}
+
+func pathRTT() dp.PathRTTResult {
+	return dp.PathRTTResult{
+		PacketBytes: 1500, RTTMinMs: 12.4, RTTAvgMs: 12.9, RTTMaxMs: 15.2, BDPBytes: 155000, FramesTx: 4280,
+		RTTSamples: 4280, RTTPassed: true,
+	}
+}
+
+func pathConfig() api.TestConfig {
+	return api.TestConfig{PathCheck: &api.PathCheckTestConfig{
+		TargetRateMbps: 100, MaxRTTMs: 50, RWNDSize: 262144, Duration: 30, ParallelStreams: 1, MSS: 1460,
+	}}
+}
+
+// fixtures is a run for each golden report: every test type, and the outcomes
+// a report must not make look better than they are.
+func fixtures() map[string][]measured {
+	noLoss := modtypes.Criteria{"maxLossPct": 0}
+	path := pathRTT()
+	repeated := rfc2544(1518)
+	repeated.RFC2544.Trials = 3
+
+	return map[string][]measured{
+		"rfc2544_throughput": {{
+			testType: "rfc2544_throughput", config: rfc2544(64, 1518), criteria: noLoss,
+			sizes: []sized{
+				size(64, &dp.ThroughputResultCLI{
+					FrameSize: 64, AvgFrameSize: 64, MaxRatePct: 81.24, MaxRateMbps: 618.97, MaxRatePPS: 1208929,
+					OfferedRatePct: 81.24, GeneratorLimited: true, Iterations: 9,
+				}),
+				size(1518, &dp.ThroughputResultCLI{
+					FrameSize: 1518, AvgFrameSize: 1518, MaxRatePct: 99.98, MaxRateMbps: 986.8, MaxRatePPS: 81258,
+					OfferedRatePct: 100, Iterations: 1,
+				}),
+			},
+		}},
+		"rfc2544_latency": {{
+			testType: "rfc2544_latency", config: rfc2544(1518),
+			sizes: []sized{size(1518, dp.LatencyResults{latency(50), latency(100)})},
+		}},
+		"rfc2544_frame_loss": {{
+			testType: "rfc2544_frame_loss", config: rfc2544(1518),
+			sizes: []sized{size(1518, dp.FrameLossResults{
+				{
+					FrameSize:   1518,
+					OfferedPct:  100,
+					SentPct:     99.99,
+					FramesTx:    4875000,
+					FramesRx:    4826000,
+					LossPct:     1.005128,
+					HostLossPct: 0.4,
+				},
+				{
+					FrameSize:  1518,
+					OfferedPct: 90,
+					SentPct:    90,
+					FramesTx:   4387500,
+					FramesRx:   4387499,
+					LossPct:    0.0000228,
+				},
+				{FrameSize: 1518, OfferedPct: 80, SentPct: 80, FramesTx: 3900000, FramesRx: 3900000},
+			})},
+		}},
+		"rfc2544_back_to_back": {{
+			testType: "rfc2544_back_to_back", config: repeated,
+			sizes: []sized{size(1518, &dp.BackToBackResultCLI{
+				FrameSize: 1518, MeanBurstFrames: 162548, MinBurstFrames: 162548, MaxBurstFrames: 162548,
+				LongestTriedFrames: 162548, Trials: 3, FramesSent: 487644, FramesReceived: 487644, LineSharePct: 100,
+			})},
+		}},
+		"rfc2544_system_recovery": {{
+			testType: "rfc2544_system_recovery", config: repeated,
+			sizes: []sized{size(1518, &dp.RecoveryResultCLI{
+				FrameSize:       1518,
+				ThroughputPct:   80,
+				OverloadRatePct: 88,
+				ReducedRatePct:  44,
+				OverloadSec:     60,
+				WatchSec:        60,
+				RecoveryTimeMs:  41.2,
+				RecoveryMinMs:   38.9,
+				RecoveryMaxMs:   44.7,
+				ResolutionMs:    0.03,
+				Trials:          3,
+				FramesSent:      19300000,
+				FramesReceived:  18100000,
+			})},
+		}},
+		"rfc2544_reset": {{
+			testType: "rfc2544_reset", config: rfc2544(1518),
+			sizes: []sized{size(1518, &dp.ResetResultCLI{
+				FrameSize: 1518, ThroughputPct: 98, ResetSeen: true, LongestGapMs: 184000, ResolutionMs: 0.02,
+				FramesSent: 23900000, FramesReceived: 9200000, FramesLost: 14700000,
+			})},
+		}},
+		"rfc2889_forwarding": {{
+			testType: "rfc2889_forwarding", criteria: noLoss,
+			config: api.TestConfig{RFC2889: &api.RFC2889TestConfig{FrameSize: 1518, Duration: 60, Warmup: 2}},
+			data: &dp.RFC2889ForwardingResult{
+				FrameSize: 1518, ThroughputFps: 78003, ThroughputPct: 95.97, ThroughputMbps: 959.7, OfferedRatePct: 96,
+				GeneratorLimited: true, MaxForwardingFps: 80410, MaxForwardingOfferedFps: 81274,
+				FullLoadForwardingFps: 80410, FullLoadOfferedFps: 81274, FramesTx: 4680180, FramesRx: 4680180,
+			},
+		}},
+		"rfc2889_broadcast": {{
+			testType: "rfc2889_broadcast", criteria: noLoss,
+			config: api.TestConfig{RFC2889: &api.RFC2889TestConfig{FrameSize: 512, Duration: 60, Warmup: 2}},
+			data: &dp.RFC2889BroadcastResult{
+				FrameSize: 512, ThroughputFps: 23496, ThroughputPct: 10, ThroughputMbps: 100, OfferedRatePct: 10,
+				MaxForwardingFps: 23510, MaxForwardingOfferedFps: 46992,
+				FullLoadForwardingFps: 23498, FullLoadOfferedFps: 234962, FramesTx: 1409760, FramesRx: 1409760,
+				LatencyFrames: 9, LatencyMinUs: 212.4, LatencyAvgUs: 240.1, LatencyMaxUs: 391.7,
+			},
+		}},
+		"rfc2889_broadcast_untimed": {{
+			testType: "rfc2889_broadcast", criteria: noLoss,
+			config: api.TestConfig{RFC2889: &api.RFC2889TestConfig{FrameSize: 512, Duration: 60, Warmup: 2}},
+			data: &dp.RFC2889BroadcastResult{
+				FrameSize: 512, ThroughputFps: 23496, ThroughputPct: 10, ThroughputMbps: 100, OfferedRatePct: 10,
+				MaxForwardingFps: 23510, MaxForwardingOfferedFps: 23510, GeneratorLimited: true,
+				FullLoadForwardingFps: 23498, FullLoadOfferedFps: 23498, FramesTx: 1409760, FramesRx: 1409760,
+			},
+		}},
+		"y1564": {{
+			testType: "y1564", config: y1564(0), criteria: y1564Criteria(),
+			sizes: []sized{size(1518, &dp.Y1564FullResult{Config: y1564Config(), Performance: y1564Perf()})},
+		}},
+		"y1564_config": {{
+			testType: "y1564_config", config: y1564(20), criteria: y1564Criteria(),
+			sizes: []sized{size(1518, y1564Missing())},
+		}},
+		"y1564_eir": {{
+			testType: "y1564_config", config: y1564(20), criteria: y1564Criteria(),
+			sizes: []sized{size(1518, func() *dp.Y1564ConfigResult {
+				result := y1564Config()
+				result.Excess = &dp.Y1564RateCheck{
+					TargetRateMbps: 120, OfferedRateMbps: 120, ReceivedRateMbps: 119.4, LowestPassingMbps: 99.99,
+					HighestPassingMbps: 120, FramesTx: 592885, FramesRx: 589920, FLRPct: 0.5, Passed: true,
+				}
+				result.Policing = &dp.Y1564RateCheck{
+					TargetRateMbps: 125, OfferedRateMbps: 125, ReceivedRateMbps: 125, LowestPassingMbps: 99.99,
+					HighestPassingMbps: 122, FramesTx: 617588, FramesRx: 617588,
+				}
+				result.ServicePass = false
+				return result
+			}())},
+		}},
+		"y1564_perf": {{
+			testType: "y1564_perf", config: y1564(0), criteria: y1564Criteria(),
+			sizes: []sized{size(1518, func() *dp.Y1564PerfResult {
+				result := y1564Perf()
+				result.OfferedRateMbps, result.ReceivedRateMbps, result.GeneratorLimited = 93.5, 93.5, true
+				return result
+			}())},
+		}},
+		"mef": {{
+			testType: "mef", config: y1564(0), criteria: mefCriteria(),
+			sizes: []sized{size(1518, func() *dp.MEFFullResult {
+				config := mefConfig()
+				config.Steps[3].MFDUs, config.Steps[3].Passed, config.OverallPassed = 12400, false, false
+				return &dp.MEFFullResult{Config: config}
+			}())},
+		}},
+		"mef_config": {{
+			testType: "mef_config", config: y1564(0), criteria: mefCriteria(), sizes: []sized{size(1518, mefConfig())},
+		}},
+		"mef_perf": {{
+			testType: "mef_perf", config: y1564(0), criteria: mefCriteria(), sizes: []sized{size(1518, mefPerf())},
+		}},
+		"pathcheck_throughput": {{
+			testType: "pathcheck_throughput", config: pathConfig(),
+			criteria: modtypes.Criteria{
+				"targetRateMbps": 100, "minOfTargetPct": 90, "minDeliveryPct": 95, "minRttMs": 0, "maxRttMs": 50,
+				"rwndBytes": 262144, "parallelStreams": 1,
+			},
+			data: &dp.PathThroughputResult{
+				Path: path, TargetRateMbps: 100, OfferedRateMbps: 100, DeliveredRateMbps: 71.3, WindowLimitMbps: 169.1,
+				FramesTx: 256849, FramesRx: 183134, DeliveryPct: 71.3, LoadedRTTAvgMs: 38.2, RTTRisePct: 208,
+				TestDurationMs: 30000, WindowPassed: true,
+			},
+		}},
+		"pathcheck_rtt": {{
+			testType: "pathcheck_rtt", config: pathConfig(), criteria: modtypes.Criteria{"minRttMs": 0, "maxRttMs": 50},
+			data: &path,
+		}},
+		"udp_probe": {{
+			testType: "udp_probe",
+			config:   api.TestConfig{Probe: &api.ProbeTestConfig{FrameSize: 128, Count: 100, IntervalMs: 100}},
+			data: &dp.ProbeResult{
+				FramesSent: 100, FramesReceived: 99, FramesLost: 1, LossPct: 1, RTTSamples: 98, Untimed: 1,
+				RTTMinUs: 812, RTTAvgUs: 940.5, RTTMaxUs: 2210, RTTRangeUs: 1398,
+			},
+		}},
+		"tsn_latency": {{
+			testType: "tsn_latency",
+			config: api.TestConfig{TSN: &api.TSNTestConfig{
+				Duration: 60, Warmup: 2, FrameSize: 128, MaxLatencyNs: 100000, MaxMeanDeviationNs: 5000,
+			}},
+			criteria: modtypes.Criteria{"maxLatencyNs": 100000, "maxMeanDeviationNs": 5000, "maxLossPct": 0},
+			data: &dp.TSNLatencyResult{
+				Samples: 25337000, PercentileErrorPct: percentileErrorPct, LatencyMinNs: 18200, LatencyAvgNs: 24610,
+				LatencyMaxNs: 131800, Latency99Ns: 38400, Latency999Ns: 61200, MeanDeviationNs: 1350,
+				TargetLoadPct: 50, OfferedLoadPct: 50, HostExplains: true, FramesTx: 25337000, FramesRx: 25337000,
+				MeanDeviationPassed: true, LossPassed: true,
+			},
+		}},
+		"custom_stream": {{
+			testType: "custom_stream",
+			config: api.TestConfig{TrafficGen: &api.TrafficGenTestConfig{
+				FrameSize: 512, RatePct: 10, Duration: 60, Warmup: 2, StreamID: 1,
+			}},
+			data: &dp.TrafficGenResult{
+				PacketsSent: 1409774, PacketsRecv: 1409774, BytesSent: 721804288, ElapsedSec: 60, AchievedPPS: 23496,
+				AchievedMbps: 96.24,
+			},
+		}},
+	}
+}

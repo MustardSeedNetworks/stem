@@ -1,0 +1,55 @@
+# Network test report
+[inconclusive] INCONCLUSIVE | RFC 2544 reset: The device stopped forwarding and had not resumed when the test ended.
+
+## Summary
+
+
+Test | Main figure | Result
+RFC 2544 reset | ≥ 184,000.00 ms without forwarding | INCONCLUSIVE
+
+## Job details
+Customer: Example Clinic
+Site: Riverside
+Circuit: EX-10452
+Technician: A. Example
+
+Typed in by the person who made this report. Stem does not check them.
+
+## Run details
+Started: 2026-12-22 09:00:04 UTC-07:00
+Ended: 2026-12-22 09:19:31 UTC-07:00
+Signed-in account: admin
+Interface: enp3s0
+Packet path: AF_XDP
+Reflector: 192.0.2.20, port 3842 (address only: the test does not prove which reflector answered)
+Stem version: 0.55.0, commit 0000000
+Run ID: run-1
+
+## RFC 2544 reset
+[inconclusive] INCONCLUSIVE | The device stopped forwarding and had not resumed when the test ended.
+Method: One unbroken stream at the measured throughput, for up to five minutes, while you reset the device.
+Pass or fail: None. RFC 2544 sets no limit. A gap under 100 ms is reported but not called a reset.
+Standard: RFC 2544 section 26.6.
+
+
+Frame size | Throughput, % | Reset seen | Stopped, ms | Good to, ms | Frames sent | Frames lost
+1518 bytes | 98.00 | Yes | ≥ 184,000.00 | 0.02 | 23,900,000 | 14,700,000
+
+The time without forwarding may be shorter than it reads by up to twice the time under "Good to".
+
+## What these tests do not show
+RFC 2544 reset: Not a reset: Stem does not reset the device.
+
+UDP over IPv4. No test opens a TCP connection or sends Ethernet OAM.
+
+Every delay is a round trip, and every loss may be on the way out or on the way back.
+
+## Signature
+Signed by: The Stem that holds the run record
+Key fingerprint (SHA-256): AA:BB:CC
+Run record (SHA-256): ce0fbcf7f1288b860caa47d9a219bfe843f68318320a1b12fd0f0a78e6f75703
+To check this file: stem report verify FILE
+
+The signature shows that this file has not changed since the Stem signed it. It does not show that the measurement is right, or who ran the test. A PDF reader reports the signer as unknown, because each Stem makes its own key: compare the fingerprint with the one the Stem's owner gives you.
+
+Signed by the Stem that holds the run record | Page 1 of 2

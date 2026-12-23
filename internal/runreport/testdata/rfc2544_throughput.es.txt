@@ -1,0 +1,58 @@
+# Informe de prueba de red
+[inconclusive] SIN VEREDICTO | Throughput RFC 2544: Motivo registrado por Stem, en inglés: The device returned everything up to 1208929 frames a second, the most this computer could test it at, so its own limit is at least that and was not found. This computer may be too busy: close other programs, use larger frames or use a faster computer, then run the test again.
+
+## Resumen
+
+
+Prueba | Dato principal | Resultado
+Throughput RFC 2544 | 2 tamaños de trama, vea abajo | SIN VEREDICTO
+
+## Datos del trabajo
+Cliente: Example Clinic
+Sede: Riverside
+Circuito: EX-10452
+Técnico: A. Example
+
+Escritos por la persona que creó este informe. Stem no los comprueba.
+
+## Datos de la ejecución
+Inicio: 2026-12-22 09:00:04 UTC-07:00
+Fin: 2026-12-22 09:19:31 UTC-07:00
+Cuenta con sesión iniciada: admin
+Interfaz: enp3s0
+Ruta de paquetes: AF_XDP
+Reflector: 192.0.2.20, puerto 3842 (solo la dirección: la prueba no demuestra qué reflector respondió)
+Versión de Stem: 0.55.0, commit 0000000
+ID de la ejecución: run-1
+
+## Throughput RFC 2544
+[inconclusive] SIN VEREDICTO | Motivo registrado por Stem, en inglés: The device returned everything up to 1208929 frames a second, the most this computer could test it at, so its own limit is at least that and was not found. This computer may be too busy: close other programs, use larger frames or use a faster computer, then run the test again.
+Método: Un flujo por ensayo, a tasas elegidas mediante una búsqueda binaria desde la tasa de línea hacia abajo. Un tamaño de trama, o un IMIX: un flujo de tamaños intercalados.
+Aprobado o fallido: Se aprueba cuando se encontró una tasa, y falla cuando no se encontró ninguna. Queda sin veredicto cuando el equipo no podía enviar más rápido, o cuando pudo causar por sí mismo la pérdida a la tasa siguiente, incluidas las repeticiones: la tasa es entonces una cota inferior.
+Norma: RFC 2544, sección 26.1, que no admite ninguna pérdida.
+Tiempo por ensayo: 60 s
+Calentamiento: 2 s
+Resolución de la búsqueda: 0,1 %
+Pérdida aceptable: 0 %
+
+
+Tamaño de trama | % de la tasa de línea | Mbit/s, bits de trama | Tramas/s | Resultado
+64 bytes | ≥ 81,24 | ≥ 618,97 | ≥ 1.208.929 | Sin veredicto
+1518 bytes | 99,98 | 986,80 | 81.258 | Cumple
+
+## Lo que estas pruebas no demuestran
+Throughput RFC 2544: No es una comparación con la tasa que el dispositivo debería alcanzar.
+
+UDP sobre IPv4. Ninguna prueba abre una conexión TCP ni envía Ethernet OAM.
+
+Cada retardo es de ida y vuelta, y cada pérdida puede ocurrir en la ida o en la vuelta.
+
+## Firma
+Firmado por: El Stem que guarda el registro de la ejecución
+Huella de la clave (SHA-256): AA:BB:CC
+Registro de la ejecución (SHA-256): 5b0783e9e22b8138d8a359a6bca061beb56223a1438759114150832aa747a91a
+Para comprobar este archivo: stem report verify ARCHIVO
+
+La firma demuestra que este archivo no ha cambiado desde que el Stem lo firmó. No demuestra que la medición sea correcta ni quién hizo la prueba. Un lector de PDF muestra al firmante como desconocido, porque cada Stem crea su propia clave: compare la huella con la que le dé el propietario del Stem.
+
+Firmado por el Stem que guarda el registro de la ejecución | Página 1 de 2

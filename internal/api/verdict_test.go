@@ -198,18 +198,23 @@ type verdictCase struct {
 	untimed  any // a pass, but for frames that came back and could not be timed
 }
 
-func y1564Steps(framesTx uint64) [4]dp.Y1564StepResult {
+// y1564Steps are steps that sent framesTx frames each. In a service that
+// passed, every step timed them all and met every limit.
+func y1564Steps(framesTx uint64, pass bool) [4]dp.Y1564StepResult {
 	var steps [4]dp.Y1564StepResult
 	for i := range steps {
-		steps[i].FramesTx = framesTx
+		steps[i] = dp.Y1564StepResult{
+			FramesTx: framesTx, FramesRx: framesTx, FramesTimed: framesTx, DelayMeasured: true,
+			FLRPass: pass, FDPass: pass, FDVPass: pass, StepPass: pass,
+		}
 	}
 	return steps
 }
 
-func mefSteps(framesTx uint64) [4]dp.MEFStepResult {
+func mefSteps(framesTx uint64, pass bool) [4]dp.MEFStepResult {
 	var steps [4]dp.MEFStepResult
 	for i := range steps {
-		steps[i].FramesTx = framesTx
+		steps[i] = dp.MEFStepResult{FramesTx: framesTx, FramesRx: framesTx, FramesTimed: framesTx, Passed: pass}
 	}
 	return steps
 }
@@ -225,22 +230,28 @@ func broadcastResult(rates dp.RFC2889ForwardingResult) *dp.RFC2889BroadcastResul
 // verdictCases covers every test type. TestEveryTestTypeHasVerdictCases fails
 // when one is added without an entry here.
 func verdictCases() map[string]verdictCase {
-	untimedSteps := y1564Steps(1000)
+	untimedSteps := y1564Steps(1000, true)
 	untimedSteps[3].FramesTimed, untimedSteps[3].FramesUntimed = 999, 1
-	untimedMEFSteps := mefSteps(1000)
+	untimedMEFSteps := mefSteps(1000, true)
 	untimedMEFSteps[3].FramesTimed, untimedMEFSteps[3].FramesUntimed = 999, 1
 	noReturn := fmt.Errorf("test %w", dp.ErrNoFramesReturned)
 	y1564Config := func(pass bool) *dp.Y1564ConfigResult {
-		return &dp.Y1564ConfigResult{Steps: y1564Steps(1000), ServicePass: pass}
+		return &dp.Y1564ConfigResult{Steps: y1564Steps(1000, pass), ServicePass: pass}
 	}
 	y1564Perf := func(pass bool) *dp.Y1564PerfResult {
-		return &dp.Y1564PerfResult{FramesTx: 1000, ServicePass: pass}
+		return &dp.Y1564PerfResult{
+			FramesTx: 1000, FramesRx: 1000, FramesTimed: 1000, DelayMeasured: true,
+			FLRPass: pass, FDPass: pass, FDVPass: pass, ServicePass: pass,
+		}
 	}
 	mefConfig := func(pass bool) *dp.MEFConfigResult {
-		return &dp.MEFConfigResult{NumSteps: 4, Steps: mefSteps(1000), OverallPassed: pass}
+		return &dp.MEFConfigResult{NumSteps: 4, Steps: mefSteps(1000, pass), OverallPassed: pass}
 	}
 	mefPerf := func(pass bool) *dp.MEFPerfResult {
-		return &dp.MEFPerfResult{FramesTx: 1000, OverallPassed: pass}
+		return &dp.MEFPerfResult{
+			FramesTx: 1000, FramesRx: 1000, FramesTimed: 1000,
+			MFDPassed: pass, FDRPassed: pass, FLRPassed: pass, OverallPassed: pass,
+		}
 	}
 
 	return map[string]verdictCase{
@@ -313,7 +324,9 @@ func verdictCases() map[string]verdictCase {
 			silent: broadcastResult(dp.RFC2889ForwardingResult{FramesTx: 10}),
 		},
 		"pathcheck_throughput": {
-			passed:  &dp.PathThroughputResult{Path: timedPath(0), Passed: true},
+			passed: &dp.PathThroughputResult{
+				Path: timedPath(0), RatePassed: true, WindowPassed: true, DeliveryPassed: true, Passed: true,
+			},
 			missed:  &dp.PathThroughputResult{Path: timedPath(0), TargetRateMbps: 100, OfferedRateMbps: 100},
 			silent:  &dp.PathThroughputResult{Path: dp.PathRTTResult{FramesTx: 10}},
 			untimed: &dp.PathThroughputResult{Path: timedPath(1), Passed: true},
@@ -325,7 +338,9 @@ func verdictCases() map[string]verdictCase {
 			untimed: &dp.PathRTTResult{FramesTx: 10, RTTSamples: 9, Untimed: 1, RTTPassed: true},
 		},
 		"tsn_latency": {
-			passed: &dp.TSNLatencyResult{Samples: 10, OverallPassed: true},
+			passed: &dp.TSNLatencyResult{
+				Samples: 10, LatencyPassed: true, MeanDeviationPassed: true, LossPassed: true, OverallPassed: true,
+			},
 			missed: &dp.TSNLatencyResult{
 				Samples: 10, FramesTx: 100, FramesRx: 10, LossPct: 90, LatencyPassed: true, MeanDeviationPassed: true,
 			},

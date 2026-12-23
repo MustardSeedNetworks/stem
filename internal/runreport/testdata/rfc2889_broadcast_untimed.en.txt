@@ -1,0 +1,69 @@
+# Network test report
+[inconclusive] INCONCLUSIVE | RFC 2889 broadcast forwarding: The device returned everything up to 23496 frames a second, the most this computer could test it at, so its own limit is at least that and was not found. This computer may be too busy: close other programs, use larger frames or use a faster computer, then run the test again.
+
+## Summary
+
+
+Test | Main figure | Result
+RFC 2889 broadcast forwarding | ≥ 10.00 % of line rate | INCONCLUSIVE
+
+## Job details
+Customer: Example Clinic
+Site: Riverside
+Circuit: EX-10452
+Technician: A. Example
+
+Typed in by the person who made this report. Stem does not check them.
+
+## Run details
+Started: 2026-12-22 09:00:04 UTC-07:00
+Ended: 2026-12-22 09:19:31 UTC-07:00
+Signed-in account: admin
+Interface: enp3s0
+Packet path: AF_XDP
+Reflector: 192.0.2.20, port 3842 (the paired reflector, identified by its certificate)
+Stem version: 0.55.0, commit 0000000
+Run ID: run-1
+
+## RFC 2889 broadcast forwarding
+[inconclusive] INCONCLUSIVE | The device returned everything up to 23496 frames a second, the most this computer could test it at, so its own limit is at least that and was not found. This computer may be too busy: close other programs, use larger frames or use a faster computer, then run the test again.
+Method: Streams of broadcast frames into the switch, at rates chosen by a binary search, then at line rate, and then ten single frames 100 ms apart. It needs a paired reflector, which answers each broadcast frame with one unicast frame.
+Pass or fail: Passes when a throughput was found, fails when none was. Inconclusive when the computer could send no faster, or could itself have caused the loss. A run whose session with the reflector ends early has no result.
+Standard: RFC 2889 section 5.10, with one receiving port.
+Frame size: 512 bytes
+Time per trial: 60 s
+Warm-up: 2 s
+Acceptable loss: 0 %
+
+### Measured
+Figure | Value
+Throughput, frames/s | ≥ 23,496
+Throughput, of line rate | ≥ 10.00 %
+Throughput on the line, with preamble and gap | ≥ 100.00 Mbit/s
+Highest forwarding rate | 23,510 frames/s, with 23,510 offered
+Forwarding rate at maximum load | 23,498 frames/s, with 23,498 offered
+Single frames timed | 0
+Shortest RTT | Not measured
+Mean RTT | Not measured
+Longest RTT | Not measured
+
+The throughput is a lower bound: this computer could not test the device any faster, or could have caused the next loss itself. The rate at maximum load may be too low for the same reason.
+
+The test ran in a session with the paired reflector, which Stem identified by its certificate. The result is that reflector's.
+
+## What these tests do not show
+RFC 2889 broadcast forwarding: Not what every other port of the switch receives. A loss may be of the broadcast frame or of its unicast answer. If another device re-sends a frame that the switch lost, the frame counts as delivered.
+
+UDP over IPv4. No test opens a TCP connection or sends Ethernet OAM.
+
+Every delay is a round trip, and every loss may be on the way out or on the way back.
+
+## Signature
+Signed by: The Stem that holds the run record
+Key fingerprint (SHA-256): AA:BB:CC
+Run record (SHA-256): b75370caeec135a1117f2491a62cdcb1ab0ef501edbcc843d88af075c3059080
+To check this file: stem report verify FILE
+
+The signature shows that this file has not changed since the Stem signed it. It does not show that the measurement is right, or who ran the test. A PDF reader reports the signer as unknown, because each Stem makes its own key: compare the fingerprint with the one the Stem's owner gives you.
+
+Signed by the Stem that holds the run record | Page 1 of 2

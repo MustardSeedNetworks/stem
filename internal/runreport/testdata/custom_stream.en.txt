@@ -1,0 +1,62 @@
+# Network test report
+[inconclusive] INCONCLUSIVE | Custom stream: Measured, with no acceptance criteria to judge it against.
+
+## Summary
+
+
+Test | Main figure | Result
+Custom stream | 0 % loss | INCONCLUSIVE
+
+## Job details
+Customer: Example Clinic
+Site: Riverside
+Circuit: EX-10452
+Technician: A. Example
+
+Typed in by the person who made this report. Stem does not check them.
+
+## Run details
+Started: 2026-12-22 09:00:04 UTC-07:00
+Ended: 2026-12-22 09:19:31 UTC-07:00
+Signed-in account: admin
+Interface: enp3s0
+Packet path: AF_XDP
+Reflector: 192.0.2.20, port 3842 (address only: the test does not prove which reflector answered)
+Stem version: 0.55.0, commit 0000000
+Run ID: run-1
+
+## Custom stream
+[inconclusive] INCONCLUSIVE | Measured, with no acceptance criteria to judge it against.
+Method: One stream at the frame size, rate and time you set.
+Pass or fail: None. It has no limits.
+Standard: None.
+Frame size: 512 bytes
+Rate, of line rate: 10 %
+Duration: 60 s
+Warm-up: 2 s
+
+### Measured
+Figure | Value
+Frames sent | 1,409,774
+Frames back | 1,409,774
+Loss | 0 %
+Rate sent, frame bits | 96.24 Mbit/s
+Frames sent each second | 23,496
+Time spent sending | 60.00 s
+
+## What these tests do not show
+Custom stream: Not a delay measurement.
+
+UDP over IPv4. No test opens a TCP connection or sends Ethernet OAM.
+
+Every delay is a round trip, and every loss may be on the way out or on the way back.
+
+## Signature
+Signed by: The Stem that holds the run record
+Key fingerprint (SHA-256): AA:BB:CC
+Run record (SHA-256): e3ad57c37831c207023b26d18404659637228ddb5be8a59a0cfff735e3a54a06
+To check this file: stem report verify FILE
+
+The signature shows that this file has not changed since the Stem signed it. It does not show that the measurement is right, or who ran the test. A PDF reader reports the signer as unknown, because each Stem makes its own key: compare the fingerprint with the one the Stem's owner gives you.
+
+Signed by the Stem that holds the run record | Page 1 of 2

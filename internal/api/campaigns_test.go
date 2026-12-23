@@ -571,8 +571,12 @@ func TestACampaignCannotRunTheBroadcastTest(t *testing.T) {
 
 func TestAPlanTooLargeToKeepIsRefused(t *testing.T) {
 	b := newCampaignBench(t)
-	step := `{"testType":"rfc2544_throughput","config":{"rfc2544":{"duration":1,"frameSizes":[512]}}}`
-	tests := "[" + strings.Repeat(step+",", campaign.MaxPlanBytes/100) + step + "]"
+	// As many tests as a run takes, with lists of frame sizes that just fit in a
+	// request. The plan is kept with every setting, which takes it over the limit.
+	const steps, stepBytes = 50, campaign.MaxPlanBytes/50 - 20
+	step := `{"testType":"rfc2544_throughput","config":{"rfc2544":{"duration":1,"frameSizes":[512%s]}}}`
+	step = fmt.Sprintf(step, strings.Repeat(",512", (stepBytes-len(step))/len(",512")))
+	tests := "[" + strings.Repeat(step+",", steps-1) + step + "]"
 	w := deviceCall(t, b.s, b.token, http.MethodPost, campaignsPath, b.body(t, b.ids[:1], tests))
 	if w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), "too large") {
 		t.Errorf("status %d, want 400: %.200s", w.Code, w.Body)

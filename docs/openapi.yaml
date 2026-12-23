@@ -1337,6 +1337,13 @@ components:
                 - latency
                 - uptime
             type: object
+        ReportKey:
+            properties:
+                fingerprint:
+                    type: string
+            required:
+                - fingerprint
+            type: object
         ResetResultCLI:
             properties:
                 frameSize:
@@ -1415,6 +1422,31 @@ components:
                 - testType
                 - module
                 - status
+            type: object
+        RunReportRequest:
+            additionalProperties: false
+            properties:
+                circuit:
+                    type: string
+                customer:
+                    type: string
+                language:
+                    enum:
+                        - en
+                        - es
+                    type: string
+                paper:
+                    enum:
+                        - letter
+                        - a4
+                    type: string
+                site:
+                    type: string
+                technician:
+                    type: string
+            required:
+                - language
+                - paper
             type: object
         Stats:
             properties:
@@ -4949,6 +4981,56 @@ paths:
             summary: Reflector counters
             tags:
                 - Reflector
+    /api/v1/report-key:
+        get:
+            description: |-
+                What stem report verify prints for a report made here. Give it to whoever checks one. Stem makes the key at the first use. An API token with the read scope is enough.
+
+                API tokens: scope `read` or `run`.
+            operationId: getApiV1ReportKey
+            responses:
+                "200":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ReportKey'
+                    description: OK
+                "401":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Missing or invalid bearer token.
+                "405":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Method not allowed; the Allow header lists the accepted set.
+                "422":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: This needs a Pro license, as every API token does, or something else the hint names.
+                "429":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Rate limit exceeded for this route class.
+                "500":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Internal error.
+            security:
+                - BearerAuth: []
+                - ApiToken: []
+            summary: Read the fingerprint of the key that signs reports
+            tags:
+                - Runs
     /api/v1/runs:
         delete:
             description: API tokens are refused.
@@ -5158,6 +5240,92 @@ paths:
               required: true
               schema:
                 type: string
+    /api/v1/runs/{id}/report:
+        parameters:
+            - description: Path parameter.
+              in: path
+              name: id
+              required: true
+              schema:
+                type: string
+        post:
+            description: |-
+                Answers application/pdf, signed by the Stem that holds the run. language is en or es and paper is letter or a4; customer, site, circuit and technician are optional, printed as typed and not kept. Nothing changes, so a run can be reported again, and an API token with the read scope is enough. Needs a Pro license. Refused for a run with no test results, or one another version of Stem recorded in a form this version cannot print. `stem report verify` checks the file.
+
+                API tokens: scope `read` or `run`.
+            operationId: postApiV1RunsIdReport
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/RunReportRequest'
+                required: true
+            responses:
+                "200":
+                    content:
+                        application/pdf: {}
+                    description: OK
+                "400":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: The request is not valid; `field` names what is wrong.
+                "401":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Missing or invalid bearer token.
+                "403":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Read scope required, or CSRF token missing or invalid.
+                "404":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: 'What the request names does not exist: a run, a device, a campaign or an interface.'
+                "405":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Method not allowed; the Allow header lists the accepted set.
+                "413":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Request body larger than 1048576 bytes.
+                "422":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: This needs a Pro license, as every API token does, or something else the hint names.
+                "429":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Rate limit exceeded for this route class.
+                "500":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Internal error.
+            security:
+                - BearerAuth: []
+                  CsrfToken: []
+                - ApiToken: []
+            summary: Make a signed PDF report of one stored run
+            tags:
+                - Runs
     /api/v1/service/restart:
         post:
             description: |-

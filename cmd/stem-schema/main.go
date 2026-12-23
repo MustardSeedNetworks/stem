@@ -156,6 +156,12 @@ func schemaTargets() []schemaTarget {
 			title:    "StoredRun",
 		},
 		{
+			// Settings > Daemon > Reports: the key that signs reports.
+			value:    &api.ReportKey{},
+			filename: "report-key.schema.json",
+			title:    "ReportKey",
+		},
+		{
 			// Settings > Account > API tokens: the tokens in force.
 			value:    &api.TokenList{},
 			filename: "api-token-list.schema.json",

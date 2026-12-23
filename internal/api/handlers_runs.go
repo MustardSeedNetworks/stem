@@ -17,6 +17,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 
 	"github.com/MustardSeedNetworks/stem/internal/apitoken"
+	"github.com/MustardSeedNetworks/stem/internal/license"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 	"github.com/MustardSeedNetworks/stem/internal/runstore"
 )
@@ -71,6 +72,24 @@ func (s *Server) runRoutes() []route.Route {
 			Auth:    true,
 			CSRF:    true,
 			Scope:   ScopeRead,
+			Limiter: limitAPI,
+		},
+		{
+			Path:    "/api/v1/report-key",
+			Handler: s.handleReportKey,
+			Methods: []string{http.MethodGet},
+			Auth:    true,
+			Scope:   ScopeRead,
+			Limiter: limitAPI,
+		},
+		{
+			Path:    "/api/v1/runs/{id}/report",
+			Handler: s.handleRunReport,
+			Methods: []string{http.MethodPost},
+			Auth:    true,
+			CSRF:    true,
+			Scope:   ScopeReadPost,
+			Feature: license.FeatureReports,
 			Limiter: limitAPI,
 		},
 	}

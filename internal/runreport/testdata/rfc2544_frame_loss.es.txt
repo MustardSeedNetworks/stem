@@ -1,0 +1,60 @@
+# Informe de prueba de red
+[inconclusive] SIN VEREDICTO | Tasa de pérdida de tramas RFC 2544: Motivo registrado por Stem, en inglés: At 1 of the 3 rates this computer could have caused some of the loss itself, so the device may lose less than is shown there. This computer may be too busy: close other programs, use larger frames or use a faster computer, then run the test again.
+
+## Resumen
+
+
+Prueba | Dato principal | Resultado
+Tasa de pérdida de tramas RFC 2544 | – | SIN VEREDICTO
+
+## Datos del trabajo
+Cliente: Example Clinic
+Sede: Riverside
+Circuito: EX-10452
+Técnico: A. Example
+
+Escritos por la persona que creó este informe. Stem no los comprueba.
+
+## Datos de la ejecución
+Inicio: 2026-12-22 09:00:04 UTC-07:00
+Fin: 2026-12-22 09:19:31 UTC-07:00
+Cuenta con sesión iniciada: admin
+Interfaz: enp3s0
+Ruta de paquetes: AF_XDP
+Reflector: 192.0.2.20, puerto 3842 (solo la dirección: la prueba no demuestra qué reflector respondió)
+Versión de Stem: 0.55.0, commit 0000000
+ID de la ejecución: run-1
+
+## Tasa de pérdida de tramas RFC 2544
+[inconclusive] SIN VEREDICTO | Motivo registrado por Stem, en inglés: At 1 of the 3 rates this computer could have caused some of the loss itself, so the device may lose less than is shown there. This computer may be too busy: close other programs, use larger frames or use a faster computer, then run the test again.
+Método: Un flujo a cada carga, bajando por escalones desde la tasa de línea.
+Aprobado o fallido: Ninguno. El resultado es una curva.
+Norma: RFC 2544, sección 26.3.
+Tiempo por ensayo: 60 s
+Calentamiento: 2 s
+Escalón de carga: Valor predeterminado de Stem
+
+
+Tamaño de trama | Carga, % de la línea | Enviado de verdad, % | Tramas enviadas | Tramas devueltas | Pérdida, % | Atribuible a este equipo, %
+1518 bytes | 100,00 | 99,99 | 4.875.000 | 4.826.000 | 1,0052 | 0,4000
+1518 bytes | 90,00 | 90,00 | 4.387.500 | 4.387.499 | 0,0001 | 0
+1518 bytes | 80,00 | 80,00 | 3.900.000 | 3.900.000 | 0 | 0
+
+Este equipo pudo causar por sí mismo la pérdida de la última columna, por lo que el dispositivo puede perder menos de lo que se muestra.
+
+## Lo que estas pruebas no demuestran
+Tasa de pérdida de tramas RFC 2544: No es una búsqueda de la tasa a la que empieza la pérdida; eso es el throughput.
+
+UDP sobre IPv4. Ninguna prueba abre una conexión TCP ni envía Ethernet OAM.
+
+Cada retardo es de ida y vuelta, y cada pérdida puede ocurrir en la ida o en la vuelta.
+
+## Firma
+Firmado por: El Stem que guarda el registro de la ejecución
+Huella de la clave (SHA-256): AA:BB:CC
+Registro de la ejecución (SHA-256): 7066ba8e989113a5d3e8e57a0ed6163bfc9d35e499fa916da21ac9f1800206ff
+Para comprobar este archivo: stem report verify ARCHIVO
+
+La firma demuestra que este archivo no ha cambiado desde que el Stem lo firmó. No demuestra que la medición sea correcta ni quién hizo la prueba. Un lector de PDF muestra al firmante como desconocido, porque cada Stem crea su propia clave: compare la huella con la que le dé el propietario del Stem.
+
+Firmado por el Stem que guarda el registro de la ejecución | Página 1 de 2

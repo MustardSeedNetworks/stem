@@ -1,0 +1,55 @@
+# Informe de prueba de red
+[inconclusive] SIN VEREDICTO | Reinicio RFC 2544: Motivo registrado por Stem, en inglés: The device stopped forwarding and had not resumed when the test ended.
+
+## Resumen
+
+
+Prueba | Dato principal | Resultado
+Reinicio RFC 2544 | ≥ 184.000,00 ms sin reenviar | SIN VEREDICTO
+
+## Datos del trabajo
+Cliente: Example Clinic
+Sede: Riverside
+Circuito: EX-10452
+Técnico: A. Example
+
+Escritos por la persona que creó este informe. Stem no los comprueba.
+
+## Datos de la ejecución
+Inicio: 2026-12-22 09:00:04 UTC-07:00
+Fin: 2026-12-22 09:19:31 UTC-07:00
+Cuenta con sesión iniciada: admin
+Interfaz: enp3s0
+Ruta de paquetes: AF_XDP
+Reflector: 192.0.2.20, puerto 3842 (solo la dirección: la prueba no demuestra qué reflector respondió)
+Versión de Stem: 0.55.0, commit 0000000
+ID de la ejecución: run-1
+
+## Reinicio RFC 2544
+[inconclusive] SIN VEREDICTO | Motivo registrado por Stem, en inglés: The device stopped forwarding and had not resumed when the test ended.
+Método: Un flujo ininterrumpido al throughput medido, durante cinco minutos como máximo, mientras usted reinicia el dispositivo.
+Aprobado o fallido: Ninguno. RFC 2544 no fija ningún límite. Una interrupción de menos de 100 ms se informa, pero no se considera un reinicio.
+Norma: RFC 2544, sección 26.6.
+
+
+Tamaño de trama | Throughput, % | Reinicio visto | Detenido, ms | Precisión, ms | Tramas enviadas | Tramas perdidas
+1518 bytes | 98,00 | Sí | ≥ 184.000,00 | 0,02 | 23.900.000 | 14.700.000
+
+El tiempo sin reenviar puede ser menor de lo indicado, hasta el doble del tiempo de la columna «Precisión».
+
+## Lo que estas pruebas no demuestran
+Reinicio RFC 2544: No es un reinicio: Stem no reinicia el dispositivo.
+
+UDP sobre IPv4. Ninguna prueba abre una conexión TCP ni envía Ethernet OAM.
+
+Cada retardo es de ida y vuelta, y cada pérdida puede ocurrir en la ida o en la vuelta.
+
+## Firma
+Firmado por: El Stem que guarda el registro de la ejecución
+Huella de la clave (SHA-256): AA:BB:CC
+Registro de la ejecución (SHA-256): ce0fbcf7f1288b860caa47d9a219bfe843f68318320a1b12fd0f0a78e6f75703
+Para comprobar este archivo: stem report verify ARCHIVO
+
+La firma demuestra que este archivo no ha cambiado desde que el Stem lo firmó. No demuestra que la medición sea correcta ni quién hizo la prueba. Un lector de PDF muestra al firmante como desconocido, porque cada Stem crea su propia clave: compare la huella con la que le dé el propietario del Stem.
+
+Firmado por el Stem que guarda el registro de la ejecución | Página 1 de 2

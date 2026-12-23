@@ -1,0 +1,70 @@
+# Informe de prueba de red
+[fail] FALLIDO | Configuración del servicio Y.1564: Pérdida de tramas de 0,8802 % (límite: 0,0100 %) y variación del retardo de 5,41 ms (límite: 5,00 ms) en 1518 bytes, 100 % del CIR.
+
+## Resumen
+
+
+Prueba | Dato principal | Resultado
+Configuración del servicio Y.1564 | 0,8802 % de pérdida | FALLIDO
+
+## Datos del trabajo
+Cliente: Example Clinic
+Sede: Riverside
+Circuito: EX-10452
+Técnico: A. Example
+
+Escritos por la persona que creó este informe. Stem no los comprueba.
+
+## Datos de la ejecución
+Inicio: 2026-12-22 09:00:04 UTC-07:00
+Fin: 2026-12-22 09:19:31 UTC-07:00
+Cuenta con sesión iniciada: admin
+Interfaz: enp3s0
+Ruta de paquetes: AF_XDP
+Reflector: 192.0.2.20, puerto 3842 (solo la dirección: la prueba no demuestra qué reflector respondió)
+Versión de Stem: 0.55.0, commit 0000000
+ID de la ejecución: run-1
+
+## Configuración del servicio Y.1564
+[fail] FALLIDO | Pérdida de tramas de 0,8802 % (límite: 0,0100 %) y variación del retardo de 5,41 ms (límite: 5,00 ms) en 1518 bytes, 100 % del CIR.
+Método: Cuatro flujos, al 25, 50, 75 y 100 % del CIR. Un tamaño de trama, o un EMIX de tamaños intercalados. Con un EIR, después uno a CIR + EIR. Con la comprobación de policing, después uno a CIR + 125 % del EIR, o al 125 % de CIR + EIR cuando el EIR es menos de una quinta parte del CIR.
+Aprobado o fallido: Se aprueba cuando cada escalón está dentro de sus límites de FLR, FD y FDV, y cada tasa por encima del CIR está en su intervalo.
+Norma: ITU-T Y.1564 (02/2016), cláusula 8: la prueba de escalones del CIR, y las pruebas, sin reconocimiento de color, del EIR (B.2) y de policing del tráfico (C.2).
+CIR: 100 Mbit/s
+Tiempo por escalón: 60 s
+EIR: No se probó en esta ejecución
+Limitación de tráfico (policing): No se probó en esta ejecución
+
+### Frente a los límites
+Límite | Permitido | Peor valor medido | Resultado
+Tasa de pérdida de tramas (FLR) | 0,0100 % | 0,8802 % | No cumple
+Retardo medio de trama (FD), ida y vuelta | 10,00 ms | 6,83 ms | Cumple
+Variación del retardo de trama (FDV), ida y vuelta | 5,00 ms | 5,41 ms | No cumple
+
+### Medido en cada flujo
+Flujo | Objetivo, Mbit/s | Enviado, Mbit/s | Devuelto, Mbit/s | Tramas enviadas | Tramas devueltas | Pérdida, % | FD, ms | FDV, ms | Resultado
+1518 bytes, 25 % del CIR | 25,00 | 25,00 | 25,00 | 123.518 | 123.518 | 0 | 1,83 | 0,25 | Cumple
+1518 bytes, 50 % del CIR | 50,00 | 50,00 | 50,00 | 247.036 | 247.036 | 0 | 1,85 | 0,30 | Cumple
+1518 bytes, 75 % del CIR | 75,00 | 75,00 | 75,00 | 370.553 | 370.553 | 0 | 1,88 | 0,35 | Cumple
+1518 bytes, 100 % del CIR | 100,00 | 100,00 | 99,12 | 494.071 | 489.722 | 0,8802 | 6,83 | 5,41 | No cumple
+
+Las tasas son tasas de información: bits de trama, sin preámbulo ni separación.
+
+Un percentil, y un dato calculado a partir de uno, nunca es demasiado bajo y es demasiado alto en un 0,78 % como máximo.
+
+## Lo que estas pruebas no demuestran
+Configuración del servicio Y.1564: No es una prueba con reconocimiento de color, ni una prueba de tamaños de ráfaga. La cláusula 8.2.2.3 de ITU-T Y.1564 califica de cuestionable la utilidad de una FDV de ida y vuelta, y deja para estudio posterior el EIR medido de ida y vuelta: aquí una trama puede sufrir policing en ambos sentidos.
+
+UDP sobre IPv4. Ninguna prueba abre una conexión TCP ni envía Ethernet OAM.
+
+Cada retardo es de ida y vuelta, y cada pérdida puede ocurrir en la ida o en la vuelta.
+
+## Firma
+Firmado por: El Stem que guarda el registro de la ejecución
+Huella de la clave (SHA-256): AA:BB:CC
+Registro de la ejecución (SHA-256): 68e713b4e631257876469660fe39048413b3a0f82bfeb7906d3716cb645e3a71
+Para comprobar este archivo: stem report verify ARCHIVO
+
+La firma demuestra que este archivo no ha cambiado desde que el Stem lo firmó. No demuestra que la medición sea correcta ni quién hizo la prueba. Un lector de PDF muestra al firmante como desconocido, porque cada Stem crea su propia clave: compare la huella con la que le dé el propietario del Stem.
+
+Firmado por el Stem que guarda el registro de la ejecución | Página 1 de 2

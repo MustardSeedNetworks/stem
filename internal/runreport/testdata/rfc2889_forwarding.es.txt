@@ -1,0 +1,63 @@
+# Informe de prueba de red
+[inconclusive] SIN VEREDICTO | Tasa de reenvío RFC 2889: Motivo registrado por Stem, en inglés: The device returned everything up to 78003 frames a second, the most this computer could test it at, so its own limit is at least that and was not found. This computer may be too busy: close other programs, use larger frames or use a faster computer, then run the test again.
+
+## Resumen
+
+
+Prueba | Dato principal | Resultado
+Tasa de reenvío RFC 2889 | ≥ 95,97 % de la tasa de línea | SIN VEREDICTO
+
+## Datos del trabajo
+Cliente: Example Clinic
+Sede: Riverside
+Circuito: EX-10452
+Técnico: A. Example
+
+Escritos por la persona que creó este informe. Stem no los comprueba.
+
+## Datos de la ejecución
+Inicio: 2026-12-22 09:00:04 UTC-07:00
+Fin: 2026-12-22 09:19:31 UTC-07:00
+Cuenta con sesión iniciada: admin
+Interfaz: enp3s0
+Ruta de paquetes: AF_XDP
+Reflector: 192.0.2.20, puerto 3842 (solo la dirección: la prueba no demuestra qué reflector respondió)
+Versión de Stem: 0.55.0, commit 0000000
+ID de la ejecución: run-1
+
+## Tasa de reenvío RFC 2889
+[inconclusive] SIN VEREDICTO | Motivo registrado por Stem, en inglés: The device returned everything up to 78003 frames a second, the most this computer could test it at, so its own limit is at least that and was not found. This computer may be too busy: close other programs, use larger frames or use a faster computer, then run the test again.
+Método: Flujos a través de dos puertos del conmutador, con el Stem que hace la prueba en uno y el reflector en el otro, a tasas elegidas mediante una búsqueda binaria y después a la tasa de línea.
+Aprobado o fallido: Se aprueba cuando se encontró un throughput, y falla cuando no se encontró ninguno. Queda sin veredicto cuando el equipo no podía enviar más rápido, o cuando pudo causar la pérdida por sí mismo.
+Norma: RFC 2889, sección 5.1.4, en un par de puertos.
+Tamaño de trama: 1518 bytes
+Tiempo por ensayo: 60 s
+Calentamiento: 2 s
+Pérdida aceptable: 0 %
+
+### Medido
+Dato | Valor
+Throughput, tramas/s | ≥ 78.003
+Throughput, de la tasa de línea | ≥ 95,97 %
+Throughput en la línea, con preámbulo y separación | ≥ 959,70 Mbit/s
+Mayor tasa de reenvío | 80.410 tramas/s, con 81.274 ofrecidas
+Tasa de reenvío a carga máxima | 80.410 tramas/s, con 81.274 ofrecidas
+
+El throughput es una cota inferior: este equipo no pudo probar el dispositivo a mayor velocidad, o pudo causar por sí mismo la siguiente pérdida. Por el mismo motivo, la tasa a carga máxima puede ser demasiado baja.
+
+## Lo que estas pruebas no demuestran
+Tasa de reenvío RFC 2889: No es una malla completa, ni lo que transporta un conmutador con todos los puertos ocupados. El almacenamiento de direcciones (sección 5.7), el aprendizaje de direcciones (5.8) y el control de congestión (5.5) se rechazan: necesitan más puertos.
+
+UDP sobre IPv4. Ninguna prueba abre una conexión TCP ni envía Ethernet OAM.
+
+Cada retardo es de ida y vuelta, y cada pérdida puede ocurrir en la ida o en la vuelta.
+
+## Firma
+Firmado por: El Stem que guarda el registro de la ejecución
+Huella de la clave (SHA-256): AA:BB:CC
+Registro de la ejecución (SHA-256): a5dfbaa6733747ba8e0623af3daa12e8ef004e3ffad141b1abcb1b0647755347
+Para comprobar este archivo: stem report verify ARCHIVO
+
+La firma demuestra que este archivo no ha cambiado desde que el Stem lo firmó. No demuestra que la medición sea correcta ni quién hizo la prueba. Un lector de PDF muestra al firmante como desconocido, porque cada Stem crea su propia clave: compare la huella con la que le dé el propietario del Stem.
+
+Firmado por el Stem que guarda el registro de la ejecución | Página 1 de 2

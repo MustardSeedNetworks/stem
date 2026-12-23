@@ -1,0 +1,372 @@
+// SPDX-License-Identifier: BUSL-1.1
+
+// Package runreport turns a stored run into the report a customer is given.
+//
+// The report never says more than the run's record: a verdict is the recorded
+// one, a figure this computer limited is called a lower bound, a limit that was
+// not judged is not called met, and what a test does not show is quoted from
+// docs/TEST_METHODS.md.
+package runreport
+
+import (
+	"cmp"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/MustardSeedNetworks/stem/internal/packetpath"
+	"github.com/MustardSeedNetworks/stem/internal/report"
+	"github.com/MustardSeedNetworks/stem/internal/runstore"
+	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
+)
+
+var (
+	// ErrNotReportable means the run measured nothing a report can show, such as
+	// a reflector's.
+	ErrNotReportable = errors.New("the run holds no test results")
+
+	// ErrOtherVersion means the record's results are not in the form this
+	// version writes. Reading them as if they were could print a missing figure
+	// as 0.
+	ErrOtherVersion = errors.New(
+		"another version of Stem recorded this run, and this version cannot print its results; run the test again")
+
+	// ErrTooLarge means the run holds more than a report can sensibly print.
+	ErrTooLarge = errors.New("the run is too large for a report")
+
+	// ErrInconsistent means the record calls a run or a test a pass that its own
+	// tests, frame sizes or limits do not bear out.
+	ErrInconsistent = errors.New("the run is recorded as a pass that its own results do not bear out")
+)
+
+// maxResultBytes bounds the work of a report. A test takes one to two kilobytes
+// a frame size, so this is several hundred of them.
+const maxResultBytes = 1 << 20
+
+// Job is what the person making the report typed in. Stem checks none of it.
+type Job struct {
+	Customer   string
+	Site       string
+	Circuit    string
+	Technician string
+}
+
+// Options are the choices made when a report is asked for.
+type Options struct {
+	Language Language
+	Paper    report.Paper
+	Job      Job
+	// Fingerprint is that of the key the report will be signed with.
+	Fingerprint string
+}
+
+// The statuses of a run and its tests that a report treats apart.
+const (
+	statusCompleted = "completed"
+	statusPassed    = "passed"
+	statusStopped   = "stopped"
+	statusCancelled = "cancelled"
+	statusSkipped   = "skipped"
+)
+
+// run is the part of a stored result a report reads.
+type run struct {
+	Error   string `json:"error"`
+	Message string `json:"message"`
+	Steps   []step `json:"steps"`
+}
+
+type step struct {
+	TestType string                    `json:"testType"`
+	Status   string                    `json:"status"`
+	Config   map[string]map[string]any `json:"config"`
+	Error    string                    `json:"error"`
+	Result   *stepResult               `json:"result"`
+}
+
+type stepResult struct {
+	Verdict    modtypes.Verdict       `json:"verdict"`
+	Error      string                 `json:"error"`
+	Message    string                 `json:"message"`
+	Criteria   modtypes.Criteria      `json:"criteria"`
+	Data       json.RawMessage        `json:"data"`
+	PacketPath *packetpath.PacketPath `json:"packetPath"`
+}
+
+// Build lays out the report of a stored run.
+func Build(record runstore.Record, options Options) (report.Document, error) {
+	if len(record.Result) > maxResultBytes {
+		return report.Document{}, ErrTooLarge
+	}
+	var stored run
+	if len(record.Result) > 0 {
+		if err := json.Unmarshal(record.Result, &stored); err != nil {
+			return report.Document{}, fmt.Errorf("decode the run's result: %w", err)
+		}
+	}
+	if len(stored.Steps) == 0 {
+		return report.Document{}, ErrNotReportable
+	}
+	t, err := newTexts(options.Language)
+	if err != nil {
+		return report.Document{}, err
+	}
+	hash, err := recordHash(record)
+	if err != nil {
+		return report.Document{}, err
+	}
+
+	var tests []section
+	for _, step := range stored.Steps {
+		sections, stepErr := t.step(step)
+		if stepErr != nil {
+			return report.Document{}, fmt.Errorf("%s: %w", step.TestType, stepErr)
+		}
+		tests = append(tests, sections...)
+	}
+	verdict, err := t.runVerdict(record.Run, cmp.Or(stored.Error, stored.Message), tests)
+	if err != nil {
+		return report.Document{}, err
+	}
+
+	doc := report.Document{
+		Paper:   options.Paper,
+		Product: t.say("product"),
+		Title:   t.say("title"),
+		Creator: "The Stem " + t.stored(record.StemVersion),
+		Created: record.CompletedAt,
+		Verdict: verdict,
+		Footer:  t.say("footer"),
+		PageLabel: func(page, pages int) string {
+			return t.say("page", "page", strconv.Itoa(page), "pages", strconv.Itoa(pages))
+		},
+	}
+	doc.Sections = append(doc.Sections, t.summary(tests))
+	if job := t.job(options.Job); len(job.Fields) > 0 {
+		doc.Sections = append(doc.Sections, job)
+	}
+	doc.Sections = append(doc.Sections, t.runDetails(record.Run, stored.Steps))
+	for _, test := range tests {
+		doc.Sections = append(doc.Sections, test.Section)
+	}
+	doc.Sections = append(doc.Sections, t.notShown(tests), t.signature(options.Fingerprint, hash))
+	t.say("page", "page", "", "pages", "")
+	return doc, t.err()
+}
+
+// recordHash is the SHA-256 of the run's file in the data directory.
+func recordHash(record runstore.Record) (string, error) {
+	data, err := json.Marshal(record)
+	if err != nil {
+		return "", fmt.Errorf("encode the run: %w", err)
+	}
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:]), nil
+}
+
+// section is one test, or one phase of a test, as the report shows it.
+type section struct {
+	report.Section
+
+	name    string // what the test is called
+	figure  string // its main figure, for the summary
+	notShow string // what it does not show
+	status  string
+	verdict modtypes.Verdict // empty when it did not run
+}
+
+// maxBannerReasons is how many reasons the banner gives before it points to the
+// sections of the rest.
+const maxBannerReasons = 5
+
+// runVerdict is the report's banner. It is a pass only if the record says so,
+// the run was not cut short and every test in it passed. ended is why a run
+// that was cut short ended.
+func (t *texts) runVerdict(stored runstore.Run, ended string, tests []section) (*report.Verdict, error) {
+	verdict := t.verdict(modtypes.Verdict(stored.Verdict), stored.Status, "")
+	if verdict.Outcome == report.Pass {
+		if stored.Status != statusCompleted ||
+			slices.ContainsFunc(tests, func(s section) bool { return s.verdict != modtypes.VerdictPass }) {
+			return nil, ErrInconsistent
+		}
+		verdict.Reason = t.say("reason.allPassed")
+		return verdict, nil
+	}
+	var reasons []string
+	if stored.Status == statusStopped || stored.Status == statusCancelled {
+		reasons = append(reasons, t.recordedReason(ended))
+	}
+	untold := 0
+	for _, test := range tests {
+		switch {
+		case test.verdict == modtypes.VerdictPass || test.status == statusSkipped || test.Verdict.Reason == "":
+		case len(reasons) == maxBannerReasons:
+			untold++
+		default:
+			reasons = append(reasons, t.say("reason.test", "test", test.name, "reason", test.Verdict.Reason))
+		}
+	}
+	if untold > 0 {
+		reasons = append(reasons, t.say("reason.more", "count", strconv.Itoa(untold)))
+	}
+	verdict.Reason = strings.Join(reasons, "\n")
+	return verdict, nil
+}
+
+// verdict draws a recorded verdict. Only a "pass" is a pass, and not of what was
+// cut short.
+func (t *texts) verdict(stored modtypes.Verdict, status, reason string) *report.Verdict {
+	v := &report.Verdict{Outcome: report.Inconclusive, Reason: reason}
+	switch {
+	case status == statusStopped:
+		v.Label = t.say("verdict.stopped")
+	case status == statusCancelled:
+		v.Label = t.say("verdict.cancelled")
+	case status == statusSkipped:
+		v.Label = t.say("verdict.notRun")
+	case stored == modtypes.VerdictPass:
+		v.Outcome, v.Label = report.Pass, t.say("verdict.pass")
+	case stored == modtypes.VerdictFail:
+		v.Outcome, v.Label = report.Fail, t.say("verdict.fail")
+	case stored == modtypes.VerdictError:
+		v.Outcome, v.Label = report.Fail, t.say("verdict.error")
+	default:
+		v.Label = t.say("verdict.inconclusive")
+	}
+	return v
+}
+
+func (t *texts) summary(tests []section) report.Section {
+	table := report.Table{Columns: []string{t.say("column.test"), t.say("column.figure"), t.say("column.result")}}
+	for _, test := range tests {
+		table.Rows = append(table.Rows, report.Row{
+			Cells:  []string{test.name, test.figure, test.Verdict.Label},
+			Failed: test.Verdict.Outcome == report.Fail,
+		})
+	}
+	return report.Section{Heading: t.say("section.summary"), Tables: []report.Table{table}}
+}
+
+func (t *texts) job(job Job) report.Section {
+	section := report.Section{Heading: t.say("section.job")}
+	for _, field := range []struct{ label, value string }{
+		{"job.customer", job.Customer},
+		{"job.site", job.Site},
+		{"job.circuit", job.Circuit},
+		{"job.technician", job.Technician},
+	} {
+		if value := strings.TrimSpace(field.value); value != "" {
+			section.Fields = append(section.Fields, report.Field{Label: t.say(field.label), Value: value})
+		}
+	}
+	section.Paragraphs = []string{t.say("job.note")}
+	return section
+}
+
+func (t *texts) runDetails(stored runstore.Run, steps []step) report.Section {
+	peer := t.say("notRecorded")
+	if stored.Peer != "" {
+		peer = t.say(peerText(steps), "peer", t.stored(stored.Peer), "port", strconv.Itoa(int(stored.PeerPort)))
+	}
+	return report.Section{Heading: t.say("section.run"), Fields: []report.Field{
+		{Label: t.say("run.started"), Value: moment(stored.StartedAt)},
+		{Label: t.say("run.ended"), Value: moment(stored.CompletedAt)},
+		{Label: t.say("run.account"), Value: t.startedBy(stored)},
+		{Label: t.say("run.interface"), Value: t.recorded(stored.Interface)},
+		{Label: t.say("run.path"), Value: t.packetPaths(steps)},
+		{Label: t.say("run.peer"), Value: peer},
+		{Label: t.say("run.version"), Value: t.say("run.versionValue",
+			"version", t.recorded(stored.StemVersion), "commit", t.recorded(stored.StemCommit))},
+		{Label: t.say("run.id"), Value: t.stored(stored.ID)},
+	}}
+}
+
+// peerText is the text that says how sure the run is of its reflector. Only a
+// broadcast test knows it: it measures nothing without the paired reflector.
+func peerText(steps []step) string {
+	identified := 0
+	for _, s := range steps {
+		if s.TestType == broadcastTest && s.Result != nil && !isNull(s.Result.Data) {
+			identified++
+		}
+	}
+	switch identified {
+	case 0:
+		return "run.peerValue"
+	case len(steps):
+		return "run.peerPaired"
+	default:
+		return "run.peerPartlyPaired"
+	}
+}
+
+func moment(at time.Time) string { return at.Format("2006-01-02 15:04:05 UTC-07:00") }
+
+func (t *texts) recorded(value string) string {
+	if value == "" {
+		return t.say("notRecorded")
+	}
+	return t.stored(value)
+}
+
+// startedBy is who asked for the run, and the API token it was asked for with.
+func (t *texts) startedBy(stored runstore.Run) string {
+	account := t.recorded(stored.StartedBy)
+	if stored.APIToken == "" {
+		return account
+	}
+	return t.say("run.byToken", "account", account, "token", t.stored(stored.APIToken))
+}
+
+func (t *texts) packetPaths(steps []step) string {
+	var paths []string
+	for _, step := range steps {
+		if step.Result == nil || step.Result.PacketPath == nil {
+			continue
+		}
+		name := string(step.Result.PacketPath.Path)
+		switch step.Result.PacketPath.Path {
+		case packetpath.PathXDP:
+			name = "AF_XDP"
+		case packetpath.PathAFPacket:
+			name = "AF_PACKET"
+		case packetpath.PathNone:
+		}
+		if !slices.Contains(paths, name) {
+			paths = append(paths, name)
+		}
+	}
+	return t.recorded(strings.Join(paths, ", "))
+}
+
+func (t *texts) notShown(tests []section) report.Section {
+	section := report.Section{Heading: t.say("section.notShown")}
+	for _, test := range tests {
+		field := report.Field{Label: test.name, Value: test.notShow}
+		if !slices.Contains(section.Fields, field) {
+			section.Fields = append(section.Fields, field)
+		}
+	}
+	section.Paragraphs = []string{t.common("Traffic"), t.common("Round trips")}
+	return section
+}
+
+func (t *texts) signature(fingerprint, hash string) report.Section {
+	return report.Section{
+		Heading:      t.say("section.signature"),
+		WithPrevious: true,
+		Fields: []report.Field{
+			{Label: t.say("signature.by"), Value: t.say("signature.byValue")},
+			{Label: t.say("signature.fingerprint"), Value: fingerprint},
+			{Label: t.say("signature.record"), Value: hash},
+			{Label: t.say("signature.check"), Value: t.say("signature.checkValue")},
+		},
+		Paragraphs: []string{t.say("signature.note")},
+	}
+}

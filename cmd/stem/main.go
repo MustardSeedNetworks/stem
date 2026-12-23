@@ -288,7 +288,7 @@ COMMANDS:
     status       Report whether the daemon is running and ready
     logs         Show the service log
     support-bundle  Collect redacted diagnostics for support
-    report       Check the signature on a PDF report
+    report       Check a PDF report, or show the key that signs them
     backup       Archive the daemon's state
     restore      Restore the daemon's state from a backup
     service      Manage the Windows service (Windows only)
@@ -339,7 +339,7 @@ OPERATIONS OPTIONS:
     status          [--json] [--api URL] [--cacert FILE]
     logs            [-f] [-n N] [--file FILE]
     support-bundle  [-o FILE] [--log FILE] [--lines N]
-    report          verify FILE
+    report          verify FILE | key
     backup          [-o FILE]
     restore         <archive>
     setup           [--username NAME] [--updates on|off] (--generate-password | --password-stdin) | link | reset

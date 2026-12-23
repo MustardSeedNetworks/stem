@@ -1,0 +1,63 @@
+# Network test report
+[inconclusive] INCONCLUSIVE | RFC 2889 forwarding rate: The device returned everything up to 78003 frames a second, the most this computer could test it at, so its own limit is at least that and was not found. This computer may be too busy: close other programs, use larger frames or use a faster computer, then run the test again.
+
+## Summary
+
+
+Test | Main figure | Result
+RFC 2889 forwarding rate | ≥ 95.97 % of line rate | INCONCLUSIVE
+
+## Job details
+Customer: Example Clinic
+Site: Riverside
+Circuit: EX-10452
+Technician: A. Example
+
+Typed in by the person who made this report. Stem does not check them.
+
+## Run details
+Started: 2026-12-22 09:00:04 UTC-07:00
+Ended: 2026-12-22 09:19:31 UTC-07:00
+Signed-in account: admin
+Interface: enp3s0
+Packet path: AF_XDP
+Reflector: 192.0.2.20, port 3842 (address only: the test does not prove which reflector answered)
+Stem version: 0.55.0, commit 0000000
+Run ID: run-1
+
+## RFC 2889 forwarding rate
+[inconclusive] INCONCLUSIVE | The device returned everything up to 78003 frames a second, the most this computer could test it at, so its own limit is at least that and was not found. This computer may be too busy: close other programs, use larger frames or use a faster computer, then run the test again.
+Method: Streams through two switch ports, the test master on one and the reflector on the other, at rates chosen by a binary search, then at line rate.
+Pass or fail: Passes when a throughput was found, fails when none was. Inconclusive when the computer could send no faster, or could itself have caused the loss.
+Standard: RFC 2889 section 5.1.4, on one pair of ports.
+Frame size: 1518 bytes
+Time per trial: 60 s
+Warm-up: 2 s
+Acceptable loss: 0 %
+
+### Measured
+Figure | Value
+Throughput, frames/s | ≥ 78,003
+Throughput, of line rate | ≥ 95.97 %
+Throughput on the line, with preamble and gap | ≥ 959.70 Mbit/s
+Highest forwarding rate | 80,410 frames/s, with 81,274 offered
+Forwarding rate at maximum load | 80,410 frames/s, with 81,274 offered
+
+The throughput is a lower bound: this computer could not test the device any faster, or could have caused the next loss itself. The rate at maximum load may be too low for the same reason.
+
+## What these tests do not show
+RFC 2889 forwarding rate: Not a full mesh, or what a switch carries with every port busy. Address caching (section 5.7), address learning (5.8) and congestion control (5.5) are refused: they need more ports.
+
+UDP over IPv4. No test opens a TCP connection or sends Ethernet OAM.
+
+Every delay is a round trip, and every loss may be on the way out or on the way back.
+
+## Signature
+Signed by: The Stem that holds the run record
+Key fingerprint (SHA-256): AA:BB:CC
+Run record (SHA-256): a5dfbaa6733747ba8e0623af3daa12e8ef004e3ffad141b1abcb1b0647755347
+To check this file: stem report verify FILE
+
+The signature shows that this file has not changed since the Stem signed it. It does not show that the measurement is right, or who ran the test. A PDF reader reports the signer as unknown, because each Stem makes its own key: compare the fingerprint with the one the Stem's owner gives you.
+
+Signed by the Stem that holds the run record | Page 1 of 2

@@ -52,6 +52,7 @@ const (
 	pathCSRF               = "/api/v1/auth/csrf-token"
 	pathResult             = "/api/v1/test/result"
 	pathLicense            = "/api/v1/license"
+	pathReportKey          = "/api/v1/report-key"
 	pathLicenseActivate    = "/api/v1/license/activate"
 	pathLicenseTrial       = "/api/v1/license/trial"
 	pathReflectorStats     = "/api/v1/reflector/stats"
@@ -323,6 +324,15 @@ func (c *Client) StartTrial(ctx context.Context) (fndlicense.ActivationResult, e
 // DeactivateLicense removes the activation the daemon holds.
 func (c *Client) DeactivateLicense(ctx context.Context) error {
 	return c.do(ctx, http.MethodDelete, pathLicense, nil, nil)
+}
+
+// ReportKey reads the public side of the key that signs the daemon's reports.
+func (c *Client) ReportKey(ctx context.Context) (api.ReportKey, error) {
+	var key api.ReportKey
+	if err := c.do(ctx, http.MethodGet, pathReportKey, nil, &key); err != nil {
+		return api.ReportKey{}, err
+	}
+	return key, nil
 }
 
 // Stop cancels the running test or reflector.

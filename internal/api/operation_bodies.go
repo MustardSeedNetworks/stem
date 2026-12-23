@@ -52,6 +52,10 @@ func Bodies() map[string]OperationBodies {
 		"GET /api/v1/test/result": {Status: http.StatusOK, Answer: TestResultResponse{}},
 		"GET /api/v1/runs":        {Status: http.StatusOK, Answer: RunList{}},
 		"GET /api/v1/runs/{id}":   {Status: http.StatusOK, Answer: runstore.Record{}},
+		"GET /api/v1/report-key":  {Status: http.StatusOK, Answer: ReportKey{}},
+		"POST /api/v1/runs/{id}/report": {
+			Request: RunReportRequest{}, Status: http.StatusOK, File: "application/pdf",
+		},
 
 		"GET /api/v1/devices": {Status: http.StatusOK, Answer: DeviceList{}},
 		"POST /api/v1/devices": {

@@ -37,6 +37,10 @@ const (
 // errNoResult reports an executor that returned neither a result nor an error.
 var errNoResult = errors.New("test returned no result")
 
+// maxPlanSteps is how many tests one run may hold, more than twice as many as
+// there are test types. A run is stored, shown and reported as one record.
+const maxPlanSteps = 50
+
 type runPlan struct {
 	ID              string
 	Peer            string
@@ -54,6 +58,9 @@ type runPlan struct {
 func newRunPlan(id string, request TestStartRequest) (*runPlan, error) {
 	if len(request.Tests) == 0 {
 		return nil, errors.New("select at least one test")
+	}
+	if len(request.Tests) > maxPlanSteps {
+		return nil, fmt.Errorf("select at most %d tests for one run; this one has %d", maxPlanSteps, len(request.Tests))
 	}
 	steps := make([]RunPlanStep, len(request.Tests))
 	for i, stepRequest := range request.Tests {

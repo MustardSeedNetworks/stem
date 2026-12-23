@@ -1,0 +1,58 @@
+# Network test report
+[inconclusive] INCONCLUSIVE | RFC 2544 throughput: The device returned everything up to 1208929 frames a second, the most this computer could test it at, so its own limit is at least that and was not found. This computer may be too busy: close other programs, use larger frames or use a faster computer, then run the test again.
+
+## Summary
+
+
+Test | Main figure | Result
+RFC 2544 throughput | 2 frame sizes, see below | INCONCLUSIVE
+
+## Job details
+Customer: Example Clinic
+Site: Riverside
+Circuit: EX-10452
+Technician: A. Example
+
+Typed in by the person who made this report. Stem does not check them.
+
+## Run details
+Started: 2026-12-22 09:00:04 UTC-07:00
+Ended: 2026-12-22 09:19:31 UTC-07:00
+Signed-in account: admin
+Interface: enp3s0
+Packet path: AF_XDP
+Reflector: 192.0.2.20, port 3842 (address only: the test does not prove which reflector answered)
+Stem version: 0.55.0, commit 0000000
+Run ID: run-1
+
+## RFC 2544 throughput
+[inconclusive] INCONCLUSIVE | The device returned everything up to 1208929 frames a second, the most this computer could test it at, so its own limit is at least that and was not found. This computer may be too busy: close other programs, use larger frames or use a faster computer, then run the test again.
+Method: One stream per trial, at rates chosen by a binary search from line rate down. A frame size, or an IMIX: one stream of interleaved sizes.
+Pass or fail: Passes when a rate was found, fails when none was. Inconclusive when the computer could send no faster, or could itself have caused the loss at the next rate, repeats included: the rate is then a lower bound.
+Standard: RFC 2544 section 26.1, which allows no loss.
+Time per trial: 60 s
+Warm-up: 2 s
+Search resolution: 0.1 %
+Acceptable loss: 0 %
+
+
+Frame size | % of line rate | Mbit/s, frame bits | Frames/s | Result
+64 bytes | ≥ 81.24 | ≥ 618.97 | ≥ 1,208,929 | Inconclusive
+1518 bytes | 99.98 | 986.80 | 81,258 | Pass
+
+## What these tests do not show
+RFC 2544 throughput: Not a comparison with the rate the device should reach.
+
+UDP over IPv4. No test opens a TCP connection or sends Ethernet OAM.
+
+Every delay is a round trip, and every loss may be on the way out or on the way back.
+
+## Signature
+Signed by: The Stem that holds the run record
+Key fingerprint (SHA-256): AA:BB:CC
+Run record (SHA-256): 5b0783e9e22b8138d8a359a6bca061beb56223a1438759114150832aa747a91a
+To check this file: stem report verify FILE
+
+The signature shows that this file has not changed since the Stem signed it. It does not show that the measurement is right, or who ran the test. A PDF reader reports the signer as unknown, because each Stem makes its own key: compare the fingerprint with the one the Stem's owner gives you.
+
+Signed by the Stem that holds the run record | Page 1 of 2

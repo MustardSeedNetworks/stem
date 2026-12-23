@@ -225,6 +225,7 @@ type Server struct {
 	publishedPin      atomic.Pointer[string]              // fingerprint in the descriptor last published, so a reloaded certificate is republished
 	restartRequests   chan struct{}                       // an administrator's restart (handleServiceRestart), taken by RunContext
 	runs              *runstore.Store                     // Ended runs, kept on disk
+	reports           reportMaker                         // Makes run reports and holds the key that signs them
 	runWrites         sync.WaitGroup                      // Writes to runs still going to disk; Shutdown waits for them
 	apiTokens         *apitoken.Store                     // API tokens, kept as hashes
 	devices           *device.Store                       // The reflectors an operator saved

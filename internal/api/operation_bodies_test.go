@@ -234,6 +234,12 @@ func TestAnswersMatchThePublishedDescription(t *testing.T) {
 	stopper, _ := newToken(t, running, apitoken.Run)
 	doc.call(t, running, stopper, "POST /api/v1/test/stop", "", "")
 
+	// A report needs a run that measured something.
+	measuring, admin, measured := reportServer(t, throughput)
+	reader, _ := newToken(t, measuring, apitoken.Read)
+	run := runOnce(t, measuring, admin, measured, "rfc2544_throughput")
+	doc.call(t, measuring, reader, "POST /api/v1/runs/{id}/report", run, plainReport)
+
 	for operation := range doc.untried {
 		t.Errorf("%s is described and was not tried", operation)
 	}

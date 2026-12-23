@@ -124,9 +124,10 @@ test type has no section, or when a section's verdict does not match the code
 
 ### `rfc2889_broadcast`
 
-- **Sends:** the same streams with the broadcast address as the destination, then
-  ten single frames 100 ms apart. It needs a paired reflector, which answers each
-  broadcast frame with one unicast frame.
+- **Sends:** streams of broadcast frames into the switch, at rates chosen by a
+  binary search, then at line rate, and then ten single frames 100 ms apart. It
+  needs a paired reflector, which answers each broadcast frame with one unicast
+  frame.
 - **Measures:** the throughput and forwarding rates of broadcast frames, and the
   round-trip latency of a single one with no other load.
 - **Formula:** as `rfc2889_forwarding`. The latency is the minimum, mean and

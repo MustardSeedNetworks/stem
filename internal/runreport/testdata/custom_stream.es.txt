@@ -1,0 +1,62 @@
+# Informe de prueba de red
+[inconclusive] SIN VEREDICTO | Flujo personalizado: Medido, sin criterios de aceptación con los que evaluarlo.
+
+## Resumen
+
+
+Prueba | Dato principal | Resultado
+Flujo personalizado | 0 % de pérdida | SIN VEREDICTO
+
+## Datos del trabajo
+Cliente: Example Clinic
+Sede: Riverside
+Circuito: EX-10452
+Técnico: A. Example
+
+Escritos por la persona que creó este informe. Stem no los comprueba.
+
+## Datos de la ejecución
+Inicio: 2026-12-22 09:00:04 UTC-07:00
+Fin: 2026-12-22 09:19:31 UTC-07:00
+Cuenta con sesión iniciada: admin
+Interfaz: enp3s0
+Ruta de paquetes: AF_XDP
+Reflector: 192.0.2.20, puerto 3842 (solo la dirección: la prueba no demuestra qué reflector respondió)
+Versión de Stem: 0.55.0, commit 0000000
+ID de la ejecución: run-1
+
+## Flujo personalizado
+[inconclusive] SIN VEREDICTO | Medido, sin criterios de aceptación con los que evaluarlo.
+Método: Un flujo con el tamaño de trama, la tasa y el tiempo que usted fija.
+Aprobado o fallido: Ninguno. No tiene límites.
+Norma: Ninguna.
+Tamaño de trama: 512 bytes
+Tasa, de la tasa de línea: 10 %
+Duración: 60 s
+Calentamiento: 2 s
+
+### Medido
+Dato | Valor
+Tramas enviadas | 1.409.774
+Tramas devueltas | 1.409.774
+Pérdida | 0 %
+Tasa enviada, bits de trama | 96,24 Mbit/s
+Tramas enviadas por segundo | 23.496
+Tiempo de envío | 60,00 s
+
+## Lo que estas pruebas no demuestran
+Flujo personalizado: No es una medición del retardo.
+
+UDP sobre IPv4. Ninguna prueba abre una conexión TCP ni envía Ethernet OAM.
+
+Cada retardo es de ida y vuelta, y cada pérdida puede ocurrir en la ida o en la vuelta.
+
+## Firma
+Firmado por: El Stem que guarda el registro de la ejecución
+Huella de la clave (SHA-256): AA:BB:CC
+Registro de la ejecución (SHA-256): e3ad57c37831c207023b26d18404659637228ddb5be8a59a0cfff735e3a54a06
+Para comprobar este archivo: stem report verify ARCHIVO
+
+La firma demuestra que este archivo no ha cambiado desde que el Stem lo firmó. No demuestra que la medición sea correcta ni quién hizo la prueba. Un lector de PDF muestra al firmante como desconocido, porque cada Stem crea su propia clave: compare la huella con la que le dé el propietario del Stem.
+
+Firmado por el Stem que guarda el registro de la ejecución | Página 1 de 2

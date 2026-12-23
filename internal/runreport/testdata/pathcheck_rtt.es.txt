@@ -1,0 +1,68 @@
+# Informe de prueba de red
+[pass] APROBADO | Todas las pruebas de esta ejecución se aprobaron.
+
+## Resumen
+
+
+Prueba | Dato principal | Resultado
+Tiempo de ida y vuelta de la ruta por UDP | 12,40 ms de RTT base | APROBADO
+
+## Datos del trabajo
+Cliente: Example Clinic
+Sede: Riverside
+Circuito: EX-10452
+Técnico: A. Example
+
+Escritos por la persona que creó este informe. Stem no los comprueba.
+
+## Datos de la ejecución
+Inicio: 2026-12-22 09:00:04 UTC-07:00
+Fin: 2026-12-22 09:19:31 UTC-07:00
+Cuenta con sesión iniciada: admin
+Interfaz: enp3s0
+Ruta de paquetes: AF_XDP
+Reflector: 192.0.2.20, puerto 3842 (solo la dirección: la prueba no demuestra qué reflector respondió)
+Versión de Stem: 0.55.0, commit 0000000
+ID de la ejecución: run-1
+
+## Tiempo de ida y vuelta de la ruta por UDP
+[pass] APROBADO
+Método: Tramas UDP del tamaño de un segmento TCP a una décima parte de la tasa objetivo, durante cinco segundos.
+Aprobado o fallido: Se aprueba cuando el RTT base está dentro de sus límites.
+Norma: Ninguna. Toma fórmulas de RFC 6349.
+Tasa objetivo: 100 Mbit/s
+Ventana TCP: 262.144 bytes
+Flujos en paralelo: 1
+Tamaño de segmento: 1460 bytes
+
+### Frente a los límites
+Límite | Permitido | Peor valor medido | Resultado
+RTT base, mínimo | 0 ms | 12,40 ms | Cumple
+RTT base, máximo | 50,00 ms | 12,40 ms | Cumple
+
+### Medido
+Dato | Valor
+RTT base (mínimo) | 12,40 ms
+RTT medio | 12,90 ms
+RTT máximo | 15,20 ms
+Ventana que llena la ruta a la tasa objetivo | 155.000 bytes
+Paquete IP enviado | 1500 bytes
+Tramas enviadas | 4.280
+Tramas medidas | 4.280
+
+## Lo que estas pruebas no demuestran
+Tiempo de ida y vuelta de la ruta por UDP: No es un descubrimiento de la MTU de la ruta, ni una búsqueda del enlace más lento.
+
+UDP sobre IPv4. Ninguna prueba abre una conexión TCP ni envía Ethernet OAM.
+
+Cada retardo es de ida y vuelta, y cada pérdida puede ocurrir en la ida o en la vuelta.
+
+## Firma
+Firmado por: El Stem que guarda el registro de la ejecución
+Huella de la clave (SHA-256): AA:BB:CC
+Registro de la ejecución (SHA-256): 9f37e32277872d1e1e27c9e09810eebec1a13c0cef7226095651172526672e2e
+Para comprobar este archivo: stem report verify ARCHIVO
+
+La firma demuestra que este archivo no ha cambiado desde que el Stem lo firmó. No demuestra que la medición sea correcta ni quién hizo la prueba. Un lector de PDF muestra al firmante como desconocido, porque cada Stem crea su propia clave: compare la huella con la que le dé el propietario del Stem.
+
+Firmado por el Stem que guarda el registro de la ejecución | Página 1 de 2

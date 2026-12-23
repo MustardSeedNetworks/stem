@@ -50,36 +50,37 @@ type Signer struct {
 }
 
 // OpenSigner reads the signing key under dataDir, and makes one if there is
-// none. A key that is there but cannot be used is an error, never replaced:
+// none, which it reports. A key that is there but cannot be used is an error, never replaced:
 // customers know this Stem by the key's fingerprint. The caller holds the
 // data directory's instance lock.
-func OpenSigner(dataDir string, trust securedir.Options) (*Signer, error) {
+func OpenSigner(dataDir string, trust securedir.Options) (*Signer, bool, error) {
 	abs, err := filepath.Abs(dataDir)
 	if err != nil {
-		return nil, fmt.Errorf("resolve the data directory: %w", err)
+		return nil, false, fmt.Errorf("resolve the data directory: %w", err)
 	}
 	if abs, err = securedir.Canonical(abs, trust); err != nil {
-		return nil, fmt.Errorf("resolve the data directory: %w", err)
+		return nil, false, fmt.Errorf("resolve the data directory: %w", err)
 	}
 	path := filepath.Join(abs, filepath.FromSlash(KeyRelPath))
 	data, err := readKeyFile(path, trust)
 	if err == nil {
-		return parseSigner(path, data)
+		signer, parseErr := parseSigner(path, data)
+		return signer, false, parseErr
 	}
 	if !errors.Is(err, os.ErrNotExist) {
-		return nil, fmt.Errorf("read the report signing key: %w", err)
+		return nil, false, fmt.Errorf("read the report signing key: %w", err)
 	}
 	signer, data, err := newSigner()
 	if err != nil {
-		return nil, fmt.Errorf("make the report signing key: %w", err)
+		return nil, false, fmt.Errorf("make the report signing key: %w", err)
 	}
 	if err = securedir.Ensure(filepath.Dir(path), trust); err != nil {
-		return nil, fmt.Errorf("make the report key directory: %w", err)
+		return nil, false, fmt.Errorf("make the report key directory: %w", err)
 	}
 	if err = securedir.WriteFile(path, data, trust); err != nil {
-		return nil, fmt.Errorf("save the report signing key: %w", err)
+		return nil, false, fmt.Errorf("save the report signing key: %w", err)
 	}
-	return signer, nil
+	return signer, true, nil
 }
 
 func readKeyFile(path string, trust securedir.Options) ([]byte, error) {

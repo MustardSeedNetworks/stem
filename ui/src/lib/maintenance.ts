@@ -5,10 +5,12 @@
  */
 import { authFetch } from '../stores/auth-store';
 import type { ReadinessResponse } from '../types/generated/readiness';
+import type { ReportKey } from '../types/generated/report-key';
 import { throwIfFailed } from './apiError';
 import { stepUpHeaders } from './stepUp';
 
 export const READINESS_ENDPOINT = '/health/ready';
+export const REPORT_KEY_ENDPOINT = '/api/v1/report-key';
 export const SETTINGS_BACKUP_ENDPOINT = '/api/v1/settings/backup';
 export const SETTINGS_RESTORE_ENDPOINT = '/api/v1/settings/restore';
 export const SUPPORT_BUNDLE_ENDPOINT = '/api/v1/support-bundle';
@@ -20,6 +22,12 @@ export async function readReadiness(signal: AbortSignal): Promise<ReadinessRespo
     await throwIfFailed(response);
   }
   return (await response.json()) as ReadinessResponse;
+}
+
+/** The public side of the key that signs this Stem's reports. */
+export async function readReportKey(signal: AbortSignal): Promise<ReportKey> {
+  const response = await throwIfFailed(await authFetch(REPORT_KEY_ENDPOINT, { signal }));
+  return (await response.json()) as ReportKey;
 }
 
 /** Save a file the daemon answers with, under the name the daemon gave it. */

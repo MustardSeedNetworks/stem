@@ -1,0 +1,67 @@
+# Informe de prueba de red
+[pass] APROBADO | Todas las pruebas de esta ejecución se aprobaron.
+
+## Resumen
+
+
+Prueba | Dato principal | Resultado
+Reenvío de difusión RFC 2889 | 10,00 % de la tasa de línea | APROBADO
+
+## Datos del trabajo
+Cliente: Example Clinic
+Sede: Riverside
+Circuito: EX-10452
+Técnico: A. Example
+
+Escritos por la persona que creó este informe. Stem no los comprueba.
+
+## Datos de la ejecución
+Inicio: 2026-12-22 09:00:04 UTC-07:00
+Fin: 2026-12-22 09:19:31 UTC-07:00
+Cuenta con sesión iniciada: admin
+Interfaz: enp3s0
+Ruta de paquetes: AF_XDP
+Reflector: 192.0.2.20, puerto 3842 (el reflector emparejado, identificado por su certificado)
+Versión de Stem: 0.55.0, commit 0000000
+ID de la ejecución: run-1
+
+## Reenvío de difusión RFC 2889
+[pass] APROBADO
+Método: Flujos de tramas de difusión hacia el conmutador, a tasas elegidas mediante una búsqueda binaria, después a la tasa de línea, y después diez tramas sueltas separadas 100 ms. Necesita un reflector emparejado, que responde a cada trama de difusión con una trama unicast.
+Aprobado o fallido: Se aprueba cuando se encontró un throughput, y falla cuando no se encontró ninguno. Queda sin veredicto cuando el equipo no podía enviar más rápido, o cuando pudo causar la pérdida por sí mismo. Una ejecución cuya sesión con el reflector termina antes de tiempo no tiene resultado.
+Norma: RFC 2889, sección 5.10, con un puerto receptor.
+Tamaño de trama: 512 bytes
+Tiempo por ensayo: 60 s
+Calentamiento: 2 s
+Pérdida aceptable: 0 %
+
+### Medido
+Dato | Valor
+Throughput, tramas/s | 23.496
+Throughput, de la tasa de línea | 10,00 %
+Throughput en la línea, con preámbulo y separación | 100,00 Mbit/s
+Mayor tasa de reenvío | 23.510 tramas/s, con 46.992 ofrecidas
+Tasa de reenvío a carga máxima | 23.498 tramas/s, con 234.962 ofrecidas
+Tramas sueltas medidas | 9
+RTT mínimo | 212,40 µs
+RTT medio | 240,10 µs
+RTT máximo | 391,70 µs
+
+La prueba se hizo en una sesión con el reflector emparejado, que Stem identificó por su certificado. El resultado es de ese reflector.
+
+## Lo que estas pruebas no demuestran
+Reenvío de difusión RFC 2889: No es lo que recibe cada uno de los demás puertos del conmutador. Una pérdida puede ser de la trama de difusión o de su respuesta unicast. Si otro equipo reenvía una trama que el conmutador perdió, la trama cuenta como entregada.
+
+UDP sobre IPv4. Ninguna prueba abre una conexión TCP ni envía Ethernet OAM.
+
+Cada retardo es de ida y vuelta, y cada pérdida puede ocurrir en la ida o en la vuelta.
+
+## Firma
+Firmado por: El Stem que guarda el registro de la ejecución
+Huella de la clave (SHA-256): AA:BB:CC
+Registro de la ejecución (SHA-256): 75b898f390f0e722c5dd5dfa0c904da3571efebc1388da88fe28d004436e8a01
+Para comprobar este archivo: stem report verify ARCHIVO
+
+La firma demuestra que este archivo no ha cambiado desde que el Stem lo firmó. No demuestra que la medición sea correcta ni quién hizo la prueba. Un lector de PDF muestra al firmante como desconocido, porque cada Stem crea su propia clave: compare la huella con la que le dé el propietario del Stem.
+
+Firmado por el Stem que guarda el registro de la ejecución | Página 1 de 2

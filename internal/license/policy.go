@@ -87,9 +87,11 @@ const (
 	FeatureReflector = "reflector"
 
 	// FeatureMEF and the constants below it are the Pro grants: one per
-	// standard Stem implements, plus the custom traffic generator. Each is
-	// required by the test types of the module that implements it.
+	// standard Stem implements, plus the custom traffic generator, each required
+	// by the test types of the module that implements it, and the signed PDF
+	// report of a run, required by its route.
 	FeatureMEF        = "mef"
+	FeatureReports    = "reports"
 	FeatureRFC2544    = "rfc2544"
 	FeatureRFC2889    = "rfc2889"
 	FeatureRFC6349    = "rfc6349"
@@ -120,6 +122,7 @@ func ProFeatures() []string {
 		FeatureAPITokens,
 		FeatureCampaigns,
 		FeatureMEF,
+		FeatureReports,
 		FeatureRFC2544,
 		FeatureRFC2889,
 		FeatureRFC6349,

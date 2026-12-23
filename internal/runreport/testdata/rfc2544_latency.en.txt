@@ -1,0 +1,59 @@
+# Network test report
+[inconclusive] INCONCLUSIVE | RFC 2544 latency: Measured, with no acceptance criteria to judge it against.
+
+## Summary
+
+
+Test | Main figure | Result
+RFC 2544 latency | – | INCONCLUSIVE
+
+## Job details
+Customer: Example Clinic
+Site: Riverside
+Circuit: EX-10452
+Technician: A. Example
+
+Typed in by the person who made this report. Stem does not check them.
+
+## Run details
+Started: 2026-12-22 09:00:04 UTC-07:00
+Ended: 2026-12-22 09:19:31 UTC-07:00
+Signed-in account: admin
+Interface: enp3s0
+Packet path: AF_XDP
+Reflector: 192.0.2.20, port 3842 (address only: the test does not prove which reflector answered)
+Stem version: 0.55.0, commit 0000000
+Run ID: run-1
+
+## RFC 2544 latency
+[inconclusive] INCONCLUSIVE | Measured, with no acceptance criteria to judge it against.
+Method: One stream at the throughput, which it measures first.
+Pass or fail: None. RFC 2544 sets no limit.
+Standard: RFC 2544 section 26.2.
+Time per trial: 60 s
+Warm-up: 2 s
+Search resolution: 0.1 %
+
+### Round-trip delay, in µs
+Frame size | Load, % of throughput | Frames timed | Min. | Mean | Max. | Mean dev. | 99 % | 99.9 %
+1518 bytes | 50 | 487,000 | 18.20 | 24.61 | 91.80 | 1.35 | 38.40 | 61.20
+1518 bytes | 100 | 487,000 | 18.20 | 24.61 | 91.80 | 1.35 | 38.40 | 61.20
+
+A percentile, and a figure made from one, is never too low and is too high by 0.78 % at most.
+
+## What these tests do not show
+RFC 2544 latency: Not one-way delay, or RFC 2544's average of 20 single tagged frames.
+
+UDP over IPv4. No test opens a TCP connection or sends Ethernet OAM.
+
+Every delay is a round trip, and every loss may be on the way out or on the way back.
+
+## Signature
+Signed by: The Stem that holds the run record
+Key fingerprint (SHA-256): AA:BB:CC
+Run record (SHA-256): aa925063f4dc20140656e9cf1bed477dd778d4393cdabcd2948a3a56f5ab05dc
+To check this file: stem report verify FILE
+
+The signature shows that this file has not changed since the Stem signed it. It does not show that the measurement is right, or who ran the test. A PDF reader reports the signer as unknown, because each Stem makes its own key: compare the fingerprint with the one the Stem's owner gives you.
+
+Signed by the Stem that holds the run record | Page 1 of 2

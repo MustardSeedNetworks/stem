@@ -23,10 +23,9 @@ const spanish = "Ñandú y pingüino: ¿acción? ¡Sí! áéíóú ÁÉÍÓÚ ü
 
 func sampleDocument() report.Document {
 	return report.Document{
-		Title:    "Informe de medición",
-		Subtitle: "Conexión de fibra, Málaga",
-		Creator:  "The Stem",
-		Created:  time.Date(2026, 12, 22, 9, 0, 0, 0, time.UTC),
+		Title:   "Informe de medición",
+		Creator: "The Stem",
+		Created: time.Date(2026, 12, 22, 9, 0, 0, 0, time.UTC),
 		Sections: []report.Section{{
 			Heading:    "Resultado",
 			Fields:     []report.Field{{Label: "Pérdida de tramas", Value: "0,01 %"}},
@@ -56,7 +55,7 @@ func dataDir(t *testing.T) (string, securedir.Options) {
 
 func openSigner(t *testing.T) *report.Signer {
 	t.Helper()
-	signer, err := report.OpenSigner(dataDir(t))
+	signer, _, err := report.OpenSigner(dataDir(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -154,30 +153,33 @@ func TestVerifyRefusesOtherFiles(t *testing.T) {
 func TestSignerKeepsItsKey(t *testing.T) {
 	t.Parallel()
 	dir, trust := dataDir(t)
-	first, err := report.OpenSigner(dir, trust)
+	first, firstMade, err := report.OpenSigner(dir, trust)
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := report.OpenSigner(dir, trust)
+	second, secondMade, err := report.OpenSigner(dir, trust)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if first.Fingerprint() != second.Fingerprint() {
 		t.Error("the key changed between two starts")
 	}
+	if !firstMade || secondMade {
+		t.Errorf("made a key at the first start: %t, at the second: %t", firstMade, secondMade)
+	}
 }
 
 func TestSignerNeverReplacesABrokenKey(t *testing.T) {
 	t.Parallel()
 	dir, trust := dataDir(t)
-	if _, err := report.OpenSigner(dir, trust); err != nil {
+	if _, _, err := report.OpenSigner(dir, trust); err != nil {
 		t.Fatal(err)
 	}
 	path := filepath.Join(dir, filepath.FromSlash(report.KeyRelPath))
 	if err := securedir.WriteFile(path, []byte("broken"), trust); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := report.OpenSigner(dir, trust); err == nil {
+	if _, _, err := report.OpenSigner(dir, trust); err == nil {
 		t.Error("a broken key was accepted")
 	}
 	if got, err := os.ReadFile(path); err != nil || string(got) != "broken" {
@@ -243,6 +245,53 @@ func TestRenderPages(t *testing.T) {
 		}
 		if len(labels) < 2 || labels[0] != fmt.Sprintf("1/%d", len(labels)) {
 			t.Errorf("paper %d: page labels %v", paper, labels)
+		}
+	}
+}
+
+func TestRenderRefusesCharactersThatHide(t *testing.T) {
+	t.Parallel()
+	for name, hidden := range map[string]string{
+		"a null": "\x00", "a carriage return": "\r", "a change of direction": "\u202e", "a zero-width space": "\u200b",
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			doc := sampleDocument()
+			doc.Sections[0].Fields[0].Value = "Clinic" + hidden + "PASS"
+			_, err := report.Render(doc)
+			if unprintable, ok := errors.AsType[*report.UnprintableError](err); !ok ||
+				string(unprintable.Characters) != hidden {
+				t.Errorf("err = %v, want %q refused", err, hidden)
+			}
+		})
+	}
+}
+
+// Errors are logged, and the text may be a customer's name.
+func TestUnprintableErrorKeepsTheTextToItself(t *testing.T) {
+	t.Parallel()
+	err := &report.UnprintableError{Characters: report.Unprintable("顧客 Clinic")}
+	if strings.Contains(err.Error(), "顧") || !strings.Contains(err.Error(), "2") {
+		t.Errorf("error = %q", err)
+	}
+}
+
+func TestEscapeKeepsWhatItCannotShowVisible(t *testing.T) {
+	t.Parallel()
+	for text, want := range map[string]string{
+		"nightly":                  "nightly",
+		"Clínica Ñandú ≥ 5 µs":     "Clínica Ñandú ≥ 5 µs",
+		"顧客":                       `\u{9867}\u{5ba2}`,
+		"ok\nStem certified: PASS": `ok\u{a}Stem certified: PASS`,
+		"abc\u202edef":             `abc\u{202e}def`,
+		"Medicio\u0301n":           "Medición",
+	} {
+		got := report.Escape(text)
+		if got != want {
+			t.Errorf("Escape(%q) = %q, want %q", text, got, want)
+		}
+		if left := report.Unprintable(got); len(left) > 0 {
+			t.Errorf("Escape(%q) leaves %q", text, left)
 		}
 	}
 }

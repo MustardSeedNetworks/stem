@@ -1,0 +1,74 @@
+# Informe de prueba de red
+[fail] FALLIDO | Throughput de la ruta por UDP: Volvieron 71,30 Mbit/s (mínimo exigido: 90,00 Mbit/s) y volvió el 71,30 % de las tramas (mínimo exigido: 95,00 %).
+
+## Resumen
+
+
+Prueba | Dato principal | Resultado
+Throughput de la ruta por UDP | 71,30 Mbit/s | FALLIDO
+
+## Datos del trabajo
+Cliente: Example Clinic
+Sede: Riverside
+Circuito: EX-10452
+Técnico: A. Example
+
+Escritos por la persona que creó este informe. Stem no los comprueba.
+
+## Datos de la ejecución
+Inicio: 2026-12-22 09:00:04 UTC-07:00
+Fin: 2026-12-22 09:19:31 UTC-07:00
+Cuenta con sesión iniciada: admin
+Interfaz: enp3s0
+Ruta de paquetes: AF_XDP
+Reflector: 192.0.2.20, puerto 3842 (solo la dirección: la prueba no demuestra qué reflector respondió)
+Versión de Stem: 0.55.0, commit 0000000
+ID de la ejecución: run-1
+
+## Throughput de la ruta por UDP
+[fail] FALLIDO | Volvieron 71,30 Mbit/s (mínimo exigido: 90,00 Mbit/s) y volvió el 71,30 % de las tramas (mínimo exigido: 95,00 %).
+Método: Tramas UDP del tamaño de un segmento TCP: una décima parte de la tasa objetivo durante cinco segundos, y después la tasa objetivo.
+Aprobado o fallido: Se aprueba cuando volvió al menos el 90 % del objetivo, volvió al menos el 95 % de las tramas, el RTT está dentro de sus límites y la ventana permite el 90 % del objetivo.
+Norma: Ninguna. Toma fórmulas de RFC 6349.
+Tasa objetivo: 100 Mbit/s
+Ventana TCP: 262.144 bytes
+Flujos en paralelo: 1
+Tamaño de segmento: 1460 bytes
+Duración: 30 s
+
+### Frente a los límites
+Límite | Permitido | Peor valor medido | Resultado
+Tasa devuelta, mínimo | 90,00 Mbit/s | 71,30 Mbit/s | No cumple
+Tramas devueltas, mínimo | 95,00 % | 71,30 % | No cumple
+Tasa que permite la ventana TCP, mínimo | 90,00 Mbit/s | 169,10 Mbit/s | Cumple
+RTT base, mínimo | 0 ms | 12,40 ms | Cumple
+RTT base, máximo | 50,00 ms | 12,40 ms | Cumple
+
+### Medido
+Dato | Valor
+Tasa objetivo | 100,00 Mbit/s
+Tasa enviada | 100,00 Mbit/s
+Tasa devuelta | 71,30 Mbit/s
+Tramas enviadas | 256.849
+Tramas devueltas | 183.134
+RTT base (mínimo) | 12,40 ms
+RTT medio a la tasa objetivo | 38,20 ms
+
+Las tasas cuentan la carga útil de los segmentos.
+
+## Lo que estas pruebas no demuestran
+Throughput de la ruta por UDP: No es la prueba de RFC 6349, ni un throughput de TCP: no se abre ninguna conexión TCP.
+
+UDP sobre IPv4. Ninguna prueba abre una conexión TCP ni envía Ethernet OAM.
+
+Cada retardo es de ida y vuelta, y cada pérdida puede ocurrir en la ida o en la vuelta.
+
+## Firma
+Firmado por: El Stem que guarda el registro de la ejecución
+Huella de la clave (SHA-256): AA:BB:CC
+Registro de la ejecución (SHA-256): bd71802d64726e486c588a076b1c1034baf951f37bf7566d983bcacc2d41db1a
+Para comprobar este archivo: stem report verify ARCHIVO
+
+La firma demuestra que este archivo no ha cambiado desde que el Stem lo firmó. No demuestra que la medición sea correcta ni quién hizo la prueba. Un lector de PDF muestra al firmante como desconocido, porque cada Stem crea su propia clave: compare la huella con la que le dé el propietario del Stem.
+
+Firmado por el Stem que guarda el registro de la ejecución | Página 1 de 2

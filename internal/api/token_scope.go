@@ -33,6 +33,10 @@ const (
 	// ScopeRead opens a route's safe methods to every token. Its other
 	// methods, if it has any, stay with the browser.
 	ScopeRead = string(apitoken.Read)
+	// ScopeReadPost is ScopeRead for a route whose POST changes nothing, and
+	// opens that POST to every token too. It is a POST because what it takes does
+	// not belong in a URL.
+	ScopeReadPost = "read-post"
 	// ScopeRun opens a route's safe methods to every token and the rest to a
 	// run token.
 	ScopeRun = string(apitoken.Run)
@@ -119,9 +123,9 @@ func (s *Server) scopeGate(scope string) route.Middleware {
 	switch scope {
 	case ScopePublic:
 		return func(next http.Handler) http.Handler { return next }
-	case ScopeRead, ScopeRun, ScopeBrowser:
+	case ScopeRead, ScopeReadPost, ScopeRun, ScopeBrowser:
 	default:
-		panic(fmt.Sprintf("route scope %q is not one of read, run, browser and public", scope))
+		panic(fmt.Sprintf("route scope %q is not one of read, read-post, run, browser and public", scope))
 	}
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -160,7 +164,8 @@ func scopeFor(routeScope, method string) apitoken.Scope {
 	switch {
 	case routeScope == ScopeRun && !safe:
 		return apitoken.Run
-	case safe && (routeScope == ScopeRun || routeScope == ScopeRead):
+	case safe && (routeScope == ScopeRun || routeScope == ScopeRead || routeScope == ScopeReadPost),
+		routeScope == ScopeReadPost && method == http.MethodPost:
 		return apitoken.Read
 	default:
 		return ScopeBrowser

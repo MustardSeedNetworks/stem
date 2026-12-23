@@ -4,13 +4,21 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
+
+	"github.com/MustardSeedNetworks/stem/internal/api"
 	"github.com/MustardSeedNetworks/stem/internal/auth"
+	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
+	"github.com/MustardSeedNetworks/stem/internal/daemonconn/daemonconntest"
 	"github.com/MustardSeedNetworks/stem/internal/report"
 )
 
@@ -21,7 +29,7 @@ func signedReport(t *testing.T) ([]byte, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	signer, err := report.OpenSigner(dir, trust)
+	signer, _, err := report.OpenSigner(dir, trust)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,4 +90,40 @@ func TestReportVerify(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestReportKeyAsksTheRunningDaemon(t *testing.T) {
+	daemon := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.Path != "/api/v1/report-key" {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(api.ReportKey{Fingerprint: "AA:BB:CC"})
+	}))
+	t.Cleanup(daemon.Close)
+	dir := t.TempDir()
+	if err := daemonconntest.TryPublish(dir, daemonconn.Descriptor{
+		URL: daemon.URL, Token: "fake-token", TLSFingerprint: httpserver.Fingerprint(daemon.Certificate().Raw),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("STEM_DATA_DIR", dir)
+
+	var stdout, stderr bytes.Buffer
+	if err := reportCmd([]string{"key"}, &stdout, &stderr); err != nil {
+		t.Fatalf("%v: %s", err, stderr.String())
+	}
+	if !strings.Contains(stdout.String(), "AA:BB:CC") {
+		t.Errorf("stdout = %q", stdout.String())
+	}
+}
+
+func TestReportKeyWithNoDaemonSaysSo(t *testing.T) {
+	emptyDataDir(t)
+	var stdout, stderr bytes.Buffer
+	err := reportCmd([]string{"key"}, &stdout, &stderr)
+	if exitCodeOf(err) != exitError || stdout.Len() != 0 || !strings.Contains(stderr.String(), "stem report:") {
+		t.Errorf("err = %v, stdout = %q, stderr = %q", err, stdout.String(), stderr.String())
+	}
+	t.Log(stderr.String())
 }
