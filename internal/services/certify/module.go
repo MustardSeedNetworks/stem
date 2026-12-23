@@ -78,7 +78,7 @@ func NeedsPairing(testType string) bool {
 
 // ErrNotPaired means a test that needs a paired session was run without one.
 var ErrNotPaired = errors.New(
-	"this test needs a paired reflector: pair one on the Certify page, and run the test there",
+	"this test needs a paired reflector: pair the device on the Devices page",
 )
 
 // Module implements the services.Module interface for the Certify tests.

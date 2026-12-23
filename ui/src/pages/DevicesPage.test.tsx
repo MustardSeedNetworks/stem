@@ -49,10 +49,15 @@ vi.mock('../stores/auth-store', async (original) => ({
       if (refusal === undefined && method === 'POST') {
         daemon.devices = [...daemon.devices, { ...(body as object), id: 'new' }];
       }
-      if (refusal === undefined && method === 'DELETE') {
+      if (refusal === undefined && path.endsWith('/pairing')) {
+        const pairing = method === 'PUT' ? { fingerprint: 'AB:CD' } : undefined;
+        daemon.devices = daemon.devices.map((d) =>
+          path.includes(`/${(d as Device).id}/`) ? { ...(d as Device), pairing } : d,
+        );
+      } else if (refusal === undefined && method === 'DELETE') {
         daemon.devices = daemon.devices.filter((d) => !path.endsWith(`/${(d as Device).id}`));
       }
-      if (refusal === undefined && method === 'PUT') {
+      if (refusal === undefined && method === 'PUT' && !path.endsWith('/pairing')) {
         daemon.devices = daemon.devices.map((d) =>
           path.endsWith(`/${(d as Device).id}`) ? { ...(d as Device), ...(body as object) } : d,
         );
@@ -62,6 +67,10 @@ vi.mock('../stores/auth-store', async (original) => ({
     if (method === 'DELETE') return Promise.resolve(new Response(null, { status: 204 }));
     return Promise.resolve(Response.json({ devices: daemon.devices, limit: daemon.limit }));
   },
+}));
+
+vi.mock('../lib/stepUp', () => ({
+  stepUpHeaders: (password: string) => Promise.resolve({ 'X-Test-Password': password }),
 }));
 
 const device = (id: string, name: string, address: string): Device => ({
@@ -345,6 +354,59 @@ describe('probing a device', () => {
   });
 });
 
+describe('pairing', () => {
+  it('pairs a device by its code, which is never shown, then forgets it', async () => {
+    await open();
+    expect(row('b')).toHaveTextContent('Not paired');
+    await userEvent.click(screen.getByRole('button', { name: 'Pair Oslo' }));
+    const code = screen.getByTestId('pair-device-code');
+    expect(code).toHaveAttribute('type', 'password');
+    await userEvent.type(code, '  THE-CODE ');
+    expect(screen.getByTestId('pair-device-confirm')).toBeDisabled(); // until the password is there
+    await userEvent.type(screen.getByTestId('pair-device-password'), 'secret');
+    await userEvent.click(screen.getByTestId('pair-device-confirm'));
+
+    await waitFor(() => expect(row('b')).toHaveTextContent('AB:CD'));
+    expect(screen.queryByTestId('pair-device-dialog')).toBeNull();
+    expect(row('a')).toHaveTextContent('Not paired');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Forget the pairing of Oslo' }));
+    const confirm = screen.getByRole('dialog');
+    expect(confirm).toHaveTextContent(/does not stop the code from working/);
+    await userEvent.click(within(confirm).getByRole('button', { name: 'Forget pairing' }));
+    await waitFor(() => expect(row('b')).toHaveTextContent('Not paired'));
+    expect(daemon.sent).toEqual([
+      { method: 'PUT', path: '/api/v1/devices/b/pairing', body: { code: 'THE-CODE' } },
+      { method: 'DELETE', path: '/api/v1/devices/b/pairing', body: undefined },
+    ]);
+  });
+
+  it('keeps a refused code to be corrected, and not the password', async () => {
+    daemon.refuse.PUT = {
+      status: 409,
+      body: { code: 'conflict', message: 'This reflector is already paired as Bergen.' },
+    };
+    await open();
+    await userEvent.click(screen.getByTestId('device-pair-b'));
+    await userEvent.type(screen.getByTestId('pair-device-code'), 'THE-CODE');
+    await userEvent.type(screen.getByTestId('pair-device-password'), 'secret');
+    await userEvent.click(screen.getByTestId('pair-device-confirm'));
+    expect(await screen.findByTestId('pair-device-error')).toHaveTextContent('paired as Bergen');
+    expect(screen.getByTestId('pair-device-code')).toHaveValue('THE-CODE');
+    expect(screen.getByTestId('pair-device-password')).toHaveValue('');
+    await userEvent.click(screen.getByTestId('pair-device-cancel'));
+    expect(screen.queryByTestId('pair-device-dialog')).toBeNull();
+  });
+
+  it('says a pairing that cannot be read is no pairing', async () => {
+    daemon.devices = [{ ...device('b', 'Oslo', '192.0.2.10'), pairing: { damaged: true } }];
+    await open();
+    expect(row('b')).toHaveTextContent('no test uses it');
+    expect(screen.getByTestId('device-pair-b')).toBeEnabled();
+    expect(screen.getByTestId('device-forget-b')).toBeEnabled();
+  });
+});
+
 describe('what the page says', () => {
   it('lets a lapsed licence see and remove devices, and nothing else', async () => {
     daemon.licensed = false;
@@ -353,6 +415,7 @@ describe('what the page says', () => {
     expect(screen.getByTestId('device-add')).toBeDisabled();
     expect(screen.getByTestId('device-probe-a')).toBeDisabled();
     expect(screen.getByTestId('device-edit-a')).toBeDisabled();
+    expect(screen.getByTestId('device-pair-a')).toBeDisabled();
     expect(screen.getByTestId('device-remove-a')).toBeEnabled();
   });
 

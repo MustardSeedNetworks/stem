@@ -43,6 +43,12 @@
         "peerPort": {
           "type": "integer"
         },
+        "deviceId": {
+          "type": "string"
+        },
+        "fingerprint": {
+          "type": "string"
+        },
         "startedBy": {
           "type": "string"
         },

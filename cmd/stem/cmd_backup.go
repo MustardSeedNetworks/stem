@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
+	"github.com/MustardSeedNetworks/stem/internal/logging"
 	"github.com/MustardSeedNetworks/stem/internal/support"
 )
 
@@ -142,6 +143,15 @@ func runRestore(args []string, stdout io.Writer) error {
 		dataDir,
 		restored.Previous,
 	)
+	if left := len(restored.Skipped); left > 0 {
+		logging.Warn("Pairing files in the backup were left out",
+			"event", "restore.pairing_skipped", "names", restored.Skipped)
+		_, _ = fmt.Fprintf(
+			stdout,
+			"Pairing files left out, because this version of Stem does not know them: %d\n",
+			left,
+		)
+	}
 	if restored.Pairing {
 		_, _ = fmt.Fprint(stdout, `
 The backup holds this reflector's pairing. If the computer it came from is still

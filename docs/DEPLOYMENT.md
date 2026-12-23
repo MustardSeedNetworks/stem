@@ -248,6 +248,11 @@ in `stem backup`; `stem restore` replaces it. If the file cannot be read, Stem
 logs `event=device.list_unusable` and refuses to use or change the list until you
 restore a backup, or stop Stem, delete the file and start Stem again.
 
+**Pair** ties a device to one reflector, by the code made on the reflector's
+Reflector page. Broadcast forwarding and TCP throughput run only for a paired
+device. Pairing needs the administrator's password, and no API token can do it. The
+codes are in `session/devices/`; removing a device deletes its code.
+
 ### Campaigns
 
 A campaign runs one test plan against several saved devices, one at a time, and
@@ -261,8 +266,8 @@ means that it did not.
 - While a campaign runs, no other test and no reflector can start, and an update
   waits until it has ended. If this Stem's own reflector is running, a campaign
   is refused until you stop the reflector.
-- The broadcast test cannot be part of a campaign. Only the reflector this Stem
-  is paired with answers it, so it says nothing about the other devices.
+- The broadcast test cannot be part of a campaign. Run it for one
+  device at a time.
 - Cancelling a campaign, or stopping its test, ends it: the device whose turn it
   was is `interrupted` and the ones after it are `not_run`. The same happens
   when Stem stops. A campaign does not go on after a restart.
@@ -968,7 +973,9 @@ run that finished without a verdict, because a test in it has no acceptance
 criteria (RFC 2544 latency and frame loss, the UDP probe, custom
 streams, and the RFC 2889 tests other than forwarding).
 
-A backup holds credentials and the TLS private key. It is written readable by
+A backup holds credentials, the TLS private key and the secret of every
+reflector this Stem is paired with. Whoever has it can use those reflectors until
+their pairing codes are replaced. It is written readable by
 its owner alone and is never overwritten; keep it as you would the data
 directory itself. On Windows, run both commands from an administrator's console;
 the archive opens for you, Administrators and SYSTEM. A restore brings the

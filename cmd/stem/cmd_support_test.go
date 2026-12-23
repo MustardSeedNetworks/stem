@@ -156,3 +156,28 @@ func TestSupportBundleCmdRefusesBadInvocations(t *testing.T) {
 		t.Errorf("the existing file was changed: %q", content)
 	}
 }
+
+// Support reads the status first, so the bundle holds what `stem status --json`
+// printed, the reason of a failing check included.
+func TestSupportBundleKeepsTheStatus(t *testing.T) {
+	for name, behavior := range map[string]daemonBehavior{
+		"ready": healthyDaemon(), "not ready": notReadyDaemon(),
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := stateDir(t)
+			daemon := startStubDaemon(t, behavior)
+			publishDescriptor(t, dir, daemonconn.Descriptor{
+				URL: daemon.url, Token: sentinelToken, TLSFingerprint: daemon.fingerprint,
+			})
+			want, _, _ := runStatus(t, "--json")
+			output := filepath.Join(t.TempDir(), "bundle.tar.gz")
+			var stdout, stderr bytes.Buffer
+			if err := supportBundleCmd([]string{"-o", output}, &stdout, &stderr); err != nil {
+				t.Fatalf("supportBundleCmd: %v\n%s", err, stderr.String())
+			}
+			if got := readBundle(t, output)["status.json"]; got != want {
+				t.Errorf("status.json = %s\nwant %s", got, want)
+			}
+		})
+	}
+}

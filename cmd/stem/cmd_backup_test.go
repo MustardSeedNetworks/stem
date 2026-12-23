@@ -8,6 +8,7 @@ import (
 	"compress/gzip"
 	"errors"
 	"io"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -16,6 +17,8 @@ import (
 	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/instance"
+
+	"github.com/MustardSeedNetworks/roots/pkg/supportbundle"
 
 	"github.com/MustardSeedNetworks/stem/internal/pairing"
 )
@@ -257,6 +260,34 @@ func TestRestoreCmdWarnsOfAPairingInUseTwice(t *testing.T) {
 	time.Sleep(time.Second) // a second restore within the same second is refused
 	if out := backUpAndRestore(t); !strings.Contains(out, warning) {
 		t.Errorf("no warning of a second reflector with the same code: %s", out)
+	}
+}
+
+func TestRestoreCmdSaysWhichPairingFilesItLeftOut(t *testing.T) {
+	stateDir(t)
+	var archive, logged, stdout bytes.Buffer
+	backup := supportbundle.NewBackup(&archive)
+	if err := errors.Join(
+		backup.Add("update.json", []byte("{}")), backup.Add("session/unknown.json", []byte("{}")), backup.Close(),
+	); err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(t.TempDir(), "stem.tar.gz")
+	if err := os.WriteFile(file, archive.Bytes(), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	before := slog.Default()
+	slog.SetDefault(slog.New(slog.NewJSONHandler(&logged, nil)))
+	t.Cleanup(func() { slog.SetDefault(before) })
+	if err := restoreCmd([]string{file}, &stdout, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(stdout.String(), "does not know them: 1") {
+		t.Errorf("output: %s", stdout.String())
+	}
+	if text := logged.String(); !strings.Contains(text, "restore.pairing_skipped") ||
+		!strings.Contains(text, "session/unknown.json") {
+		t.Errorf("log: %s", text)
 	}
 }
 

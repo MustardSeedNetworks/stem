@@ -3,6 +3,8 @@
 package support
 
 import (
+	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -81,7 +83,7 @@ func inventoryNames() []string {
 	return []string{
 		license.FileName, daemonconn.RelPath, "setup/setup-code", "recovery/recover", "recovery/recovery-token",
 		"auth/credentials.sealed", "auth/credential.key", apitoken.RelPath, "reflector.json", "update.json",
-		device.FileName, report.KeyRelPath, pairing.File, pairing.ReflectorFile,
+		device.FileName, report.KeyRelPath, pairing.File,
 	}
 }
 
@@ -150,6 +152,7 @@ func collect(bundle *supportbundle.Bundle, options BundleOptions) error {
 			summary.Unreadable = append(summary.Unreadable, pairing.DevicesDir+": "+pairedErr.Error())
 		}
 		summary.PairedDevices = len(paired)
+		bundle.Secrets(devicePairingSecrets(root, paired)...)
 
 		for _, file := range settingsFiles() {
 			redacted, removed, redactErr := redactSettings(root, file.name, file.everyString)
@@ -181,12 +184,12 @@ func collect(bundle *supportbundle.Bundle, options BundleOptions) error {
 		return addErr
 	}
 	if len(options.Status) > 0 {
-		if addErr := bundle.Add("status.json", string(options.Status)); addErr != nil {
+		if addErr := bundle.Add("status.json", scrubShapes(string(options.Status))); addErr != nil {
 			return addErr
 		}
 	}
 	if len(options.Log) > 0 {
-		return bundle.Add("logs/stem.log", string(options.Log))
+		return bundle.Add("logs/stem.log", scrubShapes(string(options.Log)))
 	}
 	return nil
 }
@@ -217,6 +220,38 @@ func secretFileValues(root *os.Root) []string {
 		}
 	}
 	return values
+}
+
+// devicePairingSecrets returns the secret of each device's pairing in every form
+// that text could hold it in.
+func devicePairingSecrets(root *os.Root, names []string) []string {
+	var secrets []string
+	for _, name := range names {
+		_, removed, err := redactSettings(root, name, false)
+		if err != nil {
+			continue
+		}
+		for _, secret := range removed {
+			secrets = append(secrets, secret)
+			if raw, decodeErr := base64.StdEncoding.DecodeString(secret); decodeErr == nil {
+				secrets = append(secrets, byteForms(raw)...)
+			}
+		}
+	}
+	return secrets
+}
+
+// byteForms are the ways to write a value that is bytes: itself, base64 with each
+// alphabet and without padding, hexadecimal, and lists of numbers.
+func byteForms(raw []byte) []string {
+	numbers := fmt.Sprintf("%d", raw)
+	return []string{
+		string(raw),
+		base64.StdEncoding.EncodeToString(raw), base64.RawStdEncoding.EncodeToString(raw),
+		base64.URLEncoding.EncodeToString(raw), base64.RawURLEncoding.EncodeToString(raw),
+		hex.EncodeToString(raw), strings.ToUpper(hex.EncodeToString(raw)),
+		numbers, strings.ReplaceAll(numbers, " ", ","),
+	}
 }
 
 // inventory lists the state files present, by name, size and mode.

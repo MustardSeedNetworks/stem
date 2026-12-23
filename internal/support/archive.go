@@ -67,7 +67,6 @@ func stateFiles() []string {
 		"auth/credential.key",
 		"reflector.json",
 		pairing.File,
-		pairing.ReflectorFile,
 		"update.json",
 		device.FileName,
 		report.KeyRelPath,
@@ -328,6 +327,9 @@ type Restored struct {
 	// Pairing means the archive held a reflector's pairing. The computer it came
 	// from may still answer to the same code.
 	Pairing bool
+	// Skipped are the pairing files in the archive that Stem does not know and
+	// left out.
+	Skipped []string
 }
 
 // Restore replaces the daemon's state under dataDir with the archive read from
@@ -374,7 +376,7 @@ func Restore(r io.Reader, dataDir string, now time.Time) (Restored, error) {
 
 	var staged supportbundle.Swap
 	defer staged.Abort()
-	kept, err := stage(r, root, &staged, trust)
+	kept, skipped, err := stage(r, root, &staged, trust)
 	if err != nil {
 		_ = os.RemoveAll(previous)
 		return Restored{}, err
@@ -396,25 +398,29 @@ func Restore(r io.Reader, dataDir string, now time.Time) (Restored, error) {
 			previous,
 		)
 	}
-	return Restored{Previous: previous, Pairing: slices.Contains(kept, pairing.File)}, nil
+	return Restored{Previous: previous, Pairing: slices.Contains(kept, pairing.File), Skipped: skipped}, nil
 }
 
-// stage reads the archive into swap and returns the names it carries. A member
+// stage reads the archive into swap and returns the names it carries and those
+// it left out. A member
 // that is not part of a stem backup refuses the archive, whether it is hostile
-// or merely not a stem backup.
+// or merely not a stem backup. A pairing file Stem does not know is left out.
 func stage(
 	r io.Reader, root *os.Root, swap *supportbundle.Swap, trust securedir.Options,
-) ([]string, error) {
-	var names []string
+) ([]string, []string, error) {
+	var names, skipped []string
 	limits := supportbundle.Limits{Entries: maxEntries, EntryBytes: maxEntryBytes, TotalBytes: maxTotalBytes}
 	err := supportbundle.Read(r, limits, func(entry supportbundle.Entry) error {
 		if !managed(entry.Name) {
+			if pairing.InDir(entry.Name) {
+				skipped = append(skipped, entry.Name)
+				return nil // nothing would read it, and it may hold a secret
+			}
 			return fmt.Errorf("%w: %s is not part of a stem backup", supportbundle.ErrArchive, entry.Name)
 		}
 		var writeErr error
 		switch {
-		case slices.Contains([]string{tlsKey, pairing.File, pairing.ReflectorFile}, entry.Name),
-			isDevicePairing(entry.Name):
+		case entry.Name == tlsKey, entry.Name == pairing.File, isDevicePairing(entry.Name):
 			writeErr = swap.WriteKey(root, entry.Name, entry.Body, trust)
 		default:
 			writeErr = swap.Write(root, entry.Name, entry.Body, archiveFileMode)
@@ -429,12 +435,12 @@ func stage(
 		return nil
 	})
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if len(names) == 0 {
-		return nil, ErrEmptyArchive
+		return nil, nil, ErrEmptyArchive
 	}
-	return names, nil
+	return names, skipped, nil
 }
 
 // dropAPITokens marks the API tokens for removal. They were created for the

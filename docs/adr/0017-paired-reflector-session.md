@@ -46,7 +46,7 @@ the pairing code does.
 | --- | --- | --- |
 | Reflector | session certificate and private key | `session/` in the service data directory, mode 0600, directory 0700, owned by the service account |
 | Reflector | the secret | only its SHA-256 hash, in the same directory; 256 random bits need no slow hash |
-| Test master | address, fingerprint, secret | `session/` in its data directory, mode 0600, directory 0700 |
+| Test master | for each paired device: fingerprint, port, secret | `session/devices/` in its data directory, mode 0600, directory 0700 |
 
 Only the service account and root or an administrator of the computer can read
 them. The private key and the secret are never logged, returned by the API, or put
@@ -62,7 +62,8 @@ backup restored on a second computer makes two reflectors with one code, so
   every copy of the old code useless. Both need an administrator; replacing the
   code also needs the password again.
 - **On the test master:** entering a code needs the password too: it decides which
-  device the results are about. "Forget this reflector" deletes the stored code. The
+  device the results are about. "Forget pairing" and removing the device both delete
+  the stored code, whether or not the reflector can be reached. The
   reflector still accepts the code until it is replaced there, and the page says so.
 
 ### When the certificate does not match
@@ -246,28 +247,42 @@ cannot pass a limit on a figure that was not measured.
 - The unicast tests are unchanged. They need no pairing and work with other
   vendors' equipment.
 
-## Later: one test master and several reflectors
+## One test master and several reflectors
 
-This is not built, and is planned separately. A reflector needs no change: each
-has its own code, certificate and limits, and serves one session at a time. The
-test master would need:
+A test master keeps one pairing for each saved device, and a device has at most one.
+A reflector needs no change: each has its own code, certificate and limits, and
+serves one session at a time.
 
-- **Several pairings kept, not one.** Each needs a name the operator gives it. Its
-  certificate fingerprint is the key, because an address can change. The API would
-  list, add and forget them one by one.
-- **A device in each step of a run.** A run has one peer today, and a step finds
-  its paired reflector by there being only one. The result would carry the
-  device's name and fingerprint, so that a report can say what was tested.
-- **A rule for sharing a test port.** Tests that run at the same time on one port
-  share its line rate, so each would measure the others. Devices on one port are
-  tested one after another. Only tests on separate ports can run together, and the
-  daemon allows one run at a time today.
-- **A way to ask a paired reflector if it is ready**, without starting a test: its
-  version, whether it runs, and on which interface. That is a new kind of request
-  on the control connection.
+- **The certificate decides, not the address.** A run finds its device by the peer
+  address and UDP port, and then the reflector there must show the certificate the
+  device is paired with. A device whose address changes keeps its pairing.
+- **One reflector is one device.** A code that another device already has is refused,
+  and the refusal names that device.
+- **A run keeps to one device.** Its device and pairing are read once, when it
+  starts, and its record names both. If the device is removed or paired again during
+  the run, the next paired step fails: "The device changed during the run." A new
+  address does not change the pairing, and the run goes on at the address it started
+  with, where the same certificate is still required. For a run without a paired test
+  the device in the record is only the one that was saved at that address when the run
+  started: nothing proves that it answered, and it may have been removed since.
+- **A pairing does not outlive its device.** Pairing, unpairing and removing hold one
+  lock, and a pairing whose device is gone does not hold its reflector. When Stem
+  starts it deletes the pairings of devices that are not in the list, but only if there
+  is a list and it could be read. "Forget pairing" works for an ID without a device.
+- **A pairing that cannot be read is an error, not "not paired".** The Devices page
+  says so, and no test uses it.
+- **Only a browser session can pair or unpair,** and pairing needs the password too.
+  No API token can do either. A token with the run scope can remove a device, and that
+  removes its pairing: it takes access away and gives none.
+
+The test master holds the secret of every reflector it drives. Whoever takes over
+that computer can use all of them, until each code is replaced on its reflector.
+
+### Later
+
 - **Pairing for the unicast tests, if they are to name the device.** They need no
   session, so a frame that comes back does not prove which reflector sent it.
-
-A test master would then hold the secret of every reflector it drives. Whoever
-takes over that computer can use all of them, until each code is replaced on its
-reflector.
+- **A way to ask a paired reflector if it is ready**, without starting a test. That
+  is a new kind of request on the control connection.
+- **Paired tests in a campaign.** Devices on one test port share its line rate, so
+  they are tested one after another.

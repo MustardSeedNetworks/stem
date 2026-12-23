@@ -6,14 +6,21 @@ import (
 	"archive/tar"
 	"bytes"
 	"compress/gzip"
+	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/MustardSeedNetworks/roots/pkg/credstore"
+
+	"github.com/MustardSeedNetworks/stem/internal/apitoken"
+	"github.com/MustardSeedNetworks/stem/internal/pairing"
 	"github.com/MustardSeedNetworks/stem/internal/support"
 )
 
@@ -94,6 +101,7 @@ func TestBundleCarriesNoCredential(t *testing.T) {
 		"Authorization: Bearer " + s["descriptor"],
 		"jwt secret is " + s["environment"],
 		"licence " + s["licence file"],
+		"device " + s["device secret"],
 		"setup " + s["first-run token"] + " recovery " + s["recovery token"],
 		"mirror https://deploy:" + s["update source"] + "@mirror.example/stem",
 	}, "\n")
@@ -150,6 +158,101 @@ func TestBundleCarriesNoCredential(t *testing.T) {
 	if got := files["environment.txt"]; !strings.Contains(got, "STEM_LOG_LEVEL=debug") ||
 		!strings.Contains(got, "STEM_JWT_SECRET (set)") || strings.Contains(got, "HOME") {
 		t.Errorf("environment.txt = %q", got)
+	}
+}
+
+// Whatever wrote a device's secret to the log, and however, the bundle does not
+// carry it. The words around it name no credential, so only its value or shape can
+// give it away to the scrubber.
+func TestBundleCarriesNoDeviceSecretInAnyForm(t *testing.T) {
+	trust, err := credstore.ProcessTrust()
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := realTempDir(t)
+	_, code, err := pairing.NewStore(realTempDir(t), trust).Create("192.0.2.10:3842", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = pairing.NewStore(dir, trust).SaveDevice("OSLO1", code); err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := code.Encode()
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw := code.Secret.Reveal()
+	list, err := json.Marshal([32]byte(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	forms := map[string]string{
+		"bytes":              string(raw),
+		"quoted":             fmt.Sprintf("%q", raw),
+		"base64":             base64.StdEncoding.EncodeToString(raw),
+		"base64, no padding": base64.RawStdEncoding.EncodeToString(raw),
+		"base64url":          base64.RawURLEncoding.EncodeToString(raw),
+		"base64url, padded":  base64.URLEncoding.EncodeToString(raw),
+		"hex":                hex.EncodeToString(raw),
+		"upper-case hex":     fmt.Sprintf("%X", raw),
+		"numbers":            fmt.Sprintf("%d", raw),
+		"JSON numbers":       string(list),
+		"pairing code":       encoded,
+	}
+	for name, form := range forms {
+		t.Run(name, func(t *testing.T) { requireScrubbed(t, dir, form) })
+	}
+}
+
+// requireScrubbed makes a bundle whose log and status hold form, and an API token
+// in the log, and fails if either is in it.
+func requireScrubbed(t *testing.T, dir, form string) {
+	t.Helper()
+	const apiToken = apitoken.Prefix + "0123456789abcdefABCDEF"
+	text := "seen " + form + " here"
+	var archive bytes.Buffer
+	if err := support.WriteBundle(support.BundleOptions{
+		DataDir: dir, Log: []byte(text + "\nand " + apiToken), Status: []byte(text), Now: restoreTime(),
+	}, &archive); err != nil {
+		t.Fatal(err)
+	}
+	files := unpack(t, archive.Bytes())
+	for file, body := range files {
+		if strings.Contains(body, strings.Trim(form, `"[]=`)) || strings.Contains(body, apiToken) {
+			t.Errorf("SECURITY: %s: %q", file, body)
+		}
+	}
+	if log := files["logs/stem.log"]; !strings.HasPrefix(log, "seen ") {
+		t.Errorf("the log lost its other words: %q", log)
+	}
+}
+
+// A credential that a log line cut short, or that sits in JSON inside JSON, is
+// still found.
+func TestBundleFindsACredentialInDamagedText(t *testing.T) {
+	const token = apitoken.Prefix + "0123456789abcdef"
+	const code = pairing.CodePrefix + "AbCdEf-gh_0123456789"
+	for name, line := range map[string]string{
+		"a token cut short":              token[:len(token)-9],
+		"a pairing code cut short":       code[:len(code)-9],
+		"a pairing code in escaped JSON": `{"message":"sent {\"value\":\"` + code + `\"} to 192.0.2.1"}`,
+		"a token in twice-escaped JSON":  `{"message":"{\\\"value\\\":\\\"` + token + `\\\"}"}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			var archive bytes.Buffer
+			if err := support.WriteBundle(support.BundleOptions{
+				DataDir: realTempDir(t), Log: []byte("first\n" + line + "\nlast\n"), Now: restoreTime(),
+			}, &archive); err != nil {
+				t.Fatal(err)
+			}
+			log := unpack(t, archive.Bytes())["logs/stem.log"]
+			if strings.Contains(log, "0123") || strings.Contains(log, "AbCd") {
+				t.Errorf("SECURITY: %q", log)
+			}
+			if !strings.HasPrefix(log, "first\n") || !strings.HasSuffix(log, "\nlast\n") {
+				t.Errorf("the log lost other lines: %q", log)
+			}
+		})
 	}
 }
 

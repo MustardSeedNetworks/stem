@@ -84,17 +84,12 @@ func (s *Store) SaveDevice(id string, code Code) error {
 // free fails if a device other than id is paired with the reflector that has the
 // fingerprint.
 func (s *Store) free(id, fingerprint string) error {
-	dataDir, err := securedir.Canonical(s.dataDir, s.trust)
+	paired, err := s.Devices()
 	if err != nil {
-		return fmt.Errorf("open the data directory: %w", err)
+		return err
 	}
-	files, err := os.ReadDir(filepath.Join(dataDir, filepath.FromSlash(DevicesDir)))
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return fmt.Errorf("list the pairings: %w", err)
-	}
-	for _, file := range files {
-		other := strings.TrimSuffix(file.Name(), deviceSuffix)
-		if other == id || !IsDeviceFile(file.Name()) {
+	for _, other := range paired {
+		if other == id {
 			continue
 		}
 		// One that cannot be read cannot be used either, so it holds nothing.
@@ -103,6 +98,25 @@ func (s *Store) free(id, fingerprint string) error {
 		}
 	}
 	return nil
+}
+
+// Devices are the IDs that a pairing is kept for, readable or not.
+func (s *Store) Devices() ([]string, error) {
+	dataDir, err := securedir.Canonical(s.dataDir, s.trust)
+	if err != nil {
+		return nil, fmt.Errorf("open the data directory: %w", err)
+	}
+	files, err := os.ReadDir(filepath.Join(dataDir, filepath.FromSlash(DevicesDir)))
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, fmt.Errorf("list the pairings: %w", err)
+	}
+	var ids []string
+	for _, file := range files {
+		if IsDeviceFile(file.Name()) {
+			ids = append(ids, strings.TrimSuffix(file.Name(), deviceSuffix))
+		}
+	}
+	return ids, nil
 }
 
 // Device is the device's pairing, or [ErrNotPaired].

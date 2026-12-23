@@ -3,7 +3,7 @@
 <!-- Translation of TEST_METHODS.md, sentence by sentence, for reports in Spanish.
      A native speaker has not checked it yet.
      It keeps the English names of the parts, which the report code reads.
-     English SHA-256: 079cf21723e9c7a41c1a6337e7353c7a524e9b85406a5db96163bf1c2baf6a38 -->
+     English SHA-256: c5001137fdd61c92c1b53bc0ddc27a92430ccdf598641bf19ccb01b867be3d9c -->
 
 Qué envía cada prueba de Stem, qué mide y qué significa su resultado. El texto en
 inglés, `TEST_METHODS.md`, es el original.
@@ -17,8 +17,8 @@ inglés, `TEST_METHODS.md`, es el original.
 - **Round trips.** Cada retardo es de ida y vuelta, y cada pérdida puede ocurrir en
   la ida o en la vuelta. `rfc6349_throughput` mide cada sentido por separado, pero sus
   retardos también son de ida y vuelta.
-- **Pairing.** `rfc2889_broadcast` y `rfc6349_throughput` necesitan un reflector con el
-  que esté emparejado el Stem que hace la prueba. Las demás no lo necesitan.
+- **Pairing.** `rfc2889_broadcast` y `rfc6349_throughput` necesitan que el dispositivo
+  de la dirección del par esté guardado y emparejado con su reflector. Las demás no.
 - **Frame size.** Incluye la secuencia de comprobación de trama. El preámbulo y la
   separación, 20 bytes por trama en la línea, se suman aparte.
 - **Counting.** Cada trama lleva un número y se cuenta una sola vez, por muchas

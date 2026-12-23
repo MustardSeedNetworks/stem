@@ -4,7 +4,7 @@ package api
 
 // The paired session between a test master and a reflector (ADR-0017). A
 // reflector makes a pairing code and serves one test master with it; a test
-// master keeps the code of its reflector. The code holds a secret: it is
+// master keeps the code of each device's reflector. The code holds a secret: it is
 // answered once, by the request that makes it, and is never logged.
 
 import (
@@ -22,6 +22,8 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 	"github.com/MustardSeedNetworks/roots/pkg/authlog"
 
+	"github.com/MustardSeedNetworks/stem/internal/device"
+	"github.com/MustardSeedNetworks/stem/internal/license"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 	"github.com/MustardSeedNetworks/stem/internal/pairing"
 	"github.com/MustardSeedNetworks/stem/internal/refsession"
@@ -92,16 +94,19 @@ type ReflectorPairingCode struct {
 	Pairing ReflectorPairing `json:"pairing"`
 }
 
-// PairedReflector is the reflector a test master is paired with.
-type PairedReflector struct {
-	Paired      bool   `json:"paired"`
-	Address     string `json:"address,omitempty"`
+// DevicePairing is a device's pairing, without its secret.
+type DevicePairing struct {
+	// Fingerprint is the certificate of the reflector's sessions, to compare with
+	// its Reflector page.
 	Fingerprint string `json:"fingerprint,omitempty"`
+	// Damaged is a saved pairing that cannot be read. The device has to be paired
+	// again.
+	Damaged bool `json:"damaged,omitempty"`
 }
 
-// PairedReflectorRequest gives a test master its reflector's code.
-type PairedReflectorRequest struct {
-	Code string `json:"code"`
+// DevicePairingRequest gives a test master the code of a device's reflector.
+type DevicePairingRequest struct {
+	Code string `json:"code" jsonschema:"required"`
 }
 
 // handleReflectorPairing reads, makes, replaces or ends this reflector's
@@ -228,31 +233,27 @@ func pairingHost(host string) (string, *apierr.Error) {
 	return host, nil
 }
 
-// handlePairedReflector reads, sets or forgets the reflector this test master is
-// paired with. Setting it decides which device the results are about, so it asks
+// handleDevicePairing pairs a device with the reflector that made a code, or
+// forgets the code. Pairing decides which device the results are about, so it asks
 // for the password again.
-func (s *Server) handlePairedReflector(w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleDevicePairing(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
-	case http.MethodGet:
-	case http.MethodPost:
-		s.requireStepUp(s.saveReflector)(w, r)
-		return
-	case http.MethodDelete:
-		if err := s.pairings.ForgetReflector(); err != nil {
-			writeError(w, r, apierr.Wrap(err, apierr.Internal, "The pairing code could not be removed.",
-				"Check that the service's data directory is writable, then try again."))
+	case http.MethodPut:
+		// First, so that nobody gives a password for what is refused anyway.
+		if !s.hasFeature(license.FeatureCampaigns) {
+			s.sendRouteFeatureGate(w, r, license.FeatureCampaigns)
 			return
 		}
-		s.auditPairing(r, "master.pairing.removed")
+		s.requireStepUp(s.pairDevice)(w, r)
+	case http.MethodDelete:
+		s.unpairDevice(w, r)
 	default:
 		writeMethodNotAllowed(w, r)
-		return
 	}
-	s.writePairedReflector(w, r)
 }
 
-func (s *Server) saveReflector(w http.ResponseWriter, r *http.Request) {
-	var req PairedReflectorRequest
+func (s *Server) pairDevice(w http.ResponseWriter, r *http.Request) {
+	var req DevicePairingRequest
 	if !decodeJSONStrict(w, r, &req, maxPairingBodySize) {
 		return
 	}
@@ -261,27 +262,122 @@ func (s *Server) saveReflector(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, invalidPairingCode(err))
 		return
 	}
-	if err = s.pairings.SaveReflector(code); err != nil {
-		writeError(w, r, apierr.Wrap(err, apierr.Internal, "The pairing code could not be saved.",
-			"Check that the service's data directory is writable, then try again."))
+	target, err := s.savePairing(r.PathValue("id"), code)
+	if err != nil {
+		writeError(w, r, s.pairingNotSaved(err))
 		return
 	}
-	s.auditPairing(r, "master.pairing.saved")
-	s.writePairedReflector(w, r)
+	s.logDeviceChange(r, "device.paired", target)
+	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, DevicePairing{Fingerprint: code.Fingerprint})
 }
 
-func (s *Server) writePairedReflector(w http.ResponseWriter, r *http.Request) {
-	code, err := s.pairings.Reflector()
-	switch {
-	case errors.Is(err, pairing.ErrNotPaired):
-		apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, PairedReflector{})
-	case err != nil:
-		writeError(w, r, apierr.Wrap(err, apierr.Internal, "The saved pairing cannot be read.",
-			"Forget the reflector, then paste its pairing code again."))
-	default:
-		apierr.WriteJSON(w, r, logging.Get(), http.StatusOK,
-			PairedReflector{Paired: true, Address: code.Address, Fingerprint: code.Fingerprint})
+// savePairing pairs a device that is in the list. The pairing of a device that is
+// gone does not hold its reflector: it is deleted.
+func (s *Server) savePairing(id string, code pairing.Code) (device.Device, error) {
+	s.devicePairingMu.Lock()
+	defer s.devicePairingMu.Unlock()
+	target, err := s.devices.Get(id)
+	if err != nil {
+		return device.Device{}, err
 	}
+	for {
+		err = s.pairings.SaveDevice(target.ID, code)
+		taken, ok := errors.AsType[*pairing.TakenError](err)
+		if !ok {
+			return target, err
+		}
+		if _, getErr := s.devices.Get(taken.DeviceID); !errors.Is(getErr, device.ErrNotFound) {
+			return device.Device{}, err
+		}
+		if err = s.pairings.ForgetDevice(taken.DeviceID); err != nil {
+			return device.Device{}, err
+		}
+	}
+}
+
+// unpairDevice deletes the pairing kept under an ID, also when its device is gone
+// or the device list cannot be read: a secret must always be removable.
+func (s *Server) unpairDevice(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	if !device.IsID(id) {
+		writeError(w, r, s.deviceError(device.ErrNotFound))
+		return
+	}
+	s.devicePairingMu.Lock()
+	defer s.devicePairingMu.Unlock()
+	if err := s.pairings.ForgetDevice(id); err != nil {
+		writeError(w, r, storageError(err, "The removal of the pairing"))
+		return
+	}
+	target, err := s.devices.Get(id)
+	if err != nil {
+		target.ID = id
+	}
+	s.logDeviceChange(r, "device.unpaired", target)
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// removeLeftoverPairings deletes the pairings of devices that are not in the list.
+// Without a list that could be read, nothing says which those are.
+func (s *Server) removeLeftoverPairings() {
+	if !s.devices.Loaded() {
+		return
+	}
+	ids, err := s.pairings.Devices()
+	if err != nil {
+		logging.Error("the pairings cannot be listed", "event", "device.pairings_unreadable", "error", err)
+		return
+	}
+	for _, id := range ids {
+		if _, err = s.devices.Get(id); !errors.Is(err, device.ErrNotFound) {
+			continue
+		}
+		if err = s.pairings.ForgetDevice(id); err != nil {
+			logging.Error("the pairing of a device that is gone could not be removed",
+				"event", "device.pairing_leftover", "deviceId", id, "error", err)
+			continue
+		}
+		logging.Warn("The pairing of a device that is gone was removed",
+			"event", "device.pairing_leftover_removed", "deviceId", id)
+	}
+}
+
+func (s *Server) pairingNotSaved(err error) error {
+	if errors.Is(err, device.ErrNotFound) || errors.Is(err, device.ErrUnusable) {
+		return s.deviceError(err)
+	}
+	taken, ok := errors.AsType[*pairing.TakenError](err)
+	if !ok {
+		return storageError(err, "The pairing")
+	}
+	name := "another device"
+	if other, getErr := s.devices.Get(taken.DeviceID); getErr == nil {
+		name = other.Name
+	}
+	return apierr.Wrap(
+		err,
+		apierr.Conflict,
+		"This reflector is already paired as "+name+".",
+		"Use the code of this device's own reflector, or forget the pairing of the other device first.",
+	).WithField("code")
+}
+
+// devicePairing is what the device list says about a device's pairing, or nil. One
+// that cannot be read is logged once, until it can be or is gone.
+func (s *Server) devicePairing(id string) *DevicePairing {
+	kept, err := s.pairings.Device(id)
+	if err != nil && !errors.Is(err, pairing.ErrNotPaired) {
+		if _, logged := s.unreadablePairing.LoadOrStore(id, true); !logged {
+			logging.Error("a device's pairing cannot be read", "event", "device.pairing_unreadable", "deviceId", id,
+				"error", err)
+		}
+		return &DevicePairing{Damaged: true}
+	}
+	s.unreadablePairing.Delete(id)
+	if err != nil {
+		return nil
+	}
+	return &DevicePairing{Fingerprint: kept.Fingerprint}
 }
 
 func invalidPairingCode(err error) *apierr.Error {
@@ -305,6 +401,13 @@ func (sessionLog) SessionEnded(s *refsession.Session, why refsession.Reason) {
 	logging.Info("Paired session ended", "event", "reflector.session.ended", "client_ip", s.Peer.String(),
 		"session", s.ID, "reason", string(why), "duration", time.Since(s.Started).Round(time.Millisecond),
 		"bytes_sent", s.Sent.Load(), "bytes_received", s.Received.Load())
+}
+
+// StillEnding logs once that no other test can start here.
+func (sessionLog) StillEnding(s *refsession.Session, step string) {
+	logging.Warn("The last paired test is still ending, so no other can start. If this lasts, restart Stem on this "+
+		"computer", "event", "reflector.session.still_ending", "client_ip", s.Peer.String(), "session", s.ID,
+		"step", step)
 }
 
 // Forbidden logs the fleet's event=auth.forbidden, whose shared helper needs an

@@ -143,6 +143,7 @@ type Reason string
 const (
 	ReasonCredentials Reason = "credentials"  // the secret is not this pairing's
 	ReasonBusy        Reason = "busy"         // another test master has the session
+	ReasonEnding      Reason = "ending"       // the last session is over, but not yet cleared away
 	ReasonRate        Reason = "rate"         // above the operator's rate limit
 	ReasonDuration    Reason = "duration"     // above the operator's time limit
 	ReasonStreams     Reason = "streams"      // above the stream limit

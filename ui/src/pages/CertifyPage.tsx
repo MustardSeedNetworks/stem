@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { ModuleGate } from '../components/ModuleGate';
-import { PairedReflectorCard } from '../components/PairedReflectorCard';
+import { PeerPairingCard } from '../components/PeerPairingCard';
 import { RoleGuard } from '../components/RoleGuard';
 import { PathCheckSection, RFC2889Section, RFC6349Section, TSNSection } from '../components/tests';
 import { useAppContext } from '../contexts/AppContext';
@@ -41,7 +41,7 @@ export function CertifyPage() {
             config={rfc6349Config}
             onConfigChange={setRFC6349Config}
           />
-          {NEEDS_PAIRING.some((id) => selectedTests.includes(id)) ? <PairedReflectorCard /> : null}
+          {NEEDS_PAIRING.some((id) => selectedTests.includes(id)) ? <PeerPairingCard /> : null}
           <PathCheckSection
             selectedTests={selectedTests}
             onToggleTest={toggleTest}

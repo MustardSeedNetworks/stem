@@ -9,6 +9,8 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"maps"
+	"slices"
 
 	"github.com/MustardSeedNetworks/stem/internal/api"
 	"github.com/MustardSeedNetworks/stem/internal/daemonclient"
@@ -32,19 +34,27 @@ var errNotReady = errors.New("the daemon is up but reports it is not ready")
 var errCACertWithoutAPI = errors.New("--cacert names the certificate of a daemon given with --api; use both or neither")
 
 // statusReport is what `stem status` prints, human or JSON. State is always
-// set, so a script reading --json gets an object whatever happened.
+// set, so a script reading --json gets an object whatever happened. A support
+// bundle carries it, so no field is named like a credential: the bundle would
+// blank "uiBuildHash" and a check keyed "auth".
 type statusReport struct {
-	State          string            `json:"state"`
-	Running        bool              `json:"running"`
-	URL            string            `json:"url,omitempty"`
-	Version        string            `json:"version,omitempty"`
-	Commit         string            `json:"commit,omitempty"`
-	BuildTime      string            `json:"buildTime,omitempty"`
-	UIBuildHash    string            `json:"uiBuildHash,omitempty"`
-	TLSFingerprint string            `json:"tlsFingerprint,omitempty"`
-	Ready          string            `json:"ready,omitempty"`
-	Failing        map[string]string `json:"failing,omitempty"`
-	Error          string            `json:"error,omitempty"`
+	State          string         `json:"state"`
+	Running        bool           `json:"running"`
+	URL            string         `json:"url,omitempty"`
+	Version        string         `json:"version,omitempty"`
+	Commit         string         `json:"commit,omitempty"`
+	BuildTime      string         `json:"buildTime,omitempty"`
+	UIBuild        string         `json:"uiBuild,omitempty"`
+	TLSFingerprint string         `json:"tlsFingerprint,omitempty"`
+	Ready          string         `json:"ready,omitempty"`
+	Failing        []failingCheck `json:"failing,omitempty"`
+	Error          string         `json:"error,omitempty"`
+}
+
+// failingCheck is a readiness check that did not pass, and why.
+type failingCheck struct {
+	Check string `json:"check"`
+	Error string `json:"error"`
 }
 
 // statusCmd reports whether the daemon is up and healthy, from what the daemon
@@ -143,7 +153,7 @@ func checkStatus(ctx context.Context, apiURL, caCert string) (statusReport, int)
 	report.Version = health.Build["version"]
 	report.Commit = health.Build["commit"]
 	report.BuildTime = health.Build["buildTime"]
-	report.UIBuildHash = health.Build["uiBuildHash"]
+	report.UIBuild = health.Build["uiBuildHash"]
 	report.TLSFingerprint = health.Build["tlsFingerprint"]
 	report.Ready = health.Ready.Status
 	if !health.Healthy() {
@@ -177,15 +187,12 @@ func statusTarget(apiURL, caCert string) (daemonclient.Target, bool, error) {
 	}
 }
 
-func failingChecks(checks map[string]api.ReadinessCheck) map[string]string {
-	failing := make(map[string]string)
-	for name, check := range checks {
-		if check.Status != "ok" {
-			failing[name] = check.Error
+func failingChecks(checks map[string]api.ReadinessCheck) []failingCheck {
+	var failing []failingCheck
+	for _, name := range slices.Sorted(maps.Keys(checks)) {
+		if checks[name].Status != "ok" {
+			failing = append(failing, failingCheck{Check: name, Error: checks[name].Error})
 		}
-	}
-	if len(failing) == 0 {
-		return nil
 	}
 	return failing
 }
@@ -219,10 +226,10 @@ func writeStatusText(stdout, stderr io.Writer, report statusReport) {
 			report.Commit,
 			report.BuildTime,
 		)
-		_, _ = fmt.Fprintf(stdout, "Web UI:      %s\n", report.UIBuildHash)
+		_, _ = fmt.Fprintf(stdout, "Web UI:      %s\n", report.UIBuild)
 		_, _ = fmt.Fprintf(stdout, "Certificate: %s\n", report.TLSFingerprint)
-		for name, reason := range report.Failing {
-			_, _ = fmt.Fprintf(stdout, "Failing:     %s: %s\n", name, reason)
+		for _, failing := range report.Failing {
+			_, _ = fmt.Fprintf(stdout, "Failing:     %s: %s\n", failing.Check, failing.Error)
 		}
 	}
 }

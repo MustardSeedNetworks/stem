@@ -55,13 +55,14 @@ func TestTheCodeCarriesThePairingToTheTestMaster(t *testing.T) {
 		t.Fatal(err)
 	}
 	master, _ := newStore(t)
-	if err = master.SaveReflector(pasted); err != nil {
+	if err = master.SaveDevice("oslo", pasted); err != nil {
 		t.Fatal(err)
 	}
-	kept, err := master.Reflector()
+	saved, err := master.Device("oslo")
 	if err != nil {
 		t.Fatal(err)
 	}
+	kept := saved.At("192.0.2.10")
 	if kept.Address != address || kept.Fingerprint != made.Fingerprint {
 		t.Errorf("the test master kept %s %s, want %s %s", kept.Address, kept.Fingerprint, address, made.Fingerprint)
 	}
@@ -99,8 +100,9 @@ func TestRemovingAPairingLeavesNone(t *testing.T) {
 			func() error { _, err := s.Load(); return err },
 		},
 		{
-			"test master", func() error { _, code := pair(t, s); return s.SaveReflector(code) }, s.ForgetReflector,
-			func() error { _, err := s.Reflector(); return err },
+			"test master", func() error { _, code := pair(t, s); return s.SaveDevice("oslo", code) },
+			func() error { return s.ForgetDevice("oslo") },
+			func() error { _, err := s.Device("oslo"); return err },
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -113,7 +115,7 @@ func TestRemovingAPairingLeavesNone(t *testing.T) {
 		})
 	}
 	_ = s.Remove()
-	left, err := os.ReadDir(filepath.Join(dir, "session"))
+	left, err := filepath.Glob(filepath.Join(dir, "session", "*.json"))
 	if err != nil || len(left) != 0 {
 		t.Errorf("files left behind: %v (%v)", left, err)
 	}

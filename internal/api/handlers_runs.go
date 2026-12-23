@@ -29,6 +29,7 @@ type runOrigin struct {
 	iface     string
 	peer      string
 	peerPort  uint16
+	device    runDevice
 	startedBy requester
 }
 
@@ -141,6 +142,8 @@ func (s *Server) recordRunLocked(result *TestResultResponse) {
 		Interface:   origin.iface,
 		Peer:        origin.peer,
 		PeerPort:    origin.peerPort,
+		DeviceID:    origin.device.id,
+		Fingerprint: origin.device.fingerprint(),
 		StartedBy:   origin.startedBy.account,
 		APIToken:    origin.startedBy.token.Name,
 		APITokenID:  origin.startedBy.token.ID,

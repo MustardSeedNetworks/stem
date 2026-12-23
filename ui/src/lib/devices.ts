@@ -4,9 +4,10 @@
  * something at the address returned test frames, never which machine did.
  */
 import { authFetch } from '../stores/auth-store';
-import type { Device, DeviceList } from '../types/generated/device-list';
+import type { SavedDevice as Device, DeviceList } from '../types/generated/device-list';
 import type { DeviceProbe } from '../types/generated/device-probe';
 import { throwIfFailed } from './apiError';
+import { stepUpHeaders } from './stepUp';
 
 export type { Device, DeviceList, DeviceProbe };
 
@@ -38,6 +39,22 @@ export async function saveDevice(target: DeviceTarget, id?: string): Promise<voi
 
 export async function removeDevice(id: string): Promise<void> {
   await throwIfFailed(await authFetch(pathOf(id), { method: 'DELETE' }));
+}
+
+/** Pairs the device by its reflector's code, confirmed with the password. */
+export async function pairDevice(id: string, code: string, password: string): Promise<void> {
+  const headers = await stepUpHeaders(password);
+  await throwIfFailed(
+    await authFetch(`${pathOf(id)}/pairing`, {
+      method: 'PUT',
+      body: JSON.stringify({ code }),
+      headers,
+    }),
+  );
+}
+
+export async function forgetPairing(id: string): Promise<void> {
+  await throwIfFailed(await authFetch(`${pathOf(id)}/pairing`, { method: 'DELETE' }));
 }
 
 export async function probeDevice(id: string, interfaceName: string): Promise<DeviceProbe> {

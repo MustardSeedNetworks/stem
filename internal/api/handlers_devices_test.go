@@ -56,7 +56,11 @@ func savedDevices(t *testing.T, s *api.Server, token string) []device.Device {
 	if list.Limit != device.MaxDevices {
 		t.Errorf("limit = %d, want %d", list.Limit, device.MaxDevices)
 	}
-	return list.Devices
+	devices := make([]device.Device, len(list.Devices))
+	for i, saved := range list.Devices {
+		devices[i] = saved.Device
+	}
+	return devices
 }
 
 func TestDevicesAreAddedChangedAndRemovedAndSurviveARestart(t *testing.T) {
@@ -207,7 +211,7 @@ func TestDevicesWithAPITokens(t *testing.T) {
 	saved := decoded[device.Device](
 		t, withToken(t, s, run, http.MethodPost, devicesPath, osloDevice), http.StatusCreated)
 	list := decoded[api.DeviceList](t, withToken(t, s, read, http.MethodGet, devicesPath, ""), http.StatusOK)
-	if len(list.Devices) != 1 || list.Devices[0] != saved {
+	if len(list.Devices) != 1 || list.Devices[0].Device != saved {
 		t.Errorf("the read token lists %+v, want %+v", list.Devices, saved)
 	}
 	if w := withToken(t, s, read, http.MethodDelete, devicesPath+"/"+saved.ID, ""); w.Code != http.StatusForbidden {

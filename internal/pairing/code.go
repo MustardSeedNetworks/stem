@@ -18,8 +18,10 @@ import (
 	"strings"
 )
 
+// CodePrefix is how every pairing code starts.
+const CodePrefix = "stem-pair-1."
+
 const (
-	codePrefix   = "stem-pair-1."
 	secretSize   = 32
 	checksumSize = 4
 	// maxAddress bounds a host name (RFC 1035) and its port.
@@ -76,14 +78,14 @@ func (c Code) Encode() (string, error) {
 	body = append(body, c.Secret.value[:]...)
 	body = append(body, c.Address...)
 	body = append(body, checksum(body)...)
-	return codePrefix + base64.RawURLEncoding.EncodeToString(body), nil
+	return CodePrefix + base64.RawURLEncoding.EncodeToString(body), nil
 }
 
 // Decode reads a pasted code. Line breaks and spaces, which a copy can pick up,
 // are ignored.
 func Decode(pasted string) (Code, error) {
 	compact := strings.Join(strings.Fields(pasted), "")
-	encoded, ok := strings.CutPrefix(compact, codePrefix)
+	encoded, ok := strings.CutPrefix(compact, CodePrefix)
 	if !ok {
 		return Code{}, ErrNotACode
 	}

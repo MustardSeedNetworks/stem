@@ -5,6 +5,7 @@ package api
 import (
 	"encoding/json"
 	"maps"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -15,13 +16,34 @@ import (
 
 	"github.com/MustardSeedNetworks/stem/internal/apitoken"
 	"github.com/MustardSeedNetworks/stem/internal/auth"
+	"github.com/MustardSeedNetworks/stem/internal/device"
 	"github.com/MustardSeedNetworks/stem/internal/ifapproval"
+	"github.com/MustardSeedNetworks/stem/internal/pairing"
+	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 )
 
 // InterfacesForTest is testInterfaces for the external test package.
 func InterfacesForTest(t testing.TB) ifapproval.Store {
 	t.Helper()
 	return testInterfaces(t)
+}
+
+// PairPeerForTest saves a device at address and pairs it with a reflector that
+// grants every session and is not there.
+func PairPeerForTest(t testing.TB, s *Server, address string) {
+	t.Helper()
+	saved, err := s.devices.Add(device.Target{Name: "Paired " + address, Address: address, Port: sessionPort})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, code, err := pairing.NewStore(t.TempDir(), s.stateTrust).Create(net.JoinHostPort(address, "3842"), 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = s.pairings.SaveDevice(saved.ID, code); err != nil {
+		t.Fatal(err)
+	}
+	s.reflectorSession = func(runDevice, string, *modtypes.TestConfig) (pairedSession, error) { return grantedSession{}, nil }
 }
 
 // AuditRecords captures the default log for the rest of the test and returns
@@ -119,3 +141,6 @@ func (s *Server) ReopenAPITokensForTest(t *testing.T) {
 
 // SetProbeTimeoutForTest changes how long a probe may take.
 func (s *Server) SetProbeTimeoutForTest(d time.Duration) { s.probeTimeout = d }
+
+// PairedDevicesForTest are the IDs that a pairing is kept for.
+func (s *Server) PairedDevicesForTest() ([]string, error) { return s.pairings.Devices() }

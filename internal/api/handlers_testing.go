@@ -99,6 +99,10 @@ func (s *Server) launchRun(req TestStartRequest, by requester) (TestStartRespons
 			"Enter the peer's IP address (a host running `stem reflect` or the Reflector page), then start again.")
 	}
 
+	if err = s.resolveDevice(plan); err != nil {
+		return TestStartResponse{}, err
+	}
+
 	release, err := s.holdRunLock()
 	if err != nil {
 		return TestStartResponse{}, mapStartError(err)
@@ -168,7 +172,6 @@ func (s *Server) checkSteps(steps []RunPlanStep) error {
 		if settingErr := cmp.Or(
 			validateFrameLossStep(step),
 			validateTestSettings(step),
-			s.requirePairing(step.TestType),
 		); settingErr != nil {
 			return settingErr
 		}
@@ -424,7 +427,8 @@ func (s *Server) beginRunPlan(plan *runPlan) (uint64, error) {
 	plan.ID = s.newRunIDLocked()
 	s.runPlan = plan
 	s.runOrigin = runOrigin{
-		id: plan.ID, iface: plan.Interface, peer: plan.Peer, peerPort: plan.PeerPort, startedBy: plan.StartedBy,
+		id: plan.ID, iface: plan.Interface, peer: plan.Peer, peerPort: plan.PeerPort, device: plan.Device,
+		startedBy: plan.StartedBy,
 	}
 	s.currentTest = plan.Steps[0].TestType
 	s.currentModule = plan.Steps[0].Module

@@ -9,6 +9,7 @@ import (
 	"io"
 	"net"
 	"net/netip"
+	"os"
 	"path/filepath"
 	"slices"
 	"sync"
@@ -28,6 +29,10 @@ type journal struct {
 	mu     sync.Mutex
 	events []string
 	ended  chan refsession.Reason
+	// windDown is how long the end of a session takes.
+	windDown time.Duration
+	// hung is the steps that took too long.
+	hung chan string
 }
 
 func (j *journal) add(event string) {
@@ -38,10 +43,19 @@ func (j *journal) add(event string) {
 
 func (j *journal) SessionStarted(*refsession.Session) { j.add("started") }
 
-func (j *journal) SessionEnded(_ *refsession.Session, why refsession.Reason) {
+func (j *journal) SessionEnded(s *refsession.Session, why refsession.Reason) {
+	j.mu.Lock()
+	windDown := j.windDown
+	j.mu.Unlock()
+	if windDown > 0 {
+		s.Ending("winding down")
+	}
+	time.Sleep(windDown)
 	j.add("ended " + string(why))
 	j.ended <- why
 }
+
+func (j *journal) StillEnding(_ *refsession.Session, step string) { j.hung <- step }
 
 // all is what has happened so far.
 func (j *journal) all() []string {
@@ -51,6 +65,9 @@ func (j *journal) all() []string {
 }
 
 func (j *journal) Forbidden(netip.Addr) { j.add("forbidden") }
+
+// warnAfter is less than the ten seconds of the product.
+const warnAfter = 500 * time.Millisecond
 
 type reflector struct {
 	*refsession.Server
@@ -101,7 +118,7 @@ func serveOn(
 	if err != nil {
 		t.Fatal(err)
 	}
-	j := &journal{ended: make(chan refsession.Reason, 8)}
+	j := &journal{ended: make(chan refsession.Reason, 8), hung: make(chan string, 8)}
 	// The stream handler sends back what it gets, and counts it.
 	echo := func(_ context.Context, s *refsession.Session, stream net.Conn) {
 		n, _ := io.Copy(stream, stream)
@@ -110,6 +127,7 @@ func serveOn(
 	server := refsession.NewServer(paired, refsession.ServerConfig{
 		Limits: limits, Observer: j, Prepare: prepare, Stream: echo,
 	})
+	server.WarnAfterForTest(warnAfter)
 	served := make(chan error, 1)
 	ctx, cancel := context.WithCancel(context.Background())
 	go func() { served <- server.Serve(ctx, ln) }()
@@ -262,6 +280,79 @@ func TestTheReflectorEnforcesItsLimits(t *testing.T) {
 	}
 	if r.Current() != nil {
 		t.Error("a refused request left a session behind")
+	}
+}
+
+// Two tests of one plan follow each other at once. The second does not find the
+// reflector busy with the first.
+func TestTheNextSessionCanStartWhenOneIsClosed(t *testing.T) {
+	r := startReflector(t, generous())
+	r.journal.mu.Lock()
+	r.journal.windDown = 200 * time.Millisecond
+	r.journal.mu.Unlock()
+	for range 3 {
+		c := open(t, r.code, tcpRequest())
+		if err := c.Close(); err != nil {
+			t.Fatal(err)
+		}
+		if c.Why() != refsession.ReasonFinished || r.Current() != nil {
+			t.Errorf("closed: %s, the reflector still has %v", c.Why(), r.Current())
+		}
+	}
+}
+
+// A test master that says goodbye and then keeps its side open, a test stream
+// included, does not keep the reflector.
+func TestAGoodbyeFreesTheReflectorWhateverTheTestMasterDoes(t *testing.T) {
+	r := startReflector(t, generous())
+	c := open(t, r.code, tcpRequest())
+	stream, err := c.OpenStream(t.Context(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = stream.Close() }()
+	if err = c.SayGoodbyeForTest(); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-c.Done():
+	case <-time.After(refsession.LetGoWithinForTest / 2):
+		t.Fatal("the reflector did not close the connection")
+	}
+	if r.Current() != nil {
+		t.Error("the reflector still has the session")
+	}
+	_ = stream.SetReadDeadline(time.Now().Add(time.Second))
+	if _, err = stream.Read(make([]byte, 1)); err == nil || errors.Is(err, os.ErrDeadlineExceeded) {
+		t.Errorf("the test stream: %v, want it closed", err)
+	}
+}
+
+// The connection does not wait for a session that is slow to wind down. The
+// reflector does: until then the next session could meet what is left of this one.
+func TestASlowEndDoesNotKeepTheConnection(t *testing.T) {
+	r := startReflector(t, generous())
+	const windDown = refsession.LetGoWithinForTest + time.Second
+	r.journal.mu.Lock()
+	r.journal.windDown = windDown
+	r.journal.mu.Unlock()
+	c := open(t, r.code, tcpRequest())
+	began := time.Now()
+	if err := c.SayGoodbyeForTest(); err != nil {
+		t.Fatal(err)
+	}
+	<-c.Done()
+	if took := time.Since(began); took >= windDown || r.Current() == nil {
+		t.Errorf("closed after %v, session %v; want it closed while the end is in progress", took, r.Current())
+	}
+	_, err := refsession.TryForTest(t.Context(), r.code, tcpRequest())
+	refusedFor(t, err, refsession.ReasonEnding)
+	if step := <-r.journal.hung; step != "winding down" {
+		t.Errorf("the warning names %q, want the step it hangs in", step)
+	}
+	<-r.journal.ended
+	if len(r.journal.hung) != 0 {
+		t.Error("warned more than once")
 	}
 }
 

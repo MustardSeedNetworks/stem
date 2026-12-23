@@ -69,10 +69,17 @@ func oneHost(mac net.HardwareAddr) bool {
 	return len(mac) == macSize && mac[0]&group == 0 && !bytes.Equal(mac, make([]byte, macSize))
 }
 
+// stillEndingAfter is how long the end of a session can take before the operator is
+// told.
+const stillEndingAfter = 10 * time.Second
+
 // Observer hears what an operator must be able to find out afterwards.
 type Observer interface {
 	SessionStarted(s *Session)
 	SessionEnded(s *Session, why Reason)
+	// StillEnding is a session that is over but not cleared away after
+	// stillEndingAfter. step is what it is waiting for. No other can start.
+	StillEnding(s *Session, step string)
 	// Forbidden is a connection that did not prove itself. An address that goes on
 	// failing is reported once a minute.
 	Forbidden(peer netip.Addr)
@@ -96,6 +103,8 @@ type Server struct {
 
 	strangers *strangers
 
+	warnAfter time.Duration
+
 	mu      sync.Mutex
 	current *Session
 	revoked bool
@@ -115,6 +124,7 @@ func NewServer(p *pairing.Pairing, config ServerConfig) *Server {
 	return &Server{
 		pairing: p, limits: config.Limits, observer: config.Observer,
 		prepare: config.Prepare, stream: config.Stream, strangers: &strangers{},
+		warnAfter: stillEndingAfter,
 	}
 }
 
@@ -242,10 +252,23 @@ func (s *Server) control(ctx context.Context, conn net.Conn, st *stranger, trust
 	}
 	s.observer.SessionStarted(session)
 	why = session.run()
+	s.clear(session, why)
+	return true
+}
+
+// clear ends what is left of a session, then lets the next one start. It has no
+// limit: the reflector may still be answering this session's frames, and the next
+// test would count them as its own.
+func (s *Server) clear(session *Session, why Reason) {
+	session.Ending("closing the test connections")
+	hangs := time.AfterFunc(s.warnAfter, func() {
+		step, _ := session.step.Load().(string)
+		s.observer.StillEnding(session, step)
+	})
+	defer hangs.Stop()
 	session.streams.Wait()
 	s.observer.SessionEnded(session, why)
 	s.release(session)
-	return true
 }
 
 // release lets the next test master in, once nothing of this session is left.
@@ -270,6 +293,8 @@ func (s *Server) begin(ctx context.Context, conn net.Conn, peer netip.Addr, r Re
 	switch {
 	case s.revoked:
 		return nil, ReasonRevoked
+	case s.current != nil && s.current.over():
+		return nil, ReasonEnding
 	case s.current != nil:
 		return nil, ReasonBusy
 	}

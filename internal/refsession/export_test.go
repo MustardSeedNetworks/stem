@@ -7,6 +7,7 @@ import (
 	"crypto/tls"
 	"net"
 	"testing"
+	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
 
@@ -18,6 +19,16 @@ func (c *Client) TokenForTest(ctx context.Context) ([]byte, error) {
 	issued, err := c.token(ctx)
 	return issued[:], err
 }
+
+// LetGoWithinForTest is how long the end of a session may keep its connection.
+const LetGoWithinForTest = letGoWithin
+
+// SayGoodbyeForTest says goodbye and keeps every connection open.
+func (c *Client) SayGoodbyeForTest() error { return c.send(msgGoodbye) }
+
+// WarnAfterForTest is how long the end of a session can take before [Observer] hears
+// of it.
+func (s *Server) WarnAfterForTest(d time.Duration) { s.warnAfter = d }
 
 // GreetForTest starts a session and then says nothing more.
 func GreetForTest(t *testing.T, code pairing.Code, request Request) net.Conn {

@@ -260,7 +260,7 @@ func plantPairing(t *testing.T, dataDir string, secrets map[string]string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = store.SaveReflector(code); err != nil {
+	if err = store.SaveDevice("oslo", code); err != nil {
 		t.Fatal(err)
 	}
 	encoded, err := code.Encode()
@@ -793,5 +793,36 @@ func TestTokenScope(t *testing.T) {
 		if got := api.TokenScope(tc.scope, tc.method); got != tc.want {
 			t.Errorf("%s on a %s route needs %q, want %q", tc.method, tc.scope, got, tc.want)
 		}
+	}
+}
+
+// The fingerprint is not secret, so a read token sees it. The secret is, and only
+// the browser can pair or unpair; a run token that removes a device takes its
+// pairing away with it.
+func TestWhatATokenCanDoWithAPairing(t *testing.T) {
+	b := newCampaignBench(t)
+	api.PairPeerForTest(t, b.s, "192.0.2.77")
+	read, _ := newToken(t, b.s, apitoken.Read)
+	run, _ := newToken(t, b.s, apitoken.Run)
+	w := withToken(t, b.s, read, http.MethodGet, "/api/v1/devices", "")
+	list := decoded[api.DeviceList](t, w, http.StatusOK)
+	at := slices.IndexFunc(list.Devices, func(d api.SavedDevice) bool { return d.Address == "192.0.2.77" })
+	if at < 0 || list.Devices[at].Pairing == nil || list.Devices[at].Pairing.Fingerprint == "" {
+		t.Fatalf("a read token sees %s, want the fingerprint", w.Body)
+	}
+	if strings.Contains(strings.ToLower(w.Body.String()), "secret") {
+		t.Errorf("SECURITY: %s", w.Body)
+	}
+	path := "/api/v1/devices/" + list.Devices[at].ID
+	for _, method := range []string{http.MethodPut, http.MethodDelete} {
+		if got := withToken(t, b.s, run, method, path+"/pairing", `{"code":"x"}`); got.Code != http.StatusForbidden {
+			t.Errorf("SECURITY: a run token, %s pairing: %d, want 403", method, got.Code)
+		}
+	}
+	if got := withToken(t, b.s, run, http.MethodDelete, path, ""); got.Code != http.StatusNoContent {
+		t.Fatalf("remove the device: %d %s", got.Code, got.Body)
+	}
+	if ids, err := b.s.PairedDevicesForTest(); err != nil || len(ids) != 0 {
+		t.Errorf("SECURITY: pairings left: %v, %v", ids, err)
 	}
 }

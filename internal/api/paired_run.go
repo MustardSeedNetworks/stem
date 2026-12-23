@@ -8,11 +8,15 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 
+	"github.com/MustardSeedNetworks/stem/internal/device"
+	"github.com/MustardSeedNetworks/stem/internal/pairing"
 	"github.com/MustardSeedNetworks/stem/internal/refsession"
 	"github.com/MustardSeedNetworks/stem/internal/services/certify"
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
@@ -34,7 +38,7 @@ type pairedSession interface {
 // executeOne runs one execution of a step, in a session with the paired reflector
 // when the test needs one (ADR-0017).
 func (s *Server) executeOne(
-	exec testExecutor, testType string, cfg *modtypes.TestConfig,
+	exec testExecutor, target runDevice, testType string, cfg *modtypes.TestConfig,
 ) (*modtypes.Result, error) {
 	if !certify.NeedsPairing(testType) {
 		return exec.Execute(testType, cfg)
@@ -42,7 +46,7 @@ func (s *Server) executeOne(
 	if testType == certify.TestTCPThroughput && certify.BuildTCPConfig(cfg).BottleneckMbps == 0 {
 		cfg.Params["bottleneck_mbps"] = s.lineRateMbps(cfg.Interface)
 	}
-	session, err := s.reflectorSession(testType, cfg)
+	session, err := s.reflectorSession(target, testType, cfg)
 	if err != nil {
 		return nil, err
 	}
@@ -80,25 +84,68 @@ func (s *Server) lineRateMbps(iface string) float64 {
 	return float64(cmp.Or(s.lineRate(iface), unknownLineRate)) / bitsPerMegabit
 }
 
-// openPairedSession asks the paired reflector to serve one execution of a test.
-func (s *Server) openPairedSession(testType string, cfg *modtypes.TestConfig) (pairedSession, error) {
-	code, err := s.pairings.Reflector()
-	if err != nil {
-		return nil, fmt.Errorf("read the paired reflector: %w", err)
+// runDevice is the saved device a run was started for, and the pairing it had
+// then. The whole run keeps to both.
+type runDevice struct {
+	id string
+	// paired is nil for a run with no test that needs a session.
+	paired *pairing.DevicePairing
+}
+
+// fingerprint is the certificate the run's paired tests require, "" without one.
+func (d runDevice) fingerprint() string {
+	if d.paired == nil {
+		return ""
 	}
-	// The result is recorded under the run's peer, so that is where the paired
-	// reflector has to be, whatever address the code names.
-	_, port, err := net.SplitHostPort(code.Address)
-	if err != nil {
-		return nil, fmt.Errorf("read the paired reflector's address: %w", err)
+	return d.paired.Fingerprint
+}
+
+// openPairedSession asks the reflector the run was started for to serve one
+// execution of a test. A device that was removed or paired again since ends the
+// step: its results would be about another reflector.
+func (s *Server) openPairedSession(
+	target runDevice, testType string, cfg *modtypes.TestConfig,
+) (pairedSession, error) {
+	if err := s.unchanged(target); err != nil {
+		return nil, &sessionError{
+			failure: runFailure{
+				Message: "The device changed during the run.",
+				Hint:    "It was removed, or its pairing was changed. Check it on the Devices page, then run the test again.",
+			},
+			cause: "compare the device with the one the run started with: " + err.Error(),
+		}
 	}
-	code.Address = net.JoinHostPort(cfg.Peer, port)
+	return s.openSessionWith(*target.paired, testType, cfg)
+}
+
+// unchanged compares the pairing with the one the run started with. A device that is
+// removed takes its pairing with it.
+func (s *Server) unchanged(target runDevice) error {
+	if target.paired == nil {
+		return pairing.ErrNotPaired
+	}
+	now, err := s.pairings.Device(target.id)
+	if err != nil {
+		return err
+	}
+	if now != *target.paired {
+		return errors.New("it was paired again")
+	}
+	return nil
+}
+
+func (s *Server) openSessionWith(
+	paired pairing.DevicePairing, testType string, cfg *modtypes.TestConfig,
+) (pairedSession, error) {
+	code := paired.At(cfg.Peer)
 	dialer := &net.Dialer{}
 	request := refsession.Request{Test: refsession.TestBroadcast, RateMbps: s.lineRateMbps(cfg.Interface)}
 	if testType == certify.TestTCPThroughput {
-		if dialer, err = tcptest.Dialer(cfg.Interface); err != nil {
+		bound, err := tcptest.Dialer(cfg.Interface)
+		if err != nil {
 			return nil, err
 		}
+		dialer = bound
 		request = s.tcpRequest(cfg)
 	} else {
 		iface, ifaceErr := net.InterfaceByName(cfg.Interface)
@@ -129,21 +176,40 @@ func (s *Server) tcpRequest(cfg *modtypes.TestConfig) refsession.Request {
 	return request
 }
 
-// requirePairing refuses a test that needs a paired reflector when there is none,
-// before any of the run has started.
-func (s *Server) requirePairing(testType string) error {
-	if !certify.NeedsPairing(testType) {
+// resolveDevice finds the device a run is for, once, before any of the run has
+// started. It refuses a run with a test that needs a paired reflector when none is
+// saved at the peer. The reflector's certificate, not the address, then decides
+// whether the right one answers there.
+func (s *Server) resolveDevice(plan *runPlan) error {
+	needsPairing := slices.ContainsFunc(plan.Steps, func(step RunPlanStep) bool {
+		return certify.NeedsPairing(step.TestType)
+	})
+	target, err := s.devices.At(plan.Peer, plan.PeerPort)
+	if err == nil {
+		plan.Device.id = target.ID
+	}
+	if !needsPairing {
 		return nil
 	}
-	if _, err := s.pairings.Reflector(); err != nil {
-		return apierr.Wrap(
-			err,
-			apierr.InvalidInput,
-			"This test needs a reflector that this computer is paired with.",
-			"Make a pairing code on the reflector's Reflector page, then enter it here on the Certify page.",
-		).WithField("tests")
+	if err == nil {
+		var paired pairing.DevicePairing
+		if paired, err = s.pairings.Device(target.ID); err == nil {
+			plan.Device.paired = &paired
+		}
 	}
-	return nil
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, device.ErrNotFound):
+		return apierr.Wrap(err, apierr.InvalidInput, "This test needs a paired reflector, and no device is saved at "+
+			net.JoinHostPort(plan.Peer, strconv.Itoa(int(plan.PeerPort)))+".",
+			"Save the device and pair it on the Devices page.").WithField("peer")
+	case errors.Is(err, device.ErrUnusable):
+		return s.deviceError(err)
+	default:
+		return apierr.Wrap(err, apierr.InvalidInput, "This test needs a paired reflector, and the device at "+
+			plan.Peer+" is not paired.", pairAgain).WithField("peer")
+	}
 }
 
 // sessionError is why a test had no session with the paired reflector, in words
@@ -164,7 +230,7 @@ func stepFailureText(err error) string {
 	return "Test execution failed"
 }
 
-const pairAgain = "Make a new pairing code on the reflector's Reflector page, then enter it here on the Certify page."
+const pairAgain = "Make a new pairing code on the reflector's Reflector page, then enter it here on the Devices page."
 
 // sessionRefused explains a session that could not be opened.
 func sessionRefused(err error, address string) error {
@@ -186,6 +252,10 @@ func sessionRefused(err error, address string) error {
 	case isRefusal && refused.Reason == refsession.ReasonBusy:
 		failure.Message = "The reflector is in use by another test master."
 		failure.Hint = "Its Reflector page shows who is using it, and until when."
+	case isRefusal && refused.Reason == refsession.ReasonEnding:
+		failure.Message = "The reflector is still ending the last test."
+		failure.Hint = "Run the test again in a minute. If it goes on, restart Stem on the reflector: its log says " +
+			"what it is waiting for."
 	case isRefusal && refused.Reason == refsession.ReasonIdle:
 		failure.Message = "The paired reflector is not running."
 		failure.Hint = "Start it on its Reflector page, then run the test again."
@@ -236,7 +306,7 @@ func sessionEnded(why refsession.Reason) error {
 		failure.Message = "The reflector ended the test: it passed the rate or the time agreed."
 		failure.Hint = "Run the test again. If it happens again, run `stem support-bundle` and report it."
 	case refsession.ReasonDisconnect, refsession.ReasonQuiet, refsession.ReasonFinished,
-		refsession.ReasonCredentials, refsession.ReasonBusy, refsession.ReasonRate,
+		refsession.ReasonCredentials, refsession.ReasonBusy, refsession.ReasonEnding, refsession.ReasonRate,
 		refsession.ReasonDuration, refsession.ReasonStreams, refsession.ReasonRequest:
 	}
 	return &sessionError{

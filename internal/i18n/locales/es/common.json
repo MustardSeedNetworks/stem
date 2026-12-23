@@ -431,13 +431,24 @@
   },
   "paired": {
     "title": "Reflector emparejado",
-    "description": "El reenvío de difusión y las pruebas sobre conexiones TCP reales necesitan un reflector emparejado con este maestro de pruebas.",
-    "with": "Emparejado con {{address}}",
-    "forget": "Olvidar este reflector",
-    "forgetNote": "Olvidarlo aquí no anula el código. Para anularlo, sustituya el código o desactive el emparejamiento en el reflector.",
+    "description": "El reenvío de difusión y el throughput TCP solo se ejecutan con el reflector con el que está emparejado el dispositivo de la dirección del par.",
+    "yes": "Emparejado",
+    "no": "Sin emparejar",
+    "damaged": "Emparejamiento ilegible",
+    "damagedHint": "El emparejamiento guardado no se puede leer, así que ninguna prueba lo usa. Vuelva a emparejar el dispositivo.",
+    "noPeer": "Introduzca la dirección del reflector como par.",
+    "notSaved": "No hay ningún dispositivo guardado en {{peer}}. Guárdelo en la página Dispositivos y después emparéjelo.",
+    "openDevices": "Abrir Dispositivos",
+    "pair": "Emparejar",
+    "pairNamed": "Emparejar {{name}}",
+    "dialogTitle": "Emparejar {{name}}",
+    "dialogBody": "Después, el reenvío de difusión y el throughput TCP solo se ejecutan para este dispositivo si este reflector está en su dirección.",
     "codeLabel": "Código de emparejamiento",
     "codeHint": "Créelo en el reflector, en su página Reflector.",
     "passwordHint": "Confirma que un administrador elige el reflector.",
-    "pair": "Emparejar"
+    "forget": "Olvidar emparejamiento",
+    "forgetNamed": "Olvidar el emparejamiento de {{name}}",
+    "forgetTitle": "¿Olvidar el emparejamiento de {{name}}?",
+    "forgetNote": "Olvidarlo aquí no anula el código. Para anularlo, sustituya el código o desactive el emparejamiento en el reflector."
   }
 }
