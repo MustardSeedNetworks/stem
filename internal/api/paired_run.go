@@ -215,14 +215,14 @@ func (s *Server) resolveDevice(plan *runPlan) error {
 		}
 	}
 	switch {
+	case errors.Is(err, device.ErrUnusable):
+		return s.deviceError(err) // The peer may be a paired device.
 	case err == nil, !needsPairing:
 		return nil
 	case errors.Is(err, device.ErrNotFound):
 		return apierr.Wrap(err, apierr.InvalidInput, "This test needs a paired reflector, and no device is saved at "+
 			net.JoinHostPort(plan.Peer, strconv.Itoa(int(plan.PeerPort)))+".",
 			"Save the device and pair it on the Devices page.").WithField("peer")
-	case errors.Is(err, device.ErrUnusable):
-		return s.deviceError(err)
 	default:
 		return apierr.Wrap(err, apierr.InvalidInput, "This test needs a paired reflector, and the device at "+
 			plan.Peer+" is not paired.", pairAgain).WithField("peer")

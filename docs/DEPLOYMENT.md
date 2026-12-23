@@ -245,8 +245,9 @@ answered. Only for a paired device does it say which machine.
 
 The list is `devices.json` in the data directory. It survives a restart and is
 in `stem backup`; `stem restore` replaces it. If the file cannot be read, Stem
-logs `event=device.list_unusable` and refuses to use or change the list until you
-restore a backup, or stop Stem, delete the file and start Stem again.
+logs `event=device.list_unusable`, does not use or change the list, and starts no test
+until you restore a backup, or stop Stem, delete the file and start Stem again: without
+the list it cannot know which addresses belong to paired devices.
 
 **Pair** ties a device to one reflector, by the code made on the reflector's
 Reflector page. The reflector then has to prove itself with its certificate, over

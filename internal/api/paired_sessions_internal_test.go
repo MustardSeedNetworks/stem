@@ -557,6 +557,14 @@ func TestEveryTestOfAPairedDeviceRequiresItsCertificate(t *testing.T) {
 	if err = d.s.resolveDevice(plan); err == nil {
 		t.Error("SECURITY: a device with a damaged pairing is tested by its address")
 	}
+	dir := t.TempDir()
+	if err = os.WriteFile(filepath.Join(dir, device.FileName), []byte("{"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	d.s.devices, _ = device.Open(dir)
+	if err = d.s.resolveDevice(plan); err == nil {
+		t.Error("SECURITY: with a damaged device list a paired device is tested by its address")
+	}
 }
 
 func loopbackInterface(t *testing.T) string {
