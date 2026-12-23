@@ -37,6 +37,7 @@ func TestFromFactsMapsEachFailedStepToItsReason(t *testing.T) {
 		{"bind busy", StageBind, syscall.EBUSY, true, ReasonInterfaceBusy},
 		{"bind refused by the driver", StageBind, syscall.EINVAL, true, ReasonDriverRejected},
 		{"jumbo MTU on the host", StageMTU, syscall.EMSGSIZE, true, ReasonJumboMTU},
+		{"libxdp not installed", StageLibrary, syscall.ENOENT, true, ReasonLibraryMissing},
 		// A container cannot use XDP at any MTU, so that is the reason to show.
 		{"jumbo MTU in a container", StageMTU, syscall.EMSGSIZE, false, ReasonUnprivilegedContainer},
 	}
@@ -61,7 +62,7 @@ func TestEveryReasonHasASentence(t *testing.T) {
 	reasons := []Reason{
 		ReasonUnprivilegedContainer, ReasonMissingCapability, ReasonKernelTooOld,
 		ReasonDriverRejected, ReasonInterfaceBusy, ReasonMemlockLimit, ReasonNotBuilt,
-		ReasonJumboMTU,
+		ReasonJumboMTU, ReasonLibraryMissing,
 	}
 	for _, r := range reasons {
 		if reasonDetail(r, syscall.EINVAL) == "" {

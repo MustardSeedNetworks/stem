@@ -281,6 +281,7 @@ Fallback reason codes (closed set):
 | `memlock_limit` | UMEM allocation hits RLIMIT_MEMLOCK | "The memory-lock limit is too low for the receive buffers." |
 | `not_built` | Portable (pure Go) build | "This edition has no XDP packet path." |
 | `jumbo_mtu` | The interface MTU, plus a MAC header with two VLAN tags, exceeds what one UMEM frame holds (one page less `XDP_PACKET_HEADROOM`, 3840 bytes on 4 KiB pages); added 2026-12-19, D-STEM-106; the test master since D-STEM-108 | "The interface MTU is larger than an XDP frame holds, so Stem uses AF_PACKET to keep jumbo frames." |
+| `library_missing` | `libxdp.so.1` cannot be loaded; Stem looks it up when it opens an AF_XDP socket and does not link it, so the program starts without it; added 2026-12-23, D-STEM-169 | "The library libxdp is not installed, so Stem uses the slower AF_PACKET. Install the libxdp package (libxdp1 on Debian and Ubuntu)." |
 
 **Amendment 2026-12-19 (D-STEM-106).** The kernel refuses a UMEM chunk
 larger than a page (measured on Fedora 7.3: 8192 and 16384 both `EINVAL`,

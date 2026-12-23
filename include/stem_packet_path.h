@@ -37,6 +37,7 @@ typedef enum {
     STEM_XDP_STAGE_ATTACH    = 6, /* both native and generic attach refused */
     STEM_XDP_STAGE_BIND      = 7, /* AF_XDP socket create or bind */
     STEM_XDP_STAGE_MTU       = 8, /* the interface MTU does not fit one UMEM frame */
+    STEM_XDP_STAGE_LIBRARY   = 9, /* libxdp is not installed */
 } stem_xdp_stage_t;
 
 /* For the one log line a fallback writes; the operator's wording is the Go
@@ -60,6 +61,8 @@ static inline const char *stem_xdp_stage_name(stem_xdp_stage_t stage)
         return "socket bind";
     case STEM_XDP_STAGE_MTU:
         return "MTU";
+    case STEM_XDP_STAGE_LIBRARY:
+        return "libxdp";
     case STEM_XDP_STAGE_NONE:
         break;
     }

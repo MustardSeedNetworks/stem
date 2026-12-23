@@ -62,7 +62,7 @@ fi
 
 if command -v setcap >/dev/null 2>&1; then
     capabilities=cap_net_raw,cap_net_admin,cap_net_bind_service
-    if ldd "$BINARY" 2>/dev/null | grep -q libxdp && \
+    if ldd "$BINARY" 2>/dev/null | grep -q libbpf && \
         command -v capsh >/dev/null 2>&1 && capsh --has-b=cap_bpf >/dev/null 2>&1; then
         capabilities="$capabilities,cap_bpf"
         install -d -m 755 "$AF_XDP_DROPIN_DIR"

@@ -36,12 +36,12 @@
 #include <poll.h>
 #include <pthread.h>
 #include <unistd.h>
-#include <xdp/libxdp.h>
 #include <xdp/xsk.h>
 
 #include "stem_errno.h"
 #include "stem_netif.h"
 #include "stem_xdp_caps.h"
+#include "stem_xsk_lib.h"
 #include "stem_xsk_prog.h"
 
 /* worker_ctx_t and rfc2544_ctx_t are defined in rfc2544_internal.h */
@@ -185,12 +185,12 @@ static void xdp_cleanup(worker_ctx_t *wctx)
     stem_xsk_prog_detach(&pctx->xsk_prog);
     for (int q = pctx->num_queues - 1; q >= 0; q--) {
         if (pctx->queues[q].xsk) {
-            xsk_socket__delete(pctx->queues[q].xsk);
+            stem_xsk_lib()->socket_delete(pctx->queues[q].xsk);
         }
     }
     free(pctx->queues);
     if (pctx->umem) {
-        xsk_umem__delete(pctx->umem);
+        stem_xsk_lib()->umem_delete(pctx->umem);
     }
     if (pctx->umem_area) {
         munmap(pctx->umem_area, pctx->umem_size);
@@ -336,6 +336,10 @@ static int xdp_init(rfc2544_ctx_t *ctx, worker_ctx_t *wctx)
         xdp_cleanup(wctx);
         return xdp_fail(ctx, STEM_XDP_STAGE_MTU, -EMSGSIZE);
     }
+    if (!stem_xsk_lib()) {
+        xdp_cleanup(wctx);
+        return xdp_fail(ctx, STEM_XDP_STAGE_LIBRARY, -ELIBACC);
+    }
     void *area = mmap(NULL, pctx->umem_size, PROT_READ | PROT_WRITE,
                       MAP_PRIVATE | MAP_ANONYMOUS | MAP_HUGETLB, -1, 0);
     if (area == MAP_FAILED) {
@@ -363,8 +367,9 @@ static int xdp_init(rfc2544_ctx_t *ctx, worker_ctx_t *wctx)
         .flags          = 0,
     };
 
-    ret = xsk_umem__create(&pctx->umem, pctx->umem_area, pctx->umem_size,
-                           &pctx->queues[0].fill_ring, &pctx->queues[0].comp_ring, &umem_cfg);
+    ret = stem_xsk_lib()->umem_create(&pctx->umem, pctx->umem_area, pctx->umem_size,
+                                      &pctx->queues[0].fill_ring, &pctx->queues[0].comp_ring,
+                                      &umem_cfg);
     if (ret) {
         pctx->umem = NULL;
         xdp_cleanup(wctx);
@@ -391,19 +396,19 @@ static int xdp_init(rfc2544_ctx_t *ctx, worker_ctx_t *wctx)
     for (int q = 0; q < num_queues; q++) {
         queue_socket_t *qs = &pctx->queues[q];
         if (q == 0) {
-            ret = xsk_socket__create(&qs->xsk, ctx->config.interface, 0, pctx->umem, &qs->rx_ring,
-                                     &pctx->tx_ring, &xsk_cfg);
+            ret = stem_xsk_lib()->socket_create(&qs->xsk, ctx->config.interface, 0, pctx->umem,
+                                                &qs->rx_ring, &pctx->tx_ring, &xsk_cfg);
         } else {
-            ret = xsk_socket__create_shared(&qs->xsk, ctx->config.interface, (uint32_t)q,
-                                            pctx->umem, &qs->rx_ring, NULL, &qs->fill_ring,
-                                            &qs->comp_ring, &xsk_cfg);
+            ret = stem_xsk_lib()->socket_create_shared(&qs->xsk, ctx->config.interface, (uint32_t)q,
+                                                       pctx->umem, &qs->rx_ring, NULL,
+                                                       &qs->fill_ring, &qs->comp_ring, &xsk_cfg);
         }
         if (ret) {
             qs->xsk = NULL;
             xdp_cleanup(wctx);
             return xdp_fail(ctx, STEM_XDP_STAGE_BIND, ret);
         }
-        qs->fd = xsk_socket__fd(qs->xsk);
+        qs->fd = stem_xsk_lib()->socket_fd(qs->xsk);
 
         ret = stem_xsk_prog_add(&pctx->xsk_prog, (uint32_t)q, qs->fd);
         if (ret) {

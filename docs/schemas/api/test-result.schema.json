@@ -73,7 +73,8 @@
                 "interface_busy",
                 "memlock_limit",
                 "not_built",
-                "jumbo_mtu"
+                "jumbo_mtu",
+                "library_missing"
               ]
             },
             {
