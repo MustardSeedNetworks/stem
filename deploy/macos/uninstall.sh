@@ -41,6 +41,11 @@ finish_update() {
         sleep 1
     done
     "$INSTALL_DIR/stem" update --settle && return 0
+    # Only an update that still waits holds the removal back, not a program that
+    # cannot run: that one could not finish it either.
+    local unfinished=0
+    "$INSTALL_DIR/stem" update --unfinished || unfinished=$?
+    [[ $unfinished -eq 3 ]] || return 0
     if [[ "$PURGE" == true ]]; then
         echo "warning: an update that was cut off could not be finished; removing everything all the same." >&2
         return 0

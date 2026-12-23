@@ -705,6 +705,8 @@ The MSI:
 Uninstalling it (Apps > Installed apps, or `msiexec /x`) removes the
 certificate trust, the task, the firewall rule, the service and the program,
 and keeps `C:\ProgramData\stem`; `msiexec /x ... PURGE=1` removes that too.
+While an update is unfinished, uninstalling fails: run `stem update` as administrator
+first, or uninstall with `PURGE=1` to delete everything without finishing it.
 Installing a newer `.msi` upgrades in place and keeps the data. The MSI is not
 yet code-signed, so SmartScreen warns before it runs. Windows arm64 ships only
 the `.zip`, which holds `stem.exe` and does not
