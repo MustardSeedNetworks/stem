@@ -92,3 +92,23 @@ func TestAStalledHandshakeMakesRoomFirst(t *testing.T) {
 		}
 	})
 }
+
+// A connection that was dropped has not used its token, or its retry would fail.
+func TestADroppedStreamKeepsItsToken(t *testing.T) {
+	master := netip.MustParseAddr("192.0.2.1")
+	s := NewServer(nil, ServerConfig{Observer: nobody{}})
+	control, _ := net.Pipe()
+	session, _ := s.begin(t.Context(), control, master, Request{Test: TestTCP, Duration: time.Minute, Streams: 1})
+	issued, err := session.issue()
+	if err != nil {
+		t.Fatal(err)
+	}
+	st := arrive(t, s.strangers, master, spoke)
+	s.strangers.drop(st)
+	ours, theirs := net.Pipe()
+	go func() { _, _ = theirs.Write(append([]byte{streamPreface}, issued[:]...)) }()
+	s.admitStream(ours, st, func() { t.Error("a dropped connection was trusted") })
+	if !session.redeem(issued) {
+		t.Error("the dropped connection used up its token")
+	}
+}

@@ -50,10 +50,12 @@ const (
 // with the end of its handshake, so one that finishes the handshake and then says
 // nothing counts as the least far soon.
 //
-// Strangers in other sites therefore cannot keep the test master out. One at its own
-// address, or in its own /64 on IPv6, can, by finishing more handshakes than
-// strangersPerAddress within secretWithin and keeping that up. How soon that wins
-// against a test master's retries depends on how far away it is.
+// That leaves two ways to keep the test master out, both by finishing handshakes
+// without a pause. One takes more of them than strangersPerAddress within secretWithin,
+// at its own address or in its own /64 on IPv6. The other takes as many as
+// maxStrangers, spread so thin that no one holds more than the test master does: from
+// more than maxStrangers addresses or sites, or networks of its own site. How soon
+// either wins against a test master's retries depends on how far away it is.
 type strangers struct {
 	mu      sync.Mutex
 	waiting []*stranger // oldest first

@@ -107,8 +107,10 @@ It offers no way to continue with the new certificate.
   network on IPv6, can keep it out by finishing more than about 256 handshakes a second
   without a pause: sooner the farther away the test master is. From 20 ms away it still
   got in every time at 780 a second, and from 100 ms away only 2 times of 8 at 591.
-  Strangers in other sites cannot do this. The log has one line a minute for an address
-  that fails.
+  Strangers elsewhere need about 1,000 handshakes a second, spread over more than 1,024
+  IPv4 addresses or IPv6 sites (/48), or over as many networks in the test master's own
+  site: then nobody holds more places than it does. Fewer addresses or sites cannot do
+  it at any rate. The log has one line a minute for an address that fails.
 - One session at a time. A second test master is told that the reflector is in use.
 - Messages have a length limit and a fixed set of types. An unknown one ends the
   connection.
@@ -199,8 +201,8 @@ reflector answers the copy, the test master counts the answer once, and copies e
 to pass the agreed rate end the session: the test then fails with an error, not a
 wrong result. If the switch lost the frame on its way to the reflector, a copy sent
 at once would count as delivered. No mark can tell a copy from the frame.
-Somebody with many addresses can take most of the places for connections; a test
-master that connects takes one of theirs.
+Strangers can take most of the places for connections. When that keeps the test master
+out is under "The control connection" above.
 
 ## Not measured on some computers
 

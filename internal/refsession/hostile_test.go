@@ -70,14 +70,52 @@ func TestATokenWorksOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = first.SetReadDeadline(time.Now().Add(5 * time.Second))
-	if _, err = io.ReadFull(first, make([]byte, 1)); err != nil {
-		t.Fatalf("the token did not open a stream: %v", err)
+	var answer [2]byte
+	if _, err = io.ReadFull(first, answer[:]); err != nil || string(answer[:]) != "Sx" {
+		t.Fatalf("the token opened a stream that answers %q, %v; want the confirmation and the echo", answer, err)
 	}
 	second := dial(t, r.code.Address)
 	if _, err = second.Write(preface); err != nil {
 		t.Fatal(err)
 	}
 	closedWithoutAWord(t, second)
+}
+
+// A token opens a stream for the session's test master only. Tried from elsewhere, it
+// opens none and stays good.
+func TestATokenIsForTheSessionsAddress(t *testing.T) {
+	l := listenForTwoHosts(t, "127.0.0.1:0")
+	r := serveOn(t, l, generous(), nil)
+	issued, err := open(t, r.code, tcpRequest()).TokenForTest(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	preface := append([]byte{'S'}, issued...)
+	elsewhere := dial(t, l.other.Addr().String())
+	if _, err = elsewhere.Write(preface); err != nil {
+		t.Fatal(err)
+	}
+	closedWithoutAWord(t, elsewhere)
+
+	master := dial(t, r.code.Address)
+	if _, err = master.Write(preface); err != nil {
+		t.Fatal(err)
+	}
+	_ = master.SetReadDeadline(time.Now().Add(5 * time.Second))
+	if _, err = io.ReadFull(master, make([]byte, 1)); err != nil {
+		t.Errorf("the token was used up from another address: %v", err)
+	}
+}
+
+// Only the confirmation lets a stream begin, not whatever comes first.
+func TestAStreamNeedsItsConfirmation(t *testing.T) {
+	r := startReflector(t, generous())
+	code := r.code
+	code.Address = middle(t, code.Address, func(answer []byte) { answer[0] ^= 1 })
+	if stream, err := open(t, code, tcpRequest()).OpenStream(t.Context()); err == nil {
+		_ = stream.Close()
+		t.Error("a stream was opened on another answer than the confirmation")
+	}
 }
 
 // The control connection takes TLS 1.3 only.

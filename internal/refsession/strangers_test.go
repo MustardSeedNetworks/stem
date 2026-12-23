@@ -417,39 +417,71 @@ func TestAnEndlessHelloIsCutOff(t *testing.T) {
 	}
 }
 
-// dropping passes connections on to address, but closes the first drops test streams
-// once they have sent their token, as a reflector with no place left does.
-func dropping(t *testing.T, address string, drops int32) string {
+// relay passes connections on to address. It closes those that refuse says no to, by
+// the first byte they send, and gives change, if set, the first answer on each test
+// stream.
+func relay(t *testing.T, address string, refuse func(first byte) bool, change func(answer []byte)) string {
 	t.Helper()
 	ln, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = ln.Close() })
-	var left atomic.Int32
-	left.Store(drops)
+	pass := func(near net.Conn) {
+		defer func() { _ = near.Close() }()
+		buffer := make([]byte, 4096)
+		n, readErr := near.Read(buffer)
+		if readErr != nil || refuse(buffer[0]) {
+			return
+		}
+		far, dialErr := (&net.Dialer{}).DialContext(t.Context(), "tcp", address)
+		if dialErr != nil {
+			return
+		}
+		defer func() { _ = far.Close() }()
+		stream := buffer[0] == 'S'
+		_, _ = far.Write(buffer[:n])
+		go func() {
+			answer := make([]byte, 4096)
+			got, answerErr := far.Read(answer)
+			if answerErr != nil {
+				_ = near.Close()
+				return
+			}
+			if stream && change != nil {
+				change(answer[:got])
+			}
+			_, _ = near.Write(answer[:got])
+			_, _ = io.Copy(near, far)
+			_ = near.Close()
+		}()
+		_, _ = io.Copy(far, near)
+	}
 	go func() {
 		for {
 			near, acceptErr := ln.Accept()
 			if acceptErr != nil {
 				return
 			}
-			go func() {
-				first := make([]byte, 4096)
-				n, readErr := near.Read(first)
-				far, dialErr := (&net.Dialer{}).DialContext(t.Context(), "tcp", address)
-				if readErr != nil || dialErr != nil || (first[0] == 'S' && left.Add(-1) >= 0) {
-					_ = near.Close()
-					return
-				}
-				_, _ = far.Write(first[:n])
-				go func() { _, _ = io.Copy(near, far) }()
-				_, _ = io.Copy(far, near)
-				_ = far.Close()
-			}()
+			go pass(near)
 		}
 	}()
 	return ln.Addr().String()
+}
+
+// dropping closes the first drops test streams once they have sent their token, as a
+// reflector with no place left does.
+func dropping(t *testing.T, address string, drops int32) string {
+	t.Helper()
+	var left atomic.Int32
+	left.Store(drops)
+	return relay(t, address, func(first byte) bool { return first == 'S' && left.Add(-1) >= 0 }, nil)
+}
+
+// middle changes the first answer on each test stream.
+func middle(t *testing.T, address string, change func(answer []byte)) string {
+	t.Helper()
+	return relay(t, address, func(byte) bool { return false }, change)
 }
 
 func TestAStreamThatWasDroppedIsOpenedAgain(t *testing.T) {
