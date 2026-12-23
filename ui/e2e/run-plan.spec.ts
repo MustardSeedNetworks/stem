@@ -67,7 +67,11 @@ test.describe('run plan', () => {
       })
       .toEqual(['rfc2544_throughput', 'rfc2544_latency']);
 
-    // The second step running after the first passed is the ordering claim.
+    // The second step running after the first ended is the ordering claim; a
+    // first step that fails skips the second. A busy machine cannot always drive
+    // the link to its limit, and the search is then inconclusive: how fast the
+    // machine is, is not this test's business (tests/c/test_search_host_loss.c
+    // proves that a search passes, on a clock of its own).
     // Polled as one snapshot, so both statuses come from the same answer.
     let snapshot: Stats | undefined;
     await expect
@@ -78,12 +82,10 @@ test.describe('run plan', () => {
         },
         { timeout: 120_000, intervals: [250] },
       )
-      .toEqual(['passed', 'running']);
+      .toEqual([expect.stringMatching(/^(passed|inconclusive)$/), 'running']);
     expect(snapshot?.testStatus).toBe('running');
 
-    // ...and the step that passed measured something on the wire. With the
-    // reflector stopped it still reports passed, at 0 pps (#1466), so this is
-    // the assertion that fails on that bench, not the one above.
+    // ...and the first step measured something on the wire.
     const sweep = snapshot?.steps?.[0]?.result?.data as {
       frameSize: number;
       data: { maxRatePPS: number };
@@ -94,12 +96,15 @@ test.describe('run plan', () => {
     }
 
     // The page renders the same plan the daemon published.
-    await expect(page.getByTestId('run-plan-step-0')).toHaveAttribute('data-status', 'passed');
+    await expect(page.getByTestId('run-plan-step-0')).toHaveAttribute(
+      'data-status',
+      snapshot?.steps?.[0]?.status ?? '',
+    );
     await expect(page.getByTestId('run-plan-step-1')).toHaveAttribute('data-status', 'running');
 
     // The second step finishes in the same run.
     const done = await runSteps(page, suiteId, 60_000);
-    expect(done[0]?.status).toBe('passed');
+    expect(done[0]?.status).toBe(snapshot?.steps?.[0]?.status);
     // The live step list closes with the run; the results card keeps the plan.
     await expect(page.getByTestId('run-plan-result-1')).toHaveAttribute(
       'data-status',
