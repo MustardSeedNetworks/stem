@@ -242,7 +242,7 @@ ALWAYS_INLINE bool is_ito_packet(const uint8_t *data, uint32_t len,
     }
 
     /* Stem test master signatures - at offset 0 */
-    if (filter == SIG_FILTER_ALL || filter == SIG_FILTER_CUSTOM) {
+    if (filter == SIG_FILTER_ALL || filter == SIG_FILTER_CUSTOM || filter == SIG_FILTER_MSN) {
         if (is_test_master_signature(custom_sig)) {
             DEBUG_LOG("Test master packet matched! len=%u", len);
             return true;
@@ -258,14 +258,6 @@ ALWAYS_INLINE bool is_ito_packet(const uint8_t *data, uint32_t len,
     if (filter == SIG_FILTER_Y1564 && memcmp(custom_sig, Y1564_SIGNATURE, Y1564_SIG_LEN) == 0) {
         DEBUG_LOG("Y.1564 packet matched! len=%u", len);
         return true;
-    }
-
-    /* MSN signature (Mustard Seed Networks) - at offset 0 */
-    if (filter == SIG_FILTER_ALL || filter == SIG_FILTER_CUSTOM || filter == SIG_FILTER_MSN) {
-        if (memcmp(custom_sig, CUSTOM_SIG_MSN, CUSTOM_SIG_LEN) == 0) {
-            DEBUG_LOG("MSN packet matched! len=%u", len);
-            return true;
-        }
     }
 
     return false;
@@ -785,12 +777,12 @@ sig_type_t get_ito_signature_type(const uint8_t *data, uint32_t len)
         return SIG_TYPE_LATENCY;
     }
 
-    /* Custom signatures (RFC2544/Y.1564/MSN tester) - at offset 0 */
+    /* Stem test master signatures - at offset 0 */
     if (memcmp(custom_sig, RFC2544_SIGNATURE, RFC2544_SIG_LEN) == 0) {
         return SIG_TYPE_RFC2544;
     } else if (memcmp(custom_sig, Y1564_SIGNATURE, Y1564_SIG_LEN) == 0) {
         return SIG_TYPE_Y1564;
-    } else if (memcmp(custom_sig, CUSTOM_SIG_MSN, CUSTOM_SIG_LEN) == 0) {
+    } else if (is_test_master_signature(custom_sig)) {
         return SIG_TYPE_MSN;
     }
 
