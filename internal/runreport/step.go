@@ -43,7 +43,7 @@ type sizeRow struct {
 	Data         json.RawMessage  `json:"data"`
 }
 
-// gap is a frame size the step was asked for and has no measurement of.
+// gap is a frame size the step was asked for and a phase has no measurement of.
 type gap struct{ size string }
 
 // page is the section of a phase while it is being written.
@@ -60,6 +60,9 @@ type page struct {
 	verdict modtypes.Verdict
 	reason  string
 	misses  []miss
+	// gaps are the frame sizes the phase has no measurement of. What the others
+	// did does not speak for them.
+	gaps []gap
 	// worst is the worst result the section shows.
 	worst outcome
 }
@@ -74,7 +77,7 @@ func (t *texts) step(stored step) ([]section, error) {
 	}
 	rows, gaps := t.measurements(stored)
 	verdict, reason := stored.concluded()
-	if verdict == modtypes.VerdictPass && (stored.Status != statusPassed || len(gaps) > 0) {
+	if verdict == modtypes.VerdictPass && stored.Status != statusPassed {
 		return nil, ErrInconsistent
 	}
 	pages := make([]*page, 0, len(phases))
@@ -87,8 +90,16 @@ func (t *texts) step(stored step) ([]section, error) {
 			figure:  t.say("figure.none"),
 		}
 		p.section.Heading = p.section.name
-		p.describe(phase, stored, gaps)
-		if err := p.fill(phase, stored, rows, previous); err != nil {
+		measured := rows
+		if phase.part != "" {
+			var err error
+			if measured, p.gaps, err = partRows(rows, phase.part); err != nil {
+				return nil, err
+			}
+		}
+		p.gaps = append(p.gaps, gaps...)
+		p.describe(phase, stored)
+		if err := p.fill(phase, stored, measured, previous); err != nil {
 			return nil, err
 		}
 		previous = p.section.verdict
@@ -121,7 +132,7 @@ func lowerFirst(text string) string {
 	return strings.ToLower(text[:1]) + text[1:]
 }
 
-func (p *page) describe(phase phase, stored step, gaps []gap) {
+func (p *page) describe(phase phase, stored step) {
 	p.field("field.method", p.method(phase.testType, "Sends"))
 	p.field("field.verdict", p.method(phase.testType, "Verdict"))
 	p.field("field.standard", p.method(phase.testType, "Standard"))
@@ -130,13 +141,21 @@ func (p *page) describe(phase phase, stored step, gaps []gap) {
 			p.field("setting."+cmp.Or(setting.label, setting.name), value)
 		}
 	}
-	if len(gaps) > 0 && stored.Status != statusSkipped {
-		names := make([]string, len(gaps))
-		for i, gap := range gaps {
-			names[i] = gap.size
-		}
-		p.field("field.noResult", strings.Join(names, ", "))
+	if names := p.gapNames(); names != "" && stored.Status != statusSkipped {
+		p.field("field.noResult", names)
 	}
+}
+
+// gapNames names the phase's gaps, except the only measurement of a step that
+// ran no frame sizes, which has no name.
+func (p *page) gapNames() string {
+	var names []string
+	for _, gap := range p.gaps {
+		if gap.size != "" {
+			names = append(names, gap.size)
+		}
+	}
+	return strings.Join(names, ", ")
 }
 
 func (p *page) field(label, value string) {
@@ -159,15 +178,9 @@ func (p *page) fill(phase phase, stored step, rows []row, previous modtypes.Verd
 	if stored.Result != nil {
 		p.criteria = stored.Result.Criteria
 	}
-	if phase.part != "" {
-		var err error
-		if rows, err = partRows(rows, phase.part); err != nil {
-			return err
-		}
-		if len(rows) == 0 && p.judged && previous != modtypes.VerdictPass {
-			p.section.Verdict = p.texts.verdict("", statusSkipped, p.say("reason.phaseNotRun"))
-			return nil
-		}
+	if phase.part != "" && len(rows) == 0 && p.judged && previous != modtypes.VerdictPass {
+		p.section.Verdict = p.texts.verdict("", statusSkipped, p.say("reason.phaseNotRun"))
+		return nil
 	}
 	if len(rows) > 0 {
 		if err := phase.show(p, rows); err != nil {
@@ -179,12 +192,32 @@ func (p *page) fill(phase phase, stored step, rows []row, previous modtypes.Verd
 	// what was left out may belong to either.
 	if phase.part != "" && len(rows) > 0 && p.judged {
 		verdict, reason = p.verdict, p.reason
+		if len(p.gaps) > 0 && stored.Result.Verdict != modtypes.VerdictPass {
+			p.concludePartly(verdict, reason, previous)
+			return nil
+		}
 	}
-	if verdict == modtypes.VerdictPass && p.worst != met {
+	if verdict == modtypes.VerdictPass && (p.worst != met || len(rows) == 0 || len(p.gaps) > 0) {
 		return ErrInconsistent
 	}
 	p.conclude(verdict, reason)
 	return nil
+}
+
+// concludePartly gives its verdict to a phase that did not run at every frame
+// size. Whatever it did at the others, it is not a pass.
+func (p *page) concludePartly(verdict modtypes.Verdict, reason string, previous modtypes.Verdict) {
+	missing := p.say("reason.sizesNotRun", "sizes", p.gapNames())
+	if previous != modtypes.VerdictPass {
+		missing += " " + p.say("reason.phaseNotRun")
+	}
+	if verdict != modtypes.VerdictPass {
+		p.conclude(verdict, reason)
+		p.section.Verdict.Reason += " " + missing
+		return
+	}
+	p.conclude(modtypes.VerdictInconclusive, "")
+	p.section.Verdict.Reason = missing
 }
 
 // conclude gives the section its verdict. The reason is the limits that were
@@ -204,7 +237,7 @@ func (p *page) conclude(verdict modtypes.Verdict, reason string) {
 		text = p.recordedReason(reason)
 	}
 	// Part of a test's figures is not its main figure.
-	if verdict == "" || verdict == modtypes.VerdictError {
+	if verdict == "" || verdict == modtypes.VerdictError || len(p.gaps) > 0 {
 		p.section.figure = p.say("figure.none")
 	}
 	p.section.Verdict = p.texts.verdict(verdict, p.section.status, text)
@@ -291,25 +324,27 @@ func isNull(data json.RawMessage) bool {
 	return len(data) == 0 || bytes.Equal(bytes.TrimSpace(data), []byte("null"))
 }
 
-// partRows is one phase's half of each measurement that has it. A half that did
-// not run is stored as null.
-func partRows(rows []row, part string) ([]row, error) {
+// partRows is one phase's half of each measurement that has it, and the frame
+// sizes of those that do not. A half that did not run is stored as null.
+func partRows(rows []row, part string) ([]row, []gap, error) {
 	var parts []row
+	var gaps []gap
 	for _, whole := range rows {
 		var halves map[string]json.RawMessage
 		if err := json.Unmarshal(whole.data, &halves); err != nil {
-			return nil, ErrOtherVersion
+			return nil, nil, ErrOtherVersion
 		}
 		half, ok := halves[part]
 		if !ok {
-			return nil, ErrOtherVersion
+			return nil, nil, ErrOtherVersion
 		}
 		if isNull(half) {
+			gaps = append(gaps, gap{whole.size})
 			continue
 		}
 		parts = append(parts, row{size: whole.size, data: half})
 	}
-	return parts, nil
+	return parts, gaps, nil
 }
 
 // decode reads a stored measurement into the type this version writes for it,

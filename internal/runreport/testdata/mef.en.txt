@@ -57,6 +57,7 @@ Pass or fail: Passes when the run is within your FLR, MFD and FDR limits.
 Standard: The metrics of MEF 48.1 section 10.1.3.
 CIR: 100 Mbit/s
 Duration: 900 s
+No result for: 1518 bytes
 
 ## What these tests do not show
 MEF service configuration: Not a certification, or a test of the EIR, bandwidth profiles, classes of service, the frame delay percentile or inter-frame delay variation. The MEF metrics are one-way; these are round trips.

@@ -243,12 +243,14 @@ func checkStep(
 	}
 	unjudged := verdict == "" || verdict == modtypes.VerdictError
 	passes := 0
-	var text strings.Builder
 	for i, section := range sections {
 		says := sectionSays(section)
-		text.WriteString(says)
-		if checkSection(t, name, section, rows[i]) {
+		passed := checkSection(t, name, section, rows[i])
+		if passed {
 			passes++
+		}
+		if step.Status != "skipped" && step.TestType != "udp_probe" {
+			checkSizes(t, name, section, passed, sizes)
 		}
 		if unjudged && (strings.Contains(says, "| Pass\n") || rows[i].Cells[1] != "–") {
 			t.Errorf("%s: %s has a result of a test that ended in an error:\n%s", name, section.Heading, says)
@@ -257,11 +259,19 @@ func checkStep(
 	if all := passes == len(sections); all != (verdict == modtypes.VerdictPass) || unjudged && passes > 0 {
 		t.Errorf("%s is %q, and %d of its %d sections say PASS", name, verdict, passes, len(sections))
 	}
-	if step.Status != "skipped" && step.TestType != "udp_probe" {
-		for _, size := range sizes {
-			if !strings.Contains(text.String(), size) {
-				t.Errorf("%s does not name %s:\n%s", name, size, text.String())
-			}
+}
+
+// checkSizes holds that a section names every frame size it was asked for, and
+// passes only with a measurement of each.
+func checkSizes(t *testing.T, name string, section report.Section, passed bool, sizes []string) {
+	t.Helper()
+	measured := sectionSays(report.Section{Tables: section.Tables})
+	for _, size := range sizes {
+		if !strings.Contains(sectionSays(section), size) {
+			t.Errorf("%s: %s does not name %s:\n%s", name, section.Heading, size, sectionSays(section))
+		}
+		if passed && !strings.Contains(measured, size) {
+			t.Errorf("%s: %s says PASS without a measurement of %s:\n%s", name, section.Heading, size, measured)
 		}
 	}
 }

@@ -57,6 +57,7 @@ Aprobado o fallido: Se aprueba cuando la ejecución está dentro de sus límites
 Norma: Las métricas de MEF 48.1, sección 10.1.3.
 CIR: 100 Mbit/s
 Duración: 900 s
+Sin resultado para: 1518 bytes
 
 ## Lo que estas pruebas no demuestran
 Configuración del servicio MEF: No es una certificación, ni una prueba del EIR, de los perfiles de ancho de banda, de las clases de servicio, del percentil del retardo de trama ni de la variación del retardo entre tramas. Las métricas de MEF son en un solo sentido; estas son de ida y vuelta.

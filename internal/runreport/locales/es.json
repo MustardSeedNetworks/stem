@@ -162,6 +162,7 @@
   "reason.none": "La ejecución no registró ningún motivo.",
   "reason.phaseNotRun": "Esta prueba solo se ejecuta si se aprueba la anterior.",
   "reason.recorded": "Motivo registrado por Stem, en inglés: {{reason}}",
+  "reason.sizesNotRun": "Sin resultado para {{sizes}}.",
   "reason.skipped": "La ejecución terminó antes de esta prueba.",
   "reason.test": "{{test}}: {{reason}}",
   "result.fail": "No cumple",

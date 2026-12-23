@@ -162,6 +162,7 @@
   "reason.none": "The run recorded no reason.",
   "reason.phaseNotRun": "This test runs only when the one before it passes.",
   "reason.recorded": "{{reason}}",
+  "reason.sizesNotRun": "No result for {{sizes}}.",
   "reason.skipped": "The run ended before this test.",
   "reason.test": "{{test}}: {{reason}}",
   "result.fail": "Fail",

@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/MustardSeedNetworks/stem/internal/api"
 	"github.com/MustardSeedNetworks/stem/internal/report"
 	"github.com/MustardSeedNetworks/stem/internal/runreport"
 	"github.com/MustardSeedNetworks/stem/internal/runstore"
@@ -239,6 +240,28 @@ func TestBuildRefusesARecordItCannotRead(t *testing.T) {
 	unmet := y1564Config()
 	unmet.Steps[3].FLRPass = false
 	contradictory := y1564Run(t, unmet)
+	probe := fixtures()["udp_probe"][0]
+	unmeasured := record(t, probe)
+	var result api.TestResultResponse
+	if err := json.Unmarshal(unmeasured.Result, &result); err != nil {
+		t.Fatal(err)
+	}
+	result.Verdict, result.Steps[0].Status = modtypes.VerdictPass, "passed"
+	result.Steps[0].Result.Verdict, result.Steps[0].Result.Data = modtypes.VerdictPass, nil
+	unmeasured.Verdict = string(modtypes.VerdictPass)
+	encoded, err := json.Marshal(result)
+	if err != nil {
+		t.Fatal(err)
+	}
+	unmeasured.Result = encoded
+	throughput := fixtures()["rfc2544_throughput"][0]
+	throughput.config = rfc2544(64, 512, 1518)
+	throughput.sizes = []sized{throughput.sizes[1], throughput.sizes[1]}
+	throughput.sizes[0].FrameSize = 64
+	sizeLeftOut := record(t, throughput)
+	service := fixtures()["y1564"][0]
+	service.sizes = []sized{phaseSize(1518, y1564Phases(passes, notRun))}
+	halfRun := record(t, service)
 	oversized := y1564Run(t, y1564Config())
 	oversized.Result = append(oversized.Result, bytes.Repeat([]byte(" "), 1<<20)...)
 
@@ -269,6 +292,9 @@ func TestBuildRefusesARecordItCannotRead(t *testing.T) {
 			edit(`"status":"passed"`, `"status":"running"`),
 			runreport.ErrInconsistent,
 		},
+		{"a throughput pass with no result for one of its sizes", sizeLeftOut, runreport.ErrInconsistent},
+		{"a pass that measured nothing", unmeasured, runreport.ErrInconsistent},
+		{"a pass of a service whose performance test did not run", halfRun, runreport.ErrInconsistent},
 		{"a pass of a service with a limit it missed", contradictory, runreport.ErrInconsistent},
 		{"a reflector's run", reflector, runreport.ErrNotReportable},
 		{"more results than a report can hold", oversized, runreport.ErrTooLarge},
@@ -276,8 +302,8 @@ func TestBuildRefusesARecordItCannotRead(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			if _, err := runreport.Build(tt.stored, options(runreport.English)); !errors.Is(err, tt.want) {
-				t.Errorf("err = %v, want %v", err, tt.want)
+			if _, buildErr := runreport.Build(tt.stored, options(runreport.English)); !errors.Is(buildErr, tt.want) {
+				t.Errorf("err = %v, want %v", buildErr, tt.want)
 			}
 		})
 	}

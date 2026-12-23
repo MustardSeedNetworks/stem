@@ -103,6 +103,9 @@ func (p *page) limits(all ...*limit) {
 		} else {
 			l.result = notJudged
 		}
+		if l.result == met && len(p.gaps) > 0 {
+			l.result = unsure // it was not checked at every frame size
+		}
 		rows = append(rows, p.row(l.result, p.say("limit."+l.name), allowed, worst))
 		if l.result == failed {
 			p.misses = append(p.misses, miss{at: l.at, text: p.say("miss."+l.name, "worst", worst, "allowed", allowed)})

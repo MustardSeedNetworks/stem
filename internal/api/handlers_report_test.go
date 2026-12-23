@@ -3,6 +3,7 @@
 package api_test
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -292,5 +293,35 @@ func TestPlanWithTooManyTestsIsRefused(t *testing.T) {
 		"at most 50 tests",
 	) {
 		t.Errorf("refusal = %+v", body)
+	}
+}
+
+// A request waits while another report is being made. One whose caller leaves
+// meanwhile ends with nothing made, and one that stays gets its report.
+func TestReportWaitsForTheOneBeingMade(t *testing.T) {
+	records := api.CaptureLogText(t)
+	s, token, iface := reportServer(t, throughput)
+	id := runOnce(t, s, token, iface, "rfc2544_throughput")
+	ask := func(ctx context.Context) *httptest.ResponseRecorder {
+		req := httptest.NewRequestWithContext(ctx, http.MethodPost, "/api/v1/runs/"+id+"/report",
+			strings.NewReader(plainReport))
+		authorizeWithCSRF(t, s, req, token)
+		w := httptest.NewRecorder()
+		s.ServeHTTP(w, req)
+		return w
+	}
+
+	end := s.TakeReportTurn(t)
+	gone, leave := context.WithCancel(t.Context())
+	leave()
+	if w := ask(gone); w.Body.Len() != 0 || strings.Contains(records(), "run.report_made") {
+		t.Errorf("a report was made out of turn: %d bytes", w.Body.Len())
+	}
+
+	answer := make(chan *httptest.ResponseRecorder, 1)
+	go func() { answer <- ask(t.Context()) }()
+	end()
+	if w := <-answer; w.Code != http.StatusOK || !strings.HasPrefix(w.Body.String(), "%PDF-") {
+		t.Errorf("after the turn: status %d", w.Code)
 	}
 }
