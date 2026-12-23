@@ -19,6 +19,7 @@ import (
 
 	"github.com/MustardSeedNetworks/stem/internal/auth"
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
+	"github.com/MustardSeedNetworks/stem/internal/updatepolicy"
 )
 
 const setupCommandName = "setup"
@@ -136,6 +137,11 @@ func runSetup(ctx context.Context, opts setupOptions, dataDir string, stdin io.R
 // a missing choice reads as on, so saving after would leave a moment in which
 // an Off install could call out.
 func claimDataDir(ctx context.Context, dataDir, username, plaintext string, updates setupcode.Updates) error {
+	// An update that was cut off can leave the credentials missing here, and a
+	// claim would then make a second administrator.
+	if err := update.CheckState(updatepolicy.Product(), dataDir); err != nil {
+		return err
+	}
 	if err := actAsDataDirOwner(dataDir); err != nil {
 		return err
 	}

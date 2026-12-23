@@ -225,3 +225,17 @@ func TestRunSetup_RefusesWhileTheDaemonHoldsTheDataDirectory(t *testing.T) {
 		t.Errorf("the store was written while the daemon held the directory: %v", accountErr)
 	}
 }
+
+func TestSetupRefusesHalfReplacedData(t *testing.T) {
+	dataDir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dataDir, update.MixedName), []byte("{}"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	err := claimDataDir(t.Context(), dataDir, "admin", "a long enough passphrase", setupcode.UpdatesOff)
+	if !errors.Is(err, update.ErrStateMixed) {
+		t.Fatalf("claimDataDir = %v, want ErrStateMixed", err)
+	}
+	if entries, readErr := os.ReadDir(dataDir); readErr != nil || len(entries) != 1 {
+		t.Errorf("the refused setup left %v in the data directory (%v)", entries, readErr)
+	}
+}
