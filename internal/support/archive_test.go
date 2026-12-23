@@ -226,6 +226,30 @@ func TestRestoreRoundTrip(t *testing.T) {
 // package, so where it lives cannot drift from what a backup carries.
 // Runs are records of measurements: a restore adds the backup's to the ones made
 // since, and one that both have is not doubled.
+func TestTwoRestoresInOneSecondKeepBothPreviousStates(t *testing.T) {
+	dir := t.TempDir()
+	writeTree(t, dir, managedFiles())
+	var archive bytes.Buffer
+	if err := support.Backup(dir, &archive); err != nil {
+		t.Fatal(err)
+	}
+	var kept []string
+	for range 2 {
+		previous, err := support.Restore(bytes.NewReader(archive.Bytes()), dir, restoreTime())
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = os.RemoveAll(previous) })
+		if _, err = os.Stat(filepath.Join(previous, "auth")); err != nil {
+			t.Errorf("the kept state: %v", err)
+		}
+		kept = append(kept, previous)
+	}
+	if kept[0] == kept[1] {
+		t.Errorf("both restores kept their previous state at %s", kept[0])
+	}
+}
+
 func TestRestoreAddsTheRunsOfTheBackup(t *testing.T) {
 	t.Parallel()
 	source, target := t.TempDir(), t.TempDir()

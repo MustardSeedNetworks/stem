@@ -22,6 +22,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -290,10 +291,7 @@ func Restore(r io.Reader, dataDir string, now time.Time) (string, error) {
 		return "", err
 	}
 
-	previous := filepath.Clean(dataDir) + ".pre-restore-" + now.UTC().Format("20060102T150405Z")
-	if _, statErr := os.Lstat(previous); statErr == nil {
-		return "", fmt.Errorf("%s already exists: a restore ran within the same second", previous)
-	}
+	previous := freeName(filepath.Clean(dataDir) + ".pre-restore-" + now.UTC().Format("20060102T150405Z"))
 	if copyErr := update.CopyState(dataDir, previous); copyErr != nil {
 		_ = os.RemoveAll(previous)
 		return "", fmt.Errorf("keep a copy of the current state: %w", copyErr)
@@ -366,4 +364,16 @@ func removeStale(root *os.Root, swap *supportbundle.Swap, kept []string) error {
 		}
 	}
 	return nil
+}
+
+// freeName returns path, or path with the first number behind it that nothing
+// has: two restores within a second would share one name.
+func freeName(path string) string {
+	name := path
+	for n := 2; ; n++ {
+		if _, err := os.Lstat(name); err != nil {
+			return name
+		}
+		name = path + "-" + strconv.Itoa(n)
+	}
 }
