@@ -287,10 +287,11 @@ func TestTwoRestoresInOneSecondKeepBothPreviousStates(t *testing.T) {
 	}
 	var kept []string
 	for range 2 {
-		previous, err := support.Restore(bytes.NewReader(archive.Bytes()), dir, restoreTime())
+		restored, err := support.Restore(bytes.NewReader(archive.Bytes()), dir, restoreTime())
 		if err != nil {
 			t.Fatal(err)
 		}
+		previous := restored.Previous
 		t.Cleanup(func() { _ = os.RemoveAll(previous) })
 		if _, err = os.Stat(filepath.Join(previous, "auth")); err != nil {
 			t.Errorf("the kept state: %v", err)
