@@ -55,7 +55,13 @@ describe('RunReportDialog', () => {
   it('asks for the report as chosen, saves it under its name and closes', async () => {
     const names = saved();
     const onClose = vi.fn();
-    render(<RunReportDialog endpoint="/api/v1/runs/run-1/report" onClose={onClose} />);
+    render(
+      <RunReportDialog
+        endpoint="/api/v1/runs/run-1/report"
+        subject="udp_probe"
+        onClose={onClose}
+      />,
+    );
 
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Language' }), 'Español');
     await userEvent.type(screen.getByRole('textbox', { name: 'Customer' }), 'Example Clinic');
@@ -70,7 +76,11 @@ describe('RunReportDialog', () => {
   it('starts on Letter, remembers A4, and keeps nothing else', async () => {
     saved();
     const first = render(
-      <RunReportDialog endpoint="/api/v1/runs/run-1/report" onClose={vi.fn()} />,
+      <RunReportDialog
+        endpoint="/api/v1/runs/run-1/report"
+        subject="udp_probe"
+        onClose={vi.fn()}
+      />,
     );
     expect(screen.getByRole('combobox', { name: 'Paper size' })).toHaveDisplayValue('Letter');
     await userEvent.type(screen.getByRole('textbox', { name: 'Site' }), 'Riverside');
@@ -78,14 +88,26 @@ describe('RunReportDialog', () => {
     await userEvent.click(create());
     first.unmount();
 
-    render(<RunReportDialog endpoint="/api/v1/runs/run-2/report" onClose={vi.fn()} />);
+    render(
+      <RunReportDialog
+        endpoint="/api/v1/runs/run-2/report"
+        subject="udp_probe"
+        onClose={vi.fn()}
+      />,
+    );
     expect(screen.getByRole('combobox', { name: 'Paper size' })).toHaveDisplayValue('A4');
     expect(screen.getByRole('textbox', { name: 'Site' })).toHaveValue('');
   });
 
   it('starts in the language of the interface', async () => {
     await i18n.changeLanguage('es');
-    render(<RunReportDialog endpoint="/api/v1/runs/run-1/report" onClose={vi.fn()} />);
+    render(
+      <RunReportDialog
+        endpoint="/api/v1/runs/run-1/report"
+        subject="udp_probe"
+        onClose={vi.fn()}
+      />,
+    );
     expect(screen.getByRole('dialog', { name: 'Crear un informe en PDF' })).toBeVisible();
     expect(screen.getByRole('combobox', { name: 'Idioma' })).toHaveDisplayValue('Español');
     expect(screen.getByRole('combobox', { name: 'Tamaño del papel' })).toHaveDisplayValue('Carta');
@@ -103,7 +125,13 @@ describe('RunReportDialog', () => {
       ),
     );
     const onClose = vi.fn();
-    render(<RunReportDialog endpoint="/api/v1/runs/run-1/report" onClose={onClose} />);
+    render(
+      <RunReportDialog
+        endpoint="/api/v1/runs/run-1/report"
+        subject="udp_probe"
+        onClose={onClose}
+      />,
+    );
     await userEvent.click(create());
 
     const error = await screen.findByTestId('run-report-error');
@@ -112,10 +140,49 @@ describe('RunReportDialog', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  it('says what it is a report of', () => {
+    render(<RunReportDialog endpoint="/x" subject="mef · 22/12/2026" onClose={vi.fn()} />);
+    expect(screen.getByRole('dialog')).toHaveTextContent('mef · 22/12/2026');
+  });
+
+  it('marks the refused field, explains it and puts the cursor in it', async () => {
+    authFetch.mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          code: 'invalid_input',
+          message: 'The report cannot print every character in the site.',
+          hint: 'Write it on one line in Latin, Greek or Cyrillic letters, without emoji.',
+          field: 'site',
+        }),
+        { status: 400, headers: { 'Content-Type': 'application/json' } },
+      ),
+    );
+    render(<RunReportDialog endpoint="/x" subject="udp_probe" onClose={vi.fn()} />);
+    const site = screen.getByRole('textbox', { name: 'Site' });
+    await userEvent.type(site, 'Clinic');
+    await userEvent.click(create());
+
+    await waitFor(() => expect(site).toBeInvalid());
+    expect(site).toHaveFocus();
+    expect(site).toHaveAccessibleDescription(/cannot print every character in the site/);
+    expect(screen.getByRole('textbox', { name: 'Customer' })).toBeValid();
+
+    authFetch.mockImplementation(() => new Promise(() => undefined));
+    await userEvent.click(create());
+    expect(site).toBeValid();
+  });
+
   it('says how to get Pro instead of asking the daemon', async () => {
     license.features = ['reflector'];
-    render(<RunReportDialog endpoint="/api/v1/runs/run-1/report" onClose={vi.fn()} />);
+    render(
+      <RunReportDialog
+        endpoint="/api/v1/runs/run-1/report"
+        subject="udp_probe"
+        onClose={vi.fn()}
+      />,
+    );
     expect(screen.getByTestId('run-report-needs-pro')).toHaveTextContent('Settings > License');
+    expect(screen.getByTestId('run-report-needs-pro')).not.toHaveTextContent('trial');
     expect(create()).toBeDisabled();
     await userEvent.type(screen.getByRole('textbox', { name: 'Customer' }), 'x{Enter}');
     expect(authFetch).not.toHaveBeenCalled();
@@ -124,7 +191,13 @@ describe('RunReportDialog', () => {
   it('leaves the decision to the daemon while the license is unknown', () => {
     license.features = [];
     license.known = false;
-    render(<RunReportDialog endpoint="/api/v1/runs/run-1/report" onClose={vi.fn()} />);
+    render(
+      <RunReportDialog
+        endpoint="/api/v1/runs/run-1/report"
+        subject="udp_probe"
+        onClose={vi.fn()}
+      />,
+    );
     expect(create()).toBeEnabled();
   });
 });

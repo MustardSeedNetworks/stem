@@ -98,7 +98,7 @@
       "circuit": "Circuit",
       "technician": "Technician",
       "needsPro": "PDF reports need a Pro license",
-      "needsProHint": "Activate a Pro key or start the 14-day trial in Settings > License. Your results and their CSV and JSON export stay available without it."
+      "needsProHint": "See Settings > License. Your results and their CSV and JSON export stay available without it."
     }
   },
   "measure": {

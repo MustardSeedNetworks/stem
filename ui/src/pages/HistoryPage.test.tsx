@@ -107,6 +107,25 @@ describe('HistoryPage — list + detail', () => {
     expect(field('Stem version')).toBe('0.55.0');
   });
 
+  it('makes the report of the run that was picked, not of the newest', async () => {
+    daemon.runs = [noVerdict, passed];
+    captureDownloads();
+    const fetched = vi.spyOn(daemon, 'fetch');
+    await renderHistory();
+    await userEvent.click(row(/RFC 2544 throughput/));
+    await userEvent.click(within(detail()).getByRole('button', { name: 'Create report' }));
+    const dialog = screen.getByRole('dialog', { name: 'Create a PDF report' });
+    expect(within(dialog).getByTestId('run-report-subject')).toHaveTextContent(
+      `RFC 2544 throughput · ${new Date('2026-08-17T10:00:00Z').toLocaleString('en')}`,
+    );
+
+    fetched.mockResolvedValue(new Response('%PDF-1.7'));
+    await userEvent.click(within(dialog).getByTestId('run-report-create'));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const asked = fetched.mock.calls.filter(([, init]) => init?.method === 'POST');
+    expect(asked.map(([url]) => url)).toEqual(['/api/v1/runs/passed/report']);
+  });
+
   it('offers a report of the selected run, and none of a reflector run', async () => {
     daemon.runs = [
       passed,

@@ -98,7 +98,7 @@
       "circuit": "Circuito",
       "technician": "Técnico",
       "needsPro": "Los informes en PDF necesitan una licencia Pro",
-      "needsProHint": "Active una clave Pro o inicie la prueba de 14 días en Configuración > Licencia. Sus resultados y su exportación a CSV y JSON siguen disponibles sin ella."
+      "needsProHint": "Consulte Configuración > Licencia. Sus resultados y su exportación a CSV y JSON siguen disponibles sin ella."
     }
   },
   "measure": {

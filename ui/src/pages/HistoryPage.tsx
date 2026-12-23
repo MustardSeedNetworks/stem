@@ -93,7 +93,7 @@ export function HistoryPage(): JSX.Element {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [facet, setFacet] = useState<Facet>('all');
   const [confirm, setConfirm] = useState<'delete' | 'clear' | null>(null);
-  const [reportId, setReportId] = useState<string | null>(null);
+  const [reportOf, setReportOf] = useState<HistoricalResult | null>(null);
   const tableLabels = useTableLabels<HistoricalResult>({
     selectRow: (row) => tCommon('table.selectRow', { name: row.testType }),
   });
@@ -264,7 +264,7 @@ export function HistoryPage(): JSX.Element {
               size="sm"
               className="mb-3"
               data-testid="history-create-report"
-              onClick={(): void => setReportId(selected.id)}
+              onClick={(): void => setReportOf(selected)}
             >
               {t('history.report.open')}
             </Button>
@@ -317,10 +317,11 @@ export function HistoryPage(): JSX.Element {
         </Card>
       ) : null}
 
-      {reportId === null ? null : (
+      {reportOf === null ? null : (
         <RunReportDialog
-          endpoint={runReportEndpoint(reportId)}
-          onClose={(): void => setReportId(null)}
+          endpoint={runReportEndpoint(reportOf.id)}
+          subject={`${reportOf.testType} · ${formatWhen(reportOf.completedAt, locale)}`}
+          onClose={(): void => setReportOf(null)}
         />
       )}
 

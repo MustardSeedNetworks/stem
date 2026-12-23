@@ -10,7 +10,7 @@ import { FormField } from '@mustardseednetworks/ui-shared/FormField';
 import { Input } from '@mustardseednetworks/ui-shared/Input';
 import { Modal } from '@mustardseednetworks/ui-shared/Modal';
 import { Select } from '@mustardseednetworks/ui-shared/Select';
-import { type JSX, useState } from 'react';
+import { type JSX, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLicense } from '../contexts/LicenseContext';
 import { languages } from '../i18n';
@@ -30,10 +30,12 @@ const JOB_DETAILS = ['customer', 'site', 'circuit', 'technician'] as const;
 interface RunReportDialogProps {
   /** The report to make: the URL that answers it. */
   endpoint: string;
+  /** What it is a report of, in words: which test, and when. */
+  subject: string;
   onClose: () => void;
 }
 
-export function RunReportDialog({ endpoint, onClose }: RunReportDialogProps): JSX.Element {
+export function RunReportDialog({ endpoint, subject, onClose }: RunReportDialogProps): JSX.Element {
   const { t, i18n } = useTranslation(['pages', 'common']);
   const { hasFeature, loading, status } = useLicense();
   const [request, setRequest] = useState<RunReportRequest>(() => ({
@@ -42,6 +44,14 @@ export function RunReportDialog({ endpoint, onClose }: RunReportDialogProps): JS
   }));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
+  const errorId = useId();
+  const refused = JOB_DETAILS.find((detail) => detail === error?.field);
+  const refusedInput = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (refused && error) {
+      refusedInput.current?.focus();
+    }
+  }, [refused, error]);
   // A status that is not known is no reason to refuse; the daemon decides.
   const needsPro = !loading && status !== null && !hasFeature(REPORTS_FEATURE);
 
@@ -95,6 +105,9 @@ export function RunReportDialog({ endpoint, onClose }: RunReportDialogProps): JS
           void create();
         }}
       >
+        <p className="font-medium text-text-primary" data-testid="run-report-subject">
+          {subject}
+        </p>
         <p>{t('pages:history.report.intro')}</p>
         {needsPro ? (
           <Alert
@@ -146,6 +159,9 @@ export function RunReportDialog({ endpoint, onClose }: RunReportDialogProps): JS
             {(control) => (
               <Input
                 {...control}
+                {...(refused === detail
+                  ? { ref: refusedInput, 'aria-invalid': true, 'aria-describedby': errorId }
+                  : {})}
                 value={request[detail] ?? ''}
                 maxLength={MAX_JOB_DETAIL}
                 autoComplete="off"
@@ -156,7 +172,9 @@ export function RunReportDialog({ endpoint, onClose }: RunReportDialogProps): JS
             )}
           </FormField>
         ))}
-        <ActionErrorNotice error={error} wrapperTestId="run-report-error" />
+        <div id={errorId}>
+          <ActionErrorNotice error={error} wrapperTestId="run-report-error" />
+        </div>
       </form>
     </Modal>
   );
