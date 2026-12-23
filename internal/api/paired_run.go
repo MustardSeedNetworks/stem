@@ -71,6 +71,13 @@ func (s *Server) openBroadcastSession(cfg *modtypes.TestConfig) (pairedSession, 
 	if err != nil {
 		return nil, fmt.Errorf("read the paired reflector: %w", err)
 	}
+	// The result is recorded under the run's peer, so that is where the paired
+	// reflector has to be, whatever address the code names.
+	_, port, err := net.SplitHostPort(code.Address)
+	if err != nil {
+		return nil, fmt.Errorf("read the paired reflector's address: %w", err)
+	}
+	code.Address = net.JoinHostPort(cfg.Peer, port)
 	iface, err := net.InterfaceByName(cfg.Interface)
 	if err != nil {
 		return nil, fmt.Errorf("read the test interface's address: %w", err)
@@ -136,8 +143,8 @@ func sessionRefused(err error, address string) error {
 	case errors.Is(err, refsession.ErrOtherReflector):
 		host, _, _ := net.SplitHostPort(address)
 		failure.Message = "The reflector at " + host + " is not the one you paired with."
-		failure.Hint = "Its pairing code was replaced, or another device is answering at that address. If you replaced the " +
-			"code, pair again with the new one."
+		failure.Hint = "Enter the paired reflector's address as the peer. If that is its address, its pairing code was " +
+			"replaced or another device is answering there. If you replaced the code, pair again with the new one."
 	case isRefusal && refused.Reason == refsession.ReasonCredentials:
 		failure.Message = "The reflector does not accept this pairing code."
 		failure.Hint = pairAgain
