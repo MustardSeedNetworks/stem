@@ -18,6 +18,9 @@ const SUMMARY_COLUMNS = [
   'startedAt',
   'completedAt',
   'durationMs',
+  'linkSpeedMbps',
+  'linkSpeedSource',
+  'linkSpeedPortMbps',
   'error',
 ] as const;
 
@@ -92,6 +95,9 @@ export function historyToCsv(results: readonly HistoricalResult[]): string {
       r.startedAt,
       r.completedAt,
       r.duration,
+      r.linkSpeed?.mbps,
+      r.linkSpeed?.source,
+      r.linkSpeed?.portMbps,
       r.error,
       ...metricColumns.map((key) => r.metrics?.[key]),
     ]

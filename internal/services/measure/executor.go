@@ -91,6 +91,7 @@ func (e *Executor) Execute(testType string, cfg *modtypes.TestConfig) (*modtypes
 		return modtypes.NewErrorResult(testType, ModuleName, err), err
 	}
 	dpCfg := dataplane.PeerConfig(cfg.Interface, cfg.Peer, cfg.PeerPort)
+	dpCfg.LineRate = cfg.LinkBps
 	if err := e.dp.Configure(&dpCfg); err != nil {
 		return modtypes.NewErrorResult(testType, ModuleName, err),
 			fmt.Errorf("configure measure dataplane: %w", err)

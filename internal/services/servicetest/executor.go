@@ -206,7 +206,7 @@ func (e *Executor) configureContext(cfg *modtypes.TestConfig) error {
 		Interface:      cfg.Interface,
 		Peer:           cfg.Peer,
 		PeerPort:       cfg.PeerPort,
-		LineRate:       0,
+		LineRate:       cfg.LinkBps,
 		AutoDetect:     true,
 		TestType:       0,
 		FrameSize:      0,
@@ -241,7 +241,6 @@ func (e *Executor) buildY1564Service(cfg *modtypes.TestConfig) *dataplane.Y1564S
 		ServiceID:   defaultServiceID,
 		ServiceName: defaultServiceName,
 		SLA: dataplane.Y1564SLA{
-			CIRMbps:         defaultCIRMbps,
 			FDThresholdMs:   defaultFDThresholdMs,
 			FDVThresholdMs:  defaultFDVThresholdMs,
 			FLRThresholdPct: defaultFLRThresholdPct,
@@ -254,6 +253,7 @@ func (e *Executor) buildY1564Service(cfg *modtypes.TestConfig) *dataplane.Y1564S
 		service.FrameSize = cfg.FrameSize
 	}
 	service.Emix = cfg.FrameMix
+	service.SLA.CIRMbps = cfg.DefaultMbps(defaultCIRMbps, wireShare(cfg, service.FrameSize))
 
 	// Extract SLA and service parameters from config.
 	e.extractY1564Params(cfg, service)
@@ -267,7 +267,11 @@ func (e *Executor) buildY1564Service(cfg *modtypes.TestConfig) *dataplane.Y1564S
 func (e *Executor) buildMEFConfig(cfg *modtypes.TestConfig) *dataplane.MEFConfig {
 	mefConfig := &dataplane.MEFConfig{
 		ServiceID: "",
-		CIRMbps:   modtypes.GetFloat64Param(cfg.Params, "cir", defaultCIRMbps),
+		CIRMbps: modtypes.GetFloat64Param(
+			cfg.Params,
+			"cir",
+			cfg.DefaultMbps(defaultCIRMbps, wireShare(cfg, cfg.FrameSize)),
+		),
 		MFDThresholdUs: microsecondsPerMillisecond * modtypes.GetFloat64Param(
 			cfg.Params,
 			"fd_threshold_ms",

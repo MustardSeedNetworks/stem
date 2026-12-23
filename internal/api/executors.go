@@ -19,7 +19,10 @@ import (
 // Default configuration constants for module tests.
 const (
 	defaultFrameSize = 1518 // Default Ethernet frame size (bytes).
-	defaultDuration  = 60   // Default test duration (seconds).
+	// The smallest Ethernet frame, and the smallest standard one that a test's own
+	// payload with its times fits in.
+	smallestFrameSize, smallestTimedFrameSize = 64, 128
+	defaultDuration                           = 60 // Default test duration (seconds).
 )
 
 // testExecutor and executorFactory are the API-layer aliases for the canonical

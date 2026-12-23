@@ -17,8 +17,12 @@ import i18n from '../i18n';
 import { useFormSettingsStore } from '../stores/form-settings-store';
 import type { StopOutcome } from '../stores/test-store';
 import { initialStats } from '../types/api';
+import { defaultPathCheckConfig } from './PathCheckConfigForm';
+import { defaultProbeConfig } from './ProbeConfigForm';
 import { defaultRFC2544Config } from './RFC2544ConfigForm';
+import { defaultRFC6349Config } from './RFC6349ConfigForm';
 import { TestRunControls } from './TestRunControls';
+import { defaultTrafficGenConfig } from './TrafficGenConfigForm';
 import { defaultY1564Config } from './Y1564ConfigForm';
 
 const role = { current: 'test_master' };
@@ -43,6 +47,10 @@ const context = {
   selectedTests: ['rfc2544_throughput'],
   rfc2544Config: defaultRFC2544Config,
   y1564Config: defaultY1564Config,
+  pathCheckConfig: defaultPathCheckConfig,
+  rfc6349Config: defaultRFC6349Config,
+  trafficGenConfig: defaultTrafficGenConfig,
+  probeConfig: defaultProbeConfig,
   onStartTest: (): void => undefined,
   onStopTest: (): void => undefined,
   testProgress: {
@@ -239,5 +247,39 @@ describe('TestRunControls — the target and Stop', () => {
     renderControls({ stats: { ...initialStats, testStatus, currentTest: 'RFC 2544' } });
 
     expect(screen.getByText(text)).toBeInTheDocument();
+  });
+});
+
+describe('the link decides what may run', () => {
+  const ready = { selectedInterface: 'eth0', peer: '192.0.2.2', selectedTests: ['y1564_config'] };
+  const on = (linkSpeed?: { mbps: number; source: 'reported' | 'entered' }) =>
+    [
+      { name: 'eth0', approved: true, ...(linkSpeed ? { linkSpeed } : {}) },
+    ] as unknown as AppContextValue['interfaces'];
+
+  it('keeps Run off until the speed is known', () => {
+    renderControls({ ...ready, interfaces: on() }, ['y1564']);
+    expect(screen.getByTestId('start-test-button')).toBeDisabled();
+    expect(screen.getByTestId('run-blocked-reason')).toHaveTextContent('Enter the speed');
+    expect(screen.getByTestId('link-speed-input')).toBeInTheDocument();
+  });
+
+  it.each([
+    [104, false],
+    [100, true],
+  ])('a CIR of 100 Mbps with 1518-byte frames on %d Mbps', (mbps, blocked) => {
+    const y1564Config = { ...defaultY1564Config, frameSizes: [1518] };
+    renderControls({ ...ready, y1564Config, interfaces: on({ mbps, source: 'reported' }) }, [
+      'y1564',
+    ]);
+    const run = screen.getByTestId('start-test-button');
+    if (blocked) {
+      expect(run).toBeDisabled();
+      expect(screen.getByTestId('run-blocked-reason')).toHaveTextContent(
+        'more than the link carries',
+      );
+    } else {
+      expect(run).toBeEnabled();
+    }
   });
 });

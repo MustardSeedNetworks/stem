@@ -7,15 +7,19 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"reflect"
 	"strings"
 	"time"
 
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 	"github.com/MustardSeedNetworks/roots/pkg/supervise"
 
+	"github.com/MustardSeedNetworks/stem/internal/linkspeed"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 	"github.com/MustardSeedNetworks/stem/internal/packetpath"
 	"github.com/MustardSeedNetworks/stem/internal/services"
+	"github.com/MustardSeedNetworks/stem/internal/services/certify"
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 )
 
@@ -47,6 +51,7 @@ type runPlan struct {
 	PeerPort        uint16
 	Device          runDevice
 	Interface       string
+	Link            linkspeed.Speed // read when the run started
 	StartedBy       requester
 	Steps           []RunPlanStep
 	Current         int
@@ -220,18 +225,40 @@ func (s *Server) executePlanStep(
 	s.activeTestExec = exec
 	s.statsMu.Unlock()
 
+	link := s.watchLink(iface, linkCheckEvery, plan.Link, func() {
+		if cancellable, can := exec.(interface{ Cancel() }); can {
+			cancellable.Cancel()
+		}
+	})
+	response, execErr := s.measureStep(runID, exec, plan, iface, step)
+	if fell := link.finding(); fell != nil {
+		// Whatever the test says of being cut short, this is why.
+		execErr = fell
+	}
+	if response != nil {
+		response.FarEndUnchecked = !certify.NeedsPairing(step.TestType)
+	}
+	return withPacketPath(exec, response), execErr
+}
+
+// measureStep runs a step at each of its frame sizes.
+func (s *Server) measureStep(
+	runID uint64, exec testExecutor, plan *runPlan, iface string, step RunPlanStep,
+) (*TestResultResponse, error) {
 	runs := stepFrameRuns(step)
 	if len(runs) == 0 {
+		if err := s.stillAsFast(iface, plan.Link); err != nil {
+			return nil, err
+		}
 		result, execErr := s.executeOne(exec, plan.Device, step.TestType, plan.moduleConfig(iface, step, frameRun{}))
 		if result == nil {
 			return nil, execErr
 		}
 		response := stepResponse(step, result.Verdict, result.Reason, measured(result.Data))
 		response.Criteria = result.Criteria
-		return withPacketPath(exec, response), execErr
+		return response, execErr
 	}
-	response, execErr := s.executeEachFrameSize(runID, exec, plan, iface, step, runs)
-	return withPacketPath(exec, response), execErr
+	return s.executeEachFrameSize(runID, exec, plan, iface, step, runs)
 }
 
 // packetPathReporter is a test master executor that can say which packet path
@@ -302,6 +329,12 @@ func (s *Server) executeEachFrameSize(
 			return nil, errors.New("run plan cancelled")
 		}
 
+		if err := s.stillAsFast(iface, plan.Link); err != nil {
+			if len(measured.rows) == 0 {
+				return nil, err
+			}
+			return measured.response(step), err
+		}
 		result, execErr := s.executeOne(exec, plan.Device, step.TestType, plan.moduleConfig(iface, step, run))
 		if result != nil {
 			measured.add(run, result)
@@ -454,7 +487,35 @@ func (p *runPlan) moduleConfig(iface string, step RunPlanStep, run frameRun) *mo
 		cfg.FrameSize = run.size
 	}
 	cfg.FrameMix = run.mix
+	if cfg.FrameSize == 0 {
+		cfg.FrameSize = usualFrameSize(step.TestType)
+	}
+	cfg.LinkBps = uint64(math.Round(p.Link.MbpsFor(wireFrameSize(step.TestType, cfg)) * bitsPerMegabit))
 	return cfg
+}
+
+// usualFrameSize is what a test of one frame size sends when nobody chose one.
+func usualFrameSize(testType string) uint32 {
+	switch {
+	case isRFC2889Test(testType):
+		return smallestFrameSize
+	case isTSNTest(testType), isProbeTest(testType):
+		return smallestTimedFrameSize
+	default:
+		return defaultFrameSize
+	}
+}
+
+// wireFrameSize is the mean size of the frames an execution sends.
+func wireFrameSize(testType string, cfg *modtypes.TestConfig) float64 {
+	switch {
+	case cfg.FrameMix != nil:
+		return modtypes.FrameMixMean(cfg.FrameMix)
+	case isPathCheckTest(testType):
+		return certify.PathCheckFrameSize(cfg)
+	default:
+		return float64(cfg.FrameSize)
+	}
 }
 
 func (s *Server) finishPlanStep(
@@ -471,6 +532,10 @@ func (s *Server) finishPlanStep(
 	s.activeTestExec = nil
 	step := &s.runPlan.Steps[index]
 	s.runPlan.StepElapsedSec = int64(time.Since(s.runPlan.StepStarted).Seconds())
+	if errors.Is(err, errLinkFell) {
+		s.stopSlowerRunLocked(step, index, result, err)
+		return false
+	}
 	switch {
 	case result == nil:
 		result = stepResponse(*step, modtypes.VerdictError, stepFailureText(err), nil)
@@ -515,6 +580,30 @@ func (s *Server) finishPlanStep(
 	s.runPlan.Complete++
 	s.testResult = s.planResult("", "Run plan in progress")
 	return true
+}
+
+// stopSlowerRunLocked ends a run at step index, before it sends anything more than its
+// link now carries. That is no fault of what was tested, so the run has no verdict.
+func (s *Server) stopSlowerRunLocked(step *RunPlanStep, index int, result *TestResultResponse, err error) {
+	message := outcomeGeneric.failure().Message
+	if reason, ok := errors.AsType[*apierr.Error](err); ok {
+		message = reason.Message
+	}
+	if result == nil {
+		result = stepResponse(*step, modtypes.VerdictInconclusive, message, nil)
+	}
+	unjudged(result, message)
+	step.Status, step.Result = stepInconclusive, result
+	for later := index + 1; later < len(s.runPlan.Steps); later++ {
+		s.runPlan.Steps[later].Status = stepSkipped
+	}
+	s.testStatus = statusCompleted
+	s.currentTest = ""
+	s.currentRunID = ""
+	s.currentModule = ""
+	s.testResult = s.planResult(modtypes.VerdictInconclusive, message)
+	logging.Warn("Run plan stopped: its link became slower",
+		"suiteId", s.runPlan.ID, "testType", step.TestType, "reason", message)
 }
 
 func (s *Server) cancelRunPlanLocked(message string) {

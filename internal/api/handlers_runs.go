@@ -151,6 +151,9 @@ func (s *Server) recordRunLocked(result *TestResultResponse) {
 		StemCommit:  result.StemCommit,
 		Result:      encoded,
 	}
+	if result.LinkSpeed != nil {
+		record.LinkSpeed = *result.LinkSpeed
+	}
 	if origin.startedBy.probe {
 		s.runEndedLocked(record)
 		return

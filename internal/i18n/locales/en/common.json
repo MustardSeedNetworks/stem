@@ -1,4 +1,18 @@
 {
+  "link": {
+    "speed": {
+      "reported": "{{mbps}} Mbps, reported by the driver",
+      "virtual": "{{mbps}} Mbps, reported by a virtual card",
+      "entered": "{{mbps}} Mbps, entered by the operator"
+    },
+    "limit": {
+      "halfDuplex": "Half duplex: frames come back over the same link, so half its speed counts.",
+      "bondMember": "Bond: a test uses one member, so the slowest active member counts."
+    },
+    "port": "the port reports {{mbps}} Mbps",
+    "tag": "VLAN: each frame carries {{bytes}} more bytes.",
+    "farEndUnchecked": "The far end's link speed was not checked."
+  },
   "app": {
     "title": "Stem",
     "tagline": "Network Performance Testing by Mustard Seed Networks",
@@ -334,7 +348,9 @@
     "noPeer": "Enter the reflector's host or IP to run.",
     "badPort": "Enter a reflector port from 1 to 65535 to run.",
     "noFrameSize": "Tick a frame size to run: only RFC 2544 throughput and latency and the Y.1564 tests can run on a mix alone.",
-    "badSettings": "Correct the settings marked with an error to run."
+    "badSettings": "Correct the settings marked with an error to run.",
+    "noLinkSpeed": "Enter the speed of the interface's link to run.",
+    "aboveLink": "Lower the rate marked with an error to run: it is more than the link carries."
   },
   "progress": {
     "elapsed": "Elapsed: {{time}}",

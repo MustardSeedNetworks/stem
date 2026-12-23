@@ -38,6 +38,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
 	"github.com/MustardSeedNetworks/stem/internal/device"
 	"github.com/MustardSeedNetworks/stem/internal/license"
+	"github.com/MustardSeedNetworks/stem/internal/linkspeed"
 	"github.com/MustardSeedNetworks/stem/internal/pairing"
 	"github.com/MustardSeedNetworks/stem/internal/report"
 	"github.com/MustardSeedNetworks/stem/internal/runstore"
@@ -69,6 +70,7 @@ func stateFiles() []string {
 		pairing.File,
 		"update.json",
 		device.FileName,
+		linkspeed.FileName,
 		report.KeyRelPath,
 	}
 }

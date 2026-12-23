@@ -601,5 +601,20 @@
     "revokeTitle": "Revoke {{name}}?",
     "revokeMessage": "Anything that uses this token stops working at once, and a run it started is stopped. This cannot be undone.",
     "createdOn": "Created {{date}}"
+  },
+  "linkSpeed": {
+    "label": "Link speed (Mbps)",
+    "current": "Link speed: {{speed}}",
+    "virtual": "A virtual card reports a speed of its own making. Enter the path's speed if you know it.",
+    "change": "Change",
+    "clear": "Use the driver's",
+    "save": "Save",
+    "unknown": "This interface does not say how fast its link is, as on many virtual machines, or it has no cable. Connect the cable, or enter the speed to run tests: no test sends more than the link carries.",
+    "lowerOnly": "Enter the path's speed when it is slower than the link. An entry cannot raise what the driver reports.",
+    "atMost": "At most {{mbps}} Mbps on this link.",
+    "above": "This link carries at most {{mbps}} Mbps.",
+    "aboveTotal": "This test sends up to {{total}} Mbps in all, and this link carries at most {{mbps}} Mbps.",
+    "probeAbove": "These frames make {{total}} Mbps, and this link carries at most {{mbps}} Mbps.",
+    "unknownShort": "speed not known"
   }
 }

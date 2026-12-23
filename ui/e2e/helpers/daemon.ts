@@ -32,7 +32,37 @@ export const STUB_INTERFACE = {
   ipv6: '',
   usable: true,
   approved: true,
+  linkSpeed: { mbps: 10000, source: 'reported' },
 };
+
+/**
+ * Chooses the first interface that has a link, and returns its name. Where its driver
+ * reports no speed, as on macOS and in a daemon without a dataplane, this enters one:
+ * no test runs without it, and none runs on an interface that is down.
+ */
+export async function chooseInterface(page: Page): Promise<string> {
+  const select = page.getByTestId('interface-select');
+  const known = page.getByTestId('link-speed');
+  const asked = page.getByTestId('link-speed-input');
+  const refused = page.getByTestId('link-speed-form').getByRole('alert');
+  await known.or(asked).waitFor();
+  const names = await select
+    .locator('option:not([disabled])')
+    .evaluateAll((options) => options.map((option) => (option as HTMLOptionElement).value));
+  for (const name of names) {
+    await select.selectOption(name);
+    await known.or(asked).waitFor();
+    if (await asked.isVisible()) {
+      await asked.fill('1000');
+      await asked.press('Enter');
+      await known.or(refused).waitFor();
+    }
+    if (await known.isVisible()) {
+      return name;
+    }
+  }
+  throw new Error(`none of the daemon's interfaces has a link: ${names.join(', ')}`);
+}
 
 /** Answer the interface list with STUB_INTERFACE. Call before page.goto. */
 export async function stubInterfaces(page: Page): Promise<void> {

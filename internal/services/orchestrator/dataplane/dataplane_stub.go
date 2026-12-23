@@ -747,11 +747,8 @@ func CalcPPS(_ uint64, _ uint32) uint64 {
 	return 0
 }
 
-// LineRateBps is 0: a build with no dataplane paces nothing (stub).
+// LineRateBps is 0: a build with no dataplane asks no driver (stub).
 func LineRateBps(string) uint64 { return 0 }
-
-// ReportedLineRateBps is 0 (stub).
-func ReportedLineRateBps(string) uint64 { return 0 }
 
 // RunProbeTest sends UDP probes (stub).
 func (c *Context) RunProbeTest(_ *ProbeConfig) (*ProbeResult, error) {

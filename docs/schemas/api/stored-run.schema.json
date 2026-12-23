@@ -49,6 +49,9 @@
         "fingerprint": {
           "type": "string"
         },
+        "linkSpeed": {
+          "$ref": "#/$defs/Speed"
+        },
         "startedBy": {
           "type": "string"
         },
@@ -77,6 +80,40 @@
         "duration",
         "stemVersion",
         "stemCommit"
+      ]
+    },
+    "Speed": {
+      "properties": {
+        "mbps": {
+          "type": "number"
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "reported",
+            "virtual",
+            "entered"
+          ]
+        },
+        "limit": {
+          "type": "string",
+          "enum": [
+            "halfDuplex",
+            "bondMember"
+          ]
+        },
+        "tagBytes": {
+          "type": "integer"
+        },
+        "portMbps": {
+          "type": "number"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "mbps",
+        "source"
       ]
     }
   },

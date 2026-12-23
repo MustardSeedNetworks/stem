@@ -19,13 +19,17 @@ import { Input } from '@mustardseednetworks/ui-shared/Input';
 import type { ReactElement } from 'react';
 import { Controller, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
+import { useTestLink } from '../contexts/LinkSpeedContext';
 import { type FrameMixEntry, frameMixMean, supportsFrameMix } from '../forms/frameMix';
 import { EXTENDED_FRAME_SIZE_OPTIONS } from '../forms/frameSizes';
 import { useConfigForm } from '../forms/useConfigForm';
+import { useLoweredDefault } from '../forms/useLoweredDefault';
+import { highestServiceMbps, isAbove, offeredServiceMbps, shownMbps } from '../lib/linkLimits';
 import { hasGroupTests } from '../lib/testGroups';
 import { Y1564ConfigSchema } from '../schemas/configs';
 import { CheckboxField } from './ConfigFormFields';
 import { FrameMixEditor, formatFrameMix } from './FrameMixEditor';
+import { RateLimit } from './RateLimit';
 import { TestSummary } from './TestSummary';
 
 /** Y.1564 service configuration parameters */
@@ -107,8 +111,23 @@ export function Y1564ConfigForm({
   const emix = useWatch({ control, name: 'emix' });
   const { t } = useTranslation(['settings', 'help', 'common']);
 
+  const link = useTestLink();
+  const limit =
+    link === undefined ? undefined : highestServiceMbps(link, { frameSizes, emix }, selectedTests);
+  useLoweredDefault(form, 'cir', defaultY1564Config.cir, limit);
+
   if (!hasY1564Tests) {
     return null;
+  }
+
+  const offered = offeredServiceMbps({ cir, eir, policing, frameSizes }, selectedTests);
+  const aboveCir = offered > cir;
+  let tooMuch: string | undefined;
+  if (limit !== undefined && isAbove(offered, limit)) {
+    const mbps = shownMbps(limit);
+    tooMuch = aboveCir
+      ? t('linkSpeed.aboveTotal', { total: shownMbps(offered), mbps })
+      : t('linkSpeed.above', { mbps });
   }
 
   const toggleFrameSize = (size: number): void => {
@@ -147,7 +166,7 @@ export function Y1564ConfigForm({
           <FormField
             label={t('testConfig.y1564.bandwidth.cir')}
             hint={t('help:tooltips.testConfig.y1564.bandwidth.cirHelp')}
-            error={errors.cir?.message}
+            error={errors.cir?.message ?? (aboveCir ? undefined : tooMuch)}
           >
             {(control) => (
               <Input
@@ -158,13 +177,14 @@ export function Y1564ConfigForm({
               />
             )}
           </FormField>
+          <RateLimit mbps={limit} />
 
           {offersAboveCir ? (
             <>
               <FormField
                 label={t('testConfig.y1564.bandwidth.eir')}
                 hint={t('help:tooltips.testConfig.y1564.bandwidth.eirHelp')}
-                error={errors.eir?.message}
+                error={errors.eir?.message ?? (aboveCir ? tooMuch : undefined)}
               >
                 {(control) => (
                   <Input

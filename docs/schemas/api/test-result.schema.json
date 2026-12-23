@@ -297,6 +297,40 @@
         "status"
       ]
     },
+    "Speed": {
+      "properties": {
+        "mbps": {
+          "type": "number"
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "reported",
+            "virtual",
+            "entered"
+          ]
+        },
+        "limit": {
+          "type": "string",
+          "enum": [
+            "halfDuplex",
+            "bondMember"
+          ]
+        },
+        "tagBytes": {
+          "type": "integer"
+        },
+        "portMbps": {
+          "type": "number"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "mbps",
+        "source"
+      ]
+    },
     "TSNTestConfig": {
       "properties": {
         "duration": {
@@ -417,6 +451,15 @@
         },
         "packetPath": {
           "$ref": "#/$defs/PacketPath"
+        },
+        "linkSpeed": {
+          "$ref": "#/$defs/Speed"
+        },
+        "linkFell": {
+          "type": "boolean"
+        },
+        "farEndUnchecked": {
+          "type": "boolean"
         }
       },
       "additionalProperties": false,

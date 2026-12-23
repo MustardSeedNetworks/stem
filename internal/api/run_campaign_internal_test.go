@@ -26,7 +26,7 @@ func campaignServer(t *testing.T) (*Server, TestStartRequest) {
 		s.stopRun("the test is over", func(runOrigin) bool { return true })
 		s.runWrites.Wait()
 	})
-	s.dataplaneAvailability = func() (bool, string) { return true, "" }
+	s.UseDataplaneAvailabilityForTest(func() (bool, string) { return true, "" })
 	s.UseTestExecutorResolver(func(string) (TestExecutorFactory, bool) {
 		return func(string) (testExecutor, error) {
 			executor := &blockingCancelableExecutor{

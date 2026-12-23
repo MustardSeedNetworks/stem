@@ -99,7 +99,8 @@
       "technician": "Technician",
       "needsPro": "PDF reports need a Pro license",
       "needsProHint": "See Settings > License. Your results and their CSV and JSON export stay available without it."
-    }
+    },
+    "linkSpeed": "Link speed"
   },
   "measure": {
     "description": "Round-trip delay and loss, UDP probe.",

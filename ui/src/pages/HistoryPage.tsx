@@ -30,6 +30,7 @@ import { ActionErrorNotice } from '../components/ActionErrorNotice';
 import { RunReportDialog } from '../components/RunReportDialog';
 import { type ApiError, toActionError } from '../lib/apiError';
 import { downloadFile, exportFileName, historyToCsv, historyToJson } from '../lib/history-export';
+import { linkSpeedText } from '../lib/linkSpeedText';
 import {
   clearRuns,
   deleteRun,
@@ -282,6 +283,10 @@ export function HistoryPage(): JSX.Element {
               { label: t('history.started'), value: formatWhen(selected.startedAt, locale) },
               { label: t('history.completed'), value: formatWhen(selected.completedAt, locale) },
               { label: t('history.interface'), value: selected.interface || '—' },
+              {
+                label: t('history.linkSpeed'),
+                value: selected.linkSpeed ? linkSpeedText(tCommon, selected.linkSpeed) : '—',
+              },
               { label: t('history.peer'), value: peerOf(selected) },
               {
                 label: t('history.startedBy'),
@@ -366,6 +371,9 @@ function StepDetail({ step }: { step: HistoricalStep }): JSX.Element {
         <StatusPill {...stepOutcome(tCommon, step)} />
       </div>
       {step.reason ? <p className="mt-1 text-sm text-text-muted">{step.reason}</p> : null}
+      {step.farEndUnchecked ? (
+        <p className="mt-1 text-sm text-text-muted">{tCommon('link.farEndUnchecked')}</p>
+      ) : null}
       <Measurements title={t('history.criteria')} values={step.criteria} />
       <Measurements title={t('history.metrics')} values={step.metrics} />
     </section>

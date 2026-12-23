@@ -87,12 +87,12 @@ static int real_generator_clears_the_blocking_receive_ceiling(void)
     rfc2544_config_t config;
     rfc2544_default_config(&config);
     snprintf(config.interface, sizeof(config.interface), "lo");
+    config.line_rate  = 10000000000ULL; /* The driver of lo reports none. */
     config.frame_size = FRAME_SIZE_64;
     if (rfc2544_configure(ctx, &config) < 0) {
         rfc2544_cleanup(ctx);
         return fail("rfc2544_configure");
     }
-    ctx->line_rate = 10000000000ULL;
 
     trial_result_t trial;
     int            ret = run_trial(ctx, FRAME_SIZE_64, 50.0, 1, 0, &trial);

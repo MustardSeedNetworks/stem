@@ -6,7 +6,8 @@
 #
 # This installs the package, and has the service run one short test over a veth
 # pair: with libxdp on AF_XDP, without it on AF_PACKET, and on AF_XDP again once
-# it is back, without a restart. Needs sudo, systemd, apt, a CGO build in
+# it is back, without a restart. It also turns pairing on and checks that the port
+# of paired tests answers, and that a link's entered speed decides what starts. Needs sudo, systemd, apt, a CGO build in
 # bin/stem, and a host that has no Stem: it purges the package afterwards.
 set -eu
 
@@ -79,7 +80,8 @@ PY
 go run github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.2 package -f "$run_dir/nfpm.yaml" -p deb -t "$run_dir/stem.deb"
 sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y -q "$run_dir/stem.deb"
 sudo systemctl stop stem
-installed setup --updates off --generate-password >"$run_dir/setup.txt"
+head -c 18 /dev/urandom | base64 >"$run_dir/password"
+installed setup --username admin --updates off --password-stdin <"$run_dir/password" >/dev/null
 sudo systemctl start stem
 wait_ready curl -skf https://127.0.0.1:8444/health/ready
 
@@ -104,6 +106,73 @@ in_netns "$repo_dir/bin/stem" reflect -i "$far" >"$run_dir/reflect.log" 2>&1 &
 installed license --trial
 installed interface approve "$near"
 
+# session_port checks that the installed reflector answers the port of paired tests.
+# The service runs in its data directory without STEM_DATA_DIR, as no other test does.
+session_port() {
+  if ! timeout 5 python3 -c 'import socket; socket.create_connection(("192.0.2.5", 3842), 5)'; then
+    printf '%s: port 3842 does not answer\n' "$1" >&2
+    exit 1
+  fi
+  printf 'ok: %s: port 3842 answers\n' "$1"
+}
+
+python3 - "$run_dir/password" <<'PY'
+import json
+import ssl
+import sys
+import urllib.request
+
+# The service made its own certificate.
+context = ssl._create_unverified_context()
+headers = {"Content-Type": "application/json"}
+
+
+def call(method, path, body=None):
+    request = urllib.request.Request(
+        "https://127.0.0.1:8444" + path,
+        method=method,
+        data=None if body is None else json.dumps(body).encode(),
+        headers=headers,
+    )
+    with urllib.request.urlopen(request, context=context) as answer:
+        return json.load(answer)
+
+
+with open(sys.argv[1], encoding="utf-8") as f:
+    password = f.read().strip()
+login = call("POST", "/api/v1/auth/login", {"username": "admin", "password": password})
+headers["Authorization"] = "Bearer " + login["token"]
+headers["X-Csrf-Token"] = call("GET", "/api/v1/auth/csrf-token")["token"]
+headers["X-Stem-Step-Up"] = call("POST", "/api/v1/auth/step-up", {"password": password})["token"]
+call("POST", "/api/v1/reflector/pairing", {"host": "192.0.2.5"})
+PY
+session_port 'pairing turned on'
+
+# service_at CIR tests a service of that many Mbps, into result.json and test.log.
+service_at() {
+  installed test -t y1564_config -i "$near" --peer "$far_ip" --cir "$1" -d 1 --warmup 0 \
+    --frame-sizes 1518 --json >"$run_dir/result.json" 2>"$run_dir/test.log" || true
+}
+
+# link_speed checks a link entered as 50 Mbps: a service it carries is sent, and one
+# it cannot carry is refused for that reason. The verdict does not matter here.
+link_speed() {
+  service_at 10
+  if ! jq -e 'any(.. | objects | .framesTx // 0; . > 0)' "$run_dir/result.json" >/dev/null; then
+    printf '%s: a service of 10 Mbps was not sent on a link of 50 Mbps\n' "$1" >&2
+    exit 1
+  fi
+  service_at 200
+  if ! grep -q 'a 50 Mbps link carries at most' "$run_dir/result.json" "$run_dir/test.log"; then
+    printf '%s: a service of 200 Mbps was not refused for the 50 Mbps of its link\n' "$1" >&2
+    exit 1
+  fi
+  printf 'ok: %s: 10 Mbps sent, 200 Mbps refused on a link of 50\n' "$1"
+}
+
+installed interface speed "$near" 50
+link_speed 'link speed entered'
+
 # expect WHAT PATH REASON runs a test and compares the path its frames took. The
 # verdict does not matter here.
 expect() {
@@ -127,6 +196,8 @@ if ldconfig -p | grep -q 'libxdp\.so\.1 '; then
 fi
 sudo systemctl restart stem
 wait_ready curl -skf https://127.0.0.1:8444/health/ready
+session_port 'after a restart'
+link_speed 'after a restart'
 installed version
 expect 'without libxdp' af_packet library_missing
 

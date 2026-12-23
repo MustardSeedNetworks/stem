@@ -427,7 +427,12 @@ func (s *Server) listenForSessions(ctx context.Context) (net.Listener, error) {
 func (s *Server) initPairing() {
 	s.pairings = pairing.NewStore(s.dataDir, s.stateTrust)
 	s.reflectorSession = s.openPairedSession
-	sessions := &pairedSessions{reflector: s.runningReflector, halt: s.haltReflector, every: sessionCheckEvery}
+	sessions := &pairedSessions{
+		reflector: s.runningReflector,
+		linkMbps:  s.sessionLinkMbps,
+		halt:      s.haltReflector,
+		every:     sessionCheckEvery,
+	}
 	s.refSessions = refsession.NewHost(refsession.HostConfig{
 		Limits:   refsession.Limits{RateMbps: maxSessionMbps, Duration: maxSessionTime, Streams: maxSessionStreams},
 		Observer: sessions,

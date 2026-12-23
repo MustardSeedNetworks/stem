@@ -13,6 +13,7 @@ import { type ReactNode, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useInterfaceChoice } from '../hooks/useInterfaceChoice';
 import type { InterfaceInfo } from '../types/api';
+import { LinkSpeedField } from './LinkSpeedField';
 
 interface HeaderInterfaceSelectorProps {
   interfaces: InterfaceInfo[];
@@ -36,6 +37,8 @@ export function HeaderInterfaceSelector({
   const { t } = useTranslation(['common', 'settings']);
   const [showAll, setShowAll] = useState(false);
   const interfaceChoice = useInterfaceChoice(interfaces, onSelectInterface, onRefresh);
+
+  const chosen = interfaces.find((iface) => iface.name === selectedInterface);
 
   const visibleInterfaces = useMemo(() => {
     if (showAll) {
@@ -67,6 +70,7 @@ export function HeaderInterfaceSelector({
         {action}
       </div>
       {interfaceChoice.dialog}
+      {chosen ? <LinkSpeedField key={chosen.name} iface={chosen} onChanged={onRefresh} /> : null}
       <Checkbox checked={showAll} onChange={setShowAll} label={t('settings:interface.showAll')} />
     </div>
   );

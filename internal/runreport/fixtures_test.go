@@ -8,9 +8,11 @@ import (
 	"time"
 
 	"github.com/MustardSeedNetworks/stem/internal/api"
+	"github.com/MustardSeedNetworks/stem/internal/linkspeed"
 	"github.com/MustardSeedNetworks/stem/internal/packetpath"
 	"github.com/MustardSeedNetworks/stem/internal/runstore"
 	"github.com/MustardSeedNetworks/stem/internal/services"
+	"github.com/MustardSeedNetworks/stem/internal/services/certify"
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 	dp "github.com/MustardSeedNetworks/stem/internal/services/orchestrator/dataplane"
 	"github.com/MustardSeedNetworks/stem/internal/tcptest"
@@ -100,7 +102,8 @@ func (m measured) step(t *testing.T) api.RunPlanStep {
 	result := &api.TestResultResponse{
 		Status: "completed", TestType: m.testType, Module: module.Name(), Verdict: verdict,
 		Criteria: m.criteria, Data: data,
-		PacketPath: &packetpath.PacketPath{Path: packetpath.PathXDP},
+		PacketPath:      &packetpath.PacketPath{Path: packetpath.PathXDP},
+		FarEndUnchecked: !certify.NeedsPairing(m.testType),
 	}
 	status := "passed"
 	switch verdict {
@@ -147,6 +150,7 @@ func record(t *testing.T, tests ...measured) runstore.Record {
 		),
 		CompletedAt: time.Date(2026, 12, 22, 9, 19, 31, 0, zone),
 		Interface:   "enp3s0",
+		LinkSpeed:   linkspeed.Speed{Mbps: 1000, Source: linkspeed.Reported},
 		Peer:        "192.0.2.20",
 		PeerPort:    3842,
 		StartedBy:   "admin",

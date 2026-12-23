@@ -131,6 +131,7 @@ static rfc2544_ctx_t *fake_context(bool with_reflector)
     rfc2544_config_t config;
     rfc2544_default_config(&config);
     snprintf(config.interface, sizeof(config.interface), "lo");
+    config.line_rate          = 10000000000ULL; /* The driver of lo reports none. */
     config.frame_size         = FRAME_SIZE_64;
     config.trial_duration_sec = 1;
     config.warmup_sec         = 0;
@@ -141,8 +142,7 @@ static rfc2544_ctx_t *fake_context(bool with_reflector)
         return NULL;
     }
 
-    ctx->line_rate = 10000000000ULL;
-    ctx->workers   = calloc(1, sizeof(worker_ctx_t));
+    ctx->workers = calloc(1, sizeof(worker_ctx_t));
     if (!ctx->workers) {
         rfc2544_cleanup(ctx);
         return NULL;

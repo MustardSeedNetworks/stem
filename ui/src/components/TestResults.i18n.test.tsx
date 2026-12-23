@@ -53,4 +53,32 @@ describe('TestResults — real locale copy', () => {
       'El equipo de prueba se detuvo hasta 31.0 ms',
     );
   });
+
+  it.each([
+    ['en', '100 Mbps, entered by the operator; the port reports 1000 Mbps', "The far end's link"],
+    [
+      'es',
+      '100 Mbps, introducida por el operador; el puerto indica 1000 Mbps',
+      'No se comprobó la velocidad',
+    ],
+  ])(
+    'says in %s which speed the run went by, and what nobody checked',
+    async (lang, speed, far) => {
+      await i18n.changeLanguage(lang);
+      const step = { testType: 'udp_probe', module: 'measure', status: 'completed' };
+      render(
+        <TestResults
+          testStatus="completed"
+          result={{
+            ...step,
+            linkSpeed: { mbps: 100, source: 'entered', portMbps: 1000 },
+            steps: [{ ...step, result: { ...step, farEndUnchecked: true } }],
+          }}
+        />,
+      );
+
+      expect(screen.getByTestId('result-link-speed')).toHaveTextContent(speed);
+      expect(screen.getByTestId('run-plan-result-0')).toHaveTextContent(far);
+    },
+  );
 });

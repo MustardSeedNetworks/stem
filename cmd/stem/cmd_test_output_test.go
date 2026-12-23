@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/MustardSeedNetworks/stem/internal/api"
+	"github.com/MustardSeedNetworks/stem/internal/linkspeed"
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 )
 
@@ -18,6 +19,20 @@ func decodeData(t *testing.T, raw string) any {
 		t.Fatalf("decode fixture: %v", err)
 	}
 	return v
+}
+
+// 100 % of a speed that somebody entered below the port's is no line rate, so both show.
+func TestALowerSpeedIsShownWithWhatThePortReports(t *testing.T) {
+	entered := linkspeed.Speed{Mbps: 100, Source: linkspeed.Entered, PortMbps: 1000}
+	if got := linkSpeedSource(entered); got != "entered by the operator; the port reports 1000 Mbps" {
+		t.Errorf("said as %q", got)
+	}
+	rows := withLinkSpeed([]any{map[string]any{}}, &entered)
+	row, ok := rows[0].(map[string]any)
+	if !ok || row["linkSpeedMbps"] != 100.0 || row["linkSpeedSource"] != "entered" ||
+		row["linkSpeedPortMbps"] != 1000.0 {
+		t.Errorf("CSV row %v", rows[0])
+	}
 }
 
 // The daemon's result arrives as JSON, so the renderer must read what is

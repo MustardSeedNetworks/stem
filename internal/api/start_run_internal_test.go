@@ -62,7 +62,7 @@ func TestStartRunRefusesAsTheAPIDoes(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			s := newTestServer(t)
-			s.dataplaneAvailability = func() (bool, string) { return true, "" }
+			s.UseDataplaneAvailabilityForTest(func() (bool, string) { return true, "" })
 			if tc.prepare != nil {
 				tc.prepare(t, s)
 			}
@@ -102,7 +102,7 @@ func reflectorRun(iface string) TestStartRequest {
 func selectNoInterface(_ *testing.T, s *Server) { s.selectedIface = "" }
 
 func gigabitLine(_ *testing.T, s *Server) {
-	s.lineRateBps = func(string) uint64 { return 1e9 }
+	s.UseLineRateForTest(1e9)
 }
 
 // installUpdate holds the run lock as `stem update` does.
@@ -125,7 +125,7 @@ func dropLicense(t *testing.T, s *Server) {
 }
 
 func dropDataplane(_ *testing.T, s *Server) {
-	s.dataplaneAvailability = func() (bool, string) { return false, "No dataplane in this build." }
+	s.UseDataplaneAvailabilityForTest(func() (bool, string) { return false, "No dataplane in this build." })
 }
 
 func dropApprovals(t *testing.T, s *Server) {
@@ -147,7 +147,7 @@ func TestStartRunRecordsWhoAsked(t *testing.T) {
 		t.Skip("no network interface available")
 	}
 	s := newTestServer(t)
-	s.dataplaneAvailability = func() (bool, string) { return true, "" }
+	s.UseDataplaneAvailabilityForTest(func() (bool, string) { return true, "" })
 	s.UseTestExecutorResolver(func(string) (TestExecutorFactory, bool) {
 		return func(string) (testExecutor, error) { return nil, errors.New("no executor here") }, true
 	})

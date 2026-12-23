@@ -17,6 +17,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/session"
 
 	"github.com/MustardSeedNetworks/stem/internal/netif"
+	"github.com/MustardSeedNetworks/stem/internal/pairing"
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 )
 
@@ -863,23 +864,22 @@ func TestRecordStartFailure(t *testing.T) {
 	s.statsMu.RUnlock()
 }
 
-// TestGetDataDir tests the getDataDir function.
-func TestGetDataDir(t *testing.T) {
-	t.Run("default to current directory", func(t *testing.T) {
-		t.Setenv("STEM_DATA_DIR", "")
-		dir := getDataDir()
-		if dir != "." {
-			t.Errorf("Expected '.', got '%s'", dir)
-		}
-	})
-
-	t.Run("use environment variable", func(t *testing.T) {
-		t.Setenv("STEM_DATA_DIR", "/custom/data")
-		dir := getDataDir()
-		if dir != "/custom/data" {
-			t.Errorf("Expected '/custom/data', got '%s'", dir)
-		}
-	})
+// TestThePackagedServiceReadsItsState runs as the packaged service does: without
+// STEM_DATA_DIR, in its data directory.
+func TestThePackagedServiceReadsItsState(t *testing.T) {
+	t.Setenv("STEM_DATA_DIR", "")
+	t.Chdir(t.TempDir())
+	s, err := NewServer(ListenAddr{Port: 8444}, testInterfaces(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = s.Shutdown() })
+	if _, err = s.linkSpeeds.All(); err != nil {
+		t.Errorf("read the entered link speeds: %v", err)
+	}
+	if _, err = s.pairings.Load(); !errors.Is(err, pairing.ErrNotPaired) {
+		t.Errorf("read the pairing = %v, want ErrNotPaired", err)
+	}
 }
 
 // TestResolveTestModule tests the resolveTestModule function.

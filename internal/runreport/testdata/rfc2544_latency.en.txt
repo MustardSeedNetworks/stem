@@ -20,10 +20,13 @@ Started: 2026-12-22 09:00:04 UTC-07:00
 Ended: 2026-12-22 09:19:31 UTC-07:00
 Signed-in account: admin
 Interface: enp3s0
+Link speed: 1000 Mbps, reported by the driver
 Packet path: AF_XDP
 Reflector: 192.0.2.20, port 3842 (address only: the test does not prove which reflector answered)
 Stem version: 0.55.0, commit 0000000
 Run ID: run-1
+
+The far end's link speed was not checked.
 
 ## RFC 2544 latency
 [inconclusive] INCONCLUSIVE | Measured, with no acceptance criteria to judge it against.
@@ -51,7 +54,7 @@ Every delay is a round trip, and every loss may be on the way out or on the way 
 ## Signature
 Signed by: The Stem that holds the run record
 Key fingerprint (SHA-256): AA:BB:CC
-Run record (SHA-256): aa925063f4dc20140656e9cf1bed477dd778d4393cdabcd2948a3a56f5ab05dc
+Run record (SHA-256): 7b410e22ff9d879d4a72f1e0b7e57bde5d9d69e3c1effdb5117c2e630c586cfd
 To check this file: stem report verify FILE
 
 The signature shows that this file has not changed since the Stem signed it. It does not show that the measurement is right, or who ran the test. A PDF reader reports the signer as unknown, because each Stem makes its own key: compare the fingerprint with the one the Stem's owner gives you.

@@ -43,6 +43,7 @@ func managedFiles() map[string]string {
 		"reflector.json":          `{"interface":"eth0"}`,
 		"update.json":             `{"automatic":false}`,
 		"devices.json":            `{"format":1,"devices":[]}`,
+		"link-speeds.json":        `{"eth0":{"mbps":50,"reported":1000,"card":"00:00:5e:00:53:01"}}`,
 		"session/pairing.json":    `{"key":"k"}`,
 
 		"session/devices/OSLO1.json": `{"secret":"o"}`,
@@ -137,7 +138,8 @@ func TestBackupCarriesExactlyTheManagedState(t *testing.T) {
 	got := entryNames(t, backupOf(t, dir))
 	want := []string{
 		".license", "auth/credential.key", "auth/credentials.sealed", "campaigns/C1.json",
-		"certs/server.crt", "certs/server.key", "cli/daemon.json", "devices.json", "reflector.json",
+		"certs/server.crt", "certs/server.key", "cli/daemon.json", "devices.json", "link-speeds.json",
+		"reflector.json",
 		"report/signing.pem", "runs/stem-0a-1.json", "session/devices/OSLO1.json", "session/pairing.json",
 		"update.json",
 	}
@@ -176,7 +178,7 @@ func TestBackupSkipsALinkInCerts(t *testing.T) {
 	}
 
 	for _, name := range entryNames(t, backupOf(t, dir)) {
-		if strings.Contains(name, "link") {
+		if name == "certs/link" {
 			t.Fatalf("archive carries the link: %v", name)
 		}
 	}

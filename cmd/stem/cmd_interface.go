@@ -9,9 +9,11 @@ import (
 	"fmt"
 	"io"
 	"slices"
+	"strconv"
 
 	"github.com/MustardSeedNetworks/roots/pkg/ifpolicy"
 
+	"github.com/MustardSeedNetworks/stem/internal/daemonclient"
 	"github.com/MustardSeedNetworks/stem/internal/ifapproval"
 )
 
@@ -27,6 +29,7 @@ func interfaceCmd(args []string, stdout, stderr io.Writer) error {
 		_, _ = fmt.Fprintf(stderr, `Usage: stem interface list
        stem interface approve INTERFACE
        stem interface remove INTERFACE
+       stem interface speed INTERFACE MBPS
 
 Stem sends test traffic only on interfaces an administrator approved. The
 approvals are one name per line in %s, which only the
@@ -35,6 +38,11 @@ elevated prompt on Windows). The running daemon reads the file before every
 run: a change applies at once, with no restart. In the web UI, choosing an
 interface that is not approved asks for the administrator's password and
 approves it there.
+
+speed tells the running daemon how fast an interface's link is, in Mbps, where its
+driver does not report it, as on many virtual machines. No test runs without it. It
+can also lower a reported speed, for a path slower than the link; 0 goes back to the
+driver's. In the web UI it is beside the interface.
 `, ifapproval.DefaultPath())
 	}
 	if err := fs.Parse(args); err != nil {
@@ -52,7 +60,7 @@ approves it there.
 
 func runInterface(store ifapproval.Store, args []string, stdout io.Writer) error {
 	if len(args) == 0 {
-		return errors.New("name an action: list, approve INTERFACE or remove INTERFACE")
+		return errors.New("name an action: list, approve INTERFACE, remove INTERFACE or speed INTERFACE MBPS")
 	}
 	action, rest := args[0], args[1:]
 	if action == recordApprovalAction {
@@ -66,8 +74,11 @@ func runInterface(store ifapproval.Store, args []string, stdout io.Writer) error
 		}
 		return listApprovals(store, stdout)
 	}
+	if action == "speed" {
+		return enterLinkSpeed(rest, stdout)
+	}
 	if action != "approve" && action != "remove" {
-		return fmt.Errorf("unknown action %q: use list, approve or remove", action)
+		return fmt.Errorf("unknown action %q: use list, approve, remove or speed", action)
 	}
 	if len(rest) != 1 {
 		return fmt.Errorf("%s takes one interface name", action)
@@ -80,6 +91,41 @@ func runInterface(store ifapproval.Store, args []string, stdout io.Writer) error
 		return approveInterface(store, rest[0], stdout)
 	}
 	return removeInterface(store, rest[0], stdout)
+}
+
+// enterLinkSpeed goes through the daemon, which knows what the driver reports and
+// uses the speed from the next run on.
+func enterLinkSpeed(args []string, stdout io.Writer) error {
+	const wanted = 2
+	if len(args) != wanted {
+		return errors.New("speed takes an interface name and its speed in Mbps")
+	}
+	const float64Bits = 64
+	mbps, err := strconv.ParseFloat(args[1], float64Bits)
+	if err != nil {
+		return fmt.Errorf("%q is not a speed in Mbps", args[1])
+	}
+	client, err := daemonclient.Discover()
+	if err != nil {
+		return err
+	}
+	speed, err := client.EnterLinkSpeed(context.Background(), args[0], mbps)
+	switch {
+	case err != nil:
+		return err
+	case speed.Mbps == 0:
+		_, _ = fmt.Fprintf(stdout, "%s does not report a speed: no test runs on it until you enter one.\n", args[0])
+	default:
+		_, _ = fmt.Fprintf(
+			stdout,
+			"Tests on %s go by %g Mbps, %s.%s\n",
+			args[0],
+			speed.Mbps,
+			linkSpeedSource(speed),
+			speed.Why(),
+		)
+	}
+	return nil
 }
 
 func listApprovals(store ifapproval.Store, stdout io.Writer) error {

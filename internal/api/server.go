@@ -82,6 +82,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -115,6 +116,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/device"
 	"github.com/MustardSeedNetworks/stem/internal/ifapproval"
 	"github.com/MustardSeedNetworks/stem/internal/license"
+	"github.com/MustardSeedNetworks/stem/internal/linkspeed"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 	"github.com/MustardSeedNetworks/stem/internal/netif"
 	"github.com/MustardSeedNetworks/stem/internal/pairing"
@@ -219,6 +221,7 @@ type Server struct {
 	pauser            reflectorPauser                     // Pauses an idle reflector for a pending install; its worker's alone
 	reflectorHooks    reflectorHooks                      // Test stand-ins for the dataplane reflector; zero in production
 	startUpdate       func(context.Context) error         // Starts the updater on a saved request, where nothing watches the file
+	linkSpeeds        *linkspeed.Store                    // the speeds the operator entered
 	stateTrust        securedir.Options                   // Who may own dataDir, for the files the daemon keeps there privately
 	changelogMu       sync.Mutex                          // Serializes changelog fetches, so one target is fetched once
 	changelog         UpdateChangelog                     // The last fetched changelog, kept per target (handleUpdateChangelog)
@@ -253,9 +256,9 @@ type Server struct {
 	// input, not a property of the host running the tests.
 	dataplaneAvailability func() (available bool, reason string)
 
-	// lineRateBps reports an interface's line rate. If nil,
-	// [dataplane.LineRateBps] is used; tests set it.
-	lineRateBps func(iface string) uint64
+	// readLink says what an interface's link carries. If nil, the system is asked;
+	// tests set it.
+	readLink func(iface string) linkspeed.Link
 }
 
 var (
@@ -263,14 +266,11 @@ var (
 	errInvalidAuthHeader = errors.New("invalid authorization header")
 )
 
-// getDataDir returns the application data directory.
-// Uses STEM_DATA_DIR environment variable, defaults to current directory.
-func getDataDir() string {
-	dataDir := os.Getenv("STEM_DATA_DIR")
-	if dataDir == "" {
-		dataDir = "."
-	}
-	return dataDir
+// getDataDir returns the application data directory: STEM_DATA_DIR, or the current
+// directory, which is where the packaged service runs. It is absolute, because the
+// stores that hold secrets refuse a relative path.
+func getDataDir() (string, error) {
+	return filepath.Abs(os.Getenv("STEM_DATA_DIR"))
 }
 
 // serveFallbackUIPage handles "/" when the embedded UI sub-FS failed to
@@ -311,7 +311,11 @@ func NewServer(listen ListenAddr, interfaces ifapproval.Store) (*Server, error) 
 	// Before anything under the data directory is opened or created: an update
 	// that was cut off can leave it with entries missing, which would read as a
 	// new install.
-	if err := update.CheckState(updatepolicy.Product(), getDataDir()); err != nil {
+	dataDir, err := getDataDir()
+	if err != nil {
+		return nil, fmt.Errorf("find the data directory: %w", err)
+	}
+	if err = update.CheckState(updatepolicy.Product(), dataDir); err != nil {
 		return nil, err
 	}
 
@@ -354,7 +358,6 @@ func NewServer(listen ListenAddr, interfaces ifapproval.Store) (*Server, error) 
 	// anything under it is touched: the port is not the guard, since the
 	// +1..+9 fallback lets a second `stem web` bind a neighbour, and opening
 	// the setup-code directory removes a code file a live daemon left there.
-	dataDir := getDataDir()
 	lock, err := instance.Acquire(dataDir)
 	if err != nil {
 		return nil, err
@@ -413,6 +416,7 @@ func (s *Server) initUpdates(creds credentials) error {
 	s.runGuard = update.NewRunGuard(s.dataDir)
 	s.stateTrust = creds.trust
 	s.runsFreeSince = time.Now()
+	s.linkSpeeds = linkspeed.NewStore(s.dataDir, s.stateTrust)
 	s.startUpdate = updatepolicy.StartTrigger
 	updates, err := newUpdateChecker(s.dataDir, creds.manager.Claimed)
 	s.updates = updates

@@ -46,6 +46,9 @@
         },
         "approved": {
           "type": "boolean"
+        },
+        "linkSpeed": {
+          "$ref": "#/$defs/Speed"
         }
       },
       "additionalProperties": false,
@@ -65,6 +68,40 @@
         "ipv6",
         "usable",
         "approved"
+      ]
+    },
+    "Speed": {
+      "properties": {
+        "mbps": {
+          "type": "number"
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "reported",
+            "virtual",
+            "entered"
+          ]
+        },
+        "limit": {
+          "type": "string",
+          "enum": [
+            "halfDuplex",
+            "bondMember"
+          ]
+        },
+        "tagBytes": {
+          "type": "integer"
+        },
+        "portMbps": {
+          "type": "number"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "mbps",
+        "source"
       ]
     }
   },

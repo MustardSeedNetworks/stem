@@ -486,7 +486,7 @@ func reportRunOutcome(status api.Stats, result api.TestResultResponse, flags *te
 		}
 		_, _ = fmt.Fprintf(os.Stdout, "%s\n", string(data))
 	case flags.csvOutput:
-		renderCSV(stepRows(result.Steps))
+		renderCSV(withLinkSpeed(stepRows(result.Steps), result.LinkSpeed))
 	default:
 		_, _ = fmt.Fprintf(os.Stdout, "\n\nRun %s %s\n", status.SuiteID, status.TestStatus)
 		if result.Verdict != "" {
@@ -494,6 +494,15 @@ func reportRunOutcome(status api.Stats, result api.TestResultResponse, flags *te
 		}
 		if result.Message != "" {
 			_, _ = fmt.Fprintf(os.Stdout, "%s\n", result.Message)
+		}
+		if link := result.LinkSpeed; link != nil {
+			_, _ = fmt.Fprintf(
+				os.Stdout,
+				"Link speed: %g Mbps, %s.%s\n",
+				link.Mbps,
+				linkSpeedSource(*link),
+				link.Why(),
+			)
 		}
 		if result.StemVersion != "" {
 			_, _ = fmt.Fprintf(os.Stdout, "Measured by stem %s (%s)\n", result.StemVersion, result.StemCommit)

@@ -66,6 +66,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/MustardSeedNetworks/stem/internal/linkspeed"
 )
 
 // Scoring constants for interface auto-selection.
@@ -104,6 +106,9 @@ type InterfaceInfo struct {
 	// Approved is set by the daemon from the administrator's interface
 	// approvals (internal/ifapproval); detection leaves it false.
 	Approved bool `json:"approved"`
+	// LinkSpeed is what tests on the interface pace against, set by the daemon; it
+	// is absent when neither the driver nor the operator says.
+	LinkSpeed *linkspeed.Speed `json:"linkSpeed,omitempty"`
 }
 
 // isVirtualInterfaceName returns true when name starts with a known

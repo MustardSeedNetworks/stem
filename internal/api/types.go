@@ -8,6 +8,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/release"
 	"github.com/MustardSeedNetworks/roots/pkg/update"
 
+	"github.com/MustardSeedNetworks/stem/internal/linkspeed"
 	"github.com/MustardSeedNetworks/stem/internal/packetpath"
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 )
@@ -347,6 +348,16 @@ type TestResultResponse struct {
 	// PacketPath is the packet path the test master measured on (ADR-0014
 	// §4), recorded on each step's result.
 	PacketPath *packetpath.PacketPath `json:"packetPath,omitempty"`
+	// LinkSpeed is the speed of the link that the run paced against, and whether
+	// the driver reported it or the operator entered it. It is on the run, not on
+	// its steps.
+	LinkSpeed *linkspeed.Speed `json:"linkSpeed,omitempty"`
+	// LinkFell is that the link became slower during the step, so that none of its
+	// figures can be judged.
+	LinkFell bool `json:"linkFell,omitempty"`
+	// FarEndUnchecked is that nobody asked how fast the reflector's link is, which only
+	// a paired one can say: a slower one there looks like loss on the path.
+	FarEndUnchecked bool `json:"farEndUnchecked,omitempty"`
 }
 
 // ModeRequest for mode POST requests. Valid values are mirrored from

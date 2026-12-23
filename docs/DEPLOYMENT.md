@@ -303,7 +303,10 @@ curl -H "Authorization: Bearer $STEM_TOKEN" https://stem.example.com:8444/api/v1
 | `read` | Read live status, interfaces and results, and make PDF reports |
 | `run`  | The same, and start or stop runs                               |
 
-A token cannot sign in, or change settings, the license or updates.
+A token cannot sign in, or change settings, the license or updates. Nor can it enter
+the speed of a link whose driver reports none, as on many virtual machines: a run there
+is refused with status 400 and `"field": "linkSpeed"` until you enter it once, on the
+page or on that host with `stem interface speed eth1 1000` (in Mbps).
 
 **Expiry.** A `run` token lasts at most 365 days. Only a `read` token can be
 created without an expiry.
@@ -905,6 +908,7 @@ command.
 | Reading the setup code (`sudo cat /var/lib/stem/setup/setup-code`), `sudo stem setup` | **Stays.** Reading a root-owned file on the host is the proof that the person setting Stem up controls the host. The setup page names the file. `stem setup` is the headless alternative to that page. |
 | Recovery trigger (`sudo touch /var/lib/stem/recovery/recover`) | **Stays**, for the same reason: it is the security boundary for a forgotten password. The recovery page names the token file. |
 | `sudo stem interface approve NAME` | **UI.** Settings > Daemon > Interfaces lists every interface and approves one with your password. Choosing an unapproved interface in a test or reflector picker, or choosing Approve on a refused start, asks for the same password. The command stays for scripted installs and for hosts where the approval helper is turned off. |
+| `stem interface speed NAME MBPS` | **UI.** Beside the interface on every test page and on the Reflector page. Needed where the driver does not report the link's speed. The command stays for scripted installs. |
 | `sudo stem interface remove NAME` | **Stays for now.** Withdrawing an approval has no web UI action yet. |
 | `sudo stem reflect -i IFACE`, `sudo stem test …` | **UI.** Use the Reflector page and the test pages. The commands are for scripts on the daemon's host. They need root or the `stem` account because they read the daemon's local credential, which is mode 0600. |
 | `sudo stem reflect … --at-boot` | **UI.** Use **Start at boot** on the Reflector page, or the Reflector role during first-run setup. The command stays for scripted installs. |
@@ -938,7 +942,7 @@ command.
 | `stem status [--json]` | Reports whether the daemon is running and ready, from `/__version` and `/health/ready` |
 | `stem logs [-f] [-n N]` | Shows the end of the service log: the systemd journal on Linux, `<data directory>/logs/stem.log` on macOS; `--file` names any other log |
 | `stem support-bundle [-o FILE]` | Writes a redacted diagnostics archive for support; read it before sending |
-| `stem backup [-o FILE]` | Archives the daemon's state: administrator credential store (sealed account and its key), reflector and update settings, saved devices, TLS pair, report signing key, license, published descriptor, run history, campaigns |
+| `stem backup [-o FILE]` | Archives the daemon's state: administrator credential store (sealed account and its key), reflector and update settings, saved devices, link speeds entered, TLS pair, report signing key, license, published descriptor, run history, campaigns |
 | `stem report verify FILE` | Checks that a PDF report is exactly the file a Stem signed, and prints the signing key's fingerprint |
 | `stem report key` | Shows the fingerprint of the key that signs this Stem's reports |
 | `stem restore ARCHIVE` | Replaces the state from a backup and adds its runs and campaigns to those on the host; refused while the daemon runs, and the previous state is kept beside the data directory |

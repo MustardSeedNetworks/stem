@@ -522,6 +522,8 @@ components:
                     type: string
                 ipv6:
                     type: string
+                linkSpeed:
+                    $ref: '#/components/schemas/Speed'
                 mac:
                     type: string
                 mtu:
@@ -1281,6 +1283,8 @@ components:
                     type: string
                 interface:
                     type: string
+                linkSpeed:
+                    $ref: '#/components/schemas/Speed'
                 module:
                     type: string
                 peer:
@@ -1619,6 +1623,29 @@ components:
                 - createdAt
                 - updatedAt
             type: object
+        Speed:
+            properties:
+                limit:
+                    enum:
+                        - halfDuplex
+                        - bondMember
+                    type: string
+                mbps:
+                    type: number
+                portMbps:
+                    type: number
+                source:
+                    enum:
+                        - reported
+                        - virtual
+                        - entered
+                    type: string
+                tagBytes:
+                    type: integer
+            required:
+                - mbps
+                - source
+            type: object
         Stats:
             properties:
                 bytesReceived:
@@ -1948,6 +1975,12 @@ components:
                     type: integer
                 error:
                     type: string
+                farEndUnchecked:
+                    type: boolean
+                linkFell:
+                    type: boolean
+                linkSpeed:
+                    $ref: '#/components/schemas/Speed'
                 message:
                     type: string
                 module:
@@ -4315,6 +4348,50 @@ paths:
         post:
             description: API tokens are refused.
             operationId: postApiV1InterfacesApprovals
+            responses:
+                "401":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Missing or invalid bearer token.
+                "403":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Missing or invalid CSRF token.
+                "405":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Method not allowed; the Allow header lists the accepted set.
+                "413":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Request body larger than 1048576 bytes.
+                "429":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Rate limit exceeded for this route class.
+                "500":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Internal error.
+            security:
+                - BearerAuth: []
+                  CsrfToken: []
+    /api/v1/interfaces/speed:
+        post:
+            description: API tokens are refused.
+            operationId: postApiV1InterfacesSpeed
             responses:
                 "401":
                     content:

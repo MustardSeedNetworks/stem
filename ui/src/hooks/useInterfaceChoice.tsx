@@ -36,12 +36,15 @@ export function useInterfaceChoice(
   };
 
   const options = (list: InterfaceInfo[]): { value: string; label: string }[] =>
-    list.map((iface) => ({
-      value: iface.name,
-      label: iface.approved
-        ? `${iface.name} (${iface.speed}Mbps)`
-        : `${iface.name} (${iface.speed}Mbps) — ${t('interface.needsApproval')}`,
-    }));
+    list.map((iface) => {
+      const speed = iface.linkSpeed ? `${iface.linkSpeed.mbps} Mbps` : t('linkSpeed.unknownShort');
+      return {
+        value: iface.name,
+        label: iface.approved
+          ? `${iface.name} (${speed})`
+          : `${iface.name} (${speed}) — ${t('interface.needsApproval')}`,
+      };
+    });
 
   const dialog = (
     <ApproveInterfaceDialog

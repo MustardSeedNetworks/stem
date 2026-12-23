@@ -1,4 +1,18 @@
 {
+  "link": {
+    "speed": {
+      "reported": "{{mbps}} Mbps, según el controlador",
+      "virtual": "{{mbps}} Mbps, según una tarjeta virtual",
+      "entered": "{{mbps}} Mbps, introducida por el operador"
+    },
+    "limit": {
+      "halfDuplex": "Semidúplex: las tramas vuelven por el mismo enlace, así que solo se cuenta la mitad de su velocidad.",
+      "bondMember": "Agregación de enlaces: una prueba usa un solo miembro, así que se cuenta la velocidad del miembro activo más lento."
+    },
+    "port": "el puerto indica {{mbps}} Mbps",
+    "tag": "VLAN: cada trama lleva {{bytes}} bytes más.",
+    "farEndUnchecked": "No se comprobó la velocidad del enlace en el extremo remoto."
+  },
   "app": {
     "title": "Stem",
     "tagline": "Pruebas de Rendimiento de Red por Mustard Seed Networks",
@@ -334,7 +348,9 @@
     "noPeer": "Introduzca el host o la IP del Reflector para ejecutar.",
     "badPort": "Introduzca un puerto del Reflector entre 1 y 65535 para ejecutar.",
     "noFrameSize": "Marque un tamaño de trama para ejecutar: solo las pruebas RFC 2544 de throughput y latency y las pruebas Y.1564 pueden ejecutarse solo con una mezcla.",
-    "badSettings": "Corrija los ajustes marcados con error para ejecutar."
+    "badSettings": "Corrija los ajustes marcados con error para ejecutar.",
+    "noLinkSpeed": "Introduzca la velocidad del enlace de la interfaz para ejecutar.",
+    "aboveLink": "Reduzca la tasa marcada con un error para ejecutar: supera lo que admite el enlace."
   },
   "progress": {
     "elapsed": "Transcurrido: {{time}}",

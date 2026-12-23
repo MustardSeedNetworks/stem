@@ -1,0 +1,2 @@
+- **Interfaces that report no speed, as on many virtual machines:** no test starts there until you enter the speed of the link. Do it once, beside the interface on any test page, or with `stem interface speed eth1 1000` for 1000 Mbps. A script that starts runs with an API token gets status 400 until then. Before, Stem tested as if the link were 10 Gbps.
+- **Rates above the link's speed** are now refused, whatever starts the test. The message names the setting and the most the link carries. Lower the rate in saved scripts that ask for more.

@@ -141,6 +141,8 @@ ifeq ($(UNAME),Linux)
 		src/reflector/netally.c src/reflector/packet.c src/reflector/util.c $(C_LDFLAGS)
 	$(CC) $(CFLAGS) -o bin/test_latency_lifecycle tests/c/test_latency_lifecycle.c \
 		$(C_TEST_DATAPLANE_SRCS) $(C_LDFLAGS) -lbpf
+	$(CC) $(CFLAGS) -o bin/test_link_speed tests/c/test_link_speed.c \
+		$(C_TEST_DATAPLANE_SRCS) $(C_LDFLAGS) -lbpf
 	$(CC) $(CFLAGS) -o bin/test_platform_fallback tests/c/test_platform_fallback.c \
 		$(C_TEST_DATAPLANE_SRCS) $(C_LDFLAGS) -lbpf
 	$(CC) $(CFLAGS) -o bin/test_throughput_measured tests/c/test_throughput_measured.c \
@@ -225,6 +227,7 @@ ifeq ($(UNAME),Linux)
 	./bin/test_netally_reflector
 	./bin/test_broadcast_session
 	./bin/test_latency_lifecycle
+	./bin/test_link_speed
 	./bin/test_platform_fallback
 	./bin/test_throughput_measured
 	./bin/test_frame_loss_steps
@@ -323,6 +326,8 @@ c-test-asan: ## Build + run the dataplane parser tests under AddressSanitizer/UB
 ifeq ($(UNAME),Linux)
 	$(CC) $(C_SAN_CFLAGS) -o bin/test_latency_lifecycle_asan \
 		tests/c/test_latency_lifecycle.c $(C_TEST_DATAPLANE_SRCS) -pthread -lm -lbpf
+	$(CC) $(C_SAN_CFLAGS) -o bin/test_link_speed_asan \
+		tests/c/test_link_speed.c $(C_TEST_DATAPLANE_SRCS) -pthread -lm -lbpf
 	$(CC) $(C_SAN_CFLAGS) -o bin/test_frame_loss_steps_asan \
 		tests/c/test_frame_loss_steps.c $(C_TEST_DATAPLANE_SRCS) -pthread -lm -lbpf
 	$(CC) $(C_SAN_CFLAGS) -o bin/test_y1564_fdv_outlier_asan \
@@ -393,6 +398,7 @@ endif
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_broadcast_session_asan
 ifeq ($(UNAME),Linux)
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_latency_lifecycle_asan
+	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_link_speed_asan
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_frame_loss_steps_asan
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_y1564_fdv_outlier_asan
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_rfc2544_warmup_stragglers_asan

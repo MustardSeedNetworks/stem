@@ -7,9 +7,11 @@ import "time"
 // Config holds dataplane test configuration parameters. Every build shares it,
 // so a setting cannot exist in one and not the other.
 type Config struct {
-	Interface      string
-	Peer           string
-	PeerPort       uint16
+	Interface string
+	Peer      string
+	PeerPort  uint16
+	// LineRate is the link's speed in bits per second, which tests pace against; 0 is
+	// what the driver reports.
 	LineRate       uint64
 	AutoDetect     bool
 	TestType       TestType

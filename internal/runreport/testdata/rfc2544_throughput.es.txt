@@ -20,10 +20,13 @@ Inicio: 2026-12-22 09:00:04 UTC-07:00
 Fin: 2026-12-22 09:19:31 UTC-07:00
 Cuenta con sesión iniciada: admin
 Interfaz: enp3s0
+Velocidad del enlace: 1000 Mbps, según el controlador
 Ruta de paquetes: AF_XDP
 Reflector: 192.0.2.20, puerto 3842 (solo la dirección: la prueba no demuestra qué reflector respondió)
 Versión de Stem: 0.55.0, commit 0000000
 ID de la ejecución: run-1
+
+No se comprobó la velocidad del enlace en el extremo remoto.
 
 ## Throughput RFC 2544
 [inconclusive] SIN VEREDICTO | Motivo registrado por Stem, en inglés: The device returned everything up to 1208929 frames a second, the most this computer could test it at, so its own limit is at least that and was not found. This computer may be too busy: close other programs, use larger frames or use a faster computer, then run the test again.
@@ -50,7 +53,7 @@ Cada retardo es de ida y vuelta, y cada pérdida puede ocurrir en la ida o en la
 ## Firma
 Firmado por: El Stem que guarda el registro de la ejecución
 Huella de la clave (SHA-256): AA:BB:CC
-Registro de la ejecución (SHA-256): 5b0783e9e22b8138d8a359a6bca061beb56223a1438759114150832aa747a91a
+Registro de la ejecución (SHA-256): 01509cbd8fb400c595ae8e37e860df74b65825d1eb96fe1298d888ef06c72639
 Para comprobar este archivo: stem report verify ARCHIVO
 
 La firma demuestra que este archivo no ha cambiado desde que el Stem lo firmó. No demuestra que la medición sea correcta ni quién hizo la prueba. Un lector de PDF muestra al firmante como desconocido, porque cada Stem crea su propia clave: compare la huella con la que le dé el propietario del Stem.

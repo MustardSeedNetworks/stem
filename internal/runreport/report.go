@@ -20,6 +20,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/MustardSeedNetworks/stem/internal/linkspeed"
 	"github.com/MustardSeedNetworks/stem/internal/packetpath"
 	"github.com/MustardSeedNetworks/stem/internal/report"
 	"github.com/MustardSeedNetworks/stem/internal/runstore"
@@ -91,12 +92,16 @@ type step struct {
 }
 
 type stepResult struct {
-	Verdict    modtypes.Verdict       `json:"verdict"`
-	Error      string                 `json:"error"`
-	Message    string                 `json:"message"`
-	Criteria   modtypes.Criteria      `json:"criteria"`
-	Data       json.RawMessage        `json:"data"`
-	PacketPath *packetpath.PacketPath `json:"packetPath"`
+	Verdict  modtypes.Verdict  `json:"verdict"`
+	Error    string            `json:"error"`
+	Message  string            `json:"message"`
+	Criteria modtypes.Criteria `json:"criteria"`
+	Data     json.RawMessage   `json:"data"`
+	// LinkFell is that the link became slower during the step: its figures are of two
+	// links, and none of them can be judged.
+	LinkFell        bool                   `json:"linkFell"`
+	FarEndUnchecked bool                   `json:"farEndUnchecked"`
+	PacketPath      *packetpath.PacketPath `json:"packetPath"`
 }
 
 // Build lays out the report of a stored run.
@@ -112,6 +117,9 @@ func Build(record runstore.Record, options Options) (report.Document, error) {
 	}
 	if len(stored.Steps) == 0 {
 		return report.Document{}, ErrNotReportable
+	}
+	if record.LinkSpeed.Mbps == 0 {
+		return report.Document{}, ErrOtherVersion
 	}
 	t, err := newTexts(options.Language)
 	if err != nil {
@@ -274,11 +282,12 @@ func (t *texts) runDetails(stored runstore.Run, steps []step) report.Section {
 	if stored.Peer != "" {
 		peer = t.say(peerText(steps), "peer", t.stored(stored.Peer), "port", strconv.Itoa(int(stored.PeerPort)))
 	}
-	return report.Section{Heading: t.say("section.run"), Fields: []report.Field{
+	return report.Section{Heading: t.say("section.run"), Paragraphs: t.farEnd(steps), Fields: []report.Field{
 		{Label: t.say("run.started"), Value: moment(stored.StartedAt)},
 		{Label: t.say("run.ended"), Value: moment(stored.CompletedAt)},
 		{Label: t.say("run.account"), Value: t.startedBy(stored)},
 		{Label: t.say("run.interface"), Value: t.recorded(stored.Interface)},
+		{Label: t.say("run.linkSpeed"), Value: t.linkSpeed(stored.LinkSpeed)},
 		{Label: t.say("run.path"), Value: t.packetPaths(steps)},
 		{Label: t.say("run.peer"), Value: peer},
 		{Label: t.say("run.version"), Value: t.say("run.versionValue",
@@ -313,6 +322,48 @@ func (t *texts) recorded(value string) string {
 		return t.say("notRecorded")
 	}
 	return t.stored(value)
+}
+
+// linkSpeed is the speed the run paced against, who gave it and what made the link carry
+// less: a figure that somebody typed in is no evidence of what it carries.
+func (t *texts) linkSpeed(speed linkspeed.Speed) string {
+	text := t.say("run.linkSpeed."+string(speed.Source), "mbps", strconv.FormatFloat(speed.Mbps, 'f', -1, 64))
+	if speed.PortMbps > 0 {
+		text += "; " + t.say("run.linkPort", "mbps", strconv.FormatFloat(speed.PortMbps, 'f', -1, 64))
+	}
+	var why []string
+	if speed.Limit != "" {
+		why = append(why, t.say("run.linkLimit."+string(speed.Limit)))
+	}
+	if speed.TagBytes > 0 {
+		why = append(why, t.say("run.linkTag", "bytes", strconv.Itoa(speed.TagBytes)))
+	}
+	if len(why) == 0 {
+		return text
+	}
+	return text + ". " + strings.Join(why, " ")
+}
+
+// farEnd says of which tests nobody asked how fast the reflector's link is.
+func (t *texts) farEnd(steps []step) []string {
+	measured, unchecked := 0, 0
+	for _, s := range steps {
+		if s.Result == nil {
+			continue
+		}
+		measured++
+		if s.Result.FarEndUnchecked {
+			unchecked++
+		}
+	}
+	switch unchecked {
+	case 0:
+		return nil
+	case measured:
+		return []string{t.say("run.farEndUnchecked")}
+	default:
+		return []string{t.say("run.farEndPartlyUnchecked")}
+	}
 }
 
 // startedBy is who asked for the run, and the API token it was asked for with.

@@ -3,7 +3,7 @@
 <!-- Translation of TEST_METHODS.md, sentence by sentence, for reports in Spanish.
      A native speaker has not checked it yet.
      It keeps the English names of the parts, which the report code reads.
-     English SHA-256: c5001137fdd61c92c1b53bc0ddc27a92430ccdf598641bf19ccb01b867be3d9c -->
+     English SHA-256: e239659d8e94e186b2ac34fb99523540612371ea83771d3f33cbb2c7e92cfeba -->
 
 Qué envía cada prueba de Stem, qué mide y qué significa su resultado. El texto en
 inglés, `TEST_METHODS.md`, es el original.
@@ -24,6 +24,24 @@ inglés, `TEST_METHODS.md`, es el original.
 - **Counting.** Cada trama lleva un número y se cuenta una sola vez, por muchas
   veces que vuelva.
 - **Rates.** Una tasa se calcula sobre el tiempo dedicado a enviar.
+- **Link speed.** Los porcentajes se refieren a la velocidad que indica el controlador
+  de la interfaz, o a una menor que usted introduce para una ruta más lenta que el
+  enlace. Cuando el controlador no indica ninguna, como en muchas máquinas virtuales, no
+  se ejecuta ninguna prueba hasta que usted la introduzca. Un valor introducido
+  pertenece a una sola tarjeta y deja de valer cuando su controlador indica otra
+  velocidad. El resultado dice quién dio la velocidad, muestra lo que indica el puerto
+  junto a un valor introducido menor, y señala si es una tarjeta virtual, que fija ella
+  misma su velocidad. Tres enlaces transportan menos de lo que indican. Uno semidúplex
+  se cuenta a la mitad de su velocidad, porque las tramas también vuelven por él. Una
+  agregación de enlaces se cuenta a la velocidad de su miembro activo más lento, porque
+  una prueba usa un solo miembro. En una interfaz VLAN, cada trama se cuenta con los 4
+  bytes de su etiqueta. Una prueba que enviaría más de lo que transporta el enlace, con
+  cualquiera de sus tamaños de trama y contando el preámbulo y la separación, no
+  empieza. Una tasa predeterminada que no cabe se reduce. La velocidad se vuelve a leer
+  antes de cada prueba y de cada tamaño de trama: si bajó, la ejecución se detiene, y
+  una prueba durante la que bajó queda sin veredicto. Solo las pruebas que necesitan el
+  reflector emparejado comprueban el enlace del extremo remoto. En todas las demás, un
+  enlace más lento allí parece una pérdida en la ruta.
 - **Timing.** El retardo de cada trama que vuelve se mide con el reloj del Stem que
   hace la prueba. El mínimo, la media y el máximo son exactos. Un percentil nunca
   es demasiado bajo, y es demasiado alto en un 0,78 % como máximo.

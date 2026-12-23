@@ -207,7 +207,7 @@ func (s *Server) planCampaign(
 				"Leave it out here, and run it by itself on the Certify page.")
 		}
 	}
-	if request.Interface, err = s.checkRun(request, plan.Steps); err != nil {
+	if request.Interface, _, err = s.checkRun(request, plan.Steps); err != nil {
 		return none, request, err
 	}
 	tests, err := json.Marshal(req.Tests)

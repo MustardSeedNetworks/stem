@@ -59,6 +59,10 @@ func (e *RefusedError) Error() string {
 		return "the reflector is still ending the last test"
 	case ReasonRate:
 		return fmt.Sprintf("the reflector allows at most %g Mbps", e.Limit)
+	case ReasonLink:
+		return fmt.Sprintf("the reflector's link carries at most %g Mbps", e.Limit)
+	case ReasonLinkUnknown:
+		return "the reflector does not know how fast its link is"
 	case ReasonDuration:
 		return fmt.Sprintf("the reflector allows a session of at most %g seconds", e.Limit)
 	case ReasonStreams:

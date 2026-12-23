@@ -43,31 +43,3 @@ func TestCIRAboveWhatTheLineCarriesIsRefused(t *testing.T) {
 		})
 	}
 }
-
-// Without a rate from the driver or the operator, the TCP test has nothing to compare
-// its result with, and says so before it starts.
-func TestATCPTestNeedsAKnownRate(t *testing.T) {
-	s, token, iface := startModuleServer(t, nil)
-	for _, tc := range []struct {
-		name     string
-		line     uint64
-		config   string
-		answered string // the field that is refused; with none, the run is refused for its peer
-	}{
-		{"nobody says", 0, `{}`, "bottleneckMbps"},
-		{"the operator says", 0, `{"bottleneckMbps":100}`, "peer"},
-		{"the driver says", 1_000_000_000, `{}`, "peer"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			s.UseLineRateForTest(tc.line)
-			w := startTestRaw(t, s, token, fmt.Sprintf(
-				`{"interface":%q,"tests":[{"testType":"rfc6349_throughput","config":{"rfc6349":%s}}]}`,
-				iface,
-				tc.config,
-			))
-			if w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), `"field":"`+tc.answered+`"`) {
-				t.Errorf("answer = %d %s, want a refusal of %s", w.Code, w.Body.String(), tc.answered)
-			}
-		})
-	}
-}

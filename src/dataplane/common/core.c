@@ -283,7 +283,7 @@ uint64_t rfc2544_calc_pps(uint64_t line_rate, uint32_t frame_size)
     return line_rate / bits_per_packet;
 }
 
-uint64_t rfc2544_reported_line_rate(const char *interface)
+uint64_t rfc2544_get_line_rate(const char *interface)
 {
 #if PLATFORM_LINUX
     /* Try sysfs first - most reliable on modern Linux */
@@ -329,17 +329,6 @@ uint64_t rfc2544_reported_line_rate(const char *interface)
 
     (void)interface;
     return 0;
-}
-
-uint64_t rfc2544_get_line_rate(const char *interface)
-{
-    const uint64_t reported = rfc2544_reported_line_rate(interface);
-    if (reported > 0) {
-        return reported;
-    }
-    /* Default to 10 Gbps if detection fails */
-    rfc2544_log(LOG_WARN, "Could not detect interface speed for %s, assuming 10 Gbps", interface);
-    return 10000000000ULL;
 }
 
 static uint64_t get_timestamp_ns(void)
@@ -526,6 +515,13 @@ int rfc2544_configure(rfc2544_ctx_t *ctx, const rfc2544_config_t *config)
         cleanup_platform(ctx);
     }
     memcpy(&ctx->config, config, sizeof(rfc2544_config_t));
+    if (config->line_rate > 0) {
+        ctx->line_rate = config->line_rate;
+    }
+    if (ctx->line_rate == 0) {
+        rfc2544_log(LOG_ERROR, "The speed of %s is not known", ctx->interface);
+        return -EINVAL;
+    }
 
     /* Validate */
     if (config->trial_duration_sec < 1) {

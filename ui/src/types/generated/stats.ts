@@ -137,6 +137,9 @@ export interface TestResultResponse {
   stemVersion?: string;
   stemCommit?: string;
   packetPath?: PacketPath;
+  linkSpeed?: Speed;
+  linkFell?: boolean;
+  farEndUnchecked?: boolean;
 }
 export interface Criteria {
   [k: string]: number;
@@ -162,4 +165,11 @@ export interface PacketPath {
       )
     | null;
   detail: string;
+}
+export interface Speed {
+  mbps: number;
+  source: 'reported' | 'virtual' | 'entered';
+  limit?: 'halfDuplex' | 'bondMember';
+  tagBytes?: number;
+  portMbps?: number;
 }

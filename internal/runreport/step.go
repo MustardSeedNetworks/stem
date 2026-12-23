@@ -52,8 +52,8 @@ type page struct {
 
 	section  section
 	criteria modtypes.Criteria
-	// judged is false when the step ended in an error: nothing was judged then,
-	// whatever its figures say.
+	// judged is false when the step ended in an error or its link became slower: nothing
+	// was judged then, whatever its figures say.
 	judged bool
 	// verdict and reason are what the phase's own measurements conclude, for a
 	// step whose stored verdict covers two phases.
@@ -84,7 +84,11 @@ func (t *texts) step(stored step) ([]section, error) {
 	pages := make([]*page, 0, len(phases))
 	previous := modtypes.VerdictPass
 	for _, phase := range phases {
-		p := &page{texts: t, verdict: modtypes.VerdictPass, judged: verdict != modtypes.VerdictError}
+		p := &page{
+			texts:   t,
+			verdict: modtypes.VerdictPass,
+			judged:  verdict != modtypes.VerdictError && !stored.linkFell(),
+		}
 		p.section = section{
 			name: t.say("test." + phase.testType), status: stored.Status,
 			notShow: t.say("notShown", "what", lowerFirst(t.method(phase.testType, "Not"))),
@@ -125,6 +129,8 @@ func (s step) concluded() (modtypes.Verdict, string) {
 	}
 	return s.Result.Verdict, cmp.Or(s.Result.Error, s.Result.Message, s.Error)
 }
+
+func (s step) linkFell() bool { return s.Result != nil && s.Result.LinkFell }
 
 func lowerFirst(text string) string {
 	if text == "" {

@@ -28,6 +28,8 @@ type pairedSessions struct {
 
 	// reflector is nil while none has been started.
 	reflector func() broadcaster
+	// linkMbps is how fast the link that a session's test runs on is here, or 0.
+	linkMbps func(*refsession.Session) float64
 	// halt stops the reflector.
 	halt func()
 	// every is how often the bytes sent are checked.
@@ -38,25 +40,28 @@ type pairedSessions struct {
 	last      uint64
 }
 
-func (p *pairedSessions) prepare(session *refsession.Session) (refsession.Reason, bool) {
+func (p *pairedSessions) prepare(session *refsession.Session) *refsession.RefusedError {
 	if session.Request.Test != refsession.TestBroadcast {
-		return "", true
+		return p.fitsLink(session)
 	}
 	reflector := p.reflector()
 	if reflector == nil || !reflector.IsRunning() {
-		return refsession.ReasonIdle, false
+		return &refsession.RefusedError{Reason: refsession.ReasonIdle}
+	}
+	if refused := p.fitsLink(session); refused != nil {
+		return refused
 	}
 	last := reflector.GetStats().BroadcastBytes
 	if err := reflector.AnswerBroadcasts(session.Key, session.Request.MAC, time.Until(session.Ends)); err != nil {
 		logging.Error("The reflector could not answer a paired session", "event", "reflector.session.failed",
 			"client_ip", session.Peer.String(), "error", err)
-		return refsession.ReasonIdle, false
+		return &refsession.RefusedError{Reason: refsession.ReasonIdle}
 	}
 	p.mu.Lock()
 	p.answering, p.last = reflector, last
 	p.mu.Unlock()
 	go p.watch(session)
-	return "", true
+	return nil
 }
 
 // watch ends a session that has been sent more than it agreed, or whose
@@ -148,4 +153,17 @@ func (s *Server) haltReflector() {
 		return
 	}
 	s.stopRunning(exec)
+}
+
+// fitsLink refuses a session at more than this end's link carries: the slower of the
+// two links is what the path can do.
+func (p *pairedSessions) fitsLink(session *refsession.Session) *refsession.RefusedError {
+	switch link := p.linkMbps(session); {
+	case link == 0:
+		return &refsession.RefusedError{Reason: refsession.ReasonLinkUnknown}
+	case session.Request.RateMbps > link:
+		return &refsession.RefusedError{Reason: refsession.ReasonLink, Limit: link}
+	default:
+		return nil
+	}
 }

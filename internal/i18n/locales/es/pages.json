@@ -99,7 +99,8 @@
       "technician": "Técnico",
       "needsPro": "Los informes en PDF necesitan una licencia Pro",
       "needsProHint": "Consulte Configuración > Licencia. Sus resultados y su exportación a CSV y JSON siguen disponibles sin ella."
-    }
+    },
+    "linkSpeed": "Velocidad del enlace"
   },
   "measure": {
     "description": "Retardo de ida y vuelta y pérdida, sonda UDP.",
