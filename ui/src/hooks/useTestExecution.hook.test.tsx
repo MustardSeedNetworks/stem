@@ -12,7 +12,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { StemRole } from '../contexts/RoleContext';
 import { authFetch, useAuthStore } from '../stores/auth-store';
 import { useTestStore } from '../stores/test-store';
@@ -192,17 +192,22 @@ describe('interfaces and connection', () => {
   });
 
   it('reconnects by itself once the daemon answers again', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    onTestFinished(() => void vi.useRealTimers());
     routes['/api/v1/interfaces'] = () => Promise.reject(new TypeError('Failed to fetch'));
     const { result } = mount();
     await waitFor(() => expect(result.current.connected).toBe(false));
 
     routes['/api/v1/interfaces'] = () => json(200, IFACES);
 
-    await waitFor(() => expect(result.current.connected).toBe(true), { timeout: 5000 });
+    await act(() => vi.advanceTimersByTimeAsync(5000));
+    expect(result.current.connected).toBe(true);
     expect(result.current.selectedInterface).toBe('eth1');
   });
 
   it('reconnects when the interface list comes back unchanged', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    onTestFinished(() => void vi.useRealTimers());
     const { result } = await mountConnected();
     routes['/api/v1/interfaces'] = () => json(500, { error: 'boom' });
     act(() => result.current.refetchInterfaces());
@@ -210,7 +215,8 @@ describe('interfaces and connection', () => {
 
     routes['/api/v1/interfaces'] = () => json(200, IFACES);
 
-    await waitFor(() => expect(result.current.connected).toBe(true), { timeout: 5000 });
+    await act(() => vi.advanceTimersByTimeAsync(5000));
+    expect(result.current.connected).toBe(true);
   });
 
   it('disconnects when the session signs out', async () => {

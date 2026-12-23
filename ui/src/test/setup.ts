@@ -14,6 +14,7 @@ import {
   installMemoryStorage,
 } from '@mustardseednetworks/ui-shared/test/browserStubs';
 import { installMissingKeyGate } from '@mustardseednetworks/ui-shared/test/i18nMissingKeyGate';
+import { installProcessGuard } from '@mustardseednetworks/ui-shared/test/processGuard';
 import { configure } from '@testing-library/react';
 import i18next from 'i18next';
 import { afterEach, beforeEach, vi } from 'vitest';
@@ -48,6 +49,9 @@ const memoryStorage = installMemoryStorage();
 // A key that does not resolve renders raw in the UI, so the test that
 // provoked it fails rather than shipping it.
 installMissingKeyGate(i18next);
+
+// Files share a worker, so one that changes Node's process fails.
+installProcessGuard();
 
 // ============================================================
 // fetch

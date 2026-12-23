@@ -63,7 +63,9 @@ export default defineConfig({
   test: {
     globals: true,
     environment: 'jsdom',
-    fileParallelism: false,
+    // One jsdom per worker instead of one per file; each file still gets a
+    // context of its own.
+    pool: 'vmThreads',
     sequence: { hooks: 'list' },
     onConsoleLog(log, type) {
       if (type === 'stderr') {
