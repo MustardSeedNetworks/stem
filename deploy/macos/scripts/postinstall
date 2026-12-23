@@ -47,11 +47,14 @@ elif [[ "$(readlink "$COMMAND_LINK")" != "$INSTALL_DIR/stem" ]]; then
     log "Warning: $COMMAND_LINK is not this package's; run $INSTALL_DIR/stem instead"
 fi
 
-install -m 644 -o root -g wheel "$INSTALL_DIR/launchd/com.stem.plist" "$DAEMON_PLIST"
+# -S flushes each file before it takes the old one's place, so a power cut finds
+# the old one or the new one: without a whole com.stem.update-boot.plist, nothing
+# would finish an update that was cut off.
+install -S -m 644 -o root -g wheel "$INSTALL_DIR/launchd/com.stem.plist" "$DAEMON_PLIST"
 # The daily update check exits before any network call until an operator
 # turns automatic updates on.
 for label in com.stem.update com.stem.update-boot; do
-    install -m 644 -o root -g wheel "$INSTALL_DIR/launchd/$label.plist" "/Library/LaunchDaemons/$label.plist"
+    install -S -m 644 -o root -g wheel "$INSTALL_DIR/launchd/$label.plist" "/Library/LaunchDaemons/$label.plist"
 done
 
 # preinstall booted it out; this covers a package installed straight over a
