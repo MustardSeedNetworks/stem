@@ -237,16 +237,28 @@ assert_rejected "write-permissions-at-workflow-level" \
 
 # A step added after publishing would upload into an immutable release.
 assert_rejected "upload-after-publish" \
-  "          gh release edit \"\$TARGET_TAG\" --draft=false --repo \"\${GITHUB_REPOSITORY}\"" \
-  "          gh release edit \"\$TARGET_TAG\" --draft=false --repo \"\${GITHUB_REPOSITORY}\"
+  "          assets: \${{ needs.acceptance.outputs.assets }}" \
+  "          assets: \${{ needs.acceptance.outputs.assets }}
 
       - name: Attach release notes
         run: gh release upload \"\$TARGET_TAG\" NOTES.md"
 
 # The draft is never published.
 assert_rejected "draft-never-published" \
-  "          gh release edit \"\$TARGET_TAG\" --draft=false --repo \"\${GITHUB_REPOSITORY}\"" \
-  '          echo "release left as a draft"'
+  "uses: MustardSeedNetworks/.github/.github/actions/publish-tested-release@" \
+  "uses: MustardSeedNetworks/.github/.github/actions/repo-checks@"
+
+# The files are published without comparing them with the tested ones.
+assert_rejected "publish-without-the-tested-list" \
+  "          assets: \${{ needs.acceptance.outputs.assets }}" \
+  "          assets: any"
+
+# The acceptance run starts before every file is on the draft.
+assert_rejected "acceptance-before-provenance" \
+  "needs.provenance.result == 'success' }}
+    needs: [provenance]" \
+  "needs.provenance.result == 'success' }}
+    needs: [goreleaser]"
 
 # The release goes out without waiting for the acceptance run, or after it failed.
 assert_rejected "publish-skips-acceptance" \
