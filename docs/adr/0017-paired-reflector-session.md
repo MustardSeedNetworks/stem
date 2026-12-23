@@ -94,17 +94,21 @@ It offers no way to continue with the new certificate.
   least far makes room: first one that has sent nothing, then one that has sent a first
   byte, then one that has finished the TLS handshake, and the oldest of those. When
   there is none left at all, that connection is taken from the network that holds the
-  most. A connection has 2 seconds to say anything and 5 to give the secret. One that
-  finished its handshake and has not given the secret within a second makes room as if
-  it had sent nothing. Before the secret, no more than 16 KB is read from it.
+  most, and among equals from the IPv6 site (/48) that does. A connection has 2 seconds
+  to say anything and 5 to give the secret. One that finished its handshake and has not
+  given the secret within a second makes room as if it had sent nothing. Before the
+  secret, no more than 16 KB is read from it.
 - The test master sends its secret together with the end of its handshake, so a slow
-  path costs it nothing: from 300 ms away it got in at the first try while strangers
-  finished handshakes at its own address and at 300 others.
+  path does not make it late: from 300 ms away it got in at the first try while
+  strangers finished 160 handshakes a second at its own address.
+- A test stream is a new connection too. The reflector confirms the one it lets in, and
+  the test master tries once more when it was dropped.
 - **What remains:** a stranger at the test master's own address, or in its own /64
-  network on IPv6, can keep it out by finishing far more handshakes than there are places, without a pause. With 20 ms
-  between them, all attempts got in at 780 a second, 6 of 8 at 1,300 and 4 of 8 at
-  2,900. Strangers anywhere else cannot do this. The log has one line a
-  minute for an address that fails.
+  network on IPv6, can keep it out by finishing more than about 256 handshakes a second
+  without a pause: sooner the farther away the test master is. From 20 ms away it still
+  got in every time at 780 a second, and from 100 ms away only 2 times of 8 at 591.
+  Strangers in other sites cannot do this. The log has one line a minute for an address
+  that fails.
 - One session at a time. A second test master is told that the reflector is in use.
 - Messages have a length limit and a fixed set of types. An unknown one ends the
   connection.

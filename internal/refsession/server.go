@@ -290,16 +290,16 @@ func (s *Server) admitStream(conn net.Conn, st *stranger, trust func()) bool {
 	if _, err := io.ReadFull(conn, preface[:]); err != nil {
 		return false
 	}
+	if !s.strangers.leave(st) { // Dropped just now, with its token unused.
+		return true
+	}
 	session := s.Current()
 	if session == nil || session.Peer != st.from || !session.redeem(token(preface[1:])) {
 		return false
 	}
 	defer session.streams.Done()
-	if !s.strangers.leave(st) {
-		return true
-	}
 	trust()
-	if conn.SetDeadline(session.Ends) != nil {
+	if _, err := conn.Write([]byte{streamPreface}); err != nil || conn.SetDeadline(session.Ends) != nil {
 		return true
 	}
 	stop := context.AfterFunc(session.ctx, func() { _ = conn.Close() })

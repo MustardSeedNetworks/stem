@@ -40,25 +40,31 @@ func TestTheLargestNetworkMakesRoom(t *testing.T) {
 			},
 		)
 	}
-	for name, from := range map[string]func(int) netip.Addr{"IPv4": v4, "IPv6": v6} {
+	site := func(n int) netip.Addr { // a network of its own each time, all in one site
+		return netip.AddrFrom16([16]byte{0x20, 1, 6: byte(n >> 8), 7: byte(n)})
+	}
+	for name, from := range map[string]func(int) netip.Addr{"IPv4": v4, "IPv6": v6, "an IPv6 site": site} {
 		t.Run(name, func(t *testing.T) {
 			var s strangers
 			for n := range 2 * maxStrangers {
 				arrive(t, &s, from(n), secured)
 			}
 			master := arrive(t, &s, netip.MustParseAddr("192.0.2.1"), silent)
+			master6 := arrive(t, &s, netip.MustParseAddr("2001:db8:9::1"), silent)
 			for n := range 2 * maxStrangers {
 				arrive(t, &s, from(n), secured)
 			}
-			if master.dropped || !s.leave(master) {
+			if !s.leave(master) || !s.leave(master6) {
 				t.Error("the test master's only connection made room for strangers")
 			}
-			total := 0
-			for _, held := range s.held {
-				total += held
+			if len(s.waiting) != maxStrangers-2 {
+				t.Errorf("%d connections wait", len(s.waiting))
 			}
-			if len(s.waiting) != maxStrangers-1 || total != len(s.waiting) {
-				t.Errorf("%d connections wait, and the networks hold %d", len(s.waiting), total)
+			for len(s.waiting) > 0 {
+				s.leave(s.waiting[0])
+			}
+			if len(s.inNetwork)+len(s.inSite) != 0 {
+				t.Errorf("nobody waits, and the networks hold %v and %v", s.inNetwork, s.inSite)
 			}
 		})
 	}

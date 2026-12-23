@@ -5,6 +5,7 @@ package refsession_test
 import (
 	"context"
 	"errors"
+	"io"
 	"net"
 	"net/netip"
 	"sync"
@@ -341,6 +342,24 @@ func shaking(t *testing.T, r *reflector, address string, perSecond int) func() i
 	return finished.Load
 }
 
+// fill waits until strangers have taken all the places of one address, or all there
+// are, and returns how long that took.
+func fill(t *testing.T, r *reflector, everywhere bool) time.Duration {
+	t.Helper()
+	const patience, look = 20 * time.Second, 10 * time.Millisecond
+	started := time.Now()
+	for {
+		most, all := r.WaitingForTest()
+		if all >= refsession.PlacesForTest || (!everywhere && most >= refsession.PlacesPerAddressForTest) {
+			return time.Since(started)
+		}
+		if time.Since(started) > patience {
+			t.Skipf("this computer is too slow to fill the places: %d at one address, %d in all", most, all)
+		}
+		time.Sleep(look)
+	}
+}
+
 // Strangers who finish the handshake get as far as the test master does before its
 // secret. They hold a place for a second, not for the five that they may take.
 func TestFinishedHandshakesCannotKeepTheTestMasterOut(t *testing.T) {
@@ -364,9 +383,8 @@ func TestFinishedHandshakesCannotKeepTheTestMasterOut(t *testing.T) {
 				address = l.other.Addr().String()
 			}
 			finished := shaking(t, r, address, tc.perSecond)
-			const fill = 2 * time.Second // for the places to run out
-			time.Sleep(fill)
-			t.Logf("%.0f handshakes a second", float64(finished())/fill.Seconds())
+			took := fill(t, r, tc.elsewhere)
+			t.Logf("%.0f handshakes a second", float64(finished())/took.Seconds())
 			code := r.code
 			code.Address = faraway(t, r.code.Address, tc.rtt)
 			for range 4 {
@@ -396,5 +414,61 @@ func TestAnEndlessHelloIsCutOff(t *testing.T) {
 	closedWithoutAWord(t, conn)
 	if took := time.Since(started); took > time.Second {
 		t.Errorf("the connection was kept for %v", took)
+	}
+}
+
+// dropping passes connections on to address, but closes the first drops test streams
+// once they have sent their token, as a reflector with no place left does.
+func dropping(t *testing.T, address string, drops int32) string {
+	t.Helper()
+	ln, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = ln.Close() })
+	var left atomic.Int32
+	left.Store(drops)
+	go func() {
+		for {
+			near, acceptErr := ln.Accept()
+			if acceptErr != nil {
+				return
+			}
+			go func() {
+				first := make([]byte, 4096)
+				n, readErr := near.Read(first)
+				far, dialErr := (&net.Dialer{}).DialContext(t.Context(), "tcp", address)
+				if readErr != nil || dialErr != nil || (first[0] == 'S' && left.Add(-1) >= 0) {
+					_ = near.Close()
+					return
+				}
+				_, _ = far.Write(first[:n])
+				go func() { _, _ = io.Copy(near, far) }()
+				_, _ = io.Copy(far, near)
+				_ = far.Close()
+			}()
+		}
+	}()
+	return ln.Addr().String()
+}
+
+func TestAStreamThatWasDroppedIsOpenedAgain(t *testing.T) {
+	for drops, opens := range map[int32]bool{0: true, 1: true, 2: false} {
+		r := startReflector(t, generous())
+		code := r.code
+		code.Address = dropping(t, code.Address, drops)
+		client := open(t, code, tcpRequest())
+		stream, err := client.OpenStream(t.Context())
+		if (err == nil) != opens {
+			t.Errorf("after %d drops: %v", drops, err)
+		}
+		if err == nil {
+			_, _ = stream.Write([]byte("x"))
+			var back [1]byte
+			if _, err = io.ReadFull(stream, back[:]); err != nil || back[0] != 'x' {
+				t.Errorf("after %d drops the stream gave %q, %v", drops, back, err)
+			}
+			_ = stream.Close()
+		}
 	}
 }

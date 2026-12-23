@@ -17,6 +17,7 @@ const (
 	strangersPerNetwork = 256
 	maxStrangers        = 1024
 	ipv6NetworkBits     = 64
+	ipv6SiteBits        = 48
 
 	// maxReported bounds the lines in the log about connections that failed, one
 	// an address, each reportEvery.
@@ -44,17 +45,20 @@ const (
 // wanted it to. What a stranger can use up is places. When its address or network has
 // none left, the connection that has come the least far makes room, and the oldest of
 // those. When there is none left at all, that one is taken from the network that holds
-// the most. A test master sends its secret together with the end of its handshake, so
-// one that finishes the handshake and then says nothing counts as the least far soon.
+// the most, and among equals from the site that does: whoever has a whole IPv6 site can
+// put each connection in a network of its own. A test master sends its secret together
+// with the end of its handshake, so one that finishes the handshake and then says
+// nothing counts as the least far soon.
 //
-// Other networks therefore cannot keep the test master out. A stranger at its own
-// address, or in its own /64 on IPv6, can, by finishing far more handshakes than strangersPerAddress within
-// secretWithin and keeping that up: some 1,300 a second, 20 ms away, began to win
-// against the retries of a test master.
+// Strangers in other sites therefore cannot keep the test master out. One at its own
+// address, or in its own /64 on IPv6, can, by finishing more handshakes than
+// strangersPerAddress within secretWithin and keeping that up. How soon that wins
+// against a test master's retries depends on how far away it is.
 type strangers struct {
 	mu      sync.Mutex
-	waiting []*stranger          // oldest first
-	held    map[netip.Prefix]int // how many of them each network has
+	waiting []*stranger // oldest first
+	// How many of them each network and each site has.
+	inNetwork, inSite map[netip.Prefix]int
 
 	reported      map[netip.Addr]struct{}
 	reportedSince time.Time
@@ -63,6 +67,7 @@ type strangers struct {
 type stranger struct {
 	from    netip.Addr
 	network netip.Prefix // the hosts that count as one, for IPv6
+	site    netip.Prefix // the networks that one owner commonly has, for IPv6
 	conn    net.Conn
 	come    progress
 	since   time.Time // when it came so far
@@ -78,13 +83,15 @@ func (st *stranger) worth(now time.Time) progress {
 	return st.come
 }
 
-func networkOf(address netip.Addr) netip.Prefix {
+// block is the block of addresses that address is in: ipv6Bits long for IPv6, and only
+// itself for IPv4.
+func block(address netip.Addr, ipv6Bits int) netip.Prefix {
 	bits := address.BitLen()
 	if address.Is6() {
-		bits = ipv6NetworkBits
+		bits = ipv6Bits
 	}
-	network, _ := address.Prefix(bits)
-	return network
+	prefix, _ := address.Prefix(bits)
+	return prefix
 }
 
 // admit gives conn a place, and takes the place of others when its address, which
@@ -92,9 +99,9 @@ func networkOf(address netip.Addr) netip.Prefix {
 func (s *strangers) admit(conn net.Conn, from netip.Addr, places int) *stranger {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	st := &stranger{from: from, network: networkOf(from), conn: conn}
+	st := &stranger{from: from, network: block(from, ipv6NetworkBits), site: block(from, ipv6SiteBits), conn: conn}
 	now := time.Now()
-	if s.held[st.network] >= places {
+	if s.inNetwork[st.network] >= places {
 		s.makeRoom(places, now, func(other *stranger) bool { return other.from == from })
 		s.makeRoom(
 			max(places, strangersPerNetwork),
@@ -103,18 +110,23 @@ func (s *strangers) admit(conn net.Conn, from netip.Addr, places int) *stranger 
 		)
 	}
 	for len(s.waiting) >= max(places, maxStrangers) {
-		most := 0
-		for _, held := range s.held {
-			most = max(most, held)
+		most, mostInSite := 0, 0
+		for _, other := range s.waiting {
+			held, inSite := s.inNetwork[other.network], s.inSite[other.site]
+			if held > most || (held == most && inSite > mostInSite) {
+				most, mostInSite = held, inSite
+			}
 		}
-		drop, _ := s.leastFar(now, func(other *stranger) bool { return s.held[other.network] == most })
+		drop, _ := s.leastFar(now, func(other *stranger) bool {
+			return s.inNetwork[other.network] == most && s.inSite[other.site] == mostInSite
+		})
 		s.drop(drop)
 	}
-	if s.held == nil {
-		s.held = map[netip.Prefix]int{}
+	if s.inNetwork == nil {
+		s.inNetwork, s.inSite = map[netip.Prefix]int{}, map[netip.Prefix]int{}
 	}
 	s.waiting = append(s.waiting, st)
-	s.held[st.network]++
+	s.count(st, 1)
 	return st
 }
 
@@ -160,10 +172,19 @@ func (s *strangers) reached(st *stranger, come progress) {
 func (s *strangers) remove(st *stranger) {
 	if i := slices.Index(s.waiting, st); i >= 0 {
 		s.waiting = slices.Delete(s.waiting, i, i+1)
-		if s.held[st.network]--; s.held[st.network] == 0 {
-			delete(s.held, st.network)
+		s.count(st, -1)
+	}
+}
+
+// count adds n to what st's network and site hold.
+func (s *strangers) count(st *stranger, n int) {
+	add := func(held map[netip.Prefix]int, prefix netip.Prefix) {
+		if held[prefix] += n; held[prefix] == 0 {
+			delete(held, prefix)
 		}
 	}
+	add(s.inNetwork, st.network)
+	add(s.inSite, st.site)
 }
 
 // leave frees st's place, and says whether it still had one.

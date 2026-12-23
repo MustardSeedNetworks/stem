@@ -178,19 +178,46 @@ func (c *Client) Close() error {
 	return nil
 }
 
-// OpenStream opens one of the TCP connections the session asked for.
+// OpenStream opens one of the TCP connections the session asked for. The reflector may
+// drop one that is only just arriving when strangers take up its places, so it tries
+// twice: a token stays good until a connection is let in with it.
 func (c *Client) OpenStream(ctx context.Context) (net.Conn, error) {
 	issued, err := c.token(ctx)
 	if err != nil {
 		return nil, err
 	}
-	conn, err := (&net.Dialer{}).DialContext(ctx, "tcp", c.address)
+	conn, err := c.connectStream(ctx, issued)
+	if err != nil && ctx.Err() == nil {
+		conn, err = c.connectStream(ctx, issued)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("open a test stream: %w", err)
 	}
-	if _, err = conn.Write(append([]byte{streamPreface}, issued[:]...)); err != nil {
+	return conn, nil
+}
+
+// connectStream connects with a token and waits until the reflector has let it in.
+func (c *Client) connectStream(ctx context.Context, issued token) (net.Conn, error) {
+	conn, err := (&net.Dialer{}).DialContext(ctx, "tcp", c.address)
+	if err != nil {
+		return nil, err
+	}
+	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
+	defer stop()
+	var admitted [1]byte
+	err = conn.SetDeadline(time.Now().Add(authenticateWithin))
+	if err == nil {
+		_, err = conn.Write(append([]byte{streamPreface}, issued[:]...))
+	}
+	if err == nil {
+		_, err = io.ReadFull(conn, admitted[:])
+	}
+	if err == nil && admitted[0] != streamPreface {
+		err = errProtocol
+	}
+	if err = errors.Join(err, conn.SetDeadline(time.Time{})); err != nil {
 		_ = conn.Close()
-		return nil, fmt.Errorf("open a test stream: %w", err)
+		return nil, err
 	}
 	return conn, nil
 }

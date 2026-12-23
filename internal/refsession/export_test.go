@@ -45,3 +45,21 @@ func ShakeHandsForTest(ctx context.Context, code pairing.Code) (net.Conn, error)
 	config.MinVersion = tls.VersionTLS13
 	return (&tls.Dialer{Config: config}).DialContext(ctx, "tcp", code.Address)
 }
+
+// WaitingForTest is how many connections have not proved themselves, from one address
+// at most and in all.
+func (s *Server) WaitingForTest() (int, int) {
+	s.strangers.mu.Lock()
+	defer s.strangers.mu.Unlock()
+	most := 0
+	for _, held := range s.strangers.inNetwork {
+		most = max(most, held)
+	}
+	return most, len(s.strangers.waiting)
+}
+
+// The places that WaitingForTest counts against.
+const (
+	PlacesPerAddressForTest = strangersPerAddress
+	PlacesForTest           = maxStrangers
+)
