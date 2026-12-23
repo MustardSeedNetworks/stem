@@ -52,7 +52,8 @@ func (c *Context) RunMEFPerfTest(cfg *MEFConfig) (*MEFPerfResult, error) {
 	return newMEFPerfResult(&cResult), nil
 }
 
-// RunMEFFullTest executes MEF configuration + performance tests.
+// RunMEFFullTest runs the MEF configuration test and, when it passes, the
+// performance test. The performance result is nil when it did not run.
 func (c *Context) RunMEFFullTest(cfg *MEFConfig) (*MEFConfigResult, *MEFPerfResult, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -66,7 +67,11 @@ func (c *Context) RunMEFFullTest(cfg *MEFConfig) (*MEFConfigResult, *MEFPerfResu
 		return nil, nil, err
 	}
 
-	return newMEFConfigResult(&cConfig), newMEFPerfResult(&cPerf), nil
+	config := newMEFConfigResult(&cConfig)
+	if !config.OverallPassed {
+		return config, nil, nil
+	}
+	return config, newMEFPerfResult(&cPerf), nil
 }
 
 // cMEFConfig is the dataplane's own configuration with cfg applied over it.
@@ -130,6 +135,7 @@ func newMEFConfigResult(cResult *C.mef_config_result_t) *MEFConfigResult {
 			OfferedRateMbps:  float64(step.offered_rate_mbps),
 			ReceivedRateMbps: float64(step.received_rate_mbps),
 			GeneratorLimited: bool(step.generator_limited),
+			HostExplains:     bool(step.host_explains),
 			FramesTx:         uint64(step.frames_tx),
 			FramesRx:         uint64(step.frames_rx),
 			MFDUs:            float64(step.mfd_us),
@@ -157,6 +163,7 @@ func newMEFPerfResult(cResult *C.mef_perf_result_t) *MEFPerfResult {
 		OfferedRateMbps:  float64(cResult.offered_rate_mbps),
 		ReceivedRateMbps: float64(cResult.received_rate_mbps),
 		GeneratorLimited: bool(cResult.generator_limited),
+		HostExplains:     bool(cResult.host_explains),
 		FDMinUs:          float64(cResult.fd_min_us),
 		MFDUs:            float64(cResult.mfd_us),
 		FDMaxUs:          float64(cResult.fd_max_us),

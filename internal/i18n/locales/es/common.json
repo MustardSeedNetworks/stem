@@ -334,7 +334,8 @@
     "noInterface": "Elija una interfaz de red para ejecutar.",
     "noPeer": "Introduzca el host o la IP del Reflector para ejecutar.",
     "badPort": "Introduzca un puerto del Reflector entre 1 y 65535 para ejecutar.",
-    "noFrameSize": "Marque un tamaño de trama para ejecutar: solo las pruebas RFC 2544 de throughput y latency y las pruebas Y.1564 pueden ejecutarse solo con una mezcla."
+    "noFrameSize": "Marque un tamaño de trama para ejecutar: solo las pruebas RFC 2544 de throughput y latency y las pruebas Y.1564 pueden ejecutarse solo con una mezcla.",
+    "badSettings": "Corrija los ajustes marcados con error para ejecutar."
   },
   "progress": {
     "elapsed": "Transcurrido: {{time}}",
@@ -354,7 +355,7 @@
         },
         "serviceTest": {
           "name": "Activación de servicio (Y.1564)",
-          "pitch": "Activación de servicio Y.1564 y las pruebas de servicio MEF: ejecuciones de configuración y rendimiento que comprueban un circuito frente al CIR, el retardo y la pérdida con los que se vendió."
+          "pitch": "Activación de servicio Y.1564 y las pruebas de servicio MEF: ejecuciones de configuración y rendimiento que comprueban un circuito frente al CIR, el EIR, el retardo y la pérdida con los que se vendió."
         },
         "trafficGen": {
           "name": "Generador de tráfico",

@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-// The Y.1564 generator has no VLAN tagging and no colour-aware metering, and
+// The Y.1564 generator has no VLAN tagging and no color-aware metering, and
 // without a tag there is no PCP to set (stem#1753). A run that asks for any of
 // them must be refused, not sent untagged while the request reads as honoured.
 func TestY1564RefusesSettingsTheGeneratorCannotApply(t *testing.T) {

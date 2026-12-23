@@ -240,6 +240,21 @@ func testCommandAdvancedFlags() []FlagHelp {
 			LaymanDesc: "Guaranteed service rate for Y.1564",
 		},
 		{
+			Long:       "--eir",
+			Type:       "float",
+			Default:    "0",
+			TechDesc:   "Excess Information Rate in Mbps, for y1564_config and y1564",
+			LaymanDesc: "Extra rate the service may carry above its guaranteed one",
+		},
+		{
+			Long:       "--policing",
+			Type:       "bool",
+			Default:    "false",
+			TechDesc:   "Offer more than CIR + EIR and check that a policer caps it, for y1564_config and y1564",
+			LaymanDesc: "Checks that the service does not carry more than it should",
+		},
+
+		{
 			Long:       "--fd-threshold",
 			Type:       "float",
 			Default:    "10",

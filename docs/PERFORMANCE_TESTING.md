@@ -52,9 +52,14 @@ A computer that cannot send as fast as a test needs has not tested the device, s
 the result is inconclusive: neither a pass nor a fail. The figures are kept.
 
 - `rfc2544_throughput` and `rfc2889_forwarding`: the search stopped because the
-  computer could send no faster. The rate it reached is a lower bound; the
-  device's own limit is higher and was not found. Each frame size has its own
+  computer could send no faster, or could itself have caused the loss at the next
+  rate. Such a trial is run up to three more times at one rate, and ten more in one
+  search, before it counts. The rate reached is a lower bound; the device's own
+  limit is higher and was not found. Each frame size has its own
   verdict, so the sizes that were measured keep theirs.
+- `rfc2544_frame_loss` has no pass or fail. Each rate gives what was really sent,
+  and how much of the loss this computer could have caused itself. The device loses
+  no more than is shown, and no less than the difference between the two.
 - `y1564_*` and `mef_*`: less than 99 % of the target rate was sent. A service that
   missed a limit even so has failed.
 - `pathcheck_throughput`: less than 90 % of the target rate was sent. A path that
@@ -71,6 +76,15 @@ has caught up, not in a burst, which a queue on the path could drop. A computer
 busy enough to hold it up for more than about a fifth of the run sends less than
 the rate, and the test is then inconclusive as above. Close other programs on it,
 or use a computer that does nothing else, and run the test again.
+
+Sending 1.25 times the rate for a moment can still cost frames at a strict policer,
+and a pause makes the replies that wait for it look late. `y1564_*`, `mef_*`,
+`tsn_latency` and `pathcheck_throughput` therefore count both. Being ahead of the
+rate by some number of frames can cost at most that many. A pause can add at most
+its own length to the delay of one reply, and much less to the mean, because few
+replies arrive during it. When that alone could explain every limit that was missed,
+the result is inconclusive. When a limit would have been missed without it, the
+result is a fail. A delay limit that even the fastest reply missed is always a fail.
 
 ### Back-to-back, recovery and reset
 
@@ -150,9 +164,11 @@ repeat:
 ### What the service activation tests cover
 
 `y1564_*` and `mef_*` test the service at its CIR, as round trips: steps of 25,
-50, 75 and 100 % of the CIR, then a longer run at the CIR. They do not test the
-excess information rate (EIR), traffic policing, burst sizes (CBS, EBS) or
-classes of service, and a run that sets an EIR, CBS or EBS is refused.
+50, 75 and 100 % of the CIR, then a longer run at the CIR. `y1564_config` and
+`y1564` also take `--eir`, which offers CIR + EIR and checks that at least the CIR
+comes back, and `--policing`, which offers more than that and checks that the
+service is capped. Burst sizes (CBS, EBS) and classes of service are not tested,
+and a run that sets a CBS, an EBS, or an EIR for another test is refused.
 
 ### What the UDP probe is
 

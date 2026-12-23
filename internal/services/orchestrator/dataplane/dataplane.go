@@ -372,6 +372,8 @@ func (c *Context) runFrameLossTestInternal(frameSize uint32) ([]FrameLossPoint, 
 			FramesSent:     uint64(results[i].frames_sent),
 			FramesRecv:     uint64(results[i].frames_recv),
 			LossPct:        float64(results[i].loss_pct),
+			SentRatePct:    float64(results[i].sent_rate_pct),
+			HostLossPct:    float64(results[i].host_loss_pct),
 		}
 	}
 

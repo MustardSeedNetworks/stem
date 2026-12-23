@@ -58,7 +58,10 @@ func TestALimitedFrameSizeKeepsTheOthers(t *testing.T) {
 	}
 	limited, measured := rows[0], rows[1]
 	if limited.Verdict != modtypes.VerdictInconclusive || limited.Data.MaxRatePPS != 1_400_000 ||
-		!strings.Contains(limited.Reason, "this computer sent at most 1400000 frames a second") {
+		!strings.Contains(
+			limited.Reason,
+			"everything up to 1400000 frames a second, the most this computer could test it at",
+		) {
 		t.Errorf("limited size = %+v, want inconclusive with the rate it reached", limited)
 	}
 	if measured.Verdict != modtypes.VerdictPass || measured.Data.MaxRatePPS != 812_743 {

@@ -526,6 +526,9 @@
         "eir": {
           "type": "number"
         },
+        "policing": {
+          "type": "boolean"
+        },
         "cbs": {
           "type": "integer"
         },

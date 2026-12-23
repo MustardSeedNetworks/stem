@@ -8,10 +8,8 @@ import (
 	"testing"
 )
 
-// One test port and a reflector cannot run these, so a run that asks for one is
-// told which section it is and what it needs, and a setting that never did
-// anything is refused by name (stem#2521).
-func TestRFC2889RefusesWhatTwoPortsCannotMeasure(t *testing.T) {
+// A setting that no test uses is refused by name (stem#2521).
+func TestRFC2889RefusesSettingsItCannotUse(t *testing.T) {
 	forwarding := func(setting string) string {
 		return `{"testType":"rfc2889_forwarding","config":{"rfc2889":{"frameSize":64,` + setting + `}}}`
 	}
@@ -19,10 +17,6 @@ func TestRFC2889RefusesWhatTwoPortsCannotMeasure(t *testing.T) {
 	s.UseLicenseForTest(proLicense(t))
 	token := getTestingAuthToken(t, s)
 	for _, tc := range []struct{ name, step, want string }{
-		{"caching", `{"testType":"rfc2889_caching"}`, "section 5.7 needs three switch ports"},
-		{"learning", `{"testType":"rfc2889_learning"}`, "section 5.8 needs three switch ports"},
-		{"congestion", `{"testType":"rfc2889_congestion"}`, "section 5.5 needs four switch ports"},
-		{"broadcast", `{"testType":"rfc2889_broadcast"}`, "section 5.10 needs broadcast frames"},
 		{"address count", forwarding(`"addressCount":8192`), "addressCount"},
 		{"port count", forwarding(`"portCount":8`), "portCount"},
 		{"pattern", forwarding(`"pattern":1`), "pattern"},

@@ -45,6 +45,8 @@ type testCmdFlags struct {
 	warmup        int
 	trials        int
 	cir           float64
+	eir           float64
+	policing      bool
 	fdThreshold   float64
 	fdvThreshold  float64
 	flrThreshold  float64
@@ -123,6 +125,8 @@ func parseTestFlags(args []string) (*testCmdFlags, error) {
 
 	// Y.1564 options.
 	cir := fs.Float64("cir", 0, "Committed Information Rate (Mbps)")
+	eir := fs.Float64("eir", 0, "Excess Information Rate (Mbps), for y1564_config and y1564")
+	policing := fs.Bool("policing", false, "Check that a policer caps the service, for y1564_config and y1564")
 	fdThreshold := fs.Float64("fd-threshold", defaultFDThreshold, "Mean round-trip delay limit (ms)")
 	fdvThreshold := fs.Float64(
 		"fdv-threshold",
@@ -173,6 +177,8 @@ func parseTestFlags(args []string) (*testCmdFlags, error) {
 		warmup:        *warmup,
 		trials:        *trials,
 		cir:           *cir,
+		eir:           *eir,
+		policing:      *policing,
 		fdThreshold:   *fdThreshold,
 		fdvThreshold:  *fdvThreshold,
 		flrThreshold:  *flrThreshold,
@@ -292,8 +298,17 @@ func stepConfig(flags *testCmdFlags, testType string, frameSizes []uint32, secon
 		if flags.frameSizesSet {
 			y1564Sizes = frameSizes
 		}
+		// Only the configuration test goes above the CIR; the daemon refuses
+		// these two on the others.
+		var eir float64
+		var policing bool
+		if testType == testTypeY1564Config || testType == testTypeY1564 {
+			eir, policing = flags.eir, flags.policing
+		}
 		return &api.TestConfig{Y1564: &api.Y1564TestConfig{
 			CIR:                flags.cir,
+			EIR:                eir,
+			Policing:           policing,
 			FrameSizes:         y1564Sizes,
 			Emix:               mix,
 			FDThreshold:        flags.fdThreshold,

@@ -40,6 +40,7 @@ func (c *Context) RunTSNLatencyTest(cfg *TSNConfig) (*TSNLatencyResult, error) {
 		TargetLoadPct:       float64(cResult.target_load_pct),
 		OfferedLoadPct:      float64(cResult.offered_load_pct),
 		GeneratorLimited:    bool(cResult.generator_limited),
+		HostExplains:        bool(cResult.host_explains),
 		FramesTx:            uint64(cResult.frames_tx),
 		FramesRx:            uint64(cResult.frames_rx),
 		LossPct:             float64(cResult.loss_pct),

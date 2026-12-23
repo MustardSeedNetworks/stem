@@ -83,6 +83,8 @@ type FrameLossPoint struct {
 	FramesSent     uint64
 	FramesRecv     uint64
 	LossPct        float64
+	SentRatePct    float64 // what was sent, as a percentage of line rate
+	HostLossPct    float64 // the part of LossPct this computer could have caused
 }
 
 // LatencyResult holds RFC 2544 latency test results.
@@ -95,6 +97,7 @@ type LatencyResult struct {
 // Y1564SLA holds Y.1564 Service Level Agreement parameters.
 type Y1564SLA struct {
 	CIRMbps         float64
+	EIRMbps         float64 // 0 for none
 	FDThresholdMs   float64
 	FDVThresholdMs  float64
 	FLRThresholdPct float64
@@ -108,6 +111,7 @@ type Y1564Service struct {
 	FrameSize   uint32
 	Emix        []modtypes.FrameMixEntry // a mixed-size stream instead of FrameSize
 	Enabled     bool
+	Policing    bool // also check that a policer caps the service
 }
 
 // Y1564StepResult holds results for a single Y.1564 configuration test step.
@@ -119,6 +123,7 @@ type Y1564StepResult struct {
 	OfferedRateMbps    float64
 	ReceivedRateMbps   float64
 	GeneratorLimited   bool // the test master sent under 99 % of the target
+	HostExplains       bool // what was missed could be this computer's own doing
 	FramesTx           uint64
 	FramesRx           uint64
 	FLRPct             float64
@@ -140,10 +145,28 @@ type Y1564StepResult struct {
 	Method string
 }
 
+// Y1564RateCheck is one stream above the CIR, judged on the information rate that
+// came back (Y.1564 (02/2016) clause 8, B.2 and C.2, not color-aware).
+type Y1564RateCheck struct {
+	TargetRateMbps     float64
+	OfferedRateMbps    float64
+	ReceivedRateMbps   float64
+	LowestPassingMbps  float64
+	HighestPassingMbps float64
+	FramesTx           uint64
+	FramesRx           uint64
+	FLRPct             float64
+	GeneratorLimited   bool
+	HostExplains       bool // what was missed could be this computer's own doing
+	Passed             bool
+}
+
 // Y1564ConfigResult holds Y.1564 configuration test results.
 type Y1564ConfigResult struct {
 	ServiceID   uint32
 	Steps       [4]Y1564StepResult
+	Excess      *Y1564RateCheck // CIR + EIR; nil when it did not run
+	Policing    *Y1564RateCheck // above CIR + EIR; nil when it did not run
 	ServicePass bool
 }
 
@@ -156,6 +179,7 @@ type Y1564PerfResult struct {
 	OfferedRateMbps    float64
 	ReceivedRateMbps   float64
 	GeneratorLimited   bool // the test master sent under 99 % of the target
+	HostExplains       bool // what was missed could be this computer's own doing
 	FramesTx           uint64
 	FramesRx           uint64
 	FLRPct             float64
@@ -251,6 +275,7 @@ type PathThroughputResult struct {
 	RTTRisePct        float64 // of the loaded RTT over the baseline
 	TestDurationMs    uint32
 	GeneratorLimited  bool // the test master could not offer the target
+	HostExplains      bool // what was missed could be this computer's own doing
 	RatePassed        bool
 	WindowPassed      bool
 	DeliveryPassed    bool
@@ -307,6 +332,7 @@ type MEFStepResult struct {
 	OfferedRateMbps  float64
 	ReceivedRateMbps float64
 	GeneratorLimited bool // the test master sent under 99 % of the target
+	HostExplains     bool // what was missed could be this computer's own doing
 	// Method says what the rates count.
 	Method        string
 	FramesTx      uint64
@@ -342,6 +368,7 @@ type MEFPerfResult struct {
 	OfferedRateMbps  float64
 	ReceivedRateMbps float64
 	GeneratorLimited bool // the test master sent under 99 % of the target
+	HostExplains     bool // what was missed could be this computer's own doing
 	FDMinUs          float64
 	MFDUs            float64
 	FDMaxUs          float64
@@ -385,6 +412,7 @@ type TSNLatencyResult struct {
 	TargetLoadPct       float64
 	OfferedLoadPct      float64
 	GeneratorLimited    bool // this computer fell short of the target
+	HostExplains        bool // what was missed could be this computer's own doing
 	FramesTx            uint64
 	FramesRx            uint64
 	LossPct             float64
@@ -461,11 +489,13 @@ type LatencyResultCLI struct {
 
 // FrameLossResultCLI holds frame loss test results for CLI output.
 type FrameLossResultCLI struct {
-	FrameSize  uint32
-	OfferedPct float64
-	FramesTx   uint64
-	FramesRx   uint64
-	LossPct    float64
+	FrameSize   uint32
+	OfferedPct  float64
+	FramesTx    uint64
+	FramesRx    uint64
+	LossPct     float64
+	SentPct     float64 // what was sent, as a percentage of line rate
+	HostLossPct float64 // the part of LossPct this computer could have caused
 }
 
 // BackToBackResultCLI is the longest burst that came back whole (RFC 2544

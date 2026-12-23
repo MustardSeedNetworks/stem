@@ -21,6 +21,8 @@ func cY1564Service(service *Y1564Service) (C.y1564_service_t, error) {
 	var cService C.y1564_service_t
 	cService.service_id = C.uint32_t(service.ServiceID)
 	cService.sla.cir_mbps = C.double(service.SLA.CIRMbps)
+	cService.sla.eir_mbps = C.double(service.SLA.EIRMbps)
+	cService.policing = C.bool(service.Policing)
 	cService.sla.fd_threshold_ms = C.double(service.SLA.FDThresholdMs)
 	cService.sla.fdv_threshold_ms = C.double(service.SLA.FDVThresholdMs)
 	cService.sla.flr_threshold_pct = C.double(service.SLA.FLRThresholdPct)
@@ -61,6 +63,8 @@ func (c *Context) RunY1564ConfigTest(service *Y1564Service) (*Y1564ConfigResult,
 
 	result := &Y1564ConfigResult{
 		ServiceID:   uint32(cResult.service_id),
+		Excess:      newY1564RateCheck(cResult.excess),
+		Policing:    newY1564RateCheck(cResult.policing),
 		ServicePass: bool(cResult.service_pass),
 	}
 
@@ -72,6 +76,7 @@ func (c *Context) RunY1564ConfigTest(service *Y1564Service) (*Y1564ConfigResult,
 			OfferedRateMbps:    float64(cResult.steps[i].offered_rate_mbps),
 			ReceivedRateMbps:   float64(cResult.steps[i].received_rate_mbps),
 			GeneratorLimited:   bool(cResult.steps[i].generator_limited),
+			HostExplains:       bool(cResult.steps[i].host_explains),
 			FramesTx:           uint64(cResult.steps[i].frames_tx),
 			FramesRx:           uint64(cResult.steps[i].frames_rx),
 			FLRPct:             float64(cResult.steps[i].flr_pct),
@@ -119,6 +124,7 @@ func (c *Context) RunY1564PerfTest(service *Y1564Service, durationSec uint32) (*
 		OfferedRateMbps:    float64(cResult.offered_rate_mbps),
 		ReceivedRateMbps:   float64(cResult.received_rate_mbps),
 		GeneratorLimited:   bool(cResult.generator_limited),
+		HostExplains:       bool(cResult.host_explains),
 		FramesTx:           uint64(cResult.frames_tx),
 		FramesRx:           uint64(cResult.frames_rx),
 		FLRPct:             float64(cResult.flr_pct),
@@ -138,4 +144,24 @@ func (c *Context) RunY1564PerfTest(service *Y1564Service, durationSec uint32) (*
 		FDVPass:            bool(cResult.fdv_pass),
 		ServicePass:        bool(cResult.service_pass),
 	}, nil
+}
+
+// newY1564RateCheck is nil for a check that did not run.
+func newY1564RateCheck(c C.y1564_rate_check_t) *Y1564RateCheck {
+	if !bool(c.ran) {
+		return nil
+	}
+	return &Y1564RateCheck{
+		TargetRateMbps:     float64(c.target_rate_mbps),
+		OfferedRateMbps:    float64(c.offered_rate_mbps),
+		ReceivedRateMbps:   float64(c.received_rate_mbps),
+		LowestPassingMbps:  float64(c.lowest_passing_mbps),
+		HighestPassingMbps: float64(c.highest_passing_mbps),
+		FramesTx:           uint64(c.frames_tx),
+		FramesRx:           uint64(c.frames_rx),
+		FLRPct:             float64(c.flr_pct),
+		GeneratorLimited:   bool(c.generator_limited),
+		HostExplains:       bool(c.host_explains),
+		Passed:             bool(c.passed),
+	}
 }

@@ -12,7 +12,9 @@ import (
 func TestTestSettingsRefuseWhatATestCannotHonor(t *testing.T) {
 	cases := []struct{ name, testType, config, field string }{
 		{"TSN loss limit below 0", "tsn_latency", `{"tsn":{"maxLossPct":-0.1}}`, "maxLossPct"},
-		{"Y.1564 EIR", "y1564_config", `{"y1564":{"cir":10,"eir":5}}`, "eir"},
+		{"Y.1564 EIR at the CIR", "y1564_perf", `{"y1564":{"cir":10,"eir":5}}`, "eir"},
+		{"Y.1564 EIR below 0", "y1564_config", `{"y1564":{"cir":10,"eir":-5}}`, "eir"},
+		{"MEF policing", "mef_config", `{"y1564":{"cir":10,"policing":true}}`, "policing"},
 		{"MEF EIR", "mef_perf", `{"y1564":{"cir":10,"eir":5}}`, "eir"},
 		{"Y.1564 CBS", "y1564_perf", `{"y1564":{"cir":10,"cbs":12}}`, "cbs"},
 		{"MEF EBS", "mef", `{"y1564":{"cir":10,"ebs":12}}`, "ebs"},

@@ -30,8 +30,11 @@ func y1564ConfigDescriptions() testHelpDescriptions {
 		TechDesc: `The Y.1564 Service Configuration Test validates that an Ethernet service
 	meets its Service Level Agreement (SLA) parameters at progressive load steps. The test
 	verifies frame delay, frame delay variation and frame loss at 25%, 50%, 75% and 100%
-	of the CIR (Committed Information Rate). It does not test the EIR (Excess Information
-	Rate), traffic policing or burst sizes.
+	of the CIR (Committed Information Rate).
+
+	With an EIR (Excess Information Rate) it then offers CIR + EIR, and passes when at least
+	the CIR comes back. With the policing check on it offers more than that, and passes when
+	no more than CIR + EIR comes back, with a 2% margin. It does not test burst sizes.
 
 	This methodical approach ensures the service can meet commitments at all traffic
 	levels, not just under specific conditions. Each step must pass defined thresholds
@@ -110,6 +113,28 @@ func y1564ConfigParameters() []Parameter {
 			TechDesc:   "Committed Information Rate - guaranteed bandwidth",
 			LaymanDesc: "The speed your contract guarantees (e.g., 100 for 100 Mbps)",
 			Example:    ExampleCIR100,
+		},
+		{
+			Name:       "EIR",
+			Setting:    "y1564.eir",
+			Flag:       "--eir",
+			Type:       "float (Mbps)",
+			Default:    "0",
+			Required:   false,
+			TechDesc:   "Excess Information Rate, in frame bits; 0 for a service without one",
+			LaymanDesc: "Extra speed you may get when the network is not busy",
+			Example:    "50",
+		},
+		{
+			Name:       "Traffic Policing",
+			Setting:    "y1564.policing",
+			Flag:       "--policing",
+			Type:       "boolean",
+			Default:    "false",
+			Required:   false,
+			TechDesc:   "Offer CIR + 125% of the EIR (or 125% of the CIR + EIR, for a small EIR) and check the cap",
+			LaymanDesc: "Checks that the service does not carry more than was sold",
+			Example:    "true",
 		},
 		{
 			Name:       "Frame Delay Threshold",

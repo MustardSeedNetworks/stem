@@ -55,6 +55,25 @@ static int forwarding_trial(rfc2544_ctx_t *ctx, const rfc2889_config_t *config, 
     return 0;
 }
 
+/* A forwarding trial, run again while this computer could have caused its loss. */
+static int settled_trial(rfc2544_ctx_t *ctx, const rfc2889_config_t *config, double rate_pct,
+                         uint32_t *repeats, trial_result_t *trial, rfc2889_fwd_result_t *result)
+{
+    for (uint32_t here = 0;; here++) {
+        const int ret = forwarding_trial(ctx, config, rate_pct, trial, result);
+        if (ret < 0 || ctx->cancel_requested ||
+            !trial_spoiled(trial, config->acceptable_loss_pct) ||
+            here == SPOILED_REPEATS_PER_RATE || *repeats == SPOILED_REPEATS_PER_SEARCH) {
+            return ret;
+        }
+        (*repeats)++;
+        rfc2544_log(LOG_WARN,
+                    "%.4f%% lost at %.2f%%, which this computer could have caused itself; "
+                    "running the trial again",
+                    trial->loss_pct, rate_pct);
+    }
+}
+
 int rfc2889_forwarding_test(rfc2544_ctx_t *ctx, const rfc2889_config_t *config,
                             rfc2889_fwd_result_t *result)
 {
@@ -71,12 +90,15 @@ int rfc2889_forwarding_test(rfc2544_ctx_t *ctx, const rfc2889_config_t *config,
     const double max_pps = (double)calc_max_pps(ctx->line_rate, config->frame_size);
     double       low     = 0.0;
     double       high    = 100.0;
+    /* Whether the lowest rate that lost frames did so by this computer's doing. */
+    bool     high_unsettled = false;
+    uint32_t repeats        = 0;
 
     /* Throughput (section 5.1.4.1): the highest load without loss. */
     while ((high - low) > RFC2889_RESOLUTION_PCT && !ctx->cancel_requested) {
         const double   rate_pct = (low + high) / 2.0;
         trial_result_t trial;
-        int            ret = forwarding_trial(ctx, config, rate_pct, &trial, result);
+        int            ret = settled_trial(ctx, config, rate_pct, &repeats, &trial, result);
         if (ret < 0) {
             return ret;
         }
@@ -84,7 +106,8 @@ int rfc2889_forwarding_test(rfc2544_ctx_t *ctx, const rfc2889_config_t *config,
         /* Loss first: a trial that lost frames is not a throughput, however far
          * short of its offered load the generator fell (#1446). */
         if (trial.loss_pct > config->acceptable_loss_pct) {
-            high = rate_pct;
+            high           = rate_pct;
+            high_unsettled = trial_spoiled(&trial, config->acceptable_loss_pct);
             continue;
         }
 
@@ -102,6 +125,9 @@ int rfc2889_forwarding_test(rfc2544_ctx_t *ctx, const rfc2889_config_t *config,
         }
     }
 
+    /* A search that this computer stopped, either way, found a lower bound. */
+    result->generator_limited = result->generator_limited || high_unsettled;
+
     if (max_pps > 0) {
         result->throughput_pct = result->throughput_fps / max_pps * 100.0;
     }
@@ -112,10 +138,12 @@ int rfc2889_forwarding_test(rfc2544_ctx_t *ctx, const rfc2889_config_t *config,
      * offered (section 5.1.4.2). */
     if (!ctx->cancel_requested) {
         trial_result_t trial;
-        int            ret = forwarding_trial(ctx, config, 100.0, &trial, result);
+        int            ret = settled_trial(ctx, config, 100.0, &repeats, &trial, result);
         if (ret < 0) {
             return ret;
         }
+        result->generator_limited =
+            result->generator_limited || trial_spoiled(&trial, config->acceptable_loss_pct);
         if (trial.elapsed_sec > 0) {
             result->frmol_fps = (double)trial.packets_recv / trial.elapsed_sec;
         }
