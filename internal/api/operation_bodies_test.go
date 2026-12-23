@@ -193,6 +193,7 @@ func describeCampaigns(t *testing.T, doc *published) {
 	b.ended(t, ended)
 	doc.call(t, b.s, token, "GET /api/v1/campaigns", "", "")
 	doc.call(t, b.s, token, "GET /api/v1/campaigns/{id}", ended, "")
+	doc.call(t, b.s, token, "POST /api/v1/campaigns/{id}/report", ended, plainReport)
 	b.hold("192.0.2.1")
 	doc.call(t, b.s, token, "POST /api/v1/campaigns/{id}/cancel", start(), "")
 	doc.call(t, b.s, token, "DELETE /api/v1/devices/{id}", saved.ID, "")

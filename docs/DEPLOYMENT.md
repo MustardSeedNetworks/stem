@@ -358,6 +358,11 @@ section that says you typed them. Stem does not check, keep or log them, and
 refuses characters it cannot print. A run holds at most 50 tests, and one with
 more results than a report can hold is refused.
 
+`POST /api/v1/campaigns/{id}/report` makes one such PDF of a campaign that has
+ended, with every device in it. An API token with the `read` scope is enough. A
+device whose stored run was deleted keeps its verdict and loses its
+measurements.
+
 A report says what the run recorded and nothing more: the verdict and its
 reason, the settings and limits, the measurements, and what each test does not
 show, from [TEST_METHODS.md](TEST_METHODS.md). A run that an earlier version of Stem
