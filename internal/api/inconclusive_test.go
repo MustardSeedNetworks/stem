@@ -46,14 +46,18 @@ func TestAnInconclusiveRunNeverSaysThatItPassed(t *testing.T) {
 		runs = append(runs, sameEachTime(t, record))
 	}
 	slices.SortFunc(runs, func(a, b runstore.Record) int { return strings.Compare(a.TestType, b.TestType) })
-	got, err := json.MarshalIndent(runs, "", "  ")
-	if err != nil {
-		t.Fatal(err)
+	lines := make([]string, len(runs))
+	for i, run := range runs {
+		line, err := json.Marshal(run)
+		if err != nil {
+			t.Fatal(err)
+		}
+		lines[i] = string(line)
 	}
-	got = append(got, '\n')
+	got := []byte("[\n" + strings.Join(lines, ",\n") + "\n]\n")
 	file := filepath.Join("..", "..", "tests", "fixtures", "inconclusive-runs.json")
 	if os.Getenv("STEM_UPDATE_GOLDEN") != "" {
-		if err = os.WriteFile(file, got, 0o600); err != nil {
+		if err := os.WriteFile(file, got, 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}

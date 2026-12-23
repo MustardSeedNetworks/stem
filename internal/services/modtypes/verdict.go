@@ -104,7 +104,7 @@ func (v Verdict) known() bool {
 	switch v {
 	case VerdictPass, VerdictFail, VerdictInconclusive, VerdictError:
 		return true
-	default:
-		return false
+	case VerdictNotJudged:
 	}
+	return false
 }

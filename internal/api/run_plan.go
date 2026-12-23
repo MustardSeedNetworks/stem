@@ -425,7 +425,7 @@ func stepStatusOf(verdict modtypes.Verdict) string {
 		return stepPassed
 	case modtypes.VerdictInconclusive:
 		return stepInconclusive
-	case modtypes.VerdictFail, modtypes.VerdictError:
+	case modtypes.VerdictFail, modtypes.VerdictError, modtypes.VerdictNotJudged:
 	}
 	return stepFailed
 }

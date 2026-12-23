@@ -113,7 +113,7 @@ func (m measured) step(t *testing.T) api.RunPlanStep {
 	}
 	status := "passed"
 	switch verdict {
-	case modtypes.VerdictPass:
+	case modtypes.VerdictPass, modtypes.VerdictNotJudged:
 	case modtypes.VerdictInconclusive:
 		result.Message, status = reason, "inconclusive"
 	case modtypes.VerdictError:
