@@ -17,7 +17,7 @@
 # the generator, so this file cannot outlive the routes it describes.
 
 preamble:
-  openapi: 3.0.3
+  openapi: 3.1.0
   info:
     title: The Stem API
     description: |
@@ -31,6 +31,18 @@ preamble:
       `stem_access` cookie; API clients and the CLI send it as
       `Authorization: Bearer`. `/__version`, `/__capabilities` and the health
       probes are deliberately unauthenticated deployment introspection.
+
+      ## API tokens
+      A script signs in with an API token instead (Stem Pro): create one under
+      Settings > Account and send it as `Authorization: Bearer stem_pat_...`. It
+      needs no CSRF token, and cookies sent beside it are ignored. Each operation
+      says which scope it needs, `read` or `run`; a run token may also read.
+      Each one also says when it refuses API tokens, or needs no sign-in at all.
+
+      ## Later versions
+      An answer can gain fields and an error can gain codes without notice, so
+      ignore what you do not know. A request may only have the fields described
+      here.
 
       ## CSRF protection
       Operations marked with the `CsrfToken` security scheme need a token from
@@ -70,6 +82,11 @@ preamble:
         description: >
           Access token from POST /api/v1/auth/login, sent as the stem_access
           cookie or an Authorization bearer.
+      ApiToken:
+        type: http
+        scheme: bearer
+        description: >
+          An API token, created under Settings > Account. It starts with stem_pat_.
       CsrfToken:
         type: apiKey
         in: header
@@ -258,6 +275,11 @@ operations:
       The runs Stem has kept, newest first, and the number it keeps (500; the
       oldest is removed first). Each is a summary. results=true adds every
       run's full result.
+    parameters:
+      - name: results
+        in: query
+        description: Add every run's full result.
+        schema: {type: boolean, default: false}
     tags: [Runs]
   DELETE /api/v1/runs:
     summary: Clear the run history

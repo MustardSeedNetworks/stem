@@ -30,7 +30,7 @@ func openCampaigns(t *testing.T, dir string) *campaign.Store {
 func putCampaign(t *testing.T, dir, id string) {
 	t.Helper()
 	c := campaign.Campaign{
-		ID: id, StartAt: time.Now(), Tests: json.RawMessage(`[]`),
+		ID: id, StartAt: time.Now(), Tests: campaign.Plan{RawMessage: json.RawMessage(`[]`)},
 	}
 	c.End(campaign.Completed, "", time.Now())
 	if err := openCampaigns(t, dir).Put(c); err != nil {

@@ -164,7 +164,7 @@ type TestStartRequest struct {
 	Peer      string            `json:"peer,omitempty"`
 	PeerPort  uint16            `json:"peerPort,omitempty"`
 	Profile   string            `json:"profile,omitempty"` // reflector profile
-	Tests     []TestStepRequest `json:"tests"`
+	Tests     []TestStepRequest `json:"tests"               jsonschema:"required"`
 
 	// Reflector is a reflector run's own filters, which nothing records.
 	// Without it the run uses the saved ones.
@@ -180,7 +180,7 @@ type ReflectorFilters struct {
 
 // TestStepRequest is one immutable configuration snapshot in a run plan.
 type TestStepRequest struct {
-	TestType string      `json:"testType"         validate:"required"`
+	TestType string      `json:"testType"         validate:"required" jsonschema:"required"`
 	Config   *TestConfig `json:"config,omitempty"`
 }
 
@@ -197,8 +197,8 @@ type TestConfig struct {
 
 // RFC2544TestConfig matches frontend RFC2544Config.
 type RFC2544TestConfig struct {
-	Duration   int      `json:"duration"`   // seconds
-	FrameSizes []uint32 `json:"frameSizes"` // frame sizes to test
+	Duration   int      `json:"duration"`            // seconds
+	FrameSizes []uint32 `json:"frameSizes,omitzero"` // frame sizes to test
 	// Imix adds one mixed-size stream, measured after FrameSizes as a row
 	// labelled IMIX (rfc2544_throughput and rfc2544_latency only).
 	Imix       []modtypes.FrameMixEntry `json:"imix,omitempty"`
@@ -239,7 +239,7 @@ type Y1564TestConfig struct {
 	// ignored them would look like one that had (stem#2523).
 	CBS        uint32   `json:"cbs,omitempty"`
 	EBS        uint32   `json:"ebs,omitempty"`
-	FrameSizes []uint32 `json:"frameSizes"`
+	FrameSizes []uint32 `json:"frameSizes,omitzero"`
 	// Emix adds one mixed-size service stream, measured after FrameSizes as a
 	// row labelled EMIX. Every size must be at least 70 bytes.
 	Emix               []modtypes.FrameMixEntry `json:"emix,omitempty"`

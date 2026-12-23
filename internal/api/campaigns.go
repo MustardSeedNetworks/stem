@@ -218,7 +218,7 @@ func (r *campaignRun) tokenEnded() error {
 // visit probes one device and, if it answers, runs the plan against it. What
 // goes wrong with the device is noted at the device; an error ends the whole
 // campaign.
-func (r *campaignRun) visit(ctx context.Context, d *campaign.Device) error {
+func (r *campaignRun) visit(ctx context.Context, d *campaign.DeviceResult) error {
 	if d.Attempts == 0 {
 		d.StartedAt = time.Now().UTC()
 	}
@@ -245,7 +245,7 @@ func (r *campaignRun) visit(ctx context.Context, d *campaign.Device) error {
 	return r.test(ctx, d)
 }
 
-func (r *campaignRun) test(ctx context.Context, d *campaign.Device) error {
+func (r *campaignRun) test(ctx context.Context, d *campaign.DeviceResult) error {
 	request := r.request
 	request.Peer, request.PeerPort = d.Address, d.Port
 	started, err := r.s.startRun(request, r.by)
@@ -273,7 +273,7 @@ func (r *campaignRun) test(ctx context.Context, d *campaign.Device) error {
 }
 
 // settle notes what a device came to.
-func (r *campaignRun) settle(d *campaign.Device, state campaign.State, verdict modtypes.Verdict, reason string) {
+func (r *campaignRun) settle(d *campaign.DeviceResult, state campaign.State, verdict modtypes.Verdict, reason string) {
 	if runes := []rune(reason); len(runes) > maxReasonLength {
 		reason = string(runes[:maxReasonLength]) + "…"
 	}

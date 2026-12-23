@@ -192,7 +192,6 @@
       "type": "object",
       "required": [
         "duration",
-        "frameSizes",
         "resolution",
         "maxLoss",
         "warmup",
@@ -568,7 +567,6 @@
       "type": "object",
       "required": [
         "cir",
-        "frameSizes",
         "configStepDuration",
         "perfTestDuration",
         "flrThreshold",

@@ -161,7 +161,7 @@ func reportedSizes(t *testing.T, step RunPlanStep) []uint32 {
 	if step.Result == nil {
 		t.Fatal("the step has no result")
 	}
-	perSize, ok := step.Result.Data.([]frameSizeResult)
+	perSize, ok := step.Result.Data.([]FrameSizeResult)
 	if !ok {
 		t.Fatalf("step data = %T, want one result per frame size", step.Result.Data)
 	}

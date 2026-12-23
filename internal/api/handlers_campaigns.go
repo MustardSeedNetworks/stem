@@ -31,11 +31,11 @@ const campaignCancelWait = 10 * time.Second
 // CampaignRequest is the body of POST /api/v1/campaigns.
 type CampaignRequest struct {
 	// DeviceIDs are the saved devices to test, in this order.
-	DeviceIDs []string `json:"deviceIds"`
+	DeviceIDs []string `json:"deviceIds" jsonschema:"required"`
 	// Interface is where to test from; empty is the selected one.
 	Interface string `json:"interface,omitempty"`
 	// Tests is the plan that runs against each device.
-	Tests []TestStepRequest `json:"tests"`
+	Tests []TestStepRequest `json:"tests" jsonschema:"required"`
 }
 
 // CampaignList is the campaigns, newest first, without their devices.
@@ -231,19 +231,19 @@ func (s *Server) planCampaign(
 		APITokenID:  by.token.ID,
 		StemVersion: version.GetVersion(),
 		StemCommit:  version.GetCommit(),
-		Tests:       tests,
+		Tests:       campaign.Plan{RawMessage: tests},
 		Devices:     devices,
 	}, request, nil
 }
 
 // campaignDevices are the saved devices with the given IDs, as they are now:
 // changing the list later does not change a campaign.
-func (s *Server) campaignDevices(ids []string) ([]campaign.Device, error) {
+func (s *Server) campaignDevices(ids []string) ([]campaign.DeviceResult, error) {
 	if len(ids) == 0 {
 		return nil, apierr.Invalid("deviceIds", "No device is chosen.", "Choose at least one saved device.")
 	}
 	seen := make(map[string]bool, len(ids))
-	devices := make([]campaign.Device, 0, min(len(ids), device.MaxDevices))
+	devices := make([]campaign.DeviceResult, 0, min(len(ids), device.MaxDevices))
 	for _, id := range ids {
 		if seen[id] {
 			return nil, apierr.Invalid("deviceIds", "A device is chosen twice.", "Choose each device once.")
@@ -259,7 +259,7 @@ func (s *Server) campaignDevices(ids []string) ([]campaign.Device, error) {
 		if err = checkTestable(saved.Target); err != nil {
 			return nil, err
 		}
-		devices = append(devices, campaign.Device{
+		devices = append(devices, campaign.DeviceResult{
 			DeviceID: saved.ID,
 			Name:     saved.Name,
 			Address:  saved.Address,

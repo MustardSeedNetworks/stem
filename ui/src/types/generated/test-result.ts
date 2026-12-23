@@ -48,7 +48,7 @@ export interface TestConfig {
 }
 export interface RFC2544TestConfig {
   duration: number;
-  frameSizes: number[];
+  frameSizes?: number[];
   imix?: FrameMixEntry[];
   resolution: number;
   maxLoss: number;
@@ -81,7 +81,7 @@ export interface Y1564TestConfig {
   policing?: boolean;
   cbs?: number;
   ebs?: number;
-  frameSizes: number[];
+  frameSizes?: number[];
   emix?: FrameMixEntry[];
   configStepDuration: number;
   perfTestDuration: number;

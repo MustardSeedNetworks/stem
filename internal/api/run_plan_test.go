@@ -31,7 +31,7 @@ func (*planExecutor) Execute(testType string, _ *modtypes.TestConfig) (*modtypes
 	return &modtypes.Result{
 		TestType: testType,
 		Verdict:  modtypes.VerdictPass,
-		Data:     map[string]any{"throughputMbps": 941.2},
+		Data:     &dataplane.ThroughputResultCLI{FrameSize: 1518, MaxRatePct: 94.1, MaxRateMbps: 941.2},
 	}, nil
 }
 
@@ -192,7 +192,7 @@ func assertPlanResultPreservesMeasurements(t *testing.T, s *api.Server, token st
 		t.Fatalf("plan result omitted completed step measurements: %+v", result.Steps)
 	}
 	data, ok := result.Steps[0].Result.Data.(map[string]any)
-	if !ok || data["throughputMbps"] != 941.2 {
+	if !ok || data["maxRateMbps"] != 941.2 {
 		t.Fatalf("completed step data = %#v", result.Steps[0].Result.Data)
 	}
 }

@@ -76,6 +76,10 @@ func writeOutput(path string, doc []byte) error {
 // generate renders the OpenAPI document. Both inputs are explicit so the
 // generator is testable without a file or a live server.
 func generate(sourceData []byte, routes []route.Policy) ([]byte, error) {
+	described, err := describe(sourceData, routes, api.Bodies())
+	if err != nil {
+		return nil, err
+	}
 	// The emitter documents a route's scope on each of its methods, and what a
 	// token needs differs between them: a read token lists the runs and may not
 	// delete them.
@@ -92,5 +96,5 @@ func generate(sourceData []byte, routes []route.Policy) ([]byte, error) {
 			documented = append(documented, policy)
 		}
 	}
-	return openapi.Generate(sourceData, documented, openapi.Options{Header: header})
+	return openapi.Generate(described, documented, openapi.Options{Header: header})
 }

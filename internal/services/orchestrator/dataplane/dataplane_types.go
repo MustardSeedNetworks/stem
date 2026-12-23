@@ -166,8 +166,8 @@ type Y1564RateCheck struct {
 type Y1564ConfigResult struct {
 	ServiceID   uint32             `json:"serviceId"`
 	Steps       [4]Y1564StepResult `json:"steps"`
-	Excess      *Y1564RateCheck    `json:"excess"`   // CIR + EIR; nil when it did not run
-	Policing    *Y1564RateCheck    `json:"policing"` // above CIR + EIR; nil when it did not run
+	Excess      *Y1564RateCheck    `json:"excess,omitempty"`   // CIR + EIR; nil when it did not run
+	Policing    *Y1564RateCheck    `json:"policing,omitempty"` // above CIR + EIR; nil when it did not run
 	ServicePass bool               `json:"servicePass"`
 }
 

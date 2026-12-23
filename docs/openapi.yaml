@@ -3,6 +3,285 @@
 # (internal/api Server.routes); prose from docs/openapi-source.yaml.
 components:
     schemas:
+        BackToBackResultCLI:
+            properties:
+                burstsResent:
+                    type: integer
+                frameSize:
+                    type: integer
+                framesReceived:
+                    type: integer
+                framesSent:
+                    type: integer
+                generatorLimited:
+                    type: boolean
+                hostDrops:
+                    type: integer
+                lineSharePct:
+                    type: number
+                longestTriedFrames:
+                    type: integer
+                maxBurstFrames:
+                    type: integer
+                meanBurstFrames:
+                    type: number
+                method:
+                    type: string
+                minBurstFrames:
+                    type: integer
+                trials:
+                    type: integer
+            required:
+                - frameSize
+                - meanBurstFrames
+                - minBurstFrames
+                - maxBurstFrames
+                - longestTriedFrames
+                - trials
+                - framesSent
+                - framesReceived
+                - hostDrops
+                - generatorLimited
+                - lineSharePct
+                - burstsResent
+                - method
+            type: object
+        Campaign:
+            properties:
+                apiToken:
+                    type: string
+                apiTokenId:
+                    type: string
+                deviceCount:
+                    type: integer
+                devices:
+                    items:
+                        $ref: '#/components/schemas/DeviceResult'
+                    type: array
+                endedAt:
+                    format: date-time
+                    type: string
+                id:
+                    type: string
+                interface:
+                    type: string
+                reason:
+                    type: string
+                startAt:
+                    format: date-time
+                    type: string
+                startedAt:
+                    format: date-time
+                    type: string
+                startedBy:
+                    type: string
+                status:
+                    enum:
+                        - running
+                        - completed
+                        - cancelled
+                        - interrupted
+                    type: string
+                stemCommit:
+                    type: string
+                stemVersion:
+                    type: string
+                tests:
+                    items:
+                        $ref: '#/components/schemas/TestStepRequestInput'
+                    type: array
+                verdict:
+                    enum:
+                        - pass
+                        - fail
+                        - inconclusive
+                        - error
+                    type: string
+            required:
+                - id
+                - status
+                - startAt
+                - interface
+                - deviceCount
+                - stemVersion
+                - stemCommit
+                - tests
+                - devices
+            type: object
+        CampaignList:
+            properties:
+                campaigns:
+                    items:
+                        $ref: '#/components/schemas/Summary'
+                    type: array
+                limit:
+                    type: integer
+            required:
+                - campaigns
+                - limit
+            type: object
+        CampaignRequest:
+            additionalProperties: false
+            properties:
+                deviceIds:
+                    items:
+                        type: string
+                    type: array
+                interface:
+                    type: string
+                tests:
+                    items:
+                        $ref: '#/components/schemas/TestStepRequestInput'
+                    type: array
+            required:
+                - deviceIds
+                - tests
+            type: object
+        CapabilitiesResponse:
+            properties:
+                reflector:
+                    $ref: '#/components/schemas/CapabilityInfo'
+                testMaster:
+                    $ref: '#/components/schemas/CapabilityInfo'
+            required:
+                - reflector
+                - testMaster
+            type: object
+        CapabilityInfo:
+            properties:
+                reason:
+                    type: string
+                supported:
+                    type: boolean
+            required:
+                - supported
+            type: object
+        Criteria:
+            additionalProperties:
+                type: number
+            type: object
+        Device:
+            properties:
+                address:
+                    type: string
+                createdAt:
+                    format: date-time
+                    type: string
+                id:
+                    type: string
+                name:
+                    type: string
+                port:
+                    type: integer
+                updatedAt:
+                    format: date-time
+                    type: string
+            required:
+                - name
+                - address
+                - port
+                - id
+                - createdAt
+                - updatedAt
+            type: object
+        DeviceList:
+            properties:
+                devices:
+                    items:
+                        $ref: '#/components/schemas/Device'
+                    type: array
+                limit:
+                    type: integer
+            required:
+                - devices
+                - limit
+            type: object
+        DeviceProbe:
+            properties:
+                answer:
+                    enum:
+                        - answered
+                        - no_answer
+                        - failed
+                    type: string
+                framesReceived:
+                    type: integer
+                framesSent:
+                    type: integer
+                hint:
+                    type: string
+                message:
+                    type: string
+                probedAt:
+                    format: date-time
+                    type: string
+                rttAvgUs:
+                    type: number
+            required:
+                - answer
+                - framesSent
+                - framesReceived
+                - probedAt
+            type: object
+        DeviceProbeRequest:
+            additionalProperties: false
+            properties:
+                interface:
+                    type: string
+            type: object
+        DeviceResult:
+            properties:
+                address:
+                    type: string
+                attempts:
+                    type: integer
+                deviceId:
+                    type: string
+                endedAt:
+                    format: date-time
+                    type: string
+                identity:
+                    enum:
+                        - address_only
+                    type: string
+                name:
+                    type: string
+                port:
+                    type: integer
+                reason:
+                    type: string
+                runId:
+                    type: string
+                startedAt:
+                    format: date-time
+                    type: string
+                state:
+                    enum:
+                        - waiting
+                        - probing
+                        - testing
+                        - tested
+                        - no_answer
+                        - failed
+                        - interrupted
+                        - not_run
+                    type: string
+                verdict:
+                    enum:
+                        - pass
+                        - fail
+                        - inconclusive
+                        - error
+                    type: string
+            required:
+                - deviceId
+                - name
+                - address
+                - port
+                - identity
+                - state
+                - attempts
+            type: object
         Error:
             properties:
                 code:
@@ -50,7 +329,1867 @@ components:
                 - message
                 - requestId
             type: object
+        FrameLossResultCLI:
+            properties:
+                frameSize:
+                    type: integer
+                framesRx:
+                    type: integer
+                framesTx:
+                    type: integer
+                hostLossPct:
+                    type: number
+                lossPct:
+                    type: number
+                offeredPct:
+                    type: number
+                sentPct:
+                    type: number
+            required:
+                - frameSize
+                - offeredPct
+                - framesTx
+                - framesRx
+                - lossPct
+                - sentPct
+                - hostLossPct
+            type: object
+        FrameLossResults:
+            items:
+                $ref: '#/components/schemas/FrameLossResultCLI'
+            type: array
+        FrameMixEntry:
+            properties:
+                size:
+                    type: integer
+                weight:
+                    type: integer
+            required:
+                - size
+                - weight
+            type: object
+        FrameMixEntryInput:
+            additionalProperties: false
+            properties:
+                size:
+                    type: integer
+                weight:
+                    type: integer
+            type: object
+        FrameSizeResult:
+            properties:
+                avgFrameSize:
+                    type: number
+                data:
+                    anyOf:
+                        - $ref: '#/components/schemas/ThroughputResultCLI'
+                        - $ref: '#/components/schemas/LatencyResults'
+                        - $ref: '#/components/schemas/FrameLossResults'
+                        - $ref: '#/components/schemas/BackToBackResultCLI'
+                        - $ref: '#/components/schemas/RecoveryResultCLI'
+                        - $ref: '#/components/schemas/ResetResultCLI'
+                        - $ref: '#/components/schemas/Y1564ConfigResult'
+                        - $ref: '#/components/schemas/Y1564PerfResult'
+                        - $ref: '#/components/schemas/Y1564FullResult'
+                        - $ref: '#/components/schemas/MEFConfigResult'
+                        - $ref: '#/components/schemas/MEFPerfResult'
+                        - $ref: '#/components/schemas/MEFFullResult'
+                        - $ref: '#/components/schemas/RFC2889ForwardingResult'
+                        - $ref: '#/components/schemas/RFC2889BroadcastResult'
+                        - $ref: '#/components/schemas/PathThroughputResult'
+                        - $ref: '#/components/schemas/PathRTTResult'
+                        - $ref: '#/components/schemas/TSNLatencyResult'
+                        - $ref: '#/components/schemas/TrafficGenResult'
+                        - $ref: '#/components/schemas/ProbeResult'
+                frameSize:
+                    type: integer
+                mix:
+                    type: string
+                note:
+                    type: string
+                reason:
+                    type: string
+                verdict:
+                    type: string
+            required:
+                - frameSize
+                - verdict
+            type: object
+        HealthResponse:
+            properties:
+                commit:
+                    type: string
+                company:
+                    type: string
+                product:
+                    type: string
+                status:
+                    type: string
+                uptime:
+                    type: integer
+                version:
+                    type: string
+            required:
+                - status
+                - version
+                - commit
+                - product
+                - company
+                - uptime
+            type: object
+        InterfaceInfo:
+            properties:
+                approved:
+                    type: boolean
+                driver:
+                    type: string
+                duplex:
+                    type: string
+                ipv4:
+                    type: string
+                ipv6:
+                    type: string
+                mac:
+                    type: string
+                mtu:
+                    type: integer
+                name:
+                    type: string
+                physical:
+                    type: boolean
+                score:
+                    type: integer
+                speed:
+                    type: integer
+                state:
+                    type: string
+                usable:
+                    type: boolean
+                xdp:
+                    type: boolean
+            required:
+                - name
+                - mac
+                - speed
+                - duplex
+                - state
+                - driver
+                - physical
+                - xdp
+                - score
+                - mtu
+                - ipv4
+                - ipv6
+                - usable
+                - approved
+            type: object
+        LatencyResultCLI:
+            properties:
+                avgFrameSize:
+                    type: number
+                frameSize:
+                    type: integer
+                latency:
+                    $ref: '#/components/schemas/LatencyStats'
+                loadPct:
+                    type: number
+                offeredRatePct:
+                    type: number
+            required:
+                - frameSize
+                - avgFrameSize
+                - loadPct
+                - offeredRatePct
+                - latency
+            type: object
+        LatencyResults:
+            items:
+                $ref: '#/components/schemas/LatencyResultCLI'
+            type: array
+        LatencyStats:
+            properties:
+                avgNs:
+                    type: number
+                count:
+                    type: integer
+                maxNs:
+                    type: number
+                meanDeviationNs:
+                    type: number
+                minNs:
+                    type: number
+                p50Ns:
+                    type: number
+                p95Ns:
+                    type: number
+                p99Ns:
+                    type: number
+                p999Ns:
+                    type: number
+                percentileErrorPct:
+                    type: number
+                untimed:
+                    type: integer
+            required:
+                - count
+                - untimed
+                - minNs
+                - maxNs
+                - avgNs
+                - meanDeviationNs
+                - p50Ns
+                - p95Ns
+                - p99Ns
+                - p999Ns
+                - percentileErrorPct
+            type: object
+        LivenessResponse:
+            properties:
+                status:
+                    type: string
+            required:
+                - status
+            type: object
+        MEFConfigResult:
+            properties:
+                numSteps:
+                    type: integer
+                overallPassed:
+                    type: boolean
+                serviceId:
+                    type: string
+                steps:
+                    items:
+                        $ref: '#/components/schemas/MEFStepResult'
+                    maxItems: 4
+                    minItems: 4
+                    type: array
+            required:
+                - serviceId
+                - steps
+                - numSteps
+                - overallPassed
+            type: object
+        MEFFullResult:
+            properties:
+                config:
+                    $ref: '#/components/schemas/MEFConfigResult'
+                performance:
+                    $ref: '#/components/schemas/MEFPerfResult'
+            type: object
+        MEFPerfResult:
+            properties:
+                durationSec:
+                    type: integer
+                fdMaxUs:
+                    type: number
+                fdMinUs:
+                    type: number
+                fdrPassed:
+                    type: boolean
+                fdrUs:
+                    type: number
+                flrPassed:
+                    type: boolean
+                flrPct:
+                    type: number
+                framesRx:
+                    type: integer
+                framesTimed:
+                    type: integer
+                framesTx:
+                    type: integer
+                framesUntimed:
+                    type: integer
+                generatorLimited:
+                    type: boolean
+                hostExplains:
+                    type: boolean
+                method:
+                    type: string
+                mfdPassed:
+                    type: boolean
+                mfdUs:
+                    type: number
+                offeredRateMbps:
+                    type: number
+                overallPassed:
+                    type: boolean
+                receivedRateMbps:
+                    type: number
+                serviceId:
+                    type: string
+                targetRateMbps:
+                    type: number
+            required:
+                - serviceId
+                - durationSec
+                - framesTx
+                - framesRx
+                - targetRateMbps
+                - offeredRateMbps
+                - receivedRateMbps
+                - generatorLimited
+                - hostExplains
+                - fdMinUs
+                - mfdUs
+                - fdMaxUs
+                - fdrUs
+                - framesTimed
+                - framesUntimed
+                - flrPct
+                - mfdPassed
+                - fdrPassed
+                - flrPassed
+                - overallPassed
+                - method
+            type: object
+        MEFStepResult:
+            properties:
+                fdMaxUs:
+                    type: number
+                fdMinUs:
+                    type: number
+                fdrUs:
+                    type: number
+                flrPct:
+                    type: number
+                framesRx:
+                    type: integer
+                framesTimed:
+                    type: integer
+                framesTx:
+                    type: integer
+                framesUntimed:
+                    type: integer
+                generatorLimited:
+                    type: boolean
+                hostExplains:
+                    type: boolean
+                method:
+                    type: string
+                mfdUs:
+                    type: number
+                offeredRateMbps:
+                    type: number
+                passed:
+                    type: boolean
+                receivedRateMbps:
+                    type: number
+                stepPct:
+                    type: integer
+                targetRateMbps:
+                    type: number
+            required:
+                - stepPct
+                - targetRateMbps
+                - offeredRateMbps
+                - receivedRateMbps
+                - generatorLimited
+                - hostExplains
+                - method
+                - framesTx
+                - framesRx
+                - mfdUs
+                - fdMinUs
+                - fdMaxUs
+                - fdrUs
+                - framesTimed
+                - framesUntimed
+                - flrPct
+                - passed
+            type: object
+        PacketPath:
+            properties:
+                detail:
+                    type: string
+                fallbackReason:
+                    oneOf:
+                        - enum:
+                            - unprivileged_container
+                            - missing_capability
+                            - kernel_too_old
+                            - driver_rejected
+                            - interface_busy
+                            - memlock_limit
+                            - not_built
+                            - jumbo_mtu
+                            - library_missing
+                          type: string
+                        - type: "null"
+                inKernelReflect:
+                    type: boolean
+                path:
+                    enum:
+                        - xdp
+                        - af_packet
+                        - none
+                    type: string
+                queues:
+                    type: integer
+                realtime:
+                    type: boolean
+                xdpAttach:
+                    oneOf:
+                        - enum:
+                            - native
+                            - generic
+                          type: string
+                        - type: "null"
+                zeroCopy:
+                    type: boolean
+            required:
+                - path
+                - xdpAttach
+                - zeroCopy
+                - inKernelReflect
+                - queues
+                - realtime
+                - fallbackReason
+                - detail
+            type: object
+        PathCheckTestConfig:
+            properties:
+                duration:
+                    type: integer
+                maxRTTMs:
+                    type: number
+                minRTTMs:
+                    type: number
+                mss:
+                    type: integer
+                parallelStreams:
+                    type: integer
+                rwndSize:
+                    type: integer
+                targetRateMbps:
+                    type: number
+            required:
+                - targetRateMbps
+                - minRTTMs
+                - maxRTTMs
+                - rwndSize
+                - duration
+                - parallelStreams
+                - mss
+            type: object
+        PathCheckTestConfigInput:
+            additionalProperties: false
+            properties:
+                duration:
+                    type: integer
+                maxRTTMs:
+                    type: number
+                minRTTMs:
+                    type: number
+                mss:
+                    type: integer
+                parallelStreams:
+                    type: integer
+                rwndSize:
+                    type: integer
+                targetRateMbps:
+                    type: number
+            type: object
+        PathRTTResult:
+            properties:
+                bdpBytes:
+                    type: integer
+                framesTx:
+                    type: integer
+                method:
+                    type: string
+                packetBytes:
+                    type: integer
+                rttAvgMs:
+                    type: number
+                rttMaxMs:
+                    type: number
+                rttMinMs:
+                    type: number
+                rttPassed:
+                    type: boolean
+                rttSamples:
+                    type: integer
+                untimed:
+                    type: integer
+            required:
+                - packetBytes
+                - rttMinMs
+                - rttAvgMs
+                - rttMaxMs
+                - bdpBytes
+                - framesTx
+                - rttSamples
+                - untimed
+                - rttPassed
+                - method
+            type: object
+        PathThroughputResult:
+            properties:
+                deliveredRateMbps:
+                    type: number
+                deliveryPassed:
+                    type: boolean
+                deliveryPct:
+                    type: number
+                framesRx:
+                    type: integer
+                framesTx:
+                    type: integer
+                generatorLimited:
+                    type: boolean
+                hostExplains:
+                    type: boolean
+                loadedRTTAvgMs:
+                    type: number
+                method:
+                    type: string
+                offeredRateMbps:
+                    type: number
+                passed:
+                    type: boolean
+                path:
+                    $ref: '#/components/schemas/PathRTTResult'
+                ratePassed:
+                    type: boolean
+                rttRisePct:
+                    type: number
+                targetRateMbps:
+                    type: number
+                testDurationMs:
+                    type: integer
+                windowLimitMbps:
+                    type: number
+                windowPassed:
+                    type: boolean
+            required:
+                - path
+                - targetRateMbps
+                - offeredRateMbps
+                - deliveredRateMbps
+                - windowLimitMbps
+                - framesTx
+                - framesRx
+                - deliveryPct
+                - loadedRTTAvgMs
+                - rttRisePct
+                - testDurationMs
+                - generatorLimited
+                - hostExplains
+                - ratePassed
+                - windowPassed
+                - deliveryPassed
+                - passed
+                - method
+            type: object
+        ProbeResult:
+            properties:
+                framesLost:
+                    type: integer
+                framesReceived:
+                    type: integer
+                framesSent:
+                    type: integer
+                lossPct:
+                    type: number
+                method:
+                    type: string
+                rttAvgUs:
+                    type: number
+                rttMaxUs:
+                    type: number
+                rttMinUs:
+                    type: number
+                rttRangeUs:
+                    type: number
+                rttSamples:
+                    type: integer
+                untimed:
+                    type: integer
+            required:
+                - framesSent
+                - framesReceived
+                - framesLost
+                - lossPct
+                - rttSamples
+                - untimed
+                - rttMinUs
+                - rttAvgUs
+                - rttMaxUs
+                - rttRangeUs
+                - method
+            type: object
+        ProbeTestConfig:
+            properties:
+                count:
+                    type: integer
+                frameSize:
+                    type: integer
+                intervalMs:
+                    type: integer
+            required:
+                - frameSize
+                - count
+                - intervalMs
+            type: object
+        ProbeTestConfigInput:
+            additionalProperties: false
+            properties:
+                count:
+                    type: integer
+                frameSize:
+                    type: integer
+                intervalMs:
+                    type: integer
+            type: object
+        RFC2544TestConfig:
+            properties:
+                duration:
+                    type: integer
+                frameSizes:
+                    items:
+                        type: integer
+                    type: array
+                imix:
+                    items:
+                        $ref: '#/components/schemas/FrameMixEntry'
+                    type: array
+                maxLoss:
+                    type: number
+                resolution:
+                    type: number
+                stepSize:
+                    type: number
+                trials:
+                    type: integer
+                warmup:
+                    type: integer
+            required:
+                - duration
+                - resolution
+                - maxLoss
+                - warmup
+                - trials
+                - stepSize
+            type: object
+        RFC2544TestConfigInput:
+            additionalProperties: false
+            properties:
+                duration:
+                    type: integer
+                frameSizes:
+                    items:
+                        type: integer
+                    type: array
+                imix:
+                    items:
+                        $ref: '#/components/schemas/FrameMixEntryInput'
+                    type: array
+                maxLoss:
+                    type: number
+                resolution:
+                    type: number
+                stepSize:
+                    type: number
+                trials:
+                    type: integer
+                warmup:
+                    type: integer
+            type: object
+        RFC2889BroadcastResult:
+            properties:
+                frameSize:
+                    type: integer
+                framesRx:
+                    type: integer
+                framesTx:
+                    type: integer
+                fullLoadForwardingFps:
+                    type: number
+                fullLoadOfferedFps:
+                    type: number
+                generatorLimited:
+                    type: boolean
+                latencyAvgUs:
+                    type: number
+                latencyFrames:
+                    type: integer
+                latencyMaxUs:
+                    type: number
+                latencyMinUs:
+                    type: number
+                maxForwardingFps:
+                    type: number
+                maxForwardingOfferedFps:
+                    type: number
+                method:
+                    type: string
+                offeredRatePct:
+                    type: number
+                throughputFps:
+                    type: number
+                throughputMbps:
+                    type: number
+                throughputPct:
+                    type: number
+            required:
+                - frameSize
+                - throughputFps
+                - throughputPct
+                - throughputMbps
+                - offeredRatePct
+                - generatorLimited
+                - maxForwardingFps
+                - maxForwardingOfferedFps
+                - fullLoadForwardingFps
+                - fullLoadOfferedFps
+                - framesTx
+                - framesRx
+                - method
+                - latencyFrames
+                - latencyMinUs
+                - latencyAvgUs
+                - latencyMaxUs
+            type: object
+        RFC2889ForwardingResult:
+            properties:
+                frameSize:
+                    type: integer
+                framesRx:
+                    type: integer
+                framesTx:
+                    type: integer
+                fullLoadForwardingFps:
+                    type: number
+                fullLoadOfferedFps:
+                    type: number
+                generatorLimited:
+                    type: boolean
+                maxForwardingFps:
+                    type: number
+                maxForwardingOfferedFps:
+                    type: number
+                method:
+                    type: string
+                offeredRatePct:
+                    type: number
+                throughputFps:
+                    type: number
+                throughputMbps:
+                    type: number
+                throughputPct:
+                    type: number
+            required:
+                - frameSize
+                - throughputFps
+                - throughputPct
+                - throughputMbps
+                - offeredRatePct
+                - generatorLimited
+                - maxForwardingFps
+                - maxForwardingOfferedFps
+                - fullLoadForwardingFps
+                - fullLoadOfferedFps
+                - framesTx
+                - framesRx
+                - method
+            type: object
+        RFC2889TestConfig:
+            properties:
+                acceptableLoss:
+                    type: number
+                duration:
+                    type: integer
+                frameSize:
+                    type: integer
+                warmup:
+                    type: integer
+            required:
+                - frameSize
+                - duration
+                - warmup
+                - acceptableLoss
+            type: object
+        RFC2889TestConfigInput:
+            additionalProperties: false
+            properties:
+                acceptableLoss:
+                    type: number
+                duration:
+                    type: integer
+                frameSize:
+                    type: integer
+                warmup:
+                    type: integer
+            type: object
+        ReadinessCheck:
+            properties:
+                error:
+                    type: string
+                status:
+                    type: string
+            required:
+                - status
+            type: object
+        ReadinessResponse:
+            properties:
+                checks:
+                    additionalProperties:
+                        $ref: '#/components/schemas/ReadinessCheck'
+                    type: object
+                status:
+                    type: string
+            required:
+                - status
+                - checks
+            type: object
+        Record:
+            properties:
+                apiToken:
+                    type: string
+                apiTokenId:
+                    type: string
+                completedAt:
+                    format: date-time
+                    type: string
+                duration:
+                    type: integer
+                error:
+                    type: string
+                id:
+                    type: string
+                interface:
+                    type: string
+                module:
+                    type: string
+                peer:
+                    type: string
+                peerPort:
+                    type: integer
+                result:
+                    $ref: '#/components/schemas/TestResultResponse'
+                startedAt:
+                    format: date-time
+                    type: string
+                startedBy:
+                    type: string
+                status:
+                    type: string
+                stemCommit:
+                    type: string
+                stemVersion:
+                    type: string
+                testType:
+                    type: string
+                verdict:
+                    type: string
+            required:
+                - id
+                - testType
+                - module
+                - status
+                - startedAt
+                - completedAt
+                - duration
+                - stemVersion
+                - stemCommit
+            type: object
+        RecoveryResultCLI:
+            properties:
+                frameSize:
+                    type: integer
+                framesReceived:
+                    type: integer
+                framesSent:
+                    type: integer
+                generatorLimited:
+                    type: boolean
+                hostDrops:
+                    type: integer
+                method:
+                    type: string
+                overloadRatePct:
+                    type: number
+                overloadSec:
+                    type: integer
+                recoveryMaxMs:
+                    type: number
+                recoveryMinMs:
+                    type: number
+                recoveryTimeMs:
+                    type: number
+                reducedRatePct:
+                    type: number
+                resolutionMs:
+                    type: number
+                throughputPct:
+                    type: number
+                trials:
+                    type: integer
+                unrecovered:
+                    type: integer
+                watchSec:
+                    type: integer
+            required:
+                - frameSize
+                - throughputPct
+                - overloadRatePct
+                - reducedRatePct
+                - overloadSec
+                - watchSec
+                - recoveryTimeMs
+                - recoveryMinMs
+                - recoveryMaxMs
+                - resolutionMs
+                - trials
+                - unrecovered
+                - framesSent
+                - framesReceived
+                - hostDrops
+                - generatorLimited
+                - method
+            type: object
+        ReflectorFiltersInput:
+            additionalProperties: false
+            properties:
+                ouiFilter:
+                    type: string
+                portFilter:
+                    type: integer
+            type: object
+        ReflectorStats:
+            properties:
+                bytesReceived:
+                    type: integer
+                bytesReflected:
+                    type: integer
+                interfaceReopens:
+                    type: integer
+                latency:
+                    properties:
+                        avgUs:
+                            type: number
+                        count:
+                            type: integer
+                        maxUs:
+                            type: number
+                        minUs:
+                            type: number
+                    required:
+                        - minUs
+                        - avgUs
+                        - maxUs
+                        - count
+                    type: object
+                packetPath:
+                    $ref: '#/components/schemas/PacketPath'
+                packetsReceived:
+                    type: integer
+                packetsReflected:
+                    type: integer
+                rateMbps:
+                    type: number
+                ratePps:
+                    type: number
+                running:
+                    type: boolean
+                rxInvalid:
+                    type: integer
+                signatures:
+                    properties:
+                        dataot:
+                            type: integer
+                        latency:
+                            type: integer
+                        msn:
+                            type: integer
+                        probeot:
+                            type: integer
+                        rfc2544:
+                            type: integer
+                        y1564:
+                            type: integer
+                    required:
+                        - probeot
+                        - dataot
+                        - latency
+                        - rfc2544
+                        - y1564
+                        - msn
+                    type: object
+                txErrors:
+                    type: integer
+                uptime:
+                    type: number
+            required:
+                - running
+                - packetsReceived
+                - packetsReflected
+                - bytesReceived
+                - bytesReflected
+                - txErrors
+                - rxInvalid
+                - interfaceReopens
+                - ratePps
+                - rateMbps
+                - signatures
+                - latency
+                - uptime
+            type: object
+        ResetResultCLI:
+            properties:
+                frameSize:
+                    type: integer
+                framesLost:
+                    type: integer
+                framesReceived:
+                    type: integer
+                framesSent:
+                    type: integer
+                generatorLimited:
+                    type: boolean
+                hostDrops:
+                    type: integer
+                longestGapMs:
+                    type: number
+                method:
+                    type: string
+                resetSeen:
+                    type: boolean
+                resolutionMs:
+                    type: number
+                resumed:
+                    type: boolean
+                throughputPct:
+                    type: number
+            required:
+                - frameSize
+                - throughputPct
+                - resetSeen
+                - resumed
+                - longestGapMs
+                - resolutionMs
+                - framesSent
+                - framesReceived
+                - framesLost
+                - hostDrops
+                - generatorLimited
+                - method
+            type: object
+        RunList:
+            properties:
+                limit:
+                    type: integer
+                runs:
+                    items:
+                        $ref: '#/components/schemas/Record'
+                    type: array
+            required:
+                - runs
+                - limit
+            type: object
+        RunPlanStep:
+            properties:
+                config:
+                    $ref: '#/components/schemas/TestConfig'
+                error:
+                    type: string
+                module:
+                    type: string
+                result:
+                    $ref: '#/components/schemas/TestResultResponse'
+                status:
+                    enum:
+                        - pending
+                        - running
+                        - passed
+                        - failed
+                        - inconclusive
+                        - skipped
+                        - cancelled
+                    type: string
+                testType:
+                    type: string
+            required:
+                - testType
+                - module
+                - status
+            type: object
+        Stats:
+            properties:
+                bytesReceived:
+                    type: integer
+                bytesSent:
+                    type: integer
+                currentMbps:
+                    type: number
+                currentPps:
+                    type: number
+                currentStep:
+                    type: integer
+                currentTest:
+                    oneOf:
+                        - type: string
+                        - type: "null"
+                elapsedSeconds:
+                    type: integer
+                errorHint:
+                    type: string
+                errorMessage:
+                    type: string
+                estimatedRemainingSeconds:
+                    oneOf:
+                        - type: integer
+                        - type: "null"
+                packetsReceived:
+                    type: integer
+                packetsSent:
+                    type: integer
+                phase:
+                    type: string
+                reflectorPacketPath:
+                    $ref: '#/components/schemas/PacketPath'
+                steps:
+                    items:
+                        $ref: '#/components/schemas/RunPlanStep'
+                    type: array
+                stepsComplete:
+                    type: integer
+                stepsTotal:
+                    type: integer
+                suiteId:
+                    type: string
+                testStatus:
+                    enum:
+                        - idle
+                        - starting
+                        - running
+                        - completed
+                        - error
+                        - stopped
+                        - cancelled
+                    type: string
+                uptime:
+                    type: integer
+            required:
+                - packetsReceived
+                - packetsSent
+                - bytesReceived
+                - bytesSent
+                - currentPps
+                - currentMbps
+                - uptime
+                - testStatus
+                - currentTest
+                - estimatedRemainingSeconds
+            type: object
+        StatusResponse:
+            properties:
+                status:
+                    type: string
+                warning:
+                    type: string
+            required:
+                - status
+            type: object
+        Summary:
+            properties:
+                apiToken:
+                    type: string
+                apiTokenId:
+                    type: string
+                deviceCount:
+                    type: integer
+                endedAt:
+                    format: date-time
+                    type: string
+                id:
+                    type: string
+                interface:
+                    type: string
+                reason:
+                    type: string
+                startAt:
+                    format: date-time
+                    type: string
+                startedAt:
+                    format: date-time
+                    type: string
+                startedBy:
+                    type: string
+                status:
+                    enum:
+                        - running
+                        - completed
+                        - cancelled
+                        - interrupted
+                    type: string
+                stemCommit:
+                    type: string
+                stemVersion:
+                    type: string
+                verdict:
+                    enum:
+                        - pass
+                        - fail
+                        - inconclusive
+                        - error
+                    type: string
+            required:
+                - id
+                - status
+                - startAt
+                - interface
+                - deviceCount
+                - stemVersion
+                - stemCommit
+            type: object
+        TSNLatencyResult:
+            properties:
+                framesRx:
+                    type: integer
+                framesTx:
+                    type: integer
+                generatorLimited:
+                    type: boolean
+                hostExplains:
+                    type: boolean
+                latency99Ns:
+                    type: number
+                latency999Ns:
+                    type: number
+                latencyAvgNs:
+                    type: number
+                latencyMaxNs:
+                    type: number
+                latencyMinNs:
+                    type: number
+                latencyPassed:
+                    type: boolean
+                lossPassed:
+                    type: boolean
+                lossPct:
+                    type: number
+                meanDeviationNs:
+                    type: number
+                meanDeviationPassed:
+                    type: boolean
+                offeredLoadPct:
+                    type: number
+                overallPassed:
+                    type: boolean
+                percentileErrorPct:
+                    type: number
+                samples:
+                    type: integer
+                targetLoadPct:
+                    type: number
+                untimed:
+                    type: integer
+            required:
+                - samples
+                - untimed
+                - percentileErrorPct
+                - latencyMinNs
+                - latencyAvgNs
+                - latencyMaxNs
+                - latency99Ns
+                - latency999Ns
+                - meanDeviationNs
+                - targetLoadPct
+                - offeredLoadPct
+                - generatorLimited
+                - hostExplains
+                - framesTx
+                - framesRx
+                - lossPct
+                - latencyPassed
+                - meanDeviationPassed
+                - lossPassed
+                - overallPassed
+            type: object
+        TSNTestConfig:
+            properties:
+                duration:
+                    type: integer
+                frameSize:
+                    type: integer
+                maxLatencyNs:
+                    type: integer
+                maxLossPct:
+                    type: number
+                maxMeanDeviationNs:
+                    type: integer
+                warmup:
+                    type: integer
+            required:
+                - duration
+                - warmup
+                - frameSize
+                - maxLatencyNs
+                - maxMeanDeviationNs
+                - maxLossPct
+            type: object
+        TSNTestConfigInput:
+            additionalProperties: false
+            properties:
+                duration:
+                    type: integer
+                frameSize:
+                    type: integer
+                maxLatencyNs:
+                    type: integer
+                maxLossPct:
+                    type: number
+                maxMeanDeviationNs:
+                    type: integer
+                warmup:
+                    type: integer
+            type: object
+        Target:
+            additionalProperties: false
+            properties:
+                address:
+                    type: string
+                name:
+                    type: string
+                port:
+                    type: integer
+            required:
+                - name
+                - address
+            type: object
+        TestConfig:
+            properties:
+                pathCheck:
+                    $ref: '#/components/schemas/PathCheckTestConfig'
+                probe:
+                    $ref: '#/components/schemas/ProbeTestConfig'
+                rfc2544:
+                    $ref: '#/components/schemas/RFC2544TestConfig'
+                rfc2889:
+                    $ref: '#/components/schemas/RFC2889TestConfig'
+                trafficGen:
+                    $ref: '#/components/schemas/TrafficGenTestConfig'
+                tsn:
+                    $ref: '#/components/schemas/TSNTestConfig'
+                y1564:
+                    $ref: '#/components/schemas/Y1564TestConfig'
+            type: object
+        TestConfigInput:
+            additionalProperties: false
+            properties:
+                pathCheck:
+                    $ref: '#/components/schemas/PathCheckTestConfigInput'
+                probe:
+                    $ref: '#/components/schemas/ProbeTestConfigInput'
+                rfc2544:
+                    $ref: '#/components/schemas/RFC2544TestConfigInput'
+                rfc2889:
+                    $ref: '#/components/schemas/RFC2889TestConfigInput'
+                trafficGen:
+                    $ref: '#/components/schemas/TrafficGenTestConfigInput'
+                tsn:
+                    $ref: '#/components/schemas/TSNTestConfigInput'
+                y1564:
+                    $ref: '#/components/schemas/Y1564TestConfigInput'
+            type: object
+        TestResultResponse:
+            properties:
+                completedAt:
+                    format: date-time
+                    type: string
+                criteria:
+                    $ref: '#/components/schemas/Criteria'
+                data:
+                    anyOf:
+                        - $ref: '#/components/schemas/ThroughputResultCLI'
+                        - $ref: '#/components/schemas/LatencyResults'
+                        - $ref: '#/components/schemas/FrameLossResults'
+                        - $ref: '#/components/schemas/BackToBackResultCLI'
+                        - $ref: '#/components/schemas/RecoveryResultCLI'
+                        - $ref: '#/components/schemas/ResetResultCLI'
+                        - $ref: '#/components/schemas/Y1564ConfigResult'
+                        - $ref: '#/components/schemas/Y1564PerfResult'
+                        - $ref: '#/components/schemas/Y1564FullResult'
+                        - $ref: '#/components/schemas/MEFConfigResult'
+                        - $ref: '#/components/schemas/MEFPerfResult'
+                        - $ref: '#/components/schemas/MEFFullResult'
+                        - $ref: '#/components/schemas/RFC2889ForwardingResult'
+                        - $ref: '#/components/schemas/RFC2889BroadcastResult'
+                        - $ref: '#/components/schemas/PathThroughputResult'
+                        - $ref: '#/components/schemas/PathRTTResult'
+                        - $ref: '#/components/schemas/TSNLatencyResult'
+                        - $ref: '#/components/schemas/TrafficGenResult'
+                        - $ref: '#/components/schemas/ProbeResult'
+                        - items:
+                            $ref: '#/components/schemas/FrameSizeResult'
+                          type: array
+                duration:
+                    type: integer
+                error:
+                    type: string
+                message:
+                    type: string
+                module:
+                    type: string
+                packetPath:
+                    $ref: '#/components/schemas/PacketPath'
+                startedAt:
+                    format: date-time
+                    type: string
+                status:
+                    type: string
+                stemCommit:
+                    type: string
+                stemVersion:
+                    type: string
+                steps:
+                    items:
+                        $ref: '#/components/schemas/RunPlanStep'
+                    type: array
+                suiteId:
+                    type: string
+                testType:
+                    type: string
+                verdict:
+                    enum:
+                        - pass
+                        - fail
+                        - inconclusive
+                        - error
+                    type: string
+            required:
+                - status
+            type: object
+        TestStartRequest:
+            additionalProperties: false
+            properties:
+                interface:
+                    type: string
+                peer:
+                    type: string
+                peerPort:
+                    type: integer
+                profile:
+                    type: string
+                reflector:
+                    $ref: '#/components/schemas/ReflectorFiltersInput'
+                tests:
+                    items:
+                        $ref: '#/components/schemas/TestStepRequestInput'
+                    type: array
+            required:
+                - tests
+            type: object
+        TestStartResponse:
+            properties:
+                message:
+                    type: string
+                status:
+                    type: string
+                suiteId:
+                    type: string
+            required:
+                - status
+                - suiteId
+            type: object
+        TestStepRequestInput:
+            additionalProperties: false
+            properties:
+                config:
+                    $ref: '#/components/schemas/TestConfigInput'
+                testType:
+                    type: string
+            required:
+                - testType
+            type: object
+        ThroughputResultCLI:
+            properties:
+                avgFrameSize:
+                    type: number
+                frameSize:
+                    type: integer
+                generatorLimited:
+                    type: boolean
+                iterations:
+                    type: integer
+                maxRateMbps:
+                    type: number
+                maxRatePPS:
+                    type: number
+                maxRatePct:
+                    type: number
+                offeredRatePct:
+                    type: number
+            required:
+                - frameSize
+                - avgFrameSize
+                - maxRatePct
+                - maxRateMbps
+                - maxRatePPS
+                - offeredRatePct
+                - generatorLimited
+                - iterations
+            type: object
+        TrafficGenResult:
+            properties:
+                achievedMbps:
+                    type: number
+                achievedPPS:
+                    type: number
+                bytesSent:
+                    type: integer
+                elapsedSec:
+                    type: number
+                lossPct:
+                    type: number
+                packetsRecv:
+                    type: integer
+                packetsSent:
+                    type: integer
+            required:
+                - packetsSent
+                - packetsRecv
+                - bytesSent
+                - lossPct
+                - elapsedSec
+                - achievedPPS
+                - achievedMbps
+            type: object
+        TrafficGenTestConfig:
+            properties:
+                duration:
+                    type: integer
+                frameSize:
+                    type: integer
+                ratePct:
+                    type: number
+                streamId:
+                    type: integer
+                warmup:
+                    type: integer
+            required:
+                - frameSize
+                - ratePct
+                - duration
+                - warmup
+                - streamId
+            type: object
+        TrafficGenTestConfigInput:
+            additionalProperties: false
+            properties:
+                duration:
+                    type: integer
+                frameSize:
+                    type: integer
+                ratePct:
+                    type: number
+                streamId:
+                    type: integer
+                warmup:
+                    type: integer
+            type: object
+        Y1564ConfigResult:
+            properties:
+                excess:
+                    $ref: '#/components/schemas/Y1564RateCheck'
+                policing:
+                    $ref: '#/components/schemas/Y1564RateCheck'
+                serviceId:
+                    type: integer
+                servicePass:
+                    type: boolean
+                steps:
+                    items:
+                        $ref: '#/components/schemas/Y1564StepResult'
+                    maxItems: 4
+                    minItems: 4
+                    type: array
+            required:
+                - serviceId
+                - steps
+                - servicePass
+            type: object
+        Y1564FullResult:
+            properties:
+                config:
+                    $ref: '#/components/schemas/Y1564ConfigResult'
+                performance:
+                    $ref: '#/components/schemas/Y1564PerfResult'
+            type: object
+        Y1564PerfResult:
+            properties:
+                delayMeasured:
+                    type: boolean
+                durationSec:
+                    type: integer
+                fdAvgMs:
+                    type: number
+                fdMaxMs:
+                    type: number
+                fdMinMs:
+                    type: number
+                fdPass:
+                    type: boolean
+                fdvMs:
+                    type: number
+                fdvPass:
+                    type: boolean
+                flrPass:
+                    type: boolean
+                flrPct:
+                    type: number
+                framesRx:
+                    type: integer
+                framesTimed:
+                    type: integer
+                framesTx:
+                    type: integer
+                framesUntimed:
+                    type: integer
+                generatorLimited:
+                    type: boolean
+                hostExplains:
+                    type: boolean
+                hostLimited:
+                    type: boolean
+                hostStallMaxMs:
+                    type: number
+                method:
+                    type: string
+                offeredRateMbps:
+                    type: number
+                percentileErrorPct:
+                    type: number
+                receivedRateMbps:
+                    type: number
+                serviceId:
+                    type: integer
+                servicePass:
+                    type: boolean
+                targetRateMbps:
+                    type: number
+            required:
+                - serviceId
+                - durationSec
+                - targetRateMbps
+                - offeredRateMbps
+                - receivedRateMbps
+                - generatorLimited
+                - hostExplains
+                - framesTx
+                - framesRx
+                - flrPct
+                - fdAvgMs
+                - fdMinMs
+                - fdMaxMs
+                - fdvMs
+                - framesTimed
+                - framesUntimed
+                - percentileErrorPct
+                - hostStallMaxMs
+                - hostLimited
+                - delayMeasured
+                - flrPass
+                - fdPass
+                - fdvPass
+                - servicePass
+                - method
+            type: object
+        Y1564RateCheck:
+            properties:
+                flrPct:
+                    type: number
+                framesRx:
+                    type: integer
+                framesTx:
+                    type: integer
+                generatorLimited:
+                    type: boolean
+                highestPassingMbps:
+                    type: number
+                hostExplains:
+                    type: boolean
+                lowestPassingMbps:
+                    type: number
+                offeredRateMbps:
+                    type: number
+                passed:
+                    type: boolean
+                receivedRateMbps:
+                    type: number
+                targetRateMbps:
+                    type: number
+            required:
+                - targetRateMbps
+                - offeredRateMbps
+                - receivedRateMbps
+                - lowestPassingMbps
+                - highestPassingMbps
+                - framesTx
+                - framesRx
+                - flrPct
+                - generatorLimited
+                - hostExplains
+                - passed
+            type: object
+        Y1564StepResult:
+            properties:
+                delayMeasured:
+                    type: boolean
+                fdAvgMs:
+                    type: number
+                fdMaxMs:
+                    type: number
+                fdMinMs:
+                    type: number
+                fdPass:
+                    type: boolean
+                fdvMs:
+                    type: number
+                fdvPass:
+                    type: boolean
+                flrPass:
+                    type: boolean
+                flrPct:
+                    type: number
+                framesRx:
+                    type: integer
+                framesTimed:
+                    type: integer
+                framesTx:
+                    type: integer
+                framesUntimed:
+                    type: integer
+                generatorLimited:
+                    type: boolean
+                hostExplains:
+                    type: boolean
+                hostLimited:
+                    type: boolean
+                hostStallMaxMs:
+                    type: number
+                method:
+                    type: string
+                offeredRateMbps:
+                    type: number
+                offeredRatePct:
+                    type: number
+                percentileErrorPct:
+                    type: number
+                receivedRateMbps:
+                    type: number
+                step:
+                    type: integer
+                stepPass:
+                    type: boolean
+                targetRateMbps:
+                    type: number
+            required:
+                - step
+                - offeredRatePct
+                - targetRateMbps
+                - offeredRateMbps
+                - receivedRateMbps
+                - generatorLimited
+                - hostExplains
+                - framesTx
+                - framesRx
+                - flrPct
+                - fdAvgMs
+                - fdMinMs
+                - fdMaxMs
+                - fdvMs
+                - framesTimed
+                - framesUntimed
+                - percentileErrorPct
+                - hostStallMaxMs
+                - hostLimited
+                - delayMeasured
+                - flrPass
+                - fdPass
+                - fdvPass
+                - stepPass
+                - method
+            type: object
+        Y1564TestConfig:
+            properties:
+                cbs:
+                    type: integer
+                cir:
+                    type: number
+                configStepDuration:
+                    type: integer
+                ebs:
+                    type: integer
+                eir:
+                    type: number
+                emix:
+                    items:
+                        $ref: '#/components/schemas/FrameMixEntry'
+                    type: array
+                fdThreshold:
+                    type: number
+                fdvThreshold:
+                    type: number
+                flrThreshold:
+                    type: number
+                frameSizes:
+                    items:
+                        type: integer
+                    type: array
+                perfTestDuration:
+                    type: integer
+                policing:
+                    type: boolean
+            required:
+                - cir
+                - configStepDuration
+                - perfTestDuration
+                - flrThreshold
+                - fdThreshold
+                - fdvThreshold
+            type: object
+        Y1564TestConfigInput:
+            additionalProperties: false
+            properties:
+                cbs:
+                    type: integer
+                cir:
+                    type: number
+                configStepDuration:
+                    type: integer
+                ebs:
+                    type: integer
+                eir:
+                    type: number
+                emix:
+                    items:
+                        $ref: '#/components/schemas/FrameMixEntryInput'
+                    type: array
+                fdThreshold:
+                    type: number
+                fdvThreshold:
+                    type: number
+                flrThreshold:
+                    type: number
+                frameSizes:
+                    items:
+                        type: integer
+                    type: array
+                perfTestDuration:
+                    type: integer
+                policing:
+                    type: boolean
+            type: object
     securitySchemes:
+        ApiToken:
+            description: |
+                An API token, created under Settings > Account. It starts with stem_pat_.
+            scheme: bearer
+            type: http
         BearerAuth:
             description: |
                 Access token from POST /api/v1/auth/login, sent as the stem_access cookie or an Authorization bearer.
@@ -77,6 +2216,18 @@ info:
         `Authorization: Bearer`. `/__version`, `/__capabilities` and the health
         probes are deliberately unauthenticated deployment introspection.
 
+        ## API tokens
+        A script signs in with an API token instead (Stem Pro): create one under
+        Settings > Account and send it as `Authorization: Bearer stem_pat_...`. It
+        needs no CSRF token, and cookies sent beside it are ignored. Each operation
+        says which scope it needs, `read` or `run`; a run token may also read.
+        Each one also says when it refuses API tokens, or needs no sign-in at all.
+
+        ## Later versions
+        An answer can gain fields and an error can gain codes without notice, so
+        ignore what you do not know. A request may only have the fields described
+        here.
+
         ## CSRF protection
         Operations marked with the `CsrfToken` security scheme need a token from
         `GET /api/v1/auth/csrf-token` in the `X-Csrf-Token` header. Tokens are
@@ -92,11 +2243,14 @@ info:
         url: https://github.com/MustardSeedNetworks/stem/blob/main/LICENSE
     title: The Stem API
     version: v1
-openapi: 3.0.3
+openapi: 3.1.0
 paths:
     /__capabilities:
         get:
-            description: Every registered route with the policy the daemon enforces on it.
+            description: |-
+                Every registered route with the policy the daemon enforces on it.
+
+                Needs no sign-in.
             operationId: getCapabilities
             responses:
                 "405":
@@ -117,7 +2271,10 @@ paths:
                 - System
     /__version:
         get:
-            description: Version, commit, build time and embedded UI hash, for deployment validation.
+            description: |-
+                Version, commit, build time and embedded UI hash, for deployment validation.
+
+                Needs no sign-in.
             operationId: getVersion
             responses:
                 "405":
@@ -138,8 +2295,10 @@ paths:
                 - System
     /api/v1/auth/csrf-token:
         get:
-            description: |
+            description: |-
                 Returns the CSRF token bound to the calling session. Required by every state-changing operation that declares the CsrfToken scheme.
+
+                API tokens are refused.
             operationId: getApiV1AuthCsrfToken
             responses:
                 "401":
@@ -171,6 +2330,7 @@ paths:
                 - Authentication
     /api/v1/auth/login:
         post:
+            description: API tokens are refused.
             operationId: postApiV1AuthLogin
             responses:
                 "405":
@@ -203,8 +2363,10 @@ paths:
                 - Authentication
     /api/v1/auth/login/totp:
         post:
-            description: |
+            description: |-
                 Redeems the mfaToken from the password step with a code. The token is spent whatever the code was, so a wrong code is 401 unauthenticated on field code: sign in with the password again.
+
+                API tokens are refused.
             operationId: postApiV1AuthLoginTotp
             responses:
                 "405":
@@ -237,6 +2399,7 @@ paths:
                 - Authentication
     /api/v1/auth/logout:
         post:
+            description: API tokens are refused.
             operationId: postApiV1AuthLogout
             responses:
                 "403":
@@ -275,6 +2438,7 @@ paths:
                 - Authentication
     /api/v1/auth/mfa/status:
         get:
+            description: API tokens are refused.
             operationId: getApiV1AuthMfaStatus
             responses:
                 "401":
@@ -306,8 +2470,10 @@ paths:
                 - Authentication
     /api/v1/auth/password:
         post:
-            description: |
+            description: |-
                 Replaces the signed-in administrator's password. The body is `currentPassword` and `newPassword`. A wrong current password is 403 on the `password` field and counts toward the sign-in lockout; a new password the policy refuses, or the current one again, is 400 on `newPassword`. Every other session ends and the caller's browser gets a new one in the response cookies (`signedIn: true`). `signedIn: false` means the password changed but no new session opened: the cookies are cleared and the operator signs in again. API tokens keep working unless `revokeApiTokens` is true.
+
+                API tokens are refused.
             operationId: postApiV1AuthPassword
             responses:
                 "401":
@@ -354,6 +2520,7 @@ paths:
                 - Authentication
     /api/v1/auth/refresh:
         post:
+            description: API tokens are refused.
             operationId: postApiV1AuthRefresh
             responses:
                 "403":
@@ -392,8 +2559,10 @@ paths:
                 - Authentication
     /api/v1/auth/step-up:
         post:
-            description: |
+            description: |-
                 Re-checks the administrator's password for the calling browser session and returns a token for one request that changes the host, good for five minutes and spent on first use. A wrong password is 403 on the `password` field, not 401, and counts toward the sign-in lockout.
+
+                API tokens are refused.
             operationId: postApiV1AuthStepUp
             responses:
                 "401":
@@ -440,6 +2609,7 @@ paths:
                 - Authentication
     /api/v1/auth/totp/disable:
         post:
+            description: API tokens are refused.
             operationId: postApiV1AuthTotpDisable
             responses:
                 "401":
@@ -486,7 +2656,10 @@ paths:
                 - Authentication
     /api/v1/auth/totp/setup:
         post:
-            description: Needs a step-up token (X-Stem-Step-Up). Only the session that began it can confirm it.
+            description: |-
+                Needs a step-up token (X-Stem-Step-Up). Only the session that began it can confirm it.
+
+                API tokens are refused.
             operationId: postApiV1AuthTotpSetup
             responses:
                 "401":
@@ -533,6 +2706,7 @@ paths:
                 - Authentication
     /api/v1/auth/totp/verify:
         post:
+            description: API tokens are refused.
             operationId: postApiV1AuthTotpVerify
             responses:
                 "401":
@@ -579,6 +2753,7 @@ paths:
                 - Authentication
     /api/v1/auth/webauthn/credentials:
         get:
+            description: API tokens are refused.
             operationId: getApiV1AuthWebauthnCredentials
             responses:
                 "401":
@@ -610,7 +2785,10 @@ paths:
                 - Authentication
     /api/v1/auth/webauthn/credentials/{id}:
         delete:
-            description: Needs a step-up token (X-Stem-Step-Up). The last passkey may be removed.
+            description: |-
+                Needs a step-up token (X-Stem-Step-Up). The last passkey may be removed.
+
+                API tokens are refused.
             operationId: deleteApiV1AuthWebauthnCredentialsId
             responses:
                 "401":
@@ -671,6 +2849,7 @@ paths:
               schema:
                 type: string
         post:
+            description: API tokens are refused.
             operationId: postApiV1AuthWebauthnCredentialsIdRename
             responses:
                 "401":
@@ -717,6 +2896,7 @@ paths:
                 - Authentication
     /api/v1/auth/webauthn/login/begin:
         post:
+            description: API tokens are refused.
             operationId: postApiV1AuthWebauthnLoginBegin
             responses:
                 "405":
@@ -749,6 +2929,7 @@ paths:
                 - Authentication
     /api/v1/auth/webauthn/login/finish:
         post:
+            description: API tokens are refused.
             operationId: postApiV1AuthWebauthnLoginFinish
             responses:
                 "405":
@@ -781,7 +2962,10 @@ paths:
                 - Authentication
     /api/v1/auth/webauthn/register/begin:
         post:
-            description: Needs a step-up token (X-Stem-Step-Up) for this session.
+            description: |-
+                Needs a step-up token (X-Stem-Step-Up) for this session.
+
+                API tokens are refused.
             operationId: postApiV1AuthWebauthnRegisterBegin
             responses:
                 "401":
@@ -828,8 +3012,10 @@ paths:
                 - Authentication
     /api/v1/auth/webauthn/register/finish:
         post:
-            description: |
+            description: |-
                 Takes {name, credential}: the operator's name for the passkey and the browser's attestation. A name the store refuses is 400 on field name.
+
+                API tokens are refused.
             operationId: postApiV1AuthWebauthnRegisterFinish
             responses:
                 "401":
@@ -876,10 +3062,18 @@ paths:
                 - Authentication
     /api/v1/campaigns:
         get:
-            description: |
+            description: |-
                 Newest first, without their devices. Stem keeps the newest 100.
+
+                API tokens: scope `read` or `run`.
             operationId: getApiV1Campaigns
             responses:
+                "200":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/CampaignList'
+                    description: OK
                 "401":
                     content:
                         application/json:
@@ -892,6 +3086,12 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Method not allowed; the Allow header lists the accepted set.
+                "422":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: This needs a Pro license, as every API token does, or something else the hint names.
                 "429":
                     content:
                         application/json:
@@ -904,14 +3104,37 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Internal error.
+            security:
+                - BearerAuth: []
+                - ApiToken: []
             summary: List the campaigns
             tags:
                 - Campaigns
         post:
-            description: |
+            description: |-
                 Takes {deviceIds, interface, tests}: saved devices in the order to test them, and one plan, as POST /api/v1/test/start takes it. Each device is probed first; one that does not answer is skipped and tried once more at the end. The verdict is a pass only if every device passed. While it runs, nothing else can start a test or the reflector, and an update waits. Refused while a test or the reflector is running, and while an update waits to be installed. rfc2889_broadcast is refused: only the paired reflector answers it, whichever device is being tested. Needs a Pro license.
+
+                API tokens: scope `run`.
             operationId: postApiV1Campaigns
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/CampaignRequest'
+                required: true
             responses:
+                "201":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Campaign'
+                    description: Created
+                "400":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: The request is not valid; `field` names what is wrong.
                 "401":
                     content:
                         application/json:
@@ -923,19 +3146,37 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Error'
-                    description: Run scope required, or CSRF token missing or invalid.
+                    description: The token's scope does not allow this, the CSRF token is missing or invalid, or the interface is not approved for test traffic.
+                "404":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: 'What the request names does not exist: a run, a device, a campaign or an interface.'
                 "405":
                     content:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Method not allowed; the Allow header lists the accepted set.
+                "409":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: 'Not now: something else is running or waiting, or what was asked for has already happened or exists. `code` tells them apart.'
                 "413":
                     content:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Request body larger than 1048576 bytes.
+                "422":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: This needs a Pro license, as every API token does, or something else the hint names.
                 "429":
                     content:
                         application/json:
@@ -951,13 +3192,16 @@ paths:
             security:
                 - BearerAuth: []
                   CsrfToken: []
+                - ApiToken: []
             summary: Test several devices, one after the other
             tags:
                 - Campaigns
     /api/v1/campaigns/{id}:
         delete:
-            description: |
+            description: |-
                 Its stored runs stay. Refused while the campaign is running. Needs no license.
+
+                API tokens are refused.
             operationId: deleteApiV1CampaignsId
             responses:
                 "401":
@@ -1003,22 +3247,42 @@ paths:
             tags:
                 - Campaigns
         get:
-            description: |
+            description: |-
                 Its plan, and for each device its state, verdict and reason. runId names the device's stored run, which may have been deleted since. identity is address_only: the test does not prove which reflector answered.
+
+                API tokens: scope `read` or `run`.
             operationId: getApiV1CampaignsId
             responses:
+                "200":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Campaign'
+                    description: OK
                 "401":
                     content:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Missing or invalid bearer token.
+                "404":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: 'What the request names does not exist: a run, a device, a campaign or an interface.'
                 "405":
                     content:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Method not allowed; the Allow header lists the accepted set.
+                "422":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: This needs a Pro license, as every API token does, or something else the hint names.
                 "429":
                     content:
                         application/json:
@@ -1031,6 +3295,9 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Internal error.
+            security:
+                - BearerAuth: []
+                - ApiToken: []
             summary: Read one campaign
             tags:
                 - Campaigns
@@ -1050,10 +3317,18 @@ paths:
               schema:
                 type: string
         post:
-            description: |
+            description: |-
                 Stops the test in progress and leaves out the devices after it. Answers with the campaign once the test has stopped. Needs no license.
+
+                API tokens: scope `run`.
             operationId: postApiV1CampaignsIdCancel
             responses:
+                "200":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Campaign'
+                    description: OK
                 "401":
                     content:
                         application/json:
@@ -1066,18 +3341,36 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Run scope required, or CSRF token missing or invalid.
+                "404":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: 'What the request names does not exist: a run, a device, a campaign or an interface.'
                 "405":
                     content:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Method not allowed; the Allow header lists the accepted set.
+                "409":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: 'Not now: something else is running or waiting, or what was asked for has already happened or exists. `code` tells them apart.'
                 "413":
                     content:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Request body larger than 1048576 bytes.
+                "422":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: This needs a Pro license, as every API token does, or something else the hint names.
                 "429":
                     content:
                         application/json:
@@ -1093,14 +3386,24 @@ paths:
             security:
                 - BearerAuth: []
                   CsrfToken: []
+                - ApiToken: []
             summary: End a campaign
             tags:
                 - Campaigns
     /api/v1/capabilities:
         get:
-            description: What this build and host can run, read before sign-in to gate the UI.
+            description: |-
+                What this build and host can run, read before sign-in to gate the UI.
+
+                Needs no sign-in.
             operationId: getApiV1Capabilities
             responses:
+                "200":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/CapabilitiesResponse'
+                    description: OK
                 "405":
                     content:
                         application/json:
@@ -1119,7 +3422,10 @@ paths:
                 - System
     /api/v1/certificate:
         get:
-            description: 'Trust this certificate. `format=macos` answers a configuration profile (application/x-apple-aspen-config) that macOS installs after the person approves it in System Settings; `format=crt` answers the PEM certificate for Windows and Linux browsers. Public and rate limited: the certificate is what the TLS handshake already sends, and the warning it clears comes before sign-in. Refused (422 precondition) when the daemon serves an operator''s own certificate rather than the one it generated.'
+            description: |-
+                Trust this certificate. `format=macos` answers a configuration profile (application/x-apple-aspen-config) that macOS installs after the person approves it in System Settings; `format=crt` answers the PEM certificate for Windows and Linux browsers. Public and rate limited: the certificate is what the TLS handshake already sends, and the warning it clears comes before sign-in. Refused (422 precondition) when the daemon serves an operator's own certificate rather than the one it generated.
+
+                Needs no sign-in.
             operationId: getApiV1Certificate
             responses:
                 "405":
@@ -1146,10 +3452,18 @@ paths:
                 - System
     /api/v1/devices:
         get:
-            description: |
+            description: |-
                 By name. An address is where test traffic goes; it does not prove which reflector answers there.
+
+                API tokens: scope `read` or `run`.
             operationId: getApiV1Devices
             responses:
+                "200":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/DeviceList'
+                    description: OK
                 "401":
                     content:
                         application/json:
@@ -1162,6 +3476,12 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Method not allowed; the Allow header lists the accepted set.
+                "422":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: This needs a Pro license, as every API token does, or something else the hint names.
                 "429":
                     content:
                         application/json:
@@ -1174,14 +3494,37 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Internal error.
+            security:
+                - BearerAuth: []
+                - ApiToken: []
             summary: List the saved reflectors
             tags:
                 - Devices
         post:
-            description: |
+            description: |-
                 Takes {name, address, port}. The address is the IPv4 address of one host, not a host name; the port is the UDP port it answers on. The name, and the address with its port, must differ from every other device's. Needs a Pro license.
+
+                API tokens: scope `run`.
             operationId: postApiV1Devices
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/Target'
+                required: true
             responses:
+                "201":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Device'
+                    description: Created
+                "400":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: The request is not valid; `field` names what is wrong.
                 "401":
                     content:
                         application/json:
@@ -1200,12 +3543,24 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Method not allowed; the Allow header lists the accepted set.
+                "409":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: 'Not now: something else is running or waiting, or what was asked for has already happened or exists. `code` tells them apart.'
                 "413":
                     content:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Request body larger than 1048576 bytes.
+                "422":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: This needs a Pro license, as every API token does, or something else the hint names.
                 "429":
                     content:
                         application/json:
@@ -1221,15 +3576,20 @@ paths:
             security:
                 - BearerAuth: []
                   CsrfToken: []
+                - ApiToken: []
             summary: Save a reflector
             tags:
                 - Devices
     /api/v1/devices/{id}:
         delete:
-            description: |
+            description: |-
                 Its stored runs stay. Needs no license.
+
+                API tokens: scope `run`.
             operationId: deleteApiV1DevicesId
             responses:
+                "204":
+                    description: No Content
                 "401":
                     content:
                         application/json:
@@ -1242,6 +3602,12 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Run scope required, or CSRF token missing or invalid.
+                "404":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: 'What the request names does not exist: a run, a device, a campaign or an interface.'
                 "405":
                     content:
                         application/json:
@@ -1254,6 +3620,12 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Request body larger than 1048576 bytes.
+                "422":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: This needs a Pro license, as every API token does, or something else the hint names.
                 "429":
                     content:
                         application/json:
@@ -1269,6 +3641,7 @@ paths:
             security:
                 - BearerAuth: []
                   CsrfToken: []
+                - ApiToken: []
             summary: Remove a saved reflector
             tags:
                 - Devices
@@ -1280,10 +3653,30 @@ paths:
               schema:
                 type: string
         put:
-            description: |
+            description: |-
                 Takes {name, address, port}, all three. Needs a Pro license.
+
+                API tokens: scope `run`.
             operationId: putApiV1DevicesId
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/Target'
+                required: true
             responses:
+                "200":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Device'
+                    description: OK
+                "400":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: The request is not valid; `field` names what is wrong.
                 "401":
                     content:
                         application/json:
@@ -1296,18 +3689,36 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Run scope required, or CSRF token missing or invalid.
+                "404":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: 'What the request names does not exist: a run, a device, a campaign or an interface.'
                 "405":
                     content:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Method not allowed; the Allow header lists the accepted set.
+                "409":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: 'Not now: something else is running or waiting, or what was asked for has already happened or exists. `code` tells them apart.'
                 "413":
                     content:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Request body larger than 1048576 bytes.
+                "422":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: This needs a Pro license, as every API token does, or something else the hint names.
                 "429":
                     content:
                         application/json:
@@ -1323,6 +3734,7 @@ paths:
             security:
                 - BearerAuth: []
                   CsrfToken: []
+                - ApiToken: []
             summary: Change a saved reflector
             tags:
                 - Devices
@@ -1335,10 +3747,30 @@ paths:
               schema:
                 type: string
         post:
-            description: |
+            description: |-
                 Sends five UDP frames to the device's address and answers once they are back or lost. Takes {interface}, or {} for the selected one. The answer is answered, no_answer or failed; failed means the probe found out nothing. It does not prove which reflector answered, and is not kept in the run history. Refused while a test or the reflector is running, and while an update waits to be installed. Needs a Pro license.
+
+                API tokens: scope `run`.
             operationId: postApiV1DevicesIdProbe
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/DeviceProbeRequest'
+                required: true
             responses:
+                "200":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/DeviceProbe'
+                    description: OK
+                "400":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: The request is not valid; `field` names what is wrong.
                 "401":
                     content:
                         application/json:
@@ -1350,19 +3782,37 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Error'
-                    description: Run scope required, or CSRF token missing or invalid.
+                    description: The token's scope does not allow this, the CSRF token is missing or invalid, or the interface is not approved for test traffic.
+                "404":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: 'What the request names does not exist: a run, a device, a campaign or an interface.'
                 "405":
                     content:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Method not allowed; the Allow header lists the accepted set.
+                "409":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: 'Not now: something else is running or waiting, or what was asked for has already happened or exists. `code` tells them apart.'
                 "413":
                     content:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Request body larger than 1048576 bytes.
+                "422":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: This needs a Pro license, as every API token does, or something else the hint names.
                 "429":
                     content:
                         application/json:
@@ -1378,11 +3828,13 @@ paths:
             security:
                 - BearerAuth: []
                   CsrfToken: []
+                - ApiToken: []
             summary: Check whether a saved reflector answers
             tags:
                 - Devices
     /api/v1/events:
         get:
+            description: Needs no sign-in.
             operationId: getApiV1Events
             responses:
                 "405":
@@ -1403,6 +3855,7 @@ paths:
                 - System
     /api/v1/fleet/siblings:
         get:
+            description: API tokens are refused.
             operationId: getApiV1FleetSiblings
             responses:
                 "401":
@@ -1431,8 +3884,15 @@ paths:
                     description: Internal error.
     /api/v1/health:
         get:
+            description: Needs no sign-in.
             operationId: getApiV1Health
             responses:
+                "200":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/HealthResponse'
+                    description: OK
                 "405":
                     content:
                         application/json:
@@ -1451,6 +3911,7 @@ paths:
                 - System
     /api/v1/host/readiness:
         get:
+            description: API tokens are refused.
             operationId: getApiV1HostReadiness
             responses:
                 "401":
@@ -1479,8 +3940,17 @@ paths:
                     description: Internal error.
     /api/v1/interfaces:
         get:
+            description: 'API tokens: scope `read` or `run`.'
             operationId: getApiV1Interfaces
             responses:
+                "200":
+                    content:
+                        application/json:
+                            schema:
+                                items:
+                                    $ref: '#/components/schemas/InterfaceInfo'
+                                type: array
+                    description: OK
                 "401":
                     content:
                         application/json:
@@ -1493,6 +3963,12 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Method not allowed; the Allow header lists the accepted set.
+                "422":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: This needs a Pro license, as every API token does, or something else the hint names.
                 "429":
                     content:
                         application/json:
@@ -1505,11 +3981,15 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Internal error.
+            security:
+                - BearerAuth: []
+                - ApiToken: []
             summary: List network interfaces
             tags:
                 - System
     /api/v1/interfaces/approvals:
         post:
+            description: API tokens are refused.
             operationId: postApiV1InterfacesApprovals
             responses:
                 "401":
@@ -1553,6 +4033,7 @@ paths:
                   CsrfToken: []
     /api/v1/license:
         delete:
+            description: API tokens are refused.
             operationId: deleteApiV1License
             responses:
                 "401":
@@ -1598,6 +4079,7 @@ paths:
             tags:
                 - License
         get:
+            description: API tokens are refused.
             operationId: getApiV1License
             responses:
                 "401":
@@ -1629,6 +4111,7 @@ paths:
                 - License
     /api/v1/license/activate:
         post:
+            description: API tokens are refused.
             operationId: postApiV1LicenseActivate
             responses:
                 "401":
@@ -1675,6 +4158,7 @@ paths:
                 - License
     /api/v1/license/trial:
         get:
+            description: API tokens are refused.
             operationId: getApiV1LicenseTrial
             responses:
                 "401":
@@ -1705,6 +4189,7 @@ paths:
             tags:
                 - License
         post:
+            description: API tokens are refused.
             operationId: postApiV1LicenseTrial
             responses:
                 "401":
@@ -1751,6 +4236,7 @@ paths:
                 - License
     /api/v1/mode:
         get:
+            description: API tokens are refused.
             operationId: getApiV1Mode
             responses:
                 "401":
@@ -1781,6 +4267,7 @@ paths:
             tags:
                 - System
         post:
+            description: API tokens are refused.
             operationId: postApiV1Mode
             responses:
                 "401":
@@ -1827,6 +4314,7 @@ paths:
                 - System
     /api/v1/modules:
         get:
+            description: Needs no sign-in.
             operationId: getApiV1Modules
             responses:
                 "405":
@@ -1853,6 +4341,7 @@ paths:
                 - Modules
     /api/v1/modules/{subpath}:
         get:
+            description: Needs no sign-in.
             operationId: getApiV1ModulesSubpath
             responses:
                 "405":
@@ -1886,6 +4375,7 @@ paths:
                 type: string
     /api/v1/recovery/complete:
         post:
+            description: API tokens are refused.
             operationId: postApiV1RecoveryComplete
             responses:
                 "403":
@@ -1924,6 +4414,7 @@ paths:
                 - Setup
     /api/v1/recovery/passkey/begin:
         post:
+            description: API tokens are refused.
             operationId: postApiV1RecoveryPasskeyBegin
             responses:
                 "405":
@@ -1953,6 +4444,7 @@ paths:
             security: []
     /api/v1/recovery/passkey/complete:
         post:
+            description: API tokens are refused.
             operationId: postApiV1RecoveryPasskeyComplete
             responses:
                 "405":
@@ -1982,6 +4474,7 @@ paths:
             security: []
     /api/v1/recovery/passkey/finish:
         post:
+            description: API tokens are refused.
             operationId: postApiV1RecoveryPasskeyFinish
             responses:
                 "405":
@@ -2011,6 +4504,7 @@ paths:
             security: []
     /api/v1/recovery/status:
         get:
+            description: API tokens are refused.
             operationId: getApiV1RecoveryStatus
             responses:
                 "405":
@@ -2037,6 +4531,7 @@ paths:
                 - Setup
     /api/v1/reflector/autostart:
         post:
+            description: API tokens are refused.
             operationId: postApiV1ReflectorAutostart
             responses:
                 "401":
@@ -2083,6 +4578,7 @@ paths:
                 - Reflector
     /api/v1/reflector/config:
         get:
+            description: API tokens are refused.
             operationId: getApiV1ReflectorConfig
             responses:
                 "401":
@@ -2113,6 +4609,7 @@ paths:
             tags:
                 - Reflector
         post:
+            description: API tokens are refused.
             operationId: postApiV1ReflectorConfig
             responses:
                 "401":
@@ -2159,6 +4656,7 @@ paths:
                 - Reflector
     /api/v1/reflector/paired:
         delete:
+            description: API tokens are refused.
             operationId: deleteApiV1ReflectorPaired
             responses:
                 "401":
@@ -2204,6 +4702,7 @@ paths:
             tags:
                 - Reflector
         get:
+            description: API tokens are refused.
             operationId: getApiV1ReflectorPaired
             responses:
                 "401":
@@ -2234,6 +4733,7 @@ paths:
             tags:
                 - Reflector
         post:
+            description: API tokens are refused.
             operationId: postApiV1ReflectorPaired
             responses:
                 "401":
@@ -2280,6 +4780,7 @@ paths:
                 - Reflector
     /api/v1/reflector/pairing:
         delete:
+            description: API tokens are refused.
             operationId: deleteApiV1ReflectorPairing
             responses:
                 "401":
@@ -2325,6 +4826,7 @@ paths:
             tags:
                 - Reflector
         get:
+            description: API tokens are refused.
             operationId: getApiV1ReflectorPairing
             responses:
                 "401":
@@ -2355,6 +4857,7 @@ paths:
             tags:
                 - Reflector
         post:
+            description: API tokens are refused.
             operationId: postApiV1ReflectorPairing
             responses:
                 "401":
@@ -2401,8 +4904,15 @@ paths:
                 - Reflector
     /api/v1/reflector/stats:
         get:
+            description: 'API tokens: scope `read` or `run`.'
             operationId: getApiV1ReflectorStats
             responses:
+                "200":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ReflectorStats'
+                    description: OK
                 "401":
                     content:
                         application/json:
@@ -2415,6 +4925,12 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Method not allowed; the Allow header lists the accepted set.
+                "422":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: This needs a Pro license, as every API token does, or something else the hint names.
                 "429":
                     content:
                         application/json:
@@ -2427,11 +4943,15 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Internal error.
+            security:
+                - BearerAuth: []
+                - ApiToken: []
             summary: Reflector counters
             tags:
                 - Reflector
     /api/v1/runs:
         delete:
+            description: API tokens are refused.
             operationId: deleteApiV1Runs
             responses:
                 "401":
@@ -2477,10 +4997,25 @@ paths:
             tags:
                 - Runs
         get:
-            description: |
+            description: |-
                 The runs Stem has kept, newest first, and the number it keeps (500; the oldest is removed first). Each is a summary. results=true adds every run's full result.
+
+                API tokens: scope `read` or `run`.
             operationId: getApiV1Runs
+            parameters:
+                - description: Add every run's full result.
+                  in: query
+                  name: results
+                  schema:
+                    default: false
+                    type: boolean
             responses:
+                "200":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/RunList'
+                    description: OK
                 "401":
                     content:
                         application/json:
@@ -2493,6 +5028,12 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Method not allowed; the Allow header lists the accepted set.
+                "422":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: This needs a Pro license, as every API token does, or something else the hint names.
                 "429":
                     content:
                         application/json:
@@ -2505,11 +5046,15 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Internal error.
+            security:
+                - BearerAuth: []
+                - ApiToken: []
             summary: List the run history
             tags:
                 - Runs
     /api/v1/runs/{id}:
         delete:
+            description: API tokens are refused.
             operationId: deleteApiV1RunsId
             responses:
                 "401":
@@ -2555,20 +5100,39 @@ paths:
             tags:
                 - Runs
         get:
+            description: 'API tokens: scope `read` or `run`.'
             operationId: getApiV1RunsId
             responses:
+                "200":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Record'
+                    description: OK
                 "401":
                     content:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Missing or invalid bearer token.
+                "404":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: 'What the request names does not exist: a run, a device, a campaign or an interface.'
                 "405":
                     content:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Method not allowed; the Allow header lists the accepted set.
+                "422":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: This needs a Pro license, as every API token does, or something else the hint names.
                 "429":
                     content:
                         application/json:
@@ -2581,6 +5145,9 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Internal error.
+            security:
+                - BearerAuth: []
+                - ApiToken: []
             summary: Read one stored run with its result
             tags:
                 - Runs
@@ -2593,8 +5160,10 @@ paths:
                 type: string
     /api/v1/service/restart:
         post:
-            description: |
+            description: |-
                 Answers 202 with the running daemon's startedAt, then shuts down gracefully and starts the same binary again in place, so the service manager sees no failed exit. Every session ends and a running test stops. A browser session confirms it with a password step-up in the X-Stem-Step-Up header (ADR-0013); the local CLI credential needs none, and any other caller is refused. Poll /__version until its startedAt differs.
+
+                API tokens are refused.
             operationId: postApiV1ServiceRestart
             responses:
                 "401":
@@ -2641,6 +5210,7 @@ paths:
                 - System
     /api/v1/settings:
         get:
+            description: API tokens are refused.
             operationId: getApiV1Settings
             responses:
                 "401":
@@ -2671,6 +5241,7 @@ paths:
             tags:
                 - System
         post:
+            description: API tokens are refused.
             operationId: postApiV1Settings
             responses:
                 "401":
@@ -2717,8 +5288,10 @@ paths:
                 - System
     /api/v1/settings/backup:
         get:
-            description: |
+            description: |-
                 The role the daemon starts in, the reflector's configuration and the update mode, as a file POST /api/v1/settings/restore accepts. It holds no credential; `stem backup` archives the full state. Refused while the daemon cannot read its reflector settings.
+
+                API tokens are refused.
             operationId: getApiV1SettingsBackup
             responses:
                 "401":
@@ -2750,8 +5323,10 @@ paths:
                 - System
     /api/v1/settings/restore:
         post:
-            description: |
+            description: |-
                 Checks the whole backup first, so a refused one changes nothing, and is refused while a test or the reflector runs. The restored role and settings apply at once. A start at boot whose interface this host lacks or has not approved is turned off, and warning says so. A browser session confirms it with a password step-up in the X-Stem-Step-Up header.
+
+                API tokens are refused.
             operationId: postApiV1SettingsRestore
             responses:
                 "401":
@@ -2798,8 +5373,10 @@ paths:
                 - System
     /api/v1/setup/complete:
         post:
-            description: |
+            description: |-
                 Claims the daemon with the one-time setup code, the administrator's name and password, and the update choice, updates "on" (check and notify) or "off" (never call out). The choice is saved before the claim. A missing or unknown choice is refused with 400 on the updates field and leaves the code valid.
+
+                API tokens are refused.
             operationId: postApiV1SetupComplete
             responses:
                 "403":
@@ -2838,6 +5415,7 @@ paths:
                 - Setup
     /api/v1/setup/status:
         get:
+            description: API tokens are refused.
             operationId: getApiV1SetupStatus
             responses:
                 "405":
@@ -2864,8 +5442,15 @@ paths:
                 - Setup
     /api/v1/stats:
         get:
+            description: 'API tokens: scope `read` or `run`.'
             operationId: getApiV1Stats
             responses:
+                "200":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Stats'
+                    description: OK
                 "401":
                     content:
                         application/json:
@@ -2878,6 +5463,12 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Method not allowed; the Allow header lists the accepted set.
+                "422":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: This needs a Pro license, as every API token does, or something else the hint names.
                 "429":
                     content:
                         application/json:
@@ -2890,13 +5481,18 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Internal error.
+            security:
+                - BearerAuth: []
+                - ApiToken: []
             summary: Run statistics and status
             tags:
                 - Testing
     /api/v1/support-bundle:
         get:
-            description: |
+            description: |-
                 A gzipped tar of diagnostics with every credential removed: the settings, the build and host facts, the readiness checks and the end of the running daemon's log. Nothing is sent anywhere.
+
+                API tokens are refused.
             operationId: getApiV1SupportBundle
             responses:
                 "401":
@@ -2928,8 +5524,15 @@ paths:
                 - System
     /api/v1/test/result:
         get:
+            description: 'API tokens: scope `read` or `run`.'
             operationId: getApiV1TestResult
             responses:
+                "200":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/TestResultResponse'
+                    description: OK
                 "401":
                     content:
                         application/json:
@@ -2942,6 +5545,12 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Method not allowed; the Allow header lists the accepted set.
+                "422":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: This needs a Pro license, as every API token does, or something else the hint names.
                 "429":
                     content:
                         application/json:
@@ -2954,15 +5563,38 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Internal error.
+            security:
+                - BearerAuth: []
+                - ApiToken: []
             summary: Result of the last run
             tags:
                 - Testing
     /api/v1/test/start:
         post:
-            description: |
+            description: |-
                 Each step measures every size in its frameSizes. An RFC 2544 throughput or latency step may also carry `imix`, and a Y.1564 step `emix`: a list of `{size, weight}` entries (1 to 16 distinct sizes, 64 to 9216 bytes, weights 1 to 1000) sent as one mixed-size stream in that ratio. Simple IMIX is `[{"size":64,"weight":7},{"size":570,"weight":4},{"size":1518,"weight":1}]`. The mix runs after the fixed sizes and reports as one more row, with `frameSize` 0, `mix` "IMIX" or "EMIX", and `avgFrameSize`. EMIX sizes must be at least 70 bytes, the Y.1564 payload's minimum, so Simple IMIX is refused there. Refused with 409 while an update waits to be installed.
+
+                API tokens: scope `run`.
             operationId: postApiV1TestStart
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/TestStartRequest'
+                required: true
             responses:
+                "200":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/TestStartResponse'
+                    description: OK
+                "400":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: The request is not valid; `field` names what is wrong.
                 "401":
                     content:
                         application/json:
@@ -2974,19 +5606,37 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Error'
-                    description: Run scope required, or CSRF token missing or invalid.
+                    description: The token's scope does not allow this, the CSRF token is missing or invalid, or the interface is not approved for test traffic.
+                "404":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: 'What the request names does not exist: a run, a device, a campaign or an interface.'
                 "405":
                     content:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Method not allowed; the Allow header lists the accepted set.
+                "409":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: 'Not now: something else is running or waiting, or what was asked for has already happened or exists. `code` tells them apart.'
                 "413":
                     content:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Request body larger than 1048576 bytes.
+                "422":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: This needs a Pro license, as every API token does, or something else the hint names.
                 "429":
                     content:
                         application/json:
@@ -3002,14 +5652,21 @@ paths:
             security:
                 - BearerAuth: []
                   CsrfToken: []
+                - ApiToken: []
             summary: Start a run plan
             tags:
                 - Testing
     /api/v1/test/stop:
         post:
-            description: Requires a run-scoped token.
+            description: 'API tokens: scope `run`.'
             operationId: postApiV1TestStop
             responses:
+                "200":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/StatusResponse'
+                    description: OK
                 "401":
                     content:
                         application/json:
@@ -3028,12 +5685,24 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Method not allowed; the Allow header lists the accepted set.
+                "409":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: 'Not now: something else is running or waiting, or what was asked for has already happened or exists. `code` tells them apart.'
                 "413":
                     content:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Request body larger than 1048576 bytes.
+                "422":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: This needs a Pro license, as every API token does, or something else the hint names.
                 "429":
                     content:
                         application/json:
@@ -3049,11 +5718,13 @@ paths:
             security:
                 - BearerAuth: []
                   CsrfToken: []
+                - ApiToken: []
             summary: Stop the run in flight
             tags:
                 - Testing
     /api/v1/tokens:
         get:
+            description: API tokens are refused.
             operationId: getApiV1Tokens
             responses:
                 "401":
@@ -3084,8 +5755,10 @@ paths:
             tags:
                 - Authentication
         post:
-            description: |
+            description: |-
                 Takes {name, scope, expiresAt}: scope is read or run. A run token has to expire within 365 days; a read token with no expiresAt never does. The name must differ from every token in force. Needs a Pro license and a step-up token (X-Stem-Step-Up). The answer carries the token in secret, once; Stem keeps only its hash.
+
+                API tokens are refused.
             operationId: postApiV1Tokens
             responses:
                 "401":
@@ -3132,8 +5805,10 @@ paths:
                 - Authentication
     /api/v1/tokens/{id}:
         delete:
-            description: |
+            description: |-
                 Takes effect on the next request, and stops a run the token started.
+
+                API tokens are refused.
             operationId: deleteApiV1TokensId
             responses:
                 "401":
@@ -3187,8 +5862,10 @@ paths:
                 type: string
     /api/v1/update:
         get:
-            description: |
+            description: |-
                 The mode is check (look and notify) until an operator chooses off or automatic; first-run setup records on (check) or off. Nothing calls out before setup is complete, or while the mode is off. availability is null while updates are off or before the first check; lastAttempt is null until the update verb has run; rollback is null unless the last update can be rolled back; pendingAction is the install or rollback request waiting for the update verb, or null. runActive is a test or reflector run, which an update waits for. settings.mode is null when the saved settings file was refused (written before update modes, or edited by hand): nothing calls out until a mode is chosen, which replaces the file. Only `stem update --source ...` changes the source.
+
+                API tokens are refused.
             operationId: getApiV1Update
             responses:
                 "401":
@@ -3220,8 +5897,10 @@ paths:
                 - System
     /api/v1/update/changelog:
         get:
-            description: |
+            description: |-
                 The notes of every release newer than the running one, up to the release the last check found, newest first. The target is always that release. Fetched once per target and kept. A mirror or directory source publishes no notes: notes is empty and notesUrl links the release page when there is one. Body is the source's unsigned text; show it as text, never as HTML. Refused with 409 while updates are off or before a check found a newer release, and with 422 while a mode must be chosen again.
+
+                API tokens are refused.
             operationId: getApiV1UpdateChangelog
             responses:
                 "401":
@@ -3253,8 +5932,10 @@ paths:
                 - System
     /api/v1/update/check:
         post:
-            description: |
+            description: |-
                 Refused with 409 while updates are off, and with 422 while the saved settings were refused and a mode must be chosen again. A source that cannot be reached still answers 200, with the failure in availability.error.
+
+                API tokens are refused.
             operationId: postApiV1UpdateCheck
             responses:
                 "401":
@@ -3301,8 +5982,10 @@ paths:
                 - System
     /api/v1/update/install:
         post:
-            description: |
+            description: |-
                 Writes the install request the root-owned update trigger runs `stem update --scheduled` on, and answers 202. Refused with 409 unless updates are on and a check found a newer release, and with 422 while a mode must be chosen again. A browser session confirms it with a password step-up in the X-Stem-Step-Up header (ADR-0013). The request names no version: the update verb resolves and verifies the newest release itself. A running test run holds the install until it ends. A reflector that is the only run is paused once it has been idle for 60 seconds and started again after the install, except on Windows (ADR-0012); GET /api/v1/update reports waitingFor meanwhile.
+
+                API tokens are refused.
             operationId: postApiV1UpdateInstall
             responses:
                 "401":
@@ -3349,8 +6032,10 @@ paths:
                 - System
     /api/v1/update/rollback:
         post:
-            description: |
+            description: |-
                 Writes the rollback request the root-owned update trigger runs `stem update --scheduled` on, and answers 202. The verb restores the release, and the state, from before the last update: everything saved since then (results, users, passwords) is discarded, except the update mode. Refused with 409 when there is no rollback point (always on Windows). Works with updates off, since it makes no network request. A browser session confirms it with a password step-up in the X-Stem-Step-Up header (ADR-0013). A running test or reflector run holds the rollback until it ends.
+
+                API tokens are refused.
             operationId: postApiV1UpdateRollback
             responses:
                 "401":
@@ -3397,8 +6082,10 @@ paths:
                 - System
     /api/v1/update/settings:
         put:
-            description: |
+            description: |-
                 Takes mode, one of off, check and automatic; anything else is refused with 400. A settings file the daemon cannot read is replaced.
+
+                API tokens are refused.
             operationId: putApiV1UpdateSettings
             responses:
                 "401":
@@ -3445,8 +6132,15 @@ paths:
                 - System
     /health/live:
         get:
+            description: Needs no sign-in.
             operationId: getHealthLive
             responses:
+                "200":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/LivenessResponse'
+                    description: OK
                 "405":
                     content:
                         application/json:
@@ -3465,8 +6159,15 @@ paths:
                 - System
     /health/ready:
         get:
+            description: Needs no sign-in.
             operationId: getHealthReady
             responses:
+                "200":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ReadinessResponse'
+                    description: OK
                 "405":
                     content:
                         application/json:
