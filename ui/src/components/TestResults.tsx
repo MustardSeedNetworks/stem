@@ -35,12 +35,12 @@ export function hostLimitedStallMs(data: unknown): number | null {
   const halves =
     'config' in data || 'performance' in data ? [data.config, data.performance] : [data];
   const measurements = halves.flatMap((half) =>
-    isRecord(half) && Array.isArray(half.Steps) ? half.Steps : [half],
+    isRecord(half) && Array.isArray(half.steps) ? half.steps : [half],
   );
   let longest: number | null = null;
   for (const m of measurements) {
-    if (isRecord(m) && m.HostLimited === true && typeof m.HostStallMaxMs === 'number') {
-      longest = Math.max(longest ?? 0, m.HostStallMaxMs);
+    if (isRecord(m) && m.hostLimited === true && typeof m.hostStallMaxMs === 'number') {
+      longest = Math.max(longest ?? 0, m.hostStallMaxMs);
     }
   }
   return longest;

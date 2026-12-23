@@ -86,11 +86,11 @@ test.describe('run plan', () => {
     // the assertion that fails on that bench, not the one above.
     const sweep = snapshot?.steps?.[0]?.result?.data as {
       frameSize: number;
-      data: { MaxRatePPS: number };
+      data: { maxRatePPS: number };
     }[];
     expect(sweep.map((entry) => entry.frameSize)).toEqual([64, 512]);
     for (const { frameSize, data } of sweep) {
-      expect(data.MaxRatePPS, `${frameSize}-byte frames measured no rate`).toBeGreaterThan(0);
+      expect(data.maxRatePPS, `${frameSize}-byte frames measured no rate`).toBeGreaterThan(0);
     }
 
     // The page renders the same plan the daemon published.
