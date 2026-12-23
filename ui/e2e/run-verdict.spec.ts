@@ -75,7 +75,7 @@ test.describe('a run is judged by its criteria', () => {
     // It measured a latency, and judged it against the limit that was set.
     expect(step?.result?.criteria).toMatchObject({ maxLatencyNs: 1 });
     const data = step?.result?.data as Record<string, unknown>;
-    expect(Number(data.LatencyMaxNs)).toBeGreaterThan(1);
+    expect(Number(data.latencyMaxNs)).toBeGreaterThan(1);
     expect(step?.status).toBe('failed');
     expect(step?.result?.verdict).toBe('fail');
 

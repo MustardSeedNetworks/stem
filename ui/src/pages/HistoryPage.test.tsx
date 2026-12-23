@@ -133,7 +133,7 @@ describe('HistoryPage — list + detail', () => {
                 status: 'completed',
                 verdict: 'fail',
                 criteria: { maxLatencyNs: 1_000_000 },
-                data: { LatencyMaxNs: 2_194_537 },
+                data: { latencyMaxNs: 2_194_537 },
               },
             },
             { testType: 'udp_probe', module: 'measure', status: 'skipped' },

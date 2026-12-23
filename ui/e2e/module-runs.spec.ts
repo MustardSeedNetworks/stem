@@ -51,7 +51,7 @@ const RUNS: ModuleRun[] = [
       await form.getByLabel('Max Mean Frame Delay (ms)').fill('1000');
       await form.getByLabel('Max FDV / FDR (ms)').fill('1000');
     },
-    returned: (data) => (firstSize(data).Steps as Data[]).at(-1)?.FramesRx,
+    returned: (data) => (firstSize(data).steps as Data[]).at(-1)?.framesRx,
     timeout: 60_000,
   },
   {
@@ -60,7 +60,7 @@ const RUNS: ModuleRun[] = [
     verdict: 'inconclusive',
     configure: (page) =>
       page.getByTestId('trafficgen-config-form').getByLabel('Duration (s)').fill('1'),
-    returned: (data) => data.PacketsRecv,
+    returned: (data) => data.packetsRecv,
     timeout: 30_000,
   },
   {
@@ -69,7 +69,7 @@ const RUNS: ModuleRun[] = [
     verdict: 'inconclusive',
     configure: (page) =>
       page.getByTestId('probe-config-form').getByLabel('Frames to Send').fill('10'),
-    returned: (data) => data.FramesReceived,
+    returned: (data) => data.framesReceived,
     timeout: 30_000,
   },
   {
@@ -78,7 +78,7 @@ const RUNS: ModuleRun[] = [
     verdict: 'pass',
     configure: (page) =>
       page.getByTestId('rfc2889-config-form').getByLabel('Duration (s)').fill('1'),
-    returned: (data) => data.FramesRx,
+    returned: (data) => data.framesRx,
     timeout: 60_000,
   },
 ];

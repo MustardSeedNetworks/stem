@@ -44,7 +44,7 @@ describe('TestResults — real locale copy', () => {
           module: 'certify',
           status: 'completed',
           verdict: 'fail',
-          data: { HostStallMaxMs: 31, HostLimited: true },
+          data: { hostStallMaxMs: 31, hostLimited: true },
         }}
       />,
     );

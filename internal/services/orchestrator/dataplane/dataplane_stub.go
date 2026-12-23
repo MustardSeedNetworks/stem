@@ -45,19 +45,19 @@ const (
 
 // LatencyStats holds latency measurement statistics in nanoseconds.
 type LatencyStats struct {
-	Count           uint64 // frames timed: every frame that came back, less Untimed
-	Untimed         uint64 // frames that came back stamped before they were sent
-	MinNs           float64
-	MaxNs           float64
-	AvgNs           float64
-	MeanDeviationNs float64 // mean deviation from AvgNs, high by at most 0.4 % of it
-	P50Ns           float64
-	P95Ns           float64
-	P99Ns           float64
-	P999Ns          float64
+	Count           uint64  `json:"count"`   // frames timed: every frame that came back, less Untimed
+	Untimed         uint64  `json:"untimed"` // frames that came back stamped before they were sent
+	MinNs           float64 `json:"minNs"`
+	MaxNs           float64 `json:"maxNs"`
+	AvgNs           float64 `json:"avgNs"`
+	MeanDeviationNs float64 `json:"meanDeviationNs"` // mean deviation from AvgNs, high by at most 0.4 % of it
+	P50Ns           float64 `json:"p50Ns"`
+	P95Ns           float64 `json:"p95Ns"`
+	P99Ns           float64 `json:"p99Ns"`
+	P999Ns          float64 `json:"p999Ns"`
 	// PercentileErrorPct is how far above the true percentile the P fields can
 	// be. They are never below it.
-	PercentileErrorPct float64
+	PercentileErrorPct float64 `json:"percentileErrorPct"`
 }
 
 // ThroughputResult holds RFC 2544 throughput test results. MaxRate* are
@@ -116,89 +116,89 @@ type Y1564Service struct {
 
 // Y1564StepResult holds results for a single Y.1564 configuration test step.
 type Y1564StepResult struct {
-	Step           uint32
-	OfferedRatePct float64
+	Step           uint32  `json:"step"`
+	OfferedRatePct float64 `json:"offeredRatePct"`
 	// Rates are information rates: frame bits, without preamble or gap.
-	TargetRateMbps     float64
-	OfferedRateMbps    float64
-	ReceivedRateMbps   float64
-	GeneratorLimited   bool // the test master sent under 99 % of the target
-	HostExplains       bool // what was missed could be this computer's own doing
-	FramesTx           uint64
-	FramesRx           uint64
-	FLRPct             float64
-	FDAvgMs            float64
-	FDMinMs            float64
-	FDMaxMs            float64
-	FDVMs              float64
-	FramesTimed        uint64  // frames whose delay was taken
-	FramesUntimed      uint64  // frames back whose delay could not be taken
-	PercentileErrorPct float64 // how high the percentile behind FDVMs can read
-	HostStallMaxMs     float64
-	HostLimited        bool
-	DelayMeasured      bool
-	FLRPass            bool
-	FDPass             bool
-	FDVPass            bool
-	StepPass           bool
+	TargetRateMbps     float64 `json:"targetRateMbps"`
+	OfferedRateMbps    float64 `json:"offeredRateMbps"`
+	ReceivedRateMbps   float64 `json:"receivedRateMbps"`
+	GeneratorLimited   bool    `json:"generatorLimited"` // the test master sent under 99 % of the target
+	HostExplains       bool    `json:"hostExplains"`     // what was missed could be this computer's own doing
+	FramesTx           uint64  `json:"framesTx"`
+	FramesRx           uint64  `json:"framesRx"`
+	FLRPct             float64 `json:"flrPct"`
+	FDAvgMs            float64 `json:"fdAvgMs"`
+	FDMinMs            float64 `json:"fdMinMs"`
+	FDMaxMs            float64 `json:"fdMaxMs"`
+	FDVMs              float64 `json:"fdvMs"`
+	FramesTimed        uint64  `json:"framesTimed"`        // frames whose delay was taken
+	FramesUntimed      uint64  `json:"framesUntimed"`      // frames back whose delay could not be taken
+	PercentileErrorPct float64 `json:"percentileErrorPct"` // how high the percentile behind FDVMs can read
+	HostStallMaxMs     float64 `json:"hostStallMaxMs"`
+	HostLimited        bool    `json:"hostLimited"`
+	DelayMeasured      bool    `json:"delayMeasured"`
+	FLRPass            bool    `json:"flrPass"`
+	FDPass             bool    `json:"fdPass"`
+	FDVPass            bool    `json:"fdvPass"`
+	StepPass           bool    `json:"stepPass"`
 	// Method says how the delay figures were taken and what they are.
-	Method string
+	Method string `json:"method"`
 }
 
 // Y1564RateCheck is one stream above the CIR, judged on the information rate that
 // came back (Y.1564 (02/2016) clause 8, B.2 and C.2, not color-aware).
 type Y1564RateCheck struct {
-	TargetRateMbps     float64
-	OfferedRateMbps    float64
-	ReceivedRateMbps   float64
-	LowestPassingMbps  float64
-	HighestPassingMbps float64
-	FramesTx           uint64
-	FramesRx           uint64
-	FLRPct             float64
-	GeneratorLimited   bool
-	HostExplains       bool // what was missed could be this computer's own doing
-	Passed             bool
+	TargetRateMbps     float64 `json:"targetRateMbps"`
+	OfferedRateMbps    float64 `json:"offeredRateMbps"`
+	ReceivedRateMbps   float64 `json:"receivedRateMbps"`
+	LowestPassingMbps  float64 `json:"lowestPassingMbps"`
+	HighestPassingMbps float64 `json:"highestPassingMbps"`
+	FramesTx           uint64  `json:"framesTx"`
+	FramesRx           uint64  `json:"framesRx"`
+	FLRPct             float64 `json:"flrPct"`
+	GeneratorLimited   bool    `json:"generatorLimited"`
+	HostExplains       bool    `json:"hostExplains"` // what was missed could be this computer's own doing
+	Passed             bool    `json:"passed"`
 }
 
 // Y1564ConfigResult holds Y.1564 configuration test results.
 type Y1564ConfigResult struct {
-	ServiceID   uint32
-	Steps       [4]Y1564StepResult
-	Excess      *Y1564RateCheck // CIR + EIR; nil when it did not run
-	Policing    *Y1564RateCheck // above CIR + EIR; nil when it did not run
-	ServicePass bool
+	ServiceID   uint32             `json:"serviceId"`
+	Steps       [4]Y1564StepResult `json:"steps"`
+	Excess      *Y1564RateCheck    `json:"excess"`   // CIR + EIR; nil when it did not run
+	Policing    *Y1564RateCheck    `json:"policing"` // above CIR + EIR; nil when it did not run
+	ServicePass bool               `json:"servicePass"`
 }
 
 // Y1564PerfResult holds Y.1564 performance test results.
 type Y1564PerfResult struct {
-	ServiceID   uint32
-	DurationSec uint32
+	ServiceID   uint32 `json:"serviceId"`
+	DurationSec uint32 `json:"durationSec"`
 	// Rates are information rates: frame bits, without preamble or gap.
-	TargetRateMbps     float64
-	OfferedRateMbps    float64
-	ReceivedRateMbps   float64
-	GeneratorLimited   bool // the test master sent under 99 % of the target
-	HostExplains       bool // what was missed could be this computer's own doing
-	FramesTx           uint64
-	FramesRx           uint64
-	FLRPct             float64
-	FDAvgMs            float64
-	FDMinMs            float64
-	FDMaxMs            float64
-	FDVMs              float64
-	FramesTimed        uint64  // frames whose delay was taken
-	FramesUntimed      uint64  // frames back whose delay could not be taken
-	PercentileErrorPct float64 // how high the percentile behind FDVMs can read
-	HostStallMaxMs     float64
-	HostLimited        bool
-	DelayMeasured      bool
-	FLRPass            bool
-	FDPass             bool
-	FDVPass            bool
-	ServicePass        bool
+	TargetRateMbps     float64 `json:"targetRateMbps"`
+	OfferedRateMbps    float64 `json:"offeredRateMbps"`
+	ReceivedRateMbps   float64 `json:"receivedRateMbps"`
+	GeneratorLimited   bool    `json:"generatorLimited"` // the test master sent under 99 % of the target
+	HostExplains       bool    `json:"hostExplains"`     // what was missed could be this computer's own doing
+	FramesTx           uint64  `json:"framesTx"`
+	FramesRx           uint64  `json:"framesRx"`
+	FLRPct             float64 `json:"flrPct"`
+	FDAvgMs            float64 `json:"fdAvgMs"`
+	FDMinMs            float64 `json:"fdMinMs"`
+	FDMaxMs            float64 `json:"fdMaxMs"`
+	FDVMs              float64 `json:"fdvMs"`
+	FramesTimed        uint64  `json:"framesTimed"`        // frames whose delay was taken
+	FramesUntimed      uint64  `json:"framesUntimed"`      // frames back whose delay could not be taken
+	PercentileErrorPct float64 `json:"percentileErrorPct"` // how high the percentile behind FDVMs can read
+	HostStallMaxMs     float64 `json:"hostStallMaxMs"`
+	HostLimited        bool    `json:"hostLimited"`
+	DelayMeasured      bool    `json:"delayMeasured"`
+	FLRPass            bool    `json:"flrPass"`
+	FDPass             bool    `json:"fdPass"`
+	FDVPass            bool    `json:"fdvPass"`
+	ServicePass        bool    `json:"servicePass"`
 	// Method says how the delay figures were taken and what they are.
-	Method string
+	Method string `json:"method"`
 }
 
 // RFC 2889 configuration and results
@@ -216,22 +216,22 @@ type RFC2889Config struct {
 // switch ports (RFC 2889 section 5.1.4). Rates are measured on trials;
 // OfferedRatePct is the load the search settled on.
 type RFC2889ForwardingResult struct {
-	FrameSize        uint32
-	ThroughputFps    float64 // highest rate within the acceptable loss
-	ThroughputPct    float64
-	ThroughputMbps   float64 // on the wire, with preamble and gap
-	OfferedRatePct   float64
-	GeneratorLimited bool // the test master could not offer that load
+	FrameSize        uint32  `json:"frameSize"`
+	ThroughputFps    float64 `json:"throughputFps"` // highest rate within the acceptable loss
+	ThroughputPct    float64 `json:"throughputPct"`
+	ThroughputMbps   float64 `json:"throughputMbps"` // on the wire, with preamble and gap
+	OfferedRatePct   float64 `json:"offeredRatePct"`
+	GeneratorLimited bool    `json:"generatorLimited"` // the test master could not offer that load
 
-	MaxForwardingFps        float64 // highest rate frames came back at, in any trial
-	MaxForwardingOfferedFps float64
-	FullLoadForwardingFps   float64 // rate frames came back at under maximum load
-	FullLoadOfferedFps      float64
+	MaxForwardingFps        float64 `json:"maxForwardingFps"` // highest rate frames came back at, in any trial
+	MaxForwardingOfferedFps float64 `json:"maxForwardingOfferedFps"`
+	FullLoadForwardingFps   float64 `json:"fullLoadForwardingFps"` // rate frames came back at under maximum load
+	FullLoadOfferedFps      float64 `json:"fullLoadOfferedFps"`
 
-	FramesTx uint64
-	FramesRx uint64
+	FramesTx uint64 `json:"framesTx"`
+	FramesRx uint64 `json:"framesRx"`
 	// Method says what was measured, and between how many ports.
-	Method string
+	Method string `json:"method"`
 }
 
 // PathCheckConfig holds the parameters of the UDP path checks.
@@ -247,41 +247,41 @@ type PathCheckConfig struct {
 
 // PathRTTResult is what the path did with a light load of segment-sized frames.
 type PathRTTResult struct {
-	PacketBytes uint32 // IP packet that crossed the path with "don't fragment" set
-	RTTMinMs    float64
-	RTTAvgMs    float64
-	RTTMaxMs    float64
-	BDPBytes    uint64 // the window that fills the path at the target rate
-	FramesTx    uint64
-	RTTSamples  uint64 // frames timed; the RTTs are 0 without any
-	Untimed     uint64 // frames back whose RTT could not be taken
-	RTTPassed   bool
+	PacketBytes uint32  `json:"packetBytes"` // IP packet that crossed the path with "don't fragment" set
+	RTTMinMs    float64 `json:"rttMinMs"`
+	RTTAvgMs    float64 `json:"rttAvgMs"`
+	RTTMaxMs    float64 `json:"rttMaxMs"`
+	BDPBytes    uint64  `json:"bdpBytes"` // the window that fills the path at the target rate
+	FramesTx    uint64  `json:"framesTx"`
+	RTTSamples  uint64  `json:"rttSamples"` // frames timed; the RTTs are 0 without any
+	Untimed     uint64  `json:"untimed"`    // frames back whose RTT could not be taken
+	RTTPassed   bool    `json:"rttPassed"`
 	// Method says what was sent and what the figures are.
-	Method string
+	Method string `json:"method"`
 }
 
 // PathThroughputResult is what the path did at the target rate. Rates are of
 // segment payload.
 type PathThroughputResult struct {
-	Path              PathRTTResult
-	TargetRateMbps    float64
-	OfferedRateMbps   float64
-	DeliveredRateMbps float64
-	WindowLimitMbps   float64 // streams * window / baseline RTT; 0 for no limit
-	FramesTx          uint64
-	FramesRx          uint64
-	DeliveryPct       float64
-	LoadedRTTAvgMs    float64
-	RTTRisePct        float64 // of the loaded RTT over the baseline
-	TestDurationMs    uint32
-	GeneratorLimited  bool // the test master could not offer the target
-	HostExplains      bool // what was missed could be this computer's own doing
-	RatePassed        bool
-	WindowPassed      bool
-	DeliveryPassed    bool
-	Passed            bool
+	Path              PathRTTResult `json:"path"`
+	TargetRateMbps    float64       `json:"targetRateMbps"`
+	OfferedRateMbps   float64       `json:"offeredRateMbps"`
+	DeliveredRateMbps float64       `json:"deliveredRateMbps"`
+	WindowLimitMbps   float64       `json:"windowLimitMbps"` // streams * window / baseline RTT; 0 for no limit
+	FramesTx          uint64        `json:"framesTx"`
+	FramesRx          uint64        `json:"framesRx"`
+	DeliveryPct       float64       `json:"deliveryPct"`
+	LoadedRTTAvgMs    float64       `json:"loadedRTTAvgMs"`
+	RTTRisePct        float64       `json:"rttRisePct"` // of the loaded RTT over the baseline
+	TestDurationMs    uint32        `json:"testDurationMs"`
+	GeneratorLimited  bool          `json:"generatorLimited"` // the test master could not offer the target
+	HostExplains      bool          `json:"hostExplains"`     // what was missed could be this computer's own doing
+	RatePassed        bool          `json:"ratePassed"`
+	WindowPassed      bool          `json:"windowPassed"`
+	DeliveryPassed    bool          `json:"deliveryPassed"`
+	Passed            bool          `json:"passed"`
 	// Method says what was sent and what the figures are.
-	Method string
+	Method string `json:"method"`
 }
 
 // ProbeConfig holds the parameters of the UDP probe.
@@ -293,18 +293,18 @@ type ProbeConfig struct {
 
 // ProbeResult is what came back of the probes, and how long it took.
 type ProbeResult struct {
-	FramesSent     uint64
-	FramesReceived uint64
-	FramesLost     uint64
-	LossPct        float64
-	RTTSamples     uint64 // frames timed; the RTTs are 0 without any
-	Untimed        uint64 // frames back whose RTT could not be taken
-	RTTMinUs       float64
-	RTTAvgUs       float64
-	RTTMaxUs       float64
-	RTTRangeUs     float64 // maximum less minimum
+	FramesSent     uint64  `json:"framesSent"`
+	FramesReceived uint64  `json:"framesReceived"`
+	FramesLost     uint64  `json:"framesLost"`
+	LossPct        float64 `json:"lossPct"`
+	RTTSamples     uint64  `json:"rttSamples"` // frames timed; the RTTs are 0 without any
+	Untimed        uint64  `json:"untimed"`    // frames back whose RTT could not be taken
+	RTTMinUs       float64 `json:"rttMinUs"`
+	RTTAvgUs       float64 `json:"rttAvgUs"`
+	RTTMaxUs       float64 `json:"rttMaxUs"`
+	RTTRangeUs     float64 `json:"rttRangeUs"` // maximum less minimum
 	// Method says what was sent and what the figures are.
-	Method string
+	Method string `json:"method"`
 }
 
 // MEF configuration and results
@@ -326,62 +326,62 @@ type MEFConfig struct {
 // MEFStepResult is the outcome of a single load step in the MEF/Y.1564
 // step-load test.
 type MEFStepResult struct {
-	StepPct uint32
+	StepPct uint32 `json:"stepPct"`
 	// Rates are information rates: frame bits, without preamble or gap.
-	TargetRateMbps   float64
-	OfferedRateMbps  float64
-	ReceivedRateMbps float64
-	GeneratorLimited bool // the test master sent under 99 % of the target
-	HostExplains     bool // what was missed could be this computer's own doing
+	TargetRateMbps   float64 `json:"targetRateMbps"`
+	OfferedRateMbps  float64 `json:"offeredRateMbps"`
+	ReceivedRateMbps float64 `json:"receivedRateMbps"`
+	GeneratorLimited bool    `json:"generatorLimited"` // the test master sent under 99 % of the target
+	HostExplains     bool    `json:"hostExplains"`     // what was missed could be this computer's own doing
 	// Method says what the rates count.
-	Method        string
-	FramesTx      uint64
-	FramesRx      uint64
-	MFDUs         float64
-	FDMinUs       float64
-	FDMaxUs       float64
-	FDRUs         float64
-	FramesTimed   uint64 // frames whose delay was taken
-	FramesUntimed uint64 // frames back whose delay could not be taken
-	FLRPct        float64
-	Passed        bool
+	Method        string  `json:"method"`
+	FramesTx      uint64  `json:"framesTx"`
+	FramesRx      uint64  `json:"framesRx"`
+	MFDUs         float64 `json:"mfdUs"`
+	FDMinUs       float64 `json:"fdMinUs"`
+	FDMaxUs       float64 `json:"fdMaxUs"`
+	FDRUs         float64 `json:"fdrUs"`
+	FramesTimed   uint64  `json:"framesTimed"`   // frames whose delay was taken
+	FramesUntimed uint64  `json:"framesUntimed"` // frames back whose delay could not be taken
+	FLRPct        float64 `json:"flrPct"`
+	Passed        bool    `json:"passed"`
 }
 
 // MEFConfigResult is the overall outcome of the MEF/Y.1564 configuration
 // test: the step results and the aggregate pass verdict.
 type MEFConfigResult struct {
-	ServiceID     string
-	Steps         [4]MEFStepResult
-	NumSteps      uint32
-	OverallPassed bool
+	ServiceID     string           `json:"serviceId"`
+	Steps         [4]MEFStepResult `json:"steps"`
+	NumSteps      uint32           `json:"numSteps"`
+	OverallPassed bool             `json:"overallPassed"`
 }
 
 // MEFPerfResult is the outcome of the MEF/Y.1564 sustained performance test
 // run at the target rate for DurationSec.
 type MEFPerfResult struct {
-	ServiceID   string
-	DurationSec uint32
-	FramesTx    uint64
-	FramesRx    uint64
+	ServiceID   string `json:"serviceId"`
+	DurationSec uint32 `json:"durationSec"`
+	FramesTx    uint64 `json:"framesTx"`
+	FramesRx    uint64 `json:"framesRx"`
 	// Rates are information rates: frame bits, without preamble or gap.
-	TargetRateMbps   float64
-	OfferedRateMbps  float64
-	ReceivedRateMbps float64
-	GeneratorLimited bool // the test master sent under 99 % of the target
-	HostExplains     bool // what was missed could be this computer's own doing
-	FDMinUs          float64
-	MFDUs            float64
-	FDMaxUs          float64
-	FDRUs            float64
-	FramesTimed      uint64 // frames whose delay was taken
-	FramesUntimed    uint64 // frames back whose delay could not be taken
-	FLRPct           float64
-	MFDPassed        bool
-	FDRPassed        bool
-	FLRPassed        bool
-	OverallPassed    bool
+	TargetRateMbps   float64 `json:"targetRateMbps"`
+	OfferedRateMbps  float64 `json:"offeredRateMbps"`
+	ReceivedRateMbps float64 `json:"receivedRateMbps"`
+	GeneratorLimited bool    `json:"generatorLimited"` // the test master sent under 99 % of the target
+	HostExplains     bool    `json:"hostExplains"`     // what was missed could be this computer's own doing
+	FDMinUs          float64 `json:"fdMinUs"`
+	MFDUs            float64 `json:"mfdUs"`
+	FDMaxUs          float64 `json:"fdMaxUs"`
+	FDRUs            float64 `json:"fdrUs"`
+	FramesTimed      uint64  `json:"framesTimed"`   // frames whose delay was taken
+	FramesUntimed    uint64  `json:"framesUntimed"` // frames back whose delay could not be taken
+	FLRPct           float64 `json:"flrPct"`
+	MFDPassed        bool    `json:"mfdPassed"`
+	FDRPassed        bool    `json:"fdrPassed"`
+	FLRPassed        bool    `json:"flrPassed"`
+	OverallPassed    bool    `json:"overallPassed"`
 	// Method says how the delay figures were taken and what they are.
-	Method string
+	Method string `json:"method"`
 }
 
 // TSN configuration and results
@@ -398,28 +398,28 @@ type TSNConfig struct {
 
 // TSNLatencyResult is the round-trip latency measured by a TSN test.
 type TSNLatencyResult struct {
-	Samples            uint64  // frames timed
-	Untimed            uint64  // frames back whose latency could not be taken
-	PercentileErrorPct float64 // how high Latency99Ns and Latency999Ns can read
-	LatencyMinNs       float64
-	LatencyAvgNs       float64
-	LatencyMaxNs       float64
-	Latency99Ns        float64
-	Latency999Ns       float64
-	MeanDeviationNs    float64
+	Samples            uint64  `json:"samples"`            // frames timed
+	Untimed            uint64  `json:"untimed"`            // frames back whose latency could not be taken
+	PercentileErrorPct float64 `json:"percentileErrorPct"` // how high Latency99Ns and Latency999Ns can read
+	LatencyMinNs       float64 `json:"latencyMinNs"`
+	LatencyAvgNs       float64 `json:"latencyAvgNs"`
+	LatencyMaxNs       float64 `json:"latencyMaxNs"`
+	Latency99Ns        float64 `json:"latency99Ns"`
+	Latency999Ns       float64 `json:"latency999Ns"`
+	MeanDeviationNs    float64 `json:"meanDeviationNs"`
 	// The load the limits were to be tested at and the load that was sent, in
 	// percent of line rate.
-	TargetLoadPct       float64
-	OfferedLoadPct      float64
-	GeneratorLimited    bool // this computer fell short of the target
-	HostExplains        bool // what was missed could be this computer's own doing
-	FramesTx            uint64
-	FramesRx            uint64
-	LossPct             float64
-	LatencyPassed       bool
-	MeanDeviationPassed bool
-	LossPassed          bool
-	OverallPassed       bool
+	TargetLoadPct       float64 `json:"targetLoadPct"`
+	OfferedLoadPct      float64 `json:"offeredLoadPct"`
+	GeneratorLimited    bool    `json:"generatorLimited"` // this computer fell short of the target
+	HostExplains        bool    `json:"hostExplains"`     // what was missed could be this computer's own doing
+	FramesTx            uint64  `json:"framesTx"`
+	FramesRx            uint64  `json:"framesRx"`
+	LossPct             float64 `json:"lossPct"`
+	LatencyPassed       bool    `json:"latencyPassed"`
+	MeanDeviationPassed bool    `json:"meanDeviationPassed"`
+	LossPassed          bool    `json:"lossPassed"`
+	OverallPassed       bool    `json:"overallPassed"`
 }
 
 // Traffic generation configuration and results
@@ -438,13 +438,13 @@ type TrafficGenConfig struct {
 // TrafficGenResult is the outcome of a raw traffic-generation run: packets
 // and bytes sent/received, achieved rate, and loss.
 type TrafficGenResult struct {
-	PacketsSent  uint64
-	PacketsRecv  uint64
-	BytesSent    uint64
-	LossPct      float64
-	ElapsedSec   float64
-	AchievedPPS  float64
-	AchievedMbps float64
+	PacketsSent  uint64  `json:"packetsSent"`
+	PacketsRecv  uint64  `json:"packetsRecv"`
+	BytesSent    uint64  `json:"bytesSent"`
+	LossPct      float64 `json:"lossPct"`
+	ElapsedSec   float64 `json:"elapsedSec"`
+	AchievedPPS  float64 `json:"achievedPPS"`
+	AchievedMbps float64 `json:"achievedMbps"`
 }
 
 // Context holds the test execution context and state.
@@ -466,99 +466,99 @@ type Stats struct {
 
 // ThroughputResultCLI holds throughput test results for CLI output.
 type ThroughputResultCLI struct {
-	FrameSize        uint32  // 0 for a mixed-size stream
-	AvgFrameSize     float64 // FrameSize, or the mix's mean frame size
-	MaxRatePct       float64
-	MaxRateMbps      float64
-	MaxRatePPS       float64
-	OfferedRatePct   float64
-	GeneratorLimited bool
-	Iterations       uint32
+	FrameSize        uint32  `json:"frameSize"`    // 0 for a mixed-size stream
+	AvgFrameSize     float64 `json:"avgFrameSize"` // FrameSize, or the mix's mean frame size
+	MaxRatePct       float64 `json:"maxRatePct"`
+	MaxRateMbps      float64 `json:"maxRateMbps"`
+	MaxRatePPS       float64 `json:"maxRatePPS"`
+	OfferedRatePct   float64 `json:"offeredRatePct"`
+	GeneratorLimited bool    `json:"generatorLimited"`
+	Iterations       uint32  `json:"iterations"`
 }
 
 // LatencyResultCLI holds latency test results for CLI output.
 type LatencyResultCLI struct {
-	FrameSize    uint32  // 0 for a mixed-size stream
-	AvgFrameSize float64 // FrameSize, or the mix's mean frame size
+	FrameSize    uint32  `json:"frameSize"`    // 0 for a mixed-size stream
+	AvgFrameSize float64 `json:"avgFrameSize"` // FrameSize, or the mix's mean frame size
 	// LoadPct is the load level as a percentage of the measured throughput.
-	LoadPct float64
+	LoadPct float64 `json:"loadPct"`
 	// OfferedRatePct is the rate actually offered, as a percentage of line rate.
-	OfferedRatePct float64
-	Latency        LatencyStats
+	OfferedRatePct float64      `json:"offeredRatePct"`
+	Latency        LatencyStats `json:"latency"`
 }
 
 // FrameLossResultCLI holds frame loss test results for CLI output.
 type FrameLossResultCLI struct {
-	FrameSize   uint32
-	OfferedPct  float64
-	FramesTx    uint64
-	FramesRx    uint64
-	LossPct     float64
-	SentPct     float64 // what was sent, as a percentage of line rate
-	HostLossPct float64 // the part of LossPct this computer could have caused
+	FrameSize   uint32  `json:"frameSize"`
+	OfferedPct  float64 `json:"offeredPct"`
+	FramesTx    uint64  `json:"framesTx"`
+	FramesRx    uint64  `json:"framesRx"`
+	LossPct     float64 `json:"lossPct"`
+	SentPct     float64 `json:"sentPct"`     // what was sent, as a percentage of line rate
+	HostLossPct float64 `json:"hostLossPct"` // the part of LossPct this computer could have caused
 }
 
 // BackToBackResultCLI is the longest burst that came back whole (RFC 2544
 // section 26.4), over the trials.
 type BackToBackResultCLI struct {
-	FrameSize          uint32
-	MeanBurstFrames    float64
-	MinBurstFrames     uint64
-	MaxBurstFrames     uint64
-	LongestTriedFrames uint64 // two seconds at line rate; a mean of this is a lower bound
-	Trials             uint32
-	FramesSent         uint64
-	FramesReceived     uint64
-	HostDrops          uint64 // lost in this computer's own socket
-	GeneratorLimited   bool   // this computer could not send back to back
-	LineSharePct       float64
+	FrameSize          uint32  `json:"frameSize"`
+	MeanBurstFrames    float64 `json:"meanBurstFrames"`
+	MinBurstFrames     uint64  `json:"minBurstFrames"`
+	MaxBurstFrames     uint64  `json:"maxBurstFrames"`
+	LongestTriedFrames uint64  `json:"longestTriedFrames"` // two seconds at line rate; a mean of this is a lower bound
+	Trials             uint32  `json:"trials"`
+	FramesSent         uint64  `json:"framesSent"`
+	FramesReceived     uint64  `json:"framesReceived"`
+	HostDrops          uint64  `json:"hostDrops"`        // lost in this computer's own socket
+	GeneratorLimited   bool    `json:"generatorLimited"` // this computer could not send back to back
+	LineSharePct       float64 `json:"lineSharePct"`
 	// BurstsResent counts bursts sent again because this computer paused in them.
-	BurstsResent uint32
+	BurstsResent uint32 `json:"burstsResent"`
 	// Method says what was sent and what the figures are.
-	Method string
+	Method string `json:"method"`
 }
 
 // RecoveryResultCLI is the time from the instant the rate dropped to the last
 // frame lost after it (RFC 2544 section 26.5).
 type RecoveryResultCLI struct {
-	FrameSize       uint32
-	ThroughputPct   float64 // measured first; 0 when none was found
-	OverloadRatePct float64
-	ReducedRatePct  float64
-	OverloadSec     uint32
-	WatchSec        uint32 // how long the reduced rate ran
-	RecoveryTimeMs  float64
-	RecoveryMinMs   float64
-	RecoveryMaxMs   float64
+	FrameSize       uint32  `json:"frameSize"`
+	ThroughputPct   float64 `json:"throughputPct"` // measured first; 0 when none was found
+	OverloadRatePct float64 `json:"overloadRatePct"`
+	ReducedRatePct  float64 `json:"reducedRatePct"`
+	OverloadSec     uint32  `json:"overloadSec"`
+	WatchSec        uint32  `json:"watchSec"` // how long the reduced rate ran
+	RecoveryTimeMs  float64 `json:"recoveryTimeMs"`
+	RecoveryMinMs   float64 `json:"recoveryMinMs"`
+	RecoveryMaxMs   float64 `json:"recoveryMaxMs"`
 	// ResolutionMs is the longest time between two sends at the reduced rate: a
 	// recovery may have taken up to this much longer than it reads.
-	ResolutionMs     float64
-	Trials           uint32
-	Unrecovered      uint32 // trials still losing frames when they ended
-	FramesSent       uint64
-	FramesReceived   uint64
-	HostDrops        uint64
-	GeneratorLimited bool
-	Method           string
+	ResolutionMs     float64 `json:"resolutionMs"`
+	Trials           uint32  `json:"trials"`
+	Unrecovered      uint32  `json:"unrecovered"` // trials still losing frames when they ended
+	FramesSent       uint64  `json:"framesSent"`
+	FramesReceived   uint64  `json:"framesReceived"`
+	HostDrops        uint64  `json:"hostDrops"`
+	GeneratorLimited bool    `json:"generatorLimited"`
+	Method           string  `json:"method"`
 }
 
 // ResetResultCLI is the time between the last frame forwarded before a reset
 // and the first after it (RFC 2544 section 26.6).
 type ResetResultCLI struct {
-	FrameSize     uint32
-	ThroughputPct float64
-	ResetSeen     bool
-	Resumed       bool
-	LongestGapMs  float64 // the reset time, when a reset was seen
+	FrameSize     uint32  `json:"frameSize"`
+	ThroughputPct float64 `json:"throughputPct"`
+	ResetSeen     bool    `json:"resetSeen"`
+	Resumed       bool    `json:"resumed"`
+	LongestGapMs  float64 `json:"longestGapMs"` // the reset time, when a reset was seen
 	// ResolutionMs is the longest time between two sends: the outage may have
 	// been up to twice this shorter than it reads.
-	ResolutionMs     float64
-	FramesSent       uint64
-	FramesReceived   uint64
-	FramesLost       uint64
-	HostDrops        uint64
-	GeneratorLimited bool
-	Method           string
+	ResolutionMs     float64 `json:"resolutionMs"`
+	FramesSent       uint64  `json:"framesSent"`
+	FramesReceived   uint64  `json:"framesReceived"`
+	FramesLost       uint64  `json:"framesLost"`
+	HostDrops        uint64  `json:"hostDrops"`
+	GeneratorLimited bool    `json:"generatorLimited"`
+	Method           string  `json:"method"`
 }
 
 // newPlatformError creates a detailed error about platform requirements.
