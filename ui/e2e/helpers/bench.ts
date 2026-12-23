@@ -12,6 +12,8 @@ export const BENCH = {
   peer: process.env.STEM_E2E_RUN_PLAN_PEER ?? '',
   /** The same reflector, under its second address. */
   peer2: process.env.STEM_E2E_RUN_PLAN_PEER2 ?? '',
+  /** The code that pairs a device with that reflector. */
+  pairingCode: process.env.STEM_E2E_PAIRING_CODE ?? '',
 };
 
 export const NO_BENCH = !BENCH.iface || !BENCH.peer;

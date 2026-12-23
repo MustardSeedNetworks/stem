@@ -400,6 +400,30 @@ describe('pairing', () => {
     ]);
   });
 
+  it('drops what a probe found when the pairing changes', async () => {
+    await open();
+    const probe = async (): Promise<void> => {
+      await userEvent.click(screen.getByTestId('device-probe-b'));
+      expect(await within(row('b')).findByTestId('device-probe-result')).toBeVisible();
+    };
+    const dropped = (): Promise<void> =>
+      waitFor(() => expect(within(row('b')).queryByTestId('device-probe-result')).toBeNull());
+
+    await probe();
+    await userEvent.click(screen.getByTestId('device-pair-b'));
+    await userEvent.type(screen.getByTestId('pair-device-code'), 'THE-CODE');
+    await userEvent.type(screen.getByTestId('pair-device-password'), 'secret');
+    await userEvent.click(screen.getByTestId('pair-device-confirm'));
+    await dropped();
+
+    await probe();
+    await userEvent.click(screen.getByTestId('device-forget-b'));
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Forget pairing' }),
+    );
+    await dropped();
+  });
+
   it('keeps a refused code to be corrected, and not the password', async () => {
     daemon.refuse.PUT = {
       status: 409,

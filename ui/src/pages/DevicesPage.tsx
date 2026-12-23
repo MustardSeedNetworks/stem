@@ -94,6 +94,7 @@ export function DevicesPage(): ReactElement {
     setError(null);
     try {
       await forgetPairing(device.id);
+      forgetProbe(device.id);
     } catch (err) {
       setError(toActionError(err));
     }
@@ -230,6 +231,8 @@ export function DevicesPage(): ReactElement {
           device={pairing}
           onClose={() => setPairing(null)}
           onPaired={() => {
+            // What a probe found was without this pairing.
+            forgetProbe(pairing.id);
             setPairing(null);
             setError(null);
             void reload();
