@@ -216,6 +216,8 @@ components:
                         - no_answer
                         - failed
                     type: string
+                fingerprint:
+                    type: string
                 framesReceived:
                     type: integer
                 framesSent:

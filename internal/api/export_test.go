@@ -21,6 +21,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/device"
 	"github.com/MustardSeedNetworks/stem/internal/ifapproval"
 	"github.com/MustardSeedNetworks/stem/internal/pairing"
+	"github.com/MustardSeedNetworks/stem/internal/refsession"
 	"github.com/MustardSeedNetworks/stem/internal/runstore"
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 )
@@ -62,6 +63,21 @@ func PairPeerForTest(t testing.TB, s *Server, address string) {
 		t.Fatal(err)
 	}
 	s.reflectorSession = func(runDevice, string, *modtypes.TestConfig) (pairedSession, error) { return grantedSession{}, nil }
+}
+
+// PairSavedDeviceForTest pairs a saved device with a reflector that is not there and
+// answers a check with state or err. It returns the reflector's fingerprint.
+func (s *Server) PairSavedDeviceForTest(t testing.TB, id string, state refsession.State, err error) string {
+	t.Helper()
+	_, code, createErr := pairing.NewStore(t.TempDir(), s.stateTrust).Create("192.0.2.2:3842", 0)
+	if createErr != nil {
+		t.Fatal(createErr)
+	}
+	if saveErr := s.pairings.SaveDevice(id, code); saveErr != nil {
+		t.Fatal(saveErr)
+	}
+	s.checkReflector = func(context.Context, pairing.Code) (refsession.State, error) { return state, err }
+	return code.Fingerprint
 }
 
 // AuditRecords captures the default log for the rest of the test and returns

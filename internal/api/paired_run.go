@@ -220,6 +220,14 @@ const pairAgain = "Make a new pairing code on the reflector's Reflector page, th
 
 // sessionRefused explains a session that could not be opened.
 func sessionRefused(err error, address string) error {
+	return &sessionError{
+		failure: pairedFailure(err, address), cause: "open a session with the paired reflector: " + err.Error(),
+	}
+}
+
+// pairedFailure is why the paired reflector at address, with its session port, did not
+// do what it was asked, in words for the operator.
+func pairedFailure(err error, address string) runFailure {
 	failure := runFailure{
 		Message: "The paired reflector could not be reached.",
 		Hint: "Check that the peer is the paired reflector's address, that Stem runs there with pairing on, and that its " +
@@ -269,7 +277,7 @@ func sessionRefused(err error, address string) error {
 		failure.Message = "The reflector refused the test: " + refused.Error() + "."
 		failure.Hint = "Check that both computers run the same version of Stem."
 	}
-	return &sessionError{failure: failure, cause: "open a session with the paired reflector: " + err.Error()}
+	return failure
 }
 
 // windowRefused explains a TCP window one end does not allow.

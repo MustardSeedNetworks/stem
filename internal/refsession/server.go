@@ -137,8 +137,8 @@ type ServerConfig struct {
 func NewServer(p *pairing.Pairing, config ServerConfig) *Server {
 	return &Server{
 		pairing: p, limits: config.Limits, observer: config.Observer,
-		prepare: config.Prepare, stream: config.Stream, logger: config.Logger, state: config.State, strangers: &strangers{},
-		warnAfter: stillEndingAfter,
+		prepare: config.Prepare, stream: config.Stream, logger: config.Logger, state: config.State,
+		strangers: &strangers{}, warnAfter: stillEndingAfter,
 	}
 }
 

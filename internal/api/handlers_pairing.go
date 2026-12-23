@@ -427,6 +427,9 @@ func (s *Server) listenForSessions(ctx context.Context) (net.Listener, error) {
 func (s *Server) initPairing() {
 	s.pairings = pairing.NewStore(s.dataDir, s.stateTrust)
 	s.reflectorSession = s.openPairedSession
+	s.checkReflector = func(ctx context.Context, code pairing.Code) (refsession.State, error) {
+		return refsession.CheckFrom(ctx, &net.Dialer{}, code)
+	}
 	sessions := &pairedSessions{
 		reflector: s.runningReflector,
 		linkMbps:  s.sessionLinkMbps,

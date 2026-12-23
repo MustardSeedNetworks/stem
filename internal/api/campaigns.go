@@ -267,7 +267,13 @@ func (r *campaignRun) visit(ctx context.Context, d *campaign.DeviceResult) error
 	d.Attempts++
 	r.save()
 
-	found, err := r.s.probeDevice(ctx, device.Target{Address: d.Address, Port: d.Port}, r.request.Interface, r.by)
+	found, err := r.s.probeDevice(
+		ctx,
+		d.DeviceID,
+		device.Target{Address: d.Address, Port: d.Port},
+		r.request.Interface,
+		r.by,
+	)
 	switch {
 	case ctx.Err() != nil:
 		return context.Cause(ctx)

@@ -22,6 +22,8 @@ import (
 
 	"github.com/MustardSeedNetworks/stem/internal/device"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
+	"github.com/MustardSeedNetworks/stem/internal/pairing"
+	"github.com/MustardSeedNetworks/stem/internal/refsession"
 	"github.com/MustardSeedNetworks/stem/internal/runstore"
 	"github.com/MustardSeedNetworks/stem/internal/services/measure"
 	"github.com/MustardSeedNetworks/stem/internal/services/orchestrator/dataplane"
@@ -48,8 +50,8 @@ const (
 	ProbeFailed ProbeAnswer = "failed"
 )
 
-// DeviceProbe is whether something at a device's address returned test frames.
-// It does not say which machine did.
+// DeviceProbe is whether something at a device's address returned test frames, and
+// for a paired device that it is the paired reflector.
 type DeviceProbe struct {
 	Answer ProbeAnswer `json:"answer" jsonschema:"enum=answered,enum=no_answer,enum=failed"`
 	// Message is why the answer is not "answered", and Hint what to do.
@@ -58,8 +60,11 @@ type DeviceProbe struct {
 	FramesSent     uint64 `json:"framesSent"`
 	FramesReceived uint64 `json:"framesReceived"`
 	// RTTAvgUs is the mean round trip in microseconds, absent when none was timed.
-	RTTAvgUs float64   `json:"rttAvgUs,omitempty"`
-	ProbedAt time.Time `json:"probedAt"`
+	RTTAvgUs float64 `json:"rttAvgUs,omitempty"`
+	// Fingerprint is the certificate that the device proved to have. Without one
+	// the answer does not say which machine gave it.
+	Fingerprint string    `json:"fingerprint,omitempty"`
+	ProbedAt    time.Time `json:"probedAt"`
 
 	// stopped is a probe that someone ended.
 	stopped bool
@@ -86,7 +91,7 @@ func (s *Server) handleDeviceProbe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	by := s.startedBy(r)
-	found, err := s.probeDevice(r.Context(), target.Target, req.Interface, by)
+	found, err := s.probeDevice(r.Context(), target.ID, target.Target, req.Interface, by)
 	if err != nil {
 		writeError(w, r, err)
 		return
@@ -94,13 +99,21 @@ func (s *Server) handleDeviceProbe(w http.ResponseWriter, r *http.Request) {
 	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, found)
 }
 
-// probeDevice finds out whether target answers. An error is a probe that could
-// not be started or did not end.
+// probeDevice finds out whether the device saved as id answers at target. A paired one
+// has to prove who it is first: nothing is sent to another reflector at its address. An
+// error is a probe that could not be started or did not end.
 func (s *Server) probeDevice(
-	ctx context.Context, target device.Target, iface string, by requester,
+	ctx context.Context, id string, target device.Target, iface string, by requester,
 ) (DeviceProbe, error) {
 	if err := checkTestable(target); err != nil {
 		return DeviceProbe{}, err
+	}
+	fingerprint, refused, err := s.identify(ctx, id, target)
+	if err != nil {
+		return DeviceProbe{}, err
+	}
+	if refused != nil {
+		return *refused, nil
 	}
 	by.probe = true
 	started, err := s.startRun(TestStartRequest{
@@ -123,7 +136,42 @@ func (s *Server) probeDevice(
 		return DeviceProbe{}, apierr.Wrap(err, apierr.Unavailable, "The probe did not end in time.",
 			"Try again. If it happens again, check the service log (`stem logs`).")
 	}
-	return readProbe(record)
+	found, err := readProbe(record)
+	found.Fingerprint = fingerprint
+	return found, err
+}
+
+// identify has the reflector at target prove that it is the one id is paired with. It
+// returns its certificate's fingerprint, "" for a device that is not paired, or the
+// answer for one that nothing may be sent to.
+func (s *Server) identify(ctx context.Context, id string, target device.Target) (string, *DeviceProbe, error) {
+	paired, err := s.pairings.Device(id)
+	if errors.Is(err, pairing.ErrNotPaired) {
+		return "", nil, nil
+	}
+	if err != nil {
+		return "", nil, storageError(err, "The device's pairing")
+	}
+	code := paired.At(target.Address)
+	state, err := s.checkReflector(ctx, code)
+	if err == nil && !state.Running {
+		err = &refsession.RefusedError{Reason: refsession.ReasonIdle}
+	}
+	if err == nil {
+		return paired.Fingerprint, nil, nil
+	}
+	logging.Warn("A paired device was not tested", "event", "device.not_identified",
+		"deviceId", id, "address", code.Address, "error", err)
+	failure := pairedFailure(err, code.Address)
+	found := &DeviceProbe{
+		Answer: ProbeNoAnswer, Message: failure.Message, Hint: failure.Hint, ProbedAt: time.Now(),
+	}
+	// One that could not be reached may answer later. Any other has answered.
+	if _, refused := errors.AsType[*refsession.RefusedError](err); refused ||
+		errors.Is(err, refsession.ErrOtherReflector) {
+		found.Answer = ProbeFailed
+	}
+	return "", found, nil
 }
 
 // checkTestable refuses an address that this computer's own networks show to be

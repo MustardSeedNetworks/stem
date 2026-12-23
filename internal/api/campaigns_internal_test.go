@@ -249,7 +249,7 @@ func TestThisStemsOwnAddressIsRefusedAtTheStart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, probeErr := s.probeDevice(t.Context(), target, "", requester{})
+	_, probeErr := s.probeDevice(t.Context(), saved.ID, target, "", requester{})
 	_, campaignErr := s.campaignDevices([]string{saved.ID})
 	for what, got := range map[string]error{"a probe": probeErr, "a campaign": campaignErr} {
 		if refusal, ok := errors.AsType[*apierr.Error](got); !ok || !strings.Contains(refusal.Message, "own address") {
