@@ -108,7 +108,14 @@ func (s *Server) handleCampaigns(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSONStrict(w, r, &req, maxRequestBodySize) {
 		return
 	}
-	planned, err := s.planCampaign(req, s.startedBy(r))
+	s.unattendedMu.RLock()
+	defer s.unattendedMu.RUnlock()
+	by, err := s.requesterOf(r)
+	if err != nil {
+		writeError(w, r, mapAuthError(err))
+		return
+	}
+	planned, err := s.planCampaign(req, by)
 	if err != nil {
 		writeError(w, r, err)
 		return

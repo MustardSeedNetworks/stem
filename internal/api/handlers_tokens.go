@@ -101,13 +101,15 @@ func (s *Server) handleTokens(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) createToken(w http.ResponseWriter, r *http.Request) {
+	var req TokenRequest
+	if !decodeJSONStrict(w, r, &req, maxTokenRequestBody) {
+		return
+	}
+	s.unattendedMu.RLock()
+	defer s.unattendedMu.RUnlock()
 	claims, err := s.extractClaims(r)
 	if err != nil {
 		writeError(w, r, mapAuthError(err))
-		return
-	}
-	var req TokenRequest
-	if !decodeJSONStrict(w, r, &req, maxTokenRequestBody) {
 		return
 	}
 	secret, token, err := s.apiTokens.Create(req.Name, req.Scope, req.ExpiresAt)
@@ -141,10 +143,13 @@ func (s *Server) handleTokenRevoke(w http.ResponseWriter, r *http.Request) {
 }
 
 // revokeUnattended removes every API token and ends every campaign that waits for
-// its time, before a new password is stored: for a recovery always, because whoever recovers an account may be taking it back
-// from the person who made or planned them, and for a password change when asked to. An
-// error has to stop either: a new password beside tokens that still work would
-// only look like control.
+// its time: for a recovery always, because whoever recovers an account may be
+// taking it back from the person who made or planned them, and for a password
+// change when asked to. An error has to stop either: a new password beside tokens
+// that still work would only look like control.
+//
+// The caller holds unattendedMu until the new password is stored. The session of a
+// request that waited for it is over by then, so it can make neither.
 func (s *Server) revokeUnattended(why string) error {
 	count, err := s.apiTokens.RevokeAll()
 	if errors.Is(err, apitoken.ErrUnusable) {

@@ -52,6 +52,17 @@ func (s *Server) handleRecoveryStatus(w http.ResponseWriter, r *http.Request) {
 	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, resp)
 }
 
+// storeRecovered stores the password of a recovery, and ends whatever would go on
+// without a session.
+func (s *Server) storeRecovered(hash string, clearFactors bool) error {
+	s.unattendedMu.Lock()
+	defer s.unattendedMu.Unlock()
+	if err := s.revokeUnattended("password recovery"); err != nil {
+		return err
+	}
+	return s.authManager.ReplaceCredential(hash, clearFactors)
+}
+
 // handleRecoveryComplete resets a forgotten password with the token the
 // operator read from the recovery directory, and clears every second factor
 // and every session in the same write. The token is checked first, in constant
@@ -78,10 +89,7 @@ func (s *Server) handleRecoveryComplete(w http.ResponseWriter, r *http.Request) 
 		if prepErr != nil {
 			return prepErr
 		}
-		if revokeErr := s.revokeUnattended("password recovery"); revokeErr != nil {
-			return revokeErr
-		}
-		return s.authManager.ReplaceCredential(hash, true)
+		return s.storeRecovered(hash, true)
 	})
 	switch {
 	case err == nil, errors.Is(err, recovery.ErrLeftover):

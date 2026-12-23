@@ -237,6 +237,7 @@ type Server struct {
 	devices           *device.Store                       // The reflectors an operator saved
 	probeTimeout      time.Duration                       // Ends a probe that hangs; a field so tests need not wait for it
 	campaigns         *campaign.Store                     // Campaigns, kept on disk
+	unattendedMu      sync.RWMutex                        // Shared while an API token or campaign is made, held alone while a new password ends them all
 	campaignMu        sync.Mutex                          // Held while a scheduled campaign is started, cancelled or deleted
 	activeCampaign    atomic.Pointer[activeCampaign]      // The campaign in progress, nil when there is none
 	background        *BackgroundComponents               // Run-scoped long-lived goroutines (reflector-stats SSE publisher); ordered Start/Stop (background.go)
