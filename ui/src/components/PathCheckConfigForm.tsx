@@ -12,10 +12,14 @@ import { Input } from '@mustardseednetworks/ui-shared/Input';
 import type { ReactElement } from 'react';
 import { useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
+import { useTestLink } from '../contexts/LinkSpeedContext';
 import { useConfigForm } from '../forms/useConfigForm';
+import { useLoweredDefault } from '../forms/useLoweredDefault';
+import { highestSegmentMbps, isAbove, shownMbps } from '../lib/linkLimits';
 import { hasGroupTests } from '../lib/testGroups';
 import { PathCheckConfigSchema } from '../schemas/configs';
 import { NumberSelectField } from './ConfigFormFields';
+import { RateLimit } from './RateLimit';
 import { TestSummary } from './TestSummary';
 
 /** Path check configuration parameters */
@@ -84,15 +88,24 @@ export function PathCheckConfigForm({
 
   // The React Compiler memoizes a render-time watch(), so the form would keep
   // drawing the values it first rendered; useWatch subscribes properly.
-  const { targetRateMbps, minRTTMs, maxRTTMs, rwndSize, duration, parallelStreams } = {
+  const { targetRateMbps, minRTTMs, maxRTTMs, rwndSize, duration, parallelStreams, mss } = {
     ...defaultPathCheckConfig,
     ...useWatch({ control }),
   };
   const { t } = useTranslation(['settings', 'help']);
 
+  const link = useTestLink();
+  const limit = link === undefined ? undefined : highestSegmentMbps(link, mss);
+  useLoweredDefault(form, 'targetRateMbps', defaultPathCheckConfig.targetRateMbps, limit);
+
   if (!hasPathCheckTests) {
     return null;
   }
+
+  const tooMuch =
+    limit !== undefined && isAbove(targetRateMbps, limit)
+      ? t('linkSpeed.above', { mbps: shownMbps(limit) })
+      : undefined;
 
   const hasThroughput = selectedTests.includes('pathcheck_throughput');
   const hasRTT = selectedTests.includes('pathcheck_rtt');
@@ -105,20 +118,23 @@ export function PathCheckConfigForm({
       <div className="stack-lg">
         <FormSection title={t('testConfig.pathCheck.network.title')}>
           <div className="grid gap-default sm:grid-cols-3">
-            <FormField
-              label={t('testConfig.pathCheck.network.targetRate')}
-              hint={t('help:tooltips.testConfig.pathCheck.network.targetRateHelp')}
-              error={errors.targetRateMbps?.message}
-            >
-              {(control) => (
-                <Input
-                  {...control}
-                  type="number"
-                  step={1}
-                  {...register('targetRateMbps', { valueAsNumber: true })}
-                />
-              )}
-            </FormField>
+            <div>
+              <FormField
+                label={t('testConfig.pathCheck.network.targetRate')}
+                hint={t('help:tooltips.testConfig.pathCheck.network.targetRateHelp')}
+                error={errors.targetRateMbps?.message ?? tooMuch}
+              >
+                {(control) => (
+                  <Input
+                    {...control}
+                    type="number"
+                    step={1}
+                    {...register('targetRateMbps', { valueAsNumber: true })}
+                  />
+                )}
+              </FormField>
+              <RateLimit mbps={limit} />
+            </div>
 
             <FormField
               label={t('testConfig.pathCheck.network.minRtt')}

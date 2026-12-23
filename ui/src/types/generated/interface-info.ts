@@ -23,4 +23,12 @@ export interface InterfaceInfo {
   ipv6: string;
   usable: boolean;
   approved: boolean;
+  linkSpeed?: Speed;
+}
+export interface Speed {
+  mbps: number;
+  source: 'reported' | 'virtual' | 'entered';
+  limit?: 'halfDuplex' | 'bondMember';
+  tagBytes?: number;
+  portMbps?: number;
 }

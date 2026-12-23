@@ -14,6 +14,7 @@ import { Card } from '@mustardseednetworks/ui-shared/Card';
 import { StatusPill } from '@mustardseednetworks/ui-shared/StatusPill';
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
+import { linkSpeedText } from '../lib/linkSpeedText';
 import { useModuleLabel } from '../lib/useModuleLabel';
 import { runOutcome, stepOutcome } from '../lib/verdict';
 import type { Stats, TestResult } from '../types/api';
@@ -116,6 +117,12 @@ export function TestResults({
         {t('results.moduleName', { module: moduleLabel(result.module) })}
       </p>
 
+      {result.linkSpeed ? (
+        <p className="text-sm text-text-muted" data-testid="result-link-speed">
+          {linkSpeedText(t, result.linkSpeed)}
+        </p>
+      ) : null}
+
       <HostLimitedWarning data={result.data} className="mt-3" />
 
       {result.error ? (
@@ -148,6 +155,9 @@ export function TestResults({
               ) : null}
               {step.result?.message ? (
                 <p className="mt-1 text-sm text-text-muted">{step.result.message}</p>
+              ) : null}
+              {step.result?.farEndUnchecked ? (
+                <p className="mt-1 text-sm text-text-muted">{t('link.farEndUnchecked')}</p>
               ) : null}
               <HostLimitedWarning data={step.result?.data} className="mt-2" />
               {step.result?.data ? (

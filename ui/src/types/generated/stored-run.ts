@@ -23,9 +23,17 @@ export interface StoredRun {
   peerPort?: number;
   deviceId?: string;
   fingerprint?: string;
+  linkSpeed?: Speed;
   startedBy?: string;
   apiToken?: string;
   apiTokenId?: string;
   stemVersion: string;
   stemCommit: string;
+}
+export interface Speed {
+  mbps: number;
+  source: 'reported' | 'virtual' | 'entered';
+  limit?: 'halfDuplex' | 'bondMember';
+  tagBytes?: number;
+  portMbps?: number;
 }

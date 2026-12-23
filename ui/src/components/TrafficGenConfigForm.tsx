@@ -12,8 +12,10 @@ import { Input } from '@mustardseednetworks/ui-shared/Input';
 import type { ReactElement } from 'react';
 import { useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
+import { useTestLink } from '../contexts/LinkSpeedContext';
 import { FRAME_SIZE_OPTIONS } from '../forms/frameSizes';
 import { useConfigForm } from '../forms/useConfigForm';
+import { carriedMbps, shownMbps } from '../lib/linkLimits';
 import { hasGroupTests } from '../lib/testGroups';
 import { TrafficGenConfigSchema } from '../schemas/configs';
 import { NumberSelectField } from './ConfigFormFields';
@@ -74,16 +76,14 @@ export function TrafficGenConfigForm({
   };
   const { t } = useTranslation(['settings', 'help']);
 
+  const link = useTestLink();
+
   if (!hasTrafficGenTests) {
     return null;
   }
 
-  const calculateThroughput = (): string => {
-    const lineRateMbps = 10000;
-    const throughputMbps = (lineRateMbps * ratePct) / 100;
-    if (throughputMbps >= 1000) return `${(throughputMbps / 1000).toFixed(1)} Gbps`;
-    return `${throughputMbps.toFixed(0)} Mbps`;
-  };
+  const throughput =
+    link === undefined ? undefined : (carriedMbps(link, frameSize) * ratePct) / 100;
 
   return (
     <div data-testid="trafficgen-config-form">
@@ -194,7 +194,10 @@ export function TrafficGenConfigForm({
             {t('testConfig.trafficgen.summary.frame', {
               size: frameSize,
               rate: ratePct,
-              throughput: calculateThroughput(),
+              throughput:
+                throughput === undefined
+                  ? t('linkSpeed.unknownShort')
+                  : `${shownMbps(throughput)} Mbps`,
             })}
           </div>
           <div>{t('testConfig.trafficgen.summary.duration', { duration, warmup })}</div>

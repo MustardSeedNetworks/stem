@@ -196,3 +196,8 @@ common:reflector.packetPath.reason.
 # common.reflector.hostReadiness.item.* — HostReadinessCard looks up each
 # item's title by the id the daemon sends (internal/hostready ItemID).
 common:reflector.hostReadiness.item.
+
+# common.link.{speed,limit}.* — linkSpeedText looks up who gave a link's speed and
+# what makes the link carry less, by the daemon's closed enums (internal/linkspeed).
+common:link.speed.
+common:link.limit.

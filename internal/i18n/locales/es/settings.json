@@ -601,5 +601,20 @@
     "revokeTitle": "¿Revocar {{name}}?",
     "revokeMessage": "Todo lo que use este token deja de funcionar de inmediato, y se detiene la ejecución que haya iniciado. No se puede deshacer.",
     "createdOn": "Creado el {{date}}"
+  },
+  "linkSpeed": {
+    "label": "Velocidad del enlace (Mbps)",
+    "current": "Velocidad del enlace: {{speed}}",
+    "virtual": "Una tarjeta virtual indica una velocidad que ella misma fija. Introduzca la velocidad de la ruta si la conoce.",
+    "change": "Cambiar",
+    "clear": "Usar la del controlador",
+    "save": "Guardar",
+    "unknown": "Esta interfaz no indica la velocidad de su enlace, como en muchas máquinas virtuales, o no tiene cable. Conecte el cable o introduzca la velocidad para ejecutar pruebas: ninguna prueba envía más de lo que admite el enlace.",
+    "lowerOnly": "Introduzca la velocidad de la ruta cuando sea menor que la del enlace. Un valor introducido no puede superar el que indica el controlador.",
+    "atMost": "Como máximo {{mbps}} Mbps en este enlace.",
+    "above": "Este enlace admite como máximo {{mbps}} Mbps.",
+    "aboveTotal": "Esta prueba envía hasta {{total}} Mbps en total, y este enlace admite como máximo {{mbps}} Mbps.",
+    "probeAbove": "Estas tramas suman {{total}} Mbps, y este enlace admite como máximo {{mbps}} Mbps.",
+    "unknownShort": "velocidad desconocida"
   }
 }

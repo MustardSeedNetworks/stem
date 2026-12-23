@@ -29,6 +29,8 @@ export interface HistoricalStep {
   verdict?: Verdict;
   /** Why the verdict is not a pass. */
   reason?: string;
+  /** Nobody asked the reflector how fast its link is. */
+  farEndUnchecked?: boolean;
   criteria?: Record<string, number>;
   metrics?: Metrics;
 }
@@ -85,6 +87,7 @@ function stepsOf(result: TestResult): HistoricalStep[] | undefined {
     status: step.status,
     verdict: step.result?.verdict,
     reason: step.error || step.result?.message,
+    farEndUnchecked: step.result?.farEndUnchecked,
     criteria: step.result?.criteria,
     metrics: metricsOf(step.result?.data),
   }));

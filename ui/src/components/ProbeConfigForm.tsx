@@ -9,8 +9,10 @@ import { Input } from '@mustardseednetworks/ui-shared/Input';
 import type { ReactElement } from 'react';
 import { useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
+import { useTestLink } from '../contexts/LinkSpeedContext';
 import type { FrameSizeOption } from '../forms/frameSizes';
 import { useConfigForm } from '../forms/useConfigForm';
+import { carriedMbps, isAbove, probeMbps, shownMbps } from '../lib/linkLimits';
 import { hasGroupTests } from '../lib/testGroups';
 import { ProbeConfigSchema } from '../schemas/configs';
 import { NumberSelectField } from './ConfigFormFields';
@@ -79,6 +81,14 @@ export function ProbeConfigForm({
   };
   const { t } = useTranslation(['settings', 'help']);
 
+  const link = useTestLink();
+  const limit = link === undefined ? undefined : carriedMbps(link, frameSize);
+  const load = probeMbps(frameSize, intervalMs);
+  const tooMuch =
+    limit !== undefined && isAbove(load, limit)
+      ? t('linkSpeed.probeAbove', { total: load.toFixed(2), mbps: shownMbps(limit) })
+      : undefined;
+
   if (!hasProbeTests) {
     return null;
   }
@@ -103,7 +113,7 @@ export function ProbeConfigForm({
             <FormField
               label={t('testConfig.probe.measurement.interval')}
               hint={t('help:tooltips.testConfig.probe.measurement.intervalHelp')}
-              error={errors.intervalMs?.message}
+              error={errors.intervalMs?.message ?? tooMuch}
             >
               {(control) => (
                 <Input

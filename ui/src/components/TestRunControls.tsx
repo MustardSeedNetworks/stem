@@ -30,9 +30,11 @@ import { useAppContext } from '../contexts/AppContext';
 import { useRole } from '../contexts/RoleContext';
 import { testsWithoutFrameSize } from '../forms/frameMix';
 import { useInterfaceChoice } from '../hooks/useInterfaceChoice';
+import { asksTooMuch } from '../lib/linkLimits';
 import { type TestGroup, testsInGroups } from '../lib/testGroups';
 import { useFormSettingsStore } from '../stores/form-settings-store';
 import { RefreshAction } from '../ui/PageActions';
+import { LinkSpeedField } from './LinkSpeedField';
 import { StartErrorNotice } from './StartErrorNotice';
 import { StopOutcomeMessage } from './StopOutcomeMessage';
 import { TestProgressBar } from './TestProgressBar';
@@ -64,6 +66,10 @@ export function TestRunControls({ groups }: TestRunControlsProps): ReactElement 
     selectedTests,
     rfc2544Config,
     y1564Config,
+    pathCheckConfig,
+    rfc6349Config,
+    trafficGenConfig,
+    probeConfig,
   } = useAppContext();
   const settingsUnusable = useFormSettingsStore((state) => state.unusable.size > 0);
   const interfaceChoice = useInterfaceChoice(interfaces, setSelectedInterface, onRefresh);
@@ -79,9 +85,12 @@ export function TestRunControls({ groups }: TestRunControlsProps): ReactElement 
 
   const tests = testsInGroups(groups, selectedTests);
   // What keeps Run disabled once a test is ticked, so a disabled Run says why.
+  const chosen = interfaces.find((iface) => iface.name === selectedInterface);
   let blockedReason: string | null = null;
   if (!selectedInterface) {
     blockedReason = t('runControls.noInterface');
+  } else if (chosen !== undefined && chosen.linkSpeed === undefined) {
+    blockedReason = t('runControls.noLinkSpeed');
   } else if (!peer.trim()) {
     blockedReason = t('runControls.noPeer');
   } else if (peerPort < 1 || peerPort > 65535) {
@@ -92,12 +101,28 @@ export function TestRunControls({ groups }: TestRunControlsProps): ReactElement 
     blockedReason = t('runControls.noFrameSize');
   } else if (settingsUnusable) {
     blockedReason = t('runControls.badSettings');
+  } else if (
+    chosen?.linkSpeed !== undefined &&
+    asksTooMuch(
+      tests,
+      {
+        y1564: y1564Config,
+        pathCheck: pathCheckConfig,
+        rfc6349: rfc6349Config,
+        trafficGen: trafficGenConfig,
+        probe: probeConfig,
+      },
+      chosen.linkSpeed,
+    )
+  ) {
+    blockedReason = t('runControls.aboveLink');
   }
   const startBlocked = tests.length === 0 || blockedReason !== null || isStartingTest;
 
   return (
     <div className="stack-sm mb-content" data-testid="test-run-controls">
       <RefreshAction onRefresh={onRefresh} title={t('tooltips.chrome.refresh')} />
+      {chosen ? <LinkSpeedField key={chosen.name} iface={chosen} onChanged={onRefresh} /> : null}
       <div className="flex flex-wrap items-end gap-3">
         <div className="w-52 max-w-full">
           <FormField label={t('accessibility.selectInterface')}>

@@ -20,6 +20,7 @@ import { SignInGate } from './components/auth/SignInGate';
 import { ToastProvider } from './components/ui/Toast';
 import { AppContext, type AppContextValue } from './contexts/AppContext';
 import { LicenseProvider } from './contexts/LicenseContext';
+import { LinkSpeedContext } from './contexts/LinkSpeedContext';
 import { RoleProvider } from './contexts/RoleContext';
 import { useTestExecution } from './hooks/useTestExecution';
 import { useTheme } from './hooks/useTheme';
@@ -167,68 +168,74 @@ function AppContent(): ReactElement {
     },
   };
 
+  const link = exec.interfaces.find((iface) => iface.name === exec.selectedInterface)?.linkSpeed;
+
   return (
     <BrowserRouter>
       <AppContext.Provider value={appContextValue}>
-        {/* Only mount the authenticated shell once signed in. Rendering the
+        <LinkSpeedContext.Provider value={link}>
+          {/* Only mount the authenticated shell once signed in. Rendering the
             full SidebarLayout + lazy routes + live TestResults *behind* the
             login modal was the dominant CLS source (Suspense fallback→page
             swap and WebSocket-driven TestResults height changes shifting the
             background). Unauthenticated users get a stable gradient backdrop
             under the auth overlays — also avoids briefly exposing the app
             shell and loading routes they can't access. */}
-        {isAuthenticated ? (
-          <AppShell
-            version={buildVersion.version}
-            testResult={exec.testResult}
-            testStatus={exec.stats.testStatus}
-            errorHint={exec.stats.errorHint}
-            status={{
-              state: exec.connected ? 'connected' : 'disconnected',
-              label: exec.connected ? t('status.connected') : t('status.disconnected'),
-              detail: exec.connected ? t('status.connectedDetail') : t('status.disconnectedDetail'),
-            }}
-            isDark={isDark}
-            onToggleTheme={toggleTheme}
-            onLogout={handleLogout}
-          />
-        ) : (
-          <div className="min-h-screen bg-gradient-to-br from-surface-base via-surface-raised to-surface-deep" />
-        )}
+          {isAuthenticated ? (
+            <AppShell
+              version={buildVersion.version}
+              testResult={exec.testResult}
+              testStatus={exec.stats.testStatus}
+              errorHint={exec.stats.errorHint}
+              status={{
+                state: exec.connected ? 'connected' : 'disconnected',
+                label: exec.connected ? t('status.connected') : t('status.disconnected'),
+                detail: exec.connected
+                  ? t('status.connectedDetail')
+                  : t('status.disconnectedDetail'),
+              }}
+              isDark={isDark}
+              onToggleTheme={toggleTheme}
+              onLogout={handleLogout}
+            />
+          ) : (
+            <div className="min-h-screen bg-gradient-to-br from-surface-base via-surface-raised to-surface-deep" />
+          )}
 
-        {logoutError ? (
-          <div
-            className="fixed inset-x-4 bottom-4 z-40 mx-auto max-w-md"
-            data-testid="logout-error"
-          >
-            <ActionErrorNotice error={logoutError} />
-            <Button
-              variant="secondary"
-              size="sm"
-              className="mt-2"
-              onClick={() => useAuthStore.getState().clearLogoutError()}
+          {logoutError ? (
+            <div
+              className="fixed inset-x-4 bottom-4 z-40 mx-auto max-w-md"
+              data-testid="logout-error"
             >
-              {t('buttons.close')}
-            </Button>
-          </div>
-        ) : null}
+              <ActionErrorNotice error={logoutError} />
+              <Button
+                variant="secondary"
+                size="sm"
+                className="mt-2"
+                onClick={() => useAuthStore.getState().clearLogoutError()}
+              >
+                {t('buttons.close')}
+              </Button>
+            </div>
+          ) : null}
 
-        {/* Command palette (⌘K / Ctrl+K) — authenticated feature only. Mounted
+          {/* Command palette (⌘K / Ctrl+K) — authenticated feature only. Mounted
             only while open: the shortcut above closes it by flipping the store,
             not through the palette, so unmounting is what clears the query. */}
-        {isAuthenticated && paletteOpen ? (
-          <Suspense fallback={null}>
-            <CommandPalette
-              groups={navGroups}
-              open={true}
-              onOpenChange={setPaletteOpen}
-              onOpenSettings={() => setSettingsOpen(true)}
-              onOpenHelp={openHelp}
-              onToggleTheme={toggleTheme}
-              isDark={isDark}
-            />
-          </Suspense>
-        ) : null}
+          {isAuthenticated && paletteOpen ? (
+            <Suspense fallback={null}>
+              <CommandPalette
+                groups={navGroups}
+                open={true}
+                onOpenChange={setPaletteOpen}
+                onOpenSettings={() => setSettingsOpen(true)}
+                onOpenHelp={openHelp}
+                onToggleTheme={toggleTheme}
+                isDark={isDark}
+              />
+            </Suspense>
+          ) : null}
+        </LinkSpeedContext.Provider>
       </AppContext.Provider>
     </BrowserRouter>
   );
