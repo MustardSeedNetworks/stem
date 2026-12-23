@@ -409,7 +409,8 @@ func TestAStoredPlanIsCheckedForTheBroadcastTest(t *testing.T) {
 		t.Fatal(err)
 	}
 	b.s.StartDueCampaignsForTest(at)
-	if got := b.get(t, c.ID); got.Status != campaign.Scheduled || !strings.Contains(got.Reason, "only the paired reflector") {
+	got := b.get(t, c.ID)
+	if got.Status != campaign.Scheduled || !strings.Contains(got.Reason, "only the paired reflector") {
 		t.Errorf("campaign = %s %q, want the refusal", got.Status, got.Reason)
 	}
 }
