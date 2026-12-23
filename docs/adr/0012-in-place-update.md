@@ -382,3 +382,15 @@ version's log says why it was undone.
 - **A command does not change data an update still has to finish with.** `stem
   setup`, `stem restore` and an offline `stem license` refuse and name the command
   that finishes the update.
+
+### Amendment 2026-12-23: a rollback never waits
+
+A rollback asked for during a run used to be kept until the run ended. It would
+then run with nobody watching, and discard what was saved in between, so it no
+longer waits. Roll back answers 409 while a test or the reflector runs. A
+request that a run overtakes, or that is left when Stem starts, is dropped, and
+Settings shows that it did not run (`rollback_refused`).
+
+The request names the version the administrator was shown, and is refused when
+the verb keeps another one by then. Install and Roll back answer 409 while a
+request waits, where the second used to replace the first.

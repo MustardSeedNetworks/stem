@@ -105,6 +105,7 @@
       "failed": "El último intento de actualización falló, {{at}}:",
       "run_active": "El último intento de actualización esperó a una prueba o un reflector en curso, {{at}}.",
       "reverted": "Se volvió de {{from}} a {{to}}, {{at}}.",
+      "rollback_refused": "La vuelta a la versión anterior no se realizó, {{at}}:",
       "held": "La actualización automática omitió la versión que se revirtió, {{at}}. Instálela aquí cuando la quiera.",
       "unsettled": "Una actualización a {{to}} está en curso desde {{at}}.",
       "not_taken": "La última solicitud de actualización se descartó, {{at}}: nada en este equipo la recogió en 10 minutos. Puede volver a solicitarla aquí."
@@ -114,7 +115,7 @@
     "rollback": "Volver a {{version}}",
     "rollbackConfirm": "Volver",
     "rollbackTitle": "Volver a la versión {{version}}",
-    "rollbackWaitingForRun": "La reversión espera a que termine la prueba o el reflector en curso y luego comienza.",
+    "rollbackRunActive": "Una vuelta a la versión anterior nunca espera. Si el reflector está en ejecución, detenga primero el reflector: elija el botón para detenerlo en la página Reflector, o pulse Ctrl+C donde se ejecuta \"stem reflect\". Si hay una prueba en ejecución, deténgala o espere a que termine.",
     "rollbackWarning": "Stem reinstala la versión {{version}} y restaura sus datos tal como estaban el {{at}}, antes de la actualización. Todo lo guardado desde entonces se descarta: resultados de pruebas y la contraseña del administrador. La configuración de actualizaciones conserva su valor actual. Se cierran todas las sesiones.",
     "rollingBack": "La reversión está comenzando; Stem se reinicia al terminar y todos vuelven a iniciar sesión.",
     "sectionTitle": "Actualizaciones",

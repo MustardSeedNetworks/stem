@@ -105,6 +105,7 @@
       "failed": "Last update attempt failed, {{at}}:",
       "run_active": "Last update attempt waited for a running test or reflector, {{at}}.",
       "reverted": "Rolled back from {{from}} to {{to}}, {{at}}.",
+      "rollback_refused": "The rollback did not run, {{at}}:",
       "held": "The automatic update skipped the release that was rolled back, {{at}}. Install it here when you want it.",
       "unsettled": "An update to {{to}} is under way since {{at}}.",
       "not_taken": "The last update request was dropped, {{at}}: nothing on this computer picked it up within 10 minutes. You can ask for it again here."
@@ -114,7 +115,7 @@
     "rollback": "Roll back to {{version}}",
     "rollbackConfirm": "Roll back",
     "rollbackTitle": "Roll back to version {{version}}",
-    "rollbackWaitingForRun": "The rollback waits for the running test or reflector to end, then starts.",
+    "rollbackRunActive": "A rollback never waits. If the reflector runs, stop the reflector first: choose Stop Reflector on the Reflector page, or press Ctrl+C where \"stem reflect\" runs. If a test runs, stop it or wait until it ends.",
     "rollbackWarning": "Stem reinstalls version {{version}} and restores its data as it was at {{at}}, before the update. Everything saved since then is discarded: test results and the administrator password. The update setting keeps its current value. Everyone is signed out.",
     "rollingBack": "The rollback is starting; Stem restarts when it finishes and everyone signs in again.",
     "sectionTitle": "Updates",

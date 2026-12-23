@@ -112,6 +112,8 @@ export function UpdateSection(): ReactElement {
         return t('settings:update.outcome.run_active', vars);
       case 'reverted':
         return t('settings:update.outcome.reverted', vars);
+      case 'rollback_refused':
+        return t('settings:update.outcome.rollback_refused', vars);
       case 'held':
         return t('settings:update.outcome.held', vars);
       case 'unsettled':
@@ -125,9 +127,7 @@ export function UpdateSection(): ReactElement {
 
   const pendingText = (current: UpdateState): string => {
     if (current.pendingAction === 'rollback') {
-      return current.runActive
-        ? t('settings:update.rollbackWaitingForRun')
-        : t('settings:update.rollingBack');
+      return t('settings:update.rollingBack');
     }
     if (current.waitingFor === 'reflector_in_use') {
       return t('settings:update.waitingForReflectorIdle');
@@ -273,12 +273,20 @@ export function UpdateSection(): ReactElement {
                 <Button
                   variant="secondary"
                   size="sm"
-                  disabled={busy}
+                  disabled={busy || state.runActive}
                   onClick={() => setDialog('rollback')}
                   data-testid="settings-update-rollback"
                 >
                   {t('settings:update.rollback', { version: rollback.version })}
                 </Button>
+                {state.runActive && (
+                  <p
+                    className="text-xs text-text-muted"
+                    data-testid="settings-update-rollback-run-active"
+                  >
+                    {t('settings:update.rollbackRunActive')}
+                  </p>
+                )}
               </div>
             )}
             {attempt && (
@@ -311,6 +319,7 @@ export function UpdateSection(): ReactElement {
         <UpdateStepUpDialog
           open={dialog === 'rollback'}
           endpoint={UPDATE_ROLLBACK_ENDPOINT}
+          version={rollback.version}
           title={t('settings:update.rollbackTitle', { version: rollback.version })}
           warning={t('settings:update.rollbackWarning', {
             version: rollback.version,

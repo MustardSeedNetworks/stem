@@ -41,13 +41,16 @@ func ask(t *testing.T, s *Server, request update.Request) {
 }
 
 func rollback() update.Request {
-	return update.Request{Action: update.ActionRollback, Trigger: update.TriggerRequest}
+	return update.Request{Action: update.ActionRollback, Trigger: update.TriggerRequest, Version: "0.49.0"}
+}
+
+func install() update.Request {
+	return update.Request{Action: update.ActionInstall, Trigger: update.TriggerRequest}
 }
 
 // No check for a newer release has been made in any of these, as after a
 // restart or a check that failed.
 func TestWhichRequestsHoldRunsBack(t *testing.T) {
-	pressed := update.Request{Action: update.ActionInstall, Trigger: update.TriggerRequest}
 	automatic := func(v string) update.Request {
 		return update.Request{Action: update.ActionInstall, Trigger: update.TriggerAutomatic, Version: v}
 	}
@@ -56,8 +59,8 @@ func TestWhichRequestsHoldRunsBack(t *testing.T) {
 		request update.Request
 		want    bool
 	}{
-		"install":                        {update.ModeCheck, pressed, true},
-		"install, updates off since":     {update.ModeOff, pressed, false},
+		"install":                        {update.ModeCheck, install(), true},
+		"install, updates off since":     {update.ModeOff, install(), false},
 		"automatic, newer":               {update.ModeAutomatic, automatic("0.51.0"), true},
 		"automatic, the running release": {update.ModeAutomatic, automatic("0.50.0"), false},
 		"automatic, no release named":    {update.ModeAutomatic, automatic(""), false},
@@ -179,7 +182,7 @@ func TestARequestIsNoticedWithoutAStart(t *testing.T) {
 // The daemon raises a request by saving it again with a new time.
 func TestARaisedRequestGetsItsTimeAgain(t *testing.T) {
 	s, _ := gateServer(t)
-	request := rollback()
+	request := install()
 	request.RequestedAt = askedAt()
 	ask(t, s, request)
 	agree(s, request, time.Hour, time.Hour)
@@ -224,7 +227,7 @@ func TestARequestLeftByACrashIsRaisedAtStart(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			s, _ := gateServer(t)
 			starts := countStarts(s, nil)
-			request := rollback()
+			request := install()
 			request.RequestedAt = askedAt()
 			ask(t, s, request)
 			release, err := tt.hold(s)
@@ -244,6 +247,22 @@ func TestARequestLeftByACrashIsRaisedAtStart(t *testing.T) {
 				t.Error("looking for the request changed the holds on the run lock")
 			}
 		})
+	}
+}
+
+// Nobody is watching when it would run, and it discards what was saved since.
+func TestARollbackLeftByACrashIsDroppedAtStart(t *testing.T) {
+	s, bearer := gateServer(t)
+	starts := countStarts(s, nil)
+	ask(t, s, rollback())
+	s.raiseRequestLeftAtStart()
+	if _, found := readRequest(t, s.dataDir); found || len(*starts) != 0 {
+		t.Errorf("still waiting: %v, starts %v; want it dropped", found, *starts)
+	}
+	last := decodeUpdateState(
+		t, send(t, s, http.MethodGet, "/api/v1/update", bearer, "", nil), http.StatusOK).LastAttempt
+	if last == nil || last.Outcome != update.OutcomeRollbackRefused || last.Error == "" {
+		t.Errorf("last attempt = %+v, want the refusal and its reason", last)
 	}
 }
 
@@ -272,7 +291,7 @@ func TestTheWorkersRaiseARequestLeftAtStart(t *testing.T) {
 		started <- struct{}{}
 		return nil
 	}
-	ask(t, s, rollback())
+	ask(t, s, install())
 	workers := newBackgroundComponents(s)
 	workers.Start(t.Context())
 	defer workers.Stop()
@@ -337,7 +356,7 @@ func assertRefusedForUpdate(t *testing.T, s *Server, id string, err error) {
 // the update. Letting go of that lock raises the request again, which shows.
 func TestAWaitingUpdateComesBeforeTheNextCampaign(t *testing.T) {
 	s, _ := gateServer(t)
-	request := rollback()
+	request := install()
 	request.RequestedAt = time.Now().Add(-time.Minute).UTC()
 	ask(t, s, request)
 	_, err := s.launchCampaign(waitingCampaign("LATE"), TestStartRequest{}, requester{}, linkspeed.Speed{})
@@ -362,7 +381,7 @@ func TestAnUpdateAskedForDuringTheStartComesFirst(t *testing.T) {
 	if !s.runActive() {
 		t.Error("the start never took the run lock")
 	}
-	ask(t, s, rollback())
+	ask(t, s, install())
 	s.statsMu.Unlock()
 	assertRefusedForUpdate(t, s, "RACE", <-started)
 	assertRunsFree(t, s)
