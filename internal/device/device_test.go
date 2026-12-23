@@ -120,21 +120,24 @@ func TestWhatADeviceMayBe(t *testing.T) {
 				t.Errorf("Add = %v, want %v", err, tt.want)
 			}
 			if err == nil {
-				if _, err = s.Remove(added.ID); err != nil {
-					t.Error(err)
-				}
+				remove(t, s, added.ID)
 			}
 			if _, err = s.Update(other.ID, tt.target); !errors.Is(err, tt.want) {
 				t.Errorf("Update = %v, want %v", err, tt.want)
 			}
+			// Its own name and address are not another device's.
 			back, err := s.Update(other.ID, other.Target)
-			if err != nil {
-				t.Errorf("a device cannot be saved unchanged: %v", err)
-			}
-			if got := list(t, s); len(got) != 2 || got[0] != back || got[1] != taken {
-				t.Errorf("after the refusals: %+v", got)
+			if got := list(t, s); err != nil || len(got) != 2 || got[0] != back || got[1] != taken {
+				t.Errorf("saved unchanged: %v, the list is %+v", err, got)
 			}
 		})
+	}
+}
+
+func remove(t *testing.T, s *device.Store, id string) {
+	t.Helper()
+	if _, err := s.Remove(id); err != nil {
+		t.Fatal(err)
 	}
 }
 

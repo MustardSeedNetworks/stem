@@ -63,7 +63,7 @@ func (s *Server) sendRouteFeatureGate(w http.ResponseWriter, r *http.Request, fe
 	case license.FeatureAPITokens:
 		what = "Using API tokens"
 	case license.FeatureCampaigns:
-		what = "The device list"
+		what = "Testing several devices"
 	}
 	writeError(w, r, apierr.New(apierr.Precondition,
 		what+" needs a Pro license, and this install does not have one.", s.proHint()))
