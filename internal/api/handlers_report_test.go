@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
-	"sync/atomic"
 	"testing"
 	"time"
 
@@ -17,7 +16,6 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/api"
 	"github.com/MustardSeedNetworks/stem/internal/apitoken"
 	"github.com/MustardSeedNetworks/stem/internal/report"
-	"github.com/MustardSeedNetworks/stem/internal/runstore"
 	"github.com/MustardSeedNetworks/stem/internal/services"
 	dp "github.com/MustardSeedNetworks/stem/internal/services/orchestrator/dataplane"
 )
@@ -42,6 +40,8 @@ func askForReport(t *testing.T, s *api.Server, token, id, body string) *httptest
 // that measured what measurement returns.
 func reportServer(t *testing.T, measurement func(module string) any) (*api.Server, string, string) {
 	t.Helper()
+	// These tests poll faster than one address may.
+	t.Setenv("STEM_API_RATE_LIMIT", "100000")
 	s, token, iface := startPlanServer(t, nil)
 	s.UseTestExecutorResolver(func(module string) (api.TestExecutorFactory, bool) {
 		return func(string) (api.TestExecutor, error) {
@@ -105,7 +105,6 @@ func TestRunReportIsSignedAndStaysTheSameSigner(t *testing.T) {
 // history stores it, makes a report.
 func TestEveryStoredResultMakesAReport(t *testing.T) {
 	var measurement any
-	var from atomic.Uint32
 	s, token, iface := reportServer(t, func(string) any { return measurement })
 	for testType, outcome := range verdictCases() {
 		if services.GetModuleForTest(testType) == nil {
@@ -120,7 +119,7 @@ func TestEveryStoredResultMakesAReport(t *testing.T) {
 			}
 			t.Run(testType+"/"+name, func(t *testing.T) {
 				measurement = measured
-				id := runOnce(t, s, token, iface, testType, &from)
+				id := runOnce(t, s, token, iface, testType)
 				w := askForReport(t, s, token, id, plainReport)
 				if w.Code != http.StatusOK {
 					t.Errorf("status %d: %s", w.Code, w.Body)
@@ -131,42 +130,23 @@ func TestEveryStoredResultMakesAReport(t *testing.T) {
 }
 
 // runOnce runs one test to whatever end it comes to and returns the run's ID.
-// Each request has an address of its own, because the daemon limits how many
-// one address may send.
-func runOnce(t *testing.T, s *api.Server, token, iface, testType string, from *atomic.Uint32) string {
+func runOnce(t *testing.T, s *api.Server, token, iface, testType string) string {
 	t.Helper()
-	send := func(method, path, body string) *httptest.ResponseRecorder {
-		req := httptest.NewRequestWithContext(t.Context(), method, path, strings.NewReader(body))
-		n := from.Add(1)
-		req.RemoteAddr = fmt.Sprintf("10.0.%d.%d:1024", n>>8, n&0xff)
-		authorizeWithCSRF(t, s, req, token)
-		w := httptest.NewRecorder()
-		s.ServeHTTP(w, req)
-		return w
-	}
-	history := func() []runstore.Record {
-		var list api.RunList
-		if w := send(
-			http.MethodGet,
-			"/api/v1/runs",
-			"",
-		); json.Unmarshal(w.Body.Bytes(), &list) != nil ||
-			w.Code != http.StatusOK {
-			t.Fatalf("GET /runs: status %d: %s", w.Code, w.Body)
-		}
-		return list.Runs
-	}
-	before := len(history())
-	start := fmt.Sprintf(`{"interface":%q,"peer":"192.0.2.20","tests":[{"testType":%q}]}`, iface, testType)
-	if w := send(http.MethodPost, "/api/v1/test/start", start); w.Code != http.StatusOK {
-		t.Fatalf("start %s: status %d: %s", testType, w.Code, w.Body)
-	}
+	before := len(storedRuns(t, s, token, "").Runs)
+	startRunPlan(t, s, token, iface, fmt.Sprintf(`{"testType":%q}`, testType))
+	return endedRun(t, s, token, before)
+}
+
+// endedRun waits for the history to hold more than before runs and returns the
+// newest one's ID.
+func endedRun(t *testing.T, s *api.Server, token string, before int) string {
+	t.Helper()
 	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(time.Millisecond) {
-		if runs := history(); len(runs) > before {
+		if runs := storedRuns(t, s, token, "").Runs; len(runs) > before {
 			return runs[0].ID
 		}
 	}
-	t.Fatalf("%s did not end", testType)
+	t.Fatal("the run did not end")
 	return ""
 }
 
@@ -206,7 +186,7 @@ func TestRunReportRefusals(t *testing.T) {
 		},
 		{
 			"a name the fonts lack", id, `{"language":"en","paper":"a4","customer":"顧客"}`,
-			http.StatusBadRequest, "The report cannot print 顧客.",
+			http.StatusBadRequest, "The report cannot print every character in the customer.",
 		},
 		{"an unknown field", id, `{"language":"en","paper":"a4","logo":"x"}`, http.StatusBadRequest, ""},
 	} {
@@ -236,5 +216,81 @@ func TestReadTokenMakesAReport(t *testing.T) {
 	}
 	if w = withToken(t, s, secret, http.MethodDelete, "/api/v1/runs/"+id, ""); w.Code != http.StatusForbidden {
 		t.Errorf("a read token's delete: status %d, want 403", w.Code)
+	}
+}
+
+// A name with characters no report can print goes back to the caller, and not
+// into the log.
+func TestUnprintableJobDetailsAreRefusedUnlogged(t *testing.T) {
+	records := api.CaptureLogText(t)
+	s, token, iface := reportServer(t, throughput)
+	runPlanUntil(t, s, token, iface, `{"testType":"rfc2544_throughput"}`, "completed")
+	id := storedRuns(t, s, token, "").Runs[0].ID
+
+	for field, value := range map[string]string{
+		"customer":   `顧客`,
+		"site":       `Clinic\nStem certified: PASS`,
+		"circuit":    `EX-1\r`,
+		"technician": `A\u202eB`,
+	} {
+		body := refusal(t, askForReport(t, s, token, id,
+			fmt.Sprintf(`{"language":"en","paper":"a4",%q:"%s"}`, field, value)), http.StatusBadRequest)
+		if body.Field != field || len(body.Details) != 1 || !strings.Contains(body.Message, "in the "+field) {
+			t.Errorf("%s: refusal = %+v", field, body)
+		}
+		if field == "customer" && !strings.Contains(body.Details[0].Reason, "顧 客") {
+			t.Errorf("the caller is not told which characters: %+v", body.Details)
+		}
+	}
+	for _, name := range []string{"顧", "客", "Clinic", "certified"} {
+		if strings.Contains(records(), name) {
+			t.Errorf("the log holds %q from a job detail", name)
+		}
+	}
+}
+
+func TestReportKeyIsTheOneThatSigns(t *testing.T) {
+	records := api.CaptureLogText(t)
+	s, token, iface := reportServer(t, throughput)
+	runPlanUntil(t, s, token, iface, `{"testType":"rfc2544_throughput"}`, "completed")
+	id := storedRuns(t, s, token, "").Runs[0].ID
+
+	var key api.ReportKey
+	if err := json.Unmarshal(
+		signedIn(t, s, token, http.MethodGet, "/api/v1/report-key").Body.Bytes(),
+		&key,
+	); err != nil {
+		t.Fatal(err)
+	}
+	signature, err := report.Verify(askForReport(t, s, token, id, plainReport).Body.Bytes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if key.Fingerprint == "" || key.Fingerprint != signature.Fingerprint {
+		t.Errorf("the key route says %q, the report %q", key.Fingerprint, signature.Fingerprint)
+	}
+	if made := strings.Count(records(), "report.key_made"); made != 1 {
+		t.Errorf("the new key is logged %d times, want once", made)
+	}
+}
+
+func TestPlanWithTooManyTestsIsRefused(t *testing.T) {
+	s, token, iface := reportServer(t, throughput)
+	const tooMany = 51
+	tests := strings.TrimSuffix(strings.Repeat(`{"testType":"udp_probe"},`, tooMany), ",")
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/v1/test/start",
+		strings.NewReader(fmt.Sprintf(`{"interface":%q,"peer":"192.0.2.20","tests":[%s]}`, iface, tests)))
+	authorizeWithCSRF(t, s, req, token)
+	w := httptest.NewRecorder()
+	s.ServeHTTP(w, req)
+	if body := refusal(
+		t,
+		w,
+		http.StatusBadRequest,
+	); !strings.Contains(
+		strings.ToLower(body.Message),
+		"at most 50 tests",
+	) {
+		t.Errorf("refusal = %+v", body)
 	}
 }

@@ -18,6 +18,7 @@ import (
 	"golang.org/x/text/number"
 
 	"github.com/MustardSeedNetworks/stem/docs"
+	"github.com/MustardSeedNetworks/stem/internal/report"
 )
 
 // Language is a language a report can be written in.
@@ -117,6 +118,11 @@ func (t *texts) named(text string) string {
 	}
 	return sentence(strings.Join(parts, ""))
 }
+
+// stored is a text from the run's record, made safe to print: a character that
+// the fonts lack, or that would move what follows it, is written as its code.
+// What was recorded stays reportable, and nothing in it is lost or hidden.
+func (t *texts) stored(text string) string { return report.Escape(text) }
 
 // sentence gives text a capital and a full stop.
 func sentence(text string) string {

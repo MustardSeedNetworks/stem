@@ -37,7 +37,7 @@ func (r *mefRecorder) record(cfg *dataplane.MEFConfig) {
 
 func (r *mefRecorder) RunMEFConfigTest(cfg *dataplane.MEFConfig) (*dataplane.MEFConfigResult, error) {
 	r.record(cfg)
-	return &dataplane.MEFConfigResult{NumSteps: 4, Steps: mefSteps(1000), OverallPassed: true}, nil
+	return &dataplane.MEFConfigResult{NumSteps: 4, Steps: mefSteps(1000, true), OverallPassed: true}, nil
 }
 
 func (r *mefRecorder) RunMEFPerfTest(cfg *dataplane.MEFConfig) (*dataplane.MEFPerfResult, error) {

@@ -1,4 +1,4 @@
-# Network test report | Example Clinic · Riverside · EX-10452
+# Network test report
 [inconclusive] INCONCLUSIVE | RFC 2889 forwarding rate: The device returned everything up to 78003 frames a second, the most this computer could test it at, so its own limit is at least that and was not found. This computer may be too busy: close other programs, use larger frames or use a faster computer, then run the test again.
 
 ## Summary
@@ -53,11 +53,11 @@ UDP over IPv4. No test opens a TCP connection or sends Ethernet OAM.
 Every delay is a round trip, and every loss may be on the way out or on the way back.
 
 ## Signature
-Signed by: The Stem that ran the test
+Signed by: The Stem that holds the run record
 Key fingerprint (SHA-256): AA:BB:CC
 Run record (SHA-256): 796f212a9bcf1ee72d27c35d4435a4f7b39577859f5fa634900290e08cb0cfdb
 To check this file: stem report verify FILE
 
 The signature shows that this file has not changed since the Stem signed it. It does not show that the measurement is right, or who ran the test. A PDF reader reports the signer as unknown, because each Stem makes its own key: compare the fingerprint with the one the Stem's owner gives you.
 
-Signed by the Stem that ran the test | Page 1 of 2
+Signed by the Stem that holds the run record | Page 1 of 2

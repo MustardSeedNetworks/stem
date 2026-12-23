@@ -7,6 +7,7 @@ import (
 	"cmp"
 	"encoding/json"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -42,6 +43,9 @@ type sizeRow struct {
 	Data         json.RawMessage  `json:"data"`
 }
 
+// gap is a frame size the step was asked for and has no measurement of.
+type gap struct{ size string }
+
 // page is the section of a phase while it is being written.
 type page struct {
 	*texts
@@ -56,32 +60,58 @@ type page struct {
 	verdict modtypes.Verdict
 	reason  string
 	misses  []miss
+	// worst is the worst result the section shows.
+	worst outcome
 }
 
-// step is the sections of one test of the run.
+// step is the sections of one test of the run. A section says that its phase
+// passed only when the record bears it out: the step is recorded as passed, or
+// its other phase is what kept it from passing.
 func (t *texts) step(stored step) ([]section, error) {
 	phases := phasesOf(stored.TestType)
 	if len(phases) == 0 {
 		return nil, ErrOtherVersion
 	}
-	var sections []section
+	rows, gaps := t.measurements(stored)
+	verdict, reason := stored.concluded()
+	if verdict == modtypes.VerdictPass && (stored.Status != statusPassed || len(gaps) > 0) {
+		return nil, ErrInconsistent
+	}
+	pages := make([]*page, 0, len(phases))
 	previous := modtypes.VerdictPass
 	for _, phase := range phases {
-		p := &page{texts: t, verdict: modtypes.VerdictPass}
+		p := &page{texts: t, verdict: modtypes.VerdictPass, judged: verdict != modtypes.VerdictError}
 		p.section = section{
 			name: t.say("test." + phase.testType), status: stored.Status,
 			notShow: t.say("notShown", "what", lowerFirst(t.method(phase.testType, "Not"))),
 			figure:  t.say("figure.none"),
 		}
 		p.section.Heading = p.section.name
-		p.describe(phase, stored)
-		if err := p.fill(phase, stored, previous); err != nil {
+		p.describe(phase, stored, gaps)
+		if err := p.fill(phase, stored, rows, previous); err != nil {
 			return nil, err
 		}
 		previous = p.section.verdict
+		pages = append(pages, p)
+	}
+	allPassed := !slices.ContainsFunc(pages, func(p *page) bool { return p.section.verdict != modtypes.VerdictPass })
+	sections := make([]section, 0, len(pages))
+	for _, p := range pages {
+		if allPassed && verdict != modtypes.VerdictPass {
+			p.conclude(verdict, reason)
+		}
 		sections = append(sections, p.section)
 	}
 	return sections, nil
+}
+
+// concluded is the verdict the step is recorded with, and why it is not a pass.
+// A step with no result has no verdict.
+func (s step) concluded() (modtypes.Verdict, string) {
+	if s.Result == nil {
+		return "", s.Error
+	}
+	return s.Result.Verdict, cmp.Or(s.Result.Error, s.Result.Message, s.Error)
 }
 
 func lowerFirst(text string) string {
@@ -91,7 +121,7 @@ func lowerFirst(text string) string {
 	return strings.ToLower(text[:1]) + text[1:]
 }
 
-func (p *page) describe(phase phase, stored step) {
+func (p *page) describe(phase phase, stored step, gaps []gap) {
 	p.field("field.method", p.method(phase.testType, "Sends"))
 	p.field("field.verdict", p.method(phase.testType, "Verdict"))
 	p.field("field.standard", p.method(phase.testType, "Standard"))
@@ -99,6 +129,13 @@ func (p *page) describe(phase phase, stored step) {
 		if value, ok := setting.value(p.texts, stored.Config); ok {
 			p.field("setting."+cmp.Or(setting.label, setting.name), value)
 		}
+	}
+	if len(gaps) > 0 && stored.Status != statusSkipped {
+		names := make([]string, len(gaps))
+		for i, gap := range gaps {
+			names[i] = gap.size
+		}
+		p.field("field.noResult", strings.Join(names, ", "))
 	}
 }
 
@@ -117,53 +154,60 @@ func (p *page) table(title string, rows []report.Row, columns ...string) {
 }
 
 // fill writes the phase's measurements and its verdict.
-func (p *page) fill(phase phase, stored step, previous modtypes.Verdict) error {
-	if stored.Result == nil {
-		return p.conclude("", stored.Error)
+func (p *page) fill(phase phase, stored step, rows []row, previous modtypes.Verdict) error {
+	verdict, reason := stored.concluded()
+	if stored.Result != nil {
+		p.criteria = stored.Result.Criteria
 	}
-	result := stored.Result
-	reason := result.Error
-	if reason == "" {
-		reason = result.Message
-	}
-	p.criteria = result.Criteria
-	p.judged = result.Verdict != modtypes.VerdictError
-
-	rows := rowsOf(p.texts, result.Data)
 	if phase.part != "" {
 		var err error
 		if rows, err = partRows(rows, phase.part); err != nil {
 			return err
 		}
-		if len(rows) == 0 && previous != modtypes.VerdictPass {
+		if len(rows) == 0 && p.judged && previous != modtypes.VerdictPass {
 			p.section.Verdict = p.texts.verdict("", statusSkipped, p.say("reason.phaseNotRun"))
 			return nil
 		}
 	}
-	if len(rows) == 0 {
-		return p.conclude(result.Verdict, reason)
+	if len(rows) > 0 {
+		if err := phase.show(p, rows); err != nil {
+			return err
+		}
 	}
-	if err := phase.show(p, rows); err != nil {
-		return err
+	// The verdict of a step with two phases does not say which of them it is
+	// about, so each is judged on its own measurements. An error is about both:
+	// what was left out may belong to either.
+	if phase.part != "" && len(rows) > 0 && p.judged {
+		verdict, reason = p.verdict, p.reason
 	}
-	if phase.part == "" {
-		return p.conclude(result.Verdict, reason)
+	if verdict == modtypes.VerdictPass && p.worst != met {
+		return ErrInconsistent
 	}
-	return p.conclude(p.verdict, p.reason)
+	p.conclude(verdict, reason)
+	return nil
 }
 
 // conclude gives the section its verdict. The reason is the limits that were
 // missed when they are known, and otherwise what the run recorded.
-func (p *page) conclude(verdict modtypes.Verdict, reason string) error {
+func (p *page) conclude(verdict modtypes.Verdict, reason string) {
 	p.section.verdict = verdict
 	text := ""
-	if verdict != modtypes.VerdictPass {
-		if text = p.missed(); verdict != modtypes.VerdictFail || text == "" {
-			text = p.recordedReason(reason)
-		}
+	switch {
+	case p.section.status == statusSkipped:
+		text = p.say("reason.skipped")
+	case p.section.status == statusCancelled:
+		text = p.say("reason.cancelled")
+	case verdict == modtypes.VerdictPass:
+	case verdict == modtypes.VerdictFail && len(p.misses) > 0:
+		text = p.missed()
+	default:
+		text = p.recordedReason(reason)
+	}
+	// Part of a test's figures is not its main figure.
+	if verdict == "" || verdict == modtypes.VerdictError {
+		p.section.figure = p.say("figure.none")
 	}
 	p.section.Verdict = p.texts.verdict(verdict, p.section.status, text)
-	return nil
 }
 
 // noCriteria is the reason recorded for every test that has no limits, common
@@ -179,7 +223,7 @@ func (t *texts) recordedReason(reason string) string {
 	if _, after, sized := strings.Cut(reason, ": "); reason == noCriteria || sized && after == noCriteria {
 		return t.say("reason.noCriteria")
 	}
-	return t.say("reason.recorded", "reason", sentence(reason))
+	return t.say("reason.recorded", "reason", sentence(t.stored(reason)))
 }
 
 // judge adds a measurement's own judgement to those of its phase.
@@ -194,28 +238,53 @@ func (p *page) judge(size string, measured modtypes.Judged) {
 	}
 }
 
-// rowsOf is a step's measurements, one for each frame size if it ran several.
-func rowsOf(t *texts, data json.RawMessage) []row {
-	if isNull(data) {
-		return nil
+// measurements is what the step measured, a row for each frame size if it ran
+// several, and the sizes it was asked for and has no measurement of: one that
+// ended in an error, or whose turn never came.
+func (t *texts) measurements(stored step) ([]row, []gap) {
+	wanted := t.wantedSizes(stored)
+	if stored.Result == nil || isNull(stored.Result.Data) {
+		return nil, wanted
 	}
 	// Only the row of a frame size carries a verdict of its own.
 	var sizes []sizeRow
-	if json.Unmarshal(data, &sizes) != nil || len(sizes) == 0 || sizes[0].Verdict == "" {
-		return []row{{data: data}}
+	if json.Unmarshal(stored.Result.Data, &sizes) != nil || len(sizes) == 0 || sizes[0].Verdict == "" {
+		return []row{{data: stored.Result.Data}}, nil
 	}
 	rows := make([]row, 0, len(sizes))
 	for _, size := range sizes {
-		if isNull(size.Data) {
-			continue
-		}
 		name := t.bytes(size.FrameSize)
 		if size.Mix != "" {
-			name = t.say("mix", "name", size.Mix, "mean", t.figure(size.AvgFrameSize, 0, nearest))
+			mix := t.stored(size.Mix)
+			wanted = slices.DeleteFunc(wanted, func(g gap) bool { return g.size == mix && !isNull(size.Data) })
+			name = t.say("mix", "name", mix, "mean", t.figure(size.AvgFrameSize, 0, nearest))
 		}
-		rows = append(rows, row{size: name, data: size.Data})
+		if !isNull(size.Data) {
+			wanted = slices.DeleteFunc(wanted, func(g gap) bool { return g.size == name })
+			rows = append(rows, row{size: name, data: size.Data})
+		}
 	}
-	return rows
+	return rows, wanted
+}
+
+// wantedSizes is every frame size and mix the step was asked to run.
+func (t *texts) wantedSizes(stored step) []gap {
+	block, mix, label := "rfc2544", "imix", "IMIX"
+	if !strings.HasPrefix(stored.TestType, block) {
+		block, mix, label = "y1564", "emix", "EMIX"
+	}
+	config := stored.Config[block]
+	var wanted []gap
+	sizes, _ := config["frameSizes"].([]any)
+	for _, size := range sizes {
+		if bytes, ok := size.(float64); ok {
+			wanted = append(wanted, gap{t.bytes(uint32(bytes))})
+		}
+	}
+	if config[mix] != nil {
+		wanted = append(wanted, gap{label})
+	}
+	return wanted
 }
 
 func isNull(data json.RawMessage) bool {

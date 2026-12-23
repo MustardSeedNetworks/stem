@@ -75,6 +75,14 @@ func (s *Server) runRoutes() []route.Route {
 			Limiter: limitAPI,
 		},
 		{
+			Path:    "/api/v1/report-key",
+			Handler: s.handleReportKey,
+			Methods: []string{http.MethodGet},
+			Auth:    true,
+			Scope:   ScopeRead,
+			Limiter: limitAPI,
+		},
+		{
 			Path:    "/api/v1/runs/{id}/report",
 			Handler: s.handleRunReport,
 			Methods: []string{http.MethodPost},

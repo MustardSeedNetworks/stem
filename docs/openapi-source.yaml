@@ -360,10 +360,17 @@ operations:
       Stops the test in progress and leaves out the devices after it. Answers
       with the campaign once the test has stopped. Needs no license.
     tags: [Campaigns]
+  GET /api/v1/report-key:
+    summary: Read the fingerprint of the key that signs reports
+    description: >
+      What stem report verify prints for a report made here. Give it to whoever
+      checks one. Stem makes the key at the first use. An API token with the
+      read scope is enough.
+    tags: [Runs]
   POST /api/v1/runs/{id}/report:
     summary: Make a signed PDF report of one stored run
     description: >
-      Answers application/pdf, signed by the Stem that ran the test. language is
+      Answers application/pdf, signed by the Stem that holds the run. language is
       en or es and paper is letter or a4; customer, site, circuit and technician
       are optional, printed as typed and not kept. Nothing changes, so a run can
       be reported again, and an API token with the read scope is enough. Needs a

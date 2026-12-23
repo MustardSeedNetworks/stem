@@ -1,4 +1,4 @@
-# Informe de prueba de red | Example Clinic · Riverside · EX-10452
+# Informe de prueba de red
 [fail] FALLIDO | Configuración del servicio Y.1564: 1518 bytes, Policing: volvieron 125,00 Mbit/s (permitido: 99,99 a 122,00).
 
 ## Resumen
@@ -65,11 +65,11 @@ UDP sobre IPv4. Ninguna prueba abre una conexión TCP ni envía Ethernet OAM.
 Cada retardo es de ida y vuelta, y cada pérdida puede ocurrir en la ida o en la vuelta.
 
 ## Firma
-Firmado por: El Stem que hizo la prueba
+Firmado por: El Stem que guarda el registro de la ejecución
 Huella de la clave (SHA-256): AA:BB:CC
 Registro de la ejecución (SHA-256): 82a13571b06b3c7dd5c78e6f6b2be0dfeec6cf5bfee164de3ee611b5427256e4
 Para comprobar este archivo: stem report verify ARCHIVO
 
 La firma demuestra que este archivo no ha cambiado desde que el Stem lo firmó. No demuestra que la medición sea correcta ni quién hizo la prueba. Un lector de PDF muestra al firmante como desconocido, porque cada Stem crea su propia clave: compare la huella con la que le dé el propietario del Stem.
 
-Firmado por el Stem que hizo la prueba | Página 1 de 2
+Firmado por el Stem que guarda el registro de la ejecución | Página 1 de 2

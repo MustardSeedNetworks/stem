@@ -3,8 +3,11 @@
 package api
 
 import (
+	"context"
 	"errors"
 	"net/http"
+	"strconv"
+	"strings"
 	"sync"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
@@ -27,24 +30,74 @@ type RunReportRequest struct {
 	Technician string `json:"technician,omitempty" validate:"max=100"`
 }
 
-// reportSigner is the key that signs this Stem's reports, read, or made, for
-// the first of them. A failure is not kept, so a repaired key works at once.
-type reportSigner struct {
+// reportMaker makes this Stem's reports, one at a time: laying one out and
+// signing it is work for a processor that may be measuring.
+type reportMaker struct {
 	mu     sync.Mutex
-	signer *report.Signer
+	turn   chan struct{}  // holds one value while a report is being made
+	signer *report.Signer // read, or made, for the first use
 }
 
-func (r *reportSigner) open(dataDir string, trust securedir.Options) (*report.Signer, error) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if r.signer == nil {
-		signer, err := report.OpenSigner(dataDir, trust)
-		if err != nil {
-			return nil, err
-		}
-		r.signer = signer
+// begin waits for the turn to make a report. It returns the function that ends
+// the turn, or false when the caller has gone.
+func (m *reportMaker) begin(ctx context.Context) (func(), bool) {
+	m.mu.Lock()
+	if m.turn == nil {
+		m.turn = make(chan struct{}, 1)
 	}
-	return r.signer, nil
+	turn := m.turn
+	m.mu.Unlock()
+	select {
+	case turn <- struct{}{}:
+		return func() { <-turn }, true
+	case <-ctx.Done():
+		return nil, false
+	}
+}
+
+// key opens the key that signs reports, making it if there is none. A failure
+// is not kept, so a repaired key works at once.
+func (m *reportMaker) key(dataDir string, trust securedir.Options) (*report.Signer, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.signer != nil {
+		return m.signer, nil
+	}
+	signer, made, err := report.OpenSigner(dataDir, trust)
+	if err != nil {
+		return nil, apierr.Wrap(err, apierr.Internal, "The key that signs reports could not be used.",
+			"Check that the `report` folder in Stem's data directory belongs to the service, or restore it from a "+
+				"backup, then retry.")
+	}
+	if made {
+		// Reports signed before this, if there were any, carry another fingerprint.
+		logging.Warn(
+			"a new key to sign reports was made",
+			"event",
+			"report.key_made",
+			"fingerprint",
+			signer.Fingerprint(),
+		)
+	}
+	m.signer = signer
+	return signer, nil
+}
+
+// ReportKey is the public side of the key that signs this Stem's reports.
+type ReportKey struct {
+	// Fingerprint is what `stem report verify` prints for a report from here.
+	Fingerprint string `json:"fingerprint"`
+}
+
+// handleReportKey answers with the fingerprint that the owner gives to whoever
+// checks a report.
+func (s *Server) handleReportKey(w http.ResponseWriter, r *http.Request) {
+	signer, err := s.reports.key(s.dataDir, s.stateTrust)
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, ReportKey{Fingerprint: signer.Fingerprint()})
 }
 
 // handleRunReport answers a stored run as a signed PDF. It is a POST because
@@ -54,6 +107,11 @@ func (s *Server) handleRunReport(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	end, ok := s.reports.begin(r.Context())
+	if !ok {
+		return // nobody is waiting for the answer
+	}
+	defer end()
 	id := r.PathValue("id")
 	record, err := s.runs.Get(id)
 	if err != nil {
@@ -79,11 +137,13 @@ func (s *Server) reportOptions(
 	if !decodeJSONStrict(w, r, &req, maxRequestBodySize) || !validateStruct(w, r, &req) {
 		return runreport.Options{}, nil, false
 	}
-	signer, err := s.reports.open(s.dataDir, s.stateTrust)
+	if err := req.checkPrintable(); err != nil {
+		writeError(w, r, err)
+		return runreport.Options{}, nil, false
+	}
+	signer, err := s.reports.key(s.dataDir, s.stateTrust)
 	if err != nil {
-		writeError(w, r, apierr.Wrap(err, apierr.Internal, "The key that signs reports could not be used.",
-			"Check that the `report` folder in Stem's data directory belongs to the service, or restore it from a "+
-				"backup, then retry."))
+		writeError(w, r, err)
 		return runreport.Options{}, nil, false
 	}
 	paper := report.Letter
@@ -117,12 +177,36 @@ func sendReport(w http.ResponseWriter, r *http.Request, signer *report.Signer, d
 	return true
 }
 
-func reportError(err error) *apierr.Error {
-	if unprintable, ok := errors.AsType[*report.UnprintableError](err); ok {
-		return apierr.Wrap(err, apierr.InvalidInput,
-			"The report cannot print "+string(unprintable.Characters)+".",
-			"Write the job details in Latin, Greek or Cyrillic letters, without emoji.")
+// checkPrintable refuses a job detail with a character that a report cannot
+// show: one its fonts lack, or one that would move or hide the text around it. The
+// characters go to the caller as details, which are not logged: they are part of
+// somebody's name.
+func (r RunReportRequest) checkPrintable() error {
+	for _, field := range []struct{ name, value string }{
+		{"customer", r.Customer}, {"site", r.Site}, {"circuit", r.Circuit}, {"technician", r.Technician},
+	} {
+		unprintable := report.Unprintable(field.value)
+		if len(unprintable) == 0 {
+			continue
+		}
+		return apierr.New(apierr.InvalidInput, "The report cannot print every character in the "+field.name+".",
+			"Write it on one line in Latin, Greek or Cyrillic letters, without emoji.").
+			WithField(field.name).
+			WithDetails(apierr.Detail{Field: field.name, Reason: "cannot be printed: " + shown(unprintable)})
 	}
+	return nil
+}
+
+// shown is characters as a message can show them.
+func shown(characters []rune) string {
+	names := make([]string, len(characters))
+	for i, r := range characters {
+		names[i] = strings.Trim(strconv.QuoteRune(r), "'")
+	}
+	return strings.Join(names, " ")
+}
+
+func reportError(err error) *apierr.Error {
 	switch {
 	case errors.Is(err, runreport.ErrNotReportable):
 		return apierr.Wrap(err, apierr.Precondition, "This run holds no test results to report.",
@@ -131,6 +215,9 @@ func reportError(err error) *apierr.Error {
 		return apierr.Wrap(err, apierr.Precondition,
 			"Another version of Stem recorded this run, and this version cannot print its results.",
 			"Run the test again, then make the report from the new run.")
+	case errors.Is(err, runreport.ErrTooLarge):
+		return apierr.Wrap(err, apierr.Precondition, "This run holds too many results for one report.",
+			"Run fewer tests or frame sizes at a time, and make a report of each run.")
 	default:
 		return apierr.Wrap(err, apierr.Internal, "The report could not be made.",
 			"Look in the service log (`stem logs`) for the cause, then retry or run the test again.")

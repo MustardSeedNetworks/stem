@@ -37,10 +37,17 @@ var (
 	ErrOtherVersion = errors.New(
 		"another version of Stem recorded this run, and this version cannot print its results; run the test again")
 
-	// ErrInconsistent means the record calls a run a pass that its own tests do
-	// not bear out.
-	ErrInconsistent = errors.New("the run is recorded as a pass, and one of its tests is not")
+	// ErrTooLarge means the run holds more than a report can sensibly print.
+	ErrTooLarge = errors.New("the run is too large for a report")
+
+	// ErrInconsistent means the record calls a run or a test a pass that its own
+	// tests, frame sizes or limits do not bear out.
+	ErrInconsistent = errors.New("the run is recorded as a pass that its own results do not bear out")
 )
+
+// maxResultBytes bounds the work of a report. A test takes one to two kilobytes
+// a frame size, so this is several hundred of them.
+const maxResultBytes = 1 << 20
 
 // Job is what the person making the report typed in. Stem checks none of it.
 type Job struct {
@@ -62,6 +69,7 @@ type Options struct {
 // The statuses of a run and its tests that a report treats apart.
 const (
 	statusCompleted = "completed"
+	statusPassed    = "passed"
 	statusStopped   = "stopped"
 	statusCancelled = "cancelled"
 	statusSkipped   = "skipped"
@@ -93,6 +101,9 @@ type stepResult struct {
 
 // Build lays out the report of a stored run.
 func Build(record runstore.Record, options Options) (report.Document, error) {
+	if len(record.Result) > maxResultBytes {
+		return report.Document{}, ErrTooLarge
+	}
 	var stored run
 	if len(record.Result) > 0 {
 		if err := json.Unmarshal(record.Result, &stored); err != nil {
@@ -125,14 +136,13 @@ func Build(record runstore.Record, options Options) (report.Document, error) {
 	}
 
 	doc := report.Document{
-		Paper:    options.Paper,
-		Product:  t.say("product"),
-		Title:    t.say("title"),
-		Subtitle: t.subtitle(options.Job),
-		Creator:  "The Stem " + record.StemVersion,
-		Created:  record.CompletedAt,
-		Verdict:  verdict,
-		Footer:   t.say("footer"),
+		Paper:   options.Paper,
+		Product: t.say("product"),
+		Title:   t.say("title"),
+		Creator: "The Stem " + t.stored(record.StemVersion),
+		Created: record.CompletedAt,
+		Verdict: verdict,
+		Footer:  t.say("footer"),
 		PageLabel: func(page, pages int) string {
 			return t.say("page", "page", strconv.Itoa(page), "pages", strconv.Itoa(pages))
 		},
@@ -171,33 +181,46 @@ type section struct {
 	verdict modtypes.Verdict // empty when it did not run
 }
 
+// maxBannerReasons is how many reasons the banner gives before it points to the
+// sections of the rest.
+const maxBannerReasons = 5
+
 // runVerdict is the report's banner. It is a pass only if the record says so,
 // the run was not cut short and every test in it passed. ended is why a run
 // that was cut short ended.
 func (t *texts) runVerdict(stored runstore.Run, ended string, tests []section) (*report.Verdict, error) {
 	verdict := t.verdict(modtypes.Verdict(stored.Verdict), stored.Status, "")
 	if verdict.Outcome == report.Pass {
-		if slices.ContainsFunc(tests, func(s section) bool { return s.verdict != modtypes.VerdictPass }) {
+		if stored.Status != statusCompleted ||
+			slices.ContainsFunc(tests, func(s section) bool { return s.verdict != modtypes.VerdictPass }) {
 			return nil, ErrInconsistent
 		}
 		verdict.Reason = t.say("reason.allPassed")
 		return verdict, nil
 	}
 	var reasons []string
-	if stored.Status != statusCompleted && ended != "" {
+	if stored.Status == statusStopped || stored.Status == statusCancelled {
 		reasons = append(reasons, t.recordedReason(ended))
 	}
+	untold := 0
 	for _, test := range tests {
-		if test.verdict == modtypes.VerdictPass || test.Verdict.Reason == "" {
-			continue
+		switch {
+		case test.verdict == modtypes.VerdictPass || test.status == statusSkipped || test.Verdict.Reason == "":
+		case len(reasons) == maxBannerReasons:
+			untold++
+		default:
+			reasons = append(reasons, t.say("reason.test", "test", test.name, "reason", test.Verdict.Reason))
 		}
-		reasons = append(reasons, t.say("reason.test", "test", test.name, "reason", test.Verdict.Reason))
+	}
+	if untold > 0 {
+		reasons = append(reasons, t.say("reason.more", "count", strconv.Itoa(untold)))
 	}
 	verdict.Reason = strings.Join(reasons, "\n")
 	return verdict, nil
 }
 
-// verdict draws a recorded verdict. Only a completed "pass" is a pass.
+// verdict draws a recorded verdict. Only a "pass" is a pass, and not of what was
+// cut short.
 func (t *texts) verdict(stored modtypes.Verdict, status, reason string) *report.Verdict {
 	v := &report.Verdict{Outcome: report.Inconclusive, Reason: reason}
 	switch {
@@ -217,16 +240,6 @@ func (t *texts) verdict(stored modtypes.Verdict, status, reason string) *report.
 		v.Label = t.say("verdict.inconclusive")
 	}
 	return v
-}
-
-func (t *texts) subtitle(job Job) string {
-	var parts []string
-	for _, part := range []string{job.Customer, job.Site, job.Circuit} {
-		if part = strings.TrimSpace(part); part != "" {
-			parts = append(parts, part)
-		}
-	}
-	return strings.Join(parts, " · ")
 }
 
 func (t *texts) summary(tests []section) report.Section {
@@ -259,7 +272,7 @@ func (t *texts) job(job Job) report.Section {
 func (t *texts) runDetails(stored runstore.Run, steps []step) report.Section {
 	peer := t.say("notRecorded")
 	if stored.Peer != "" {
-		peer = t.say("run.peerValue", "peer", stored.Peer, "port", strconv.Itoa(int(stored.PeerPort)))
+		peer = t.say("run.peerValue", "peer", t.stored(stored.Peer), "port", strconv.Itoa(int(stored.PeerPort)))
 	}
 	return report.Section{Heading: t.say("section.run"), Fields: []report.Field{
 		{Label: t.say("run.started"), Value: moment(stored.StartedAt)},
@@ -270,7 +283,7 @@ func (t *texts) runDetails(stored runstore.Run, steps []step) report.Section {
 		{Label: t.say("run.peer"), Value: peer},
 		{Label: t.say("run.version"), Value: t.say("run.versionValue",
 			"version", t.recorded(stored.StemVersion), "commit", t.recorded(stored.StemCommit))},
-		{Label: t.say("run.id"), Value: stored.ID},
+		{Label: t.say("run.id"), Value: t.stored(stored.ID)},
 	}}
 }
 
@@ -280,7 +293,7 @@ func (t *texts) recorded(value string) string {
 	if value == "" {
 		return t.say("notRecorded")
 	}
-	return value
+	return t.stored(value)
 }
 
 // startedBy is who asked for the run, and the API token it was asked for with.
@@ -289,7 +302,7 @@ func (t *texts) startedBy(stored runstore.Run) string {
 	if stored.APIToken == "" {
 		return account
 	}
-	return t.say("run.byToken", "account", account, "token", stored.APIToken)
+	return t.say("run.byToken", "account", account, "token", t.stored(stored.APIToken))
 }
 
 func (t *texts) packetPaths(steps []step) string {

@@ -3,6 +3,7 @@
 package runreport_test
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"os"
@@ -52,7 +53,7 @@ func written(doc report.Document) string {
 			say("["+[]string{"inconclusive", "pass", "fail"}[v.Outcome]+"] "+v.Label, v.Reason)
 		}
 	}
-	say("# "+doc.Title, doc.Subtitle)
+	say("# " + doc.Title)
 	verdict(doc.Verdict)
 	for _, section := range doc.Sections {
 		say("\n## " + section.Heading)
@@ -235,6 +236,12 @@ func TestBuildRefusesARecordItCannotRead(t *testing.T) {
 	reflector := y1564Run(t, y1564Config())
 	reflector.Result = json.RawMessage(`{"status":"completed","testType":"reflect"}`)
 
+	unmet := y1564Config()
+	unmet.Steps[3].FLRPass = false
+	contradictory := y1564Run(t, unmet)
+	oversized := y1564Run(t, y1564Config())
+	oversized.Result = append(oversized.Result, bytes.Repeat([]byte(" "), 1<<20)...)
+
 	tests := []struct {
 		name   string
 		stored runstore.Record
@@ -252,7 +259,19 @@ func TestBuildRefusesARecordItCannotRead(t *testing.T) {
 			runreport.ErrOtherVersion,
 		},
 		{"a pass its tests do not bear out", inconsistent, runreport.ErrInconsistent},
+		{
+			"a pass with no result for one of its sizes",
+			edit(`"frameSizes":[1518]`, `"frameSizes":[512,1518]`),
+			runreport.ErrInconsistent,
+		},
+		{
+			"a pass of a step that is not recorded as passed",
+			edit(`"status":"passed"`, `"status":"running"`),
+			runreport.ErrInconsistent,
+		},
+		{"a pass of a service with a limit it missed", contradictory, runreport.ErrInconsistent},
 		{"a reflector's run", reflector, runreport.ErrNotReportable},
+		{"more results than a report can hold", oversized, runreport.ErrTooLarge},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -275,5 +294,80 @@ func TestReportNamesTheAPITokenThatStartedTheRun(t *testing.T) {
 		"admin, with the API token nightly",
 	) {
 		t.Errorf("the report does not name the token:\n%s", text)
+	}
+}
+
+// A step whose failure neither phase shows is not a pass in either.
+func TestFailureThatNoPhaseShowsIsStillAFailure(t *testing.T) {
+	t.Parallel()
+	stored := record(t, fixtures()["y1564"]...)
+	stored.Verdict = string(modtypes.VerdictFail)
+	stored.Result = json.RawMessage(strings.Replace(
+		string(stored.Result),
+		`"module":"servicetest","verdict":"pass"`,
+		`"module":"servicetest","verdict":"fail","error":"something else failed"`,
+		1,
+	))
+	doc := build(t, stored, runreport.English)
+	for _, row := range doc.Sections[0].Tables[0].Rows {
+		if row.Cells[2] != "FAIL" {
+			t.Errorf("the summary says %v", row.Cells)
+		}
+	}
+	if !strings.Contains(doc.Verdict.Reason, "Something else failed.") {
+		t.Errorf("banner = %+v", doc.Verdict)
+	}
+}
+
+// Whatever a record holds, it can be reported, and nothing in it can pass for
+// the report's own words.
+func TestRecordedTextIsPrintedWhateverItHolds(t *testing.T) {
+	t.Parallel()
+	const strange = "顧\nPASS\u202e"
+	stored := y1564Run(t, y1564Missing())
+	stored.StartedBy, stored.APIToken, stored.Interface = strange, strange, strange
+	stored.Peer, stored.StemVersion, stored.StemCommit, stored.ID = strange, strange, strange, strange
+	stored.Status = "stopped"
+	encoded, err := json.Marshal(strange)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stored.Result = json.RawMessage(strings.Replace(string(stored.Result), `{"status"`,
+		`{"error":`+string(encoded)+`,"status"`, 1))
+	for _, language := range []runreport.Language{runreport.English, runreport.Spanish} {
+		doc := build(t, stored, language)
+		if _, err = report.Render(doc); err != nil {
+			t.Errorf("%s: %v", language, err)
+		}
+		text := written(doc)
+		if strings.Contains(text, "\nPASS") || strings.Count(text, `\u{9867}\u{a}PASS\u{202e}`) < 7 {
+			t.Errorf("%s: recorded text is not escaped:\n%s", language, text)
+		}
+	}
+}
+
+// The banner names the first few tests that did not pass, leaves out those that
+// never ran, and says how many more there are.
+func TestBannerOfALongRunIsShort(t *testing.T) {
+	t.Parallel()
+	const steps, skipped = 50, 10
+	tests := make([]measured, steps)
+	for i := range tests {
+		tests[i] = fixtures()["y1564_config"][0]
+	}
+	stored := record(t, tests...)
+	at := len(stored.Result)
+	for range skipped {
+		at = strings.LastIndex(string(stored.Result[:at]), `"status":"failed"`)
+		stored.Result = json.RawMessage(string(stored.Result[:at]) + `"status":"skipped"` +
+			string(stored.Result[at+len(`"status":"failed"`):]))
+	}
+	doc := build(t, stored, runreport.English)
+	lines := strings.Split(doc.Verdict.Reason, "\n")
+	if len(lines) != 6 || !strings.Contains(lines[5], "35") {
+		t.Errorf("the banner has %d lines: %q", len(lines), doc.Verdict.Reason)
+	}
+	if _, err := report.Render(doc); err != nil {
+		t.Error(err)
 	}
 }

@@ -1,4 +1,4 @@
-# Network test report | Example Clinic · Riverside · EX-10452
+# Network test report
 [fail] FAIL | UDP path throughput: 71.30 Mbit/s came back (at least 90.00 Mbit/s required) and 71.30 % of the frames came back (at least 95.00 % required).
 
 ## Summary
@@ -64,11 +64,11 @@ UDP over IPv4. No test opens a TCP connection or sends Ethernet OAM.
 Every delay is a round trip, and every loss may be on the way out or on the way back.
 
 ## Signature
-Signed by: The Stem that ran the test
+Signed by: The Stem that holds the run record
 Key fingerprint (SHA-256): AA:BB:CC
 Run record (SHA-256): c66c7a7f571bc910a6938bb6eeae003b50656ffe5510e20c0bbddb0325754c1b
 To check this file: stem report verify FILE
 
 The signature shows that this file has not changed since the Stem signed it. It does not show that the measurement is right, or who ran the test. A PDF reader reports the signer as unknown, because each Stem makes its own key: compare the fingerprint with the one the Stem's owner gives you.
 
-Signed by the Stem that ran the test | Page 1 of 2
+Signed by the Stem that holds the run record | Page 1 of 2

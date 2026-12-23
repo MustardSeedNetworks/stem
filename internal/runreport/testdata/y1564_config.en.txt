@@ -1,4 +1,4 @@
-# Network test report | Example Clinic · Riverside · EX-10452
+# Network test report
 [fail] FAIL | Y.1564 service configuration: Frame loss 0.8802 % (limit 0.0100 %) and delay variation 5.41 ms (limit 5.00 ms) at 1518 bytes, 100 % of CIR.
 
 ## Summary
@@ -60,11 +60,11 @@ UDP over IPv4. No test opens a TCP connection or sends Ethernet OAM.
 Every delay is a round trip, and every loss may be on the way out or on the way back.
 
 ## Signature
-Signed by: The Stem that ran the test
+Signed by: The Stem that holds the run record
 Key fingerprint (SHA-256): AA:BB:CC
 Run record (SHA-256): 8e816b7c514d09899bd7041fb9939a4ac1371453a2e9bdcda3bfd7c3e8906fd1
 To check this file: stem report verify FILE
 
 The signature shows that this file has not changed since the Stem signed it. It does not show that the measurement is right, or who ran the test. A PDF reader reports the signer as unknown, because each Stem makes its own key: compare the fingerprint with the one the Stem's owner gives you.
 
-Signed by the Stem that ran the test | Page 1 of 2
+Signed by the Stem that holds the run record | Page 1 of 2

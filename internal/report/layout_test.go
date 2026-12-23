@@ -197,3 +197,30 @@ func TestColumnsKeepTheirWordsWhole(t *testing.T) {
 		}
 	}
 }
+
+// However long the reason, all of it is on a page, above the footer.
+func TestLongVerdictGoesOnToTheNextPage(t *testing.T) {
+	t.Parallel()
+	const lines = 150
+	var reason strings.Builder
+	for i := range lines {
+		fmt.Fprintf(&reason, "reason%d.\n", i)
+	}
+	doc := sampleDocument()
+	doc.Verdict = &report.Verdict{Outcome: report.Fail, Label: "FAIL", Reason: strings.TrimSpace(reason.String())}
+	pages := pageLines(t, doc)
+	next := 0
+	for _, page := range pages {
+		for _, line := range page {
+			if line == fmt.Sprintf("reason%d.", next) {
+				next++
+			}
+		}
+		if last := page[len(page)-1]; strings.HasPrefix(last, "reason") {
+			t.Errorf("a reason is below the footer: %q", last)
+		}
+	}
+	if next != lines || len(pages) < 3 {
+		t.Errorf("%d of %d reasons in order on %d pages", next, lines, len(pages))
+	}
+}

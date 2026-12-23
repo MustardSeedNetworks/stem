@@ -47,6 +47,7 @@ func tokenRoutesAllowed() map[string]apitoken.Scope {
 		"POST /api/v1/campaigns/{id}/cancel": apitoken.Run,
 		"POST /api/v1/test/start":            apitoken.Run,
 		"POST /api/v1/test/stop":             apitoken.Run,
+		"GET /api/v1/report-key":             apitoken.Read,
 		// It changes nothing: the names a report prints do not belong in a URL.
 		"POST /api/v1/runs/{id}/report": apitoken.Read,
 	}
@@ -289,7 +290,7 @@ func plantSigningKey(t *testing.T, dataDir string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = report.OpenSigner(dataDir, trust); err != nil {
+	if _, _, err = report.OpenSigner(dataDir, trust); err != nil {
 		t.Fatal(err)
 	}
 	key, err := os.ReadFile(filepath.Join(dataDir, filepath.FromSlash(report.KeyRelPath)))

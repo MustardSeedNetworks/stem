@@ -1,4 +1,4 @@
-# Informe de prueba de red | Example Clinic · Riverside · EX-10452
+# Informe de prueba de red
 [inconclusive] SIN VEREDICTO | Tasa de pérdida de tramas RFC 2544: Motivo registrado por Stem, en inglés: At 1 of the 3 rates this computer could have caused some of the loss itself, so the device may lose less than is shown there. This computer may be too busy: close other programs, use larger frames or use a faster computer, then run the test again.
 
 ## Resumen
@@ -50,11 +50,11 @@ UDP sobre IPv4. Ninguna prueba abre una conexión TCP ni envía Ethernet OAM.
 Cada retardo es de ida y vuelta, y cada pérdida puede ocurrir en la ida o en la vuelta.
 
 ## Firma
-Firmado por: El Stem que hizo la prueba
+Firmado por: El Stem que guarda el registro de la ejecución
 Huella de la clave (SHA-256): AA:BB:CC
 Registro de la ejecución (SHA-256): cc40cdae29bfdd411bb10a7fec9c033199d1cd3bcc84c62a4df8d553975440d3
 Para comprobar este archivo: stem report verify ARCHIVO
 
 La firma demuestra que este archivo no ha cambiado desde que el Stem lo firmó. No demuestra que la medición sea correcta ni quién hizo la prueba. Un lector de PDF muestra al firmante como desconocido, porque cada Stem crea su propia clave: compare la huella con la que le dé el propietario del Stem.
 
-Firmado por el Stem que hizo la prueba | Página 1 de 2
+Firmado por el Stem que guarda el registro de la ejecución | Página 1 de 2

@@ -904,6 +904,7 @@ command.
 | `stem support-bundle [-o FILE]` | Writes a redacted diagnostics archive for support; read it before sending |
 | `stem backup [-o FILE]` | Archives the daemon's state: administrator credential store (sealed account and its key), reflector and update settings, saved devices, TLS pair, report signing key, license, published descriptor, run history, campaigns |
 | `stem report verify FILE` | Checks that a PDF report is exactly the file a Stem signed, and prints the signing key's fingerprint |
+| `stem report key` | Shows the fingerprint of the key that signs this Stem's reports |
 | `stem restore ARCHIVE` | Replaces the state from a backup and adds its runs and campaigns to those on the host; refused while the daemon runs, and the previous state is kept beside the data directory |
 | `stem version [--json]` | Prints the build; `--json` is the document the daemon serves at `/__version` |
 

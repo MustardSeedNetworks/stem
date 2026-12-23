@@ -52,6 +52,7 @@ func (p *page) outcomeOf(passed, short, explained bool) outcome {
 }
 
 func (p *page) row(o outcome, cells ...string) report.Row {
+	p.worst = max(p.worst, o)
 	return report.Row{Cells: append(cells, p.outcome(o)), Failed: o == failed}
 }
 

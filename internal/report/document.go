@@ -7,10 +7,7 @@
 // the key signed it. It does not prove the measurement, or who ran the test.
 package report
 
-import (
-	"fmt"
-	"time"
-)
+import "time"
 
 // Paper is a page size, Letter unless set.
 type Paper int
@@ -26,11 +23,10 @@ const (
 type Document struct {
 	Paper Paper
 	// Product is printed beside the Stem mark at the top of the first page.
-	Product  string
-	Title    string
-	Subtitle string
-	Creator  string // The program and version, for the file's properties.
-	Created  time.Time
+	Product string
+	Title   string
+	Creator string // The program and version, for the file's properties.
+	Created time.Time
 	// Verdict is the whole report's, in a banner under the title.
 	Verdict  *Verdict
 	Sections []Section
@@ -92,14 +88,4 @@ type Row struct {
 type Field struct {
 	Label string
 	Value string
-}
-
-// UnprintableError reports characters the report's fonts cannot show. A report
-// is refused rather than signed with characters missing from it.
-type UnprintableError struct {
-	Characters []rune
-}
-
-func (e *UnprintableError) Error() string {
-	return fmt.Sprintf("the report fonts cannot show %q", string(e.Characters))
 }

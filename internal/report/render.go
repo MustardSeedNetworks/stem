@@ -26,11 +26,11 @@ const (
 	labelWidth    = 150.0
 	columnGap     = 12.0
 	titleSize     = 20.0
-	subtitleSize  = 11.0
 	headingSize   = 12.5
 	bodySize      = 9.5
 	footerSize    = 8.0
 	lineSpacing   = 1.4
+	bodyLine      = bodySize * lineSpacing
 	sectionGap    = 14.0
 	paragraphGap  = 4.0
 	ruleWidth     = 0.6
@@ -85,7 +85,7 @@ func Render(doc Document) ([]byte, error) {
 	if err = c.mark(doc.Product); err != nil {
 		return nil, err
 	}
-	if err = c.title(doc.Title, doc.Subtitle); err != nil {
+	if err = c.title(doc.Title); err != nil {
 		return nil, err
 	}
 	if doc.Verdict != nil {
@@ -125,17 +125,16 @@ func newCanvas(doc Document) (*canvas, error) {
 		Producer:     doc.Creator,
 		CreationDate: doc.Created,
 	})
-	option := gopdf.TtfOption{OnGlyphNotFound: func(r rune) {
-		if !slices.Contains(c.missing, r) {
-			c.missing = append(c.missing, r)
-		}
-	}}
 	fonts := []struct {
 		name string
 		data []byte
 	}{{regular, goregular.TTF}, {bold, gobold.TTF}}
 	for _, font := range fonts {
-		if err := c.pdf.AddTTFFontDataWithOption(font.name, font.data, option); err != nil {
+		if err := c.pdf.AddTTFFontDataWithOption(
+			font.name,
+			font.data,
+			gopdf.TtfOption{OnGlyphNotFound: c.noteMissing},
+		); err != nil {
 			return nil, fmt.Errorf("load the %s font: %w", font.name, err)
 		}
 	}
@@ -152,19 +151,42 @@ func (c *canvas) width() float64 { return c.page.W - 2*margin }
 
 // room starts a new page unless height still fits on this one.
 func (c *canvas) room(height float64) {
-	if c.y+height > c.page.H-margin-footerHeight {
+	if c.y+height > c.bottom() {
 		c.newPage()
 	}
 }
+
+// bottom is where a page's text ends, above its footer.
+func (c *canvas) bottom() float64 { return c.page.H - margin - footerHeight }
 
 func (c *canvas) font(name string, size float64, ink color) error {
 	c.pdf.SetTextColor(ink.r, ink.g, ink.b)
 	return c.pdf.SetFont(name, "", size)
 }
 
+// put prints one line of text. What cannot be shown is noted, and fails the
+// report at its end.
 func (c *canvas) put(x, y float64, text string) error {
+	text = norm.NFC.String(text)
+	c.noteHidden(text)
 	c.pdf.SetXY(x, y)
 	return c.pdf.Cell(nil, text)
+}
+
+// noteHidden notes the characters of text that show nothing. The font library
+// notes those it has no glyph for.
+func (c *canvas) noteHidden(text string) {
+	for _, r := range text {
+		if !shows(r) {
+			c.noteMissing(r)
+		}
+	}
+}
+
+func (c *canvas) noteMissing(r rune) {
+	if !slices.Contains(c.missing, r) {
+		c.missing = append(c.missing, r)
+	}
 }
 
 // wrap breaks text into lines that fit width in the current font. A word too
@@ -172,6 +194,7 @@ func (c *canvas) put(x, y float64, text string) error {
 func (c *canvas) wrap(text string, width float64) ([]string, error) {
 	var lines []string
 	for paragraph := range strings.SplitSeq(norm.NFC.String(text), "\n") {
+		c.noteHidden(paragraph)
 		if strings.TrimSpace(paragraph) == "" {
 			lines = append(lines, "")
 			continue
@@ -226,20 +249,11 @@ func (c *canvas) line() {
 	c.pdf.Line(margin, c.y, c.page.W-margin, c.y)
 }
 
-func (c *canvas) title(title, subtitle string) error {
+func (c *canvas) title(title string) error {
 	if err := c.font(bold, titleSize, ink()); err != nil {
 		return err
 	}
-	if err := c.text(title, titleSize); err != nil {
-		return err
-	}
-	if subtitle == "" {
-		return nil
-	}
-	if err := c.font(regular, subtitleSize, muted()); err != nil {
-		return err
-	}
-	return c.text(subtitle, subtitleSize)
+	return c.text(title, titleSize)
 }
 
 func (c *canvas) section(section Section) error {
@@ -313,7 +327,8 @@ func (c *canvas) field(field Field) error {
 	return nil
 }
 
-// verdict draws the outcome as a tinted box: the label, then the reason.
+// verdict draws the outcome as a tinted box: the label, then the reason. A
+// reason too long for the page goes on in a box on the next.
 func (c *canvas) verdict(verdict Verdict, size, pad float64) error {
 	strong, tint := verdict.Outcome.colors()
 	if err := c.font(regular, bodySize, ink()); err != nil {
@@ -326,29 +341,50 @@ func (c *canvas) verdict(verdict Verdict, size, pad float64) error {
 			return err
 		}
 	}
-	height := 2*pad + size*lineSpacing + float64(len(reason))*bodySize*lineSpacing
-	c.room(height)
-	c.fill(margin, c.y, c.width(), height, tint)
-	c.fill(margin, c.y, barWidth, height, strong)
-	x := margin + barWidth + pad
-	y := c.y + pad
+	c.room(2*pad + size*lineSpacing + float64(min(len(reason), keepWithLines))*bodyLine)
+	label := size * lineSpacing
+	fits := int((c.bottom() - c.y - 2*pad - label) / bodyLine)
+	part := reason[:min(len(reason), fits)]
+	c.box(part, label, pad, strong, tint)
 	if err := c.font(bold, size, strong); err != nil {
 		return err
 	}
-	if err := c.put(x, y, norm.NFC.String(verdict.Label)); err != nil {
+	if err := c.put(margin+barWidth+pad, c.y+pad, verdict.Label); err != nil {
 		return err
 	}
-	y += size * lineSpacing
+	if err := c.boxLines(part, label, pad); err != nil {
+		return err
+	}
+	for reason = reason[len(part):]; len(reason) > 0; reason = reason[len(part):] {
+		c.newPage()
+		part = reason[:min(len(reason), int((c.bottom()-c.y-2*pad)/bodyLine))]
+		c.box(part, 0, pad, strong, tint)
+		if err := c.boxLines(part, 0, pad); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// box is the tint of a verdict behind lines of reason, below a label of the
+// given height.
+func (c *canvas) box(lines []string, label, pad float64, strong, tint color) {
+	height := 2*pad + label + float64(len(lines))*bodyLine
+	c.fill(margin, c.y, c.width(), height, tint)
+	c.fill(margin, c.y, barWidth, height, strong)
+}
+
+// boxLines prints the lines in their box and moves below it.
+func (c *canvas) boxLines(lines []string, label, pad float64) error {
 	if err := c.font(regular, bodySize, ink()); err != nil {
 		return err
 	}
-	for _, line := range reason {
-		if err := c.put(x, y, line); err != nil {
+	for i, line := range lines {
+		if err := c.put(margin+barWidth+pad, c.y+pad+label+float64(i)*bodyLine, line); err != nil {
 			return err
 		}
-		y += bodySize * lineSpacing
 	}
-	c.y += height
+	c.y += 2*pad + label + float64(len(lines))*bodyLine
 	return nil
 }
 
@@ -567,7 +603,7 @@ func (c *canvas) footers(doc Document) error {
 		if err := c.font(regular, footerSize, muted()); err != nil {
 			return err
 		}
-		if err := c.put(margin, y, norm.NFC.String(doc.Footer)); err != nil {
+		if err := c.put(margin, y, doc.Footer); err != nil {
 			return err
 		}
 		label := doc.PageLabel(page, pages)

@@ -244,19 +244,29 @@ interface names and the contents of the log are still in it.`,
 func ReportCommand() CommandHelp {
 	return CommandHelp{
 		Name:    "report",
-		Summary: "Check the signature on a PDF report",
-		Description: `The report command checks that a PDF report is exactly the file a Stem signed.
+		Summary: "Check a PDF report, or show the key that signs them",
+		Description: `"stem report verify" checks that a PDF report is exactly the file a Stem signed.
 One changed byte fails the check. It needs no network and no running daemon.
+
+"stem report key" shows the fingerprint of the key that signs the reports of the
+Stem on this host, for you to give to whoever checks one. The daemon must be
+running. Settings > Daemon shows it too.
 
 The signature shows that the file has not changed. It does not show that the
 measurement is right, or who ran the test. Anyone can make a signing key, so
-compare the fingerprint it prints with the one the Stem's owner gives you.`,
-		Usage: "stem report verify FILE",
+compare the fingerprint that verify prints with the one the Stem's owner gives
+you.`,
+		Usage: "stem report verify FILE | key",
 		Examples: []Example{
 			{
 				Desc:    "Check a report you were sent",
 				Command: "stem report verify report.pdf",
 				Output:  "report.pdf has not changed since it was signed.",
+			},
+			{
+				Desc:    "Show the fingerprint to give to your customer",
+				Command: "sudo stem report key",
+				Output:  "Reports made here are signed with the key",
 			},
 		},
 		SeeAlso: []string{"backup"},

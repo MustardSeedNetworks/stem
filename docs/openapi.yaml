@@ -4949,6 +4949,44 @@ paths:
             summary: Reflector counters
             tags:
                 - Reflector
+    /api/v1/report-key:
+        get:
+            description: |-
+                What stem report verify prints for a report made here. Give it to whoever checks one. Stem makes the key at the first use. An API token with the read scope is enough.
+
+                API tokens: scope `read` or `run`.
+            operationId: getApiV1ReportKey
+            responses:
+                "401":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Missing or invalid bearer token.
+                "405":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Method not allowed; the Allow header lists the accepted set.
+                "429":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Rate limit exceeded for this route class.
+                "500":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Internal error.
+            security:
+                - BearerAuth: []
+                - ApiToken: []
+            summary: Read the fingerprint of the key that signs reports
+            tags:
+                - Runs
     /api/v1/runs:
         delete:
             description: API tokens are refused.
@@ -5168,7 +5206,7 @@ paths:
                 type: string
         post:
             description: |-
-                Answers application/pdf, signed by the Stem that ran the test. language is en or es and paper is letter or a4; customer, site, circuit and technician are optional, printed as typed and not kept. Nothing changes, so a run can be reported again, and an API token with the read scope is enough. Needs a Pro license. Refused for a run with no test results, or one another version of Stem recorded in a form this version cannot print. `stem report verify` checks the file.
+                Answers application/pdf, signed by the Stem that holds the run. language is en or es and paper is letter or a4; customer, site, circuit and technician are optional, printed as typed and not kept. Nothing changes, so a run can be reported again, and an API token with the read scope is enough. Needs a Pro license. Refused for a run with no test results, or one another version of Stem recorded in a form this version cannot print. `stem report verify` checks the file.
 
                 API tokens: scope `read` or `run`.
             operationId: postApiV1RunsIdReport

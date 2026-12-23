@@ -1,4 +1,4 @@
-# Informe de prueba de red | Example Clinic · Riverside · EX-10452
+# Informe de prueba de red
 [inconclusive] SIN VEREDICTO | Rendimiento del servicio Y.1564: Motivo registrado por Stem, en inglés: This computer sent 93.50 Mbps of the 100.00 Mbps target; the service met its limits at that rate, but was not tested at its target. This computer may be too busy: close other programs, use larger frames or use a faster computer, then run the test again.
 
 ## Resumen
@@ -55,11 +55,11 @@ UDP sobre IPv4. Ninguna prueba abre una conexión TCP ni envía Ethernet OAM.
 Cada retardo es de ida y vuelta, y cada pérdida puede ocurrir en la ida o en la vuelta.
 
 ## Firma
-Firmado por: El Stem que hizo la prueba
+Firmado por: El Stem que guarda el registro de la ejecución
 Huella de la clave (SHA-256): AA:BB:CC
 Registro de la ejecución (SHA-256): 358e7d99692ae6ec79832bee9cb4fda2f26f04b214c34c7ba33b1c1959e319cd
 Para comprobar este archivo: stem report verify ARCHIVO
 
 La firma demuestra que este archivo no ha cambiado desde que el Stem lo firmó. No demuestra que la medición sea correcta ni quién hizo la prueba. Un lector de PDF muestra al firmante como desconocido, porque cada Stem crea su propia clave: compare la huella con la que le dé el propietario del Stem.
 
-Firmado por el Stem que hizo la prueba | Página 1 de 2
+Firmado por el Stem que guarda el registro de la ejecución | Página 1 de 2
