@@ -19,7 +19,10 @@ import (
 )
 
 const (
-	aliveEvery   = 3 * time.Second
+	aliveEvery = 3 * time.Second
+	// letGoWithin is how long a reflector that was told goodbye may take to end
+	// the session. One that has gone away must not hold up the run.
+	letGoWithin  = 2 * time.Second
 	retryDropped = 50 * time.Millisecond
 )
 
@@ -82,6 +85,8 @@ type Client struct {
 
 	mu  sync.Mutex
 	why Reason
+	// closing is set once this side has asked for the end.
+	closing bool
 }
 
 // Open starts a session with the reflector that code names. It checks the
@@ -178,9 +183,18 @@ func (c *Client) Why() Reason {
 	return c.why
 }
 
-// Close ends the session.
+// Close ends the session. It waits until the reflector has let go of it, so that the
+// next session can start at once.
 func (c *Client) Close() error {
-	_ = c.send(msgGoodbye)
+	c.mu.Lock()
+	c.closing = true
+	c.mu.Unlock()
+	if c.send(msgGoodbye) == nil {
+		select {
+		case <-c.done:
+		case <-time.After(letGoWithin):
+		}
+	}
 	c.end(ReasonFinished)
 	return nil
 }
@@ -270,6 +284,9 @@ func (c *Client) end(why Reason) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.why == "" {
+		if c.closing {
+			why = ReasonFinished
+		}
 		c.why = why
 		close(c.done)
 		_ = c.conn.Close()

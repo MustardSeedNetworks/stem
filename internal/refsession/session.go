@@ -65,6 +65,11 @@ func (s *Session) end(why Reason) {
 		return
 	}
 	s.cancel()
+	if why == ReasonFinished {
+		// The test master ended it, and takes the end of the connection as the sign
+		// that the next session can start. The server closes it after the release.
+		return
+	}
 	// The test master is told why, but does not get to hold the session open by
 	// not reading.
 	_ = s.conn.SetDeadline(time.Now().Add(time.Second))

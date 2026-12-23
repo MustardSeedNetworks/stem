@@ -28,6 +28,8 @@ type journal struct {
 	mu     sync.Mutex
 	events []string
 	ended  chan refsession.Reason
+	// windDown is how long the end of a session takes.
+	windDown time.Duration
 }
 
 func (j *journal) add(event string) {
@@ -39,6 +41,10 @@ func (j *journal) add(event string) {
 func (j *journal) SessionStarted(*refsession.Session) { j.add("started") }
 
 func (j *journal) SessionEnded(_ *refsession.Session, why refsession.Reason) {
+	j.mu.Lock()
+	windDown := j.windDown
+	j.mu.Unlock()
+	time.Sleep(windDown)
 	j.add("ended " + string(why))
 	j.ended <- why
 }
@@ -262,6 +268,24 @@ func TestTheReflectorEnforcesItsLimits(t *testing.T) {
 	}
 	if r.Current() != nil {
 		t.Error("a refused request left a session behind")
+	}
+}
+
+// Two tests of one plan follow each other at once. The second does not find the
+// reflector busy with the first.
+func TestTheNextSessionCanStartWhenOneIsClosed(t *testing.T) {
+	r := startReflector(t, generous())
+	r.journal.mu.Lock()
+	r.journal.windDown = 200 * time.Millisecond
+	r.journal.mu.Unlock()
+	for range 3 {
+		c := open(t, r.code, tcpRequest())
+		if err := c.Close(); err != nil {
+			t.Fatal(err)
+		}
+		if c.Why() != refsession.ReasonFinished || r.Current() != nil {
+			t.Errorf("closed: %s, the reflector still has %v", c.Why(), r.Current())
+		}
 	}
 }
 
