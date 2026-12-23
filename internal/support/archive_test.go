@@ -356,6 +356,7 @@ func TestAFullRunHistoryCanBeRestored(t *testing.T) {
 	}
 	got := readTree(t, target)
 	delete(got, instance.LockFileName)
+	files[pairing.RestoredFile] = pairing.RestoredMark
 	if !maps.Equal(got, files) {
 		t.Errorf("%d files came back of %d", len(got), len(files))
 	}
