@@ -22,6 +22,37 @@ esac
 [[ "$(uname)" == "Darwin" ]] || die "this script is for macOS"
 [[ $EUID -eq 0 ]] || die "run as root: sudo $0"
 
+# An update that was cut off can leave the data of two versions, and only the
+# installed stem can put that right. So that comes first, while the update's files
+# and the service are still here. If it cannot, nothing is removed: the data would
+# be no use to a later install.
+finish_update() {
+    [[ -x "$INSTALL_DIR/stem" ]] || return 0
+    if pgrep -f "(^|/)stem update( |$)" >/dev/null; then
+        die "an update of Stem is running. Nothing was removed; try again when it is done."
+    fi
+    launchctl bootout system/com.stem.update 2>/dev/null || true
+    launchctl bootout system/com.stem.update-boot 2>/dev/null || true
+    # A run in progress would hold the update up. The service stays loaded,
+    # because finishing the update starts it again.
+    launchctl kill SIGTERM system/com.stem 2>/dev/null || true
+    for _ in $(seq 30); do
+        pgrep -f "^$INSTALL_DIR/stem web( |$)" >/dev/null || break
+        sleep 1
+    done
+    "$INSTALL_DIR/stem" update --settle && return 0
+    if [[ "$PURGE" == true ]]; then
+        echo "warning: an update that was cut off could not be finished; removing everything all the same." >&2
+        return 0
+    fi
+    for label in com.stem.update com.stem.update-boot; do
+        launchctl bootstrap system "/Library/LaunchDaemons/$label.plist" 2>/dev/null || true
+    done
+    launchctl kickstart system/com.stem 2>/dev/null || true
+    die "an update that was cut off could not be finished (shown above). Nothing was removed. Run 'sudo stem update', then uninstall again. To delete Stem and all its data instead, run: sudo $0 --purge"
+}
+finish_update
+
 # Remove the certificate trust while the binary that knows how still exists.
 # Nothing trusted is not an error worth stopping for, but whatever it says is
 # shown.
@@ -33,8 +64,10 @@ fi
 
 launchctl bootout system/com.stem 2>/dev/null || true
 launchctl bootout system/com.stem.update 2>/dev/null || true
+launchctl bootout system/com.stem.update-boot 2>/dev/null || true
 pkill -f "$INSTALL_DIR/stem web" 2>/dev/null || true
-rm -f /Library/LaunchDaemons/com.stem.plist /Library/LaunchDaemons/com.stem.update.plist
+rm -f /Library/LaunchDaemons/com.stem.plist /Library/LaunchDaemons/com.stem.update.plist \
+    /Library/LaunchDaemons/com.stem.update-boot.plist
 # The link the installer made, and not a file someone else put there.
 if [[ "$(readlink /usr/local/bin/stem)" == "$INSTALL_DIR/stem" ]]; then
     rm -f /usr/local/bin/stem

@@ -50,7 +50,9 @@ fi
 install -m 644 -o root -g wheel "$INSTALL_DIR/launchd/com.stem.plist" "$DAEMON_PLIST"
 # The daily update check exits before any network call until an operator
 # turns automatic updates on.
-install -m 644 -o root -g wheel "$INSTALL_DIR/launchd/com.stem.update.plist" "$UPDATE_PLIST"
+for label in com.stem.update com.stem.update-boot; do
+    install -m 644 -o root -g wheel "$INSTALL_DIR/launchd/$label.plist" "/Library/LaunchDaemons/$label.plist"
+done
 
 # preinstall booted it out; this covers a package installed straight over a
 # daemon that was loaded some other way.
@@ -64,6 +66,8 @@ launchctl bootstrap system "$DAEMON_PLIST"
 if ! launchctl print system/com.stem.update >/dev/null 2>&1; then
     launchctl bootstrap system "$UPDATE_PLIST"
 fi
+# com.stem.update-boot is not loaded here: it would run at once, in the middle of
+# this installation. launchd loads it at the next restart.
 
 sleep 3
 

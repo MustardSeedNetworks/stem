@@ -1,0 +1,10 @@
+[Unit]
+Description=The Stem - finish an update that a power failure cut off
+Documentation=https://github.com/MustardSeedNetworks/stem/blob/main/docs/DEPLOYMENT.md#updating
+
+# Runs as root, as stem-update.service does. It needs no network, installs no
+# release that was not under way, and exits at once when there is nothing to
+# finish.
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/stem update --settle

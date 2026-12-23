@@ -678,7 +678,7 @@ Windows keeps no rollback point yet.
 An update never stops a test or reflector run: an Install or Roll back
 request waits and runs as soon as the last run ends, and an automatic install
 waits for the next day.`,
-		Usage: "stem update [--source SOURCE] | --mode off|check|automatic [--source SOURCE] | --scheduled",
+		Usage: "stem update [--source SOURCE] | --mode off|check|automatic [--source SOURCE] | --scheduled | --settle",
 		Flags: []FlagHelp{
 			{
 				Short:      "",
@@ -707,6 +707,15 @@ waits for the next day.`,
 				TechDesc:   "Run as the update triggers do: exit before any network call unless an install or rollback was requested or the mode is automatic, then act on it; a held run lock keeps the request for later",
 				LaymanDesc: "What the update timer and the Install button run; you do not need it by hand",
 			},
+			{
+				Short:      "",
+				Long:       "--settle",
+				Type:       TypeBoolean,
+				Default:    ValueFalse,
+				Required:   false,
+				TechDesc:   "Run as the boot trigger does: finish an update that was cut off, and nothing else",
+				LaymanDesc: "Finish an update that a power failure interrupted",
+			},
 		},
 		Examples: []Example{
 			{
@@ -728,102 +737,62 @@ waits for the next day.`,
 	}
 }
 
-// InstallCACommand documents the install-ca subcommand.
-func InstallCACommand() CommandHelp {
-	return CommandHelp{
-		Name:    "install-ca",
-		Summary: "Install stem's self-signed root certificate into the OS trust store",
-		Description: `The install-ca command installs stem's self-signed root certificate into
-the operating system's trust store so browsers stop showing the "not secure"
-warning when visiting the stem WebUI over HTTPS. To trust it in the browser
-you are using, open Settings > Daemon > Trust this certificate instead; that
-needs no command. install-ca is for this host's own store, which curl and other
-local clients read.
-
-install-ca trusts the certificate the daemon serves, found the way the daemon
-finds it: STEM_TLS_CERTS_DIR, else the installed service's certs directory
-(/usr/local/stem/certs on macOS, /var/lib/stem/certs on Linux,
-%ProgramData%\stem\certs on Windows). It never reads the working directory,
-so it behaves the same from any directory. Start the service once before
-install-ca so the certificate exists. When the daemon runs with
---host <address>, give install-ca the same --host: the certificate names that
-address, and install-ca trusts only the certificate generated for it.
-
-Supported platforms:
-  macOS    System Keychain (requires sudo)
-  Linux    System CA bundle via update-ca-certificates / update-ca-trust
-  Windows  LocalMachine\Root (requires elevated shell)
-
-Verification:
-  stem install-ca --print-fingerprint
-  curl -k https://localhost:8444/__version | jq -r .tlsFingerprint
-The two values must match.`,
-		Usage: "stem install-ca [flags]",
-		Flags: []FlagHelp{
-			{
-				Short:      "",
-				Long:       "--cert",
-				Type:       TypeString,
-				Default:    "",
-				Required:   false,
-				TechDesc:   "Path to the PEM-encoded certificate to install (default: the installed service's certificate)",
-				LaymanDesc: "Which certificate file to install (default is stem's)",
-			},
-			{
-				Short:      "",
-				Long:       "--uninstall",
-				Type:       TypeBoolean,
-				Default:    ValueFalse,
-				Required:   false,
-				TechDesc:   "Remove stem's certificate from the OS trust store",
-				LaymanDesc: "Undo a previous install-ca",
-			},
-			{
-				Short:      "",
-				Long:       "--print-fingerprint",
-				Type:       TypeBoolean,
-				Default:    ValueFalse,
-				Required:   false,
-				TechDesc:   "Print the SHA-256 fingerprint of the cert and exit without modifying the trust store",
-				LaymanDesc: "Just show the certificate's fingerprint for verification",
-			},
-			{
-				Short:      "",
-				Long:       "--host",
-				Type:       TypeString,
-				Default:    "every address",
-				Required:   false,
-				TechDesc:   "The address the daemon binds with stem web --host; a specific IP is named in its certificate",
-				LaymanDesc: "The address stem web listens on, if you set one",
-			},
-			{
-				Short:      "",
-				Long:       "--wait",
-				Type:       TypeDuration,
-				Default:    "0s",
-				Required:   false,
-				TechDesc:   "How long to wait for the service to write its certificate before trusting it, for an installer that has just started it",
-				LaymanDesc: "Give a service that has just started time to make its certificate",
-			},
+func installCAFlags() []FlagHelp {
+	return []FlagHelp{
+		{
+			Short:      "",
+			Long:       "--cert",
+			Type:       TypeString,
+			Default:    "",
+			Required:   false,
+			TechDesc:   "Path to the PEM-encoded certificate to install (default: the installed service's certificate)",
+			LaymanDesc: "Which certificate file to install (default is stem's)",
 		},
-		Examples: []Example{
-			{
-				Desc:    "Install stem's root into the OS trust store",
-				Command: "sudo stem install-ca",
-				Output:  "[ok] Installed.\nCertificate SHA-256 fingerprint:\n  AA:BB:CC:...",
-			},
-			{
-				Desc:    "Print fingerprint only (no trust-store change)",
-				Command: "stem install-ca --print-fingerprint",
-				Output:  "AA:BB:CC:DD:...",
-			},
-			{
-				Desc:    "Remove the previously installed root",
-				Command: "sudo stem install-ca --uninstall",
-				Output:  "[ok] Removed.",
-			},
+		{
+			Short:      "",
+			Long:       "--uninstall",
+			Type:       TypeBoolean,
+			Default:    ValueFalse,
+			Required:   false,
+			TechDesc:   "Remove stem's certificate from the OS trust store",
+			LaymanDesc: "Undo a previous install-ca",
 		},
-		SeeAlso: []string{"web"},
+		{
+			Short:      "",
+			Long:       "--print-fingerprint",
+			Type:       TypeBoolean,
+			Default:    ValueFalse,
+			Required:   false,
+			TechDesc:   "Print the SHA-256 fingerprint of the cert and exit without modifying the trust store",
+			LaymanDesc: "Just show the certificate's fingerprint for verification",
+		},
+		{
+			Short:      "",
+			Long:       "--new-certificate",
+			Type:       TypeBoolean,
+			Default:    ValueFalse,
+			Required:   false,
+			TechDesc:   "Delete the generated certificate, so that the next restart makes a new key, certificate and authority; the old authority stays trusted until you remove it on every computer",
+			LaymanDesc: "Replace stem's certificate with a new one",
+		},
+		{
+			Short:      "",
+			Long:       "--host",
+			Type:       TypeString,
+			Default:    "every address",
+			Required:   false,
+			TechDesc:   "The address the daemon binds with stem web --host; a specific IP is named in its certificate",
+			LaymanDesc: "The address stem web listens on, if you set one",
+		},
+		{
+			Short:      "",
+			Long:       "--wait",
+			Type:       TypeDuration,
+			Default:    "0s",
+			Required:   false,
+			TechDesc:   "How long to wait for the service to write its certificate before trusting it, for an installer that has just started it",
+			LaymanDesc: "Give a service that has just started time to make its certificate",
+		},
 	}
 }
 

@@ -23,6 +23,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -37,6 +38,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/license"
 	"github.com/MustardSeedNetworks/stem/internal/report"
 	"github.com/MustardSeedNetworks/stem/internal/runstore"
+	"github.com/MustardSeedNetworks/stem/internal/updatepolicy"
 )
 
 var (
@@ -158,6 +160,9 @@ func holdDataDir(dataDir, action string) (*instance.Lock, error) {
 // modification time or owner, so two backups of unchanged state are
 // byte-identical.
 func Backup(dataDir string, w io.Writer) error {
+	if err := update.CheckState(updatepolicy.Product(), dataDir); err != nil {
+		return err
+	}
 	root, err := openDataDir(dataDir)
 	if err != nil {
 		return err
@@ -287,11 +292,12 @@ func Restore(r io.Reader, dataDir string, now time.Time) (string, error) {
 	if err != nil {
 		return "", err
 	}
-
-	previous := filepath.Clean(dataDir) + ".pre-restore-" + now.UTC().Format("20060102T150405Z")
-	if _, statErr := os.Lstat(previous); statErr == nil {
-		return "", fmt.Errorf("%s already exists: a restore ran within the same second", previous)
+	// Finishing a cut-off update would replace what was restored.
+	if err = updatepolicy.RefuseUnsettled(dataDir, trust); err != nil {
+		return "", err
 	}
+
+	previous := freeName(filepath.Clean(dataDir) + ".pre-restore-" + now.UTC().Format("20060102T150405Z"))
 	// The copy is there to be put back by hand, and API tokens never come back.
 	if copyErr := update.CopyState(dataDir, previous, apitoken.DirName); copyErr != nil {
 		_ = os.RemoveAll(previous)
@@ -383,4 +389,16 @@ func removeStale(root *os.Root, swap *supportbundle.Swap, kept []string) error {
 		}
 	}
 	return nil
+}
+
+// freeName returns path, or path with the first number behind it that nothing
+// has: two restores within a second would share one name.
+func freeName(path string) string {
+	name := path
+	for n := 2; ; n++ {
+		if _, err := os.Lstat(name); err != nil {
+			return name
+		}
+		name = path + "-" + strconv.Itoa(n)
+	}
 }

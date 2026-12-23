@@ -134,6 +134,9 @@
             }
           ]
         },
+        "cutShort": {
+          "type": "boolean"
+        },
         "rollback": {
           "oneOf": [
             {
@@ -182,6 +185,7 @@
         "settings",
         "availability",
         "lastAttempt",
+        "cutShort",
         "rollback",
         "pendingAction",
         "runActive",

@@ -11,13 +11,16 @@ import (
 	"strings"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+	"github.com/MustardSeedNetworks/roots/pkg/instance"
 	fndlicense "github.com/MustardSeedNetworks/roots/pkg/license"
+	"github.com/MustardSeedNetworks/roots/pkg/update"
 
 	"github.com/MustardSeedNetworks/stem/internal/api"
 	"github.com/MustardSeedNetworks/stem/internal/auth"
 	"github.com/MustardSeedNetworks/stem/internal/daemonclient"
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
 	"github.com/MustardSeedNetworks/stem/internal/license"
+	"github.com/MustardSeedNetworks/stem/internal/updatepolicy"
 )
 
 // licenseCmdFlags is what the operator asked for, decided once so the daemon
@@ -152,6 +155,9 @@ func licenseViaDaemon(ctx context.Context, client *daemonclient.Client, flags li
 func licenseOffline(flags licenseCmdFlags) error {
 	writes := flags.activate != "" || flags.trial || flags.deactivate
 	if writes {
+		if err := refuseUnsettled(daemonconn.ServiceDataDir()); err != nil {
+			return reportFailure(err)
+		}
 		// The CLI is the writer here, and the manager writes by path. Before it
 		// touches the file the process becomes the data directory's owner (the
 		// service account), so what it writes is the service's to read and a
@@ -189,7 +195,29 @@ func licenseOffline(flags licenseCmdFlags) error {
 		displayLicenseStatus(api.LicenseStatusOf(mgr))
 		return nil
 	}
+	// Held for the whole change, so that no daemon starts on the file meanwhile.
+	lock, err := instance.Acquire(daemonconn.ServiceDataDir())
+	if err != nil {
+		return reportFailure(apierr.Wrap(err, apierr.Conflict,
+			fmt.Sprintf("The license cannot be changed now: %v.", err),
+			"Run the command again: a running stem service makes the change itself."))
+	}
+	defer func() { _ = lock.Release() }()
+	// Again, for what the service account can see: refuseUnsettled ran before
+	// prepareLicenseWrite made the process that account.
+	if err = update.CheckState(updatepolicy.Product(), daemonconn.ServiceDataDir()); err != nil {
+		return reportFailure(err)
+	}
 	return licenseWrite(mgr, flags)
+}
+
+// refuseUnsettled is updatepolicy.RefuseUnsettled under the service's trust.
+func refuseUnsettled(dataDir string) error {
+	trust, err := auth.Trust(dataDir)
+	if err != nil {
+		return err
+	}
+	return updatepolicy.RefuseUnsettled(dataDir, trust)
 }
 
 // licenseWrite performs the activation, trial or deactivation the operator asked for.

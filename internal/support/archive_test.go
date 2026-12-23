@@ -21,10 +21,12 @@ import (
 
 	"github.com/MustardSeedNetworks/roots/pkg/instance"
 	"github.com/MustardSeedNetworks/roots/pkg/supportbundle"
+	"github.com/MustardSeedNetworks/roots/pkg/update"
 
 	"github.com/MustardSeedNetworks/stem/internal/license"
 	"github.com/MustardSeedNetworks/stem/internal/runstore"
 	"github.com/MustardSeedNetworks/stem/internal/support"
+	"github.com/MustardSeedNetworks/stem/internal/updatepolicy"
 )
 
 func restoreTime() time.Time { return time.Date(2026, 11, 21, 9, 0, 0, 0, time.UTC) }
@@ -225,6 +227,75 @@ func TestRestoreRoundTrip(t *testing.T) {
 // package, so where it lives cannot drift from what a backup carries.
 // Runs are records of measurements: a restore adds the backup's to the ones made
 // since, and one that both have is not doubled.
+// Finishing the update would replace what was restored, after Stem had said that
+// it was restored.
+func TestRestoreRefusesHalfReplacedState(t *testing.T) {
+	dir := t.TempDir()
+	writeTree(t, dir, managedFiles())
+	archive := backupOf(t, dir)
+	writeTree(t, dir, map[string]string{update.MixedName: "{}"})
+	before := readTree(t, dir)
+
+	_, err := support.Restore(bytes.NewReader(archive), dir, restoreTime())
+	if !errors.Is(err, update.ErrStateMixed) {
+		t.Fatalf("Restore = %v, want ErrStateMixed", err)
+	}
+	if after := readTree(t, dir); !maps.Equal(before, after) {
+		t.Errorf("the refused restore changed the data directory: %v, was %v", after, before)
+	}
+	if kept, _ := filepath.Glob(dir + ".pre-restore-*"); len(kept) != 0 {
+		t.Errorf("the refused restore left %v", kept)
+	}
+}
+
+func TestRestoreRefusesAnUnfinishedUpdate(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "data")
+	writeTree(t, dir, managedFiles())
+	archive := backupOf(t, dir)
+	staging := filepath.Join(filepath.Dir(dir), ".stem-update-TEST")
+	if err := os.Mkdir(staging, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	attempt := []byte(`{"from":"0.54.0","to":"0.55.0"}`)
+	if err := os.WriteFile(filepath.Join(staging, "attempt.json"), attempt, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := support.Restore(
+		bytes.NewReader(archive),
+		dir,
+		restoreTime(),
+	); !errors.Is(
+		err,
+		updatepolicy.ErrUnfinished,
+	) {
+		t.Fatalf("Restore = %v, want ErrUnfinished", err)
+	}
+}
+
+func TestTwoRestoresInOneSecondKeepBothPreviousStates(t *testing.T) {
+	dir := t.TempDir()
+	writeTree(t, dir, managedFiles())
+	var archive bytes.Buffer
+	if err := support.Backup(dir, &archive); err != nil {
+		t.Fatal(err)
+	}
+	var kept []string
+	for range 2 {
+		previous, err := support.Restore(bytes.NewReader(archive.Bytes()), dir, restoreTime())
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = os.RemoveAll(previous) })
+		if _, err = os.Stat(filepath.Join(previous, "auth")); err != nil {
+			t.Errorf("the kept state: %v", err)
+		}
+		kept = append(kept, previous)
+	}
+	if kept[0] == kept[1] {
+		t.Errorf("both restores kept their previous state at %s", kept[0])
+	}
+}
+
 func TestRestoreAddsTheRunsOfTheBackup(t *testing.T) {
 	t.Parallel()
 	source, target := t.TempDir(), t.TempDir()
@@ -525,6 +596,17 @@ func TestRestoreRefusesAnUnsafeArchiveAndChangesNothing(t *testing.T) {
 				t.Errorf("a refused archive left files beside the data directory: %v", leftovers)
 			}
 		})
+	}
+}
+
+// An update that was cut off can leave the state of two versions.
+func TestBackupRefusesHalfReplacedState(t *testing.T) {
+	dir := t.TempDir()
+	writeTree(t, dir, managedFiles())
+	writeTree(t, dir, map[string]string{update.MixedName: "{}"})
+	err := support.Backup(dir, io.Discard)
+	if !errors.Is(err, update.ErrStateMixed) || !strings.Contains(err.Error(), "sudo stem update") {
+		t.Errorf("Backup = %v, want the refusal and the command that finishes the update", err)
 	}
 }
 

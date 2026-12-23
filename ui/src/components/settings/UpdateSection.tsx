@@ -113,6 +113,8 @@ export function UpdateSection(): ReactElement {
         return t('settings:update.outcome.reverted', vars);
       case 'held':
         return t('settings:update.outcome.held', vars);
+      case 'unsettled':
+        return t('settings:update.outcome.unsettled', vars);
       default:
         return attempt.outcome;
     }
@@ -174,6 +176,15 @@ export function UpdateSection(): ReactElement {
       <div className="stack" data-testid="settings-update-section">
         {state && settings ? (
           <>
+            {state.cutShort && attempt && (
+              <Alert
+                tone="error"
+                title={t('settings:update.cutShort')}
+                data-testid="settings-update-cut-short"
+              >
+                <p>{t('settings:update.cutShortDesc', { to: attempt.to ?? '' })}</p>
+              </Alert>
+            )}
             {settings.mode === null && (
               <Alert
                 tone="warning"

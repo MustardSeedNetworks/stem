@@ -266,6 +266,7 @@ func (s *Server) updateState() (UpdateState, error) {
 	}
 	if attempted {
 		state.LastAttempt = &attempt
+		state.CutShort = attempt.CutShort(time.Now())
 	}
 	pending, found, err := update.PendingRequest(s.dataDir)
 	if err != nil {

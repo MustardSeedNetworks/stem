@@ -118,6 +118,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/netif"
 	"github.com/MustardSeedNetworks/stem/internal/runstore"
 	"github.com/MustardSeedNetworks/stem/internal/services/reflector"
+	"github.com/MustardSeedNetworks/stem/internal/updatepolicy"
 	"github.com/MustardSeedNetworks/stem/internal/version"
 )
 
@@ -287,6 +288,13 @@ type ListenAddr struct {
 // administrator's interface approvals: ifapproval.Installed for the service,
 // ifapproval.Own for a daemon run with --interface-policy-file.
 func NewServer(listen ListenAddr, interfaces ifapproval.Store) (*Server, error) {
+	// Before anything under the data directory is opened or created: an update
+	// that was cut off can leave it with entries missing, which would read as a
+	// new install.
+	if err := update.CheckState(updatepolicy.Product(), getDataDir()); err != nil {
+		return nil, err
+	}
+
 	// Initialize license manager. A state Stem cannot use is reported once
 	// here rather than on every gated request; the entitlement consequence is
 	// hasFeature's, which grants only the Free features without a manager.

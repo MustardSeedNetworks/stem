@@ -64,6 +64,7 @@ const ANSWERS: Record<string, unknown> = {
     settings: { mode: 'off', source: 'github' },
     availability: null,
     lastAttempt: null,
+    cutShort: false,
     rollback: null,
     pendingAction: null,
     runActive: false,
