@@ -22,6 +22,8 @@ far=stem-e2e1
 netns=stem-e2e-peer
 near_ip=192.0.2.1
 far_ip=192.0.2.2
+# The same reflector under a second address, for a campaign of two devices.
+far_ip2=192.0.2.3
 
 if [ "$(uname -s)" != Linux ]; then
   printf '%s\n' 'the dataplane is Linux only; run this on a Linux host' >&2
@@ -67,14 +69,15 @@ sudo ip link add "$near" type veth peer name "$far" netns "$netns"
 # The kernel would give the link an IPv6 address a second after it comes up, and
 # Chrome aborts a page load in progress when the host's addresses change.
 sudo ip link set "$near" addrgenmode none
-sudo ip addr add "$near_ip/30" dev "$near"
+sudo ip addr add "$near_ip/29" dev "$near"
 sudo ip link set "$near" up
 # A veth claims 10 Gb/s, which no software generator fills with small frames, and
 # a test the master cannot drive is inconclusive (stem#2549). ethtool
 # cannot set a veth's speed, so give the dataplane a line rate it can reach.
 printf '20\n' >"$run_dir/speed"
 sudo mount --bind "$run_dir/speed" "/sys/class/net/$near/speed"
-sudo ip netns exec "$netns" ip addr add "$far_ip/30" dev "$far"
+sudo ip netns exec "$netns" ip addr add "$far_ip/29" dev "$far"
+sudo ip netns exec "$netns" ip addr add "$far_ip2/29" dev "$far"
 sudo ip netns exec "$netns" ip link set lo up
 sudo ip netns exec "$netns" ip link set "$far" up
 
@@ -124,6 +127,7 @@ STEM_E2E_REFLECTOR=1 \
 STEM_E2E_DATA_DIR="$run_dir/master" \
 STEM_E2E_RUN_PLAN_INTERFACE=$near \
 STEM_E2E_RUN_PLAN_PEER=$far_ip \
+STEM_E2E_RUN_PLAN_PEER2=$far_ip2 \
   npx playwright test --workers=1 "$@" \
   e2e/api-tokens.spec.ts e2e/campaigns.spec.ts e2e/devices.spec.ts e2e/history-run.spec.ts e2e/module-runs.spec.ts e2e/reflector-run.spec.ts \
   e2e/run-plan.spec.ts e2e/run-verdict.spec.ts

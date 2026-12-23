@@ -45,33 +45,26 @@ test.describe('campaigns', () => {
     }
   });
 
-  test('a silent device is asked again at the end and keeps the whole from passing', async ({
-    page,
-  }) => {
-    test.setTimeout(120_000);
-    const api = page.request;
+  /** Saves the devices, tests them all in one campaign and returns how it ended. */
+  async function campaignOf(
+    api: APIRequestContext,
+    devices: readonly { name: string; address: string; port: number }[],
+  ): Promise<Campaign> {
     const headers = await csrf(api);
-    const devices: Device[] = [];
-    for (const [name, port] of [
-      ['Silent', 3999],
-      ['Reflector', 3842],
-    ] as const) {
-      const answer = await api.post('/api/v1/devices', {
-        headers,
-        data: { name: `Campaign ${name}`, address: BENCH.peer, port },
-      });
+    const deviceIds: string[] = [];
+    for (const data of devices) {
+      const answer = await api.post('/api/v1/devices', { headers, data });
       expect(answer.status(), await answer.text()).toBe(201);
-      const device = (await answer.json()) as Device;
-      saved.push(device.id);
-      devices.push(device);
+      const { id } = (await answer.json()) as Device;
+      saved.push(id);
+      deviceIds.push(id);
     }
     const started = await api.post('/api/v1/campaigns', {
       headers,
-      data: { deviceIds: devices.map((d) => d.id), interface: BENCH.iface, tests: PLAN },
+      data: { deviceIds, interface: BENCH.iface, tests: PLAN },
     });
     expect(started.status(), await started.text()).toBe(201);
     let campaign = (await started.json()) as Campaign;
-
     await expect
       .poll(
         async () => {
@@ -81,15 +74,33 @@ test.describe('campaigns', () => {
         { timeout: 90_000 },
       )
       .toBe('completed');
+    return campaign;
+  }
 
-    const [silent, reflector] = campaign.devices;
-    expect(silent).toMatchObject({ state: 'no_answer', verdict: 'error', attempts: 2 });
-    expect(reflector).toMatchObject({
-      state: 'tested',
-      verdict: 'pass',
-      attempts: 1,
-      identity: 'address_only',
-    });
+  test.beforeEach(() => {
+    test.setTimeout(120_000);
+  });
+
+  const PASSED = { state: 'tested', verdict: 'pass', attempts: 1, identity: 'address_only' };
+
+  test('passes when every device passes', async ({ context }) => {
+    const campaign = await campaignOf(context.request, [
+      { name: 'Campaign first', address: BENCH.peer, port: 3842 },
+      { name: 'Campaign second', address: BENCH.peer2, port: 3842 },
+    ]);
+    expect(campaign.devices).toMatchObject([PASSED, PASSED]);
+    expect(campaign.verdict).toBe('pass');
+  });
+
+  test('asks a silent device again at the end, and does not pass with one', async ({ context }) => {
+    const campaign = await campaignOf(context.request, [
+      { name: 'Campaign silent', address: BENCH.peer, port: 3999 },
+      { name: 'Campaign reflector', address: BENCH.peer, port: 3842 },
+    ]);
+    expect(campaign.devices).toMatchObject([
+      { state: 'no_answer', verdict: 'error', attempts: 2 },
+      PASSED,
+    ]);
     expect(campaign.verdict).toBe('error');
   });
 });
