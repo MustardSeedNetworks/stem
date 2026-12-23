@@ -145,6 +145,7 @@ func updateCLI(out io.Writer) (update.CLI, error) {
 		Running:       version.GetVersion(),
 		DataDir:       dataDir,
 		DataDirTrust:  trust,
+		ServiceDirs:   []string{dataDir}, // what prepareDaemon verifies on Windows
 		SetupComplete: setupComplete(dataDir),
 		DaemonHealth:  update.ServiceHealth(dataDir, servedPin(dataDir)),
 		Log:           slog.Default(),
