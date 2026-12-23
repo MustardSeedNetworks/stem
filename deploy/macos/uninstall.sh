@@ -9,6 +9,9 @@
 set -euo pipefail
 
 INSTALL_DIR="/usr/local/stem"
+SELF=$(printf %q "$0")
+# sudo can keep the caller's PATH, where these tools may be other versions.
+export PATH=/usr/bin:/bin:/usr/sbin:/sbin
 PURGE=false
 
 die() { echo "error: $*" >&2; exit 1; }
@@ -16,13 +19,15 @@ die() { echo "error: $*" >&2; exit 1; }
 case "${1:-}" in
     "") ;;
     --purge) PURGE=true ;;
-    --help|-h) echo "usage: sudo $0 [--purge]"; exit 0 ;;
+    --help|-h) echo "usage: sudo $SELF [--purge]"; exit 0 ;;
     *) die "unknown option: $1" ;;
 esac
 [[ "$(uname)" == "Darwin" ]] || die "this script is for macOS"
-[[ $EUID -eq 0 ]] || die "run as root: sudo $0"
+[[ $EUID -eq 0 ]] || die "run as root: sudo $SELF"
 
 stopped=""
+held=""
+service_ran=false
 stop_update_jobs() {
     local name
     for name in com.stem.update com.stem.update-boot; do
@@ -33,34 +38,80 @@ stop_update_jobs() {
     done
 }
 
-# Until the removal goes ahead, every way out starts again what was stopped.
+# The updaters that end_update holds; empty when it holds none.
+signal_held() {
+    local pid
+    for pid in $held; do kill "-$1" "$pid" 2>/dev/null || true; done
+}
+
+# Until the removal goes ahead, every way out starts again what was stopped, and
+# nothing else: a service that was not running stays that way.
 start_again() {
     local name
+    signal_held CONT
     for name in $stopped; do
         launchctl print "system/$name" >/dev/null 2>&1 ||
             launchctl bootstrap system "/Library/LaunchDaemons/$name.plist" ||
             echo "warning: could not start $name again; run: sudo launchctl bootstrap system /Library/LaunchDaemons/$name.plist" >&2
     done
-    if launchctl print system/com.stem >/dev/null 2>&1; then
+    if [[ "$service_ran" == true ]]; then
         launchctl kickstart system/com.stem ||
             echo "warning: could not start the service again; run: sudo launchctl kickstart system/com.stem" >&2
     fi
 }
 
-# An update is running while its updater is, or the installer it started, or the
-# package's own scripts, which outlive both.
-updating() {
-    pgrep -f '(^|/)stem update( |$)|/\.stem-(update-|rollback/)|/com\.stem[^ ]*/(pre|post)install( |$)' >/dev/null
+# The updates that run: root's processes of the installed program, or of one an
+# update has since replaced, with "update" as their first argument. Others can have
+# the same words somewhere in their arguments.
+updaters() {
+    local pid first program
+    for pid in $(pgrep -U 0 -f '(^|/)stem update( |$)'); do
+        [[ "$(ps -o ucomm= -p "$pid" | tr -d ' ')" == stem ]] || continue
+        read -r _ first _ < <(ps -ww -o args= -p "$pid") || continue
+        program=$(lsof -a -p "$pid" -d txt -Fn 2>/dev/null | sed -n '/^n/{s///p;q;}') || true
+        [[ "$first" == update ]] || continue
+        [[ "$program" == "$INSTALL_DIR/stem" || ! -e "$program" ]] && echo "$pid"
+    done
+    return 0
 }
 
-# --purge deletes everything, so an update that runs is ended, not finished. The
-# installer cannot be stopped halfway, so this waits for it: it would put files back.
-# Its scripts load the jobs again.
+# An installer with one of the updater's packages, or a downloaded one, or that
+# package's own scripts, which outlive the installer.
+installing() {
+    pgrep -U 0 -f '^([^ ]*/)?installer .*(/\.stem-(update-|rollback/)|[/ ]stem-[0-9][^/ ]*\.pkg( |$))|^/bin/[a-z]*sh ([^ ]+ )*[^ ]*/com\.stem[^/ ]*/(pre|post)install( |$)' >/dev/null
+}
+
+updating() {
+    installing || [[ -n "$(updaters)" ]]
+}
+
+# --purge deletes everything, so an update that runs is ended, not finished. An
+# installer cannot be stopped halfway and would put files back, so this waits for
+# it. Its scripts load the jobs again, so it is over only when nothing has run for
+# five seconds.
 end_update() {
+    local calm=0
     for _ in $(seq 300); do
-        stop_update_jobs
-        pkill -KILL -f '(^|/)stem update( |$)' || true
-        updating || return 0
+        held=$(updaters)
+        # Held while this looks, an updater cannot start an installer.
+        signal_held STOP
+        if installing; then
+            signal_held CONT
+            held=""
+            calm=0
+        elif [[ -n "$held" ]]; then
+            signal_held TERM
+            signal_held CONT
+            sleep 3
+            held=$(updaters)
+            installing || signal_held KILL
+            held=""
+            calm=0
+        else
+            stop_update_jobs
+            calm=$((calm + 1))
+            [[ "$calm" -le 5 ]] || return 0
+        fi
         sleep 1
     done
     echo "error: the update of Stem that is running does not end. Nothing was removed; try again when it is done." >&2
@@ -88,6 +139,13 @@ finish_update() {
 
 settle_update() {
     stop_update_jobs
+    if updating; then # started since the first look
+        echo "error: an update of Stem is running. Nothing was removed; try again when it is done." >&2
+        exit 1
+    fi
+    if launchctl print system/com.stem 2>/dev/null | grep -E '^[[:space:]]*pid = ' >/dev/null; then
+        service_ran=true
+    fi
     # A run in progress would hold the update up. The service stays loaded,
     # because finishing the update starts it again.
     launchctl kill SIGTERM system/com.stem 2>/dev/null || true
@@ -106,7 +164,7 @@ settle_update() {
     0) ;;
     3 | 4)
         echo "error: Nothing was removed: an update that was cut off is not finished, or that cannot be told (shown above)." >&2
-        echo "error: Do what it says, then uninstall again. To delete Stem and all its data instead, run: sudo $0 --purge" >&2
+        echo "error: Do what it says, then uninstall again. To delete Stem and all its data instead, run: sudo $SELF --purge" >&2
         exit 1
         ;;
     *)
@@ -128,7 +186,7 @@ fi
 launchctl bootout system/com.stem 2>/dev/null || true
 launchctl bootout system/com.stem.update 2>/dev/null || true
 launchctl bootout system/com.stem.update-boot 2>/dev/null || true
-pkill -f "$INSTALL_DIR/stem web" 2>/dev/null || true
+pkill -f "^$INSTALL_DIR/stem web( |\$)" 2>/dev/null || true
 rm -f /Library/LaunchDaemons/com.stem.plist /Library/LaunchDaemons/com.stem.update.plist \
     /Library/LaunchDaemons/com.stem.update-boot.plist
 # The link the installer made, and not a file someone else put there.
@@ -147,17 +205,25 @@ for id in com.stem.pkg com.stem.trust.pkg com.stem.autoupdate.pkg com.stem.open-
 done
 
 if [[ "$PURGE" == true ]]; then
+    # An installer that began after the last look has put files back.
+    stop_update_jobs
+    if updating || [[ -e /Library/LaunchDaemons/com.stem.plist ]]; then
+        echo "error: an installer of Stem ran meanwhile, and its data is still here. Run this again: sudo $SELF --purge" >&2
+        exit 1
+    fi
     rm -rf "$INSTALL_DIR"
     # What the updater keeps beside the data, copies of it included: only its exact
     # names, only root's own and no links, in a folder only root can change, and
     # nothing on another file system.
     for dir in /usr/local /var/db; do
-        [[ -n "$(find "$dir" -maxdepth 0 -user 0 ! -perm +022 2>/dev/null)" ]] || continue
+        read -r owner mode < <(stat -f '%u %Lp' "$dir")
         LC_ALL=C find -E "$dir" -mindepth 1 -maxdepth 1 -user 0 \
-            \( -type d -regex '.*/\.stem-(rollback|moving|updating|update-([A-Z2-7]{26}|[0-9]{1,10})|taken-[0-9a-f]{16}-old)' \
-            -o -type f -regex '.*/\.stem-taken-[0-9a-f]{16}' \) -print |
+            \( -type d -regex '.*/\.stem-(rollback|moving|updating|update-([A-Z2-7]{26}|[0-9]{1,10}|replaced-data(\.new)?)|taken-[0-9a-f]{16}-old)' \
+            -o -type f -regex '.*/\.(stem-taken-[0-9a-f]{16}|\.stem-taken-[0-9a-f]{16}\.tmp-[A-Z2-7]{26})' \) -print |
             while IFS= read -r path; do
-                if [[ "$(stat -f %d "$path")" != "$(stat -f %d "$dir")" ]] || ! rm -rfx "$path"; then
+                if [[ "$owner" != 0 ]] || ((8#$mode & 8#022)); then
+                    echo "warning: did not delete $path, because not only root can change $dir; look at it and delete it yourself" >&2
+                elif [[ "$(stat -f %d "$path")" != "$(stat -f %d "$dir")" ]] || ! rm -rfx "$path"; then
                     echo "warning: could not delete $path" >&2
                 fi
             done
@@ -166,5 +232,5 @@ if [[ "$PURGE" == true ]]; then
 else
     rm -f "$INSTALL_DIR/stem" "$INSTALL_DIR/stem.bak"
     echo "Removed the service and binary. Configuration, credentials and data are"
-    echo "kept in $INSTALL_DIR; run 'sudo $0 --purge' to delete them."
+    echo "kept in $INSTALL_DIR; run 'sudo $SELF --purge' to delete them."
 fi

@@ -48,7 +48,7 @@ if [ -x /usr/bin/stem ]; then
     3 | 4)
         echo "Stem was not removed." >&2
         if [ "$unfinished" -eq 4 ]; then
-            echo "If what it says above does not help, this removes Stem without asking: sudo chmod a-x /usr/bin/stem, then remove it again." >&2
+            echo "If what it says above does not help, this removes Stem without asking: sudo chmod a-x /usr/bin/stem, then remove it again. To keep Stem after all, run: sudo chmod a+x /usr/bin/stem" >&2
         fi
         # dnf takes libxdp along as an unused dependency even so.
         if [ "$1" = 0 ]; then
