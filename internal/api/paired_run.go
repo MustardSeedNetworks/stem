@@ -252,6 +252,10 @@ func sessionRefused(err error, address string) error {
 	case isRefusal && refused.Reason == refsession.ReasonBusy:
 		failure.Message = "The reflector is in use by another test master."
 		failure.Hint = "Its Reflector page shows who is using it, and until when."
+	case isRefusal && refused.Reason == refsession.ReasonEnding:
+		failure.Message = "The reflector is still ending the last test."
+		failure.Hint = "Run the test again in a minute. If it goes on, restart Stem on the reflector: its log says " +
+			"what it is waiting for."
 	case isRefusal && refused.Reason == refsession.ReasonIdle:
 		failure.Message = "The paired reflector is not running."
 		failure.Hint = "Start it on its Reflector page, then run the test again."
@@ -302,7 +306,7 @@ func sessionEnded(why refsession.Reason) error {
 		failure.Message = "The reflector ended the test: it passed the rate or the time agreed."
 		failure.Hint = "Run the test again. If it happens again, run `stem support-bundle` and report it."
 	case refsession.ReasonDisconnect, refsession.ReasonQuiet, refsession.ReasonFinished,
-		refsession.ReasonCredentials, refsession.ReasonBusy, refsession.ReasonRate,
+		refsession.ReasonCredentials, refsession.ReasonBusy, refsession.ReasonEnding, refsession.ReasonRate,
 		refsession.ReasonDuration, refsession.ReasonStreams, refsession.ReasonRequest:
 	}
 	return &sessionError{

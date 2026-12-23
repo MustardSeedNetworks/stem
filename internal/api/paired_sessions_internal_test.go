@@ -538,6 +538,7 @@ func TestAFailedSessionSaysWhatToDo(t *testing.T) {
 		"is not the one you paired":  sessionRefused(refsession.ErrOtherReflector, "192.0.2.10:3842"),
 		"does not accept":            refused(refsession.ReasonCredentials),
 		"another test master":        refused(refsession.ReasonBusy),
+		"still ending the last test": refused(refsession.ReasonEnding),
 		"is not running":             refused(refsession.ReasonIdle),
 		"allows 3600 Mbps":           refused(refsession.ReasonRate),
 		"longer than the 60 minutes": refused(refsession.ReasonDuration),

@@ -36,6 +36,9 @@ type Session struct {
 	writing sync.Mutex
 	streams sync.WaitGroup
 
+	// step is what the end of the session is busy with.
+	step atomic.Value
+
 	mu     sync.Mutex
 	tokens map[token]time.Time
 	opened int
@@ -47,6 +50,17 @@ type Session struct {
 
 // End finishes the session from outside it.
 func (s *Session) End(why Reason) { s.end(why) }
+
+// Ending names the step that the end of the session has come to, for the log if it
+// hangs there.
+func (s *Session) Ending(step string) { s.step.Store(step) }
+
+// over is whether the session has ended and only has to be cleared away.
+func (s *Session) over() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.why != ""
+}
 
 // Done is closed when the session has ended.
 func (s *Session) Done() <-chan struct{} { return s.ended }
@@ -67,7 +81,9 @@ func (s *Session) end(why Reason) {
 	s.cancel()
 	if why == ReasonFinished {
 		// The test master ended it, and takes the end of the connection as the sign
-		// that the next session can start. The server closes it after the release.
+		// that the next session can start. The server closes it after the release, and
+		// does not keep it for one that takes too long.
+		time.AfterFunc(letGoWithin, func() { _ = s.conn.Close() })
 		return
 	}
 	// The test master is told why, but does not get to hold the session open by

@@ -61,6 +61,7 @@ type nobody struct{}
 
 func (nobody) SessionStarted(*Session)       {}
 func (nobody) SessionEnded(*Session, Reason) {}
+func (nobody) StillEnding(*Session, string)  {}
 func (nobody) Forbidden(netip.Addr)          {}
 
 // Whatever a connection says, before or after it gives the secret, the reflector

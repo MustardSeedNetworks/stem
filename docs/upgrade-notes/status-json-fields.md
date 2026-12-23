@@ -1,0 +1,1 @@
+- **Scripts that read `stem status --json`:** `failing` is now a list of `{"check", "error"}` objects, where it was an object with one key for each check. `uiBuildHash` is now `uiBuild`. The exit codes and the other fields stay as they are.

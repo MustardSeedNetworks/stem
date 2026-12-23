@@ -25,6 +25,7 @@ type logless struct{}
 
 func (logless) SessionStarted(*refsession.Session)                  {}
 func (logless) SessionEnded(*refsession.Session, refsession.Reason) {}
+func (logless) StillEnding(*refsession.Session, string)             {}
 func (logless) Forbidden(netip.Addr)                                {}
 
 // session is a paired session over loopback, served by Serve.

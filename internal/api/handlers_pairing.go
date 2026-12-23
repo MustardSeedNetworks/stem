@@ -403,6 +403,13 @@ func (sessionLog) SessionEnded(s *refsession.Session, why refsession.Reason) {
 		"bytes_sent", s.Sent.Load(), "bytes_received", s.Received.Load())
 }
 
+// StillEnding logs once that no other test can start here.
+func (sessionLog) StillEnding(s *refsession.Session, step string) {
+	logging.Warn("The last paired test is still ending, so no other can start. If this lasts, restart Stem on this "+
+		"computer", "event", "reflector.session.still_ending", "client_ip", s.Peer.String(), "session", s.ID,
+		"step", step)
+}
+
 // Forbidden logs the fleet's event=auth.forbidden, whose shared helper needs an
 // HTTP request that this connection does not have.
 func (sessionLog) Forbidden(peer netip.Addr) {

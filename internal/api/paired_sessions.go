@@ -110,6 +110,7 @@ func (p *pairedSessions) count(session *refsession.Session) bool {
 // SessionEnded stops the answers before the next session can start. A reflector that
 // cannot be told to stop answering is stopped itself.
 func (p *pairedSessions) SessionEnded(session *refsession.Session, why refsession.Reason) {
+	session.Ending("ending the answers to broadcast frames")
 	p.count(session)
 	p.mu.Lock()
 	reflector := p.answering
@@ -119,6 +120,7 @@ func (p *pairedSessions) SessionEnded(session *refsession.Session, why refsessio
 		if err := reflector.StopBroadcasts(); err != nil && reflector.IsRunning() {
 			logging.Error("The reflector was stopped: it could not end the answers to a paired session",
 				"event", "reflector.session.failed", "client_ip", session.Peer.String(), "error", err)
+			session.Ending("stopping the reflector")
 			p.halt()
 		}
 	}

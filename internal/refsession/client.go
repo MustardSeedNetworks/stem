@@ -55,6 +55,8 @@ func (e *RefusedError) Error() string {
 		return "the reflector does not accept this pairing code"
 	case ReasonBusy:
 		return "the reflector is in use by another test master"
+	case ReasonEnding:
+		return "the reflector is still ending the last test"
 	case ReasonRate:
 		return fmt.Sprintf("the reflector allows at most %g Mbps", e.Limit)
 	case ReasonDuration:
