@@ -367,6 +367,13 @@
         "techDef": "Ejecuta pruebas de conmutadores, rutas y TSN frente a umbrales configurados. El nombre del módulo no implica certificación de terceros.",
         "laymanDef": "Ejecuta pruebas de conmutadores, rutas y TSN frente a umbrales configurados. El nombre del módulo no implica certificación de terceros."
       },
+      "devices": {
+        "term": "Dispositivos",
+        "fullName": "Dispositivos guardados",
+        "category": "Stem",
+        "techDef": "Los reflectores guardados en este Stem, cada uno con nombre, dirección IPv4 y puerto UDP. Un sondeo envía cinco tramas UDP a la dirección y cuenta las que vuelven. No demuestra qué reflector respondió.",
+        "laymanDef": "Los extremos que prueba, guardados para no volver a escribir sus direcciones. Pulse Sondear para ver si uno responde."
+      },
       "history": {
         "term": "Resultados",
         "fullName": "Resultados guardados",

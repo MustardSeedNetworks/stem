@@ -367,6 +367,13 @@
         "techDef": "Run switch, path and TSN tests against configured thresholds. The module name does not imply third-party certification.",
         "laymanDef": "Run switch, path and TSN tests against configured thresholds. The module name does not imply third-party certification."
       },
+      "devices": {
+        "term": "Devices",
+        "fullName": "Saved devices",
+        "category": "Stem",
+        "techDef": "The reflectors saved on this Stem, each with a name, an IPv4 address and a UDP port. A probe sends five UDP frames to the address and counts what comes back. It does not prove which reflector answered.",
+        "laymanDef": "The far ends you test, saved so that you do not type their addresses again. Press Probe to see whether one answers."
+      },
       "history": {
         "term": "Results",
         "fullName": "Saved test results",

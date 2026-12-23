@@ -130,6 +130,7 @@ describe('rail <-> header label agreement', () => {
         '/tests/trafficgen': 'Traffic generator',
         '/tests/measure': 'UDP probe',
         '/tests/certify': 'Compliance (RFC 2889 / TSN)',
+        '/devices': 'Devices',
         '/results': 'Results',
       },
     ],
@@ -142,6 +143,7 @@ describe('rail <-> header label agreement', () => {
         '/tests/trafficgen': 'Generador de tráfico',
         '/tests/measure': 'Sonda UDP',
         '/tests/certify': 'Conformidad (RFC 2889 / TSN)',
+        '/devices': 'Dispositivos',
         '/results': 'Resultados',
       },
     ],
@@ -184,6 +186,7 @@ describe('usePages — lazy routes', () => {
     '/tests/trafficgen': () => import('./pages/TrafficGenPage'),
     '/tests/measure': () => import('./pages/MeasurePage'),
     '/tests/certify': () => import('./pages/CertifyPage'),
+    '/devices': () => import('./pages/DevicesPage'),
     '/results': () => import('./pages/HistoryPage'),
   };
   const exportNames: Record<string, string> = {
@@ -192,6 +195,7 @@ describe('usePages — lazy routes', () => {
     '/tests/trafficgen': 'TrafficGenPage',
     '/tests/measure': 'MeasurePage',
     '/tests/certify': 'CertifyPage',
+    '/devices': 'DevicesPage',
     '/results': 'HistoryPage',
   };
 

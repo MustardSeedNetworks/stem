@@ -42,6 +42,7 @@ export const glossaryRelated: Record<GlossaryId, GlossaryId[]> = {
   trafficgen: [],
   measure: [],
   certify: [],
+  devices: ['reflector'],
   history: [],
   security: [],
 };
