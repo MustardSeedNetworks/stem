@@ -242,10 +242,10 @@ type RFC2889ForwardingResult struct {
 type RFC2889BroadcastResult struct {
 	RFC2889ForwardingResult
 
-	LatencyFrames uint32
-	LatencyMinUs  float64
-	LatencyAvgUs  float64
-	LatencyMaxUs  float64
+	LatencyFrames uint32  `json:"latencyFrames"`
+	LatencyMinUs  float64 `json:"latencyMinUs"`
+	LatencyAvgUs  float64 `json:"latencyAvgUs"`
+	LatencyMaxUs  float64 `json:"latencyMaxUs"`
 }
 
 // PathCheckConfig holds the parameters of the UDP path checks.
