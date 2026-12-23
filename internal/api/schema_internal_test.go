@@ -65,8 +65,8 @@ func TestStatusPropertiesCarryTheirConstants(t *testing.T) {
 			definition: "RunPlanStep",
 			property:   "status",
 			want: []any{
-				stepPending, stepRunning, stepPassed, stepFailed, stepInconclusive, stepSkipped,
-				statusCancelled,
+				stepPending, stepRunning, stepPassed, stepFailed, stepInconclusive, stepNotJudged,
+				stepSkipped, statusCancelled,
 			},
 		},
 	}
