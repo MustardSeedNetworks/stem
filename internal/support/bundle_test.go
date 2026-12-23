@@ -227,6 +227,35 @@ func requireScrubbed(t *testing.T, dir, form string) {
 	}
 }
 
+// A credential that a log line cut short, or that sits in JSON inside JSON, is
+// still found.
+func TestBundleFindsACredentialInDamagedText(t *testing.T) {
+	const token = apitoken.Prefix + "0123456789abcdef"
+	const code = pairing.CodePrefix + "AbCdEf-gh_0123456789"
+	for name, line := range map[string]string{
+		"a token cut short":              token[:len(token)-9],
+		"a pairing code cut short":       code[:len(code)-9],
+		"a pairing code in escaped JSON": `{"message":"sent {\"value\":\"` + code + `\"} to 192.0.2.1"}`,
+		"a token in twice-escaped JSON":  `{"message":"{\\\"value\\\":\\\"` + token + `\\\"}"}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			var archive bytes.Buffer
+			if err := support.WriteBundle(support.BundleOptions{
+				DataDir: realTempDir(t), Log: []byte("first\n" + line + "\nlast\n"), Now: restoreTime(),
+			}, &archive); err != nil {
+				t.Fatal(err)
+			}
+			log := unpack(t, archive.Bytes())["logs/stem.log"]
+			if strings.Contains(log, "0123") || strings.Contains(log, "AbCd") {
+				t.Errorf("SECURITY: %q", log)
+			}
+			if !strings.HasPrefix(log, "first\n") || !strings.HasSuffix(log, "\nlast\n") {
+				t.Errorf("the log lost other lines: %q", log)
+			}
+		})
+	}
+}
+
 func TestBundleManifestInventoriesWithoutReading(t *testing.T) {
 	dir := bundleDataDir(t)
 
