@@ -248,6 +248,53 @@ test('two tabs that renew one session at the same moment both stay signed in', a
   await expect(rail(page, 'rail-sign-out')).toBeVisible();
 });
 
+/** Fills in the password form with a new password the policy refuses. */
+async function fillRefusedPassword(page: Page, current: string): Promise<void> {
+  await openAccount(page);
+  await page.getByTestId('account-password-change').click();
+  await page.getByTestId('account-current-password').fill(current);
+  await page.getByTestId('account-new-password').fill('too-short');
+}
+
+/** Sends the form and resolves once the daemon has answered about the password itself. */
+async function passwordRefused(page: Page): Promise<void> {
+  const answered = page.waitForResponse(
+    (r) => r.url().endsWith('/api/v1/auth/password') && r.status() === 400,
+  );
+  await page.getByTestId('account-confirm').click();
+  await answered;
+}
+
+test('an account action after an idle spell renews the session first', async ({
+  page,
+  context,
+  daemon,
+}) => {
+  await signIn(page, daemon.password);
+  await fillRefusedPassword(page, daemon.password);
+  await context.clearCookies({ name: 'stem_access' });
+  await passwordRefused(page);
+  await expect(page.getByTestId('login-title')).toHaveCount(0);
+});
+
+test('a tab goes on after another tab renewed the session', async ({ page, context, daemon }) => {
+  await signIn(page, daemon.password);
+  await fillRefusedPassword(page, daemon.password);
+  await passwordRefused(page);
+
+  // The other tab renews the session for both while this one is quiet, so this
+  // one still holds the CSRF token of the session that was replaced.
+  await page.route('**/api/**', (route) => route.abort());
+  await context.clearCookies({ name: 'stem_access' });
+  const other = await context.newPage();
+  await other.goto('/');
+  await expect(rail(other, 'rail-sign-out')).toBeVisible();
+  await page.unroute('**/api/**');
+
+  await passwordRefused(page);
+  await expect(page.getByTestId('login-title')).toHaveCount(0);
+});
+
 test('a renewal the daemon is too busy for keeps the session', async ({
   page,
   context,
