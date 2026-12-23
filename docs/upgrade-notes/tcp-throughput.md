@@ -1,0 +1,1 @@
+- **TCP throughput (RFC 6349):** `rfc6349_throughput` now opens real TCP connections to a reflector that is paired with the test master. Results stored under that name before version 0.55.0 came from UDP frames, and do not show what TCP achieves. The UDP tests keep their names, `pathcheck_throughput` and `pathcheck_rtt`.

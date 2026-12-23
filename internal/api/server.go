@@ -235,8 +235,8 @@ type Server struct {
 	activeCampaign    atomic.Pointer[activeCampaign]      // The campaign in progress, nil when there is none
 	background        *BackgroundComponents               // Run-scoped long-lived goroutines (reflector-stats SSE publisher); ordered Start/Stop (background.go)
 
-	// broadcastSession opens a session with the paired reflector.
-	broadcastSession func(*modtypes.TestConfig) (pairedSession, error)
+	// reflectorSession opens a session with the paired reflector.
+	reflectorSession func(testType string, cfg *modtypes.TestConfig) (pairedSession, error)
 
 	// executorResolver maps a module name to a factory producing a
 	// testExecutor. If nil, defaultExecutorFactory is used. Tests inject

@@ -172,6 +172,7 @@ address caching, address learning and congestion control, are not available.`,
 			Standard:  StandardRFC2889,
 			SeeAlso:   []string{CatRFC2544},
 		},
+		CatRFC6349:   rfc6349Category(),
 		CatPathCheck: pathCheckCategory(),
 		CatProbe:     udpProbeCategory(),
 

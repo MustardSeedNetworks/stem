@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"strings"
 	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
@@ -15,6 +16,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/refsession"
 	"github.com/MustardSeedNetworks/stem/internal/services/certify"
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
+	"github.com/MustardSeedNetworks/stem/internal/tcptest"
 )
 
 // unknownLineRate is what the dataplane tests at when the driver does not say.
@@ -22,7 +24,8 @@ const unknownLineRate = 10_000_000_000
 
 // pairedSession is a session with the paired reflector, as a run uses it.
 type pairedSession interface {
-	Key() refsession.FrameKey
+	tcptest.Streams
+
 	Done() <-chan struct{}
 	Why() refsession.Reason
 	Close() error
@@ -33,15 +36,19 @@ type pairedSession interface {
 func (s *Server) executeOne(
 	exec testExecutor, testType string, cfg *modtypes.TestConfig,
 ) (*modtypes.Result, error) {
-	if testType != certify.TestRFC2889Broadcast {
+	if !certify.NeedsPairing(testType) {
 		return exec.Execute(testType, cfg)
 	}
-	session, err := s.broadcastSession(cfg)
+	if testType == certify.TestTCPThroughput && certify.BuildTCPConfig(cfg).BottleneckMbps == 0 {
+		cfg.Params["bottleneck_mbps"] = s.lineRateMbps(cfg.Interface)
+	}
+	session, err := s.reflectorSession(testType, cfg)
 	if err != nil {
 		return nil, err
 	}
 	defer func() { _ = session.Close() }()
 	cfg.Params[certify.ParamPairedSession] = session.Key()
+	cfg.Params[certify.ParamPairedStreams] = tcptest.Streams(session)
 
 	// Frames sent after the session ends are not answered and would read as loss.
 	finished := make(chan struct{})
@@ -60,13 +67,21 @@ func (s *Server) executeOne(
 	case <-session.Done():
 		return nil, sessionEnded(session.Why())
 	default:
-		return result, err
 	}
+	if limited, ok := errors.AsType[*tcptest.WindowError](err); ok {
+		return nil, windowRefused(limited)
+	}
+	return result, err
 }
 
-// openBroadcastSession asks the paired reflector to answer the broadcast frames
-// that cfg's interface sends.
-func (s *Server) openBroadcastSession(cfg *modtypes.TestConfig) (pairedSession, error) {
+// lineRateMbps is the rate of the interface, or what the dataplane tests at when
+// the driver does not say.
+func (s *Server) lineRateMbps(iface string) float64 {
+	return float64(cmp.Or(s.lineRate(iface), unknownLineRate)) / bitsPerMegabit
+}
+
+// openPairedSession asks the paired reflector to serve one execution of a test.
+func (s *Server) openPairedSession(testType string, cfg *modtypes.TestConfig) (pairedSession, error) {
 	code, err := s.pairings.Reflector()
 	if err != nil {
 		return nil, fmt.Errorf("read the paired reflector: %w", err)
@@ -78,26 +93,46 @@ func (s *Server) openBroadcastSession(cfg *modtypes.TestConfig) (pairedSession, 
 		return nil, fmt.Errorf("read the paired reflector's address: %w", err)
 	}
 	code.Address = net.JoinHostPort(cfg.Peer, port)
-	iface, err := net.InterfaceByName(cfg.Interface)
-	if err != nil {
-		return nil, fmt.Errorf("read the test interface's address: %w", err)
+	dialer := &net.Dialer{}
+	request := refsession.Request{Test: refsession.TestBroadcast, RateMbps: s.lineRateMbps(cfg.Interface)}
+	if testType == certify.TestTCPThroughput {
+		if dialer, err = tcptest.Dialer(cfg.Interface); err != nil {
+			return nil, err
+		}
+		request = s.tcpRequest(cfg)
+	} else {
+		iface, ifaceErr := net.InterfaceByName(cfg.Interface)
+		if ifaceErr != nil {
+			return nil, fmt.Errorf("read the test interface's address: %w", ifaceErr)
+		}
+		request.MAC, request.Duration = iface.HardwareAddr, certify.BroadcastTestTime(cfg)
 	}
-	client, err := refsession.Open(context.Background(), code, refsession.Request{
-		Test:     refsession.TestBroadcast,
-		MAC:      iface.HardwareAddr,
-		Duration: certify.BroadcastTestTime(cfg),
-		RateMbps: float64(cmp.Or(s.lineRate(cfg.Interface), unknownLineRate)) / bitsPerMegabit,
-	})
+	client, err := refsession.OpenFrom(context.Background(), dialer, code, request)
 	if err != nil {
 		return nil, sessionRefused(err, code.Address)
 	}
 	return client, nil
 }
 
+// tcpRequest is the session the TCP throughput test asks for.
+func (s *Server) tcpRequest(cfg *modtypes.TestConfig) refsession.Request {
+	test := certify.BuildTCPConfig(cfg)
+	request := refsession.Request{
+		Test:     refsession.TestTCP,
+		RateMbps: s.lineRateMbps(cfg.Interface),
+		Streams:  tcptest.StreamsNeeded(test.Streams),
+		Duration: tcptest.TimeNeeded(test),
+	}
+	if s.reportedLineRate(cfg.Interface) == 0 { // Then the operator gave the path's.
+		request.RateMbps = test.BottleneckMbps
+	}
+	return request
+}
+
 // requirePairing refuses a test that needs a paired reflector when there is none,
 // before any of the run has started.
 func (s *Server) requirePairing(testType string) error {
-	if testType != certify.TestRFC2889Broadcast {
+	if !certify.NeedsPairing(testType) {
 		return nil
 	}
 	if _, err := s.pairings.Reflector(); err != nil {
@@ -135,8 +170,8 @@ const pairAgain = "Make a new pairing code on the reflector's Reflector page, th
 func sessionRefused(err error, address string) error {
 	failure := runFailure{
 		Message: "The paired reflector could not be reached.",
-		Hint: "Check that Stem runs on the reflector, that pairing is on there, and that its firewall allows TCP to " +
-			address + ".",
+		Hint: "Check that the peer is the paired reflector's address, that Stem runs there with pairing on, and that its " +
+			"firewall allows TCP to " + address + ".",
 	}
 	refused, isRefusal := errors.AsType[*refsession.RefusedError](err)
 	switch {
@@ -168,6 +203,19 @@ func sessionRefused(err error, address string) error {
 		failure.Hint = "Check that both computers run the same version of Stem."
 	}
 	return &sessionError{failure: failure, cause: "open a session with the paired reflector: " + err.Error()}
+}
+
+// windowRefused explains a TCP window one end does not allow.
+func windowRefused(limited *tcptest.WindowError) error {
+	message := limited.Error()
+	return &sessionError{
+		failure: runFailure{
+			Message: strings.ToUpper(message[:1]) + message[1:] + ".",
+			Hint: "Choose a smaller window, or 0 to leave it to the operating system. On Linux, net.core.rmem_max and " +
+				"net.core.wmem_max set the limit.",
+		},
+		cause: message,
+	}
 }
 
 // sessionEnded explains a session that ended before its test did. What was

@@ -223,6 +223,42 @@
         "acceptableLoss"
       ]
     },
+    "RFC6349TestConfig": {
+      "properties": {
+        "bottleneckMbps": {
+          "type": "number"
+        },
+        "streams": {
+          "type": "integer"
+        },
+        "duration": {
+          "type": "integer"
+        },
+        "windowBytes": {
+          "type": "integer"
+        },
+        "maxTransferTimeRatio": {
+          "type": "number"
+        },
+        "minEfficiencyPct": {
+          "type": "number"
+        },
+        "maxBufferDelayPct": {
+          "type": "number"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "bottleneckMbps",
+        "streams",
+        "duration",
+        "windowBytes",
+        "maxTransferTimeRatio",
+        "minEfficiencyPct",
+        "maxBufferDelayPct"
+      ]
+    },
     "RunPlanStep": {
       "properties": {
         "testType": {
@@ -407,6 +443,9 @@
         },
         "pathCheck": {
           "$ref": "#/$defs/PathCheckTestConfig"
+        },
+        "rfc6349": {
+          "$ref": "#/$defs/RFC6349TestConfig"
         },
         "y1564": {
           "$ref": "#/$defs/Y1564TestConfig"

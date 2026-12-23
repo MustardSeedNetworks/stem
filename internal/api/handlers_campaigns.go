@@ -201,9 +201,9 @@ func (s *Server) planCampaign(
 		}
 		// The paired reflector answers it, whichever device's turn it is, so
 		// every device would get that reflector's result.
-		if step.TestType == certify.TestRFC2889Broadcast {
+		if certify.NeedsPairing(step.TestType) {
 			return none, request, apierr.Invalid("tests",
-				"A campaign cannot run the broadcast test: only the paired reflector answers it, not each device.",
+				"A campaign cannot run "+step.TestType+": only the paired reflector answers it, not each device.",
 				"Leave it out here, and run it by itself on the Certify page.")
 		}
 	}
