@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -85,7 +86,7 @@ func pairedWith(t *testing.T, f *broadcastReflector) pairing.Code {
 	}
 	store := pairing.NewStore(t.TempDir(), securedir.Options{})
 	host := refsession.NewHost(refsession.HostConfig{
-		Limits:   refsession.Limits{RateMbps: 1000, Duration: time.Hour, Streams: 1},
+		Limits:   refsession.Limits{RateMbps: maxSessionMbps, Duration: time.Hour, Streams: 1},
 		Observer: sessions,
 		Prepare:  sessions.prepare,
 		Stream:   func(context.Context, *refsession.Session, net.Conn) {},
@@ -184,6 +185,67 @@ func TestAReflectorThatCannotStopAnsweringIsStopped(t *testing.T) {
 	_ = client.Close()
 	eventually(t, "still running, and answering", func() bool { return !f.IsRunning() })
 }
+
+// An operator can type one address and be paired with a reflector at another. The
+// result is recorded under the address typed, so only the reflector there counts.
+func TestABroadcastSessionOpensAtTheRunsPeer(t *testing.T) {
+	interfaces, err := net.Interfaces()
+	if err != nil {
+		t.Fatal(err)
+	}
+	wired := slices.IndexFunc(interfaces, func(i net.Interface) bool { return len(i.HardwareAddr) == 6 })
+	if wired < 0 {
+		t.Skip("no interface has a MAC address to send from")
+	}
+	paired, other := &broadcastReflector{}, &broadcastReflector{}
+	code, otherCode := pairedWith(t, paired), pairedWith(t, other)
+	port := func(c pairing.Code) string {
+		_, p, splitErr := net.SplitHostPort(c.Address)
+		if splitErr != nil {
+			t.Fatal(splitErr)
+		}
+		return p
+	}
+	run := func(t *testing.T, address string) (*countingExecutor, error) {
+		t.Helper()
+		s := &Server{pairings: pairing.NewStore(t.TempDir(), securedir.Options{})}
+		s.broadcastSession = s.openBroadcastSession
+		saved := code
+		saved.Address = address
+		if saveErr := s.pairings.SaveReflector(saved); saveErr != nil {
+			t.Fatal(saveErr)
+		}
+		exec := &countingExecutor{}
+		_, runErr := s.executeOne(exec, certify.TestRFC2889Broadcast, &modtypes.TestConfig{
+			Interface: interfaces[wired].Name, Peer: "127.0.0.1", Params: map[string]any{"frame_size": uint32(64)},
+		})
+		return exec, runErr
+	}
+
+	// The code was made for an address that is not this run's peer.
+	if exec, runErr := run(t, net.JoinHostPort("192.0.2.77", port(code))); runErr != nil || exec.ran != 1 {
+		t.Errorf("the paired reflector is at the peer: ran %d times, %v", exec.ran, runErr)
+	}
+	exec, runErr := run(t, net.JoinHostPort("192.0.2.77", port(otherCode)))
+	if exec.ran != 0 {
+		t.Error("another reflector is at the peer, and the test ran")
+	}
+	if text := stepFailureText(runErr); !strings.Contains(text, "127.0.0.1 is not the one you paired with") {
+		t.Errorf("another reflector is at the peer: %q", text)
+	}
+	if other.answering() != (refsession.FrameKey{}) {
+		t.Error("the other reflector was given a session")
+	}
+}
+
+// countingExecutor counts the tests that were started.
+type countingExecutor struct{ ran int }
+
+func (e *countingExecutor) Execute(string, *modtypes.TestConfig) (*modtypes.Result, error) {
+	e.ran++
+	return &modtypes.Result{}, nil
+}
+func (*countingExecutor) Close() {}
 
 // endedSession is over before the test it was opened for.
 type endedSession struct{ closed bool }

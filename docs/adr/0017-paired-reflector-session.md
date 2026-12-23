@@ -76,6 +76,10 @@ secret. On a mismatch it sends nothing, ends the test in an error, and shows:
 
 It offers no way to continue with the new certificate.
 
+The test master opens the session at the run's peer address, not at the address in
+the code. The result is recorded under the peer, so the reflector with this
+certificate has to be there. If another device is, nothing is measured.
+
 ### The control connection
 
 - TLS 1.3 only, on TCP port 3842 of the reflector, open only while pairing is on.
