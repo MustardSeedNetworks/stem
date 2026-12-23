@@ -563,8 +563,10 @@ func (dp *Dataplane) AnswerBroadcasts(key [16]byte, peer net.HardwareAddr, lasts
 	if lasts <= 0 {
 		return errors.New("the session is already over")
 	}
-	address, mark := C.CBytes(peer), C.CBytes(key[:])
+	address := C.CBytes(peer)
 	defer C.free(address)
+	marks := key[:]
+	mark := C.CBytes(marks)
 	defer C.free(mark)
 	return dp.setBroadcastSession((*C.uint8_t)(address), (*C.uint8_t)(mark), C.uint64_t(lasts))
 }
