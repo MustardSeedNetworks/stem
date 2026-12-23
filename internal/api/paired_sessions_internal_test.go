@@ -16,9 +16,12 @@ import (
 
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 
+	"github.com/MustardSeedNetworks/stem/internal/device"
+	"github.com/MustardSeedNetworks/stem/internal/netif"
 	"github.com/MustardSeedNetworks/stem/internal/pairing"
 	reflectorDP "github.com/MustardSeedNetworks/stem/internal/reflector/dataplane"
 	"github.com/MustardSeedNetworks/stem/internal/refsession"
+	"github.com/MustardSeedNetworks/stem/internal/runstore"
 	"github.com/MustardSeedNetworks/stem/internal/services/certify"
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 	"github.com/MustardSeedNetworks/stem/internal/tcptest"
@@ -213,11 +216,11 @@ func TestAPairedSessionNeedsTheReflectorAtThePeer(t *testing.T) {
 				}
 				paired := pairing.DevicePairing{Fingerprint: code.Fingerprint, Port: port, Secret: code.Secret}
 				s := &Server{}
-				s.reflectorSession = func(testType string, cfg *modtypes.TestConfig) (pairedSession, error) {
+				s.reflectorSession = func(_ runDevice, testType string, cfg *modtypes.TestConfig) (pairedSession, error) {
 					return s.openSessionWith(paired, testType, cfg)
 				}
 				exec := &countingExecutor{}
-				_, runErr := s.executeOne(exec, testType, &modtypes.TestConfig{
+				_, runErr := s.executeOne(exec, runDevice{}, testType, &modtypes.TestConfig{
 					Interface: iface, Peer: "127.0.0.1",
 					Params: map[string]any{"frame_size": uint32(64), "bottleneck_mbps": 100.0},
 				})
@@ -295,9 +298,9 @@ func (*recordingExecutor) Close()    {}
 // the switch losing them.
 func TestATestWhoseSessionEndedHasNoResult(t *testing.T) {
 	session := &endedSession{}
-	s := &Server{reflectorSession: func(string, *modtypes.TestConfig) (pairedSession, error) { return session, nil }}
+	s := &Server{reflectorSession: func(runDevice, string, *modtypes.TestConfig) (pairedSession, error) { return session, nil }}
 	exec := &recordingExecutor{cancelled: make(chan struct{})}
-	result, err := s.executeOne(exec, certify.TestRFC2889Broadcast, &modtypes.TestConfig{Params: map[string]any{}})
+	result, err := s.executeOne(exec, runDevice{}, certify.TestRFC2889Broadcast, &modtypes.TestConfig{Params: map[string]any{}})
 	if result != nil || err == nil || !strings.Contains(stepFailureText(err), "code replaced") {
 		t.Errorf("result %v, err %v; want no result and the reason", result, err)
 	}
@@ -311,6 +314,201 @@ func TestAnUnreachableReflectorMayBeAWrongPeer(t *testing.T) {
 	failure := classifyRunFailure(sessionRefused(context.DeadlineExceeded, "192.0.2.10:3842"))
 	if !strings.Contains(failure.Hint, "Check that the peer is the paired reflector's address") {
 		t.Errorf("hint %q", failure.Hint)
+	}
+}
+
+// stepExecutor does something in each test of a run.
+type stepExecutor struct{ step func() }
+
+func (e stepExecutor) Execute(string, *modtypes.TestConfig) (*modtypes.Result, error) {
+	e.step()
+	return &modtypes.Result{Verdict: modtypes.VerdictPass}, nil
+}
+func (stepExecutor) Close() {}
+
+// twoDevices is a test master with Oslo and Bergen, each paired with a reflector
+// of its own that checks the secret and has its own certificate.
+type twoDevices struct {
+	s            *Server
+	iface        string
+	oslo, bergen device.Device
+	codes        map[string]pairing.Code // by device ID
+	opened       []string                // the certificate of each session that was opened
+}
+
+func newTwoDevices(t *testing.T) *twoDevices {
+	t.Helper()
+	ifaces, err := netif.DetectInterfaces()
+	if err != nil || len(ifaces) == 0 {
+		t.Skip("no network interface available")
+	}
+	s := newTestServer(t)
+	s.dataplaneAvailability = func() (bool, string) { return true, "" }
+	s.lineRateBps = func(string) uint64 { return 1e9 }
+	d := &twoDevices{s: s, iface: ifaces[0].Name, codes: map[string]pairing.Code{}}
+	d.oslo, d.bergen = d.add(t, "Oslo", "192.0.2.10"), d.add(t, "Bergen", "192.0.2.11")
+	loopback := loopbackInterface(t)
+	s.reflectorSession = func(
+		target runDevice, testType string, cfg *modtypes.TestConfig,
+	) (pairedSession, error) {
+		// Both reflectors are on this computer, told apart by the port they were paired at.
+		here := *cfg
+		here.Peer, here.Interface = "127.0.0.1", loopback
+		session, openErr := s.openPairedSession(target, testType, &here)
+		if openErr == nil {
+			d.opened = append(d.opened, target.fingerprint())
+		}
+		return session, openErr
+	}
+	return d
+}
+
+func (d *twoDevices) add(t *testing.T, name, address string) device.Device {
+	t.Helper()
+	saved, err := d.s.devices.Add(device.Target{Name: name, Address: address, Port: 3842})
+	if err != nil {
+		t.Fatal(err)
+	}
+	code := pairedWith(t, &broadcastReflector{})
+	if _, err = d.s.savePairing(saved.ID, code); err != nil {
+		t.Fatal(err)
+	}
+	d.codes[saved.ID] = code
+	return saved
+}
+
+// run sends two TCP tests to peer, does during in the first, and returns the
+// record and what each step came to.
+func (d *twoDevices) run(t *testing.T, peer string, during func()) (runstore.Record, []RunPlanStep) {
+	t.Helper()
+	first := true
+	d.s.UseTestExecutorResolver(func(string) (TestExecutorFactory, bool) {
+		return func(string) (testExecutor, error) {
+			return stepExecutor{step: func() {
+				if first {
+					first = false
+					during()
+				}
+			}}, nil
+		}, true
+	})
+	started, err := d.s.startRun(TestStartRequest{Interface: d.iface, Peer: peer, Tests: []TestStepRequest{
+		{TestType: certify.TestTCPThroughput}, {TestType: certify.TestTCPThroughput},
+	}}, requester{account: "admin"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var record runstore.Record
+	eventually(t, "the run did not end", func() bool {
+		record, err = d.s.runs.Get(started.SuiteID)
+		return err == nil
+	})
+	d.s.statsMu.RLock()
+	defer d.s.statsMu.RUnlock()
+	return record, slices.Clone(d.s.runPlan.Steps)
+}
+
+// A run uses the reflector of the device it was started for, and its record says
+// which device and certificate that was.
+func TestEachDeviceIsTestedWithItsOwnPairing(t *testing.T) {
+	d := newTwoDevices(t)
+	for _, target := range []device.Device{d.oslo, d.bergen} {
+		d.opened = nil
+		record, steps := d.run(t, target.Address, func() {})
+		want := d.codes[target.ID].Fingerprint
+		if !slices.Equal(d.opened, []string{want, want}) {
+			t.Errorf("%s: sessions with %v, want two with %s; steps %+v", target.Name, d.opened, want, steps)
+		}
+		if record.DeviceID != target.ID || record.Fingerprint != want {
+			t.Errorf("%s: recorded device %q with %q", target.Name, record.DeviceID, record.Fingerprint)
+		}
+	}
+}
+
+// The secret is checked too, not only the certificate.
+func TestADeviceWithTheWrongSecretGetsNoSession(t *testing.T) {
+	d := newTwoDevices(t)
+	mixed := d.codes[d.oslo.ID]
+	mixed.Secret = d.codes[d.bergen.ID].Secret
+	if _, err := d.s.savePairing(d.oslo.ID, mixed); err != nil {
+		t.Fatal(err)
+	}
+	_, steps := d.run(t, d.oslo.Address, func() {})
+	if len(d.opened) != 0 || !strings.Contains(steps[0].Error, "does not accept this pairing code") {
+		t.Errorf("sessions %v, step %+v", d.opened, steps[0])
+	}
+}
+
+func TestANewAddressKeepsThePairing(t *testing.T) {
+	d := newTwoDevices(t)
+	move := func(address string) {
+		if _, err := d.s.devices.Update(
+			d.oslo.ID, device.Target{Name: "Oslo", Address: address, Port: 3842},
+		); err != nil {
+			t.Error(err)
+		}
+	}
+	want := d.codes[d.oslo.ID].Fingerprint
+	record, _ := d.run(t, d.oslo.Address, func() { move("192.0.2.20") })
+	if !slices.Equal(d.opened, []string{want, want}) || record.Peer != d.oslo.Address {
+		t.Errorf("moved during the run: sessions %v at %s", d.opened, record.Peer)
+	}
+	d.opened = nil
+	if record, _ = d.run(t, "192.0.2.20", func() {}); record.DeviceID != d.oslo.ID ||
+		!slices.Equal(d.opened, []string{want, want}) {
+		t.Errorf("at the new address: device %q, sessions %v", record.DeviceID, d.opened)
+	}
+}
+
+// Whatever happens to the device during a run, its second step never uses another
+// device's reflector.
+func TestADeviceSwappedDuringTheRunEndsIt(t *testing.T) {
+	for name, change := range map[string]func(d *twoDevices) error{
+		"another device at its address": func(d *twoDevices) error {
+			_, err := d.s.removeDevice(d.oslo.ID)
+			_, moveErr := d.s.devices.Update(
+				d.bergen.ID, device.Target{Name: "Bergen", Address: d.oslo.Address, Port: 3842})
+			return errors.Join(err, moveErr)
+		},
+		"paired with the other's reflector": func(d *twoDevices) error {
+			_, err := d.s.removeDevice(d.bergen.ID)
+			_, pairErr := d.s.savePairing(d.oslo.ID, d.codes[d.bergen.ID])
+			return errors.Join(err, pairErr)
+		},
+		"unpaired": func(d *twoDevices) error { return d.s.pairings.ForgetDevice(d.oslo.ID) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			d := newTwoDevices(t)
+			own := d.codes[d.oslo.ID].Fingerprint
+			record, steps := d.run(t, d.oslo.Address, func() {
+				if err := change(d); err != nil {
+					t.Error(err)
+				}
+			})
+			if !slices.Equal(d.opened, []string{own}) {
+				t.Errorf("SECURITY: sessions with %v, want one with %s", d.opened, own)
+			}
+			if steps[1].Status != stepFailed || steps[1].Error != "The device changed during the run." {
+				t.Errorf("second step = %s %q", steps[1].Status, steps[1].Error)
+			}
+			if record.DeviceID != d.oslo.ID || record.Fingerprint != own || record.Verdict == "pass" {
+				t.Errorf("record = %+v", record.Run)
+			}
+		})
+	}
+}
+
+// Only a run with a paired test has a certificate that proves anything.
+func TestAnUnpairedTestRecordsNoCertificate(t *testing.T) {
+	d := newTwoDevices(t)
+	plan, err := planRun(TestStartRequest{
+		Peer: d.oslo.Address, Tests: []TestStepRequest{{TestType: "rfc2544_throughput"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = d.s.resolveDevice(plan); err != nil || plan.Device.id != d.oslo.ID || plan.Device.fingerprint() != "" {
+		t.Errorf("device %q with %q, %v", plan.Device.id, plan.Device.fingerprint(), err)
 	}
 }
 

@@ -94,6 +94,7 @@ func TestBundleCarriesNoCredential(t *testing.T) {
 		"Authorization: Bearer " + s["descriptor"],
 		"jwt secret is " + s["environment"],
 		"licence " + s["licence file"],
+		"device " + s["device secret"],
 		"setup " + s["first-run token"] + " recovery " + s["recovery token"],
 		"mirror https://deploy:" + s["update source"] + "@mirror.example/stem",
 	}, "\n")

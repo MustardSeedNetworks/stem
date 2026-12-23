@@ -3,6 +3,8 @@
 package support
 
 import (
+	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -150,6 +152,7 @@ func collect(bundle *supportbundle.Bundle, options BundleOptions) error {
 			summary.Unreadable = append(summary.Unreadable, pairing.DevicesDir+": "+pairedErr.Error())
 		}
 		summary.PairedDevices = len(paired)
+		bundle.Secrets(devicePairingSecrets(root, paired)...)
 
 		for _, file := range settingsFiles() {
 			redacted, removed, redactErr := redactSettings(root, file.name, file.everyString)
@@ -217,6 +220,25 @@ func secretFileValues(root *os.Root) []string {
 		}
 	}
 	return values
+}
+
+// devicePairingSecrets returns the secret of each device's pairing, as its file
+// spells it and in hexadecimal.
+func devicePairingSecrets(root *os.Root, names []string) []string {
+	var secrets []string
+	for _, name := range names {
+		_, removed, err := redactSettings(root, name, false)
+		if err != nil {
+			continue
+		}
+		for _, secret := range removed {
+			secrets = append(secrets, secret)
+			if raw, decodeErr := base64.StdEncoding.DecodeString(secret); decodeErr == nil {
+				secrets = append(secrets, hex.EncodeToString(raw))
+			}
+		}
+	}
+	return secrets
 }
 
 // inventory lists the state files present, by name, size and mode.

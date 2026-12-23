@@ -38,7 +38,7 @@ type pairedSession interface {
 // executeOne runs one execution of a step, in a session with the paired reflector
 // when the test needs one (ADR-0017).
 func (s *Server) executeOne(
-	exec testExecutor, testType string, cfg *modtypes.TestConfig,
+	exec testExecutor, target runDevice, testType string, cfg *modtypes.TestConfig,
 ) (*modtypes.Result, error) {
 	if !certify.NeedsPairing(testType) {
 		return exec.Execute(testType, cfg)
@@ -46,7 +46,7 @@ func (s *Server) executeOne(
 	if testType == certify.TestTCPThroughput && certify.BuildTCPConfig(cfg).BottleneckMbps == 0 {
 		cfg.Params["bottleneck_mbps"] = s.lineRateMbps(cfg.Interface)
 	}
-	session, err := s.reflectorSession(testType, cfg)
+	session, err := s.reflectorSession(target, testType, cfg)
 	if err != nil {
 		return nil, err
 	}
@@ -84,17 +84,54 @@ func (s *Server) lineRateMbps(iface string) float64 {
 	return float64(cmp.Or(s.lineRate(iface), unknownLineRate)) / bitsPerMegabit
 }
 
-// openPairedSession asks the reflector paired at the run's peer to serve one
-// execution of a test.
-func (s *Server) openPairedSession(testType string, cfg *modtypes.TestConfig) (pairedSession, error) {
-	paired, err := s.pairingAt(cfg.Peer, cfg.PeerPort)
-	if err != nil {
+// runDevice is the saved device a run was started for, and the pairing it had
+// then. The whole run keeps to both.
+type runDevice struct {
+	id string
+	// paired is nil for a run with no test that needs a session.
+	paired *pairing.DevicePairing
+}
+
+// fingerprint is the certificate the run's paired tests require, "" without one.
+func (d runDevice) fingerprint() string {
+	if d.paired == nil {
+		return ""
+	}
+	return d.paired.Fingerprint
+}
+
+// openPairedSession asks the reflector the run was started for to serve one
+// execution of a test. A device that was removed or paired again since ends the
+// step: its results would be about another reflector.
+func (s *Server) openPairedSession(
+	target runDevice, testType string, cfg *modtypes.TestConfig,
+) (pairedSession, error) {
+	if err := s.unchanged(target); err != nil {
 		return nil, &sessionError{
-			failure: runFailure{Message: "The device at " + cfg.Peer + " is no longer paired.", Hint: pairAgain},
-			cause:   "read the pairing of the device: " + err.Error(),
+			failure: runFailure{
+				Message: "The device changed during the run.",
+				Hint:    "It was removed, or its pairing was changed. Check it on the Devices page, then run the test again.",
+			},
+			cause: "compare the device with the one the run started with: " + err.Error(),
 		}
 	}
-	return s.openSessionWith(paired, testType, cfg)
+	return s.openSessionWith(*target.paired, testType, cfg)
+}
+
+// unchanged compares the pairing with the one the run started with. A device that is
+// removed takes its pairing with it.
+func (s *Server) unchanged(target runDevice) error {
+	if target.paired == nil {
+		return pairing.ErrNotPaired
+	}
+	now, err := s.pairings.Device(target.id)
+	if err != nil {
+		return err
+	}
+	if now != *target.paired {
+		return errors.New("it was paired again")
+	}
+	return nil
 }
 
 func (s *Server) openSessionWith(
@@ -139,23 +176,27 @@ func (s *Server) tcpRequest(cfg *modtypes.TestConfig) refsession.Request {
 	return request
 }
 
-// pairingAt is the pairing of the device saved at the peer. Its certificate, not the
-// address, decides whether the right reflector answers there.
-func (s *Server) pairingAt(peer string, port uint16) (pairing.DevicePairing, error) {
-	target, err := s.devices.At(peer, port)
-	if err != nil {
-		return pairing.DevicePairing{}, err
+// resolveDevice finds the device a run is for, once, before any of the run has
+// started. It refuses a run with a test that needs a paired reflector when none is
+// saved at the peer. The reflector's certificate, not the address, then decides
+// whether the right one answers there.
+func (s *Server) resolveDevice(plan *runPlan) error {
+	needsPairing := slices.ContainsFunc(plan.Steps, func(step RunPlanStep) bool {
+		return certify.NeedsPairing(step.TestType)
+	})
+	target, err := s.devices.At(plan.Peer, plan.PeerPort)
+	if err == nil {
+		plan.Device.id = target.ID
 	}
-	return s.pairings.Device(target.ID)
-}
-
-// requirePairing refuses a run with a test that needs a paired reflector when none
-// is saved at the peer, before any of the run has started.
-func (s *Server) requirePairing(plan *runPlan) error {
-	if !slices.ContainsFunc(plan.Steps, func(step RunPlanStep) bool { return certify.NeedsPairing(step.TestType) }) {
+	if !needsPairing {
 		return nil
 	}
-	_, err := s.pairingAt(plan.Peer, plan.PeerPort)
+	if err == nil {
+		var paired pairing.DevicePairing
+		if paired, err = s.pairings.Device(target.ID); err == nil {
+			plan.Device.paired = &paired
+		}
+	}
 	switch {
 	case err == nil:
 		return nil

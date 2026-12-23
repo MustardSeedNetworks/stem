@@ -973,7 +973,9 @@ run that finished without a verdict, because a test in it has no acceptance
 criteria (RFC 2544 latency and frame loss, the UDP probe, custom
 streams, and the RFC 2889 tests other than forwarding).
 
-A backup holds credentials and the TLS private key. It is written readable by
+A backup holds credentials, the TLS private key and the secret of every
+reflector this Stem is paired with. Whoever has it can use those reflectors until
+their pairing codes are replaced. It is written readable by
 its owner alone and is never overwritten; keep it as you would the data
 directory itself. On Windows, run both commands from an administrator's console;
 the archive opens for you, Administrators and SYSTEM. A restore brings the

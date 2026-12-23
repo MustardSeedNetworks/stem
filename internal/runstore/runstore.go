@@ -67,6 +67,11 @@ type Run struct {
 	Interface   string    `json:"interface,omitempty"`
 	Peer        string    `json:"peer,omitempty"`
 	PeerPort    uint16    `json:"peerPort,omitempty"`
+	// DeviceID is the device that was saved at the peer when the run started.
+	DeviceID string `json:"deviceId,omitempty"`
+	// Fingerprint is the certificate that the run's paired tests required of the
+	// reflector. Without it, nothing proves which reflector answered.
+	Fingerprint string `json:"fingerprint,omitempty"`
 	// StartedBy is the account that started the run, absent for a reflector
 	// the daemon started by itself.
 	StartedBy string `json:"startedBy,omitempty"`

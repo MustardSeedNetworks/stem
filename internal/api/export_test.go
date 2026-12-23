@@ -43,7 +43,7 @@ func PairPeerForTest(t testing.TB, s *Server, address string) {
 	if err = s.pairings.SaveDevice(saved.ID, code); err != nil {
 		t.Fatal(err)
 	}
-	s.reflectorSession = func(string, *modtypes.TestConfig) (pairedSession, error) { return grantedSession{}, nil }
+	s.reflectorSession = func(runDevice, string, *modtypes.TestConfig) (pairedSession, error) { return grantedSession{}, nil }
 }
 
 // AuditRecords captures the default log for the rest of the test and returns
@@ -141,3 +141,6 @@ func (s *Server) ReopenAPITokensForTest(t *testing.T) {
 
 // SetProbeTimeoutForTest changes how long a probe may take.
 func (s *Server) SetProbeTimeoutForTest(d time.Duration) { s.probeTimeout = d }
+
+// PairedDevicesForTest are the IDs that a pairing is kept for.
+func (s *Server) PairedDevicesForTest() ([]string, error) { return s.pairings.Devices() }

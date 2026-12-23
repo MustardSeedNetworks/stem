@@ -21,6 +21,8 @@ export interface StoredRun {
   interface?: string;
   peer?: string;
   peerPort?: number;
+  deviceId?: string;
+  fingerprint?: string;
   startedBy?: string;
   apiToken?: string;
   apiTokenId?: string;

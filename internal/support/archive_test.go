@@ -25,6 +25,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/update"
 
 	"github.com/MustardSeedNetworks/stem/internal/campaign"
+	"github.com/MustardSeedNetworks/stem/internal/device"
 	"github.com/MustardSeedNetworks/stem/internal/license"
 	"github.com/MustardSeedNetworks/stem/internal/pairing"
 	"github.com/MustardSeedNetworks/stem/internal/runstore"
@@ -734,10 +735,44 @@ func TestARestoreLeavesOutAnUnknownPairingFile(t *testing.T) {
 	if got["update.json"] != `{}` {
 		t.Errorf("restored %v, want update.json", keys(got))
 	}
+	slices.Sort(restored.Skipped)
+	if want := []string{"session/devices/a-b.json", "session/reflector.json"}; !slices.Equal(restored.Skipped, want) {
+		t.Errorf("left out %v, want %v", restored.Skipped, want)
+	}
 	for name := range got {
 		if pairing.InDir(name) {
 			t.Errorf("SECURITY: %s was restored", name)
 		}
+	}
+}
+
+// A backup replaces the devices, so the secrets of the ones there were must go.
+func TestARestoreLeavesNoPairingOfADeviceItReplaced(t *testing.T) {
+	trust, err := credstore.ProcessTrust()
+	if err != nil {
+		t.Fatal(err)
+	}
+	pairedWith := func(name string) (string, string) {
+		dir := realTempDir(t)
+		devices, openErr := device.Open(dir)
+		saved, addErr := devices.Add(device.Target{Name: name, Address: "192.0.2.10", Port: 3842})
+		_, code, codeErr := pairing.NewStore(realTempDir(t), trust).Create("192.0.2.10:3842", 0)
+		if err = errors.Join(
+			openErr, addErr, codeErr, pairing.NewStore(dir, trust).SaveDevice(saved.ID, code),
+		); err != nil {
+			t.Fatal(err)
+		}
+		return dir, saved.ID
+	}
+	source, x := pairedWith("X")
+	target, _ := pairedWith("Y")
+	restored, err := support.Restore(bytes.NewReader(backupOf(t, source)), target, restoreTime())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(restored.Previous) })
+	if ids, listErr := pairing.NewStore(target, trust).Devices(); listErr != nil || !slices.Equal(ids, []string{x}) {
+		t.Errorf("SECURITY: pairings %v, %v; want only %s", ids, listErr, x)
 	}
 }
 

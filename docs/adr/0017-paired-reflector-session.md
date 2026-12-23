@@ -258,11 +258,20 @@ serves one session at a time.
   device is paired with. A device whose address changes keeps its pairing.
 - **One reflector is one device.** A code that another device already has is refused,
   and the refusal names that device.
-- **A pairing does not outlive its device.** Pairing and removing hold one lock, and
-  a pairing whose device is gone does not hold its reflector.
+- **A run keeps to one device.** Its device and pairing are read once, when it
+  starts, and its record names both. If the device is removed or paired again during
+  the run, the next paired step fails: "The device changed during the run." A new
+  address does not change the pairing, and the run goes on at the address it started
+  with, where the same certificate is still required.
+- **A pairing does not outlive its device.** Pairing, unpairing and removing hold one
+  lock, and a pairing whose device is gone does not hold its reflector. When Stem
+  starts it deletes the pairings of devices that are not in the list, but only if there
+  is a list and it could be read. "Forget pairing" works for an ID without a device.
 - **A pairing that cannot be read is an error, not "not paired".** The Devices page
   says so, and no test uses it.
-- **Only a browser session can pair,** with the password. No API token can.
+- **Only a browser session can pair or unpair,** and pairing needs the password too.
+  No API token can do either. A token with the run scope can remove a device, and that
+  removes its pairing: it takes access away and gives none.
 
 The test master holds the secret of every reflector it drives. Whoever takes over
 that computer can use all of them, until each code is replaced on its reflector.

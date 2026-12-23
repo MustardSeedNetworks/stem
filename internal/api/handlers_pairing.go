@@ -239,6 +239,11 @@ func pairingHost(host string) (string, *apierr.Error) {
 func (s *Server) handleDevicePairing(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodPut:
+		// First, so that nobody gives a password for what is refused anyway.
+		if !s.hasFeature(license.FeatureCampaigns) {
+			s.sendRouteFeatureGate(w, r, license.FeatureCampaigns)
+			return
+		}
 		s.requireStepUp(s.pairDevice)(w, r)
 	case http.MethodDelete:
 		s.unpairDevice(w, r)
@@ -248,10 +253,6 @@ func (s *Server) handleDevicePairing(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) pairDevice(w http.ResponseWriter, r *http.Request) {
-	if !s.hasFeature(license.FeatureCampaigns) {
-		s.sendRouteFeatureGate(w, r, license.FeatureCampaigns)
-		return
-	}
 	var req DevicePairingRequest
 	if !decodeJSONStrict(w, r, &req, maxPairingBodySize) {
 		return
@@ -294,18 +295,51 @@ func (s *Server) savePairing(id string, code pairing.Code) (device.Device, error
 	}
 }
 
+// unpairDevice deletes the pairing kept under an ID, also when its device is gone
+// or the device list cannot be read: a secret must always be removable.
 func (s *Server) unpairDevice(w http.ResponseWriter, r *http.Request) {
-	target, err := s.devices.Get(r.PathValue("id"))
-	if err != nil {
-		writeError(w, r, s.deviceError(err))
+	id := r.PathValue("id")
+	if !device.IsID(id) {
+		writeError(w, r, s.deviceError(device.ErrNotFound))
 		return
 	}
-	if err = s.pairings.ForgetDevice(target.ID); err != nil {
+	s.devicePairingMu.Lock()
+	defer s.devicePairingMu.Unlock()
+	if err := s.pairings.ForgetDevice(id); err != nil {
 		writeError(w, r, storageError(err, "The removal of the pairing"))
 		return
 	}
+	target, err := s.devices.Get(id)
+	if err != nil {
+		target.ID = id
+	}
 	s.logDeviceChange(r, "device.unpaired", target)
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// removeLeftoverPairings deletes the pairings of devices that are not in the list.
+// Without a list that could be read, nothing says which those are.
+func (s *Server) removeLeftoverPairings() {
+	if !s.devices.Loaded() {
+		return
+	}
+	ids, err := s.pairings.Devices()
+	if err != nil {
+		logging.Error("the pairings cannot be listed", "event", "device.pairings_unreadable", "error", err)
+		return
+	}
+	for _, id := range ids {
+		if _, err = s.devices.Get(id); !errors.Is(err, device.ErrNotFound) {
+			continue
+		}
+		if err = s.pairings.ForgetDevice(id); err != nil {
+			logging.Error("the pairing of a device that is gone could not be removed",
+				"event", "device.pairing_leftover", "deviceId", id, "error", err)
+			continue
+		}
+		logging.Warn("The pairing of a device that is gone was removed",
+			"event", "device.pairing_leftover_removed", "deviceId", id)
+	}
 }
 
 func (s *Server) pairingNotSaved(err error) error {
@@ -328,19 +362,22 @@ func (s *Server) pairingNotSaved(err error) error {
 	).WithField("code")
 }
 
-// devicePairing is what the device list says about a device's pairing, or nil.
+// devicePairing is what the device list says about a device's pairing, or nil. One
+// that cannot be read is logged once, until it can be or is gone.
 func (s *Server) devicePairing(id string) *DevicePairing {
 	kept, err := s.pairings.Device(id)
-	switch {
-	case errors.Is(err, pairing.ErrNotPaired):
-		return nil
-	case err != nil:
-		logging.Error("a device's pairing cannot be read", "event", "device.pairing_unreadable", "deviceId", id,
-			"error", err)
+	if err != nil && !errors.Is(err, pairing.ErrNotPaired) {
+		if _, logged := s.unreadablePairing.LoadOrStore(id, true); !logged {
+			logging.Error("a device's pairing cannot be read", "event", "device.pairing_unreadable", "deviceId", id,
+				"error", err)
+		}
 		return &DevicePairing{Damaged: true}
-	default:
-		return &DevicePairing{Fingerprint: kept.Fingerprint}
 	}
+	s.unreadablePairing.Delete(id)
+	if err != nil {
+		return nil
+	}
+	return &DevicePairing{Fingerprint: kept.Fingerprint}
 }
 
 func invalidPairingCode(err error) *apierr.Error {

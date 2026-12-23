@@ -102,6 +102,7 @@ type Store struct {
 	mu       sync.Mutex
 	devices  []Device
 	unusable error
+	loaded   bool
 }
 
 // Open reads the list kept in dataDir. The Store it returns always answers:
@@ -110,8 +111,16 @@ type Store struct {
 func Open(dataDir string) (*Store, error) {
 	s := &Store{path: filepath.Join(dataDir, FileName)}
 	s.devices, s.unusable = s.load()
+	if s.unusable == nil {
+		_, err := os.Stat(s.path)
+		s.loaded = err == nil
+	}
 	return s, s.unusable
 }
+
+// Loaded reports whether there was a list on disk and it could be read. A device
+// that is not in a missing or unusable list may still be one.
+func (s *Store) Loaded() bool { return s.loaded }
 
 func (s *Store) load() ([]Device, error) {
 	file, err := os.Open(s.path)

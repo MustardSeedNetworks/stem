@@ -24,7 +24,6 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/pairing"
 	"github.com/MustardSeedNetworks/stem/internal/refsession"
 	"github.com/MustardSeedNetworks/stem/internal/services/certify"
-	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 )
 
 const (
@@ -288,8 +287,8 @@ func TestPairingADeviceIsRefused(t *testing.T) {
 	requireActionable(t, c.pair("/api/v1/devices/NONE/pairing", encoded, c.confirmed()),
 		http.StatusNotFound, apierr.NotFound)
 	c.s.licenseManager = nil
-	if w := c.pair(oslo, encoded, c.confirmed()); w.Code < 400 {
-		t.Errorf("without a licence: %d", w.Code)
+	if w := c.pair(oslo, encoded, nil); w.Code != http.StatusUnprocessableEntity {
+		t.Errorf("without a licence: %d, want 422 before the password is asked for", w.Code)
 	}
 	if got := c.listed("Oslo"); got != nil {
 		t.Errorf("paired by a refused request: %+v", got)
@@ -345,6 +344,7 @@ func TestAPairingWithoutItsDeviceDoesNotHoldTheReflector(t *testing.T) {
 }
 
 func TestADamagedPairingIsNotTakenForNone(t *testing.T) {
+	records := AuditRecords(t)
 	s, bearer := stepUpServer(t)
 	saved, err := s.devices.Add(device.Target{Name: "Oslo", Address: "192.0.2.10", Port: 3842})
 	if err != nil {
@@ -356,9 +356,86 @@ func TestADamagedPairingIsNotTakenForNone(t *testing.T) {
 	); err != nil {
 		t.Fatal(err)
 	}
-	list := answered[DeviceList](t, send(t, s, http.MethodGet, "/api/v1/devices", bearer, "", nil))
-	if got := list.Devices[0].Pairing; got == nil || !got.Damaged {
-		t.Errorf("listed as %+v, want it damaged", got)
+	unreadable := func() int { return len(records("device.pairing_unreadable")) }
+	list := func() *DevicePairing {
+		return answered[DeviceList](t,
+			send(t, s, http.MethodGet, "/api/v1/devices", bearer, "", nil)).Devices[0].Pairing
+	}
+	for range 3 {
+		if got := list(); got == nil || !got.Damaged {
+			t.Errorf("listed as %+v, want it damaged", got)
+		}
+	}
+	if got := unreadable(); got != 1 {
+		t.Errorf("logged %d times for three lists, want once", got)
+	}
+	_, code := reflectorCode(t)
+	if _, err = s.savePairing(saved.ID, code); err != nil {
+		t.Fatal(err)
+	}
+	if got := list(); got == nil || got.Damaged {
+		t.Errorf("paired again: %+v", got)
+	}
+	if err = os.WriteFile(filepath.Join(dir, saved.ID+".json"), []byte("{"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if list(); unreadable() != 2 {
+		t.Errorf("damaged again: logged %d times, want 2", unreadable())
+	}
+}
+
+// The secret of a device that is gone can still be deleted by its ID.
+func TestForgettingThePairingOfADeviceThatIsGone(t *testing.T) {
+	c := newPairingClient(t)
+	_, code := reflectorCode(t)
+	if err := c.s.pairings.SaveDevice("GONE", code); err != nil {
+		t.Fatal(err)
+	}
+	if w := send(t, c.s, http.MethodDelete, "/api/v1/devices/GONE/pairing", c.bearer, "", nil); w.Code != http.StatusNoContent {
+		t.Errorf("status %d: %s", w.Code, w.Body)
+	}
+	if _, err := c.s.pairings.Device("GONE"); !errors.Is(err, pairing.ErrNotPaired) {
+		t.Errorf("SECURITY: the secret is still there: %v", err)
+	}
+	requireActionable(t, send(t, c.s, http.MethodDelete, "/api/v1/devices/no-id/pairing", c.bearer, "", nil),
+		http.StatusNotFound, apierr.NotFound)
+}
+
+// At start only the pairings of saved devices are kept, and all of them when no
+// list says which devices there are.
+func TestLeftoverPairingsAreRemovedAtStart(t *testing.T) {
+	list := func(s *Server) string { return filepath.Join(s.dataDir, device.FileName) }
+	for name, tc := range map[string]struct {
+		change func(s *Server) error
+		gone   bool
+	}{
+		"a list that could be read": {func(*Server) error { return nil }, true},
+		"no list":                   {func(s *Server) error { return os.Remove(list(s)) }, false},
+		"a damaged list":            {func(s *Server) error { return os.WriteFile(list(s), []byte("{"), 0o600) }, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s, _ := stepUpServer(t)
+			saved, err := s.devices.Add(device.Target{Name: "Oslo", Address: "192.0.2.10", Port: 3842})
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, own := reflectorCode(t)
+			_, other := reflectorCode(t)
+			if err = errors.Join(
+				s.pairings.SaveDevice(saved.ID, own), s.pairings.SaveDevice("GONE", other), tc.change(s),
+			); err != nil {
+				t.Fatal(err)
+			}
+			if err = s.initStateFromDataDir(); err != nil {
+				t.Fatal(err)
+			}
+			if _, err = s.pairings.Device(saved.ID); err != nil {
+				t.Errorf("the saved device's pairing: %v", err)
+			}
+			if _, err = s.pairings.Device("GONE"); errors.Is(err, pairing.ErrNotPaired) != tc.gone {
+				t.Errorf("the leftover pairing: %v, want it gone: %t", err, tc.gone)
+			}
+		})
 	}
 }
 
@@ -377,7 +454,7 @@ func TestATestThatNeedsPairingLooksForTheDeviceAtThePeer(t *testing.T) {
 		if planErr != nil {
 			t.Fatal(planErr)
 		}
-		if refusal, ok := errors.AsType[*apierr.Error](s.requirePairing(plan)); ok {
+		if refusal, ok := errors.AsType[*apierr.Error](s.resolveDevice(plan)); ok {
 			return refusal.Message
 		}
 		return ""
@@ -393,10 +470,6 @@ func TestATestThatNeedsPairingLooksForTheDeviceAtThePeer(t *testing.T) {
 	_, code, err := pairing.NewStore(t.TempDir(), s.stateTrust).Create("192.0.2.10:3842", 0)
 	if err != nil {
 		t.Fatal(err)
-	}
-	_, err = s.openPairedSession(certify.TestTCPThroughput, &modtypes.TestConfig{Peer: "192.0.2.10", PeerPort: 3842})
-	if text := stepFailureText(err); text != "The device at 192.0.2.10 is no longer paired." {
-		t.Errorf("a pairing forgotten during the run: %q", text)
 	}
 	if err = s.pairings.SaveDevice(saved.ID, code); err != nil {
 		t.Fatal(err)
@@ -437,7 +510,8 @@ func TestAPairingOfNoDeviceIsNotUsed(t *testing.T) {
 	); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = s.pairingAt("192.0.2.10", 3842); !errors.Is(err, pairing.ErrNotPaired) {
+	plan := &runPlan{Peer: "192.0.2.10", PeerPort: 3842, Steps: []RunPlanStep{{TestType: certify.TestTCPThroughput}}}
+	if err = s.resolveDevice(plan); !errors.Is(err, pairing.ErrNotPaired) || plan.Device.paired != nil {
 		t.Errorf("the device at that address: %v, want ErrNotPaired", err)
 	}
 }
