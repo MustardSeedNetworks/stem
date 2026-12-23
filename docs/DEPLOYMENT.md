@@ -263,6 +263,11 @@ means that it did not.
   is refused until you stop the reflector.
 - The broadcast test cannot be part of a campaign. Only the reflector this Stem
   is paired with answers it, so it says nothing about the other devices.
+- A campaign can be given one start time, up to a year ahead. Stem starts it with
+  no browser open. If Stem is not running then, or cannot start it within a
+  minute, for example because another test is running, the campaign is `missed`
+  and says why. It is not run late. The devices are the ones saved when you
+  planned it: changing the list later does not change it.
 - Cancelling a campaign, or stopping its test, ends it: the device whose turn it
   was is `interrupted` and the ones after it are `not_run`. The same happens
   when Stem stops. A campaign does not go on after a restart.
@@ -272,9 +277,12 @@ means that it did not.
 
 Stem keeps the newest 100 campaigns in `campaigns/` under the data directory.
 Each holds what every device came to, so it can still be read when the runs it
-names are gone. `stem backup` includes them, and `stem restore` adds them to the
-ones on the host. Deleting a campaign leaves its runs in the history. If the folder cannot be read or written, Stem logs
-`event=campaign.history_unreadable` or `event=campaign.save_failed`.
+names are gone. `stem backup` includes the ones that have started, and `stem
+restore` adds them to the ones on the host. One that has yet to start is left
+out: an old backup could bring back a campaign you cancelled since. Deleting a
+campaign leaves its runs in the history. If the folder cannot be read or
+written, Stem logs `event=campaign.history_unreadable` or
+`event=campaign.save_failed`.
 
 ### API tokens
 

@@ -48,8 +48,9 @@ func tokenRoutesAllowed() map[string]apitoken.Scope {
 		"POST /api/v1/test/start":            apitoken.Run,
 		"POST /api/v1/test/stop":             apitoken.Run,
 		"GET /api/v1/report-key":             apitoken.Read,
-		// It changes nothing: the names a report prints do not belong in a URL.
-		"POST /api/v1/runs/{id}/report": apitoken.Read,
+		// They change nothing: the names a report prints do not belong in a URL.
+		"POST /api/v1/runs/{id}/report":      apitoken.Read,
+		"POST /api/v1/campaigns/{id}/report": apitoken.Read,
 	}
 }
 

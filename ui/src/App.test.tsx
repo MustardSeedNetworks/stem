@@ -83,7 +83,7 @@ const TEST_ROUTES = [
   '/tests/measure',
   '/tests/certify',
 ];
-const OTHER_ROUTES = ['/reflector', '/devices', '/results'];
+const OTHER_ROUTES = ['/reflector', '/devices', '/campaigns', '/results'];
 
 // Loaded up front, so no test waits on a lazy import's first transform.
 beforeAll(async () => {
@@ -183,7 +183,7 @@ describe('the shell follows the route and the role', () => {
   // A stem runs in one role at a time, so the rail offers only that role's
   // pages and `/` lands on the first of them (#2178).
   it.each([
-    ['test_master', [...TEST_ROUTES, '/devices', '/results'], '/tests/benchmark'],
+    ['test_master', [...TEST_ROUTES, '/devices', '/campaigns', '/results'], '/tests/benchmark'],
     ['reflector', ['/reflector', '/results'], '/reflector'],
   ] as const)('gives a %s only its own pages', async (role, pages, landing) => {
     await open('/', role);
@@ -260,9 +260,14 @@ describe('help for the page it is opened on', () => {
     '/tests/measure': 'UDP Probe',
     '/tests/certify': 'TSN Round-Trip Latency Test',
     '/devices': 'Devices',
+    '/campaigns': 'Campaigns',
     '/results': 'Results',
   };
-  const SPANISH: Record<string, string> = { Devices: 'Dispositivos', Results: 'Resultados' };
+  const SPANISH: Record<string, string> = {
+    Campaigns: 'Campañas',
+    Devices: 'Dispositivos',
+    Results: 'Resultados',
+  };
   const cases = ['en', 'es'].flatMap((language) =>
     Object.entries(TOPICS).map(
       ([path, topic]) => [language, path, (language === 'es' && SPANISH[topic]) || topic] as const,

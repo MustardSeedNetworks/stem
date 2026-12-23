@@ -40,7 +40,9 @@ it; a daemon started from another working directory keeps its own.
 
 The archive holds credentials and a private key and is written owner-only. It
 is never overwritten, and the instance lock and the first-run and recovery
-tokens are not in it. Two backups of unchanged state are byte-identical.
+tokens are not in it. Nor are API tokens, or campaigns that have yet to start:
+an old backup could bring back one you revoked or cancelled since. Two backups
+of unchanged state are byte-identical.
 
 Flags:`)
 		fs.PrintDefaults()
@@ -72,7 +74,8 @@ func runBackup(output string, extraArgs int, stdout io.Writer) error {
 	}); err != nil {
 		return err
 	}
-	_, _ = fmt.Fprintf(stdout, "State in %s backed up to %s\n", dataDir, output)
+	_, _ = fmt.Fprintf(stdout, "State in %s backed up to %s\n"+
+		"API tokens, and campaigns that have yet to start, are not in it.\n", dataDir, output)
 	return nil
 }
 

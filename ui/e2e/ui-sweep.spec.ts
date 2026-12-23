@@ -1,6 +1,7 @@
 import { skipSetupWizard } from '@mustardseednetworks/ui-shared/e2e/auth';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from './fixtures';
+import { stubCampaigns } from './helpers/campaigns';
 import { freezeStatusRunning, stubInterfaces } from './helpers/daemon';
 import { stubDevices } from './helpers/devices';
 import { PRO_FEATURES, stubLicence } from './helpers/license';
@@ -38,6 +39,7 @@ const RAIL_PAGES: Record<StemRole, readonly string[]> = {
     'nav-tests-measure',
     'nav-tests-certify',
     'nav-devices',
+    'nav-campaigns',
     'nav-results',
   ],
   reflector: ['nav-reflector', 'nav-results'],
@@ -51,7 +53,7 @@ const pathOf = (navId: string) => `/${navId.replace(/^nav-/, '').replaceAll('-',
  * export history. Each is driven by its own spec: Run by module-page-run,
  * mef-full-test and rfc2544-subtest-selection; Stop by stop-outcome and
  * reflector-run; the role switch by role-chip-backend; export by
- * history-export; removing a device by devices; delete and clear by the named
+ * history-export; removing a device by devices, a campaign's by campaigns; delete and clear by the named
  * test below.
  */
 const NOT_CRAWLED =
@@ -119,6 +121,7 @@ async function prepare(page: Page, role: StemRole, state: SweepState) {
     await freezeStatusRunning(page, role === 'reflector' ? 'reflect' : 'rfc2544_throughput');
   }
   await stubDevices(page);
+  await stubCampaigns(page);
   return stubRunHistory(page, [...STORED_RUNS]);
 }
 
@@ -294,6 +297,10 @@ async function expectState(page: Page, path: string, state: SweepState): Promise
     if (state === 'free') return [];
     const pressable = [/^button:button\|device-add\|/, /^button:button\|device-edit-oslo\|/];
     return state === 'idle' ? [...pressable, /^button:button\|device-probe-oslo\|/] : pressable;
+  }
+  if (path === '/campaigns') {
+    await expect(page.getByTestId('campaigns-table')).toBeVisible();
+    return [/^input:checkbox\|campaign-device-oslo\|/, /^input:radio\|campaign-later\|/, /^tr\|/];
   }
   await expect(page.getByTestId('history-table')).toBeVisible();
   return [/^tr\|/, /^input:radio\|\|/];

@@ -232,6 +232,7 @@ type Server struct {
 	devices           *device.Store                       // The reflectors an operator saved
 	probeTimeout      time.Duration                       // Ends a probe that hangs; a field so tests need not wait for it
 	campaigns         *campaign.Store                     // Campaigns, kept on disk
+	campaignMu        sync.Mutex                          // Held while a scheduled campaign is started, cancelled or deleted
 	activeCampaign    atomic.Pointer[activeCampaign]      // The campaign in progress, nil when there is none
 	background        *BackgroundComponents               // Run-scoped long-lived goroutines (reflector-stats SSE publisher); ordered Start/Stop (background.go)
 
@@ -789,15 +790,16 @@ func (s *Server) Shutdown() error {
 	ctx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 	defer cancel()
 
-	// End a campaign first: it would start the next device.
-	s.endCampaign(ctx, "", errCampaignShutdown)
-
 	// Stop Run-scoped background goroutines first and wait for them to exit,
 	// so the reflector-stats publisher stops reading the reflector executor
 	// before we tear it down below. No-op when Run was never called.
 	if s.background != nil {
 		s.background.Stop()
 	}
+
+	// End a campaign before its test is stopped: it would start the next device.
+	// The scheduler, which could start another, has just been stopped.
+	s.endCampaign(ctx, "", errCampaignShutdown)
 
 	// Withdraw the local CLI credential before anything else: a descriptor
 	// that outlives the daemon points a CLI at whatever binds the port next.

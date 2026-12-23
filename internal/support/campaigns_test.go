@@ -5,6 +5,7 @@ package support_test
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"path/filepath"
 	"testing"
 	"time"
@@ -45,6 +46,15 @@ func TestCampaignsSurviveABackupAndRestore(t *testing.T) {
 	putCampaign(t, source, "BACKED-UP")
 	writeTree(t, source, map[string]string{"update.json": `{}`})
 	putCampaign(t, target, "SINCE")
+	planned := campaign.Campaign{
+		ID:      "PLANNED",
+		Status:  campaign.Scheduled,
+		StartAt: time.Now().Add(time.Hour),
+		Tests:   campaign.Plan{RawMessage: json.RawMessage(`[]`)},
+	}
+	if err := openCampaigns(t, source).Put(planned); err != nil {
+		t.Fatal(err)
+	}
 
 	var archive bytes.Buffer
 	if err := support.Backup(source, &archive); err != nil {
@@ -54,6 +64,9 @@ func TestCampaignsSurviveABackupAndRestore(t *testing.T) {
 		t.Fatal(err)
 	}
 	restored := openCampaigns(t, target)
+	if _, err := restored.Get("PLANNED"); !errors.Is(err, campaign.ErrNotFound) {
+		t.Errorf("a campaign that had yet to start: %v, want it left out of the backup", err)
+	}
 	for _, id := range []string{"BACKED-UP", "SINCE"} {
 		if c, err := restored.Get(id); err != nil || c.Status != campaign.Completed {
 			t.Errorf("campaign %s after the restore: %+v, %v", id, c.Summary, err)

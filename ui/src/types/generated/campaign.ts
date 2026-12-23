@@ -10,7 +10,7 @@
  */
 export interface Campaign {
   id: string;
-  status: 'running' | 'completed' | 'cancelled' | 'interrupted';
+  status: 'scheduled' | 'missed' | 'running' | 'completed' | 'cancelled' | 'interrupted';
   verdict?: 'pass' | 'fail' | 'inconclusive' | 'error';
   reason?: string;
   startAt: string;

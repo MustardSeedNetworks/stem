@@ -370,6 +370,13 @@
         "techDef": "Run switch, path and TSN tests against configured thresholds. The module name does not imply third-party certification.",
         "laymanDef": "Run switch, path and TSN tests against configured thresholds. The module name does not imply third-party certification."
       },
+      "campaigns": {
+        "term": "Campaigns",
+        "fullName": "One test plan, several devices",
+        "category": "Stem",
+        "techDef": "One test plan run against several saved devices, one at a time. A device that does not answer a short probe is asked once more at the end. The campaign passes only if every device was tested and passed. Each device is known by its address only.",
+        "laymanDef": "The same tests for a list of far ends, one after the other, now or at a time you set, with one result and one report."
+      },
       "devices": {
         "term": "Devices",
         "fullName": "Saved devices",

@@ -131,6 +131,7 @@ describe('rail <-> header label agreement', () => {
         '/tests/measure': 'UDP probe',
         '/tests/certify': 'Compliance (RFC 2889 / TSN)',
         '/devices': 'Devices',
+        '/campaigns': 'Campaigns',
         '/results': 'Results',
       },
     ],
@@ -144,6 +145,7 @@ describe('rail <-> header label agreement', () => {
         '/tests/measure': 'Sonda UDP',
         '/tests/certify': 'Conformidad (RFC 2889 / TSN)',
         '/devices': 'Dispositivos',
+        '/campaigns': 'Campañas',
         '/results': 'Resultados',
       },
     ],
@@ -186,6 +188,7 @@ describe('usePages — lazy routes', () => {
     '/tests/trafficgen': () => import('./pages/TrafficGenPage'),
     '/tests/measure': () => import('./pages/MeasurePage'),
     '/tests/certify': () => import('./pages/CertifyPage'),
+    '/campaigns': () => import('./pages/CampaignsPage'),
     '/devices': () => import('./pages/DevicesPage'),
     '/results': () => import('./pages/HistoryPage'),
   };
@@ -195,6 +198,7 @@ describe('usePages — lazy routes', () => {
     '/tests/trafficgen': 'TrafficGenPage',
     '/tests/measure': 'MeasurePage',
     '/tests/certify': 'CertifyPage',
+    '/campaigns': 'CampaignsPage',
     '/devices': 'DevicesPage',
     '/results': 'HistoryPage',
   };

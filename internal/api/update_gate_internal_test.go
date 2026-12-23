@@ -339,7 +339,7 @@ func TestAWaitingUpdateComesBeforeTheNextCampaign(t *testing.T) {
 	request := rollback()
 	request.RequestedAt = time.Now().Add(-time.Minute).UTC()
 	ask(t, s, request)
-	_, err := s.startCampaign(waitingCampaign("LATE"), TestStartRequest{}, requester{})
+	_, err := s.launchCampaign(waitingCampaign("LATE"), TestStartRequest{}, requester{})
 	assertRefusedForUpdate(t, s, "LATE", err)
 	if left, found := readRequest(t, s.dataDir); !found || !left.RequestedAt.Equal(request.RequestedAt) {
 		t.Errorf("the request is now %+v (found %v), want it untouched: the start took the run lock", left, found)
@@ -352,7 +352,7 @@ func TestAnUpdateAskedForDuringTheStartComesFirst(t *testing.T) {
 	s.statsMu.Lock() // the start has the run lock and waits here for the runs
 	started := make(chan error, 1)
 	go func() {
-		_, err := s.startCampaign(waitingCampaign("RACE"), TestStartRequest{}, requester{})
+		_, err := s.launchCampaign(waitingCampaign("RACE"), TestStartRequest{}, requester{})
 		started <- err
 	}()
 	for deadline := time.Now().Add(5 * time.Second); !s.runActive() && time.Now().Before(deadline); {

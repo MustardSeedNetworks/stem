@@ -26,6 +26,9 @@ vi.mock('./pages/MeasurePage', () => ({
 vi.mock('./pages/CertifyPage', () => ({
   CertifyPage: () => <div data-testid="stub-certify" />,
 }));
+vi.mock('./pages/CampaignsPage', () => ({
+  CampaignsPage: () => <div data-testid="stub-campaigns" />,
+}));
 vi.mock('./pages/DevicesPage', () => ({
   DevicesPage: () => <div data-testid="stub-devices" />,
 }));
@@ -41,6 +44,7 @@ describe('usePages components', () => {
     ['/tests/trafficgen', 'stub-trafficgen'],
     ['/tests/measure', 'stub-measure'],
     ['/tests/certify', 'stub-certify'],
+    ['/campaigns', 'stub-campaigns'],
     ['/devices', 'stub-devices'],
     ['/results', 'stub-history'],
   ])('%s renders its own page', async (path, testId) => {

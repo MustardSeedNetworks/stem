@@ -1,0 +1,51 @@
+# Network test report for several devices
+[inconclusive] NOT RUN | Stem was not running at the start time.
+0 of 1 devices were tested and passed.
+
+## Summary
+
+
+Device | Address and UDP port | Result
+1. Oslo | 192.0.2.20:3842 | NOT RUN
+
+Each device is known by its address only. The tests do not prove which reflector answered there.
+
+## Job details
+Customer: Example Clinic
+Site: Riverside
+Circuit: EX-10452
+Technician: A. Example
+
+Typed in by the person who made this report. Stem does not check them.
+
+## Campaign details
+Planned start: 2026-12-22 22:00:00 UTC-07:00
+Ended: 2026-12-22 22:30:00 UTC-07:00
+Signed-in account: admin
+Interface: enp3s0
+Stem version: 0.56.0, commit 0000000
+Campaign ID: CAMPAIGN1
+
+The devices were tested one after the other, with the same test plan. A device that did not answer a short probe was asked once more at the end.
+
+## Device 1
+[inconclusive] NOT RUN | Stem was not running at the start time.
+Name: Oslo
+Reflector: 192.0.2.20, port 3842 (address only: the test does not prove which reflector answered)
+Probes before the test: 0
+
+## What these tests do not show
+
+UDP over IPv4. No test opens a TCP connection or sends Ethernet OAM.
+
+Every delay is a round trip, and every loss may be on the way out or on the way back.
+
+## Signature
+Signed by: The Stem that holds the campaign record
+Key fingerprint (SHA-256): AA:BB:CC
+Campaign record (SHA-256): 28dc714cc2bf1933cbf21f481e228d317fcfd17750bc3fe3e94f0e74478323d1
+To check this file: stem report verify FILE
+
+The signature shows that this file has not changed since the Stem signed it. It does not show that the measurement is right, or who ran the test. A PDF reader reports the signer as unknown, because each Stem makes its own key: compare the fingerprint with the one the Stem's owner gives you.
+
+Signed by the Stem that holds the campaign record | Page 1 of 2

@@ -254,6 +254,27 @@ func (s *Store) indexLocked(id string) (int, error) {
 	return at, nil
 }
 
+// Check refuses a target that the list would not take, or would store in another
+// form. Whether another device has the same name or address is not its concern.
+func Check(target Target) error {
+	stored, err := check(target, nil, "")
+	if err == nil && stored != target {
+		err = ErrAddress
+	}
+	return err
+}
+
+// checkName refuses a name that is empty, too long, or holds anything but
+// printable characters: a line break or a change of text direction could make a
+// list or a report say something else.
+func checkName(name string) error {
+	if name == "" || utf8.RuneCountInString(name) > MaxNameLength ||
+		strings.ContainsFunc(name, func(r rune) bool { return r == utf8.RuneError || !unicode.IsPrint(r) }) {
+		return ErrName
+	}
+	return nil
+}
+
 // oneHost reports whether an IPv4 address can be that of another host. The
 // blocks 0.0.0.0/8 and 240.0.0.0/4, broadcast included, are no host's.
 func oneHost(address netip.Addr) bool {
@@ -265,9 +286,8 @@ func oneHost(address netip.Addr) bool {
 // the ID self does not count as another one.
 func check(target Target, devices []Device, self string) (Target, error) {
 	target.Name = strings.TrimSpace(target.Name)
-	if target.Name == "" || utf8.RuneCountInString(target.Name) > MaxNameLength ||
-		strings.ContainsFunc(target.Name, func(r rune) bool { return r == utf8.RuneError || !unicode.IsPrint(r) }) {
-		return Target{}, ErrName
+	if err := checkName(target.Name); err != nil {
+		return Target{}, err
 	}
 	address, err := netip.ParseAddr(strings.TrimSpace(target.Address))
 	switch {

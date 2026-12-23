@@ -1,0 +1,51 @@
+# Informe de prueba de red de varios dispositivos
+[inconclusive] NO EJECUTADO | Motivo registrado por Stem, en inglés: Stem was not running at the start time.
+Se probaron y se aprobaron 0 de 1 dispositivos.
+
+## Resumen
+
+
+Dispositivo | Dirección y puerto UDP | Resultado
+1. Oslo | 192.0.2.20:3842 | NO EJECUTADO
+
+Cada dispositivo se conoce solo por su dirección. Las pruebas no demuestran qué reflector respondió en ella.
+
+## Datos del trabajo
+Cliente: Example Clinic
+Sede: Riverside
+Circuito: EX-10452
+Técnico: A. Example
+
+Escritos por la persona que creó este informe. Stem no los comprueba.
+
+## Datos de la campaña
+Inicio previsto: 2026-12-22 22:00:00 UTC-07:00
+Fin: 2026-12-22 22:30:00 UTC-07:00
+Cuenta con sesión iniciada: admin
+Interfaz: enp3s0
+Versión de Stem: 0.56.0, commit 0000000
+ID de la campaña: CAMPAIGN1
+
+Los dispositivos se probaron uno tras otro, con el mismo plan de pruebas. Al que no respondió a un sondeo breve se le volvió a preguntar una vez al final.
+
+## Dispositivo 1
+[inconclusive] NO EJECUTADO | Motivo registrado por Stem, en inglés: Stem was not running at the start time.
+Nombre: Oslo
+Reflector: 192.0.2.20, puerto 3842 (solo la dirección: la prueba no demuestra qué reflector respondió)
+Sondeos antes de la prueba: 0
+
+## Lo que estas pruebas no demuestran
+
+UDP sobre IPv4. Ninguna prueba abre una conexión TCP ni envía Ethernet OAM.
+
+Cada retardo es de ida y vuelta, y cada pérdida puede ocurrir en la ida o en la vuelta.
+
+## Firma
+Firmado por: El Stem que guarda el registro de la campaña
+Huella de la clave (SHA-256): AA:BB:CC
+Registro de la campaña (SHA-256): 28dc714cc2bf1933cbf21f481e228d317fcfd17750bc3fe3e94f0e74478323d1
+Para comprobar este archivo: stem report verify ARCHIVO
+
+La firma demuestra que este archivo no ha cambiado desde que el Stem lo firmó. No demuestra que la medición sea correcta ni quién hizo la prueba. Un lector de PDF muestra al firmante como desconocido, porque cada Stem crea su propia clave: compare la huella con la que le dé el propietario del Stem.
+
+Firmado por el Stem que guarda el registro de la campaña | Página 1 de 2

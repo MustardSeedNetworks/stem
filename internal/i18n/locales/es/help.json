@@ -370,6 +370,13 @@
         "techDef": "Ejecuta pruebas de conmutadores, rutas y TSN frente a umbrales configurados. El nombre del módulo no implica certificación de terceros.",
         "laymanDef": "Ejecuta pruebas de conmutadores, rutas y TSN frente a umbrales configurados. El nombre del módulo no implica certificación de terceros."
       },
+      "campaigns": {
+        "term": "Campañas",
+        "fullName": "Un plan de pruebas, varios dispositivos",
+        "category": "Stem",
+        "techDef": "Un plan de pruebas para varios dispositivos guardados, uno cada vez. Al que no responde a un sondeo breve se le vuelve a preguntar una vez al final. La campaña se aprueba solo si todos los dispositivos se probaron y se aprobaron. Cada dispositivo se conoce solo por su dirección.",
+        "laymanDef": "Las mismas pruebas para una lista de extremos, uno tras otro, ahora o a la hora que fije, con un resultado y un informe."
+      },
       "devices": {
         "term": "Dispositivos",
         "fullName": "Dispositivos guardados",

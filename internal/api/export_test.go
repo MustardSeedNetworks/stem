@@ -15,6 +15,7 @@ import (
 
 	"github.com/MustardSeedNetworks/stem/internal/apitoken"
 	"github.com/MustardSeedNetworks/stem/internal/auth"
+	"github.com/MustardSeedNetworks/stem/internal/campaign"
 	"github.com/MustardSeedNetworks/stem/internal/ifapproval"
 )
 
@@ -117,5 +118,14 @@ func (s *Server) ReopenAPITokensForTest(t *testing.T) {
 	s.apiTokens = store
 }
 
+// StartDueCampaignsForTest is one look of the scheduler at the start times, at
+// the time given.
+func (s *Server) StartDueCampaignsForTest(now time.Time, refused map[string]string) {
+	s.startDueCampaigns(now, refused)
+}
+
 // SetProbeTimeoutForTest changes how long a probe may take.
 func (s *Server) SetProbeTimeoutForTest(d time.Duration) { s.probeTimeout = d }
+
+// CampaignsForTest exposes the campaigns, to fill them faster than the API does.
+func (s *Server) CampaignsForTest() *campaign.Store { return s.campaigns }

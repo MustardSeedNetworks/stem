@@ -20,6 +20,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/device"
 	"github.com/MustardSeedNetworks/stem/internal/license"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
+	"github.com/MustardSeedNetworks/stem/internal/runreport"
 	"github.com/MustardSeedNetworks/stem/internal/services/certify"
 	"github.com/MustardSeedNetworks/stem/internal/version"
 )
@@ -36,6 +37,8 @@ type CampaignRequest struct {
 	Interface string `json:"interface,omitempty"`
 	// Tests is the plan that runs against each device.
 	Tests []TestStepRequest `json:"tests" jsonschema:"required"`
+	// StartAt is when to start; absent is now.
+	StartAt time.Time `json:"startAt,omitzero"`
 }
 
 // CampaignList is the campaigns, newest first, without their devices.
@@ -65,6 +68,16 @@ func (s *Server) campaignRoutes() []route.Route {
 			Auth:    true,
 			CSRF:    true,
 			Scope:   ScopeRead,
+			Limiter: limitAPI,
+		},
+		{
+			Path:    "/api/v1/campaigns/{id}/report",
+			Handler: s.handleCampaignReport,
+			Methods: []string{http.MethodPost},
+			Auth:    true,
+			CSRF:    true,
+			Feature: license.FeatureReports,
+			Scope:   ScopeReadPost,
 			Limiter: limitAPI,
 		},
 		{
@@ -106,13 +119,16 @@ func (s *Server) handleCampaigns(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSONStrict(w, r, &req, maxRequestBodySize) {
 		return
 	}
-	by := s.startedBy(r)
-	planned, request, err := s.planCampaign(req, by)
+	planned, err := s.planCampaign(req, s.startedBy(r))
 	if err != nil {
 		writeError(w, r, err)
 		return
 	}
-	started, err := s.startCampaign(planned, request, by)
+	start := s.startCampaign
+	if !req.StartAt.IsZero() {
+		start = s.scheduleCampaign
+	}
+	started, err := start(planned)
 	if err != nil {
 		writeError(w, r, err)
 		return
@@ -136,6 +152,8 @@ func (s *Server) handleCampaign(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) deleteCampaign(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
+	s.campaignMu.Lock()
+	defer s.campaignMu.Unlock()
 	if active := s.activeCampaign.Load(); active != nil && active.id == id {
 		writeError(w, r, errCampaignInUse)
 		return
@@ -153,12 +171,45 @@ func (s *Server) deleteCampaign(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// handleCampaignReport answers a campaign that has ended as one signed PDF of
+// all its devices.
+func (s *Server) handleCampaignReport(w http.ResponseWriter, r *http.Request) {
+	options, signer, ok := s.reportOptions(w, r)
+	if !ok {
+		return
+	}
+	end, ok := s.reports.begin(r.Context())
+	if !ok {
+		return // nobody is waiting for the answer
+	}
+	defer end()
+	id := r.PathValue("id")
+	c, err := s.campaigns.Get(id)
+	if err != nil {
+		writeError(w, r, errNoCampaign.WithCause(err))
+		return
+	}
+	doc, err := runreport.BuildCampaign(c, s.runs.Get, options)
+	if errors.Is(err, runreport.ErrNotEnded) {
+		writeError(w, r, errCampaignNotEnded.WithCause(err))
+		return
+	}
+	if err != nil {
+		writeError(w, r, reportError(err))
+		return
+	}
+	if sendReport(w, r, signer, doc) {
+		logging.Info("Campaign report made",
+			"event", "campaign.report_made", "campaignId", id, "user", s.startedBy(r).account)
+	}
+}
+
 // handleCampaignCancel ends a campaign and answers with what it came to.
 func (s *Server) handleCampaignCancel(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	ctx, cancel := context.WithTimeout(r.Context(), campaignCancelWait)
 	defer cancel()
-	ended := s.endCampaign(ctx, id, errCampaignCancelled)
+	ended := s.endCampaign(ctx, id, errCampaignCancelled) || s.cancelScheduled(id)
 	c, err := s.campaigns.Get(id)
 	switch {
 	case err != nil:
@@ -175,55 +226,56 @@ var (
 		"It may have been removed to make room for newer ones. List the campaigns to see those there are.")
 	errCampaignInUse = apierr.New(apierr.Conflict, "The campaign is running, so it cannot be deleted.",
 		"Cancel it first, then delete it.")
+	errCampaignNotEnded = apierr.New(apierr.Conflict, "The campaign has not ended, so there is nothing to report yet.",
+		"Make the report when it has ended.")
 	errCampaignOver = apierr.New(apierr.Conflict, "The campaign is not running, so there is nothing to cancel.",
 		"Read the campaign to see how it ended.")
 )
 
 // planCampaign checks req as a start of its tests would be checked, once, so
 // that a plan no device could run is refused before the first of them.
-func (s *Server) planCampaign(
-	req CampaignRequest, by requester,
-) (campaign.Campaign, TestStartRequest, error) {
+func (s *Server) planCampaign(req CampaignRequest, by requester) (campaign.Campaign, error) {
 	var none campaign.Campaign
 	request := TestStartRequest{Interface: req.Interface, Tests: req.Tests}
 	devices, err := s.campaignDevices(req.DeviceIDs)
 	if err != nil {
-		return none, request, err
+		return none, err
 	}
 	plan, err := planRun(request)
 	if err != nil {
-		return none, request, err
+		return none, err
 	}
 	for _, step := range plan.Steps {
 		if step.Module == moduleReflector {
-			return none, request, apierr.Invalid("tests", "A campaign cannot run the reflector.",
+			return none, apierr.Invalid("tests", "A campaign cannot run the reflector.",
 				"Choose tests that send to a reflector.")
 		}
 		// The paired reflector answers it, whichever device's turn it is, so
 		// every device would get that reflector's result.
 		if step.TestType == certify.TestRFC2889Broadcast {
-			return none, request, apierr.Invalid("tests",
+			return none, apierr.Invalid("tests",
 				"A campaign cannot run the broadcast test: only the paired reflector answers it, not each device.",
 				"Leave it out here, and run it by itself on the Certify page.")
 		}
 	}
 	if request.Interface, err = s.checkRun(request, plan.Steps); err != nil {
-		return none, request, err
+		return none, err
 	}
 	tests, err := json.Marshal(req.Tests)
 	if err != nil {
-		return none, request, fmt.Errorf("encode the campaign's plan: %w", err)
+		return none, fmt.Errorf("encode the campaign's plan: %w", err)
 	}
 	if len(tests) > campaign.MaxPlanBytes {
-		return none, request, apierr.Invalid("tests", "The test plan is too large to keep with a campaign.",
+		return none, apierr.Invalid("tests", "The test plan is too large to keep with a campaign.",
 			"Choose fewer tests.")
 	}
-	now := time.Now().UTC()
+	startAt, err := s.campaignStart(req.StartAt, by)
+	if err != nil {
+		return none, err
+	}
 	return campaign.Campaign{
 		ID:          rand.Text(),
-		Status:      campaign.Running,
-		StartAt:     now,
-		StartedAt:   now,
+		StartAt:     startAt,
 		Interface:   request.Interface,
 		DeviceCount: len(devices),
 		StartedBy:   by.account,
@@ -233,7 +285,7 @@ func (s *Server) planCampaign(
 		StemCommit:  version.GetCommit(),
 		Tests:       campaign.Plan{RawMessage: tests},
 		Devices:     devices,
-	}, request, nil
+	}, nil
 }
 
 // campaignDevices are the saved devices with the given IDs, as they are now:
