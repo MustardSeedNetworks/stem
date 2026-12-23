@@ -211,7 +211,7 @@ func (s *Server) resolveDevice(plan *runPlan) error {
 			plan.Device.paired = &paired
 		} else if !needsPairing && !errors.Is(err, pairing.ErrNotPaired) {
 			// Not a device without a pairing: it must not be tested as one.
-			return storageError(err, "The device's pairing")
+			return pairingUnreadable(err)
 		}
 	}
 	switch {
@@ -227,6 +227,12 @@ func (s *Server) resolveDevice(plan *runPlan) error {
 		return apierr.Wrap(err, apierr.InvalidInput, "This test needs a paired reflector, and the device at "+
 			plan.Peer+" is not paired.", pairAgain).WithField("peer")
 	}
+}
+
+// pairingUnreadable refuses to test a device whose pairing is there and cannot be read.
+func pairingUnreadable(err error) error {
+	return apierr.Wrap(err, apierr.Unavailable, "Stem cannot read this device's pairing, so it was not tested.",
+		"On the Devices page, forget the pairing, then pair the device again.")
 }
 
 // sessionError is why a test had no session with the paired reflector, in words

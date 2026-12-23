@@ -150,7 +150,7 @@ func (s *Server) identify(ctx context.Context, id string, target device.Target) 
 		return "", nil, nil
 	}
 	if err != nil {
-		return "", nil, storageError(err, "The device's pairing")
+		return "", nil, pairingUnreadable(err)
 	}
 	code := paired.At(target.Address)
 	if err = s.reflectorReady(ctx, code); err == nil {

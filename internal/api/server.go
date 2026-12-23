@@ -77,7 +77,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"math"
 	"net"
 	"net/http"
 	"os"
@@ -884,15 +883,6 @@ func (s *Server) UpdateStats(packetsRx, packetsTx, bytesRx, bytesTx uint64, pps,
 	s.stats.BytesSent = bytesTx
 	s.stats.CurrentPPS = pps
 	s.stats.CurrentMbps = mbps
-}
-
-// safeIntToUint16 safely converts an int to uint16.
-// Returns the converted value and true if in range, or 0 and false if out of range.
-func safeIntToUint16(v int) (uint16, bool) {
-	if v < 0 || v > math.MaxUint16 {
-		return 0, false
-	}
-	return uint16(v), true
 }
 
 // ServeHTTP implements [http.Handler] with the exact handler Run serves, so

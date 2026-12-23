@@ -455,3 +455,12 @@ func notBuiltPacketPath() *packetpath.PacketPath {
 	path := packetpath.NotBuilt()
 	return &path
 }
+
+// safeIntToUint16 safely converts an int to uint16.
+// Returns the converted value and true if in range, or 0 and false if out of range.
+func safeIntToUint16(v int) (uint16, bool) {
+	if v < 0 || v > math.MaxUint16 {
+		return 0, false
+	}
+	return uint16(v), true
+}

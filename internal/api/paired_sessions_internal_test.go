@@ -554,8 +554,11 @@ func TestEveryTestOfAPairedDeviceRequiresItsCertificate(t *testing.T) {
 	if err = os.WriteFile(file, []byte("{}"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err = d.s.resolveDevice(plan); err == nil {
-		t.Error("SECURITY: a device with a damaged pairing is tested by its address")
+	if err = d.s.resolveDevice(
+		plan,
+	); err == nil ||
+		!strings.Contains(err.Error(), "cannot read this device's pairing") {
+		t.Errorf("SECURITY: a device with a damaged pairing is tested by its address: %v", err)
 	}
 	dir := t.TempDir()
 	if err = os.WriteFile(filepath.Join(dir, device.FileName), []byte("{"), 0o600); err != nil {
