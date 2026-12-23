@@ -132,8 +132,8 @@ test type has no section, or when a section's verdict does not match the code
 - **Formula:** as `rfc2889_forwarding`. The latency is the minimum, mean and
   maximum of the ten frames.
 - **Verdict:** passes when a throughput was found, fails when none was.
-  Inconclusive when the computer could send no faster. A run whose session with
-  the reflector ends early has no result.
+  Inconclusive when the computer could send no faster, or could itself have caused
+  the loss. A run whose session with the reflector ends early has no result.
 - **Not:** what every other port of the switch receives. A loss may be of the
   broadcast frame or of its unicast answer.
 - **Standard:** RFC 2889 section 5.10, with one receiving port.
