@@ -41,6 +41,7 @@ int main(void)
         return fail("rfc2544_init on lo");
     }
     snprintf(config.interface, sizeof(config.interface), "lo");
+    config.line_rate               = 10000000000ULL; /* The driver of lo reports none. */
     config.y1564.step_duration_sec = 1;
     if (rfc2544_configure(ctx, &config) < 0) {
         rfc2544_cleanup(ctx);

@@ -40,6 +40,9 @@ TEST(jumbo_mtu_falls_back_to_af_packet)
     rfc2544_default_config(&config);
     snprintf(config.interface, sizeof(config.interface), "lo");
     config.frame_size = FRAME_SIZE_9000;
+    /* The driver of lo reports no speed, and nothing is paced against a guess. */
+    ASSERT_EQ(-EINVAL, rfc2544_configure(ctx, &config));
+    config.line_rate = 10000000000ULL;
 
     const uint8_t mac[6] = {0};
     const uint8_t ip[4]  = {127, 0, 0, 1};

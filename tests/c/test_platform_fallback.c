@@ -51,6 +51,7 @@ int main(void)
     rfc2544_config_t config;
     rfc2544_default_config(&config);
     snprintf(config.interface, sizeof(config.interface), "lo");
+    config.line_rate          = 10000000000ULL; /* The driver of lo reports none. */
     config.force_packet       = false;
     config.frame_size         = 128;
     config.trial_duration_sec = 1;
