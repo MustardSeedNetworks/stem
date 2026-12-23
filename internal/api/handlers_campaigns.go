@@ -108,28 +108,31 @@ func (s *Server) handleCampaigns(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSONStrict(w, r, &req, maxRequestBodySize) {
 		return
 	}
+	made, err := s.makeCampaign(r, req)
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	apierr.WriteJSON(w, r, logging.Get(), http.StatusCreated, made)
+}
+
+// makeCampaign starts or plans what r asks for. The answer is written after it: a
+// client that does not read must not hold unattendedMu.
+func (s *Server) makeCampaign(r *http.Request, req CampaignRequest) (campaign.Campaign, error) {
 	s.unattendedMu.RLock()
 	defer s.unattendedMu.RUnlock()
 	by, err := s.requesterOf(r)
 	if err != nil {
-		writeError(w, r, mapAuthError(err))
-		return
+		return campaign.Campaign{}, mapAuthError(err)
 	}
 	planned, err := s.planCampaign(req, by)
 	if err != nil {
-		writeError(w, r, err)
-		return
+		return campaign.Campaign{}, err
 	}
-	start := s.startCampaign
 	if !req.StartAt.IsZero() {
-		start = s.scheduleCampaign
+		return s.scheduleCampaign(planned)
 	}
-	started, err := start(planned)
-	if err != nil {
-		writeError(w, r, err)
-		return
-	}
-	apierr.WriteJSON(w, r, logging.Get(), http.StatusCreated, started)
+	return s.startCampaign(planned)
 }
 
 // handleCampaign answers one campaign, or deletes it. Its stored runs stay.

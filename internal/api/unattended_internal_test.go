@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"sync"
 	"testing"
 	"time"
 
@@ -81,6 +82,59 @@ func TestTakingTheAccountBackEndsWhatWouldGoOnWithoutIt(t *testing.T) {
 			assertPlanned(t, s, campaign.Cancelled, campaign.NotRun)
 			if tokens, listErr := s.apiTokens.List(); listErr != nil || len(tokens) != 0 {
 				t.Errorf("SECURITY: tokens %+v, %v; want none left", tokens, listErr)
+			}
+		})
+	}
+}
+
+// unread is the answer to a client that does not read it until released.
+type unread struct {
+	*httptest.ResponseRecorder
+
+	writing, released chan struct{}
+	once              sync.Once
+}
+
+func (u *unread) Write(b []byte) (int, error) {
+	u.once.Do(func() { close(u.writing) })
+	<-u.released
+	return u.ResponseRecorder.Write(b)
+}
+
+// Whoever holds the old session cannot delay a recovery by not reading an answer.
+func TestAnAnswerNobodyReadsDoesNotHoldUpARecovery(t *testing.T) {
+	expires := time.Now().Add(time.Hour).Format(time.RFC3339)
+	for path, body := range map[string]string{
+		"/api/v1/tokens":    `{"name":"ci","scope":"run","expiresAt":"` + expires + `"}`,
+		"/api/v1/campaigns": `{"deviceIds":["d"],"tests":[{"testType":"udp_probe"}],"startAt":"` + expires + `"}`,
+	} {
+		t.Run(path, func(t *testing.T) {
+			s, bearer := stepUpServer(t)
+			hash, err := password.Hash(adminStateRecovered)
+			if err != nil {
+				t.Fatal(err)
+			}
+			req := postRequest(t, s, path, bearer, body, map[string]string{StepUpHeader: grantedToken(t, s, bearer)})
+			w := &unread{
+				ResponseRecorder: httptest.NewRecorder(), writing: make(chan struct{}), released: make(chan struct{}),
+			}
+			served := make(chan struct{})
+			go func() {
+				defer close(served)
+				s.ServeHTTP(w, req)
+			}()
+			<-w.writing
+			recovered := make(chan error, 1)
+			go func() { recovered <- s.storeRecovered(hash, true) }()
+			select {
+			case err = <-recovered:
+			case <-time.After(5 * time.Second):
+				t.Error("SECURITY: the recovery waits for the client")
+			}
+			close(w.released)
+			<-served
+			if err != nil {
+				t.Error(err)
 			}
 		})
 	}

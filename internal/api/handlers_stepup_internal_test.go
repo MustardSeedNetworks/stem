@@ -41,6 +41,19 @@ func post(
 	headers map[string]string,
 ) *httptest.ResponseRecorder {
 	t.Helper()
+	w := httptest.NewRecorder()
+	s.ServeHTTP(w, postRequest(t, s, path, bearer, body, headers))
+	return w
+}
+
+// postRequest is the request that post serves.
+func postRequest(
+	t *testing.T,
+	s *Server,
+	path, bearer, body string,
+	headers map[string]string,
+) *http.Request {
+	t.Helper()
 	req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Bearer "+bearer)
@@ -54,9 +67,7 @@ func post(
 	for k, v := range headers {
 		req.Header.Set(k, v)
 	}
-	w := httptest.NewRecorder()
-	s.ServeHTTP(w, req)
-	return w
+	return req
 }
 
 func stepUp(t *testing.T, s *Server, bearer, password string) *httptest.ResponseRecorder {

@@ -105,22 +105,31 @@ func (s *Server) createToken(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSONStrict(w, r, &req, maxTokenRequestBody) {
 		return
 	}
+	created, err := s.makeToken(r, req)
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	apierr.WriteJSON(w, r, logging.Get(), http.StatusCreated, created)
+}
+
+// makeToken makes the token that r asks for. The answer is written after it: a
+// client that does not read must not hold unattendedMu.
+func (s *Server) makeToken(r *http.Request, req TokenRequest) (TokenCreated, error) {
 	s.unattendedMu.RLock()
 	defer s.unattendedMu.RUnlock()
 	claims, err := s.extractClaims(r)
 	if err != nil {
-		writeError(w, r, mapAuthError(err))
-		return
+		return TokenCreated{}, mapAuthError(err)
 	}
 	secret, token, err := s.apiTokens.Create(req.Name, req.Scope, req.ExpiresAt)
 	if err != nil {
-		writeError(w, r, apiTokenError(err))
-		return
+		return TokenCreated{}, apiTokenError(err)
 	}
 	logging.Info("API token created", "event", "auth.api_token.created",
 		"username", claims.Username, "tokenId", token.ID, "scope", string(token.Scope), "expires", token.ExpiresAt)
-	w.Header().Set("Cache-Control", "no-store")
-	apierr.WriteJSON(w, r, logging.Get(), http.StatusCreated, TokenCreated{Token: token, Secret: secret})
+	return TokenCreated{Token: token, Secret: secret}, nil
 }
 
 func (s *Server) handleTokenRevoke(w http.ResponseWriter, r *http.Request) {

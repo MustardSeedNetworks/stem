@@ -237,10 +237,14 @@ type Server struct {
 	devices           *device.Store                       // The reflectors an operator saved
 	probeTimeout      time.Duration                       // Ends a probe that hangs; a field so tests need not wait for it
 	campaigns         *campaign.Store                     // Campaigns, kept on disk
-	unattendedMu      sync.RWMutex                        // Shared while an API token or campaign is made, held alone while a new password ends them all
-	campaignMu        sync.Mutex                          // Held while a scheduled campaign is started, cancelled or deleted
-	activeCampaign    atomic.Pointer[activeCampaign]      // The campaign in progress, nil when there is none
-	background        *BackgroundComponents               // Run-scoped long-lived goroutines (reflector-stats SSE publisher); ordered Start/Stop (background.go)
+	// unattendedMu is shared while an API token or a campaign is made, and held
+	// alone while a new password ends them all. A password change already holds the
+	// credential store when it takes it, so nothing under the shared lock may read
+	// or write that store.
+	unattendedMu   sync.RWMutex
+	campaignMu     sync.Mutex                     // Held while a scheduled campaign is started, cancelled or deleted
+	activeCampaign atomic.Pointer[activeCampaign] // The campaign in progress, nil when there is none
+	background     *BackgroundComponents          // Run-scoped long-lived goroutines (reflector-stats SSE publisher); ordered Start/Stop (background.go)
 
 	// reflectorSession opens a session with the paired reflector.
 	reflectorSession func(target runDevice, testType string, cfg *modtypes.TestConfig) (pairedSession, error)
