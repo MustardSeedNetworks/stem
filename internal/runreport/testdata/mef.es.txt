@@ -63,9 +63,9 @@ Sin resultado para: 1518 bytes
 Configuración del servicio MEF: No es una certificación, ni una prueba del EIR, de los perfiles de ancho de banda, de las clases de servicio, del percentil del retardo de trama ni de la variación del retardo entre tramas. Las métricas de MEF son en un solo sentido; estas son de ida y vuelta.
 Rendimiento del servicio MEF: No es una medida de disponibilidad.
 
-UDP sobre IPv4. Ninguna prueba abre una conexión TCP ni envía Ethernet OAM.
+UDP sobre IPv4, salvo Throughput TCP según RFC 6349, que usa TCP. Ninguna prueba envía Ethernet OAM.
 
-Cada retardo es de ida y vuelta, y cada pérdida puede ocurrir en la ida o en la vuelta.
+Cada retardo es de ida y vuelta, y cada pérdida puede ocurrir en la ida o en la vuelta. Throughput TCP según RFC 6349 mide cada sentido por separado, pero sus retardos también son de ida y vuelta.
 
 ## Firma
 Firmado por: El Stem que guarda el registro de la ejecución

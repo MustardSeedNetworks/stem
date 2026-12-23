@@ -54,9 +54,9 @@ The test ran in a session with the paired reflector, which Stem identified by it
 ## What these tests do not show
 RFC 2889 broadcast forwarding: Not what every other port of the switch receives. A loss may be of the broadcast frame or of its unicast answer. If another device re-sends a frame that the switch lost, the frame counts as delivered.
 
-UDP over IPv4. No test opens a TCP connection or sends Ethernet OAM.
+UDP over IPv4, except RFC 6349 TCP throughput, which is TCP. No test sends Ethernet OAM.
 
-Every delay is a round trip, and every loss may be on the way out or on the way back.
+Every delay is a round trip, and every loss may be on the way out or on the way back. RFC 6349 TCP throughput measures each way by itself, but its delays are round trips too.
 
 ## Signature
 Signed by: The Stem that holds the run record

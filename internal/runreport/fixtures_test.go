@@ -13,7 +13,45 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/services"
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 	dp "github.com/MustardSeedNetworks/stem/internal/services/orchestrator/dataplane"
+	"github.com/MustardSeedNetworks/stem/internal/tcptest"
 )
+
+func tcpCriteria() modtypes.Criteria {
+	return modtypes.Criteria{"maxTransferTimeRatio": 1.2, "minEfficiencyPct": 99, "maxBufferDelayPct": 200}
+}
+
+func tcpConfig() api.TestConfig {
+	return api.TestConfig{RFC6349: &api.RFC6349TestConfig{
+		BottleneckMbps: 100, Streams: 4, Duration: 31, WindowBytes: 1048576,
+		MaxTransferTimeRatio: 1.2, MinEfficiencyPct: 99, MaxBufferDelayPct: 200,
+	}}
+}
+
+// tcpResult is a 100 Mbps path of 20 ms that met its limits, but for change.
+func tcpResult(change func(*tcptest.Result)) *tcptest.Result {
+	way := tcptest.Direction{
+		GoodputMbps: 91.2, AchievableMbps: 94.15, TransferTimeRatio: 1.032, BDPBytes: 250000,
+		SenderMeasured: true, EfficiencyPct: 99.98, RetransmittedBytes: 72400, RTTSamples: 124, LoadedRTTMs: 41.3,
+		BufferDelayPct: 106.5, MSS: 1448, PathMTU: 1500, BusyPct: 100, SendBufferBytes: 6000000,
+		ReceiveWindowBytes: 12000000, PerStream: make([]tcptest.StreamResult, 4),
+	}
+	r := &tcptest.Result{
+		BaselineRTTMs: 20, BottleneckMbps: 100, Streams: 4, Upstream: way, Downstream: way,
+		Limits: tcptest.Limits{MaxTransferTimeRatio: 1.2, MinEfficiencyPct: 99, MaxBufferDelayPct: 200},
+	}
+	if change != nil {
+		change(r)
+	}
+	return r
+}
+
+// unmeasuredSender is a direction as a reflector outside Linux sent it.
+func unmeasuredSender(d tcptest.Direction) tcptest.Direction {
+	return tcptest.Direction{
+		GoodputMbps: d.GoodputMbps, AchievableMbps: d.AchievableMbps, TransferTimeRatio: d.TransferTimeRatio,
+		BDPBytes: d.BDPBytes, MSS: d.MSS, PathMTU: d.PathMTU, PerStream: d.PerStream,
+	}
+}
 
 // sized is a measurement of a step that runs several frame sizes, as the API
 // stores it.
@@ -390,6 +428,35 @@ func fixtures() map[string][]measured {
 		}},
 		"mef_perf": {{
 			testType: "mef_perf", config: y1564(0), criteria: mefCriteria(), sizes: []sized{size(1518, mefPerf())},
+		}},
+		"rfc6349_throughput": {{
+			testType: "rfc6349_throughput", config: tcpConfig(), criteria: tcpCriteria(), data: tcpResult(nil),
+		}},
+		"rfc6349_throughput_small_buffer": {{
+			testType: "rfc6349_throughput", config: tcpConfig(), criteria: tcpCriteria(),
+			data: tcpResult(func(r *tcptest.Result) {
+				r.Downstream.GoodputMbps, r.Downstream.TransferTimeRatio = 24.1, 3.91
+				r.Downstream.SendBufferBytes, r.Downstream.SendBufferAtLimit = 131072, true
+			}),
+		}},
+		"rfc6349_throughput_fail": {{
+			testType: "rfc6349_throughput", config: tcpConfig(), criteria: tcpCriteria(),
+			data: tcpResult(func(r *tcptest.Result) {
+				r.Upstream.GoodputMbps, r.Upstream.TransferTimeRatio = 24.1, 3.91
+				r.Upstream.SendBufferBytes, r.Upstream.SendBufferAtLimit = 131072, true
+				r.Downstream.EfficiencyPct, r.Downstream.RetransmittedBytes = 98.94, 3860000
+			}),
+		}},
+		"rfc6349_throughput_one_side": {{
+			testType: "rfc6349_throughput", config: tcpConfig(), criteria: tcpCriteria(),
+			data: tcpResult(func(r *tcptest.Result) { r.Downstream = unmeasuredSender(r.Downstream) }),
+		}},
+		"rfc6349_throughput_ungraded": {{
+			testType: "rfc6349_throughput", config: api.TestConfig{RFC6349: &api.RFC6349TestConfig{}},
+			data: tcpResult(func(r *tcptest.Result) {
+				r.Limits = tcptest.Limits{}
+				r.Downstream.GoodputMbps, r.Downstream.TransferTimeRatio, r.Downstream.Note = 94.9, 0.993, "above"
+			}),
 		}},
 		"pathcheck_throughput": {{
 			testType: "pathcheck_throughput", config: pathConfig(),

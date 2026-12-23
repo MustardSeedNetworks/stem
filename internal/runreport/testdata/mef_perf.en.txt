@@ -48,9 +48,9 @@ Rates are information rates: frame bits, without preamble or gap.
 ## What these tests do not show
 MEF service performance: Not a measure of availability.
 
-UDP over IPv4. No test opens a TCP connection or sends Ethernet OAM.
+UDP over IPv4, except RFC 6349 TCP throughput, which is TCP. No test sends Ethernet OAM.
 
-Every delay is a round trip, and every loss may be on the way out or on the way back.
+Every delay is a round trip, and every loss may be on the way out or on the way back. RFC 6349 TCP throughput measures each way by itself, but its delays are round trips too.
 
 ## Signature
 Signed by: The Stem that holds the run record

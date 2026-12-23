@@ -3,6 +3,7 @@
 package runreport
 
 import (
+	"cmp"
 	"slices"
 	"strings"
 
@@ -128,7 +129,7 @@ func (p *page) missed() string {
 	for _, place := range places {
 		text := p.list(texts[place])
 		if place != "" {
-			text = p.say("miss.at", "what", text, "where", place)
+			text = p.say(cmp.Or(p.placed, "miss.at"), "what", text, "where", place)
 		}
 		sentences = append(sentences, sentence(text))
 	}

@@ -185,13 +185,24 @@ func (s *sent) add(next sent) {
 // sent again.
 func efficiency(out, again uint64) float64 { return share(float64(out-min(again, out)), float64(out)) }
 
-// Judge judges both directions by the operator's limits.
-func (r *Result) Judge() modtypes.Judgement {
+func (r *Result) ways() [2]way {
 	const master, reflector = "this computer", "the reflector"
-	ways := []way{
+	return [2]way{
 		{r.Upstream, r.BaselineRTTMs, "To the reflector", master, reflector},
 		{r.Downstream, r.BaselineRTTMs, "From the reflector", reflector, master},
 	}
+}
+
+// Explained says, to the reflector and from it, whether a computer and not the path
+// explains a transfer time ratio above limit.
+func (r *Result) Explained(limit float64) (bool, bool) {
+	ways := r.ways()
+	return ways[0].explanation(limit) != "", ways[1].explanation(limit) != ""
+}
+
+// Judge judges both directions by the operator's limits.
+func (r *Result) Judge() modtypes.Judgement {
+	ways := r.ways()
 	for _, w := range ways {
 		if w.GoodputMbps <= 0 {
 			return modtypes.NotMeasured("no data arrived in one direction")
@@ -230,17 +241,14 @@ type way struct {
 func (l Limits) judge(w way) (string, string) {
 	needsSender := l.MinEfficiencyPct > 0 || l.MaxBufferDelayPct > 0
 	tooSlow := l.MaxTransferTimeRatio > 0 && w.TransferTimeRatio > l.MaxTransferTimeRatio
-	held := w.heldBack(l.MaxTransferTimeRatio)
+	explanation := w.explanation(l.MaxTransferTimeRatio)
 	switch {
 	case w.SenderMeasured && w.EfficiencyPct < l.MinEfficiencyPct:
 		return fmt.Sprintf("TCP efficiency was %.2f%%, below %g%%", w.EfficiencyPct, l.MinEfficiencyPct), ""
 	case w.SenderMeasured && l.MaxBufferDelayPct > 0 && w.BufferDelayPct > l.MaxBufferDelayPct:
 		return fmt.Sprintf("buffer delay was %.0f%%, above %g%%", w.BufferDelayPct, l.MaxBufferDelayPct), ""
-	case tooSlow && w.SenderMeasured && w.BusyPct < busyEnough:
-		return "", fmt.Sprintf("%s had data on its way for only %.0f%% of the time, so the path was not tested",
-			w.sender, w.BusyPct)
-	case tooSlow && held != "":
-		return "", held
+	case tooSlow && explanation != "":
+		return "", explanation
 	case tooSlow:
 		return fmt.Sprintf("the transfer took %.2f times the ideal, above %g",
 			w.TransferTimeRatio, l.MaxTransferTimeRatio), ""
@@ -251,6 +259,16 @@ func (l Limits) judge(w way) (string, string) {
 	default:
 		return "", ""
 	}
+}
+
+// explanation is what a computer did to cause a transfer time ratio above limit, or
+// nothing when the path did.
+func (w way) explanation(limit float64) string {
+	if w.SenderMeasured && w.BusyPct < busyEnough {
+		return fmt.Sprintf("%s had data on its way for only %.0f%% of the time, so the path was not tested",
+			w.sender, w.BusyPct)
+	}
+	return w.heldBack(limit)
 }
 
 // heldBack says what a computer's own buffer or window did, when that is enough to

@@ -250,12 +250,16 @@ less than 99 % of the target was sent.
   and is too small for the rate at the baseline round trip. The result then names the
   computer and the window to set. A window that is large enough is no excuse, however
   full a slow path's queue made it.
-- **Not:** a delay that somebody adds only while the connection is idle. It raises the
-  baseline, and the buffer delay then looks better than it is.
+- **Long paths:** TCP needs time to reach its rate, so a sound link can miss a
+  transfer time ratio of 1.2 with one connection. On an emulated path of 100 Mbps and
+  100 ms, one connection reached 75 Mbps in 8 s, and iperf3 reached 72. Set a looser
+  limit, a longer transfer or more connections there.
 - **Not:** both directions at the same time, or a search for the path MTU or the
   slowest link: the MTU is the one the operating system uses, and you give the
   link's rate. RFC 6349 subtracts 40 bytes of headers; Stem subtracts what the
-  connection really used, 12 more with TCP timestamps.
+  connection really used, 12 more with TCP timestamps. Nor does it notice a delay
+  that somebody adds only while the connection is idle. That raises the baseline,
+  and the buffer delay then looks better than it is.
 - **Standard:** RFC 6349 sections 3 and 4.
 
 What it covers of RFC 6349:

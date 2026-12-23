@@ -323,6 +323,7 @@ func TestBuildRefusesARecordItCannotRead(t *testing.T) {
 func TestReportSaysHowSureItIsOfTheReflector(t *testing.T) {
 	t.Parallel()
 	broadcast, probe := fixtures()["rfc2889_broadcast"][0], fixtures()["udp_probe"][0]
+	tcp := fixtures()["rfc6349_throughput"][0]
 	failed := record(t, broadcast)
 	failed.Verdict = string(modtypes.VerdictError)
 	noData := regexp.MustCompile(`"data":\{.*?\}`).ReplaceAllString(string(failed.Result), `"data":null`)
@@ -333,7 +334,9 @@ func TestReportSaysHowSureItIsOfTheReflector(t *testing.T) {
 		want   string
 	}{
 		"broadcast alone":           {record(t, broadcast), "port 3842 (the paired reflector,"},
-		"broadcast and another":     {record(t, broadcast, probe), "port 3842 (address only, except for the broadcast"},
+		"TCP and broadcast":         {record(t, tcp, broadcast), "port 3842 (the paired reflector,"},
+		"TCP and another":           {record(t, tcp, probe), "port 3842 (address only, except for the tests that need the paired"},
+		"broadcast and another":     {record(t, broadcast, probe), "port 3842 (address only, except for the tests that need the paired"},
 		"broadcast that did not go": {failed, "port 3842 (address only: the test does not prove"},
 		"another alone":             {record(t, probe), "port 3842 (address only: the test does not prove"},
 	} {

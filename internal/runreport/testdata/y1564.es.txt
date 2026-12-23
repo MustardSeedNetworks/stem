@@ -79,9 +79,9 @@ Un percentil, y un dato calculado a partir de uno, nunca es demasiado bajo y es 
 Configuración del servicio Y.1564: No es una prueba con reconocimiento de color, ni una prueba de tamaños de ráfaga. La cláusula 8.2.2.3 de ITU-T Y.1564 califica de cuestionable la utilidad de una FDV de ida y vuelta, y deja para estudio posterior el EIR medido de ida y vuelta: aquí una trama puede sufrir policing en ambos sentidos.
 Rendimiento del servicio Y.1564: No es una prueba de varios servicios a la vez, ni de disponibilidad.
 
-UDP sobre IPv4. Ninguna prueba abre una conexión TCP ni envía Ethernet OAM.
+UDP sobre IPv4, salvo Throughput TCP según RFC 6349, que usa TCP. Ninguna prueba envía Ethernet OAM.
 
-Cada retardo es de ida y vuelta, y cada pérdida puede ocurrir en la ida o en la vuelta.
+Cada retardo es de ida y vuelta, y cada pérdida puede ocurrir en la ida o en la vuelta. Throughput TCP según RFC 6349 mide cada sentido por separado, pero sus retardos también son de ida y vuelta.
 
 ## Firma
 Firmado por: El Stem que guarda el registro de la ejecución
