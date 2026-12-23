@@ -20,6 +20,7 @@ import { defaultPathCheckConfig, type PathCheckConfig } from '../components/Path
 import { defaultProbeConfig, type ProbeConfig } from '../components/ProbeConfigForm';
 import { defaultRFC2544Config, type RFC2544Config } from '../components/RFC2544ConfigForm';
 import { defaultRFC2889Config, type RFC2889Config } from '../components/RFC2889ConfigForm';
+import { defaultRFC6349Config, type RFC6349Config } from '../components/RFC6349ConfigForm';
 import type { ReflectorProfile } from '../components/settings/types';
 import { defaultTrafficGenConfig, type TrafficGenConfig } from '../components/TrafficGenConfigForm';
 import { defaultTSNConfig, type TSNConfig } from '../components/TSNConfigForm';
@@ -56,6 +57,7 @@ interface TestState {
   rfc2544Config: RFC2544Config;
   rfc2889Config: RFC2889Config;
   pathCheckConfig: PathCheckConfig;
+  rfc6349Config: RFC6349Config;
   y1564Config: Y1564Config;
   probeConfig: ProbeConfig;
   tsnConfig: TSNConfig;
@@ -73,6 +75,7 @@ interface TestActions {
   setRFC2544Config: (update: SetState<RFC2544Config>) => void;
   setRFC2889Config: (update: SetState<RFC2889Config>) => void;
   setPathCheckConfig: (update: SetState<PathCheckConfig>) => void;
+  setRFC6349Config: (update: SetState<RFC6349Config>) => void;
   setY1564Config: (update: SetState<Y1564Config>) => void;
   setProbeConfig: (update: SetState<ProbeConfig>) => void;
   setTSNConfig: (update: SetState<TSNConfig>) => void;
@@ -97,6 +100,7 @@ export const useTestStore = create<TestStore>()(
       rfc2544Config: defaultRFC2544Config,
       rfc2889Config: defaultRFC2889Config,
       pathCheckConfig: defaultPathCheckConfig,
+      rfc6349Config: defaultRFC6349Config,
       y1564Config: defaultY1564Config,
       probeConfig: defaultProbeConfig,
       tsnConfig: defaultTSNConfig,
@@ -129,6 +133,8 @@ export const useTestStore = create<TestStore>()(
         set((s) => ({ rfc2544Config: resolve(u, s.rfc2544Config) }), false, 'setRFC2544Config'),
       setRFC2889Config: (u) =>
         set((s) => ({ rfc2889Config: resolve(u, s.rfc2889Config) }), false, 'setRFC2889Config'),
+      setRFC6349Config: (u) =>
+        set((s) => ({ rfc6349Config: resolve(u, s.rfc6349Config) }), false, 'setRFC6349Config'),
       setPathCheckConfig: (u) =>
         set(
           (s) => ({ pathCheckConfig: resolve(u, s.pathCheckConfig) }),

@@ -274,6 +274,14 @@
         "desc": "Configurable traffic",
         "tooltip": "Generate custom traffic patterns with configurable frame size, rate, and duration."
       }
+    },
+    "rfc6349": {
+      "title": "TCP Throughput (RFC 6349)",
+      "throughput": {
+        "name": "TCP Throughput, Paired Reflector",
+        "desc": "What TCP achieves each way, retransmissions and queueing",
+        "tooltip": "Measure what a real TCP transfer achieves, with the operating system's own TCP at both ends. Needs a paired reflector."
+      }
     }
   },
   "testConfig": {
@@ -476,6 +484,18 @@
         "weight": "Weights must be whole numbers from 1 to 1000.",
         "duplicate": "Each frame size can appear once."
       }
+    },
+    "rfc6349": {
+      "pathTitle": "Path",
+      "limitsTitle": "Limits",
+      "limitsNote": "RFC 6349 sets no limits. Without one, a run gives its figures and no pass or fail.",
+      "bottleneckMbps": "Slowest link (Mbps)",
+      "windowBytes": "TCP window (bytes)",
+      "streams": "Streams",
+      "duration": "Duration each way (s)",
+      "maxTransferTimeRatio": "Most transfer time ratio",
+      "minEfficiencyPct": "Least TCP efficiency (%)",
+      "maxBufferDelayPct": "Most buffer delay (%)"
     }
   },
   "daemon": {

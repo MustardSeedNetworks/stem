@@ -157,6 +157,14 @@ func LineRateBps(iface string) uint64 {
 	return uint64(C.rfc2544_get_line_rate(cIface))
 }
 
+// ReportedLineRateBps is the line rate iface's driver reports, or 0 when it does not
+// say. [LineRateBps] then assumes one.
+func ReportedLineRateBps(iface string) uint64 {
+	cIface := C.CString(iface)
+	defer C.free(unsafe.Pointer(cIface))
+	return uint64(C.rfc2544_reported_line_rate(cIface))
+}
+
 // testError is why a dataplane test has no result, or nil when it has one. A
 // cancelled test has none even when the dataplane returned success: its loops
 // end early and leave the phases they never reached looking like passes.

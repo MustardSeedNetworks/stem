@@ -55,6 +55,7 @@ func featuresByTestType() map[string]string {
 		// RFC 2889 / path checks / TSN, all three in the certify module.
 		"rfc2889_forwarding":   license.FeatureRFC2889,
 		"rfc2889_broadcast":    license.FeatureRFC2889,
+		"rfc6349_throughput":   license.FeatureRFC6349,
 		"pathcheck_throughput": license.FeatureRFC6349,
 		"pathcheck_rtt":        license.FeatureRFC6349,
 		"tsn_latency":          license.FeatureTSN,

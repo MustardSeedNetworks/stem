@@ -39,8 +39,10 @@ type Session struct {
 	mu     sync.Mutex
 	tokens map[token]time.Time
 	opened int
-	why    Reason
-	ended  chan struct{}
+	// clear is when the next byte sent is within the session's rate.
+	clear time.Time
+	why   Reason
+	ended chan struct{}
 }
 
 // End finishes the session from outside it.
@@ -167,4 +169,34 @@ func (s *Session) redeem(t token) bool {
 	}
 	s.streams.Add(1)
 	return true
+}
+
+// Pace waits until n more bytes are within the rate the session agreed. It lets a
+// tenth of a second's worth go at once, so that waiting costs no throughput.
+func (s *Session) Pace(ctx context.Context, n uint64) error {
+	const (
+		burst          = 100 * time.Millisecond
+		bitsPerMegabit = 1e6
+		bitsPerByte    = 8
+	)
+	takes := time.Duration(float64(n) * bitsPerByte / (s.Request.RateMbps * bitsPerMegabit) * float64(time.Second))
+	s.mu.Lock()
+	now := time.Now()
+	if earliest := now.Add(-burst); s.clear.Before(earliest) {
+		s.clear = earliest
+	}
+	s.clear = s.clear.Add(takes)
+	wait := s.clear.Sub(now)
+	s.mu.Unlock()
+	if wait <= 0 {
+		return ctx.Err()
+	}
+	timer := time.NewTimer(wait)
+	defer timer.Stop()
+	select {
+	case <-timer.C:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
 }

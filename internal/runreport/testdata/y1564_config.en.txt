@@ -55,9 +55,9 @@ A percentile, and a figure made from one, is never too low and is too high by 0.
 ## What these tests do not show
 Y.1564 service configuration: Not a color-aware test, or a test of burst sizes. ITU-T Y.1564 clause 8.2.2.3 calls the usefulness of a round-trip FDV questionable, and leaves EIR measured on a round trip for further study: here a frame may be policed in both directions.
 
-UDP over IPv4. No test opens a TCP connection or sends Ethernet OAM.
+UDP over IPv4, except RFC 6349 TCP throughput, which is TCP. No test sends Ethernet OAM.
 
-Every delay is a round trip, and every loss may be on the way out or on the way back.
+Every delay is a round trip, and every loss may be on the way out or on the way back. RFC 6349 TCP throughput measures each way by itself, but its delays are round trips too.
 
 ## Signature
 Signed by: The Stem that holds the run record

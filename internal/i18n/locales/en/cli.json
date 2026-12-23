@@ -88,6 +88,11 @@
       "name": "Benchmarking Methodology for LAN Switching Devices",
       "description": "Throughput and forwarding rates between two switch ports."
     },
+    "rfc6349": {
+      "code": "RFC 6349",
+      "name": "Framework for TCP Throughput Testing",
+      "description": "What TCP achieves on a path, with a paired reflector."
+    },
     "pathcheck": {
       "code": "Path (UDP)",
       "name": "Path Checks with UDP Frames",

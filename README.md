@@ -34,8 +34,9 @@ web UI and CLI but cannot run a test or reflect.
 
 ### Test modules
 
-All tests send UDP frames to a reflector and measure what comes back, so every
-delay is a round trip.
+All tests but one send UDP frames to a reflector and measure what comes back. The
+TCP throughput test opens TCP connections to a paired reflector and measures each
+direction. Every delay is a round trip.
 
 Each module is a page under **Tests** in the web UI, where its tests are
 picked, configured and run. The module id is what the CLI and API use.
@@ -46,7 +47,7 @@ picked, configured and run. The module id is what the CLI and API use.
 | **Service activation (Y.1564)** | `servicetest` | ITU-T Y.1564, MEF 48.1 metrics | config + performance test at the CIR, EIR and traffic policing tests, full service test |
 | **Traffic generator** | `trafficgen` | custom | one stream at a set frame size, rate and duration |
 | **UDP probe** | `measure` | none | round-trip delay and loss |
-| **Compliance (RFC 2889 / TSN)** | `certify` | RFC 2889 (forwarding); the other tests follow no standard | Two-port switch forwarding, UDP path checks, round-trip latency against TSN limits |
+| **Compliance (RFC 2889 / TSN)** | `certify` | RFC 2889 (forwarding, broadcast), RFC 6349 (TCP throughput); the other tests follow no standard | Two-port switch forwarding, broadcast forwarding, TCP throughput, UDP path checks, round-trip latency against TSN limits |
 
 ### Interfaces
 
@@ -174,7 +175,7 @@ Two tiers, plus a 14-day trial of the paid one. Free needs no key.
 | Tier | Price | What it unlocks |
 | --- | --- | --- |
 | Free (Reflector) | free | Reflector only — the host serves as a test endpoint for another Stem or a hardware tester |
-| Pro | $1,999/yr | Reflector plus RFC 2544, Y.1564, RFC 2889, MEF, TSN latency, UDP path checks, a UDP probe, custom traffic streams, API tokens and signed PDF reports |
+| Pro | $1,999/yr | Reflector plus RFC 2544, Y.1564, RFC 2889, MEF, TSN latency, TCP throughput, UDP path checks, a UDP probe, custom traffic streams, API tokens and signed PDF reports |
 | Trial | free, 14 days | Pro features, no key required |
 
 Every entry in that Pro column is a feature the binary enforces, and

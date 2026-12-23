@@ -171,7 +171,7 @@ func TestAPairedTestMasterGetsItsStreams(t *testing.T) {
 	r := startReflector(t, generous())
 	client := open(t, r.code, tcpRequest())
 	for range 2 {
-		stream, err := client.OpenStream(t.Context())
+		stream, err := client.OpenStream(t.Context(), nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -278,7 +278,7 @@ func TestOneTestMasterAtATime(t *testing.T) {
 func TestRevokingThePairingEndsTheSessionAndItsStreams(t *testing.T) {
 	r := startReflector(t, generous())
 	client := open(t, r.code, tcpRequest())
-	stream, err := client.OpenStream(t.Context())
+	stream, err := client.OpenStream(t.Context(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -319,13 +319,13 @@ func TestASessionHasNoMoreStreamsThanItAskedFor(t *testing.T) {
 	r := startReflector(t, generous())
 	client := open(t, r.code, tcpRequest())
 	for range 2 {
-		stream, err := client.OpenStream(t.Context())
+		stream, err := client.OpenStream(t.Context(), nil)
 		if err != nil {
 			t.Fatal(err)
 		}
 		_ = stream.Close()
 	}
-	if _, err := client.OpenStream(t.Context()); err == nil {
+	if _, err := client.OpenStream(t.Context(), nil); err == nil {
 		t.Error("a third stream was opened in a session for two")
 	}
 }

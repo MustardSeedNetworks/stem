@@ -57,9 +57,9 @@ A percentile, and a figure made from one, is never too low and is too high by 0.
 ## What these tests do not show
 TSN round-trip latency: Not a test of gate schedules, time synchronization or traffic classes, or of conformance to a TSN standard.
 
-UDP over IPv4. No test opens a TCP connection or sends Ethernet OAM.
+UDP over IPv4, except RFC 6349 TCP throughput, which is TCP. No test sends Ethernet OAM.
 
-Every delay is a round trip, and every loss may be on the way out or on the way back.
+Every delay is a round trip, and every loss may be on the way out or on the way back. RFC 6349 TCP throughput measures each way by itself, but its delays are round trips too.
 
 ## Signature
 Signed by: The Stem that holds the run record

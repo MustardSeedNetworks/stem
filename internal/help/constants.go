@@ -68,6 +68,7 @@ const (
 	CatRFC2544   = "rfc2544"
 	CatRFC2889   = "rfc2889"
 	CatPathCheck = "pathcheck"
+	CatRFC6349   = "rfc6349"
 	CatY1564     = "y1564"
 	CatProbe     = "probe"
 	CatMEF       = "mef"

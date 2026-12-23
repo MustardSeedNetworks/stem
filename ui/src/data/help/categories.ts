@@ -47,6 +47,17 @@ address caching, address learning and congestion control, are not available.`,
     tests: ['rfc2889_forwarding', 'rfc2889_broadcast'],
     whenToUse: 'Checking a switch between two ports',
   },
+  rfc6349: {
+    id: 'rfc6349',
+    name: 'RFC 6349',
+    fullName: 'Framework for TCP Throughput Testing',
+    summary: 'What TCP achieves on a path, with the operating system at both ends.',
+    description: `RFC 6349 measures a path the way applications use it, over TCP. It compares a
+transfer with the best the slowest link could do, and shows whether loss, queueing
+or a small window held it back. Both ends run Stem and are paired.`,
+    tests: ['rfc6349_throughput'],
+    whenToUse: 'Finding out what file transfers and applications can really achieve',
+  },
   pathcheck: {
     id: 'pathcheck',
     name: 'Path (UDP)',

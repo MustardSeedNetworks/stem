@@ -48,9 +48,9 @@ El throughput es una cota inferior: este equipo no pudo probar el dispositivo a 
 ## Lo que estas pruebas no demuestran
 Tasa de reenvío RFC 2889: No es una malla completa, ni lo que transporta un conmutador con todos los puertos ocupados. El almacenamiento de direcciones (sección 5.7), el aprendizaje de direcciones (5.8) y el control de congestión (5.5) se rechazan: necesitan más puertos.
 
-UDP sobre IPv4. Ninguna prueba abre una conexión TCP ni envía Ethernet OAM.
+UDP sobre IPv4, salvo Throughput TCP según RFC 6349, que usa TCP. Ninguna prueba envía Ethernet OAM.
 
-Cada retardo es de ida y vuelta, y cada pérdida puede ocurrir en la ida o en la vuelta.
+Cada retardo es de ida y vuelta, y cada pérdida puede ocurrir en la ida o en la vuelta. Throughput TCP según RFC 6349 mide cada sentido por separado, pero sus retardos también son de ida y vuelta.
 
 ## Firma
 Firmado por: El Stem que guarda el registro de la ejecución

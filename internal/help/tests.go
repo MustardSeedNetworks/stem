@@ -30,6 +30,7 @@ func GetAllTests() map[string]TestHelp {
 		"rfc2889_broadcast":  rfc2889Broadcast(),
 
 		// Path checks
+		"rfc6349_throughput":   tcpThroughput(),
 		"pathcheck_throughput": pathCheckThroughput(),
 		"pathcheck_rtt":        pathCheckRTT(),
 

@@ -141,6 +141,27 @@ control connection: random, valid once, for 10 seconds, for this session and onl
 from the test master's address. A connection without a valid one is closed before
 anything is sent. Stream data is a fixed pattern and contains nothing of the host.
 
+**What others can do on these connections:**
+
+- **Somebody who has not paired,** a Stem or anything else, can open a connection and
+  is closed out without an answer. Between sessions there is no token to guess, and
+  during one a guess has a chance of one in 2^128. Such connections count against the
+  same limits as any other stranger's, so they do not keep the test's own out. The
+  reflector allocates nothing for them but the connection.
+- **Somebody on the path** can read the data, which says nothing, and read a token
+  only when it has been used. They can delay, drop and break connections, and that is
+  the path being bad. The result shows it, with one exception: whoever delays only the
+  idle connection makes the baseline too high, and so the buffer delay too low. Nothing
+  in the result tells that from a longer path. They can change the data. TCP does not
+  notice that, but the test does: the reflector signs its figures with the session's
+  key, for that one connection, and they say how many bytes there were. Changed
+  figures, or a different number of bytes, end the test in an error. Bytes replaced by
+  as many others go unnoticed and do not change the result.
+- **The paired test master** can make the reflector send, at the rate it was granted
+  and no more, to itself only: a connection has one other end. The echo that measures
+  the baseline is held to the same rate. A window larger than the reflector's
+  operating system allows is not set.
+
 ### Broadcast frames
 
 Without a session the reflector answers no broadcast or multicast frame, whatever

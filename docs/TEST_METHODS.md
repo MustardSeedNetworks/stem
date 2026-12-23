@@ -10,10 +10,13 @@ test type has no section, or when a section's verdict does not match the code
 
 - **Setup.** One Stem test master and one Stem reflector, on one port each. The
   reflector returns each frame to its sender.
-- **Traffic.** UDP over IPv4. No test opens a TCP connection or sends Ethernet
-  OAM.
+- **Traffic.** UDP over IPv4, except `rfc6349_throughput`, which is TCP. No test
+  sends Ethernet OAM.
 - **Round trips.** Every delay is a round trip, and every loss may be on the way
-  out or on the way back.
+  out or on the way back. `rfc6349_throughput` measures each way by itself, but its
+  delays are round trips too.
+- **Pairing.** `rfc2889_broadcast` and `rfc6349_throughput` need a reflector that the
+  test master is paired with. The others do not.
 - **Frame size.** Counts the frame check sequence. The preamble and gap, 20 bytes
   a frame on the line, are extra.
 - **Counting.** Each frame carries a number and is counted once, however often it
@@ -218,6 +221,74 @@ less than 99 % of the target was sent.
 - **Standard:** the metrics of MEF 48.1 section 10.1.3.
 
 ## Path and other checks
+
+### `rfc6349_throughput`
+
+- **Sends:** data over TCP connections to a paired reflector, with the operating
+  system's own TCP at both ends: first to the reflector, then from it. All connections
+  of a direction are opened first and then start together.
+- **Measures:** the baseline round trip, and for each direction the goodput, the
+  bytes sent again, the round trip under load, and how long the window or the send
+  buffer held TCP back.
+- **Formula:** the baseline is the lowest round trip of an idle connection. Goodput is
+  what all connections received ÷ the time from the first start to the last end.
+  Achievable rate = slowest link × segment ÷ (path MTU + 38). Transfer time ratio =
+  achievable rate ÷ goodput. Efficiency = (bytes sent − bytes sent again) ÷ bytes
+  sent. Buffer delay = (mean round trip under load, sampled each second − baseline)
+  ÷ baseline. The bandwidth-delay product is slowest link × baseline ÷ 8.
+- **Above the achievable rate:** a link cannot carry more than that, but a traffic
+  shaper can let more through, because most count only part of each frame. One set
+  to 50 Mbps that leaves out the check sequence, the preamble and the gap passes
+  47.8 Mbps of data in 1500-byte packets, where a 50 Mbps link carries 47.1. The
+  result then says so. To judge such a service exactly, enter the rate that its
+  limit makes on the wire: here 50 × 1538 ÷ 1514 = 50.8 Mbps.
+- **Verdict:** passes when both directions meet every limit you set, and fails when
+  one misses a limit. Inconclusive without a limit, when the sending computer
+  did not keep data on its way, or when a figure you set a limit on was not measured,
+  such as the round trip under load in a run of a second or so. Also when a slow
+  transfer is explained by a computer: its receive window or send buffer held TCP back
+  and is too small for the rate at the baseline round trip. The result then names the
+  computer and the window to set. A window that is large enough is no excuse, however
+  full a slow path's queue made it.
+- **Long paths:** TCP needs time to reach its rate, so a sound link can miss a
+  transfer time ratio of 1.2 with one connection. On an emulated path of 100 Mbps and
+  100 ms, one connection reached 75 Mbps in 8 s, and iperf3 reached 72. Set a looser
+  limit, a longer transfer or more connections there.
+- **Not:** both directions at the same time, or a search for the path MTU or the
+  slowest link: the MTU is the one the operating system uses, and you give the
+  link's rate. RFC 6349 subtracts 40 bytes of headers; Stem subtracts what the
+  connection really used, 12 more with TCP timestamps. Nor does it notice a delay
+  that somebody adds only while the connection is idle. That raises the baseline,
+  and the buffer delay then looks better than it is.
+- **Standard:** RFC 6349 sections 3 and 4.
+
+What it covers of RFC 6349:
+
+| Section | What the RFC asks for | Stem |
+| --- | --- | --- |
+| 3.1 | Find the path MTU without relying on ICMP (RFC 4821) | **Not done.** The result gives the MTU the operating system uses. |
+| 3.2.1 | Baseline round trip, as the lowest value seen | Done, on an idle connection just before the transfers. The RFC also advises off-peak hours: that is up to you. |
+| 3.2.2 | Measure the bottleneck bandwidth in each direction, without TCP | **Not done.** You give the rate, one for both directions. |
+| 3.3 | Each direction by itself | Done, to the reflector first. |
+| 3.3 | Then both directions together (recommended) | **Not done.** |
+| 3.3.1 | Window and send buffer at least the bandwidth-delay product, equal at both ends | Yours to set, or the operating system's to choose. The result gives the bandwidth-delay product and how long the window held TCP back. |
+| 4.1 | Transfer time ratio | Done, from a transfer of a set time and not of a set size. |
+| 4.2, 5.1 | TCP efficiency, for each connection as well | Done, on Linux. |
+| 4.3 | Buffer delay, from one round-trip sample a second | Done, on Linux. |
+| 5 | Longer than 30 seconds | The default is 31 seconds each way. |
+| 5.1 | One connection or several | Done, 1 to 64. |
+| 5.2 | A set of window sizes in one report | **Not done.** Run the test once for each window. |
+| - | Pass or fail | The RFC sets no limits. Yours are used. |
+
+Comparing with iperf3: with the window left to the operating system, both give the same
+rate on a clean path. On a path that lost 1 % of its frames, Stem read about 4 % lower
+than iperf3 3.18 over 40 transfers of each. **With a set window, iperf3 shows a higher
+rate.** Stem holds TCP to the window you set, also when Linux raises the limit by itself
+during the transfer. `iperf3 -w` sets only the socket buffers, and Linux then allows
+more on its way than that. With 16 KB on a path with a 20 ms round trip, the window
+allows at most 6.55 Mbps: Stem measured 5.7 to 6.3, and iperf3 6.6 to 6.8, which takes
+about 18 KB. Loss is random, so on a path that loses frames compare the mean of several
+runs of each, and take turns.
 
 ### `pathcheck_throughput`
 

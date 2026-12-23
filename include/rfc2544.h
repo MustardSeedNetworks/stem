@@ -834,6 +834,12 @@ int rfc2544_recommend_interface(nic_info_t *info);
 void rfc2544_set_log_level(log_level_t level);
 
 /**
+ * Line rate an interface's driver reports, in bits per second, or 0 when it does
+ * not say, as on many virtual machines
+ */
+uint64_t rfc2544_reported_line_rate(const char *interface);
+
+/**
  * Get line rate for interface
  * @param interface Network interface name
  * @return Line rate in bits/sec, 0 on error

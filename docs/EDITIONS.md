@@ -41,8 +41,8 @@ gated on its route instead, with the same answer.
 | `y1564` | Pro | Y.1564 service activation | `y1564`, `y1564_config`, `y1564_perf` | `handleTestStart` |
 | `mef` | Pro | MEF service tests | `mef`, `mef_config`, `mef_perf` | `handleTestStart` |
 | `y1731` | Pro | UDP probe: round-trip delay and loss | `udp_probe` | `handleTestStart` |
-| `rfc2889` | Pro | RFC 2889 switch benchmarking | `rfc2889_forwarding` | `handleTestStart` |
-| `rfc6349` | Pro | UDP path checks | `pathcheck_throughput`, `pathcheck_rtt` | `handleTestStart` |
+| `rfc2889` | Pro | RFC 2889 switch benchmarking | `rfc2889_forwarding`, `rfc2889_broadcast` | `handleTestStart` |
+| `rfc6349` | Pro | TCP throughput and UDP path checks | `rfc6349_throughput`, `pathcheck_throughput`, `pathcheck_rtt` | `handleTestStart` |
 | `tsn` | Pro | TSN round-trip latency | `tsn_latency` | `handleTestStart` |
 | `trafficgen` | Pro | Custom traffic streams | `custom_stream` | `handleTestStart` |
 | `api_tokens` | Pro | Creating and using API tokens | none | `POST /api/v1/tokens`, and every request that carries a token |

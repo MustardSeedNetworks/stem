@@ -10,6 +10,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 	reflectorConfig "github.com/MustardSeedNetworks/stem/internal/reflector/config"
 	reflectorDP "github.com/MustardSeedNetworks/stem/internal/reflector/dataplane"
+	"github.com/MustardSeedNetworks/stem/internal/services/certify"
 	"github.com/MustardSeedNetworks/stem/internal/services/measure"
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 	"github.com/MustardSeedNetworks/stem/internal/services/reflector"
@@ -170,6 +171,8 @@ func convertToModuleConfig(iface, testType string, cfg *TestConfig) *modtypes.Te
 		populateRFC2544Params(modCfg, cfg.RFC2544)
 	case isRFC2889Test(testType) && cfg.RFC2889 != nil:
 		populateRFC2889Params(modCfg, cfg.RFC2889)
+	case testType == certify.TestTCPThroughput && cfg.RFC6349 != nil:
+		populateTCPParams(modCfg, cfg.RFC6349)
 	case isPathCheckTest(testType) && cfg.PathCheck != nil:
 		populatePathCheckParams(modCfg, cfg.PathCheck)
 	case IsServiceActivationTest(testType) && cfg.Y1564 != nil:
@@ -240,6 +243,17 @@ func populateRFC2889Params(modCfg *modtypes.TestConfig, c *RFC2889TestConfig) {
 	modCfg.Params["duration_sec"] = c.Duration
 	modCfg.Params["warmup_sec"] = c.Warmup
 	modCfg.Params["acceptable_loss_pct"] = c.AcceptableLoss
+}
+
+// populateTCPParams populates the params map with the RFC 6349 config.
+func populateTCPParams(modCfg *modtypes.TestConfig, c *RFC6349TestConfig) {
+	modCfg.Duration = int(c.Duration)
+	modCfg.Params["bottleneck_mbps"] = c.BottleneckMbps
+	modCfg.Params["streams"] = c.Streams
+	modCfg.Params["window_bytes"] = c.WindowBytes
+	modCfg.Params["max_transfer_time_ratio"] = c.MaxTransferTimeRatio
+	modCfg.Params["min_efficiency_pct"] = c.MinEfficiencyPct
+	modCfg.Params["max_buffer_delay_pct"] = c.MaxBufferDelayPct
 }
 
 // populatePathCheckParams populates the params map with path check config.

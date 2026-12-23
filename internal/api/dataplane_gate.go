@@ -61,3 +61,11 @@ func (s *Server) lineRate(iface string) uint64 {
 	}
 	return dataplane.LineRateBps(iface)
 }
+
+// reportedLineRate is the line rate iface's driver reports, or 0 when it does not say.
+func (s *Server) reportedLineRate(iface string) uint64 {
+	if s.lineRateBps != nil {
+		return s.lineRateBps(iface)
+	}
+	return dataplane.ReportedLineRateBps(iface)
+}

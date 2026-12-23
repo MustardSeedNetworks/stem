@@ -25,6 +25,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 	"github.com/MustardSeedNetworks/stem/internal/pairing"
 	"github.com/MustardSeedNetworks/stem/internal/refsession"
+	"github.com/MustardSeedNetworks/stem/internal/tcptest"
 )
 
 const (
@@ -35,9 +36,10 @@ const (
 	// What a session may ask for. The rate is the fastest line Stem supports:
 	// the reflector's own line is the real limit, and a lower one here would
 	// quietly make a test measure Stem.
-	maxSessionMbps    = 400_000
-	maxSessionTime    = time.Hour
-	maxSessionStreams = 64
+	maxSessionMbps = 400_000
+	maxSessionTime = time.Hour
+	// A TCP test opens its streams once each way, and one more for the baseline.
+	maxSessionStreams = 1 + 2*maxStreams
 
 	// sessionCheckEvery is how often a session is held to its rate.
 	sessionCheckEvery = 500 * time.Millisecond
@@ -321,16 +323,15 @@ func (s *Server) listenForSessions(ctx context.Context) (net.Listener, error) {
 // initPairing prepares both halves of pairing over the data directory.
 func (s *Server) initPairing() {
 	s.pairings = pairing.NewStore(s.dataDir, s.stateTrust)
-	s.broadcastSession = s.openBroadcastSession
+	s.reflectorSession = s.openPairedSession
 	sessions := &pairedSessions{reflector: s.runningReflector, halt: s.haltReflector, every: sessionCheckEvery}
 	s.refSessions = refsession.NewHost(refsession.HostConfig{
 		Limits:   refsession.Limits{RateMbps: maxSessionMbps, Duration: maxSessionTime, Streams: maxSessionStreams},
 		Observer: sessions,
 		Prepare:  sessions.prepare,
-		// No test uses streams yet (stem#2533).
-		Stream: func(context.Context, *refsession.Session, net.Conn) {},
-		Store:  s.pairings,
-		Listen: s.listenForSessions,
+		Stream:   tcptest.Serve,
+		Store:    s.pairings,
+		Listen:   s.listenForSessions,
 		Failed: func(err error) {
 			logging.Error("The session port stopped", "event", "reflector.session.failed", "error", err)
 		},

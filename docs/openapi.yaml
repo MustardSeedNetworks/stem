@@ -282,6 +282,71 @@ components:
                 - state
                 - attempts
             type: object
+        Direction:
+            properties:
+                achievableMbps:
+                    type: number
+                bdpBytes:
+                    type: integer
+                bufferDelayPct:
+                    type: number
+                bufferLimitedPct:
+                    type: number
+                busyPct:
+                    type: number
+                efficiencyPct:
+                    type: number
+                goodputMbps:
+                    type: number
+                loadedRTTMs:
+                    type: number
+                mss:
+                    type: integer
+                note:
+                    type: string
+                pathMTU:
+                    type: integer
+                perStream:
+                    items:
+                        $ref: '#/components/schemas/StreamResult'
+                    type: array
+                receiveWindowBytes:
+                    type: integer
+                retransmittedBytes:
+                    type: integer
+                rttSamples:
+                    type: integer
+                sendBufferAtLimit:
+                    type: boolean
+                sendBufferBytes:
+                    type: integer
+                senderMeasured:
+                    type: boolean
+                transferTimeRatio:
+                    type: number
+                windowLimitedPct:
+                    type: number
+            required:
+                - goodputMbps
+                - achievableMbps
+                - transferTimeRatio
+                - bdpBytes
+                - senderMeasured
+                - efficiencyPct
+                - retransmittedBytes
+                - rttSamples
+                - loadedRTTMs
+                - bufferDelayPct
+                - mss
+                - pathMTU
+                - busyPct
+                - windowLimitedPct
+                - bufferLimitedPct
+                - sendBufferBytes
+                - sendBufferAtLimit
+                - receiveWindowBytes
+                - perStream
+            type: object
         Error:
             properties:
                 code:
@@ -401,6 +466,7 @@ components:
                         - $ref: '#/components/schemas/TSNLatencyResult'
                         - $ref: '#/components/schemas/TrafficGenResult'
                         - $ref: '#/components/schemas/ProbeResult'
+                        - $ref: '#/components/schemas/Result'
                 frameSize:
                     type: integer
                 mix:
@@ -1123,6 +1189,49 @@ components:
                 warmup:
                     type: integer
             type: object
+        RFC6349TestConfig:
+            properties:
+                bottleneckMbps:
+                    type: number
+                duration:
+                    type: integer
+                maxBufferDelayPct:
+                    type: number
+                maxTransferTimeRatio:
+                    type: number
+                minEfficiencyPct:
+                    type: number
+                streams:
+                    type: integer
+                windowBytes:
+                    type: integer
+            required:
+                - bottleneckMbps
+                - streams
+                - duration
+                - windowBytes
+                - maxTransferTimeRatio
+                - minEfficiencyPct
+                - maxBufferDelayPct
+            type: object
+        RFC6349TestConfigInput:
+            additionalProperties: false
+            properties:
+                bottleneckMbps:
+                    type: number
+                duration:
+                    type: integer
+                maxBufferDelayPct:
+                    type: number
+                maxTransferTimeRatio:
+                    type: number
+                minEfficiencyPct:
+                    type: number
+                streams:
+                    type: integer
+                windowBytes:
+                    type: integer
+            type: object
         ReadinessCheck:
             properties:
                 error:
@@ -1384,6 +1493,31 @@ components:
                 - generatorLimited
                 - method
             type: object
+        Result:
+            properties:
+                baselineRTTMs:
+                    type: number
+                bottleneckMbps:
+                    type: number
+                downstream:
+                    $ref: '#/components/schemas/Direction'
+                method:
+                    type: string
+                streams:
+                    type: integer
+                upstream:
+                    $ref: '#/components/schemas/Direction'
+                windowBytes:
+                    type: integer
+            required:
+                - baselineRTTMs
+                - bottleneckMbps
+                - streams
+                - windowBytes
+                - upstream
+                - downstream
+                - method
+            type: object
         RunList:
             properties:
                 limit:
@@ -1524,6 +1658,16 @@ components:
                     type: string
             required:
                 - status
+            type: object
+        StreamResult:
+            properties:
+                efficiencyPct:
+                    type: number
+                goodputMbps:
+                    type: number
+            required:
+                - goodputMbps
+                - efficiencyPct
             type: object
         Summary:
             properties:
@@ -1702,6 +1846,8 @@ components:
                     $ref: '#/components/schemas/RFC2544TestConfig'
                 rfc2889:
                     $ref: '#/components/schemas/RFC2889TestConfig'
+                rfc6349:
+                    $ref: '#/components/schemas/RFC6349TestConfig'
                 trafficGen:
                     $ref: '#/components/schemas/TrafficGenTestConfig'
                 tsn:
@@ -1720,6 +1866,8 @@ components:
                     $ref: '#/components/schemas/RFC2544TestConfigInput'
                 rfc2889:
                     $ref: '#/components/schemas/RFC2889TestConfigInput'
+                rfc6349:
+                    $ref: '#/components/schemas/RFC6349TestConfigInput'
                 trafficGen:
                     $ref: '#/components/schemas/TrafficGenTestConfigInput'
                 tsn:
@@ -1755,6 +1903,7 @@ components:
                         - $ref: '#/components/schemas/TSNLatencyResult'
                         - $ref: '#/components/schemas/TrafficGenResult'
                         - $ref: '#/components/schemas/ProbeResult'
+                        - $ref: '#/components/schemas/Result'
                         - items:
                             $ref: '#/components/schemas/FrameSizeResult'
                           type: array

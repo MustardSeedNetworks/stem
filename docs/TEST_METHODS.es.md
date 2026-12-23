@@ -3,7 +3,7 @@
 <!-- Translation of TEST_METHODS.md, sentence by sentence, for reports in Spanish.
      A native speaker has not checked it yet.
      It keeps the English names of the parts, which the report code reads.
-     English SHA-256: cc9f912d499646dac137c4721c9a03f56ffbd878cd1253d6a17bad025779efef -->
+     English SHA-256: 079cf21723e9c7a41c1a6337e7353c7a524e9b85406a5db96163bf1c2baf6a38 -->
 
 Qué envía cada prueba de Stem, qué mide y qué significa su resultado. El texto en
 inglés, `TEST_METHODS.md`, es el original.
@@ -12,10 +12,13 @@ inglés, `TEST_METHODS.md`, es el original.
 
 - **Setup.** Un Stem que hace la prueba y un Stem reflector, con un puerto cada
   uno. El reflector devuelve cada trama a quien la envió.
-- **Traffic.** UDP sobre IPv4. Ninguna prueba abre una conexión TCP ni envía
-  Ethernet OAM.
+- **Traffic.** UDP sobre IPv4, salvo `rfc6349_throughput`, que usa TCP. Ninguna prueba
+  envía Ethernet OAM.
 - **Round trips.** Cada retardo es de ida y vuelta, y cada pérdida puede ocurrir en
-  la ida o en la vuelta.
+  la ida o en la vuelta. `rfc6349_throughput` mide cada sentido por separado, pero sus
+  retardos también son de ida y vuelta.
+- **Pairing.** `rfc2889_broadcast` y `rfc6349_throughput` necesitan un reflector con el
+  que esté emparejado el Stem que hace la prueba. Las demás no lo necesitan.
 - **Frame size.** Incluye la secuencia de comprobación de trama. El preámbulo y la
   separación, 20 bytes por trama en la línea, se suman aparte.
 - **Counting.** Cada trama lleva un número y se cuenta una sola vez, por muchas
@@ -239,6 +242,79 @@ veredicto cuando se envió menos del 99 % del objetivo.
 - **Standard:** las métricas de MEF 48.1, sección 10.1.3.
 
 ## Ruta y otras comprobaciones
+
+### `rfc6349_throughput`
+
+- **Sends:** datos por conexiones TCP a un reflector emparejado, con el TCP del propio
+  sistema operativo en ambos extremos: primero hacia el reflector y después desde él.
+  Todas las conexiones de un sentido se abren primero y después empiezan a la vez.
+- **Measures:** el tiempo de ida y vuelta base y, para cada sentido, el goodput, los
+  bytes reenviados, el tiempo de ida y vuelta bajo carga, y cuánto tiempo frenaron a TCP
+  la ventana o el búfer de envío.
+- **Formula:** la base es el tiempo de ida y vuelta más bajo de una conexión inactiva. El
+  goodput es lo que recibieron todas las conexiones ÷ el tiempo desde el primer inicio
+  hasta el último final. Tasa alcanzable = enlace más lento × segmento ÷ (MTU de la
+  ruta + 38). Relación de tiempo de transferencia = tasa alcanzable ÷ goodput.
+  Eficiencia = (bytes enviados − bytes reenviados) ÷ bytes enviados. Retardo de búfer =
+  (tiempo medio de ida y vuelta bajo carga, muestreado cada segundo − base) ÷ base. El
+  producto ancho de banda-retardo es enlace más lento × base ÷ 8.
+- **Above the achievable rate:** un enlace no puede transportar más que eso, pero un
+  limitador de tráfico puede dejar pasar más, porque la mayoría cuenta solo una parte de
+  cada trama. Uno ajustado a 50 Mbps que no cuenta la secuencia de comprobación, el
+  preámbulo ni la separación deja pasar 47,8 Mbps de datos en paquetes de 1500 bytes,
+  mientras que un enlace de 50 Mbps transporta 47,1. El resultado lo dice entonces. Para
+  juzgar con exactitud un servicio así, introduzca la tasa que su límite produce en la
+  línea: aquí, 50 × 1538 ÷ 1514 = 50,8 Mbps.
+- **Verdict:** se aprueba cuando ambos sentidos cumplen todos los límites que usted fija, y
+  falla cuando uno incumple un límite. Queda sin veredicto si no hay ningún límite, cuando
+  el equipo que envía no mantuvo datos en camino, o cuando no se midió un valor para el que
+  usted fijó un límite, como el tiempo de ida y vuelta bajo carga en una ejecución de un
+  segundo más o menos. También cuando un equipo explica una transferencia lenta: su ventana
+  de recepción o su búfer de envío frenó a TCP y es demasiado pequeño para la tasa con el
+  tiempo de ida y vuelta base. El resultado indica entonces el equipo y la ventana que hay
+  que fijar. Una ventana lo bastante grande no es excusa, por mucho que la haya llenado la
+  cola de una ruta lenta.
+- **Long paths:** TCP necesita tiempo para alcanzar su tasa, así que un enlace en buen
+  estado puede incumplir una relación de tiempo de transferencia de 1,2 con una sola
+  conexión. En una ruta emulada de 100 Mbps y 100 ms, una conexión alcanzó 75 Mbps en 8 s,
+  e iperf3 alcanzó 72. Fije ahí un límite menos estricto, una transferencia más larga o más
+  conexiones.
+- **Not:** ambos sentidos a la vez, ni una búsqueda de la MTU de la ruta o del enlace más
+  lento: la MTU es la que usa el sistema operativo, y la tasa del enlace la da usted.
+  RFC 6349 resta 40 bytes de cabeceras; Stem resta los que la conexión usó de verdad, 12 más
+  con marcas de tiempo de TCP. Tampoco detecta un retardo que alguien añada solo mientras la
+  conexión está inactiva. Eso eleva la base, y el retardo de búfer parece entonces mejor de
+  lo que es.
+- **Standard:** RFC 6349, secciones 3 y 4.
+
+Qué cubre de RFC 6349:
+
+| Sección | Qué pide la RFC | Stem |
+| --- | --- | --- |
+| 3.1 | Hallar la MTU de la ruta sin depender de ICMP (RFC 4821) | **No se hace.** El resultado da la MTU que usa el sistema operativo. |
+| 3.2.1 | Tiempo de ida y vuelta base, como el valor más bajo observado | Se hace, en una conexión inactiva justo antes de las transferencias. La RFC también aconseja las horas de poco tráfico: eso depende de usted. |
+| 3.2.2 | Medir el ancho de banda del cuello de botella en cada sentido, sin TCP | **No se hace.** Usted da la tasa, una sola para ambos sentidos. |
+| 3.3 | Cada sentido por separado | Se hace, primero hacia el reflector. |
+| 3.3 | Después, ambos sentidos a la vez (recomendado) | **No se hace.** |
+| 3.3.1 | Ventana y búfer de envío al menos iguales al producto ancho de banda-retardo, y los mismos en ambos extremos | Los fija usted o los elige el sistema operativo. El resultado da el producto ancho de banda-retardo y cuánto tiempo frenó la ventana a TCP. |
+| 4.1 | Relación de tiempo de transferencia | Se hace, con una transferencia de duración fija y no de tamaño fijo. |
+| 4.2, 5.1 | Eficiencia de TCP, también para cada conexión | Se hace, en Linux. |
+| 4.3 | Retardo de búfer, con una muestra del tiempo de ida y vuelta por segundo | Se hace, en Linux. |
+| 5 | Más de 30 segundos | El valor predeterminado es de 31 segundos en cada sentido. |
+| 5.1 | Una conexión o varias | Se hace, de 1 a 64. |
+| 5.2 | Una serie de tamaños de ventana en un solo informe | **No se hace.** Ejecute la prueba una vez para cada ventana. |
+| - | Aprobado o fallido | La RFC no fija ningún límite. Se usan los suyos. |
+
+Comparación con iperf3: si la ventana se deja al sistema operativo, ambos dan la misma
+tasa en una ruta limpia. En una ruta que perdía el 1 % de sus tramas, Stem dio valores
+alrededor de un 4 % más bajos que iperf3 3.18, en 40 transferencias de cada uno. **Con una
+ventana fijada, iperf3 muestra una tasa más alta.** Stem mantiene TCP en la ventana que usted
+fija, también cuando Linux eleva el límite por sí mismo durante la transferencia.
+`iperf3 -w` solo fija los búferes del socket, y Linux permite entonces más datos en camino
+que eso. Con 16 KB en una ruta con un tiempo de ida y vuelta de 20 ms, la ventana permite
+6,55 Mbps como máximo: Stem midió de 5,7 a 6,3, e iperf3 de 6,6 a 6,8, para lo que hacen
+falta unos 18 KB. La pérdida es aleatoria, así que en una ruta que pierde tramas compare la
+media de varias ejecuciones de cada uno, y altérnelos.
 
 ### `pathcheck_throughput`
 

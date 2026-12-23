@@ -14,6 +14,7 @@ import { defaultPathCheckConfig } from '../components/PathCheckConfigForm';
 import { defaultProbeConfig } from '../components/ProbeConfigForm';
 import { defaultRFC2544Config } from '../components/RFC2544ConfigForm';
 import { defaultRFC2889Config } from '../components/RFC2889ConfigForm';
+import { defaultRFC6349Config } from '../components/RFC6349ConfigForm';
 import { defaultTrafficGenConfig } from '../components/TrafficGenConfigForm';
 import { defaultTSNConfig } from '../components/TSNConfigForm';
 import { defaultY1564Config } from '../components/Y1564ConfigForm';
@@ -24,6 +25,7 @@ const configs = {
   rfc2544: defaultRFC2544Config,
   rfc2889: defaultRFC2889Config,
   pathCheck: defaultPathCheckConfig,
+  rfc6349: defaultRFC6349Config,
   y1564: defaultY1564Config,
   probe: defaultProbeConfig,
   tsn: defaultTSNConfig,
@@ -35,6 +37,7 @@ describe('buildTestConfig', () => {
     ['rfc2544_back_to_back', 'rfc2544'],
     ['rfc2544_system_recovery', 'rfc2544'],
     ['rfc2889_forwarding', 'rfc2889'],
+    ['rfc6349_throughput', 'rfc6349'],
     ['pathcheck_throughput', 'pathCheck'],
     ['y1564_config', 'y1564'],
     ['udp_probe', 'probe'],

@@ -31,6 +31,7 @@ const (
 	TestPathCheckThroughput = "pathcheck_throughput"
 	TestPathCheckRTT        = "pathcheck_rtt"
 	TestTSNLatency          = "tsn_latency"
+	TestTCPThroughput       = "rfc6349_throughput"
 )
 
 func testTypes() []string {
@@ -38,6 +39,8 @@ func testTypes() []string {
 		// RFC 2889 LAN Switch
 		TestRFC2889Forwarding,
 		TestRFC2889Broadcast,
+		// RFC 6349 TCP
+		TestTCPThroughput,
 		// UDP path checks
 		TestPathCheckThroughput,
 		TestPathCheckRTT,
@@ -51,6 +54,8 @@ func testDescriptions() map[string]string {
 		// RFC 2889
 		TestRFC2889Forwarding: "RFC 2889 throughput and forwarding rate, two ports",
 		TestRFC2889Broadcast:  "RFC 2889 broadcast forwarding and latency, with a paired reflector",
+		// RFC 6349
+		TestTCPThroughput: "RFC 6349 TCP throughput, with a paired reflector",
 		// UDP path checks
 		TestPathCheckThroughput: "Path throughput check, UDP (rate, window, RTT, delivery)",
 		TestPathCheckRTT:        "Path RTT check, UDP",
@@ -59,9 +64,17 @@ func testDescriptions() map[string]string {
 	}
 }
 
-// ParamPairedSession is the parameter that carries the refsession.FrameKey of the
-// paired session a test runs in (ADR-0017).
-const ParamPairedSession = "paired_session"
+// Parameters that carry the paired session a test runs in (ADR-0017): the key
+// that marks the frames of a broadcast test (refsession.FrameKey), or its connections, for a TCP test.
+const (
+	ParamPairedSession = "paired_session"
+	ParamPairedStreams = "paired_streams"
+)
+
+// NeedsPairing reports whether a test runs in a session with a paired reflector.
+func NeedsPairing(testType string) bool {
+	return testType == TestRFC2889Broadcast || testType == TestTCPThroughput
+}
 
 // ErrNotPaired means a test that needs a paired session was run without one.
 var ErrNotPaired = errors.New(

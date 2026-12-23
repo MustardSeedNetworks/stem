@@ -36,7 +36,7 @@ func GreetForTest(t *testing.T, code pairing.Code, request Request) net.Conn {
 
 // TryForTest is Open without its retries.
 func TryForTest(ctx context.Context, code pairing.Code, request Request) (*Client, error) {
-	return open(ctx, code, request)
+	return open(ctx, &net.Dialer{}, code, request)
 }
 
 // ShakeHandsForTest finishes the TLS handshake and says nothing after it.

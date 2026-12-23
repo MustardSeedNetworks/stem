@@ -63,9 +63,9 @@ No result for: 1518 bytes
 MEF service configuration: Not a certification, or a test of the EIR, bandwidth profiles, classes of service, the frame delay percentile or inter-frame delay variation. The MEF metrics are one-way; these are round trips.
 MEF service performance: Not a measure of availability.
 
-UDP over IPv4. No test opens a TCP connection or sends Ethernet OAM.
+UDP over IPv4, except RFC 6349 TCP throughput, which is TCP. No test sends Ethernet OAM.
 
-Every delay is a round trip, and every loss may be on the way out or on the way back.
+Every delay is a round trip, and every loss may be on the way out or on the way back. RFC 6349 TCP throughput measures each way by itself, but its delays are round trips too.
 
 ## Signature
 Signed by: The Stem that holds the run record

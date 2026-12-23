@@ -141,7 +141,10 @@ func (s *Server) checkRun(req TestStartRequest, steps []RunPlanStep) (string, er
 	if err = s.requireApprovedInterface(iface); err != nil {
 		return "", err
 	}
-	return iface, checkCIRFitsTheLine(steps, s.lineRate(iface))
+	return iface, cmp.Or(
+		checkCIRFitsTheLine(steps, s.lineRate(iface)),
+		checkTCPRateIsKnown(steps, s.reportedLineRate(iface)),
+	)
 }
 
 // checkSteps returns the first step that is not licensed or carries settings

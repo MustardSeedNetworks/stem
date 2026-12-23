@@ -329,7 +329,7 @@ func TestAllTestsHaveExamples(t *testing.T) {
 
 func TestAllCategoriesCount(t *testing.T) {
 	categories := help.GetAllCategories()
-	expectedCount := 7
+	expectedCount := 8
 
 	if len(categories) != expectedCount {
 		t.Errorf("help.GetAllCategories() returned %d categories, want %d", len(categories), expectedCount)

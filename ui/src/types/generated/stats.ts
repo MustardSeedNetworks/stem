@@ -42,6 +42,7 @@ export interface TestConfig {
   rfc2544?: RFC2544TestConfig;
   rfc2889?: RFC2889TestConfig;
   pathCheck?: PathCheckTestConfig;
+  rfc6349?: RFC6349TestConfig;
   y1564?: Y1564TestConfig;
   probe?: ProbeTestConfig;
   tsn?: TSNTestConfig;
@@ -75,6 +76,15 @@ export interface PathCheckTestConfig {
   duration: number;
   parallelStreams: number;
   mss: number;
+}
+export interface RFC6349TestConfig {
+  bottleneckMbps: number;
+  streams: number;
+  duration: number;
+  windowBytes: number;
+  maxTransferTimeRatio: number;
+  minEfficiencyPct: number;
+  maxBufferDelayPct: number;
 }
 export interface Y1564TestConfig {
   cir: number;

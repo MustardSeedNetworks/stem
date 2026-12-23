@@ -60,6 +60,7 @@ type page struct {
 	verdict modtypes.Verdict
 	reason  string
 	misses  []miss
+	placed  string // the text that says where a miss was, if it is not "miss.at"
 	// gaps are the frame sizes the phase has no measurement of. What the others
 	// did does not speak for them.
 	gaps []gap
@@ -403,9 +404,9 @@ type setting struct {
 	name  string
 	label string // of its texts, when it is not name
 	unit  string
-	// fallback is what 0 stands for: the test's default, which the record does
-	// not hold. Without it 0 is a value like any other.
-	fallback bool
+	// zero is the text for what 0 stands for, such as the test's default, which the
+	// record does not hold. Without it 0 is a value like any other.
+	zero string
 }
 
 func (s setting) value(t *texts, config map[string]map[string]any) (string, bool) {
@@ -417,8 +418,8 @@ func (s setting) value(t *texts, config map[string]map[string]any) (string, bool
 	if !ok {
 		return "", false
 	}
-	if value == 0 && s.fallback {
-		return t.say("setting.default"), true
+	if value == 0 && s.zero != "" {
+		return t.say(s.zero), true
 	}
 	if s.name == "frameSize" || s.name == "mss" {
 		return t.unit(strconv.FormatFloat(value, 'f', -1, 64), s.unit), true

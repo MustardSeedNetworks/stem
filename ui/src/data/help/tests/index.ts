@@ -11,6 +11,7 @@ import { pathCheckTests } from './pathcheck';
 import { probeTests } from './probe';
 import { rfc2544Tests } from './rfc2544';
 import { rfc2889Tests } from './rfc2889';
+import { rfc6349Tests } from './rfc6349';
 import { tsnTests } from './tsn';
 import { y1564Tests } from './y1564';
 
@@ -18,6 +19,7 @@ export const tests: Record<string, TestHelp> = {
   ...rfc2544Tests,
   ...y1564Tests,
   ...rfc2889Tests,
+  ...rfc6349Tests,
   ...pathCheckTests,
   ...probeTests,
   ...mefTests,

@@ -283,7 +283,7 @@ uint64_t rfc2544_calc_pps(uint64_t line_rate, uint32_t frame_size)
     return line_rate / bits_per_packet;
 }
 
-uint64_t rfc2544_get_line_rate(const char *interface)
+uint64_t rfc2544_reported_line_rate(const char *interface)
 {
 #if PLATFORM_LINUX
     /* Try sysfs first - most reliable on modern Linux */
@@ -327,6 +327,16 @@ uint64_t rfc2544_get_line_rate(const char *interface)
     }
 #endif
 
+    (void)interface;
+    return 0;
+}
+
+uint64_t rfc2544_get_line_rate(const char *interface)
+{
+    const uint64_t reported = rfc2544_reported_line_rate(interface);
+    if (reported > 0) {
+        return reported;
+    }
     /* Default to 10 Gbps if detection fails */
     rfc2544_log(LOG_WARN, "Could not detect interface speed for %s, assuming 10 Gbps", interface);
     return 10000000000ULL;

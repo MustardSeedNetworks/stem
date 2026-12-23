@@ -287,12 +287,12 @@ func (t *texts) runDetails(stored runstore.Run, steps []step) report.Section {
 	}}
 }
 
-// peerText is the text that says how sure the run is of its reflector. Only a
-// broadcast test knows it: it measures nothing without the paired reflector.
+// peerText is the text that says how sure the run is of its reflector. Only the
+// tests that measure nothing without the paired reflector know it.
 func peerText(steps []step) string {
 	identified := 0
 	for _, s := range steps {
-		if s.TestType == broadcastTest && s.Result != nil && !isNull(s.Result.Data) {
+		if (s.TestType == broadcastTest || s.TestType == tcpTest) && s.Result != nil && !isNull(s.Result.Data) {
 			identified++
 		}
 	}

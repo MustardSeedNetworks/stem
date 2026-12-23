@@ -3,6 +3,10 @@
 package api
 
 import (
+	"context"
+	"net"
+	"syscall"
+
 	"github.com/MustardSeedNetworks/roots/pkg/csrf"
 	"github.com/MustardSeedNetworks/roots/pkg/session"
 
@@ -112,6 +116,10 @@ func (s *Server) UseLineRateForTest(bps uint64) {
 // probe of the binary under test.
 func (s *Server) UseDataplaneAvailabilityForTest(fn func() (bool, string)) {
 	s.dataplaneAvailability = fn
+	if s.lineRateBps == nil {
+		const gigabit = 1e9
+		s.UseLineRateForTest(gigabit) // The dataplane that is pretended has a link too.
+	}
 }
 
 // UseLicenseForTest swaps the server's license manager so a test can decide
@@ -138,7 +146,7 @@ func (s *Server) UsePairedReflectorForTest() error {
 	if err != nil {
 		return err
 	}
-	s.broadcastSession = func(*modtypes.TestConfig) (pairedSession, error) { return grantedSession{}, nil }
+	s.reflectorSession = func(string, *modtypes.TestConfig) (pairedSession, error) { return grantedSession{}, nil }
 	return s.pairings.SaveReflector(code)
 }
 
@@ -148,3 +156,6 @@ func (grantedSession) Key() refsession.FrameKey { return refsession.FrameKey{1} 
 func (grantedSession) Done() <-chan struct{}    { return nil }
 func (grantedSession) Why() refsession.Reason   { return "" }
 func (grantedSession) Close() error             { return nil }
+func (grantedSession) OpenStream(context.Context, func(syscall.RawConn) error) (net.Conn, error) {
+	return nil, net.ErrClosed
+}

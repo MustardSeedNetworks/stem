@@ -12,6 +12,7 @@ import type { PathCheckConfig } from '../components/PathCheckConfigForm';
 import type { ProbeConfig } from '../components/ProbeConfigForm';
 import type { RFC2544Config } from '../components/RFC2544ConfigForm';
 import type { RFC2889Config } from '../components/RFC2889ConfigForm';
+import type { RFC6349Config } from '../components/RFC6349ConfigForm';
 import type { ReflectorProfile } from '../components/settings/types';
 import type { TestProgress } from '../components/TestProgressBar';
 import type { TrafficGenConfig } from '../components/TrafficGenConfigForm';
@@ -29,6 +30,8 @@ export interface AppContextValue {
   setRFC2889Config: Dispatch<SetStateAction<RFC2889Config>>;
   pathCheckConfig: PathCheckConfig;
   setPathCheckConfig: Dispatch<SetStateAction<PathCheckConfig>>;
+  rfc6349Config: RFC6349Config;
+  setRFC6349Config: Dispatch<SetStateAction<RFC6349Config>>;
   y1564Config: Y1564Config;
   setY1564Config: Dispatch<SetStateAction<Y1564Config>>;
   probeConfig: ProbeConfig;

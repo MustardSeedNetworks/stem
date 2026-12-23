@@ -8,6 +8,7 @@ import (
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 
+	"github.com/MustardSeedNetworks/stem/internal/services/certify"
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 )
 
@@ -39,6 +40,9 @@ func validateTestSettings(step RunPlanStep) error {
 	}
 	if rfc2889 := step.Config.RFC2889; rfc2889 != nil && isRFC2889Test(step.TestType) {
 		return checkPercent("acceptableLoss", "acceptable loss", rfc2889.AcceptableLoss)
+	}
+	if tcp := step.Config.RFC6349; tcp != nil && step.TestType == certify.TestTCPThroughput {
+		return checkTCP(tcp)
 	}
 	if path := step.Config.PathCheck; path != nil && isPathCheckTest(step.TestType) {
 		return checkPathCheck(path)
@@ -112,6 +116,19 @@ func checkCIRFitsTheLine(steps []RunPlanStep, lineBps uint64) error {
 	return nil
 }
 
+// checkTCPRateIsKnown refuses a TCP test that would judge the path against a rate
+// nobody knows: the operator gave none, and the driver does not say the line's.
+func checkTCPRateIsKnown(steps []RunPlanStep, lineBps uint64) error {
+	for _, step := range steps {
+		given := step.Config != nil && step.Config.RFC6349 != nil && step.Config.RFC6349.BottleneckMbps > 0
+		if step.TestType == certify.TestTCPThroughput && lineBps == 0 && !given {
+			return apierr.Invalid("bottleneckMbps", "This interface does not say how fast it is.",
+				"Enter the rate of the slowest link on the path, in Mbps, then run the test again.")
+		}
+	}
+	return nil
+}
+
 // checkPathCheck refuses a path check no measurement could meet, or whose
 // frames cannot be sent. A size, window, stream count or duration of 0 is
 // "unset"; the RTT limits have no such reading, so the maximum must be given.
@@ -178,4 +195,36 @@ func checkBandwidthProfile(testType string, c *Y1564TestConfig) error {
 	default:
 		return nil
 	}
+}
+
+// checkTCP refuses a TCP test that could not run, or a limit nothing could meet.
+func checkTCP(c *RFC6349TestConfig) error {
+	const minWindow, maxWindow, maxSeconds = 4 << 10, 1 << 30, 300
+	switch {
+	case c.BottleneckMbps < 0:
+		return apierr.Invalid("bottleneckMbps", "The path's rate is below 0 Mbps.",
+			"Set the rate of the slowest link, or 0 for the line rate.")
+	case c.Streams > maxStreams:
+		return apierr.Invalid("streams", fmt.Sprintf("%d streams is above the limit of %d.", c.Streams, maxStreams),
+			"Choose 1 to 64 streams.")
+	case c.Duration > maxSeconds:
+		return apierr.Invalid(
+			"duration",
+			fmt.Sprintf("%d seconds each way is above the limit of %d.", c.Duration, maxSeconds),
+			"Choose a shorter duration.",
+		)
+	case c.WindowBytes != 0 && (c.WindowBytes < minWindow || c.WindowBytes > maxWindow):
+		return apierr.Invalid("windowBytes",
+			fmt.Sprintf("The window %d is outside %d to %d bytes.", c.WindowBytes, minWindow, maxWindow),
+			"Choose a size within that range, or 0 to leave it to the operating system.")
+	case c.MaxTransferTimeRatio != 0 && c.MaxTransferTimeRatio < 1:
+		return apierr.Invalid(
+			"maxTransferTimeRatio",
+			"No transfer can take less than its ideal time, which is a ratio of 1.",
+			"Set the highest ratio that passes, at least 1, or 0 for no limit.",
+		)
+	case c.MaxBufferDelayPct < 0:
+		return apierr.Invalid("maxBufferDelayPct", "The buffer delay limit is below 0 %.", "Set 0 for no limit.")
+	}
+	return checkPercent("minEfficiencyPct", "TCP efficiency", c.MinEfficiencyPct)
 }

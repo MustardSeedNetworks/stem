@@ -20,6 +20,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/refsession"
 	"github.com/MustardSeedNetworks/stem/internal/services/certify"
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
+	"github.com/MustardSeedNetworks/stem/internal/tcptest"
 )
 
 // broadcastReflector answers broadcast frames only in the session it was given.
@@ -86,7 +87,7 @@ func pairedWith(t *testing.T, f *broadcastReflector) pairing.Code {
 	}
 	store := pairing.NewStore(t.TempDir(), securedir.Options{})
 	host := refsession.NewHost(refsession.HostConfig{
-		Limits:   refsession.Limits{RateMbps: maxSessionMbps, Duration: time.Hour, Streams: 1},
+		Limits:   refsession.Limits{RateMbps: maxSessionMbps, Duration: time.Hour, Streams: tcptest.StreamsNeeded(1)},
 		Observer: sessions,
 		Prepare:  sessions.prepare,
 		Stream:   func(context.Context, *refsession.Session, net.Conn) {},
@@ -209,7 +210,7 @@ func TestABroadcastSessionOpensAtTheRunsPeer(t *testing.T) {
 	run := func(t *testing.T, address string) (*countingExecutor, error) {
 		t.Helper()
 		s := &Server{pairings: pairing.NewStore(t.TempDir(), securedir.Options{})}
-		s.broadcastSession = s.openBroadcastSession
+		s.reflectorSession = s.openPairedSession
 		saved := code
 		saved.Address = address
 		if saveErr := s.pairings.SaveReflector(saved); saveErr != nil {
@@ -248,7 +249,11 @@ func (e *countingExecutor) Execute(string, *modtypes.TestConfig) (*modtypes.Resu
 func (*countingExecutor) Close() {}
 
 // endedSession is over before the test it was opened for.
-type endedSession struct{ closed bool }
+type endedSession struct {
+	grantedSession
+
+	closed bool
+}
 
 func (*endedSession) Key() refsession.FrameKey { return refsession.FrameKey{7} }
 func (*endedSession) Done() <-chan struct{} {
@@ -277,7 +282,7 @@ func (*recordingExecutor) Close()    {}
 // the switch losing them.
 func TestATestWhoseSessionEndedHasNoResult(t *testing.T) {
 	session := &endedSession{}
-	s := &Server{broadcastSession: func(*modtypes.TestConfig) (pairedSession, error) { return session, nil }}
+	s := &Server{reflectorSession: func(string, *modtypes.TestConfig) (pairedSession, error) { return session, nil }}
 	exec := &recordingExecutor{cancelled: make(chan struct{})}
 	result, err := s.executeOne(exec, certify.TestRFC2889Broadcast, &modtypes.TestConfig{Params: map[string]any{}})
 	if result != nil || err == nil || !strings.Contains(stepFailureText(err), "code replaced") {
@@ -286,6 +291,61 @@ func TestATestWhoseSessionEndedHasNoResult(t *testing.T) {
 	if exec.session != (refsession.FrameKey{7}) || !session.closed {
 		t.Errorf("ran in session %v, closed %t; want 7 and closed", exec.session, session.closed)
 	}
+}
+
+// The connections cross the path under test: they go to the run's peer, whatever
+// address the pairing code names, and only the paired reflector will do there.
+func TestATCPSessionOpensAtTheRunsPeer(t *testing.T) {
+	loopback := loopbackInterface(t)
+	paired, other := pairedWith(t, &broadcastReflector{}), pairedWith(t, &broadcastReflector{})
+	open := func(at pairing.Code) error {
+		s := &Server{pairings: pairing.NewStore(t.TempDir(), securedir.Options{})}
+		_, port, err := net.SplitHostPort(at.Address)
+		if err != nil {
+			t.Fatal(err)
+		}
+		saved := paired
+		saved.Address = net.JoinHostPort("192.0.2.77", port)
+		if err = s.pairings.SaveReflector(saved); err != nil {
+			t.Fatal(err)
+		}
+		session, err := s.openPairedSession(certify.TestTCPThroughput, &modtypes.TestConfig{
+			Interface: loopback, Peer: "127.0.0.1", Params: map[string]any{"bottleneck_mbps": 100.0},
+		})
+		if err != nil {
+			return err
+		}
+		return session.Close()
+	}
+	if err := open(paired); err != nil {
+		t.Errorf("the paired reflector is at the peer: %v", err)
+	}
+	if text := stepFailureText(open(other)); !strings.Contains(text, "127.0.0.1 is not the one you paired with") {
+		t.Errorf("another reflector is at the peer: %q", text)
+	}
+}
+
+// Nothing answers at a mistyped address either.
+func TestAnUnreachableReflectorMayBeAWrongPeer(t *testing.T) {
+	failure := classifyRunFailure(sessionRefused(context.DeadlineExceeded, "192.0.2.10:3842"))
+	if !strings.Contains(failure.Hint, "Check that the peer is the paired reflector's address") {
+		t.Errorf("hint %q", failure.Hint)
+	}
+}
+
+func loopbackInterface(t *testing.T) string {
+	t.Helper()
+	interfaces, err := net.Interfaces()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, i := range interfaces {
+		if i.Flags&net.FlagLoopback != 0 {
+			return i.Name
+		}
+	}
+	t.Skip("no loopback interface")
+	return ""
 }
 
 func TestAFailedSessionSaysWhatToDo(t *testing.T) {

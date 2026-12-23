@@ -490,7 +490,7 @@ func TestAStreamThatWasDroppedIsOpenedAgain(t *testing.T) {
 		code := r.code
 		code.Address = dropping(t, code.Address, drops)
 		client := open(t, code, tcpRequest())
-		stream, err := client.OpenStream(t.Context())
+		stream, err := client.OpenStream(t.Context(), nil)
 		if (err == nil) != opens {
 			t.Errorf("after %d drops: %v", drops, err)
 		}

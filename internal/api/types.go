@@ -189,6 +189,7 @@ type TestConfig struct {
 	RFC2544    *RFC2544TestConfig    `json:"rfc2544,omitempty"`
 	RFC2889    *RFC2889TestConfig    `json:"rfc2889,omitempty"`
 	PathCheck  *PathCheckTestConfig  `json:"pathCheck,omitempty"`
+	RFC6349    *RFC6349TestConfig    `json:"rfc6349,omitempty"`
 	Y1564      *Y1564TestConfig      `json:"y1564,omitempty"`
 	Probe      *ProbeTestConfig      `json:"probe,omitempty"`
 	TSN        *TSNTestConfig        `json:"tsn,omitempty"`
@@ -215,6 +216,18 @@ type RFC2889TestConfig struct {
 	Duration       uint32  `json:"duration"`
 	Warmup         uint32  `json:"warmup"`
 	AcceptableLoss float64 `json:"acceptableLoss"`
+}
+
+// RFC6349TestConfig is the TCP throughput test's settings.
+type RFC6349TestConfig struct {
+	BottleneckMbps float64 `json:"bottleneckMbps"` // the slowest link on the path; 0 is the line rate
+	Streams        uint32  `json:"streams"`
+	Duration       uint32  `json:"duration"`    // each way
+	WindowBytes    uint32  `json:"windowBytes"` // 0 leaves it to the operating system
+	// Limits. RFC 6349 sets none, and a 0 is not judged.
+	MaxTransferTimeRatio float64 `json:"maxTransferTimeRatio"`
+	MinEfficiencyPct     float64 `json:"minEfficiencyPct"`
+	MaxBufferDelayPct    float64 `json:"maxBufferDelayPct"`
 }
 
 // PathCheckTestConfig matches frontend PathCheckConfig.

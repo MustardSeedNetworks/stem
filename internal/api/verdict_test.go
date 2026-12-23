@@ -3,6 +3,7 @@
 package api_test
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -20,6 +21,7 @@ import (
 	dp "github.com/MustardSeedNetworks/stem/internal/services/orchestrator/dataplane"
 	"github.com/MustardSeedNetworks/stem/internal/services/servicetest"
 	"github.com/MustardSeedNetworks/stem/internal/services/trafficgen"
+	"github.com/MustardSeedNetworks/stem/internal/tcptest"
 )
 
 // scriptedDataplane answers every test type's runner with the one measurement
@@ -152,6 +154,12 @@ func (d *scriptedDataplane) RunRFC2889BroadcastTest(
 	return scripted[*dp.RFC2889BroadcastResult](d, *cfg)
 }
 
+func (d *scriptedDataplane) runTCP(
+	_ context.Context, _ tcptest.Streams, cfg tcptest.Config,
+) (*tcptest.Result, error) {
+	return scripted[*tcptest.Result](d, cfg)
+}
+
 func (d *scriptedDataplane) RunPathCheckThroughputTest(cfg *dp.PathCheckConfig) (*dp.PathThroughputResult, error) {
 	return scripted[*dp.PathThroughputResult](d, *cfg)
 }
@@ -174,7 +182,9 @@ func (d *scriptedDataplane) executor(module string) (api.TestExecutor, error) {
 	case benchmark.ModuleName:
 		return benchmark.NewExecutorWithDataplane(d), nil
 	case certify.ModuleName:
-		return certify.NewExecutorWithDataplane(d), nil
+		executor := certify.NewExecutorWithDataplane(d)
+		executor.UseTCPRunner(d.runTCP)
+		return executor, nil
 	case measure.ModuleName:
 		return measure.NewExecutorWithDataplane(d), nil
 	case servicetest.ModuleName:
@@ -221,6 +231,15 @@ func mefSteps(framesTx uint64, pass bool) [4]dp.MEFStepResult {
 
 func timedPath(untimed uint64) dp.PathRTTResult {
 	return dp.PathRTTResult{FramesTx: 10, RTTSamples: 10 - untimed, Untimed: untimed}
+}
+
+// tcpResult carried this much of a possible 95 Mbps each way.
+func tcpResult(goodput float64, limits tcptest.Limits) *tcptest.Result {
+	way := tcptest.Direction{
+		GoodputMbps: goodput, AchievableMbps: 95, TransferTimeRatio: 95 / max(goodput, 1),
+		PerStream: []tcptest.StreamResult{{GoodputMbps: goodput}},
+	}
+	return &tcptest.Result{Upstream: way, Downstream: way, Limits: limits}
 }
 
 func broadcastResult(rates dp.RFC2889ForwardingResult) *dp.RFC2889BroadcastResult {
@@ -317,6 +336,12 @@ func verdictCases() map[string]verdictCase {
 			passed: &dp.RFC2889ForwardingResult{FramesTx: 10, FramesRx: 10, ThroughputFps: 10},
 			missed: &dp.RFC2889ForwardingResult{FramesTx: 10, FramesRx: 5},
 			silent: &dp.RFC2889ForwardingResult{FramesTx: 10},
+		},
+		"rfc6349_throughput": {
+			passed:   tcpResult(94, tcptest.Limits{MaxTransferTimeRatio: 1.2}),
+			missed:   tcpResult(10, tcptest.Limits{MaxTransferTimeRatio: 1.2}),
+			silent:   tcpResult(0, tcptest.Limits{MaxTransferTimeRatio: 1.2}),
+			ungraded: tcpResult(94, tcptest.Limits{}),
 		},
 		"rfc2889_broadcast": {
 			passed: broadcastResult(dp.RFC2889ForwardingResult{FramesTx: 10, FramesRx: 10, ThroughputFps: 10}),

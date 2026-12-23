@@ -120,6 +120,33 @@ export const RFC2889ConfigSchema = v.object({
 // Path checks — UDP frames the size of a TCP segment
 // =============================================================================
 
+export const RFC6349ConfigSchema = v.object({
+  bottleneckMbps: v.pipe(
+    v.number(),
+    v.minValue(0, 'The slowest link must be 0 Mbps or more'),
+    v.maxValue(400000, 'The slowest link must be at most 400,000 Mbps'),
+  ),
+  streams: v.pipe(
+    v.number(),
+    v.integer(),
+    v.minValue(1),
+    v.maxValue(64, 'Streams must be at most 64'),
+  ),
+  duration: v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(300)),
+  windowBytes: v.pipe(
+    v.number(),
+    v.integer(),
+    v.maxValue(1073741824, 'The window must be at most 1 GB'),
+    v.check((bytes) => bytes === 0 || bytes >= 4096, 'The window must be 0 or at least 4096 bytes'),
+  ),
+  maxTransferTimeRatio: v.pipe(
+    v.number(),
+    v.check((ratio) => ratio === 0 || ratio >= 1, 'The ratio must be 0 or at least 1'),
+  ),
+  minEfficiencyPct: v.pipe(v.number(), v.minValue(0), v.maxValue(100)),
+  maxBufferDelayPct: v.pipe(v.number(), v.minValue(0)),
+});
+
 export const PathCheckConfigSchema = v.pipe(
   v.object({
     targetRateMbps: v.pipe(
