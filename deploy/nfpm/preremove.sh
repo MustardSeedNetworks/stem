@@ -23,9 +23,20 @@ esac
 # Stem all the same. It exits 3 only for that: one that cannot answer could not
 # finish the update either, so the removal goes ahead.
 if [ -x /usr/bin/stem ]; then
+    # No update may start between the answer and the removal.
+    waiting=
+    for unit in stem-update.timer stem-update.path stem-update-boot.timer; do
+        if systemctl is-active --quiet "$unit" 2>/dev/null; then
+            waiting="$waiting $unit"
+            systemctl stop "$unit" || true
+        fi
+    done
     unfinished=0
     /usr/bin/stem update --unfinished || unfinished=$?
     if [ "$unfinished" -eq 3 ]; then
+        for unit in $waiting; do
+            systemctl start "$unit" || true
+        done
         echo "Stem was not removed." >&2
         exit 1
     fi
