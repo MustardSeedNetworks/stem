@@ -64,12 +64,6 @@ const (
 	maxResumeMarkerBytes = 4 << 10
 )
 
-// pausesReflectorForUpdates reports whether goos has a trigger that runs an
-// install request as soon as it is written. Windows has only the daily task,
-// so a pause there would leave the reflector down until the next day: a held
-// update waits for a daily run that finds the reflector stopped.
-func pausesReflectorForUpdates(goos string) bool { return goos != "windows" }
-
 // resumeMarker is the reflector an update paused, consumed once.
 type resumeMarker struct {
 	// What it was started with, which the saved configuration may not be.

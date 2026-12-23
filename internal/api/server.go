@@ -82,7 +82,6 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
-	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -206,7 +205,7 @@ type Server struct {
 	updates           *update.Checker                     // Looks for a newer release while checking is on (ADR-0012)
 	pauser            reflectorPauser                     // Pauses an idle reflector for a pending install; its worker's alone
 	reflectorHooks    reflectorHooks                      // Test stand-ins for the dataplane reflector; zero in production
-	pausesReflector   bool                                // This platform runs an install request as soon as it is written
+	startUpdate       func(context.Context) error         // Starts the updater on a saved request, where nothing watches the file
 	stateTrust        securedir.Options                   // Who may own dataDir, for the files the daemon keeps there privately
 	changelogMu       sync.Mutex                          // Serializes changelog fetches, so one target is fetched once
 	changelog         UpdateChangelog                     // The last fetched changelog, kept per target (handleUpdateChangelog)
@@ -392,7 +391,7 @@ func openCredentials(dataDir string) (credentials, error) {
 func (s *Server) initUpdates(creds credentials) error {
 	s.runGuard = update.NewRunGuard(s.dataDir)
 	s.stateTrust = creds.trust
-	s.pausesReflector = pausesReflectorForUpdates(runtime.GOOS)
+	s.startUpdate = updatepolicy.StartTrigger
 	updates, err := newUpdateChecker(s.dataDir, creds.manager.Claimed)
 	s.updates = updates
 	return err

@@ -235,7 +235,8 @@ Settings). While check is off nothing makes an update request.
   ask for an install but never choose what is installed.
 - `stem-update.path` (Linux) and `WatchPaths` on `com.stem.update` (macOS)
   run `stem update --scheduled` when that file is written. Windows has no
-  path trigger: a request waits for the daily task.
+  path trigger, so the service starts the `Stem Update` task itself. If it
+  cannot, it withdraws the request and says so.
 - `--scheduled` decides from the data directory alone before any network
   call. A request while a run holds the run lock stays in place and records
   `run_active`; the daemon rewrites the request when its last run ends, so
@@ -285,9 +286,8 @@ FR-F4). It supersedes the two opt-ins of the 2026-12-16 amendment.
   update mode. Settings says so before it asks for the password. The verb
   handles a rollback request before any gate or Off check, because it makes
   no network request. An automatic run does not reinstall the release that
-  was rolled back; an Install request does. Windows keeps no rollback point
-  yet (roots#524), and Settings offers none there. This deliberately
-  replaces step 8 of the sequence above, which removed the rollback artifact.
+  was rolled back; an Install request does. This deliberately replaces step 8
+  of the sequence above, which removed the rollback artifact.
 
 ### Amendment 2026-12-22: an update may pause an idle reflector (D-STEM-111)
 
@@ -323,10 +323,6 @@ and never a test run:
 - A remote generator that pauses for more than 60 seconds may see one brief
   interruption. That is accepted because automatic installs are opt-in and an
   Install is an administrator's choice.
-- **Windows never pauses.** It has no request-file trigger, so a paused
-  reflector would stay down until the next daily run. There, an install waits
-  for a daily run that finds the reflector stopped
-  (`waitingFor: reflector_running`).
 
 ## Alternatives considered
 

@@ -180,21 +180,22 @@ describe('UpdateSection', () => {
     expect(screen.queryByTestId('settings-update-install')).toBeNull();
   });
 
-  it.each([
-    ['reflector_in_use', 'waits for the reflector to go idle'],
-    ['reflector_running', 'next daily update once the reflector is stopped'],
-  ] as const)(
-    'says what an install held by the reflector waits for (%s)',
-    async (waitingFor, text) => {
-      daemon({
-        [UPDATE_ENDPOINT]: () =>
-          jsonResponse({ ...available, pendingAction: 'install', runActive: true, waitingFor }),
-      });
-      render(<UpdateSection />);
+  it('says what an install held by the reflector waits for', async () => {
+    daemon({
+      [UPDATE_ENDPOINT]: () =>
+        jsonResponse({
+          ...available,
+          pendingAction: 'install',
+          runActive: true,
+          waitingFor: 'reflector_in_use',
+        }),
+    });
+    render(<UpdateSection />);
 
-      expect(await screen.findByTestId('settings-update-pending')).toHaveTextContent(text);
-    },
-  );
+    expect(await screen.findByTestId('settings-update-pending')).toHaveTextContent(
+      'waits for the reflector to go idle',
+    );
+  });
 
   it('does not show a queued install when nothing newer is available', async () => {
     daemon({
