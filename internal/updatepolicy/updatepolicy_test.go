@@ -5,6 +5,7 @@ package updatepolicy_test
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -45,6 +46,25 @@ func TestTheInstallerNamesTheTask(t *testing.T) {
 		}
 		if !strings.Contains(string(raw), want) {
 			t.Errorf("%s does not build the MSI with %q", workflow, want)
+		}
+	}
+}
+
+// The updater refuses a release without the provenance under the name roots
+// gives, so the release workflow must upload it under that one.
+func TestReleaseWorkflowNamesTheProvenance(t *testing.T) {
+	raw, err := os.ReadFile("../../.github/workflows/release.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := updatepolicy.Product().Policy().ProvenanceAsset
+	names := regexp.MustCompile(`[\w-]+\.intoto\.jsonl`).FindAllString(string(raw), -1)
+	if len(names) == 0 {
+		t.Error("release.yml uploads no provenance")
+	}
+	for _, name := range names {
+		if name != want {
+			t.Errorf("release.yml has the provenance as %s, and the updater looks for %s", name, want)
 		}
 	}
 }

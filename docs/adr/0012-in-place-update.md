@@ -37,7 +37,7 @@ Every release already publishes what verification needs (checked on v0.27.12):
   identity
   `https://github.com/MustardSeedNetworks/stem/.github/workflows/release.yml@refs/tags/vX.Y.Z`,
   issuer `https://token.actions.githubusercontent.com`;
-- `stem-slsa-provenance.intoto.jsonl`, one DSSE bundle of SLSA v1 provenance.
+- `stem-provenance.intoto.jsonl`, one DSSE bundle of SLSA v1 provenance.
   Its nine subjects are the archives and packages. Its workflow parameters name
   the repository, `.github/workflows/release.yml` and `refs/tags/vX.Y.Z`.
 
