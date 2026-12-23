@@ -203,15 +203,6 @@ describe('auth-store: logout that cannot end the session', () => {
     await expectStillSignedIn();
   });
 
-  it('keeps the session when the retry after a good refresh is still refused', async () => {
-    answerLogout(
-      [() => new Response(null, { status: 401 }), () => new Response(null, { status: 401 })],
-      () => new Response(null, { status: 200 }),
-    );
-
-    await expectStillSignedIn();
-  });
-
   it('clears an earlier logout error when a later sign-out succeeds', async () => {
     useAuthStore.setState({ logoutError: { code: 'unavailable', message: 'old' } });
     answerLogout(

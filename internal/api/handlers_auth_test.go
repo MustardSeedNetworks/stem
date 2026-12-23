@@ -301,16 +301,69 @@ func TestHandleAuthRefresh_MethodNotAllowed(t *testing.T) {
 	}
 }
 
-// TestHandleAuthRefresh_MissingBody tests refresh with no body.
-func TestHandleAuthRefresh_MissingBody(t *testing.T) {
+// A browser with no cookies has no session to renew; 401 is what makes the page
+// show sign-in.
+func TestHandleAuthRefresh_NoToken(t *testing.T) {
 	s := setupAuthTestServer(t)
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/refresh", nil)
 	w := httptest.NewRecorder()
 
-	s.ServeHTTP(w, req)
+	s.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/api/v1/auth/refresh", nil))
 
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("Expected status 400, got %d", w.Code)
+	if w.Code != http.StatusUnauthorized {
+		t.Errorf("refresh with no token = %d, want 401: %s", w.Code, w.Body.String())
+	}
+}
+
+// The browser keeps the cookies of a session the daemon ended. The refresh must
+// say the session is over, or the page never shows sign-in.
+func TestHandleAuthRefresh_BothCookiesOfADeadSession(t *testing.T) {
+	s := setupAuthTestServer(t)
+	access, refresh := getAuthToken(t, s)
+	send := func(path string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodPost, path, nil)
+		req.AddCookie(&http.Cookie{Name: "stem_refresh", Value: refresh})
+		if path == "/api/v1/auth/refresh" {
+			req.AddCookie(&http.Cookie{Name: "stem_access", Value: access})
+		}
+		w := httptest.NewRecorder()
+		s.ServeHTTP(w, req)
+		return w
+	}
+
+	// While the session lives, a page on another origin must not renew it.
+	if w := send("/api/v1/auth/refresh"); w.Code != http.StatusForbidden {
+		t.Fatalf("refresh of a live session without its CSRF token = %d, want 403", w.Code)
+	}
+	if w := send("/api/v1/auth/logout"); w.Code != http.StatusOK {
+		t.Fatalf("logout = %d: %s", w.Code, w.Body.String())
+	}
+	if w := send("/api/v1/auth/refresh"); w.Code != http.StatusUnauthorized {
+		t.Errorf("refresh of an ended session = %d, want 401: %s", w.Code, w.Body.String())
+	}
+}
+
+// A tab that presents the token another tab has just spent gets no session, and
+// must not delete the one the other tab was given.
+func TestHandleAuthRefresh_JustRotatedByAnotherTab(t *testing.T) {
+	s := setupAuthTestServer(t)
+	_, token := getAuthToken(t, s)
+	refresh := func() *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/refresh", nil)
+		req.AddCookie(&http.Cookie{Name: "stem_refresh", Value: token})
+		w := httptest.NewRecorder()
+		s.ServeHTTP(w, req)
+		return w
+	}
+
+	if w := refresh(); w.Code != http.StatusOK {
+		t.Fatalf("first refresh = %d, want 200: %s", w.Code, w.Body.String())
+	}
+	w := refresh()
+	if w.Code != http.StatusConflict {
+		t.Fatalf("refresh with the token just spent = %d, want 409: %s", w.Code, w.Body.String())
+	}
+	if set := w.Result().Cookies(); len(set) != 0 {
+		t.Errorf("the refused refresh set cookies: %v", set)
 	}
 }
 
@@ -672,6 +725,16 @@ func TestLogoutRevokesTheRefreshToken(t *testing.T) {
 	if rw.Code != http.StatusUnauthorized {
 		t.Errorf("refresh after logout = %d, want 401: the refresh token outlived the sign-out", rw.Code)
 	}
+	// The browser would otherwise present the dead cookies on every load.
+	cleared = map[string]bool{}
+	for _, c := range rw.Result().Cookies() {
+		if c.MaxAge < 0 {
+			cleared[c.Name] = true
+		}
+	}
+	if !cleared["stem_access"] || !cleared["stem_refresh"] {
+		t.Errorf("the refusal did not expire both cookies: %v", cleared)
+	}
 }
 
 // A refresh hands back a new refresh token and the old one stops working: an
@@ -694,8 +757,8 @@ func TestHandleAuthRefresh_RotatesTheRefreshToken(t *testing.T) {
 	if code != http.StatusOK || resp.RefreshToken == "" || resp.RefreshToken == first {
 		t.Fatalf("refresh = %d %+v, want 200 with a new refresh token", code, resp)
 	}
-	if code, _ = refresh(first); code != http.StatusUnauthorized {
-		t.Errorf("the rotated-away refresh token: status %d, want 401", code)
+	if code, _ = refresh(first); code != http.StatusConflict {
+		t.Errorf("the rotated-away refresh token: status %d, want 409", code)
 	}
 	if code, _ = refresh(resp.RefreshToken); code != http.StatusOK {
 		t.Errorf("the rotated refresh token: status %d, want 200", code)

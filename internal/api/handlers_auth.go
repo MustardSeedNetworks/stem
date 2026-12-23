@@ -3,6 +3,7 @@
 package api
 
 import (
+	"errors"
 	"net/http"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
@@ -88,8 +89,8 @@ func (s *Server) handleAuthRefresh(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	refreshToken, ok := s.sessions.RefreshToken(r)
-	if !ok {
+	tokens, err := s.sessions.RefreshCookies(w, r)
+	if errors.Is(err, session.ErrNoToken) && r.ContentLength != 0 {
 		var req AuthRefreshRequest
 		if !decodeJSONStrict(w, r, &req, maxRequestBodySize) {
 			return // Error already written.
@@ -97,16 +98,28 @@ func (s *Server) handleAuthRefresh(w http.ResponseWriter, r *http.Request) {
 		if !validateStruct(w, r, &req) {
 			return
 		}
-		refreshToken = req.RefreshToken
+		if tokens, err = s.sessions.Refresh(req.RefreshToken); err == nil {
+			s.sessions.SetCookies(w, tokens)
+		}
 	}
-
-	tokens, err := s.sessions.Refresh(refreshToken)
-	if err != nil {
+	switch {
+	case err == nil:
+	case errors.Is(err, session.ErrRotated):
+		// Two tabs share the cookie, so the slower one can present a token the
+		// other has just spent. A 401 would sign it out.
+		writeError(w, r, errSessionRenewed.WithCause(err))
+		return
+	case errors.Is(err, session.ErrNoToken):
+		writeError(w, r, errMissingCredential.WithCause(err))
+		return
+	case errors.Is(err, session.ErrInvalidToken):
 		logging.AuditTokenInvalid(r.Context(), r, "refresh token: "+err.Error())
 		writeError(w, r, mapAuthError(err))
 		return
+	default:
+		writeError(w, r, err)
+		return
 	}
-	s.sessions.SetCookies(w, tokens)
 	logging.AuditTokenRefresh(r.Context(), r, "")
 	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, loginResponse(tokens))
 }

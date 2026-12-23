@@ -10,17 +10,16 @@
  *   reload restores the signed-in shell. Every request uses
  *   `credentials: 'include'`.
  * - NOT persisted via Zustand (the localStorage flag is the only persisted bit).
- * - `refreshAccessToken` is single-flight: concurrent 401s share one in-flight
- *   refresh, so one failed refresh can't expire a session another request just
- *   renewed. A 401 for a request sent before the last refresh retries without
- *   refreshing again.
+ * - Every request that needs a session goes through `withSession`, the fleet's
+ *   shared refresh: requests refused together share one refresh, and each is
+ *   sent once more after it.
  * - On logout/expiry we `cancelQueries()` THEN `clear()` the React Query cache,
  *   so a request in flight at logout cannot resolve afterwards and repopulate
  *   cross-session data.
- * - 401 → refresh+retry once; only a retry that is *still* 401 expires the
- *   session (a retried 5xx/4xx is returned to the caller). The retry runs even
- *   when this tab's refresh is refused: refresh tokens rotate, and another tab
- *   that refreshed first leaves the shared cookies holding a live session.
+ * - Only a retry that is *still* 401 expires the session (a retried 5xx/4xx is
+ *   returned to the caller). A refresh the daemon was too busy for, or never
+ *   answered, decides nothing: the request throws `SessionUndecidedError`, whose
+ *   message the caller shows, and the operator stays signed in.
  * - 403 never signs the operator out: a dead session is a 401. A mutating 403
  *   is most often a stale CSRF token (the daemon rotates it on login), so the
  *   token is dropped and the request retried once with a fresh one; whatever
@@ -28,12 +27,13 @@
  *   Either way the caller shows why (see lib/apiError.ts).
  */
 
+import { createSessionRefresh, type Outcome } from '@mustardseednetworks/auth-ui/refresh';
 import { create } from 'zustand';
 import { devtools } from 'zustand/middleware';
 import i18n from '../i18n';
 import {
   type ApiError,
-  type ApiFailure,
+  ApiFailure,
   clientFailure,
   deadlineFailure,
   failureFromResponse,
@@ -69,100 +69,43 @@ function logNoAnswer(message: string, error: unknown): void {
   });
 }
 
-// Single-flight refresh: all concurrent 401s await the same in-flight promise.
-let refreshPromise: Promise<boolean> | null = null;
-// Bumped by every successful refresh. A 401 can arrive after the refresh that
-// already cured it: the request went out with the expired cookie, and the
-// single-flight promise has since settled. Refreshing again would present the
-// new access token, and the daemon CSRF-checks a refresh that carries one, so
-// the header-less second refresh is refused and the user is signed out (#1455).
-// Such a 401 retries instead.
-let refreshGeneration = 0;
+const withSession = createSessionRefresh({
+  // The daemon keys CSRF tokens by sha256(bearer), so the session behind the
+  // cookies after a refresh holds no token yet. Dropping the cached one before
+  // anything is sent again keeps the retry from presenting a token the daemon
+  // will 403 (#1315).
+  onSessionChanged: () => invalidateCsrfToken(),
+});
 
-function refreshAccessToken(): Promise<boolean> {
-  if (!refreshPromise) {
-    refreshPromise = (async (): Promise<boolean> => {
-      try {
-        // Refresh token is in an httpOnly cookie, sent automatically.
-        const response = await fetch('/api/v1/auth/refresh', {
-          method: 'POST',
-          credentials: 'include',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({}),
-          // A reload must not lose the answer: the daemon has already spent the
-          // old refresh token, and the new one comes in this response's cookies.
-          keepalive: true,
-        });
-        if (response.ok) {
-          // The daemon keys CSRF tokens by sha256(bearer), so the new access
-          // token lands on a session key that holds no token. Dropping the
-          // cache here — inside the single-flight promise, before it resolves —
-          // means every waiter woken by this refresh re-fetches, rather than
-          // retrying with a token the daemon will 403 (#1315).
-          invalidateCsrfToken();
-          refreshGeneration += 1;
-        }
-        return response.ok;
-      } catch (error) {
-        logNoAnswer('Session refresh did not reach the daemon', error);
-        return false;
-      }
-    })().finally(() => {
-      refreshPromise = null;
-    });
-  }
-  return refreshPromise;
+/**
+ * Whether a request found no live session. A mutation can learn it from the
+ * CSRF-token fetch before it, which throws.
+ */
+function refusedForSession(outcome: Outcome<Response>): boolean {
+  return outcome.status === 'fulfilled'
+    ? outcome.value.status === 401
+    : outcome.reason instanceof ApiFailure && outcome.reason.error.status === 401;
 }
 
 type ServerLogout = 'ended' | 'dead' | 'unknown';
 
 /**
  * Ends the server session. 'ended': the daemon revoked it. 'dead': the daemon
- * says there is no live session to end (the refresh token is refused too).
- * 'unknown': the daemon could not be reached or refused for another reason, so
- * the session may still be live. An expired access token shows as a 401 from
- * logout, or from the CSRF-token fetch before it: refresh once and sign out
- * again.
+ * says there is no live session to end. 'unknown': the daemon could not be
+ * reached or refused for another reason, so the session may still be live.
  */
 async function endServerSession(): Promise<ServerLogout> {
-  // The logout's status, or 0 when it got no answer (including a CSRF-token
-  // fetch the daemon refused).
-  const attempt = async (): Promise<number> => {
-    try {
-      return (await fetchWithCsrf('/api/v1/auth/logout', { method: 'POST' })).status;
-    } catch (error) {
-      logNoAnswer('Sign-out did not reach the daemon', error);
-      return 0;
-    }
-  };
-  const first = await attempt();
-  if (first >= 200 && first < 300) {
-    return 'ended';
-  }
-  if (first !== 401 && first !== 0) {
-    return 'unknown';
-  }
-  let refreshed: Response;
-  try {
-    refreshed = await fetch('/api/v1/auth/refresh', {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({}),
-    });
-  } catch (error) {
-    logNoAnswer('Session refresh before sign-out did not reach the daemon', error);
-    return 'unknown';
-  }
-  if (refreshed.status === 401) {
+  const [outcome] = await Promise.allSettled([
+    withSession(() => fetchWithCsrf('/api/v1/auth/logout', { method: 'POST' }), refusedForSession),
+  ]);
+  if (refusedForSession(outcome)) {
     return 'dead';
   }
-  if (!refreshed.ok) {
+  if (outcome.status === 'rejected') {
+    logNoAnswer('Sign-out did not reach the daemon', outcome.reason);
     return 'unknown';
   }
-  invalidateCsrfToken();
-  const second = await attempt();
-  return second >= 200 && second < 300 ? 'ended' : 'unknown';
+  return outcome.value.ok ? 'ended' : 'unknown';
 }
 
 /** Cancel in-flight queries, then clear the cache (order matters — see header). */
@@ -323,21 +266,13 @@ export const useAuthStore = create<AuthStore>()(
 /**
  * The auth gate's session probe: true when the cookies hold a live session.
  * A lapsed access token is refreshed once first, so a reload after it expired
- * keeps the operator signed in. Rejects only when the daemon cannot answer.
+ * keeps the operator signed in. Rejects when the daemon cannot answer, or could
+ * not settle the refresh.
  */
 export async function probeSession(signal: AbortSignal): Promise<boolean> {
-  const read = (): Promise<Response> =>
-    fetch('/api/v1/auth/mfa/status', { method: 'GET', credentials: 'include', signal });
-  const sentAt = refreshGeneration;
-  let response = await read();
-  if (response.status === 401) {
-    // As in authFetch: another request may have refreshed since this one was
-    // sent, and a refused refresh can mean another tab got there first.
-    if (refreshGeneration === sentAt) {
-      await refreshAccessToken();
-    }
-    response = await read();
-  }
+  const response = await withSession(() =>
+    fetch('/api/v1/auth/mfa/status', { method: 'GET', credentials: 'include', signal }),
+  );
   if (response.status === 401) {
     return false;
   }
@@ -386,36 +321,20 @@ export async function authFetch(input: RequestInfo, init: RequestInit = {}): Pro
     return fetch(input, { ...init, headers, credentials: 'include' });
   };
 
-  const sentAt = refreshGeneration;
   const sentIn = sessionEpoch;
-  const response = await send();
-
-  if (response.status === 401) {
-    if (sessionEpoch !== sentIn) {
-      throw sessionFailure('Unauthorized');
-    }
-    const refreshed = refreshGeneration !== sentAt || (await refreshAccessToken());
-    // Each refresh token works once. When another tab refreshed first, this
-    // tab's refresh is refused although the shared cookies now hold a live
-    // session, so a refused refresh still gets one retry before signing out.
-    const retry = refreshed
-      ? await send()
-      : await send().catch((error: unknown) => {
-          // The session is gone after all (its CSRF-token fetch was refused);
-          // the sign-out below says so.
-          logNoAnswer('Retry after a refused session refresh did not complete', error);
-          return null;
-        });
-    // Only a retry that is *still* 401 means the session is truly gone; any
-    // other status (incl. 5xx/4xx) is the caller's to handle.
-    if (retry && retry.status !== 401) {
-      return retry;
-    }
+  const [outcome] = await Promise.allSettled([
+    withSession(send, (sent) => sessionEpoch === sentIn && refusedForSession(sent)),
+  ]);
+  if (refusedForSession(outcome)) {
     if (sessionEpoch === sentIn) {
       expireSession();
     }
     throw sessionFailure('Unauthorized');
   }
+  if (outcome.status === 'rejected') {
+    throw outcome.reason;
+  }
+  const response = outcome.value;
 
   if (response.status === 403) {
     // Never a sign-out: a dead session is a 401, handled above. A write's 403 is

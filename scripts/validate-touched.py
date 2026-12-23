@@ -166,6 +166,7 @@ GATES = (
         "scripts/check-service-restart-policy.sh",
         ("deploy/nfpm/*", "deploy/systemd/*"),
     ),
+    Gate("scripts/check-macos-update-job.sh", ("deploy/macos/*",)),
 )
 
 # stale-tests is not here: it is a precondition the make target runs first.
