@@ -4,13 +4,16 @@ package certify
 
 import (
 	"cmp"
+	"context"
 	"fmt"
+	"sync"
 	"time"
 
 	"github.com/MustardSeedNetworks/stem/internal/packetpath"
 	"github.com/MustardSeedNetworks/stem/internal/refsession"
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 	"github.com/MustardSeedNetworks/stem/internal/services/orchestrator/dataplane"
+	"github.com/MustardSeedNetworks/stem/internal/tcptest"
 )
 
 const (
@@ -26,6 +29,9 @@ const (
 	defaultRFC2889WarmupSec = 2
 	defaultRFC2889Duration  = 60
 
+	// RFC 6349 section 5 asks for more than 30 seconds, to fill the queues.
+	defaultTCPDuration = 31
+
 	// TSN defaults - aligned with WebUI.
 	defaultTSNWarmupSec    = 5       // Match WebUI: 5 seconds.
 	defaultTSNDuration     = 60      // 60 seconds.
@@ -39,8 +45,15 @@ const (
 type Executor struct {
 	*Module
 
-	dp Dataplane
+	dp  Dataplane
+	tcp TCPRunner
+
+	mu     sync.Mutex
+	cancel context.CancelFunc // of the TCP test in progress
 }
+
+// TCPRunner runs an RFC 6349 test over a session's connections.
+type TCPRunner func(context.Context, tcptest.Streams, tcptest.Config) (*tcptest.Result, error)
 
 // NewExecutor creates a new Certify executor with a dataplane context.
 func NewExecutor(iface string) (*Executor, error) {
@@ -52,6 +65,7 @@ func NewExecutor(iface string) (*Executor, error) {
 	return &Executor{
 		Module: New(),
 		dp:     ctx,
+		tcp:    tcptest.Run,
 	}, nil
 }
 
@@ -60,8 +74,12 @@ func NewExecutorWithDataplane(dp Dataplane) *Executor {
 	return &Executor{
 		Module: New(),
 		dp:     dp,
+		tcp:    tcptest.Run,
 	}
 }
+
+// UseTCPRunner replaces the TCP test itself, for tests of what surrounds it.
+func (e *Executor) UseTCPRunner(run TCPRunner) { e.tcp = run }
 
 // SupportsExecution returns true as Certify can accept execution requests.
 func (e *Executor) SupportsExecution() bool {
@@ -77,6 +95,11 @@ func (e *Executor) Close() {
 
 // Cancel requests cancellation of the active dataplane test.
 func (e *Executor) Cancel() {
+	e.mu.Lock()
+	if e.cancel != nil {
+		e.cancel()
+	}
+	e.mu.Unlock()
 	if e.dp != nil {
 		e.dp.Cancel()
 	}
@@ -94,6 +117,10 @@ func (e *Executor) Execute(testType string, cfg *modtypes.TestConfig) (*modtypes
 
 	if e.dp == nil {
 		return nil, fmt.Errorf("%w: executor has no dataplane", modtypes.ErrInvalidConfig)
+	}
+
+	if testType == TestTCPThroughput {
+		return e.executeTCP(cfg)
 	}
 
 	dpCfg := dataplane.PeerConfig(cfg.Interface, cfg.Peer, cfg.PeerPort)
@@ -131,6 +158,41 @@ func (e *Executor) Execute(testType string, cfg *modtypes.TestConfig) (*modtypes
 			fmt.Errorf("certify %s failed: %w", testType, runErr)
 	}
 	return modtypes.NewResult(testType, ModuleName, criteria(testType, cfg), data), nil
+}
+
+// executeTCP runs the one test that uses the operating system's TCP and not the
+// dataplane.
+func (e *Executor) executeTCP(cfg *modtypes.TestConfig) (*modtypes.Result, error) {
+	streams, paired := cfg.Params[ParamPairedStreams].(tcptest.Streams)
+	if !paired {
+		return modtypes.NewErrorResult(TestTCPThroughput, ModuleName, ErrNotPaired), ErrNotPaired
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	e.mu.Lock()
+	e.cancel = cancel
+	e.mu.Unlock()
+	data, err := e.tcp(ctx, streams, BuildTCPConfig(cfg))
+	if err != nil {
+		return nil, fmt.Errorf("certify %s failed: %w", TestTCPThroughput, err)
+	}
+	return modtypes.NewResult(TestTCPThroughput, ModuleName, tcpCriteria(data.Limits), data), nil
+}
+
+// BuildTCPConfig is what cfg asks of the TCP test.
+func BuildTCPConfig(cfg *modtypes.TestConfig) tcptest.Config {
+	seconds := cmp.Or(modtypes.SafeIntToUint32(cfg.Duration), defaultTCPDuration)
+	return tcptest.Config{
+		BottleneckMbps: modtypes.GetFloat64Param(cfg.Params, "bottleneck_mbps", 0),
+		Streams:        int(max(1, modtypes.GetUint32Param(cfg.Params, "streams", 1))),
+		Seconds:        seconds,
+		Window:         modtypes.GetUint32Param(cfg.Params, "window_bytes", 0),
+		Limits: tcptest.Limits{
+			MaxTransferTimeRatio: modtypes.GetFloat64Param(cfg.Params, "max_transfer_time_ratio", 0),
+			MinEfficiencyPct:     modtypes.GetFloat64Param(cfg.Params, "min_efficiency_pct", 0),
+			MaxBufferDelayPct:    modtypes.GetFloat64Param(cfg.Params, "max_buffer_delay_pct", 0),
+		},
+	}
 }
 
 // criteria are the limits testType is judged against.
@@ -171,6 +233,21 @@ func BroadcastTestTime(cfg *modtypes.TestConfig) time.Duration {
 	const trials, settleSec, latencySec = 9, 5, 30
 	c := buildRFC2889Config(cfg)
 	return time.Duration(trials*(c.DurationSec+c.WarmupSec+settleSec)+latencySec) * time.Second
+}
+
+// tcpCriteria are the limits the operator gave: RFC 6349 has none of its own.
+func tcpCriteria(l tcptest.Limits) modtypes.Criteria {
+	given := modtypes.Criteria{}
+	for name, limit := range map[string]float64{
+		"maxTransferTimeRatio": l.MaxTransferTimeRatio,
+		"minEfficiencyPct":     l.MinEfficiencyPct,
+		"maxBufferDelayPct":    l.MaxBufferDelayPct,
+	} {
+		if limit > 0 {
+			given[name] = limit
+		}
+	}
+	return given
 }
 
 func buildRFC2889Config(cfg *modtypes.TestConfig) *dataplane.RFC2889Config {

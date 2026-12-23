@@ -74,9 +74,9 @@ type Client struct {
 	key FrameKey
 
 	conn    net.Conn
+	dialer  *net.Dialer
 	address string
 	writing sync.Mutex
-	asking  sync.Mutex
 	tokens  chan token
 	done    chan struct{}
 
@@ -87,10 +87,15 @@ type Client struct {
 // Open starts a session with the reflector that code names. It checks the
 // reflector's certificate before it sends the secret.
 func Open(ctx context.Context, code pairing.Code, request Request) (*Client, error) {
+	return OpenFrom(ctx, &net.Dialer{}, code, request)
+}
+
+// OpenFrom is [Open] with every connection of the session made by dialer.
+func OpenFrom(ctx context.Context, dialer *net.Dialer, code pairing.Code, request Request) (*Client, error) {
 	ctx, cancel := context.WithTimeout(ctx, authenticateWithin)
 	defer cancel()
 	for {
-		c, err := open(ctx, code, request)
+		c, err := open(ctx, dialer, code, request)
 		if !errors.Is(err, errDropped) || ctx.Err() != nil {
 			return c, err
 		}
@@ -103,17 +108,19 @@ func Open(ctx context.Context, code pairing.Code, request Request) (*Client, err
 
 // open is one attempt. It fails with errDropped when the reflector closed the
 // connection without an answer, which it does to an address with too many of them.
-func open(ctx context.Context, code pairing.Code, request Request) (*Client, error) {
+func open(ctx context.Context, dialer *net.Dialer, code pairing.Code, request Request) (*Client, error) {
 	config := httpserver.PinnedClientConfig(code.Fingerprint)
 	config.MinVersion = tls.VersionTLS13
-	conn, err := (&tls.Dialer{Config: config}).DialContext(ctx, "tcp", code.Address)
+	conn, err := (&tls.Dialer{NetDialer: dialer, Config: config}).DialContext(ctx, "tcp", code.Address)
 	if errors.Is(err, httpserver.ErrPinMismatch) {
 		return nil, ErrOtherReflector
 	}
 	if err != nil {
 		return nil, dropped(fmt.Errorf("reach the reflector: %w", err))
 	}
-	c := &Client{conn: conn, address: code.Address, tokens: make(chan token), done: make(chan struct{})}
+	c := &Client{
+		conn: conn, dialer: dialer, address: code.Address, tokens: make(chan token), done: make(chan struct{}),
+	}
 	if err = c.greet(ctx, code.Secret, request); err != nil {
 		_ = conn.Close()
 		return nil, dropped(err)
@@ -178,17 +185,30 @@ func (c *Client) Close() error {
 	return nil
 }
 
-// OpenStream opens one of the TCP connections the session asked for. The reflector may
-// drop one that is only just arriving when strangers take up its places, so it tries
-// twice: a token stays good until a connection is let in with it.
-func (c *Client) OpenStream(ctx context.Context) (net.Conn, error) {
+// OpenStream opens one of the TCP connections the session asked for. prepare, when
+// set, runs on its socket before it connects. The reflector may drop one that is only
+// just arriving when strangers take up its places, so it tries twice: a token stays
+// good until a connection is let in with it.
+func (c *Client) OpenStream(ctx context.Context, prepare func(syscall.RawConn) error) (net.Conn, error) {
 	issued, err := c.token(ctx)
 	if err != nil {
 		return nil, err
 	}
-	conn, err := c.connectStream(ctx, issued)
+	dialer := *c.dialer
+	if prepare != nil {
+		first := dialer.Control
+		dialer.Control = func(network, address string, raw syscall.RawConn) error {
+			if first != nil {
+				if controlErr := first(network, address, raw); controlErr != nil {
+					return controlErr
+				}
+			}
+			return prepare(raw)
+		}
+	}
+	conn, err := c.connectStream(ctx, &dialer, issued)
 	if err != nil && ctx.Err() == nil {
-		conn, err = c.connectStream(ctx, issued)
+		conn, err = c.connectStream(ctx, &dialer, issued)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("open a test stream: %w", err)
@@ -197,8 +217,8 @@ func (c *Client) OpenStream(ctx context.Context) (net.Conn, error) {
 }
 
 // connectStream connects with a token and waits until the reflector has let it in.
-func (c *Client) connectStream(ctx context.Context, issued token) (net.Conn, error) {
-	conn, err := (&net.Dialer{}).DialContext(ctx, "tcp", c.address)
+func (c *Client) connectStream(ctx context.Context, dialer *net.Dialer, issued token) (net.Conn, error) {
+	conn, err := dialer.DialContext(ctx, "tcp", c.address)
 	if err != nil {
 		return nil, err
 	}
@@ -222,9 +242,9 @@ func (c *Client) connectStream(ctx context.Context, issued token) (net.Conn, err
 	return conn, nil
 }
 
+// token gets one from the reflector. Several may ask at once: they come in some order,
+// and one is as good as another.
 func (c *Client) token(ctx context.Context) (token, error) {
-	c.asking.Lock()
-	defer c.asking.Unlock()
 	if err := c.send(msgToken); err != nil {
 		return token{}, err
 	}
@@ -234,7 +254,7 @@ func (c *Client) token(ctx context.Context) (token, error) {
 	case <-c.done:
 		return token{}, errEnded
 	case <-ctx.Done():
-		// The answer may still come and would be taken for the next one's.
+		// The answer may still come, and nobody would take it.
 		c.end(ReasonDisconnect)
 		return token{}, ctx.Err()
 	}

@@ -345,4 +345,7 @@ func (c *bufferedConn) Read(p []byte) (int, error) {
 // trust ends the limit. Only the goroutine that reads may call it.
 func (c *bufferedConn) trust() { c.trusted = true }
 
+// NetConn is the connection underneath, for its socket options.
+func (c *bufferedConn) NetConn() net.Conn { return c.Conn }
+
 var errEnded = errors.New("the session has ended")
