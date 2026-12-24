@@ -177,14 +177,22 @@ func TestProofServiceSettings(t *testing.T) {
 	if err := p.install(t, "v99.0.1"); !errors.Is(err, update.ErrRolledBack) {
 		t.Errorf("an update that has to be undone, with the service stopped = %v", err)
 	}
+	p.is(t, "undone, service was stopped", "Stopped")
 	p.control(t, "Start-Service")
 	p.runs(t, "undone, service was stopped", "98.0.0")
 
+	p.control(t, "Set-Service -StartupType Disabled -Name")
+	if err := p.install(t, "v99.0.0"); !errors.Is(err, update.ErrServiceDisabled) {
+		t.Errorf("the update with the service disabled: %v", err)
+	}
+	p.runs(t, "refused, service was disabled", "98.0.0")
 	p.control(t, "Stop-Service")
+	proofRun(t, "sc.exe", "config", p.product.WindowsService, "start=", "auto") // as the message says
+
 	if err := p.install(t, "v99.0.0"); err != nil {
 		t.Errorf("the update with the service stopped: %v", err)
 	}
-	p.control(t, "Start-Service")
+	p.is(t, "updated, service was stopped", "Running")
 	p.runs(t, "updated, service was stopped", "99.0.0")
 	// The package registers the service anew and starts it, before the update gives it
 	// its settings back.
@@ -194,6 +202,15 @@ func TestProofServiceSettings(t *testing.T) {
 func (p *proofed) control(t *testing.T, verb string) {
 	t.Helper()
 	proofRun(t, "powershell.exe", "-NoProfile", "-Command", verb+" "+p.product.WindowsService)
+}
+
+func (p *proofed) is(t *testing.T, when, want string) {
+	t.Helper()
+	got := strings.TrimSpace(proofRun(t, "powershell.exe", "-NoProfile", "-Command", "(Get-Service "+p.product.WindowsService+").Status"))
+	t.Logf("%s: the service is %s", when, got)
+	if got != want {
+		t.Errorf("%s: the service is %s, want %s", when, got, want)
+	}
 }
 
 func (p *proofed) marker() string { return filepath.Join(p.moved, "marker.txt") }
