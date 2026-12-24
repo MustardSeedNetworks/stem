@@ -143,11 +143,13 @@ require_job_condition "provenance" \
 # Nothing is published before the acceptance run passed on the draft's files.
 require_job_condition "acceptance" \
   "if: \${{ !cancelled() && github.event_name == 'push' && !inputs.dry_run && needs.provenance.result == 'success' }}"
+require_job_condition "acceptance" "needs: [provenance]"
 require_job_condition "acceptance" "uses: MustardSeedNetworks/.github/.github/workflows/release-gate.yml@"
 require_job_condition "publish-release" "needs: [acceptance]"
 require_job_condition "publish-release" \
   "if: \${{ !cancelled() && github.event_name == 'push' && !inputs.dry_run && needs.acceptance.result == 'success' }}"
-require_job_condition "publish-release" "gh release edit \"\$TARGET_TAG\" --draft=false"
+require_job_condition "publish-release" "uses: MustardSeedNetworks/.github/.github/actions/publish-tested-release@"
+require_job_condition "publish-release" "assets: \${{ needs.acceptance.outputs.assets }}"
 
 # A release left as a draft is reported, whichever job stopped it.
 require_job_condition "not-published" \
@@ -272,11 +274,11 @@ if grep -Fq 'install.ps1' "$goreleaser_config"; then
   exit 1
 fi
 require "uses: MustardSeedNetworks/.github/.github/actions/release-page@"
-if [ "$(grep -Fc -- '--draft=false' "$workflow")" -ne 1 ]; then
-  echo "release workflow contract: the release must be published in one place" >&2
+if grep -Fq -- '--draft=false' "$workflow" || [ "$(grep -Fc 'actions/publish-tested-release@' "$workflow")" -ne 1 ]; then
+  echo "release workflow contract: the release must be published in one place, by publish-tested-release" >&2
   exit 1
 fi
-if [ "$(grep -E '^      - name:' "$workflow" | tail -n 1)" != "      - name: Publish the completed release" ]; then
+if [ "$(grep -E '^      - name:' "$workflow" | tail -n 1)" != "      - name: Publish the tested release" ]; then
   echo "release workflow contract: publishing the draft must be the workflow's last step" >&2
   exit 1
 fi
