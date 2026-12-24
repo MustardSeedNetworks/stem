@@ -651,8 +651,11 @@ the unpacked directory:
 | `sudo ./uninstall.sh [--purge]` | Removes the daemon and binary and keeps configuration and data; `--purge` deletes `/usr/local/stem` entirely. |
 
 `com.stem.plist` runs `/usr/local/stem/stem web` as root and starts it at
-boot. launchd restarts it after a crash, not after it exits with an error, so
-a daemon that refused to start stays stopped until it is started again.
+boot. launchd starts it again after every failed exit: a kill, a crash or an
+error. A daemon that refuses to start is tried again every 30 seconds, and each
+try writes its reason to `stem.error.log`. After a clean stop it stays stopped.
+It also stays stopped when an update was cut off while it replaced the data; run
+`sudo stem update` to finish that update, then start the daemon.
 
 ```bash
 sudo launchctl kickstart system/com.stem      # start (add -k to restart)

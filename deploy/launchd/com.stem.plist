@@ -13,13 +13,13 @@
     <string>/usr/local/stem</string>
     <key>RunAtLoad</key>
     <true/>
-    <!-- Restart after a crash (a fatal signal), never after the daemon exits
-         with an error: that is a refusal to start, and respawning it every
-         ThrottleInterval only fills the error log (#1282). -->
+    <!-- Start again after any failed exit: a kill, a panic, an error. After a
+         clean stop (exit 0) stem stays stopped. A start on data that an update
+         has half replaced also ends with 0: only finishing the update helps. -->
     <key>KeepAlive</key>
     <dict>
-        <key>Crashed</key>
-        <true/>
+        <key>SuccessfulExit</key>
+        <false/>
     </dict>
     <!-- stem writes and rotates logs/stem.log itself (STEM_LOG_FILE below);
          capturing stdout into the same file would duplicate every line and
@@ -36,8 +36,10 @@
         <key>STEM_LOG_FILE</key>
         <string>/usr/local/stem/logs/stem.log</string>
     </dict>
+    <!-- A start that is refused is tried once in 30 seconds, with one reason in
+         stem.error.log per try. A daemon that ran longer starts again at once. -->
     <key>ThrottleInterval</key>
-    <integer>5</integer>
+    <integer>30</integer>
     <key>ProcessType</key>
     <string>Standard</string>
 </dict>
