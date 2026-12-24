@@ -117,7 +117,8 @@ type check struct {
 	Secret []byte `json:"secret"`
 }
 
-// State is how a reflector is, for its test master.
+// State is how a reflector is, for its test master. A reflector of another version may
+// leave a field out or say more, so a new field's zero value has to mean "not known".
 type State struct {
 	// Running is whether it would answer a test now.
 	Running bool `json:"running"`
