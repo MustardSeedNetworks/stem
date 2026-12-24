@@ -184,6 +184,24 @@ function LicenseDetails({ licenseInfo }: LicenseStatusProps): ReactElement | nul
   );
 }
 
+/** A hint with its commands in the code font: the text font draws `--` as one dash. */
+function HintText({ text }: { text: string }): ReactElement {
+  const parts = text.split('`').map((part, index) => ({ part, command: index % 2 === 1 }));
+  return (
+    <p>
+      {parts.map(({ part, command }) =>
+        command ? (
+          <code key={part} className="break-words rounded bg-surface-sunken px-1 font-mono text-xs">
+            {part}
+          </code>
+        ) : (
+          part
+        ),
+      )}
+    </p>
+  );
+}
+
 /** Why the saved license or trial is not in force; LicenseTerm says when one expired. */
 function LicenseProblem({ licenseInfo }: LicenseStatusProps): ReactElement | null {
   const { t } = useTranslation(['common', 'settings', 'errors']);
@@ -194,7 +212,7 @@ function LicenseProblem({ licenseInfo }: LicenseStatusProps): ReactElement | nul
   return (
     <div className="stack-xs text-sm" data-testid="license-problem">
       <p>{reason ? t(`errors:license.reason.${reason}.message`) : licenseInfo.message}</p>
-      <p>{reason ? t(`errors:license.reason.${reason}.hint`) : licenseInfo.hint}</p>
+      <HintText text={reason ? t(`errors:license.reason.${reason}.hint`) : licenseInfo.hint} />
     </div>
   );
 }

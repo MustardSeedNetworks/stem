@@ -140,6 +140,31 @@ describe('LicenseSection — real locale copy', () => {
     expect(problem).toHaveTextContent('Enter your license key again.');
   });
 
+  it('sets the commands of a hint in the code font', async () => {
+    stubLicense({
+      activated: false,
+      isTrialMode: false,
+      tier: 0,
+      trialAvailable: false,
+      daysRemaining: 0,
+      deviceHash: '',
+      features: ['reflector'],
+      reason: 'no_machine_id',
+      message: 'unused',
+      hint: 'unused',
+    });
+    renderSection();
+
+    const problem = await screen.findByTestId('license-problem');
+    const commands = [...problem.querySelectorAll('code')].map((code) => code.textContent);
+    expect(commands).toEqual([
+      'systemd-machine-id-setup',
+      'dbus-uuidgen --ensure=/etc/machine-id',
+      'systemd-id128 new',
+    ]);
+    expect(problem).not.toHaveTextContent('`');
+  });
+
   it('localizes a paid licence: badge and expiry label', async () => {
     browserInDenver();
     stubLicense({
