@@ -74,7 +74,8 @@ type campaignRun struct {
 	request TestStartRequest // the plan; each device fills in the peer
 	by      requester
 	link    linkspeed.Speed // what every device is tested at
-	release func()          // lets go of the runs
+	steps   []RunPlanStep
+	release func() // lets go of the runs
 }
 
 // startCampaign starts c, new or scheduled, and returns once it is under way.
@@ -87,21 +88,21 @@ func (s *Server) startCampaign(c campaign.Campaign) (campaign.Campaign, error) {
 	if err != nil {
 		return campaign.Campaign{}, err
 	}
-	if err = checkCampaignSteps(plan.Steps); err != nil {
+	if err = checkCampaignSteps(plan.Steps, c.Devices); err != nil {
 		return campaign.Campaign{}, err
 	}
 	_, link, err := s.checkRun(request, plan.Steps)
 	if err != nil {
 		return campaign.Campaign{}, err
 	}
-	return s.launchCampaign(c, request, campaignRequester(c), link)
+	return s.launchCampaign(&campaignRun{
+		s: s, c: c, request: request, by: campaignRequester(c), link: link, steps: plan.Steps,
+	})
 }
 
-// launchCampaign takes the runs for c and starts its worker.
-func (s *Server) launchCampaign(
-	c campaign.Campaign, request TestStartRequest, by requester, link linkspeed.Speed,
-) (campaign.Campaign, error) {
-	by.campaign = c.ID
+// launchCampaign takes the runs for run's campaign and starts its worker.
+func (s *Server) launchCampaign(run *campaignRun) (campaign.Campaign, error) {
+	c := run.c
 	// Looked at before the runs are held, so that asking again and again does not
 	// itself keep the update out, and after, for one that came in between.
 	if s.updateWaits() {
@@ -127,7 +128,7 @@ func (s *Server) launchCampaign(
 	ctx, end := context.WithCancelCause(context.Background())
 	active := &activeCampaign{id: c.ID, end: end, done: make(chan struct{})}
 	s.activeCampaign.Store(active)
-	run := &campaignRun{s: s, c: c.Clone(), request: request, by: by, link: link, release: release}
+	run.c, run.release = c.Clone(), release
 
 	group := supervise.New(logging.WithComponentLogger(campaignWorker).With("campaignId", c.ID))
 	group.Add(campaignWorker, supervise.Fatal, func(context.Context) error {
@@ -135,7 +136,7 @@ func (s *Server) launchCampaign(
 		return nil
 	})
 	logging.Info("Campaign started", "event", "campaign.started", "campaignId", c.ID,
-		"devices", len(c.Devices), "interface", c.Interface, "user", by.account, "tokenId", by.token.ID)
+		"devices", len(c.Devices), "interface", c.Interface, "user", run.by.account, "tokenId", run.by.token.ID)
 	group.Start(context.Background())
 	go func() {
 		if group.Wait() != nil {
@@ -268,9 +269,14 @@ func (r *campaignRun) visit(ctx context.Context, d *campaign.DeviceResult) error
 	d.Attempts++
 	r.save()
 
+	saved, err := r.device(d)
+	if err != nil {
+		r.settle(d, campaign.NotRun, modtypes.VerdictInconclusive, refusalText(err))
+		return nil
+	}
 	found, err := r.s.probeDevice(
 		ctx,
-		d.DeviceID,
+		saved,
 		device.Target{Address: d.Address, Port: d.Port},
 		r.request.Interface,
 		r.by,
@@ -290,13 +296,55 @@ func (r *campaignRun) visit(ctx context.Context, d *campaign.DeviceResult) error
 		r.settle(d, campaign.Failed, modtypes.VerdictError, found.Message)
 		return nil
 	}
+	if saved.paired != nil {
+		if err = allowedBy(found.reflector, r.steps, r.request.Interface, r.link); err != nil {
+			refused := pairedFailure(err, saved.paired.At(d.Address).Address)
+			// With the hint: what has to be entered or allowed is on the reflector.
+			r.settle(d, campaign.NotRun, modtypes.VerdictInconclusive, refused.Message+" "+refused.Hint)
+			return nil
+		}
+	}
 	return r.test(ctx, d)
 }
 
+// device is the saved device that d stands for, with its pairing. It must still be the one
+// saved at the planned address: what is tested there would else be another one's. One that
+// was paired when the campaign was planned must still be, with the same reflector. One that
+// was paired since has to prove itself from now on.
+func (r *campaignRun) device(d *campaign.DeviceResult) (runDevice, error) {
+	there, err := r.s.devices.At(d.Address, d.Port)
+	switch {
+	case errors.Is(err, device.ErrNotFound), err == nil && there.ID != d.DeviceID:
+		return runDevice{}, errPlannedDevice
+	case err != nil:
+		return runDevice{}, r.s.deviceError(err)
+	}
+	saved, err := r.s.runDeviceOf(d.DeviceID)
+	if err != nil {
+		return runDevice{}, err
+	}
+	if d.Fingerprint != "" && saved.fingerprint() != d.Fingerprint {
+		return runDevice{}, errPlannedDevice
+	}
+	if saved.paired != nil {
+		d.Identity, d.Fingerprint = campaign.Certificate, saved.fingerprint()
+	}
+	return saved, nil
+}
+
+var errPlannedDevice = apierr.New(apierr.Conflict,
+	"The device was removed, or its address or its pairing was changed, after the campaign was planned.",
+	"Check it on the Devices page, then plan the campaign again.")
+
 func (r *campaignRun) test(ctx context.Context, d *campaign.DeviceResult) error {
+	saved, err := r.device(d) // Again: the probe took its time.
+	if err != nil {
+		r.settle(d, campaign.NotRun, modtypes.VerdictInconclusive, refusalText(err))
+		return nil
+	}
 	request := r.request
 	request.Peer, request.PeerPort = d.Address, d.Port
-	started, err := r.s.startRun(request, r.by)
+	started, err := r.s.startRunOn(&saved, request, r.by)
 	if err != nil {
 		r.settle(d, campaign.Failed, modtypes.VerdictError, refusalText(err))
 		return nil

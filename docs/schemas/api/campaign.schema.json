@@ -106,8 +106,12 @@
         "identity": {
           "type": "string",
           "enum": [
-            "address_only"
+            "address_only",
+            "certificate"
           ]
+        },
+        "fingerprint": {
+          "type": "string"
         },
         "state": {
           "type": "string",

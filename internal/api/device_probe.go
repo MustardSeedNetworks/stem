@@ -22,7 +22,6 @@ import (
 
 	"github.com/MustardSeedNetworks/stem/internal/device"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
-	"github.com/MustardSeedNetworks/stem/internal/pairing"
 	"github.com/MustardSeedNetworks/stem/internal/refsession"
 	"github.com/MustardSeedNetworks/stem/internal/runstore"
 	"github.com/MustardSeedNetworks/stem/internal/services/measure"
@@ -68,6 +67,8 @@ type DeviceProbe struct {
 
 	// stopped is a probe that someone ended.
 	stopped bool
+	// reflector is what a paired one said of itself.
+	reflector refsession.State
 }
 
 // DeviceProbeRequest is the body of POST /api/v1/devices/{id}/probe.
@@ -91,7 +92,12 @@ func (s *Server) handleDeviceProbe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	by := s.startedBy(r)
-	found, err := s.probeDevice(r.Context(), target.ID, target.Target, req.Interface, by)
+	saved, err := s.runDeviceOf(target.ID)
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	found, err := s.probeDevice(r.Context(), saved, target.Target, req.Interface, by)
 	if err != nil {
 		writeError(w, r, err)
 		return
@@ -99,11 +105,11 @@ func (s *Server) handleDeviceProbe(w http.ResponseWriter, r *http.Request) {
 	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, found)
 }
 
-// probeDevice finds out whether the device saved as id answers at target. A paired one
+// probeDevice finds out whether saved answers at target. A paired one
 // has to prove who it is first: nothing is sent to another reflector at its address. An
 // error is a probe that could not be started or did not end.
 func (s *Server) probeDevice(
-	ctx context.Context, id string, target device.Target, iface string, by requester,
+	ctx context.Context, saved runDevice, target device.Target, iface string, by requester,
 ) (DeviceProbe, error) {
 	if err := checkTestable(target); err != nil {
 		return DeviceProbe{}, err
@@ -125,15 +131,15 @@ func (s *Server) probeDevice(
 	if request.Interface, _, err = s.checkRun(request, plan.Steps); err != nil {
 		return DeviceProbe{}, err
 	}
-	fingerprint, refused, err := s.identify(ctx, id, request.Interface, target)
-	if err != nil {
-		return DeviceProbe{}, err
-	}
-	if refused != nil {
-		return *refused, nil
+	var state refsession.State
+	if saved.paired != nil {
+		var refused *DeviceProbe
+		if state, refused = s.identify(ctx, saved, request.Interface, target); refused != nil {
+			return *refused, nil
+		}
 	}
 	by.probe = true
-	started, err := s.startRun(request, by)
+	started, err := s.startRunOn(&saved, request, by)
 	if err != nil {
 		return DeviceProbe{}, err
 	}
@@ -146,29 +152,23 @@ func (s *Server) probeDevice(
 			"Try again. If it happens again, check the service log (`stem logs`).")
 	}
 	found, err := readProbe(record)
-	found.Fingerprint = fingerprint
+	found.Fingerprint, found.reflector = saved.fingerprint(), state
 	return found, err
 }
 
-// identify has the reflector at target prove over iface that it is the one id is paired
-// with. It returns its certificate's fingerprint, "" for a device that is not paired, or the
-// answer for one that nothing may be sent to.
+// identify has the reflector at target prove over iface that it is the one saved is paired
+// with. It returns what that one says of itself, or the answer for one that nothing may be
+// sent to.
 func (s *Server) identify(
-	ctx context.Context, id, iface string, target device.Target,
-) (string, *DeviceProbe, error) {
-	paired, err := s.pairings.Device(id)
-	if errors.Is(err, pairing.ErrNotPaired) {
-		return "", nil, nil
-	}
-	if err != nil {
-		return "", nil, pairingUnreadable(err)
-	}
-	code := paired.At(target.Address)
-	if err = s.reflectorReady(ctx, iface, code); err == nil {
-		return paired.Fingerprint, nil, nil
+	ctx context.Context, saved runDevice, iface string, target device.Target,
+) (refsession.State, *DeviceProbe) {
+	code := saved.paired.At(target.Address)
+	state, err := s.reflectorReady(ctx, iface, code)
+	if err == nil {
+		return state, nil
 	}
 	logging.Warn("A paired device was not tested", "event", "device.not_identified",
-		"deviceId", id, "address", code.Address, "error", err)
+		"deviceId", saved.id, "address", code.Address, "error", err)
 	failure := pairedFailure(err, code.Address)
 	found := &DeviceProbe{
 		Answer: ProbeNoAnswer, Message: failure.Message, Hint: failure.Hint, ProbedAt: time.Now(),
@@ -178,7 +178,7 @@ func (s *Server) identify(
 		errors.Is(err, refsession.ErrOtherReflector) {
 		found.Answer = ProbeFailed
 	}
-	return "", found, nil
+	return state, found
 }
 
 // checkTestable refuses an address that this computer's own networks show to be

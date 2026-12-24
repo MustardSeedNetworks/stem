@@ -38,7 +38,7 @@ func TestAPairedDeviceProvesItselfBeforeItIsTested(t *testing.T) {
 			err: errNoRoute, answer: api.ProbeNoAnswer, message: "could not be reached", device: campaign.NoAnswer,
 		},
 		"the paired one": {
-			state: refsession.State{Running: true}, answer: api.ProbeAnswered, device: campaign.Tested,
+			state: refsession.State{Running: true, LinkMbps: 1e5}, answer: api.ProbeAnswered, device: campaign.Tested,
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -83,7 +83,7 @@ func TestARunSendsNothingToAnotherReflector(t *testing.T) {
 		verdict string
 		message string
 	}{
-		"the paired one":    {state: refsession.State{Running: true}, verdict: "pass"},
+		"the paired one":    {state: refsession.State{Running: true, LinkMbps: 1e5}, verdict: "pass"},
 		"another reflector": {err: refsession.ErrOtherReflector, verdict: "error", message: "is not the one you paired with"},
 		"stopped":           {verdict: "error", message: "is not running"},
 	} {

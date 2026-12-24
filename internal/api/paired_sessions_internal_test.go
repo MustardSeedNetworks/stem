@@ -3,6 +3,7 @@
 package api
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -20,14 +21,18 @@ import (
 
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 
+	"github.com/MustardSeedNetworks/stem/internal/campaign"
 	"github.com/MustardSeedNetworks/stem/internal/device"
+	"github.com/MustardSeedNetworks/stem/internal/linkspeed"
 	"github.com/MustardSeedNetworks/stem/internal/netif"
 	"github.com/MustardSeedNetworks/stem/internal/pairing"
 	reflectorDP "github.com/MustardSeedNetworks/stem/internal/reflector/dataplane"
 	"github.com/MustardSeedNetworks/stem/internal/refsession"
 	"github.com/MustardSeedNetworks/stem/internal/runstore"
 	"github.com/MustardSeedNetworks/stem/internal/services/certify"
+	"github.com/MustardSeedNetworks/stem/internal/services/measure"
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
+	"github.com/MustardSeedNetworks/stem/internal/services/orchestrator/dataplane"
 	"github.com/MustardSeedNetworks/stem/internal/tcptest"
 )
 
@@ -386,6 +391,7 @@ func newTwoDevices(t *testing.T) *twoDevices {
 	t.Helper()
 	d := savedTwoDevices(t)
 	s := d.s
+	s.dialFrom = fromAnywhere
 	loopback := loopbackInterface(t)
 	s.checkReflector = func(ctx context.Context, _ string, code pairing.Code) (refsession.State, error) {
 		_, port, splitErr := net.SplitHostPort(code.Address)
@@ -405,6 +411,9 @@ func newTwoDevices(t *testing.T) *twoDevices {
 		// Both reflectors are on this computer, told apart by the port they were paired at.
 		here := *cfg
 		here.Peer, here.Interface = "127.0.0.1", loopback
+		if testType != certify.TestTCPThroughput { // Loopback has no MAC address to send from.
+			here.Interface = interfaceWithMAC(t)
+		}
 		session, openErr := s.openPairedSession(target, testType, &here)
 		if openErr == nil {
 			d.opened = append(d.opened, target.fingerprint())
@@ -625,10 +634,168 @@ func TestTheProofLeavesByTheTestInterface(t *testing.T) {
 		}
 	}
 	from, d.s.selectedIface = nil, d.iface
-	found, err := d.s.probeDevice(t.Context(), d.oslo.ID, d.oslo.Target, "", requester{})
+	oslo, err := d.s.runDeviceOf(d.oslo.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found, err := d.s.probeDevice(t.Context(), oslo, d.oslo.Target, "", requester{})
 	if err != nil || !slices.Equal(from, []string{d.iface}) || found.Answer != ProbeNoAnswer {
 		t.Errorf("probe: proof over %v, want %s; %+v, %v", from, d.iface, found, err)
 	}
+}
+
+// campaign runs tests against the devices and returns what became of it.
+func (d *twoDevices) campaign(t *testing.T, ids []string, tests ...TestStepRequest) campaign.Campaign {
+	t.Helper()
+	planned, err := d.s.planCampaign(
+		CampaignRequest{DeviceIDs: ids, Interface: d.iface, Tests: tests}, requester{account: "admin"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = d.s.startCampaign(planned); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "the campaign did not end", func() bool { return d.s.activeCampaign.Load() == nil })
+	c, err := d.s.campaigns.Get(planned.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
+
+// Each device of a campaign answers for itself in the tests that need pairing.
+func TestACampaignRunsPairedTestsWithEachDevicesOwnReflector(t *testing.T) {
+	d := newTwoDevices(t)
+	d.s.UseTestExecutorResolver(func(module string) (TestExecutorFactory, bool) {
+		return func(string) (testExecutor, error) {
+			if module == certify.ModuleName {
+				return stepExecutor{step: func() {}}, nil
+			}
+			return answeringProbe{}, nil
+		}, true
+	})
+	c := d.campaign(t, []string{d.bergen.ID, d.oslo.ID},
+		TestStepRequest{TestType: "rfc2889_broadcast"}, TestStepRequest{TestType: certify.TestTCPThroughput})
+	oslo, bergen := d.codes[d.oslo.ID].Fingerprint, d.codes[d.bergen.ID].Fingerprint
+	// The probe has each prove itself, then so does each of the two tests.
+	if !slices.Equal(d.opened, []string{bergen, bergen, bergen, oslo, oslo, oslo}) ||
+		c.Verdict != modtypes.VerdictPass {
+		t.Errorf("SECURITY: sessions with %v; campaign %s %+v", d.opened, c.Verdict, c.Devices)
+	}
+}
+
+// What becomes of the device list between the probe and the test counts too.
+func TestACampaignLooksForTheDeviceAgainBeforeTheTest(t *testing.T) {
+	for name, change := range map[string]func(*testing.T, *twoDevices){
+		"another device at its address": func(t *testing.T, d *twoDevices) {
+			_, err := d.s.removeDevice(d.oslo.ID)
+			_, moveErr := d.s.devices.Update(
+				d.bergen.ID, device.Target{Name: "Bergen", Address: d.oslo.Address, Port: 3842})
+			if err = errors.Join(err, moveErr); err != nil {
+				t.Error(err)
+			}
+		},
+		"a list that cannot be read": func(t *testing.T, d *twoDevices) {
+			dir := t.TempDir()
+			if err := os.WriteFile(filepath.Join(dir, device.FileName), []byte("{"), 0o600); err != nil {
+				t.Error(err)
+			}
+			d.s.devices, _ = device.Open(dir)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			d := newTwoDevices(t)
+			if err := d.s.pairings.ForgetDevice(d.oslo.ID); err != nil {
+				t.Fatal(err)
+			}
+			d.s.UseTestExecutorResolver(func(module string) (TestExecutorFactory, bool) {
+				return func(string) (testExecutor, error) {
+					if module == measure.ModuleName {
+						return answeringProbe{answers: func() { change(t, d) }}, nil
+					}
+					return stepExecutor{step: func() { t.Error("SECURITY: the address was tested") }}, nil
+				}, true
+			})
+			c := d.campaign(t, []string{d.oslo.ID}, TestStepRequest{TestType: "rfc2544_throughput"})
+			if c.Devices[0].State != campaign.NotRun || c.Devices[0].Reason == "" ||
+				c.Verdict != modtypes.VerdictInconclusive {
+				t.Errorf("campaign %s %+v", c.Verdict, c.Devices)
+			}
+		})
+	}
+}
+
+// answeringProbe is a probe that every frame came back from.
+type answeringProbe struct{ answers func() }
+
+func (answeringProbe) Close() {}
+
+func (p answeringProbe) Execute(string, *modtypes.TestConfig) (*modtypes.Result, error) {
+	if p.answers != nil {
+		p.answers()
+	}
+	return &modtypes.Result{
+		Verdict: modtypes.VerdictPass, Data: &dataplane.ProbeResult{FramesSent: 5, FramesReceived: 5},
+	}, nil
+}
+
+// A test is held to what the paired reflector allows, by the rate it really sends at.
+func TestATestMustFitThePairedReflector(t *testing.T) {
+	link := linkspeed.Speed{Mbps: 1000, Source: linkspeed.Reported}
+	for name, tt := range map[string]struct {
+		test  TestStepRequest
+		state refsession.State
+		want  refsession.Reason
+	}{
+		"line rate on the same link": {
+			TestStepRequest{TestType: "rfc2544_throughput"}, refsession.State{LinkMbps: 1000}, "",
+		},
+		"line rate on a slower link": {
+			TestStepRequest{TestType: "rfc2544_throughput"}, refsession.State{LinkMbps: 100}, refsession.ReasonLink,
+		},
+		"a low rate on a slower link": {serviceAt(10), refsession.State{LinkMbps: 100}, ""},
+		"exactly the limit, without its overhead": {
+			serviceAt(50), refsession.State{LinkMbps: 1000, MaxMbps: 50}, refsession.ReasonRate,
+		},
+		"below the limit with its overhead": {serviceAt(40), refsession.State{LinkMbps: 1000, MaxMbps: 50}, ""},
+		"a link that is not known":          {serviceAt(10), refsession.State{}, refsession.ReasonLinkUnknown},
+	} {
+		t.Run(name, func(t *testing.T) {
+			plan, err := planRun(TestStartRequest{Tests: []TestStepRequest{tt.test}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			var got refsession.Reason
+			if refused, ok := errors.AsType[*refsession.RefusedError](
+				allowedBy(tt.state, plan.Steps, "eth0", link)); ok {
+				got = refused.Reason
+			}
+			if got != tt.want {
+				t.Errorf("refused for %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func serviceAt(mbps float64) TestStepRequest {
+	return TestStepRequest{TestType: "y1564_config", Config: &TestConfig{Y1564: &Y1564TestConfig{
+		CIR: mbps, FrameSizes: []uint32{512}, ConfigStepDuration: 1,
+	}}}
+}
+
+func interfaceWithMAC(t *testing.T) string {
+	t.Helper()
+	interfaces, err := net.Interfaces()
+	if err != nil {
+		t.Error(err)
+	}
+	for _, i := range interfaces {
+		if len(i.HardwareAddr) == 6 && !bytes.Equal(i.HardwareAddr, make([]byte, 6)) {
+			return i.Name
+		}
+	}
+	t.Error("no interface of this computer has a MAC address")
+	return ""
 }
 
 func loopbackInterface(t *testing.T) string {

@@ -15,6 +15,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 
 	"github.com/MustardSeedNetworks/stem/internal/device"
+	"github.com/MustardSeedNetworks/stem/internal/linkspeed"
 	"github.com/MustardSeedNetworks/stem/internal/pairing"
 	"github.com/MustardSeedNetworks/stem/internal/refsession"
 	"github.com/MustardSeedNetworks/stem/internal/services/certify"
@@ -82,6 +83,20 @@ type runDevice struct {
 	paired *pairing.DevicePairing
 }
 
+// runDeviceOf is the device saved as id with its pairing. A pairing that cannot be read
+// is an error: the device must not be tested as one that has none.
+func (s *Server) runDeviceOf(id string) (runDevice, error) {
+	paired, err := s.pairings.Device(id)
+	switch {
+	case err == nil:
+		return runDevice{id: id, paired: &paired}, nil
+	case errors.Is(err, pairing.ErrNotPaired):
+		return runDevice{id: id}, nil
+	default:
+		return runDevice{}, pairingUnreadable(err)
+	}
+}
+
 // fingerprint is the certificate that every test of the run requires, "" without one.
 func (d runDevice) fingerprint() string {
 	if d.paired == nil {
@@ -114,30 +129,66 @@ func deviceChanged(err error) error {
 }
 
 // proveDevice has the reflector at peer prove that it is the one the run was started
-// for, before a test that anything at that address would answer. A session proves it for
-// the tests that have one, and a probe has just done this.
-func (s *Server) proveDevice(plan *runPlan, iface, testType string) error {
-	if plan.Device.paired == nil || plan.StartedBy.probe || certify.NeedsPairing(testType) {
+// for, and that the step sends no more than it allows, before a test that anything at that
+// address would answer. A session does both for the tests that have one, and a probe has
+// just done the first and sends next to nothing.
+func (s *Server) proveDevice(plan *runPlan, iface string, step RunPlanStep) error {
+	if plan.Device.paired == nil || plan.StartedBy.probe || certify.NeedsPairing(step.TestType) {
 		return nil
 	}
 	if err := s.unchanged(plan.Device); err != nil {
 		return deviceChanged(err)
 	}
 	code := plan.Device.paired.At(plan.Peer)
-	if err := s.reflectorReady(context.Background(), iface, code); err != nil {
+	state, err := s.reflectorReady(context.Background(), iface, code)
+	if err == nil {
+		err = allowedBy(state, []RunPlanStep{step}, iface, plan.Link)
+	}
+	if err != nil {
 		return sessionRefused(err, code.Address)
+	}
+	return nil
+}
+
+// allowedBy refuses the first of steps that sends more than the reflector's link carries
+// or its operator allows, as a session would. Its link has to be known: a loss on a
+// slower one would read as a fault of the path.
+func allowedBy(reflector refsession.State, steps []RunPlanStep, iface string, link linkspeed.Speed) error {
+	const rounding = 1e-9
+	plan := &runPlan{Link: link}
+	for _, step := range steps {
+		runs := stepFrameRuns(step)
+		if len(runs) == 0 {
+			runs = []frameRun{{}}
+		}
+		for _, run := range runs {
+			cfg := plan.moduleConfig(iface, step, run)
+			sends := float64(cfg.LinkBps) / bitsPerMegabit
+			if load, ok := offeredLoad(step.TestType, cfg); ok {
+				sends = load.Mbps * load.WireShare
+			}
+			sends /= 1 + rounding
+			switch {
+			case reflector.LinkMbps == 0:
+				return &refsession.RefusedError{Reason: refsession.ReasonLinkUnknown}
+			case reflector.MaxMbps > 0 && sends > reflector.MaxMbps:
+				return &refsession.RefusedError{Reason: refsession.ReasonRate, Limit: reflector.MaxMbps}
+			case sends > reflector.LinkMbps:
+				return &refsession.RefusedError{Reason: refsession.ReasonLink, Limit: reflector.LinkMbps}
+			}
+		}
 	}
 	return nil
 }
 
 // reflectorReady has the reflector that code names prove itself over iface, and say that
 // it runs.
-func (s *Server) reflectorReady(ctx context.Context, iface string, code pairing.Code) error {
+func (s *Server) reflectorReady(ctx context.Context, iface string, code pairing.Code) (refsession.State, error) {
 	state, err := s.checkReflector(ctx, iface, code)
 	if err == nil && !state.Running {
-		return &refsession.RefusedError{Reason: refsession.ReasonIdle}
+		err = &refsession.RefusedError{Reason: refsession.ReasonIdle}
 	}
-	return err
+	return state, err
 }
 
 // unchanged compares the pairing with the one the run started with. A device that is

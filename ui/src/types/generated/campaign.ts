@@ -31,7 +31,8 @@ export interface DeviceResult {
   name: string;
   address: string;
   port: number;
-  identity: 'address_only';
+  identity: 'address_only' | 'certificate';
+  fingerprint?: string;
   state: 'waiting' | 'probing' | 'testing' | 'tested' | 'no_answer' | 'failed' | 'interrupted' | 'not_run';
   verdict?: 'pass' | 'fail' | 'inconclusive' | 'error';
   reason?: string;

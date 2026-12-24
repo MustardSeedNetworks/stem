@@ -99,6 +99,17 @@ func (s *Server) RunForTest(t testing.TB, iface, peer, test string) runstore.Rec
 	return record
 }
 
+// ForgetPairingForTest unpairs a saved device.
+func (s *Server) ForgetPairingForTest(t testing.TB, id string) {
+	t.Helper()
+	if err := s.pairings.ForgetDevice(id); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// RunsForTest is the run history.
+func (s *Server) RunsForTest() *runstore.Store { return s.runs }
+
 // AuditRecords captures the default log for the rest of the test and returns
 // a function giving the records of one event so far, in order.
 func AuditRecords(t *testing.T) func(event string) []map[string]any {

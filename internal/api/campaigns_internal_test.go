@@ -24,7 +24,6 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/apitoken"
 	"github.com/MustardSeedNetworks/stem/internal/campaign"
 	"github.com/MustardSeedNetworks/stem/internal/device"
-	"github.com/MustardSeedNetworks/stem/internal/linkspeed"
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 	"github.com/MustardSeedNetworks/stem/internal/services/orchestrator/dataplane"
 )
@@ -40,6 +39,19 @@ func waitingCampaign(id string) campaign.Campaign {
 			{DeviceID: "OSLO", Name: "Oslo", Address: "192.0.2.10", Port: 3842, State: campaign.Waiting},
 		},
 	}
+}
+
+// savedCampaign is waitingCampaign for a device that s has saved: no other gets its turn.
+func savedCampaign(t *testing.T, s *Server, id string) campaign.Campaign {
+	t.Helper()
+	c := waitingCampaign(id)
+	d := &c.Devices[0]
+	saved, err := s.devices.Add(device.Target{Name: d.Name, Address: d.Address, Port: d.Port})
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.DeviceID = saved.ID
+	return c
 }
 
 func assertRunsFree(t *testing.T, s *Server) {
@@ -65,12 +77,7 @@ func TestACampaignThatCannotBeStoredKeepsNothing(t *testing.T) {
 	if err := os.WriteFile(dir, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.launchCampaign(
-		waitingCampaign("LOST"),
-		TestStartRequest{},
-		requester{},
-		linkspeed.Speed{},
-	); err == nil {
+	if _, err := s.launchCampaign(&campaignRun{s: s, c: waitingCampaign("LOST")}); err == nil {
 		t.Fatal("the campaign started without a record")
 	}
 	assertRunsFree(t, s)
@@ -198,8 +205,8 @@ func TestANewPasswordEndsWhatWasPlanned(t *testing.T) {
 func TestAFaultEndsTheCampaign(t *testing.T) {
 	s := newTestServer(t)
 	s.apiTokens = nil
-	by := requester{token: apitoken.Token{ID: "t"}}
-	if _, err := s.launchCampaign(waitingCampaign("FAULT"), TestStartRequest{}, by, linkspeed.Speed{}); err != nil {
+	by := requester{token: apitoken.Token{ID: "t"}, campaign: "FAULT"}
+	if _, err := s.launchCampaign(&campaignRun{s: s, c: savedCampaign(t, s, "FAULT"), by: by}); err != nil {
 		t.Fatal(err)
 	}
 	for deadline := time.Now().Add(5 * time.Second); s.activeCampaign.Load() != nil; time.Sleep(5 * time.Millisecond) {
@@ -254,7 +261,7 @@ func TestThisStemsOwnAddressIsRefusedAtTheStart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, probeErr := s.probeDevice(t.Context(), saved.ID, target, "", requester{})
+	_, probeErr := s.probeDevice(t.Context(), runDevice{id: saved.ID}, target, "", requester{})
 	_, campaignErr := s.campaignDevices([]string{saved.ID})
 	for what, got := range map[string]error{"a probe": probeErr, "a campaign": campaignErr} {
 		if refusal, ok := errors.AsType[*apierr.Error](got); !ok || !strings.Contains(refusal.Message, "own address") {
@@ -329,7 +336,9 @@ func TestARunWithoutAVerdictIsNotAPass(t *testing.T) {
 		return func(string) (testExecutor, error) { return unkeepable{}, nil }, true
 	})
 	request.Peer = ""
-	if _, err := s.launchCampaign(waitingCampaign("BLANK"), request, requester{}, linkspeed.Speed{}); err != nil {
+	if _, err := s.launchCampaign(&campaignRun{
+		s: s, c: savedCampaign(t, s, "BLANK"), request: request, by: requester{campaign: "BLANK"},
+	}); err != nil {
 		t.Fatal(err)
 	}
 	var c campaign.Campaign

@@ -16,7 +16,6 @@ import (
 
 	"github.com/MustardSeedNetworks/stem/internal/campaign"
 	"github.com/MustardSeedNetworks/stem/internal/device"
-	"github.com/MustardSeedNetworks/stem/internal/linkspeed"
 	"github.com/MustardSeedNetworks/stem/internal/version"
 )
 
@@ -359,7 +358,7 @@ func TestAWaitingUpdateComesBeforeTheNextCampaign(t *testing.T) {
 	request := install()
 	request.RequestedAt = time.Now().Add(-time.Minute).UTC()
 	ask(t, s, request)
-	_, err := s.launchCampaign(waitingCampaign("LATE"), TestStartRequest{}, requester{}, linkspeed.Speed{})
+	_, err := s.launchCampaign(&campaignRun{s: s, c: waitingCampaign("LATE")})
 	assertRefusedForUpdate(t, s, "LATE", err)
 	if left, found := readRequest(t, s.dataDir); !found || !left.RequestedAt.Equal(request.RequestedAt) {
 		t.Errorf("the request is now %+v (found %v), want it untouched: the start took the run lock", left, found)
@@ -372,7 +371,7 @@ func TestAnUpdateAskedForDuringTheStartComesFirst(t *testing.T) {
 	s.statsMu.Lock() // the start has the run lock and waits here for the runs
 	started := make(chan error, 1)
 	go func() {
-		_, err := s.launchCampaign(waitingCampaign("RACE"), TestStartRequest{}, requester{}, linkspeed.Speed{})
+		_, err := s.launchCampaign(&campaignRun{s: s, c: waitingCampaign("RACE")})
 		started <- err
 	}()
 	for deadline := time.Now().Add(5 * time.Second); !s.runActive() && time.Now().Before(deadline); {

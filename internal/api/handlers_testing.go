@@ -48,7 +48,13 @@ func (s *Server) handleTestStart(w http.ResponseWriter, r *http.Request) {
 // same refusals, as errors an API answer can carry; by goes in the run's
 // record, the zero requester for the daemon.
 func (s *Server) startRun(req TestStartRequest, by requester) (TestStartResponse, error) {
-	started, err := s.launchRun(req, by)
+	return s.startRunOn(nil, req, by)
+}
+
+// startRunOn is startRun for a device that the caller has already found, whichever is
+// saved at the peer's address by now.
+func (s *Server) startRunOn(target *runDevice, req TestStartRequest, by requester) (TestStartResponse, error) {
+	started, err := s.launchRun(target, req, by)
 	if err != nil {
 		return TestStartResponse{}, err
 	}
@@ -74,7 +80,7 @@ func planRun(req TestStartRequest) (*runPlan, error) {
 	return plan, nil
 }
 
-func (s *Server) launchRun(req TestStartRequest, by requester) (TestStartResponse, error) {
+func (s *Server) launchRun(target *runDevice, req TestStartRequest, by requester) (TestStartResponse, error) {
 	s.testRunMu.Lock()
 	defer s.testRunMu.Unlock()
 
@@ -100,7 +106,9 @@ func (s *Server) launchRun(req TestStartRequest, by requester) (TestStartRespons
 			"Enter the peer's IP address (a host running `stem reflect` or the Reflector page), then start again.")
 	}
 
-	if err = s.resolveDevice(plan); err != nil {
+	if target != nil {
+		plan.Device = *target
+	} else if err = s.resolveDevice(plan); err != nil {
 		return TestStartResponse{}, err
 	}
 
