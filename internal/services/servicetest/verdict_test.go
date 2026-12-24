@@ -76,9 +76,9 @@ func (d *verdictDataplane) RunMEFFullTest(
 	return d.mefConfig, d.mefPerf, nil
 }
 
-func (d *verdictDataplane) Cancel()                   {}
-func (d *verdictDataplane) Close()                    {}
-func (*verdictDataplane) TagsSeen() modtypes.TagsSeen { return modtypes.TagsSeen{} }
+func (d *verdictDataplane) Cancel()                     {}
+func (d *verdictDataplane) Close()                      {}
+func (*verdictDataplane) MarksSeen() modtypes.MarksSeen { return modtypes.MarksSeen{} }
 
 func (d *verdictDataplane) PacketPath() (packetpath.PacketPath, bool) {
 	return packetpath.PacketPath{}, false

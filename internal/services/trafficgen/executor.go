@@ -79,7 +79,7 @@ func (e *Executor) Execute(testType string, cfg *modtypes.TestConfig) (*modtypes
 		return modtypes.NewErrorResult(testType, ModuleName, err), err
 	}
 	dpCfg := dataplane.PeerConfig(cfg.Interface, cfg.Peer, cfg.PeerPort)
-	dpCfg.LineRate, dpCfg.VLAN = cfg.LinkBps, cfg.VLAN
+	dpCfg.LineRate, dpCfg.VLAN, dpCfg.DSCP = cfg.LinkBps, cfg.VLAN, cfg.DSCP
 	if err := e.dp.Configure(&dpCfg); err != nil {
 		return modtypes.NewErrorResult(testType, ModuleName, err),
 			fmt.Errorf("configure trafficgen dataplane: %w", err)
@@ -90,7 +90,7 @@ func (e *Executor) Execute(testType string, cfg *modtypes.TestConfig) (*modtypes
 		return modtypes.NewErrorResult(testType, ModuleName, runErr),
 			fmt.Errorf("trafficgen %s failed: %w", testType, runErr)
 	}
-	return modtypes.NewResult(testType, ModuleName, nil, data).WithTag(cfg.VLAN, e.dp.TagsSeen()), nil
+	return modtypes.NewResult(testType, ModuleName, nil, data).WithMarks(cfg, e.dp.MarksSeen()), nil
 }
 
 // buildTrafficGenConfig maps a module test config onto the dataplane's traffic

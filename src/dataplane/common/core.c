@@ -83,12 +83,13 @@ rfc2544_payload_t *rfc2544_create_packet_template(uint8_t *buffer, uint32_t fram
                                                   const uint8_t *src_mac, const uint8_t *dst_mac,
                                                   uint32_t src_ip, uint32_t dst_ip,
                                                   uint16_t src_port, uint16_t dst_port,
-                                                  vlan_tag_t tag);
+                                                  uint8_t dscp, vlan_tag_t tag);
 custom_payload_t  *custom_create_packet_template(uint8_t *buffer, uint32_t frame_size,
                                                  const uint8_t *src_mac, const uint8_t *dst_mac,
                                                  uint32_t src_ip, uint32_t dst_ip, uint16_t src_port,
                                                  uint16_t dst_port, uint32_t stream_id,
-                                                 const char *signature, vlan_tag_t tag);
+                                                 const char *signature, uint8_t dscp,
+                                                 vlan_tag_t tag);
 void     rfc2544_stamp_packet(rfc2544_payload_t *payload, uint32_t seq_num, uint64_t timestamp_ns);
 void     custom_stamp_packet(custom_payload_t *payload, uint32_t seq_num, uint64_t timestamp_ns);
 bool     rfc2544_is_valid_response(const uint8_t *data, uint32_t len);
@@ -601,8 +602,32 @@ const uint8_t *untagged_frame(const rfc2544_ctx_t *ctx, const packet_t *pkt, uin
     return between_peers(ctx, frame, *len) ? frame : NULL;
 }
 
-void note_marks(rfc2544_ctx_t *ctx, vlan_tags_t came_back)
+int rfc2544_set_dscp(rfc2544_ctx_t *ctx, int dscp)
 {
+    if (!ctx || dscp >= DSCP_VALUES) {
+        return -EINVAL;
+    }
+    ctx->dscp_chosen = dscp >= 0;
+    ctx->dscp        = ctx->dscp_chosen ? (uint8_t)dscp : 0;
+    ctx->dscp_seen   = (dscp_seen_t){0};
+    return 0;
+}
+
+void rfc2544_get_dscp_seen(const rfc2544_ctx_t *ctx, dscp_seen_t *seen)
+{
+    *seen = ctx->dscp_seen;
+}
+
+void note_marks(rfc2544_ctx_t *ctx, const uint8_t *frame, vlan_tags_t came_back)
+{
+    if (ctx->dscp_chosen) {
+        /* The two bits below the DSCP are for congestion, which routers may note, and a
+         * NetAlly reflector changes one of them. */
+        enum {
+            TOS = 15
+        };
+        ctx->dscp_seen.came_back[frame[TOS] >> 2]++;
+    }
     if (ctx->vlan_tag == 0) {
         return;
     }
@@ -970,7 +995,7 @@ static void trial_receive_measured(rfc2544_ctx_t *ctx, worker_ctx_t *wctx, packe
             continue;
         }
         rx->packets_recv++;
-        note_marks(ctx, tags);
+        note_marks(ctx, data, tags);
         if (rx->latency) {
             latency_record(rx->latency, tx_ts, rx_pkts[i].timestamp);
         }
@@ -1052,7 +1077,7 @@ static int build_mix_templates(const rfc2544_ctx_t *ctx, const imix_config_t *mi
         }
         t->payloads[i] = rfc2544_create_packet_template(
             t->buffers[i], packet_size, ctx->local_mac, ctx->remote_mac, ctx->local_ip,
-            ctx->remote_ip, ctx->source_port, ctx->remote_port, ctx->vlan_tag);
+            ctx->remote_ip, ctx->source_port, ctx->remote_port, ctx->dscp, ctx->vlan_tag);
         if (!t->payloads[i]) {
             free_mix_templates(t);
             return -EINVAL;
@@ -1363,7 +1388,8 @@ int run_trial_custom(rfc2544_ctx_t *ctx, uint32_t frame_size, double rate_pct,
     /* Create packet with custom signature */
     custom_payload_t *payload = custom_create_packet_template(
         pkt_buffer, packet_size, ctx->local_mac, destination(ctx, signature), ctx->local_ip,
-        ctx->remote_ip, ctx->source_port, ctx->remote_port, stream_id, signature, ctx->vlan_tag);
+        ctx->remote_ip, ctx->source_port, ctx->remote_port, stream_id, signature, ctx->dscp,
+        ctx->vlan_tag);
 
     if (!payload) {
         free(pkt_buffer);
@@ -1583,7 +1609,7 @@ static int numbered_stream_open(rfc2544_ctx_t *ctx, uint32_t frame_size, double 
     }
     const rfc2544_payload_t *payload = rfc2544_create_packet_template(
         s->frame, s->packet_size, ctx->local_mac, ctx->remote_mac, ctx->local_ip, ctx->remote_ip,
-        ctx->source_port, ctx->remote_port, ctx->vlan_tag);
+        ctx->source_port, ctx->remote_port, ctx->dscp, ctx->vlan_tag);
     if (!payload) {
         numbered_stream_close(s);
         return -EINVAL;
@@ -1630,7 +1656,7 @@ static uint64_t numbered_stream_receive(rfc2544_ctx_t *ctx, numbered_stream_t *s
         }
         if (outage_received(outage, rfc2544_get_seq_num(data, len), tx_ns)) {
             returned++;
-            note_marks(ctx, tags);
+            note_marks(ctx, data, tags);
         }
     }
     if (count > 0) {
@@ -1802,7 +1828,8 @@ int run_probe_trial(rfc2544_ctx_t *ctx, uint32_t frame_size, uint32_t count, uin
 
     custom_payload_t *payload = custom_create_packet_template(
         pkt_buffer, packet_size, ctx->local_mac, destination(ctx, signature), ctx->local_ip,
-        ctx->remote_ip, ctx->source_port, ctx->remote_port, stream_id, signature, ctx->vlan_tag);
+        ctx->remote_ip, ctx->source_port, ctx->remote_port, stream_id, signature, ctx->dscp,
+        ctx->vlan_tag);
     if (!payload) {
         free(pkt_buffer);
         return -EINVAL;

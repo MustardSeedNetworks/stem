@@ -134,6 +134,13 @@ func (c *Context) Configure(cfg *Config) error {
 	if ret := C.rfc2544_set_vlan(c.ctx, C.uint16_t(cfg.VLAN.ID), C.uint8_t(cfg.VLAN.Priority)); ret < 0 {
 		return fmt.Errorf("configure VLAN %d with priority %d failed: %d", cfg.VLAN.ID, cfg.VLAN.Priority, ret)
 	}
+	dscp := C.int(-1)
+	if cfg.DSCP.Chosen {
+		dscp = C.int(cfg.DSCP.Value)
+	}
+	if ret := C.rfc2544_set_dscp(c.ctx, dscp); ret < 0 {
+		return fmt.Errorf("configure DSCP %d failed: %d", cfg.DSCP.Value, ret)
+	}
 	if err := c.setPeer(cfg); err != nil {
 		return err
 	}
@@ -393,18 +400,30 @@ func (c *Context) PacketPath() (packetpath.PacketPath, bool) {
 	return path, true
 }
 
-// TagsSeen compares the tags of the frames that came back since the last Configure
-// with the one they were sent with.
-func (c *Context) TagsSeen() modtypes.TagsSeen {
+// MarksSeen is what became of the tag and the DSCP value on the frames that came back
+// since the last Configure.
+func (c *Context) MarksSeen() modtypes.MarksSeen {
 	c.ctxMu.RLock()
 	defer c.ctxMu.RUnlock()
 	if c.ctx == nil {
-		return modtypes.TagsSeen{}
+		return modtypes.MarksSeen{}
 	}
 	var cSeen C.marks_seen_t
 	C.rfc2544_get_marks_seen(c.ctx, &cSeen)
 	seen := modtypes.TagsSeen{Compared: uint64(cSeen.compared), Changed: uint64(cSeen.changed)}
 	seen.ChangedTo, seen.Inner = tagFromC(cSeen.changed_to.outer), tagFromC(cSeen.changed_to.inner)
+	return modtypes.MarksSeen{Tags: seen, DSCP: c.dscpSeen()}
+}
+
+func (c *Context) dscpSeen() []modtypes.DSCPCount {
+	var cSeen C.dscp_seen_t
+	C.rfc2544_get_dscp_seen(c.ctx, &cSeen)
+	var seen []modtypes.DSCPCount
+	for value := range uint8(modtypes.MaxDSCP + 1) {
+		if frames := uint64(cSeen.came_back[value]); frames > 0 {
+			seen = append(seen, modtypes.DSCPCount{Value: value, Frames: frames})
+		}
+	}
 	return seen
 }
 

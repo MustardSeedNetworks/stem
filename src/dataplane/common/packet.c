@@ -139,6 +139,7 @@ static uint32_t tag_len(vlan_tag_t tag)
  * @param dst_ip Destination IP (network order)
  * @param src_port Source UDP port (host order)
  * @param dst_port Destination UDP port (host order)
+ * @param dscp DSCP value (0-63)
  * @param tag VLAN tag, 0 for none; frame_size counts it
  * @return Pointer to payload area, or NULL on error
  */
@@ -146,7 +147,7 @@ rfc2544_payload_t *rfc2544_create_packet_template(uint8_t *buffer, uint32_t fram
                                                   const uint8_t *src_mac, const uint8_t *dst_mac,
                                                   uint32_t src_ip, uint32_t dst_ip,
                                                   uint16_t src_port, uint16_t dst_port,
-                                                  vlan_tag_t tag)
+                                                  uint8_t dscp, vlan_tag_t tag)
 {
     if (!buffer) {
         return NULL;
@@ -174,8 +175,8 @@ rfc2544_payload_t *rfc2544_create_packet_template(uint8_t *buffer, uint32_t fram
 
     /* IP header */
     ip_header_t *ip    = (ip_header_t *)(buffer + sizeof(eth_header_t));
-    ip->version_ihl    = 0x45; /* IPv4, 20 byte header */
-    ip->tos            = 0;
+    ip->version_ihl    = 0x45;                 /* IPv4, 20 byte header */
+    ip->tos            = (uint8_t)(dscp << 2); /* The two bits below it are for congestion */
     ip->total_length   = htons(frame_size - sizeof(eth_header_t));
     ip->identification = htons(0x1234);
     ip->flags_fragment = htons(0x4000); /* Don't fragment */
@@ -229,6 +230,7 @@ rfc2544_payload_t *rfc2544_create_packet_template(uint8_t *buffer, uint32_t fram
  * @param dst_port Destination UDP port (host order)
  * @param stream_id Stream identifier
  * @param signature Custom 7-byte signature (NULL uses default RFC2544)
+ * @param dscp DSCP value (0-63)
  * @param tag VLAN tag, 0 for none; frame_size counts it
  * @return Pointer to payload area, or NULL on error
  */
@@ -236,14 +238,14 @@ custom_payload_t *custom_create_packet_template(uint8_t *buffer, uint32_t frame_
                                                 const uint8_t *src_mac, const uint8_t *dst_mac,
                                                 uint32_t src_ip, uint32_t dst_ip, uint16_t src_port,
                                                 uint16_t dst_port, uint32_t stream_id,
-                                                const char *signature, vlan_tag_t tag)
+                                                const char *signature, uint8_t dscp, vlan_tag_t tag)
 {
     if (frame_size < EXTENDED_MIN_PACKET_SIZE + tag_len(tag)) {
         return NULL;
     }
 
     rfc2544_payload_t *base = rfc2544_create_packet_template(
-        buffer, frame_size, src_mac, dst_mac, src_ip, dst_ip, src_port, dst_port, tag);
+        buffer, frame_size, src_mac, dst_mac, src_ip, dst_ip, src_port, dst_port, dscp, tag);
     if (!base) {
         return NULL;
     }

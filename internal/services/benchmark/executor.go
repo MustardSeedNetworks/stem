@@ -131,7 +131,7 @@ func (e *Executor) Execute(testType string, cfg *modtypes.TestConfig) (*modtypes
 			fmt.Errorf("benchmark test %s failed: %w", testType, runErr)
 	}
 	return modtypes.NewResult(testType, ModuleName, criteria(testType, cfg), data).
-			WithTag(cfg.VLAN, e.dp.TagsSeen()),
+			WithMarks(cfg, e.dp.MarksSeen()),
 		nil
 }
 
@@ -168,6 +168,7 @@ func buildDataplaneConfig(cfg *modtypes.TestConfig) *dataplane.Config {
 		Peer:       cfg.Peer,
 		PeerPort:   cfg.PeerPort,
 		VLAN:       cfg.VLAN,
+		DSCP:       cfg.DSCP,
 		LineRate:   cfg.LinkBps,
 		AutoDetect: true,
 		TestType:   0,

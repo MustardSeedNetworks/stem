@@ -605,8 +605,8 @@ func (c *Context) PacketPath() (packetpath.PacketPath, bool) {
 	return packetpath.NotBuilt(), true
 }
 
-// TagsSeen has nothing to compare (stub).
-func (c *Context) TagsSeen() modtypes.TagsSeen { return modtypes.TagsSeen{} }
+// MarksSeen has nothing to compare (stub).
+func (c *Context) MarksSeen() modtypes.MarksSeen { return modtypes.MarksSeen{} }
 
 // Configure applies configuration to the context (stub).
 func (c *Context) Configure(_ *Config) error {

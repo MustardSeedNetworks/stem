@@ -102,7 +102,7 @@ func tagsOfAStream(t *testing.T, master *Context, frameSize uint32) modtypes.Tag
 	if err != nil {
 		t.Fatal(err)
 	}
-	seen := master.TagsSeen()
+	seen := master.MarksSeen().Tags
 	if result.PacketsRecv == 0 || result.PacketsRecv != result.PacketsSent || seen.Compared != result.PacketsRecv {
 		t.Errorf("sent %d, received %d, compared the tags of %d: a changed tag is no loss",
 			result.PacketsSent, result.PacketsRecv, seen.Compared)

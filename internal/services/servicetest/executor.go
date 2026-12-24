@@ -114,7 +114,7 @@ func (e *Executor) Execute(testType string, cfg *modtypes.TestConfig) (*modtypes
 			fmt.Errorf("servicetest %s failed: %w", testType, runErr)
 	}
 	return modtypes.NewResult(testType, ModuleName, e.criteria(testType, cfg), data).
-			WithTag(cfg.VLAN, e.dp.TagsSeen()),
+			WithMarks(cfg, e.dp.MarksSeen()),
 		nil
 }
 
@@ -209,6 +209,7 @@ func (e *Executor) configureContext(cfg *modtypes.TestConfig) error {
 		Peer:           cfg.Peer,
 		PeerPort:       cfg.PeerPort,
 		VLAN:           cfg.VLAN,
+		DSCP:           cfg.DSCP,
 		LineRate:       cfg.LinkBps,
 		AutoDetect:     true,
 		TestType:       0,

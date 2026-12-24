@@ -133,46 +133,23 @@ func (t *TagResult) TakeMark(reason MarkReason) {
 	}
 }
 
-// WithTag adds what became of vlan's tag to the result. It never improves a verdict.
-func (r *Result) WithTag(vlan VLAN, seen TagsSeen) *Result {
+func (r *Result) withTag(vlan VLAN, seen TagsSeen) *Result {
 	if !vlan.Tagged() {
 		return r
 	}
-	tag := TagResult{
+	r.VLAN = &TagResult{
 		Sent:     Tag{ID: vlan.ID, Priority: vlan.Priority},
 		Compared: seen.Compared, Changed: seen.Changed,
 		CameBack: seen.ChangedTo, CameBackInner: seen.Inner,
+		Limit: changeMark(seen.Compared, seen.Changed, vlan.KeptByFarEnd),
 	}
-	switch {
-	case seen.Compared == 0:
-		tag.Limit = Unjudged(Unmeasured)
-	case seen.Changed == 0:
-		tag.Limit = Mark{State: Met}
-	case vlan.KeptByFarEnd:
-		tag.Limit = Mark{State: NotMet}
-	default:
-		tag.Limit = Unjudged(FarEndUnknown)
-	}
-	r.VLAN = &tag
-
-	switch tag.Limit.State {
-	case NotMet:
-		if r.Verdict != VerdictError && r.Verdict != VerdictFail {
-			r.Verdict, r.Reason = VerdictFail, tag.change()
-		}
-	case NotJudged:
-		if r.Verdict == VerdictPass {
-			r.Verdict, r.Reason = VerdictInconclusive, tag.change()
-		}
-	case Met:
-	}
+	r.lowerVerdict(r.VLAN.Limit, r.VLAN.change())
 	return r
 }
 
 // CombineTags is what became of the tag over several measurements of one test, nil
 // without any. The worst of them decides.
 func CombineTags(tags ...*TagResult) *TagResult {
-	worse := []MarkState{Met, NotJudged, NotMet}
 	var all *TagResult
 	for _, tag := range tags {
 		if tag == nil {
@@ -186,9 +163,7 @@ func CombineTags(tags ...*TagResult) *TagResult {
 		}
 		all.Compared += tag.Compared
 		all.Changed += tag.Changed
-		if slices.Index(worse, tag.Limit.State) > slices.Index(worse, all.Limit.State) {
-			all.Limit = tag.Limit
-		}
+		all.Limit = worseMark(all.Limit, tag.Limit)
 	}
 	return all
 }

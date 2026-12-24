@@ -73,7 +73,7 @@ func (d *scriptedDataplane) SetFrameMix(mix []modtypes.FrameMixEntry) {
 
 func (*scriptedDataplane) Close() {}
 
-func (d *scriptedDataplane) TagsSeen() modtypes.TagsSeen { return d.tags }
+func (d *scriptedDataplane) MarksSeen() modtypes.MarksSeen { return modtypes.MarksSeen{Tags: d.tags} }
 
 func (*scriptedDataplane) PacketPath() (packetpath.PacketPath, bool) {
 	return packetpath.PacketPath{}, false

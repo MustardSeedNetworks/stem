@@ -29,7 +29,7 @@ func (m *mockDataplane) RunProbeTest(cfg *dataplane.ProbeConfig) (*dataplane.Pro
 	return m.result, m.err
 }
 
-func (*mockDataplane) TagsSeen() modtypes.TagsSeen { return modtypes.TagsSeen{} }
+func (*mockDataplane) MarksSeen() modtypes.MarksSeen { return modtypes.MarksSeen{} }
 
 func (*mockDataplane) PacketPath() (packetpath.PacketPath, bool) {
 	return packetpath.PacketPath{}, false
