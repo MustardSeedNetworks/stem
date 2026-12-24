@@ -56,6 +56,21 @@
         },
         "hint": {
           "type": "string"
+        },
+        "reason": {
+          "type": "string",
+          "enum": [
+            "malformed",
+            "bad_signature",
+            "unsupported_version",
+            "wrong_product",
+            "unknown_tier",
+            "code_mismatch",
+            "expired",
+            "withdrawn",
+            "trial_used",
+            "wrong_device"
+          ]
         }
       },
       "additionalProperties": false,

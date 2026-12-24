@@ -46,7 +46,49 @@
     "notActivated": "License not activated",
     "tierGateTooltip": "Requires the {{tier}} tier",
     "tierTooLow": "This feature requires the {{tier}} tier",
-    "trialExpired": "Trial period expired"
+    "trialExpired": "Trial period expired",
+    "reason": {
+      "malformed": {
+        "message": "This is not a complete license key.",
+        "hint": "Paste the whole key exactly as issued: it starts with MSN1. and contains two dots, with no spaces or line breaks."
+      },
+      "bad_signature": {
+        "message": "The license key was altered, or it was not issued by Mustard Seed Networks.",
+        "hint": "Copy the key again from your license email. If it still fails, contact support with the key."
+      },
+      "unsupported_version": {
+        "message": "This version of Stem cannot read the license key.",
+        "hint": "Upgrade to the current release, then activate the key again."
+      },
+      "wrong_product": {
+        "message": "This license key is for another product.",
+        "hint": "Use the key issued for Stem; each product has its own key."
+      },
+      "unknown_tier": {
+        "message": "This version of Stem does not recognize the license key's tier.",
+        "hint": "Upgrade to the current release, then activate the key again."
+      },
+      "code_mismatch": {
+        "message": "The license key's product code does not match its tier.",
+        "hint": "Contact support with the key: it was issued incorrectly and needs replacing."
+      },
+      "expired": {
+        "message": "The license has expired.",
+        "hint": "To renew, contact Mustard Seed Networks, then enter the new key here."
+      },
+      "withdrawn": {
+        "message": "This license key is no longer valid.",
+        "hint": "Contact Mustard Seed Networks for a new key, then enter it here."
+      },
+      "trial_used": {
+        "message": "This device has already had a license or a trial, so it cannot start a new trial.",
+        "hint": "Enter a license key to use the paid features."
+      },
+      "wrong_device": {
+        "message": "The saved license cannot be opened on this device: it was activated on another one, or its file is damaged.",
+        "hint": "Activate your license key again on this device."
+      }
+    }
   },
   "validation": {
     "required": "{{field}} is required",

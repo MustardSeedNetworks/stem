@@ -38,7 +38,7 @@ func LicenseStatusOf(mgr *license.Manager) LicenseStatus {
 		status.Message = "No license. Enter a license key."
 		switch loadErr := mgr.LoadError(); {
 		case loadErr != nil:
-			status.Message, status.Hint = unusableFile(loadErr)
+			status.Message, status.Hint, status.Reason = unusableFile(loadErr)
 		case status.TrialAvailable:
 			status.Message = "No license. Start a trial or enter a license key."
 		}
@@ -66,13 +66,13 @@ func LicenseStatusOf(mgr *license.Manager) LicenseStatus {
 	reject, rejected := errors.AsType[*fndlicense.RejectError](mgr.LoadError())
 	switch {
 	case term.State == fndlicense.TermExpired:
-		status.Message, status.Hint = expiredMessage(term), renewHint
+		status.Message, status.Hint, status.Reason = expiredMessage(term), renewHint, fndlicense.ReasonExpired
 	case status.Activated && term.Message != "":
 		status.Message, status.Hint = term.Message, renewHint
 	case status.Activated:
 		status.Message = "Licensed: " + status.TierName
 	case rejected:
-		status.Message, status.Hint = reject.Message, cmp.Or(reject.Hint(), activateHint)
+		status.Message, status.Hint, status.Reason = reject.Message, cmp.Or(reject.Hint(), activateHint), reject.Reason
 	default:
 		status.Message, status.Hint = "The saved license is not in force.", activateHint
 	}
@@ -106,11 +106,11 @@ func expiredMessage(term fndlicense.Term) string {
 }
 
 // unusableFile says why the license file on disk is not used, and what to do.
-func unusableFile(loadErr error) (string, string) {
+func unusableFile(loadErr error) (string, string, fndlicense.Reason) {
 	if reject, ok := errors.AsType[*fndlicense.RejectError](loadErr); ok {
-		return reject.Message, cmp.Or(reject.Hint(), activateHint)
+		return reject.Message, cmp.Or(reject.Hint(), activateHint), reject.Reason
 	}
-	return "The saved license file cannot be read.", activateHint
+	return "The saved license file cannot be read.", activateHint, ""
 }
 
 // shownKeyEnd is how much of the licence key stays readable: enough to tell
@@ -165,6 +165,22 @@ func (s *Server) activationRefused(result *fndlicense.ActivationResult) error {
 	return apierr.New(apierr.Precondition, result.Message, s.proHint())
 }
 
+// refuseActivation answers a refused activation or trial, with the reason beside
+// the text so that the page can say it in its own language.
+func (s *Server) refuseActivation(w http.ResponseWriter, r *http.Request, result *fndlicense.ActivationResult) {
+	refusal, id := apierr.Resolve(r.Context(), logging.Get(), s.activationRefused(result))
+	apierr.WriteJSON(w, r, logging.Get(), refusal.Code.HTTPStatus(), LicenseRefused{
+		Body: apierr.Body{
+			Code:      refusal.Code,
+			Message:   refusal.Message,
+			Hint:      refusal.Hint,
+			Field:     refusal.Field,
+			RequestID: id,
+		},
+		Reason: result.Reason,
+	})
+}
+
 // deactivateLicense removes the activation the daemon is holding.
 func (s *Server) deactivateLicense(w http.ResponseWriter, r *http.Request) {
 	if s.licenseManager == nil {
@@ -201,7 +217,7 @@ func (s *Server) handleLicenseActivate(w http.ResponseWriter, r *http.Request) {
 
 	result := s.licenseManager.Activate(req.LicenseKey)
 	if !result.Success {
-		writeError(w, r, s.activationRefused(result))
+		s.refuseActivation(w, r, result)
 		return
 	}
 	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, result)
@@ -228,7 +244,7 @@ func (s *Server) handleLicenseTrial(w http.ResponseWriter, r *http.Request) {
 	case http.MethodPost:
 		result := s.licenseManager.StartTrial()
 		if !result.Success {
-			writeError(w, r, s.activationRefused(result))
+			s.refuseActivation(w, r, result)
 			return
 		}
 		apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, result)

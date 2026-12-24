@@ -1,0 +1,24 @@
+import type { LicenseStatus } from '../types/generated/license-status';
+
+export type LicenseReason = NonNullable<LicenseStatus['reason']>;
+
+// A record, so that a reason the daemon gains does not compile until it is here.
+const REASONS: Record<LicenseReason, true> = {
+  malformed: true,
+  bad_signature: true,
+  unsupported_version: true,
+  wrong_product: true,
+  unknown_tier: true,
+  code_mismatch: true,
+  expired: true,
+  withdrawn: true,
+  trial_used: true,
+  wrong_device: true,
+};
+
+/** `value` as a reason this page has sentences for (errors.json, license.reason). */
+export function licenseReason(value: unknown): LicenseReason | undefined {
+  return typeof value === 'string' && Object.hasOwn(REASONS, value)
+    ? (value as LicenseReason)
+    : undefined;
+}

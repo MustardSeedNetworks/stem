@@ -46,7 +46,49 @@
     "notActivated": "Licencia no activada",
     "tierGateTooltip": "Requiere el nivel {{tier}}",
     "tierTooLow": "Esta función requiere el nivel {{tier}}",
-    "trialExpired": "Periodo de prueba expirado"
+    "trialExpired": "Periodo de prueba expirado",
+    "reason": {
+      "malformed": {
+        "message": "Esta no es una clave de licencia completa.",
+        "hint": "Pegue la clave completa tal como la recibió: empieza por MSN1. y contiene en total dos signos de punto (.), sin espacios ni saltos de línea."
+      },
+      "bad_signature": {
+        "message": "La clave de licencia se modificó o no la emitió Mustard Seed Networks.",
+        "hint": "Copie de nuevo la clave del correo electrónico en el que la recibió. Si sigue fallando, contacte con soporte e indique la clave."
+      },
+      "unsupported_version": {
+        "message": "Esta versión de Stem no puede leer la clave de licencia.",
+        "hint": "Actualice a la versión más reciente y active la clave de nuevo."
+      },
+      "wrong_product": {
+        "message": "Esta clave de licencia es de otro producto.",
+        "hint": "Use la clave emitida para Stem; cada producto tiene la suya."
+      },
+      "unknown_tier": {
+        "message": "Esta versión de Stem no reconoce el nivel de la clave de licencia.",
+        "hint": "Actualice a la versión más reciente y active la clave de nuevo."
+      },
+      "code_mismatch": {
+        "message": "El código de producto de la clave de licencia no corresponde a su nivel.",
+        "hint": "Contacte con soporte e indique la clave: se emitió con un error y hay que sustituirla."
+      },
+      "expired": {
+        "message": "La licencia ha vencido.",
+        "hint": "Para renovarla, contacte con Mustard Seed Networks y escriba aquí la clave nueva."
+      },
+      "withdrawn": {
+        "message": "Esta clave de licencia ya no es válida.",
+        "hint": "Contacte con Mustard Seed Networks para obtener una clave nueva y escríbala aquí."
+      },
+      "trial_used": {
+        "message": "Este dispositivo ya tuvo una licencia o una prueba, así que no se puede iniciar una prueba nueva.",
+        "hint": "Escriba una clave de licencia para usar las funciones de pago."
+      },
+      "wrong_device": {
+        "message": "La licencia guardada no se puede abrir en este dispositivo: se activó en otro o su archivo está dañado.",
+        "hint": "Active de nuevo su clave de licencia en este dispositivo."
+      }
+    }
   },
   "validation": {
     "required": "{{field}} es requerido",

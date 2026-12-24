@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	fndlicense "github.com/MustardSeedNetworks/roots/pkg/license"
+
 	"github.com/MustardSeedNetworks/stem/internal/api"
 	"github.com/MustardSeedNetworks/stem/internal/license"
 )
@@ -131,5 +133,38 @@ func TestDisplayLicenseStatusOfAnUnusableFile(t *testing.T) {
 		if !strings.Contains(out, want) {
 			t.Errorf("status lacks %q:\n%s", want, out)
 		}
+	}
+}
+
+// TestLicenseCmdRefusesATrialAfterARemoval: removing the trial says neither in the
+// status nor to `--trial` that another one can start.
+func TestLicenseCmdRefusesATrialAfterARemoval(t *testing.T) {
+	licenseHome(t)
+	emptyDataDir(t)
+	captureStdout(t, func() {
+		for _, flag := range []string{"--trial", "--deactivate"} {
+			if err := licenseCmd([]string{flag}); err != nil {
+				t.Fatalf("stem license %s: %v", flag, err)
+			}
+		}
+	})
+
+	refused := captureStderr(t, func() {
+		if err := licenseCmd([]string{"--trial"}); err == nil {
+			t.Error("a second trial started")
+		}
+	})
+	for _, want := range []string{fndlicense.ReasonTrialUsed.Hint(), "already had a license or a trial"} {
+		if !strings.Contains(refused, want) {
+			t.Errorf("the refusal lacks %q:\n%s", want, refused)
+		}
+	}
+	status := captureStdout(t, func() {
+		if err := licenseCmd(nil); err != nil {
+			t.Error(err)
+		}
+	})
+	if !strings.Contains(status, "Not Activated") || strings.Contains(status, "--trial") {
+		t.Errorf("status after the removal:\n%s", status)
 	}
 }

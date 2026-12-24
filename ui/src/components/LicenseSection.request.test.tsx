@@ -238,6 +238,46 @@ describe('LicenseSection — requests the daemon actually serves', () => {
     expect(screen.getByTestId('action-error-hint')).toHaveTextContent('Activate a license key');
   });
 
+  it('says a refusal with a known reason in Spanish', async () => {
+    await i18n.changeLanguage('es');
+    respondWith(
+      jsonResponse(
+        {
+          code: 'invalid_input',
+          message: 'This license key is no longer valid.',
+          hint: 'Contact Mustard Seed Networks for a new key, then enter it here.',
+          field: 'licenseKey',
+          requestId: 'req-lic-2',
+          reason: 'withdrawn',
+        },
+        400,
+      ),
+    );
+    renderSection();
+    await userEvent.type(await screen.findByPlaceholderText('MSN1.<payload>.<signature>'), KEY);
+    await userEvent.click(screen.getByRole('button', { name: /Activar/ }));
+
+    expect(await screen.findByTestId('action-error')).toHaveTextContent('ya no es válida');
+    expect(screen.getByTestId('action-error-hint')).toHaveTextContent('obtener una clave nueva');
+    expect(screen.getByTestId('action-error-request-id')).toHaveTextContent('req-lic-2');
+  });
+
+  it('says in Spanish why the saved license is not in force', async () => {
+    await i18n.changeLanguage('es');
+    fetchMock.mockImplementation(async () =>
+      jsonResponse({
+        ...UNLICENSED,
+        trialAvailable: false,
+        message: 'This license key is no longer valid.',
+        hint: 'Contact Mustard Seed Networks for a new key, then enter it here.',
+        reason: 'withdrawn',
+      }),
+    );
+    renderSection();
+
+    expect(await screen.findByTestId('license-problem')).toHaveTextContent('ya no es válida');
+  });
+
   it('says why the license status could not be read', async () => {
     fetchMock.mockImplementation(async (url: string) =>
       url === CSRF_ENDPOINT
