@@ -22,6 +22,15 @@ test type has no section, or when a section's verdict does not match the code
   shows who answered just before the test, not during it.
 - **Frame size.** Counts the frame check sequence. The preamble and gap, 20 bytes
   a frame on the line, are extra.
+- **VLAN.** Every test but `rfc6349_throughput` can send its frames with an 802.1Q tag:
+  a VLAN ID and a priority. Frame sizes and rates count the 4 bytes of the tag, so the
+  smallest frame is 68 bytes and the largest standard one 1522. The tag of each frame
+  that comes back is compared with the one it was sent with. A frame whose tag changed
+  or is gone, or that came back with a second tag, counts as received, not as lost. Stem
+  does not know whether the reflector sends tags back unchanged, so the test is then
+  inconclusive. It does not say in which direction a tag changed. Proven on virtual
+  links, not yet on a physical network card. A test without a tag also counts frames
+  that come back with one, and does not say so.
 - **Counting.** Each frame carries a number and is counted once, however often it
   comes back.
 - **Rates.** A rate is taken over the time spent sending.

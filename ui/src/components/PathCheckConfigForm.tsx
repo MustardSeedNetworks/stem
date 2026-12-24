@@ -19,6 +19,7 @@ import { useLoweredDefault } from '../forms/useLoweredDefault';
 import { highestSegmentMbps, isAbove, shownMbps } from '../lib/linkLimits';
 import { testsInGroups } from '../lib/testGroups';
 import { PathCheckConfigSchema } from '../schemas/configs';
+import { useIsTagged } from '../stores/vlan-store';
 import { NumberSelectField } from './ConfigFormFields';
 import { RateLimit } from './RateLimit';
 import { TestSummary } from './TestSummary';
@@ -97,7 +98,8 @@ export function PathCheckConfigForm({
   const { t } = useTranslation(['settings', 'help']);
 
   const link = useTestLink();
-  const limit = link === undefined ? undefined : highestSegmentMbps(link, mss);
+  const tagged = useIsTagged();
+  const limit = link === undefined ? undefined : highestSegmentMbps(link, mss, tagged);
   useLoweredDefault(form, 'targetRateMbps', defaultPathCheckConfig.targetRateMbps, limit);
 
   if (tests.length === 0) {

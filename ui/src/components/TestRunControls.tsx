@@ -29,15 +29,18 @@ import { useTranslation } from 'react-i18next';
 import { useAppContext } from '../contexts/AppContext';
 import { useRole } from '../contexts/RoleContext';
 import { testsWithoutFrameSize } from '../forms/frameMix';
+import { anyUses } from '../forms/testSettings';
 import { useInterfaceChoice } from '../hooks/useInterfaceChoice';
 import { asksTooMuch } from '../lib/linkLimits';
 import { type TestGroup, testsInGroups } from '../lib/testGroups';
 import { useFormSettingsStore } from '../stores/form-settings-store';
+import { isVlanUnusable, useIsTagged, useVlanStore } from '../stores/vlan-store';
 import { RefreshAction } from '../ui/PageActions';
 import { LinkSpeedField } from './LinkSpeedField';
 import { StartErrorNotice } from './StartErrorNotice';
 import { StopOutcomeMessage } from './StopOutcomeMessage';
 import { TestProgressBar } from './TestProgressBar';
+import { VlanFields, VlanNote } from './VlanFields';
 
 interface TestRunControlsProps {
   /** The standards this page owns; Start runs the selected tests in them. */
@@ -72,6 +75,8 @@ export function TestRunControls({ groups }: TestRunControlsProps): ReactElement 
     probeConfig,
   } = useAppContext();
   const settingsUnusable = useFormSettingsStore((state) => state.unusable.size > 0);
+  const vlanUnusable = useVlanStore(isVlanUnusable);
+  const tagged = useIsTagged();
   const interfaceChoice = useInterfaceChoice(interfaces, setSelectedInterface, onRefresh);
 
   // A Reflector-role stem runs nothing from a test page — RoleGuard already
@@ -84,6 +89,7 @@ export function TestRunControls({ groups }: TestRunControlsProps): ReactElement 
   const isRunning = stats.testStatus === 'running' || stats.testStatus === 'starting';
 
   const tests = testsInGroups(groups, selectedTests);
+  const takeVlan = anyUses(tests, 'vlanId');
   // What keeps Run disabled once a test is ticked, so a disabled Run says why.
   const chosen = interfaces.find((iface) => iface.name === selectedInterface);
   let blockedReason: string | null = null;
@@ -99,7 +105,7 @@ export function TestRunControls({ groups }: TestRunControlsProps): ReactElement 
     testsWithoutFrameSize(tests, { rfc2544: rfc2544Config, y1564: y1564Config }).length > 0
   ) {
     blockedReason = t('runControls.noFrameSize');
-  } else if (settingsUnusable) {
+  } else if (settingsUnusable || (takeVlan && vlanUnusable)) {
     blockedReason = t('runControls.badSettings');
   } else if (
     chosen?.linkSpeed !== undefined &&
@@ -113,6 +119,7 @@ export function TestRunControls({ groups }: TestRunControlsProps): ReactElement 
         probe: probeConfig,
       },
       chosen.linkSpeed,
+      tagged,
     )
   ) {
     blockedReason = t('runControls.aboveLink');
@@ -253,6 +260,12 @@ export function TestRunControls({ groups }: TestRunControlsProps): ReactElement 
             />
           ) : null}
         </div>
+      </div>
+
+      {/* Always there: a row that came with a tick would move the page under the pointer. */}
+      <div className="flex flex-wrap items-start gap-3">
+        <VlanFields />
+        <VlanNote tests={tests} />
       </div>
 
       <TestProgressBar progress={testProgress} />

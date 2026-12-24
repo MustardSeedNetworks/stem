@@ -27,6 +27,9 @@ func validateFrameSizes(step RunPlanStep) error {
 	if step.Config == nil {
 		return nil
 	}
+	if step.Config.vlan(step.TestType).VLANID != 0 {
+		return nil // validateTaggedSizes has them.
+	}
 	if tsn := step.Config.TSN; tsn != nil {
 		if err := checkFrameSize("TSN", tsn.FrameSize); err != nil {
 			return err
@@ -57,17 +60,16 @@ func validateFrameSizes(step RunPlanStep) error {
 // it is refused rather than measured as something else.
 func validateFrameMixes(step RunPlanStep) error {
 	if rfc := step.Config.RFC2544; rfc != nil && rfc.Imix != nil {
-		if !modtypes.SupportsFrameMix(step.TestType) {
-			return fmt.Errorf("%s cannot run IMIX: it runs with rfc2544_throughput and rfc2544_latency",
-				step.TestType)
+		if err := checkMixTest(step.TestType, imixLabel); err != nil {
+			return err
 		}
 		if err := modtypes.ValidateFrameMix(rfc.Imix, modtypes.MinFrameMixSize); err != nil {
 			return fmt.Errorf("IMIX: %w", err)
 		}
 	}
 	if y1564 := step.Config.Y1564; y1564 != nil && y1564.Emix != nil {
-		if !modtypes.SupportsFrameMix(step.TestType) {
-			return fmt.Errorf("%s cannot run EMIX: it runs with the Y.1564 tests", step.TestType)
+		if err := checkMixTest(step.TestType, emixLabel); err != nil {
+			return err
 		}
 		// Y.1564 frames carry the extended payload, which a 64-byte frame
 		// cannot hold, so Simple IMIX is not an EMIX here.
@@ -83,6 +85,24 @@ func validateFrameMixes(step RunPlanStep) error {
 		}
 	}
 	return nil
+}
+
+// The names of the two kinds of mixed-size streams.
+const (
+	imixLabel = "IMIX"
+	emixLabel = "EMIX"
+)
+
+// checkMixTest refuses a mix on a test that cannot send one.
+func checkMixTest(testType, label string) error {
+	switch {
+	case modtypes.SupportsFrameMix(testType):
+		return nil
+	case label == imixLabel:
+		return fmt.Errorf("%s cannot run IMIX: it runs with rfc2544_throughput and rfc2544_latency", testType)
+	default:
+		return fmt.Errorf("%s cannot run EMIX: it runs with the Y.1564 tests", testType)
+	}
 }
 
 // The frame loss step the sweep accepts, in percent of line rate. The finest

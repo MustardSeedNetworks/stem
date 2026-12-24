@@ -516,6 +516,8 @@ components:
                     type: string
                 verdict:
                     type: string
+                vlan:
+                    $ref: '#/components/schemas/TagResult'
             required:
                 - frameSize
                 - verdict
@@ -890,6 +892,12 @@ components:
                     type: integer
                 targetRateMbps:
                     type: number
+                vlanId:
+                    type: integer
+                vlanPriority:
+                    type: integer
+                vlanSource:
+                    type: string
             required:
                 - targetRateMbps
                 - minRTTMs
@@ -916,6 +924,12 @@ components:
                     type: integer
                 targetRateMbps:
                     type: number
+                vlanId:
+                    type: integer
+                vlanPriority:
+                    type: integer
+                vlanSource:
+                    type: string
             type: object
         PathMarks:
             properties:
@@ -1067,6 +1081,12 @@ components:
                     type: integer
                 intervalMs:
                     type: integer
+                vlanId:
+                    type: integer
+                vlanPriority:
+                    type: integer
+                vlanSource:
+                    type: string
             required:
                 - frameSize
                 - count
@@ -1081,6 +1101,12 @@ components:
                     type: integer
                 intervalMs:
                     type: integer
+                vlanId:
+                    type: integer
+                vlanPriority:
+                    type: integer
+                vlanSource:
+                    type: string
             type: object
         RFC2544TestConfig:
             properties:
@@ -1102,6 +1128,12 @@ components:
                     type: number
                 trials:
                     type: integer
+                vlanId:
+                    type: integer
+                vlanPriority:
+                    type: integer
+                vlanSource:
+                    type: string
                 warmup:
                     type: integer
             required:
@@ -1133,6 +1165,12 @@ components:
                     type: number
                 trials:
                     type: integer
+                vlanId:
+                    type: integer
+                vlanPriority:
+                    type: integer
+                vlanSource:
+                    type: string
                 warmup:
                     type: integer
             type: object
@@ -1242,6 +1280,12 @@ components:
                     type: integer
                 frameSize:
                     type: integer
+                vlanId:
+                    type: integer
+                vlanPriority:
+                    type: integer
+                vlanSource:
+                    type: string
                 warmup:
                     type: integer
             required:
@@ -1259,6 +1303,12 @@ components:
                     type: integer
                 frameSize:
                     type: integer
+                vlanId:
+                    type: integer
+                vlanPriority:
+                    type: integer
+                vlanSource:
+                    type: string
                 warmup:
                     type: integer
             type: object
@@ -1782,6 +1832,8 @@ components:
                     type: string
                 uptime:
                     type: integer
+                waitingForLink:
+                    type: boolean
             required:
                 - packetsReceived
                 - packetsSent
@@ -1947,6 +1999,12 @@ components:
                     type: number
                 maxMeanDeviationNs:
                     type: integer
+                vlanId:
+                    type: integer
+                vlanPriority:
+                    type: integer
+                vlanSource:
+                    type: string
                 warmup:
                     type: integer
             required:
@@ -1970,8 +2028,46 @@ components:
                     type: number
                 maxMeanDeviationNs:
                     type: integer
+                vlanId:
+                    type: integer
+                vlanPriority:
+                    type: integer
+                vlanSource:
+                    type: string
                 warmup:
                     type: integer
+            type: object
+        Tag:
+            properties:
+                id:
+                    type: integer
+                priority:
+                    type: integer
+                service:
+                    type: boolean
+            required:
+                - id
+                - priority
+            type: object
+        TagResult:
+            properties:
+                cameBack:
+                    $ref: '#/components/schemas/Tag'
+                cameBackInner:
+                    $ref: '#/components/schemas/Tag'
+                changed:
+                    type: integer
+                compared:
+                    type: integer
+                limit:
+                    $ref: '#/components/schemas/Mark'
+                sent:
+                    $ref: '#/components/schemas/Tag'
+            required:
+                - sent
+                - compared
+                - changed
+                - limit
             type: object
         Target:
             additionalProperties: false
@@ -2100,6 +2196,8 @@ components:
                         - error
                         - notJudged
                     type: string
+                vlan:
+                    $ref: '#/components/schemas/TagResult'
             required:
                 - status
             type: object
@@ -2208,6 +2306,12 @@ components:
                     type: number
                 streamId:
                     type: integer
+                vlanId:
+                    type: integer
+                vlanPriority:
+                    type: integer
+                vlanSource:
+                    type: string
                 warmup:
                     type: integer
             required:
@@ -2228,6 +2332,12 @@ components:
                     type: number
                 streamId:
                     type: integer
+                vlanId:
+                    type: integer
+                vlanPriority:
+                    type: integer
+                vlanSource:
+                    type: string
                 warmup:
                     type: integer
             type: object
@@ -2470,6 +2580,12 @@ components:
                     type: integer
                 policing:
                     type: boolean
+                vlanId:
+                    type: integer
+                vlanPriority:
+                    type: integer
+                vlanSource:
+                    type: string
             required:
                 - cir
                 - configStepDuration
@@ -2509,6 +2625,12 @@ components:
                     type: integer
                 policing:
                     type: boolean
+                vlanId:
+                    type: integer
+                vlanPriority:
+                    type: integer
+                vlanSource:
+                    type: string
             type: object
     securitySchemes:
         ApiToken:

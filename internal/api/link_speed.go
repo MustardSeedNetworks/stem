@@ -111,9 +111,21 @@ func (s *Server) linkSpeed(iface string) (linkspeed.Speed, error) {
 	link := s.link(iface)
 	speed := linkspeed.Of(link, entered[iface])
 	if speed.Mbps == 0 {
+		if link.Down && s.vlanTags.LinkReturns(iface) > 0 {
+			return speed, linkReturning(iface)
+		}
 		return speed, unknownSpeed(iface, !link.Down)
 	}
 	return speed, nil
+}
+
+// linkReturning refuses to test on iface while its card restarts the link after a test on
+// a VLAN. Nobody has to connect anything.
+func linkReturning(iface string) error {
+	return apierr.Invalid("linkSpeed",
+		fmt.Sprintf("The link of interface %s is coming back: its card restarts it after a test on a VLAN.", iface),
+		"Start again in a few seconds.",
+	).WithCause(errLinkSpeed)
 }
 
 // unknownSpeed refuses to test on iface, whose speed nobody gave. A port without a cable
@@ -187,11 +199,7 @@ func checkLoads(steps []RunPlanStep, iface string, link linkspeed.Speed) error {
 		if step.Module == moduleReflector {
 			continue
 		}
-		runs := stepFrameRuns(step)
-		if len(runs) == 0 {
-			runs = []frameRun{{}}
-		}
-		for _, run := range runs {
+		for _, run := range stepExecutions(step) {
 			cfg := plan.moduleConfig(iface, step, run)
 			load, ok := offeredLoad(step.TestType, cfg)
 			if !ok {
@@ -294,9 +302,11 @@ func unjudged(response *TestResultResponse, message string) {
 // takeMarks leaves no limit of response judged, at any frame size.
 func takeMarks(response *TestResultResponse, reason modtypes.MarkReason) {
 	modtypes.TakeMarks(response.Data, reason)
+	response.VLAN.TakeMark(reason)
 	if rows, ok := response.Data.([]FrameSizeResult); ok {
 		for _, row := range rows {
 			modtypes.TakeMarks(row.Data, reason)
+			row.VLAN.TakeMark(reason)
 		}
 	}
 }

@@ -32,7 +32,20 @@ type settingBlock struct {
 	refusedBy map[string][]string
 }
 
+// settingBlocks are blocksWithoutVLAN, with the settings that all but the TCP test share.
 func settingBlocks() map[string]settingBlock {
+	blocks := blocksWithoutVLAN()
+	for name, block := range blocks {
+		if name == "rfc6349" {
+			continue
+		}
+		maps.Copy(block.base, map[string]any{"vlanId": 100})
+		maps.Copy(block.changed, map[string]any{"vlanId": 101, "vlanPriority": 5, "vlanSource": "192.0.2.10"})
+	}
+	return blocks
+}
+
+func blocksWithoutVLAN() map[string]settingBlock {
 	mix := []any{map[string]any{"size": 128, "weight": 1}, map[string]any{"size": 512, "weight": 1}}
 	return map[string]settingBlock{
 		"rfc2544": {
@@ -169,8 +182,10 @@ func TestSettingTableIsComplete(t *testing.T) {
 			continue
 		}
 		covered = append(covered, block.tests...)
-		for setting := range field.Type.Elem().Fields() {
-			checkSettingCovered(t, name, jsonName(setting), block)
+		for _, setting := range reflect.VisibleFields(field.Type.Elem()) {
+			if !setting.Anonymous {
+				checkSettingCovered(t, name, jsonName(setting), block)
+			}
 		}
 	}
 	for testType := range verdictCases() {

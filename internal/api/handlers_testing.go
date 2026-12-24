@@ -117,8 +117,10 @@ func (s *Server) launchRun(target *runDevice, req TestStartRequest, by requester
 		return TestStartResponse{}, mapStartError(err)
 	}
 	plan.Interface, plan.Link, plan.StartedBy = iface, link, by
+	letGo := s.holdTags(plan)
 	runID, err := s.beginRunPlan(plan)
 	if err != nil {
+		letGo()
 		release()
 		return TestStartResponse{}, mapStartError(err)
 	}
@@ -128,8 +130,29 @@ func (s *Server) launchRun(target *runDevice, req TestStartRequest, by requester
 		"steps", len(plan.Steps),
 		"interface", iface,
 	)
-	s.startRunPlan(runID, iface, plan.ID, release)
+	s.startRunPlan(runID, iface, plan.ID, func() {
+		letGo()
+		release()
+	})
 	return TestStartResponse{Status: "started", SuiteID: plan.ID, Message: "Run plan started"}, nil
+}
+
+// holdTags has one change of the card serve all steps of the plan, and one all devices of a
+// campaign: a card may restart its link over it, and a switch then holds the port for a
+// while. The function it returns ends that for a plan of its own.
+func (s *Server) holdTags(plan *runPlan) func() {
+	plan.freeSources = map[string]bool{}
+	plan.onLinkWait = func(waiting bool) {
+		s.statsMu.Lock()
+		defer s.statsMu.Unlock()
+		plan.WaitsForLink = waiting
+	}
+	if active := s.activeCampaign.Load(); active != nil && active.id == plan.StartedBy.campaign {
+		plan.tags = active.tags
+		return func() {}
+	}
+	plan.tags = s.vlanTags.Hold()
+	return plan.tags.End
 }
 
 // checkRun returns the interface a run goes out on and its link's speed, or the first reason that
@@ -161,6 +184,12 @@ func (s *Server) checkRun(req TestStartRequest, steps []RunPlanStep) (string, li
 	if link, err = s.linkSpeed(iface); err != nil {
 		return "", link, err
 	}
+	port := readVLANPort(iface)
+	for _, step := range steps {
+		if err = port.check(step); err != nil {
+			return "", link, err
+		}
+	}
 	return iface, link, checkLoads(steps, iface, link)
 }
 
@@ -185,6 +214,7 @@ func (s *Server) checkSteps(steps []RunPlanStep) error {
 		if settingErr := cmp.Or(
 			validateFrameLossStep(step),
 			validateTestSettings(step),
+			validateTaggedSizes(step),
 		); settingErr != nil {
 			return settingErr
 		}

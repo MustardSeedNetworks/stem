@@ -10,7 +10,7 @@ import { Button } from '@mustardseednetworks/ui-shared/Button';
 import { Checkbox } from '@mustardseednetworks/ui-shared/Checkbox';
 import { FormField } from '@mustardseednetworks/ui-shared/FormField';
 import { Input } from '@mustardseednetworks/ui-shared/Input';
-import type { ReactElement } from 'react';
+import { type ReactElement, useEffect, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   DEFAULT_EMIX,
@@ -25,6 +25,10 @@ import {
   SIMPLE_IMIX,
 } from '../forms/frameMix';
 import { MIN_EXTENDED_FRAME_SIZE } from '../forms/frameSizes';
+import { mixFor } from '../forms/taggedSizes';
+import { TAG_BYTES } from '../lib/linkLimits';
+import { useFormSettingsStore } from '../stores/form-settings-store';
+import { useIsTagged } from '../stores/vlan-store';
 
 export type FrameMixKind = 'imix' | 'emix';
 
@@ -42,18 +46,32 @@ export function formatFrameMix(mix: readonly FrameMixEntry[]): string {
 
 export function FrameMixEditor({ kind, value, onChange }: FrameMixEditorProps): ReactElement {
   const { t } = useTranslation('settings');
-  const minSize = kind === 'emix' ? MIN_EXTENDED_FRAME_SIZE : MIN_FRAME_MIX_SIZE;
-  const preset = kind === 'emix' ? DEFAULT_EMIX : SIMPLE_IMIX;
+  const tagged = useIsTagged();
+  const minSize =
+    (kind === 'emix' ? MIN_EXTENDED_FRAME_SIZE : MIN_FRAME_MIX_SIZE) + (tagged ? TAG_BYTES : 0);
+  const simple = mixFor(tagged, SIMPLE_IMIX);
+  const preset = kind === 'emix' ? mixFor(tagged, DEFAULT_EMIX) : simple;
   const mixError = value ? frameMixError(value, minSize) : undefined;
+  // The form's schema does not know of the VLAN, so a size without room for the tag is
+  // kept from running here.
+  const id = useId();
+  const setUsable = useFormSettingsStore((state) => state.setUsable);
+  useEffect(() => {
+    setUsable(id, mixError === undefined);
+    return () => setUsable(id, true);
+  }, [id, mixError, setUsable]);
   // Literal keys, so the locale gate can see every one this editor uses.
   const copy =
     kind === 'emix'
-      ? { toggle: t('testConfig.frameMix.emixToggle'), hint: t('testConfig.frameMix.emixHint') }
+      ? {
+          toggle: t('testConfig.frameMix.emixToggle'),
+          hint: t('testConfig.frameMix.emixHint', { min: minSize }),
+        }
       : { toggle: t('testConfig.frameMix.imixToggle'), hint: t('testConfig.frameMix.imixHint') };
   const errorText: Record<FrameMixError, string> = {
     count: t('testConfig.frameMix.errors.count'),
-    size: t('testConfig.frameMix.errors.size'),
-    emixSize: t('testConfig.frameMix.errors.emixSize'),
+    size: t('testConfig.frameMix.errors.size', { min: minSize }),
+    emixSize: t('testConfig.frameMix.errors.emixSize', { min: minSize }),
     weight: t('testConfig.frameMix.errors.weight'),
     duplicate: t('testConfig.frameMix.errors.duplicate'),
   };
@@ -73,7 +91,7 @@ export function FrameMixEditor({ kind, value, onChange }: FrameMixEditorProps): 
       <Checkbox
         data-testid={`${kind}-toggle`}
         checked={value !== undefined}
-        onChange={(on) => onChange(on ? [...preset] : undefined)}
+        onChange={(on) => onChange(on ? preset : undefined)}
         label={copy.toggle}
         description={copy.hint}
       />
@@ -90,9 +108,9 @@ export function FrameMixEditor({ kind, value, onChange }: FrameMixEditorProps): 
                 variant="secondary"
                 size="sm"
                 data-testid="imix-simple"
-                onClick={() => onChange([...SIMPLE_IMIX])}
+                onClick={() => onChange(simple)}
               >
-                {t('testConfig.frameMix.simple')}
+                {t('testConfig.frameMix.simple', { mix: formatFrameMix(simple) })}
               </Button>
             ) : null}
             <div className="grid grid-cols-[1fr_1fr_auto] gap-compact items-center">

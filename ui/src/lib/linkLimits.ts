@@ -15,6 +15,8 @@ export const INTERFACE_SPEED_ENDPOINT = '/api/v1/interfaces/speed';
 const WIRE_OVERHEAD = 20;
 /** Ethernet, IPv4 and TCP headers without options, and the check sequence. */
 const SEGMENT_HEADERS = 58;
+/** What a VLAN tag takes of each frame. */
+export const TAG_BYTES = 4;
 /** So that exactly what the link carries is not "above" it. */
 const ROUNDING = 1 + 1e-9;
 
@@ -73,8 +75,9 @@ export function offeredServiceMbps(
   return eir < 0.2 * cir ? 1.25 * cir + eir : cir + 1.25 * eir;
 }
 
-export function highestSegmentMbps(link: TestLink, mss: number): number {
-  const frame = mss + SEGMENT_HEADERS;
+/** The most TCP data the link carries in segments of mss bytes, in frames with a VLAN tag or without. */
+export function highestSegmentMbps(link: TestLink, mss: number, tagged = false): number {
+  const frame = mss + SEGMENT_HEADERS + (tagged ? TAG_BYTES : 0);
   return (carriedMbps(link, frame) * mss) / (frame + WIRE_OVERHEAD);
 }
 
@@ -105,6 +108,7 @@ export function asksTooMuch(
   tests: readonly string[],
   configs: RateConfigs,
   link: TestLink,
+  tagged = false,
 ): boolean {
   const service = tests.filter((test) => test.startsWith('y1564') || test.startsWith('mef'));
   const { pathCheck, probe } = configs;
@@ -115,7 +119,7 @@ export function asksTooMuch(
         highestServiceMbps(link, configs.y1564, service),
       )) ||
     (tests.some((test) => test.startsWith('pathcheck')) &&
-      isAbove(pathCheck.targetRateMbps, highestSegmentMbps(link, pathCheck.mss))) ||
+      isAbove(pathCheck.targetRateMbps, highestSegmentMbps(link, pathCheck.mss, tagged))) ||
     (tests.includes('rfc6349_throughput') &&
       isAbove(configs.rfc6349.bottleneckMbps, carriedMbps(link, TCP_FRAME_SIZE))) ||
     (tests.includes('custom_stream') && configs.trafficGen.ratePct > 100) ||

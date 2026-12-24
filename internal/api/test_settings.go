@@ -29,6 +29,9 @@ func validateTestSettings(step RunPlanStep) error {
 	if step.Config == nil {
 		return nil
 	}
+	if err := checkVLAN(step.Config.vlan(step.TestType)); err != nil {
+		return err
+	}
 	if rfc2544 := step.Config.RFC2544; rfc2544 != nil && IsRFC2544Test(step.TestType) {
 		return checkTrials(step.TestType, rfc2544.Trials)
 	}

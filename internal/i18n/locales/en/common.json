@@ -361,7 +361,8 @@
     "eta": "ETA: {{eta}}",
     "etaSeconds": "~{{count}}s",
     "etaMinutes": "~{{count}}m",
-    "stepOf": "Step {{current}} of {{total}}"
+    "stepOf": "Step {{current}} of {{total}}",
+    "waitingForLink": "Waiting for the port's link: changing the network card's VLAN setting can restart it, and a switch may take 30 seconds to let the port in again."
   },
   "license": {
     "gated": {
@@ -478,5 +479,27 @@
     "forgetNamed": "Forget the pairing of {{name}}",
     "forgetTitle": "Forget the pairing of {{name}}?",
     "forgetNote": "Forgetting it here does not stop the code from working. To do that, replace the code or turn pairing off on the reflector."
+  },
+  "vlan": {
+    "id": "VLAN ID (optional)",
+    "idHelp": "Puts every frame of the tests on this VLAN with an 802.1Q tag. Leave it empty to send the frames without a tag.",
+    "priority": "VLAN priority",
+    "priorityHelp": "The priority (PCP) in the VLAN tag, 0 to 7. Stem checks that the answers come back with the same one.",
+    "source": "Your address in the VLAN",
+    "sourceHelp": "A free IPv4 address of the VLAN's network, which Stem uses to find the reflector. Leave it empty if this computer has a VLAN interface on the port. A reflector behind a router needs one.",
+    "badId": "Enter a VLAN ID from 1 to {{max}}.",
+    "badSource": "Enter an IPv4 address such as 192.0.2.10.",
+    "sizes": "Frame sizes count the 4 bytes of the VLAN tag.",
+    "untagged": "Not on the VLAN: {{tests}}, which uses this computer's own TCP. To test it on the VLAN, choose a VLAN interface.",
+    "result": {
+      "kept": "{{sent}}: all {{compared}} frames came back with the same tag.",
+      "removed": "{{sent}}: {{changed}} of {{compared}} frames came back without a VLAN tag.",
+      "changed": "{{sent}}: {{changed}} of {{compared}} frames came back with {{back}}.",
+      "silent": "{{sent}}: no frame came back whose tag could be compared.",
+      "farEndUnknown": "It is not known whether the far end keeps VLAN tags, so this is not judged.",
+      "tag": "VLAN {{id}}, priority {{priority}}",
+      "serviceTag": "service VLAN {{id}}, priority {{priority}}",
+      "two": "two tags: {{outer}}, then {{inner}}"
+    }
   }
 }

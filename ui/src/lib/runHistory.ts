@@ -6,6 +6,7 @@
 import { authFetch } from '../stores/auth-store';
 import type { TestResult } from '../types/api';
 import type { StoredRun } from '../types/generated/stored-run';
+import type { TagResult } from '../types/generated/test-result';
 import { throwIfFailed } from './apiError';
 import type { Verdict } from './verdict';
 
@@ -31,6 +32,8 @@ export interface HistoricalStep {
   reason?: string;
   /** Nobody asked the reflector how fast its link is. */
   farEndUnchecked?: boolean;
+  /** What became of the frames' VLAN tag, if they had one. */
+  vlan?: TagResult;
   criteria?: Record<string, number>;
   metrics?: Metrics;
 }
@@ -88,6 +91,7 @@ function stepsOf(result: TestResult): HistoricalStep[] | undefined {
     verdict: step.result?.verdict,
     reason: step.error || step.result?.message,
     farEndUnchecked: step.result?.farEndUnchecked,
+    vlan: step.result?.vlan,
     criteria: step.result?.criteria,
     metrics: metricsOf(step.result?.data),
   }));

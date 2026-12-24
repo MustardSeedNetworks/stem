@@ -25,6 +25,21 @@
         "weight"
       ]
     },
+    "Mark": {
+      "properties": {
+        "state": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "state"
+      ]
+    },
     "PacketPath": {
       "properties": {
         "path": {
@@ -108,6 +123,15 @@
     },
     "PathCheckTestConfig": {
       "properties": {
+        "vlanId": {
+          "type": "integer"
+        },
+        "vlanPriority": {
+          "type": "integer"
+        },
+        "vlanSource": {
+          "type": "string"
+        },
         "targetRateMbps": {
           "type": "number"
         },
@@ -144,6 +168,15 @@
     },
     "ProbeTestConfig": {
       "properties": {
+        "vlanId": {
+          "type": "integer"
+        },
+        "vlanPriority": {
+          "type": "integer"
+        },
+        "vlanSource": {
+          "type": "string"
+        },
         "frameSize": {
           "type": "integer"
         },
@@ -164,6 +197,15 @@
     },
     "RFC2544TestConfig": {
       "properties": {
+        "vlanId": {
+          "type": "integer"
+        },
+        "vlanPriority": {
+          "type": "integer"
+        },
+        "vlanSource": {
+          "type": "string"
+        },
         "duration": {
           "type": "integer"
         },
@@ -208,6 +250,15 @@
     },
     "RFC2889TestConfig": {
       "properties": {
+        "vlanId": {
+          "type": "integer"
+        },
+        "vlanPriority": {
+          "type": "integer"
+        },
+        "vlanSource": {
+          "type": "string"
+        },
         "frameSize": {
           "type": "integer"
         },
@@ -341,6 +392,15 @@
     },
     "TSNTestConfig": {
       "properties": {
+        "vlanId": {
+          "type": "integer"
+        },
+        "vlanPriority": {
+          "type": "integer"
+        },
+        "vlanSource": {
+          "type": "string"
+        },
         "duration": {
           "type": "integer"
         },
@@ -369,6 +429,55 @@
         "maxLatencyNs",
         "maxMeanDeviationNs",
         "maxLossPct"
+      ]
+    },
+    "Tag": {
+      "properties": {
+        "id": {
+          "type": "integer"
+        },
+        "priority": {
+          "type": "integer"
+        },
+        "service": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "id",
+        "priority"
+      ]
+    },
+    "TagResult": {
+      "properties": {
+        "sent": {
+          "$ref": "#/$defs/Tag"
+        },
+        "compared": {
+          "type": "integer"
+        },
+        "changed": {
+          "type": "integer"
+        },
+        "cameBack": {
+          "$ref": "#/$defs/Tag"
+        },
+        "cameBackInner": {
+          "$ref": "#/$defs/Tag"
+        },
+        "limit": {
+          "$ref": "#/$defs/Mark"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "sent",
+        "compared",
+        "changed",
+        "limit"
       ]
     },
     "TestConfig": {
@@ -432,6 +541,9 @@
           "$ref": "#/$defs/Criteria"
         },
         "data": true,
+        "vlan": {
+          "$ref": "#/$defs/TagResult"
+        },
         "suiteId": {
           "type": "string"
         },
@@ -482,6 +594,15 @@
     },
     "TrafficGenTestConfig": {
       "properties": {
+        "vlanId": {
+          "type": "integer"
+        },
+        "vlanPriority": {
+          "type": "integer"
+        },
+        "vlanSource": {
+          "type": "string"
+        },
         "frameSize": {
           "type": "integer"
         },
@@ -510,6 +631,15 @@
     },
     "Y1564TestConfig": {
       "properties": {
+        "vlanId": {
+          "type": "integer"
+        },
+        "vlanPriority": {
+          "type": "integer"
+        },
+        "vlanSource": {
+          "type": "string"
+        },
         "cir": {
           "type": "number"
         },

@@ -98,7 +98,9 @@ describe('the settings a form shows', () => {
     if (!form) throw new Error(`no form for ${test}`);
     const { container } = render(form([test]));
 
-    expect(shownSettings(container)).toEqual([...settings].sort());
+    // The VLAN is one setting for all tests, in the run controls.
+    const inForm = settings.filter((setting) => !setting.startsWith('vlan'));
+    expect(shownSettings(container)).toEqual(inForm.sort());
   });
 
   // The selection is one list over all pages, and names such as duration recur.

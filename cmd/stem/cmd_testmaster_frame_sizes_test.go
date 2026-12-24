@@ -18,7 +18,7 @@ func requestFor(t *testing.T, args ...string) api.TestStartRequest {
 		t.Fatalf("validateDuration: %v", err)
 	}
 	tests := strings.Split(flags.testTypes, ",")
-	return buildStartRequest(flags, tests, parseFrameSizes(flags.frameSizes), seconds)
+	return startRequest(t, flags, tests, parseFrameSizes(flags.frameSizes), seconds)
 }
 
 // The Y.1564 example in docs/PERFORMANCE_TESTING.md must produce a request the
@@ -100,4 +100,19 @@ func TestOtherTestTypesCarryNoFrameSizeConfig(t *testing.T) {
 			t.Errorf("%s: got config block %+v, want none", testType, cfg)
 		}
 	}
+}
+
+func startRequest(
+	t *testing.T,
+	flags *testCmdFlags,
+	tests []string,
+	sizes []uint32,
+	seconds uint32,
+) api.TestStartRequest {
+	t.Helper()
+	req, err := buildStartRequest(flags, tests, sizes, seconds)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return req
 }

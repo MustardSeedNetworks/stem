@@ -13,6 +13,7 @@ import type { ReactElement } from 'react';
 import { FormProvider, useFormContext, useFormState, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import type { FrameSizeOption } from '../forms/frameSizes';
+import { useFrameSizeOptions, useTaggedSizes } from '../forms/taggedSizes';
 import { useConfigForm } from '../forms/useConfigForm';
 import { hasGroupTests } from '../lib/testGroups';
 import { TSNConfigSchema } from '../schemas/configs';
@@ -64,6 +65,7 @@ function TestParametersSection(): ReactElement {
   // re-renders; useFormState subscribes this section, as useWatch does.
   const { errors } = useFormState({ control });
   const { t } = useTranslation(['settings', 'help']);
+  const frameSizeOptions = useFrameSizeOptions(FRAME_SIZE_OPTIONS);
   return (
     <FormSection title={t('testConfig.tsn.params.title')}>
       <div className="grid gap-default sm:grid-cols-3">
@@ -101,7 +103,7 @@ function TestParametersSection(): ReactElement {
           label={t('testConfig.tsn.params.frameSize')}
           hint={t('help:tooltips.testConfig.tsn.params.frameSizeHelp')}
           error={errors.frameSize?.message}
-          options={FRAME_SIZE_OPTIONS.map((option) => ({
+          options={frameSizeOptions.map((option) => ({
             value: option.value,
             label: t(`testConfig.common.${option.qualifier}`, { size: option.value }),
           }))}
@@ -187,6 +189,8 @@ function TestSummarySection(): ReactElement {
   );
 }
 
+const SIZE_FIELDS: 'frameSize'[] = ['frameSize'];
+
 interface TSNConfigFormProps {
   config: TSNConfig;
   setConfig: (config: TSNConfig) => void;
@@ -205,6 +209,7 @@ export function TSNConfigForm({
     config,
     setConfig,
   });
+  useTaggedSizes('TSN', { form, config, setConfig, fields: SIZE_FIELDS });
 
   if (!hasTSNTests) {
     return null;

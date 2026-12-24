@@ -17,6 +17,7 @@ export interface TestResultResponse {
   message?: string;
   criteria?: Criteria;
   data?: unknown;
+  vlan?: TagResult;
   suiteId?: string;
   steps?: RunPlanStep[];
   startedAt?: string;
@@ -32,6 +33,23 @@ export interface TestResultResponse {
 }
 export interface Criteria {
   [k: string]: number;
+}
+export interface TagResult {
+  sent: Tag;
+  compared: number;
+  changed: number;
+  cameBack?: Tag;
+  cameBackInner?: Tag;
+  limit: Mark;
+}
+export interface Tag {
+  id: number;
+  priority: number;
+  service?: boolean;
+}
+export interface Mark {
+  state: string;
+  reason?: string;
 }
 export interface RunPlanStep {
   testType: string;
@@ -52,6 +70,9 @@ export interface TestConfig {
   trafficGen?: TrafficGenTestConfig;
 }
 export interface RFC2544TestConfig {
+  vlanId?: number;
+  vlanPriority?: number;
+  vlanSource?: string;
   duration: number;
   frameSizes?: number[];
   imix?: FrameMixEntry[];
@@ -66,12 +87,18 @@ export interface FrameMixEntry {
   weight: number;
 }
 export interface RFC2889TestConfig {
+  vlanId?: number;
+  vlanPriority?: number;
+  vlanSource?: string;
   frameSize: number;
   duration: number;
   warmup: number;
   acceptableLoss: number;
 }
 export interface PathCheckTestConfig {
+  vlanId?: number;
+  vlanPriority?: number;
+  vlanSource?: string;
   targetRateMbps: number;
   minRTTMs: number;
   maxRTTMs: number;
@@ -90,6 +117,9 @@ export interface RFC6349TestConfig {
   maxBufferDelayPct: number;
 }
 export interface Y1564TestConfig {
+  vlanId?: number;
+  vlanPriority?: number;
+  vlanSource?: string;
   cir: number;
   eir?: number;
   policing?: boolean;
@@ -104,11 +134,17 @@ export interface Y1564TestConfig {
   fdvThreshold: number;
 }
 export interface ProbeTestConfig {
+  vlanId?: number;
+  vlanPriority?: number;
+  vlanSource?: string;
   frameSize: number;
   count: number;
   intervalMs: number;
 }
 export interface TSNTestConfig {
+  vlanId?: number;
+  vlanPriority?: number;
+  vlanSource?: string;
   duration: number;
   warmup: number;
   frameSize: number;
@@ -117,6 +153,9 @@ export interface TSNTestConfig {
   maxLossPct: number;
 }
 export interface TrafficGenTestConfig {
+  vlanId?: number;
+  vlanPriority?: number;
+  vlanSource?: string;
   frameSize: number;
   ratePct: number;
   duration: number;
@@ -132,6 +171,7 @@ export interface TestResultResponse1 {
   message?: string;
   criteria?: Criteria;
   data?: unknown;
+  vlan?: TagResult;
   suiteId?: string;
   steps?: RunPlanStep[];
   startedAt?: string;

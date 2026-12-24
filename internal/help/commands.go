@@ -3,7 +3,11 @@
 // and step-by-step tutorials (tutorials.go).
 package help
 
-import reflectorConfig "github.com/MustardSeedNetworks/stem/internal/reflector/config"
+import (
+	"slices"
+
+	reflectorConfig "github.com/MustardSeedNetworks/stem/internal/reflector/config"
+)
 
 // GetAllCommands returns help for all CLI commands.
 func GetAllCommands() map[string]CommandHelp {
@@ -132,7 +136,7 @@ func TestCommand() CommandHelp {
 }
 
 func testCommandFlags() []FlagHelp {
-	return append(testCommandBasicFlags(), testCommandAdvancedFlags()...)
+	return slices.Concat(testCommandBasicFlags(), testCommandVLANFlags(), testCommandAdvancedFlags())
 }
 
 func testCommandBasicFlags() []FlagHelp {
@@ -197,6 +201,31 @@ func testCommandBasicFlags() []FlagHelp {
 			Required:   false,
 			TechDesc:   "Test duration per step (seconds)",
 			LaymanDesc: "How long to test at each speed",
+		},
+	}
+}
+
+func testCommandVLANFlags() []FlagHelp {
+	return []FlagHelp{
+		{
+			Long:       "--vlan",
+			Type:       TypeInteger,
+			Default:    "none",
+			TechDesc:   "VLAN ID, 1 to 4094, for an 802.1Q tag on every test frame; frame sizes count the tag",
+			LaymanDesc: "Sends the test through one VLAN and checks that it stays there",
+		},
+		{
+			Long:       "--vlan-priority",
+			Type:       TypeInteger,
+			Default:    "0",
+			TechDesc:   "Priority (PCP) in the VLAN tag, 0 to 7",
+			LaymanDesc: "How urgent the network should treat the test frames as",
+		},
+		{
+			Long:       "--vlan-source",
+			Type:       TypeString,
+			TechDesc:   "IPv4 address of this computer in the VLAN, for a port without a VLAN interface",
+			LaymanDesc: "A free address in the VLAN that Stem may use",
 		},
 	}
 }

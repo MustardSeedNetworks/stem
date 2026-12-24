@@ -310,6 +310,10 @@ TEST OPTIONS:
     --imix             Mixed-size stream after the sizes: none, simple (64:7,570:4,1518:1)
                        or SIZE:WEIGHT,... (default: none); Y.1564 EMIX sizes are >= 70,
                        and Y.1564 runs only the EMIX unless --frame-sizes is given
+    --vlan             VLAN ID, 1 to 4094, for an 802.1Q tag on every test frame (default: none);
+                       frame sizes count the tag
+    --vlan-priority    Priority (PCP) in the tag, 0 to 7 (default: 0)
+    --vlan-source      This computer's IPv4 address in the VLAN, if the port has no VLAN interface
     --resolution       Binary search resolution %% (default: 0.1)
     --max-loss         Maximum acceptable loss %% (default: 0.0)
     --warmup           Warmup period in seconds (default: 2)

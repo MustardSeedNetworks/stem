@@ -202,8 +202,19 @@ type TestConfig struct {
 	TrafficGen *TrafficGenTestConfig `json:"trafficGen,omitempty"`
 }
 
+// VLANSettings put a test's frames on a VLAN.
+type VLANSettings struct {
+	VLANID       uint16 `json:"vlanId,omitempty"`       // 1 to 4094; 0 sends the frames without a tag
+	VLANPriority uint8  `json:"vlanPriority,omitempty"` // 0 to 7
+	// VLANSource is this computer's IPv4 address in the VLAN. A port that has an
+	// interface on the VLAN needs none.
+	VLANSource string `json:"vlanSource,omitempty"`
+}
+
 // RFC2544TestConfig matches frontend RFC2544Config.
 type RFC2544TestConfig struct {
+	VLANSettings
+
 	Duration   int      `json:"duration"`            // seconds
 	FrameSizes []uint32 `json:"frameSizes,omitzero"` // frame sizes to test
 	// Imix adds one mixed-size stream, measured after FrameSizes as a row
@@ -218,6 +229,8 @@ type RFC2544TestConfig struct {
 
 // RFC2889TestConfig matches frontend RFC2889Config.
 type RFC2889TestConfig struct {
+	VLANSettings
+
 	FrameSize      uint32  `json:"frameSize"`
 	Duration       uint32  `json:"duration"`
 	Warmup         uint32  `json:"warmup"`
@@ -238,6 +251,8 @@ type RFC6349TestConfig struct {
 
 // PathCheckTestConfig matches frontend PathCheckConfig.
 type PathCheckTestConfig struct {
+	VLANSettings
+
 	TargetRateMbps  float64 `json:"targetRateMbps"` // segment payload; 0 is what the line carries
 	MinRTTMs        float64 `json:"minRTTMs"`
 	MaxRTTMs        float64 `json:"maxRTTMs"`
@@ -249,6 +264,8 @@ type PathCheckTestConfig struct {
 
 // Y1564TestConfig matches frontend Y1564Config.
 type Y1564TestConfig struct {
+	VLANSettings
+
 	CIR float64 `json:"cir"` // Committed Information Rate Mbps
 	// EIR and Policing apply to the configuration test: the rates above the CIR
 	// (Y.1564 clause 8, B.2 and C.2).
@@ -271,6 +288,8 @@ type Y1564TestConfig struct {
 
 // ProbeTestConfig matches frontend ProbeConfig.
 type ProbeTestConfig struct {
+	VLANSettings
+
 	FrameSize  uint32 `json:"frameSize"`
 	Count      uint32 `json:"count"`      // frames to send
 	IntervalMs uint32 `json:"intervalMs"` // one frame every this long
@@ -278,6 +297,8 @@ type ProbeTestConfig struct {
 
 // TSNTestConfig matches frontend TSNConfig.
 type TSNTestConfig struct {
+	VLANSettings
+
 	Duration           uint32  `json:"duration"`
 	Warmup             uint32  `json:"warmup"`
 	FrameSize          uint32  `json:"frameSize"`
@@ -288,6 +309,8 @@ type TSNTestConfig struct {
 
 // TrafficGenTestConfig matches frontend TrafficGenConfig.
 type TrafficGenTestConfig struct {
+	VLANSettings
+
 	FrameSize uint32  `json:"frameSize"`
 	RatePct   float64 `json:"ratePct"`
 	Duration  uint32  `json:"duration"`
@@ -338,8 +361,11 @@ type TestResultResponse struct {
 	// test that has none.
 	Criteria modtypes.Criteria `json:"criteria,omitempty"`
 	Data     any               `json:"data,omitempty"`
-	SuiteID  string            `json:"suiteId,omitempty"`
-	Steps    []RunPlanStep     `json:"steps,omitempty"`
+	// VLAN is what became of the VLAN tag on the frames, at every frame size
+	// together. Every frame size and rate counts the tag.
+	VLAN    *modtypes.TagResult `json:"vlan,omitempty"`
+	SuiteID string              `json:"suiteId,omitempty"`
+	Steps   []RunPlanStep       `json:"steps,omitempty"`
 	// StartedAt, CompletedAt and DurationMs are the daemon's own record of
 	// the run. CompletedAt and DurationMs appear together, once the run has
 	// ended; DurationMs is milliseconds, and a pointer because a run that
@@ -443,23 +469,25 @@ type ReflectorStats struct {
 
 // Stats holds runtime statistics.
 type Stats struct {
-	PacketsReceived           uint64        `json:"packetsReceived"`
-	PacketsSent               uint64        `json:"packetsSent"`
-	BytesReceived             uint64        `json:"bytesReceived"`
-	BytesSent                 uint64        `json:"bytesSent"`
-	CurrentPPS                float64       `json:"currentPps"`
-	CurrentMbps               float64       `json:"currentMbps"`
-	Uptime                    int64         `json:"uptime"`
-	TestStatus                string        `json:"testStatus"`
-	CurrentTest               *string       `json:"currentTest"`
-	SuiteID                   string        `json:"suiteId,omitempty"`
-	Steps                     []RunPlanStep `json:"steps,omitempty"`
-	CurrentStep               int           `json:"currentStep,omitempty"`
-	StepsComplete             int           `json:"stepsComplete,omitempty"`
-	StepsTotal                int           `json:"stepsTotal,omitempty"`
-	Phase                     string        `json:"phase,omitempty"`
-	ElapsedSeconds            int64         `json:"elapsedSeconds,omitempty"`
-	EstimatedRemainingSeconds *int64        `json:"estimatedRemainingSeconds"`
+	PacketsReceived uint64        `json:"packetsReceived"`
+	PacketsSent     uint64        `json:"packetsSent"`
+	BytesReceived   uint64        `json:"bytesReceived"`
+	BytesSent       uint64        `json:"bytesSent"`
+	CurrentPPS      float64       `json:"currentPps"`
+	CurrentMbps     float64       `json:"currentMbps"`
+	Uptime          int64         `json:"uptime"`
+	TestStatus      string        `json:"testStatus"`
+	CurrentTest     *string       `json:"currentTest"`
+	SuiteID         string        `json:"suiteId,omitempty"`
+	Steps           []RunPlanStep `json:"steps,omitempty"`
+	CurrentStep     int           `json:"currentStep,omitempty"`
+	StepsComplete   int           `json:"stepsComplete,omitempty"`
+	StepsTotal      int           `json:"stepsTotal,omitempty"`
+	Phase           string        `json:"phase,omitempty"`
+	// WaitingForLink says that the test waits for its port, whose link Stem restarted.
+	WaitingForLink            bool   `json:"waitingForLink,omitempty"`
+	ElapsedSeconds            int64  `json:"elapsedSeconds,omitempty"`
+	EstimatedRemainingSeconds *int64 `json:"estimatedRemainingSeconds"`
 	// Classified cause of a failed run — the UI headline (#1251) — and the
 	// operator's next step. Empty unless TestStatus is "error", and never the
 	// raw error: see classifyRunFailure.

@@ -11,6 +11,7 @@ import { useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { useTestLink } from '../contexts/LinkSpeedContext';
 import type { FrameSizeOption } from '../forms/frameSizes';
+import { useFrameSizeOptions, useTaggedSizes } from '../forms/taggedSizes';
 import { useConfigForm } from '../forms/useConfigForm';
 import { carriedMbps, isAbove, probeMbps, shownMbps } from '../lib/linkLimits';
 import { hasGroupTests } from '../lib/testGroups';
@@ -49,6 +50,8 @@ export const PROBE_FRAME_SIZE_OPTIONS: FrameSizeOption[] = [
   { value: 1518, qualifier: 'frameSizeMax' },
 ];
 
+const SIZE_FIELDS: 'frameSize'[] = ['frameSize'];
+
 interface ProbeConfigFormProps {
   config: ProbeConfig;
   setConfig: (config: ProbeConfig) => void;
@@ -67,6 +70,8 @@ export function ProbeConfigForm({
     config,
     setConfig,
   });
+  useTaggedSizes('Probe', { form, config, setConfig, fields: SIZE_FIELDS });
+  const frameSizeOptions = useFrameSizeOptions(PROBE_FRAME_SIZE_OPTIONS);
   const {
     register,
     control,
@@ -104,7 +109,7 @@ export function ProbeConfigForm({
               label={t('testConfig.probe.measurement.frameSize')}
               hint={t('help:tooltips.testConfig.probe.measurement.frameSizeHelp')}
               error={errors.frameSize?.message}
-              options={PROBE_FRAME_SIZE_OPTIONS.map((option) => ({
+              options={frameSizeOptions.map((option) => ({
                 value: option.value,
                 label: t(`testConfig.common.${option.qualifier}`, { size: option.value }),
               }))}

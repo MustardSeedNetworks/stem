@@ -4,6 +4,7 @@ package api
 
 import (
 	"errors"
+	"fmt"
 	"log/slog"
 	"strings"
 
@@ -57,6 +58,8 @@ const (
 	outcomeNoNeighbor
 	// outcomeNoBroadcast is a paired reflector that heard no broadcast frame.
 	outcomeNoBroadcast
+	// outcomeNotPromiscuous is a port that would not take every frame.
+	outcomeNotPromiscuous
 )
 
 // failure is what the operator is told about the outcome.
@@ -95,6 +98,13 @@ func (o runOutcome) failure() runFailure {
 			Hint: "Check that the reflector's test port is on the same network as this one, with no router between them, " +
 				"and whether the switch blocks or limits broadcasts.",
 		}
+	case outcomeNotPromiscuous:
+		return runFailure{
+			Message: "The system refused to let Stem receive every frame on the port.",
+			Hint: "Without that, the network card can drop the answers from a VLAN that this computer has no interface on. " +
+				"Give this computer a VLAN interface on the port and leave the VLAN address out, " +
+				"or allow Stem to open packet sockets (CAP_NET_RAW).",
+		}
 	case outcomeGeneric:
 	}
 	return runFailure{
@@ -112,11 +122,16 @@ func classifyRunFailure(err error) runFailure {
 	if session, ok := errors.AsType[*sessionError](err); ok {
 		return session.failure
 	}
+	if taken, ok := errors.AsType[*dataplane.AddressTakenError](err); ok {
+		return addressTaken(taken)
+	}
 	switch {
 	case matches(err, dataplane.ErrNoFramesReturned):
 		return outcomeNoReturn.failure()
 	case matches(err, dataplane.ErrNoNeighbor):
 		return outcomeNoNeighbor.failure()
+	case matches(err, dataplane.ErrNotPromiscuous):
+		return outcomeNotPromiscuous.failure()
 	case matches(err, dataplane.ErrThroughputNoPassingRate):
 		return outcomeCriteriaNotMet.failure()
 	case matches(err, dataplane.ErrY1564NothingTransmitted), matches(err, dataplane.ErrNoTrialsRun):
@@ -126,6 +141,15 @@ func classifyRunFailure(err error) runFailure {
 		return runFailure{Message: e.Message, Hint: e.Hint}
 	}
 	return outcomeGeneric.failure()
+}
+
+func addressTaken(e *dataplane.AddressTakenError) runFailure {
+	return runFailure{
+		Message: fmt.Sprintf("The address %s is already in use on the VLAN: %s answered for it.", e.Address, e.User),
+		Hint: "Enter an address that nothing uses there, neither another device nor another port of this computer. " +
+			"Some routers answer for every address. Then give this computer a VLAN interface on the port instead, " +
+			"and leave the address out.",
+	}
 }
 
 func matches(err, target error) bool {

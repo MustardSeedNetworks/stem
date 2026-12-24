@@ -79,7 +79,7 @@ func (t *texts) step(stored step) ([]section, error) {
 	}
 	rows, gaps := t.measurements(stored)
 	verdict, reason := stored.concluded()
-	if verdict == modtypes.VerdictPass && stored.Status != statusPassed {
+	if verdict == modtypes.VerdictPass && (stored.Status != statusPassed || !stored.keptTag()) {
 		return nil, ErrInconsistent
 	}
 	pages := make([]*page, 0, len(phases))
@@ -133,6 +133,11 @@ func (s step) concluded() (modtypes.Verdict, string) {
 
 func (s step) linkFell() bool { return s.Result != nil && s.Result.LinkFell }
 
+// keptTag says that the frames, if they had a VLAN tag, came back with it.
+func (s step) keptTag() bool {
+	return s.Result == nil || s.Result.VLAN == nil || s.Result.VLAN.Limit.State == modtypes.Met
+}
+
 func lowerFirst(text string) string {
 	if text == "" {
 		return ""
@@ -148,6 +153,9 @@ func (p *page) describe(phase phase, stored step) {
 		if value, ok := setting.value(p.texts, stored.Config); ok {
 			p.field("setting."+cmp.Or(setting.label, setting.name), value)
 		}
+	}
+	if stored.Result != nil && stored.Result.VLAN != nil {
+		p.field("field.vlan", p.say("vlan.sent", "tag", p.tag(stored.Result.VLAN.Sent)))
 	}
 	if names := p.gapNames(); names != "" && stored.Status != statusSkipped {
 		p.field("field.noResult", names)
@@ -194,6 +202,9 @@ func (p *page) fill(phase phase, stored step, rows []row, previous modtypes.Verd
 		if err := phase.show(p, rows); err != nil {
 			return err
 		}
+	}
+	if stored.Result != nil && stored.Result.VLAN != nil {
+		p.vlan(*stored.Result.VLAN)
 	}
 	// The verdict of a step with two phases does not say which of them it is
 	// about, so each is judged on its own measurements. An error is about both:

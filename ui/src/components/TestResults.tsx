@@ -19,6 +19,7 @@ import { useModuleLabel } from '../lib/useModuleLabel';
 import { runOutcome, stepOutcome } from '../lib/verdict';
 import type { Stats, TestResult } from '../types/api';
 import { ActionErrorNotice } from './ActionErrorNotice';
+import { TagNote } from './TagNote';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
@@ -159,6 +160,7 @@ export function TestResults({
               {step.result?.farEndUnchecked ? (
                 <p className="mt-1 text-sm text-text-muted">{t('link.farEndUnchecked')}</p>
               ) : null}
+              <TagNote tag={step.result?.vlan} />
               <HostLimitedWarning data={step.result?.data} className="mt-2" />
               {step.result?.data ? (
                 <pre className="mt-2 max-w-full overflow-auto text-xs text-text-muted">
