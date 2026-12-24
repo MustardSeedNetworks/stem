@@ -22,6 +22,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/auth"
 	"github.com/MustardSeedNetworks/stem/internal/campaign"
 	"github.com/MustardSeedNetworks/stem/internal/license"
+	"github.com/MustardSeedNetworks/stem/internal/license/licensetest"
 	"github.com/MustardSeedNetworks/stem/internal/pairing"
 	"github.com/MustardSeedNetworks/stem/internal/report"
 )
@@ -201,15 +202,9 @@ func assertScope(
 func plantSecrets(t *testing.T, s *api.Server) map[string]string {
 	t.Helper()
 	dataDir := os.Getenv("STEM_DATA_DIR")
-	key, err := os.ReadFile("../license/testdata/professional-license.txt")
-	if err != nil {
-		t.Fatal(err)
-	}
-	secrets := map[string]string{"the licence key": strings.TrimSpace(string(key))}
-	manager, err := license.LoadFromDir(t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
+	issuer := licensetest.NewIssuer(t)
+	secrets := map[string]string{"the licence key": issuer.Key(t, license.TierProfessional, time.Time{})}
+	manager := issuer.Manager(t, t.TempDir())
 	if result := manager.Activate(secrets["the licence key"]); !result.Success {
 		t.Fatalf("activate the planted key: %s", result.Message)
 	}
@@ -221,7 +216,7 @@ func plantSecrets(t *testing.T, s *api.Server) map[string]string {
 	} {
 		file := filepath.Join(dataDir, filepath.FromSlash(path))
 		if path == "recovery/recovery-token" {
-			if err = os.WriteFile(filepath.Join(filepath.Dir(file), "recover"), nil, 0o600); err != nil {
+			if err := os.WriteFile(filepath.Join(filepath.Dir(file), "recover"), nil, 0o600); err != nil {
 				t.Fatal(err)
 			}
 			if w := serve(s, http.MethodGet, "/api/v1/recovery/status", ""); w.Code != http.StatusOK {

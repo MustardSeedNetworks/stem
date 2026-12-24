@@ -15,6 +15,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/campaign"
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
 	"github.com/MustardSeedNetworks/stem/internal/ifapproval"
+	"github.com/MustardSeedNetworks/stem/internal/license"
 )
 
 // WindowsUpdateTask is the scheduled task the MSI registers to run
@@ -54,8 +55,11 @@ func Product() update.Product {
 // The campaigns stay too: an older copy would plan one again that was cancelled
 // since, and it would run.
 //
+// The license stays as it is now: an older copy would lose a key entered since, or
+// not know that the trial was used.
+//
 // The macOS package logs inside the data directory, and what the failed version
 // wrote there says why it was undone.
 func keptOnRollback() []string {
-	return []string{"auth", "setup", "recovery", apitoken.DirName, campaign.DirName, ifapproval.FileName, "logs"}
+	return []string{"auth", "setup", "recovery", apitoken.DirName, campaign.DirName, ifapproval.FileName, license.FileName, "logs"}
 }

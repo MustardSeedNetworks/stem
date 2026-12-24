@@ -3,26 +3,14 @@
 package license_test
 
 import (
-	"os"
 	"slices"
-	"strings"
 	"testing"
+	"time"
+
+	fnd "github.com/MustardSeedNetworks/roots/pkg/license"
 
 	"github.com/MustardSeedNetworks/stem/internal/license"
-)
-
-// Production-signed Stem tokens (serial 1234567), produced by the canonical
-// keygen tool against the embedded production public key. They pin the
-// cross-tool signing contract (product name "stem", codes 1001/2001, tier
-// feature sets) through Stem's product policy, the way niac/seed pin theirs.
-// The Enterprise vector (code 3001 / tier 3) is retired and MUST be rejected.
-// If the production key rotates, regenerate these vectors and the embedded key
-// together. Generic crypto properties (forgery, tampering, wrong-product,
-// expiry, bad input) are covered in roots' pkg/license tests; this file
-// only exercises Stem's product-specific wiring.
-const (
-	prodStemReflectorVector  = "MSN1.eyJ2IjoxLCJwcm9kdWN0Ijoic3RlbSIsImNvZGUiOiIxMDAxIiwic2VyaWFsIjoiMTIzNDU2NyIsInRpZXIiOjEsIm1heERldmljZXMiOjMsImlhdCI6MTc4MDg3NjgwMH0.5SV0MhUNd9_em5B1_noWxJUbZpWjtbgf91BnTqi3uK2GBqeDiy0xdYWR3fDTq1HRRKa1TfDx6MNhufpjIbzhBg"
-	prodStemEnterpriseVector = "MSN1.eyJ2IjoxLCJwcm9kdWN0Ijoic3RlbSIsImNvZGUiOiIzMDAxIiwic2VyaWFsIjoiMTIzNDU2NyIsInRpZXIiOjMsIm1heERldmljZXMiOjMsImlhdCI6MTc4MDg3NjgwMH0.55Qx3dguyUocqoi_9YXufcIkphPB5kiSV28SueO2wGZ6UK3d_HaGcwpO2hon2k-qX9BBz0QC1mjNC1DeBkWIBQ"
+	"github.com/MustardSeedNetworks/stem/internal/license/licensetest"
 )
 
 func TestTierString(t *testing.T) {
@@ -42,59 +30,34 @@ func TestTierString(t *testing.T) {
 	}
 }
 
-// professionalVector is the production Professional vector. It is a file so
-// that internal/api can plant the same key.
-func professionalVector(t *testing.T) string {
-	t.Helper()
-	data, err := os.ReadFile("testdata/professional-license.txt")
-	if err != nil {
-		t.Fatal(err)
-	}
-	return strings.TrimSpace(string(data))
-}
-
-// TestKeygenContract pins the cross-tool signing contract end-to-end: each live
-// production vector activates through Stem's policy at the right tier, and the
-// retired Enterprise vector (tier 3 / code 3001) is rejected. This catches a
-// wrong product code, salt, or embedded key in Stem's policy wiring, and guards
-// the Enterprise retirement.
-func TestKeygenContract(t *testing.T) {
+// TestKeysOfEachTier has a key activate at its tier, through Stem's policy. That the
+// key maker's codes and tiers are these is tested where it lives.
+func TestKeysOfEachTier(t *testing.T) {
 	t.Parallel()
-	cases := []struct {
-		name     string
-		vector   string
-		wantTier license.Tier
-	}{
-		{"reflector", prodStemReflectorVector, license.TierReflector},
-		{"professional", professionalVector(t), license.TierProfessional},
-	}
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
+	for _, tier := range []license.Tier{license.TierReflector, license.TierProfessional} {
+		t.Run(tier.String(), func(t *testing.T) {
 			t.Parallel()
-			mgr, err := license.LoadFromDir(t.TempDir())
-			if err != nil {
-				t.Fatalf("LoadFromDir: %v", err)
-			}
-			res := mgr.Activate(c.vector)
-			if !res.Success {
-				t.Fatalf("production vector did not activate: %s", res.Message)
-			}
-			if res.Tier != int(c.wantTier) {
-				t.Errorf("Tier = %d, want %s (%d)", res.Tier, c.wantTier, c.wantTier)
+			issuer := licensetest.NewIssuer(t)
+			mgr := issuer.Manager(t, t.TempDir())
+			res := mgr.Activate(issuer.Key(t, tier, time.Time{}))
+			if !res.Success || res.Tier != int(tier) || license.EffectiveTier(mgr) != tier {
+				t.Errorf("Activate = %+v, in force %s", res, license.EffectiveTier(mgr))
 			}
 		})
 	}
+}
 
-	t.Run("enterprise-retired", func(t *testing.T) {
-		t.Parallel()
-		mgr, err := license.LoadFromDir(t.TempDir())
-		if err != nil {
-			t.Fatalf("LoadFromDir: %v", err)
-		}
-		if res := mgr.Activate(prodStemEnterpriseVector); res.Success {
-			t.Error("Enterprise prod vector (tier 3) must be rejected after retirement")
-		}
-	})
+// TestAKeySignedBySomebodyElse goes to the verifier that Stem ships with.
+func TestAKeySignedBySomebodyElse(t *testing.T) {
+	t.Parallel()
+	mgr, err := license.LoadFromDir(t.TempDir())
+	if err != nil {
+		t.Fatalf("LoadFromDir: %v", err)
+	}
+	key := licensetest.NewIssuer(t).Key(t, license.TierProfessional, time.Time{})
+	if res := mgr.Activate(key); res.Success || res.Reason != fnd.ReasonBadSignature {
+		t.Errorf("Activate = %+v, want %s", res, fnd.ReasonBadSignature)
+	}
 }
 
 // TestFeaturesForTier verifies Stem's product policy directly: Reflector and

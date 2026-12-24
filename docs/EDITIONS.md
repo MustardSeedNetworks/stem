@@ -152,9 +152,8 @@ without a valid identity runs Free, and the startup log says why. If the identit
 is new at every start (a diskless host, or a read-only root), give it a lasting
 one, or the license ends at each start.
 
-The trial is still resettable by deleting the file: roots keeps no record
-of a spent trial outside it. That is a roots limitation, tracked
-separately.
+The trial can be used once per installation. Removing a license or a trial does
+not bring it back.
 
 ## 7. Open questions
 
