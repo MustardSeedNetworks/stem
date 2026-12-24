@@ -21,6 +21,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/device"
 	"github.com/MustardSeedNetworks/stem/internal/ifapproval"
 	"github.com/MustardSeedNetworks/stem/internal/pairing"
+	"github.com/MustardSeedNetworks/stem/internal/runstore"
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 )
 
@@ -29,6 +30,21 @@ func InterfacesForTest(t testing.TB) ifapproval.Store {
 	t.Helper()
 	return testInterfaces(t)
 }
+
+// StoreRunForTest puts record in the run history as it is.
+func StoreRunForTest(t testing.TB, s *Server, record runstore.Record) {
+	t.Helper()
+	save, err := s.runs.Add(record)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = save(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// StoredRunForTest is the run as the history holds it.
+func StoredRunForTest(s *Server, id string) (runstore.Record, error) { return s.runs.Get(id) }
 
 // PairPeerForTest saves a device at address and pairs it with a reflector that
 // grants every session and is not there.

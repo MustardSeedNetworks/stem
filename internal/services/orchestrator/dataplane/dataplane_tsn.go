@@ -27,27 +27,32 @@ func (c *Context) RunTSNLatencyTest(cfg *TSNConfig) (*TSNLatencyResult, error) {
 		return nil, err
 	}
 
+	trial := load{
+		sent: uint64(cResult.frames_tx), short: bool(cResult.generator_limited), explained: bool(cResult.host_explains),
+	}
+	samples, untimed := uint64(cResult.samples), uint64(cResult.untimed)
 	return &TSNLatencyResult{
-		Samples:             uint64(cResult.samples),
-		Untimed:             uint64(cResult.untimed),
-		PercentileErrorPct:  float64(cResult.percentile_error_pct),
-		LatencyMinNs:        float64(cResult.latency_min_ns),
-		LatencyAvgNs:        float64(cResult.latency_avg_ns),
-		LatencyMaxNs:        float64(cResult.latency_max_ns),
-		Latency99Ns:         float64(cResult.latency_99_ns),
-		Latency999Ns:        float64(cResult.latency_999_ns),
-		MeanDeviationNs:     float64(cResult.mean_dev_ns),
-		TargetLoadPct:       float64(cResult.target_load_pct),
-		OfferedLoadPct:      float64(cResult.offered_load_pct),
-		GeneratorLimited:    bool(cResult.generator_limited),
-		HostExplains:        bool(cResult.host_explains),
-		FramesTx:            uint64(cResult.frames_tx),
-		FramesRx:            uint64(cResult.frames_rx),
-		LossPct:             float64(cResult.loss_pct),
-		LossPassed:          bool(cResult.loss_passed),
-		LatencyPassed:       bool(cResult.latency_passed),
-		MeanDeviationPassed: bool(cResult.mean_dev_passed),
-		OverallPassed:       bool(cResult.overall_passed),
+		Samples:            samples,
+		Untimed:            untimed,
+		PercentileErrorPct: float64(cResult.percentile_error_pct),
+		LatencyMinNs:       float64(cResult.latency_min_ns),
+		LatencyAvgNs:       float64(cResult.latency_avg_ns),
+		LatencyMaxNs:       float64(cResult.latency_max_ns),
+		Latency99Ns:        float64(cResult.latency_99_ns),
+		Latency999Ns:       float64(cResult.latency_999_ns),
+		MeanDeviationNs:    float64(cResult.mean_dev_ns),
+		TargetLoadPct:      float64(cResult.target_load_pct),
+		OfferedLoadPct:     float64(cResult.offered_load_pct),
+		GeneratorLimited:   bool(cResult.generator_limited),
+		HostExplains:       bool(cResult.host_explains),
+		FramesTx:           uint64(cResult.frames_tx),
+		FramesRx:           uint64(cResult.frames_rx),
+		LossPct:            float64(cResult.loss_pct),
+		Limits: TSNMarks{
+			MaxLatency:    trial.timed(bool(cResult.latency_passed), samples, untimed),
+			MeanDeviation: trial.timed(bool(cResult.mean_dev_passed), samples, untimed),
+			Loss:          trial.mark(bool(cResult.loss_passed)),
+		},
 	}, nil
 }
 

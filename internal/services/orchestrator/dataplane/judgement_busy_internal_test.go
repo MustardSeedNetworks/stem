@@ -28,20 +28,27 @@ func TestARunThisComputerLimitedSaysWhatToDo(t *testing.T) {
 	}
 }
 
+// allMarks marks a service that sent and timed everything and met every limit or none.
+func allMarks(passed, short, explained bool) ServiceMarks {
+	return serviceMarks(load{sent: 10, short: short, explained: explained}, passed, passed, passed, 10, 0)
+}
+
 // A limit missed through this computer's own doing is not the service's failure.
 // One miss that it does not explain is.
 func TestAMissThisComputerExplainsIsInconclusive(t *testing.T) {
 	step := func(passed, explained bool) Y1564StepResult {
-		return Y1564StepResult{FramesTx: 10, FramesRx: 10, FramesTimed: 10, StepPass: passed, HostExplains: explained}
+		return Y1564StepResult{FramesTx: 10, FramesRx: 10, FramesTimed: 10, Limits: allMarks(passed, false, explained)}
 	}
 	mefStep := func(passed, explained bool) MEFStepResult {
-		return MEFStepResult{FramesTx: 10, FramesRx: 10, FramesTimed: 10, Passed: passed, HostExplains: explained}
+		return MEFStepResult{FramesTx: 10, FramesRx: 10, FramesTimed: 10, Limits: allMarks(passed, false, explained)}
 	}
 	mef := func(steps ...MEFStepResult) *MEFConfigResult {
 		r := &MEFConfigResult{NumSteps: uint32(len(steps))}
 		copy(r.Steps[:], steps)
 		return r
 	}
+	met, miss := modtypes.Mark{State: modtypes.Met}, modtypes.Mark{State: modtypes.NotMet}
+	behind := modtypes.Unjudged(modtypes.ComputerBehind)
 	const explained, service = modtypes.VerdictInconclusive, modtypes.VerdictFail
 	steps := func(second, third Y1564StepResult) *Y1564ConfigResult {
 		return &Y1564ConfigResult{Steps: [4]Y1564StepResult{step(true, false), second, third, step(true, false)}}
@@ -59,17 +66,20 @@ func TestAMissThisComputerExplainsIsInconclusive(t *testing.T) {
 		"Y.1564, one step explained and one not": {
 			steps(step(false, true), step(false, false)), service,
 		},
-		"EIR": {above(&Y1564RateCheck{HostExplains: true}, nil), explained},
+		"EIR": {above(&Y1564RateCheck{Rate: behind}, nil), explained},
 		"policing": {
-			above(&Y1564RateCheck{Passed: true}, &Y1564RateCheck{}), service,
+			above(&Y1564RateCheck{Rate: met}, &Y1564RateCheck{Rate: miss}), service,
 		},
-		"Y.1564 performance":                  {&Y1564PerfResult{FramesTx: 10, HostExplains: true}, explained},
+		"Y.1564 performance":                  {&Y1564PerfResult{FramesTx: 10, Limits: allMarks(false, false, true)}, explained},
 		"MEF step":                            {mef(mefStep(true, false), mefStep(false, true)), explained},
 		"MEF, one step explained and one not": {mef(mefStep(false, true), mefStep(false, false)), service},
-		"MEF performance":                     {&MEFPerfResult{FramesTx: 10, HostExplains: true}, explained},
-		"TSN latency":                         {&TSNLatencyResult{Samples: 10, HostExplains: true}, explained},
+		"MEF performance":                     {&MEFPerfResult{FramesTx: 10, Limits: allMarks(false, false, true)}, explained},
+		"TSN latency":                         {&TSNLatencyResult{Samples: 10, Limits: TSNMarks{MaxLatency: behind, MeanDeviation: met, Loss: met}}, explained},
 		"path check": {
-			&PathThroughputResult{Path: PathRTTResult{FramesTx: 10, RTTSamples: 10}, HostExplains: true}, explained,
+			&PathThroughputResult{
+				Path:   PathRTTResult{FramesTx: 10, RTTSamples: 10, Limits: PathRTTMarks{MinRTT: met, MaxRTT: met}},
+				Limits: PathMarks{Rate: behind, Delivery: behind},
+			}, explained,
 		},
 	} {
 		t.Run(name, func(t *testing.T) {

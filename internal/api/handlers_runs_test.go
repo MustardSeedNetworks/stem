@@ -42,8 +42,8 @@ func checkStoredRun(t *testing.T, run runstore.Run, iface string) {
 		ID: run.ID, TestType: "rfc2544_throughput", Module: "benchmark", Status: "completed", Verdict: "pass",
 		StartedAt: run.StartedAt, CompletedAt: run.CompletedAt, DurationMs: run.DurationMs,
 		Interface: iface, Peer: run.Peer, PeerPort: api.DefaultPortFilter, StartedBy: testingTestUsername,
-		LinkSpeed:   linkspeed.Speed{Mbps: 1000, Source: linkspeed.Reported},
-		StemVersion: version.GetVersion(), StemCommit: version.GetCommit(),
+		LinkSpeed:  linkspeed.Speed{Mbps: 1000, Source: linkspeed.Reported},
+		LimitMarks: true, StemVersion: version.GetVersion(), StemCommit: version.GetCommit(),
 	}
 	if run != want || run.Peer == "" || run.StartedAt.IsZero() || run.CompletedAt.Before(run.StartedAt) {
 		t.Errorf("stored run = %+v, want %+v", run, want)

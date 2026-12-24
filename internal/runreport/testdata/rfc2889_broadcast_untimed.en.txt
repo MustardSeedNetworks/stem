@@ -62,7 +62,7 @@ Every delay is a round trip, and every loss may be on the way out or on the way 
 ## Signature
 Signed by: The Stem that holds the run record
 Key fingerprint (SHA-256): AA:BB:CC
-Run record (SHA-256): b543a208da9fc3b6f8f4dfbd4e7ef9a46e259e35e16017c79b8abbbe47ed89d5
+Run record (SHA-256): 4a044354bb6792c170b2c715afd30e1e4dd434049c7f8ef3f3ddd81abf40e1f4
 To check this file: stem report verify FILE
 
 The signature shows that this file has not changed since the Stem signed it. It does not show that the measurement is right, or who ran the test. A PDF reader reports the signer as unknown, because each Stem makes its own key: compare the fingerprint with the one the Stem's owner gives you.

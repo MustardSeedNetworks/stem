@@ -102,6 +102,11 @@ they run one after the other.
   `session_conflict`.
 - **Only `"verdict": "pass"` is a pass.** A run that was stopped or could not measure
   has another verdict or none.
+- **A test with limits marks each one** under `limits` in its data: `met`, `notMet` or
+  `notJudged`, the last with a reason. A mark speaks for one figure of one stream. A
+  limit can be `met` in a run whose verdict is not `pass`.
+- **A run of an earlier version** has the verdict `notJudged` and says why. Its
+  measurements stay.
 - **Errors are JSON** with `code`, `message` and `hint`. Decide on `code`; the texts can
   change.
 - **Answers can grow.** A later version may add fields, or codes for new errors. Ignore

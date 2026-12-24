@@ -62,10 +62,9 @@ func (c *Context) RunY1564ConfigTest(service *Y1564Service) (*Y1564ConfigResult,
 	}
 
 	result := &Y1564ConfigResult{
-		ServiceID:   uint32(cResult.service_id),
-		Excess:      newY1564RateCheck(cResult.excess),
-		Policing:    newY1564RateCheck(cResult.policing),
-		ServicePass: bool(cResult.service_pass),
+		ServiceID: uint32(cResult.service_id),
+		Excess:    newY1564RateCheck(cResult.excess),
+		Policing:  newY1564RateCheck(cResult.policing),
 	}
 
 	for i := range len(result.Steps) {
@@ -91,10 +90,14 @@ func (c *Context) RunY1564ConfigTest(service *Y1564Service) (*Y1564ConfigResult,
 			HostStallMaxMs:     float64(cResult.steps[i].host_stall_max_ms),
 			HostLimited:        bool(cResult.steps[i].host_limited),
 			DelayMeasured:      bool(cResult.steps[i].delay_measured),
-			FLRPass:            bool(cResult.steps[i].flr_pass),
-			FDPass:             bool(cResult.steps[i].fd_pass),
-			FDVPass:            bool(cResult.steps[i].fdv_pass),
-			StepPass:           bool(cResult.steps[i].step_pass),
+			Limits: serviceMarks(
+				load{
+					sent: uint64(cResult.steps[i].frames_tx), short: bool(cResult.steps[i].generator_limited),
+					explained: bool(cResult.steps[i].host_explains),
+				},
+				bool(cResult.steps[i].flr_pass), bool(cResult.steps[i].fd_pass), bool(cResult.steps[i].fdv_pass),
+				uint64(cResult.steps[i].frames_timed), uint64(cResult.steps[i].frames_untimed),
+			),
 		}
 	}
 
@@ -139,10 +142,14 @@ func (c *Context) RunY1564PerfTest(service *Y1564Service, durationSec uint32) (*
 		HostStallMaxMs:     float64(cResult.host_stall_max_ms),
 		HostLimited:        bool(cResult.host_limited),
 		DelayMeasured:      bool(cResult.delay_measured),
-		FLRPass:            bool(cResult.flr_pass),
-		FDPass:             bool(cResult.fd_pass),
-		FDVPass:            bool(cResult.fdv_pass),
-		ServicePass:        bool(cResult.service_pass),
+		Limits: serviceMarks(
+			load{
+				sent: uint64(cResult.frames_tx), short: bool(cResult.generator_limited),
+				explained: bool(cResult.host_explains),
+			},
+			bool(cResult.flr_pass), bool(cResult.fd_pass), bool(cResult.fdv_pass),
+			uint64(cResult.frames_timed), uint64(cResult.frames_untimed),
+		),
 	}, nil
 }
 
@@ -162,6 +169,8 @@ func newY1564RateCheck(c C.y1564_rate_check_t) *Y1564RateCheck {
 		FLRPct:             float64(c.flr_pct),
 		GeneratorLimited:   bool(c.generator_limited),
 		HostExplains:       bool(c.host_explains),
-		Passed:             bool(c.passed),
+		Rate: load{
+			sent: uint64(c.frames_tx), short: bool(c.generator_limited), explained: bool(c.host_explains),
+		}.mark(bool(c.passed)),
 	}
 }

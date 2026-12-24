@@ -53,6 +53,7 @@ func TestEveryResultFitsThePublishedDescription(t *testing.T) {
 	for testType, c := range verdictCases() {
 		outcomes := map[string]any{
 			"passed": c.passed, "missed": c.missed, "ungraded": c.ungraded, "silent": c.silent, "untimed": c.untimed,
+			"unsure": c.unsure,
 		}
 		switch testType {
 		case "rfc2544_latency":

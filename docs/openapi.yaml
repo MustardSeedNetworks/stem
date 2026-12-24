@@ -310,6 +310,8 @@ components:
                     type: number
                 goodputMbps:
                     type: number
+                limits:
+                    $ref: '#/components/schemas/Marks'
                 loadedRTTMs:
                     type: number
                 mss:
@@ -358,6 +360,7 @@ components:
                 - sendBufferAtLimit
                 - receiveWindowBytes
                 - perStream
+                - limits
             type: object
         Error:
             properties:
@@ -634,8 +637,6 @@ components:
             properties:
                 numSteps:
                     type: integer
-                overallPassed:
-                    type: boolean
                 serviceId:
                     type: string
                 steps:
@@ -648,7 +649,6 @@ components:
                 - serviceId
                 - steps
                 - numSteps
-                - overallPassed
             type: object
         MEFFullResult:
             properties:
@@ -665,12 +665,8 @@ components:
                     type: number
                 fdMinUs:
                     type: number
-                fdrPassed:
-                    type: boolean
                 fdrUs:
                     type: number
-                flrPassed:
-                    type: boolean
                 flrPct:
                     type: number
                 framesRx:
@@ -685,16 +681,14 @@ components:
                     type: boolean
                 hostExplains:
                     type: boolean
+                limits:
+                    $ref: '#/components/schemas/ServiceMarks'
                 method:
                     type: string
-                mfdPassed:
-                    type: boolean
                 mfdUs:
                     type: number
                 offeredRateMbps:
                     type: number
-                overallPassed:
-                    type: boolean
                 receivedRateMbps:
                     type: number
                 serviceId:
@@ -718,10 +712,7 @@ components:
                 - framesTimed
                 - framesUntimed
                 - flrPct
-                - mfdPassed
-                - fdrPassed
-                - flrPassed
-                - overallPassed
+                - limits
                 - method
             type: object
         MEFStepResult:
@@ -746,14 +737,14 @@ components:
                     type: boolean
                 hostExplains:
                     type: boolean
+                limits:
+                    $ref: '#/components/schemas/ServiceMarks'
                 method:
                     type: string
                 mfdUs:
                     type: number
                 offeredRateMbps:
                     type: number
-                passed:
-                    type: boolean
                 receivedRateMbps:
                     type: number
                 stepPct:
@@ -777,7 +768,25 @@ components:
                 - framesTimed
                 - framesUntimed
                 - flrPct
-                - passed
+                - limits
+            type: object
+        Mark:
+            properties:
+                reason:
+                    type: string
+                state:
+                    type: string
+            required:
+                - state
+            type: object
+        Marks:
+            properties:
+                bufferDelay:
+                    $ref: '#/components/schemas/Mark'
+                efficiency:
+                    $ref: '#/components/schemas/Mark'
+                transferTimeRatio:
+                    $ref: '#/components/schemas/Mark'
             type: object
         PacketPath:
             properties:
@@ -871,12 +880,36 @@ components:
                 targetRateMbps:
                     type: number
             type: object
+        PathMarks:
+            properties:
+                delivery:
+                    $ref: '#/components/schemas/Mark'
+                rate:
+                    $ref: '#/components/schemas/Mark'
+                window:
+                    $ref: '#/components/schemas/Mark'
+            required:
+                - rate
+                - delivery
+            type: object
+        PathRTTMarks:
+            properties:
+                maxRTT:
+                    $ref: '#/components/schemas/Mark'
+                minRTT:
+                    $ref: '#/components/schemas/Mark'
+            required:
+                - minRTT
+                - maxRTT
+            type: object
         PathRTTResult:
             properties:
                 bdpBytes:
                     type: integer
                 framesTx:
                     type: integer
+                limits:
+                    $ref: '#/components/schemas/PathRTTMarks'
                 method:
                     type: string
                 packetBytes:
@@ -887,8 +920,6 @@ components:
                     type: number
                 rttMinMs:
                     type: number
-                rttPassed:
-                    type: boolean
                 rttSamples:
                     type: integer
                 untimed:
@@ -902,15 +933,13 @@ components:
                 - framesTx
                 - rttSamples
                 - untimed
-                - rttPassed
+                - limits
                 - method
             type: object
         PathThroughputResult:
             properties:
                 deliveredRateMbps:
                     type: number
-                deliveryPassed:
-                    type: boolean
                 deliveryPct:
                     type: number
                 framesRx:
@@ -921,18 +950,16 @@ components:
                     type: boolean
                 hostExplains:
                     type: boolean
+                limits:
+                    $ref: '#/components/schemas/PathMarks'
                 loadedRTTAvgMs:
                     type: number
                 method:
                     type: string
                 offeredRateMbps:
                     type: number
-                passed:
-                    type: boolean
                 path:
                     $ref: '#/components/schemas/PathRTTResult'
-                ratePassed:
-                    type: boolean
                 rttRisePct:
                     type: number
                 targetRateMbps:
@@ -941,8 +968,6 @@ components:
                     type: integer
                 windowLimitMbps:
                     type: number
-                windowPassed:
-                    type: boolean
             required:
                 - path
                 - targetRateMbps
@@ -957,10 +982,7 @@ components:
                 - testDurationMs
                 - generatorLimited
                 - hostExplains
-                - ratePassed
-                - windowPassed
-                - deliveryPassed
-                - passed
+                - limits
                 - method
             type: object
         ProbeResult:
@@ -1288,6 +1310,8 @@ components:
                     type: string
                 interface:
                     type: string
+                limitMarks:
+                    type: boolean
                 linkSpeed:
                     $ref: '#/components/schemas/Speed'
                 module:
@@ -1567,6 +1591,7 @@ components:
                         - passed
                         - failed
                         - inconclusive
+                        - notJudged
                         - skipped
                         - cancelled
                     type: string
@@ -1627,6 +1652,19 @@ components:
                 - id
                 - createdAt
                 - updatedAt
+            type: object
+        ServiceMarks:
+            properties:
+                delay:
+                    $ref: '#/components/schemas/Mark'
+                delayVariation:
+                    $ref: '#/components/schemas/Mark'
+                loss:
+                    $ref: '#/components/schemas/Mark'
+            required:
+                - loss
+                - delay
+                - delayVariation
             type: object
         Speed:
             properties:
@@ -1812,20 +1850,14 @@ components:
                     type: number
                 latencyMinNs:
                     type: number
-                latencyPassed:
-                    type: boolean
-                lossPassed:
-                    type: boolean
+                limits:
+                    $ref: '#/components/schemas/TSNMarks'
                 lossPct:
                     type: number
                 meanDeviationNs:
                     type: number
-                meanDeviationPassed:
-                    type: boolean
                 offeredLoadPct:
                     type: number
-                overallPassed:
-                    type: boolean
                 percentileErrorPct:
                     type: number
                 samples:
@@ -1851,10 +1883,20 @@ components:
                 - framesTx
                 - framesRx
                 - lossPct
-                - latencyPassed
-                - meanDeviationPassed
-                - lossPassed
-                - overallPassed
+                - limits
+            type: object
+        TSNMarks:
+            properties:
+                loss:
+                    $ref: '#/components/schemas/Mark'
+                maxLatency:
+                    $ref: '#/components/schemas/Mark'
+                meanDeviation:
+                    $ref: '#/components/schemas/Mark'
+            required:
+                - maxLatency
+                - meanDeviation
+                - loss
             type: object
         TSNTestConfig:
             properties:
@@ -2017,6 +2059,7 @@ components:
                         - fail
                         - inconclusive
                         - error
+                        - notJudged
                     type: string
             required:
                 - status
@@ -2157,8 +2200,6 @@ components:
                     $ref: '#/components/schemas/Y1564RateCheck'
                 serviceId:
                     type: integer
-                servicePass:
-                    type: boolean
                 steps:
                     items:
                         $ref: '#/components/schemas/Y1564StepResult'
@@ -2168,7 +2209,6 @@ components:
             required:
                 - serviceId
                 - steps
-                - servicePass
             type: object
         Y1564FullResult:
             properties:
@@ -2189,14 +2229,8 @@ components:
                     type: number
                 fdMinMs:
                     type: number
-                fdPass:
-                    type: boolean
                 fdvMs:
                     type: number
-                fdvPass:
-                    type: boolean
-                flrPass:
-                    type: boolean
                 flrPct:
                     type: number
                 framesRx:
@@ -2215,6 +2249,8 @@ components:
                     type: boolean
                 hostStallMaxMs:
                     type: number
+                limits:
+                    $ref: '#/components/schemas/ServiceMarks'
                 method:
                     type: string
                 offeredRateMbps:
@@ -2225,8 +2261,6 @@ components:
                     type: number
                 serviceId:
                     type: integer
-                servicePass:
-                    type: boolean
                 targetRateMbps:
                     type: number
             required:
@@ -2250,10 +2284,7 @@ components:
                 - hostStallMaxMs
                 - hostLimited
                 - delayMeasured
-                - flrPass
-                - fdPass
-                - fdvPass
-                - servicePass
+                - limits
                 - method
             type: object
         Y1564RateCheck:
@@ -2274,8 +2305,8 @@ components:
                     type: number
                 offeredRateMbps:
                     type: number
-                passed:
-                    type: boolean
+                rate:
+                    $ref: '#/components/schemas/Mark'
                 receivedRateMbps:
                     type: number
                 targetRateMbps:
@@ -2291,7 +2322,7 @@ components:
                 - flrPct
                 - generatorLimited
                 - hostExplains
-                - passed
+                - rate
             type: object
         Y1564StepResult:
             properties:
@@ -2303,14 +2334,8 @@ components:
                     type: number
                 fdMinMs:
                     type: number
-                fdPass:
-                    type: boolean
                 fdvMs:
                     type: number
-                fdvPass:
-                    type: boolean
-                flrPass:
-                    type: boolean
                 flrPct:
                     type: number
                 framesRx:
@@ -2329,6 +2354,8 @@ components:
                     type: boolean
                 hostStallMaxMs:
                     type: number
+                limits:
+                    $ref: '#/components/schemas/ServiceMarks'
                 method:
                     type: string
                 offeredRateMbps:
@@ -2341,8 +2368,6 @@ components:
                     type: number
                 step:
                     type: integer
-                stepPass:
-                    type: boolean
                 targetRateMbps:
                     type: number
             required:
@@ -2366,10 +2391,7 @@ components:
                 - hostStallMaxMs
                 - hostLimited
                 - delayMeasured
-                - flrPass
-                - fdPass
-                - fdvPass
-                - stepPass
+                - limits
                 - method
             type: object
         Y1564TestConfig:

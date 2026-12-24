@@ -91,8 +91,8 @@ func rttLimits(p *page, m *dp.PathRTTResult) []*limit {
 	low := &limit{name: "minRtt", unit: "ms", decimals: delayDecimals, allowed: p.criteria["minRttMs"], atLeast: true}
 	high := &limit{name: "maxRtt", unit: "ms", decimals: delayDecimals, allowed: p.criteria["maxRttMs"]}
 	if m.RTTSamples > 0 && m.Untimed == 0 {
-		low.add(m.RTTMinMs, "", p.outcomeOf(m.RTTMinMs >= low.allowed, false, false))
-		high.add(m.RTTMinMs, "", p.outcomeOf(m.RTTMinMs <= high.allowed, false, false))
+		low.add(m.RTTMinMs, "", marked(m.Limits.MinRTT))
+		high.add(m.RTTMinMs, "", marked(m.Limits.MaxRTT))
 	}
 	return []*limit{low, high}
 }
@@ -140,16 +140,16 @@ func showPathThroughput(p *page, rows []row) error {
 	rate.add(
 		m.DeliveredRateMbps,
 		"",
-		p.outcomeOf(m.RatePassed, m.GeneratorLimited, m.HostExplains || m.GeneratorLimited),
+		marked(m.Limits.Rate),
 	)
 	delivery := &limit{
 		name: "delivery", unit: "percent", decimals: rateDecimals, allowed: p.criteria["minDeliveryPct"], atLeast: true,
 	}
-	delivery.add(m.DeliveryPct, "", p.outcomeOf(m.DeliveryPassed, m.GeneratorLimited, m.HostExplains))
+	delivery.add(m.DeliveryPct, "", marked(m.Limits.Delivery))
 	limits := []*limit{rate, delivery}
 	if m.WindowLimitMbps > 0 {
 		window := &limit{name: "window", unit: "mbps", decimals: rateDecimals, allowed: target, atLeast: true}
-		window.add(m.WindowLimitMbps, "", p.outcomeOf(m.WindowPassed, false, false))
+		window.add(m.WindowLimitMbps, "", marked(m.Limits.Window))
 		limits = append(limits, window)
 	}
 	p.limits(append(limits, rttLimits(p, &m.Path)...)...)
@@ -204,15 +204,15 @@ func showTSN(p *page, rows []row) error {
 		name: "meanDeviation", unit: "us", decimals: delayDecimals, allowed: p.criteria["maxMeanDeviationNs"] / nsPerUs,
 	}
 	if timed {
-		delay.add(m.LatencyMaxNs/nsPerUs, "", p.outcomeOf(m.LatencyPassed, m.GeneratorLimited, m.HostExplains))
+		delay.add(m.LatencyMaxNs/nsPerUs, "", marked(m.Limits.MaxLatency))
 		deviation.add(
 			m.MeanDeviationNs/nsPerUs,
 			"",
-			p.outcomeOf(m.MeanDeviationPassed, m.GeneratorLimited, m.HostExplains),
+			marked(m.Limits.MeanDeviation),
 		)
 	}
 	loss := &limit{name: "loss", unit: "percent", decimals: lossDecimals, allowed: p.criteria["maxLossPct"]}
-	loss.add(m.LossPct, "", p.outcomeOf(m.LossPassed, m.GeneratorLimited, m.HostExplains))
+	loss.add(m.LossPct, "", marked(m.Limits.Loss))
 	p.limits(delay, deviation, loss)
 
 	us := func(ns float64) string {

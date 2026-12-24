@@ -45,7 +45,7 @@ func showThroughput(p *page, rows []row) error {
 			return err
 		}
 		name := p.frame(r, m.FrameSize)
-		result := p.outcomeOf(m.OfferedRatePct > 0, m.GeneratorLimited, m.GeneratorLimited)
+		result := p.verdictOf(r)
 		if m.OfferedRatePct <= 0 || m.MaxRatePPS <= 0 {
 			none := p.say("noneFound")
 			table = append(table, p.row(result, name, none, none, none))

@@ -2,6 +2,8 @@
 
 package dataplane
 
+import "github.com/MustardSeedNetworks/stem/internal/services/modtypes"
+
 /*
 #cgo CFLAGS: -I${SRCDIR}/../../../../include
 #cgo LDFLAGS: -L${SRCDIR}/../../../../build -lreflector -lpthread -lm
@@ -44,6 +46,19 @@ func (c *Context) RunPathCheckThroughputTest(cfg *PathCheckConfig) (*PathThrough
 		return nil, err
 	}
 
+	trial := load{
+		sent: uint64(cResult.frames_tx), short: bool(cResult.generator_limited), explained: bool(cResult.host_explains),
+	}
+	limits := PathMarks{
+		Rate:     trial.mark(bool(cResult.rate_passed)),
+		Delivery: trial.mark(bool(cResult.delivery_passed)),
+	}
+	if trial.short { // The path cannot return a rate that was not sent.
+		limits.Rate = modtypes.Unjudged(modtypes.SentTooLittle)
+	}
+	if cResult.window_limit_mbps > 0 { // Worked out from the baseline RTT, whatever was sent.
+		limits.Window = load{sent: uint64(cResult.path.frames_tx)}.mark(bool(cResult.window_passed))
+	}
 	return &PathThroughputResult{
 		Path:              newPathRTTResult(cResult.path),
 		TargetRateMbps:    float64(cResult.target_rate_mbps),
@@ -58,15 +73,14 @@ func (c *Context) RunPathCheckThroughputTest(cfg *PathCheckConfig) (*PathThrough
 		TestDurationMs:    uint32(cResult.test_duration_ms),
 		GeneratorLimited:  bool(cResult.generator_limited),
 		HostExplains:      bool(cResult.host_explains),
-		RatePassed:        bool(cResult.rate_passed),
-		WindowPassed:      bool(cResult.window_passed),
-		DeliveryPassed:    bool(cResult.delivery_passed),
-		Passed:            bool(cResult.passed),
+		Limits:            limits,
 		Method:            methodPathCheck,
 	}, nil
 }
 
 func newPathRTTResult(path C.pathcheck_rtt_t) PathRTTResult {
+	light := load{sent: uint64(path.frames_tx)}
+	samples, untimed := uint64(path.rtt_samples), uint64(path.untimed)
 	return PathRTTResult{
 		PacketBytes: uint32(path.packet_bytes),
 		RTTMinMs:    float64(path.rtt_min_ms),
@@ -74,10 +88,13 @@ func newPathRTTResult(path C.pathcheck_rtt_t) PathRTTResult {
 		RTTMaxMs:    float64(path.rtt_max_ms),
 		BDPBytes:    uint64(path.bdp_bytes),
 		FramesTx:    uint64(path.frames_tx),
-		RTTSamples:  uint64(path.rtt_samples),
-		Untimed:     uint64(path.untimed),
-		RTTPassed:   bool(path.rtt_passed),
-		Method:      methodPathCheck,
+		RTTSamples:  samples,
+		Untimed:     untimed,
+		Limits: PathRTTMarks{
+			MinRTT: light.timed(bool(path.min_rtt_passed), samples, untimed),
+			MaxRTT: light.timed(bool(path.max_rtt_passed), samples, untimed),
+		},
+		Method: methodPathCheck,
 	}
 }
 

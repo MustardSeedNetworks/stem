@@ -996,7 +996,9 @@ typedef struct {
     uint64_t frames_tx;   /* Frames sent */
     uint64_t rtt_samples; /* Frames timed; the RTTs are 0 without any */
     uint64_t untimed;     /* Frames back whose RTT could not be taken */
-    bool     rtt_passed;  /* Baseline RTT within its limits */
+    bool     min_rtt_passed;
+    bool     max_rtt_passed;
+    bool     rtt_passed; /* Baseline RTT within both limits */
 } pathcheck_rtt_t;
 
 /* What it did at the target rate. Rates are of segment payload. */
@@ -1085,8 +1087,11 @@ typedef struct {
     double   flr_pct;            /* Frame loss ratio */
     uint64_t frames_timed;       /* Frames whose delay was taken */
     uint64_t frames_untimed;     /* Frames back whose delay could not be taken */
-    bool     passed;             /* Step passed */
-    bool     host_explains;      /* What was missed could be this computer's own doing */
+    bool     mfd_passed;
+    bool     fdr_passed;
+    bool     flr_passed;
+    bool     passed;        /* Step met all three limits */
+    bool     host_explains; /* What was missed could be this computer's own doing */
 } mef_step_result_t;
 
 /* MEF test configuration */

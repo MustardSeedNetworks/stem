@@ -8,6 +8,7 @@
 import { Card } from '@mustardseednetworks/ui-shared/Card';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
+import { hasGroupTests } from '../../lib/testGroups';
 import { type Y1564Config, Y1564ConfigForm } from '../Y1564ConfigForm';
 import { TestCheckbox } from './TestCheckbox';
 import type { TestDefinition, TestSectionProps } from './types';
@@ -53,8 +54,6 @@ export function Y1564Section({
     [selectedTests],
   );
 
-  const hasSelectedTests = selectedCount > 0;
-
   return (
     <Card
       title={t('tests.y1564.title')}
@@ -74,8 +73,8 @@ export function Y1564Section({
           ))}
         </div>
 
-        {/* Configuration Form */}
-        {hasSelectedTests && (
+        {/* The MEF tests run with these settings too. */}
+        {hasGroupTests('y1564', selectedTests) && (
           <div className="border-t border-surface-border pt-4">
             <Y1564ConfigForm
               config={config}

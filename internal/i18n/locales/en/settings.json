@@ -307,7 +307,7 @@
         "trials": "Number of Trials"
       },
       "throughput": {
-        "title": "Throughput Test",
+        "title": "Throughput Search",
         "resolution": "Resolution (%)",
         "maxLoss": "Max Acceptable Loss (%)"
       },
@@ -403,7 +403,8 @@
         "loss": "Acceptable Loss (%)"
       },
       "tests": {
-        "forwarding": "Forwarding, Two Ports"
+        "forwarding": "Forwarding, Two Ports",
+        "broadcast": "Broadcast, Paired Reflector"
       },
       "summary": {
         "frameSize": "Frame size: {{size}} bytes",

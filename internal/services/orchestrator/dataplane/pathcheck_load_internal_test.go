@@ -22,10 +22,20 @@ func TestPathCheckBelowItsTargetDoesNotBlameThePath(t *testing.T) {
 		{"too many frames lost", false, modtypes.VerdictFail, reasonCriteriaNotMet},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			met := modtypes.Mark{State: modtypes.Met}
 			r := PathThroughputResult{
-				Path:           PathRTTResult{FramesTx: 10, RTTSamples: 10, RTTPassed: true},
-				TargetRateMbps: 100, OfferedRateMbps: 40, GeneratorLimited: true,
-				WindowPassed: true, DeliveryPassed: tc.delivered,
+				Path: PathRTTResult{
+					FramesTx:   10,
+					RTTSamples: 10,
+					Limits:     PathRTTMarks{MinRTT: met, MaxRTT: met},
+				},
+				TargetRateMbps:   100,
+				OfferedRateMbps:  40,
+				GeneratorLimited: true,
+				Limits: PathMarks{
+					Rate: modtypes.Unjudged(modtypes.SentTooLittle), Window: met,
+					Delivery: load{sent: 10, short: true}.mark(tc.delivered),
+				},
 			}
 			got := r.Judge()
 			if got.Verdict != tc.want || !strings.Contains(got.Reason, tc.reason) {

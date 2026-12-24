@@ -31,7 +31,9 @@ const (
 	// stepInconclusive is a step that measured and had nothing to judge the
 	// measurement against. It does not stop the plan.
 	stepInconclusive = "inconclusive"
-	stepSkipped      = "skipped"
+	// stepNotJudged is a stored step that an earlier version judged.
+	stepNotJudged = "notJudged"
+	stepSkipped   = "skipped"
 
 	// runPlanWorker names the supervised worker in the log line an operator
 	// reads when a run faults.
@@ -423,7 +425,7 @@ func stepStatusOf(verdict modtypes.Verdict) string {
 		return stepPassed
 	case modtypes.VerdictInconclusive:
 		return stepInconclusive
-	case modtypes.VerdictFail, modtypes.VerdictError:
+	case modtypes.VerdictFail, modtypes.VerdictError, modtypes.VerdictNotJudged:
 	}
 	return stepFailed
 }
@@ -544,6 +546,9 @@ func (s *Server) finishPlanStep(
 		}
 	case err != nil:
 		result.Verdict = modtypes.VerdictError
+	}
+	if result.Verdict == modtypes.VerdictError {
+		takeMarks(result, modtypes.EndedInError)
 	}
 	step.Status = stepStatusOf(result.Verdict)
 	step.Result = result

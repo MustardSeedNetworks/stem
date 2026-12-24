@@ -30,10 +30,10 @@ func y1564Phases(config, performance phaseEnd) modtypes.Judged {
 	full := &dp.Y1564FullResult{Config: y1564Config()}
 	switch config {
 	case misses:
-		full.Config.Steps[3].FLRPct, full.Config.Steps[3].FLRPass = 3, false
-		full.Config.Steps[3].StepPass, full.Config.ServicePass = false, false
+		full.Config.Steps[3].FLRPct, full.Config.Steps[3].Limits.Loss = 3, missed()
 	case inconclusive:
 		full.Config.Steps[3].OfferedRateMbps, full.Config.Steps[3].GeneratorLimited = 60, true
+		full.Config.Steps[3].Limits = allLimits(sentTooLittle())
 	case passes, notRun:
 	}
 	if performance == notRun {
@@ -42,9 +42,10 @@ func y1564Phases(config, performance phaseEnd) modtypes.Judged {
 	full.Performance = y1564Perf()
 	switch performance {
 	case misses:
-		full.Performance.FLRPct, full.Performance.FLRPass, full.Performance.ServicePass = 3, false, false
+		full.Performance.FLRPct, full.Performance.Limits.Loss = 3, missed()
 	case inconclusive:
 		full.Performance.OfferedRateMbps, full.Performance.GeneratorLimited = 60, true
+		full.Performance.Limits = allLimits(sentTooLittle())
 	case passes, notRun:
 	}
 	return full
@@ -54,9 +55,10 @@ func mefPhases(config, performance phaseEnd) modtypes.Judged {
 	full := &dp.MEFFullResult{Config: mefConfig()}
 	switch config {
 	case misses:
-		full.Config.Steps[3].MFDUs, full.Config.Steps[3].Passed, full.Config.OverallPassed = 12400, false, false
+		full.Config.Steps[3].MFDUs, full.Config.Steps[3].Limits.Delay = 12400, missed()
 	case inconclusive:
 		full.Config.Steps[3].OfferedRateMbps, full.Config.Steps[3].GeneratorLimited = 60, true
+		full.Config.Steps[3].Limits = allLimits(sentTooLittle())
 	case passes, notRun:
 	}
 	if performance == notRun {
@@ -65,9 +67,10 @@ func mefPhases(config, performance phaseEnd) modtypes.Judged {
 	full.Performance = mefPerf()
 	switch performance {
 	case misses:
-		full.Performance.MFDUs, full.Performance.MFDPassed, full.Performance.OverallPassed = 12400, false, false
+		full.Performance.MFDUs, full.Performance.Limits.Delay = 12400, missed()
 	case inconclusive:
 		full.Performance.OfferedRateMbps, full.Performance.GeneratorLimited = 60, true
+		full.Performance.Limits = allLimits(sentTooLittle())
 	case passes, notRun:
 	}
 	return full

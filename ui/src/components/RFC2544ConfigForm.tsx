@@ -14,7 +14,7 @@ import { Controller, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { type FrameMixEntry, frameMixMean, supportsFrameMix } from '../forms/frameMix';
 import { FRAME_SIZE_OPTIONS } from '../forms/frameSizes';
-import { repeatsTrials, rfc2544Seconds } from '../forms/rfc2544Estimate';
+import { repeatsTrials, rfc2544Seconds, searchesThroughput } from '../forms/rfc2544Estimate';
 import { useConfigForm } from '../forms/useConfigForm';
 import { hasGroupTests } from '../lib/testGroups';
 import { RFC2544ConfigSchema } from '../schemas/configs';
@@ -123,6 +123,7 @@ export function RFC2544ConfigForm({
   const hasLatency = selectedTests.includes('rfc2544_latency');
   const hasFrameLoss = selectedTests.includes('rfc2544_frame_loss');
   const hasBackToBack = selectedTests.includes('rfc2544_back_to_back');
+  const hasSearch = selectedTests.some(searchesThroughput);
   const hasTrials = selectedTests.some(repeatsTrials);
   const mixRuns = imix
     ? selectedTests.filter((id) => id === 'rfc2544_throughput' || id === 'rfc2544_latency').length
@@ -187,7 +188,7 @@ export function RFC2544ConfigForm({
         ) : null}
       </FormSection>
 
-      {hasThroughput ? (
+      {hasSearch ? (
         <FormSection title={t('testConfig.rfc2544.throughput.title')}>
           <FormField
             label={t('testConfig.rfc2544.throughput.resolution')}
@@ -305,7 +306,7 @@ export function RFC2544ConfigForm({
             : t('testConfig.rfc2544.summary.duration', { duration })}
         </div>
         {hasTrials ? <div>{t('testConfig.rfc2544.summary.trials', { trials })}</div> : null}
-        {hasThroughput ? (
+        {hasSearch ? (
           <div>{t('testConfig.rfc2544.summary.throughput', { resolution, maxLoss })}</div>
         ) : null}
         <div className="pt-tight border-t border-surface-border mt-tight">

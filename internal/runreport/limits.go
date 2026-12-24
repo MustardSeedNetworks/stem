@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/MustardSeedNetworks/stem/internal/report"
+	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 )
 
 // outcome is how a measurement stands against a limit. A larger one is worse,
@@ -36,19 +37,31 @@ func (t *texts) outcome(o outcome) string {
 	return t.say("result.notJudged")
 }
 
-// outcomeOf is the outcome of a limit the test marked passed or not. short is a
-// test that got less than its load, explained a miss this computer could have
-// caused.
-func (p *page) outcomeOf(passed, short, explained bool) outcome {
+// verdictOf is how the test judged one frame size.
+func (p *page) verdictOf(r row) outcome {
 	switch {
 	case !p.judged:
 		return notJudged
-	case passed && short, !passed && explained:
-		return unsure
-	case passed:
+	case r.verdict == modtypes.VerdictPass:
 		return met
-	default:
+	case r.verdict == modtypes.VerdictFail:
 		return failed
+	default:
+		return unsure
+	}
+}
+
+// marked is how the test marked a limit.
+func marked(m modtypes.Mark) outcome {
+	switch {
+	case m.State == modtypes.Met:
+		return met
+	case m.State == modtypes.NotMet:
+		return failed
+	case m.Reason == modtypes.SentTooLittle, m.Reason == modtypes.ComputerBehind:
+		return unsure
+	default:
+		return notJudged
 	}
 }
 
@@ -82,6 +95,15 @@ func (l *limit) add(value float64, at string, result outcome) {
 	if !l.present || result > l.result || result == l.result && worse {
 		l.worst, l.at, l.result, l.present = value, at, result, true
 	}
+}
+
+// addMeasured takes a measurement, or that there is none of it.
+func (l *limit) addMeasured(measured bool, value float64, at string, result outcome) {
+	if measured {
+		l.add(value, at, result)
+		return
+	}
+	l.result = max(l.result, result)
 }
 
 // miss is a limit that was not met, for the reason of a failed verdict.

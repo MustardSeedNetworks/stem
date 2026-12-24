@@ -102,9 +102,10 @@ int pathcheck_rtt_test(rfc2544_ctx_t *ctx, const pathcheck_config_t *config, pat
 
     /* The minimum is the baseline RTT (section 3.2.1), and the window that fills
      * the path is the target rate for that long (section 3.3.1). */
-    path->bdp_bytes  = (uint64_t)(target_mbps(ctx, config) * 1e6 * path->rtt_min_ms / 1e3 / 8.0);
-    path->rtt_passed = path->untimed == 0 && path->rtt_min_ms >= config->min_rtt_ms &&
-                       path->rtt_min_ms <= config->max_rtt_ms;
+    path->bdp_bytes = (uint64_t)(target_mbps(ctx, config) * 1e6 * path->rtt_min_ms / 1e3 / 8.0);
+    path->min_rtt_passed = path->untimed == 0 && path->rtt_min_ms >= config->min_rtt_ms;
+    path->max_rtt_passed = path->untimed == 0 && path->rtt_min_ms <= config->max_rtt_ms;
+    path->rtt_passed     = path->min_rtt_passed && path->max_rtt_passed;
 
     rfc2544_log(LOG_INFO, "RTT: min=%.3f, avg=%.3f, max=%.3f ms - %s", path->rtt_min_ms,
                 path->rtt_avg_ms, path->rtt_max_ms, path->rtt_passed ? "PASS" : "FAIL");

@@ -19,6 +19,9 @@ const (
 	VerdictInconclusive Verdict = "inconclusive"
 	// VerdictError is a run that did not measure.
 	VerdictError Verdict = "error"
+	// VerdictNotJudged stands for the verdict that an earlier version gave a stored run
+	// or a test in it. No test ends with it.
+	VerdictNotJudged Verdict = "notJudged"
 )
 
 // Judgement is a verdict and, unless it is a pass, the reason for it in words
@@ -101,7 +104,7 @@ func (v Verdict) known() bool {
 	switch v {
 	case VerdictPass, VerdictFail, VerdictInconclusive, VerdictError:
 		return true
-	default:
-		return false
+	case VerdictNotJudged:
 	}
+	return false
 }

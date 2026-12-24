@@ -53,9 +53,13 @@ func (failedServiceDataplane) PacketPath() (packetpath.PacketPath, bool) {
 }
 
 func (d failedServiceDataplane) RunY1564ConfigTest(*dataplane.Y1564Service) (*dataplane.Y1564ConfigResult, error) {
-	result := &dataplane.Y1564ConfigResult{ServiceID: 1, ServicePass: false}
+	result := &dataplane.Y1564ConfigResult{ServiceID: 1}
 	for i := range result.Steps {
-		result.Steps[i] = dataplane.Y1564StepResult{Step: uint32(i + 1), FramesTx: d.framesTx}
+		result.Steps[i] = dataplane.Y1564StepResult{
+			Step:     uint32(i + 1),
+			FramesTx: d.framesTx,
+			Limits:   serviceLimits(false),
+		}
 	}
 	return result, nil
 }

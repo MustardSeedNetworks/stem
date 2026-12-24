@@ -115,7 +115,7 @@ func TestEveryStoredResultMakesAReport(t *testing.T) {
 		}
 		for name, measured := range map[string]any{
 			"passed": outcome.passed, "missed": outcome.missed, "ungraded": outcome.ungraded,
-			"silent": outcome.silent, "untimed": outcome.untimed,
+			"silent": outcome.silent, "untimed": outcome.untimed, "unsure": outcome.unsure,
 		} {
 			if _, refused := measured.(error); measured == nil || refused {
 				continue

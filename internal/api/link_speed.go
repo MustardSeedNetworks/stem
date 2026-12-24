@@ -278,14 +278,25 @@ func (s *Server) stillAsFast(iface string, paced linkspeed.Speed) error {
 	return nil
 }
 
-// unjudged takes every verdict out of response: its figures are of two different links,
+// unjudged takes every verdict and every mark out of response: its figures are of two different links,
 // or of part of what was asked for, and nothing in them says from which a failure is.
 func unjudged(response *TestResultResponse, message string) {
 	response.LinkFell = true
 	response.Verdict, response.Error, response.Message = modtypes.VerdictInconclusive, "", message
+	takeMarks(response, modtypes.LinkSlower)
 	if rows, ok := response.Data.([]FrameSizeResult); ok {
 		for i := range rows {
 			rows[i].Verdict, rows[i].Reason = modtypes.VerdictInconclusive, message
+		}
+	}
+}
+
+// takeMarks leaves no limit of response judged, at any frame size.
+func takeMarks(response *TestResultResponse, reason modtypes.MarkReason) {
+	modtypes.TakeMarks(response.Data, reason)
+	if rows, ok := response.Data.([]FrameSizeResult); ok {
+		for _, row := range rows {
+			modtypes.TakeMarks(row.Data, reason)
 		}
 	}
 }

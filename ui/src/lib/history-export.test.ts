@@ -95,15 +95,15 @@ describe('historyToCsv', () => {
           verdict: 'fail',
           reason: 'too slow',
           criteria: { maxLatencyNs: 1000 },
-          metrics: { latencyMaxNs: 2000, overallPassed: false },
+          metrics: { latencyMaxNs: 2000, 'limits.maxLatency.state': 'notMet' },
         },
         { testType: 'udp_probe', module: 'measure', status: 'skipped' },
       ],
     };
 
     expect(parse(historyToCsv([run]))).toEqual([
-      'id,testType,module,status,verdict,startedAt,completedAt,durationMs,linkSpeedMbps,linkSpeedSource,linkSpeedPortMbps,error,criteria.maxLatencyNs,latencyMaxNs,overallPassed',
-      `run-1,tsn_latency,certify,failed,FAIL,${stampCells},too slow,1000,2000,false`,
+      'id,testType,module,status,verdict,startedAt,completedAt,durationMs,linkSpeedMbps,linkSpeedSource,linkSpeedPortMbps,error,criteria.maxLatencyNs,latencyMaxNs,limits.maxLatency.state',
+      `run-1,tsn_latency,certify,failed,FAIL,${stampCells},too slow,1000,2000,notMet`,
       `run-1,udp_probe,measure,skipped,,${stampCells},,,,`,
     ]);
   });

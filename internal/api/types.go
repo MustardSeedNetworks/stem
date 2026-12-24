@@ -329,7 +329,7 @@ type TestResultResponse struct {
 	Module   string `json:"module,omitempty"`
 	// Verdict is what the run concluded. It is absent until the run ends, and
 	// for a reflector, which concludes nothing; only "pass" is a pass.
-	Verdict modtypes.Verdict `json:"verdict,omitempty" jsonschema:"enum=pass,enum=fail,enum=inconclusive,enum=error"`
+	Verdict modtypes.Verdict `json:"verdict,omitempty" jsonschema:"enum=pass,enum=fail,enum=inconclusive,enum=error,enum=notJudged"`
 	// Error is why the verdict is fail or error, Message why it is
 	// inconclusive.
 	Error   string `json:"error,omitempty"`
@@ -471,7 +471,7 @@ type Stats struct {
 type RunPlanStep struct {
 	TestType string              `json:"testType"`
 	Module   string              `json:"module"`
-	Status   string              `json:"status"           jsonschema:"enum=pending,enum=running,enum=passed,enum=failed,enum=inconclusive,enum=skipped,enum=cancelled"`
+	Status   string              `json:"status"           jsonschema:"enum=pending,enum=running,enum=passed,enum=failed,enum=inconclusive,enum=notJudged,enum=skipped,enum=cancelled"`
 	Config   *TestConfig         `json:"config,omitempty"`
 	Error    string              `json:"error,omitempty"`
 	Result   *TestResultResponse `json:"result,omitempty"`
