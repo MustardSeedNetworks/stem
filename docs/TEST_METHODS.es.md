@@ -3,7 +3,7 @@
 <!-- Translation of TEST_METHODS.md, sentence by sentence, for reports in Spanish.
      A native speaker has not checked it yet.
      It keeps the English names of the parts, which the report code reads.
-     English SHA-256: 472374ec108e170451a5730eb2e301bc9a479a926f1f639fe96e7ac9b58e4041 -->
+     English SHA-256: c16dc7f624dbf625cf78cbc75265f477bd304d997dbd35c915df4cacc2a1cd79 -->
 
 Qué envía cada prueba de Stem, qué mide y qué significa su resultado. El texto en
 inglés, `TEST_METHODS.md`, es el original.
@@ -34,6 +34,13 @@ inglés, `TEST_METHODS.md`, es el original.
   dice en qué sentido cambió una etiqueta. Probado en enlaces virtuales, todavía no en
   una tarjeta de red física. Una prueba sin etiqueta también cuenta las tramas que
   vuelven con una, y no lo dice.
+- **DSCP.** Todas las pruebas salvo `rfc6349_throughput` pueden enviar sus tramas con un
+  valor DSCP, de 0 a 63, en la cabecera IPv4. Stem prueba solo sobre IPv4. El valor de
+  cada trama que vuelve se compara con el que llevaba al enviarse, sin los dos bits
+  inferiores, que son para la congestión. Una trama cuyo valor cambió cuenta como
+  recibida. El resultado nombra todos los valores que volvieron, primero el más
+  frecuente. Stem no sabe si el Reflector devuelve el valor sin cambios, así que la
+  prueba queda entonces sin veredicto. No dice en qué sentido cambió el valor.
 - **Counting.** Cada trama lleva un número y se cuenta una sola vez, por muchas
   veces que vuelva.
 - **Rates.** Una tasa se calcula sobre el tiempo dedicado a enviar.

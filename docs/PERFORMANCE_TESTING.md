@@ -383,6 +383,23 @@ it says that nobody answers.
 Stem does not wait for a link that goes down for any other reason. **Probe** on the Devices
 page never restarts the link, but waits for it if a test has just ended.
 
+### Asking for a DSCP class
+
+`--dscp` puts a value into the IPv4 header of every test frame, and Stem compares it with
+the one that comes back:
+
+```bash
+stem test -i eth0 --peer 192.0.2.10 -t y1564 --cir 100 --dscp 46
+```
+
+A frame whose value changed counts as received. The result names the value sent, how many
+frames came back with another one, and which. Stem cannot tell in which direction the value
+changed, nor whether the far end returns it as it came, so such a test is inconclusive.
+`--dscp 0` compares too. Without the flag the frames carry 0, and nothing is compared.
+
+Stem's tests run over IPv4 only, so the Traffic Class of IPv6 is not tested.
+`rfc6349_throughput` uses the computer's own TCP and takes no `--dscp`.
+
 ### Mixed frame sizes: IMIX and EMIX
 
 Real traffic is not one frame size. `--imix` adds one more run after the

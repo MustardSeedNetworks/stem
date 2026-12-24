@@ -27,7 +27,7 @@ func validateFrameSizes(step RunPlanStep) error {
 	if step.Config == nil {
 		return nil
 	}
-	if step.Config.vlan(step.TestType).VLANID != 0 {
+	if step.Config.marks(step.TestType).VLANID != 0 {
 		return nil // validateTaggedSizes has them.
 	}
 	if tsn := step.Config.TSN; tsn != nil {

@@ -11,12 +11,14 @@ import { defaultRFC6349Config } from '../components/RFC6349ConfigForm';
 import { defaultY1564Config } from '../components/Y1564ConfigForm';
 import { AppContext, type AppContextValue } from '../contexts/AppContext';
 import i18n from '../i18n';
-import type { Campaign, CampaignDevice } from '../lib/campaigns';
+import type { Campaign } from '../lib/campaigns';
+import { useDscpStore } from '../stores/dscp-store';
 import { useFormSettingsStore } from '../stores/form-settings-store';
 import { useVlanStore } from '../stores/vlan-store';
 import { type InterfaceInfo, initialStats } from '../types/api';
 import { PageActionsSlotContext } from '../ui/PageActions';
 import { CampaignsPage } from './CampaignsPage';
+import { campaign, outcome, saved } from './campaignFixtures';
 import { renderWithQueries } from './runHistoryHarness';
 
 interface Refusal {
@@ -86,45 +88,6 @@ vi.mock('../stores/auth-store', async (original) => ({
   },
 }));
 
-const saved = (id: string, name: string, host: number) => ({
-  id,
-  name,
-  address: `192.0.2.${host}`,
-  port: 3842,
-  createdAt: '2026-12-22T10:00:00Z',
-  updatedAt: '2026-12-22T10:00:00Z',
-});
-
-function outcome(id: string, device: Partial<CampaignDevice>): CampaignDevice {
-  return {
-    deviceId: id,
-    name: id,
-    address: '192.0.2.1',
-    port: 3842,
-    identity: 'address_only',
-    state: 'tested',
-    attempts: 1,
-    ...device,
-  };
-}
-
-function campaign(id: string, overrides: Partial<Campaign> = {}): Campaign {
-  return {
-    id,
-    status: 'completed',
-    verdict: 'pass',
-    startAt: '2026-12-22T22:00:00Z',
-    interface: 'eth0',
-    deviceCount: 1,
-    startedBy: 'admin',
-    stemVersion: '0.56.0',
-    stemCommit: 'abcdef0',
-    tests: [],
-    devices: [outcome('Oslo', { verdict: 'pass' })],
-    ...overrides,
-  };
-}
-
 async function open(
   overrides: Partial<AppContextValue> = {},
   slot: HTMLElement | null = null,
@@ -181,6 +144,7 @@ afterEach(async () => {
   vi.restoreAllMocks();
   useFormSettingsStore.setState({ unusable: new Set() });
   useVlanStore.setState({ id: '', priority: 0, source: '' });
+  useDscpStore.setState({ value: '' });
   await i18n.changeLanguage('en');
 });
 
@@ -211,8 +175,9 @@ describe('planning a campaign', () => {
     expect(screen.getByTestId('campaign-device-b')).not.toBeChecked();
   });
 
-  it('sends the frames on the VLAN that is set, as Run does', async () => {
+  it('sends the frames with the VLAN and the DSCP value that are set, as Run does', async () => {
     useVlanStore.setState({ id: '100', priority: 5 });
+    useDscpStore.setState({ value: '46' });
     await open();
     expect(screen.getByTestId('vlan-id-input')).toHaveValue('100');
     await userEvent.click(screen.getByTestId('campaign-device-b'));
@@ -220,14 +185,17 @@ describe('planning a campaign', () => {
     await waitFor(() => expect(daemon.sent).toHaveLength(1));
     expect(daemon.sent[0]?.body).toMatchObject({
       tests: [
-        { config: { rfc2544: { vlanId: 100, vlanPriority: 5 } } },
-        { config: { probe: { vlanId: 100, vlanPriority: 5 } } },
+        { config: { rfc2544: { vlanId: 100, vlanPriority: 5, dscp: 46 } } },
+        { config: { probe: { vlanId: 100, vlanPriority: 5, dscp: 46 } } },
       ],
     });
   });
 
-  it('refuses a VLAN that does not exist', async () => {
-    useVlanStore.setState({ id: '4095' });
+  it.each([
+    ['VLAN', (): void => useVlanStore.setState({ id: '4095' })],
+    ['DSCP value', (): void => useDscpStore.setState({ value: '64' })],
+  ])('refuses a %s that does not exist', async (_, set) => {
+    set();
     await open();
     await userEvent.click(screen.getByTestId('campaign-device-b'));
     expect(start()).toBeDisabled();

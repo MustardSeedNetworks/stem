@@ -104,6 +104,7 @@ type stepResult struct {
 	DeviceProven    bool                   `json:"deviceProven"`
 	PacketPath      *packetpath.PacketPath `json:"packetPath"`
 	VLAN            *modtypes.TagResult    `json:"vlan"`
+	DSCP            *modtypes.DSCPResult   `json:"dscp"`
 }
 
 // Build lays out the report of a stored run.

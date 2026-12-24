@@ -20,41 +20,41 @@ import (
 // EtherType and the FCS.
 const ethernetBytes = 18
 
-// vlan is the VLAN that testType's block puts its frames on, the zero value for none.
-func (c *TestConfig) vlan(testType string) VLANSettings {
+// marks are what testType's block puts on its frames, the zero value for none.
+func (c *TestConfig) marks(testType string) MarkSettings {
 	if c == nil {
-		return VLANSettings{}
+		return MarkSettings{}
 	}
-	if settings := c.vlanSettings(testType); settings != nil {
+	if settings := c.markSettings(testType); settings != nil {
 		return *settings
 	}
-	return VLANSettings{}
+	return MarkSettings{}
 }
 
-// vlanSettings is where testType's block holds its VLAN, or nil without a block.
-func (c *TestConfig) vlanSettings(testType string) *VLANSettings {
+// markSettings is where testType's block holds its marks, or nil without a block.
+func (c *TestConfig) markSettings(testType string) *MarkSettings {
 	switch {
 	case IsRFC2544Test(testType) && c.RFC2544 != nil:
-		return &c.RFC2544.VLANSettings
+		return &c.RFC2544.MarkSettings
 	case isRFC2889Test(testType) && c.RFC2889 != nil:
-		return &c.RFC2889.VLANSettings
+		return &c.RFC2889.MarkSettings
 	case isPathCheckTest(testType) && c.PathCheck != nil:
-		return &c.PathCheck.VLANSettings
+		return &c.PathCheck.MarkSettings
 	case IsServiceActivationTest(testType) && c.Y1564 != nil:
-		return &c.Y1564.VLANSettings
+		return &c.Y1564.MarkSettings
 	case isProbeTest(testType) && c.Probe != nil:
-		return &c.Probe.VLANSettings
+		return &c.Probe.MarkSettings
 	case isTSNTest(testType) && c.TSN != nil:
-		return &c.TSN.VLANSettings
+		return &c.TSN.MarkSettings
 	case isTrafficGenTest(testType) && c.TrafficGen != nil:
-		return &c.TrafficGen.VLANSettings
+		return &c.TrafficGen.MarkSettings
 	}
 	return nil
 }
 
-// OnVLAN is c with testType's frames on a VLAN. It makes the block that the test reads
-// if c has none, and says false for a test whose frames Stem does not tag.
-func (c *TestConfig) OnVLAN(testType string, vlan VLANSettings) (*TestConfig, bool) {
+// WithMarks is c with these marks on testType's frames. It makes the block that the test reads
+// if c has none, and says false for a test whose frames Stem does not build.
+func (c *TestConfig) WithMarks(testType string, marks MarkSettings) (*TestConfig, bool) {
 	if c == nil {
 		c = &TestConfig{}
 		switch {
@@ -70,18 +70,21 @@ func (c *TestConfig) OnVLAN(testType string, vlan VLANSettings) (*TestConfig, bo
 			c.TrafficGen = &TrafficGenTestConfig{}
 		}
 	}
-	settings := c.vlanSettings(testType)
+	settings := c.markSettings(testType)
 	if settings == nil {
 		return nil, false
 	}
-	*settings = vlan
+	*settings = marks
 	return c, true
 }
 
-// checkVLAN refuses a VLAN that no frame can be on, or a part of one that would be
+// checkMarks refuses what no frame can carry, and a part of a VLAN tag that would be
 // ignored.
-func checkVLAN(c VLANSettings) error {
+func checkMarks(c MarkSettings) error {
 	switch {
+	case c.DSCP != nil && *c.DSCP > modtypes.MaxDSCP:
+		return apierr.Invalid("dscp", fmt.Sprintf("There is no DSCP value %d.", *c.DSCP),
+			"Enter a value from 0 to 63, or leave it out.")
 	case c.VLANID > modtypes.MaxVLANID:
 		return apierr.Invalid("vlanId", fmt.Sprintf("There is no VLAN %d.", c.VLANID),
 			"Enter an ID from 1 to 4094, or leave it out to send the frames without a tag.")
@@ -159,7 +162,7 @@ func readVLANInterface(port string, id uint16) (vlanInterface, error) {
 // check refuses a step whose VLAN cannot be used through the port, before anything is
 // sent. Found out later, it would look like a peer that does not answer.
 func (p vlanPort) check(step RunPlanStep) error {
-	vlan := step.Config.vlan(step.TestType)
+	vlan := step.Config.marks(step.TestType)
 	if vlan.VLANID == 0 {
 		return nil
 	}
@@ -217,7 +220,7 @@ func (p vlanPort) check(step RunPlanStep) error {
 
 // unusable refuses a VLAN interface that a step needs and that is off or has no address.
 func (p vlanPort) unusable(iface vlanInterface, step RunPlanStep) error {
-	id := step.Config.vlan(step.TestType).VLANID
+	id := step.Config.marks(step.TestType).VLANID
 	lacks, repair := "is turned off", "Turn it on, with an IPv4 address of that VLAN's network"
 	switch {
 	case iface.on && iface.hasAddress:
@@ -235,7 +238,7 @@ func (p vlanPort) unusable(iface vlanInterface, step RunPlanStep) error {
 
 // onVLAN adds to a failure for want of an answer that the VLAN may be why.
 func onVLAN(failure runFailure, step RunPlanStep) runFailure {
-	vlan := step.Config.vlan(step.TestType)
+	vlan := step.Config.marks(step.TestType)
 	silent := failure == outcomeNoReturn.failure() || failure == outcomeNoNeighbor.failure()
 	if vlan.VLANID != 0 && silent {
 		failure.Hint += fmt.Sprintf(
@@ -265,7 +268,7 @@ func largestFrame(step RunPlanStep) int {
 // validateTaggedSizes refuses a frame size that has no room for the VLAN tag, which it
 // counts, and the test's own payload.
 func validateTaggedSizes(step RunPlanStep) error {
-	if step.Config.vlan(step.TestType).VLANID == 0 {
+	if step.Config.marks(step.TestType).VLANID == 0 {
 		return nil
 	}
 	smallest := uint32(smallestFrameSize + modtypes.TagBytes)

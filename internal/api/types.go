@@ -202,18 +202,21 @@ type TestConfig struct {
 	TrafficGen *TrafficGenTestConfig `json:"trafficGen,omitempty"`
 }
 
-// VLANSettings put a test's frames on a VLAN.
-type VLANSettings struct {
+// MarkSettings mark a test's frames for the network: with a VLAN tag, a DSCP value, or both.
+type MarkSettings struct {
 	VLANID       uint16 `json:"vlanId,omitempty"`       // 1 to 4094; 0 sends the frames without a tag
 	VLANPriority uint8  `json:"vlanPriority,omitempty"` // 0 to 7
 	// VLANSource is this computer's IPv4 address in the VLAN. A port that has an
 	// interface on the VLAN needs none.
 	VLANSource string `json:"vlanSource,omitempty"`
+	// DSCP is the class in the IPv4 header, 0 to 63. Without it the frames carry 0, and
+	// nothing is compared.
+	DSCP *uint8 `json:"dscp,omitempty"`
 }
 
 // RFC2544TestConfig matches frontend RFC2544Config.
 type RFC2544TestConfig struct {
-	VLANSettings
+	MarkSettings
 
 	Duration   int      `json:"duration"`            // seconds
 	FrameSizes []uint32 `json:"frameSizes,omitzero"` // frame sizes to test
@@ -229,7 +232,7 @@ type RFC2544TestConfig struct {
 
 // RFC2889TestConfig matches frontend RFC2889Config.
 type RFC2889TestConfig struct {
-	VLANSettings
+	MarkSettings
 
 	FrameSize      uint32  `json:"frameSize"`
 	Duration       uint32  `json:"duration"`
@@ -251,7 +254,7 @@ type RFC6349TestConfig struct {
 
 // PathCheckTestConfig matches frontend PathCheckConfig.
 type PathCheckTestConfig struct {
-	VLANSettings
+	MarkSettings
 
 	TargetRateMbps  float64 `json:"targetRateMbps"` // segment payload; 0 is what the line carries
 	MinRTTMs        float64 `json:"minRTTMs"`
@@ -264,7 +267,7 @@ type PathCheckTestConfig struct {
 
 // Y1564TestConfig matches frontend Y1564Config.
 type Y1564TestConfig struct {
-	VLANSettings
+	MarkSettings
 
 	CIR float64 `json:"cir"` // Committed Information Rate Mbps
 	// EIR and Policing apply to the configuration test: the rates above the CIR
@@ -288,7 +291,7 @@ type Y1564TestConfig struct {
 
 // ProbeTestConfig matches frontend ProbeConfig.
 type ProbeTestConfig struct {
-	VLANSettings
+	MarkSettings
 
 	FrameSize  uint32 `json:"frameSize"`
 	Count      uint32 `json:"count"`      // frames to send
@@ -297,7 +300,7 @@ type ProbeTestConfig struct {
 
 // TSNTestConfig matches frontend TSNConfig.
 type TSNTestConfig struct {
-	VLANSettings
+	MarkSettings
 
 	Duration           uint32  `json:"duration"`
 	Warmup             uint32  `json:"warmup"`
@@ -309,7 +312,7 @@ type TSNTestConfig struct {
 
 // TrafficGenTestConfig matches frontend TrafficGenConfig.
 type TrafficGenTestConfig struct {
-	VLANSettings
+	MarkSettings
 
 	FrameSize uint32  `json:"frameSize"`
 	RatePct   float64 `json:"ratePct"`
@@ -363,9 +366,11 @@ type TestResultResponse struct {
 	Data     any               `json:"data,omitempty"`
 	// VLAN is what became of the VLAN tag on the frames, at every frame size
 	// together. Every frame size and rate counts the tag.
-	VLAN    *modtypes.TagResult `json:"vlan,omitempty"`
-	SuiteID string              `json:"suiteId,omitempty"`
-	Steps   []RunPlanStep       `json:"steps,omitempty"`
+	VLAN *modtypes.TagResult `json:"vlan,omitempty"`
+	// DSCP is what became of the DSCP value, at every frame size together.
+	DSCP    *modtypes.DSCPResult `json:"dscp,omitempty"`
+	SuiteID string               `json:"suiteId,omitempty"`
+	Steps   []RunPlanStep        `json:"steps,omitempty"`
 	// StartedAt, CompletedAt and DurationMs are the daemon's own record of
 	// the run. CompletedAt and DurationMs appear together, once the run has
 	// ended; DurationMs is milliseconds, and a pointer because a run that

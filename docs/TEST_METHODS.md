@@ -31,6 +31,13 @@ test type has no section, or when a section's verdict does not match the code
   inconclusive. It does not say in which direction a tag changed. Proven on virtual
   links, not yet on a physical network card. A test without a tag also counts frames
   that come back with one, and does not say so.
+- **DSCP.** Every test but `rfc6349_throughput` can send its frames with a DSCP value, 0
+  to 63, in the IPv4 header. Stem tests over IPv4 only. The value of each frame that
+  comes back is compared with the one it was sent with, without the two bits below it,
+  which are for congestion. A frame whose value changed counts as received. The result
+  names every value that came back, the most frequent one first. Stem does not know
+  whether the reflector returns the value unchanged, so the test is then inconclusive.
+  It does not say in which direction the value changed.
 - **Counting.** Each frame carries a number and is counted once, however often it
   comes back.
 - **Rates.** A rate is taken over the time spent sending.

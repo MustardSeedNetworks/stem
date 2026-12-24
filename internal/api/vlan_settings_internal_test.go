@@ -31,22 +31,24 @@ func refusedField(t *testing.T, err error) string {
 	return refusal.Field
 }
 
-func TestAVLANNoFrameCanBeOnIsRefused(t *testing.T) {
+func TestMarksThatNoFrameCanCarryAreRefused(t *testing.T) {
 	for name, tc := range map[string]struct {
-		vlan VLANSettings
-		want string
+		marks MarkSettings
+		want  string
 	}{
-		"none":                    {VLANSettings{}, ""},
-		"complete":                {VLANSettings{4094, 7, "192.0.2.10"}, ""},
-		"ID too high":             {VLANSettings{VLANID: 4095}, "vlanId"},
-		"priority too high":       {VLANSettings{VLANID: 1, VLANPriority: 8}, "vlanPriority"},
-		"priority without a VLAN": {VLANSettings{VLANPriority: 1}, "vlanPriority"},
-		"address without a VLAN":  {VLANSettings{VLANSource: "192.0.2.10"}, "vlanSource"},
-		"a name":                  {VLANSettings{VLANID: 1, VLANSource: "tester"}, "vlanSource"},
-		"IPv6":                    {VLANSettings{VLANID: 1, VLANSource: "2001:db8::1"}, "vlanSource"},
-		"a group":                 {VLANSettings{VLANID: 1, VLANSource: "224.0.0.1"}, "vlanSource"},
+		"none":                    {MarkSettings{}, ""},
+		"complete":                {MarkSettings{4094, 7, "192.0.2.10", new(uint8(63))}, ""},
+		"DSCP too high":           {MarkSettings{DSCP: new(uint8(64))}, "dscp"},
+		"DSCP 0 alone":            {MarkSettings{DSCP: new(uint8(0))}, ""},
+		"ID too high":             {MarkSettings{VLANID: 4095}, "vlanId"},
+		"priority too high":       {MarkSettings{VLANID: 1, VLANPriority: 8}, "vlanPriority"},
+		"priority without a VLAN": {MarkSettings{VLANPriority: 1}, "vlanPriority"},
+		"address without a VLAN":  {MarkSettings{VLANSource: "192.0.2.10"}, "vlanSource"},
+		"a name":                  {MarkSettings{VLANID: 1, VLANSource: "tester"}, "vlanSource"},
+		"IPv6":                    {MarkSettings{VLANID: 1, VLANSource: "2001:db8::1"}, "vlanSource"},
+		"a group":                 {MarkSettings{VLANID: 1, VLANSource: "224.0.0.1"}, "vlanSource"},
 	} {
-		if got := refusedField(t, checkVLAN(tc.vlan)); got != tc.want {
+		if got := refusedField(t, checkMarks(tc.marks)); got != tc.want {
 			t.Errorf("%s: refused for %q, want %q", name, got, tc.want)
 		}
 	}
@@ -54,7 +56,7 @@ func TestAVLANNoFrameCanBeOnIsRefused(t *testing.T) {
 
 func TestATaggedFrameNeedsRoomForItsTag(t *testing.T) {
 	mix := []modtypes.FrameMixEntry{{Size: 64, Weight: 1}, {Size: 570, Weight: 1}}
-	vlan := VLANSettings{VLANID: 100}
+	vlan := MarkSettings{VLANID: 100}
 	for name, tc := range map[string]struct {
 		testType string
 		config   *TestConfig
@@ -62,12 +64,12 @@ func TestATaggedFrameNeedsRoomForItsTag(t *testing.T) {
 	}{
 		"RFC 2544, 64":  {"rfc2544_throughput", onVLAN100(128, 64), true},
 		"RFC 2544, 68":  {"rfc2544_throughput", onVLAN100(68, 1522), false},
-		"IMIX":          {"rfc2544_throughput", &TestConfig{RFC2544: &RFC2544TestConfig{VLANSettings: vlan, Imix: mix}}, true},
-		"Y.1564, 70":    {"y1564", &TestConfig{Y1564: &Y1564TestConfig{VLANSettings: vlan, FrameSizes: []uint32{70}}}, true},
-		"Y.1564, 74":    {"y1564", &TestConfig{Y1564: &Y1564TestConfig{VLANSettings: vlan, FrameSizes: []uint32{74}}}, false},
-		"RFC 2889, own": {"rfc2889_forwarding", &TestConfig{RFC2889: &RFC2889TestConfig{VLANSettings: vlan}}, false},
-		"stream, 70":    {"custom_stream", &TestConfig{TrafficGen: &TrafficGenTestConfig{VLANSettings: vlan, FrameSize: 70}}, true},
-		"segments":      {"pathcheck_rtt", &TestConfig{PathCheck: &PathCheckTestConfig{VLANSettings: vlan}}, false},
+		"IMIX":          {"rfc2544_throughput", &TestConfig{RFC2544: &RFC2544TestConfig{MarkSettings: vlan, Imix: mix}}, true},
+		"Y.1564, 70":    {"y1564", &TestConfig{Y1564: &Y1564TestConfig{MarkSettings: vlan, FrameSizes: []uint32{70}}}, true},
+		"Y.1564, 74":    {"y1564", &TestConfig{Y1564: &Y1564TestConfig{MarkSettings: vlan, FrameSizes: []uint32{74}}}, false},
+		"RFC 2889, own": {"rfc2889_forwarding", &TestConfig{RFC2889: &RFC2889TestConfig{MarkSettings: vlan}}, false},
+		"stream, 70":    {"custom_stream", &TestConfig{TrafficGen: &TrafficGenTestConfig{MarkSettings: vlan, FrameSize: 70}}, true},
+		"segments":      {"pathcheck_rtt", &TestConfig{PathCheck: &PathCheckTestConfig{MarkSettings: vlan}}, false},
 	} {
 		err := validateTaggedSizes(RunPlanStep{TestType: tc.testType, Config: tc.config})
 		if got := refusedField(t, err); (got == "frameSize") != tc.refused {

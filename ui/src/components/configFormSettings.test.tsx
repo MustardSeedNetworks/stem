@@ -98,8 +98,8 @@ describe('the settings a form shows', () => {
     if (!form) throw new Error(`no form for ${test}`);
     const { container } = render(form([test]));
 
-    // The VLAN is one setting for all tests, in the run controls.
-    const inForm = settings.filter((setting) => !setting.startsWith('vlan'));
+    // The VLAN and the DSCP value are set once for all tests, in the run controls.
+    const inForm = settings.filter((name) => !name.startsWith('vlan') && name !== 'dscp');
     expect(shownSettings(container)).toEqual(inForm.sort());
   });
 

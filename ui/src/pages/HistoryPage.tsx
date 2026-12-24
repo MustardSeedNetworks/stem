@@ -27,6 +27,7 @@ import { History } from 'lucide-react';
 import { type JSX, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionErrorNotice } from '../components/ActionErrorNotice';
+import { DscpResultNote } from '../components/DscpResultNote';
 import { RunReportDialog } from '../components/RunReportDialog';
 import { TagNote } from '../components/TagNote';
 import { type ApiError, toActionError } from '../lib/apiError';
@@ -382,6 +383,7 @@ function StepDetail({ step }: { step: HistoricalStep }): JSX.Element {
         <p className="mt-1 text-sm text-text-muted">{tCommon('link.farEndUnchecked')}</p>
       ) : null}
       <TagNote tag={step.vlan} />
+      <DscpResultNote dscp={step.dscp} />
       <Measurements title={t('history.criteria')} values={step.criteria} />
       <Measurements title={t('history.metrics')} values={step.metrics} />
     </section>
