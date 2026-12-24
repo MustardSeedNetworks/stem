@@ -103,6 +103,10 @@ operations:
     tags: [System]
   GET /health/ready:
     summary: Readiness probe
+    description: >-
+      Each check has the status `ok`, `warning` or `error`. A `warning`, such as a
+      saved license that cannot be used, leaves Stem ready; an `error` answers 503
+      with the status `not_ready`.
     tags: [System]
   GET /__capabilities:
     summary: Route-policy manifest

@@ -7267,7 +7267,10 @@ paths:
                 - System
     /health/ready:
         get:
-            description: Needs no sign-in.
+            description: |-
+                Each check has the status `ok`, `warning` or `error`. A `warning`, such as a saved license that cannot be used, leaves Stem ready; an `error` answers 503 with the status `not_ready`.
+
+                Needs no sign-in.
             operationId: getHealthReady
             responses:
                 "200":

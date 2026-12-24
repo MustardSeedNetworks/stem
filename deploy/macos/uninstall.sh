@@ -5,6 +5,7 @@
 # Without --purge the launchd services and the binary are removed, and
 # auth/, certs/, data/ and logs/ stay in /usr/local/stem
 # so a later install picks them up. --purge deletes /usr/local/stem entirely.
+# A purge deletes the license with all other data, so keep the license key.
 #
 set -euo pipefail
 
@@ -19,7 +20,7 @@ die() { echo "error: $*" >&2; exit 1; }
 case "${1:-}" in
     "") ;;
     --purge) PURGE=true ;;
-    --help|-h) echo "usage: sudo $SELF [--purge]"; exit 0 ;;
+    --help|-h) echo "usage: sudo $SELF [--purge]"; echo "A purge deletes the license with all other data, so keep the license key."; exit 0 ;;
     *) die "unknown option: $1" ;;
 esac
 [[ "$(uname)" == "Darwin" ]] || die "this script is for macOS"

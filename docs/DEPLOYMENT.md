@@ -688,7 +688,8 @@ your browser open Stem without a security warning"); it runs
 `stem install-ca` once the service has written its certificate, and a failure
 there never fails the install. Remove Stem with
 `sudo /usr/local/stem/uninstall.sh`, which the `.pkg` puts there; it also removes
-that trust, and `--purge` deletes your data. On Linux the `.deb` and `.rpm` point the
+that trust, and `--purge` deletes your data. A purge deletes the license with all other data, so keep the license key.
+On Linux the `.deb` and `.rpm` point the
 operator at Trust this certificate in the web UI and change no trust store;
 removing the package runs `stem install-ca --uninstall` in case it was used.
 
@@ -698,7 +699,8 @@ stay disabled too. After you remove Stem, the next install starts them all again
 
 `sudo apt remove stem` and `sudo dnf remove stem` keep the data in
 `/var/lib/stem`, the settings in `/etc/stem` and the logs in `/var/log/stem`,
-and a later install picks them up again. To delete them too:
+and a later install picks them up again. To delete them too, first make sure you
+have the license key, which is deleted with them:
 
 ```bash
 # Debian / Ubuntu
@@ -785,6 +787,7 @@ certificate trust, the task, the firewall rule, the service and the program,
 and keeps `C:\ProgramData\stem`; `msiexec /x ... PURGE=1` removes that too.
 While an update is unfinished, uninstalling fails: run `stem update` as administrator
 first, or uninstall with `PURGE=1` to delete everything without finishing it.
+A purge deletes the license with all other data, so keep the license key.
 Installing a newer `.msi` upgrades in place and keeps the data. The MSI is not
 yet code-signed, so SmartScreen warns before it runs. Windows arm64 ships only
 the `.zip`, which holds `stem.exe` and does not
@@ -1045,7 +1048,7 @@ off, also over upgrades, run `sudo systemctl mask --now stem-interface-approve.s
 | Endpoint | Purpose | Expected Response |
 | ---------- | --------- | ------------------- |
 | `/health/live` | Liveness probe | 200 OK |
-| `/health/ready` | Readiness probe | 200 OK |
+| `/health/ready` | Readiness probe | 200 OK. Each check is `ok`, `warning` or `error`; only an `error` makes Stem not ready |
 | `/api/v1/health` | Detailed health | JSON status |
 
 ### Operations commands
