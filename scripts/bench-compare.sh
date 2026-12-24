@@ -23,9 +23,9 @@
 # come from.
 #
 # The gate fails closed. A build that does not compile, a binary that does not
-# run, output that cannot be parsed, or a case present in one run and missing
-# from the other are all failures -- a perf gate that silently no-ops is the
-# --passWithNoTests failure mode with a longer feedback loop.
+# run, output that cannot be parsed, or a case of the baseline that is missing
+# and not named in RETIRED_CASES are all failures -- a perf gate that silently
+# no-ops is the --passWithNoTests failure mode with a longer feedback loop.
 #
 # Usage:
 #   scripts/bench-compare.sh [baseline-ref]
@@ -80,6 +80,12 @@ MAX_REGRESSION="${BENCH_MAX_REGRESSION_PCT:-15}"
 # of a round are sequential, not simultaneous, so the mode can flip between
 # them and the pairing buys nothing.
 BENCH_RUNS="${BENCH_RUNS:-30}"
+
+# Cases that a change took out on purpose, with the reason. They measured functions
+# that the reflector does not run: reflect_frame() is what it calls for each frame,
+# and the frame_* cases measure that (#2686).
+export RETIRED_CASES="reflect_inplace_v4 reflect_mode_mac_v4 reflect_mode_mac_ip_v4
+reflect_mode_all_csum_v4 reflect_ipv6 reflect_ipv6_csum reflect_netally_probe"
 
 CC="${CC:-gcc}"
 
@@ -259,9 +265,15 @@ MAX_REGRESSION="$MAX_REGRESSION" awk '
   }
   END {
     limit = ENVIRON["MAX_REGRESSION"] + 0
+    retired = ENVIRON["RETIRED_CASES"]
+    gsub(/[[:space:]]+/, " ", retired)
     failed = 0
     printf "%-26s %15s %15s %9s\n", "case", "baseline pps", "current pps", "change"
     for (name in base) {
+      if (!(name in cur) && index(" " retired " ", " " name " ")) {
+        printf "%-26s %15.0f %15s %9s\n", name, base[name], "RETIRED", "ok"
+        continue
+      }
       if (!(name in cur)) {
         printf "%-26s %15.0f %15s %9s\n", name, base[name], "MISSING", "FAIL"
         failed = 1

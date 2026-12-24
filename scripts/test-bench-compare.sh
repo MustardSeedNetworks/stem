@@ -123,5 +123,28 @@ if ! grep -q "measuring" "$work/out_changed"; then
 fi
 sed 's/^/  /' "$work/out_changed"
 
+# --- 4. a case that is gone --------------------------------------------------
+# Only a case that the script names as retired may go.
+echo
+echo "missing case:"
+sed -i.bak 's/"frame_mac"/"frame_renamed"/' "$repo/bench/bench_reflect.c"
+rm "$repo/bench/bench_reflect.c.bak"
+git -C "$repo" add -A
+git -C "$repo" commit --quiet -m "drop a case"
+
+if run_gate "$work/out_missing" || ! grep -q "frame_mac .*MISSING" "$work/out_missing"; then
+  echo "FAIL: a case that disappeared did not fail the gate" >&2
+  sed 's/^/  /' "$work/out_missing" >&2
+  exit 1
+fi
+sed -i.bak 's/^export RETIRED_CASES="/&frame_mac /' "$repo/scripts/bench-compare.sh"
+rm "$repo/scripts/bench-compare.sh.bak"
+if ! run_gate "$work/out_retired" || ! grep -q "frame_mac .*RETIRED" "$work/out_retired"; then
+  echo "FAIL: a case named as retired failed the gate" >&2
+  sed 's/^/  /' "$work/out_retired" >&2
+  exit 1
+fi
+sed 's/^/  /' "$work/out_retired"
+
 echo
 echo "PASS: bench-compare.sh measures a changed reflect path and only that."

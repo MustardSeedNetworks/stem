@@ -91,9 +91,6 @@
 #ifndef ETH_P_IP
 #define ETH_P_IP 0x0800
 #endif
-#ifndef ETH_P_IPV6
-#define ETH_P_IPV6 0x86DD
-#endif
 #ifndef ETH_P_8021Q
 #define ETH_P_8021Q 0x8100
 #endif
@@ -103,12 +100,6 @@
 
 /* VLAN header */
 #define VLAN_HDR_LEN 4
-
-/* IPv6 header offsets */
-#define IPV6_HDR_LEN    40
-#define IPV6_SRC_OFFSET 8
-#define IPV6_DST_OFFSET 24
-#define IPV6_ADDR_LEN   16
 
 /* IP Protocol values */
 #if !defined(__linux__) && !defined(IPPROTO_UDP)
@@ -364,15 +355,12 @@ int  xdp_check_mtu(const reflector_config_t *cfg, stem_xdp_failure_t *fail);
 
 bool           is_ito_packet(const uint8_t *data, uint32_t len, const reflector_config_t *config);
 ito_sig_type_t get_ito_signature_type(const uint8_t *data, uint32_t len);
-void           reflect_packet_inplace(uint8_t *data, uint32_t len);
-void           reflect_packet_with_checksum(uint8_t *data, uint32_t len, bool software_checksum);
 void           reflect_packet_with_mode(uint8_t *data, uint32_t len, reflect_mode_t mode,
                                         bool software_checksum);
 void           reflect_netally_packet(uint8_t *data, uint32_t len, reflect_mode_t mode);
 void           complete_udp_checksum(uint8_t *data, uint32_t len);
 bool           reflect_frame(uint8_t *data, uint32_t len, const reflector_config_t *config,
                              sig_type_t *sig_type);
-void reflect_packet_ipv6(uint8_t *data, uint32_t len, reflect_mode_t mode, bool software_checksum);
 
 void update_signature_stats(reflector_stats_t *stats, ito_sig_type_t sig_type);
 void update_latency_stats(latency_stats_t *latency, uint64_t latency_ns);
