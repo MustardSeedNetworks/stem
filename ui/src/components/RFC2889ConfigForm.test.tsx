@@ -34,6 +34,18 @@ describe('RFC2889ConfigForm — i18n', () => {
     expect(screen.queryByText('Limits')).not.toBeInTheDocument();
   });
 
+  it('names the tests that are selected', () => {
+    render(
+      <RFC2889ConfigForm
+        config={defaultRFC2889Config}
+        setConfig={() => {}}
+        selectedTests={['rfc2889_broadcast']}
+      />,
+    );
+    expect(screen.getByText(/^Selected tests:/i)).toHaveTextContent(/broadcast/i);
+    expect(screen.getByText(/^Selected tests:/i)).not.toHaveTextContent(/two ports/i);
+  });
+
   // One port pair has no pattern, port count or address table to set (stem#2521).
   it('offers no setting the test does not read', () => {
     const { container } = renderForm();

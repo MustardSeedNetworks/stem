@@ -58,7 +58,7 @@ describe('RFC2544ConfigForm — i18n', () => {
        from parts cannot slip past the JSON-level check. The standard's name
        reaches the user through the frame-size group's hint. */
     expect(screen.getAllByText(/RFC 2544/).length).toBeGreaterThan(0);
-    expect(screen.getByText('Prueba de throughput')).toBeInTheDocument();
+    expect(screen.getByText('Búsqueda de throughput')).toBeInTheDocument();
   });
 
   it('says which tests are selected in the summary, in the active language', async () => {
@@ -67,6 +67,29 @@ describe('RFC2544ConfigForm — i18n', () => {
 
     expect(screen.getByText(/Pruebas seleccionadas/)).toBeInTheDocument();
     expect(screen.getByText(/Tiempo estimado/)).toBeInTheDocument();
+  });
+});
+
+// Recovery and reset find the throughput first, with the search's settings.
+describe('RFC2544ConfigForm — throughput search', () => {
+  it.each([
+    ['rfc2544_throughput', true],
+    ['rfc2544_system_recovery', true],
+    ['rfc2544_reset', true],
+    ['rfc2544_latency', false],
+    ['rfc2544_frame_loss', false],
+    ['rfc2544_back_to_back', false],
+  ])('%s shows the search settings: %s', (test, shown) => {
+    render(
+      <RFC2544ConfigForm
+        config={defaultRFC2544Config}
+        setConfig={() => {}}
+        selectedTests={[test]}
+      />,
+    );
+    expect(screen.queryAllByLabelText(/Resolution/)).toHaveLength(Number(shown));
+    expect(screen.queryAllByLabelText(/Max Acceptable Loss/)).toHaveLength(Number(shown));
+    expect(screen.queryAllByText(/% resolution/)).toHaveLength(Number(shown));
   });
 });
 

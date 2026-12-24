@@ -307,7 +307,7 @@
         "trials": "Número de repeticiones"
       },
       "throughput": {
-        "title": "Prueba de throughput",
+        "title": "Búsqueda de throughput",
         "resolution": "Resolución (%)",
         "maxLoss": "Pérdida máxima aceptable (%)"
       },
@@ -403,7 +403,8 @@
         "loss": "Pérdida aceptable (%)"
       },
       "tests": {
-        "forwarding": "Reenvío, Dos Puertos"
+        "forwarding": "Reenvío, Dos Puertos",
+        "broadcast": "Difusión, Reflector Emparejado"
       },
       "summary": {
         "frameSize": "Tamaño de trama: {{size}} bytes",

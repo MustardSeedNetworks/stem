@@ -152,7 +152,15 @@ export function RFC2889ConfigForm({
 
         <TestSummary>
           <div>
-            {t('testConfig.common.selectedTests')}: {t('testConfig.rfc2889.tests.forwarding')}
+            {t('testConfig.common.selectedTests')}:{' '}
+            {[
+              selectedTests.includes('rfc2889_forwarding') &&
+                t('testConfig.rfc2889.tests.forwarding'),
+              selectedTests.includes('rfc2889_broadcast') &&
+                t('testConfig.rfc2889.tests.broadcast'),
+            ]
+              .filter(Boolean)
+              .join(', ')}
           </div>
           <div>{t('testConfig.rfc2889.summary.frameSize', { size: frameSize })}</div>
           <div>{t('testConfig.rfc2889.summary.duration', { duration, warmup })}</div>
