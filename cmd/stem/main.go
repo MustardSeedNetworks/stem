@@ -102,6 +102,11 @@ func main() {
 		os.Exit(exitError)
 	}
 
+	if err := checkServiceDataDir(os.Args[1:]); err != nil {
+		_, _ = fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+		os.Exit(webStatus(err, os.Getenv("XPC_SERVICE_NAME")))
+	}
+
 	// Initialize structured logging.
 	logLevel := os.Getenv("STEM_LOG_LEVEL")
 	if logLevel == "" {

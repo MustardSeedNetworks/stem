@@ -22,6 +22,11 @@ const (
 	statusError      = 2
 
 	runInconclusive = 2
+
+	// webNeedsOperator is a daemon that will not start until someone, or the
+	// update that is finished after a boot, has put something right. stem.service
+	// does not start it again after this one.
+	webNeedsOperator = 78
 )
 
 // codedError carries a specific exit status out to the single exit point.
