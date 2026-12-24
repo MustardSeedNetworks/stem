@@ -1,9 +1,10 @@
 import { skipSetupWizard } from '@mustardseednetworks/ui-shared/e2e/auth';
 import { findHorizontalOverflow } from '@mustardseednetworks/ui-shared/e2e/density';
-import { expect, type Locator, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { test } from './fixtures';
 import { TEST_CREDENTIALS } from './helpers/auth';
 import { BENCH, NO_BENCH, NO_BENCH_REASON } from './helpers/bench';
+import { pair } from './helpers/pairing';
 import { useRole } from './helpers/role';
 
 /** Pairs the test master itself as a reflector, reached at host, and returns the code. */
@@ -24,14 +25,6 @@ async function turnOwnPairingOff(page: Page): Promise<void> {
   await page.goto('/reflector');
   await page.getByTestId('reflector-pairing-off').click();
   await expect(page.getByTestId('reflector-pairing-off')).toHaveCount(0);
-}
-
-async function pair(page: Page, row: Locator, code: string): Promise<void> {
-  await row.getByTestId(/^device-pair-/).click();
-  await page.getByTestId('pair-device-code').fill(code);
-  await page.getByTestId('pair-device-password').fill(TEST_CREDENTIALS.password);
-  await page.getByTestId('pair-device-confirm').click();
-  await expect(page.getByTestId('pair-device-dialog')).toHaveCount(0);
 }
 
 /**

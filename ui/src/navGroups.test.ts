@@ -35,7 +35,7 @@ afterEach(async () => {
 });
 
 describe('the rail per role', () => {
-  it('gives a Test Master the Tests group, then Devices and Results directly under it', () => {
+  it('gives a Test Master the Tests group, then Devices, Campaigns and Results directly under it', () => {
     expect(railFor('test_master')).toEqual([
       {
         label: 'Tests',
@@ -47,7 +47,7 @@ describe('the rail per role', () => {
           '/tests/certify',
         ],
       },
-      { label: '', paths: ['/devices', '/results'] },
+      { label: '', paths: ['/devices', '/campaigns', '/results'] },
     ]);
   });
 

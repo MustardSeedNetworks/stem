@@ -4,8 +4,8 @@
  * The rail follows the stem's role, because a stem runs in one role at a
  * time and the other role's pages have nothing for it to do:
  *   - Reflector: the Reflector page, then Results.
- *   - Test Master: the Tests group (one entry per module), then Devices and
- *     Results directly under it. The Reflector page is a control surface for the
+ *   - Test Master: the Tests group (one entry per module), then Devices,
+ *     Campaigns and Results directly under it. The Reflector page is a control surface for the
  *     Reflector role only, so a Test Master's rail leaves it out.
  * Both routes stay reachable by URL; each page's RoleGuard offers the switch.
  * The role selector lives in the rail footer's product slot.
@@ -14,7 +14,17 @@
  * registry uses, and the group label from the same common.sections.* key the
  * page kicker uses, so the rail and the page header cannot disagree.
  */
-import { Award, BarChart3, History, Repeat, Router, Settings2, Waves, Zap } from 'lucide-react';
+import {
+  Award,
+  BarChart3,
+  History,
+  ListChecks,
+  Repeat,
+  Router,
+  Settings2,
+  Waves,
+  Zap,
+} from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useRole } from './contexts/RoleContext';
 import type { SidebarNavGroup } from './ui/Sidebar';
@@ -60,7 +70,11 @@ export function useNavGroups(): SidebarNavGroup[] {
     },
     {
       ...results,
-      items: [{ path: '/devices', label: t('devices.label'), icon: Router }, ...results.items],
+      items: [
+        { path: '/devices', label: t('devices.label'), icon: Router },
+        { path: '/campaigns', label: t('campaigns.label'), icon: ListChecks },
+        ...results.items,
+      ],
     },
   ];
 }
