@@ -786,8 +786,10 @@ the state from before it, beside the data directory (`/var/lib/.stem-rollback`
 on Linux; budget about the data directory's size plus two release packages).
 Settings then offers **Roll back to** the previous version, with the password.
 A rollback restores that release _and that state_: everything saved since the
-update (results, users, passwords) is discarded, except the update mode. An
-automatic run does not reinstall a release that was rolled back; Install does.
+update (results, users, passwords) is discarded, except the update mode. It
+never waits for a run: stop the reflector first, with **Stop Reflector** on the
+Reflector page or Ctrl+C where `stem reflect` runs. An automatic run does not
+reinstall a release that was rolled back; Install does.
 
 The same mode from a script on the host:
 

@@ -39,7 +39,11 @@ func pressable(t *testing.T) (*Server, func(action string) *httptest.ResponseRec
 		t.Fatal(err)
 	}
 	return s, func(action string) *httptest.ResponseRecorder {
-		return send(t, s, http.MethodPost, "/api/v1/update/"+action, bearer, "{}",
+		body := "{}"
+		if action == string(update.ActionRollback) {
+			body = `{"version":"0.45.0"}`
+		}
+		return send(t, s, http.MethodPost, "/api/v1/update/"+action, bearer, body,
 			map[string]string{StepUpHeader: grantedToken(t, s, bearer)})
 	}
 }
@@ -95,6 +99,60 @@ func TestAPressDuringARunStartsTheUpdaterWhenItEnds(t *testing.T) {
 	release()
 	if len(*starts) != 1 || (*starts)[0] != update.ActionInstall {
 		t.Fatalf("starts after the run = %v, want the install", *starts)
+	}
+}
+
+// Run later, a rollback would discard what the run saved.
+func TestARollbackDuringARunIsRefused(t *testing.T) {
+	s, press := pressable(t)
+	starts := countStarts(s, nil)
+	release, err := s.holdRunLock()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w := press("rollback"); w.Code != http.StatusConflict {
+		t.Fatalf("roll back during a run = %d %s, want 409", w.Code, w.Body.String())
+	}
+	release()
+	if _, pending, readErr := update.PendingRequest(s.dataDir); pending || readErr != nil || len(*starts) != 0 {
+		t.Fatalf("after the run: waiting %v (%v), starts %v; want nothing", pending, readErr, *starts)
+	}
+}
+
+func TestARollbackOnARunningReflectorSaysHowToStopIt(t *testing.T) {
+	s, press := pressable(t)
+	s.reflectorHooks.current = func() pausableReflector { return &fakeReflector{running: true} }
+	release, err := s.holdRunLock()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer release()
+	w := press("rollback")
+	if body := w.Body.String(); w.Code != http.StatusConflict ||
+		!strings.Contains(body, "Stop the reflector first") || !strings.Contains(body, "`stem reflect`") {
+		t.Fatalf("roll back = %d %s, want 409 with how to stop the reflector", w.Code, body)
+	}
+}
+
+// Both write one request file, so the second would replace the first.
+func TestAPressDoesNotReplaceAWaitingRequest(t *testing.T) {
+	for _, first := range []update.Action{update.ActionInstall, update.ActionRollback} {
+		for _, second := range []update.Action{update.ActionInstall, update.ActionRollback} {
+			t.Run(string(first)+" then "+string(second), func(t *testing.T) {
+				s, press := pressable(t)
+				starts := countStarts(s, nil)
+				if w := press(string(first)); w.Code != http.StatusAccepted {
+					t.Fatalf("%s = %d %s, want 202", first, w.Code, w.Body.String())
+				}
+				waiting, _ := readRequest(t, s.dataDir)
+				if w := press(string(second)); w.Code != http.StatusConflict {
+					t.Fatalf("%s = %d %s, want 409", second, w.Code, w.Body.String())
+				}
+				if now, found := readRequest(t, s.dataDir); !found || now != waiting || len(*starts) != 1 {
+					t.Fatalf("waiting: %+v (found %v), %d starts; want %+v and one", now, found, len(*starts), waiting)
+				}
+			})
+		}
 	}
 }
 

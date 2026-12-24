@@ -19,6 +19,8 @@ import { ActionErrorNotice } from '../ActionErrorNotice';
 interface UpdateStepUpDialogProps {
   open: boolean;
   endpoint: string;
+  /** The version a rollback goes back to, as the dialog shows it. */
+  version?: string;
   title: string;
   warning: string;
   confirmLabel: string;
@@ -31,6 +33,7 @@ interface UpdateStepUpDialogProps {
 export function UpdateStepUpDialog({
   open,
   endpoint,
+  version,
   title,
   warning,
   confirmLabel,
@@ -56,7 +59,11 @@ export function UpdateStepUpDialog({
     setError(null);
     try {
       const headers = await stepUpHeaders(entered);
-      const response = await authFetch(endpoint, { method: 'POST', body: '{}', headers });
+      const response = await authFetch(endpoint, {
+        method: 'POST',
+        body: JSON.stringify({ version }),
+        headers,
+      });
       if (!response.ok) {
         setError(await failureFromResponse(response));
         return;

@@ -403,7 +403,35 @@ describe('UpdateSection', () => {
     );
     const [init] = calls(UPDATE_ROLLBACK_ENDPOINT);
     expect(new Headers(init?.headers).get(STEP_UP_HEADER)).toBe('step-up-token');
+    expect(init?.body).toBe(JSON.stringify({ version: '0.45.1' }));
     expect(screen.queryByTestId('settings-update-rollback')).toBeNull();
+  });
+
+  it('offers no Roll back during a run, and says that one did not run', async () => {
+    daemon({
+      [UPDATE_ENDPOINT]: () =>
+        jsonResponse(
+          state({
+            rollback: { version: '0.45.1', replacedBy: '0.46.0', at: '2026-12-16T03:10:00Z' },
+            runActive: true,
+            lastAttempt: {
+              at: '2026-12-16T12:00:00Z',
+              outcome: 'rollback_refused',
+              from: '0.46.0',
+              error: 'a run started first; ask again',
+            },
+          }),
+        ),
+    });
+    render(<UpdateSection />);
+
+    expect(await screen.findByTestId('settings-update-rollback')).toBeDisabled();
+    expect(screen.getByTestId('settings-update-rollback-run-active')).toHaveTextContent(
+      /stop the reflector first.*"stem reflect"/,
+    );
+    expect(screen.getByTestId('settings-update-last-attempt')).toHaveTextContent(
+      /The rollback did not run.*a run started first; ask again/,
+    );
   });
 
   it('says why the release notes could not be fetched', async () => {

@@ -213,8 +213,8 @@ operations:
     description: >
       Writes the install request the root-owned update trigger runs
       `stem update --scheduled` on, and answers 202. Refused with 409 unless
-      updates are on and a check found a newer release, and with 422 while a
-      mode must be chosen again. A browser session
+      updates are on and a check found a newer release, and while another
+      request waits, and with 422 while a mode must be chosen again. A browser session
       confirms it with a password step-up in the X-Stem-Step-Up header
       (ADR-0013). The request names no version: the update verb resolves and
       verifies the newest release itself. A running test run holds the
@@ -230,11 +230,12 @@ operations:
       `stem update --scheduled` on, and answers 202. The verb restores the
       release, and the state, from before the last update: everything saved
       since then (results, users, passwords) is discarded, except the update
-      mode. Refused with 409 when there is no rollback point (always on
-      Windows). Works with updates off, since it makes no network request. A
-      browser session confirms it with a password step-up in the
-      X-Stem-Step-Up header (ADR-0013). A running test or reflector run holds
-      the rollback until it ends.
+      mode. The body's version is the release the administrator was shown.
+      Refused with 409 when that is not the one kept, when none is kept
+      (always on Windows), while a test or the reflector runs, and while
+      another request waits. Works with updates off, since it makes no network
+      request. A browser session confirms it with a password step-up in the
+      X-Stem-Step-Up header (ADR-0013).
     tags: [System]
   POST /api/v1/service/restart:
     summary: Restart Stem

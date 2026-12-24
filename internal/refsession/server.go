@@ -12,10 +12,13 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net"
 	"net/netip"
 	"sync"
 	"time"
+
+	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
 
 	"github.com/MustardSeedNetworks/stem/internal/pairing"
 )
@@ -100,6 +103,7 @@ type Server struct {
 	observer Observer
 	prepare  Prepare
 	stream   Handler
+	logger   *slog.Logger
 
 	strangers *strangers
 
@@ -117,13 +121,15 @@ type ServerConfig struct {
 	// Prepare may be nil: every session within the limits is served.
 	Prepare Prepare
 	Stream  Handler
+	// Logger, when non-nil, hears that no connection can be accepted for now.
+	Logger *slog.Logger
 }
 
 // NewServer serves p's test master, one session at a time.
 func NewServer(p *pairing.Pairing, config ServerConfig) *Server {
 	return &Server{
 		pairing: p, limits: config.Limits, observer: config.Observer,
-		prepare: config.Prepare, stream: config.Stream, strangers: &strangers{},
+		prepare: config.Prepare, stream: config.Stream, logger: config.Logger, strangers: &strangers{},
 		warnAfter: stillEndingAfter,
 	}
 }
@@ -131,6 +137,7 @@ func NewServer(p *pairing.Pairing, config ServerConfig) *Server {
 // Serve accepts connections until ctx ends, which also ends the session. It
 // closes ln.
 func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
+	ln = httpserver.RetryAccept(ln, s.logger)
 	stop := context.AfterFunc(ctx, func() { _ = ln.Close() })
 	defer stop()
 	var connections sync.WaitGroup

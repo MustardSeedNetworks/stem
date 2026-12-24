@@ -234,8 +234,10 @@ test.describe('Roll back an update', () => {
         body: JSON.stringify(updated),
       });
     });
+    let asked: unknown;
     await page.route('**/api/v1/update/rollback', async (route) => {
       stepUpToken = route.request().headers()['x-stem-step-up'] ?? null;
+      asked = route.request().postDataJSON();
       await route.fulfill({
         status: 202,
         contentType: 'application/json',
@@ -258,6 +260,7 @@ test.describe('Roll back an update', () => {
     await expect(section.getByTestId('settings-update-pending')).toContainText(
       'The rollback is starting',
     );
+    expect(asked).toEqual({ version: '0.45.1' });
     expect(stepUpToken).not.toBeNull();
   });
 });

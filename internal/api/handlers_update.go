@@ -131,11 +131,18 @@ func (s *Server) handleUpdateInstall(w http.ResponseWriter, r *http.Request) {
 	s.writeUpdateState(w, r, http.StatusAccepted)
 }
 
-// requestUpdateLocked saves an administrator's request and starts the updater
-// on it. While a run is active nothing is started: the updater would only leave
-// the request in place, and the end of the run starts it. Callers hold
-// s.updateMu, so a run that ends meanwhile finds the request.
+// requestUpdateLocked saves an administrator's request, unless one waits
+// already, which it would replace, and starts the updater on it. While a run is
+// active an install is not started: the updater would only leave the request in
+// place, and the end of the run starts it. Callers hold s.updateMu, so a run
+// that ends meanwhile finds the request.
 func (s *Server) requestUpdateLocked(ctx context.Context, req update.Request) error {
+	switch _, waiting, err := update.PendingRequest(s.dataDir); {
+	case err != nil:
+		return updateFileUnreadable(err)
+	case waiting:
+		return errUpdateRequested
+	}
 	if err := update.SaveRequest(s.dataDir, req); err != nil {
 		return err
 	}
@@ -167,35 +174,46 @@ func (s *Server) startUpdateLocked(ctx context.Context) error {
 
 // handleUpdateRollback asks the root-owned update trigger to restore the
 // release, and the state, from before the last update. The verb restores
-// only the rollback point it kept itself; the request names nothing. It
-// calls out nowhere, so it does not need updates on.
+// only the rollback point it kept itself, and only if that is the version the
+// administrator was shown. It calls out nowhere, so it does not need updates on.
+// It never waits for a run, which would discard what the run saved.
 func (s *Server) handleUpdateRollback(w http.ResponseWriter, r *http.Request) {
-	s.updateMu.Lock()
-	point, found, err := update.LoadRollbackPoint(s.dataDir)
-	if err != nil {
-		s.updateMu.Unlock()
-		writeError(w, r, updateFileUnreadable(err))
-		return
-	}
-	if !found {
-		s.updateMu.Unlock()
-		writeError(w, r, errNoRollbackPoint)
+	var req UpdateRollbackRequest
+	if !decodeJSONStrict(w, r, &req, maxRequestBodySize) || !validateStruct(w, r, &req) {
 		return
 	}
 	claims, _ := s.extractClaims(r)
-	err = s.requestUpdateLocked(r.Context(), update.Request{
-		Action: update.ActionRollback, Trigger: update.TriggerRequest,
-		RequestedAt: time.Now().UTC(), By: claims.Username,
-	})
-	s.updateMu.Unlock()
+	point, err := s.requestRollback(r.Context(), req.Version, claims.Username)
 	if err != nil {
 		writeError(w, r, storageError(err, "The rollback request"))
 		return
 	}
 	logging.Info("update rollback requested",
 		"event", "update.rollback_requested", "user", claims.Username,
-		"running", point.ReplacedBy, "restores", point.Version, "since", point.At, "run_active", s.runActive())
+		"running", point.ReplacedBy, "restores", point.Version, "since", point.At)
 	s.writeUpdateState(w, r, http.StatusAccepted)
+}
+
+func (s *Server) requestRollback(ctx context.Context, shown, by string) (update.RollbackPoint, error) {
+	s.updateMu.Lock()
+	defer s.updateMu.Unlock()
+	point, found, err := update.LoadRollbackPoint(s.dataDir)
+	switch {
+	case err != nil:
+		return point, updateFileUnreadable(err)
+	case !found:
+		return point, errNoRollbackPoint
+	case point.Version != shown:
+		return point, errRollbackPointChanged
+	case s.sampleReflector().exec != nil:
+		return point, errRollbackReflectorRunning
+	case s.runActive():
+		return point, errRollbackRunActive
+	}
+	return point, s.requestUpdateLocked(ctx, update.Request{
+		Action: update.ActionRollback, Trigger: update.TriggerRequest,
+		RequestedAt: time.Now().UTC(), By: by, Version: point.Version,
+	})
 }
 
 // handleUpdateChangelog answers the release notes of the newer release the
@@ -369,25 +387,22 @@ func (s *Server) runActive() bool {
 // run that held the update back has ended.
 const reraisedBy = "stem (after the run ended)"
 
-// reraiseUpdateRequest rewrites an install or rollback request that waited
-// for the last run to end, or for Stem to start again, so the root-owned trigger that watches the file
-// runs it now. The verb leaves a request in place while a run is active. Only
-// the time changes: the request keeps its trigger, so an automatic install the
-// scheduled run kept still honours a rollback hold and the current mode.
+// reraiseUpdateRequest raises an install that waited for the last run to end, or
+// for Stem to start again, so the root-owned trigger that watches the file runs
+// it now. The verb leaves it in place while a run is active. A rollback never
+// waits: roots drops it and records that as the last attempt.
 func (s *Server) reraiseUpdateRequest(by string) {
 	s.updateMu.Lock()
 	defer s.updateMu.Unlock()
-	waiting, pending, err := update.PendingRequest(s.dataDir)
-	if err != nil {
-		logging.Warn("read the waiting update request", "event", "update.reraise_failed", "error", err)
+	waiting, raised, err := update.RaiseRequest(s.dataDir, version.GetVersion())
+	switch {
+	case errors.Is(err, update.ErrRollbackRefused):
+		logging.Warn("a rollback was refused and does not wait", "event", "update.rollback_refused", "reason", err)
 		return
-	}
-	if !pending {
-		return
-	}
-	waiting.RequestedAt = time.Now().UTC()
-	if err = update.SaveRequest(s.dataDir, waiting); err != nil {
+	case err != nil:
 		logging.Warn("raise the waiting update request again", "event", "update.reraise_failed", "error", err)
+		return
+	case !raised:
 		return
 	}
 	logging.Info("the waiting update request is raised again and runs now",
@@ -412,6 +427,18 @@ var errUpdateCheckOff = apierr.New(apierr.Conflict, "Updates are off.",
 
 var errNoNewerRelease = apierr.New(apierr.Conflict, "No newer release is available.",
 	"Check for updates first; Install and the release notes appear once a newer release is found.")
+
+var errUpdateRequested = apierr.New(apierr.Conflict, "An update or roll back is already waiting.",
+	"Settings > Updates shows how it went once it has run. Then ask again.")
+
+var errRollbackPointChanged = apierr.New(apierr.Conflict, "Another update has run since this page was loaded.",
+	"Reload the page to see which version Stem can roll back to now.")
+
+var errRollbackReflectorRunning = apierr.New(apierr.Conflict, "The reflector is running. Stop the reflector first.",
+	"Choose Stop Reflector on the Reflector page, or press Ctrl+C where `stem reflect` runs. Then roll back.")
+
+var errRollbackRunActive = apierr.New(apierr.Conflict, "A run is active.",
+	"Wait until it ends, or stop it. Then roll back.")
 
 var errNoRollbackPoint = apierr.New(apierr.Conflict, "There is no update to roll back.",
 	"Roll back is offered after an update this host installed.")

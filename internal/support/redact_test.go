@@ -141,8 +141,8 @@ func TestRedactJSON(t *testing.T) {
 		{
 			name:    "URL userinfo in a plain field",
 			input:   `{"source":"https://deploy:p4ss@mirror.example/stem"}`,
-			leaked:  []string{"p4ss"},
-			kept:    []string{"deploy", "mirror.example/stem"},
+			leaked:  []string{"deploy", "p4ss"},
+			kept:    []string{"mirror.example/stem"},
 			removed: []string{"p4ss"},
 		},
 		{

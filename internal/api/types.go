@@ -107,12 +107,17 @@ type UpdateSettingsRequest struct {
 	Mode update.Mode `json:"mode" validate:"required,oneof=off check automatic"`
 }
 
+// UpdateRollbackRequest names the version the administrator was shown.
+type UpdateRollbackRequest struct {
+	Version string `json:"version" validate:"required"`
+}
+
 // UpdateState is everything the Settings notice shows. Availability is null
 // while updates are off or before the first check; LastAttempt is null until
 // the update verb has run once; Rollback is null unless the last update can
 // be rolled back. PendingAction is the request waiting for
-// the verb, if any. RunActive is a test or reflector run, which an update
-// waits for rather than stopping.
+// the verb, if any. RunActive is a test or reflector run, which an install
+// waits for rather than stopping, and which refuses a rollback.
 type UpdateState struct {
 	Settings     UpdateSettings       `json:"settings"`
 	Availability *update.Availability `json:"availability" jsonschema:"nullable"`

@@ -304,8 +304,9 @@ func TestUpdateRollbackNeedsAPointAndTheStepUp(t *testing.T) {
 	if err := update.SaveSettings(s.dataDir, update.Settings{Mode: update.ModeOff}); err != nil {
 		t.Fatal(err)
 	}
+	shown := "0.45.0"
 	rollback := func(stepUpToken string) *httptest.ResponseRecorder {
-		return send(t, s, http.MethodPost, "/api/v1/update/rollback", bearer, "{}",
+		return send(t, s, http.MethodPost, "/api/v1/update/rollback", bearer, `{"version":"`+shown+`"}`,
 			map[string]string{StepUpHeader: stepUpToken})
 	}
 	if w := rollback(grantedToken(t, s, bearer)); w.Code != http.StatusConflict {
@@ -323,6 +324,12 @@ func TestUpdateRollbackNeedsAPointAndTheStepUp(t *testing.T) {
 	if w := rollback(""); w.Code != http.StatusForbidden {
 		t.Fatalf("rollback without the step-up = %d %s, want 403", w.Code, w.Body.String())
 	}
+	// An update has made another point since the page was loaded.
+	shown = "0.44.0"
+	if w := rollback(grantedToken(t, s, bearer)); w.Code != http.StatusConflict {
+		t.Fatalf("rollback to a version no longer kept = %d %s, want 409", w.Code, w.Body.String())
+	}
+	shown = "0.45.0"
 	if _, pending, _ := update.PendingRequest(s.dataDir); pending {
 		t.Fatal("a refused rollback wrote the request")
 	}
@@ -331,8 +338,9 @@ func TestUpdateRollbackNeedsAPointAndTheStepUp(t *testing.T) {
 		t.Fatalf("state after Roll back = %+v, want the rollback pending", got)
 	}
 	req, found, err := update.TakeRequest(s.dataDir)
-	if err != nil || !found || req.Action != update.ActionRollback || req.By != stepUpAdmin {
-		t.Fatalf("request = %+v found=%v err=%v, want a rollback by %s", req, found, err, stepUpAdmin)
+	if err != nil || !found || req.Action != update.ActionRollback || req.By != stepUpAdmin ||
+		req.Version != "0.45.0" {
+		t.Fatalf("request = %+v found=%v err=%v, want a rollback to 0.45.0 by %s", req, found, err, stepUpAdmin)
 	}
 	if n := src.requests.Load(); n != 0 {
 		t.Fatalf("a rollback made %d update requests", n)
@@ -416,13 +424,12 @@ func raiseAfterRun(t *testing.T, waiting update.Request) update.Request {
 
 // TestRunEndRaisesTheWaitingRequest: a request that waited for a run is
 // written again when the run ends, so the trigger watching the file runs it
-// then. Only its time changes: a rollback must not come back as an install,
-// nor a kept automatic install as an administrator's, which would override a
-// rollback hold.
+// then. Only its time changes: a kept automatic install must not come back as an
+// administrator's, which would override a rollback hold.
 func TestRunEndRaisesTheWaitingRequest(t *testing.T) {
 	for name, waiting := range map[string]update.Request{
-		"rollback": {
-			Action: update.ActionRollback, Trigger: update.TriggerRequest, RequestedAt: askedAt(), By: stepUpAdmin,
+		"install": {
+			Action: update.ActionInstall, Trigger: update.TriggerRequest, RequestedAt: askedAt(), By: stepUpAdmin,
 		},
 		"kept automatic install": {
 			Action: update.ActionInstall, Trigger: update.TriggerAutomatic, RequestedAt: askedAt(),
@@ -455,7 +462,7 @@ func TestOnlyTheLastHoldRaisesTheRequest(t *testing.T) {
 		t.Fatal("runActive = false with two holds out")
 	}
 	waiting := update.Request{
-		Action: update.ActionRollback, Trigger: update.TriggerRequest, RequestedAt: askedAt(), By: stepUpAdmin,
+		Action: update.ActionInstall, Trigger: update.TriggerRequest, RequestedAt: askedAt(), By: stepUpAdmin,
 	}
 	if err = update.SaveRequest(s.dataDir, waiting); err != nil {
 		t.Fatal(err)

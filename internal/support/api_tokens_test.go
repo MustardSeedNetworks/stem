@@ -172,6 +172,7 @@ func TestAnUpdateRollbackLeavesAPITokensAlone(t *testing.T) {
 	updater.Running = "2.0.0"
 	if err = update.SaveRequest(dir, update.Request{
 		Action: update.ActionRollback, Trigger: update.TriggerRequest,
+		RequestedAt: time.Now(), Version: "1.0.0",
 	}); err != nil {
 		t.Fatal(err)
 	}

@@ -87,8 +87,9 @@ func (s *Server) dropRequestLocked(request update.Request) error {
 	return nil
 }
 
-// raiseRequestLeftAtStart raises a request that waited when Stem last stopped,
-// for a run that a crash or a power failure ended: nothing else would. Not
+// raiseRequestLeftAtStart raises an install that waited when Stem last stopped,
+// for a run that a crash or a power failure ended: nothing else would. A
+// rollback left there is dropped. Not
 // while a run is active, whose end raises it, nor while an update is installing.
 func (s *Server) raiseRequestLeftAtStart() {
 	if s.runActive() {
