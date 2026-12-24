@@ -19,16 +19,18 @@ export const Default: Story = {
     const [config, setConfig] = useState<ProbeConfig>(defaultProbeConfig);
 
     return (
-      <ProbeSection
-        selectedTests={selectedTests}
-        onToggleTest={(testId) =>
-          setSelectedTests((prev) =>
-            prev.includes(testId) ? prev.filter((t) => t !== testId) : [...prev, testId],
-          )
-        }
-        config={config}
-        onConfigChange={setConfig}
-      />
+      <div className="p-10">
+        <ProbeSection
+          selectedTests={selectedTests}
+          onToggleTest={(testId) =>
+            setSelectedTests((prev) =>
+              prev.includes(testId) ? prev.filter((t) => t !== testId) : [...prev, testId],
+            )
+          }
+          config={config}
+          onConfigChange={setConfig}
+        />
+      </div>
     );
   },
 };
