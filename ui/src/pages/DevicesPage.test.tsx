@@ -286,6 +286,25 @@ describe('probing a device', () => {
     expect(result).toHaveTextContent('on without a reflector on this port');
   });
 
+  it('says when it was the paired reflector that answered', async () => {
+    daemon.probe = () => probed({ answer: 'answered', framesReceived: 5, fingerprint: 'AB:CD' });
+    await open();
+    await userEvent.click(screen.getByTestId('device-probe-a'));
+    const result = await within(row('a')).findByTestId('device-probe-result');
+    expect(result).toHaveTextContent('The paired reflector answered');
+  });
+
+  it('says how to reach a paired reflector that could not be asked', async () => {
+    daemon.devices = [{ ...device('a', 'Bergen', '192.0.2.11'), pairing: { fingerprint: 'AB' } }];
+    daemon.probe = () =>
+      probed({ answer: 'no_answer', framesSent: 0, message: 'Not reached.', hint: 'Allow TCP.' });
+    await open();
+    await userEvent.click(screen.getByTestId('device-probe-a'));
+    const result = await within(row('a')).findByTestId('device-probe-result');
+    expect(result).toHaveTextContent('No answer');
+    expect(result).toHaveTextContent('Not reached. Allow TCP.');
+  });
+
   it('gives the reason of a probe that found out nothing', async () => {
     daemon.probe = () =>
       probed({ answer: 'failed', message: 'No privilege.', hint: 'Run setcap.' });
@@ -381,6 +400,30 @@ describe('pairing', () => {
     ]);
   });
 
+  it('drops what a probe found when the pairing changes', async () => {
+    await open();
+    const probe = async (): Promise<void> => {
+      await userEvent.click(screen.getByTestId('device-probe-b'));
+      expect(await within(row('b')).findByTestId('device-probe-result')).toBeVisible();
+    };
+    const dropped = (): Promise<void> =>
+      waitFor(() => expect(within(row('b')).queryByTestId('device-probe-result')).toBeNull());
+
+    await probe();
+    await userEvent.click(screen.getByTestId('device-pair-b'));
+    await userEvent.type(screen.getByTestId('pair-device-code'), 'THE-CODE');
+    await userEvent.type(screen.getByTestId('pair-device-password'), 'secret');
+    await userEvent.click(screen.getByTestId('pair-device-confirm'));
+    await dropped();
+
+    await probe();
+    await userEvent.click(screen.getByTestId('device-forget-b'));
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Forget pairing' }),
+    );
+    await dropped();
+  });
+
   it('keeps a refused code to be corrected, and not the password', async () => {
     daemon.refuse.PUT = {
       status: 409,
@@ -401,7 +444,7 @@ describe('pairing', () => {
   it('says a pairing that cannot be read is no pairing', async () => {
     daemon.devices = [{ ...device('b', 'Oslo', '192.0.2.10'), pairing: { damaged: true } }];
     await open();
-    expect(row('b')).toHaveTextContent('no test uses it');
+    expect(row('b')).toHaveTextContent('the device is not tested');
     expect(screen.getByTestId('device-pair-b')).toBeEnabled();
     expect(screen.getByTestId('device-forget-b')).toBeEnabled();
   });
@@ -437,11 +480,11 @@ describe('what the page says', () => {
     expect(screen.getByTestId('device-add')).toBeDisabled();
   });
 
-  it('claims only an address, in both languages', async () => {
+  it('claims only an address of a device that is not paired, in Spanish too', async () => {
     await i18n.changeLanguage('es');
     daemon.probe = () => probed({ answer: 'answered', framesReceived: 5, rttAvgUs: 1500 });
     await open();
-    expect(screen.getByText(/No demuestra qué reflector es/)).toBeVisible();
+    expect(screen.getByText(/solo indica que algo contesta en esa dirección/)).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Sondear Oslo' }));
     const result = await screen.findByTestId('device-probe-result');
     expect(result).toHaveTextContent('Respondió');

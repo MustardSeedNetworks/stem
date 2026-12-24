@@ -77,7 +77,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"math"
 	"net"
 	"net/http"
 	"os"
@@ -246,6 +245,11 @@ type Server struct {
 	activeCampaign atomic.Pointer[activeCampaign] // The campaign in progress, nil when there is none
 	background     *BackgroundComponents          // Run-scoped long-lived goroutines (reflector-stats SSE publisher); ordered Start/Stop (background.go)
 
+	// checkReflector asks a paired reflector how it is, over iface.
+	checkReflector func(ctx context.Context, iface string, code pairing.Code) (refsession.State, error)
+	// dialFrom makes a paired reflector's connections leave by the port that the test
+	// frames leave by: at the same address on another port there may be another machine.
+	dialFrom func(iface, reflector string) (*net.Dialer, error)
 	// reflectorSession opens a session with the paired reflector.
 	reflectorSession func(target runDevice, testType string, cfg *modtypes.TestConfig) (pairedSession, error)
 
@@ -882,15 +886,6 @@ func (s *Server) UpdateStats(packetsRx, packetsTx, bytesRx, bytesTx uint64, pps,
 	s.stats.BytesSent = bytesTx
 	s.stats.CurrentPPS = pps
 	s.stats.CurrentMbps = mbps
-}
-
-// safeIntToUint16 safely converts an int to uint16.
-// Returns the converted value and true if in range, or 0 and false if out of range.
-func safeIntToUint16(v int) (uint16, bool) {
-	if v < 0 || v > math.MaxUint16 {
-		return 0, false
-	}
-	return uint16(v), true
 }
 
 // ServeHTTP implements [http.Handler] with the exact handler Run serves, so

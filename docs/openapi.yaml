@@ -216,6 +216,8 @@ components:
                         - no_answer
                         - failed
                     type: string
+                fingerprint:
+                    type: string
                 framesReceived:
                     type: integer
                 framesSent:
@@ -2020,6 +2022,8 @@ components:
                         - items:
                             $ref: '#/components/schemas/FrameSizeResult'
                           type: array
+                deviceProven:
+                    type: boolean
                 duration:
                     type: integer
                 error:
@@ -4220,7 +4224,7 @@ paths:
                 type: string
         post:
             description: |-
-                Sends five UDP frames to the device's address and answers once they are back or lost. Takes {interface}, or {} for the selected one. The answer is answered, no_answer or failed; failed means the probe found out nothing. It does not prove which reflector answered, and is not kept in the run history. Refused while a test or the reflector is running, and while an update waits to be installed. Needs a Pro license.
+                Sends five UDP frames to the device's address and answers once they are back or lost. Takes {interface}, or {} for the selected one. The answer is answered, no_answer or failed; failed means the probe found out nothing. A paired device's reflector proves itself first and its certificate is in the answer; if it does not, nothing is sent. For any other device the answer does not prove which reflector gave it. Not kept in the run history. Refused while a test or the reflector is running, and while an update waits to be installed. Needs a Pro license.
 
                 API tokens: scope `run`.
             operationId: postApiV1DevicesIdProbe

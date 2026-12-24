@@ -10,7 +10,7 @@ Dispositivo | Dirección y puerto UDP | Resultado
 2. Bergen | 192.0.2.20:3842 | INTERRUMPIDO
 3. Tromsø | 192.0.2.20:3842 | NO EJECUTADO
 
-Cada dispositivo se conoce solo por su dirección. Las pruebas no demuestran qué reflector respondió en ella.
+De un dispositivo que aparece abajo sin certificado del reflector solo se conoce la dirección: las pruebas no demuestran qué reflector respondió allí.
 
 ## Datos del trabajo
 Cliente: Example Clinic
@@ -34,7 +34,7 @@ Los dispositivos se probaron uno tras otro, con el mismo plan de pruebas. Al que
 ## Dispositivo 1
 [pass] APROBADO
 Nombre: Oslo
-Reflector: 192.0.2.20, puerto 3842 (solo la dirección: la prueba no demuestra qué reflector respondió)
+Dirección y puerto UDP: 192.0.2.20:3842
 Sondeos antes de la prueba: 1
 Inicio: 2026-12-22 22:01:00 UTC-07:00
 Fin: 2026-12-22 22:05:00 UTC-07:00
@@ -75,7 +75,7 @@ Un percentil, y un dato calculado a partir de uno, nunca es demasiado bajo y es 
 ## Dispositivo 2
 [inconclusive] INTERRUMPIDO | Motivo registrado por Stem, en inglés: The campaign was cancelled.
 Nombre: Bergen
-Reflector: 192.0.2.20, puerto 3842 (solo la dirección: la prueba no demuestra qué reflector respondió)
+Dirección y puerto UDP: 192.0.2.20:3842
 Sondeos antes de la prueba: 1
 Inicio: 2026-12-22 22:08:00 UTC-07:00
 Fin: 2026-12-22 22:30:00 UTC-07:00
@@ -83,7 +83,7 @@ Fin: 2026-12-22 22:30:00 UTC-07:00
 ## Dispositivo 3
 [inconclusive] NO EJECUTADO | Motivo registrado por Stem, en inglés: The campaign was cancelled.
 Nombre: Tromsø
-Reflector: 192.0.2.20, puerto 3842 (solo la dirección: la prueba no demuestra qué reflector respondió)
+Dirección y puerto UDP: 192.0.2.20:3842
 Sondeos antes de la prueba: 0
 
 ## Lo que estas pruebas no demuestran

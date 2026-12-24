@@ -93,7 +93,7 @@ func TestTheReflectorsWindowIsChecked(t *testing.T) {
 
 // Whatever the routes say, the test's connections stay on the interface.
 func TestTheDialerIsBoundToTheInterface(t *testing.T) {
-	dialer, err := Dialer("lo")
+	dialer, err := Dialer("lo", "127.0.0.1:3842")
 	if err != nil {
 		t.Fatal(err)
 	}

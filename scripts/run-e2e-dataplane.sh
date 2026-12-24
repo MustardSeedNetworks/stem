@@ -21,9 +21,14 @@ near=stem-e2e0
 far=stem-e2e1
 netns=stem-e2e-peer
 near_ip=192.0.2.1
+# The test port's first address, in a network that the reflector has no way back to.
+near_ip_elsewhere=198.51.100.1
 far_ip=192.0.2.2
 # The same reflector under a second address, for a campaign of two devices.
 far_ip2=192.0.2.3
+# Another machine with the reflector's address, on another port of the test master.
+decoy=stem-e2e2
+decoy_ns=stem-e2e-decoy
 
 if [ "$(uname -s)" != Linux ]; then
   printf '%s\n' 'the dataplane is Linux only; run this on a Linux host' >&2
@@ -42,6 +47,8 @@ cleanup() {
   # The peer's processes are the namespace's only ones.
   sudo ip netns pids "$netns" 2>/dev/null | xargs -r sudo kill 2>/dev/null || true
   sudo ip netns del "$netns" 2>/dev/null || true
+  sudo ip netns del "$decoy_ns" 2>/dev/null || true
+  sudo ip link del "$decoy" 2>/dev/null || true
   sudo umount "/sys/class/net/$near/speed" 2>/dev/null || true
   sudo ip link del "$near" 2>/dev/null || true
   if [ "$exit_status" -ne 0 ]; then
@@ -69,6 +76,7 @@ sudo ip link add "$near" type veth peer name "$far" netns "$netns"
 # The kernel would give the link an IPv6 address a second after it comes up, and
 # Chrome aborts a page load in progress when the host's addresses change.
 sudo ip link set "$near" addrgenmode none
+sudo ip addr add "$near_ip_elsewhere/24" dev "$near"
 sudo ip addr add "$near_ip/29" dev "$near"
 sudo ip link set "$near" up
 # A veth claims 10 Gb/s, which no software generator fills with small frames, and
@@ -80,6 +88,17 @@ sudo ip netns exec "$netns" ip addr add "$far_ip/29" dev "$far"
 sudo ip netns exec "$netns" ip addr add "$far_ip2/29" dev "$far"
 sudo ip netns exec "$netns" ip link set lo up
 sudo ip netns exec "$netns" ip link set "$far" up
+
+# The routes lead to the other machine, so only what keeps to the test interface finds
+# the reflector. Answers come in where the routes would not send, which rp_filter=1 drops.
+sudo ip netns add "$decoy_ns"
+sudo ip link add "$decoy" type veth peer name far netns "$decoy_ns"
+sudo ip link set "$decoy" addrgenmode none
+sudo ip link set "$decoy" up
+sudo ip netns exec "$decoy_ns" ip addr add "$far_ip/29" dev far
+sudo ip netns exec "$decoy_ns" ip link set far up
+sudo ip route add "$far_ip/32" dev "$decoy" src "$near_ip"
+sudo sysctl -qw "net.ipv4.conf.$near.rp_filter=2"
 
 wait_ready() {
   attempt=0
@@ -105,6 +124,7 @@ mkdir -m 0700 "$run_dir/peer"
 in_netns "$repo_dir/scripts/e2e-daemon.sh" "$run_dir/peer" 8444 >"$run_dir/peer.log" 2>&1 &
 wait_ready in_netns curl -skf https://127.0.0.1:8444/health/ready
 in_netns "$repo_dir/bin/stem" reflect -i "$far" >"$run_dir/reflect.log" 2>&1 &
+pairing_code=$(in_netns "$repo_dir/scripts/e2e-pairing-code.py" "$run_dir/peer/admin-password" "$far_ip")
 
 # The test master, on a trial licence: every standard it runs is a Pro one.
 mkdir -m 0700 "$run_dir/master"
@@ -128,6 +148,7 @@ STEM_E2E_DATA_DIR="$run_dir/master" \
 STEM_E2E_RUN_PLAN_INTERFACE=$near \
 STEM_E2E_RUN_PLAN_PEER=$far_ip \
 STEM_E2E_RUN_PLAN_PEER2=$far_ip2 \
+STEM_E2E_PAIRING_CODE=$pairing_code \
   npx playwright test --workers=1 "$@" \
   e2e/api-guide.spec.ts e2e/api-tokens.spec.ts e2e/campaigns.spec.ts e2e/devices.spec.ts \
   e2e/history-run.spec.ts e2e/module-runs.spec.ts e2e/reflector-run.spec.ts e2e/run-plan.spec.ts \

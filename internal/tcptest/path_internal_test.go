@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io"
 	"net"
+	"net/netip"
 	"sync"
 	"syscall"
 	"testing"
@@ -242,7 +243,7 @@ func TestTheDialerIsOnTheInterface(t *testing.T) {
 		if iface.Flags&net.FlagLoopback == 0 {
 			continue
 		}
-		dialer, dialerErr := Dialer(iface.Name)
+		dialer, dialerErr := Dialer(iface.Name, "127.0.0.1:3842")
 		if dialerErr != nil {
 			t.Fatal(dialerErr)
 		}
@@ -252,6 +253,48 @@ func TestTheDialerIsOnTheInterface(t *testing.T) {
 		return
 	}
 	t.Skip("no loopback interface")
+}
+
+// An interface can be in several networks: from an address in another one the reflector
+// may have no way back.
+func TestConnectionsLeaveFromTheAddressInTheReflectorsNetwork(t *testing.T) {
+	t.Parallel()
+	addresses := func(all ...string) []net.Addr {
+		var list []net.Addr
+		for _, one := range all {
+			ip, network, err := net.ParseCIDR(one)
+			if err != nil {
+				t.Fatal(err)
+			}
+			list = append(list, &net.IPNet{IP: ip, Mask: network.Mask})
+		}
+		return list
+	}
+	for name, tt := range map[string]struct {
+		has   []net.Addr
+		from  string // "" leaves it to the system
+		found bool
+	}{
+		"in the second network":     {addresses("10.0.0.1/24", "192.0.2.1/29"), "192.0.2.1", true},
+		"in the first network":      {addresses("192.0.2.1/29", "10.0.0.1/24"), "192.0.2.1", true},
+		"in both, one within":       {addresses("192.0.0.1/16", "192.0.2.1/29"), "192.0.2.1", true},
+		"behind a router":           {addresses("10.0.0.1/24", "10.1.0.1/24"), "", true},
+		"two in the same network":   {addresses("192.0.2.1/29", "192.0.2.3/29"), "192.0.2.1", true},
+		"with an IPv6 address only": {addresses("fe80::1/64"), "", false},
+		"without an address":        {nil, "", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			from, found := sourceFor(netip.MustParseAddr("192.0.2.2"), tt.has)
+			got := ""
+			if from.IsValid() {
+				got = from.String()
+			}
+			if got != tt.from || found != tt.found {
+				t.Errorf("from %q, %t; want %q, %t", got, found, tt.from, tt.found)
+			}
+		})
+	}
 }
 
 // slowToOpen lets each connection in after a while.

@@ -64,6 +64,15 @@ func (j *journal) all() []string {
 	return slices.Clone(j.events)
 }
 
+// begun is all, once there is something: the reflector answers before it reports.
+func (j *journal) begun() []string {
+	const patience, look = 5 * time.Second, 5 * time.Millisecond
+	for waited := time.Duration(0); len(j.all()) == 0 && waited < patience; waited += look {
+		time.Sleep(look)
+	}
+	return j.all()
+}
+
 func (j *journal) Forbidden(netip.Addr) { j.add("forbidden") }
 
 // warnAfter is less than the ten seconds of the product.
@@ -126,6 +135,7 @@ func serveOn(
 	}
 	server := refsession.NewServer(paired, refsession.ServerConfig{
 		Limits: limits, Observer: j, Prepare: prepare, Stream: echo,
+		State: func() refsession.State { return refsession.State{Running: true, LinkMbps: 2500} },
 	})
 	server.WarnAfterForTest(warnAfter)
 	served := make(chan error, 1)
@@ -221,11 +231,7 @@ func TestAnotherReflectorIsNotGivenTheSecret(t *testing.T) {
 	if _, err := refsession.Open(t.Context(), code, tcpRequest()); !errors.Is(err, refsession.ErrOtherReflector) {
 		t.Errorf("Open = %v, want ErrOtherReflector", err)
 	}
-	const patience, look = 5 * time.Second, 5 * time.Millisecond
-	for waited := time.Duration(0); len(other.journal.all()) == 0 && waited < patience; waited += look {
-		time.Sleep(look)
-	}
-	if got, want := other.journal.all(), []string{"forbidden"}; !slices.Equal(got, want) {
+	if got, want := other.journal.begun(), []string{"forbidden"}; !slices.Equal(got, want) {
 		t.Errorf("the other reflector's journal = %v, want %v", got, want)
 	}
 }

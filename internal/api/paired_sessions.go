@@ -142,6 +142,21 @@ func (s *Server) runningReflector() broadcaster {
 	return s.reflectorExec.Dataplane()
 }
 
+// reflectorState is what a paired test master is told before it tests this reflector.
+func (s *Server) reflectorState() refsession.State {
+	s.statsMu.RLock()
+	exec := s.reflectorExec
+	s.statsMu.RUnlock()
+	if exec == nil || exec.Dataplane() == nil || !exec.Dataplane().IsRunning() {
+		return refsession.State{}
+	}
+	state := refsession.State{Running: true}
+	if speed, err := s.linkSpeed(exec.Dataplane().Interface()); err == nil {
+		state.LinkMbps = speed.Mbps
+	}
+	return state
+}
+
 // haltReflector stops the reflector as the operator would.
 func (s *Server) haltReflector() {
 	s.reflectorMu.Lock()

@@ -239,6 +239,7 @@ func (s *Server) executePlanStep(
 	}
 	if response != nil {
 		response.FarEndUnchecked = !certify.NeedsPairing(step.TestType)
+		response.DeviceProven = plan.Device.paired != nil // Or measureStep had none.
 	}
 	return withPacketPath(exec, response), execErr
 }
@@ -247,6 +248,9 @@ func (s *Server) executePlanStep(
 func (s *Server) measureStep(
 	runID uint64, exec testExecutor, plan *runPlan, iface string, step RunPlanStep,
 ) (*TestResultResponse, error) {
+	if err := s.proveDevice(plan, iface, step.TestType); err != nil {
+		return nil, err
+	}
 	runs := stepFrameRuns(step)
 	if len(runs) == 0 {
 		if err := s.stillAsFast(iface, plan.Link); err != nil {

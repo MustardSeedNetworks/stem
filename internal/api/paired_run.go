@@ -78,11 +78,11 @@ func (s *Server) executeOne(
 // then. The whole run keeps to both.
 type runDevice struct {
 	id string
-	// paired is nil for a run with no test that needs a session.
+	// paired is nil for a device that is not paired: only its address is known.
 	paired *pairing.DevicePairing
 }
 
-// fingerprint is the certificate the run's paired tests require, "" without one.
+// fingerprint is the certificate that every test of the run requires, "" without one.
 func (d runDevice) fingerprint() string {
 	if d.paired == nil {
 		return ""
@@ -97,15 +97,47 @@ func (s *Server) openPairedSession(
 	target runDevice, testType string, cfg *modtypes.TestConfig,
 ) (pairedSession, error) {
 	if err := s.unchanged(target); err != nil {
-		return nil, &sessionError{
-			failure: runFailure{
-				Message: "The device changed during the run.",
-				Hint:    "It was removed, or its pairing was changed. Check it on the Devices page, then run the test again.",
-			},
-			cause: "compare the device with the one the run started with: " + err.Error(),
-		}
+		return nil, deviceChanged(err)
 	}
 	return s.openSessionWith(*target.paired, testType, cfg)
+}
+
+// deviceChanged ends a step whose device is not the one the run was started for.
+func deviceChanged(err error) error {
+	return &sessionError{
+		failure: runFailure{
+			Message: "The device changed during the run.",
+			Hint:    "It was removed, or its pairing was changed. Check it on the Devices page, then run the test again.",
+		},
+		cause: "compare the device with the one the run started with: " + err.Error(),
+	}
+}
+
+// proveDevice has the reflector at peer prove that it is the one the run was started
+// for, before a test that anything at that address would answer. A session proves it for
+// the tests that have one, and a probe has just done this.
+func (s *Server) proveDevice(plan *runPlan, iface, testType string) error {
+	if plan.Device.paired == nil || plan.StartedBy.probe || certify.NeedsPairing(testType) {
+		return nil
+	}
+	if err := s.unchanged(plan.Device); err != nil {
+		return deviceChanged(err)
+	}
+	code := plan.Device.paired.At(plan.Peer)
+	if err := s.reflectorReady(context.Background(), iface, code); err != nil {
+		return sessionRefused(err, code.Address)
+	}
+	return nil
+}
+
+// reflectorReady has the reflector that code names prove itself over iface, and say that
+// it runs.
+func (s *Server) reflectorReady(ctx context.Context, iface string, code pairing.Code) error {
+	state, err := s.checkReflector(ctx, iface, code)
+	if err == nil && !state.Running {
+		return &refsession.RefusedError{Reason: refsession.ReasonIdle}
+	}
+	return err
 }
 
 // unchanged compares the pairing with the one the run started with. A device that is
@@ -128,14 +160,12 @@ func (s *Server) openSessionWith(
 	paired pairing.DevicePairing, testType string, cfg *modtypes.TestConfig,
 ) (pairedSession, error) {
 	code := paired.At(cfg.Peer)
-	dialer := &net.Dialer{}
+	dialer, err := s.dialFrom(cfg.Interface, code.Address)
+	if err != nil {
+		return nil, sessionRefused(err, code.Address)
+	}
 	request := refsession.Request{Test: refsession.TestBroadcast, RateMbps: float64(cfg.LinkBps) / bitsPerMegabit}
 	if testType == certify.TestTCPThroughput {
-		bound, err := tcptest.Dialer(cfg.Interface)
-		if err != nil {
-			return nil, err
-		}
-		dialer = bound
 		request = tcpRequest(cfg)
 	} else {
 		iface, ifaceErr := net.InterfaceByName(cfg.Interface)
@@ -174,28 +204,34 @@ func (s *Server) resolveDevice(plan *runPlan) error {
 	if err == nil {
 		plan.Device.id = target.ID
 	}
-	if !needsPairing {
-		return nil
-	}
 	if err == nil {
 		var paired pairing.DevicePairing
 		if paired, err = s.pairings.Device(target.ID); err == nil {
 			plan.Device.paired = &paired
+		} else if !needsPairing && !errors.Is(err, pairing.ErrNotPaired) {
+			// Not a device without a pairing: it must not be tested as one.
+			return pairingUnreadable(err)
 		}
 	}
 	switch {
-	case err == nil:
+	case errors.Is(err, device.ErrUnusable):
+		return s.deviceError(err) // The peer may be a paired device.
+	case err == nil, !needsPairing:
 		return nil
 	case errors.Is(err, device.ErrNotFound):
 		return apierr.Wrap(err, apierr.InvalidInput, "This test needs a paired reflector, and no device is saved at "+
 			net.JoinHostPort(plan.Peer, strconv.Itoa(int(plan.PeerPort)))+".",
 			"Save the device and pair it on the Devices page.").WithField("peer")
-	case errors.Is(err, device.ErrUnusable):
-		return s.deviceError(err)
 	default:
 		return apierr.Wrap(err, apierr.InvalidInput, "This test needs a paired reflector, and the device at "+
 			plan.Peer+" is not paired.", pairAgain).WithField("peer")
 	}
+}
+
+// pairingUnreadable refuses to test a device whose pairing is there and cannot be read.
+func pairingUnreadable(err error) error {
+	return apierr.Wrap(err, apierr.Unavailable, "Stem cannot read this device's pairing, so it was not tested.",
+		"On the Devices page, forget the pairing, then pair the device again.")
 }
 
 // sessionError is why a test had no session with the paired reflector, in words
@@ -220,13 +256,24 @@ const pairAgain = "Make a new pairing code on the reflector's Reflector page, th
 
 // sessionRefused explains a session that could not be opened.
 func sessionRefused(err error, address string) error {
+	return &sessionError{
+		failure: pairedFailure(err, address), cause: "open a session with the paired reflector: " + err.Error(),
+	}
+}
+
+// pairedFailure is why the paired reflector at address, with its session port, did not
+// do what it was asked, in words for the operator.
+func pairedFailure(err error, address string) runFailure {
 	failure := runFailure{
 		Message: "The paired reflector could not be reached.",
-		Hint: "Check that the peer is the paired reflector's address, that Stem runs there with pairing on, and that its " +
-			"firewall allows TCP to " + address + ".",
+		Hint: "Check that the peer is the paired reflector's address, that the test interface leads to it, that Stem runs " +
+			"there with pairing on, and that its firewall allows TCP to " + address + ".",
 	}
 	refused, isRefusal := errors.AsType[*refsession.RefusedError](err)
 	switch {
+	case errors.Is(err, tcptest.ErrNoAddress):
+		failure.Message = "The test interface has no IPv4 address."
+		failure.Hint = "Give it one in the reflector's network, or choose another interface, then run the test again."
 	case errors.Is(err, refsession.ErrOtherReflector):
 		host, _, _ := net.SplitHostPort(address)
 		failure.Message = "The reflector at " + host + " is not the one you paired with."
@@ -269,7 +316,7 @@ func sessionRefused(err error, address string) error {
 		failure.Message = "The reflector refused the test: " + refused.Error() + "."
 		failure.Hint = "Check that both computers run the same version of Stem."
 	}
-	return &sessionError{failure: failure, cause: "open a session with the paired reflector: " + err.Error()}
+	return failure
 }
 
 // windowRefused explains a TCP window one end does not allow.

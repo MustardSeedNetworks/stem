@@ -36,6 +36,9 @@ const (
 
 	quietLimit = 10 * time.Second
 
+	// checkEvery is how often a check is answered.
+	checkEvery = 100 * time.Millisecond
+
 	tokenSize     = 16
 	tokenLifetime = 10 * time.Second
 )
@@ -104,6 +107,7 @@ type Server struct {
 	prepare  Prepare
 	stream   Handler
 	logger   *slog.Logger
+	state    func() State
 
 	strangers *strangers
 
@@ -112,6 +116,8 @@ type Server struct {
 	mu      sync.Mutex
 	current *Session
 	revoked bool
+	// checked is when the last check was answered.
+	checked time.Time
 }
 
 // ServerConfig is what a [Server] works with.
@@ -123,14 +129,16 @@ type ServerConfig struct {
 	Stream  Handler
 	// Logger, when non-nil, hears that no connection can be accepted for now.
 	Logger *slog.Logger
+	// State is how the reflector is now. The server fills in the pairing's limit.
+	State func() State
 }
 
 // NewServer serves p's test master, one session at a time.
 func NewServer(p *pairing.Pairing, config ServerConfig) *Server {
 	return &Server{
 		pairing: p, limits: config.Limits, observer: config.Observer,
-		prepare: config.Prepare, stream: config.Stream, logger: config.Logger, strangers: &strangers{},
-		warnAfter: stillEndingAfter,
+		prepare: config.Prepare, stream: config.Stream, logger: config.Logger, state: config.State,
+		strangers: &strangers{}, warnAfter: stillEndingAfter,
 	}
 }
 
@@ -229,8 +237,8 @@ func (s *Server) handle(ctx context.Context, st *stranger) {
 // connection proved itself.
 func (s *Server) control(ctx context.Context, conn net.Conn, st *stranger, trust func()) bool {
 	kind, body, err := readMessage(conn)
-	var h hello
-	if err != nil || kind != msgHello || decodeBody(body, &h) != nil {
+	var h hello // a check has the secret in the same place
+	if err != nil || kind != msgHello && kind != msgCheck || decodeBody(body, &h) != nil {
 		return false
 	}
 	if !s.pairing.Matches(pairing.SecretFrom(h.Secret)) {
@@ -241,6 +249,10 @@ func (s *Server) control(ctx context.Context, conn net.Conn, st *stranger, trust
 		return true
 	}
 	trust()
+	if kind == msgCheck {
+		s.answerCheck(conn)
+		return true
+	}
 	if why, limit, ok := s.limits.check(h.Request); !ok {
 		_ = writeMessage(conn, msgRefused, refusal{Reason: why, Limit: limit})
 		return true
@@ -261,6 +273,25 @@ func (s *Server) control(ctx context.Context, conn net.Conn, st *stranger, trust
 	why = session.run()
 	s.clear(session, why)
 	return true
+}
+
+// answerCheck says how the reflector is, whether or not a session is in progress. One
+// that comes too soon after the last is dropped, and the test master asks again.
+func (s *Server) answerCheck(conn net.Conn) {
+	s.mu.Lock()
+	revoked, soon := s.revoked, time.Since(s.checked) < checkEvery
+	if !revoked && !soon {
+		s.checked = time.Now()
+	}
+	s.mu.Unlock()
+	switch {
+	case revoked:
+		_ = writeMessage(conn, msgRefused, refusal{Reason: ReasonRevoked})
+	case !soon:
+		state := s.state()
+		state.MaxMbps = s.limits.RateMbps
+		_ = writeMessage(conn, msgChecked, state)
+	}
 }
 
 // clear ends what is left of a session, then lets the next one start. It has no

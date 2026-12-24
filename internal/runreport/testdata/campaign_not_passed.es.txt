@@ -11,7 +11,7 @@ Dispositivo | Dirección y puerto UDP | Resultado
 4. Deleted run | 192.0.2.20:3842 | APROBADO
 5. Other version | 192.0.2.20:3842 | APROBADO
 
-Cada dispositivo se conoce solo por su dirección. Las pruebas no demuestran qué reflector respondió en ella.
+De un dispositivo que aparece abajo sin certificado del reflector solo se conoce la dirección: las pruebas no demuestran qué reflector respondió allí.
 
 ## Datos del trabajo
 Cliente: Example Clinic
@@ -35,7 +35,7 @@ Los dispositivos se probaron uno tras otro, con el mismo plan de pruebas. Al que
 ## Dispositivo 1
 [pass] APROBADO
 Nombre: Oslo
-Reflector: 192.0.2.20, puerto 3842 (solo la dirección: la prueba no demuestra qué reflector respondió)
+Dirección y puerto UDP: 192.0.2.20:3842
 Sondeos antes de la prueba: 1
 Inicio: 2026-12-22 22:01:00 UTC-07:00
 Fin: 2026-12-22 22:05:00 UTC-07:00
@@ -76,7 +76,7 @@ Un percentil, y un dato calculado a partir de uno, nunca es demasiado bajo y es 
 ## Dispositivo 2
 [fail] SIN RESPUESTA | Motivo registrado por Stem, en inglés: Nothing answered at the peer's address on the local network.
 Nombre: Bergen
-Reflector: 192.0.2.20, puerto 3842 (solo la dirección: la prueba no demuestra qué reflector respondió)
+Dirección y puerto UDP: 192.0.2.20:3842
 Sondeos antes de la prueba: 2
 Inicio: 2026-12-22 22:06:00 UTC-07:00
 Fin: 2026-12-22 22:29:00 UTC-07:00
@@ -84,7 +84,7 @@ Fin: 2026-12-22 22:29:00 UTC-07:00
 ## Dispositivo 3
 [fail] NO PROBADO | Motivo registrado por Stem, en inglés: The y1564 test needs a Pro license, and this install does not have one.
 Nombre: Tromsø
-Reflector: 192.0.2.20, puerto 3842 (solo la dirección: la prueba no demuestra qué reflector respondió)
+Dirección y puerto UDP: 192.0.2.20:3842
 Sondeos antes de la prueba: 1
 Inicio: 2026-12-22 22:06:00 UTC-07:00
 Fin: 2026-12-22 22:07:00 UTC-07:00
@@ -92,7 +92,7 @@ Fin: 2026-12-22 22:07:00 UTC-07:00
 ## Dispositivo 4
 [pass] APROBADO
 Nombre: Deleted run
-Reflector: 192.0.2.20, puerto 3842 (solo la dirección: la prueba no demuestra qué reflector respondió)
+Dirección y puerto UDP: 192.0.2.20:3842
 Sondeos antes de la prueba: 1
 Inicio: 2026-12-22 22:01:00 UTC-07:00
 Fin: 2026-12-22 22:05:00 UTC-07:00
@@ -103,7 +103,7 @@ La ejecución guardada de este dispositivo se ha eliminado, así que sus medicio
 ## Dispositivo 5
 [pass] APROBADO
 Nombre: Other version
-Reflector: 192.0.2.20, puerto 3842 (solo la dirección: la prueba no demuestra qué reflector respondió)
+Dirección y puerto UDP: 192.0.2.20:3842
 Sondeos antes de la prueba: 1
 Inicio: 2026-12-22 22:01:00 UTC-07:00
 Fin: 2026-12-22 22:05:00 UTC-07:00

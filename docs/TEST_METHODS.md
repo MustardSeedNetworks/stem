@@ -16,7 +16,10 @@ test type has no section, or when a section's verdict does not match the code
   out or on the way back. `rfc6349_throughput` measures each way by itself, but its
   delays are round trips too.
 - **Pairing.** `rfc2889_broadcast` and `rfc6349_throughput` need the device
-  at the peer's address saved and paired with its reflector. The others do not.
+  at the peer's address saved and paired with its reflector. The others do not, but
+  when that device is paired, its reflector has to prove itself with its certificate
+  before each of them too. The proof leaves by the test interface, as the test does. It
+  shows who answered just before the test, not during it.
 - **Frame size.** Counts the frame check sequence. The preamble and gap, 20 bytes
   a frame on the line, are extra.
 - **Counting.** Each frame carries a number and is counted once, however often it

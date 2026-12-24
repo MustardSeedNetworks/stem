@@ -241,17 +241,23 @@ browser. They are not carried over. If you need them, export them from
 **Devices** keeps up to 100 reflectors, each with a name, an IPv4 address and a
 UDP port. You enter them by hand: Stem does not search the network, and does not
 take host names or IPv6 addresses. A result for a saved device says which address
-answered, not which machine: nothing in a unicast test proves that.
+answered. Only for a paired device does it say which machine.
 
 The list is `devices.json` in the data directory. It survives a restart and is
 in `stem backup`; `stem restore` replaces it. If the file cannot be read, Stem
-logs `event=device.list_unusable` and refuses to use or change the list until you
-restore a backup, or stop Stem, delete the file and start Stem again.
+logs `event=device.list_unusable`, does not use or change the list, and starts no test
+until you restore a backup, or stop Stem, delete the file and start Stem again: without
+the list it cannot know which addresses belong to paired devices.
 
 **Pair** ties a device to one reflector, by the code made on the reflector's
-Reflector page. Broadcast forwarding and TCP throughput run only for a paired
-device. Pairing needs the administrator's password, and no API token can do it. The
-codes are in `session/devices/`; removing a device deletes its code.
+Reflector page. The reflector then has to prove itself with its certificate, over
+TCP port 3842, before a probe, a campaign's visit and every test. If another
+reflector answers at the address, or the paired one is stopped or has a new code, no
+test frame is sent. The result keeps the certificate's fingerprint. Stem never falls
+back to the address alone: remove the pairing to test a device by its address.
+Broadcast forwarding and TCP throughput run only for a paired device. Pairing needs
+the administrator's password, and no API token can do it. The codes are in
+`session/devices/`; removing a device deletes its code.
 
 ### Campaigns
 

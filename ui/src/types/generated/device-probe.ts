@@ -15,5 +15,6 @@ export interface DeviceProbe {
   framesSent: number;
   framesReceived: number;
   rttAvgUs?: number;
+  fingerprint?: string;
   probedAt: string;
 }

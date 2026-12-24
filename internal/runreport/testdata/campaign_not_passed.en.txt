@@ -11,7 +11,7 @@ Device | Address and UDP port | Result
 4. Deleted run | 192.0.2.20:3842 | PASS
 5. Other version | 192.0.2.20:3842 | PASS
 
-Each device is known by its address only. The tests do not prove which reflector answered there.
+A device below without a reflector certificate is known by its address only: the tests do not prove which reflector answered there.
 
 ## Job details
 Customer: Example Clinic
@@ -35,7 +35,7 @@ The devices were tested one after the other, with the same test plan. A device t
 ## Device 1
 [pass] PASS
 Name: Oslo
-Reflector: 192.0.2.20, port 3842 (address only: the test does not prove which reflector answered)
+Address and UDP port: 192.0.2.20:3842
 Probes before the test: 1
 Started: 2026-12-22 22:01:00 UTC-07:00
 Ended: 2026-12-22 22:05:00 UTC-07:00
@@ -76,7 +76,7 @@ A percentile, and a figure made from one, is never too low and is too high by 0.
 ## Device 2
 [fail] NO ANSWER | Nothing answered at the peer's address on the local network.
 Name: Bergen
-Reflector: 192.0.2.20, port 3842 (address only: the test does not prove which reflector answered)
+Address and UDP port: 192.0.2.20:3842
 Probes before the test: 2
 Started: 2026-12-22 22:06:00 UTC-07:00
 Ended: 2026-12-22 22:29:00 UTC-07:00
@@ -84,7 +84,7 @@ Ended: 2026-12-22 22:29:00 UTC-07:00
 ## Device 3
 [fail] NOT TESTED | The y1564 test needs a Pro license, and this install does not have one.
 Name: Tromsø
-Reflector: 192.0.2.20, port 3842 (address only: the test does not prove which reflector answered)
+Address and UDP port: 192.0.2.20:3842
 Probes before the test: 1
 Started: 2026-12-22 22:06:00 UTC-07:00
 Ended: 2026-12-22 22:07:00 UTC-07:00
@@ -92,7 +92,7 @@ Ended: 2026-12-22 22:07:00 UTC-07:00
 ## Device 4
 [pass] PASS
 Name: Deleted run
-Reflector: 192.0.2.20, port 3842 (address only: the test does not prove which reflector answered)
+Address and UDP port: 192.0.2.20:3842
 Probes before the test: 1
 Started: 2026-12-22 22:01:00 UTC-07:00
 Ended: 2026-12-22 22:05:00 UTC-07:00
@@ -103,7 +103,7 @@ The stored run of this device has been deleted, so its measurements are not in t
 ## Device 5
 [pass] PASS
 Name: Other version
-Reflector: 192.0.2.20, port 3842 (address only: the test does not prove which reflector answered)
+Address and UDP port: 192.0.2.20:3842
 Probes before the test: 1
 Started: 2026-12-22 22:01:00 UTC-07:00
 Ended: 2026-12-22 22:05:00 UTC-07:00
