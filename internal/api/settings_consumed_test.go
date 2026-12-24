@@ -18,6 +18,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/refsession"
 	"github.com/MustardSeedNetworks/stem/internal/services"
 	"github.com/MustardSeedNetworks/stem/internal/services/certify"
+	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 )
 
 // settingBlock is one block of a test step's config: a value for every field a
@@ -175,6 +176,41 @@ func TestSettingTableIsComplete(t *testing.T) {
 	for testType := range verdictCases() {
 		if !slices.Contains(covered, testType) {
 			t.Errorf("test type %q reads no block in the table", testType)
+		}
+	}
+}
+
+// The table of used settings has every test type and names only settings of its
+// block. A test uses none that the API refuses for it, and every other setting of
+// a block is used by one of its tests at least.
+func TestTheSettingsTableFitsTheConfigBlocks(t *testing.T) {
+	table := modtypes.TestSettings()
+	for name, block := range settingBlocks() {
+		var used []string
+		for _, testType := range block.tests {
+			checkUsedSettings(t, testType, table[testType], block)
+			used = append(used, table[testType]...)
+			delete(table, testType)
+		}
+		for setting := range block.changed {
+			if !slices.Contains(used, setting) && !slices.Contains(refusedEverywhere(), name+"."+setting) {
+				t.Errorf("no test uses %s.%s", name, setting)
+			}
+		}
+	}
+	for testType := range table {
+		t.Errorf("the table has %s, which is no test type", testType)
+	}
+}
+
+func checkUsedSettings(t *testing.T, testType string, used []string, block settingBlock) {
+	t.Helper()
+	if len(used) == 0 {
+		t.Errorf("%s is not in the table", testType)
+	}
+	for _, setting := range used {
+		if _, ok := block.changed[setting]; !ok || slices.Contains(block.refusedBy[testType], setting) {
+			t.Errorf("%s cannot use %s", testType, setting)
 		}
 	}
 }

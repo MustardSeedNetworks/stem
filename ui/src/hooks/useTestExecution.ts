@@ -21,8 +21,7 @@ import type { TrafficGenConfig } from '../components/TrafficGenConfigForm';
 import type { TSNConfig } from '../components/TSNConfigForm';
 import type { Y1564Config } from '../components/Y1564ConfigForm';
 import { useRole } from '../contexts/RoleContext';
-import { supportsFrameMix } from '../forms/frameMix';
-import { repeatsTrials } from '../forms/rfc2544Estimate';
+import { usedSettings } from '../forms/testSettings';
 import { type ApiError, failureFromResponse, toActionError } from '../lib/apiError';
 import { authFetch, useAuthStore } from '../stores/auth-store';
 import { type StopOutcome, useTestStore } from '../stores/test-store';
@@ -173,36 +172,23 @@ export function buildTestConfig(
     trafficGen: TrafficGenConfig;
   },
 ): Record<string, unknown> | undefined {
-  // The daemon refuses a mix on a test that cannot measure one, so the other
-  // tests in the same group go without it.
-  const mix = supportsFrameMix(testType);
-  const { imix, trials, ...shared } = configs.rfc2544;
-  const rfc2544 = repeatsTrials(testType) ? { ...shared, trials } : shared;
-  // Only the configuration test offers a service more than its CIR, and the
-  // daemon refuses these settings on the others.
-  const { emix, eir, policing, ...service } = configs.y1564;
-  const y1564 = ['y1564_config', 'y1564'].includes(testType)
-    ? { ...service, eir, policing }
-    : service;
-  const prefixToConfig: Record<string, Record<string, unknown>> = {
-    rfc2544: { rfc2544: mix && imix ? { ...rfc2544, imix } : rfc2544 },
-    rfc2889: { rfc2889: configs.rfc2889 },
-    pathcheck: { pathCheck: configs.pathCheck },
-    rfc6349: { rfc6349: configs.rfc6349 },
-    y1564: { y1564: mix && emix ? { ...y1564, emix } : y1564 },
+  // By prefix: the name of the config block and what the operator set in it.
+  const blocks: Record<string, [string, object]> = {
+    rfc2544: ['rfc2544', configs.rfc2544],
+    rfc2889: ['rfc2889', configs.rfc2889],
+    pathcheck: ['pathCheck', configs.pathCheck],
+    rfc6349: ['rfc6349', configs.rfc6349],
+    y1564: ['y1564', configs.y1564],
     // MEF 48/49 service activation is configured by the Y.1564 form.
-    mef: { y1564 },
-    udp_probe: { probe: configs.probe },
-    tsn: { tsn: configs.tsn },
+    mef: ['y1564', configs.y1564],
+    udp_probe: ['probe', configs.probe],
+    tsn: ['tsn', configs.tsn],
+    custom_stream: ['trafficGen', configs.trafficGen],
   };
 
-  if (testType === 'custom_stream') {
-    return { trafficGen: configs.trafficGen };
-  }
-
-  for (const [prefix, config] of Object.entries(prefixToConfig)) {
+  for (const [prefix, [name, config]] of Object.entries(blocks)) {
     if (testType.startsWith(prefix)) {
-      return config;
+      return { [name]: usedSettings(testType, config) };
     }
   }
 

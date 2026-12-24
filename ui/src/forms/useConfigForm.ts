@@ -27,12 +27,14 @@ import { valibotResolver } from '@hookform/resolvers/valibot';
 import { useEffect, useId, useRef } from 'react';
 import {
   type DefaultValues,
+  type FieldPath,
   type FieldValues,
   type Resolver,
   type UseFormReturn,
   useForm,
 } from 'react-hook-form';
 import { useFormSettingsStore } from '../stores/form-settings-store';
+import { anyUses } from './testSettings';
 
 interface UseConfigFormOptions<TConfig extends FieldValues> {
   // The schema type is intentionally unknown — valibot's GenericSchema
@@ -43,6 +45,8 @@ interface UseConfigFormOptions<TConfig extends FieldValues> {
   schema: unknown;
   config: TConfig;
   setConfig: (next: TConfig) => void;
+  /** For a form that hides the settings its selected tests do not use. */
+  selectedTests?: readonly string[];
 }
 
 /**
@@ -53,7 +57,7 @@ interface UseConfigFormOptions<TConfig extends FieldValues> {
 export function useConfigForm<TConfig extends FieldValues>(
   options: UseConfigFormOptions<TConfig>,
 ): UseFormReturn<TConfig> {
-  const { schema, config, setConfig } = options;
+  const { schema, config, setConfig, selectedTests } = options;
 
   const form = useForm<TConfig>({
     resolver: valibotResolver(schema as never) as Resolver<TConfig>,
@@ -102,6 +106,18 @@ export function useConfigForm<TConfig extends FieldValues>(
       setUsable(id, true);
     };
   }, [form, id, setUsable]);
+
+  // A refused value in a field that has just been hidden would block Run with
+  // no field to correct, so the last accepted value takes its place.
+  const { errors } = form.formState;
+  useEffect(() => {
+    if (!selectedTests) return;
+    for (const name of Object.keys(errors) as FieldPath<TConfig>[]) {
+      if (!anyUses(selectedTests, name)) {
+        form.setValue(name, config[name], { shouldValidate: true, shouldDirty: true });
+      }
+    }
+  }, [config, errors, form, selectedTests]);
 
   return form;
 }

@@ -11,7 +11,7 @@ import (
 
 // TestsAboveCIR reports whether testType is a Y.1564 test that has steps above the
 // CIR, which the EIR and policing settings are for.
-func TestsAboveCIR(testType string) bool { return testType == "y1564_config" || testType == "y1564" }
+func TestsAboveCIR(testType string) bool { return modtypes.UsesSetting(testType, "eir") }
 
 // Load is the most testType offers its service. The CIR and the EIR count frame
 // bits, so the wire carries more of them the smaller the frames are.

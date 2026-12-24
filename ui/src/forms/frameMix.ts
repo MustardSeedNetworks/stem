@@ -9,6 +9,7 @@
  */
 import type { FrameMixEntry } from '../types/generated/stats';
 import { MIN_EXTENDED_FRAME_SIZE } from './frameSizes';
+import { usesSetting } from './testSettings';
 
 export type { FrameMixEntry };
 
@@ -34,17 +35,9 @@ export const DEFAULT_EMIX: readonly FrameMixEntry[] = [
   { size: 1518, weight: 1 },
 ];
 
-/** The RFC 2544 and Y.1564 tests that can measure a mix; the rest refuse one. */
-const FRAME_MIX_TESTS = new Set([
-  'rfc2544_throughput',
-  'rfc2544_latency',
-  'y1564',
-  'y1564_config',
-  'y1564_perf',
-]);
-
+/** Whether the test can measure a mix; the daemon refuses one on the rest. */
 export function supportsFrameMix(testType: string): boolean {
-  return FRAME_MIX_TESTS.has(testType);
+  return usesSetting(testType, 'imix') || usesSetting(testType, 'emix');
 }
 
 interface SweepConfigs {

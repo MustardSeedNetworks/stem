@@ -8,6 +8,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 
 	"github.com/MustardSeedNetworks/stem/internal/services/certify"
+	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 	"github.com/MustardSeedNetworks/stem/internal/services/servicetest"
 )
 
@@ -53,7 +54,7 @@ func validateTestSettings(step RunPlanStep) error {
 // setting says and averages. The others run once: a search or a sweep decides
 // how many trials it needs.
 func RepeatsTrials(testType string) bool {
-	return testType == "rfc2544_back_to_back" || testType == "rfc2544_system_recovery"
+	return modtypes.UsesSetting(testType, "trials")
 }
 
 // checkTrials refuses a number of trials that testType would ignore (stem#2502).

@@ -14,9 +14,10 @@ import { Controller, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { type FrameMixEntry, frameMixMean, supportsFrameMix } from '../forms/frameMix';
 import { FRAME_SIZE_OPTIONS } from '../forms/frameSizes';
-import { repeatsTrials, rfc2544Seconds, searchesThroughput } from '../forms/rfc2544Estimate';
+import { rfc2544Seconds } from '../forms/rfc2544Estimate';
+import { anyUses } from '../forms/testSettings';
 import { useConfigForm } from '../forms/useConfigForm';
-import { hasGroupTests } from '../lib/testGroups';
+import { testsInGroups } from '../lib/testGroups';
 import { RFC2544ConfigSchema } from '../schemas/configs';
 import { FrameMixEditor, formatFrameMix } from './FrameMixEditor';
 import { TestSummary } from './TestSummary';
@@ -69,12 +70,13 @@ export function RFC2544ConfigForm({
   selectedTests,
 }: RFC2544ConfigFormProps): ReactElement | null {
   const { t } = useTranslation(['settings', 'help', 'common']);
-  const hasRFC2544Tests = hasGroupTests('rfc2544', selectedTests);
+  const tests = testsInGroups(['rfc2544'], selectedTests);
 
   const form = useConfigForm<RFC2544Config>({
     schema: RFC2544ConfigSchema,
     config,
     setConfig,
+    selectedTests: tests,
   });
   const {
     register,
@@ -96,7 +98,7 @@ export function RFC2544ConfigForm({
   } = useWatch({ control });
   const imix = useWatch({ control, name: 'imix' });
 
-  if (!hasRFC2544Tests) {
+  if (tests.length === 0) {
     return null;
   }
 
@@ -119,58 +121,53 @@ export function RFC2544ConfigForm({
     }
   };
 
-  const hasThroughput = selectedTests.includes('rfc2544_throughput');
-  const hasLatency = selectedTests.includes('rfc2544_latency');
-  const hasFrameLoss = selectedTests.includes('rfc2544_frame_loss');
-  const hasBackToBack = selectedTests.includes('rfc2544_back_to_back');
-  const hasSearch = selectedTests.some(searchesThroughput);
-  const hasTrials = selectedTests.some(repeatsTrials);
-  const mixRuns = imix
-    ? selectedTests.filter((id) => id === 'rfc2544_throughput' || id === 'rfc2544_latency').length
-    : 0;
+  const uses = (setting: keyof RFC2544Config): boolean => anyUses(tests, setting);
+  const mixRuns = imix ? tests.filter(supportsFrameMix).length : 0;
 
   const settings = { duration, warmup, trials, resolution, stepSize };
-  const estimatedSeconds = selectedTests
-    .filter((id) => id.startsWith('rfc2544'))
-    .reduce((sum, id) => {
-      const runs = frameSizes.length + (imix && supportsFrameMix(id) ? 1 : 0);
-      return sum + rfc2544Seconds(id, settings) * runs;
-    }, 0);
+  const estimatedSeconds = tests.reduce((sum, id) => {
+    const runs = frameSizes.length + (imix && supportsFrameMix(id) ? 1 : 0);
+    return sum + rfc2544Seconds(id, settings) * runs;
+  }, 0);
 
   return (
     <div data-testid="rfc2544-config-form" className="stack-lg">
       <FormSection title={t('testConfig.rfc2544.duration.title')}>
-        <FormField
-          label={t('testConfig.rfc2544.duration.perTest')}
-          hint={t('help:tooltips.testConfig.rfc2544.duration.perTestHelp')}
-          error={errors.duration?.message}
-        >
-          {(control) => (
-            <Input
-              {...control}
-              type="number"
-              step={1}
-              {...register('duration', { valueAsNumber: true })}
-            />
-          )}
-        </FormField>
+        {uses('duration') ? (
+          <FormField
+            label={t('testConfig.rfc2544.duration.perTest')}
+            hint={t('help:tooltips.testConfig.rfc2544.duration.perTestHelp')}
+            error={errors.duration?.message}
+          >
+            {(control) => (
+              <Input
+                {...control}
+                type="number"
+                step={1}
+                {...register('duration', { valueAsNumber: true })}
+              />
+            )}
+          </FormField>
+        ) : null}
 
-        <FormField
-          label={t('testConfig.rfc2544.duration.warmup')}
-          hint={t('help:tooltips.testConfig.rfc2544.duration.warmupHelp')}
-          error={errors.warmup?.message}
-        >
-          {(control) => (
-            <Input
-              {...control}
-              type="number"
-              step={1}
-              {...register('warmup', { valueAsNumber: true })}
-            />
-          )}
-        </FormField>
+        {uses('warmup') ? (
+          <FormField
+            label={t('testConfig.rfc2544.duration.warmup')}
+            hint={t('help:tooltips.testConfig.rfc2544.duration.warmupHelp')}
+            error={errors.warmup?.message}
+          >
+            {(control) => (
+              <Input
+                {...control}
+                type="number"
+                step={1}
+                {...register('warmup', { valueAsNumber: true })}
+              />
+            )}
+          </FormField>
+        ) : null}
 
-        {hasTrials ? (
+        {uses('trials') ? (
           <FormField
             label={t('testConfig.rfc2544.duration.trials')}
             hint={t('help:tooltips.testConfig.rfc2544.duration.trialsHelp')}
@@ -188,7 +185,7 @@ export function RFC2544ConfigForm({
         ) : null}
       </FormSection>
 
-      {hasSearch ? (
+      {uses('resolution') ? (
         <FormSection title={t('testConfig.rfc2544.throughput.title')}>
           <FormField
             label={t('testConfig.rfc2544.throughput.resolution')}
@@ -222,7 +219,7 @@ export function RFC2544ConfigForm({
         </FormSection>
       ) : null}
 
-      {hasFrameLoss ? (
+      {uses('stepSize') ? (
         <FormSection title={t('testConfig.rfc2544.frameLoss.title')}>
           <FormField
             label={t('testConfig.rfc2544.frameLoss.stepSize')}
@@ -264,7 +261,7 @@ export function RFC2544ConfigForm({
         </div>
       </FormField>
 
-      {hasThroughput || hasLatency ? (
+      {uses('imix') ? (
         <Controller
           control={control}
           name="imix"
@@ -278,13 +275,13 @@ export function RFC2544ConfigForm({
         <div>
           {t('testConfig.common.selectedTests')}:{' '}
           {[
-            hasThroughput && t('testConfig.rfc2544.tests.throughput'),
-            hasLatency && t('testConfig.rfc2544.tests.latency'),
-            hasFrameLoss && t('testConfig.rfc2544.tests.frameLoss'),
-            hasBackToBack && t('testConfig.rfc2544.tests.backToBack'),
-            selectedTests.includes('rfc2544_system_recovery') &&
+            tests.includes('rfc2544_throughput') && t('testConfig.rfc2544.tests.throughput'),
+            tests.includes('rfc2544_latency') && t('testConfig.rfc2544.tests.latency'),
+            tests.includes('rfc2544_frame_loss') && t('testConfig.rfc2544.tests.frameLoss'),
+            tests.includes('rfc2544_back_to_back') && t('testConfig.rfc2544.tests.backToBack'),
+            tests.includes('rfc2544_system_recovery') &&
               t('testConfig.rfc2544.tests.systemRecovery'),
-            selectedTests.includes('rfc2544_reset') && t('testConfig.rfc2544.tests.reset'),
+            tests.includes('rfc2544_reset') && t('testConfig.rfc2544.tests.reset'),
           ]
             .filter(Boolean)
             .join(', ')}
@@ -300,13 +297,15 @@ export function RFC2544ConfigForm({
             })}
           </div>
         ) : null}
-        <div>
-          {warmup > 0
-            ? t('testConfig.rfc2544.summary.durationWithWarmup', { duration, warmup })
-            : t('testConfig.rfc2544.summary.duration', { duration })}
-        </div>
-        {hasTrials ? <div>{t('testConfig.rfc2544.summary.trials', { trials })}</div> : null}
-        {hasSearch ? (
+        {uses('duration') ? (
+          <div>
+            {uses('warmup') && warmup > 0
+              ? t('testConfig.rfc2544.summary.durationWithWarmup', { duration, warmup })
+              : t('testConfig.rfc2544.summary.duration', { duration })}
+          </div>
+        ) : null}
+        {uses('trials') ? <div>{t('testConfig.rfc2544.summary.trials', { trials })}</div> : null}
+        {uses('resolution') ? (
           <div>{t('testConfig.rfc2544.summary.throughput', { resolution, maxLoss })}</div>
         ) : null}
         <div className="pt-tight border-t border-surface-border mt-tight">

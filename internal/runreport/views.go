@@ -13,10 +13,12 @@ const defaultSetting = "setting.default"
 func phasesOf(testType string) []phase {
 	trial := []setting{
 		{block: "rfc2544", name: "duration", label: "trialTime", unit: seconds, zero: defaultSetting},
-		{block: "rfc2544", name: "warmup", unit: seconds, zero: defaultSetting},
+		{block: "rfc2544", name: "warmup", unit: seconds},
 	}
 	resolution := setting{block: "rfc2544", name: "resolution", unit: "percent", zero: defaultSetting}
 	trials := setting{block: "rfc2544", name: "trials", unit: "none", zero: defaultSetting}
+	targetRate := setting{block: "pathCheck", name: "targetRateMbps", unit: "mbps", zero: defaultSetting}
+	segment := setting{block: "pathCheck", name: "mss", unit: "bytes", zero: defaultSetting}
 	switch testType {
 	case "rfc2544_throughput":
 		return []phase{{testType: testType, settings: append(trial, resolution), show: showThroughput}}
@@ -38,17 +40,15 @@ func phasesOf(testType string) []phase {
 	case tcpTest:
 		return []phase{{testType: testType, settings: tcpSettings(), show: showTCP}}
 	case "pathcheck_throughput":
-		return []phase{{testType: testType, settings: append(
-			pathSettings(),
-			setting{
-				block: "pathCheck",
-				name:  "duration",
-				unit:  seconds,
-				zero:  defaultSetting,
-			},
-		), show: showPathThroughput}}
+		return []phase{{testType: testType, settings: []setting{
+			targetRate,
+			{block: "pathCheck", name: "rwndSize", unit: "bytes", zero: defaultSetting},
+			{block: "pathCheck", name: "parallelStreams", unit: "none", zero: defaultSetting},
+			segment,
+			{block: "pathCheck", name: "duration", unit: seconds, zero: defaultSetting},
+		}, show: showPathThroughput}}
 	case "pathcheck_rtt":
-		return []phase{{testType: testType, settings: pathSettings(), show: showPathRTT}}
+		return []phase{{testType: testType, settings: []setting{targetRate, segment}, show: showPathRTT}}
 	case "udp_probe":
 		return []phase{{testType: testType, settings: []setting{
 			{block: "probe", name: "frameSize", unit: "bytes", zero: defaultSetting},
@@ -132,14 +132,5 @@ func switchSettings() []setting {
 		{block: "rfc2889", name: "frameSize", unit: "bytes", zero: defaultSetting},
 		{block: "rfc2889", name: "duration", label: "trialTime", unit: seconds, zero: defaultSetting},
 		{block: "rfc2889", name: "warmup", unit: seconds},
-	}
-}
-
-func pathSettings() []setting {
-	return []setting{
-		{block: "pathCheck", name: "targetRateMbps", unit: "mbps", zero: defaultSetting},
-		{block: "pathCheck", name: "rwndSize", unit: "bytes", zero: defaultSetting},
-		{block: "pathCheck", name: "parallelStreams", unit: "none", zero: defaultSetting},
-		{block: "pathCheck", name: "mss", unit: "bytes", zero: defaultSetting},
 	}
 }

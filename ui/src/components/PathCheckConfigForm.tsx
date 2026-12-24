@@ -13,10 +13,11 @@ import type { ReactElement } from 'react';
 import { useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { useTestLink } from '../contexts/LinkSpeedContext';
+import { anyUses } from '../forms/testSettings';
 import { useConfigForm } from '../forms/useConfigForm';
 import { useLoweredDefault } from '../forms/useLoweredDefault';
 import { highestSegmentMbps, isAbove, shownMbps } from '../lib/linkLimits';
-import { hasGroupTests } from '../lib/testGroups';
+import { testsInGroups } from '../lib/testGroups';
 import { PathCheckConfigSchema } from '../schemas/configs';
 import { NumberSelectField } from './ConfigFormFields';
 import { RateLimit } from './RateLimit';
@@ -73,12 +74,13 @@ export function PathCheckConfigForm({
   setConfig,
   selectedTests,
 }: PathCheckConfigFormProps): ReactElement | null {
-  const hasPathCheckTests = hasGroupTests('pathCheck', selectedTests);
+  const tests = testsInGroups(['pathCheck'], selectedTests);
 
   const form = useConfigForm<PathCheckConfig>({
     schema: PathCheckConfigSchema,
     config,
     setConfig,
+    selectedTests: tests,
   });
   const {
     register,
@@ -98,7 +100,7 @@ export function PathCheckConfigForm({
   const limit = link === undefined ? undefined : highestSegmentMbps(link, mss);
   useLoweredDefault(form, 'targetRateMbps', defaultPathCheckConfig.targetRateMbps, limit);
 
-  if (!hasPathCheckTests) {
+  if (tests.length === 0) {
     return null;
   }
 
@@ -107,8 +109,7 @@ export function PathCheckConfigForm({
       ? t('linkSpeed.above', { mbps: shownMbps(limit) })
       : undefined;
 
-  const hasThroughput = selectedTests.includes('pathcheck_throughput');
-  const hasRTT = selectedTests.includes('pathcheck_rtt');
+  const uses = (setting: keyof PathCheckConfig): boolean => anyUses(tests, setting);
 
   const bdp = (targetRateMbps * 1000000 * maxRTTMs) / 8000;
   const bdpFormatted = formatBDP(bdp);
@@ -170,20 +171,22 @@ export function PathCheckConfigForm({
 
         <FormSection title={t('testConfig.pathCheck.tcp.title')}>
           <div className="grid gap-default sm:grid-cols-2">
-            <FormField
-              label={t('testConfig.pathCheck.tcp.rwnd')}
-              hint={t('help:tooltips.testConfig.pathCheck.tcp.rwndHelp')}
-              error={errors.rwndSize?.message}
-            >
-              {(control) => (
-                <Input
-                  {...control}
-                  type="number"
-                  step={1024}
-                  {...register('rwndSize', { valueAsNumber: true })}
-                />
-              )}
-            </FormField>
+            {uses('rwndSize') ? (
+              <FormField
+                label={t('testConfig.pathCheck.tcp.rwnd')}
+                hint={t('help:tooltips.testConfig.pathCheck.tcp.rwndHelp')}
+                error={errors.rwndSize?.message}
+              >
+                {(control) => (
+                  <Input
+                    {...control}
+                    type="number"
+                    step={1024}
+                    {...register('rwndSize', { valueAsNumber: true })}
+                  />
+                )}
+              </FormField>
+            ) : null}
 
             <NumberSelectField
               control={control}
@@ -198,45 +201,49 @@ export function PathCheckConfigForm({
             />
           </div>
 
-          <div className="grid gap-default sm:grid-cols-2">
-            <FormField
-              label={t('testConfig.pathCheck.tcp.streams')}
-              hint={t('help:tooltips.testConfig.pathCheck.tcp.streamsHelp')}
-              error={errors.parallelStreams?.message}
-            >
-              {(control) => (
-                <Input
-                  {...control}
-                  type="number"
-                  step={1}
-                  {...register('parallelStreams', { valueAsNumber: true })}
-                />
-              )}
-            </FormField>
-          </div>
+          {uses('parallelStreams') ? (
+            <div className="grid gap-default sm:grid-cols-2">
+              <FormField
+                label={t('testConfig.pathCheck.tcp.streams')}
+                hint={t('help:tooltips.testConfig.pathCheck.tcp.streamsHelp')}
+                error={errors.parallelStreams?.message}
+              >
+                {(control) => (
+                  <Input
+                    {...control}
+                    type="number"
+                    step={1}
+                    {...register('parallelStreams', { valueAsNumber: true })}
+                  />
+                )}
+              </FormField>
+            </div>
+          ) : null}
         </FormSection>
 
-        <FormField
-          label={t('testConfig.pathCheck.tcp.duration')}
-          hint={t('help:tooltips.testConfig.pathCheck.tcp.durationHelp')}
-          error={errors.duration?.message}
-        >
-          {(control) => (
-            <Input
-              {...control}
-              type="number"
-              step={1}
-              {...register('duration', { valueAsNumber: true })}
-            />
-          )}
-        </FormField>
+        {uses('duration') ? (
+          <FormField
+            label={t('testConfig.pathCheck.tcp.duration')}
+            hint={t('help:tooltips.testConfig.pathCheck.tcp.durationHelp')}
+            error={errors.duration?.message}
+          >
+            {(control) => (
+              <Input
+                {...control}
+                type="number"
+                step={1}
+                {...register('duration', { valueAsNumber: true })}
+              />
+            )}
+          </FormField>
+        ) : null}
 
         <TestSummary>
           <div>
             {t('testConfig.common.selectedTests')}:{' '}
             {[
-              hasThroughput && t('testConfig.pathCheck.tests.throughput'),
-              hasRTT && t('testConfig.pathCheck.tests.rtt'),
+              tests.includes('pathcheck_throughput') && t('testConfig.pathCheck.tests.throughput'),
+              tests.includes('pathcheck_rtt') && t('testConfig.pathCheck.tests.rtt'),
             ]
               .filter(Boolean)
               .join(', ')}
@@ -245,14 +252,18 @@ export function PathCheckConfigForm({
           <div>{t('testConfig.pathCheck.summary.rtt', { min: minRTTMs, max: maxRTTMs })}</div>
           <div>
             {t('testConfig.pathCheck.summary.bdp', { bdp: bdpFormatted })}
-            {rwndSize * parallelStreams < bdp ? (
+            {uses('rwndSize') && rwndSize * parallelStreams < bdp ? (
               <span className="text-status-warning ml-inline">
                 {t('testConfig.pathCheck.summary.rwndBelowBdp')}
               </span>
             ) : null}
           </div>
-          <div>{t('testConfig.pathCheck.summary.streams', { streams: parallelStreams })}</div>
-          <div>{t('testConfig.pathCheck.summary.duration', { duration })}</div>
+          {uses('parallelStreams') ? (
+            <div>{t('testConfig.pathCheck.summary.streams', { streams: parallelStreams })}</div>
+          ) : null}
+          {uses('duration') ? (
+            <div>{t('testConfig.pathCheck.summary.duration', { duration })}</div>
+          ) : null}
         </TestSummary>
       </div>
     </div>

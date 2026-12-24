@@ -241,7 +241,7 @@ describe('handleStartTest', () => {
     );
 
     const { rfc2544Config, trafficGenConfig } = useTestStore.getState();
-    const { trials: _trials, ...throughput } = rfc2544Config;
+    const { trials: _trials, stepSize: _stepSize, ...throughput } = rfc2544Config;
     expect(postedBody('/api/v1/test/start')).toEqual({
       interface: 'eth1',
       peer: '10.0.0.9',

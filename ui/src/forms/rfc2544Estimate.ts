@@ -13,22 +13,6 @@ const BURST_SEARCH_SECONDS = 8 * 3;
 const OVERLOAD_SECONDS = 60;
 const RESET_WAIT_SECONDS = 300;
 
-/**
- * Whether a test runs as often as its trials setting says and averages. The
- * daemon refuses the setting on the others.
- */
-export function repeatsTrials(testType: string): boolean {
-  return testType === 'rfc2544_back_to_back' || testType === 'rfc2544_system_recovery';
-}
-
-/**
- * Whether a test begins with a throughput search and so uses the search's
- * resolution and maximum loss.
- */
-export function searchesThroughput(testType: string): boolean {
-  return ['rfc2544_throughput', 'rfc2544_system_recovery', 'rfc2544_reset'].includes(testType);
-}
-
 /** About how long one frame size of a test takes. */
 export function rfc2544Seconds(testType: string, c: TrialSettings): number {
   const trial = c.duration + c.warmup;

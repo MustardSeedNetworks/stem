@@ -113,8 +113,12 @@ jobs:
           - 'docs/openapi-source.yaml'
           - 'docs/openapi.yaml'
           - 'docs/schemas/**'
+          - 'internal/services/modtypes/test_settings.json'
         frontend:
           - 'ui/**'
+          # The UI imports these from the Go packages that share them.
+          - 'internal/i18n/locales/**'
+          - 'internal/services/modtypes/test_settings.json'
         c:
           - 'src/**'
           - 'include/**'

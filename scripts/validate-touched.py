@@ -67,8 +67,12 @@ UI_SOURCE_SUFFIXES = {".ts", ".tsx", ".css", ".json"}
 VITEST = ["node", "--disable-warning=DEP0205", "./node_modules/vitest/vitest.mjs"]
 
 # The locale catalogues live with the Go i18n package; the UI imports them as
-# @locales.
-UI_INPUTS = ("ui/src/*", "internal/i18n/locales/*")
+# @locales. It shares the table of the settings each test uses with modtypes.
+UI_INPUTS = (
+    "ui/src/*",
+    "internal/i18n/locales/*",
+    "internal/services/modtypes/test_settings.json",
+)
 
 
 def matches_any(path: str, patterns: tuple[str, ...]) -> bool:
