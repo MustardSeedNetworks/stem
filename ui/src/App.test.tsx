@@ -2,8 +2,9 @@
  * App.test.tsx — the signed-in app as one piece: every route inside the real
  * shell, with only the daemon's answers stood in for.
  */
-import { QueryClientProvider } from '@tanstack/react-query';
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { renderSettled } from '@mustardseednetworks/ui-shared/test/renderSettled';
+import { notifyManager, QueryClientProvider } from '@tanstack/react-query';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
 import i18n from './i18n';
@@ -12,6 +13,10 @@ import { useAuthStore } from './stores/auth-store';
 import { useShellStore } from './stores/shell-store';
 
 vi.mock('./utils/logger', () => ({ logError: vi.fn(), logWarn: vi.fn() }));
+
+// React Query hands results over on a zero timer, which act() does not wait for
+// and renderSettled cannot see.
+notifyManager.setScheduler(queueMicrotask);
 
 type Answer = () => Promise<Response>;
 
@@ -63,15 +68,12 @@ function everyCall(answer: Answer): void {
 async function open(path: string, role: 'reflector' | 'test_master' = 'test_master') {
   localStorage.setItem('stem-role', role);
   window.history.replaceState(null, '', path);
-  render(
+  await renderSettled(
     <QueryClientProvider client={getQueryClient()}>
       <App />
     </QueryClientProvider>,
   );
-  const title = await screen.findByTestId('page-header-title');
-  // React Query hands its answers on in a timer; let the first round land.
-  await act(() => new Promise<void>((resolve) => setTimeout(resolve)));
-  return title;
+  return screen.getByTestId('page-header-title');
 }
 
 const rail = () => within(screen.getByTestId('desktop-sidebar'));
