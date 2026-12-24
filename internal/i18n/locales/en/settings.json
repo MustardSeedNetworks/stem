@@ -115,6 +115,21 @@
       "unsettled": "An update to {{to}} is under way since {{at}}.",
       "not_taken": "The last update request was dropped, {{at}}: nothing on this computer picked it up within 10 minutes. You can ask for it again here."
     },
+    "undone": {
+      "title": "The update to {{version}} was undone on {{time}}",
+      "cause": {
+        "start_limit": "{{version}} was still updating its database after 30 minutes, so Stem went back to the release from before, with its data. Nothing was wrong with {{version}}: the database is large. Install it by hand, where nothing limits the time: stop the service, install the package, start Stem and let it finish.",
+        "start_silent": "{{version}} stopped getting on while it updated its database, so Stem went back to the release from before, with its data.",
+        "cut_short": "The update was cut off before {{version}} was running, by a power failure for example, so Stem went back to the release from before, with its data.",
+        "failed": "{{version}} did not start as it should, so Stem went back to the release from before, with its data."
+      },
+      "waitsForNewer": "Automatic updates leave {{version}} alone until a newer release is out, even if it fixes a security problem. Install tries it at once.",
+      "waitsUntil": "Automatic updates leave {{version}} alone until {{until}}, even if it fixes a security problem. Install tries it at once.",
+      "triedAgain": "The next automatic update tries {{version}} again. Install tries it at once.",
+      "onRequestOnly": "Stem does not try {{version}} again by itself. Install does.",
+      "log": "The last lines {{version}} wrote to its log",
+      "logFailed": "Those log lines could not be loaded: {{reason}}"
+    },
     "cutShort": "An update was cut off",
     "cutShortDesc": "The update to {{to}} did not finish. Stem finishes it, or puts the previous version back, a few minutes after this computer starts the next time. To do it now, run \"sudo stem update\" on it (on Windows, \"stem update\" as administrator).",
     "rollback": "Roll back to {{version}}",

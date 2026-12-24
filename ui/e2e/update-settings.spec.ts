@@ -265,3 +265,90 @@ test.describe('Roll back an update', () => {
     expect(stepUpToken).not.toBeNull();
   });
 });
+
+test.describe('An update that was undone', () => {
+  test.beforeEach(async ({ page }) => {
+    await skipSetupWizard(page);
+  });
+
+  const undoneState = {
+    ...offState,
+    settings: { mode: 'automatic', source: 'github' },
+    availability: {
+      checkedAt: '2026-12-16T12:00:00Z',
+      running: '0.45.1',
+      latest: '0.46.0',
+      available: true,
+    },
+  };
+  const undone = { version: '0.46.0', at: '2026-12-16T03:10:00Z' };
+
+  for (const { cause, over, says, next } of [
+    {
+      cause: 'start_limit',
+      over: { held: true },
+      says: 'Install it by hand',
+      next: 'until a newer release is out',
+    },
+    {
+      cause: 'start_silent',
+      over: { held: true },
+      says: 'stopped getting on',
+      next: 'until a newer release is out',
+    },
+    { cause: 'cut_short', over: { held: false }, says: 'was cut off', next: 'tries 0.46.0 again' },
+    {
+      cause: 'failed',
+      over: { held: true, until: '2026-12-23T03:10:00Z' },
+      says: 'did not start as it should',
+      next: '2026',
+    },
+  ]) {
+    test(`says why and what comes next: ${cause}`, async ({ page }) => {
+      await page.route('**/api/v1/update', (route) =>
+        route.fulfill({ json: { ...undoneState, undone: { ...undone, cause, ...over } } }),
+      );
+      await page.route('**/api/v1/update/undone/log', (route) =>
+        route.fulfill({ json: { lines: ['opening the database', '<b>out of memory</b>'] } }),
+      );
+      await page.goto('/');
+      await rail(page, 'rail-settings').click();
+      await openSettingsTab(page, 'License & updates');
+
+      await expect(page.getByTestId('undone-update-cause')).toContainText(says);
+      await expect(page.getByTestId('undone-update-next')).toContainText(next);
+      await expect(page.getByTestId('undone-update-log')).toContainText('<b>out of memory</b>');
+      await expect(page.getByTestId('undone-update-log').locator('b')).toHaveCount(0);
+    });
+  }
+
+  test('Install ends the hold', async ({ page }) => {
+    const held = { ...undoneState, undone: { ...undone, cause: 'start_limit', held: true } };
+    let installed = false;
+    await page.route('**/api/v1/update', (route) =>
+      route.fulfill({ json: installed ? { ...held, undone: null } : held }),
+    );
+    await page.route('**/api/v1/update/undone/log', (route) =>
+      route.fulfill({ json: { lines: [] } }),
+    );
+    await page.route('**/api/v1/update/install', (route) => {
+      installed = true;
+      return route.fulfill({ status: 202, json: { ...held, pendingAction: 'install' } });
+    });
+    await page.goto('/');
+    await rail(page, 'rail-settings').click();
+    await openSettingsTab(page, 'License & updates');
+    await expect(page.getByTestId('undone-update')).toBeVisible();
+
+    await page.getByTestId('settings-update-install').click();
+    await page.getByTestId('settings-update-install-password').fill(TEST_CREDENTIALS.password);
+    await page.getByTestId('settings-update-install-confirm').click();
+    await expect(page.getByTestId('settings-update-pending')).toBeVisible();
+
+    await page.reload();
+    await rail(page, 'rail-settings').click();
+    await openSettingsTab(page, 'License & updates');
+    await expect(page.getByTestId('settings-update-mode-automatic')).toBeChecked();
+    await expect(page.getByTestId('undone-update')).toHaveCount(0);
+  });
+});

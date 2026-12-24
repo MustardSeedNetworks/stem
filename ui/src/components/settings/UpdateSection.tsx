@@ -22,6 +22,7 @@ import { type ApiError, failureFromResponse, toActionError } from '../../lib/api
 import { authFetch } from '../../stores/auth-store';
 import type { Status, UpdateSettings, UpdateState } from '../../types/generated/update-state';
 import { ActionErrorNotice } from '../ActionErrorNotice';
+import { UndoneUpdateSection } from './UndoneUpdateSection';
 import { UpdateChangelog } from './UpdateChangelog';
 import { UpdateStepUpDialog } from './UpdateStepUpDialog';
 
@@ -38,6 +39,63 @@ const modes: readonly Mode[] = ['off', 'check', 'automatic'];
 
 function isMode(value: string): value is Mode {
   return (modes as readonly string[]).includes(value);
+}
+
+// The undone notice says the same and more, so the attempt that led to it, or
+// that passed the release over since, is not repeated below it.
+function attemptBesideUndone({ lastAttempt, undone }: UpdateState): Status | null {
+  const told = lastAttempt?.outcome === 'held' || lastAttempt?.cause !== undefined;
+  return told && lastAttempt?.to === undone?.version ? null : lastAttempt;
+}
+
+function LastAttempt({ attempt }: { attempt: Status | null }): ReactElement | null {
+  const { t } = useTranslation('settings');
+  const locale = useLocale();
+  if (attempt === null) {
+    return null;
+  }
+
+  // outcomeText says how the last update attempt ended. The
+  // daemon sends an outcome the UI does not know only if the two disagree; it
+  // is shown as is.
+  const outcomeText = (): string => {
+    const vars = {
+      from: attempt.from,
+      to: attempt.to ?? '',
+      at: new Date(attempt.at).toLocaleString(locale),
+    };
+    switch (attempt.outcome) {
+      case 'installed':
+        return t('update.outcome.installed', vars);
+      case 'up_to_date':
+        return t('update.outcome.up_to_date', vars);
+      case 'rolled_back':
+        return t('update.outcome.rolled_back', vars);
+      case 'failed':
+        return t('update.outcome.failed', vars);
+      case 'run_active':
+        return t('update.outcome.run_active', vars);
+      case 'reverted':
+        return t('update.outcome.reverted', vars);
+      case 'rollback_refused':
+        return t('update.outcome.rollback_refused', vars);
+      case 'held':
+        return t('update.outcome.held', vars);
+      case 'unsettled':
+        return t('update.outcome.unsettled', vars);
+      case 'not_taken':
+        return t('update.outcome.not_taken', vars);
+      default:
+        return attempt.outcome;
+    }
+  };
+
+  return (
+    <p className="text-xs text-text-muted" data-testid="settings-update-last-attempt">
+      {outcomeText()}
+      {attempt.error ? ` ${attempt.error}` : ''}
+    </p>
+  );
 }
 
 export function UpdateSection(): ReactElement {
@@ -87,41 +145,6 @@ export function UpdateSection(): ReactElement {
       setActionError(toActionError(thrown));
     } finally {
       setBusy(false);
-    }
-  };
-
-  // outcomeText says how the last update attempt ended. The
-  // daemon sends an outcome the UI does not know only if the two disagree; it
-  // is shown as is.
-  const outcomeText = (attempt: Status): string => {
-    const vars = {
-      from: attempt.from,
-      to: attempt.to ?? '',
-      at: new Date(attempt.at).toLocaleString(locale),
-    };
-    switch (attempt.outcome) {
-      case 'installed':
-        return t('settings:update.outcome.installed', vars);
-      case 'up_to_date':
-        return t('settings:update.outcome.up_to_date', vars);
-      case 'rolled_back':
-        return t('settings:update.outcome.rolled_back', vars);
-      case 'failed':
-        return t('settings:update.outcome.failed', vars);
-      case 'run_active':
-        return t('settings:update.outcome.run_active', vars);
-      case 'reverted':
-        return t('settings:update.outcome.reverted', vars);
-      case 'rollback_refused':
-        return t('settings:update.outcome.rollback_refused', vars);
-      case 'held':
-        return t('settings:update.outcome.held', vars);
-      case 'unsettled':
-        return t('settings:update.outcome.unsettled', vars);
-      case 'not_taken':
-        return t('settings:update.outcome.not_taken', vars);
-      default:
-        return attempt.outcome;
     }
   };
 
@@ -215,6 +238,9 @@ export function UpdateSection(): ReactElement {
                 {settings.source}
               </span>
             </div>
+            {state.undone && (
+              <UndoneUpdateSection undone={state.undone} mode={settings.mode ?? 'off'} />
+            )}
             {settings.mode !== null && settings.mode !== 'off' && (
               <div className="stack-sm" data-testid="settings-update-availability">
                 <p className="text-sm">
@@ -289,12 +315,7 @@ export function UpdateSection(): ReactElement {
                 )}
               </div>
             )}
-            {attempt && (
-              <p className="text-xs text-text-muted" data-testid="settings-update-last-attempt">
-                {outcomeText(attempt)}
-                {attempt.error ? ` ${attempt.error}` : ''}
-              </p>
-            )}
+            <LastAttempt attempt={attemptBesideUndone(state)} />
           </>
         ) : (
           !loadError && (
