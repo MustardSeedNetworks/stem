@@ -4,6 +4,7 @@ package servicetest
 
 import (
 	"github.com/MustardSeedNetworks/stem/internal/packetpath"
+	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 	"github.com/MustardSeedNetworks/stem/internal/services/orchestrator/dataplane"
 )
 
@@ -20,5 +21,7 @@ type ServiceDataplane interface {
 	RunMEFFullTest(cfg *dataplane.MEFConfig) (*dataplane.MEFConfigResult, *dataplane.MEFPerfResult, error)
 	Cancel()
 	PacketPath() (packetpath.PacketPath, bool)
+	// TagsSeen compares the VLAN tags since the last Configure.
+	TagsSeen() modtypes.TagsSeen
 	Close()
 }

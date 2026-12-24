@@ -30,9 +30,13 @@ static stem_rfc2544_init_result_t stem_rfc2544_initialize(const char *interface)
 import "C"
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"sync"
+	"sync/atomic"
+	"syscall"
+	"time"
 	"unsafe"
 
 	"github.com/MustardSeedNetworks/stem/internal/packetpath"
@@ -41,6 +45,9 @@ import (
 
 const (
 	interfaceNameMax = 63
+
+	// tagTypeShift is where a tag on the wire says that it is one, in the C code's form.
+	tagTypeShift = 16
 )
 
 // ErrNotSupported is defined for interface parity across build targets.
@@ -58,6 +65,12 @@ type Context struct {
 	frameMix  []modtypes.FrameMixEntry
 	// initialUserNS is read once: a process never changes user namespace.
 	initialUserNS bool
+	// releaseTags lets the card take VLAN tags out again, nil when it was not stopped;
+	// cardStripsTags says that it could not be.
+	releaseTags    func()
+	cardStripsTags bool
+	// endWait ends the wait for the card's link, nil while there is none.
+	endWait atomic.Pointer[context.CancelCauseFunc]
 }
 
 // NewContext creates a new RFC2544 test context.
@@ -110,10 +123,21 @@ func (c *Context) Configure(cfg *Config) error {
 		ccfg.loss_step_pct = C.double(cfg.LossStepPct)
 	}
 
+	ccfg.force_packet = C.bool(c.cardStripsTags)
 	if ret := C.rfc2544_configure(c.ctx, ccfg); ret < 0 {
 		return fmt.Errorf("configure failed: %d", ret)
 	}
-	peer, err := resolvePeer(cfg.Interface, cfg.Peer, cfg.PeerPort)
+	if ret := C.rfc2544_set_vlan(c.ctx, C.uint16_t(cfg.VLAN.ID), C.uint8_t(cfg.VLAN.Priority)); ret < 0 {
+		return fmt.Errorf("configure VLAN %d with priority %d failed: %d", cfg.VLAN.ID, cfg.VLAN.Priority, ret)
+	}
+	if err := c.setPeer(cfg); err != nil {
+		return err
+	}
+	return c.keepTags(cfg, ccfg)
+}
+
+func (c *Context) setPeer(cfg *Config) error {
+	peer, err := c.waitForPeer(cfg)
 	if err != nil {
 		return err
 	}
@@ -122,8 +146,117 @@ func (c *Context) Configure(cfg *Config) error {
 		C.uint16_t(peer.sourcePort), C.uint16_t(peer.remotePort)); ret < 0 {
 		return fmt.Errorf("configure peer failed: %d", ret)
 	}
-
 	return nil
+}
+
+// linkAskEvery is how long a test waits between two searches for its peer.
+const linkAskEvery = 250 * time.Millisecond
+
+// waitForPeer finds the peer. While the port's link comes back from a restart that Stem
+// caused, a search that fails is repeated: a switch may hold a port that comes up from
+// the network for 30 seconds (IEEE 802.1D), and what is sent then is lost.
+func (c *Context) waitForPeer(cfg *Config) (resolvedPeer, error) {
+	ctx, endWait := c.cancelable()
+	defer endWait()
+	waiting := false
+	// Nobody hears the question whether the address is free while a switch holds the port.
+	addressAsked := cfg.VLAN.Source == "" || cfg.VLAN.SourceIsFree() || !linkReturns(cfg)
+	defer func() {
+		if waiting {
+			cfg.VLAN.OnWait(false)
+		}
+	}()
+	for {
+		peer, err := findPeer(cfg)
+		if ctx.Err() != nil {
+			return resolvedPeer{}, context.Cause(ctx)
+		}
+		if err == nil && !addressAsked {
+			addressAsked = true
+			continue
+		}
+		if err == nil {
+			cfg.VLAN.SetSourceFree()
+			return peer, nil
+		}
+		if isFinal(err) || !linkReturns(cfg) {
+			return peer, err
+		}
+		if !waiting && cfg.VLAN.OnWait != nil {
+			waiting = true
+			cfg.VLAN.OnWait(true)
+		}
+		select {
+		case <-ctx.Done():
+			return resolvedPeer{}, context.Cause(ctx)
+		case <-time.After(linkAskEvery):
+		}
+	}
+}
+
+func linkReturns(cfg *Config) bool {
+	return cfg.VLAN.Card != nil && cfg.VLAN.Card.LinkReturns(cfg.Interface) > 0
+}
+
+// isFinal says whether asking for the peer again would change nothing.
+func isFinal(err error) bool {
+	_, taken := errors.AsType[*AddressTakenError](err)
+	return taken || errors.Is(err, ErrNotPromiscuous)
+}
+
+// cancelable is a context that Cancel ends, and that has ended if it did before.
+func (c *Context) cancelable() (context.Context, func()) {
+	ctx, endWait := context.WithCancelCause(context.Background())
+	c.endWait.Store(&endWait)
+	if bool(C.rfc2544_is_cancelled(c.ctx)) {
+		endWait(ErrCancelled)
+	}
+	return ctx, func() {
+		c.endWait.Store(nil)
+		endWait(nil)
+	}
+}
+
+// keepTags stops the card from taking the tags out of the answers, if the test runs over
+// XDP, and gives XDP up when that does not work. The peer is known by then: XDP needs it.
+// It is asked for again afterwards, as the link may have restarted.
+func (c *Context) keepTags(cfg *Config, ccfg *C.rfc2544_config_t) error {
+	if !cfg.VLAN.Tagged() || c.releaseTags != nil || c.cardStripsTags {
+		return nil
+	}
+	if ret := C.rfc2544_prepare_platform(c.ctx); ret < 0 {
+		return fmt.Errorf("prepare the packet path: %w", syscall.Errno(-ret))
+	}
+	var path C.stem_packet_path_t
+	C.rfc2544_get_packet_path(c.ctx, &path)
+	if path.path != C.STEM_PATH_XDP {
+		return nil
+	}
+	if cfg.VLAN.Card != nil {
+		release, err := c.keepOnCard(cfg)
+		if err == nil {
+			c.releaseTags = release
+			return c.setPeer(cfg)
+		}
+		if errors.Is(err, ErrCancelled) {
+			return err
+		}
+	}
+	c.cardStripsTags, ccfg.force_packet = true, true
+	if ret := C.rfc2544_configure(c.ctx, ccfg); ret < 0 {
+		return fmt.Errorf("configure failed: %d", ret)
+	}
+	return c.setPeer(cfg)
+}
+
+// keepOnCard may wait seconds for the card's link, which a cancel ends.
+func (c *Context) keepOnCard(cfg *Config) (func(), error) {
+	ctx, endWait := c.cancelable()
+	defer endWait()
+	if ctx.Err() != nil {
+		return nil, context.Cause(ctx)
+	}
+	return cfg.VLAN.Card.Keep(ctx, cfg.Interface)
 }
 
 // Run starts the configured test.
@@ -146,6 +279,9 @@ func (c *Context) Cancel() {
 	defer c.ctxMu.RUnlock()
 	if c.ctx != nil {
 		C.rfc2544_cancel(c.ctx)
+	}
+	if endWait := c.endWait.Load(); endWait != nil {
+		(*endWait)(ErrCancelled)
 	}
 }
 
@@ -195,11 +331,48 @@ func (c *Context) PacketPath() (packetpath.PacketPath, bool) {
 	if facts.Path == packetpath.PathNone {
 		return packetpath.PacketPath{}, false
 	}
-	return packetpath.FromFacts(facts, c.initialUserNS), true
+	path := packetpath.FromFacts(facts, c.initialUserNS)
+	if c.cardStripsTags {
+		path = packetpath.CardStripsTags(path)
+	}
+	return path, true
+}
+
+// TagsSeen compares the tags of the frames that came back since the last Configure
+// with the one they were sent with.
+func (c *Context) TagsSeen() modtypes.TagsSeen {
+	c.ctxMu.RLock()
+	defer c.ctxMu.RUnlock()
+	if c.ctx == nil {
+		return modtypes.TagsSeen{}
+	}
+	var cSeen C.marks_seen_t
+	C.rfc2544_get_marks_seen(c.ctx, &cSeen)
+	seen := modtypes.TagsSeen{Compared: uint64(cSeen.compared), Changed: uint64(cSeen.changed)}
+	seen.ChangedTo, seen.Inner = tagFromC(cSeen.changed_to.outer), tagFromC(cSeen.changed_to.inner)
+	return seen
+}
+
+func tagFromC(tag C.vlan_tag_t) *modtypes.Tag {
+	if tag == 0 {
+		return nil
+	}
+	return &modtypes.Tag{
+		ID:       uint16(tag & C.VLAN_ID_MASK),
+		Priority: uint8(tag >> C.VLAN_PRIORITY_SHIFT & modtypes.MaxVLANPriority),
+		Service:  tag>>tagTypeShift == C.ETH_P_8021AD,
+	}
 }
 
 // Close cleans up resources.
 func (c *Context) Close() {
+	// Nobody waits for a lock while the card's link restarts.
+	if release := c.closeC(); release != nil {
+		release()
+	}
+}
+
+func (c *Context) closeC() func() {
 	c.ctxMu.Lock()
 	defer c.ctxMu.Unlock()
 	c.mu.Lock()
@@ -208,6 +381,9 @@ func (c *Context) Close() {
 		C.rfc2544_cleanup(c.ctx)
 		c.ctx = nil
 	}
+	release := c.releaseTags
+	c.releaseTags = nil
+	return release
 }
 
 // RunCustomStreamTest executes a custom traffic stream.

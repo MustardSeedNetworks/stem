@@ -21,8 +21,8 @@
  *
  * A frame redirected to a socket never reaches the kernel stack, so the
  * program redirects only unfragmented IPv4 UDP with a 20-byte IP header to one
- * port, with at most one VLAN tag: the frames a reflector answers, or the
- * replies a test master counts. ARP, SSH, DHCP and the rest go to the stack.
+ * port: the frames a reflector answers, with at most one VLAN tag, or the replies
+ * a test master counts, with at most two. ARP, SSH, DHCP and the rest go to the stack.
  * Redirecting everything took the host's own traffic and cut it off the
  * network (stem#1767).
  */
@@ -99,7 +99,8 @@ static inline int stem_xdp_link_attach(int prog_fd, int ifindex, bool native,
 /* Load the redirect program for `queues` receive queues and attach it to
  * `ifindex`, redirecting the test frames addressed to `udp_port`, which must
  * not be 0. With `mac`, a frame to another host's address goes to the stack;
- * NULL takes every address, as a test master that sends from many must. On failure nothing stays
+ * NULL takes every address, as a test master that sends from many must, and two VLAN
+ * tags, the second of which the path added. On failure nothing stays
  * attached, the negated errno is returned (libbpf returns it) and `fail` names the step. */
 static inline int stem_xsk_prog_attach(stem_xsk_prog_t *prog, int ifindex, uint32_t queues,
                                        uint16_t udp_port, const uint8_t *mac,
@@ -120,31 +121,41 @@ static inline int stem_xsk_prog_attach(stem_xsk_prog_t *prog, int ifindex, uint3
     }
     /* The frame's group bit is never 2, so NULL skips the comparison. */
     const int any_address = mac ? 0 : 2;
+    /* No EtherType is larger than 16 bits, so with `mac` no second tag is found. */
+    const int second_tag         = mac ? 1 << 16 : htons(0x8100);
+    const int second_service_tag = mac ? 1 << 16 : htons(0x88a8);
 
     /* Loads read the packet's network-order bytes in host order, so each
      * field is compared with its htons() value. Jumps count from the instruction
      * after them. Those that give a frame up land on `pass`, the last two
-     * instructions; the others skip the address check or the tag. */
+     * instructions; the others skip the address check or a tag. */
     const struct bpf_insn insns[] = {
         STEM_XSK_LDX(BPF_W, BPF_REG_7, BPF_REG_1, offsetof(struct xdp_md, data)),
         STEM_XSK_LDX(BPF_W, BPF_REG_8, BPF_REG_1, offsetof(struct xdp_md, data_end)),
         {.code = BPF_ALU64 | BPF_MOV | BPF_X, .dst_reg = BPF_REG_2, .src_reg = BPF_REG_7},
         /* BPF_ADD and BPF_K are both 0, so the immediate form is just this. */
         {.code = BPF_ALU64 | BPF_ADD, .dst_reg = BPF_REG_2, .imm = 14 + 20 + 8},
-        {.code = BPF_JMP | BPF_JGT | BPF_X, .dst_reg = BPF_REG_2, .src_reg = BPF_REG_8, .off = 33},
+        {.code = BPF_JMP | BPF_JGT | BPF_X, .dst_reg = BPF_REG_2, .src_reg = BPF_REG_8, .off = 40},
         STEM_XSK_LDX(BPF_B, BPF_REG_2, BPF_REG_7, 0), /* a group address, or mac */
         {.code = BPF_ALU64 | BPF_AND | BPF_K, .dst_reg = BPF_REG_2, .imm = 1},
         STEM_XSK_JNE(BPF_REG_2, any_address, 6),
         STEM_XSK_LDX(BPF_H, BPF_REG_2, BPF_REG_7, 0),
-        STEM_XSK_JNE(BPF_REG_2, own[0], 28),
+        STEM_XSK_JNE(BPF_REG_2, own[0], 35),
         STEM_XSK_LDX(BPF_H, BPF_REG_2, BPF_REG_7, 2),
-        STEM_XSK_JNE(BPF_REG_2, own[1], 26),
+        STEM_XSK_JNE(BPF_REG_2, own[1], 33),
         STEM_XSK_LDX(BPF_H, BPF_REG_2, BPF_REG_7, 4),
-        STEM_XSK_JNE(BPF_REG_2, own[2], 24),
+        STEM_XSK_JNE(BPF_REG_2, own[2], 31),
         STEM_XSK_LDX(BPF_H, BPF_REG_2, BPF_REG_7, 12), /* EtherType */
         STEM_XSK_JEQ(BPF_REG_2, htons(0x8100), 1),
         STEM_XSK_JNE(BPF_REG_2, htons(0x88a8), 5),
         /* A VLAN tag moves everything after the addresses by its 4 bytes. */
+        {.code = BPF_ALU64 | BPF_ADD, .dst_reg = BPF_REG_7, .imm = 4},
+        {.code = BPF_ALU64 | BPF_MOV | BPF_X, .dst_reg = BPF_REG_2, .src_reg = BPF_REG_7},
+        {.code = BPF_ALU64 | BPF_ADD, .dst_reg = BPF_REG_2, .imm = 14 + 20 + 8},
+        {.code = BPF_JMP | BPF_JGT | BPF_X, .dst_reg = BPF_REG_2, .src_reg = BPF_REG_8, .off = 24},
+        STEM_XSK_LDX(BPF_H, BPF_REG_2, BPF_REG_7, 12),
+        STEM_XSK_JEQ(BPF_REG_2, second_tag, 1),
+        STEM_XSK_JNE(BPF_REG_2, second_service_tag, 5),
         {.code = BPF_ALU64 | BPF_ADD, .dst_reg = BPF_REG_7, .imm = 4},
         {.code = BPF_ALU64 | BPF_MOV | BPF_X, .dst_reg = BPF_REG_2, .src_reg = BPF_REG_7},
         {.code = BPF_ALU64 | BPF_ADD, .dst_reg = BPF_REG_2, .imm = 14 + 20 + 8},

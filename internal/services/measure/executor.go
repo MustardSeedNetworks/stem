@@ -91,7 +91,7 @@ func (e *Executor) Execute(testType string, cfg *modtypes.TestConfig) (*modtypes
 		return modtypes.NewErrorResult(testType, ModuleName, err), err
 	}
 	dpCfg := dataplane.PeerConfig(cfg.Interface, cfg.Peer, cfg.PeerPort)
-	dpCfg.LineRate = cfg.LinkBps
+	dpCfg.LineRate, dpCfg.VLAN = cfg.LinkBps, cfg.VLAN
 	if err := e.dp.Configure(&dpCfg); err != nil {
 		return modtypes.NewErrorResult(testType, ModuleName, err),
 			fmt.Errorf("configure measure dataplane: %w", err)
@@ -102,7 +102,7 @@ func (e *Executor) Execute(testType string, cfg *modtypes.TestConfig) (*modtypes
 		return modtypes.NewErrorResult(testType, ModuleName, runErr),
 			fmt.Errorf("measure %s failed: %w", testType, runErr)
 	}
-	return modtypes.NewResult(testType, ModuleName, nil, data), nil
+	return modtypes.NewResult(testType, ModuleName, nil, data).WithTag(cfg.VLAN, e.dp.TagsSeen()), nil
 }
 
 // buildProbeConfig applies the defaults to whatever cfg leaves at 0.

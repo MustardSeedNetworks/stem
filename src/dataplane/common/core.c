@@ -37,15 +37,6 @@
 #include <net/if.h>
 #endif
 
-/* Internal packet structure */
-typedef struct {
-    uint8_t *data;
-    uint32_t len;
-    uint64_t timestamp; /* TX or RX timestamp in nanoseconds */
-    uint32_t seq_num;
-    void    *platform_data;
-} packet_t;
-
 rfc2544_config_t *rfc2544_config_alloc_default(void)
 {
     rfc2544_config_t *config = calloc(1, sizeof(*config));
@@ -92,12 +83,12 @@ rfc2544_payload_t *rfc2544_create_packet_template(uint8_t *buffer, uint32_t fram
                                                   const uint8_t *src_mac, const uint8_t *dst_mac,
                                                   uint32_t src_ip, uint32_t dst_ip,
                                                   uint16_t src_port, uint16_t dst_port,
-                                                  uint32_t stream_id);
+                                                  vlan_tag_t tag);
 custom_payload_t  *custom_create_packet_template(uint8_t *buffer, uint32_t frame_size,
                                                  const uint8_t *src_mac, const uint8_t *dst_mac,
                                                  uint32_t src_ip, uint32_t dst_ip, uint16_t src_port,
                                                  uint16_t dst_port, uint32_t stream_id,
-                                                 const char *signature);
+                                                 const char *signature, vlan_tag_t tag);
 void     rfc2544_stamp_packet(rfc2544_payload_t *payload, uint32_t seq_num, uint64_t timestamp_ns);
 void     custom_stamp_packet(custom_payload_t *payload, uint32_t seq_num, uint64_t timestamp_ns);
 bool     rfc2544_is_valid_response(const uint8_t *data, uint32_t len);
@@ -554,7 +545,7 @@ int rfc2544_set_peer(rfc2544_ctx_t *ctx, const uint8_t *remote_mac, const uint8_
 /* A port may also receive what other computers send each other. Another test master's
  * frames have the same signatures and numbers, and times of its own clock, so only the
  * addresses tell them apart. A reflector may leave them in place. */
-bool rfc2544_between_peers(const rfc2544_ctx_t *ctx, const uint8_t *frame, uint32_t len)
+static bool between_peers(const rfc2544_ctx_t *ctx, const uint8_t *frame, uint32_t len)
 {
     enum {
         SOURCE      = 26,
@@ -570,6 +561,61 @@ bool rfc2544_between_peers(const rfc2544_ctx_t *ctx, const uint8_t *frame, uint3
     memcpy(&destination, frame + DESTINATION, sizeof(destination));
     return (source == ctx->remote_ip && destination == ctx->local_ip) ||
            (source == ctx->local_ip && destination == ctx->remote_ip);
+}
+
+int rfc2544_set_vlan(rfc2544_ctx_t *ctx, uint16_t id, uint8_t priority)
+{
+    if (!ctx || id > VLAN_ID_MAX || priority > VLAN_PRIORITY_MAX || (id == 0 && priority != 0)) {
+        return -EINVAL;
+    }
+    const uint16_t tci = (uint16_t)(priority << VLAN_PRIORITY_SHIFT | id);
+    ctx->vlan_tag      = id == 0 ? 0 : vlan_tag(ETH_P_8021Q, tci);
+    ctx->marks_seen    = (marks_seen_t){0};
+    return 0;
+}
+
+void rfc2544_get_marks_seen(const rfc2544_ctx_t *ctx, marks_seen_t *seen)
+{
+    *seen = ctx->marks_seen;
+}
+
+const uint8_t *untagged_frame(const rfc2544_ctx_t *ctx, const packet_t *pkt, uint32_t *len,
+                              vlan_tags_t *tags)
+{
+    uint8_t *frame = pkt->data;
+    *len           = pkt->len;
+    /* The kernel takes out the outer tag, and a second one stays in the frame. */
+    *tags = (vlan_tags_t){.outer = pkt->vlan_tag};
+    while (tags->inner == 0) {
+        const vlan_tag_t in_frame = vlan_tag_of(frame, *len);
+        if (in_frame == 0) {
+            break;
+        }
+        if (tags->outer == 0) {
+            tags->outer = in_frame;
+        } else {
+            tags->inner = in_frame;
+        }
+        *len -= VLAN_HDR_LEN;
+        frame = vlan_untag(frame);
+    }
+    return between_peers(ctx, frame, *len) ? frame : NULL;
+}
+
+void note_marks(rfc2544_ctx_t *ctx, vlan_tags_t came_back)
+{
+    if (ctx->vlan_tag == 0) {
+        return;
+    }
+    marks_seen_t *seen = &ctx->marks_seen;
+    seen->compared++;
+    /* A switch may mark a frame as the first to drop. That is neither its VLAN nor
+     * its priority. */
+    const bool changed =
+        came_back.inner != 0 || ((came_back.outer ^ ctx->vlan_tag) & ~VLAN_DROP_ELIGIBLE) != 0;
+    if (changed && seen->changed++ == 0) {
+        seen->changed_to = came_back;
+    }
 }
 
 void rfc2544_set_progress_callback(rfc2544_ctx_t *ctx, progress_callback_t callback)
@@ -954,11 +1000,12 @@ static void trial_receive_measured(rfc2544_ctx_t *ctx, worker_ctx_t *wctx, packe
     }
     int recv_count = ctx->platform->recv_batch(wctx, rx_pkts, 64);
     for (int i = 0; i < recv_count; i++) {
-        const uint8_t *data  = rx_pkts[i].data;
-        uint32_t       len   = rx_pkts[i].len;
+        uint32_t       len;
+        vlan_tags_t    tags;
+        const uint8_t *data  = untagged_frame(ctx, &rx_pkts[i], &len, &tags);
         bool           valid = rx->signature ? custom_is_valid_response(data, len, rx->signature)
                                              : rfc2544_is_valid_response(data, len);
-        if (!valid || !rfc2544_between_peers(ctx, data, len)) {
+        if (!valid) {
             continue;
         }
         if (rx->answered_with && !is_answer(data, rx->answered_with)) {
@@ -979,6 +1026,7 @@ static void trial_receive_measured(rfc2544_ctx_t *ctx, worker_ctx_t *wctx, packe
             continue;
         }
         rx->packets_recv++;
+        note_marks(ctx, tags);
         if (rx->latency) {
             latency_record(rx->latency, tx_ts, rx_pkts[i].timestamp);
         }
@@ -1060,7 +1108,7 @@ static int build_mix_templates(const rfc2544_ctx_t *ctx, const imix_config_t *mi
         }
         t->payloads[i] = rfc2544_create_packet_template(
             t->buffers[i], packet_size, ctx->local_mac, ctx->remote_mac, ctx->local_ip,
-            ctx->remote_ip, ctx->source_port, ctx->remote_port, 0);
+            ctx->remote_ip, ctx->source_port, ctx->remote_port, ctx->vlan_tag);
         if (!t->payloads[i]) {
             free_mix_templates(t);
             return -EINVAL;
@@ -1371,7 +1419,7 @@ int run_trial_custom(rfc2544_ctx_t *ctx, uint32_t frame_size, double rate_pct,
     /* Create packet with custom signature */
     custom_payload_t *payload = custom_create_packet_template(
         pkt_buffer, packet_size, ctx->local_mac, destination(ctx, signature), ctx->local_ip,
-        ctx->remote_ip, ctx->source_port, ctx->remote_port, stream_id, signature);
+        ctx->remote_ip, ctx->source_port, ctx->remote_port, stream_id, signature, ctx->vlan_tag);
 
     if (!payload) {
         free(pkt_buffer);
@@ -1591,7 +1639,7 @@ static int numbered_stream_open(rfc2544_ctx_t *ctx, uint32_t frame_size, double 
     }
     const rfc2544_payload_t *payload = rfc2544_create_packet_template(
         s->frame, s->packet_size, ctx->local_mac, ctx->remote_mac, ctx->local_ip, ctx->remote_ip,
-        ctx->source_port, ctx->remote_port, 0);
+        ctx->source_port, ctx->remote_port, ctx->vlan_tag);
     if (!payload) {
         numbered_stream_close(s);
         return -EINVAL;
@@ -1626,9 +1674,10 @@ static uint64_t numbered_stream_receive(rfc2544_ctx_t *ctx, numbered_stream_t *s
     uint64_t      returned = 0;
     const int     count    = ctx->platform->recv_batch(wctx, s->rx_pkts, 64);
     for (int i = 0; i < count; i++) {
-        const uint8_t *data = s->rx_pkts[i].data;
-        const uint32_t len  = s->rx_pkts[i].len;
-        if (!rfc2544_is_valid_response(data, len) || !rfc2544_between_peers(ctx, data, len)) {
+        uint32_t       len;
+        vlan_tags_t    tags;
+        const uint8_t *data = untagged_frame(ctx, &s->rx_pkts[i], &len, &tags);
+        if (!rfc2544_is_valid_response(data, len)) {
             continue;
         }
         const uint64_t tx_ns = rfc2544_get_tx_timestamp(data, len);
@@ -1637,6 +1686,7 @@ static uint64_t numbered_stream_receive(rfc2544_ctx_t *ctx, numbered_stream_t *s
         }
         if (outage_received(outage, rfc2544_get_seq_num(data, len), tx_ns)) {
             returned++;
+            note_marks(ctx, tags);
         }
     }
     if (count > 0) {
@@ -1808,7 +1858,7 @@ int run_probe_trial(rfc2544_ctx_t *ctx, uint32_t frame_size, uint32_t count, uin
 
     custom_payload_t *payload = custom_create_packet_template(
         pkt_buffer, packet_size, ctx->local_mac, destination(ctx, signature), ctx->local_ip,
-        ctx->remote_ip, ctx->source_port, ctx->remote_port, stream_id, signature);
+        ctx->remote_ip, ctx->source_port, ctx->remote_port, stream_id, signature, ctx->vlan_tag);
     if (!payload) {
         free(pkt_buffer);
         return -EINVAL;

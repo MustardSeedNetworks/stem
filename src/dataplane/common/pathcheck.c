@@ -40,15 +40,16 @@ void pathcheck_default_config(pathcheck_config_t *config)
     };
 }
 
-static uint32_t segment_frame_size(const pathcheck_config_t *config)
+static uint32_t segment_frame_size(const rfc2544_ctx_t *ctx, const pathcheck_config_t *config)
 {
-    return config->mss + TCPIP_HEADER_LEN + ETH_OVERHEAD_LEN;
+    return config->mss + TCPIP_HEADER_LEN + ETH_OVERHEAD_LEN +
+           (ctx->vlan_tag != 0 ? VLAN_HDR_LEN : 0);
 }
 
 /* Segment payload the line carries flat out (RFC 6349 section 4.1.1). */
 static double line_payload_mbps(const rfc2544_ctx_t *ctx, const pathcheck_config_t *config)
 {
-    const double wire_bytes = segment_frame_size(config) + ETH_GAP_LEN;
+    const double wire_bytes = segment_frame_size(ctx, config) + ETH_GAP_LEN;
     return (double)ctx->line_rate / 1e6 * config->mss / wire_bytes;
 }
 
@@ -79,9 +80,9 @@ int pathcheck_rtt_test(rfc2544_ctx_t *ctx, const pathcheck_config_t *config, pat
     ctx->config.measure_latency = true;
 
     trial_result_t trial;
-    int            ret =
-        run_trial(ctx, segment_frame_size(config), load_pct(ctx, config, PATHCHECK_RTT_LOAD_SHARE),
-                  PATHCHECK_RTT_DURATION_SEC, PATHCHECK_RTT_WARMUP_SEC, &trial);
+    int            ret = run_trial(ctx, segment_frame_size(ctx, config),
+                                   load_pct(ctx, config, PATHCHECK_RTT_LOAD_SHARE), PATHCHECK_RTT_DURATION_SEC,
+                                   PATHCHECK_RTT_WARMUP_SEC, &trial);
     if (ret < 0) {
         rfc2544_log(LOG_ERROR, "RTT trial failed: %d", ret);
         return ret;
@@ -129,7 +130,7 @@ int pathcheck_throughput_test(rfc2544_ctx_t *ctx, const pathcheck_config_t *conf
     rfc2544_log(LOG_INFO, "=== Path Throughput Check (UDP) ===");
 
     trial_result_t trial;
-    ret = run_trial(ctx, segment_frame_size(config), load_pct(ctx, config, 1.0),
+    ret = run_trial(ctx, segment_frame_size(ctx, config), load_pct(ctx, config, 1.0),
                     config->test_duration_sec, PATHCHECK_RATE_WARMUP_SEC, &trial);
     if (ret < 0) {
         rfc2544_log(LOG_ERROR, "Rate trial failed: %d", ret);

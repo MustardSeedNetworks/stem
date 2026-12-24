@@ -622,18 +622,6 @@ void reflector_print_stats_formatted(const reflector_stats_t *stats, stats_forma
     }
 }
 
-/* Whether one VLAN tag (802.1Q or 802.1ad) lies between the addresses and the
- * EtherType. From the EtherType on, such a frame is an untagged one that starts
- * VLAN_HDR_LEN later. */
-static bool is_vlan_tagged(const uint8_t *data, uint32_t len)
-{
-    if (len < ETH_HDR_LEN + VLAN_HDR_LEN) {
-        return false;
-    }
-    uint16_t tpid = (uint16_t)(data[ETH_TYPE_OFFSET] << 8 | data[ETH_TYPE_OFFSET + 1]);
-    return tpid == ETH_P_8021Q || tpid == ETH_P_8021AD;
-}
-
 /* Ending a session needs no better clock than the scheduler's, which is far
  * cheaper to read for every frame. It counts from the same start. */
 #ifdef CLOCK_MONOTONIC_COARSE
@@ -728,15 +716,12 @@ static bool reflect_untagged(uint8_t *data, uint32_t len, const reflector_config
 bool reflect_frame(uint8_t *data, uint32_t len, const reflector_config_t *config,
                    sig_type_t *sig_type)
 {
-    if (!is_vlan_tagged(data, len)) {
+    const vlan_tag_t tag = vlan_tag_of(data, len);
+    if (tag == 0) {
         return reflect_untagged(data, len, config, sig_type);
     }
-    uint8_t tag[VLAN_HDR_LEN];
-    memcpy(tag, data + ETH_TYPE_OFFSET, sizeof(tag));
-    memmove(data + VLAN_HDR_LEN, data, ETH_TYPE_OFFSET);
-    bool reflected = reflect_untagged(data + VLAN_HDR_LEN, len - VLAN_HDR_LEN, config, sig_type);
-    memmove(data, data + VLAN_HDR_LEN, ETH_TYPE_OFFSET);
-    memcpy(data + ETH_TYPE_OFFSET, tag, sizeof(tag));
+    bool reflected = reflect_untagged(vlan_untag(data), len - VLAN_HDR_LEN, config, sig_type);
+    vlan_put_tag(data, tag);
     return reflected;
 }
 
@@ -750,7 +735,7 @@ bool reflect_frame(uint8_t *data, uint32_t len, const reflector_config_t *config
  */
 void complete_udp_checksum(uint8_t *data, uint32_t len)
 {
-    if (is_vlan_tagged(data, len)) {
+    if (vlan_tag_of(data, len) != 0) {
         data += VLAN_HDR_LEN;
         len -= VLAN_HDR_LEN;
     }

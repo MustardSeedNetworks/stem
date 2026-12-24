@@ -26,9 +26,9 @@ const (
 	reflectorHolding = "the reflector runs"
 )
 
-func promiscuous(t *testing.T) bool {
+func promiscuous(t *testing.T, port string) bool {
 	t.Helper()
-	text, err := os.ReadFile("/sys/class/net/" + vethReflector + "/flags")
+	text, err := os.ReadFile("/sys/class/net/" + port + "/flags")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -106,8 +106,8 @@ func TestReflectorSaysThatPromiscuousModeWasRefused(t *testing.T) {
 			refusePromiscuousMode(t)
 			reflector := startReflector(t, xdp)
 			path, _ := reflector.PacketPath()
-			if (path.Path == packetpath.PathXDP) != xdp || !path.NotPromiscuous || promiscuous(t) {
-				t.Errorf("%+v, port promiscuous %v; want the refusal named", path, promiscuous(t))
+			if (path.Path == packetpath.PathXDP) != xdp || !path.NotPromiscuous || promiscuous(t, vethReflector) {
+				t.Errorf("%+v, port promiscuous %v; want the refusal named", path, promiscuous(t, vethReflector))
 			}
 			answers, _ := openPacketSocket(t, vethMaster)
 			if got := answeredTag(t, vethMaster, "", answers); got != "none" {
@@ -201,26 +201,26 @@ func TestThePortIsPromiscuousOnlyWhileTheReflectorRuns(t *testing.T) {
 	for name, xdp := range map[string]bool{"AF_PACKET": false, "XDP": true} {
 		t.Run(name, func(t *testing.T) {
 			addVethPair(t, 1)
-			wantPromiscuous(t, "before", false)
+			wantPromiscuous(t, vethReflector, "before", false)
 			reflector := startReflector(t, xdp)
-			wantPromiscuous(t, "while it runs", true)
+			wantPromiscuous(t, vethReflector, "while it runs", true)
 			reflector.Stop()
-			wantPromiscuous(t, "after the stop", false)
+			wantPromiscuous(t, vethReflector, "after the stop", false)
 
 			process := reflectorProcess(t, xdp)
-			wantPromiscuous(t, "while another process runs it", true)
+			wantPromiscuous(t, vethReflector, "while another process runs it", true)
 			if err := process.Process.Kill(); err != nil {
 				t.Fatal(err)
 			}
 			_ = process.Wait()
-			wantPromiscuous(t, "after that process was killed", false)
+			wantPromiscuous(t, vethReflector, "after that process was killed", false)
 		})
 	}
 }
 
-func wantPromiscuous(t *testing.T, when string, want bool) {
+func wantPromiscuous(t *testing.T, port, when string, want bool) {
 	t.Helper()
-	if got := promiscuous(t); got != want {
+	if got := promiscuous(t, port); got != want {
 		t.Errorf("%s the port is promiscuous: %v, want %v", when, got, want)
 	}
 }

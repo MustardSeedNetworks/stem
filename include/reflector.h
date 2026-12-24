@@ -24,6 +24,7 @@
 #include "stem_broadcast.h"
 #include "stem_packet_path.h"
 #include "stem_reflect_defs.h"
+#include "stem_vlan.h"
 #include "version_generated.h"
 
 /* Compiler hints for branch prediction */
@@ -91,15 +92,6 @@
 #ifndef ETH_P_IP
 #define ETH_P_IP 0x0800
 #endif
-#ifndef ETH_P_8021Q
-#define ETH_P_8021Q 0x8100
-#endif
-#ifndef ETH_P_8021AD
-#define ETH_P_8021AD 0x88A8
-#endif
-
-/* VLAN header */
-#define VLAN_HDR_LEN 4
 
 /* IP Protocol values */
 #if !defined(__linux__) && !defined(IPPROTO_UDP)

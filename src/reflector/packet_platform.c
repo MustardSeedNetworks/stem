@@ -203,12 +203,10 @@ static void restore_vlan_tag(packet_t *pkt, uint32_t status, uint16_t tci, uint1
     if ((status & TP_STATUS_VLAN_VALID) == 0) {
         return;
     }
-    const uint16_t tag[2] = {htons((status & TP_STATUS_VLAN_TPID_VALID) != 0 ? tpid : ETH_P_8021Q),
-                             htons(tci)};
     pkt->data -= VLAN_HDR_LEN;
     pkt->len += VLAN_HDR_LEN;
-    memmove(pkt->data, pkt->data + VLAN_HDR_LEN, ETH_TYPE_OFFSET);
-    memcpy(pkt->data + ETH_TYPE_OFFSET, tag, sizeof(tag));
+    vlan_put_tag(pkt->data,
+                 vlan_tag((status & TP_STATUS_VLAN_TPID_VALID) != 0 ? tpid : ETH_P_8021Q, tci));
 }
 
 /* One frame from recvmsg, with its VLAN tag back in place: its length, 0 for one

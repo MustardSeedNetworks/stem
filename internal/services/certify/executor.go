@@ -124,7 +124,7 @@ func (e *Executor) Execute(testType string, cfg *modtypes.TestConfig) (*modtypes
 	}
 
 	dpCfg := dataplane.PeerConfig(cfg.Interface, cfg.Peer, cfg.PeerPort)
-	dpCfg.LineRate = cfg.LinkBps
+	dpCfg.LineRate, dpCfg.VLAN = cfg.LinkBps, cfg.VLAN
 	if err := e.dp.Configure(&dpCfg); err != nil {
 		return modtypes.NewErrorResult(testType, ModuleName, err),
 			fmt.Errorf("configure certify dataplane: %w", err)
@@ -158,7 +158,9 @@ func (e *Executor) Execute(testType string, cfg *modtypes.TestConfig) (*modtypes
 		return modtypes.NewErrorResult(testType, ModuleName, runErr),
 			fmt.Errorf("certify %s failed: %w", testType, runErr)
 	}
-	return modtypes.NewResult(testType, ModuleName, criteria(testType, cfg), data), nil
+	return modtypes.NewResult(testType, ModuleName, criteria(testType, cfg), data).
+			WithTag(cfg.VLAN, e.dp.TagsSeen()),
+		nil
 }
 
 // executeTCP runs the one test that uses the operating system's TCP and not the
@@ -274,7 +276,7 @@ func buildPathCheckConfig(cfg *modtypes.TestConfig) *dataplane.PathCheckConfig {
 	mss := cmp.Or(modtypes.GetUint32Param(cfg.Params, "mss", 0), defaultPathCheckMSS)
 	return &dataplane.PathCheckConfig{
 		TargetRateMbps: modtypes.GetFloat64Param(cfg.Params, "target_rate_mbps",
-			cfg.DefaultMbps(defaultPathCheckTargetRate, segmentWireShare(mss))),
+			cfg.DefaultMbps(defaultPathCheckTargetRate, segmentWireShare(mss, cfg.VLAN.Bytes()))),
 		MinRTTMs: modtypes.GetFloat64Param(cfg.Params, "min_rtt_ms", defaultPathCheckMinRTTMs),
 		MaxRTTMs: modtypes.GetFloat64Param(cfg.Params, "max_rtt_ms", defaultPathCheckMaxRTTMs),
 		// 0 is "unset" for these four.

@@ -20,6 +20,7 @@
 
 #include "platform_config.h"
 #include "rfc2544.h"
+#include "stem_vlan.h"
 
 #ifdef __linux__
 #include <linux/if_ether.h> /* ETH_P_IP */
@@ -117,6 +118,12 @@ static uint16_t ip_checksum(const void *data, size_t len)
     return ~sum;
 }
 
+/* The bytes of a frame with a tag that the tag takes. */
+static uint32_t tag_len(vlan_tag_t tag)
+{
+    return tag != 0 ? VLAN_HDR_LEN : 0;
+}
+
 /* ============================================================================
  * Packet Template Creation
  * ============================================================================ */
@@ -132,26 +139,29 @@ static uint16_t ip_checksum(const void *data, size_t len)
  * @param dst_ip Destination IP (network order)
  * @param src_port Source UDP port (host order)
  * @param dst_port Destination UDP port (host order)
- * @param stream_id Stream identifier
+ * @param tag VLAN tag, 0 for none; frame_size counts it
  * @return Pointer to payload area, or NULL on error
  */
 rfc2544_payload_t *rfc2544_create_packet_template(uint8_t *buffer, uint32_t frame_size,
                                                   const uint8_t *src_mac, const uint8_t *dst_mac,
                                                   uint32_t src_ip, uint32_t dst_ip,
                                                   uint16_t src_port, uint16_t dst_port,
-                                                  uint32_t stream_id)
+                                                  vlan_tag_t tag)
 {
     if (!buffer) {
         return NULL;
     }
 
-    if (frame_size < RFC2544_MIN_PACKET_SIZE) {
+    if (frame_size < RFC2544_MIN_PACKET_SIZE + tag_len(tag)) {
         fprintf(stderr, "[packet] Frame size %u too small (minimum: %u bytes)\n", frame_size,
-                (unsigned int)RFC2544_MIN_PACKET_SIZE);
+                (unsigned int)RFC2544_MIN_PACKET_SIZE + tag_len(tag));
         return NULL;
     }
 
-    (void)stream_id;
+    /* Everything is built as an untagged frame, and the tag goes in at the end. */
+    uint8_t *frame = buffer;
+    buffer += tag_len(tag);
+    frame_size -= tag_len(tag);
 
     /* Clear buffer */
     memset(buffer, 0, frame_size);
@@ -199,6 +209,9 @@ rfc2544_payload_t *rfc2544_create_packet_template(uint8_t *buffer, uint32_t fram
     for (size_t i = 0; i < padding_len; i++) {
         padding[i] = (uint8_t)(i & 0xFF);
     }
+    if (tag != 0) {
+        vlan_put_tag(frame, tag);
+    }
 
     return payload;
 }
@@ -216,20 +229,21 @@ rfc2544_payload_t *rfc2544_create_packet_template(uint8_t *buffer, uint32_t fram
  * @param dst_port Destination UDP port (host order)
  * @param stream_id Stream identifier
  * @param signature Custom 7-byte signature (NULL uses default RFC2544)
+ * @param tag VLAN tag, 0 for none; frame_size counts it
  * @return Pointer to payload area, or NULL on error
  */
 custom_payload_t *custom_create_packet_template(uint8_t *buffer, uint32_t frame_size,
                                                 const uint8_t *src_mac, const uint8_t *dst_mac,
                                                 uint32_t src_ip, uint32_t dst_ip, uint16_t src_port,
                                                 uint16_t dst_port, uint32_t stream_id,
-                                                const char *signature)
+                                                const char *signature, vlan_tag_t tag)
 {
-    if (frame_size < EXTENDED_MIN_PACKET_SIZE) {
+    if (frame_size < EXTENDED_MIN_PACKET_SIZE + tag_len(tag)) {
         return NULL;
     }
 
     rfc2544_payload_t *base = rfc2544_create_packet_template(
-        buffer, frame_size, src_mac, dst_mac, src_ip, dst_ip, src_port, dst_port, stream_id);
+        buffer, frame_size, src_mac, dst_mac, src_ip, dst_ip, src_port, dst_port, tag);
     if (!base) {
         return NULL;
     }
@@ -475,16 +489,22 @@ static_assert(sizeof(eth_header_t) + sizeof(ip_header_t) + sizeof(udp_header_t) 
  * @param dst_port Destination UDP port (host order)
  * @param service_id Service identifier (1-8)
  * @param dscp DSCP value for CoS marking (0-63)
+ * @param tag VLAN tag, 0 for none; frame_size counts it
  * @return Pointer to payload area, or NULL on error
  */
 y1564_payload_t *y1564_create_packet_template(uint8_t *buffer, uint32_t frame_size,
                                               const uint8_t *src_mac, const uint8_t *dst_mac,
                                               uint32_t src_ip, uint32_t dst_ip, uint16_t src_port,
-                                              uint16_t dst_port, uint32_t service_id, uint8_t dscp)
+                                              uint16_t dst_port, uint32_t service_id, uint8_t dscp,
+                                              vlan_tag_t tag)
 {
-    if (!buffer || frame_size < EXTENDED_MIN_PACKET_SIZE) {
+    if (!buffer || frame_size < EXTENDED_MIN_PACKET_SIZE + tag_len(tag)) {
         return NULL;
     }
+
+    uint8_t *frame = buffer;
+    buffer += tag_len(tag);
+    frame_size -= tag_len(tag);
 
     /* Clear buffer */
     memset(buffer, 0, frame_size);
@@ -533,6 +553,9 @@ y1564_payload_t *y1564_create_packet_template(uint8_t *buffer, uint32_t frame_si
 
     for (size_t i = 0; i < padding_len; i++) {
         padding[i] = (uint8_t)(i & 0xFF);
+    }
+    if (tag != 0) {
+        vlan_put_tag(frame, tag);
     }
 
     return payload;

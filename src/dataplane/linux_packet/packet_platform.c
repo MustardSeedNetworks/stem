@@ -33,14 +33,6 @@
 
 /* worker_ctx_t and rfc2544_ctx_t are defined in rfc2544_internal.h */
 
-typedef struct {
-    uint8_t *data;
-    uint32_t len;
-    uint64_t timestamp;
-    uint32_t seq_num;
-    void    *platform_data;
-} packet_t;
-
 /* Platform context */
 typedef struct {
     int                sock_fd;   /* Raw socket file descriptor */
@@ -115,6 +107,16 @@ static int packet_init(rfc2544_ctx_t *ctx, worker_ctx_t *wctx)
     if (setsockopt(pctx->sock_fd, SOL_SOCKET, SO_RCVBUFFORCE, &rcvbuf, sizeof(rcvbuf)) < 0 &&
         setsockopt(pctx->sock_fd, SOL_SOCKET, SO_RCVBUF, &rcvbuf, sizeof(rcvbuf)) < 0) {
         fprintf(stderr, "[packet] Failed to size the receive buffer: %s\n", stem_strerror(errno));
+    }
+
+    /* Without the tags a test on a VLAN cannot tell whether they came back. */
+    const int on = 1;
+    if (setsockopt(pctx->sock_fd, SOL_PACKET, PACKET_AUXDATA, &on, sizeof(on)) < 0) {
+        const int err = errno;
+        fprintf(stderr, "[packet] Failed to ask for VLAN tags: %s\n", stem_strerror(err));
+        close(pctx->sock_fd);
+        free(pctx);
+        return -err;
     }
 
     /* Get interface MAC address */
@@ -220,24 +222,54 @@ static int packet_send_batch(worker_ctx_t *wctx, packet_t *pkts, int count)
     return sent;
 }
 
+/* One frame into rx_buffer: its length, or -1. The kernel takes the outer VLAN tag out
+ * of every frame it receives, whether or not the card did, and hands it over beside the
+ * frame. */
+static ssize_t receive_frame(const platform_ctx_t *pctx, struct sockaddr_ll *from, vlan_tag_t *tag)
+{
+    alignas(struct cmsghdr) uint8_t control[CMSG_SPACE(sizeof(struct tpacket_auxdata))];
+
+    struct iovec  iov = {.iov_base = pctx->rx_buffer, .iov_len = pctx->buffer_size};
+    struct msghdr msg = {.msg_name       = from,
+                         .msg_namelen    = sizeof(*from),
+                         .msg_iov        = &iov,
+                         .msg_iovlen     = 1,
+                         .msg_control    = control,
+                         .msg_controllen = sizeof(control)};
+    const ssize_t len = recvmsg(pctx->sock_fd, &msg, MSG_DONTWAIT);
+    if (len < 0) {
+        return len;
+    }
+    for (struct cmsghdr *c = CMSG_FIRSTHDR(&msg); c; c = CMSG_NXTHDR(&msg, c)) {
+        if (c->cmsg_level == SOL_PACKET && c->cmsg_type == PACKET_AUXDATA) {
+            struct tpacket_auxdata aux;
+            memcpy(&aux, CMSG_DATA(c), sizeof(aux));
+            if ((aux.tp_status & TP_STATUS_VLAN_VALID) != 0) {
+                *tag = vlan_tag((aux.tp_status & TP_STATUS_VLAN_TPID_VALID) != 0 ? aux.tp_vlan_tpid
+                                                                                 : ETH_P_8021Q,
+                                aux.tp_vlan_tci);
+            }
+        }
+    }
+    return len;
+}
+
 static int packet_recv_batch(worker_ctx_t *wctx, packet_t *pkts, int max_count)
 {
     if (!wctx || !wctx->pctx || !pkts || max_count <= 0) {
         return -EINVAL;
     }
 
-    platform_ctx_t *pctx     = wctx->pctx;
-    int             received = 0;
+    const platform_ctx_t *pctx     = wctx->pctx;
+    int                   received = 0;
 
     for (int i = 0; i < max_count; i++) {
-        struct sockaddr_ll from     = {0};
-        socklen_t          from_len = sizeof(from);
-
         /* Callers poll after every transmitted frame, so an empty queue must
          * return at once: a timed wait here is rounded up to a whole jiffy and
          * held the generator to ~100 pps (#1239). */
-        ssize_t ret = recvfrom(pctx->sock_fd, pctx->rx_buffer, pctx->buffer_size, MSG_DONTWAIT,
-                               (struct sockaddr *)&from, &from_len);
+        struct sockaddr_ll from = {0};
+        vlan_tag_t         tag  = 0;
+        ssize_t            ret  = receive_frame(pctx, &from, &tag);
 
         if (ret < 0) {
             if (errno == EAGAIN || errno == EWOULDBLOCK) {
@@ -265,6 +297,7 @@ static int packet_recv_batch(worker_ctx_t *wctx, packet_t *pkts, int max_count)
             memcpy(pkts[received].data, pctx->rx_buffer, ret);
             pkts[received].len       = ret;
             pkts[received].timestamp = timestamp;
+            pkts[received].vlan_tag  = tag;
             received++;
             wctx->rx_packets++;
             wctx->rx_bytes += ret;
