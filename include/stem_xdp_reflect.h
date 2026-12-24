@@ -24,9 +24,8 @@
  * program reads it from its .data.cfg map, which the loader fills before the
  * load (and a test may rewrite between runs). */
 struct stem_xdp_reflect_cfg {
-    __u8                 mac[6]; /* the interface's own address, for filter_dst_mac */
+    __u8                 mac[6]; /* the interface's own address */
     __u8                 oui[3];
-    __u8                 filter_dst_mac;
     __u8                 filter_oui;
     __u8                 software_checksum;
     __u8                 reflect_mode;      /* reflect_mode_t */

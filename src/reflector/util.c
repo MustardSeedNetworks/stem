@@ -347,59 +347,6 @@ uint64_t get_timestamp_ns(void)
 }
 
 /*
- * Set interface promiscuous mode
- */
-int set_interface_promisc(const char *ifname, bool enable)
-{
-    int          fd;
-    int          ret;
-    struct ifreq ifr;
-
-    fd = socket(AF_INET, SOCK_DGRAM, 0);
-    if (fd < 0) {
-        int saved_errno = errno;
-        reflector_log(LOG_ERROR, "Failed to create socket: %s", stem_strerror(saved_errno));
-        errno = saved_errno;
-        return -1;
-    }
-
-    memset(&ifr, 0, sizeof(ifr));
-    SAFE_STRNCPY(ifr.ifr_name, ifname, IFNAMSIZ);
-
-    /* Get current flags */
-    ret = ioctl(fd, SIOCGIFFLAGS, &ifr);
-    if (ret < 0) {
-        int saved_errno = errno;
-        reflector_log(LOG_ERROR, "Failed to get interface flags: %s", stem_strerror(saved_errno));
-        close(fd);
-        errno = saved_errno;
-        return -1;
-    }
-
-    /* Modify promiscuous flag */
-    if (enable) {
-        ifr.ifr_flags |= IFF_PROMISC;
-    } else {
-        ifr.ifr_flags &= ~IFF_PROMISC;
-    }
-
-    /* Set new flags */
-    ret = ioctl(fd, SIOCSIFFLAGS, &ifr);
-    if (ret < 0) {
-        int saved_errno = errno;
-        reflector_log(LOG_ERROR, "Failed to set interface flags: %s", stem_strerror(saved_errno));
-        close(fd);
-        errno = saved_errno;
-        return -1;
-    }
-
-    close(fd);
-    reflector_log(LOG_DEBUG, "Interface %s promiscuous mode: %s", ifname,
-                  enable ? "enabled" : "disabled");
-    return 0;
-}
-
-/*
  * Check if interface is up
  */
 bool is_interface_up(const char *ifname)

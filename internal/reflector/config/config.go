@@ -12,6 +12,8 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+
+	"github.com/MustardSeedNetworks/stem/internal/vlantags"
 )
 
 // Filter and mode constants.
@@ -43,6 +45,10 @@ type Config struct {
 	// (ADR-0014); this lets a test run a reflector and a test master on the
 	// two ends of one veth pair.
 	ForceAFPacket bool
+
+	// Tags keeps the card from taking VLAN tags out of the frames while an XDP
+	// program answers them. Without it the reflector uses AF_PACKET.
+	Tags *vlantags.Keeper
 }
 
 // WebUIConfig holds web UI settings.
@@ -61,7 +67,6 @@ type FilterConfig struct {
 	Port      uint16 // ITO UDP port (0 = any)
 	FilterOUI bool   // Enable OUI filtering
 	OUI       string // Source OUI (XX:XX:XX)
-	FilterMAC bool   // Enable destination MAC filtering
 }
 
 // ReflectConfig holds reflection mode settings.

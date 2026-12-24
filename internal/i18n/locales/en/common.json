@@ -313,6 +313,8 @@
       "copy": "copy",
       "inKernel": "answered in the kernel",
       "normalPriority": "Replies run at normal priority: this host did not grant real-time priority, so they can wait behind other work.",
+      "notPromiscuous": "The system refused promiscuous mode, so the network card may drop frames of a VLAN that has no interface on this computer.",
+      "otherAddress": "Test frames arrive, but for the address {{address}}. The reflector answers only frames to its own address. On a port that belongs to a bridge, run it on the bridge.",
       "reason": {
         "unprivileged_container": "Stem runs in an unprivileged container, which cannot use XDP. Run it in a VM or on the host for full speed.",
         "missing_capability": "The service is missing CAP_BPF. Reinstall Stem to restore it.",
@@ -321,6 +323,7 @@
         "interface_busy": "Another program already uses XDP on this interface.",
         "memlock_limit": "The memory-lock limit is too low for the receive buffers.",
         "not_built": "This edition has no XDP packet path.",
+        "vlan_stripping": "The interface takes VLAN tags out of received frames and Stem cannot stop it, so Stem uses AF_PACKET to keep the tags.",
         "jumbo_mtu": "The interface MTU is larger than an XDP frame holds, so Stem uses AF_PACKET to keep jumbo frames.",
         "library_missing": "The library libxdp is not installed, so Stem uses the slower AF_PACKET. Install the libxdp package (libxdp1 on Debian and Ubuntu)."
       }

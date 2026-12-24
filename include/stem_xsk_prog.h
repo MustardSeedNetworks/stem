@@ -33,6 +33,7 @@
 #include <errno.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <string.h>
 
 #include <arpa/inet.h>
 #include <linux/bpf.h>
@@ -97,10 +98,12 @@ static inline int stem_xdp_link_attach(int prog_fd, int ifindex, bool native,
 
 /* Load the redirect program for `queues` receive queues and attach it to
  * `ifindex`, redirecting the test frames addressed to `udp_port`, which must
- * not be 0. On failure nothing stays attached, the negated errno is returned
- * (libbpf returns it) and `fail` names the step. */
+ * not be 0. With `mac`, a frame to another host's address goes to the stack;
+ * NULL takes every address, as a test master that sends from many must. On failure nothing stays
+ * attached, the negated errno is returned (libbpf returns it) and `fail` names the step. */
 static inline int stem_xsk_prog_attach(stem_xsk_prog_t *prog, int ifindex, uint32_t queues,
-                                       uint16_t udp_port, stem_xdp_failure_t *fail)
+                                       uint16_t udp_port, const uint8_t *mac,
+                                       stem_xdp_failure_t *fail)
 {
     *prog = STEM_XSK_PROG_NONE;
 
@@ -111,16 +114,33 @@ static inline int stem_xsk_prog_attach(stem_xsk_prog_t *prog, int ifindex, uint3
         return map_fd;
     }
 
+    uint16_t own[3] = {0};
+    if (mac) {
+        memcpy(own, mac, sizeof(own));
+    }
+    /* The frame's group bit is never 2, so NULL skips the comparison. */
+    const int any_address = mac ? 0 : 2;
+
     /* Loads read the packet's network-order bytes in host order, so each
-     * field is compared with its htons() value. Every jump lands on `pass`,
-     * the last two instructions, and counts from the instruction after it. */
+     * field is compared with its htons() value. Jumps count from the instruction
+     * after them. Those that give a frame up land on `pass`, the last two
+     * instructions; the others skip the address check or the tag. */
     const struct bpf_insn insns[] = {
         STEM_XSK_LDX(BPF_W, BPF_REG_7, BPF_REG_1, offsetof(struct xdp_md, data)),
         STEM_XSK_LDX(BPF_W, BPF_REG_8, BPF_REG_1, offsetof(struct xdp_md, data_end)),
         {.code = BPF_ALU64 | BPF_MOV | BPF_X, .dst_reg = BPF_REG_2, .src_reg = BPF_REG_7},
         /* BPF_ADD and BPF_K are both 0, so the immediate form is just this. */
         {.code = BPF_ALU64 | BPF_ADD, .dst_reg = BPF_REG_2, .imm = 14 + 20 + 8},
-        {.code = BPF_JMP | BPF_JGT | BPF_X, .dst_reg = BPF_REG_2, .src_reg = BPF_REG_8, .off = 24},
+        {.code = BPF_JMP | BPF_JGT | BPF_X, .dst_reg = BPF_REG_2, .src_reg = BPF_REG_8, .off = 33},
+        STEM_XSK_LDX(BPF_B, BPF_REG_2, BPF_REG_7, 0), /* a group address, or mac */
+        {.code = BPF_ALU64 | BPF_AND | BPF_K, .dst_reg = BPF_REG_2, .imm = 1},
+        STEM_XSK_JNE(BPF_REG_2, any_address, 6),
+        STEM_XSK_LDX(BPF_H, BPF_REG_2, BPF_REG_7, 0),
+        STEM_XSK_JNE(BPF_REG_2, own[0], 28),
+        STEM_XSK_LDX(BPF_H, BPF_REG_2, BPF_REG_7, 2),
+        STEM_XSK_JNE(BPF_REG_2, own[1], 26),
+        STEM_XSK_LDX(BPF_H, BPF_REG_2, BPF_REG_7, 4),
+        STEM_XSK_JNE(BPF_REG_2, own[2], 24),
         STEM_XSK_LDX(BPF_H, BPF_REG_2, BPF_REG_7, 12), /* EtherType */
         STEM_XSK_JEQ(BPF_REG_2, htons(0x8100), 1),
         STEM_XSK_JNE(BPF_REG_2, htons(0x88a8), 5),

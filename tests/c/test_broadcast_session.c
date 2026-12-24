@@ -37,7 +37,6 @@ int main(void)
      * even one that is addressed to it. */
     memcpy(out, session_own, 6);
     reflector_config_t open_filters = c;
-    open_filters.filter_dst_mac     = false;
     open_filters.filter_oui         = false;
     open_filters.sig_filter         = SIG_FILTER_ALL;
     expect("an answer is not answered", !reflect_frame(out, SESSION_FRAME, &open_filters, &type));

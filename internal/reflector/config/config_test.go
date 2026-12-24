@@ -24,7 +24,7 @@ func TestConfigStruct(t *testing.T) {
 		SignatureFilter: testFilterAll,
 		WebUI:           config.WebUIConfig{Enabled: false, Port: 0},
 		TUI:             config.TUIConfig{Enabled: false},
-		Filtering:       config.FilterConfig{Port: 0, FilterOUI: false, OUI: "", FilterMAC: false},
+		Filtering:       config.FilterConfig{Port: 0, FilterOUI: false, OUI: ""},
 		Reflection:      config.ReflectConfig{Mode: ""},
 		Stats:           config.StatsConfig{Format: "", Interval: 0},
 	}
@@ -59,7 +59,6 @@ func TestFilterConfig(t *testing.T) {
 		Port:      3842,
 		FilterOUI: true,
 		OUI:       testDefaultOUI,
-		FilterMAC: false,
 	}
 
 	if cfg.Port != 3842 {
@@ -70,9 +69,6 @@ func TestFilterConfig(t *testing.T) {
 	}
 	if cfg.OUI != testDefaultOUI {
 		t.Errorf("Expected OUI '%s', got '%s'", testDefaultOUI, cfg.OUI)
-	}
-	if cfg.FilterMAC {
-		t.Error("Expected FilterMAC false")
 	}
 }
 
@@ -114,7 +110,7 @@ func TestValidate(t *testing.T) {
 				SignatureFilter: "",
 				WebUI:           config.WebUIConfig{Enabled: false, Port: 0},
 				TUI:             config.TUIConfig{Enabled: false},
-				Filtering:       config.FilterConfig{Port: 0, FilterOUI: false, OUI: "", FilterMAC: false},
+				Filtering:       config.FilterConfig{Port: 0, FilterOUI: false, OUI: ""},
 				Reflection:      config.ReflectConfig{Mode: ""},
 				Stats:           config.StatsConfig{Format: "", Interval: 0},
 			},
@@ -129,7 +125,7 @@ func TestValidate(t *testing.T) {
 				SignatureFilter: "",
 				WebUI:           config.WebUIConfig{Enabled: false, Port: 8444},
 				TUI:             config.TUIConfig{Enabled: false},
-				Filtering:       config.FilterConfig{Port: 0, FilterOUI: true, OUI: "invalid", FilterMAC: false},
+				Filtering:       config.FilterConfig{Port: 0, FilterOUI: true, OUI: "invalid"},
 				Reflection:      config.ReflectConfig{Mode: "all"},
 				Stats:           config.StatsConfig{Format: "text", Interval: 0},
 			},
@@ -144,7 +140,7 @@ func TestValidate(t *testing.T) {
 				SignatureFilter: "",
 				WebUI:           config.WebUIConfig{Enabled: false, Port: 8444},
 				TUI:             config.TUIConfig{Enabled: false},
-				Filtering:       config.FilterConfig{Port: 0, FilterOUI: false, OUI: "00:c0:17", FilterMAC: false},
+				Filtering:       config.FilterConfig{Port: 0, FilterOUI: false, OUI: "00:c0:17"},
 				Reflection:      config.ReflectConfig{Mode: "invalid"},
 				Stats:           config.StatsConfig{Format: "text", Interval: 0},
 			},
@@ -159,7 +155,7 @@ func TestValidate(t *testing.T) {
 				SignatureFilter: "",
 				WebUI:           config.WebUIConfig{Enabled: false, Port: 8444},
 				TUI:             config.TUIConfig{Enabled: false},
-				Filtering:       config.FilterConfig{Port: 0, FilterOUI: false, OUI: "00:c0:17", FilterMAC: false},
+				Filtering:       config.FilterConfig{Port: 0, FilterOUI: false, OUI: "00:c0:17"},
 				Reflection:      config.ReflectConfig{Mode: "all"},
 				Stats:           config.StatsConfig{Format: "invalid", Interval: 0},
 			},
@@ -174,7 +170,7 @@ func TestValidate(t *testing.T) {
 				SignatureFilter: "",
 				WebUI:           config.WebUIConfig{Enabled: false, Port: 0},
 				TUI:             config.TUIConfig{Enabled: false},
-				Filtering:       config.FilterConfig{Port: 0, FilterOUI: false, OUI: "00:c0:17", FilterMAC: false},
+				Filtering:       config.FilterConfig{Port: 0, FilterOUI: false, OUI: "00:c0:17"},
 				Reflection:      config.ReflectConfig{Mode: "all"},
 				Stats:           config.StatsConfig{Format: "text", Interval: 0},
 			},
@@ -189,7 +185,7 @@ func TestValidate(t *testing.T) {
 				SignatureFilter: "",
 				WebUI:           config.WebUIConfig{Enabled: false, Port: 70000},
 				TUI:             config.TUIConfig{Enabled: false},
-				Filtering:       config.FilterConfig{Port: 0, FilterOUI: false, OUI: "00:c0:17", FilterMAC: false},
+				Filtering:       config.FilterConfig{Port: 0, FilterOUI: false, OUI: "00:c0:17"},
 				Reflection:      config.ReflectConfig{Mode: "all"},
 				Stats:           config.StatsConfig{Format: "text", Interval: 0},
 			},
@@ -204,7 +200,7 @@ func TestValidate(t *testing.T) {
 				SignatureFilter: "",
 				WebUI:           config.WebUIConfig{Enabled: false, Port: 8444},
 				TUI:             config.TUIConfig{Enabled: false},
-				Filtering:       config.FilterConfig{Port: 0, FilterOUI: false, OUI: "00:c0:17", FilterMAC: false},
+				Filtering:       config.FilterConfig{Port: 0, FilterOUI: false, OUI: "00:c0:17"},
 				Reflection:      config.ReflectConfig{Mode: "all"},
 				Stats:           config.StatsConfig{Format: "text", Interval: 0},
 			},
@@ -264,7 +260,7 @@ func TestParseOUI(t *testing.T) {
 				SignatureFilter: "",
 				WebUI:           config.WebUIConfig{Enabled: false, Port: 0},
 				TUI:             config.TUIConfig{Enabled: false},
-				Filtering:       config.FilterConfig{Port: 0, FilterOUI: false, OUI: tt.oui, FilterMAC: false},
+				Filtering:       config.FilterConfig{Port: 0, FilterOUI: false, OUI: tt.oui},
 				Reflection:      config.ReflectConfig{Mode: ""},
 				Stats:           config.StatsConfig{Format: "", Interval: 0},
 			}
@@ -300,7 +296,7 @@ func TestReflectModeInt(t *testing.T) {
 				SignatureFilter: "",
 				WebUI:           config.WebUIConfig{Enabled: false, Port: 0},
 				TUI:             config.TUIConfig{Enabled: false},
-				Filtering:       config.FilterConfig{Port: 0, FilterOUI: false, OUI: "", FilterMAC: false},
+				Filtering:       config.FilterConfig{Port: 0, FilterOUI: false, OUI: ""},
 				Reflection:      config.ReflectConfig{Mode: tt.mode},
 				Stats:           config.StatsConfig{Format: "", Interval: 0},
 			}
@@ -327,7 +323,7 @@ func BenchmarkValidate(b *testing.B) {
 		SignatureFilter: "",
 		WebUI:           config.WebUIConfig{Enabled: false, Port: 8444},
 		TUI:             config.TUIConfig{Enabled: false},
-		Filtering:       config.FilterConfig{Port: 0, FilterOUI: false, OUI: "00:c0:17", FilterMAC: false},
+		Filtering:       config.FilterConfig{Port: 0, FilterOUI: false, OUI: "00:c0:17"},
 		Reflection:      config.ReflectConfig{Mode: "all"},
 		Stats:           config.StatsConfig{Format: "text", Interval: 0},
 	}
@@ -344,7 +340,7 @@ func BenchmarkParseOUI(b *testing.B) {
 		SignatureFilter: "",
 		WebUI:           config.WebUIConfig{Enabled: false, Port: 0},
 		TUI:             config.TUIConfig{Enabled: false},
-		Filtering:       config.FilterConfig{Port: 0, FilterOUI: false, OUI: "00:c0:17", FilterMAC: false},
+		Filtering:       config.FilterConfig{Port: 0, FilterOUI: false, OUI: "00:c0:17"},
 		Reflection:      config.ReflectConfig{Mode: ""},
 		Stats:           config.StatsConfig{Format: "", Interval: 0},
 	}

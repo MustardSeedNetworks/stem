@@ -3,6 +3,7 @@
 package dataplane
 
 import (
+	"bytes"
 	"net"
 
 	"github.com/MustardSeedNetworks/stem/internal/logging"
@@ -16,11 +17,13 @@ import (
 // replugged, a driver reloaded, a veth re-created -- returns under the same
 // name with a new index, and the old sockets never see another frame: the run
 // kept saying "running" while reflecting nothing (D-STEM-96). Only reopening
-// on the new index recovers it.
+// on the new index recovers it. It answers only frames to the interface's own address,
+// so another address needs a reopen as well.
 type linkWatch struct {
-	name  string
-	index int
-	gone  bool
+	name    string
+	index   int
+	address net.HardwareAddr
+	gone    bool
 }
 
 // observe takes one lookup of the interface by name and reports whether the
@@ -34,21 +37,25 @@ func (w *linkWatch) observe(iface *net.Interface, err error) bool {
 		w.gone = true
 		return false
 	}
-	if iface.Index == w.index {
+	sameIndex := iface.Index == w.index
+	if sameIndex && bytes.Equal(iface.HardwareAddr, w.address) {
 		w.gone = false
 		return false
 	}
 	if iface.Flags&net.FlagUp == 0 {
 		return false
 	}
-	logging.Warn("reflector interface was re-created; reopening on it",
-		"event", "reflector.interface_reopened", "interface", w.name,
+	reason := "reflector interface was re-created; reopening on it"
+	if sameIndex {
+		reason = "reflector interface has another address; reopening on it"
+	}
+	logging.Warn(reason, "event", "reflector.interface_reopened", "interface", w.name,
 		"old_index", w.index, "new_index", iface.Index)
 	return true
 }
 
-// reopened records that the reflector now runs on index.
-func (w *linkWatch) reopened(index int) {
-	w.index = index
+// reopened records that the reflector now runs on iface.
+func (w *linkWatch) reopened(iface *net.Interface) {
+	w.index, w.address = iface.Index, iface.HardwareAddr
 	w.gone = false
 }

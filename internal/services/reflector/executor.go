@@ -8,6 +8,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/packetpath"
 	reflectorConfig "github.com/MustardSeedNetworks/stem/internal/reflector/config"
 	reflectorDP "github.com/MustardSeedNetworks/stem/internal/reflector/dataplane"
+	"github.com/MustardSeedNetworks/stem/internal/vlantags"
 )
 
 // Result is a generic operation result.
@@ -34,19 +35,21 @@ type Executor struct {
 	cfg *reflectorConfig.Config
 }
 
-// NewExecutor creates a new Reflector executor.
-func NewExecutor(iface string) (*Executor, error) {
+// NewExecutor creates a new Reflector executor. tags keeps the card from taking VLAN
+// tags out of the frames.
+func NewExecutor(iface string, tags *vlantags.Keeper) (*Executor, error) {
 	cfg := &reflectorConfig.Config{
 		Interface:       iface,
 		Verbose:         false,
 		SignatureFilter: "all",
 		WebUI:           reflectorConfig.WebUIConfig{Enabled: false, Port: 0},
 		TUI:             reflectorConfig.TUIConfig{Enabled: false},
-		Filtering:       reflectorConfig.FilterConfig{Port: 0, FilterOUI: false, OUI: "", FilterMAC: false},
+		Filtering:       reflectorConfig.FilterConfig{Port: 0, FilterOUI: false, OUI: ""},
 		Reflection: reflectorConfig.ReflectConfig{
 			Mode: "all",
 		},
 		Stats: reflectorConfig.StatsConfig{Format: "", Interval: 0},
+		Tags:  tags,
 	}
 
 	dp, err := reflectorDP.New(cfg)

@@ -161,9 +161,12 @@ export interface PacketPath {
         | 'not_built'
         | 'jumbo_mtu'
         | 'library_missing'
+        | 'vlan_stripping'
       )
     | null;
   detail: string;
+  notPromiscuous?: boolean;
+  otherAddress?: string;
 }
 export interface Speed {
   mbps: number;

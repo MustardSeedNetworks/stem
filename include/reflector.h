@@ -212,7 +212,6 @@ typedef struct {
     uint8_t        mac[6];
     int            num_workers;
     bool           enable_stats;
-    bool           promiscuous;
     bool           zero_copy;
     int            batch_size;
     int            frame_size;
@@ -231,7 +230,6 @@ typedef struct {
     uint16_t ito_port;
     bool     filter_oui;
     uint8_t  oui[3];
-    bool     filter_dst_mac;
 
     /* The paired session whose broadcast frames are answered (ADR-0017). The one
      * setting that changes while the reflector runs: read broadcast_session with
@@ -296,6 +294,11 @@ typedef struct {
     atomic_bool        running;
     int                num_workers;
     stem_packet_path_t packet_path;
+    /* Holds the port in promiscuous mode while the reflector runs; -1 without. */
+    int promiscuous_fd;
+    /* Hears frames for other hosts until reflector_stop_listening; -1 without. */
+    int  elsewhere_fd;
+    bool promiscuous_refused;
     /* The in-kernel program when it answers the frames (ADR-0014 §3); the
      * workers then run no threads. */
     struct stem_xdp_reflect *xdp_reflect;
@@ -332,6 +335,11 @@ int  reflector_set_broadcast_session(reflector_ctx_t *rctx, const uint8_t *peer,
 int  reflector_update_filter(reflector_ctx_t *rctx, uint16_t port, sig_filter_t signature_filter);
 void reflector_get_config(const reflector_ctx_t *rctx, reflector_config_t *config);
 void reflector_get_stats(const reflector_ctx_t *rctx, reflector_stats_t *stats);
+/* Whether a frame for the reflector's port arrived for another host's address since the
+ * last such frame was read; that address goes to mac. */
+bool reflector_frame_elsewhere(const reflector_ctx_t *rctx, uint8_t mac[6]);
+/* Listening costs a filter run for every frame, so it ends once it has nothing to add. */
+void reflector_stop_listening(reflector_ctx_t *rctx);
 /* The packet path reached by the last start (ADR-0014 §4). */
 void reflector_get_packet_path(const reflector_ctx_t *rctx, stem_packet_path_t *path);
 void reflector_reset_stats(reflector_ctx_t *rctx);

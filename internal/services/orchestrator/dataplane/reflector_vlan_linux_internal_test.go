@@ -112,19 +112,36 @@ func TestReflectorKeepsTheVLANTag(t *testing.T) {
 	requireRoot(t)
 	// A VLAN interface leaves the tag beside the frame, as a bridge does with the
 	// frames that it hands to a container.
-	const vlan = vethMaster + ".100"
+	const vlan, serviceVLAN = vethMaster + ".100", vethMaster + ".200"
 	cases := []struct{ iface, tag, want string }{
 		{vethMaster, "8100a064", "8100a064"}, // priority 5 in VLAN 100
 		{vethMaster, "81000ffe", "81000ffe"}, // priority 0 in VLAN 4094
 		{vethMaster, "88a8a064", "88a8a064"}, // 802.1ad
 		{vethMaster, "", "none"},
 		{vlan, "", "81000064"},
+		{serviceVLAN, "", "88a800c8"},
 	}
 	for name, xdp := range map[string]bool{"AF_PACKET": false, "XDP": true} {
 		t.Run(name, func(t *testing.T) {
 			addVethPair(t, 1)
 			ip(t, "link", "add", "link", vethMaster, "name", vlan, "type", "vlan", "id", "100")
 			ip(t, "link", "set", vlan, "up")
+			ip(
+				t,
+				"link",
+				"add",
+				"link",
+				vethMaster,
+				"name",
+				serviceVLAN,
+				"type",
+				"vlan",
+				"proto",
+				"802.1ad",
+				"id",
+				"200",
+			)
+			ip(t, "link", "set", serviceVLAN, "up")
 			startReflector(t, xdp)
 			if attached := xdpAttached(t, vethReflector); attached != xdp {
 				t.Fatalf("XDP program attached: %v, want %v", attached, xdp)

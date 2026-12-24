@@ -9,6 +9,13 @@
 #include <string.h>
 
 #include <unistd.h>
+#ifdef __linux__
+#include <arpa/inet.h>
+#include <linux/filter.h>
+#include <linux/if_ether.h>
+#include <linux/if_packet.h>
+#include <sys/socket.h>
+#endif
 #ifndef __APPLE__
 #include <pthread.h>
 #include <sched.h>
@@ -170,6 +177,10 @@ static void *worker_thread(void *arg)
         /* Receive batch */
         int rcvd = platform_ops->recv_batch(wctx, pkts_rx, BATCH_SIZE);
         if (rcvd <= 0) {
+            /* Nothing may follow for hours, and what is not counted by then looks lost. */
+            if (stats_batch.batch_count > 0) {
+                flush_worker_stats(wctx, &stats_batch);
+            }
             continue;
         }
 
@@ -463,6 +474,73 @@ static int start_in_kernel(reflector_ctx_t *rctx)
 #endif
 
 #ifdef __linux__
+/* Passes the start of each frame to the reflector's port at another host's address. The
+ * kernel has taken a VLAN tag out by then, on every packet path. */
+static int listen_elsewhere(const reflector_config_t *c)
+{
+    enum {
+        FRAME_START = 14,
+        ROOM        = 1,
+        DROP        = 10
+    };
+    const struct sock_filter code[] = {
+        BPF_STMT(BPF_LD | BPF_B | BPF_ABS, (uint32_t)(SKF_AD_OFF + SKF_AD_PKTTYPE)),
+        BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, PACKET_OTHERHOST, 0, DROP - 2),
+        BPF_STMT(BPF_LD | BPF_H | BPF_ABS, ETH_TYPE_OFFSET),
+        BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, ETH_P_IP, 0, DROP - 4),
+        BPF_STMT(BPF_LD | BPF_B | BPF_ABS, ETH_HDR_LEN + IP_PROTO_OFFSET),
+        BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, IPPROTO_UDP, 0, DROP - 6),
+        BPF_STMT(BPF_LDX | BPF_B | BPF_MSH, ETH_HDR_LEN),
+        BPF_STMT(BPF_LD | BPF_H | BPF_IND, ETH_HDR_LEN + 2),
+        BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, c->ito_port, 0, DROP - 9),
+        BPF_STMT(BPF_RET | BPF_K, FRAME_START),
+        BPF_STMT(BPF_RET | BPF_K, 0),
+    };
+    const struct sock_fprog  filter = {.len    = sizeof(code) / sizeof(code[0]),
+                                       .filter = (struct sock_filter *)code};
+    const struct sockaddr_ll port   = {
+          .sll_family = AF_PACKET, .sll_protocol = htons(ETH_P_ALL), .sll_ifindex = c->ifindex};
+    const int room = ROOM; /* the kernel makes it its minimum: a few frames say it all */
+    const int fd   = socket(AF_PACKET, SOCK_RAW | SOCK_CLOEXEC, 0);
+    if (fd < 0 || setsockopt(fd, SOL_SOCKET, SO_ATTACH_FILTER, &filter, sizeof(filter)) != 0 ||
+        setsockopt(fd, SOL_SOCKET, SO_RCVBUF, &room, sizeof(room)) != 0 ||
+        bind(fd, (const struct sockaddr *)&port, sizeof(port)) != 0) {
+        reflector_log(LOG_WARN, "Frames for other hosts on %s go unnoticed: %s", c->ifname,
+                      stem_strerror(errno));
+        if (fd >= 0) {
+            close(fd);
+        }
+        return -1;
+    }
+    return fd;
+}
+
+/*
+ * Take every frame on the wire while the reflector runs: many cards otherwise
+ * drop the frames of a VLAN that has no interface on this host. The membership
+ * is the socket's, so the kernel ends it when the socket closes, even after a
+ * crash, and no other program's is touched. Without it the reflector still
+ * answers what the card lets through.
+ */
+static int open_promiscuous(const reflector_config_t *c)
+{
+    int                fd         = socket(AF_PACKET, SOCK_RAW | SOCK_CLOEXEC, 0);
+    struct packet_mreq membership = {.mr_ifindex = c->ifindex, .mr_type = PACKET_MR_PROMISC};
+    if (fd < 0 ||
+        setsockopt(fd, SOL_PACKET, PACKET_ADD_MEMBERSHIP, &membership, sizeof(membership)) != 0) {
+        reflector_log(LOG_WARN,
+                      "%s could not be made promiscuous (%s): its card may drop frames of a VLAN "
+                      "without an interface on this computer",
+                      c->ifname, stem_strerror(errno));
+        if (fd >= 0) {
+            close(fd);
+        }
+        return -1;
+    }
+    reflector_log(LOG_INFO, "%s is promiscuous while the reflector runs", c->ifname);
+    return fd;
+}
+
 /* ADR-0014 §2: XDP on every queue, or AF_PACKET on every queue, never a mix.
  * The rung reached and, on a fallback, the XDP step that failed are recorded
  * for the status (reflector_get_packet_path). */
@@ -480,6 +558,11 @@ static int start_packet_path(reflector_ctx_t *rctx)
         mtu = 0;
     }
     rctx->config.mtu = mtu;
+
+    /* The address can change too, and only frames to it are answered. */
+    if (get_interface_mac(rctx->config.ifname, rctx->config.mac) < 0) {
+        return -errno;
+    }
 
 #if HAVE_AF_XDP
     if (!rctx->config.force_packet && start_in_kernel(rctx) == 0) {
@@ -530,6 +613,8 @@ static int start_packet_path(reflector_ctx_t *rctx)
 /* Start reflector workers */
 int reflector_start(reflector_ctx_t *rctx)
 {
+    rctx->promiscuous_fd    = -1;
+    rctx->elsewhere_fd      = -1;
     rctx->num_workers       = rctx->config.num_workers;
     rctx->workers           = calloc((size_t)rctx->num_workers, sizeof(worker_ctx_t));
     rctx->platform_contexts = calloc((size_t)rctx->num_workers, sizeof(platform_ctx_t *));
@@ -586,6 +671,13 @@ int reflector_start(reflector_ctx_t *rctx)
         return init_rc;
     }
     reflector_log(LOG_INFO, "Platform: %s", platform_ops->name);
+#ifdef __linux__
+    rctx->promiscuous_fd      = open_promiscuous(&rctx->config);
+    rctx->promiscuous_refused = rctx->promiscuous_fd < 0;
+    if (!rctx->promiscuous_refused && rctx->config.ito_port != 0) {
+        rctx->elsewhere_fd = listen_elsewhere(&rctx->config);
+    }
+#endif
 
     /* No privilege drop here: the reflector runs inside the long-lived daemon,
      * and a setuid() changes every thread's credentials, so the next reflector
@@ -660,6 +752,12 @@ void reflector_stop(reflector_ctx_t *rctx)
             }
         }
 #endif
+
+        if (rctx->promiscuous_fd >= 0) {
+            close(rctx->promiscuous_fd);
+            rctx->promiscuous_fd = -1;
+        }
+        reflector_stop_listening(rctx);
 
         reflector_get_stats(rctx, &rctx->global_stats);
 
@@ -739,6 +837,25 @@ static uint64_t take_kernel_drops(const worker_ctx_t *worker)
         return 0;
     }
     return platform_ops->take_kernel_drops(worker);
+}
+
+bool reflector_frame_elsewhere(const reflector_ctx_t *rctx, uint8_t mac[6])
+{
+#ifdef __linux__
+    return rctx->elsewhere_fd >= 0 && recv(rctx->elsewhere_fd, mac, 6, MSG_DONTWAIT) == 6;
+#else
+    (void)rctx;
+    (void)mac;
+    return false;
+#endif
+}
+
+void reflector_stop_listening(reflector_ctx_t *rctx)
+{
+    if (rctx->elsewhere_fd >= 0) {
+        close(rctx->elsewhere_fd);
+        rctx->elsewhere_fd = -1;
+    }
 }
 
 /* Get aggregated statistics (thread-safe) */

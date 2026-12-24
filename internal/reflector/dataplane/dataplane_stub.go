@@ -21,7 +21,6 @@ type ConfigUpdate struct {
 	Port            *uint16 // UDP port filter.
 	FilterOUI       *bool   // Enable OUI filtering.
 	OUI             *string // OUI value (e.g., "00:c0:17").
-	FilterMAC       *bool   // Enable MAC filtering.
 	Mode            *string // Reflection mode: "mac", "mac-ip", "all".
 	SignatureFilter *string // Signature filter: "all", "ito", "rfc2544", etc.
 }

@@ -804,10 +804,15 @@ components:
                             - not_built
                             - jumbo_mtu
                             - library_missing
+                            - vlan_stripping
                           type: string
                         - type: "null"
                 inKernelReflect:
                     type: boolean
+                notPromiscuous:
+                    type: boolean
+                otherAddress:
+                    type: string
                 path:
                     enum:
                         - xdp

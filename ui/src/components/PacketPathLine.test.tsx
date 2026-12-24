@@ -19,6 +19,7 @@ const reasons: Record<Reason, string> = {
   memlock_limit: 'memory-lock limit',
   not_built: 'no XDP packet path',
   jumbo_mtu: 'keep jumbo frames',
+  vlan_stripping: 'keep the tags',
   library_missing: 'libxdp is not installed',
 };
 
@@ -51,6 +52,18 @@ afterEach(async () => {
 });
 
 describe('PacketPathLine', () => {
+  it('says why a reflector that runs may answer nothing', () => {
+    const { rerender } = render(<PacketPathLine path={xdp} />);
+    expect(screen.queryByTestId('packet-path-not-promiscuous')).toBeNull();
+    expect(screen.queryByTestId('packet-path-other-address')).toBeNull();
+
+    rerender(
+      <PacketPathLine path={{ ...xdp, notPromiscuous: true, otherAddress: '02:00:00:00:00:07' }} />,
+    );
+    expect(screen.getByTestId('packet-path-not-promiscuous')).toHaveTextContent('promiscuous');
+    expect(screen.getByTestId('packet-path-other-address')).toHaveTextContent('02:00:00:00:00:07');
+  });
+
   it('names XDP with its attach mode and bind mode, and no reason', () => {
     render(<PacketPathLine path={xdp} />);
 

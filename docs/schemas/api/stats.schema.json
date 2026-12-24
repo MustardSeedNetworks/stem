@@ -74,7 +74,8 @@
                 "memlock_limit",
                 "not_built",
                 "jumbo_mtu",
-                "library_missing"
+                "library_missing",
+                "vlan_stripping"
               ]
             },
             {
@@ -83,6 +84,12 @@
           ]
         },
         "detail": {
+          "type": "string"
+        },
+        "notPromiscuous": {
+          "type": "boolean"
+        },
+        "otherAddress": {
           "type": "string"
         }
       },

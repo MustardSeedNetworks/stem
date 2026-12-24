@@ -126,6 +126,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/services/reflector"
 	"github.com/MustardSeedNetworks/stem/internal/updatepolicy"
 	"github.com/MustardSeedNetworks/stem/internal/version"
+	"github.com/MustardSeedNetworks/stem/internal/vlantags"
 )
 
 // HTTP server timeout constants.
@@ -222,6 +223,7 @@ type Server struct {
 	reflectorHooks    reflectorHooks                      // Test stand-ins for the dataplane reflector; zero in production
 	startUpdate       func(context.Context) error         // Starts the updater on a saved request, where nothing watches the file
 	linkSpeeds        *linkspeed.Store                    // the speeds the operator entered
+	vlanTags          *vlantags.Keeper                    // turns the cards' VLAN tag stripping off while XDP answers frames
 	stateTrust        securedir.Options                   // Who may own dataDir, for the files the daemon keeps there privately
 	changelogMu       sync.Mutex                          // Serializes changelog fetches, so one target is fetched once
 	changelog         UpdateChangelog                     // The last fetched changelog, kept per target (handleUpdateChangelog)
@@ -417,18 +419,6 @@ func openCredentials(dataDir string) (credentials, error) {
 	return credentials{manager: manager, setupCodes: setupCodes, recovery: recoveryMgr, trust: trust}, nil
 }
 
-// initUpdates prepares the in-place update surface over dataDir (ADR-0012).
-func (s *Server) initUpdates(creds credentials) error {
-	s.runGuard = update.NewRunGuard(s.dataDir)
-	s.stateTrust = creds.trust
-	s.runsFreeSince = time.Now()
-	s.linkSpeeds = linkspeed.NewStore(s.dataDir, s.stateTrust)
-	s.startUpdate = updatepolicy.StartTrigger
-	updates, err := newUpdateChecker(s.dataDir, creds.manager.Claimed)
-	s.updates = updates
-	return err
-}
-
 // newLockedServer builds the Server once the instance lock on dataDir is held.
 func newLockedServer(
 	listen ListenAddr,
@@ -448,7 +438,12 @@ func newLockedServer(
 	// plaintext request with a 308 to https on the same port and serves it
 	// nothing else (httpserver.Listen).
 
-	s := &Server{publicOrigin: publicOrigin, passkeyGrants: recovery.NewGrants(), probeTimeout: probeTimeout}
+	s := &Server{
+		publicOrigin:  publicOrigin,
+		passkeyGrants: recovery.NewGrants(),
+		probeTimeout:  probeTimeout,
+		vlanTags:      vlantags.New(dataDir, creds.trust),
+	}
 	s.sseBroadcaster = sse.New()
 	s.statsMu = sync.RWMutex{}
 	s.stats = &Stats{
@@ -498,6 +493,7 @@ func newLockedServer(
 	}
 	s.initPasskeys(listen.Port)
 	s.dataDir = dataDir
+	s.vlanTags.Restore()
 	if err = s.initUpdates(creds); err != nil {
 		s.csrfManager.Stop()
 		return nil, err

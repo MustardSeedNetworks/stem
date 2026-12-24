@@ -16,8 +16,12 @@ type step struct {
 
 func TestLinkWatchReopensOnlyWhenTheInterfaceReturnsWithANewIndex(t *testing.T) {
 	missing := errors.New("no such network interface")
-	up := func(index int) *net.Interface { return &net.Interface{Index: index, Flags: net.FlagUp} }
-	down := func(index int) *net.Interface { return &net.Interface{Index: index} }
+	address := net.HardwareAddr{2, 0, 0, 0, 0, 1}
+	up := func(index int) *net.Interface {
+		return &net.Interface{Index: index, Flags: net.FlagUp, HardwareAddr: address}
+	}
+	moved := &net.Interface{Index: 7, Flags: net.FlagUp, HardwareAddr: net.HardwareAddr{2, 0, 0, 0, 0, 2}}
+	down := func(index int) *net.Interface { return &net.Interface{Index: index, HardwareAddr: address} }
 
 	tests := []struct {
 		name  string
@@ -26,13 +30,14 @@ func TestLinkWatchReopensOnlyWhenTheInterfaceReturnsWithANewIndex(t *testing.T) 
 		{"steady link", []step{{up(7), nil, false}, {up(7), nil, false}}},
 		{"admin down and up keeps the index and heals by itself", []step{{down(7), nil, false}, {up(7), nil, false}}},
 		{"removed then re-created", []step{{nil, missing, false}, {nil, missing, false}, {up(9), nil, true}}},
+		{"another address on the same interface", []step{{up(7), nil, false}, {moved, nil, true}}},
 		{"re-created but still down waits for up", []step{
 			{nil, missing, false}, {down(9), nil, false}, {up(9), nil, true},
 		}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			w := &linkWatch{name: "eth1", index: 7}
+			w := &linkWatch{name: "eth1", index: 7, address: address}
 			for i, st := range tt.steps {
 				if got := w.observe(st.iface, st.err); got != st.reopen {
 					t.Fatalf("step %d: observe() = %v, want %v", i, got, st.reopen)
@@ -47,7 +52,7 @@ func TestLinkWatchStopsReopeningOnceReopened(t *testing.T) {
 	if !w.observe(&net.Interface{Index: 9, Flags: net.FlagUp}, nil) {
 		t.Fatal("observe() = false for a re-created interface")
 	}
-	w.reopened(9)
+	w.reopened(&net.Interface{Index: 9, Flags: net.FlagUp})
 	if w.observe(&net.Interface{Index: 9, Flags: net.FlagUp}, nil) {
 		t.Fatal("observe() = true after reopening on that index")
 	}

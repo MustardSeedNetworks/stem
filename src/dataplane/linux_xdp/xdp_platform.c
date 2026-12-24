@@ -380,7 +380,7 @@ static int xdp_init(rfc2544_ctx_t *ctx, worker_ctx_t *wctx)
      * attached before any socket binds, and each socket joins its map under
      * its queue, so every queue's replies reach the socket bound to it. */
     ret = stem_xsk_prog_attach(&pctx->xsk_prog, pctx->if_index, (uint32_t)num_queues,
-                               ctx->source_port, &ctx->packet_path.xdp_failure);
+                               ctx->source_port, NULL, &ctx->packet_path.xdp_failure);
     if (ret) {
         xdp_cleanup(wctx);
         return ret;
