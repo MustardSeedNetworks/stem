@@ -73,6 +73,20 @@ func TestWindowsServiceEnsureDataDirCreatesAPrivateDirectory(t *testing.T) {
 	}
 }
 
+// An update is refused where the service would not start afterwards, so both
+// have to look at the same folder.
+func TestWindowsServiceFolderIsTheOneAnUpdateChecks(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("STEM_DATA_DIR", dir)
+	cli, err := updateCLI(io.Discard)
+	if err != nil {
+		t.Fatalf("updateCLI: %v", err)
+	}
+	if !slices.Equal(cli.ServiceDirs, []string{daemonconn.ServiceDataDir()}) {
+		t.Fatalf("the update looks at %v, the service at %s", cli.ServiceDirs, daemonconn.ServiceDataDir())
+	}
+}
+
 // Every command an administrator's console runs against the stopped service's
 // data directory must leave a tree the LocalSystem service accepts at start
 // (#2377).
