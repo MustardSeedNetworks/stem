@@ -58,6 +58,12 @@ func notReadyDaemon() daemonBehavior {
 	return behavior
 }
 
+func warningDaemon() daemonBehavior {
+	behavior := healthyDaemon()
+	behavior.readyBody = `{"status":"ready","checks":{"license":{"status":"warning","error":"cannot be used"}}}`
+	return behavior
+}
+
 func brokenDaemon() daemonBehavior {
 	behavior := healthyDaemon()
 	behavior.versionStatus = http.StatusInternalServerError
@@ -136,6 +142,7 @@ func statusCases(t *testing.T) []statusCase {
 	healthy := startStubDaemon(t, healthyDaemon())
 	notReady := startStubDaemon(t, notReadyDaemon())
 	broken := startStubDaemon(t, brokenDaemon())
+	warning := startStubDaemon(t, warningDaemon())
 	closed := closedURL(t)
 
 	return []statusCase{
@@ -159,6 +166,11 @@ func statusCases(t *testing.T) []statusCase {
 			name:     "up but not ready names the failing check",
 			args:     []string{"--api", notReady.url, "--cacert", notReady.caFile},
 			wantCode: statusNotRunning, wantState: stateNotReady, wantOut: "auth: auth manager not initialized",
+		},
+		{
+			name:     "a check that only warns leaves it running",
+			args:     []string{"--api", warning.url, "--cacert", warning.caFile},
+			wantCode: exitOK, wantState: stateRunning, wantOut: "Warning:     license: cannot be used",
 		},
 		{
 			name:     "nothing listening",

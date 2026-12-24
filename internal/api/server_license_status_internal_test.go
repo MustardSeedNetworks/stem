@@ -11,6 +11,8 @@ package api
 
 import (
 	"bytes"
+	"encoding/json"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -98,4 +100,75 @@ func TestNewServerIsSilentOnAUsableLicence(t *testing.T) {
 	if out := startupLog(t); strings.Contains(out, "license.unusable") {
 		t.Errorf("startup log reports an unusable licence on an active trial:\n%s", out)
 	}
+}
+
+// TestADamagedLicenseIsOnlyAWarning starts the daemon on a license it cannot use:
+// it runs with the Free features and is ready, and the log, the health check and
+// the support bundle each warn, without the file's content.
+func TestADamagedLicenseIsOnlyAWarning(t *testing.T) {
+	const content = "SENTINEL-DAMAGED-LICENSE-5e5e"
+	for name, damage := range map[string]func(path string) error{
+		"not a license": func(path string) error { return os.WriteFile(path, []byte(content), 0o600) },
+		"empty":         func(path string) error { return os.WriteFile(path, nil, 0o600) },
+		"cut off": func(path string) error {
+			return os.WriteFile(path, []byte(`{"removed":tr`), 0o600)
+		},
+		"a directory": func(path string) error { return os.Mkdir(path, 0o700) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			licenseStartupEnv(t)
+			if err := damage(license.DefaultLicensePath()); err != nil {
+				t.Fatal(err)
+			}
+			log := captureLog(t)
+			s, err := NewServer(ListenAddr{Port: 8444}, testInterfaces(t))
+			if err != nil {
+				t.Fatalf("the daemon does not start: %v", err)
+			}
+			t.Cleanup(func() { _ = s.Shutdown() })
+
+			if !strings.Contains(log.String(), "license.unusable") || len(errorLines(log.String())) != 0 {
+				t.Errorf("the startup log should warn, and not report an error:\n%s", log)
+			}
+
+			warning := readinessWarningAboutTheLicense(t, s)
+			requireBundleWarns(t, s, warning, content)
+
+			status := LicenseStatusOf(s.licenseManager)
+			if status.Activated || status.TrialAvailable || status.Message == "" || status.Hint == "" {
+				t.Errorf("license status: %+v", status)
+			}
+		})
+	}
+}
+
+// requireBundleWarns checks that the support bundle carries warning and lists the
+// license file, without the file's content.
+func requireBundleWarns(t *testing.T, s *Server, warning, content string) {
+	t.Helper()
+	bundle := downloadSupportBundle(t, s)
+	if !strings.Contains(bundle["status.json"], warning) ||
+		!strings.Contains(bundle["manifest.json"], license.FileName) {
+		t.Errorf("the support bundle does not warn: %v", bundle)
+	}
+	for member, text := range bundle {
+		if strings.Contains(text, content) {
+			t.Errorf("%s holds what is in the license file", member)
+		}
+	}
+}
+
+// readinessWarningAboutTheLicense returns the warning of a daemon that is ready.
+func readinessWarningAboutTheLicense(t *testing.T, s *Server) string {
+	t.Helper()
+	w := serveOn(s, http.MethodGet, "/health/ready", "")
+	var ready ReadinessResponse
+	if err := json.Unmarshal(w.Body.Bytes(), &ready); err != nil {
+		t.Fatal(err)
+	}
+	check := ready.Checks["license"]
+	if w.Code != http.StatusOK || check.Status != readinessWarning || check.Error == "" {
+		t.Fatalf("/health/ready = %d %s", w.Code, w.Body)
+	}
+	return check.Error
 }

@@ -52,10 +52,11 @@ type statusReport struct {
 	TLSFingerprint string         `json:"tlsFingerprint,omitempty"`
 	Ready          string         `json:"ready,omitempty"`
 	Failing        []failingCheck `json:"failing,omitempty"`
+	Warnings       []failingCheck `json:"warnings,omitempty"`
 	Error          string         `json:"error,omitempty"`
 }
 
-// failingCheck is a readiness check that did not pass, and why.
+// failingCheck is a readiness check that did not pass or that warns, and why.
 type failingCheck struct {
 	Check string `json:"check"`
 	Error string `json:"error"`
@@ -165,9 +166,9 @@ func checkStatus(ctx context.Context, apiURL, caCert string) (statusReport, int)
 	report.UIBuild = health.Build["uiBuildHash"]
 	report.TLSFingerprint = health.Build["tlsFingerprint"]
 	report.Ready = health.Ready.Status
+	report.Failing, report.Warnings = failingChecks(health.Ready.Checks)
 	if !health.Healthy() {
 		report.State = stateNotReady
-		report.Failing = failingChecks(health.Ready.Checks)
 		report.Error = errNotReady.Error()
 		return report, statusNotRunning
 	}
@@ -216,14 +217,20 @@ func statusTarget(apiURL, caCert string) (daemonclient.Target, bool, error) {
 	}
 }
 
-func failingChecks(checks map[string]api.ReadinessCheck) []failingCheck {
-	var failing []failingCheck
+// failingChecks returns the checks that did not pass, and those that only warn.
+func failingChecks(checks map[string]api.ReadinessCheck) ([]failingCheck, []failingCheck) {
+	var failing, warnings []failingCheck
 	for _, name := range slices.Sorted(maps.Keys(checks)) {
-		if checks[name].Status != "ok" {
-			failing = append(failing, failingCheck{Check: name, Error: checks[name].Error})
+		found := failingCheck{Check: name, Error: checks[name].Error}
+		switch checks[name].Status {
+		case "ok":
+		case "warning":
+			warnings = append(warnings, found)
+		default:
+			failing = append(failing, found)
 		}
 	}
-	return failing
+	return failing, warnings
 }
 
 func writeStatusJSON(w io.Writer, report statusReport) error {
@@ -259,6 +266,9 @@ func writeStatusText(stdout, stderr io.Writer, report statusReport) {
 		_, _ = fmt.Fprintf(stdout, "Certificate: %s\n", report.TLSFingerprint)
 		for _, failing := range report.Failing {
 			_, _ = fmt.Fprintf(stdout, "Failing:     %s: %s\n", failing.Check, failing.Error)
+		}
+		for _, warning := range report.Warnings {
+			_, _ = fmt.Fprintf(stdout, "Warning:     %s: %s\n", warning.Check, warning.Error)
 		}
 	}
 }

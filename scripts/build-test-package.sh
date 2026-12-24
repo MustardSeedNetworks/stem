@@ -1,0 +1,26 @@
+#!/bin/sh
+#
+# Build the .deb that .goreleaser.yml describes, around the build in bin/stem:
+#   build-test-package.sh VERSION OUTPUT
+set -eu
+
+cd "$(dirname -- "$0")/.."
+config=$(mktemp "${TMPDIR:-/tmp}/stem-nfpm.XXXXXX")
+trap 'rm -f "$config"' EXIT
+
+python3 - "$config" "$1" <<'PY'
+import sys
+import yaml
+
+with open(".goreleaser.yml", encoding="utf-8") as f:
+    package = yaml.safe_load(f)["nfpms"][0]
+config = {k: package[k] for k in ("maintainer", "description", "section", "priority", "contents", "scripts", "deb")}
+config |= {
+    "name": "stem", "version": sys.argv[2], "arch": "amd64", "platform": "linux",
+    "depends": package["overrides"]["deb"]["dependencies"],
+}
+config["contents"].append({"src": "bin/stem", "dst": "/usr/bin/stem", "file_info": {"mode": 0o755}})
+with open(sys.argv[1], "w", encoding="utf-8") as f:
+    yaml.safe_dump(config, f)
+PY
+go run github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.2 package -f "$config" -p deb -t "$2"

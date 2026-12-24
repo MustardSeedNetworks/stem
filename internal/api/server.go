@@ -359,10 +359,10 @@ func newLockedServer(listen ListenAddr, dataDir string) (*Server, error) {
 	// hasFeature's, which grants only the Free features without a manager.
 	licMgr, licErr := loadLicense()
 	if licErr != nil {
-		logging.Error("license manager unavailable; entitlements limited to Free",
+		logging.Warn("license manager unavailable; entitlements limited to Free",
 			"event", "license.unusable", "error", licErr)
 	} else if licStatus := licMgr.LoadStatus(); !licStatus.Usable() {
-		logging.Error("license file unusable; entitlements limited to Free",
+		logging.Warn("license file unusable; entitlements limited to Free",
 			"event", "license.unusable", "status", licStatus.String(),
 			"path", license.DefaultLicensePath(), "error", licMgr.LoadError())
 	}

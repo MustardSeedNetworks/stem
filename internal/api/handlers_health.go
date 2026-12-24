@@ -100,6 +100,10 @@ func (s *Server) handleHealthReady(w http.ResponseWriter, r *http.Request) {
 
 const readinessReady = "ready"
 
+// readinessWarning is the status of a check that found something to put right and
+// does not make the daemon not ready.
+const readinessWarning = "warning"
+
 // readiness runs the checks the probe and the support bundle report:
 // authentication, the license manager, the server itself and the reflector's
 // saved settings.
@@ -115,11 +119,19 @@ func (s *Server) readiness() ReadinessResponse {
 		allHealthy = false
 	}
 
-	// Check license manager readiness (optional - warn but don't fail).
-	if s.licenseManager != nil {
+	// Without a usable license Stem runs with the Free features, so this never
+	// makes it not ready.
+	switch {
+	case s.licenseManager == nil:
+		checks["license"] = ReadinessCheck{
+			Status: readinessWarning, Error: "licensing cannot start on this host; `stem license` says why",
+		}
+	case !s.licenseManager.LoadStatus().Usable():
+		checks["license"] = ReadinessCheck{
+			Status: readinessWarning, Error: "the saved license cannot be used; `stem license` says why",
+		}
+	default:
 		checks["license"] = ReadinessCheck{Status: "ok", Error: ""}
-	} else {
-		checks["license"] = ReadinessCheck{Status: "ok", Error: "license manager not initialized (optional)"}
 	}
 
 	// Check that server has started properly.

@@ -1701,10 +1701,57 @@ jobs:
           if ((Get-Service -Name Stem).Status -ne 'Stopped') { throw "service did not stop" }
           Invoke-Stem service start
           if ((Get-Service -Name Stem).Status -ne 'Running') { throw "service did not start" }
-          $msi = (Resolve-Path stem-windows-amd64.msi).Path
-          $p = Start-Process msiexec.exe -ArgumentList '/x', "`"$msi`"", '/qn', '/norestart', '/l*v', "$env:RUNNER_TEMP\msi-logs\remove.log", 'PURGE=1' -Wait -PassThru
-          if ($p.ExitCode -ne 0) { throw "msiexec /x exited $($p.ExitCode)" }
+
+      # As scripts/test-package-license.sh does for the .deb: a removed trial stays
+      # used through an update and an uninstall, a license that cannot be removed
+      # holds up neither the service nor the uninstall, and PURGE=1 deletes it all.
+      - name: Update, remove and purge the package after a trial
+        shell: pwsh
+        run: |
+          $stem = 'C:\Program Files\Stem\stem.exe'
+          $dir = Join-Path $env:ProgramData 'stem'
+          $newer = (Resolve-Path stem-newer.msi).Path
+          function Invoke-Msi($verb, [string[]]$properties) {
+            $log = "$env:RUNNER_TEMP\msi-logs\remove.log"
+            $p = Start-Process msiexec.exe -ArgumentList (@($verb, "`"$newer`"", '/qn', '/norestart', '/l*v', $log) + $properties) -Wait -PassThru
+            if ($p.ExitCode -ne 0) { throw "msiexec $verb $properties exited $($p.ExitCode)" }
+          }
+          function Assert-TrialUsed($when) {
+            $answer = (& $stem license --trial 2>&1) -join "`n"
+            if ($LASTEXITCODE -eq 0) { throw "${when}: a new trial started" }
+            if ($answer -notmatch 'already had a license or a trial') { throw "${when}: refused for another reason: $answer" }
+          }
+          function Stop-Stem {
+            & $stem service stop
+            if ((Get-Service -Name Stem).Status -ne 'Stopped') { throw "service did not stop" }
+          }
+
+          Stop-Stem
+          & $stem license --deactivate
+          if ($LASTEXITCODE -ne 0) { throw "stem license --deactivate exited $LASTEXITCODE" }
+          Assert-TrialUsed 'trial removed'
+          Invoke-Msi '/i'
+          $entry = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*' | Where-Object DisplayName -eq 'Stem'
+          if ($entry.DisplayVersion -ne '255.0.0') { throw "the package was not updated: $($entry.DisplayVersion)" }
+          Stop-Stem
+          Assert-TrialUsed 'updated'
+          Invoke-Msi '/x'
+          if (Test-Path $stem) { throw "the program is still there after the uninstall" }
+          Invoke-Msi '/i'
+          Stop-Stem
+          Assert-TrialUsed 'removed and installed again'
+
+          $license = Join-Path $dir '.license'
+          Remove-Item -Force $license
+          New-Item -ItemType Directory $license | Out-Null
+          icacls.exe $license /setowner '*S-1-5-32-544' | Out-Null
+          & $stem license --deactivate *> $null
+          if ($LASTEXITCODE -eq 0) { throw "the damaged license was removed; the rest would prove nothing" }
+          & $stem service start
+          if ((Get-Service -Name Stem).Status -ne 'Running') { throw "a damaged license stopped the service from starting" }
+          Invoke-Msi '/x' 'PURGE=1'
           if ($null -ne (Get-Service -Name Stem -ErrorAction SilentlyContinue)) { throw "service still registered after uninstall" }
+          if (Test-Path $dir) { throw "the purge left the data directory" }
 
       - name: Daemon log on failure
         if: failure()
@@ -1884,6 +1931,9 @@ jobs:
 
       - name: Run the installed package with and without libxdp
         run: ./scripts/test-package-libxdp.sh
+
+      - name: Update, remove and purge the package after a trial
+        run: ./scripts/test-package-license.sh
 
       - name: Upload the report
         if: failure()

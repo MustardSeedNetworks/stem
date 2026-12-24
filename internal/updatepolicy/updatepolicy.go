@@ -61,5 +61,7 @@ func Product() update.Product {
 // The macOS package logs inside the data directory, and what the failed version
 // wrote there says why it was undone.
 func keptOnRollback() []string {
-	return []string{"auth", "setup", "recovery", apitoken.DirName, campaign.DirName, ifapproval.FileName, license.FileName, "logs"}
+	return []string{
+		"auth", "setup", "recovery", apitoken.DirName, campaign.DirName, ifapproval.FileName, license.FileName, "logs",
+	}
 }
