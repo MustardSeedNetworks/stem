@@ -181,7 +181,14 @@ func TestProofServiceSettings(t *testing.T) {
 	p.control(t, "Start-Service")
 	p.runs(t, "undone, service was stopped", "98.0.0")
 
+	p.control(t, "Stop-Service")
+	p.scheduled(t, "stopped")
+	p.is(t, "scheduled, service was stopped", "Stopped")
+	p.control(t, "Start-Service")
+	p.runs(t, "scheduled, service was stopped", "98.0.0")
+
 	p.control(t, "Set-Service -StartupType Disabled -Name")
+	p.scheduled(t, "disabled")
 	if err := p.install(t, "v99.0.0"); !errors.Is(err, update.ErrServiceDisabled) {
 		t.Errorf("the update with the service disabled: %v", err)
 	}
@@ -268,7 +275,25 @@ func (p *proofed) runs(t *testing.T, when, version string) {
 
 // install runs the product's own update command on the package newer, which it is
 // told is the release tag.
-func (p *proofed) install(t *testing.T, tag string) error {
+func (p *proofed) install(t *testing.T, tag string) error { return p.update(t, tag, update.Args{}) }
+
+// scheduled is the daily task's run in automatic mode, which has to do nothing.
+func (p *proofed) scheduled(t *testing.T, when string) {
+	t.Helper()
+	path := filepath.Join(p.moved, "update-status.json")
+	before, _ := os.ReadFile(path)
+	if err := update.SaveSettings(p.moved, update.Settings{Mode: update.ModeAutomatic}); err != nil {
+		t.Fatal(err)
+	}
+	if err := p.update(t, "v99.0.0", update.Args{Scheduled: true}); err != nil {
+		t.Errorf("scheduled, service %s: %v", when, err)
+	}
+	if after, _ := os.ReadFile(path); !bytes.Equal(before, after) {
+		t.Errorf("scheduled, service %s: the status is now %s", when, after)
+	}
+}
+
+func (p *proofed) update(t *testing.T, tag string, args update.Args) error {
 	t.Helper()
 	var out bytes.Buffer
 	cli, err := p.cli(&out, "98.0.0")
@@ -292,7 +317,7 @@ func (p *proofed) install(t *testing.T, tag string) error {
 		}
 		return func() error { return nil }
 	}
-	err = cli.Run(t.Context(), update.Args{})
+	err = cli.Run(t.Context(), args)
 	status, _ := os.ReadFile(filepath.Join(p.moved, "update-status.json"))
 	t.Logf("update to %s with method msi: %v\n%s\n%s", tag, err, out.String(), status)
 	return err
