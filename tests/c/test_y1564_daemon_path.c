@@ -8,11 +8,17 @@
  * points prepared one, so y1564_run_step returned -EINVAL before sending).
  *
  * The second half opens an AF_PACKET socket on lo, so it needs CAP_NET_RAW, as
- * test_platform_fallback does.
+ * test_platform_fallback does. The frames are real and the clock is not, so a
+ * busy computer sends as many in a step as an idle one.
  */
 
+#include <math.h>
 #include <stdio.h>
 
+/* Each poll of the real port moves the clock by one reading, so a fine step would
+ * take a minute. The fastest rate here has 425 us between two frames. */
+#define CLOCK_READ_NS 5000ULL
+#include "fake_clock.h"
 #include "rfc2544.h"
 #include "rfc2544_internal.h"
 
@@ -71,11 +77,11 @@ int main(void)
         if (step->offered_rate_pct != want_steps[i]) {
             return fail("a step ran at the wrong share of the CIR");
         }
-        if (step->frames_tx == 0) {
-            return fail("a step sent no frames");
-        }
-        if (i > 0 && step->frames_tx <= result.steps[i - 1].frames_tx) {
-            return fail("a higher step did not send more frames than the one below it");
+        const double want = service.sla.cir_mbps * 1e6 * want_steps[i] / 100.0 *
+                            config.y1564.step_duration_sec / (service.frame_size * 8.0);
+        if (fabs((double)step->frames_tx - want) > 2.0) {
+            fprintf(stderr, "want %.0f frames\n", want);
+            return fail("a step did not send the frames that its rate asks for");
         }
     }
     return 0;

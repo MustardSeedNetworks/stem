@@ -14,8 +14,11 @@
 
 #include <unistd.h>
 
+/* How far a reading moves the clock; a test may set its own before including this. */
+#ifndef CLOCK_READ_NS
 #define CLOCK_READ_NS 200ULL
-#define SECOND_NS     1000000000ULL
+#endif
+#define SECOND_NS 1000000000ULL
 
 static uint64_t clock_ns = SECOND_NS;
 

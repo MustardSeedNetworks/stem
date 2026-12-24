@@ -154,7 +154,7 @@ ifeq ($(UNAME),Linux)
 	$(CC) $(CFLAGS) -o bin/test_generator_limited_loss tests/c/test_generator_limited_loss.c \
 		$(C_TEST_DATAPLANE_SRCS) $(C_LDFLAGS) -lbpf
 	$(CC) $(CFLAGS) -o bin/test_y1564_daemon_path tests/c/test_y1564_daemon_path.c \
-		$(C_TEST_DATAPLANE_SRCS) $(C_LDFLAGS) -lbpf
+		$(C_TEST_DATAPLANE_SRCS) $(C_FAKE_CLOCK_WRAPS) $(C_LDFLAGS) -lbpf
 	$(CC) $(CFLAGS) -o bin/test_y1564_nothing_sent tests/c/test_y1564_nothing_sent.c \
 		$(C_TEST_DATAPLANE_SRCS) $(C_LDFLAGS) -lbpf
 	$(CC) $(CFLAGS) -o bin/test_y1564_nothing_back tests/c/test_y1564_nothing_back.c \
