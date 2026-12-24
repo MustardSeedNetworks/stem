@@ -52,6 +52,7 @@
     "enterKey": "Ingrese clave de licencia",
     "expired": "Vencida",
     "expiresAt": "Expira",
+    "lessThanADay": "menos de un día",
     "licensed": "Con licencia",
     "loading": "Cargando estado de la licencia...",
     "never": "Nunca",

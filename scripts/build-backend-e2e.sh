@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Build bin/stem for the E2E suite and the phone-width gate, from the UI
+# Build bin/stem, or the file named in $1, for the E2E suite and the phone-width gate, from the UI
 # already built into internal/api/ui.
 #
 # Why this exists rather than `make build`: neither caller has what the
@@ -40,4 +40,4 @@ CGO_ENABLED=0 go build -trimpath -buildvcs=false \
     -X ${VERSION_PKG}.Commit=${COMMIT} \
     -X ${VERSION_PKG}.BuildTime=${BUILD_TIME} \
     -X ${VERSION_PKG}.UIBuildHash=${UI_BUILD_HASH}" \
-  -o bin/stem ./cmd/stem/
+  -o "${1:-bin/stem}" ./cmd/stem/

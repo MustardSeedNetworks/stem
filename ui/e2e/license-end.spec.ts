@@ -1,13 +1,18 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { skipSetupWizard } from '@mustardseednetworks/ui-shared/e2e/auth';
 import { expect, type Page } from '@playwright/test';
 import { test } from './fixtures';
+import { TEST_CREDENTIALS } from './helpers/auth';
+import { test as ownDaemonTest } from './helpers/own-daemon';
 import { rail } from './helpers/rail';
 import { openSettingsTab } from './helpers/settings';
 
 /**
  * A paid license near its end and past it (D-STEM-168). Only the production
- * key signs a license this daemon accepts, so its answer is stubbed with what
- * internal/api's TestAPaidLicenseTerm pins the daemon to.
+ * key signs a license the suite's daemon accepts, so its answer is stubbed
+ * with what internal/api's TestAPaidLicenseTerm pins the daemon to. The last
+ * test stubs nothing: it runs scripts/build-license-e2e.sh's build and license.
  */
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -76,8 +81,52 @@ test.describe('the end of a license', () => {
     await openSettingsTab(page, 'License & updates');
     const drawer = page.getByTestId('settings-drawer');
     await expect(drawer.getByText('Expired', { exact: true })).toBeVisible();
-    await expect(drawer.getByTestId('license-term')).toContainText('Your saved results stay.');
+    await expect(drawer.getByTestId('license-term')).toContainText(
+      'but a PDF report of them needs a license.',
+    );
     await expect(drawer.getByPlaceholder('MSN1.<payload>.<signature>')).toBeVisible();
     await expect(drawer.getByRole('button', { name: /trial/i })).toHaveCount(0);
+  });
+});
+
+const BUILD = resolve(import.meta.dirname, '../../bin/license-e2e');
+
+ownDaemonTest.describe('a license in its last days on a real daemon', () => {
+  ownDaemonTest.skip(!existsSync(`${BUILD}/key`), 'scripts/build-license-e2e.sh has not run');
+  ownDaemonTest.use({ daemonEnv: { E2E_STEM: `${BUILD}/stem` } });
+
+  ownDaemonTest('works, and warns on every page', async ({ page, daemon, playwright }) => {
+    const signIn = async (): Promise<void> => {
+      await page.goto('/');
+      await page.getByTestId('login-username').fill(TEST_CREDENTIALS.username);
+      await page.getByTestId('login-password').fill(daemon.password);
+      await page.getByTestId('login-submit').click();
+      await expect(rail(page, 'rail-sign-out')).toBeVisible();
+    };
+    const notice = page.getByTestId('license-notice');
+    await signIn();
+    await expect(notice).toHaveCount(0);
+
+    await rail(page, 'rail-settings').click();
+    await openSettingsTab(page, 'License & updates');
+    const drawer = page.getByTestId('settings-drawer');
+    await drawer
+      .getByPlaceholder('MSN1.<payload>.<signature>')
+      .fill(readFileSync(`${BUILD}/key`, 'utf8'));
+    await drawer.getByRole('button', { name: 'Activate License' }).click();
+    await expect(drawer.getByText('Licensed', { exact: true })).toBeVisible();
+    await expect(drawer.getByTestId('license-term')).toContainText('in 7 days');
+
+    // The daemon reads the license back from its file.
+    await daemon.restart(playwright.request);
+    await signIn();
+    for (const path of ['/reflector', '/tests/benchmark', '/results']) {
+      await page.goto(path);
+      await expect(notice).toContainText('in 7 days');
+      await expect(notice).toContainText('To renew, contact Mustard Seed Networks');
+    }
+    await page.goto('/tests/benchmark');
+    await expect(page.getByTestId('peer-input')).toBeVisible();
+    await expect(page.getByTestId('module-gate')).toHaveCount(0);
   });
 });

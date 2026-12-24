@@ -1,10 +1,11 @@
 /**
- * LicenseContext — the active licence, read once and shared.
+ * LicenseContext — the active licence, read in one place and shared.
  *
  * Stem knew its entitlement in exactly one place: the licence panel inside the
  * settings drawer, which fetched `/api/v1/license` for itself. So a Pro-gated
  * module could not tell an operator it was gated until the run came back 402
- * (UI-STEM-15). The status is fetched once here and read by every module gate.
+ * (UI-STEM-15). The status is fetched here, on load, when the window
+ * gets focus and hourly, so a page left open sees its license end.
  *
  * The shape is the generated wire type, not a hand-written copy: the panel's
  * own copy was missing `platform`, `licenseKey` and `message` and made
@@ -19,6 +20,8 @@ import type { LicenseStatus } from '../types/generated/license-status';
 import { logWarn } from '../utils/logger';
 
 export const LICENSE_ENDPOINT = '/api/v1/license';
+
+const REFRESH_MS = 60 * 60 * 1000;
 
 interface LicenseContextValue {
   status: LicenseStatus | null;
@@ -56,7 +59,14 @@ export function LicenseProvider({ children }: { children: ReactNode }): React.Re
   }, []);
 
   useEffect(() => {
-    void refresh();
+    const update = (): void => void refresh();
+    update();
+    window.addEventListener('focus', update);
+    const timer = window.setInterval(update, REFRESH_MS);
+    return (): void => {
+      window.removeEventListener('focus', update);
+      window.clearInterval(timer);
+    };
   }, [refresh]);
 
   const hasFeature = useCallback(

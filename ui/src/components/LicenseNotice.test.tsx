@@ -2,7 +2,7 @@
  * The end of a paid license on every page: when it says something, how loudly,
  * and that it says when, what stays and how to renew.
  */
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LicenseProvider } from '../contexts/LicenseContext';
 import i18n from '../i18n';
@@ -65,12 +65,31 @@ describe('LicenseNotice', () => {
 
     const notice = await screen.findByTestId('license-notice');
     expect(notice).toHaveTextContent('Your license expired on 1/15/2027');
-    expect(notice).toHaveTextContent('Your saved results stay.');
+    expect(notice).toHaveTextContent('but a PDF report of them needs a license.');
     expect(notice).toHaveTextContent('To renew, contact Mustard Seed Networks');
   });
 
   it('is silent while the end is far off, and without a license', async () => {
     await renderWith(pro);
     expect(screen.queryByTestId('license-notice')).toBeNull();
+  });
+
+  it.each([
+    ['the window gets focus', () => window.dispatchEvent(new Event('focus'))],
+    ['an hour passes', () => vi.advanceTimersByTime(60 * 60 * 1000)],
+  ])('appears on a page left open once %s', async (_, happens) => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      await renderWith(pro);
+      expect(screen.queryByTestId('license-notice')).toBeNull();
+
+      const ending = { ...pro, term: 'ending', daysRemaining: 30 };
+      mockFetch.mockResolvedValue({ ok: true, json: () => Promise.resolve(ending) } as Response);
+      act(() => void happens());
+
+      expect(await screen.findByTestId('license-notice')).toHaveTextContent('in 30 days');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

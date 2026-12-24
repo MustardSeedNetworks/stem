@@ -52,6 +52,7 @@
     "enterKey": "Enter license key",
     "expired": "Expired",
     "expiresAt": "Expires",
+    "lessThanADay": "less than a day",
     "licensed": "Licensed",
     "loading": "Loading license status...",
     "never": "Never",

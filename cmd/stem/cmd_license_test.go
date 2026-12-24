@@ -95,3 +95,29 @@ func TestLicenseCmdWarnsOnAnUnusableFile(t *testing.T) {
 		t.Errorf("status output does not warn that the licence file is unusable:\nwant %q in:\n%s", want, out)
 	}
 }
+
+// TestDisplayLicenseStatusOnTheTrialsLastDay: the count is 0 and Pro still
+// works, so the trial is not called expired.
+func TestDisplayLicenseStatusOnTheTrialsLastDay(t *testing.T) {
+	out := captureStdout(t, func() {
+		displayLicenseStatus(api.LicenseStatus{IsTrialMode: true, Activated: true, Tier: int(license.TierProfessional)})
+	})
+	if !strings.Contains(out, "Days Left: less than a day") || strings.Contains(out, "Expired") {
+		t.Errorf("the trial's last day:\n%s", out)
+	}
+}
+
+// TestDisplayLicenseStatusOfAnUnusableFile gives the daemon's reason.
+func TestDisplayLicenseStatusOfAnUnusableFile(t *testing.T) {
+	out := captureStdout(t, func() {
+		displayLicenseStatus(api.LicenseStatus{
+			Message: "The saved license file cannot be read.",
+			Hint:    "Activate a Pro key.",
+		})
+	})
+	for _, want := range []string{"Status:    Not In Force", "cannot be read.", "Activate a Pro key."} {
+		if !strings.Contains(out, want) {
+			t.Errorf("status lacks %q:\n%s", want, out)
+		}
+	}
+}

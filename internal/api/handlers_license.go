@@ -21,7 +21,7 @@ import (
 // manager — two renderers would be two descriptions of one licence.
 func LicenseStatusOf(mgr *license.Manager) LicenseStatus {
 	if mgr == nil {
-		return LicenseStatus{Message: "License manager not initialized"}
+		return LicenseStatus{Message: "License manager not initialized", Features: license.FreeFeatures()}
 	}
 
 	state := mgr.GetState()
@@ -29,39 +29,35 @@ func LicenseStatusOf(mgr *license.Manager) LicenseStatus {
 
 	status := LicenseStatus{
 		TrialAvailable: mgr.TrialAvailable(),
+		Features:       license.FreeFeatures(),
 		DeviceHash:     fp.Hash(),
 		Platform:       fp.Platform,
 	}
 	if state == nil {
 		status.Message = "No license. Enter a license key."
-		if status.TrialAvailable {
+		switch loadErr := mgr.LoadError(); {
+		case loadErr != nil:
+			status.Message, status.Hint = unusableFile(loadErr)
+		case status.TrialAvailable:
 			status.Message = "No license. Start a trial or enter a license key."
 		}
 		return status
 	}
 
-	status.Activated = mgr.IsActivated()
-	status.Features = license.FreeFeatures()
-	if status.Activated {
-		status.Features = state.Features
-	}
 	if state.IsTrialMode {
-		status.IsTrialMode = true
-		status.Tier = int(license.TierProfessional)
-		status.TierName = "Trial"
-		status.DaysRemaining = mgr.TrialDaysRemaining()
-		status.Message = fmt.Sprintf("Trial mode: %d days remaining", status.DaysRemaining)
-		if !status.Activated {
-			status.Message, status.Hint = "The trial has ended.", activateHint
-		}
-		return status
+		return trialStatus(mgr, state, status)
 	}
 
 	status.Tier = state.Tier
 	status.TierName = license.Tier(state.Tier).String()
 	status.LicenseKey = maskedKey(state.LicenseKey)
 	status.ExpiresAt = state.ExpiresAt
+	// One reading of the clock decides both what the license says and grants.
 	term := mgr.Term()
+	status.Activated = term.State != fndlicense.TermNone && term.State != fndlicense.TermExpired
+	if status.Activated {
+		status.Features = state.Features
+	}
 	status.DaysRemaining = term.DaysRemaining
 	if term.State != fndlicense.TermNone {
 		status.Term = string(term.State)
@@ -82,10 +78,38 @@ func LicenseStatusOf(mgr *license.Manager) LicenseStatus {
 	return status
 }
 
+// trialStatus fills in status for a trial, which grants Pro to its last hour.
+func trialStatus(mgr *license.Manager, state *fndlicense.ActivationState, status LicenseStatus) LicenseStatus {
+	status.Activated = mgr.IsActivated()
+	status.IsTrialMode = true
+	status.Tier = int(license.TierProfessional)
+	status.TierName = "Trial"
+	status.DaysRemaining = mgr.TrialDaysRemaining()
+	switch {
+	case !status.Activated:
+		status.Message, status.Hint = "The trial has ended.", activateHint
+		return status
+	case status.DaysRemaining == 0:
+		status.Message = "Trial mode: less than a day remaining"
+	default:
+		status.Message = fmt.Sprintf("Trial mode: %d days remaining", status.DaysRemaining)
+	}
+	status.Features = state.Features
+	return status
+}
+
 // expiredMessage says when a license ended and what still works without it.
 func expiredMessage(term fndlicense.Term) string {
 	return "The license expired on " + term.ExpiresAt.UTC().Format(time.DateOnly) +
-		". Saved results and the reflector still work."
+		". Saved results and the reflector still work, but a PDF report of a saved result needs a license."
+}
+
+// unusableFile says why the license file on disk is not used, and what to do.
+func unusableFile(loadErr error) (string, string) {
+	if reject, ok := errors.AsType[*fndlicense.RejectError](loadErr); ok {
+		return reject.Message, reject.Hint()
+	}
+	return "The saved license file cannot be read.", activateHint
 }
 
 // shownKeyEnd is how much of the licence key stays readable: enough to tell

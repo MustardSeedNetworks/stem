@@ -38,6 +38,20 @@ func PaidManager(t testing.TB, exp time.Time) *license.Manager {
 		t.Fatalf("license manager: %v", err)
 	}
 
+	key, err := Key(priv, exp)
+	if err != nil {
+		t.Fatalf("sign the license: %v", err)
+	}
+	if res := mgr.Activate(key); !res.Success {
+		t.Fatalf("activate: %s", res.Message)
+	}
+	return mgr
+}
+
+// Key is a Professional license signed with priv that ends at exp; zero is one
+// without an end.
+func Key(priv ed25519.PrivateKey, exp time.Time) (string, error) {
+	policy := license.Policy()
 	_, code, _ := policy.FeaturesForTier(int(license.TierProfessional))
 	payload := fnd.Payload{
 		Version:  1,
@@ -52,11 +66,8 @@ func PaidManager(t testing.TB, exp time.Time) *license.Manager {
 	}
 	raw, err := json.Marshal(payload)
 	if err != nil {
-		t.Fatalf("marshal payload: %v", err)
+		return "", err
 	}
 	encode := base64.RawURLEncoding.EncodeToString
-	if res := mgr.Activate("MSN1." + encode(raw) + "." + encode(ed25519.Sign(priv, raw))); !res.Success {
-		t.Fatalf("activate: %s", res.Message)
-	}
-	return mgr
+	return "MSN1." + encode(raw) + "." + encode(ed25519.Sign(priv, raw)), nil
 }

@@ -85,7 +85,7 @@ function stateLabel({
   activated,
   isTrialMode,
   term,
-  licenseKey,
+  hint,
 }: LicenseInfo):
   | 'trialActive'
   | 'licensed'
@@ -102,7 +102,7 @@ function stateLabel({
   if (isTrialMode) {
     return 'trialEnded';
   }
-  return licenseKey ? 'notInForce' : 'notActivated';
+  return hint ? 'notInForce' : 'notActivated';
 }
 
 function LicenseStatusBadge({ licenseInfo }: LicenseStatusProps): ReactElement {
@@ -137,7 +137,9 @@ function LicenseDetails({ licenseInfo }: LicenseStatusProps): ReactElement | nul
         <div className="flex justify-between">
           <span className="text-text-muted">{t('settings:license.daysRemaining')}</span>
           <span className="font-medium text-status-warning-strong">
-            {t('settings:license.daysCount', { count: licenseInfo.daysRemaining })}
+            {licenseInfo.daysRemaining > 0
+              ? t('settings:license.daysCount', { count: licenseInfo.daysRemaining })
+              : t('settings:license.lessThanADay')}
           </span>
         </div>
       ) : null}
@@ -156,6 +158,19 @@ function LicenseDetails({ licenseInfo }: LicenseStatusProps): ReactElement | nul
         <span className="font-mono text-xs">{licenseInfo.deviceHash.slice(0, 8)}...</span>
       </div>
     </dl>
+  );
+}
+
+/** Why the saved license or trial is not in force; LicenseTerm says when one expired. */
+function LicenseProblem({ licenseInfo }: LicenseStatusProps): ReactElement | null {
+  if (licenseInfo.activated || licenseInfo.term === 'expired' || !licenseInfo.hint) {
+    return null;
+  }
+  return (
+    <div className="stack-xs text-sm" data-testid="license-problem">
+      <p>{licenseInfo.message}</p>
+      <p>{licenseInfo.hint}</p>
+    </div>
   );
 }
 
@@ -357,6 +372,7 @@ export function LicenseSection(): ReactElement {
           <div className="stack">
             <LicenseStatusBadge licenseInfo={licenseInfo} />
             <LicenseTerm status={licenseInfo} />
+            <LicenseProblem licenseInfo={licenseInfo} />
             <LicenseDetails licenseInfo={licenseInfo} />
             <LicenseFeatures licenseInfo={licenseInfo} />
           </div>

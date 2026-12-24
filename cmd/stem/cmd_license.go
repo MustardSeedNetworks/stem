@@ -8,6 +8,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -32,6 +33,29 @@ type licenseCmdFlags struct {
 	deactivate bool
 }
 
+// displayTrial renders a trial, which lasts to its end: on its last day no whole
+// day is left and Pro still works.
+func displayTrial(status api.LicenseStatus) {
+	if !status.Activated {
+		_, _ = fmt.Fprintln(os.Stdout, "Status:    Trial Expired")
+		_, _ = fmt.Fprintf(os.Stdout, "Tier:      %s\n", license.TierReflector)
+		_, _ = fmt.Fprintln(os.Stdout, "\nActivate a Pro key with:")
+		_, _ = fmt.Fprintln(os.Stdout, "  stem license --activate MSN1.<payload>.<signature>")
+		return
+	}
+	left := "less than a day"
+	if status.DaysRemaining > 0 {
+		left = strconv.Itoa(status.DaysRemaining)
+	}
+	_, _ = fmt.Fprintln(os.Stdout, "Status:    Trial Mode")
+	_, _ = fmt.Fprintf(os.Stdout, "Days Left: %s\n", left)
+	_, _ = fmt.Fprintf(os.Stdout, "Tier:      %s (full access during trial)\n", license.Tier(status.Tier))
+	if status.DaysRemaining <= trialWarningDays {
+		_, _ = fmt.Fprintln(os.Stdout, "\nWarning: Trial ending soon!")
+		_, _ = fmt.Fprintf(os.Stdout, "Activate a license to continue using %s\n", ProductName)
+	}
+}
+
 // displayLicenseStatus renders the entitlement state. It takes the wire type
 // rather than a manager so the daemon's answer and a daemon-less host's own
 // answer are rendered by one piece of code (#1335).
@@ -40,19 +64,8 @@ func displayLicenseStatus(status api.LicenseStatus) {
 	_, _ = fmt.Fprintln(os.Stdout, strings.Repeat("=", licenseBannerWidth))
 
 	switch {
-	case status.IsTrialMode && status.DaysRemaining > 0:
-		_, _ = fmt.Fprintln(os.Stdout, "Status:    Trial Mode")
-		_, _ = fmt.Fprintf(os.Stdout, "Days Left: %d\n", status.DaysRemaining)
-		_, _ = fmt.Fprintf(os.Stdout, "Tier:      %s (full access during trial)\n", license.Tier(status.Tier))
-		if status.DaysRemaining <= trialWarningDays {
-			_, _ = fmt.Fprintln(os.Stdout, "\nWarning: Trial ending soon!")
-			_, _ = fmt.Fprintf(os.Stdout, "Activate a license to continue using %s\n", ProductName)
-		}
 	case status.IsTrialMode:
-		_, _ = fmt.Fprintln(os.Stdout, "Status:    Trial Expired")
-		_, _ = fmt.Fprintf(os.Stdout, "Tier:      %s\n", license.TierReflector)
-		_, _ = fmt.Fprintln(os.Stdout, "\nActivate a Pro key with:")
-		_, _ = fmt.Fprintln(os.Stdout, "  stem license --activate MSN1.<payload>.<signature>")
+		displayTrial(status)
 	case status.Activated:
 		_, _ = fmt.Fprintln(os.Stdout, "Status:    Licensed")
 		_, _ = fmt.Fprintf(os.Stdout, "Tier:      %s\n", status.TierName)
@@ -76,6 +89,10 @@ func displayLicenseStatus(status api.LicenseStatus) {
 		_, _ = fmt.Fprintf(os.Stdout, "Tier:      %s (the %s license is not in force)\n",
 			license.TierReflector, status.TierName)
 		_, _ = fmt.Fprintf(os.Stdout, "Key:       %s\n", status.LicenseKey)
+		_, _ = fmt.Fprintf(os.Stdout, "\n%s\n%s\n", status.Message, status.Hint)
+	case status.Hint != "":
+		// The license file is there, but this host cannot use it.
+		_, _ = fmt.Fprintln(os.Stdout, "Status:    Not In Force")
 		_, _ = fmt.Fprintf(os.Stdout, "\n%s\n%s\n", status.Message, status.Hint)
 	default:
 		_, _ = fmt.Fprintln(os.Stdout, "Status:    Not Activated")

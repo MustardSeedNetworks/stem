@@ -28,6 +28,8 @@ repo_dir=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 
 mkdir -p "$run_dir"
 cd "$run_dir"
+# e2e/license-end.spec.ts runs a build that accepts its license.
+stem=${E2E_STEM:-$repo_dir/bin/stem}
 # global-setup logs in once with TEST_CREDENTIALS. The rate limit is raised,
 # not disabled — the whole suite drives one daemon from one IP across two
 # browsers, and the compiled-in
@@ -41,10 +43,10 @@ cd "$run_dir"
 export STEM_DATA_DIR="$PWD"
 if [ "$claim" = claimed ]; then
   (umask 077 && head -c 18 /dev/urandom | base64 >admin-password)
-  "$repo_dir/bin/stem" setup --updates off --password-stdin <admin-password
+  "$stem" setup --updates off --password-stdin <admin-password
 fi
 "$repo_dir/scripts/e2e-approve-interfaces.sh" "$PWD"
 STEM_API_RATE_LIMIT=5000 \
 STEM_AUTH_RATE_LIMIT=${STEM_AUTH_RATE_LIMIT:-200} \
 STEM_TLS_CERTS_DIR="$PWD/certs" \
-  exec "$repo_dir/bin/stem" web -p "$port" --interface-policy-file "$PWD/interfaces"
+  exec "$stem" web -p "$port" --interface-policy-file "$PWD/interfaces"

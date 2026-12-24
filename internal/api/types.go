@@ -488,8 +488,8 @@ type LicenseStatus struct {
 	// Term is where a paid license stands in its term. "ending" starts 30 days
 	// before the end and "last_days" 7 days before.
 	Term string `json:"term,omitempty" jsonschema:"enum=active,enum=ending,enum=last_days,enum=expired"`
-	// TrialAvailable is whether to offer the trial: never to a host that has
-	// had a license key or a trial.
+	// TrialAvailable is whether to offer the trial: only to a host that
+	// has no key or trial saved.
 	TrialAvailable bool `json:"trialAvailable"`
 	// Features are the ones this host may use now.
 	Features   []string `json:"features"`

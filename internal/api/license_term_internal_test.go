@@ -3,6 +3,8 @@
 package api
 
 import (
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -104,4 +106,69 @@ func TestARefusedTestFitsTheInstall(t *testing.T) {
 			t.Errorf("an ended trial: activated %v with %v", got.Activated, got.Features)
 		}
 	})
+}
+
+// TestTheTrialLastsToItsEnd: under a day before the end the count is 0, and Pro
+// still works.
+func TestTheTrialLastsToItsEnd(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		mgr, err := license.LoadFromDir(t.TempDir())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if res := mgr.StartTrial(); !res.Success {
+			t.Fatal(res.Message)
+		}
+		time.Sleep(license.TrialDays*day - time.Hour)
+
+		got := LicenseStatusOf(mgr)
+		if !got.Activated || got.DaysRemaining != 0 || !slices.Equal(got.Features, license.ProFeatures()) {
+			t.Errorf("activated %v, %d days, %v; want Pro with 0 days", got.Activated, got.DaysRemaining, got.Features)
+		}
+		if got.Message != "Trial mode: less than a day remaining" || got.Hint != "" {
+			t.Errorf("message %q, hint %q", got.Message, got.Hint)
+		}
+	})
+}
+
+// TestAHostWithoutAUsableLicense: Free, and the reason when there is a file.
+func TestAHostWithoutAUsableLicense(t *testing.T) {
+	for name, tc := range map[string]struct {
+		file          func(path string) error
+		message, hint string
+	}{
+		"no file": {func(string) error { return nil }, "No license. Start a trial", ""},
+		"activated on another computer": {
+			func(path string) error { return os.WriteFile(path, make([]byte, 64), 0o600) },
+			"it was activated on a different machine", "Activate your license key again on this device.",
+		},
+		"unreadable": {
+			func(path string) error { return os.Mkdir(path, 0o700) },
+			"The saved license file cannot be read.", activateHint,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			if err := tc.file(filepath.Join(dir, license.FileName)); err != nil {
+				t.Fatal(err)
+			}
+			mgr, err := license.LoadFromDir(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := LicenseStatusOf(mgr)
+			if !strings.Contains(got.Message, tc.message) || got.Hint != tc.hint {
+				t.Errorf("message %q, hint %q; want %q and %q", got.Message, got.Hint, tc.message, tc.hint)
+			}
+			if got.Activated || !slices.Equal(got.Features, license.FreeFeatures()) {
+				t.Errorf("activated %v with %v, want Free", got.Activated, got.Features)
+			}
+			if got.TrialAvailable != (name == "no file") {
+				t.Errorf("trial offered: %v", got.TrialAvailable)
+			}
+		})
+	}
+	if got := LicenseStatusOf(nil); !slices.Equal(got.Features, license.FreeFeatures()) {
+		t.Errorf("without a manager: %v", got.Features)
+	}
 }

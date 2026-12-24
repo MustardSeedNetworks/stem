@@ -58,6 +58,7 @@ cd "$repo_dir"
 
 if [ "${E2E_SKIP_BUILD:-0}" != 1 ]; then
   make --no-print-directory build
+  ./scripts/build-license-e2e.sh
 fi
 
 if [ ! -x ./bin/stem ]; then
