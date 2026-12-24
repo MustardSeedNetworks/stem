@@ -63,6 +63,14 @@ void rfc2544_get_ports(const rfc2544_ctx_t *ctx, uint16_t *source_port, uint16_t
     *remote_port = 3842;
 }
 
+bool rfc2544_between_peers(const rfc2544_ctx_t *ctx, const uint8_t *frame, uint32_t len)
+{
+    (void)ctx;
+    (void)frame;
+    (void)len;
+    return true;
+}
+
 void rfc2544_log(rfc2544_ctx_t *ctx, const char *fmt, ...)
 {
     (void)ctx;
