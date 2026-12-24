@@ -139,3 +139,10 @@ describe.each(pages)('$name page', ({ Page, pickers, selected, form }) => {
     expect(toggleTest).toHaveBeenCalledTimes(1);
   });
 });
+
+// Every MEF test runs with the Y.1564 settings, so they must be there to see and change.
+it.each(['mef_config', 'mef_perf', 'mef'])('shows the settings %s runs with', (test) => {
+  setContext([test]);
+  renderPage(ServiceTestPage);
+  expect(screen.getByTestId('y1564-config-form')).toBeInTheDocument();
+});
