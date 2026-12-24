@@ -50,10 +50,14 @@ done
 
 joined="${args[*]}"
 
+# The release's date and the script's filter both read this clock. On the real
+# one, a second can pass between the two.
+fixed_now='def now: 1800000000; '
+
 emit() {
   local fixture="$1"
   if [[ -n "${jq_filter}" ]]; then
-    jq -r "${jq_filter}" <<<"${fixture}"
+    jq -r "${fixed_now}${jq_filter}" <<<"${fixture}"
   else
     printf '%s\n' "${fixture}"
   fi
@@ -90,7 +94,7 @@ if [[ "${joined}" == *releases/latest* ]]; then
     exit 1
   fi
   emit "$(jq -cn --argjson age "${FAKE_RELEASE_AGE:-90000}" \
-    '{tag_name: "v0.30.0", published_at: (now - $age | floor | todateiso8601)}')"
+    "${fixed_now}"'{tag_name: "v0.30.0", published_at: (now - $age | floor | todateiso8601)}')"
   exit 0
 fi
 
