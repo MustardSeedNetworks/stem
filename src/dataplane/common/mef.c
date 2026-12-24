@@ -175,15 +175,13 @@ int mef_config_test(rfc2544_ctx_t *ctx, const mef_config_t *config, mef_config_r
         step->host_explains =
             !step->passed && mef_host_explains(&trial, step->mfd_us, step->fdr_us, &config->sla);
 
-        rfc2544_log(LOG_INFO, "  Received: %u kbps, MFD: %.1f us, FDR: %.1f us, FLR: %.4f%% - %s",
+        rfc2544_log(LOG_INFO, "  Received: %u kbps, MFD: %.1f us, FDR: %.1f us, FLR: %.4f%%",
                     (uint32_t)(step->received_rate_mbps * 1000), step->mfd_us, step->fdr_us,
-                    step->flr_pct, step->passed ? "PASS" : "FAIL");
+                    step->flr_pct);
     }
 
     result->num_steps      = num_steps;
     result->overall_passed = all_passed;
-
-    rfc2544_log(LOG_INFO, "Configuration Test: %s", result->overall_passed ? "PASS" : "FAIL");
 
     return 0;
 }
@@ -271,8 +269,6 @@ int mef_perf_test(rfc2544_ctx_t *ctx, const mef_config_t *config, mef_perf_resul
     rfc2544_log(LOG_INFO, "  FD: avg=%.1f, min=%.1f, max=%.1f us", result->mfd_us,
                 result->fd_min_us, result->fd_max_us);
     rfc2544_log(LOG_INFO, "  FDR: %.1f us, FLR: %.4f%%", result->fdr_us, result->flr_pct);
-    rfc2544_log(LOG_INFO, "Result: %s", result->overall_passed ? "PASS" : "FAIL");
-
     return 0;
 }
 

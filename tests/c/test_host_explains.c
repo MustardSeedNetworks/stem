@@ -27,7 +27,7 @@
 
 typedef struct {
     const char *name;
-    bool        stalls;
+    unsigned    stalls;     /* 2: between the stamp and the sending of a frame too */
     bool        policed;    /* At the rate the test offers, two frames deep */
     unsigned    drops_each; /* The path drops one frame in this many; 0 for none */
     uint64_t    slow_ns;    /* Added to one frame in fifty */
@@ -37,28 +37,41 @@ typedef struct {
     double      limit_ms;   /* Of the delay; 0 for DELAY_LIMIT_MS */
     bool        by_mean;    /* Missed on the mean delay, which TSN has no limit for */
     bool        passes, explained;
+    uint64_t    send_ns;    /* What sending a frame takes, after its stamp */
 } case_t;
 
 static const case_t cases[] = {
-    {"even stream, strict policer", false, true, 0, 0, 0, false, 0, 0, false, true, false},
-    {"stalls, strict policer", true, true, 0, 0, 0, false, 0, 0, false, false, true},
-    {"stalls, and nothing on the path", true, false, 0, 0, 0, false, 0, 0, false, false, true},
-    {"even stream, path loses 5 %", false, false, 20, 0, 0, false, 0, 0, false, false, false},
-    {"stalls, path loses a third", true, false, 3, 0, 0, false, 0, 0, false, false, false},
-    {"even stream, path 30 ms slow", false, false, 0, 30000000ULL, 0, false, 0, 0, false, false,
-     false},
-    {"stalls, path 30 ms slow", true, false, 0, 30000000ULL, 0, false, 0, 0, false, false, false},
-    {"own socket drops 5 %", false, false, 0, 0, 20, false, 0, 0, false, false, true},
-    {"stalls, nothing comes back", true, false, 0, 0, 0, true, 0, 0, false, false, false},
-    {"stalls, half the frames 13 ms slow", true, false, 0, 13000000ULL, 0, false, 2, 0, true, false,
-     false},
-    {"stalls, no path meets the limit", true, false, 0, 0, 0, false, 0, 1e-6, false, false, false},
+    {.name = "even stream, strict policer", .policed = true, .passes = true},
+    {.name = "stalls, strict policer", .stalls = 1, .policed = true, .explained = true},
+    {.name = "stalls, and nothing on the path", .stalls = 1, .explained = true},
+    {.name = "even stream, path loses 5 %", .drops_each = 20},
+    {.name = "stalls, path loses a third", .stalls = 1, .drops_each = 3},
+    {.name = "even stream, path 30 ms slow", .slow_ns = 30000000ULL},
+    {.name = "stalls, path 30 ms slow", .stalls = 1, .slow_ns = 30000000ULL},
+    {.name = "own socket drops 5 %", .own_drops = 20, .explained = true},
+    {.name = "stalls, nothing comes back", .stalls = 1, .silent = true},
+    {.name      = "stalls, half the frames 13 ms slow",
+     .stalls    = 1,
+     .slow_ns   = 13000000ULL,
+     .slow_each = 2,
+     .by_mean   = true},
+    {.name = "stalls, no path meets the limit", .stalls = 1, .limit_ms = 1e-6},
+    {.name = "stalls, sending and reading", .stalls = 2, .explained = true},
+    {.name = "the same, path 30 ms slow", .stalls = 2, .slow_ns = 30000000ULL},
+    {.name = "every sending takes 0.3 ms", .limit_ms = 1.1, .explained = true, .send_ns = 300000},
+    {.name      = "the same, half the frames 1 ms slow",
+     .slow_ns   = 1000000ULL,
+     .slow_each = 2,
+     .limit_ms  = 1.1,
+     .by_mean   = true,
+     .send_ns   = 300000},
 };
 
 static const case_t *now_running;
 static double        policed_fps;
 static double        tokens;
 static uint64_t      last_token_ns, next_stall_ns, sent_count, own_dropped;
+static bool          stalled_sending;
 static packet_t      in_flight[QUEUE];
 static unsigned      head, tail;
 
@@ -90,6 +103,11 @@ static bool path_forwards(uint64_t at)
 static int device_send(worker_ctx_t *wctx, packet_t *pkts, int count)
 {
     (void)wctx;
+    clock_ns += now_running->send_ns;
+    if (now_running->stalls > 1 && clock_ns >= next_stall_ns) {
+        clock_ns += STALL_NS;
+        stalled_sending = true;
+    }
     for (int i = 0; i < count; i++) {
         if (!path_forwards(pkts[i].timestamp)) {
             continue;
@@ -118,7 +136,9 @@ static int device_recv(worker_ctx_t *wctx, packet_t *pkts, int max_count)
 {
     (void)wctx;
     clock_ns += 5000;
-    if (now_running->stalls && clock_ns >= next_stall_ns) {
+    if (now_running->stalls > 0 && clock_ns >= next_stall_ns &&
+        (now_running->stalls == 1 || stalled_sending)) {
+        stalled_sending = false;
         clock_ns += STALL_NS;
         next_stall_ns = clock_ns + STALL_EVERY_NS;
     }
@@ -236,6 +256,7 @@ int main(void)
             last_token_ns      = clock_ns;
             sent_count         = 0;
             own_dropped        = 0;
+            stalled_sending    = false;
             rfc2544_ctx_t *ctx = fake_context(true);
             if (!ctx) {
                 abort();

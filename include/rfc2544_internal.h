@@ -180,6 +180,7 @@ static inline void latency_record(latency_recorder_t *rec, uint64_t tx_ns, uint6
 
 /* What this computer can have added to a delay by reading replies late. */
 typedef struct {
+    double stall_ms; /* The longest time that nothing was read */
     double most_ms;  /* To any one reply */
     double mean_ms;  /* To the mean of them all */
     double least_ms; /* To the fastest one */
@@ -448,21 +449,47 @@ static inline bool trial_spoiled(const trial_result_t *trial, double limit_pct)
                          host_loss_pct(trial->host_frames, trial->packets_sent));
 }
 
-/* The times between polls for replies. A reply that waits for a poll reads late, so
- * these bound what this computer can have added to a delay. */
+/* The times between polls for replies. A frame may wait between its stamp and its
+ * sending, and its reply for a poll, so these bound what this computer can have added
+ * to a delay. */
 typedef struct {
-    uint64_t last_ns; /* The poll before; 0 to begin again */
+    uint64_t last_ns;   /* The poll before; 0 to begin again */
     uint64_t longest_ns;
+    uint64_t second_ns; /* The longest but one */
     uint64_t shortest_ns;
     uint64_t total_ns;
     double   squared_ns2;
+    /* Between stamp and sending. One stamp can cover a burst, so its share of the
+     * frames is not its share of the time. */
+    uint64_t frames_sent;
+    double   sending_ns; /* Summed over the frames */
+    uint64_t shortest_sending_ns;
 } poll_gaps_t;
+
+/* Note a burst that was stamped at `stamp_ns` and had left by `now_ns`. */
+static inline void note_sent(uint64_t stamp_ns, uint64_t now_ns, uint32_t frames, poll_gaps_t *gaps)
+{
+    const uint64_t took = now_ns - stamp_ns;
+    if (gaps->last_ns == 0) {
+        gaps->last_ns = stamp_ns; /* The first gap holds the first sending too */
+    }
+    if (gaps->frames_sent == 0 || took < gaps->shortest_sending_ns) {
+        gaps->shortest_sending_ns = took;
+    }
+    gaps->frames_sent += frames;
+    gaps->sending_ns += (double)took * frames;
+}
 
 static inline void note_poll(uint64_t now_ns, poll_gaps_t *gaps)
 {
     if (gaps->last_ns != 0) {
         const uint64_t gap = now_ns - gaps->last_ns;
-        gaps->longest_ns   = gap > gaps->longest_ns ? gap : gaps->longest_ns;
+        if (gap > gaps->longest_ns) {
+            gaps->second_ns  = gaps->longest_ns;
+            gaps->longest_ns = gap;
+        } else if (gap > gaps->second_ns) {
+            gaps->second_ns = gap;
+        }
         gaps->shortest_ns =
             gaps->total_ns == 0 || gap < gaps->shortest_ns ? gap : gaps->shortest_ns;
         gaps->total_ns += gap;
@@ -473,12 +500,17 @@ static inline void note_poll(uint64_t now_ns, poll_gaps_t *gaps)
 
 static inline host_delay_t host_delay(const poll_gaps_t *gaps)
 {
+    const double sending_ns =
+        gaps->frames_sent > 0 ? gaps->sending_ns / (double)gaps->frames_sent : 0.0;
+    const double reading_ns = gaps->total_ns > 0 ? gaps->squared_ns2 / (double)gaps->total_ns : 0.0;
     /* The share of the replies that arrive in a gap is its share of the time, and
-     * each of them waits no longer than the gap. */
+     * each of them waits no longer than the gap. One can wait twice: before its frame
+     * left and before it was read. */
     return (host_delay_t){
-        .most_ms  = (double)gaps->longest_ns / 1e6,
-        .mean_ms  = gaps->total_ns > 0 ? gaps->squared_ns2 / (double)gaps->total_ns / 1e6 : 0.0,
-        .least_ms = (double)gaps->shortest_ns / 1e6,
+        .stall_ms = (double)gaps->longest_ns / 1e6,
+        .most_ms  = (double)(gaps->longest_ns + gaps->second_ns) / 1e6,
+        .mean_ms  = (sending_ns + reading_ns) / 1e6,
+        .least_ms = (double)(gaps->shortest_sending_ns + gaps->shortest_ns) / 1e6,
     };
 }
 

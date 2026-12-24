@@ -101,9 +101,6 @@ int tsn_latency_test(rfc2544_ctx_t *ctx, const tsn_config_t *config, tsn_latency
     rfc2544_log(LOG_INFO, "Mean deviation: %.1f ns", result->mean_dev_ns);
     rfc2544_log(LOG_INFO, "Loss: %.4f%% (%lu of %lu frames came back)", result->loss_pct,
                 result->frames_rx, result->frames_tx);
-    rfc2544_log(LOG_INFO, "Latency: %s, Mean deviation: %s, Loss: %s",
-                result->latency_passed ? "PASS" : "FAIL", result->mean_dev_passed ? "PASS" : "FAIL",
-                result->loss_passed ? "PASS" : "FAIL");
 
     return 0;
 }

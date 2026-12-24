@@ -107,8 +107,8 @@ int pathcheck_rtt_test(rfc2544_ctx_t *ctx, const pathcheck_config_t *config, pat
     path->max_rtt_passed = path->untimed == 0 && path->rtt_min_ms <= config->max_rtt_ms;
     path->rtt_passed     = path->min_rtt_passed && path->max_rtt_passed;
 
-    rfc2544_log(LOG_INFO, "RTT: min=%.3f, avg=%.3f, max=%.3f ms - %s", path->rtt_min_ms,
-                path->rtt_avg_ms, path->rtt_max_ms, path->rtt_passed ? "PASS" : "FAIL");
+    rfc2544_log(LOG_INFO, "RTT: min=%.3f, avg=%.3f, max=%.3f ms", path->rtt_min_ms,
+                path->rtt_avg_ms, path->rtt_max_ms);
     return 0;
 }
 
@@ -182,14 +182,10 @@ int pathcheck_throughput_test(rfc2544_ctx_t *ctx, const pathcheck_config_t *conf
                 fmax(result->target_rate_mbps - result->offered_rate_mbps, 0) >=
             result->target_rate_mbps * enough;
 
-    rfc2544_log(LOG_INFO, "Delivered %.2f of %.2f Mbps (offered %.2f): %s",
-                result->delivered_rate_mbps, result->target_rate_mbps, result->offered_rate_mbps,
-                result->rate_passed ? "PASS" : "FAIL");
-    rfc2544_log(LOG_INFO, "Window allows %.2f Mbps: %s", result->window_limit_mbps,
-                result->window_passed ? "PASS" : "FAIL");
-    rfc2544_log(LOG_INFO, "Frames delivered: %.2f%%: %s", result->delivery_pct,
-                result->delivery_passed ? "PASS" : "FAIL");
-    rfc2544_log(LOG_INFO, "Result: %s", result->passed ? "PASS" : "FAIL");
+    rfc2544_log(LOG_INFO, "Delivered %.2f of %.2f Mbps (offered %.2f)", result->delivered_rate_mbps,
+                result->target_rate_mbps, result->offered_rate_mbps);
+    rfc2544_log(LOG_INFO, "Window allows %.2f Mbps", result->window_limit_mbps);
+    rfc2544_log(LOG_INFO, "Frames delivered: %.2f%%", result->delivery_pct);
 
     return 0;
 }
