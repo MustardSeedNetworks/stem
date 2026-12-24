@@ -39,7 +39,7 @@ Fin: 2026-12-22 22:05:00 UTC-07:00
 ID de la ejecución: run-1
 Velocidad del enlace: 1000 Mbps, según el controlador
 Ruta de paquetes: AF_XDP
-Registro de la ejecución (SHA-256): 32b56e135d5803f6e8a7ecb85793901d4ec7166838de2b06f76e1449206887da
+Registro de la ejecución (SHA-256): 847e491428bd4b6a8ba6a9b9e466c564d4da6e7c3d67c29d433b8c5f5da07315
 
 No se comprobó la velocidad del enlace en el extremo remoto.
 
@@ -80,7 +80,7 @@ Fin: 2026-12-22 22:05:00 UTC-07:00
 ID de la ejecución: run-1
 Velocidad del enlace: 1000 Mbps, según el controlador
 Ruta de paquetes: AF_XDP
-Registro de la ejecución (SHA-256): 32b56e135d5803f6e8a7ecb85793901d4ec7166838de2b06f76e1449206887da
+Registro de la ejecución (SHA-256): 847e491428bd4b6a8ba6a9b9e466c564d4da6e7c3d67c29d433b8c5f5da07315
 
 No se comprobó la velocidad del enlace en el extremo remoto.
 

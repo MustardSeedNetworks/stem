@@ -261,11 +261,14 @@ func assertWords(t *testing.T, doc report.Document, says string, tests []string)
 func TestTheWordsForEveryEndOfADevice(t *testing.T) {
 	t.Parallel()
 	failing := y1564Config()
-	failing.Steps[3].FLRPct, failing.Steps[3].FLRPass, failing.Steps[3].StepPass, failing.ServicePass = 0.5, false, false, false
+	failing.Steps[3].FLRPct, failing.Steps[3].Limits.Loss = 0.5, missed()
 	short := y1564Config()
 	short.Steps[3].OfferedRateMbps, short.Steps[3].GeneratorLimited = 90, true
+	short.Steps[3].Limits = allLimits(sentTooLittle())
 	untimed := y1564Config()
 	untimed.Steps[3].FramesUntimed, untimed.Steps[3].FramesTimed = 1, 494070
+	untimed.Steps[3].Limits.Delay = modtypes.Unjudged(modtypes.Unmeasured)
+	untimed.Steps[3].Limits.DelayVariation = modtypes.Unjudged(modtypes.Unmeasured)
 	test := func(sizes ...sized) measured {
 		return measured{testType: "y1564_config", config: y1564(0), criteria: y1564Criteria(), sizes: sizes}
 	}
