@@ -505,3 +505,47 @@ func TestADeleteThatFailsKeepsTheCampaign(t *testing.T) {
 		t.Errorf("after a failed delete: %v", err)
 	}
 }
+
+// A campaign that ends is kept before it is shown, and one that was deleted in
+// between does not come back.
+func TestAnEndIsKeptBeforeItIsShown(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	s, err := open(t, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := sample("ENDS", time.Now(), campaign.Tested)
+	if err = s.Put(c); err != nil {
+		t.Fatal(err)
+	}
+	c.End(campaign.Completed, "", time.Now())
+	if err = s.Keep(c); err != nil {
+		t.Fatal(err)
+	}
+	if got, getErr := s.Get("ENDS"); getErr != nil || got.Status != campaign.Running {
+		t.Errorf("kept and not shown: %s, %v; want it running", got.Status, getErr)
+	}
+	reopened, err := open(t, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, getErr := reopened.Get("ENDS"); getErr != nil || got.Status != campaign.Completed {
+		t.Errorf("on disk: %s, %v; want it completed", got.Status, getErr)
+	}
+	s.Show(c)
+	if got, getErr := s.Get("ENDS"); getErr != nil || got.Status != campaign.Completed {
+		t.Errorf("shown: %s, %v; want it completed", got.Status, getErr)
+	}
+
+	if err = s.Delete("ENDS"); err != nil {
+		t.Fatal(err)
+	}
+	s.Show(c)
+	if _, err = s.Get("ENDS"); !errors.Is(err, campaign.ErrNotFound) {
+		t.Errorf("deleted, then shown: %v, want it gone", err)
+	}
+	if err = s.Keep(c); !errors.Is(err, campaign.ErrNotFound) {
+		t.Errorf("deleted, then kept: %v, want ErrNotFound", err)
+	}
+}

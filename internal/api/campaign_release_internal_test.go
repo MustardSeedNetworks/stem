@@ -1,0 +1,131 @@
+// SPDX-License-Identifier: BUSL-1.1
+
+package api
+
+import (
+	"path/filepath"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/MustardSeedNetworks/stem/internal/campaign"
+	"github.com/MustardSeedNetworks/stem/internal/linkspeed"
+)
+
+// ending is one way a campaign ends: why somebody ends it, or what the link says.
+type ending struct {
+	why    error
+	link   func() linkspeed.Link
+	status campaign.Status
+	reason string
+}
+
+func endings() map[string]ending {
+	gigabit := func() linkspeed.Link { return linkspeed.Link{Mbps: 1000} }
+	return map[string]ending{
+		"completed": {link: gigabit, status: campaign.Completed},
+		"cancelled": {
+			why: errCampaignCancelled, link: gigabit, status: campaign.Cancelled, reason: errCampaignCancelled.reason,
+		},
+		"Stem stops": {
+			why: errCampaignShutdown, link: gigabit, status: campaign.Interrupted, reason: errCampaignShutdown.reason,
+		},
+		"a slower link": {
+			link:   func() linkspeed.Link { return linkspeed.Link{Mbps: 100} },
+			status: campaign.Interrupted,
+			reason: refusalText(fellTo(linkspeed.Speed{Mbps: 1000}, 100)),
+		},
+		"a fault": {
+			link:   func() linkspeed.Link { panic("the test's fault") },
+			status: campaign.Interrupted, reason: errCampaignFault.reason,
+		},
+	}
+}
+
+// Whoever reads that a campaign is over may start the next one at once. So its end is
+// on disk before the runs are free, and the runs are free before anyone can read it.
+func TestTheRunsAreFreeBeforeTheEndIsShown(t *testing.T) {
+	for name, tt := range endings() {
+		t.Run(name, func(t *testing.T) {
+			s := newTestServer(t)
+			s.UseTestExecutorResolver(func(string) (TestExecutorFactory, bool) {
+				t.Error("a run was started")
+				return nil, false
+			})
+			looked, proceed := make(chan struct{}, 100), make(chan struct{})
+			s.UseLinkForTest(func(string) linkspeed.Link {
+				looked <- struct{}{}
+				<-proceed
+				return tt.link()
+			})
+			first := launched(t, s, "FIRST")
+			<-looked
+			// The last hold on the runs is gone before the update lock is asked for, so
+			// the campaign waits there for as long as the test holds it.
+			s.updateMu.Lock()
+			letGo := sync.OnceFunc(s.updateMu.Unlock)
+			defer letGo()
+			if tt.why != nil {
+				first.end(tt.why)
+			}
+			close(proceed)
+			waitUntil(t, "the runs are free", func() bool { return !s.runActive() })
+			assertEnd(t, "before the runs were free", s.campaigns, campaign.Running, "")
+			assertEnd(t, "on disk", reopened(t, s), tt.status, tt.reason)
+
+			next, err := s.holdRuns("NEXT")
+			if err != nil {
+				t.Fatalf("the next campaign: %v", err)
+			}
+			second := &activeCampaign{id: "NEXT", end: func(error) {}, done: first.done}
+			s.activeCampaign.Store(second)
+			letGo()
+			<-first.done
+			assertEnd(t, "once it has ended", s.campaigns, tt.status, tt.reason)
+			if s.activeCampaign.Load() != second {
+				t.Error("the next campaign is no longer the one in progress")
+			}
+			s.activeCampaign.Store(nil)
+			next()
+			assertRunsFree(t, s)
+		})
+	}
+}
+
+// launched starts a campaign of this computer's own address. Stem refuses to test that,
+// so no run of a device holds the runs beside the campaign.
+func launched(t *testing.T, s *Server, id string) *activeCampaign {
+	t.Helper()
+	c, link := waitingCampaign(id), linkspeed.Speed{Mbps: 1000}
+	c.Devices[0].Address = ownIPv4(t)
+	if _, err := s.launchCampaign(c, TestStartRequest{}, requester{}, link); err != nil {
+		t.Fatal(err)
+	}
+	return s.activeCampaign.Load()
+}
+
+func waitUntil(t *testing.T, what string, done func() bool) {
+	t.Helper()
+	for deadline := time.Now().Add(5 * time.Second); !done(); time.Sleep(time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatalf("waited 5 s until %s", what)
+		}
+	}
+}
+
+// reopened is the campaigns as Stem reads them from their files when it starts.
+func reopened(t *testing.T, s *Server) *campaign.Store {
+	t.Helper()
+	store, err := campaign.Open(filepath.Join(s.dataDir, campaign.DirName), s.stateTrust)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return store
+}
+
+func assertEnd(t *testing.T, when string, store *campaign.Store, status campaign.Status, reason string) {
+	t.Helper()
+	if c, err := store.Get("FIRST"); err != nil || c.Status != status || c.Reason != reason {
+		t.Errorf("%s: %s %q, %v; want %s %q", when, c.Status, c.Reason, err, status, reason)
+	}
+}

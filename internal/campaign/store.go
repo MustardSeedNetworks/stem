@@ -147,6 +147,28 @@ func (s *Store) Put(c Campaign) error {
 	return err
 }
 
+// Keep writes c, a campaign the store holds, to its file. What can be read stays as it
+// is until [Store.Show].
+func (s *Store) Keep(c Campaign) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	at := s.indexLocked(c.ID)
+	if at < 0 {
+		return ErrNotFound
+	}
+	return s.write(stored{Campaign: c, Sequence: s.campaigns[at].Sequence})
+}
+
+// Show lets c be read, whether or not it could be kept. One that was deleted meanwhile
+// stays deleted.
+func (s *Store) Show(c Campaign) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if at := s.indexLocked(c.ID); at >= 0 {
+		s.campaigns[at].Campaign = c.Clone()
+	}
+}
+
 // List returns every campaign's summary, newest first.
 func (s *Store) List() []Summary {
 	s.mu.Lock()
