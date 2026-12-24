@@ -92,7 +92,11 @@ test.describe('the end of a license', () => {
 const BUILD = resolve(import.meta.dirname, '../../bin/license-e2e');
 
 ownDaemonTest.describe('a license in its last days on a real daemon', () => {
-  ownDaemonTest.skip(!existsSync(`${BUILD}/key`), 'scripts/build-license-e2e.sh has not run');
+  // scripts/run-e2e-dataplane.sh builds it, so there a missing one is a failure.
+  ownDaemonTest.skip(
+    !(process.env.STEM_E2E_REFLECTOR === '1' || existsSync(`${BUILD}/key`)),
+    'scripts/build-license-e2e.sh has not run',
+  );
   ownDaemonTest.use({ daemonEnv: { E2E_STEM: `${BUILD}/stem` } });
 
   ownDaemonTest('works, and warns on every page', async ({ page, daemon, playwright }) => {
