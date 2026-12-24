@@ -12,6 +12,7 @@ import (
 
 	"github.com/MustardSeedNetworks/roots/pkg/instance"
 	"github.com/MustardSeedNetworks/roots/pkg/reexec"
+	"github.com/MustardSeedNetworks/roots/pkg/update"
 
 	"github.com/MustardSeedNetworks/stem/internal/api"
 	"github.com/MustardSeedNetworks/stem/internal/ifapproval"
@@ -72,8 +73,19 @@ func webCmd(args []string) {
 			os.Exit(1)
 		}
 		_, _ = fmt.Fprintf(os.Stderr, "Server error: %v\n", err)
-		os.Exit(1)
+		os.Exit(webStatus(err, os.Getenv("XPC_SERVICE_NAME")))
 	}
+}
+
+// webStatus is the status `stem web` ends with after err. launchd starts the job
+// in com.stem.plist, whose label it puts in XPC_SERVICE_NAME, again after every
+// status but 0. On data that an update has half replaced each try would end the
+// same way until the update is finished, so there it is 0 and Stem stays down.
+func webStatus(err error, launchdJob string) int {
+	if launchdJob == "com.stem" && errors.Is(err, update.ErrStateMixed) {
+		return exitOK
+	}
+	return exitError
 }
 
 // interfaceStore is the installed daemon's root-owned approvals file, or the

@@ -14,7 +14,8 @@
     <key>RunAtLoad</key>
     <true/>
     <!-- Start again after any failed exit: a kill, a panic, an error. After a
-         clean stop (exit 0) stem stays stopped. -->
+         clean stop (exit 0) stem stays stopped. A start on data that an update
+         has half replaced also ends with 0: only finishing the update helps. -->
     <key>KeepAlive</key>
     <dict>
         <key>SuccessfulExit</key>
