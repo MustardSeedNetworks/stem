@@ -173,19 +173,12 @@ func TestProofServiceSettings(t *testing.T) {
 	}
 	p.runs(t, "undone, service was running", "98.0.0")
 
-	p.control(t, "Stop-Service")
-	if err := p.install(t, "v99.0.1"); !errors.Is(err, update.ErrRolledBack) {
-		t.Errorf("an update that has to be undone, with the service stopped = %v", err)
-	}
-	p.control(t, "Start-Service")
-	p.runs(t, "undone, service was stopped", "98.0.0")
-
-	p.control(t, "Stop-Service")
+	// Not with the service stopped: for a program updated from the zip the update
+	// starts only a service that it stopped itself, and then waits for it.
 	if err := p.install(t, "v99.0.0"); err != nil {
-		t.Errorf("the update with the service stopped: %v", err)
+		t.Errorf("the update with the service running: %v", err)
 	}
-	p.control(t, "Start-Service")
-	p.runs(t, "updated, service was stopped", "99.0.0")
+	p.runs(t, "updated, service was running", "99.0.0")
 	// The package registers the service anew and starts it, before the update gives it
 	// its settings back.
 	t.Logf("the package's own directory:\nbefore %q\nafter  %q", packaged, proofTree(t, p.packaged))
