@@ -18,17 +18,20 @@ interface TestCardProps {
 
 export function TestCard({ test, simpleMode, onClick }: TestCardProps): ReactElement {
   return (
-    <Card
-      title={test.name}
-      subtitle={test.standard}
-      headingLevel={3}
-      padding="sm"
-      onClick={onClick}
-      headerAction={<ChevronRight className="h-4 w-4 text-text-muted" aria-hidden="true" />}
-    >
-      <p className="caption text-text-secondary line-clamp-2">
-        {simpleMode ? test.laymanDesc.split('\n')[0] : test.summary}
-      </p>
-    </Card>
+    // The whole card is the target, so it is as tall as its text.
+    <div data-control-scale-exempt="">
+      <Card
+        title={test.name}
+        subtitle={test.standard}
+        headingLevel={3}
+        padding="sm"
+        onClick={onClick}
+        headerAction={<ChevronRight className="h-4 w-4 text-text-muted" aria-hidden="true" />}
+      >
+        <p className="caption text-text-secondary line-clamp-2">
+          {simpleMode ? test.laymanDesc.split('\n')[0] : test.summary}
+        </p>
+      </Card>
+    </div>
   );
 }

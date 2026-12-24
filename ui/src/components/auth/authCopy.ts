@@ -18,6 +18,13 @@ export type AuthCopyT = TFunction<readonly ['security', 'recovery']>;
 
 const dateTime: Intl.DateTimeFormatOptions = { dateStyle: 'medium', timeStyle: 'short' };
 
+/** A refused sign-in, with the wait when the daemon gave one. */
+function rateLimitedCopy(t: AuthCopyT, seconds: number | undefined): string {
+  return seconds === undefined
+    ? t('security:signIn.rateLimitedNoWait')
+    : t('security:signIn.rateLimited', { count: seconds });
+}
+
 export function signInCopy(t: AuthCopyT): SignInCopy {
   return {
     title: t('security:signIn.title'),
@@ -38,10 +45,7 @@ export function signInCopy(t: AuthCopyT): SignInCopy {
     totpBack: t('security:signIn.totpBack'),
     totpInvalid: t('security:signIn.totpInvalid'),
     totpExpired: t('security:signIn.totpExpired'),
-    rateLimited: (seconds) =>
-      seconds === undefined
-        ? t('security:signIn.rateLimitedNoWait')
-        : t('security:signIn.rateLimited', { count: seconds }),
+    rateLimited: (seconds) => rateLimitedCopy(t, seconds),
   };
 }
 
@@ -177,6 +181,7 @@ export function authGateCopy(t: AuthCopyT): AuthGateCopy {
   return {
     checking: t('security:gate.checking'),
     unreachable: t('security:gate.unreachable'),
+    rateLimited: (seconds) => rateLimitedCopy(t, seconds),
     retry: t('security:gate.retry'),
   };
 }
