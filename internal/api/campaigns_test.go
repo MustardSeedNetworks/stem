@@ -418,8 +418,16 @@ func TestRevokingItsTokenEndsTheCampaign(t *testing.T) {
 	started := decoded[campaign.Campaign](t, withToken(
 		t, b.s, secret, http.MethodPost, campaignsPath, b.body(t, b.ids, throughputRun)), http.StatusCreated)
 	c := b.ended(t, started.ID)
+	// The test in progress is stopped, unless it ends before the token is looked at again.
+	first := "tested pass 1"
+	if c.Devices[0].State == campaign.Stopped {
+		first = "interrupted inconclusive 1"
+	}
 	assertCampaign(t, c, campaign.Cancelled, modtypes.VerdictInconclusive,
-		"tested pass 1, not_run inconclusive 0, not_run inconclusive 0")
+		first+", not_run inconclusive 0, not_run inconclusive 0")
+	if order := b.lab.order(); slices.Contains(order, "probe 192.0.2.2") {
+		t.Errorf("SECURITY: sent %v after the token was revoked", order)
+	}
 	if !strings.Contains(c.Reason, "revoked") || c.APITokenID != token.ID {
 		t.Errorf("campaign = %+v, want its token named and why it ended", c.Summary)
 	}
