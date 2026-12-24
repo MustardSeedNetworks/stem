@@ -129,15 +129,15 @@ describe('LicenseSection — real locale copy', () => {
       daysRemaining: 0,
       deviceHash: 'abcdef0123456789',
       features: ['reflector'],
-      message: 'It was activated on a different machine.',
-      hint: 'Activate your license key again on this device.',
+      message: 'The license file cannot be read.',
+      hint: 'Enter your license key again.',
     });
     renderSection();
 
     expect(await screen.findByText('Not in force')).toBeInTheDocument();
     const problem = screen.getByTestId('license-problem');
-    expect(problem).toHaveTextContent('It was activated on a different machine.');
-    expect(problem).toHaveTextContent('Activate your license key again on this device.');
+    expect(problem).toHaveTextContent('The license file cannot be read.');
+    expect(problem).toHaveTextContent('Enter your license key again.');
   });
 
   it('localizes a paid licence: badge and expiry label', async () => {

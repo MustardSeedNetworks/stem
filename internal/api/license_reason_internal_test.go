@@ -4,10 +4,13 @@ package api
 
 import (
 	"encoding/json"
+	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -73,10 +76,7 @@ func TestARemovedLicenseBringsNoTrial(t *testing.T) {
 			}
 			w := httptest.NewRecorder()
 			s.handleLicenseTrial(w, httptest.NewRequest(http.MethodPost, "/api/v1/license/trial", http.NoBody))
-			var refused LicenseRefused
-			if err := json.Unmarshal(w.Body.Bytes(), &refused); err != nil {
-				t.Fatal(err)
-			}
+			refused := decodeRefusal(t, w)
 			if w.Code != apierr.InvalidInput.HTTPStatus() || refused.Reason != fndlicense.ReasonTrialUsed ||
 				refused.Message == "" || refused.Hint == "" || refused.RequestID == "" {
 				t.Errorf("a trial after the removal: %d %s", w.Code, w.Body)
@@ -86,4 +86,54 @@ func TestARemovedLicenseBringsNoTrial(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestAHostWithoutLicensingSaysHowToFixIt: the page shows the cause and the fix, not
+// a pointer to the log, and an entered key is refused with the same.
+func TestAHostWithoutLicensingSaysHowToFixIt(t *testing.T) {
+	t.Parallel()
+	typed := &fndlicense.RejectError{Reason: fndlicense.ReasonNoMachineID, Message: "no machine ID"}
+	for name, tc := range map[string]struct {
+		cause              error
+		reason             fndlicense.Reason
+		wantText, wantHint string
+	}{
+		"no machine ID": {
+			fmt.Errorf("start: %w", typed), typed.Reason, typed.Message, typed.Hint(),
+		},
+		"another cause": {
+			errors.New("disk"), "", errLicensingUnavailable.Message, errLicensingUnavailable.Hint,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			s := &Server{licenseError: tc.cause}
+			w := httptest.NewRecorder()
+			s.handleLicense(w, httptest.NewRequest(http.MethodGet, "/api/v1/license", http.NoBody))
+			var status LicenseStatus
+			if err := json.Unmarshal(w.Body.Bytes(), &status); err != nil {
+				t.Fatal(err)
+			}
+			if status.Reason != tc.reason || status.Message != tc.wantText || status.Hint != tc.wantHint ||
+				status.Activated || !slices.Equal(status.Features, license.FreeFeatures()) {
+				t.Errorf("status %+v", status)
+			}
+
+			w = httptest.NewRecorder()
+			s.handleLicenseActivate(w, httptest.NewRequest(http.MethodPost, "/api/v1/license/activate", http.NoBody))
+			refused := decodeRefusal(t, w)
+			if w.Code != http.StatusServiceUnavailable || refused.Reason != tc.reason || refused.Hint != tc.wantHint {
+				t.Errorf("a key: %d %s", w.Code, w.Body)
+			}
+		})
+	}
+}
+
+func decodeRefusal(t *testing.T, w *httptest.ResponseRecorder) LicenseRefused {
+	t.Helper()
+	var refused LicenseRefused
+	if err := json.Unmarshal(w.Body.Bytes(), &refused); err != nil {
+		t.Fatal(err)
+	}
+	return refused
 }

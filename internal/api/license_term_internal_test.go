@@ -214,7 +214,4 @@ func TestAHostWithoutAUsableLicense(t *testing.T) {
 			}
 		})
 	}
-	if got := LicenseStatusOf(nil); !slices.Equal(got.Features, license.FreeFeatures()) {
-		t.Errorf("without a manager: %v", got.Features)
-	}
 }

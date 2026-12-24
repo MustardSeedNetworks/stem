@@ -1522,6 +1522,14 @@ jobs:
             }
           } while ($true)
 
+          # The administrator wrote the trial and the service opens it, so both
+          # accounts read the same machine identity.
+          $license = (& $stem license) -join "`n"
+          if ($LASTEXITCODE -ne 0) { throw "stem license exited $LASTEXITCODE" }
+          if ($license -notmatch 'Status:\s+Trial Mode' -or $license -notmatch 'Device ID: [0-9A-F]{16}\b') {
+            throw "the service does not use the trial: $license"
+          }
+
       # Run by hand on the service's directories, stem web would leave files there
       # that the service refuses. setup reset, which the MSI runs, repairs files
       # that are open to another account, and keeps the certificate that browsers trust.

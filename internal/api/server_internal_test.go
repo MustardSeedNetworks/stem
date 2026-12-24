@@ -1310,8 +1310,8 @@ func TestHandleLicenseFullCoverage(t *testing.T) {
 		}
 
 		body := w.Body.String()
-		if !strings.Contains(body, "not initialized") {
-			t.Error("Expected response to contain 'not initialized'")
+		if !strings.Contains(body, "could not start on this host") {
+			t.Error("Expected response to say that licensing could not start")
 		}
 
 		// Restore.
@@ -1354,8 +1354,8 @@ func TestHandleLicenseActivateCoverage(t *testing.T) {
 		}
 
 		body := w.Body.String()
-		if !strings.Contains(body, "Licensing is not available") {
-			t.Error("Expected response to contain 'Licensing is not available'")
+		if !strings.Contains(body, "Licensing could not start on this host") {
+			t.Error("Expected response to say that licensing could not start")
 		}
 
 		s.licenseManager = origManager
@@ -1428,8 +1428,8 @@ func TestHandleLicenseTrialCoverage(t *testing.T) {
 		}
 
 		body := w.Body.String()
-		if !strings.Contains(body, "Licensing is not available") {
-			t.Error("Expected response to contain 'Licensing is not available'")
+		if !strings.Contains(body, "Licensing could not start on this host") {
+			t.Error("Expected response to say that licensing could not start")
 		}
 
 		s.licenseManager = origManager
@@ -2155,7 +2155,7 @@ func TestHandleLicenseTrialWithoutManager(t *testing.T) {
 	}
 
 	body := w.Body.String()
-	if !strings.Contains(body, "Licensing is not available") {
+	if !strings.Contains(body, "Licensing could not start on this host") {
 		t.Error("Expected response to indicate manager not initialized")
 	}
 
@@ -2185,7 +2185,7 @@ func TestHandleLicenseActivateWithoutManager(t *testing.T) {
 	}
 
 	responseBody := w.Body.String()
-	if !strings.Contains(responseBody, "Licensing is not available") {
+	if !strings.Contains(responseBody, "Licensing could not start on this host") {
 		t.Error("Expected response to indicate manager not initialized")
 	}
 
@@ -2822,8 +2822,8 @@ func TestHandleLicenseVariousStates(t *testing.T) {
 		}
 
 		body := w.Body.String()
-		if !strings.Contains(body, "License manager not initialized") {
-			t.Error("Expected license manager not initialized message")
+		if !strings.Contains(body, "could not start on this host") {
+			t.Error("Expected the status to say that licensing could not start")
 		}
 	})
 

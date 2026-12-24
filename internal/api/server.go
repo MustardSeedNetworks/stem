@@ -182,6 +182,7 @@ type Server struct {
 	reflectorRelease  func()              // Releases the running reflector's run-lock hold; nil when none is held
 	reflectorRun      ReflectorConfig     // What the running reflector started with
 	licenseManager    *license.Manager
+	licenseError      error // why licenseManager is nil
 	authManager       *auth.Manager
 	currentModule     string
 	authLimiter       *ratelimit.RateLimiter              // Rate limiter for auth endpoints (5/min)
@@ -356,10 +357,10 @@ func newLockedServer(listen ListenAddr, dataDir string) (*Server, error) {
 	// Initialize license manager. A state Stem cannot use is reported once
 	// here rather than on every gated request; the entitlement consequence is
 	// hasFeature's, which grants only the Free features without a manager.
-	licMgr, err := loadLicense()
-	if err != nil {
+	licMgr, licErr := loadLicense()
+	if licErr != nil {
 		logging.Error("license manager unavailable; entitlements limited to Free",
-			"event", "license.unusable", "error", err)
+			"event", "license.unusable", "error", licErr)
 	} else if licStatus := licMgr.LoadStatus(); !licStatus.Usable() {
 		logging.Error("license file unusable; entitlements limited to Free",
 			"event", "license.unusable", "status", licStatus.String(),
@@ -385,7 +386,12 @@ func newLockedServer(listen ListenAddr, dataDir string) (*Server, error) {
 		return nil, err
 	}
 
-	return buildServer(listen, dataDir, licMgr, defaultIface, trustedProxies, publicOrigin)
+	s, err := buildServer(listen, dataDir, licMgr, defaultIface, trustedProxies, publicOrigin)
+	if err != nil {
+		return nil, err
+	}
+	s.licenseError = licErr
+	return s, nil
 }
 
 // credentials is the administrator account and its one-time-code flows.

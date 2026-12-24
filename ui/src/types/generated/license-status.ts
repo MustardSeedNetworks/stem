@@ -33,5 +33,9 @@ export interface LicenseStatus {
     | 'expired'
     | 'withdrawn'
     | 'trial_used'
-    | 'wrong_device';
+    | 'wrong_device'
+    | 'no_machine_id'
+    | 'machine_id_unreadable'
+    | 'no_machine_guid'
+    | 'no_platform_uuid';
 }

@@ -85,8 +85,24 @@
         "hint": "Enter a license key to use the paid features."
       },
       "wrong_device": {
-        "message": "The saved license cannot be opened on this device: it was activated on another one, or its file is damaged.",
-        "hint": "Activate your license key again on this device."
+        "message": "This license file cannot be opened on this device.",
+        "hint": "Enter the license key again."
+      },
+      "no_machine_id": {
+        "message": "This host has no valid machine ID in /etc/machine-id, so a license cannot be used on it.",
+        "hint": "Outside a container, run `systemd-machine-id-setup` as root; without systemd, delete /etc/machine-id and run `dbus-uuidgen --ensure=/etc/machine-id`. For a container, keep the output of `systemd-id128 new` in a file of its own and mount it at /etc/machine-id. Then restart the service."
+      },
+      "machine_id_unreadable": {
+        "message": "Stem cannot read /etc/machine-id, so a license cannot be used on this host.",
+        "hint": "Run `chmod 444 /etc/machine-id` as root, then restart the service."
+      },
+      "no_machine_guid": {
+        "message": "Windows gives no valid MachineGuid, so a license cannot be used on this computer.",
+        "hint": "In 64-bit PowerShell as an administrator, run `Get-ItemProperty HKLM:\\SOFTWARE\\Microsoft\\Cryptography MachineGuid`. If it shows no GUID, run `New-ItemProperty HKLM:\\SOFTWARE\\Microsoft\\Cryptography MachineGuid -Value (New-Guid).Guid -Force`. Then restart the service."
+      },
+      "no_platform_uuid": {
+        "message": "macOS did not give this Mac's hardware UUID, so a license cannot be used on it.",
+        "hint": "Restart the Mac. If the problem continues, contact support."
       }
     }
   },

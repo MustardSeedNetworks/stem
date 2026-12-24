@@ -174,10 +174,12 @@ function LicenseDetails({ licenseInfo }: LicenseStatusProps): ReactElement | nul
           </span>
         </div>
       )}
-      <div className="flex justify-between">
-        <span className="text-text-muted">{t('settings:license.deviceId')}</span>
-        <span className="font-mono text-xs">{licenseInfo.deviceHash.slice(0, 8)}...</span>
-      </div>
+      {licenseInfo.deviceHash ? (
+        <div className="flex justify-between">
+          <span className="text-text-muted">{t('settings:license.deviceId')}</span>
+          <span className="font-mono text-xs">{licenseInfo.deviceHash.slice(0, 8)}...</span>
+        </div>
+      ) : null}
     </dl>
   );
 }

@@ -85,8 +85,24 @@
         "hint": "Escriba una clave de licencia para usar las funciones de pago."
       },
       "wrong_device": {
-        "message": "La licencia guardada no se puede abrir en este dispositivo: se activó en otro o su archivo está dañado.",
-        "hint": "Active de nuevo su clave de licencia en este dispositivo."
+        "message": "Este archivo de licencia no se puede abrir en este dispositivo.",
+        "hint": "Escriba de nuevo la clave de licencia."
+      },
+      "no_machine_id": {
+        "message": "Este equipo no tiene un identificador de máquina válido en /etc/machine-id, así que no se puede usar una licencia en él.",
+        "hint": "Fuera de un contenedor, ejecute `systemd-machine-id-setup` como root; si no usa systemd, elimine /etc/machine-id y ejecute `dbus-uuidgen --ensure=/etc/machine-id`. Para un contenedor, guarde la salida de `systemd-id128 new` en un archivo aparte y móntelo en /etc/machine-id. Después, reinicie el servicio."
+      },
+      "machine_id_unreadable": {
+        "message": "Stem no puede leer /etc/machine-id, así que no se puede usar una licencia en este equipo.",
+        "hint": "Ejecute `chmod 444 /etc/machine-id` como root y reinicie el servicio."
+      },
+      "no_machine_guid": {
+        "message": "Windows no proporciona un MachineGuid válido, así que no se puede usar una licencia en este equipo.",
+        "hint": "En PowerShell de 64 bits como administrador, ejecute `Get-ItemProperty HKLM:\\SOFTWARE\\Microsoft\\Cryptography MachineGuid`. Si no muestra un GUID, ejecute `New-ItemProperty HKLM:\\SOFTWARE\\Microsoft\\Cryptography MachineGuid -Value (New-Guid).Guid -Force`. Después, reinicie el servicio."
+      },
+      "no_platform_uuid": {
+        "message": "macOS no proporcionó el UUID de hardware de este Mac, así que no se puede usar una licencia en él.",
+        "hint": "Reinicie el Mac. Si el problema continúa, contacte con soporte."
       }
     }
   },
