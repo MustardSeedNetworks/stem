@@ -222,8 +222,9 @@ Where the build differs from section 3 above, this is what shipped:
 - **What it answers.** It mirrors the worker's live path, `is_ito_packet`:
   IPv4 without options, UDP on the configured port, not a later fragment,
   then the destination-MAC and OUI filters, the signature filter and the
-  reflect mode. VLAN-tagged and IPv6 frames go to the stack, as the AF_XDP
-  filter already sends them, because the worker does not answer them either.
+  reflect mode. One VLAN tag (802.1Q or 802.1ad) stays in place on every path
+  (2026-12-24, D-STEM-176). IPv6 frames go to the stack, as the AF_XDP filter
+  already sends them, because the worker does not answer them either.
   A frame on the port that fails those checks is dropped, which is what the
   AF_XDP path does to it today.
 - **Checksums** are recomputed in full, as `packet.c` does, not updated
@@ -399,7 +400,7 @@ After items 1–4:
   - All under ADR-0008's ASan job.
 - **BPF program.**
   - `BPF_PROG_TEST_RUN` table tests: each signature, short frames, IP options,
-    fragments, VLAN and IPv6 where supported, wrong port. Each asserts the
+    fragments, a VLAN tag, IPv6, wrong port. Each asserts the
     verdict and the output bytes.
   - A differential libFuzzer target feeding the same frame to the C
     `is_ito_packet` + `reflect_*` and to the program, requiring identical

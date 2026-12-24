@@ -180,20 +180,95 @@ static void test_reflects_every_test_master_signature(void)
                         (int)filters[f], signatures[s]);
                 failures++;
             }
-
-            bool is_ipv6 = false;
-            bool is_vlan = false;
-            if (!is_ito_packet_extended(frame, sizeof(frame), &config, &is_ipv6, &is_vlan)) {
-                fprintf(stderr, "FAIL: extended path rejected test master signature '%s'\n",
-                        signatures[s]);
-                failures++;
-            }
         }
+    }
+}
+
+/* Puts `tag` between the addresses and the EtherType. */
+static void add_tag(uint8_t *tagged, const uint8_t *frame, uint32_t len, const uint8_t tag[4])
+{
+    memcpy(tagged, frame, 12);
+    memcpy(tagged + 12, tag, 4);
+    memcpy(tagged + 16, frame + 12, len - 12);
+}
+
+/* A tagged frame gets the answer that it would get without its tag, with the tag
+ * back in its place: ID 100 with priority 5, and an 802.1ad tag. */
+static void test_the_answer_keeps_the_vlan_tag(void)
+{
+    static const uint8_t     tags[][4] = {{0x81, 0x00, 0xa0, 0x64}, {0x88, 0xa8, 0x0f, 0xfe}};
+    static const char *const names[]   = {"PROBEOT", RFC2544_SIGNATURE};
+    const reflect_mode_t     modes[]   = {REFLECT_MODE_MAC, REFLECT_MODE_MAC_IP, REFLECT_MODE_ALL};
+    for (size_t i = 0; i < 2 * 2 * 3; i++) {
+        const uint8_t     *tag    = tags[i % 2];
+        reflector_config_t config = {
+            .ito_port = ITO_UDP_PORT, .sig_filter = SIG_FILTER_ALL, .reflect_mode = modes[i / 4]};
+        uint8_t plain[FRAME_LEN];
+        build_probe(plain);
+        plain[UDP_OFFSET + 5] = FRAME_LEN - UDP_OFFSET;
+        if (i / 2 % 2 == 1) {
+            memcpy(plain + UDP_OFFSET + UDP_HDR_LEN, names[1], strlen(names[1]));
+        }
+        uint8_t tagged[FRAME_LEN + 4];
+        add_tag(tagged, plain, sizeof(plain), tag);
+
+        sig_type_t plain_type;
+        sig_type_t tagged_type;
+        bool       answered = reflect_frame(plain, sizeof(plain), &config, &plain_type) &&
+                        reflect_frame(tagged, sizeof(tagged), &config, &tagged_type);
+        if (!answered || plain_type != tagged_type) {
+            fprintf(stderr, "FAIL: tagged frame %zu not answered like the untagged one\n", i);
+            failures++;
+            continue;
+        }
+        uint8_t want[FRAME_LEN + 4];
+        add_tag(want, plain, sizeof(plain), tag);
+        check_bytes("tagged answer", tagged, want, sizeof(want));
+
+        /* The checksum that a sender on the same host left to its card. */
+        complete_udp_checksum(plain, sizeof(plain));
+        complete_udp_checksum(tagged, sizeof(tagged));
+        add_tag(want, plain, sizeof(plain), tag);
+        check_bytes("tagged answer with its checksum", tagged, want, sizeof(want));
+    }
+}
+
+/* Only one tag is understood; a frame that is left alone keeps every byte. */
+static void test_tagged_frames_left_alone(void)
+{
+    static const uint8_t tag[4] = {0x81, 0x00, 0x00, 0x64};
+    reflector_config_t   config = {
+          .ito_port = ITO_UDP_PORT, .sig_filter = SIG_FILTER_ALL, .reflect_mode = REFLECT_MODE_ALL};
+    uint8_t plain[FRAME_LEN];
+    uint8_t once[FRAME_LEN + 4];
+    uint8_t twice[FRAME_LEN + 8];
+    build_probe(plain);
+    add_tag(once, plain, sizeof(plain), tag);
+    add_tag(twice, once, sizeof(once), tag);
+    uint8_t    before[sizeof(twice)];
+    sig_type_t type;
+
+    memcpy(before, twice, sizeof(twice));
+    if (reflect_frame(twice, sizeof(twice), &config, &type)) {
+        fprintf(stderr, "FAIL: a frame with two tags was answered\n");
+        failures++;
+    }
+    check_bytes("frame with two tags", twice, before, sizeof(twice));
+
+    for (uint32_t len = 0; len < 54; len++) {
+        memcpy(before, once, sizeof(once));
+        if (reflect_frame(once, len, &config, &type)) {
+            fprintf(stderr, "FAIL: a tagged frame cut to %u bytes was answered\n", len);
+            failures++;
+        }
+        check_bytes("tagged frame cut short", once, before, sizeof(once));
     }
 }
 
 int main(void)
 {
+    test_the_answer_keeps_the_vlan_tag();
+    test_tagged_frames_left_alone();
     test_netally_handshake_reflection();
     test_netally_honors_all_mode();
     test_netally_mac_mode_does_not_invalidate_ip_checksum();

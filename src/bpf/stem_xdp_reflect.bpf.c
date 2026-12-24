@@ -8,9 +8,9 @@
  * the same verdict and the same bytes on either path:
  *
  *  - the AF_XDP redirect filter (stem_xsk_prog.h) picks the reflector's
- *    frames: unfragmented IPv4 UDP with a 20-byte header, to the port.
- *    Everything else, VLAN and IPv6 included, passes to the stack, which is
- *    what happens today: no worker ever sees those frames.
+ *    frames: unfragmented IPv4 UDP with a 20-byte header, to the port, with
+ *    at most one VLAN tag, which stays in place. Everything else, IPv6
+ *    included, passes to the stack: no worker ever sees those frames.
  *  - is_ito_packet (packet.c) decides whether to answer. A frame on the port
  *    that it rejects is dropped, as the worker drops it.
  *  - get_ito_signature_type picks the statistics bucket and the NetAlly
@@ -37,10 +37,14 @@
 #include <bpf/bpf_endian.h>
 #include <bpf/bpf_helpers.h>
 
-/* Offsets in a frame the redirect filter accepted: a 20-byte IPv4 header. */
+/* Offsets in a frame the redirect filter accepted: a 20-byte IPv4 header. They
+ * count from `l3`, which is the frame's start, or VLAN_LEN past it when a VLAN
+ * tag moved everything after the addresses. */
 #define IP_OFF      ETH_HLEN
 #define UDP_OFF     (IP_OFF + 20)
 #define PAYLOAD_OFF (UDP_OFF + 8)
+
+#define VLAN_LEN 4
 
 #define IPV4_NO_OPTIONS 0x45
 #define IP_FRAG_OFFSET  0x1fff
@@ -243,9 +247,9 @@ static __always_inline void swap_bytes(__u8 *a, __u8 *b, int len)
 
 /* answer_broadcast, packet.c. The caller checked the port and the headers. */
 static __always_inline bool answer_broadcast(struct ethhdr *eth, struct iphdr *ip,
-                                             struct udphdr *udp, __u8 *data, const __u8 *end)
+                                             struct udphdr *udp, __u8 *l3, const __u8 *end)
 {
-    __u8 *payload = data + PAYLOAD_OFF;
+    __u8 *payload = l3 + PAYLOAD_OFF;
     if (payload + BROADCAST_MIN_PAYLOAD > end || (ip->frag_off & bpf_htons(IP_MORE_FRAGS)) != 0) {
         return false;
     }
@@ -289,10 +293,19 @@ int stem_xdp_reflect(struct xdp_md *ctx)
     if (data + PAYLOAD_OFF > end) {
         return XDP_PASS;
     }
-    struct ethhdr *eth = (struct ethhdr *)data;
-    struct iphdr  *ip  = (struct iphdr *)(data + IP_OFF);
-    struct udphdr *udp = (struct udphdr *)(data + UDP_OFF);
-    if (eth->h_proto != bpf_htons(ETH_P_IP) || data[IP_OFF] != IPV4_NO_OPTIONS ||
+    struct ethhdr *eth     = (struct ethhdr *)data;
+    __u8          *l3      = data;
+    __u32          tag_len = 0; /* l3 - data, which would need CAP_PERFMON */
+    if (eth->h_proto == bpf_htons(ETH_P_8021Q) || eth->h_proto == bpf_htons(ETH_P_8021AD)) {
+        l3 += VLAN_LEN;
+        tag_len = VLAN_LEN;
+        if (l3 + PAYLOAD_OFF > end) {
+            return XDP_PASS;
+        }
+    }
+    struct iphdr  *ip  = (struct iphdr *)(l3 + IP_OFF);
+    struct udphdr *udp = (struct udphdr *)(l3 + UDP_OFF);
+    if (((struct ethhdr *)l3)->h_proto != bpf_htons(ETH_P_IP) || l3[IP_OFF] != IPV4_NO_OPTIONS ||
         ip->protocol != IPPROTO_UDP || (ip->frag_off & bpf_htons(IP_FRAG_OFFSET)) != 0 ||
         udp->dest != bpf_htons(cfg.port)) {
         return XDP_PASS;
@@ -305,11 +318,11 @@ int stem_xdp_reflect(struct xdp_md *ctx)
     count(STEM_XDP_BYTES_RECEIVED, len);
 
     /* is_ito_packet: the port and the headers are already checked. */
-    if (data + MIN_ITO_PACKET_LEN > end) {
+    if (l3 + MIN_ITO_PACKET_LEN > end) {
         return XDP_DROP;
     }
     if (eth->h_dest[0] & 0x01) { /* is_group_address, packet.c */
-        if (cfg.broadcast_session && answer_broadcast(eth, ip, udp, data, end)) {
+        if (cfg.broadcast_session && answer_broadcast(eth, ip, udp, l3, end)) {
             count(STEM_XDP_SIG_FIRST + SIG_TYPE_BROADCAST, 1);
             count(STEM_XDP_BYTES_BROADCAST, len);
             count(STEM_XDP_REFLECTED, 1);
@@ -324,8 +337,8 @@ int stem_xdp_reflect(struct xdp_md *ctx)
     if (cfg.filter_oui && !bytes_equal(eth->h_source, (const char *)cfg.oui, sizeof(cfg.oui))) {
         return XDP_DROP;
     }
-    const __u8 *ito_sig    = data + PAYLOAD_OFF + ITO_SIG_OFFSET;
-    const __u8 *custom_sig = data + PAYLOAD_OFF;
+    const __u8 *ito_sig    = l3 + PAYLOAD_OFF + ITO_SIG_OFFSET;
+    const __u8 *custom_sig = l3 + PAYLOAD_OFF;
     if (!signature_matches(ito_sig, custom_sig, cfg.sig_filter)) {
         return XDP_DROP;
     }
@@ -336,7 +349,7 @@ int stem_xdp_reflect(struct xdp_md *ctx)
     bool  checksum = netally || cfg.software_checksum;
     __u32 udp_len  = bpf_ntohs(udp->len);
     bool  udp_csum = mode != REFLECT_MODE_MAC && mode != REFLECT_MODE_MAC_IP && checksum &&
-                    udp_len <= len - UDP_OFF;
+                    udp_len <= len - tag_len - UDP_OFF;
 
     /* Decided before the frame changes: a datagram longer than the sum covers
      * would go out with a wrong checksum. No frame without frags is that long. */

@@ -102,6 +102,16 @@ static frame_t probeot(void)
     return make_frame(64, ITO_SIG_PROBEOT, ITO_SIG_OFFSET);
 }
 
+/* `f` with a VLAN tag between the addresses and the EtherType. */
+static frame_t with_tag(frame_t f, uint32_t tpid, uint32_t tci)
+{
+    memmove(f.b + 16, f.b + 12, f.len - 12);
+    put16(f.b + 12, tpid);
+    put16(f.b + 14, tci);
+    f.len += 4;
+    return f;
+}
+
 static reflector_config_t base_config(void)
 {
     reflector_config_t c = {.ito_port     = PORT,
@@ -227,9 +237,12 @@ TEST(frames_not_answered)
     options.b[14]     = 0x46;
     frame_t later     = probeot();
     put16(later.b + 20, 0x0001); /* fragment offset 8 bytes */
-    frame_t vlan = probeot();
-    put16(vlan.b + 12, 0x8100);
-    frame_t ipv6 = probeot();
+    frame_t two_tags     = with_tag(probeot(), 0x8100, 100);
+    two_tags             = with_tag(two_tags, 0x88a8, 200);
+    frame_t tagged_short = with_tag(probeot(), 0x8100, 100);
+    tagged_short.len     = 45;
+    frame_t tagged_other = with_tag(wrong_port, 0x8100, 100);
+    frame_t ipv6         = probeot();
     put16(ipv6.b + 12, 0x86dd);
     frame_t arp = probeot();
     put16(arp.b + 12, 0x0806);
@@ -248,7 +261,9 @@ TEST(frames_not_answered)
         {"shorter than a UDP header", &no_udp, PASS},
         {"IPv4 options", &options, PASS},
         {"later fragment", &later, PASS},
-        {"VLAN tagged", &vlan, PASS},
+        {"two VLAN tags", &two_tags, PASS},
+        {"VLAN tagged, shorter than a UDP header", &tagged_short, PASS},
+        {"VLAN tagged, wrong port", &tagged_other, PASS},
         {"IPv6", &ipv6, PASS},
         {"ARP", &arp, PASS},
         {"TCP", &tcp, PASS},
@@ -330,11 +345,6 @@ TEST(group_addresses_are_never_answered)
             ASSERT_EQ(XDP_TX, run_both(&frames[f], &c, &out)); /* The same frame, to one host */
             memcpy(frames[f].b, groups[i], sizeof(groups[i]));
             ASSERT_EQ(XDP_DROP, run_both(&frames[f], &c, &out));
-
-            bool is_ipv6;
-            bool is_vlan;
-            ASSERT_TRUE(
-                !is_ito_packet_extended(frames[f].b, frames[f].len, &c, &is_ipv6, &is_vlan));
         }
     }
 }
@@ -381,6 +391,35 @@ TEST(reflect_modes)
         frame_t rfc = make_frame(64, RFC2544_SIGNATURE, 0);
         ASSERT_EQ(XDP_TX, run_both(&rfc, &c, &out));
         ASSERT_TRUE(reflected_ok(&rfc, &out, modes[i], false));
+    }
+}
+
+/* A tagged frame gets the answer of the untagged one, with the tag in its place,
+ * and counts with it. */
+TEST(the_answer_keeps_the_vlan_tag)
+{
+    static const uint32_t tpids[]  = {0x8100, 0x88a8};
+    const reflect_mode_t  modes[]  = {REFLECT_MODE_MAC, REFLECT_MODE_MAC_IP, REFLECT_MODE_ALL};
+    const frame_t         frames[] = {probeot(), make_frame(1400, ITO_SIG_LATENCY, ITO_SIG_OFFSET),
+                                      make_frame(64, RFC2544_SIGNATURE, 0)};
+    for (size_t i = 0; i < 2 * 3 * 3; i++) {
+        reflector_config_t c     = base_config();
+        c.reflect_mode           = modes[i / 2 % 3];
+        const frame_t *untagged  = &frames[i / 6];
+        const uint32_t tci       = 0xa064; /* priority 5, ID 100 */
+        frame_t        in        = with_tag(*untagged, tpids[i % 2], tci);
+        frame_t        plain_out = {0};
+        frame_t        out       = {0};
+        ASSERT_EQ(XDP_TX, run_both(untagged, &c, &plain_out));
+        struct stem_xdp_reflect_stats before;
+        struct stem_xdp_reflect_stats after;
+        ASSERT_EQ(0, stem_xdp_reflect_read_stats(prog, &before));
+        ASSERT_EQ(XDP_TX, run_both(&in, &c, &out));
+        ASSERT_EQ(0, stem_xdp_reflect_read_stats(prog, &after));
+        frame_t want = with_tag(plain_out, tpids[i % 2], tci);
+        ASSERT_EQ(want.len, out.len);
+        ASSERT_MEM_EQ(want.b, out.b, want.len);
+        ASSERT_EQ(before.bytes_reflected + in.len, after.bytes_reflected);
     }
 }
 
@@ -508,7 +547,10 @@ TEST(seeded_differential_sweep)
         uint32_t    payload = 12 + sweep_rand(&seed) % 1500;
         const char *sig     = sigs[s];
         frame_t     in      = make_frame(payload, sig, s < 3 ? ITO_SIG_OFFSET : 0);
-        int         flips   = (int)(sweep_rand(&seed) % 4);
+        if (sweep_rand(&seed) % 3 == 0) {
+            in = with_tag(in, (r >> 20) & 1 ? 0x8100 : 0x88a8, sweep_rand(&seed));
+        }
+        int flips = (int)(sweep_rand(&seed) % 4);
         for (int i = 0; i < flips; i++) {
             uint32_t at = sweep_rand(&seed) % in.len;
             in.b[at] ^= (uint8_t)(1u << (sweep_rand(&seed) % 8));
@@ -556,6 +598,7 @@ int main(int argc, char **argv)
     RUN_TEST(group_addresses_are_never_answered);
     RUN_TEST(broadcast_session);
     RUN_TEST(reflect_modes);
+    RUN_TEST(the_answer_keeps_the_vlan_tag);
     RUN_TEST(netally_checksums_are_recomputed);
     RUN_TEST(long_frames);
     RUN_TEST(software_checksum);

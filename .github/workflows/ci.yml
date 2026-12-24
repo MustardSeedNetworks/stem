@@ -1647,6 +1647,46 @@ jobs:
           path: ui/playwright-report/
           retention-days: 7
 
+  # The Go tests that send frames over veth pairs, attach XDP programs and change
+  # link settings skip themselves without root, so the backend job never runs them.
+  dataplane-root:
+    name: Dataplane tests as root
+    needs: [changes]
+    if: |
+      !cancelled() &&
+      (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-ci') || fromJSON(needs.changes.outputs.filters).full_ci == 'true') &&
+      (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: MustardSeedNetworks/.github/.github/actions/setup-go@c9e753a35c3b23facbd437c4254d2376d61ab961 # v1.40.0
+
+      - name: Install the dataplane's build dependencies
+        timeout-minutes: 10
+        uses: MustardSeedNetworks/.github/.github/actions/apt-install@c9e753a35c3b23facbd437c4254d2376d61ab961 # v1.40.0
+        with:
+          packages: clang-18 libbpf-dev libelf-dev libxdp-dev zlib1g-dev
+
+      - name: Build the dataplane
+        run: make CC=clang-18 dataplane
+
+      # The one left out is about a start without root, which the backend job has.
+      - name: Run them, none skipped
+        run: |
+          set -o pipefail
+          sudo env "PATH=$PATH" CC=clang-18 CGO_ENABLED=1 go test -v -count=1 \
+            -skip TestStartWithoutRawSocketAccessReportsPermission \
+            ./internal/services/orchestrator/dataplane ./internal/reflector/dataplane | tee root-tests.log
+          if grep -A 1 -e '--- SKIP' root-tests.log; then
+            echo "::error::A test skipped itself, so it proves nothing here."
+            exit 1
+          fi
+
   # Phone width (owner 2026-09-15: everything works at 390x844). The fleet's one
   # definition of "works" lives in MustardSeedNetworks/.github; this job points
   # it at stem's own daemon, since every route is behind a session and a static
@@ -1822,6 +1862,7 @@ jobs:
       - windows-install
       - e2e
       - e2e-dataplane
+      - dataplane-root
       - phone-width
       - codeql-alert-gate
       - release-pr-freshness
@@ -1844,7 +1885,7 @@ jobs:
           # PR, but in the queue every path filter is true, so a skip there means
           # a broken `if` and would let code land untested.
           if [ "$EVENT_NAME" = "merge_group" ]; then
-            for job in race e2e e2e-dataplane windows-install ui-visual; do
+            for job in race e2e e2e-dataplane dataplane-root windows-install ui-visual; do
               result=$(echo "$RESULTS" | jq -r --arg job "$job" '.[$job].result // "missing"')
               if [ "$result" != "success" ]; then
                 echo "::error::$job must succeed in the merge queue, got $result."

@@ -47,8 +47,6 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
     config.sig_filter         = (sig_filter_t)((control >> 2) % 9);
     config.software_checksum  = (control & 0x40) != 0;
     config.filter_dst_mac     = (control & 0x80) != 0;
-    config.enable_ipv6        = true;
-    config.enable_vlan        = true;
     /* With filter_dst_mac set the frame must carry this MAC to be accepted;
      * the fuzzer finds it, and the unfiltered half of the corpus covers the
      * path meanwhile. */
@@ -64,17 +62,6 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 
     sig_type_t sig_type;
     (void)reflect_frame(buf, len, &config, &sig_type);
-
-    /* The VLAN and IPv6 helpers are reached from the same frame on the
-     * configurations that enable them; drive them directly too, since the
-     * classifier rejects most inputs before they are consulted. */
-    uint16_t inner_ethertype = 0;
-    uint32_t vlan_offset     = 0;
-    (void)is_vlan_tagged(buf, len, &inner_ethertype, &vlan_offset);
-
-    bool is_ipv6 = false;
-    bool is_vlan = false;
-    (void)is_ito_packet_extended(buf, len, &config, &is_ipv6, &is_vlan);
 
     free(buf);
     return 0;

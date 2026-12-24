@@ -304,8 +304,8 @@ FUZZ_SECONDS ?= 60
 # local container does — so the test wraps the syscalls it makes rather than
 # issuing them, and every failure exit is reachable in both places. mmap is
 # deliberately not wrapped: the ASAN runtime uses it.
-C_PLATFORM_INIT_WRAPS := -Wl,--wrap=socket,--wrap=bind,--wrap=setsockopt
-C_LATENCY_CLOCK_WRAPS := $(C_PLATFORM_INIT_WRAPS),--wrap=ioctl,--wrap=sendto,--wrap=recvfrom,--wrap=recvmsg
+C_PLATFORM_INIT_WRAPS := -Wl,--wrap=socket,--wrap=bind,--wrap=setsockopt,--wrap=recvmsg
+C_LATENCY_CLOCK_WRAPS := $(C_PLATFORM_INIT_WRAPS),--wrap=ioctl,--wrap=sendto,--wrap=recvfrom
 C_FAKE_CLOCK_WRAPS := -Wl,--wrap=clock_gettime,--wrap=nanosleep,--wrap=usleep
 
 c-test-asan: ## Build + run the dataplane parser tests under AddressSanitizer/UBSan

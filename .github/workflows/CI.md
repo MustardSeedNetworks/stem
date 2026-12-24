@@ -14,9 +14,9 @@ without adding it to `ci-complete`'s `needs:` list makes that job advisory.
 ## Light PR runs, full suite in the queue
 
 A pull request runs lint, typecheck, unit tests, the required security scans,
-build verification and the PR title/body lint. `race` (the race detector) and `e2e`
-(browser tests and smoke) run only in the merge queue, so a PR gets feedback
-sooner and the full suite still runs once, on the exact commit that lands.
+build verification and the PR title/body lint. `race` (the race detector), `e2e`
+(browser tests and smoke) and `dataplane-root` run only in the merge queue, so a PR
+gets feedback sooner and the full suite still runs once, on the exact commit that lands.
 
 - On a PR those jobs show as skipped, and `CI Complete` treats a skip as success.
 - In the merge queue `CI Complete` requires them to have succeeded. A skip there
@@ -47,6 +47,7 @@ sooner and the full suite still runs once, on the exact commit that lands.
 | `storybook` | Storybook | Shared `ci-storybook.yml`: interactions, accessibility, injected-defect contract |
 | `c-lint` | C dataplane lint (C23) | clang-format, clang-tidy |
 | `dataplane-safety` | C memory safety | ASAN, cppcheck and XDP tests, plus three fuzz targets, one leg each |
+| `dataplane-root` | Dataplane tests as root | The Go tests that need root: veth pairs, XDP programs, link settings. A test that skips itself fails the job |
 | `security` | Security scans | Shared `ci-security.yml`: govulncheck, npm audit over every lockfile, and Trivy all gate; gosec reports to code scanning (the gosec that gates runs inside golangci-lint) |
 | `short-checks` | The short Linux gates | One job, and every step runs even if an earlier one failed. The shared `short-checks` action (secret scan, opaque errors, actionlint, zizmor blocking on High, CI conformance), the shared repo checks listed on the job, sensitive files, unsafe logging, release notes, markdown lint of changed files, this repo's script self-tests, and i18n. Steps keep their own path filters |
 | `build` | Build verification | Multi-arch binaries with full ldflags |

@@ -29,9 +29,14 @@
 #define ORACLE_MIN_FRAME 14
 #define ORACLE_MAX_FRAME 3456
 
-/* stem_xsk_prog.h's filter: unfragmented IPv4 UDP, 20-byte header, to `port`. */
+/* stem_xsk_prog.h's filter: unfragmented IPv4 UDP, 20-byte header, to `port`, with
+ * at most one VLAN tag. */
 static inline bool oracle_xsk_filter_accepts(const uint8_t *f, uint32_t len, uint16_t port)
 {
+    if (len >= 46 && ((f[12] == 0x81 && f[13] == 0x00) || (f[12] == 0x88 && f[13] == 0xa8))) {
+        f += 4;
+        len -= 4;
+    }
     return len >= 42 && f[12] == 0x08 && f[13] == 0x00 && f[14] == 0x45 && f[23] == IPPROTO_UDP &&
            (((f[20] << 8) | f[21]) & 0x1fff) == 0 && ((f[36] << 8) | f[37]) == port;
 }

@@ -42,7 +42,6 @@
 #define PACKET_FRAME_SIZE   2048
 #define PACKET_BLOCK_SIZE   (256 * 1024)
 #define PACKET_BLOCK_NR     32
-#define PACKET_VLAN_HLEN    4
 #define PACKET_IDLE_WAIT_MS 100
 
 /* Platform-specific context for optimized AF_PACKET */
@@ -145,7 +144,7 @@ static int setup_rx_ring(struct platform_ctx *pctx, int mtu)
      * TPACKET_ALIGN(TPACKET2_HDRLEN + max(MAC header, 16)), and the frame must
      * hold it plus the whole packet, or the kernel truncates the copy. The MAC
      * header allows two VLAN tags in band. */
-    uint32_t need = TPACKET_ALIGN(TPACKET2_HDRLEN + ETH_HLEN + 2 * PACKET_VLAN_HLEN) +
+    uint32_t need = TPACKET_ALIGN(TPACKET2_HDRLEN + ETH_HLEN + 2 * VLAN_HDR_LEN) +
                     (uint32_t)(mtu > 0 ? mtu : ETH_DATA_LEN);
     uint32_t frame_size = TPACKET_ALIGN(need);
     if (frame_size < PACKET_FRAME_SIZE) {
@@ -169,6 +168,66 @@ static int setup_rx_ring(struct platform_ctx *pctx, int mtu)
     pctx->rx_ring_size     = (size_t)req.tp_block_size * req.tp_block_nr;
     pctx->rx_frame_num     = req.tp_frame_nr;
     return 0;
+}
+
+/*
+ * Receive buffer for non-ring mode. It holds a 9216-byte jumbo frame, the
+ * largest MTU common NICs take.
+ */
+static __thread uint8_t simple_rx_buf[16384];
+
+/* The kernel leaves this much of the ring frame unused before the packet: true for
+ * TPACKET_V2 without PACKET_RESERVE, which moves the packet. */
+static_assert(TPACKET_ALIGN(TPACKET2_HDRLEN + 16) - ETH_HLEN >= TPACKET2_HDRLEN + VLAN_HDR_LEN,
+              "a VLAN tag must fit between the ring header and the packet");
+
+/* The kernel takes the outer VLAN tag out of every frame it receives, whether or
+ * not the card did, and hands it over beside the frame. Put it back, so that the
+ * answer carries it: the VLAN_HDR_LEN bytes before the packet must be free. */
+static void restore_vlan_tag(packet_t *pkt, uint32_t status, uint16_t tci, uint16_t tpid)
+{
+    if ((status & TP_STATUS_VLAN_VALID) == 0) {
+        return;
+    }
+    const uint16_t tag[2] = {htons((status & TP_STATUS_VLAN_TPID_VALID) != 0 ? tpid : ETH_P_8021Q),
+                             htons(tci)};
+    pkt->data -= VLAN_HDR_LEN;
+    pkt->len += VLAN_HDR_LEN;
+    memmove(pkt->data, pkt->data + VLAN_HDR_LEN, ETH_TYPE_OFFSET);
+    memcpy(pkt->data + ETH_TYPE_OFFSET, tag, sizeof(tag));
+}
+
+/* One frame from recvmsg, with its VLAN tag back in place: its length, 0 for one
+ * longer than the buffer, or -1 when none waits. */
+static ssize_t simple_recv(int fd, packet_t *pkt)
+{
+    alignas(struct cmsghdr) uint8_t control[CMSG_SPACE(sizeof(struct tpacket_auxdata))];
+
+    struct iovec  iov = {.iov_base = simple_rx_buf + VLAN_HDR_LEN,
+                         .iov_len  = sizeof(simple_rx_buf) - VLAN_HDR_LEN};
+    struct msghdr msg = {.msg_iov        = &iov,
+                         .msg_iovlen     = 1,
+                         .msg_control    = control,
+                         .msg_controllen = sizeof(control)};
+    /* MSG_TRUNC returns the packet's real length, so a larger one is seen and
+     * dropped rather than reflected cut short. */
+    ssize_t len = recvmsg(fd, &msg, MSG_DONTWAIT | MSG_TRUNC);
+    if (len <= 0) {
+        return -1;
+    }
+    if ((size_t)len > iov.iov_len) {
+        return 0;
+    }
+    pkt->data = iov.iov_base;
+    pkt->len  = (uint32_t)len;
+    for (struct cmsghdr *c = CMSG_FIRSTHDR(&msg); c; c = CMSG_NXTHDR(&msg, c)) {
+        if (c->cmsg_level == SOL_PACKET && c->cmsg_type == PACKET_AUXDATA) {
+            struct tpacket_auxdata aux;
+            memcpy(&aux, CMSG_DATA(c), sizeof(aux));
+            restore_vlan_tag(pkt, aux.tp_status, aux.tp_vlan_tci, aux.tp_vlan_tpid);
+        }
+    }
+    return len;
 }
 
 static struct tpacket2_hdr *rx_frame(struct platform_ctx *pctx, uint32_t idx)
@@ -242,7 +301,13 @@ int packet_platform_init(const reflector_ctx_t *rctx, worker_ctx_t *wctx)
     if (pctx->rx_ring == MAP_FAILED) {
         reflector_log(LOG_WARN, "Failed to mmap ring buffers: %s", stem_strerror(errno));
         reflector_log(LOG_INFO, "Using simple recv/send mode (slower but more compatible)");
-        use_simple_mode    = true;
+        use_simple_mode = true;
+        int auxdata     = 1;
+        if (setsockopt(pctx->sock_fd, SOL_PACKET, PACKET_AUXDATA, &auxdata, sizeof(auxdata)) < 0) {
+            int err = errno;
+            reflector_log(LOG_ERROR, "Failed to ask for VLAN tags: %s", stem_strerror(err));
+            return packet_platform_init_fail(wctx, err);
+        }
         pctx->rx_ring      = NULL;
         pctx->rx_ring_size = 0;
     }
@@ -347,12 +412,6 @@ void packet_platform_cleanup(worker_ctx_t *wctx)
 }
 
 /*
- * Receive buffer for non-ring mode. It holds a 9216-byte jumbo frame, the
- * largest MTU common NICs take.
- */
-static __thread uint8_t simple_rx_buf[16384];
-
-/*
  * Wait up to PACKET_IDLE_WAIT_MS for a frame. Returns the socket error it
  * cleared, or 0.
  *
@@ -401,19 +460,14 @@ int packet_platform_recv_batch(worker_ctx_t *wctx, packet_t *pkts, int max_pkts)
     /* Simple mode: use basic recv() */
     if (!pctx->rx_ring) {
         for (int i = 0; i < max_pkts; i++) {
-            /* MSG_TRUNC returns the packet's real length, so a larger one is
-             * seen and dropped rather than reflected cut short. */
-            ssize_t len =
-                recv(pctx->sock_fd, simple_rx_buf, sizeof(simple_rx_buf), MSG_DONTWAIT | MSG_TRUNC);
-            if (len <= 0) {
+            ssize_t len = simple_recv(pctx->sock_fd, &pkts[num_pkts]);
+            if (len < 0) {
                 break;
             }
-            if (unlikely((size_t)len > sizeof(simple_rx_buf))) {
+            if (unlikely(len == 0)) {
                 pctx->truncated++;
                 continue;
             }
-            pkts[num_pkts].data         = simple_rx_buf;
-            pkts[num_pkts].len          = (uint32_t)len;
             pkts[num_pkts].addr         = 0;
             pkts[num_pkts].timestamp    = wctx->config->measure_latency ? get_timestamp_ns() : 0;
             pkts[num_pkts].csum_partial = false;
@@ -454,6 +508,7 @@ int packet_platform_recv_batch(worker_ctx_t *wctx, packet_t *pkts, int max_pkts)
         pkts[num_pkts].data = (uint8_t *)hdr + hdr->tp_mac;
         pkts[num_pkts].len  = hdr->tp_snaplen;
         pkts[num_pkts].addr = pctx->rx_frame_idx; /* Store frame index for release */
+        restore_vlan_tag(&pkts[num_pkts], hdr->tp_status, hdr->tp_vlan_tci, hdr->tp_vlan_tpid);
 
         /* Only timestamp if latency measurement is enabled (avoid hot-path syscall overhead) */
         pkts[num_pkts].timestamp    = wctx->config->measure_latency ? get_timestamp_ns() : 0;
