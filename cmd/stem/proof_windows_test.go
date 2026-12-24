@@ -46,6 +46,9 @@ func (p proofRelease) Fetch(_ context.Context, _ release.Source, tag, asset, dir
 	if tag == "v98.0.0" {
 		msi = p.older
 	}
+	if strings.HasSuffix(asset, ".zip") { // Stem updates an MSI install from the zip (D-STEM-185)
+		msi = strings.TrimSuffix(msi, ".msi") + ".zip"
+	}
 	data, err := os.ReadFile(msi)
 	if err != nil {
 		return "", err
@@ -154,7 +157,7 @@ func TestProofServiceSettings(t *testing.T) {
 	p := proofProduct(t)
 	p.older, p.newer = older, newer
 	p.exe = filepath.Join(
-		proofFolder(t, windows.FOLDERID_ProgramFiles), p.product.WindowsPackage.InstallDir, p.product.Name+".exe",
+		proofFolder(t, windows.FOLDERID_ProgramFiles), "Stem", p.product.Name+".exe",
 	)
 	proofRun(t, "msiexec.exe", "/i", older, "/qn", "/norestart", "FIREWALL=0", "TRUSTCERT=0")
 	p.waitForFirstStart(t)
