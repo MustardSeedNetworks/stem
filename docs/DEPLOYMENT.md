@@ -204,12 +204,8 @@ deliberately, stop it, delete the `auth/` directory and start it again. Back up
 A browser sign-in lasts at most 12 hours; the access token inside it is
 renewed every 15 minutes. Sessions live in the daemon's memory, so restarting
 or upgrading the service signs everyone out, and recovery signs everyone out
-at once. `STEM_JWT_SECRET` has been removed: the signing key is generated at
-every start. A daemon that still finds `STEM_JWT_SECRET` in its environment
-refuses to start and says so; delete the line from `/etc/stem/environment`
-and start the service again. `stem test` and `stem reflect` on the daemon's
-host keep working through restarts: the daemon publishes a new local
-credential each time it starts.
+at once. `stem test` and `stem reflect` on the daemon's host keep working through
+restarts: the daemon publishes a new local credential each time it starts.
 
 ### Run history
 

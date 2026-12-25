@@ -68,7 +68,7 @@ func TestSupportBundleCmd(t *testing.T) {
 	); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("STEM_JWT_SECRET", sentinelEnv)
+	t.Setenv("STEM_SOME_SECRET", sentinelEnv)
 
 	logFile := filepath.Join(t.TempDir(), "stem.log")
 	logText := `{"level":"info","message":"started"}` + "\n" +

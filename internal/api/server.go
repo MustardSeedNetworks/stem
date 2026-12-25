@@ -357,9 +357,6 @@ func NewServer(listen ListenAddr, interfaces ifapproval.Store) (*Server, error) 
 	if err != nil {
 		return nil, err
 	}
-	if secretErr := rejectRemovedJWTSecret(); secretErr != nil {
-		return nil, secretErr
-	}
 	publicOrigin, err := publicOriginFromEnv()
 	if err != nil {
 		return nil, err
