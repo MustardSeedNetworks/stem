@@ -3,6 +3,7 @@
 package api
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"net/http"
@@ -71,7 +72,7 @@ func LicenseStatusOf(mgr *license.Manager) LicenseStatus {
 	case status.Activated:
 		status.Message = "Licensed: " + status.TierName
 	case rejected:
-		status.Message, status.Hint = reject.Message, reject.Hint()
+		status.Message, status.Hint = reject.Message, cmp.Or(reject.Hint(), activateHint)
 	default:
 		status.Message, status.Hint = "The saved license is not in force.", activateHint
 	}
@@ -107,7 +108,7 @@ func expiredMessage(term fndlicense.Term) string {
 // unusableFile says why the license file on disk is not used, and what to do.
 func unusableFile(loadErr error) (string, string) {
 	if reject, ok := errors.AsType[*fndlicense.RejectError](loadErr); ok {
-		return reject.Message, reject.Hint()
+		return reject.Message, cmp.Or(reject.Hint(), activateHint)
 	}
 	return "The saved license file cannot be read.", activateHint
 }

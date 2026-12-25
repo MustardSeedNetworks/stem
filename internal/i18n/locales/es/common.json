@@ -389,6 +389,7 @@
       }
     },
     "notice": {
+      "close": "Cerrar hasta que vuelva a abrir Stem",
       "ending_one": "Su licencia termina el {{date}}, en menos de un día. Después solo funciona el reflector; sus resultados guardados se conservan, pero un informe PDF de ellos necesita una licencia.",
       "ending_other": "Su licencia termina el {{date}}, dentro de {{count}} días. Después solo funciona el reflector; sus resultados guardados se conservan, pero un informe PDF de ellos necesita una licencia.",
       "expired": "Su licencia venció el {{date}}, por lo que ahora solo funciona el reflector. Sus resultados guardados se conservan, pero un informe PDF de ellos necesita una licencia.",

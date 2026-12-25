@@ -3,6 +3,7 @@
 package api
 
 import (
+	"crypto/ed25519"
 	"os"
 	"path/filepath"
 	"slices"
@@ -11,6 +12,9 @@ import (
 	"testing/synctest"
 	"time"
 
+	fndlicense "github.com/MustardSeedNetworks/roots/pkg/license"
+
+	"github.com/MustardSeedNetworks/stem/internal/auth"
 	"github.com/MustardSeedNetworks/stem/internal/license"
 	"github.com/MustardSeedNetworks/stem/internal/license/licensetest"
 )
@@ -129,6 +133,48 @@ func TestTheTrialLastsToItsEnd(t *testing.T) {
 			t.Errorf("message %q, hint %q", got.Message, got.Hint)
 		}
 	})
+}
+
+// TestAStoredKeyThatIsNotInForce: the key stays on disk and grants nothing, so the
+// page needs a reason and a next step beside it.
+func TestAStoredKeyThatIsNotInForce(t *testing.T) {
+	pub, priv, err := ed25519.GenerateKey(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	trust, err := auth.Trust(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := fndlicense.NewManagerWithDir(
+		fndlicense.NewVerifier(pub, license.Policy()), license.Policy(), dir, trust)
+	if err != nil {
+		t.Fatal(err)
+	}
+	key, err := licensetest.Key(priv, time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res := other.Activate(key); !res.Success {
+		t.Fatal(res.Message)
+	}
+
+	mgr, err := license.LoadFromDir(dir) // which does not trust who signed the key
+	if err != nil {
+		t.Fatal(err)
+	}
+	if state := mgr.GetState(); state == nil || mgr.Term().State != fndlicense.TermNone {
+		t.Fatalf("state %v, term %q: this needs a stored key without a term", state != nil, mgr.Term().State)
+	}
+	got := LicenseStatusOf(mgr)
+	if got.Activated || got.Term != "" || got.LicenseKey == "" || got.TrialAvailable {
+		t.Errorf("activated %v, term %q, key shown %v, trial offered %v",
+			got.Activated, got.Term, got.LicenseKey != "", got.TrialAvailable)
+	}
+	if got.Message == "" || got.Hint == "" {
+		t.Errorf("message %q, hint %q: want a reason and a next step", got.Message, got.Hint)
+	}
 }
 
 // TestAHostWithoutAUsableLicense: Free, and the reason when there is a file.

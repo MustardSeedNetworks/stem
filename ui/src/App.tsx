@@ -182,7 +182,7 @@ function AppContent(): ReactElement {
             under the auth overlays — also avoids briefly exposing the app
             shell and loading routes they can't access. */}
           {isAuthenticated ? (
-            <LicenseProvider>
+            <LicenseProvider startError={exec.testStartError}>
               <AppShell
                 version={buildVersion.version}
                 testResult={exec.testResult}
