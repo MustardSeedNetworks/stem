@@ -48,7 +48,7 @@ export const defaultPathCheckConfig: PathCheckConfig = {
 /** Segment sizes, with the qualifier as a key so only the qualifier moves. */
 const MSS_OPTIONS: Array<{ value: number; key: string }> = [
   { value: 536, key: 'mssMin' },
-  { value: 1220, key: 'mssIpv6' },
+  { value: 1220, key: 'mssReduced' },
   { value: 1460, key: 'mssStandard' },
   { value: 8960, key: 'mssJumbo' },
 ];

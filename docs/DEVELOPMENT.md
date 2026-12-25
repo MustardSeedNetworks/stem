@@ -68,7 +68,8 @@ drives the HTTP API and the sanitizer targets cover memory safety — none of
 them would notice a change that halved packets-per-second.
 
 `make c-bench` builds `bench/bench_reflect.c` and prints packets-per-second for
-each reflect case. `make c-bench-compare` is the gate, and runs in CI as the
+each reflect case. A case is a call of `reflect_frame()`, which the reflector makes
+for every frame. `make c-bench-compare` is the gate, and runs in CI as the
 **C Performance (reflect path)** job.
 
 ### How the comparison works
@@ -106,4 +107,5 @@ The gate fails closed. A benchmark that does not compile, does not run, or
 emits no `BENCH` records fails the job — a perf gate that silently no-ops is
 the `--passWithNoTests` failure mode with a longer feedback loop. A case
 present in the baseline and missing from the current run is also a failure,
-so a case cannot be quietly dropped.
+so a case cannot be quietly dropped. One that goes on purpose is named, with the
+reason, in `RETIRED_CASES` in `scripts/bench-compare.sh`.

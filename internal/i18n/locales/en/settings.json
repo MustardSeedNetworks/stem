@@ -428,7 +428,7 @@
         "rwnd": "RWND Size (bytes)",
         "mss": "MSS",
         "mssMin": "{{size}} B (min)",
-        "mssIpv6": "{{size}} B (IPv6)",
+        "mssReduced": "{{size}} B (reduced)",
         "mssStandard": "{{size}} B (standard)",
         "mssJumbo": "{{size}} B (jumbo)",
         "streams": "Parallel Streams",

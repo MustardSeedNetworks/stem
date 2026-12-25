@@ -429,27 +429,6 @@ typedef struct {
     double              aggregate_mbps; /* Combined throughput */
 } bidir_result_t;
 
-/* ============================================================================
- * IPv6 Testing Types (RFC 5180)
- * ============================================================================
- */
-
-/* IPv6 test mode */
-typedef enum {
-    IP_MODE_V4   = 0, /* IPv4 only (default) */
-    IP_MODE_V6   = 1, /* IPv6 only */
-    IP_MODE_DUAL = 2  /* Dual-stack (both) */
-} ip_mode_t;
-
-/* IPv6 configuration */
-typedef struct {
-    uint8_t  src_addr[16];  /* Source IPv6 address */
-    uint8_t  dst_addr[16];  /* Destination IPv6 address */
-    uint8_t  traffic_class; /* Traffic class (DSCP) */
-    uint32_t flow_label;    /* Flow label */
-    uint8_t  hop_limit;     /* Hop limit (TTL equivalent) */
-} ipv6_config_t;
-
 /* Test configuration */
 typedef struct {
     /* Interface */
@@ -495,10 +474,6 @@ typedef struct {
     /* Bidirectional testing */
     bidir_mode_t bidir_mode;       /* Bidirectional test mode */
     double       reverse_rate_pct; /* Reverse direction rate (for asymmetric) */
-
-    /* IPv6 testing (RFC 5180) */
-    ip_mode_t     ip_mode; /* IP version mode */
-    ipv6_config_t ipv6;    /* IPv6 configuration */
 
     /* Y.1564 configuration */
     y1564_config_t y1564; /* Y.1564 test parameters */
@@ -764,26 +739,6 @@ int rfc2544_imix_latency_test(rfc2544_ctx_t *ctx, const imix_config_t *mix, doub
  */
 int rfc2544_bidir_throughput(rfc2544_ctx_t *ctx, bidir_mode_t mode, double reverse_rate,
                              bidir_result_t *result);
-
-/* ============================================================================
- * IPv6 Test Functions (RFC 5180)
- * ============================================================================ */
-
-/**
- * Configure IPv6 test parameters
- * @param ctx Test context
- * @param config IPv6 configuration
- * @return 0 on success, negative on error
- */
-int rfc2544_ipv6_configure(rfc2544_ctx_t *ctx, const ipv6_config_t *config);
-
-/**
- * Parse IPv6 address from string
- * @param str IPv6 address string (e.g., "2001:db8::1")
- * @param addr Output address buffer (16 bytes)
- * @return 0 on success, negative on error
- */
-int rfc2544_parse_ipv6(const char *str, uint8_t addr[16]);
 
 /* ============================================================================
  * Interface Auto-Detection Functions
