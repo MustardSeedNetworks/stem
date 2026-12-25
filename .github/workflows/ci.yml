@@ -1508,9 +1508,10 @@ jobs:
           $certs = Join-Path $dir 'certs'
           $url = 'https://localhost:8444/__version'
           New-Item -ItemType Directory $own | Out-Null
+          # The listing of a folder can show an old time for a folder in it, so each is asked itself.
           function Get-DataTree {
             (Get-ChildItem -LiteralPath $dir -Recurse -Force | Sort-Object FullName | ForEach-Object {
-              "$($_.FullName) $($_.Length) $($_.LastWriteTimeUtc.Ticks) $((Get-Acl -LiteralPath $_.FullName).Sddl)"
+              "$($_.FullName) $($_.Length) $([IO.File]::GetLastWriteTimeUtc($_.FullName).Ticks) $((Get-Acl -LiteralPath $_.FullName).Sddl)"
             }) -join "`n"
           }
           function Test-Refused($case, $from, $settings) {
@@ -1531,7 +1532,8 @@ jobs:
           Test-Refused 'started in the data directory' $dir @{}
           Test-Refused 'given the data directory' $own @{ STEM_DATA_DIR = $dir }
           Test-Refused 'the certificate directory is the service''s' $own @{ STEM_DATA_DIR = $own }
-          if ((Get-DataTree) -cne $before) { throw "a refused start changed $dir" }
+          $after = Get-DataTree
+          if ($after -cne $before) { Compare-Object ($before -split "`n") ($after -split "`n") -CaseSensitive | Format-Table -Wrap | Out-Host; throw "a refused start changed $dir" }
           if (Get-ChildItem $own -Force) { throw "a refused start left files in $own" }
 
           # What an earlier release left when it was run by hand.
