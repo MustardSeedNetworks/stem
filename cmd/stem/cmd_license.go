@@ -68,7 +68,7 @@ func displayLicenseStatus(status api.LicenseStatus) {
 	_, _ = fmt.Fprintln(os.Stdout, strings.Repeat("=", licenseBannerWidth))
 
 	switch {
-	case status.IsTrialMode:
+	case status.IsTrialMode && status.Reason != license.ReasonTrialStart:
 		displayTrial(status)
 	case status.Activated:
 		_, _ = fmt.Fprintln(os.Stdout, "Status:    Licensed")

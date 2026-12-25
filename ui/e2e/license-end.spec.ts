@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { skipSetupWizard } from '@mustardseednetworks/ui-shared/e2e/auth';
+import { setLanguage } from '@mustardseednetworks/ui-shared/e2e/languageLayout';
 import { expect, type Page } from '@playwright/test';
 import { test } from './fixtures';
 import { TEST_CREDENTIALS } from './helpers/auth';
@@ -9,7 +10,7 @@ import { rail } from './helpers/rail';
 import { openSettingsTab } from './helpers/settings';
 
 /**
- * A paid license near its end and past it (D-STEM-168). Only the production
+ * A paid license near its end and past it (D-STEM-168), and one that does not work. Only the production
  * key signs a license the suite's daemon accepts, so its answer is stubbed
  * with what internal/api's TestAPaidLicenseTerm pins the daemon to. The last
  * test stubs nothing: it runs scripts/build-license-e2e.sh's build and license.
@@ -68,6 +69,8 @@ test.describe('the end of a license', () => {
       daysRemaining: 0,
       expiresAt: new Date(Date.now() - DAY).toISOString(),
       features: ['reflector'],
+      saved: true,
+      reason: 'expired',
     });
     await page.goto('/tests/benchmark');
     await expect(page.getByTestId('license-notice')).toContainText('Your license expired on', {
@@ -86,6 +89,87 @@ test.describe('the end of a license', () => {
     );
     await expect(drawer.getByPlaceholder('MSN1.<payload>.<signature>')).toBeVisible();
     await expect(drawer.getByRole('button', { name: /trial/i })).toHaveCount(0);
+  });
+});
+
+/**
+ * What internal/api answers for a license or a trial that is saved and grants
+ * nothing (D-STEM-187), with what the page says of it.
+ */
+const PROBLEMS = [
+  ['wrong_device', /cannot be opened.*Settings > License/, /no se puede abrir.*Ajustes > Licencia/],
+  ['withdrawn', /no longer valid.*Settings > License/, /ya no es válida.*Ajustes > Licencia/],
+  ['not_in_force', /not in force.*Settings > License/, /no está en vigor.*Ajustes > Licencia/],
+  ['unreadable', /cannot read.*stem logs/, /no puede leer.*stem logs/],
+  ['no_machine_id', /machine ID.*systemd-machine-id-setup/, /máquina.*systemd-machine-id-setup/],
+  ['unavailable', /could not start.*stem logs/, /no pudo iniciarse.*stem logs/],
+  ['trial_start', /no valid start date.*date and time/, /inicio válida.*la fecha y la hora/],
+  ['trial_ended', /trial has ended.*Settings > License/, /prueba ha terminado.*Ajustes > Licencia/],
+] as const;
+
+test.describe('a license that does not work', () => {
+  test.beforeEach(async ({ page }) => {
+    await skipSetupWizard(page);
+  });
+
+  for (const [index, language] of ['en', 'es'].entries()) {
+    test(`is on every page with its next step, in ${language}`, async ({ page }) => {
+      await setLanguage(page, 'stem-language', language);
+      const notice = page.getByTestId('license-notice');
+      for (const [reason, ...texts] of PROBLEMS) {
+        await page.unroute('**/api/v1/license');
+        await stubLicense(page, {
+          activated: false,
+          saved: true,
+          reason,
+          isTrialMode: reason.startsWith('trial'),
+          daysRemaining: 0,
+          features: ['reflector'],
+        });
+        for (const path of ['/reflector', '/results']) {
+          await page.goto(path);
+          await expect(notice, `${reason} on ${path}`).toHaveText(texts[index] ?? '', {
+            timeout: 10000,
+          });
+          await expect(notice.getByRole('button')).toHaveCount(reason === 'trial_ended' ? 1 : 0);
+        }
+      }
+    });
+  }
+
+  test('an ended trial is announced until it is closed', async ({ page }) => {
+    await stubLicense(page, {
+      activated: false,
+      saved: true,
+      reason: 'trial_ended',
+      isTrialMode: true,
+      daysRemaining: 0,
+      expiresAt: new Date(Date.now() - DAY).toISOString(),
+      features: ['reflector'],
+    });
+    await page.goto('/reflector');
+    const notice = page.getByTestId('license-notice');
+    await notice.getByRole('button').click({ timeout: 10000 });
+    await expect(notice).toHaveCount(0);
+
+    const answered = page.waitForResponse('**/api/v1/license');
+    await page.goto('/results');
+    await answered;
+    await expect(page.getByTestId('license-notice')).toHaveCount(0);
+  });
+
+  test('a host that never had a license says nothing', async ({ page }) => {
+    await stubLicense(page, {
+      activated: false,
+      saved: false,
+      reason: 'no_machine_id',
+      daysRemaining: 0,
+      features: ['reflector'],
+    });
+    const answered = page.waitForResponse('**/api/v1/license');
+    await page.goto('/reflector');
+    await answered;
+    await expect(page.getByTestId('license-notice')).toHaveCount(0);
   });
 });
 

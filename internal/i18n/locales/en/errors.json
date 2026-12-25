@@ -54,7 +54,7 @@
       },
       "bad_signature": {
         "message": "This license key is not valid. It was altered, or a new key has replaced it.",
-        "hint": "Enter a new license key. If this is already your newest one, copy it again from your license email. If it still fails, contact support and name your order. Do not send the key."
+        "hint": "Enter a new license key in Settings > License. If this is already your newest one, copy it again from your license email. If it still fails, contact support and name your order. Do not send the key."
       },
       "unsupported_version": {
         "message": "This version of Stem cannot read the license key.",
@@ -74,11 +74,11 @@
       },
       "expired": {
         "message": "The license expired on {{date}}.",
-        "hint": "To renew, contact Mustard Seed Networks, then enter the new key here."
+        "hint": "To renew, contact Mustard Seed Networks, then enter the new key in Settings > License."
       },
       "withdrawn": {
         "message": "This license key is no longer valid.",
-        "hint": "Contact Mustard Seed Networks for a new key, then enter it here."
+        "hint": "Contact Mustard Seed Networks for a new key, then enter it in Settings > License."
       },
       "trial_used": {
         "message": "This device has already had a license or a trial, so it cannot start a new trial.",
@@ -86,7 +86,7 @@
       },
       "wrong_device": {
         "message": "This license file cannot be opened on this device.",
-        "hint": "Enter your current license key."
+        "hint": "Enter your current license key in Settings > License."
       },
       "newer_version": {
         "message": "A newer version of Stem saved this license, and this version cannot read it.",
@@ -107,6 +107,26 @@
       "no_platform_uuid": {
         "message": "macOS did not give this Mac's hardware UUID, so a license cannot be used on it.",
         "hint": "Restart the Mac. If the problem continues, contact support."
+      },
+      "trial_ended": {
+        "message": "Your trial has ended, so only the reflector works now. Your saved results stay, but a PDF report of them needs a license.",
+        "hint": "To use the tests again, contact Mustard Seed Networks for a license key, then enter it in Settings > License."
+      },
+      "trial_start": {
+        "message": "Your trial has no valid start date on this host, so it is not in use. This is usually because the clock of this host is wrong.",
+        "hint": "Set the date and time of this host, then restart the service. If that does not help, enter a license key in Settings > License."
+      },
+      "unreadable": {
+        "message": "Stem cannot read the saved license, so only the reflector works now.",
+        "hint": "Run `stem logs` on this host to see why, fix it, then restart the service."
+      },
+      "not_in_force": {
+        "message": "The saved license is not in force on this host, so only the reflector works now.",
+        "hint": "Enter the license key again in Settings > License."
+      },
+      "unavailable": {
+        "message": "Licensing could not start on this host, so only the reflector works now.",
+        "hint": "Run `stem logs` on this host to see why, fix it, then restart the service."
       }
     }
   },

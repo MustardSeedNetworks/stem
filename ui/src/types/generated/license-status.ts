@@ -38,5 +38,11 @@ export interface LicenseStatus {
     | 'no_machine_id'
     | 'machine_id_unreadable'
     | 'no_machine_guid'
-    | 'no_platform_uuid';
+    | 'no_platform_uuid'
+    | 'trial_ended'
+    | 'trial_start'
+    | 'unreadable'
+    | 'not_in_force'
+    | 'unavailable';
+  saved: boolean;
 }

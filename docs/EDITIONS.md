@@ -127,6 +127,11 @@ reflector still work, and how to renew. A PDF report of a saved
 result needs a license. The trial is offered only to a host that has no key or
 trial saved (`trialAvailable`).
 
+A saved license or trial that is not in force is announced on every page too,
+with the reason (`reason`) and the next step, until it is replaced or repaired.
+An ended trial is announced until someone closes the notice, once in each browser.
+If the license file is missing, Stem runs as the free edition and says nothing.
+
 Starting a trial is now only ever an explicit `stem license --trial`; no test
 run and no reflector start does it as a side effect.
 
@@ -149,8 +154,9 @@ new address, interface or host name does not end it. It binds the saved file and
 does not limit how many computers a key is used on. A copied machine that keeps
 the identity keeps the license too, or its trial and the trial's end. A host
 without a valid identity runs Free, and Settings > License says how to give it
-one. If the identity is new at every start (a diskless host, or a read-only
-root), give it a lasting one, or the license ends at each start.
+one; so does every page if a license is saved there. If the identity is new at
+every start (a diskless host, or a read-only root), give it a lasting one, or the
+license ends at each start.
 
 The trial can be used once per installation. Removing a license or a trial does
 not bring it back. A purge deletes the license and this record with all other

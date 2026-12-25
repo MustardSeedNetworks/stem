@@ -609,14 +609,17 @@ type LicenseStatus struct {
 	// operator quotes together with the hash when buying a key.
 	Platform   string `json:"platform,omitempty"`
 	LicenseKey string `json:"licenseKey,omitempty"`
-	// ExpiresAt is when the paid license ends or ended. Absent for one without
-	// an end, in a trial and on an unlicensed host.
+	// ExpiresAt is when the license or the trial ends or ended. Absent for a
+	// license without an end and on a host that has neither.
 	ExpiresAt time.Time `json:"expiresAt,omitzero"`
 	Message   string    `json:"message,omitempty"`
 	// Hint is the next step when the license is not in force or ends soon.
 	Hint string `json:"hint,omitempty"`
-	// Reason is why the saved license is not in force, when there is a known one.
+	// Reason is why no license or trial is in force, though one is saved or
+	// licensing could not start.
 	Reason fndlicense.Reason `json:"reason,omitempty"`
+	// Saved is whether this host has a license or a trial, in force or not.
+	Saved bool `json:"saved"`
 }
 
 // LicenseRefused is the failure body of a refused license key or trial.

@@ -6,9 +6,9 @@ import (
 	"encoding/json"
 	"strconv"
 
-	"github.com/MustardSeedNetworks/roots/pkg/license"
 	"github.com/invopop/jsonschema"
 
+	"github.com/MustardSeedNetworks/stem/internal/license"
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 )
 
