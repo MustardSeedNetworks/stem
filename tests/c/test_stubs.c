@@ -63,14 +63,6 @@ void rfc2544_get_ports(const rfc2544_ctx_t *ctx, uint16_t *source_port, uint16_t
     *remote_port = 3842;
 }
 
-bool rfc2544_between_peers(const rfc2544_ctx_t *ctx, const uint8_t *frame, uint32_t len)
-{
-    (void)ctx;
-    (void)frame;
-    (void)len;
-    return true;
-}
-
 void rfc2544_log(rfc2544_ctx_t *ctx, const char *fmt, ...)
 {
     (void)ctx;
@@ -122,6 +114,23 @@ int run_probe_trial(rfc2544_ctx_t *ctx, uint32_t frame_size, uint32_t count, uin
     (void)stream_id;
     (void)result;
     return 0;
+}
+
+/* VLAN tag stubs */
+const uint8_t *untagged_frame(const rfc2544_ctx_t *ctx, const void *pkt, uint32_t *len,
+                              uint32_t *tag)
+{
+    (void)ctx;
+    (void)pkt;
+    (void)len;
+    (void)tag;
+    return NULL;
+}
+
+void note_marks(rfc2544_ctx_t *ctx, uint32_t came_back)
+{
+    (void)ctx;
+    (void)came_back;
 }
 
 /* Y.1564 packet stubs */

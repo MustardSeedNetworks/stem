@@ -21,14 +21,24 @@ import (
 // it beside it, as a struct tpacket_auxdata.
 func receivedTag(t *testing.T, fd int) string {
 	t.Helper()
-	fromReflector := mac(t, reflectorMAC)
+	return tagFrom(t, fd, mac(t, reflectorMAC))
+}
+
+// tagAtTheFarEnd is receivedTag for the frames of the test master.
+func tagAtTheFarEnd(t *testing.T, fd int) string {
+	t.Helper()
+	return tagFrom(t, fd, mac(t, masterMAC))
+}
+
+func tagFrom(t *testing.T, fd int, sender net.HardwareAddr) string {
+	t.Helper()
 	frame, control := make([]byte, 2048), make([]byte, 256)
 	for {
 		n, controlLen, _, _, err := unix.Recvmsg(fd, frame, control, 0)
 		if err != nil {
 			return ""
 		}
-		if n < 14 || string(frame[6:12]) != string(fromReflector) {
+		if n < 14 || string(frame[6:12]) != string(sender) {
 			continue
 		}
 		messages, err := unix.ParseSocketControlMessage(control[:controlLen])

@@ -95,7 +95,11 @@ func addVethPair(t *testing.T, queues int) {
 	ip(t, "link", "add", vethMaster, "address", masterMAC, "numrxqueues", n, "numtxqueues", n,
 		"type", "veth", "peer", "name", vethReflector, "address", reflectorMAC,
 		"numrxqueues", n, "numtxqueues", n)
-	t.Cleanup(func() { _ = exec.Command("ip", "link", "del", vethMaster).Run() })
+	// One end may be in a namespace, which the kernel removes some time later.
+	t.Cleanup(func() {
+		_ = exec.Command("ip", "link", "del", vethMaster).Run()
+		_ = exec.Command("ip", "link", "del", vethReflector).Run()
+	})
 	// Without IPv6 the link carries only the test's own frames, so a reflector
 	// count can be compared with the test master's exactly.
 	for _, iface := range []string{vethMaster, vethReflector} {

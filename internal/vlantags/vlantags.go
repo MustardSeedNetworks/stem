@@ -45,6 +45,9 @@ const (
 	linkSettled = 250 * time.Millisecond
 	linkReturns = 10 * time.Second
 	linkPoll    = 50 * time.Millisecond
+	// linkForwards is how long a switch may keep a port that came up from its network: twice
+	// 15 seconds of listening and learning (IEEE 802.1D), and a margin.
+	linkForwards = 40 * time.Second
 )
 
 // ErrLinkDropped is a card whose link did not come back after the setting changed.
@@ -91,9 +94,10 @@ type Keeper struct {
 	trust   securedir.Options
 	card    Card
 
-	mu    sync.Mutex // guards ports
-	ports map[string]*heldPort
-	file  sync.Mutex // held over a change of the file
+	mu       sync.Mutex // guards ports and restarts
+	ports    map[string]*heldPort
+	restarts map[string]restart
+	file     sync.Mutex // held over a change of the file
 }
 
 // heldPort is an interface whose tags are asked for. Its lock is held while its card
@@ -113,7 +117,10 @@ func SystemCard() Card { return systemCard{} }
 
 // NewWith is New with another card.
 func NewWith(dataDir string, trust securedir.Options, card Card) *Keeper {
-	return &Keeper{dataDir: dataDir, trust: trust, card: card, ports: map[string]*heldPort{}}
+	return &Keeper{
+		dataDir: dataDir, trust: trust, card: card, ports: map[string]*heldPort{},
+		restarts: map[string]restart{},
+	}
 }
 
 func (k *Keeper) port(iface string) *heldPort {
@@ -226,9 +233,12 @@ func (k *Keeper) stop(ctx context.Context, iface string) error {
 	if err != nil {
 		return fmt.Errorf("read the link's state: %w", err)
 	}
+	// Down after an earlier change is no state to come back to.
+	before.Up = before.Up || k.LinkReturns(iface) > 0
 	if err = k.edit(func(changed map[string]string) { changed[iface] = address }); err != nil {
 		return err
 	}
+	k.noteChange(iface, before)
 	if err = k.change(ctx, iface, before); err != nil {
 		logging.Warn("the card keeps taking VLAN tags out of received frames",
 			"event", "vlantags.refused", "interface", iface, "error", err)
@@ -251,7 +261,11 @@ func (k *Keeper) change(ctx context.Context, iface string, before Link) error {
 	if strips {
 		return ErrRefused
 	}
-	return k.settle(ctx, iface, before)
+	if err = k.settle(ctx, iface, before); err != nil {
+		return err
+	}
+	k.noteChange(iface, before)
+	return nil
 }
 
 // settle waits until the link is as it was before the change. One that was down before
@@ -325,6 +339,9 @@ func (k *Keeper) restore(iface string) {
 			"event", "vlantags.card_gone", "interface", iface)
 	case k.stripsAgain(iface): // It refused the change, or somebody else undid it.
 	default:
+		if link, linkErr := k.card.Link(iface); linkErr == nil {
+			k.noteChange(iface, link)
+		}
 		if err = k.card.SetStrips(iface, true); err != nil {
 			logging.Error("the network card's setting cannot be restored",
 				"event", "vlantags.restore_failed", "interface", iface, "error", err)

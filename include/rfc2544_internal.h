@@ -15,6 +15,7 @@
 #include "platform_config.h"
 #include "rfc2544.h"
 #include "stem_packet_path.h"
+#include "stem_vlan.h"
 
 /* How long a trial keeps collecting replies after it stops sending */
 #define STRAGGLER_WAIT_NS (100ULL * 1000000ULL)
@@ -45,6 +46,23 @@ typedef struct {
     uint64_t rx_errors;
 } worker_ctx_t;
 
+/* A frame to send, or one that was received */
+typedef struct {
+    uint8_t   *data;
+    uint32_t   len;
+    uint64_t   timestamp; /* TX or RX timestamp in nanoseconds */
+    uint32_t   seq_num;
+    vlan_tag_t vlan_tag;  /* The tag that the kernel took out of a received frame, or 0 */
+} packet_t;
+
+/* What the marks of the frames that came back show. A frame that changed on its way
+ * counts as received all the same. */
+typedef struct {
+    uint64_t    compared;
+    uint64_t    changed;
+    vlan_tags_t changed_to; /* The first one's tags */
+} marks_seen_t;
+
 /* Main test context structure */
 struct rfc2544_ctx {
     /* Configuration */
@@ -72,6 +90,10 @@ struct rfc2544_ctx {
     uint32_t remote_ip;
     uint16_t source_port;
     uint16_t remote_port;
+
+    /* The VLAN tag every frame carries, 0 for none, and what became of it */
+    vlan_tag_t   vlan_tag;
+    marks_seen_t marks_seen;
 
     /* Timing */
     struct timespec start_time;
@@ -101,11 +123,17 @@ struct rfc2544_ctx {
     pthread_mutex_t latency_lock;
 };
 
-int  rfc2544_set_peer(rfc2544_ctx_t *ctx, const uint8_t *remote_mac, const uint8_t *local_ip,
-                      const uint8_t *remote_ip, uint16_t source_port, uint16_t remote_port);
+int rfc2544_set_peer(rfc2544_ctx_t *ctx, const uint8_t *remote_mac, const uint8_t *local_ip,
+                     const uint8_t *remote_ip, uint16_t source_port, uint16_t remote_port);
+/* Puts the VLAN with this ID and priority on every frame of the tests to come. */
+int  rfc2544_set_vlan(rfc2544_ctx_t *ctx, uint16_t id, uint8_t priority);
+void rfc2544_get_marks_seen(const rfc2544_ctx_t *ctx, marks_seen_t *seen);
+/* The received frame without its one or two VLAN tags, however the platform handed it over. */
+const uint8_t *untagged_frame(const rfc2544_ctx_t *ctx, const packet_t *pkt, uint32_t *len,
+                              vlan_tags_t *tags);
+/* Compares the tags of a frame that a test counts with the one that was sent. */
+void note_marks(rfc2544_ctx_t *ctx, vlan_tags_t came_back);
 void rfc2544_get_ports(const rfc2544_ctx_t *ctx, uint16_t *source_port, uint16_t *remote_port);
-/* Whether a received frame is one between this computer and the peer. */
-bool rfc2544_between_peers(const rfc2544_ctx_t *ctx, const uint8_t *frame, uint32_t len);
 
 /* Logging function (implemented in core.c) */
 void rfc2544_log(log_level_t level, const char *fmt, ...);

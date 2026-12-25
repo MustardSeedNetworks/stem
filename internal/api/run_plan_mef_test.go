@@ -9,6 +9,7 @@ import (
 
 	"github.com/MustardSeedNetworks/stem/internal/api"
 	"github.com/MustardSeedNetworks/stem/internal/packetpath"
+	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 	"github.com/MustardSeedNetworks/stem/internal/services/orchestrator/dataplane"
 	"github.com/MustardSeedNetworks/stem/internal/services/servicetest"
 )
@@ -25,6 +26,8 @@ type mefRecorder struct {
 
 func (*mefRecorder) Configure(*dataplane.Config) error { return nil }
 func (*mefRecorder) Close()                            {}
+func (*mefRecorder) TagsSeen() modtypes.TagsSeen       { return modtypes.TagsSeen{} }
+
 func (*mefRecorder) PacketPath() (packetpath.PacketPath, bool) {
 	return packetpath.PacketPath{}, false
 }

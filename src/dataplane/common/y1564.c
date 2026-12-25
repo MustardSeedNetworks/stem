@@ -28,15 +28,6 @@
 #include "rfc2544.h"
 #include "rfc2544_internal.h"
 
-/* Internal packet structure (matches core.c) */
-typedef struct {
-    uint8_t *data;
-    uint32_t len;
-    uint64_t timestamp;
-    uint32_t seq_num;
-    void    *platform_data;
-} packet_t;
-
 /* Platform operations interface (matches core.c) */
 struct platform_ops {
     const char *name;
@@ -63,7 +54,8 @@ typedef struct __attribute__((packed)) {
 y1564_payload_t *y1564_create_packet_template(uint8_t *buffer, uint32_t frame_size,
                                               const uint8_t *src_mac, const uint8_t *dst_mac,
                                               uint32_t src_ip, uint32_t dst_ip, uint16_t src_port,
-                                              uint16_t dst_port, uint32_t service_id, uint8_t dscp);
+                                              uint16_t dst_port, uint32_t service_id, uint8_t dscp,
+                                              vlan_tag_t tag);
 void     y1564_stamp_packet(y1564_payload_t *payload, uint32_t seq_num, uint64_t timestamp_ns);
 bool     y1564_is_valid_response(const uint8_t *data, uint32_t len);
 uint32_t y1564_get_seq_num(const uint8_t *data, uint32_t len);
@@ -172,9 +164,9 @@ static int build_y1564_templates(const rfc2544_ctx_t *ctx, const y1564_service_t
             free_y1564_templates(t);
             return -ENOMEM;
         }
-        t->payloads[i] =
-            y1564_create_packet_template(t->buffers[i], packet_size, src_mac, dst_mac, src_ip,
-                                         dst_ip, source_port, remote_port, service->service_id, 0);
+        t->payloads[i] = y1564_create_packet_template(t->buffers[i], packet_size, src_mac, dst_mac,
+                                                      src_ip, dst_ip, source_port, remote_port,
+                                                      service->service_id, 0, ctx->vlan_tag);
         if (!t->payloads[i]) {
             free_y1564_templates(t);
             return -EINVAL;
@@ -296,18 +288,17 @@ static bool y1564_host_explains(const y1564_trial_t *trial, const y1564_sla_t *s
  * @param warmup_last_tx_ns TX timestamp of the last frame stamped before the
  *                          measured window
  */
-static void y1564_receive_measured(const rfc2544_ctx_t *ctx, worker_ctx_t *wctx, packet_t *rx_pkts,
+static void y1564_receive_measured(rfc2544_ctx_t *ctx, worker_ctx_t *wctx, packet_t *rx_pkts,
                                    uint32_t service_id, uint64_t warmup_last_tx_ns,
                                    frames_seen_t *seen, uint64_t *frames_rx, uint64_t *bytes_rx,
                                    latency_recorder_t *latency)
 {
-    const platform_ops_t *platform   = rfc2544_get_platform(ctx);
-    int                   recv_count = platform->recv_batch(wctx, rx_pkts, 64);
+    int recv_count = ctx->platform->recv_batch(wctx, rx_pkts, 64);
     for (int i = 0; i < recv_count; i++) {
-        const uint8_t *data = rx_pkts[i].data;
-        uint32_t       len  = rx_pkts[i].len;
-        if (!y1564_is_valid_response(data, len) || y1564_get_service_id(data, len) != service_id ||
-            !rfc2544_between_peers(ctx, data, len)) {
+        uint32_t       len;
+        vlan_tags_t    tags;
+        const uint8_t *data = untagged_frame(ctx, &rx_pkts[i], &len, &tags);
+        if (!y1564_is_valid_response(data, len) || y1564_get_service_id(data, len) != service_id) {
             continue;
         }
         uint64_t tx_ts = y1564_get_tx_timestamp(data, len);
@@ -319,11 +310,13 @@ static void y1564_receive_measured(const rfc2544_ctx_t *ctx, worker_ctx_t *wctx,
             continue;
         }
         (*frames_rx)++;
-        *bytes_rx += len + RFC2544_FCS_SIZE;
+        note_marks(ctx, tags);
+        /* As it was sent: a tag lost on the way is no lost rate. */
+        *bytes_rx += len + (ctx->vlan_tag != 0 ? VLAN_HDR_LEN : 0) + RFC2544_FCS_SIZE;
         latency_record(latency, tx_ts, rx_pkts[i].timestamp);
     }
     if (recv_count > 0) {
-        platform->release_batch(wctx, rx_pkts, recv_count);
+        ctx->platform->release_batch(wctx, rx_pkts, recv_count);
     }
 }
 

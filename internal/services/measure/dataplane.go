@@ -4,6 +4,7 @@ package measure
 
 import (
 	"github.com/MustardSeedNetworks/stem/internal/packetpath"
+	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 	"github.com/MustardSeedNetworks/stem/internal/services/orchestrator/dataplane"
 )
 
@@ -13,5 +14,7 @@ type ProbeDataplane interface {
 	Configure(cfg *dataplane.Config) error
 	RunProbeTest(cfg *dataplane.ProbeConfig) (*dataplane.ProbeResult, error)
 	PacketPath() (packetpath.PacketPath, bool)
+	// TagsSeen compares the VLAN tags since the last Configure.
+	TagsSeen() modtypes.TagsSeen
 	Close()
 }

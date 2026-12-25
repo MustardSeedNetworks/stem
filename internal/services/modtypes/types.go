@@ -41,7 +41,9 @@ type Result struct {
 	Reason string
 	// Criteria are the limits the verdict was judged against, nil without any.
 	Criteria Criteria
-	Data     any
+	// VLAN is what became of the tag on the frames, nil for a test without one.
+	VLAN *TagResult
+	Data any
 }
 
 // Load is the highest rate a test's settings make it send.
@@ -77,6 +79,8 @@ type TestConfig struct {
 	Peer      string
 	PeerPort  uint16
 	FrameSize uint32
+	// VLAN is the tag on every frame. FrameSize counts it.
+	VLAN VLAN
 	// FrameMix, when set, replaces FrameSize with one mixed-size stream.
 	FrameMix []FrameMixEntry
 	Duration int

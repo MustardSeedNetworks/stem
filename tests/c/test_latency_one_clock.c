@@ -8,8 +8,8 @@
  * wall clock on one that accepts the request but does not, while the generator
  * stamps each frame from CLOCK_MONOTONIC. No NIC in CI accepts the request, so
  * the syscalls are wrapped: ioctl() accepts it, sendto() keeps each frame and
- * recvmsg()/recvfrom() hand it back, recvmsg() with the timestamps such a NIC
- * produces.
+ * recvmsg() hands it back, with the timestamps such a NIC produces if the caller
+ * leaves room for them.
  */
 
 #include <errno.h>
@@ -115,15 +115,6 @@ static ssize_t take_frame(void *buf, size_t size, struct sockaddr_ll *from)
     return (ssize_t)len;
 }
 
-ssize_t __wrap_recvfrom(int fd, void *buf, size_t size, int flags, struct sockaddr *from,
-                        socklen_t *from_len)
-{
-    (void)fd;
-    (void)flags;
-    (void)from_len;
-    return take_frame(buf, size, (struct sockaddr_ll *)from);
-}
-
 ssize_t __wrap_recvmsg(int fd, struct msghdr *msg, int flags)
 {
     (void)fd;
@@ -131,6 +122,11 @@ ssize_t __wrap_recvmsg(int fd, struct msghdr *msg, int flags)
     const ssize_t len =
         take_frame(msg->msg_iov[0].iov_base, msg->msg_iov[0].iov_len, msg->msg_name);
     if (len < 0) {
+        return len;
+    }
+
+    if (msg->msg_controllen < CMSG_SPACE(3 * sizeof(struct timespec))) {
+        msg->msg_controllen = 0;
         return len;
     }
 

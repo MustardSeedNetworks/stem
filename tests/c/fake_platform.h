@@ -4,8 +4,8 @@
  * Its send is slow enough that every trial is generator-limited, and its
  * receive either returns every frame sent (a working reflector) or nothing (no
  * reflector), so a search's outcome is deterministic and needs no privileges.
- * The layout below mirrors `struct platform_ops` and `packet_t` in core.c, as
- * each platform implementation does.
+ * The layout below mirrors `struct platform_ops` in core.c, as each platform
+ * implementation does.
  */
 
 #ifndef STEM_TESTS_FAKE_PLATFORM_H
@@ -20,14 +20,6 @@
 
 #include "rfc2544.h"
 #include "rfc2544_internal.h"
-
-typedef struct {
-    uint8_t *data;
-    uint32_t len;
-    uint64_t timestamp;
-    uint32_t seq_num;
-    void    *platform_data;
-} packet_t;
 
 struct platform_ops {
     const char *name;

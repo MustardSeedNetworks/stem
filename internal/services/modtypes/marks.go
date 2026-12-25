@@ -32,6 +32,8 @@ const (
 	LinkSlower MarkReason = "linkSlower"
 	// EndedInError is a measurement of a test that ended in an error.
 	EndedInError MarkReason = "endedInError"
+	// FarEndUnknown is a change that the far end, and not the path, could have made.
+	FarEndUnknown MarkReason = "farEndUnknown"
 )
 
 // Mark is one decision. The zero value is none, which passes nothing.

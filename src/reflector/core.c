@@ -26,6 +26,9 @@
 #include "reflector.h"
 #include "stem_errno.h"
 #include "stem_netif.h"
+#ifdef __linux__
+#include "stem_promiscuous.h"
+#endif
 #if HAVE_AF_XDP
 #include "stem_xdp_caps.h"
 #include "stem_xdp_reflect.h"
@@ -515,29 +518,18 @@ static int listen_elsewhere(const reflector_config_t *c)
     return fd;
 }
 
-/*
- * Take every frame on the wire while the reflector runs: many cards otherwise
- * drop the frames of a VLAN that has no interface on this host. The membership
- * is the socket's, so the kernel ends it when the socket closes, even after a
- * crash, and no other program's is touched. Without it the reflector still
- * answers what the card lets through.
- */
+/* Without it the reflector still answers what the card lets through. */
 static int open_promiscuous(const reflector_config_t *c)
 {
-    int                fd         = socket(AF_PACKET, SOCK_RAW | SOCK_CLOEXEC, 0);
-    struct packet_mreq membership = {.mr_ifindex = c->ifindex, .mr_type = PACKET_MR_PROMISC};
-    if (fd < 0 ||
-        setsockopt(fd, SOL_PACKET, PACKET_ADD_MEMBERSHIP, &membership, sizeof(membership)) != 0) {
+    int fd = stem_open_promiscuous(c->ifindex);
+    if (fd >= 0) {
+        reflector_log(LOG_INFO, "%s is promiscuous while the reflector runs", c->ifname);
+    } else {
         reflector_log(LOG_WARN,
                       "%s could not be made promiscuous (%s): its card may drop frames of a VLAN "
                       "without an interface on this computer",
                       c->ifname, stem_strerror(errno));
-        if (fd >= 0) {
-            close(fd);
-        }
-        return -1;
     }
-    reflector_log(LOG_INFO, "%s is promiscuous while the reflector runs", c->ifname);
     return fd;
 }
 

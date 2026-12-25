@@ -19,6 +19,8 @@ type Dataplane interface {
 	SetFrameSize(frameSize uint32)
 	SetFrameMix(mix []modtypes.FrameMixEntry)
 	PacketPath() (packetpath.PacketPath, bool)
+	// TagsSeen compares the VLAN tags since the last Configure.
+	TagsSeen() modtypes.TagsSeen
 	Cancel()
 	Close()
 }

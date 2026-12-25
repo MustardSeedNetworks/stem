@@ -25,7 +25,7 @@ uint32_t rfc2544_get_seq_num(const uint8_t *data, uint32_t len);
 uint64_t rfc2544_get_tx_timestamp(const uint8_t *data, uint32_t len);
 void *rfc2544_create_packet_template(uint8_t *buffer, uint32_t frame_size, const uint8_t *src_mac,
                                      const uint8_t *dst_mac, uint32_t src_ip, uint32_t dst_ip,
-                                     uint16_t src_port, uint16_t dst_port, uint32_t stream_id);
+                                     uint16_t src_port, uint16_t dst_port, uint32_t vlan_tag);
 void  rfc2544_stamp_packet(void *payload, uint32_t seq_num, uint64_t timestamp_ns);
 
 /* Frame geometry: Ethernet 14 + IPv4 20 + UDP 8 = 42. */
@@ -80,7 +80,7 @@ TEST(rfc2544_64_byte_template_preserves_measurements)
     const uint64_t timestamp = 0x0102030405060708ULL;
 
     void *payload =
-        rfc2544_create_packet_template(buf, sizeof(buf), mac, mac, 0, 0, 12345, 3842, 7);
+        rfc2544_create_packet_template(buf, sizeof(buf), mac, mac, 0, 0, 12345, 3842, 0);
     ASSERT_TRUE(payload != NULL);
     rfc2544_stamp_packet(payload, sequence, timestamp);
 

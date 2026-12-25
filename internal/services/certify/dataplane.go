@@ -4,6 +4,7 @@ package certify
 
 import (
 	"github.com/MustardSeedNetworks/stem/internal/packetpath"
+	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 	"github.com/MustardSeedNetworks/stem/internal/services/orchestrator/dataplane"
 )
 
@@ -18,6 +19,8 @@ type Dataplane interface {
 
 	Configure(cfg *dataplane.Config) error
 	PacketPath() (packetpath.PacketPath, bool)
+	// TagsSeen compares the VLAN tags since the last Configure.
+	TagsSeen() modtypes.TagsSeen
 	Cancel()
 	Close()
 }

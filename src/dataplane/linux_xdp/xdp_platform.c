@@ -40,19 +40,12 @@
 
 #include "stem_errno.h"
 #include "stem_netif.h"
+#include "stem_promiscuous.h"
 #include "stem_xdp_caps.h"
 #include "stem_xsk_lib.h"
 #include "stem_xsk_prog.h"
 
 /* worker_ctx_t and rfc2544_ctx_t are defined in rfc2544_internal.h */
-
-typedef struct {
-    uint8_t *data;
-    uint32_t len;
-    uint64_t timestamp;
-    uint32_t seq_num;
-    void    *platform_data;
-} packet_t;
 
 /* XDP configuration. NUM_FRAMES is the UMEM share of one receive queue. */
 #define NUM_FRAMES 4096
@@ -98,6 +91,7 @@ typedef struct {
     /* Interface info */
     int     if_index;
     uint8_t if_mac[6];
+    int     promiscuous_fd; /* -1 without */
 
     /* Statistics */
     uint64_t tx_wakeups;
@@ -196,6 +190,9 @@ static void xdp_cleanup(worker_ctx_t *wctx)
         munmap(pctx->umem_area, pctx->umem_size);
     }
 
+    if (pctx->promiscuous_fd >= 0) {
+        close(pctx->promiscuous_fd);
+    }
     frame_alloc_cleanup(&pctx->frame_alloc);
     free(pctx);
     wctx->pctx = NULL;
@@ -284,8 +281,9 @@ static int xdp_init(rfc2544_ctx_t *ctx, worker_ctx_t *wctx)
     if (!pctx) {
         return -ENOMEM;
     }
-    wctx->pctx     = pctx;
-    pctx->xsk_prog = STEM_XSK_PROG_NONE;
+    wctx->pctx           = pctx;
+    pctx->xsk_prog       = STEM_XSK_PROG_NONE;
+    pctx->promiscuous_fd = -1;
 
     int ret;
 
@@ -384,6 +382,14 @@ static int xdp_init(rfc2544_ctx_t *ctx, worker_ctx_t *wctx)
     if (ret) {
         xdp_cleanup(wctx);
         return ret;
+    }
+
+    /* As the AF_PACKET platform does; the answers of a VLAN without an interface here
+     * may need it, and every other test runs without. */
+    pctx->promiscuous_fd = stem_open_promiscuous(pctx->if_index);
+    if (pctx->promiscuous_fd < 0) {
+        fprintf(stderr, "[xdp] %s could not be made promiscuous: %s\n", ctx->config.interface,
+                stem_strerror(errno));
     }
 
     struct xsk_socket_config xsk_cfg = {
