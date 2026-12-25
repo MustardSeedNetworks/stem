@@ -172,14 +172,14 @@ func TestY1564EMIXServiceIsMeasured(t *testing.T) {
 	emix := []modtypes.FrameMixEntry{{Size: 128, Weight: 4}, {Size: 512, Weight: 2}, {Size: 1518, Weight: 1}}
 	var res *Y1564PerfResult
 	lengths := captureFrameLengths(t, func() {
-		var err error
-		res, err = master.RunY1564PerfTest(&Y1564Service{
+		results, err := master.RunY1564PerfTest([]*Y1564Service{{
 			ServiceID: 1, ServiceName: "emix", Emix: emix, Enabled: true,
 			SLA: Y1564SLA{CIRMbps: 25, FDThresholdMs: 10, FDVThresholdMs: 5, FLRThresholdPct: 1},
-		}, 3)
+		}}, 3)
 		if err != nil {
 			t.Fatalf("Y.1564 EMIX: %v", err)
 		}
+		res = results[0]
 	})
 	t.Logf("EMIX frames on the wire by length: %v", lengths)
 	t.Logf("EMIX: tx %d, rx %d, FLR %.4f%%, FD %.3f ms, FDV %.3f ms",
@@ -192,10 +192,10 @@ func TestY1564EMIXServiceIsMeasured(t *testing.T) {
 		t.Error("no EMIX frame came back to be measured")
 	}
 
-	if _, err := master.RunY1564PerfTest(&Y1564Service{
+	if _, err := master.RunY1564PerfTest([]*Y1564Service{{
 		ServiceID: 1, Emix: modtypes.SimpleIMIX(), Enabled: true,
 		SLA: Y1564SLA{CIRMbps: 25},
-	}, 1); err == nil {
+	}}, 1); err == nil {
 		t.Error("an EMIX with 64-byte frames was not refused")
 	}
 }

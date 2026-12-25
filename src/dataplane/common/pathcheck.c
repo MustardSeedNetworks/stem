@@ -43,7 +43,7 @@ void pathcheck_default_config(pathcheck_config_t *config)
 static uint32_t segment_frame_size(const rfc2544_ctx_t *ctx, const pathcheck_config_t *config)
 {
     return config->mss + TCPIP_HEADER_LEN + ETH_OVERHEAD_LEN +
-           (ctx->vlan_tag != 0 ? VLAN_HDR_LEN : 0);
+           (ctx->way.vlan_tag != 0 ? VLAN_HDR_LEN : 0);
 }
 
 /* Segment payload the line carries flat out (RFC 6349 section 4.1.1). */

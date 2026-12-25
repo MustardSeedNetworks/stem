@@ -397,32 +397,6 @@ uint64_t rfc2544_get_line_rate_ctx(const rfc2544_ctx_t *ctx)
     return ctx ? ctx->line_rate : 0;
 }
 
-void rfc2544_get_macs(const rfc2544_ctx_t *ctx, uint8_t *src_mac, uint8_t *dst_mac)
-{
-    if (!ctx) {
-        return;
-    }
-    if (src_mac) {
-        memcpy(src_mac, ctx->local_mac, 6);
-    }
-    if (dst_mac) {
-        memcpy(dst_mac, ctx->remote_mac, 6);
-    }
-}
-
-void rfc2544_get_ips(const rfc2544_ctx_t *ctx, uint32_t *src_ip, uint32_t *dst_ip)
-{
-    if (!ctx) {
-        return;
-    }
-    if (src_ip) {
-        *src_ip = ctx->local_ip;
-    }
-    if (dst_ip) {
-        *dst_ip = ctx->remote_ip;
-    }
-}
-
 void rfc2544_get_ports(const rfc2544_ctx_t *ctx, uint16_t *source_port, uint16_t *remote_port)
 {
     if (!ctx) {
@@ -607,9 +581,9 @@ int rfc2544_set_peer(rfc2544_ctx_t *ctx, const uint8_t *remote_mac, const uint8_
     if (!ctx || !remote_mac || !local_ip || !remote_ip || remote_port == 0) {
         return -EINVAL;
     }
-    memcpy(ctx->remote_mac, remote_mac, sizeof(ctx->remote_mac));
-    memcpy(&ctx->local_ip, local_ip, sizeof(ctx->local_ip));
-    memcpy(&ctx->remote_ip, remote_ip, sizeof(ctx->remote_ip));
+    memcpy(ctx->way.remote_mac, remote_mac, sizeof(ctx->way.remote_mac));
+    memcpy(&ctx->way.local_ip, local_ip, sizeof(ctx->way.local_ip));
+    memcpy(&ctx->way.remote_ip, remote_ip, sizeof(ctx->way.remote_ip));
     ctx->source_port = source_port;
     ctx->remote_port = remote_port;
     return 0;
@@ -618,7 +592,7 @@ int rfc2544_set_peer(rfc2544_ctx_t *ctx, const uint8_t *remote_mac, const uint8_
 /* A port may also receive what other computers send each other. Another test master's
  * frames have the same signatures and numbers, and times of its own clock, so only the
  * addresses tell them apart. A reflector may leave them in place. */
-static bool between_peers(const rfc2544_ctx_t *ctx, const uint8_t *frame, uint32_t len)
+bool came_this_way(const frame_way_t *way, const uint8_t *frame, uint32_t len)
 {
     enum {
         SOURCE      = 26,
@@ -632,28 +606,114 @@ static bool between_peers(const rfc2544_ctx_t *ctx, const uint8_t *frame, uint32
     uint32_t destination;
     memcpy(&source, frame + SOURCE, sizeof(source));
     memcpy(&destination, frame + DESTINATION, sizeof(destination));
-    return (source == ctx->remote_ip && destination == ctx->local_ip) ||
-           (source == ctx->local_ip && destination == ctx->remote_ip);
+    return (source == way->remote_ip && destination == way->local_ip) ||
+           (source == way->local_ip && destination == way->remote_ip);
+}
+
+static int set_vlan(frame_way_t *way, uint16_t id, uint8_t priority)
+{
+    if (id > VLAN_ID_MAX || priority > VLAN_PRIORITY_MAX || (id == 0 && priority != 0)) {
+        return -EINVAL;
+    }
+    const uint16_t tci = (uint16_t)(priority << VLAN_PRIORITY_SHIFT | id);
+    way->vlan_tag      = id == 0 ? 0 : vlan_tag(ETH_P_8021Q, tci);
+    way->marks_seen    = (marks_seen_t){0};
+    return 0;
+}
+
+static int set_dscp(frame_way_t *way, int dscp)
+{
+    if (dscp >= DSCP_VALUES) {
+        return -EINVAL;
+    }
+    way->dscp_chosen = dscp >= 0;
+    way->dscp        = way->dscp_chosen ? (uint8_t)dscp : 0;
+    way->dscp_seen   = (dscp_seen_t){0};
+    return 0;
 }
 
 int rfc2544_set_vlan(rfc2544_ctx_t *ctx, uint16_t id, uint8_t priority)
 {
-    if (!ctx || id > VLAN_ID_MAX || priority > VLAN_PRIORITY_MAX || (id == 0 && priority != 0)) {
-        return -EINVAL;
-    }
-    const uint16_t tci = (uint16_t)(priority << VLAN_PRIORITY_SHIFT | id);
-    ctx->vlan_tag      = id == 0 ? 0 : vlan_tag(ETH_P_8021Q, tci);
-    ctx->marks_seen    = (marks_seen_t){0};
-    return 0;
+    return ctx ? set_vlan(&ctx->way, id, priority) : -EINVAL;
 }
 
 void rfc2544_get_marks_seen(const rfc2544_ctx_t *ctx, marks_seen_t *seen)
 {
-    *seen = ctx->marks_seen;
+    *seen = ctx->way.marks_seen;
 }
 
-const uint8_t *untagged_frame(const rfc2544_ctx_t *ctx, const packet_t *pkt, uint32_t *len,
-                              vlan_tags_t *tags)
+int rfc2544_set_dscp(rfc2544_ctx_t *ctx, int dscp)
+{
+    return ctx ? set_dscp(&ctx->way, dscp) : -EINVAL;
+}
+
+void rfc2544_get_dscp_seen(const rfc2544_ctx_t *ctx, dscp_seen_t *seen)
+{
+    *seen = ctx->way.dscp_seen;
+}
+
+static const service_way_t *find_service_way(const rfc2544_ctx_t *ctx, uint32_t service_id)
+{
+    for (uint32_t i = 0; i < ctx->service_way_count; i++) {
+        if (ctx->service_ways[i].service_id == service_id) {
+            return &ctx->service_ways[i];
+        }
+    }
+    return NULL;
+}
+
+int rfc2544_set_service_way(rfc2544_ctx_t *ctx, uint32_t service_id, const uint8_t *remote_mac,
+                            const uint8_t *local_ip, const uint8_t *remote_ip, uint16_t vlan_id,
+                            uint8_t vlan_priority, int dscp)
+{
+    if (!ctx || !remote_mac || !local_ip || !remote_ip) {
+        return -EINVAL;
+    }
+    const service_way_t *known = find_service_way(ctx, service_id);
+    const uint32_t at = known ? (uint32_t)(known - ctx->service_ways) : ctx->service_way_count;
+    if (at == Y1564_MAX_SERVICES) {
+        return -EINVAL;
+    }
+    service_way_t service = {.service_id = service_id};
+    memcpy(service.way.remote_mac, remote_mac, sizeof(service.way.remote_mac));
+    memcpy(&service.way.local_ip, local_ip, sizeof(service.way.local_ip));
+    memcpy(&service.way.remote_ip, remote_ip, sizeof(service.way.remote_ip));
+    int ret = set_vlan(&service.way, vlan_id, vlan_priority);
+    ret     = ret < 0 ? ret : set_dscp(&service.way, dscp);
+    if (ret < 0) {
+        return ret;
+    }
+    ctx->service_ways[at] = service;
+    ctx->service_way_count += known ? 0 : 1;
+    return 0;
+}
+
+void rfc2544_clear_service_ways(rfc2544_ctx_t *ctx)
+{
+    if (ctx) {
+        ctx->service_way_count = 0;
+    }
+}
+
+int rfc2544_get_service_marks(const rfc2544_ctx_t *ctx, uint32_t service_id, marks_seen_t *tags,
+                              dscp_seen_t *dscp)
+{
+    const service_way_t *service = find_service_way(ctx, service_id);
+    if (!service) {
+        return -ENOENT;
+    }
+    *tags = service->way.marks_seen;
+    *dscp = service->way.dscp_seen;
+    return 0;
+}
+
+frame_way_t *way_of_service(rfc2544_ctx_t *ctx, uint32_t service_id)
+{
+    const service_way_t *service = find_service_way(ctx, service_id);
+    return service ? &ctx->service_ways[service - ctx->service_ways].way : &ctx->way;
+}
+
+const uint8_t *without_tags(const packet_t *pkt, uint32_t *len, vlan_tags_t *tags)
 {
     uint8_t *frame = pkt->data;
     *len           = pkt->len;
@@ -672,7 +732,7 @@ const uint8_t *untagged_frame(const rfc2544_ctx_t *ctx, const packet_t *pkt, uin
         *len -= VLAN_HDR_LEN;
         frame = vlan_untag(frame);
     }
-    return between_peers(ctx, frame, *len) ? frame : NULL;
+    return frame;
 }
 
 void rfc2544_keep_program(rfc2544_ctx_t *ctx, rfc2544_kept_program_t *kept)
@@ -685,41 +745,32 @@ void rfc2544_keep_program(rfc2544_ctx_t *ctx, rfc2544_kept_program_t *kept)
     rfc2544_kept_program_release(before);
 }
 
-int rfc2544_set_dscp(rfc2544_ctx_t *ctx, int dscp)
+const uint8_t *untagged_frame(const frame_way_t *way, const packet_t *pkt, uint32_t *len,
+                              vlan_tags_t *tags)
 {
-    if (!ctx || dscp >= DSCP_VALUES) {
-        return -EINVAL;
-    }
-    ctx->dscp_chosen = dscp >= 0;
-    ctx->dscp        = ctx->dscp_chosen ? (uint8_t)dscp : 0;
-    ctx->dscp_seen   = (dscp_seen_t){0};
-    return 0;
+    const uint8_t *frame = without_tags(pkt, len, tags);
+    return came_this_way(way, frame, *len) ? frame : NULL;
 }
 
-void rfc2544_get_dscp_seen(const rfc2544_ctx_t *ctx, dscp_seen_t *seen)
+void note_marks(frame_way_t *way, const uint8_t *frame, vlan_tags_t came_back)
 {
-    *seen = ctx->dscp_seen;
-}
-
-void note_marks(rfc2544_ctx_t *ctx, const uint8_t *frame, vlan_tags_t came_back)
-{
-    if (ctx->dscp_chosen) {
+    if (way->dscp_chosen) {
         /* The two bits below the DSCP are for congestion, which routers may note, and a
          * NetAlly reflector changes one of them. */
         enum {
             TOS = 15
         };
-        ctx->dscp_seen.came_back[frame[TOS] >> 2]++;
+        way->dscp_seen.came_back[frame[TOS] >> 2]++;
     }
-    if (ctx->vlan_tag == 0) {
+    if (way->vlan_tag == 0) {
         return;
     }
-    marks_seen_t *seen = &ctx->marks_seen;
+    marks_seen_t *seen = &way->marks_seen;
     seen->compared++;
     /* A switch may mark a frame as the first to drop. That is neither its VLAN nor
      * its priority. */
     const bool changed =
-        came_back.inner != 0 || ((came_back.outer ^ ctx->vlan_tag) & ~VLAN_DROP_ELIGIBLE) != 0;
+        came_back.inner != 0 || ((came_back.outer ^ way->vlan_tag) & ~VLAN_DROP_ELIGIBLE) != 0;
     if (changed && seen->changed++ == 0) {
         seen->changed_to = came_back;
     }
@@ -1083,7 +1134,7 @@ static void trial_receive_measured(rfc2544_ctx_t *ctx, worker_ctx_t *wctx, packe
     for (int i = 0; i < recv_count; i++) {
         uint32_t       len;
         vlan_tags_t    tags;
-        const uint8_t *data = untagged_frame(ctx, &rx_pkts[i], &len, &tags);
+        const uint8_t *data = untagged_frame(&ctx->way, &rx_pkts[i], &len, &tags);
         if (rx->content) {
             receive_content(rx, data, len);
             continue;
@@ -1111,7 +1162,7 @@ static void trial_receive_measured(rfc2544_ctx_t *ctx, worker_ctx_t *wctx, packe
             continue;
         }
         rx->packets_recv++;
-        note_marks(ctx, data, tags);
+        note_marks(&ctx->way, data, tags);
         if (rx->latency) {
             latency_record(rx->latency, tx_ts, rx_pkts[i].timestamp);
         }
@@ -1194,8 +1245,9 @@ static int build_mix_templates(const rfc2544_ctx_t *ctx, const imix_config_t *mi
             return -ENOMEM;
         }
         t->payloads[i] = rfc2544_create_packet_template(
-            t->buffers[i], packet_size, ctx->local_mac, ctx->remote_mac, ctx->local_ip,
-            ctx->remote_ip, ctx->source_port, ctx->remote_port, ctx->dscp, ctx->vlan_tag);
+            t->buffers[i], packet_size, ctx->local_mac, ctx->way.remote_mac, ctx->way.local_ip,
+            ctx->way.remote_ip, ctx->source_port, ctx->remote_port, ctx->way.dscp,
+            ctx->way.vlan_tag);
         if (!t->payloads[i]) {
             free_mix_templates(t);
             return -EINVAL;
@@ -1468,12 +1520,12 @@ int run_integrity_trial(rfc2544_ctx_t *ctx, uint32_t frame_size, double rate_pct
     }
     const own_drops_t before = port_drops(SYSFS_NET, ctx->config.interface);
 
-    const imix_config_t fixed   = {.entry_count = 1, .entries = {{frame_size, 1}}};
-    const uint32_t      headers = FRAME_PAYLOAD_OFFSET + (ctx->vlan_tag != 0 ? VLAN_HDR_LEN : 0);
-    integrity_tally_t   content = {
-          .local_port  = ctx->source_port,
-          .remote_port = ctx->remote_port,
-          .payload_len = frame_size - RFC2544_FCS_SIZE - headers,
+    const imix_config_t fixed = {.entry_count = 1, .entries = {{frame_size, 1}}};
+    const uint32_t    headers = FRAME_PAYLOAD_OFFSET + (ctx->way.vlan_tag != 0 ? VLAN_HDR_LEN : 0);
+    integrity_tally_t content = {
+        .local_port  = ctx->source_port,
+        .remote_port = ctx->remote_port,
+        .payload_len = frame_size - RFC2544_FCS_SIZE - headers,
     };
     trial_result_t trial;
     ret = run_mix(ctx, &fixed, rate_pct, duration_sec, warmup_sec, &content, &trial);
@@ -1513,7 +1565,7 @@ static bool is_broadcast(const char *signature)
 static const uint8_t *destination(const rfc2544_ctx_t *ctx, const char *signature)
 {
     static const uint8_t everybody[6] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
-    return is_broadcast(signature) ? everybody : ctx->remote_mac;
+    return is_broadcast(signature) ? everybody : ctx->way.remote_mac;
 }
 
 static const char *answer_to(const char *signature)
@@ -1577,9 +1629,9 @@ int run_trial_custom(rfc2544_ctx_t *ctx, uint32_t frame_size, double rate_pct,
 
     /* Create packet with custom signature */
     custom_payload_t *payload = custom_create_packet_template(
-        pkt_buffer, packet_size, ctx->local_mac, destination(ctx, signature), ctx->local_ip,
-        ctx->remote_ip, ctx->source_port, ctx->remote_port, stream_id, signature, ctx->dscp,
-        ctx->vlan_tag);
+        pkt_buffer, packet_size, ctx->local_mac, destination(ctx, signature), ctx->way.local_ip,
+        ctx->way.remote_ip, ctx->source_port, ctx->remote_port, stream_id, signature, ctx->way.dscp,
+        ctx->way.vlan_tag);
 
     if (!payload) {
         free(pkt_buffer);
@@ -1802,8 +1854,8 @@ static int numbered_stream_open(rfc2544_ctx_t *ctx, uint32_t frame_size, double 
         return -ENOMEM;
     }
     const rfc2544_payload_t *payload = rfc2544_create_packet_template(
-        s->frame, s->packet_size, ctx->local_mac, ctx->remote_mac, ctx->local_ip, ctx->remote_ip,
-        ctx->source_port, ctx->remote_port, ctx->dscp, ctx->vlan_tag);
+        s->frame, s->packet_size, ctx->local_mac, ctx->way.remote_mac, ctx->way.local_ip,
+        ctx->way.remote_ip, ctx->source_port, ctx->remote_port, ctx->way.dscp, ctx->way.vlan_tag);
     if (!payload) {
         numbered_stream_close(s);
         return -EINVAL;
@@ -1840,7 +1892,7 @@ static uint64_t numbered_stream_receive(rfc2544_ctx_t *ctx, numbered_stream_t *s
     for (int i = 0; i < count; i++) {
         uint32_t       len;
         vlan_tags_t    tags;
-        const uint8_t *data = untagged_frame(ctx, &s->rx_pkts[i], &len, &tags);
+        const uint8_t *data = untagged_frame(&ctx->way, &s->rx_pkts[i], &len, &tags);
         if (!rfc2544_is_valid_response(data, len)) {
             continue;
         }
@@ -1850,7 +1902,7 @@ static uint64_t numbered_stream_receive(rfc2544_ctx_t *ctx, numbered_stream_t *s
         }
         if (outage_received(outage, rfc2544_get_seq_num(data, len), tx_ns)) {
             returned++;
-            note_marks(ctx, data, tags);
+            note_marks(&ctx->way, data, tags);
         }
     }
     if (count > 0) {
@@ -2043,9 +2095,9 @@ int run_probe_trial(rfc2544_ctx_t *ctx, uint32_t frame_size, uint32_t count, uin
     }
 
     custom_payload_t *payload = custom_create_packet_template(
-        pkt_buffer, packet_size, ctx->local_mac, destination(ctx, signature), ctx->local_ip,
-        ctx->remote_ip, ctx->source_port, ctx->remote_port, stream_id, signature, ctx->dscp,
-        ctx->vlan_tag);
+        pkt_buffer, packet_size, ctx->local_mac, destination(ctx, signature), ctx->way.local_ip,
+        ctx->way.remote_ip, ctx->source_port, ctx->remote_port, stream_id, signature, ctx->way.dscp,
+        ctx->way.vlan_tag);
     if (!payload) {
         free(pkt_buffer);
         return -EINVAL;

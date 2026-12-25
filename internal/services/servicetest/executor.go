@@ -148,9 +148,9 @@ func (e *Executor) runY1564(testType string, cfg *modtypes.TestConfig) (modtypes
 		}
 		return data, nil
 	case "y1564_perf":
-		data, err := e.dp.RunY1564PerfTest(service, duration)
+		data, err := e.runY1564Performance(service, duration)
 		if err != nil {
-			return nil, fmt.Errorf("y1564 perf test: %w", err)
+			return nil, err
 		}
 		return data, nil
 	case "y1564":
@@ -159,14 +159,24 @@ func (e *Executor) runY1564(testType string, cfg *modtypes.TestConfig) (modtypes
 			return nil, fmt.Errorf("y1564 config test: %w", configErr)
 		}
 
-		perfResult, perfErr := e.dp.RunY1564PerfTest(service, duration)
+		perfResult, perfErr := e.runY1564Performance(service, duration)
 		if perfErr != nil {
-			return nil, fmt.Errorf("y1564 perf test: %w", perfErr)
+			return nil, perfErr
 		}
 		return &dataplane.Y1564FullResult{Config: configResult, Performance: perfResult}, nil
 	default:
 		return nil, modtypes.ErrTestNotImplemented
 	}
+}
+
+func (e *Executor) runY1564Performance(
+	service *dataplane.Y1564Service, duration uint32,
+) (*dataplane.Y1564PerfResult, error) {
+	results, err := e.dp.RunY1564PerfTest([]*dataplane.Y1564Service{service}, duration)
+	if err != nil {
+		return nil, fmt.Errorf("y1564 perf test: %w", err)
+	}
+	return results[0], nil
 }
 
 // runMEF returns the measurement, which judges itself against the service's

@@ -20,6 +20,8 @@ type Config struct {
 	PacketSocket bool
 	// DSCP is the value in every frame's IP header.
 	DSCP modtypes.DSCP
+	// Services has the Y.1564 services whose frames carry marks of their own.
+	Services []ServiceWay
 	// LineRate is the link's speed in bits per second, which tests pace against; 0 is
 	// what the driver reports.
 	LineRate       uint64
@@ -41,6 +43,17 @@ type Config struct {
 	// LossStepPct is the offered-load step of the RFC 2544 frame loss sweep;
 	// zero keeps the dataplane default.
 	LossStepPct float64
+}
+
+// ServiceWay is the VLAN and the DSCP value of one Y.1564 service's frames.
+type ServiceWay struct {
+	ServiceID uint32
+	VLANID    uint16 // 0 for no tag
+	Priority  uint8
+	// Source is this computer's IPv4 address in the VLAN, for a port that has no
+	// interface there.
+	Source string
+	DSCP   modtypes.DSCP
 }
 
 // PeerConfig preserves the dataplane defaults while directing traffic to a reflector.

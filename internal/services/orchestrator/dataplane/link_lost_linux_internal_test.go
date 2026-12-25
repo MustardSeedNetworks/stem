@@ -38,10 +38,10 @@ func TestATestThatLosesItsLinkIsNotMeasured(t *testing.T) {
 			return err
 		}},
 		"Y.1564": {5500 * time.Millisecond, func(m *Context) error {
-			_, err := m.RunY1564PerfTest(&Y1564Service{
+			_, err := m.RunY1564PerfTest([]*Y1564Service{{
 				ServiceID: 1, FrameSize: 512, Enabled: true,
 				SLA: Y1564SLA{CIRMbps: 5, FDThresholdMs: 50, FDVThresholdMs: 50, FLRThresholdPct: 1},
-			}, 2)
+			}}, 2)
 			return err
 		}},
 	}

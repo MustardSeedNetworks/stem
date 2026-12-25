@@ -37,13 +37,14 @@ func y1564DelayJudged(t *testing.T, reflected bool) {
 		t.Fatalf("configure test master: %v", err)
 	}
 
-	res, err := master.RunY1564PerfTest(&Y1564Service{
+	results, err := master.RunY1564PerfTest([]*Y1564Service{{
 		ServiceID: 1, ServiceName: "delay", FrameSize: 512, Enabled: true,
 		SLA: Y1564SLA{CIRMbps: 10, FDThresholdMs: 10, FDVThresholdMs: 5, FLRThresholdPct: 1},
-	}, 1)
+	}}, 1)
 	if err != nil {
 		t.Fatalf("Y.1564: %v", err)
 	}
+	res := results[0]
 	t.Logf("tx %d, rx %d, delay measured %t, limits %+v",
 		res.FramesTx, res.FramesRx, res.DelayMeasured, res.Limits)
 	if res.FramesTx == 0 {

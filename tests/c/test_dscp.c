@@ -84,8 +84,8 @@ static void expect(rfc2544_ctx_t *ctx, const char *what, int ret, uint64_t retur
 {
     dscp_seen_t seen;
     rfc2544_get_dscp_seen(ctx, &seen);
-    ctx->dscp_seen = (dscp_seen_t){0};
-    uint64_t all   = 0;
+    ctx->way.dscp_seen = (dscp_seen_t){0};
+    uint64_t all       = 0;
     for (int i = 0; i < DSCP_VALUES; i++) {
         all += seen.came_back[i];
     }

@@ -56,13 +56,14 @@ func TestY1564FrameDelayIsThePathDelay(t *testing.T) {
 		t.Fatalf("configure test master: %v", err)
 	}
 
-	res, err := master.RunY1564PerfTest(&Y1564Service{
+	results, err := master.RunY1564PerfTest([]*Y1564Service{{
 		ServiceID: 1, ServiceName: "delay", FrameSize: 512, Enabled: true,
 		SLA: Y1564SLA{CIRMbps: 25, FDThresholdMs: 10, FDVThresholdMs: 5, FLRThresholdPct: 1},
-	}, 5)
+	}}, 5)
 	if err != nil {
 		t.Fatalf("Y.1564: %v", err)
 	}
+	res := results[0]
 	// The FDV is counted from the least delay to the 99.9th percentile. That and not the
 	// slowest frame has the limit: a shared machine may stop for a few milliseconds.
 	mostMs := res.FDMinMs + res.FDVMs

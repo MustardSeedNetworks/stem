@@ -15,7 +15,7 @@ import (
 type ServiceDataplane interface {
 	Configure(cfg *dataplane.Config) error
 	RunY1564ConfigTest(service *dataplane.Y1564Service) (*dataplane.Y1564ConfigResult, error)
-	RunY1564PerfTest(service *dataplane.Y1564Service, durationSec uint32) (*dataplane.Y1564PerfResult, error)
+	RunY1564PerfTest(services []*dataplane.Y1564Service, durationSec uint32) ([]*dataplane.Y1564PerfResult, error)
 	RunMEFConfigTest(cfg *dataplane.MEFConfig) (*dataplane.MEFConfigResult, error)
 	RunMEFPerfTest(cfg *dataplane.MEFConfig) (*dataplane.MEFPerfResult, error)
 	RunMEFFullTest(cfg *dataplane.MEFConfig) (*dataplane.MEFConfigResult, *dataplane.MEFPerfResult, error)

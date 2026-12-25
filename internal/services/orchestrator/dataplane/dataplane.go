@@ -34,6 +34,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"syscall"
@@ -136,14 +137,11 @@ func (c *Context) Configure(cfg *Config) error {
 	if ret := C.rfc2544_set_vlan(c.ctx, C.uint16_t(cfg.VLAN.ID), C.uint8_t(cfg.VLAN.Priority)); ret < 0 {
 		return fmt.Errorf("configure VLAN %d with priority %d failed: %d", cfg.VLAN.ID, cfg.VLAN.Priority, ret)
 	}
-	dscp := C.int(-1)
-	if cfg.DSCP.Chosen {
-		dscp = C.int(cfg.DSCP.Value)
-	}
-	if ret := C.rfc2544_set_dscp(c.ctx, dscp); ret < 0 {
+	if ret := C.rfc2544_set_dscp(c.ctx, cDSCP(cfg.DSCP)); ret < 0 {
 		return fmt.Errorf("configure DSCP %d failed: %d", cfg.DSCP.Value, ret)
 	}
-	if err := c.setPeer(cfg); err != nil {
+	C.rfc2544_clear_service_ways(c.ctx)
+	if err := c.setPeers(cfg); err != nil {
 		return err
 	}
 	if err := c.openPath(cfg, ccfg); err != nil {
@@ -151,6 +149,27 @@ func (c *Context) Configure(cfg *Config) error {
 	}
 	C.rfc2544_watch_link(c.ctx) // The link is back from any restart that Stem caused.
 	return nil
+}
+
+// taggedAnywhere says whether any of the test's frames carry a tag.
+func (c *Config) taggedAnywhere() bool {
+	return c.VLAN.Tagged() || slices.ContainsFunc(c.Services, func(way ServiceWay) bool { return way.VLANID != 0 })
+}
+
+// forService is the configuration of a test that sends this service alone.
+func (c *Config) forService(way ServiceWay) *Config {
+	service := *c
+	service.VLAN.ID, service.VLAN.Priority, service.VLAN.Source = way.VLANID, way.Priority, way.Source
+	service.DSCP = way.DSCP
+	return &service
+}
+
+// cDSCP is negative where nobody chose a value.
+func cDSCP(dscp modtypes.DSCP) C.int {
+	if !dscp.Chosen {
+		return -1
+	}
+	return C.int(dscp.Value)
 }
 
 // configureC lets go of the packet path when the new settings need another one.
@@ -170,6 +189,34 @@ func (c *Context) restart(change func()) {
 		return
 	}
 	c.card.Restart(c.port, change)
+}
+
+// setPeers finds the peer, and finds it again on the VLAN of each service: it may answer
+// there from another hardware address.
+func (c *Context) setPeers(cfg *Config) error {
+	if err := c.setPeer(cfg); err != nil {
+		return err
+	}
+	for _, way := range cfg.Services {
+		if err := c.setServiceWay(cfg.forService(way), way.ServiceID); err != nil {
+			return fmt.Errorf("service %d: %w", way.ServiceID, err)
+		}
+	}
+	return nil
+}
+
+func (c *Context) setServiceWay(cfg *Config, serviceID uint32) error {
+	peer, err := c.waitForPeer(cfg)
+	if err != nil {
+		return err
+	}
+	if ret := C.rfc2544_set_service_way(c.ctx, C.uint32_t(serviceID), (*C.uint8_t)(&peer.remoteMAC[0]),
+		(*C.uint8_t)(&peer.localIP[0]), (*C.uint8_t)(&peer.remoteIP[0]),
+		C.uint16_t(cfg.VLAN.ID), C.uint8_t(cfg.VLAN.Priority), cDSCP(cfg.DSCP)); ret < 0 {
+		return fmt.Errorf("configure VLAN %d, priority %d and DSCP %d failed: %d",
+			cfg.VLAN.ID, cfg.VLAN.Priority, cfg.DSCP.Value, ret)
+	}
+	return nil
 }
 
 func (c *Context) setPeer(cfg *Config) error {
@@ -284,13 +331,13 @@ func (c *Context) openPath(cfg *Config, ccfg *C.rfc2544_config_t) error {
 	if ret < 0 {
 		return fmt.Errorf("prepare the packet path: %w", syscall.Errno(-ret))
 	}
-	if cfg.VLAN.Tagged() && c.releaseTags == nil && !c.cardStripsTags {
+	if cfg.taggedAnywhere() && c.releaseTags == nil && !c.cardStripsTags {
 		if err := c.keepTags(cfg, ccfg); err != nil {
 			return err
 		}
 	}
 	if linkReturns(cfg) {
-		return c.setPeer(cfg)
+		return c.setPeers(cfg)
 	}
 	return nil
 }
@@ -466,20 +513,33 @@ func (c *Context) MarksSeen() modtypes.MarksSeen {
 	if c.ctx == nil {
 		return modtypes.MarksSeen{}
 	}
-	var cSeen C.marks_seen_t
-	C.rfc2544_get_marks_seen(c.ctx, &cSeen)
-	seen := modtypes.TagsSeen{Compared: uint64(cSeen.compared), Changed: uint64(cSeen.changed)}
-	seen.ChangedTo, seen.Inner = tagFromC(cSeen.changed_to.outer), tagFromC(cSeen.changed_to.inner)
-	return modtypes.MarksSeen{Tags: seen, DSCP: c.dscpSeen()}
+	var tags C.marks_seen_t
+	var dscp C.dscp_seen_t
+	C.rfc2544_get_marks_seen(c.ctx, &tags)
+	C.rfc2544_get_dscp_seen(c.ctx, &dscp)
+	return marksFromC(&tags, &dscp)
 }
 
-func (c *Context) dscpSeen() []modtypes.DSCPCount {
-	var cSeen C.dscp_seen_t
-	C.rfc2544_get_dscp_seen(c.ctx, &cSeen)
-	var seen []modtypes.DSCPCount
+// ServiceMarksSeen is MarksSeen for the frames of a service with marks of its own.
+func (c *Context) ServiceMarksSeen(serviceID uint32) modtypes.MarksSeen {
+	c.ctxMu.RLock()
+	defer c.ctxMu.RUnlock()
+	var tags C.marks_seen_t
+	var dscp C.dscp_seen_t
+	if c.ctx == nil || C.rfc2544_get_service_marks(c.ctx, C.uint32_t(serviceID), &tags, &dscp) < 0 {
+		return modtypes.MarksSeen{}
+	}
+	return marksFromC(&tags, &dscp)
+}
+
+func marksFromC(tags *C.marks_seen_t, dscp *C.dscp_seen_t) modtypes.MarksSeen {
+	seen := modtypes.MarksSeen{Tags: modtypes.TagsSeen{
+		Compared: uint64(tags.compared), Changed: uint64(tags.changed),
+		ChangedTo: tagFromC(tags.changed_to.outer), Inner: tagFromC(tags.changed_to.inner),
+	}}
 	for value := range uint8(modtypes.MaxDSCP + 1) {
-		if frames := uint64(cSeen.came_back[value]); frames > 0 {
-			seen = append(seen, modtypes.DSCPCount{Value: value, Frames: frames})
+		if frames := uint64(dscp.came_back[value]); frames > 0 {
+			seen.DSCP = append(seen.DSCP, modtypes.DSCPCount{Value: value, Frames: frames})
 		}
 	}
 	return seen
