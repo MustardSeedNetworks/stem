@@ -575,7 +575,9 @@ func (s *Server) finishPlanStep(
 		s.currentRunID = ""
 		s.currentModule = ""
 		s.testResult = s.planResult(result.Verdict, "Run plan failed")
-		logging.Error(
+		logging.Get().Log(
+			context.Background(),
+			s.testError.level(),
 			"Run plan step failed",
 			"suiteId",
 			s.runPlan.ID,
