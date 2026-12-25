@@ -3,7 +3,7 @@
 <!-- Translation of TEST_METHODS.md, sentence by sentence, for reports in Spanish.
      A native speaker has not checked it yet.
      It keeps the English names of the parts, which the report code reads.
-     English SHA-256: d1c3a062c4e0201548b5bc09645c118488d427081992cf74974b7484a03c7c15 -->
+     English SHA-256: c53e57db934b202b5854290240e86a5ad8551f0feaf17a6e3707acce77d4df57 -->
 
 Qué envía cada prueba de Stem, qué mide y qué significa su resultado. El texto en
 inglés, `TEST_METHODS.md`, es el original.
@@ -156,9 +156,9 @@ inglés, `TEST_METHODS.md`, es el original.
   tasa, promediado entre los ensayos. Su precisión es de una separación entre tramas
   más el tiempo que las tramas estuvieron en la tarjeta de red, que el resultado indica,
   por lo que una recuperación más corta aparece como aproximadamente 0.
-- **Verdict:** ninguno. RFC 2544 no fija ningún límite. Si el equipo que ejecuta Stem se
-  detuvo mientras el dispositivo se recuperaba, el ensayo se repite una vez. Si se detuvo
-  de nuevo, el resultado lo dice y no da ningún tiempo.
+- **Verdict:** ninguno. RFC 2544 no fija ningún límite. Si el equipo que ejecuta Stem hizo
+  una pausa mientras el dispositivo se recuperaba, el ensayo se repite una vez. Si vuelve
+  a ocurrir, el resultado lo dice y no da ningún tiempo.
 - **Not:** significativa para un dispositivo que reenvía a la tasa de línea: un solo
   puerto no puede sobrecargarlo, y el resultado lo dice.
 - **Standard:** RFC 2544, sección 26.5.

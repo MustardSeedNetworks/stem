@@ -77,16 +77,16 @@ export type RunError = Pick<Stats, 'errorMessage' | 'errorHint' | 'failure'>;
  */
 export function hostDelayMs(data: unknown): { mean: number; max: number } | null {
   if (!Array.isArray(data)) return null;
-  let share: { mean: number; max: number } | null = null;
-  for (const m of data) {
-    if (isRecord(m) && typeof m.hostMeanNs === 'number' && typeof m.hostMaxNs === 'number') {
-      share = {
-        mean: Math.max(share?.mean ?? 0, m.hostMeanNs / 1e6),
-        max: Math.max(share?.max ?? 0, m.hostMaxNs / 1e6),
-      };
-    }
-  }
-  return share;
+  const shares = data.flatMap((m) =>
+    isRecord(m) && typeof m.hostMeanNs === 'number' && typeof m.hostMaxNs === 'number'
+      ? [{ mean: m.hostMeanNs / 1e6, max: m.hostMaxNs / 1e6 }]
+      : [],
+  );
+  if (shares.length === 0) return null;
+  return {
+    mean: Math.max(...shares.map((s) => s.mean)),
+    max: Math.max(...shares.map((s) => s.max)),
+  };
 }
 
 function HostDelayNote({ data }: { data: unknown }): ReactElement | null {
