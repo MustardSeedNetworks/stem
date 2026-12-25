@@ -91,7 +91,10 @@ func (c deadLinkCard) SetStrips(_ string, strips bool) error {
 }
 
 func (c deadLinkCard) Link(string) (vlantags.Link, error) {
-	return vlantags.Link{Up: c.strips.Load()}, nil
+	if c.strips.Load() {
+		return vlantags.Link{Up: true}, nil
+	}
+	return vlantags.Link{Changes: 1}, nil
 }
 
 // The wait for a card's link takes up to 10 s. The status page and a stop must not take

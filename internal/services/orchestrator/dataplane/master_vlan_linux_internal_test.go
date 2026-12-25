@@ -81,6 +81,10 @@ type testCard struct {
 
 func (c testCard) Keep(ctx context.Context, _ string) (func(), error) { return c.keep(ctx) }
 
+func (c testCard) Restart(_ string, change func()) { change() }
+
+func (c testCard) WaitForLink(context.Context, string, func()) error { return nil }
+
 func (c testCard) LinkReturns(string) time.Duration { return max(time.Until(c.returns), 0) }
 
 func onVLAN(t *testing.T, vlan modtypes.VLAN) *Config {

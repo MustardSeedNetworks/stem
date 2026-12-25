@@ -273,6 +273,8 @@ type Server struct {
 	// readLink says what an interface's link carries. If nil, the system is asked;
 	// tests set it.
 	readLink func(iface string) linkspeed.Link
+	// lastLinks has what each interface's link was when it was last seen up.
+	lastLinks sync.Map
 }
 
 var (

@@ -142,6 +142,7 @@ func (s *Server) launchRun(target *runDevice, req TestStartRequest, by requester
 // while. The function it returns ends that for a plan of its own.
 func (s *Server) holdTags(plan *runPlan) func() {
 	plan.freeSources = map[string]bool{}
+	plan.stillAsFast = func(iface string) error { return s.stillAsFast(iface, plan.Link) }
 	plan.onLinkWait = func(waiting bool) {
 		s.statsMu.Lock()
 		defer s.statsMu.Unlock()

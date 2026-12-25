@@ -28,9 +28,10 @@ type VLAN struct {
 	// KeptByFarEnd says that the far end is known to send a tag back as it came. Without
 	// that, a change says nothing of the path.
 	KeptByFarEnd bool
-	// Card leaves the tags in the frames that the port receives. XDP would not see them
-	// otherwise, so where nobody can, and this is nil, a test uses AF_PACKET.
-	Card CardTags `json:"-"`
+	// Card is the port's card. It leaves the tags in the frames that the port receives: XDP
+	// would not see them otherwise, so a test on a VLAN uses AF_PACKET where this is nil.
+	// Without a tag it is asked only for restarts of the link.
+	Card PortCard `json:"-"`
 	// OnWait is told when a test begins and ends to wait for the port's link. It may be nil.
 	OnWait func(waiting bool) `json:"-"`
 	// FreeSources has the addresses that the run found free, so that each is asked for once
@@ -50,13 +51,18 @@ func (v VLAN) SetSourceFree() {
 
 func (v VLAN) sourceKey() string { return fmt.Sprintf("%d %s", v.ID, v.Source) }
 
-// CardTags decides whether a port's card takes VLAN tags out of the frames it receives.
-// Some cards restart their link when that changes.
-type CardTags interface {
+// PortCard is what Stem changes of a port's card, and knows of it. Some cards restart their
+// link when an XDP program comes or goes, or when they begin or stop to take VLAN tags out of
+// the frames they receive.
+type PortCard interface {
 	// Keep stops the card from doing so until release.
 	Keep(ctx context.Context, port string) (release func(), err error)
-	// LinkReturns is how much longer a restart that Keep or release caused may keep the
-	// port from its network, 0 for not at all.
+	// Restart runs change, and notes whether it restarted the link.
+	Restart(port string, change func())
+	// WaitForLink waits for a link that Stem restarted, and calls waits first if it has to.
+	WaitForLink(ctx context.Context, port string, waits func()) error
+	// LinkReturns is how much longer such a restart may keep the port from its network, 0
+	// for not at all.
 	LinkReturns(port string) time.Duration
 }
 

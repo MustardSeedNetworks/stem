@@ -285,15 +285,15 @@ func (dp *Dataplane) startSession() error {
 		return err
 	}
 	if dp.facts().Path != packetpath.PathXDP {
+		dp.unlocked(dp.waitForLink)
 		return nil
 	}
-	ctx, endWait := context.WithCancelCause(context.Background())
-	defer endWait(nil)
-	dp.endWait = endWait
-	dp.mu.Unlock()
-	release, err := dp.cfg.Tags.Keep(ctx, dp.cfg.Interface)
-	dp.mu.Lock()
-	dp.endWait = nil
+	var release func()
+	var err error
+	dp.unlocked(func(ctx context.Context) {
+		dp.waitForLink(ctx)
+		release, err = dp.cfg.Tags.Keep(ctx, dp.cfg.Interface)
+	})
 	if err == nil {
 		dp.releaseTags = release
 		return nil
@@ -311,12 +311,47 @@ func (dp *Dataplane) startSession() error {
 		return err
 	}
 	dp.carried = dp.carried.add(answered)
+	dp.unlocked(dp.waitForLink)
 	return nil
+}
+
+// unlocked runs wait without dp.mu, which the caller holds. A stop ends the wait's context.
+func (dp *Dataplane) unlocked(wait func(ctx context.Context)) {
+	ctx, endWait := context.WithCancelCause(context.Background())
+	defer endWait(nil)
+	dp.endWait = endWait
+	dp.mu.Unlock()
+	wait(ctx)
+	dp.mu.Lock()
+	dp.endWait = nil
+}
+
+// waitForLink waits for a restart of the link that Stem caused, so that a reflector that says
+// it runs can answer.
+func (dp *Dataplane) waitForLink(ctx context.Context) {
+	if dp.cfg.Tags == nil {
+		return
+	}
+	if err := dp.cfg.Tags.WaitForLink(ctx, dp.cfg.Interface, nil); err != nil && ctx.Err() == nil {
+		logging.Warn("the reflector runs on a port whose link did not come back",
+			"event", "reflector.link_dropped", "interface", dp.cfg.Interface, "error", err)
+	}
+}
+
+// restart runs change, over which the card may restart the port's link.
+func (dp *Dataplane) restart(change func()) {
+	if dp.cfg.Tags == nil {
+		change()
+		return
+	}
+	dp.cfg.Tags.Restart(dp.cfg.Interface, change)
 }
 
 func (dp *Dataplane) startC(forceAFPacket bool) error {
 	dp.ctx.config.force_packet = C.bool(forceAFPacket)
-	if rc := C.start_reflector(C.uintptr_t(uintptr(unsafe.Pointer(dp.ctx)))); rc < 0 {
+	var rc C.int
+	dp.restart(func() { rc = C.start_reflector(C.uintptr_t(uintptr(unsafe.Pointer(dp.ctx)))) })
+	if rc < 0 {
 		// reflector_start returns a negative errno, so an operator sees
 		// "operation not permitted" rather than a bare failure (stem#1231).
 		return fmt.Errorf("failed to start reflector: %w", syscall.Errno(-rc))
@@ -334,7 +369,7 @@ func (dp *Dataplane) answersInPlace() bool {
 // stopSession stops the C reflector and gives the card its setting back. The caller
 // holds dp.session, and dp.mu, which is released while the card changes.
 func (dp *Dataplane) stopSession() {
-	C.stop_reflector(C.uintptr_t(uintptr(unsafe.Pointer(dp.ctx))))
+	dp.restart(func() { C.stop_reflector(C.uintptr_t(uintptr(unsafe.Pointer(dp.ctx)))) })
 	if release := dp.releaseTags; release != nil {
 		dp.releaseTags = nil
 		dp.mu.Unlock()

@@ -3,34 +3,24 @@
 package api
 
 import (
-	"errors"
-	"strings"
 	"testing"
 
-	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 
-	"github.com/MustardSeedNetworks/stem/internal/linkspeed"
 	"github.com/MustardSeedNetworks/stem/internal/vlantags"
 )
 
 // strippingCard takes tags out of received frames until it is told not to.
 type strippingCard struct {
-	keeps    bool
-	changes  int
-	restarts bool // Whether the link restarts over a change.
+	keeps   bool
+	changes int
 }
 
 func (c *strippingCard) Virtual(string) (bool, error)           { return false, nil }
 func (c *strippingCard) Strips(string) (bool, error)            { return !c.keeps, nil }
 func (c *strippingCard) StripsServiceTags(string) (bool, error) { return false, nil }
 func (c *strippingCard) Address(string) (string, error)         { return "02:00:00:00:00:01", nil }
-func (c *strippingCard) Link(string) (vlantags.Link, error) {
-	if c.restarts {
-		return vlantags.Link{Up: true, Changes: c.changes}, nil
-	}
-	return vlantags.Link{Up: true}, nil
-}
+func (c *strippingCard) Link(string) (vlantags.Link, error)     { return vlantags.Link{Up: true}, nil }
 
 func (c *strippingCard) SetStrips(_ string, strips bool) error {
 	c.keeps = !strips
@@ -80,29 +70,6 @@ func TestARunOrACampaignChangesTheCardOnce(t *testing.T) {
 	active.tags.End()
 	if card.keeps || card.changes != 4 {
 		t.Errorf("after the campaign: keeps %v after %d changes, want it as before after 4", card.keeps, card.changes)
-	}
-}
-
-// After a test the card may restart its link once more. Nobody has to connect a cable then.
-func TestALinkThatStemRestartedIsNoMissingCable(t *testing.T) {
-	s := newTestServer(t)
-	s.readLink = func(string) linkspeed.Link { return linkspeed.Link{Down: true} }
-	card := &strippingCard{restarts: true}
-	s.vlanTags = vlantags.NewWith(s.dataDir, securedir.Options{}, card)
-	hintNow := func() string {
-		_, err := s.linkSpeed("eth0")
-		refusal, ok := errors.AsType[*apierr.Error](err)
-		if !ok {
-			t.Fatalf("error %v, want a refusal", err)
-		}
-		return refusal.Hint
-	}
-	if hint := hintNow(); !strings.Contains(hint, "Connect its cable") {
-		t.Errorf("without a restart: %q", hint)
-	}
-	runSteps(t, s, requester{}, 1)
-	if hint := hintNow(); !strings.Contains(hint, "in a few seconds") {
-		t.Errorf("after a restart: %q", hint)
 	}
 }
 

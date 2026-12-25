@@ -362,7 +362,7 @@
     "etaSeconds": "~{{count}}s",
     "etaMinutes": "~{{count}}m",
     "stepOf": "Step {{current}} of {{total}}",
-    "waitingForLink": "Waiting for the port's link: changing the network card's VLAN setting can restart it, and a switch may take 30 seconds to let the port in again."
+    "waitingForLink": "Waiting for the port's link: some network cards restart it when Stem changes one of their settings, and a switch may take 30 seconds to let the port in again."
   },
   "license": {
     "gated": {

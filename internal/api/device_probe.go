@@ -32,9 +32,11 @@ const (
 	probeFrames     = 5
 	probeIntervalMs = 100
 
-	// probeTimeout ends a probe that hangs, before the HTTP answer to it is cut
-	// off (HTTPWriteTimeout).
-	probeTimeout = 20 * time.Second
+	// probeTimeout ends a probe that hangs. After a test the card may restart the link, and a
+	// switch then holds the port for up to 40 seconds.
+	probeTimeout = time.Minute
+	// probeAnswerWithin is when the HTTP answer to a probe is cut off.
+	probeAnswerWithin = 2 * probeTimeout
 )
 
 // ProbeAnswer is what a probe found.
@@ -90,6 +92,9 @@ func (s *Server) handleDeviceProbe(w http.ResponseWriter, r *http.Request) {
 	if s.updateWaits() {
 		writeError(w, r, errUpdateWaits)
 		return
+	}
+	if err = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(probeAnswerWithin)); err != nil {
+		logging.Debug("the answer to a probe keeps the usual time limit", "error", err)
 	}
 	by := s.startedBy(r)
 	saved, err := s.runDeviceOf(target.ID)
@@ -176,9 +181,7 @@ func (s *Server) identify(
 		Answer: ProbeNoAnswer, Message: failure.Message, Hint: failure.Hint, ProbedAt: time.Now(),
 	}
 	// One that could not be reached may answer later. Any other has answered.
-	_, refused := errors.AsType[*refsession.RefusedError](err)
-	_, unanswered := errors.AsType[*unansweredError](err)
-	if refused || unanswered || errors.Is(err, refsession.ErrOtherReflector) {
+	if hasAnswered(err) {
 		found.Answer = ProbeFailed
 	}
 	return state, found

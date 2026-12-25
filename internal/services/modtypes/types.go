@@ -81,6 +81,8 @@ type TestConfig struct {
 	FrameSize uint32
 	// VLAN is the tag on every frame. FrameSize counts it.
 	VLAN VLAN
+	// PacketSocket sends without XDP. That is slower, and never restarts the port's link.
+	PacketSocket bool
 	// FrameMix, when set, replaces FrameSize with one mixed-size stream.
 	FrameMix []FrameMixEntry
 	Duration int

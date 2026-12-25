@@ -4,42 +4,127 @@ package vlantags
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"sync"
 	"time"
 )
 
-// restart is a change of the setting, over which the link may have restarted.
+// restart is one of the link that Stem caused itself.
 type restart struct {
-	changes int // Link.Changes before it
+	back    bool // the link has come up since
+	changes int  // Link.Changes when it did, and until then when it went down
 	at      time.Time
 }
 
-// LinkReturns is how much longer a restart of the link that this keeper caused may keep the
-// port from its network, 0 for not at all.
-func (k *Keeper) LinkReturns(iface string) time.Duration {
-	k.mu.Lock()
-	last, changed := k.restarts[iface]
-	k.mu.Unlock()
-	left := linkForwards - time.Since(last.at)
-	if !changed || left <= 0 {
-		return 0
+// Restart runs change, which may restart the port's link, and notes it if it did. The drivers
+// take the link down before they return.
+func (k *Keeper) Restart(iface string, change func()) {
+	before, err := k.card.Link(iface)
+	change()
+	if err != nil {
+		return
 	}
-	if now, err := k.card.Link(iface); err != nil || now.Changes == last.changes {
-		return 0
+	// Down for another reason, it has nothing to come back to.
+	if !before.Up && !k.awaited(iface) {
+		return
 	}
-	return left
-}
-
-// noteChange is called when the setting is about to change, and when the link has settled.
-func (k *Keeper) noteChange(iface string, before Link) {
-	returning := k.LinkReturns(iface) > 0
+	now, err := k.card.Link(iface)
+	if err != nil || now.Changes == before.Changes {
+		return
+	}
 	k.mu.Lock()
 	defer k.mu.Unlock()
-	changes := before.Changes
-	if returning {
-		changes = k.restarts[iface].changes
+	k.restarts[iface] = restart{changes: now.Changes, at: time.Now()}
+}
+
+// awaited reports whether the link is still to come back from a restart.
+func (k *Keeper) awaited(iface string) bool {
+	last, noted := k.lastRestart(iface)
+	return noted && !last.back
+}
+
+func (k *Keeper) lastRestart(iface string) (restart, bool) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	last, noted := k.restarts[iface]
+	return last, noted
+}
+
+// WaitForLink waits until the port's link is back from a restart that Stem caused, and calls
+// waits first if it has to. A link that is down for another reason is not waited for.
+func (k *Keeper) WaitForLink(ctx context.Context, iface string, waits func()) error {
+	last, noted := k.lastRestart(iface)
+	if !noted || last.back {
+		return nil
 	}
-	k.restarts[iface] = restart{changes: changes, at: time.Now()}
+	late := last.at.Add(linkReturns)
+	if link, err := k.card.Link(iface); err == nil && !link.Up && waits != nil && time.Now().Before(late) {
+		waits()
+	}
+	link, err := k.settle(ctx, iface, late)
+	// It did come back, while nobody waited, and fell for another reason.
+	fellAgain := errors.Is(err, ErrLinkDropped) && link.Changes != last.changes
+	if err != nil && !fellAgain {
+		return err // Whoever waits next finds the same restart.
+	}
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	switch {
+	case k.restarts[iface] != last: // Restarted once more meanwhile.
+	case fellAgain:
+		delete(k.restarts, iface)
+	default:
+		back := time.Now()
+		if back.After(late) {
+			back = late // Nobody saw when.
+		}
+		k.restarts[iface] = restart{back: true, changes: link.Changes, at: back}
+	}
+	return nil
+}
+
+// settle waits until the link is up and has not changed for a moment.
+func (k *Keeper) settle(ctx context.Context, iface string, deadline time.Time) (Link, error) {
+	last, since := Link{Changes: -1}, time.Now()
+	ticker := time.NewTicker(linkPoll)
+	defer ticker.Stop()
+	for {
+		now, err := k.card.Link(iface)
+		if err != nil {
+			return now, err
+		}
+		if now != last {
+			last, since = now, time.Now()
+		}
+		if now.Up && time.Since(since) >= linkSettled {
+			return now, nil
+		}
+		if !now.Up && !time.Now().Before(deadline) {
+			return now, ErrLinkDropped
+		}
+		select {
+		case <-ctx.Done():
+			return now, fmt.Errorf("wait for the link: %w", context.Cause(ctx))
+		case <-ticker.C:
+		}
+	}
+}
+
+// LinkReturns is how much longer a restart of the link that Stem caused may keep the port
+// from its network, 0 for not at all. A link that fell again since is not Stem's doing.
+func (k *Keeper) LinkReturns(iface string) time.Duration {
+	last, noted := k.lastRestart(iface)
+	if !noted {
+		return 0
+	}
+	if !last.back {
+		return max(time.Until(last.at.Add(linkReturns+linkForwards)), 0)
+	}
+	if now, err := k.card.Link(iface); err != nil || now.Changes != last.changes {
+		return 0
+	}
+	return max(time.Until(last.at.Add(linkForwards)), 0)
 }
 
 // Hold keeps the tags of the ports it is asked for until it ends, so that the steps of a run

@@ -4,6 +4,7 @@ package api
 
 import (
 	"cmp"
+	"context"
 	"errors"
 	"fmt"
 	"math"
@@ -24,6 +25,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 	"github.com/MustardSeedNetworks/stem/internal/services/servicetest"
 	"github.com/MustardSeedNetworks/stem/internal/services/trafficgen"
+	"github.com/MustardSeedNetworks/stem/internal/vlantags"
 )
 
 // linkCheckEvery is how often a run looks whether its link is still as fast.
@@ -108,7 +110,7 @@ func (s *Server) linkSpeed(iface string) (linkspeed.Speed, error) {
 			"The link speeds entered on this computer could not be read.",
 			"Check the service log (`stem logs`) for the cause, then start again.")
 	}
-	link := s.link(iface)
+	link := s.linkOrLast(iface)
 	speed := linkspeed.Of(link, entered[iface])
 	if speed.Mbps == 0 {
 		if link.Down && s.vlanTags.LinkReturns(iface) > 0 {
@@ -119,11 +121,27 @@ func (s *Server) linkSpeed(iface string) (linkspeed.Speed, error) {
 	return speed, nil
 }
 
-// linkReturning refuses to test on iface while its card restarts the link after a test on
-// a VLAN. Nobody has to connect anything.
+// linkOrLast is iface's link, or what it was while its card brings it back from a restart that
+// Stem caused. What starts then waits for it.
+func (s *Server) linkOrLast(iface string) linkspeed.Link {
+	link := s.link(iface)
+	if !link.Down {
+		s.lastLinks.Store(iface, link)
+		return link
+	}
+	if last, ok := s.lastLinks.Load(iface); ok && s.vlanTags.LinkReturns(iface) > 0 {
+		if known, isLink := last.(linkspeed.Link); isLink {
+			return known
+		}
+	}
+	return link
+}
+
+// linkReturning refuses to test on iface, whose speed nobody read before its card restarted
+// the link. Nobody has to connect anything.
 func linkReturning(iface string) error {
 	return apierr.Invalid("linkSpeed",
-		fmt.Sprintf("The link of interface %s is coming back: its card restarts it after a test on a VLAN.", iface),
+		fmt.Sprintf("The link of interface %s is coming back: Stem changed a setting of its card.", iface),
 		"Start again in a few seconds.",
 	).WithCause(errLinkSpeed)
 }
@@ -273,6 +291,21 @@ func fellTo(from linkspeed.Speed, mbps float64) error {
 	))
 }
 
+// linkIsBack waits for iface's link if Stem restarted it. waits may be nil.
+func (s *Server) linkIsBack(ctx context.Context, iface string, waits func(waiting bool)) error {
+	told := false
+	err := s.vlanTags.WaitForLink(ctx, iface, func() {
+		if waits != nil {
+			told = true
+			waits(true)
+		}
+	})
+	if told {
+		waits(false)
+	}
+	return err
+}
+
 // stillAsFast reads the link again before anything more is sent on it, and ends the run
 // when it carries less than the run paces against.
 func (s *Server) stillAsFast(iface string, paced linkspeed.Speed) error {
@@ -284,6 +317,21 @@ func (s *Server) stillAsFast(iface string, paced linkspeed.Speed) error {
 		return fellTo(paced, now.Mbps)
 	}
 	return nil
+}
+
+// checkedCard reads the port's speed again whenever its link is back. A test's own packet path
+// may have restarted it, and it may come back slower than what the test paces against.
+type checkedCard struct {
+	*vlantags.Hold
+
+	stillAsFast func(iface string) error
+}
+
+func (c checkedCard) WaitForLink(ctx context.Context, iface string, waits func()) error {
+	if err := c.Hold.WaitForLink(ctx, iface, waits); err != nil {
+		return err
+	}
+	return c.stillAsFast(iface)
 }
 
 // unjudged takes every verdict and every mark out of response: its figures are of two different links,

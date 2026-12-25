@@ -34,6 +34,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 	"github.com/MustardSeedNetworks/stem/internal/services/orchestrator/dataplane"
 	"github.com/MustardSeedNetworks/stem/internal/tcptest"
+	"github.com/MustardSeedNetworks/stem/internal/vlantags"
 )
 
 // broadcastReflector answers broadcast frames only in the session it was given.
@@ -234,7 +235,7 @@ func runPaired(t *testing.T, testType, iface string, code, at pairing.Code) (*co
 		t.Fatal(err)
 	}
 	paired := pairing.DevicePairing{Fingerprint: code.Fingerprint, Port: port, Secret: code.Secret}
-	s := &Server{dialFrom: tcptest.Dialer}
+	s := &Server{dialFrom: tcptest.Dialer, vlanTags: vlantags.New(t.TempDir(), securedir.Options{})}
 	if testType == certify.TestRFC2889Broadcast {
 		s.dialFrom = fromAnywhere // The reflector is on loopback, which has no MAC address.
 	}
