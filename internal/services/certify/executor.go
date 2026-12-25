@@ -235,12 +235,16 @@ func criteria(testType string, cfg *modtypes.TestConfig) modtypes.Criteria {
 }
 
 // BroadcastTestTime is the longest a broadcast test of one frame size can take: a
-// search that halves the load to within 1 %, a trial at line rate, and the
-// latency frames.
+// search that halves the load to within 1 %, a trial at line rate, every trial that
+// can run again, and the latency frames. The session with the reflector ends with it.
 func BroadcastTestTime(cfg *modtypes.TestConfig) time.Duration {
-	const trials, settleSec, latencySec = 9, 5, 30
+	const (
+		trials = 9
+		// repeats is SPOILED_REPEATS_PER_SEARCH in the engine.
+		repeats, settleSec, latencySec = 10, 5, 30
+	)
 	c := buildRFC2889Config(cfg)
-	return time.Duration(trials*(c.DurationSec+c.WarmupSec+settleSec)+latencySec) * time.Second
+	return time.Duration((trials+repeats)*(c.DurationSec+c.WarmupSec+settleSec)+latencySec) * time.Second
 }
 
 // tcpCriteria are the limits the operator gave: RFC 6349 has none of its own.

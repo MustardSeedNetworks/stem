@@ -5,7 +5,11 @@ package certify
 import (
 	"errors"
 	"math"
+	"os"
+	"regexp"
+	"strconv"
 	"testing"
+	"time"
 
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 	"github.com/MustardSeedNetworks/stem/internal/services/orchestrator/dataplane"
@@ -820,5 +824,27 @@ func TestExecuteDefaultSwitchCase(t *testing.T) {
 	_, err := exec.Execute("unknown_test", cfg)
 	if err == nil {
 		t.Error("Expected error for unknown test type")
+	}
+}
+
+// A reflector ends the session when the time asked for is over, so a trial that the engine
+// runs again must be in it.
+func TestABroadcastSessionLastsThroughEveryRepeat(t *testing.T) {
+	header, err := os.ReadFile("../../../include/rfc2544_internal.h")
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := regexp.MustCompile(`#define SPOILED_REPEATS_PER_SEARCH (\d+)`).FindSubmatch(header)
+	if found == nil {
+		t.Fatal("the engine's limit of repeats is not in the header")
+	}
+	repeats, err := strconv.Atoi(string(found[1]))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const search, atLineRate, trialSec, latencySec = 7, 1, 60 + defaultRFC2889WarmupSec, 1
+	needs := time.Duration((search+atLineRate+repeats)*trialSec+latencySec) * time.Second
+	if got := BroadcastTestTime(&modtypes.TestConfig{Duration: 60}); got <= needs {
+		t.Errorf("the session lasts %v, and the test can send for %v", got, needs)
 	}
 }
