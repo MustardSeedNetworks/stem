@@ -390,7 +390,10 @@ func TestAStepKeepsWhatASizeBeforeAnUnknownErrorSaid(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	why := notPassedBecause(runstore.Record{Result: kept})
+	why, step := notPassedBecause(runstore.Record{Result: kept}), s.testResult.Steps[0]
+	if step.Error != "frame size 64: too slow" || step.Failure != nil {
+		t.Errorf("the step says %q and %+v, want what the size said", step.Error, step.Failure)
+	}
 	if !strings.Contains(why.reason, "frame size 64: too slow") || why.failure != nil {
 		t.Errorf(
 			"a campaign gives %q and %+v, want what the size said, and no code that hides it",

@@ -636,7 +636,9 @@ func endStep(step *RunPlanStep, err error, measured *TestResultResponse) runFail
 	case why.Failure == nil:
 		step.Hint, step.Unreachable = why.Hint, why.Unreachable
 	case measured != nil:
-		step.Failure = codeOfResult(measured, why.Failure)
+		if step.Failure = codeOfResult(measured, why.Failure); step.Failure == nil {
+			step.Error = cmp.Or(measured.Error, why.Message)
+		}
 	}
 	return why
 }
