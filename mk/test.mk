@@ -217,6 +217,8 @@ ifeq ($(UNAME),Linux)
 		$(C_TEST_DATAPLANE_OBJS) $(C_FAKE_CLOCK_WRAPS) $(C_LDFLAGS) -lbpf
 	$(CC) $(CFLAGS) -o bin/test_search_host_loss tests/c/test_search_host_loss.c \
 		$(C_TEST_DATAPLANE_OBJS) $(C_FAKE_CLOCK_WRAPS) $(C_LDFLAGS) -lbpf
+	$(CC) $(CFLAGS) -o bin/test_slots_not_sent tests/c/test_slots_not_sent.c \
+		$(C_TEST_DATAPLANE_OBJS) $(C_FAKE_CLOCK_WRAPS) $(C_LDFLAGS) -lbpf
 	$(CC) $(CFLAGS) -o bin/test_host_explains tests/c/test_host_explains.c \
 		$(C_TEST_DATAPLANE_OBJS) $(C_FAKE_CLOCK_WRAPS) $(C_LDFLAGS) -lbpf
 	$(CC) $(CFLAGS) -o bin/test_repeat_short_step tests/c/test_repeat_short_step.c \

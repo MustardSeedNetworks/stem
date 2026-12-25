@@ -343,6 +343,14 @@ void pacing_note_sent(pacing_ctx_t *ctx, uint32_t frames, uint64_t wire_bytes)
     }
 }
 
+/** Note slots claimed whose frames the card did not take: neither sent nor sent later. */
+void pacing_note_refused(pacing_ctx_t *ctx, uint32_t frames)
+{
+    if (ctx) {
+        ctx->given_up_ns += frames * ((double)ctx->interval_ns + ctx->interval_frac);
+    }
+}
+
 /* Frames due at one per interval since from_ns, counting the one due then. */
 static uint32_t frames_due(uint64_t from_ns, uint64_t now, double interval_ns, uint32_t most)
 {
@@ -495,7 +503,8 @@ void pacing_get_stats(const pacing_ctx_t *ctx, uint64_t *delays, uint64_t *overr
 
 /**
  * Frames that were due since the last reset and that the pacer neither sent nor still
- * owes: the host was held up, or they would have waited at the card. They are not lost.
+ * owes: the host was held up, the card did not take them, or they would have waited
+ * there. They are not lost.
  */
 uint64_t pacing_frames_given_up(const pacing_ctx_t *ctx)
 {

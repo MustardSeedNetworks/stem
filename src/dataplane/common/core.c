@@ -113,6 +113,7 @@ double        pacing_rate_pct(const pacing_ctx_t *ctx);
 uint32_t      pacing_wait(pacing_ctx_t *ctx, uint32_t max, uint64_t *now_ns);
 void          pacing_note_waiting(pacing_ctx_t *ctx, uint64_t wire_bytes);
 void          pacing_note_sent(pacing_ctx_t *ctx, uint32_t frames, uint64_t wire_bytes);
+void          pacing_note_refused(pacing_ctx_t *ctx, uint32_t frames);
 void          pacing_record_tx(pacing_ctx_t *ctx, uint32_t packets, uint32_t bytes);
 void          pacing_get_rate(const pacing_ctx_t *ctx, double *pps, double *mbps);
 void          pacing_reset(pacing_ctx_t *ctx);
@@ -358,6 +359,9 @@ int send_burst(const rfc2544_ctx_t *ctx, worker_ctx_t *wctx, struct pacing_ctx *
                packet_t *pkts, uint32_t count)
 {
     const int sent = ctx->platform->send_batch(wctx, pkts, (int)count);
+    if (sent < (int)count) {
+        pacing_note_refused(pacer, count - (sent > 0 ? (uint32_t)sent : 0));
+    }
     if (sent > 0 && ctx->platform->tx_waiting) {
         pacing_note_sent(pacer, (uint32_t)sent, ctx->platform->tx_waiting(wctx));
     }
@@ -1718,6 +1722,7 @@ int run_outage_stream(rfc2544_ctx_t *ctx, uint32_t frame_size, const stream_plan
 
     while (now < end_ns && !ctx->cancel_requested) {
         if (out->changed_ns == 0 && now >= change_ns) {
+            out->first_offered_pct = pacing_rate_pct(s.pacer);
             pacing_set_rate(s.pacer, plan->second_rate_pct);
             pacing_reset(s.pacer);
             kernel_drops(ctx, wctx);
@@ -1966,12 +1971,12 @@ static int throughput_search(rfc2544_ctx_t *ctx, const imix_config_t *mix,
     /* Binary search for max throughput with 0% loss */
     double   low          = 0.0;
     double   high         = ctx->config.initial_rate_pct;
-    double   best_rate    = 0.0;
+    double   best_offered = 0.0; /* What the best trial offered, not what it was asked for */
     uint32_t iterations   = 0;
     uint64_t total_frames = 0;
     uint64_t total_recv   = 0;
 
-    /* What the wire actually carried at best_rate, and whether the generator
+    /* What the wire actually carried in the best trial, and whether the generator
      * could offer it at all. */
     double best_achieved_pps  = 0.0;
     double best_achieved_mbps = 0.0;
@@ -2031,7 +2036,7 @@ static int throughput_search(rfc2544_ctx_t *ctx, const imix_config_t *mix,
         if (demanded_pps > 0.0 &&
             trial.achieved_pps < demanded_pps * (1.0 - RFC2544_GENERATOR_TOLERANCE)) {
             generator_limited  = true;
-            best_rate          = current_rate;
+            best_offered       = trial.offered_rate_pct;
             best_achieved_pps  = trial.achieved_pps;
             best_achieved_mbps = trial.achieved_mbps;
             result->latency    = trial.latency;
@@ -2044,11 +2049,12 @@ static int throughput_search(rfc2544_ctx_t *ctx, const imix_config_t *mix,
         }
 
         /* Success - try higher rate */
-        best_rate          = current_rate;
+        best_offered       = trial.offered_rate_pct;
         low                = current_rate;
         best_achieved_pps  = trial.achieved_pps;
         best_achieved_mbps = trial.achieved_mbps;
-        rfc2544_log(LOG_DEBUG, "  Pass: loss=%.4f%%, new best=%.2f%%", trial.loss_pct, best_rate);
+        rfc2544_log(LOG_DEBUG, "  Pass: loss=%.4f%%, new best=%.2f%%", trial.loss_pct,
+                    best_offered);
 
         /* Store latency from best rate */
         result->latency = trial.latency;
@@ -2060,13 +2066,13 @@ static int throughput_search(rfc2544_ctx_t *ctx, const imix_config_t *mix,
     generator_limited = generator_limited || high_unsettled;
 
     /* Store result. The reported rate is the best trial's own achieved figure;
-     * deriving it from best_rate reported the offered load as measured. */
+     * deriving it from the offered rate reported that load as measured. */
     result->frame_size        = mix->entry_count == 1 ? mix->entries[0].frame_size : 0;
     result->avg_frame_size    = imix_mean_frame_size(mix);
     result->max_rate_pps      = best_achieved_pps;
     result->max_rate_mbps     = best_achieved_mbps;
     result->max_rate_pct      = (max_pps > 0) ? (best_achieved_pps / (double)max_pps * 100.0) : 0.0;
-    result->offered_rate_pct  = best_rate;
+    result->offered_rate_pct  = best_offered;
     result->generator_limited = generator_limited;
     result->iterations        = iterations;
     result->frames_tested     = total_frames;

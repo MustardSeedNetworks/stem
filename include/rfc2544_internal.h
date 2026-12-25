@@ -360,8 +360,9 @@ typedef struct {
     uint64_t frames_returned;
     uint64_t changed_ns;          /* When the second rate began */
     uint64_t longest_send_gap_ns; /* Between sends, since then if it changed */
-    uint64_t host_drops;       /* Lost in the test master's own socket, since then if it changed */
-    bool     first_rate_short; /* The test master could not offer the first rate */
+    uint64_t host_drops;        /* Lost in the test master's own socket, since then if it changed */
+    double   first_offered_pct; /* Of the line, before the rate changed; 0 if it did not */
+    bool     first_rate_short;  /* The test master could not offer the first rate */
     outage_t outage;
 } stream_outcome_t;
 
