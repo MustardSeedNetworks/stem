@@ -150,6 +150,30 @@ func mustParse(t *testing.T, der []byte) *x509.Certificate {
 	return cert
 }
 
+func TestInstallCAWithACertificateOfTheOperators(t *testing.T) {
+	generated := privateCertDir(t)
+	writeSelfSignedCert(t, generated)
+	served, der := writeSelfSignedCert(t, t.TempDir())
+	t.Setenv(certFileEnv, served)
+	t.Setenv(keyFileEnv, filepath.Join(filepath.Dir(served), "site.key"))
+	locator := httpserver.Locator{Dir: generated}
+
+	printed, _, err := printFingerprint(t, locator)
+	if want := truststore.Fingerprint(mustParse(t, der)); err != nil || strings.TrimSpace(printed) != want {
+		t.Errorf("printed %q (%v), want the served certificate's %s", printed, err, want)
+	}
+	for _, args := range [][]string{nil, {"--new-certificate"}} {
+		var stderr bytes.Buffer
+		err = runInstallCA(args, locator, io.Discard, &stderr)
+		if err == nil || !strings.Contains(stderr.String(), served) {
+			t.Errorf("install-ca %v: %v; want it refused, naming %s", args, err, served)
+		}
+	}
+	if _, err = os.Stat(filepath.Join(generated, httpserver.DefaultCertFileName)); err != nil {
+		t.Errorf("--new-certificate deleted the generated certificate: %v", err)
+	}
+}
+
 func TestInstallCAIgnoresTheWorkingDirectory(t *testing.T) {
 	planted := t.TempDir()
 	if err := os.Mkdir(filepath.Join(planted, "certs"), 0o700); err != nil {

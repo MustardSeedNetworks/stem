@@ -5,6 +5,7 @@ package main
 import (
 	"bytes"
 	"errors"
+	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -59,6 +60,8 @@ func TestFollowService(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Setenv(dataDirEnv, tt.data)
 			t.Setenv(certsDirEnv, tt.certs)
+			t.Setenv(certFileEnv, "")
+			t.Setenv(keyFileEnv, "")
 			settings := func(service string) ([]string, error) {
 				if service != daemonconn.WindowsServiceName {
 					t.Errorf("asked for %q", service)
@@ -77,6 +80,35 @@ func TestFollowService(t *testing.T) {
 			}
 			if got := api.CertLocator().Resolve().Dir; tt.wantC != "" && got != tt.wantC {
 				t.Errorf("certificate directory = %q, want %q", got, tt.wantC)
+			}
+		})
+	}
+}
+
+func TestFollowServiceTakesBothCertificateFilesOrNeither(t *testing.T) {
+	pair := []string{"STEM_DATA_DIR=/moved", "STEM_TLS_CERT=/site.crt", "STEM_TLS_KEY=/site.key"}
+	for name, tt := range map[string]struct {
+		cert, key, certs  string
+		settings          []string
+		wantCert, wantKey string
+	}{
+		"the service's":                        {"", "", "", pair, "/site.crt", "/site.key"},
+		"the caller's":                         {"/own.crt", "/own.key", "", pair, "/own.crt", "/own.key"},
+		"the caller names one of them":         {"/own.crt", "", "", pair, "/own.crt", ""},
+		"the caller names a directory":         {"", "", "/own", pair, "", ""},
+		"the service has one, which is unused": {"", "", "", pair[:2], "", ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Setenv(dataDirEnv, "")
+			t.Setenv(certsDirEnv, tt.certs)
+			t.Setenv(certFileEnv, tt.cert)
+			t.Setenv(keyFileEnv, tt.key)
+			settings := func(string) ([]string, error) { return tt.settings, nil }
+			if err := followService([]string{"install-ca"}, settings, t.Output()); err != nil {
+				t.Fatal(err)
+			}
+			if cert, key := os.Getenv(certFileEnv), os.Getenv(keyFileEnv); cert != tt.wantCert || key != tt.wantKey {
+				t.Errorf("certificate %q and key %q, want %q and %q", cert, key, tt.wantCert, tt.wantKey)
 			}
 		})
 	}

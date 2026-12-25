@@ -125,6 +125,29 @@ func TestBackupCmdNamesACertificateItDoesNotTake(t *testing.T) {
 	}
 }
 
+func TestBackupCmdNamesTheOperatorsCertificateFiles(t *testing.T) {
+	stateDir(t)
+	inside, outside := filepath.Join(os.Getenv(dataDirEnv), "certs"), t.TempDir()
+	if err := os.MkdirAll(inside, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	cert, key := filepath.Join(inside, "site.crt"), filepath.Join(outside, "site.key")
+	for _, file := range []string{cert, key} {
+		if err := os.WriteFile(file, []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv(certFileEnv, cert)
+	t.Setenv(keyFileEnv, key)
+	var stdout bytes.Buffer
+	if err := backupCmd([]string{"-o", filepath.Join(t.TempDir(), "stem.tar.gz")}, &stdout, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(stdout.String(), key+" is not in it") || strings.Contains(stdout.String(), cert) {
+		t.Errorf("printed %q; want the key named, and not the certificate, which is in the archive", &stdout)
+	}
+}
+
 func TestBackupCmdNeverOverwrites(t *testing.T) {
 	stateDir(t)
 	archive := filepath.Join(t.TempDir(), "stem.tar.gz")

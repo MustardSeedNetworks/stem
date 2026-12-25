@@ -128,7 +128,7 @@ func checkServiceDataDir(args []string) error {
 // then refuses. It comes before anything in them is opened or made, the log included.
 func checkStartedByHand(dataDir string) error {
 	used := []string{dataDir, os.Getenv("STEM_LOG_FILE")}
-	if os.Getenv("STEM_TLS_CERT") == "" || os.Getenv("STEM_TLS_KEY") == "" {
+	if cert, _ := operatorPair(); cert == "" {
 		used = append(used, api.CertLocator().Resolve().Dir)
 	}
 	return packagedService().CheckByHand(hostservice.ByHand{
