@@ -331,6 +331,18 @@ describe('probing a device', () => {
     expect(result).toHaveTextContent('No privilege. Run setcap.');
   });
 
+  it("gives that reason in the page's language when it has a code", async () => {
+    await i18n.changeLanguage('es');
+    daemon.probe = () =>
+      probed({ answer: 'failed', message: 'English.', failure: { code: 'nothing_sent' } });
+    await open();
+    await userEvent.click(screen.getByTestId('device-probe-a'));
+    const { message, hint } = i18n.getResourceBundle('es', 'failures').nothing_sent;
+    const result = await within(row('a')).findByTestId('device-probe-result');
+    expect(result).toHaveTextContent(`${message} ${hint}`);
+    expect(result).not.toHaveTextContent('English.');
+  });
+
   it('probes one device at a time and can probe again after a refusal', async () => {
     let answer: (response: Response) => void = () => undefined;
     daemon.probe = () => new Promise((resolve) => (answer = resolve));

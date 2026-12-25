@@ -37,6 +37,7 @@ import {
   probeDevice,
   removeDevice,
 } from '../lib/devices';
+import { failureText } from '../lib/failureText';
 import { RefreshAction } from '../ui/PageActions';
 
 export function DevicesPage(): ReactElement {
@@ -390,7 +391,8 @@ function ProbeOutcome({ probe, paired }: { probe: DeviceProbe; paired: boolean }
   } else if (probe.answer === 'no_answer' && probe.failure && !(paired && probe.framesSent === 0)) {
     detail = t('devices.noAnswerHint');
   } else {
-    detail = [probe.message, probe.hint].filter(Boolean).join(' ');
+    const { message, hint } = failureText(probe.failure, probe);
+    detail = [message, hint].filter(Boolean).join(' ');
   }
   return (
     <div className="mt-1 flex flex-wrap items-center gap-2" data-testid="device-probe-result">

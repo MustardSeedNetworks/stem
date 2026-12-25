@@ -14,10 +14,12 @@ import { Card } from '@mustardseednetworks/ui-shared/Card';
 import { StatusPill } from '@mustardseednetworks/ui-shared/StatusPill';
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
+import { failureText } from '../lib/failureText';
 import { linkSpeedText } from '../lib/linkSpeedText';
 import { useModuleLabel } from '../lib/useModuleLabel';
 import { runOutcome, stepOutcome } from '../lib/verdict';
 import type { Stats, TestResult } from '../types/api';
+import type { RunPlanStep } from '../types/generated/test-result';
 import { ActionErrorNotice } from './ActionErrorNotice';
 import { DscpResultNote } from './DscpResultNote';
 import { TagNote } from './TagNote';
@@ -66,21 +68,40 @@ function HostLimitedWarning({
   );
 }
 
+/** Why the run failed, as the daemon's stats give it. */
+export type RunError = Pick<Stats, 'errorMessage' | 'errorHint' | 'failure'>;
+
 export interface TestResultsProps {
   testStatus: Stats['testStatus'];
   result: TestResult | null;
-  /** The next step for a failed run, from the daemon's stats. */
-  errorHint?: string | undefined;
+  runError?: RunError | undefined;
+}
+
+/** Why a test is no pass. A link that fell is no error, and is told as a remark. */
+function StepReason({ step }: { step: RunPlanStep }): ReactElement {
+  const error = failureText(step.error ? step.failure : undefined, { message: step.error });
+  const remark = failureText(step.error ? undefined : step.failure, {
+    message: step.result?.message,
+  });
+  return (
+    <>
+      {error.message ? (
+        <p className="mt-1 text-sm text-status-error-strong">{error.message}</p>
+      ) : null}
+      {remark.message ? <p className="mt-1 text-sm text-text-muted">{remark.message}</p> : null}
+    </>
+  );
 }
 
 export function TestResults({
   testStatus,
   result,
-  errorHint,
+  runError = {},
 }: TestResultsProps): ReactElement | null {
   const { t } = useTranslation('common');
   const moduleLabel = useModuleLabel();
   if (!result) {
+    const failed = failureText(runError.failure, { hint: runError.errorHint });
     // A run that has begun but has no result yet: what is happening, in one
     // sentence. Idle has nothing to say, so it renders nothing.
     switch (testStatus) {
@@ -96,8 +117,8 @@ export function TestResults({
         return (
           <ActionErrorNotice
             error={{
-              message: t('results.placeholder.error'),
-              ...(errorHint ? { hint: errorHint } : {}),
+              message: failed.message ?? t('results.placeholder.error'),
+              ...(failed.hint ? { hint: failed.hint } : {}),
             }}
           />
         );
@@ -107,6 +128,7 @@ export function TestResults({
   }
 
   const outcome = runOutcome(t, result);
+  const error = failureText(result.failure, { message: result.error, hint: runError.errorHint });
 
   return (
     <Card
@@ -127,10 +149,10 @@ export function TestResults({
 
       <HostLimitedWarning data={result.data} className="mt-3" />
 
-      {result.error ? (
+      {error.message ? (
         <ActionErrorNotice
           className="mt-3"
-          error={{ message: result.error, ...(errorHint ? { hint: errorHint } : {}) }}
+          error={{ message: error.message, ...(error.hint ? { hint: error.hint } : {}) }}
         />
       ) : null}
 
@@ -152,12 +174,7 @@ export function TestResults({
                   {...stepOutcome(t, { status: step.status, verdict: step.result?.verdict })}
                 />
               </div>
-              {step.error ? (
-                <p className="mt-1 text-sm text-status-error-strong">{step.error}</p>
-              ) : null}
-              {step.result?.message ? (
-                <p className="mt-1 text-sm text-text-muted">{step.result.message}</p>
-              ) : null}
+              <StepReason step={step} />
               {step.result?.farEndUnchecked ? (
                 <p className="mt-1 text-sm text-text-muted">{t('link.farEndUnchecked')}</p>
               ) : null}

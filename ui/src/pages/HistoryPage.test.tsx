@@ -6,6 +6,7 @@ import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import inconclusiveRuns from '../../../tests/fixtures/inconclusive-runs.json';
+import i18n from '../i18n';
 import { historyToCsv } from '../lib/history-export';
 import { fetchRuns } from '../lib/runHistory';
 import { PageActionsSlotContext } from '../ui/PageActions';
@@ -93,8 +94,9 @@ beforeEach(() => {
   daemon = new FakeRunHistory([noVerdict, passed, failed]);
 });
 
-afterEach(() => {
+afterEach(async () => {
   cleanup();
+  await i18n.changeLanguage('en');
   vi.restoreAllMocks();
 });
 
@@ -257,6 +259,37 @@ describe('HistoryPage — list + detail', () => {
     expect(csv).toContain('NOT JUDGED');
     expect(csv).toContain(why);
     expect(csv).toContain('0.125');
+  });
+
+  it("gives the reasons of a run in the page's language", async () => {
+    const failure = { code: 'no_return' };
+    daemon.runs = [
+      storedRun({
+        id: 'silent',
+        testType: 'udp_probe',
+        status: 'error',
+        verdict: 'error',
+        error: 'English.',
+        failure,
+        result: {
+          status: 'error',
+          steps: [
+            {
+              testType: 'udp_probe',
+              module: 'measure',
+              status: 'failed',
+              error: 'English.',
+              failure,
+            },
+          ],
+        },
+      }),
+    ];
+    await i18n.changeLanguage('es');
+    await renderHistory();
+    const { message } = i18n.getResourceBundle('es', 'failures').no_return;
+    await waitFor(() => expect(within(detail()).getAllByText(message)).toHaveLength(2));
+    expect(detail()).not.toHaveTextContent('English.');
   });
 
   it('shows each test of the run with its verdict, limits and measurements', async () => {

@@ -17,6 +17,7 @@ import (
 	"golang.org/x/text/language"
 
 	"github.com/MustardSeedNetworks/stem/internal/i18n"
+	"github.com/MustardSeedNetworks/stem/internal/report"
 )
 
 // everyFailure is one of each, made as Stem makes it.
@@ -110,6 +111,9 @@ func checkText(t *testing.T, lang string, failure i18n.Failure, text i18n.Text) 
 	t.Helper()
 	if text.Message == "" || text.Hint == "" {
 		t.Errorf("%s: %s lacks a message or a hint: %+v", lang, failure.Code, text)
+	}
+	if strange := report.Unprintable(text.Message + text.Hint); len(strange) > 0 {
+		t.Errorf("%s: the texts of %s have characters that a report cannot print: %q", lang, failure.Code, strange)
 	}
 	named := map[string]bool{}
 	for _, found := range regexp.MustCompile(`\{\{(\w+)`).FindAllStringSubmatch(text.Message+text.Hint, -1) {

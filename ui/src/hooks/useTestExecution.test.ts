@@ -75,10 +75,14 @@ describe('resolveTestResult', () => {
   it('preserves the daemon error reported by stats when the result omits it', async () => {
     const result = await resolveTestResult(
       jsonResponse(200, { testType: 'rfc2544_latency', module: 'benchmark', status: 'error' }),
-      'Latency measurement failed',
+      { errorMessage: 'Latency measurement failed', failure: { code: 'no_return' } },
     );
 
-    expect(result).toMatchObject({ verdict: 'error', error: 'Latency measurement failed' });
+    expect(result).toMatchObject({
+      verdict: 'error',
+      error: 'Latency measurement failed',
+      failure: { code: 'no_return' },
+    });
   });
 
   // The endpoint answers mid-run too. Pinning a running run as "the result"

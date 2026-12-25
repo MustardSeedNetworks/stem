@@ -37,6 +37,7 @@ var locales embed.FS
 // remembered, and the report refused, so none is ever signed with a gap in it.
 type texts struct {
 	language Language
+	locale   language.Tag
 	words    map[string]string
 	methods  *methods
 	printer  *message.Printer
@@ -56,7 +57,7 @@ func newTexts(in Language) (*texts, error) {
 	if err != nil {
 		return nil, err
 	}
-	t := &texts{language: in, methods: parseMethods(source), printer: message.NewPrinter(tag)}
+	t := &texts{language: in, locale: tag, methods: parseMethods(source), printer: message.NewPrinter(tag)}
 	if err = json.Unmarshal(data, &t.words); err != nil {
 		return nil, fmt.Errorf("read the %s report texts: %w", in, err)
 	}

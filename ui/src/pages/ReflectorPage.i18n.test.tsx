@@ -184,6 +184,21 @@ describe('ReflectorPage — real locale copy', () => {
     expect(screen.queryByText('Todo correcto')).toBeNull();
   });
 
+  it('words the failure of a stopped reflector and its next step', async () => {
+    await i18n.changeLanguage('es');
+    renderPage({
+      testStatus: 'error',
+      errorMessage: 'English.',
+      errorHint: 'English hint.',
+      failure: { code: 'not_promiscuous' },
+    });
+
+    const { message, hint } = i18n.getResourceBundle('es', 'failures').not_promiscuous;
+    expect(screen.getByText(message)).toBeInTheDocument();
+    expect(screen.getByText(hint)).toBeInTheDocument();
+    expect(screen.queryByText(/^English/)).toBeNull();
+  });
+
   it('translates the status value, which was rendered straight from the API', async () => {
     await i18n.changeLanguage('es');
     renderPage({ testStatus: 'cancelled' });

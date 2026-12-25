@@ -235,7 +235,13 @@ func (t *texts) deviceTests(entry *deviceReport, record runstore.Record) error {
 func (t *texts) deviceVerdict(d campaign.DeviceResult) *report.Verdict {
 	reason := ""
 	if d.Verdict != modtypes.VerdictPass {
-		reason = t.recordedReason(d.Reason)
+		reason = t.reasonFor(d.Failure, d.Reason)
+		if d.State == campaign.NotRun && d.Failure != nil {
+			reason = t.nextStep(*d.Failure, reason)
+		}
+		if _, known := t.methods.tests[d.FailedTest]; known && d.Failure != nil {
+			reason = t.say("reason.test", "test", t.say("test."+d.FailedTest), "reason", reason)
+		}
 	}
 	verdict := t.verdict(d.Verdict, statusCompleted, reason)
 	if d.State == campaign.Tested {
