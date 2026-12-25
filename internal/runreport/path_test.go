@@ -66,6 +66,10 @@ func TestTheReportSaysWhichPathEachTestTook(t *testing.T) {
 			},
 			true,
 		},
+		"no path recorded": {
+			[]*packetpath.PacketPath{nil, nil},
+			[]string{"Packet path in the test computer: Not recorded\n"}, false,
+		},
 		"a test without one": {
 			[]*packetpath.PacketPath{xdpPath(), nil},
 			[]string{"Packet path in the test computer: XDP (native, zero-copy)\n"},

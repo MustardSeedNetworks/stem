@@ -86,6 +86,13 @@ describe('the packet path of a test', () => {
     );
   });
 
+  it('says nothing for a run that recorded no path', () => {
+    show([undefined, undefined]);
+    expect(screen.getAllByTestId(/^run-plan-result-/)).toHaveLength(2);
+    expect(lines()).toHaveLength(0);
+    expect(screen.queryByTestId('paths-differ')).toBeNull();
+  });
+
   it('is left out for a test whose path is not known', () => {
     show([undefined, xdp]);
     expect(lines()).toHaveLength(1);
