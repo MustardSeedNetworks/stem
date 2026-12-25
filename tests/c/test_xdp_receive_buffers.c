@@ -400,6 +400,22 @@ TEST(a_test_that_gives_up_xdp_has_the_program_taken_off)
     rfc2544_cleanup(ctx);
 }
 
+/* Somebody with root takes the program off while the test runs. */
+TEST(a_program_that_is_taken_off_during_the_test_is_noticed)
+{
+    fresh_port();
+    rfc2544_ctx_t *ctx = NULL;
+    ASSERT_EQ(0, rfc2544_init(&ctx, "lo"));
+    ASSERT_TRUE(!rfc2544_program_removed(ctx));
+    ASSERT_EQ(0, configure_test(ctx, 49152, false));
+    ASSERT_TRUE(!rfc2544_program_removed(ctx));
+    ours_is_attached = false;
+    ASSERT_TRUE(rfc2544_program_removed(ctx));
+    (void)configure_test(ctx, 49152, true);
+    ASSERT_TRUE(!rfc2544_program_removed(ctx)); /* AF_PACKET has none */
+    rfc2544_cleanup(ctx);
+}
+
 int main(void)
 {
     TEST_SUITE("The start of a test on AF_XDP (D-STEM-205, D-STEM-208)");
@@ -410,6 +426,7 @@ int main(void)
     RUN_TEST(the_program_outlives_its_owner_for_a_test_that_is_open);
     RUN_TEST(a_test_goes_on_after_its_run_has_ended);
     RUN_TEST(a_test_that_gives_up_xdp_has_the_program_taken_off);
+    RUN_TEST(a_program_that_is_taken_off_during_the_test_is_noticed);
     TEST_SUMMARY();
     return TEST_EXIT_STATUS();
 }

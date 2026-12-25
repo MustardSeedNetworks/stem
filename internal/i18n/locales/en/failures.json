@@ -171,6 +171,10 @@
     "message": "This computer's link did not come back after Stem changed a setting of its network card.",
     "hint": "Check the cable and the port that it is connected to, then run the test again."
   },
+  "program_removed": {
+    "message": "The test was not measured, because of this computer: Stem's XDP program was taken off the port while the test ran.",
+    "hint": "The result says nothing about the device. Find out whether another program or administrator of this computer removes XDP programs, then run the tests again."
+  },
   "no_link": {
     "message": "This computer's port still had no link after {{seconds}} s, so the next test did not start.",
     "hint": "Check the cable and the port that it is connected to, then run the tests again."
