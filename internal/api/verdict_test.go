@@ -353,13 +353,13 @@ func verdictCases() map[string]verdictCase {
 			ungraded: &dp.RecoveryResultCLI{
 				ThroughputPct: 80, OverloadRatePct: 88, FramesReceived: 900, RecoveryTimeMs: 40, Trials: 1,
 			},
-			silent: &dp.RecoveryResultCLI{}, unheard: &dp.RecoveryResultCLI{ThroughputPct: 80},
+			silent: &dp.RecoveryResultCLI{}, unheard: noReturn,
 		},
 		"rfc2544_reset": {
 			ungraded: &dp.ResetResultCLI{
 				ThroughputPct: 80, FramesReceived: 900, ResetSeen: true, Resumed: true, LongestGapMs: 4000,
 			},
-			silent: &dp.ResetResultCLI{ThroughputPct: 80}, unheard: &dp.ResetResultCLI{ThroughputPct: 80},
+			silent: &dp.ResetResultCLI{ThroughputPct: 80}, unheard: noReturn,
 		},
 		"y1564_config": {
 			passed: y1564Config(true), missed: y1564Config(false),

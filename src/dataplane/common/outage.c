@@ -189,7 +189,7 @@ int rfc2544_back_to_back_test(rfc2544_ctx_t *ctx, uint32_t frame_size, uint32_t 
 /* The highest rate the device forwards without loss, in percent of line rate.
  * Sections 26.5 and 26.6 both begin by determining it. */
 static int find_throughput(rfc2544_ctx_t *ctx, uint32_t frame_size, double *throughput_pct,
-                           bool *generator_limited)
+                           bool *generator_limited, bool *unanswered)
 {
     throughput_result_t result;
     uint32_t            count = 0;
@@ -197,6 +197,7 @@ static int find_throughput(rfc2544_ctx_t *ctx, uint32_t frame_size, double *thro
     if (ret < 0) {
         return ret;
     }
+    *unanswered        = count > 0 && result.frames_tested > 0 && result.frames_received == 0;
     *generator_limited = count > 0 && result.generator_limited;
     /* The test master's own limit is not the device's throughput. */
     *throughput_pct = count > 0 && !*generator_limited ? result.offered_rate_pct : 0.0;
@@ -215,7 +216,8 @@ int rfc2544_system_recovery_test(rfc2544_ctx_t *ctx, uint32_t frame_size, uint32
     result->overload_sec = RECOVERY_OVERLOAD_SEC;
     result->watch_sec    = ctx->config.trial_duration_sec;
 
-    int ret = find_throughput(ctx, frame_size, &result->throughput_pct, &result->generator_limited);
+    int ret = find_throughput(ctx, frame_size, &result->throughput_pct, &result->generator_limited,
+                              &result->unanswered);
     if (ret < 0 || result->throughput_pct <= 0.0 || result->generator_limited) {
         return ret;
     }
@@ -275,7 +277,8 @@ int rfc2544_reset_test(rfc2544_ctx_t *ctx, uint32_t frame_size, reset_result_t *
     memset(result, 0, sizeof(*result));
     result->frame_size = frame_size;
 
-    int ret = find_throughput(ctx, frame_size, &result->throughput_pct, &result->generator_limited);
+    int ret = find_throughput(ctx, frame_size, &result->throughput_pct, &result->generator_limited,
+                              &result->unanswered);
     if (ret < 0 || result->throughput_pct <= 0.0 || result->generator_limited) {
         return ret;
     }

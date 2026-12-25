@@ -190,7 +190,31 @@ static void test_recovery_sent_nothing(void)
     recovery_result_t result;
     const int         ret = rfc2544_system_recovery_test(refused_ctx, 64, 1, &result);
     check("system_recovery", REFUSING, ret == 0 && result.throughput_pct > 0.0);
+    /* Nothing went out, so nothing could have been answered. */
+    check("system_recovery unanswered", REFUSING, ret == 0 && result.unanswered);
     rfc2544_cleanup(refused_ctx);
+}
+
+/* Both tests look for the throughput first. A peer that returns nothing then is
+ * not a device that loses frames at every rate (stem#2635). */
+static void test_outage_unanswered(void)
+{
+    rfc2544_ctx_t *ctx             = context_for(SILENT);
+    ctx->config.trial_duration_sec = 1;
+
+    recovery_result_t recovery;
+    int               ret = rfc2544_system_recovery_test(ctx, 64, 1, &recovery);
+    fprintf(stderr, "system_recovery, silent peer: unanswered=%d\n", recovery.unanswered);
+    if (ret < 0 || !recovery.unanswered) {
+        failures++;
+    }
+    reset_result_t reset;
+    ret = rfc2544_reset_test(ctx, 64, &reset);
+    fprintf(stderr, "reset, silent peer: unanswered=%d\n", reset.unanswered);
+    if (ret < 0 || !reset.unanswered) {
+        failures++;
+    }
+    rfc2544_cleanup(ctx);
 }
 
 int main(void)
@@ -204,6 +228,7 @@ int main(void)
     test_pathcheck_rtt(REFLECTING);
     test_pathcheck_rtt(SILENT);
     test_recovery_sent_nothing();
+    test_outage_unanswered();
     test_tsn_load();
 
     if (failures > 0) {
