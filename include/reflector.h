@@ -110,14 +110,6 @@
 #define MIN_CHECKSUM_PACKET_LEN 42
 // NOLINTEND(cppcoreguidelines-macro-to-enum,modernize-macro-to-enum)
 
-/* Legacy alias */
-typedef sig_type_t ito_sig_type_t;
-#define ITO_SIG_TYPE_PROBEOT SIG_TYPE_PROBEOT
-#define ITO_SIG_TYPE_DATAOT  SIG_TYPE_DATAOT
-#define ITO_SIG_TYPE_LATENCY SIG_TYPE_LATENCY
-#define ITO_SIG_TYPE_UNKNOWN SIG_TYPE_UNKNOWN
-#define ITO_SIG_TYPE_COUNT   SIG_TYPE_COUNT
-
 /* Error category types */
 typedef enum {
     ERR_RX_INVALID_MAC = 0,
@@ -345,16 +337,16 @@ bool interface_is_veth(const char *ifname);
 int  xdp_check_mtu(const reflector_config_t *cfg, stem_xdp_failure_t *fail);
 #endif
 
-bool           is_ito_packet(const uint8_t *data, uint32_t len, const reflector_config_t *config);
-ito_sig_type_t get_ito_signature_type(const uint8_t *data, uint32_t len);
-void           reflect_packet_with_mode(uint8_t *data, uint32_t len, reflect_mode_t mode,
-                                        bool software_checksum);
-void           reflect_netally_packet(uint8_t *data, uint32_t len, reflect_mode_t mode);
-void           complete_udp_checksum(uint8_t *data, uint32_t len);
-bool           reflect_frame(uint8_t *data, uint32_t len, const reflector_config_t *config,
-                             sig_type_t *sig_type);
+bool       is_ito_packet(const uint8_t *data, uint32_t len, const reflector_config_t *config);
+sig_type_t get_ito_signature_type(const uint8_t *data, uint32_t len);
+void       reflect_packet_with_mode(uint8_t *data, uint32_t len, reflect_mode_t mode,
+                                    bool software_checksum);
+void       reflect_netally_packet(uint8_t *data, uint32_t len, reflect_mode_t mode);
+void       complete_udp_checksum(uint8_t *data, uint32_t len);
+bool       reflect_frame(uint8_t *data, uint32_t len, const reflector_config_t *config,
+                         sig_type_t *sig_type);
 
-void update_signature_stats(reflector_stats_t *stats, ito_sig_type_t sig_type);
+void update_signature_stats(reflector_stats_t *stats, sig_type_t sig_type);
 void update_latency_stats(latency_stats_t *latency, uint64_t latency_ns);
 void update_error_stats(reflector_stats_t *stats, error_category_t err_cat);
 int  packet_platform_set_guard_port(worker_ctx_t *wctx, uint16_t port);

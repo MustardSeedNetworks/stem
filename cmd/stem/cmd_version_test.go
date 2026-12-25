@@ -22,7 +22,7 @@ func setBuild(t *testing.T) {
 	})
 }
 
-func TestVersionCmdPlainOutputKeepsItsFirstLine(t *testing.T) {
+func TestVersionCmdPlainOutput(t *testing.T) {
 	setBuild(t)
 
 	var stdout bytes.Buffer
@@ -30,7 +30,6 @@ func TestVersionCmdPlainOutputKeepsItsFirstLine(t *testing.T) {
 		t.Fatalf("versionCmd: %v", err)
 	}
 
-	// Releases before 0.53.0 check after an update that this line ends in the version.
 	first, _, _ := strings.Cut(stdout.String(), "\n")
 	if first != "Stem v9.8.7" {
 		t.Errorf("first line = %q", first)
