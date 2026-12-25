@@ -383,6 +383,15 @@ operations:
       Stops the test in progress and leaves out the devices after it. Answers
       with the campaign once the test has stopped. Needs no license.
     tags: [Campaigns]
+  POST /api/v1/campaigns/{id}/report:
+    summary: Make one signed PDF report of a campaign
+    description: >
+      All its devices in one file, for a campaign that has ended. Takes what
+      POST /api/v1/runs/{id}/report takes. A device whose stored run was deleted,
+      or was recorded by another version of Stem, keeps its verdict and loses
+      its measurements. Nothing changes, so an API token with the read scope is
+      enough. Needs a Pro license.
+    tags: [Campaigns]
   GET /api/v1/report-key:
     summary: Read the fingerprint of the key that signs reports
     description: >

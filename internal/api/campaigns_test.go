@@ -23,6 +23,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/campaign"
 	"github.com/MustardSeedNetworks/stem/internal/device"
 	"github.com/MustardSeedNetworks/stem/internal/linkspeed"
+	"github.com/MustardSeedNetworks/stem/internal/report"
 	"github.com/MustardSeedNetworks/stem/internal/services"
 	"github.com/MustardSeedNetworks/stem/internal/services/benchmark"
 	"github.com/MustardSeedNetworks/stem/internal/services/certify"
@@ -551,6 +552,69 @@ func TestDeletingACampaign(t *testing.T) {
 	}
 	if left := len(storedRuns(t, b.s, b.token, "").Runs); left != runs || runs == 0 {
 		t.Errorf("%d stored runs after the delete, %d before", left, runs)
+	}
+}
+
+// One signed PDF covers every device, also one whose stored run is gone.
+func TestTheReportOfACampaign(t *testing.T) {
+	b := newCampaignBench(t)
+	b.lab.silentProbes["192.0.2.2"] = 100
+	b.hold("192.0.2.3")
+	started := b.start(t)
+	<-b.lab.holding
+	path := campaignsPath + "/" + started.ID + "/report"
+	const choices = `{"language":"es","paper":"a4","customer":"Example Clinic"}`
+	if w := deviceCall(t, b.s, b.token, http.MethodPost, path, choices); w.Code != http.StatusConflict {
+		t.Errorf("while it runs: status %d, want 409: %s", w.Code, w.Body)
+	}
+	if w := deviceCall(
+		t,
+		b.s,
+		b.token,
+		http.MethodPost,
+		campaignsPath+"/"+started.ID+"/cancel",
+		"",
+	); w.Code != http.StatusOK {
+		t.Fatalf("cancel: status %d: %s", w.Code, w.Body)
+	}
+	c := b.get(t, started.ID)
+	secret, _ := newToken(t, b.s, apitoken.Read)
+	for what, w := range map[string]*httptest.ResponseRecorder{
+		"signed in":         deviceCall(t, b.s, b.token, http.MethodPost, path, choices),
+		"with a read token": withToken(t, b.s, secret, http.MethodPost, path, choices),
+	} {
+		if w.Code != http.StatusOK || w.Header().Get("Content-Type") != "application/pdf" {
+			t.Fatalf("%s: status %d %s: %s", what, w.Code, w.Header().Get("Content-Type"), w.Body)
+		}
+		if _, err := report.Verify(w.Body.Bytes()); err != nil {
+			t.Errorf("%s: the signature: %v", what, err)
+		}
+	}
+	if w := signedIn(
+		t,
+		b.s,
+		b.token,
+		http.MethodDelete,
+		"/api/v1/runs/"+c.Devices[0].RunID,
+	); w.Code != http.StatusNoContent {
+		t.Fatalf("delete a run: status %d", w.Code)
+	}
+	if w := deviceCall(t, b.s, b.token, http.MethodPost, path, choices); w.Code != http.StatusOK {
+		t.Errorf("with a run deleted: status %d: %s", w.Code, w.Body)
+	}
+	if w := deviceCall(
+		t,
+		b.s,
+		b.token,
+		http.MethodPost,
+		campaignsPath+"/none/report",
+		choices,
+	); w.Code != http.StatusNotFound {
+		t.Errorf("an unknown campaign: status %d, want 404", w.Code)
+	}
+	b.s.UseLicenseForTest(unlicensed(t))
+	if w := deviceCall(t, b.s, b.token, http.MethodPost, path, choices); w.Code != http.StatusUnprocessableEntity {
+		t.Errorf("without Pro: status %d, want 422: %s", w.Code, w.Body)
 	}
 }
 

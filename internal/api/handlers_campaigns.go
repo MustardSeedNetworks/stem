@@ -20,6 +20,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/device"
 	"github.com/MustardSeedNetworks/stem/internal/license"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
+	"github.com/MustardSeedNetworks/stem/internal/runreport"
 	"github.com/MustardSeedNetworks/stem/internal/services/certify"
 	"github.com/MustardSeedNetworks/stem/internal/version"
 )
@@ -67,6 +68,16 @@ func (s *Server) campaignRoutes() []route.Route {
 			Auth:    true,
 			CSRF:    true,
 			Scope:   ScopeRead,
+			Limiter: limitAPI,
+		},
+		{
+			Path:    "/api/v1/campaigns/{id}/report",
+			Handler: s.handleCampaignReport,
+			Methods: []string{http.MethodPost},
+			Auth:    true,
+			CSRF:    true,
+			Feature: license.FeatureReports,
+			Scope:   ScopeReadPost,
 			Limiter: limitAPI,
 		},
 		{
@@ -170,6 +181,39 @@ func (s *Server) deleteCampaign(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// handleCampaignReport answers a campaign that has ended as one signed PDF of
+// all its devices.
+func (s *Server) handleCampaignReport(w http.ResponseWriter, r *http.Request) {
+	options, signer, ok := s.reportOptions(w, r)
+	if !ok {
+		return
+	}
+	end, ok := s.reports.begin(r.Context())
+	if !ok {
+		return // nobody is waiting for the answer
+	}
+	defer end()
+	id := r.PathValue("id")
+	c, err := s.campaigns.Get(id)
+	if err != nil {
+		writeError(w, r, errNoCampaign.WithCause(err))
+		return
+	}
+	doc, err := runreport.BuildCampaign(c, s.runs.Get, options)
+	if errors.Is(err, runreport.ErrNotEnded) {
+		writeError(w, r, errCampaignNotEnded.WithCause(err))
+		return
+	}
+	if err != nil {
+		writeError(w, r, reportError(err))
+		return
+	}
+	if sendReport(w, r, signer, doc) {
+		logging.Info("Campaign report made",
+			"event", "campaign.report_made", "campaignId", id, "user", s.startedBy(r).account)
+	}
+}
+
 // handleCampaignCancel ends a campaign and answers with what it came to.
 func (s *Server) handleCampaignCancel(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
@@ -196,6 +240,8 @@ var (
 		"It may have been removed to make room for newer ones. List the campaigns to see those there are.")
 	errCampaignInUse = apierr.New(apierr.Conflict, "The campaign is running, so it cannot be deleted.",
 		"Cancel it first, then delete it.")
+	errCampaignNotEnded = apierr.New(apierr.Conflict, "The campaign has not ended, so there is nothing to report yet.",
+		"Make the report when it has ended.")
 	errCampaignOver = apierr.New(apierr.Conflict, "The campaign is not running, so there is nothing to cancel.",
 		"Read the campaign to see how it ended.")
 )

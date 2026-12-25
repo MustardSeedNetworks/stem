@@ -3670,6 +3670,92 @@ paths:
             summary: End a campaign
             tags:
                 - Campaigns
+    /api/v1/campaigns/{id}/report:
+        parameters:
+            - description: Path parameter.
+              in: path
+              name: id
+              required: true
+              schema:
+                type: string
+        post:
+            description: |-
+                All its devices in one file, for a campaign that has ended. Takes what POST /api/v1/runs/{id}/report takes. A device whose stored run was deleted, or was recorded by another version of Stem, keeps its verdict and loses its measurements. Nothing changes, so an API token with the read scope is enough. Needs a Pro license.
+
+                API tokens: scope `read` or `run`.
+            operationId: postApiV1CampaignsIdReport
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/RunReportRequest'
+                required: true
+            responses:
+                "200":
+                    content:
+                        application/pdf: {}
+                    description: OK
+                "400":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: The request is not valid; `field` names what is wrong.
+                "401":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Missing or invalid bearer token.
+                "403":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Read scope required, or CSRF token missing or invalid.
+                "404":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: 'What the request names does not exist: a run, a device, a campaign or an interface.'
+                "405":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Method not allowed; the Allow header lists the accepted set.
+                "413":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Request body larger than 1048576 bytes.
+                "422":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: This needs a Pro license, as every API token does, or something else the hint names.
+                "429":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Rate limit exceeded for this route class.
+                "500":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Internal error.
+            security:
+                - BearerAuth: []
+                  CsrfToken: []
+                - ApiToken: []
+            summary: Make one signed PDF report of a campaign
+            tags:
+                - Campaigns
     /api/v1/capabilities:
         get:
             description: |-
