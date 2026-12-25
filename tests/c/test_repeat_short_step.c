@@ -22,6 +22,7 @@
 #define FREEZE_NS      15000000ULL
 #define FREEZES        12 /* 60 ms lost for good, 1.5 % of a step */
 #define FREEZE_GAP_NS  1000000ULL
+#define TRIAL_GAP_NS   50000000ULL
 #define QUEUE          8192
 
 typedef struct {
@@ -63,10 +64,11 @@ static uint64_t      freeze_at_ns, last_sent_ns, sent_count, shortest_gap_ns;
 static packet_t      in_flight[QUEUE];
 static unsigned      head, tail;
 
-/* A trial begins with a frame after the time that stragglers of the last are given. */
+/* A trial begins with a frame after the time that stragglers of the last are given, which
+ * is longer than a freeze and than the time between two frames. */
 static void note_trial(uint64_t at)
 {
-    if (last_sent_ns == 0 || at - last_sent_ns > SECOND_NS / 2) {
+    if (last_sent_ns == 0 || at - last_sent_ns > TRIAL_GAP_NS) {
         trials++;
         freezes_left = trials <= now_running->frozen_trials ? FREEZES : 0;
         freeze_at_ns = at + 3 * SECOND_NS; /* Past the warmup */
