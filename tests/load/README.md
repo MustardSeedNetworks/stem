@@ -1,4 +1,4 @@
-# The Stem - Load Testing
+# Stem - Load Testing
 
 Performance and load testing using [k6](https://k6.io/).
 

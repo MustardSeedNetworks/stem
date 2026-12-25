@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="The Stem">
-  <title>The Stem</title>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Stem">
+  <title>Stem</title>
   <!-- Background tile, rounded (Stem blue) -->
   <rect x="0" y="0" width="64" height="64" rx="12" fill="#1565c0"/>
   <!-- Vertical stem-as-arrow shaft -->

@@ -76,7 +76,7 @@ func BuildCampaign(
 		Paper:   options.Paper,
 		Product: t.say("product"),
 		Title:   t.say("campaign.title"),
-		Creator: "The Stem " + c.StemVersion,
+		Creator: "Stem " + c.StemVersion,
 		Created: created,
 		Verdict: verdict,
 		Footer:  t.say("campaign.footer"),

@@ -2,7 +2,7 @@
 # (the peer is the stem account, the interface exists, the file stays
 # consistent) and record it in /etc/stem/interfaces as root (ADR-0013).
 [Unit]
-Description=The Stem - interface approval helper
+Description=Stem - interface approval helper
 Documentation=https://github.com/MustardSeedNetworks/stem/blob/main/docs/adr/0013-password-step-up-for-host-actions.md
 
 [Service]

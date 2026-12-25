@@ -1,5 +1,5 @@
 /**
- * The Stem - Full Load Test Suite
+ * Stem - Full Load Test Suite
  *
  * Comprehensive load test combining:
  * - Authentication flows

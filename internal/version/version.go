@@ -1,4 +1,4 @@
-// Package version provides build-time version information for The Stem.
+// Package version provides build-time version information for Stem.
 //
 // Values are populated in this order of precedence:
 //  1. -ldflags injected at build time (canonical for releases)

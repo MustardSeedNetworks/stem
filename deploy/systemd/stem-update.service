@@ -1,5 +1,5 @@
 [Unit]
-Description=The Stem - install a newer release (scheduled or requested)
+Description=Stem - install a newer release (scheduled or requested)
 Documentation=https://github.com/MustardSeedNetworks/stem/blob/main/docs/DEPLOYMENT.md#updating
 After=network-online.target
 Wants=network-online.target

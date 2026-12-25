@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# run_smoke_tests.sh - Comprehensive Smoke Tests for The Stem
+# run_smoke_tests.sh - Comprehensive Smoke Tests for Stem
 #
 # Requires: Linux, root/sudo, veth pair support
 # Tests all stem functionality using virtual interfaces
@@ -460,7 +460,7 @@ test_webui() {
     health=$(curl -s ${BASE}/api/v1/health)
 
     assert_json_field "$health" "status" "healthy" "Health status is 'healthy'"
-    assert_json_field "$health" "product" "The Stem" "Product name is 'The Stem'"
+    assert_json_field "$health" "product" "Stem" "Product name is 'Stem'"
     assert_json_field "$health" "company" "Mustard Seed Networks" "Company name correct"
 
     log_header "Core API Endpoints"
@@ -914,7 +914,7 @@ test_signal_handling() {
 
 main() {
     echo -e "${BOLD}${CYAN}╔══════════════════════════════════════════════════════════════════╗${NC}"
-    echo -e "${BOLD}${CYAN}║          The Stem - Comprehensive Smoke Test Suite              ║${NC}"
+    echo -e "${BOLD}${CYAN}║          Stem - Comprehensive Smoke Test Suite                  ║${NC}"
     echo -e "${BOLD}${CYAN}║         Copyright (c) 2025 Mustard Seed Networks                ║${NC}"
     echo -e "${BOLD}${CYAN}╚══════════════════════════════════════════════════════════════════╝${NC}"
     echo ""

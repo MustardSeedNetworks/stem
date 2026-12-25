@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: BUSL-1.1
 
-// Package api provides the unified HTTP server for The Stem WebUI.
+// Package api provides the unified HTTP server for Stem's web UI.
 //
 // # Architecture Overview
 //
-// This is the single web server for The Stem, serving both the embedded React
+// This is the single web server for Stem, serving both the embedded React
 // frontend and the REST API. There are no separate web servers for reflector
 // or testmaster modes - all functionality is consolidated here.
 //
@@ -291,9 +291,9 @@ func serveFallbackUIPage(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "text/html")
 	_, _ = w.Write([]byte(`<!DOCTYPE html>
 <html>
-<head><title>The Stem</title></head>
+<head><title>Stem</title></head>
 <body>
-<h1>The Stem</h1>
+<h1>Stem</h1>
 <p>WebUI not built. Run 'cd ui && npm install && npm run build' first.</p>
 <p>API available under <code>/api/v1/</code></p>
 </body>
@@ -731,7 +731,7 @@ func (s *Server) RunContext(parent context.Context) error {
 			"error", addrErr.Error())
 	}
 
-	logging.Info("Starting The Stem web server",
+	logging.Info("Starting Stem web server",
 		"address", baseURL,
 		"version", version.GetVersion(),
 	)

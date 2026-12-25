@@ -1,6 +1,6 @@
 # Architecture Decision Records
 
-Durable record of significant architectural decisions for The Stem. Each ADR
+Durable record of significant architectural decisions for Stem. Each ADR
 captures the Context, the Decision, and its Consequences so the reasoning
 survives the people and the diffs. Format mirrors the sibling repos (seed/niac).
 

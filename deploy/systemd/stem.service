@@ -1,5 +1,5 @@
 [Unit]
-Description=The Stem - Network Performance Testing
+Description=Stem - Network Performance Testing
 Documentation=https://github.com/MustardSeedNetworks/stem
 After=network-online.target stem-interface-approve.socket
 Wants=network-online.target stem-interface-approve.socket

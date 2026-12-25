@@ -1,4 +1,4 @@
-# The Stem - Deployment Guide
+# Stem - Deployment Guide
 
 **Version**: v0.2.3+
 **Last Updated**: 2026-01-06
@@ -10,7 +10,7 @@
 1. [Prerequisites](#prerequisites)
 2. [Installation](#installation)
 3. [Configuration](#configuration)
-4. [Running The Stem](#running-the-stem)
+4. [Running Stem](#running-stem)
 5. [Production Deployment](#production-deployment)
 6. [Commands That Need Root](#commands-that-need-root)
 7. [Monitoring](#monitoring)
@@ -480,7 +480,7 @@ STEM_LOG_FORMAT=json
 
 ---
 
-## Running The Stem
+## Running Stem
 
 ### WebUI Mode
 
@@ -591,7 +591,7 @@ Create `/etc/systemd/system/stem.service`:
 
 ```ini
 [Unit]
-Description=The Stem Network Testing
+Description=Stem Network Testing
 After=network.target
 
 [Service]
@@ -712,7 +712,7 @@ The MSI:
 
 - puts `stem.exe` in `C:\Program Files\Stem` and adds that directory to the
   system `PATH`;
-- registers the `Stem` service (display name "The Stem"), which runs
+- registers the `Stem` service (display name "Stem"), which runs
   `stem service run` on port 8444 as `LocalSystem` and restarts on failure;
 - creates `C:\ProgramData\stem` owned by Administrators, inheritance removed,
   full control for SYSTEM and Administrators only;
@@ -1141,5 +1141,5 @@ stem web -p 8444
 
 ---
 
-_The Stem - Network Performance Testing_
+_Stem - Network Performance Testing_
 _Mustard Seed Networks_

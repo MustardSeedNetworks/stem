@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# Post-install script for the hidden "Open the setup page" choice of The Stem
+# Post-install script for the hidden "Open the setup page" choice of Stem's
 # macOS .pkg
 #
 # Always installed, and last in distribution.xml: it runs after the trust

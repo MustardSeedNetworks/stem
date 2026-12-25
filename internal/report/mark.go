@@ -4,7 +4,7 @@ package report
 
 import "github.com/signintech/gopdf"
 
-// The Stem mark, drawn from ui/public/favicon.svg: a tile 64 units a side.
+// Stem's mark, drawn from ui/public/favicon.svg: a tile 64 units a side.
 const (
 	markUnits    = 64.0
 	markHeight   = 26.0

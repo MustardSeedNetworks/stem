@@ -27,7 +27,7 @@ import (
 
 const (
 	windowsServiceName        = "Stem"
-	windowsServiceDisplayName = "The Stem"
+	windowsServiceDisplayName = "Stem"
 	windowsServiceDescription = "Network performance testing daemon by Mustard Seed Networks"
 
 	// A start the daemon refuses (wrong data directory, port in use) must stop

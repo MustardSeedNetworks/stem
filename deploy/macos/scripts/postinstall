@@ -1,8 +1,8 @@
 #!/bin/bash
 #
-# Post-install script for The Stem macOS .pkg
+# Post-install script for Stem's macOS .pkg
 #
-# Installs the launchd plists and starts The Stem. The payload carries only
+# Installs the launchd plists and starts Stem. The payload carries only
 # the binary and the plists, so an upgrade leaves auth/, certs/, data/ and
 # cli/ (all under /usr/local/stem, the daemon's working directory)
 # alone.
@@ -19,7 +19,7 @@ log() {
     echo "$1"
 }
 
-log "Starting post-install for The Stem..."
+log "Starting post-install for Stem..."
 
 mkdir -p "$INSTALL_DIR/logs"
 chmod 700 "$INSTALL_DIR/logs"
@@ -75,7 +75,7 @@ fi
 sleep 3
 
 if pgrep -f "$INSTALL_DIR/stem web" >/dev/null; then
-    log "The Stem installation successful - service is running"
+    log "Stem installation successful - service is running"
 else
     log "Warning: service loaded but the process is not running"
     log "Check logs: $INSTALL_DIR/logs/stem.error.log"

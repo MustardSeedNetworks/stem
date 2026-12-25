@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 //
-// # The Stem - Network Performance Testing
+// # Stem - Network Performance Testing
 //
 // The main entry point for the stem command-line application.
 // Provides subcommands for reflector mode, test master mode, web interface,

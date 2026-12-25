@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# Build macOS .pkg installer for The Stem
+# Build Stem's macOS .pkg installer
 #
 # Usage:
 #   ./build-pkg.sh [BINARY_PATH] [VERSION]
@@ -12,7 +12,7 @@
 #
 # Requirements:
 #   - Xcode command line tools (pkgbuild, productbuild)
-#   - The Stem binary built for macOS arm64
+#   - the stem binary built for macOS arm64
 #
 
 set -e

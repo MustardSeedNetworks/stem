@@ -1,5 +1,5 @@
 # =============================================================================
-# Gitleaks Configuration - The Stem
+# Gitleaks Configuration - Stem
 # =============================================================================
 #
 # Secret detection configuration for preventing credential leaks.
@@ -11,7 +11,7 @@
 #
 # =============================================================================
 
-title = "The Stem Gitleaks Configuration"
+title = "Stem Gitleaks Configuration"
 
 [extend]
 # Use the default gitleaks rules as a base

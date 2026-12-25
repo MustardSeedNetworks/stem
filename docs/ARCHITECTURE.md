@@ -2,7 +2,7 @@
 
 ## Product
 
-**The Stem** — Network Performance Testing Platform.
+**Stem** — Network Performance Testing Platform.
 
 ## Technology Stack
 

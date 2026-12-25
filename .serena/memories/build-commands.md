@@ -1,4 +1,4 @@
-# Build Commands - The Stem
+# Build Commands - Stem
 
 ## Quick Reference
 

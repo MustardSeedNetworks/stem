@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: BUSL-1.1
 
-// Package services provides the module-oriented capability layer for The Stem.
+// Package services provides the module-oriented capability layer for Stem.
 // Modules (Benchmark, ServiceTest, TrafficGen, Measure, Certify, Reflector) own
 // workflows and delegate to underlying subsystems (orchestrator, reflector,
 // dataplane).
 package services
 
-// Module represents a testing module in The Stem.
+// Module represents a testing module in Stem.
 // Each module owns specific workflows and maps to underlying subsystems.
 type Module interface {
 	// Name returns the module's unique identifier (e.g., "benchmark").

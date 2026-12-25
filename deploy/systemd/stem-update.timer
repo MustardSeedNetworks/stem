@@ -1,5 +1,5 @@
 [Unit]
-Description=The Stem - daily automatic update check
+Description=Stem - daily automatic update check
 Documentation=https://github.com/MustardSeedNetworks/stem/blob/main/docs/DEPLOYMENT.md#updating
 
 # Off-hours, spread over an hour. A check missed while the host was down runs

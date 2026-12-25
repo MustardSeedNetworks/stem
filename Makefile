@@ -312,7 +312,7 @@ version: ## Show version info
 .PHONY: help
 
 help: ## Show this help
-	@echo "The Stem - Network Performance Testing Tool by Mustard Seed Networks"
+	@echo "Stem - Network Performance Testing Tool by Mustard Seed Networks"
 	@echo ""
 	@echo "Usage: make [target]"
 	@echo ""
