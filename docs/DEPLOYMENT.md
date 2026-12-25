@@ -1065,7 +1065,8 @@ mode to a file and restores it. That file holds no credential, so it cannot
 rebuild a lost install; `stem backup` can.
 
 `stem status` finds the daemon through the descriptor in its data directory
-(`STEM_DATA_DIR`, else the packaged location) and trusts the certificate that
+(`STEM_DATA_DIR`, else the installed service's; on Windows that is the one its
+own settings name) and trusts the certificate that
 descriptor names. For a daemon on another host, use `--api URL --cacert FILE`.
 
 Exit status: `0` success, `1` failure. `stem status` reads them as niac does:

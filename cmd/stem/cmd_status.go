@@ -79,7 +79,7 @@ func statusCmd(args []string, stdout, stderr io.Writer) error {
 
 Report whether the stem daemon is up and ready. The daemon is found through
 the descriptor it publishes in its data directory (STEM_DATA_DIR, else the
-packaged location), and only the certificate whose fingerprint it published
+installed service's), and only the certificate whose fingerprint it published
 is accepted; there is no way to skip verification. For a daemon on another
 host, name it with the flag --api and trust its certificate with the flag --cacert.
 

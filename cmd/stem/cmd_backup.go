@@ -33,7 +33,7 @@ Archive the daemon's state: the administrator credential, the reflector and
 update settings, the saved devices, the link speeds that were entered, the TLS
 certificate and key, the report signing key, the license, the published
 descriptor, the run history and the campaigns. The data directory is
-STEM_DATA_DIR, else the packaged location.
+STEM_DATA_DIR, else the installed service's.
 
 Stop the daemon first: a copy taken under a running daemon is not a backup, so
 the command takes the lock the daemon holds and refuses while it is held. The
