@@ -129,7 +129,10 @@ test type has no section, or when a section's verdict does not match the code
   too long, and one that came back whole proves nothing: the test goes on with a
   shorter burst, and the result is a lower bound. Inconclusive without a figure when
   not even a short burst went out without a pause.
-- **Not:** the device's buffer size, which also depends on how fast it forwards.
+- **Not:** the device's buffer size, which also depends on how fast it forwards. A
+  pause of this computer of up to 1 % of the burst is not noticed. For a device that
+  forwards almost at line rate, the longest burst can then read too high, also where
+  the result says "at least".
 - **Standard:** RFC 2544 section 26.4, which recommends 50 trials; the default
   is 3.
 

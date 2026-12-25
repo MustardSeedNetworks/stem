@@ -555,7 +555,11 @@ the trials, which RFC 2544 puts at 50 or more.
 The computer running Stem must send at line rate for the burst to be back to back. If
 it pauses in every try at a long burst, the test goes on with shorter ones and reports
 "at least" so many frames. If it cannot send even a short burst without a pause, the
-result says so and gives no burst for the device.`,
+result says so and gives no burst for the device.
+
+A pause of this computer of up to 1% of the burst is not noticed. For a device that
+forwards almost at line rate, the longest burst can then read too high, also where the
+result says "at least".`,
 		LaymanDesc: `Data often arrives in bursts. This test finds how big a burst the equipment can take
 in one go before it starts to drop some of it.`,
 	}
