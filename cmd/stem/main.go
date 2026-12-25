@@ -302,6 +302,7 @@ COMMANDS:
     backup       Archive the daemon's state
     restore      Restore the daemon's state from a backup
     service      Manage the Windows service (Windows only)
+    interface    Approve the interfaces Stem may test on, and enter a link's speed
     version      Show version information (--json for scripts)
 
 REFLECT OPTIONS:

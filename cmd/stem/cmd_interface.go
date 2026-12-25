@@ -17,7 +17,10 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/ifapproval"
 )
 
-const interfaceCommandName = "interface"
+const (
+	interfaceCommandName = "interface"
+	speedAction          = "speed"
+)
 
 // interfaceCmd lists, approves and withdraws the host interfaces Stem may
 // send test traffic on (D-STEM-95). The web UI approves from the interface
@@ -73,7 +76,7 @@ func runInterface(store ifapproval.Store, args []string, stdout io.Writer) error
 		}
 		return listApprovals(store, stdout)
 	}
-	if action == "speed" {
+	if action == speedAction {
 		return enterLinkSpeed(rest, stdout)
 	}
 	if action != "approve" && action != "remove" {

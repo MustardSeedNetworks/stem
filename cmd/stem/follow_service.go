@@ -58,6 +58,8 @@ func worksOnTheService(args []string) bool {
 		return true
 	case serviceCommandName:
 		return len(args) > 1 && args[1] != "run"
+	case interfaceCommandName: // the approvals are in one fixed file
+		return len(args) > 1 && args[1] == speedAction
 	default:
 		return false
 	}
