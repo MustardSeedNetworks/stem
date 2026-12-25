@@ -5,6 +5,7 @@
 package main
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -27,7 +28,8 @@ type macHost struct {
 // hostReach finds a path of the host, a PATH without the stand-ins and a command
 // that is named by its path, in a script where the folder's own name is cut out.
 var hostReach = regexp.MustCompile(
-	`(?m)(^|[^\w.}*])/(usr/local|Library|Applications|System|Users|var|etc|opt|private|tmp)\b.*|PATH=["']?[/$].*|(^|[\s(])/(usr/)?s?bin/\w.*`)
+	`(?m)(^|[^\w.}*])/(usr/local|Library|Applications|System|Users|var|etc|opt|private|tmp)\b.*` +
+		`|PATH=["']?[/$].*|(^|[\s(])/(usr/)?s?bin/\w.*`)
 
 func newMacHost(t *testing.T) macHost {
 	t.Helper()
@@ -82,9 +84,11 @@ func (h macHost) installStem(t *testing.T, version string) {
 		`case "$1" in license) echo "a script changes the license" >&2; exit 1 ;; version) echo `+version+` ;; esac`)
 }
 
-func (h macHost) run(t *testing.T, script string, args ...string) {
+// place copies the script from into the folder, and refuses one that would reach this
+// host.
+func (h macHost) place(t *testing.T, from, name string) {
 	t.Helper()
-	body, err := os.ReadFile(filepath.Join("../../deploy/macos", script))
+	body, err := os.ReadFile(filepath.Join("../../deploy", from))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -93,15 +97,31 @@ func (h macHost) run(t *testing.T, script string, args ...string) {
 		"/var/db", h.root+"/var/db", "export PATH=", "export PATH="+filepath.Join(h.root, "bin")+":", "$EUID", "0",
 	).Replace(string(body))
 	if left := hostReach.FindString(strings.ReplaceAll(inRoot, h.root+"/", "")); left != "" {
-		t.Fatalf("%s would reach this host, so it was not run: %q", script, left)
+		t.Fatalf("%s would reach this host, so it was not run: %q", from, left)
 	}
-	h.put(t, "scripts/"+script, inRoot, 0o700)
+	h.put(t, "scripts/"+name, inRoot, 0o700)
+}
+
+func (h macHost) run(t *testing.T, script string, args ...string) {
+	t.Helper()
+	if out, err := h.try(t, script, args...); err != nil {
+		t.Fatalf("%s %v: %v\n%s", script, args, err, out)
+	}
+}
+
+// try is run for a script that may fail.
+func (h macHost) try(t *testing.T, script string, args ...string) (string, error) {
+	t.Helper()
+	h.place(t, "launchd/launchd-jobs.sh", "launchd/launchd-jobs.sh")
+	h.place(t, "macos/"+script, script)
 	args = append([]string{filepath.Join(h.root, "scripts", script)}, args...)
 	cmd := exec.CommandContext(t.Context(), "bash", args...)
 	cmd.Env = []string{"PATH=" + filepath.Join(h.root, "bin") + ":/usr/bin:/bin"}
-	if out, runErr := cmd.CombinedOutput(); runErr != nil || strings.Contains(string(out), "changes the license") {
-		t.Fatalf("%v: %v\n%s", args, runErr, out)
+	out, err := cmd.CombinedOutput()
+	if strings.Contains(string(out), "changes the license") {
+		t.Fatalf("%v changes the license:\n%s", args, out)
 	}
+	return string(out), err
 }
 
 func (h macHost) requireGone(t *testing.T, name string) {
@@ -165,4 +185,20 @@ func TestMacOSUninstallGoesOnWithALicenseThatCannotBeRemoved(t *testing.T) {
 	h.installStem(t, "installed again")
 	h.run(t, "uninstall.sh", "--purge")
 	h.requireGone(t, "usr/local/stem")
+}
+
+// When macOS does not say which certificates it has, the uninstall removes Stem, and
+// fails with what is left to do.
+func TestMacOSUninstallSaysWhenTheCertificateMayStillBeTrusted(t *testing.T) {
+	for _, args := range [][]string{nil, {"--purge"}} {
+		h := newMacHost(t)
+		h.program(t, "bin/security", "exit 1")
+		out, err := h.try(t, "uninstall.sh", args...)
+		exit, failed := errors.AsType[*exec.ExitError](err)
+		if !failed || exit.ExitCode() != 1 || !strings.Contains(out, "may still trust its certificate") ||
+			!strings.Contains(out, "open Keychain Access") {
+			t.Errorf("uninstall.sh %v = %v, want exit status 1 and what to do:\n%s", args, err, out)
+		}
+		h.requireGone(t, "usr/local/stem/stem")
+	}
 }

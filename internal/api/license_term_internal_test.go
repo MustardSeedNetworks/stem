@@ -152,7 +152,7 @@ func TestAStoredKeyThatIsNotInForce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	key, err := licensetest.Key(priv, time.Time{})
+	key, err := licensetest.Key(priv, license.TierProfessional, time.Time{})
 	if err != nil {
 		t.Fatal(err)
 	}
