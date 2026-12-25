@@ -5,6 +5,7 @@ package api
 import (
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"testing"
 
@@ -205,4 +206,40 @@ func (*causeExecutor) Close() {}
 
 func (e *causeExecutor) Execute(string, *modtypes.TestConfig) (*modtypes.Result, error) {
 	return nil, e.err
+}
+
+// An operator who looks for errors in the log must find Stem's own, not every
+// reflector that was switched off.
+func TestOnlyAFaultOfStemIsLoggedAsAnError(t *testing.T) {
+	tests := []struct {
+		name   string
+		result *TestResultResponse
+		err    error
+		want   slog.Level
+	}{
+		{"the reflector does not answer", nil, errors.New("dial 10.44.40.23:862: i/o timeout"), slog.LevelWarn},
+		{"no neighbor", nil, dataplane.ErrNoNeighbor, slog.LevelWarn},
+		{"missed its criteria", &TestResultResponse{Verdict: modtypes.VerdictFail}, nil, slog.LevelWarn},
+		{"an unknown cause", nil, errors.New("unexpected EOF while reading frame 9"), slog.LevelError},
+		{"no result at all", nil, nil, slog.LevelError},
+		{"no verdict", &TestResultResponse{Verdict: modtypes.VerdictError}, nil, slog.LevelError},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			records := captureLogs(t)
+			s := &Server{runPlan: &runPlan{Steps: []RunPlanStep{{TestType: "y1564"}}}}
+			if s.finishPlanStep(0, 0, tt.result, tt.err) {
+				t.Fatal("the run went on after a failed step")
+			}
+			for _, record := range records() {
+				if record["msg"] == "Run plan step failed" {
+					if record["level"] != tt.want.String() {
+						t.Errorf("logged as %v, want %v", record["level"], tt.want)
+					}
+					return
+				}
+			}
+			t.Error("the failed step is not in the log")
+		})
+	}
 }

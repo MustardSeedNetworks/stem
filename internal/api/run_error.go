@@ -4,6 +4,7 @@ package api
 
 import (
 	"errors"
+	"log/slog"
 	"strings"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr/classify"
@@ -18,6 +19,15 @@ import (
 type runFailure struct {
 	Message string
 	Hint    string
+}
+
+// level is how the failure is logged. A reflector that does not answer or a missed
+// criterion is a result; an error is a fault of Stem, or a cause it does not know.
+func (f runFailure) level() slog.Level {
+	if f == outcomeGeneric.failure() || f == outcomeInternalFault.failure() {
+		return slog.LevelError
+	}
+	return slog.LevelWarn
 }
 
 // runOutcome is one of stem's own run outcomes. The operating-system causes

@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"net/http"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
@@ -259,7 +260,7 @@ func (s *Server) planCampaign(req CampaignRequest, by requester) (campaign.Campa
 	if err != nil {
 		return none, err
 	}
-	if err = checkCampaignSteps(plan.Steps); err != nil {
+	if err = checkCampaignSteps(plan.Steps, devices); err != nil {
 		return none, err
 	}
 	if request.Interface, _, err = s.checkRun(request, plan.Steps); err != nil {
@@ -292,19 +293,25 @@ func (s *Server) planCampaign(req CampaignRequest, by requester) (campaign.Campa
 	}, nil
 }
 
-// checkCampaignSteps refuses the tests that no campaign can run.
-func checkCampaignSteps(steps []RunPlanStep) error {
+// checkCampaignSteps refuses the reflector, and a test that needs a paired reflector
+// when one of devices has none.
+func checkCampaignSteps(steps []RunPlanStep, devices []campaign.DeviceResult) error {
+	var unpaired []string
+	for _, d := range devices {
+		if d.Fingerprint == "" {
+			unpaired = append(unpaired, d.Name)
+		}
+	}
 	for _, step := range steps {
 		if step.Module == moduleReflector {
 			return apierr.Invalid("tests", "A campaign cannot run the reflector.",
 				"Choose tests that send to a reflector.")
 		}
-		// The paired reflector answers it, whichever device's turn it is, so
-		// every device would get that reflector's result.
-		if certify.NeedsPairing(step.TestType) {
+		if len(unpaired) > 0 && certify.NeedsPairing(step.TestType) {
 			return apierr.Invalid("tests",
-				"A campaign cannot run "+step.TestType+": only the paired reflector answers it, not each device.",
-				"Leave it out here, and run it by itself on the Certify page.")
+				step.TestType+" needs a paired reflector, and these devices are not paired: "+
+					strings.Join(unpaired, ", ")+".",
+				"Pair them on the Devices page, or leave them or the test out.")
 		}
 	}
 	return nil
@@ -333,13 +340,23 @@ func (s *Server) campaignDevices(ids []string) ([]campaign.DeviceResult, error) 
 		if err = checkTestable(saved.Target); err != nil {
 			return nil, err
 		}
+		paired, err := s.runDeviceOf(id)
+		if err != nil {
+			return nil, err
+		}
+		identity := campaign.AddressOnly
+		if paired.paired != nil {
+			identity = campaign.Certificate
+		}
 		devices = append(devices, campaign.DeviceResult{
 			DeviceID: saved.ID,
 			Name:     saved.Name,
 			Address:  saved.Address,
 			Port:     saved.Port,
-			Identity: campaign.AddressOnly,
+			Identity: identity,
 			State:    campaign.Waiting,
+
+			Fingerprint: paired.fingerprint(),
 		})
 	}
 	return devices, nil

@@ -53,16 +53,22 @@ const (
 	Failed State = "failed"
 	// Stopped is the device whose turn it was when the campaign ended early.
 	Stopped State = "interrupted"
-	// NotRun is a device the campaign ended before.
+	// NotRun is a device the campaign ended before, that is no longer the one it was
+	// planned with, or whose reflector does not allow what the plan sends.
 	NotRun State = "not_run"
 )
 
 // errContradiction refuses a stored campaign that says two things at once.
 var errContradiction = errors.New("the campaign's file contradicts itself")
 
-// AddressOnly is the identity of a device known by its address alone: whatever
-// answered there was tested.
-const AddressOnly = "address_only"
+const (
+	// AddressOnly is the identity of a device known by its address alone: whatever
+	// answered there was tested.
+	AddressOnly = "address_only"
+	// Certificate is the identity of a paired device: nothing was sent to it before its
+	// reflector had proved to be the paired one.
+	Certificate = "certificate"
+)
 
 // DeviceResult is one device of a campaign, as it was when the campaign started.
 type DeviceResult struct {
@@ -71,7 +77,9 @@ type DeviceResult struct {
 	Address  string `json:"address"`
 	Port     uint16 `json:"port"`
 	// Identity says how sure it is which device was tested.
-	Identity string `json:"identity" jsonschema:"enum=address_only"`
+	Identity string `json:"identity" jsonschema:"enum=address_only,enum=certificate"`
+	// Fingerprint is the certificate that the device has to have, if it is paired.
+	Fingerprint string `json:"fingerprint,omitempty"`
 
 	State State `json:"state" jsonschema:"enum=waiting,enum=probing,enum=testing,enum=tested,enum=no_answer,enum=failed,enum=interrupted,enum=not_run"`
 	// Verdict is absent until the campaign is done with the device.
@@ -166,7 +174,8 @@ const Attempts = 2
 // only its end was not noted when Stem was cut off.
 func (c *Campaign) allVisited() bool {
 	return !slices.ContainsFunc(c.Devices, func(d DeviceResult) bool {
-		return d.State != Tested && d.State != Failed && (d.State != NoAnswer || d.Attempts < Attempts)
+		return d.State != Tested && d.State != Failed && d.State != NotRun &&
+			(d.State != NoAnswer || d.Attempts < Attempts)
 	})
 }
 
@@ -223,8 +232,10 @@ func (d DeviceResult) checkEnded(status Status) error {
 		fits = modtypes.OverallVerdict(d.Verdict) == d.Verdict
 	case NoAnswer, Failed:
 		fits = d.Verdict == modtypes.VerdictError
-	case Stopped, NotRun:
+	case Stopped:
 		fits = d.Verdict == modtypes.VerdictInconclusive && status != Completed
+	case NotRun:
+		fits = d.Verdict == modtypes.VerdictInconclusive && (status != Completed || d.Reason != "")
 	case Waiting, Probing, Testing:
 	}
 	if !fits {

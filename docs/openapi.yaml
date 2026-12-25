@@ -254,9 +254,12 @@ components:
                 endedAt:
                     format: date-time
                     type: string
+                fingerprint:
+                    type: string
                 identity:
                     enum:
                         - address_only
+                        - certificate
                     type: string
                 name:
                     type: string
@@ -3401,7 +3404,7 @@ paths:
                 - Campaigns
         post:
             description: |-
-                Takes {deviceIds, interface, tests, startAt}: saved devices in the order to test them, and one plan, as POST /api/v1/test/start takes it. startAt is a time in the future, within a year; without it the campaign starts now. A campaign that cannot start within a minute of its time is missed, not run late. A planned campaign needs no browser and no session at its start, and signing out keeps it. It ends with the API token that planned it, and when the password is recovered or is changed with revokeApiTokens. Each device is probed first; one that does not answer is skipped and tried once more at the end. The verdict is a pass only if every device passed. While it runs, nothing else can start a test or the reflector, and an update waits. Refused while a test or the reflector is running, and while an update waits to be installed. rfc2889_broadcast is refused: only the paired reflector answers it, whichever device is being tested. Needs a Pro license.
+                Takes {deviceIds, interface, tests, startAt}: saved devices in the order to test them, and one plan, as POST /api/v1/test/start takes it. startAt is a time in the future, within a year; without it the campaign starts now. A campaign that cannot start within a minute of its time is missed, not run late. A planned campaign needs no browser and no session at its start, and signing out keeps it. It ends with the API token that planned it, and when the password is recovered or is changed with revokeApiTokens. Each device is probed first; one that does not answer is skipped and tried once more at the end. The verdict is a pass only if every device passed. While it runs, nothing else can start a test or the reflector, and an update waits. Refused while a test or the reflector is running, and while an update waits to be installed. rfc2889_broadcast and rfc6349_throughput are refused unless every device is paired. A device that was removed, moved or paired differently after the plan is not_run, with the reason, and so is a paired one whose reflector allows less than the plan sends. Needs a Pro license.
 
                 API tokens: scope `run`.
             operationId: postApiV1Campaigns
@@ -3537,7 +3540,7 @@ paths:
                 - Campaigns
         get:
             description: |-
-                Its plan, and for each device its state, verdict and reason. runId names the device's stored run, which may have been deleted since. identity is address_only: the test does not prove which reflector answered.
+                Its plan, and for each device its state, verdict and reason. runId names the device's stored run, which may have been deleted since. identity is address_only when nothing proves which reflector answered, or certificate for a paired device: fingerprint is the certificate it had to prove.
 
                 API tokens: scope `read` or `run`.
             operationId: getApiV1CampaignsId

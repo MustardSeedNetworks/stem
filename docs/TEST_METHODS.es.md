@@ -3,7 +3,7 @@
 <!-- Translation of TEST_METHODS.md, sentence by sentence, for reports in Spanish.
      A native speaker has not checked it yet.
      It keeps the English names of the parts, which the report code reads.
-     English SHA-256: 01cd466aa72da6cb6d7b2a45fdcd56df5fd07c787c47ee0c823bfbd917829b2b -->
+     English SHA-256: b35d808334d1ea4314240ed17531339fd8320483b7dc729f6658c0dc663ee85d -->
 
 Qué envía cada prueba de Stem, qué mide y qué significa su resultado. El texto en
 inglés, `TEST_METHODS.md`, es el original.
@@ -42,8 +42,8 @@ inglés, `TEST_METHODS.md`, es el original.
   cualquiera de sus tamaños de trama y contando el preámbulo y la separación, no
   empieza. Una tasa predeterminada que no cabe se reduce. La velocidad se vuelve a leer
   antes de cada prueba y de cada tamaño de trama: si bajó, la ejecución se detiene, y
-  una prueba durante la que bajó queda sin veredicto. Solo las pruebas que necesitan el
-  reflector emparejado comprueban el enlace del extremo remoto. En todas las demás, un
+  una prueba durante la que bajó queda sin veredicto. El enlace del extremo remoto se
+  comprueba antes de cada prueba solo si el dispositivo está emparejado. Si no, un
   enlace más lento allí parece una pérdida en la ruta.
 - **Timing.** El retardo de cada trama que vuelve se mide con el reloj del Stem que
   hace la prueba. El mínimo, la media y el máximo son exactos. Un percentil nunca

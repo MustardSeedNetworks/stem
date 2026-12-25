@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/MustardSeedNetworks/stem/internal/campaign"
+	"github.com/MustardSeedNetworks/stem/internal/device"
 	"github.com/MustardSeedNetworks/stem/internal/linkspeed"
 )
 
@@ -97,8 +98,14 @@ func TestTheRunsAreFreeBeforeTheEndIsShown(t *testing.T) {
 func launched(t *testing.T, s *Server, id string) *activeCampaign {
 	t.Helper()
 	c, link := waitingCampaign(id), linkspeed.Speed{Mbps: 1000}
-	c.Devices[0].Address = ownIPv4(t)
-	if _, err := s.launchCampaign(c, TestStartRequest{}, requester{}, link); err != nil {
+	d := &c.Devices[0]
+	d.Address = ownIPv4(t)
+	saved, err := s.devices.Add(device.Target{Name: d.Name, Address: d.Address, Port: d.Port})
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.DeviceID = saved.ID
+	if _, err = s.launchCampaign(&campaignRun{s: s, c: c, link: link}); err != nil {
 		t.Fatal(err)
 	}
 	return s.activeCampaign.Load()

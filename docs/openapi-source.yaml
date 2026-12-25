@@ -362,15 +362,18 @@ operations:
       tried once more at the end. The verdict is a pass only if every device passed. While it runs,
       nothing else can start a test or the reflector, and an update waits.
       Refused while a test or the reflector is running, and while an update waits
-      to be installed. rfc2889_broadcast is refused: only the paired reflector
-      answers it, whichever device is being tested. Needs a Pro license.
+      to be installed. rfc2889_broadcast and rfc6349_throughput are refused unless
+      every device is paired. A device that was removed, moved or paired differently
+      after the plan is not_run, with the reason, and so is a paired one whose reflector
+      allows less than the plan sends. Needs a Pro license.
     tags: [Campaigns]
   GET /api/v1/campaigns/{id}:
     summary: Read one campaign
     description: >
       Its plan, and for each device its state, verdict and reason. runId names
       the device's stored run, which may have been deleted since. identity is
-      address_only: the test does not prove which reflector answered.
+      address_only when nothing proves which reflector answered, or certificate for
+      a paired device: fingerprint is the certificate it had to prove.
     tags: [Campaigns]
   DELETE /api/v1/campaigns/{id}:
     summary: Delete one campaign

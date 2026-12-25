@@ -427,8 +427,8 @@ func TestRevokingATokenEndsWhatItPlanned(t *testing.T) {
 	}
 }
 
-// A stored plan with a test that no campaign can run is refused at its start.
-func TestAStoredPlanIsCheckedForTheBroadcastTest(t *testing.T) {
+// A stored plan is checked again at its start.
+func TestAStoredPlanIsCheckedForTestsThatNeedPairing(t *testing.T) {
 	b := newCampaignBench(t)
 	at := time.Now().Add(time.Hour).UTC()
 	c := b.schedule(t, at)
@@ -438,7 +438,7 @@ func TestAStoredPlanIsCheckedForTheBroadcastTest(t *testing.T) {
 	}
 	b.s.StartDueCampaignsForTest(at)
 	got := b.get(t, c.ID)
-	if got.Status != campaign.Scheduled || !strings.Contains(got.Reason, "only the paired reflector") {
+	if got.Status != campaign.Scheduled || !strings.Contains(got.Reason, "these devices are not paired") {
 		t.Errorf("campaign = %s %q, want the refusal", got.Status, got.Reason)
 	}
 }

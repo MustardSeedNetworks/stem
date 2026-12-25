@@ -37,8 +37,8 @@ test type has no section, or when a section's verdict does not match the code
   that would send more than the link carries, at any of its frame sizes and with the
   preamble and gap counted, does not start. A default rate that does not fit is
   lowered. The speed is read again before each test and each frame size: if it fell,
-  the run stops, and a test during which it fell is inconclusive. Only the tests that
-  need the paired reflector check the far end's link. In all others a slower link there
+  the run stops, and a test during which it fell is inconclusive. The far end's link is
+  checked before each test only when the device is paired. Otherwise a slower link there
   looks like loss on the path.
 - **Timing.** Every frame that comes back is timed on the test master's own
   clock. Minimum, mean and maximum are exact. A percentile is never too low, and

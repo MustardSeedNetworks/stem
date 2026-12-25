@@ -23,6 +23,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/campaign"
 	"github.com/MustardSeedNetworks/stem/internal/device"
 	"github.com/MustardSeedNetworks/stem/internal/linkspeed"
+	"github.com/MustardSeedNetworks/stem/internal/refsession"
 	"github.com/MustardSeedNetworks/stem/internal/report"
 	"github.com/MustardSeedNetworks/stem/internal/services"
 	"github.com/MustardSeedNetworks/stem/internal/services/benchmark"
@@ -663,10 +664,10 @@ func TestAProbeThatHangs(t *testing.T) {
 	}
 }
 
-// Only the paired reflector answers these tests, so every device in the list would get
-// that reflector's result.
-func TestACampaignCannotRunATestThatNeedsPairing(t *testing.T) {
+// The refusal names the devices to pair.
+func TestATestThatNeedsPairingNeedsEveryDevicePaired(t *testing.T) {
 	b := newCampaignBench(t)
+	b.s.PairSavedDeviceForTest(t, b.ids[1], refsession.State{}, nil)
 	refused := 0
 	later := `,"startAt":"` + time.Now().Add(time.Hour).Format(time.RFC3339) + `"}`
 	for _, module := range services.GetAllModules() {
@@ -679,7 +680,7 @@ func TestACampaignCannotRunATestThatNeedsPairing(t *testing.T) {
 			for _, body := range []string{now, strings.TrimSuffix(now, "}") + later} {
 				w := deviceCall(t, b.s, b.token, http.MethodPost, campaignsPath, body)
 				if w.Code != http.StatusBadRequest ||
-					!strings.Contains(w.Body.String(), testType+": only the paired reflector answers it") {
+					!strings.Contains(w.Body.String(), "these devices are not paired: Oslo, Tromsø.") {
 					t.Errorf("%s: status %d, want 400 that says why: %s", body, w.Code, w.Body)
 				}
 			}

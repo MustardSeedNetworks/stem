@@ -253,8 +253,9 @@ the list it cannot know which addresses belong to paired devices.
 Reflector page. The reflector then has to prove itself with its certificate, over
 TCP port 3842, before a probe, a campaign's visit and every test. If another
 reflector answers at the address, or the paired one is stopped or has a new code, no
-test frame is sent. The result keeps the certificate's fingerprint. Stem never falls
-back to the address alone: remove the pairing to test a device by its address.
+test frame is sent. The same goes for a test that sends more than that reflector's
+link or its rate limit allows. The result keeps the certificate's fingerprint. Stem
+never falls back to the address alone: remove the pairing to test a device by its address.
 Broadcast forwarding and TCP throughput run only for a paired device. Pairing needs
 the administrator's password, and no API token can do it. The codes are in
 `session/devices/`; removing a device deletes its code.
@@ -272,8 +273,18 @@ means that it did not.
 - While a campaign runs, no other test and no reflector can start, and an update
   waits until it has ended. If this Stem's own reflector is running, a campaign
   is refused until you stop the reflector.
-- The broadcast test and the TCP throughput test cannot be part of a campaign.
-  Run them for one device at a time.
+- The broadcast test and the TCP throughput test need every chosen device to be
+  paired. Otherwise the campaign is refused, and the refusal names the devices that
+  are not.
+- At its turn, a device has to be the one the campaign was planned with. If it was
+  removed, given another address, unpaired or paired again since, or Stem cannot read
+  its device list, nothing is sent: the device is `not_run` with the reason, and the
+  campaign goes on and does not pass. Plan it again to test the device as it is now.
+- A paired device then has to prove its certificate. If another reflector answers, the
+  device fails with the reason, and no test frame is sent to it.
+- A paired reflector also says how fast its link is and what rate its operator allows.
+  If a test of the plan sends more, or the link speed is not known there, the device
+  is `not_run` with the reason, and the campaign does not pass.
 - If this Stem's own link gets slower than when the campaign started, or its speed is
   no longer known, the campaign ends there: the rest would not be tested at the same
   speed. It names the reason, and the devices it did not get to are "not run".
@@ -290,8 +301,8 @@ means that it did not.
   was is `interrupted` and the ones after it are `not_run`. The same happens
   when Stem stops. A campaign does not go on after a restart.
 - A campaign started with an API token ends when the token is revoked or expires.
-- Every device is labelled `address_only`: the result says which address
-  answered, not which reflector.
+- A device that is not paired is labelled `address_only`: the result says which
+  address answered, not which reflector. A paired one is labelled `certificate`.
 
 Stem keeps the newest 100 campaigns in `campaigns/` under the data directory.
 Each holds what every device came to, so it can still be read when the runs it
