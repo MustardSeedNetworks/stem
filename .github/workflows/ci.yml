@@ -1496,8 +1496,8 @@ jobs:
           } while ($true)
 
       # Run by hand on the service's directories, stem web would leave files there
-      # that the service refuses. setup reset, which the MSI runs, repairs what an
-      # earlier release left, and keeps the certificate that browsers trust.
+      # that the service refuses. setup reset, which the MSI runs, repairs files
+      # that are open to another account, and keeps the certificate that browsers trust.
       - name: Stem run by hand leaves the service's directories alone
         shell: pwsh
         run: |
@@ -1536,7 +1536,7 @@ jobs:
           if ($after -cne $before) { Compare-Object ($before -split "`n") ($after -split "`n") -CaseSensitive | Format-Table -Wrap | Out-Host; throw "a refused start changed $dir" }
           if (Get-ChildItem $own -Force) { throw "a refused start left files in $own" }
 
-          # What an earlier release left when it was run by hand.
+          # Files that are open to another account.
           $me = [Security.Principal.WindowsIdentity]::GetCurrent().User
           foreach ($path in $certs, (Join-Path $certs 'server.crt')) {
             icacls.exe $path /grant "*$($me):F" | Out-Null
