@@ -1817,7 +1817,11 @@ int run_burst(rfc2544_ctx_t *ctx, uint32_t frame_size, uint64_t frames, burst_ou
         const uint32_t due = claim_burst(ctx, &ctx->workers[0], s.pacer, &tx_ns);
         out->frames_sent += numbered_stream_send(ctx, &s, out->frames_sent,
                                                  due < left ? due : (uint32_t)left, tx_ns);
-        out->frames_returned += numbered_stream_receive(ctx, &s, &outage);
+        /* A sleep until the next slot ends too late, and a full line leaves no time to
+         * make that up. */
+        do {
+            out->frames_returned += numbered_stream_receive(ctx, &s, &outage);
+        } while (out->frames_sent < frames && !pacing_due(s.pacer) && !ctx->cancel_requested);
     }
     const uint64_t ended_ns = get_timestamp_ns();
     while (out->frames_returned < out->frames_sent && !ctx->cancel_requested &&

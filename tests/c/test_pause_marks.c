@@ -12,6 +12,8 @@
 
 /* Coarser than the default: a recovery test sends for more than a minute. */
 #define CLOCK_READ_NS 2000ULL
+/* Linux lets a sleep end 50 us late by default, and waking takes its time as well. */
+#define SLEEP_LATE_NS 75000ULL
 #include "fake_clock.h"
 #include "fake_platform.h"
 
