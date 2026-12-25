@@ -3,6 +3,21 @@
   "$id": "https://raw.githubusercontent.com/MustardSeedNetworks/stem/main/docs/schemas/api/stored-run.schema.json",
   "$ref": "#/$defs/Run",
   "$defs": {
+    "Failure": {
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "values": {
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "code"
+      ]
+    },
     "Run": {
       "properties": {
         "id": {
@@ -22,6 +37,9 @@
         },
         "error": {
           "type": "string"
+        },
+        "failure": {
+          "$ref": "#/$defs/Failure"
         },
         "startedAt": {
           "type": "string",

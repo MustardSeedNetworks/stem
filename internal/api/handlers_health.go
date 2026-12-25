@@ -54,6 +54,7 @@ func (s *Server) snapshotStats() Stats {
 	stats.TestStatus = s.testStatus
 	stats.ErrorMessage = s.testError.Message
 	stats.ErrorHint = s.testError.Hint
+	stats.Failure = s.testError.Failure
 	if s.currentTest != "" {
 		currentTest := s.currentTest
 		stats.CurrentTest = &currentTest

@@ -3,14 +3,20 @@
 package api
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
 	"net"
 	"net/netip"
+	"reflect"
 	"strings"
 	"testing"
 
+	"github.com/MustardSeedNetworks/stem/internal/i18n"
+	"github.com/MustardSeedNetworks/stem/internal/linkspeed"
+	"github.com/MustardSeedNetworks/stem/internal/refsession"
+	"github.com/MustardSeedNetworks/stem/internal/runstore"
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 	"github.com/MustardSeedNetworks/stem/internal/services/orchestrator/dataplane"
 )
@@ -31,22 +37,22 @@ func TestClassifyRunFailure(t *testing.T) {
 		{
 			"throughput search with nothing reflected",
 			fmt.Errorf("benchmark test rfc2544_throughput failed: throughput test %w", dataplane.ErrNoFramesReturned),
-			outcomeNoReturn.failure().Message, "reflector",
+			failed(i18n.NoReturn.Failure()).Message, "reflector",
 		},
 		{
 			"nothing reflected, wrapped as text by a module",
 			errors.New("back-to-back test " + dataplane.ErrNoFramesReturned.Error()),
-			outcomeNoReturn.failure().Message, "reflector",
+			failed(i18n.NoReturn.Failure()).Message, "reflector",
 		},
 		{
 			"throughput search lossy at every rate",
 			errors.New("benchmark test rfc2544_throughput failed: " + dataplane.ErrThroughputNoPassingRate.Error()),
-			outcomeCriteriaNotMet.failure().Message, "criterion",
+			failed(i18n.CriteriaNotMet.Failure()).Message, "criterion",
 		},
 		{
 			"peer switched off",
 			fmt.Errorf("configure measure dataplane: resolve next-hop MAC for 192.0.2.10: %w", dataplane.ErrNoNeighbor),
-			outcomeNoNeighbor.failure().Message, "switched on",
+			failed(i18n.NoNeighbor.Failure()).Message, "switched on",
 		},
 		{
 			"address on the VLAN taken",
@@ -57,13 +63,16 @@ func TestClassifyRunFailure(t *testing.T) {
 		},
 		{
 			"promiscuous mode refused", fmt.Errorf("%w: permission denied", dataplane.ErrNotPromiscuous),
-			outcomeNotPromiscuous.failure().Message, "VLAN interface",
+			failed(i18n.NotPromiscuous.Failure()).Message, "VLAN interface",
 		},
-		{"nothing transmitted", dataplane.ErrY1564NothingTransmitted, outcomeNothingSent.failure().Message, "MTU"},
+		{
+			"nothing transmitted", dataplane.ErrY1564NothingTransmitted,
+			failed(i18n.NothingSent.Failure()).Message, "MTU",
+		},
 		{
 			"unrecognised",
 			errors.New("unexpected EOF while reading frame 9"),
-			outcomeGeneric.failure().Message,
+			failed(i18n.TestFailed.Failure()).Message,
 			"stem logs",
 		},
 	}
@@ -94,33 +103,33 @@ func TestClassifyResultFailure(t *testing.T) {
 			"criteria missed",
 			modtypes.VerdictFail,
 			"the service did not meet its acceptance criteria",
-			outcomeCriteriaNotMet.failure(),
+			failed(i18n.CriteriaNotMet.Failure()),
 		},
 		{
 			"nothing transmitted",
 			modtypes.VerdictError,
 			dataplane.ErrY1564NothingTransmitted.Error(),
-			outcomeNothingSent.failure(),
+			failed(i18n.NothingSent.Failure()),
 		},
 		{
 			"nothing transmitted at one frame size", modtypes.VerdictError,
 			"frame size 1518: " + dataplane.ErrY1564NothingTransmitted.Error(),
-			outcomeNothingSent.failure(),
+			failed(i18n.NothingSent.Failure()),
 		},
 		{
 			"nothing came back", modtypes.VerdictError, "the test " + dataplane.ErrNoFramesReturned.Error(),
-			outcomeNoReturn.failure(),
+			failed(i18n.NoReturn.Failure()),
 		},
 		{
 			"no trial ran", modtypes.VerdictError, "the test " + dataplane.ErrNoTrialsRun.Error(),
-			outcomeNothingSent.failure(),
+			failed(i18n.NothingSent.Failure()),
 		},
-		{"failed with no text", modtypes.VerdictFail, "", outcomeCriteriaNotMet.failure()},
-		{"did not measure, for no known reason", modtypes.VerdictError, "", outcomeGeneric.failure()},
+		{"failed with no text", modtypes.VerdictFail, "", failed(i18n.CriteriaNotMet.Failure())},
+		{"did not measure, for no known reason", modtypes.VerdictError, "", failed(i18n.TestFailed.Failure())},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := classifyResultFailure(tc.verdict, tc.failure); got != tc.want {
+			if got := classifyResultFailure(tc.verdict, tc.failure); !reflect.DeepEqual(got, tc.want) {
 				t.Errorf("classifyResultFailure(%q, %q) = %+v, want %+v", tc.verdict, tc.failure, got, tc.want)
 			}
 		})
@@ -213,11 +222,19 @@ func TestPlanStepFailureRecordsTheCause(t *testing.T) {
 	}
 }
 
-type causeExecutor struct{ err error }
+type causeExecutor struct {
+	err error
+	// missed is the first test's reason to fail, when it gets to measure.
+	missed string
+}
 
 func (*causeExecutor) Close() {}
 
 func (e *causeExecutor) Execute(string, *modtypes.TestConfig) (*modtypes.Result, error) {
+	if reason := e.missed; reason != "" {
+		e.missed = ""
+		return &modtypes.Result{Verdict: modtypes.VerdictFail, Reason: reason}, nil
+	}
 	return nil, e.err
 }
 
@@ -254,5 +271,143 @@ func TestOnlyAFaultOfStemIsLoggedAsAnError(t *testing.T) {
 			}
 			t.Error("the failed step is not in the log")
 		})
+	}
+}
+
+// recordOfFailedRun is what is stored of a run of one test that ended with cause.
+func recordOfFailedRun(t *testing.T, cause error, config *TestConfig) runstore.Record {
+	t.Helper()
+	s := newTestServer(t)
+	plan, err := newRunPlan("", TestStartRequest{
+		Peer: "192.0.2.10", Tests: []TestStepRequest{{TestType: "rfc2544_latency", Config: config}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.executorResolver = func(string) (executorFactory, bool) {
+		return func(string) (testExecutor, error) { return &causeExecutor{err: cause}, nil }, true
+	}
+	runID, err := s.beginRunPlan(plan)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.runTestPlan(runID, "lo0")
+	kept, err := json.Marshal(s.testResult)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return runstore.Record{Result: kept}
+}
+
+// What failed is kept by its code, for whoever shows it later: the page, a campaign or a
+// report. A cause that has no code keeps its text.
+func TestARecordKeepsTheCodeOfAFailure(t *testing.T) {
+	for name, tc := range map[string]struct {
+		err     error
+		config  *TestConfig
+		failure *i18n.Failure
+		message string
+	}{
+		"no answer": {
+			err: dataplane.ErrNoFramesReturned, failure: &i18n.Failure{Code: "no_return"}, message: "The peer returned no frames.",
+		},
+		"no answer on a VLAN": {
+			err: dataplane.ErrNoFramesReturned, config: onVLAN100(128),
+			failure: &i18n.Failure{Code: "no_return_vlan", Values: map[string]any{"vlan": 100.0}}, message: "The peer returned no frames.",
+		},
+		"another device": {
+			err:     sessionRefused(refsession.ErrOtherReflector, "192.0.2.10:3842"),
+			failure: &i18n.Failure{Code: "other_reflector", Values: map[string]any{"address": "192.0.2.10"}},
+			message: "The reflector at 192.0.2.10 is not the one you paired with.",
+		},
+		"the link fell": {
+			err:     fellTo(linkspeed.Speed{Mbps: 1000}, 100),
+			failure: &i18n.Failure{Code: "link_fell", Values: map[string]any{"from": 1000.0, "to": 100.0}},
+			message: "The link speed fell from 1000 to 100 Mbps during the run.",
+		},
+		"the system's cause": {
+			err:     errors.New("bind eth0: address already in use"),
+			message: "The address is already in use by another process.",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			why := notPassedBecause(recordOfFailedRun(t, tc.err, tc.config))
+			if why.reason != "rfc2544_latency: "+tc.message || why.testType != "rfc2544_latency" {
+				t.Errorf("a campaign gives %q for %q, want %q", why.reason, why.testType, tc.message)
+			}
+			if !reflect.DeepEqual(why.failure, tc.failure) {
+				t.Errorf("the record has %+v, want %+v", why.failure, tc.failure)
+			}
+		})
+	}
+}
+
+func TestAStepKeepsWhatOnlyItsResultSays(t *testing.T) {
+	for name, tc := range map[string]struct {
+		verdict modtypes.Verdict
+		said    string
+		want    *i18n.Failure
+	}{
+		"a cause with a code": {
+			modtypes.VerdictError, dataplane.ErrNoFramesReturned.Error(), &i18n.Failure{Code: "no_return"},
+		},
+		"a cause with none":   {modtypes.VerdictError, "the clock went backwards", nil},
+		"no cause at all":     {modtypes.VerdictError, "", &i18n.Failure{Code: "test_failed"}},
+		"a limit it exceeded": {modtypes.VerdictFail, "loss of 2 % is over the limit of 1 %", nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got := codeOfResult(&TestResultResponse{Verdict: tc.verdict, Error: tc.said},
+				classifyResultFailure(tc.verdict, tc.said).Failure)
+			if !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("the step keeps %+v, want %+v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestAStepKeepsWhatASizeBeforeAnUnknownErrorSaid(t *testing.T) {
+	s := newTestServer(t)
+	plan, err := newRunPlan("", TestStartRequest{Peer: "192.0.2.10", Tests: []TestStepRequest{
+		{
+			TestType: "rfc2544_latency",
+			Config:   &TestConfig{RFC2544: &RFC2544TestConfig{Duration: 1, FrameSizes: []uint32{64, 128}}},
+		},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.executorResolver = func(string) (executorFactory, bool) {
+		return func(string) (testExecutor, error) {
+			return &causeExecutor{err: errors.New("the clock went backwards"), missed: "too slow"}, nil
+		}, true
+	}
+	runID, err := s.beginRunPlan(plan)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.runTestPlan(runID, "lo0")
+	kept, err := json.Marshal(s.testResult)
+	if err != nil {
+		t.Fatal(err)
+	}
+	why, step := notPassedBecause(runstore.Record{Result: kept}), s.testResult.Steps[0]
+	if step.Error != "frame size 64: too slow" || step.Failure != nil {
+		t.Errorf("the step says %q and %+v, want what the size said", step.Error, step.Failure)
+	}
+	if !strings.Contains(why.reason, "frame size 64: too slow") || why.failure != nil {
+		t.Errorf(
+			"a campaign gives %q and %+v, want what the size said, and no code that hides it",
+			why.reason,
+			why.failure,
+		)
+	}
+}
+
+// A run that never got to a test has only its own error.
+func TestARunThatCannotStartKeepsItsCode(t *testing.T) {
+	s := newTestServer(t)
+	s.recordStartFailure(dataplane.ErrNotPromiscuous, "reflector", "reflect")
+	if want := (&i18n.Failure{Code: "not_promiscuous"}); !reflect.DeepEqual(s.testResult.Failure, want) {
+		t.Errorf("the run has %+v, want %+v", s.testResult.Failure, want)
 	}
 }

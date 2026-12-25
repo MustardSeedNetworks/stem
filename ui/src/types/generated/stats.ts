@@ -29,6 +29,7 @@ export interface Stats {
   estimatedRemainingSeconds: number | null;
   errorMessage?: string;
   errorHint?: string;
+  failure?: Failure;
   reflectorPacketPath?: PacketPath;
 }
 export interface RunPlanStep {
@@ -37,6 +38,9 @@ export interface RunPlanStep {
   status: 'pending' | 'running' | 'passed' | 'failed' | 'inconclusive' | 'notJudged' | 'skipped' | 'cancelled';
   config?: TestConfig;
   error?: string;
+  failure?: Failure;
+  hint?: string;
+  unreachable?: boolean;
   result?: TestResultResponse;
 }
 export interface TestConfig {
@@ -149,6 +153,10 @@ export interface TrafficGenTestConfig {
   warmup: number;
   streamId: number;
 }
+export interface Failure {
+  code: string;
+  values?: {};
+}
 export interface TestResultResponse {
   status: string;
   testType?: string;
@@ -156,6 +164,7 @@ export interface TestResultResponse {
   verdict?: 'pass' | 'fail' | 'inconclusive' | 'error' | 'notJudged';
   error?: string;
   message?: string;
+  failure?: Failure;
   criteria?: Criteria;
   data?: unknown;
   vlan?: TagResult;

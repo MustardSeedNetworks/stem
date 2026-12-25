@@ -55,6 +55,21 @@
         "limit"
       ]
     },
+    "Failure": {
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "values": {
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "code"
+      ]
+    },
     "FrameMixEntry": {
       "properties": {
         "size": {
@@ -402,6 +417,15 @@
         "error": {
           "type": "string"
         },
+        "failure": {
+          "$ref": "#/$defs/Failure"
+        },
+        "hint": {
+          "type": "string"
+        },
+        "unreachable": {
+          "type": "boolean"
+        },
         "result": {
           "$ref": "#/$defs/TestResultResponse"
         }
@@ -597,6 +621,9 @@
         },
         "message": {
           "type": "string"
+        },
+        "failure": {
+          "$ref": "#/$defs/Failure"
         },
         "criteria": {
           "$ref": "#/$defs/Criteria"

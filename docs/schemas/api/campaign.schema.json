@@ -138,6 +138,12 @@
         "reason": {
           "type": "string"
         },
+        "failure": {
+          "$ref": "#/$defs/Failure"
+        },
+        "failedTest": {
+          "type": "string"
+        },
         "attempts": {
           "type": "integer"
         },
@@ -163,6 +169,21 @@
         "identity",
         "state",
         "attempts"
+      ]
+    },
+    "Failure": {
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "values": {
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "code"
       ]
     }
   },

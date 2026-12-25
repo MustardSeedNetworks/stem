@@ -12,9 +12,14 @@ export interface DeviceProbe {
   answer: 'answered' | 'no_answer' | 'failed';
   message?: string;
   hint?: string;
+  failure?: Failure;
   framesSent: number;
   framesReceived: number;
   rttAvgUs?: number;
   fingerprint?: string;
   probedAt: string;
+}
+export interface Failure {
+  code: string;
+  values?: {};
 }

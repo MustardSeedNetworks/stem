@@ -4,6 +4,7 @@ package api
 
 import (
 	"bytes"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -11,6 +12,7 @@ import (
 
 	"github.com/MustardSeedNetworks/roots/pkg/instance"
 
+	"github.com/MustardSeedNetworks/stem/internal/i18n"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
@@ -59,8 +61,8 @@ func TestDataplanePanicFailsTheRunAndLeavesTheDaemonUp(t *testing.T) {
 	if stepStatus != stepFailed {
 		t.Errorf("step status = %q, want %q", stepStatus, stepFailed)
 	}
-	if cause != outcomeInternalFault.failure() {
-		t.Errorf("testError = %+v, want %+v", cause, outcomeInternalFault.failure())
+	if !reflect.DeepEqual(cause, failed(i18n.InternalFault.Failure())) {
+		t.Errorf("testError = %+v, want %+v", cause, failed(i18n.InternalFault.Failure()))
 	}
 
 	// One fault, one line: the supervisor's, carrying the run it belongs to.

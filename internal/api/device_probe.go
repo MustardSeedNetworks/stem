@@ -9,7 +9,6 @@ import (
 	"context"
 	"encoding/binary"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"math"
 	"net"
@@ -18,9 +17,9 @@ import (
 	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
-	"github.com/MustardSeedNetworks/roots/pkg/apierr/classify"
 
 	"github.com/MustardSeedNetworks/stem/internal/device"
+	"github.com/MustardSeedNetworks/stem/internal/i18n"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 	"github.com/MustardSeedNetworks/stem/internal/refsession"
 	"github.com/MustardSeedNetworks/stem/internal/runstore"
@@ -56,10 +55,12 @@ const (
 type DeviceProbe struct {
 	Answer ProbeAnswer `json:"answer" jsonschema:"enum=answered,enum=no_answer,enum=failed"`
 	// Message is why the answer is not "answered", and Hint what to do.
-	Message        string `json:"message,omitempty"`
-	Hint           string `json:"hint,omitempty"`
-	FramesSent     uint64 `json:"framesSent"`
-	FramesReceived uint64 `json:"framesReceived"`
+	Message string `json:"message,omitempty"`
+	Hint    string `json:"hint,omitempty"`
+	// Failure is the cause by its code, absent for one that has none.
+	Failure        *i18n.Failure `json:"failure,omitempty"`
+	FramesSent     uint64        `json:"framesSent"`
+	FramesReceived uint64        `json:"framesReceived"`
 	// RTTAvgUs is the mean round trip in microseconds, absent when none was timed.
 	RTTAvgUs float64 `json:"rttAvgUs,omitempty"`
 	// Fingerprint is the certificate that the device proved to have. Without one
@@ -71,6 +72,10 @@ type DeviceProbe struct {
 	stopped bool
 	// reflector is what a paired one said of itself.
 	reflector refsession.State
+}
+
+func (p *DeviceProbe) explain(why runFailure) {
+	p.Message, p.Hint, p.Failure = why.Message, why.Hint, why.Failure
 }
 
 // DeviceProbeRequest is the body of POST /api/v1/devices/{id}/probe.
@@ -176,10 +181,8 @@ func (s *Server) identify(
 	}
 	logging.Warn("A paired device was not tested", "event", "device.not_identified",
 		"deviceId", saved.id, "address", code.Address, "error", err)
-	failure := pairedFailure(err, code.Address)
-	found := &DeviceProbe{
-		Answer: ProbeNoAnswer, Message: failure.Message, Hint: failure.Hint, ProbedAt: time.Now(),
-	}
+	found := &DeviceProbe{Answer: ProbeNoAnswer, ProbedAt: time.Now()}
+	found.explain(failed(pairedFailure(err, code.Address)))
 	// One that could not be reached may answer later. Any other has answered.
 	if hasAnswered(err) {
 		found.Answer = ProbeFailed
@@ -237,9 +240,12 @@ func notAnotherHost(address netip.Addr, own []netip.Prefix) string {
 func readProbe(record runstore.Record) (DeviceProbe, error) {
 	var result struct {
 		Steps []struct {
-			Result struct {
-				Error string                `json:"error"`
-				Data  dataplane.ProbeResult `json:"data"`
+			Error       string        `json:"error"`
+			Failure     *i18n.Failure `json:"failure"`
+			Hint        string        `json:"hint"`
+			Unreachable bool          `json:"unreachable"`
+			Result      struct {
+				Data dataplane.ProbeResult `json:"data"`
 			} `json:"result"`
 		} `json:"steps"`
 	}
@@ -254,30 +260,24 @@ func readProbe(record runstore.Record) (DeviceProbe, error) {
 	if len(result.Steps) != 1 {
 		return DeviceProbe{}, fmt.Errorf("the probe's run has %d steps, want 1", len(result.Steps))
 	}
-	step := result.Steps[0].Result
-	found.FramesSent, found.FramesReceived = step.Data.FramesSent, step.Data.FramesReceived
+	step := result.Steps[0]
+	measured := step.Result.Data
+	found.FramesSent, found.FramesReceived = measured.FramesSent, measured.FramesReceived
 	if found.FramesReceived > 0 {
 		found.Answer = ProbeAnswered
-		if step.Data.RTTSamples > 0 {
-			found.RTTAvgUs = step.Data.RTTAvgUs
+		if measured.RTTSamples > 0 {
+			found.RTTAvgUs = measured.RTTAvgUs
 		}
 		return found, nil
 	}
-	cause := errors.New(step.Error)
-	if noAnswer(cause) {
+	why := runFailure{Message: step.Error, Hint: step.Hint, Unreachable: step.Unreachable}
+	if step.Failure != nil {
+		why = failed(*step.Failure)
+	}
+	found.explain(why)
+	// A cause that lies with the peer or the way to it, and not with this host.
+	if why.Unreachable || step.Failure != nil && step.Failure.Silent() {
 		found.Answer = ProbeNoAnswer
 	}
-	failure := classifyRunFailure(cause)
-	found.Message, found.Hint = failure.Message, failure.Hint
 	return found, nil
-}
-
-// noAnswer reports a cause that lies with the peer or the way to it rather than
-// with this host. A run's record holds its cause as text.
-func noAnswer(cause error) bool {
-	if matches(cause, dataplane.ErrNoFramesReturned) || matches(cause, dataplane.ErrNoNeighbor) {
-		return true
-	}
-	known := classify.Cause(cause)
-	return known != nil && known.Code == apierr.Unreachable
 }

@@ -246,6 +246,8 @@ components:
                         - no_answer
                         - failed
                     type: string
+                failure:
+                    $ref: '#/components/schemas/Failure'
                 fingerprint:
                     type: string
                 framesReceived:
@@ -284,6 +286,10 @@ components:
                 endedAt:
                     format: date-time
                     type: string
+                failedTest:
+                    type: string
+                failure:
+                    $ref: '#/components/schemas/Failure'
                 fingerprint:
                     type: string
                 identity:
@@ -443,6 +449,15 @@ components:
                 - code
                 - message
                 - requestId
+            type: object
+        Failure:
+            properties:
+                code:
+                    type: string
+                values:
+                    type: object
+            required:
+                - code
             type: object
         FirstAttempt:
             properties:
@@ -1439,6 +1454,8 @@ components:
                     type: integer
                 error:
                     type: string
+                failure:
+                    $ref: '#/components/schemas/Failure'
                 fingerprint:
                     type: string
                 id:
@@ -1715,6 +1732,10 @@ components:
                     $ref: '#/components/schemas/TestConfig'
                 error:
                     type: string
+                failure:
+                    $ref: '#/components/schemas/Failure'
+                hint:
+                    type: string
                 module:
                     type: string
                 result:
@@ -1732,6 +1753,8 @@ components:
                     type: string
                 testType:
                     type: string
+                unreachable:
+                    type: boolean
             required:
                 - testType
                 - module
@@ -1850,6 +1873,8 @@ components:
                     oneOf:
                         - type: integer
                         - type: "null"
+                failure:
+                    $ref: '#/components/schemas/Failure'
                 packetsReceived:
                     type: integer
                 packetsSent:
@@ -2213,6 +2238,8 @@ components:
                     type: integer
                 error:
                     type: string
+                failure:
+                    $ref: '#/components/schemas/Failure'
                 farEndUnchecked:
                     type: boolean
                 linkFell:

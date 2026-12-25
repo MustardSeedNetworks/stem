@@ -55,11 +55,15 @@ func TestAReflectorThatCannotAnswerIsNotTested(t *testing.T) {
 				}
 				return
 			}
-			got := pairedFailure(err, "192.0.2.10:3842")
+			got := failed(pairedFailure(err, "192.0.2.10:3842"))
 			if !strings.Contains(got.Message, tc.want) || !strings.Contains(got.Hint, tc.hint) {
 				t.Errorf("got %+v, want %q and %q", got, tc.want, tc.hint)
 			}
 		})
+	}
+	port := answersNothing(refsession.State{Running: true, Address: "192.0.2.10", Port: 4000}, direct)
+	if port == nil || !strings.HasSuffix(port.Error(), `answers_port, answers "4000", sent "3842"`) {
+		t.Errorf("the log says %v", port)
 	}
 	for name, state := range map[string]refsession.State{
 		"an earlier version":       {Running: true},

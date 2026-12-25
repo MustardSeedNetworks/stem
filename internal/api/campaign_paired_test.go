@@ -3,8 +3,8 @@
 package api_test
 
 import (
-	"fmt"
 	"net/http"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -140,7 +140,7 @@ func TestADeviceWhoseReflectorAllowsLessIsNotRun(t *testing.T) {
 	}{
 		"a slower link":      {refsession.State{Running: true, LinkMbps: 100}, "100 Mbps link"},
 		"a rate limit":       {refsession.State{Running: true, LinkMbps: 1e5, MaxMbps: 50}, "allows 50 Mbps"},
-		"a link not known":   {refsession.State{Running: true}, "does not know how fast its link is. On the reflector, enter it beside the interface"},
+		"a link not known":   {refsession.State{Running: true}, "does not know how fast its link is. On the reflector, enter the link speed beside the interface"},
 		"as fast as this is": {readyReflector(), ""},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -165,7 +165,7 @@ func TestADeviceWhoseReflectorAllowsLessIsNotRun(t *testing.T) {
 			if err := b.s.Shutdown(); err != nil {
 				t.Fatal(err)
 			}
-			if after := restart(t, b).get(t, c.ID); fmt.Sprint(after.Devices) != fmt.Sprint(got.Devices) {
+			if after := restart(t, b).get(t, c.ID); !reflect.DeepEqual(after.Devices, got.Devices) {
 				t.Errorf("after a restart = %+v, want %+v", after.Devices, got.Devices)
 			}
 		})

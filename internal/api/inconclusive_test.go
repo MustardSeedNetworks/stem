@@ -17,7 +17,10 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/runstore"
 )
 
-var saysPass = regexp.MustCompile(`"\w*[pP]ass(ed)?":true|:"pass(ed)?"`)
+var (
+	saysPass = regexp.MustCompile(`"\w*[pP]ass(ed)?":true|:"pass(ed)?"`)
+	saysFail = regexp.MustCompile(`:"fail(ed)?"`)
+)
 
 func phasesIn(testType string) int {
 	if testType == "y1564" || testType == "mef" {
@@ -148,7 +151,7 @@ func TestAnOldRunIsNotJudged(t *testing.T) {
 				body := signedIn(t, s, token, http.MethodGet, path).Body.String()
 				if !strings.Contains(body, `"status":"`+tc.wantStatus+`","verdict":"`+tc.want+`"`) ||
 					strings.Count(body, measured) != seen || tc.want == "notJudged" && !strings.Contains(body, why) ||
-					saysPass.MatchString(body) || strings.Contains(body, `"fail`) || strings.Contains(body, "Pass") {
+					saysPass.MatchString(body) || saysFail.MatchString(body) || strings.Contains(body, "Pass") {
 					t.Errorf("%s answers %s", path, body)
 				}
 			}

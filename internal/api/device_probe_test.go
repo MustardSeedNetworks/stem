@@ -6,14 +6,18 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
 	"github.com/MustardSeedNetworks/stem/internal/api"
 	"github.com/MustardSeedNetworks/stem/internal/device"
+	"github.com/MustardSeedNetworks/stem/internal/i18n"
 	"github.com/MustardSeedNetworks/stem/internal/services/orchestrator/dataplane"
 	"github.com/MustardSeedNetworks/stem/internal/vlantags"
 )
@@ -34,6 +38,7 @@ func TestWhatAProbeSaysAboutADevice(t *testing.T) {
 		err      error
 		want     api.DeviceProbe
 		says     string
+		hint     string
 	}{
 		"answers": {
 			measured: &dataplane.ProbeResult{FramesSent: 5, FramesReceived: 4, RTTSamples: 4, RTTAvgUs: 312.5},
@@ -45,18 +50,29 @@ func TestWhatAProbeSaysAboutADevice(t *testing.T) {
 		},
 		"no reflector there": {
 			measured: &dataplane.ProbeResult{FramesSent: 5},
-			want:     api.DeviceProbe{Answer: api.ProbeNoAnswer, FramesSent: 5},
-			says:     "returned no frames",
+			want: api.DeviceProbe{
+				Answer: api.ProbeNoAnswer, FramesSent: 5, Failure: &i18n.Failure{Code: "no_return"},
+			},
+			says: "returned no frames",
 		},
 		"switched off": {
 			err:  fmt.Errorf("resolve next-hop MAC for 192.0.2.10: %w", dataplane.ErrNoNeighbor),
-			want: api.DeviceProbe{Answer: api.ProbeNoAnswer},
+			want: api.DeviceProbe{Answer: api.ProbeNoAnswer, Failure: &i18n.Failure{Code: "no_neighbor"}},
 			says: "Nothing answered",
 		},
 		"no route": {
 			err:  errors.New("dial udp4 192.0.2.10:3842: connect: network is unreachable"),
 			want: api.DeviceProbe{Answer: api.ProbeNoAnswer},
-			says: "no route",
+			says: "There is no route to the peer.",
+			hint: "route",
+		},
+		"no way to a host": {
+			err: &net.OpError{
+				Op: "dial", Net: "udp4", Addr: &net.UDPAddr{IP: net.IPv4(192, 0, 2, 10), Port: 3842}, Err: syscall.EHOSTUNREACH,
+			},
+			want: api.DeviceProbe{Answer: api.ProbeNoAnswer},
+			says: "There is no route to 192.0.2.10.",
+			hint: "192.0.2.10",
 		},
 		"no privilege here": {
 			err:  errors.New("socket(AF_PACKET): operation not permitted"),
@@ -65,12 +81,12 @@ func TestWhatAProbeSaysAboutADevice(t *testing.T) {
 		},
 		"this computer's own link is down": {
 			err:  fmt.Errorf("configure measure dataplane: %w", vlantags.ErrLinkDropped),
-			want: api.DeviceProbe{Answer: api.ProbeFailed},
+			want: api.DeviceProbe{Answer: api.ProbeFailed, Failure: &i18n.Failure{Code: "link_dropped"}},
 			says: "This computer's link did not come back",
 		},
 		"nothing sent": {
 			measured: &dataplane.ProbeResult{},
-			want:     api.DeviceProbe{Answer: api.ProbeFailed},
+			want:     api.DeviceProbe{Answer: api.ProbeFailed, Failure: &i18n.Failure{Code: "nothing_sent"}},
 			says:     "transmitted no frames",
 		},
 	} {
@@ -80,11 +96,14 @@ func TestWhatAProbeSaysAboutADevice(t *testing.T) {
 			if !strings.Contains(got.Message, tt.says) || (tt.says == "") != (got.Message == "") {
 				t.Errorf("message = %q, want %q", got.Message, tt.says)
 			}
+			if !strings.Contains(got.Hint, tt.hint) || (tt.says == "") != (got.Hint == "") {
+				t.Errorf("hint = %q, want %q", got.Hint, tt.hint)
+			}
 			if time.Since(got.ProbedAt) > time.Minute {
 				t.Errorf("probed at %v, want now", got.ProbedAt)
 			}
 			got.Message, got.Hint, got.ProbedAt = "", "", time.Time{}
-			if got != tt.want {
+			if !reflect.DeepEqual(got, tt.want) {
 				t.Errorf("probe = %+v, want %+v", got, tt.want)
 			}
 		})

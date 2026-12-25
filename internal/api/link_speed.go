@@ -16,6 +16,7 @@ import (
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 
+	"github.com/MustardSeedNetworks/stem/internal/i18n"
 	"github.com/MustardSeedNetworks/stem/internal/linkspeed"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 	"github.com/MustardSeedNetworks/stem/internal/netif"
@@ -284,11 +285,10 @@ var errLinkFell = errors.New("the link speed fell")
 
 // fellTo ends a run whose link went from what it paced against to mbps.
 func fellTo(from linkspeed.Speed, mbps float64) error {
-	return fmt.Errorf("%w: %w", errLinkFell, apierr.Invalid(
-		"linkSpeed",
-		fmt.Sprintf("The link speed fell from %g to %g Mbps during the run.", from.Mbps, mbps),
-		"Check the cable and the port, then run the tests again.",
-	))
+	return fmt.Errorf("%w: %w", errLinkFell, &failureError{
+		failure: i18n.LinkFellTo(from.Mbps, mbps),
+		cause:   fmt.Sprintf("from %g to %g Mbps during the run", from.Mbps, mbps),
+	})
 }
 
 // linkIsBack waits for iface's link if Stem restarted it. waits may be nil.

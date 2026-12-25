@@ -278,12 +278,28 @@ describe('probing a device', () => {
   });
 
   it('does not call a silent device down', async () => {
-    daemon.probe = () => probed({ answer: 'no_answer', message: 'daemon text' });
+    daemon.probe = () =>
+      probed({ answer: 'no_answer', message: 'daemon text', failure: { code: 'no_return' } });
     await open();
     await userEvent.click(screen.getByTestId('device-probe-a'));
     const result = await within(row('a')).findByTestId('device-probe-result');
     expect(result).toHaveTextContent('No answer');
     expect(result).toHaveTextContent('on without a reflector on this port');
+  });
+
+  it('says when this computer has no way to the device', async () => {
+    daemon.probe = () =>
+      probed({
+        answer: 'no_answer',
+        framesSent: 0,
+        message: 'There is no route to the peer.',
+        hint: 'Check the routes.',
+      });
+    await open();
+    await userEvent.click(screen.getByTestId('device-probe-a'));
+    const result = await within(row('a')).findByTestId('device-probe-result');
+    expect(result).toHaveTextContent('No answer');
+    expect(result).toHaveTextContent('There is no route to the peer. Check the routes.');
   });
 
   it('says when it was the paired reflector that answered', async () => {

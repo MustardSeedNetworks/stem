@@ -4,12 +4,16 @@ package api
 
 import (
 	"errors"
-	"fmt"
 	"log/slog"
 	"strings"
 
+	"golang.org/x/text/language"
+
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 	"github.com/MustardSeedNetworks/roots/pkg/apierr/classify"
 
+	"github.com/MustardSeedNetworks/stem/internal/i18n"
+	"github.com/MustardSeedNetworks/stem/internal/logging"
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 	"github.com/MustardSeedNetworks/stem/internal/services/orchestrator/dataplane"
 	"github.com/MustardSeedNetworks/stem/internal/vlantags"
@@ -19,108 +23,40 @@ import (
 // /api/v1/stats. It is never the raw error: that names sockets and internals
 // and belongs in the daemon log, which keeps it for support.
 type runFailure struct {
+	// Failure is nil for a cause that only the operating system knows. It has no code
+	// yet, so its text stays in English.
+	Failure *i18n.Failure
 	Message string
 	Hint    string
+	// Unreachable is that the operating system found no way to the peer.
+	Unreachable bool
 }
 
 // level is how the failure is logged. A reflector that does not answer or a missed
 // criterion is a result; an error is a fault of Stem, or a cause it does not know.
-func (f runFailure) level() slog.Level {
-	if f == outcomeGeneric.failure() || f == outcomeInternalFault.failure() {
+func (r runFailure) level() slog.Level {
+	if r.Failure != nil && (r.Failure.Is(i18n.TestFailed) || r.Failure.Is(i18n.InternalFault)) {
 		return slog.LevelError
 	}
 	return slog.LevelWarn
 }
 
-// runOutcome is one of stem's own run outcomes. The operating-system causes
-// (privilege, a missing interface, an address in use, an unreachable peer) are
-// roots classify's; these are the ones only stem knows.
-type runOutcome int
-
-const (
-	// outcomeGeneric is a run that failed for a reason nothing recognised.
-	outcomeGeneric runOutcome = iota
-	// outcomeInternalFault is the run that never produced a measurement
-	// because the daemon itself faulted: a supervised panic in the dataplane
-	// (#1336). Distinct from outcomeGeneric, which points at the network.
-	outcomeInternalFault
-	// outcomeCriteriaNotMet is a run that measured and missed its acceptance
-	// criteria (#1463): nothing faulted, and the step's own result says which
-	// criterion failed.
-	outcomeCriteriaNotMet
-	// outcomeNothingSent is a step that put no frame on the wire, so it
-	// measured nothing (#1482). A frame larger than the interface MTU is the
-	// usual reason.
-	outcomeNothingSent
-	// outcomeNoReturn is a peer that sent nothing back.
-	outcomeNoReturn
-	// outcomeNoNeighbor is a peer, or the gateway to it, that did not answer
-	// on the local network.
-	outcomeNoNeighbor
-	// outcomeNoBroadcast is a paired reflector that heard no broadcast frame.
-	outcomeNoBroadcast
-	// outcomeNotPromiscuous is a port that would not take every frame.
-	outcomeNotPromiscuous
-	// outcomeLinkDropped is this computer's own link, which Stem restarted and which did not
-	// come back.
-	outcomeLinkDropped
-)
-
-// failure is what the operator is told about the outcome.
-func (o runOutcome) failure() runFailure {
-	switch o {
-	case outcomeInternalFault:
-		return runFailure{
-			Message: "The run stopped on an internal fault in stem.",
-			Hint:    "Retry once. If it fails again, run `stem support-bundle` and report it.",
-		}
-	case outcomeCriteriaNotMet:
-		return runFailure{
-			Message: "The test ran and did not meet its acceptance criteria.",
-			Hint:    "Open the step results to see which criterion failed, then adjust the load or the criteria.",
-		}
-	case outcomeNothingSent:
-		return runFailure{
-			Message: "The test transmitted no frames.",
-			Hint:    "Check the frame sizes against the interface MTU, then run again.",
-		}
-	case outcomeNoReturn:
-		return runFailure{
-			Message: "The peer returned no frames.",
-			Hint: "Check that the reflector is running, that its address and port are right, and that its profile " +
-				"is not NetAlly, which does not answer Stem. Then check that the path carries UDP to that port.",
-		}
-	case outcomeNoNeighbor:
-		return runFailure{
-			Message: "Nothing answered at the peer's address on the local network.",
-			Hint: "Check that the peer is switched on and connected, and that its address and the interface are right. " +
-				"For a peer in another network, check the gateway.",
-		}
-	case outcomeNoBroadcast:
-		return runFailure{
-			Message: "No broadcast frame was answered.",
-			Hint: "Check that the reflector's test port is on the same network as this one, with no router between them, " +
-				"and whether the switch blocks or limits broadcasts.",
-		}
-	case outcomeNotPromiscuous:
-		return runFailure{
-			Message: "The system refused to let Stem receive every frame on the port.",
-			Hint: "Without that, the network card can drop the answers from a VLAN that this computer has no interface on. " +
-				"Give this computer a VLAN interface on the port and leave the VLAN address out, " +
-				"or allow Stem to open packet sockets (CAP_NET_RAW).",
-		}
-	case outcomeLinkDropped:
-		return runFailure{
-			Message: "This computer's link did not come back after Stem changed a setting of its network card.",
-			Hint:    "Check the cable and the port that it is connected to, then run the test again.",
-		}
-	case outcomeGeneric:
+// failed is the failure f, worded in English for who does not read codes.
+func failed(f i18n.Failure) runFailure {
+	text, err := f.Text(language.AmericanEnglish)
+	if err != nil {
+		logging.Error("a failure has no text", "code", string(f.Code), "error", err)
 	}
-	return runFailure{
-		Message: "The test failed.",
-		Hint:    "Check the step results, and the daemon log (`stem logs`) for the cause.",
-	}
+	return runFailure{Failure: &f, Message: text.Message, Hint: text.Hint}
 }
+
+// failureError is an error whose failure is known where it is made. The log gets cause.
+type failureError struct {
+	failure i18n.Failure
+	cause   string
+}
+
+func (e *failureError) Error() string { return e.cause }
 
 // classifyRunFailure maps a failed run's error onto stem's own outcomes, then
 // the operating system's, falling back to the generic failure rather than
@@ -128,39 +64,39 @@ func (o runOutcome) failure() runFailure {
 // the error arrives through the cgo dataplane and module executors, which do
 // not all wrap.
 func classifyRunFailure(err error) runFailure {
-	if session, ok := errors.AsType[*sessionError](err); ok {
-		return session.failure
+	if known, ok := errors.AsType[*failureError](err); ok {
+		return failed(known.failure)
 	}
 	if taken, ok := errors.AsType[*dataplane.AddressTakenError](err); ok {
-		return addressTaken(taken)
+		return failed(i18n.AddressTakenBy(taken.Address.String(), taken.User.String()))
 	}
 	switch {
 	case matches(err, dataplane.ErrNoFramesReturned):
-		return outcomeNoReturn.failure()
+		return failed(i18n.NoReturn.Failure())
 	case matches(err, dataplane.ErrNoNeighbor):
-		return outcomeNoNeighbor.failure()
+		return failed(i18n.NoNeighbor.Failure())
 	case matches(err, vlantags.ErrLinkDropped):
-		return outcomeLinkDropped.failure()
+		return failed(i18n.LinkDropped.Failure())
 	case matches(err, dataplane.ErrNotPromiscuous):
-		return outcomeNotPromiscuous.failure()
+		return failed(i18n.NotPromiscuous.Failure())
 	case matches(err, dataplane.ErrThroughputNoPassingRate):
-		return outcomeCriteriaNotMet.failure()
+		return failed(i18n.CriteriaNotMet.Failure())
 	case matches(err, dataplane.ErrY1564NothingTransmitted), matches(err, dataplane.ErrNoTrialsRun):
-		return outcomeNothingSent.failure()
+		return failed(i18n.NothingSent.Failure())
 	}
 	if e := classify.Cause(err); e != nil {
-		return runFailure{Message: e.Message, Hint: e.Hint}
+		return runFailure{Message: e.Message, Hint: e.Hint, Unreachable: e.Code == apierr.Unreachable}
 	}
-	return outcomeGeneric.failure()
+	return failed(i18n.TestFailed.Failure())
 }
 
-func addressTaken(e *dataplane.AddressTakenError) runFailure {
-	return runFailure{
-		Message: fmt.Sprintf("The address %s is already in use on the VLAN: %s answered for it.", e.Address, e.User),
-		Hint: "Enter an address that nothing uses there, neither another device nor another port of this computer. " +
-			"Some routers answer for every address. Then give this computer a VLAN interface on the port instead, " +
-			"and leave the address out.",
+// onVLAN names the VLAN of step as a possible cause of a failure for want of an answer.
+func (r runFailure) onVLAN(step RunPlanStep) runFailure {
+	id := step.Config.marks(step.TestType).VLANID
+	if id == 0 || r.Failure == nil {
+		return r
 	}
+	return failed(r.Failure.OnVLAN(id))
 }
 
 func matches(err, target error) bool {
@@ -170,18 +106,28 @@ func matches(err, target error) bool {
 // classifyResultFailure is the cause of a run whose step measured and returned
 // an unsuccessful result, from the result's own verdict and failure text.
 func classifyResultFailure(verdict modtypes.Verdict, failure string) runFailure {
-	for text, outcome := range map[string]runOutcome{
-		dataplane.ErrY1564NothingTransmitted.Error(): outcomeNothingSent,
-		dataplane.ErrNoTrialsRun.Error():             outcomeNothingSent,
-		dataplane.ErrNoFramesReturned.Error():        outcomeNoReturn,
-		dataplane.ErrNoBroadcastAnswered.Error():     outcomeNoBroadcast,
+	for text, outcome := range map[string]i18n.Plain{
+		dataplane.ErrY1564NothingTransmitted.Error(): i18n.NothingSent,
+		dataplane.ErrNoTrialsRun.Error():             i18n.NothingSent,
+		dataplane.ErrNoFramesReturned.Error():        i18n.NoReturn,
+		dataplane.ErrNoBroadcastAnswered.Error():     i18n.NoBroadcast,
 	} {
 		if strings.Contains(failure, text) {
-			return outcome.failure()
+			return failed(outcome.Failure())
 		}
 	}
 	if verdict == modtypes.VerdictFail {
-		return outcomeCriteriaNotMet.failure()
+		return failed(i18n.CriteriaNotMet.Failure())
 	}
-	return outcomeGeneric.failure()
+	return failed(i18n.TestFailed.Failure())
+}
+
+// codeOfResult is the code kept with an unsuccessful result, or nil. A missed limit is no
+// fault and has its judgement, and a code that only says "failed" would hide the result's
+// own words.
+func codeOfResult(result *TestResultResponse, why *i18n.Failure) *i18n.Failure {
+	if result.Verdict == modtypes.VerdictFail || result.Error != "" && why.Is(i18n.TestFailed) {
+		return nil
+	}
+	return why
 }

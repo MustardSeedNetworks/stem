@@ -12,9 +12,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 	"github.com/MustardSeedNetworks/roots/pkg/supervise"
 
+	"github.com/MustardSeedNetworks/stem/internal/i18n"
 	"github.com/MustardSeedNetworks/stem/internal/linkspeed"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 	"github.com/MustardSeedNetworks/stem/internal/packetpath"
@@ -147,7 +147,8 @@ func (s *Server) runPlanFailed(runID uint64) {
 	if current >= 0 && current < len(s.runPlan.Steps) {
 		step := &s.runPlan.Steps[current]
 		step.Status = stepFailed
-		step.Error = "Test execution failed"
+		fault := failed(i18n.InternalFault.Failure())
+		step.Error, step.Failure = fault.Message, fault.Failure
 		step.Result = stepResponse(*step, modtypes.VerdictError, step.Error, nil)
 		s.runPlan.StepElapsedSec = int64(time.Since(s.runPlan.StepStarted).Seconds())
 	}
@@ -155,7 +156,7 @@ func (s *Server) runPlanFailed(runID uint64) {
 		s.runPlan.Steps[later].Status = stepSkipped
 	}
 	s.testStatus = statusError
-	s.testError = outcomeInternalFault.failure()
+	s.testError = failed(i18n.InternalFault.Failure())
 	s.currentTest = ""
 	s.currentRunID = ""
 	s.currentModule = ""
@@ -577,12 +578,11 @@ func (s *Server) finishPlanStep(
 		s.stopSlowerRunLocked(step, index, result, err)
 		return false
 	}
+	measured := result
 	switch {
 	case result == nil:
-		result = stepResponse(*step, modtypes.VerdictError, stepFailureText(err), nil)
-		if err == nil {
-			err = errNoResult
-		}
+		err = cmp.Or(err, errNoResult)
+		result = stepResponse(*step, modtypes.VerdictError, classifyRunFailure(err).Message, nil)
 	case err != nil:
 		result.Verdict = modtypes.VerdictError
 	}
@@ -595,12 +595,12 @@ func (s *Server) finishPlanStep(
 		var logCause string
 		if err != nil {
 			logCause = err.Error()
-			s.testError = onVLAN(classifyRunFailure(err), *step)
-			step.Error = stepFailureText(err)
+			s.testError = endStep(step, err, measured)
 		} else {
 			logCause = "test returned an unsuccessful result: " + result.Error
 			step.Error = result.Error
-			s.testError = onVLAN(classifyResultFailure(result.Verdict, result.Error), *step)
+			s.testError = classifyResultFailure(result.Verdict, result.Error).onVLAN(*step)
+			step.Failure = codeOfResult(result, s.testError.Failure)
 		}
 		for later := index + 1; later < len(s.runPlan.Steps); later++ {
 			s.runPlan.Steps[later].Status = stepSkipped
@@ -628,13 +628,27 @@ func (s *Server) finishPlanStep(
 	return true
 }
 
+// endStep keeps why the step came to no result, and measured is what it had by then, or nil.
+func endStep(step *RunPlanStep, err error, measured *TestResultResponse) runFailure {
+	why := classifyRunFailure(err).onVLAN(*step)
+	step.Error, step.Failure = why.Message, why.Failure
+	switch {
+	case why.Failure == nil:
+		step.Hint, step.Unreachable = why.Hint, why.Unreachable
+	case measured != nil:
+		if step.Failure = codeOfResult(measured, why.Failure); step.Failure == nil {
+			step.Error = cmp.Or(measured.Error, why.Message)
+		}
+	}
+	return why
+}
+
 // stopSlowerRunLocked ends a run at step index, before it sends anything more than its
 // link now carries. That is no fault of what was tested, so the run has no verdict.
 func (s *Server) stopSlowerRunLocked(step *RunPlanStep, index int, result *TestResultResponse, err error) {
-	message := outcomeGeneric.failure().Message
-	if reason, ok := errors.AsType[*apierr.Error](err); ok {
-		message = reason.Message
-	}
+	why := classifyRunFailure(err)
+	message := why.Message
+	step.Failure = why.Failure
 	if result == nil {
 		result = stepResponse(*step, modtypes.VerdictInconclusive, message, nil)
 	}

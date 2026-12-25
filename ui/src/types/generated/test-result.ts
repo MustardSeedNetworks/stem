@@ -15,6 +15,7 @@ export interface TestResultResponse {
   verdict?: 'pass' | 'fail' | 'inconclusive' | 'error' | 'notJudged';
   error?: string;
   message?: string;
+  failure?: Failure;
   criteria?: Criteria;
   data?: unknown;
   vlan?: TagResult;
@@ -31,6 +32,10 @@ export interface TestResultResponse {
   linkFell?: boolean;
   farEndUnchecked?: boolean;
   deviceProven?: boolean;
+}
+export interface Failure {
+  code: string;
+  values?: {};
 }
 export interface Criteria {
   [k: string]: number;
@@ -69,6 +74,9 @@ export interface RunPlanStep {
   status: 'pending' | 'running' | 'passed' | 'failed' | 'inconclusive' | 'notJudged' | 'skipped' | 'cancelled';
   config?: TestConfig;
   error?: string;
+  failure?: Failure;
+  hint?: string;
+  unreachable?: boolean;
   result?: TestResultResponse1;
 }
 export interface TestConfig {
@@ -188,6 +196,7 @@ export interface TestResultResponse1 {
   verdict?: 'pass' | 'fail' | 'inconclusive' | 'error' | 'notJudged';
   error?: string;
   message?: string;
+  failure?: Failure;
   criteria?: Criteria;
   data?: unknown;
   vlan?: TagResult;

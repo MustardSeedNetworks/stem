@@ -24,6 +24,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/atomicfile"
 	"github.com/MustardSeedNetworks/roots/pkg/update"
 
+	"github.com/MustardSeedNetworks/stem/internal/i18n"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 )
 
@@ -274,9 +275,5 @@ func (s *Server) reportUnreadableState(cause error) {
 	defer s.statsMu.Unlock()
 	s.stateUnreadable = true
 	s.testStatus = statusError
-	s.testError = runFailure{
-		Message: fmt.Sprintf("The reflector is not running: Stem cannot read its settings in %s (%v).", path, reason),
-		Hint: "Switch to Reflector and save its settings again, which replaces the file. " +
-			"Or give the file back to the account Stem runs as, then restart Stem.",
-	}
+	s.testError = failed(i18n.CannotReadSettings(path, reason.Error()))
 }

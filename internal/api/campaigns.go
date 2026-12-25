@@ -21,6 +21,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/apitoken"
 	"github.com/MustardSeedNetworks/stem/internal/campaign"
 	"github.com/MustardSeedNetworks/stem/internal/device"
+	"github.com/MustardSeedNetworks/stem/internal/i18n"
 	"github.com/MustardSeedNetworks/stem/internal/linkspeed"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 	"github.com/MustardSeedNetworks/stem/internal/runstore"
@@ -284,13 +285,14 @@ func (r *campaignRun) visit(ctx context.Context, d *campaign.DeviceResult) error
 	if d.Attempts == 0 {
 		d.StartedAt = time.Now()
 	}
-	d.State, d.Verdict, d.Reason, d.EndedAt = campaign.Probing, "", "", time.Time{}
+	d.State, d.Verdict, d.EndedAt = campaign.Probing, "", time.Time{}
+	d.Reason, d.Failure, d.FailedTest = "", nil, ""
 	d.Attempts++
 	r.save()
 
 	saved, err := r.device(d)
 	if err != nil {
-		r.settle(d, campaign.NotRun, modtypes.VerdictInconclusive, refusalText(err))
+		r.settle(d, campaign.NotRun, modtypes.VerdictInconclusive, notPassed{reason: refusalText(err)})
 		return nil
 	}
 	first := r.steps[0] // Asked the way its first test goes.
@@ -306,22 +308,23 @@ func (r *campaignRun) visit(ctx context.Context, d *campaign.DeviceResult) error
 	case ctx.Err() != nil:
 		return context.Cause(ctx)
 	case err != nil:
-		r.settle(d, campaign.Failed, modtypes.VerdictError, refusalText(err))
+		r.settle(d, campaign.Failed, modtypes.VerdictError, notPassed{reason: refusalText(err)})
 		return nil
 	case found.stopped:
 		return cmp.Or[error](r.s.campaignTokenEnded(r.by.token.ID), errCampaignRunStop)
 	case found.Answer == ProbeNoAnswer:
-		r.settle(d, campaign.NoAnswer, modtypes.VerdictError, found.Message)
+		r.settle(d, campaign.NoAnswer, modtypes.VerdictError, notPassed{reason: found.Message, failure: found.Failure})
 		return nil
 	case found.Answer == ProbeFailed:
-		r.settle(d, campaign.Failed, modtypes.VerdictError, found.Message)
+		r.settle(d, campaign.Failed, modtypes.VerdictError, notPassed{reason: found.Message, failure: found.Failure})
 		return nil
 	}
 	if saved.paired != nil {
 		if err = allowedBy(found.reflector, r.steps, r.request.Interface, r.link); err != nil {
-			refused := pairedFailure(err, saved.paired.At(d.Address).Address)
+			refused := failed(pairedFailure(err, saved.paired.At(d.Address).Address))
 			// With the hint: what has to be entered or allowed is on the reflector.
-			r.settle(d, campaign.NotRun, modtypes.VerdictInconclusive, refused.Message+" "+refused.Hint)
+			r.settle(d, campaign.NotRun, modtypes.VerdictInconclusive,
+				notPassed{reason: refused.Message + " " + refused.Hint, failure: refused.Failure})
 			return nil
 		}
 	}
@@ -363,14 +366,14 @@ func (r *campaignRun) test(ctx context.Context, d *campaign.DeviceResult) error 
 	}
 	saved, err := r.device(d) // Again: the probe took its time.
 	if err != nil {
-		r.settle(d, campaign.NotRun, modtypes.VerdictInconclusive, refusalText(err))
+		r.settle(d, campaign.NotRun, modtypes.VerdictInconclusive, notPassed{reason: refusalText(err)})
 		return nil
 	}
 	request := r.request
 	request.Peer, request.PeerPort = d.Address, d.Port
 	started, err := r.s.startRunOn(&saved, request, r.by)
 	if err != nil {
-		r.settle(d, campaign.Failed, modtypes.VerdictError, refusalText(err))
+		r.settle(d, campaign.Failed, modtypes.VerdictError, notPassed{reason: refusalText(err)})
 		return nil
 	}
 	d.State, d.RunID = campaign.Testing, started.SuiteID
@@ -392,12 +395,21 @@ func (r *campaignRun) test(ctx context.Context, d *campaign.DeviceResult) error 
 	return nil
 }
 
+// notPassed is why a device did not pass, empty for one that did.
+type notPassed struct {
+	reason   string
+	failure  *i18n.Failure
+	testType string
+}
+
 // settle notes what a device came to.
-func (r *campaignRun) settle(d *campaign.DeviceResult, state campaign.State, verdict modtypes.Verdict, reason string) {
+func (r *campaignRun) settle(d *campaign.DeviceResult, state campaign.State, verdict modtypes.Verdict, why notPassed) {
+	reason := why.reason
 	if runes := []rune(reason); len(runes) > maxReasonLength {
 		reason = string(runes[:maxReasonLength]) + "…"
 	}
 	d.State, d.Verdict, d.Reason, d.EndedAt = state, verdict, reason, time.Now()
+	d.Failure, d.FailedTest = why.failure, why.testType
 	logging.Info("Campaign device done", "event", "campaign.device", "campaignId", r.c.ID, "deviceId", d.DeviceID,
 		"state", string(state), "verdict", string(verdict), "attempts", d.Attempts, "suiteId", d.RunID)
 	r.save()
@@ -433,19 +445,22 @@ func (r *campaignRun) logUnsaved(err error) {
 
 // refusalText is what the API would have answered.
 func refusalText(err error) string {
+	if known, ok := errors.AsType[*failureError](err); ok {
+		return failed(known.failure).Message
+	}
 	if refusal, ok := errors.AsType[*apierr.Error](err); ok {
 		return refusal.Message
 	}
 	logging.Error("a campaign's device could not be tested", "event", "campaign.device_failed", "error", err)
-	return outcomeGeneric.failure().Message
+	return failed(i18n.TestFailed.Failure()).Message
 }
 
 // notPassedBecause is the reason that the first test of the run that did not
 // pass gave.
-func notPassedBecause(record runstore.Record) string {
+func notPassedBecause(record runstore.Record) notPassed {
 	var result TestResultResponse
 	if err := json.Unmarshal(record.Result, &result); err != nil {
-		return cmp.Or(record.Error, "The result of the test could not be kept.")
+		return notPassed{reason: cmp.Or(record.Error, "The result of the test could not be kept.")}
 	}
 	for _, step := range result.Steps {
 		if step.Status == stepPassed {
@@ -455,7 +470,10 @@ func notPassedBecause(record runstore.Record) string {
 		if step.Result != nil {
 			reason = cmp.Or(step.Result.Error, step.Result.Message, reason)
 		}
-		return step.TestType + ": " + cmp.Or(reason, step.Status)
+		return notPassed{
+			reason:  step.TestType + ": " + cmp.Or(reason, step.Status),
+			failure: step.Failure, testType: step.TestType,
+		}
 	}
-	return ""
+	return notPassed{}
 }

@@ -386,7 +386,8 @@ function ProbeOutcome({ probe, paired }: { probe: DeviceProbe; paired: boolean }
       const ms = (probe.rttAvgUs / 1000).toLocaleString(locale, { maximumFractionDigits: 3 });
       detail += ` · ${t('devices.roundTrip', { ms })}`;
     }
-  } else if (probe.answer === 'no_answer' && !(paired && probe.framesSent === 0)) {
+    // A cause without a code is the operating system's own, such as no route.
+  } else if (probe.answer === 'no_answer' && probe.failure && !(paired && probe.framesSent === 0)) {
     detail = t('devices.noAnswerHint');
   } else {
     detail = [probe.message, probe.hint].filter(Boolean).join(' ');

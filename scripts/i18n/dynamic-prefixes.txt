@@ -203,3 +203,8 @@ common:reflector.hostReadiness.item.
 # what makes the link carry less, by the daemon's closed enums (internal/linkspeed).
 common:link.speed.
 common:link.limit.
+
+# failures.json/* — why a run, a device probe or the reflector failed, looked up by the
+# code the daemon sends: t(`failures:${code}.message`). internal/i18n/failures_test.go
+# holds the file to the daemon's closed list of codes.
+failures:

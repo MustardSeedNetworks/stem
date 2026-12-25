@@ -12,6 +12,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/MustardSeedNetworks/stem/internal/i18n"
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 )
 
@@ -86,6 +87,10 @@ type DeviceResult struct {
 	Verdict modtypes.Verdict `json:"verdict,omitempty" jsonschema:"enum=pass,enum=fail,enum=inconclusive,enum=error"`
 	// Reason is why the verdict is not a pass.
 	Reason string `json:"reason,omitempty"`
+	// Failure is that reason by its code, absent for one that has none. FailedTest is
+	// the test that gave it, absent when none was started.
+	Failure    *i18n.Failure `json:"failure,omitempty"`
+	FailedTest string        `json:"failedTest,omitempty"`
 	// Attempts counts the probes.
 	Attempts int `json:"attempts"`
 	// RunID names the stored run, which may have been deleted since.

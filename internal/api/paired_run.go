@@ -9,12 +9,12 @@ import (
 	"net"
 	"slices"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 
 	"github.com/MustardSeedNetworks/stem/internal/device"
+	"github.com/MustardSeedNetworks/stem/internal/i18n"
 	"github.com/MustardSeedNetworks/stem/internal/linkspeed"
 	"github.com/MustardSeedNetworks/stem/internal/pairing"
 	"github.com/MustardSeedNetworks/stem/internal/refsession"
@@ -150,12 +150,9 @@ func (s *Server) openPairedSession(
 
 // deviceChanged ends a step whose device is not the one the run was started for.
 func deviceChanged(err error) error {
-	return &sessionError{
-		failure: runFailure{
-			Message: "The device changed during the run.",
-			Hint:    "It was removed, or its pairing was changed. Check it on the Devices page, then run the test again.",
-		},
-		cause: "compare the device with the one the run started with: " + err.Error(),
+	return &failureError{
+		failure: i18n.DeviceChanged.Failure(),
+		cause:   "compare the device with the one the run started with: " + err.Error(),
 	}
 }
 
@@ -329,143 +326,87 @@ func pairingUnreadable(err error) error {
 		"On the Devices page, forget the pairing, then pair the device again.")
 }
 
-// sessionError is why a test had no session with the paired reflector, in words
-// for the operator.
-type sessionError struct {
-	failure runFailure
-	cause   string
-}
-
-func (e *sessionError) Error() string { return e.cause }
-
-// stepFailureText is what a step without a result says. Any error but a
-// session's may name internals, and is only logged.
-func stepFailureText(err error) string {
-	if session, ok := errors.AsType[*sessionError](err); ok {
-		return session.failure.Message
-	}
-	return "Test execution failed"
-}
-
 const pairAgain = "Make a new pairing code on the reflector's Reflector page, then enter it here on the Devices page."
 
 // sessionRefused explains a session that could not be opened.
 func sessionRefused(err error, address string) error {
-	return &sessionError{
+	return &failureError{
 		failure: pairedFailure(err, address), cause: "open a session with the paired reflector: " + err.Error(),
 	}
 }
 
 // pairedFailure is why the paired reflector at address, with its session port, did not
-// do what it was asked, in words for the operator.
-func pairedFailure(err error, address string) runFailure {
+// do what it was asked.
+func pairedFailure(err error, address string) i18n.Failure {
 	if unanswered, ok := errors.AsType[*unansweredError](err); ok {
 		return unanswered.failure
-	}
-	failure := runFailure{
-		Message: "The paired reflector could not be reached.",
-		Hint: "Check that the peer is the paired reflector's address, that the test interface leads to it, that Stem runs " +
-			"there with pairing on, and that its firewall allows TCP to " + address + ".",
 	}
 	refused, isRefusal := errors.AsType[*refsession.RefusedError](err)
 	switch {
 	case errors.Is(err, tcptest.ErrNoAddress):
-		failure.Message = "The test interface has no IPv4 address."
-		failure.Hint = "Give it one in the reflector's network, or choose another interface, then run the test again."
+		return i18n.NoIPv4.Failure()
 	case errors.Is(err, refsession.ErrOtherReflector):
 		host, _, _ := net.SplitHostPort(address)
-		failure.Message = "The reflector at " + host + " is not the one you paired with."
-		failure.Hint = "Enter the paired reflector's address as the peer. If that is its address, its pairing code was " +
-			"replaced or another device is answering there. If you replaced the code, pair again with the new one."
+		return i18n.OtherReflectorAt(host)
 	case isRefusal:
 		return refusalFailure(refused)
 	}
-	return failure
+	return i18n.NotReachedAt(address)
 }
 
-// refusalFailure is why the paired reflector refused, in words for the operator.
-func refusalFailure(refused *refsession.RefusedError) runFailure {
-	failure := runFailure{
-		Message: "The reflector refused the test: " + refused.Error() + ".",
-		Hint:    "Check that both computers run the same version of Stem.",
-	}
+// refusalFailure is why the paired reflector refused.
+func refusalFailure(refused *refsession.RefusedError) i18n.Failure {
 	switch refused.Reason {
 	case refsession.ReasonCredentials:
-		failure.Message = "The reflector does not accept this pairing code."
-		failure.Hint = pairAgain
+		return i18n.RefusedCode.Failure()
 	case refsession.ReasonBusy:
-		failure.Message = "The reflector is in use by another test master."
-		failure.Hint = "Its Reflector page shows who is using it, and until when."
+		return i18n.RefusedBusy.Failure()
 	case refsession.ReasonEnding:
-		failure.Message = "The reflector is still ending the last test."
-		failure.Hint = "Run the test again in a minute. If it goes on, restart Stem on the reflector: its log says " +
-			"what it is waiting for."
+		return i18n.RefusedEnding.Failure()
 	case refsession.ReasonIdle:
-		failure.Message = "The paired reflector is not running."
-		failure.Hint = "Start it on its Reflector page, then run the test again."
+		return i18n.RefusedIdle.Failure()
 	case refsession.ReasonRate:
-		failure.Message = fmt.Sprintf("This test sends at line rate, and the reflector allows %g Mbps.", refused.Limit)
-		failure.Hint = "Make a new pairing code on the reflector with a higher rate limit, or none."
+		return i18n.OverRate(refused.Limit)
 	case refsession.ReasonLink:
-		failure.Message = fmt.Sprintf("This test sends more than the reflector's %g Mbps link carries.", refused.Limit)
-		failure.Hint = fmt.Sprintf(
-			"Enter %g Mbps as the speed of this computer's interface, or as the path's rate in a "+
-				"TCP test, then run it again.",
-			refused.Limit,
-		)
+		return i18n.OverLink(refused.Limit)
 	case refsession.ReasonLinkUnknown:
-		failure.Message = "The reflector does not know how fast its link is."
-		failure.Hint = "On the reflector, enter it beside the interface on the Reflector page, or run " +
-			"`stem interface speed`. Then run the test again."
+		return i18n.RefusedLinkUnknown.Failure()
 	case refsession.ReasonDuration:
-		failure.Message = fmt.Sprintf(
-			"This test could take longer than the %g minutes the reflector allows.",
-			(time.Duration(refused.Limit) * time.Second).Minutes(),
-		)
-		failure.Hint = "Choose a shorter duration."
-	case refsession.ReasonRequest, refsession.ReasonStreams, refsession.ReasonExceeded, refsession.ReasonFinished,
+		return i18n.OverTime((time.Duration(refused.Limit) * time.Second).Minutes())
+	case refsession.ReasonStreams:
+		return i18n.OverStreams(refused.Limit)
+	case refsession.ReasonRequest, refsession.ReasonExceeded, refsession.ReasonFinished,
 		refsession.ReasonExpired, refsession.ReasonQuiet, refsession.ReasonRevoked, refsession.ReasonDisconnect:
 	}
-	return failure
+	return i18n.Refused.Failure()
 }
 
 // windowRefused explains a TCP window one end does not allow.
 func windowRefused(limited *tcptest.WindowError) error {
-	message := limited.Error()
-	return &sessionError{
-		failure: runFailure{
-			Message: strings.ToUpper(message[:1]) + message[1:] + ".",
-			Hint: "Choose a smaller window, or 0 to leave it to the operating system. On Linux, net.core.rmem_max and " +
-				"net.core.wmem_max set the limit.",
-		},
-		cause: message,
+	return &failureError{
+		failure: i18n.OverWindow(limited.Reflector, limited.Allowed, limited.Wanted),
+		cause:   limited.Error(),
 	}
 }
 
 // sessionEnded explains a session that ended before its test did. What was
 // measured by then is not a result.
 func sessionEnded(why refsession.Reason) error {
-	failure := runFailure{
-		Message: "The connection to the paired reflector was lost during the test.",
-		Hint:    "Check the path to the reflector, then run the test again.",
-	}
+	failure := i18n.SessionLost
 	switch why {
 	case refsession.ReasonRevoked:
-		failure.Message = "Pairing was turned off, or its code replaced, on the reflector during the test."
-		failure.Hint = pairAgain
+		failure = i18n.SessionRevoked
 	case refsession.ReasonIdle:
-		failure.Message = "The paired reflector was stopped during the test."
-		failure.Hint = "Start it on its Reflector page, then run the test again."
+		failure = i18n.SessionStopped
 	case refsession.ReasonExceeded, refsession.ReasonExpired:
-		failure.Message = "The reflector ended the test: it passed the rate or the time agreed."
-		failure.Hint = "Run the test again. If it happens again, run `stem support-bundle` and report it."
+		failure = i18n.SessionExceeded
 	case refsession.ReasonDisconnect, refsession.ReasonQuiet, refsession.ReasonFinished,
 		refsession.ReasonCredentials, refsession.ReasonBusy, refsession.ReasonEnding, refsession.ReasonRate,
 		refsession.ReasonLink, refsession.ReasonLinkUnknown,
 		refsession.ReasonDuration, refsession.ReasonStreams, refsession.ReasonRequest:
 	}
-	return &sessionError{
-		failure: failure,
+	return &failureError{
+		failure: failure.Failure(),
 		cause:   "the session with the paired reflector ended during the test: " + string(why),
 	}
 }

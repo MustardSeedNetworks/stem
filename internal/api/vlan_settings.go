@@ -236,19 +236,6 @@ func (p vlanPort) unusable(iface vlanInterface, step RunPlanStep) error {
 		repair+", or enter a free address of the network here for this computer.")
 }
 
-// onVLAN adds to a failure for want of an answer that the VLAN may be why.
-func onVLAN(failure runFailure, step RunPlanStep) runFailure {
-	vlan := step.Config.marks(step.TestType)
-	silent := failure == outcomeNoReturn.failure() || failure == outcomeNoNeighbor.failure()
-	if vlan.VLANID != 0 && silent {
-		failure.Hint += fmt.Sprintf(
-			" The frames go out on VLAN %d: check that every switch port on the way carries it.",
-			vlan.VLANID,
-		)
-	}
-	return failure
-}
-
 // largestFrame is the longest frame a step sends, its tag and FCS included.
 func largestFrame(step RunPlanStep) int {
 	largest := uint32(0)
