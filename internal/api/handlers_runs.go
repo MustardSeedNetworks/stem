@@ -136,6 +136,7 @@ func (s *Server) recordRunLocked(result *TestResultResponse) {
 		Status:      result.Status,
 		Verdict:     string(result.Verdict),
 		Error:       result.Error,
+		Failure:     result.Failure,
 		StartedAt:   *result.StartedAt,
 		CompletedAt: *result.CompletedAt,
 		DurationMs:  *result.DurationMs,

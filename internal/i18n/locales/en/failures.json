@@ -1,0 +1,154 @@
+{
+  "test_failed": {
+    "message": "The test failed.",
+    "hint": "Check the step results, and the daemon log (`stem logs`) for the cause."
+  },
+  "internal_fault": {
+    "message": "The run stopped on an internal fault in Stem.",
+    "hint": "Retry once. If it fails again, run `stem support-bundle` and report it."
+  },
+  "criteria_not_met": {
+    "message": "The test ran and did not meet its acceptance criteria.",
+    "hint": "Open the step results to see which criterion failed, then adjust the load or the criteria."
+  },
+  "nothing_sent": {
+    "message": "The test transmitted no frames.",
+    "hint": "Check the frame sizes against the interface MTU, then run again."
+  },
+  "no_return": {
+    "message": "The peer returned no frames.",
+    "hint": "Check that the reflector is running, that its address and port are right, and that its profile is not NetAlly, which does not answer Stem. Then check that the path carries UDP to that port."
+  },
+  "no_return_vlan": {
+    "message": "The peer returned no frames.",
+    "hint": "Check that the reflector is running, that its address and port are right, and that its profile is not NetAlly, which does not answer Stem. Then check that the path carries UDP to that port. The frames go out on VLAN {{vlan}}: check that every switch port on the way carries it."
+  },
+  "no_neighbor": {
+    "message": "Nothing answered at the peer's address on the local network.",
+    "hint": "Check that the peer is switched on and connected, and that its address and the interface are right. For a peer in another network, check the gateway."
+  },
+  "no_neighbor_vlan": {
+    "message": "Nothing answered at the peer's address on the local network.",
+    "hint": "Check that the peer is switched on and connected, and that its address and the interface are right. For a peer in another network, check the gateway. The frames go out on VLAN {{vlan}}: check that every switch port on the way carries it."
+  },
+  "no_broadcast": {
+    "message": "No broadcast frame was answered.",
+    "hint": "Check that the reflector's test port is on the same network as this one, with no router between them, and whether the switch blocks or limits broadcasts."
+  },
+  "link_fell": {
+    "message": "The link speed fell from {{from, number(useGrouping: false)}} to {{to, number(useGrouping: false)}} Mbps during the run.",
+    "hint": "Check the cable and the port, then run the tests again."
+  },
+  "device_changed": {
+    "message": "The device changed during the run.",
+    "hint": "It was removed, or its pairing was changed. Check it on the Devices page, then run the test again."
+  },
+  "no_ipv4": {
+    "message": "The test interface has no IPv4 address.",
+    "hint": "Give it one in the reflector's network, or choose another interface, then run the test again."
+  },
+  "other_reflector": {
+    "message": "The reflector at {{address}} is not the one you paired with.",
+    "hint": "Enter the paired reflector's address as the peer. If that is its address, its pairing code was replaced or another device is answering there. If you replaced the code, pair again with the new one."
+  },
+  "not_reached": {
+    "message": "The paired reflector could not be reached.",
+    "hint": "Check that the peer is the paired reflector's address, that the test interface leads to it, that Stem runs there with pairing on, and that its firewall allows TCP to {{address}}."
+  },
+  "refused": {
+    "message": "The reflector refused the test.",
+    "hint": "Check that both computers run the same version of Stem."
+  },
+  "refused_code": {
+    "message": "The reflector does not accept this pairing code.",
+    "hint": "Make a new pairing code on the reflector's Reflector page, then enter it here on the Devices page."
+  },
+  "refused_busy": {
+    "message": "The reflector is in use by another test master.",
+    "hint": "Its Reflector page shows who is using it, and until when."
+  },
+  "refused_ending": {
+    "message": "The reflector is still ending the last test.",
+    "hint": "Run the test again in a minute. If it goes on, restart Stem on the reflector: its log says what it is waiting for."
+  },
+  "refused_idle": {
+    "message": "The paired reflector is not running.",
+    "hint": "Start it on its Reflector page, then run the test again."
+  },
+  "refused_rate": {
+    "message": "This test sends at line rate, and the reflector allows {{limit, number(useGrouping: false)}} Mbps.",
+    "hint": "Make a new pairing code on the reflector with a higher rate limit, or none."
+  },
+  "refused_link": {
+    "message": "This test sends more than the reflector's {{limit, number(useGrouping: false)}} Mbps link carries.",
+    "hint": "Enter {{limit, number(useGrouping: false)}} Mbps as the speed of this computer's interface, or as the path's rate in a TCP test, then run it again."
+  },
+  "refused_link_unknown": {
+    "message": "The reflector does not know how fast its link is.",
+    "hint": "On the reflector, enter it beside the interface on the Reflector page, or run `stem interface speed`. Then run the test again."
+  },
+  "refused_duration": {
+    "message": "This test could take longer than the {{limit, number(useGrouping: false)}} minutes the reflector allows.",
+    "hint": "Choose a shorter duration."
+  },
+  "refused_streams": {
+    "message": "This test uses more streams than the {{limit, number(useGrouping: false)}} the reflector allows.",
+    "hint": "Choose fewer streams."
+  },
+  "window_here": {
+    "message": "This computer allows a TCP window of at most {{allowed, number(useGrouping: false)}} bytes, not {{wanted, number(useGrouping: false)}}.",
+    "hint": "Choose a smaller window, or 0 to leave it to the operating system. On Linux, net.core.rmem_max and net.core.wmem_max set the limit."
+  },
+  "window_reflector": {
+    "message": "The reflector allows a TCP window of at most {{allowed, number(useGrouping: false)}} bytes, not {{wanted, number(useGrouping: false)}}.",
+    "hint": "Choose a smaller window, or 0 to leave it to the operating system. On Linux, net.core.rmem_max and net.core.wmem_max set the limit."
+  },
+  "session_lost": {
+    "message": "The connection to the paired reflector was lost during the test.",
+    "hint": "Check the path to the reflector, then run the test again."
+  },
+  "session_revoked": {
+    "message": "Pairing was turned off, or its code replaced, on the reflector during the test.",
+    "hint": "Make a new pairing code on the reflector's Reflector page, then enter it here on the Devices page."
+  },
+  "session_stopped": {
+    "message": "The paired reflector was stopped during the test.",
+    "hint": "Start it on its Reflector page, then run the test again."
+  },
+  "session_exceeded": {
+    "message": "The reflector ended the test: it passed the rate or the time agreed.",
+    "hint": "Run the test again. If it happens again, run `stem support-bundle` and report it."
+  },
+  "answers_netally": {
+    "message": "The reflector is on the NetAlly profile, which does not answer Stem's tests.",
+    "hint": "On the reflector's Reflector page, stop it, choose the profile MSN and start it. Then run the test again."
+  },
+  "answers_others": {
+    "message": "The reflector's signature filter does not answer Stem's tests.",
+    "hint": "On the reflector's Reflector page, stop it, choose the profile MSN and start it. Then run the test again."
+  },
+  "answers_port": {
+    "message": "The reflector answers on UDP port {{answers}}, and this test sends to port {{sent}}.",
+    "hint": "On the Devices page, change the device's port to {{answers}}, then run the test again."
+  },
+  "answers_vendor": {
+    "message": "The reflector answers only network cards whose address begins with {{vendor}}, and that of {{interface}} does not.",
+    "hint": "Choose an interface with such an address, or change the reflector. On the reflector's Reflector page, stop it, choose the profile MSN and start it. Then run the test again."
+  },
+  "settings_unreadable": {
+    "message": "The reflector is not running: Stem cannot read its settings in {{path}} ({{cause}}).",
+    "hint": "Switch to Reflector and save its settings again, which replaces the file. Or give the file back to the account Stem runs as, then restart Stem."
+  },
+  "not_promiscuous": {
+    "message": "The system refused to let Stem receive every frame on the port.",
+    "hint": "Without that, the network card can drop the answers from a VLAN that this computer has no interface on. Give this computer a VLAN interface on the port and leave the VLAN address out, or allow Stem to open packet sockets (CAP_NET_RAW)."
+  },
+  "link_dropped": {
+    "message": "This computer's link did not come back after Stem changed a setting of its network card.",
+    "hint": "Check the cable and the port that it is connected to, then run the test again."
+  },
+  "address_taken": {
+    "message": "The address {{address}} is already in use on the VLAN: {{user}} answered for it.",
+    "hint": "Enter an address that nothing uses there, neither another device nor another port of this computer. Some routers answer for every address. Then give this computer a VLAN interface on the port instead, and leave the address out."
+  }
+}

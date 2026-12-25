@@ -19,6 +19,9 @@
         "hint": {
           "type": "string"
         },
+        "failure": {
+          "$ref": "#/$defs/Failure"
+        },
         "framesSent": {
           "type": "integer"
         },
@@ -43,6 +46,21 @@
         "framesSent",
         "framesReceived",
         "probedAt"
+      ]
+    },
+    "Failure": {
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "values": {
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "code"
       ]
     }
   },

@@ -15,6 +15,7 @@ export interface StoredRun {
   status: string;
   verdict?: string;
   error?: string;
+  failure?: Failure;
   startedAt: string;
   completedAt: string;
   duration: number;
@@ -30,6 +31,10 @@ export interface StoredRun {
   limitMarks?: boolean;
   stemVersion: string;
   stemCommit: string;
+}
+export interface Failure {
+  code: string;
+  values?: {};
 }
 export interface Speed {
   mbps: number;

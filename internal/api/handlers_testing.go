@@ -490,9 +490,8 @@ func (s *Server) recordStartFailure(execErr error, module, testType string) {
 		TestType: testType,
 		Module:   module,
 		Verdict:  modtypes.VerdictError,
-		Error:    "Test execution failed",
-		Message:  "",
-		Data:     nil,
+		Error:    s.testError.Message,
+		Failure:  s.testError.Failure,
 	}
 	s.stampRunRecordLocked(s.testResult)
 	s.statsMu.Unlock()

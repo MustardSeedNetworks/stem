@@ -8,6 +8,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/release"
 	"github.com/MustardSeedNetworks/roots/pkg/update"
 
+	"github.com/MustardSeedNetworks/stem/internal/i18n"
 	"github.com/MustardSeedNetworks/stem/internal/linkspeed"
 	"github.com/MustardSeedNetworks/stem/internal/packetpath"
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
@@ -357,9 +358,10 @@ type TestResultResponse struct {
 	// for a reflector, which concludes nothing; only "pass" is a pass.
 	Verdict modtypes.Verdict `json:"verdict,omitempty" jsonschema:"enum=pass,enum=fail,enum=inconclusive,enum=error,enum=notJudged"`
 	// Error is why the verdict is fail or error, Message why it is
-	// inconclusive.
-	Error   string `json:"error,omitempty"`
-	Message string `json:"message,omitempty"`
+	// inconclusive. Failure is the Error of a run that never got to a test, by its code.
+	Error   string        `json:"error,omitempty"`
+	Message string        `json:"message,omitempty"`
+	Failure *i18n.Failure `json:"failure,omitempty"`
 	// Criteria are the limits a test was judged against, by name; absent for a
 	// test that has none.
 	Criteria modtypes.Criteria `json:"criteria,omitempty"`
@@ -498,6 +500,8 @@ type Stats struct {
 	// raw error: see classifyRunFailure.
 	ErrorMessage string `json:"errorMessage,omitempty"`
 	ErrorHint    string `json:"errorHint,omitempty"`
+	// Failure is that cause by its code, absent for one that has none.
+	Failure *i18n.Failure `json:"failure,omitempty"`
 	// ReflectorPacketPath is the running reflector's packet path, absent
 	// while no reflector runs. The Reflector page reads it from here.
 	ReflectorPacketPath *packetpath.PacketPath `json:"reflectorPacketPath,omitempty"`
@@ -505,12 +509,15 @@ type Stats struct {
 
 // RunPlanStep is the observable state of one ordered run-plan step.
 type RunPlanStep struct {
-	TestType string              `json:"testType"`
-	Module   string              `json:"module"`
-	Status   string              `json:"status"           jsonschema:"enum=pending,enum=running,enum=passed,enum=failed,enum=inconclusive,enum=notJudged,enum=skipped,enum=cancelled"`
-	Config   *TestConfig         `json:"config,omitempty"`
-	Error    string              `json:"error,omitempty"`
-	Result   *TestResultResponse `json:"result,omitempty"`
+	TestType string      `json:"testType"`
+	Module   string      `json:"module"`
+	Status   string      `json:"status"           jsonschema:"enum=pending,enum=running,enum=passed,enum=failed,enum=inconclusive,enum=notJudged,enum=skipped,enum=cancelled"`
+	Config   *TestConfig `json:"config,omitempty"`
+	Error    string      `json:"error,omitempty"`
+	// Failure is why the step came to no result, by its code. It is absent for a cause
+	// that has none, and for a test that ran and missed a limit.
+	Failure *i18n.Failure       `json:"failure,omitempty"`
+	Result  *TestResultResponse `json:"result,omitempty"`
 }
 
 // LicenseStatus represents the license status response.

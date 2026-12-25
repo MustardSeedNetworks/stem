@@ -25,6 +25,7 @@ import (
 
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 
+	"github.com/MustardSeedNetworks/stem/internal/i18n"
 	"github.com/MustardSeedNetworks/stem/internal/linkspeed"
 )
 
@@ -61,14 +62,16 @@ type Run struct {
 	Module   string `json:"module"`
 	Status   string `json:"status"`
 	// Verdict is absent for a run that concluded nothing, such as a reflector.
-	Verdict     string    `json:"verdict,omitempty"`
-	Error       string    `json:"error,omitempty"`
-	StartedAt   time.Time `json:"startedAt"`
-	CompletedAt time.Time `json:"completedAt"`
-	DurationMs  int64     `json:"duration"`
-	Interface   string    `json:"interface,omitempty"`
-	Peer        string    `json:"peer,omitempty"`
-	PeerPort    uint16    `json:"peerPort,omitempty"`
+	Verdict string `json:"verdict,omitempty"`
+	Error   string `json:"error,omitempty"`
+	// Failure is Error by its code, for a cause that has one.
+	Failure     *i18n.Failure `json:"failure,omitempty"`
+	StartedAt   time.Time     `json:"startedAt"`
+	CompletedAt time.Time     `json:"completedAt"`
+	DurationMs  int64         `json:"duration"`
+	Interface   string        `json:"interface,omitempty"`
+	Peer        string        `json:"peer,omitempty"`
+	PeerPort    uint16        `json:"peerPort,omitempty"`
 	// DeviceID is the device that was saved at the peer when the run started.
 	DeviceID string `json:"deviceId,omitempty"`
 	// Fingerprint is the certificate that each test required of the reflector before it

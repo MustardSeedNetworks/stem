@@ -9,7 +9,6 @@ import (
 	"context"
 	"encoding/binary"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"math"
 	"net"
@@ -21,6 +20,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/apierr/classify"
 
 	"github.com/MustardSeedNetworks/stem/internal/device"
+	"github.com/MustardSeedNetworks/stem/internal/i18n"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 	"github.com/MustardSeedNetworks/stem/internal/refsession"
 	"github.com/MustardSeedNetworks/stem/internal/runstore"
@@ -56,10 +56,12 @@ const (
 type DeviceProbe struct {
 	Answer ProbeAnswer `json:"answer" jsonschema:"enum=answered,enum=no_answer,enum=failed"`
 	// Message is why the answer is not "answered", and Hint what to do.
-	Message        string `json:"message,omitempty"`
-	Hint           string `json:"hint,omitempty"`
-	FramesSent     uint64 `json:"framesSent"`
-	FramesReceived uint64 `json:"framesReceived"`
+	Message string `json:"message,omitempty"`
+	Hint    string `json:"hint,omitempty"`
+	// Failure is the cause by its code, absent for one that has none.
+	Failure        *i18n.Failure `json:"failure,omitempty"`
+	FramesSent     uint64        `json:"framesSent"`
+	FramesReceived uint64        `json:"framesReceived"`
 	// RTTAvgUs is the mean round trip in microseconds, absent when none was timed.
 	RTTAvgUs float64 `json:"rttAvgUs,omitempty"`
 	// Fingerprint is the certificate that the device proved to have. Without one
@@ -71,6 +73,10 @@ type DeviceProbe struct {
 	stopped bool
 	// reflector is what a paired one said of itself.
 	reflector refsession.State
+}
+
+func (p *DeviceProbe) explain(why runFailure) {
+	p.Message, p.Hint, p.Failure = why.Message, why.Hint, why.Failure
 }
 
 // DeviceProbeRequest is the body of POST /api/v1/devices/{id}/probe.
@@ -176,10 +182,8 @@ func (s *Server) identify(
 	}
 	logging.Warn("A paired device was not tested", "event", "device.not_identified",
 		"deviceId", saved.id, "address", code.Address, "error", err)
-	failure := pairedFailure(err, code.Address)
-	found := &DeviceProbe{
-		Answer: ProbeNoAnswer, Message: failure.Message, Hint: failure.Hint, ProbedAt: time.Now(),
-	}
+	found := &DeviceProbe{Answer: ProbeNoAnswer, ProbedAt: time.Now()}
+	found.explain(failed(pairedFailure(err, code.Address)))
 	// One that could not be reached may answer later. Any other has answered.
 	if hasAnswered(err) {
 		found.Answer = ProbeFailed
@@ -237,7 +241,8 @@ func notAnotherHost(address netip.Addr, own []netip.Prefix) string {
 func readProbe(record runstore.Record) (DeviceProbe, error) {
 	var result struct {
 		Steps []struct {
-			Result struct {
+			Failure *i18n.Failure `json:"failure"`
+			Result  struct {
 				Error string                `json:"error"`
 				Data  dataplane.ProbeResult `json:"data"`
 			} `json:"result"`
@@ -267,8 +272,14 @@ func readProbe(record runstore.Record) (DeviceProbe, error) {
 	if noAnswer(cause) {
 		found.Answer = ProbeNoAnswer
 	}
-	failure := classifyRunFailure(cause)
-	found.Message, found.Hint = failure.Message, failure.Hint
+	if known := result.Steps[0].Failure; known != nil {
+		found.explain(failed(*known))
+		if known.Is(i18n.NoReturn) || known.Is(i18n.NoNeighbor) {
+			found.Answer = ProbeNoAnswer
+		}
+		return found, nil
+	}
+	found.explain(classifyRunFailure(cause))
 	return found, nil
 }
 

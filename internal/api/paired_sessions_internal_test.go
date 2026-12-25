@@ -266,7 +266,8 @@ func TestAPairedSessionNeedsTheReflectorAtThePeer(t *testing.T) {
 			if exec.ran != 0 {
 				t.Error("another reflector is at the peer, and the test ran")
 			}
-			if text := stepFailureText(err); !strings.Contains(text, "127.0.0.1 is not the one you paired with") {
+			text := classifyRunFailure(err).Message
+			if !strings.Contains(text, "127.0.0.1 is not the one you paired with") {
 				t.Errorf("another reflector is at the peer: %q", text)
 			}
 			if other.answering() != (refsession.FrameKey{}) {
@@ -356,7 +357,7 @@ func TestATestWhoseSessionEndedHasNoResult(t *testing.T) {
 	exec := &recordingExecutor{cancelled: make(chan struct{})}
 	cfg := &modtypes.TestConfig{Params: map[string]any{}}
 	result, err := s.executeOne(t.Context(), exec, runDevice{}, certify.TestRFC2889Broadcast, cfg)
-	if result != nil || err == nil || !strings.Contains(stepFailureText(err), "code replaced") {
+	if result != nil || err == nil || !strings.Contains(classifyRunFailure(err).Message, "code replaced") {
 		t.Errorf("result %v, err %v; want no result and the reason", result, err)
 	}
 	if exec.session != (refsession.FrameKey{7}) || !session.closed {
@@ -840,7 +841,7 @@ func TestAFailedSessionSaysWhatToDo(t *testing.T) {
 		"was lost":                   sessionEnded(refsession.ReasonDisconnect),
 	} {
 		failure := classifyRunFailure(fmt.Errorf("step: %w", err))
-		if !strings.Contains(failure.Message, want) || failure.Hint == "" || stepFailureText(err) != failure.Message {
+		if !strings.Contains(failure.Message, want) || failure.Hint == "" {
 			t.Errorf("%v: %+v, want a message with %q and a hint", err, failure, want)
 		}
 	}

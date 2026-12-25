@@ -3,8 +3,8 @@
 package api_test
 
 import (
-	"fmt"
 	"net/http"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -165,7 +165,7 @@ func TestADeviceWhoseReflectorAllowsLessIsNotRun(t *testing.T) {
 			if err := b.s.Shutdown(); err != nil {
 				t.Fatal(err)
 			}
-			if after := restart(t, b).get(t, c.ID); fmt.Sprint(after.Devices) != fmt.Sprint(got.Devices) {
+			if after := restart(t, b).get(t, c.ID); !reflect.DeepEqual(after.Devices, got.Devices) {
 				t.Errorf("after a restart = %+v, want %+v", after.Devices, got.Devices)
 			}
 		})

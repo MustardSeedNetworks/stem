@@ -36,8 +36,14 @@ export interface DeviceResult {
   state: 'waiting' | 'probing' | 'testing' | 'tested' | 'no_answer' | 'failed' | 'interrupted' | 'not_run';
   verdict?: 'pass' | 'fail' | 'inconclusive' | 'error';
   reason?: string;
+  failure?: Failure;
+  failedTest?: string;
   attempts: number;
   runId?: string;
   startedAt?: string;
   endedAt?: string;
+}
+export interface Failure {
+  code: string;
+  values?: {};
 }

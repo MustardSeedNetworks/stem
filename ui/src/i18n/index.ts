@@ -23,6 +23,7 @@
 import enCli from '@locales/en/cli.json';
 import enCommon from '@locales/en/common.json';
 import enErrors from '@locales/en/errors.json';
+import enFailures from '@locales/en/failures.json';
 import enHelp from '@locales/en/help.json';
 import enPages from '@locales/en/pages.json';
 import enParams from '@locales/en/params.json';
@@ -34,6 +35,7 @@ import enSetup from '@locales/en/setup.json';
 import esCli from '@locales/es/cli.json';
 import esCommon from '@locales/es/common.json';
 import esErrors from '@locales/es/errors.json';
+import esFailures from '@locales/es/failures.json';
 import esHelp from '@locales/es/help.json';
 import esPages from '@locales/es/pages.json';
 import esParams from '@locales/es/params.json';
@@ -62,6 +64,7 @@ export type LanguageCode = (typeof languages)[number]['code'];
 export const namespaces = [
   'common',
   'errors',
+  'failures',
   'recovery',
   'security',
   'settings',
@@ -86,6 +89,7 @@ const resources: Resource = {
   en: {
     common: enCommon,
     errors: enErrors,
+    failures: enFailures,
     recovery: enRecovery,
     security: enSecurity,
     settings: enSettings,
@@ -98,6 +102,7 @@ const resources: Resource = {
   es: {
     common: esCommon,
     errors: esErrors,
+    failures: esFailures,
     recovery: esRecovery,
     security: esSecurity,
     settings: esSettings,

@@ -8,12 +8,14 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/MustardSeedNetworks/stem/internal/api"
 	"github.com/MustardSeedNetworks/stem/internal/device"
+	"github.com/MustardSeedNetworks/stem/internal/i18n"
 	"github.com/MustardSeedNetworks/stem/internal/services/orchestrator/dataplane"
 	"github.com/MustardSeedNetworks/stem/internal/vlantags"
 )
@@ -45,12 +47,14 @@ func TestWhatAProbeSaysAboutADevice(t *testing.T) {
 		},
 		"no reflector there": {
 			measured: &dataplane.ProbeResult{FramesSent: 5},
-			want:     api.DeviceProbe{Answer: api.ProbeNoAnswer, FramesSent: 5},
-			says:     "returned no frames",
+			want: api.DeviceProbe{
+				Answer: api.ProbeNoAnswer, FramesSent: 5, Failure: &i18n.Failure{Code: "no_return"},
+			},
+			says: "returned no frames",
 		},
 		"switched off": {
 			err:  fmt.Errorf("resolve next-hop MAC for 192.0.2.10: %w", dataplane.ErrNoNeighbor),
-			want: api.DeviceProbe{Answer: api.ProbeNoAnswer},
+			want: api.DeviceProbe{Answer: api.ProbeNoAnswer, Failure: &i18n.Failure{Code: "no_neighbor"}},
 			says: "Nothing answered",
 		},
 		"no route": {
@@ -65,12 +69,12 @@ func TestWhatAProbeSaysAboutADevice(t *testing.T) {
 		},
 		"this computer's own link is down": {
 			err:  fmt.Errorf("configure measure dataplane: %w", vlantags.ErrLinkDropped),
-			want: api.DeviceProbe{Answer: api.ProbeFailed},
+			want: api.DeviceProbe{Answer: api.ProbeFailed, Failure: &i18n.Failure{Code: "link_dropped"}},
 			says: "This computer's link did not come back",
 		},
 		"nothing sent": {
 			measured: &dataplane.ProbeResult{},
-			want:     api.DeviceProbe{Answer: api.ProbeFailed},
+			want:     api.DeviceProbe{Answer: api.ProbeFailed, Failure: &i18n.Failure{Code: "nothing_sent"}},
 			says:     "transmitted no frames",
 		},
 	} {
@@ -84,7 +88,7 @@ func TestWhatAProbeSaysAboutADevice(t *testing.T) {
 				t.Errorf("probed at %v, want now", got.ProbedAt)
 			}
 			got.Message, got.Hint, got.ProbedAt = "", "", time.Time{}
-			if got != tt.want {
+			if !reflect.DeepEqual(got, tt.want) {
 				t.Errorf("probe = %+v, want %+v", got, tt.want)
 			}
 		})

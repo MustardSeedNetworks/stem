@@ -4,11 +4,13 @@ package api
 
 import (
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 
+	"github.com/MustardSeedNetworks/stem/internal/i18n"
 	"github.com/MustardSeedNetworks/stem/internal/netif"
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 )
@@ -145,15 +147,15 @@ func TestTheWayToAVLANIsCheckedBeforeTheStart(t *testing.T) {
 
 func TestAMissingAnswerNamesTheVLAN(t *testing.T) {
 	step := RunPlanStep{TestType: "rfc2544_latency", Config: onVLAN100(128)}
-	if got := onVLAN(outcomeNoReturn.failure(), step).Hint; !strings.Contains(got, "VLAN 100") {
+	if got := failed(i18n.NoReturn.Failure()).onVLAN(step).Hint; !strings.Contains(got, "VLAN 100") {
 		t.Errorf("hint %q", got)
 	}
 	untagged := RunPlanStep{TestType: "rfc2544_latency"}
 	for _, same := range []struct {
 		failure runFailure
 		step    RunPlanStep
-	}{{outcomeCriteriaNotMet.failure(), step}, {outcomeNoReturn.failure(), untagged}} {
-		if got := onVLAN(same.failure, same.step); got != same.failure {
+	}{{failed(i18n.CriteriaNotMet.Failure()), step}, {failed(i18n.NoReturn.Failure()), untagged}} {
+		if got := same.failure.onVLAN(same.step); !reflect.DeepEqual(got, same.failure) {
 			t.Errorf("%+v became %+v", same.failure, got)
 		}
 	}
