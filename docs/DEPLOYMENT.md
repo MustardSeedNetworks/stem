@@ -176,14 +176,6 @@ new password and enrols the factors again. Create the trigger file
 `recovery/recovery-token`, and enter it with the new password within 15
 minutes.
 
-**Upgrading from a release that read `STEM_AUTH_USERNAME` and
-`STEM_AUTH_PASSWORD`:** those variables are no longer read; remove them from
-`/etc/stem/environment`. An install whose account was created from them still
-has it in the credential store and is unaffected. An install that never had a
-stored account comes up unclaimed: set it up in the browser or with
-`stem setup`. A `credentials.json` left by an older release is not read either;
-it is removed once the account is stored.
-
 | Platform | Data directory |
 | ---------- | ------------- |
 | Linux `.deb` / `.rpm` | `/var/lib/stem` |

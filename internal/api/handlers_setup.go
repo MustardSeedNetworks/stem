@@ -141,7 +141,6 @@ func (s *Server) handleSetupComplete(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, storageError(err, "The administrator account"))
 		return
 	}
-	s.removeLegacyCredential()
 	// An unclaimed daemon publishes no CLI credential; the claim gives it an
 	// account to speak for.
 	s.republishConnection()

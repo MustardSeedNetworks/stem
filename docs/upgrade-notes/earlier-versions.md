@@ -1,0 +1,1 @@
+- **Old password files:** Stem no longer mentions or deletes a `credentials.json` in its data directory, or a `STEM_AUTH_PASSWORD` line in `/etc/stem/environment`. Neither has been read for a long time, but both can still hold an old password or its hash. If you find one, delete it.

@@ -139,7 +139,6 @@ func (s *Server) handleRecoveryPasskeyComplete(w http.ResponseWriter, r *http.Re
 		return
 	}
 	setPasskeyCookie(w, passkey.Recovery, "", -1)
-	s.removeLegacyCredential()
 	logging.AuditPasswordChange(r.Context(), r, username,
 		logging.PasswordChangeSuccess, "", prevAlgorithm, "passkey recovery")
 

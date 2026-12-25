@@ -117,7 +117,6 @@ func (s *Server) handleRecoveryComplete(w http.ResponseWriter, r *http.Request) 
 		writeError(w, r, storageError(err, "The new password"))
 		return
 	}
-	s.removeLegacyCredential()
 	logging.AuditPasswordChange(r.Context(), r, username,
 		logging.PasswordChangeSuccess, "", prevAlgorithm, "recovery")
 

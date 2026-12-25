@@ -57,7 +57,7 @@ func openAuthManager(t *testing.T, dataDir string) *auth.Manager {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m, err := newAuthManager(dataDir, paths, store)
+	m, err := newAuthManager(paths, store)
 	if err != nil {
 		t.Fatalf("newAuthManager: %v", err)
 	}
@@ -117,52 +117,6 @@ func TestStoredAccountSurvivesARestart(t *testing.T) {
 	}
 	if !second.HasWebAuthnCredentials() {
 		t.Error("the passkey was lost on restart")
-	}
-}
-
-// An old credentials.json carries no second factor and is not read: the
-// install starts unclaimed, and the file goes once setup claims it.
-func TestLegacyCredentialFileIsNotReadAndIsRemovedOnClaim(t *testing.T) {
-	dataDir := t.TempDir()
-	t.Setenv("STEM_DATA_DIR", dataDir)
-	legacy := filepath.Join(dataDir, legacyCredentialFile)
-	hash := "$argon2id$v=19$m=8192,t=1,p=1$YWJjZGVmZ2hpamtsbW5vcA$aGFzaC1zdHViLWZvci10ZXN0aW5nLW9ubHkAAAAAAA"
-	if err := os.WriteFile(legacy, []byte(`{"username":"admin","passwordHash":"`+hash+`"}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-
-	s, err := NewServer(ListenAddr{Port: 8444}, testInterfaces(t))
-	if err != nil {
-		t.Fatalf("NewServer: %v", err)
-	}
-	t.Cleanup(func() { _ = s.Shutdown() })
-	if !s.needsInitialSetup() {
-		t.Fatal("an install with an old credentials.json was claimed from the file")
-	}
-	issued, ok := s.setupCodes.Outstanding()
-	if !ok {
-		t.Fatal("an unclaimed daemon issued no setup code")
-	}
-	code, err := os.ReadFile(issued.Path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	body, err := json.Marshal(
-		setupcode.CompleteRequest{
-			Updates:  setupcode.UpdatesOff,
-			Username: setupcode.DefaultUsername,
-			Password: adminStateRecovered,
-			Code:     string(code),
-		},
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if w := serveOn(s, http.MethodPost, "/api/v1/setup/complete", string(body)); w.Code != http.StatusOK {
-		t.Fatalf("setup = %d: %s", w.Code, w.Body.String())
-	}
-	if _, statErr := os.Stat(legacy); !os.IsNotExist(statErr) {
-		t.Errorf("the old credentials.json survives once the store holds an account: %v", statErr)
 	}
 }
 
