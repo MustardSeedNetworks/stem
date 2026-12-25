@@ -77,8 +77,8 @@ void print_usage(const char *prog)
     fprintf(stderr, "                        ito     = ITO only (PROBEOT, DATA:OT, LATENCY)\n");
     fprintf(stderr, "                        rfc2544 = RFC2544 only\n");
     fprintf(stderr, "                        y1564   = Y.1564 only\n");
-    fprintf(stderr, "                        msn     = MSN only (Mustard Seed Networks)\n");
-    fprintf(stderr, "                        custom  = Custom (RFC2544 + Y.1564 + MSN)\n");
+    fprintf(stderr, "                        msn     = every Stem test\n");
+    fprintf(stderr, "                        custom  = every Stem test\n");
     fprintf(stderr, "\n  -h, --help          Show this help message\n");
 }
 

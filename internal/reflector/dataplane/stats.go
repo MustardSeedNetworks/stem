@@ -16,7 +16,7 @@ type Stats struct {
 	SigLatency       uint64  // Count of LATENCY signatures.
 	SigRFC2544       uint64  // Count of RFC2544 signatures.
 	SigY1564         uint64  // Count of Y.1564 signatures.
-	SigMSN           uint64  // Count of MSN signatures.
+	SigMSN           uint64  // Count of the other Stem test signatures.
 	BroadcastAnswers uint64  // Answers to a paired session's broadcast frames.
 	BroadcastBytes   uint64  // Their bytes.
 	LatencyMin       float64 // Minimum latency in microseconds.

@@ -208,11 +208,10 @@ TEST(each_signature_is_reflected_and_counted)
         {ITO_SIG_LATENCY, ITO_SIG_OFFSET, SIG_TYPE_LATENCY, true},
         {RFC2544_SIGNATURE, 0, SIG_TYPE_RFC2544, false},
         {Y1564_SIGNATURE, 0, SIG_TYPE_Y1564, false},
-        {Y1731_SIGNATURE, 0, SIG_TYPE_UNKNOWN, false},
-        {MEF_SIGNATURE, 0, SIG_TYPE_UNKNOWN, false},
-        {TSN_SIGNATURE, 0, SIG_TYPE_UNKNOWN, false},
-        {TRAFFICGEN_SIGNATURE, 0, SIG_TYPE_UNKNOWN, false},
-        {CUSTOM_SIG_MSN, 0, SIG_TYPE_MSN, false},
+        {Y1731_SIGNATURE, 0, SIG_TYPE_MSN, false},
+        {MEF_SIGNATURE, 0, SIG_TYPE_MSN, false},
+        {TSN_SIGNATURE, 0, SIG_TYPE_MSN, false},
+        {TRAFFICGEN_SIGNATURE, 0, SIG_TYPE_MSN, false},
     };
     reflector_config_t c = base_config();
     for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
@@ -325,8 +324,14 @@ TEST(filters)
     frame_t dataot = make_frame(64, ITO_SIG_DATAOT, ITO_SIG_OFFSET);
     ASSERT_EQ(XDP_DROP, run_both(&dataot, &c, &out));
     c.sig_filter = SIG_FILTER_MSN;
-    frame_t msn  = make_frame(64, CUSTOM_SIG_MSN, 0);
-    ASSERT_EQ(XDP_TX, run_both(&msn, &c, &out));
+    ASSERT_EQ(XDP_DROP, run_both(&ito, &c, &out));
+#define ANSWERED_ON_MSN(sig)                          \
+    {                                                 \
+        frame_t ours = make_frame(64, sig, 0);        \
+        ASSERT_EQ(XDP_TX, run_both(&ours, &c, &out)); \
+    }
+    STEM_TEST_SIGNATURES(ANSWERED_ON_MSN)
+#undef ANSWERED_ON_MSN
 }
 
 /* A promiscuous port, or one that belongs to a bridge, sees frames to other hosts:
@@ -554,7 +559,7 @@ TEST(seeded_differential_sweep)
 {
     static const char *const sigs[] = {
         ITO_SIG_PROBEOT, ITO_SIG_DATAOT, ITO_SIG_LATENCY, RFC2544_SIGNATURE,
-        Y1564_SIGNATURE, CUSTOM_SIG_MSN, MEF_SIGNATURE,   NULL};
+        Y1564_SIGNATURE, TSN_SIGNATURE,  MEF_SIGNATURE,   NULL};
     uint32_t seed = 0x5eed1234;
     for (int run = 0; run < SWEEP_RUNS; run++) {
         uint32_t           r = sweep_rand(&seed);

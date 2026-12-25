@@ -109,17 +109,13 @@ static __always_inline bool signature_matches(const __u8 *ito_sig, const __u8 *c
             return true;
         }
     }
-    bool custom = filter == SIG_FILTER_ALL || filter == SIG_FILTER_CUSTOM;
-    if (custom && is_test_master_signature(custom_sig)) {
-        return true;
+    if (filter == SIG_FILTER_ALL || filter == SIG_FILTER_CUSTOM || filter == SIG_FILTER_MSN) {
+        return is_test_master_signature(custom_sig);
     }
     if (filter == SIG_FILTER_RFC2544 && MATCH(custom_sig, RFC2544_SIGNATURE)) {
         return true;
     }
-    if (filter == SIG_FILTER_Y1564 && MATCH(custom_sig, Y1564_SIGNATURE)) {
-        return true;
-    }
-    return (custom || filter == SIG_FILTER_MSN) && MATCH(custom_sig, CUSTOM_SIG_MSN);
+    return filter == SIG_FILTER_Y1564 && MATCH(custom_sig, Y1564_SIGNATURE);
 }
 
 /* get_ito_signature_type. */
@@ -140,7 +136,7 @@ static __always_inline sig_type_t signature_type(const __u8 *ito_sig, const __u8
     if (MATCH(custom_sig, Y1564_SIGNATURE)) {
         return SIG_TYPE_Y1564;
     }
-    if (MATCH(custom_sig, CUSTOM_SIG_MSN)) {
+    if (is_test_master_signature(custom_sig)) {
         return SIG_TYPE_MSN;
     }
     return SIG_TYPE_UNKNOWN;

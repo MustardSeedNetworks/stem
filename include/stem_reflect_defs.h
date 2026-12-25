@@ -21,10 +21,6 @@
 /* A NetAlly reply flips the low TOS bit (reflect_netally_packet). */
 #define ITO_TOS_WIGGLE 0x01
 
-/* Mustard Seed Networks signature (sent by Seed), at UDP payload offset 0 */
-#define CUSTOM_SIG_MSN "MSNSEED"
-#define CUSTOM_SIG_LEN 7
-
 /* Ethernet + 20-byte IPv4 + UDP + the 5-byte ITO header and its signature. */
 #define MIN_ITO_PACKET_LEN 54
 // NOLINTEND(cppcoreguidelines-macro-to-enum,modernize-macro-to-enum)
@@ -43,7 +39,7 @@ typedef enum {
     SIG_FILTER_RFC2544 = 2,
     SIG_FILTER_Y1564   = 3,
     SIG_FILTER_CUSTOM  = 4,
-    SIG_FILTER_MSN     = 5,
+    SIG_FILTER_MSN     = 5, /* STEM_TEST_SIGNATURES */
     SIG_FILTER_PROBEOT = 6,
     SIG_FILTER_DATAOT  = 7,
     SIG_FILTER_LATENCY = 8
@@ -56,7 +52,7 @@ typedef enum {
     SIG_TYPE_LATENCY   = 2,
     SIG_TYPE_RFC2544   = 3,
     SIG_TYPE_Y1564     = 4,
-    SIG_TYPE_MSN       = 5,
+    SIG_TYPE_MSN       = 5, /* The rest of STEM_TEST_SIGNATURES */
     SIG_TYPE_UNKNOWN   = 6,
     SIG_TYPE_BROADCAST = 7, /* A paired session's broadcast frame (ADR-0017) */
     SIG_TYPE_COUNT     = 8

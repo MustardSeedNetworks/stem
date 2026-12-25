@@ -161,7 +161,7 @@ static void test_reflects_every_test_master_signature(void)
         STEM_TEST_SIGNATURES(SIGNATURE_ENTRY)
 #undef SIGNATURE_ENTRY
     };
-    static const sig_filter_t filters[] = {SIG_FILTER_ALL, SIG_FILTER_CUSTOM};
+    static const sig_filter_t filters[] = {SIG_FILTER_ALL, SIG_FILTER_CUSTOM, SIG_FILTER_MSN};
 
     for (size_t s = 0; s < sizeof(signatures) / sizeof(signatures[0]); s++) {
         uint8_t frame[FRAME_LEN];
@@ -281,6 +281,39 @@ static void test_frames_to_other_hosts_left_alone(void)
     }
 }
 
+/* The MSN profile answers Stem's tests and nothing else. */
+static void test_msn_filter_answers_only_stem(void)
+{
+    static const struct {
+        const char *sig;
+        size_t      off;
+    } strangers[] = {
+        {ITO_SIG_PROBEOT, ITO_SIG_OFFSET},
+        {ITO_SIG_DATAOT, ITO_SIG_OFFSET},
+        {ITO_SIG_LATENCY, ITO_SIG_OFFSET},
+        {BROADCAST_SIGNATURE, 0},
+        {BROADCAST_ANSWER_SIGNATURE, 0},
+        {"MSNSEED", 0},
+        {"RFC255", 0},
+        {"", 0},
+    };
+    for (size_t s = 0; s < sizeof(strangers) / sizeof(strangers[0]); s++) {
+        uint8_t frame[FRAME_LEN];
+        build_probe(frame);
+        uint8_t *payload = frame + UDP_OFFSET + UDP_HDR_LEN;
+        memset(payload, 0, FRAME_LEN - UDP_OFFSET - UDP_HDR_LEN);
+        memcpy(payload + strangers[s].off, strangers[s].sig, strlen(strangers[s].sig));
+
+        reflector_config_t config = {0};
+        config.ito_port           = ITO_UDP_PORT;
+        config.sig_filter         = SIG_FILTER_MSN;
+        if (is_ito_packet(frame, sizeof(frame), &config)) {
+            fprintf(stderr, "FAIL: the MSN filter answered '%s'\n", strangers[s].sig);
+            failures++;
+        }
+    }
+}
+
 int main(void)
 {
     test_frames_to_other_hosts_left_alone();
@@ -293,6 +326,7 @@ int main(void)
     test_individual_ito_signature_filters();
     test_rfc2544_minimum_frame_signature();
     test_reflects_every_test_master_signature();
+    test_msn_filter_answers_only_stem();
     if (failures != 0) {
         return 1;
     }
