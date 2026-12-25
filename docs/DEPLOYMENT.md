@@ -254,8 +254,10 @@ Reflector page. The reflector then has to prove itself with its certificate, ove
 TCP port 3842, before a probe, a campaign's visit and every test. If another
 reflector answers at the address, or the paired one is stopped or has a new code, no
 test frame is sent. The same goes for a test that sends more than that reflector's
-link or its rate limit allows. The result keeps the certificate's fingerprint. Stem
-never falls back to the address alone: remove the pairing to test a device by its address.
+link or its rate limit allows, or whose frames its profile, port or vendor filter would
+not answer: the error says which, and what to change. The result keeps the certificate's
+fingerprint. Stem never falls back to the address alone: remove the pairing to test a
+device by its address.
 Broadcast forwarding and TCP throughput run only for a paired device. Pairing needs
 the administrator's password, and no API token can do it. The codes are in
 `session/devices/`; removing a device deletes its code.

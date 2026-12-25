@@ -66,6 +66,17 @@ func SettingsForProfile(name string) ProfileSettings {
 	}
 }
 
+// AnswersNoStemTest is whether a signature filter keeps out every frame that Stem's
+// tests send.
+func AnswersNoStemTest(filter string) bool {
+	switch filter {
+	case signatureITO, "probeot", "dataot", "latency":
+		return true
+	default:
+		return false
+	}
+}
+
 // ValidateSignatureFilter checks whether the dataplane can represent a filter exactly.
 func ValidateSignatureFilter(filter string) error {
 	switch filter {

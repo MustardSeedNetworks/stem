@@ -163,7 +163,7 @@ func (s *Server) identify(
 	ctx context.Context, saved runDevice, iface string, target device.Target,
 ) (refsession.State, *DeviceProbe) {
 	code := saved.paired.At(target.Address)
-	state, err := s.reflectorReady(ctx, iface, code)
+	state, err := s.reflectorReady(ctx, iface, code, target.Port, measure.TestUDPProbe)
 	if err == nil {
 		return state, nil
 	}
@@ -174,8 +174,9 @@ func (s *Server) identify(
 		Answer: ProbeNoAnswer, Message: failure.Message, Hint: failure.Hint, ProbedAt: time.Now(),
 	}
 	// One that could not be reached may answer later. Any other has answered.
-	if _, refused := errors.AsType[*refsession.RefusedError](err); refused ||
-		errors.Is(err, refsession.ErrOtherReflector) {
+	_, refused := errors.AsType[*refsession.RefusedError](err)
+	_, unanswered := errors.AsType[*unansweredError](err)
+	if refused || unanswered || errors.Is(err, refsession.ErrOtherReflector) {
 		found.Answer = ProbeFailed
 	}
 	return state, found

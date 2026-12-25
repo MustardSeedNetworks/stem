@@ -129,7 +129,8 @@ type ServerConfig struct {
 	Stream  Handler
 	// Logger, when non-nil, hears that no connection can be accepted for now.
 	Logger *slog.Logger
-	// State is how the reflector is now. The server fills in the pairing's limit.
+	// State is how the reflector is now. The server fills in the pairing's limit and
+	// the address the question came to.
 	State func() State
 }
 
@@ -143,11 +144,22 @@ func NewServer(p *pairing.Pairing, config ServerConfig) *Server {
 }
 
 // Serve accepts connections until ctx ends, which also ends the session. It
-// closes ln.
+// has closed ln when it returns.
 func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
 	ln = httpserver.RetryAccept(ln, s.logger)
-	stop := context.AfterFunc(ctx, func() { _ = ln.Close() })
-	defer stop()
+	closed := make(chan struct{})
+	stop := context.AfterFunc(ctx, func() {
+		defer close(closed)
+		_ = ln.Close()
+	})
+	defer func() {
+		// Accept returns before Close has given the port back, and Pair opens it again.
+		if stop() {
+			_ = ln.Close()
+		} else {
+			<-closed
+		}
+	}()
 	var connections sync.WaitGroup
 	defer connections.Wait()
 	defer s.Revoke()
@@ -290,6 +302,9 @@ func (s *Server) answerCheck(conn net.Conn) {
 	case !soon:
 		state := s.state()
 		state.MaxMbps = s.limits.RateMbps
+		if to, ok := conn.LocalAddr().(*net.TCPAddr); ok {
+			state.Address = to.IP.String()
+		}
 		_ = writeMessage(conn, msgChecked, state)
 	}
 }
