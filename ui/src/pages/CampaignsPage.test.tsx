@@ -13,6 +13,7 @@ import { AppContext, type AppContextValue } from '../contexts/AppContext';
 import i18n from '../i18n';
 import type { Campaign, CampaignDevice } from '../lib/campaigns';
 import { useFormSettingsStore } from '../stores/form-settings-store';
+import { useVlanStore } from '../stores/vlan-store';
 import { type InterfaceInfo, initialStats } from '../types/api';
 import { PageActionsSlotContext } from '../ui/PageActions';
 import { CampaignsPage } from './CampaignsPage';
@@ -179,6 +180,7 @@ afterEach(async () => {
   cleanup();
   vi.restoreAllMocks();
   useFormSettingsStore.setState({ unusable: new Set() });
+  useVlanStore.setState({ id: '', priority: 0, source: '' });
   await i18n.changeLanguage('en');
 });
 
@@ -207,6 +209,28 @@ describe('planning a campaign', () => {
     });
     expect(body).not.toHaveProperty('startAt');
     expect(screen.getByTestId('campaign-device-b')).not.toBeChecked();
+  });
+
+  it('sends the frames on the VLAN that is set, as Run does', async () => {
+    useVlanStore.setState({ id: '100', priority: 5 });
+    await open();
+    expect(screen.getByTestId('vlan-id-input')).toHaveValue('100');
+    await userEvent.click(screen.getByTestId('campaign-device-b'));
+    await userEvent.click(start());
+    await waitFor(() => expect(daemon.sent).toHaveLength(1));
+    expect(daemon.sent[0]?.body).toMatchObject({
+      tests: [
+        { config: { rfc2544: { vlanId: 100, vlanPriority: 5 } } },
+        { config: { probe: { vlanId: 100, vlanPriority: 5 } } },
+      ],
+    });
+  });
+
+  it('refuses a VLAN that does not exist', async () => {
+    useVlanStore.setState({ id: '4095' });
+    await open();
+    await userEvent.click(screen.getByTestId('campaign-device-b'));
+    expect(start()).toBeDisabled();
   });
 
   it('chooses every device at once, in the order of the list', async () => {

@@ -287,11 +287,13 @@ func (r *campaignRun) visit(ctx context.Context, d *campaign.DeviceResult) error
 		r.settle(d, campaign.NotRun, modtypes.VerdictInconclusive, refusalText(err))
 		return nil
 	}
+	first := r.steps[0] // Asked the way its first test goes.
 	found, err := r.s.probeDevice(
 		ctx,
 		saved,
 		device.Target{Address: d.Address, Port: d.Port},
 		r.request.Interface,
+		first.Config.vlan(first.TestType),
 		r.by,
 	)
 	switch {

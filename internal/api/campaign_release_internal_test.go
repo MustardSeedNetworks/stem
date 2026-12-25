@@ -11,6 +11,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/campaign"
 	"github.com/MustardSeedNetworks/stem/internal/device"
 	"github.com/MustardSeedNetworks/stem/internal/linkspeed"
+	"github.com/MustardSeedNetworks/stem/internal/services/measure"
 )
 
 // ending is one way a campaign ends: why somebody ends it, or what the link says.
@@ -93,6 +94,9 @@ func TestTheRunsAreFreeBeforeTheEndIsShown(t *testing.T) {
 	}
 }
 
+// oneStep is the shortest plan a campaign can have.
+func oneStep() []RunPlanStep { return []RunPlanStep{{TestType: measure.TestUDPProbe}} }
+
 // launched starts a campaign of this computer's own address. Stem refuses to test that,
 // so no run of a device holds the runs beside the campaign.
 func launched(t *testing.T, s *Server, id string) *activeCampaign {
@@ -105,7 +109,7 @@ func launched(t *testing.T, s *Server, id string) *activeCampaign {
 		t.Fatal(err)
 	}
 	d.DeviceID = saved.ID
-	if _, err = s.launchCampaign(&campaignRun{s: s, c: c, link: link}); err != nil {
+	if _, err = s.launchCampaign(&campaignRun{s: s, c: c, link: link, steps: oneStep()}); err != nil {
 		t.Fatal(err)
 	}
 	return s.activeCampaign.Load()

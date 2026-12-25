@@ -206,7 +206,9 @@ func TestAFaultEndsTheCampaign(t *testing.T) {
 	s := newTestServer(t)
 	s.apiTokens = nil
 	by := requester{token: apitoken.Token{ID: "t"}, campaign: "FAULT"}
-	if _, err := s.launchCampaign(&campaignRun{s: s, c: savedCampaign(t, s, "FAULT"), by: by}); err != nil {
+	if _, err := s.launchCampaign(
+		&campaignRun{s: s, c: savedCampaign(t, s, "FAULT"), by: by, steps: oneStep()},
+	); err != nil {
 		t.Fatal(err)
 	}
 	for deadline := time.Now().Add(5 * time.Second); s.activeCampaign.Load() != nil; time.Sleep(5 * time.Millisecond) {
@@ -261,7 +263,7 @@ func TestThisStemsOwnAddressIsRefusedAtTheStart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, probeErr := s.probeDevice(t.Context(), runDevice{id: saved.ID}, target, "", requester{})
+	_, probeErr := s.probeDevice(t.Context(), runDevice{id: saved.ID}, target, "", VLANSettings{}, requester{})
 	_, campaignErr := s.campaignDevices([]string{saved.ID})
 	for what, got := range map[string]error{"a probe": probeErr, "a campaign": campaignErr} {
 		if refusal, ok := errors.AsType[*apierr.Error](got); !ok || !strings.Contains(refusal.Message, "own address") {
@@ -337,7 +339,7 @@ func TestARunWithoutAVerdictIsNotAPass(t *testing.T) {
 	})
 	request.Peer = ""
 	if _, err := s.launchCampaign(&campaignRun{
-		s: s, c: savedCampaign(t, s, "BLANK"), request: request, by: requester{campaign: "BLANK"},
+		s: s, c: savedCampaign(t, s, "BLANK"), request: request, by: requester{campaign: "BLANK"}, steps: oneStep(),
 	}); err != nil {
 		t.Fatal(err)
 	}

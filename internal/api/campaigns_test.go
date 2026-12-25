@@ -80,12 +80,16 @@ type labDataplane struct {
 
 	lab      *lab
 	peer     string
+	vlan     string
 	stop     chan struct{}
 	stopOnce sync.Once
 }
 
 func (d *labDataplane) Configure(cfg *dp.Config) error {
 	d.peer = cfg.Peer
+	if cfg.VLAN.ID != 0 {
+		d.vlan = fmt.Sprintf(" on VLAN %d", cfg.VLAN.ID)
+	}
 	return nil
 }
 
@@ -93,7 +97,7 @@ func (d *labDataplane) Cancel() { d.stopOnce.Do(func() { close(d.stop) }) }
 
 func (d *labDataplane) RunProbeTest(*dp.ProbeConfig) (*dp.ProbeResult, error) {
 	d.lab.mu.Lock()
-	d.lab.sent = append(d.lab.sent, "probe "+d.peer)
+	d.lab.sent = append(d.lab.sent, "probe "+d.peer+d.vlan)
 	hang := d.lab.hangs[d.peer]
 	d.lab.mu.Unlock()
 	if hang != nil {
@@ -110,7 +114,7 @@ func (d *labDataplane) RunProbeTest(*dp.ProbeConfig) (*dp.ProbeResult, error) {
 
 func (d *labDataplane) RunThroughputTest() (*dp.ThroughputResultCLI, error) {
 	d.lab.mu.Lock()
-	d.lab.sent = append(d.lab.sent, "test "+d.peer)
+	d.lab.sent = append(d.lab.sent, "test "+d.peer+d.vlan)
 	measured, held, during := d.lab.measured[d.peer], d.lab.hold == d.peer, d.lab.during
 	d.lab.mu.Unlock()
 	if during != nil {
@@ -284,6 +288,19 @@ func TestADeviceThatFailsDoesNotStopTheOthers(t *testing.T) {
 	assertCampaign(t, c, campaign.Completed, modtypes.VerdictFail, "tested fail 1, tested pass 1, tested pass 1")
 	if !strings.HasPrefix(c.Devices[0].Reason, "rfc2544_throughput: ") {
 		t.Errorf("reason = %q, want the test that failed and why", c.Devices[0].Reason)
+	}
+}
+
+// A device can be on a VLAN only, so it is asked where its tests go.
+func TestACampaignOnAVLANProbesItsDevicesThere(t *testing.T) {
+	b := newCampaignBench(t)
+	tests := `[{"testType":"rfc2544_throughput","config":{"rfc2544":{"vlanId":100,"vlanSource":"192.0.2.77"}}}]`
+	c := decoded[campaign.Campaign](t, deviceCall(
+		t, b.s, b.token, http.MethodPost, campaignsPath, b.body(t, b.ids[:1], tests)), http.StatusCreated)
+	b.ended(t, c.ID)
+	want := []string{"probe 192.0.2.1 on VLAN 100", "test 192.0.2.1 on VLAN 100"}
+	if order := b.lab.order(); !slices.Equal(order, want) {
+		t.Errorf("sent %v, want %v", order, want)
 	}
 }
 
