@@ -31,7 +31,7 @@ The far end's link speed was not checked.
 ## RFC 2544 system recovery
 [inconclusive] INCONCLUSIVE | Measured, with no acceptance criteria to judge it against.
 Method: One unbroken stream: 110 % of the measured throughput, or line rate if that is lower, for 60 seconds, then half of that rate.
-Pass or fail: None. RFC 2544 sets no limit. If the computer running Stem paused while the device recovered, the result says so and gives no time.
+Pass or fail: None. RFC 2544 sets no limit. If the computer running Stem paused while the device recovered, the trial runs once more. Paused again, the result says so and gives no time.
 Standard: RFC 2544 section 26.5.
 Trials: 3
 

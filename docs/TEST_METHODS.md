@@ -140,7 +140,8 @@ test type has no section, or when a section's verdict does not match the code
   time frames stood at the network card, which the result gives, so a shorter recovery
   reads as about 0.
 - **Verdict:** none. RFC 2544 sets no limit. If the computer running Stem paused while
-  the device recovered, the result says so and gives no time.
+  the device recovered, the trial runs once more. Paused again, the result says so and
+  gives no time.
 - **Not:** meaningful for a device that forwards line rate: one port cannot
   overload it, and the result says so.
 - **Standard:** RFC 2544 section 26.5.

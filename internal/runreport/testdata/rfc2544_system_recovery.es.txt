@@ -31,7 +31,7 @@ No se comprobó la velocidad del enlace en el extremo remoto.
 ## Recuperación del sistema RFC 2544
 [inconclusive] SIN VEREDICTO | Medido, sin criterios de aceptación con los que evaluarlo.
 Método: Un flujo ininterrumpido: el 110 % del throughput medido, o la tasa de línea si es menor, durante 60 segundos, y después la mitad de esa tasa.
-Aprobado o fallido: Ninguno. RFC 2544 no fija ningún límite. Si el equipo que ejecuta Stem se detuvo mientras el dispositivo se recuperaba, el resultado lo dice y no da ningún tiempo.
+Aprobado o fallido: Ninguno. RFC 2544 no fija ningún límite. Si el equipo que ejecuta Stem se detuvo mientras el dispositivo se recuperaba, el ensayo se repite una vez. Si se detuvo de nuevo, el resultado lo dice y no da ningún tiempo.
 Norma: RFC 2544, sección 26.5.
 Ensayos: 3
 

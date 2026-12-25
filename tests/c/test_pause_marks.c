@@ -36,7 +36,7 @@ static double   buffer_frames;
 static uint64_t losing_ns;      /* How long it goes on losing once the rate has dropped */
 static uint64_t pause_after_drop_ns;
 
-static unsigned pause_in_drop; /* In which trial, counted from 1 */
+static unsigned pause_drops; /* A bit for each recovery that has a pause */
 
 static unsigned trials, slow_gaps, drops;
 static bool     measuring, dropped, drop_paused;
@@ -73,8 +73,9 @@ static void watch_rate(void)
     last_sent_ns = clock_ns;
     slow_gaps    = gap_ns > frame_line_ns * 3 / 2 ? slow_gaps + 1 : 0;
     if (losing_ns > 0 && !dropped && slow_gaps == 5 && clock_ns - first_sent_ns > 30 * SECOND_NS) {
-        dropped    = true;
-        dropped_ns = clock_ns;
+        dropped     = true;
+        dropped_ns  = clock_ns;
+        drop_paused = false;
         drops++;
     }
 }
@@ -122,8 +123,8 @@ static void pause_when_due(void)
         clock_ns += PAUSE_NS;
         pause_at_ns = pause_every_ns > 0 ? clock_ns + pause_every_ns : 0;
     }
-    if (dropped && !drop_paused && drops == pause_in_drop && pause_after_drop_ns > 0 &&
-        clock_ns >= dropped_ns + pause_after_drop_ns) {
+    if (dropped && !drop_paused && (pause_drops >> (drops - 1) & 1U) != 0 &&
+        pause_after_drop_ns > 0 && clock_ns >= dropped_ns + pause_after_drop_ns) {
         clock_ns += PAUSE_NS;
         drop_paused = true;
     }
@@ -352,15 +353,27 @@ static void test_recovery(void)
     const struct {
         const char *name;
         uint32_t    trials;
+        unsigned    pauses, ran;
         uint64_t    pause_after_ns;
         bool        paused;
     } cases[] = {
-        {.name = "recovery", .trials = 1},
-        {.name           = "recovery, a pause in the second",
-         .trials         = 2,
+        {.name = "recovery", .trials = 1, .ran = 1},
+        {.name           = "recovery, a pause in the second of three",
+         .trials         = 3,
+         .pauses         = 2,
+         .ran            = 4,
+         .pause_after_ns = 20000000},
+        {.name           = "recovery, a pause in its repeat too",
+         .trials         = 3,
+         .pauses         = 6,
+         .ran            = 3,
          .pause_after_ns = 20000000,
          .paused         = true},
-        {.name = "recovery, a pause after it", .trials = 1, .pause_after_ns = 200000000},
+        {.name           = "recovery, a pause after it",
+         .trials         = 1,
+         .pauses         = 1,
+         .ran            = 1,
+         .pause_after_ns = 200000000},
     };
     for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
         undisturbed();
@@ -368,7 +381,7 @@ static void test_recovery(void)
         buffer_frames          = 50;
         losing_ns              = 50000000;
         pause_after_drop_ns    = cases[i].pause_after_ns;
-        pause_in_drop          = cases[i].trials;
+        pause_drops            = cases[i].pauses;
         rfc2544_ctx_t    *ctx  = start();
         const char       *name = cases[i].name;
         recovery_result_t r;
@@ -376,8 +389,10 @@ static void test_recovery(void)
             abort();
         }
         fprintf(stderr, "%s: %.2f ms, good to %.2f\n", name, r.recovery_time_ms, r.resolution_ms);
-        EXPECT(name, drops == cases[i].trials && !r.generator_limited);
+        EXPECT(name, drops == cases[i].ran && !r.generator_limited);
         EXPECT(name, r.paused == cases[i].paused);
+        /* A trial that was run again leaves nothing behind. */
+        EXPECT(name, cases[i].pauses != 2 || (r.trials == 3 && r.resolution_ms < 1));
         EXPECT(name, r.paused ? r.recovery_time_ms == 0 && r.recovery_max_ms == 0
                               : fabs(r.recovery_time_ms - 51) < 3);
         stop(ctx);

@@ -31,7 +31,7 @@ No se comprobó la velocidad del enlace en el extremo remoto.
 ## Recuperación del sistema RFC 2544
 [inconclusive] SIN VEREDICTO | Este equipo fue demasiado lento: interrumpió el envío mientras el dispositivo se recuperaba, por lo que no se midió el tiempo de recuperación. Puede que este equipo esté demasiado ocupado: cierre otros programas, use tramas más grandes o un equipo más rápido y repita la prueba.
 Método: Un flujo ininterrumpido: el 110 % del throughput medido, o la tasa de línea si es menor, durante 60 segundos, y después la mitad de esa tasa.
-Aprobado o fallido: Ninguno. RFC 2544 no fija ningún límite. Si el equipo que ejecuta Stem se detuvo mientras el dispositivo se recuperaba, el resultado lo dice y no da ningún tiempo.
+Aprobado o fallido: Ninguno. RFC 2544 no fija ningún límite. Si el equipo que ejecuta Stem se detuvo mientras el dispositivo se recuperaba, el ensayo se repite una vez. Si se detuvo de nuevo, el resultado lo dice y no da ningún tiempo.
 Norma: RFC 2544, sección 26.5.
 Ensayos: Valor predeterminado de Stem
 

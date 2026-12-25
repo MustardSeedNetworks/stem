@@ -203,6 +203,14 @@ static int find_throughput(rfc2544_ctx_t *ctx, uint32_t frame_size, double *thro
     return 0;
 }
 
+/* Whether this computer stood still before the device had recovered, which hides when it
+ * did. A device that never recovered is reported as that. */
+static bool paused_in_recovery(const stream_outcome_t *seen)
+{
+    return seen->outage.unreturned == 0 && seen->gave_up_ns != 0 &&
+           seen->gave_up_ns <= seen->outage.last_lost_tx_ns;
+}
+
 int rfc2544_system_recovery_test(rfc2544_ctx_t *ctx, uint32_t frame_size, uint32_t trials,
                                  recovery_result_t *result)
 {
@@ -237,6 +245,12 @@ int rfc2544_system_recovery_test(rfc2544_ctx_t *ctx, uint32_t frame_size, uint32
     for (uint32_t i = 0; i < trials && !ctx->cancel_requested; i++) {
         stream_outcome_t seen;
         ret = run_outage_stream(ctx, frame_size, &plan, &seen);
+        if (ret == 0 && paused_in_recovery(&seen) && !ctx->cancel_requested) {
+            rfc2544_log(LOG_WARN, "This computer paused in recovery %u; running it again", i + 1);
+            result->frames_sent += seen.frames_sent;
+            result->frames_returned += seen.frames_returned;
+            ret = run_outage_stream(ctx, frame_size, &plan, &seen);
+        }
         if (ret < 0) {
             return ret;
         }
@@ -257,8 +271,7 @@ int rfc2544_system_recovery_test(rfc2544_ctx_t *ctx, uint32_t frame_size, uint32
 
         /* From the instant the rate dropped to the last frame lost after it. */
         const uint64_t last = seen.outage.last_lost_tx_ns;
-        if (seen.gave_up_ns != 0 && seen.gave_up_ns <= last) {
-            /* This computer stood still while the device recovered. */
+        if (paused_in_recovery(&seen)) {
             result->paused           = true;
             result->recovery_time_ms = 0;
             result->recovery_min_ms  = 0;
