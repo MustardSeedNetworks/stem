@@ -41,6 +41,7 @@ const (
 	AboveCIR           ReasonCode = "above_cir"
 	BelowCIR           ReasonCode = "below_cir"
 	BurstTooSlow       ReasonCode = "burst_too_slow"
+	BurstLowerBound    ReasonCode = "burst_lower_bound"
 	BurstsResent       ReasonCode = "bursts_resent"
 	NotRecovered       ReasonCode = "not_recovered"
 	RecoveredWithin    ReasonCode = "recovered_within"
@@ -184,6 +185,12 @@ func HeldBack(offered, received, guaranteed float64) Why {
 // BurstAt is a burst that this computer sent at share percent of line rate.
 func BurstAt(share float64) Why {
 	return because(BurstTooSlow, map[string]any{"share": share})
+}
+
+// BurstAtLeast is a device whose longest burst is frames or more: this computer could not
+// send a longer one without a gap. A mean between two whole frames is not rounded up.
+func BurstAtLeast(frames float64) Why {
+	return because(BurstLowerBound, map[string]any{"frames": uint64(frames)})
 }
 
 // BurstsAgain is a measured burst, for which some were sent again.

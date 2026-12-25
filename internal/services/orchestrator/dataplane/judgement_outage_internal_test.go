@@ -49,6 +49,12 @@ func TestOutageTestsReportAFigureOrWhyNot(t *testing.T) {
 			modtypes.VerdictInconclusive, "at 41.2% of line rate",
 		},
 		{
+			"burst, longer ones had a gap",
+			burst(func(r *BackToBackResultCLI) { r.LowerBound, r.MeanBurstFrames, r.BurstsResent = true, 935.7, 43 }),
+			modtypes.VerdictInconclusive,
+			"at least 935 frames; this computer could not send a longer burst without a gap",
+		},
+		{
 			"burst, some sent again", burst(func(r *BackToBackResultCLI) { r.BurstsResent = 3 }),
 			modtypes.VerdictInconclusive, "bursts sent again because this computer paused during them: 3",
 		},

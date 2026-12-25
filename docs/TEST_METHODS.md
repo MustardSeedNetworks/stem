@@ -124,9 +124,15 @@ test type has no section, or when a section's verdict does not match the code
   line rate, with a rest after each so the device can empty its buffers.
 - **Measures:** the longest burst that comes back whole.
 - **Formula:** the mean over the trials of a search that ends within 1 %.
-- **Verdict:** none. RFC 2544 sets no limit. Inconclusive when the computer could
-  not send at line rate. A burst it paused in is sent again, up to three times.
-- **Not:** the device's buffer size, which also depends on how fast it forwards.
+- **Verdict:** none. RFC 2544 sets no limit. A burst the computer paused in is sent
+  again, up to three times. If every try had a pause, one that lost frames counts as
+  too long, and one that came back whole proves nothing: the test goes on with a
+  shorter burst, and the result is a lower bound. Inconclusive without a figure when
+  not even a short burst went out without a pause.
+- **Not:** the device's buffer size, which also depends on how fast it forwards. A
+  pause of this computer of up to 1 % of the burst is not noticed. For a device that
+  forwards almost at line rate, the longest burst can then read too high, also where
+  the result says "at least".
 - **Standard:** RFC 2544 section 26.4, which recommends 50 trials; the default
   is 3.
 

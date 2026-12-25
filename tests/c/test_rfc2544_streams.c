@@ -147,8 +147,8 @@ static void back_to_back(void)
                 0.5);
 }
 
-/* A burst the test master paused in is sent again; one that always pauses is the
- * test master's own limit, and the result says so. */
+/* A burst the test master paused in is sent again. One that pauses at every 100th send
+ * never sends a longer burst whole, so its figure is a lower bound. */
 static void back_to_back_on_a_busy_master(void)
 {
     rfc2544_ctx_t *ctx = device(0, 0);
@@ -169,9 +169,9 @@ static void back_to_back_on_a_busy_master(void)
     rfc2544_back_to_back_test(ctx, FRAME_SIZE, 1, &r);
     rfc2544_cleanup(ctx);
     stall_every = 0;
-    fprintf(stderr, "always pausing: limited=%d, %.1f%% of line rate\n", r.generator_limited,
-            r.line_share_pct);
-    if (!r.generator_limited || r.trials != 0) {
+    fprintf(stderr, "always pausing: at least %.0f frames, bound=%d\n", r.mean_burst,
+            r.lower_bound);
+    if (!r.lower_bound || r.generator_limited || r.mean_burst < 50 || r.mean_burst >= 100) {
         fprintf(stderr, "FAIL: a master that always pauses is not the device's limit\n");
         failures++;
     }

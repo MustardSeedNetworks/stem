@@ -18,6 +18,10 @@
 #ifndef CLOCK_READ_NS
 #define CLOCK_READ_NS 200ULL
 #endif
+/* How late a sleep ends, as it does on a real computer. */
+#ifndef SLEEP_LATE_NS
+#define SLEEP_LATE_NS 0ULL
+#endif
 #define SECOND_NS 1000000000ULL
 
 static uint64_t clock_ns = SECOND_NS;
@@ -34,7 +38,7 @@ int __wrap_clock_gettime(clockid_t id, struct timespec *ts)
 int __wrap_nanosleep(const struct timespec *req, struct timespec *rem)
 {
     (void)rem;
-    clock_ns += (uint64_t)req->tv_sec * SECOND_NS + (uint64_t)req->tv_nsec;
+    clock_ns += (uint64_t)req->tv_sec * SECOND_NS + (uint64_t)req->tv_nsec + SLEEP_LATE_NS;
     return 0;
 }
 

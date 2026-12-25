@@ -197,8 +197,9 @@ typedef struct {
     uint64_t frames_sent;
     uint64_t frames_recv;
     uint64_t host_drops;        /* Lost in the test master's own socket */
-    bool     generator_limited; /* The test master could not send back to back */
-    double   line_share_pct;    /* How near line rate it came, when limited */
+    bool     generator_limited; /* Not even a short burst went out without a gap */
+    bool     lower_bound;       /* A longer burst never went out without one */
+    double   line_share_pct;    /* How near line rate the first burst with a gap came */
     uint32_t bursts_resent;     /* Sent again because the test master paused in them */
 } burst_result_t;
 

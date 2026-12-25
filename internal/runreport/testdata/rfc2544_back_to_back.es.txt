@@ -31,16 +31,16 @@ No se comprobó la velocidad del enlace en el extremo remoto.
 ## Tramas back-to-back RFC 2544
 [inconclusive] SIN VEREDICTO | Medido, sin criterios de aceptación con los que evaluarlo.
 Método: Ráfagas a la tasa de línea con las separaciones mínimas, de hasta dos segundos de tasa de línea, con un descanso después de cada una para que el dispositivo pueda vaciar sus búferes.
-Aprobado o fallido: Ninguno. RFC 2544 no fija ningún límite. Queda sin veredicto cuando el equipo no pudo enviar a la tasa de línea. Una ráfaga en la que se detuvo se envía de nuevo, hasta tres veces.
+Aprobado o fallido: Ninguno. RFC 2544 no fija ningún límite. Una ráfaga en la que el equipo se detuvo se envía de nuevo, hasta tres veces. Si se detuvo en todos los intentos, una que perdió tramas cuenta como demasiado larga y una que volvió completa no demuestra nada: la prueba sigue con una ráfaga más corta y el resultado es un límite inferior. Queda sin veredicto y sin cifra cuando ni siquiera una ráfaga corta salió sin pausas.
 Norma: RFC 2544, sección 26.4, que recomienda 50 ensayos; el valor predeterminado es 3.
 Ensayos: 3
 
 
 Tamaño de trama | Ráfaga media, tramas | Más corta | Más larga | Ensayos | Tramas enviadas | Tramas devueltas
-1518 bytes | ≥ 162.548 | 162.548 | 162.548 | 3 | 487.644 | 487.644
+1518 bytes | ≥ 162.548 | ≥ 162.548 | ≥ 162.548 | 3 | 487.644 | 487.644
 
 ## Lo que estas pruebas no demuestran
-Tramas back-to-back RFC 2544: No es el tamaño de los búferes del dispositivo, que también depende de la rapidez con que reenvía.
+Tramas back-to-back RFC 2544: No es el tamaño de los búferes del dispositivo, que también depende de la rapidez con que reenvía. No se detecta una pausa de este equipo de hasta el 1 % de la ráfaga. Con un dispositivo que reenvía casi a la tasa de línea, la ráfaga más larga puede resultar entonces demasiado alta, también cuando el resultado dice «al menos».
 
 UDP sobre IPv4, salvo Throughput TCP según RFC 6349, que usa TCP. Ninguna prueba envía Ethernet OAM.
 
@@ -49,7 +49,7 @@ Cada retardo es de ida y vuelta, y cada pérdida puede ocurrir en la ida o en la
 ## Firma
 Firmado por: El equipo que guarda el registro de la ejecución
 Huella de la clave (SHA-256): AA:BB:CC
-Registro de la ejecución (SHA-256): 407647a32bbca3c9a62e5d7ccfbe0df8294fc4a223e92d950144f3d6080792e2
+Registro de la ejecución (SHA-256): a2aedbb4bc1a827f0f46fb0e1c0425379971d028a4b0d32af8405b27b26aad23
 Para comprobar este archivo: stem report verify ARCHIVO
 
 La firma demuestra que este archivo no ha cambiado desde que el Stem lo firmó. No demuestra que la medición sea correcta ni quién hizo la prueba. Un lector de PDF muestra al firmante como desconocido, porque cada Stem crea su propia clave: compare la huella con la que le dé el propietario del Stem.

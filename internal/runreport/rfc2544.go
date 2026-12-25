@@ -166,9 +166,10 @@ func showBackToBack(p *page, rows []row) error {
 		}
 		mean, shortest, longest := p.say("noneFound"), p.say("noneFound"), p.say("noneFound")
 		if !m.GeneratorLimited && m.FramesReceived > 0 {
-			bound := m.LongestTriedFrames > 0 && m.MeanBurstFrames >= float64(m.LongestTriedFrames)
-			mean = p.rate(m.MeanBurstFrames, 0, bound || m.HostDrops > 0)
-			shortest, longest = p.count(m.MinBurstFrames), p.count(m.MaxBurstFrames)
+			longestTried := m.LongestTriedFrames > 0 && m.MeanBurstFrames >= float64(m.LongestTriedFrames)
+			bound := longestTried || m.LowerBound || m.HostDrops > 0
+			mean = p.rate(m.MeanBurstFrames, 0, bound)
+			shortest, longest = p.bound(p.count(m.MinBurstFrames), bound), p.bound(p.count(m.MaxBurstFrames), bound)
 			if len(rows) == 1 {
 				p.section.figure = p.say("figure.burst", "value", mean)
 			}
