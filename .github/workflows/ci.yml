@@ -251,7 +251,7 @@ jobs:
           go test ./internal/report ./internal/runreport
           go test ./internal/updatepolicy
           go test ./internal/support -run 'TestARestoredSecret' -v
-        go test ./cmd/stem -run 'TestWindowsService|TestServiceCmd' -v
+        go test ./cmd/stem -run 'TestWindowsService|TestServiceCmd|TestStemService' -v
       pre-command: |
         go mod download
         go mod verify
@@ -1226,7 +1226,7 @@ jobs:
       - name: Run the Windows service tests
         shell: pwsh
         run: |
-          go test ./cmd/stem -run 'TestWindowsService|TestServiceCmd' -v
+          go test ./cmd/stem -run 'TestWindowsService|TestServiceCmd|TestStemService' -v
           if ($LASTEXITCODE -ne 0) { throw "windows service tests failed" }
 
       # Same ldflags contract as the Makefile (Version, Commit, BuildTime,
