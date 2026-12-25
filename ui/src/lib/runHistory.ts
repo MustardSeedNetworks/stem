@@ -6,7 +6,7 @@
 import { authFetch } from '../stores/auth-store';
 import type { TestResult } from '../types/api';
 import type { StoredRun } from '../types/generated/stored-run';
-import type { DSCPResult, TagResult } from '../types/generated/test-result';
+import type { DSCPResult, Failure, TagResult } from '../types/generated/test-result';
 import { throwIfFailed } from './apiError';
 import type { Verdict } from './verdict';
 
@@ -30,6 +30,8 @@ export interface HistoricalStep {
   verdict?: Verdict;
   /** Why the verdict is not a pass. */
   reason?: string;
+  /** That reason by its code, for one that has one. */
+  failure?: Failure;
   /** Nobody asked the reflector how fast its link is. */
   farEndUnchecked?: boolean;
   /** What became of the frames' VLAN tag, if they had one. */
@@ -92,6 +94,7 @@ function stepsOf(result: TestResult): HistoricalStep[] | undefined {
     status: step.status,
     verdict: step.result?.verdict,
     reason: step.error || step.result?.message,
+    failure: step.failure,
     farEndUnchecked: step.result?.farEndUnchecked,
     vlan: step.result?.vlan,
     dscp: step.result?.dscp,

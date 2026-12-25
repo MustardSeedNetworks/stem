@@ -96,6 +96,7 @@ function mapStatsPayload(payload: Partial<Stats>): Stats {
     currentTest: payload.currentTest ?? null,
     errorMessage: payload.errorMessage,
     errorHint: payload.errorHint,
+    failure: payload.failure,
     suiteId: payload.suiteId ?? '',
     steps: payload.steps ?? [],
     currentStep: Number(payload.currentStep ?? 0),
@@ -119,7 +120,7 @@ function unavailableResult(message: string): TestResult {
 
 export async function resolveTestResult(
   response: Response,
-  statsError?: string,
+  { errorMessage, failure }: Pick<Stats, 'errorMessage' | 'failure'> = {},
 ): Promise<TestResult | null> {
   if (!response.ok) {
     return unavailableResult(`Result unavailable (HTTP ${response.status})`);
@@ -131,11 +132,12 @@ export async function resolveTestResult(
   if (!isTerminalTestStatus(result.status)) {
     return null;
   }
-  if (statsError && !result.error) {
+  if (errorMessage && !result.error) {
     return {
       ...result,
       verdict: result.verdict === 'fail' ? 'fail' : 'error',
-      error: statsError,
+      error: errorMessage,
+      failure,
     };
   }
   return result;
@@ -321,10 +323,10 @@ export function useTestExecution(): UseTestExecution {
   const interfaces = interfacesData ?? [];
 
   // Fetch test result when test completes
-  const fetchTestResult = useCallback(async (statsError?: string) => {
+  const fetchTestResult = useCallback(async (ended: Partial<Stats>) => {
     try {
       const response = await authFetch('/api/v1/test/result');
-      const data = await resolveTestResult(response, statsError);
+      const data = await resolveTestResult(response, ended);
       if (data) {
         setTestResult(data);
       }
@@ -352,9 +354,9 @@ export function useTestExecution(): UseTestExecution {
 
   // Handle test status transitions - extracted to reduce cognitive complexity
   const handleStatusTransition = useCallback(
-    (prevStatus: string, newStatus: string, statsError?: string): void => {
+    (prevStatus: string, newStatus: string, ended: Partial<Stats>): void => {
       if (isTestCompleted(prevStatus, newStatus)) {
-        void fetchTestResult(statsError);
+        void fetchTestResult(ended);
       }
       if (isTestStarting(prevStatus, newStatus)) {
         setTestResult(null);
@@ -543,7 +545,7 @@ export function useTestExecution(): UseTestExecution {
   // itself is owned by the stats query's refetchInterval above.
   useEffect(() => {
     if (statsData) {
-      handleStatusTransition(prevTestStatus.current, statsData.testStatus, statsData.errorMessage);
+      handleStatusTransition(prevTestStatus.current, statsData.testStatus, statsData);
     }
   }, [statsData, handleStatusTransition]);
 

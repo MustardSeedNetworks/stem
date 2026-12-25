@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/MustardSeedNetworks/stem/internal/i18n"
 	"github.com/MustardSeedNetworks/stem/internal/report"
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 )
@@ -60,6 +61,8 @@ type page struct {
 	// step whose stored verdict covers two phases.
 	verdict modtypes.Verdict
 	reason  string
+	// failure is what ended the step, by its code, if it has one.
+	failure *i18n.Failure
 	misses  []miss
 	placed  string // the text that says where a miss was, if it is not "miss.at"
 	// gaps are the frame sizes the phase has no measurement of. What the others
@@ -199,6 +202,7 @@ func (p *page) table(title string, rows []report.Row, columns ...string) {
 // fill writes the phase's measurements and its verdict.
 func (p *page) fill(phase phase, stored step, rows []row, previous modtypes.Verdict) error {
 	verdict, reason := stored.concluded()
+	p.failure = stored.Failure
 	if stored.Result != nil {
 		p.criteria = stored.Result.Criteria
 	}
@@ -271,7 +275,7 @@ func (p *page) conclude(verdict modtypes.Verdict, reason string) {
 	case verdict == modtypes.VerdictFail && len(p.misses) > 0:
 		text = p.missed()
 	default:
-		text = p.recordedReason(reason)
+		text = p.reasonFor(p.failure, reason)
 	}
 	// Part of a test's figures is not its main figure.
 	if verdict == "" || verdict == modtypes.VerdictError || len(p.gaps) > 0 {
@@ -283,6 +287,26 @@ func (p *page) conclude(verdict modtypes.Verdict, reason string) {
 // noCriteria is the reason recorded for every test that has no limits, common
 // enough to have a text of its own in each language.
 const noCriteria = "measured, with no acceptance criteria to judge it against"
+
+// reasonFor is what failure says in the report's language. Its values can come from another
+// device, so they are made safe to print. A failure without a code keeps the recorded text.
+func (t *texts) reasonFor(failure *i18n.Failure, recorded string) string {
+	if failure != nil {
+		if text, err := failure.Text(t.locale); err == nil {
+			return t.stored(text.Message)
+		}
+	}
+	return t.recordedReason(recorded)
+}
+
+// nextStep adds what to do about failure to its text.
+func (t *texts) nextStep(failure i18n.Failure, text string) string {
+	known, err := failure.Text(t.locale)
+	if err != nil {
+		return text
+	}
+	return text + " " + t.stored(known.Hint)
+}
 
 // recordedReason is a reason as the run recorded it. Stem records them in
 // English, so another language says that it is quoting.

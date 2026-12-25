@@ -28,7 +28,7 @@ import { matchPath, Navigate, Route, Routes, useLocation } from 'react-router';
 import { PageErrorBoundary } from './components/ErrorBoundary';
 import { LicenseNotice } from './components/LicenseNotice';
 import { useRoleSwitch } from './components/RoleSwitch';
-import { TestResults } from './components/TestResults';
+import { type RunError, TestResults } from './components/TestResults';
 import { TestRunControls } from './components/TestRunControls';
 import { useRole } from './contexts/RoleContext';
 import { useRefreshRunHistory } from './hooks/useRunHistory';
@@ -55,8 +55,8 @@ const SettingsDrawer = lazy(() =>
 export interface AppShellProps {
   version?: string;
   testResult: TestResult | null;
-  /** The next step for a failed run (stats.errorHint). */
-  errorHint?: string | undefined;
+  /** Why the run failed, from the daemon's stats. */
+  runError?: RunError | undefined;
   testStatus: Stats['testStatus'];
   status: RailStatus;
   isDark: boolean;
@@ -67,7 +67,7 @@ export interface AppShellProps {
 export function AppShell({
   version,
   testResult,
-  errorHint,
+  runError,
   testStatus,
   status,
   isDark,
@@ -157,7 +157,7 @@ export function AppShell({
                     page={page}
                     testStatus={testStatus}
                     testResult={testResult}
-                    errorHint={errorHint}
+                    runError={runError}
                   >
                     <PageErrorBoundary key={page.path}>
                       <page.component />
@@ -201,13 +201,13 @@ function PageWithHeader({
   page,
   testStatus,
   testResult,
-  errorHint,
+  runError,
   children,
 }: {
   page: PageConfig;
   testStatus: Stats['testStatus'];
   testResult: TestResult | null;
-  errorHint: string | undefined;
+  runError: RunError | undefined;
   children: ReactNode;
 }) {
   const openHelp = useOpenHelp();
@@ -233,7 +233,7 @@ function PageWithHeader({
         {page.testGroups ? <TestRunControls groups={page.testGroups} /> : null}
         {children}
         {page.testGroups ? (
-          <TestResults testStatus={testStatus} result={testResult} errorHint={errorHint} />
+          <TestResults testStatus={testStatus} result={testResult} runError={runError} />
         ) : null}
       </section>
     </PageActionsSlotContext.Provider>

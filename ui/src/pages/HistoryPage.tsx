@@ -31,6 +31,7 @@ import { DscpResultNote } from '../components/DscpResultNote';
 import { RunReportDialog } from '../components/RunReportDialog';
 import { TagNote } from '../components/TagNote';
 import { type ApiError, toActionError } from '../lib/apiError';
+import { failureText } from '../lib/failureText';
 import { downloadFile, exportFileName, historyToCsv, historyToJson } from '../lib/history-export';
 import { linkSpeedText } from '../lib/linkSpeedText';
 import {
@@ -280,7 +281,7 @@ export function HistoryPage(): JSX.Element {
               }
               className="mb-3"
             >
-              {selected.error}
+              {failureText(selected.failure, { message: selected.error }).message}
             </Alert>
           ) : null}
 
@@ -369,6 +370,7 @@ function StepDetail({ step }: { step: HistoricalStep }): JSX.Element {
   const { t } = useTranslation('pages');
   const { t: tCommon } = useTranslation('common');
   const moduleLabel = useModuleLabel();
+  const reason = failureText(step.failure, { message: step.reason }).message;
   return (
     <section className="mt-4 border-t border-hairline pt-3" data-testid="history-step">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -378,7 +380,7 @@ function StepDetail({ step }: { step: HistoricalStep }): JSX.Element {
         </h3>
         <StatusPill {...stepOutcome(tCommon, step)} />
       </div>
-      {step.reason ? <p className="mt-1 text-sm text-text-muted">{step.reason}</p> : null}
+      {reason ? <p className="mt-1 text-sm text-text-muted">{reason}</p> : null}
       {step.farEndUnchecked ? (
         <p className="mt-1 text-sm text-text-muted">{tCommon('link.farEndUnchecked')}</p>
       ) : null}

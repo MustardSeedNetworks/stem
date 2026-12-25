@@ -20,6 +20,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/MustardSeedNetworks/stem/internal/i18n"
 	"github.com/MustardSeedNetworks/stem/internal/linkspeed"
 	"github.com/MustardSeedNetworks/stem/internal/packetpath"
 	"github.com/MustardSeedNetworks/stem/internal/report"
@@ -88,6 +89,7 @@ type step struct {
 	Status   string                    `json:"status"`
 	Config   map[string]map[string]any `json:"config"`
 	Error    string                    `json:"error"`
+	Failure  *i18n.Failure             `json:"failure"`
 	Result   *stepResult               `json:"result"`
 }
 

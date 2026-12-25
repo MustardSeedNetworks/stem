@@ -32,7 +32,10 @@ describe('TestResults', () => {
     render(
       <TestResults
         testStatus="error"
-        errorHint="Run `sudo stem attachment-policy add eth0`."
+        runError={{
+          errorMessage: 'Interface eth0 is not approved.',
+          errorHint: 'Run `sudo stem attachment-policy add eth0`.',
+        }}
         result={result({
           status: 'error',
           verdict: 'fail',

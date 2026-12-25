@@ -31,6 +31,7 @@ import { StopOutcomeMessage } from '../components/StopOutcomeMessage';
 import { ReflectorSection } from '../components/settings/ReflectorSection';
 import { useAppContext } from '../contexts/AppContext';
 import { useCapabilities } from '../hooks/useCapabilities';
+import { failureText } from '../lib/failureText';
 import { formatUptime } from '../lib/formatUptime';
 import type { InterfaceInfo, PacketPath, Stats } from '../types/api';
 import { RefreshAction } from '../ui/PageActions';
@@ -229,10 +230,15 @@ export function ReflectorPage(): ReactElement {
           ? 'ok'
           : 'idle';
 
+  const failed = failureText(stats.failure, {
+    message: stats.errorMessage,
+    hint: stats.errorHint,
+  });
+
   const rollupHeadline = !reflectorSupported
     ? t('reflector.unsupported')
     : stats.testStatus === 'error'
-      ? stats.errorMessage || t('reflector.stoppedWithError')
+      ? failed.message || t('reflector.stoppedWithError')
       : stats.testStatus === 'cancelled'
         ? t('reflector.runCancelled')
         : reflectorRunning
@@ -243,8 +249,8 @@ export function ReflectorPage(): ReactElement {
 
   const rollupBody = !reflectorSupported
     ? platformReason || unsupportedTooltip
-    : stats.testStatus === 'error' && stats.errorHint
-      ? stats.errorHint
+    : stats.testStatus === 'error' && failed.hint
+      ? failed.hint
       : reflectorRunning
         ? undefined
         : t('reflector.idleBody');
