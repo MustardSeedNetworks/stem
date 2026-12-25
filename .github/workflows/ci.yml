@@ -260,7 +260,9 @@ jobs:
       native-fetch-depth: 1
       timeout-minutes: 20
       vet-command: "true"
-      darwin-test-command: go test -race ./cmd/stem/ -run InstallCA
+      darwin-test-command: |
+        go test -race ./cmd/stem/ -run InstallCA
+        ./scripts/test-macos-untrust.sh
       windows-test-command: |
         go test ./internal/auth -run 'TestStore_'
         go test ./internal/apitoken
