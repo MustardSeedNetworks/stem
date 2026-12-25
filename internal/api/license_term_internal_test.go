@@ -40,7 +40,7 @@ func TestAPaidLicenseTerm(t *testing.T) {
 		{"31 days left", 31 * day, 0, "active", 31, "Licensed: Professional", ""},
 		{"30 days left", 31 * day, day, "ending", 30, "in 30 days", renew},
 		{"7 days left", 31 * day, 24 * day, "last_days", 7, "in 7 days", renew},
-		{"expired", 31 * day, 32 * day, "expired", 0, "The license expired on 2000-02-01.", renew},
+		{"expired", 31 * day, 32 * day, "expired", 0, "The license expired on 2000-02-01 (UTC).", renew},
 	} {
 		t.Run(tc.name, func(t *testing.T) { synctest.Test(t, tc.check) })
 	}
@@ -99,7 +99,7 @@ func TestARefusedTestFitsTheInstall(t *testing.T) {
 		}{
 			"fresh":       {fresh, "this install does not have one", "Start a 14-day Pro trial"},
 			"trial ended": {tried, "this install does not have one", "Activate a Pro key"},
-			"expired":     {expired, "this install's license expired on 2000-01-02", "To renew, contact"},
+			"expired":     {expired, "this install's license expired on 2000-01-02 (UTC)", "To renew, contact"},
 		} {
 			refused := (&Server{licenseManager: tc.mgr}).needsPro("The rfc2544 test")
 			if !strings.Contains(refused.Message, tc.why) || !strings.HasPrefix(refused.Hint, tc.hint) {

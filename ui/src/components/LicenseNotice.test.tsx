@@ -8,6 +8,7 @@ import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LicenseProvider } from '../contexts/LicenseContext';
 import i18n from '../i18n';
+import { browserInDenver } from '../test/browserInDenver';
 import type { LicenseStatus } from '../types/generated/license-status';
 import { LicenseNotice } from './LicenseNotice';
 
@@ -43,10 +44,10 @@ async function renderWith(status: LicenseStatus): Promise<void> {
 describe('LicenseNotice', () => {
   beforeEach(async () => {
     await i18n.changeLanguage('en');
-    vi.stubEnv('TZ', 'America/Denver');
+    browserInDenver();
   });
   afterEach(() => {
-    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
     sessionStorage.clear();
   });
 
@@ -59,7 +60,7 @@ describe('LicenseNotice', () => {
     await renderWith({ ...pro, term, daysRemaining: days });
 
     const notice = await screen.findByTestId('license-notice');
-    expect(notice).toHaveTextContent('Your license ends on 1/15/2027');
+    expect(notice).toHaveTextContent('Your license ends on Jan 14, 2027, 7:00 PM');
     expect(notice).toHaveTextContent(text);
     expect(notice).toHaveTextContent('To renew, contact Mustard Seed Networks');
   });
@@ -68,7 +69,7 @@ describe('LicenseNotice', () => {
     await renderWith({ ...pro, activated: false, term: 'expired', features: ['reflector'] });
 
     const notice = await screen.findByTestId('license-notice');
-    expect(notice).toHaveTextContent('Your license expired on 1/15/2027');
+    expect(notice).toHaveTextContent('Your license expired on Jan 14, 2027, 7:00 PM');
     expect(notice).toHaveTextContent('but a PDF report of them needs a license.');
     expect(notice).toHaveTextContent('To renew, contact Mustard Seed Networks');
   });

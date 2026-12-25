@@ -16,6 +16,7 @@ import { LicenseProvider } from '../contexts/LicenseContext';
 import i18n from '../i18n';
 import { invalidateCsrfToken } from '../lib/csrf';
 import { useAuthStore } from '../stores/auth-store';
+import { browserInDenver } from '../test/browserInDenver';
 import { LicenseSection } from './LicenseSection';
 
 function renderSection(): void {
@@ -140,6 +141,7 @@ describe('LicenseSection — real locale copy', () => {
   });
 
   it('localizes a paid licence: badge and expiry label', async () => {
+    browserInDenver();
     stubLicense({
       activated: true,
       isTrialMode: false,
@@ -155,11 +157,13 @@ describe('LicenseSection — real locale copy', () => {
 
     expect(await screen.findByText('Con licencia')).toBeInTheDocument();
     expect(screen.getByText('Expira')).toBeInTheDocument();
+    expect(screen.getByText('14 ene 2027, 17:00')).toBeInTheDocument();
     expect(screen.queryByText('Licensed')).toBeNull();
     expect(screen.queryByText('Expires')).toBeNull();
   });
 
   it('shows an expired key with its date and how to renew, and no trial', async () => {
+    browserInDenver();
     stubLicense({
       activated: false,
       isTrialMode: false,
@@ -177,7 +181,7 @@ describe('LicenseSection — real locale copy', () => {
 
     expect(await screen.findByText('Expired')).toBeInTheDocument();
     const term = screen.getByTestId('license-term');
-    expect(term).toHaveTextContent('Your license expired on 1/15/2027');
+    expect(term).toHaveTextContent('Your license expired on Jan 15, 2027, 5:00 AM');
     expect(term).toHaveTextContent('but a PDF report of them needs a license.');
     expect(term).toHaveTextContent('To renew, contact Mustard Seed Networks');
     expect(screen.getByText('Activate License')).toBeInTheDocument();

@@ -308,12 +308,12 @@ func TestDisplayLicenseStatusOfAPaidKey(t *testing.T) {
 		lacks         string
 	}{
 		{"no end", 0, 0, []string{"Status:    Licensed", "Expires:   never"}, "Warning"},
-		{"31 days left", 31 * day, 0, []string{"Status:    Licensed", "Expires:   2000-02-01"}, "Warning"},
+		{"31 days left", 31 * day, 0, []string{"Status:    Licensed", "Expires:   2000-02-01 (UTC)"}, "Warning"},
 		{"30 days left", 30 * day, 0, []string{"Warning: The license ends on 2000-01-31, in 30 days.", "To renew, contact"}, "--trial"},
 		{"7 days left", 7 * day, 0, []string{"Warning: The license ends on 2000-01-08, in 7 days.", "To renew, contact"}, "--trial"},
 		{"expired", day, 2 * day, []string{
 			"Status:    Expired", "Tier:      Reflector (the Professional license is not in force)",
-			"expired on 2000-01-02. Saved results and the reflector still work, but a PDF report",
+			"expired on 2000-01-02 (UTC). Saved results and the reflector still work, but a PDF report",
 			"To renew, contact", "stem license --activate", "  - reflector",
 		}, "rfc2544"},
 	} {

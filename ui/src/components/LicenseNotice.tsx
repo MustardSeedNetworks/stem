@@ -9,6 +9,7 @@ import { useLocale } from '@mustardseednetworks/ui-shared/useLocale';
 import { type ReactElement, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLicense } from '../contexts/LicenseContext';
+import { licenseEnd } from '../lib/licenseEnd';
 import type { LicenseStatus } from '../types/generated/license-status';
 
 /** Holds the end of the license whose notice was closed: another one gets its own. */
@@ -21,8 +22,7 @@ export function LicenseTerm({ status }: { status: LicenseStatus }): ReactElement
   if (!status.expiresAt || !status.term || status.term === 'active') {
     return null;
   }
-  // In UTC, as on the command line.
-  const date = new Date(status.expiresAt).toLocaleDateString(locale, { timeZone: 'UTC' });
+  const date = licenseEnd(status.expiresAt, locale);
   return (
     <div className="stack-xs text-sm" data-testid="license-term">
       <p>

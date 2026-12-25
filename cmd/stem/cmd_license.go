@@ -72,7 +72,7 @@ func displayLicenseStatus(status api.LicenseStatus) {
 		_, _ = fmt.Fprintf(os.Stdout, "Key:       %s\n", status.LicenseKey)
 		expires := "never"
 		if !status.ExpiresAt.IsZero() {
-			expires = status.ExpiresAt.UTC().Format(time.DateOnly)
+			expires = status.ExpiresAt.UTC().Format(time.DateOnly) + " (UTC)"
 		}
 		_, _ = fmt.Fprintf(os.Stdout, "Expires:   %s\n", expires)
 		if status.Hint != "" {

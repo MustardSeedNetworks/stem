@@ -74,7 +74,7 @@ func (s *Server) needsPro(what string) *apierr.Error {
 	why := "this install does not have one"
 	if s.licenseManager != nil {
 		if term := s.licenseManager.Term(); term.State == fndlicense.TermExpired {
-			why = "this install's license expired on " + term.ExpiresAt.UTC().Format(time.DateOnly)
+			why = "this install's license expired on " + term.ExpiresAt.UTC().Format(time.DateOnly) + " (UTC)"
 		}
 	}
 	return apierr.New(apierr.Precondition, what+" needs a Pro license, and "+why+".", s.proHint())

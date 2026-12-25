@@ -102,7 +102,7 @@ func trialStatus(mgr *license.Manager, state *fndlicense.ActivationState, status
 // expiredMessage says when a license ended and what still works without it.
 func expiredMessage(term fndlicense.Term) string {
 	return "The license expired on " + term.ExpiresAt.UTC().Format(time.DateOnly) +
-		". Saved results and the reflector still work, but a PDF report of a saved result needs a license."
+		" (UTC). Saved results and the reflector still work, but a PDF report of a saved result needs a license."
 }
 
 // unusableFile says why the license file on disk is not used, and what to do.

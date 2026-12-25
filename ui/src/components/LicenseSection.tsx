@@ -23,6 +23,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LICENSE_ENDPOINT, useLicense } from '../contexts/LicenseContext';
 import { type ApiError, failureFromResponse, toActionError } from '../lib/apiError';
+import { licenseEnd } from '../lib/licenseEnd';
 import { authFetch } from '../stores/auth-store';
 import type { LicenseStatus } from '../types/generated/license-status';
 import { logWarn } from '../utils/logger';
@@ -148,7 +149,7 @@ function LicenseDetails({ licenseInfo }: LicenseStatusProps): ReactElement | nul
           <span className="text-text-muted">{t('settings:license.expiresAt')}</span>
           <span className="font-medium">
             {licenseInfo.expiresAt
-              ? new Date(licenseInfo.expiresAt).toLocaleDateString(locale, { timeZone: 'UTC' })
+              ? licenseEnd(licenseInfo.expiresAt, locale)
               : t('settings:license.never')}
           </span>
         </div>
