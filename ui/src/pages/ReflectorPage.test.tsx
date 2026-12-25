@@ -144,11 +144,8 @@ describe('ReflectorPage — platform support', () => {
     expect(
       screen.getByText('Reflector counters are not available on this platform'),
     ).toBeInTheDocument();
-    // The reason appears twice by design — in the rollup body and again in
-    // the banner. Scope to the banner so this asserts one place, not both.
-    expect(screen.getByTestId('reflector-platform-banner')).toHaveTextContent(
-      'CGO + Linux required',
-    );
+    // The daemon's reason is English only; the banner has the same in both.
+    expect(screen.queryByText(/CGO/)).toBeNull();
     expect(screen.queryByText('Reflector is idle')).toBeNull();
   });
 

@@ -109,21 +109,16 @@ function InterfaceDetails({ iface, packetPath }: InterfaceDetailsProps): ReactEl
   );
 }
 
-interface PlatformBannerProps {
-  reason: string;
-}
-
 // Surfaces when the backend reports reflector.supported=false (macOS / Windows
 // builds ship without the CGO + Linux dataplane). Splits the rendering out of
 // the main page function to keep its complexity below the Biome ceiling.
-function PlatformBanner({ reason }: PlatformBannerProps): ReactElement {
+function PlatformBanner(): ReactElement {
   const { t } = useTranslation();
   return (
     <div data-testid="reflector-platform-banner">
       <Alert tone="warning">
         <strong className="font-semibold">{t('role.platform.bannerTitle')}</strong>{' '}
         {t('role.platform.bannerBody')}
-        {reason ? <span className="ml-tight opacity-80">({reason})</span> : null}
       </Alert>
     </div>
   );
@@ -212,8 +207,7 @@ export function ReflectorPage(): ReactElement {
   const selectedIface = interfaces.find((i) => i.name === selectedInterface);
   const reflectorRunning = stats.testStatus === 'running' || stats.testStatus === 'starting';
   const isStoppingReflector = reflectorStopOutcome.kind === 'stopping';
-  const { supported: reflectorSupported, reason: platformReasonRaw } = capabilities.reflector;
-  const platformReason = platformReasonRaw ?? '';
+  const { supported: reflectorSupported } = capabilities.reflector;
   const unsupportedTooltip = t('role.platform.startDisabledTooltip');
 
   /* The platform check is the honest "unknown": on macOS and Windows the
@@ -248,7 +242,7 @@ export function ReflectorPage(): ReactElement {
           : t('reflector.idle');
 
   const rollupBody = !reflectorSupported
-    ? platformReason || unsupportedTooltip
+    ? undefined // the banner below says why
     : stats.testStatus === 'error' && failed.hint
       ? failed.hint
       : reflectorRunning
@@ -285,7 +279,7 @@ export function ReflectorPage(): ReactElement {
       {/* The platform banner is the more specific of the two: where there is no
         dataplane, "switch to Reflector" is advice the operator cannot act on. */}
       <RoleGuard requires="reflector" superseded={!reflectorSupported}>
-        {!reflectorSupported ? <PlatformBanner reason={platformReason} /> : null}
+        {!reflectorSupported ? <PlatformBanner /> : null}
 
         {/* Control row: interface picker + start/stop + status */}
         <div className="flex flex-wrap items-start gap-default">

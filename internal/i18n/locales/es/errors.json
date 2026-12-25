@@ -122,7 +122,7 @@
       },
       "not_in_force": {
         "message": "La licencia guardada no está en vigor en este equipo, por lo que ahora solo funciona el reflector.",
-        "hint": "Introduzca de nuevo la clave de licencia en Ajustes > Licencia."
+        "hint": "Escriba su clave de licencia actual en Ajustes > Licencia."
       },
       "unavailable": {
         "message": "La gestión de licencias no pudo iniciarse en este equipo, por lo que ahora solo funciona el reflector.",
