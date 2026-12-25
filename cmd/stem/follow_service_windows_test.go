@@ -13,6 +13,7 @@ import (
 	"golang.org/x/sys/windows/registry"
 
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
+	"github.com/MustardSeedNetworks/roots/pkg/truststore"
 
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
 )
@@ -32,10 +33,13 @@ func TestWindowsService_CommandsWorkWhereTheServiceDoes(t *testing.T) {
 	if err := securedir.Ensure(moved, securedir.Options{}); err != nil {
 		t.Skipf("needs an administrator: %v", err)
 	}
-	moveService(t, moved)
-	for _, command := range []string{"setup --password-stdin", "backup -o " + filepath.Join(t.TempDir(), "state.tar.gz"), "logs", "license --trial"} {
+	cert, der := writeSelfSignedCert(t, t.TempDir())
+	key := filepath.Join(filepath.Dir(cert), "site.key")
+	moveService(t, dataDirEnv+"="+moved, certFileEnv+"="+cert, keyFileEnv+"="+key)
+	for _, command := range []string{"setup --password-stdin", "backup -o " + filepath.Join(t.TempDir(), "state.tar.gz"), "logs", "license --trial", "install-ca --print-fingerprint"} {
 		cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^"+t.Name()+"$")
-		cmd.Env = append(os.Environ(), runMainEnv+"="+command, dataDirEnv+"=", certsDirEnv+"=")
+		cmd.Env = append(os.Environ(), runMainEnv+"="+command,
+			dataDirEnv+"=", certsDirEnv+"=", certFileEnv+"=", keyFileEnv+"=")
 		cmd.Stdin = strings.NewReader(setupTestPassword)
 		out, err := cmd.CombinedOutput()
 		t.Logf("stem %s: %v\n%s", command, err, out)
@@ -46,6 +50,13 @@ func TestWindowsService_CommandsWorkWhereTheServiceDoes(t *testing.T) {
 			}
 		} else if err != nil {
 			t.Errorf("stem %s: %v", command, err)
+		}
+		for prefix, want := range map[string]string{
+			"install-ca": truststore.Fingerprint(mustParse(t, der)), "backup": "The TLS file " + key + " is not in it",
+		} {
+			if strings.HasPrefix(command, prefix) && !strings.Contains(string(out), want) {
+				t.Errorf("stem %s did not print %q", command, want)
+			}
 		}
 	}
 	for _, name := range []string{"auth", ".license"} {
@@ -58,8 +69,8 @@ func TestWindowsService_CommandsWorkWhereTheServiceDoes(t *testing.T) {
 	}
 }
 
-// moveService registers a service whose own settings name dir.
-func moveService(t *testing.T, dir string) {
+// moveService registers a service whose own settings are env.
+func moveService(t *testing.T, env ...string) {
 	t.Helper()
 	path := `SYSTEM\CurrentControlSet\Services\` + daemonconn.WindowsServiceName
 	key, existed, err := registry.CreateKey(registry.LOCAL_MACHINE, path, registry.SET_VALUE)
@@ -75,7 +86,7 @@ func moveService(t *testing.T, dir string) {
 			t.Error(deleteErr)
 		}
 	})
-	err = errors.Join(key.SetStringsValue("Environment", []string{dataDirEnv + "=" + dir}), key.Close())
+	err = errors.Join(key.SetStringsValue("Environment", env), key.Close())
 	if err != nil {
 		t.Fatal(err)
 	}
