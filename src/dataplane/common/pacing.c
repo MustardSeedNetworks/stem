@@ -80,6 +80,7 @@ struct pacing_ctx {
     uint64_t last_claim_ns; /* When slots were last claimed */
     double   made_up_ns;    /* Time made up by sending faster than the rate */
     double   given_up_ns;   /* Time in which nothing was sent and that is not made up */
+    uint64_t refused;       /* Frames due that the card did not take */
 
     /* The line and the frames that wait for it */
     double   rate_pct;       /* Of the line, this stream */
@@ -347,7 +348,7 @@ void pacing_note_sent(pacing_ctx_t *ctx, uint32_t frames, uint64_t wire_bytes)
 void pacing_note_refused(pacing_ctx_t *ctx, uint32_t frames)
 {
     if (ctx) {
-        ctx->given_up_ns += frames * ((double)ctx->interval_ns + ctx->interval_frac);
+        ctx->refused += frames;
     }
 }
 
@@ -501,6 +502,12 @@ void pacing_get_stats(const pacing_ctx_t *ctx, uint64_t *delays, uint64_t *overr
     }
 }
 
+static double frames_given_up(const pacing_ctx_t *ctx)
+{
+    const double interval_ns = (double)ctx->interval_ns + ctx->interval_frac;
+    return interval_ns > 0 ? round(ctx->given_up_ns / interval_ns) : 0;
+}
+
 /**
  * Frames that were due since the last reset and that the pacer neither sent nor still
  * owes: the host was held up, the card did not take them, or they would have waited
@@ -508,18 +515,15 @@ void pacing_get_stats(const pacing_ctx_t *ctx, uint64_t *delays, uint64_t *overr
  */
 uint64_t pacing_frames_given_up(const pacing_ctx_t *ctx)
 {
-    if (!ctx) {
-        return 0;
-    }
-    const double interval_ns = (double)ctx->interval_ns + ctx->interval_frac;
-    return interval_ns > 0 ? (uint64_t)llround(ctx->given_up_ns / interval_ns) : 0;
+    return ctx ? (uint64_t)frames_given_up(ctx) + ctx->refused : 0;
 }
 
 /**
  * Frames since the last reset that did not leave evenly: sent ahead of the rate to make
  * up lost time, or given up, with the stream at its full rate around the gap. A queue or
  * a policer that would have passed an even stream of the rate that was sent can have
- * dropped at most this many more frames for them.
+ * dropped at most this many more frames for them. Frames the card refused are not among
+ * them: they only make the stream slower.
  */
 uint64_t pacing_host_frames(const pacing_ctx_t *ctx)
 {
@@ -528,7 +532,7 @@ uint64_t pacing_host_frames(const pacing_ctx_t *ctx)
     }
     const double interval_ns = (double)ctx->interval_ns + ctx->interval_frac;
     const double ahead       = interval_ns > 0 ? ceil(ctx->made_up_ns / interval_ns) : 0;
-    return (uint64_t)ahead + pacing_frames_given_up(ctx);
+    return (uint64_t)(ahead + frames_given_up(ctx));
 }
 
 /**
@@ -548,6 +552,7 @@ void pacing_reset(pacing_ctx_t *ctx)
     ctx->last_claim_ns = ctx->start_ns;
     ctx->made_up_ns    = 0;
     ctx->given_up_ns   = 0;
+    ctx->refused       = 0;
     ctx->frac_owed     = 0;
     ctx->packets_sent  = 0;
     ctx->bytes_sent    = 0;

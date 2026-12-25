@@ -2,7 +2,8 @@
  * test_slots_not_sent.c - what was not sent is said, not passed over (stem#2726)
  *
  * A card that never shows a waiting frame is offered 99.98 % of a full line, and every
- * search reports that rate. Slots whose frames the card refuses are counted.
+ * search reports that rate. Slots whose frames the card refuses are counted, and explain
+ * no loss: they only make the stream slower.
  */
 
 #include <math.h>
@@ -23,12 +24,20 @@ void          pacing_destroy(pacing_ctx_t *ctx);
 
 static packet_t in_flight[QUEUE];
 static unsigned head, tail;
-static int      takes; /* Of each batch; negative for an error */
+static int      takes;                      /* Of each batch; negative for an error */
+static uint64_t slots, sent_count;
+static unsigned refuses_every, loses_every; /* 0 for never */
 
 static int card_send(worker_ctx_t *wctx, packet_t *pkts, int count)
 {
     (void)wctx;
     for (int i = 0; i < count; i++) {
+        if (refuses_every > 0 && ++slots % refuses_every == 0) {
+            return i;
+        }
+        if (loses_every > 0 && ++sent_count % loses_every == 0) {
+            continue;
+        }
         uint8_t *copy = malloc(pkts[i].len);
         if (!copy || head - tail == QUEUE) {
             abort();
@@ -154,10 +163,49 @@ static int check_refused(int takes_now)
     return !holds;
 }
 
+/* The device drops every 100th frame, and the card refuses every tenth slot. */
+static int check_loss_stays_the_devices(void)
+{
+    refuses_every                  = 10;
+    loses_every                    = 100;
+    rfc2544_ctx_t *ctx             = context(&silent_card);
+    ctx->config.loss_start_pct     = 100;
+    ctx->config.loss_end_pct       = 100;
+    ctx->config.loss_step_pct      = 10;
+    ctx->config.trial_duration_sec = 10;
+    frame_loss_point_t row         = {0};
+    uint32_t           count       = 0;
+    const int          ret         = rfc2544_frame_loss_test(ctx, FRAME_SIZE, &row, 1, &count);
+    rfc2544_cleanup(ctx);
+    refuses_every = loses_every = 0;
+    const bool holds            = ret == 0 && count == 1 && fabs(row.loss_pct - 1.0) < 0.01 &&
+                       row.host_loss_pct == 0 && fabs(row.sent_rate_pct - 90.0) < 0.2;
+    fprintf(stderr, "refuses 1 in 10: sent %.2f %%, %.3f %% lost, %.3f %% by this computer%s\n",
+            row.sent_rate_pct, row.loss_pct, row.host_loss_pct, holds ? "" : "   <- WRONG");
+    return !holds;
+}
+
+/* Beyond the tolerance of 10 % the rate is this computer's limit, not the device's. */
+static int check_too_many_refused_is_marked(void)
+{
+    refuses_every              = 5;
+    rfc2544_ctx_t      *ctx    = context(&silent_card);
+    throughput_result_t result = {0};
+    uint32_t            count  = 1;
+    const int           ret    = rfc2544_throughput_test(ctx, FRAME_SIZE, &result, &count);
+    rfc2544_cleanup(ctx);
+    refuses_every    = 0;
+    const bool holds = ret == 0 && result.generator_limited;
+    fprintf(stderr, "refuses 1 in 5: limited by this computer %d%s\n", result.generator_limited,
+            holds ? "" : "   <- WRONG");
+    return !holds;
+}
+
 int main(void)
 {
     const int failures = check_offered_rates() + check_refused(-5) + check_refused(0) +
-                         check_refused(1) + check_refused(TX_BURST_MAX);
+                         check_refused(1) + check_refused(TX_BURST_MAX) +
+                         check_loss_stays_the_devices() + check_too_many_refused_is_marked();
     if (failures > 0) {
         fprintf(stderr, "FAIL: %d are wrong\n", failures);
         return 1;
