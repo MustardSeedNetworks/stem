@@ -144,11 +144,22 @@ func NewServer(p *pairing.Pairing, config ServerConfig) *Server {
 }
 
 // Serve accepts connections until ctx ends, which also ends the session. It
-// closes ln.
+// has closed ln when it returns.
 func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
 	ln = httpserver.RetryAccept(ln, s.logger)
-	stop := context.AfterFunc(ctx, func() { _ = ln.Close() })
-	defer stop()
+	closed := make(chan struct{})
+	stop := context.AfterFunc(ctx, func() {
+		defer close(closed)
+		_ = ln.Close()
+	})
+	defer func() {
+		// Accept returns before Close has given the port back, and Pair opens it again.
+		if stop() {
+			_ = ln.Close()
+		} else {
+			<-closed
+		}
+	}()
 	var connections sync.WaitGroup
 	defer connections.Wait()
 	defer s.Revoke()
