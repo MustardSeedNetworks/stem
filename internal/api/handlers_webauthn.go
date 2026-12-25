@@ -190,7 +190,12 @@ func (s *Server) handleWebAuthnRegisterFinish(w http.ResponseWriter, r *http.Req
 			"Try registering the passkey again; if it keeps failing, use another authenticator or browser."))
 		return
 	}
-	if saveErr := s.authManager.AddPasskey(req.Name, *credential); saveErr != nil {
+	claims, _ := s.extractClaims(r)
+	saveErr := s.authManager.AddPasskey(claims.Epoch, req.Name, *credential)
+	if s.refuseEndedSession(w, r, saveErr) {
+		return
+	}
+	if saveErr != nil {
 		logging.AuditWebAuthnRegister(r.Context(), r, username,
 			logging.MFAResultFailure, "store refused the passkey")
 		writeError(w, r, mapPasskeyError(saveErr))

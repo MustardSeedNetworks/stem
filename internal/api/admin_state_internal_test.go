@@ -74,10 +74,14 @@ func enrolFactors(t *testing.T, m *auth.Manager) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = m.ConfirmTOTPEnrolment("test-session", code); err != nil {
+	if err = m.ConfirmTOTPEnrolment("test-session", m.Epoch(m.GetUsername()), code); err != nil {
 		t.Fatal(err)
 	}
-	if err = m.AddPasskey("Key", webauthn.Credential{ID: []byte{1}, PublicKey: []byte{9}}); err != nil {
+	if err = m.AddPasskey(
+		m.Epoch(m.GetUsername()),
+		"Key",
+		webauthn.Credential{ID: []byte{1}, PublicKey: []byte{9}},
+	); err != nil {
 		t.Fatal(err)
 	}
 	return code

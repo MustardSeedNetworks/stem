@@ -40,7 +40,7 @@ func TestPasskeys_AddUseRenameRemove(t *testing.T) {
 	addPasskey(t, mgr, webauthn.Credential{ID: []byte{1}, PublicKey: []byte{9}})
 	addPasskey(t, mgr, webauthn.Credential{ID: []byte{2}, PublicKey: []byte{9}})
 	if err := mgr.AddPasskey(
-		"Again",
+		mgr.Epoch(mgr.GetUsername()), "Again",
 		webauthn.Credential{ID: []byte{1}, PublicKey: []byte{9}},
 	); !errors.Is(
 		err,
@@ -49,7 +49,7 @@ func TestPasskeys_AddUseRenameRemove(t *testing.T) {
 		t.Fatalf("AddPasskey(duplicate) = %v, want credstore.ErrInvalid", err)
 	}
 	if err := mgr.AddPasskey(
-		"",
+		mgr.Epoch(mgr.GetUsername()), "",
 		webauthn.Credential{ID: []byte{3}, PublicKey: []byte{9}},
 	); !errors.Is(
 		err,
@@ -79,16 +79,23 @@ func TestPasskeys_AddUseRenameRemove(t *testing.T) {
 			passkeys[1].LastUsedAt,
 		)
 	}
-	if err = mgr.RenamePasskey(first, "Laptop"); err != nil {
+	if err = mgr.RenamePasskey(mgr.Epoch(mgr.GetUsername()), first, "Laptop"); err != nil {
 		t.Fatalf("RenamePasskey: %v", err)
 	}
-	if err = mgr.RenamePasskey("unknown", "Laptop"); !errors.Is(err, credstore.ErrPasskeyUnknown) {
+	if err = mgr.RenamePasskey(
+		mgr.Epoch(mgr.GetUsername()),
+		"unknown",
+		"Laptop",
+	); !errors.Is(
+		err,
+		credstore.ErrPasskeyUnknown,
+	) {
 		t.Fatalf("RenamePasskey(unknown) = %v, want ErrPasskeyUnknown", err)
 	}
-	if err = mgr.RemovePasskey(first); err != nil {
+	if err = mgr.RemovePasskey(mgr.Epoch(mgr.GetUsername()), first); err != nil {
 		t.Fatalf("RemovePasskey: %v", err)
 	}
-	if err = mgr.RemovePasskey(first); !errors.Is(err, credstore.ErrPasskeyUnknown) {
+	if err = mgr.RemovePasskey(mgr.Epoch(mgr.GetUsername()), first); !errors.Is(err, credstore.ErrPasskeyUnknown) {
 		t.Fatalf("RemovePasskey(again) = %v, want ErrPasskeyUnknown", err)
 	}
 	if passkeys, err = mgr.Passkeys(); err != nil || len(passkeys) != 1 || passkeys[0].Name != "Key 2" {

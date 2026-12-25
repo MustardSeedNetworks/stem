@@ -49,7 +49,7 @@ func TestManagerTOTP_Enrolment(t *testing.T) {
 	if err != nil {
 		t.Fatalf("derive code: %v", err)
 	}
-	if err = mgr.ConfirmTOTPEnrolment(testSession, code); err != nil {
+	if err = mgr.ConfirmTOTPEnrolment(testSession, mgr.Epoch(mgr.GetUsername()), code); err != nil {
 		t.Fatalf("ConfirmTOTPEnrolment: %v", err)
 	}
 	if !mgr.TOTPEnabled() {
@@ -74,13 +74,20 @@ func TestManagerTOTP_EnrolmentBoundToSession(t *testing.T) {
 	if err != nil {
 		t.Fatalf("derive code: %v", err)
 	}
-	if err = mgr.ConfirmTOTPEnrolment("session-b", code); !errors.Is(err, fdntotp.ErrNoEnrolment) {
+	if err = mgr.ConfirmTOTPEnrolment(
+		"session-b",
+		mgr.Epoch(mgr.GetUsername()),
+		code,
+	); !errors.Is(
+		err,
+		fdntotp.ErrNoEnrolment,
+	) {
 		t.Fatalf("confirm from another session = %v, want ErrNoEnrolment", err)
 	}
 	if mgr.TOTPEnabled() {
 		t.Fatal("another session's confirmation enabled MFA")
 	}
-	if err = mgr.ConfirmTOTPEnrolment(testSession, code); err != nil {
+	if err = mgr.ConfirmTOTPEnrolment(testSession, mgr.Epoch(mgr.GetUsername()), code); err != nil {
 		t.Fatalf("confirm from the enrolling session: %v", err)
 	}
 }
@@ -120,7 +127,7 @@ func TestManagerTOTP_Verify(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err = mgr.ConfirmTOTPEnrolment(testSession, code); err != nil {
+			if err = mgr.ConfirmTOTPEnrolment(testSession, mgr.Epoch(mgr.GetUsername()), code); err != nil {
 				t.Fatal(err)
 			}
 			if err = mgr.VerifyTOTPCode(tt.code(enrolment.Secret)); !errors.Is(err, tt.wantErr) {
@@ -148,7 +155,7 @@ func TestManagerTOTP_Disable(t *testing.T) {
 
 	mgr := mustNewManagerForTOTPTest(t)
 	enrolTOTP(t, mgr)
-	if err := mgr.DisableTOTP(); err != nil {
+	if err := mgr.DisableTOTP(mgr.Epoch(mgr.GetUsername())); err != nil {
 		t.Fatalf("DisableTOTP: %v", err)
 	}
 	if mgr.TOTPEnabled() {

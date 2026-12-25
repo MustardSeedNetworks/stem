@@ -81,7 +81,12 @@ func (s *Server) handlePasskeyRename(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSONStrict(w, r, &req, maxRequestBodySize) {
 		return
 	}
-	if err := s.authManager.RenamePasskey(r.PathValue("id"), req.Name); err != nil {
+	claims, _ := s.extractClaims(r)
+	err := s.authManager.RenamePasskey(claims.Epoch, r.PathValue("id"), req.Name)
+	if s.refuseEndedSession(w, r, err) {
+		return
+	}
+	if err != nil {
 		writeError(w, r, mapPasskeyError(err))
 		return
 	}
@@ -92,7 +97,12 @@ func (s *Server) handlePasskeyRename(w http.ResponseWriter, r *http.Request) {
 // password.
 func (s *Server) handlePasskeyRemove(w http.ResponseWriter, r *http.Request) {
 	username := s.authManager.GetUsername()
-	if err := s.authManager.RemovePasskey(r.PathValue("id")); err != nil {
+	claims, _ := s.extractClaims(r)
+	err := s.authManager.RemovePasskey(claims.Epoch, r.PathValue("id"))
+	if s.refuseEndedSession(w, r, err) {
+		return
+	}
+	if err != nil {
 		writeError(w, r, mapPasskeyError(err))
 		return
 	}

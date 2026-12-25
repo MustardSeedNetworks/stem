@@ -134,7 +134,10 @@ func (s *Server) handleTOTPVerify(w http.ResponseWriter, r *http.Request) {
 
 	username := s.authManager.GetUsername()
 	claims, _ := s.extractClaims(r)
-	err := s.authManager.ConfirmTOTPEnrolment(claims.SessionID, req.Code)
+	err := s.authManager.ConfirmTOTPEnrolment(claims.SessionID, claims.Epoch, req.Code)
+	if s.refuseEndedSession(w, r, err) {
+		return
+	}
 	if err != nil {
 		logging.AuditMFAAttempt(r.Context(), r, username, logging.MFAFactorTOTP,
 			logging.MFAResultFailure, err.Error())
@@ -185,7 +188,12 @@ func (s *Server) handleTOTPDisable(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if disableErr := s.authManager.DisableTOTP(); disableErr != nil {
+	claims, _ := s.extractClaims(r)
+	disableErr := s.authManager.DisableTOTP(claims.Epoch)
+	if s.refuseEndedSession(w, r, disableErr) {
+		return
+	}
+	if disableErr != nil {
 		logging.AuditMFAAttempt(r.Context(), r, username, logging.MFAFactorTOTP,
 			logging.MFAResultFailure, "store refused the change")
 		writeError(w, r, mapMFAError(disableErr))

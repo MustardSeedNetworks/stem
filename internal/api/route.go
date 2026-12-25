@@ -41,6 +41,7 @@ func (s *Server) newRegistrar() *route.Registrar {
 		MaxBodyBytes: maxRequestBodySize,
 		Logger:       logging.Get(),
 		Auth:         s.authMiddleware,
+		AuthAgain:    s.authMiddleware,
 		CSRF:         s.csrfManager,
 		SessionKey:   s.csrfSessionKey,
 		Scope:        s.scopeGate,
