@@ -578,6 +578,7 @@ func (s *Server) finishPlanStep(
 		s.stopSlowerRunLocked(step, index, result, err)
 		return false
 	}
+	measured := result
 	switch {
 	case result == nil:
 		err = cmp.Or(err, errNoResult)
@@ -594,8 +595,7 @@ func (s *Server) finishPlanStep(
 		var logCause string
 		if err != nil {
 			logCause = err.Error()
-			s.testError = classifyRunFailure(err).onVLAN(*step)
-			step.Error, step.Failure = s.testError.Message, s.testError.Failure
+			s.testError = endStep(step, err, measured)
 		} else {
 			logCause = "test returned an unsuccessful result: " + result.Error
 			step.Error = result.Error
@@ -626,6 +626,19 @@ func (s *Server) finishPlanStep(
 	s.runPlan.Complete++
 	s.testResult = s.planResult("", "Run plan in progress")
 	return true
+}
+
+// endStep keeps why the step came to no result, and measured is what it had by then, or nil.
+func endStep(step *RunPlanStep, err error, measured *TestResultResponse) runFailure {
+	why := classifyRunFailure(err).onVLAN(*step)
+	step.Error, step.Failure = why.Message, why.Failure
+	switch {
+	case why.Failure == nil:
+		step.Hint, step.Unreachable = why.Hint, why.Unreachable
+	case measured != nil:
+		step.Failure = codeOfResult(measured, why.Failure)
+	}
+	return why
 }
 
 // stopSlowerRunLocked ends a run at step index, before it sends anything more than its

@@ -9,6 +9,7 @@ import (
 
 	"golang.org/x/text/language"
 
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 	"github.com/MustardSeedNetworks/roots/pkg/apierr/classify"
 
 	"github.com/MustardSeedNetworks/stem/internal/i18n"
@@ -27,6 +28,8 @@ type runFailure struct {
 	Failure *i18n.Failure
 	Message string
 	Hint    string
+	// Unreachable is that the operating system found no way to the peer.
+	Unreachable bool
 }
 
 // level is how the failure is logged. A reflector that does not answer or a missed
@@ -82,7 +85,7 @@ func classifyRunFailure(err error) runFailure {
 		return failed(i18n.NothingSent.Failure())
 	}
 	if e := classify.Cause(err); e != nil {
-		return runFailure{Message: e.Message, Hint: e.Hint}
+		return runFailure{Message: e.Message, Hint: e.Hint, Unreachable: e.Code == apierr.Unreachable}
 	}
 	return failed(i18n.TestFailed.Failure())
 }

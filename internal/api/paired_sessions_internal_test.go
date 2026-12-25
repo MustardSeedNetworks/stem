@@ -837,7 +837,7 @@ func TestAFailedSessionSaysWhatToDo(t *testing.T) {
 		"refused the test":           refused(refsession.ReasonRequest),
 		"code replaced":              sessionEnded(refsession.ReasonRevoked),
 		"was stopped":                sessionEnded(refsession.ReasonIdle),
-		"the time agreed":            sessionEnded(refsession.ReasonExpired),
+		"agreed rate or time":        sessionEnded(refsession.ReasonExpired),
 		"was lost":                   sessionEnded(refsession.ReasonDisconnect),
 	} {
 		failure := classifyRunFailure(fmt.Errorf("step: %w", err))

@@ -516,8 +516,12 @@ type RunPlanStep struct {
 	Error    string      `json:"error,omitempty"`
 	// Failure is why the step came to no result, by its code. It is absent for a cause
 	// that has none, and for a test that ran and missed a limit.
-	Failure *i18n.Failure       `json:"failure,omitempty"`
-	Result  *TestResultResponse `json:"result,omitempty"`
+	Failure *i18n.Failure `json:"failure,omitempty"`
+	// Hint is what to do about a cause that only the operating system knows, and
+	// Unreachable that it found no way to the peer.
+	Hint        string              `json:"hint,omitempty"`
+	Unreachable bool                `json:"unreachable,omitempty"`
+	Result      *TestResultResponse `json:"result,omitempty"`
 }
 
 // LicenseStatus represents the license status response.

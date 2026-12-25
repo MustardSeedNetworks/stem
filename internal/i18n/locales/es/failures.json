@@ -5,7 +5,7 @@
   },
   "internal_fault": {
     "message": "La ejecución se detuvo por un fallo interno de Stem.",
-    "hint": "Repítala una vez. Si vuelve a fallar, ejecute `stem support-bundle` e informe del fallo."
+    "hint": "Repita la prueba una vez. Si vuelve a fallar, ejecute `stem support-bundle` e informe del fallo."
   },
   "criteria_not_met": {
     "message": "La prueba se ejecutó y no cumplió sus criterios de aceptación.",
@@ -21,19 +21,19 @@
   },
   "no_return_vlan": {
     "message": "El par no devolvió ninguna trama.",
-    "hint": "Compruebe que el reflector está en ejecución, que su dirección y su puerto son correctos y que su perfil no es NetAlly, que no responde a Stem. Después, compruebe que la ruta deja pasar UDP hasta ese puerto. Las tramas salen por la VLAN {{vlan}}: compruebe que todos los puertos de conmutador del camino la llevan."
+    "hint": "Compruebe que el reflector está en ejecución, que su dirección y su puerto son correctos y que su perfil no es NetAlly, que no responde a Stem. Después, compruebe que la ruta deja pasar UDP hasta ese puerto. Las tramas salen por la VLAN {{vlan}}: compruebe que todos los puertos de conmutador de la ruta la transportan."
   },
   "no_neighbor": {
-    "message": "Nada respondió en la dirección del par en la red local.",
+    "message": "No hubo respuesta desde la dirección del par en la red local.",
     "hint": "Compruebe que el par está encendido y conectado, y que su dirección y la interfaz son correctas. Si el par está en otra red, compruebe la puerta de enlace."
   },
   "no_neighbor_vlan": {
-    "message": "Nada respondió en la dirección del par en la red local.",
-    "hint": "Compruebe que el par está encendido y conectado, y que su dirección y la interfaz son correctas. Si el par está en otra red, compruebe la puerta de enlace. Las tramas salen por la VLAN {{vlan}}: compruebe que todos los puertos de conmutador del camino la llevan."
+    "message": "No hubo respuesta desde la dirección del par en la red local.",
+    "hint": "Compruebe que el par está encendido y conectado, y que su dirección y la interfaz son correctas. Si el par está en otra red, compruebe la puerta de enlace. Las tramas salen por la VLAN {{vlan}}: compruebe que todos los puertos de conmutador de la ruta la transportan."
   },
   "no_broadcast": {
     "message": "No se respondió a ninguna trama de difusión.",
-    "hint": "Compruebe que el puerto de prueba del reflector está en la misma red que este, sin ningún enrutador entre ambos, y si el conmutador bloquea o limita las difusiones."
+    "hint": "Compruebe que el puerto de prueba del reflector está en la misma red que este, sin ningún router entre ambos, y compruebe si el conmutador bloquea o limita las difusiones."
   },
   "link_fell": {
     "message": "La velocidad del enlace bajó de {{from, number(useGrouping: false)}} a {{to, number(useGrouping: false)}} Mbps durante la ejecución.",
@@ -49,7 +49,7 @@
   },
   "other_reflector": {
     "message": "El reflector que hay en {{address}} no es el que usted emparejó.",
-    "hint": "Introduzca como par la dirección del reflector emparejado. Si esa es su dirección, su código de emparejamiento se sustituyó u otro dispositivo responde ahí. Si sustituyó el código, vuelva a emparejar con el nuevo."
+    "hint": "Introduzca como par la dirección del reflector emparejado. Si esa es su dirección, se sustituyó su código de emparejamiento o hay otro dispositivo que responde ahí. Si sustituyó el código, vuelva a emparejar con el nuevo."
   },
   "not_reached": {
     "message": "No se pudo contactar con el reflector emparejado.",
@@ -64,35 +64,35 @@
     "hint": "Cree un código de emparejamiento nuevo en la página Reflector del reflector e introdúzcalo aquí, en la página Dispositivos."
   },
   "refused_busy": {
-    "message": "Otro test master está usando el reflector.",
+    "message": "Otro maestro de pruebas está usando el reflector.",
     "hint": "Su página Reflector muestra quién lo usa y hasta cuándo."
   },
   "refused_ending": {
     "message": "El reflector todavía está terminando la última prueba.",
-    "hint": "Repita la prueba dentro de un minuto. Si continúa así, reinicie Stem en el reflector: su registro dice a qué espera."
+    "hint": "Repita la prueba dentro de un minuto. Si continúa así, reinicie Stem en el reflector: su registro indica qué está esperando."
   },
   "refused_idle": {
     "message": "El reflector emparejado no está en ejecución.",
     "hint": "Inícielo en su página Reflector y repita la prueba."
   },
   "refused_rate": {
-    "message": "Esta prueba envía a la velocidad de línea y el reflector permite {{limit, number(useGrouping: false)}} Mbps.",
+    "message": "Esta prueba envía a la tasa de línea y el reflector permite {{limit, number(useGrouping: false)}} Mbps.",
     "hint": "Cree en el reflector un código de emparejamiento nuevo con un límite de tasa más alto, o sin límite."
   },
   "refused_link": {
-    "message": "Esta prueba envía más de lo que lleva el enlace del reflector, de {{limit, number(useGrouping: false)}} Mbps.",
+    "message": "Esta prueba envía más de lo que admite el enlace de {{limit, number(useGrouping: false)}} Mbps del reflector.",
     "hint": "Introduzca {{limit, number(useGrouping: false)}} Mbps como velocidad de la interfaz de este equipo, o como tasa de la ruta en una prueba TCP, y repítala."
   },
   "refused_link_unknown": {
-    "message": "El reflector no sabe a qué velocidad va su enlace.",
-    "hint": "En el reflector, introdúzcala junto a la interfaz en la página Reflector, o ejecute `stem interface speed`. Después, repita la prueba."
+    "message": "El reflector no conoce la velocidad de su enlace.",
+    "hint": "En el reflector, introduzca la velocidad del enlace junto a la interfaz en la página Reflector, o ejecute `stem interface speed`. Después, repita la prueba."
   },
   "refused_duration": {
     "message": "Esta prueba podría durar más de los {{limit, number(useGrouping: false)}} minutos que permite el reflector.",
     "hint": "Elija una duración más corta."
   },
   "refused_streams": {
-    "message": "Esta prueba usa más flujos que los {{limit, number(useGrouping: false)}} que permite el reflector.",
+    "message": "Esta prueba usa más flujos de los {{limit, number(useGrouping: false)}} que permite el reflector.",
     "hint": "Elija menos flujos."
   },
   "window_here": {
@@ -116,7 +116,7 @@
     "hint": "Inícielo en su página Reflector y repita la prueba."
   },
   "session_exceeded": {
-    "message": "El reflector terminó la prueba: superó la tasa o el tiempo acordados.",
+    "message": "El reflector terminó la prueba porque esta superó la tasa o el tiempo acordados.",
     "hint": "Repita la prueba. Si vuelve a ocurrir, ejecute `stem support-bundle` e informe del fallo."
   },
   "answers_netally": {
@@ -133,15 +133,15 @@
   },
   "answers_vendor": {
     "message": "El reflector solo responde a tarjetas de red cuya dirección empieza por {{vendor}}, y la de {{interface}} no empieza así.",
-    "hint": "Elija una interfaz con una dirección así, o cambie el reflector. En la página Reflector del reflector, deténgalo, elija el perfil MSN e inícielo. Después, repita la prueba."
+    "hint": "Elija una interfaz con una dirección así, o cambie el perfil del reflector: en su página Reflector, deténgalo, elija el perfil MSN e inícielo. Después, repita la prueba."
   },
   "settings_unreadable": {
     "message": "El reflector no está en ejecución: Stem no puede leer su configuración en {{path}} ({{cause}}).",
-    "hint": "Cambie a Reflector y guarde de nuevo su configuración, lo que sustituye el archivo. O devuelva el archivo a la cuenta con la que se ejecuta Stem y reinicie Stem."
+    "hint": "Cambie al rol Reflector y guarde de nuevo su configuración; esto sustituye el archivo. O haga que el archivo vuelva a pertenecer a la cuenta con la que se ejecuta Stem y reinicie Stem."
   },
   "not_promiscuous": {
     "message": "El sistema no permitió que Stem recibiera todas las tramas del puerto.",
-    "hint": "Sin ello, la tarjeta de red puede descartar las respuestas de una VLAN en la que este equipo no tiene interfaz. Cree en este equipo una interfaz VLAN sobre el puerto y deje vacía la dirección en la VLAN, o permita que Stem abra sockets de paquetes (CAP_NET_RAW)."
+    "hint": "Si Stem no recibe todas las tramas, la tarjeta de red puede descartar las respuestas de una VLAN en la que este equipo no tiene interfaz. Cree en este equipo una interfaz VLAN en el puerto y deje vacía la dirección en la VLAN, o permita que Stem abra sockets de paquetes (CAP_NET_RAW)."
   },
   "link_dropped": {
     "message": "El enlace de este equipo no volvió después de que Stem cambiara un ajuste de su tarjeta de red.",
@@ -149,6 +149,6 @@
   },
   "address_taken": {
     "message": "La dirección {{address}} ya está en uso en la VLAN: {{user}} respondió por ella.",
-    "hint": "Introduzca una dirección que nada use allí, ni otro dispositivo ni otro puerto de este equipo. Algunos enrutadores responden por todas las direcciones. En ese caso, cree en este equipo una interfaz VLAN sobre el puerto y deje vacía la dirección."
+    "hint": "Introduzca una dirección libre en la VLAN, que no use ningún otro dispositivo ni otro puerto de este equipo. Algunos routers responden por todas las direcciones. En ese caso, cree en este equipo una interfaz VLAN en el puerto y deje vacía la dirección en la VLAN."
   }
 }

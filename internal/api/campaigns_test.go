@@ -294,7 +294,7 @@ func TestADeviceThatFailsDoesNotStopTheOthers(t *testing.T) {
 // A device can be on a VLAN only, so it is asked where its tests go.
 func TestACampaignOnAVLANProbesItsDevicesThere(t *testing.T) {
 	b := newCampaignBench(t)
-	tests := `[{"testType":"rfc2544_throughput","config":{"rfc2544":{"vlanId":100,"vlanSource":"192.0.2.77"}}}]`
+	tests := `[{"testType":"rfc2544_throughput","config":{"rfc2544":{"frameSizes":[128],"vlanId":100,"vlanSource":"192.0.2.77"}}}]`
 	c := decoded[campaign.Campaign](t, deviceCall(
 		t, b.s, b.token, http.MethodPost, campaignsPath, b.body(t, b.ids[:1], tests)), http.StatusCreated)
 	b.ended(t, c.ID)
@@ -302,6 +302,16 @@ func TestACampaignOnAVLANProbesItsDevicesThere(t *testing.T) {
 	if order := b.lab.order(); !slices.Equal(order, want) {
 		t.Errorf("sent %v, want %v", order, want)
 	}
+}
+
+// A device that is silent on the VLAN is asked again at the end, as any other.
+func TestACampaignAsksASilentDeviceOnAVLANTwice(t *testing.T) {
+	b := newCampaignBench(t)
+	b.lab.silentProbes["192.0.2.1"] = campaign.Attempts
+	tests := `[{"testType":"rfc2544_throughput","config":{"rfc2544":{"frameSizes":[128],"vlanId":100,"vlanSource":"192.0.2.77"}}}]`
+	c := decoded[campaign.Campaign](t, deviceCall(
+		t, b.s, b.token, http.MethodPost, campaignsPath, b.body(t, b.ids[:1], tests)), http.StatusCreated)
+	assertCampaign(t, b.ended(t, c.ID), campaign.Completed, modtypes.VerdictError, "no_answer error 2")
 }
 
 // A test with no limits concludes nothing, and that is not a pass.

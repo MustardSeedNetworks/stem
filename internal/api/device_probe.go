@@ -17,7 +17,6 @@ import (
 	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
-	"github.com/MustardSeedNetworks/roots/pkg/apierr/classify"
 
 	"github.com/MustardSeedNetworks/stem/internal/device"
 	"github.com/MustardSeedNetworks/stem/internal/i18n"
@@ -241,10 +240,12 @@ func notAnotherHost(address netip.Addr, own []netip.Prefix) string {
 func readProbe(record runstore.Record) (DeviceProbe, error) {
 	var result struct {
 		Steps []struct {
-			Failure *i18n.Failure `json:"failure"`
-			Result  struct {
-				Error string                `json:"error"`
-				Data  dataplane.ProbeResult `json:"data"`
+			Error       string        `json:"error"`
+			Failure     *i18n.Failure `json:"failure"`
+			Hint        string        `json:"hint"`
+			Unreachable bool          `json:"unreachable"`
+			Result      struct {
+				Data dataplane.ProbeResult `json:"data"`
 			} `json:"result"`
 		} `json:"steps"`
 	}
@@ -259,36 +260,24 @@ func readProbe(record runstore.Record) (DeviceProbe, error) {
 	if len(result.Steps) != 1 {
 		return DeviceProbe{}, fmt.Errorf("the probe's run has %d steps, want 1", len(result.Steps))
 	}
-	step := result.Steps[0].Result
-	found.FramesSent, found.FramesReceived = step.Data.FramesSent, step.Data.FramesReceived
+	step := result.Steps[0]
+	measured := step.Result.Data
+	found.FramesSent, found.FramesReceived = measured.FramesSent, measured.FramesReceived
 	if found.FramesReceived > 0 {
 		found.Answer = ProbeAnswered
-		if step.Data.RTTSamples > 0 {
-			found.RTTAvgUs = step.Data.RTTAvgUs
+		if measured.RTTSamples > 0 {
+			found.RTTAvgUs = measured.RTTAvgUs
 		}
 		return found, nil
 	}
-	cause := errors.New(step.Error)
-	if noAnswer(cause) {
+	why := runFailure{Message: step.Error, Hint: step.Hint, Unreachable: step.Unreachable}
+	if step.Failure != nil {
+		why = failed(*step.Failure)
+	}
+	found.explain(why)
+	// A cause that lies with the peer or the way to it, and not with this host.
+	if why.Unreachable || step.Failure != nil && step.Failure.Silent() {
 		found.Answer = ProbeNoAnswer
 	}
-	if known := result.Steps[0].Failure; known != nil {
-		found.explain(failed(*known))
-		if known.Is(i18n.NoReturn) || known.Is(i18n.NoNeighbor) {
-			found.Answer = ProbeNoAnswer
-		}
-		return found, nil
-	}
-	found.explain(classifyRunFailure(cause))
 	return found, nil
-}
-
-// noAnswer reports a cause that lies with the peer or the way to it rather than
-// with this host. A run's record holds its cause as text.
-func noAnswer(cause error) bool {
-	if matches(cause, dataplane.ErrNoFramesReturned) || matches(cause, dataplane.ErrNoNeighbor) {
-		return true
-	}
-	known := classify.Cause(cause)
-	return known != nil && known.Code == apierr.Unreachable
 }

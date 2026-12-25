@@ -137,7 +137,7 @@ func TestAFailureIsWordedInTheLanguage(t *testing.T) {
 		},
 		"a large number": {
 			i18n.OverRate(10000), language.Spanish,
-			"Esta prueba envía a la velocidad de línea y el reflector permite 10000 Mbps.",
+			"Esta prueba envía a la tasa de línea y el reflector permite 10000 Mbps.",
 		},
 		"a port is not grouped": {
 			i18n.AnswersOnPort(40000, 3842), language.AmericanEnglish,

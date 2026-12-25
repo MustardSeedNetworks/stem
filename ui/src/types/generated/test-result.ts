@@ -75,6 +75,8 @@ export interface RunPlanStep {
   config?: TestConfig;
   error?: string;
   failure?: Failure;
+  hint?: string;
+  unreachable?: boolean;
   result?: TestResultResponse1;
 }
 export interface TestConfig {

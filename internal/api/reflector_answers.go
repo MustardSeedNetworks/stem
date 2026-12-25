@@ -4,8 +4,11 @@ package api
 
 import (
 	"bytes"
+	"fmt"
+	"maps"
 	"net"
 	"slices"
+	"strings"
 
 	"github.com/MustardSeedNetworks/stem/internal/i18n"
 	reflectorConfig "github.com/MustardSeedNetworks/stem/internal/reflector/config"
@@ -17,7 +20,13 @@ import (
 type unansweredError struct{ failure i18n.Failure }
 
 func (e *unansweredError) Error() string {
-	return "the reflector would answer no frame of the test: " + string(e.failure.Code)
+	var said strings.Builder
+	said.WriteString("the reflector would answer no frame of the test: " + string(e.failure.Code))
+	for _, name := range slices.Sorted(maps.Keys(e.failure.Values)) {
+		// The reflector says some of them itself.
+		fmt.Fprintf(&said, ", %s %q", name, fmt.Sprint(e.failure.Values[name]))
+	}
+	return said.String()
 }
 
 // framePath is where a test's frames leave this computer and where they go.

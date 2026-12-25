@@ -420,6 +420,12 @@
         "failure": {
           "$ref": "#/$defs/Failure"
         },
+        "hint": {
+          "type": "string"
+        },
+        "unreachable": {
+          "type": "boolean"
+        },
         "result": {
           "$ref": "#/$defs/TestResultResponse"
         }

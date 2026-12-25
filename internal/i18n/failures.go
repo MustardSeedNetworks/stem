@@ -82,6 +82,11 @@ func (p Plain) Failure() Failure { return Failure{Code: Code(p)} }
 // Is reports whether f is the failure that p names.
 func (f Failure) Is(p Plain) bool { return f.Code == Code(p) }
 
+// Silent reports whether f is a peer that did not answer, on a VLAN or not.
+func (f Failure) Silent() bool {
+	return f.Is(NoReturn) || f.Is(NoNeighbor) || f.Code == NoReturnVLAN || f.Code == NoNeighborVLAN
+}
+
 // OnVLAN is f, with the VLAN as a possible cause if f is one for want of an answer.
 func (f Failure) OnVLAN(id uint16) Failure {
 	switch {

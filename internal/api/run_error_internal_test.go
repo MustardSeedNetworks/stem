@@ -222,11 +222,19 @@ func TestPlanStepFailureRecordsTheCause(t *testing.T) {
 	}
 }
 
-type causeExecutor struct{ err error }
+type causeExecutor struct {
+	err error
+	// missed is the first test's reason to fail, when it gets to measure.
+	missed string
+}
 
 func (*causeExecutor) Close() {}
 
 func (e *causeExecutor) Execute(string, *modtypes.TestConfig) (*modtypes.Result, error) {
+	if reason := e.missed; reason != "" {
+		e.missed = ""
+		return &modtypes.Result{Verdict: modtypes.VerdictFail, Reason: reason}, nil
+	}
 	return nil, e.err
 }
 
@@ -354,6 +362,41 @@ func TestAStepKeepsWhatOnlyItsResultSays(t *testing.T) {
 				t.Errorf("the step keeps %+v, want %+v", got, tc.want)
 			}
 		})
+	}
+}
+
+func TestAStepKeepsWhatASizeBeforeAnUnknownErrorSaid(t *testing.T) {
+	s := newTestServer(t)
+	plan, err := newRunPlan("", TestStartRequest{Peer: "192.0.2.10", Tests: []TestStepRequest{
+		{
+			TestType: "rfc2544_latency",
+			Config:   &TestConfig{RFC2544: &RFC2544TestConfig{Duration: 1, FrameSizes: []uint32{64, 128}}},
+		},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.executorResolver = func(string) (executorFactory, bool) {
+		return func(string) (testExecutor, error) {
+			return &causeExecutor{err: errors.New("the clock went backwards"), missed: "too slow"}, nil
+		}, true
+	}
+	runID, err := s.beginRunPlan(plan)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.runTestPlan(runID, "lo0")
+	kept, err := json.Marshal(s.testResult)
+	if err != nil {
+		t.Fatal(err)
+	}
+	why := notPassedBecause(runstore.Record{Result: kept})
+	if !strings.Contains(why.reason, "frame size 64: too slow") || why.failure != nil {
+		t.Errorf(
+			"a campaign gives %q and %+v, want what the size said, and no code that hides it",
+			why.reason,
+			why.failure,
+		)
 	}
 }
 

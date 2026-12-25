@@ -140,7 +140,7 @@ func TestADeviceWhoseReflectorAllowsLessIsNotRun(t *testing.T) {
 	}{
 		"a slower link":      {refsession.State{Running: true, LinkMbps: 100}, "100 Mbps link"},
 		"a rate limit":       {refsession.State{Running: true, LinkMbps: 1e5, MaxMbps: 50}, "allows 50 Mbps"},
-		"a link not known":   {refsession.State{Running: true}, "does not know how fast its link is. On the reflector, enter it beside the interface"},
+		"a link not known":   {refsession.State{Running: true}, "does not know how fast its link is. On the reflector, enter the link speed beside the interface"},
 		"as fast as this is": {readyReflector(), ""},
 	} {
 		t.Run(name, func(t *testing.T) {

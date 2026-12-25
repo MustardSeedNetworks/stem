@@ -1734,6 +1734,8 @@ components:
                     type: string
                 failure:
                     $ref: '#/components/schemas/Failure'
+                hint:
+                    type: string
                 module:
                     type: string
                 result:
@@ -1751,6 +1753,8 @@ components:
                     type: string
                 testType:
                     type: string
+                unreachable:
+                    type: boolean
             required:
                 - testType
                 - module

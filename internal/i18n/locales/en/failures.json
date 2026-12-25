@@ -85,7 +85,7 @@
   },
   "refused_link_unknown": {
     "message": "The reflector does not know how fast its link is.",
-    "hint": "On the reflector, enter it beside the interface on the Reflector page, or run `stem interface speed`. Then run the test again."
+    "hint": "On the reflector, enter the link speed beside the interface on the Reflector page, or run `stem interface speed`. Then run the test again."
   },
   "refused_duration": {
     "message": "This test could take longer than the {{limit, number(useGrouping: false)}} minutes the reflector allows.",
@@ -116,7 +116,7 @@
     "hint": "Start it on its Reflector page, then run the test again."
   },
   "session_exceeded": {
-    "message": "The reflector ended the test: it passed the rate or the time agreed.",
+    "message": "The reflector ended the test because it passed the agreed rate or time.",
     "hint": "Run the test again. If it happens again, run `stem support-bundle` and report it."
   },
   "answers_netally": {
@@ -133,15 +133,15 @@
   },
   "answers_vendor": {
     "message": "The reflector answers only network cards whose address begins with {{vendor}}, and that of {{interface}} does not.",
-    "hint": "Choose an interface with such an address, or change the reflector. On the reflector's Reflector page, stop it, choose the profile MSN and start it. Then run the test again."
+    "hint": "Choose an interface with such an address, or change the reflector's profile. On the reflector's Reflector page, stop it, choose the profile MSN and start it. Then run the test again."
   },
   "settings_unreadable": {
     "message": "The reflector is not running: Stem cannot read its settings in {{path}} ({{cause}}).",
-    "hint": "Switch to Reflector and save its settings again, which replaces the file. Or give the file back to the account Stem runs as, then restart Stem."
+    "hint": "Switch to Reflector and save its settings again, which replaces the file. Or make the account Stem runs as the owner of the file again, then restart Stem."
   },
   "not_promiscuous": {
     "message": "The system refused to let Stem receive every frame on the port.",
-    "hint": "Without that, the network card can drop the answers from a VLAN that this computer has no interface on. Give this computer a VLAN interface on the port and leave the VLAN address out, or allow Stem to open packet sockets (CAP_NET_RAW)."
+    "hint": "If Stem does not receive every frame, the network card can drop the answers from a VLAN that this computer has no interface on. Give this computer a VLAN interface on the port and leave the VLAN address out, or allow Stem to open packet sockets (CAP_NET_RAW)."
   },
   "link_dropped": {
     "message": "This computer's link did not come back after Stem changed a setting of its network card.",
