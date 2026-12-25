@@ -85,6 +85,8 @@ typedef struct {
     int                  num_queues;
     int                  next_rx_queue;
     struct xsk_ring_prod tx_ring;
+    uint16_t            *tx_len;     /* Of the frame in each UMEM frame that was sent */
+    uint64_t             tx_waiting; /* Wire bytes the card has not sent yet */
 
     stem_xsk_prog_t xsk_prog;
 
@@ -183,6 +185,7 @@ static void xdp_cleanup(worker_ctx_t *wctx)
         }
     }
     free(pctx->queues);
+    free(pctx->tx_len);
     if (pctx->umem) {
         stem_xsk_lib()->umem_delete(pctx->umem);
     }
@@ -240,7 +243,9 @@ static void reclaim_tx(platform_ctx_t *pctx)
     unsigned int          done;
     while ((done = xsk_ring_cons__peek(comp, BATCH_SIZE, &idx)) > 0) {
         for (unsigned int i = 0; i < done; i++) {
-            frame_alloc_put(&pctx->frame_alloc, *xsk_ring_cons__comp_addr(comp, idx++));
+            const uint64_t addr = *xsk_ring_cons__comp_addr(comp, idx++);
+            pctx->tx_waiting -= pctx->tx_len[addr / FRAME_SIZE] + WIRE_OVERHEAD;
+            frame_alloc_put(&pctx->frame_alloc, addr);
         }
         xsk_ring_cons__release(comp, done);
     }
@@ -355,6 +360,11 @@ static int xdp_init(rfc2544_ctx_t *ctx, worker_ctx_t *wctx)
     if (ret < 0) {
         xdp_cleanup(wctx);
         return ret;
+    }
+    pctx->tx_len = calloc(total_frames, sizeof(*pctx->tx_len));
+    if (!pctx->tx_len) {
+        xdp_cleanup(wctx);
+        return -ENOMEM;
     }
 
     struct xsk_umem_config umem_cfg = {
@@ -556,6 +566,9 @@ static int xdp_send_batch(worker_ctx_t *wctx, packet_t *pkts, int count)
         desc->addr            = addr;
         desc->len             = pkts[i].len;
 
+        pctx->tx_len[addr / FRAME_SIZE] = (uint16_t)pkts[i].len;
+        pctx->tx_waiting += pkts[i].len + WIRE_OVERHEAD;
+
         sent++;
         wctx->tx_packets++;
         wctx->tx_bytes += pkts[i].len;
@@ -570,6 +583,13 @@ static int xdp_send_batch(worker_ctx_t *wctx, packet_t *pkts, int count)
     }
 
     return sent;
+}
+
+static uint64_t xdp_tx_waiting(worker_ctx_t *wctx)
+{
+    platform_ctx_t *pctx = wctx->pctx;
+    reclaim_tx(pctx);
+    return pctx->tx_waiting;
 }
 
 /* Copies up to max_count frames from one queue's RX ring into pkts, gives
@@ -667,6 +687,7 @@ static const struct {
     uint64_t (*get_tx_timestamp)(worker_ctx_t *wctx, packet_t *pkt);
     uint64_t (*get_rx_timestamp)(worker_ctx_t *wctx, packet_t *pkt);
     uint64_t (*take_kernel_drops)(worker_ctx_t *wctx);
+    uint64_t (*tx_waiting)(worker_ctx_t *wctx);
 } xdp_ops = {
     .name              = "AF_XDP",
     .init              = xdp_init,
@@ -677,6 +698,7 @@ static const struct {
     .get_tx_timestamp  = xdp_get_timestamp,
     .get_rx_timestamp  = xdp_get_timestamp,
     .take_kernel_drops = xdp_take_kernel_drops,
+    .tx_waiting        = xdp_tx_waiting,
 };
 
 const void *get_dataplane_xdp_platform_ops(void)

@@ -242,6 +242,9 @@ int rfc2544_system_recovery_test(rfc2544_ctx_t *ctx, uint32_t frame_size, uint32
             return ret;
         }
         result->trials++;
+        if (seen.first_offered_pct > 0) {
+            result->overload_rate_pct = seen.first_offered_pct;
+        }
         result->frames_sent += seen.frames_sent;
         result->frames_returned += seen.frames_returned;
         result->host_drops += seen.host_drops;

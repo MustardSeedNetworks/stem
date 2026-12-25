@@ -137,12 +137,17 @@ bin/c-test/%.o: %.c c-test-rebuild
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -c -o $@ $<
 
+# The kernel as a test plays it for the AF_PACKET sender.
+C_PACKET_TX_WRAPS := -Wl,--wrap=socket,--wrap=bind,--wrap=setsockopt,--wrap=ioctl,--wrap=sendto
+
 c-test: c-test-harness-contract $(if $(filter Linux,$(UNAME)),$(C_TEST_DATAPLANE_OBJS)) ## Build and run C unit tests
 ifeq ($(UNAME),Linux)
 	@echo "Building C tests..."
 	mkdir -p bin
 	$(CC) $(CFLAGS) -o bin/test_pacing tests/c/test_pacing.c $(C_PACING_SRCS) $(C_LDFLAGS)
 	$(CC) $(CFLAGS) -o bin/test_generator_catch_up tests/c/test_generator_catch_up.c \
+		$(C_PACING_SRCS) $(C_FAKE_CLOCK_WRAPS) $(C_LDFLAGS)
+	$(CC) $(CFLAGS) -o bin/test_pacing_queue tests/c/test_pacing_queue.c \
 		$(C_PACING_SRCS) $(C_FAKE_CLOCK_WRAPS) $(C_LDFLAGS)
 	$(CC) $(CFLAGS) -o bin/test_protocols tests/c/test_protocols.c $(C_PROTO_SRCS) $(C_LDFLAGS)
 	$(CC) $(CFLAGS) -o bin/test_packet_parse tests/c/test_packet_parse.c src/dataplane/common/packet.c $(C_LDFLAGS)
@@ -215,8 +220,12 @@ ifeq ($(UNAME),Linux)
 		$(C_TEST_DATAPLANE_OBJS) $(C_FAKE_CLOCK_WRAPS) $(C_LDFLAGS) -lbpf
 	$(CC) $(CFLAGS) -o bin/test_search_host_loss tests/c/test_search_host_loss.c \
 		$(C_TEST_DATAPLANE_OBJS) $(C_FAKE_CLOCK_WRAPS) $(C_LDFLAGS) -lbpf
+	$(CC) $(CFLAGS) -o bin/test_slots_not_sent tests/c/test_slots_not_sent.c \
+		$(C_TEST_DATAPLANE_OBJS) $(C_FAKE_CLOCK_WRAPS) $(C_LDFLAGS) -lbpf
 	$(CC) $(CFLAGS) -o bin/test_host_explains tests/c/test_host_explains.c \
 		$(C_TEST_DATAPLANE_OBJS) $(C_FAKE_CLOCK_WRAPS) $(C_LDFLAGS) -lbpf
+	$(CC) $(CFLAGS) -o bin/test_packet_tx_waiting tests/c/test_packet_tx_waiting.c \
+		$(C_TEST_DATAPLANE_OBJS) $(C_PACKET_TX_WRAPS) $(C_LDFLAGS) -lbpf
 	$(CC) $(CFLAGS) -o bin/test_repeat_short_step tests/c/test_repeat_short_step.c \
 		$(C_TEST_DATAPLANE_OBJS) $(C_FAKE_CLOCK_WRAPS) $(C_LDFLAGS) -lbpf
 	$(CC) $(CFLAGS) -o bin/test_cir_information_rate tests/c/test_cir_information_rate.c \
@@ -350,6 +359,9 @@ ifeq ($(UNAME),Linux)
 	$(CC) $(C_SAN_CFLAGS) -o bin/test_host_explains_asan \
 		tests/c/test_host_explains.c $(C_TEST_DATAPLANE_SRCS) $(C_FAKE_CLOCK_WRAPS) \
 		-pthread -lm -lbpf
+	$(CC) $(C_SAN_CFLAGS) -o bin/test_packet_tx_waiting_asan \
+		tests/c/test_packet_tx_waiting.c $(C_TEST_DATAPLANE_SRCS) $(C_PACKET_TX_WRAPS) \
+		-pthread -lm -lbpf
 	$(CC) $(C_SAN_CFLAGS) -o bin/test_repeat_short_step_asan \
 		tests/c/test_repeat_short_step.c $(C_TEST_DATAPLANE_SRCS) $(C_FAKE_CLOCK_WRAPS) \
 		-pthread -lm -lbpf
@@ -404,6 +416,7 @@ ifeq ($(UNAME),Linux)
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_wire_frame_size_asan
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_search_host_loss_asan
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_host_explains_asan
+	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_packet_tx_waiting_asan
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_repeat_short_step_asan
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_cir_information_rate_asan
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_rate_over_sending_time_asan

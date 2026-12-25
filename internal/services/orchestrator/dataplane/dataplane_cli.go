@@ -97,7 +97,7 @@ func (c *Context) RunLatencyTest(loadLevels []float64) (LatencyResults, error) {
 			FrameSize:      throughput[0].FrameSize,
 			AvgFrameSize:   throughput[0].AvgFrameSize,
 			LoadPct:        load,
-			OfferedRatePct: rates[i],
+			OfferedRatePct: result.OfferedRatePct,
 			Latency:        result.Latency,
 		})
 	}

@@ -30,6 +30,26 @@ worker_ctx_t *rfc2544_get_worker(rfc2544_ctx_t *ctx)
     return NULL;
 }
 
+uint32_t claim_burst(const rfc2544_ctx_t *ctx, worker_ctx_t *wctx, void *pacer, uint64_t *tx_ns)
+{
+    (void)ctx;
+    (void)wctx;
+    (void)pacer;
+    (void)tx_ns;
+    return 0;
+}
+
+int send_burst(const rfc2544_ctx_t *ctx, worker_ctx_t *wctx, void *pacer, void *pkts,
+               uint32_t count)
+{
+    (void)ctx;
+    (void)wctx;
+    (void)pacer;
+    (void)pkts;
+    (void)count;
+    return 0;
+}
+
 int rfc2544_prepare_platform(rfc2544_ctx_t *ctx)
 {
     (void)ctx;

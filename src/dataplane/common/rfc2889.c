@@ -145,7 +145,7 @@ int rfc2889_forwarding_test(rfc2544_ctx_t *ctx, const rfc2889_config_t *config,
          * generator that fell short measured nothing about the higher load, so
          * the search stops there (#1242). */
         low                      = rate_pct;
-        result->offered_rate_pct = rate_pct;
+        result->offered_rate_pct = trial.offered_rate_pct;
         result->throughput_fps   = trial.achieved_pps;
         if (trial.achieved_pps < max_pps * rate_pct / 100.0 * (1.0 - RFC2544_GENERATOR_TOLERANCE)) {
             result->generator_limited = true;

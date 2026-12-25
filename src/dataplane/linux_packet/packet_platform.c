@@ -33,6 +33,14 @@
 
 /* worker_ctx_t and rfc2544_ctx_t are defined in rfc2544_internal.h */
 
+#define TX_REMEMBERED 4096U
+/* The kernel rounds what it counts for a frame up to its own buffer sizes. */
+#define CHARGE_STEP  64U
+#define CHARGES      (65536U / CHARGE_STEP)
+#define CHARGE_LOOKS 8
+/* A driver that lets go of a frame at once never shows one. Looking costs two calls a frame. */
+#define CHARGE_TRIES 64
+
 /* Platform context */
 typedef struct {
     int                sock_fd;   /* Raw socket file descriptor */
@@ -44,6 +52,13 @@ typedef struct {
     uint8_t *rx_buffer;
     uint8_t *tx_buffer;
     size_t   buffer_size;
+
+    /* What the socket still holds of the frames sent, to know what waits at the card */
+    uint16_t tx_lens[TX_REMEMBERED]; /* The last ones, in a ring */
+    uint32_t tx_count;
+    uint32_t charge[CHARGES];        /* By length / CHARGE_STEP: what the kernel counts for one */
+    uint8_t  charge_looks[CHARGES];
+    uint8_t  charge_tries[CHARGES];
 
     /* TPACKET v3 ring (if available) */
     void  *rx_ring;
@@ -196,6 +211,36 @@ static uint64_t packet_take_kernel_drops(worker_ctx_t *wctx)
     return st.tp_drops;
 }
 
+/* What the kernel counts for the frames of this socket that the card still has */
+static uint32_t bytes_held(const platform_ctx_t *pctx)
+{
+    int held = 0;
+    return ioctl(pctx->sock_fd, SIOCOUTQ, &held) == 0 && held > 0 ? (uint32_t)held : 0;
+}
+
+/* The wire bytes of the newest frames that make up what the socket holds: the card sends
+ * the oldest first. */
+static uint64_t packet_tx_waiting(worker_ctx_t *wctx)
+{
+    platform_ctx_t *pctx   = wctx->pctx;
+    const uint32_t  held   = bytes_held(pctx);
+    const uint32_t  known  = pctx->tx_count < TX_REMEMBERED ? pctx->tx_count : TX_REMEMBERED;
+    uint64_t        wire   = 0;
+    uint32_t        summed = 0;
+    for (uint32_t i = 1; i <= known && summed < held; i++) {
+        const uint32_t len    = pctx->tx_lens[(pctx->tx_count - i) % TX_REMEMBERED];
+        const uint32_t charge = pctx->charge[len / CHARGE_STEP];
+        if (charge == 0) {
+            /* The card does hold frames, so it is worth looking again. */
+            pctx->charge_tries[len / CHARGE_STEP] = 0;
+            return 0;
+        }
+        summed += charge;
+        wire += len + WIRE_OVERHEAD;
+    }
+    return wire;
+}
+
 static int packet_send_batch(worker_ctx_t *wctx, packet_t *pkts, int count)
 {
     if (!wctx || !wctx->pctx || !pkts || count <= 0) {
@@ -208,12 +253,26 @@ static int packet_send_batch(worker_ctx_t *wctx, packet_t *pkts, int count)
     /* The caller learns only how many were sent, so the batch stops at the
      * first refusal and what was sent is always its first frames. */
     for (int i = 0; i < count; i++) {
-        ssize_t ret = sendto(pctx->sock_fd, pkts[i].data, pkts[i].len, 0,
-                             (struct sockaddr *)&pctx->addr, sizeof(pctx->addr));
+        const uint32_t size = pkts[i].len / CHARGE_STEP % CHARGES;
+        const bool     look =
+            pctx->charge_looks[size] < CHARGE_LOOKS && pctx->charge_tries[size] < CHARGE_TRIES;
+        const uint32_t held = look ? bytes_held(pctx) : 0;
+        ssize_t        ret  = sendto(pctx->sock_fd, pkts[i].data, pkts[i].len, 0,
+                                     (struct sockaddr *)&pctx->addr, sizeof(pctx->addr));
         if (ret < 0) {
             wctx->tx_errors++;
             break;
         }
+        const uint32_t now_held = look ? bytes_held(pctx) : 0;
+        pctx->charge_tries[size] += look;
+        if (now_held > held) {
+            /* Frames that left meanwhile only make it less. */
+            pctx->charge_looks[size]++;
+            if (now_held - held > pctx->charge[size]) {
+                pctx->charge[size] = now_held - held;
+            }
+        }
+        pctx->tx_lens[pctx->tx_count++ % TX_REMEMBERED] = (uint16_t)pkts[i].len;
         sent++;
         wctx->tx_packets++;
         wctx->tx_bytes += pkts[i].len;
@@ -339,6 +398,7 @@ static const struct {
     uint64_t (*get_tx_timestamp)(worker_ctx_t *wctx, packet_t *pkt);
     uint64_t (*get_rx_timestamp)(worker_ctx_t *wctx, packet_t *pkt);
     uint64_t (*take_kernel_drops)(worker_ctx_t *wctx);
+    uint64_t (*tx_waiting)(worker_ctx_t *wctx);
 } packet_ops = {
     .name              = "AF_PACKET",
     .init              = packet_init,
@@ -349,6 +409,7 @@ static const struct {
     .get_tx_timestamp  = packet_get_tx_timestamp,
     .get_rx_timestamp  = packet_get_rx_timestamp,
     .take_kernel_drops = packet_take_kernel_drops,
+    .tx_waiting        = packet_tx_waiting,
 };
 
 const void *get_dataplane_packet_platform_ops(void)

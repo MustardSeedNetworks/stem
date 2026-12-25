@@ -23,8 +23,10 @@ void          pacing_get_stats(const pacing_ctx_t *ctx, uint64_t *delays, uint64
 void          pacing_destroy(pacing_ctx_t *ctx);
 
 /* 512-byte frames at 25 Mbps, the stream that lost frames: one each 170.24 us.
- * A frame under 50 us late is on time, and the next one keeps its own slot. */
-#define SLOW_RATE_BPS    25000000ULL
+ * The line has room to make time up. A frame under 50 us late is on time, and the next one keeps
+ * its own slot. */
+#define LINE_BPS         100000000ULL
+#define SLOW_RATE_PCT    25.0
 #define SLOW_INTERVAL_NS 170240ULL
 #define SLOW_CLOSEST_NS  (SLOW_INTERVAL_NS - 50000 - 1000)
 
@@ -64,7 +66,7 @@ TEST(a_stall_is_made_up_one_spaced_frame_at_a_time)
 {
     clock_ns             = SECOND_NS;
     const uint64_t start = clock_ns;
-    pacing_ctx_t  *pacer = pacing_create(SLOW_RATE_BPS, 512, 100.0);
+    pacing_ctx_t  *pacer = pacing_create(LINE_BPS, 512, SLOW_RATE_PCT);
     const sent_t   sent =
         send_slow_stream(pacer, start + SECOND_NS, start + SECOND_NS / 2, 5000000ULL);
     uint64_t forgone = 0;
@@ -83,7 +85,7 @@ TEST(time_lost_to_a_long_stall_is_not_made_up)
 {
     clock_ns             = SECOND_NS;
     const uint64_t start = clock_ns;
-    pacing_ctx_t  *pacer = pacing_create(SLOW_RATE_BPS, 512, 100.0);
+    pacing_ctx_t  *pacer = pacing_create(LINE_BPS, 512, SLOW_RATE_PCT);
     const sent_t   sent =
         send_slow_stream(pacer, start + SECOND_NS, start + SECOND_NS / 2, 100000000ULL);
     uint64_t forgone = 0;

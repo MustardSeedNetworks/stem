@@ -55,6 +55,9 @@ typedef struct {
     vlan_tag_t vlan_tag;  /* The tag that the kernel took out of a received frame, or 0 */
 } packet_t;
 
+/* What a frame takes on the wire beside packet_t's len: the FCS, the preamble and the gap */
+#define WIRE_OVERHEAD 24U
+
 /* What the marks of the frames that came back show. A frame that changed on its way
  * counts as received all the same. */
 typedef struct {
@@ -232,13 +235,15 @@ typedef struct {
 
 /* Trial result structure */
 typedef struct {
-    uint64_t        packets_sent;
-    uint64_t        packets_recv;
-    uint64_t        bytes_sent;
-    double          loss_pct;
-    double          elapsed_sec;
-    double          achieved_pps;
-    double          achieved_mbps;
+    uint64_t packets_sent;
+    uint64_t packets_recv;
+    uint64_t bytes_sent;
+    double   loss_pct;
+    double   elapsed_sec;
+    double   achieved_pps;
+    double   achieved_mbps;
+    double   offered_rate_pct; /* Of the line; a little under what was asked for on a
+                                  full line whose card does not say what it has sent */
     latency_stats_t latency;
     /* What this computer may have added to the figures itself (host_explains). */
     uint64_t     host_frames; /* Sent ahead of the rate, or dropped by its own socket */
@@ -355,8 +360,9 @@ typedef struct {
     uint64_t frames_returned;
     uint64_t changed_ns;          /* When the second rate began */
     uint64_t longest_send_gap_ns; /* Between sends, since then if it changed */
-    uint64_t host_drops;       /* Lost in the test master's own socket, since then if it changed */
-    bool     first_rate_short; /* The test master could not offer the first rate */
+    uint64_t host_drops;        /* Lost in the test master's own socket, since then if it changed */
+    double   first_offered_pct; /* Of the line, before the rate changed; 0 if it did not */
+    bool     first_rate_short;  /* The test master could not offer the first rate */
     outage_t outage;
 } stream_outcome_t;
 
@@ -557,5 +563,12 @@ static inline host_delay_t host_delay(const poll_gaps_t *gaps)
         .least_ms = (double)(gaps->shortest_sending_ns + gaps->shortest_ns) / 1e6,
     };
 }
+
+/* The next send slots of a paced stream, and the frames for them */
+struct pacing_ctx;
+uint32_t claim_burst(const rfc2544_ctx_t *ctx, worker_ctx_t *wctx, struct pacing_ctx *pacer,
+                     uint64_t *tx_ns);
+int      send_burst(const rfc2544_ctx_t *ctx, worker_ctx_t *wctx, struct pacing_ctx *pacer,
+                    packet_t *pkts, uint32_t count);
 
 #endif /* RFC2544_INTERNAL_H */
