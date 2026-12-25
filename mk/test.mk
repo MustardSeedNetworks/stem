@@ -123,7 +123,21 @@ test-coverage-html: test-coverage ## Generate HTML coverage report
 # C Tests (Linux only)
 # =============================================================================
 
-c-test: c-test-harness-contract ## Build and run C unit tests
+# Every test in tests/c, so that a new file without a build line fails here.
+# test_stubs.c is no test, and c-test-xdp runs the XDP program's with more rights.
+# Some open a raw socket: C_TEST_RUN=sudo runs them with that right.
+C_TEST_NAMES := $(filter-out test_stubs test_xdp_reflect,$(basename $(notdir $(wildcard tests/c/test_*.c))))
+
+# The dataplane, compiled once for the tests that link it, and every time: an
+# object does not know which headers it was built from.
+C_TEST_DATAPLANE_OBJS = $(patsubst %.c,bin/c-test/%.o,$(C_TEST_DATAPLANE_SRCS))
+
+.PHONY: c-test-rebuild
+bin/c-test/%.o: %.c c-test-rebuild
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -c -o $@ $<
+
+c-test: c-test-harness-contract $(if $(filter Linux,$(UNAME)),$(C_TEST_DATAPLANE_OBJS)) ## Build and run C unit tests
 ifeq ($(UNAME),Linux)
 	@echo "Building C tests..."
 	mkdir -p bin
@@ -140,81 +154,81 @@ ifeq ($(UNAME),Linux)
 	$(CC) $(CFLAGS) -o bin/test_broadcast_session tests/c/test_broadcast_session.c \
 		src/reflector/netally.c src/reflector/packet.c src/reflector/util.c $(C_LDFLAGS)
 	$(CC) $(CFLAGS) -o bin/test_latency_lifecycle tests/c/test_latency_lifecycle.c \
-		$(C_TEST_DATAPLANE_SRCS) $(C_LDFLAGS) -lbpf
+		$(C_TEST_DATAPLANE_OBJS) $(C_LDFLAGS) -lbpf
 	$(CC) $(CFLAGS) -o bin/test_link_speed tests/c/test_link_speed.c \
-		$(C_TEST_DATAPLANE_SRCS) $(C_LDFLAGS) -lbpf
+		$(C_TEST_DATAPLANE_OBJS) $(C_LDFLAGS) -lbpf
 	$(CC) $(CFLAGS) -o bin/test_platform_fallback tests/c/test_platform_fallback.c \
-		$(C_TEST_DATAPLANE_SRCS) $(C_LDFLAGS) -lbpf
+		$(C_TEST_DATAPLANE_OBJS) $(C_LDFLAGS) -lbpf
 	$(CC) $(CFLAGS) -o bin/test_throughput_measured tests/c/test_throughput_measured.c \
-		$(C_TEST_DATAPLANE_SRCS) $(C_LDFLAGS) -lbpf
+		$(C_TEST_DATAPLANE_OBJS) $(C_LDFLAGS) -lbpf
 	$(CC) $(CFLAGS) -o bin/test_frame_loss_steps tests/c/test_frame_loss_steps.c \
-		$(C_TEST_DATAPLANE_SRCS) $(C_LDFLAGS) -lbpf
+		$(C_TEST_DATAPLANE_OBJS) $(C_LDFLAGS) -lbpf
 	$(CC) $(CFLAGS) -o bin/test_rfc2889_forwarding_measured tests/c/test_rfc2889_forwarding_measured.c \
-		$(C_TEST_DATAPLANE_SRCS) $(C_LDFLAGS) -lbpf
+		$(C_TEST_DATAPLANE_OBJS) $(C_LDFLAGS) -lbpf
 	$(CC) $(CFLAGS) -o bin/test_generator_limited_loss tests/c/test_generator_limited_loss.c \
-		$(C_TEST_DATAPLANE_SRCS) $(C_LDFLAGS) -lbpf
+		$(C_TEST_DATAPLANE_OBJS) $(C_FAKE_CLOCK_WRAPS) $(C_LDFLAGS) -lbpf
 	$(CC) $(CFLAGS) -o bin/test_y1564_daemon_path tests/c/test_y1564_daemon_path.c \
-		$(C_TEST_DATAPLANE_SRCS) $(C_FAKE_CLOCK_WRAPS) $(C_LDFLAGS) -lbpf
+		$(C_TEST_DATAPLANE_OBJS) $(C_FAKE_CLOCK_WRAPS) $(C_LDFLAGS) -lbpf
 	$(CC) $(CFLAGS) -o bin/test_y1564_nothing_sent tests/c/test_y1564_nothing_sent.c \
-		$(C_TEST_DATAPLANE_SRCS) $(C_LDFLAGS) -lbpf
+		$(C_TEST_DATAPLANE_OBJS) $(C_FAKE_CLOCK_WRAPS) $(C_LDFLAGS) -lbpf
 	$(CC) $(CFLAGS) -o bin/test_y1564_nothing_back tests/c/test_y1564_nothing_back.c \
-		$(C_TEST_DATAPLANE_SRCS) $(C_LDFLAGS) -lbpf
+		$(C_TEST_DATAPLANE_OBJS) $(C_FAKE_CLOCK_WRAPS) $(C_LDFLAGS) -lbpf
 	$(CC) $(CFLAGS) -o bin/test_y1564_warmup_stragglers tests/c/test_y1564_warmup_stragglers.c \
-		$(C_TEST_DATAPLANE_SRCS) $(C_LDFLAGS) -lbpf
+		$(C_TEST_DATAPLANE_OBJS) $(C_LDFLAGS) -lbpf
 	$(CC) $(CFLAGS) -o bin/test_y1564_fdv_outlier tests/c/test_y1564_fdv_outlier.c \
-		$(C_TEST_DATAPLANE_SRCS) $(C_LDFLAGS) -lbpf
+		$(C_TEST_DATAPLANE_OBJS) $(C_FAKE_CLOCK_WRAPS) $(C_LDFLAGS) -lbpf
 	$(CC) $(CFLAGS) -o bin/test_y1564_host_stall tests/c/test_y1564_host_stall.c \
-		$(C_TEST_DATAPLANE_SRCS) $(C_LDFLAGS) -lbpf
+		$(C_TEST_DATAPLANE_OBJS) $(C_FAKE_CLOCK_WRAPS) $(C_LDFLAGS) -lbpf
 	$(CC) $(CFLAGS) -o bin/test_rfc2544_warmup_stragglers tests/c/test_rfc2544_warmup_stragglers.c \
-		$(C_TEST_DATAPLANE_SRCS) $(C_LDFLAGS) -lbpf
+		$(C_TEST_DATAPLANE_OBJS) $(C_FAKE_CLOCK_WRAPS) $(C_LDFLAGS) -lbpf
 	$(CC) $(CFLAGS) -o bin/test_rfc2544_streams tests/c/test_rfc2544_streams.c \
-		$(C_TEST_DATAPLANE_SRCS) $(C_LDFLAGS) -lbpf
+		$(C_TEST_DATAPLANE_OBJS) $(C_FAKE_CLOCK_WRAPS) $(C_LDFLAGS) -lbpf
 	$(CC) $(CFLAGS) -o bin/test_unmeasured_not_passed tests/c/test_unmeasured_not_passed.c \
-		$(C_TEST_DATAPLANE_SRCS) $(C_FAKE_CLOCK_WRAPS) $(C_LDFLAGS) -lbpf
+		$(C_TEST_DATAPLANE_OBJS) $(C_FAKE_CLOCK_WRAPS) $(C_LDFLAGS) -lbpf
 	$(CC) $(CFLAGS) -o bin/test_y1564_above_cir tests/c/test_y1564_above_cir.c \
-		$(C_TEST_DATAPLANE_SRCS) $(C_FAKE_CLOCK_WRAPS) $(C_LDFLAGS) -lbpf
+		$(C_TEST_DATAPLANE_OBJS) $(C_FAKE_CLOCK_WRAPS) $(C_LDFLAGS) -lbpf
 	$(CC) $(CFLAGS) -o bin/test_duplicates tests/c/test_duplicates.c \
-		$(C_TEST_DATAPLANE_SRCS) $(C_LDFLAGS) -lbpf
+		$(C_TEST_DATAPLANE_OBJS) $(C_FAKE_CLOCK_WRAPS) $(C_LDFLAGS) -lbpf
 	$(CC) $(CFLAGS) -o bin/test_vlan_marks tests/c/test_vlan_marks.c \
-		$(C_TEST_DATAPLANE_SRCS) $(C_FAKE_CLOCK_WRAPS) $(C_LDFLAGS) -lbpf
+		$(C_TEST_DATAPLANE_OBJS) $(C_FAKE_CLOCK_WRAPS) $(C_LDFLAGS) -lbpf
 	$(CC) $(CFLAGS) -o bin/test_dscp tests/c/test_dscp.c \
-		$(C_TEST_DATAPLANE_SRCS) $(C_FAKE_CLOCK_WRAPS) $(C_LDFLAGS) -lbpf
+		$(C_TEST_DATAPLANE_OBJS) $(C_FAKE_CLOCK_WRAPS) $(C_LDFLAGS) -lbpf
 	$(CC) $(CFLAGS) -o bin/test_outage tests/c/test_outage.c \
-		$(C_TEST_DATAPLANE_SRCS) $(C_LDFLAGS) -lbpf
+		$(C_TEST_DATAPLANE_OBJS) $(C_LDFLAGS) -lbpf
 	$(CC) $(CFLAGS) -o bin/test_rfc2889_broadcast tests/c/test_rfc2889_broadcast.c \
-		$(C_TEST_DATAPLANE_SRCS) $(C_LDFLAGS) -lbpf
+		$(C_TEST_DATAPLANE_OBJS) $(C_FAKE_CLOCK_WRAPS) $(C_LDFLAGS) -lbpf
 	$(CC) $(CFLAGS) -o bin/test_rfc2889_forwarding_rates tests/c/test_rfc2889_forwarding_rates.c \
-		$(C_TEST_DATAPLANE_SRCS) $(C_LDFLAGS) -lbpf
+		$(C_TEST_DATAPLANE_OBJS) $(C_FAKE_CLOCK_WRAPS) $(C_LDFLAGS) -lbpf
 	$(CC) $(CFLAGS) -o bin/test_pathcheck_criteria tests/c/test_pathcheck_criteria.c \
-		$(C_TEST_DATAPLANE_SRCS) $(C_FAKE_CLOCK_WRAPS) $(C_LDFLAGS) -lbpf
+		$(C_TEST_DATAPLANE_OBJS) $(C_FAKE_CLOCK_WRAPS) $(C_LDFLAGS) -lbpf
 	$(CC) $(CFLAGS) -o bin/test_stop tests/c/test_stop.c \
-		$(C_TEST_DATAPLANE_SRCS) $(C_FAKE_CLOCK_WRAPS) $(C_LDFLAGS) -lbpf
+		$(C_TEST_DATAPLANE_OBJS) $(C_FAKE_CLOCK_WRAPS) $(C_LDFLAGS) -lbpf
 	$(CC) $(CFLAGS) -o bin/test_mef_delay_range tests/c/test_mef_delay_range.c \
-		$(C_TEST_DATAPLANE_SRCS) $(C_LDFLAGS) -lbpf
+		$(C_TEST_DATAPLANE_OBJS) $(C_FAKE_CLOCK_WRAPS) $(C_LDFLAGS) -lbpf
 	$(CC) $(CFLAGS) -o bin/test_tsn_loss_limit tests/c/test_tsn_loss_limit.c \
-		$(C_TEST_DATAPLANE_SRCS) $(C_LDFLAGS) -lbpf
+		$(C_TEST_DATAPLANE_OBJS) $(C_LDFLAGS) -lbpf
 	$(CC) $(CFLAGS) -o bin/test_latency_every_frame tests/c/test_latency_every_frame.c \
-		$(C_TEST_DATAPLANE_SRCS) $(C_LDFLAGS) -lbpf
+		$(C_TEST_DATAPLANE_OBJS) $(C_FAKE_CLOCK_WRAPS) $(C_LDFLAGS) -lbpf
 	$(CC) $(CFLAGS) -o bin/test_latency_one_clock tests/c/test_latency_one_clock.c \
-		$(C_TEST_DATAPLANE_SRCS) $(C_LATENCY_CLOCK_WRAPS) $(C_LDFLAGS) -lbpf
+		$(C_TEST_DATAPLANE_OBJS) $(C_LATENCY_CLOCK_WRAPS) $(C_LDFLAGS) -lbpf
 	$(CC) $(CFLAGS) -o bin/test_wire_frame_size tests/c/test_wire_frame_size.c \
-		$(C_TEST_DATAPLANE_SRCS) $(C_LDFLAGS) -lbpf
+		$(C_TEST_DATAPLANE_OBJS) $(C_FAKE_CLOCK_WRAPS) $(C_LDFLAGS) -lbpf
 	$(CC) $(CFLAGS) -o bin/test_search_host_loss tests/c/test_search_host_loss.c \
-		$(C_TEST_DATAPLANE_SRCS) $(C_FAKE_CLOCK_WRAPS) $(C_LDFLAGS) -lbpf
+		$(C_TEST_DATAPLANE_OBJS) $(C_FAKE_CLOCK_WRAPS) $(C_LDFLAGS) -lbpf
 	$(CC) $(CFLAGS) -o bin/test_host_explains tests/c/test_host_explains.c \
-		$(C_TEST_DATAPLANE_SRCS) $(C_FAKE_CLOCK_WRAPS) $(C_LDFLAGS) -lbpf
+		$(C_TEST_DATAPLANE_OBJS) $(C_FAKE_CLOCK_WRAPS) $(C_LDFLAGS) -lbpf
 	$(CC) $(CFLAGS) -o bin/test_repeat_short_step tests/c/test_repeat_short_step.c \
-		$(C_TEST_DATAPLANE_SRCS) $(C_FAKE_CLOCK_WRAPS) $(C_LDFLAGS) -lbpf
+		$(C_TEST_DATAPLANE_OBJS) $(C_FAKE_CLOCK_WRAPS) $(C_LDFLAGS) -lbpf
 	$(CC) $(CFLAGS) -o bin/test_cir_information_rate tests/c/test_cir_information_rate.c \
-		$(C_TEST_DATAPLANE_SRCS) $(C_FAKE_CLOCK_WRAPS) $(C_LDFLAGS) -lbpf
+		$(C_TEST_DATAPLANE_OBJS) $(C_FAKE_CLOCK_WRAPS) $(C_LDFLAGS) -lbpf
 	$(CC) $(CFLAGS) -o bin/test_rate_over_sending_time tests/c/test_rate_over_sending_time.c \
-		$(C_TEST_DATAPLANE_SRCS) $(C_LDFLAGS) -lbpf
+		$(C_TEST_DATAPLANE_OBJS) $(C_LDFLAGS) -lbpf
 	$(CC) $(CFLAGS) -o bin/test_xdp_platform_init tests/c/test_xdp_platform_init.c \
-		$(C_TEST_DATAPLANE_SRCS) $(C_LDFLAGS) -lbpf
+		$(C_TEST_DATAPLANE_OBJS) $(C_LDFLAGS) -lbpf
 	$(CC) $(CFLAGS) -o bin/test_generator_burst tests/c/test_generator_burst.c \
-		$(C_TEST_DATAPLANE_SRCS) $(C_LDFLAGS) -lbpf
+		$(C_TEST_DATAPLANE_OBJS) $(C_LDFLAGS) -lbpf
 	$(CC) $(CFLAGS) -o bin/test_imix_trial tests/c/test_imix_trial.c \
-		$(C_TEST_DATAPLANE_SRCS) $(C_FAKE_CLOCK_WRAPS) $(C_LDFLAGS) -lbpf
+		$(C_TEST_DATAPLANE_OBJS) $(C_FAKE_CLOCK_WRAPS) $(C_LDFLAGS) -lbpf
 	$(CC) $(CFLAGS) -Itests/c -o bin/test_packet_platform_init \
 		tests/c/test_packet_platform_init.c src/reflector/packet_platform.c \
 		src/reflector/util.c $(C_PLATFORM_INIT_WRAPS) $(C_LDFLAGS)
@@ -225,58 +239,7 @@ ifeq ($(UNAME),Linux)
 		src/dataplane/linux_xdp/xsk_lib.c -Wl,--wrap=dlopen $(C_LDFLAGS)
 	$(CC) $(CFLAGS) -o bin/test_reflector_worker tests/c/test_reflector_worker.c \
 		src/reflector/netally.c src/reflector/packet.c src/reflector/util.c $(C_LDFLAGS)
-	@echo "Running C tests..."
-	./bin/test_pacing
-	./bin/test_generator_catch_up
-	./bin/test_protocols
-	./bin/test_packet_parse
-	./bin/test_latency_percentiles
-	./bin/test_imix_schedule
-	./bin/test_netally_reflector
-	./bin/test_broadcast_session
-	./bin/test_latency_lifecycle
-	./bin/test_link_speed
-	./bin/test_platform_fallback
-	./bin/test_throughput_measured
-	./bin/test_frame_loss_steps
-	./bin/test_rfc2889_forwarding_measured
-	./bin/test_generator_limited_loss
-	./bin/test_y1564_daemon_path
-	./bin/test_y1564_nothing_sent
-	./bin/test_y1564_nothing_back
-	./bin/test_y1564_warmup_stragglers
-	./bin/test_y1564_fdv_outlier
-	./bin/test_y1564_host_stall
-	./bin/test_rfc2544_warmup_stragglers
-	./bin/test_rfc2544_streams
-	./bin/test_unmeasured_not_passed
-	./bin/test_y1564_above_cir
-	./bin/test_duplicates
-	./bin/test_vlan_marks
-	./bin/test_dscp
-	./bin/test_outage
-	./bin/test_rfc2889_broadcast
-	./bin/test_rfc2889_forwarding_rates
-	./bin/test_pathcheck_criteria
-	./bin/test_stop
-	./bin/test_mef_delay_range
-	./bin/test_tsn_loss_limit
-	./bin/test_latency_every_frame
-	./bin/test_latency_one_clock
-	./bin/test_wire_frame_size
-	./bin/test_search_host_loss
-	./bin/test_host_explains
-	./bin/test_repeat_short_step
-	./bin/test_cir_information_rate
-	./bin/test_rate_over_sending_time
-	./bin/test_xdp_platform_init
-	./bin/test_imix_trial
-	./bin/test_generator_burst
-	./bin/test_packet_platform_init
-	./bin/test_packet_platform_wait
-	./bin/test_xdp_caps
-	./bin/test_xsk_lib
-	./bin/test_reflector_worker
+	$(C_TEST_RUN) ./scripts/run-c-tests.sh $(C_TEST_NAMES)
 else ifeq ($(UNAME),Darwin)
 	@echo "Building C tests (common code only, macOS)..."
 	mkdir -p bin
@@ -343,9 +306,9 @@ ifeq ($(UNAME),Linux)
 	$(CC) $(C_SAN_CFLAGS) -o bin/test_frame_loss_steps_asan \
 		tests/c/test_frame_loss_steps.c $(C_TEST_DATAPLANE_SRCS) -pthread -lm -lbpf
 	$(CC) $(C_SAN_CFLAGS) -o bin/test_y1564_fdv_outlier_asan \
-		tests/c/test_y1564_fdv_outlier.c $(C_TEST_DATAPLANE_SRCS) -pthread -lm -lbpf
+		tests/c/test_y1564_fdv_outlier.c $(C_TEST_DATAPLANE_SRCS) $(C_FAKE_CLOCK_WRAPS) -pthread -lm -lbpf
 	$(CC) $(C_SAN_CFLAGS) -o bin/test_rfc2544_warmup_stragglers_asan \
-		tests/c/test_rfc2544_warmup_stragglers.c $(C_TEST_DATAPLANE_SRCS) -pthread -lm -lbpf
+		tests/c/test_rfc2544_warmup_stragglers.c $(C_TEST_DATAPLANE_SRCS) $(C_FAKE_CLOCK_WRAPS) -pthread -lm -lbpf
 	$(CC) $(C_SAN_CFLAGS) -o bin/test_unmeasured_not_passed_asan \
 		tests/c/test_unmeasured_not_passed.c $(C_TEST_DATAPLANE_SRCS) $(C_FAKE_CLOCK_WRAPS) \
 		-pthread -lm -lbpf
@@ -353,7 +316,7 @@ ifeq ($(UNAME),Linux)
 		tests/c/test_y1564_above_cir.c $(C_TEST_DATAPLANE_SRCS) $(C_FAKE_CLOCK_WRAPS) \
 		-pthread -lm -lbpf
 	$(CC) $(C_SAN_CFLAGS) -o bin/test_duplicates_asan \
-		tests/c/test_duplicates.c $(C_TEST_DATAPLANE_SRCS) -pthread -lm -lbpf
+		tests/c/test_duplicates.c $(C_TEST_DATAPLANE_SRCS) $(C_FAKE_CLOCK_WRAPS) -pthread -lm -lbpf
 	$(CC) $(C_SAN_CFLAGS) -o bin/test_vlan_marks_asan \
 		tests/c/test_vlan_marks.c $(C_TEST_DATAPLANE_SRCS) $(C_FAKE_CLOCK_WRAPS) -pthread -lm -lbpf
 	$(CC) $(C_SAN_CFLAGS) -o bin/test_dscp_asan \
@@ -361,9 +324,9 @@ ifeq ($(UNAME),Linux)
 	$(CC) $(C_SAN_CFLAGS) -o bin/test_outage_asan \
 		tests/c/test_outage.c $(C_TEST_DATAPLANE_SRCS) -pthread -lm -lbpf
 	$(CC) $(C_SAN_CFLAGS) -o bin/test_rfc2889_broadcast_asan \
-		tests/c/test_rfc2889_broadcast.c $(C_TEST_DATAPLANE_SRCS) -pthread -lm -lbpf
+		tests/c/test_rfc2889_broadcast.c $(C_TEST_DATAPLANE_SRCS) $(C_FAKE_CLOCK_WRAPS) -pthread -lm -lbpf
 	$(CC) $(C_SAN_CFLAGS) -o bin/test_rfc2889_forwarding_rates_asan \
-		tests/c/test_rfc2889_forwarding_rates.c $(C_TEST_DATAPLANE_SRCS) -pthread -lm -lbpf
+		tests/c/test_rfc2889_forwarding_rates.c $(C_TEST_DATAPLANE_SRCS) $(C_FAKE_CLOCK_WRAPS) -pthread -lm -lbpf
 	$(CC) $(C_SAN_CFLAGS) -o bin/test_pathcheck_criteria_asan \
 		tests/c/test_pathcheck_criteria.c $(C_TEST_DATAPLANE_SRCS) $(C_FAKE_CLOCK_WRAPS) \
 		-pthread -lm -lbpf
@@ -371,16 +334,16 @@ ifeq ($(UNAME),Linux)
 		tests/c/test_stop.c $(C_TEST_DATAPLANE_SRCS) $(C_FAKE_CLOCK_WRAPS) \
 		-pthread -lm -lbpf
 	$(CC) $(C_SAN_CFLAGS) -o bin/test_mef_delay_range_asan \
-		tests/c/test_mef_delay_range.c $(C_TEST_DATAPLANE_SRCS) -pthread -lm -lbpf
+		tests/c/test_mef_delay_range.c $(C_TEST_DATAPLANE_SRCS) $(C_FAKE_CLOCK_WRAPS) -pthread -lm -lbpf
 	$(CC) $(C_SAN_CFLAGS) -o bin/test_tsn_loss_limit_asan \
 		tests/c/test_tsn_loss_limit.c $(C_TEST_DATAPLANE_SRCS) -pthread -lm -lbpf
 	$(CC) $(C_SAN_CFLAGS) -o bin/test_latency_every_frame_asan \
-		tests/c/test_latency_every_frame.c $(C_TEST_DATAPLANE_SRCS) -pthread -lm -lbpf
+		tests/c/test_latency_every_frame.c $(C_TEST_DATAPLANE_SRCS) $(C_FAKE_CLOCK_WRAPS) -pthread -lm -lbpf
 	$(CC) $(C_SAN_CFLAGS) -o bin/test_latency_one_clock_asan \
 		tests/c/test_latency_one_clock.c $(C_TEST_DATAPLANE_SRCS) $(C_LATENCY_CLOCK_WRAPS) \
 		-pthread -lm -lbpf
 	$(CC) $(C_SAN_CFLAGS) -o bin/test_wire_frame_size_asan \
-		tests/c/test_wire_frame_size.c $(C_TEST_DATAPLANE_SRCS) -pthread -lm -lbpf
+		tests/c/test_wire_frame_size.c $(C_TEST_DATAPLANE_SRCS) $(C_FAKE_CLOCK_WRAPS) -pthread -lm -lbpf
 	$(CC) $(C_SAN_CFLAGS) -o bin/test_search_host_loss_asan \
 		tests/c/test_search_host_loss.c $(C_TEST_DATAPLANE_SRCS) $(C_FAKE_CLOCK_WRAPS) \
 		-pthread -lm -lbpf

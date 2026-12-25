@@ -12,6 +12,7 @@
  * Every trial here is generator-limited and nothing comes back.
  */
 
+#include "fake_clock.h"
 #include "fake_platform.h"
 
 static int fail(const char *what)

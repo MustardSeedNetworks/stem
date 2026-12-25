@@ -7,6 +7,7 @@
  * frames come back is still judged on its delay.
  */
 
+#include "fake_clock.h"
 #include "fake_platform.h"
 
 static int fail(const char *what)

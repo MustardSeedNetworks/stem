@@ -12,6 +12,7 @@
 
 #include <errno.h>
 
+#include "fake_clock.h"
 #include "fake_platform.h"
 
 static uint32_t sent_len_min;

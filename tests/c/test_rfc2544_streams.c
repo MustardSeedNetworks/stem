@@ -11,6 +11,7 @@
 #include <math.h>
 #include <time.h>
 
+#include "fake_clock.h"
 #include "fake_platform.h"
 
 /* 1000 frames of 1230 bytes a second fill a 10 Mb/s line. */

@@ -11,6 +11,7 @@
 
 #include <math.h>
 
+#include "fake_clock.h"
 #include "fake_platform.h"
 
 #define DROP_EVERY 10
