@@ -336,6 +336,12 @@ int rfc2544_reset_test(rfc2544_ctx_t *ctx, uint32_t frame_size, reset_result_t *
         return ret;
     }
 
+    ret = rfc2544_prepare_platform(ctx);
+    if (ret < 0) {
+        return ret;
+    }
+    ctx->link_changes = -1; /* A device on the same cable takes the link down when it restarts */
+
     rfc2544_log(LOG_INFO, "Sending at %.2f%% of line rate: reset the device now",
                 result->throughput_pct);
 

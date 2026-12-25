@@ -11,6 +11,7 @@ package dataplane
 #cgo LDFLAGS: -L${SRCDIR}/../../../../build -lreflector -lpthread -lm
 #cgo linux LDFLAGS: -lbpf
 
+#include <net/if.h>
 #include <stdlib.h>
 #include <stdint.h>
 #include <stdbool.h>
@@ -145,7 +146,11 @@ func (c *Context) Configure(cfg *Config) error {
 	if err := c.setPeer(cfg); err != nil {
 		return err
 	}
-	return c.openPath(cfg, ccfg)
+	if err := c.openPath(cfg, ccfg); err != nil {
+		return err
+	}
+	C.rfc2544_watch_link(c.ctx) // The link is back from any restart that Stem caused.
+	return nil
 }
 
 // configureC lets go of the packet path when the new settings need another one.
@@ -369,15 +374,50 @@ func LineRateBps(iface string) uint64 {
 func (c *Context) testError(test string, ret C.int) error {
 	switch {
 	case c.ctx != nil && bool(C.rfc2544_is_cancelled(c.ctx)):
-		return fmt.Errorf("%s: %w", test, ErrCancelled)
-	case c.ctx != nil && bool(C.rfc2544_port_gone(c.ctx)): // Its program went with it.
-		return fmt.Errorf("%s: %w", test, ErrPortGone)
+		// A paired test is also cancelled when its session breaks, as it does without a link.
+		return fmt.Errorf("%s: %w", test, errors.Join(ErrCancelled, c.portError()))
+	case c.portError() != nil: // Its program goes with a port that disappears.
+		return fmt.Errorf("%s: %w", test, c.portError())
 	case c.ctx != nil && bool(C.rfc2544_program_removed(c.ctx)):
 		return fmt.Errorf("%s: %w", test, ErrProgramRemoved)
 	case ret < 0:
 		return fmt.Errorf("%s failed: %d", test, ret)
 	default:
 		return nil
+	}
+}
+
+// portError is what happened to the port while the test ran, or nil.
+func (c *Context) portError() error {
+	if c.ctx == nil {
+		return nil
+	}
+	return errorOfPort(C.rfc2544_test_port(c.ctx))
+}
+
+func errorOfPort(state C.port_state_t) error {
+	switch state {
+	case C.PORT_GONE:
+		return ErrPortGone
+	case C.PORT_OFF:
+		return ErrPortOff
+	case C.PORT_LINK_LOST:
+		return ErrLinkLost
+	default:
+		return nil
+	}
+}
+
+// WatchPort returns what happened to iface since it was called, for a test that sends no
+// frames of its own.
+func WatchPort(iface string) func() error {
+	name := C.CString(iface)
+	index, changes := C.if_nametoindex(name), C.rfc2544_link_changes(name)
+	C.free(unsafe.Pointer(name))
+	return func() error {
+		port := C.CString(iface)
+		defer C.free(unsafe.Pointer(port))
+		return errorOfPort(C.rfc2544_port_state(index, port, changes))
 	}
 }
 

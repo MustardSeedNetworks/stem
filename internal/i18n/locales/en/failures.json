@@ -175,6 +175,14 @@
     "message": "The test was not measured: this computer's port disappeared while the test ran.",
     "hint": "If the port is a USB adapter, check that it is firmly plugged in. Otherwise, check whether the interface was removed from this computer. Then run the tests again."
   },
+  "port_off": {
+    "message": "The test was not measured: this computer's port was turned off while the test ran.",
+    "hint": "The result says nothing about the device. Turn the port on, then run the tests again."
+  },
+  "link_lost": {
+    "message": "The test was not measured: the link of this computer's port went down while the test ran. The cable, the port or the device at the other end can be the cause.",
+    "hint": "Check the cable and the ports at both ends, then run the tests again. If the device is connected directly and this happens again under load, check whether the device restarts."
+  },
   "program_removed": {
     "message": "The test was not measured, because of this computer: Stem's XDP program was taken off the port while the test ran.",
     "hint": "The result says nothing about the device. Find out whether another program or administrator of this computer removes XDP programs, then run the tests again."

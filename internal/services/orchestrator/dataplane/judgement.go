@@ -21,6 +21,18 @@ var ErrCancelled = errors.New("the test was cancelled")
 // ErrPortGone reports a test whose port disappeared from this computer.
 var ErrPortGone = errors.New("the port disappeared during the test")
 
+// ErrPortOff reports a test whose port was turned off on this computer.
+var ErrPortOff = errors.New("the port was turned off during the test")
+
+// ErrLinkLost reports a test whose port was without a link at some time. Frames are lost
+// then, and nothing shows whether the cable, the port or the device was the cause.
+var ErrLinkLost = errors.New("the port lost its link during the test")
+
+// PortFailed reports whether err says that the test's port or its link failed.
+func PortFailed(err error) bool {
+	return errors.Is(err, ErrPortGone) || errors.Is(err, ErrPortOff) || errors.Is(err, ErrLinkLost)
+}
+
 // ErrProgramRemoved reports a test whose XDP program was taken off the port from outside.
 // The replies since then went to the operating system, so they are missing from the count.
 var ErrProgramRemoved = errors.New("the XDP program was taken off the port during the test")

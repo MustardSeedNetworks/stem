@@ -369,6 +369,14 @@ still attached; if not, the test counts as not measured, because of this compute
 The next test attaches the program again. A port that disappears takes the
 program with it, so Stem looks for the port first, on either packet path.
 
+**Amendment 2026-12-25 (D-STEM-211).** A port without a link loses frames that
+AF_PACKET counts as sent, and XDP counts them once they are in its ring. The kernel
+counts how often a port lost or got its link, so a test compares that count with the
+one it began with: before each trial, after 100 ms in which nothing went out, and at
+its end. It takes the first count when the packet path is open and the link is back,
+so a restart that Stem caused is not in it. A changed count means not measured. The
+stream of the reset test is excepted.
+
 The Reflector page and Settings > Interfaces show `path`, the attach mode and
 `detail`, at the size of the existing XDP-support line. The fallback is
 otherwise a single INFO log line with the code. The banner and the

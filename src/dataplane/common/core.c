@@ -434,19 +434,23 @@ void rfc2544_get_ports(const rfc2544_ctx_t *ctx, uint16_t *source_port, uint16_t
     }
 }
 
-bool rfc2544_port_gone(const rfc2544_ctx_t *ctx)
+void rfc2544_watch_link(rfc2544_ctx_t *ctx)
 {
-    char name[IF_NAMESIZE];
-    return ctx->if_index != 0 && !if_indextoname(ctx->if_index, name) && errno == ENXIO;
+    ctx->link_changes = rfc2544_link_changes(ctx->interface);
 }
 
-/* How long a test that sends a number of frames waits to send before it looks for the port. */
+port_state_t rfc2544_test_port(const rfc2544_ctx_t *ctx)
+{
+    return rfc2544_port_state(ctx->if_index, ctx->interface, ctx->link_changes);
+}
+
+/* How long a test that sends a number of frames waits to send before it looks at the port. */
 #define SEND_WAIT_NS 100000000ULL
 
 /* Whether waiting to send is in vain: nothing went out since last_sent_ns, and nothing will. */
 static bool cannot_send(const rfc2544_ctx_t *ctx, uint64_t last_sent_ns)
 {
-    return get_timestamp_ns() - last_sent_ns > SEND_WAIT_NS && rfc2544_port_gone(ctx);
+    return get_timestamp_ns() - last_sent_ns > SEND_WAIT_NS && rfc2544_test_port(ctx) != PORT_READY;
 }
 
 bool rfc2544_is_cancelled(const rfc2544_ctx_t *ctx)
@@ -493,7 +497,8 @@ int rfc2544_init(rfc2544_ctx_t **ctx_out, const char *interface)
 
     strncpy(ctx->interface, interface, sizeof(ctx->interface) - 1);
     strncpy(ctx->config.interface, interface, sizeof(ctx->config.interface) - 1);
-    ctx->if_index = if_nametoindex(interface);
+    ctx->if_index     = if_nametoindex(interface);
+    ctx->link_changes = -1;
 
     /* Initialize defaults */
     rfc2544_default_config(&ctx->config);
@@ -557,6 +562,7 @@ int rfc2544_configure(rfc2544_ctx_t *ctx, const rfc2544_config_t *config)
         rfc2544_log(LOG_ERROR, "Cannot configure while test is running");
         return -EBUSY;
     }
+    ctx->link_changes = -1; /* Opening the packet path may restart the link */
 
     /* Rebuild the platform only when an input to it changes. The kernel
      * releases an AF_XDP socket's queue in deferred work, so binding the same
@@ -815,7 +821,8 @@ int rfc2544_prepare_platform(rfc2544_ctx_t *ctx)
         return -EINVAL;
     }
     if (ctx->platform && ctx->workers && ctx->num_workers > 0) {
-        return 0;
+        /* Every trial begins here. After a lost link the test has no result, however it goes on. */
+        return ctx->link_changes >= 0 && rfc2544_test_port(ctx) != PORT_READY ? -ENETDOWN : 0;
     }
 
     const platform_ops_t *platform = select_platform(ctx);
@@ -1853,7 +1860,7 @@ int run_burst(rfc2544_ctx_t *ctx, uint32_t frame_size, uint64_t frames, burst_ou
         } else if (cannot_send(ctx, last_sent_ns)) {
             /* A missing port ends the test, however long the burst had paused until then. */
             numbered_stream_close(&s);
-            return -ENODEV;
+            return -ENETDOWN;
         }
         /* A sleep until the next slot ends too late, and a full line leaves no time to
          * make that up. */
@@ -1978,7 +1985,7 @@ int run_probe_trial(rfc2544_ctx_t *ctx, uint32_t frame_size, uint32_t count, uin
         }
         if (sent == 0) {
             if (cannot_send(ctx, start_ns + packets_sent * interval_ns)) {
-                ret = -ENODEV;
+                ret = -ENETDOWN;
                 break;
             }
             /* TX ring full: reap replies and try the same probe again. */
@@ -2328,8 +2335,8 @@ int rfc2544_frame_loss_test(rfc2544_ctx_t *ctx, uint32_t frame_size, frame_loss_
         rfc2544_log(LOG_DEBUG, "Testing at %.2f%% load", rate);
 
         /* Run trial at this rate */
-        trial_result_t trial;
-        int            ret = cleanest_loss_trial(ctx, frame_size, rate, &repeats, &trial);
+        trial_result_t trial = {0};
+        int            ret   = cleanest_loss_trial(ctx, frame_size, rate, &repeats, &trial);
 
         if (ret < 0) {
             rfc2544_log(LOG_ERROR, "Frame loss trial failed: %d", ret);

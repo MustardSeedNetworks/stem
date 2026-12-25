@@ -92,7 +92,8 @@ struct rfc2544_ctx {
 
     /* Interface info */
     char     interface[64];
-    unsigned if_index; /* The kernel gives a port that is plugged in again another one */
+    unsigned if_index;     /* The kernel gives a port that is plugged in again another one */
+    int64_t  link_changes; /* rfc2544_link_changes when the test began, -1 while nobody watches */
     uint64_t line_rate;
     uint8_t  local_mac[6];
     uint8_t  remote_mac[6];
@@ -153,8 +154,21 @@ void rfc2544_keep_program(rfc2544_ctx_t *ctx, rfc2544_kept_program_t *kept);
 /* Whether the test that is open had its XDP program taken off from outside. The replies then
  * go to the operating system, and what was counted is not the device's doing. */
 bool rfc2544_program_removed(const rfc2544_ctx_t *ctx);
-/* Whether the port has disappeared, as a USB adapter does that is unplugged. */
-bool rfc2544_port_gone(const rfc2544_ctx_t *ctx);
+/* What happened to a test's port. Without its link, frames count as sent and are lost. */
+typedef enum {
+    PORT_READY,
+    PORT_GONE,     /* as a USB adapter that is unplugged */
+    PORT_OFF,      /* by an administrator of this computer */
+    PORT_LINK_LOST /* for any time since the count was taken, and it may be back */
+} port_state_t;
+
+/* How often the port has lost or got a link, with the network cards below it: a bond or a
+ * bridge keeps its own link while another card has one. -1 when the kernel doesn't say. */
+int64_t      rfc2544_link_changes(const char *port);
+port_state_t rfc2544_port_state(unsigned if_index, const char *port, int64_t link_changes);
+/* Watches the port's link from now on; the next configuration ends that. */
+void         rfc2544_watch_link(rfc2544_ctx_t *ctx);
+port_state_t rfc2544_test_port(const rfc2544_ctx_t *ctx);
 
 int rfc2544_set_peer(rfc2544_ctx_t *ctx, const uint8_t *remote_mac, const uint8_t *local_ip,
                      const uint8_t *remote_ip, uint16_t source_port, uint16_t remote_port);

@@ -5,6 +5,7 @@ package certify
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"sync"
 	"time"
@@ -45,8 +46,9 @@ const (
 type Executor struct {
 	*Module
 
-	dp  Dataplane
-	tcp TCPRunner
+	dp        Dataplane
+	tcp       TCPRunner
+	watchPort func() func() error
 
 	mu        sync.Mutex
 	cancel    context.CancelFunc // of the TCP test in progress
@@ -64,18 +66,20 @@ func NewExecutor(iface string) (*Executor, error) {
 	}
 
 	return &Executor{
-		Module: New(),
-		dp:     ctx,
-		tcp:    tcptest.Run,
+		Module:    New(),
+		dp:        ctx,
+		tcp:       tcptest.Run,
+		watchPort: func() func() error { return dataplane.WatchPort(iface) },
 	}, nil
 }
 
 // NewExecutorWithDataplane creates an executor backed by any Dataplane.
 func NewExecutorWithDataplane(dp Dataplane) *Executor {
 	return &Executor{
-		Module: New(),
-		dp:     dp,
-		tcp:    tcptest.Run,
+		Module:    New(),
+		dp:        dp,
+		tcp:       tcptest.Run,
+		watchPort: func() func() error { return func() error { return nil } },
 	}
 }
 
@@ -180,8 +184,9 @@ func (e *Executor) executeTCP(cfg *modtypes.TestConfig) (*modtypes.Result, error
 		cancel()
 	}
 	e.mu.Unlock()
+	portError := e.watchPort()
 	data, err := e.tcp(ctx, streams, BuildTCPConfig(cfg))
-	if err != nil {
+	if err = errors.Join(err, portError()); err != nil {
 		return nil, fmt.Errorf("certify %s failed: %w", TestTCPThroughput, err)
 	}
 	return modtypes.NewResult(TestTCPThroughput, ModuleName, tcpCriteria(data.Limits), data), nil
