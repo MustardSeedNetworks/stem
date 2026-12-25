@@ -70,6 +70,11 @@ func PairPeerForTest(t testing.TB, s *Server, address string) {
 	}
 }
 
+// ReflectorSaysForTest has every paired reflector answer a check with state.
+func (s *Server) ReflectorSaysForTest(state refsession.State) {
+	s.checkReflector = func(context.Context, string, pairing.Code) (refsession.State, error) { return state, nil }
+}
+
 // PairSavedDeviceForTest pairs a saved device with a reflector that is not there and
 // answers a check with state or err. It returns the reflector's fingerprint.
 func (s *Server) PairSavedDeviceForTest(t testing.TB, id string, state refsession.State, err error) string {

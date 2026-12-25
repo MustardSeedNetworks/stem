@@ -26,18 +26,21 @@ test type has no section, or when a section's verdict does not match the code
   a VLAN ID and a priority. Frame sizes and rates count the 4 bytes of the tag, so the
   smallest frame is 68 bytes and the largest standard one 1522. The tag of each frame
   that comes back is compared with the one it was sent with. A frame whose tag changed
-  or is gone, or that came back with a second tag, counts as received, not as lost. Stem
-  does not know whether the reflector sends tags back unchanged, so the test is then
-  inconclusive. It does not say in which direction a tag changed. Proven on virtual
-  links, not yet on a physical network card. A test without a tag also counts frames
-  that come back with one, and does not say so.
+  or is gone, or that came back with a second tag, counts as received, not as lost. A
+  paired reflector says whether it sends tags back unchanged, which it cannot on a VLAN
+  interface. If it does, such a frame fails the test; if that is not known, as with
+  every device that is not paired, the test is inconclusive. The result does not say in
+  which direction a tag changed. Proven on virtual links, not yet on a physical network
+  card. A test without a tag also counts frames that come back with one, and does not
+  say so.
 - **DSCP.** Every test but `rfc6349_throughput` can send its frames with a DSCP value, 0
   to 63, in the IPv4 header. Stem tests over IPv4 only. The value of each frame that
   comes back is compared with the one it was sent with, without the two bits below it,
   which are for congestion. A frame whose value changed counts as received. The result
-  names every value that came back, the most frequent one first. Stem does not know
-  whether the reflector returns the value unchanged, so the test is then inconclusive.
-  It does not say in which direction the value changed.
+  names every value that came back, the most frequent one first. A changed value fails
+  the test when a paired reflector says that it returns the value unchanged. Otherwise
+  that is not known, and the test is inconclusive. The result does not say in which
+  direction the value changed.
 - **Counting.** Each frame carries a number and is counted once, however often it
   comes back.
 - **Rates.** A rate is taken over the time spent sending.

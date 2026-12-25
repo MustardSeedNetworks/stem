@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/MustardSeedNetworks/stem/internal/logging"
+	"github.com/MustardSeedNetworks/stem/internal/netif"
 	reflectorDP "github.com/MustardSeedNetworks/stem/internal/reflector/dataplane"
 	"github.com/MustardSeedNetworks/stem/internal/refsession"
 )
@@ -155,7 +156,9 @@ func (s *Server) reflectorState() refsession.State {
 	run := s.reflectorRun
 	s.statsMu.RUnlock()
 	state := runningState(run)
-	if speed, err := s.linkSpeed(exec.Dataplane().Interface()); err == nil {
+	iface := exec.Dataplane().Interface()
+	state.KeepsTags, state.KeepsDSCP = netif.KeepsTags(iface), true
+	if speed, err := s.linkSpeed(iface); err == nil {
 		state.LinkMbps = speed.Mbps
 	}
 	return state

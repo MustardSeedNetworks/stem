@@ -161,12 +161,14 @@ func deviceChanged(err error) error {
 // allows, before a test that anything at that address would answer. A probe has just done
 // the first two and sends next to nothing. A TCP test has a session that proves it, and
 // sends no test frames. The broadcast test's session is held to what the reflector allows.
-func (s *Server) proveDevice(ctx context.Context, plan *runPlan, iface string, step RunPlanStep) error {
+func (s *Server) proveDevice(
+	ctx context.Context, plan *runPlan, iface string, step RunPlanStep,
+) (refsession.State, error) {
 	if plan.Device.paired == nil || plan.StartedBy.probe || step.TestType == certify.TestTCPThroughput {
-		return nil
+		return refsession.State{}, nil
 	}
 	if err := s.unchanged(plan.Device); err != nil {
-		return deviceChanged(err)
+		return refsession.State{}, deviceChanged(err)
 	}
 	code := plan.Device.paired.At(plan.Peer)
 	state, err := s.reflectorReady(ctx, iface, code, plan.PeerPort, step.TestType)
@@ -174,9 +176,9 @@ func (s *Server) proveDevice(ctx context.Context, plan *runPlan, iface string, s
 		err = allowedBy(state, []RunPlanStep{step}, iface, plan.Link)
 	}
 	if err != nil {
-		return sessionRefused(err, code.Address)
+		return refsession.State{}, sessionRefused(err, code.Address)
 	}
-	return nil
+	return state, nil
 }
 
 // allowedBy refuses the first of steps that sends more than the reflector's link carries
