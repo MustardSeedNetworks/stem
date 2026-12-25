@@ -148,6 +148,7 @@ operator never chooses it.
 | `.deb` | `dpkg -S` owns the binary | `dpkg -i` | `systemctl restart stem` |
 | `.rpm` | `rpm -qf` owns the binary | `rpm -U` | `systemctl restart stem` |
 | macOS tarball | `/usr/local/stem` prefix | replace the binary from the tarball | `launchctl kickstart -k` |
+| Windows `.msi` | Windows Installer has Stem on record and the binary is in its folder | `msiexec /i` | the package starts the service (amended 2026-12-24) |
 | Windows zip | anything else on windows | rename the running `.exe` aside, place the new one | none: Windows ships no service |
 
 An install that matches none of these, such as a binary run from a build tree,
@@ -394,3 +395,18 @@ Settings shows that it did not run (`rollback_refused`).
 The request names the version the administrator was shown, and is refused when
 the verb keeps another one by then. Install and Roll back answer 409 while a
 request waits, where the second used to replace the first.
+
+### Amendment 2026-12-24: an MSI install is updated with the MSI (D-STEM-185)
+
+When this ADR was written, Windows had only a zip, with no installer and no service.
+The `.msi` came on 2026-12-21 (FR-F3), and an update went on replacing `stem.exe` from
+the zip. Windows then listed the version that was first installed, and the service, the
+tasks and the folder access stayed that version's.
+
+`internal/updatepolicy` now names the package, and roots `pkg/update` installs the
+release's `.msi` over an install that Windows Installer has on record. Going back
+removes the newer package and installs the older one. A copy from the zip, which is
+all there is on arm64, is still updated from the zip.
+
+An update carried out by 0.56.0 or older still uses the zip, because the installed
+release does the work.

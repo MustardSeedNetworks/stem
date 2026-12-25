@@ -1140,7 +1140,8 @@ jobs:
   # smoke test install it silently (hosted runners are Administrators), check
   # the service, firewall rule, data-directory ACL, certificate trust and
   # first-run link, repair it, upgrade it to a newer MSI, uninstall, and fail
-  # unless the host is back as it was. Then install it once more to drive the
+  # unless the host is back as it was. Then the updater moves a real install to
+  # the next version and back. Then install it once more to drive the
   # service's own refusals. Scoped by
   # the windows_install filter; the merge queue runs it because changes forces
   # every filter true there. windows_install is not one of the shared
@@ -1284,6 +1285,76 @@ jobs:
           boot-task-name: Stem Update after start
           shortcut-args: open
           icon: 'true'
+
+      # The in-place update against real packages: 0.0.1 is installed, updated to
+      # 0.0.2 and taken back through roots pkg/update, and Windows has to list
+      # the version that runs after every step (D-STEM-185).
+      - name: Build two versions of stem.exe to update between
+        shell: bash
+        env:
+          CGO_ENABLED: '0'
+        run: |
+          set -euo pipefail
+          for version in 0.0.1 0.0.2; do
+            go build -trimpath -buildvcs=false \
+              -ldflags "-s -w -X github.com/MustardSeedNetworks/stem/internal/version.Version=${version}" \
+              -o "update/${version}/stem.exe" ./cmd/stem
+          done
+
+      - name: Build the MSI to update from
+        uses: MustardSeedNetworks/.github/.github/actions/windows-msi@c9e753a35c3b23facbd437c4254d2376d61ab961 # v1.40.0
+        with:
+          product-name: Stem
+          version: 0.0.1
+          upgrade-code: 99B66717-EB8F-47E6-A974-F3F57F1FE4F5
+          binary: update/0.0.1/stem.exe
+          binary-name: stem.exe
+          install-dir-name: Stem
+          data-dir-name: stem
+          service-name: Stem
+          service-display-name: The Stem
+          service-description: Network performance testing daemon by Mustard Seed Networks
+          port: '8444'
+          npcap: 'false'
+          update-task-name: Stem Update
+          update-task-args: update --scheduled
+          boot-task-name: Stem Update after start
+          boot-task-args: update --settle
+          shortcut-args: open
+          icon: deploy/windows/stem.ico
+          output: stem-0.0.1.msi
+
+      - name: Build the MSI to update to
+        uses: MustardSeedNetworks/.github/.github/actions/windows-msi@c9e753a35c3b23facbd437c4254d2376d61ab961 # v1.40.0
+        with:
+          product-name: Stem
+          version: 0.0.2
+          upgrade-code: 99B66717-EB8F-47E6-A974-F3F57F1FE4F5
+          binary: update/0.0.2/stem.exe
+          binary-name: stem.exe
+          install-dir-name: Stem
+          data-dir-name: stem
+          service-name: Stem
+          service-display-name: The Stem
+          service-description: Network performance testing daemon by Mustard Seed Networks
+          port: '8444'
+          npcap: 'false'
+          update-task-name: Stem Update
+          update-task-args: update --scheduled
+          boot-task-name: Stem Update after start
+          boot-task-args: update --settle
+          shortcut-args: open
+          icon: deploy/windows/stem.ico
+          output: stem-0.0.2.msi
+
+      - name: Update an installed release and take it back
+        # Not pwsh: Windows PowerShell started from it inherits its module path
+        # and then finds no Get-Package, which the test uninstalls with.
+        shell: bash
+        run: |
+          STEM_TEST_MSI_OLDER="$(cygpath -aw stem-0.0.1.msi)" \
+          STEM_TEST_MSI_NEWER="$(cygpath -aw stem-0.0.2.msi)" \
+            go test -count=1 -v -run TestUpdateReplacesTheInstalledPackage ./internal/updatepolicy
 
       - name: Install the MSI again and check the version
         shell: pwsh
