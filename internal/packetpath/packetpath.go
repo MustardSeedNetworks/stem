@@ -47,6 +47,7 @@ const (
 	ReasonNotBuilt              Reason = "not_built"
 	ReasonJumboMTU              Reason = "jumbo_mtu"
 	ReasonLibraryMissing        Reason = "library_missing"
+	ReasonVLANStripping         Reason = "vlan_stripping"
 )
 
 // Stage is the XDP step that failed; the values mirror stem_xdp_stage_t.
@@ -87,8 +88,14 @@ type PacketPath struct {
 	InKernelReflect bool    `json:"inKernelReflect"`
 	Queues          int     `json:"queues"`
 	Realtime        bool    `json:"realtime"`
-	FallbackReason  *Reason `json:"fallbackReason"  jsonschema:"nullable,enum=unprivileged_container,enum=missing_capability,enum=kernel_too_old,enum=driver_rejected,enum=interface_busy,enum=memlock_limit,enum=not_built,enum=jumbo_mtu,enum=library_missing"`
+	FallbackReason  *Reason `json:"fallbackReason"  jsonschema:"nullable,enum=unprivileged_container,enum=missing_capability,enum=kernel_too_old,enum=driver_rejected,enum=interface_busy,enum=memlock_limit,enum=not_built,enum=jumbo_mtu,enum=library_missing,enum=vlan_stripping"`
 	Detail          string  `json:"detail"`
+	// NotPromiscuous says that the system refused the reflector promiscuous mode: the card
+	// may drop the frames of a VLAN that has no interface on this computer.
+	NotPromiscuous bool `json:"notPromiscuous,omitempty"`
+	// OtherAddress is where the frames for the reflector's port go while it has received
+	// none for its own address.
+	OtherAddress string `json:"otherAddress,omitempty"`
 }
 
 // NotBuilt is the status of an edition with no packet path compiled in.
@@ -123,6 +130,12 @@ func FromFacts(f Facts, initialUserNS bool) PacketPath {
 		return s
 	}
 	return withReason(s, reasonFor(f.FailedStage, f.FailedErrno, initialUserNS), f.FailedErrno)
+}
+
+// CardStripsTags is the status of a dataplane that gave XDP up, because the card takes
+// VLAN tags out of received frames and could not be stopped.
+func CardStripsTags(s PacketPath) PacketPath {
+	return withReason(s, ReasonVLANStripping, 0)
 }
 
 func reasonFor(stage Stage, errno syscall.Errno, initialUserNS bool) Reason {
@@ -178,6 +191,8 @@ func reasonDetail(r Reason, errno syscall.Errno) string {
 		return "The interface MTU is larger than an XDP frame holds, so Stem uses AF_PACKET to keep jumbo frames."
 	case ReasonLibraryMissing:
 		return "The library libxdp is not installed, so Stem uses the slower AF_PACKET. Install the libxdp package (libxdp1 on Debian and Ubuntu)."
+	case ReasonVLANStripping:
+		return "The interface takes VLAN tags out of received frames and Stem cannot stop it, so Stem uses AF_PACKET to keep the tags."
 	case ReasonDriverRejected:
 		return fmt.Sprintf("The network driver refused XDP (%s).", errno.Error())
 	}

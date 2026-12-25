@@ -311,6 +311,13 @@ int stem_xdp_reflect(struct xdp_md *ctx)
         return XDP_PASS;
     }
 
+    /* The port may be promiscuous, or belong to a bridge: another host's frame is
+     * none of the reflector's, so it goes on and is not counted. */
+    bool to_group = (eth->h_dest[0] & 0x01) != 0; /* is_group_address, packet.c */
+    if (!to_group && !bytes_equal(eth->h_dest, (const char *)cfg.mac, ETH_ALEN)) {
+        return XDP_PASS;
+    }
+
     /* data_end - data would be a pointer subtraction, which needs CAP_PERFMON.
      * Without frags the buffer is the frame. */
     __u32 len = (__u32)bpf_xdp_get_buff_len(ctx);
@@ -321,7 +328,7 @@ int stem_xdp_reflect(struct xdp_md *ctx)
     if (l3 + MIN_ITO_PACKET_LEN > end) {
         return XDP_DROP;
     }
-    if (eth->h_dest[0] & 0x01) { /* is_group_address, packet.c */
+    if (to_group) {
         if (cfg.broadcast_session && answer_broadcast(eth, ip, udp, l3, end)) {
             count(STEM_XDP_SIG_FIRST + SIG_TYPE_BROADCAST, 1);
             count(STEM_XDP_BYTES_BROADCAST, len);
@@ -329,9 +336,6 @@ int stem_xdp_reflect(struct xdp_md *ctx)
             count(STEM_XDP_BYTES_REFLECTED, len);
             return XDP_TX;
         }
-        return XDP_DROP;
-    }
-    if (cfg.filter_dst_mac && !bytes_equal(eth->h_dest, (const char *)cfg.mac, ETH_ALEN)) {
         return XDP_DROP;
     }
     if (cfg.filter_oui && !bytes_equal(eth->h_source, (const char *)cfg.oui, sizeof(cfg.oui))) {

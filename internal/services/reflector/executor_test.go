@@ -19,7 +19,7 @@ const (
 func TestNewExecutorReturnsError(t *testing.T) {
 	// On non-CGO builds, NewExecutor should return an error because the
 	// dataplane stub returns ErrNotSupported.
-	_, err := reflector.NewExecutor(testInterface)
+	_, err := reflector.NewExecutor(testInterface, nil)
 	if err == nil {
 		// If it succeeds (on Linux with CGO), we can't test error paths.
 		// Close the executor and skip.

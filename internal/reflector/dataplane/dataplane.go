@@ -73,6 +73,7 @@ static void reset_reflector_stats(uintptr_t ctx) {
 import "C"
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net"
@@ -84,6 +85,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 	"github.com/MustardSeedNetworks/stem/internal/packetpath"
 	"github.com/MustardSeedNetworks/stem/internal/reflector/config"
+	"github.com/MustardSeedNetworks/stem/internal/vlantags"
 )
 
 const nanosecondsPerMicrosecond = 1000
@@ -114,10 +116,11 @@ type ConfigUpdate struct {
 	Port            *uint16 // UDP port filter
 	FilterOUI       *bool   // Enable OUI filtering
 	OUI             *string // OUI value (e.g., "00:c0:17")
-	FilterMAC       *bool   // Enable MAC filtering
 	Mode            *string // Reflection mode: "mac", "mac-ip", "all"
 	SignatureFilter *string // Signature filter: "all", "ito", "rfc2544", etc.
 }
+
+var errStoppedWhileStarting = errors.New("the reflector was stopped while it was starting")
 
 // Dataplane wraps the C reflector context.
 type Dataplane struct {
@@ -125,7 +128,14 @@ type Dataplane struct {
 	cfg     *config.Config
 	running bool
 	closed  bool
+	// mu guards the fields. session is taken first, by whoever starts, stops or
+	// reconfigures the reflector, from the start of that to its end: a card's link may take
+	// seconds to come back, and mu is not held meanwhile, so that the readers do not wait.
 	mu      sync.RWMutex
+	session sync.Mutex
+	// stops is how many wait to stop the reflector, and endWait ends the wait for the link.
+	stops   int
+	endWait context.CancelCauseFunc
 
 	// carried holds the statistics of the run's earlier sessions, before the
 	// interface was re-created under it and the reflector reopened.
@@ -135,6 +145,14 @@ type Dataplane struct {
 	// watchStop ends the interface watch; watchDone closes once it has.
 	watchStop chan struct{}
 	watchDone chan struct{}
+	// releaseTags lets the card take VLAN tags out of the frames again; nil when it was
+	// not asked to stop. cardStripsTags is that it could not be stopped, or that there is
+	// nothing to stop it with.
+	releaseTags    func()
+	cardStripsTags bool
+	// otherAddress is where frames for the reflector's port went that were not for its own
+	// address, "" while there was none.
+	otherAddress string
 }
 
 // New creates a new dataplane instance.
@@ -190,10 +208,8 @@ func New(cfg *config.Config) (*Dataplane, error) {
 	dp.ctx.config.oui[0] = cConfig.oui[0]
 	dp.ctx.config.oui[1] = cConfig.oui[1]
 	dp.ctx.config.oui[2] = cConfig.oui[2]
-	dp.ctx.config.filter_dst_mac = C.bool(cfg.Filtering.FilterMAC)
 	dp.ctx.config.reflect_mode = cConfig.reflect_mode
 	dp.ctx.config.sig_filter = C.sig_filter_t(sigFilter)
-	dp.ctx.config.force_packet = C.bool(cfg.ForceAFPacket)
 
 	return dp, nil
 }
@@ -226,6 +242,8 @@ func reflectionModeValue(mode string) (int, error) {
 
 // Start begins packet processing.
 func (dp *Dataplane) Start() error {
+	dp.session.Lock()
+	defer dp.session.Unlock()
 	dp.mu.Lock()
 	defer dp.mu.Unlock()
 
@@ -239,23 +257,94 @@ func (dp *Dataplane) Start() error {
 		return errors.New("dataplane is not initialized")
 	}
 
-	ctx := C.uintptr_t(uintptr(unsafe.Pointer(dp.ctx)))
-	if rc := C.start_reflector(ctx); rc < 0 {
-		// reflector_start returns a negative errno, so an operator sees
-		// "operation not permitted" rather than a bare failure (stem#1231).
-		return fmt.Errorf("failed to start reflector: %w", syscall.Errno(-rc))
+	dp.carried, dp.otherAddress = Stats{}, ""
+	if err := dp.startSession(); err != nil {
+		return err
 	}
 
 	dp.running = true
-	dp.carried = Stats{}
 	dp.watchStop, dp.watchDone = make(chan struct{}), make(chan struct{})
-	go dp.watchInterface(&linkWatch{name: dp.cfg.Interface, index: int(dp.ctx.config.ifindex)},
+	mac := &dp.ctx.config.mac
+	address := C.GoBytes(unsafe.Pointer(mac), C.int(len(mac)))
+	go dp.watchInterface(
+		&linkWatch{name: dp.cfg.Interface, index: int(dp.ctx.config.ifindex), address: address},
 		dp.watchStop, dp.watchDone)
 	return nil
 }
 
-// watchInterface reopens the reflector when its interface is re-created under
-// the run (see linkWatch).
+// startSession starts the C reflector and, where XDP answers, stops the card from taking
+// VLAN tags out of received frames. With a card that cannot be stopped it uses AF_PACKET,
+// which reads the tags beside the frames. The caller holds dp.session, and dp.mu, which
+// is released while the card changes.
+func (dp *Dataplane) startSession() error {
+	if dp.stops > 0 {
+		return errStoppedWhileStarting
+	}
+	dp.cardStripsTags = dp.cfg.Tags == nil
+	if err := dp.startC(dp.cfg.ForceAFPacket || dp.cardStripsTags); err != nil {
+		return err
+	}
+	if dp.facts().Path != packetpath.PathXDP {
+		return nil
+	}
+	ctx, endWait := context.WithCancelCause(context.Background())
+	defer endWait(nil)
+	dp.endWait = endWait
+	dp.mu.Unlock()
+	release, err := dp.cfg.Tags.Keep(ctx, dp.cfg.Interface)
+	dp.mu.Lock()
+	dp.endWait = nil
+	if err == nil {
+		dp.releaseTags = release
+		return nil
+	}
+	if errors.Is(err, vlantags.ErrVirtual) && dp.answersInPlace() {
+		return nil
+	}
+	answered := dp.readStats()
+	dp.stopSession()
+	if dp.stops > 0 {
+		return errStoppedWhileStarting
+	}
+	dp.cardStripsTags = true
+	if err = dp.startC(true); err != nil {
+		return err
+	}
+	dp.carried = dp.carried.add(answered)
+	return nil
+}
+
+func (dp *Dataplane) startC(forceAFPacket bool) error {
+	dp.ctx.config.force_packet = C.bool(forceAFPacket)
+	if rc := C.start_reflector(C.uintptr_t(uintptr(unsafe.Pointer(dp.ctx)))); rc < 0 {
+		// reflector_start returns a negative errno, so an operator sees
+		// "operation not permitted" rather than a bare failure (stem#1231).
+		return fmt.Errorf("failed to start reflector: %w", syscall.Errno(-rc))
+	}
+	return nil
+}
+
+// answersInPlace reports whether the kernel answers by changing its own packet, as a
+// program attached in generic mode does. A tag beside the frame stays there.
+func (dp *Dataplane) answersInPlace() bool {
+	facts := dp.facts()
+	return facts.InKernelReflect && facts.Attach == packetpath.AttachGeneric
+}
+
+// stopSession stops the C reflector and gives the card its setting back. The caller
+// holds dp.session, and dp.mu, which is released while the card changes.
+func (dp *Dataplane) stopSession() {
+	C.stop_reflector(C.uintptr_t(uintptr(unsafe.Pointer(dp.ctx))))
+	if release := dp.releaseTags; release != nil {
+		dp.releaseTags = nil
+		dp.mu.Unlock()
+		release()
+		dp.mu.Lock()
+	}
+}
+
+// watchInterface reopens the reflector when its interface is re-created or gets another
+// address under the run (see linkWatch).
 func (dp *Dataplane) watchInterface(w *linkWatch, stop <-chan struct{}, done chan<- struct{}) {
 	defer close(done)
 	ticker := time.NewTicker(linkCheckInterval)
@@ -266,52 +355,86 @@ func (dp *Dataplane) watchInterface(w *linkWatch, stop <-chan struct{}, done cha
 			return
 		case <-ticker.C:
 		}
+		dp.noteOtherAddress()
 		iface, err := net.InterfaceByName(w.name)
 		if !w.observe(iface, err) {
 			continue
 		}
-		if err = dp.reopen(iface, stop); err != nil {
+		reopened, err := dp.reopen(iface)
+		if err != nil {
 			logging.Error("reflector could not reopen on the re-created interface",
 				"event", "reflector.reopen_failed", "interface", w.name, "error", err)
 			return
 		}
-		w.reopened(iface.Index)
+		if reopened {
+			w.reopened(iface)
+		}
 	}
 }
 
-// reopen restarts the C reflector on iface, which replaced the interface the
-// run started on. The statistics so far are carried over.
-func (dp *Dataplane) reopen(iface *net.Interface, stop <-chan struct{}) error {
+// noteOtherAddress looks for a frame that was sent to the reflector's port at another
+// address, and says so once if the reflector has answered none. An answer settles the
+// question too.
+func (dp *Dataplane) noteOtherAddress() {
 	dp.mu.Lock()
 	defer dp.mu.Unlock()
-	select {
-	case <-stop:
-		// Stop or Close got the lock first and is waiting for this watch.
-		return nil
-	default:
+	if !dp.running {
+		return
 	}
-	if !dp.running || dp.closed {
-		return nil
+	if dp.otherAddress != "" || dp.carried.add(dp.readStats()).PacketsReflected > 0 {
+		C.reflector_stop_listening(dp.ctx)
+		return
+	}
+	mac := make(net.HardwareAddr, len(dp.ctx.config.mac))
+	if !C.reflector_frame_elsewhere(dp.ctx, (*C.uint8_t)(&mac[0])) {
+		return
+	}
+	dp.otherAddress = mac.String()
+	C.reflector_stop_listening(dp.ctx)
+	logging.Warn("the test frames that arrive are for another address, so the reflector does not answer them",
+		"event", "reflector.other_address", "interface", dp.cfg.Interface, "address", dp.otherAddress)
+}
+
+// onlyOtherAddress reports whether the reflector has answered nothing and saw frames for
+// another address. The caller holds dp.mu.
+func (dp *Dataplane) onlyOtherAddress() bool {
+	return dp.otherAddress != "" && dp.carried.add(dp.readStats()).PacketsReflected == 0
+}
+
+// reopen restarts the C reflector on iface, which replaced the interface the
+// run started on or got another address, which the C side reads again. The statistics so
+// far are carried over. It reports false when it was not its turn.
+func (dp *Dataplane) reopen(iface *net.Interface) (bool, error) {
+	// Whoever stops the reflector holds the session and waits for the watch to end.
+	if !dp.session.TryLock() {
+		return false, nil
+	}
+	defer dp.session.Unlock()
+	dp.mu.Lock()
+	defer dp.mu.Unlock()
+	if !dp.running || dp.closed || dp.stops > 0 {
+		return false, nil
 	}
 	if len(iface.HardwareAddr) != len(dp.ctx.config.mac) {
-		return fmt.Errorf("interface %s has no Ethernet address", iface.Name)
+		return false, fmt.Errorf("interface %s has no Ethernet address", iface.Name)
 	}
 
-	before := dp.readStats()
-	ctx := C.uintptr_t(uintptr(unsafe.Pointer(dp.ctx)))
-	C.stop_reflector(ctx)
-	dp.ctx.config.ifindex = C.int(iface.Index)
-	for i, b := range iface.HardwareAddr {
-		dp.ctx.config.mac[i] = C.uint8_t(b)
-	}
-	if rc := C.start_reflector(ctx); rc < 0 {
-		// Stopped, the C side reports this session's totals itself.
-		dp.running = false
-		return fmt.Errorf("start reflector: %w", syscall.Errno(-rc))
-	}
+	earlier, before := dp.carried, dp.readStats()
 	before.InterfaceReopens++
-	dp.carried = dp.carried.add(before)
-	return nil
+	dp.stopSession()
+	dp.ctx.config.ifindex = C.int(iface.Index)
+	// Carried over first: the counts are read while the card changes.
+	dp.carried = earlier.add(before)
+	if err := dp.startSession(); err != nil {
+		// Stopped, the C side reports the last session's totals itself.
+		dp.carried = earlier
+		dp.running = false
+		if errors.Is(err, errStoppedWhileStarting) {
+			return false, nil
+		}
+		return false, err
+	}
+	return true, nil
 }
 
 // stopWatch ends the interface watch. The caller holds dp.mu, which the
@@ -328,30 +451,46 @@ func (dp *Dataplane) stopWatch() {
 	dp.mu.Lock()
 }
 
+// lockToStop takes both locks and returns what gives them back. It ends a start that waits
+// for the card's link.
+func (dp *Dataplane) lockToStop() func() {
+	dp.mu.Lock()
+	dp.stops++
+	if dp.endWait != nil {
+		dp.endWait(errStoppedWhileStarting)
+	}
+	dp.mu.Unlock()
+	dp.session.Lock()
+	dp.mu.Lock()
+	dp.stops--
+	return func() {
+		dp.mu.Unlock()
+		dp.session.Unlock()
+	}
+}
+
 // Stop halts packet processing.
 func (dp *Dataplane) Stop() {
-	dp.mu.Lock()
-	defer dp.mu.Unlock()
+	defer dp.lockToStop()()
 
 	dp.stopWatch()
 	if !dp.running {
 		return
 	}
 
-	C.stop_reflector(C.uintptr_t(uintptr(unsafe.Pointer(dp.ctx))))
+	dp.stopSession()
 	dp.running = false
 }
 
 // Close cleans up dataplane resources.
 func (dp *Dataplane) Close() {
-	dp.mu.Lock()
-	defer dp.mu.Unlock()
+	defer dp.lockToStop()()
 	dp.stopWatch()
 	if dp.closed {
 		return
 	}
 	if dp.running {
-		C.stop_reflector(C.uintptr_t(uintptr(unsafe.Pointer(dp.ctx))))
+		dp.stopSession()
 		dp.running = false
 	}
 	if dp.ctx != nil {
@@ -411,10 +550,22 @@ func (dp *Dataplane) PacketPath() (packetpath.PacketPath, bool) {
 	if dp.closed || dp.ctx == nil || !dp.running {
 		return packetpath.PacketPath{}, false
 	}
+	path := packetpath.FromFacts(dp.facts(), dp.initialUserNS)
+	if dp.cardStripsTags {
+		path = packetpath.CardStripsTags(path)
+	}
+	path.NotPromiscuous = bool(dp.ctx.promiscuous_refused)
+	if dp.onlyOtherAddress() {
+		path.OtherAddress = dp.otherAddress
+	}
+	return path, true
+}
+
+// facts is what the C reflector recorded when it started. The caller holds dp.mu.
+func (dp *Dataplane) facts() packetpath.Facts {
 	var cPath C.stem_packet_path_t
 	C.get_packet_path(C.uintptr_t(uintptr(unsafe.Pointer(dp.ctx))), &cPath)
-	facts := packetpath.FactsFromC(unsafe.Pointer(&cPath))
-	return packetpath.FromFacts(facts, dp.initialUserNS), true
+	return packetpath.FactsFromC(unsafe.Pointer(&cPath))
 }
 
 // IsRunning returns whether the dataplane is active.
@@ -451,6 +602,8 @@ func (dp *Dataplane) UpdateConfig(update *ConfigUpdate) error {
 		return err
 	}
 
+	dp.session.Lock()
+	defer dp.session.Unlock()
 	dp.mu.Lock()
 	defer dp.mu.Unlock()
 	if dp.closed {
@@ -514,11 +667,6 @@ func (dp *Dataplane) applyConfigUpdate(update *ConfigUpdate, mode int, parsedOUI
 		dp.ctx.config.oui[0] = C.uint8_t(parsedOUI[0])
 		dp.ctx.config.oui[1] = C.uint8_t(parsedOUI[1])
 		dp.ctx.config.oui[2] = C.uint8_t(parsedOUI[2])
-	}
-
-	if update.FilterMAC != nil {
-		dp.cfg.Filtering.FilterMAC = *update.FilterMAC
-		dp.ctx.config.filter_dst_mac = C.bool(*update.FilterMAC)
 	}
 
 	if update.Mode != nil {

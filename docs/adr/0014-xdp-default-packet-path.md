@@ -221,12 +221,12 @@ Where the build differs from section 3 above, this is what shipped:
   load or attach failure falls through to AF_XDP, then AF_PACKET, as before.
 - **What it answers.** It mirrors the worker's live path, `is_ito_packet`:
   IPv4 without options, UDP on the configured port, not a later fragment,
-  then the destination-MAC and OUI filters, the signature filter and the
+  to the interface's own address, then the OUI filter, the signature filter and the
   reflect mode. One VLAN tag (802.1Q or 802.1ad) stays in place on every path
   (2026-12-24, D-STEM-176). IPv6 frames go to the stack, as the AF_XDP filter
   already sends them, because the worker does not answer them either.
-  A frame on the port that fails those checks is dropped, which is what the
-  AF_XDP path does to it today.
+  A frame to another host goes to the stack too. Any other frame on the port that
+  fails those checks is dropped, which is what the AF_XDP path does to it today.
 - **Checksums** are recomputed in full, as `packet.c` does, not updated
   incrementally. A UDP checksum span longer than the program can sum
   (4,351 bytes) is dropped and counted, never sent with a wrong checksum.
@@ -283,6 +283,42 @@ Fallback reason codes (closed set):
 | `not_built` | Portable (pure Go) build | "This edition has no XDP packet path." |
 | `jumbo_mtu` | The interface MTU, plus a MAC header with two VLAN tags, exceeds what one UMEM frame holds (one page less `XDP_PACKET_HEADROOM`, 3840 bytes on 4 KiB pages); added 2026-12-19, D-STEM-106; the test master since D-STEM-108 | "The interface MTU is larger than an XDP frame holds, so Stem uses AF_PACKET to keep jumbo frames." |
 | `library_missing` | `libxdp.so.1` cannot be loaded; Stem looks it up when it opens an AF_XDP socket and does not link it, so the program starts without it; added 2026-12-23, D-STEM-169 | "The library libxdp is not installed, so Stem uses the slower AF_PACKET. Install the libxdp package (libxdp1 on Debian and Ubuntu)." |
+| `vlan_stripping` | The card takes VLAN tags out of received frames, and turning that off failed or cost the link, it takes 802.1ad tags out, or the interface is virtual; added 2026-12-24, D-STEM-176 | "The interface takes VLAN tags out of received frames and Stem cannot stop it, so Stem uses AF_PACKET to keep the tags." |
+
+**Amendment 2026-12-24 (D-STEM-176).** An XDP program sees only the frame's
+bytes, and most cards take the VLAN tag out of them and say it beside the
+frame, so an XDP reflector would answer a tagged frame untagged without knowing.
+While XDP answers, Stem therefore turns that off (`rx-vlan-offload`), on the
+reflector's interface only and only when it was on, and turns it on again when
+the reflector stops. The change is written to `vlan-stripping.json` in the data
+directory first, so the next start restores it after a crash. Some cards restart
+their link over the change, at the start and at the stop; Stem waits until it is
+up and steady, for 10 s at most, and a stop ends the wait. If the card refuses,
+its link stays down or the driver's answer is an error, the reflector uses
+AF_PACKET, where the kernel gives the tag either way.
+
+802.1ad tags have a setting of their own (`rx-vlan-stag-hw-parse`), which few
+cards have. Stem does not change it: where it is on, the reflector uses AF_PACKET
+too, with the same reason.
+
+On an interface without a card, such as a bridge or a container's, the kernel
+leaves the tag beside the frame whatever the settings say. A program attached in
+generic mode answers there by changing the kernel's own packet, which keeps the tag.
+On any other XDP path the answer would lose it, so Stem uses AF_PACKET.
+
+Many cards also drop the frames of a VLAN that has no interface on the computer
+(`rx-vlan-filter`), before any path sees them. While it runs, the reflector
+therefore holds its port in promiscuous mode, with a packet socket: the kernel
+ends that when the socket closes, even after a crash. The port then receives
+frames to other hosts as well, so the reflector always compares the destination
+address, which was an option that the product left off. A frame to another host is
+neither answered nor counted, and goes on to the stack, which a port that belongs
+to a bridge needs.
+
+Two sentences beside the packet path say why a running reflector may answer
+nothing: `notPromiscuous`, when the system refused that mode, and `otherAddress`,
+the address that frames for the reflector's port go to while it has answered none
+of its own. The socket that holds the mode looks for such a frame once a second.
 
 **Amendment 2026-12-19 (D-STEM-106).** The kernel refuses a UMEM chunk
 larger than a page (measured on Fedora 7.3: 8192 and 16384 both `EINVAL`,

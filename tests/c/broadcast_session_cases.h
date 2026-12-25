@@ -23,7 +23,6 @@ static inline reflector_config_t session_config(void)
 {
     /* The filters are the ones an operator is likeliest to have on. */
     reflector_config_t c = {.ito_port           = ITO_UDP_PORT,
-                            .filter_dst_mac     = true,
                             .filter_oui         = true,
                             .oui                = {0x00, 0xc0, 0x17},
                             .reflect_mode       = REFLECT_MODE_ALL,

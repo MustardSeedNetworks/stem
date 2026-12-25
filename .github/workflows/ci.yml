@@ -1681,7 +1681,8 @@ jobs:
           set -o pipefail
           sudo env "PATH=$PATH" CC=clang-18 CGO_ENABLED=1 go test -v -count=1 \
             -skip TestStartWithoutRawSocketAccessReportsPermission \
-            ./internal/services/orchestrator/dataplane ./internal/reflector/dataplane | tee root-tests.log
+            ./internal/services/orchestrator/dataplane ./internal/reflector/dataplane \
+            ./internal/vlantags | tee root-tests.log
           if grep -A 1 -e '--- SKIP' root-tests.log; then
             echo "::error::A test skipped itself, so it proves nothing here."
             exit 1

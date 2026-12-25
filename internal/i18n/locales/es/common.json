@@ -313,6 +313,8 @@
       "copy": "copia",
       "inKernel": "respondido en el kernel",
       "normalPriority": "Las respuestas se ejecutan con prioridad normal: este host no concedió prioridad de tiempo real, así que pueden esperar detrás de otro trabajo.",
+      "notPromiscuous": "El sistema rechazó el modo promiscuo, así que la tarjeta de red puede descartar tramas de una VLAN sin interfaz en este equipo.",
+      "otherAddress": "Llegan tramas de prueba, pero para la dirección {{address}}. El Reflector solo responde a las tramas dirigidas a su propia dirección. En un puerto que pertenece a un puente, ejecútelo en el puente.",
       "reason": {
         "unprivileged_container": "Stem se ejecuta en un contenedor sin privilegios, que no puede usar XDP. Ejecútelo en una VM o en el host para obtener la máxima velocidad.",
         "missing_capability": "Al servicio le falta CAP_BPF. Reinstale Stem para restaurarlo.",
@@ -321,6 +323,7 @@
         "interface_busy": "Otro programa ya usa XDP en esta interfaz.",
         "memlock_limit": "El límite de memoria bloqueada es demasiado bajo para los búferes de recepción.",
         "not_built": "Esta edición no tiene ruta de paquetes XDP.",
+        "vlan_stripping": "La interfaz quita las etiquetas VLAN de las tramas recibidas y Stem no puede impedirlo, así que Stem usa AF_PACKET para conservarlas.",
         "jumbo_mtu": "El MTU de la interfaz es mayor de lo que cabe en una trama XDP, así que Stem usa AF_PACKET para conservar las tramas jumbo.",
         "library_missing": "Falta la biblioteca libxdp, así que Stem usa AF_PACKET, que es más lento. Instale el paquete libxdp (libxdp1 en Debian y Ubuntu)."
       }

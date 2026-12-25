@@ -83,7 +83,7 @@ func (s *Server) startReflector(run ReflectorConfig, release func()) error {
 
 	// Create new executor if needed.
 	if s.reflectorExec == nil {
-		exec, err := reflector.NewExecutor(iface)
+		exec, err := reflector.NewExecutor(iface, s.vlanTags)
 		if err != nil {
 			s.statsMu.Unlock()
 			return fmt.Errorf("create reflector executor: %w", err)

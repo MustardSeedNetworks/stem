@@ -45,6 +45,16 @@ export function PacketPathLine({ path }: PacketPathLineProps): ReactElement {
           {t(`reflector.packetPath.reason.${path.fallbackReason}`)}
         </span>
       ) : null}
+      {path.notPromiscuous ? (
+        <span className="text-text-secondary" data-testid="packet-path-not-promiscuous">
+          {t('reflector.packetPath.notPromiscuous')}
+        </span>
+      ) : null}
+      {path.otherAddress ? (
+        <span className="text-text-secondary" data-testid="packet-path-other-address">
+          {t('reflector.packetPath.otherAddress', { address: path.otherAddress })}
+        </span>
+      ) : null}
       {path.path !== 'none' && !path.realtime ? (
         <span className="text-text-secondary" data-testid="packet-path-normal-priority">
           {t('reflector.packetPath.normalPriority')}

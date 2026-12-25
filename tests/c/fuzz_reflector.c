@@ -46,10 +46,6 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
     config.reflect_mode       = (reflect_mode_t)(control % 3);
     config.sig_filter         = (sig_filter_t)((control >> 2) % 9);
     config.software_checksum  = (control & 0x40) != 0;
-    config.filter_dst_mac     = (control & 0x80) != 0;
-    /* With filter_dst_mac set the frame must carry this MAC to be accepted;
-     * the fuzzer finds it, and the unfiltered half of the corpus covers the
-     * path meanwhile. */
     memcpy(config.mac, "\x02\x00\x00\x00\x00\x01", 6);
 
     /* Exactly sized: the reflect functions write in place, so an overrun in
@@ -59,6 +55,10 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
         return 0;
     }
     memcpy(buf, frame, len);
+    /* Only frames to the reflector's address get past the first checks. */
+    if ((control & 0x80) != 0 && len >= sizeof(config.mac)) {
+        memcpy(buf, config.mac, sizeof(config.mac));
+    }
 
     sig_type_t sig_type;
     (void)reflect_frame(buf, len, &config, &sig_type);

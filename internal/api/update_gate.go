@@ -9,13 +9,27 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 	"github.com/MustardSeedNetworks/roots/pkg/update"
 
+	"github.com/MustardSeedNetworks/stem/internal/linkspeed"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
+	"github.com/MustardSeedNetworks/stem/internal/updatepolicy"
 	"github.com/MustardSeedNetworks/stem/internal/version"
 )
 
 var errUpdateWaits = apierr.New(apierr.Conflict, "An update is waiting to be installed, so nothing new can start.",
 	"It is installed once no test and no reflector is running. Try again when Stem has restarted, "+
 		"or in 10 minutes. Settings > Updates shows the update.")
+
+// initUpdates prepares the in-place update surface over dataDir (ADR-0012).
+func (s *Server) initUpdates(creds credentials) error {
+	s.runGuard = update.NewRunGuard(s.dataDir)
+	s.stateTrust = creds.trust
+	s.runsFreeSince = time.Now()
+	s.linkSpeeds = linkspeed.NewStore(s.dataDir, s.stateTrust)
+	s.startUpdate = updatepolicy.StartTrigger
+	updates, err := newUpdateChecker(s.dataDir, creds.manager.Claimed)
+	s.updates = updates
+	return err
+}
 
 // updateWaits reports whether an update waits for the runs to end. Nothing new
 // starts then, so that one run after the other cannot hold it back. A request

@@ -5,13 +5,12 @@ package hostready
 import (
 	"os"
 	"path/filepath"
-	"runtime"
 	"strconv"
 	"strings"
-	"unsafe"
 
 	"golang.org/x/sys/unix"
 
+	"github.com/MustardSeedNetworks/stem/internal/ethtool"
 	"github.com/MustardSeedNetworks/stem/internal/packetpath"
 )
 
@@ -99,30 +98,11 @@ type ethtoolCoalesce struct {
 	_            [21]uint32
 }
 
-type ifreqData struct {
-	name [unix.IFNAMSIZ]byte
-	data unsafe.Pointer
-	_    [24 - unsafe.Sizeof(uintptr(0))]byte
-}
-
 // rxCoalesceUs reads an interface's rx-usecs with ETHTOOL_GCOALESCE, which
 // needs no privilege. Drivers without coalescing refuse it.
 func rxCoalesceUs(name string) (int, bool) {
-	if len(name) >= unix.IFNAMSIZ {
-		return 0, false
-	}
-	fd, err := unix.Socket(unix.AF_INET, unix.SOCK_DGRAM|unix.SOCK_CLOEXEC, 0)
-	if err != nil {
-		return 0, false
-	}
-	defer unix.Close(fd)
-
 	coalesce := ethtoolCoalesce{cmd: unix.ETHTOOL_GCOALESCE}
-	req := ifreqData{data: unsafe.Pointer(&coalesce)}
-	copy(req.name[:], name)
-	_, _, errno := unix.Syscall(unix.SYS_IOCTL, uintptr(fd), unix.SIOCETHTOOL, uintptr(unsafe.Pointer(&req)))
-	runtime.KeepAlive(&coalesce)
-	if errno != 0 {
+	if err := ethtool.Do(name, &coalesce); err != nil {
 		return 0, false
 	}
 	return int(coalesce.rxCoalesceUs), true

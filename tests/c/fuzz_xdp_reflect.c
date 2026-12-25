@@ -75,7 +75,6 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
                             .reflect_mode      = (reflect_mode_t)(control % 3),
                             .sig_filter        = (sig_filter_t)((control >> 2) % 9),
                             .software_checksum = (control & 0x40) != 0,
-                            .filter_dst_mac    = (control & 0x80) != 0,
                             .filter_oui        = (flags & 0x01) != 0,
                             .oui = {NETALLY_OUI_BYTE0, NETALLY_OUI_BYTE1, NETALLY_OUI_BYTE2}};
     memcpy(c.mac, "\x02\x00\x00\x00\x00\x01", 6);
@@ -99,6 +98,9 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
         return 0;
     }
     memcpy(sent, data + 2, len);
+    if ((control & 0x80) != 0) { /* Only frames to the reflector get past the first checks. */
+        memcpy(sent, c.mac, sizeof(c.mac));
+    }
     if ((flags & 0x04) != 0) {
         stamp_session_frame(sent, len, &c);
     }

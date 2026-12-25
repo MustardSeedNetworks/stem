@@ -121,7 +121,7 @@ static int init_xsk(const reflector_ctx_t *rctx, worker_ctx_t *wctx)
     const stem_xsk_prog_t *prog = &pctx->xsk_prog;
     if (wctx->queue_id == 0) {
         ret = stem_xsk_prog_attach(&pctx->xsk_prog, cfg->ifindex, (uint32_t)rctx->num_workers,
-                                   cfg->ito_port, &wctx->xdp_failure);
+                                   cfg->ito_port, cfg->mac, &wctx->xdp_failure);
         if (ret) {
             return ret;
         }

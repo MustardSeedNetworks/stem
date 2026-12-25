@@ -98,6 +98,20 @@ static int ignore_outgoing_packets(int fd)
     return setsockopt(fd, SOL_PACKET, PACKET_IGNORE_OUTGOING, &enabled, sizeof(enabled));
 }
 
+/* Keep frames to another host, which a promiscuous port receives, out of the ring. */
+static int ignore_other_hosts(int fd)
+{
+    const struct sock_filter code[] = {
+        BPF_STMT(BPF_LD | BPF_B | BPF_ABS, (uint32_t)(SKF_AD_OFF + SKF_AD_PKTTYPE)),
+        BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, PACKET_OTHERHOST, 0, 1),
+        BPF_STMT(BPF_RET | BPF_K, 0),
+        BPF_STMT(BPF_RET | BPF_K, UINT32_MAX),
+    };
+    const struct sock_fprog filter = {.len    = sizeof(code) / sizeof(code[0]),
+                                      .filter = (struct sock_filter *)code};
+    return setsockopt(fd, SOL_SOCKET, SO_ATTACH_FILTER, &filter, sizeof(filter));
+}
+
 int packet_platform_set_guard_port(worker_ctx_t *wctx, uint16_t port)
 {
     struct platform_ctx *pctx = wctx->pctx;
@@ -267,7 +281,9 @@ int packet_platform_init(const reflector_ctx_t *rctx, worker_ctx_t *wctx)
     pctx->udp_guard_fd = -1;
 
     /* Create AF_PACKET socket */
-    pctx->sock_fd = socket(AF_PACKET, SOCK_RAW, htons(ETH_P_ALL));
+    /* Without a protocol it receives nothing before the bind below: not from the other
+     * interfaces, nor what the filter keeps out. */
+    pctx->sock_fd = socket(AF_PACKET, SOCK_RAW, 0);
     if (pctx->sock_fd < 0) {
         int err = errno;
         reflector_log(LOG_ERROR, "Failed to create AF_PACKET socket: %s", stem_strerror(err));
@@ -276,6 +292,13 @@ int packet_platform_init(const reflector_ctx_t *rctx, worker_ctx_t *wctx)
     if (ignore_outgoing_packets(pctx->sock_fd) < 0) {
         int err = errno;
         reflector_log(LOG_ERROR, "Failed to suppress outgoing packet capture: %s",
+                      stem_strerror(err));
+        return packet_platform_init_fail(wctx, err);
+    }
+
+    if (ignore_other_hosts(pctx->sock_fd) < 0) {
+        int err = errno;
+        reflector_log(LOG_ERROR, "Failed to filter out frames to other hosts: %s",
                       stem_strerror(err));
         return packet_platform_init_fail(wctx, err);
     }

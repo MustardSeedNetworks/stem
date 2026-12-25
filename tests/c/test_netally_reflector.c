@@ -14,6 +14,10 @@
 
 static int failures = 0;
 
+#define REFLECTOR_MAC {0x02, 0, 0, 0, 0, 1}
+static const reflector_config_t reflector = {
+    .mac = REFLECTOR_MAC, .ito_port = ITO_UDP_PORT, .sig_filter = SIG_FILTER_ALL};
+
 static void check_bytes(const char *name, const uint8_t *got, const uint8_t *want, size_t len)
 {
     if (memcmp(got, want, len) != 0) {
@@ -24,7 +28,7 @@ static void check_bytes(const char *name, const uint8_t *got, const uint8_t *wan
 
 static void build_probe(uint8_t frame[FRAME_LEN])
 {
-    const uint8_t reflector_mac[6] = {0x02, 0, 0, 0, 0, 1};
+    const uint8_t reflector_mac[6] = REFLECTOR_MAC;
     const uint8_t tester_mac[6]    = {0x00, 0xc0, 0x17, 0x57, 0x01, 0x7c};
     const uint8_t tester_ip[4]     = {10, 44, 10, 183};
     const uint8_t reflector_ip[4]  = {10, 44, 40, 23};
@@ -101,8 +105,7 @@ static void test_netally_rejects_truncated_ipv4_options(void)
     build_probe(frame);
     frame[IPV4_OFFSET] = 0x4f;
 
-    reflector_config_t config = {0};
-    config.ito_port           = ITO_UDP_PORT;
+    reflector_config_t config = reflector;
     config.sig_filter         = SIG_FILTER_ITO;
 
     if (is_ito_packet(frame, sizeof(frame), &config)) {
@@ -118,8 +121,7 @@ static void test_individual_ito_signature_filters(void)
     uint8_t frame[FRAME_LEN];
     build_probe(frame);
 
-    reflector_config_t config = {0};
-    config.ito_port           = ITO_UDP_PORT;
+    reflector_config_t config = reflector;
     config.sig_filter         = SIG_FILTER_PROBEOT;
     if (!is_ito_packet(frame, sizeof(frame), &config)) {
         fprintf(stderr, "FAIL: PROBEOT filter rejected PROBEOT packet\n");
@@ -142,8 +144,7 @@ static void test_rfc2544_minimum_frame_signature(void)
         frame[UDP_OFFSET + UDP_HDR_LEN + i] = (uint8_t)RFC2544_SIGNATURE[i];
     }
 
-    reflector_config_t config = {0};
-    config.ito_port           = ITO_UDP_PORT;
+    reflector_config_t config = reflector;
     config.sig_filter         = SIG_FILTER_RFC2544;
     if (!is_ito_packet(frame, RFC2544_PACKET_LEN, &config)) {
         fprintf(stderr, "FAIL: RFC 2544 filter rejected the minimum frame\n");
@@ -172,8 +173,7 @@ static void test_reflects_every_test_master_signature(void)
         memcpy(payload, signatures[s], strlen(signatures[s]));
 
         for (size_t f = 0; f < sizeof(filters) / sizeof(filters[0]); f++) {
-            reflector_config_t config = {0};
-            config.ito_port           = ITO_UDP_PORT;
+            reflector_config_t config = reflector;
             config.sig_filter         = filters[f];
             if (!is_ito_packet(frame, sizeof(frame), &config)) {
                 fprintf(stderr, "FAIL: filter %d rejected test master signature '%s'\n",
@@ -201,8 +201,8 @@ static void test_the_answer_keeps_the_vlan_tag(void)
     const reflect_mode_t     modes[]   = {REFLECT_MODE_MAC, REFLECT_MODE_MAC_IP, REFLECT_MODE_ALL};
     for (size_t i = 0; i < 2 * 2 * 3; i++) {
         const uint8_t     *tag    = tags[i % 2];
-        reflector_config_t config = {
-            .ito_port = ITO_UDP_PORT, .sig_filter = SIG_FILTER_ALL, .reflect_mode = modes[i / 4]};
+        reflector_config_t config = reflector;
+        config.reflect_mode       = modes[i / 4];
         uint8_t plain[FRAME_LEN];
         build_probe(plain);
         plain[UDP_OFFSET + 5] = FRAME_LEN - UDP_OFFSET;
@@ -237,11 +237,9 @@ static void test_the_answer_keeps_the_vlan_tag(void)
 static void test_tagged_frames_left_alone(void)
 {
     static const uint8_t tag[4] = {0x81, 0x00, 0x00, 0x64};
-    reflector_config_t   config = {
-          .ito_port = ITO_UDP_PORT, .sig_filter = SIG_FILTER_ALL, .reflect_mode = REFLECT_MODE_ALL};
-    uint8_t plain[FRAME_LEN];
-    uint8_t once[FRAME_LEN + 4];
-    uint8_t twice[FRAME_LEN + 8];
+    uint8_t              plain[FRAME_LEN];
+    uint8_t              once[FRAME_LEN + 4];
+    uint8_t              twice[FRAME_LEN + 8];
     build_probe(plain);
     add_tag(once, plain, sizeof(plain), tag);
     add_tag(twice, once, sizeof(once), tag);
@@ -249,7 +247,7 @@ static void test_tagged_frames_left_alone(void)
     sig_type_t type;
 
     memcpy(before, twice, sizeof(twice));
-    if (reflect_frame(twice, sizeof(twice), &config, &type)) {
+    if (reflect_frame(twice, sizeof(twice), &reflector, &type)) {
         fprintf(stderr, "FAIL: a frame with two tags was answered\n");
         failures++;
     }
@@ -257,7 +255,7 @@ static void test_tagged_frames_left_alone(void)
 
     for (uint32_t len = 0; len < 54; len++) {
         memcpy(before, once, sizeof(once));
-        if (reflect_frame(once, len, &config, &type)) {
+        if (reflect_frame(once, len, &reflector, &type)) {
             fprintf(stderr, "FAIL: a tagged frame cut to %u bytes was answered\n", len);
             failures++;
         }
@@ -265,8 +263,27 @@ static void test_tagged_frames_left_alone(void)
     }
 }
 
+/* The port also receives what is sent to other hosts. */
+static void test_frames_to_other_hosts_left_alone(void)
+{
+    uint8_t    frame[FRAME_LEN];
+    sig_type_t type;
+    build_probe(frame);
+    frame[5] ^= 1;
+    if (reflect_frame(frame, sizeof(frame), &reflector, &type)) {
+        fprintf(stderr, "FAIL: a frame to another host was answered\n");
+        failures++;
+    }
+    frame[5] ^= 1;
+    if (!reflect_frame(frame, sizeof(frame), &reflector, &type)) {
+        fprintf(stderr, "FAIL: the same frame to the reflector was not answered\n");
+        failures++;
+    }
+}
+
 int main(void)
 {
+    test_frames_to_other_hosts_left_alone();
     test_the_answer_keeps_the_vlan_tag();
     test_tagged_frames_left_alone();
     test_netally_handshake_reflection();

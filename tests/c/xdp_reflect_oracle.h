@@ -14,6 +14,7 @@
 
 #include <errno.h>
 #include <stdint.h>
+#include <string.h>
 
 #include <linux/bpf.h>
 #include <netinet/in.h>
@@ -30,9 +31,13 @@
 #define ORACLE_MAX_FRAME 3456
 
 /* stem_xsk_prog.h's filter: unfragmented IPv4 UDP, 20-byte header, to `port`, with
- * at most one VLAN tag. */
-static inline bool oracle_xsk_filter_accepts(const uint8_t *f, uint32_t len, uint16_t port)
+ * at most one VLAN tag, to `mac` or a group address. */
+static inline bool oracle_xsk_filter_accepts(const uint8_t *f, uint32_t len, uint16_t port,
+                                             const uint8_t *mac)
 {
+    if ((f[0] & 0x01) == 0 && memcmp(f, mac, 6) != 0) {
+        return false;
+    }
     if (len >= 46 && ((f[12] == 0x81 && f[13] == 0x00) || (f[12] == 0x88 && f[13] == 0xa8))) {
         f += 4;
         len -= 4;
@@ -44,7 +49,7 @@ static inline bool oracle_xsk_filter_accepts(const uint8_t *f, uint32_t len, uin
 /* The worker's verdict in XDP terms; the frame is reflected in place on TX. */
 static inline int oracle_userspace(uint8_t *frame, uint32_t len, const reflector_config_t *config)
 {
-    if (!oracle_xsk_filter_accepts(frame, len, config->ito_port)) {
+    if (!oracle_xsk_filter_accepts(frame, len, config->ito_port, config->mac)) {
         return XDP_PASS;
     }
     sig_type_t type;

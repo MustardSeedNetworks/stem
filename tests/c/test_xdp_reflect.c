@@ -124,19 +124,31 @@ static reflector_config_t base_config(void)
 }
 
 /* Run `in` through both paths. Returns the kernel's verdict, or -1 when the
- * two disagree on the verdict or the bytes; `out` gets the kernel's frame. */
+ * two disagree on the verdict, the bytes or whether the frame counts as
+ * received: a worker counts each one that its filter hands it. `out` gets the
+ * kernel's frame. */
 static int run_both(const frame_t *in, const reflector_config_t *c, frame_t *out)
 {
     if (stem_xdp_reflect_set_config(prog, c) != 0) {
         printf("\n    set_config failed\n");
         return -1;
     }
+    struct stem_xdp_reflect_stats before;
+    struct stem_xdp_reflect_stats after;
+    if (stem_xdp_reflect_read_stats(prog, &before) != 0) {
+        return -1;
+    }
     frame_t user = *in;
     int     uv   = oracle_userspace(user.b, user.len, c);
     int     kv   = oracle_kernel(stem_xdp_reflect_prog_fd(prog), in->b, in->len, out->b, &out->len);
-    bool    same = kv == uv && out->len == user.len && memcmp(out->b, user.b, user.len) == 0;
+    if (stem_xdp_reflect_read_stats(prog, &after) != 0) {
+        return -1;
+    }
+    bool counted = after.received != before.received;
+    bool same    = kv == uv && counted == (uv != XDP_PASS) && out->len == user.len &&
+                memcmp(out->b, user.b, user.len) == 0;
     if (!same) {
-        printf("\n    kernel verdict %d, userspace %d\n", kv, uv);
+        printf("\n    kernel verdict %d, userspace %d, counted %d\n", kv, uv, counted);
         test_hexdump("kernel", out->b, out->len);
         test_hexdump("user", user.b, user.len);
         return -1;
@@ -296,14 +308,6 @@ TEST(filters)
     reflector_config_t c = base_config();
     frame_t            out;
 
-    c.filter_dst_mac = true;
-    frame_t to_other = probeot();
-    to_other.b[5]    = 0x99;
-    ASSERT_EQ(XDP_DROP, run_both(&to_other, &c, &out));
-    frame_t to_us = probeot();
-    ASSERT_EQ(XDP_TX, run_both(&to_us, &c, &out));
-
-    c                 = base_config();
     c.filter_oui      = false;
     frame_t other_oui = probeot();
     other_oui.b[6]    = 0x02;
@@ -325,8 +329,27 @@ TEST(filters)
     ASSERT_EQ(XDP_TX, run_both(&msn, &c, &out));
 }
 
+/* A promiscuous port, or one that belongs to a bridge, sees frames to other hosts:
+ * they go on to the stack, and are neither answered nor counted. */
+TEST(frames_to_other_hosts_go_on)
+{
+    reflector_config_t c        = base_config();
+    frame_t            frames[] = {probeot(), make_frame(64, RFC2544_SIGNATURE, 0),
+                                   with_tag(probeot(), 0x8100, 0xa064)};
+    c.filter_oui                = false;
+    for (size_t i = 0; i < sizeof(frames) / sizeof(frames[0]); i++) {
+        frame_t out;
+        ASSERT_EQ(XDP_TX, run_both(&frames[i], &c, &out));
+        for (size_t byte = 0; byte < sizeof(own_mac); byte++) {
+            frame_t other = frames[i];
+            other.b[byte] ^= 0x40;
+            ASSERT_EQ(XDP_PASS, run_both(&other, &c, &out));
+        }
+    }
+}
+
 /* One forged frame must not draw an answer from every reflector on a segment, so
- * neither path answers a group address, even with the address filter off. */
+ * neither path answers a group address. */
 TEST(group_addresses_are_never_answered)
 {
     static const uint8_t groups[][6] = {
@@ -337,7 +360,6 @@ TEST(group_addresses_are_never_answered)
     };
     for (size_t i = 0; i < sizeof(groups) / sizeof(groups[0]); i++) {
         reflector_config_t c = base_config();
-        c.filter_dst_mac     = false;
         c.sig_filter         = SIG_FILTER_ALL;
         frame_t frames[]     = {probeot(), make_frame(64, RFC2544_SIGNATURE, 0)};
         for (size_t f = 0; f < sizeof(frames) / sizeof(frames[0]); f++) {
@@ -540,7 +562,6 @@ TEST(seeded_differential_sweep)
         c.reflect_mode       = (reflect_mode_t)(r % 3);
         c.sig_filter         = (sig_filter_t)((r >> 2) % 9);
         c.software_checksum  = (r >> 6) & 1;
-        c.filter_dst_mac     = (r >> 7) & 1;
         c.filter_oui         = (r >> 8) & 1;
 
         uint32_t    s       = (r >> 9) % (sizeof(sigs) / sizeof(sigs[0]));
@@ -595,6 +616,7 @@ int main(int argc, char **argv)
     RUN_TEST(frames_not_answered);
     RUN_TEST(first_fragment_is_answered);
     RUN_TEST(filters);
+    RUN_TEST(frames_to_other_hosts_go_on);
     RUN_TEST(group_addresses_are_never_answered);
     RUN_TEST(broadcast_session);
     RUN_TEST(reflect_modes);

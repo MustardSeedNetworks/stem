@@ -123,20 +123,19 @@ ALWAYS_INLINE bool is_ito_packet(const uint8_t *data, uint32_t len,
         return false;
     }
 
-    /* Check destination MAC matches our interface - UNLIKELY to match (filters most traffic) */
-    if (config->filter_dst_mac) {
-        if (unlikely(memcmp(&data[ETH_DST_OFFSET], config->mac, 6) != 0)) {
-            /* cppcheck-suppress knownConditionTrueFalse ; debug_count is a
-             * thread-local that persists across calls. */
-            if (unlikely(debug_count++ < 3)) {
-                DEBUG_LOG("MAC mismatch: got %02x:%02x:%02x:%02x:%02x:%02x, want "
-                          "%02x:%02x:%02x:%02x:%02x:%02x",
-                          data[0], data[1], data[2], data[3], data[4], data[5], config->mac[0],
-                          config->mac[1], config->mac[2], config->mac[3], config->mac[4],
-                          config->mac[5]);
-            }
-            return false;
+    /* Another host's frame reaches a port that is promiscuous or belongs to a
+     * bridge. Answering it would answer in that host's place. */
+    if (unlikely(memcmp(&data[ETH_DST_OFFSET], config->mac, 6) != 0)) {
+        /* cppcheck-suppress knownConditionTrueFalse ; debug_count is a
+         * thread-local that persists across calls. */
+        if (unlikely(debug_count++ < 3)) {
+            DEBUG_LOG("MAC mismatch: got %02x:%02x:%02x:%02x:%02x:%02x, want "
+                      "%02x:%02x:%02x:%02x:%02x:%02x",
+                      data[0], data[1], data[2], data[3], data[4], data[5], config->mac[0],
+                      config->mac[1], config->mac[2], config->mac[3], config->mac[4],
+                      config->mac[5]);
         }
+        return false;
     }
 
     /* Check source MAC OUI if filtering enabled (default: NetAlly 00:c0:17) */

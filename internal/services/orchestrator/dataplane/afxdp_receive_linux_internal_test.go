@@ -17,9 +17,12 @@ import (
 
 	"golang.org/x/sys/unix"
 
+	"github.com/MustardSeedNetworks/roots/pkg/securedir"
+
 	"github.com/MustardSeedNetworks/stem/internal/packetpath"
 	"github.com/MustardSeedNetworks/stem/internal/reflector/config"
 	reflectordp "github.com/MustardSeedNetworks/stem/internal/reflector/dataplane"
+	"github.com/MustardSeedNetworks/stem/internal/vlantags"
 )
 
 const (
@@ -60,12 +63,18 @@ func newReflectedLink(t *testing.T, queues int, reflectorAFXDP bool) (*Context, 
 // startReflector runs a reflector on the veth pair's reflector end.
 func startReflector(t *testing.T, afxdp bool) *reflectordp.Dataplane {
 	t.Helper()
+	return startReflectorKeepingTags(t, afxdp, vlantags.New(t.TempDir(), securedir.Options{}))
+}
+
+func startReflectorKeepingTags(t *testing.T, afxdp bool, tags *vlantags.Keeper) *reflectordp.Dataplane {
+	t.Helper()
 	reflector, err := reflectordp.New(&config.Config{
 		Interface:       vethReflector,
 		SignatureFilter: "all",
 		Filtering:       config.FilterConfig{Port: reflectorPort},
 		Reflection:      config.ReflectConfig{Mode: "all"},
 		ForceAFPacket:   !afxdp,
+		Tags:            tags,
 	})
 	if err != nil {
 		t.Fatalf("reflector: %v", err)
