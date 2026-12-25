@@ -633,8 +633,17 @@ sudo apt purge stem
 
 # RHEL / Fedora: rpm has no purge, so after `sudo dnf remove stem`
 sudo rm -rf /etc/stem /var/lib/stem /var/log/stem
+sudo env LC_ALL=C find /var/lib -regextype posix-extended -mindepth 1 -maxdepth 1 -user 0 \
+  \( -type d -regex '.*/\.stem-(rollback|moving|updating|update-([A-Z2-7]{26}|[0-9]{1,10}|replaced-data(\.new)?)|taken-[0-9a-f]{16}-old)' \
+  -o -type f -regex '.*/\.(stem-taken-[0-9a-f]{16}|\.stem-taken-[0-9a-f]{16}\.tmp-[A-Z2-7]{26})' \) \
+  -exec grep -q / /proc/self/mountinfo \; ! -exec grep -q ' {}[/ ]' /proc/self/mountinfo \; \
+  -exec rm -rf --one-file-system --preserve-root=all {} +
 sudo userdel stem
 ```
+
+Stem refuses to be removed while an update or a rollback is unfinished, because only
+the installed version can finish it. It names the command that does, and says how to
+remove Stem anyway.
 
 The `.pkg` also puts Stem in `/Applications`, the `.deb` and `.rpm` list it in the
 app menu, and the Windows MSI gives it a Start Menu shortcut. Each runs `stem
@@ -700,6 +709,8 @@ The MSI:
 Uninstalling it (Apps > Installed apps, or `msiexec /x`) removes the
 certificate trust, the task, the firewall rule, the service and the program,
 and keeps `C:\ProgramData\stem`; `msiexec /x ... PURGE=1` removes that too.
+While an update is unfinished, uninstalling fails: run `stem update` as administrator
+first, or uninstall with `PURGE=1` to delete everything without finishing it.
 Installing a newer `.msi` upgrades in place and keeps the data. The MSI is not
 yet code-signed, so SmartScreen warns before it runs. Windows arm64 ships only
 the `.zip`, which holds `stem.exe` and does not

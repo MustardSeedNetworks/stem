@@ -88,6 +88,7 @@ func updateCmd(args []string) error {
 		mode, source string
 		scheduled    bool
 		settle       bool
+		unfinished   bool
 	)
 	fs.StringVar(&mode, "mode", "",
 		`Set the update mode: "off", "check" (check and notify) or "automatic" (install unattended)`)
@@ -97,6 +98,12 @@ func updateCmd(args []string) error {
 		"Run as the update triggers do: install only what is due, from the saved source")
 	fs.BoolVar(&settle, "settle", false,
 		"Run as the boot trigger does: finish an update that was cut off, and nothing else")
+	fs.BoolVar(
+		&unfinished,
+		"unfinished",
+		false,
+		"Only say whether an update or a rollback was cut off: exit 3 when one has to be finished, 4 when that cannot be told, 0 when none has",
+	)
 	fs.Usage = func() {
 		_, _ = fmt.Fprintln(os.Stderr, updateUsage)
 		fs.PrintDefaults()
@@ -116,20 +123,37 @@ func updateCmd(args []string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 	cli, err := updateCLI(os.Stdout)
+	if err != nil && unfinished {
+		err = fmt.Errorf("%w: %w", update.ErrCannotTell, err)
+	}
 	if err == nil {
 		err = cli.Run(ctx, update.Args{
-			Mode:      update.Mode(mode),
-			ModeSet:   set["mode"],
-			Source:    source,
-			SourceSet: set["source"],
-			Scheduled: scheduled,
-			Settle:    settle,
+			Mode:       update.Mode(mode),
+			ModeSet:    set["mode"],
+			Source:     source,
+			SourceSet:  set["source"],
+			Scheduled:  scheduled,
+			Settle:     settle,
+			Unfinished: unfinished,
 		})
 	}
 	if err != nil {
 		_, _ = fmt.Fprintf(os.Stderr, "stem update: %v\n", err)
 	}
-	return err
+	return updateStatus(err)
+}
+
+// updateStatus gives an unfinished update, and one that cannot be told, the exit
+// statuses the package scripts refuse a removal on.
+func updateStatus(err error) error {
+	switch {
+	case errors.Is(err, update.ErrUnfinished):
+		return withExitCode(update.ExitUnfinished, err)
+	case errors.Is(err, update.ErrCannotTell):
+		return withExitCode(update.ExitCannotTell, err)
+	default:
+		return err
+	}
 }
 
 // updateCLI is stem's update verb: roots runs it, stem supplies its data

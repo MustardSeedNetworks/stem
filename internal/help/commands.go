@@ -664,7 +664,7 @@ An update never stops a test run: an Install or Roll back request, or an
 automatic install that a run blocked, waits and runs as soon as the last run
 ends. A reflector that is the only run and has reflected nothing for a minute
 is paused for an install, and started again afterwards.`,
-		Usage: "stem update [--source SOURCE] | --mode off|check|automatic [--source SOURCE] | --scheduled | --settle",
+		Usage: "stem update [--source SOURCE] | --mode off|check|automatic [--source SOURCE] | --scheduled | --settle | --unfinished",
 		Flags: []FlagHelp{
 			{
 				Short:      "",
@@ -701,6 +701,15 @@ is paused for an install, and started again afterwards.`,
 				Required:   false,
 				TechDesc:   "Run as the boot trigger does: finish an update that was cut off, and nothing else",
 				LaymanDesc: "Finish an update that a power failure interrupted",
+			},
+			{
+				Short:      "",
+				Long:       "--unfinished",
+				Type:       TypeBoolean,
+				Default:    ValueFalse,
+				Required:   false,
+				TechDesc:   "Ask whether an update or a rollback was cut off, and change nothing: exits 3 when one was, 4 when that cannot be told, and 0 when there is none",
+				LaymanDesc: "What removing the package asks first; you do not need it by hand",
 			},
 		},
 		Examples: []Example{
