@@ -79,9 +79,10 @@ const (
 
 // run is the part of a stored result a report reads.
 type run struct {
-	Error   string `json:"error"`
-	Message string `json:"message"`
-	Steps   []step `json:"steps"`
+	Error   string    `json:"error"`
+	Message string    `json:"message"`
+	Why     *i18n.Why `json:"why"`
+	Steps   []step    `json:"steps"`
 }
 
 type step struct {
@@ -90,6 +91,7 @@ type step struct {
 	Config   map[string]map[string]any `json:"config"`
 	Error    string                    `json:"error"`
 	Failure  *i18n.Failure             `json:"failure"`
+	Hint     string                    `json:"hint"`
 	Result   *stepResult               `json:"result"`
 }
 
@@ -97,6 +99,7 @@ type stepResult struct {
 	Verdict  modtypes.Verdict  `json:"verdict"`
 	Error    string            `json:"error"`
 	Message  string            `json:"message"`
+	Why      *i18n.Why         `json:"why"`
 	Criteria modtypes.Criteria `json:"criteria"`
 	Data     json.RawMessage   `json:"data"`
 	// LinkFell is that the link became slower during the step: its figures are of two
@@ -143,7 +146,7 @@ func Build(record runstore.Record, options Options) (report.Document, error) {
 		}
 		tests = append(tests, sections...)
 	}
-	verdict, err := t.runVerdict(record.Run, cmp.Or(stored.Error, stored.Message), tests)
+	verdict, err := t.runVerdict(record.Run, said{why: stored.Why, text: cmp.Or(stored.Error, stored.Message)}, tests)
 	if err != nil {
 		return report.Document{}, err
 	}
@@ -201,7 +204,7 @@ const maxBannerReasons = 5
 // runVerdict is the report's banner. It is a pass only if the record says so,
 // the run was not cut short and every test in it passed. ended is why a run
 // that was cut short ended.
-func (t *texts) runVerdict(stored runstore.Run, ended string, tests []section) (*report.Verdict, error) {
+func (t *texts) runVerdict(stored runstore.Run, ended said, tests []section) (*report.Verdict, error) {
 	verdict := t.verdict(modtypes.Verdict(stored.Verdict), stored.Status, "")
 	if verdict.Outcome == report.Pass {
 		if stored.Status != statusCompleted ||
@@ -213,7 +216,7 @@ func (t *texts) runVerdict(stored runstore.Run, ended string, tests []section) (
 	}
 	var reasons []string
 	if stored.Status == statusStopped || stored.Status == statusCancelled {
-		reasons = append(reasons, t.recordedReason(ended))
+		reasons = append(reasons, t.reasonFor(nil, ended))
 	}
 	untold := 0
 	for _, test := range tests {

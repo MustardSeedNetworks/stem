@@ -1,5 +1,5 @@
 # Informe de prueba de red
-[inconclusive] SIN VEREDICTO | Latencia TSN de ida y vuelta: Motivo registrado por Stem, en inglés: This computer fell behind while testing, and that alone could explain the limits that were missed, so the service was not judged. This computer may be too busy: close other programs, use larger frames or use a faster computer, then run the test again.
+[inconclusive] SIN VEREDICTO | Latencia TSN de ida y vuelta: Este equipo se retrasó durante la prueba y eso por sí solo podría explicar los límites incumplidos, por lo que el servicio no se evaluó. Puede que este equipo esté demasiado ocupado: cierre otros programas, use tramas más grandes o un equipo más rápido y repita la prueba.
 
 ## Resumen
 
@@ -29,7 +29,7 @@ ID de la ejecución: run-1
 No se comprobó la velocidad del enlace en el extremo remoto.
 
 ## Latencia TSN de ida y vuelta
-[inconclusive] SIN VEREDICTO | Motivo registrado por Stem, en inglés: This computer fell behind while testing, and that alone could explain the limits that were missed, so the service was not judged. This computer may be too busy: close other programs, use larger frames or use a faster computer, then run the test again.
+[inconclusive] SIN VEREDICTO | Este equipo se retrasó durante la prueba y eso por sí solo podría explicar los límites incumplidos, por lo que el servicio no se evaluó. Puede que este equipo esté demasiado ocupado: cierre otros programas, use tramas más grandes o un equipo más rápido y repita la prueba.
 Método: Un flujo a la mitad de la tasa de línea.
 Aprobado o fallido: Se aprueba cuando el retardo máximo, la desviación media y la pérdida están dentro de sus límites.
 Norma: Ninguna.
@@ -67,7 +67,7 @@ Cada retardo es de ida y vuelta, y cada pérdida puede ocurrir en la ida o en la
 ## Firma
 Firmado por: El equipo que guarda el registro de la ejecución
 Huella de la clave (SHA-256): AA:BB:CC
-Registro de la ejecución (SHA-256): b31e13b56771e6285be3e4698138c0ffc0708c5ef587fc1ea13e793621c2b42e
+Registro de la ejecución (SHA-256): fc555881200a2db6f78761d59f506186e8f2847761e9544f48c95d577173f2f9
 Para comprobar este archivo: stem report verify ARCHIVO
 
 La firma demuestra que este archivo no ha cambiado desde que el Stem lo firmó. No demuestra que la medición sea correcta ni quién hizo la prueba. Un lector de PDF muestra al firmante como desconocido, porque cada Stem crea su propia clave: compare la huella con la que le dé el propietario del Stem.

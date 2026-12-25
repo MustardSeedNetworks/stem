@@ -108,7 +108,7 @@ func (s *Server) cancelScheduled(id string) (bool, error) {
 	if err != nil || c.Status != campaign.Scheduled {
 		return false, nil
 	}
-	if err = s.cancelLocked(c, errCampaignCancelled.reason); err != nil {
+	if err = s.cancelLocked(c, errCampaignCancelled.end.message); err != nil {
 		return false, err
 	}
 	return true, nil
@@ -198,7 +198,7 @@ func (s *Server) startDueCampaign(id string, now time.Time) {
 		return
 	}
 	if early, ended := errors.AsType[*earlyEndError](s.campaignTokenEnded(c.APITokenID)); ended {
-		_ = s.closeScheduled(c, early.status, early.reason) // logged; looked at again after a restart
+		_ = s.closeScheduled(c, early.status, early.end.message) // logged; looked at again after a restart
 		return
 	}
 	if _, err = s.startCampaign(c); err != nil {

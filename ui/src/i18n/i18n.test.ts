@@ -20,6 +20,7 @@ describe('i18n configuration', () => {
       'common',
       'errors',
       'failures',
+      'reasons',
       'recovery',
       'security',
       'settings',

@@ -82,8 +82,8 @@ func TestTheVerdict(t *testing.T) {
 	}{
 		"every limit met":     {all, good, modtypes.VerdictPass, ""},
 		"no limits":           {Limits{}, good, modtypes.VerdictInconclusive, "none was given"},
-		"too slow":            {all, with(func(d *Direction) { d.TransferTimeRatio = 2 }), modtypes.VerdictFail, "2.00 times the ideal"},
-		"too much sent again": {all, with(func(d *Direction) { d.EfficiencyPct = 90 }), modtypes.VerdictFail, "90.00%"},
+		"too slow":            {all, with(func(d *Direction) { d.TransferTimeRatio = 2 }), modtypes.VerdictFail, "2 times the ideal"},
+		"too much sent again": {all, with(func(d *Direction) { d.EfficiencyPct = 90 }), modtypes.VerdictFail, "90%"},
 		"queues fill":         {all, with(func(d *Direction) { d.BufferDelayPct = 80 }), modtypes.VerdictFail, "buffer delay"},
 		"the computer was too slow": {
 			all, with(func(d *Direction) { d.TransferTimeRatio, d.BusyPct = 2, 40 }), modtypes.VerdictInconclusive, "40%",
@@ -115,7 +115,7 @@ func TestTheVerdict(t *testing.T) {
 			with(func(d *Direction) {
 				*d = Direction{GoodputMbps: 40, AchievableMbps: 95, TransferTimeRatio: 2.4, BDPBytes: d.BDPBytes}
 			}),
-			modtypes.VerdictFail, "2.40 times the ideal",
+			modtypes.VerdictFail, "2.4 times the ideal",
 		},
 		"the sender's buffer held TCP back": {
 			all, with(func(d *Direction) {
@@ -136,13 +136,13 @@ func TestTheVerdict(t *testing.T) {
 			all, with(func(d *Direction) {
 				d.TransferTimeRatio, d.WindowLimitedPct, d.LoadedRTTMs = 2.1, 90, 80
 			}),
-			modtypes.VerdictFail, "2.10 times the ideal",
+			modtypes.VerdictFail, "2.1 times the ideal",
 		},
 		"a slow path's queue filled a buffer that is large enough": {
 			all, with(func(d *Direction) {
 				d.TransferTimeRatio, d.BufferLimitedPct, d.LoadedRTTMs = 2.1, 90, 80
 			}),
-			modtypes.VerdictFail, "2.10 times the ideal",
+			modtypes.VerdictFail, "2.1 times the ideal",
 		},
 		"the sender's buffer is as large as it gets": { // Linux counts no time for it
 			all, with(func(d *Direction) {
@@ -153,7 +153,7 @@ func TestTheVerdict(t *testing.T) {
 		},
 		"the sender's buffer is small and still growing": {
 			all, with(func(d *Direction) { d.TransferTimeRatio, d.SendBufferBytes = 4.2, 65_536 }),
-			modtypes.VerdictFail, "4.20 times the ideal",
+			modtypes.VerdictFail, "4.2 times the ideal",
 		},
 		"only half of the buffer is data": {
 			all, with(func(d *Direction) {
@@ -168,11 +168,11 @@ func TestTheVerdict(t *testing.T) {
 				d.AchievableMbps, d.GoodputMbps, d.TransferTimeRatio, d.LoadedRTTMs = 188, 89, 2.1, 219
 				d.SendBufferBytes, d.SendBufferAtLimit = 4_194_304, true
 			}),
-			modtypes.VerdictFail, "2.10 times the ideal",
+			modtypes.VerdictFail, "2.1 times the ideal",
 		},
 		"the buffer explains only a part of it": {
 			all, with(func(d *Direction) { d.TransferTimeRatio, d.BufferLimitedPct, d.SendBufferBytes = 3, 20, 60_000 }), modtypes.VerdictFail,
-			"3.00 times the ideal",
+			"3 times the ideal",
 		},
 		"the buffer held TCP back and the path lost data": {
 			all, with(func(d *Direction) { d.TransferTimeRatio, d.BufferLimitedPct, d.EfficiencyPct = 2, 98, 90 }),
@@ -184,7 +184,7 @@ func TestTheVerdict(t *testing.T) {
 			r := &Result{BaselineRTTMs: 10, Upstream: good, Downstream: tc.down, Limits: tc.limits}
 			r.mark()
 			got := r.Judge()
-			if got.Verdict != tc.want || !strings.Contains(got.Reason, tc.reason) {
+			if got.Verdict != tc.want || !strings.Contains(got.Reason.String(), tc.reason) {
 				t.Errorf("judged %q %q, want %q with %q", got.Verdict, got.Reason, tc.want, tc.reason)
 			}
 		})

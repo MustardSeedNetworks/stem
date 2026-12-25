@@ -149,7 +149,7 @@ func (s *Server) runPlanFailed(runID uint64) {
 		step.Status = stepFailed
 		fault := failed(i18n.InternalFault.Failure())
 		step.Error, step.Failure = fault.Message, fault.Failure
-		step.Result = stepResponse(*step, modtypes.VerdictError, step.Error, nil)
+		step.Result = stepResponse(*step, &modtypes.Result{Verdict: modtypes.VerdictError, Reason: step.Error})
 		s.runPlan.StepElapsedSec = int64(time.Since(s.runPlan.StepStarted).Seconds())
 	}
 	for later := current + 1; later < len(s.runPlan.Steps); later++ {
@@ -280,7 +280,7 @@ func (s *Server) measureStep(
 		if result == nil {
 			return nil, execErr
 		}
-		response := stepResponse(step, result.Verdict, result.Reason, measured(result.Data))
+		response := stepResponse(step, result)
 		response.Criteria, response.VLAN, response.DSCP = result.Criteria, result.VLAN, result.DSCP
 		return response, execErr
 	}
@@ -379,6 +379,7 @@ type frameSizeResults struct {
 	// reach it gave.
 	worst  modtypes.Verdict
 	reason string
+	why    *i18n.Why
 	// criteria are the same for every size.
 	criteria modtypes.Criteria
 }
@@ -412,12 +413,27 @@ func (r *frameSizeResults) add(run frameRun, result *modtypes.Result) {
 	}
 	if overall := modtypes.OverallVerdict(r.worst, row.Verdict); overall != r.worst {
 		r.worst = overall
-		r.reason = run.name() + ": " + cmp.Or(result.Reason, "the test returned no verdict")
+		r.because(run, result)
 	}
 }
 
+// because keeps why the result of run is what the step's verdict goes by.
+func (r *frameSizeResults) because(run frameRun, result *modtypes.Result) {
+	why := result.Why
+	switch {
+	case why == nil && result.Reason != "":
+		r.reason, r.why = run.name()+": "+result.Reason, nil
+		return
+	case why == nil:
+		why = new(i18n.NoVerdict.Why())
+	}
+	at := *why
+	at.FrameSize, at.Mix = run.size, run.label
+	r.reason, r.why = at.String(), &at
+}
+
 func (r *frameSizeResults) response(step RunPlanStep) *TestResultResponse {
-	response := stepResponse(step, r.worst, r.reason, r.rows)
+	response := stepResponse(step, &modtypes.Result{Verdict: r.worst, Reason: r.reason, Why: r.why, Data: r.rows})
 	response.Criteria = r.criteria
 	tags, values := make([]*modtypes.TagResult, len(r.rows)), make([]*modtypes.DSCPResult, len(r.rows))
 	for i, row := range r.rows {
@@ -427,21 +443,24 @@ func (r *frameSizeResults) response(step RunPlanStep) *TestResultResponse {
 	return response
 }
 
-func stepResponse(step RunPlanStep, verdict modtypes.Verdict, reason string, data any) *TestResultResponse {
-	if verdict == "" {
-		verdict, reason = modtypes.VerdictError, "the test returned no verdict"
-	}
+func stepResponse(step RunPlanStep, result *modtypes.Result) *TestResultResponse {
 	response := &TestResultResponse{
 		Status:   statusCompleted,
 		TestType: step.TestType,
 		Module:   step.Module,
-		Verdict:  verdict,
-		Data:     data,
+		Verdict:  result.Verdict,
+		Why:      result.Why,
+		Data:     measured(result.Data),
 	}
-	if response.Verdict == modtypes.VerdictInconclusive {
-		response.Message = reason
+	if result.Verdict == "" {
+		none := i18n.NoVerdict.Why()
+		response.Verdict, response.Error, response.Why = modtypes.VerdictError, none.String(), &none
+		return response
+	}
+	if result.Verdict == modtypes.VerdictInconclusive {
+		response.Message = result.Reason
 	} else {
-		response.Error = reason
+		response.Error = result.Reason
 	}
 	return response
 }
@@ -582,7 +601,10 @@ func (s *Server) finishPlanStep(
 	switch {
 	case result == nil:
 		err = cmp.Or(err, errNoResult)
-		result = stepResponse(*step, modtypes.VerdictError, classifyRunFailure(err).Message, nil)
+		result = stepResponse(
+			*step,
+			&modtypes.Result{Verdict: modtypes.VerdictError, Reason: classifyRunFailure(err).Message},
+		)
 	case err != nil:
 		result.Verdict = modtypes.VerdictError
 	}
@@ -599,7 +621,7 @@ func (s *Server) finishPlanStep(
 		} else {
 			logCause = "test returned an unsuccessful result: " + result.Error
 			step.Error = result.Error
-			s.testError = classifyResultFailure(result.Verdict, result.Error).onVLAN(*step)
+			s.testError = classifyResultFailure(result.Verdict, result.Why).onVLAN(*step)
 			step.Failure = codeOfResult(result, s.testError.Failure)
 		}
 		for later := index + 1; later < len(s.runPlan.Steps); later++ {
@@ -650,7 +672,7 @@ func (s *Server) stopSlowerRunLocked(step *RunPlanStep, index int, result *TestR
 	message := why.Message
 	step.Failure = why.Failure
 	if result == nil {
-		result = stepResponse(*step, modtypes.VerdictInconclusive, message, nil)
+		result = stepResponse(*step, &modtypes.Result{Verdict: modtypes.VerdictInconclusive, Reason: message})
 	}
 	unjudged(result, message)
 	step.Status, step.Result = stepInconclusive, result
@@ -666,7 +688,7 @@ func (s *Server) stopSlowerRunLocked(step *RunPlanStep, index int, result *TestR
 		"suiteId", s.runPlan.ID, "testType", step.TestType, "reason", message)
 }
 
-func (s *Server) cancelRunPlanLocked(message string) {
+func (s *Server) cancelRunPlanLocked(why runEnd) {
 	if s.runPlan == nil {
 		return
 	}
@@ -680,7 +702,19 @@ func (s *Server) cancelRunPlanLocked(message string) {
 	for i := s.runPlan.Current + 1; i < len(s.runPlan.Steps); i++ {
 		s.runPlan.Steps[i].Status = stepSkipped
 	}
-	s.testResult = s.planResult(modtypes.VerdictInconclusive, message)
+	s.testResult = s.planResult(modtypes.VerdictInconclusive, why.message)
+	s.testResult.Why = why.reason
+}
+
+// runEnd is why a run was ended before its last test.
+type runEnd struct {
+	message string
+	reason  *i18n.Why // nil for one that has no code
+}
+
+func endedBy(p i18n.PlainReason) runEnd {
+	reason := p.Why()
+	return runEnd{message: reason.String(), reason: &reason}
 }
 
 func (s *Server) finishRunPlan(runID uint64) {

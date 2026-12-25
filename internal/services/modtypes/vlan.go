@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"slices"
 	"time"
+
+	"github.com/MustardSeedNetworks/stem/internal/i18n"
 )
 
 // TagBytes is what a VLAN tag takes of each frame.
@@ -168,19 +170,14 @@ func CombineTags(tags ...*TagResult) *TagResult {
 	return all
 }
 
-// change says what happened to the tag, in words an operator can read.
-func (t *TagResult) change() string {
-	switch {
-	case t.Compared == 0:
-		return "no frame came back whose VLAN tag could be compared"
-	case t.CameBack == nil:
-		return fmt.Sprintf("%d of %d frames sent on %s came back without a VLAN tag",
-			t.Changed, t.Compared, t.Sent)
-	case t.CameBackInner != nil:
-		return fmt.Sprintf("%d of %d frames sent on %s came back changed, the first with two tags: %s, then %s",
-			t.Changed, t.Compared, t.Sent, t.CameBack, t.CameBackInner)
-	default:
-		return fmt.Sprintf("%d of %d frames sent on %s came back on %s",
-			t.Changed, t.Compared, t.Sent, t.CameBack)
+// change is what happened to the tag.
+func (t *TagResult) change() i18n.Why {
+	if t.Compared == 0 {
+		return i18n.NoTagCompared.Why()
 	}
+	var back *i18n.Tag
+	if t.CameBack != nil {
+		back = &i18n.Tag{VLAN: t.CameBack.ID, Priority: t.CameBack.Priority, Service: t.CameBack.Service}
+	}
+	return i18n.TagLost(t.Changed, t.Compared, t.Sent.ID, t.Sent.Priority, back, t.CameBackInner != nil)
 }

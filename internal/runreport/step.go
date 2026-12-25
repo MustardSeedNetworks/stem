@@ -60,7 +60,7 @@ type page struct {
 	// verdict and reason are what the phase's own measurements conclude, for a
 	// step whose stored verdict covers two phases.
 	verdict modtypes.Verdict
-	reason  string
+	reason  said
 	// failure is what ended the step, by its code, if it has one.
 	failure *i18n.Failure
 	misses  []miss
@@ -70,6 +70,13 @@ type page struct {
 	gaps []gap
 	// worst is the worst result the section shows.
 	worst outcome
+}
+
+// said is why something is no pass.
+type said struct {
+	why  *i18n.Why // nil when only its text is known
+	text string    // as recorded, in English
+	size string    // the frame size it is about, as the report writes it
 }
 
 // step is the sections of one test of the run. A section says that its phase
@@ -127,11 +134,14 @@ func (t *texts) step(stored step) ([]section, error) {
 
 // concluded is the verdict the step is recorded with, and why it is not a pass.
 // A step with no result has no verdict.
-func (s step) concluded() (modtypes.Verdict, string) {
+func (s step) concluded() (modtypes.Verdict, said) {
 	if s.Result == nil {
-		return "", s.Error
+		return "", said{text: s.Error}
 	}
-	return s.Result.Verdict, cmp.Or(s.Result.Error, s.Result.Message, s.Error)
+	if s.Hint != "" { // the operating system's cause, which the result has only in raw form
+		return s.Result.Verdict, said{text: s.Error}
+	}
+	return s.Result.Verdict, said{why: s.Result.Why, text: cmp.Or(s.Result.Error, s.Result.Message, s.Error)}
 }
 
 func (s step) linkFell() bool { return s.Result != nil && s.Result.LinkFell }
@@ -247,7 +257,7 @@ func (p *page) marks(result stepResult) {
 
 // concludePartly gives its verdict to a phase that did not run at every frame
 // size. Whatever it did at the others, it is not a pass.
-func (p *page) concludePartly(verdict modtypes.Verdict, reason string, previous modtypes.Verdict) {
+func (p *page) concludePartly(verdict modtypes.Verdict, reason said, previous modtypes.Verdict) {
 	missing := p.say("reason.sizesNotRun", "sizes", p.gapNames())
 	if previous != modtypes.VerdictPass {
 		missing += " " + p.say("reason.phaseNotRun")
@@ -257,13 +267,13 @@ func (p *page) concludePartly(verdict modtypes.Verdict, reason string, previous 
 		p.section.Verdict.Reason += " " + missing
 		return
 	}
-	p.conclude(modtypes.VerdictInconclusive, "")
+	p.conclude(modtypes.VerdictInconclusive, said{})
 	p.section.Verdict.Reason = missing
 }
 
 // conclude gives the section its verdict. The reason is the limits that were
 // missed when they are known, and otherwise what the run recorded.
-func (p *page) conclude(verdict modtypes.Verdict, reason string) {
+func (p *page) conclude(verdict modtypes.Verdict, reason said) {
 	p.section.verdict = verdict
 	text := ""
 	switch {
@@ -284,19 +294,31 @@ func (p *page) conclude(verdict modtypes.Verdict, reason string) {
 	p.section.Verdict = p.texts.verdict(verdict, p.section.status, text)
 }
 
-// noCriteria is the reason recorded for every test that has no limits, common
-// enough to have a text of its own in each language.
-const noCriteria = "measured, with no acceptance criteria to judge it against"
-
-// reasonFor is what failure says in the report's language. Its values can come from another
-// device, so they are made safe to print. A failure without a code keeps the recorded text.
-func (t *texts) reasonFor(failure *i18n.Failure, recorded string) string {
+// reasonFor is what failure, or else reason, says in the report's language. Values can come
+// from another device, so they are made safe to print. What has no code, or one of a later
+// version, keeps the recorded text.
+func (t *texts) reasonFor(failure *i18n.Failure, reason said) string {
 	if failure != nil {
 		if text, err := failure.Text(t.locale); err == nil {
 			return t.stored(text.Message)
 		}
 	}
-	return t.recordedReason(recorded)
+	if reason.why == nil {
+		return t.recordedReason(reason.text)
+	}
+	why := *reason.why
+	if why.Is(i18n.NoCriteria) {
+		// That holds at every size.
+		why.FrameSize, why.Mix, reason.size = 0, "", ""
+	}
+	text, err := why.Text(t.locale)
+	if err != nil {
+		return t.recordedReason(reason.text)
+	}
+	if reason.size != "" {
+		text = reason.size + ": " + text
+	}
+	return sentence(t.stored(text))
 }
 
 // nextStep adds what to do about failure to its text.
@@ -314,9 +336,6 @@ func (t *texts) recordedReason(reason string) string {
 	if reason == "" {
 		return t.say("reason.none")
 	}
-	if _, after, sized := strings.Cut(reason, ": "); reason == noCriteria || sized && after == noCriteria {
-		return t.say("reason.noCriteria")
-	}
 	return t.say("reason.recorded", "reason", sentence(t.stored(reason)))
 }
 
@@ -325,10 +344,7 @@ func (p *page) judge(size string, measured modtypes.Judged) {
 	judgement := measured.Judge()
 	overall := modtypes.OverallVerdict(p.verdict, judgement.Verdict)
 	if overall != p.verdict {
-		p.verdict, p.reason = overall, judgement.Reason
-		if size != "" {
-			p.reason = size + ": " + judgement.Reason
-		}
+		p.verdict, p.reason = overall, said{why: &judgement.Reason, size: size}
 	}
 }
 

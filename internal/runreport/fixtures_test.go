@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/MustardSeedNetworks/stem/internal/api"
+	"github.com/MustardSeedNetworks/stem/internal/i18n"
 	"github.com/MustardSeedNetworks/stem/internal/linkspeed"
 	"github.com/MustardSeedNetworks/stem/internal/packetpath"
 	"github.com/MustardSeedNetworks/stem/internal/runstore"
@@ -69,8 +70,9 @@ type sized struct {
 	Mix          string           `json:"mix,omitempty"`
 	AvgFrameSize float64          `json:"avgFrameSize,omitempty"`
 	Verdict      modtypes.Verdict `json:"verdict"`
-	Reason       string           `json:"reason,omitempty"`
 	Data         any              `json:"data"`
+
+	why *i18n.Why
 }
 
 // measured is one test of a run. Its verdict and reason are what the
@@ -85,7 +87,7 @@ type measured struct {
 
 func size(bytes uint32, data modtypes.Judged) sized {
 	judgement := data.Judge()
-	return sized{FrameSize: bytes, Verdict: judgement.Verdict, Reason: judgement.Reason, Data: data}
+	return sized{FrameSize: bytes, Verdict: judgement.Verdict, why: &judgement.Reason, Data: data}
 }
 
 func (m measured) step(t *testing.T) api.RunPlanStep {
@@ -94,15 +96,16 @@ func (m measured) step(t *testing.T) api.RunPlanStep {
 	if module == nil {
 		t.Fatalf("no module runs %s", m.testType)
 	}
-	verdict, reason, data := modtypes.VerdictPass, "", any(m.data)
+	verdict, data := modtypes.VerdictPass, any(m.data)
+	var why *i18n.Why
 	if m.data != nil {
 		judgement := m.data.Judge()
-		verdict, reason = judgement.Verdict, judgement.Reason
+		verdict, why = judgement.Verdict, &judgement.Reason
 	} else {
 		data = m.sizes
 		for _, row := range m.sizes {
 			if overall := modtypes.OverallVerdict(verdict, row.Verdict); overall != verdict {
-				verdict, reason = overall, row.Reason
+				verdict, why = overall, row.why
 			}
 		}
 	}
@@ -112,7 +115,10 @@ func (m measured) step(t *testing.T) api.RunPlanStep {
 		PacketPath:      &packetpath.PacketPath{Path: packetpath.PathXDP},
 		FarEndUnchecked: !certify.NeedsPairing(m.testType),
 	}
-	status := "passed"
+	status, reason := "passed", ""
+	if verdict != modtypes.VerdictPass {
+		result.Why, reason = why, why.String()
+	}
 	switch verdict {
 	case modtypes.VerdictPass, modtypes.VerdictNotJudged:
 	case modtypes.VerdictInconclusive:

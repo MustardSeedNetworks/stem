@@ -9,6 +9,13 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 )
 
+const (
+	noCriteria     = "measured, with no acceptance criteria to judge it against"
+	criteriaNotMet = "the service did not meet its acceptance criteria"
+	// busyAdvice ends the reason of every run this computer could not drive.
+	busyAdvice = "then run the test again"
+)
+
 // A run this computer could not drive says nothing about the device, so its
 // reason has to tell the operator what to do about the computer.
 func TestARunThisComputerLimitedSaysWhatToDo(t *testing.T) {
@@ -22,8 +29,8 @@ func TestARunThisComputerLimitedSaysWhatToDo(t *testing.T) {
 		"reset":    (&ResetResultCLI{GeneratorLimited: true}).Judge(),
 	}
 	for name, got := range limited {
-		if got.Verdict != modtypes.VerdictInconclusive || !strings.HasSuffix(got.Reason, adviceBusy) {
-			t.Errorf("%s: %s: %q, want inconclusive and ending %q", name, got.Verdict, got.Reason, adviceBusy)
+		if got.Verdict != modtypes.VerdictInconclusive || !strings.HasSuffix(got.Reason.String(), busyAdvice) {
+			t.Errorf("%s: %s: %q, want inconclusive and ending %q", name, got.Verdict, got.Reason.String(), busyAdvice)
 		}
 	}
 }
@@ -31,7 +38,7 @@ func TestARunThisComputerLimitedSaysWhatToDo(t *testing.T) {
 // A step that stood still needs other advice than one from a slow computer, and says
 // when its repeat fell short as well.
 func TestAStreamSentTooSlowlySaysWhy(t *testing.T) {
-	const at = "this computer sent 9.88 Mbps of the 10.00 Mbps target"
+	const at = "this computer sent 9.88 Mbps of the 10 Mbps target"
 	first := &FirstAttempt{OfferedRateMbps: 9.8}
 	step := func(change func(*Y1564StepResult)) *Y1564ConfigResult {
 		r := &Y1564ConfigResult{}
@@ -53,7 +60,8 @@ func TestAStreamSentTooSlowlySaysWhy(t *testing.T) {
 	}{
 		"slow": {
 			step(short), modtypes.VerdictInconclusive,
-			at + "; the service met its limits at that rate, but was not tested at its target" + adviceBusy,
+			at + "; the service met its limits at that rate, but was not tested at its target. " +
+				"This computer may be too busy: close other programs, use larger frames or use a faster computer, " + busyAdvice,
 		},
 		"stopped, twice": {
 			step(func(s *Y1564StepResult) {
@@ -66,7 +74,7 @@ func TestAStreamSentTooSlowlySaysWhy(t *testing.T) {
 		},
 		"stopped once": {step(func(s *Y1564StepResult) { s.FirstAttempt = first }), modtypes.VerdictPass, ""},
 	} {
-		if got := tt.run.Judge(); got.Verdict != tt.want || got.Reason != tt.reason {
+		if got := tt.run.Judge(); got.Verdict != tt.want || got.Reason.String() != tt.reason {
 			t.Errorf("%s: %s: %q, want %s: %q", name, got.Verdict, got.Reason, tt.want, tt.reason)
 		}
 	}
@@ -131,7 +139,7 @@ func TestAMissThisComputerExplainsIsInconclusive(t *testing.T) {
 			if got.Verdict != tc.want {
 				t.Fatalf("judged %q %q, want %q", got.Verdict, got.Reason, tc.want)
 			}
-			if tc.want == explained && !strings.HasSuffix(got.Reason, adviceBusy) {
+			if tc.want == explained && !strings.HasSuffix(got.Reason.String(), busyAdvice) {
 				t.Errorf("reason %q does not say what to do", got.Reason)
 			}
 		})
@@ -155,15 +163,15 @@ func TestALossCurveSaysWhatThisComputerSpoiled(t *testing.T) {
 		rows   FrameLossResults
 		reason string
 	}{
-		"clean":     {FrameLossResults{row(100, 99, 40, 0), row(50, 50, 0, 0)}, reasonNoCriteria},
+		"clean":     {FrameLossResults{row(100, 99, 40, 0), row(50, 50, 0, 0)}, noCriteria},
 		"spoiled":   {FrameLossResults{row(100, 99, 40, 3), row(50, 50, 0, 0)}, "at 1 of the 2 rates this computer could have"},
 		"sent less": {FrameLossResults{row(100, 40, 0, 0), row(50, 40, 0, 0)}, "at 2 of the 2 rates this computer sent less"},
 	} {
 		got := tc.rows.Judge()
-		if got.Verdict != modtypes.VerdictInconclusive || !strings.Contains(got.Reason, tc.reason) {
+		if got.Verdict != modtypes.VerdictInconclusive || !strings.Contains(got.Reason.String(), tc.reason) {
 			t.Errorf("%s: judged %q %q, want %q", name, got.Verdict, got.Reason, tc.reason)
 		}
-		if name != "clean" && !strings.HasSuffix(got.Reason, adviceBusy) {
+		if name != "clean" && !strings.HasSuffix(got.Reason.String(), busyAdvice) {
 			t.Errorf("%s: %q does not say what to do", name, got.Reason)
 		}
 	}

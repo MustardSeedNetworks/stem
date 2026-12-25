@@ -42,7 +42,7 @@ func TestOutageTestsReportAFigureOrWhyNot(t *testing.T) {
 		want   modtypes.Verdict
 		reason string
 	}{
-		{"burst", burst(func(*BackToBackResultCLI) {}), modtypes.VerdictInconclusive, reasonNoCriteria},
+		{"burst", burst(func(*BackToBackResultCLI) {}), modtypes.VerdictInconclusive, noCriteria},
 		{
 			"burst, slow master",
 			burst(func(r *BackToBackResultCLI) { r.GeneratorLimited, r.LineSharePct = true, 41.2 }),
@@ -50,7 +50,7 @@ func TestOutageTestsReportAFigureOrWhyNot(t *testing.T) {
 		},
 		{
 			"burst, some sent again", burst(func(r *BackToBackResultCLI) { r.BurstsResent = 3 }),
-			modtypes.VerdictInconclusive, "this computer paused during 3 bursts, which were sent again",
+			modtypes.VerdictInconclusive, "bursts sent again because this computer paused during them: 3",
 		},
 		{
 			"burst, silent peer", burst(func(r *BackToBackResultCLI) { r.FramesReceived = 0 }),
@@ -60,7 +60,7 @@ func TestOutageTestsReportAFigureOrWhyNot(t *testing.T) {
 			"burst, own drops", burst(func(r *BackToBackResultCLI) { r.HostDrops = 7 }),
 			modtypes.VerdictInconclusive, "this computer dropped 7",
 		},
-		{"recovery", recovery(func(*RecoveryResultCLI) {}), modtypes.VerdictInconclusive, reasonNoCriteria},
+		{"recovery", recovery(func(*RecoveryResultCLI) {}), modtypes.VerdictInconclusive, noCriteria},
 		{
 			"recovery, line-rate device",
 			recovery(func(r *RecoveryResultCLI) { r.ThroughputPct, r.OverloadRatePct = 100, 100 }),
@@ -72,13 +72,13 @@ func TestOutageTestsReportAFigureOrWhyNot(t *testing.T) {
 		},
 		{
 			"recovery, still losing", recovery(func(r *RecoveryResultCLI) { r.Unrecovered = 2 }),
-			modtypes.VerdictInconclusive, "in 2 of 3 trials the device was still losing frames 60 seconds",
+			modtypes.VerdictInconclusive, "still losing frames 60 seconds after the rate dropped: 2 of 3",
 		},
 		{
 			"recovery, no throughput", recovery(func(r *RecoveryResultCLI) { r.ThroughputPct = 0 }),
 			modtypes.VerdictError, ErrThroughputNoPassingRate.Error(),
 		},
-		{"reset", reset(func(*ResetResultCLI) {}), modtypes.VerdictInconclusive, reasonNoCriteria},
+		{"reset", reset(func(*ResetResultCLI) {}), modtypes.VerdictInconclusive, noCriteria},
 		{
 			"reset, none seen", reset(func(r *ResetResultCLI) { r.ResetSeen = false }),
 			modtypes.VerdictInconclusive, "no reset was seen",
@@ -94,7 +94,7 @@ func TestOutageTestsReportAFigureOrWhyNot(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got := tc.result.Judge()
-			if got.Verdict != tc.want || !strings.Contains(got.Reason, tc.reason) {
+			if got.Verdict != tc.want || !strings.Contains(got.Reason.String(), tc.reason) {
 				t.Errorf("judged %q %q, want %q %q", got.Verdict, got.Reason, tc.want, tc.reason)
 			}
 		})

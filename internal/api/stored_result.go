@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"regexp"
 
+	"github.com/MustardSeedNetworks/stem/internal/i18n"
 	"github.com/MustardSeedNetworks/stem/internal/runstore"
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 )
@@ -15,11 +16,6 @@ import (
 // passFlag names the pass or fail fields that a measurement held before each limit
 // had a mark.
 var passFlag = regexp.MustCompile(`(?i)pass(ed)?$`)
-
-// judgedBefore is why the verdict of a run without limit marks is not shown.
-func judgedBefore(run runstore.Run) string {
-	return "recorded by Stem " + run.StemVersion + ", before limits were judged this way; run the test again"
-}
 
 // wasJudged is whether verdict says how a test did. An error says that there was none.
 func wasJudged(verdict string) bool {
@@ -37,7 +33,10 @@ func withoutOldVerdict(run runstore.Run) runstore.Run {
 	if run.LimitMarks || !wasJudged(run.Verdict) || run.Status == statusStopped || run.Status == statusCancelled {
 		return run
 	}
-	run.Status, run.Verdict, run.Error = statusCompleted, string(modtypes.VerdictNotJudged), judgedBefore(run)
+	why := failed(i18n.RecordedBy(run.StemVersion))
+	run.Status, run.Verdict, run.Error, run.Failure = statusCompleted, string(
+		modtypes.VerdictNotJudged,
+	), why.Message, why.Failure
 	return run
 }
 
@@ -66,23 +65,23 @@ func withoutOldVerdicts(record runstore.Record) (json.RawMessage, error) {
 	if err := decoder.Decode(&result); err != nil {
 		return nil, err
 	}
-	why := judgedBefore(record.Run)
+	why := failed(i18n.RecordedBy(record.Run.StemVersion))
 	if shown := withoutOldVerdict(record.Run); shown.Verdict != record.Verdict {
-		unjudge(result, "message", why)
+		unjudge(result, "message", why.Message)
 		result["status"] = shown.Status
 	}
 	steps, _ := result["steps"].([]any)
 	for _, item := range steps {
 		step, _ := item.(map[string]any)
 		stepResult, _ := step["result"].(map[string]any)
-		if unjudge(stepResult, "message", why) {
-			step["status"] = stepNotJudged
+		if unjudge(stepResult, "message", why.Message) {
+			step["status"], step["failure"] = stepNotJudged, why.Failure
 			delete(step, "error")
 		}
 		rows, _ := stepResult["data"].([]any)
 		for _, row := range rows {
 			size, _ := row.(map[string]any)
-			unjudge(size, "reason", why)
+			unjudge(size, "reason", why.Message)
 		}
 	}
 	dropPassFlags(result)

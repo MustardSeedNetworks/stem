@@ -1,5 +1,5 @@
 # Network test report
-[inconclusive] INCONCLUSIVE | Y.1564 service performance: This computer sent 93.50 Mbps of the 100.00 Mbps target; the service met its limits at that rate, but was not tested at its target. This computer may be too busy: close other programs, use larger frames or use a faster computer, then run the test again.
+[inconclusive] INCONCLUSIVE | Y.1564 service performance: This computer sent 93.5 Mbps of the 100 Mbps target; the service met its limits at that rate, but was not tested at its target. This computer may be too busy: close other programs, use larger frames or use a faster computer, then run the test again.
 
 ## Summary
 
@@ -29,7 +29,7 @@ Run ID: run-1
 The far end's link speed was not checked.
 
 ## Y.1564 service performance
-[inconclusive] INCONCLUSIVE | This computer sent 93.50 Mbps of the 100.00 Mbps target; the service met its limits at that rate, but was not tested at its target. This computer may be too busy: close other programs, use larger frames or use a faster computer, then run the test again.
+[inconclusive] INCONCLUSIVE | This computer sent 93.5 Mbps of the 100 Mbps target; the service met its limits at that rate, but was not tested at its target. This computer may be too busy: close other programs, use larger frames or use a faster computer, then run the test again.
 Method: One stream at the CIR for the time you set.
 Pass or fail: Passes when the run is within your FLR, FD and FDV limits.
 Standard: ITU-T Y.1564 (02/2016) clause 8, service performance test.
@@ -60,7 +60,7 @@ Every delay is a round trip, and every loss may be on the way out or on the way 
 ## Signature
 Signed by: The computer that holds the run record
 Key fingerprint (SHA-256): AA:BB:CC
-Run record (SHA-256): 0572ac165d1881f8474f01780d0908a4d58e3358a894e3413f1798d1436987b4
+Run record (SHA-256): 6aac02fbf889f19fcbba1ee8fd668d28274658560006d644c451ddecffa53374
 To check this file: stem report verify FILE
 
 The signature shows that this file has not changed since the Stem signed it. It does not show that the measurement is right, or who ran the test. A PDF reader reports the signer as unknown, because each Stem makes its own key: compare the fingerprint with the one the Stem's owner gives you.

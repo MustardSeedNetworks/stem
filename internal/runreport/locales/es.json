@@ -217,7 +217,6 @@
   "reason.allPassed": "Todas las pruebas de esta ejecución se aprobaron.",
   "reason.cancelled": "La ejecución terminó durante esta prueba, por lo que no hay resultado.",
   "reason.more": "Pruebas no aprobadas que no se indican aquí: {{count}}. Vea sus secciones.",
-  "reason.noCriteria": "Medido, sin criterios de aceptación con los que evaluarlo.",
   "reason.none": "La ejecución no registró ningún motivo.",
   "reason.phaseNotRun": "Esta prueba solo se ejecuta si se aprueba la anterior.",
   "reason.recorded": "Motivo registrado por Stem, en inglés: {{reason}}",

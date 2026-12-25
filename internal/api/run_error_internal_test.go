@@ -96,41 +96,41 @@ func TestClassifyResultFailure(t *testing.T) {
 	tests := []struct {
 		name    string
 		verdict modtypes.Verdict
-		failure string
+		why     *i18n.Why
 		want    runFailure
 	}{
 		{
 			"criteria missed",
 			modtypes.VerdictFail,
-			"the service did not meet its acceptance criteria",
+			new(i18n.ServiceMissed.Why()),
 			failed(i18n.CriteriaNotMet.Failure()),
 		},
 		{
 			"nothing transmitted",
 			modtypes.VerdictError,
-			dataplane.ErrY1564NothingTransmitted.Error(),
+			new(i18n.StepNotSent.Why()),
 			failed(i18n.NothingSent.Failure()),
 		},
 		{
 			"nothing transmitted at one frame size", modtypes.VerdictError,
-			"frame size 1518: " + dataplane.ErrY1564NothingTransmitted.Error(),
+			&i18n.Why{Code: "step_not_sent", FrameSize: 1518},
 			failed(i18n.NothingSent.Failure()),
 		},
 		{
-			"nothing came back", modtypes.VerdictError, "the test " + dataplane.ErrNoFramesReturned.Error(),
+			"nothing came back", modtypes.VerdictError, new(i18n.NothingReturned.Why()),
 			failed(i18n.NoReturn.Failure()),
 		},
 		{
-			"no trial ran", modtypes.VerdictError, "the test " + dataplane.ErrNoTrialsRun.Error(),
+			"no trial ran", modtypes.VerdictError, new(i18n.NoTrials.Why()),
 			failed(i18n.NothingSent.Failure()),
 		},
-		{"failed with no text", modtypes.VerdictFail, "", failed(i18n.CriteriaNotMet.Failure())},
-		{"did not measure, for no known reason", modtypes.VerdictError, "", failed(i18n.TestFailed.Failure())},
+		{"failed with no reason", modtypes.VerdictFail, nil, failed(i18n.CriteriaNotMet.Failure())},
+		{"did not measure, for no known reason", modtypes.VerdictError, nil, failed(i18n.TestFailed.Failure())},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := classifyResultFailure(tc.verdict, tc.failure); !reflect.DeepEqual(got, tc.want) {
-				t.Errorf("classifyResultFailure(%q, %q) = %+v, want %+v", tc.verdict, tc.failure, got, tc.want)
+			if got := classifyResultFailure(tc.verdict, tc.why); !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("classifyResultFailure(%q, %+v) = %+v, want %+v", tc.verdict, tc.why, got, tc.want)
 			}
 		})
 	}
@@ -346,18 +346,19 @@ func TestAStepKeepsWhatOnlyItsResultSays(t *testing.T) {
 	for name, tc := range map[string]struct {
 		verdict modtypes.Verdict
 		said    string
+		why     *i18n.Why
 		want    *i18n.Failure
 	}{
 		"a cause with a code": {
-			modtypes.VerdictError, dataplane.ErrNoFramesReturned.Error(), &i18n.Failure{Code: "no_return"},
+			modtypes.VerdictError, "nothing came back", new(i18n.NothingReturned.Why()), &i18n.Failure{Code: "no_return"},
 		},
-		"a cause with none":   {modtypes.VerdictError, "the clock went backwards", nil},
-		"no cause at all":     {modtypes.VerdictError, "", &i18n.Failure{Code: "test_failed"}},
-		"a limit it exceeded": {modtypes.VerdictFail, "loss of 2 % is over the limit of 1 %", nil},
+		"a cause with none":   {modtypes.VerdictError, "the clock went backwards", nil, nil},
+		"no cause at all":     {modtypes.VerdictError, "", nil, &i18n.Failure{Code: "test_failed"}},
+		"a limit it exceeded": {modtypes.VerdictFail, "a limit was missed", new(i18n.ServiceMissed.Why()), nil},
 	} {
 		t.Run(name, func(t *testing.T) {
 			got := codeOfResult(&TestResultResponse{Verdict: tc.verdict, Error: tc.said},
-				classifyResultFailure(tc.verdict, tc.said).Failure)
+				classifyResultFailure(tc.verdict, tc.why).Failure)
 			if !reflect.DeepEqual(got, tc.want) {
 				t.Errorf("the step keeps %+v, want %+v", got, tc.want)
 			}
@@ -400,6 +401,42 @@ func TestAStepKeepsWhatASizeBeforeAnUnknownErrorSaid(t *testing.T) {
 			why.reason,
 			why.failure,
 		)
+	}
+}
+
+// The result says why by a code, which size it is about, and why it was ended early.
+func TestAResultKeepsTheCodeOfItsReason(t *testing.T) {
+	s := newTestServer(t)
+	plan, err := newRunPlan("", TestStartRequest{Peer: "192.0.2.10", Tests: []TestStepRequest{
+		{TestType: "rfc2544_latency"}, {TestType: "rfc2544_latency"},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	runID, err := s.beginRunPlan(plan)
+	if err != nil {
+		t.Fatal(err)
+	}
+	judged := i18n.ServiceSentBelow(9.5, 10, false, 0)
+	measured := frameSizeResults{worst: modtypes.VerdictPass}
+	measured.add(frameRun{size: 64}, &modtypes.Result{Verdict: modtypes.VerdictPass})
+	measured.add(frameRun{size: 128}, &modtypes.Result{
+		Verdict: modtypes.VerdictInconclusive, Reason: judged.String(), Why: &judged,
+	})
+	s.finishPlanStep(runID, 0, measured.response(plan.Steps[0]), nil)
+	why := s.runPlan.Steps[0].Result.Why
+	if why == nil || why.Code != i18n.ServiceBelowTarget || why.FrameSize != 128 || why.Values["sent"] != 9.5 {
+		t.Errorf("the step's result has %+v", why)
+	}
+	if judged.FrameSize != 0 {
+		t.Error("the size's own reason was changed")
+	}
+
+	s.statsMu.Lock()
+	s.cancelRunPlanLocked(endedBy(i18n.RunRoleChanged))
+	s.statsMu.Unlock()
+	if end := s.testResult; end.Why == nil || !end.Why.Is(i18n.RunRoleChanged) || end.Message != end.Why.String() {
+		t.Errorf("the ended run has %+v and %q", end.Why, end.Message)
 	}
 }
 

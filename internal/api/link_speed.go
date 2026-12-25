@@ -338,7 +338,7 @@ func (c checkedCard) WaitForLink(ctx context.Context, iface string, waits func()
 // or of part of what was asked for, and nothing in them says from which a failure is.
 func unjudged(response *TestResultResponse, message string) {
 	response.LinkFell = true
-	response.Verdict, response.Error, response.Message = modtypes.VerdictInconclusive, "", message
+	response.Verdict, response.Error, response.Message, response.Why = modtypes.VerdictInconclusive, "", message, nil
 	takeMarks(response, modtypes.LinkSlower)
 	if rows, ok := response.Data.([]FrameSizeResult); ok {
 		for i := range rows {

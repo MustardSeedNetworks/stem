@@ -3,8 +3,7 @@
 package dataplane
 
 import (
-	"fmt"
-
+	"github.com/MustardSeedNetworks/stem/internal/i18n"
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 )
 
@@ -15,20 +14,17 @@ import (
 func (r *BackToBackResultCLI) Judge() modtypes.Judgement {
 	switch {
 	case r.FramesSent == 0:
-		return notMeasured(ErrNoTrialsRun)
+		return notMeasured(i18n.NoTrials)
 	case r.FramesReceived == 0:
-		return notMeasured(ErrNoFramesReturned)
+		return notMeasured(i18n.NothingReturned)
 	case r.GeneratorLimited:
-		return modtypes.Inconclusive(fmt.Sprintf(
-			"this computer sent the burst at %.1f%% of line rate, so it was not back to back and the device's "+
-				"longest burst was not found"+adviceBusy, r.LineSharePct))
+		return modtypes.Inconclusive(i18n.BurstAt(r.LineSharePct))
 	case r.HostDrops > 0:
 		return hostDropped(r.HostDrops)
 	case r.BurstsResent > 0:
-		return modtypes.Inconclusive(fmt.Sprintf(
-			"%s; this computer paused during %d bursts, which were sent again", reasonNoCriteria, r.BurstsResent))
+		return modtypes.Inconclusive(i18n.BurstsAgain(r.BurstsResent))
 	default:
-		return modtypes.Inconclusive(reasonNoCriteria)
+		return modtypes.Inconclusive(i18n.NoCriteria.Why())
 	}
 }
 
@@ -39,17 +35,13 @@ func (r *RecoveryResultCLI) Judge() modtypes.Judgement {
 	}
 	switch {
 	case r.Unrecovered > 0:
-		return modtypes.Inconclusive(fmt.Sprintf(
-			"in %d of %d trials the device was still losing frames %d seconds after the rate dropped",
-			r.Unrecovered, r.Trials, r.WatchSec))
+		return modtypes.Inconclusive(i18n.StillLosing(r.Unrecovered, r.Trials, r.WatchSec))
 	case r.OverloadRatePct <= r.ThroughputPct:
-		return modtypes.Inconclusive("the device forwards line rate, so one port cannot overload it")
+		return modtypes.Inconclusive(i18n.NoOverload.Why())
 	case r.RecoveryMaxMs == 0:
-		return modtypes.Inconclusive(fmt.Sprintf(
-			"no frame was lost after the rate dropped, so the device recovered within %.3g ms, the longest time "+
-				"between two frames", r.ResolutionMs))
+		return modtypes.Inconclusive(i18n.RecoveredIn(r.ResolutionMs))
 	default:
-		return modtypes.Inconclusive(reasonNoCriteria)
+		return modtypes.Inconclusive(i18n.NoCriteria.Why())
 	}
 }
 
@@ -60,11 +52,11 @@ func (r *ResetResultCLI) Judge() modtypes.Judgement {
 	}
 	switch {
 	case !r.ResetSeen:
-		return modtypes.Inconclusive("no reset was seen: forwarding never stopped for 100 ms or longer")
+		return modtypes.Inconclusive(i18n.NoReset.Why())
 	case !r.Resumed:
-		return modtypes.Inconclusive("the device stopped forwarding and had not resumed when the test ended")
+		return modtypes.Inconclusive(i18n.NotResumed.Why())
 	default:
-		return modtypes.Inconclusive(reasonNoCriteria)
+		return modtypes.Inconclusive(i18n.NoCriteria.Why())
 	}
 }
 
@@ -75,13 +67,11 @@ func unmeasuredStream(
 ) (modtypes.Judgement, bool) {
 	switch {
 	case generatorLimited:
-		return modtypes.Inconclusive(
-			"this computer could not send fast enough to find or exceed the device's throughput" + adviceBusy,
-		), true
+		return modtypes.Inconclusive(i18n.HostTooSlow.Why()), true
 	case throughputPct <= 0:
-		return modtypes.NotMeasured(ErrThroughputNoPassingRate.Error()), true
+		return notMeasured(i18n.NoPassingRate), true
 	case framesReceived == 0:
-		return notMeasured(ErrNoFramesReturned), true
+		return notMeasured(i18n.NothingReturned), true
 	case hostDrops > 0:
 		return hostDropped(hostDrops), true
 	default:
@@ -91,8 +81,5 @@ func unmeasuredStream(
 
 // hostDropped is a run whose losses may be this computer's own.
 func hostDropped(frames uint64) modtypes.Judgement {
-	return modtypes.Inconclusive(fmt.Sprintf(
-		"this computer dropped %d returned frames before Stem read them, so the losses are not all the device's",
-		frames,
-	))
+	return modtypes.Inconclusive(i18n.DroppedHere(frames))
 }

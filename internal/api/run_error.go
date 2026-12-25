@@ -104,17 +104,16 @@ func matches(err, target error) bool {
 }
 
 // classifyResultFailure is the cause of a run whose step measured and returned
-// an unsuccessful result, from the result's own verdict and failure text.
-func classifyResultFailure(verdict modtypes.Verdict, failure string) runFailure {
-	for text, outcome := range map[string]i18n.Plain{
-		dataplane.ErrY1564NothingTransmitted.Error(): i18n.NothingSent,
-		dataplane.ErrNoTrialsRun.Error():             i18n.NothingSent,
-		dataplane.ErrNoFramesReturned.Error():        i18n.NoReturn,
-		dataplane.ErrNoBroadcastAnswered.Error():     i18n.NoBroadcast,
-	} {
-		if strings.Contains(failure, text) {
-			return failed(outcome.Failure())
-		}
+// an unsuccessful result, from the result's own verdict and reason.
+func classifyResultFailure(verdict modtypes.Verdict, why *i18n.Why) runFailure {
+	switch {
+	case why == nil:
+	case why.Is(i18n.StepNotSent), why.Is(i18n.NoTrials):
+		return failed(i18n.NothingSent.Failure())
+	case why.Is(i18n.NothingReturned):
+		return failed(i18n.NoReturn.Failure())
+	case why.Is(i18n.BroadcastUnheard):
+		return failed(i18n.NoBroadcast.Failure())
 	}
 	if verdict == modtypes.VerdictFail {
 		return failed(i18n.CriteriaNotMet.Failure())

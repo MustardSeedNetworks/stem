@@ -19,31 +19,34 @@ func TestAChangedTagFailsOnlyWhenTheFarEndKeepsTags(t *testing.T) {
 	)
 	met, notMet := modtypes.Mark{State: modtypes.Met}, modtypes.Mark{State: modtypes.NotMet}
 	farEnd := modtypes.Unjudged(modtypes.FarEndUnknown)
+	ended := func(verdict modtypes.Verdict, reason string) modtypes.Result {
+		return modtypes.Result{Verdict: verdict, Reason: reason}
+	}
 	for name, tc := range map[string]struct {
-		before  modtypes.Judgement
+		before  modtypes.Result
 		vlan    modtypes.VLAN
 		seen    modtypes.TagsSeen
 		verdict modtypes.Verdict
 		reason  string
 		limit   modtypes.Mark
 	}{
-		"kept":                    {modtypes.Pass(), unknown, same, modtypes.VerdictPass, "", met},
-		"kept, no other limit":    {modtypes.Inconclusive("x"), known, same, modtypes.VerdictInconclusive, "x", met},
-		"remarked":                {modtypes.Pass(), known, remarked, modtypes.VerdictFail, remarkedReason, notMet},
-		"removed":                 {modtypes.Pass(), known, removed, modtypes.VerdictFail, removedReason, notMet},
-		"removed, no other limit": {modtypes.Inconclusive("x"), known, removed, modtypes.VerdictFail, removedReason, notMet},
-		"remarked, unknown":       {modtypes.Pass(), unknown, remarked, modtypes.VerdictInconclusive, remarkedReason, farEnd},
-		"failed already":          {modtypes.Fail("loss"), known, removed, modtypes.VerdictFail, "loss", notMet},
-		"error":                   {modtypes.NotMeasured("x"), known, removed, modtypes.VerdictError, "x", notMet},
+		"kept":                    {ended(modtypes.VerdictPass, ""), unknown, same, modtypes.VerdictPass, "", met},
+		"kept, no other limit":    {ended(modtypes.VerdictInconclusive, "x"), known, same, modtypes.VerdictInconclusive, "x", met},
+		"remarked":                {ended(modtypes.VerdictPass, ""), known, remarked, modtypes.VerdictFail, remarkedReason, notMet},
+		"removed":                 {ended(modtypes.VerdictPass, ""), known, removed, modtypes.VerdictFail, removedReason, notMet},
+		"removed, no other limit": {ended(modtypes.VerdictInconclusive, "x"), known, removed, modtypes.VerdictFail, removedReason, notMet},
+		"remarked, unknown":       {ended(modtypes.VerdictPass, ""), unknown, remarked, modtypes.VerdictInconclusive, remarkedReason, farEnd},
+		"failed already":          {ended(modtypes.VerdictFail, "loss"), known, removed, modtypes.VerdictFail, "loss", notMet},
+		"error":                   {ended(modtypes.VerdictError, "x"), known, removed, modtypes.VerdictError, "x", notMet},
 		"nothing came back": {
-			modtypes.Fail("loss"), known,
+			ended(modtypes.VerdictFail, "loss"), known,
 			modtypes.TagsSeen{},
 			modtypes.VerdictFail, "loss",
 			modtypes.Unjudged(modtypes.Unmeasured),
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			result := &modtypes.Result{Verdict: tc.before.Verdict, Reason: tc.before.Reason}
+			result := &tc.before
 			result.WithMarks(&modtypes.TestConfig{VLAN: tc.vlan}, modtypes.MarksSeen{Tags: tc.seen})
 			if result.Verdict != tc.verdict || result.Reason != tc.reason {
 				t.Errorf("%s: %q, want %s: %q", result.Verdict, result.Reason, tc.verdict, tc.reason)

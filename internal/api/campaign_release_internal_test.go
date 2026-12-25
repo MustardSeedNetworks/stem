@@ -27,10 +27,16 @@ func endings() map[string]ending {
 	return map[string]ending{
 		"completed": {link: gigabit, status: campaign.Completed},
 		"cancelled": {
-			why: errCampaignCancelled, link: gigabit, status: campaign.Cancelled, reason: errCampaignCancelled.reason,
+			why:    errCampaignCancelled,
+			link:   gigabit,
+			status: campaign.Cancelled,
+			reason: errCampaignCancelled.end.message,
 		},
 		"Stem stops": {
-			why: errCampaignShutdown, link: gigabit, status: campaign.Interrupted, reason: errCampaignShutdown.reason,
+			why:    errCampaignShutdown,
+			link:   gigabit,
+			status: campaign.Interrupted,
+			reason: errCampaignShutdown.end.message,
 		},
 		"a slower link": {
 			link:   func() linkspeed.Link { return linkspeed.Link{Mbps: 100} },
@@ -39,7 +45,7 @@ func endings() map[string]ending {
 		},
 		"a fault": {
 			link:   func() linkspeed.Link { panic("the test's fault") },
-			status: campaign.Interrupted, reason: errCampaignFault.reason,
+			status: campaign.Interrupted, reason: errCampaignFault.end.message,
 		},
 	}
 }

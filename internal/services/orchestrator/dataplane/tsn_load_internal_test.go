@@ -20,9 +20,9 @@ func TestTSNLatencyBelowItsLoadIsNotAPass(t *testing.T) {
 		reason          string
 	}{
 		{"loaded, met", true, false, modtypes.VerdictPass, ""},
-		{"loaded, missed", false, false, modtypes.VerdictFail, reasonCriteriaNotMet},
+		{"loaded, missed", false, false, modtypes.VerdictFail, criteriaNotMet},
 		{"not loaded, met", true, true, modtypes.VerdictInconclusive, "sent 12.3% of line rate of the 50% target"},
-		{"not loaded, missed", false, true, modtypes.VerdictFail, reasonCriteriaNotMet},
+		{"not loaded, missed", false, true, modtypes.VerdictFail, criteriaNotMet},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			mark := load{sent: 10, short: tc.limited}.mark(tc.passed)
@@ -34,7 +34,7 @@ func TestTSNLatencyBelowItsLoadIsNotAPass(t *testing.T) {
 				OfferedLoadPct:   12.3,
 			}
 			got := r.Judge()
-			if got.Verdict != tc.want || !strings.Contains(got.Reason, tc.reason) {
+			if got.Verdict != tc.want || !strings.Contains(got.Reason.String(), tc.reason) {
 				t.Errorf("judged %q %q, want %q %q", got.Verdict, got.Reason, tc.want, tc.reason)
 			}
 		})

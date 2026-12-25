@@ -150,5 +150,9 @@
   "address_taken": {
     "message": "La dirección {{address}} ya está en uso en la VLAN: {{user}} respondió por ella.",
     "hint": "Introduzca una dirección libre en la VLAN, que no use ningún otro dispositivo ni otro puerto de este equipo. Algunos routers responden por todas las direcciones. En ese caso, cree en este equipo una interfaz VLAN en el puerto y deje vacía la dirección en la VLAN."
+  },
+  "recorded_before": {
+    "message": "Esto lo registró Stem {{version}}, antes de que los límites se evaluaran así.",
+    "hint": "Repita la prueba."
   }
 }

@@ -117,7 +117,7 @@ func (t *texts) campaignVerdict(c campaign.Campaign) (*report.Verdict, error) {
 	}
 	reason := t.say("campaign.passed", "passed", strconv.Itoa(passed), "devices", strconv.Itoa(len(c.Devices)))
 	if c.Reason != "" {
-		reason = t.recordedReason(c.Reason) + "\n" + reason
+		reason = t.reasonFor(nil, said{text: c.Reason}) + "\n" + reason
 	}
 	verdict := t.verdict(c.Verdict, statusCompleted, reason)
 	switch c.Status {
@@ -235,7 +235,7 @@ func (t *texts) deviceTests(entry *deviceReport, record runstore.Record) error {
 func (t *texts) deviceVerdict(d campaign.DeviceResult) *report.Verdict {
 	reason := ""
 	if d.Verdict != modtypes.VerdictPass {
-		reason = t.reasonFor(d.Failure, d.Reason)
+		reason = t.reasonFor(d.Failure, said{text: d.Reason})
 		if d.State == campaign.NotRun && d.Failure != nil {
 			reason = t.nextStep(*d.Failure, reason)
 		}

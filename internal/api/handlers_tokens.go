@@ -15,6 +15,7 @@ import (
 
 	"github.com/MustardSeedNetworks/stem/internal/apitoken"
 	"github.com/MustardSeedNetworks/stem/internal/campaign"
+	"github.com/MustardSeedNetworks/stem/internal/i18n"
 	"github.com/MustardSeedNetworks/stem/internal/license"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 )
@@ -145,9 +146,12 @@ func (s *Server) handleTokenRevoke(w http.ResponseWriter, r *http.Request) {
 	}
 	logging.Info("API token revoked", "event", "auth.api_token.revoked",
 		"username", claims.Username, "tokenId", token.ID)
-	s.stopTokenRun(token.ID, whyRevoked)
+	s.stopTokenRun(token.ID, i18n.RunTokenRevoked)
 	// One that cannot be saved is logged, and refused at its start.
-	_ = s.cancelPlanned(errCampaignRevoked.reason, func(c campaign.Summary) bool { return c.APITokenID == token.ID })
+	_ = s.cancelPlanned(
+		errCampaignRevoked.end.message,
+		func(c campaign.Summary) bool { return c.APITokenID == token.ID },
+	)
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -170,7 +174,7 @@ func (s *Server) revokeUnattended(why string) error {
 	if err != nil {
 		return storageError(err, "The removal of the API tokens")
 	}
-	s.stopTokenRun("", whyRevoked)
+	s.stopTokenRun("", i18n.RunTokenRevoked)
 	if count > 0 {
 		logging.Info("API tokens revoked", "event", "auth.api_token.revoked_all", "count", count, "reason", why)
 	}

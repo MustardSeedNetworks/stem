@@ -1,18 +1,11 @@
 // SPDX-License-Identifier: BUSL-1.1
 
-// Package i18n holds what Stem says in more than one language. The page reads the same
-// files.
 package i18n
 
 import (
 	"embed"
-	"encoding/json"
-	"fmt"
-	"regexp"
 
 	"golang.org/x/text/language"
-	"golang.org/x/text/message"
-	"golang.org/x/text/number"
 )
 
 // Failure is one way in which a run, a step of it, a probe or the reflector failed. The
@@ -44,6 +37,7 @@ const (
 	AnswersVendor      Code = "answers_vendor"
 	SettingsUnreadable Code = "settings_unreadable"
 	AddressTaken       Code = "address_taken"
+	RecordedBefore     Code = "recorded_before"
 )
 
 // Plain is a code whose texts name no value.
@@ -165,6 +159,12 @@ func AddressTakenBy(address, user string) Failure {
 	return Failure{AddressTaken, map[string]any{"address": address, "user": user}}
 }
 
+// RecordedBy is a run that an earlier version judged in its own way, so that its verdict
+// is not shown.
+func RecordedBy(version string) Failure {
+	return Failure{RecordedBefore, map[string]any{"version": version}}
+}
+
 // Text is what an operator is told about a failure.
 type Text struct {
 	Message string `json:"message"`
@@ -174,45 +174,16 @@ type Text struct {
 //go:embed locales/*/failures.json
 var failureTexts embed.FS
 
-// maxDecimals is how far a number is written out, as the page does.
-const maxDecimals = 3
-
-// placeholder is a value in a text: {{name}}, or for a number as the language writes it,
-// but without thousands separators, {{name, number(useGrouping: false)}}. That is how the
-// page's own library reads it.
-var placeholder = regexp.MustCompile(`\{\{(\w+)(, number\(useGrouping: false\))?\}\}`)
-
 // Text is what f says in a language. The error is a code without a text: from a record
 // of another version, or a defect in this one.
 func (f Failure) Text(in language.Tag) (Text, error) {
-	base, _ := in.Base()
-	data, err := failureTexts.ReadFile("locales/" + base.String() + "/failures.json")
+	texts, err := readTexts[Code, Text](failureTexts, "failures", in)
 	if err != nil {
 		return Text{}, err
 	}
-	var texts map[Code]Text
-	if err = json.Unmarshal(data, &texts); err != nil {
-		return Text{}, fmt.Errorf("read the texts of failures in %s: %w", in, err)
-	}
 	text, ok := texts[f.Code]
 	if !ok {
-		return Text{}, fmt.Errorf("the failure %q has no text in %s", f.Code, in)
+		return Text{}, &noTextError{code: string(f.Code), in: in}
 	}
-	return Text{Message: f.fill(text.Message, in), Hint: f.fill(text.Hint, in)}, nil
-}
-
-func (f Failure) fill(text string, in language.Tag) string {
-	return placeholder.ReplaceAllStringFunc(text, func(found string) string {
-		parts := placeholder.FindStringSubmatch(found)
-		value, ok := f.Values[parts[1]]
-		switch {
-		case !ok:
-			return found
-		case parts[2] != "":
-			return message.NewPrinter(in).Sprint(
-				number.Decimal(value, number.MaxFractionDigits(maxDecimals), number.NoSeparator()))
-		default:
-			return fmt.Sprint(value)
-		}
-	})
+	return Text{Message: fill(text.Message, f.Values, in), Hint: fill(text.Hint, f.Values, in)}, nil
 }

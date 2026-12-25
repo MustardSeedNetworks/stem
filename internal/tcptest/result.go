@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/MustardSeedNetworks/stem/internal/i18n"
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 )
 
@@ -197,24 +198,23 @@ func (s *sent) add(next sent) {
 func efficiency(out, again uint64) float64 { return share(float64(out-min(again, out)), float64(out)) }
 
 func (r *Result) ways() [2]way {
-	const master, reflector = "this computer", "the reflector"
 	return [2]way{
-		{r.Upstream, r.BaselineRTTMs, "To the reflector", master, reflector},
-		{r.Downstream, r.BaselineRTTMs, "From the reflector", reflector, master},
+		{r.Upstream, r.BaselineRTTMs, i18n.Up},
+		{r.Downstream, r.BaselineRTTMs, i18n.Down},
 	}
 }
 
-// Explained says, to the reflector and from it, what a computer and not the path did
-// to cause a transfer time ratio above limit. It is empty where the path did, or where
-// the ratio is within limit.
-func (r *Result) Explained(limit float64) (string, string) {
-	var said [2]string
+// Explained is, to the reflector and from it, what a computer and not the path did to
+// cause a transfer time ratio above limit. It is nil where the path did, or where the
+// ratio is within limit.
+func (r *Result) Explained(limit float64) [2]*i18n.Why {
+	var said [2]*i18n.Why
 	for i, w := range r.ways() {
-		if text := w.explanation(limit); text != "" && w.TransferTimeRatio > limit {
-			said[i] = w.name + ", " + text
+		if w.TransferTimeRatio > limit {
+			said[i] = w.explanation(limit)
 		}
 	}
-	return said[0], said[1]
+	return said
 }
 
 // LimitMarks are the marks of the limits that were given.
@@ -246,7 +246,7 @@ func (l Limits) mark(w way) Marks {
 	var marks Marks
 	if l.MaxTransferTimeRatio > 0 {
 		marks.TransferTimeRatio = against(w.TransferTimeRatio <= l.MaxTransferTimeRatio)
-		if marks.TransferTimeRatio.State == modtypes.NotMet && w.explanation(l.MaxTransferTimeRatio) != "" {
+		if marks.TransferTimeRatio.State == modtypes.NotMet && w.explanation(l.MaxTransferTimeRatio) != nil {
 			marks.TransferTimeRatio = modtypes.Unjudged(modtypes.ComputerBehind)
 		}
 	}
@@ -270,72 +270,70 @@ func (r *Result) Judge() modtypes.Judgement {
 	ways := r.ways()
 	for _, w := range ways {
 		if w.GoodputMbps <= 0 {
-			return modtypes.NotMeasured("no data arrived in one direction")
+			return modtypes.NotMeasured(i18n.TCPNoData.Why())
 		}
 	}
 	if r.Limits == (Limits{}) {
-		return modtypes.Inconclusive("RFC 6349 sets no limits, and none was given")
+		return modtypes.Inconclusive(i18n.TCPNoLimits.Why())
 	}
-	doubt := ""
+	var doubt *i18n.Why
 	for _, w := range ways {
-		if missed := r.Limits.missed(w); missed != "" {
-			return modtypes.Fail(w.name + ", " + missed)
+		if missed := r.Limits.missed(w); missed != nil {
+			return modtypes.Fail(*missed)
 		}
-		if unsure := r.Limits.unsure(w); unsure != "" && doubt == "" {
-			doubt = w.name + ", " + unsure
+		if unsure := r.Limits.unsure(w); unsure != nil && doubt == nil {
+			doubt = unsure
 		}
 	}
-	if doubt != "" {
-		return modtypes.Inconclusive(doubt)
+	if doubt != nil {
+		return modtypes.Inconclusive(*doubt)
 	}
 	return modtypes.Pass()
 }
 
-// way is a direction and the computers at its ends.
+// way is a direction, with what both share.
 type way struct {
 	Direction
 
 	baselineRTTMs float64
 
-	name, sender, receiver string
+	is i18n.Way
 }
 
-// missed is the limit that a direction missed.
-func (l Limits) missed(w way) string {
+// missed is the limit that a direction missed, or nil.
+func (l Limits) missed(w way) *i18n.Why {
 	switch {
 	case w.Marks.Efficiency.State == modtypes.NotMet:
-		return fmt.Sprintf("TCP efficiency was %.2f%%, below %g%%", w.EfficiencyPct, l.MinEfficiencyPct)
+		return w.is.Missed(i18n.TCPEfficiency, w.EfficiencyPct, l.MinEfficiencyPct)
 	case w.Marks.BufferDelay.State == modtypes.NotMet:
-		return fmt.Sprintf("buffer delay was %.0f%%, above %g%%", w.BufferDelayPct, l.MaxBufferDelayPct)
+		return w.is.Missed(i18n.TCPBufferDelay, w.BufferDelayPct, l.MaxBufferDelayPct)
 	case w.Marks.TransferTimeRatio.State == modtypes.NotMet:
-		return fmt.Sprintf("the transfer took %.2f times the ideal, above %g",
-			w.TransferTimeRatio, l.MaxTransferTimeRatio)
+		return w.is.Missed(i18n.TCPTransferTime, w.TransferTimeRatio, l.MaxTransferTimeRatio)
 	default:
-		return ""
+		return nil
 	}
 }
 
-// unsure is why a direction cannot be said to meet its limits.
-func (l Limits) unsure(w way) string {
+// unsure is why a direction cannot be said to meet its limits, or nil.
+func (l Limits) unsure(w way) *i18n.Why {
 	unmeasured := w.Marks.Efficiency.Reason == modtypes.Unmeasured || w.Marks.BufferDelay.Reason == modtypes.Unmeasured
 	switch {
 	case w.Marks.TransferTimeRatio.Reason == modtypes.ComputerBehind:
 		return w.explanation(l.MaxTransferTimeRatio)
 	case unmeasured && !w.SenderMeasured:
-		return w.sender + " cannot measure efficiency or buffer delay, so those limits were not judged"
+		return w.is.Unmeasured(i18n.TCPSenderUnmeasured)
 	case unmeasured:
-		return "no round trip under load was measured, so buffer delay was not judged; run the test for longer"
+		return w.is.Unmeasured(i18n.TCPNoRoundTrip)
 	default:
-		return ""
+		return nil
 	}
 }
 
 // explanation is what a computer did to cause a transfer time ratio above limit, or
 // nothing when the path did.
-func (w way) explanation(limit float64) string {
+func (w way) explanation(limit float64) *i18n.Why {
 	if w.SenderMeasured && w.BusyPct < busyEnough {
-		return fmt.Sprintf("%s had data on its way for only %.0f%% of the time, so the path was not tested",
-			w.sender, w.BusyPct)
+		return w.is.SenderIdle(w.BusyPct)
 	}
 	return w.heldBack(limit)
 }
@@ -343,17 +341,11 @@ func (w way) explanation(limit float64) string {
 // heldBack says what a computer's own buffer or window did, when that is enough to
 // explain a transfer time ratio above limit. One that is large enough for the path
 // explains nothing, however full it was: a queue in a slow path fills both.
-func (w way) heldBack(limit float64) string {
+func (w way) heldBack(limit float64) *i18n.Why {
 	const bookkeeping = 2 // Linux counts its own in a buffer: up to about as much as the data
 	smallBuffer := w.tooSmall(w.SendBufferBytes/bookkeeping, limit)
 	if smallBuffer && w.SendBufferAtLimit {
-		return fmt.Sprintf(
-			"the send buffer of %s is at its limit of %d bytes, which is too small for this rate and round "+
-				"trip, so the path was not tested to its limit; %s",
-			w.sender,
-			w.SendBufferBytes,
-			w.advice(),
-		)
+		return w.is.BufferLimit(w.SendBufferBytes, w.windowNeeded())
 	}
 	var byBuffer, byWindow float64
 	if smallBuffer {
@@ -364,14 +356,12 @@ func (w way) heldBack(limit float64) string {
 	}
 	held := min(byBuffer+byWindow, percent)
 	if held <= 0 || w.TransferTimeRatio*(1-held/percent) > limit {
-		return ""
+		return nil
 	}
-	what, whose, pct := "send buffer", w.sender, byBuffer
 	if byWindow > byBuffer {
-		what, whose, pct = "receive window", w.receiver, byWindow
+		return w.is.Held(i18n.TCPReceiverHeld, byWindow, w.windowNeeded())
 	}
-	return fmt.Sprintf("the %s of %s held TCP back for %.0f%% of the time, so the path was not tested to its limit; %s",
-		what, whose, pct, w.advice())
+	return w.is.Held(i18n.TCPBufferHeld, byBuffer, w.windowNeeded())
 }
 
 // tooSmall says whether so many bytes on their way at once could not reach the rate
@@ -379,11 +369,6 @@ func (w way) heldBack(limit float64) string {
 // also holds the time spent in the path's own queues.
 func (w way) tooSmall(bytes uint64, limit float64) bool {
 	return mbps(bytes, time.Duration(w.baselineRTTMs*float64(time.Millisecond))) < w.AchievableMbps/limit
-}
-
-func (w way) advice() string {
-	return fmt.Sprintf("set a TCP window of at least %d bytes, or raise that computer's own limit for TCP buffers",
-		w.windowNeeded())
 }
 
 // windowNeeded is each connection's share of the bandwidth-delay product.

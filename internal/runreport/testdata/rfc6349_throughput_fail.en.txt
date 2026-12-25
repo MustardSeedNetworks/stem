@@ -56,7 +56,7 @@ Time held back by the receive window | 0 % | 0 %
 Time held back by the send buffer | 0 % | 0 %
 Window that fills the path, all connections together | 250,000 bytes | 250,000 bytes
 
-To the reflector, the send buffer of this computer is at its limit of 131072 bytes, which is too small for this rate and round trip, so the path was not tested to its limit; set a TCP window of at least 62500 bytes, or raise that computer's own limit for TCP buffers.
+To the reflector, the send buffer of this computer is at its limit of 131072 bytes, which is too small for this rate and round trip, so the path was not tested to its limit; set a TCP window of at least 62500 bytes, or raise this computer's own limit for TCP buffers.
 
 Baseline RTT, the lowest of an idle connection: 20.00 ms.
 
@@ -72,7 +72,7 @@ Every delay is a round trip, and every loss may be on the way out or on the way 
 ## Signature
 Signed by: The computer that holds the run record
 Key fingerprint (SHA-256): AA:BB:CC
-Run record (SHA-256): 34d9408943643f5eb5e2af309fd285da75822200c2c8952e6230df7735448a5b
+Run record (SHA-256): e370d3ed4fe3ac300e4961565b90aec3980356b4d492d8f17dc3d20cf5689513
 To check this file: stem report verify FILE
 
 The signature shows that this file has not changed since the Stem signed it. It does not show that the measurement is right, or who ran the test. A PDF reader reports the signer as unknown, because each Stem makes its own key: compare the fingerprint with the one the Stem's owner gives you.

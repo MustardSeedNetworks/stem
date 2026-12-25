@@ -14,7 +14,7 @@ import { Card } from '@mustardseednetworks/ui-shared/Card';
 import { StatusPill } from '@mustardseednetworks/ui-shared/StatusPill';
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
-import { failureText } from '../lib/failureText';
+import { failureText, whyOf } from '../lib/failureText';
 import { linkSpeedText } from '../lib/linkSpeedText';
 import { useModuleLabel } from '../lib/useModuleLabel';
 import { runOutcome, stepOutcome } from '../lib/verdict';
@@ -79,16 +79,18 @@ export interface TestResultsProps {
 
 /** Why a test is no pass. A link that fell is no error, and is told as a remark. */
 function StepReason({ step }: { step: RunPlanStep }): ReactElement {
-  const error = failureText(step.error ? step.failure : undefined, { message: step.error });
-  const remark = failureText(step.error ? undefined : step.failure, {
-    message: step.result?.message,
-  });
+  const error = step.error
+    ? failureText(step.failure, { message: step.error }, whyOf(step))
+    : undefined;
+  const remark = step.error
+    ? undefined
+    : failureText(step.failure, { message: step.result?.message }, whyOf(step));
   return (
     <>
-      {error.message ? (
+      {error?.message ? (
         <p className="mt-1 text-sm text-status-error-strong">{error.message}</p>
       ) : null}
-      {remark.message ? <p className="mt-1 text-sm text-text-muted">{remark.message}</p> : null}
+      {remark?.message ? <p className="mt-1 text-sm text-text-muted">{remark.message}</p> : null}
     </>
   );
 }
@@ -128,7 +130,11 @@ export function TestResults({
   }
 
   const outcome = runOutcome(t, result);
-  const error = failureText(result.failure, { message: result.error, hint: runError.errorHint });
+  const error = failureText(
+    result.failure,
+    { message: result.error, hint: runError.errorHint },
+    result.error ? result.why : undefined,
+  );
 
   return (
     <Card

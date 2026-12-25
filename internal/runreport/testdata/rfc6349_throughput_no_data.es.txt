@@ -1,5 +1,5 @@
 # Informe de prueba de red
-[fail] ERROR | Throughput TCP según RFC 6349: Motivo registrado por Stem, en inglés: No data arrived in one direction.
+[fail] ERROR | Throughput TCP según RFC 6349: En un sentido no llegó ningún dato.
 
 ## Resumen
 
@@ -28,7 +28,7 @@ Versión de Stem: 0.55.0, commit 0000000
 ID de la ejecución: run-1
 
 ## Throughput TCP según RFC 6349
-[fail] ERROR | Motivo registrado por Stem, en inglés: No data arrived in one direction.
+[fail] ERROR | En un sentido no llegó ningún dato.
 Método: Datos por conexiones TCP a un reflector emparejado, con el TCP del propio sistema operativo en ambos extremos: primero hacia el reflector y después desde él. Todas las conexiones de un sentido se abren primero y después empiezan a la vez.
 Aprobado o fallido: Se aprueba cuando ambos sentidos cumplen todos los límites que usted fija, y falla cuando uno incumple un límite. Queda sin veredicto si no hay ningún límite, cuando el equipo que envía no mantuvo datos en camino, o cuando no se midió un valor para el que usted fijó un límite, como el tiempo de ida y vuelta bajo carga en una ejecución de un segundo más o menos. También cuando un equipo explica una transferencia lenta: su ventana de recepción o su búfer de envío frenó a TCP y es demasiado pequeño para la tasa con el tiempo de ida y vuelta base. El resultado indica entonces el equipo y la ventana que hay que fijar. Una ventana lo bastante grande no es excusa, por mucho que la haya llenado la cola de una ruta lenta.
 Norma: RFC 6349, secciones 3 y 4.
@@ -70,7 +70,7 @@ Cada retardo es de ida y vuelta, y cada pérdida puede ocurrir en la ida o en la
 ## Firma
 Firmado por: El equipo que guarda el registro de la ejecución
 Huella de la clave (SHA-256): AA:BB:CC
-Registro de la ejecución (SHA-256): 6a0325b2374f53e3bd8c137171e62c1e055c6b45dc320d2d9de97364a2e923c5
+Registro de la ejecución (SHA-256): f522cc73d4bbfc3fcb560bc4845e1b9210c5748bed5881608df4b57f66a65c34
 Para comprobar este archivo: stem report verify ARCHIVO
 
 La firma demuestra que este archivo no ha cambiado desde que el Stem lo firmó. No demuestra que la medición sea correcta ni quién hizo la prueba. Un lector de PDF muestra al firmante como desconocido, porque cada Stem crea su propia clave: compare la huella con la que le dé el propietario del Stem.

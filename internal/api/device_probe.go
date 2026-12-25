@@ -159,7 +159,7 @@ func (s *Server) probeDevice(
 	defer cancel()
 	record, err := s.awaitRun(ctx, started.SuiteID)
 	if err != nil {
-		s.stopRun("The probe was given up", func(origin runOrigin) bool { return origin.id == started.SuiteID })
+		s.stopRun(endedBy(i18n.RunProbeGivenUp), func(origin runOrigin) bool { return origin.id == started.SuiteID })
 		return DeviceProbe{}, apierr.Wrap(err, apierr.Unavailable, "The probe did not end in time.",
 			"Try again. If it happens again, check the service log (`stem logs`).")
 	}

@@ -1,0 +1,67 @@
+[
+  {
+    "why": {
+      "code": "host_dropped",
+      "values": {
+        "frames": 123456789
+      }
+    },
+    "en": "this computer dropped 123456789 returned frames before Stem read them, so the losses are not all the device's",
+    "es": "este equipo descartó 123456789 tramas devueltas antes de que Stem las leyera, por lo que no todas las pérdidas son del dispositivo"
+  },
+  {
+    "why": {
+      "code": "not_all_timed",
+      "values": {
+        "untimed": 21000000,
+        "returned": 4294967296
+      },
+      "frameSize": 1518
+    },
+    "en": "frame size 1518: 21000000 of the 4294967296 frames that came back could not be timed, so the delay limits were not judged",
+    "es": "tamaño de trama 1518: no se pudo medir el tiempo de 21000000 de las 4294967296 tramas que volvieron, por lo que los límites de retardo no se evaluaron"
+  },
+  {
+    "why": {
+      "code": "rate_not_found",
+      "values": {
+        "rate": 148809523.8
+      },
+      "mix": "IMIX"
+    },
+    "en": "IMIX: the device returned everything up to 148809524 frames a second, the most this computer could test it at, so its own limit is at least that and was not found. This computer may be too busy: close other programs, use larger frames or use a faster computer, then run the test again",
+    "es": "IMIX: el dispositivo devolvió todo hasta 148809524 tramas por segundo, la tasa máxima a la que este equipo pudo probarlo, por lo que su propio límite es igual o superior y no se encontró. Puede que este equipo esté demasiado ocupado: cierre otros programas, use tramas más grandes o un equipo más rápido y repita la prueba"
+  },
+  {
+    "why": {
+      "code": "recovered_within",
+      "values": {
+        "ms": 0.0123
+      }
+    },
+    "en": "no frame was lost after the rate dropped, so the device recovered within 0.0123 ms, the longest time between two frames",
+    "es": "no se perdió ninguna trama después de bajar la tasa, por lo que el dispositivo se recuperó en 0,0123 ms como máximo, el mayor tiempo entre dos tramas"
+  },
+  {
+    "why": {
+      "code": "load_below_target",
+      "values": {
+        "sent": 43.268,
+        "target": 50
+      }
+    },
+    "en": "this computer sent 43.3% of line rate of the 50% target; the path met its limits at that load, but was not tested at its target",
+    "es": "este equipo envió el 43,3 % de la tasa de línea, no el 50 % fijado como objetivo; la ruta cumplió sus límites con esa carga, pero no se probó con la carga objetivo"
+  },
+  {
+    "why": {
+      "code": "tcp_buffer_limit_up",
+      "values": {
+        "bytes": 4294967296,
+        "needed": 125000000
+      }
+    },
+    "en": "To the reflector, the send buffer of this computer is at its limit of 4294967296 bytes, which is too small for this rate and round trip, so the path was not tested to its limit; set a TCP window of at least 125000000 bytes, or raise this computer's own limit for TCP buffers",
+    "es": "Hacia el reflector, el búfer de envío de este equipo está en su límite de 4294967296 bytes, demasiado pequeño para esta tasa y este tiempo de ida y vuelta, por lo que la ruta no se probó hasta su límite; fije una ventana TCP de al menos 125000000 bytes o aumente el límite de este equipo para los búferes de TCP"
+  }
+]

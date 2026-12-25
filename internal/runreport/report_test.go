@@ -514,7 +514,7 @@ func onASlowerLink(t *testing.T, stored runstore.Record, why string, figures boo
 		step := &result.Steps[i]
 		step.Status, step.Error = "inconclusive", ""
 		step.Result.LinkFell, step.Result.Verdict = true, modtypes.VerdictInconclusive
-		step.Result.Message, step.Result.Error = why, ""
+		step.Result.Message, step.Result.Error, step.Result.Why = why, "", nil
 		if !figures {
 			step.Result.Data = nil
 		}

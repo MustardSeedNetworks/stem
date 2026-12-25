@@ -2279,6 +2279,8 @@ components:
                     type: string
                 vlan:
                     $ref: '#/components/schemas/TagResult'
+                why:
+                    $ref: '#/components/schemas/Why'
             required:
                 - status
             type: object
@@ -2425,6 +2427,19 @@ components:
                     type: string
                 warmup:
                     type: integer
+            type: object
+        Why:
+            properties:
+                code:
+                    type: string
+                frameSize:
+                    type: integer
+                mix:
+                    type: string
+                values:
+                    type: object
+            required:
+                - code
             type: object
         Y1564ConfigResult:
             properties:

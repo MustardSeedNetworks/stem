@@ -6,6 +6,7 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/MustardSeedNetworks/stem/internal/i18n"
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 )
 
@@ -44,13 +45,21 @@ type judged modtypes.Judgement
 
 func (j judged) Judge() modtypes.Judgement { return modtypes.Judgement(j) }
 
+func sameReason(got *modtypes.Result, want modtypes.Judgement) bool {
+	if want.Verdict == modtypes.VerdictPass {
+		return got.Reason == "" && got.Why == nil
+	}
+	return got.Reason == want.Reason.String() && got.Why.Code == want.Reason.Code
+}
+
 func TestResultsTakeTheirVerdictFromTheMeasurement(t *testing.T) {
 	t.Parallel()
 	for _, want := range []modtypes.Judgement{
-		modtypes.Pass(), modtypes.Fail("missed"), modtypes.Inconclusive("ungraded"), modtypes.NotMeasured("silent"),
+		modtypes.Pass(), modtypes.Fail(i18n.ServiceMissed.Why()), modtypes.Inconclusive(i18n.NoCriteria.Why()),
+		modtypes.NotMeasured(i18n.NothingReturned.Why()),
 	} {
 		got := modtypes.NewResult("tsn", "certify", modtypes.Criteria{"maxJitterNs": 1}, judged(want))
-		if got.Verdict != want.Verdict || got.Reason != want.Reason || got.Data == nil || len(got.Criteria) != 1 {
+		if got.Verdict != want.Verdict || !sameReason(got, want) || got.Data == nil || len(got.Criteria) != 1 {
 			t.Errorf("NewResult(%+v) = %+v", want, got)
 		}
 	}

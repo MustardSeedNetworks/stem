@@ -72,7 +72,10 @@ func TestAServiceNobodyAnsweredIsNotJudged(t *testing.T) {
 			if got.Verdict != tc.want {
 				t.Errorf("judged %q (%s), want %q", got.Verdict, got.Reason, tc.want)
 			}
-			if named := strings.Contains(got.Reason, ErrNoFramesReturned.Error()); named != (tc.want == silent) {
+			if named := strings.Contains(
+				got.Reason.String(),
+				ErrNoFramesReturned.Error(),
+			); named != (tc.want == silent) {
 				t.Errorf("reason %q", got.Reason)
 			}
 		})

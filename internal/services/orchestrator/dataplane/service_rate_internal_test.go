@@ -120,14 +120,14 @@ func TestY1564ChecksAboveTheCIRSayWhatWentWrong(t *testing.T) {
 		reason   string
 	}{
 		{"in range", check(10, true, false), modtypes.VerdictPass, ""},
-		{"not policed", check(12.4, false, false), modtypes.VerdictFail, "let 12.40 through, above the 10.20 Mbps"},
-		{"loses its CIR", check(7, false, false), modtypes.VerdictFail, "carried 7.00, less than the 9.90 Mbps"},
-		{"not offered", check(10, true, true), modtypes.VerdictInconclusive, "sent 11.00 Mbps of the 12.50"},
+		{"not policed", check(12.4, false, false), modtypes.VerdictFail, "let 12.4 through, above the 10.2 Mbps"},
+		{"loses its CIR", check(7, false, false), modtypes.VerdictFail, "carried 7, less than the 9.9 Mbps"},
+		{"not offered", check(10, true, true), modtypes.VerdictInconclusive, "sent 11 Mbps of the 12.5"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			r := Y1564ConfigResult{Steps: steps, Policing: tc.policing}
 			got := r.Judge()
-			if got.Verdict != tc.want || !strings.Contains(got.Reason, tc.reason) {
+			if got.Verdict != tc.want || !strings.Contains(got.Reason.String(), tc.reason) {
 				t.Errorf("judged %q %q, want %q %q", got.Verdict, got.Reason, tc.want, tc.reason)
 			}
 		})
