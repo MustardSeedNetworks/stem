@@ -89,6 +89,8 @@ func FuzzControl(f *testing.F) {
 	}
 	f.Add(false, greeting.Bytes()[:40])
 	f.Add(false, message(msgHello, `{"secret":"AAAA","request":{"test":"tcp"}}`))
+	f.Add(false, message(msgCheck, `{"secret":"AAAA"}`))
+	f.Add(true, message(msgCheck, "{}"))
 	f.Add(true, message(msgAlive, "{}"))
 	f.Add(true, append(message(msgToken, "{}"), message(msgGoodbye, "{}")...))
 	f.Add(true, bytes.Repeat(message(msgToken, "{}"), 3))
@@ -99,6 +101,7 @@ func FuzzControl(f *testing.F) {
 		}
 		s := NewServer(paired, ServerConfig{
 			Limits: Limits{RateMbps: 1000, Duration: time.Hour, Streams: 4}, Observer: nobody{},
+			State: func() State { return State{} },
 		})
 		theirs, ours := net.Pipe()
 		go func() { _, _ = io.Copy(io.Discard, theirs) }()

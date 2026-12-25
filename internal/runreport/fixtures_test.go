@@ -4,6 +4,7 @@ package runreport_test
 
 import (
 	"encoding/json"
+	"slices"
 	"testing"
 	"time"
 
@@ -135,8 +136,10 @@ func record(t *testing.T, tests ...measured) runstore.Record {
 	t.Helper()
 	zone := time.FixedZone("", -7*60*60)
 	response := api.TestResultResponse{Status: "completed", Verdict: modtypes.VerdictPass}
+	paired := slices.ContainsFunc(tests, func(m measured) bool { return certify.NeedsPairing(m.testType) })
 	for _, test := range tests {
 		step := test.step(t)
+		step.Result.DeviceProven = paired
 		response.Steps = append(response.Steps, step)
 		response.Verdict = modtypes.OverallVerdict(response.Verdict, step.Result.Verdict)
 	}
@@ -144,7 +147,7 @@ func record(t *testing.T, tests ...measured) runstore.Record {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return runstore.Record{
+	stored := runstore.Record{
 		LimitMarks: true,
 		ID:         "run-1",
 		TestType:   tests[0].testType,
@@ -171,7 +174,13 @@ func record(t *testing.T, tests ...measured) runstore.Record {
 		StemCommit:  "0000000",
 		Result:      encoded,
 	}
+	if paired {
+		stored.Fingerprint = reflectorCertificate
+	}
+	return stored
 }
+
+const reflectorCertificate = "0A:1B:2C:3D"
 
 func rfc2544(sizes ...uint32) api.TestConfig {
 	return api.TestConfig{RFC2544: &api.RFC2544TestConfig{Duration: 60, FrameSizes: sizes, Resolution: 0.1, Warmup: 2}}

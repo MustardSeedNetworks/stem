@@ -117,6 +117,10 @@ certificate has to be there. If another device is, nothing is measured.
   site: then nobody holds more places than it does. Fewer addresses or sites cannot do
   it at any rate. The log has one line a minute for an address that fails.
 - One session at a time. A second test master is told that the reflector is in use.
+- A test master can also ask how its reflector is: running or not, how fast its link is
+  and the operator's rate limit. It is answered only after the certificate and the secret,
+  at most ten times a second, and it neither starts a session nor disturbs one. A wrong
+  secret is answered and reported as in a session.
 - Messages have a length limit and a fixed set of types. An unknown one ends the
   connection.
 - The session ends when the test master ends it, when the connection drops, after

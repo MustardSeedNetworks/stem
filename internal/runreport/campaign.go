@@ -147,8 +147,7 @@ func (t *texts) device(
 		Verdict: t.deviceVerdict(d),
 		Fields: []report.Field{
 			{Label: t.say("campaign.name"), Value: t.stored(d.Name)},
-			{Label: t.say("run.peer"), Value: t.say(
-				"run.peerValue", "peer", t.stored(d.Address), "port", strconv.Itoa(int(d.Port)))},
+			{Label: t.say("campaign.column.address"), Value: t.stored(d.Address) + ":" + strconv.Itoa(int(d.Port))},
 			{Label: t.say("campaign.attempts"), Value: strconv.Itoa(d.Attempts)},
 		},
 	}
@@ -200,6 +199,9 @@ func (t *texts) deviceTests(entry *deviceReport, record runstore.Record) error {
 	hash, err := recordHash(record)
 	if err != nil {
 		return err
+	}
+	if proven(record.Run, stored.Steps) {
+		entry.about.Fields = append(entry.about.Fields, t.certificate(record.Run))
 	}
 	entry.field(t.say("run.linkSpeed"), t.linkSpeed(record.LinkSpeed))
 	entry.field(t.say("run.path"), t.packetPaths(stored.Steps))

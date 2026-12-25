@@ -538,6 +538,21 @@ func TestTheOperatorsRateLimitRefusesAFasterSession(t *testing.T) {
 	}
 }
 
+func TestACheckOfAReflectorThatIsStopped(t *testing.T) {
+	s, bearer := pairingServer(t)
+	made := answered[ReflectorPairingCode](t, send(t, s, http.MethodPost, pairingPath, bearer,
+		`{"host":"192.0.2.10","maxMbps":50}`, map[string]string{StepUpHeader: grantedToken(t, s, bearer)}))
+	code, err := pairing.Decode(made.Code)
+	if err != nil {
+		t.Fatal(err)
+	}
+	code.Address = s.sessionAddr
+	got, err := refsession.CheckFrom(t.Context(), &net.Dialer{}, code)
+	if want := (refsession.State{MaxMbps: 50}); err != nil || got != want {
+		t.Errorf("CheckFrom = %+v, %v, want %+v", got, err, want)
+	}
+}
+
 // A device goes with its pairing, whether or not its reflector can be reached. If
 // the secret cannot be deleted, the device stays, so that it can be tried again.
 func TestRemovingADeviceDeletesItsSecret(t *testing.T) {

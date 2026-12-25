@@ -22,7 +22,8 @@ Cuenta con sesión iniciada: admin
 Interfaz: enp3s0
 Velocidad del enlace: 1000 Mbps, según el controlador
 Ruta de paquetes: AF_XDP
-Reflector: 192.0.2.20, puerto 3842 (el reflector emparejado, identificado por su certificado)
+Reflector: 192.0.2.20, puerto 3842 (el reflector emparejado: demostró serlo con su certificado justo antes de cada prueba, lo que no indica quién respondió durante la prueba)
+Certificado del reflector: 0A:1B:2C:3D
 Versión de Stem: 0.55.0, commit 0000000
 ID de la ejecución: run-1
 
@@ -60,7 +61,7 @@ Cada retardo es de ida y vuelta, y cada pérdida puede ocurrir en la ida o en la
 ## Firma
 Firmado por: El Stem que guarda el registro de la ejecución
 Huella de la clave (SHA-256): AA:BB:CC
-Registro de la ejecución (SHA-256): 4856e09a1b2c1ea0c11f1318357183416f32e6c7a18eecbf016019cd5e69ec00
+Registro de la ejecución (SHA-256): 8423f3c3a660882cf9644792768a0cd5210cb950c7ad8172fd342dd54db04d14
 Para comprobar este archivo: stem report verify ARCHIVO
 
 La firma demuestra que este archivo no ha cambiado desde que el Stem lo firmó. No demuestra que la medición sea correcta ni quién hizo la prueba. Un lector de PDF muestra al firmante como desconocido, porque cada Stem crea su propia clave: compare la huella con la que le dé el propietario del Stem.

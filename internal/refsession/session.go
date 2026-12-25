@@ -139,7 +139,7 @@ func (s *Session) answer(kind messageType) error {
 		return s.send(msgToken, issued[:])
 	case msgGoodbye:
 		return errFinished
-	case msgHello, msgWelcome, msgRefused:
+	case msgHello, msgWelcome, msgRefused, msgCheck, msgChecked:
 		return errProtocol
 	default:
 		return errProtocol

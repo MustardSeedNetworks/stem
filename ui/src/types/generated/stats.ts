@@ -140,6 +140,7 @@ export interface TestResultResponse {
   linkSpeed?: Speed;
   linkFell?: boolean;
   farEndUnchecked?: boolean;
+  deviceProven?: boolean;
 }
 export interface Criteria {
   [k: string]: number;

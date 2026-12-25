@@ -469,6 +469,9 @@
         },
         "farEndUnchecked": {
           "type": "boolean"
+        },
+        "deviceProven": {
+          "type": "boolean"
         }
       },
       "additionalProperties": false,

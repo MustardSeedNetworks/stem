@@ -8,7 +8,7 @@ Device | Address and UDP port | Result
 1. Oslo | 192.0.2.20:3842 | PASS
 2. Tromsø | 192.0.2.20:3842 | PASS
 
-Each device is known by its address only. The tests do not prove which reflector answered there.
+A device below without a reflector certificate is known by its address only: the tests do not prove which reflector answered there.
 
 ## Job details
 Customer: Example Clinic
@@ -32,7 +32,7 @@ The devices were tested one after the other, with the same test plan. A device t
 ## Device 1
 [pass] PASS
 Name: Oslo
-Reflector: 192.0.2.20, port 3842 (address only: the test does not prove which reflector answered)
+Address and UDP port: 192.0.2.20:3842
 Probes before the test: 1
 Started: 2026-12-22 22:01:00 UTC-07:00
 Ended: 2026-12-22 22:05:00 UTC-07:00
@@ -73,7 +73,7 @@ A percentile, and a figure made from one, is never too low and is too high by 0.
 ## Device 2
 [pass] PASS
 Name: Tromsø
-Reflector: 192.0.2.20, port 3842 (address only: the test does not prove which reflector answered)
+Address and UDP port: 192.0.2.20:3842
 Probes before the test: 1
 Started: 2026-12-22 22:01:00 UTC-07:00
 Ended: 2026-12-22 22:05:00 UTC-07:00

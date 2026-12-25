@@ -103,12 +103,25 @@ func Open(ctx context.Context, code pairing.Code, request Request) (*Client, err
 
 // OpenFrom is [Open] with every connection of the session made by dialer.
 func OpenFrom(ctx context.Context, dialer *net.Dialer, code pairing.Code, request Request) (*Client, error) {
+	return untilAnswered(ctx, func(ctx context.Context) (*Client, error) { return open(ctx, dialer, code, request) })
+}
+
+// CheckFrom asks the reflector that code names how it is, over a connection made by
+// dialer. An answer means that it is the paired reflector and still accepts the
+// code. No session starts, and one in progress goes on.
+func CheckFrom(ctx context.Context, dialer *net.Dialer, code pairing.Code) (State, error) {
+	return untilAnswered(ctx, func(ctx context.Context) (State, error) { return ask(ctx, dialer, code) })
+}
+
+// untilAnswered tries again while the reflector closes the connection without an
+// answer, which it does to an address with too many of them.
+func untilAnswered[T any](ctx context.Context, try func(context.Context) (T, error)) (T, error) {
 	ctx, cancel := context.WithTimeout(ctx, authenticateWithin)
 	defer cancel()
 	for {
-		c, err := open(ctx, dialer, code, request)
+		answer, err := try(ctx)
 		if !errors.Is(err, errDropped) || ctx.Err() != nil {
-			return c, err
+			return answer, err
 		}
 		select {
 		case <-ctx.Done():
@@ -117,9 +130,8 @@ func OpenFrom(ctx context.Context, dialer *net.Dialer, code pairing.Code, reques
 	}
 }
 
-// open is one attempt. It fails with errDropped when the reflector closed the
-// connection without an answer, which it does to an address with too many of them.
-func open(ctx context.Context, dialer *net.Dialer, code pairing.Code, request Request) (*Client, error) {
+// connect opens a connection to the reflector that code names, and to no other.
+func connect(ctx context.Context, dialer *net.Dialer, code pairing.Code) (net.Conn, error) {
 	config := httpserver.PinnedClientConfig(code.Fingerprint)
 	config.MinVersion = tls.VersionTLS13
 	conn, err := (&tls.Dialer{NetDialer: dialer, Config: config}).DialContext(ctx, "tcp", code.Address)
@@ -129,10 +141,23 @@ func open(ctx context.Context, dialer *net.Dialer, code pairing.Code, request Re
 	if err != nil {
 		return nil, dropped(fmt.Errorf("reach the reflector: %w", err))
 	}
+	if deadline, ok := ctx.Deadline(); ok {
+		_ = conn.SetDeadline(deadline)
+	}
+	return conn, nil
+}
+
+// open is one attempt. It fails with errDropped when the reflector closed the
+// connection without an answer.
+func open(ctx context.Context, dialer *net.Dialer, code pairing.Code, request Request) (*Client, error) {
+	conn, err := connect(ctx, dialer, code)
+	if err != nil {
+		return nil, err
+	}
 	c := &Client{
 		conn: conn, dialer: dialer, address: code.Address, tokens: make(chan token), done: make(chan struct{}),
 	}
-	if err = c.greet(ctx, code.Secret, request); err != nil {
+	if err = c.greet(code.Secret, request); err != nil {
 		_ = conn.Close()
 		return nil, dropped(err)
 	}
@@ -141,10 +166,37 @@ func open(ctx context.Context, dialer *net.Dialer, code pairing.Code, request Re
 	return c, nil
 }
 
-func (c *Client) greet(ctx context.Context, secret pairing.Secret, request Request) error {
-	if deadline, ok := ctx.Deadline(); ok {
-		_ = c.conn.SetDeadline(deadline)
+// ask is one attempt of [CheckFrom].
+func ask(ctx context.Context, dialer *net.Dialer, code pairing.Code) (State, error) {
+	conn, err := connect(ctx, dialer, code)
+	if err != nil {
+		return State{}, err
 	}
+	defer func() { _ = conn.Close() }()
+	if err = writeMessage(conn, msgCheck, check{Secret: code.Secret.Reveal()}); err != nil {
+		return State{}, dropped(err)
+	}
+	kind, body, err := readMessage(conn)
+	if err != nil {
+		return State{}, dropped(err)
+	}
+	if kind != msgChecked {
+		return State{}, refusedBy(kind, body)
+	}
+	var state State
+	return state, decodeBody(body, &state)
+}
+
+// refusedBy is the refusal in a message that is not the answer asked for.
+func refusedBy(kind messageType, body []byte) error {
+	var r refusal
+	if kind != msgRefused || decodeBody(body, &r) != nil {
+		return errProtocol
+	}
+	return &RefusedError{Reason: r.Reason, Limit: r.Limit}
+}
+
+func (c *Client) greet(secret pairing.Secret, request Request) error {
 	if err := writeMessage(c.conn, msgHello, hello{Secret: secret.Reveal(), Request: request}); err != nil {
 		return err
 	}
@@ -152,28 +204,18 @@ func (c *Client) greet(ctx context.Context, secret pairing.Secret, request Reque
 	if err != nil {
 		return err
 	}
-	switch kind {
-	case msgWelcome:
-		var w welcome
-		if err = decodeBody(body, &w); err != nil {
-			return err
-		}
-		if copy(c.key[:], w.Key) != len(c.key) {
-			return errProtocol
-		}
-		c.Ends = w.Ends
-		return c.conn.SetDeadline(time.Time{})
-	case msgRefused:
-		var r refusal
-		if err = decodeBody(body, &r); err != nil {
-			return err
-		}
-		return &RefusedError{Reason: r.Reason, Limit: r.Limit}
-	case msgHello, msgAlive, msgToken, msgGoodbye:
-		return errProtocol
-	default:
+	if kind != msgWelcome {
+		return refusedBy(kind, body)
+	}
+	var w welcome
+	if err = decodeBody(body, &w); err != nil {
+		return err
+	}
+	if copy(c.key[:], w.Key) != len(c.key) {
 		return errProtocol
 	}
+	c.Ends = w.Ends
+	return c.conn.SetDeadline(time.Time{})
 }
 
 // Key marks the session's broadcast frames.
@@ -325,7 +367,7 @@ func (c *Client) listen() {
 			_ = decodeBody(body, &r)
 			c.end(r.Reason)
 			return
-		case msgHello, msgWelcome, msgRefused:
+		case msgHello, msgWelcome, msgRefused, msgCheck, msgChecked:
 			c.end(ReasonRequest)
 			return
 		default:

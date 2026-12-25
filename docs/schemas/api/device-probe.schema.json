@@ -28,6 +28,9 @@
         "rttAvgUs": {
           "type": "number"
         },
+        "fingerprint": {
+          "type": "string"
+        },
         "probedAt": {
           "type": "string",
           "format": "date-time"

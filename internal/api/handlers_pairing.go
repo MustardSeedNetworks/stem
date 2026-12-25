@@ -427,6 +427,14 @@ func (s *Server) listenForSessions(ctx context.Context) (net.Listener, error) {
 func (s *Server) initPairing() {
 	s.pairings = pairing.NewStore(s.dataDir, s.stateTrust)
 	s.reflectorSession = s.openPairedSession
+	s.dialFrom = tcptest.Dialer
+	s.checkReflector = func(ctx context.Context, iface string, code pairing.Code) (refsession.State, error) {
+		dialer, err := s.dialFrom(iface, code.Address)
+		if err != nil {
+			return refsession.State{}, err
+		}
+		return refsession.CheckFrom(ctx, dialer, code)
+	}
 	sessions := &pairedSessions{
 		reflector: s.runningReflector,
 		linkMbps:  s.sessionLinkMbps,
@@ -439,6 +447,7 @@ func (s *Server) initPairing() {
 		Prepare:  sessions.prepare,
 		Stream:   tcptest.Serve,
 		Logger:   logging.Get(),
+		State:    s.reflectorState,
 		Store:    s.pairings,
 		Listen:   s.listenForSessions,
 		Failed: func(err error) {

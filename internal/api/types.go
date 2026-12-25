@@ -363,6 +363,9 @@ type TestResultResponse struct {
 	// FarEndUnchecked is that nobody asked how fast the reflector's link is, which only
 	// a paired one can say: a slower one there looks like loss on the path.
 	FarEndUnchecked bool `json:"farEndUnchecked,omitempty"`
+	// DeviceProven is that the paired reflector proved itself with its certificate, over
+	// the test interface, just before the test. It does not say who answered during it.
+	DeviceProven bool `json:"deviceProven,omitempty"`
 }
 
 // ModeRequest for mode POST requests. Valid values are mirrored from

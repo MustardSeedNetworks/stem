@@ -116,36 +116,7 @@ session_port() {
   printf 'ok: %s: port 3842 answers\n' "$1"
 }
 
-python3 - "$run_dir/password" <<'PY'
-import json
-import ssl
-import sys
-import urllib.request
-
-# The service made its own certificate.
-context = ssl._create_unverified_context()
-headers = {"Content-Type": "application/json"}
-
-
-def call(method, path, body=None):
-    request = urllib.request.Request(
-        "https://127.0.0.1:8444" + path,
-        method=method,
-        data=None if body is None else json.dumps(body).encode(),
-        headers=headers,
-    )
-    with urllib.request.urlopen(request, context=context) as answer:
-        return json.load(answer)
-
-
-with open(sys.argv[1], encoding="utf-8") as f:
-    password = f.read().strip()
-login = call("POST", "/api/v1/auth/login", {"username": "admin", "password": password})
-headers["Authorization"] = "Bearer " + login["token"]
-headers["X-Csrf-Token"] = call("GET", "/api/v1/auth/csrf-token")["token"]
-headers["X-Stem-Step-Up"] = call("POST", "/api/v1/auth/step-up", {"password": password})["token"]
-call("POST", "/api/v1/reflector/pairing", {"host": "192.0.2.5"})
-PY
+"$repo_dir/scripts/e2e-pairing-code.py" "$run_dir/password" 192.0.2.5 >/dev/null
 session_port 'pairing turned on'
 
 # service_at CIR tests a service of that many Mbps, into result.json and test.log.
