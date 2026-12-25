@@ -1,5 +1,5 @@
 import { skipSetupWizard } from '@mustardseednetworks/ui-shared/e2e/auth';
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from './fixtures';
 import { rail } from './helpers/rail';
 import { useRole } from './helpers/role';
@@ -18,9 +18,10 @@ const viewports = {
   desktop: { width: 1920, height: 1080 },
 } as const;
 
-// WCAG 2.5.8. The page's small icon buttons are drawn at this size, and ui-shared
-// gives them a 44px hit area on a touch screen.
-const MIN_TOUCH_TARGET_PX = 24;
+const MIN_TOUCH_TARGET_PX = 32;
+// An icon button inside a page may be drawn at the WCAG 2.5.8 minimum: ui-shared
+// gives it a 44px hit area on a touch screen.
+const MIN_PAGE_ICON_BUTTON_PX = 24;
 const MIN_READABLE_FONT_PX = 12;
 
 async function expectNoHorizontalOverflow(page: Page): Promise<void> {
@@ -33,8 +34,8 @@ async function expectNoHorizontalOverflow(page: Page): Promise<void> {
   );
 }
 
-async function expectTouchTargetsMeetMinimum(page: Page): Promise<void> {
-  const buttons = page.locator('button:visible');
+async function expectTouchTargetsMeetMinimum(within: Page | Locator): Promise<void> {
+  const buttons = within.locator('button:visible');
   const count = await buttons.count();
   expect(count, 'page should render at least one button').toBeGreaterThan(0);
 
@@ -45,8 +46,12 @@ async function expectTouchTargetsMeetMinimum(page: Page): Promise<void> {
     if (!(await button.isVisible())) continue;
     const box = await button.boundingBox();
     if (!box) continue;
-    expect(box.width).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
-    expect(box.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+    const pageIcon = await button.evaluate(
+      (node) => node.closest('main') !== null && node.textContent?.trim() === '',
+    );
+    const least = pageIcon ? MIN_PAGE_ICON_BUTTON_PX : MIN_TOUCH_TARGET_PX;
+    expect(box.width).toBeGreaterThanOrEqual(least);
+    expect(box.height).toBeGreaterThanOrEqual(least);
   }
 }
 
@@ -155,6 +160,7 @@ test.describe('Mobile navigation', () => {
     await toggle(page).tap();
     await expect(benchmark(page)).toHaveText('Throughput (RFC 2544)');
     await expect(menu(page).getByTestId('rail-sign-out')).toBeInViewport({ ratio: 1 });
+    await expectTouchTargetsMeetMinimum(menu(page));
   });
 
   test('a link in the menu navigates, and browser back closes it too', async ({ page }) => {

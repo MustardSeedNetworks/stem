@@ -38,7 +38,7 @@ function AuthFrame({ children }: { children: ReactNode }): ReactElement {
       <div className="w-full max-w-md my-auto">
         <div className="mb-6 flex flex-col items-center text-center">
           <ProductMark className="h-12 w-12 rounded-2xl text-base" />
-          <h1 className="mt-3 font-display heading-2 text-text-primary">{t('app.title')}</h1>
+          <h1 className="mt-3 heading-2 text-text-primary">{t('app.title')}</h1>
           <p className="text-sm text-text-muted">{t('app.tagline')}</p>
         </div>
         {children}
