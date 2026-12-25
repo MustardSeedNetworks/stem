@@ -1,5 +1,5 @@
 # PR Labeler Configuration
-# Mustard Seed Networks - The Stem
+# Mustard Seed Networks - Stem
 
 go:
   - changed-files:

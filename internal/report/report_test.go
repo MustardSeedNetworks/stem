@@ -24,7 +24,7 @@ const spanish = "Ñandú y pingüino: ¿acción? ¡Sí! áéíóú ÁÉÍÓÚ ü
 func sampleDocument() report.Document {
 	return report.Document{
 		Title:   "Informe de medición",
-		Creator: "The Stem",
+		Creator: "Stem",
 		Created: time.Date(2026, 12, 22, 9, 0, 0, 0, time.UTC),
 		Sections: []report.Section{{
 			Heading:    "Resultado",

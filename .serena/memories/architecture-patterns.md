@@ -1,4 +1,4 @@
-# Architecture Patterns - The Stem
+# Architecture Patterns - Stem
 
 ## Module System
 

@@ -7,7 +7,7 @@ in the browser with a one-time setup code, or headless with `stem setup`
 
 ## Context
 
-The Stem is a single-appliance tool with one operator-provisioned account
+Stem is a single-appliance tool with one operator-provisioned account
 (`STEM_AUTH_USERNAME` / `STEM_AUTH_PASSWORD`); the `UserStore` abstraction
 (ported from seed) carries a `role` field but is wired single-user. A security
 review flagged "any authenticated user is admin" as the top risk — but with

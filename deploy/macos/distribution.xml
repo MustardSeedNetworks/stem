@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <installer-gui-script minSpecVersion="2">
-    <title>The Stem - Network Performance Testing</title>
+    <title>Stem - Network Performance Testing</title>
     <organization>com.stem</organization>
     <domains enable_localSystem="true"/>
     <!-- "always" shows the choices pane, so the automatic update offer is
@@ -15,7 +15,7 @@
         <line choice="com.stem.autoupdate"/>
         <line choice="com.stem.open-setup"/>
     </choices-outline>
-    <choice id="com.stem.pkg" title="The Stem" enabled="false">
+    <choice id="com.stem.pkg" title="Stem" enabled="false">
         <pkg-ref id="com.stem.pkg"/>
     </choice>
     <choice id="com.stem.trust" title="Trust Stem's certificate" start_selected="true"

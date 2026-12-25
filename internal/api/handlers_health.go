@@ -23,7 +23,7 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 		Status:  "healthy",
 		Version: version.GetVersion(),
 		Commit:  version.GetCommit(),
-		Product: "The Stem",
+		Product: "Stem",
 		Company: "Mustard Seed Networks",
 		Uptime:  int64(time.Since(s.startTime).Seconds()),
 	})

@@ -160,6 +160,7 @@ GATES = (
             "ui/src/constants/moduleFeatures.ts",
         ),
     ),
+    Gate("scripts/check-product-name.py", ("*",)),
     Gate(
         "scripts/check-release-workflow-contract.sh",
         (".github/workflows/release.yml", ".github/actions/*"),

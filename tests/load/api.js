@@ -1,5 +1,5 @@
 /**
- * The Stem - API Load Test
+ * Stem - API Load Test
  *
  * Tests API endpoints under load:
  * - Health endpoints

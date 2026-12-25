@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# Post-install script for the "Trust Stem's certificate" choice of The Stem
+# Post-install script for the "Trust Stem's certificate" choice of Stem's
 # macOS .pkg
 #
 # Runs only when that choice is selected; it starts selected. It sits after the

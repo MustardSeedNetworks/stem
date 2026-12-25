@@ -1,5 +1,5 @@
 [Unit]
-Description=The Stem - finish a cut-off update after a boot
+Description=Stem - finish a cut-off update after a boot
 Documentation=https://github.com/MustardSeedNetworks/stem/blob/main/docs/DEPLOYMENT.md#updating
 
 # A timer of its own: stem-update.timer spreads its run over an hour, and that

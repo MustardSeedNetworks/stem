@@ -430,7 +430,7 @@ jobs:
           install-dir-name: Stem
           data-dir-name: stem
           service-name: Stem
-          service-display-name: The Stem
+          service-display-name: Stem
           service-description: Network performance testing daemon by Mustard Seed Networks
           port: '8444'
           npcap: 'false'

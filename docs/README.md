@@ -1,6 +1,6 @@
 # Documentation reference
 
-All canonical documentation for The Stem now lives under the [MustardSeedNetworks](../MustardSeedNetworks) workspace.
+All canonical documentation for Stem now lives under the [MustardSeedNetworks](../MustardSeedNetworks) workspace.
 The files that used to live in this repository are now maintained there; make your changes in MustardSeedNetworks and
 keep this folder as a lightweight pointer so we never drift between copies.
 
@@ -22,7 +22,7 @@ keep this folder as a lightweight pointer so we never drift between copies.
 | `WIKI_CONTENT.md` | `05-Engineering/WIKI_CONTENT.md` |
 | NetAlly reflector validation | `03-The-Stem/STEM_NETALLY_REFLECTOR_CLOSEOUT.md` |
 
-If new documentation is needed for The Stem, add it under MustardSeedNetworks (use the `03-The-Stem` and
+If new documentation is needed for Stem, add it under MustardSeedNetworks (use the `03-The-Stem` and
 `05-Engineering` folders as appropriate) and then update this table to point to the new file so readers here know
 where to look.
 

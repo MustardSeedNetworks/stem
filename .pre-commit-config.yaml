@@ -1,5 +1,5 @@
 # =============================================================================
-# Git hooks - The Stem
+# Git hooks - Stem
 # =============================================================================
 #
 # The pre-commit framework is the only hook system in this repo (support plan

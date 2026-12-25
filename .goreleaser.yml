@@ -1,5 +1,5 @@
 # =============================================================================
-# goreleaser config for The Stem
+# goreleaser config for Stem
 # =============================================================================
 # Canonical packaging config. .github/workflows/release.yml drives this on
 # tag push (or workflow_dispatch dry-run). Replaces the prior hand-coded
@@ -175,11 +175,11 @@ nfpms:
     homepage: https://github.com/MustardSeedNetworks/stem
     maintainer: Kris Armstrong <kris.armstrong@icloud.com>
     description: |
-      The Stem - Network Performance Testing Tool by Mustard Seed Networks
+      Stem - Network Performance Testing Tool by Mustard Seed Networks
       .
       The tests and the reflector run from the amd64 package only.
       .
-      The Stem is a high-performance network testing tool supporting RFC 2544,
+      Stem is a high-performance network testing tool supporting RFC 2544,
       ITU-T Y.1564, packet reflection, and web UI and CLI workflows.
     license: Proprietary
     section: net

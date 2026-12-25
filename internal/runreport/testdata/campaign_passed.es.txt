@@ -119,11 +119,11 @@ UDP sobre IPv4, salvo Throughput TCP según RFC 6349, que usa TCP. Ninguna prueb
 Cada retardo es de ida y vuelta, y cada pérdida puede ocurrir en la ida o en la vuelta. Throughput TCP según RFC 6349 mide cada sentido por separado, pero sus retardos también son de ida y vuelta.
 
 ## Firma
-Firmado por: El Stem que guarda el registro de la campaña
+Firmado por: El equipo que guarda el registro de la campaña
 Huella de la clave (SHA-256): AA:BB:CC
 Registro de la campaña (SHA-256): 2c89ff35b5c76b0ab6ec78e13211797a141ce9488cafa16a5c46a6dda6dd9ceb
 Para comprobar este archivo: stem report verify ARCHIVO
 
 La firma demuestra que este archivo no ha cambiado desde que el Stem lo firmó. No demuestra que la medición sea correcta ni quién hizo la prueba. Un lector de PDF muestra al firmante como desconocido, porque cada Stem crea su propia clave: compare la huella con la que le dé el propietario del Stem.
 
-Firmado por el Stem que guarda el registro de la campaña | Página 1 de 2
+Firmado por el equipo que guarda el registro de la campaña | Página 1 de 2

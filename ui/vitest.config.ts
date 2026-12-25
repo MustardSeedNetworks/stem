@@ -1,7 +1,7 @@
 /**
  * Vitest Configuration
  *
- * Purpose: Configures the Vitest test framework and test environment for The Stem frontend.
+ * Purpose: Configures the Vitest test framework and test environment for Stem's frontend.
  * Handles test discovery, environment setup, and coverage reporting.
  *
  * Configuration:

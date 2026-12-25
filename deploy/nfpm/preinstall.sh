@@ -11,7 +11,7 @@ if ! getent passwd stem >/dev/null 2>&1; then
         --home-dir /var/lib/stem \
         --no-create-home \
         --shell /usr/sbin/nologin \
-        --comment "The Stem Network Performance Testing" \
+        --comment "Stem Network Performance Testing" \
         stem
 fi
 

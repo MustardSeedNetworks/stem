@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Until The Stem reaches 1.0, only the **latest released version** receives
+Until Stem reaches 1.0, only the **latest released version** receives
 security fixes. Older 0.x versions are kept on the repo for reference but
 are not patched — upgrade to the current minor.
 
@@ -90,6 +90,6 @@ Out of scope:
 
 ## Acknowledgments
 
-We appreciate security researchers who help keep The Stem secure.
+We appreciate security researchers who help keep Stem secure.
 Contributors are credited in the resulting GitHub Security Advisory /
 release notes unless they prefer to remain anonymous.

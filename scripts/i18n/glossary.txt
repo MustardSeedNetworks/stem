@@ -149,7 +149,7 @@ RTT
 # --- brand / product
 Mustard Seed Networks
 The Seed
-The Stem
+Stem
 NIAC
 AirMapper
 

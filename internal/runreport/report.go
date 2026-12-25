@@ -148,7 +148,7 @@ func Build(record runstore.Record, options Options) (report.Document, error) {
 		Paper:   options.Paper,
 		Product: t.say("product"),
 		Title:   t.say("title"),
-		Creator: "The Stem " + t.stored(record.StemVersion),
+		Creator: "Stem " + t.stored(record.StemVersion),
 		Created: record.CompletedAt,
 		Verdict: verdict,
 		Footer:  t.say("footer"),

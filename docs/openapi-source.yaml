@@ -19,7 +19,7 @@
 preamble:
   openapi: 3.1.0
   info:
-    title: The Stem API
+    title: Stem API
     description: |
       REST API of the Stem daemon: RFC 2544, Y.1564, UDP probe, RFC 2889,
       UDP path checks, MEF and TSN test execution, the reflector, licensing and

@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# Pre-install script for The Stem macOS .pkg
+# Pre-install script for Stem's macOS .pkg
 #
 # Stops a running service before the binary is replaced. Nothing else is
 # touched: auth/, certs/, data/ and cli/ stay
@@ -14,7 +14,7 @@ log() {
     echo "$1"
 }
 
-log "Starting pre-install for The Stem..."
+log "Starting pre-install for Stem..."
 
 # Not com.stem.update or com.stem.update-boot: an update from Settings, an
 # automatic one, or one that is finished after a power failure, is that job

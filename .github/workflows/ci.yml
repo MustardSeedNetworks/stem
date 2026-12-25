@@ -1,4 +1,4 @@
-# The Stem CI Pipeline
+# Stem CI Pipeline
 # Mustard Seed Networks - Network Performance Testing
 #
 # Runs on: pull requests to main, the merge queue, manual dispatch, and a
@@ -894,6 +894,12 @@ jobs:
         with:
           globs: ${{ steps.changed-md.outputs.files }}
 
+      - name: Refuse the former product name
+        if: ${{ !cancelled() }}
+        run: |
+          python3 scripts/test-check-product-name.py
+          python3 scripts/check-product-name.py
+
       # actionlint and zizmor check the workflows as workflows. Neither knows
       # what THIS one means: which `if:` decides that a run signs and publishes
       # rather than building a throwaway snapshot. A run that published when it
@@ -1239,7 +1245,7 @@ jobs:
           install-dir-name: Stem
           data-dir-name: stem
           service-name: Stem
-          service-display-name: The Stem
+          service-display-name: Stem
           service-description: Network performance testing daemon by Mustard Seed Networks
           port: '8444'
           npcap: 'false'
@@ -1262,7 +1268,7 @@ jobs:
           install-dir-name: Stem
           data-dir-name: stem
           service-name: Stem
-          service-display-name: The Stem
+          service-display-name: Stem
           service-description: Network performance testing daemon by Mustard Seed Networks
           port: '8444'
           npcap: 'false'
@@ -1316,7 +1322,7 @@ jobs:
           install-dir-name: Stem
           data-dir-name: stem
           service-name: Stem
-          service-display-name: The Stem
+          service-display-name: Stem
           service-description: Network performance testing daemon by Mustard Seed Networks
           port: '8444'
           npcap: 'false'
@@ -1339,7 +1345,7 @@ jobs:
           install-dir-name: Stem
           data-dir-name: stem
           service-name: Stem
-          service-display-name: The Stem
+          service-display-name: Stem
           service-description: Network performance testing daemon by Mustard Seed Networks
           port: '8444'
           npcap: 'false'

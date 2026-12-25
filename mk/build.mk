@@ -2,7 +2,7 @@
 # Build Targets
 # =============================================================================
 #
-# Local build targets for The Stem:
+# Local build targets for Stem:
 #   - Frontend build (React/Vite)
 #   - Backend build for the current host
 #   - C dataplane for the current host

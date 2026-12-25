@@ -140,11 +140,11 @@ fi
 echo ""
 echo "=============================================="
 if [ "$running" = yes ]; then
-    echo "  The Stem is installed and running"
+    echo "  Stem is installed and running"
 elif [ "$running" = unknown ]; then
-    echo "  The Stem is installed (no systemd on this host)"
+    echo "  Stem is installed (no systemd on this host)"
 else
-    echo "  The Stem is installed but NOT RUNNING"
+    echo "  Stem is installed but NOT RUNNING"
 fi
 echo "=============================================="
 echo ""

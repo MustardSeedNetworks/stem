@@ -3,7 +3,7 @@
   "version": "0.56.0",
   "private": true,
   "type": "module",
-  "description": "The Stem WebUI - Network Performance Testing - Mustard Seed Networks",
+  "description": "Stem WebUI - Network Performance Testing - Mustard Seed Networks",
   "engines": {
     "node": "26.15.0",
     "npm": "12.2.3"

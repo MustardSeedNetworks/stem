@@ -58,7 +58,7 @@ excluded_tools: []
 # initial prompt for the project. It will always be given to the LLM upon activating the project
 # (contrary to the memories, which are loaded on demand).
 initial_prompt: |
-  The Stem - Network Performance Testing Appliance
+  Stem - Network Performance Testing Appliance
 
   Backend: Go 1.27+ with CGO for the AF_XDP/AF_PACKET dataplane
   Frontend: React 19 + TypeScript 5.9 + Vite

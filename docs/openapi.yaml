@@ -2533,7 +2533,7 @@ info:
     license:
         name: Business Source License 1.1
         url: https://github.com/MustardSeedNetworks/stem/blob/main/LICENSE
-    title: The Stem API
+    title: Stem API
     version: v1
 openapi: 3.1.0
 paths:

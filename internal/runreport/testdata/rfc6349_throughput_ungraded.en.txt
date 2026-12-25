@@ -64,11 +64,11 @@ UDP over IPv4, except RFC 6349 TCP throughput, which is TCP. No test sends Ether
 Every delay is a round trip, and every loss may be on the way out or on the way back. RFC 6349 TCP throughput measures each way by itself, but its delays are round trips too.
 
 ## Signature
-Signed by: The Stem that holds the run record
+Signed by: The computer that holds the run record
 Key fingerprint (SHA-256): AA:BB:CC
 Run record (SHA-256): b91e97e2ca53853e85a5f484e7352feaa8dd6b7fd2fc7fbee3263017c7a35f18
 To check this file: stem report verify FILE
 
 The signature shows that this file has not changed since the Stem signed it. It does not show that the measurement is right, or who ran the test. A PDF reader reports the signer as unknown, because each Stem makes its own key: compare the fingerprint with the one the Stem's owner gives you.
 
-Signed by the Stem that holds the run record | Page 1 of 2
+Signed by the computer that holds the run record | Page 1 of 2

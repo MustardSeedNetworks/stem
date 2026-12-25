@@ -1,4 +1,4 @@
-# The Stem
+# Stem
 
 > Standards-based network performance testing — reflector and traffic generator in one binary.
 
@@ -10,7 +10,7 @@
 [![Go Report Card](https://goreportcard.com/badge/github.com/MustardSeedNetworks/stem)](https://goreportcard.com/report/github.com/MustardSeedNetworks/stem)
 [![License: BSL 1.1](https://img.shields.io/badge/License-BSL%201.1-blue.svg)](LICENSE)
 
-The Stem is a network performance testing tool from **Mustard Seed Networks**.
+Stem is a network performance testing tool from **Mustard Seed Networks**.
 It packages a high-performance reflector and test modules based on RFC, ITU-T and MEF methods
 into a single Go binary with a CLI and a React web UI. It reports results against limits; it does not certify.
 
@@ -266,7 +266,7 @@ provenance + Syft SBOM.
 
 ## License
 
-The Stem is source-available under the Business Source License 1.1. It converts
+Stem is source-available under the Business Source License 1.1. It converts
 to Apache-2.0 on the change date in [LICENSE](LICENSE), which also names the
 licensor and the additional use grant.
 
@@ -280,7 +280,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Related projects
 
-The Stem is the performance-testing tool. Two sibling projects round out
+Stem is the performance-testing tool. Two sibling projects round out
 the Mustard Seed Networks toolkit:
 
 - **[seed](https://github.com/MustardSeedNetworks/seed)** — portable network diagnostic appliance

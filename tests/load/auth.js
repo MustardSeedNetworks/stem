@@ -1,5 +1,5 @@
 /**
- * The Stem - Authentication Load Test
+ * Stem - Authentication Load Test
  *
  * Tests authentication endpoints under load:
  * - Login flow

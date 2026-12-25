@@ -824,7 +824,7 @@ launchd daemon.`,
 			{
 				Desc:    "Check whether the daemon is running",
 				Command: "stem service status",
-				Output:  "Service: The Stem\nStatus:  Running",
+				Output:  "Service: Stem\nStatus:  Running",
 			},
 		},
 		SeeAlso: []string{"web", "update"},
