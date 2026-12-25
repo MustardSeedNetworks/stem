@@ -1,6 +1,8 @@
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import babel from '@rolldown/plugin-babel';
 import { storybookTest } from '@storybook/addon-vitest/vitest-plugin';
+import { reactCompilerPreset } from '@vitejs/plugin-react';
 import { playwright } from '@vitest/browser-playwright';
 import { defineConfig } from 'vitest/config';
 
@@ -22,6 +24,8 @@ const currentDir = dirname(fileURLToPath(import.meta.url));
 const NOT_YET_PASSING: string[] = [];
 
 export default defineConfig({
+  // The app ships compiled, and its callbacks are stable only that way.
+  plugins: [babel({ presets: [reactCompilerPreset()] })],
   /* aria-query is CommonJS and reached only through @storybook/addon-a11y's
      runtime. Left un-prebundled, the browser runner imports it raw and dies
      with "does not provide an export named 'elementRoles'" before any story
