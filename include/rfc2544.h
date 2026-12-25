@@ -101,11 +101,7 @@ typedef enum {
     TEST_FRAME_LOSS      = 2, /* RFC2544.26.3 - Frame loss rate */
     TEST_BACK_TO_BACK    = 3, /* RFC2544.26.4 - Burst capacity */
     TEST_SYSTEM_RECOVERY = 4, /* RFC2544.26.5 - System recovery time */
-    TEST_RESET           = 5, /* RFC2544.26.6 - Reset time (informational) */
-    TEST_Y1564_CONFIG    = 6, /* ITU-T Y.1564 - Service Configuration Test */
-    TEST_Y1564_PERF      = 7, /* ITU-T Y.1564 - Service Performance Test */
-    TEST_Y1564_FULL      = 8, /* ITU-T Y.1564 - Both Config and Perf Tests */
-    TEST_COUNT           = 9
+    TEST_RESET           = 5  /* RFC2544.26.6 - Reset time (informational) */
 } test_type_t;
 
 /* Test state */
@@ -124,13 +120,6 @@ typedef enum {
     LOG_INFO  = 2,
     LOG_DEBUG = 3
 } log_level_t;
-
-/* Stats output format */
-typedef enum {
-    STATS_FORMAT_TEXT = 0,
-    STATS_FORMAT_JSON = 1,
-    STATS_FORMAT_CSV  = 2
-} stats_format_t;
 
 /* Latency statistics */
 typedef struct {
@@ -286,7 +275,6 @@ typedef struct {
  */
 
 // NOLINTBEGIN(cppcoreguidelines-macro-to-enum,modernize-macro-to-enum)
-#define Y1564_MAX_SERVICES 8
 #define Y1564_CONFIG_STEPS 4
 // NOLINTEND(cppcoreguidelines-macro-to-enum,modernize-macro-to-enum)
 
@@ -417,13 +405,8 @@ typedef struct {
 
 /* Y.1564 Test Configuration */
 typedef struct {
-    y1564_service_t services[Y1564_MAX_SERVICES];     /* Service configurations */
-    uint32_t        service_count;                    /* Number of services (1-8) */
-    double          config_steps[Y1564_CONFIG_STEPS]; /* Step percentages (default: 25,50,75,100) */
-    uint32_t        step_duration_sec;                /* Duration per step (default: 60s) */
-    uint32_t        perf_duration_sec; /* Performance test duration (default: 900s) */
-    bool            run_config_test;   /* Run configuration test */
-    bool            run_perf_test;     /* Run performance test */
+    double   config_steps[Y1564_CONFIG_STEPS]; /* Step percentages (default: 25,50,75,100) */
+    uint32_t step_duration_sec;                /* Duration per step (default: 60s) */
 } y1564_config_t;
 
 /* ============================================================================
@@ -478,8 +461,7 @@ typedef struct {
     bool measure_latency;  /* Enable latency measurement during tests */
 
     /* Output */
-    stats_format_t output_format;
-    bool           verbose;
+    bool verbose;
 
     /* Rate control */
     bool use_pacing; /* Enable software pacing */
@@ -653,20 +635,6 @@ int y1564_perf_test(rfc2544_ctx_t *ctx, const y1564_service_t *service, uint32_t
                     y1564_perf_result_t *result);
 
 /**
- * Run Y.1564 Multi-Service Test
- * Tests multiple services simultaneously (up to 8)
- * @param ctx Test context
- * @param services Array of service configurations
- * @param service_count Number of services (1-8)
- * @param config_results Array of config results (caller allocates, size = service_count)
- * @param perf_results Array of perf results (caller allocates, size = service_count)
- * @return 0 on success, negative on error
- */
-int y1564_multi_service_test(rfc2544_ctx_t *ctx, const y1564_service_t *services,
-                             uint32_t service_count, y1564_config_result_t *config_results,
-                             y1564_perf_result_t *perf_results);
-
-/**
  * Get default Y.1564 configuration
  * @param config Configuration to populate with defaults
  */
@@ -677,17 +645,6 @@ void y1564_default_config(y1564_config_t *config);
  * @param sla SLA structure to populate
  */
 void y1564_default_sla(y1564_sla_t *sla);
-
-/**
- * Print Y.1564 test results
- * @param config_results Array of config test results
- * @param perf_results Array of perf test results
- * @param service_count Number of services
- * @param format Output format (TEXT, JSON, CSV)
- */
-void y1564_print_results(const y1564_config_result_t *config_results,
-                         const y1564_perf_result_t *perf_results, uint32_t service_count,
-                         stats_format_t format);
 
 /* ============================================================================
  * Mixed-Size Stream Functions

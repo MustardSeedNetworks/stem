@@ -26,9 +26,6 @@ const (
 	TestBackToBack     TestType = C.TEST_BACK_TO_BACK
 	TestSystemRecovery TestType = C.TEST_SYSTEM_RECOVERY
 	TestReset          TestType = C.TEST_RESET
-	TestY1564Config    TestType = C.TEST_Y1564_CONFIG
-	TestY1564Perf      TestType = C.TEST_Y1564_PERF
-	TestY1564Full      TestType = C.TEST_Y1564_FULL
 )
 
 // TestState mirrors C test_state_t.

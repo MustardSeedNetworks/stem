@@ -26,9 +26,6 @@ const (
 	TestBackToBack                     // RFC 2544 back-to-back test.
 	TestSystemRecovery                 // RFC 2544 system recovery test.
 	TestReset                          // RFC 2544 reset test.
-	TestY1564Config                    // Y.1564 configuration test.
-	TestY1564Perf                      // Y.1564 performance test.
-	TestY1564Full                      // Y.1564 full test (config + perf).
 )
 
 // TestState represents the current state of a test execution.

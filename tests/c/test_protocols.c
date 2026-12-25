@@ -46,32 +46,12 @@ TEST(y1564_default_config_values)
 
     /* Verify durations */
     ASSERT_EQ(60, config.step_duration_sec);
-    ASSERT_EQ(15 * 60, config.perf_duration_sec);
-
-    /* Verify flags */
-    ASSERT_TRUE(config.run_config_test);
-    ASSERT_TRUE(config.run_perf_test);
 }
 
 TEST(y1564_default_config_null)
 {
     y1564_default_config(NULL);
     ASSERT_TRUE(1);
-}
-
-TEST(y1564_default_config_services)
-{
-    y1564_config_t config;
-    y1564_default_config(&config);
-
-    /* Verify service slots are initialized */
-    ASSERT_EQ(0, config.service_count);
-
-    for (int i = 0; i < Y1564_MAX_SERVICES; i++) {
-        ASSERT_EQ(i + 1, config.services[i].service_id);
-        ASSERT_FALSE(config.services[i].enabled);
-        ASSERT_EQ(512, config.services[i].frame_size);
-    }
 }
 
 /* ============================================================================
@@ -315,9 +295,6 @@ TEST(test_type_values)
     ASSERT_EQ(3, TEST_BACK_TO_BACK);
     ASSERT_EQ(4, TEST_SYSTEM_RECOVERY);
     ASSERT_EQ(5, TEST_RESET);
-    ASSERT_EQ(6, TEST_Y1564_CONFIG);
-    ASSERT_EQ(7, TEST_Y1564_PERF);
-    ASSERT_EQ(8, TEST_Y1564_FULL);
 }
 
 TEST(test_state_values)
@@ -361,7 +338,6 @@ int main(void)
     RUN_TEST(y1564_default_sla_null);
     RUN_TEST(y1564_default_config_values);
     RUN_TEST(y1564_default_config_null);
-    RUN_TEST(y1564_default_config_services);
 
     TEST_SUITE("UDP Probe Configuration");
     RUN_TEST(probe_default_config_values);
