@@ -129,19 +129,20 @@ func deviceChanged(err error) error {
 }
 
 // proveDevice has the reflector at peer prove that it is the one the run was started
-// for, and that the step sends no more than it allows, before a test that anything at that
-// address would answer. A session does both for the tests that have one, and a probe has
-// just done the first and sends next to nothing.
+// for, that it would answer the step's frames, and that the step sends no more than it
+// allows, before a test that anything at that address would answer. A probe has just done
+// the first two and sends next to nothing. A TCP test has a session that proves it, and
+// sends no test frames. The broadcast test's session is held to what the reflector allows.
 func (s *Server) proveDevice(plan *runPlan, iface string, step RunPlanStep) error {
-	if plan.Device.paired == nil || plan.StartedBy.probe || certify.NeedsPairing(step.TestType) {
+	if plan.Device.paired == nil || plan.StartedBy.probe || step.TestType == certify.TestTCPThroughput {
 		return nil
 	}
 	if err := s.unchanged(plan.Device); err != nil {
 		return deviceChanged(err)
 	}
 	code := plan.Device.paired.At(plan.Peer)
-	state, err := s.reflectorReady(context.Background(), iface, code)
-	if err == nil {
+	state, err := s.reflectorReady(context.Background(), iface, code, plan.PeerPort, step.TestType)
+	if err == nil && !certify.NeedsPairing(step.TestType) {
 		err = allowedBy(state, []RunPlanStep{step}, iface, plan.Link)
 	}
 	if err != nil {
@@ -182,13 +183,23 @@ func allowedBy(reflector refsession.State, steps []RunPlanStep, iface string, li
 }
 
 // reflectorReady has the reflector that code names prove itself over iface, and say that
-// it runs.
-func (s *Server) reflectorReady(ctx context.Context, iface string, code pairing.Code) (refsession.State, error) {
+// it runs with settings that answer testType's frames, sent from there to port.
+func (s *Server) reflectorReady(
+	ctx context.Context, iface string, code pairing.Code, port uint16, testType string,
+) (refsession.State, error) {
 	state, err := s.checkReflector(ctx, iface, code)
-	if err == nil && !state.Running {
-		err = &refsession.RefusedError{Reason: refsession.ReasonIdle}
+	switch {
+	case err != nil:
+		return state, err
+	case !state.Running:
+		return state, &refsession.RefusedError{Reason: refsession.ReasonIdle}
 	}
-	return state, err
+	host, _, _ := net.SplitHostPort(code.Address)
+	asked := state
+	if testType == certify.TestRFC2889Broadcast {
+		asked.Filter, asked.OUI = "", "" // Its session is answered whatever these are.
+	}
+	return state, answersNothing(asked, pathTo(iface, host, port))
 }
 
 // unchanged compares the pairing with the one the run started with. A device that is
@@ -315,6 +326,9 @@ func sessionRefused(err error, address string) error {
 // pairedFailure is why the paired reflector at address, with its session port, did not
 // do what it was asked, in words for the operator.
 func pairedFailure(err error, address string) runFailure {
+	if unanswered, ok := errors.AsType[*unansweredError](err); ok {
+		return unanswered.failure
+	}
 	failure := runFailure{
 		Message: "The paired reflector could not be reached.",
 		Hint: "Check that the peer is the paired reflector's address, that the test interface leads to it, that Stem runs " +
@@ -330,42 +344,54 @@ func pairedFailure(err error, address string) runFailure {
 		failure.Message = "The reflector at " + host + " is not the one you paired with."
 		failure.Hint = "Enter the paired reflector's address as the peer. If that is its address, its pairing code was " +
 			"replaced or another device is answering there. If you replaced the code, pair again with the new one."
-	case isRefusal && refused.Reason == refsession.ReasonCredentials:
+	case isRefusal:
+		return refusalFailure(refused)
+	}
+	return failure
+}
+
+// refusalFailure is why the paired reflector refused, in words for the operator.
+func refusalFailure(refused *refsession.RefusedError) runFailure {
+	failure := runFailure{
+		Message: "The reflector refused the test: " + refused.Error() + ".",
+		Hint:    "Check that both computers run the same version of Stem.",
+	}
+	switch refused.Reason {
+	case refsession.ReasonCredentials:
 		failure.Message = "The reflector does not accept this pairing code."
 		failure.Hint = pairAgain
-	case isRefusal && refused.Reason == refsession.ReasonBusy:
+	case refsession.ReasonBusy:
 		failure.Message = "The reflector is in use by another test master."
 		failure.Hint = "Its Reflector page shows who is using it, and until when."
-	case isRefusal && refused.Reason == refsession.ReasonEnding:
+	case refsession.ReasonEnding:
 		failure.Message = "The reflector is still ending the last test."
 		failure.Hint = "Run the test again in a minute. If it goes on, restart Stem on the reflector: its log says " +
 			"what it is waiting for."
-	case isRefusal && refused.Reason == refsession.ReasonIdle:
+	case refsession.ReasonIdle:
 		failure.Message = "The paired reflector is not running."
 		failure.Hint = "Start it on its Reflector page, then run the test again."
-	case isRefusal && refused.Reason == refsession.ReasonRate:
+	case refsession.ReasonRate:
 		failure.Message = fmt.Sprintf("This test sends at line rate, and the reflector allows %g Mbps.", refused.Limit)
 		failure.Hint = "Make a new pairing code on the reflector with a higher rate limit, or none."
-	case isRefusal && refused.Reason == refsession.ReasonLink:
+	case refsession.ReasonLink:
 		failure.Message = fmt.Sprintf("This test sends more than the reflector's %g Mbps link carries.", refused.Limit)
 		failure.Hint = fmt.Sprintf(
 			"Enter %g Mbps as the speed of this computer's interface, or as the path's rate in a "+
 				"TCP test, then run it again.",
 			refused.Limit,
 		)
-	case isRefusal && refused.Reason == refsession.ReasonLinkUnknown:
+	case refsession.ReasonLinkUnknown:
 		failure.Message = "The reflector does not know how fast its link is."
 		failure.Hint = "On the reflector, enter it beside the interface on the Reflector page, or run " +
 			"`stem interface speed`. Then run the test again."
-	case isRefusal && refused.Reason == refsession.ReasonDuration:
+	case refsession.ReasonDuration:
 		failure.Message = fmt.Sprintf(
 			"This test could take longer than the %g minutes the reflector allows.",
 			(time.Duration(refused.Limit) * time.Second).Minutes(),
 		)
 		failure.Hint = "Choose a shorter duration."
-	case isRefusal:
-		failure.Message = "The reflector refused the test: " + refused.Error() + "."
-		failure.Hint = "Check that both computers run the same version of Stem."
+	case refsession.ReasonRequest, refsession.ReasonStreams, refsession.ReasonExceeded, refsession.ReasonFinished,
+		refsession.ReasonExpired, refsession.ReasonQuiet, refsession.ReasonRevoked, refsession.ReasonDisconnect:
 	}
 	return failure
 }

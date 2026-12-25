@@ -97,6 +97,9 @@ func (s *Server) startReflector(run ReflectorConfig, release func()) error {
 	if err := exec.Dataplane().UpdateConfig(update); err != nil {
 		return fmt.Errorf("apply reflector config: %w", err)
 	}
+	s.statsMu.Lock()
+	s.reflectorRun = run
+	s.statsMu.Unlock()
 
 	result, err := exec.Execute(testTypeReflect, nil)
 	if err != nil {
@@ -109,7 +112,6 @@ func (s *Server) startReflector(run ReflectorConfig, release func()) error {
 	// old one cannot let the lock go.
 	s.takeReflectorReleaseLocked()()
 	s.reflectorRelease = release
-	s.reflectorRun = run
 	s.testStatus = statusRunning
 	s.currentTest = testTypeReflect
 	s.currentModule = ""
@@ -147,9 +149,9 @@ func reflectorStartConfig(run ReflectorConfig) *reflectorDP.ConfigUpdate {
 		filter := run.SignatureFilter[0]
 		update.SignatureFilter = &filter
 	}
-	if run.OUIFilter != "" {
-		filterOUI := true
-		update.FilterOUI = &filterOUI
+	filterOUI := run.OUIFilter != "" // Said either way: the reflector keeps its last run's.
+	update.FilterOUI = &filterOUI
+	if filterOUI {
 		update.OUI = &run.OUIFilter
 	}
 	return update

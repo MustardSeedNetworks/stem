@@ -34,6 +34,10 @@ func TestAPairedDeviceProvesItselfBeforeItIsTested(t *testing.T) {
 			answer: api.ProbeFailed, message: "does not accept this pairing code", device: campaign.Failed,
 		},
 		"stopped": {answer: api.ProbeFailed, message: "is not running", device: campaign.Failed},
+		"on the NetAlly profile": {
+			state:  refsession.State{Running: true, Profile: "netally", Filter: "ito", Port: 3842},
+			answer: api.ProbeFailed, message: "is on the NetAlly profile", device: campaign.Failed,
+		},
 		"out of reach": {
 			err: errNoRoute, answer: api.ProbeNoAnswer, message: "could not be reached", device: campaign.NoAnswer,
 		},
@@ -86,6 +90,10 @@ func TestARunSendsNothingToAnotherReflector(t *testing.T) {
 		"the paired one":    {state: refsession.State{Running: true, LinkMbps: 1e5}, verdict: "pass"},
 		"another reflector": {err: refsession.ErrOtherReflector, verdict: "error", message: "is not the one you paired with"},
 		"stopped":           {verdict: "error", message: "is not running"},
+		"NetAlly": {
+			state:   refsession.State{Running: true, Profile: "netally", Filter: "ito", Port: 3842},
+			verdict: "error", message: "is on the NetAlly profile",
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			b := newCampaignBench(t)
@@ -95,7 +103,7 @@ func TestARunSendsNothingToAnotherReflector(t *testing.T) {
 				!strings.Contains(string(record.Result), tt.message) {
 				t.Errorf("run = %s %q %s", record.Verdict, record.Fingerprint, record.Result)
 			}
-			if sent := slices.Contains(b.lab.order(), "test 192.0.2.2"); sent != (tt.err == nil && tt.state.Running) {
+			if sent := slices.Contains(b.lab.order(), "test 192.0.2.2"); sent != (tt.verdict == "pass") {
 				t.Errorf("SECURITY: sent %v", b.lab.order())
 			}
 		})

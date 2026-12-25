@@ -157,10 +157,8 @@ func (s *Server) buildReflectorConfigUpdate(cfg *ReflectorConfig) ([]string, *re
 		dpUpdate.Mode = &settings.Mode
 		dpUpdate.SignatureFilter = &settings.SignatureFilter
 		dpUpdate.Port = &settings.Port
-		if cfg.Profile != reflectorConfig.ProfileCustom {
-			filterOUI := false
-			dpUpdate.FilterOUI = &filterOUI
-		}
+		filterOUI := false // The profile's settings replace the last ones, an old vendor's too.
+		dpUpdate.FilterOUI = &filterOUI
 	}
 
 	if cfg.OUIFilter != "" {
@@ -193,9 +191,7 @@ func (s *Server) commitReflectorConfigUpdate(cfg *ReflectorConfig) {
 		s.reflectorConfig.Profile = cfg.Profile
 		s.reflectorConfig.SignatureFilter = []string{settings.SignatureFilter}
 		s.reflectorConfig.PortFilter = int(settings.Port)
-		if cfg.Profile != "custom" {
-			s.reflectorConfig.OUIFilter = ""
-		}
+		s.reflectorConfig.OUIFilter = ""
 	}
 	if cfg.OUIFilter != "" {
 		s.reflectorConfig.OUIFilter = cfg.OUIFilter

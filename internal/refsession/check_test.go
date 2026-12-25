@@ -23,7 +23,11 @@ func ask(t *testing.T, code pairing.Code) (refsession.State, error) {
 func TestACheckSaysHowTheReflectorIs(t *testing.T) {
 	r := startReflector(t, generous())
 	got, err := ask(t, r.code)
-	if want := (refsession.State{Running: true, LinkMbps: 2500, MaxMbps: 1000}); err != nil || got != want {
+	want := refsession.State{
+		Running: true, LinkMbps: 2500, MaxMbps: 1000, Address: "127.0.0.1",
+		Profile: "custom", Filter: "y1564", Port: 4000, OUI: "00:11:22",
+	}
+	if err != nil || got != want {
 		t.Errorf("CheckFrom = %+v, %v, want %+v", got, err, want)
 	}
 	if events := r.journal.all(); len(events) != 0 || r.Current() != nil {

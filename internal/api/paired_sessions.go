@@ -150,9 +150,25 @@ func (s *Server) reflectorState() refsession.State {
 	if exec == nil || exec.Dataplane() == nil || !exec.Dataplane().IsRunning() {
 		return refsession.State{}
 	}
-	state := refsession.State{Running: true}
+	// Read after that: a start sets them before the reflector runs.
+	s.statsMu.RLock()
+	run := s.reflectorRun
+	s.statsMu.RUnlock()
+	state := runningState(run)
 	if speed, err := s.linkSpeed(exec.Dataplane().Interface()); err == nil {
 		state.LinkMbps = speed.Mbps
+	}
+	return state
+}
+
+// runningState is the state of a reflector that runs with the settings of run.
+func runningState(run ReflectorConfig) refsession.State {
+	applied := reflectorStartConfig(run)
+	state := refsession.State{
+		Running: true, Profile: run.Profile, Filter: *applied.SignatureFilter, Port: *applied.Port,
+	}
+	if applied.OUI != nil {
+		state.OUI = *applied.OUI
 	}
 	return state
 }

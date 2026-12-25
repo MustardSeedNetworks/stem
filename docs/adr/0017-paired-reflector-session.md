@@ -121,6 +121,15 @@ certificate has to be there. If another device is, nothing is measured.
   and the operator's rate limit. It is answered only after the certificate and the secret,
   at most ten times a second, and it neither starts a session nor disturbs one. A wrong
   secret is answered and reported as in a session.
+- **The answer to a check says how the reflector is set:** its profile, signature filter,
+  port and vendor filter, to a test master that knows the secret and to no other. A test
+  that it would answer no frame of is not started, and the error names the setting. Only
+  what is certain counts: a filter that answers some tests lets every one run, and so
+  does a reflector that does not say. The port and the vendor count only when the
+  reflector is in the test interface's own network and the check came to it at the
+  address it was sent to, because a router may change both. A router that answers ARP
+  for the reflector (proxy ARP) is not noticed: its hardware address is then the one the
+  reflector sees, and the vendor can be judged wrongly.
 - Messages have a length limit and a fixed set of types. An unknown one ends the
   connection.
 - The session ends when the test master ends it, when the connection drops, after
@@ -286,7 +295,5 @@ that computer can use all of them, until each code is replaced on its reflector.
 
 - **Pairing for the unicast tests, if they are to name the device.** They need no
   session, so a frame that comes back does not prove which reflector sent it.
-- **A way to ask a paired reflector if it is ready**, without starting a test. That
-  is a new kind of request on the control connection.
 - **Paired tests in a campaign.** Devices on one test port share its line rate, so
   they are tested one after another.

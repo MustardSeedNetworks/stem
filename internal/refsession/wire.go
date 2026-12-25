@@ -126,6 +126,19 @@ type State struct {
 	LinkMbps float64 `json:"linkMbps"`
 	// MaxMbps is the operator's limit for this pairing.
 	MaxMbps float64 `json:"maxMbps"`
+
+	// How it is reached and set. Each is empty from a reflector that does not say.
+
+	// Address is the one of its own that the question came to. It is not the address that
+	// the test master asked when a router between them translates addresses.
+	Address string `json:"address,omitempty"`
+	// Profile and Filter are its profile and its signature filter.
+	Profile string `json:"profile,omitempty"`
+	Filter  string `json:"filter,omitempty"`
+	// Port is the only UDP port it answers on, or 0 when it answers on every one.
+	Port uint16 `json:"port,omitempty"`
+	// OUI is the vendor prefix it answers, or "" when it answers every one.
+	OUI string `json:"oui,omitempty"`
 }
 
 type welcome struct {

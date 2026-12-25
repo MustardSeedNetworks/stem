@@ -677,8 +677,9 @@ func TestACampaignRunsPairedTestsWithEachDevicesOwnReflector(t *testing.T) {
 	c := d.campaign(t, []string{d.bergen.ID, d.oslo.ID},
 		TestStepRequest{TestType: "rfc2889_broadcast"}, TestStepRequest{TestType: certify.TestTCPThroughput})
 	oslo, bergen := d.codes[d.oslo.ID].Fingerprint, d.codes[d.bergen.ID].Fingerprint
-	// The probe has each prove itself, then so does each of the two tests.
-	if !slices.Equal(d.opened, []string{bergen, bergen, bergen, oslo, oslo, oslo}) ||
+	// Each proves itself for the probe, for the question how it is set before the broadcast
+	// test, and for each of the two sessions.
+	if !slices.Equal(d.opened, slices.Concat(slices.Repeat([]string{bergen}, 4), slices.Repeat([]string{oslo}, 4))) ||
 		c.Verdict != modtypes.VerdictPass {
 		t.Errorf("SECURITY: sessions with %v; campaign %s %+v", d.opened, c.Verdict, c.Devices)
 	}

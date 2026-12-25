@@ -129,7 +129,8 @@ type ServerConfig struct {
 	Stream  Handler
 	// Logger, when non-nil, hears that no connection can be accepted for now.
 	Logger *slog.Logger
-	// State is how the reflector is now. The server fills in the pairing's limit.
+	// State is how the reflector is now. The server fills in the pairing's limit and
+	// the address the question came to.
 	State func() State
 }
 
@@ -290,6 +291,9 @@ func (s *Server) answerCheck(conn net.Conn) {
 	case !soon:
 		state := s.state()
 		state.MaxMbps = s.limits.RateMbps
+		if to, ok := conn.LocalAddr().(*net.TCPAddr); ok {
+			state.Address = to.IP.String()
+		}
 		_ = writeMessage(conn, msgChecked, state)
 	}
 }
