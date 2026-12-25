@@ -2,6 +2,7 @@ package packetpath
 
 import (
 	"encoding/json"
+	"fmt"
 	"syscall"
 	"testing"
 )
@@ -21,7 +22,7 @@ func TestFromFactsMapsEachFailedStepToItsReason(t *testing.T) {
 		{"map create refused on the host", StageLoad, syscall.EPERM, true, ReasonMissingCapability},
 		{"map create refused in a container", StageLoad, syscall.EPERM, false, ReasonUnprivilegedContainer},
 		{"program load EACCES in a container", StageLoad, syscall.EACCES, false, ReasonUnprivilegedContainer},
-		{"program load rejected otherwise", StageLoad, syscall.EINVAL, true, ReasonDriverRejected},
+		{"program load rejected otherwise", StageLoad, syscall.EINVAL, true, ReasonSetupFailed},
 		{"memlock precheck", StageUMEM, syscall.ENOBUFS, true, ReasonMemlockLimit},
 		{"UMEM out of memory", StageUMEM, syscall.ENOMEM, true, ReasonMemlockLimit},
 		// pvm02's stem-reflector: the memory-lock precheck fails first, but
@@ -29,13 +30,18 @@ func TestFromFactsMapsEachFailedStepToItsReason(t *testing.T) {
 		{"memlock short in a container", StageUMEM, syscall.ENOBUFS, false, ReasonUnprivilegedContainer},
 		{"busy interface in a container", StageAttach, syscall.EBUSY, false, ReasonUnprivilegedContainer},
 		{"kernel too old in a container", StageKernel, syscall.ENOSYS, false, ReasonKernelTooOld},
-		{"UMEM other error", StageUMEM, syscall.EINVAL, true, ReasonDriverRejected},
+		{"UMEM other error", StageUMEM, syscall.EINVAL, true, ReasonSetupFailed},
 		{"attach held by another program", StageAttach, syscall.EBUSY, true, ReasonInterfaceBusy},
 		{"attach EEXIST", StageAttach, syscall.EEXIST, true, ReasonInterfaceBusy},
 		{"attach not supported by the driver", StageAttach, syscall.EOPNOTSUPP, true, ReasonDriverRejected},
 		{"attach denied in a container", StageAttach, syscall.EPERM, false, ReasonUnprivilegedContainer},
 		{"bind busy", StageBind, syscall.EBUSY, true, ReasonInterfaceBusy},
-		{"bind refused by the driver", StageBind, syscall.EINVAL, true, ReasonDriverRejected},
+		{"bind with an invalid argument", StageBind, syscall.EINVAL, true, ReasonSetupFailed},
+		{"bind not supported by the driver", StageBind, syscall.EOPNOTSUPP, true, ReasonDriverRejected},
+		// What the driver never saw is not its refusal (D-STEM-205).
+		{"bind with a closed descriptor", StageBind, syscall.EBADF, true, ReasonSetupFailed},
+		{"bind out of memory", StageBind, syscall.ENOMEM, true, ReasonSetupFailed},
+		{"attach out of memory", StageAttach, syscall.ENOMEM, true, ReasonSetupFailed},
 		{"jumbo MTU on the host", StageMTU, syscall.EMSGSIZE, true, ReasonJumboMTU},
 		{"libxdp not installed", StageLibrary, syscall.ENOENT, true, ReasonLibraryMissing},
 		// A container cannot use XDP at any MTU, so that is the reason to show.
@@ -62,7 +68,7 @@ func TestEveryReasonHasASentence(t *testing.T) {
 	reasons := []Reason{
 		ReasonUnprivilegedContainer, ReasonMissingCapability, ReasonKernelTooOld,
 		ReasonDriverRejected, ReasonInterfaceBusy, ReasonMemlockLimit, ReasonNotBuilt,
-		ReasonJumboMTU, ReasonLibraryMissing,
+		ReasonJumboMTU, ReasonLibraryMissing, ReasonVLANStripping, ReasonSetupFailed,
 	}
 	for _, r := range reasons {
 		if reasonDetail(r, syscall.EINVAL) == "" {
@@ -71,11 +77,17 @@ func TestEveryReasonHasASentence(t *testing.T) {
 	}
 }
 
-func TestDriverRejectedNamesTheError(t *testing.T) {
-	got := FromFacts(Facts{Path: PathAFPacket, FailedStage: StageAttach, FailedErrno: syscall.EINVAL}, true)
-	want := "The network driver refused XDP (invalid argument)."
-	if got.Detail != want {
-		t.Errorf("detail = %q, want %q", got.Detail, want)
+func TestAFailedSetupNamesTheError(t *testing.T) {
+	tests := map[syscall.Errno]string{
+		syscall.EOPNOTSUPP: "The network driver refused XDP (%s).",
+		syscall.EBADF:      "XDP could not be set up (%s), so Stem uses the slower AF_PACKET.",
+	}
+	for errno, sentence := range tests {
+		want := fmt.Sprintf(sentence, errno.Error())
+		got := FromFacts(Facts{Path: PathAFPacket, FailedStage: StageBind, FailedErrno: errno}, true)
+		if got.Detail != want {
+			t.Errorf("detail = %q, want %q", got.Detail, want)
+		}
 	}
 }
 

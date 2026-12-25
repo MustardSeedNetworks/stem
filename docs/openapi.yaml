@@ -915,6 +915,7 @@ components:
                             - jumbo_mtu
                             - library_missing
                             - vlan_stripping
+                            - setup_failed
                           type: string
                         - type: "null"
                 inKernelReflect:

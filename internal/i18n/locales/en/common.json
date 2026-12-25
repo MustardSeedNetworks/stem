@@ -321,6 +321,7 @@
         "missing_capability": "The service is missing CAP_BPF. Reinstall Stem to restore it.",
         "kernel_too_old": "This kernel is older than 5.9 and has no XDP sockets Stem can use.",
         "driver_rejected": "The network driver refused XDP.",
+        "setup_failed": "XDP could not be set up, so Stem uses the slower AF_PACKET.",
         "interface_busy": "Another program already uses XDP on this interface.",
         "memlock_limit": "The memory-lock limit is too low for the receive buffers.",
         "not_built": "This edition has no XDP packet path.",

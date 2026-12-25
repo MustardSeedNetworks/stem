@@ -277,7 +277,8 @@ Fallback reason codes (closed set):
 | `unprivileged_container` | EPERM on BPF load, with CAP_BPF held but in a non-initial user namespace (`/proc/self/uid_map` is not the identity map) | "Stem runs in an unprivileged container, which cannot use XDP. Run it in a VM or on the host for full speed." |
 | `missing_capability` | EPERM in the initial namespace | "The service is missing CAP_BPF. Reinstall Stem to restore it." |
 | `kernel_too_old` | Kernel < 5.9 (BPF-link XDP attach) | "This kernel is older than 5.9 and has no XDP sockets Stem can use." |
-| `driver_rejected` | All three XDP rungs failed for another errno | "The network driver refused XDP (errno text)." |
+| `driver_rejected` | The attach or the bind failed with EOPNOTSUPP | "The network driver refused XDP (errno text)." |
+| `setup_failed` | Any other step or errno, EINVAL included: the kernel answers it for a wrong setup and for an interface that is gone, too; added 2026-12-25, D-STEM-205 | "XDP could not be set up (errno text), so Stem uses the slower AF_PACKET." |
 | `interface_busy` | Another XDP program is attached (EBUSY/EEXIST) | "Another program already uses XDP on this interface." |
 | `memlock_limit` | UMEM allocation hits RLIMIT_MEMLOCK | "The memory-lock limit is too low for the receive buffers." |
 | `not_built` | Portable (pure Go) build | "This edition has no XDP packet path." |
