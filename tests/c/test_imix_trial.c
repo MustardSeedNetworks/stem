@@ -268,7 +268,7 @@ static int y1564_emix(void)
     y1564_default_sla(&service.sla);
     service.sla.cir_mbps = 5.0;
     y1564_perf_result_t result;
-    int                 ret = y1564_perf_test(ctx, &service, 1, &result);
+    int                 ret = y1564_perf_test(ctx, &service, 1, 1, &result);
     if (ret < 0) {
         rfc2544_cleanup(ctx);
         return fail("y1564_perf_test");
@@ -288,7 +288,7 @@ static int y1564_emix(void)
 
     /* Simple IMIX's 64-byte frames cannot carry the Y.1564 payload. */
     service.emix = simple;
-    ret          = y1564_perf_test(ctx, &service, 1, &result);
+    ret          = y1564_perf_test(ctx, &service, 1, 1, &result);
     rfc2544_cleanup(ctx);
     if (ret != -EINVAL) {
         return fail("an EMIX with 64-byte frames was not refused");

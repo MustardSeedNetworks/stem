@@ -287,6 +287,7 @@ typedef struct {
 
 // NOLINTBEGIN(cppcoreguidelines-macro-to-enum,modernize-macro-to-enum)
 #define Y1564_CONFIG_STEPS 4
+#define Y1564_MAX_SERVICES 8
 // NOLINTEND(cppcoreguidelines-macro-to-enum,modernize-macro-to-enum)
 
 /* Y.1564 Service SLA Configuration */
@@ -634,16 +635,17 @@ int y1564_config_test(rfc2544_ctx_t *ctx, const y1564_service_t *service,
                       y1564_config_result_t *result);
 
 /**
- * Run Y.1564 Service Performance Test
- * Long-duration test at CIR (default 15 minutes)
+ * Run Y.1564 Service Performance Test: every service at its CIR, all at the same time
+ * (default 15 minutes), each measured and judged for itself
  * @param ctx Test context
- * @param service Service configuration with SLA parameters
+ * @param services Service configurations with SLA parameters, each with its own service_id
+ * @param count How many, 1 to Y1564_MAX_SERVICES
  * @param duration_sec Test duration in seconds
- * @param result Result structure (caller allocates)
- * @return 0 on success, negative on error
+ * @param results Result of each service (caller allocates)
+ * @return 0 on success, negative on error; -ERANGE when the CIRs do not fit on the line
  */
-int y1564_perf_test(rfc2544_ctx_t *ctx, const y1564_service_t *service, uint32_t duration_sec,
-                    y1564_perf_result_t *result);
+int y1564_perf_test(rfc2544_ctx_t *ctx, const y1564_service_t *services, uint32_t count,
+                    uint32_t duration_sec, y1564_perf_result_t *results);
 
 /**
  * Get default Y.1564 configuration

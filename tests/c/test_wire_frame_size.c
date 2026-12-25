@@ -112,7 +112,7 @@ static int y1564_path(uint32_t frame_size)
     y1564_default_sla(&service.sla);
     service.sla.cir_mbps = 10.0;
     y1564_perf_result_t result;
-    int                 ret = y1564_perf_test(ctx, &service, 1, &result);
+    int                 ret = y1564_perf_test(ctx, &service, 1, 1, &result);
     rfc2544_cleanup(ctx);
     if (ret < 0) {
         fprintf(stderr, "FAIL: y1564_perf_test: %d\n", ret);

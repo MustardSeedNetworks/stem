@@ -8,6 +8,7 @@
  * than the line carries them.
  */
 
+#include <errno.h>
 #include <math.h>
 
 /* Coarser than the default: a run is long, and its timing is in milliseconds. */
@@ -15,9 +16,10 @@
 #include "fake_clock.h"
 #include "fake_platform.h"
 
-#define LINE_RATE_BPS  20000000ULL
+#define SLOW_LINE_BPS  20000000ULL
+#define FAST_LINE_BPS  1000000000ULL /* Several frames fall due within one batch */
 #define DURATION_SEC   4
-#define DELAY_LIMIT_MS 100.0 /* No freeze reaches it */
+#define DELAY_LIMIT_MS 100.0         /* No freeze reaches it */
 #define SERVICES       3
 #define FREEZE_NS      15000000ULL
 #define FREEZE_GAP_NS  1000000ULL
@@ -29,13 +31,19 @@
 static const uint32_t sizes[SERVICES]    = {128, 512, 1518};
 static const double   delay_ms[SERVICES] = {1.0, 3.0, 6.0};
 
+/* The second service's sizes in the mixed case: three small frames to a large one. */
+static const imix_config_t mix = {.entry_count = 2, .entries = {{128, 3}, {1518, 1}}};
+
 typedef struct {
     const char *name;
-    double      line_share; /* What the CIRs take of the line together, 1 for all of it */
-    unsigned    freezes;    /* This computer stops for FREEZE_NS, this many times in a row */
-    bool        takes_part; /* The card takes only part of every other batch */
-    bool        twice;      /* The path returns every frame twice */
-    unsigned    loses;      /* The path drops one in 20 frames of this service; 0 for none */
+    uint64_t    line_bps;        /* SLOW_LINE_BPS unless set */
+    double      line_share;      /* What the CIRs take of the line together, 1 for all of it */
+    double      parts[SERVICES]; /* Of that, each service; equal unless set */
+    bool        mixed;           /* The second service sends two sizes in turn */
+    unsigned    freezes;         /* This computer stops for FREEZE_NS, this many times in a row */
+    bool        takes_part;      /* The card takes only part of every other batch */
+    bool        twice;           /* The path returns every frame twice */
+    unsigned    loses;           /* The path drops one in 20 frames of this service; 0 for none */
     /* Expected. */
     bool is_short; /* A frame the card did not take is not made up */
     bool makes_up;
@@ -43,9 +51,12 @@ typedef struct {
 
 static const case_t cases[] = {
     {.name = "undisturbed", .line_share = 0.5},
+    {.name = "a small service beside large ones", .line_share = 0.9, .parts = {0.01, 0.29, 0.7}},
+    {.name = "a service of two sizes", .line_share = 0.9, .mixed = true},
     {.name = "every frame back twice", .line_share = 0.5, .twice = true},
     {.name = "one service loses frames", .line_share = 0.5, .loses = 2},
     {.name       = "the card takes part of a batch",
+     .line_bps   = FAST_LINE_BPS,
      .line_share = 0.5,
      .takes_part = true,
      .is_short   = true},
@@ -56,15 +67,18 @@ static const case_t cases[] = {
 };
 
 typedef struct {
-    uint64_t sent, wrong_size, out_of_order;
+    uint64_t sent, small, wrong_size, out_of_order;
     uint32_t next_seq;
 } seen_t;
 
 static const case_t *now_running;
+static uint64_t      line_bps;
 static bool          measuring;
 static unsigned      freezes_left, batches, shared_cuts;
 static uint64_t      freeze_at_ns, line_free_ns, longest_wait_ns;
 static seen_t        seen[SERVICES];
+static double        share[SERVICES]; /* Of the frames, by the rates asked for */
+static double        most_off;        /* The most frames that a service was off its share */
 static packet_t      in_flight[SERVICES][QUEUE];
 static unsigned      head[SERVICES], tail[SERVICES];
 
@@ -77,6 +91,7 @@ static uint64_t device_own_drops(worker_ctx_t *wctx)
     if (measuring) {
         memset(seen, 0, sizeof(seen));
         longest_wait_ns = 0;
+        most_off        = 0;
         freezes_left    = now_running->freezes;
         freeze_at_ns    = clock_ns + SECOND_NS;
     }
@@ -126,14 +141,25 @@ static int device_send(worker_ctx_t *wctx, packet_t *pkts, int count)
         if (line_free_ns < clock_ns) {
             line_free_ns = clock_ns;
         }
-        line_free_ns += (size + WIRE_GAP_BYTES) * 8 * SECOND_NS / LINE_RATE_BPS;
+        line_free_ns += (size + WIRE_GAP_BYTES) * 8 * SECOND_NS / line_bps;
         const uint64_t wait_ns = line_free_ns - clock_ns;
         if (measuring) {
             seen[s].sent++;
-            seen[s].wrong_size += size != sizes[s];
+            const bool mixed = now_running->mixed && s == 1;
+            seen[s].small += size == mix.entries[0].frame_size;
+            seen[s].wrong_size +=
+                mixed ? size != mix.entries[0].frame_size && size != mix.entries[1].frame_size
+                      : size != sizes[s];
             seen[s].out_of_order += seq != seen[s].next_seq;
             seen[s].next_seq = seq + 1;
             longest_wait_ns  = wait_ns > longest_wait_ns ? wait_ns : longest_wait_ns;
+        }
+        if (measuring) {
+            const uint64_t all = seen[0].sent + seen[1].sent + seen[2].sent;
+            for (unsigned other = 0; other < SERVICES; other++) {
+                const double off = (double)seen[other].sent - share[other] * (double)all;
+                most_off         = fmax(most_off, fabs(off));
+            }
         }
         if (now_running->loses == service && seq % 20 == 19) {
             continue;
@@ -180,25 +206,41 @@ static const struct platform_ops device_ops = {
     .take_kernel_drops = device_own_drops,
 };
 
-/* One frame of each service, and one more of the largest: what may wait at the card when
- * they all fall due together. */
+/* What may wait at the card: one frame of each service, one more of the largest, and what
+ * the pacer lets leave together. */
 static uint64_t most_wait_ns(void)
 {
     uint64_t bytes = sizes[SERVICES - 1] + WIRE_GAP_BYTES;
     for (unsigned s = 0; s < SERVICES; s++) {
         bytes += sizes[s] + WIRE_GAP_BYTES;
     }
-    return bytes * 8 * SECOND_NS / LINE_RATE_BPS;
+    return bytes * 8 * SECOND_NS / line_bps + 50000;
 }
 
-/* The services take equal parts of the line, so their information rates differ. */
+static double size_of(const case_t *c, unsigned s)
+{
+    return c->mixed && s == 1 ? imix_mean_frame_size(&mix) : sizes[s];
+}
+
+/* Services with the same part of the line differ in their information rates. */
 static double cir_of(const case_t *c, unsigned s)
 {
-    return LINE_RATE_BPS / 1e6 * c->line_share / SERVICES * sizes[s] / (sizes[s] + WIRE_GAP_BYTES);
+    const double part = c->parts[s] > 0 ? c->parts[s] : 1.0 / SERVICES;
+    const double size = size_of(c, s);
+    return (double)line_bps / 1e6 * c->line_share * part * size / (size + WIRE_GAP_BYTES);
 }
 
-int y1564_perf_test_services(rfc2544_ctx_t *ctx, const y1564_service_t *services, uint32_t count,
-                             uint32_t duration_sec, y1564_perf_result_t *results);
+static void set_shares(const case_t *c)
+{
+    double all = 0;
+    for (unsigned s = 0; s < SERVICES; s++) {
+        share[s] = cir_of(c, s) / size_of(c, s);
+        all += share[s];
+    }
+    for (unsigned s = 0; s < SERVICES; s++) {
+        share[s] /= all;
+    }
+}
 
 static unsigned check(const case_t *c, unsigned s, const y1564_perf_result_t *r)
 {
@@ -218,6 +260,7 @@ static unsigned check(const case_t *c, unsigned s, const y1564_perf_result_t *r)
     EXPECT(r->frames_tx > 0 && r->frames_tx == seen[s].sent);
     EXPECT(seen[s].wrong_size == 0);
     EXPECT(seen[s].out_of_order == 0);
+    EXPECT(!c->mixed || s != 1 || fabs((double)seen[s].small - 0.75 * (double)seen[s].sent) <= 1.5);
     EXPECT(r->generator_limited == c->is_short);
     EXPECT(c->is_short || r->offered_rate_mbps >= 0.99 * cir);
     /* 10 of a stall's 15 ms can be made up. Without that, 0.37 % would be missing. */
@@ -233,29 +276,72 @@ static unsigned check(const case_t *c, unsigned s, const y1564_perf_result_t *r)
     return wrong;
 }
 
+/* Refused before a frame is sent. */
+static unsigned check_refused(void)
+{
+    static const case_t c     = {.name = "refused", .line_share = 1.0};
+    unsigned            wrong = 0;
+    now_running               = &c;
+    line_bps                  = SLOW_LINE_BPS;
+    batches                   = 0;
+    rfc2544_ctx_t *ctx        = fake_context(true);
+    if (!ctx) {
+        abort();
+    }
+    ctx->platform  = &device_ops;
+    ctx->line_rate = line_bps;
+    y1564_perf_result_t r[Y1564_MAX_SERVICES + 1];
+    y1564_service_t     services[Y1564_MAX_SERVICES + 1] = {0};
+    for (unsigned s = 0; s <= Y1564_MAX_SERVICES; s++) {
+        services[s].service_id = s + 1;
+        services[s].frame_size = 512;
+        y1564_default_sla(&services[s].sla);
+        services[s].sla.cir_mbps = 1.0;
+    }
+    wrong += y1564_perf_test(ctx, services, 0, 1, r) != -EINVAL;
+    wrong += y1564_perf_test(ctx, services, Y1564_MAX_SERVICES + 1, 1, r) != -EINVAL;
+    /* Each fits on the line alone. */
+    services[0].sla.cir_mbps = services[1].sla.cir_mbps = 10.0;
+    wrong += y1564_perf_test(ctx, services, 2, 1, r) != -ERANGE;
+    services[1].sla.cir_mbps = 1.0;
+    services[1].service_id   = 1;
+    wrong += y1564_perf_test(ctx, services, 2, 1, r) != -EINVAL;
+    wrong += batches != 0;
+    rfc2544_cleanup(ctx);
+    if (wrong > 0) {
+        fprintf(stderr, "  %u of the plans that cannot run were not refused\n", wrong);
+    }
+    return wrong;
+}
+
 int main(void)
 {
-    unsigned failures = 0;
+    unsigned failures = check_refused() > 0;
     for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
-        const case_t *c    = &cases[i];
-        now_running        = c;
-        clock_ns           = SECOND_NS;
-        line_free_ns       = 0;
-        measuring          = false;
-        freezes_left       = 0;
-        batches            = 0;
-        shared_cuts        = 0;
+        const case_t *c = &cases[i];
+        now_running     = c;
+        line_bps        = c->line_bps > 0 ? c->line_bps : SLOW_LINE_BPS;
+        clock_ns        = SECOND_NS;
+        line_free_ns    = 0;
+        measuring       = false;
+        freezes_left    = 0;
+        batches         = 0;
+        shared_cuts     = 0;
+        set_shares(c);
         rfc2544_ctx_t *ctx = fake_context(true);
         if (!ctx) {
             abort();
         }
         ctx->platform  = &device_ops;
-        ctx->line_rate = LINE_RATE_BPS;
+        ctx->line_rate = line_bps;
 
         y1564_service_t services[SERVICES] = {0};
         for (unsigned s = 0; s < SERVICES; s++) {
             services[s].service_id = s + 1;
             services[s].frame_size = sizes[s];
+            if (c->mixed && s == 1) {
+                services[s].emix = mix;
+            }
             y1564_default_sla(&services[s].sla);
             services[s].sla.cir_mbps          = cir_of(c, s);
             services[s].sla.fd_threshold_ms   = DELAY_LIMIT_MS;
@@ -264,13 +350,18 @@ int main(void)
         }
         y1564_perf_result_t r[SERVICES];
         const uint64_t      started = clock_ns;
-        const int ret   = y1564_perf_test_services(ctx, services, SERVICES, DURATION_SEC, r);
-        unsigned  wrong = ret != 0;
+        const int           ret     = y1564_perf_test(ctx, services, SERVICES, DURATION_SEC, r);
+        unsigned            wrong   = ret != 0;
         for (unsigned s = 0; ret == 0 && s < SERVICES; s++) {
             wrong += check(c, s, &r[s]);
         }
         if (c->takes_part && shared_cuts == 0) {
             fprintf(stderr, "  %s: no cut batch held two services\n", c->name);
+            wrong++;
+        }
+        /* Also when frames were refused: the next ones due are theirs. */
+        if (most_off >= 1.0) {
+            fprintf(stderr, "  %s: a service was %.2f frames off its share\n", c->name, most_off);
             wrong++;
         }
         /* All at once: one warm-up and one duration, not one after the other. */
@@ -286,11 +377,12 @@ int main(void)
             wrong++;
         }
         fprintf(stderr,
-                "%-32s ret %d, offered %.2f %.2f %.2f %% of the CIR, longest wait %.2f ms%s\n",
+                "%-32s ret %d, offered %.2f %.2f %.2f %% of the CIR, longest wait %.2f ms, %.2f "
+                "frames off%s\n",
                 c->name, ret, 100 * r[0].offered_rate_mbps / cir_of(c, 0),
                 100 * r[1].offered_rate_mbps / cir_of(c, 1),
                 100 * r[2].offered_rate_mbps / cir_of(c, 2), (double)longest_wait_ns / 1e6,
-                wrong ? "   <- WRONG" : "");
+                most_off, wrong ? "   <- WRONG" : "");
         failures += wrong > 0;
         rfc2544_cleanup(ctx);
         for (unsigned s = 0; s < SERVICES; s++) {

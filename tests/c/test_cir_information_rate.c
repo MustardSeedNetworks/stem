@@ -40,7 +40,7 @@ static int y1564(uint32_t size, double cir, outcome_t *out)
     y1564_default_sla(&service.sla);
     service.sla.cir_mbps = cir;
     y1564_perf_result_t r;
-    const int           ret = y1564_perf_test(ctx, &service, 1, &r);
+    const int           ret = y1564_perf_test(ctx, &service, 1, 1, &r);
     rfc2544_cleanup(ctx);
     *out = (outcome_t){r.target_rate_mbps, r.offered_rate_mbps, r.received_rate_mbps, r.frames_tx,
                        r.generator_limited};

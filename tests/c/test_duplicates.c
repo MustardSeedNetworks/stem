@@ -160,7 +160,7 @@ static void every_stream(void)
     y1564_default_sla(&service.sla);
     service.sla.cir_mbps = 5.0;
     y1564_perf_result_t perf;
-    ret = y1564_perf_test(ctx, &service, 1, &perf);
+    ret = y1564_perf_test(ctx, &service, 1, 1, &perf);
     expect_loss("y1564_perf_test", ret, perf.frames_tx, perf.frames_rx);
     if (perf.service_pass) {
         fprintf(stderr, "FAIL: a service that lost a tenth of its frames passed\n");
