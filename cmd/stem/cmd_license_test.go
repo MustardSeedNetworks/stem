@@ -96,11 +96,13 @@ func TestLicenseCmdWarnsOnAnUnusableFile(t *testing.T) {
 	}
 }
 
-// TestDisplayLicenseStatusOnTheTrialsLastDay: the count is 0 and Pro still
-// works, so the trial is not called expired.
+// TestDisplayLicenseStatusOnTheTrialsLastDay: a count of 1 is the last 24
+// hours, in which Pro still works.
 func TestDisplayLicenseStatusOnTheTrialsLastDay(t *testing.T) {
 	out := captureStdout(t, func() {
-		displayLicenseStatus(api.LicenseStatus{IsTrialMode: true, Activated: true, Tier: int(license.TierProfessional)})
+		displayLicenseStatus(api.LicenseStatus{
+			IsTrialMode: true, Activated: true, Tier: int(license.TierProfessional), DaysRemaining: 1,
+		})
 	})
 	if !strings.Contains(out, "Days Left: less than a day") || strings.Contains(out, "Expired") {
 		t.Errorf("the trial's last day:\n%s", out)

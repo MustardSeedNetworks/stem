@@ -143,11 +143,14 @@ cannot be computed — is treated the same way: `hasFeature` grants the Free
 list, so the host is still a reflector and not a brick. The reason is logged
 once at startup under `event=license.unusable`, not per request.
 
-The machine identity in that fingerprint is `/etc/machine-id` on Linux and the
-hardware `IOPlatformUUID` on macOS. A probe that fails is that error, never a
-substitute value: a Linux host or container image with no valid
-`/etc/machine-id` runs Free. A licence activated by a Stem built before this
-identity existed reads back as `malformed`; activate the key again.
+A license is bound to the operating system's machine identity: `/etc/machine-id`
+on Linux, the hardware `IOPlatformUUID` on macOS and `MachineGuid` on Windows. A
+new address, interface or host name does not end it. It binds the saved file and
+does not limit how many computers a key is used on. A copied machine that keeps
+the identity keeps the license too, or its trial and the trial's end. A host
+without a valid identity runs Free, and the startup log says why. If the identity
+is new at every start (a diskless host, or a read-only root), give it a lasting
+one, or the license ends at each start.
 
 The trial is still resettable by deleting the file: roots keeps no record
 of a spent trial outside it. That is a roots limitation, tracked
