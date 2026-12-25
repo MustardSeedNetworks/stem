@@ -36,6 +36,7 @@
 #include "test_framework.h"
 
 int  packet_platform_init(const reflector_ctx_t *rctx, worker_ctx_t *wctx);
+int  packet_platform_recv_batch(worker_ctx_t *wctx, packet_t *pkts, int max_pkts);
 void packet_platform_cleanup(worker_ctx_t *wctx);
 
 /* ============================================================================
@@ -59,6 +60,9 @@ static int g_version_count;
 
 /* The last RX ring the init path asked for. */
 static struct tpacket_req g_ring;
+
+/* What the kernel says beside the next received frame. */
+static struct tpacket_auxdata g_aux;
 
 int __real_socket(int domain, int type, int protocol);
 int __real_setsockopt(int fd, int level, int optname, const void *val, socklen_t len);
@@ -111,6 +115,23 @@ int __wrap_setsockopt(int fd, int level, int optname, const void *val, socklen_t
         return 0;
     }
     return __real_setsockopt(fd, level, optname, val, len);
+}
+
+/* One 64-byte frame whose bytes count up, with g_aux beside it. */
+ssize_t __wrap_recvmsg(int fd, struct msghdr *msg, int flags)
+{
+    (void)fd;
+    (void)flags;
+    uint8_t *frame = msg->msg_iov->iov_base;
+    for (uint8_t i = 0; i < 64; i++) {
+        frame[i] = i;
+    }
+    struct cmsghdr *c = CMSG_FIRSTHDR(msg);
+    c->cmsg_level     = SOL_PACKET;
+    c->cmsg_type      = PACKET_AUXDATA;
+    c->cmsg_len       = CMSG_LEN(sizeof(g_aux));
+    memcpy(CMSG_DATA(c), &g_aux, sizeof(g_aux));
+    return 64;
 }
 
 int __wrap_bind(int fd, const struct sockaddr *addr, socklen_t len)
@@ -327,9 +348,44 @@ TEST(rx_ring_frames_hold_the_interface_mtu)
     assert_ring_holds_mtu(65536, 65616);
 }
 
+/* The kernel hands over a received frame without its VLAN tag, which it says beside
+ * it. The reflector puts it back, or its answer would leave the VLAN. */
+TEST(a_received_vlan_tag_is_put_back)
+{
+    static const struct {
+        struct tpacket_auxdata aux;
+        uint32_t               len;
+        uint8_t                tag[4];
+    } cases[] = {
+        {{.tp_status = TP_STATUS_USER}, 64, {0}},
+        /* Priority 0 in VLAN 0 is a tag too. */
+        {{.tp_status = TP_STATUS_VLAN_VALID}, 68, {0x81, 0x00, 0x00, 0x00}},
+        {{.tp_status    = TP_STATUS_VLAN_VALID | TP_STATUS_VLAN_TPID_VALID,
+          .tp_vlan_tci  = 0xa064,
+          .tp_vlan_tpid = 0x88a8},
+         68,
+         {0x88, 0xa8, 0xa0, 0x64}},
+    };
+    fixture_reset();
+    ASSERT_EQ(0, packet_platform_init(&g_rctx, &g_wctx));
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        packet_t pkt = {0};
+        g_aux        = cases[i].aux;
+        ASSERT_EQ(1, packet_platform_recv_batch(&g_wctx, &pkt, BATCH_SIZE));
+        ASSERT_EQ(cases[i].len, pkt.len);
+        const uint32_t added = cases[i].len - 64;
+        ASSERT_MEM_EQ(cases[i].tag, pkt.data + 12, added);
+        for (uint8_t b = 0; b < 64; b++) {
+            ASSERT_EQ(b, pkt.data[b < 12 ? b : b + added]);
+        }
+    }
+    packet_platform_cleanup(&g_wctx);
+}
+
 int main(void)
 {
     TEST_SUITE("AF_PACKET worker init (stem#1228)");
+    RUN_TEST(a_received_vlan_tag_is_put_back);
     RUN_TEST(init_failure_exits_leave_no_dangling_context);
     RUN_TEST(init_failure_exits_report_the_syscall_errno);
     RUN_TEST(missing_guard_port_is_a_clean_failure);

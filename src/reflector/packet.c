@@ -985,45 +985,6 @@ void reflector_print_stats_formatted(const reflector_stats_t *stats, stats_forma
 }
 
 /* ========================================================================
- * VLAN (802.1Q) Support
- * ======================================================================== */
-
-/*
- * Check if packet has VLAN tag (802.1Q)
- *
- * VLAN-tagged frames have EtherType 0x8100 at offset 12,
- * followed by 4-byte VLAN tag, then the real EtherType.
- *
- * Frame structure:
- * [0-5]   Dst MAC
- * [6-11]  Src MAC
- * [12-13] TPID (0x8100 for 802.1Q)
- * [14-15] TCI (PCP, DEI, VID)
- * [16-17] Inner EtherType (actual protocol)
- * [18+]   Payload
- */
-bool is_vlan_tagged(const uint8_t *data, uint32_t len, uint16_t *inner_ethertype,
-                    uint32_t *vlan_offset)
-{
-    /* Need at least Ethernet header + VLAN tag */
-    if (len < ETH_HDR_LEN + VLAN_HDR_LEN) {
-        return false;
-    }
-
-    /* Check for 802.1Q TPID */
-    uint16_t tpid = (data[ETH_TYPE_OFFSET] << 8) | data[ETH_TYPE_OFFSET + 1];
-
-    if (tpid == ETH_P_8021Q || tpid == ETH_P_8021AD) {
-        /* VLAN tagged - get inner EtherType after VLAN header */
-        *inner_ethertype = (data[ETH_HDR_LEN + 2] << 8) | data[ETH_HDR_LEN + 3];
-        *vlan_offset     = ETH_HDR_LEN + VLAN_HDR_LEN;
-        return true;
-    }
-
-    return false;
-}
-
-/* ========================================================================
  * IPv6 Support
  * ======================================================================== */
 
@@ -1166,152 +1127,16 @@ void reflect_packet_ipv6(uint8_t *data, uint32_t len, reflect_mode_t mode, bool 
     }
 }
 
-/*
- * Extended ITO packet validation with IPv6 and VLAN support
- *
- * Handles:
- * - IPv4 packets (EtherType 0x0800)
- * - IPv6 packets (EtherType 0x86DD)
- * - VLAN-tagged packets (EtherType 0x8100/0x88A8)
- *
- * Returns: true if valid ITO packet, false otherwise
- */
-bool is_ito_packet_extended(const uint8_t *data, uint32_t len, const reflector_config_t *config,
-                            bool *is_ipv6, bool *is_vlan)
+/* Whether one VLAN tag (802.1Q or 802.1ad) lies between the addresses and the
+ * EtherType. From the EtherType on, such a frame is an untagged one that starts
+ * VLAN_HDR_LEN later. */
+static bool is_vlan_tagged(const uint8_t *data, uint32_t len)
 {
-    *is_ipv6 = false;
-    *is_vlan = false;
-
-    /* Prefetch packet data */
-    PREFETCH_READ(data);
-    PREFETCH_READ(data + 64);
-
-    /* Fast rejection: absolute minimum length */
-    if (unlikely(len < MIN_ITO_PACKET_LEN)) {
+    if (len < ETH_HDR_LEN + VLAN_HDR_LEN) {
         return false;
     }
-
-    if (unlikely(is_group_address(&data[ETH_DST_OFFSET]))) {
-        return false;
-    }
-
-    /* Check destination MAC matches our interface */
-    if (config->filter_dst_mac) {
-        if (unlikely(memcmp(&data[ETH_DST_OFFSET], config->mac, 6) != 0)) {
-            return false;
-        }
-    }
-
-    /* Check source MAC OUI if filtering enabled */
-    if (config->filter_oui) {
-        if (unlikely(data[ETH_SRC_OFFSET] != config->oui[0] ||
-                     data[ETH_SRC_OFFSET + 1] != config->oui[1] ||
-                     data[ETH_SRC_OFFSET + 2] != config->oui[2])) {
-            return false;
-        }
-    }
-
-    /* Parse EtherType - check for VLAN first */
-    uint16_t ethertype = (data[ETH_TYPE_OFFSET] << 8) | data[ETH_TYPE_OFFSET + 1];
-    uint32_t ip_offset = ETH_HDR_LEN;
-
-    /* Handle VLAN tag */
-    if (ethertype == ETH_P_8021Q || ethertype == ETH_P_8021AD) {
-        if (!config->enable_vlan) {
-            return false;
-        }
-        if (len < ETH_HDR_LEN + VLAN_HDR_LEN + IP_HDR_MIN_LEN) {
-            return false;
-        }
-        *is_vlan = true;
-        /* Get inner EtherType */
-        ethertype = (data[ETH_HDR_LEN + 2] << 8) | data[ETH_HDR_LEN + 3];
-        ip_offset = ETH_HDR_LEN + VLAN_HDR_LEN;
-    }
-
-    /* Check for IPv4 or IPv6 */
-    uint32_t ip_hdr_len;
-    uint8_t  ip_proto;
-
-    if (ethertype == ETH_P_IP) {
-        /* IPv4 validation */
-        if (len < ip_offset + IP_HDR_MIN_LEN) {
-            return false;
-        }
-
-        uint8_t ver_ihl = data[ip_offset + IP_VER_IHL_OFFSET];
-        uint8_t version = ver_ihl >> 4;
-        uint8_t ihl     = ver_ihl & 0x0F;
-
-        if (unlikely(version != 4 || ihl < 5)) {
-            return false;
-        }
-
-        ip_hdr_len = ihl * 4;
-        ip_proto   = data[ip_offset + IP_PROTO_OFFSET];
-
-    } else if (ethertype == ETH_P_IPV6) {
-        /* IPv6 validation */
-        if (!config->enable_ipv6) {
-            return false;
-        }
-        if (len < ip_offset + IPV6_HDR_LEN) {
-            return false;
-        }
-
-        *is_ipv6   = true;
-        ip_hdr_len = IPV6_HDR_LEN;
-        ip_proto   = data[ip_offset + IPV6_NEXT_HDR_OFFSET];
-
-    } else {
-        /* Unknown EtherType */
-        return false;
-    }
-
-    /* Check IP protocol = UDP */
-    if (unlikely(ip_proto != IPPROTO_UDP)) {
-        return false;
-    }
-
-    /* Calculate UDP offset */
-    uint32_t udp_offset         = ip_offset + ip_hdr_len;
-    uint32_t udp_payload_offset = udp_offset + UDP_HDR_LEN;
-
-    /* Check length */
-    if (len < udp_payload_offset + ITO_SIG_OFFSET + ITO_SIG_LEN) {
-        return false;
-    }
-
-    /* Check destination UDP port if filtering enabled */
-    if (config->ito_port != 0) {
-        uint16_t dst_port = (data[udp_offset + UDP_DST_PORT_OFFSET] << 8) |
-                            data[udp_offset + UDP_DST_PORT_OFFSET + 1];
-        if (unlikely(dst_port != config->ito_port)) {
-            return false;
-        }
-    }
-
-    /*
-     * ITO signatures are at offset 5 in UDP payload (5-byte ITO header)
-     * RFC2544/Y.1564 signatures are at offset 0 (start of UDP payload)
-     */
-    const uint8_t *ito_sig    = &data[udp_payload_offset + ITO_SIG_OFFSET];
-    const uint8_t *custom_sig = &data[udp_payload_offset];
-
-    /* Check for ITO signatures (at offset 5) */
-    if (likely(memcmp(ito_sig, ITO_SIG_PROBEOT, ITO_SIG_LEN) == 0 ||
-               memcmp(ito_sig, ITO_SIG_DATAOT, ITO_SIG_LEN) == 0 ||
-               memcmp(ito_sig, ITO_SIG_LATENCY, ITO_SIG_LEN) == 0)) {
-        return true;
-    }
-
-    /* Check for test master and MSN signatures (at offset 0) */
-    if (is_test_master_signature(custom_sig) ||
-        memcmp(custom_sig, CUSTOM_SIG_MSN, CUSTOM_SIG_LEN) == 0) {
-        return true;
-    }
-
-    return false;
+    uint16_t tpid = (uint16_t)(data[ETH_TYPE_OFFSET] << 8 | data[ETH_TYPE_OFFSET + 1]);
+    return tpid == ETH_P_8021Q || tpid == ETH_P_8021AD;
 }
 
 /* Ending a session needs no better clock than the scheduler's, which is far
@@ -1375,15 +1200,8 @@ static bool answer_broadcast(uint8_t *data, uint32_t len, const reflector_config
     return true;
 }
 
-/*
- * The worker's answer to one frame: classify it, and when it is reflected,
- * rewrite it in place through the path its signature selects. NetAlly frames
- * always get their checksums recomputed (reflect_netally_packet); the rest
- * follow software_checksum. The in-kernel program mirrors exactly this
- * (src/bpf/stem_xdp_reflect.bpf.c), and the differential fuzz holds it to it.
- */
-bool reflect_frame(uint8_t *data, uint32_t len, const reflector_config_t *config,
-                   sig_type_t *sig_type)
+static bool reflect_untagged(uint8_t *data, uint32_t len, const reflector_config_t *config,
+                             sig_type_t *sig_type)
 {
     if (__atomic_load_n(&config->broadcast_session, __ATOMIC_ACQUIRE) &&
         answer_broadcast(data, len, config)) {
@@ -1404,6 +1222,30 @@ bool reflect_frame(uint8_t *data, uint32_t len, const reflector_config_t *config
 }
 
 /*
+ * The worker's answer to one frame: classify it, and when it is reflected,
+ * rewrite it in place through the path its signature selects. NetAlly frames
+ * always get their checksums recomputed (reflect_netally_packet); the rest
+ * follow software_checksum. A VLAN tag stays as it came: its place is lent to
+ * the addresses while the frame is answered like an untagged one. The in-kernel
+ * program mirrors exactly this (src/bpf/stem_xdp_reflect.bpf.c), and the
+ * differential fuzz holds it to it.
+ */
+bool reflect_frame(uint8_t *data, uint32_t len, const reflector_config_t *config,
+                   sig_type_t *sig_type)
+{
+    if (!is_vlan_tagged(data, len)) {
+        return reflect_untagged(data, len, config, sig_type);
+    }
+    uint8_t tag[VLAN_HDR_LEN];
+    memcpy(tag, data + ETH_TYPE_OFFSET, sizeof(tag));
+    memmove(data + VLAN_HDR_LEN, data, ETH_TYPE_OFFSET);
+    bool reflected = reflect_untagged(data + VLAN_HDR_LEN, len - VLAN_HDR_LEN, config, sig_type);
+    memmove(data, data + VLAN_HDR_LEN, ETH_TYPE_OFFSET);
+    memcpy(data + ETH_TYPE_OFFSET, tag, sizeof(tag));
+    return reflected;
+}
+
+/*
  * Write the full UDP checksum of an IPv4 frame whose checksum the kernel left
  * partial. A sender on the same host hands its frame over with only the
  * pseudo-header sum filled in (CHECKSUM_PARTIAL) and the NIC is expected to
@@ -1413,6 +1255,10 @@ bool reflect_frame(uint8_t *data, uint32_t len, const reflector_config_t *config
  */
 void complete_udp_checksum(uint8_t *data, uint32_t len)
 {
+    if (is_vlan_tagged(data, len)) {
+        data += VLAN_HDR_LEN;
+        len -= VLAN_HDR_LEN;
+    }
     if (len < ETH_HDR_LEN + IP_HDR_MIN_LEN + UDP_HDR_LEN ||
         ((data[ETH_TYPE_OFFSET] << 8) | data[ETH_TYPE_OFFSET + 1]) != ETH_P_IP) {
         return;

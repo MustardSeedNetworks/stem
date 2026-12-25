@@ -87,10 +87,6 @@
 #define UDP_DST_PORT_OFFSET 2
 #define UDP_HDR_LEN         8
 
-/* Minimum packet sizes */
-#define MIN_ITO_PACKET_LEN_IPV6 69
-#define MIN_ITO_PACKET_LEN_VLAN 58
-
 /* EtherType values */
 #ifndef ETH_P_IP
 #define ETH_P_IP 0x0800
@@ -106,16 +102,13 @@
 #endif
 
 /* VLAN header */
-#define VLAN_HDR_LEN     4
-#define VLAN_TPID_OFFSET 0
-#define VLAN_TCI_OFFSET  2
+#define VLAN_HDR_LEN 4
 
 /* IPv6 header offsets */
-#define IPV6_HDR_LEN         40
-#define IPV6_NEXT_HDR_OFFSET 6
-#define IPV6_SRC_OFFSET      8
-#define IPV6_DST_OFFSET      24
-#define IPV6_ADDR_LEN        16
+#define IPV6_HDR_LEN    40
+#define IPV6_SRC_OFFSET 8
+#define IPV6_DST_OFFSET 24
+#define IPV6_ADDR_LEN   16
 
 /* IP Protocol values */
 #if !defined(__linux__) && !defined(IPPROTO_UDP)
@@ -250,9 +243,6 @@ typedef struct {
 
     reflect_mode_t reflect_mode;
     sig_filter_t   sig_filter;
-
-    bool enable_ipv6;
-    bool enable_vlan;
 } reflector_config_t;
 
 /* Packet descriptor */
@@ -364,9 +354,7 @@ bool interface_is_veth(const char *ifname);
 int  xdp_check_mtu(const reflector_config_t *cfg, stem_xdp_failure_t *fail);
 #endif
 
-bool is_ito_packet(const uint8_t *data, uint32_t len, const reflector_config_t *config);
-bool is_ito_packet_extended(const uint8_t *data, uint32_t len, const reflector_config_t *config,
-                            bool *is_ipv6, bool *is_vlan);
+bool           is_ito_packet(const uint8_t *data, uint32_t len, const reflector_config_t *config);
 ito_sig_type_t get_ito_signature_type(const uint8_t *data, uint32_t len);
 void           reflect_packet_inplace(uint8_t *data, uint32_t len);
 void           reflect_packet_with_checksum(uint8_t *data, uint32_t len, bool software_checksum);
@@ -377,8 +365,6 @@ void           complete_udp_checksum(uint8_t *data, uint32_t len);
 bool           reflect_frame(uint8_t *data, uint32_t len, const reflector_config_t *config,
                              sig_type_t *sig_type);
 void reflect_packet_ipv6(uint8_t *data, uint32_t len, reflect_mode_t mode, bool software_checksum);
-bool is_vlan_tagged(const uint8_t *data, uint32_t len, uint16_t *inner_ethertype,
-                    uint32_t *vlan_offset);
 
 void update_signature_stats(reflector_stats_t *stats, ito_sig_type_t sig_type);
 void update_latency_stats(latency_stats_t *latency, uint64_t latency_ns);

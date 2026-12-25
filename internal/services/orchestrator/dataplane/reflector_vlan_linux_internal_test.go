@@ -1,0 +1,140 @@
+//go:build cgo && linux
+
+// SPDX-License-Identifier: BUSL-1.1
+
+package dataplane
+
+import (
+	"encoding/binary"
+	"encoding/hex"
+	"errors"
+	"net"
+	"strings"
+	"testing"
+	"time"
+
+	"golang.org/x/sys/unix"
+)
+
+// receivedTag is the VLAN tag of the next frame from the reflector: "none" for an
+// untagged one, "" when none comes. The kernel takes the tag out of the frame and says
+// it beside it, as a struct tpacket_auxdata.
+func receivedTag(t *testing.T, fd int) string {
+	t.Helper()
+	fromReflector := mac(t, reflectorMAC)
+	frame, control := make([]byte, 2048), make([]byte, 256)
+	for {
+		n, controlLen, _, _, err := unix.Recvmsg(fd, frame, control, 0)
+		if err != nil {
+			return ""
+		}
+		if n < 14 || string(frame[6:12]) != string(fromReflector) {
+			continue
+		}
+		messages, err := unix.ParseSocketControlMessage(control[:controlLen])
+		if err != nil || len(messages) != 1 {
+			t.Fatalf("%d control messages: %v", len(messages), err)
+		}
+		aux := messages[0].Data
+		const tagIsValid = 0x10 // TP_STATUS_VLAN_VALID
+		if binary.NativeEndian.Uint32(aux)&tagIsValid == 0 {
+			return "none"
+		}
+		tag := binary.BigEndian.AppendUint16(nil, binary.NativeEndian.Uint16(aux[18:]))
+		return hex.EncodeToString(binary.BigEndian.AppendUint16(tag, binary.NativeEndian.Uint16(aux[16:])))
+	}
+}
+
+func mac(t *testing.T, address string) net.HardwareAddr {
+	t.Helper()
+	parsed, err := net.ParseMAC(address)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return parsed
+}
+
+// probe is an RFC 2544 frame to the reflector with tag after its addresses.
+func probe(t *testing.T, tag string) []byte {
+	t.Helper()
+	between, err := hex.DecodeString(tag)
+	if err != nil {
+		t.Fatal(err)
+	}
+	frame := append(append(mac(t, reflectorMAC), mac(t, masterMAC)...), between...)
+	frame = append(frame, 0x08, 0x00, 0x45, 0, 0, 128, 0, 1, 0x40, 0, 64, unix.IPPROTO_UDP, 0, 0)
+	frame = append(append(frame, net.ParseIP(masterIP).To4()...), net.ParseIP(reflectorIP).To4()...)
+	frame = binary.BigEndian.AppendUint16(frame, reflectorPort)
+	frame = binary.BigEndian.AppendUint16(frame, reflectorPort)
+	return append(append(frame, 0, 108, 0, 0), "RFC254"+strings.Repeat(" ", 94)...)
+}
+
+// openPacketSocket is a socket on the named interface that is told the VLAN tag of each frame it
+// receives, and the address to send to.
+func openPacketSocket(t *testing.T, name string) (int, *unix.SockaddrLinklayer) {
+	t.Helper()
+	iface, err := net.InterfaceByName(name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const everyProtocol = 0x0300 // htons(ETH_P_ALL)
+	fd, err := unix.Socket(unix.AF_PACKET, unix.SOCK_RAW|unix.SOCK_CLOEXEC, everyProtocol)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = unix.Close(fd) })
+	wait := unix.NsecToTimeval((2 * time.Second).Nanoseconds())
+	address := &unix.SockaddrLinklayer{Protocol: everyProtocol, Ifindex: iface.Index}
+	if err = errors.Join(
+		unix.Bind(fd, address),
+		unix.SetsockoptInt(fd, unix.SOL_PACKET, unix.PACKET_AUXDATA, 1),
+		unix.SetsockoptTimeval(fd, unix.SOL_SOCKET, unix.SO_RCVTIMEO, &wait),
+	); err != nil {
+		t.Fatal(err)
+	}
+	return fd, address
+}
+
+// answeredTag sends a probe with tag on the named interface and returns the tag of the
+// answer that socket answers receives.
+func answeredTag(t *testing.T, name, tag string, answers int) string {
+	t.Helper()
+	fd, address := openPacketSocket(t, name)
+	if err := unix.Sendto(fd, probe(t, tag), 0, address); err != nil {
+		t.Fatal(err)
+	}
+	return receivedTag(t, answers)
+}
+
+// An answer without its tag leaves the VLAN, and the test master never sees it: every
+// path must send the tag back, and send none where none came (D-STEM-176).
+func TestReflectorKeepsTheVLANTag(t *testing.T) {
+	requireRoot(t)
+	// A VLAN interface leaves the tag beside the frame, as a bridge does with the
+	// frames that it hands to a container.
+	const vlan = vethMaster + ".100"
+	cases := []struct{ iface, tag, want string }{
+		{vethMaster, "8100a064", "8100a064"}, // priority 5 in VLAN 100
+		{vethMaster, "81000ffe", "81000ffe"}, // priority 0 in VLAN 4094
+		{vethMaster, "88a8a064", "88a8a064"}, // 802.1ad
+		{vethMaster, "", "none"},
+		{vlan, "", "81000064"},
+	}
+	for name, xdp := range map[string]bool{"AF_PACKET": false, "XDP": true} {
+		t.Run(name, func(t *testing.T) {
+			addVethPair(t, 1)
+			ip(t, "link", "add", "link", vethMaster, "name", vlan, "type", "vlan", "id", "100")
+			ip(t, "link", "set", vlan, "up")
+			startReflector(t, xdp)
+			if attached := xdpAttached(t, vethReflector); attached != xdp {
+				t.Fatalf("XDP program attached: %v, want %v", attached, xdp)
+			}
+			answers, _ := openPacketSocket(t, vethMaster)
+			for _, tc := range cases {
+				if got := answeredTag(t, tc.iface, tc.tag, answers); got != tc.want {
+					t.Errorf("tag %q sent on %s: the answer has %q, want %q", tc.tag, tc.iface, got, tc.want)
+				}
+			}
+		})
+	}
+}

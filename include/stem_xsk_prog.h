@@ -21,9 +21,10 @@
  *
  * A frame redirected to a socket never reaches the kernel stack, so the
  * program redirects only unfragmented IPv4 UDP with a 20-byte IP header to one
- * port: the frames a reflector answers, or the replies a test master counts.
- * ARP, SSH, DHCP and the rest go to the stack. Redirecting everything took the
- * host's own traffic and cut it off the network (stem#1767).
+ * port, with at most one VLAN tag: the frames a reflector answers, or the
+ * replies a test master counts. ARP, SSH, DHCP and the rest go to the stack.
+ * Redirecting everything took the host's own traffic and cut it off the
+ * network (stem#1767).
  */
 
 #ifndef STEM_XSK_PROG_H
@@ -91,6 +92,8 @@ static inline int stem_xdp_link_attach(int prog_fd, int ifindex, bool native,
     {.code = BPF_LDX | BPF_MEM | (size), .dst_reg = (dst), .src_reg = (src), .off = (offset)}
 #define STEM_XSK_JNE(dst, value, to) \
     {.code = BPF_JMP | BPF_JNE | BPF_K, .dst_reg = (dst), .off = (to), .imm = (value)}
+#define STEM_XSK_JEQ(dst, value, to) \
+    {.code = BPF_JMP | BPF_JEQ | BPF_K, .dst_reg = (dst), .off = (to), .imm = (value)}
 
 /* Load the redirect program for `queues` receive queues and attach it to
  * `ifindex`, redirecting the test frames addressed to `udp_port`, which must
@@ -117,8 +120,16 @@ static inline int stem_xsk_prog_attach(stem_xsk_prog_t *prog, int ifindex, uint3
         {.code = BPF_ALU64 | BPF_MOV | BPF_X, .dst_reg = BPF_REG_2, .src_reg = BPF_REG_7},
         /* BPF_ADD and BPF_K are both 0, so the immediate form is just this. */
         {.code = BPF_ALU64 | BPF_ADD, .dst_reg = BPF_REG_2, .imm = 14 + 20 + 8},
-        {.code = BPF_JMP | BPF_JGT | BPF_X, .dst_reg = BPF_REG_2, .src_reg = BPF_REG_8, .off = 17},
+        {.code = BPF_JMP | BPF_JGT | BPF_X, .dst_reg = BPF_REG_2, .src_reg = BPF_REG_8, .off = 24},
         STEM_XSK_LDX(BPF_H, BPF_REG_2, BPF_REG_7, 12), /* EtherType */
+        STEM_XSK_JEQ(BPF_REG_2, htons(0x8100), 1),
+        STEM_XSK_JNE(BPF_REG_2, htons(0x88a8), 5),
+        /* A VLAN tag moves everything after the addresses by its 4 bytes. */
+        {.code = BPF_ALU64 | BPF_ADD, .dst_reg = BPF_REG_7, .imm = 4},
+        {.code = BPF_ALU64 | BPF_MOV | BPF_X, .dst_reg = BPF_REG_2, .src_reg = BPF_REG_7},
+        {.code = BPF_ALU64 | BPF_ADD, .dst_reg = BPF_REG_2, .imm = 14 + 20 + 8},
+        {.code = BPF_JMP | BPF_JGT | BPF_X, .dst_reg = BPF_REG_2, .src_reg = BPF_REG_8, .off = 17},
+        STEM_XSK_LDX(BPF_H, BPF_REG_2, BPF_REG_7, 12),
         STEM_XSK_JNE(BPF_REG_2, htons(0x0800), 15),
         STEM_XSK_LDX(BPF_B, BPF_REG_2, BPF_REG_7, 14), /* version 4, 20-byte header */
         STEM_XSK_JNE(BPF_REG_2, 0x45, 13),
@@ -186,5 +197,6 @@ static inline void stem_xsk_prog_detach(stem_xsk_prog_t *prog)
 
 #undef STEM_XSK_LDX
 #undef STEM_XSK_JNE
+#undef STEM_XSK_JEQ
 
 #endif /* STEM_XSK_PROG_H */
