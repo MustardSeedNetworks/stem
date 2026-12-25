@@ -309,21 +309,23 @@ uint64_t rfc2544_get_line_rate(const char *interface)
         struct ethtool_cmd ecmd;
 
         memset(&ifr, 0, sizeof(ifr));
+        memset(&ecmd, 0, sizeof(ecmd));
         strncpy(ifr.ifr_name, interface, IFNAMSIZ - 1);
 
         ecmd.cmd     = ETHTOOL_GSET;
         ifr.ifr_data = (void *)&ecmd;
 
-        if (ioctl(sock, SIOCETHTOOL, &ifr) == 0) {
-            uint32_t speed = ethtool_cmd_speed(&ecmd);
-            close(sock);
+        const int answered = ioctl(sock, SIOCETHTOOL, &ifr);
+        close(sock);
+        if (answered == 0) {
+            /* ethtool_cmd_speed() overflows an int on an unknown speed, which is all ones. */
+            const uint32_t speed = (uint32_t)ecmd.speed_hi << 16 | ecmd.speed;
             if (speed != (uint32_t)-1 && speed > 0) {
                 rfc2544_log(LOG_DEBUG, "Interface %s speed: %u Mbps (from ethtool)", interface,
                             speed);
                 return (uint64_t)speed * 1000000ULL;
             }
         }
-        close(sock);
     }
 #endif
 

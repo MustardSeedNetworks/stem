@@ -151,7 +151,8 @@
                 "not_built",
                 "jumbo_mtu",
                 "library_missing",
-                "vlan_stripping"
+                "vlan_stripping",
+                "setup_failed"
               ]
             },
             {

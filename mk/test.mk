@@ -236,6 +236,9 @@ ifeq ($(UNAME),Linux)
 		$(C_TEST_DATAPLANE_OBJS) $(C_LDFLAGS) -lbpf
 	$(CC) $(CFLAGS) -o bin/test_xdp_platform_init tests/c/test_xdp_platform_init.c \
 		$(C_TEST_DATAPLANE_OBJS) $(C_LDFLAGS) -lbpf
+	$(CC) $(CFLAGS) -o bin/test_xdp_receive_buffers tests/c/test_xdp_receive_buffers.c \
+		$(filter-out %/xsk_lib.o,$(C_TEST_DATAPLANE_OBJS)) $(C_XDP_FAKE_WRAPS) \
+		$(C_LDFLAGS) -lbpf
 	$(CC) $(CFLAGS) -o bin/test_generator_burst tests/c/test_generator_burst.c \
 		$(C_TEST_DATAPLANE_OBJS) $(C_LDFLAGS) -lbpf
 	$(CC) $(CFLAGS) -o bin/test_imix_trial tests/c/test_imix_trial.c \
@@ -293,6 +296,7 @@ FUZZ_SECONDS ?= 60
 C_PLATFORM_INIT_WRAPS := -Wl,--wrap=socket,--wrap=bind,--wrap=setsockopt,--wrap=recvmsg
 C_LATENCY_CLOCK_WRAPS := $(C_PLATFORM_INIT_WRAPS),--wrap=ioctl,--wrap=sendto
 C_FAKE_CLOCK_WRAPS := -Wl,--wrap=clock_gettime,--wrap=nanosleep,--wrap=usleep
+C_XDP_FAKE_WRAPS := -Wl,--wrap=poll,--wrap=ioctl,--wrap=syscall,--wrap=bpf_map_create,--wrap=bpf_prog_load,--wrap=bpf_link_create,--wrap=bpf_map_update_elem
 
 c-test-asan: ## Build + run the dataplane parser tests under AddressSanitizer/UBSan
 	@echo "Building packet-parser tests under ASAN/UBSan..."
@@ -377,6 +381,10 @@ ifeq ($(UNAME),Linux)
 		tests/c/test_rate_over_sending_time.c $(C_TEST_DATAPLANE_SRCS) -pthread -lm -lbpf
 	$(CC) $(C_SAN_CFLAGS) -o bin/test_xdp_platform_init_asan \
 		tests/c/test_xdp_platform_init.c $(C_TEST_DATAPLANE_SRCS) -pthread -lm -lbpf
+	$(CC) $(C_SAN_CFLAGS) -o bin/test_xdp_receive_buffers_asan \
+		tests/c/test_xdp_receive_buffers.c \
+		$(filter-out %/xsk_lib.c,$(C_TEST_DATAPLANE_SRCS)) $(C_XDP_FAKE_WRAPS) \
+		-pthread -lm -lbpf
 	$(CC) $(C_SAN_CFLAGS) -o bin/test_imix_trial_asan \
 		tests/c/test_imix_trial.c $(C_TEST_DATAPLANE_SRCS) $(C_FAKE_CLOCK_WRAPS) \
 		-pthread -lm -lbpf
@@ -427,6 +435,7 @@ ifeq ($(UNAME),Linux)
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_cir_information_rate_asan
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_rate_over_sending_time_asan
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_xdp_platform_init_asan
+	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_xdp_receive_buffers_asan
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_imix_trial_asan
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_generator_burst_asan
 	# Leak detection on: this test exists because a failure exit mishandled the

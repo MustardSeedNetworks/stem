@@ -235,6 +235,16 @@ static void refill_queue(platform_ctx_t *pctx, queue_socket_t *qs)
     xsk_ring_prod__submit(&qs->fill_ring, slots);
 }
 
+/* A driver that ran out of buffers sleeps until it is told that the fill ring has some. */
+static void wake_receiver(platform_ctx_t *pctx, queue_socket_t *qs)
+{
+    if (xsk_ring_prod__needs_wakeup(&qs->fill_ring)) {
+        struct pollfd fds = {.fd = qs->fd, .events = POLLIN};
+        poll(&fds, 1, 0); /* Non-blocking poll */
+        pctx->rx_wakeups++;
+    }
+}
+
 /* Returns every frame the kernel has finished sending to the free frames. */
 static void reclaim_tx(platform_ctx_t *pctx)
 {
@@ -438,6 +448,9 @@ static int xdp_init(rfc2544_ctx_t *ctx, worker_ctx_t *wctx)
             xdp_cleanup(wctx);
             return ret;
         }
+        /* The bind found the ring empty. Nothing would come in until the test receives, not
+         * even the answer to the search for the device's address. */
+        wake_receiver(pctx, qs);
     }
 
     /* Get interface MAC */
@@ -626,11 +639,7 @@ static int recv_queue(worker_ctx_t *wctx, queue_socket_t *qs, packet_t *pkts, in
     }
 
     refill_queue(pctx, qs);
-    if (xsk_ring_prod__needs_wakeup(&qs->fill_ring)) {
-        struct pollfd fds = {.fd = qs->fd, .events = POLLIN};
-        poll(&fds, 1, 0); /* Non-blocking poll */
-        pctx->rx_wakeups++;
-    }
+    wake_receiver(pctx, qs);
 
     return received;
 }

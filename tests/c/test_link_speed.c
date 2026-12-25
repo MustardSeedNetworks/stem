@@ -6,10 +6,44 @@
  */
 
 #include <errno.h>
+#include <stdarg.h>
+
+#include <linux/ethtool.h>
+#include <linux/sockios.h>
+#include <sys/ioctl.h>
+#include <sys/syscall.h>
+
+#include <net/if.h>
+#include <unistd.h>
 
 #include "rfc2544.h"
 #include "rfc2544_internal.h"
 #include "test_framework.h"
+
+static bool link_is_down;
+static int  closed_twice;
+
+/* A driver answers for a link that is down, but knows no speed. */
+int ioctl(int fd, unsigned long request, ...)
+{
+    va_list args;
+    va_start(args, request);
+    void *argument = va_arg(args, void *);
+    va_end(args);
+    if (link_is_down && request == SIOCETHTOOL) {
+        struct ethtool_cmd *cmd = (void *)((struct ifreq *)argument)->ifr_data;
+        ethtool_cmd_speed_set(cmd, (uint32_t)SPEED_UNKNOWN);
+        return 0;
+    }
+    return (int)syscall(SYS_ioctl, fd, request, argument);
+}
+
+int close(int fd)
+{
+    const int ret = (int)syscall(SYS_close, fd);
+    closed_twice += ret != 0 && errno == EBADF;
+    return ret;
+}
 
 static int configure(rfc2544_ctx_t *ctx, uint64_t line_rate)
 {
@@ -46,11 +80,24 @@ TEST(a_given_speed_is_the_one_used)
     ASSERT_EQ(50000000, rate);
 }
 
+/* Another thread may have opened the same descriptor by the second close (D-STEM-205). */
+TEST(a_link_that_is_down_closes_its_socket_once)
+{
+    link_is_down        = true;
+    closed_twice        = 0;
+    const uint64_t rate = rfc2544_get_line_rate("lo");
+    link_is_down        = false;
+
+    ASSERT_EQ(0, rate);
+    ASSERT_EQ(0, closed_twice);
+}
+
 int main(void)
 {
     TEST_SUITE("Link speed (D-STEM-166)");
     RUN_TEST(an_unknown_speed_is_refused);
     RUN_TEST(a_given_speed_is_the_one_used);
+    RUN_TEST(a_link_that_is_down_closes_its_socket_once);
     TEST_SUMMARY();
     return TEST_EXIT_STATUS();
 }

@@ -48,6 +48,7 @@ const (
 	ReasonJumboMTU              Reason = "jumbo_mtu"
 	ReasonLibraryMissing        Reason = "library_missing"
 	ReasonVLANStripping         Reason = "vlan_stripping"
+	ReasonSetupFailed           Reason = "setup_failed"
 )
 
 // Stage is the XDP step that failed; the values mirror stem_xdp_stage_t.
@@ -88,7 +89,7 @@ type PacketPath struct {
 	InKernelReflect bool    `json:"inKernelReflect"`
 	Queues          int     `json:"queues"`
 	Realtime        bool    `json:"realtime"`
-	FallbackReason  *Reason `json:"fallbackReason"  jsonschema:"nullable,enum=unprivileged_container,enum=missing_capability,enum=kernel_too_old,enum=driver_rejected,enum=interface_busy,enum=memlock_limit,enum=not_built,enum=jumbo_mtu,enum=library_missing,enum=vlan_stripping"`
+	FallbackReason  *Reason `json:"fallbackReason"  jsonschema:"nullable,enum=unprivileged_container,enum=missing_capability,enum=kernel_too_old,enum=driver_rejected,enum=interface_busy,enum=memlock_limit,enum=not_built,enum=jumbo_mtu,enum=library_missing,enum=vlan_stripping,enum=setup_failed"`
 	Detail          string  `json:"detail"`
 	// NotPromiscuous says that the system refused the reflector promiscuous mode: the card
 	// may drop the frames of a VLAN that has no interface on this computer.
@@ -159,12 +160,24 @@ func reasonFor(stage Stage, errno syscall.Errno, initialUserNS bool) Reason {
 		return ReasonMissingCapability
 	case stage == StageUMEM && (errno == syscall.ENOBUFS || errno == syscall.ENOMEM || denied):
 		return ReasonMemlockLimit
-	case (stage == StageAttach || stage == StageBind) &&
-		(errno == syscall.EBUSY || errno == syscall.EEXIST):
-		return ReasonInterfaceBusy
+	case stage == StageAttach, stage == StageBind:
+		return reasonAtDriver(errno)
 	default:
+		return ReasonSetupFailed
+	}
+}
+
+// reasonAtDriver is the reason for a failure where the kernel asks the driver. Only
+// "not supported" is surely the driver's own answer: "invalid argument" is also the
+// kernel's for a wrong setup or an interface that is gone.
+func reasonAtDriver(errno syscall.Errno) Reason {
+	if errno == syscall.EBUSY || errno == syscall.EEXIST {
+		return ReasonInterfaceBusy
+	}
+	if errno == syscall.EOPNOTSUPP {
 		return ReasonDriverRejected
 	}
+	return ReasonSetupFailed
 }
 
 func withReason(s PacketPath, r Reason, errno syscall.Errno) PacketPath {
@@ -195,6 +208,8 @@ func reasonDetail(r Reason, errno syscall.Errno) string {
 		return "The interface takes VLAN tags out of received frames and Stem cannot stop it, so Stem uses AF_PACKET to keep the tags."
 	case ReasonDriverRejected:
 		return fmt.Sprintf("The network driver refused XDP (%s).", errno.Error())
+	case ReasonSetupFailed:
+		return fmt.Sprintf("XDP could not be set up (%s), so Stem uses the slower AF_PACKET.", errno.Error())
 	}
 	return ""
 }

@@ -15,6 +15,7 @@ const reasons: Record<Reason, string> = {
   missing_capability: 'missing CAP_BPF',
   kernel_too_old: 'older than 5.9',
   driver_rejected: 'driver refused XDP',
+  setup_failed: 'could not be set up',
   interface_busy: 'already uses XDP',
   memlock_limit: 'memory-lock limit',
   not_built: 'no XDP packet path',
