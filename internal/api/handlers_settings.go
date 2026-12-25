@@ -198,7 +198,7 @@ func (s *Server) teardownForModeSwitch() {
 		s.currentTest = ""
 		s.currentRunID = ""
 		s.currentModule = ""
-		s.cancelRunPlanLocked(endedBy(i18n.RunRoleChanged))
+		s.cancelRunPlanLocked(i18n.RunRoleChanged.Cause())
 	}
 	if exec != nil {
 		s.reflectorExec = nil

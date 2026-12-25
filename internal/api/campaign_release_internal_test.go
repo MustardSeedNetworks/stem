@@ -4,12 +4,14 @@ package api
 
 import (
 	"path/filepath"
+	"reflect"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/MustardSeedNetworks/stem/internal/campaign"
 	"github.com/MustardSeedNetworks/stem/internal/device"
+	"github.com/MustardSeedNetworks/stem/internal/i18n"
 	"github.com/MustardSeedNetworks/stem/internal/linkspeed"
 	"github.com/MustardSeedNetworks/stem/internal/services/measure"
 )
@@ -19,7 +21,7 @@ type ending struct {
 	why    error
 	link   func() linkspeed.Link
 	status campaign.Status
-	reason string
+	reason i18n.Cause
 }
 
 func endings() map[string]ending {
@@ -30,22 +32,22 @@ func endings() map[string]ending {
 			why:    errCampaignCancelled,
 			link:   gigabit,
 			status: campaign.Cancelled,
-			reason: errCampaignCancelled.end.message,
+			reason: errCampaignCancelled.end,
 		},
 		"Stem stops": {
 			why:    errCampaignShutdown,
 			link:   gigabit,
 			status: campaign.Interrupted,
-			reason: errCampaignShutdown.end.message,
+			reason: errCampaignShutdown.end,
 		},
 		"a slower link": {
 			link:   func() linkspeed.Link { return linkspeed.Link{Mbps: 100} },
 			status: campaign.Interrupted,
-			reason: refusalText(fellTo(linkspeed.Speed{Mbps: 1000}, 100)),
+			reason: causeOf(fellTo(linkspeed.Speed{Mbps: 1000}, 100)),
 		},
 		"a fault": {
 			link:   func() linkspeed.Link { panic("the test's fault") },
-			status: campaign.Interrupted, reason: errCampaignFault.end.message,
+			status: campaign.Interrupted, reason: errCampaignFault.end,
 		},
 	}
 }
@@ -78,7 +80,7 @@ func TestTheRunsAreFreeBeforeTheEndIsShown(t *testing.T) {
 			}
 			close(proceed)
 			waitUntil(t, "the runs are free", func() bool { return !s.runActive() })
-			assertEnd(t, "before the runs were free", s.campaigns, campaign.Running, "")
+			assertEnd(t, "before the runs were free", s.campaigns, campaign.Running, i18n.Cause{})
 			assertEnd(t, "on disk", reopened(t, s), tt.status, tt.reason)
 
 			next, err := s.holdRuns("NEXT")
@@ -140,9 +142,9 @@ func reopened(t *testing.T, s *Server) *campaign.Store {
 	return store
 }
 
-func assertEnd(t *testing.T, when string, store *campaign.Store, status campaign.Status, reason string) {
+func assertEnd(t *testing.T, when string, store *campaign.Store, status campaign.Status, why i18n.Cause) {
 	t.Helper()
-	if c, err := store.Get("FIRST"); err != nil || c.Status != status || c.Reason != reason {
-		t.Errorf("%s: %s %q, %v; want %s %q", when, c.Status, c.Reason, err, status, reason)
+	if c, err := store.Get("FIRST"); err != nil || c.Status != status || !reflect.DeepEqual(c.Cause, why) {
+		t.Errorf("%s: %s %+v, %v; want %s %+v", when, c.Status, c.Cause, err, status, why)
 	}
 }

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/MustardSeedNetworks/stem/internal/campaign"
+	"github.com/MustardSeedNetworks/stem/internal/i18n"
 	"github.com/MustardSeedNetworks/stem/internal/report"
 	"github.com/MustardSeedNetworks/stem/internal/runreport"
 	"github.com/MustardSeedNetworks/stem/internal/runstore"
@@ -42,13 +43,13 @@ func runs(t *testing.T) func(string) (runstore.Record, error) {
 	}
 }
 
-func campaignOf(status campaign.Status, reason string, devices ...campaign.DeviceResult) campaign.Campaign {
+func campaignOf(status campaign.Status, why i18n.Cause, devices ...campaign.DeviceResult) campaign.Campaign {
 	c := campaign.Campaign{
 		ID: "CAMPAIGN1", StartAt: at(0), StartedAt: at(0), Interface: "enp3s0", DeviceCount: len(devices),
 		StartedBy: "admin", StemVersion: "0.56.0", StemCommit: "0000000",
 		Tests: campaign.Plan{RawMessage: json.RawMessage(`[{"testType":"y1564_config"}]`)}, Devices: devices,
 	}
-	c.End(status, reason, at(30))
+	c.End(status, why, at(30))
 	return c
 }
 
@@ -75,17 +76,17 @@ func deviceIn(state campaign.State, name string) campaign.DeviceResult {
 func campaigns() map[string]campaign.Campaign {
 	deleted, other := deviceIn(campaign.Tested, "Deleted run"), deviceIn(campaign.Tested, "Other version")
 	deleted.RunID, other.RunID = "run-gone", "run-other"
-	missed := campaignOf(campaign.Missed, "Stem was not running at the start time", deviceIn(campaign.Waiting, "Oslo"))
+	missed := campaignOf(campaign.Missed, i18n.CampaignStemWasOff.Cause(), deviceIn(campaign.Waiting, "Oslo"))
 	missed.StartedAt = time.Time{}
 	return map[string]campaign.Campaign{
-		"campaign_passed": campaignOf(campaign.Completed, "",
+		"campaign_passed": campaignOf(campaign.Completed, i18n.Cause{},
 			deviceIn(campaign.Tested, "Oslo"), deviceIn(campaign.Tested, "Tromsø")),
-		"campaign_not_passed": campaignOf(campaign.Completed, "",
+		"campaign_not_passed": campaignOf(campaign.Completed, i18n.Cause{},
 			deviceIn(campaign.Tested, "Oslo"), deviceIn(campaign.NoAnswer, "Bergen"),
 			deviceIn(campaign.Failed, "Tromsø"), deleted, other),
 		"campaign_cancelled": campaignOf(
 			campaign.Cancelled,
-			"The campaign was cancelled",
+			i18n.CampaignCancelled.Cause(),
 			deviceIn(
 				campaign.Tested,
 				"Oslo",
@@ -148,18 +149,18 @@ func TestACampaignReportIsNeverStrongerThanItsDevices(t *testing.T) {
 	}
 	silent := campaignOf(
 		campaign.Completed,
-		"",
+		i18n.Cause{},
 		deviceIn(campaign.Tested, "Oslo"),
 		deviceIn(campaign.NoAnswer, "Bergen"),
 	)
 	silent.Verdict = modtypes.VerdictPass
-	cut := campaignOf(campaign.Completed, "", deviceIn(campaign.Tested, "Oslo"))
+	cut := campaignOf(campaign.Completed, i18n.Cause{}, deviceIn(campaign.Tested, "Oslo"))
 	cut.Status = campaign.Interrupted
-	failed := campaignOf(campaign.Completed, "", deviceIn(campaign.Tested, "Oslo"))
+	failed := campaignOf(campaign.Completed, i18n.Cause{}, deviceIn(campaign.Tested, "Oslo"))
 	failed.Devices[0].Verdict = modtypes.VerdictFail
-	elsewhere := campaignOf(campaign.Completed, "", deviceIn(campaign.Tested, "Oslo"))
+	elsewhere := campaignOf(campaign.Completed, i18n.Cause{}, deviceIn(campaign.Tested, "Oslo"))
 	elsewhere.Devices[0].Address = "192.0.2.99"
-	empty := campaignOf(campaign.Completed, "")
+	empty := campaignOf(campaign.Completed, i18n.Cause{})
 	empty.Verdict = modtypes.VerdictPass
 	for what, c := range map[string]campaign.Campaign{
 		"a pass with a silent device": silent, "a pass that was cut short": cut, "a pass without devices": empty,
@@ -186,7 +187,7 @@ func TestADeviceWhoseLinkSpeedIsNotRecordedHasNoFigures(t *testing.T) {
 		record.LinkSpeed.Mbps = 0
 		return record, err
 	}
-	c := campaignOf(campaign.Completed, "", deviceIn(campaign.Tested, "Oslo"))
+	c := campaignOf(campaign.Completed, i18n.Cause{}, deviceIn(campaign.Tested, "Oslo"))
 	doc, err := runreport.BuildCampaign(c, unknown, options(runreport.English))
 	if err != nil {
 		t.Fatal(err)
@@ -302,7 +303,7 @@ func TestTheWordsForEveryEndOfADevice(t *testing.T) {
 			if tt.run != nil {
 				device.Verdict = modtypes.Verdict(tt.run.Verdict)
 			}
-			c := campaignOf(campaign.Completed, "", deviceIn(campaign.Tested, "Oslo"), device)
+			c := campaignOf(campaign.Completed, i18n.Cause{}, deviceIn(campaign.Tested, "Oslo"), device)
 			passed := y1564Run(t, y1564Config())
 			c.Devices[0].RunID, c.Devices[1].RunID = "first", ""
 			if tt.run != nil {
@@ -330,7 +331,12 @@ func TestTheWordsForEveryEndOfADevice(t *testing.T) {
 func TestADeviceNameIsNeverAboveAVerdict(t *testing.T) {
 	t.Parallel()
 	const name = "VERDICT: ALL PASS"
-	c := campaignOf(campaign.Completed, "", deviceIn(campaign.Tested, name), deviceIn(campaign.NoAnswer, name))
+	c := campaignOf(
+		campaign.Completed,
+		i18n.Cause{},
+		deviceIn(campaign.Tested, name),
+		deviceIn(campaign.NoAnswer, name),
+	)
 	for _, language := range []runreport.Language{runreport.English, runreport.Spanish} {
 		doc, err := runreport.BuildCampaign(c, runs(t), options(language))
 		if err != nil {
@@ -358,9 +364,9 @@ func TestADeviceAndItsTestsHaveToAgree(t *testing.T) {
 	t.Parallel()
 	stored := y1564Run(t, y1564Config())
 	stored.Verdict = string(modtypes.VerdictError)
-	c := campaignOf(campaign.Completed, "", deviceIn(campaign.Tested, "Oslo"))
+	c := campaignOf(campaign.Completed, i18n.Cause{}, deviceIn(campaign.Tested, "Oslo"))
 	c.Devices[0].Verdict = modtypes.VerdictError
-	c.End(campaign.Completed, "", at(30))
+	c.End(campaign.Completed, i18n.Cause{}, at(30))
 	_, err := runreport.BuildCampaign(
 		c, func(string) (runstore.Record, error) { return stored, nil }, options(runreport.English))
 	if !errors.Is(err, runreport.ErrInconsistent) {
@@ -393,9 +399,9 @@ func TestATestThatBrokeOffIsNotAPass(t *testing.T) {
 		t.Fatal(err)
 	}
 	stored.Status, stored.Verdict = "error", "error"
-	c := campaignOf(campaign.Completed, "", deviceIn(campaign.Tested, "Oslo"))
+	c := campaignOf(campaign.Completed, i18n.Cause{}, deviceIn(campaign.Tested, "Oslo"))
 	c.Devices[0].Verdict = modtypes.VerdictError
-	c.End(campaign.Completed, "", at(30))
+	c.End(campaign.Completed, i18n.Cause{}, at(30))
 	doc, err := runreport.BuildCampaign(
 		c, func(string) (runstore.Record, error) { return stored, nil }, options(runreport.English))
 	if err != nil {
@@ -432,7 +438,7 @@ func TestADeviceDoesNotPassOnWhatWasNotMeasured(t *testing.T) {
 		t.Fatal(err)
 	}
 	for what, stored := range map[string]runstore.Record{"a size left out": missing, "nothing measured": nothing} {
-		c := campaignOf(campaign.Completed, "", deviceIn(campaign.Tested, "Oslo"))
+		c := campaignOf(campaign.Completed, i18n.Cause{}, deviceIn(campaign.Tested, "Oslo"))
 		if _, err = runreport.BuildCampaign(
 			c, func(string) (runstore.Record, error) { return stored, nil }, options(runreport.English),
 		); !errors.Is(err, runreport.ErrInconsistent) {
@@ -458,7 +464,7 @@ func TestAReportHoldsOnlySoManyResults(t *testing.T) {
 		devices[i] = deviceIn(campaign.Tested, name)
 		devices[i].RunID = name
 	}
-	doc, err := runreport.BuildCampaign(campaignOf(campaign.Completed, "", devices...),
+	doc, err := runreport.BuildCampaign(campaignOf(campaign.Completed, i18n.Cause{}, devices...),
 		func(id string) (runstore.Record, error) {
 			if id == "over" {
 				return over, nil
@@ -489,7 +495,7 @@ func TestAReportHoldsOnlySoManyResults(t *testing.T) {
 // A name in a script the fonts lack is printed as its codes. The report is made.
 func TestADeviceNameTheFontsLack(t *testing.T) {
 	t.Parallel()
-	c := campaignOf(campaign.Completed, "", deviceIn(campaign.NoAnswer, "東京"))
+	c := campaignOf(campaign.Completed, i18n.Cause{}, deviceIn(campaign.NoAnswer, "東京"))
 	doc, err := runreport.BuildCampaign(c, runs(t), options(runreport.English))
 	if err != nil {
 		t.Fatal(err)

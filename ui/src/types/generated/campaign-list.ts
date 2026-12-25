@@ -13,10 +13,12 @@ export interface CampaignList {
   limit: number;
 }
 export interface Summary {
+  reason?: string;
+  failure?: Failure;
+  why?: Why;
   id: string;
   status: 'scheduled' | 'missed' | 'running' | 'completed' | 'cancelled' | 'interrupted';
   verdict?: 'pass' | 'fail' | 'inconclusive' | 'error';
-  reason?: string;
   startAt: string;
   startedAt?: string;
   endedAt?: string;
@@ -27,4 +29,14 @@ export interface Summary {
   apiTokenId?: string;
   stemVersion: string;
   stemCommit: string;
+}
+export interface Failure {
+  code: string;
+  values?: {};
+}
+export interface Why {
+  code: string;
+  values?: {};
+  frameSize?: number;
+  mix?: string;
 }

@@ -16,6 +16,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/passwordpolicy"
 
 	"github.com/MustardSeedNetworks/stem/internal/auth"
+	"github.com/MustardSeedNetworks/stem/internal/i18n"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 )
 
@@ -140,7 +141,7 @@ func (s *Server) handleChangePassword(w http.ResponseWriter, r *http.Request) {
 		beforeStore = func() error {
 			s.unattendedMu.Lock()
 			release = s.unattendedMu.Unlock
-			return s.revokeUnattended("password change")
+			return s.revokeUnattended(i18n.CampaignSignInChanged)
 		}
 	}
 	tokens, err := s.authManager.ChangePassword(r.Context(), client, s.sessions, claims,

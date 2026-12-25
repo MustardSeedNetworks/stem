@@ -97,8 +97,14 @@ func TestACampaignWaitsForTheLinkThatStemRestarts(t *testing.T) {
 			if early != (tc.reason != "") {
 				t.Fatalf("%s: error %v", name, err)
 			}
-			if early && (ended.status != campaign.Interrupted || !strings.Contains(ended.end.message, tc.reason)) {
-				t.Errorf("%s: %s, %q, want %q", name, ended.status, ended.end.message, tc.reason)
+			if !early {
+				return
+			}
+			if ended.status != campaign.Interrupted || !strings.Contains(ended.end.Reason, tc.reason) {
+				t.Errorf("%s: %s, %q, want %q", name, ended.status, ended.end.Reason, tc.reason)
+			}
+			if ended.end.Failure == nil {
+				t.Errorf("%s: the page has no code to say it in Spanish", name)
 			}
 		})
 	}
@@ -129,7 +135,7 @@ func TestNothingIsSentOnALinkThatReturnsSlower(t *testing.T) {
 			}
 			card.mbps = 100
 			err := ends(t.Context(), s, plan)
-			if !errors.Is(err, errLinkFell) || !strings.Contains(refusalText(err), "100") {
+			if !errors.Is(err, errLinkFell) || !strings.Contains(causeOf(err).Reason, "100") {
 				t.Errorf("%s: error %v, want %v", name, err, errLinkFell)
 			}
 		})

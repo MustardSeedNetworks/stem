@@ -5,6 +5,15 @@
   "$defs": {
     "Campaign": {
       "properties": {
+        "reason": {
+          "type": "string"
+        },
+        "failure": {
+          "$ref": "#/$defs/Failure"
+        },
+        "why": {
+          "$ref": "#/$defs/Why"
+        },
         "id": {
           "type": "string"
         },
@@ -27,9 +36,6 @@
             "inconclusive",
             "error"
           ]
-        },
-        "reason": {
-          "type": "string"
         },
         "startAt": {
           "type": "string",
@@ -91,6 +97,15 @@
     },
     "DeviceResult": {
       "properties": {
+        "reason": {
+          "type": "string"
+        },
+        "failure": {
+          "$ref": "#/$defs/Failure"
+        },
+        "why": {
+          "$ref": "#/$defs/Why"
+        },
         "deviceId": {
           "type": "string"
         },
@@ -135,12 +150,6 @@
             "error"
           ]
         },
-        "reason": {
-          "type": "string"
-        },
-        "failure": {
-          "$ref": "#/$defs/Failure"
-        },
         "failedTest": {
           "type": "string"
         },
@@ -178,6 +187,27 @@
         },
         "values": {
           "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "code"
+      ]
+    },
+    "Why": {
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "values": {
+          "type": "object"
+        },
+        "frameSize": {
+          "type": "integer"
+        },
+        "mix": {
+          "type": "string"
         }
       },
       "additionalProperties": false,

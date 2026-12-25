@@ -16,6 +16,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/api"
 	"github.com/MustardSeedNetworks/stem/internal/apitoken"
 	"github.com/MustardSeedNetworks/stem/internal/campaign"
+	"github.com/MustardSeedNetworks/stem/internal/i18n"
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 )
 
@@ -74,7 +75,7 @@ func TestAMissedStartStaysMissed(t *testing.T) {
 	after.s.StartDueCampaignsForTest(at.Add(time.Minute))
 	got := after.get(t, c.ID)
 	assertCampaign(t, got, campaign.Missed, modtypes.VerdictInconclusive, threeNotRun)
-	if !strings.Contains(got.Reason, "not running") || len(b.lab.order()) != 0 {
+	if got.Why == nil || !got.Why.Is(i18n.CampaignStemWasOff) || got.Devices[0].Why == nil || len(b.lab.order()) != 0 {
 		t.Errorf("reason %q, sent %v", got.Reason, b.lab.order())
 	}
 }

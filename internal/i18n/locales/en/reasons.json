@@ -72,7 +72,11 @@
   "campaign_test_stopped": "The test of this device was stopped",
   "campaign_token_revoked": "The API token that started the campaign was revoked",
   "campaign_token_expired": "The API token that started the campaign has expired",
-  "campaign_stem_stopped": "Stem was stopped while the campaign was running",
+  "campaign_stem_stopped": "Stem stopped while the campaign was running",
   "campaign_not_quiet": "A test did not stop sending when it was told to",
-  "campaign_fault": "The campaign stopped on an internal fault in Stem"
+  "campaign_fault": "The campaign stopped on an internal fault in Stem",
+  "campaign_stem_was_off": "Stem was not running at the start time, or the computer slept or its clock was changed",
+  "campaign_sign_in_changed": "The campaign was cancelled by a password change",
+  "campaign_account_recovered": "The campaign was cancelled by a password recovery",
+  "result_not_kept": "The result of the test could not be kept"
 }

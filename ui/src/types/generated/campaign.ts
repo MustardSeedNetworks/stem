@@ -9,10 +9,12 @@
  * Campaign — generated from the Go struct in internal/api; refresh with `make schema` after struct changes.
  */
 export interface Campaign {
+  reason?: string;
+  failure?: Failure;
+  why?: Why;
   id: string;
   status: 'scheduled' | 'missed' | 'running' | 'completed' | 'cancelled' | 'interrupted';
   verdict?: 'pass' | 'fail' | 'inconclusive' | 'error';
-  reason?: string;
   startAt: string;
   startedAt?: string;
   endedAt?: string;
@@ -26,7 +28,20 @@ export interface Campaign {
   tests: unknown[];
   devices: DeviceResult[];
 }
+export interface Failure {
+  code: string;
+  values?: {};
+}
+export interface Why {
+  code: string;
+  values?: {};
+  frameSize?: number;
+  mix?: string;
+}
 export interface DeviceResult {
+  reason?: string;
+  failure?: Failure;
+  why?: Why;
   deviceId: string;
   name: string;
   address: string;
@@ -35,15 +50,9 @@ export interface DeviceResult {
   fingerprint?: string;
   state: 'waiting' | 'probing' | 'testing' | 'tested' | 'no_answer' | 'failed' | 'interrupted' | 'not_run';
   verdict?: 'pass' | 'fail' | 'inconclusive' | 'error';
-  reason?: string;
-  failure?: Failure;
   failedTest?: string;
   attempts: number;
   runId?: string;
   startedAt?: string;
   endedAt?: string;
-}
-export interface Failure {
-  code: string;
-  values?: {};
 }

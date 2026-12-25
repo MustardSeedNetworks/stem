@@ -12,11 +12,14 @@ import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   type Campaign,
+  type CampaignDevice,
   campaignOutcome,
   deviceOutcome,
   isOpen,
   timeTaken,
 } from '../../lib/campaigns';
+import { failureText } from '../../lib/failureText';
+import { useTestName } from '../../lib/useTestName';
 
 interface CampaignDetailProps {
   campaign: Campaign;
@@ -25,6 +28,25 @@ interface CampaignDetailProps {
   onCancel: () => void;
   onReport: () => void;
   onDelete: () => void;
+}
+
+/**
+ * Why a device did not pass, in the page's language: with the test that gave the
+ * reason in front, and with what to do when no test was started.
+ */
+function deviceReason(device: CampaignDevice, testName: (type: string) => string): string {
+  const { message, hint } = failureText(
+    device.failure,
+    { message: device.reason ?? '' },
+    device.why,
+  );
+  if (message === undefined || message === device.reason) {
+    return device.reason ?? '';
+  }
+  if (device.state === 'not_run' && hint) {
+    return `${message} ${hint}`;
+  }
+  return device.failedTest ? `${testName(device.failedTest)}: ${message}` : message;
 }
 
 export function CampaignDetail({
@@ -36,6 +58,8 @@ export function CampaignDetail({
 }: CampaignDetailProps): ReactElement {
   const { t } = useTranslation(['pages', 'common']);
   const locale = useLocale();
+  const testName = useTestName();
+  const reason = failureText(campaign.failure, { message: campaign.reason }, campaign.why).message;
   const moment = (iso: string | undefined): string =>
     iso ? new Date(iso).toLocaleString(locale) : '—';
   const facts = [
@@ -61,7 +85,7 @@ export function CampaignDetail({
       data-testid="campaign-detail"
     >
       <div className="stack">
-        {campaign.reason ? <Alert tone="warning">{campaign.reason}</Alert> : null}
+        {reason ? <Alert tone="warning">{reason}</Alert> : null}
         <dl className="grid gap-3 sm:grid-cols-2">
           {facts.map(({ label, value }) => (
             <div key={label}>
@@ -93,7 +117,9 @@ export function CampaignDetail({
                   </p>
                 ) : null}
                 {device.reason && device.reason !== campaign.reason ? (
-                  <p className="break-words text-sm text-text-secondary">{device.reason}</p>
+                  <p className="break-words text-sm text-text-secondary">
+                    {deviceReason(device, testName)}
+                  </p>
                 ) : null}
               </li>
             );

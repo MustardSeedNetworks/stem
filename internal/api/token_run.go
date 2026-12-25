@@ -21,7 +21,7 @@ const tokenRecheck = time.Minute
 // stopTokenRun stops the run in progress if the token with the given ID started
 // it, or any token when id is empty.
 func (s *Server) stopTokenRun(id string, why i18n.PlainReason) {
-	stopped := s.stopRun(endedBy(why), func(origin runOrigin) bool {
+	stopped := s.stopRun(why.Cause(), func(origin runOrigin) bool {
 		by := origin.startedBy.token.ID
 		return by != "" && (id == "" || by == id)
 	})

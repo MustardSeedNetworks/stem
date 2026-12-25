@@ -80,19 +80,23 @@ const (
 
 // Why a run or a campaign was ended.
 const (
-	RunCancelled        PlainReason = "run_cancelled"
-	RunRoleChanged      PlainReason = "run_role_changed"
-	RunStemStopped      PlainReason = "run_stem_stopped"
-	RunProbeGivenUp     PlainReason = "run_probe_given_up"
-	RunTokenRevoked     PlainReason = "run_token_revoked"
-	RunTokenExpired     PlainReason = "run_token_expired"
-	CampaignCancelled   PlainReason = "campaign_cancelled"
-	CampaignTestStopped PlainReason = "campaign_test_stopped"
-	CampaignRevoked     PlainReason = "campaign_token_revoked"
-	CampaignExpired     PlainReason = "campaign_token_expired"
-	CampaignStemStopped PlainReason = "campaign_stem_stopped"
-	CampaignNotQuiet    PlainReason = "campaign_not_quiet"
-	CampaignFault       PlainReason = "campaign_fault"
+	RunCancelled          PlainReason = "run_cancelled"
+	RunRoleChanged        PlainReason = "run_role_changed"
+	RunStemStopped        PlainReason = "run_stem_stopped"
+	RunProbeGivenUp       PlainReason = "run_probe_given_up"
+	RunTokenRevoked       PlainReason = "run_token_revoked"
+	RunTokenExpired       PlainReason = "run_token_expired"
+	CampaignCancelled     PlainReason = "campaign_cancelled"
+	CampaignTestStopped   PlainReason = "campaign_test_stopped"
+	CampaignRevoked       PlainReason = "campaign_token_revoked"
+	CampaignExpired       PlainReason = "campaign_token_expired"
+	CampaignStemStopped   PlainReason = "campaign_stem_stopped"
+	CampaignNotQuiet      PlainReason = "campaign_not_quiet"
+	CampaignFault         PlainReason = "campaign_fault"
+	CampaignStemWasOff    PlainReason = "campaign_stem_was_off"
+	CampaignSignInChanged PlainReason = "campaign_sign_in_changed"
+	CampaignRecovered     PlainReason = "campaign_account_recovered"
+	ResultNotKept         PlainReason = "result_not_kept"
 )
 
 // Why is the reason that p names.

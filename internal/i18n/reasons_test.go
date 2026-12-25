@@ -64,6 +64,7 @@ func everyReason() []i18n.Why {
 		i18n.RunStemStopped, i18n.RunProbeGivenUp, i18n.RunTokenRevoked, i18n.RunTokenExpired,
 		i18n.CampaignCancelled, i18n.CampaignTestStopped, i18n.CampaignRevoked, i18n.CampaignExpired,
 		i18n.CampaignStemStopped, i18n.CampaignNotQuiet, i18n.CampaignFault,
+		i18n.CampaignStemWasOff, i18n.CampaignSignInChanged, i18n.CampaignRecovered, i18n.ResultNotKept,
 	} {
 		reasons = append(reasons, plain.Why())
 	}

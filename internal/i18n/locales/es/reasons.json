@@ -74,5 +74,9 @@
   "campaign_token_expired": "El token de API que inició la campaña ha caducado",
   "campaign_stem_stopped": "Stem se detuvo mientras la campaña estaba en curso",
   "campaign_not_quiet": "Una prueba no dejó de enviar cuando se le ordenó",
-  "campaign_fault": "La campaña se detuvo por un fallo interno de Stem"
+  "campaign_fault": "La campaña se detuvo por un fallo interno de Stem",
+  "campaign_stem_was_off": "Stem no estaba en ejecución a la hora de inicio, o el equipo estaba en suspensión o se cambió su reloj",
+  "campaign_sign_in_changed": "La campaña se canceló por un cambio de contraseña",
+  "campaign_account_recovered": "La campaña se canceló por una recuperación de contraseña",
+  "result_not_kept": "No se pudo guardar el resultado de la prueba"
 }

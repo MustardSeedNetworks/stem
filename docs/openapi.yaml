@@ -61,6 +61,8 @@ components:
                 endedAt:
                     format: date-time
                     type: string
+                failure:
+                    $ref: '#/components/schemas/Failure'
                 id:
                     type: string
                 interface:
@@ -99,6 +101,8 @@ components:
                         - inconclusive
                         - error
                     type: string
+                why:
+                    $ref: '#/components/schemas/Why'
             required:
                 - id
                 - status
@@ -326,6 +330,8 @@ components:
                         - inconclusive
                         - error
                     type: string
+                why:
+                    $ref: '#/components/schemas/Why'
             required:
                 - deviceId
                 - name
@@ -1949,6 +1955,8 @@ components:
                 endedAt:
                     format: date-time
                     type: string
+                failure:
+                    $ref: '#/components/schemas/Failure'
                 id:
                     type: string
                 interface:
@@ -1983,6 +1991,8 @@ components:
                         - inconclusive
                         - error
                     type: string
+                why:
+                    $ref: '#/components/schemas/Why'
             required:
                 - id
                 - status

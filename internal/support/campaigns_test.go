@@ -14,6 +14,7 @@ import (
 
 	"github.com/MustardSeedNetworks/stem/internal/auth"
 	"github.com/MustardSeedNetworks/stem/internal/campaign"
+	"github.com/MustardSeedNetworks/stem/internal/i18n"
 	"github.com/MustardSeedNetworks/stem/internal/support"
 )
 
@@ -35,7 +36,7 @@ func putCampaign(t *testing.T, dir, id string) {
 	c := campaign.Campaign{
 		ID: id, StartAt: time.Now(), Tests: campaign.Plan{RawMessage: json.RawMessage(`[]`)},
 	}
-	c.End(campaign.Completed, "", time.Now())
+	c.End(campaign.Completed, i18n.Cause{}, time.Now())
 	if err := openCampaigns(t, dir).Put(c); err != nil {
 		t.Fatal(err)
 	}

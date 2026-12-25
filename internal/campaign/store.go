@@ -40,8 +40,6 @@ const (
 	MaxScheduled = Limit / 2
 
 	fileSuffix = ".json"
-
-	reasonRestart = "Stem stopped while the campaign was running"
 )
 
 // ErrNotFound reports a campaign the store does not hold.

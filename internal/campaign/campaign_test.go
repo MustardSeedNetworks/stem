@@ -16,6 +16,7 @@ import (
 
 	"github.com/MustardSeedNetworks/stem/internal/auth"
 	"github.com/MustardSeedNetworks/stem/internal/campaign"
+	"github.com/MustardSeedNetworks/stem/internal/i18n"
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 )
 
@@ -86,7 +87,7 @@ func TestWhatACampaignComesTo(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			c := sample("c", time.Now(), tt.before...)
-			c.End(campaign.Cancelled, "why", time.Now())
+			c.End(campaign.Cancelled, i18n.Cause{Reason: "why"}, time.Now())
 			for i, d := range c.Devices {
 				if d.State != tt.after[i] || d.Verdict == "" {
 					t.Errorf("device %d = %s %q, want %s and a verdict", i, d.State, d.Verdict, tt.after[i])
@@ -107,7 +108,7 @@ func TestACampaignSurvivesAReopen(t *testing.T) {
 		t.Fatal(err)
 	}
 	c := sample("DONE", time.Now().UTC(), campaign.Tested)
-	c.End(campaign.Completed, "", time.Now().UTC())
+	c.End(campaign.Completed, i18n.Cause{}, time.Now().UTC())
 	if err = s.Put(c); err != nil {
 		t.Fatal(err)
 	}
@@ -158,7 +159,7 @@ func TestTheOldestCampaignMakesRoom(t *testing.T) {
 	begin := time.Now()
 	for i := range campaign.Limit + 1 {
 		c := sample(fmt.Sprint("C", i), begin.Add(time.Duration(i)*time.Second), campaign.Tested)
-		c.End(campaign.Completed, "", begin)
+		c.End(campaign.Completed, i18n.Cause{}, begin)
 		if err = s.Put(c); err != nil {
 			t.Fatal(err)
 		}
@@ -226,7 +227,7 @@ func TestTheRunningCampaignIsNeverRemoved(t *testing.T) {
 	}
 	for i := range campaign.Limit {
 		c := sample(fmt.Sprint("C", i), time.Now().Add(time.Duration(i+1)*time.Hour), campaign.Tested)
-		c.End(campaign.Completed, "", time.Now())
+		c.End(campaign.Completed, i18n.Cause{}, time.Now())
 		if err = s.Put(c); err != nil {
 			t.Fatal(err)
 		}
@@ -280,7 +281,7 @@ func TestAStoredPassIsNotBelieved(t *testing.T) {
 	t.Parallel()
 	ended := func(status campaign.Status, states ...campaign.State) campaign.Campaign {
 		c := sample("FORGED", time.Now(), states...)
-		c.End(campaign.Cancelled, "", time.Now())
+		c.End(campaign.Cancelled, i18n.Cause{}, time.Now())
 		c.Status, c.Verdict = status, modtypes.VerdictPass
 		return c
 	}
@@ -312,7 +313,7 @@ func TestACampaignThatContradictsItselfIsRefused(t *testing.T) {
 	t.Parallel()
 	with := func(change func(*campaign.Campaign)) campaign.Campaign {
 		c := sample("ODD", time.Now(), campaign.Tested, campaign.Tested)
-		c.End(campaign.Completed, "", time.Now())
+		c.End(campaign.Completed, i18n.Cause{}, time.Now())
 		change(&c)
 		return c
 	}
@@ -414,7 +415,7 @@ func TestAPlannedOrMissedCampaignThatContradictsItselfIsRefused(t *testing.T) {
 		return c
 	}
 	missed := func(change func(*campaign.Campaign)) campaign.Campaign {
-		c := planned(func(c *campaign.Campaign) { c.End(campaign.Missed, "Stem was off", time.Now()) })
+		c := planned(func(c *campaign.Campaign) { c.End(campaign.Missed, i18n.CampaignStemWasOff.Cause(), time.Now()) })
 		change(&c)
 		return c
 	}
@@ -466,7 +467,7 @@ func TestAPlannedCampaignIsNeverRemoved(t *testing.T) {
 	}
 	for i := range campaign.Limit {
 		c := sample(fmt.Sprint("C", i), time.Now(), campaign.Tested)
-		c.End(campaign.Completed, "", time.Now())
+		c.End(campaign.Completed, i18n.Cause{}, time.Now())
 		if err = s.Put(c); err != nil {
 			t.Fatal(err)
 		}
@@ -489,7 +490,7 @@ func TestADeleteThatFailsKeepsTheCampaign(t *testing.T) {
 		t.Fatal(err)
 	}
 	c := sample("KEPT", time.Now(), campaign.Tested)
-	c.End(campaign.Completed, "", time.Now())
+	c.End(campaign.Completed, i18n.Cause{}, time.Now())
 	if err = s.Put(c); err != nil {
 		t.Fatal(err)
 	}
@@ -519,7 +520,7 @@ func TestAnEndIsKeptBeforeItIsShown(t *testing.T) {
 	if err = s.Put(c); err != nil {
 		t.Fatal(err)
 	}
-	c.End(campaign.Completed, "", time.Now())
+	c.End(campaign.Completed, i18n.Cause{}, time.Now())
 	if err = s.Keep(c); err != nil {
 		t.Fatal(err)
 	}

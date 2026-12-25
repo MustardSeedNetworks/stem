@@ -22,8 +22,32 @@
         "limit"
       ]
     },
+    "Failure": {
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "values": {
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "code"
+      ]
+    },
     "Summary": {
       "properties": {
+        "reason": {
+          "type": "string"
+        },
+        "failure": {
+          "$ref": "#/$defs/Failure"
+        },
+        "why": {
+          "$ref": "#/$defs/Why"
+        },
         "id": {
           "type": "string"
         },
@@ -46,9 +70,6 @@
             "inconclusive",
             "error"
           ]
-        },
-        "reason": {
-          "type": "string"
         },
         "startAt": {
           "type": "string",
@@ -94,6 +115,27 @@
         "deviceCount",
         "stemVersion",
         "stemCommit"
+      ]
+    },
+    "Why": {
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "values": {
+          "type": "object"
+        },
+        "frameSize": {
+          "type": "integer"
+        },
+        "mix": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "code"
       ]
     }
   },

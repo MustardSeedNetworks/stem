@@ -22,6 +22,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/apitoken"
 	"github.com/MustardSeedNetworks/stem/internal/campaign"
 	"github.com/MustardSeedNetworks/stem/internal/device"
+	"github.com/MustardSeedNetworks/stem/internal/i18n"
 	"github.com/MustardSeedNetworks/stem/internal/linkspeed"
 	"github.com/MustardSeedNetworks/stem/internal/refsession"
 	"github.com/MustardSeedNetworks/stem/internal/report"
@@ -457,7 +458,7 @@ func TestRevokingItsTokenEndsTheCampaign(t *testing.T) {
 	if order := b.lab.order(); slices.Contains(order, "probe 192.0.2.2") {
 		t.Errorf("SECURITY: sent %v after the token was revoked", order)
 	}
-	if !strings.Contains(c.Reason, "revoked") || c.APITokenID != token.ID {
+	if c.Why == nil || !c.Why.Is(i18n.CampaignRevoked) || c.Reason != c.Why.String() || c.APITokenID != token.ID {
 		t.Errorf("campaign = %+v, want its token named and why it ended", c.Summary)
 	}
 }

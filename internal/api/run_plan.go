@@ -688,7 +688,7 @@ func (s *Server) stopSlowerRunLocked(step *RunPlanStep, index int, result *TestR
 		"suiteId", s.runPlan.ID, "testType", step.TestType, "reason", message)
 }
 
-func (s *Server) cancelRunPlanLocked(why runEnd) {
+func (s *Server) cancelRunPlanLocked(why i18n.Cause) {
 	if s.runPlan == nil {
 		return
 	}
@@ -702,19 +702,8 @@ func (s *Server) cancelRunPlanLocked(why runEnd) {
 	for i := s.runPlan.Current + 1; i < len(s.runPlan.Steps); i++ {
 		s.runPlan.Steps[i].Status = stepSkipped
 	}
-	s.testResult = s.planResult(modtypes.VerdictInconclusive, why.message)
-	s.testResult.Why = why.reason
-}
-
-// runEnd is why a run was ended before its last test.
-type runEnd struct {
-	message string
-	reason  *i18n.Why // nil for one that has no code
-}
-
-func endedBy(p i18n.PlainReason) runEnd {
-	reason := p.Why()
-	return runEnd{message: reason.String(), reason: &reason}
+	s.testResult = s.planResult(modtypes.VerdictInconclusive, why.Reason)
+	s.testResult.Why = why.Why
 }
 
 func (s *Server) finishRunPlan(runID uint64) {
