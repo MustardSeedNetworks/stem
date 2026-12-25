@@ -310,6 +310,9 @@ func (p *proofed) update(t *testing.T, tag string, args update.Args) error {
 		if detectErr != nil {
 			t.Fatal(detectErr)
 		}
+		if method.Name() != "msi" {
+			t.Errorf("the update runs with method %s, want msi", method.Name())
+		}
 		u.Method, u.Health = method, cli.DaemonHealth
 		u.Source, u.Verifier = proofRelease{tag, p.older, p.newer}, proofRelease{tag, p.older, p.newer}
 		if extend != nil {
