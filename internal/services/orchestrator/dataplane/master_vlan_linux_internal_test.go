@@ -13,8 +13,10 @@ import (
 	"net"
 	"net/netip"
 	"reflect"
+	"runtime"
 	"slices"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
@@ -532,6 +534,30 @@ func TestAServiceVLANInterfaceIsNotUsed(t *testing.T) {
 	ip(t, "link", "add", "link", vethMaster, "name", own, "type", "vlan", "id", "100")
 	if name, findErr := netif.VLANInterface(vethMaster, 100); name != own || findErr != nil {
 		t.Errorf("interface %q, error %v, want %q", name, findErr, own)
+	}
+	asAnyone(t, func() {
+		if name, findErr := netif.VLANInterface(vethMaster, 100); name != own || findErr != nil {
+			t.Errorf("as an account without rights: interface %q, error %v, want %q", name, findErr, own)
+		}
+	})
+}
+
+// asAnyone calls do as an account that is not root, as Stem's service is. Only do's own thread
+// changes, and it ends with the goroutine that never unlocks it.
+func asAnyone(t *testing.T, do func()) {
+	t.Helper()
+	done := make(chan syscall.Errno)
+	go func() {
+		runtime.LockOSThread()
+		const nobody = 65534
+		_, _, errno := syscall.RawSyscall(unix.SYS_SETRESUID, nobody, nobody, nobody)
+		if errno == 0 {
+			do()
+		}
+		done <- errno
+	}()
+	if errno := <-done; errno != 0 {
+		t.Fatal(errno)
 	}
 }
 

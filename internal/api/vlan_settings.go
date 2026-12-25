@@ -182,7 +182,9 @@ func (p vlanPort) check(step RunPlanStep) error {
 		)
 	}
 	if err != nil && !errors.Is(err, netif.ErrServiceVLAN) {
-		return fmt.Errorf("look for port %s's interface on VLAN %d: %w", p.name, vlan.VLANID, err)
+		return apierr.Wrap(err, apierr.Unavailable,
+			fmt.Sprintf("Stem could not find out whether port %s has an interface on VLAN %d.", p.name, vlan.VLANID),
+			"Try again. If it happens again, check the service log (`stem logs`).")
 	}
 	if !hasInterface && certify.NeedsPairing(step.TestType) {
 		return apierr.Invalid("vlanId",
