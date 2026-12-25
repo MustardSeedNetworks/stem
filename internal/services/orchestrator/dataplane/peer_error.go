@@ -14,6 +14,10 @@ import (
 // frame.
 var ErrNoNeighbor = errors.New("neighbor is not reachable")
 
+// ErrNoRoute reports a peer that did not answer the address lookup, and that no route of
+// this computer leads to on the test interface.
+var ErrNoRoute = errors.New("no route leads to the peer")
+
 // AddressTakenError reports that something on the VLAN already uses the address that this
 // computer was to use there: another device, another port of this computer, or a router
 // that answers for every address.

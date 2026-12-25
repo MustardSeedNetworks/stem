@@ -48,6 +48,9 @@ func resolvePeer(ifaceName, host string, port uint16) (resolvedPeer, error) {
 		return resolvedPeer{}, err
 	}
 	remoteMAC, err := resolveNeighbor("/proc/net/arp", ifaceName, localIP, remoteIP, nextHop, port)
+	if errors.Is(err, ErrNoNeighbor) && lacksRoute(ifaceName, localIP, remoteIP) {
+		err = fmt.Errorf("look for %s on %q: %w", remoteIP, ifaceName, ErrNoRoute)
+	}
 	if err != nil {
 		return resolvedPeer{}, err
 	}

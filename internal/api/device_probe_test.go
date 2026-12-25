@@ -60,6 +60,12 @@ func TestWhatAProbeSaysAboutADevice(t *testing.T) {
 			want: api.DeviceProbe{Answer: api.ProbeNoAnswer, Failure: &i18n.Failure{Code: "no_neighbor"}},
 			says: "Nothing answered",
 		},
+		"no answer, and no route": {
+			err:  fmt.Errorf("look for 192.0.2.10 on \"eth0\": %w", dataplane.ErrNoRoute),
+			want: api.DeviceProbe{Answer: api.ProbeNoAnswer, Failure: &i18n.Failure{Code: "no_route"}},
+			says: "this computer has no route to it",
+			hint: "gateway",
+		},
 		"no route": {
 			err:  errors.New("dial udp4 192.0.2.10:3842: connect: network is unreachable"),
 			want: api.DeviceProbe{Answer: api.ProbeNoAnswer},

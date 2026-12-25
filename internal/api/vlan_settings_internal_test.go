@@ -13,6 +13,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/i18n"
 	"github.com/MustardSeedNetworks/stem/internal/netif"
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
+	"github.com/MustardSeedNetworks/stem/internal/services/orchestrator/dataplane"
 )
 
 func onVLAN100(sizes ...uint32) *TestConfig {
@@ -147,8 +148,13 @@ func TestTheWayToAVLANIsCheckedBeforeTheStart(t *testing.T) {
 
 func TestAMissingAnswerNamesTheVLAN(t *testing.T) {
 	step := RunPlanStep{TestType: "rfc2544_latency", Config: onVLAN100(128)}
-	if got := failed(i18n.NoReturn.Failure()).onVLAN(step).Hint; !strings.Contains(got, "VLAN 100") {
-		t.Errorf("hint %q", got)
+	for _, err := range []error{
+		dataplane.ErrNoFramesReturned, dataplane.ErrNoNeighbor,
+		dataplane.ErrNoRoute, // Through this computer's own interface on the VLAN.
+	} {
+		if got := classifyRunFailure(err).onVLAN(step).Hint; !strings.Contains(got, "VLAN 100") {
+			t.Errorf("%v: the hint does not name the VLAN: %s", err, got)
+		}
 	}
 	untagged := RunPlanStep{TestType: "rfc2544_latency"}
 	for _, same := range []struct {

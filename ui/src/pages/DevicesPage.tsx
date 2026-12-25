@@ -406,6 +406,7 @@ function ProbeOutcome({ probe, paired }: { probe: DeviceProbe; paired: boolean }
           no_answer: t('devices.noAnswerVlan', { vlan }),
           failed: t('devices.probeFailed'),
         };
+  const silent = probe.answer === 'no_answer' && probe.failure && probe.failure.code !== 'no_route';
   let detail: string;
   // Nothing is sent to a paired device whose reflector could not be asked who it is.
   if (probe.answer === 'answered') {
@@ -415,7 +416,7 @@ function ProbeOutcome({ probe, paired }: { probe: DeviceProbe; paired: boolean }
       detail += ` · ${t('devices.roundTrip', { ms })}`;
     }
     // A cause without a code is the operating system's own, such as no route.
-  } else if (probe.answer === 'no_answer' && probe.failure && !(paired && probe.framesSent === 0)) {
+  } else if (silent && !(paired && probe.framesSent === 0)) {
     detail =
       vlan === undefined ? t('devices.noAnswerHint') : t('devices.noAnswerVlanHint', { vlan });
   } else {

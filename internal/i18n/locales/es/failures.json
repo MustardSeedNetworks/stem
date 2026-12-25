@@ -27,6 +27,10 @@
     "message": "No hubo respuesta desde la dirección del par en la red local.",
     "hint": "Compruebe que el par está encendido y conectado, y que su dirección y la interfaz son correctas. Si el par está en otra red, compruebe la puerta de enlace."
   },
+  "no_route": {
+    "message": "No hubo respuesta desde la dirección del par, y este equipo no tiene ninguna ruta hacia ella en la interfaz de prueba.",
+    "hint": "Compruebe la dirección del par y la interfaz. Si el par está en otra red, la interfaz necesita una puerta de enlace."
+  },
   "no_neighbor_vlan": {
     "message": "No hubo respuesta desde la dirección del par en la red local.",
     "hint": "Compruebe que el par está encendido y conectado, y que su dirección y la interfaz son correctas. Si el par está en otra red, compruebe la puerta de enlace. Las tramas salen por la VLAN {{vlan}}: compruebe que todos los puertos de conmutador de la ruta la transportan."

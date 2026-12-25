@@ -75,6 +75,8 @@ func classifyRunFailure(err error) runFailure {
 		return failed(i18n.NoReturn.Failure())
 	case matches(err, dataplane.ErrNoNeighbor):
 		return failed(i18n.NoNeighbor.Failure())
+	case matches(err, dataplane.ErrNoRoute):
+		return failed(i18n.NoRoute.Failure())
 	case matches(err, vlantags.ErrLinkDropped):
 		return failed(i18n.LinkDropped.Failure())
 	case matches(err, dataplane.ErrNotPromiscuous):

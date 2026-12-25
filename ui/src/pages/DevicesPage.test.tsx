@@ -329,6 +329,19 @@ describe('probing a device', () => {
     expect(result).toHaveTextContent('on without a reflector on this port');
   });
 
+  it.each([
+    ['en', 'this computer has no route to it', 'needs a gateway'],
+    ['es', 'este equipo no tiene ninguna ruta hacia ella', 'necesita una puerta de enlace'],
+  ])("names a missing route in the reader's language (%s)", async (language, why, next) => {
+    await i18n.changeLanguage(language);
+    daemon.probe = () => probed({ answer: 'no_answer', failure: { code: 'no_route' } });
+    await open();
+    await userEvent.click(screen.getByTestId('device-probe-a'));
+    const result = await within(row('a')).findByTestId('device-probe-result');
+    expect(result).toHaveTextContent(why);
+    expect(result).toHaveTextContent(next);
+  });
+
   it('says when this computer has no way to the device', async () => {
     daemon.probe = () =>
       probed({
