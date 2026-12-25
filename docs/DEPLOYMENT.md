@@ -190,6 +190,9 @@ it is removed once the account is stored.
 | macOS `.pkg` / tarball (`install.sh`) | `/usr/local/stem` |
 | Windows `.msi` | `C:\ProgramData\stem` |
 
+On Windows, a link (symbolic link or junction) inside the data folder isn't
+supported: the service doesn't start with one, and an update is refused.
+
 The license state (`.license`) lives in the same directory, so the daemon and
 `stem license` agree on it; `STEM_DATA_DIR` moves both. With no daemon running,
 `stem license` writes the file itself as the account that owns the directory,
@@ -438,15 +441,24 @@ the binary.
 Updates of the packaged service copy and restore the package's own data
 directory, `/var/lib/stem` on Linux. So the service refuses any other one, before
 it opens anything there. To keep the data on another disk, mount the disk at
-`/var/lib/stem`, or bind a directory of it there:
+`/var/lib/stem`, or bind a directory of it there. With the disk mounted at
+`/mnt/disk`:
 
 ```bash
 sudo systemctl stop stem
-sudo rsync -a /var/lib/stem/ /mnt/disk/stem/
-echo '/mnt/disk/stem /var/lib/stem none bind 0 0' | sudo tee -a /etc/fstab
+sudo mkdir /mnt/disk/stem
+sudo cp -a /var/lib/stem/. /mnt/disk/stem/
+echo '/mnt/disk/stem /var/lib/stem none bind,nofail,x-systemd.requires-mounts-for=/mnt/disk 0 0' | sudo tee -a /etc/fstab
 sudo mount /var/lib/stem
 sudo systemctl start stem
 ```
+
+The disk needs a line of its own in `/etc/fstab`.
+The last option above lets the bind wait for the disk: without the disk Stem does not start,
+instead of starting on an empty directory. `nofail`, here and in the disk's own line,
+lets the rest of the system start without it. Once the disk is back, run
+`sudo systemctl start stem`. A symbolic link in
+place of the directory is not supported.
 
 Do this with Stem 0.55.0 or later: an earlier release can't undo a failed update
 there.
@@ -809,9 +821,11 @@ stem service uninstall     # removes the service; the data directory stays
 
 The service restarts a daemon that fails twice (ten seconds apart as the MSI
 registers it, five as `stem service install` does), and then
-stays failed, so a refused start (the data directory unusable, port 8444 in
-use) shows up in `stem service status` and `logs\stem.log` instead of
-respinning. The service binds 8444 only and never falls back to a neighbouring
+stays failed, so a refused start leaves the service stopped instead of
+respinning. `stem service status` shows only that it is stopped. If the data
+directory is unusable, the reason is in Event Viewer under Windows Logs >
+Application, source `Stem`; if port 8444 is in use, it is in `logs\stem.log`.
+The service binds 8444 only and never falls back to a neighbouring
 port, because the firewall rule opens 8444 alone; to use another port, run
 `stem web --port` in a console instead of the service.
 
