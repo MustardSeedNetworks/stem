@@ -21,26 +21,41 @@ const (
 )
 
 func routeNextHop(ifaceName string, localIP, peer net.IP) (net.IP, error) {
-	iface, err := net.InterfaceByName(ifaceName)
-	if err != nil {
-		return nil, fmt.Errorf("find interface %q: %w", ifaceName, err)
-	}
-	ifaceIndex, err := checkedUint32(iface.Index)
-	if err != nil {
-		return nil, fmt.Errorf("invalid interface index for %q: %w", ifaceName, err)
-	}
-	request, err := routeRequest(ifaceIndex, localIP.To4(), peer.To4())
+	ifaceIndex, reply, err := askRoute(ifaceName, localIP, peer, 0)
 	if err != nil {
 		return nil, err
-	}
-	reply, err := queryRoute(request)
-	if err != nil {
-		return nil, fmt.Errorf("resolve route to %s on %q: %w", peer, ifaceName, err)
 	}
 	return routeGateway(reply, ifaceIndex, peer.To4())
 }
 
-func routeRequest(ifaceIndex uint32, localIP, peer net.IP) ([]byte, error) {
+// lacksRoute reports whether the kernel has no route to peer on ifaceName. For a test the
+// kernel then takes peer to be on the local network, which it can be.
+func lacksRoute(ifaceName string, localIP, peer net.IP) bool {
+	_, _, err := askRoute(ifaceName, localIP, peer, unix.RTM_F_FIB_MATCH)
+	return errors.Is(err, unix.EHOSTUNREACH) || errors.Is(err, unix.ENETUNREACH)
+}
+
+func askRoute(ifaceName string, localIP, peer net.IP, flags uint32) (uint32, syscall.NetlinkMessage, error) {
+	iface, err := net.InterfaceByName(ifaceName)
+	if err != nil {
+		return 0, syscall.NetlinkMessage{}, fmt.Errorf("find interface %q: %w", ifaceName, err)
+	}
+	ifaceIndex, err := checkedUint32(iface.Index)
+	if err != nil {
+		return 0, syscall.NetlinkMessage{}, fmt.Errorf("invalid interface index for %q: %w", ifaceName, err)
+	}
+	request, err := routeRequest(ifaceIndex, localIP.To4(), peer.To4(), flags)
+	if err != nil {
+		return 0, syscall.NetlinkMessage{}, err
+	}
+	reply, err := queryRoute(request)
+	if err != nil {
+		return 0, reply, fmt.Errorf("resolve route to %s on %q: %w", peer, ifaceName, err)
+	}
+	return ifaceIndex, reply, nil
+}
+
+func routeRequest(ifaceIndex uint32, localIP, peer net.IP, flags uint32) ([]byte, error) {
 	request := make([]byte, routeMessageSize)
 	binary.NativeEndian.PutUint32(request[0:4], uint32(routeMessageSize))
 	binary.NativeEndian.PutUint16(request[4:6], unix.RTM_GETROUTE)
@@ -48,6 +63,7 @@ func routeRequest(ifaceIndex uint32, localIP, peer net.IP) ([]byte, error) {
 	request[16] = unix.AF_INET
 	request[17] = ipv4PrefixLength
 	request[18] = ipv4PrefixLength
+	binary.NativeEndian.PutUint32(request[24:28], flags)
 	var err error
 	if request, err = appendRouteAttribute(request, unix.RTA_DST, peer); err != nil {
 		return nil, err

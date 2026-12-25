@@ -69,3 +69,12 @@ func TestLookupARPRequiresReachableNeighborOnSelectedInterface(t *testing.T) {
 		t.Fatalf("MAC = %s, want %s", got, want)
 	}
 }
+
+func TestLacksRouteAsksTheKernel(t *testing.T) {
+	loopback := net.IPv4(127, 0, 0, 1)
+	for peer, want := range map[string]bool{"127.0.0.1": false, "203.0.113.7": true} {
+		if got := lacksRoute("lo", loopback, net.ParseIP(peer)); got != want {
+			t.Errorf("%s on lo: %v, want %v", peer, got, want)
+		}
+	}
+}

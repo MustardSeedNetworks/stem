@@ -65,8 +65,10 @@ type DeviceProbe struct {
 	RTTAvgUs float64 `json:"rttAvgUs,omitempty"`
 	// Fingerprint is the certificate that the device proved to have. Without one
 	// the answer does not say which machine gave it.
-	Fingerprint string    `json:"fingerprint,omitempty"`
-	ProbedAt    time.Time `json:"probedAt"`
+	Fingerprint string `json:"fingerprint,omitempty"`
+	// VLANID is the VLAN that the frames went out on, absent for frames without a tag.
+	VLANID   uint16    `json:"vlanId,omitempty"`
+	ProbedAt time.Time `json:"probedAt"`
 
 	// stopped is a probe that someone ended.
 	stopped bool
@@ -82,6 +84,10 @@ func (p *DeviceProbe) explain(why runFailure) {
 type DeviceProbeRequest struct {
 	// Interface is where to probe from; empty is the selected one.
 	Interface string `json:"interface,omitempty"`
+	// The VLAN to ask on, as a test's settings give it; without an ID the frames have no tag.
+	VLANID       uint16 `json:"vlanId,omitempty"`
+	VLANPriority uint8  `json:"vlanPriority,omitempty"`
+	VLANSource   string `json:"vlanSource,omitempty"`
 }
 
 func (s *Server) handleDeviceProbe(w http.ResponseWriter, r *http.Request) {
@@ -107,7 +113,8 @@ func (s *Server) handleDeviceProbe(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, err)
 		return
 	}
-	found, err := s.probeDevice(r.Context(), saved, target.Target, req.Interface, MarkSettings{}, by)
+	marks := MarkSettings{VLANID: req.VLANID, VLANPriority: req.VLANPriority, VLANSource: req.VLANSource}
+	found, err := s.probeDevice(r.Context(), saved, target.Target, req.Interface, marks, by)
 	if err != nil {
 		writeError(w, r, err)
 		return
@@ -164,7 +171,7 @@ func (s *Server) probeDevice(
 			"Try again. If it happens again, check the service log (`stem logs`).")
 	}
 	found, err := readProbe(record)
-	found.Fingerprint, found.reflector = saved.fingerprint(), state
+	found.Fingerprint, found.reflector, found.VLANID = saved.fingerprint(), state, marks.VLANID
 	return found, err
 }
 

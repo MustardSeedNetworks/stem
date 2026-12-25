@@ -97,12 +97,16 @@
     "removeMessage": "Se quita de la lista de este Stem, para todos los que lo usan, y se borra su emparejamiento. Sus resultados guardados se conservan.",
     "busy": "Hay una prueba o el reflector en marcha. Sondee un dispositivo cuando termine.",
     "answered": "Respondió",
+    "answeredVlan": "Respondió en la VLAN {{vlan}}",
     "answeredPaired": "Respondió el reflector emparejado",
+    "answeredPairedVlan": "Respondió el reflector emparejado en la VLAN {{vlan}}",
     "noAnswer": "Sin respuesta",
+    "noAnswerVlan": "Sin respuesta en la VLAN {{vlan}}",
     "probeFailed": "El sondeo falló",
     "returned": "Volvieron {{received}} de {{sent}} tramas",
     "roundTrip": "{{ms}} ms de ida y vuelta en promedio",
-    "noAnswerHint": "No volvió ninguna trama de prueba. El dispositivo puede estar apagado, o encendido sin un reflector en este puerto."
+    "noAnswerHint": "No volvió ninguna trama de prueba. El dispositivo puede estar apagado, o encendido sin un reflector en este puerto.",
+    "noAnswerVlanHint": "No volvió ninguna trama de prueba en la VLAN {{vlan}}. El dispositivo puede estar apagado, o encendido sin un reflector en este puerto, o puede que un puerto de conmutador de la ruta no transporte la VLAN."
   },
   "history": {
     "description": "Ejecuciones completadas por este Stem, las mismas en todos los navegadores.",

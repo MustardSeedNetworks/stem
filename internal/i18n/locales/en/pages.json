@@ -97,12 +97,16 @@
     "removeMessage": "It is removed from this Stem's list, for everyone who uses it, and its pairing is deleted. Its stored results stay.",
     "busy": "A test or the reflector is running. Probe a device when it has ended.",
     "answered": "Answered",
+    "answeredVlan": "Answered on VLAN {{vlan}}",
     "answeredPaired": "The paired reflector answered",
+    "answeredPairedVlan": "The paired reflector answered on VLAN {{vlan}}",
     "noAnswer": "No answer",
+    "noAnswerVlan": "No answer on VLAN {{vlan}}",
     "probeFailed": "Probe failed",
     "returned": "{{received}} of {{sent}} frames came back",
     "roundTrip": "{{ms}} ms round trip on average",
-    "noAnswerHint": "No test frame came back. The device may be off, or on without a reflector on this port."
+    "noAnswerHint": "No test frame came back. The device may be off, or on without a reflector on this port.",
+    "noAnswerVlanHint": "No test frame came back on VLAN {{vlan}}. The device may be off, or on without a reflector on this port, or a switch port on the way may not carry the VLAN."
   },
   "history": {
     "clear": "Clear history",

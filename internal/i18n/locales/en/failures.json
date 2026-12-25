@@ -27,6 +27,10 @@
     "message": "Nothing answered at the peer's address on the local network.",
     "hint": "Check that the peer is switched on and connected, and that its address and the interface are right. For a peer in another network, check the gateway."
   },
+  "no_route": {
+    "message": "Nothing answered at the peer's address, and this computer has no route to it on the test interface.",
+    "hint": "Check the peer's address and the interface. For a peer in another network, the interface needs a gateway."
+  },
   "no_neighbor_vlan": {
     "message": "Nothing answered at the peer's address on the local network.",
     "hint": "Check that the peer is switched on and connected, and that its address and the interface are right. For a peer in another network, check the gateway. The frames go out on VLAN {{vlan}}: check that every switch port on the way carries it."

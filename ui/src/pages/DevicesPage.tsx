@@ -23,6 +23,7 @@ import { PairDeviceDialog } from '../components/devices/PairDeviceDialog';
 import { PairingState } from '../components/devices/PairingState';
 import { RoleGuard } from '../components/RoleGuard';
 import { StartErrorNotice } from '../components/StartErrorNotice';
+import { VlanFields } from '../components/VlanFields';
 import { useAppContext } from '../contexts/AppContext';
 import { useLicense } from '../contexts/LicenseContext';
 import { useInterfaceChoice } from '../hooks/useInterfaceChoice';
@@ -38,6 +39,7 @@ import {
   removeDevice,
 } from '../lib/devices';
 import { failureText } from '../lib/failureText';
+import { isVlanUnusable, useVlanStore } from '../stores/vlan-store';
 import { RefreshAction } from '../ui/PageActions';
 
 export function DevicesPage(): ReactElement {
@@ -45,6 +47,8 @@ export function DevicesPage(): ReactElement {
   const { hasFeature, loading: licenseLoading } = useLicense();
   const { interfaces, selectedInterface, setSelectedInterface, stats, onRefresh } = useAppContext();
   const interfaceChoice = useInterfaceChoice(interfaces, setSelectedInterface, onRefresh);
+  const vlan = useVlanStore();
+  const vlanUnusable = isVlanUnusable(vlan);
   const client = useQueryClient();
   const devices = useQuery({
     queryKey: DEVICES_QUERY_KEY,
@@ -71,7 +75,7 @@ export function DevicesPage(): ReactElement {
     forgetProbe(device.id);
     setProbing(device.id);
     try {
-      const found = await probeDevice(device.id, selectedInterface);
+      const found = await probeDevice(device.id, selectedInterface, vlan);
       setProbes((known) => ({ ...known, [device.id]: found }));
     } catch (err) {
       setError(toActionError(err));
@@ -109,6 +113,8 @@ export function DevicesPage(): ReactElement {
       probeBlocked = t('common:runControls.noInterface');
     } else if (running) {
       probeBlocked = t('pages:devices.busy');
+    } else if (vlanUnusable) {
+      probeBlocked = t('common:runControls.badSettings');
     }
   }
 
@@ -182,6 +188,11 @@ export function DevicesPage(): ReactElement {
                 )}
               </FormField>
             ) : null}
+            {licensed && list.length > 0 ? (
+              <div className="flex flex-wrap items-start gap-3">
+                <VlanFields />
+              </div>
+            ) : null}
             {interfaceChoice.dialog}
             {probeBlocked ? (
               <p className="text-sm text-text-muted" data-testid="probe-blocked-reason">
@@ -201,7 +212,13 @@ export function DevicesPage(): ReactElement {
                   device={device}
                   probe={probes[device.id]}
                   probing={probing === device.id}
-                  canProbe={licensed && selectedInterface !== '' && !running && probing === null}
+                  canProbe={
+                    licensed &&
+                    selectedInterface !== '' &&
+                    !running &&
+                    !vlanUnusable &&
+                    probing === null
+                  }
                   canEdit={licensed}
                   onProbe={() => void probe(device)}
                   onEdit={() => setDialog({ device })}
@@ -374,11 +391,22 @@ function DeviceRow({
 function ProbeOutcome({ probe, paired }: { probe: DeviceProbe; paired: boolean }): ReactElement {
   const { t } = useTranslation('pages');
   const locale = useLocale();
-  const labels: Record<DeviceProbe['answer'], string> = {
-    answered: probe.fingerprint ? t('devices.answeredPaired') : t('devices.answered'),
-    no_answer: t('devices.noAnswer'),
-    failed: t('devices.probeFailed'),
-  };
+  const vlan = probe.vlanId;
+  const labels: Record<DeviceProbe['answer'], string> =
+    vlan === undefined
+      ? {
+          answered: probe.fingerprint ? t('devices.answeredPaired') : t('devices.answered'),
+          no_answer: t('devices.noAnswer'),
+          failed: t('devices.probeFailed'),
+        }
+      : {
+          answered: probe.fingerprint
+            ? t('devices.answeredPairedVlan', { vlan })
+            : t('devices.answeredVlan', { vlan }),
+          no_answer: t('devices.noAnswerVlan', { vlan }),
+          failed: t('devices.probeFailed'),
+        };
+  const silent = probe.answer === 'no_answer' && probe.failure && probe.failure.code !== 'no_route';
   let detail: string;
   // Nothing is sent to a paired device whose reflector could not be asked who it is.
   if (probe.answer === 'answered') {
@@ -388,8 +416,9 @@ function ProbeOutcome({ probe, paired }: { probe: DeviceProbe; paired: boolean }
       detail += ` · ${t('devices.roundTrip', { ms })}`;
     }
     // A cause without a code is the operating system's own, such as no route.
-  } else if (probe.answer === 'no_answer' && probe.failure && !(paired && probe.framesSent === 0)) {
-    detail = t('devices.noAnswerHint');
+  } else if (silent && !(paired && probe.framesSent === 0)) {
+    detail =
+      vlan === undefined ? t('devices.noAnswerHint') : t('devices.noAnswerVlanHint', { vlan });
   } else {
     const { message, hint } = failureText(probe.failure, probe);
     detail = [message, hint].filter(Boolean).join(' ');

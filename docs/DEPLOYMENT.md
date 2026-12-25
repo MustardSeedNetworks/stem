@@ -243,6 +243,9 @@ UDP port. You enter them by hand: Stem does not search the network, and does not
 take host names or IPv6 addresses. A result for a saved device says which address
 answered. Only for a paired device does it say which machine.
 
+**Probe** asks whether a device answers, on the VLAN that the tests are set to, and the
+answer names that VLAN. The VLAN is not kept with the device.
+
 The list is `devices.json` in the data directory. It survives a restart and is
 in `stem backup`; `stem restore` replaces it. If the file cannot be read, Stem
 logs `event=device.list_unusable`, does not use or change the list, and starts no test

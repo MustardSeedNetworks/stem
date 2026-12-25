@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppContext, type AppContextValue } from '../contexts/AppContext';
 import i18n from '../i18n';
 import type { Device, DeviceProbe } from '../lib/devices';
+import { useVlanStore } from '../stores/vlan-store';
 import { type InterfaceInfo, initialStats } from '../types/api';
 import { DevicesPage } from './DevicesPage';
 import { renderWithQueries } from './runHistoryHarness';
@@ -126,6 +127,7 @@ beforeEach(() => {
 afterEach(async () => {
   cleanup();
   vi.clearAllMocks();
+  useVlanStore.setState({ id: '', priority: 0, source: '' });
   await i18n.changeLanguage('en');
 });
 
@@ -277,6 +279,46 @@ describe('probing a device', () => {
     ]);
   });
 
+  it.each([
+    ['en', 'answered', undefined, 'Answered on VLAN 100'],
+    ['en', 'answered', 'AB:CD', 'The paired reflector answered on VLAN 100'],
+    ['en', 'no_answer', undefined, 'No answer on VLAN 100'],
+    ['es', 'answered', undefined, 'Respondió en la VLAN 100'],
+    ['es', 'no_answer', undefined, 'Sin respuesta en la VLAN 100'],
+  ] as const)(
+    'asks on the VLAN that the tests use, and names it (%s, %s)',
+    async (language, answer, fingerprint, want) => {
+      await i18n.changeLanguage(language);
+      daemon.probe = () =>
+        probed({
+          answer,
+          vlanId: 100,
+          ...(fingerprint ? { fingerprint } : {}),
+          ...(answer === 'no_answer'
+            ? { failure: { code: 'no_return_vlan', values: { vlan: 100 } } }
+            : { framesReceived: 5 }),
+        });
+      useVlanStore.setState({ id: '100', priority: 5, source: '192.0.2.77' });
+      await open();
+      expect(screen.getByTestId('vlan-id-input')).toHaveValue('100');
+      await userEvent.click(screen.getByTestId('device-probe-a'));
+      expect(await within(row('a')).findByTestId('device-probe-result')).toHaveTextContent(want);
+      expect(daemon.sent[0]?.body).toEqual({
+        interface: 'eth0',
+        vlanId: 100,
+        vlanPriority: 5,
+        vlanSource: '192.0.2.77',
+      });
+    },
+  );
+
+  it('does not ask on a VLAN that cannot be', async () => {
+    await open();
+    await userEvent.type(screen.getByTestId('vlan-id-input'), '5000');
+    expect(screen.getByTestId('device-probe-a')).toBeDisabled();
+    expect(screen.getByTestId('probe-blocked-reason')).toBeVisible();
+  });
+
   it('does not call a silent device down', async () => {
     daemon.probe = () =>
       probed({ answer: 'no_answer', message: 'daemon text', failure: { code: 'no_return' } });
@@ -285,6 +327,19 @@ describe('probing a device', () => {
     const result = await within(row('a')).findByTestId('device-probe-result');
     expect(result).toHaveTextContent('No answer');
     expect(result).toHaveTextContent('on without a reflector on this port');
+  });
+
+  it.each([
+    ['en', 'this computer has no route to it', 'needs a gateway'],
+    ['es', 'este equipo no tiene ninguna ruta hacia ella', 'necesita una puerta de enlace'],
+  ])("names a missing route in the reader's language (%s)", async (language, why, next) => {
+    await i18n.changeLanguage(language);
+    daemon.probe = () => probed({ answer: 'no_answer', failure: { code: 'no_route' } });
+    await open();
+    await userEvent.click(screen.getByTestId('device-probe-a'));
+    const result = await within(row('a')).findByTestId('device-probe-result');
+    expect(result).toHaveTextContent(why);
+    expect(result).toHaveTextContent(next);
   });
 
   it('says when this computer has no way to the device', async () => {

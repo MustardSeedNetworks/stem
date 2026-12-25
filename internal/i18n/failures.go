@@ -51,6 +51,7 @@ const (
 	NothingSent        Plain = "nothing_sent"
 	NoReturn           Plain = "no_return"
 	NoNeighbor         Plain = "no_neighbor"
+	NoRoute            Plain = "no_route"
 	NoBroadcast        Plain = "no_broadcast"
 	NotPromiscuous     Plain = "not_promiscuous"
 	LinkDropped        Plain = "link_dropped"
@@ -78,7 +79,7 @@ func (f Failure) Is(p Plain) bool { return f.Code == Code(p) }
 
 // Silent reports whether f is a peer that did not answer, on a VLAN or not.
 func (f Failure) Silent() bool {
-	return f.Is(NoReturn) || f.Is(NoNeighbor) || f.Code == NoReturnVLAN || f.Code == NoNeighborVLAN
+	return f.Is(NoReturn) || f.Is(NoNeighbor) || f.Is(NoRoute) || f.Code == NoReturnVLAN || f.Code == NoNeighborVLAN
 }
 
 // OnVLAN is f, with the VLAN as a possible cause if f is one for want of an answer.
@@ -86,7 +87,7 @@ func (f Failure) OnVLAN(id uint16) Failure {
 	switch {
 	case f.Is(NoReturn):
 		return Failure{NoReturnVLAN, map[string]any{"vlan": id}}
-	case f.Is(NoNeighbor):
+	case f.Is(NoNeighbor), f.Is(NoRoute): // The VLAN not getting there is the likelier cause.
 		return Failure{NoNeighborVLAN, map[string]any{"vlan": id}}
 	default:
 		return f

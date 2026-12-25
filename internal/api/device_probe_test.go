@@ -60,6 +60,12 @@ func TestWhatAProbeSaysAboutADevice(t *testing.T) {
 			want: api.DeviceProbe{Answer: api.ProbeNoAnswer, Failure: &i18n.Failure{Code: "no_neighbor"}},
 			says: "Nothing answered",
 		},
+		"no answer, and no route": {
+			err:  fmt.Errorf("look for 192.0.2.10 on \"eth0\": %w", dataplane.ErrNoRoute),
+			want: api.DeviceProbe{Answer: api.ProbeNoAnswer, Failure: &i18n.Failure{Code: "no_route"}},
+			says: "this computer has no route to it",
+			hint: "gateway",
+		},
 		"no route": {
 			err:  errors.New("dial udp4 192.0.2.10:3842: connect: network is unreachable"),
 			want: api.DeviceProbe{Answer: api.ProbeNoAnswer},
@@ -160,5 +166,34 @@ func TestAProbeNeedsPro(t *testing.T) {
 	s.UseLicenseForTest(unlicensed(t))
 	if w := probeCall(t, s, token, oslo.ID, iface); w.Code != http.StatusUnprocessableEntity {
 		t.Errorf("status %d, want the Pro refusal: %s", w.Code, w.Body)
+	}
+}
+
+// A device can be on a VLAN only. The answer names the VLAN it was asked on.
+func TestAProbeAsksOnTheVLAN(t *testing.T) {
+	b := newCampaignBench(t)
+	b.lab.onlyOn = map[string]string{"192.0.2.1": " on VLAN 100"}
+	silentOn200 := &i18n.Failure{Code: i18n.NoReturnVLAN, Values: map[string]any{"vlan": 200.0}}
+	for name, tc := range map[string]struct {
+		vlan    string
+		want    api.ProbeAnswer
+		wantID  uint16
+		failure *i18n.Failure
+	}{
+		"without a tag":   {``, api.ProbeNoAnswer, 0, &i18n.Failure{Code: "no_return"}},
+		"on its VLAN":     {`,"vlanId":100,"vlanPriority":5,"vlanSource":"192.0.2.77"`, api.ProbeAnswered, 100, nil},
+		"on another VLAN": {`,"vlanId":200,"vlanSource":"192.0.2.77"`, api.ProbeNoAnswer, 200, silentOn200},
+	} {
+		body := fmt.Sprintf(`{"interface":%q%s}`, b.iface, tc.vlan)
+		got := decoded[api.DeviceProbe](t, deviceCall(
+			t, b.s, b.token, http.MethodPost, devicesPath+"/"+b.ids[0]+"/probe", body), http.StatusOK)
+		if got.Answer != tc.want || got.VLANID != tc.wantID || !reflect.DeepEqual(got.Failure, tc.failure) {
+			t.Errorf("%s: %+v, failure %+v", name, got, got.Failure)
+		}
+	}
+	wrong := fmt.Sprintf(`{"interface":%q,"vlanId":4095}`, b.iface)
+	w := deviceCall(t, b.s, b.token, http.MethodPost, devicesPath+"/"+b.ids[0]+"/probe", wrong)
+	if refused := refusal(t, w, http.StatusBadRequest); refused.Field != "vlanId" {
+		t.Errorf("VLAN 4095 is refused with %+v, want the field named", refused)
 	}
 }
