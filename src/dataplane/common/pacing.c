@@ -40,6 +40,26 @@
 /* Lateness beyond this is not made up. */
 #define CATCH_UP_MAX_NS (10ULL * 1000000ULL)
 
+/* Of the line, what catching up leaves free, in percent. It is also how far below the
+ * line a stream stays whose card does not say what it has sent: two clocks that each keep
+ * to Ethernet's 100 ppm differ by no more. */
+#define LINE_RESERVE_PCT 0.02
+
+/*
+ * On a full line the frames that wait at the card stay there: nothing is free to drain
+ * them, and every later frame is late by as much. They come from a stall made up too fast
+ * or from a clock that runs faster than the card's (#2726). A card tells what it has sent
+ * late and in batches, so only what never went away in a whole window is a queue.
+ */
+#define QUEUE_WINDOW_NS     (10ULL * 1000000ULL)
+#define QUEUE_WINDOW_FRAMES 8.0
+#define QUEUE_MOST_NS       2e6
+#define QUEUE_MOST_FRAMES   4.0
+
+/* Sends after which a card that never had a frame waiting, though the line cannot have
+ * carried them yet, is taken not to tell. */
+#define REPORT_CHECKS 64U
+
 /* ============================================================================
  * Pacing Context
  * ============================================================================ */
@@ -59,6 +79,17 @@ struct pacing_ctx {
     uint64_t start_ns;      /* Start timestamp */
     uint64_t last_claim_ns; /* When slots were last claimed */
     double   made_up_ns;    /* Time made up by sending faster than the rate */
+    double   given_up_ns;   /* Time in which nothing was sent and that is not made up */
+
+    /* The line and the frames that wait for it */
+    double   rate_pct;       /* Of the line, this stream */
+    double   others_pct;     /* Of the line, the streams beside it */
+    double   frame_line_ns;  /* How long the line takes to carry a frame; 0 if not known */
+    uint64_t window_from_ns; /* 0 before the first look */
+    double   least_wait_ns;  /* In this window */
+    uint64_t line_busy_ns;   /* The line cannot have carried what was sent before this */
+    uint32_t report_checks;
+    bool     card_reports;
 
     /* Statistics */
     uint64_t packets_sent;
@@ -124,6 +155,10 @@ static inline void sleep_wait_until(uint64_t target_ns)
  * 10 Gb/s and 3 % low at a few frames a second, and neither is the CIR. */
 static void set_rate(pacing_ctx_t *ctx, double rate_pct)
 {
+    if (ctx->report_checks >= REPORT_CHECKS && !ctx->card_reports) {
+        rate_pct = fmin(rate_pct, 100.0 - LINE_RESERVE_PCT);
+    }
+    ctx->rate_pct            = rate_pct;
     ctx->target_bps          = (uint64_t)(ctx->line_rate_bps * rate_pct / 100.0);
     const double wire_bits   = (ctx->frame_size + 20.0) * 8.0;
     const double interval_ns = ctx->target_bps > 0
@@ -131,6 +166,8 @@ static void set_rate(pacing_ctx_t *ctx, double rate_pct)
                                    : (double)NS_PER_SEC;
     ctx->interval_ns         = (uint64_t)interval_ns;
     ctx->interval_frac       = interval_ns - (double)ctx->interval_ns;
+    ctx->frame_line_ns =
+        ctx->line_rate_bps > 0 ? wire_bits * (double)NS_PER_SEC / (double)ctx->line_rate_bps : 0;
 }
 
 /**
@@ -178,6 +215,20 @@ void pacing_set_rate(pacing_ctx_t *ctx, double rate_pct)
 }
 
 /**
+ * Tell the pacer what else its line carries, so that all of them together never catch up
+ * faster than the line can send
+ *
+ * @param ctx Pacing context
+ * @param others_pct The rates of the other streams, as percentage of line rate
+ */
+void pacing_share_line(pacing_ctx_t *ctx, double others_pct)
+{
+    if (ctx) {
+        ctx->others_pct = others_pct;
+    }
+}
+
+/**
  * Enable/disable busy-wait mode
  *
  * @param ctx Pacing context
@@ -208,6 +259,90 @@ bool pacing_due(const pacing_ctx_t *ctx)
     return !ctx || !ctx->enabled || get_time_ns() >= next_send_ns(ctx);
 }
 
+/* How many times its rate a late pacer may send at: never more than its line has free. */
+static double catch_up_speed(const pacing_ctx_t *ctx)
+{
+    const double load_pct = ctx->rate_pct + ctx->others_pct;
+    if (ctx->line_rate_bps == 0 || load_pct <= 0) {
+        return 1.0;
+    }
+    return fmin(CATCH_UP_SPEED, (100.0 - LINE_RESERVE_PCT) / load_pct);
+}
+
+/** The rate the pacer sends at, as percentage of line rate. */
+double pacing_rate_pct(const pacing_ctx_t *ctx)
+{
+    return ctx ? ctx->rate_pct : 0;
+}
+
+/* Let the schedule start later by this much. */
+static void give_up(pacing_ctx_t *ctx, double ns)
+{
+    ctx->next_tx_ns += (uint64_t)ns;
+    ctx->given_up_ns += ns;
+}
+
+/**
+ * Note how much waits at the card, before the next claim. If a queue stands there, the
+ * pacer sends nothing for as long as the line needs to empty it.
+ *
+ * @param ctx Pacing context
+ * @param wire_bytes What the card has not sent yet, with preamble and gaps
+ */
+void pacing_note_waiting(pacing_ctx_t *ctx, uint64_t wire_bytes)
+{
+    if (!ctx || ctx->line_rate_bps == 0) {
+        return;
+    }
+    const uint64_t now     = get_time_ns();
+    const double   wait_ns = (double)wire_bytes * 8.0 * (double)NS_PER_SEC / ctx->line_rate_bps;
+    if (ctx->window_from_ns == 0) {
+        ctx->window_from_ns = now;
+        ctx->least_wait_ns  = wait_ns;
+        return;
+    }
+    ctx->least_wait_ns = fmin(ctx->least_wait_ns, wait_ns);
+
+    const double interval_ns = (double)ctx->interval_ns + ctx->interval_frac;
+    if ((double)(now - ctx->window_from_ns) <
+        fmax(QUEUE_WINDOW_NS, QUEUE_WINDOW_FRAMES * interval_ns)) {
+        return;
+    }
+    if (ctx->least_wait_ns > fmax(QUEUE_MOST_NS, QUEUE_MOST_FRAMES * ctx->frame_line_ns)) {
+        give_up(ctx, ctx->least_wait_ns);
+        ctx->catch_up_ns = 0;
+    }
+    ctx->window_from_ns = 0;
+}
+
+/**
+ * Note what the card has waiting right after a send. A driver may call a frame sent as
+ * soon as it has it; such a card shows no queue, and a full line then gets a little less
+ * than it carries.
+ *
+ * @param ctx Pacing context
+ * @param frames Frames just sent
+ * @param wire_bytes What the card has not sent yet
+ */
+void pacing_note_sent(pacing_ctx_t *ctx, uint32_t frames, uint64_t wire_bytes)
+{
+    if (!ctx || ctx->report_checks >= REPORT_CHECKS) {
+        return;
+    }
+    const uint64_t now = get_time_ns();
+    const uint64_t from =
+        ctx->line_busy_ns > ctx->last_claim_ns ? ctx->line_busy_ns : ctx->last_claim_ns;
+    ctx->line_busy_ns = from + (uint64_t)(ctx->frame_line_ns * frames);
+    if (wire_bytes > 0) {
+        ctx->card_reports  = true;
+        ctx->report_checks = REPORT_CHECKS;
+    } else if ((double)ctx->line_busy_ns >= (double)now + ctx->frame_line_ns / 2) {
+        if (++ctx->report_checks == REPORT_CHECKS) {
+            set_rate(ctx, ctx->rate_pct);
+        }
+    }
+}
+
 /* Frames due at one per interval since from_ns, counting the one due then. */
 static uint32_t frames_due(uint64_t from_ns, uint64_t now, double interval_ns, uint32_t most)
 {
@@ -218,10 +353,10 @@ static uint32_t frames_due(uint64_t from_ns, uint64_t now, double interval_ns, u
 /**
  * Wait until a send slot has come and claim what may be sent now, up to max.
  * On time, that is the frames due, which is one unless several fall due within
- * BURST_NS. A pacer that is later than that makes the time up at CATCH_UP_SPEED
+ * BURST_NS. A pacer that is later than that makes the time up at up to CATCH_UP_SPEED
  * times its rate, on a schedule of its own, so what it owes does not leave as a
- * burst. The caller sends the slots claimed for one kick of the transmit ring: a
- * kick each held the AF_XDP generator near 150 kpps (D-STEM-114).
+ * burst. On a line with nothing free it gives the time up. The caller sends the slots claimed for
+ * one kick of the transmit ring: a kick each held the AF_XDP generator near 150 kpps (D-STEM-114).
  *
  * @param ctx Pacing context
  * @param max Most slots to claim, at least 1
@@ -249,16 +384,18 @@ uint32_t pacing_wait(pacing_ctx_t *ctx, uint32_t max, uint64_t *now_ns)
 
     const double   interval_ns = (double)ctx->interval_ns + ctx->interval_frac;
     const uint32_t burst       = frames_due(0, BURST_NS, interval_ns, max);
-    uint32_t       claimed;
+    const double   speed       = catch_up_speed(ctx);
+    const uint64_t most_late   = speed > 1.0 ? CATCH_UP_MAX_NS : BURST_NS;
+    if (now > ctx->next_tx_ns + most_late) {
+        ctx->overruns++;
+        give_up(ctx, (double)(now - ctx->next_tx_ns - most_late));
+    }
+    uint32_t claimed;
     if (now - ctx->next_tx_ns <= BURST_NS) {
         claimed          = frames_due(ctx->next_tx_ns, now, interval_ns, burst);
         ctx->catch_up_ns = 0;
     } else {
-        if (now - ctx->next_tx_ns > CATCH_UP_MAX_NS) {
-            ctx->overruns++;
-            ctx->next_tx_ns = now - CATCH_UP_MAX_NS;
-        }
-        const double catch_up_interval_ns = interval_ns / CATCH_UP_SPEED;
+        const double catch_up_interval_ns = interval_ns / speed;
         if (now - ctx->catch_up_ns > BURST_NS) {
             /* Newly late, or held up again while catching up. */
             claimed          = burst;
@@ -357,17 +494,32 @@ void pacing_get_stats(const pacing_ctx_t *ctx, uint64_t *delays, uint64_t *overr
 }
 
 /**
- * Frames sent ahead of the rate since the last reset, to make up lost time. A
- * queue or a policer that would have passed an even stream can have dropped at
- * most this many more frames for them.
+ * Frames that were due since the last reset and that the pacer neither sent nor still
+ * owes: the host was held up, or they would have waited at the card. They are not lost.
  */
-uint64_t pacing_frames_made_up(const pacing_ctx_t *ctx)
+uint64_t pacing_frames_given_up(const pacing_ctx_t *ctx)
 {
     if (!ctx) {
         return 0;
     }
     const double interval_ns = (double)ctx->interval_ns + ctx->interval_frac;
-    return interval_ns > 0 ? (uint64_t)ceil(ctx->made_up_ns / interval_ns) : 0;
+    return interval_ns > 0 ? (uint64_t)llround(ctx->given_up_ns / interval_ns) : 0;
+}
+
+/**
+ * Frames since the last reset that did not leave evenly: sent ahead of the rate to make
+ * up lost time, or given up, with the stream at its full rate around the gap. A queue or
+ * a policer that would have passed an even stream of the rate that was sent can have
+ * dropped at most this many more frames for them.
+ */
+uint64_t pacing_host_frames(const pacing_ctx_t *ctx)
+{
+    if (!ctx) {
+        return 0;
+    }
+    const double interval_ns = (double)ctx->interval_ns + ctx->interval_frac;
+    const double ahead       = interval_ns > 0 ? ceil(ctx->made_up_ns / interval_ns) : 0;
+    return (uint64_t)ahead + pacing_frames_given_up(ctx);
 }
 
 /**
@@ -386,6 +538,7 @@ void pacing_reset(pacing_ctx_t *ctx)
     ctx->catch_up_ns   = 0;
     ctx->last_claim_ns = ctx->start_ns;
     ctx->made_up_ns    = 0;
+    ctx->given_up_ns   = 0;
     ctx->frac_owed     = 0;
     ctx->packets_sent  = 0;
     ctx->bytes_sent    = 0;

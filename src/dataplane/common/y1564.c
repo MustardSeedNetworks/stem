@@ -38,6 +38,7 @@ struct platform_ops {
     uint64_t (*get_tx_timestamp)(worker_ctx_t *wctx, packet_t *pkt);
     uint64_t (*get_rx_timestamp)(worker_ctx_t *wctx, packet_t *pkt);
     uint64_t (*take_kernel_drops)(worker_ctx_t *wctx);
+    uint64_t (*tx_waiting)(worker_ctx_t *wctx);
 };
 
 /* Y.1564 payload structure (matches packet.c) */
@@ -68,8 +69,7 @@ typedef struct trial_timer trial_timer_t;
 pacing_ctx_t *pacing_create(uint64_t line_rate_bps, double frame_size, double rate_pct);
 void          pacing_set_rate(pacing_ctx_t *ctx, double rate_pct);
 bool          pacing_due(const pacing_ctx_t *ctx);
-uint64_t      pacing_frames_made_up(const pacing_ctx_t *ctx);
-uint32_t      pacing_wait(pacing_ctx_t *ctx, uint32_t max, uint64_t *now_ns);
+uint64_t      pacing_host_frames(const pacing_ctx_t *ctx);
 void          pacing_record_tx(pacing_ctx_t *ctx, uint32_t packets, uint32_t bytes);
 void          pacing_reset(pacing_ctx_t *ctx);
 void          pacing_destroy(pacing_ctx_t *ctx);
@@ -438,7 +438,7 @@ static int y1564_run_step(rfc2544_ctx_t *ctx, const y1564_service_t *service, do
 
         /* TX: send every frame the pacer says is due */
         uint64_t              tx_ts;
-        const uint32_t        burst        = pacing_wait(pacer, TX_BURST_MAX, &tx_ts);
+        const uint32_t        burst        = claim_burst(ctx, wctx, pacer, &tx_ts);
         const imix_schedule_t before_burst = schedule;
         for (uint32_t i = 0; i < burst; i++) {
             const uint32_t entry  = imix_schedule_next(&schedule);
@@ -458,7 +458,7 @@ static int y1564_run_step(rfc2544_ctx_t *ctx, const y1564_service_t *service, do
             warmup_last_tx_ns = tx_ts;
         }
 
-        int sent = platform->send_batch(wctx, tx_pkts, (int)burst);
+        int sent = send_burst(ctx, wctx, pacer, tx_pkts, burst);
         if (sent < (int)burst) {
             /* A frame that did not go out is the next one due, or the mix on the
              * wire drifts from its ratio. */
@@ -518,7 +518,7 @@ static int y1564_run_step(rfc2544_ctx_t *ctx, const y1564_service_t *service, do
     result->received_mbps     = calc_rate_mbps(bytes_rx, elapsed);
     result->generator_limited = information_rate_short(frames_tx, mean_size, rate_mbps, elapsed);
     result->host_delay        = host_delay(&gaps);
-    result->host_frames       = kernel_drops + pacing_frames_made_up(pacer);
+    result->host_frames       = kernel_drops + pacing_host_frames(pacer);
 
     if (frames_tx > 0) {
         /* Guard against underflow when rx > tx */

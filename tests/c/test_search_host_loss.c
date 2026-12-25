@@ -25,19 +25,23 @@ typedef struct {
     uint64_t    stall_every_ns; /* 0 for a computer that keeps up */
     uint64_t    drops_until_ns; /* This computer's socket drops replies until then */
     bool        silent;
+    bool        loses_1_pct;    /* The device drops every 100th frame at any rate */
     int         limited;        /* 1 marked, 0 not, -1 either */
 } case_t;
 
 static const case_t cases[] = {
-    {"passes the whole line", 100, 0, 0, false, 0},
-    {"passes 60 %", 60, 0, 0, false, 0},
-    {"passes the line, a pause a second", 100, 1000000000ULL, 0, false, -1},
-    {"passes 60 %, a pause a second", 60, 1000000000ULL, 0, false, -1},
-    {"passes 60 %, pauses all the time", 60, 100000000ULL, 0, false, -1},
-    {"own socket drops at first, then not", 100, 0, 3000000000ULL, false, 0},
-    {"own socket drops for good", 100, 0, UINT64_MAX, false, 1},
-    {"nothing comes back", 100, 100000000ULL, 0, true, 0},
+    {"passes the whole line", 100, 0, 0, false, false, 0},
+    {"passes 60 %", 60, 0, 0, false, false, 0},
+    {"passes the line, a pause a second", 100, 1000000000ULL, 0, false, false, -1},
+    {"passes 60 %, a pause a second", 60, 1000000000ULL, 0, false, false, -1},
+    {"passes 60 %, pauses all the time", 60, 100000000ULL, 0, false, false, -1},
+    {"own socket drops at first, then not", 100, 0, 3000000000ULL, false, false, 0},
+    {"own socket drops for good", 100, 0, UINT64_MAX, false, false, 1},
+    {"nothing comes back", 100, 100000000ULL, 0, true, false, 0},
 };
+
+/* Of 10 s, two pauses are 0.16 %: too little to explain the device's loss. */
+static const case_t loses_1_pct = {"loses 1 %, two pauses", 100, 4000000000ULL, 0, false, true, 0};
 
 static const case_t *now_running;
 static double        tokens;
@@ -53,6 +57,9 @@ static double line_fps(void)
 static bool device_passes(uint64_t at)
 {
     if (now_running->silent) {
+        return false;
+    }
+    if (now_running->loses_1_pct && sent_count % 100 == 0) {
         return false;
     }
     if (now_running->device_pct >= 100) {
@@ -230,6 +237,32 @@ static int check_loss_sweep(const case_t *c)
     return wrong;
 }
 
+/* The loss is of the frames sent. What was given up in a pause is neither sent nor
+ * lost, and does not take the device's own loss away. */
+static int check_own_loss_stays(void)
+{
+    rfc2544_ctx_t *ctx             = begin(&loses_1_pct);
+    ctx->config.loss_start_pct     = 100;
+    ctx->config.loss_end_pct       = 100;
+    ctx->config.loss_step_pct      = 10;
+    ctx->config.trial_duration_sec = 10;
+    ctx->config.warmup_sec         = 0;
+    frame_loss_point_t row;
+    uint32_t           count = 0;
+    if (rfc2544_frame_loss_test(ctx, FRAME_SIZE, &row, 1, &count) < 0) {
+        abort();
+    }
+    end(ctx);
+    const double due   = 10 * line_fps();
+    const bool   holds = count == 1 && fabs(row.loss_pct - 1.0) < 0.01 && row.host_loss_pct > 0 &&
+                       row.host_loss_pct < 0.3 && (double)row.frames_sent < due * 0.999 &&
+                       (double)row.frames_sent > due * 0.997;
+    fprintf(stderr, "%s: %.3f %% lost of %llu sent (%.0f due), up to %.3f %% by this computer%s\n",
+            loses_1_pct.name, row.loss_pct, (unsigned long long)row.frames_sent, due,
+            row.host_loss_pct, holds ? "" : "   <- WRONG");
+    return !holds;
+}
+
 int main(void)
 {
     int failures = 0;
@@ -254,6 +287,7 @@ int main(void)
     for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
         failures += check_loss_sweep(&cases[i]);
     }
+    failures += check_own_loss_stays();
     if (failures > 0) {
         fprintf(stderr, "FAIL: %d results are not the device's\n", failures);
         return 1;

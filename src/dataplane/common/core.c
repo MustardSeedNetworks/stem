@@ -62,6 +62,7 @@ struct platform_ops {
     uint64_t (*get_tx_timestamp)(worker_ctx_t *wctx, packet_t *pkt);
     uint64_t (*get_rx_timestamp)(worker_ctx_t *wctx, packet_t *pkt);
     uint64_t (*take_kernel_drops)(worker_ctx_t *wctx);
+    uint64_t (*tx_waiting)(worker_ctx_t *wctx);
 };
 
 /* Forward declarations for packet.c */
@@ -107,8 +108,11 @@ pacing_ctx_t *pacing_create(uint64_t line_rate_bps, double frame_size, double ra
 void          pacing_set_rate(pacing_ctx_t *ctx, double rate_pct);
 void          pacing_set_busy_wait(pacing_ctx_t *ctx, bool enable);
 bool          pacing_due(const pacing_ctx_t *ctx);
-uint64_t      pacing_frames_made_up(const pacing_ctx_t *ctx);
+uint64_t      pacing_host_frames(const pacing_ctx_t *ctx);
+double        pacing_rate_pct(const pacing_ctx_t *ctx);
 uint32_t      pacing_wait(pacing_ctx_t *ctx, uint32_t max, uint64_t *now_ns);
+void          pacing_note_waiting(pacing_ctx_t *ctx, uint64_t wire_bytes);
+void          pacing_note_sent(pacing_ctx_t *ctx, uint32_t frames, uint64_t wire_bytes);
 void          pacing_record_tx(pacing_ctx_t *ctx, uint32_t packets, uint32_t bytes);
 void          pacing_get_rate(const pacing_ctx_t *ctx, double *pps, double *mbps);
 void          pacing_reset(pacing_ctx_t *ctx);
@@ -336,6 +340,28 @@ static uint64_t get_timestamp_ns(void)
 const platform_ops_t *rfc2544_get_platform(const rfc2544_ctx_t *ctx)
 {
     return ctx ? ctx->platform : NULL;
+}
+
+/* Wait for the next send slots of a stream and claim them, with an eye on what the card
+ * still has to send. */
+uint32_t claim_burst(const rfc2544_ctx_t *ctx, worker_ctx_t *wctx, struct pacing_ctx *pacer,
+                     uint64_t *tx_ns)
+{
+    if (ctx->platform->tx_waiting) {
+        pacing_note_waiting(pacer, ctx->platform->tx_waiting(wctx));
+    }
+    return pacing_wait(pacer, TX_BURST_MAX, tx_ns);
+}
+
+/* Send the frames of the slots claimed; returns how many went out, or an error. */
+int send_burst(const rfc2544_ctx_t *ctx, worker_ctx_t *wctx, struct pacing_ctx *pacer,
+               packet_t *pkts, uint32_t count)
+{
+    const int sent = ctx->platform->send_batch(wctx, pkts, (int)count);
+    if (sent > 0 && ctx->platform->tx_waiting) {
+        pacing_note_sent(pacer, (uint32_t)sent, ctx->platform->tx_waiting(wctx));
+    }
+    return sent;
 }
 
 worker_ctx_t *rfc2544_get_worker(rfc2544_ctx_t *ctx, int index)
@@ -1219,7 +1245,7 @@ int run_trial_mix(rfc2544_ctx_t *ctx, const imix_config_t *mix, double rate_pct,
 
         /* TX: send every frame the pacer says is due */
         uint64_t              tx_ts;
-        const uint32_t        burst        = pacing_wait(pacer, TX_BURST_MAX, &tx_ts);
+        const uint32_t        burst        = claim_burst(ctx, wctx, pacer, &tx_ts);
         const imix_schedule_t before_burst = schedule;
         for (uint32_t i = 0; i < burst; i++) {
             const uint32_t entry  = imix_schedule_next(&schedule);
@@ -1236,7 +1262,7 @@ int run_trial_mix(rfc2544_ctx_t *ctx, const imix_config_t *mix, double rate_pct,
             };
         }
 
-        int sent = ctx->platform->send_batch(wctx, tx_pkts, (int)burst);
+        int sent = send_burst(ctx, wctx, pacer, tx_pkts, burst);
         if (sent < (int)burst) {
             /* A frame that did not go out is the next one due, or the mix on the
              * wire drifts from its ratio. */
@@ -1268,8 +1294,9 @@ int run_trial_mix(rfc2544_ctx_t *ctx, const imix_config_t *mix, double rate_pct,
      * rates are over. */
     const double elapsed = trial_timer_elapsed(timer);
     drain_stragglers(ctx, wctx, rx_pkts, &rx, packets_sent);
-    result->host_frames = report_kernel_drops(ctx, wctx) + pacing_frames_made_up(pacer);
-    result->host_delay  = host_delay(&rx.gaps);
+    result->host_frames      = report_kernel_drops(ctx, wctx) + pacing_host_frames(pacer);
+    result->offered_rate_pct = pacing_rate_pct(pacer);
+    result->host_delay       = host_delay(&rx.gaps);
 
     /* Calculate results */
     result->packets_sent = packets_sent;
@@ -1481,7 +1508,7 @@ int run_trial_custom(rfc2544_ctx_t *ctx, uint32_t frame_size, double rate_pct,
 
         /* TX: send every frame the pacer says is due */
         uint64_t       tx_ts;
-        const uint32_t burst = pacing_wait(pacer, TX_BURST_MAX, &tx_ts);
+        const uint32_t burst = claim_burst(ctx, wctx, pacer, &tx_ts);
         for (uint32_t i = 0; i < burst; i++) {
             uint8_t *slot = slots + (size_t)i * packet_size;
             memcpy(slot, pkt_buffer, packet_size);
@@ -1494,7 +1521,7 @@ int run_trial_custom(rfc2544_ctx_t *ctx, uint32_t frame_size, double rate_pct,
             };
         }
 
-        int sent = ctx->platform->send_batch(wctx, tx_pkts, (int)burst);
+        int sent = send_burst(ctx, wctx, pacer, tx_pkts, burst);
         if (sent > 0 && in_measurement) {
             if (packets_sent == 0) {
                 rx.measured_from_ns = tx_ts;
@@ -1517,8 +1544,9 @@ int run_trial_custom(rfc2544_ctx_t *ctx, uint32_t frame_size, double rate_pct,
      * rates are over. */
     const double elapsed = trial_timer_elapsed(timer);
     drain_stragglers(ctx, wctx, rx_pkts, &rx, packets_sent);
-    result->host_frames = report_kernel_drops(ctx, wctx) + pacing_frames_made_up(pacer);
-    result->host_delay  = host_delay(&rx.gaps);
+    result->host_frames      = report_kernel_drops(ctx, wctx) + pacing_host_frames(pacer);
+    result->offered_rate_pct = pacing_rate_pct(pacer);
+    result->host_delay       = host_delay(&rx.gaps);
 
     /* Calculate results */
     result->packets_sent = packets_sent;
@@ -1633,7 +1661,7 @@ static uint64_t numbered_stream_send(rfc2544_ctx_t *ctx, numbered_stream_t *s, u
         s->tx_pkts[i] =
             (packet_t){.data = slot, .len = s->packet_size, .timestamp = tx_ns, .seq_num = seq};
     }
-    const int sent = ctx->platform->send_batch(&ctx->workers[0], s->tx_pkts, (int)count);
+    const int sent = send_burst(ctx, &ctx->workers[0], s->pacer, s->tx_pkts, count);
     return sent > 0 ? (uint64_t)sent : 0;
 }
 
@@ -1699,7 +1727,7 @@ int run_outage_stream(rfc2544_ctx_t *ctx, uint32_t frame_size, const stream_plan
         }
 
         uint64_t       tx_ns;
-        const uint32_t burst = pacing_wait(s.pacer, TX_BURST_MAX, &tx_ns);
+        const uint32_t burst = claim_burst(ctx, &ctx->workers[0], s.pacer, &tx_ns);
         out->frames_sent += numbered_stream_send(ctx, &s, out->frames_sent, burst, tx_ns);
         /* Nothing is known of the device between one send and the next. */
         if (tx_ns - sent_at > out->longest_send_gap_ns) {
@@ -1761,7 +1789,7 @@ int run_burst(rfc2544_ctx_t *ctx, uint32_t frame_size, uint64_t frames, burst_ou
     while (out->frames_sent < frames && !ctx->cancel_requested) {
         const uint64_t left = frames - out->frames_sent;
         uint64_t       tx_ns;
-        const uint32_t due = pacing_wait(s.pacer, TX_BURST_MAX, &tx_ns);
+        const uint32_t due = claim_burst(ctx, &ctx->workers[0], s.pacer, &tx_ns);
         out->frames_sent += numbered_stream_send(ctx, &s, out->frames_sent,
                                                  due < left ? due : (uint32_t)left, tx_ns);
         out->frames_returned += numbered_stream_receive(ctx, &s, &outage);
@@ -2107,7 +2135,7 @@ static int latency_trial(rfc2544_ctx_t *ctx, const imix_config_t *mix, double lo
     }
 
     result->frame_size       = mix->entry_count == 1 ? mix->entries[0].frame_size : 0;
-    result->offered_rate_pct = load_pct;
+    result->offered_rate_pct = trial.offered_rate_pct;
     result->latency          = trial.latency;
 
     rfc2544_log(LOG_INFO, "Latency result: min=%.1f us, avg=%.1f us, max=%.1f us",
@@ -2216,7 +2244,7 @@ int rfc2544_frame_loss_test(rfc2544_ctx_t *ctx, uint32_t frame_size, frame_loss_
             return ret;
         }
 
-        results[count].offered_rate_pct = rate;
+        results[count].offered_rate_pct = trial.offered_rate_pct;
         results[count].actual_rate_mbps = trial.achieved_mbps;
         results[count].frames_sent      = trial.packets_sent;
         results[count].frames_recv      = trial.packets_recv;

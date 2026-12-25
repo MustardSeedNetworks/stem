@@ -144,6 +144,8 @@ ifeq ($(UNAME),Linux)
 	$(CC) $(CFLAGS) -o bin/test_pacing tests/c/test_pacing.c $(C_PACING_SRCS) $(C_LDFLAGS)
 	$(CC) $(CFLAGS) -o bin/test_generator_catch_up tests/c/test_generator_catch_up.c \
 		$(C_PACING_SRCS) $(C_FAKE_CLOCK_WRAPS) $(C_LDFLAGS)
+	$(CC) $(CFLAGS) -o bin/test_pacing_queue tests/c/test_pacing_queue.c \
+		$(C_PACING_SRCS) $(C_FAKE_CLOCK_WRAPS) $(C_LDFLAGS)
 	$(CC) $(CFLAGS) -o bin/test_protocols tests/c/test_protocols.c $(C_PROTO_SRCS) $(C_LDFLAGS)
 	$(CC) $(CFLAGS) -o bin/test_packet_parse tests/c/test_packet_parse.c src/dataplane/common/packet.c $(C_LDFLAGS)
 	$(CC) $(CFLAGS) -o bin/test_latency_percentiles tests/c/test_latency_percentiles.c \
