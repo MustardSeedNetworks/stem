@@ -5,6 +5,62 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.56.0](https://github.com/MustardSeedNetworks/stem/compare/v0.55.0...v0.56.0) (2026-12-25)
+
+
+### ⚠ BREAKING CHANGES
+
+* **update:** require the version in a rollback request, and never let one wait for a run ([#2671](https://github.com/MustardSeedNetworks/stem/issues/2671))
+* **devices:** in the output of stem status --json, failing is a list of check and error pairs, and uiBuildHash is now uiBuild.
+* **api:** the measurements in results, live runs and exports have new names, for example maxRateMbps instead of MaxRateMbps. Saved runs keep the old ones.
+
+### Features
+
+* **api:** describe what each operation takes, answers and needs ([#2647](https://github.com/MustardSeedNetworks/stem/issues/2647)) ([65300af](https://github.com/MustardSeedNetworks/stem/commit/65300af9d112d2b45f0f56f9d97ba1cba2e424c1))
+* **api:** give every measurement field a camelCase name ([#2634](https://github.com/MustardSeedNetworks/stem/issues/2634)) ([50ea96e](https://github.com/MustardSeedNetworks/stem/commit/50ea96e8948929b825ac246713061d26862d7f5c))
+* **campaigns:** start a campaign at a set time ([#2665](https://github.com/MustardSeedNetworks/stem/issues/2665)) ([2ec0b44](https://github.com/MustardSeedNetworks/stem/commit/2ec0b44d388f3a0f52ed686fa27d17d074a2c81b))
+* **campaigns:** test several devices one after the other ([#2622](https://github.com/MustardSeedNetworks/stem/issues/2622)) ([4358281](https://github.com/MustardSeedNetworks/stem/commit/4358281095363861b06e9307c7321ebf8bc1b6ff))
+* **certify:** measure TCP throughput the way RFC 6349 describes ([#2643](https://github.com/MustardSeedNetworks/stem/issues/2643)) ([336c71e](https://github.com/MustardSeedNetworks/stem/commit/336c71efc8f798e7b8db45e17d0bc8d08f6d65b6))
+* **devices:** pair each saved device with its own reflector ([#2660](https://github.com/MustardSeedNetworks/stem/issues/2660)) ([dd320eb](https://github.com/MustardSeedNetworks/stem/commit/dd320eb9644cb8e5225c20a8e9669a8ae87d7ec1))
+* **pairing:** keep one pairing for each device ([#2655](https://github.com/MustardSeedNetworks/stem/issues/2655)) ([ce94c46](https://github.com/MustardSeedNetworks/stem/commit/ce94c46ab5f46d748d13a090266edd10f77f6646))
+* **reflector:** pair a test master with a reflector, and test broadcast forwarding ([#2626](https://github.com/MustardSeedNetworks/stem/issues/2626)) ([bdfa6a9](https://github.com/MustardSeedNetworks/stem/commit/bdfa6a946048c2b9fe0fe088e6b9733d4d21870c))
+* **report:** make a signed PDF report of any stored run ([#2650](https://github.com/MustardSeedNetworks/stem/issues/2650)) ([5bf8e26](https://github.com/MustardSeedNetworks/stem/commit/5bf8e266b93aab07fffdeb9bb53cc48a85b1dca8))
+* **ui:** create a run's PDF report from the Results page ([#2653](https://github.com/MustardSeedNetworks/stem/issues/2653)) ([9004414](https://github.com/MustardSeedNetworks/stem/commit/900441411acf51efee514efb10dc7320801355ac))
+
+
+### Bug Fixes
+
+* **auth:** give session renewal its own rate limit ([#2652](https://github.com/MustardSeedNetworks/stem/issues/2652)) ([9c1b8a4](https://github.com/MustardSeedNetworks/stem/commit/9c1b8a4387741734e28c816a43dd1f0a9050beda))
+* **certify:** judge the receive window by when it held TCP back ([#2658](https://github.com/MustardSeedNetworks/stem/issues/2658)) ([329d4f2](https://github.com/MustardSeedNetworks/stem/commit/329d4f21b377aecd16ead0ac00d8c87786518c3d))
+* **certify:** open the broadcast session at the run's peer ([#2646](https://github.com/MustardSeedNetworks/stem/issues/2646)) ([56430bc](https://github.com/MustardSeedNetworks/stem/commit/56430bca2869660aa3af4a5a2322a3fc8e0048ed))
+* **dataplane:** look libxdp up when an AF_XDP socket is opened ([#2639](https://github.com/MustardSeedNetworks/stem/issues/2639)) ([7525df6](https://github.com/MustardSeedNetworks/stem/commit/7525df6e42130f3972b2ed1015b7ed7366a761e0))
+* decide each limit once, and never show a pass beside no verdict ([#2668](https://github.com/MustardSeedNetworks/stem/issues/2668)) ([46198ea](https://github.com/MustardSeedNetworks/stem/commit/46198ea591c731235957fbf9f2402c05c7e7eea9))
+* **help:** describe what Stem really does ([#2649](https://github.com/MustardSeedNetworks/stem/issues/2649)) ([1e1fbda](https://github.com/MustardSeedNetworks/stem/commit/1e1fbdab983af48b20b6aaf80c6968bff8f89dfb))
+* **macos:** flush the launchd files the package installs ([#2644](https://github.com/MustardSeedNetworks/stem/issues/2644)) ([59fbe64](https://github.com/MustardSeedNetworks/stem/commit/59fbe64707786d80708bdc1e177e7cd1b2177145))
+* **macos:** start stem again after a kill or a failed exit ([#2672](https://github.com/MustardSeedNetworks/stem/issues/2672)) ([a87fdaa](https://github.com/MustardSeedNetworks/stem/commit/a87fdaa6dfeaffe73f2fbc243253fc3c71e650a8))
+* **packaging:** refuse removal while an update is unfinished ([#2691](https://github.com/MustardSeedNetworks/stem/issues/2691)) ([fc7d24e](https://github.com/MustardSeedNetworks/stem/commit/fc7d24e40a7f20a131353a7f019203c2fef03fea))
+* refuse a test above its link's speed ([#2663](https://github.com/MustardSeedNetworks/stem/issues/2663)) ([ce47a35](https://github.com/MustardSeedNetworks/stem/commit/ce47a355f3a51e74cbe190998d24ab8da511522f))
+* **ui:** keep design exceptions next to the code and drop the accepted lists ([#2679](https://github.com/MustardSeedNetworks/stem/issues/2679)) ([dd44865](https://github.com/MustardSeedNetworks/stem/commit/dd44865c4f3379212ec23236c42d010fe8e9c478))
+* **update:** require the version in a rollback request, and never let one wait for a run ([#2671](https://github.com/MustardSeedNetworks/stem/issues/2671)) ([15a3924](https://github.com/MustardSeedNetworks/stem/commit/15a39241ae5aff3fae8c327238ed522821cb1593))
+
+
+### Documentation
+
+* say what 0.55.0 tests, and where tests run ([#2641](https://github.com/MustardSeedNetworks/stem/issues/2641)) ([ccc32bd](https://github.com/MustardSeedNetworks/stem/commit/ccc32bdaccf0284c10f5e73a2b4f663df7390e6c))
+
+
+### Tests
+
+* **campaigns:** let a revoked token stop the first test or not ([#2670](https://github.com/MustardSeedNetworks/stem/issues/2670)) ([8843555](https://github.com/MustardSeedNetworks/stem/commit/884355546f81134a6c3e948d76e881e36ceb69da))
+* **ci:** give the release age test a fixed clock ([#2674](https://github.com/MustardSeedNetworks/stem/issues/2674)) ([f621a3e](https://github.com/MustardSeedNetworks/stem/commit/f621a3ea5665a0ea78beaf4877704ad946c51be1))
+
+
+### Continuous Integration
+
+* keep full pull request runs for changes to CI and the test setup ([#2662](https://github.com/MustardSeedNetworks/stem/issues/2662)) ([463da5f](https://github.com/MustardSeedNetworks/stem/commit/463da5fb3b94ff62ec28ad57af607f0b4614733a)), closes [#2661](https://github.com/MustardSeedNetworks/stem/issues/2661)
+* **release:** publish only the files that were tested ([#2667](https://github.com/MustardSeedNetworks/stem/issues/2667)) ([8104cf9](https://github.com/MustardSeedNetworks/stem/commit/8104cf98792f4602a9efdbce00d9b74a1973a5ab))
+* run the picture test on a pull request that changes the ui ([#2683](https://github.com/MustardSeedNetworks/stem/issues/2683)) ([0b36657](https://github.com/MustardSeedNetworks/stem/commit/0b3665771fb08a02f2e4ec6b8916b02387b14648))
+
 ## [0.55.0](https://github.com/MustardSeedNetworks/stem/compare/v0.54.0...v0.55.0) (2026-12-23)
 
 
