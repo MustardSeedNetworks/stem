@@ -54,6 +54,11 @@ static imix_config_t mix(void)
     return imix;
 }
 
+static int configured_run(rfc2544_ctx_t *ctx)
+{
+    return rfc2544_run(ctx);
+}
+
 static int throughput(rfc2544_ctx_t *ctx)
 {
     throughput_result_t r;
@@ -214,6 +219,7 @@ static const struct {
     const char *name;
     int (*run)(rfc2544_ctx_t *ctx);
 } tests[] = {
+    {"configured run", configured_run},
     {"throughput", throughput},
     {"latency", latency},
     {"frame loss", frame_loss},

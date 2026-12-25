@@ -785,8 +785,7 @@ int rfc2544_run(rfc2544_ctx_t *ctx)
         return prepare_ret;
     }
 
-    ctx->state            = STATE_RUNNING;
-    ctx->cancel_requested = false;
+    ctx->state = STATE_RUNNING;
     clock_gettime(CLOCK_MONOTONIC, &ctx->start_time);
 
     int ret = 0;
