@@ -60,9 +60,12 @@ static int card_recv(worker_ctx_t *wctx, packet_t *pkts, int max_count)
     return n;
 }
 
+static uint64_t looks; /* How often the card was asked what waits */
+
 static uint64_t nothing_waits(worker_ctx_t *wctx)
 {
     (void)wctx;
+    looks++;
     return 0;
 }
 
@@ -175,13 +178,21 @@ static int check_loss_stays_the_devices(void)
     ctx->config.trial_duration_sec = 10;
     frame_loss_point_t row         = {0};
     uint32_t           count       = 0;
-    const int          ret         = rfc2544_frame_loss_test(ctx, FRAME_SIZE, &row, 1, &count);
+    const uint64_t     began       = clock_ns;
+    looks                          = 0;
+    const int    ret               = rfc2544_frame_loss_test(ctx, FRAME_SIZE, &row, 1, &count);
+    const double sec               = (double)(clock_ns - began) / 1e9;
+    /* Asking takes a call into the kernel: every half millisecond is enough. */
+    const bool few_looks = (double)looks < 2200 * sec + 200;
     rfc2544_cleanup(ctx);
     refuses_every = loses_every = 0;
     const bool holds            = ret == 0 && count == 1 && fabs(row.loss_pct - 1.0) < 0.01 &&
-                       row.host_loss_pct == 0 && fabs(row.sent_rate_pct - 90.0) < 0.2;
-    fprintf(stderr, "refuses 1 in 10: sent %.2f %%, %.3f %% lost, %.3f %% by this computer%s\n",
-            row.sent_rate_pct, row.loss_pct, row.host_loss_pct, holds ? "" : "   <- WRONG");
+                       row.host_loss_pct == 0 && fabs(row.sent_rate_pct - 90.0) < 0.2 && few_looks;
+    fprintf(stderr,
+            "refuses 1 in 10: sent %.2f %%, %.3f %% lost, %.3f %% by this computer, "
+            "%.0f looks a second%s\n",
+            row.sent_rate_pct, row.loss_pct, row.host_loss_pct, (double)looks / sec,
+            holds ? "" : "   <- WRONG");
     return !holds;
 }
 

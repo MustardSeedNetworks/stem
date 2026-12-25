@@ -54,7 +54,9 @@
 #define QUEUE_WINDOW_NS     (10ULL * 1000000ULL)
 #define QUEUE_WINDOW_FRAMES 8.0
 #define QUEUE_MOST_NS       2e6
-#define QUEUE_MOST_FRAMES   4.0
+/* Looks this far apart are enough for a window. A call for every batch costs rate. */
+#define QUEUE_LOOK_NS     500000ULL
+#define QUEUE_MOST_FRAMES 4.0
 
 /* Sends after which a card that never had a frame waiting, though the line cannot have
  * carried them yet, is taken not to tell. */
@@ -88,6 +90,7 @@ struct pacing_ctx {
     double   frame_line_ns;  /* How long the line takes to carry a frame; 0 if not known */
     uint64_t window_from_ns; /* 0 before the first look */
     double   least_wait_ns;  /* In this window */
+    uint64_t looked_ns;      /* Last */
     uint64_t line_busy_ns;   /* The line cannot have carried what was sent before this */
     uint32_t report_checks;
     bool     card_reports;
@@ -283,6 +286,19 @@ static void give_up(pacing_ctx_t *ctx, double ns)
     ctx->given_up_ns += ns;
 }
 
+/** Whether it is time to note again how much waits at the card. */
+bool pacing_look_due(const pacing_ctx_t *ctx)
+{
+    return ctx &&
+           (ctx->window_from_ns == 0 || ctx->last_claim_ns >= ctx->looked_ns + QUEUE_LOOK_NS);
+}
+
+/** Whether the pacer still has to learn if the card says what it has not sent. */
+bool pacing_learns_card(const pacing_ctx_t *ctx)
+{
+    return ctx && ctx->report_checks < REPORT_CHECKS;
+}
+
 /**
  * Note how much waits at the card, before the next claim. If a queue stands there, the
  * pacer sends nothing for as long as the line needs to empty it.
@@ -297,6 +313,7 @@ void pacing_note_waiting(pacing_ctx_t *ctx, uint64_t wire_bytes)
     }
     const uint64_t now     = get_time_ns();
     const double   wait_ns = (double)wire_bytes * 8.0 * (double)NS_PER_SEC / ctx->line_rate_bps;
+    ctx->looked_ns         = now;
     if (ctx->window_from_ns == 0) {
         ctx->window_from_ns = now;
         ctx->least_wait_ns  = wait_ns;
@@ -327,7 +344,7 @@ void pacing_note_waiting(pacing_ctx_t *ctx, uint64_t wire_bytes)
  */
 void pacing_note_sent(pacing_ctx_t *ctx, uint32_t frames, uint64_t wire_bytes)
 {
-    if (!ctx || ctx->report_checks >= REPORT_CHECKS) {
+    if (!pacing_learns_card(ctx)) {
         return;
     }
     const uint64_t now = get_time_ns();

@@ -38,6 +38,8 @@
 #define CHARGE_STEP  64U
 #define CHARGES      (65536U / CHARGE_STEP)
 #define CHARGE_LOOKS 8
+/* A driver that lets go of a frame at once never shows one. Looking costs two calls a frame. */
+#define CHARGE_TRIES 64
 
 /* Platform context */
 typedef struct {
@@ -56,6 +58,7 @@ typedef struct {
     uint32_t tx_count;
     uint32_t charge[CHARGES];        /* By length / CHARGE_STEP: what the kernel counts for one */
     uint8_t  charge_looks[CHARGES];
+    uint8_t  charge_tries[CHARGES];
 
     /* TPACKET v3 ring (if available) */
     void  *rx_ring;
@@ -219,15 +222,17 @@ static uint32_t bytes_held(const platform_ctx_t *pctx)
  * the oldest first. */
 static uint64_t packet_tx_waiting(worker_ctx_t *wctx)
 {
-    const platform_ctx_t *pctx   = wctx->pctx;
-    const uint32_t        held   = bytes_held(pctx);
-    const uint32_t        known  = pctx->tx_count < TX_REMEMBERED ? pctx->tx_count : TX_REMEMBERED;
-    uint64_t              wire   = 0;
-    uint32_t              summed = 0;
+    platform_ctx_t *pctx   = wctx->pctx;
+    const uint32_t  held   = bytes_held(pctx);
+    const uint32_t  known  = pctx->tx_count < TX_REMEMBERED ? pctx->tx_count : TX_REMEMBERED;
+    uint64_t        wire   = 0;
+    uint32_t        summed = 0;
     for (uint32_t i = 1; i <= known && summed < held; i++) {
         const uint32_t len    = pctx->tx_lens[(pctx->tx_count - i) % TX_REMEMBERED];
         const uint32_t charge = pctx->charge[len / CHARGE_STEP];
         if (charge == 0) {
+            /* The card does hold frames, so it is worth looking again. */
+            pctx->charge_tries[len / CHARGE_STEP] = 0;
             return 0;
         }
         summed += charge;
@@ -249,7 +254,8 @@ static int packet_send_batch(worker_ctx_t *wctx, packet_t *pkts, int count)
      * first refusal and what was sent is always its first frames. */
     for (int i = 0; i < count; i++) {
         const uint32_t size = pkts[i].len / CHARGE_STEP % CHARGES;
-        const bool     look = pctx->charge_looks[size] < CHARGE_LOOKS;
+        const bool     look =
+            pctx->charge_looks[size] < CHARGE_LOOKS && pctx->charge_tries[size] < CHARGE_TRIES;
         const uint32_t held = look ? bytes_held(pctx) : 0;
         ssize_t        ret  = sendto(pctx->sock_fd, pkts[i].data, pkts[i].len, 0,
                                      (struct sockaddr *)&pctx->addr, sizeof(pctx->addr));
@@ -258,6 +264,7 @@ static int packet_send_batch(worker_ctx_t *wctx, packet_t *pkts, int count)
             break;
         }
         const uint32_t now_held = look ? bytes_held(pctx) : 0;
+        pctx->charge_tries[size] += look;
         if (now_held > held) {
             /* Frames that left meanwhile only make it less. */
             pctx->charge_looks[size]++;

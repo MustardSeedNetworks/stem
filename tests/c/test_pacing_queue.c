@@ -21,6 +21,7 @@ typedef struct pacing_ctx pacing_ctx_t;
 pacing_ctx_t *pacing_create(uint64_t line_rate_bps, double frame_size, double rate_pct);
 bool          pacing_due(const pacing_ctx_t *ctx);
 void          pacing_share_line(pacing_ctx_t *ctx, double others_pct);
+bool          pacing_look_due(const pacing_ctx_t *ctx);
 void          pacing_note_waiting(pacing_ctx_t *ctx, uint64_t wire_bytes);
 void          pacing_note_sent(pacing_ctx_t *ctx, uint32_t frames, uint64_t wire_bytes);
 uint32_t      pacing_wait(pacing_ctx_t *ctx, uint32_t max, uint64_t *now_ns);
@@ -43,11 +44,14 @@ typedef struct {
     uint32_t batch;         /* The card tells of this many at once, */
     uint64_t batch_ns;      /* or of what it has after this long */
     bool     never_waiting; /* The driver calls every frame sent as soon as it has it */
+    uint64_t quiet_ns;      /* It shows no frame waiting until then */
 } card_case_t;
 
 typedef struct {
     uint64_t sent[2];
     uint64_t given_up[2];
+    uint64_t looks;    /* How often the card was asked, */
+    uint64_t batches;  /* and how often frames were sent */
     double   rate_pct; /* What the first stream says it offered */
     double   most_wait_ns;
     double   mean_wait_ns;
@@ -79,7 +83,9 @@ static uint64_t card_waiting(const card_case_t *c)
         tail    = gone;
         told_ns = clock_ns;
     }
-    return c->never_waiting ? 0 : (head - tail) * (size_of(c) + 20U);
+    return c->never_waiting || clock_ns < SECOND_NS + c->quiet_ns
+               ? 0
+               : (head - tail) * (size_of(c) + 20U);
 }
 
 static outcome_t run(const card_case_t *c)
@@ -111,7 +117,10 @@ static outcome_t run(const card_case_t *c)
                 continue;
             }
             uint64_t now;
-            pacing_note_waiting(pacers[s], card_waiting(c));
+            if (pacing_look_due(pacers[s])) {
+                pacing_note_waiting(pacers[s], card_waiting(c));
+                out.looks++;
+            }
             const uint32_t claimed = pacing_wait(pacers[s], TX_BURST_MAX, &now);
             for (uint32_t i = 0; i < claimed; i++) {
                 free_at                = fmax(free_at, (double)now) + card_ns;
@@ -126,6 +135,7 @@ static outcome_t run(const card_case_t *c)
             }
             pacing_note_sent(pacers[s], claimed, card_waiting(c));
             out.sent[s] += claimed;
+            out.batches++;
         }
     }
     for (int s = 0; s < streams; s++) {
@@ -246,6 +256,31 @@ TEST(the_lower_rate_is_no_shortfall_at_any_size)
     }
 }
 
+/* It was taken not to tell. What it shows later still keeps a queue from growing: without
+ * that, 17 ms would stand there after a minute. */
+TEST(a_card_that_tells_only_later_is_heard)
+{
+    const outcome_t out = run(&(card_case_t){.load_pct = {100},
+                                             .seconds  = 60,
+                                             .slow_ppm = 500,
+                                             .batch    = LATE_BATCH,
+                                             .batch_ns = LATE_BATCH_NS,
+                                             .quiet_ns = SECOND_NS});
+    ASSERT_TRUE(out.given_up[0] > 0);
+    ASSERT_TRUE(out.most_wait_ns < 3e6);
+}
+
+/* Asking costs a call into the kernel, and a window needs only so many answers. */
+TEST(the_card_is_asked_every_half_millisecond_or_every_batch)
+{
+    const outcome_t fast = run(&(card_case_t){.load_pct = {100}, .seconds = 10});
+    ASSERT_TRUE(fast.looks <= 10 * 2200);
+    ASSERT_TRUE(fast.looks >= 10 * 1000);
+    const outcome_t slow = run(&(card_case_t){.load_pct = {10}, .seconds = 10});
+    /* The first frame goes out at once, so the look before the second would come too soon. */
+    ASSERT_EQ(slow.batches - 1, slow.looks);
+}
+
 TEST(without_a_known_speed_nothing_is_made_up)
 {
     pacing_ctx_t *pacer = pacing_create(0, FRAME_SIZE, 50.0);
@@ -273,6 +308,8 @@ int main(void)
     RUN_TEST(two_streams_never_catch_up_beyond_their_line);
     RUN_TEST(a_card_that_never_shows_a_frame_waiting_gets_a_little_less);
     RUN_TEST(the_lower_rate_is_no_shortfall_at_any_size);
+    RUN_TEST(a_card_that_tells_only_later_is_heard);
+    RUN_TEST(the_card_is_asked_every_half_millisecond_or_every_batch);
     RUN_TEST(without_a_known_speed_nothing_is_made_up);
     TEST_SUMMARY();
     return TEST_EXIT_STATUS();

@@ -111,6 +111,8 @@ bool          pacing_due(const pacing_ctx_t *ctx);
 uint64_t      pacing_host_frames(const pacing_ctx_t *ctx);
 double        pacing_rate_pct(const pacing_ctx_t *ctx);
 uint32_t      pacing_wait(pacing_ctx_t *ctx, uint32_t max, uint64_t *now_ns);
+bool          pacing_look_due(const pacing_ctx_t *ctx);
+bool          pacing_learns_card(const pacing_ctx_t *ctx);
 void          pacing_note_waiting(pacing_ctx_t *ctx, uint64_t wire_bytes);
 void          pacing_note_sent(pacing_ctx_t *ctx, uint32_t frames, uint64_t wire_bytes);
 void          pacing_note_refused(pacing_ctx_t *ctx, uint32_t frames);
@@ -348,7 +350,7 @@ const platform_ops_t *rfc2544_get_platform(const rfc2544_ctx_t *ctx)
 uint32_t claim_burst(const rfc2544_ctx_t *ctx, worker_ctx_t *wctx, struct pacing_ctx *pacer,
                      uint64_t *tx_ns)
 {
-    if (ctx->platform->tx_waiting) {
+    if (ctx->platform->tx_waiting && pacing_look_due(pacer)) {
         pacing_note_waiting(pacer, ctx->platform->tx_waiting(wctx));
     }
     return pacing_wait(pacer, TX_BURST_MAX, tx_ns);
@@ -362,7 +364,7 @@ int send_burst(const rfc2544_ctx_t *ctx, worker_ctx_t *wctx, struct pacing_ctx *
     if (sent < (int)count) {
         pacing_note_refused(pacer, count - (sent > 0 ? (uint32_t)sent : 0));
     }
-    if (sent > 0 && ctx->platform->tx_waiting) {
+    if (sent > 0 && ctx->platform->tx_waiting && pacing_learns_card(pacer)) {
         pacing_note_sent(pacer, (uint32_t)sent, ctx->platform->tx_waiting(wctx));
     }
     return sent;
