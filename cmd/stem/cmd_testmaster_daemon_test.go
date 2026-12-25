@@ -118,7 +118,7 @@ func TestDefaultThroughputRunPassesTheDaemonsValidation(t *testing.T) {
 	if err != nil {
 		t.Fatalf("validateDuration: %v", err)
 	}
-	req := buildStartRequest(flags, []string{flags.testTypes}, parseFrameSizes(flags.frameSizes), seconds)
+	req := startRequest(t, flags, []string{flags.testTypes}, parseFrameSizes(flags.frameSizes), seconds)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()

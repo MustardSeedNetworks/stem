@@ -268,6 +268,8 @@ A campaign runs one test plan against several saved devices, one at a time, and
 gives one result. Devices on one port share its line rate, so testing them side
 by side would measure each other. For each device Stem first sends a short UDP
 probe. A device that does not answer is skipped and tried once more at the end.
+The probe goes out on the VLAN of the first test. If the tests in an API plan name
+different VLANs, a device that is not on that one counts as not answering.
 A device that fails never stops the others. The campaign passes only if every
 device passed: a device that did not answer, or a test that concluded nothing,
 means that it did not.

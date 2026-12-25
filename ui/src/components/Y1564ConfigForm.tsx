@@ -22,6 +22,7 @@ import { useTranslation } from 'react-i18next';
 import { useTestLink } from '../contexts/LinkSpeedContext';
 import { type FrameMixEntry, frameMixMean } from '../forms/frameMix';
 import { EXTENDED_FRAME_SIZE_OPTIONS } from '../forms/frameSizes';
+import { useFrameSizeOptions, useTaggedSizes } from '../forms/taggedSizes';
 import { anyUses } from '../forms/testSettings';
 import { useConfigForm } from '../forms/useConfigForm';
 import { useLoweredDefault } from '../forms/useLoweredDefault';
@@ -70,6 +71,8 @@ export const defaultY1564Config: Y1564Config = {
   fdvThreshold: 5,
 };
 
+const SIZE_FIELDS: ('frameSizes' | 'emix')[] = ['frameSizes', 'emix'];
+
 interface Y1564ConfigFormProps {
   config: Y1564Config;
   setConfig: (config: Y1564Config) => void;
@@ -89,6 +92,8 @@ export function Y1564ConfigForm({
     setConfig,
     selectedTests: tests,
   });
+  useTaggedSizes('Y1564', { form, config, setConfig, fields: SIZE_FIELDS });
+  const frameSizeOptions = useFrameSizeOptions(EXTENDED_FRAME_SIZE_OPTIONS);
 
   const {
     register,
@@ -260,7 +265,7 @@ export function Y1564ConfigForm({
           error={errors.frameSizes?.message}
         >
           <div className="grid grid-cols-2 gap-compact">
-            {EXTENDED_FRAME_SIZE_OPTIONS.map((option) => (
+            {frameSizeOptions.map((option) => (
               <Checkbox
                 key={option.value}
                 checked={frameSizes.includes(option.value)}

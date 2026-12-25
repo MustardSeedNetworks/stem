@@ -56,6 +56,7 @@ export const initialStats: Stats = {
   stepsComplete: 0,
   stepsTotal: 0,
   phase: '',
+  waitingForLink: false,
   elapsedSeconds: 0,
   estimatedRemainingSeconds: null,
 };

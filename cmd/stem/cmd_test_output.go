@@ -19,6 +19,7 @@ import (
 
 	"github.com/MustardSeedNetworks/stem/internal/api"
 	"github.com/MustardSeedNetworks/stem/internal/linkspeed"
+	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 )
 
 // criteriaPrefix marks a limit the test was judged against, apart from what it
@@ -44,6 +45,9 @@ func renderSteps(steps []api.RunPlanStep) {
 			if step.Result.FarEndUnchecked {
 				_, _ = fmt.Fprintf(os.Stdout, "  %-28s %s\n", "note", "The far end's link speed was not checked.")
 			}
+			for _, leaf := range tagFields(step.Result.VLAN) {
+				_, _ = fmt.Fprintf(os.Stdout, "  %-28s %s\n", leaf.key, leaf.value)
+			}
 			renderResult(step.Result.Data)
 		}
 	}
@@ -59,32 +63,44 @@ func stepRows(steps []api.RunPlanStep) []any {
 	var rows []any
 	for _, step := range steps {
 		var measurements []map[string]any
-		verdict := ""
 		if step.Result != nil {
 			measurements = asRows(step.Result.Data)
-			verdict = string(step.Result.Verdict)
 		}
 		if len(measurements) == 0 {
 			measurements = []map[string]any{{}}
 		}
 		for _, measurement := range measurements {
-			row := map[string]any{"testType": step.TestType, "status": step.Status}
-			// A frame size's row says its own verdict and reason.
-			if _, ownVerdict := measurement["verdict"]; !ownVerdict {
-				row["verdict"], row["reason"] = verdict, stepReason(step)
-			}
-			if step.Result != nil {
-				for name, limit := range step.Result.Criteria {
-					row[criteriaPrefix+name] = limit
-				}
-			}
-			for _, leaf := range flatten("", measurement) {
-				row[leaf.key] = leaf.value
-			}
-			rows = append(rows, row)
+			rows = append(rows, stepRow(step, measurement))
 		}
 	}
 	return rows
+}
+
+func stepRow(step api.RunPlanStep, measurement map[string]any) map[string]any {
+	row := map[string]any{"testType": step.TestType, "status": step.Status}
+	// A frame size's row says its own verdict and reason, and what became of the VLAN tag
+	// on its own frames.
+	_, ownVerdict := measurement["verdict"]
+	if !ownVerdict {
+		row["verdict"], row["reason"] = "", stepReason(step)
+	}
+	if step.Result != nil {
+		if !ownVerdict {
+			row["verdict"] = string(step.Result.Verdict)
+		}
+		for name, limit := range step.Result.Criteria {
+			row[criteriaPrefix+name] = limit
+		}
+		if _, ownTag := measurement["vlan"]; !ownTag {
+			for _, leaf := range tagFields(step.Result.VLAN) {
+				row[leaf.key] = leaf.value
+			}
+		}
+	}
+	for _, leaf := range flatten("", measurement) {
+		row[leaf.key] = leaf.value
+	}
+	return row
 }
 
 // withLinkSpeed adds to every row the speed the run paced against and who said so.
@@ -148,6 +164,33 @@ func renderCSV(data any) {
 		}
 		_, _ = fmt.Fprintln(os.Stdout, strings.Join(values, ","))
 	}
+}
+
+// tagFields is what became of the VLAN tag, named as in a frame size's row.
+func tagFields(tag *modtypes.TagResult) []field {
+	if tag == nil {
+		return nil
+	}
+	fields := []field{
+		{"vlan.sent.id", strconv.Itoa(int(tag.Sent.ID))},
+		{"vlan.sent.priority", strconv.Itoa(int(tag.Sent.Priority))},
+		{"vlan.compared", strconv.FormatUint(tag.Compared, 10)},
+		{"vlan.changed", strconv.FormatUint(tag.Changed, 10)},
+		{"vlan.limit.state", string(tag.Limit.State)},
+	}
+	for _, back := range []struct {
+		name string
+		tag  *modtypes.Tag
+	}{{"vlan.cameBack", tag.CameBack}, {"vlan.cameBackInner", tag.CameBackInner}} {
+		if back.tag != nil {
+			fields = append(fields, field{back.name + ".id", strconv.Itoa(int(back.tag.ID))},
+				field{back.name + ".priority", strconv.Itoa(int(back.tag.Priority))})
+		}
+	}
+	if tag.Limit.Reason != "" {
+		fields = append(fields, field{"vlan.limit.reason", string(tag.Limit.Reason)})
+	}
+	return fields
 }
 
 // field is one leaf of a decoded result, named by its full path.

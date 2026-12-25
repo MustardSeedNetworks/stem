@@ -358,7 +358,9 @@ operations:
       late. A planned campaign needs no browser and no session at its start, and
       signing out keeps it. It ends with the API token that planned it, and when the
       password is recovered or is changed with revokeApiTokens.
-      Each device is probed first; one that does not answer is skipped and
+      Each device is probed first, on the VLAN of the first test. If the
+      tests name different VLANs, a device that is not on that one counts as
+      not answering. One that does not answer is skipped and
       tried once more at the end. The verdict is a pass only if every device passed. While it runs,
       nothing else can start a test or the reflector, and an update waits.
       Refused while a test or the reflector is running, and while an update waits

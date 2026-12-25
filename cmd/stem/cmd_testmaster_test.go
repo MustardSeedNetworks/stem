@@ -241,7 +241,7 @@ func TestBuildStartRequestCarriesTheFlagsItIsGiven(t *testing.T) {
 		fdvThreshold:  1.25,
 		flrThreshold:  0.01,
 	}
-	req := buildStartRequest(flags, []string{"rfc2544_throughput", "y1564"}, []uint32{64, 1518}, 45)
+	req := startRequest(t, flags, []string{"rfc2544_throughput", "y1564"}, []uint32{64, 1518}, 45)
 
 	if req.Interface != "eth3" {
 		t.Errorf("Interface = %q, want eth3", req.Interface)
@@ -298,7 +298,7 @@ func TestBuildStartRequestSendsOnlyTheStepsOwnBlock(t *testing.T) {
 		{testType: "tsn_latency", wantNilConfig: true},
 	} {
 		t.Run(tc.testType, func(t *testing.T) {
-			req := buildStartRequest(&testCmdFlags{iface: "eth0", duration: 5}, []string{tc.testType}, []uint32{64}, 5)
+			req := startRequest(t, &testCmdFlags{iface: "eth0", duration: 5}, []string{tc.testType}, []uint32{64}, 5)
 			cfg := req.Tests[0].Config
 			if tc.wantNilConfig {
 				if cfg != nil {

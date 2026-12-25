@@ -361,7 +361,8 @@
     "eta": "ETA: {{eta}}",
     "etaSeconds": "~{{count}} s",
     "etaMinutes": "~{{count}} min",
-    "stepOf": "Paso {{current}} de {{total}}"
+    "stepOf": "Paso {{current}} de {{total}}",
+    "waitingForLink": "Esperando el enlace del puerto: cambiar el ajuste de VLAN de la tarjeta de red puede reiniciarlo, y un switch puede tardar 30 segundos en volver a admitir el puerto."
   },
   "license": {
     "gated": {
@@ -478,5 +479,27 @@
     "forgetNamed": "Olvidar el emparejamiento de {{name}}",
     "forgetTitle": "¿Olvidar el emparejamiento de {{name}}?",
     "forgetNote": "Olvidarlo aquí no anula el código. Para anularlo, sustituya el código o desactive el emparejamiento en el reflector."
+  },
+  "vlan": {
+    "id": "ID de VLAN (opcional)",
+    "idHelp": "Pone todas las tramas de las pruebas en esta VLAN con una etiqueta 802.1Q. Déjelo vacío para enviar las tramas sin etiqueta.",
+    "priority": "Prioridad de VLAN",
+    "priorityHelp": "La prioridad (PCP) de la etiqueta VLAN, de 0 a 7. Stem comprueba que las respuestas vuelvan con la misma.",
+    "source": "Su dirección en la VLAN",
+    "sourceHelp": "Una dirección IPv4 libre de la red de la VLAN, con la que Stem busca el Reflector. Déjela vacía si este equipo tiene una interfaz VLAN en el puerto. Un Reflector detrás de un router necesita una.",
+    "badId": "Introduzca un ID de VLAN de 1 a {{max}}.",
+    "badSource": "Introduzca una dirección IPv4 como 192.0.2.10.",
+    "sizes": "Los tamaños de trama cuentan los 4 bytes de la etiqueta VLAN.",
+    "untagged": "Fuera de la VLAN: {{tests}}, que usa el TCP de este equipo. Para probarlo en la VLAN, elija una interfaz VLAN.",
+    "result": {
+      "kept": "{{sent}}: las {{compared}} tramas volvieron con la misma etiqueta.",
+      "removed": "{{sent}}: {{changed}} de {{compared}} tramas volvieron sin etiqueta VLAN.",
+      "changed": "{{sent}}: {{changed}} de {{compared}} tramas volvieron con {{back}}.",
+      "silent": "{{sent}}: no volvió ninguna trama cuya etiqueta se pudiera comparar.",
+      "farEndUnknown": "No se sabe si el extremo remoto conserva las etiquetas VLAN, por lo que esto no se evalúa.",
+      "tag": "VLAN {{id}}, prioridad {{priority}}",
+      "serviceTag": "VLAN de servicio {{id}}, prioridad {{priority}}",
+      "two": "dos etiquetas: {{outer}}, luego {{inner}}"
+    }
   }
 }

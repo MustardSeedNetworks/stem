@@ -642,7 +642,7 @@ func TestTheProofLeavesByTheTestInterface(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	found, err := d.s.probeDevice(t.Context(), oslo, d.oslo.Target, "", requester{})
+	found, err := d.s.probeDevice(t.Context(), oslo, d.oslo.Target, "", VLANSettings{}, requester{})
 	if err != nil || !slices.Equal(from, []string{d.iface}) || found.Answer != ProbeNoAnswer {
 		t.Errorf("probe: proof over %v, want %s; %+v, %v", from, d.iface, found, err)
 	}

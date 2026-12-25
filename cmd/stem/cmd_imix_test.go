@@ -50,7 +50,7 @@ func TestIMIXFlagReachesTheTestsThatMeasureIt(t *testing.T) {
 	}
 	want := []modtypes.FrameMixEntry{{Size: 128, Weight: 4}, {Size: 1518, Weight: 1}}
 	tests := []string{"rfc2544_throughput", "rfc2544_back_to_back", "y1564", "mef"}
-	req := buildStartRequest(flags, tests, []uint32{64}, 30)
+	req := startRequest(t, flags, tests, []uint32{64}, 30)
 	if got := req.Tests[0].Config.RFC2544.Imix; !reflect.DeepEqual(got, want) {
 		t.Errorf("throughput IMIX = %v, want %v", got, want)
 	}
@@ -87,7 +87,7 @@ func TestY1564RunsTheEMIXAloneUnlessSizesAreTyped(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			cfg := buildStartRequest(flags, []string{"y1564"}, parseFrameSizes(flags.frameSizes), 30).
+			cfg := startRequest(t, flags, []string{"y1564"}, parseFrameSizes(flags.frameSizes), 30).
 				Tests[0].Config.Y1564
 			if !reflect.DeepEqual(cfg.FrameSizes, tc.wantSizes) {
 				t.Errorf("FrameSizes = %v, want %v", cfg.FrameSizes, tc.wantSizes)

@@ -17,6 +17,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { useAppContext } from '../../contexts/AppContext';
 import { testsWithoutFrameSize } from '../../forms/frameMix';
+import { anyUses } from '../../forms/testSettings';
 import { useInterfaceChoice } from '../../hooks/useInterfaceChoice';
 import { buildTestConfig } from '../../hooks/useTestExecution';
 import { type ApiError, toActionError } from '../../lib/apiError';
@@ -26,8 +27,10 @@ import { asksTooMuch } from '../../lib/linkLimits';
 import { needsPairing } from '../../lib/pairing';
 import { useTestName } from '../../lib/useTestName';
 import { useFormSettingsStore } from '../../stores/form-settings-store';
+import { isVlanUnusable, useIsTagged, useVlanStore } from '../../stores/vlan-store';
 import { LinkSpeedField } from '../LinkSpeedField';
 import { StartErrorNotice } from '../StartErrorNotice';
+import { VlanFields, VlanNote } from '../VlanFields';
 
 const linkClass =
   'inline-flex min-h-11 items-center text-sm text-brand-primary-strong underline underline-offset-2';
@@ -45,6 +48,8 @@ export function NewCampaign({ devices, licensed, onStarted }: NewCampaignProps):
   const { interfaces, selectedInterface, setSelectedInterface, selectedTests, stats } = app;
   const interfaceChoice = useInterfaceChoice(interfaces, setSelectedInterface, app.onRefresh);
   const settingsUnusable = useFormSettingsStore((state) => state.unusable.size > 0);
+  const vlan = useVlanStore();
+  const tagged = useIsTagged();
   const locale = useLocale();
   const testName = useTestName();
   const [chosen, setChosen] = useState<readonly string[]>([]);
@@ -72,6 +77,7 @@ export function NewCampaign({ devices, licensed, onStarted }: NewCampaignProps):
     probe: app.probeConfig,
     tsn: app.tsnConfig,
     trafficGen: app.trafficGenConfig,
+    vlan,
   };
 
   let blocked: string | null = null;
@@ -92,11 +98,11 @@ export function NewCampaign({ devices, licensed, onStarted }: NewCampaignProps):
       .length > 0
   ) {
     blocked = t('common:runControls.noFrameSize');
-  } else if (settingsUnusable) {
+  } else if (settingsUnusable || (anyUses(selectedTests, 'vlanId') && isVlanUnusable(vlan))) {
     blocked = t('common:runControls.badSettings');
   } else if (
     sender?.linkSpeed !== undefined &&
-    asksTooMuch(selectedTests, configs, sender.linkSpeed)
+    asksTooMuch(selectedTests, configs, sender.linkSpeed, tagged)
   ) {
     blocked = t('common:runControls.aboveLink');
   } else if (when === 'later' && startTimeMissing) {
@@ -212,6 +218,10 @@ export function NewCampaign({ devices, licensed, onStarted }: NewCampaignProps):
             />
           )}
         </FormField>
+        <div className="flex flex-wrap items-start gap-3">
+          <VlanFields />
+          <VlanNote tests={selectedTests} />
+        </div>
         <RadioGroup
           name="campaign-when"
           label={t('pages:campaigns.when')}

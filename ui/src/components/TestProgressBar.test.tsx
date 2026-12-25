@@ -10,6 +10,7 @@ function progress(overrides: Partial<TestProgress> = {}): TestProgress {
     currentStep: 1,
     stepsTotal: 2,
     phase: 'Executing udp_probe',
+    waitingForLink: false,
     elapsedSeconds: 15,
     estimatedRemainingSeconds: null,
     steps: [
@@ -36,6 +37,13 @@ describe('TestProgressBar', () => {
     // The rendered status is the locale's label, not the server's bare
     // `passed` — that raw string was the defect in #1252.
     expect(screen.getByText('Passed')).toBeInTheDocument();
+  });
+
+  it('says why nothing is sent while the link comes back', () => {
+    const { rerender } = render(<TestProgressBar progress={progress({ waitingForLink: true })} />);
+    expect(screen.getByRole('status')).toHaveTextContent("Waiting for the port's link");
+    rerender(<TestProgressBar progress={progress()} />);
+    expect(screen.queryByTestId('waiting-for-link')).toBeNull();
   });
 
   // The bar carries role="progressbar", and axe fails a progressbar with no
@@ -83,6 +91,7 @@ describe('useTestProgress', () => {
       currentStep: 2,
       stepsTotal: 3,
       phase: 'Executing rfc2544_throughput',
+      waitingForLink: true,
       elapsedSeconds: 10,
       estimatedRemainingSeconds: 20,
       steps: [],
@@ -94,6 +103,7 @@ describe('useTestProgress', () => {
       currentStep: 2,
       stepsTotal: 3,
       phase: 'Executing rfc2544_throughput',
+      waitingForLink: true,
       elapsedSeconds: 10,
       estimatedRemainingSeconds: 20,
       steps: [],

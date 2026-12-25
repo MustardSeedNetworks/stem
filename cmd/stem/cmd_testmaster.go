@@ -50,6 +50,7 @@ type testCmdFlags struct {
 	fdThreshold   float64
 	fdvThreshold  float64
 	flrThreshold  float64
+	vlan          api.VLANSettings
 	jsonOutput    bool
 	csvOutput     bool
 }
@@ -110,7 +111,7 @@ func parseTestFlags(args []string) (*testCmdFlags, error) {
 	fs.StringVar(testTypes, "t", testTypeThroughput, "Test type (shorthand)")
 	duration := fs.Int("duration", defaultTestDuration, "Test duration in seconds")
 	fs.IntVar(duration, "d", defaultTestDuration, "Test duration (shorthand)")
-	frameSizes := fs.String("frame-sizes", "64,128,256,512,1024,1280,1518", "Frame sizes")
+	frameSizes := fs.String("frame-sizes", defaultFrameSizes, "Frame sizes; with --vlan they count the tag")
 	imix := fs.String(
 		"imix",
 		imixNone,
@@ -139,6 +140,9 @@ func parseTestFlags(args []string) (*testCmdFlags, error) {
 		"Frame Loss Rate threshold (%)",
 	)
 
+	var vlan api.VLANSettings
+	vlanFlags(fs, &vlan)
+
 	// Output format.
 	jsonOutput := fs.Bool("json", false, "Output results in JSON")
 	csvOutput := fs.Bool("csv", false, "Output results in CSV")
@@ -163,7 +167,7 @@ func parseTestFlags(args []string) (*testCmdFlags, error) {
 		return nil, mixErr
 	}
 
-	return &testCmdFlags{
+	parsed := &testCmdFlags{
 		iface:         *iface,
 		peer:          *peer,
 		peerPort:      peerPort,
@@ -182,9 +186,12 @@ func parseTestFlags(args []string) (*testCmdFlags, error) {
 		fdThreshold:   *fdThreshold,
 		fdvThreshold:  *fdvThreshold,
 		flrThreshold:  *flrThreshold,
+		vlan:          vlan,
 		jsonOutput:    *jsonOutput,
 		csvOutput:     *csvOutput,
-	}, nil
+	}
+	parsed.makeRoomForTag(*imix)
+	return parsed, nil
 }
 
 // --imix values: no mixed-size stream, and Simple IMIX.
@@ -247,20 +254,28 @@ func buildStartRequest(
 	tests []string,
 	frameSizes []uint32,
 	seconds uint32,
-) api.TestStartRequest {
+) (api.TestStartRequest, error) {
 	steps := make([]api.TestStepRequest, 0, len(tests))
 	for _, testType := range tests {
-		steps = append(steps, api.TestStepRequest{
-			TestType: testType,
-			Config:   stepConfig(flags, testType, frameSizes, seconds),
-		})
+		config := stepConfig(flags, testType, frameSizes, seconds)
+		if flags.vlan != (api.VLANSettings{}) {
+			var tagged bool
+			if config, tagged = config.OnVLAN(testType, flags.vlan); !tagged {
+				return api.TestStartRequest{}, fmt.Errorf(
+					"%s uses this computer's own TCP, which Stem cannot put on a VLAN\n"+
+						"Next step: leave --vlan out and pass a VLAN interface with -i",
+					testType,
+				)
+			}
+		}
+		steps = append(steps, api.TestStepRequest{TestType: testType, Config: config})
 	}
 	return api.TestStartRequest{
 		Interface: flags.iface,
 		Peer:      flags.peer,
 		PeerPort:  flags.peerPort,
 		Tests:     steps,
-	}
+	}, nil
 }
 
 // stepConfig is the one config block testType reads, filled from the flags.
@@ -421,6 +436,10 @@ func testCmd(args []string) error {
 	// Entitlement is the daemon's answer, not the CLI's. Checking a licence
 	// here as well would be a second decision to keep in step — and the old
 	// local check started a trial as a side effect of running a test.
+	request, err := buildStartRequest(flags, tests, frameSizeList, seconds)
+	if err != nil {
+		return err
+	}
 	client, err := daemonclient.Discover()
 	if err != nil {
 		return reportNoDaemon(err)
@@ -441,7 +460,7 @@ func testCmd(args []string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
-	runID, startErr := client.Start(ctx, buildStartRequest(flags, tests, frameSizeList, seconds))
+	runID, startErr := client.Start(ctx, request)
 	if startErr != nil {
 		return reportFailure(startErr)
 	}

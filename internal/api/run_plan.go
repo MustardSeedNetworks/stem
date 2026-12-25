@@ -21,6 +21,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/services"
 	"github.com/MustardSeedNetworks/stem/internal/services/certify"
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
+	"github.com/MustardSeedNetworks/stem/internal/vlantags"
 )
 
 const (
@@ -55,6 +56,10 @@ type runPlan struct {
 	Interface       string
 	Link            linkspeed.Speed // read when the run started
 	StartedBy       requester
+	tags            *vlantags.Hold
+	onLinkWait      func(waiting bool)
+	freeSources     map[string]bool // modtypes.VLAN.FreeSources
+	WaitsForLink    bool            // a test waits for the port's link, which Stem restarted
 	Steps           []RunPlanStep
 	Current         int
 	Complete        int
@@ -271,7 +276,7 @@ func (s *Server) measureStep(
 			return nil, execErr
 		}
 		response := stepResponse(step, result.Verdict, result.Reason, measured(result.Data))
-		response.Criteria = result.Criteria
+		response.Criteria, response.VLAN = result.Criteria, result.VLAN
 		return response, execErr
 	}
 	return s.executeEachFrameSize(ctx, exec, plan, iface, step, runs)
@@ -306,7 +311,9 @@ type FrameSizeResult struct {
 	Note         string           `json:"note,omitempty"`
 	Verdict      modtypes.Verdict `json:"verdict"`
 	Reason       string           `json:"reason,omitempty"`
-	Data         any              `json:"data,omitempty"`
+	// VLAN is what became of the VLAN tag on the frames, whose size counts it.
+	VLAN *modtypes.TagResult `json:"vlan,omitempty"`
+	Data any                 `json:"data,omitempty"`
 }
 
 // frameRun is one execution of a step: a fixed frame size, or a mix.
@@ -383,6 +390,7 @@ func (r *frameSizeResults) add(run frameRun, result *modtypes.Result) {
 		FrameSize: run.size,
 		Verdict:   modtypes.OverallVerdict(result.Verdict),
 		Reason:    result.Reason,
+		VLAN:      result.VLAN,
 		Data:      measured(result.Data),
 	}
 	if run.mix != nil {
@@ -403,6 +411,11 @@ func (r *frameSizeResults) add(run frameRun, result *modtypes.Result) {
 func (r *frameSizeResults) response(step RunPlanStep) *TestResultResponse {
 	response := stepResponse(step, r.worst, r.reason, r.rows)
 	response.Criteria = r.criteria
+	tags := make([]*modtypes.TagResult, len(r.rows))
+	for i, row := range r.rows {
+		tags[i] = row.VLAN
+	}
+	response.VLAN = modtypes.CombineTags(tags...)
 	return response
 }
 
@@ -463,9 +476,9 @@ func stepFrameMix(step RunPlanStep) ([]modtypes.FrameMixEntry, string) {
 	}
 	switch {
 	case IsRFC2544Test(step.TestType) && step.Config.RFC2544 != nil:
-		return step.Config.RFC2544.Imix, "IMIX"
+		return step.Config.RFC2544.Imix, imixLabel
 	case IsServiceActivationTest(step.TestType) && step.Config.Y1564 != nil:
-		return step.Config.Y1564.Emix, "EMIX"
+		return step.Config.Y1564.Emix, emixLabel
 	default:
 		return nil, ""
 	}
@@ -485,6 +498,14 @@ func stepFrameRuns(step RunPlanStep) []frameRun {
 	return runs
 }
 
+// stepExecutions is stepFrameRuns, with the one run at the step's single size.
+func stepExecutions(step RunPlanStep) []frameRun {
+	if runs := stepFrameRuns(step); len(runs) > 0 {
+		return runs
+	}
+	return []frameRun{{}}
+}
+
 // moduleConfig builds the module's config for one execution. A run with
 // neither a size nor a mix leaves the step's own single size, or the module
 // default.
@@ -492,12 +513,15 @@ func (p *runPlan) moduleConfig(iface string, step RunPlanStep, run frameRun) *mo
 	cfg := convertToModuleConfig(iface, step.TestType, step.Config)
 	cfg.Peer = p.Peer
 	cfg.PeerPort = p.PeerPort
+	if p.tags != nil {
+		cfg.VLAN.Card, cfg.VLAN.OnWait, cfg.VLAN.FreeSources = p.tags, p.onLinkWait, p.freeSources
+	}
 	if run.size > 0 {
 		cfg.FrameSize = run.size
 	}
 	cfg.FrameMix = run.mix
 	if cfg.FrameSize == 0 {
-		cfg.FrameSize = usualFrameSize(step.TestType)
+		cfg.FrameSize = max(usualFrameSize(step.TestType), smallestFrameSize+cfg.VLAN.Bytes())
 	}
 	cfg.LinkBps = uint64(math.Round(p.Link.MbpsFor(wireFrameSize(step.TestType, cfg)) * bitsPerMegabit))
 	return cfg
@@ -562,12 +586,12 @@ func (s *Server) finishPlanStep(
 		var logCause string
 		if err != nil {
 			logCause = err.Error()
+			s.testError = onVLAN(classifyRunFailure(err), *step)
 			step.Error = stepFailureText(err)
-			s.testError = classifyRunFailure(err)
 		} else {
 			logCause = "test returned an unsuccessful result: " + result.Error
 			step.Error = result.Error
-			s.testError = classifyResultFailure(result.Verdict, result.Error)
+			s.testError = onVLAN(classifyResultFailure(result.Verdict, result.Error), *step)
 		}
 		for later := index + 1; later < len(s.runPlan.Steps); later++ {
 			s.runPlan.Steps[later].Status = stepSkipped
@@ -682,6 +706,7 @@ func (p *runPlan) describe(stats *Stats) {
 		return
 	}
 	stats.Phase = "Executing " + p.Steps[p.Current].TestType
+	stats.WaitingForLink = p.WaitsForLink
 	stats.ElapsedSeconds = int64(time.Since(p.StepStarted).Seconds())
 	if p.StepEstimateSec != nil {
 		remaining := max(0, *p.StepEstimateSec-stats.ElapsedSeconds)

@@ -516,6 +516,8 @@ components:
                     type: string
                 verdict:
                     type: string
+                vlan:
+                    $ref: '#/components/schemas/TagResult'
             required:
                 - frameSize
                 - verdict
@@ -890,6 +892,12 @@ components:
                     type: integer
                 targetRateMbps:
                     type: number
+                vlanId:
+                    type: integer
+                vlanPriority:
+                    type: integer
+                vlanSource:
+                    type: string
             required:
                 - targetRateMbps
                 - minRTTMs
@@ -916,6 +924,12 @@ components:
                     type: integer
                 targetRateMbps:
                     type: number
+                vlanId:
+                    type: integer
+                vlanPriority:
+                    type: integer
+                vlanSource:
+                    type: string
             type: object
         PathMarks:
             properties:
@@ -1067,6 +1081,12 @@ components:
                     type: integer
                 intervalMs:
                     type: integer
+                vlanId:
+                    type: integer
+                vlanPriority:
+                    type: integer
+                vlanSource:
+                    type: string
             required:
                 - frameSize
                 - count
@@ -1081,6 +1101,12 @@ components:
                     type: integer
                 intervalMs:
                     type: integer
+                vlanId:
+                    type: integer
+                vlanPriority:
+                    type: integer
+                vlanSource:
+                    type: string
             type: object
         RFC2544TestConfig:
             properties:
@@ -1102,6 +1128,12 @@ components:
                     type: number
                 trials:
                     type: integer
+                vlanId:
+                    type: integer
+                vlanPriority:
+                    type: integer
+                vlanSource:
+                    type: string
                 warmup:
                     type: integer
             required:
@@ -1133,6 +1165,12 @@ components:
                     type: number
                 trials:
                     type: integer
+                vlanId:
+                    type: integer
+                vlanPriority:
+                    type: integer
+                vlanSource:
+                    type: string
                 warmup:
                     type: integer
             type: object
@@ -1242,6 +1280,12 @@ components:
                     type: integer
                 frameSize:
                     type: integer
+                vlanId:
+                    type: integer
+                vlanPriority:
+                    type: integer
+                vlanSource:
+                    type: string
                 warmup:
                     type: integer
             required:
@@ -1259,6 +1303,12 @@ components:
                     type: integer
                 frameSize:
                     type: integer
+                vlanId:
+                    type: integer
+                vlanPriority:
+                    type: integer
+                vlanSource:
+                    type: string
                 warmup:
                     type: integer
             type: object
@@ -1782,6 +1832,8 @@ components:
                     type: string
                 uptime:
                     type: integer
+                waitingForLink:
+                    type: boolean
             required:
                 - packetsReceived
                 - packetsSent
@@ -1947,6 +1999,12 @@ components:
                     type: number
                 maxMeanDeviationNs:
                     type: integer
+                vlanId:
+                    type: integer
+                vlanPriority:
+                    type: integer
+                vlanSource:
+                    type: string
                 warmup:
                     type: integer
             required:
@@ -1970,8 +2028,46 @@ components:
                     type: number
                 maxMeanDeviationNs:
                     type: integer
+                vlanId:
+                    type: integer
+                vlanPriority:
+                    type: integer
+                vlanSource:
+                    type: string
                 warmup:
                     type: integer
+            type: object
+        Tag:
+            properties:
+                id:
+                    type: integer
+                priority:
+                    type: integer
+                service:
+                    type: boolean
+            required:
+                - id
+                - priority
+            type: object
+        TagResult:
+            properties:
+                cameBack:
+                    $ref: '#/components/schemas/Tag'
+                cameBackInner:
+                    $ref: '#/components/schemas/Tag'
+                changed:
+                    type: integer
+                compared:
+                    type: integer
+                limit:
+                    $ref: '#/components/schemas/Mark'
+                sent:
+                    $ref: '#/components/schemas/Tag'
+            required:
+                - sent
+                - compared
+                - changed
+                - limit
             type: object
         Target:
             additionalProperties: false
@@ -2100,6 +2196,8 @@ components:
                         - error
                         - notJudged
                     type: string
+                vlan:
+                    $ref: '#/components/schemas/TagResult'
             required:
                 - status
             type: object
@@ -2208,6 +2306,12 @@ components:
                     type: number
                 streamId:
                     type: integer
+                vlanId:
+                    type: integer
+                vlanPriority:
+                    type: integer
+                vlanSource:
+                    type: string
                 warmup:
                     type: integer
             required:
@@ -2228,6 +2332,12 @@ components:
                     type: number
                 streamId:
                     type: integer
+                vlanId:
+                    type: integer
+                vlanPriority:
+                    type: integer
+                vlanSource:
+                    type: string
                 warmup:
                     type: integer
             type: object
@@ -2470,6 +2580,12 @@ components:
                     type: integer
                 policing:
                     type: boolean
+                vlanId:
+                    type: integer
+                vlanPriority:
+                    type: integer
+                vlanSource:
+                    type: string
             required:
                 - cir
                 - configStepDuration
@@ -2509,6 +2625,12 @@ components:
                     type: integer
                 policing:
                     type: boolean
+                vlanId:
+                    type: integer
+                vlanPriority:
+                    type: integer
+                vlanSource:
+                    type: string
             type: object
     securitySchemes:
         ApiToken:
@@ -3438,7 +3560,7 @@ paths:
                 - Campaigns
         post:
             description: |-
-                Takes {deviceIds, interface, tests, startAt}: saved devices in the order to test them, and one plan, as POST /api/v1/test/start takes it. startAt is a time in the future, within a year; without it the campaign starts now. A campaign that cannot start within a minute of its time is missed, not run late. A planned campaign needs no browser and no session at its start, and signing out keeps it. It ends with the API token that planned it, and when the password is recovered or is changed with revokeApiTokens. Each device is probed first; one that does not answer is skipped and tried once more at the end. The verdict is a pass only if every device passed. While it runs, nothing else can start a test or the reflector, and an update waits. Refused while a test or the reflector is running, and while an update waits to be installed. rfc2889_broadcast and rfc6349_throughput are refused unless every device is paired. A device that was removed, moved or paired differently after the plan is not_run, with the reason, and so is a paired one whose reflector allows less than the plan sends. Needs a Pro license.
+                Takes {deviceIds, interface, tests, startAt}: saved devices in the order to test them, and one plan, as POST /api/v1/test/start takes it. startAt is a time in the future, within a year; without it the campaign starts now. A campaign that cannot start within a minute of its time is missed, not run late. A planned campaign needs no browser and no session at its start, and signing out keeps it. It ends with the API token that planned it, and when the password is recovered or is changed with revokeApiTokens. Each device is probed first, on the VLAN of the first test. If the tests name different VLANs, a device that is not on that one counts as not answering. One that does not answer is skipped and tried once more at the end. The verdict is a pass only if every device passed. While it runs, nothing else can start a test or the reflector, and an update waits. Refused while a test or the reflector is running, and while an update waits to be installed. rfc2889_broadcast and rfc6349_throughput are refused unless every device is paired. A device that was removed, moved or paired differently after the plan is not_run, with the reason, and so is a paired one whose reflector allows less than the plan sends. Needs a Pro license.
 
                 API tokens: scope `run`.
             operationId: postApiV1Campaigns

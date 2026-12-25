@@ -14,6 +14,7 @@ import { useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { useTestLink } from '../contexts/LinkSpeedContext';
 import { FRAME_SIZE_OPTIONS } from '../forms/frameSizes';
+import { useFrameSizeOptions, useTaggedSizes } from '../forms/taggedSizes';
 import { useConfigForm } from '../forms/useConfigForm';
 import { carriedMbps, shownMbps } from '../lib/linkLimits';
 import { hasGroupTests } from '../lib/testGroups';
@@ -43,6 +44,8 @@ export const defaultTrafficGenConfig: TrafficGenConfig = {
 // phone, so they are buttons that wrap.
 const RATE_PRESETS = [10, 25, 50, 75, 90, 100];
 
+const SIZE_FIELDS: 'frameSize'[] = ['frameSize'];
+
 interface TrafficGenConfigFormProps {
   config: TrafficGenConfig;
   setConfig: (config: TrafficGenConfig) => void;
@@ -61,6 +64,8 @@ export function TrafficGenConfigForm({
     config,
     setConfig,
   });
+  useTaggedSizes('TrafficGen', { form, config, setConfig, fields: SIZE_FIELDS });
+  const frameSizeOptions = useFrameSizeOptions(FRAME_SIZE_OPTIONS);
   const {
     register,
     control,
@@ -96,7 +101,7 @@ export function TrafficGenConfigForm({
               label={t('testConfig.trafficgen.traffic.frameSize')}
               hint={t('help:tooltips.testConfig.trafficgen.traffic.frameSizeHelp')}
               error={errors.frameSize?.message}
-              options={FRAME_SIZE_OPTIONS.map((option) => ({
+              options={frameSizeOptions.map((option) => ({
                 value: option.value,
                 label: t(`testConfig.common.${option.qualifier}`, { size: option.value }),
               }))}

@@ -13,6 +13,7 @@ export interface TestProgress {
   currentStep: number;
   stepsTotal: number;
   phase: string;
+  waitingForLink: boolean;
   elapsedSeconds: number;
   estimatedRemainingSeconds: number | null;
   steps: NonNullable<Stats['steps']>;
@@ -145,6 +146,15 @@ export function TestProgressBar({ progress }: TestProgressBarProps): ReactElemen
         </span>
         {determinate ? <span className="font-medium">{Math.round(percent)}%</span> : null}
       </div>
+      {progress.waitingForLink ? (
+        <p
+          role="status"
+          className="mt-inline text-xs text-text-muted"
+          data-testid="waiting-for-link"
+        >
+          {t('progress.waitingForLink')}
+        </p>
+      ) : null}
       {progress.steps.length > 0 ? (
         <ol
           className="mt-inline grid gap-tight text-xs"
@@ -177,6 +187,7 @@ export function useTestProgress(stats: Stats): TestProgress {
     currentStep: stats.currentStep ?? 0,
     stepsTotal: stats.stepsTotal ?? 0,
     phase: stats.phase ?? '',
+    waitingForLink: stats.waitingForLink ?? false,
     elapsedSeconds: stats.elapsedSeconds ?? 0,
     estimatedRemainingSeconds: stats.estimatedRemainingSeconds,
     steps: stats.steps ?? [],

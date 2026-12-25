@@ -3,7 +3,7 @@
 <!-- Translation of TEST_METHODS.md, sentence by sentence, for reports in Spanish.
      A native speaker has not checked it yet.
      It keeps the English names of the parts, which the report code reads.
-     English SHA-256: b320b419157bb8e926bde91156ba590a7df71e13961cf61fb523bd97b5761333 -->
+     English SHA-256: 472374ec108e170451a5730eb2e301bc9a479a926f1f639fe96e7ac9b58e4041 -->
 
 Qué envía cada prueba de Stem, qué mide y qué significa su resultado. El texto en
 inglés, `TEST_METHODS.md`, es el original.
@@ -24,6 +24,16 @@ inglés, `TEST_METHODS.md`, es el original.
   igual que la prueba. Demuestra quién respondió justo antes de la prueba, no durante ella.
 - **Frame size.** Incluye la secuencia de comprobación de trama. El preámbulo y la
   separación, 20 bytes por trama en la línea, se suman aparte.
+- **VLAN.** Todas las pruebas salvo `rfc6349_throughput` pueden enviar sus tramas con
+  una etiqueta 802.1Q: un ID de VLAN y una prioridad. Los tamaños de trama y las tasas
+  cuentan los 4 bytes de la etiqueta, así que la trama más pequeña es de 68 bytes y la
+  mayor estándar de 1522. La etiqueta de cada trama que vuelve se compara con la que
+  llevaba al enviarse. Una trama cuya etiqueta cambió o falta, o que volvió con una
+  segunda etiqueta, cuenta como recibida, no como perdida. Stem no sabe si el Reflector
+  devuelve las etiquetas sin cambios, así que la prueba queda entonces sin veredicto. No
+  dice en qué sentido cambió una etiqueta. Probado en enlaces virtuales, todavía no en
+  una tarjeta de red física. Una prueba sin etiqueta también cuenta las tramas que
+  vuelven con una, y no lo dice.
 - **Counting.** Cada trama lleva un número y se cuenta una sola vez, por muchas
   veces que vuelva.
 - **Rates.** Una tasa se calcula sobre el tiempo dedicado a enviar.

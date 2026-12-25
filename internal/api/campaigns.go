@@ -25,6 +25,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 	"github.com/MustardSeedNetworks/stem/internal/runstore"
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
+	"github.com/MustardSeedNetworks/stem/internal/vlantags"
 )
 
 const (
@@ -60,7 +61,8 @@ var (
 
 // activeCampaign is the campaign in progress.
 type activeCampaign struct {
-	id string
+	id   string
+	tags *vlantags.Hold
 	// end stops it, for the reason given. done is closed when it has let go of the
 	// runs and its end can be read.
 	end  context.CancelCauseFunc
@@ -126,9 +128,12 @@ func (s *Server) launchCampaign(run *campaignRun) (campaign.Campaign, error) {
 		return campaign.Campaign{}, storageError(err, "The campaign")
 	}
 	ctx, end := context.WithCancelCause(context.Background())
-	active := &activeCampaign{id: c.ID, end: end, done: make(chan struct{})}
+	active := &activeCampaign{id: c.ID, tags: s.vlanTags.Hold(), end: end, done: make(chan struct{})}
 	s.activeCampaign.Store(active)
-	run.c, run.release = c.Clone(), release
+	run.c, run.release = c.Clone(), func() {
+		active.tags.End()
+		release()
+	}
 
 	group := supervise.New(logging.WithComponentLogger(campaignWorker).With("campaignId", c.ID))
 	group.Add(campaignWorker, supervise.Fatal, func(context.Context) error {
@@ -282,11 +287,13 @@ func (r *campaignRun) visit(ctx context.Context, d *campaign.DeviceResult) error
 		r.settle(d, campaign.NotRun, modtypes.VerdictInconclusive, refusalText(err))
 		return nil
 	}
+	first := r.steps[0] // Asked the way its first test goes.
 	found, err := r.s.probeDevice(
 		ctx,
 		saved,
 		device.Target{Address: d.Address, Port: d.Port},
 		r.request.Interface,
+		first.Config.vlan(first.TestType),
 		r.by,
 	)
 	switch {

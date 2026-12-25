@@ -92,7 +92,7 @@ export function frameMixError(
     if (!Number.isInteger(size) || size < MIN_FRAME_MIX_SIZE || size > MAX_FRAME_MIX_SIZE) {
       return 'size';
     }
-    if (size < minSize) return minSize === MIN_EXTENDED_FRAME_SIZE ? 'emixSize' : 'size';
+    if (size < minSize) return minSize >= MIN_EXTENDED_FRAME_SIZE ? 'emixSize' : 'size';
     if (!Number.isInteger(weight) || weight < 1 || weight > MAX_FRAME_MIX_WEIGHT) return 'weight';
     if (seen.has(size)) return 'duplicate';
     seen.add(size);

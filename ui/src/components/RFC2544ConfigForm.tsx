@@ -15,6 +15,7 @@ import { useTranslation } from 'react-i18next';
 import { type FrameMixEntry, frameMixMean, supportsFrameMix } from '../forms/frameMix';
 import { FRAME_SIZE_OPTIONS } from '../forms/frameSizes';
 import { rfc2544Seconds } from '../forms/rfc2544Estimate';
+import { useFrameSizeOptions, useTaggedSizes } from '../forms/taggedSizes';
 import { anyUses } from '../forms/testSettings';
 import { useConfigForm } from '../forms/useConfigForm';
 import { testsInGroups } from '../lib/testGroups';
@@ -58,6 +59,8 @@ function frameLossLevels(stepSize: number): number {
   return stepSize > 0 ? Math.floor(90 / stepSize + 1e-6) + 1 : 0;
 }
 
+const SIZE_FIELDS: ('frameSizes' | 'imix')[] = ['frameSizes', 'imix'];
+
 interface RFC2544ConfigFormProps {
   config: RFC2544Config;
   setConfig: (config: RFC2544Config) => void;
@@ -78,6 +81,8 @@ export function RFC2544ConfigForm({
     setConfig,
     selectedTests: tests,
   });
+  useTaggedSizes('RFC2544', { form, config, setConfig, fields: SIZE_FIELDS });
+  const frameSizeOptions = useFrameSizeOptions(FRAME_SIZE_OPTIONS);
   const {
     register,
     control,
@@ -249,7 +254,7 @@ export function RFC2544ConfigForm({
         error={errors.frameSizes?.message}
       >
         <div className="grid grid-cols-2 gap-compact">
-          {FRAME_SIZE_OPTIONS.map((option) => (
+          {frameSizeOptions.map((option) => (
             <Checkbox
               key={option.value}
               data-testid={`rfc2544-frame-size-${option.value}`}

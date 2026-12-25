@@ -22,6 +22,7 @@ function progress(overrides: Partial<TestProgress> = {}): TestProgress {
     currentStep: 2,
     stepsTotal: 3,
     phase: 'Executing udp_probe',
+    waitingForLink: false,
     elapsedSeconds: 15,
     estimatedRemainingSeconds: 90,
     steps: [

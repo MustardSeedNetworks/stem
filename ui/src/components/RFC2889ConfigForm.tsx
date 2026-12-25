@@ -11,6 +11,7 @@ import type { ReactElement } from 'react';
 import { useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import type { FrameSizeOption } from '../forms/frameSizes';
+import { useFrameSizeOptions, useTaggedSizes } from '../forms/taggedSizes';
 import { useConfigForm } from '../forms/useConfigForm';
 import { hasGroupTests } from '../lib/testGroups';
 import { RFC2889ConfigSchema } from '../schemas/configs';
@@ -48,6 +49,8 @@ const FRAME_SIZE_OPTIONS: FrameSizeOption[] = [
   { value: 1518, qualifier: 'frameSizeMax' },
 ];
 
+const SIZE_FIELDS: 'frameSize'[] = ['frameSize'];
+
 interface RFC2889ConfigFormProps {
   config: RFC2889Config;
   setConfig: (config: RFC2889Config) => void;
@@ -66,6 +69,8 @@ export function RFC2889ConfigForm({
     config,
     setConfig,
   });
+  useTaggedSizes('RFC2889', { form, config, setConfig, fields: SIZE_FIELDS });
+  const frameSizeOptions = useFrameSizeOptions(FRAME_SIZE_OPTIONS);
   const {
     register,
     control,
@@ -127,7 +132,7 @@ export function RFC2889ConfigForm({
           label={t('testConfig.rfc2889.params.frameSize')}
           hint={t('help:tooltips.testConfig.rfc2889.params.frameSizeHelp')}
           error={errors.frameSize?.message}
-          options={FRAME_SIZE_OPTIONS.map((option) => ({
+          options={frameSizeOptions.map((option) => ({
             value: option.value,
             label: t(`testConfig.common.${option.qualifier}`, { size: option.value }),
           }))}

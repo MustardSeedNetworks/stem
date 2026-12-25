@@ -25,6 +25,7 @@ import { usedSettings } from '../forms/testSettings';
 import { type ApiError, failureFromResponse, toActionError } from '../lib/apiError';
 import { authFetch, useAuthStore } from '../stores/auth-store';
 import { type StopOutcome, useTestStore } from '../stores/test-store';
+import { useVlanStore, type VlanFields, vlanSettings } from '../stores/vlan-store';
 import {
   type InterfaceInfo,
   initialStats,
@@ -100,6 +101,7 @@ function mapStatsPayload(payload: Partial<Stats>): Stats {
     stepsComplete: Number(payload.stepsComplete ?? 0),
     stepsTotal: Number(payload.stepsTotal ?? 0),
     phase: payload.phase ?? '',
+    waitingForLink: payload.waitingForLink ?? false,
     elapsedSeconds: Number(payload.elapsedSeconds ?? 0),
     estimatedRemainingSeconds: payload.estimatedRemainingSeconds ?? null,
     reflectorPacketPath: payload.reflectorPacketPath,
@@ -170,6 +172,7 @@ export function buildTestConfig(
     probe: ProbeConfig;
     tsn: TSNConfig;
     trafficGen: TrafficGenConfig;
+    vlan?: VlanFields;
   },
 ): Record<string, unknown> | undefined {
   // By prefix: the name of the config block and what the operator set in it.
@@ -188,7 +191,8 @@ export function buildTestConfig(
 
   for (const [prefix, [name, config]] of Object.entries(blocks)) {
     if (testType.startsWith(prefix)) {
-      return { [name]: usedSettings(testType, config) };
+      const vlan = configs.vlan ? vlanSettings(configs.vlan) : {};
+      return { [name]: usedSettings(testType, { ...config, ...vlan }) };
     }
   }
 
@@ -401,6 +405,7 @@ export function useTestExecution(): UseTestExecution {
           probe: probeConfig,
           tsn: tsnConfig,
           trafficGen: trafficGenConfig,
+          vlan: useVlanStore.getState(),
         };
         const tests = testTypes.map((testType) => ({
           testType,

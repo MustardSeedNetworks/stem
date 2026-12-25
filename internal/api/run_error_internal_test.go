@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
+	"net/netip"
 	"strings"
 	"testing"
 
@@ -45,6 +47,17 @@ func TestClassifyRunFailure(t *testing.T) {
 			"peer switched off",
 			fmt.Errorf("configure measure dataplane: resolve next-hop MAC for 192.0.2.10: %w", dataplane.ErrNoNeighbor),
 			outcomeNoNeighbor.failure().Message, "switched on",
+		},
+		{
+			"address on the VLAN taken",
+			fmt.Errorf("use it on VLAN 100: %w", &dataplane.AddressTakenError{
+				Address: netip.MustParseAddr("192.0.2.9"), User: net.HardwareAddr{2, 0, 0, 0, 0, 9},
+			}),
+			"192.0.2.9 is already in use on the VLAN: 02:00:00:00:00:09", "VLAN interface",
+		},
+		{
+			"promiscuous mode refused", fmt.Errorf("%w: permission denied", dataplane.ErrNotPromiscuous),
+			outcomeNotPromiscuous.failure().Message, "VLAN interface",
 		},
 		{"nothing transmitted", dataplane.ErrY1564NothingTransmitted, outcomeNothingSent.failure().Message, "MTU"},
 		{

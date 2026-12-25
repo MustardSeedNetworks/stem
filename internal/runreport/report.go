@@ -103,6 +103,7 @@ type stepResult struct {
 	FarEndUnchecked bool                   `json:"farEndUnchecked"`
 	DeviceProven    bool                   `json:"deviceProven"`
 	PacketPath      *packetpath.PacketPath `json:"packetPath"`
+	VLAN            *modtypes.TagResult    `json:"vlan"`
 }
 
 // Build lays out the report of a stored run.

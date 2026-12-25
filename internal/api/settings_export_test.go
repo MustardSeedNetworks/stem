@@ -15,10 +15,7 @@ func ModuleConfigsForTest(step TestStepRequest) ([]*modtypes.TestConfig, error) 
 	if err = validateTestSettings(planned); err != nil {
 		return nil, err
 	}
-	runs := stepFrameRuns(planned)
-	if len(runs) == 0 {
-		runs = []frameRun{{}}
-	}
+	runs := stepExecutions(planned)
 	configs := make([]*modtypes.TestConfig, len(runs))
 	for i, run := range runs {
 		configs[i] = plan.moduleConfig("eth0", planned, run)

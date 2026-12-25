@@ -312,6 +312,9 @@ Defaults that matter, all visible in the run banner before traffic starts:
 | `--max-loss` | 0.0 | loss ratio a rate must stay under to pass |
 | `--warmup` | 2 | seconds discarded before measuring |
 | `--trials` | 3 | repetitions per frame size, for `rfc2544_back_to_back` and `rfc2544_system_recovery` |
+| `--vlan` | none | VLAN ID, 1 to 4094, for an 802.1Q tag on every test frame |
+| `--vlan-priority` | 0 | the priority (PCP) in that tag, 0 to 7 |
+| `--vlan-source` | none | this computer's IPv4 address in the VLAN, for a port without a VLAN interface |
 
 Several tests in one run, comma-separated, in order:
 
@@ -328,6 +331,49 @@ stem test -i eth0 --peer 192.0.2.10 -t y1564 --cir 100
 `--cir` is Mbps. The pass/fail thresholds are `--fd-threshold`
 (frame delay, ms, default 10), `--fdv-threshold` (delay variation, ms,
 default 5) and `--flr-threshold` (loss ratio, %, default 0.01).
+
+### Testing on a VLAN
+
+`--vlan` puts the test frames on a VLAN, and Stem compares the tag of each frame that
+comes back with the one it was sent with:
+
+```bash
+stem test -i eth0 --peer 192.0.2.10 -t y1564 --cir 100 --vlan 100 --vlan-priority 5 --vlan-source 192.0.2.9
+```
+
+Stem needs an address in the VLAN to find the reflector. If the port has a VLAN
+interface with an address, Stem uses that. Otherwise pass a free address of the VLAN's
+network with `--vlan-source`. These need the VLAN interface:
+
+- a reflector behind a router in that VLAN,
+- `rfc2889_broadcast`, which talks with the paired reflector while it runs.
+
+It has to be an 802.1Q interface. Stem does not use an 802.1ad one.
+
+With a VLAN interface, the system looks for the reflector. On a path that changes or
+removes the tags it then finds nobody, and the test ends without an answer. With
+`--vlan-source`, Stem looks for it and accepts the answer whatever its tag, so the test
+runs and shows what became of the tags.
+
+Before it uses the address you passed, Stem asks the VLAN once in a run whether something
+has it already, and stops with an error if anything answers. Without a VLAN interface,
+Stem also needs the system to let it receive every frame on the port, and stops if that
+is refused.
+
+Some network cards restart their link when Stem changes how they handle VLAN tags. Stem
+makes the change once for the whole run, and waits up to 40 seconds for the reflector to
+answer again before it sends the first test frame.
+
+`rfc6349_throughput` uses the computer's own TCP and takes no `--vlan`. Pass the VLAN
+interface with `-i` instead, such as `-i eth0.100`.
+
+A frame size counts the tag. The RFC 2544 ladder is then 68 to 1522 bytes, and Y.1564
+frames have at least 74 bytes.
+
+If the network card removes tags from received frames, Stem turns that off while a tagged
+test runs over XDP and turns it on again afterwards. If the card refuses, Stem uses
+AF_PACKET and says so in the result. All of this is proven on virtual links, not yet on a
+physical network card.
 
 ### Mixed frame sizes: IMIX and EMIX
 

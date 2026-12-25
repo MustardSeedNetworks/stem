@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-// The generator has no burst pacing, VLAN tagging or MAC override (stem#1744).
+// The generator has no burst pacing or MAC override (stem#1744).
 // A Custom Stream that asks for one must be refused, not run untagged and
 // unpaced while the request reads as though it was honoured.
 func TestCustomStreamRefusesSettingsTheGeneratorCannotApply(t *testing.T) {
@@ -22,8 +22,6 @@ func TestCustomStreamRefusesSettingsTheGeneratorCannotApply(t *testing.T) {
 		{"interBurstGapUs", "250"},
 		{"srcMac", `"00:11:22:33:44:55"`},
 		{"dstMac", `"66:77:88:99:aa:bb"`},
-		{"vlanId", "100"},
-		{"vlanPriority", "5"},
 	}
 
 	for _, tc := range cases {

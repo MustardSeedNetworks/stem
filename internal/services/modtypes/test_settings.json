@@ -1,19 +1,81 @@
 {
-  "rfc2544_throughput": ["frameSizes", "imix", "duration", "warmup", "resolution", "maxLoss"],
-  "rfc2544_latency": ["frameSizes", "imix", "duration", "warmup", "resolution", "maxLoss"],
-  "rfc2544_frame_loss": ["frameSizes", "duration", "warmup", "stepSize"],
-  "rfc2544_back_to_back": ["frameSizes", "trials"],
+  "rfc2544_throughput": [
+    "frameSizes",
+    "imix",
+    "duration",
+    "warmup",
+    "resolution",
+    "maxLoss",
+    "vlanId",
+    "vlanPriority",
+    "vlanSource"
+  ],
+  "rfc2544_latency": [
+    "frameSizes",
+    "imix",
+    "duration",
+    "warmup",
+    "resolution",
+    "maxLoss",
+    "vlanId",
+    "vlanPriority",
+    "vlanSource"
+  ],
+  "rfc2544_frame_loss": [
+    "frameSizes",
+    "duration",
+    "warmup",
+    "stepSize",
+    "vlanId",
+    "vlanPriority",
+    "vlanSource"
+  ],
+  "rfc2544_back_to_back": [
+    "frameSizes",
+    "trials",
+    "vlanId",
+    "vlanPriority",
+    "vlanSource"
+  ],
   "rfc2544_system_recovery": [
     "frameSizes",
     "duration",
     "warmup",
     "resolution",
     "maxLoss",
-    "trials"
+    "trials",
+    "vlanId",
+    "vlanPriority",
+    "vlanSource"
   ],
-  "rfc2544_reset": ["frameSizes", "duration", "warmup", "resolution", "maxLoss"],
-  "rfc2889_forwarding": ["frameSize", "duration", "warmup", "acceptableLoss"],
-  "rfc2889_broadcast": ["frameSize", "duration", "warmup", "acceptableLoss"],
+  "rfc2544_reset": [
+    "frameSizes",
+    "duration",
+    "warmup",
+    "resolution",
+    "maxLoss",
+    "vlanId",
+    "vlanPriority",
+    "vlanSource"
+  ],
+  "rfc2889_forwarding": [
+    "frameSize",
+    "duration",
+    "warmup",
+    "acceptableLoss",
+    "vlanId",
+    "vlanPriority",
+    "vlanSource"
+  ],
+  "rfc2889_broadcast": [
+    "frameSize",
+    "duration",
+    "warmup",
+    "acceptableLoss",
+    "vlanId",
+    "vlanPriority",
+    "vlanSource"
+  ],
   "pathcheck_throughput": [
     "targetRateMbps",
     "minRTTMs",
@@ -21,9 +83,20 @@
     "mss",
     "rwndSize",
     "parallelStreams",
-    "duration"
+    "duration",
+    "vlanId",
+    "vlanPriority",
+    "vlanSource"
   ],
-  "pathcheck_rtt": ["targetRateMbps", "minRTTMs", "maxRTTMs", "mss"],
+  "pathcheck_rtt": [
+    "targetRateMbps",
+    "minRTTMs",
+    "maxRTTMs",
+    "mss",
+    "vlanId",
+    "vlanPriority",
+    "vlanSource"
+  ],
   "rfc6349_throughput": [
     "bottleneckMbps",
     "streams",
@@ -42,7 +115,10 @@
     "emix",
     "eir",
     "policing",
-    "configStepDuration"
+    "configStepDuration",
+    "vlanId",
+    "vlanPriority",
+    "vlanSource"
   ],
   "y1564_perf": [
     "cir",
@@ -51,7 +127,10 @@
     "fdThreshold",
     "fdvThreshold",
     "emix",
-    "perfTestDuration"
+    "perfTestDuration",
+    "vlanId",
+    "vlanPriority",
+    "vlanSource"
   ],
   "y1564": [
     "cir",
@@ -63,7 +142,10 @@
     "eir",
     "policing",
     "configStepDuration",
-    "perfTestDuration"
+    "perfTestDuration",
+    "vlanId",
+    "vlanPriority",
+    "vlanSource"
   ],
   "mef_config": [
     "cir",
@@ -71,7 +153,10 @@
     "flrThreshold",
     "fdThreshold",
     "fdvThreshold",
-    "configStepDuration"
+    "configStepDuration",
+    "vlanId",
+    "vlanPriority",
+    "vlanSource"
   ],
   "mef_perf": [
     "cir",
@@ -79,7 +164,10 @@
     "flrThreshold",
     "fdThreshold",
     "fdvThreshold",
-    "perfTestDuration"
+    "perfTestDuration",
+    "vlanId",
+    "vlanPriority",
+    "vlanSource"
   ],
   "mef": [
     "cir",
@@ -88,7 +176,10 @@
     "fdThreshold",
     "fdvThreshold",
     "configStepDuration",
-    "perfTestDuration"
+    "perfTestDuration",
+    "vlanId",
+    "vlanPriority",
+    "vlanSource"
   ],
   "tsn_latency": [
     "duration",
@@ -96,8 +187,27 @@
     "frameSize",
     "maxLatencyNs",
     "maxMeanDeviationNs",
-    "maxLossPct"
+    "maxLossPct",
+    "vlanId",
+    "vlanPriority",
+    "vlanSource"
   ],
-  "udp_probe": ["frameSize", "count", "intervalMs"],
-  "custom_stream": ["frameSize", "ratePct", "duration", "warmup", "streamId"]
+  "udp_probe": [
+    "frameSize",
+    "count",
+    "intervalMs",
+    "vlanId",
+    "vlanPriority",
+    "vlanSource"
+  ],
+  "custom_stream": [
+    "frameSize",
+    "ratePct",
+    "duration",
+    "warmup",
+    "streamId",
+    "vlanId",
+    "vlanPriority",
+    "vlanSource"
+  ]
 }
