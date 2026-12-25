@@ -183,11 +183,7 @@ func prepareDaemon() (func(context.Context) error, error) {
 		return nil, fmt.Errorf("data directory: %w", err)
 	}
 	if err = securedir.Verify(dir, dataDirOptions()); err != nil {
-		return nil, fmt.Errorf(
-			"data directory %s is not private (%w); inspect it, then reinstall Stem with the MSI",
-			dir,
-			err,
-		)
+		return nil, fmt.Errorf("data directory %s is not private: %w", dir, err)
 	}
 	if err = os.Setenv("STEM_DATA_DIR", dir); err != nil {
 		return nil, fmt.Errorf("set data directory: %w", err)
