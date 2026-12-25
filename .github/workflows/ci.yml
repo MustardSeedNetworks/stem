@@ -1160,7 +1160,7 @@ jobs:
   # the service, firewall rule, data-directory ACL, certificate trust and
   # first-run link, repair it, upgrade it to a newer MSI, uninstall, and fail
   # unless the host is back as it was. Then the updater moves a real install to
-  # the next version and back. Then install it once more to drive the
+  # the next version and back. A second install drives the
   # service's own refusals. Scoped by
   # the windows_install filter; the merge queue runs it because changes forces
   # every filter true there. windows_install is not one of the shared
@@ -1170,21 +1170,42 @@ jobs:
   # The negative cases are the point as much as the happy path: a binary
   # outside Program Files must not become a SYSTEM service, and the service
   # must refuse a missing or tampered data directory.
-  windows-install:
-    name: Windows installer
+  windows-package:
+    name: Windows packages
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
     needs: [changes, build-ui]
     if: |
       always() &&
       fromJSON(needs.changes.outputs.filters).windows_install == 'true' &&
       needs.build-ui.result == 'success'
+    outputs:
+      installer-changed: ${{ steps.pins.outputs.changed }}
     env:
       EXPECTED_VERSION: 0.0.0-ci.${{ github.run_number }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      # A program that never answers waits out two fixed limits of the installer,
+      # four minutes. The case tests the shared package with a stand-in, so .github
+      # runs it every night, and this job only when that package's pin changes.
+      - name: Did the shared installer change
+        id: pins
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+        run: |
+          set -euo pipefail
+          pins() { grep -oE 'actions/windows-msi(-smoke)?@[0-9a-f]{40}' | sort -u; }
+          changed=false
+          if [ -n "$BASE" ]; then
+            old=$(gh api -H 'Accept: application/vnd.github.raw' "repos/$GITHUB_REPOSITORY/contents/.github/workflows/ci.yml?ref=$BASE" | pins)
+            [ "$old" = "$(pins <.github/workflows/ci.yml)" ] || changed=true
+          fi
+          echo "changed=$changed" | tee -a "$GITHUB_OUTPUT"
 
       - name: Set up Go
         uses: MustardSeedNetworks/.github/.github/actions/setup-go@c9e753a35c3b23facbd437c4254d2376d61ab961 # v1.40.0
@@ -1233,15 +1254,6 @@ jobs:
           # The step's exit code is the last native command's; that one was meant to fail.
           $global:LASTEXITCODE = 0
 
-      # A local account that is not an Administrator, to own things it should
-      # not. The password is generated here and never leaves the job.
-      - name: Create a non-admin test account
-        shell: pwsh
-        run: |
-          $pw = ConvertTo-SecureString ('Aa1!' + [guid]::NewGuid().ToString('N')) -AsPlainText -Force
-          New-LocalUser -Name ciuser -Password $pw | Out-Null
-          Add-LocalGroupMember -SID S-1-5-32-545 -Member ciuser
-
       # The inputs match release.yml's windows-msi job.
       - name: Build the MSI
         uses: MustardSeedNetworks/.github/.github/actions/windows-msi@c9e753a35c3b23facbd437c4254d2376d61ab961 # v1.40.0
@@ -1289,26 +1301,10 @@ jobs:
           icon: deploy/windows/stem.ico
           output: stem-newer.msi
 
-      - name: Install, check, uninstall
-        uses: MustardSeedNetworks/.github/.github/actions/windows-msi-smoke@c9e753a35c3b23facbd437c4254d2376d61ab961 # v1.40.0
-        with:
-          msi: stem-windows-amd64.msi
-          newer-msi: stem-newer.msi
-          product-name: Stem
-          binary-name: stem.exe
-          install-dir-name: Stem
-          data-dir-name: stem
-          service-name: Stem
-          port: '8444'
-          update-task-name: Stem Update
-          boot-task-name: Stem Update after start
-          shortcut-args: open
-          icon: 'true'
-
       # The in-place update against real packages: 0.0.1 is installed, updated to
       # 0.0.2 and taken back through roots pkg/update, and Windows has to list
       # the version that runs after every step (D-STEM-185).
-      - name: Build two versions of stem.exe to update between
+      - name: Build two versions of stem.exe to update between, and the test
         shell: bash
         env:
           CGO_ENABLED: '0'
@@ -1319,6 +1315,7 @@ jobs:
               -ldflags "-s -w -X github.com/MustardSeedNetworks/stem/internal/version.Version=${version}" \
               -o "update/${version}/stem.exe" ./cmd/stem
           done
+          go test -c -o update/updatepolicy.test.exe ./internal/updatepolicy
 
       - name: Build the MSI to update from
         uses: MustardSeedNetworks/.github/.github/actions/windows-msi@c9e753a35c3b23facbd437c4254d2376d61ab961 # v1.40.0
@@ -1366,16 +1363,74 @@ jobs:
           icon: deploy/windows/stem.ico
           output: stem-0.0.2.msi
 
+      - name: Hand the packages to the checks
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-packages
+          path: |
+            stem-*.msi
+            update/updatepolicy.test.exe
+          if-no-files-found: error
+          retention-days: 1
+
+  # Installing holds the whole machine, so what can run apart has its own.
+  windows-install:
+    name: Windows installer (${{ matrix.part }})
+    runs-on: windows-latest
+    timeout-minutes: 15
+    needs: [windows-package]
+    if: ${{ !cancelled() && needs.windows-package.result == 'success' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.windows-package.outputs.installer-changed == 'true' && '["install", "unfinished", "never"]' || '["install", "unfinished"]') }}
+    env:
+      EXPECTED_VERSION: 0.0.0-ci.${{ github.run_number }}
+    steps:
+      - name: Fetch the packages
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows-packages
+
+      - name: Install, check, uninstall
+        uses: MustardSeedNetworks/.github/.github/actions/windows-msi-smoke@c9e753a35c3b23facbd437c4254d2376d61ab961 # v1.40.0
+        with:
+          part: ${{ matrix.part }}
+          msi: stem-windows-amd64.msi
+          newer-msi: stem-newer.msi
+          product-name: Stem
+          binary-name: stem.exe
+          install-dir-name: Stem
+          data-dir-name: stem
+          service-name: Stem
+          port: '8444'
+          update-task-name: Stem Update
+          boot-task-name: Stem Update after start
+          shortcut-args: open
+          icon: 'true'
+
       - name: Update an installed release and take it back
+        if: matrix.part == 'unfinished'
         # Not pwsh: Windows PowerShell started from it inherits its module path
         # and then finds no Get-Package, which the test uninstalls with.
         shell: bash
         run: |
           STEM_TEST_MSI_OLDER="$(cygpath -aw stem-0.0.1.msi)" \
           STEM_TEST_MSI_NEWER="$(cygpath -aw stem-0.0.2.msi)" \
-            go test -count=1 -v -run TestUpdateReplacesTheInstalledPackage ./internal/updatepolicy
+            update/updatepolicy.test.exe -test.v -test.run TestUpdateReplacesTheInstalledPackage
+
+      # A local account that is not an Administrator, to own things it should
+      # not. The password is generated here and never leaves the job.
+      - name: Create a non-admin test account
+        if: matrix.part == 'install'
+        shell: pwsh
+        run: |
+          $pw = ConvertTo-SecureString ('Aa1!' + [guid]::NewGuid().ToString('N')) -AsPlainText -Force
+          New-LocalUser -Name ciuser -Password $pw | Out-Null
+          Add-LocalGroupMember -SID S-1-5-32-545 -Member ciuser
 
       - name: Install the MSI again and check the version
+        if: matrix.part == 'install'
         shell: pwsh
         run: |
           $msi = (Resolve-Path stem-windows-amd64.msi).Path
@@ -1399,6 +1454,7 @@ jobs:
       # console `stem setup` is documented for. Each command writes into the
       # service's data directory; the service must still start on it (#2377).
       - name: The service starts after administrator commands write its data
+        if: matrix.part == 'install'
         shell: pwsh
         run: |
           $stem = 'C:\Program Files\Stem\stem.exe'
@@ -1439,6 +1495,7 @@ jobs:
       # could read would cost the certificate browsers trust (#2503). The second
       # restore is the rebuilt host: the pair is gone.
       - name: Backup and restore from an administrator's console keep the certificate
+        if: matrix.part == 'install'
         shell: pwsh
         run: |
           $stem = 'C:\Program Files\Stem\stem.exe'
@@ -1503,6 +1560,7 @@ jobs:
       # The service fails closed too: it never creates or repairs the data
       # directory, it refuses to start on one it should not trust.
       - name: The service refuses a missing or tampered data directory
+        if: matrix.part == 'install'
         shell: pwsh
         run: |
           $stem = 'C:\Program Files\Stem\stem.exe'
@@ -1534,6 +1592,7 @@ jobs:
           $global:LASTEXITCODE = 0
 
       - name: Stop, start and remove
+        if: matrix.part == 'install'
         shell: pwsh
         run: |
           $stem = 'C:\Program Files\Stem\stem.exe'
@@ -1950,6 +2009,7 @@ jobs:
       - short-checks
       - build
       - darwin-compile-check
+      - windows-package
       - windows-install
       - e2e
       - e2e-dataplane
@@ -1976,7 +2036,7 @@ jobs:
           # PR, but in the queue every path filter is true, so a skip there means
           # a broken `if` and would let code land untested.
           if [ "$EVENT_NAME" = "merge_group" ]; then
-            for job in race e2e e2e-dataplane dataplane-root windows-install ui-visual; do
+            for job in race e2e e2e-dataplane dataplane-root windows-package windows-install ui-visual; do
               result=$(echo "$RESULTS" | jq -r --arg job "$job" '.[$job].result // "missing"')
               if [ "$result" != "success" ]; then
                 echo "::error::$job must succeed in the merge queue, got $result."
