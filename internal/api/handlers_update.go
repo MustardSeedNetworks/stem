@@ -68,7 +68,7 @@ func (s *Server) handleUpdateSettings(w http.ResponseWriter, r *http.Request) {
 	claims, _ := s.extractClaims(r)
 	logging.Info("update settings changed",
 		"event", "update.settings_changed", "user", claims.Username,
-		"mode", settings.Mode, "previous_mode", previous, "source", settings.SourceSpec())
+		"mode", settings.Mode, "previous_mode", previous, "source", settings.ShownSource())
 	s.writeUpdateState(w, r, http.StatusOK)
 }
 
@@ -293,7 +293,7 @@ func (s *Server) updateState() (UpdateState, error) {
 		return UpdateState{}, updateFileUnreadable(err)
 	}
 	state := UpdateState{
-		Settings:      UpdateSettings{Mode: mode, Source: settings.SourceSpec()},
+		Settings:      UpdateSettings{Mode: mode, Source: settings.ShownSource()},
 		Availability:  nil,
 		LastAttempt:   nil,
 		Rollback:      nil,

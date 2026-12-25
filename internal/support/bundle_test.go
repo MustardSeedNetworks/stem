@@ -14,6 +14,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -181,12 +182,106 @@ func TestBundleCarriesNoDeviceSecretInAnyForm(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	raw := code.Secret.Reveal()
-	list, err := json.Marshal([32]byte(raw))
-	if err != nil {
+	forms := secretForms(code.Secret.Reveal())
+	forms["pairing code"] = encoded
+	for name, form := range forms {
+		t.Run(name, func(t *testing.T) { requireScrubbed(t, dir, form) })
+	}
+}
+
+// The same holds for the setup code and the recovery token while they are valid,
+// also when somebody typed one without its dashes.
+func TestBundleCarriesNoOneTimeCodeInAnyForm(t *testing.T) {
+	dir := t.TempDir()
+	codes := map[string]string{
+		"setup/setup-code": "ABCDE-FGHJK-23456-MNPQR", "recovery/recovery-token": "STUVW-XYZ23-45678-9ABCD",
+	}
+	files := map[string]string{}
+	for name, code := range codes {
+		files[name] = code + "\n"
+	}
+	writeTree(t, dir, files)
+	for file, code := range codes {
+		forms := secretForms([]byte(code))
+		forms["no dashes"] = strings.ReplaceAll(code, "-", "")
+		for name, form := range forms {
+			t.Run(file+" "+name, func(t *testing.T) { requireScrubbed(t, dir, form) })
+		}
+	}
+}
+
+func TestBundleSaysWhichCodeItCouldNotRead(t *testing.T) {
+	unreadable := unreadableIn(t, map[string]string{"setup/setup-code/a-directory-in-its-place": ""})
+	if len(unreadable) != 1 || !strings.Contains(unreadable[0], "setup-code") {
+		t.Errorf("unreadable = %q", unreadable)
+	}
+}
+
+// One damaged pairing is named, without its content, and the intact one is not.
+func TestBundleSaysWhichPairingItCouldNotRead(t *testing.T) {
+	const secret = "damaged-pairing-secret"
+	unreadable := unreadableIn(t, map[string]string{
+		"session/devices/OSLO1.json":  `{"secret":"` + secret,
+		"session/devices/BERGEN.json": `{"secret":"intact-pairing-secret"}`,
+	})
+	if len(unreadable) != 1 || !strings.HasPrefix(unreadable[0], "session/devices/OSLO1.json: ") {
+		t.Errorf("unreadable = %q", unreadable)
+	}
+	if strings.Contains(strings.Join(unreadable, "\n"), secret) {
+		t.Errorf("SECURITY: the manifest carries the damaged pairing: %q", unreadable)
+	}
+}
+
+// unreadableIn returns what the manifest of a bundle of files says it could not read.
+func unreadableIn(t *testing.T, files map[string]string) []string {
+	t.Helper()
+	dir := t.TempDir()
+	writeTree(t, dir, files)
+	var archive bytes.Buffer
+	if err := support.WriteBundle(support.BundleOptions{DataDir: dir, Now: restoreTime()}, &archive); err != nil {
 		t.Fatal(err)
 	}
-	forms := map[string]string{
+	var manifest struct {
+		Unreadable []string `json:"unreadable"`
+	}
+	if err := json.Unmarshal([]byte(unpack(t, archive.Bytes())["manifest.json"]), &manifest); err != nil {
+		t.Fatal(err)
+	}
+	return manifest.Unreadable
+}
+
+// The harmless lines of a log and the fields of a status stay as they are.
+func TestBundleKeepsWhatIsNoCredential(t *testing.T) {
+	log := strings.Join([]string{
+		"commit aaebd8f2c1d3e4f5061728394a5b6c7d8e9f0a1b", "mac aa:bb:cc:dd:ee:ff",
+		"run 8f6f8712-bdd4-4ad7-a5b7-91f4d543dcd1", "frames=1518 rate=99.5 peer=192.0.2.10:3842",
+	}, "\n")
+	const status = `{"state":"running","version":"0.90.0","port":8444,"reachable":true}`
+	var archive bytes.Buffer
+	if err := support.WriteBundle(support.BundleOptions{
+		DataDir: bundleDataDir(t), Log: []byte(log), Status: []byte(status), Now: restoreTime(),
+	}, &archive); err != nil {
+		t.Fatal(err)
+	}
+	files := unpack(t, archive.Bytes())
+	if got := files["logs/stem.log"]; got != log {
+		t.Errorf("the log became %q", got)
+	}
+	var got, want map[string]any
+	if err := json.Unmarshal([]byte(files["status.json"]), &got); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal([]byte(status), &want); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("status.json became %s", files["status.json"])
+	}
+}
+
+// secretForms are the ways a log line can hold a secret without naming it.
+func secretForms(raw []byte) map[string]string {
+	return map[string]string{
 		"bytes":              string(raw),
 		"quoted":             fmt.Sprintf("%q", raw),
 		"base64":             base64.StdEncoding.EncodeToString(raw),
@@ -196,11 +291,7 @@ func TestBundleCarriesNoDeviceSecretInAnyForm(t *testing.T) {
 		"hex":                hex.EncodeToString(raw),
 		"upper-case hex":     fmt.Sprintf("%X", raw),
 		"numbers":            fmt.Sprintf("%d", raw),
-		"JSON numbers":       string(list),
-		"pairing code":       encoded,
-	}
-	for name, form := range forms {
-		t.Run(name, func(t *testing.T) { requireScrubbed(t, dir, form) })
+		"JSON numbers":       strings.ReplaceAll(fmt.Sprintf("%d", raw), " ", ","),
 	}
 }
 

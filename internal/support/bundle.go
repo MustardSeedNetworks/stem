@@ -3,8 +3,6 @@
 package support
 
 import (
-	"encoding/base64"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -12,6 +10,7 @@ import (
 	"io/fs"
 	"os"
 	"path"
+	"path/filepath"
 	"runtime"
 	"slices"
 	"strings"
@@ -74,8 +73,12 @@ type settingsFile struct {
 
 // secretFiles are read only so their contents can be scrubbed out of the log by
 // value. They are never written to the bundle.
-func secretFiles() []string {
-	return []string{license.FileName, "setup/setup-code", "recovery/recovery-token"}
+func secretFiles(dataDir string) []string {
+	return []string{
+		filepath.Join(dataDir, license.FileName),
+		filepath.Join(dataDir, "setup", "setup-code"),
+		filepath.Join(dataDir, "recovery", "recovery-token"),
+	}
 }
 
 // inventoryNames are listed in the manifest by name and size.
@@ -144,7 +147,13 @@ func collect(bundle *supportbundle.Bundle, options BundleOptions) error {
 		summary.Unreadable = append(summary.Unreadable, "data directory: "+err.Error())
 	} else {
 		defer func() { _ = root.Close() }()
-		bundle.Secrets(secretFileValues(root)...)
+		// SecretFiles reads by path and not through root: what it returns is only
+		// scrubbed for, never written.
+		secrets, secretsErr := supportbundle.SecretFiles(secretFiles(options.DataDir)...)
+		if secretsErr != nil {
+			summary.Unreadable = append(summary.Unreadable, secretsErr.Error())
+		}
+		bundle.Secrets(secrets...)
 		summary.StateFiles = inventory(root)
 		summary.Certificates = certificateNames(root)
 		paired, pairedErr := devicePairings(root)
@@ -152,24 +161,12 @@ func collect(bundle *supportbundle.Bundle, options BundleOptions) error {
 			summary.Unreadable = append(summary.Unreadable, pairing.DevicesDir+": "+pairedErr.Error())
 		}
 		summary.PairedDevices = len(paired)
-		bundle.Secrets(devicePairingSecrets(root, paired)...)
+		pairingSecrets, unreadable := devicePairingSecrets(root, paired)
+		bundle.Secrets(pairingSecrets...)
+		summary.Unreadable = append(summary.Unreadable, unreadable...)
 
-		for _, file := range settingsFiles() {
-			redacted, removed, redactErr := redactSettings(root, file.name, file.everyString)
-			switch {
-			case errors.Is(redactErr, fs.ErrNotExist):
-				continue
-			case redactErr != nil:
-				summary.Unreadable = append(summary.Unreadable, file.name+": "+redactErr.Error())
-				continue
-			}
-			bundle.Secrets(removed...)
-			if addErr := bundle.Add(
-				path.Join("state", strings.TrimPrefix(file.name, ".")),
-				string(redacted),
-			); addErr != nil {
-				return addErr
-			}
+		if err = addSettings(bundle, root, &summary); err != nil {
+			return err
 		}
 	}
 
@@ -184,12 +181,35 @@ func collect(bundle *supportbundle.Bundle, options BundleOptions) error {
 		return addErr
 	}
 	if len(options.Status) > 0 {
-		if addErr := bundle.Add("status.json", scrubShapes(string(options.Status))); addErr != nil {
+		if addErr := bundle.Add("status.json", string(options.Status)); addErr != nil {
 			return addErr
 		}
 	}
 	if len(options.Log) > 0 {
-		return bundle.Add("logs/stem.log", scrubShapes(string(options.Log)))
+		return bundle.Add("logs/stem.log", string(options.Log))
+	}
+	return nil
+}
+
+// addSettings adds the settings files, redacted, and notes in summary each one
+// that cannot be carried.
+func addSettings(bundle *supportbundle.Bundle, root *os.Root, summary *manifest) error {
+	for _, file := range settingsFiles() {
+		redacted, removed, redactErr := redactSettings(root, file.name, file.everyString)
+		switch {
+		case errors.Is(redactErr, fs.ErrNotExist):
+			continue
+		case redactErr != nil:
+			summary.Unreadable = append(summary.Unreadable, file.name+": "+redactErr.Error())
+			continue
+		}
+		bundle.Secrets(removed...)
+		if addErr := bundle.Add(
+			path.Join("state", strings.TrimPrefix(file.name, ".")),
+			string(redacted),
+		); addErr != nil {
+			return addErr
+		}
 	}
 	return nil
 }
@@ -210,48 +230,20 @@ func redactSettings(root *os.Root, name string, everyString bool) ([]byte, []str
 	return redacted, removed, nil
 }
 
-// secretFileValues returns the contents of the files that are secrets in
-// themselves, to be scrubbed from the log by value.
-func secretFileValues(root *os.Root) []string {
-	var values []string
-	for _, name := range secretFiles() {
-		if data, err := root.ReadFile(name); err == nil {
-			values = append(values, strings.TrimSpace(string(data)))
-		}
-	}
-	return values
-}
-
-// devicePairingSecrets returns the secret of each device's pairing in every form
-// that text could hold it in.
-func devicePairingSecrets(root *os.Root, names []string) []string {
-	var secrets []string
+// devicePairingSecrets returns the secret of each device's pairing, and the name
+// and reason of each pairing it could not read: the bundle was not searched for
+// the secret in that one.
+func devicePairingSecrets(root *os.Root, names []string) ([]string, []string) {
+	var secrets, unreadable []string
 	for _, name := range names {
 		_, removed, err := redactSettings(root, name, false)
 		if err != nil {
+			unreadable = append(unreadable, name+": "+err.Error())
 			continue
 		}
-		for _, secret := range removed {
-			secrets = append(secrets, secret)
-			if raw, decodeErr := base64.StdEncoding.DecodeString(secret); decodeErr == nil {
-				secrets = append(secrets, byteForms(raw)...)
-			}
-		}
+		secrets = append(secrets, removed...)
 	}
-	return secrets
-}
-
-// byteForms are the ways to write a value that is bytes: itself, base64 with each
-// alphabet and without padding, hexadecimal, and lists of numbers.
-func byteForms(raw []byte) []string {
-	numbers := fmt.Sprintf("%d", raw)
-	return []string{
-		string(raw),
-		base64.StdEncoding.EncodeToString(raw), base64.RawStdEncoding.EncodeToString(raw),
-		base64.URLEncoding.EncodeToString(raw), base64.RawURLEncoding.EncodeToString(raw),
-		hex.EncodeToString(raw), strings.ToUpper(hex.EncodeToString(raw)),
-		numbers, strings.ReplaceAll(numbers, " ", ","),
-	}
+	return secrets, unreadable
 }
 
 // inventory lists the state files present, by name, size and mode.
