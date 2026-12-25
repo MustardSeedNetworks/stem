@@ -32,6 +32,12 @@ interface ModuleGateProps {
   children: ReactNode;
 }
 
+/** The two commands in the texts below. */
+const codeTags = {
+  code: <code className="mx-1 rounded bg-surface-sunken px-1" />,
+  code2: <code className="ml-1 rounded bg-surface-sunken px-1" />,
+};
+
 export function ModuleGate({ path, children }: ModuleGateProps): ReactElement {
   const { hasFeature, loading, status } = useLicense();
   const { t } = useTranslation('common');
@@ -58,20 +64,13 @@ export function ModuleGate({ path, children }: ModuleGateProps): ReactElement {
         >
           <p>{t(`license.gated.modules.${i18nKey}.pitch`)}</p>
           <p className="mt-1 text-xs">
-            {status.term === 'expired' ? (
-              t('license.notice.renew')
-            ) : (
-              <Trans
-                i18nKey={
-                  status.trialAvailable ? 'license.gated.actions' : 'license.gated.keyAction'
-                }
-                ns="common"
-                components={{
-                  code: <code className="mx-1 rounded bg-surface-sunken px-1" />,
-                  code2: <code className="ml-1 rounded bg-surface-sunken px-1" />,
-                }}
-              />
-            )}
+            {status.term === 'expired' ? t('license.notice.renew') : null}
+            {status.term !== 'expired' && status.trialAvailable ? (
+              <Trans i18nKey="license.gated.actions" ns="common" components={codeTags} />
+            ) : null}
+            {status.term !== 'expired' && !status.trialAvailable ? (
+              <Trans i18nKey="license.gated.keyAction" ns="common" components={codeTags} />
+            ) : null}
           </p>
         </Alert>
       </div>
