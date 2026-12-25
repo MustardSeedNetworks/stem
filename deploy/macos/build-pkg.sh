@@ -145,6 +145,7 @@ fi
 log_step "4/6 Preparing installation scripts..."
 cp "$SCRIPT_DIR/scripts/preinstall" "$BUILD_DIR/scripts/"
 cp "$SCRIPT_DIR/scripts/postinstall" "$BUILD_DIR/scripts/"
+cp "$REPO_ROOT/deploy/launchd/launchd-jobs.sh" "$BUILD_DIR/scripts/"
 chmod 755 "$BUILD_DIR/scripts/preinstall"
 chmod 755 "$BUILD_DIR/scripts/postinstall"
 
@@ -169,11 +170,13 @@ pkgbuild \
 # The "Trust Stem's certificate" choice: no payload, only the script that runs
 # `stem install-ca`. Like the choice below it sits after the component in
 # distribution.xml, so the binary is in place and the service has been started.
+mkdir -p "$BUILD_DIR/trust-scripts"
+cp "$SCRIPT_DIR/trust-scripts/postinstall" "$REPO_ROOT/deploy/launchd/launchd-jobs.sh" "$BUILD_DIR/trust-scripts/"
 pkgbuild \
     --nopayload \
     --identifier "$PKG_ID.trust.pkg" \
     --version "$VERSION" \
-    --scripts "$SCRIPT_DIR/trust-scripts" \
+    --scripts "$BUILD_DIR/trust-scripts" \
     "$BUILD_DIR/stem-trust.pkg"
 
 # The "Automatic updates" choice: no payload, only the script that turns the
@@ -189,11 +192,13 @@ pkgbuild \
 # The hidden "Open the setup page" choice, always installed and last: no
 # payload, only the script that opens the first-run page in the console user's
 # browser once the service runs and its certificate is trusted.
+mkdir -p "$BUILD_DIR/open-scripts"
+cp "$SCRIPT_DIR/open-scripts/postinstall" "$REPO_ROOT/deploy/launchd/launchd-jobs.sh" "$BUILD_DIR/open-scripts/"
 pkgbuild \
     --nopayload \
     --identifier "$PKG_ID.open-setup.pkg" \
     --version "$VERSION" \
-    --scripts "$SCRIPT_DIR/open-scripts" \
+    --scripts "$BUILD_DIR/open-scripts" \
     "$BUILD_DIR/stem-open-setup.pkg"
 
 # Create distribution.xml with version substituted

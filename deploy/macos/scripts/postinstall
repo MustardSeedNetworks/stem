@@ -12,7 +12,6 @@ set -e
 
 INSTALL_DIR="/usr/local/stem"
 DAEMON_PLIST="/Library/LaunchDaemons/com.stem.plist"
-UPDATE_PLIST="/Library/LaunchDaemons/com.stem.update.plist"
 
 log() {
     /usr/bin/logger -t "stem-installer" "$1"
@@ -57,28 +56,24 @@ for label in com.stem.update com.stem.update-boot; do
     install -S -m 644 -o root -g wheel "$INSTALL_DIR/launchd/$label.plist" "/Library/LaunchDaemons/$label.plist"
 done
 
-# preinstall booted it out; this covers a package installed straight over a
-# daemon that was loaded some other way.
-launchctl bootout system/com.stem 2>/dev/null || true
 # Clear the setup-code directory so the service creates it afresh, owned and
 # locked down as it requires, even after an earlier manual run left it wrong.
 "$INSTALL_DIR/stem" setup reset >/dev/null || true
-launchctl bootstrap system "$DAEMON_PLIST"
-# During an update this job is the updater (see preinstall), so a loaded one is
-# left alone. A plist that changed takes effect at the next restart.
-if ! launchctl print system/com.stem.update >/dev/null 2>&1; then
-    launchctl bootstrap system "$UPDATE_PLIST"
-fi
-# com.stem.update-boot is not loaded here: it would run at once, in the middle of
-# this installation. launchd loads it at the next restart.
 
-sleep 3
+PRODUCT=stem
+# shellcheck source=deploy/launchd/launchd-jobs.sh
+. "$(dirname "$0")/launchd-jobs.sh"
+start_jobs || exit 1
 
-if pgrep -f "$INSTALL_DIR/stem web" >/dev/null; then
-    log "Stem installation successful - service is running"
-else
-    log "Warning: service loaded but the process is not running"
-    log "Check logs: $INSTALL_DIR/logs/stem.error.log"
+if [[ "$SERVICE_WANTED" == yes ]]; then
+    sleep 3
+
+    if pgrep -f "$INSTALL_DIR/stem web" >/dev/null; then
+        log "Stem installation successful - service is running"
+    else
+        log "Warning: service loaded but the process is not running"
+        log "Check logs: $INSTALL_DIR/logs/stem.error.log"
+    fi
 fi
 
 log "Post-install complete"
