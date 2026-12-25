@@ -50,7 +50,7 @@ type testCmdFlags struct {
 	fdThreshold   float64
 	fdvThreshold  float64
 	flrThreshold  float64
-	vlan          api.VLANSettings
+	marks         api.MarkSettings
 	jsonOutput    bool
 	csvOutput     bool
 }
@@ -140,8 +140,8 @@ func parseTestFlags(args []string) (*testCmdFlags, error) {
 		"Frame Loss Rate threshold (%)",
 	)
 
-	var vlan api.VLANSettings
-	vlanFlags(fs, &vlan)
+	var marks api.MarkSettings
+	markFlags(fs, &marks)
 
 	// Output format.
 	jsonOutput := fs.Bool("json", false, "Output results in JSON")
@@ -186,7 +186,7 @@ func parseTestFlags(args []string) (*testCmdFlags, error) {
 		fdThreshold:   *fdThreshold,
 		fdvThreshold:  *fdvThreshold,
 		flrThreshold:  *flrThreshold,
-		vlan:          vlan,
+		marks:         marks,
 		jsonOutput:    *jsonOutput,
 		csvOutput:     *csvOutput,
 	}
@@ -258,12 +258,12 @@ func buildStartRequest(
 	steps := make([]api.TestStepRequest, 0, len(tests))
 	for _, testType := range tests {
 		config := stepConfig(flags, testType, frameSizes, seconds)
-		if flags.vlan != (api.VLANSettings{}) {
-			var tagged bool
-			if config, tagged = config.OnVLAN(testType, flags.vlan); !tagged {
+		if flags.marks != (api.MarkSettings{}) {
+			var marked bool
+			if config, marked = config.WithMarks(testType, flags.marks); !marked {
 				return api.TestStartRequest{}, fmt.Errorf(
-					"%s uses this computer's own TCP, which Stem cannot put on a VLAN\n"+
-						"Next step: leave --vlan out and pass a VLAN interface with -i",
+					"%s uses this computer's own TCP, which Stem cannot put on a VLAN or mark with a DSCP value\n"+
+						"Next step: leave --vlan and --dscp out. For a VLAN, pass its interface with -i",
 					testType,
 				)
 			}

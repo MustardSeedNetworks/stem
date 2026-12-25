@@ -314,6 +314,8 @@ TEST OPTIONS:
                        frame sizes count the tag
     --vlan-priority    Priority (PCP) in the tag, 0 to 7 (default: 0)
     --vlan-source      This computer's IPv4 address in the VLAN, if the port has no VLAN interface
+    --dscp             DSCP value, 0 to 63, for the IPv4 header of every test frame; Stem compares it
+                       with the one that comes back (default: 0, and nothing is compared)
     --resolution       Binary search resolution %% (default: 0.1)
     --max-loss         Maximum acceptable loss %% (default: 0.0)
     --warmup           Warmup period in seconds (default: 2)

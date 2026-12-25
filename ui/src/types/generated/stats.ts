@@ -53,6 +53,7 @@ export interface RFC2544TestConfig {
   vlanId?: number;
   vlanPriority?: number;
   vlanSource?: string;
+  dscp?: number;
   duration: number;
   frameSizes?: number[];
   imix?: FrameMixEntry[];
@@ -70,6 +71,7 @@ export interface RFC2889TestConfig {
   vlanId?: number;
   vlanPriority?: number;
   vlanSource?: string;
+  dscp?: number;
   frameSize: number;
   duration: number;
   warmup: number;
@@ -79,6 +81,7 @@ export interface PathCheckTestConfig {
   vlanId?: number;
   vlanPriority?: number;
   vlanSource?: string;
+  dscp?: number;
   targetRateMbps: number;
   minRTTMs: number;
   maxRTTMs: number;
@@ -100,6 +103,7 @@ export interface Y1564TestConfig {
   vlanId?: number;
   vlanPriority?: number;
   vlanSource?: string;
+  dscp?: number;
   cir: number;
   eir?: number;
   policing?: boolean;
@@ -117,6 +121,7 @@ export interface ProbeTestConfig {
   vlanId?: number;
   vlanPriority?: number;
   vlanSource?: string;
+  dscp?: number;
   frameSize: number;
   count: number;
   intervalMs: number;
@@ -125,6 +130,7 @@ export interface TSNTestConfig {
   vlanId?: number;
   vlanPriority?: number;
   vlanSource?: string;
+  dscp?: number;
   duration: number;
   warmup: number;
   frameSize: number;
@@ -136,6 +142,7 @@ export interface TrafficGenTestConfig {
   vlanId?: number;
   vlanPriority?: number;
   vlanSource?: string;
+  dscp?: number;
   frameSize: number;
   ratePct: number;
   duration: number;
@@ -152,6 +159,7 @@ export interface TestResultResponse {
   criteria?: Criteria;
   data?: unknown;
   vlan?: TagResult;
+  dscp?: DSCPResult;
   suiteId?: string;
   steps?: RunPlanStep[];
   startedAt?: string;
@@ -184,6 +192,17 @@ export interface Tag {
 export interface Mark {
   state: string;
   reason?: string;
+}
+export interface DSCPResult {
+  sent: number;
+  compared: number;
+  changed: number;
+  cameBack?: DSCPCount[];
+  limit: Mark;
+}
+export interface DSCPCount {
+  value: number;
+  frames: number;
 }
 export interface PacketPath {
   path: 'xdp' | 'af_packet' | 'none';

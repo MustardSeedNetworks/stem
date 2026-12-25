@@ -79,7 +79,7 @@ func (t *texts) step(stored step) ([]section, error) {
 	}
 	rows, gaps := t.measurements(stored)
 	verdict, reason := stored.concluded()
-	if verdict == modtypes.VerdictPass && (stored.Status != statusPassed || !stored.keptTag()) {
+	if verdict == modtypes.VerdictPass && (stored.Status != statusPassed || !stored.keptMarks()) {
 		return nil, ErrInconsistent
 	}
 	pages := make([]*page, 0, len(phases))
@@ -133,9 +133,14 @@ func (s step) concluded() (modtypes.Verdict, string) {
 
 func (s step) linkFell() bool { return s.Result != nil && s.Result.LinkFell }
 
-// keptTag says that the frames, if they had a VLAN tag, came back with it.
-func (s step) keptTag() bool {
-	return s.Result == nil || s.Result.VLAN == nil || s.Result.VLAN.Limit.State == modtypes.Met
+// keptMarks says that the frames came back with the VLAN tag and the DSCP value that they
+// were given, if any.
+func (s step) keptMarks() bool {
+	if s.Result == nil {
+		return true
+	}
+	tag, dscp := s.Result.VLAN, s.Result.DSCP
+	return (tag == nil || tag.Limit.State == modtypes.Met) && (dscp == nil || dscp.Limit.State == modtypes.Met)
 }
 
 func lowerFirst(text string) string {
@@ -156,6 +161,9 @@ func (p *page) describe(phase phase, stored step) {
 	}
 	if stored.Result != nil && stored.Result.VLAN != nil {
 		p.field("field.vlan", p.say("vlan.sent", "tag", p.tag(stored.Result.VLAN.Sent)))
+	}
+	if stored.Result != nil && stored.Result.DSCP != nil {
+		p.field("field.dscp", p.say("dscp.sent", "value", strconv.Itoa(int(stored.Result.DSCP.Sent))))
 	}
 	if names := p.gapNames(); names != "" && stored.Status != statusSkipped {
 		p.field("field.noResult", names)
@@ -203,8 +211,8 @@ func (p *page) fill(phase phase, stored step, rows []row, previous modtypes.Verd
 			return err
 		}
 	}
-	if stored.Result != nil && stored.Result.VLAN != nil {
-		p.vlan(*stored.Result.VLAN)
+	if stored.Result != nil {
+		p.marks(*stored.Result)
 	}
 	// The verdict of a step with two phases does not say which of them it is
 	// about, so each is judged on its own measurements. An error is about both:
@@ -221,6 +229,16 @@ func (p *page) fill(phase phase, stored step, rows []row, previous modtypes.Verd
 	}
 	p.conclude(verdict, reason)
 	return nil
+}
+
+// marks writes the tag and the DSCP value of the frames, where the run set them.
+func (p *page) marks(result stepResult) {
+	if result.VLAN != nil {
+		p.vlan(*result.VLAN)
+	}
+	if result.DSCP != nil {
+		p.dscp(*result.DSCP)
+	}
 }
 
 // concludePartly gives its verdict to a phase that did not run at every frame

@@ -45,7 +45,7 @@ func renderSteps(steps []api.RunPlanStep) {
 			if step.Result.FarEndUnchecked {
 				_, _ = fmt.Fprintf(os.Stdout, "  %-28s %s\n", "note", "The far end's link speed was not checked.")
 			}
-			for _, leaf := range tagFields(step.Result.VLAN) {
+			for _, leaf := range markFields(step.Result) {
 				_, _ = fmt.Fprintf(os.Stdout, "  %-28s %s\n", leaf.key, leaf.value)
 			}
 			renderResult(step.Result.Data)
@@ -78,7 +78,7 @@ func stepRows(steps []api.RunPlanStep) []any {
 
 func stepRow(step api.RunPlanStep, measurement map[string]any) map[string]any {
 	row := map[string]any{"testType": step.TestType, "status": step.Status}
-	// A frame size's row says its own verdict and reason, and what became of the VLAN tag
+	// A frame size's row says its own verdict and reason, and what became of the marks
 	// on its own frames.
 	_, ownVerdict := measurement["verdict"]
 	if !ownVerdict {
@@ -91,8 +91,10 @@ func stepRow(step api.RunPlanStep, measurement map[string]any) map[string]any {
 		for name, limit := range step.Result.Criteria {
 			row[criteriaPrefix+name] = limit
 		}
-		if _, ownTag := measurement["vlan"]; !ownTag {
-			for _, leaf := range tagFields(step.Result.VLAN) {
+		_, ownTag := measurement["vlan"]
+		_, ownDSCP := measurement["dscp"]
+		if !ownTag && !ownDSCP {
+			for _, leaf := range markFields(step.Result) {
 				row[leaf.key] = leaf.value
 			}
 		}
@@ -164,6 +166,33 @@ func renderCSV(data any) {
 		}
 		_, _ = fmt.Fprintln(os.Stdout, strings.Join(values, ","))
 	}
+}
+
+// markFields is what became of the VLAN tag and the DSCP value of a step's frames.
+func markFields(result *api.TestResultResponse) []field {
+	return append(tagFields(result.VLAN), dscpFields(result.DSCP)...)
+}
+
+// dscpFields is what became of the DSCP value, named as in a frame size's row.
+func dscpFields(dscp *modtypes.DSCPResult) []field {
+	if dscp == nil {
+		return nil
+	}
+	fields := []field{
+		{"dscp.sent", strconv.Itoa(int(dscp.Sent))},
+		{"dscp.compared", strconv.FormatUint(dscp.Compared, 10)},
+		{"dscp.changed", strconv.FormatUint(dscp.Changed, 10)},
+		{"dscp.limit.state", string(dscp.Limit.State)},
+	}
+	for i, back := range dscp.CameBack {
+		name := fmt.Sprintf("dscp.cameBack[%d]", i)
+		fields = append(fields, field{name + ".value", strconv.Itoa(int(back.Value))},
+			field{name + ".frames", strconv.FormatUint(back.Frames, 10)})
+	}
+	if dscp.Limit.Reason != "" {
+		fields = append(fields, field{"dscp.limit.reason", string(dscp.Limit.Reason)})
+	}
+	return fields
 }
 
 // tagFields is what became of the VLAN tag, named as in a frame size's row.

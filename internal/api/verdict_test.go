@@ -31,7 +31,7 @@ type scriptedDataplane struct {
 	err         error
 	// given is everything the executor handed the dataplane, in order.
 	given []any
-	tags  modtypes.TagsSeen
+	marks modtypes.MarksSeen
 
 	// started and cancelled make a runner wait to be stopped, when set.
 	started, cancelled  chan struct{}
@@ -73,7 +73,7 @@ func (d *scriptedDataplane) SetFrameMix(mix []modtypes.FrameMixEntry) {
 
 func (*scriptedDataplane) Close() {}
 
-func (d *scriptedDataplane) MarksSeen() modtypes.MarksSeen { return modtypes.MarksSeen{Tags: d.tags} }
+func (d *scriptedDataplane) MarksSeen() modtypes.MarksSeen { return d.marks }
 
 func (*scriptedDataplane) PacketPath() (packetpath.PacketPath, bool) {
 	return packetpath.PacketPath{}, false

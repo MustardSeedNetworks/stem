@@ -32,20 +32,22 @@ type settingBlock struct {
 	refusedBy map[string][]string
 }
 
-// settingBlocks are blocksWithoutVLAN, with the settings that all but the TCP test share.
+// settingBlocks are blocksWithoutMarks, with the settings that all but the TCP test share.
 func settingBlocks() map[string]settingBlock {
-	blocks := blocksWithoutVLAN()
+	blocks := blocksWithoutMarks()
 	for name, block := range blocks {
 		if name == "rfc6349" {
 			continue
 		}
 		maps.Copy(block.base, map[string]any{"vlanId": 100})
-		maps.Copy(block.changed, map[string]any{"vlanId": 101, "vlanPriority": 5, "vlanSource": "192.0.2.10"})
+		maps.Copy(block.changed, map[string]any{
+			"vlanId": 101, "vlanPriority": 5, "vlanSource": "192.0.2.10", "dscp": 46,
+		})
 	}
 	return blocks
 }
 
-func blocksWithoutVLAN() map[string]settingBlock {
+func blocksWithoutMarks() map[string]settingBlock {
 	mix := []any{map[string]any{"size": 128, "weight": 1}, map[string]any{"size": 512, "weight": 1}}
 	return map[string]settingBlock{
 		"rfc2544": {

@@ -8,7 +8,8 @@
     "maxLoss",
     "vlanId",
     "vlanPriority",
-    "vlanSource"
+    "vlanSource",
+    "dscp"
   ],
   "rfc2544_latency": [
     "frameSizes",
@@ -19,7 +20,8 @@
     "maxLoss",
     "vlanId",
     "vlanPriority",
-    "vlanSource"
+    "vlanSource",
+    "dscp"
   ],
   "rfc2544_frame_loss": [
     "frameSizes",
@@ -28,14 +30,16 @@
     "stepSize",
     "vlanId",
     "vlanPriority",
-    "vlanSource"
+    "vlanSource",
+    "dscp"
   ],
   "rfc2544_back_to_back": [
     "frameSizes",
     "trials",
     "vlanId",
     "vlanPriority",
-    "vlanSource"
+    "vlanSource",
+    "dscp"
   ],
   "rfc2544_system_recovery": [
     "frameSizes",
@@ -46,7 +50,8 @@
     "trials",
     "vlanId",
     "vlanPriority",
-    "vlanSource"
+    "vlanSource",
+    "dscp"
   ],
   "rfc2544_reset": [
     "frameSizes",
@@ -56,7 +61,8 @@
     "maxLoss",
     "vlanId",
     "vlanPriority",
-    "vlanSource"
+    "vlanSource",
+    "dscp"
   ],
   "rfc2889_forwarding": [
     "frameSize",
@@ -65,7 +71,8 @@
     "acceptableLoss",
     "vlanId",
     "vlanPriority",
-    "vlanSource"
+    "vlanSource",
+    "dscp"
   ],
   "rfc2889_broadcast": [
     "frameSize",
@@ -74,7 +81,8 @@
     "acceptableLoss",
     "vlanId",
     "vlanPriority",
-    "vlanSource"
+    "vlanSource",
+    "dscp"
   ],
   "pathcheck_throughput": [
     "targetRateMbps",
@@ -86,7 +94,8 @@
     "duration",
     "vlanId",
     "vlanPriority",
-    "vlanSource"
+    "vlanSource",
+    "dscp"
   ],
   "pathcheck_rtt": [
     "targetRateMbps",
@@ -95,7 +104,8 @@
     "mss",
     "vlanId",
     "vlanPriority",
-    "vlanSource"
+    "vlanSource",
+    "dscp"
   ],
   "rfc6349_throughput": [
     "bottleneckMbps",
@@ -118,7 +128,8 @@
     "configStepDuration",
     "vlanId",
     "vlanPriority",
-    "vlanSource"
+    "vlanSource",
+    "dscp"
   ],
   "y1564_perf": [
     "cir",
@@ -130,7 +141,8 @@
     "perfTestDuration",
     "vlanId",
     "vlanPriority",
-    "vlanSource"
+    "vlanSource",
+    "dscp"
   ],
   "y1564": [
     "cir",
@@ -145,7 +157,8 @@
     "perfTestDuration",
     "vlanId",
     "vlanPriority",
-    "vlanSource"
+    "vlanSource",
+    "dscp"
   ],
   "mef_config": [
     "cir",
@@ -156,7 +169,8 @@
     "configStepDuration",
     "vlanId",
     "vlanPriority",
-    "vlanSource"
+    "vlanSource",
+    "dscp"
   ],
   "mef_perf": [
     "cir",
@@ -167,7 +181,8 @@
     "perfTestDuration",
     "vlanId",
     "vlanPriority",
-    "vlanSource"
+    "vlanSource",
+    "dscp"
   ],
   "mef": [
     "cir",
@@ -179,7 +194,8 @@
     "perfTestDuration",
     "vlanId",
     "vlanPriority",
-    "vlanSource"
+    "vlanSource",
+    "dscp"
   ],
   "tsn_latency": [
     "duration",
@@ -190,7 +206,8 @@
     "maxLossPct",
     "vlanId",
     "vlanPriority",
-    "vlanSource"
+    "vlanSource",
+    "dscp"
   ],
   "udp_probe": [
     "frameSize",
@@ -198,7 +215,8 @@
     "intervalMs",
     "vlanId",
     "vlanPriority",
-    "vlanSource"
+    "vlanSource",
+    "dscp"
   ],
   "custom_stream": [
     "frameSize",
@@ -208,6 +226,7 @@
     "streamId",
     "vlanId",
     "vlanPriority",
-    "vlanSource"
+    "vlanSource",
+    "dscp"
   ]
 }

@@ -165,6 +165,36 @@ components:
             additionalProperties:
                 type: number
             type: object
+        DSCPCount:
+            properties:
+                frames:
+                    type: integer
+                value:
+                    type: integer
+            required:
+                - value
+                - frames
+            type: object
+        DSCPResult:
+            properties:
+                cameBack:
+                    items:
+                        $ref: '#/components/schemas/DSCPCount'
+                    type: array
+                changed:
+                    type: integer
+                compared:
+                    type: integer
+                limit:
+                    $ref: '#/components/schemas/Mark'
+                sent:
+                    type: integer
+            required:
+                - sent
+                - compared
+                - changed
+                - limit
+            type: object
         Device:
             properties:
                 address:
@@ -506,6 +536,8 @@ components:
                         - $ref: '#/components/schemas/TrafficGenResult'
                         - $ref: '#/components/schemas/ProbeResult'
                         - $ref: '#/components/schemas/Result'
+                dscp:
+                    $ref: '#/components/schemas/DSCPResult'
                 frameSize:
                     type: integer
                 mix:
@@ -878,6 +910,8 @@ components:
             type: object
         PathCheckTestConfig:
             properties:
+                dscp:
+                    type: integer
                 duration:
                     type: integer
                 maxRTTMs:
@@ -910,6 +944,8 @@ components:
         PathCheckTestConfigInput:
             additionalProperties: false
             properties:
+                dscp:
+                    type: integer
                 duration:
                     type: integer
                 maxRTTMs:
@@ -1077,6 +1113,8 @@ components:
             properties:
                 count:
                     type: integer
+                dscp:
+                    type: integer
                 frameSize:
                     type: integer
                 intervalMs:
@@ -1097,6 +1135,8 @@ components:
             properties:
                 count:
                     type: integer
+                dscp:
+                    type: integer
                 frameSize:
                     type: integer
                 intervalMs:
@@ -1110,6 +1150,8 @@ components:
             type: object
         RFC2544TestConfig:
             properties:
+                dscp:
+                    type: integer
                 duration:
                     type: integer
                 frameSizes:
@@ -1147,6 +1189,8 @@ components:
         RFC2544TestConfigInput:
             additionalProperties: false
             properties:
+                dscp:
+                    type: integer
                 duration:
                     type: integer
                 frameSizes:
@@ -1276,6 +1320,8 @@ components:
             properties:
                 acceptableLoss:
                     type: number
+                dscp:
+                    type: integer
                 duration:
                     type: integer
                 frameSize:
@@ -1299,6 +1345,8 @@ components:
             properties:
                 acceptableLoss:
                     type: number
+                dscp:
+                    type: integer
                 duration:
                     type: integer
                 frameSize:
@@ -1989,6 +2037,8 @@ components:
             type: object
         TSNTestConfig:
             properties:
+                dscp:
+                    type: integer
                 duration:
                     type: integer
                 frameSize:
@@ -2018,6 +2068,8 @@ components:
         TSNTestConfigInput:
             additionalProperties: false
             properties:
+                dscp:
+                    type: integer
                 duration:
                     type: integer
                 frameSize:
@@ -2155,6 +2207,8 @@ components:
                           type: array
                 deviceProven:
                     type: boolean
+                dscp:
+                    $ref: '#/components/schemas/DSCPResult'
                 duration:
                     type: integer
                 error:
@@ -2298,6 +2352,8 @@ components:
             type: object
         TrafficGenTestConfig:
             properties:
+                dscp:
+                    type: integer
                 duration:
                     type: integer
                 frameSize:
@@ -2324,6 +2380,8 @@ components:
         TrafficGenTestConfigInput:
             additionalProperties: false
             properties:
+                dscp:
+                    type: integer
                 duration:
                     type: integer
                 frameSize:
@@ -2558,6 +2616,8 @@ components:
                     type: number
                 configStepDuration:
                     type: integer
+                dscp:
+                    type: integer
                 ebs:
                     type: integer
                 eir:
@@ -2602,6 +2662,8 @@ components:
                 cir:
                     type: number
                 configStepDuration:
+                    type: integer
+                dscp:
                     type: integer
                 ebs:
                     type: integer

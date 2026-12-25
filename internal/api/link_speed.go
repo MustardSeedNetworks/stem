@@ -351,10 +351,12 @@ func unjudged(response *TestResultResponse, message string) {
 func takeMarks(response *TestResultResponse, reason modtypes.MarkReason) {
 	modtypes.TakeMarks(response.Data, reason)
 	response.VLAN.TakeMark(reason)
+	response.DSCP.TakeMark(reason)
 	if rows, ok := response.Data.([]FrameSizeResult); ok {
 		for _, row := range rows {
 			modtypes.TakeMarks(row.Data, reason)
 			row.VLAN.TakeMark(reason)
+			row.DSCP.TakeMark(reason)
 		}
 	}
 }

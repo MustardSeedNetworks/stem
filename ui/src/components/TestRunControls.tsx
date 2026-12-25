@@ -33,9 +33,11 @@ import { anyUses } from '../forms/testSettings';
 import { useInterfaceChoice } from '../hooks/useInterfaceChoice';
 import { asksTooMuch } from '../lib/linkLimits';
 import { type TestGroup, testsInGroups } from '../lib/testGroups';
+import { isDscpUnusable, useDscpStore } from '../stores/dscp-store';
 import { useFormSettingsStore } from '../stores/form-settings-store';
 import { isVlanUnusable, useIsTagged, useVlanStore } from '../stores/vlan-store';
 import { RefreshAction } from '../ui/PageActions';
+import { DscpField, DscpNote } from './DscpField';
 import { LinkSpeedField } from './LinkSpeedField';
 import { StartErrorNotice } from './StartErrorNotice';
 import { StopOutcomeMessage } from './StopOutcomeMessage';
@@ -76,6 +78,7 @@ export function TestRunControls({ groups }: TestRunControlsProps): ReactElement 
   } = useAppContext();
   const settingsUnusable = useFormSettingsStore((state) => state.unusable.size > 0);
   const vlanUnusable = useVlanStore(isVlanUnusable);
+  const dscpUnusable = useDscpStore(({ value }) => isDscpUnusable(value));
   const tagged = useIsTagged();
   const interfaceChoice = useInterfaceChoice(interfaces, setSelectedInterface, onRefresh);
 
@@ -89,7 +92,8 @@ export function TestRunControls({ groups }: TestRunControlsProps): ReactElement 
   const isRunning = stats.testStatus === 'running' || stats.testStatus === 'starting';
 
   const tests = testsInGroups(groups, selectedTests);
-  const takeVlan = anyUses(tests, 'vlanId');
+  const marksUnusable =
+    (anyUses(tests, 'vlanId') && vlanUnusable) || (anyUses(tests, 'dscp') && dscpUnusable);
   // What keeps Run disabled once a test is ticked, so a disabled Run says why.
   const chosen = interfaces.find((iface) => iface.name === selectedInterface);
   let blockedReason: string | null = null;
@@ -105,7 +109,7 @@ export function TestRunControls({ groups }: TestRunControlsProps): ReactElement 
     testsWithoutFrameSize(tests, { rfc2544: rfc2544Config, y1564: y1564Config }).length > 0
   ) {
     blockedReason = t('runControls.noFrameSize');
-  } else if (settingsUnusable || (takeVlan && vlanUnusable)) {
+  } else if (settingsUnusable || marksUnusable) {
     blockedReason = t('runControls.badSettings');
   } else if (
     chosen?.linkSpeed !== undefined &&
@@ -265,7 +269,9 @@ export function TestRunControls({ groups }: TestRunControlsProps): ReactElement 
       {/* Always there: a row that came with a tick would move the page under the pointer. */}
       <div className="flex flex-wrap items-start gap-3">
         <VlanFields />
+        <DscpField />
         <VlanNote tests={tests} />
+        <DscpNote tests={tests} />
       </div>
 
       <TestProgressBar progress={testProgress} />

@@ -280,7 +280,7 @@ func (s *Server) measureStep(
 			return nil, execErr
 		}
 		response := stepResponse(step, result.Verdict, result.Reason, measured(result.Data))
-		response.Criteria, response.VLAN = result.Criteria, result.VLAN
+		response.Criteria, response.VLAN, response.DSCP = result.Criteria, result.VLAN, result.DSCP
 		return response, execErr
 	}
 	return s.executeEachFrameSize(ctx, exec, plan, iface, step, runs)
@@ -317,7 +317,9 @@ type FrameSizeResult struct {
 	Reason       string           `json:"reason,omitempty"`
 	// VLAN is what became of the VLAN tag on the frames, whose size counts it.
 	VLAN *modtypes.TagResult `json:"vlan,omitempty"`
-	Data any                 `json:"data,omitempty"`
+	// DSCP is what became of the DSCP value in the IPv4 headers.
+	DSCP *modtypes.DSCPResult `json:"dscp,omitempty"`
+	Data any                  `json:"data,omitempty"`
 }
 
 // frameRun is one execution of a step: a fixed frame size, or a mix.
@@ -395,6 +397,7 @@ func (r *frameSizeResults) add(run frameRun, result *modtypes.Result) {
 		Verdict:   modtypes.OverallVerdict(result.Verdict),
 		Reason:    result.Reason,
 		VLAN:      result.VLAN,
+		DSCP:      result.DSCP,
 		Data:      measured(result.Data),
 	}
 	if run.mix != nil {
@@ -415,11 +418,11 @@ func (r *frameSizeResults) add(run frameRun, result *modtypes.Result) {
 func (r *frameSizeResults) response(step RunPlanStep) *TestResultResponse {
 	response := stepResponse(step, r.worst, r.reason, r.rows)
 	response.Criteria = r.criteria
-	tags := make([]*modtypes.TagResult, len(r.rows))
+	tags, values := make([]*modtypes.TagResult, len(r.rows)), make([]*modtypes.DSCPResult, len(r.rows))
 	for i, row := range r.rows {
-		tags[i] = row.VLAN
+		tags[i], values[i] = row.VLAN, row.DSCP
 	}
-	response.VLAN = modtypes.CombineTags(tags...)
+	response.VLAN, response.DSCP = modtypes.CombineTags(tags...), modtypes.CombineDSCP(values...)
 	return response
 }
 

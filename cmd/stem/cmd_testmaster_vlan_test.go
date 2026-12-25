@@ -12,7 +12,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/services/certify"
 )
 
-func TestTheVLANFlagsReachEveryTest(t *testing.T) {
+func TestTheMarksReachEveryTest(t *testing.T) {
 	var ran []string
 	for _, module := range services.GetAllModules() {
 		for _, testType := range module.TestTypes() {
@@ -21,12 +21,12 @@ func TestTheVLANFlagsReachEveryTest(t *testing.T) {
 			}
 			ran = append(ran, testType)
 			req := requestFor(t, "-i", "eth0", "--peer", "192.0.2.1", "-t", testType, "--cir", "100",
-				"--vlan", "100", "--vlan-priority", "5", "--vlan-source", "192.0.2.9")
+				"--vlan", "100", "--vlan-priority", "5", "--vlan-source", "192.0.2.9", "--dscp", "0")
 			sent, err := json.Marshal(req.Tests[0].Config)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if !strings.Contains(string(sent), `"vlanId":100,"vlanPriority":5,"vlanSource":"192.0.2.9"`) {
+			if !strings.Contains(string(sent), `"vlanId":100,"vlanPriority":5,"vlanSource":"192.0.2.9","dscp":0`) {
 				t.Errorf("%s is sent %s", testType, sent)
 			}
 		}
@@ -64,15 +64,23 @@ func TestATaggedSweepHasRoomForTheTag(t *testing.T) {
 
 func TestWhatNoVLANCanBeIsRefused(t *testing.T) {
 	for _, args := range [][]string{
-		{"--vlan", "0"}, {"--vlan", "blue"}, {"--vlan", "70000"}, {"--vlan-priority", "300"}, {"--vlan-priority", "-1"},
+		{"--vlan", "0"},
+		{"--vlan", "blue"},
+		{"--vlan", "70000"},
+		{"--vlan-priority", "300"},
+		{"--vlan-priority", "-1"},
+		{"--dscp", "EF"},
+		{"--dscp", "300"},
 	} {
 		if _, err := parseTestFlags(args); err == nil {
 			t.Errorf("%v accepted", args)
 		}
 	}
-	flags := parseTestFlagsOrFail(t, "-i", "eth0", "--vlan", "100")
-	_, err := buildStartRequest(flags, []string{certify.TestTCPThroughput}, nil, 1)
-	if err == nil || !strings.Contains(err.Error(), "VLAN interface") {
-		t.Errorf("error %v: the TCP test would run without the tag", err)
+	for _, mark := range []string{"--vlan", "--dscp"} {
+		flags := parseTestFlagsOrFail(t, "-i", "eth0", mark, "40")
+		_, err := buildStartRequest(flags, []string{certify.TestTCPThroughput}, nil, 1)
+		if err == nil || !strings.Contains(err.Error(), "leave --vlan and --dscp out") {
+			t.Errorf("%s: error %v: the TCP test would run without it", mark, err)
+		}
 	}
 }

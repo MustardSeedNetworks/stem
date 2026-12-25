@@ -26,8 +26,10 @@ import type { Device } from '../../lib/devices';
 import { asksTooMuch } from '../../lib/linkLimits';
 import { needsPairing } from '../../lib/pairing';
 import { useTestName } from '../../lib/useTestName';
+import { isDscpUnusable, useDscpStore } from '../../stores/dscp-store';
 import { useFormSettingsStore } from '../../stores/form-settings-store';
 import { isVlanUnusable, useIsTagged, useVlanStore } from '../../stores/vlan-store';
+import { DscpField, DscpNote } from '../DscpField';
 import { LinkSpeedField } from '../LinkSpeedField';
 import { StartErrorNotice } from '../StartErrorNotice';
 import { VlanFields, VlanNote } from '../VlanFields';
@@ -49,6 +51,7 @@ export function NewCampaign({ devices, licensed, onStarted }: NewCampaignProps):
   const interfaceChoice = useInterfaceChoice(interfaces, setSelectedInterface, app.onRefresh);
   const settingsUnusable = useFormSettingsStore((state) => state.unusable.size > 0);
   const vlan = useVlanStore();
+  const dscp = useDscpStore((state) => state.value);
   const tagged = useIsTagged();
   const locale = useLocale();
   const testName = useTestName();
@@ -78,8 +81,12 @@ export function NewCampaign({ devices, licensed, onStarted }: NewCampaignProps):
     tsn: app.tsnConfig,
     trafficGen: app.trafficGenConfig,
     vlan,
+    dscp,
   };
 
+  const marksUnusable =
+    (anyUses(selectedTests, 'vlanId') && isVlanUnusable(vlan)) ||
+    (anyUses(selectedTests, 'dscp') && isDscpUnusable(dscp));
   let blocked: string | null = null;
   if (deviceIds.length === 0) {
     blocked = t('pages:campaigns.needsDevice');
@@ -98,7 +105,7 @@ export function NewCampaign({ devices, licensed, onStarted }: NewCampaignProps):
       .length > 0
   ) {
     blocked = t('common:runControls.noFrameSize');
-  } else if (settingsUnusable || (anyUses(selectedTests, 'vlanId') && isVlanUnusable(vlan))) {
+  } else if (settingsUnusable || marksUnusable) {
     blocked = t('common:runControls.badSettings');
   } else if (
     sender?.linkSpeed !== undefined &&
@@ -220,7 +227,9 @@ export function NewCampaign({ devices, licensed, onStarted }: NewCampaignProps):
         </FormField>
         <div className="flex flex-wrap items-start gap-3">
           <VlanFields />
+          <DscpField />
           <VlanNote tests={selectedTests} />
+          <DscpNote tests={selectedTests} />
         </div>
         <RadioGroup
           name="campaign-when"

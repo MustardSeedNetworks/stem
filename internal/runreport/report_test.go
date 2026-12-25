@@ -102,10 +102,11 @@ func checkGolden(t *testing.T, name, got string) {
 func TestGoldenReports(t *testing.T) {
 	t.Parallel()
 	for name, tests := range fixtures() {
+		stored := record(t, tests...) // Once: it judges the measurements, which both languages share.
 		for _, language := range []runreport.Language{runreport.English, runreport.Spanish} {
 			t.Run(name+"_"+string(language), func(t *testing.T) {
 				t.Parallel()
-				doc := build(t, record(t, tests...), language)
+				doc := build(t, stored, language)
 				if _, err := report.Render(doc); err != nil {
 					t.Errorf("the report cannot be printed: %v", err)
 				}

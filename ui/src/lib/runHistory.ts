@@ -6,7 +6,7 @@
 import { authFetch } from '../stores/auth-store';
 import type { TestResult } from '../types/api';
 import type { StoredRun } from '../types/generated/stored-run';
-import type { TagResult } from '../types/generated/test-result';
+import type { DSCPResult, TagResult } from '../types/generated/test-result';
 import { throwIfFailed } from './apiError';
 import type { Verdict } from './verdict';
 
@@ -34,6 +34,8 @@ export interface HistoricalStep {
   farEndUnchecked?: boolean;
   /** What became of the frames' VLAN tag, if they had one. */
   vlan?: TagResult;
+  /** What became of their DSCP value, if one was chosen. */
+  dscp?: DSCPResult;
   criteria?: Record<string, number>;
   metrics?: Metrics;
 }
@@ -92,6 +94,7 @@ function stepsOf(result: TestResult): HistoricalStep[] | undefined {
     reason: step.error || step.result?.message,
     farEndUnchecked: step.result?.farEndUnchecked,
     vlan: step.result?.vlan,
+    dscp: step.result?.dscp,
     criteria: step.result?.criteria,
     metrics: metricsOf(step.result?.data),
   }));

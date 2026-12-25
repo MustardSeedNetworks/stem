@@ -501,5 +501,19 @@
       "serviceTag": "service VLAN {{id}}, priority {{priority}}",
       "two": "two tags: {{outer}}, then {{inner}}"
     }
+  },
+  "dscp": {
+    "value": "DSCP (optional)",
+    "valueHelp": "Puts this value, 0 to 63, into the IPv4 header of every test frame, such as 46 for voice (EF), and checks that it comes back. Stem tests over IPv4 only. Leave it empty to send 0 and check nothing.",
+    "badValue": "Enter a DSCP value from 0 to {{max}}.",
+    "unmarked": "Without this DSCP value: {{tests}}, which uses this computer's own TCP.",
+    "result": {
+      "kept": "DSCP {{sent}}: all {{compared}} frames came back with the same value.",
+      "changed": "DSCP {{sent}}: {{changed}} of {{compared}} frames came back with {{back}}.",
+      "mixed": "DSCP {{sent}}: {{changed}} of {{compared}} frames came back with another value, most often {{back}} ({{frames}} frames).",
+      "silent": "DSCP {{sent}}: no frame came back whose value could be compared.",
+      "farEndUnknown": "It is not known whether the far end keeps the value, so this is not judged.",
+      "direction": "The value may have changed in either direction."
+    }
   }
 }

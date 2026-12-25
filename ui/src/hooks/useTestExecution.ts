@@ -24,6 +24,7 @@ import { useRole } from '../contexts/RoleContext';
 import { usedSettings } from '../forms/testSettings';
 import { type ApiError, failureFromResponse, toActionError } from '../lib/apiError';
 import { authFetch, useAuthStore } from '../stores/auth-store';
+import { dscpSettings, useDscpStore } from '../stores/dscp-store';
 import { type StopOutcome, useTestStore } from '../stores/test-store';
 import { useVlanStore, type VlanFields, vlanSettings } from '../stores/vlan-store';
 import {
@@ -173,6 +174,7 @@ export function buildTestConfig(
     tsn: TSNConfig;
     trafficGen: TrafficGenConfig;
     vlan?: VlanFields;
+    dscp?: string;
   },
 ): Record<string, unknown> | undefined {
   // By prefix: the name of the config block and what the operator set in it.
@@ -191,8 +193,11 @@ export function buildTestConfig(
 
   for (const [prefix, [name, config]] of Object.entries(blocks)) {
     if (testType.startsWith(prefix)) {
-      const vlan = configs.vlan ? vlanSettings(configs.vlan) : {};
-      return { [name]: usedSettings(testType, { ...config, ...vlan }) };
+      const marks = {
+        ...(configs.vlan ? vlanSettings(configs.vlan) : {}),
+        ...dscpSettings(configs.dscp ?? ''),
+      };
+      return { [name]: usedSettings(testType, { ...config, ...marks }) };
     }
   }
 
@@ -406,6 +411,7 @@ export function useTestExecution(): UseTestExecution {
           tsn: tsnConfig,
           trafficGen: trafficGenConfig,
           vlan: useVlanStore.getState(),
+          dscp: useDscpStore.getState().value,
         };
         const tests = testTypes.map((testType) => ({
           testType,

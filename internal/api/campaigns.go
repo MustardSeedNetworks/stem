@@ -299,7 +299,7 @@ func (r *campaignRun) visit(ctx context.Context, d *campaign.DeviceResult) error
 		saved,
 		device.Target{Address: d.Address, Port: d.Port},
 		r.request.Interface,
-		first.Config.vlan(first.TestType),
+		first.Config.marks(first.TestType),
 		r.by,
 	)
 	switch {

@@ -169,8 +169,11 @@ func convertToModuleConfig(iface, testType string, cfg *TestConfig) *modtypes.Te
 	if cfg == nil {
 		return modCfg
 	}
-	vlan := cfg.vlan(testType)
-	modCfg.VLAN = modtypes.VLAN{ID: vlan.VLANID, Priority: vlan.VLANPriority, Source: vlan.VLANSource}
+	marks := cfg.marks(testType)
+	modCfg.VLAN = modtypes.VLAN{ID: marks.VLANID, Priority: marks.VLANPriority, Source: marks.VLANSource}
+	if marks.DSCP != nil {
+		modCfg.DSCP = modtypes.DSCP{Chosen: true, Value: *marks.DSCP}
+	}
 
 	// Route config based on test type prefix.
 	switch {

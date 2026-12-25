@@ -102,7 +102,7 @@ func (s *Server) handleDeviceProbe(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, err)
 		return
 	}
-	found, err := s.probeDevice(r.Context(), saved, target.Target, req.Interface, VLANSettings{}, by)
+	found, err := s.probeDevice(r.Context(), saved, target.Target, req.Interface, MarkSettings{}, by)
 	if err != nil {
 		writeError(w, r, err)
 		return
@@ -110,11 +110,11 @@ func (s *Server) handleDeviceProbe(w http.ResponseWriter, r *http.Request) {
 	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, found)
 }
 
-// probeDevice finds out whether saved answers at target, on vlan if it is set. A paired one
+// probeDevice finds out whether saved answers at target, with marks on its frames. A paired one
 // has to prove who it is first: nothing is sent to another reflector at its address. An
 // error is a probe that could not be started or did not end.
 func (s *Server) probeDevice(
-	ctx context.Context, saved runDevice, target device.Target, iface string, vlan VLANSettings, by requester,
+	ctx context.Context, saved runDevice, target device.Target, iface string, marks MarkSettings, by requester,
 ) (DeviceProbe, error) {
 	if err := checkTestable(target); err != nil {
 		return DeviceProbe{}, err
@@ -126,7 +126,7 @@ func (s *Server) probeDevice(
 		Tests: []TestStepRequest{{
 			TestType: measure.TestUDPProbe,
 			Config: &TestConfig{Probe: &ProbeTestConfig{
-				VLANSettings: vlan, Count: probeFrames, IntervalMs: probeIntervalMs,
+				MarkSettings: marks, Count: probeFrames, IntervalMs: probeIntervalMs,
 			}},
 		}},
 	}

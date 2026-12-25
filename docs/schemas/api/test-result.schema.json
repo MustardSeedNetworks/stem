@@ -9,6 +9,52 @@
       },
       "type": "object"
     },
+    "DSCPCount": {
+      "properties": {
+        "value": {
+          "type": "integer"
+        },
+        "frames": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "value",
+        "frames"
+      ]
+    },
+    "DSCPResult": {
+      "properties": {
+        "sent": {
+          "type": "integer"
+        },
+        "compared": {
+          "type": "integer"
+        },
+        "changed": {
+          "type": "integer"
+        },
+        "cameBack": {
+          "items": {
+            "$ref": "#/$defs/DSCPCount"
+          },
+          "type": "array"
+        },
+        "limit": {
+          "$ref": "#/$defs/Mark"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "sent",
+        "compared",
+        "changed",
+        "limit"
+      ]
+    },
     "FrameMixEntry": {
       "properties": {
         "size": {
@@ -132,6 +178,9 @@
         "vlanSource": {
           "type": "string"
         },
+        "dscp": {
+          "type": "integer"
+        },
         "targetRateMbps": {
           "type": "number"
         },
@@ -177,6 +226,9 @@
         "vlanSource": {
           "type": "string"
         },
+        "dscp": {
+          "type": "integer"
+        },
         "frameSize": {
           "type": "integer"
         },
@@ -205,6 +257,9 @@
         },
         "vlanSource": {
           "type": "string"
+        },
+        "dscp": {
+          "type": "integer"
         },
         "duration": {
           "type": "integer"
@@ -258,6 +313,9 @@
         },
         "vlanSource": {
           "type": "string"
+        },
+        "dscp": {
+          "type": "integer"
         },
         "frameSize": {
           "type": "integer"
@@ -400,6 +458,9 @@
         },
         "vlanSource": {
           "type": "string"
+        },
+        "dscp": {
+          "type": "integer"
         },
         "duration": {
           "type": "integer"
@@ -544,6 +605,9 @@
         "vlan": {
           "$ref": "#/$defs/TagResult"
         },
+        "dscp": {
+          "$ref": "#/$defs/DSCPResult"
+        },
         "suiteId": {
           "type": "string"
         },
@@ -603,6 +667,9 @@
         "vlanSource": {
           "type": "string"
         },
+        "dscp": {
+          "type": "integer"
+        },
         "frameSize": {
           "type": "integer"
         },
@@ -639,6 +706,9 @@
         },
         "vlanSource": {
           "type": "string"
+        },
+        "dscp": {
+          "type": "integer"
         },
         "cir": {
           "type": "number"

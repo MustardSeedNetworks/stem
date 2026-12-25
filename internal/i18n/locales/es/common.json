@@ -501,5 +501,19 @@
       "serviceTag": "VLAN de servicio {{id}}, prioridad {{priority}}",
       "two": "dos etiquetas: {{outer}}, luego {{inner}}"
     }
+  },
+  "dscp": {
+    "value": "DSCP (opcional)",
+    "valueHelp": "Pone este valor, de 0 a 63, en la cabecera IPv4 de cada trama de prueba, por ejemplo 46 para voz (EF), y comprueba que vuelva. Stem prueba solo sobre IPv4. Déjelo vacío para enviar 0 y no comprobar nada.",
+    "badValue": "Introduzca un valor DSCP de 0 a {{max}}.",
+    "unmarked": "Sin este valor DSCP: {{tests}}, que usa el TCP de este equipo.",
+    "result": {
+      "kept": "DSCP {{sent}}: las {{compared}} tramas volvieron con el mismo valor.",
+      "changed": "DSCP {{sent}}: {{changed}} de {{compared}} tramas volvieron con {{back}}.",
+      "mixed": "DSCP {{sent}}: {{changed}} de {{compared}} tramas volvieron con otro valor, el más frecuente {{back}} ({{frames}} tramas).",
+      "silent": "DSCP {{sent}}: no volvió ninguna trama cuyo valor se pudiera comparar.",
+      "farEndUnknown": "No se sabe si el extremo remoto conserva el valor, por lo que esto no se evalúa.",
+      "direction": "El valor pudo cambiar en cualquiera de los dos sentidos."
+    }
   }
 }

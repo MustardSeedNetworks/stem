@@ -136,7 +136,7 @@ func TestCommand() CommandHelp {
 }
 
 func testCommandFlags() []FlagHelp {
-	return slices.Concat(testCommandBasicFlags(), testCommandVLANFlags(), testCommandAdvancedFlags())
+	return slices.Concat(testCommandBasicFlags(), testCommandMarkFlags(), testCommandAdvancedFlags())
 }
 
 func testCommandBasicFlags() []FlagHelp {
@@ -205,7 +205,7 @@ func testCommandBasicFlags() []FlagHelp {
 	}
 }
 
-func testCommandVLANFlags() []FlagHelp {
+func testCommandMarkFlags() []FlagHelp {
 	return []FlagHelp{
 		{
 			Long:       "--vlan",
@@ -226,6 +226,13 @@ func testCommandVLANFlags() []FlagHelp {
 			Type:       TypeString,
 			TechDesc:   "IPv4 address of this computer in the VLAN, for a port without a VLAN interface",
 			LaymanDesc: "A free address in the VLAN that Stem may use",
+		},
+		{
+			Long:       "--dscp",
+			Type:       TypeInteger,
+			Default:    "none",
+			TechDesc:   "DSCP value, 0 to 63, for the IPv4 header of every test frame, compared with the one that comes back",
+			LaymanDesc: "Asks the network for a class of service, such as 46 for voice, and checks that it survives",
 		},
 	}
 }
