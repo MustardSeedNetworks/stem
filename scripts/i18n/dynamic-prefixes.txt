@@ -155,6 +155,8 @@ pages:measure.
 pages:reflector.
 pages:serviceTest.
 pages:trafficGen.
+pages:campaigns.label
+pages:campaigns.description
 pages:devices.label
 pages:devices.description
 

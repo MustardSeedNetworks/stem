@@ -23,6 +23,7 @@ const ROUTES = [
   '/tests/measure',
   '/tests/certify',
   '/devices',
+  '/campaigns',
   '/results',
 ] as const;
 

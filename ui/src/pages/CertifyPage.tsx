@@ -4,9 +4,7 @@ import { PeerPairingCard } from '../components/PeerPairingCard';
 import { RoleGuard } from '../components/RoleGuard';
 import { PathCheckSection, RFC2889Section, RFC6349Section, TSNSection } from '../components/tests';
 import { useAppContext } from '../contexts/AppContext';
-
-/** These run in a session with a paired reflector (ADR-0017). */
-const NEEDS_PAIRING = ['rfc2889_broadcast', 'rfc6349_throughput'];
+import { needsPairing } from '../lib/pairing';
 
 // Certify has one picker for each kind of test; Run starts what is ticked across
 // all of them.
@@ -41,7 +39,7 @@ export function CertifyPage() {
             config={rfc6349Config}
             onConfigChange={setRFC6349Config}
           />
-          {NEEDS_PAIRING.some((id) => selectedTests.includes(id)) ? <PeerPairingCard /> : null}
+          {needsPairing(selectedTests) ? <PeerPairingCard /> : null}
           <PathCheckSection
             selectedTests={selectedTests}
             onToggleTest={toggleTest}
