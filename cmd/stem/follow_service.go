@@ -4,6 +4,7 @@ package main
 
 import (
 	"cmp"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -19,11 +20,14 @@ import (
 const (
 	dataDirEnv  = "STEM_DATA_DIR"
 	certsDirEnv = "STEM_TLS_CERTS_DIR"
+	certFileEnv = "STEM_TLS_CERT"
+	keyFileEnv  = "STEM_TLS_KEY"
 )
 
 // followService makes a command work in the directories that the installed Windows
 // service was given for itself, which Windows tells no other process. A caller who
-// names a data directory gets that one. installed is winservice.InstalledEnvironment.
+// names a data directory gets that one, and one who names any certificate gets no
+// other. installed is winservice.InstalledEnvironment.
 func followService(args []string, installed func(string) ([]string, error), stderr io.Writer) error {
 	if !worksOnTheService(args) || os.Getenv(dataDirEnv) != "" {
 		return nil
@@ -39,10 +43,27 @@ func followService(args []string, installed func(string) ([]string, error), stde
 		}
 		certs = cmp.Or(certs, filepath.Join(data, "certs"))
 	}
-	if certs != "" && os.Getenv(certsDirEnv) == "" {
+	if cmp.Or(os.Getenv(certsDirEnv), os.Getenv(certFileEnv), os.Getenv(keyFileEnv)) != "" {
+		return nil
+	}
+	cert, key := winservice.Setting(env, certFileEnv), winservice.Setting(env, keyFileEnv)
+	if cert != "" && key != "" { // the daemon, too, takes both or neither
+		return errors.Join(os.Setenv(certFileEnv, cert), os.Setenv(keyFileEnv, key))
+	}
+	if certs != "" {
 		return os.Setenv(certsDirEnv, certs)
 	}
 	return nil
+}
+
+// operatorPair is the certificate and key of the operator's own that the daemon serves
+// in place of the ones it generates. Both are empty unless both are named.
+func operatorPair() (string, string) {
+	cert, key := os.Getenv(certFileEnv), os.Getenv(keyFileEnv)
+	if cert == "" || key == "" {
+		return "", ""
+	}
+	return cert, key
 }
 
 // worksOnTheService reports whether the command uses the daemon or its data. The

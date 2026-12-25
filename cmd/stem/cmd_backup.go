@@ -79,10 +79,28 @@ func runBackup(output string, extraArgs int, stdout io.Writer) error {
 	}
 	_, _ = fmt.Fprintf(stdout, "State in %s backed up to %s\n"+
 		"API tokens, and campaigns that have yet to start, are not in it.\n", dataDir, archive)
-	if dir := certsElsewhere(dataDir); dir != "" {
+	if cert, key := operatorPair(); cert != "" {
+		for _, file := range []string{cert, key} {
+			if !inCertsOf(dataDir, file) {
+				_, _ = fmt.Fprintf(stdout, "The TLS file %s is not in it. Copy that file yourself.\n", file)
+			}
+		}
+	} else if dir := certsElsewhere(dataDir); dir != "" {
 		_, _ = fmt.Fprintf(stdout, "The TLS certificate and key in %s are not in it. Copy that folder yourself.\n", dir)
 	}
 	return nil
+}
+
+// inCertsOf reports whether file is in dataDir's certificate directory, which the
+// archive takes. A link in there to a file elsewhere is not: the archive leaves it out.
+func inCertsOf(dataDir, file string) bool {
+	certs, certsErr := filepath.EvalSymlinks(filepath.Join(dataDir, "certs"))
+	target, fileErr := filepath.EvalSymlinks(file)
+	if certsErr != nil || fileErr != nil {
+		return false
+	}
+	rel, err := filepath.Rel(certs, target)
+	return err == nil && filepath.IsLocal(rel)
 }
 
 // certsElsewhere is the certificate directory that STEM_TLS_CERTS_DIR names when it is
