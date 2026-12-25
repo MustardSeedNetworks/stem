@@ -184,13 +184,19 @@ func claimDataDir(ctx context.Context, dataDir, username, plaintext string, upda
 	if claimed {
 		return alreadySetUp(credstore.ErrClaimed)
 	}
-	saveChoice := func() error {
+	beforeClaim := func() error {
+		// Before the claim too, so a failure here leaves no account whose
+		// generated password was never shown. The lock keeps a daemon from
+		// writing a new code.
+		if clearErr := clearSetupCode(paths.Setup, trust); clearErr != nil {
+			return fmt.Errorf("clear the setup code: %w", clearErr)
+		}
 		if saveErr := update.SaveSetupChoice(dataDir, updates); saveErr != nil {
 			return fmt.Errorf("save the update choice: %w", saveErr)
 		}
 		return nil
 	}
-	if err = auth.Claim(ctx, store, username, plaintext, saveChoice); err != nil {
+	if err = auth.Claim(ctx, store, username, plaintext, beforeClaim); err != nil {
 		if errors.Is(err, credstore.ErrClaimed) {
 			return alreadySetUp(err)
 		}
@@ -238,6 +244,16 @@ func dirEntryExists(path string) (bool, error) {
 		return false, fmt.Errorf("data directory %s: %w", path, err)
 	}
 	return true, nil
+}
+
+// clearSetupCode removes the code a daemon left in dir for the setup page. That
+// daemon is gone, so the code can no longer claim anything.
+func clearSetupCode(dir string, trust securedir.Options) error {
+	codes, err := setupcode.New(dir, setupcode.DefaultTTL, setupcode.Options{Trust: trust, FileName: ""})
+	if err != nil {
+		return err
+	}
+	return codes.Prepare()
 }
 
 func alreadySetUp(err error) error {

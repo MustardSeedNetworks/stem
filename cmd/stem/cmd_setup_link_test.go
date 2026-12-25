@@ -17,7 +17,7 @@ import (
 
 // issueSetupCode writes a setup code under dataDir the way the daemon does
 // when it starts unclaimed.
-func issueSetupCode(t *testing.T, dataDir string) {
+func issueSetupCode(t *testing.T, dataDir string) string {
 	t.Helper()
 	paths, err := auth.PathsFor(dataDir)
 	if err != nil {
@@ -31,9 +31,11 @@ func issueSetupCode(t *testing.T, dataDir string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = codes.Issue(); err != nil {
+	issued, err := codes.Issue()
+	if err != nil {
 		t.Fatal(err)
 	}
+	return issued.Path
 }
 
 var setupLinkPattern = regexp.MustCompile(`^https://localhost:8444/setup#code=[A-Z0-9]+\n$`)
