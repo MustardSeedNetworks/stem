@@ -128,6 +128,7 @@ func (noPackage) Apply(context.Context, string) error     { return nil }
 func (noPackage) Reapply(context.Context, string) error   { return nil }
 func (noPackage) Stop(context.Context) error              { return nil }
 func (noPackage) Start(context.Context) error             { return nil }
+func (noPackage) Down(context.Context) (bool, error)      { return false, nil }
 func (noPackage) Restarts(context.Context) (int, error)   { return 0, nil }
 
 // A token revoked after an update stays refused when the update is rolled
