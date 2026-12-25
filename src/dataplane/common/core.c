@@ -551,6 +551,27 @@ int rfc2544_set_peer(rfc2544_ctx_t *ctx, const uint8_t *remote_mac, const uint8_
     return 0;
 }
 
+/* A port may also receive what other computers send each other. Another test master's
+ * frames have the same signatures and numbers, and times of its own clock, so only the
+ * addresses tell them apart. A reflector may leave them in place. */
+bool rfc2544_between_peers(const rfc2544_ctx_t *ctx, const uint8_t *frame, uint32_t len)
+{
+    enum {
+        SOURCE      = 26,
+        DESTINATION = 30,
+        END         = 34
+    };
+    if (len < END) {
+        return false;
+    }
+    uint32_t source;
+    uint32_t destination;
+    memcpy(&source, frame + SOURCE, sizeof(source));
+    memcpy(&destination, frame + DESTINATION, sizeof(destination));
+    return (source == ctx->remote_ip && destination == ctx->local_ip) ||
+           (source == ctx->local_ip && destination == ctx->remote_ip);
+}
+
 void rfc2544_set_progress_callback(rfc2544_ctx_t *ctx, progress_callback_t callback)
 {
     if (ctx) {
@@ -937,7 +958,7 @@ static void trial_receive_measured(rfc2544_ctx_t *ctx, worker_ctx_t *wctx, packe
         uint32_t       len   = rx_pkts[i].len;
         bool           valid = rx->signature ? custom_is_valid_response(data, len, rx->signature)
                                              : rfc2544_is_valid_response(data, len);
-        if (!valid) {
+        if (!valid || !rfc2544_between_peers(ctx, data, len)) {
             continue;
         }
         if (rx->answered_with && !is_answer(data, rx->answered_with)) {
@@ -1605,7 +1626,7 @@ static uint64_t numbered_stream_receive(rfc2544_ctx_t *ctx, numbered_stream_t *s
     for (int i = 0; i < count; i++) {
         const uint8_t *data = s->rx_pkts[i].data;
         const uint32_t len  = s->rx_pkts[i].len;
-        if (!rfc2544_is_valid_response(data, len)) {
+        if (!rfc2544_is_valid_response(data, len) || !rfc2544_between_peers(ctx, data, len)) {
             continue;
         }
         const uint64_t tx_ns = rfc2544_get_tx_timestamp(data, len);

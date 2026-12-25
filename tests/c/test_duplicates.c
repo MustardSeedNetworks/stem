@@ -4,6 +4,9 @@
  *
  * This path returns every frame twice and drops one in ten. Counting copies, a
  * run got back 180 % of what it sent and read as lossless in every test.
+ *
+ * Nor does a frame of another test master, which a port in a bridge receives too: its
+ * signature, number and time are as good, and only its addresses are not the test's.
  */
 
 #include <math.h>
@@ -12,25 +15,52 @@
 
 #define DROP_EVERY 10
 
+typedef struct {
+    uint8_t source[4], destination[4];
+} addresses_t;
+
+static const addresses_t sent      = {{10, 0, 0, 1}, {10, 0, 0, 2}};
+static const addresses_t swapped   = {{10, 0, 0, 2}, {10, 0, 0, 1}};
+static const addresses_t foreign[] = {
+    {{10, 0, 0, 3}, {10, 0, 0, 4}},
+    {{10, 0, 0, 3}, {10, 0, 0, 2}}, /* to the same reflector */
+    {{10, 0, 0, 2}, {10, 0, 0, 3}}, /* and its answer */
+};
+
+static bool with_foreign_frames;
+
+static void comes_back(const packet_t *pkt, const addresses_t *addresses)
+{
+    enum {
+        ADDRESSES = 26
+    };
+    uint8_t *copy = malloc(pkt->len);
+    if (!copy) {
+        abort();
+    }
+    memcpy(copy, pkt->data, pkt->len);
+    memcpy(copy + ADDRESSES, addresses, sizeof(*addresses));
+    fake_echoed[fake_echoed_count++] =
+        (packet_t){.data = copy, .len = pkt->len, .timestamp = pkt->timestamp + 1000};
+}
+
 static int duplicating_send(worker_ctx_t *wctx, packet_t *pkts, int count)
 {
     (void)wctx;
     usleep(20);
     for (int i = 0; i < count; i++) {
-        if (pkts[i].seq_num % DROP_EVERY == 0) {
-            continue;
-        }
         if (fake_echoed_count + 2 > FAKE_ECHO_DEPTH) {
             return i;
         }
-        for (int copies = 0; copies < 2; copies++) {
-            uint8_t *copy = malloc(pkts[i].len);
-            if (!copy) {
-                abort();
+        const uint32_t number = pkts[i].seq_num;
+        if (number % DROP_EVERY != 0) {
+            /* A reflector may leave the addresses in place. */
+            comes_back(&pkts[i], number % 2 == 0 ? &swapped : &sent);
+            if (!with_foreign_frames) {
+                comes_back(&pkts[i], &swapped);
             }
-            memcpy(copy, pkts[i].data, pkts[i].len);
-            fake_echoed[fake_echoed_count++] =
-                (packet_t){.data = copy, .len = pkts[i].len, .timestamp = pkts[i].timestamp + 1000};
+        } else if (with_foreign_frames) {
+            comes_back(&pkts[i], &foreign[number / DROP_EVERY % 3]);
         }
     }
     return count;
@@ -68,6 +98,8 @@ static rfc2544_ctx_t *duplicating_context(void)
     }
     ctx->platform  = &duplicating_ops;
     ctx->line_rate = 10000000ULL;
+    memcpy(&ctx->local_ip, sent.source, sizeof(ctx->local_ip));
+    memcpy(&ctx->remote_ip, sent.destination, sizeof(ctx->remote_ip));
     return ctx;
 }
 
@@ -100,10 +132,8 @@ static void window(void)
     }
 }
 
-int main(void)
+static void every_stream(void)
 {
-    window();
-
     trial_result_t trial;
     rfc2544_ctx_t *ctx = duplicating_context();
     int            ret = run_trial(ctx, 512, 50.0, 1, 0, &trial);
@@ -136,5 +166,14 @@ int main(void)
         failures++;
     }
     rfc2544_cleanup(ctx);
+}
+
+int main(void)
+{
+    window();
+    every_stream();
+    with_foreign_frames = true;
+    fprintf(stderr, "with another test master's frames in place of the lost ones:\n");
+    every_stream();
     return failures > 0 ? 1 : 0;
 }

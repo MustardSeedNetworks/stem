@@ -104,6 +104,8 @@ struct rfc2544_ctx {
 int  rfc2544_set_peer(rfc2544_ctx_t *ctx, const uint8_t *remote_mac, const uint8_t *local_ip,
                       const uint8_t *remote_ip, uint16_t source_port, uint16_t remote_port);
 void rfc2544_get_ports(const rfc2544_ctx_t *ctx, uint16_t *source_port, uint16_t *remote_port);
+/* Whether a received frame is one between this computer and the peer. */
+bool rfc2544_between_peers(const rfc2544_ctx_t *ctx, const uint8_t *frame, uint32_t len);
 
 /* Logging function (implemented in core.c) */
 void rfc2544_log(log_level_t level, const char *fmt, ...);

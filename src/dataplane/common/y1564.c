@@ -305,17 +305,18 @@ static const char *y1564_delay_verdict(bool delay_measured, bool pass)
  * @param warmup_last_tx_ns TX timestamp of the last frame stamped before the
  *                          measured window
  */
-static void y1564_receive_measured(const platform_ops_t *platform, worker_ctx_t *wctx,
-                                   packet_t *rx_pkts, uint32_t service_id,
-                                   uint64_t warmup_last_tx_ns, frames_seen_t *seen,
-                                   uint64_t *frames_rx, uint64_t *bytes_rx,
+static void y1564_receive_measured(const rfc2544_ctx_t *ctx, worker_ctx_t *wctx, packet_t *rx_pkts,
+                                   uint32_t service_id, uint64_t warmup_last_tx_ns,
+                                   frames_seen_t *seen, uint64_t *frames_rx, uint64_t *bytes_rx,
                                    latency_recorder_t *latency)
 {
-    int recv_count = platform->recv_batch(wctx, rx_pkts, 64);
+    const platform_ops_t *platform   = rfc2544_get_platform(ctx);
+    int                   recv_count = platform->recv_batch(wctx, rx_pkts, 64);
     for (int i = 0; i < recv_count; i++) {
         const uint8_t *data = rx_pkts[i].data;
         uint32_t       len  = rx_pkts[i].len;
-        if (!y1564_is_valid_response(data, len) || y1564_get_service_id(data, len) != service_id) {
+        if (!y1564_is_valid_response(data, len) || y1564_get_service_id(data, len) != service_id ||
+            !rfc2544_between_peers(ctx, data, len)) {
             continue;
         }
         uint64_t tx_ts = y1564_get_tx_timestamp(data, len);
@@ -528,8 +529,8 @@ static int y1564_run_step(rfc2544_ctx_t *ctx, const y1564_service_t *service, do
             if (in_measurement) {
                 note_poll(get_timestamp_ns(), &gaps);
             }
-            y1564_receive_measured(platform, wctx, rx_pkts, service->service_id, warmup_last_tx_ns,
-                                   seen, &frames_rx, &bytes_rx, latency);
+            y1564_receive_measured(ctx, wctx, rx_pkts, service->service_id, warmup_last_tx_ns, seen,
+                                   &frames_rx, &bytes_rx, latency);
         } while (!pacing_due(pacer) && !rfc2544_is_cancelled(ctx));
     }
 
@@ -543,8 +544,8 @@ static int y1564_run_step(rfc2544_ctx_t *ctx, const y1564_service_t *service, do
     while (frames_rx < frames_tx && !rfc2544_is_cancelled(ctx) &&
            get_timestamp_ns() < drain_until) {
         note_poll(get_timestamp_ns(), &gaps);
-        y1564_receive_measured(platform, wctx, rx_pkts, service->service_id, warmup_last_tx_ns,
-                               seen, &frames_rx, &bytes_rx, latency);
+        y1564_receive_measured(ctx, wctx, rx_pkts, service->service_id, warmup_last_tx_ns, seen,
+                               &frames_rx, &bytes_rx, latency);
     }
     /* The test master's own socket dropping frames reads as FLR (D-STEM-116). */
     uint64_t kernel_drops = platform->take_kernel_drops ? platform->take_kernel_drops(wctx) : 0;
