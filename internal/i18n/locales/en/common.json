@@ -389,7 +389,7 @@
       }
     },
     "notice": {
-      "ending_one": "Your license ends on {{date}}, in {{count}} day. After that only the reflector works; your saved results stay, but a PDF report of them needs a license.",
+      "ending_one": "Your license ends on {{date}}, in less than a day. After that only the reflector works; your saved results stay, but a PDF report of them needs a license.",
       "ending_other": "Your license ends on {{date}}, in {{count}} days. After that only the reflector works; your saved results stay, but a PDF report of them needs a license.",
       "expired": "Your license expired on {{date}}, so only the reflector works now. Your saved results stay, but a PDF report of them needs a license.",
       "renew": "To renew, contact Mustard Seed Networks, then enter the new key in Settings > License."

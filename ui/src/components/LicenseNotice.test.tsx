@@ -50,7 +50,7 @@ describe('LicenseNotice', () => {
   it.each([
     ['ending', 30, 'in 30 days'],
     ['last_days', 7, 'in 7 days'],
-    ['last_days', 1, 'in 1 day.'],
+    ['last_days', 1, 'in less than a day.'],
   ] as const)('warns while the license is %s, %i days before the end', async (term, days, text) => {
     await renderWith({ ...pro, term, daysRemaining: days });
 
