@@ -34,8 +34,6 @@ Método: Tramas UDP del tamaño de un segmento TCP a una décima parte de la tas
 Aprobado o fallido: Se aprueba cuando el RTT base está dentro de sus límites.
 Norma: Ninguna. Toma fórmulas de RFC 6349.
 Tasa objetivo: 100 Mbit/s
-Ventana TCP: 262.144 bytes
-Flujos en paralelo: 1
 Tamaño de segmento: 1460 bytes
 
 ### Frente a los límites

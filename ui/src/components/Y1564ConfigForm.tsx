@@ -20,12 +20,13 @@ import type { ReactElement } from 'react';
 import { Controller, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { useTestLink } from '../contexts/LinkSpeedContext';
-import { type FrameMixEntry, frameMixMean, supportsFrameMix } from '../forms/frameMix';
+import { type FrameMixEntry, frameMixMean } from '../forms/frameMix';
 import { EXTENDED_FRAME_SIZE_OPTIONS } from '../forms/frameSizes';
+import { anyUses } from '../forms/testSettings';
 import { useConfigForm } from '../forms/useConfigForm';
 import { useLoweredDefault } from '../forms/useLoweredDefault';
 import { highestServiceMbps, isAbove, offeredServiceMbps, shownMbps } from '../lib/linkLimits';
-import { hasGroupTests } from '../lib/testGroups';
+import { testsInGroups } from '../lib/testGroups';
 import { Y1564ConfigSchema } from '../schemas/configs';
 import { CheckboxField } from './ConfigFormFields';
 import { FrameMixEditor, formatFrameMix } from './FrameMixEditor';
@@ -80,12 +81,13 @@ export function Y1564ConfigForm({
   setConfig,
   selectedTests,
 }: Y1564ConfigFormProps): ReactElement | null {
-  const hasY1564Tests = hasGroupTests('y1564', selectedTests);
+  const tests = testsInGroups(['y1564'], selectedTests);
 
   const form = useConfigForm<Y1564Config>({
     schema: Y1564ConfigSchema,
     config,
     setConfig,
+    selectedTests: tests,
   });
 
   const {
@@ -113,14 +115,14 @@ export function Y1564ConfigForm({
 
   const link = useTestLink();
   const limit =
-    link === undefined ? undefined : highestServiceMbps(link, { frameSizes, emix }, selectedTests);
+    link === undefined ? undefined : highestServiceMbps(link, { frameSizes, emix }, tests);
   useLoweredDefault(form, 'cir', defaultY1564Config.cir, limit);
 
-  if (!hasY1564Tests) {
+  if (tests.length === 0) {
     return null;
   }
 
-  const offered = offeredServiceMbps({ cir, eir, policing, frameSizes }, selectedTests);
+  const offered = offeredServiceMbps({ cir, eir, policing, frameSizes }, tests);
   const aboveCir = offered > cir;
   let tooMuch: string | undefined;
   if (limit !== undefined && isAbove(offered, limit)) {
@@ -149,14 +151,9 @@ export function Y1564ConfigForm({
     }
   };
 
-  const offersAboveCir = selectedTests.some((t) => t === 'y1564_config' || t === 'y1564');
-  const isConfigTest = selectedTests.some((t) => t.includes('config'));
-  const isPerfTest = selectedTests.some((t) => t.includes('perf'));
-  const isFullTest = selectedTests.includes('y1564') || selectedTests.includes('mef');
+  const uses = (setting: keyof Y1564Config): boolean => anyUses(tests, setting);
   // Four at the CIR and below; the MEF tests have none above it.
-  const stepsAboveCir = selectedTests.some((t) => t === 'y1564_config' || t === 'y1564')
-    ? Number(eir > 0) + Number(policing)
-    : 0;
+  const stepsAboveCir = uses('eir') ? Number(eir > 0) + Number(policing) : 0;
 
   return (
     <div data-testid="y1564-config-form">
@@ -179,7 +176,7 @@ export function Y1564ConfigForm({
           </FormField>
           <RateLimit mbps={limit} />
 
-          {offersAboveCir ? (
+          {uses('eir') ? (
             <>
               <FormField
                 label={t('testConfig.y1564.bandwidth.eir')}
@@ -274,7 +271,7 @@ export function Y1564ConfigForm({
           </div>
         </FormField>
 
-        {selectedTests.some(supportsFrameMix) ? (
+        {uses('emix') ? (
           <Controller
             control={control}
             name="emix"
@@ -285,7 +282,7 @@ export function Y1564ConfigForm({
         ) : null}
 
         <FormSection title={t('testConfig.y1564.duration.title')}>
-          {isConfigTest || isFullTest ? (
+          {uses('configStepDuration') ? (
             <>
               <FormField
                 label={t('testConfig.y1564.duration.configStep')}
@@ -306,13 +303,13 @@ export function Y1564ConfigForm({
                   seconds:
                     configStepDuration *
                     (4 + stepsAboveCir) *
-                    (frameSizes.length + (emix && selectedTests.some(supportsFrameMix) ? 1 : 0)),
+                    (frameSizes.length + (emix && uses('emix') ? 1 : 0)),
                 })}
               </div>
             </>
           ) : null}
 
-          {isPerfTest || isFullTest ? (
+          {uses('perfTestDuration') ? (
             <>
               <FormField
                 label={t('testConfig.y1564.duration.perf')}
@@ -343,7 +340,7 @@ export function Y1564ConfigForm({
           {frameSizes.length > 0 ? (
             <div>{t('testConfig.common.frameSizesSummary', { sizes: frameSizes.join(', ') })}</div>
           ) : null}
-          {emix && selectedTests.some(supportsFrameMix) ? (
+          {emix && uses('emix') ? (
             <div data-testid="emix-summary">
               {t('testConfig.frameMix.summary', {
                 mix: formatFrameMix(emix),

@@ -70,13 +70,13 @@ describe('RFC2544ConfigForm — i18n', () => {
   });
 });
 
-// Recovery and reset find the throughput first, with the search's settings.
+// Latency, recovery and reset find the throughput first, with the search's settings.
 describe('RFC2544ConfigForm — throughput search', () => {
   it.each([
     ['rfc2544_throughput', true],
     ['rfc2544_system_recovery', true],
     ['rfc2544_reset', true],
-    ['rfc2544_latency', false],
+    ['rfc2544_latency', true],
     ['rfc2544_frame_loss', false],
     ['rfc2544_back_to_back', false],
   ])('%s shows the search settings: %s', (test, shown) => {

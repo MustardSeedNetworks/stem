@@ -148,14 +148,15 @@ any one-way delay.
 
 ### Which RFC 2544 settings each test uses
 
-The six tests share one form. A setting a test does not use has no effect on it,
-except the number of trials, which the daemon refuses on a test that does not
-repeat:
+The six tests share one form, which shows the settings that the selected tests
+use. In the API and on the command line, a setting a test does not use has no
+effect on it, except the number of trials, which the daemon refuses on a test
+that does not repeat:
 
 | Test | Uses |
 | --- | --- |
 | `rfc2544_throughput` | frame sizes, IMIX, duration, warmup, resolution, maximum loss |
-| `rfc2544_latency` | frame sizes, IMIX, duration, warmup |
+| `rfc2544_latency` | frame sizes, IMIX, duration, warmup, resolution, maximum loss |
 | `rfc2544_frame_loss` | frame sizes, duration, warmup, step size |
 | `rfc2544_back_to_back` | frame sizes, trials |
 | `rfc2544_system_recovery` | frame sizes, duration, warmup, resolution, maximum loss, trials |

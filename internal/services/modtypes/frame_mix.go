@@ -92,10 +92,5 @@ func FrameMixMean(mix []FrameMixEntry) float64 {
 // one; back-to-back, recovery and reset size their bursts from one frame
 // size, and MEF builds its own per-size steps.
 func SupportsFrameMix(testType string) bool {
-	switch testType {
-	case "rfc2544_throughput", "rfc2544_latency", "y1564_config", "y1564_perf", "y1564":
-		return true
-	default:
-		return false
-	}
+	return UsesSetting(testType, "imix") || UsesSetting(testType, "emix")
 }

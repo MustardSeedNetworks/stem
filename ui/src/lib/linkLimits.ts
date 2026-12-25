@@ -4,6 +4,7 @@
  * field and keep Run off before that.
  */
 import { type FrameMixEntry, frameMixMean, supportsFrameMix } from '../forms/frameMix';
+import { anyUses } from '../forms/testSettings';
 import { authFetch } from '../stores/auth-store';
 import type { Speed as LinkSpeed } from '../types/generated/interface-info';
 import { throwIfFailed } from './apiError';
@@ -67,7 +68,7 @@ export function offeredServiceMbps(
   { cir, eir = 0, policing = false }: ServiceRates,
   tests: readonly string[],
 ): number {
-  if (!tests.some((test) => test === 'y1564' || test === 'y1564_config')) return cir;
+  if (!anyUses(tests, 'eir')) return cir;
   if (!policing) return cir + eir;
   return eir < 0.2 * cir ? 1.25 * cir + eir : cir + 1.25 * eir;
 }

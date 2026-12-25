@@ -19,6 +19,7 @@ import { defaultTrafficGenConfig } from '../components/TrafficGenConfigForm';
 import { defaultTSNConfig } from '../components/TSNConfigForm';
 import { defaultY1564Config } from '../components/Y1564ConfigForm';
 import { SIMPLE_IMIX } from '../forms/frameMix';
+import { usedSettings } from '../forms/testSettings';
 import { buildTestConfig } from './useTestExecution';
 
 const configs = {
@@ -34,42 +35,40 @@ const configs = {
 
 describe('buildTestConfig', () => {
   it.each([
-    ['rfc2544_back_to_back', 'rfc2544'],
     ['rfc2544_system_recovery', 'rfc2544'],
     ['rfc2889_forwarding', 'rfc2889'],
     ['rfc6349_throughput', 'rfc6349'],
     ['pathcheck_throughput', 'pathCheck'],
     ['y1564_config', 'y1564'],
+    ['mef_perf', 'y1564'],
     ['udp_probe', 'probe'],
     ['tsn_latency', 'tsn'],
-  ])('sends %s under the %s block', (testType, expectedKey) => {
+  ] as const)('sends %s what it uses of the %s block', (testType, expectedKey) => {
     const built = buildTestConfig(testType, configs);
 
-    expect(built).toBeDefined();
-    expect(Object.keys(built ?? {})).toEqual([expectedKey]);
-    expect((built as Record<string, unknown>)[expectedKey]).toEqual(
-      configs[expectedKey as keyof typeof configs],
-    );
+    expect(built).toEqual({ [expectedKey]: usedSettings(testType, configs[expectedKey]) });
   });
 
-  // The daemon refuses a number of trials on a test that does not repeat.
-  it.each(['rfc2544_throughput', 'rfc2544_latency', 'rfc2544_frame_loss', 'rfc2544_reset'])(
-    'sends %s its settings without the trials',
-    (testType) => {
-      const { trials: _trials, ...settings } = configs.rfc2544;
+  // The daemon refuses a number of trials on a test that does not repeat, and a
+  // setting the form does not show is one the operator cannot check.
+  it.each([
+    ['rfc2544_back_to_back', ['frameSizes', 'trials']],
+    ['rfc2544_latency', ['duration', 'frameSizes', 'maxLoss', 'resolution', 'warmup']],
+    ['pathcheck_rtt', ['mss', 'maxRTTMs', 'minRTTMs', 'targetRateMbps']],
+  ])('sends %s no setting it does not use', (testType, settings) => {
+    const [sent] = Object.values(buildTestConfig(testType, configs) ?? {});
 
-      expect(buildTestConfig(testType, configs)).toEqual({ rfc2544: settings });
-    },
-  );
+    expect(Object.keys(sent as object).sort()).toEqual([...settings].sort());
+  });
 
   it.each(['mef_config', 'mef_perf', 'mef', 'y1564_perf'])(
     'sends %s the service without the rates above its CIR',
     (testType) => {
-      const built = buildTestConfig(testType, configs);
-      const { eir: _eir, policing: _policing, ...service } = configs.y1564;
+      const sent = buildTestConfig(testType, configs)?.y1564;
 
-      expect(Object.keys(built ?? {})).toEqual(['y1564']);
-      expect((built as Record<string, unknown>).y1564).toEqual(service);
+      expect(sent).toHaveProperty('cir', configs.y1564.cir);
+      expect(sent).not.toHaveProperty('eir');
+      expect(sent).not.toHaveProperty('policing');
     },
   );
 
@@ -77,7 +76,7 @@ describe('buildTestConfig', () => {
     const built = buildTestConfig('custom_stream', configs);
 
     expect(Object.keys(built ?? {})).toEqual(['trafficGen']);
-    expect((built as Record<string, unknown>).trafficGen).toBe(configs.trafficGen);
+    expect((built as Record<string, unknown>).trafficGen).toEqual(configs.trafficGen);
   });
 
   it('sends no config for a type it does not recognise', () => {

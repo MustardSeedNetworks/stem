@@ -34,8 +34,6 @@ Method: UDP frames the size of a TCP segment at a tenth of the target rate, for 
 Pass or fail: Passes when the baseline RTT is within your limits.
 Standard: None. It borrows formulas from RFC 6349.
 Target rate: 100 Mbit/s
-TCP window: 262,144 bytes
-Parallel streams: 1
 Segment size: 1460 bytes
 
 ### Against the limits

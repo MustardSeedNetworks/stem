@@ -1,0 +1,103 @@
+{
+  "rfc2544_throughput": ["frameSizes", "imix", "duration", "warmup", "resolution", "maxLoss"],
+  "rfc2544_latency": ["frameSizes", "imix", "duration", "warmup", "resolution", "maxLoss"],
+  "rfc2544_frame_loss": ["frameSizes", "duration", "warmup", "stepSize"],
+  "rfc2544_back_to_back": ["frameSizes", "trials"],
+  "rfc2544_system_recovery": [
+    "frameSizes",
+    "duration",
+    "warmup",
+    "resolution",
+    "maxLoss",
+    "trials"
+  ],
+  "rfc2544_reset": ["frameSizes", "duration", "warmup", "resolution", "maxLoss"],
+  "rfc2889_forwarding": ["frameSize", "duration", "warmup", "acceptableLoss"],
+  "rfc2889_broadcast": ["frameSize", "duration", "warmup", "acceptableLoss"],
+  "pathcheck_throughput": [
+    "targetRateMbps",
+    "minRTTMs",
+    "maxRTTMs",
+    "mss",
+    "rwndSize",
+    "parallelStreams",
+    "duration"
+  ],
+  "pathcheck_rtt": ["targetRateMbps", "minRTTMs", "maxRTTMs", "mss"],
+  "rfc6349_throughput": [
+    "bottleneckMbps",
+    "streams",
+    "duration",
+    "windowBytes",
+    "maxTransferTimeRatio",
+    "minEfficiencyPct",
+    "maxBufferDelayPct"
+  ],
+  "y1564_config": [
+    "cir",
+    "frameSizes",
+    "flrThreshold",
+    "fdThreshold",
+    "fdvThreshold",
+    "emix",
+    "eir",
+    "policing",
+    "configStepDuration"
+  ],
+  "y1564_perf": [
+    "cir",
+    "frameSizes",
+    "flrThreshold",
+    "fdThreshold",
+    "fdvThreshold",
+    "emix",
+    "perfTestDuration"
+  ],
+  "y1564": [
+    "cir",
+    "frameSizes",
+    "flrThreshold",
+    "fdThreshold",
+    "fdvThreshold",
+    "emix",
+    "eir",
+    "policing",
+    "configStepDuration",
+    "perfTestDuration"
+  ],
+  "mef_config": [
+    "cir",
+    "frameSizes",
+    "flrThreshold",
+    "fdThreshold",
+    "fdvThreshold",
+    "configStepDuration"
+  ],
+  "mef_perf": [
+    "cir",
+    "frameSizes",
+    "flrThreshold",
+    "fdThreshold",
+    "fdvThreshold",
+    "perfTestDuration"
+  ],
+  "mef": [
+    "cir",
+    "frameSizes",
+    "flrThreshold",
+    "fdThreshold",
+    "fdvThreshold",
+    "configStepDuration",
+    "perfTestDuration"
+  ],
+  "tsn_latency": [
+    "duration",
+    "warmup",
+    "frameSize",
+    "maxLatencyNs",
+    "maxMeanDeviationNs",
+    "maxLossPct"
+  ],
+  "udp_probe": ["frameSize", "count", "intervalMs"],
+  "custom_stream": ["frameSize", "ratePct", "duration", "warmup", "streamId"]
+}

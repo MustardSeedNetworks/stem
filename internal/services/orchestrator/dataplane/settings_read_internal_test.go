@@ -6,9 +6,10 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"slices"
 	"strings"
 	"testing"
+
+	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 )
 
 const dataplaneDir = "../../../../"
@@ -77,41 +78,131 @@ func TestDataplaneReadsEverySetting(t *testing.T) {
 	}
 }
 
-// The six RFC 2544 tests share one form, and not all of them use all of it.
-// docs/PERFORMANCE_TESTING.md tells the operator which use what; this holds the
-// code to that table. The recovery and reset tests read the search's settings
-// through the throughput test they begin with.
-func TestRFC2544TestsReadTheSettingsTheyDocument(t *testing.T) {
-	core := withoutDefaultsAndLogs(readSource(t, "src/dataplane/common/core.c"))
-	outage := withoutDefaultsAndLogs(readSource(t, "src/dataplane/common/outage.c"))
-	settings := []string{"trial_duration_sec", "warmup_sec", "resolution_pct", "acceptable_loss"}
-	for _, tc := range []struct {
-		code, function string
-		reads          []string
-		calls          string
-	}{
-		{core, "throughput_search", settings, ""},
-		{core, "latency_trial", []string{"trial_duration_sec", "warmup_sec"}, ""},
-		{core, "cleanest_loss_trial", []string{"trial_duration_sec", "warmup_sec"}, ""},
-		{core, "rfc2544_frame_loss_test", nil, "cleanest_loss_trial"},
-		{outage, "rfc2544_back_to_back_test", nil, "trials"},
-		{outage, "rfc2544_system_recovery_test", []string{"trial_duration_sec"}, "find_throughput"},
-		{outage, "rfc2544_reset_test", nil, "find_throughput"},
-	} {
-		body := regexp.MustCompile(`(?s)\n[a-z ]*\b` + tc.function + `\([^;{]*\{.*?\n\}\n`).FindString(tc.code)
-		if body == "" {
-			t.Errorf("found no function %s", tc.function)
+// cFunctions are the bodies of the functions in the C sources of the tests.
+func cFunctions(t *testing.T) map[string]string {
+	t.Helper()
+	paths, err := filepath.Glob(dataplaneDir + "src/dataplane/common/*.c")
+	if err != nil || len(paths) == 0 {
+		t.Fatalf("no C sources: %v", err)
+	}
+	comments := regexp.MustCompile(`(?s)/\*.*?\*/`)
+	function := regexp.MustCompile(`(?ms)^(?:static )?[a-z][\w ]*?[ *](\w+)\([^;{]*?\)\n\{\n(.*?)^\}`)
+	bodies := make(map[string]string)
+	for _, path := range paths {
+		code := comments.ReplaceAllString(readSource(t, strings.TrimPrefix(path, dataplaneDir)), "")
+		for _, m := range function.FindAllStringSubmatch(withoutDefaultsAndLogs(code), -1) {
+			bodies[m[1]] = m[2]
+		}
+	}
+	return bodies
+}
+
+// withCallees is the body of a function and of all it calls.
+func withCallees(functions map[string]string, name string, seen map[string]bool) string {
+	if seen[name] || functions[name] == "" {
+		return ""
+	}
+	seen[name] = true
+	var all strings.Builder
+	all.WriteString(functions[name])
+	for _, call := range regexp.MustCompile(`\b(\w+)\(`).FindAllStringSubmatch(functions[name], -1) {
+		all.WriteString(withCallees(functions, call[1], seen))
+	}
+	return all.String()
+}
+
+// methodCode is the C code that a method of Context runs, itself or through other methods:
+// the latency test searches for the throughput first.
+func methodCode(t *testing.T, functions map[string]string) func(method string) string {
+	t.Helper()
+	files, err := filepath.Glob("dataplane*.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	method := regexp.MustCompile(`(?ms)^func \(c \*Context\) (\w+)\([^{]*\{\n(.*?)^\}`)
+	methods := make(map[string]string)
+	for _, file := range files {
+		if file == "dataplane_stub.go" || strings.HasSuffix(file, "_test.go") {
 			continue
 		}
-		var reads []string
-		for _, setting := range settings {
-			if strings.Contains(body, "config."+setting) {
-				reads = append(reads, setting)
+		for _, m := range method.FindAllStringSubmatch(readSource(t, "internal/services/orchestrator/dataplane/"+file), -1) {
+			methods[m[1]] = m[2]
+		}
+	}
+	call := regexp.MustCompile(`\b(c|C)\.(\w+)\(`)
+	return func(name string) string {
+		var all strings.Builder
+		seenC, seenGo := make(map[string]bool), map[string]bool{name: true}
+		for next := []string{name}; len(next) > 0; next = next[1:] {
+			for _, m := range call.FindAllStringSubmatch(methods[next[0]], -1) {
+				if m[1] == "C" {
+					all.WriteString(withCallees(functions, m[2], seenC))
+				} else if !seenGo[m[2]] {
+					seenGo[m[2]] = true
+					next = append(next, m[2])
+				}
 			}
 		}
-		if !slices.Equal(reads, tc.reads) || !strings.Contains(body, tc.calls) {
-			t.Errorf("%s reads %v and mentions %q: %t; want %v", tc.function, reads, tc.calls,
-				strings.Contains(body, tc.calls), tc.reads)
+		return all.String()
+	}
+}
+
+// Tests of one family share a form, a config and much of their code, and not
+// all of them use all of it. The table that the forms show is held here to what
+// each measurement reads. The frame sizes are arguments, one call for each,
+// and so is the duration of the Y.1564 performance test.
+func TestTheSettingsTableIsWhatEachMeasurementReads(t *testing.T) {
+	const config = `(?:config|cfg|sla)(?:->|\.)`
+	rfc2544 := map[string]string{
+		"duration": config + "trial_duration_sec", "warmup": config + "warmup_sec",
+		"resolution": config + "resolution_pct", "maxLoss": config + "acceptable_loss",
+		"stepSize": config + "loss_step_pct", "trials": `< trials\b`,
+	}
+	pathCheck := map[string]string{
+		"targetRateMbps": config + "target_rate_mbps", "mss": config + "mss",
+		"minRTTMs": config + "min_rtt_ms", "maxRTTMs": config + "max_rtt_ms",
+		"rwndSize": config + "rwnd_size", "parallelStreams": config + "parallel_streams",
+		"duration": config + "test_duration_sec",
+	}
+	y1564 := map[string]string{
+		"cir": config + "cir_mbps", "eir": config + "eir_mbps", "policing": `\bpolicing\b`,
+		"flrThreshold": config + "flr_threshold_pct", "fdThreshold": config + "fd_threshold_ms",
+		"fdvThreshold": config + "fdv_threshold_ms", "configStepDuration": config + "step_duration_sec",
+	}
+	mef := map[string]string{
+		"cir": config + "cir_kbps", "flrThreshold": config + "flr_threshold_pct",
+		"fdThreshold": config + "mfd_threshold_us", "fdvThreshold": config + "fdr_threshold_us",
+		"configStepDuration": config + "config_test_duration_sec",
+		"perfTestDuration":   config + "perf_test_duration_sec",
+	}
+	code := methodCode(t, cFunctions(t))
+	for _, tc := range []struct {
+		testType, method string
+		settings         map[string]string
+	}{
+		{"rfc2544_throughput", "RunThroughputTest", rfc2544},
+		{"rfc2544_latency", "RunLatencyTest", rfc2544},
+		{"rfc2544_frame_loss", "RunFrameLossTest", rfc2544},
+		{"rfc2544_back_to_back", "RunBackToBackTest", rfc2544},
+		{"rfc2544_system_recovery", "RunSystemRecoveryTest", rfc2544},
+		{"rfc2544_reset", "RunResetTest", rfc2544},
+		{"pathcheck_throughput", "RunPathCheckThroughputTest", pathCheck},
+		{"pathcheck_rtt", "RunPathCheckRTTTest", pathCheck},
+		{"y1564_config", "RunY1564ConfigTest", y1564},
+		{"y1564_perf", "RunY1564PerfTest", y1564},
+		{"mef_config", "RunMEFConfigTest", mef},
+		{"mef_perf", "RunMEFPerfTest", mef},
+	} {
+		measurement := code(tc.method)
+		if measurement == "" {
+			t.Errorf("found no C code that %s runs", tc.method)
+		}
+		for setting, reads := range tc.settings {
+			read := regexp.MustCompile(reads).MatchString(measurement)
+			if used := modtypes.UsesSetting(tc.testType, setting); used != read {
+				t.Errorf("%s: the table says it uses %s = %t, and %s reads it = %t",
+					tc.testType, setting, used, tc.method, read)
+			}
 		}
 	}
 }
