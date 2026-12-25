@@ -43,9 +43,8 @@ func listTestsCmd(args []string) {
 	for _, mod := range allMods {
 		_, _ = fmt.Fprintf(
 			os.Stdout,
-			"\n%s [%s] (%s):\n",
+			"\n%s (%s):\n",
 			mod.DisplayName(),
-			mod.Color(),
 			mod.Standard(),
 		)
 		_, _ = fmt.Fprintf(os.Stdout, "  %s\n", mod.Description())

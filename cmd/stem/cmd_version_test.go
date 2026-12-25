@@ -30,9 +30,9 @@ func TestVersionCmdPlainOutputKeepsItsFirstLine(t *testing.T) {
 		t.Fatalf("versionCmd: %v", err)
 	}
 
-	// `stem update` health-checks the installed binary by reading this line.
+	// Releases before 0.53.0 check after an update that this line ends in the version.
 	first, _, _ := strings.Cut(stdout.String(), "\n")
-	if first != "The Stem v9.8.7" {
+	if first != "Stem v9.8.7" {
 		t.Errorf("first line = %q", first)
 	}
 	if !strings.Contains(stdout.String(), "Commit: abc1234") {

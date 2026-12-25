@@ -41,9 +41,9 @@ function search(query: string): void {
 describe('HelpDrawer tutorials', () => {
   it('lists every tutorial with its duration and level', () => {
     openTutorials();
+    const headings = screen.getAllByRole('heading');
     for (const tutorial of tutorialList) {
-      const heading = screen.getByRole('heading', { name: tutorial.title });
-      const card = heading.closest('.panel');
+      const card = headings.find((h) => h.textContent === tutorial.title)?.closest('.panel');
       expect(card).toHaveTextContent(tutorial.duration);
       expect(card).toHaveTextContent(tutorial.level);
     }

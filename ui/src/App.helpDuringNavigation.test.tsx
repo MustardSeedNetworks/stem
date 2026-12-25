@@ -4,12 +4,17 @@
  * page's chunk is held here until the test has looked inside that window. A
  * file of its own, because React.lazy loads a page only once.
  */
-import { QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { renderSettled } from '@mustardseednetworks/ui-shared/test/renderSettled';
+import { notifyManager, QueryClientProvider } from '@tanstack/react-query';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import { beforeAll, expect, it, vi } from 'vitest';
 import App from './App';
 import { getQueryClient } from './lib/queryClient';
 import { useAuthStore } from './stores/auth-store';
+
+// React Query hands results over on a zero timer, which act() does not wait for
+// and renderSettled cannot see.
+notifyManager.setScheduler(queueMicrotask);
 
 const chunk = vi.hoisted(() => {
   let release: () => void = () => {};
@@ -40,12 +45,12 @@ it('opens help for the destination once its page arrives, not over the page bein
   useAuthStore.setState({ isAuthenticated: true });
   localStorage.setItem('stem-role', 'test_master');
   window.history.replaceState(null, '', '/tests/benchmark');
-  render(
+  await renderSettled(
     <QueryClientProvider client={getQueryClient()}>
       <App />
     </QueryClientProvider>,
   );
-  const help = await screen.findByTestId('page-header-help-button');
+  const help = screen.getByTestId('page-header-help-button');
 
   fireEvent.click(within(screen.getByTestId('desktop-sidebar')).getByTestId('nav-tests-measure'));
   fireEvent.click(help);
@@ -54,5 +59,6 @@ it('opens help for the destination once its page arrives, not over the page bein
   expect(screen.queryByTestId('help-drawer')).not.toBeInTheDocument();
 
   chunk.release();
-  expect(await screen.findByTestId('help-drawer')).toHaveTextContent('UDP Probe');
+  await act(() => vi.dynamicImportSettled());
+  expect(screen.getByTestId('help-drawer')).toHaveTextContent('UDP Probe');
 });
