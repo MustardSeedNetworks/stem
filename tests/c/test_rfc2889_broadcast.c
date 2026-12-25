@@ -5,6 +5,7 @@
  * test_broadcast_session.c has the reflector's side of the same frames.
  */
 
+#include "fake_clock.h"
 #include "fake_platform.h"
 
 static const uint8_t session_key[BROADCAST_KEY_LEN] = "sixteen bytes..";

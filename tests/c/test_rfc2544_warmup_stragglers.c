@@ -11,6 +11,7 @@
 
 #include <time.h>
 
+#include "fake_clock.h"
 #include "fake_platform.h"
 
 /* Defined in packet.c, which has no header of its own. */

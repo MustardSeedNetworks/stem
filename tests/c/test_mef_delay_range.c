@@ -8,6 +8,7 @@
  * late frames show in the maximum delay either way.
  */
 
+#include "fake_clock.h"
 #include "fake_platform.h"
 
 #define ON_TIME_NS 100000ULL

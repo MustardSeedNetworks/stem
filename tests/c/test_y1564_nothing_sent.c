@@ -7,6 +7,7 @@
  * that did send is still judged on its measurements.
  */
 
+#include "fake_clock.h"
 #include "fake_platform.h"
 
 /* The kernel refusing every frame, as it does one above the MTU. */

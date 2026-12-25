@@ -622,6 +622,10 @@ jobs:
         if: matrix.part == 'checks'
         run: make c-test-asan CC=clang
 
+      - name: C tests (blocking)
+        if: matrix.part == 'checks'
+        run: make c-test CC=clang C_TEST_RUN=sudo
+
       # -D__linux__ pins a single configuration. Without it cppcheck also
       # parses the __APPLE__ branch of core.c, where a dispatch block (`^{ }`)
       # it cannot parse is a syntaxError, and evaluates the reflector against
@@ -808,6 +812,11 @@ jobs:
             banned-vocabulary component-variants file-size filename-policy
             json-casing npm-deps output-escaping playwright-pin token-discipline
             tsconfig-flags untracked-todo
+
+      # 15 of them ran only by hand until 2026-12-25, and one was broken on main (#2727).
+      - name: Every C test runs in CI
+        if: ${{ !cancelled() }}
+        run: ./scripts/check-c-tests-in-ci.sh
 
       - name: Check for unsafe logging patterns
         if: ${{ !cancelled() && (needs.changes.outputs.backend == 'true' || needs.changes.outputs.frontend == 'true' || needs.changes.outputs.c == 'true' || needs.changes.outputs.ci_infra == 'true') }}
