@@ -144,6 +144,10 @@ func (s *Server) handleLicense(w http.ResponseWriter, r *http.Request) {
 		if s.licenseManager != nil {
 			status = LicenseStatusOf(s.licenseManager)
 		}
+		// Only the administrator, who signs in, is told where the file is.
+		if _, token := apiTokenFrom(r.Context()); token && status.Reason == fndlicense.ReasonWrongDevice {
+			status.Message = "The license file cannot be opened on this device."
+		}
 		apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, status)
 	case http.MethodDelete:
 		s.deactivateLicense(w, r)
@@ -177,19 +181,21 @@ func (s *Server) activationRefused(result *fndlicense.ActivationResult) error {
 
 // refuseActivation answers a refused activation or trial.
 func (s *Server) refuseActivation(w http.ResponseWriter, r *http.Request, result *fndlicense.ActivationResult) {
-	refuseLicense(w, r, s.activationRefused(result), result.Reason)
+	refuseLicense(w, r, s.activationRefused(result), result.Reason, result.ExpiresAt)
 }
 
 // refuseWithoutLicensing answers a license change on a host where licensing
 // could not start.
 func (s *Server) refuseWithoutLicensing(w http.ResponseWriter, r *http.Request) {
 	status := licensingUnavailable(s.licenseError)
-	refuseLicense(w, r, apierr.New(apierr.Unavailable, status.Message, status.Hint), status.Reason)
+	refuseLicense(w, r, apierr.New(apierr.Unavailable, status.Message, status.Hint), status.Reason, time.Time{})
 }
 
 // refuseLicense writes a refusal with its reason beside the text, so that the
 // page can say it in its own language.
-func refuseLicense(w http.ResponseWriter, r *http.Request, cause error, reason fndlicense.Reason) {
+func refuseLicense(
+	w http.ResponseWriter, r *http.Request, cause error, reason fndlicense.Reason, expired time.Time,
+) {
 	refusal, id := apierr.Resolve(r.Context(), logging.Get(), cause)
 	apierr.WriteJSON(w, r, logging.Get(), refusal.Code.HTTPStatus(), LicenseRefused{
 		Code:      refusal.Code,
@@ -198,6 +204,7 @@ func refuseLicense(w http.ResponseWriter, r *http.Request, cause error, reason f
 		Field:     refusal.Field,
 		RequestID: id,
 		Reason:    reason,
+		ExpiresAt: expired,
 	})
 }
 

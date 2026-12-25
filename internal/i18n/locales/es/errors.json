@@ -73,7 +73,7 @@
         "hint": "Contacte con soporte e indique su pedido: la clave se emitió con un error y hay que sustituirla. No envíe la clave."
       },
       "expired": {
-        "message": "La licencia ha vencido.",
+        "message": "La licencia venció el {{date}}.",
         "hint": "Para renovarla, contacte con Mustard Seed Networks y escriba aquí la clave nueva."
       },
       "withdrawn": {

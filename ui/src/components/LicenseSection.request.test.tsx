@@ -262,6 +262,29 @@ describe('LicenseSection — requests the daemon actually serves', () => {
     expect(screen.getByTestId('action-error-request-id')).toHaveTextContent('req-lic-2');
   });
 
+  it.each([
+    ['en', 'Activate', 'The license expired on Dec 23, 2026'],
+    ['es', 'Activar', 'La licencia venció el 23 dic 2026'],
+  ])('says in %s when a refused key ended', async (language, button, text) => {
+    await i18n.changeLanguage(language);
+    respondWith(
+      jsonResponse(
+        {
+          code: 'invalid_input',
+          message: 'The license expired on 2026-12-23 (UTC).',
+          reason: 'expired',
+          expiresAt: '2026-12-23T12:00:00Z',
+        },
+        400,
+      ),
+    );
+    renderSection();
+    await userEvent.type(await screen.findByPlaceholderText('MSN1.<payload>.<signature>'), KEY);
+    await userEvent.click(screen.getByRole('button', { name: new RegExp(button) }));
+
+    expect(await screen.findByTestId('action-error')).toHaveTextContent(text);
+  });
+
   it('says in Spanish why the saved license is not in force', async () => {
     await i18n.changeLanguage('es');
     fetchMock.mockImplementation(async () =>

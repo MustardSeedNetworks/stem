@@ -53,20 +53,23 @@ type ActivationResult = { ok: true; message: string } | { ok: false; error: ApiE
 async function readActivation(
   response: Response,
   t: TFunction<['common', 'settings', 'errors']>,
+  locale: string,
 ): Promise<ActivationResult> {
   if (!response.ok) {
-    const body: unknown = await response
+    const body = (await response
       .clone()
       .json()
-      .catch(() => null);
+      .catch(() => null)) as { reason?: unknown; expiresAt?: string } | null;
     const error = await failureFromResponse(response);
-    const reason = licenseReason((body as { reason?: unknown } | null)?.reason);
+    const reason = licenseReason(body?.reason);
     return {
       ok: false,
       error: reason
         ? {
             ...error,
-            message: t(`errors:license.reason.${reason}.message`),
+            message: t(`errors:license.reason.${reason}.message`, {
+              date: body?.expiresAt ? licenseEnd(body.expiresAt, locale) : '',
+            }),
             hint: t(`errors:license.reason.${reason}.hint`),
           }
         : error,
@@ -321,6 +324,7 @@ function MessageDisplay({
 
 export function LicenseSection(): ReactElement {
   const { t } = useTranslation(['common', 'settings', 'errors']);
+  const locale = useLocale();
   const { refresh } = useLicense();
   const [licenseInfo, setLicenseInfo] = useState<LicenseInfo | null>(null);
   const [licenseKey, setLicenseKey] = useState('');
@@ -367,7 +371,7 @@ export function LicenseSection(): ReactElement {
     clear();
     setSuccess(null);
     try {
-      const result = await readActivation(await request(), t);
+      const result = await readActivation(await request(), t, locale);
       if (result.ok) {
         setSuccess(result.message);
         afterSuccess();

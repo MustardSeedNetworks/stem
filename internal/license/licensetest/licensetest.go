@@ -91,6 +91,20 @@ func Key(priv ed25519.PrivateKey, tier license.Tier, exp time.Time) (string, err
 	if !exp.IsZero() {
 		payload.ExpiresAt = exp.Unix()
 	}
+	return sign(priv, payload)
+}
+
+// Sign is a key with exactly this payload, whatever Stem's policy says of it.
+func (i Issuer) Sign(t testing.TB, payload fnd.Payload) string {
+	t.Helper()
+	key, err := sign(i.key, payload)
+	if err != nil {
+		t.Fatalf("sign the license: %v", err)
+	}
+	return key
+}
+
+func sign(priv ed25519.PrivateKey, payload fnd.Payload) (string, error) {
 	raw, err := json.Marshal(payload)
 	if err != nil {
 		return "", err

@@ -30,17 +30,33 @@ func TestTierString(t *testing.T) {
 	}
 }
 
-// TestKeysOfEachTier has a key activate at its tier, through Stem's policy. That the
-// key maker's codes and tiers are these is tested where it lives.
-func TestKeysOfEachTier(t *testing.T) {
+// TestTheKeysOnSale pins what a key says for each edition: the product, code and
+// tier are the values the key maker signs, not Stem's own constants, so a changed
+// mapping refuses them here and not a customer's key.
+func TestTheKeysOnSale(t *testing.T) {
 	t.Parallel()
-	for _, tier := range []license.Tier{license.TierReflector, license.TierProfessional} {
-		t.Run(tier.String(), func(t *testing.T) {
+	for name, tc := range map[string]struct {
+		product, code string
+		tier          int
+		want          license.Tier
+		reason        fnd.Reason
+	}{
+		"Reflector":                   {"stem", "1001", 1, license.TierReflector, ""},
+		"Professional":                {"stem", "2001", 2, license.TierProfessional, ""},
+		"Professional code, tier 1":   {"stem", "2001", 1, license.TierReflector, fnd.ReasonCodeMismatch},
+		"Reflector code, tier 2":      {"stem", "1001", 2, license.TierReflector, fnd.ReasonCodeMismatch},
+		"a tier that is sold no more": {"stem", "3001", 3, license.TierReflector, fnd.ReasonUnknownTier},
+		"Seed Pro":                    {"seed", "4002", 2, license.TierReflector, fnd.ReasonWrongProduct},
+	} {
+		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			issuer := licensetest.NewIssuer(t)
 			mgr := issuer.Manager(t, t.TempDir())
-			res := mgr.Activate(issuer.Key(t, tier, time.Time{}))
-			if !res.Success || res.Tier != int(tier) || license.EffectiveTier(mgr) != tier {
+			res := mgr.Activate(issuer.Sign(t, fnd.Payload{
+				Version: 1, Product: tc.product, Code: tc.code, Serial: "TEST", Tier: tc.tier,
+				IssuedAt: time.Now().Unix(),
+			}))
+			if res.Success != (tc.reason == "") || res.Reason != tc.reason || license.EffectiveTier(mgr) != tc.want {
 				t.Errorf("Activate = %+v, in force %s", res, license.EffectiveTier(mgr))
 			}
 		})

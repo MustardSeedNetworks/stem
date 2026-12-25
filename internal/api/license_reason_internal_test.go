@@ -3,6 +3,8 @@
 package api
 
 import (
+	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -11,12 +13,14 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 	fndlicense "github.com/MustardSeedNetworks/roots/pkg/license"
 
+	"github.com/MustardSeedNetworks/stem/internal/apitoken"
 	"github.com/MustardSeedNetworks/stem/internal/license"
 	"github.com/MustardSeedNetworks/stem/internal/license/licensetest"
 )
@@ -136,4 +140,43 @@ func decodeRefusal(t *testing.T, w *httptest.ResponseRecorder) LicenseRefused {
 		t.Fatal(err)
 	}
 	return refused
+}
+
+// TestTheRefusalOfAnEndedKeyHasItsDate: the page says it in its own language.
+func TestTheRefusalOfAnEndedKeyHasItsDate(t *testing.T) {
+	t.Parallel()
+	issuer := licensetest.NewIssuer(t)
+	ended := time.Date(2026, 1, 2, 0, 0, 0, 0, time.UTC)
+	body, err := json.Marshal(LicenseActivateRequest{LicenseKey: issuer.Key(t, license.TierProfessional, ended)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &Server{licenseManager: issuer.Manager(t, t.TempDir())}
+	w := httptest.NewRecorder()
+	s.handleLicenseActivate(w, httptest.NewRequest(http.MethodPost, "/api/v1/license/activate", bytes.NewReader(body)))
+	if refused := decodeRefusal(t, w); refused.Reason != fndlicense.ReasonExpired || !refused.ExpiresAt.Equal(ended) {
+		t.Errorf("%d %s", w.Code, w.Body)
+	}
+}
+
+// TestAnAPITokenIsNotToldWhereTheLicenseIs: the administrator is, to repair it.
+func TestAnAPITokenIsNotToldWhereTheLicenseIs(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, license.FileName), []byte("damaged"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s := &Server{licenseManager: licensetest.NewIssuer(t).Manager(t, dir)}
+	get := func(ctx context.Context) string {
+		w := httptest.NewRecorder()
+		s.handleLicense(w, httptest.NewRequestWithContext(ctx, http.MethodGet, "/api/v1/license", http.NoBody))
+		return w.Body.String()
+	}
+	if got := get(t.Context()); !strings.Contains(got, dir) {
+		t.Errorf("the administrator is not told the file: %s", got)
+	}
+	got := get(context.WithValue(t.Context(), apiTokenKey{}, apitoken.Token{Scope: apitoken.Run}))
+	if strings.Contains(got, dir) || !strings.Contains(got, "cannot be opened") {
+		t.Errorf("an API token is told %s", got)
+	}
 }

@@ -1048,7 +1048,7 @@ off, also over upgrades, run `sudo systemctl mask --now stem-interface-approve.s
 | Endpoint | Purpose | Expected Response |
 | ---------- | --------- | ------------------- |
 | `/health/live` | Liveness probe | 200 OK |
-| `/health/ready` | Readiness probe | 200 OK. Each check is `ok`, `warning` or `error`; only an `error` makes Stem not ready |
+| `/health/ready` | Readiness probe | 200 OK |
 | `/api/v1/health` | Detailed health | JSON status |
 
 ### Operations commands

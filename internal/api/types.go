@@ -592,6 +592,8 @@ type LicenseRefused struct {
 	apierr.Body
 
 	Reason fndlicense.Reason `json:"reason,omitempty"`
+	// ExpiresAt is when the license ended, if that is the reason.
+	ExpiresAt time.Time `json:"expiresAt,omitzero"`
 }
 
 // LicenseActivateRequest for license activation.
