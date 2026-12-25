@@ -147,10 +147,29 @@ func (r FrameLossResults) Judge() modtypes.Judgement {
 	}
 }
 
+// nothingReturned reports a test that got no frame back at any rate. It says nothing
+// about the service: the reflector may not be there, or not answer Stem (stem#2635).
+func (r *Y1564ConfigResult) nothingReturned() bool {
+	for _, step := range r.Steps {
+		if step.FramesRx > 0 {
+			return false
+		}
+	}
+	for _, check := range []*Y1564RateCheck{r.Excess, r.Policing} {
+		if check != nil && check.ReceivedRateMbps > 0 {
+			return false
+		}
+	}
+	return true
+}
+
 // Judge applies the dataplane's verdict to a service whose every step was sent.
 func (r *Y1564ConfigResult) Judge() modtypes.Judgement {
 	if r.NothingTransmitted() {
 		return modtypes.NotMeasured(ErrY1564NothingTransmitted.Error())
+	}
+	if r.nothingReturned() {
+		return notMeasured(ErrNoFramesReturned)
 	}
 	for _, step := range r.Steps {
 		if step.FramesUntimed > 0 {
@@ -184,8 +203,17 @@ func (r *Y1564ConfigResult) belowTarget() modtypes.Judgement {
 	return modtypes.Pass()
 }
 
-// Judge applies the dataplane's verdict to a service that was sent.
+// Judge applies the dataplane's verdict to a service that was sent and answered.
 func (r *Y1564PerfResult) Judge() modtypes.Judgement {
+	if r.FramesTx > 0 && r.FramesRx == 0 {
+		return notMeasured(ErrNoFramesReturned)
+	}
+	return r.judgeAnswered()
+}
+
+// judgeAnswered judges a service whose reflector is known to answer, so that getting
+// nothing back is the service's doing.
+func (r *Y1564PerfResult) judgeAnswered() modtypes.Judgement {
 	if r.NothingTransmitted() {
 		return modtypes.NotMeasured(ErrY1564NothingTransmitted.Error())
 	}
@@ -199,9 +227,10 @@ func (r *Y1564PerfResult) Judge() modtypes.Judgement {
 	return judged
 }
 
-// Judge passes a service whose two halves both passed.
+// Judge passes a service whose two halves both passed. A configuration test that passed
+// got its frames back.
 func (r *Y1564FullResult) Judge() modtypes.Judgement {
-	return firstNotPassed(r.Config.Judge(), r.Performance.Judge())
+	return firstNotPassed(r.Config.Judge(), r.Performance.judgeAnswered())
 }
 
 // Judge applies the dataplane's verdict to a service whose every step was sent.
@@ -210,10 +239,13 @@ func (r *MEFConfigResult) Judge() modtypes.Judgement {
 		return notMeasured(ErrNoTrialsRun)
 	}
 	steps := r.Steps[:min(int(r.NumSteps), len(r.Steps))]
+	if slices.ContainsFunc(steps, func(step MEFStepResult) bool { return step.FramesTx == 0 }) {
+		return notMeasured(ErrNoTrialsRun)
+	}
+	if !slices.ContainsFunc(steps, func(step MEFStepResult) bool { return step.FramesRx > 0 }) {
+		return notMeasured(ErrNoFramesReturned)
+	}
 	for _, step := range steps {
-		if step.FramesTx == 0 {
-			return notMeasured(ErrNoTrialsRun)
-		}
 		if step.FramesUntimed > 0 {
 			return notAllTimed(step.FramesUntimed, step.FramesTimed)
 		}
@@ -230,8 +262,16 @@ func (r *MEFConfigResult) Judge() modtypes.Judgement {
 	return judged
 }
 
-// Judge applies the dataplane's verdict to a service that was sent.
+// Judge applies the dataplane's verdict to a service that was sent and answered.
 func (r *MEFPerfResult) Judge() modtypes.Judgement {
+	if r.FramesTx > 0 && r.FramesRx == 0 {
+		return notMeasured(ErrNoFramesReturned)
+	}
+	return r.judgeAnswered()
+}
+
+// judgeAnswered judges a service whose reflector is known to answer.
+func (r *MEFPerfResult) judgeAnswered() modtypes.Judgement {
 	if r.FramesTx == 0 {
 		return notMeasured(ErrNoTrialsRun)
 	}
@@ -245,12 +285,13 @@ func (r *MEFPerfResult) Judge() modtypes.Judgement {
 	return judged
 }
 
-// Judge passes a service whose two halves both passed.
+// Judge passes a service whose two halves both passed. A configuration test that passed
+// got its frames back.
 func (r *MEFFullResult) Judge() modtypes.Judgement {
 	if r.Performance == nil {
 		return r.Config.Judge()
 	}
-	return firstNotPassed(r.Config.Judge(), r.Performance.Judge())
+	return firstNotPassed(r.Config.Judge(), r.Performance.judgeAnswered())
 }
 
 // firstNotPassed is the judgement of a test made of consecutive phases, where

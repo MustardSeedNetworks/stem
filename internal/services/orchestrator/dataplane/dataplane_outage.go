@@ -14,6 +14,8 @@ package dataplane
 */
 import "C"
 
+import "fmt"
+
 // RunBackToBackTest finds the longest burst that comes back whole, trials times.
 func (c *Context) RunBackToBackTest(trials uint32) (*BackToBackResultCLI, error) {
 	c.mu.Lock()
@@ -51,6 +53,9 @@ func (c *Context) RunSystemRecoveryTest(trials uint32) (*RecoveryResultCLI, erro
 	if err := c.testError("system recovery test", ret); err != nil {
 		return nil, err
 	}
+	if bool(r.unanswered) {
+		return nil, fmt.Errorf("system recovery test %w", ErrNoFramesReturned)
+	}
 	return &RecoveryResultCLI{
 		FrameSize:        uint32(r.frame_size),
 		ThroughputPct:    float64(r.throughput_pct),
@@ -81,6 +86,9 @@ func (c *Context) RunResetTest() (*ResetResultCLI, error) {
 	ret := C.rfc2544_reset_test(c.ctx, C.uint32_t(c.frameSize), &r)
 	if err := c.testError("reset test", ret); err != nil {
 		return nil, err
+	}
+	if bool(r.unanswered) {
+		return nil, fmt.Errorf("reset test %w", ErrNoFramesReturned)
 	}
 	return &ResetResultCLI{
 		FrameSize:        uint32(r.frame_size),

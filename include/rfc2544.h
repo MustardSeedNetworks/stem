@@ -224,6 +224,7 @@ typedef struct {
     uint64_t frames_returned;
     uint64_t host_drops;        /* Lost in the test master's own socket at the reduced rate */
     bool     generator_limited; /* The test master could not send fast enough */
+    bool     unanswered;        /* Nothing came back while the throughput was sought */
 } recovery_result_t;
 
 /* Reset (section 26.6): the time between the last frame forwarded before the
@@ -241,6 +242,7 @@ typedef struct {
     uint64_t frames_lost;
     uint64_t host_drops;
     bool     generator_limited;
+    bool     unanswered; /* Nothing came back while the throughput was sought */
 } reset_result_t;
 
 /* ============================================================================

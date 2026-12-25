@@ -45,6 +45,9 @@ test type has no section, or when a section's verdict does not match the code
   is too high by 0.78 % at most.
 - **Verdicts.** Pass, fail, inconclusive or error. If the computer running Stem
   cannot send fast enough, the result says so and is never a pass.
+- **A silent reflector.** When no frame comes back at all, the result is an error, not
+  a failed service: nothing was measured. A service that answers and then goes dead has
+  failed.
 - **A busy computer.** Y.1564, MEF, TSN and the path throughput check do not fail
   a service for what the computer running Stem could have caused itself. They
   allow for the frames it sent ahead of time to catch up, the replies its own

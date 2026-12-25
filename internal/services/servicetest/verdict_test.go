@@ -30,13 +30,23 @@ func limits(state modtypes.MarkState) dataplane.ServiceMarks {
 func passingDataplane() *verdictDataplane {
 	d := &verdictDataplane{
 		y1564Config: &dataplane.Y1564ConfigResult{ServiceID: 1},
-		y1564Perf:   &dataplane.Y1564PerfResult{ServiceID: 1, FramesTx: 1000, Limits: limits(modtypes.Met)},
-		mefConfig:   &dataplane.MEFConfigResult{ServiceID: "evc-1", NumSteps: 4},
-		mefPerf:     &dataplane.MEFPerfResult{ServiceID: "evc-1", FramesTx: 1000, Limits: limits(modtypes.Met)},
+		y1564Perf: &dataplane.Y1564PerfResult{
+			ServiceID: 1,
+			FramesTx:  1000,
+			FramesRx:  1000,
+			Limits:    limits(modtypes.Met),
+		},
+		mefConfig: &dataplane.MEFConfigResult{ServiceID: "evc-1", NumSteps: 4},
+		mefPerf: &dataplane.MEFPerfResult{
+			ServiceID: "evc-1",
+			FramesTx:  1000,
+			FramesRx:  1000,
+			Limits:    limits(modtypes.Met),
+		},
 	}
 	for i := range d.y1564Config.Steps {
-		d.y1564Config.Steps[i].FramesTx = 1000
-		d.mefConfig.Steps[i].FramesTx = 1000
+		d.y1564Config.Steps[i].FramesTx, d.y1564Config.Steps[i].FramesRx = 1000, 1000
+		d.mefConfig.Steps[i].FramesTx, d.mefConfig.Steps[i].FramesRx = 1000, 1000
 		d.y1564Config.Steps[i].Limits, d.mefConfig.Steps[i].Limits = limits(modtypes.Met), limits(modtypes.Met)
 	}
 	return d

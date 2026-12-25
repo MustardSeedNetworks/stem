@@ -58,6 +58,7 @@ func (d failedServiceDataplane) RunY1564ConfigTest(*dataplane.Y1564Service) (*da
 		result.Steps[i] = dataplane.Y1564StepResult{
 			Step:     uint32(i + 1),
 			FramesTx: d.framesTx,
+			FramesRx: d.framesTx / 2,
 			Limits:   serviceLimits(false),
 		}
 	}
