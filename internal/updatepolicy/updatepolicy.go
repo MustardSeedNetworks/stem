@@ -33,6 +33,11 @@ func Product() update.Product {
 		LaunchdLabel:   "com.stem",
 		DarwinBinary:   "/usr/local/stem/stem",
 		WindowsService: "Stem",
+		// upgrade-code and install-dir-name in release.yml.
+		WindowsPackage: update.WindowsPackage{
+			UpgradeCode: "99B66717-EB8F-47E6-A974-F3F57F1FE4F5",
+			InstallDir:  "Stem",
+		},
 		KeepOnRollback: keptOnRollback(),
 	}
 }

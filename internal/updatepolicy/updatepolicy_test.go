@@ -36,16 +36,28 @@ func TestUndoingAnUpdateKeepsWhoMaySignIn(t *testing.T) {
 	}
 }
 
-// StartTrigger runs the task by the name the MSI gives it, in CI and in the release.
-func TestTheInstallerNamesTheTask(t *testing.T) {
-	want := "update-task-name: " + updatepolicy.WindowsUpdateTask + "\n"
+// The updater finds an MSI install by its upgrade code and folder, and starts
+// the task the MSI registered, so both have to be what the installer is built
+// with, in CI and in the release.
+func TestInstallerMatchesThePolicy(t *testing.T) {
+	pkg := updatepolicy.Product().WindowsPackage
 	for _, workflow := range []string{"ci.yml", "release.yml"} {
 		raw, err := os.ReadFile("../../.github/workflows/" + workflow)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !strings.Contains(string(raw), want) {
-			t.Errorf("%s does not build the MSI with %q", workflow, want)
+		builds := strings.Count(string(raw), "/actions/windows-msi@")
+		if builds == 0 {
+			t.Errorf("%s builds no MSI", workflow)
+		}
+		for _, want := range []string{
+			"upgrade-code: " + pkg.UpgradeCode + "\n",
+			"install-dir-name: " + pkg.InstallDir + "\n",
+			"update-task-name: " + updatepolicy.WindowsUpdateTask + "\n",
+		} {
+			if strings.Count(string(raw), want) < builds {
+				t.Errorf("%s builds %d MSIs, and not all with %q", workflow, builds, want)
+			}
 		}
 	}
 }

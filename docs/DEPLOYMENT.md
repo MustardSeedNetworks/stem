@@ -765,9 +765,12 @@ respinning. The service binds 8444 only and never falls back to a neighbouring
 port, because the firewall rule opens 8444 alone; to use another port, run
 `stem web --port` in a console instead of the service.
 
-`stem service` exists only on Windows. `stem update` stops the service,
-replaces `stem.exe`, starts the service again and checks that it reports the
-new version, as on the other platforms (below).
+`stem service` exists only on Windows. On an install from the `.msi`, `stem update`
+stops the service, installs the new release's `.msi`, which starts the service again,
+and checks that it reports the new version, as on the other platforms (below).
+Settings > Apps then lists the version that runs, and going back lists the older one
+again. Your firewall choice and the settings you gave the service stay. A `stem.exe` from
+the `.zip` is replaced from the new `.zip`.
 
 ### Updating
 
