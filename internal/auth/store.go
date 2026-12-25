@@ -147,9 +147,11 @@ func (m *Manager) Claim(username, passwordHash string) error {
 
 // AddPasskey stores a newly registered credential under name. A name the
 // store refuses (empty, control characters, too long) is credstore.ErrInvalid.
-func (m *Manager) AddPasskey(name string, credential webauthn.Credential) error {
+// Here and in the other changes a session makes, epoch is that session's: once
+// it has ended, the change is credstore.ErrSessionEnded.
+func (m *Manager) AddPasskey(epoch uint64, name string, credential webauthn.Credential) error {
 	return m.commitWith(func(s *credstore.Store) error {
-		_, err := s.AddPasskey(name, credential, time.Now().UTC())
+		_, err := s.AddPasskey(epoch, name, credential, time.Now().UTC())
 		return err
 	})
 }
@@ -174,12 +176,12 @@ func (m *Manager) Passkeys() ([]credstore.Passkey, error) {
 
 // RenamePasskey renames the passkey whose ID is id: credstore.ErrPasskeyUnknown
 // when there is none, credstore.ErrInvalid for a name it refuses.
-func (m *Manager) RenamePasskey(id, name string) error {
-	return m.commitWith(func(s *credstore.Store) error { return s.RenamePasskey(id, name) })
+func (m *Manager) RenamePasskey(epoch uint64, id, name string) error {
+	return m.commitWith(func(s *credstore.Store) error { return s.RenamePasskey(epoch, id, name) })
 }
 
 // RemovePasskey deletes the passkey whose ID is id. The last one may go: the
 // password remains a way in.
-func (m *Manager) RemovePasskey(id string) error {
-	return m.commitWith(func(s *credstore.Store) error { return s.RemovePasskey(id) })
+func (m *Manager) RemovePasskey(epoch uint64, id string) error {
+	return m.commitWith(func(s *credstore.Store) error { return s.RemovePasskey(epoch, id) })
 }

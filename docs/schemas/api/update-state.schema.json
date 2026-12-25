@@ -71,6 +71,9 @@
         },
         "error": {
           "type": "string"
+        },
+        "cause": {
+          "type": "string"
         }
       },
       "additionalProperties": false,

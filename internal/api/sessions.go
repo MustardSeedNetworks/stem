@@ -11,13 +11,17 @@ package api
 import (
 	"errors"
 	"fmt"
+	"net/http"
 	"os"
 	"time"
 
+	"github.com/MustardSeedNetworks/roots/pkg/authlog"
+	"github.com/MustardSeedNetworks/roots/pkg/credstore"
 	"github.com/MustardSeedNetworks/roots/pkg/csrf"
 	"github.com/MustardSeedNetworks/roots/pkg/session"
 
 	"github.com/MustardSeedNetworks/stem/internal/auth"
+	"github.com/MustardSeedNetworks/stem/internal/logging"
 )
 
 const (
@@ -64,4 +68,15 @@ func newSessions(account *auth.Manager, csrfMgr *csrf.Manager) (*session.Manager
 		return nil, fmt.Errorf("session manager: %w", err)
 	}
 	return sessions, nil
+}
+
+// refuseEndedSession answers 401 when err is the account store refusing a change
+// because the session that asked for it has ended, and reports whether it did.
+func (s *Server) refuseEndedSession(w http.ResponseWriter, r *http.Request, err error) bool {
+	if !errors.Is(err, credstore.ErrSessionEnded) {
+		return false
+	}
+	logging.AuditAuthForbidden(r.Context(), r, authlog.ReasonCredentials, "")
+	writeError(w, r, mapAuthError(session.ErrInvalidToken))
+	return true
 }

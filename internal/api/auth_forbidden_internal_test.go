@@ -183,7 +183,11 @@ func TestLoginLockoutCountsWrongTOTPCodes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = s.authManager.ConfirmTOTPEnrolment("test-session", code); err != nil {
+	if err = s.authManager.ConfirmTOTPEnrolment(
+		"test-session",
+		s.authManager.Epoch(s.authManager.GetUsername()),
+		code,
+	); err != nil {
 		t.Fatal(err)
 	}
 

@@ -80,8 +80,8 @@ func (m *Manager) BeginTOTPEnrolment(session string) (TOTPEnrolment, error) {
 
 // ConfirmTOTPEnrolment stores the staged secret if session began it and code
 // is valid for it.
-func (m *Manager) ConfirmTOTPEnrolment(session, code string) error {
-	if err := m.authenticator().ConfirmEnrolment(session, code); err != nil {
+func (m *Manager) ConfirmTOTPEnrolment(session string, epoch uint64, code string) error {
+	if err := m.authenticator().ConfirmEnrolment(session, epoch, code); err != nil {
 		return fmt.Errorf("confirm TOTP enrolment: %w", err)
 	}
 	return nil
@@ -107,8 +107,8 @@ func (m *Manager) VerifyTOTPCode(code string) error {
 // DisableTOTP removes the stored secret. Step-up checks (password and current
 // code) happen in the HTTP layer first. The factor stays on if the store
 // refuses the change.
-func (m *Manager) DisableTOTP() error {
-	if err := m.authenticator().Disable(); err != nil {
+func (m *Manager) DisableTOTP(epoch uint64) error {
+	if err := m.authenticator().Disable(epoch); err != nil {
 		return fmt.Errorf("disable TOTP: %w", err)
 	}
 	return nil

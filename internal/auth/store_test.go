@@ -67,7 +67,11 @@ func newStoreManager(t *testing.T, dir, username, plaintext string) *auth.Manage
 
 func addPasskey(t *testing.T, mgr *auth.Manager, credential webauthn.Credential) {
 	t.Helper()
-	if err := mgr.AddPasskey("Key "+string(rune('0'+credential.ID[0])), credential); err != nil {
+	if err := mgr.AddPasskey(
+		mgr.Epoch(mgr.GetUsername()),
+		"Key "+string(rune('0'+credential.ID[0])),
+		credential,
+	); err != nil {
 		t.Fatalf("AddPasskey: %v", err)
 	}
 }
@@ -89,7 +93,7 @@ func enrolTOTP(t *testing.T, mgr *auth.Manager) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = mgr.ConfirmTOTPEnrolment(testSession, code); err != nil {
+	if err = mgr.ConfirmTOTPEnrolment(testSession, mgr.Epoch(mgr.GetUsername()), code); err != nil {
 		t.Fatalf("ConfirmTOTPEnrolment: %v", err)
 	}
 	return code
@@ -229,7 +233,7 @@ func TestStore_AStagedSecretIsNotPersisted(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = mgr.ConfirmTOTPEnrolment(testSession, code); err != nil {
+	if err = mgr.ConfirmTOTPEnrolment(testSession, mgr.Epoch(mgr.GetUsername()), code); err != nil {
 		t.Errorf("the staged secret did not survive a passkey save: %v", err)
 	}
 }
@@ -239,7 +243,7 @@ func TestStore_DisablingTOTPIsDurable(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "auth")
 	mgr := newStoreManager(t, dir, "admin", storeTestPassword)
 	enrolTOTP(t, mgr)
-	if err := mgr.DisableTOTP(); err != nil {
+	if err := mgr.DisableTOTP(mgr.Epoch(mgr.GetUsername())); err != nil {
 		t.Fatal(err)
 	}
 	if reopenManager(t, dir).TOTPEnabled() {
@@ -352,7 +356,14 @@ func TestStore_RecoveryEndsEverythingIssuedBefore(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = mgr.ConfirmTOTPEnrolment(testSession, code); !errors.Is(err, fdntotp.ErrNoEnrolment) {
+	if err = mgr.ConfirmTOTPEnrolment(
+		testSession,
+		mgr.Epoch(mgr.GetUsername()),
+		code,
+	); !errors.Is(
+		err,
+		fdntotp.ErrNoEnrolment,
+	) {
 		t.Errorf("enrolment staged before recovery confirmed after it: %v, want ErrNoEnrolment", err)
 	}
 
