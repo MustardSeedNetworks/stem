@@ -153,9 +153,9 @@ one. If the identity is new at every start (a diskless host, or a read-only
 root), give it a lasting one, or the license ends at each start.
 
 The trial can be used once per installation. Removing a license or a trial does
-not bring it back. Deleting the license record by hand, or restoring an older
-backup of it, does. A purge deletes the license and this record with all other
-data, so keep the license key.
+not bring it back. A purge deletes the license and this record with all other
+data, so keep the license key. `stem backup` holds the license as it was at
+that time; a settings backup does not include it.
 
 ## 7. Open questions
 
