@@ -45,7 +45,7 @@ func StatusCommand() CommandHelp {
 from /__version and /health/ready. Neither needs a credential.
 
 The daemon is found through the descriptor it publishes in its data directory
-(STEM_DATA_DIR, else the packaged location), and only the certificate whose
+(STEM_DATA_DIR, else the installed service's), and only the certificate whose
 fingerprint it published is accepted; there is no way to skip verification. For a daemon on
 another host, name it with the flag --api and trust its certificate with the
 flag --cacert.
@@ -281,7 +281,7 @@ func BackupCommand() CommandHelp {
 		Description: `The backup command archives the daemon's state: the administrator credential,
 the reflector and update settings, the TLS certificate and key, the report
 signing key, the license, the published descriptor and the run history. The data
-directory is STEM_DATA_DIR, else the packaged location.
+directory is STEM_DATA_DIR, else the installed service's.
 
 The daemon must be stopped: the command refuses while it holds the data
 directory. The TLS pair is read from <data directory>/certs, where the packaged
@@ -358,7 +358,7 @@ scripted install. --generate-password prints a random password once;
 the same policy as the setup page. --updates is the choice the setup page asks
 for: on (the default) looks for newer releases and shows them in Settings >
 Updates, off never calls out. The data directory is STEM_DATA_DIR, else the
-packaged location.
+installed service's.
 
 Stop the service first: the command refuses while the daemon holds the data
 directory. Run it as root or as the service account. A daemon that is already

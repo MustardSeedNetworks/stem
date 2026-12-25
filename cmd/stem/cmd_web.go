@@ -155,8 +155,8 @@ func installedDirsOn(data, certs string) installedDirs {
 // settings are for administrators to read; to anybody else it seems to have none.
 func serviceDirs() installedDirs {
 	env, _ := winservice.InstalledEnvironment(updatepolicy.Product().WindowsService)
-	data := cmp.Or(winservice.Setting(env, "STEM_DATA_DIR"), daemonconn.PackagedDataDir())
-	return installedDirsOn(data, winservice.Setting(env, "STEM_TLS_CERTS_DIR"))
+	data := cmp.Or(winservice.Setting(env, dataDirEnv), daemonconn.PackagedDataDir())
+	return installedDirsOn(data, winservice.Setting(env, certsDirEnv))
 }
 
 func packagedService() hostservice.Service {

@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
+	"github.com/MustardSeedNetworks/roots/pkg/winservice"
 
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 	reflectorConfig "github.com/MustardSeedNetworks/stem/internal/reflector/config"
@@ -138,6 +139,11 @@ func main() {
 	if len(os.Args) < minArgsCount {
 		printUsage(os.Stdout)
 		os.Exit(exitError)
+	}
+
+	if err = followService(os.Args[1:], winservice.InstalledEnvironment, os.Stderr); err != nil {
+		_, _ = fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+		os.Exit(exitCodeOf(err))
 	}
 
 	if !dispatchSubcommand(os.Args[1], os.Args[2:]) {
