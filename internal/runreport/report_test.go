@@ -159,6 +159,16 @@ func TestReportIsNeverStrongerThanItsRecord(t *testing.T) {
 			r.Steps[3].OfferedRateMbps, r.Steps[3].GeneratorLimited = 90, true
 			r.Steps[3].Limits = allLimits(sentTooLittle())
 		}, "INCONCLUSIVE", []string{"1518 bytes, 100 % of CIR | 100.00 | 90.00", "but was not tested at its target"}, nil},
+		{"a load that was reached the second time", func(r *dp.Y1564ConfigResult) {
+			r.Steps[3].FirstAttempt = &dp.FirstAttempt{OfferedRateMbps: 98.6}
+		}, "PASS", []string{"1518 bytes, 100 % of CIR: this computer sent only 98.60 Mbit/s of 100.00 Mbit/s at first."}, nil},
+		{"a check above the CIR that was repeated", func(r *dp.Y1564ConfigResult) {
+			r.Excess = &dp.Y1564RateCheck{
+				TargetRateMbps: 150, OfferedRateMbps: 150, ReceivedRateMbps: 150, LowestPassingMbps: 99.99,
+				HighestPassingMbps: 150, FramesTx: 10, FramesRx: 10, Rate: modtypes.Mark{State: modtypes.Met},
+				FirstAttempt: &dp.FirstAttempt{OfferedRateMbps: 147},
+			}
+		}, "PASS", []string{"this computer sent only 147.00 Mbit/s of 150.00 Mbit/s at first."}, nil},
 		{"a delay that was not taken", func(r *dp.Y1564ConfigResult) {
 			r.Steps[3].FramesUntimed, r.Steps[3].FramesTimed = 1, 494070
 			r.Steps[3].Limits.Delay = modtypes.Unjudged(modtypes.Unmeasured)

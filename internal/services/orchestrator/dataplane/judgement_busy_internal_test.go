@@ -14,7 +14,7 @@ import (
 func TestARunThisComputerLimitedSaysWhatToDo(t *testing.T) {
 	limited := map[string]modtypes.Judgement{
 		"throughput": (&ThroughputResultCLI{OfferedRatePct: 50, MaxRatePPS: 1000, GeneratorLimited: true}).Judge(),
-		"service":    belowTarget(3.5, 5),
+		"service":    belowTarget(3.5, 5, catchUpMs, nil),
 		"back to back": (&BackToBackResultCLI{
 			FramesSent: 10, FramesReceived: 10, GeneratorLimited: true, LineSharePct: 70,
 		}).Judge(),
@@ -24,6 +24,50 @@ func TestARunThisComputerLimitedSaysWhatToDo(t *testing.T) {
 	for name, got := range limited {
 		if got.Verdict != modtypes.VerdictInconclusive || !strings.HasSuffix(got.Reason, adviceBusy) {
 			t.Errorf("%s: %s: %q, want inconclusive and ending %q", name, got.Verdict, got.Reason, adviceBusy)
+		}
+	}
+}
+
+// A step that stood still needs other advice than one from a slow computer, and says
+// when its repeat fell short as well.
+func TestAStreamSentTooSlowlySaysWhy(t *testing.T) {
+	const at = "this computer sent 9.88 Mbps of the 10.00 Mbps target"
+	first := &FirstAttempt{OfferedRateMbps: 9.8}
+	step := func(change func(*Y1564StepResult)) *Y1564ConfigResult {
+		r := &Y1564ConfigResult{}
+		for i := range r.Steps {
+			met := serviceMarks(load{sent: 1}, true, true, true, 1, 0)
+			r.Steps[i] = Y1564StepResult{FramesTx: 1, FramesRx: 1, FramesTimed: 1, Limits: met}
+		}
+		change(&r.Steps[3])
+		return r
+	}
+	short := func(s *Y1564StepResult) {
+		s.TargetRateMbps, s.OfferedRateMbps, s.GeneratorLimited = 10, 9.88, true
+		s.Limits = serviceMarks(load{sent: 1, short: true}, true, true, true, 1, 0)
+	}
+	for name, tt := range map[string]struct {
+		run    *Y1564ConfigResult
+		want   modtypes.Verdict
+		reason string
+	}{
+		"slow": {
+			step(short), modtypes.VerdictInconclusive,
+			at + "; the service met its limits at that rate, but was not tested at its target" + adviceBusy,
+		},
+		"stopped, twice": {
+			step(func(s *Y1564StepResult) {
+				short(s)
+				s.HostStallMaxMs, s.FirstAttempt = 31, first
+			}), modtypes.VerdictInconclusive,
+			at + ", even when the stream was repeated; the service met its limits at that rate, but was not tested " +
+				"at its target. Something held Stem up for as long as 31 ms, as another program or hardware " +
+				"monitoring can: test for longer, at a lower rate or from another computer",
+		},
+		"stopped once": {step(func(s *Y1564StepResult) { s.FirstAttempt = first }), modtypes.VerdictPass, ""},
+	} {
+		if got := tt.run.Judge(); got.Verdict != tt.want || got.Reason != tt.reason {
+			t.Errorf("%s: %s: %q, want %s: %q", name, got.Verdict, got.Reason, tt.want, tt.reason)
 		}
 	}
 }

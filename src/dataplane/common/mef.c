@@ -90,6 +90,97 @@ static bool mef_host_explains(const trial_result_t *trial, double mfd_us, double
  * Step test at 25%, 50%, 75%, 100% of CIR
  * ============================================================================ */
 
+static int mef_config_step_once(rfc2544_ctx_t *ctx, const mef_config_t *config, uint32_t s,
+                                uint32_t step_pct, mef_step_result_t *step)
+{
+    const double step_mbps = config->cir_kbps / 1000.0 * step_pct / 100.0;
+
+    rfc2544_log(LOG_INFO, "Step %u: Testing at %u%% CIR (%.3f Mbps)", s + 1, step_pct, step_mbps);
+
+    step->step_pct = step_pct;
+
+    const double rate_pct =
+        information_rate_load_pct(ctx->line_rate, config->frame_size, step_mbps);
+    if (rate_pct > 100.0 + LOAD_EPSILON_PCT) {
+        rfc2544_log(LOG_ERROR, "%.3f Mbps with preamble and gap needs %.1f%% of the line",
+                    step_mbps, rate_pct);
+        return -ERANGE;
+    }
+
+    /* Enable latency measurement */
+    ctx->config.measure_latency = true;
+
+    /* Run trial at this step */
+    trial_result_t trial;
+    int ret = run_trial_custom(ctx, config->frame_size, rate_pct, config->config_test_duration_sec,
+                               MEF_DEFAULT_WARMUP_SEC, MEF_SIGNATURE, s + 1, &trial);
+
+    if (ret < 0) {
+        rfc2544_log(LOG_ERROR, "Step %u trial failed: %d", s + 1, ret);
+        return ret;
+    }
+
+    /* Record results */
+    step->target_rate_mbps   = step_mbps;
+    step->offered_rate_mbps  = trial.achieved_mbps;
+    step->received_rate_mbps = received_mbps(&trial, config->frame_size);
+    step->generator_limited  = information_rate_short(trial.packets_sent, config->frame_size,
+                                                      step_mbps, trial.elapsed_sec);
+    step->frames_tx          = trial.packets_sent;
+    step->frames_rx          = trial.packets_recv;
+
+    /* Calculate metrics (latency in microseconds) */
+    step->mfd_us         = trial.latency.avg_ns / 1000.0;
+    step->fd_min_us      = trial.latency.min_ns / 1000.0;
+    step->fd_max_us      = trial.latency.max_ns / 1000.0;
+    step->fdr_us         = (trial.latency.p999_ns - trial.latency.min_ns) / 1000.0;
+    step->flr_pct        = trial.loss_pct;
+    step->frames_timed   = trial.latency.count;
+    step->frames_untimed = trial.latency.untimed;
+
+    step->host_stall_max_ms = trial.host_delay.stall_ms;
+
+    /* Check against SLA thresholds. A step with nothing sent or nothing back
+     * has zero delay for want of a sample, which every threshold accepts
+     * (#2494, as #1482 and #1732 for Y.1564). */
+    const bool delay_measured =
+        step->frames_tx > 0 && step->frames_timed > 0 && step->frames_untimed == 0;
+    step->mfd_passed = delay_measured && step->mfd_us <= config->sla.mfd_threshold_us;
+    step->fdr_passed = delay_measured && step->fdr_us <= config->sla.fdr_threshold_us;
+    step->flr_passed = step->frames_tx > 0 && step->flr_pct <= config->sla.flr_threshold_pct;
+    step->passed     = step->mfd_passed && step->fdr_passed && step->flr_passed;
+    step->host_explains =
+        !step->passed && mef_host_explains(&trial, step->mfd_us, step->fdr_us, &config->sla);
+
+    rfc2544_log(LOG_INFO, "  Received: %u kbps, MFD: %.1f us, FDR: %.1f us, FLR: %.4f%%",
+                (uint32_t)(step->received_rate_mbps * 1000), step->mfd_us, step->fdr_us,
+                step->flr_pct);
+    return 0;
+}
+
+/* One step. When this computer sent too little of one that met every limit, it is sent
+ * once more, as in Y.1564. One that missed a limit stands. */
+static int mef_config_step(rfc2544_ctx_t *ctx, const mef_config_t *config, uint32_t s,
+                           uint32_t step_pct, mef_step_result_t *step)
+{
+    int ret = mef_config_step_once(ctx, config, s, step_pct, step);
+    if (ret < 0 || !step->passed || !step->generator_limited || ctx->cancel_requested) {
+        return ret;
+    }
+    const first_attempt_t first = {
+        .ran                = true,
+        .offered_rate_mbps  = step->offered_rate_mbps,
+        .received_rate_mbps = step->received_rate_mbps,
+        .frames_tx          = step->frames_tx,
+        .frames_rx          = step->frames_rx,
+        .flr_pct            = step->flr_pct,
+    };
+    rfc2544_log(LOG_INFO, "  Step %u: this computer sent too little, repeating it once", s + 1);
+    ret                 = mef_config_step_once(ctx, config, s, step_pct, step);
+    step->first_attempt = first;
+    return ret;
+}
+
 int mef_config_test(rfc2544_ctx_t *ctx, const mef_config_t *config, mef_config_result_t *result)
 {
     if (!ctx || !config || !result) {
@@ -114,70 +205,11 @@ int mef_config_test(rfc2544_ctx_t *ctx, const mef_config_t *config, mef_config_r
     }
 
     for (uint32_t s = 0; s < num_steps && !ctx->cancel_requested; s++) {
-        const double step_mbps = config->cir_kbps / 1000.0 * steps[s] / 100.0;
-
-        rfc2544_log(LOG_INFO, "Step %u: Testing at %u%% CIR (%.3f Mbps)", s + 1, steps[s],
-                    step_mbps);
-
-        mef_step_result_t *step = &result->steps[s];
-        step->step_pct          = steps[s];
-
-        const double rate_pct =
-            information_rate_load_pct(ctx->line_rate, config->frame_size, step_mbps);
-        if (rate_pct > 100.0 + LOAD_EPSILON_PCT) {
-            rfc2544_log(LOG_ERROR, "%.3f Mbps with preamble and gap needs %.1f%% of the line",
-                        step_mbps, rate_pct);
-            return -ERANGE;
-        }
-
-        /* Enable latency measurement */
-        ctx->config.measure_latency = true;
-
-        /* Run trial at this step */
-        trial_result_t trial;
-        int            ret =
-            run_trial_custom(ctx, config->frame_size, rate_pct, config->config_test_duration_sec,
-                             MEF_DEFAULT_WARMUP_SEC, MEF_SIGNATURE, s + 1, &trial);
-
+        const int ret = mef_config_step(ctx, config, s, steps[s], &result->steps[s]);
         if (ret < 0) {
-            rfc2544_log(LOG_ERROR, "Step %u trial failed: %d", s + 1, ret);
             return ret;
         }
-
-        /* Record results */
-        step->target_rate_mbps   = step_mbps;
-        step->offered_rate_mbps  = trial.achieved_mbps;
-        step->received_rate_mbps = received_mbps(&trial, config->frame_size);
-        step->generator_limited  = information_rate_short(trial.packets_sent, config->frame_size,
-                                                          step_mbps, trial.elapsed_sec);
-        step->frames_tx          = trial.packets_sent;
-        step->frames_rx          = trial.packets_recv;
-
-        /* Calculate metrics (latency in microseconds) */
-        step->mfd_us         = trial.latency.avg_ns / 1000.0;
-        step->fd_min_us      = trial.latency.min_ns / 1000.0;
-        step->fd_max_us      = trial.latency.max_ns / 1000.0;
-        step->fdr_us         = (trial.latency.p999_ns - trial.latency.min_ns) / 1000.0;
-        step->flr_pct        = trial.loss_pct;
-        step->frames_timed   = trial.latency.count;
-        step->frames_untimed = trial.latency.untimed;
-
-        /* Check against SLA thresholds. A step with nothing sent or nothing back
-         * has zero delay for want of a sample, which every threshold accepts
-         * (#2494, as #1482 and #1732 for Y.1564). */
-        const bool delay_measured =
-            step->frames_tx > 0 && step->frames_timed > 0 && step->frames_untimed == 0;
-        step->mfd_passed = delay_measured && step->mfd_us <= config->sla.mfd_threshold_us;
-        step->fdr_passed = delay_measured && step->fdr_us <= config->sla.fdr_threshold_us;
-        step->flr_passed = step->frames_tx > 0 && step->flr_pct <= config->sla.flr_threshold_pct;
-        step->passed     = step->mfd_passed && step->fdr_passed && step->flr_passed;
-        all_passed       = all_passed && step->passed;
-        step->host_explains =
-            !step->passed && mef_host_explains(&trial, step->mfd_us, step->fdr_us, &config->sla);
-
-        rfc2544_log(LOG_INFO, "  Received: %u kbps, MFD: %.1f us, FDR: %.1f us, FLR: %.4f%%",
-                    (uint32_t)(step->received_rate_mbps * 1000), step->mfd_us, step->fdr_us,
-                    step->flr_pct);
+        all_passed = all_passed && result->steps[s].passed;
     }
 
     result->num_steps      = num_steps;
@@ -240,6 +272,7 @@ int mef_perf_test(rfc2544_ctx_t *ctx, const mef_config_t *config, mef_perf_resul
     result->target_rate_mbps   = cir_mbps;
     result->offered_rate_mbps  = trial.achieved_mbps;
     result->received_rate_mbps = received_mbps(&trial, config->frame_size);
+    result->host_stall_max_ms  = trial.host_delay.stall_ms;
     result->generator_limited =
         information_rate_short(trial.packets_sent, config->frame_size, cir_mbps, trial.elapsed_sec);
 

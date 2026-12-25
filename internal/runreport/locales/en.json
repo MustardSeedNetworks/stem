@@ -197,6 +197,7 @@
   "note.pairedReflector": "The test ran in a session with the paired reflector, which Stem identified by its certificate. The result is that reflector's.",
   "note.percentile": "A percentile, and a figure made from one, is never too low and is too high by {{value}} at most.",
   "note.recovery": "A recovery may have taken longer than it reads by up to the time in the last column.",
+  "note.repeated": "{{stream}}: this computer sent only {{sent}} of {{target}} at first. Every limit was met, so the stream was repeated once. The figures shown are those of the second attempt.",
   "note.reset": "The time without forwarding may be shorter than it reads by up to twice the time under \"Good to\".",
   "note.segmentRate": "Rates count segment payload.",
   "note.tcpBaseline": "Baseline RTT, the lowest of an idle connection: {{value}}.",

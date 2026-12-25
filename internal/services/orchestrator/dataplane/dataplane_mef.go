@@ -144,6 +144,8 @@ func newMEFConfigResult(cResult *C.mef_config_result_t) *MEFConfigResult {
 			FramesTimed:      uint64(step.frames_timed),
 			FramesUntimed:    uint64(step.frames_untimed),
 			FLRPct:           float64(step.flr_pct),
+			HostStallMaxMs:   float64(step.host_stall_max_ms),
+			FirstAttempt:     newFirstAttempt(step.first_attempt),
 			Limits: serviceMarks(
 				load{
 					sent: uint64(step.frames_tx), short: bool(step.generator_limited),
@@ -177,6 +179,7 @@ func newMEFPerfResult(cResult *C.mef_perf_result_t) *MEFPerfResult {
 		FramesTimed:      uint64(cResult.frames_timed),
 		FramesUntimed:    uint64(cResult.frames_untimed),
 		FLRPct:           float64(cResult.flr_pct),
+		HostStallMaxMs:   float64(cResult.host_stall_max_ms),
 		Limits: serviceMarks(
 			load{
 				sent: uint64(cResult.frames_tx), short: bool(cResult.generator_limited),

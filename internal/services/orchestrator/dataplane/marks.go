@@ -32,6 +32,16 @@ type TSNMarks struct {
 	Loss          modtypes.Mark `json:"loss"`
 }
 
+// FirstAttempt is a stream that met its limits, but that this computer sent under 99 %
+// of its rate. The result's own figures are those of the repeat.
+type FirstAttempt struct {
+	OfferedRateMbps  float64 `json:"offeredRateMbps"`
+	ReceivedRateMbps float64 `json:"receivedRateMbps"`
+	FramesTx         uint64  `json:"framesTx"`
+	FramesRx         uint64  `json:"framesRx"`
+	FLRPct           float64 `json:"flrPct"`
+}
+
 // load is what the marks of one trial have in common.
 type load struct {
 	sent      uint64

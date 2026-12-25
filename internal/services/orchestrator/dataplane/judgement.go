@@ -26,6 +26,8 @@ const (
 	// GeneratorTolerance is how far short of its rate a trial may be sent and still
 	// count as sent at that rate.
 	GeneratorTolerance = 0.10
+	// catchUpMs is the longest stop that the pacer makes up in full: CATCH_UP_MAX_NS in pacing.c.
+	catchUpMs = 10.0
 )
 
 // Reasons a judgement is not a pass.
@@ -36,6 +38,10 @@ const (
 	// adviceBusy ends the reason of every run this computer could not drive.
 	adviceBusy = ". This computer may be too busy: close other programs, use larger frames or use a faster computer, " +
 		"then run the test again"
+	// adviceStopped ends the reason of a stream that was cut short by standing still, not
+	// by a computer that is too slow throughout.
+	adviceStopped = ". Something held Stem up for as long as %.0f ms, as another program or hardware monitoring can: " +
+		"test for longer, at a lower rate or from another computer"
 	// reasonHostLostAll is a search with no rate, because this computer could have
 	// caused the loss at every one.
 	reasonHostLostAll = "every rate lost frames, and this computer could have caused that itself, so no rate was found" +
@@ -192,12 +198,12 @@ func (r *Y1564ConfigResult) Judge() modtypes.Judgement {
 func (r *Y1564ConfigResult) belowTarget() modtypes.Judgement {
 	for _, step := range r.Steps {
 		if step.GeneratorLimited {
-			return belowTarget(step.OfferedRateMbps, step.TargetRateMbps)
+			return belowTarget(step.OfferedRateMbps, step.TargetRateMbps, step.HostStallMaxMs, step.FirstAttempt)
 		}
 	}
 	for _, check := range []*Y1564RateCheck{r.Excess, r.Policing} {
 		if check != nil && check.GeneratorLimited {
-			return belowTarget(check.OfferedRateMbps, check.TargetRateMbps)
+			return belowTarget(check.OfferedRateMbps, check.TargetRateMbps, check.HostStallMaxMs, check.FirstAttempt)
 		}
 	}
 	return modtypes.Pass()
@@ -222,7 +228,7 @@ func (r *Y1564PerfResult) judgeAnswered() modtypes.Judgement {
 	}
 	judged := judgeMarks(r.LimitMarks())
 	if judged.Verdict == modtypes.VerdictPass && r.GeneratorLimited {
-		return belowTarget(r.OfferedRateMbps, r.TargetRateMbps)
+		return belowTarget(r.OfferedRateMbps, r.TargetRateMbps, r.HostStallMaxMs, nil)
 	}
 	return judged
 }
@@ -256,7 +262,7 @@ func (r *MEFConfigResult) Judge() modtypes.Judgement {
 	}
 	for _, step := range steps {
 		if step.GeneratorLimited {
-			return belowTarget(step.OfferedRateMbps, step.TargetRateMbps)
+			return belowTarget(step.OfferedRateMbps, step.TargetRateMbps, step.HostStallMaxMs, step.FirstAttempt)
 		}
 	}
 	return judged
@@ -280,7 +286,7 @@ func (r *MEFPerfResult) judgeAnswered() modtypes.Judgement {
 	}
 	judged := judgeMarks(r.LimitMarks())
 	if judged.Verdict == modtypes.VerdictPass && r.GeneratorLimited {
-		return belowTarget(r.OfferedRateMbps, r.TargetRateMbps)
+		return belowTarget(r.OfferedRateMbps, r.TargetRateMbps, r.HostStallMaxMs, nil)
 	}
 	return judged
 }
@@ -403,10 +409,17 @@ func (r *TrafficGenResult) Judge() modtypes.Judgement {
 
 // belowTarget is a service that met its limits at less than the rate it was to
 // be tested at. One that missed a limit even so has failed.
-func belowTarget(offeredMbps, targetMbps float64) modtypes.Judgement {
+func belowTarget(offeredMbps, targetMbps, stallMs float64, first *FirstAttempt) modtypes.Judgement {
+	again, advice := "", adviceBusy
+	if first != nil {
+		again = ", even when the stream was repeated"
+	}
+	if stallMs > catchUpMs {
+		advice = fmt.Sprintf(adviceStopped, stallMs)
+	}
 	return modtypes.Inconclusive(fmt.Sprintf(
-		"this computer sent %.2f Mbps of the %.2f Mbps target; the service met its limits at that rate, "+
-			"but was not tested at its target"+adviceBusy, offeredMbps, targetMbps))
+		"this computer sent %.2f Mbps of the %.2f Mbps target%s; the service met its limits at that rate, "+
+			"but was not tested at its target", offeredMbps, targetMbps, again) + advice)
 }
 
 // masterLimited is a search that this computer stopped: it could send no faster, or

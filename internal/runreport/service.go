@@ -86,6 +86,7 @@ func showY1564Config(p *page, rows []row) error {
 		for _, s := range m.Steps {
 			streams = append(streams, y1564Stream(p.load(r.size, s.OfferedRatePct), s))
 			high = max(high, s.PercentileErrorPct)
+			p.repeated(p.load(r.size, s.OfferedRatePct), s.TargetRateMbps, s.FirstAttempt)
 		}
 		excess, policing = excess || m.Excess != nil, policing || m.Policing != nil
 		checks = append(checks, p.rateCheck(r.size, "check.excess", m.Excess)...)
@@ -102,6 +103,16 @@ func showY1564Config(p *page, rows []row) error {
 	}
 	p.percentileNote(high)
 	return nil
+}
+
+// repeated says that the figures of a stream are those of its second attempt.
+func (p *page) repeated(name string, targetMbps float64, first *dp.FirstAttempt) {
+	if first == nil {
+		return
+	}
+	p.note(p.say("note.repeated", "stream", name,
+		"sent", p.unit(p.apart(first.OfferedRateMbps, targetMbps, rateDecimals, down), "mbps"),
+		"target", p.unit(p.figure(targetMbps, rateDecimals, nearest), "mbps")))
 }
 
 func (p *page) tested(was bool) string {
@@ -135,6 +146,7 @@ func (p *page) rateCheck(size, name string, c *dp.Y1564RateCheck) []report.Row {
 		p.misses = append(p.misses, miss{text: p.say("miss.rateCheck",
 			"check", name, "back", p.unit(p.rateCheckBack(c), "mbps"), "allowed", allowed)})
 	}
+	p.repeated(name, c.TargetRateMbps, c.FirstAttempt)
 	return []report.Row{p.row(result, name, p.figure(c.TargetRateMbps, rateDecimals, nearest),
 		p.figure(c.OfferedRateMbps, rateDecimals, nearest), p.rateCheckBack(c), allowed)}
 }
@@ -181,6 +193,7 @@ func showMEFConfig(p *page, rows []row) error {
 		p.judge(r.size, m)
 		for _, s := range m.Steps[:min(int(m.NumSteps), len(m.Steps))] {
 			streams = append(streams, mefStream(p.load(r.size, float64(s.StepPct)), s))
+			p.repeated(p.load(r.size, float64(s.StepPct)), s.TargetRateMbps, s.FirstAttempt)
 		}
 	}
 	p.streams(mefLimits(p), [2]string{"mfd", "fdr"}, streams)
