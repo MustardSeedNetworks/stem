@@ -128,6 +128,9 @@ jobs:
           - '.clang-format'
         docs:
           - '**/*.md'
+        windows_go:
+          - '**/*_windows.go'
+          - '**/*_windows*_test.go'
         # What the Windows installer job proves: the service code and the
         # verbs the MSI drives, the roots version they come from, and the job
         # itself.
@@ -215,7 +218,8 @@ jobs:
   # On schedule and workflow_dispatch the native jobs run whenever this caller
   # runs. That is wider than their old path filter, which required backend or
   # ci_infra. A frontend-only or C-only dispatch now builds darwin and windows
-  # too. PRs still skip them.
+  # too. PRs still skip them, except that a changed *_windows.go file starts
+  # the Windows job.
   #
   # The shared job runs in the fleet CI image (.github tools/ci-linux), which
   # carries clang-18 and stem's cgo deps (libbpf, libelf, libxdp, zlib), so
@@ -230,6 +234,7 @@ jobs:
       actions: read
     uses: MustardSeedNetworks/.github/.github/workflows/ci-backend.yml@c9e753a35c3b23facbd437c4254d2376d61ab961 # v1.40.0
     with:
+      windows-on-pull-request: ${{ fromJSON(needs.changes.outputs.filters).windows_go == 'true' }}
       setup-node: true
       ui-artifact: backend-ui-dist
       ui-install: true
