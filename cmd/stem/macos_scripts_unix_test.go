@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -17,10 +18,16 @@ import (
 
 // macHost is a folder that stands in for a Mac's file system. The scripts of
 // deploy/macos run in it as copies that name only paths below it, and every
-// command that would reach the host itself is a stand-in.
+// command that would reach the host itself is a stand-in, also where a script sets
+// its own PATH.
 type macHost struct {
 	root, install string
 }
+
+// hostReach finds a path of the host, a PATH without the stand-ins and a command
+// that is named by its path, in a script where the folder's own name is cut out.
+var hostReach = regexp.MustCompile(
+	`(?m)(^|[^\w.}*])/(usr/local|Library|Applications|System|Users|var|etc|opt|private|tmp)\b.*|PATH=["']?[/$].*|(^|[\s(])/(usr/)?s?bin/\w.*`)
 
 func newMacHost(t *testing.T) macHost {
 	t.Helper()
@@ -40,6 +47,9 @@ func newMacHost(t *testing.T) macHost {
 		"pkgutil":   "exit 0",
 		"pkill":     "exit 0",
 		"sleep":     "exit 0",
+		"security":  "exit 0",
+		// The purge passes over a folder it cannot look into.
+		"stat": "exit 1",
 		// The service runs, and no update does.
 		"pgrep": `case "$*" in *" web"*) exit 0 ;; *) exit 1 ;; esac`,
 		// Only root can give a file to root.
@@ -80,8 +90,11 @@ func (h macHost) run(t *testing.T, script string, args ...string) {
 	}
 	inRoot := strings.NewReplacer(
 		"/usr/local", h.root+"/usr/local", "/Library", h.root+"/Library", "/Applications", h.root+"/Applications",
-		"$EUID", "0",
+		"/var/db", h.root+"/var/db", "export PATH=", "export PATH="+filepath.Join(h.root, "bin")+":", "$EUID", "0",
 	).Replace(string(body))
+	if left := hostReach.FindString(strings.ReplaceAll(inRoot, h.root+"/", "")); left != "" {
+		t.Fatalf("%s would reach this host, so it was not run: %q", script, left)
+	}
 	h.put(t, "scripts/"+script, inRoot, 0o700)
 	args = append([]string{filepath.Join(h.root, "scripts", script)}, args...)
 	cmd := exec.CommandContext(t.Context(), "bash", args...)
