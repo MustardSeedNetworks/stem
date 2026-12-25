@@ -251,7 +251,11 @@ func (s *Server) handleTestStop(w http.ResponseWriter, r *http.Request) {
 		writeMethodNotAllowed(w, r)
 		return
 	}
-	if !s.stopRun("Run plan cancelled", func(runOrigin) bool { return true }) {
+	stopped := s.stopRun("Run plan cancelled", func(runOrigin) bool { return true })
+	if !stopped {
+		stopped = s.endWaitingCampaign(r.Context())
+	}
+	if !stopped {
 		writeError(w, r, apierr.New(apierr.Conflict,
 			"No test or reflector is running, so there is nothing to stop.",
 			"Refresh the page to see the current run state."))
@@ -290,18 +294,13 @@ func (s *Server) stopRun(why string, which func(runOrigin) bool) bool {
 		return false
 	}
 
-	execToCancel := s.activeTestExec
-	s.activeTestExec = nil
-	s.testRunID++
+	s.abandonRunLocked()
 	s.testStatus = statusCancelled
 	s.currentTest = ""
 	s.currentRunID = ""
 	s.currentModule = ""
 	s.cancelRunPlanLocked(why)
 	s.statsMu.Unlock()
-	if cancellable, ok := execToCancel.(interface{ Cancel() }); ok {
-		cancellable.Cancel()
-	}
 
 	logging.Info("Test cancelled", "testType", testType)
 	return true

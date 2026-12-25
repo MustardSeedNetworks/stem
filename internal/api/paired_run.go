@@ -33,17 +33,20 @@ type pairedSession interface {
 }
 
 // executeOne runs one execution of a step, in a session with the paired reflector
-// when the test needs one (ADR-0017).
+// when the test needs one (ADR-0017). It starts nothing once ctx, the run, has ended.
 func (s *Server) executeOne(
-	exec testExecutor, target runDevice, testType string, cfg *modtypes.TestConfig,
+	ctx context.Context, exec testExecutor, target runDevice, testType string, cfg *modtypes.TestConfig,
 ) (*modtypes.Result, error) {
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
 	if !certify.NeedsPairing(testType) {
 		return exec.Execute(testType, cfg)
 	}
 	if testType == certify.TestTCPThroughput && certify.BuildTCPConfig(cfg).BottleneckMbps == 0 {
 		cfg.Params["bottleneck_mbps"] = float64(cfg.LinkBps) / bitsPerMegabit
 	}
-	session, err := s.reflectorSession(target, testType, cfg)
+	session, err := s.reflectorSession(ctx, target, testType, cfg)
 	if err != nil {
 		return nil, err
 	}
@@ -109,12 +112,12 @@ func (d runDevice) fingerprint() string {
 // execution of a test. A device that was removed or paired again since ends the
 // step: its results would be about another reflector.
 func (s *Server) openPairedSession(
-	target runDevice, testType string, cfg *modtypes.TestConfig,
+	ctx context.Context, target runDevice, testType string, cfg *modtypes.TestConfig,
 ) (pairedSession, error) {
 	if err := s.unchanged(target); err != nil {
 		return nil, deviceChanged(err)
 	}
-	return s.openSessionWith(*target.paired, testType, cfg)
+	return s.openSessionWith(ctx, *target.paired, testType, cfg)
 }
 
 // deviceChanged ends a step whose device is not the one the run was started for.
@@ -133,7 +136,7 @@ func deviceChanged(err error) error {
 // allows, before a test that anything at that address would answer. A probe has just done
 // the first two and sends next to nothing. A TCP test has a session that proves it, and
 // sends no test frames. The broadcast test's session is held to what the reflector allows.
-func (s *Server) proveDevice(plan *runPlan, iface string, step RunPlanStep) error {
+func (s *Server) proveDevice(ctx context.Context, plan *runPlan, iface string, step RunPlanStep) error {
 	if plan.Device.paired == nil || plan.StartedBy.probe || step.TestType == certify.TestTCPThroughput {
 		return nil
 	}
@@ -141,7 +144,7 @@ func (s *Server) proveDevice(plan *runPlan, iface string, step RunPlanStep) erro
 		return deviceChanged(err)
 	}
 	code := plan.Device.paired.At(plan.Peer)
-	state, err := s.reflectorReady(context.Background(), iface, code, plan.PeerPort, step.TestType)
+	state, err := s.reflectorReady(ctx, iface, code, plan.PeerPort, step.TestType)
 	if err == nil && !certify.NeedsPairing(step.TestType) {
 		err = allowedBy(state, []RunPlanStep{step}, iface, plan.Link)
 	}
@@ -219,7 +222,7 @@ func (s *Server) unchanged(target runDevice) error {
 }
 
 func (s *Server) openSessionWith(
-	paired pairing.DevicePairing, testType string, cfg *modtypes.TestConfig,
+	ctx context.Context, paired pairing.DevicePairing, testType string, cfg *modtypes.TestConfig,
 ) (pairedSession, error) {
 	code := paired.At(cfg.Peer)
 	dialer, err := s.dialFrom(cfg.Interface, code.Address)
@@ -236,7 +239,7 @@ func (s *Server) openSessionWith(
 		}
 		request.MAC, request.Duration = iface.HardwareAddr, certify.BroadcastTestTime(cfg)
 	}
-	client, err := refsession.OpenFrom(context.Background(), dialer, code, request)
+	client, err := refsession.OpenFrom(ctx, dialer, code, request)
 	if err != nil {
 		return nil, sessionRefused(err, code.Address)
 	}

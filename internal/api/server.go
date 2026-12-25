@@ -161,7 +161,7 @@ type Server struct {
 	reflectorMu     sync.Mutex
 	testStatus      string
 	testRunID       uint64
-	activeTestExec  testExecutor
+	endRun          context.CancelFunc // Stops the plan in progress wherever it is; guarded by statsMu
 	currentTest     string
 	currentRunID    string    // ID naming the run in flight, for runs with no plan (#1193)
 	runOrigin       runOrigin // What the run in flight is recorded with; guarded by statsMu
@@ -253,7 +253,9 @@ type Server struct {
 	// frames leave by: at the same address on another port there may be another machine.
 	dialFrom func(iface, reflector string) (*net.Dialer, error)
 	// reflectorSession opens a session with the paired reflector.
-	reflectorSession func(target runDevice, testType string, cfg *modtypes.TestConfig) (pairedSession, error)
+	reflectorSession func(
+		ctx context.Context, target runDevice, testType string, cfg *modtypes.TestConfig,
+	) (pairedSession, error)
 
 	// executorResolver maps a module name to a factory producing a
 	// testExecutor. If nil, defaultExecutorFactory is used. Tests inject

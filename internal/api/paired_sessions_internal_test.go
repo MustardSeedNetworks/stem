@@ -238,11 +238,13 @@ func runPaired(t *testing.T, testType, iface string, code, at pairing.Code) (*co
 	if testType == certify.TestRFC2889Broadcast {
 		s.dialFrom = fromAnywhere // The reflector is on loopback, which has no MAC address.
 	}
-	s.reflectorSession = func(_ runDevice, testType string, cfg *modtypes.TestConfig) (pairedSession, error) {
-		return s.openSessionWith(paired, testType, cfg)
+	s.reflectorSession = func(
+		ctx context.Context, _ runDevice, testType string, cfg *modtypes.TestConfig,
+	) (pairedSession, error) {
+		return s.openSessionWith(ctx, paired, testType, cfg)
 	}
 	exec := &countingExecutor{}
-	_, err = s.executeOne(exec, runDevice{}, testType, &modtypes.TestConfig{
+	_, err = s.executeOne(t.Context(), exec, runDevice{}, testType, &modtypes.TestConfig{
 		Interface: iface, Peer: "127.0.0.1", LinkBps: 1_000_000_000,
 		Params: map[string]any{"frame_size": uint32(64), "bottleneck_mbps": 100.0},
 	})
@@ -347,10 +349,12 @@ func (*recordingExecutor) Close()    {}
 func TestATestWhoseSessionEndedHasNoResult(t *testing.T) {
 	session := &endedSession{}
 	s := &Server{}
-	s.reflectorSession = func(runDevice, string, *modtypes.TestConfig) (pairedSession, error) { return session, nil }
+	s.reflectorSession = func(context.Context, runDevice, string, *modtypes.TestConfig) (pairedSession, error) {
+		return session, nil
+	}
 	exec := &recordingExecutor{cancelled: make(chan struct{})}
 	cfg := &modtypes.TestConfig{Params: map[string]any{}}
-	result, err := s.executeOne(exec, runDevice{}, certify.TestRFC2889Broadcast, cfg)
+	result, err := s.executeOne(t.Context(), exec, runDevice{}, certify.TestRFC2889Broadcast, cfg)
 	if result != nil || err == nil || !strings.Contains(stepFailureText(err), "code replaced") {
 		t.Errorf("result %v, err %v; want no result and the reason", result, err)
 	}
@@ -406,7 +410,7 @@ func newTwoDevices(t *testing.T) *twoDevices {
 		return state, checkErr
 	}
 	s.reflectorSession = func(
-		target runDevice, testType string, cfg *modtypes.TestConfig,
+		ctx context.Context, target runDevice, testType string, cfg *modtypes.TestConfig,
 	) (pairedSession, error) {
 		// Both reflectors are on this computer, told apart by the port they were paired at.
 		here := *cfg
@@ -414,7 +418,7 @@ func newTwoDevices(t *testing.T) *twoDevices {
 		if testType != certify.TestTCPThroughput { // Loopback has no MAC address to send from.
 			here.Interface = interfaceWithMAC(t)
 		}
-		session, openErr := s.openPairedSession(target, testType, &here)
+		session, openErr := s.openPairedSession(ctx, target, testType, &here)
 		if openErr == nil {
 			d.opened = append(d.opened, target.fingerprint())
 		}

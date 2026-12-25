@@ -167,6 +167,14 @@ func (s *Server) endCampaign(ctx context.Context, id string, why error) bool {
 	return true
 }
 
+// endWaitingCampaign ends the campaign in progress for a stop that found nothing
+// running: between two of its tests nothing does, and the next would still start.
+func (s *Server) endWaitingCampaign(ctx context.Context) bool {
+	ctx, cancel := context.WithTimeout(ctx, campaignCancelWait)
+	defer cancel()
+	return s.endCampaign(ctx, "", errCampaignCancelled)
+}
+
 // campaignRequester is who a campaign's runs are started by.
 func campaignRequester(c campaign.Campaign) requester {
 	return requester{
@@ -337,6 +345,9 @@ var errPlannedDevice = apierr.New(apierr.Conflict,
 	"Check it on the Devices page, then plan the campaign again.")
 
 func (r *campaignRun) test(ctx context.Context, d *campaign.DeviceResult) error {
+	if ctx.Err() != nil {
+		return context.Cause(ctx)
+	}
 	saved, err := r.device(d) // Again: the probe took its time.
 	if err != nil {
 		r.settle(d, campaign.NotRun, modtypes.VerdictInconclusive, refusalText(err))

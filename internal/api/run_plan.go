@@ -137,7 +137,6 @@ func (s *Server) runPlanFailed(runID uint64) {
 	if s.testRunID != runID || s.runPlan == nil {
 		return
 	}
-	s.activeTestExec = nil
 	current := s.runPlan.Current
 	if current >= 0 && current < len(s.runPlan.Steps) {
 		step := &s.runPlan.Steps[current]
@@ -158,19 +157,23 @@ func (s *Server) runPlanFailed(runID uint64) {
 }
 
 func (s *Server) runTestPlan(runID uint64, iface string) {
+	ctx, end := context.WithCancel(context.Background())
+	defer end()
 	s.statsMu.Lock()
 	plan := s.runPlan
-	s.statsMu.Unlock()
-	if plan == nil {
+	if plan == nil || s.testRunID != runID {
+		s.statsMu.Unlock()
 		return
 	}
+	s.endRun = end
+	s.statsMu.Unlock()
 
 	for index := range plan.Steps {
 		step, started := s.startPlanStep(runID, index)
 		if !started {
 			return
 		}
-		result, err := s.executePlanStep(runID, iface, step)
+		result, err := s.executePlanStep(ctx, plan, iface, step)
 		if !s.finishPlanStep(runID, index, result, err) {
 			return
 		}
@@ -196,8 +199,19 @@ func (s *Server) startPlanStep(runID uint64, index int) (RunPlanStep, bool) {
 	return *step, true
 }
 
+// abandonRunLocked ends the run in progress wherever it is, also while a test's session
+// with its reflector is still opening. Callers hold statsMu.
+func (s *Server) abandonRunLocked() {
+	s.testRunID++
+	if s.endRun != nil {
+		s.endRun()
+		s.endRun = nil
+	}
+}
+
 func (s *Server) executePlanStep(
-	runID uint64,
+	ctx context.Context,
+	plan *runPlan,
 	iface string,
 	step RunPlanStep,
 ) (*TestResultResponse, error) {
@@ -218,21 +232,15 @@ func (s *Server) executePlanStep(
 	}
 	defer exec.Close()
 
-	s.statsMu.Lock()
-	if s.testRunID != runID {
-		s.statsMu.Unlock()
-		return nil, errors.New("run plan cancelled")
-	}
-	plan := s.runPlan
-	s.activeTestExec = exec
-	s.statsMu.Unlock()
-
-	link := s.watchLink(iface, linkCheckEvery, plan.Link, func() {
+	cancel := func() {
 		if cancellable, can := exec.(interface{ Cancel() }); can {
 			cancellable.Cancel()
 		}
-	})
-	response, execErr := s.measureStep(runID, exec, plan, iface, step)
+	}
+	defer context.AfterFunc(ctx, cancel)()
+
+	link := s.watchLink(iface, linkCheckEvery, plan.Link, cancel)
+	response, execErr := s.measureStep(ctx, exec, plan, iface, step)
 	if fell := link.finding(); fell != nil {
 		// Whatever the test says of being cut short, this is why.
 		execErr = fell
@@ -246,9 +254,9 @@ func (s *Server) executePlanStep(
 
 // measureStep runs a step at each of its frame sizes.
 func (s *Server) measureStep(
-	runID uint64, exec testExecutor, plan *runPlan, iface string, step RunPlanStep,
+	ctx context.Context, exec testExecutor, plan *runPlan, iface string, step RunPlanStep,
 ) (*TestResultResponse, error) {
-	if err := s.proveDevice(plan, iface, step); err != nil {
+	if err := s.proveDevice(ctx, plan, iface, step); err != nil {
 		return nil, err
 	}
 	runs := stepFrameRuns(step)
@@ -256,7 +264,9 @@ func (s *Server) measureStep(
 		if err := s.stillAsFast(iface, plan.Link); err != nil {
 			return nil, err
 		}
-		result, execErr := s.executeOne(exec, plan.Device, step.TestType, plan.moduleConfig(iface, step, frameRun{}))
+		result, execErr := s.executeOne(
+			ctx, exec, plan.Device, step.TestType, plan.moduleConfig(iface, step, frameRun{}),
+		)
 		if result == nil {
 			return nil, execErr
 		}
@@ -264,7 +274,7 @@ func (s *Server) measureStep(
 		response.Criteria = result.Criteria
 		return response, execErr
 	}
-	return s.executeEachFrameSize(runID, exec, plan, iface, step, runs)
+	return s.executeEachFrameSize(ctx, exec, plan, iface, step, runs)
 }
 
 // packetPathReporter is a test master executor that can say which packet path
@@ -319,7 +329,7 @@ func (r frameRun) name() string {
 // measurement, so the remaining sizes run; an execution error ends the step
 // with the sizes measured so far.
 func (s *Server) executeEachFrameSize(
-	runID uint64,
+	ctx context.Context,
 	exec testExecutor,
 	plan *runPlan,
 	iface string,
@@ -328,20 +338,13 @@ func (s *Server) executeEachFrameSize(
 ) (*TestResultResponse, error) {
 	measured := frameSizeResults{worst: modtypes.VerdictPass}
 	for _, run := range runs {
-		s.statsMu.RLock()
-		cancelled := s.testRunID != runID
-		s.statsMu.RUnlock()
-		if cancelled {
-			return nil, errors.New("run plan cancelled")
-		}
-
 		if err := s.stillAsFast(iface, plan.Link); err != nil {
 			if len(measured.rows) == 0 {
 				return nil, err
 			}
 			return measured.response(step), err
 		}
-		result, execErr := s.executeOne(exec, plan.Device, step.TestType, plan.moduleConfig(iface, step, run))
+		result, execErr := s.executeOne(ctx, exec, plan.Device, step.TestType, plan.moduleConfig(iface, step, run))
 		if result != nil {
 			measured.add(run, result)
 		}
@@ -535,7 +538,6 @@ func (s *Server) finishPlanStep(
 	if s.testRunID != runID || s.runPlan == nil {
 		return false
 	}
-	s.activeTestExec = nil
 	step := &s.runPlan.Steps[index]
 	s.runPlan.StepElapsedSec = int64(time.Since(s.runPlan.StepStarted).Seconds())
 	if errors.Is(err, errLinkFell) {
@@ -644,7 +646,6 @@ func (s *Server) finishRunPlan(runID uint64) {
 	s.currentTest = ""
 	s.currentRunID = ""
 	s.currentModule = ""
-	s.activeTestExec = nil
 	verdict := s.runPlan.verdict()
 	s.testResult = s.planResult(verdict, "Run plan completed")
 	logging.Info("Run plan completed",
