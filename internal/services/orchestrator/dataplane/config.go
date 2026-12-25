@@ -16,6 +16,8 @@ type Config struct {
 	PeerPort  uint16
 	// VLAN is the tag on every frame, whose size counts it.
 	VLAN modtypes.VLAN
+	// PacketSocket sends without XDP.
+	PacketSocket bool
 	// LineRate is the link's speed in bits per second, which tests pace against; 0 is
 	// what the driver reports.
 	LineRate       uint64

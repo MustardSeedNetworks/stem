@@ -274,8 +274,8 @@ func TestALinkThatRestartsIsWaitedFor(t *testing.T) {
 		card *fakeCard
 		want time.Duration
 	}{
-		"stays up":     {&fakeCard{link: vlantags.Link{Up: true}}, 250 * time.Millisecond},
-		"was down":     {&fakeCard{}, 250 * time.Millisecond},
+		"stays up":     {&fakeCard{link: vlantags.Link{Up: true}}, 0},
+		"was down":     {&fakeCard{}, 0},
 		"returns soon": {&fakeCard{link: vlantags.Link{Up: true}, restarts: 3 * time.Second}, 3250 * time.Millisecond},
 	} {
 		synctest.Test(t, func(t *testing.T) {

@@ -15,6 +15,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/api"
 	"github.com/MustardSeedNetworks/stem/internal/device"
 	"github.com/MustardSeedNetworks/stem/internal/services/orchestrator/dataplane"
+	"github.com/MustardSeedNetworks/stem/internal/vlantags"
 )
 
 func probeCall(t *testing.T, s *api.Server, token, id, iface string) *httptest.ResponseRecorder {
@@ -61,6 +62,11 @@ func TestWhatAProbeSaysAboutADevice(t *testing.T) {
 			err:  errors.New("socket(AF_PACKET): operation not permitted"),
 			want: api.DeviceProbe{Answer: api.ProbeFailed},
 			says: "privilege",
+		},
+		"this computer's own link is down": {
+			err:  fmt.Errorf("configure measure dataplane: %w", vlantags.ErrLinkDropped),
+			want: api.DeviceProbe{Answer: api.ProbeFailed},
+			says: "This computer's link did not come back",
 		},
 		"nothing sent": {
 			measured: &dataplane.ProbeResult{},

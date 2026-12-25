@@ -223,6 +223,12 @@ func (r *campaignRun) over(ctx context.Context) error {
 	if err := r.s.campaignTokenEnded(r.by.token.ID); err != nil {
 		return err
 	}
+	if err := r.s.linkIsBack(ctx, r.request.Interface, nil); err != nil {
+		if ctx.Err() != nil {
+			return context.Cause(ctx)
+		}
+		return &earlyEndError{campaign.Interrupted, classifyRunFailure(err).Message}
+	}
 	if err := r.s.stillAsFast(r.request.Interface, r.link); err != nil {
 		return &earlyEndError{campaign.Interrupted, refusalText(err)}
 	}

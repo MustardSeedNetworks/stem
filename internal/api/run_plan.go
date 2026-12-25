@@ -57,6 +57,7 @@ type runPlan struct {
 	Link            linkspeed.Speed // read when the run started
 	StartedBy       requester
 	tags            *vlantags.Hold
+	stillAsFast     func(iface string) error // whether the link carries what the plan paces against
 	onLinkWait      func(waiting bool)
 	freeSources     map[string]bool // modtypes.VLAN.FreeSources
 	WaitsForLink    bool            // a test waits for the port's link, which Stem restarted
@@ -261,6 +262,9 @@ func (s *Server) executePlanStep(
 func (s *Server) measureStep(
 	ctx context.Context, exec testExecutor, plan *runPlan, iface string, step RunPlanStep,
 ) (*TestResultResponse, error) {
+	if err := s.linkIsBack(ctx, iface, plan.onLinkWait); err != nil {
+		return nil, err
+	}
 	if err := s.proveDevice(ctx, plan, iface, step); err != nil {
 		return nil, err
 	}
@@ -514,8 +518,10 @@ func (p *runPlan) moduleConfig(iface string, step RunPlanStep, run frameRun) *mo
 	cfg.Peer = p.Peer
 	cfg.PeerPort = p.PeerPort
 	if p.tags != nil {
-		cfg.VLAN.Card, cfg.VLAN.OnWait, cfg.VLAN.FreeSources = p.tags, p.onLinkWait, p.freeSources
+		cfg.VLAN.Card = checkedCard{Hold: p.tags, stillAsFast: p.stillAsFast}
+		cfg.VLAN.OnWait, cfg.VLAN.FreeSources = p.onLinkWait, p.freeSources
 	}
+	cfg.PacketSocket = p.StartedBy.probe
 	if run.size > 0 {
 		cfg.FrameSize = run.size
 	}

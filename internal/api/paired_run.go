@@ -46,7 +46,9 @@ func (s *Server) executeOne(
 	if testType == certify.TestTCPThroughput && certify.BuildTCPConfig(cfg).BottleneckMbps == 0 {
 		cfg.Params["bottleneck_mbps"] = float64(cfg.LinkBps) / bitsPerMegabit
 	}
-	session, err := s.reflectorSession(ctx, target, testType, cfg)
+	session, err := onceForwarding(ctx, s, cfg.Interface, func() (pairedSession, error) {
+		return s.reflectorSession(ctx, target, testType, cfg)
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -76,6 +78,32 @@ func (s *Server) executeOne(
 		return nil, windowRefused(limited)
 	}
 	return result, err
+}
+
+// networkAskEvery is how long Stem waits between two attempts to reach a reflector.
+const networkAskEvery = 250 * time.Millisecond
+
+// onceForwarding repeats try while the reflector cannot be reached and iface's link has just
+// come back from a restart that Stem caused: the switch may still hold the port.
+func onceForwarding[T any](ctx context.Context, s *Server, iface string, try func() (T, error)) (T, error) {
+	for {
+		found, err := try()
+		if err == nil || hasAnswered(err) || s.vlanTags.LinkReturns(iface) == 0 {
+			return found, err
+		}
+		select {
+		case <-ctx.Done():
+			return found, err
+		case <-time.After(networkAskEvery):
+		}
+	}
+}
+
+// hasAnswered reports whether err is what a reflector said, or shows that another one is there.
+func hasAnswered(err error) bool {
+	_, refused := errors.AsType[*refsession.RefusedError](err)
+	_, unanswered := errors.AsType[*unansweredError](err)
+	return refused || unanswered || errors.Is(err, refsession.ErrOtherReflector)
 }
 
 // runDevice is the saved device a run was started for, and the pairing it had
@@ -190,7 +218,9 @@ func allowedBy(reflector refsession.State, steps []RunPlanStep, iface string, li
 func (s *Server) reflectorReady(
 	ctx context.Context, iface string, code pairing.Code, port uint16, testType string,
 ) (refsession.State, error) {
-	state, err := s.checkReflector(ctx, iface, code)
+	state, err := onceForwarding(ctx, s, iface, func() (refsession.State, error) {
+		return s.checkReflector(ctx, iface, code)
+	})
 	switch {
 	case err != nil:
 		return state, err

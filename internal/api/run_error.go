@@ -12,6 +12,7 @@ import (
 
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 	"github.com/MustardSeedNetworks/stem/internal/services/orchestrator/dataplane"
+	"github.com/MustardSeedNetworks/stem/internal/vlantags"
 )
 
 // runFailure is why a run failed and what to do about it, as reported on
@@ -60,6 +61,9 @@ const (
 	outcomeNoBroadcast
 	// outcomeNotPromiscuous is a port that would not take every frame.
 	outcomeNotPromiscuous
+	// outcomeLinkDropped is this computer's own link, which Stem restarted and which did not
+	// come back.
+	outcomeLinkDropped
 )
 
 // failure is what the operator is told about the outcome.
@@ -105,6 +109,11 @@ func (o runOutcome) failure() runFailure {
 				"Give this computer a VLAN interface on the port and leave the VLAN address out, " +
 				"or allow Stem to open packet sockets (CAP_NET_RAW).",
 		}
+	case outcomeLinkDropped:
+		return runFailure{
+			Message: "This computer's link did not come back after Stem changed a setting of its network card.",
+			Hint:    "Check the cable and the port that it is connected to, then run the test again.",
+		}
 	case outcomeGeneric:
 	}
 	return runFailure{
@@ -130,6 +139,8 @@ func classifyRunFailure(err error) runFailure {
 		return outcomeNoReturn.failure()
 	case matches(err, dataplane.ErrNoNeighbor):
 		return outcomeNoNeighbor.failure()
+	case matches(err, vlantags.ErrLinkDropped):
+		return outcomeLinkDropped.failure()
 	case matches(err, dataplane.ErrNotPromiscuous):
 		return outcomeNotPromiscuous.failure()
 	case matches(err, dataplane.ErrThroughputNoPassingRate):

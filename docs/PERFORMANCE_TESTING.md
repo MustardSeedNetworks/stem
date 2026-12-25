@@ -360,10 +360,6 @@ has it already, and stops with an error if anything answers. Without a VLAN inte
 Stem also needs the system to let it receive every frame on the port, and stops if that
 is refused.
 
-Some network cards restart their link when Stem changes how they handle VLAN tags. Stem
-makes the change once for the whole run, and waits up to 40 seconds for the reflector to
-answer again before it sends the first test frame.
-
 `rfc6349_throughput` uses the computer's own TCP and takes no `--vlan`. Pass the VLAN
 interface with `-i` instead, such as `-i eth0.100`.
 
@@ -374,6 +370,18 @@ If the network card removes tags from received frames, Stem turns that off while
 test runs over XDP and turns it on again afterwards. If the card refuses, Stem uses
 AF_PACKET and says so in the result. All of this is proven on virtual links, not yet on a
 physical network card.
+
+### Network cards that restart their link
+
+Some network cards, such as those with the `igb` driver, restart their link when a test
+over XDP begins or ends, or when Stem changes how they handle VLAN tags. Stem waits up to 10
+seconds for the link and sends nothing before it is back. If it stays down, the run ends
+and says so: that is this computer's link, not the device under test. A switch may hold
+the port longer, so Stem then looks for the reflector for up to 40 seconds more before
+it says that nobody answers.
+
+Stem does not wait for a link that goes down for any other reason. **Probe** on the Devices
+page never restarts the link, but waits for it if a test has just ended.
 
 ### Mixed frame sizes: IMIX and EMIX
 

@@ -39,8 +39,10 @@ const damagedSuffix = ".damaged"
 // maxNameBytes is the longest interface name: IFNAMSIZ less its NUL.
 const maxNameBytes = 15
 
-// Some cards restart their link over the change. It has settled once it is up and has not
-// changed for linkSettled; linkReturns is how long that may take.
+// Some cards restart their link when the setting changes, or an XDP program comes or goes. It
+// has settled once it is up and has not changed for linkSettled; linkReturns is how long
+// that may take. An emulated igb needs 1.4 s from the change until its link is up again, and
+// 10GBASE-T trains for some seconds longer.
 const (
 	linkSettled = 250 * time.Millisecond
 	linkReturns = 10 * time.Second
@@ -50,8 +52,8 @@ const (
 	linkForwards = 40 * time.Second
 )
 
-// ErrLinkDropped is a card whose link did not come back after the setting changed.
-var ErrLinkDropped = errors.New("the link went down when the setting changed and did not come back")
+// ErrLinkDropped is a link that did not come back from a restart that Stem caused.
+var ErrLinkDropped = errors.New("the link did not come back after Stem restarted it")
 
 // ErrRefused is a card that says it changed the setting and did not.
 var ErrRefused = errors.New("the setting did not change")
@@ -229,17 +231,10 @@ func (k *Keeper) stop(ctx context.Context, iface string) error {
 	if err != nil {
 		return fmt.Errorf("read the card's address: %w", err)
 	}
-	before, err := k.card.Link(iface)
-	if err != nil {
-		return fmt.Errorf("read the link's state: %w", err)
-	}
-	// Down after an earlier change is no state to come back to.
-	before.Up = before.Up || k.LinkReturns(iface) > 0
 	if err = k.edit(func(changed map[string]string) { changed[iface] = address }); err != nil {
 		return err
 	}
-	k.noteChange(iface, before)
-	if err = k.change(ctx, iface, before); err != nil {
+	if err = k.change(ctx, iface); err != nil {
 		logging.Warn("the card keeps taking VLAN tags out of received frames",
 			"event", "vlantags.refused", "interface", iface, "error", err)
 		k.restore(iface)
@@ -250,8 +245,10 @@ func (k *Keeper) stop(ctx context.Context, iface string) error {
 	return nil
 }
 
-func (k *Keeper) change(ctx context.Context, iface string, before Link) error {
-	if err := k.card.SetStrips(iface, false); err != nil {
+func (k *Keeper) change(ctx context.Context, iface string) error {
+	var err error
+	k.Restart(iface, func() { err = k.card.SetStrips(iface, false) })
+	if err != nil {
 		return err
 	}
 	strips, err := k.card.Strips(iface)
@@ -261,37 +258,7 @@ func (k *Keeper) change(ctx context.Context, iface string, before Link) error {
 	if strips {
 		return ErrRefused
 	}
-	if err = k.settle(ctx, iface, before); err != nil {
-		return err
-	}
-	k.noteChange(iface, before)
-	return nil
-}
-
-// settle waits until the link is as it was before the change. One that was down before
-// has nothing to come back to.
-func (k *Keeper) settle(ctx context.Context, iface string, before Link) error {
-	last, since := before, time.Now()
-	ticker := time.NewTicker(linkPoll)
-	defer ticker.Stop()
-	for deadline := since.Add(linkReturns); time.Now().Before(deadline); {
-		now, err := k.card.Link(iface)
-		if err != nil {
-			return err
-		}
-		if now != last {
-			last, since = now, time.Now()
-		}
-		if (now.Up || !before.Up) && time.Since(since) >= linkSettled {
-			return nil
-		}
-		select {
-		case <-ctx.Done():
-			return fmt.Errorf("wait for the link: %w", context.Cause(ctx))
-		case <-ticker.C:
-		}
-	}
-	return ErrLinkDropped
+	return k.WaitForLink(ctx, iface, nil)
 }
 
 // Restore puts back every card that an earlier run left changed.
@@ -339,10 +306,8 @@ func (k *Keeper) restore(iface string) {
 			"event", "vlantags.card_gone", "interface", iface)
 	case k.stripsAgain(iface): // It refused the change, or somebody else undid it.
 	default:
-		if link, linkErr := k.card.Link(iface); linkErr == nil {
-			k.noteChange(iface, link)
-		}
-		if err = k.card.SetStrips(iface, true); err != nil {
+		k.Restart(iface, func() { err = k.card.SetStrips(iface, true) })
+		if err != nil {
 			logging.Error("the network card's setting cannot be restored",
 				"event", "vlantags.restore_failed", "interface", iface, "error", err)
 			return
