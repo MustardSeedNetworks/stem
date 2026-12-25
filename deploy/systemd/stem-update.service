@@ -3,6 +3,8 @@ Description=Stem - install a newer release (scheduled or requested)
 Documentation=https://github.com/MustardSeedNetworks/stem/blob/main/docs/DEPLOYMENT.md#updating
 After=network-online.target
 Wants=network-online.target
+# Not while the disk that this data is on is missing.
+RequiresMountsFor=/var/lib/stem
 
 # Runs as root because it replaces the installed package; the service itself
 # stays unprivileged. Started daily by stem-update.timer and by
