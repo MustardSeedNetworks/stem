@@ -100,7 +100,9 @@ one unbroken stream and reports a figure:
   line rate. It reports the mean over the trials. RFC 2544 recommends 50 trials;
   the default is 3.
   A burst this computer paused in is sent again, up to three more times, and the
-  result counts them (`burstsResent`).
+  result counts them (`burstsResent`). If every try had a pause, the test goes on with
+  shorter bursts, and the result is a lower bound (`lowerBound`): the device's longest
+  burst is that long or longer.
 - **System recovery (section 26.5)** finds the throughput, sends 110 % of it (or
   line rate, if that is lower) for 60 seconds, halves that rate without a pause,
   and times the last frame lost after the change. A device that forwards line

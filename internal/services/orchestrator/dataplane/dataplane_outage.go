@@ -37,6 +37,7 @@ func (c *Context) RunBackToBackTest(trials uint32) (*BackToBackResultCLI, error)
 		FramesReceived:     uint64(r.frames_recv),
 		HostDrops:          uint64(r.host_drops),
 		GeneratorLimited:   bool(r.generator_limited),
+		LowerBound:         bool(r.lower_bound),
 		LineSharePct:       float64(r.line_share_pct),
 		BurstsResent:       uint32(r.bursts_resent),
 		Method:             methodBackToBack,

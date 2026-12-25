@@ -3,7 +3,7 @@
 <!-- Translation of TEST_METHODS.md, sentence by sentence, for reports in Spanish.
      A native speaker has not checked it yet.
      It keeps the English names of the parts, which the report code reads.
-     English SHA-256: c53e57db934b202b5854290240e86a5ad8551f0feaf17a6e3707acce77d4df57 -->
+     English SHA-256: 66f5e76398232087b5eb16f728a99dc588a369854f4cc9d2d45a644415438614 -->
 
 Qué envía cada prueba de Stem, qué mide y qué significa su resultado. El texto en
 inglés, `TEST_METHODS.md`, es el original.
@@ -138,9 +138,11 @@ inglés, `TEST_METHODS.md`, es el original.
 - **Measures:** la ráfaga más larga que vuelve completa.
 - **Formula:** la media, entre los ensayos, de una búsqueda que termina dentro del
   1 %.
-- **Verdict:** ninguno. RFC 2544 no fija ningún límite. Queda sin veredicto cuando el
-  equipo no pudo enviar a la tasa de línea. Una ráfaga en la que se detuvo se envía de
-  nuevo, hasta tres veces.
+- **Verdict:** ninguno. RFC 2544 no fija ningún límite. Una ráfaga en la que el equipo
+  se detuvo se envía de nuevo, hasta tres veces. Si se detuvo en todos los intentos, una
+  que perdió tramas cuenta como demasiado larga y una que volvió completa no demuestra
+  nada: la prueba sigue con una ráfaga más corta y el resultado es un límite inferior.
+  Queda sin veredicto y sin cifra cuando ni siquiera una ráfaga corta salió sin pausas.
 - **Not:** el tamaño de los búferes del dispositivo, que también depende de la rapidez
   con que reenvía.
 - **Standard:** RFC 2544, sección 26.4, que recomienda 50 ensayos; el valor

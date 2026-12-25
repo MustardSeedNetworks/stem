@@ -376,6 +376,14 @@ func fixtures() map[string][]measured {
 				LongestTriedFrames: 162548, Trials: 3, FramesSent: 487644, FramesReceived: 487644, LineSharePct: 100,
 			})},
 		}},
+		"rfc2544_back_to_back_bound": {{
+			testType: "rfc2544_back_to_back", config: repeated,
+			sizes: []sized{size(1518, &dp.BackToBackResultCLI{
+				FrameSize: 1518, MeanBurstFrames: 934.67, MinBurstFrames: 934, MaxBurstFrames: 935,
+				LongestTriedFrames: 162548, Trials: 3, FramesSent: 1406210, FramesReceived: 1402330,
+				LowerBound: true, LineSharePct: 97.2, BurstsResent: 43,
+			})},
+		}},
 		"rfc2544_system_recovery": {{
 			testType: "rfc2544_system_recovery", config: repeated,
 			sizes: []sized{size(1518, &dp.RecoveryResultCLI{

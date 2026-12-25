@@ -100,56 +100,79 @@ void outage_finish(outage_t *o, uint64_t frames_sent)
     o->frames_lost += o->unreturned;
 }
 
-/* Send a burst until one goes out with no gap of the test master's own: a burst
- * it paused in says nothing about the device. */
-static int send_whole_burst(rfc2544_ctx_t *ctx, uint32_t frame_size, uint64_t frames,
-                            burst_outcome_t *seen, burst_result_t *result)
+typedef enum {
+    BURST_WHOLE,     /* Went out unbroken and came back */
+    BURST_TOO_LONG,  /* The device lost part of it */
+    BURST_UNDECIDED, /* Came back, but every try had a gap of the test master's own */
+} burst_verdict_t;
+
+/* What the trials know of the test master, from one to the next. */
+typedef struct {
+    uint64_t longest; /* No longer burst went out unbroken */
+    bool     gaps;    /* Every try at some length had a gap */
+} burst_search_t;
+
+/* Send a burst until one goes out with no gap of the test master's own. The device
+ * empties its buffers in a gap: a burst that came back in spite of one may still be too
+ * long, but one that lost frames would have lost them without it too. */
+static int judge_burst(rfc2544_ctx_t *ctx, uint32_t frame_size, uint64_t frames,
+                       burst_search_t *search, burst_verdict_t *verdict, burst_result_t *result)
 {
-    for (uint32_t i = 0; i < BURST_TRIES && !ctx->cancel_requested; i++) {
-        int ret = run_burst(ctx, frame_size, frames, seen);
+    burst_outcome_t seen     = {0};
+    bool            unbroken = false;
+    bool            lost     = false;
+    for (uint32_t i = 0; i < BURST_TRIES && !unbroken && !ctx->cancel_requested; i++) {
+        int ret = run_burst(ctx, frame_size, frames, &seen);
         if (ret < 0) {
             return ret;
         }
-        result->frames_sent += seen->frames_sent;
-        result->frames_recv += seen->frames_returned;
-        result->host_drops += seen->host_drops;
-        if (!seen->spaced_out) {
-            result->bursts_resent += i;
-            return 0;
-        }
+        result->bursts_resent += i > 0;
+        result->frames_sent += seen.frames_sent;
+        result->frames_recv += seen.frames_returned;
+        result->host_drops += seen.host_drops;
+        /* A test master that is always too slow sends a short burst inside the gap that
+         * run_burst lets through. */
+        unbroken = !seen.spaced_out &&
+                   (!search->gaps || seen.line_share_pct >= 100.0 * (1.0 - BURST_SEARCH_SHARE));
+        const bool lossy = seen.frames_returned < seen.frames_sent;
+        lost             = unbroken ? lossy : lost || lossy;
     }
-    result->bursts_resent += BURST_TRIES - 1;
+    if (!unbroken && !search->gaps) {
+        search->gaps           = true;
+        result->line_share_pct = seen.line_share_pct;
+    }
+    *verdict = lost ? BURST_TOO_LONG : unbroken ? BURST_WHOLE : BURST_UNDECIDED;
     return 0;
 }
 
-/* The longest burst, from 1 to result->longest_tried frames, that comes back
- * whole. */
-static int longest_whole_burst(rfc2544_ctx_t *ctx, uint32_t frame_size, uint64_t *whole,
-                               burst_result_t *result)
+/* The longest burst that went out unbroken and came back whole. *bounded: a longer one
+ * may too, but this computer could not send it without a gap. */
+static int longest_whole_burst(rfc2544_ctx_t *ctx, uint32_t frame_size, burst_search_t *search,
+                               uint64_t *whole, bool *bounded, burst_result_t *result)
 {
-    uint64_t low  = 0;
-    uint64_t high = result->longest_tried + 1;
-    uint64_t next = result->longest_tried;
-    while (high - low > 1 && (double)(high - low) > (double)low * BURST_SEARCH_SHARE &&
-           !ctx->cancel_requested) {
-        burst_outcome_t seen = {0};
-        int             ret  = send_whole_burst(ctx, frame_size, next, &seen, result);
+    uint64_t low       = 0;
+    uint64_t high      = search->longest + 1;
+    uint64_t next      = search->longest;
+    bool     undecided = false;
+    while (high - low > 1 && (double)(high - low) > (double)low * BURST_SEARCH_SHARE) {
+        burst_verdict_t verdict;
+        int             ret = judge_burst(ctx, frame_size, next, search, &verdict, result);
         if (ret < 0 || ctx->cancel_requested) {
             return ret;
         }
-        if (seen.spaced_out) {
-            result->generator_limited = true;
-            result->line_share_pct    = seen.line_share_pct;
-            return 0;
-        }
-        if (seen.frames_returned >= seen.frames_sent) {
+        if (verdict == BURST_WHOLE) {
             low = next;
         } else {
-            high = next;
+            high      = next;
+            undecided = verdict == BURST_UNDECIDED;
         }
         next = low + (high - low) / 2;
     }
-    *whole = low;
+    if (undecided && high < search->longest) {
+        search->longest = high;
+    }
+    *whole   = low;
+    *bounded = undecided;
     return 0;
 }
 
@@ -164,14 +187,21 @@ int rfc2544_back_to_back_test(rfc2544_ctx_t *ctx, uint32_t frame_size, uint32_t 
     result->frame_size    = frame_size;
     result->longest_tried = calc_max_pps(ctx->line_rate, frame_size) * BURST_LONGEST_SEC;
 
-    uint64_t total = 0;
+    burst_search_t search = {.longest = result->longest_tried};
+    uint64_t       total  = 0;
     for (uint32_t i = 0; i < trials && !ctx->cancel_requested; i++) {
-        uint64_t whole = 0;
-        int      ret   = longest_whole_burst(ctx, frame_size, &whole, result);
+        uint64_t whole   = 0;
+        bool     bounded = false;
+        int      ret     = longest_whole_burst(ctx, frame_size, &search, &whole, &bounded, result);
         if (ret < 0) {
             return ret;
         }
-        if (result->generator_limited) {
+        if (ctx->cancel_requested) {
+            return 0;
+        }
+        result->lower_bound = result->lower_bound || bounded;
+        if (bounded && whole == 0) {
+            result->generator_limited = result->trials == 0;
             return 0;
         }
         result->trials++;
@@ -179,8 +209,8 @@ int rfc2544_back_to_back_test(rfc2544_ctx_t *ctx, uint32_t frame_size, uint32_t 
         result->min_burst  = i == 0 || whole < result->min_burst ? whole : result->min_burst;
         result->max_burst  = whole > result->max_burst ? whole : result->max_burst;
         result->mean_burst = (double)total / result->trials;
-        rfc2544_log(LOG_INFO, "Back-to-back %u of %u: %" PRIu64 " frames came back whole", i + 1,
-                    trials, whole);
+        rfc2544_log(LOG_INFO, "Back-to-back %u of %u: %s%" PRIu64 " frames came back whole", i + 1,
+                    trials, result->lower_bound ? "at least " : "", whole);
     }
     return 0;
 }

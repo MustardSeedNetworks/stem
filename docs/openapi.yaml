@@ -21,6 +21,8 @@ components:
                     type: number
                 longestTriedFrames:
                     type: integer
+                lowerBound:
+                    type: boolean
                 maxBurstFrames:
                     type: integer
                 meanBurstFrames:
@@ -42,6 +44,7 @@ components:
                 - framesReceived
                 - hostDrops
                 - generatorLimited
+                - lowerBound
                 - lineSharePct
                 - burstsResent
                 - method

@@ -525,8 +525,11 @@ type BackToBackResultCLI struct {
 	FramesSent         uint64  `json:"framesSent"`
 	FramesReceived     uint64  `json:"framesReceived"`
 	HostDrops          uint64  `json:"hostDrops"`        // lost in this computer's own socket
-	GeneratorLimited   bool    `json:"generatorLimited"` // this computer could not send back to back
-	LineSharePct       float64 `json:"lineSharePct"`
+	GeneratorLimited   bool    `json:"generatorLimited"` // not even a short burst went out without a gap
+	// LowerBound says that the figures are at least so many frames: this computer could
+	// not send a longer burst without a gap.
+	LowerBound   bool    `json:"lowerBound"`
+	LineSharePct float64 `json:"lineSharePct"`
 	// BurstsResent counts bursts sent again because this computer paused in them.
 	BurstsResent uint32 `json:"burstsResent"`
 	// Method says what was sent and what the figures are.

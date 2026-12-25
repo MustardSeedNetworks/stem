@@ -25,12 +25,14 @@
 #define MOST_LOADS    20
 
 /* How long the line takes for a frame, with its preamble and gap. */
-static const uint64_t frame_line_ns = (FRAME_SIZE + 20) * 8 * SECOND_NS / LINE_RATE_BPS;
+static uint64_t line_rate_bps, frame_line_ns;
 
 /* The path and this computer. */
 static unsigned pause_trials;   /* A bit for each trial that has a pause */
 static uint64_t pause_every_ns; /* Or one again and again; 0 for none */
+static uint64_t pause_in_ns;    /* Or one of 3 ms so long into each burst; 0 for none */
 static uint64_t standing_ns;    /* What waits at the card when a trial starts */
+static uint64_t send_ns;        /* What this computer needs to send a frame */
 static double   drain_fps;      /* What the device forwards; 0 for all of it */
 static double   buffer_frames;
 static uint64_t losing_ns;      /* How long it goes on losing once the rate has dropped */
@@ -39,6 +41,7 @@ static uint64_t pause_after_drop_ns;
 static unsigned pause_drops; /* A bit for each recovery that has a pause */
 
 static unsigned trials, slow_gaps, drops;
+static bool     paused_in_burst;
 static bool     measuring, dropped, drop_paused;
 static uint64_t pause_at_ns, line_free_ns, last_sent_ns, first_sent_ns, dropped_ns, drained_ns,
     sent_count;
@@ -67,8 +70,9 @@ static void watch_rate(void)
 {
     const uint64_t gap_ns = clock_ns - last_sent_ns;
     if (gap_ns > SECOND_NS / 10) {
-        first_sent_ns = clock_ns;
-        dropped       = false;
+        first_sent_ns   = clock_ns;
+        paused_in_burst = false;
+        dropped         = false;
     }
     last_sent_ns = clock_ns;
     slow_gaps    = gap_ns > frame_line_ns * 3 / 2 ? slow_gaps + 1 : 0;
@@ -100,6 +104,7 @@ static bool device_forwards(void)
 static int device_send(worker_ctx_t *wctx, packet_t *pkts, int count)
 {
     (void)wctx;
+    clock_ns += send_ns * (uint64_t)count;
     for (int i = 0; i < count; i++) {
         watch_rate();
         line_free_ns = (line_free_ns > clock_ns ? line_free_ns : clock_ns) + frame_line_ns;
@@ -120,8 +125,14 @@ static int device_send(worker_ctx_t *wctx, packet_t *pkts, int count)
 static void pause_when_due(void)
 {
     if (pause_at_ns > 0 && clock_ns >= pause_at_ns) {
-        clock_ns += PAUSE_NS;
+        /* Pauses that fell in the rest between two bursts are over. */
+        const uint64_t late_ns = pause_every_ns > 0 ? (clock_ns - pause_at_ns) % pause_every_ns : 0;
+        clock_ns += late_ns < PAUSE_NS ? PAUSE_NS - late_ns : 0;
         pause_at_ns = pause_every_ns > 0 ? clock_ns + pause_every_ns : 0;
+    }
+    if (pause_in_ns > 0 && !paused_in_burst && clock_ns >= first_sent_ns + pause_in_ns) {
+        clock_ns += 3 * SECOND_NS / 1000;
+        paused_in_burst = true;
     }
     if (dropped && !drop_paused && (pause_drops >> (drops - 1) & 1U) != 0 &&
         pause_after_drop_ns > 0 && clock_ns >= dropped_ns + pause_after_drop_ns) {
@@ -145,7 +156,7 @@ static int device_recv(worker_ctx_t *wctx, packet_t *pkts, int max_count)
 static uint64_t device_waiting(worker_ctx_t *wctx)
 {
     (void)wctx;
-    return line_free_ns > clock_ns ? (line_free_ns - clock_ns) * LINE_RATE_BPS / 8 / SECOND_NS : 0;
+    return line_free_ns > clock_ns ? (line_free_ns - clock_ns) * line_rate_bps / 8 / SECOND_NS : 0;
 }
 
 static const struct platform_ops device_ops = {
@@ -179,7 +190,7 @@ static rfc2544_ctx_t *start(void)
         abort();
     }
     ctx->platform                  = &device_ops;
-    ctx->line_rate                 = LINE_RATE_BPS;
+    ctx->line_rate                 = line_rate_bps;
     ctx->config.trial_duration_sec = TRIAL_SEC;
     return ctx;
 }
@@ -194,8 +205,12 @@ static void stop(rfc2544_ctx_t *ctx)
 
 static void undisturbed(void)
 {
+    line_rate_bps       = LINE_RATE_BPS;
+    frame_line_ns       = (FRAME_SIZE + 20) * 8 * SECOND_NS / line_rate_bps;
+    send_ns             = 0;
     pause_trials        = 0;
     pause_every_ns      = 0;
+    pause_in_ns         = 0;
     standing_ns         = 0;
     drain_fps           = 0;
     buffer_frames       = 0;
@@ -415,13 +430,24 @@ static void test_outage_wait(void)
     stop(ctx);
 }
 
-/* The device empties its buffer in a pause, so a burst with one is not back to back. */
+/* The device returns a burst of 1200 frames, which take 0.26 s, and nothing longer. Where
+ * pauses leave no room for such a burst, the figure is a lower bound: never above 1200. */
 static void test_back_to_back(void)
 {
-    static const uint64_t every_ns[] = {0, SECOND_NS / 5, SECOND_NS / 10, SECOND_NS / 20};
-    for (size_t i = 0; i < sizeof(every_ns) / sizeof(every_ns[0]); i++) {
+    static const struct {
+        uint64_t every_ns;
+        bool     bound;
+        double   least;
+    } cases[] = {
+        {.every_ns = 0, .least = 1185},
+        {.every_ns = SECOND_NS / 2, .least = 1185},
+        {.every_ns = SECOND_NS / 5, .bound = true, .least = 600},
+        {.every_ns = SECOND_NS / 10, .bound = true, .least = 300},
+        {.every_ns = SECOND_NS / 20, .bound = true, .least = 150},
+    };
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
         undisturbed();
-        pause_every_ns     = every_ns[i];
+        pause_every_ns     = cases[i].every_ns;
         drain_fps          = 1e9 / (double)frame_line_ns / 2;
         buffer_frames      = 600;
         rfc2544_ctx_t *ctx = start();
@@ -429,12 +455,63 @@ static void test_back_to_back(void)
         if (rfc2544_back_to_back_test(ctx, FRAME_SIZE, 3, &r) < 0) {
             abort();
         }
-        fprintf(stderr, "burst, a pause every %.2f s: %.0f frames, %u sent again%s\n",
-                (double)every_ns[i] / 1e9, r.mean_burst, r.bursts_resent,
+        char name[64];
+        snprintf(name, sizeof(name), "burst, a pause every %.3f s",
+                 (double)cases[i].every_ns / 1e9);
+        fprintf(stderr, "%s: %s%.0f frames, %llu to %llu, %u sent again, %.0f s\n", name,
+                r.lower_bound ? "at least " : "", r.mean_burst, (unsigned long long)r.min_burst,
+                (unsigned long long)r.max_burst, r.bursts_resent,
+                (double)(clock_ns - SECOND_NS) / 1e9);
+        EXPECT(name, !r.generator_limited && r.trials == 3);
+        EXPECT(name, r.lower_bound == cases[i].bound);
+        EXPECT(name, r.mean_burst >= cases[i].least && r.max_burst <= 1200);
+        stop(ctx);
+    }
+}
+
+/* No burst above 1205 frames goes out unbroken. One that loses frames in spite of the pause
+ * is too long, so the figure of a device that takes 1203 is its own and no bound. */
+static void test_pause_at_the_limit(void)
+{
+    undisturbed();
+    pause_in_ns        = 1205 * frame_line_ns;
+    drain_fps          = 1e9 / (double)frame_line_ns * 0.3;
+    buffer_frames      = 842;
+    rfc2544_ctx_t *ctx = start();
+    burst_result_t r;
+    if (rfc2544_back_to_back_test(ctx, FRAME_SIZE, 2, &r) < 0) {
+        abort();
+    }
+    fprintf(stderr, "burst, a pause at its 1205th frame: %.0f frames, %u sent again\n",
+            r.mean_burst, r.bursts_resent);
+    EXPECT("pause at the limit", !r.lower_bound && !r.generator_limited && r.bursts_resent > 0);
+    EXPECT("pause at the limit", r.min_burst > 1190 && r.max_burst <= 1203);
+    stop(ctx);
+}
+
+/* A computer that needs 2 % or 50 % longer for a frame than a 1 Gb/s line does never sends
+ * back to back. A short burst of it fits in the gap that counts as none, and the device,
+ * which returns 20 frames, would look better than it is. */
+static void test_slow_computer(void)
+{
+    static const double slower[] = {1.02, 1.5};
+    for (size_t i = 0; i < sizeof(slower) / sizeof(slower[0]); i++) {
+        undisturbed();
+        line_rate_bps      = 1000000000ULL;
+        frame_line_ns      = (FRAME_SIZE + 20) * 8 * SECOND_NS / line_rate_bps;
+        send_ns            = (uint64_t)(slower[i] * (double)frame_line_ns);
+        drain_fps          = 1e9 / (double)frame_line_ns / 2;
+        buffer_frames      = 10;
+        rfc2544_ctx_t *ctx = start();
+        burst_result_t r;
+        if (rfc2544_back_to_back_test(ctx, FRAME_SIZE, 3, &r) < 0) {
+            abort();
+        }
+        fprintf(stderr, "burst, %.0f %% too slow: %.0f frames, at %.1f %% of line rate%s\n",
+                100 * (slower[i] - 1), r.mean_burst, r.line_share_pct,
                 r.generator_limited ? ", not found" : "");
-        EXPECT("burst", every_ns[i] > 0 || !r.generator_limited);
-        EXPECT("burst", (r.bursts_resent > 0 || r.generator_limited) == (every_ns[i] > 0));
-        EXPECT("burst", r.generator_limited || fabs(r.mean_burst - 1200) < 0.0125 * 1200);
+        EXPECT("slow computer", r.generator_limited && r.trials == 0 && r.mean_burst == 0);
+        EXPECT("slow computer", r.line_share_pct > 50 && r.line_share_pct < 100 / slower[i]);
         stop(ctx);
     }
 }
@@ -470,6 +547,8 @@ int main(void)
     test_outage_wait();
     test_one_pause_in_a_burst();
     test_back_to_back();
+    test_pause_at_the_limit();
+    test_slow_computer();
     if (wrong > 0) {
         fprintf(stderr, "FAIL: %u checks\n", wrong);
         return 1;

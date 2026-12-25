@@ -34,6 +34,7 @@ func everyReason() []i18n.Why {
 		i18n.LetThrough(125, 125, 110),
 		i18n.HeldBack(125, 80, 100),
 		i18n.BurstAt(71.5),
+		i18n.BurstAtLeast(935.7),
 		i18n.BurstsAgain(3),
 		i18n.StillLosing(2, 5, 10),
 		i18n.RecoveredIn(0.0123456),

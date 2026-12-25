@@ -209,8 +209,9 @@ through the network?" It creates a stress curve showing when loss starts happeni
     summary: 'Finds the longest burst of frames that comes back without loss.',
     techDesc: `Sends a burst at line rate with the smallest gaps, lets the device empty its buffers,
 and searches for the longest burst that comes back whole, up to two seconds of line rate.
-The result is the mean over the trials. If this computer cannot send at line rate, the
-result says so and gives no burst for the device.`,
+The result is the mean over the trials. If this computer pauses in every try at a long
+burst, the result is a lower bound from shorter ones. If it cannot send even a short burst
+without a pause, the result says so and gives no burst for the device.`,
     laymanDesc: 'Finds how big a burst of data the equipment can take before it drops some of it.',
     whenNotToUse: '• On a port faster than the computer can fill',
     parameters: [],
