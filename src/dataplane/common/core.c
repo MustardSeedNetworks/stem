@@ -1229,6 +1229,7 @@ int run_trial_mix(rfc2544_ctx_t *ctx, const imix_config_t *mix, double rate_pct,
             if (packets_sent == 0) {
                 rx.measured_from_ns = tx_ts;
             }
+            note_sent(tx_ts, get_timestamp_ns(), (uint32_t)sent, &rx.gaps);
             uint64_t burst_bytes = 0;
             for (int i = 0; i < sent; i++) {
                 burst_bytes += tx_sizes[i];
@@ -1480,6 +1481,7 @@ int run_trial_custom(rfc2544_ctx_t *ctx, uint32_t frame_size, double rate_pct,
             if (packets_sent == 0) {
                 rx.measured_from_ns = tx_ts;
             }
+            note_sent(tx_ts, get_timestamp_ns(), (uint32_t)sent, &rx.gaps);
             packets_sent += (uint64_t)sent;
             bytes_sent += (uint64_t)sent * frame_size;
             seq_num += (uint32_t)sent;

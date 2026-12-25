@@ -266,12 +266,12 @@ typedef struct {
 } y1564_trial_t;
 
 /**
- * Whether a host stall alone could push FD or FDV past its threshold, so a
+ * Whether host stalls alone could push FD or FDV past its threshold, so a
  * delay failure may be the test host's rather than the path's (#1717).
  */
-static bool y1564_host_limited(double host_stall_max_ms, const y1564_sla_t *sla)
+static bool y1564_host_limited(double host_ms, const y1564_sla_t *sla)
 {
-    return host_stall_max_ms > fmin(sla->fd_threshold_ms, sla->fdv_threshold_ms);
+    return host_ms > fmin(sla->fd_threshold_ms, sla->fdv_threshold_ms);
 }
 
 /** Whether every limit a stream missed could be this computer's own doing. */
@@ -283,15 +283,6 @@ static bool y1564_host_explains(const y1564_trial_t *trial, const y1564_sla_t *s
            host_explains_delay(trial->fd_avg_ms, trial->fd_min_ms, sla->fd_threshold_ms,
                                trial->host_delay.mean_ms, &trial->host_delay) &&
            host_explains(trial->fdv_ms, sla->fdv_threshold_ms, trial->host_delay.most_ms);
-}
-
-/** Log verdict for a delay criterion, which has no sample when nothing came back. */
-static const char *y1564_delay_verdict(bool delay_measured, bool pass)
-{
-    if (!delay_measured) {
-        return "NOT MEASURED";
-    }
-    return pass ? "PASS" : "FAIL";
 }
 
 /**
@@ -513,6 +504,7 @@ static int y1564_run_step(rfc2544_ctx_t *ctx, const y1564_service_t *service, do
             imix_schedule_unsend(&schedule, &before_burst, sent > 0 ? (uint32_t)sent : 0);
         }
         if (sent > 0 && in_measurement) {
+            note_sent(tx_ts, get_timestamp_ns(), (uint32_t)sent, &gaps);
             uint64_t burst_bytes = 0;
             for (int i = 0; i < sent; i++) {
                 burst_bytes += tx_sizes[i];
@@ -651,9 +643,9 @@ static int y1564_check_rate(rfc2544_ctx_t *ctx, const y1564_service_t *service, 
     check->host_explains = !check->passed && trial.frames_rx > 0 &&
                            check->received_rate_mbps < check->lowest_passing_mbps &&
                            check->received_rate_mbps + host_mbps >= check->lowest_passing_mbps;
-    y1564_log(LOG_INFO, "  %s: offered %.3f Mbps, received %.3f, passes from %.3f to %.3f -> %s",
-              name, check->offered_rate_mbps, check->received_rate_mbps, check->lowest_passing_mbps,
-              check->highest_passing_mbps, check->passed ? "PASS" : "FAIL");
+    y1564_log(LOG_INFO, "  %s: offered %.3f Mbps, received %.3f, passes from %.3f to %.3f", name,
+              check->offered_rate_mbps, check->received_rate_mbps, check->lowest_passing_mbps,
+              check->highest_passing_mbps);
     return 0;
 }
 
@@ -744,7 +736,7 @@ int y1564_config_test(rfc2544_ctx_t *ctx, const y1564_service_t *service,
         sr->fd_min_ms           = trial.fd_min_ms;
         sr->fd_max_ms           = trial.fd_max_ms;
         sr->fdv_ms              = trial.fdv_ms;
-        sr->host_stall_max_ms   = trial.host_delay.most_ms;
+        sr->host_stall_max_ms   = trial.host_delay.stall_ms;
 
         /* A step that put nothing on the wire measured nothing: FLR, FD and FDV
          * keep their zero initial values, which every threshold accepts (#1482). */
@@ -770,11 +762,9 @@ int y1564_config_test(rfc2544_ctx_t *ctx, const y1564_service_t *service,
             all_steps_pass = false;
         }
 
-        y1564_log(LOG_INFO, "    Result: FLR=%.4f%% (%s), FD=%.2fms (%s), FDV=%.2fms (%s) -> %s%s",
-                  sr->flr_pct, sr->flr_pass ? "PASS" : "FAIL", sr->fd_avg_ms,
-                  y1564_delay_verdict(sr->delay_measured, sr->fd_pass), sr->fdv_ms,
-                  y1564_delay_verdict(sr->delay_measured, sr->fdv_pass),
-                  sr->step_pass ? "PASS" : "FAIL", sr->host_limited ? " [host limited]" : "");
+        y1564_log(LOG_INFO, "    Result: FLR=%.4f%%, FD=%.2fms, FDV=%.2fms of %llu frames timed%s",
+                  sr->flr_pct, sr->fd_avg_ms, sr->fdv_ms, (unsigned long long)sr->frames_timed,
+                  sr->host_limited ? " [host limited]" : "");
     }
 
     int above_ret = y1564_checks_above_cir(ctx, service, result, &all_steps_pass);
@@ -783,8 +773,7 @@ int y1564_config_test(rfc2544_ctx_t *ctx, const y1564_service_t *service,
     }
     result->service_pass = all_steps_pass;
 
-    y1564_log(LOG_INFO, "Service Configuration Test %s: service=%u (%s)",
-              result->service_pass ? "PASSED" : "FAILED", service->service_id,
+    y1564_log(LOG_INFO, "Service Configuration Test finished: service=%u (%s)", service->service_id,
               service->service_name);
 
     return 0;
@@ -835,7 +824,7 @@ int y1564_perf_test(rfc2544_ctx_t *ctx, const y1564_service_t *service, uint32_t
     result->fd_min_ms          = trial.fd_min_ms;
     result->fd_max_ms          = trial.fd_max_ms;
     result->fdv_ms             = trial.fdv_ms;
-    result->host_stall_max_ms  = trial.host_delay.most_ms;
+    result->host_stall_max_ms  = trial.host_delay.stall_ms;
 
     /* As in the configuration test, nothing sent is nothing measured (#1482). */
     bool measured = trial.frames_tx > 0;
@@ -855,12 +844,10 @@ int y1564_perf_test(rfc2544_ctx_t *ctx, const y1564_service_t *service, uint32_t
     result->host_explains = !result->service_pass && y1564_host_explains(&trial, &service->sla);
 
     y1564_log(LOG_INFO,
-              "Service Performance Test %s: FLR=%.4f%% (%s), FD=%.2fms (%s), "
-              "FDV=%.2fms (%s)%s",
-              result->service_pass ? "PASSED" : "FAILED", result->flr_pct,
-              result->flr_pass ? "PASS" : "FAIL", result->fd_avg_ms,
-              y1564_delay_verdict(result->delay_measured, result->fd_pass), result->fdv_ms,
-              y1564_delay_verdict(result->delay_measured, result->fdv_pass),
+              "Service Performance Test finished: FLR=%.4f%%, FD=%.2fms, FDV=%.2fms of %llu "
+              "frames timed%s",
+              result->flr_pct, result->fd_avg_ms, result->fdv_ms,
+              (unsigned long long)result->frames_timed,
               result->host_limited ? " [host limited]" : "");
 
     return 0;
