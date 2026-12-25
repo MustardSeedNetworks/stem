@@ -155,6 +155,7 @@ func (s *Server) handleModeUpdate(w http.ResponseWriter, r *http.Request) {
 	// handler) never see a window where the mode says "test_master"
 	// while the reflector executor is still alive.
 	s.teardownForModeSwitch()
+	s.endWaitingCampaign(r.Context())
 
 	s.statsMu.Lock()
 	s.mode = req.Mode
@@ -189,11 +190,9 @@ func (s *Server) handleModeUpdate(w http.ResponseWriter, r *http.Request) {
 func (s *Server) teardownForModeSwitch() {
 	s.statsMu.Lock()
 	exec := s.reflectorExec
-	testExec := s.activeTestExec
 	wasRunning := s.testStatus == statusRunning || s.testStatus == statusStarting
 	if wasRunning {
-		s.testRunID++
-		s.activeTestExec = nil
+		s.abandonRunLocked()
 		s.testStatus = statusCancelled
 		s.currentTest = ""
 		s.currentRunID = ""
@@ -206,9 +205,6 @@ func (s *Server) teardownForModeSwitch() {
 	releaseReflector := s.takeReflectorReleaseLocked()
 	s.statsMu.Unlock()
 
-	if cancellable, ok := testExec.(interface{ Cancel() }); ok {
-		cancellable.Cancel()
-	}
 	if exec != nil {
 		logging.Info("stopping reflector for mode switch")
 		exec.Stop()

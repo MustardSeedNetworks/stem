@@ -185,6 +185,8 @@ ifeq ($(UNAME),Linux)
 		$(C_TEST_DATAPLANE_SRCS) $(C_LDFLAGS) -lbpf
 	$(CC) $(CFLAGS) -o bin/test_pathcheck_criteria tests/c/test_pathcheck_criteria.c \
 		$(C_TEST_DATAPLANE_SRCS) $(C_FAKE_CLOCK_WRAPS) $(C_LDFLAGS) -lbpf
+	$(CC) $(CFLAGS) -o bin/test_stop tests/c/test_stop.c \
+		$(C_TEST_DATAPLANE_SRCS) $(C_FAKE_CLOCK_WRAPS) $(C_LDFLAGS) -lbpf
 	$(CC) $(CFLAGS) -o bin/test_mef_delay_range tests/c/test_mef_delay_range.c \
 		$(C_TEST_DATAPLANE_SRCS) $(C_LDFLAGS) -lbpf
 	$(CC) $(CFLAGS) -o bin/test_tsn_loss_limit tests/c/test_tsn_loss_limit.c \
@@ -251,6 +253,7 @@ ifeq ($(UNAME),Linux)
 	./bin/test_rfc2889_broadcast
 	./bin/test_rfc2889_forwarding_rates
 	./bin/test_pathcheck_criteria
+	./bin/test_stop
 	./bin/test_mef_delay_range
 	./bin/test_tsn_loss_limit
 	./bin/test_latency_every_frame
@@ -356,6 +359,9 @@ ifeq ($(UNAME),Linux)
 	$(CC) $(C_SAN_CFLAGS) -o bin/test_pathcheck_criteria_asan \
 		tests/c/test_pathcheck_criteria.c $(C_TEST_DATAPLANE_SRCS) $(C_FAKE_CLOCK_WRAPS) \
 		-pthread -lm -lbpf
+	$(CC) $(C_SAN_CFLAGS) -o bin/test_stop_asan \
+		tests/c/test_stop.c $(C_TEST_DATAPLANE_SRCS) $(C_FAKE_CLOCK_WRAPS) \
+		-pthread -lm -lbpf
 	$(CC) $(C_SAN_CFLAGS) -o bin/test_mef_delay_range_asan \
 		tests/c/test_mef_delay_range.c $(C_TEST_DATAPLANE_SRCS) -pthread -lm -lbpf
 	$(CC) $(C_SAN_CFLAGS) -o bin/test_tsn_loss_limit_asan \
@@ -415,6 +421,7 @@ ifeq ($(UNAME),Linux)
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_rfc2889_broadcast_asan
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_rfc2889_forwarding_rates_asan
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_pathcheck_criteria_asan
+	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_stop_asan
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_mef_delay_range_asan
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_tsn_loss_limit_asan
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_latency_every_frame_asan

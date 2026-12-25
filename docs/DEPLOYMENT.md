@@ -299,9 +299,10 @@ means that it did not.
   warnings. The license, the API token, the interface and its line rate are
   checked again at the start. The devices are the ones saved when you
   planned it: changing the list later does not change it.
-- Cancelling a campaign, or stopping its test, ends it: the device whose turn it
-  was is `interrupted` and the ones after it are `not_run`. The same happens
-  when Stem stops. A campaign does not go on after a restart.
+- Cancelling a campaign, pressing Stop or changing the role ends it, also between
+  two tests: the device whose turn it was is `interrupted` and the ones after it
+  are `not_run`. The same happens when Stem stops. A campaign does not go on after
+  a restart.
 - A campaign started with an API token ends when the token is revoked or expires.
 - A device that is not paired is labelled `address_only`: the result says which
   address answered, not which reflector. A paired one is labelled `certificate`.

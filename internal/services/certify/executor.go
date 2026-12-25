@@ -48,8 +48,9 @@ type Executor struct {
 	dp  Dataplane
 	tcp TCPRunner
 
-	mu     sync.Mutex
-	cancel context.CancelFunc // of the TCP test in progress
+	mu        sync.Mutex
+	cancel    context.CancelFunc // of the TCP test in progress
+	cancelled bool
 }
 
 // TCPRunner runs an RFC 6349 test over a session's connections.
@@ -93,9 +94,10 @@ func (e *Executor) Close() {
 	}
 }
 
-// Cancel requests cancellation of the active dataplane test.
+// Cancel stops the test in progress, and keeps any further one from starting.
 func (e *Executor) Cancel() {
 	e.mu.Lock()
+	e.cancelled = true
 	if e.cancel != nil {
 		e.cancel()
 	}
@@ -174,6 +176,9 @@ func (e *Executor) executeTCP(cfg *modtypes.TestConfig) (*modtypes.Result, error
 	defer cancel()
 	e.mu.Lock()
 	e.cancel = cancel
+	if e.cancelled { // Before it started, while its session was opening.
+		cancel()
+	}
 	e.mu.Unlock()
 	data, err := e.tcp(ctx, streams, BuildTCPConfig(cfg))
 	if err != nil {

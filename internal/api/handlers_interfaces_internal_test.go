@@ -245,7 +245,8 @@ func TestRunsOpenOnlyApprovedInterfaces(t *testing.T) {
 			return nil, nil
 		}, true
 	})
-	_, err = s.executePlanStep(0, name, RunPlanStep{Module: "benchmark", TestType: "rfc2544_throughput"})
+	step := RunPlanStep{Module: "benchmark", TestType: "rfc2544_throughput"}
+	_, err = s.executePlanStep(t.Context(), &runPlan{}, name, step)
 	if !isCode(err, apierr.InterfaceNotApproved) {
 		t.Fatalf("run plan step on an unapproved interface: %v, want %s", err, apierr.InterfaceNotApproved)
 	}

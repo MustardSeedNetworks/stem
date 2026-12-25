@@ -62,7 +62,9 @@ func PairPeerForTest(t testing.TB, s *Server, address string) {
 	if err = s.pairings.SaveDevice(saved.ID, code); err != nil {
 		t.Fatal(err)
 	}
-	s.reflectorSession = func(runDevice, string, *modtypes.TestConfig) (pairedSession, error) { return grantedSession{}, nil }
+	s.reflectorSession = func(context.Context, runDevice, string, *modtypes.TestConfig) (pairedSession, error) {
+		return grantedSession{}, nil
+	}
 	s.checkReflector = func(context.Context, string, pairing.Code) (refsession.State, error) {
 		return refsession.State{Running: true, LinkMbps: 1e5}, nil
 	}

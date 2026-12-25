@@ -58,9 +58,7 @@ func (s *Server) UseTestExecutorResolver(resolver TestExecutorResolver) {
 // instance use this to return to a clean baseline between requests.
 func (s *Server) ResetTestStateForTest() {
 	s.statsMu.Lock()
-	exec := s.activeTestExec
-	s.activeTestExec = nil
-	s.testRunID++
+	s.abandonRunLocked()
 	s.testStatus = ""
 	s.currentTest = ""
 	s.currentRunID = ""
@@ -68,9 +66,6 @@ func (s *Server) ResetTestStateForTest() {
 	s.testResult = nil
 	s.runPlan = nil
 	s.statsMu.Unlock()
-	if cancellable, ok := exec.(interface{ Cancel() }); ok {
-		cancellable.Cancel()
-	}
 }
 
 // CSRFManagerForTest exposes the server's CSRF manager for tests that

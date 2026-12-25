@@ -179,7 +179,7 @@ func TestRunPlanStopBetweenFrameSizesMeasuresNoMore(t *testing.T) {
 	recorder := &sizeRecorder{}
 	recorder.after = func() {
 		s.statsMu.Lock()
-		s.testRunID++
+		s.abandonRunLocked()
 		s.testStatus = statusStopped
 		s.statsMu.Unlock()
 	}
