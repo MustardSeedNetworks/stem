@@ -346,7 +346,9 @@ interface with an address, Stem uses that. Otherwise pass a free address of the 
 network with `--vlan-source`. These need the VLAN interface:
 
 - a reflector behind a router in that VLAN,
-- `rfc2889_broadcast`, which talks with the paired reflector while it runs.
+- `rfc2889_broadcast`, which talks with the paired reflector while it runs,
+- a paired device in that VLAN, tested from the web page: Stem first checks the
+  device's certificate over TCP, which does not use the address you passed.
 
 It has to be an 802.1Q interface. Stem does not use an 802.1ad one.
 
