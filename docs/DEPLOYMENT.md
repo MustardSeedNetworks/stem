@@ -631,6 +631,10 @@ stem test -i eth0 --peer 192.0.2.10 -t y1564 --cir 100
 
 ### Systemd Service
 
+Installing a newer `.deb` or `.rpm` leaves the service as you set it: a running one runs
+the new version, and one you stopped, disabled or masked stays so. The update units you
+disabled stay disabled too. After you remove Stem, the next install starts them all again.
+
 The `.deb` and `.rpm` install their own hardened unit at
 `/usr/lib/systemd/system/stem.service`; a file at the path below overrides it,
 so do not create one on a package install unless you mean to override. This
