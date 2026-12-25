@@ -61,8 +61,8 @@ var (
 // activeCampaign is the campaign in progress.
 type activeCampaign struct {
 	id string
-	// end stops it, for the reason given. done is closed when it has ended and
-	// let go of the runs.
+	// end stops it, for the reason given. done is closed when it has let go of the
+	// runs and its end can be read.
 	end  context.CancelCauseFunc
 	done chan struct{}
 }
@@ -74,6 +74,7 @@ type campaignRun struct {
 	request TestStartRequest // the plan; each device fills in the peer
 	by      requester
 	link    linkspeed.Speed // what every device is tested at
+	release func()          // lets go of the runs
 }
 
 // startCampaign starts c, new or scheduled, and returns once it is under way.
@@ -126,7 +127,7 @@ func (s *Server) launchCampaign(
 	ctx, end := context.WithCancelCause(context.Background())
 	active := &activeCampaign{id: c.ID, end: end, done: make(chan struct{})}
 	s.activeCampaign.Store(active)
-	run := &campaignRun{s: s, c: c.Clone(), request: request, by: by, link: link}
+	run := &campaignRun{s: s, c: c.Clone(), request: request, by: by, link: link, release: release}
 
 	group := supervise.New(logging.WithComponentLogger(campaignWorker).With("campaignId", c.ID))
 	group.Add(campaignWorker, supervise.Fatal, func(context.Context) error {
@@ -142,8 +143,8 @@ func (s *Server) launchCampaign(
 			run.end(errCampaignFault.status, errCampaignFault.reason)
 		}
 		end(nil)
-		s.activeCampaign.Store(nil)
-		release()
+		// The next campaign may have started since this one let go of the runs.
+		s.activeCampaign.CompareAndSwap(active, nil)
 		close(active.done)
 	}()
 	return c, nil
@@ -332,15 +333,21 @@ func (r *campaignRun) endEarly(why error) {
 	r.end(early.status, early.reason)
 }
 
+// end keeps what the campaign came to, lets go of the runs and only then shows the end:
+// whoever sees it may start the next campaign at once.
 func (r *campaignRun) end(status campaign.Status, reason string) {
 	r.c.End(status, reason, time.Now())
 	logging.Info("Campaign ended", "event", "campaign.ended", "campaignId", r.c.ID,
 		"status", string(status), "verdict", string(r.c.Verdict), "reason", reason)
-	r.save()
+	r.logUnsaved(r.s.campaigns.Keep(r.c))
+	r.release()
+	r.s.campaigns.Show(r.c)
 }
 
-func (r *campaignRun) save() {
-	if err := r.s.campaigns.Put(r.c); err != nil {
+func (r *campaignRun) save() { r.logUnsaved(r.s.campaigns.Put(r.c)) }
+
+func (r *campaignRun) logUnsaved(err error) {
+	if err != nil {
 		logging.Error("the campaign could not be saved; what it found since is lost when Stem stops",
 			"event", "campaign.save_failed", "campaignId", r.c.ID, "error", err)
 	}
