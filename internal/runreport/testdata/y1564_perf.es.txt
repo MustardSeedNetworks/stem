@@ -1,5 +1,5 @@
 # Informe de prueba de red
-[inconclusive] SIN VEREDICTO | Rendimiento del servicio Y.1564: Este equipo envió 93,5 Mbps de los 100 Mbps previstos; el servicio cumplió sus límites a esa tasa, pero no se probó a la prevista. Puede que este equipo esté demasiado ocupado: cierre otros programas, use tramas más grandes o un equipo más rápido y repita la prueba.
+[inconclusive] SIN VEREDICTO | Rendimiento del servicio Y.1564: Este equipo envió 93,5 Mbps de los 100 Mbps de la tasa objetivo; el servicio cumplió sus límites a esa tasa, pero no se probó a la tasa objetivo. Puede que este equipo esté demasiado ocupado: cierre otros programas, use tramas más grandes o un equipo más rápido y repita la prueba.
 
 ## Resumen
 
@@ -29,7 +29,7 @@ ID de la ejecución: run-1
 No se comprobó la velocidad del enlace en el extremo remoto.
 
 ## Rendimiento del servicio Y.1564
-[inconclusive] SIN VEREDICTO | Este equipo envió 93,5 Mbps de los 100 Mbps previstos; el servicio cumplió sus límites a esa tasa, pero no se probó a la prevista. Puede que este equipo esté demasiado ocupado: cierre otros programas, use tramas más grandes o un equipo más rápido y repita la prueba.
+[inconclusive] SIN VEREDICTO | Este equipo envió 93,5 Mbps de los 100 Mbps de la tasa objetivo; el servicio cumplió sus límites a esa tasa, pero no se probó a la tasa objetivo. Puede que este equipo esté demasiado ocupado: cierre otros programas, use tramas más grandes o un equipo más rápido y repita la prueba.
 Método: Un flujo al CIR durante el tiempo que usted fija.
 Aprobado o fallido: Se aprueba cuando la ejecución está dentro de sus límites de FLR, FD y FDV.
 Norma: ITU-T Y.1564 (02/2016), cláusula 8, prueba de rendimiento del servicio.

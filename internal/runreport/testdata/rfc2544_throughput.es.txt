@@ -1,5 +1,5 @@
 # Informe de prueba de red
-[inconclusive] SIN VEREDICTO | Throughput RFC 2544: El dispositivo devolvió todo hasta 1208929 tramas por segundo, lo máximo a lo que este equipo pudo probarlo, por lo que su propio límite es al menos ese y no se encontró. Puede que este equipo esté demasiado ocupado: cierre otros programas, use tramas más grandes o un equipo más rápido y repita la prueba.
+[inconclusive] SIN VEREDICTO | Throughput RFC 2544: El dispositivo devolvió todo hasta 1208929 tramas por segundo, la tasa máxima a la que este equipo pudo probarlo, por lo que su propio límite es igual o superior y no se encontró. Puede que este equipo esté demasiado ocupado: cierre otros programas, use tramas más grandes o un equipo más rápido y repita la prueba.
 
 ## Resumen
 
@@ -29,7 +29,7 @@ ID de la ejecución: run-1
 No se comprobó la velocidad del enlace en el extremo remoto.
 
 ## Throughput RFC 2544
-[inconclusive] SIN VEREDICTO | El dispositivo devolvió todo hasta 1208929 tramas por segundo, lo máximo a lo que este equipo pudo probarlo, por lo que su propio límite es al menos ese y no se encontró. Puede que este equipo esté demasiado ocupado: cierre otros programas, use tramas más grandes o un equipo más rápido y repita la prueba.
+[inconclusive] SIN VEREDICTO | El dispositivo devolvió todo hasta 1208929 tramas por segundo, la tasa máxima a la que este equipo pudo probarlo, por lo que su propio límite es igual o superior y no se encontró. Puede que este equipo esté demasiado ocupado: cierre otros programas, use tramas más grandes o un equipo más rápido y repita la prueba.
 Método: Un flujo por ensayo, a tasas elegidas mediante una búsqueda binaria desde la tasa de línea hacia abajo. Un tamaño de trama, o un IMIX: un flujo de tamaños intercalados.
 Aprobado o fallido: Se aprueba cuando se encontró una tasa, y falla cuando no se encontró ninguna. Queda sin veredicto cuando el equipo no podía enviar más rápido, o cuando pudo causar por sí mismo la pérdida a la tasa siguiente, incluidas las repeticiones: la tasa es entonces una cota inferior.
 Norma: RFC 2544, sección 26.1, que no admite ninguna pérdida.

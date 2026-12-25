@@ -1,5 +1,5 @@
 # Informe de prueba de red
-[inconclusive] SIN VEREDICTO | Latencia TSN de ida y vuelta: Este equipo se retrasó durante la prueba y eso solo podría explicar los límites incumplidos, por lo que el servicio no se evaluó. Puede que este equipo esté demasiado ocupado: cierre otros programas, use tramas más grandes o un equipo más rápido y repita la prueba.
+[inconclusive] SIN VEREDICTO | Latencia TSN de ida y vuelta: Este equipo se retrasó durante la prueba y eso por sí solo podría explicar los límites incumplidos, por lo que el servicio no se evaluó. Puede que este equipo esté demasiado ocupado: cierre otros programas, use tramas más grandes o un equipo más rápido y repita la prueba.
 
 ## Resumen
 
@@ -29,7 +29,7 @@ ID de la ejecución: run-1
 No se comprobó la velocidad del enlace en el extremo remoto.
 
 ## Latencia TSN de ida y vuelta
-[inconclusive] SIN VEREDICTO | Este equipo se retrasó durante la prueba y eso solo podría explicar los límites incumplidos, por lo que el servicio no se evaluó. Puede que este equipo esté demasiado ocupado: cierre otros programas, use tramas más grandes o un equipo más rápido y repita la prueba.
+[inconclusive] SIN VEREDICTO | Este equipo se retrasó durante la prueba y eso por sí solo podría explicar los límites incumplidos, por lo que el servicio no se evaluó. Puede que este equipo esté demasiado ocupado: cierre otros programas, use tramas más grandes o un equipo más rápido y repita la prueba.
 Método: Un flujo a la mitad de la tasa de línea.
 Aprobado o fallido: Se aprueba cuando el retardo máximo, la desviación media y la pérdida están dentro de sus límites.
 Norma: Ninguna.

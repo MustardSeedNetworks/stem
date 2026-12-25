@@ -136,8 +136,8 @@ func TestAReasonIsWordedInTheLanguage(t *testing.T) {
 		},
 		"Spanish writes a comma": {
 			i18n.LoadSentBelow(43.268, 50), language.Spanish,
-			"este equipo envió el 43,3 % de la tasa de línea, no el 50 % previsto; la ruta cumplió sus límites con esa " +
-				"carga, pero no se probó con la prevista",
+			"este equipo envió el 43,3 % de la tasa de línea, no el 50 % fijado como objetivo; la ruta cumplió sus " +
+				"límites con esa carga, pero no se probó con la carga objetivo",
 		},
 		"a count above a million": {
 			i18n.DroppedHere(12_345_678), language.AmericanEnglish,
@@ -170,5 +170,53 @@ func TestAReasonIsWordedInTheLanguage(t *testing.T) {
 	}
 	if _, err := (i18n.Why{Code: "from_a_newer_stem"}).Text(language.Spanish); err == nil {
 		t.Error("a code without a text has one")
+	}
+}
+
+// A stored count comes back from JSON as a decimal, and a large one must not become 1.2e+08.
+func TestAStoredReasonReadsAsItDidBefore(t *testing.T) {
+	reasons := append(everyReason(),
+		i18n.DroppedHere(123456789), i18n.Untimed(21000000, 4294967296), i18n.AtLeast(148809523.8),
+		*i18n.Up.BufferLimit(4294967296, 125000000))
+	for _, before := range reasons {
+		stored, err := json.Marshal(before)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var after i18n.Why
+		if err = json.Unmarshal(stored, &after); err != nil {
+			t.Fatal(err)
+		}
+		for _, in := range []language.Tag{language.AmericanEnglish, language.Spanish} {
+			want, wantErr := before.Text(in)
+			got, gotErr := after.Text(in)
+			if wantErr != nil || gotErr != nil || got != want {
+				t.Errorf("%s from storage: %q, want %q (%v, %v)", in, got, want, gotErr, wantErr)
+			}
+		}
+	}
+}
+
+// The page and the reports word a stored reason each on their own. Both are held to the
+// sentences of this file; the page's test is failureText.test.ts.
+func TestTheReportsWordAStoredReasonAsThePageDoes(t *testing.T) {
+	data, err := os.ReadFile("testdata/stored_reasons.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cases []struct {
+		Why i18n.Why `json:"why"`
+		En  string   `json:"en"`
+		Es  string   `json:"es"`
+	}
+	if err = json.Unmarshal(data, &cases); err != nil || len(cases) == 0 {
+		t.Fatalf("%d cases, %v", len(cases), err)
+	}
+	for _, tc := range cases {
+		for in, want := range map[language.Tag]string{language.AmericanEnglish: tc.En, language.Spanish: tc.Es} {
+			if got, textErr := tc.Why.Text(in); textErr != nil || got != want {
+				t.Errorf("%s: %q, %v, want %q", in, got, textErr, want)
+			}
+		}
 	}
 }

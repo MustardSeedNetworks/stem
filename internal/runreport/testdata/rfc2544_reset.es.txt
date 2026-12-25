@@ -1,5 +1,5 @@
 # Informe de prueba de red
-[inconclusive] SIN VEREDICTO | Reinicio RFC 2544: El dispositivo dejó de reenviar y no lo había reanudado cuando terminó la prueba.
+[inconclusive] SIN VEREDICTO | Reinicio RFC 2544: El dispositivo dejó de reenviar tramas y no había vuelto a hacerlo cuando terminó la prueba.
 
 ## Resumen
 
@@ -29,7 +29,7 @@ ID de la ejecución: run-1
 No se comprobó la velocidad del enlace en el extremo remoto.
 
 ## Reinicio RFC 2544
-[inconclusive] SIN VEREDICTO | El dispositivo dejó de reenviar y no lo había reanudado cuando terminó la prueba.
+[inconclusive] SIN VEREDICTO | El dispositivo dejó de reenviar tramas y no había vuelto a hacerlo cuando terminó la prueba.
 Método: Un flujo ininterrumpido al throughput medido, durante cinco minutos como máximo, mientras usted reinicia el dispositivo.
 Aprobado o fallido: Ninguno. RFC 2544 no fija ningún límite. Una interrupción de menos de 100 ms se informa, pero no se considera un reinicio.
 Norma: RFC 2544, sección 26.6.

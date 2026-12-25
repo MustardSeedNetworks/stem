@@ -56,7 +56,7 @@ Time held back by the receive window | 0 % | 0 %
 Time held back by the send buffer | 0 % | 0 %
 Window that fills the path, all connections together | 250,000 bytes | 250,000 bytes
 
-To the reflector, the send buffer of this computer is at its limit of 131072 bytes, which is too small for this rate and round trip, so the path was not tested to its limit; set a TCP window of at least 62500 bytes, or raise that computer's own limit for TCP buffers.
+To the reflector, the send buffer of this computer is at its limit of 131072 bytes, which is too small for this rate and round trip, so the path was not tested to its limit; set a TCP window of at least 62500 bytes, or raise this computer's own limit for TCP buffers.
 
 Baseline RTT, the lowest of an idle connection: 20.00 ms.
 

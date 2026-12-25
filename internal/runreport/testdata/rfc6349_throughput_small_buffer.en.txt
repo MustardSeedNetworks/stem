@@ -1,5 +1,5 @@
 # Network test report
-[inconclusive] INCONCLUSIVE | RFC 6349 TCP throughput: From the reflector, the send buffer of the reflector is at its limit of 131072 bytes, which is too small for this rate and round trip, so the path was not tested to its limit; set a TCP window of at least 62500 bytes, or raise that computer's own limit for TCP buffers.
+[inconclusive] INCONCLUSIVE | RFC 6349 TCP throughput: From the reflector, the send buffer of the reflector is at its limit of 131072 bytes, which is too small for this rate and round trip, so the path was not tested to its limit; set a TCP window of at least 62500 bytes, or raise the reflector computer's own limit for TCP buffers.
 
 ## Summary
 
@@ -28,7 +28,7 @@ Stem version: 0.55.0, commit 0000000
 Run ID: run-1
 
 ## RFC 6349 TCP throughput
-[inconclusive] INCONCLUSIVE | From the reflector, the send buffer of the reflector is at its limit of 131072 bytes, which is too small for this rate and round trip, so the path was not tested to its limit; set a TCP window of at least 62500 bytes, or raise that computer's own limit for TCP buffers.
+[inconclusive] INCONCLUSIVE | From the reflector, the send buffer of the reflector is at its limit of 131072 bytes, which is too small for this rate and round trip, so the path was not tested to its limit; set a TCP window of at least 62500 bytes, or raise the reflector computer's own limit for TCP buffers.
 Method: Data over TCP connections to a paired reflector, with the operating system's own TCP at both ends: first to the reflector, then from it. All connections of a direction are opened first and then start together.
 Pass or fail: Passes when both directions meet every limit you set, and fails when one misses a limit. Inconclusive without a limit, when the sending computer did not keep data on its way, or when a figure you set a limit on was not measured, such as the round trip under load in a run of a second or so. Also when a slow transfer is explained by a computer: its receive window or send buffer held TCP back and is too small for the rate at the baseline round trip. The result then names the computer and the window to set. A window that is large enough is no excuse, however full a slow path's queue made it.
 Standard: RFC 6349 sections 3 and 4.
@@ -70,7 +70,7 @@ Every delay is a round trip, and every loss may be on the way out or on the way 
 ## Signature
 Signed by: The computer that holds the run record
 Key fingerprint (SHA-256): AA:BB:CC
-Run record (SHA-256): 54df49ec113898de85f86a32e394929348944dd58bee04b40ce63a7a2208ca5a
+Run record (SHA-256): 7b616828f4c69337a4ed52bea6a3c76ee0b3dbb812407006600e90e722ed0e64
 To check this file: stem report verify FILE
 
 The signature shows that this file has not changed since the Stem signed it. It does not show that the measurement is right, or who ran the test. A PDF reader reports the signer as unknown, because each Stem makes its own key: compare the fingerprint with the one the Stem's owner gives you.
