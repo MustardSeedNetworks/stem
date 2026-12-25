@@ -252,6 +252,8 @@ type Server struct {
 	// dialFrom makes a paired reflector's connections leave by the port that the test
 	// frames leave by: at the same address on another port there may be another machine.
 	dialFrom func(iface, reflector string) (*net.Dialer, error)
+	// vlanInterface is a port's interface on a VLAN.
+	vlanInterface func(port string, id uint16) (vlanInterface, error)
 	// reflectorSession opens a session with the paired reflector.
 	reflectorSession func(
 		ctx context.Context, target runDevice, testType string, cfg *modtypes.TestConfig,

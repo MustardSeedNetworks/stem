@@ -5,6 +5,7 @@ package netif
 import (
 	"io/fs"
 	"maps"
+	"strconv"
 	"testing"
 	"testing/fstest"
 
@@ -20,6 +21,78 @@ func (p port) with(more port) port {
 		maps.Copy(all, files)
 	}
 	return all
+}
+
+func treeOf(ports map[string]port) fstest.MapFS {
+	tree := fstest.MapFS{}
+	for name, files := range ports {
+		for file, text := range files {
+			entry := &fstest.MapFile{Data: []byte(text)}
+			if file == "device/driver" {
+				entry.Mode = fs.ModeSymlink
+			}
+			tree[name+"/"+file] = entry
+		}
+	}
+	return tree
+}
+
+func TestKeepsTagsOnlyWithoutAVLANInterface(t *testing.T) {
+	tree := sysfs{FS: treeOf(map[string]port{
+		"eth0":    {"uevent": "INTERFACE=eth0\n", "upper_eth0.100/x": ""},
+		"eth0.10": {"uevent": "DEVTYPE=vlan\nINTERFACE=eth0.10\n", "lower_eth0/x": ""},
+		"br0":     {"uevent": "DEVTYPE=bridge\n", "lower_eth1/x": "", "lower_eth0.10/x": ""},
+		"br1":     {"uevent": "DEVTYPE=bridge\n", "lower_eth0/x": ""},
+		"eth1":    {"uevent": "INTERFACE=eth1\n"},
+	})}
+	for name, want := range map[string]bool{
+		"eth0": true, "eth0.10": false, "br0": false, "br1": true, "not there": false,
+	} {
+		if got := tree.keepsTags(name, maxStacked); got != want {
+			t.Errorf("%s: %v, want %v", name, got, want)
+		}
+	}
+}
+
+// unreadable is a tree in which one path cannot be read.
+type unreadable struct {
+	fs.FS
+
+	path string
+}
+
+func (u unreadable) Open(name string) (fs.File, error) {
+	if name == u.path {
+		return nil, fs.ErrPermission
+	}
+	return u.FS.Open(name)
+}
+
+func TestKeepsTagsNeedsToReadEveryInterface(t *testing.T) {
+	tree := treeOf(map[string]port{
+		"br0": {"uevent": "DEVTYPE=bridge\n", "lower_eth0/x": ""}, "eth0": {"uevent": "INTERFACE=eth0\n"},
+	})
+	for path, want := range map[string]bool{
+		"none": true, "br0": false, "br0/uevent": false, "eth0": false, "eth0/uevent": false,
+	} {
+		if got := (sysfs{FS: unreadable{tree, path}}).keepsTags("br0", maxStacked); got != want {
+			t.Errorf("without %s: %v, want %v", path, got, want)
+		}
+	}
+}
+
+func TestKeepsTagsKnowsNothingOfADeeperStack(t *testing.T) {
+	ports := map[string]port{}
+	for i := range maxStacked + 1 {
+		ports[strconv.Itoa(i)] = port{"uevent": "\n", "lower_" + strconv.Itoa(i-1) + "/x": ""}
+	}
+	ports["0"] = port{"uevent": "\n"}
+	tree := sysfs{FS: treeOf(ports)}
+	for name, want := range map[string]bool{strconv.Itoa(maxStacked - 1): true, strconv.Itoa(maxStacked): false} {
+		if got := tree.keepsTags(name, maxStacked); got != want {
+			t.Errorf("%s interfaces below it: %v, want %v", name, got, want)
+		}
+	}
 }
 
 func TestReadLinkFindsWhatALinkReallyCarries(t *testing.T) {
@@ -99,17 +172,7 @@ func TestReadLinkFindsWhatALinkReallyCarries(t *testing.T) {
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			tree := fstest.MapFS{}
-			for name, files := range tc.ports {
-				for file, text := range files {
-					entry := &fstest.MapFile{Data: []byte(text)}
-					if file == "device/driver" {
-						entry.Mode = fs.ModeSymlink
-					}
-					tree[name+"/"+file] = entry
-				}
-			}
-			got := sysfs{tree, func(name string) float64 { return tc.rates[name] }}.link(tc.of, maxStacked)
+			got := sysfs{treeOf(tc.ports), func(name string) float64 { return tc.rates[name] }}.link(tc.of, maxStacked)
 			if got != tc.want {
 				t.Errorf("%+v, want %+v", got, tc.want)
 			}

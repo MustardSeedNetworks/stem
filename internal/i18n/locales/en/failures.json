@@ -59,6 +59,14 @@
     "message": "The paired reflector could not be reached.",
     "hint": "Check that the peer is the paired reflector's address, that the test interface leads to it, that Stem runs there with pairing on, and that its firewall allows TCP to {{address}}."
   },
+  "not_reached_vlan": {
+    "message": "The paired reflector could not be reached.",
+    "hint": "Check that the peer is the paired reflector's address, that the test interface leads to it, that Stem runs there with pairing on, and that its firewall allows TCP to {{address}}. The certificate is checked over VLAN {{vlan}}: check that every switch port on the way carries it."
+  },
+  "no_vlan_interface": {
+    "message": "Stem checks a paired reflector's certificate over the VLAN of the test, and found no interface of {{interface}} on VLAN {{vlan}} that is turned on and has an IPv4 address.",
+    "hint": "Give this computer an 802.1Q VLAN interface for VLAN {{vlan}} on {{interface}}, with an IPv4 address, and turn it on. Then try again."
+  },
   "refused": {
     "message": "The reflector refused the test.",
     "hint": "Check that both computers run the same version of Stem."

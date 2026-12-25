@@ -428,6 +428,7 @@ func (s *Server) initPairing() {
 	s.pairings = pairing.NewStore(s.dataDir, s.stateTrust)
 	s.reflectorSession = s.openPairedSession
 	s.dialFrom = tcptest.Dialer
+	s.vlanInterface = readVLANInterface
 	s.checkReflector = func(ctx context.Context, iface string, code pairing.Code) (refsession.State, error) {
 		dialer, err := s.dialFrom(iface, code.Address)
 		if err != nil {

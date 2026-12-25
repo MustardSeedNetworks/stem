@@ -139,6 +139,11 @@ type State struct {
 	Port uint16 `json:"port,omitempty"`
 	// OUI is the vendor prefix it answers, or "" when it answers every one.
 	OUI string `json:"oui,omitempty"`
+
+	// KeepsTags and KeepsDSCP say that it returns a frame with the VLAN tag and the DSCP
+	// value that it came with. False is also a reflector that does not say.
+	KeepsTags bool `json:"keepsTags,omitempty"`
+	KeepsDSCP bool `json:"keepsDscp,omitempty"`
 }
 
 type welcome struct {

@@ -153,7 +153,7 @@ func (s *Server) probeDevice(
 	var state refsession.State
 	if saved.paired != nil {
 		var refused *DeviceProbe
-		if state, refused = s.identify(ctx, saved, request.Interface, target); refused != nil {
+		if state, refused = s.identify(ctx, saved, request.Interface, marks.VLANID, target); refused != nil {
 			return *refused, nil
 		}
 	}
@@ -179,19 +179,23 @@ func (s *Server) probeDevice(
 // with. It returns what that one says of itself, or the answer for one that nothing may be
 // sent to.
 func (s *Server) identify(
-	ctx context.Context, saved runDevice, iface string, target device.Target,
+	ctx context.Context, saved runDevice, iface string, vlanID uint16, target device.Target,
 ) (refsession.State, *DeviceProbe) {
 	code := saved.paired.At(target.Address)
-	state, err := s.reflectorReady(ctx, iface, code, target.Port, measure.TestUDPProbe)
+	state, err := s.reflectorReady(ctx, iface, vlanID, code, target.Port, measure.TestUDPProbe)
 	if err == nil {
 		return state, nil
 	}
 	logging.Warn("A paired device was not tested", "event", "device.not_identified",
 		"deviceId", saved.id, "address", code.Address, "error", err)
-	found := &DeviceProbe{Answer: ProbeNoAnswer, ProbedAt: time.Now()}
-	found.explain(failed(pairedFailure(err, code.Address)))
+	found := &DeviceProbe{Answer: ProbeNoAnswer, VLANID: vlanID, ProbedAt: time.Now()}
+	why := pairedFailure(err, code.Address)
+	if vlanID != 0 {
+		why = why.OnVLAN(vlanID)
+	}
+	found.explain(failed(why))
 	// One that could not be reached may answer later. Any other has answered.
-	if hasAnswered(err) {
+	if hasAnswered(err) || why.Code == i18n.NoVLANInterface {
 		found.Answer = ProbeFailed
 	}
 	return state, found

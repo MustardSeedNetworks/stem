@@ -3,7 +3,7 @@
 <!-- Translation of TEST_METHODS.md, sentence by sentence, for reports in Spanish.
      A native speaker has not checked it yet.
      It keeps the English names of the parts, which the report code reads.
-     English SHA-256: c16dc7f624dbf625cf78cbc75265f477bd304d997dbd35c915df4cacc2a1cd79 -->
+     English SHA-256: 539c62dfd2d79a14fd2d2802c4ebef8e002b96232905711840bab3790bd30d42 -->
 
 Qué envía cada prueba de Stem, qué mide y qué significa su resultado. El texto en
 inglés, `TEST_METHODS.md`, es el original.
@@ -29,18 +29,21 @@ inglés, `TEST_METHODS.md`, es el original.
   cuentan los 4 bytes de la etiqueta, así que la trama más pequeña es de 68 bytes y la
   mayor estándar de 1522. La etiqueta de cada trama que vuelve se compara con la que
   llevaba al enviarse. Una trama cuya etiqueta cambió o falta, o que volvió con una
-  segunda etiqueta, cuenta como recibida, no como perdida. Stem no sabe si el Reflector
-  devuelve las etiquetas sin cambios, así que la prueba queda entonces sin veredicto. No
-  dice en qué sentido cambió una etiqueta. Probado en enlaces virtuales, todavía no en
-  una tarjeta de red física. Una prueba sin etiqueta también cuenta las tramas que
-  vuelven con una, y no lo dice.
+  segunda etiqueta, cuenta como recibida, no como perdida. Un Reflector emparejado
+  indica si devuelve las etiquetas sin cambios, algo que no puede hacer en una interfaz
+  VLAN. Si es así, una trama de ese tipo hace fallar la prueba; si no se sabe, como con
+  todo dispositivo sin emparejar, la prueba queda sin veredicto. El resultado no dice en
+  qué sentido cambió una etiqueta. Probado en enlaces virtuales, todavía no en una
+  tarjeta de red física. Una prueba sin etiqueta también cuenta las tramas que vuelven
+  con una, y no lo dice.
 - **DSCP.** Todas las pruebas salvo `rfc6349_throughput` pueden enviar sus tramas con un
   valor DSCP, de 0 a 63, en la cabecera IPv4. Stem prueba solo sobre IPv4. El valor de
   cada trama que vuelve se compara con el que llevaba al enviarse, sin los dos bits
   inferiores, que son para la congestión. Una trama cuyo valor cambió cuenta como
   recibida. El resultado nombra todos los valores que volvieron, primero el más
-  frecuente. Stem no sabe si el Reflector devuelve el valor sin cambios, así que la
-  prueba queda entonces sin veredicto. No dice en qué sentido cambió el valor.
+  frecuente. Un valor cambiado hace fallar la prueba cuando un Reflector emparejado
+  indica que devuelve el valor sin cambios. Si no, eso no se sabe y la prueba queda sin
+  veredicto. El resultado no dice en qué sentido cambió el valor.
 - **Counting.** Cada trama lleva un número y se cuenta una sola vez, por muchas
   veces que vuelva.
 - **Rates.** Una tasa se calcula sobre el tiempo dedicado a enviar.

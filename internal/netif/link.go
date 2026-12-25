@@ -79,19 +79,42 @@ func (s sysfs) bond(name string, members []string, depth int) linkspeed.Link {
 
 // vlanParent is the interface that name's tagged frames go out on, or "".
 func (s sysfs) vlanParent(name string) string {
-	if !slices.Contains(strings.Fields(s.text(name, "uevent")), "DEVTYPE=vlan") {
+	if !isVLAN(s.text(name, "uevent")) {
 		return ""
 	}
+	lower, err := s.below(name)
+	if err != nil || len(lower) == 0 {
+		return ""
+	}
+	return lower[0]
+}
+
+func isVLAN(uevent string) bool { return slices.Contains(strings.Fields(uevent), "DEVTYPE=vlan") }
+
+// keepsTags reports whether name and all below it, at most depth interfaces deep, are known
+// to be no VLAN interface. What cannot be read is not known.
+func (s sysfs) keepsTags(name string, depth int) bool {
+	uevent, err := fs.ReadFile(s.FS, path.Join(name, "uevent"))
+	if err != nil || depth == 0 || isVLAN(string(uevent)) {
+		return false
+	}
+	lower, err := s.below(name)
+	return err == nil && !slices.ContainsFunc(lower, func(port string) bool { return !s.keepsTags(port, depth-1) })
+}
+
+// below are the interfaces that name's frames go out on.
+func (s sysfs) below(name string) ([]string, error) {
 	entries, err := fs.ReadDir(s.FS, name)
 	if err != nil {
-		return ""
+		return nil, err
 	}
+	var lower []string
 	for _, entry := range entries {
 		if parent, found := strings.CutPrefix(entry.Name(), "lower_"); found {
-			return parent
+			lower = append(lower, parent)
 		}
 	}
-	return ""
+	return lower, nil
 }
 
 // isVirtual reports whether name is no physical port, whose driver makes its speed up.

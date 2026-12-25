@@ -486,7 +486,7 @@
     "priority": "Prioridad de VLAN",
     "priorityHelp": "La prioridad (PCP) de la etiqueta VLAN, de 0 a 7. Stem comprueba que las respuestas vuelvan con la misma.",
     "source": "Su dirección en la VLAN",
-    "sourceHelp": "Una dirección IPv4 libre de la red de la VLAN, con la que Stem busca el Reflector. Déjela vacía si este equipo tiene una interfaz VLAN en el puerto. Un Reflector detrás de un router necesita una.",
+    "sourceHelp": "Una dirección IPv4 libre de la red de la VLAN, con la que Stem busca el Reflector. Déjela vacía si este equipo tiene una interfaz VLAN en el puerto. Un Reflector emparejado, o detrás de un router, necesita esa interfaz VLAN.",
     "badId": "Introduzca un ID de VLAN de 1 a {{max}}.",
     "badSource": "Introduzca una dirección IPv4 como 192.0.2.10.",
     "sizes": "Los tamaños de trama cuentan los 4 bytes de la etiqueta VLAN.",

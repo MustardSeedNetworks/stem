@@ -125,7 +125,7 @@ func TestABroadcastTestNeedsOnlyThePort(t *testing.T) {
 			state.Address = "127.0.0.1"
 			return state, nil
 		}
-		_, err := s.reflectorReady(t.Context(), loopback, code, 3842, tc.testType)
+		_, err := s.reflectorReady(t.Context(), loopback, 0, code, 3842, tc.testType)
 		if _, refused := errors.AsType[*unansweredError](err); refused != tc.refused || !refused && err != nil {
 			t.Errorf("%s: %v, want it refused: %t", name, err, tc.refused)
 		}

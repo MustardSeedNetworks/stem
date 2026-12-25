@@ -266,17 +266,21 @@ func (s *Server) measureStep(
 	if err := s.linkIsBack(ctx, iface, plan.onLinkWait); err != nil {
 		return nil, err
 	}
-	if err := s.proveDevice(ctx, plan, iface, step); err != nil {
+	reflector, err := s.proveDevice(ctx, plan, iface, step)
+	if err != nil {
 		return nil, err
+	}
+	config := func(run frameRun) *modtypes.TestConfig {
+		cfg := plan.moduleConfig(iface, step, run)
+		cfg.VLAN.KeptByFarEnd, cfg.DSCP.KeptByFarEnd = reflector.KeepsTags, reflector.KeepsDSCP
+		return cfg
 	}
 	runs := stepFrameRuns(step)
 	if len(runs) == 0 {
-		if err := s.stillAsFast(iface, plan.Link); err != nil {
+		if err = s.stillAsFast(iface, plan.Link); err != nil {
 			return nil, err
 		}
-		result, execErr := s.executeOne(
-			ctx, exec, plan.Device, step.TestType, plan.moduleConfig(iface, step, frameRun{}),
-		)
+		result, execErr := s.executeOne(ctx, exec, plan.Device, step.TestType, config(frameRun{}))
 		if result == nil {
 			return nil, execErr
 		}
@@ -284,7 +288,7 @@ func (s *Server) measureStep(
 		response.Criteria, response.VLAN, response.DSCP = result.Criteria, result.VLAN, result.DSCP
 		return response, execErr
 	}
-	return s.executeEachFrameSize(ctx, exec, plan, iface, step, runs)
+	return s.executeEachFrameSize(ctx, exec, plan, iface, step, runs, config)
 }
 
 // packetPathReporter is a test master executor that can say which packet path
@@ -349,6 +353,7 @@ func (s *Server) executeEachFrameSize(
 	iface string,
 	step RunPlanStep,
 	runs []frameRun,
+	config func(frameRun) *modtypes.TestConfig,
 ) (*TestResultResponse, error) {
 	measured := frameSizeResults{worst: modtypes.VerdictPass}
 	for _, run := range runs {
@@ -358,7 +363,7 @@ func (s *Server) executeEachFrameSize(
 			}
 			return measured.response(step), err
 		}
-		result, execErr := s.executeOne(ctx, exec, plan.Device, step.TestType, plan.moduleConfig(iface, step, run))
+		result, execErr := s.executeOne(ctx, exec, plan.Device, step.TestType, config(run))
 		if result != nil {
 			measured.add(run, result)
 		}

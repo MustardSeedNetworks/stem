@@ -23,6 +23,7 @@ import (
 
 	"github.com/MustardSeedNetworks/stem/internal/campaign"
 	"github.com/MustardSeedNetworks/stem/internal/device"
+	"github.com/MustardSeedNetworks/stem/internal/i18n"
 	"github.com/MustardSeedNetworks/stem/internal/linkspeed"
 	"github.com/MustardSeedNetworks/stem/internal/netif"
 	"github.com/MustardSeedNetworks/stem/internal/pairing"
@@ -647,6 +648,83 @@ func TestTheProofLeavesByTheTestInterface(t *testing.T) {
 	found, err := d.s.probeDevice(t.Context(), oslo, d.oslo.Target, "", MarkSettings{}, requester{})
 	if err != nil || !slices.Equal(from, []string{d.iface}) || found.Answer != ProbeNoAnswer {
 		t.Errorf("probe: proof over %v, want %s; %+v, %v", from, d.iface, found, err)
+	}
+}
+
+// The proof and the frames take the same way: off the VLAN, another machine may have the
+// device's address. Without an interface on the VLAN nothing may be sent.
+func TestTheProofGoesOverTheVLAN(t *testing.T) {
+	d := savedTwoDevices(t)
+	var from string
+	d.s.dialFrom = func(iface, _ string) (*net.Dialer, error) {
+		return &net.Dialer{Control: func(string, string, syscall.RawConn) error {
+			from = iface
+			return errors.New("not in this test")
+		}}, nil
+	}
+	d.s.vlanInterface = func(port string, id uint16) (vlanInterface, error) {
+		if id == 104 {
+			return vlanInterface{}, errors.New("not in this test")
+		}
+		return map[uint16]vlanInterface{
+			100: {name: port + ".100", on: true, hasAddress: true},
+			101: {name: port + ".101", hasAddress: true},
+			102: {name: port + ".102", on: true},
+		}[id], nil
+	}
+	oslo, err := d.s.runDeviceOf(d.oslo.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for id, tc := range map[uint16]struct {
+		from string
+		why  i18n.Code
+	}{
+		0:   {d.iface, i18n.NotReached},
+		100: {d.iface + ".100", i18n.NotReachedVLAN},
+		101: {"", i18n.NoVLANInterface}, // Turned off.
+		102: {"", i18n.NoVLANInterface}, // Without an address.
+		103: {"", i18n.NoVLANInterface},
+		104: {"", i18n.NoVLANInterface}, // Not known.
+	} {
+		step := RunPlanStep{TestType: "rfc2544_latency", Config: &TestConfig{
+			RFC2544: &RFC2544TestConfig{VLANID: id, FrameSizes: []uint32{128}},
+		}}
+		plan := &runPlan{Device: oslo, Peer: d.oslo.Address, Steps: []RunPlanStep{step}}
+		cfg := &modtypes.TestConfig{Interface: d.iface, Peer: d.oslo.Address, VLAN: modtypes.VLAN{ID: id}}
+		for what, ask := range map[string]func() runFailure{
+			"probe": func() runFailure {
+				_, found := d.s.identify(t.Context(), oslo, d.iface, id, d.oslo.Target)
+				if refused := tc.why == i18n.NoVLANInterface; (found.Answer == ProbeFailed) != refused {
+					t.Errorf("probe on VLAN %d: %s", id, found.Answer)
+				}
+				return runFailure{Failure: found.Failure}
+			},
+			"test": func() runFailure {
+				_, proveErr := d.s.proveDevice(t.Context(), plan, d.iface, step)
+				return classifyRunFailure(proveErr).onVLAN(step)
+			},
+			"session": func() runFailure {
+				_, openErr := d.s.openSessionWith(t.Context(), *oslo.paired, certify.TestRFC2889Broadcast, cfg)
+				return classifyRunFailure(openErr).onVLAN(step)
+			},
+		} {
+			from = ""
+			if why := ask().Failure; why == nil || why.Code != tc.why || from != tc.from {
+				t.Errorf("SECURITY: %s on VLAN %d: by %q for %+v, want %q for %s", what, id, from, why, tc.from, tc.why)
+			}
+		}
+		refused := ""
+		if tc.why == i18n.NoVLANInterface {
+			refused = "vlanId"
+		}
+		if got := refusedField(t, d.s.checkPairedWay(plan, d.iface)); got != refused {
+			t.Errorf("start on VLAN %d: refused for %q, want %q", id, got, refused)
+		}
+		plan.Device.paired = nil // Tested with just an address.
+		if err = d.s.checkPairedWay(plan, d.iface); err != nil {
+			t.Errorf("start on VLAN %d, not paired: %v", id, err)
+		}
 	}
 }
 

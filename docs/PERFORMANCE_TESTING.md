@@ -346,7 +346,11 @@ interface with an address, Stem uses that. Otherwise pass a free address of the 
 network with `--vlan-source`. These need the VLAN interface:
 
 - a reflector behind a router in that VLAN,
-- `rfc2889_broadcast`, which talks with the paired reflector while it runs.
+- every test and probe of a paired device on that VLAN, `rfc2889_broadcast` included.
+
+Stem checks a paired device's certificate the same way that the test frames go. Without
+a VLAN interface that is turned on and has an IPv4 address, it refuses before it sends
+anything. A device that is not paired can be tested with just the address.
 
 It has to be an 802.1Q interface. Stem does not use an 802.1ad one.
 
@@ -394,7 +398,9 @@ stem test -i eth0 --peer 192.0.2.10 -t y1564 --cir 100 --dscp 46
 
 A frame whose value changed counts as received. The result names the value sent, how many
 frames came back with another one, and which. Stem cannot tell in which direction the value
-changed, nor whether the far end returns it as it came, so such a test is inconclusive.
+changed. A test started in Stem's web page fails on such a frame when the device is paired
+and its reflector says that it returns the value as it came. A test with this command does
+not ask the far end, so it is inconclusive.
 `--dscp 0` compares too. Without the flag the frames carry 0, and nothing is compared.
 
 Stem's tests run over IPv4 only, so the Traffic Class of IPv6 is not tested.

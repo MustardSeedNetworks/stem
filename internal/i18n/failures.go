@@ -27,6 +27,8 @@ const (
 	LinkFell           Code = "link_fell"
 	OtherReflector     Code = "other_reflector"
 	NotReached         Code = "not_reached"
+	NotReachedVLAN     Code = "not_reached_vlan"
+	NoVLANInterface    Code = "no_vlan_interface"
 	RefusedRate        Code = "refused_rate"
 	RefusedLink        Code = "refused_link"
 	RefusedDuration    Code = "refused_duration"
@@ -89,6 +91,8 @@ func (f Failure) OnVLAN(id uint16) Failure {
 		return Failure{NoReturnVLAN, map[string]any{"vlan": id}}
 	case f.Is(NoNeighbor), f.Is(NoRoute): // The VLAN not getting there is the likelier cause.
 		return Failure{NoNeighborVLAN, map[string]any{"vlan": id}}
+	case f.Code == NotReached:
+		return Failure{NotReachedVLAN, map[string]any{"vlan": id, "address": f.Values["address"]}}
 	default:
 		return f
 	}
@@ -107,6 +111,11 @@ func OtherReflectorAt(address string) Failure {
 // NotReachedAt is a paired reflector that did not answer at address, its port included.
 func NotReachedAt(address string) Failure {
 	return Failure{NotReached, map[string]any{"address": address}}
+}
+
+// NoInterfaceOnVLAN is a port without a usable interface on VLAN id.
+func NoInterfaceOnVLAN(port string, id uint16) Failure {
+	return Failure{NoVLANInterface, map[string]any{"interface": port, "vlan": id}}
 }
 
 // OverRate is a reflector that allows no more than mbps.

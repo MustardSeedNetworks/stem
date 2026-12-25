@@ -28,6 +28,8 @@ func everyFailure() []i18n.Failure {
 		i18n.LinkFellTo(1000, 100),
 		i18n.OtherReflectorAt("192.0.2.10"),
 		i18n.NotReachedAt("192.0.2.10:3842"),
+		i18n.NotReachedAt("192.0.2.10:3842").OnVLAN(100),
+		i18n.NoInterfaceOnVLAN("eth0", 100),
 		i18n.OverRate(100),
 		i18n.OverLink(2500),
 		i18n.OverTime(2.5),
