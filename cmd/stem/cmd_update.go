@@ -185,9 +185,9 @@ func updateCLI(out io.Writer) (update.CLI, error) {
 func describeUpdateSettings(settings update.Settings) string {
 	switch settings.Mode {
 	case update.ModeAutomatic:
-		return "Updates are installed automatically, from " + settings.SourceSpec() + "."
+		return "Updates are installed automatically, from " + settings.ShownSource() + "."
 	case update.ModeCheck:
-		return "stem checks for updates and shows them, from " + settings.SourceSpec() +
+		return "stem checks for updates and shows them, from " + settings.ShownSource() +
 			"; installs wait for an administrator."
 	case update.ModeOff:
 	}
