@@ -81,6 +81,8 @@ func classifyRunFailure(err error) runFailure {
 		return failed(i18n.LinkDropped.Failure())
 	case matches(err, vlantags.ErrNoLink):
 		return failed(i18n.NoLinkFor(int(vlantags.LinkWait.Seconds())))
+	case matches(err, dataplane.ErrPortGone):
+		return failed(i18n.PortGone.Failure())
 	case matches(err, dataplane.ErrProgramRemoved):
 		return failed(i18n.ProgramRemoved.Failure())
 	case matches(err, dataplane.ErrNotPromiscuous):

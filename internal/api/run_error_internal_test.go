@@ -325,6 +325,11 @@ func TestARecordKeepsTheCodeOfAFailure(t *testing.T) {
 			failure: &i18n.Failure{Code: "link_fell", Values: map[string]any{"from": 1000.0, "to": 100.0}},
 			message: "The link speed fell from 1000 to 100 Mbps during the run.",
 		},
+		"the port is gone": {
+			err:     fmt.Errorf("probe failed: UDP probe: %w", dataplane.ErrPortGone),
+			failure: &i18n.Failure{Code: "port_gone"},
+			message: "The test was not measured: this computer's port disappeared while the test ran.",
+		},
 		"Stem's program taken off": {
 			err:     fmt.Errorf("probe failed: UDP probe: %w", dataplane.ErrProgramRemoved),
 			failure: &i18n.Failure{Code: "program_removed"},

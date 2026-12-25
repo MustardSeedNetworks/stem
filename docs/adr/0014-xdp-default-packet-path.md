@@ -366,7 +366,8 @@ moving a cable. Within a test it still waits only for a restart that it caused.
 while a test runs. The replies then go to the operating system, and what is
 missing is not the device's loss. After each test Stem checks that its program is
 still attached; if not, the test counts as not measured, because of this computer.
-The next test attaches the program again.
+The next test attaches the program again. A port that disappears takes the
+program with it, so Stem looks for the port first, on either packet path.
 
 The Reflector page and Settings > Interfaces show `path`, the attach mode and
 `detail`, at the size of the existing XDP-support line. The fallback is
