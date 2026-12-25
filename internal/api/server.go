@@ -81,7 +81,6 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -112,6 +111,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/apitoken"
 	"github.com/MustardSeedNetworks/stem/internal/auth"
 	"github.com/MustardSeedNetworks/stem/internal/campaign"
+	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
 	"github.com/MustardSeedNetworks/stem/internal/device"
 	"github.com/MustardSeedNetworks/stem/internal/ifapproval"
 	"github.com/MustardSeedNetworks/stem/internal/license"
@@ -284,13 +284,6 @@ var (
 	errInvalidAuthHeader = errors.New("invalid authorization header")
 )
 
-// getDataDir returns the application data directory: STEM_DATA_DIR, or the current
-// directory, which is where the packaged service runs. It is absolute, because the
-// stores that hold secrets refuse a relative path.
-func getDataDir() (string, error) {
-	return filepath.Abs(os.Getenv("STEM_DATA_DIR"))
-}
-
 // serveFallbackUIPage handles "/" when the embedded UI sub-FS failed to
 // load. Hoisted out of the registration site to keep that block flat.
 func serveFallbackUIPage(w http.ResponseWriter, _ *http.Request) {
@@ -329,7 +322,7 @@ func NewServer(listen ListenAddr, interfaces ifapproval.Store) (*Server, error) 
 	// Before anything under the data directory is opened or created: an update
 	// that was cut off can leave it with entries missing, which would read as a
 	// new install.
-	dataDir, err := getDataDir()
+	dataDir, err := daemonconn.DataDir()
 	if err != nil {
 		return nil, fmt.Errorf("find the data directory: %w", err)
 	}
@@ -731,10 +724,10 @@ func (s *Server) RunContext(parent context.Context) error {
 
 	// Record the address in the lock so the next `stem web` can name where the
 	// holder actually ended up rather than where it was asked to go, and an
-	// update asks the new release there.
-	if addrErr := lock.SetAddr(tcpAddr.AddrPort()); addrErr != nil {
+	// update asks the new release there, for the certificate it serves.
+	if publishErr := lock.Publish(tcpAddr.AddrPort(), ln.Fingerprint()); publishErr != nil {
 		logging.Warn("could not record the listen address in the instance lock",
-			"error", addrErr.Error())
+			"error", publishErr.Error())
 	}
 
 	logging.Info("Starting Stem web server",

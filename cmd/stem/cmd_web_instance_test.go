@@ -39,7 +39,7 @@ func TestMain(m *testing.M) {
 // owns the directory so the operator can find it.
 //
 // Both daemons are subprocesses on purpose. A first daemon faked in-process
-// would let the test pass with no SetAddr call in the production start-up
+// would let the test pass with no Publish call in the production start-up
 // path: the port in the message would be one this test wrote itself.
 func TestSecondWebInstanceIsRefusedNamingPIDAndPort(t *testing.T) {
 	dataDir := t.TempDir()

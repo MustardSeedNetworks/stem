@@ -429,9 +429,39 @@ the binary.
 | `STEM_ENABLE_HIBP` | Set to `1` to check new passwords against the Have I Been Pwned breach corpus at setup and recovery. Sends the first five characters of the password's SHA-1 to `api.pwnedpasswords.com`; the password never leaves the host. Off by default, so an air-gapped install never calls out. An unreachable service never blocks a password change | unset (offline) |
 | `STEM_LOG_LEVEL` | Log level (debug, info, warn, error) | `info` |
 | `STEM_LOG_FORMAT` | Log format (json, text) | `json` |
-| `STEM_DATA_DIR` | Data directory path | the working directory |
+| `STEM_DATA_DIR` | Data directory path, for a daemon you run by hand and for the Windows service. The packaged Linux and macOS service does not start with another directory than its own; see [Data on another disk](#data-on-another-disk) | the working directory |
 | `STEM_TRUSTED_PROXIES` | Comma-separated addresses or CIDRs whose `X-Forwarded-For` may key rate limits and failed-login counters | unset (loopback only) |
 | `STEM_PUBLIC_ORIGIN` | The HTTPS origin operators browse to, such as `https://stem.example.com:8444`: the host its certificate names. Passkeys work only from it. It must be a canonical HTTPS origin whose host is a DNS name, not an IP address; Stem refuses to start otherwise | `https://localhost:<bound port>` |
+
+### Data on another disk
+
+Updates of the packaged service copy and restore the package's own data
+directory, `/var/lib/stem` on Linux. So the service refuses any other one, before
+it opens anything there. To keep the data on another disk, mount the disk at
+`/var/lib/stem`, or bind a directory of it there:
+
+```bash
+sudo systemctl stop stem
+sudo rsync -a /var/lib/stem/ /mnt/disk/stem/
+echo '/mnt/disk/stem /var/lib/stem none bind 0 0' | sudo tee -a /etc/fstab
+sudo mount /var/lib/stem
+sudo systemctl start stem
+```
+
+Do this with Stem 0.55.0 or later: an earlier release can't undo a failed update
+there.
+
+An update still copies the data on the disk that holds `/var/lib`. Keep three
+times the size of the data free there. Compare `sudo du -sh /var/lib/stem` with
+`df -h /var/lib`.
+
+A daemon counts as the packaged service when systemd runs it as `stem.service`, or
+launchd as `com.stem`. Under a copy of the unit with another name, or in a
+container that does not show the service's control group, it counts as run by hand
+and uses any directory.
+
+On macOS a change to `/Library/LaunchDaemons/com.stem.plist` lasts until the next
+update, which installs the file again.
 
 ### Login lockout
 
@@ -695,7 +725,8 @@ boot. launchd starts it again after every failed exit: a kill, a crash or an
 error. A daemon that refuses to start is tried again every 30 seconds, and each
 try writes its reason to `stem.error.log`. After a clean stop it stays stopped.
 It also stays stopped when an update was cut off while it replaced the data; run
-`sudo stem update` to finish that update, then start the daemon.
+`sudo stem update` to finish that update, then start the daemon. The same goes for
+a `STEM_DATA_DIR` in the plist: remove it, then start the daemon.
 
 ```bash
 sudo launchctl kickstart system/com.stem      # start (add -k to restart)

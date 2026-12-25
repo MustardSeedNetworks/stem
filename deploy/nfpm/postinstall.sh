@@ -150,8 +150,11 @@ echo "=============================================="
 echo ""
 
 if [ "$running" = no ]; then
+    echo "The service could not start. The end of its log:"
+    journalctl --unit=stem.service --lines=4 --output=cat --no-pager 2>/dev/null || true
     cat <<'EOF'
-The service could not start. The reason is in the log:
+
+More of it:
   journalctl -u stem -n 20 --no-pager
 
 Settings are in /etc/stem/environment. Fix what the log names, then restart

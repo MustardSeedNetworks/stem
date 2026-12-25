@@ -31,6 +31,13 @@ func SearchDirs() []string {
 	return []string{packagedDataDir(runtime.GOOS), "."}
 }
 
+// DataDir is the data directory of a daemon started here: STEM_DATA_DIR, or the
+// current directory, which is where the packaged service runs. It is absolute,
+// because the stores that hold secrets refuse a relative path.
+func DataDir() (string, error) {
+	return filepath.Abs(os.Getenv(dataDirEnv))
+}
+
 // ServiceDataDir is the data directory of the installed service: the
 // override when set, else the platform's packaged location.
 func ServiceDataDir() string {
