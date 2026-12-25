@@ -103,8 +103,8 @@ if command -v systemctl >/dev/null 2>&1; then
     # call until an operator turns updates on, so both are always enabled:
     # Settings > Updates then needs no root.
     systemctl enable --now stem-update.timer >/dev/null 2>&1 || true
-    # The service starts this one. reenable also takes it off paths.target, where
-    # earlier releases had it.
+    # The service starts this one. enable only adds links; reenable makes them match
+    # the [Install] section of the unit installed now.
     systemctl reenable stem-update.path >/dev/null 2>&1 || true
     # Finishes an update that a power failure cut off, after the next boot. Not
     # started now: it would run at once, in the middle of this installation.
