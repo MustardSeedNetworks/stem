@@ -81,5 +81,8 @@ func Bodies() map[string]OperationBodies {
 		"POST /api/v1/campaigns/{id}/cancel": {
 			Status: http.StatusOK, Answer: campaign.Campaign{}, Refuses: []int{http.StatusConflict},
 		},
+		"POST /api/v1/campaigns/{id}/report": {
+			Request: RunReportRequest{}, Status: http.StatusOK, File: "application/pdf",
+		},
 	}
 }
