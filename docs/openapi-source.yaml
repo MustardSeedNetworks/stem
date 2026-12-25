@@ -179,9 +179,9 @@ operations:
       can be rolled back; pendingAction is the install or
       rollback request waiting for the update verb, or null. runActive is a
       test or reflector run, which an update waits for. settings.mode is null
-      when the saved settings file was refused (written before update modes,
-      or edited by hand): nothing calls out until a mode is chosen, which
-      replaces the file. Only `stem update --source ...` changes the source.
+      when the saved settings file was refused: nothing calls out until a mode
+      is chosen, which replaces the file. Only `stem update --source ...`
+      changes the source.
     tags: [System]
   PUT /api/v1/update/settings:
     summary: Set the update mode

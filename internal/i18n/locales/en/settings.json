@@ -85,7 +85,7 @@
     "checkFailed": "The last check could not reach the source: {{error}}",
     "checkNow": "Check now",
     "chooseAgain": "The update settings need to be chosen again.",
-    "chooseAgainDesc": "The saved update settings were written by an earlier version or edited by hand, so Stem does not look for updates. Choose a mode to save them again.",
+    "chooseAgainDesc": "The saved update settings are not valid, so Stem does not look for updates. Choose a mode to save them again.",
     "install": "Install {{version}}",
     "installConfirm": "Install",
     "installTitle": "Install version {{version}}",

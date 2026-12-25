@@ -6705,7 +6705,7 @@ paths:
     /api/v1/update:
         get:
             description: |-
-                The mode is check (look and notify) until an operator chooses off or automatic; first-run setup records on (check) or off. Nothing calls out before setup is complete, or while the mode is off. availability is null while updates are off or before the first check; lastAttempt is null until the update verb has run; rollback is null unless the last update can be rolled back; pendingAction is the install or rollback request waiting for the update verb, or null. runActive is a test or reflector run, which an update waits for. settings.mode is null when the saved settings file was refused (written before update modes, or edited by hand): nothing calls out until a mode is chosen, which replaces the file. Only `stem update --source ...` changes the source.
+                The mode is check (look and notify) until an operator chooses off or automatic; first-run setup records on (check) or off. Nothing calls out before setup is complete, or while the mode is off. availability is null while updates are off or before the first check; lastAttempt is null until the update verb has run; rollback is null unless the last update can be rolled back; pendingAction is the install or rollback request waiting for the update verb, or null. runActive is a test or reflector run, which an update waits for. settings.mode is null when the saved settings file was refused: nothing calls out until a mode is chosen, which replaces the file. Only `stem update --source ...` changes the source.
 
                 API tokens are refused.
             operationId: getApiV1Update

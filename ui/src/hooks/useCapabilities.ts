@@ -24,7 +24,7 @@ export interface Capabilities {
 
 /**
  * Default to "everything supported". Used while the request is in
- * flight or if the endpoint is unavailable (older builds, network
+ * flight or if the endpoint is unavailable (a network
  * error). This keeps the UI optimistic — we only show the platform
  * guard once the server has explicitly told us a capability is off.
  */
