@@ -306,7 +306,7 @@ func (p *proofed) update(t *testing.T, tag string, args update.Args) error {
 	cli.SetupComplete = func() (bool, error) { return true, nil }
 	extend := cli.Extend
 	cli.Extend = func(ctx context.Context, u *update.Updater) func() error {
-		method, detectErr := update.Detect(ctx, update.ExecRunner, p.product, "windows", p.exe)
+		method, detectErr := update.Detect(ctx, update.ExecRunner, p.product, "windows", p.exe, "98.0.0")
 		if detectErr != nil {
 			t.Fatal(detectErr)
 		}
