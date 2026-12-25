@@ -368,6 +368,7 @@
     "etaSeconds": "~{{count}}s",
     "etaMinutes": "~{{count}}m",
     "stepOf": "Step {{current}} of {{total}}",
+    "noLink": "The port has no link. Stem waits up to {{seconds}} s more for it, then ends the run.",
     "waitingForLink": "Waiting for the port's link: some network cards restart it when Stem changes one of their settings, and a switch may take 30 seconds to let the port in again."
   },
   "license": {

@@ -75,6 +75,7 @@ typedef struct {
 } queue_socket_t;
 
 struct rfc2544_kept_program {
+    atomic_uint     holders;
     stem_xsk_prog_t prog;
     int             if_index;
     uint32_t        queues;
@@ -109,7 +110,7 @@ typedef struct {
     uint64_t             tx_waiting; /* Wire bytes the card has not sent yet */
 
     stem_xsk_prog_t         xsk_prog;
-    rfc2544_kept_program_t *kept; /* the owner of xsk_prog, NULL when that is this test */
+    rfc2544_kept_program_t *kept; /* the owner of xsk_prog, held; NULL when that is this test */
 
     /* Interface info */
     int     if_index;
@@ -211,6 +212,7 @@ static void xdp_cleanup(worker_ctx_t *wctx)
             }
         }
     }
+    rfc2544_kept_program_release(pctx->kept);
     free(pctx->queues);
     free(pctx->tx_len);
     if (pctx->umem) {
@@ -314,7 +316,7 @@ static int place_program(rfc2544_ctx_t *ctx, platform_ctx_t *pctx, uint32_t queu
 {
     rfc2544_kept_program_t *kept = ctx->kept_program;
     if (kept && kept_program_fits(kept, pctx->if_index, queues, ctx->source_port)) {
-        pctx->kept                   = kept;
+        pctx->kept                   = rfc2544_kept_program_hold(kept);
         pctx->xsk_prog               = kept->prog;
         ctx->packet_path.xdp_failure = (stem_xdp_failure_t){.stage = STEM_XDP_STAGE_NONE, .err = 0};
         return 0;
@@ -329,7 +331,7 @@ static int place_program(rfc2544_ctx_t *ctx, platform_ctx_t *pctx, uint32_t queu
         kept->if_index = pctx->if_index;
         kept->queues   = queues;
         kept->udp_port = ctx->source_port;
-        pctx->kept     = kept;
+        pctx->kept     = rfc2544_kept_program_hold(kept);
     }
     return ret;
 }
@@ -562,6 +564,9 @@ static int xdp_init(rfc2544_ctx_t *ctx, worker_ctx_t *wctx)
         usleep(QUEUES_RETRY_US);
         ret = open_sockets(ctx, wctx);
     }
+    /* A kept program stays on the port when its queues are somebody else's and this test takes
+     * AF_PACKET: without sockets it hands every frame on, and taking it off would have some
+     * cards restart their link for each test again. */
     return ret;
 }
 
@@ -801,13 +806,22 @@ rfc2544_kept_program_t *rfc2544_kept_program_new(void)
     rfc2544_kept_program_t *kept = calloc(1, sizeof(*kept));
     if (kept) {
         kept->prog = STEM_XSK_PROG_NONE;
+        atomic_init(&kept->holders, 1);
     }
     return kept;
 }
 
-void rfc2544_kept_program_free(rfc2544_kept_program_t *kept)
+rfc2544_kept_program_t *rfc2544_kept_program_hold(rfc2544_kept_program_t *kept)
 {
     if (kept) {
+        atomic_fetch_add(&kept->holders, 1);
+    }
+    return kept;
+}
+
+void rfc2544_kept_program_release(rfc2544_kept_program_t *kept)
+{
+    if (kept && atomic_fetch_sub(&kept->holders, 1) == 1) {
         stem_xsk_prog_detach(&kept->prog);
         free(kept);
     }
@@ -820,7 +834,12 @@ rfc2544_kept_program_t *rfc2544_kept_program_new(void)
     return NULL;
 }
 
-void rfc2544_kept_program_free(rfc2544_kept_program_t *kept)
+rfc2544_kept_program_t *rfc2544_kept_program_hold(rfc2544_kept_program_t *kept)
+{
+    return kept;
+}
+
+void rfc2544_kept_program_release(rfc2544_kept_program_t *kept)
 {
     (void)kept;
 }

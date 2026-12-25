@@ -100,7 +100,7 @@ struct rfc2544_ctx {
     uint16_t source_port;
     uint16_t remote_port;
 
-    rfc2544_kept_program_t *kept_program; /* not owned; NULL for none */
+    rfc2544_kept_program_t *kept_program; /* holds a reference; NULL for none */
 
     /* The VLAN tag every frame carries, 0 for none, and what became of it */
     vlan_tag_t   vlan_tag;
@@ -141,10 +141,12 @@ struct rfc2544_ctx {
 
 /* The XDP program that stays on its port between the tests of a run: some cards restart their
  * link when one comes or goes. Each test opens sockets of its own, and between two tests the
- * program hands every frame to the stack. Its owner frees it once no context keeps it; the
- * kernel takes the program off if the process ends before that. NULL without AF_XDP. */
-rfc2544_kept_program_t *rfc2544_kept_program_new(void);
-void                    rfc2544_kept_program_free(rfc2544_kept_program_t *kept);
+ * program hands every frame to the stack. A run can end while a test that was given up still
+ * has its sockets open, so whoever lets go last takes the program off; the kernel does if the
+ * process ends before that. NULL without AF_XDP. */
+rfc2544_kept_program_t *rfc2544_kept_program_new(void); /* with the caller's reference */
+rfc2544_kept_program_t *rfc2544_kept_program_hold(rfc2544_kept_program_t *kept);
+void                    rfc2544_kept_program_release(rfc2544_kept_program_t *kept);
 /* Has the tests to come use it; NULL gives each a program of its own. */
 void rfc2544_keep_program(rfc2544_ctx_t *ctx, rfc2544_kept_program_t *kept);
 

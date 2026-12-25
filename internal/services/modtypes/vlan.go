@@ -68,7 +68,7 @@ type PortCard interface {
 	// for not at all.
 	LinkReturns(port string) time.Duration
 	// Program is the XDP program that stays on the port between tests, made by load for the
-	// first one, or nil where each test brings its own.
+	// first one, or nil where each test brings its own, as one does whose run has ended.
 	Program(port string, load func() KeptProgram) KeptProgram
 	// DropProgram takes that program off, if there is one.
 	DropProgram(port string)
@@ -76,8 +76,9 @@ type PortCard interface {
 
 // KeptProgram is an XDP program that outlives a test. Only the dataplane knows what it is.
 type KeptProgram interface {
-	Handle() unsafe.Pointer
-	// Release takes it off its port. No test may still use it.
+	// Lend calls use with the program, nil once it was released.
+	Lend(use func(program unsafe.Pointer))
+	// Release takes it off its port, or has the test that still uses it do so at its end.
 	Release()
 }
 

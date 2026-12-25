@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"sync"
 	"time"
 
@@ -64,7 +65,7 @@ func (k *Keeper) WaitForLink(ctx context.Context, iface string, waits func()) er
 	if link, err := k.card.Link(iface); err == nil && !link.Up && waits != nil && time.Now().Before(late) {
 		waits()
 	}
-	link, err := k.settle(ctx, iface, late)
+	link, err := k.settle(ctx, iface, late, func() {})
 	// It did come back, while nobody waited, and fell for another reason.
 	fellAgain := errors.Is(err, ErrLinkDropped) && link.Changes != last.changes
 	if err != nil && !fellAgain {
@@ -86,12 +87,41 @@ func (k *Keeper) WaitForLink(ctx context.Context, iface string, waits func()) er
 	return nil
 }
 
-// settle waits until the link is up and has not changed for a moment.
-func (k *Keeper) settle(ctx context.Context, iface string, deadline time.Time) (Link, error) {
+// AwaitLink waits until the port's link is up, whoever took it down, for LinkWait at most.
+// Every second it tells noLink how many are left, and 0 at the end. A restart that Stem caused
+// is [Keeper.WaitForLink]'s.
+func (k *Keeper) AwaitLink(ctx context.Context, iface string, noLink func(secondsLeft int)) error {
+	if link, err := k.card.Link(iface); err != nil || link.Up || k.awaited(iface) {
+		return nil // Whether the link can be tested on is not asked here.
+	}
+	deadline, told := time.Now().Add(LinkWait), 0
+	link, err := k.settle(ctx, iface, deadline, func() {
+		if left := int(math.Ceil(time.Until(deadline).Seconds())); left > 0 && left != told {
+			told = left
+			noLink(left)
+		}
+	})
+	noLink(0)
+	if errors.Is(err, ErrLinkDropped) {
+		return ErrNoLink
+	}
+	if err != nil {
+		return err
+	}
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	// A switch may hold the port now as it does after a restart of Stem's.
+	k.restarts[iface] = restart{back: true, changes: link.Changes, at: time.Now()}
+	return nil
+}
+
+// settle waits until the link is up and has not changed for a moment, and calls each at every look.
+func (k *Keeper) settle(ctx context.Context, iface string, deadline time.Time, each func()) (Link, error) {
 	last, since := Link{Changes: -1}, time.Now()
 	ticker := time.NewTicker(linkPoll)
 	defer ticker.Stop()
 	for {
+		each()
 		now, err := k.card.Link(iface)
 		if err != nil {
 			return now, err
@@ -137,6 +167,7 @@ type Hold struct {
 	mu       sync.Mutex
 	held     map[string]func()
 	programs map[string]modtypes.KeptProgram
+	ended    bool // a test that was given up may still ask
 }
 
 // Hold begins one.
@@ -154,6 +185,9 @@ func (k *Keeper) DropProgram(string) {}
 func (h *Hold) Program(iface string, load func() modtypes.KeptProgram) modtypes.KeptProgram {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	if h.ended {
+		return nil
+	}
 	if h.programs[iface] == nil {
 		h.programs[iface] = load()
 	}
@@ -178,6 +212,9 @@ func (h *Hold) dropProgram(iface string) {
 func (h *Hold) Keep(ctx context.Context, iface string) (func(), error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	if h.ended {
+		return h.Keeper.Keep(ctx, iface)
+	}
 	if h.held[iface] == nil {
 		release, err := h.Keeper.Keep(ctx, iface)
 		if err != nil {
@@ -192,6 +229,7 @@ func (h *Hold) Keep(ctx context.Context, iface string) (func(), error) {
 func (h *Hold) End() {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	h.ended = true
 	for iface := range h.programs {
 		h.dropProgram(iface)
 	}

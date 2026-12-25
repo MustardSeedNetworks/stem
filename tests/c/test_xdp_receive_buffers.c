@@ -46,6 +46,7 @@ static uint32_t wakeups;
 
 static uint32_t attachments;
 static bool     ours_is_attached;
+static int      link_fd = -1;
 static bool     another_is_attached;
 static uint32_t binds;
 static uint32_t busy_binds; /* how many more of them find the queue busy */
@@ -162,7 +163,8 @@ int __wrap_bpf_link_create(int prog_fd, int target_fd, enum bpf_attach_type type
     }
     attachments++;
     ours_is_attached = true;
-    return open("/dev/null", O_RDONLY);
+    link_fd          = open("/dev/null", O_RDONLY);
+    return link_fd;
 }
 
 /* A link whose program was taken off names no interface. */
@@ -228,6 +230,23 @@ long __wrap_syscall(long number, ...)
     return 0;
 }
 
+static int configure_test(rfc2544_ctx_t *ctx, uint16_t source_port, bool force_packet)
+{
+    rfc2544_config_t config;
+    rfc2544_default_config(&config);
+    snprintf(config.interface, sizeof(config.interface), "lo");
+    config.line_rate    = 1000000000;
+    config.force_packet = force_packet;
+
+    const uint8_t mac[6] = {0};
+    const uint8_t ip[4]  = {127, 0, 0, 1};
+    int           ret    = rfc2544_configure(ctx, &config);
+    if (ret == 0) {
+        ret = rfc2544_set_peer(ctx, mac, ip, ip, source_port, 3842);
+    }
+    return ret == 0 ? rfc2544_prepare_platform(ctx) : ret;
+}
+
 /* One test on lo from this source port, with the run's program. Returns what opening its
  * packet path did. */
 static int open_test(rfc2544_kept_program_t *kept, uint16_t source_port, stem_packet_path_t *path)
@@ -238,20 +257,7 @@ static int open_test(rfc2544_kept_program_t *kept, uint16_t source_port, stem_pa
         return ret;
     }
     rfc2544_keep_program(ctx, kept);
-    rfc2544_config_t config;
-    rfc2544_default_config(&config);
-    snprintf(config.interface, sizeof(config.interface), "lo");
-    config.line_rate = 1000000000ULL;
-
-    const uint8_t mac[6] = {0};
-    const uint8_t ip[4]  = {127, 0, 0, 1};
-    ret                  = rfc2544_configure(ctx, &config);
-    if (ret == 0) {
-        ret = rfc2544_set_peer(ctx, mac, ip, ip, source_port, 3842);
-    }
-    if (ret == 0) {
-        ret = rfc2544_prepare_platform(ctx);
-    }
+    ret = configure_test(ctx, source_port, false);
     rfc2544_get_packet_path(ctx, path);
     rfc2544_cleanup(ctx);
     return ret;
@@ -286,7 +292,7 @@ TEST(one_program_serves_the_tests_of_a_run)
     ASSERT_EQ(1, attachments);
     ASSERT_EQ(0, open_test(kept, 49153, &path)); /* it takes the answers to another port */
     ASSERT_EQ(2, attachments);
-    rfc2544_kept_program_free(kept);
+    rfc2544_kept_program_release(kept);
 }
 
 TEST(a_program_that_was_taken_off_is_attached_again)
@@ -307,7 +313,7 @@ TEST(a_program_that_was_taken_off_is_attached_again)
     ASSERT_EQ(STEM_XDP_STAGE_ATTACH, path.xdp_failure.stage);
     ASSERT_EQ(EBUSY, path.xdp_failure.err);
     ASSERT_EQ(0, binds);
-    rfc2544_kept_program_free(kept);
+    rfc2544_kept_program_release(kept);
 }
 
 TEST(only_a_queue_of_our_own_is_waited_for)
@@ -334,7 +340,63 @@ TEST(only_a_queue_of_our_own_is_waited_for)
     ASSERT_TRUE(binds > 1);
     ASSERT_EQ(STEM_XDP_STAGE_BIND, path.xdp_failure.stage);
     ASSERT_EQ(EBUSY, path.xdp_failure.err);
-    rfc2544_kept_program_free(kept);
+    rfc2544_kept_program_release(kept);
+}
+
+static bool is_attached(void)
+{
+    return fcntl(link_fd, F_GETFD) != -1;
+}
+
+/* The run ends, or comes to its TCP test, while a test that was given up is still open. */
+TEST(the_program_outlives_its_owner_for_a_test_that_is_open)
+{
+    fresh_port();
+    rfc2544_kept_program_t *kept = rfc2544_kept_program_new();
+    rfc2544_ctx_t          *ctx  = NULL;
+    ASSERT_EQ(0, rfc2544_init(&ctx, "lo"));
+    rfc2544_keep_program(ctx, kept);
+    ASSERT_EQ(0, configure_test(ctx, 49152, false));
+    rfc2544_kept_program_release(kept);
+    ASSERT_TRUE(is_attached());
+    rfc2544_cleanup(ctx);
+    ASSERT_TRUE(!is_attached());
+}
+
+/* It goes on to its next frame size, and there is no program for it any more. */
+TEST(a_test_goes_on_after_its_run_has_ended)
+{
+    fresh_port();
+    rfc2544_kept_program_t *kept = rfc2544_kept_program_new();
+    rfc2544_ctx_t          *ctx  = NULL;
+    ASSERT_EQ(0, rfc2544_init(&ctx, "lo"));
+    rfc2544_keep_program(ctx, kept);
+    ASSERT_EQ(0, configure_test(ctx, 49152, false));
+    rfc2544_kept_program_release(kept);
+    rfc2544_keep_program(ctx, NULL);
+    ASSERT_EQ(0, configure_test(ctx, 49152, false));
+    ASSERT_TRUE(is_attached());
+    ASSERT_EQ(1, attachments);
+    rfc2544_cleanup(ctx);
+    ASSERT_TRUE(!is_attached());
+}
+
+/* The card does not stop taking VLAN tags out, so the test gives XDP up for itself and the
+ * run. */
+TEST(a_test_that_gives_up_xdp_has_the_program_taken_off)
+{
+    fresh_port();
+    rfc2544_kept_program_t *kept = rfc2544_kept_program_new();
+    rfc2544_ctx_t          *ctx  = NULL;
+    ASSERT_EQ(0, rfc2544_init(&ctx, "lo"));
+    rfc2544_keep_program(ctx, kept);
+    ASSERT_EQ(0, configure_test(ctx, 49152, false));
+    (void)configure_test(ctx, 49152, true);
+    ASSERT_TRUE(is_attached());
+    rfc2544_keep_program(ctx, NULL);
+    rfc2544_kept_program_release(kept);
+    ASSERT_TRUE(!is_attached());
+    rfc2544_cleanup(ctx);
 }
 
 int main(void)
@@ -344,6 +406,9 @@ int main(void)
     RUN_TEST(one_program_serves_the_tests_of_a_run);
     RUN_TEST(a_program_that_was_taken_off_is_attached_again);
     RUN_TEST(only_a_queue_of_our_own_is_waited_for);
+    RUN_TEST(the_program_outlives_its_owner_for_a_test_that_is_open);
+    RUN_TEST(a_test_goes_on_after_its_run_has_ended);
+    RUN_TEST(a_test_that_gives_up_xdp_has_the_program_taken_off);
     TEST_SUMMARY();
     return TEST_EXIT_STATUS();
 }

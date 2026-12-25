@@ -542,6 +542,9 @@
         "waitingForLink": {
           "type": "boolean"
         },
+        "noLinkSeconds": {
+          "type": "integer"
+        },
         "elapsedSeconds": {
           "type": "integer"
         },

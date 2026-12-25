@@ -42,6 +42,7 @@ const (
 	SettingsUnreadable Code = "settings_unreadable"
 	AddressTaken       Code = "address_taken"
 	RecordedBefore     Code = "recorded_before"
+	NoLink             Code = "no_link"
 )
 
 // Plain is a code whose texts name no value.
@@ -103,6 +104,11 @@ func (f Failure) OnVLAN(id uint16) Failure {
 // LinkFellTo is a link that went from one speed to another during the run.
 func LinkFellTo(from, to float64) Failure {
 	return Failure{LinkFell, map[string]any{"from": from, "to": to}}
+}
+
+// NoLinkFor is a port that got no link within the seconds that Stem waited between two tests.
+func NoLinkFor(seconds int) Failure {
+	return Failure{NoLink, map[string]any{"seconds": seconds}}
 }
 
 // OtherReflectorAt is a reflector at address that is not the paired one.

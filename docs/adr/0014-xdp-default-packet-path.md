@@ -347,10 +347,20 @@ there are none every frame goes on to the stack. Before each test Stem checks
 that its program is still the one on the port and made for the same port, queues
 and UDP port, and otherwise attaches it again. It comes off for
 `rfc6349_throughput`, which uses the kernel's TCP, for a test that gives up XDP
-to keep VLAN tags, and when the interface is no longer approved. The BPF link
-belongs to the process, so it also ends with it. The kernel frees a closed
-socket's queue a little later; a test waits for the queues of the test before
-it, for 1 s at most, and never for those of another program.
+to keep VLAN tags, and when the interface is no longer approved. A test that was
+given up may still have its sockets open when its campaign ends, so the run and
+each test hold a reference, and the last one takes the program off. The BPF link
+belongs to the process, so it also ends with it.
+
+The kernel frees a closed socket's queue a little later; a test waits for the
+queues of the test before it, for 1 s at most, and not when no test of the run
+has used them. If they are still busy, somebody else has them: the test runs
+over AF_PACKET, and the program stays, because taking it off would have some
+cards restart their link for every test again.
+
+Before every test of a run or campaign but the first, Stem waits for a port
+without a link, for 10 s at most and whoever took it down: somebody may be
+moving a cable. Within a test it still waits only for a restart that it caused.
 
 The Reflector page and Settings > Interfaces show `path`, the attach mode and
 `detail`, at the size of the existing XDP-support line. The fallback is

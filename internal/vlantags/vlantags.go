@@ -45,12 +45,18 @@ const maxNameBytes = 15
 // 10GBASE-T trains for some seconds longer.
 const (
 	linkSettled = 250 * time.Millisecond
-	linkReturns = 10 * time.Second
+	linkReturns = LinkWait
 	linkPoll    = 50 * time.Millisecond
 	// linkForwards is how long a switch may keep a port that came up from its network: twice
 	// 15 seconds of listening and learning (IEEE 802.1D), and a margin.
 	linkForwards = 40 * time.Second
 )
+
+// LinkWait is how long Stem waits for a link between two tests.
+const LinkWait = 10 * time.Second
+
+// ErrNoLink is a port that got no link within LinkWait.
+var ErrNoLink = errors.New("no link while Stem waited for it between two tests")
 
 // ErrLinkDropped is a link that did not come back from a restart that Stem caused.
 var ErrLinkDropped = errors.New("the link did not come back after Stem restarted it")

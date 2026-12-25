@@ -496,7 +496,9 @@ type Stats struct {
 	StepsTotal      int           `json:"stepsTotal,omitempty"`
 	Phase           string        `json:"phase,omitempty"`
 	// WaitingForLink says that the test waits for its port, whose link Stem restarted.
-	WaitingForLink            bool   `json:"waitingForLink,omitempty"`
+	WaitingForLink bool `json:"waitingForLink,omitempty"`
+	// NoLinkSeconds is how much longer the next test waits for its port, which has no link.
+	NoLinkSeconds             int    `json:"noLinkSeconds,omitempty"`
 	ElapsedSeconds            int64  `json:"elapsedSeconds,omitempty"`
 	EstimatedRemainingSeconds *int64 `json:"estimatedRemainingSeconds"`
 	// Classified cause of a failed run — the UI headline (#1251) — and the

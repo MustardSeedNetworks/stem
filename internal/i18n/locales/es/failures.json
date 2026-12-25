@@ -167,6 +167,10 @@
     "message": "El enlace de este equipo no volvió después de que Stem cambiara un ajuste de su tarjeta de red.",
     "hint": "Compruebe el cable y el puerto al que está conectado y repita la prueba."
   },
+  "no_link": {
+    "message": "El puerto de este equipo seguía sin enlace después de {{seconds}} s, así que la siguiente prueba no empezó.",
+    "hint": "Compruebe el cable y el puerto al que está conectado y repita las pruebas."
+  },
   "address_taken": {
     "message": "La dirección {{address}} ya está en uso en la VLAN: {{user}} respondió por ella.",
     "hint": "Introduzca una dirección libre en la VLAN, que no use ningún otro dispositivo ni otro puerto de este equipo. Algunos routers responden por todas las direcciones. En ese caso, cree en este equipo una interfaz VLAN en el puerto y deje vacía la dirección en la VLAN."

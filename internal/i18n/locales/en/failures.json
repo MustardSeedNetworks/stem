@@ -167,6 +167,10 @@
     "message": "This computer's link did not come back after Stem changed a setting of its network card.",
     "hint": "Check the cable and the port that it is connected to, then run the test again."
   },
+  "no_link": {
+    "message": "This computer's port still had no link after {{seconds}} s, so the next test did not start.",
+    "hint": "Check the cable and the port that it is connected to, then run the tests again."
+  },
   "address_taken": {
     "message": "The address {{address}} is already in use on the VLAN: {{user}} answered for it.",
     "hint": "Enter an address that nothing uses there, neither another device nor another port of this computer. Some routers answer for every address. Then give this computer a VLAN interface on the port instead, and leave the address out."

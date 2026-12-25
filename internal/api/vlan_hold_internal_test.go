@@ -97,8 +97,8 @@ func TestStatusSaysThatATestWaitsForTheLink(t *testing.T) {
 // portProgram is an XDP program that stays on the port between tests.
 type portProgram struct{ attached *int }
 
-func (portProgram) Handle() unsafe.Pointer { return nil }
-func (p portProgram) Release()             { *p.attached-- }
+func (portProgram) Lend(use func(unsafe.Pointer)) { use(nil) }
+func (p portProgram) Release()                    { *p.attached-- }
 
 // attachingExecutor takes the run's program, as a dataplane does.
 type attachingExecutor struct{ attached *int }

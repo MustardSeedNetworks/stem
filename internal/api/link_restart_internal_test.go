@@ -201,3 +201,108 @@ func TestOnlyAProbeLeavesTheCardAlone(t *testing.T) {
 		}
 	}
 }
+
+// pullCable has the link of s's only port go down now, and return after a while.
+func pullCable(s *Server, returns time.Duration) {
+	card := restartLink(s, 0)
+	s.vlanTags = vlantags.NewWith(s.dataDir, securedir.Options{}, card)
+	card.changes, card.upAt = card.changes+2, time.Now().Add(returns)
+}
+
+// The first test needs a link that is there. Before the others somebody may be moving a cable.
+func TestTheNextTestWaitsForACableThatIsMoved(t *testing.T) {
+	s := newTestServer(t)
+	s.executorResolver = func(string) (executorFactory, bool) {
+		return func(string) (testExecutor, error) { return attachingExecutor{new(int)}, nil }, true
+	}
+	step := RunPlanStep{TestType: measure.TestUDPProbe, Module: "measure"}
+	for name, tc := range map[string]struct {
+		current int
+		returns time.Duration
+		cancel  time.Duration
+		took    time.Duration
+		want    string // the page's code, "" for a test that ran
+	}{
+		"the first test":      {returns: 3 * time.Second, want: "refused"},
+		"the cable is in":     {current: 1, returns: 3 * time.Second, took: 3250 * time.Millisecond},
+		"it stays out":        {current: 1, returns: time.Hour, took: 10 * time.Second, want: "no_link"},
+		"the run is canceled": {current: 1, returns: time.Hour, cancel: 2 * time.Second, took: 2 * time.Second, want: "canceled"},
+	} {
+		synctest.Test(t, func(t *testing.T) {
+			plan := &runPlan{Current: tc.current, Link: linkspeed.Speed{Mbps: 1000}, Steps: []RunPlanStep{
+				{Status: stepRunning}, {Status: stepRunning},
+			}}
+			pullCable(s, tc.returns)
+			defer s.holdTags(plan)()
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			if tc.cancel > 0 {
+				time.AfterFunc(tc.cancel, cancel)
+			}
+			var during Stats
+			time.AfterFunc(time.Second+time.Millisecond, func() {
+				s.statsMu.Lock()
+				defer s.statsMu.Unlock()
+				plan.describe(&during)
+			})
+			start := time.Now()
+			_, err := s.executePlanStep(ctx, plan, "lo", step)
+			took := time.Since(start)
+			var got string
+			switch {
+			case errors.Is(err, context.Canceled):
+				got = "canceled"
+			case errors.Is(err, errLinkSpeed):
+				got = "refused"
+			case err != nil:
+				got = string(classifyRunFailure(err).Failure.Code)
+			}
+			if got != tc.want || took != tc.took {
+				t.Errorf("%s: %q after %v (%v), want %q after %v", name, got, took, err, tc.want, tc.took)
+			}
+			time.Sleep(2 * time.Second)
+			if tc.took > 0 && during.NoLinkSeconds != 9 || plan.NoLinkSeconds != 0 {
+				t.Errorf(
+					"%s: %d seconds left after 1, and %d at the end",
+					name,
+					during.NoLinkSeconds,
+					plan.NoLinkSeconds,
+				)
+			}
+		})
+	}
+}
+
+func TestACampaignWaitsForACableBetweenTwoDevices(t *testing.T) {
+	s := newTestServer(t)
+	for name, tc := range map[string]struct {
+		tested  int
+		returns time.Duration
+		took    time.Duration
+		reason  string
+	}{
+		"the first device": {returns: 3 * time.Second, reason: "has no link"},
+		"the cable is in":  {tested: 1, returns: 3 * time.Second, took: 3250 * time.Millisecond},
+		"it stays out":     {tested: 1, returns: time.Hour, took: 10 * time.Second, reason: "no link after 10 s"},
+	} {
+		synctest.Test(t, func(t *testing.T) {
+			pullCable(s, tc.returns)
+			run := &campaignRun{
+				s: s, request: TestStartRequest{Interface: "eth0"}, link: linkspeed.Speed{Mbps: 1000},
+				c: campaign.Campaign{Devices: []campaign.DeviceResult{{Attempts: tc.tested}, {}}},
+			}
+			start := time.Now()
+			err := run.over(t.Context())
+			if took := time.Since(start); took != tc.took {
+				t.Errorf("%s: after %v, want %v", name, took, tc.took)
+			}
+			ended, early := errors.AsType[*earlyEndError](err)
+			if early != (tc.reason != "") || early && !strings.Contains(ended.end.Reason, tc.reason) {
+				t.Errorf("%s: error %v, want %q", name, err, tc.reason)
+			}
+			if run.c.NoLinkSeconds != 0 {
+				t.Errorf("%s: %d seconds left to wait", name, run.c.NoLinkSeconds)
+			}
+		})
+	}
+}

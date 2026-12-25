@@ -61,6 +61,8 @@ type runPlan struct {
 	onLinkWait      func(waiting bool)
 	freeSources     map[string]bool // modtypes.VLAN.FreeSources
 	WaitsForLink    bool            // a test waits for the port's link, which Stem restarted
+	noLink          func(secondsLeft int)
+	NoLinkSeconds   int // how much longer the next test waits for the port's link, 0 for not at all
 	Steps           []RunPlanStep
 	Current         int
 	Complete        int
@@ -233,6 +235,12 @@ func (s *Server) executePlanStep(
 	if err := s.requireApprovedInterface(iface); err != nil {
 		plan.dropProgram(iface)
 		return nil, err
+	}
+	if plan.Current > 0 {
+		// Somebody may be moving a cable.
+		if err := s.vlanTags.AwaitLink(ctx, iface, plan.noLink); err != nil {
+			return nil, err
+		}
 	}
 	if step.TestType == certify.TestTCPThroughput {
 		plan.dropProgram(iface) // A card receives the system's own TCP more slowly with one.
@@ -768,7 +776,7 @@ func (p *runPlan) describe(stats *Stats) {
 		return
 	}
 	stats.Phase = "Executing " + p.Steps[p.Current].TestType
-	stats.WaitingForLink = p.WaitsForLink
+	stats.WaitingForLink, stats.NoLinkSeconds = p.WaitsForLink, p.NoLinkSeconds
 	stats.ElapsedSeconds = int64(time.Since(p.StepStarted).Seconds())
 	if p.StepEstimateSec != nil {
 		remaining := max(0, *p.StepEstimateSec-stats.ElapsedSeconds)

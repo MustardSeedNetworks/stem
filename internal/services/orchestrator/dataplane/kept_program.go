@@ -26,26 +26,29 @@ func newKeptProgram() modtypes.KeptProgram {
 	return &keptProgram{c: C.rfc2544_kept_program_new()}
 }
 
-func (p *keptProgram) Handle() unsafe.Pointer {
+func (p *keptProgram) Lend(use func(program unsafe.Pointer)) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	return unsafe.Pointer(p.c)
+	use(unsafe.Pointer(p.c))
 }
 
 func (p *keptProgram) Release() {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	C.rfc2544_kept_program_free(p.c)
+	C.rfc2544_kept_program_release(p.c)
 	p.c = nil
 }
 
 // useKeptProgram has the test use the program of its run, if that keeps one.
 func (c *Context) useKeptProgram() {
-	var handle unsafe.Pointer
+	keep := func(program unsafe.Pointer) {
+		C.rfc2544_keep_program(c.ctx, (*C.rfc2544_kept_program_t)(program))
+	}
 	if c.card != nil {
 		if program := c.card.Program(c.port, newKeptProgram); program != nil {
-			handle = program.Handle()
+			program.Lend(keep)
+			return
 		}
 	}
-	C.rfc2544_keep_program(c.ctx, (*C.rfc2544_kept_program_t)(handle))
+	keep(nil)
 }

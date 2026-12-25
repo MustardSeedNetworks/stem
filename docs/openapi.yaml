@@ -70,6 +70,8 @@ components:
                     type: string
                 interface:
                     type: string
+                noLinkSeconds:
+                    type: integer
                 reason:
                     type: string
                 startAt:
@@ -1911,6 +1913,8 @@ components:
                         - type: "null"
                 failure:
                     $ref: '#/components/schemas/Failure'
+                noLinkSeconds:
+                    type: integer
                 packetsReceived:
                     type: integer
                 packetsSent:
