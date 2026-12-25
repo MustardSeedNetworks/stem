@@ -70,12 +70,16 @@ the result is inconclusive: neither a pass nor a fail. The figures are kept.
 To get a verdict, use larger frames, test over a slower port, or run Stem on a
 faster computer.
 
+Run performance tests on a computer that isn't doing other heavy work.
+
 A computer that is busy with other work holds Stem up for milliseconds at a time.
 Stem makes up to 10 ms of that good by sending at up to 1.25 times the rate until it
 has caught up, not in a burst, which a queue on the path could drop. A computer
 busy enough to hold it up for more than about a fifth of the run sends less than
-the rate, and the test is then inconclusive as above. Close other programs on it,
-or use a computer that does nothing else, and run the test again.
+the rate, and the test is then inconclusive as above. A Y.1564 or MEF configuration
+step sent too slowly is repeated once, but on a computer that stays busy the repeat falls
+short too. Close other programs on it, or use a computer that does nothing else, and run
+the test again.
 
 Sending 1.25 times the rate for a moment can still cost frames at a strict policer,
 and a pause makes the replies that wait for it look late. `y1564_*`, `mef_*`,
