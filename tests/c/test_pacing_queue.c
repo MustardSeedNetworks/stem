@@ -7,6 +7,7 @@
  * which tells what it has sent at once or late and in batches.
  */
 
+#include <inttypes.h>
 #include <math.h>
 #include <stdbool.h>
 #include <stddef.h>
@@ -133,9 +134,9 @@ static outcome_t run(const card_case_t *c)
         pacing_destroy(pacers[s]);
     }
     out.mean_wait_ns = sum_wait_ns / (double)waits;
-    fprintf(stderr, "    sent %llu given up %llu wait mean %.3f most %.3f last %.3f ms\n",
-            (unsigned long long)(out.sent[0] + out.sent[1]),
-            (unsigned long long)(out.given_up[0] + out.given_up[1]), out.mean_wait_ns / 1e6,
+    fprintf(stderr,
+            "    sent %" PRIu64 " given up %" PRIu64 " wait mean %.3f most %.3f last %.3f ms\n",
+            out.sent[0] + out.sent[1], out.given_up[0] + out.given_up[1], out.mean_wait_ns / 1e6,
             out.most_wait_ns / 1e6, out.last_wait_ns / 1e6);
     return out;
 }
