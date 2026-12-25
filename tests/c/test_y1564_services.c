@@ -11,6 +11,8 @@
 #include <errno.h>
 #include <math.h>
 
+#include <arpa/inet.h>
+
 /* Coarser than the default: a run is long, and its timing is in milliseconds. */
 #define CLOCK_READ_NS 2000ULL
 #include "fake_clock.h"
