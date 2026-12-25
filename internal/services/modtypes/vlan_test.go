@@ -44,7 +44,7 @@ func TestAChangedTagFailsOnlyWhenTheFarEndKeepsTags(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			result := &modtypes.Result{Verdict: tc.before.Verdict, Reason: tc.before.Reason}
-			result.WithTag(tc.vlan, tc.seen)
+			result.WithMarks(&modtypes.TestConfig{VLAN: tc.vlan}, modtypes.MarksSeen{Tags: tc.seen})
 			if result.Verdict != tc.verdict || result.Reason != tc.reason {
 				t.Errorf("%s: %q, want %s: %q", result.Verdict, result.Reason, tc.verdict, tc.reason)
 			}
@@ -54,7 +54,7 @@ func TestAChangedTagFailsOnlyWhenTheFarEndKeepsTags(t *testing.T) {
 		})
 	}
 	untagged := &modtypes.Result{Verdict: modtypes.VerdictPass}
-	if untagged.WithTag(modtypes.VLAN{}, modtypes.TagsSeen{}); untagged.VLAN != nil {
+	if untagged.WithMarks(&modtypes.TestConfig{}, modtypes.MarksSeen{}); untagged.VLAN != nil {
 		t.Errorf("an untagged test has %+v", untagged.VLAN)
 	}
 }

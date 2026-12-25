@@ -18,6 +18,8 @@ type Config struct {
 	VLAN modtypes.VLAN
 	// PacketSocket sends without XDP.
 	PacketSocket bool
+	// DSCP is the value in every frame's IP header.
+	DSCP modtypes.DSCP
 	// LineRate is the link's speed in bits per second, which tests pace against; 0 is
 	// what the driver reports.
 	LineRate       uint64

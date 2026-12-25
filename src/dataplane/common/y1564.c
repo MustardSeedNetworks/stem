@@ -151,9 +151,9 @@ static int build_y1564_templates(const rfc2544_ctx_t *ctx, const y1564_service_t
             free_y1564_templates(t);
             return -ENOMEM;
         }
-        t->payloads[i] = y1564_create_packet_template(t->buffers[i], packet_size, src_mac, dst_mac,
-                                                      src_ip, dst_ip, source_port, remote_port,
-                                                      service->service_id, 0, ctx->vlan_tag);
+        t->payloads[i] = y1564_create_packet_template(
+            t->buffers[i], packet_size, src_mac, dst_mac, src_ip, dst_ip, source_port, remote_port,
+            service->service_id, ctx->dscp, ctx->vlan_tag);
         if (!t->payloads[i]) {
             free_y1564_templates(t);
             return -EINVAL;
@@ -278,7 +278,7 @@ static void y1564_receive_measured(rfc2544_ctx_t *ctx, worker_ctx_t *wctx, packe
             continue;
         }
         (*frames_rx)++;
-        note_marks(ctx, tags);
+        note_marks(ctx, data, tags);
         /* As it was sent: a tag lost on the way is no lost rate. */
         *bytes_rx += len + (ctx->vlan_tag != 0 ? VLAN_HDR_LEN : 0) + RFC2544_FCS_SIZE;
         latency_record(latency, tx_ts, rx_pkts[i].timestamp);

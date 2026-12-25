@@ -126,7 +126,7 @@ func (e *Executor) Execute(testType string, cfg *modtypes.TestConfig) (*modtypes
 	}
 
 	dpCfg := dataplane.PeerConfig(cfg.Interface, cfg.Peer, cfg.PeerPort)
-	dpCfg.LineRate, dpCfg.VLAN = cfg.LinkBps, cfg.VLAN
+	dpCfg.LineRate, dpCfg.VLAN, dpCfg.DSCP = cfg.LinkBps, cfg.VLAN, cfg.DSCP
 	if err := e.dp.Configure(&dpCfg); err != nil {
 		return modtypes.NewErrorResult(testType, ModuleName, err),
 			fmt.Errorf("configure certify dataplane: %w", err)
@@ -161,7 +161,7 @@ func (e *Executor) Execute(testType string, cfg *modtypes.TestConfig) (*modtypes
 			fmt.Errorf("certify %s failed: %w", testType, runErr)
 	}
 	return modtypes.NewResult(testType, ModuleName, criteria(testType, cfg), data).
-			WithTag(cfg.VLAN, e.dp.TagsSeen()),
+			WithMarks(cfg, e.dp.MarksSeen()),
 		nil
 }
 

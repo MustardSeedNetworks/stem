@@ -21,7 +21,7 @@ type ServiceDataplane interface {
 	RunMEFFullTest(cfg *dataplane.MEFConfig) (*dataplane.MEFConfigResult, *dataplane.MEFPerfResult, error)
 	Cancel()
 	PacketPath() (packetpath.PacketPath, bool)
-	// TagsSeen compares the VLAN tags since the last Configure.
-	TagsSeen() modtypes.TagsSeen
+	// MarksSeen compares the VLAN tags and DSCP values since the last Configure.
+	MarksSeen() modtypes.MarksSeen
 	Close()
 }

@@ -63,6 +63,12 @@ typedef struct {
     vlan_tags_t changed_to; /* The first one's tags */
 } marks_seen_t;
 
+/* The DSCP values of the frames that came back, how often each */
+#define DSCP_VALUES 64
+typedef struct {
+    uint64_t came_back[DSCP_VALUES];
+} dscp_seen_t;
+
 /* Main test context structure */
 struct rfc2544_ctx {
     /* Configuration */
@@ -94,6 +100,11 @@ struct rfc2544_ctx {
     /* The VLAN tag every frame carries, 0 for none, and what became of it */
     vlan_tag_t   vlan_tag;
     marks_seen_t marks_seen;
+
+    /* The DSCP value every frame carries, compared only if someone chose it */
+    uint8_t     dscp;
+    bool        dscp_chosen;
+    dscp_seen_t dscp_seen;
 
     /* Timing */
     struct timespec start_time;
@@ -131,8 +142,13 @@ void rfc2544_get_marks_seen(const rfc2544_ctx_t *ctx, marks_seen_t *seen);
 /* The received frame without its one or two VLAN tags, however the platform handed it over. */
 const uint8_t *untagged_frame(const rfc2544_ctx_t *ctx, const packet_t *pkt, uint32_t *len,
                               vlan_tags_t *tags);
-/* Compares the tags of a frame that a test counts with the one that was sent. */
-void note_marks(rfc2544_ctx_t *ctx, vlan_tags_t came_back);
+/* Puts this DSCP value on every frame of the tests to come; a negative one is no choice,
+ * and the frames carry 0. */
+int  rfc2544_set_dscp(rfc2544_ctx_t *ctx, int dscp);
+void rfc2544_get_dscp_seen(const rfc2544_ctx_t *ctx, dscp_seen_t *seen);
+/* Compares the marks of a frame that a test counts with those that were sent. The frame
+ * is what untagged_frame gave, with these tags. */
+void note_marks(rfc2544_ctx_t *ctx, const uint8_t *frame, vlan_tags_t came_back);
 void rfc2544_get_ports(const rfc2544_ctx_t *ctx, uint16_t *source_port, uint16_t *remote_port);
 
 /* Logging function (implemented in core.c) */

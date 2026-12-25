@@ -48,7 +48,7 @@ type failedServiceDataplane struct {
 
 func (failedServiceDataplane) Configure(*dataplane.Config) error { return nil }
 func (failedServiceDataplane) Close()                            {}
-func (failedServiceDataplane) TagsSeen() modtypes.TagsSeen       { return modtypes.TagsSeen{} }
+func (failedServiceDataplane) MarksSeen() modtypes.MarksSeen     { return modtypes.MarksSeen{} }
 
 func (failedServiceDataplane) PacketPath() (packetpath.PacketPath, bool) {
 	return packetpath.PacketPath{}, false

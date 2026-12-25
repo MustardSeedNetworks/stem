@@ -43,6 +43,8 @@ type Result struct {
 	Criteria Criteria
 	// VLAN is what became of the tag on the frames, nil for a test without one.
 	VLAN *TagResult
+	// DSCP is what became of the value in the IP headers, nil when none was chosen.
+	DSCP *DSCPResult
 	Data any
 }
 
@@ -83,6 +85,8 @@ type TestConfig struct {
 	VLAN VLAN
 	// PacketSocket sends without XDP. That is slower, and never restarts the port's link.
 	PacketSocket bool
+	// DSCP is the value in every frame's IP header.
+	DSCP DSCP
 	// FrameMix, when set, replaces FrameSize with one mixed-size stream.
 	FrameMix []FrameMixEntry
 	Duration int

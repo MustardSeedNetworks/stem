@@ -26,7 +26,7 @@ type mefRecorder struct {
 
 func (*mefRecorder) Configure(*dataplane.Config) error { return nil }
 func (*mefRecorder) Close()                            {}
-func (*mefRecorder) TagsSeen() modtypes.TagsSeen       { return modtypes.TagsSeen{} }
+func (*mefRecorder) MarksSeen() modtypes.MarksSeen     { return modtypes.MarksSeen{} }
 
 func (*mefRecorder) PacketPath() (packetpath.PacketPath, bool) {
 	return packetpath.PacketPath{}, false
