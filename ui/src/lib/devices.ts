@@ -4,6 +4,7 @@
  * something at the address returned test frames, never which machine did.
  */
 import { authFetch } from '../stores/auth-store';
+import { type VlanFields, vlanSettings } from '../stores/vlan-store';
 import type { SavedDevice as Device, DeviceList } from '../types/generated/device-list';
 import type { DeviceProbe } from '../types/generated/device-probe';
 import { throwIfFailed } from './apiError';
@@ -57,11 +58,16 @@ export async function forgetPairing(id: string): Promise<void> {
   await throwIfFailed(await authFetch(`${pathOf(id)}/pairing`, { method: 'DELETE' }));
 }
 
-export async function probeDevice(id: string, interfaceName: string): Promise<DeviceProbe> {
+/** Asks the device from the interface, on the VLAN if one is set. */
+export async function probeDevice(
+  id: string,
+  interfaceName: string,
+  vlan: VlanFields,
+): Promise<DeviceProbe> {
   const response = await throwIfFailed(
     await authFetch(`${pathOf(id)}/probe`, {
       method: 'POST',
-      body: JSON.stringify({ interface: interfaceName }),
+      body: JSON.stringify({ interface: interfaceName, ...vlanSettings(vlan) }),
     }),
   );
   return (await response.json()) as DeviceProbe;

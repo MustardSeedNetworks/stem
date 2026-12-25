@@ -34,6 +34,9 @@
         "fingerprint": {
           "type": "string"
         },
+        "vlanId": {
+          "type": "integer"
+        },
         "probedAt": {
           "type": "string",
           "format": "date-time"

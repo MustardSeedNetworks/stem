@@ -17,6 +17,7 @@ export interface DeviceProbe {
   framesReceived: number;
   rttAvgUs?: number;
   fingerprint?: string;
+  vlanId?: number;
   probedAt: string;
 }
 export interface Failure {

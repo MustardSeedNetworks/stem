@@ -45,6 +45,8 @@ type lab struct {
 	mu sync.Mutex
 	// silentProbes is how many probes an address leaves without an answer.
 	silentProbes map[string]int
+	// onlyOn is the one VLAN that an address answers on, as " on VLAN 100".
+	onlyOn map[string]string
 	// measured is the throughput of an address; the rest pass.
 	measured map[string]*dp.ThroughputResultCLI
 	// sent is every test, in order.
@@ -108,6 +110,9 @@ func (d *labDataplane) RunProbeTest(*dp.ProbeConfig) (*dp.ProbeResult, error) {
 	defer d.lab.mu.Unlock()
 	if d.lab.silentProbes[d.peer] > 0 {
 		d.lab.silentProbes[d.peer]--
+		return &dp.ProbeResult{FramesSent: 5}, nil
+	}
+	if vlan, tagged := d.lab.onlyOn[d.peer]; tagged && vlan != d.vlan {
 		return &dp.ProbeResult{FramesSent: 5}, nil
 	}
 	return &dp.ProbeResult{FramesSent: 5, FramesReceived: 5}, nil
