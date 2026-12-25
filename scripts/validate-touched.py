@@ -149,6 +149,10 @@ class SharedGate:
 GATES = (
     Gate("scripts/check-aria-label-i18n.sh", ("ui/src/*",)),
     Gate(
+        "scripts/check-c-tests-in-ci.sh",
+        ("tests/c/*", "mk/*", "Makefile", ".github/workflows/*"),
+    ),
+    Gate(
         "scripts/check-help-i18n.ts",
         ("internal/i18n/locales/*", "ui/src/*"),
     ),
