@@ -938,6 +938,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: ./scripts/test-macos-package-service.sh
 
+      - name: The Linux packages keep the service as the operator had it
+        if: ${{ !cancelled() }}
+        run: ./scripts/test-linux-package-service.sh
+
       # A reverse dependency validate-touched fails to find is a test that
       # silently stops running in the inner loop, and a scripts/check-* gate
       # missing from its table never runs there at all.
