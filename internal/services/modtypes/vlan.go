@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"slices"
 	"time"
+	"unsafe"
 
 	"github.com/MustardSeedNetworks/stem/internal/i18n"
 )
@@ -66,6 +67,18 @@ type PortCard interface {
 	// LinkReturns is how much longer such a restart may keep the port from its network, 0
 	// for not at all.
 	LinkReturns(port string) time.Duration
+	// Program is the XDP program that stays on the port between tests, made by load for the
+	// first one, or nil where each test brings its own.
+	Program(port string, load func() KeptProgram) KeptProgram
+	// DropProgram takes that program off, if there is one.
+	DropProgram(port string)
+}
+
+// KeptProgram is an XDP program that outlives a test. Only the dataplane knows what it is.
+type KeptProgram interface {
+	Handle() unsafe.Pointer
+	// Release takes it off its port. No test may still use it.
+	Release()
 }
 
 // Tagged says whether there is a tag.

@@ -1,12 +1,15 @@
 /*
  * test_xdp_receive_buffers.c - the card can receive as soon as AF_XDP is open
- * (D-STEM-205)
+ * (D-STEM-205), and one program serves the tests of a run (D-STEM-208)
  *
  * A zero-copy driver looks for receive buffers when the socket is bound, finds
  * none, and sleeps until it is woken. The test master woke it only once it
  * received, after its search for the device's address: the answer to that found
  * no buffer, and the device was called silent. The driver here is a fake that
  * takes its buffers from the fill ring as a real one does.
+ *
+ * The kernel is a fake as well, as far as the program goes: whether ours is on the port,
+ * whether somebody else's is, and for how long the queue is busy.
  */
 
 #include <errno.h>
@@ -40,6 +43,12 @@ static struct {
 } fill;
 static uint32_t buffers_at_the_card;
 static uint32_t wakeups;
+
+static uint32_t attachments;
+static bool     ours_is_attached;
+static bool     another_is_attached;
+static uint32_t binds;
+static uint32_t busy_binds; /* how many more of them find the queue busy */
 
 static void driver_takes_buffers(void)
 {
@@ -79,6 +88,11 @@ static int fake_socket_create(struct xsk_socket **xsk, const char *ifname, __u32
     (void)rx;
     (void)tx;
     (void)config;
+    binds++;
+    if (busy_binds > 0) {
+        busy_binds--;
+        return -EBUSY;
+    }
     *xsk = (struct xsk_socket *)&fill;
     driver_takes_buffers();
     return 0;
@@ -143,7 +157,24 @@ int __wrap_bpf_link_create(int prog_fd, int target_fd, enum bpf_attach_type type
     (void)target_fd;
     (void)type;
     (void)opts;
+    if (another_is_attached) {
+        return -EBUSY;
+    }
+    attachments++;
+    ours_is_attached = true;
     return open("/dev/null", O_RDONLY);
+}
+
+/* A link whose program was taken off names no interface. */
+int __wrap_bpf_obj_get_info_by_fd(int fd, void *info, __u32 *len)
+{
+    (void)fd;
+    (void)len;
+    *(struct bpf_link_info *)info = (struct bpf_link_info){
+        .type        = BPF_LINK_TYPE_XDP,
+        .xdp.ifindex = ours_is_attached ? if_nametoindex("lo") : 0,
+    };
+    return 0;
 }
 
 int __wrap_bpf_map_update_elem(int fd, const void *key, const void *value, __u64 flags)
@@ -197,10 +228,16 @@ long __wrap_syscall(long number, ...)
     return 0;
 }
 
-TEST(the_card_has_buffers_before_the_test_receives)
+/* One test on lo from this source port, with the run's program. Returns what opening its
+ * packet path did. */
+static int open_test(rfc2544_kept_program_t *kept, uint16_t source_port, stem_packet_path_t *path)
 {
     rfc2544_ctx_t *ctx = NULL;
-    ASSERT_EQ(0, rfc2544_init(&ctx, "lo"));
+    int            ret = rfc2544_init(&ctx, "lo");
+    if (ret != 0) {
+        return ret;
+    }
+    rfc2544_keep_program(ctx, kept);
     rfc2544_config_t config;
     rfc2544_default_config(&config);
     snprintf(config.interface, sizeof(config.interface), "lo");
@@ -208,27 +245,105 @@ TEST(the_card_has_buffers_before_the_test_receives)
 
     const uint8_t mac[6] = {0};
     const uint8_t ip[4]  = {127, 0, 0, 1};
-    int           ret    = rfc2544_configure(ctx, &config);
+    ret                  = rfc2544_configure(ctx, &config);
     if (ret == 0) {
-        ret = rfc2544_set_peer(ctx, mac, ip, ip, 49152, 3842);
+        ret = rfc2544_set_peer(ctx, mac, ip, ip, source_port, 3842);
     }
     if (ret == 0) {
         ret = rfc2544_prepare_platform(ctx);
     }
-    stem_packet_path_t path;
-    rfc2544_get_packet_path(ctx, &path);
+    rfc2544_get_packet_path(ctx, path);
     rfc2544_cleanup(ctx);
+    return ret;
+}
 
-    ASSERT_EQ(0, ret);
+static void fresh_port(void)
+{
+    attachments = binds = busy_binds = wakeups = 0;
+    ours_is_attached = another_is_attached = false;
+}
+
+TEST(the_card_has_buffers_before_the_test_receives)
+{
+    fresh_port();
+    stem_packet_path_t path;
+    ASSERT_EQ(0, open_test(NULL, 49152, &path));
     ASSERT_EQ(STEM_PATH_XDP, path.path);
     ASSERT_EQ(1, wakeups);
     ASSERT_TRUE(buffers_at_the_card > 0);
 }
 
+TEST(one_program_serves_the_tests_of_a_run)
+{
+    fresh_port();
+    rfc2544_kept_program_t *kept = rfc2544_kept_program_new();
+    stem_packet_path_t      path;
+    for (int i = 0; i < 3; i++) {
+        ASSERT_EQ(0, open_test(kept, 49152, &path));
+        ASSERT_EQ(STEM_PATH_XDP, path.path);
+        ASSERT_EQ(STEM_XDP_ATTACH_NATIVE, path.xdp_attach);
+    }
+    ASSERT_EQ(1, attachments);
+    ASSERT_EQ(0, open_test(kept, 49153, &path)); /* it takes the answers to another port */
+    ASSERT_EQ(2, attachments);
+    rfc2544_kept_program_free(kept);
+}
+
+TEST(a_program_that_was_taken_off_is_attached_again)
+{
+    fresh_port();
+    rfc2544_kept_program_t *kept = rfc2544_kept_program_new();
+    stem_packet_path_t      path;
+    ASSERT_EQ(0, open_test(kept, 49152, &path));
+    ours_is_attached = false;
+    ASSERT_EQ(0, open_test(kept, 49152, &path));
+    ASSERT_EQ(STEM_PATH_XDP, path.path);
+    ASSERT_EQ(2, attachments);
+
+    ours_is_attached    = false;
+    another_is_attached = true;
+    binds               = 0;
+    (void)open_test(kept, 49152, &path);
+    ASSERT_EQ(STEM_XDP_STAGE_ATTACH, path.xdp_failure.stage);
+    ASSERT_EQ(EBUSY, path.xdp_failure.err);
+    ASSERT_EQ(0, binds);
+    rfc2544_kept_program_free(kept);
+}
+
+TEST(only_a_queue_of_our_own_is_waited_for)
+{
+    fresh_port();
+    rfc2544_kept_program_t *kept = rfc2544_kept_program_new();
+    stem_packet_path_t      path;
+    busy_binds = 1; /* no test of the run has used it yet */
+    (void)open_test(kept, 49152, &path);
+    ASSERT_EQ(1, binds);
+    ASSERT_EQ(STEM_XDP_STAGE_BIND, path.xdp_failure.stage);
+
+    ASSERT_EQ(0, open_test(kept, 49152, &path));
+    ASSERT_EQ(STEM_PATH_XDP, path.path);
+    binds      = 0;
+    busy_binds = 3;
+    ASSERT_EQ(0, open_test(kept, 49152, &path));
+    ASSERT_EQ(STEM_PATH_XDP, path.path);
+    ASSERT_EQ(4, binds);
+
+    binds      = 0;
+    busy_binds = UINT32_MAX; /* it never becomes free */
+    (void)open_test(kept, 49152, &path);
+    ASSERT_TRUE(binds > 1);
+    ASSERT_EQ(STEM_XDP_STAGE_BIND, path.xdp_failure.stage);
+    ASSERT_EQ(EBUSY, path.xdp_failure.err);
+    rfc2544_kept_program_free(kept);
+}
+
 int main(void)
 {
-    TEST_SUITE("Receive buffers on AF_XDP (D-STEM-205)");
+    TEST_SUITE("The start of a test on AF_XDP (D-STEM-205, D-STEM-208)");
     RUN_TEST(the_card_has_buffers_before_the_test_receives);
+    RUN_TEST(one_program_serves_the_tests_of_a_run);
+    RUN_TEST(a_program_that_was_taken_off_is_attached_again);
+    RUN_TEST(only_a_queue_of_our_own_is_waited_for);
     TEST_SUMMARY();
     return TEST_EXIT_STATUS();
 }

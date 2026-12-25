@@ -8,9 +8,11 @@ import (
 	"testing"
 	"testing/synctest"
 	"time"
+	"unsafe"
 
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 
+	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 	"github.com/MustardSeedNetworks/stem/internal/vlantags"
 )
 
@@ -35,6 +37,62 @@ func TestTheStepsOfARunChangeTheCardOnce(t *testing.T) {
 		t.Errorf("after the run: strips %v after %d changes", card.strips, changes)
 	}
 }
+
+// keptProgram counts how often it was taken off.
+type keptProgram struct{ released int }
+
+func (*keptProgram) Handle() unsafe.Pointer { return nil }
+func (p *keptProgram) Release()             { p.released++ }
+
+func TestOneProgramServesTheStepsOfARun(t *testing.T) {
+	keeper := vlantags.NewWith(dataDir(t), securedir.Options{}, &fakeCard{})
+	var loaded []*keptProgram
+	load := func() modtypes.KeptProgram {
+		loaded = append(loaded, &keptProgram{})
+		return loaded[len(loaded)-1]
+	}
+	if keeper.Program(port, load) != nil || len(loaded) != 0 {
+		t.Error("a test without a run got a program that nobody takes off")
+	}
+	hold := keeper.Hold()
+	hold.DropProgram(port)
+	first := hold.Program(port, load)
+	if first == nil || hold.Program(port, load) != first || len(loaded) != 1 {
+		t.Fatalf("two steps, %d programs", len(loaded))
+	}
+	hold.DropProgram(port)
+	hold.DropProgram(port)
+	if loaded[0].released != 1 {
+		t.Errorf("released %d times before the TCP test, want once", loaded[0].released)
+	}
+	if hold.Program(port, load) == first || len(loaded) != 2 {
+		t.Fatalf("the step after it: %d programs, want a second", len(loaded))
+	}
+	hold.End()
+	hold.End()
+	if loaded[0].released != 1 || loaded[1].released != 1 {
+		t.Errorf("released %d and %d times after the run, want once each", loaded[0].released, loaded[1].released)
+	}
+}
+
+// The next run waits for a link that the end of this one restarted.
+func TestTheEndOfARunMayRestartTheLink(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		card := &fakeCard{restarts: 3 * time.Second, link: vlantags.Link{Up: true}}
+		keeper := vlantags.NewWith(dataDir(t), securedir.Options{}, card)
+		hold := keeper.Hold()
+		hold.Program(port, func() modtypes.KeptProgram { return restartingProgram{card} })
+		hold.End()
+		if keeper.LinkReturns(port) == 0 {
+			t.Error("the restart was not noted")
+		}
+	})
+}
+
+type restartingProgram struct{ card *fakeCard }
+
+func (restartingProgram) Handle() unsafe.Pointer { return nil }
+func (p restartingProgram) Release()             { _ = p.card.SetStrips(port, false) }
 
 func TestLinkReturnsAfterAChangeThatRestartedIt(t *testing.T) {
 	for name, tc := range map[string]struct {

@@ -231,7 +231,11 @@ func (s *Server) executePlanStep(
 		return nil, fmt.Errorf("executor not implemented for module: %s", step.Module)
 	}
 	if err := s.requireApprovedInterface(iface); err != nil {
+		plan.dropProgram(iface)
 		return nil, err
+	}
+	if step.TestType == certify.TestTCPThroughput {
+		plan.dropProgram(iface) // A card receives the system's own TCP more slowly with one.
 	}
 	exec, err := factory(iface)
 	if err != nil {
@@ -289,6 +293,13 @@ func (s *Server) measureStep(
 		return response, execErr
 	}
 	return s.executeEachFrameSize(ctx, exec, plan, iface, step, runs, config)
+}
+
+// dropProgram takes the XDP program that stays on the port between the run's tests off.
+func (p *runPlan) dropProgram(iface string) {
+	if p.tags != nil {
+		p.tags.DropProgram(iface)
+	}
 }
 
 // packetPathReporter is a test master executor that can say which packet path

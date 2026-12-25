@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"sync"
 	"time"
+
+	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 )
 
 // restart is one of the link that Stem caused itself.
@@ -127,17 +129,50 @@ func (k *Keeper) LinkReturns(iface string) time.Duration {
 	return max(time.Until(last.at.Add(linkForwards)), 0)
 }
 
-// Hold keeps the tags of the ports it is asked for until it ends, so that the steps of a run
-// do not change a card's setting each.
+// Hold keeps the tags of the ports it is asked for, and the XDP program on them, until it ends,
+// so that the steps of a run do not change a card each.
 type Hold struct {
 	*Keeper
 
-	mu   sync.Mutex
-	held map[string]func()
+	mu       sync.Mutex
+	held     map[string]func()
+	programs map[string]modtypes.KeptProgram
 }
 
 // Hold begins one.
-func (k *Keeper) Hold() *Hold { return &Hold{Keeper: k, held: map[string]func(){}} }
+func (k *Keeper) Hold() *Hold {
+	return &Hold{Keeper: k, held: map[string]func(){}, programs: map[string]modtypes.KeptProgram{}}
+}
+
+// Program is nil: without a [Hold] each test brings its own.
+func (k *Keeper) Program(string, func() modtypes.KeptProgram) modtypes.KeptProgram { return nil }
+
+// DropProgram has nothing to take off.
+func (k *Keeper) DropProgram(string) {}
+
+// Program is the one that stays on the port until DropProgram or End.
+func (h *Hold) Program(iface string, load func() modtypes.KeptProgram) modtypes.KeptProgram {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.programs[iface] == nil {
+		h.programs[iface] = load()
+	}
+	return h.programs[iface]
+}
+
+// DropProgram takes the program off the port, over which the card may restart its link.
+func (h *Hold) DropProgram(iface string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.dropProgram(iface)
+}
+
+func (h *Hold) dropProgram(iface string) {
+	if program := h.programs[iface]; program != nil {
+		h.Restart(iface, program.Release)
+		delete(h.programs, iface)
+	}
+}
 
 // Keep is [Keeper.Keep], whose release waits for End.
 func (h *Hold) Keep(ctx context.Context, iface string) (func(), error) {
@@ -153,10 +188,13 @@ func (h *Hold) Keep(ctx context.Context, iface string) (func(), error) {
 	return func() {}, nil
 }
 
-// End lets the cards take tags out again.
+// End takes the programs off and lets the cards take tags out again.
 func (h *Hold) End() {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	for iface := range h.programs {
+		h.dropProgram(iface)
+	}
 	for iface, release := range h.held {
 		release()
 		delete(h.held, iface)

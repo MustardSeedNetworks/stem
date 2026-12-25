@@ -128,6 +128,7 @@ func (c *Context) Configure(cfg *Config) error {
 
 	ccfg.force_packet = C.bool(cfg.PacketSocket || c.cardStripsTags)
 	c.card, c.port = cfg.VLAN.Card, cfg.Interface
+	c.useKeptProgram()
 	if err := c.configureC(ccfg); err != nil {
 		return err
 	}
@@ -308,7 +309,14 @@ func (c *Context) keepTags(cfg *Config, ccfg *C.rfc2544_config_t) error {
 		}
 	}
 	c.cardStripsTags, ccfg.force_packet = true, true
-	return c.configureC(ccfg)
+	if err := c.configureC(ccfg); err != nil {
+		return err
+	}
+	C.rfc2544_keep_program(c.ctx, nil)
+	if c.card != nil {
+		c.card.DropProgram(c.port)
+	}
+	return nil
 }
 
 // keepOnCard may wait seconds for the card's link, which a cancel ends.
