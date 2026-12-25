@@ -1021,6 +1021,9 @@ certificate, automatic updates and restarting the service. This table lists ever
 README that needs root (or Administrator on Windows), with the web UI action that replaces it or the reason it stays a
 command.
 
+Stopping or disabling the approval helper on Linux does not last, because Stem's service starts it again. To keep it
+off, also over upgrades, run `sudo systemctl mask --now stem-interface-approve.socket`.
+
 | Command | Web UI action, or why it stays a command |
 | --- | --- |
 | `sudo dpkg -i`, `sudo rpm -i`, the macOS `.pkg`, `sudo ./install.sh`, `upgrade.sh`, `uninstall.sh`, the Windows `.msi` | **Stays.** Installing and removing software is the host's package manager's job, and there is no Stem to open until it is installed. After that, updates come from Settings (below). |
